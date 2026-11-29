@@ -150,6 +150,12 @@ const WIN_RATE = new RegExp(
   'i',
 );
 
+/**
+ * What follows a dropped sentence's end and goes with it: no letter or digit ("…used to it. ;)"),
+ * but not the dots of a Black move ("… here. ... Qe2").
+ */
+const LEFTOVER = /^(?!\.+$)[^\p{L}\d]*$/u;
+
 /** `text`, a study comment, without its sentences that quote a win rate (`WIN_RATE`). */
 export function withoutWinRates(text: string): string {
   return text
@@ -157,10 +163,12 @@ export function withoutWinRates(text: string): string {
     .flatMap((line) => {
       const starts = [0, ...sentenceEnds(line)];
       const sentences = starts.map((start, i) => line.slice(start, starts[i + 1]).trim());
-      const kept = sentences.filter((sentence) => !WIN_RATE.test(sentence));
-      if (kept.length === sentences.length) return [line];
-      // What follows a dropped sentence's end ("62%, but we're used to it. ;)") goes with it.
-      const rest = kept.filter((sentence) => /[\p{L}\d]/u.test(sentence)).join(' ');
+      const dropped: boolean[] = [];
+      sentences.forEach((sentence, i) => {
+        dropped[i] = WIN_RATE.test(sentence) || (!!dropped[i - 1] && LEFTOVER.test(sentence));
+      });
+      if (!dropped.includes(true)) return [line];
+      const rest = sentences.filter((sentence, i) => sentence && !dropped[i]).join(' ');
       return rest ? [rest] : [];
     })
     .join('\n');
