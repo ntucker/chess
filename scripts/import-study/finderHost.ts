@@ -21,7 +21,7 @@
  */
 import { join } from 'node:path';
 
-import { type Analysis, sketched } from '@/evaluation/evaluation';
+import { type Analysis, SKETCH_DEPTH, sketched } from '@/evaluation/evaluation';
 import type { Lesson, PositionKey, Uci } from '@/lesson/lesson';
 import { guideOrder } from '@/lesson/mistakes';
 import { findOpportunities, type FinderInput, type FinderResult } from '@/opportunity/finder';
@@ -133,7 +133,9 @@ async function host(
     replies: ({ key }) => replies.get(key),
     analysis: ({ key }) => {
       const row = sketches.get(key);
-      return fulls.get(key) ?? (row && { lines: row.lines, depth: row.depth, final: false });
+      // A sketch kept short of `SKETCH_DEPTH` is a search that ended sooner (a mate), so it's final.
+      const final = !!row && row.depth < SKETCH_DEPTH;
+      return fulls.get(key) ?? (row && { lines: row.lines, depth: row.depth, final });
     },
     guideMoves,
   };
