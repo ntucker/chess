@@ -12,13 +12,13 @@ import { Importer } from './ImportPage';
 
 // Its font needs Expo's asset registry, which the web preset doesn't resolve.
 jest.mock('@expo/vector-icons/Ionicons', () => () => null);
-// The row's link: the test reads where it goes.
-const mockLink = jest.fn();
+// The row's link, as asChild hands it on: pressing the row follows its href.
+const mockFollow = jest.fn();
 jest.mock('expo-router', () => ({
-  Link: ({ href, children }: { href: unknown; children: unknown }) => {
-    mockLink(href);
-    return children;
-  },
+  Link: ({ href, children }: { href: unknown; children: { props: object } }) =>
+    jest
+      .requireActual<typeof import('react')>('react')
+      .cloneElement(children as never, { onPress: () => mockFollow(href) }),
 }));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -53,8 +53,8 @@ describe('Importer', () => {
     expect(byLabel(host, 'Lost')).not.toBeNull();
     act(() => byLabel(host, 'Review as Black')!.click());
     expect(byLabel(host, 'Won')).not.toBeNull();
-    expect(byLabel(host, 'Review Lance5500 – TryingHard87 as Black')).not.toBeNull();
-    expect(mockLink).toHaveBeenLastCalledWith(
+    act(() => byLabel(host, 'Review Lance5500 – TryingHard87 as Black')!.click());
+    expect(mockFollow).toHaveBeenCalledWith(
       reviewHref(['d2d4', 'd7d5', 'c2c4', 'c7c6'], 'black', undefined, {
         players: { white: 'Lance5500', black: 'TryingHard87' },
         from: 'https://lichess.org/q7ZvsdUF',

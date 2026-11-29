@@ -140,7 +140,7 @@ function GameRow({
     from: game.from,
     result: game.result,
   });
-  const link = (
+  const rowContent = (
     <Pressable
       accessibilityRole="link"
       accessibilityLabel={`Review ${white} – ${black} as ${colorName(side)}`}
@@ -203,10 +203,10 @@ function GameRow({
     <View style={[styles.row, !playable && styles.disabled]}>
       {playable ? (
         <Link href={href} asChild>
-          {link}
+          {rowContent}
         </Link>
       ) : (
-        link
+        rowContent
       )}
       <HeaderButton
         face={() => <PieceGlyph role="king" color={other} size={24} />}
