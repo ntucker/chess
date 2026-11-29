@@ -117,9 +117,10 @@ export function sentenceEnds(text: string): number[] {
 const CITATION = /https:\/\/lichess\.org\/study\/\w+\/\w+,?(?:\s+\d{4}\.\d\d\.\d\d)?$/;
 
 /**
- * `text`, a study comment, without the sentence that cites the chapter it was copied from: nothing
- * when that is all it says ("Tarrasch Variation: - Theory B, …, https://lichess.org/study/…"), or the
- * sentences before it ("Black must hit d4. See https://lichess.org/study/…").
+ * `text`, a study comment, without the sentence that cites the chapter it was copied from: the
+ * sentences before it ("Black must hit d4. See https://lichess.org/study/…"), or nothing when no
+ * sentence ends before the link. Chapter headers have none ("Tarrasch Variation: - Theory B, …,
+ * https://lichess.org/study/…"), so an unpunctuated lead-in goes with them.
  */
 export function withoutCitation(text: string): string {
   const citation = CITATION.exec(text);
@@ -128,13 +129,23 @@ export function withoutCitation(text: string): string {
   return before.slice(0, sentenceEnds(before).at(-1) ?? 0).trim();
 }
 
+const WIN_RATE_WORD = String.raw`win[\s-]?rates?`;
+const RATE = String.raw`\b(?:${WIN_RATE_WORD}|scor(?:e|es|ed|ing))\b`;
+const PERCENT = String.raw`\d\s?(?:%|percent\b)`;
+
 /**
- * A sentence that quotes a win rate: "61% winrate for Black.", "61 winrate for Black.", "Black scores
- * 54% here.", "The winrates jump from 47 to 55%.", or a bare "49%.". Studies give these without saying
- * which games or ratings they count, so a note must not repeat them as fact.
+ * A sentence that quotes a win rate. Studies give these without saying which games or ratings they
+ * count, so a note must not repeat them as fact.
  */
-const WIN_RATE =
-  /\d\s?%.*\b(?:win\s?rates?|scor(?:e|es|ed|ing))\b|\b(?:win\s?rates?|scor(?:e|es|ed|ing))\b.*\d\s?%|\d\s+win\s?rates?\b|^\d+(?:\.\d+)?\s?%\W*$/i;
+const WIN_RATE = new RegExp(
+  [
+    `${PERCENT}.*${RATE}`, // "61% winrate for Black."
+    `${RATE}.*${PERCENT}`, // "Black scores 54% here.", "The winrates jump from 47 to 55%."
+    String.raw`\d\s+${WIN_RATE_WORD}\b`, // "61 winrate for Black."
+    String.raw`^\d+(?:\.\d+)?\s?%\W*$`, // a bare "49%."
+  ].join('|'),
+  'i',
+);
 
 /** `text`, a study comment, without its sentences that quote a win rate (`WIN_RATE`). */
 export function withoutWinRates(text: string): string {
@@ -143,9 +154,10 @@ export function withoutWinRates(text: string): string {
     .flatMap((line) => {
       const starts = [0, ...sentenceEnds(line)];
       const sentences = starts.map((start, i) => line.slice(start, starts[i + 1]).trim());
-      if (!sentences.some((sentence) => WIN_RATE.test(sentence))) return [line];
-      const kept = sentences.filter((sentence) => sentence && !WIN_RATE.test(sentence)).join(' ');
-      return kept ? [kept] : [];
+      const kept = sentences.filter((sentence) => !WIN_RATE.test(sentence));
+      if (kept.length === sentences.length) return [line];
+      const rest = kept.filter(Boolean).join(' ');
+      return rest ? [rest] : [];
     })
     .join('\n');
 }

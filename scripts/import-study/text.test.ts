@@ -6,6 +6,7 @@ import {
   letterCastling,
   moveInWords,
   namedMoves,
+  readComment,
   shorten,
   sideDoes,
   textVerdicts,
@@ -66,6 +67,10 @@ describe('withoutWinRates', () => {
     expect(withoutWinRates('61 winrate for Black here.\nIf a3, play Bd7.')).toBe(
       'If a3, play Bd7.',
     );
+  });
+
+  it('reads percent spelled out and a hyphenated win-rate', () => {
+    expect(withoutWinRates('A 60 percent win-rate for Black. Play Nf6.')).toBe('Play Nf6.');
   });
 
   it('keeps other numbers and blank lines', () => {
@@ -185,5 +190,15 @@ describe('moveInWords', () => {
     expect(words('3r4/4Pk2/8/8/8/8/8/4K3 w - - 0 1', 'exd8=N+')).toBe(
       'Taking on d8 with the pawn and promoting to a knight, giving check',
     );
+  });
+});
+
+describe('readComment', () => {
+  it('letters castling, then drops win rates and the citation', () => {
+    expect(
+      readComment(
+        ' Castle with 0-0. 61% winrate for Black. See https://lichess.org/study/abcd1234/efgh5678 ',
+      ),
+    ).toBe('Castle with O-O.');
   });
 });
