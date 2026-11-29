@@ -145,58 +145,65 @@ function GameRow({
       accessibilityRole="link"
       accessibilityLabel={`Review ${white} – ${black} as ${colorName(side)}`}
       disabled={!playable}
-      style={({ pressed, hovered }) => [
-        styles.rowLink,
-        (pressed || hovered) && { backgroundColor: color.tones.neutral.subtle },
-      ]}
+      // A static style: Link's asChild drops a style function, so the hover shows on the face inside.
+      style={styles.rowPress}
     >
-      <View
-        style={[
-          styles.badge,
-          { backgroundColor: mood ? BADGES[mood].tone(color) : color.tones.neutral.subtle },
-        ]}
-        aria-label={mood ? BADGES[mood].name : 'Unfinished'}
-        role="img"
-      >
-        <Text role="body" style={styles.badgeText}>
-          {mood ? BADGES[mood].text : '*'}
-        </Text>
-      </View>
-      <View style={styles.middle}>
-        <View style={styles.names}>
+      {({ pressed, hovered }) => (
+        <View
+          style={[
+            styles.rowLink,
+            (pressed || hovered) && { backgroundColor: color.tones.neutral.subtle },
+          ]}
+        >
           <View
-            role="img"
-            aria-label={`You play ${colorName(side)}`}
             style={[
-              styles.dot,
-              { backgroundColor: pieceColors[side], borderColor: color.textSecondary },
+              styles.badge,
+              { backgroundColor: mood ? BADGES[mood].tone(color) : color.tones.neutral.subtle },
             ]}
-          />
-          <Text role="body" numberOfLines={1} style={styles.players}>
-            {white} – {black}
-          </Text>
+            aria-label={mood ? BADGES[mood].name : 'Unfinished'}
+            role="img"
+          >
+            <Text role="body" style={styles.badgeText}>
+              {mood ? BADGES[mood].text : '*'}
+            </Text>
+          </View>
+          <View style={styles.middle}>
+            <View style={styles.names}>
+              <View
+                role="img"
+                aria-label={`You play ${colorName(side)}`}
+                style={[
+                  styles.dot,
+                  { backgroundColor: pieceColors[side], borderColor: color.textSecondary },
+                ]}
+              />
+              <Text role="body" numberOfLines={1} style={styles.players}>
+                {white} – {black}
+              </Text>
+            </View>
+            {detail ? (
+              <Text role="caption" tone="secondary" numberOfLines={1}>
+                {detail}
+              </Text>
+            ) : null}
+          </View>
+          <View style={styles.end}>
+            {game.speed ? (
+              <Ionicons
+                name={SPEED_ICON[game.speed]}
+                size={16}
+                color={color.textSecondary}
+                aria-label={game.speed}
+              />
+            ) : null}
+            {game.date ? (
+              <Text role="caption" tone="secondary">
+                {dayLabel(game.date, new Date())}
+              </Text>
+            ) : null}
+          </View>
         </View>
-        {detail ? (
-          <Text role="caption" tone="secondary" numberOfLines={1}>
-            {detail}
-          </Text>
-        ) : null}
-      </View>
-      <View style={styles.end}>
-        {game.speed ? (
-          <Ionicons
-            name={SPEED_ICON[game.speed]}
-            size={16}
-            color={color.textSecondary}
-            aria-label={game.speed}
-          />
-        ) : null}
-        {game.date ? (
-          <Text role="caption" tone="secondary">
-            {dayLabel(game.date, new Date())}
-          </Text>
-        ) : null}
-      </View>
+      )}
     </Pressable>
   );
   const row = (
@@ -259,9 +266,8 @@ const styles = StyleSheet.create({
   boxButton: { position: 'absolute', right: 6, top: 8 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   disabled: { opacity: 0.45 },
+  rowPress: { flex: 1, minWidth: 0 },
   rowLink: {
-    flex: 1,
-    minWidth: 0,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
