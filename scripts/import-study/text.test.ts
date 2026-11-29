@@ -64,6 +64,10 @@ describe('withoutWinRates', () => {
       'If White plays Bc2, we play Qb6.',
     );
     expect(withoutWinRates('Black scores 54% here.')).toBe('');
+    expect(withoutWinRates("White's winrate is 62%, but we're used to it. ;)\nPlay Nf6.")).toBe(
+      'Play Nf6.',
+    );
+    expect(withoutWinRates('61% win-rate for Black. 61 win rate here.')).toBe('');
     expect(withoutWinRates('61 winrate for Black here.\nIf a3, play Bd7.')).toBe(
       'If a3, play Bd7.',
     );

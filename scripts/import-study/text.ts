@@ -129,8 +129,7 @@ export function withoutCitation(text: string): string {
   return before.slice(0, sentenceEnds(before).at(-1) ?? 0).trim();
 }
 
-// Studies write "winrate", "win rate" or "win-rate"; "percent" counts only right before one, since
-// beside "scores" it also names ordinary numbers ("scores better with a 2 percent space edge").
+// Studies write "winrate", "win rate" or "win-rate".
 const WIN_RATE_WORD = String.raw`win[\s-]?rates?`;
 const RATE_WORD = String.raw`\b(?:${WIN_RATE_WORD}|scor(?:e|es|ed|ing))\b`;
 const PERCENT = String.raw`\d\s?%`;
@@ -143,7 +142,9 @@ const WIN_RATE = new RegExp(
   [
     `${PERCENT}.*${RATE_WORD}`, // "61% winrate for Black."
     `${RATE_WORD}.*${PERCENT}`, // "Black scores 54% here.", "The winrates jump from 47 to 55%."
-    String.raw`\d\s+(?:percent\s+)?${WIN_RATE_WORD}\b`, // "61 winrate", "60 percent win-rate"
+    // "61 winrate", "60 percent win-rate": "percent" only right before the word, since beside
+    // "scores" it also names ordinary numbers ("scores better with a 2 percent space edge").
+    String.raw`\d\s+(?:percent\s+)?${WIN_RATE_WORD}\b`,
     String.raw`^\d+(?:\.\d+)?\s?%\W*$`, // a bare "49%."
   ].join('|'),
   'i',
@@ -158,7 +159,8 @@ export function withoutWinRates(text: string): string {
       const sentences = starts.map((start, i) => line.slice(start, starts[i + 1]).trim());
       const kept = sentences.filter((sentence) => !WIN_RATE.test(sentence));
       if (kept.length === sentences.length) return [line];
-      const rest = kept.filter(Boolean).join(' ');
+      // What follows a dropped sentence's end ("62%, but we're used to it. ;)") goes with it.
+      const rest = kept.filter((sentence) => /[\p{L}\d]/u.test(sentence)).join(' ');
       return rest ? [rest] : [];
     })
     .join('\n');
