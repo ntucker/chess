@@ -88,6 +88,8 @@ describe('speedOf', () => {
     expect(speedOf('1/86400')).toBe('daily');
     expect(speedOf('1/86399')).toBe('classical');
     expect(speedOf('0/86400')).toBeUndefined();
+    expect(speedOf('300+10000')).toBeUndefined();
+    expect(speedOf('10000000')).toBeUndefined();
     expect(speedOf('40/')).toBeUndefined();
     expect(speedOf(undefined)).toBeUndefined();
   });

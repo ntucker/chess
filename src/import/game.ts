@@ -84,11 +84,12 @@ const DAY_SECONDS = DAY_MS / 1000;
  * or more a move (`1/86400`) is a correspondence game.
  */
 export function speedOf(control?: string): Speed | undefined {
+  // Moves from 1, and at most 7 digits of seconds (lichess's longest, 14 days a move, has 7) and 4 of increment.
   const period = control?.split(':')[0].match(/^(?:([1-9]\d*)\/)?(\d{1,7})(?:\+(\d{1,4}))?$/);
   if (!period) return undefined;
-  const base = Number(period[2]);
-  if (period[1] && base / Number(period[1]) >= DAY_SECONDS) return 'daily';
-  const total = base + 40 * Number(period[3] ?? 0);
+  const [, moves, base, increment = '0'] = period;
+  if (moves && Number(base) / Number(moves) >= DAY_SECONDS) return 'daily';
+  const total = Number(base) + 40 * Number(increment);
   return total < 180 ? 'bullet' : total < 480 ? 'blitz' : total < 1500 ? 'rapid' : 'classical';
 }
 
