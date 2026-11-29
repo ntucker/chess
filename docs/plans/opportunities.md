@@ -148,9 +148,11 @@ move. Its row starts before our entering move
   A higher score with nothing won yet is not a payoff, since a player at the band's
   level still has to find the moves: a line goes on until it passes `obviouslyWon` (three points of
   material up, mate, or our second-best move also wins), and a line that hasn't passed it within 10
-  of our moves (a setting, default 10, replacing Act III's stop at 6) adds nothing.
+  of our moves (a setting, default 10, replacing Act III's stop at 6) gains nothing but keeps any
+  loss: it counts at its best-play score where that is below the board's, else at the board's.
 - The list shows the score as Set up (reach) × Trapped (the chance the opponent goes wrong at least
-  once on the way) × Gain (the average payoff when they do), so Trapped × Gain is the payoff.
+  once on the way) × Gain (payoff ÷ Trapped: what each time they go wrong is worth once the lines
+  where they don't have paid back our own worse moves), so Trapped × Gain is the payoff.
 
 The set-up's opportunity guide, explored like an opening guide, shows each opponent reply the
 payoff follows and the opponent's best reply, each walked through to its concrete payoff.
