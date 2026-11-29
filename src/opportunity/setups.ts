@@ -322,8 +322,9 @@ function setupsFrom(
   const opening = walkTo(start, line);
   if (!opening) throw new Error(`The start line isn't legal: ${start} ${line.join(' ')}`);
   const lastPly = line.length + limits.maxPlies;
-  // An estimate answers move by move, nearest first: a likely line's deep positions would keep the
-  // set-ups one move away waiting (6.Qa4 Bd6's took 40 searches before any set-up showed).
+  // An estimate answers nearest first: fewest plies, then most reached (reach is under 1, so it
+  // orders only within a ply). Most reached first, a likely line's deep positions kept the set-ups
+  // one move away waiting (6.Qa4 Bd6's took 40 searches before any set-up showed).
   const frontier = new LikeliestFirst<Node>((node) =>
     measure === 'full' ? node.reach : node.reach - node.line.length,
   );
@@ -407,7 +408,7 @@ function setupsFrom(
     const way = ways.reduce((most, w) =>
       reach(w.from.key, false) > reach(most.from.key, false) ? w : most,
     );
-    if (measure === 'estimate') return estimatedSetup(node, way, mistakes);
+    if (measure === 'estimate') return estimatedSetup(way, mistakes);
     const beforeAnalysis = full(way.from);
     const after = theirs(node, limits.setupMoves, 1, gamesAt.get(node.key));
     if (!beforeAnalysis || !after || board === undefined) return undefined;
@@ -419,19 +420,7 @@ function setupsFrom(
       (total, [share, score]) => total + (score > base ? share : 0),
       0,
     );
-    if (!trapped || payoff <= limits.minPayoff) return undefined;
-    const setUp = reach(way.from.key, false);
-    return {
-      line: [...way.from.line.slice(line.length), way.uci],
-      mistakes,
-      reach: setUp,
-      payoff,
-      trapped,
-      gain: payoff / trapped,
-      score: setUp * payoff,
-      before,
-      entering: way.cost,
-    };
+    return setupOf(way, mistakes, { before, payoff, trapped });
   }
 
   /**
@@ -440,17 +429,26 @@ function setupsFrom(
    * mistake's cost at its share, over the higher of the board's score and
    * the score before. Only the mistakes count as trapped lines.
    */
-  function estimatedSetup(node: Node, way: Way, mistakes: readonly SetupMistake[]) {
+  function estimatedSetup(way: Way, mistakes: readonly SetupMistake[]) {
     const beforeAnalysis = sketch(way.from);
     if (!beforeAnalysis || board === undefined) return undefined;
     const before = scoreOf(beforeAnalysis);
     const gained = mistakes.reduce((total, { share, cost }) => total + share * cost, 0);
     const payoff = before - way.cost + gained - Math.max(board, before);
     const trapped = mistakes.reduce((total, { share }) => total + share, 0);
-    if (payoff <= limits.minPayoff) return undefined;
+    return setupOf(way, mistakes, { before, payoff, trapped });
+  }
+
+  /** The set-up entered by `way`, from its measured numbers, if its payoff clears `minPayoff`. */
+  function setupOf(
+    way: Way,
+    mistakes: readonly SetupMistake[],
+    { before, payoff, trapped }: Pick<Setup, 'before' | 'payoff' | 'trapped'>,
+  ): Setup | undefined {
+    if (!trapped || payoff <= limits.minPayoff) return undefined;
     const setUp = reach(way.from.key, false);
     return {
-      line: [...way.from.line.slice(line.length), node.line.at(-1)!],
+      line: [...way.from.line.slice(line.length), way.uci],
       mistakes,
       reach: setUp,
       payoff,

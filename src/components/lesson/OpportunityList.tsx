@@ -480,9 +480,9 @@ function findRow({
 }
 
 /**
- * A row: pressing it plays its line. Its bookmark, beside it, saves or
- * forgets the find; every row keeps the bookmark's room, so the meters line
- * up down the list.
+ * A row: pressing it plays its line (`ListRow.plays`). A saved find's
+ * bookmark, beside it, forgets it; every row keeps the bookmark's room, so
+ * the meters line up down the list.
  */
 function Row({
   row,
