@@ -12,8 +12,14 @@ import { Importer } from './ImportPage';
 
 // Its font needs Expo's asset registry, which the web preset doesn't resolve.
 jest.mock('@expo/vector-icons/Ionicons', () => () => null);
-const mockPush = jest.fn();
-jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush }) }));
+// The row's link: the test reads where it goes.
+const mockLink = jest.fn();
+jest.mock('expo-router', () => ({
+  Link: ({ href, children }: { href: unknown; children: unknown }) => {
+    mockLink(href);
+    return children;
+  },
+}));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -42,14 +48,13 @@ const byLabel = (host: HTMLElement, label: string) =>
 
 describe('Importer', () => {
   it('reads a pasted game into a row that opens its review, as the side its king picks', () => {
-    mockPush.mockClear();
     const { host, unmount } = render(PGN);
     expect(host.textContent).toContain('Lance5500 – TryingHard87');
     expect(byLabel(host, 'Lost')).not.toBeNull();
     act(() => byLabel(host, 'Review as Black')!.click());
     expect(byLabel(host, 'Won')).not.toBeNull();
-    act(() => byLabel(host, 'Review Lance5500 – TryingHard87 as Black')!.click());
-    expect(mockPush).toHaveBeenCalledWith(
+    expect(byLabel(host, 'Review Lance5500 – TryingHard87 as Black')).not.toBeNull();
+    expect(mockLink).toHaveBeenLastCalledWith(
       reviewHref(['d2d4', 'd7d5', 'c2c4', 'c7c6'], 'black', undefined, {
         players: { white: 'Lance5500', black: 'TryingHard87' },
         from: 'https://lichess.org/q7ZvsdUF',

@@ -1,12 +1,13 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Pressable, Stack, Text, Textarea, useTheme } from '@reactive/silk-native';
-import { useRouter } from 'expo-router';
+import { Link } from 'expo-router';
 import { type ComponentProps, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { BrowserOnly } from '@/components/BrowserOnly';
 import { HeaderButton } from '@/components/HeaderButton';
 import { Page } from '@/components/Page';
+import { textColumn } from '@/components/PageIntro';
 import { PieceGlyph } from '@/components/PieceGlyph';
 import { Tip } from '@/components/Tip';
 import { type Color, colorName, opposite } from '@/game/replay';
@@ -15,6 +16,7 @@ import { dayLabel, gameFromPgn, type ImportedGame, type Speed } from '@/import/g
 import { reviewHref } from '@/review/address';
 import { pieceColors } from '@/theme/pieceColors';
 import { fonts } from '@/theme/theme';
+import { plural } from '@/words';
 
 /**
  * Whether a button can read the clipboard: only a browser lets it (a phone
@@ -38,10 +40,12 @@ export function ImportPage({ q }: { readonly q?: string }) {
       header={{ place: { name: 'Import' }, back: { href: '/', label: 'Back to the board' } }}
       maxWidth={IMPORT_MAX}
     >
-      <BrowserOnly fallback={<ImportBox text="" onText={() => {}} canPaste={false} />}>
-        {/* The box reads `initial` once, so a new ?q= takes a new box. */}
-        <Importer key={q} initial={q ?? ''} />
-      </BrowserOnly>
+      <Stack gap="4" style={styles.content}>
+        <BrowserOnly fallback={<ImportBox text="" onText={() => {}} canPaste={false} />}>
+          {/* The box reads `initial` once, so a new ?q= takes a new box. */}
+          <Importer key={q} initial={q ?? ''} />
+        </BrowserOnly>
+      </Stack>
     </Page>
   );
 }
@@ -53,10 +57,10 @@ export function Importer({ initial }: { readonly initial: string }) {
   const [side, setSide] = useState<Color>('white');
   const game = useMemo(() => gameFromPgn(text), [text]);
   return (
-    <Stack gap="4" style={styles.content}>
+    <>
       <ImportBox text={text} onText={setText} canPaste={CAN_PASTE} />
       {game ? <GameRow game={game} side={side} onSide={setSide} /> : null}
-    </Stack>
+    </>
   );
 }
 
@@ -124,82 +128,86 @@ function GameRow({
 }) {
   const { theme } = useTheme();
   const { color } = theme.semantic;
-  const router = useRouter();
   const other = opposite(side);
   const { white = 'White', black = 'Black' } = game.players;
   const playable = game.standard;
   const mood = game.result && sideMood(game.result, side);
-  const detail = [game.opening, playable && `${Math.ceil(game.moves.length / 2)} moves`]
+  const detail = [game.opening, playable && plural(Math.ceil(game.moves.length / 2), 'move')]
     .filter(Boolean)
     .join(' · ');
-  const open = () =>
-    router.push(
-      reviewHref(game.moves, side, undefined, {
-        players: game.players,
-        from: game.from,
-        result: game.result,
-      }),
-    );
-  const row = (
-    <View style={[styles.row, !playable && styles.disabled]}>
-      <Pressable
-        accessibilityRole="link"
-        accessibilityLabel={`Review ${white} – ${black} as ${colorName(side)}`}
-        disabled={!playable}
-        onPress={open}
-        style={({ pressed, hovered }) => [
-          styles.rowLink,
-          (pressed || hovered) && { backgroundColor: color.tones.neutral.subtle },
+  const href = reviewHref(game.moves, side, undefined, {
+    players: game.players,
+    from: game.from,
+    result: game.result,
+  });
+  const link = (
+    <Pressable
+      accessibilityRole="link"
+      accessibilityLabel={`Review ${white} – ${black} as ${colorName(side)}`}
+      disabled={!playable}
+      style={({ pressed, hovered }) => [
+        styles.rowLink,
+        (pressed || hovered) && { backgroundColor: color.tones.neutral.subtle },
+      ]}
+    >
+      <View
+        style={[
+          styles.badge,
+          { backgroundColor: mood ? BADGES[mood].tone(color) : color.tones.neutral.subtle },
         ]}
+        aria-label={mood ? BADGES[mood].name : 'Unfinished'}
+        role="img"
       >
-        <View
-          style={[
-            styles.badge,
-            { backgroundColor: mood ? BADGES[mood].tone(color) : color.tones.neutral.subtle },
-          ]}
-          aria-label={mood ? BADGES[mood].name : 'Unfinished'}
-          role="img"
-        >
-          <Text role="body" style={styles.badgeText}>
-            {mood ? BADGES[mood].text : '*'}
+        <Text role="body" style={styles.badgeText}>
+          {mood ? BADGES[mood].text : '*'}
+        </Text>
+      </View>
+      <View style={styles.middle}>
+        <View style={styles.names}>
+          <View
+            role="img"
+            aria-label={`You play ${colorName(side)}`}
+            style={[
+              styles.dot,
+              { backgroundColor: pieceColors[side], borderColor: color.textSecondary },
+            ]}
+          />
+          <Text role="body" numberOfLines={1} style={styles.players}>
+            {white} – {black}
           </Text>
         </View>
-        <View style={styles.middle}>
-          <View style={styles.names}>
-            <View
-              role="img"
-              aria-label={`You play ${colorName(side)}`}
-              style={[
-                styles.dot,
-                { backgroundColor: pieceColors[side], borderColor: color.textSecondary },
-              ]}
-            />
-            <Text role="body" numberOfLines={1} style={styles.players}>
-              {white} – {black}
-            </Text>
-          </View>
-          {detail ? (
-            <Text role="caption" tone="secondary" numberOfLines={1}>
-              {detail}
-            </Text>
-          ) : null}
-        </View>
-        <View style={styles.end}>
-          {game.speed ? (
-            <Ionicons
-              name={SPEED_ICON[game.speed]}
-              size={16}
-              color={color.textSecondary}
-              aria-label={game.speed}
-            />
-          ) : null}
-          {game.date ? (
-            <Text role="caption" tone="secondary">
-              {dayLabel(game.date, new Date())}
-            </Text>
-          ) : null}
-        </View>
-      </Pressable>
+        {detail ? (
+          <Text role="caption" tone="secondary" numberOfLines={1}>
+            {detail}
+          </Text>
+        ) : null}
+      </View>
+      <View style={styles.end}>
+        {game.speed ? (
+          <Ionicons
+            name={SPEED_ICON[game.speed]}
+            size={16}
+            color={color.textSecondary}
+            aria-label={game.speed}
+          />
+        ) : null}
+        {game.date ? (
+          <Text role="caption" tone="secondary">
+            {dayLabel(game.date, new Date())}
+          </Text>
+        ) : null}
+      </View>
+    </Pressable>
+  );
+  const row = (
+    <View style={[styles.row, !playable && styles.disabled]}>
+      {playable ? (
+        <Link href={href} asChild>
+          {link}
+        </Link>
+      ) : (
+        link
+      )}
       <HeaderButton
         face={() => <PieceGlyph role="king" color={other} size={24} />}
         accessibilityRole="button"
@@ -237,10 +245,17 @@ const SPEED_ICON: Record<Speed, ComponentProps<typeof Ionicons>['name']> = {
 const IMPORT_MAX = 640;
 
 const styles = StyleSheet.create({
-  content: { paddingHorizontal: 16, paddingVertical: 12 },
+  content: { ...textColumn, maxWidth: IMPORT_MAX },
   box: { flexDirection: 'row', alignItems: 'flex-start' },
   // Leaves room for the button at its end, so no text runs under it.
-  field: { flex: 1, minHeight: 52, paddingRight: 44, fontFamily: fonts.mono, fontSize: 13 },
+  field: {
+    flex: 1,
+    minWidth: 0,
+    minHeight: 52,
+    paddingRight: 44,
+    fontFamily: fonts.mono,
+    fontSize: 13,
+  },
   boxButton: { position: 'absolute', right: 6, top: 8 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   disabled: { opacity: 0.45 },
