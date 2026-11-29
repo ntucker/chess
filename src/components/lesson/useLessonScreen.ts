@@ -183,8 +183,6 @@ export function useLessonScreen({
       picked ? withOpenings(withSavedFinds(picked, saved), index) : openingsLesson(index, side),
     [picked, saved, index, side],
   );
-  // All of an imported game: nobody plays on from its end.
-  const playedThrough = !!played && sameLine(played.moves, store[0].moves);
   const {
     game,
     opponent,
@@ -209,7 +207,11 @@ export function useLessonScreen({
     modeState,
     startsRun,
     chooseMode,
-  } = useLesson(lesson, store, { pending, playedThrough });
+  } = useLesson(lesson, store, {
+    pending,
+    // All of an imported game: nobody plays on from its end.
+    playedThrough: !!played,
+  });
   const { mode } = modeState;
   const [, dispatchGame] = store;
   const { auto } = useSettings();

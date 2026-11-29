@@ -229,11 +229,11 @@ export function useOpeningsGame(at: Address, entry: string | undefined) {
   const [shown] = store;
   return {
     store,
-    /** The game the page's game was imported from, while its moves are still that game's. */
-    played:
-      played && shown.moves.length > 0 && startsWith(played.moves, shown.moves)
-        ? played
-        : undefined,
+    /**
+     * The game the page's game was imported from, while its moves are all of
+     * that game's: stepping through them keeps it, any move made drops it.
+     */
+    played: played && sameLine(played.moves, shown.moves) ? played : undefined,
     /** The lesson the page's game plays. */
     lesson: pending ? shownLesson : picked,
     /** The side the page's game is played from. */

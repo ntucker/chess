@@ -150,10 +150,11 @@ describe('useOpeningsGame', () => {
     expect(mockRouter.push).toHaveBeenCalledWith('/lesson/caro-kann', AT_ONCE);
     await push('caro-kann');
     expect(latest().played).toEqual(played);
-    // Stepping back keeps it; a move of the learner's own leaves it.
-    await act(() => latest().store[1]({ type: 'goto', ply: 2 }));
+    // Stepping back keeps it; a move from there leaves it, even the game's own.
+    await act(() => latest().store[1]({ type: 'goto', ply: 1 }));
     expect(latest().played).toEqual(played);
-    await play('d2d3');
+    await play('c7c6');
+    expect(moves()).toEqual(uciLine('e4', 'c6'));
     expect(latest().played).toBeUndefined();
   });
 
