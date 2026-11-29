@@ -1,9 +1,17 @@
 import { Surface, useFlickGesture, useTheme } from '@reactive/silk-native';
-import { type ComponentProps, type ReactNode, useState } from 'react';
+import {
+  type ComponentProps,
+  type ComponentRef,
+  type ReactNode,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import { PixelRatio, StyleSheet, View } from 'react-native';
 import { GestureDetector } from 'react-native-gesture-handler';
 
 import { asideAfter, type CardAside } from '@/board/cardAside';
+import { boardSquareSize } from '@/board/drawing';
 import { gameEnding } from '@/game/ending';
 import Board, { type BoardProps } from '@/components/Board';
 import { EndingCard } from '@/components/EndingCard';
@@ -293,35 +301,35 @@ export function BoardColumnPlaceholder({ still }: { readonly still?: StillGame }
 }
 
 /**
- * Drawn the size chessground draws the board that replaces it, centered as it
- * is, so none of it shows around that board. Until the frame is measured (a
- * pre-rendered page before its script runs), it fills the frame.
+ * Drawn at the size of the chessground board that replaces it, and centered in
+ * the frame as that board is, so none of it shows around that board. Until the
+ * frame is measured (a pre-rendered page before its script runs), it fills the frame.
  */
 function StillBoard({ moves, orientation, turnsWithSavedSide }: StillGame) {
   const last = moves && lastStep(moves);
   const styles = useNarrowStyles(STYLES);
-  const [squareSize, setSquareSize] = useState<number>();
+  const frame = useRef<ComponentRef<typeof View>>(null);
+  const [width, setWidth] = useState<number>();
+  // Measured before the first paint, so the board is the right size by the
+  // time chessground paints (onLayout comes frames later, on the web), and
+  // again at each layout after.
+  useLayoutEffect(() => setWidth(frame.current?.getBoundingClientRect().width), []);
   return (
     <View
+      ref={frame}
       {...(turnsWithSavedSide && SAVED_SIDE_PROPS)}
       style={styles.still}
-      onLayout={(event) => setSquareSize(boardSquareSize(event.nativeEvent.layout.width))}
+      onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
     >
       <MiniBoard
         position={last?.key}
         orientation={orientation}
         lit={last?.move ? [last.move.from, last.move.to] : []}
         highlight="lastMove"
-        squareSize={squareSize}
+        squareSize={width === undefined ? undefined : boardSquareSize(width, PixelRatio.get())}
       />
     </View>
   );
-}
-
-/** Chessground's square in a board `width` wide: whole device pixels (its `updateBounds`). */
-function boardSquareSize(width: number) {
-  const ratio = PixelRatio.get();
-  return Math.floor((width * ratio) / 8) / ratio;
 }
 
 /**

@@ -103,3 +103,12 @@ export function squareOffset(square: Square, orientation: Color): readonly [numb
   const rank = Number(square[1]) - 1;
   return orientation === 'white' ? [file, 7 - rank] : [7 - file, rank];
 }
+
+/**
+ * The width of one square on a board `width` wide, in whole device pixels at
+ * `pixelRatio`, as chessground draws it (its `updateBounds`), which leaves the
+ * rest of the width empty around the board.
+ */
+export function boardSquareSize(width: number, pixelRatio: number): number {
+  return Math.floor((width * pixelRatio) / 8) / pixelRatio;
+}
