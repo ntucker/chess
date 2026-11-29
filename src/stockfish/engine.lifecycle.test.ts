@@ -99,6 +99,25 @@ describe('the engine lifecycle', () => {
     expect(watched.updates[2].lines[0].evaluation.pawns).toBe(-0.3);
   });
 
+  it('searches a position again for a watch with its own node limit, and judges depths by it', async () => {
+    const { print, depth, sent } = scripted();
+    print('uciok');
+    watch(['e2e4']);
+    await decided();
+    print('bestmove e7e5');
+    const limited = watch(['e2e4'], { nodes: 60_000 });
+    await decided();
+    expect(sent.at(-1)).toBe('go nodes 60000');
+    depth(10, 50_000, REPLIES);
+    // Printed where its own limit stops it, so not a whole depth.
+    depth(11, 60_100, REPLIES);
+    print('bestmove e7e5');
+    expect(limited.told()).toEqual([
+      [10, REPLIES, false],
+      [10, REPLIES, true],
+    ]);
+  });
+
   it('ranks only the legal moves where fewer than three are', async () => {
     const { print, depth } = scripted();
     print('uciok');

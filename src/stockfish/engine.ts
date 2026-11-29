@@ -246,7 +246,7 @@ export function createUciEngine(name: string, defaultBudget: SearchBudget): UciE
   }
 
   function watch(line: readonly string[], watcher: Watcher, options?: WatchOptions): () => void {
-    const { nodes } = options ?? {};
+    const nodes = options?.nodes;
     const key = nodes === undefined ? line.join(' ') : `${line.join(' ')} @${nodes}`;
     const known = wanted.get(key);
     const position = known ?? {

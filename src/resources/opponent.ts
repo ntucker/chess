@@ -4,7 +4,7 @@ import { useEffect } from 'react';
 
 import type { Analysis } from '@/evaluation/evaluation';
 import type { GameOpponent } from '@/game/game';
-import { isMaia, isPatricia, type Opponent, PATRICIA } from '@/opponent/opponent';
+import { isMaia, isPatricia, type Opponent, PATRICIA_STEPS } from '@/opponent/opponent';
 import { patricia } from '@/patricia/engine';
 import { fullStockfish } from '@/stockfish/engine';
 
@@ -41,7 +41,7 @@ export async function fetchOpponentMove(
 ): Promise<string> {
   if (opponent === 'stockfish-full') return ctrl.fetchIfStale(getFullStockfishMove, line);
   if (isPatricia(opponent))
-    return ctrl.fetchIfStale(getPatriciaMove, PATRICIA[opponent].nodes, line);
+    return ctrl.fetchIfStale(getPatriciaMove, PATRICIA_STEPS[opponent].nodes, line);
   if (opponent !== 'stockfish') return ctrl.fetchIfStale(getMaiaMove, opponent, line);
   return bestMove(await ctrl.fetchIfStale(getAnalysis, 'stockfish', line));
 }

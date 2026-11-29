@@ -118,7 +118,7 @@ const FIRST_FORWARDED_DEPTH = 10;
  */
 export function forwardNeededLines(onLine: (line: string) => void): (line: string) => void {
   let shallow: string[] = [];
-  let before: string[] = [];
+  let previous: string[] = [];
   let forwarded = false;
   return (line) => {
     const info = parseInfo(line);
@@ -126,12 +126,12 @@ export function forwardNeededLines(onLine: (line: string) => void): (line: strin
       forwarded = true;
       onLine(line);
     } else if (info) {
-      if (info.rank === 1) before = shallow;
+      if (info.rank === 1) previous = shallow;
       shallow = addLine(shallow, line, info.rank);
     } else if (line === 'uciok' || line === 'readyok') onLine(line);
     else if (line.startsWith('bestmove')) {
-      if (!forwarded) [...before, ...shallow].forEach(onLine);
-      shallow = before = [];
+      if (!forwarded) [...previous, ...shallow].forEach(onLine);
+      shallow = previous = [];
       forwarded = false;
       onLine(line);
     }

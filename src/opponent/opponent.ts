@@ -12,7 +12,7 @@ import { FULL_STOCKFISH_MB } from '@/stockfish/fullFiles';
  */
 export type Opponent = MaiaRating | PatriciaOpponent | StockfishOpponent;
 
-/** Patricia's steps, easiest first (`PATRICIA`). */
+/** Patricia's steps, easiest first (`PATRICIA_STEPS`). */
 const PATRICIA_OPPONENTS = ['patricia-expert', 'patricia-master', 'patricia-full'] as const;
 export type PatriciaOpponent = (typeof PATRICIA_OPPONENTS)[number];
 
@@ -42,7 +42,7 @@ export const isPatricia = (opponent: Opponent): opponent is PatriciaOpponent =>
  * about 1900, 8,000 about 2200, 64,000 about 2550), and full strength's is
  * a guess below Stockfish's, until the app's own matches measure them.
  */
-export const PATRICIA: Record<PatriciaOpponent, { nodes: number; rating: number }> = {
+export const PATRICIA_STEPS: Record<PatriciaOpponent, { nodes: number; rating: number }> = {
   'patricia-expert': { nodes: 8_000, rating: 2200 },
   'patricia-master': { nodes: 64_000, rating: 2550 },
   'patricia-full': { nodes: 500_000, rating: 3000 },
@@ -87,7 +87,7 @@ export function describeOpponent(opponent: Opponent) {
       style: `Maia plays the way people rated about ${opponent} do.`,
     };
   if (isPatricia(opponent)) {
-    const { rating } = PATRICIA[opponent];
+    const { rating } = PATRICIA_STEPS[opponent];
     const full = opponent === 'patricia-full';
     return {
       name: 'Patricia',
