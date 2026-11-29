@@ -28,6 +28,8 @@ function paintedWidth(frame: number) {
 describe('StillBoard', () => {
   it("takes chessground's size without waiting for onLayout", () => {
     expect(paintedWidth(645)).toBe('640px');
+    // A fractional frame, which rounding to whole pixels would tip up to 416.
+    expect(paintedWidth(415.6)).toBe('408px');
   });
 
   it('fills the frame while the frame has no size', () => {
