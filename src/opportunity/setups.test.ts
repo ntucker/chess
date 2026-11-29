@@ -106,4 +106,18 @@ describe('estimateSetups', () => {
     expect(setup.trapped).toBeCloseTo(0.3);
     expect(setup.score).toBeCloseTo(0.6 * 0.3 * 0.55);
   });
+
+  it("asks for the board's sketch first, which every payoff counts from", () => {
+    // White to move at the board: the walk itself sketches only Black's positions.
+    const { requests } = estimateSetups({
+      start: START,
+      line: at(OPENING).line,
+      side: 'black',
+      answers: { replies: known.replies, analysis: () => undefined },
+    });
+    expect(requests[0]).toEqual({
+      kind: 'sketch',
+      spot: { line: at(OPENING).line, key: at(OPENING).key },
+    });
+  });
 });

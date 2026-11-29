@@ -329,6 +329,9 @@ function setupsFrom(
     measure === 'full' ? node.reach : node.reach - node.line.length,
   );
   frontier.push(opening);
+  // Asked for first: every set-up's payoff counts from the board's score, so none shows without it.
+  const boardAnalysis = measure === 'full' ? full(opening) : sketch(opening);
+  const board = boardAnalysis && scoreOf(boardAnalysis);
   const visited = new Map<PositionKey, Node>();
   // A bound on the games reaching each position (the most any move order allows); none at the board.
   const gamesAt = new Map<PositionKey, number>();
@@ -390,8 +393,6 @@ function setupsFrom(
   }
 
   const reach = reachOf(opening.key, moves, limits.maxPlies);
-  const boardAnalysis = measure === 'full' ? full(opening) : sketch(opening);
-  const board = boardAnalysis && scoreOf(boardAnalysis);
   const setups = [...entered.values()].flatMap(({ node, ways }) => setupAt(node, ways) ?? []);
   setups.sort(rankBy<Setup>(({ line }) => line));
   return { setups, board, requests };
