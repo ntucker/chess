@@ -89,14 +89,15 @@ describe('positionHref', () => {
 });
 
 describe('addressPlayed', () => {
-  it('names an imported game only when its address names who played it and a legal move', () => {
-    const origin = { white: 'Lance5500', result: '0-1' } as const;
+  it('names an imported game only when its address names one and a legal move', () => {
+    const origin = { white: 'A', black: 'B', from: 'https://lichess.org/q7ZvsdUF', result: '0-1' };
     expect(addressPlayed({ ...origin, moves: 'e2e4' })).toEqual({
-      players: { white: 'Lance5500', black: undefined },
-      from: undefined,
+      players: { white: 'A', black: 'B' },
+      from: 'https://lichess.org/q7ZvsdUF',
       result: '0-1',
       moves: ['e2e4'],
     });
+    expect(addressPlayed({ result: '1-0', moves: 'e2e4' })?.result).toBe('1-0');
     expect(addressPlayed({ ...origin, moves: 'e2e5' })).toBeUndefined();
     expect(addressPlayed({ moves: 'e2e4' })).toBeUndefined();
   });

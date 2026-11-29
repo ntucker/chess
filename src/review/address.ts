@@ -86,8 +86,9 @@ export function addressPlayed(
   address: OriginParams & { readonly moves?: string },
 ): PlayedGame | undefined {
   const origin = readOrigin(address);
-  const moves = origin ? addressMoves(address.moves) : [];
-  return origin && moves.length ? { ...origin, moves } : undefined;
+  if (!origin) return undefined;
+  const moves = addressMoves(address.moves);
+  return moves.length ? { ...origin, moves } : undefined;
 }
 
 /** Who played the game an address names, its page elsewhere, and how it ended there. */
