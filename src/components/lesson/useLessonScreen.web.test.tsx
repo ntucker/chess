@@ -147,6 +147,7 @@ describe('useLessonScreen', () => {
     });
     expect(board.onSwap).toBeUndefined();
     expect(board.rival.name).toBe('White');
+    expect(board.rival.detail).toMatch(/^The guide's moves, then /);
     expect(learner).toBe('black');
     expect(idea?.title).toBe('The idea');
     expect(scoresheet.ply).toBe(3);
@@ -212,6 +213,18 @@ describe('useLessonScreen', () => {
     expect(review.button.href).toEqual(reviewHref(played.moves, 'black', 'caro-kann', played));
     expect(share.href).toEqual(positionHref(played.moves, 3, 'black', 'caro-kann', played));
     expect(link).toEqual({ url: 'https://lichess.org/q7ZvsdUF', site: 'lichess' });
+  });
+  it("calls an imported game's unnamed rival the opponent, not the guide", async () => {
+    const played = { moves: uciLine('e4', 'c6', 'd4'), result: '1-0' } as const;
+    await act(async () => {
+      root = createRoot();
+      root.render(
+        <LessonIndexContext value={FIXTURE_INDEX}>
+          <Screen picked={CARO_KANN} start={played.moves.slice()} played={played} />
+        </LessonIndexContext>,
+      );
+    });
+    expect(shown().board.rival).toMatchObject({ name: 'Opponent', detail: 'White' });
   });
 
   it("names the rival's moves as likely replies, with whose they are", async () => {

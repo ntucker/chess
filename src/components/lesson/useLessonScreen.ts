@@ -8,6 +8,7 @@ import type { ScoresheetReview } from '@/components/ReviewLinks';
 import type { ShareLink } from '@/components/ShareLink';
 import type { Scoresheet } from '@/components/Scoresheet';
 import type { ScoresheetOpener } from '@/components/ScoresheetPage';
+import { sideNames } from '@/components/review/reviewView';
 import type { BoardColumn } from '@/components/Stage';
 import { gameLink, type GameLinkTarget } from '@/game/origin';
 import { type Color, colorName, opposite, playMove, readPositionKey } from '@/game/replay';
@@ -379,11 +380,13 @@ export function useLessonScreen({
     board: {
       game,
       rival: {
-        name: played?.players?.[rival] ?? colorName(rival),
-        // A named player played the game's moves, not the engine: their bar gives the side, as the learner's does.
-        detail: played?.players?.[rival]
-          ? colorName(rival)
-          : `The guide's moves, then ${described.lead.toLowerCase()}`,
+        // An imported game's moves are its players', not the guide's: the bar names them as its review does.
+        ...(played
+          ? { name: sideNames(learner, played.players)[rival], detail: colorName(rival) }
+          : {
+              name: colorName(rival),
+              detail: `The guide's moves, then ${described.lead.toLowerCase()}`,
+            }),
         // A phone's bar has room for the strength alone: its control says how it plays.
         detailWideOnly: true,
       },
