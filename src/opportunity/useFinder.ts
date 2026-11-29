@@ -22,14 +22,16 @@ import { type ExplorerCounts, getExplorerCounts } from '@/resources/explorer';
 import { getMaiaShares } from '@/resources/maia';
 import { useNeedsStockfish } from '@/stockfish/demand';
 
-import { byScore, type Find, findOpportunities, keeps } from './finder';
+import { byScore, type Find, findOpportunities, type FinderInput, keeps } from './finder';
 import { MIN_GAMES } from './limits';
+import { estimateSetups, type Setup, type SetupInput } from './setups';
 import {
   type Answers,
   maiaReplies,
   type Replies,
   repliesFrom,
   type ReplySource,
+  type Request,
   type Spot,
 } from './walk';
 
@@ -82,6 +84,53 @@ const REPLIES_AT_ONCE = 4;
  * ```
  */
 export function useFinder(ask: FinderAsk | undefined): FinderRun {
+  const { found, running, retry } = useRun(ask, opportunitiesFound);
+  return { finds: found ?? [], running, retry };
+}
+
+/** The finder's finds that leave the punishing side clearly better, best first. */
+function opportunitiesFound(input: FinderInput): Finding<readonly Find[]> {
+  const { requests, finds, offGuide } = findOpportunities(input);
+  return { requests, found: [...finds, ...offGuide.filter((find) => keeps(find))].sort(byScore) };
+}
+
+/** A run of the set-up estimate (`estimateSetups`) as far as the answers in the store take it. */
+export interface SetupRun extends Omit<FinderRun, 'finds'> {
+  /** The set-ups found so far, best first. */
+  readonly setups: readonly Setup[];
+}
+
+/**
+ * The set-ups from `ask`'s position, estimated in the app as `useFinder`
+ * runs the finder: from the store's answers, asking for the missing ones,
+ * one search at a time behind the board's. The estimate asks nearest first,
+ * so its likeliest set-ups show within seconds and the rest follow.
+ */
+export function useSetupFinder(ask: FinderAsk | undefined): SetupRun {
+  const { found, running, retry } = useRun(ask, setupsFound);
+  return { setups: found ?? [], running, retry };
+}
+
+function setupsFound(input: SetupInput): Finding<readonly Setup[]> {
+  const { requests, setups } = estimateSetups(input);
+  return { requests, found: setups };
+}
+
+/** What a finder made of the answers so far: the requests still missing, and what it found. */
+interface Finding<T> {
+  readonly requests: readonly Request[];
+  readonly found: T;
+}
+
+/**
+ * Runs `find` from `ask` on the store's answers and asks for the missing
+ * ones (see `useFinder`), with what it found so far. `find` is a
+ * module-level function, so only `ask` and the store change a run.
+ */
+function useRun<T>(
+  ask: FinderAsk | undefined,
+  find: (input: FinderInput & SetupInput) => Finding<T>,
+): Omit<FinderRun, 'finds'> & { readonly found?: T } {
   const ctrl = useController();
   // Worked out behind the screen's own renders: a walk takes 5 to 12 ms in Node
   // (more on a phone), and the store changes at every depth of every search.
@@ -100,12 +149,7 @@ export function useFinder(ask: FinderAsk | undefined): FinderRun {
           }
         : undefined,
     };
-    const { requests, finds, offGuide } = findOpportunities({
-      start: INITIAL_FEN,
-      line,
-      side,
-      answers,
-    });
+    const { requests, found } = find({ start: INITIAL_FEN, line, side, answers });
     // An answer that failed is not asked again: the walk goes on where it can.
     const isFailed = ({ kind, spot }: (typeof requests)[number]) =>
       kind === 'replies'
@@ -114,9 +158,9 @@ export function useFinder(ask: FinderAsk | undefined): FinderRun {
     return {
       asking: requests.filter((request) => !isFailed(request)),
       failed: requests.filter(isFailed),
-      finds: [...finds, ...offGuide.filter((find) => keeps(find))].sort(byScore),
+      found,
     };
-  }, [ask, ctrl, state]);
+  }, [ask, ctrl, find, state]);
 
   const asking = result?.asking ?? [];
   const search = asking.find(({ kind }) => kind !== 'replies');
@@ -141,7 +185,7 @@ export function useFinder(ask: FinderAsk | undefined): FinderRun {
 
   const failed = result?.failed ?? [];
   return {
-    finds: result?.finds ?? [],
+    found: result?.found,
     running: asking.length > 0,
     // Clearing an answer's error asks for it again: the replies through the effect, Stockfish's
     // through the manager, which restarts a search that gave up once it is invalidated.
