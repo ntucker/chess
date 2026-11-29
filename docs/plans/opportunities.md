@@ -149,7 +149,10 @@ are rows of their own and branches in its guide. Its score is reach × payoff:
 
 - Reach is the chance that the opponent's moves lead from the board's position to the position
   before our entering move. At the set-up itself it is 1, and the row stays listed as the current
-  one.
+  one. From any position the list looks several moves ahead, over every route of ours, to set-ups
+  up to `maxPlies` away while reach stays above `reachFloor`, and each row shows how to get there:
+  the route from the board, our moves and the opponent's likely replies, ending with our entering
+  move.
 - Payoff is our expected score where each line ends, minus a baseline: the higher of our best-play
   score at the board's position and our best-play score before the entering move. So nothing counts
   until we are ahead of where we started, whatever our own worse moves on the way gave up is paid
