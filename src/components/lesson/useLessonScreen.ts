@@ -380,7 +380,10 @@ export function useLessonScreen({
       game,
       rival: {
         name: played?.players?.[rival] ?? colorName(rival),
-        detail: `The guide's moves, then ${described.lead.toLowerCase()}`,
+        // A named player played the game's moves, not the engine: their bar gives the side, as the learner's does.
+        detail: played?.players?.[rival]
+          ? colorName(rival)
+          : `The guide's moves, then ${described.lead.toLowerCase()}`,
         // A phone's bar has room for the strength alone: its control says how it plays.
         detailWideOnly: true,
       },
