@@ -13,7 +13,7 @@ import { writeFileSync } from 'node:fs';
 import { Chess } from 'chessops/chess';
 import { makeFen } from 'chessops/fen';
 
-import { percent } from '@/analysis/quality';
+import { INACCURACY_LOSS, percent } from '@/analysis/quality';
 import { siteUrl } from '@/files/basePath';
 import { type Color, COLORS, parseMoves } from '@/game/replay';
 import type { Uci } from '@/lesson/lesson';
@@ -92,7 +92,7 @@ function setupReport(
   return [
     `# Set-ups for ${side} after ${numberedAfter(start, [], line) || 'the start'}`,
     '',
-    `lichess ${band} band. Board ${board === undefined ? '?' : points(board)} points. Routes up to ${limits.maxPlies} plies; up to ${limits.setupMoves} of our moves past the entering move, Stockfish's top ${limits.ourMoves} as our candidates (at ${points(LIMITS.gambitFloor)} or more against best defence), lines rarer than ${percent(limits.lineFloor)} count as open. ${setups.length} set-ups with a payoff over ${points(LIMITS.minPayoff)} points.`,
+    `lichess ${band} band. Board ${board === undefined ? '?' : points(board)} points. Routes up to ${limits.maxPlies} plies; up to ${limits.setupMoves} of our moves past the entering move, our candidates from Stockfish's top ${limits.ourMoves}: the best move, any giving away under ${points(INACCURACY_LOSS)} points, and piece sacrifices that keep ${points(LIMITS.gambitFloor)} or more against best defence, lines rarer than ${percent(limits.lineFloor)} count as open. ${setups.length} set-ups with a payoff over ${points(LIMITS.minPayoff)} points.`,
     '',
     "Route: from the board, ending with our entering move, with a link to the set-up position in Opening Night. Set up: the chance the opponent's moves lead there. Trapped: the share of lines ending above the baseline (the higher of the board's score and the score before our entering move). Gain: payoff ÷ trapped, in points. Payoff: points over the baseline. Score: set up × payoff, in thousandths. Before: our best-play score before the entering move. Entering: what our entering move gives away beside the best. Likely mistakes: replies 5%+ that lose 10+ points.",
     '',
