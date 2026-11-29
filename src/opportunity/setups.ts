@@ -122,6 +122,12 @@ const sum = (outcomes: readonly Outcome[]): Outcome => ({
 
 const won = (score: number): Outcome => ({ concrete: score, open: 0, cost: 0, wins: [[1, score]] });
 const OPEN: Outcome = { concrete: 0, open: 1, cost: 0, wins: [] };
+
+/** A punishing move into a set-up: the position it's played from, and what it gives away beside the best. */
+interface Way {
+  readonly from: Node;
+  readonly cost: number;
+}
 /**
  * The loss by sketches that sends a reply on to a full search to confirm a
  * mistake: under `MISTAKE_LOSS`, since a sketch misjudges by a few points
@@ -306,7 +312,7 @@ export function findSetups({ start, line, side, answers, limits: given }: SetupI
   // Reach is read off the guide (`onGuide` false), so no move is `guided`.
   const moves: Move[] = [];
   // Each set-up candidate: the position, and each move into it with what it gives away.
-  const entered = new Map<PositionKey, { node: Node; ways: { from: Node; cost: number }[] }>();
+  const entered = new Map<PositionKey, { node: Node; ways: Way[] }>();
   for (let node = frontier.pop(); node; node = frontier.pop()) {
     if (visited.has(node.key) || node.line.length > lastPly || resultAt(node)) continue;
     visited.add(node.key);
@@ -339,18 +345,25 @@ export function findSetups({ start, line, side, answers, limits: given }: SetupI
   const reach = reachOf(opening.key, moves, limits.maxPlies);
   const boardAnalysis = full(opening);
   const board = boardAnalysis && scoreOf(boardAnalysis);
-  const setups: Setup[] = [];
-  for (const { node, ways } of entered.values()) {
-    if (isThin(node.key)) continue;
+  const setups = [...entered.values()].flatMap(({ node, ways }) => setupAt(node, ways) ?? []);
+  setups.sort(rankBy<Setup>(({ line }) => line));
+  return { setups, board, requests };
+
+  /**
+   * The set-up `node` is, entered by one of `ways`, if a likely reply there is
+   * a mistake and its payoff clears `minPayoff`; undefined too while answers
+   * are missing. The row starts at the most reached way in.
+   */
+  function setupAt(node: Node, ways: readonly Way[]): Setup | undefined {
+    if (isThin(node.key)) return undefined;
     const mistakes = likelyMistakes(node);
-    if (!mistakes?.length) continue;
-    // The row starts at the most reached move into it.
+    if (!mistakes?.length) return undefined;
     const way = ways.reduce((most, w) =>
       reach(w.from.key, false) > reach(most.from.key, false) ? w : most,
     );
     const beforeAnalysis = full(way.from);
     const after = theirs(node, limits.setupMoves, 1, gamesAt.get(node.key));
-    if (!beforeAnalysis || !after || board === undefined) continue;
+    if (!beforeAnalysis || !after || board === undefined) return undefined;
     const before = scoreOf(beforeAnalysis);
     const base = Math.max(board, before);
     const outcome = scaled(after, 1, way.cost);
@@ -359,9 +372,9 @@ export function findSetups({ start, line, side, answers, limits: given }: SetupI
       (total, [share, score]) => total + (score > base ? share : 0),
       0,
     );
-    if (!trapped || payoff <= limits.minPayoff) continue;
+    if (!trapped || payoff <= limits.minPayoff) return undefined;
     const setUp = reach(way.from.key, false);
-    setups.push({
+    return {
       line: [...way.from.line.slice(line.length), node.line.at(-1)!],
       mistakes,
       reach: setUp,
@@ -371,10 +384,8 @@ export function findSetups({ start, line, side, answers, limits: given }: SetupI
       score: setUp * payoff,
       before,
       entering: way.cost,
-    });
+    };
   }
-  setups.sort(rankBy<Setup>(({ line }) => line));
-  return { setups, board, requests };
 
   /**
    * The replies at `node` over the share floor that are mistakes: screened
