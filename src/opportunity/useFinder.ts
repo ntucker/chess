@@ -22,22 +22,20 @@ import { type ExplorerCounts, getExplorerCounts } from '@/resources/explorer';
 import { getMaiaShares } from '@/resources/maia';
 import { useNeedsStockfish } from '@/stockfish/demand';
 
-import { byScore, type Find, findOpportunities, type FinderInput, keeps } from './finder';
 import { LIVE_SETUP_LIMITS, MIN_GAMES } from './limits';
-import { estimateSetups, type Setup, type SetupInput } from './setups';
+import { estimateSetups, type Setup } from './setups';
 import {
   type Answers,
   maiaReplies,
   type Replies,
   repliesFrom,
   type ReplySource,
-  type Request,
   type Spot,
 } from './walk';
 
 /** Where a run of the finder opens, and whose replies it reads. */
 export interface FinderAsk {
-  /** The moves from the starting position to where it opens (`FinderInput.line`). */
+  /** The moves from the starting position to where it opens (`SetupInput.line`). */
   readonly line: readonly Uci[];
   /** The side looking for opportunities: the one that punishes. */
   readonly side: Color;
@@ -47,10 +45,12 @@ export interface FinderAsk {
   readonly lesson?: Lesson;
 }
 
-/** A run of the finder as far as the answers in the store take it. */
-export interface FinderRun {
-  /** The finds that leave the punishing side clearly better, best first (`byScore`). */
-  readonly finds: readonly Find[];
+/** A run of the set-up estimate (`estimateSetups`) as far as the answers in the store take it. */
+export interface SetupRun {
+  /** The moves from the starting position to where it runs from, which each set-up's line follows. */
+  readonly line: readonly Uci[];
+  /** The set-ups found so far, best first. */
+  readonly setups: readonly Setup[];
   /**
    * Whether answers it can ask for are still missing: the run goes on. One
    * that failed (Stockfish gave up, Maia's network threw, lichess refused) is not asked again,
@@ -61,6 +61,9 @@ export interface FinderRun {
   readonly retry?: () => void;
 }
 
+const NO_LINE: readonly Uci[] = [];
+const NO_SETUPS: readonly Setup[] = [];
+
 /**
  * How many replies are asked for at once: Maia's worker answers one after
  * another, and lichess's explorer one request every 2.5 s (`pacedExplorer`).
@@ -68,73 +71,23 @@ export interface FinderRun {
 const REPLIES_AT_ONCE = 4;
 
 /**
- * The opportunity finder run from `ask` in the app: a pure function of the
- * answers the store has (the replies from `ask.source`, Stockfish lite's
- * analyses), worked out again as they arrive, so nothing is stored but the
- * answers. It asks for the missing ones: the replies a few at a time, and
- * Stockfish's one at a time behind every search a screen shows
- * (`getAnalysisBehind`), so the board's own searches never wait for it.
- * Pass no `ask` while the screen isn't in front: nothing is worked out or
- * asked for.
+ * The set-ups from `ask`'s position, estimated in the app (`estimateSetups`,
+ * with `LIVE_SETUP_LIMITS`): a pure function of the answers the store has
+ * (the replies from `ask.source`, Stockfish lite's analyses), worked out
+ * again as they arrive, so nothing is stored but the answers. It asks for the
+ * missing ones: the replies a few at a time, and Stockfish's one at a time
+ * behind every search a screen shows (`getAnalysisBehind`), so the board's own
+ * searches never wait for it. The estimate asks nearest first, so the closest
+ * set-ups show within seconds and the rest follow. Pass no `ask` while the
+ * screen isn't in front: nothing is worked out or asked for.
  *
  * ```ts
  * const source = { from: 'maia', rating: 1500 } as const;
- * const run = useFinder(focused ? { line, side: 'white', source } : undefined);
- * run.finds[0]?.mistake;
+ * const run = useSetupFinder(focused ? { line, side: 'white', source } : undefined);
+ * run.setups[0]?.line;
  * ```
  */
-export function useFinder(ask: FinderAsk | undefined): FinderRun {
-  const { found, running, retry } = useRun(ask, opportunitiesFound);
-  return { finds: found ?? [], running, retry };
-}
-
-/** The finder's finds that leave the punishing side clearly better, best first. */
-function opportunitiesFound(input: FinderInput): Finding<readonly Find[]> {
-  const { requests, finds, offGuide } = findOpportunities(input);
-  return { requests, found: [...finds, ...offGuide.filter((find) => keeps(find))].sort(byScore) };
-}
-
-/** A run of the set-up estimate (`estimateSetups`) as far as the answers in the store take it. */
-export interface SetupRun extends Omit<FinderRun, 'finds'> {
-  /** The moves from the starting position to where it runs from, which each set-up's line follows. */
-  readonly line: readonly Uci[];
-  /** The set-ups found so far, best first. */
-  readonly setups: readonly Setup[];
-}
-
-/**
- * The set-ups from `ask`'s position, estimated in the app as `useFinder`
- * runs the finder: from the store's answers, asking for the missing ones,
- * one search at a time behind the board's. The estimate asks nearest first,
- * so its likeliest set-ups show within seconds and the rest follow.
- */
 export function useSetupFinder(ask: FinderAsk | undefined): SetupRun {
-  const { found, running, retry } = useRun(ask, setupsFound);
-  return { line: ask?.line ?? NO_LINE, setups: found ?? [], running, retry };
-}
-
-const NO_LINE: readonly Uci[] = [];
-
-function setupsFound(input: SetupInput): Finding<readonly Setup[]> {
-  const { requests, setups } = estimateSetups({ ...input, limits: LIVE_SETUP_LIMITS });
-  return { requests, found: setups };
-}
-
-/** What a finder made of the answers so far: the requests still missing, and what it found. */
-interface Finding<T> {
-  readonly requests: readonly Request[];
-  readonly found: T;
-}
-
-/**
- * Runs `find` from `ask` on the store's answers and asks for the missing
- * ones (see `useFinder`), with what it found so far. `find` is a
- * module-level function, so only `ask` and the store change a run.
- */
-function useRun<T>(
-  ask: FinderAsk | undefined,
-  find: (input: FinderInput & SetupInput) => Finding<T>,
-): Omit<FinderRun, 'finds'> & { readonly found?: T } {
   const ctrl = useController();
   // Worked out behind the screen's own renders: a walk takes 5 to 12 ms in Node
   // (more on a phone), and the store changes at every depth of every search.
@@ -153,7 +106,13 @@ function useRun<T>(
           }
         : undefined,
     };
-    const { requests, found } = find({ start: INITIAL_FEN, line, side, answers });
+    const { requests, setups } = estimateSetups({
+      start: INITIAL_FEN,
+      line,
+      side,
+      answers,
+      limits: LIVE_SETUP_LIMITS,
+    });
     // An answer that failed is not asked again: the walk goes on where it can.
     const isFailed = ({ kind, spot }: (typeof requests)[number]) =>
       kind === 'replies'
@@ -162,9 +121,9 @@ function useRun<T>(
     return {
       asking: requests.filter((request) => !isFailed(request)),
       failed: requests.filter(isFailed),
-      found,
+      setups,
     };
-  }, [ask, ctrl, find, state]);
+  }, [ask, ctrl, state]);
 
   const asking = result?.asking ?? [];
   const search = asking.find(({ kind }) => kind !== 'replies');
@@ -189,7 +148,8 @@ function useRun<T>(
 
   const failed = result?.failed ?? [];
   return {
-    found: result?.found,
+    line: ask?.line ?? NO_LINE,
+    setups: result?.setups ?? NO_SETUPS,
     running: asking.length > 0,
     // Clearing an answer's error asks for it again: the replies through the effect, Stockfish's
     // through the manager, which restarts a search that gave up once it is invalidated.

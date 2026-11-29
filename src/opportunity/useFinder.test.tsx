@@ -11,10 +11,10 @@ import { listing } from '@/review/review.fixture';
 import { lineKeys } from '@/lesson/select';
 import * as explorer from '@/resources/explorer';
 
-import * as finder from './finder';
-import { type FinderAsk, type FinderRun, useFinder } from './useFinder';
+import * as setups from './setups';
+import { type FinderAsk, type SetupRun, useSetupFinder } from './useFinder';
 
-// Every search the finder asks Stockfish for, and whether it waits behind the others; none answers.
+// Every search the estimate asks Stockfish for, and whether it waits behind the others; none answers.
 const mockWatched: { line: string; behind: boolean }[] = [];
 jest.mock('@/stockfish/engine', () => ({
   liteStockfish: {
@@ -42,12 +42,12 @@ const ASK: FinderAsk = { line: STAFFORD, side: 'white', source: { from: 'maia', 
 
 let root: Root | undefined;
 const controllers: Controller[] = [];
-const runs: FinderRun[] = [];
+const runs: SetupRun[] = [];
 const managers = () => [new AnalysisManager(), ...getDefaultManagers()];
 
 function Finder({ ask }: { readonly ask: FinderAsk | undefined }) {
   controllers.push(useController());
-  runs.push(useFinder(ask));
+  runs.push(useSetupFinder(ask));
   return null;
 }
 
@@ -83,10 +83,10 @@ afterEach(async () => {
   jest.restoreAllMocks();
 });
 
-describe('useFinder', () => {
+describe('useSetupFinder', () => {
   it('works out and asks for nothing without an ask', async () => {
     await render(undefined);
-    expect(runs.at(-1)).toEqual({ finds: [], running: false });
+    expect(runs.at(-1)).toEqual({ line: [], setups: [], running: false });
     expect(mockWatched).toEqual([]);
     expect(mockShares).not.toHaveBeenCalled();
     expect(mockNeeds.at(-1)).toBe(false);
@@ -106,7 +106,7 @@ describe('useFinder', () => {
   it('stops asking once the ask is gone', async () => {
     await render(ASK);
     await render(undefined);
-    expect(runs.at(-1)).toEqual({ finds: [], running: false });
+    expect(runs.at(-1)).toEqual({ line: [], setups: [], running: false });
     expect(mockNeeds.at(-1)).toBe(false);
     await analyse(STAFFORD, 'd2d3');
     expect(mockShares).not.toHaveBeenCalled();
@@ -114,11 +114,8 @@ describe('useFinder', () => {
 
   it('asks Maia for four positions at a time, and Stockfish for the first search only', async () => {
     const spot = (n: number) => ({ line: [...STAFFORD, `a${n}`], key: `k${n}` });
-    jest.spyOn(finder, 'findOpportunities').mockReturnValue({
-      finds: [],
-      dropped: [],
-      offGuide: [],
-      thin: [],
+    jest.spyOn(setups, 'estimateSetups').mockReturnValue({
+      setups: [],
       requests: [
         ...[1, 2, 3, 4, 5, 6].map((n) => ({ kind: 'replies' as const, spot: spot(n) })),
         { kind: 'sketch', spot: spot(7) },
@@ -135,7 +132,7 @@ describe('useFinder', () => {
     await act(async () => {
       controllers[0].setError(getAnalysis, 'stockfish', STAFFORD, new Error('gave up'));
     });
-    expect(runs.at(-1)).toMatchObject({ finds: [], running: false });
+    expect(runs.at(-1)).toMatchObject({ setups: [], running: false });
     expect(mockNeeds.at(-1)).toBe(false);
     // Retrying clears the error, and the search is asked for again.
     mockWatched.length = 0;
@@ -149,6 +146,16 @@ describe('useFinder', () => {
     expect(runs.at(-1)!.running).toBe(true);
     await act(async () => {
       controllers[0].setError(getMaiaShares, 1500, [...STAFFORD, 'd2d3'], new Error('threw'));
+    });
+    // 5.d3 enters a set-up candidate, whose own search is still asked for; once it fails too, the run ends.
+    expect(runs.at(-1)!.running).toBe(true);
+    await act(async () => {
+      controllers[0].setError(
+        getAnalysis,
+        'stockfish',
+        [...STAFFORD, 'd2d3'],
+        new Error('gave up'),
+      );
     });
     expect(runs.at(-1)!.running).toBe(false);
     mockShares.mockClear();
