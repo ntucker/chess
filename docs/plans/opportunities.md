@@ -124,22 +124,28 @@ Where this differs from Rules below, it wins; piece M builds it and rewrites tho
 
 Only the opponent's moves carry chances, so no number reads how often our side plays a move (the
 learner can learn to play anything). We can choose any route, so every route of ours counts as
-certain: at each of our turns any reasonable move (one that labels good, `labelMove`) may be played,
-not only Stockfish's best, since a slightly worse move can lead the opponent into a mistake. The
-payoff takes, at each of our turns, the reasonable move with the best expected result against the
-band's replies (the guide's move where it ties). The opponent plays
-each move its rating band plays 5% or more. So `guideOrder` (`src/lesson/mistakes.ts`) stops ordering
-our moves by games, and the gain and Found rate, which read our side's replies, go (below).
+certain, and our moves need not be the best: a worse move can still pay if it leads the opponent
+into mistakes (the Stafford's 3...Nc6, the London's 6.Qa4). At each of our turns any move may be
+played that keeps our score against best defence at `GAMBIT_FLOOR` (30%,
+`scripts/import-study/engineCheck.ts`) or more, and the payoff takes the one with the best expected
+result against the band's replies (the guide's move where it ties). The opponent plays each move its
+rating band plays 5% or more. So `guideOrder` (`src/lesson/mistakes.ts`) stops ordering our moves by
+games, and the gain and Found rate, which read our side's replies, go (below).
 
 An opportunity is a set-up position: the position one of our moves enters, with the opponent to
-move, provided that move still labels good (`labelMove`). Its row starts before our entering move
+move. Its row starts before our entering move
 (in the London, 6...Ne4 7.Ba6, not 7...Qd7). Its score is reach × payoff:
 
 - Reach is the chance that the opponent's moves lead from the board's position to the position
   before our entering move.
-- Payoff is our expected score where each line's advantage becomes concrete, minus our score at the
-  set-up with best play, so every likely mistake counts, later ones too, weighted by the chance of
-  its whole line. A higher score with nothing won yet is not a payoff, since a player at the band's
+- Payoff is our expected score where each line's advantage becomes concrete, minus our score with
+  best play at the board's position, wherever that is (from the start of a game, where neither side
+  is ahead, that is even), so nothing counts as payoff until we are ahead of where we started: whatever our own
+  worse moves gave away on the way, before or at our entering move, is paid back first (a gambit
+  that costs us 15 points against best play and wins 25 more on average against the band pays 10),
+  and every likely mistake counts, later ones too, weighted by the chance of its whole line. The
+  importer stores the expected score itself, so the live list subtracts its own board's score.
+  A higher score with nothing won yet is not a payoff, since a player at the band's
   level still has to find the moves: a line goes on until it passes `obviouslyWon` (three points of
   material up, mate, or our second-best move also wins), and a line that hasn't passed it within 10
   of our moves (a setting, default 10, replacing Act III's stop at 6) adds nothing.
@@ -149,7 +155,7 @@ move, provided that move still labels good (`labelMove`). Its row starts before 
 The set-up's opportunity guide, explored like an opening guide, shows each opponent reply the
 payoff follows and the opponent's best reply, each walked through to its concrete payoff.
 
-Only the good entering move and the two floors that follow decide a set-up. Gain if known (`cueGain`), the Found
+Only `GAMBIT_FLOOR` on our moves and the two payoff floors that follow decide a set-up. Gain if known (`cueGain`), the Found
 rate, `minGain`, `estimateCoverage` and the end-score gate `keepScore` are removed, since the payoff
 already measures how much better we end. The importer stores set-ups with a payoff of 10 points or more
 (`MISTAKE_LOSS`); the live list ("From this position") sorts by score and shows any set-up with a
