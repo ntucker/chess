@@ -132,6 +132,31 @@ describe('useOpeningsGame', () => {
     });
   });
 
+  it('keeps a game played elsewhere into the lesson it picks, while the moves are its own', async () => {
+    const origin = { white: 'Lance5500', black: 'TryingHard87', result: '0-1' };
+    await render(undefined, undefined, '0.0', {
+      moves: 'e2e4 c7c6 d2d4',
+      side: 'black',
+      ...origin,
+    });
+    const played = {
+      moves: uciLine('e4', 'c6', 'd4'),
+      players: { white: 'Lance5500', black: 'TryingHard87' },
+      from: undefined,
+      result: '0-1',
+    };
+    expect(latest().played).toEqual(played);
+    // The game picks the Caro-Kann, and the lesson's address takes it on.
+    expect(mockRouter.push).toHaveBeenCalledWith('/lesson/caro-kann', AT_ONCE);
+    await push('caro-kann');
+    expect(latest().played).toEqual(played);
+    // Stepping back keeps it; a move of the learner's own leaves it.
+    await act(() => latest().store[1]({ type: 'goto', ply: 2 }));
+    expect(latest().played).toEqual(played);
+    await play('d2d3');
+    expect(latest().played).toBeUndefined();
+  });
+
   it("opens a shared position in a lesson at its move, from the lesson's side", async () => {
     await render('caro-kann', undefined, '0.0', { moves: 'e2e4 c7c6 d2d4 d7d5', ply: '2' });
     expect(latest().store[0]).toEqual({ moves: uciLine('e4', 'c6', 'd4', 'd5'), ply: 2 });

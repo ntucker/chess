@@ -9,6 +9,7 @@ import type { ShareLink } from '@/components/ShareLink';
 import type { Scoresheet } from '@/components/Scoresheet';
 import type { ScoresheetOpener } from '@/components/ScoresheetPage';
 import type { BoardColumn } from '@/components/Stage';
+import { gameLink, type GameLinkTarget } from '@/game/origin';
 import { type Color, colorName, opposite, playMove, readPositionKey } from '@/game/replay';
 import type { GameStore } from '@/game/useGame';
 import { listsOpportunities, listsTopMoves, shownRows } from '@/lesson/guidance';
@@ -56,6 +57,7 @@ import type { LessonControls } from './LessonControls';
 import type { FinderProps, OpportunityList } from './OpportunityList';
 import type { TrapCard } from './TrapCard';
 import { describeStatus, OPENINGS_TITLE, type Status, shownEnding } from './status';
+import type { PlayedGame } from './useOpeningsGame';
 
 /** What the lesson screen is given: the address's lesson and the game held above it. */
 export interface LessonScreenInput {
@@ -74,6 +76,8 @@ export interface LessonScreenInput {
   readonly pendingMove?: Uci;
   /** A lesson, or the next page, has been loading long enough to say so. */
   readonly loading: boolean;
+  /** The game played elsewhere the game is, while its moves are that game's (an imported one). */
+  readonly played?: PlayedGame;
 }
 
 type HeaderProps = ComponentProps<typeof Header>;
@@ -88,7 +92,7 @@ export interface LessonScreenModel {
   /** The tab's title. */
   readonly title: string;
   readonly header: Pick<HeaderProps, 'place' | 'placeLink' | 'onRestart'>;
-  readonly board: Pick<BoardColumnProps, 'game' | 'board' | 'onSwap'> & {
+  readonly board: Pick<BoardColumnProps, 'game' | 'board' | 'onSwap' | 'player'> & {
     readonly rival: Pick<BoardColumnProps['rival'], 'name' | 'detail' | 'detailWideOnly'>;
   };
   /** The move on the board, for the stepper's middle; `started` once the game has a move. */
@@ -117,6 +121,8 @@ export interface LessonScreenModel {
   };
   /** The scoresheet's Share button: a link to the position shown, once the game has started. */
   readonly share: ComponentProps<typeof ShareLink>;
+  /** An imported game's own page on lichess or chess.com, for a button by the scoresheet. */
+  readonly link?: GameLinkTarget;
   /**
    * Past the guide, where Stockfish's moves stand in for the guide's and no
    * idea card shows, why: the headline's title and detail again, for a
@@ -165,6 +171,7 @@ export function useLessonScreen({
   pending,
   pendingMove,
   loading,
+  played,
 }: LessonScreenInput): LessonScreenModel {
   const ctrl = useController();
   const index = use(LessonIndexContext);
@@ -177,6 +184,8 @@ export function useLessonScreen({
       picked ? withOpenings(withSavedFinds(picked, saved), index) : openingsLesson(index, side),
     [picked, saved, index, side],
   );
+  // All of an imported game: nobody plays on from its end.
+  const over = played?.moves.length === store[0].moves.length;
   const {
     game,
     opponent,
@@ -201,7 +210,7 @@ export function useLessonScreen({
     modeState,
     startsRun,
     chooseMode,
-  } = useLesson(lesson, store, { pending });
+  } = useLesson(lesson, store, { pending, over });
   const { mode } = modeState;
   const [, dispatchGame] = store;
   const { auto } = useSettings();
@@ -369,12 +378,13 @@ export function useLessonScreen({
     board: {
       game,
       rival: {
-        name: colorName(rival),
+        name: played?.players?.[rival] ?? colorName(rival),
         detail: `The guide's moves, then ${described.lead.toLowerCase()}`,
         // A phone's bar has room for the strength alone: its control says how it plays.
         detailWideOnly: true,
       },
       board: { ...board, onDrag },
+      player: played?.players?.[learner] ? { name: played.players[learner] } : undefined,
       // The side is the lesson's once one is picked.
       onSwap: picking ? () => onPlayAs(rival) : undefined,
     },
@@ -387,13 +397,14 @@ export function useLessonScreen({
     status: { news, pastGuide },
     review: {
       button: {
-        href: reviewHref(game.moves, learner, id),
+        href: reviewHref(game.moves, learner, id, played),
         started,
         resigns: game.toMove,
       },
       offered: !!ending,
     },
-    share: { href: started ? positionHref(game.moves, game.ply, learner, id) : undefined },
+    share: { href: started ? positionHref(game.moves, game.ply, learner, id, played) : undefined },
+    link: gameLink(played?.from),
     aside,
     moves,
     idea: ideaCard

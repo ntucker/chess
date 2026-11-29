@@ -27,6 +27,9 @@ export interface ReviewAddress {
   readonly result?: string;
 }
 
+/** The parts of an address that name a game played elsewhere (`originParams`). */
+export type OriginParams = Pick<ReviewAddress, 'white' | 'black' | 'from' | 'result'>;
+
 /** Where a game played elsewhere came from: who played it, and its page there. */
 export interface GameOrigin {
   readonly players?: Players;
@@ -53,29 +56,54 @@ export const reviewHref = (
       side,
       ...(lesson && { lesson }),
       ...(ply ? { ply: String(ply) } : {}),
-      ...(players?.white && { white: players.white }),
-      ...(players?.black && { black: players.black }),
-      ...(from && { from }),
-      ...(result && { result }),
+      ...originParams({ players, from, result }),
     },
   }) as const;
 
-/** Who played the game an address names, and its page elsewhere, linked only on lichess or chess.com. */
-export const addressOrigin = ({ white, black, from, result }: ReviewAddress) => ({
-  players: { white: white || undefined, black: black || undefined },
-  link: gameLink(from),
-  ended: pgnResult(result),
+/** The params a game played elsewhere adds to an address (`readOrigin` reads them back). */
+const originParams = ({ players, from, result }: GameOrigin = {}): OriginParams => ({
+  ...(players?.white && { white: players.white }),
+  ...(players?.black && { black: players.black }),
+  ...(from && { from }),
+  ...(result && { result }),
 });
+
+/**
+ * The game played elsewhere an address names, if it names one: its page
+ * only on lichess or chess.com, its result only as a PGN writes one.
+ */
+export function readOrigin({ white, black, from, result }: OriginParams): GameOrigin | undefined {
+  const players = { white: white || undefined, black: black || undefined };
+  const origin = { players, from: gameLink(from)?.url, result: pgnResult(result) };
+  return players.white || players.black || origin.from || origin.result ? origin : undefined;
+}
+
+/** Who played the game an address names, its page elsewhere, and how it ended there. */
+export function addressOrigin(address: OriginParams) {
+  const { players = {}, from, result } = readOrigin(address) ?? {};
+  return { players, link: gameLink(from), ended: result };
+}
 
 /**
  * A link to the openings page at the position after the first `ply` of
  * `moves`, from `side`: in `lesson`'s page, which plays from its own side,
  * or at the start, which names the side (`/?moves=e2e4 g7g6&side=black`).
  * It keeps the whole game, so the moves after the position are there to
- * step through, and at an earlier move no opponent replies.
+ * step through, and at an earlier move no opponent replies. A game played
+ * elsewhere names its players, its page and its result (`origin`).
  */
-export function positionHref(moves: readonly Uci[], ply: number, side: Color, lesson?: LessonId) {
-  const at = { moves: moves.join(' '), ...(ply < moves.length && { ply: String(ply) }) };
+export function positionHref(
+  moves: readonly Uci[],
+  ply: number,
+  side: Color,
+  lesson?: LessonId,
+  origin?: GameOrigin,
+) {
+  const at = {
+    moves: moves.join(' '),
+    ...(ply < moves.length && { ply: String(ply) }),
+    ...originParams(origin),
+  };
   return lesson
     ? ({ pathname: lessonHref(lesson), params: at } as const)
     : ({ pathname: '/', params: { ...at, side } } as const);

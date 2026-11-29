@@ -6,6 +6,7 @@ import {
   addressPly,
   playOnHref,
   positionHref,
+  readOrigin,
   reviewHref,
 } from './address';
 
@@ -64,6 +65,19 @@ describe('positionHref', () => {
       pathname: '/',
       params: { moves: 'e2e4 c7c6 d2d4', side: 'black' },
     });
+  });
+
+  it('names a game played elsewhere, as readOrigin reads it back', () => {
+    const origin = {
+      players: { white: 'Lance5500', black: 'TryingHard87' },
+      from: 'https://lichess.org/q7ZvsdUF',
+      result: '0-1',
+    } as const;
+    const { params } = positionHref(moves, 3, 'white', undefined, origin);
+    expect(params).toMatchObject({ white: 'Lance5500', black: 'TryingHard87', result: '0-1' });
+    expect(readOrigin(params)).toEqual(origin);
+    expect(readOrigin(positionHref(moves, 3, 'white').params)).toBeUndefined();
+    expect(readOrigin({ from: 'https://example.com/x', result: '*' })).toBeUndefined();
   });
 
   it('opens a review at a move, as addressPly reads it back', () => {

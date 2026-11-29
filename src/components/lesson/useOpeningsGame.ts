@@ -12,7 +12,14 @@ import {
   startsWith,
   variationLine,
 } from '@/lesson/openings';
-import { addressMoves, addressPly, addressSide } from '@/review/address';
+import type { Uci } from '@/lesson/lesson';
+import {
+  addressMoves,
+  addressPly,
+  addressSide,
+  type GameOrigin,
+  readOrigin,
+} from '@/review/address';
 import { LessonIndexContext, type LessonId } from '@/resources/lesson';
 import { useSettings, useSettingsDispatch } from '@/settings/SettingsProvider';
 import type { Color } from '@/game/replay';
@@ -21,8 +28,17 @@ import type { OpeningsParams } from './useOpeningsAddress';
 
 /** An address (`OpeningsParams`) with its lesson checked: `/` or a lesson. */
 export type Address = Omit<OpeningsParams, 'id'> & { readonly address?: LessonId };
-/** The params of an address that say where in its lesson the game starts, which a drop clears. */
-const START_PARAMS = ['variation', 'moves', 'ply', 'side'] as const;
+/** The params of an address that say where the game starts and whose game it is, which a drop clears. */
+const START_PARAMS = [
+  'variation',
+  'moves',
+  'ply',
+  'side',
+  'white',
+  'black',
+  'from',
+  'result',
+] as const;
 const sameAddress = (a: Address, b: Address) =>
   a.address === b.address && START_PARAMS.every((param) => a[param] === b[param]);
 
@@ -36,6 +52,15 @@ export function startOf(index: LessonIndex<LessonId>, at: Address): GameState {
   const moves =
     opensAt(index, at) ?? (at.address === undefined ? [] : index[at.address].lines[0].moves);
   return startGame(moves, addressPly(at.ply));
+}
+
+/** A game played elsewhere that the page's game started as: its moves, and where it came from. */
+export type PlayedGame = GameOrigin & { readonly moves: readonly Uci[] };
+
+/** The game played elsewhere an address starts (`positionHref`'s origin), if it names one. */
+function playedAt(at: Address): PlayedGame | undefined {
+  const origin = at.moves ? readOrigin(at) : undefined;
+  return origin && { ...origin, moves: addressMoves(at.moves) };
 }
 
 /** The line an address opens at: the moves it names, else its lesson's variation's line, if any. */
@@ -70,6 +95,7 @@ interface Visit {
   readonly at: Address;
   readonly game: GameState;
   readonly side: Color;
+  readonly played?: PlayedGame;
 }
 
 /**
@@ -85,7 +111,10 @@ interface Visit {
  * game at the line that opens it, or moves (`?moves=e2e4 c7c6`, the
  * review's "Play on from here"), which start the game having played them; a
  * move past that line drops it. A shared position (`positionHref`) also
- * names the move shown (`?ply=`), and at `/` the side (`?side=`).
+ * names the move shown (`?ply=`), and at `/` the side (`?side=`). A game
+ * played elsewhere (an imported one) also names its players, its page and
+ * its result, which stay with the game (`played`) into the lesson it picks,
+ * while its moves are that game's.
  *
  * The page keeps each address it sends until it arrives, in order, maybe
  * after the game has moved on; its own keeps the game where it is. Any other
@@ -120,6 +149,8 @@ export function useOpeningsGame(at: Address, entry: string | undefined) {
   const [pageSide, setPageSide] = useState(sideOf(index, at));
   const side = pageSide ?? settings.side;
   const [game, dispatch] = useReducer(gameReducer, undefined, () => startOf(index, at));
+  // The game played elsewhere the game started as, which it stays while its moves are that game's.
+  const [played, setPlayed] = useState(() => playedAt(at));
   const restart = ({ moves: started, ply }: GameState) =>
     dispatch({ type: 'newGame', moves: started, ply });
   const { moves } = game;
@@ -150,17 +181,19 @@ export function useOpeningsGame(at: Address, entry: string | undefined) {
       const isAt = (id?: LessonId) =>
         (id === undefined ? picked : lessonOf(index, index[id].side, moves)) === id;
       if (isAt(synced.at.address)) {
-        setLeft({ ...left, [synced.entry]: { at: synced.at, game, side } });
+        setLeft({ ...left, [synced.entry]: { at: synced.at, game, side, played } });
       }
       const visit = entry === undefined ? undefined : left[entry];
       // A later push can reuse a key that Back left (keys follow the stack).
       const resumed = visit && sameAddress(visit.at, at) ? visit : undefined;
       restart(resumed?.game ?? startOf(index, at));
+      setPlayed(resumed ? resumed.played : playedAt(at));
       // The side the game was played from: at `/`, maybe not the setting's.
       if (resumed) setPageSide(resumed.side);
     } else {
       // A link to the page already open, such as an Android deep link.
       restart(startOf(index, at));
+      setPlayed(playedAt(at));
     }
     setSynced({ entry, at, sent });
   } else {
@@ -203,8 +236,14 @@ export function useOpeningsGame(at: Address, entry: string | undefined) {
     if (!isInput(action)) dispatch(action);
   };
   const store: GameStore = pending ? [deferred, held] : [game, dispatch];
+  const [shown] = store;
   return {
     store,
+    /** The game played elsewhere the page's game is, while its moves are that game's. */
+    played:
+      played && shown.moves.length > 0 && startsWith(played.moves, shown.moves)
+        ? played
+        : undefined,
     /** The lesson the page's game plays. */
     lesson: pending ? shownLesson : picked,
     /** The side the page's game is played from. */

@@ -5,7 +5,7 @@ import { SilkProvider } from '@reactive/silk-native';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 
-import { reviewHref } from '@/review/address';
+import { positionHref } from '@/review/address';
 import { themes } from '@/theme/theme';
 
 import { Importer } from './ImportPage';
@@ -47,15 +47,15 @@ const byLabel = (host: HTMLElement, label: string) =>
   host.querySelector<HTMLElement>(`[aria-label="${label}"]`);
 
 describe('Importer', () => {
-  it('reads a pasted game into a row that opens its review, as the side its king picks', () => {
+  it('reads a pasted game into a row that opens it on the board, as the side its king picks', () => {
     const { host, unmount } = render(PGN);
     expect(host.textContent).toContain('Lance5500 – TryingHard87');
     expect(byLabel(host, 'Lost')).not.toBeNull();
-    act(() => byLabel(host, 'Review as Black')!.click());
+    act(() => byLabel(host, 'Open as Black')!.click());
     expect(byLabel(host, 'Won')).not.toBeNull();
-    act(() => byLabel(host, 'Review Lance5500 – TryingHard87 as Black')!.click());
+    act(() => byLabel(host, 'Open Lance5500 – TryingHard87 as Black')!.click());
     expect(mockFollow).toHaveBeenCalledWith(
-      reviewHref(['d2d4', 'd7d5', 'c2c4', 'c7c6'], 'black', undefined, {
+      positionHref(['d2d4', 'd7d5', 'c2c4', 'c7c6'], 4, 'black', undefined, {
         players: { white: 'Lance5500', black: 'TryingHard87' },
         from: 'https://lichess.org/q7ZvsdUF',
         result: '0-1',
@@ -66,7 +66,7 @@ describe('Importer', () => {
 
   it('clears the box, and keeps the side picked for the next game typed in', () => {
     const { host, unmount } = render(PGN);
-    act(() => byLabel(host, 'Review as Black')!.click());
+    act(() => byLabel(host, 'Open as Black')!.click());
     act(() => byLabel(host, 'Clear')!.click());
     expect(host.querySelector('[role="link"]')).toBeNull();
     const box = host.querySelector('textarea')!;
@@ -77,7 +77,7 @@ describe('Importer', () => {
       );
       box.dispatchEvent(new Event('input', { bubbles: true }));
     });
-    expect(byLabel(host, 'Review White – Black as Black')).not.toBeNull();
+    expect(byLabel(host, 'Open White – Black as Black')).not.toBeNull();
     unmount();
   });
 

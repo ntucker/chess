@@ -13,7 +13,7 @@ import { Tip } from '@/components/Tip';
 import { type Color, colorName, opposite } from '@/game/replay';
 import { type Mood, sideMood } from '@/game/ending';
 import { dayLabel, gameFromPgn, type ImportedGame, type Speed } from '@/import/game';
-import { reviewHref } from '@/review/address';
+import { positionHref } from '@/review/address';
 import { pieceColors } from '@/theme/pieceColors';
 import { fonts } from '@/theme/theme';
 import { plural } from '@/words';
@@ -30,7 +30,7 @@ const CAN_PASTE =
 
 /**
  * Import (/import): a box to paste a game into, and the game it reads, a
- * row that opens its review. `q` fills the box, as a link to the page can.
+ * row that opens it on the board. `q` fills the box, as a link to the page can.
  * The export can't know `q`, so the page reads it in the browser.
  */
 export function ImportPage({ q }: { readonly q?: string }) {
@@ -53,7 +53,7 @@ export function ImportPage({ q }: { readonly q?: string }) {
 /** The box and the game it reads (exported for its test). */
 export function Importer({ initial }: { readonly initial: string }) {
   const [text, setText] = useState(initial);
-  // The side the review takes: it stays as picked from one game to the next.
+  // The side the board takes: it stays as picked from one game to the next.
   const [side, setSide] = useState<Color>('white');
   const game = useMemo(() => gameFromPgn(text), [text]);
   return (
@@ -114,7 +114,7 @@ function ImportBox({
 
 /**
  * A game, a row: the learner's score, their colour, the players, the opening
- * and its length, its pace and its day. It opens the game's review as the
+ * and its length, its pace and its day. It opens the game on the board, at its last move, as the
  * side it shows; the king at its end swaps the side.
  */
 function GameRow({
@@ -135,7 +135,7 @@ function GameRow({
   const detail = [game.opening, playable && plural(Math.ceil(game.moves.length / 2), 'move')]
     .filter(Boolean)
     .join(' · ');
-  const href = reviewHref(game.moves, side, undefined, {
+  const href = positionHref(game.moves, game.moves.length, side, undefined, {
     players: game.players,
     from: game.from,
     result: game.result,
@@ -143,7 +143,7 @@ function GameRow({
   const rowContent = (
     <Pressable
       accessibilityRole="link"
-      accessibilityLabel={`Review ${white} – ${black} as ${colorName(side)}`}
+      accessibilityLabel={`Open ${white} – ${black} as ${colorName(side)}`}
       disabled={!playable}
       // A static style: Link's asChild drops a style function, so the hover shows on the face inside.
       style={styles.rowTarget}
@@ -218,17 +218,17 @@ function GameRow({
       <HeaderButton
         face={() => <PieceGlyph role="king" color={other} size={24} />}
         accessibilityRole="button"
-        accessibilityLabel={`Review as ${colorName(other)}`}
+        accessibilityLabel={`Open as ${colorName(other)}`}
         disabled={!playable}
         onPress={() => onSide(other)}
       />
     </View>
   );
-  // A tip says why a row that can't be reviewed is disabled.
+  // A tip says why a row that can't be opened is disabled.
   return playable ? row : <Tip tip={NOT_STANDARD}>{row}</Tip>;
 }
 
-const NOT_STANDARD = 'The review needs standard chess from the start position.';
+const NOT_STANDARD = 'The board plays standard chess from the start position.';
 
 type SemanticColor = ReturnType<typeof useTheme>['theme']['semantic']['color'];
 

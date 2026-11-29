@@ -87,7 +87,7 @@ export function LessonPage({
  * reopens it and the browser's Back returns to the start.
  */
 function Openings({ at, entry }: { readonly at: Address; readonly entry?: string }) {
-  const { store, lesson, side, playAs, pending, pendingMove } = useOpeningsGame(at, entry);
+  const { store, lesson, side, playAs, pending, pendingMove, played } = useOpeningsGame(at, entry);
   // A navigation in a transition (the browser's Back or Forward) keeps the page
   // up while the next one loads its lesson: a long one says so too. It changes
   // nothing else, so the board, maybe hidden by then, doesn't redraw.
@@ -120,6 +120,7 @@ function Openings({ at, entry }: { readonly at: Address; readonly entry?: string
         pending={pending}
         pendingMove={pendingMove}
         loading={loading}
+        played={played}
       />
     </AsyncBoundary>
   );
