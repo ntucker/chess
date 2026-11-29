@@ -146,9 +146,11 @@ describe('useOpeningsGame', () => {
       result: '0-1',
     };
     expect(latest().played).toEqual(played);
-    // The game picks the Caro-Kann, and the lesson's address takes it on.
-    expect(mockRouter.push).toHaveBeenCalledWith('/lesson/caro-kann', AT_ONCE);
-    await push('caro-kann');
+    // The game picks the Caro-Kann, and the lesson's address takes the start's place:
+    // Back to moves that pick it would only pick it again.
+    expect(mockRouter.replace).toHaveBeenCalledWith('/lesson/caro-kann', AT_ONCE);
+    expect(mockRouter.push).not.toHaveBeenCalled();
+    await replace('caro-kann');
     expect(latest().played).toEqual(played);
     // Stepping back keeps it; a move from there leaves it, even the game's own.
     await act(() => latest().store[1]({ type: 'goto', ply: 1 }));
@@ -335,6 +337,14 @@ describe('useOpeningsGame', () => {
     expect(moves()).toEqual(['e2e4', 'c7c6']);
     expect(mockRouter.push).toHaveBeenCalledTimes(1);
     expect(mockRouter.replace).not.toHaveBeenCalled();
+  });
+
+  it('adds a lesson picked after moves the start names to the history', async () => {
+    // e4 picks the Caro-Kann for Black; the address's d4 picks no lesson of Black's.
+    await render(undefined, undefined, '0.0', { moves: 'd2d4', side: 'black' });
+    await act(() => latest().store[1]({ type: 'goto', ply: 0 }));
+    await play('e2e4');
+    expect(mockRouter.push).toHaveBeenCalledWith('/lesson/caro-kann', AT_ONCE);
   });
 
   it("replaces a lesson's address when another is picked from it", async () => {

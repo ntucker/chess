@@ -92,7 +92,9 @@ interface Visit {
  * The openings page's game store, kept in step with its address: `/`, the start,
  * or `/lesson/<id>`, the lesson `address` names. The game starts where the
  * address says. Picking a lesson moves to its address: from `/` it adds one
- * to the history, so the browser's Back returns to the start; from another
+ * to the history, so the browser's Back returns to the start (unless the
+ * moves `/` names pick it, as an imported game's do: Back there would only
+ * pick it again, so the lesson replaces it); from another
  * lesson it replaces that one, and so does `/` when a first move (or the
  * other side's start) picks no lesson, so no other entry's game is lost
  * (`dismissTo` would land on the entry underneath and take its game).
@@ -188,7 +190,7 @@ export function useOpeningsGame(at: Address, entry: string | undefined) {
     setSynced({ entry, at, sent });
   } else {
     // Once the sends on their way arrive, the address is the last one's.
-    const next = nextSend(index, synced.sent.at(-1) ?? synced.at, picked, moves);
+    const next = nextSend(index, synced.sent.at(-1) ?? synced.at, side, picked, moves);
     if (next) setSynced({ ...synced, sent: [...synced.sent, next] });
   }
   // Saves the side whenever an address or a resumed game sets it, not on
@@ -268,15 +270,19 @@ const DROPPED = Object.fromEntries(START_PARAMS.map((param) => [param, undefined
 function nextSend(
   index: LessonIndex<LessonId>,
   bound: Address,
+  side: Color,
   picked: LessonId | undefined,
   moves: readonly string[],
 ): Send | undefined {
+  const opens = opensAt(index, bound);
   if (picked !== bound.address) {
-    return bound.address === undefined && picked !== undefined
+    // Back from a pick returns to the start, unless the start's own moves
+    // pick it: there Back would only pick it again, so the lesson takes its place.
+    const startPicks = opens !== undefined && lessonOf(index, side, opens) === picked;
+    return bound.address === undefined && picked !== undefined && !startPicks
       ? { address: picked, how: 'push' }
       : { address: picked, how: 'replace' };
   }
-  const opens = opensAt(index, bound);
   return opens !== undefined && !sameLine(moves, opens)
     ? { address: picked, how: 'drop' }
     : undefined;
