@@ -4,7 +4,7 @@
  * of `src/review/`.
  */
 import { resultVerdict } from '@/game/ending';
-import { type PgnResult, sideScore } from '@/game/origin';
+import { type PgnResult, sideMood } from '@/game/origin';
 import { analyze, type Color, type Ply } from '@/game/replay';
 import { plural } from '@/words';
 
@@ -63,16 +63,11 @@ export function summaryHeadline({ plies, moves, moments, accuracy, learner, ende
 function gameLength(plies: readonly Ply[], learner: Color, ended?: PgnResult) {
   const length = plural(Math.ceil((plies.length - 1) / 2), 'move');
   const last = analyze(plies.at(-1)!);
-  if (!last.result && ended) {
-    const score = sideScore(ended, learner);
-    return score === '½'
-      ? `Drawn in ${length}.`
-      : `You ${score === '1' ? 'won' : 'lost'} in ${length}.`;
-  }
+  // The board's own ending, else how the game ended where it was played.
+  const mood = last.result
+    ? resultVerdict(last.result, learner).mood
+    : ended && sideMood(ended, learner);
   // Reviewed before it ended: the side to move resigned.
-  if (!last.result) {
-    return `You ${last.turn === learner ? 'lost' : 'won'} by resignation in ${length}.`;
-  }
-  const { mood } = resultVerdict(last.result, learner);
+  if (!mood) return `You ${last.turn === learner ? 'lost' : 'won'} by resignation in ${length}.`;
   return mood === 'drawn' ? `Drawn in ${length}.` : `You ${mood} in ${length}.`;
 }

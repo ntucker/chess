@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { gameLink, sideScore } from './origin';
+import { gameLink, sideMood } from './origin';
 
 describe('gameLink', () => {
   it('links only to a game page on lichess or chess.com, over https', () => {
@@ -13,12 +13,11 @@ describe('gameLink', () => {
   });
 });
 
-describe('sideScore', () => {
+describe('sideMood', () => {
   it('scores the game for the side the review takes', () => {
-    expect(sideScore('1-0', 'white')).toBe('1');
-    expect(sideScore('1-0', 'black')).toBe('0');
-    expect(sideScore('0-1', 'black')).toBe('1');
-    expect(sideScore('1/2-1/2', 'white')).toBe('½');
-    expect(sideScore(undefined, 'white')).toBeUndefined();
+    expect(sideMood('1-0', 'white')).toBe('won');
+    expect(sideMood('1-0', 'black')).toBe('lost');
+    expect(sideMood('0-1', 'black')).toBe('won');
+    expect(sideMood('1/2-1/2', 'white')).toBe('drawn');
   });
 });

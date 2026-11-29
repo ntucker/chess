@@ -1,3 +1,4 @@
+import type { Mood } from '@/game/ending';
 import type { Color } from '@/game/replay';
 import { onDomain } from '@/lesson/lesson';
 
@@ -11,11 +12,10 @@ export type PgnResult = '1-0' | '0-1' | '1/2-1/2';
 export const pgnResult = (text?: string): PgnResult | undefined =>
   text === '1-0' || text === '0-1' || text === '1/2-1/2' ? text : undefined;
 
-/** `side`'s score in a game that ended: 1 for a win, ½ for a draw, 0 for a loss. */
-export function sideScore(result: PgnResult | undefined, side: Color) {
-  if (!result) return undefined;
-  if (result === '1/2-1/2') return '½';
-  return result === (side === 'white' ? '1-0' : '0-1') ? '1' : '0';
+/** How a game that ended went for `side`, in the words of a game's ending (`Mood`). */
+export function sideMood(result: PgnResult, side: Color): Mood {
+  if (result === '1/2-1/2') return 'drawn';
+  return result === (side === 'white' ? '1-0' : '0-1') ? 'won' : 'lost';
 }
 
 /** The sites whose game pages the review links to. */

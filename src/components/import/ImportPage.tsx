@@ -10,7 +10,8 @@ import { Page } from '@/components/Page';
 import { PieceGlyph } from '@/components/PieceGlyph';
 import { Tip } from '@/components/Tip';
 import { type Color, colorName, opposite } from '@/game/replay';
-import { sideScore } from '@/game/origin';
+import { sideMood } from '@/game/origin';
+import type { Mood } from '@/game/ending';
 import { dayLabel, gameFromPgn, type ImportedGame, type Speed } from '@/import/game';
 import { reviewHref } from '@/review/address';
 import { pieceColors } from '@/theme/pieceColors';
@@ -128,7 +129,7 @@ function GameRow({
   const other = opposite(side);
   const { white = 'White', black = 'Black' } = game.players;
   const playable = game.standard;
-  const score = sideScore(game.result, side);
+  const mood = game.result && sideMood(game.result, side);
   const detail = [game.opening, playable && `${Math.ceil(game.moves.length / 2)} moves`]
     .filter(Boolean)
     .join(' · ');
@@ -155,13 +156,13 @@ function GameRow({
         <View
           style={[
             styles.badge,
-            { backgroundColor: score ? SCORES[score].tone(color) : color.tones.neutral.subtle },
+            { backgroundColor: mood ? SCORES[mood].tone(color) : color.tones.neutral.subtle },
           ]}
-          aria-label={score ? SCORES[score].name : 'Unfinished'}
+          aria-label={mood ? SCORES[mood].name : 'Unfinished'}
           role="img"
         >
           <Text role="body" style={styles.badgeText}>
-            {score ?? '*'}
+            {mood ? SCORES[mood].score : '*'}
           </Text>
         </View>
         <View style={styles.middle}>
@@ -215,14 +216,16 @@ function GameRow({
 
 const NOT_STANDARD = 'The review needs standard chess from the start position.';
 
-type Score = NonNullable<ReturnType<typeof sideScore>>;
 type SemanticColor = ReturnType<typeof useTheme>['theme']['semantic']['color'];
 
-/** Each score's name, for screen readers, and its badge's tone. */
-const SCORES: Record<Score, { name: string; tone: (color: SemanticColor) => string }> = {
-  '1': { name: 'Won', tone: (color) => color.tones.accent.subtle },
-  '½': { name: 'Drew', tone: (color) => color.surfaceRaised },
-  '0': { name: 'Lost', tone: (color) => color.tones.neutral.subtle },
+/** How each ending looks on the row's badge: its score, its name for screen readers, and its tone. */
+const SCORES: Record<
+  Mood,
+  { score: string; name: string; tone: (color: SemanticColor) => string }
+> = {
+  won: { score: '1', name: 'Won', tone: (color) => color.tones.accent.subtle },
+  drawn: { score: '½', name: 'Drew', tone: (color) => color.surfaceRaised },
+  lost: { score: '0', name: 'Lost', tone: (color) => color.tones.neutral.subtle },
 };
 
 const SPEED_ICON: Record<Speed, ComponentProps<typeof Ionicons>['name']> = {
