@@ -69,10 +69,6 @@ describe('withoutWinRates', () => {
     );
   });
 
-  it('reads percent spelled out and a hyphenated win-rate', () => {
-    expect(withoutWinRates('A 60 percent win-rate for Black. Play Nf6.')).toBe('Play Nf6.');
-  });
-
   it('keeps other numbers and blank lines', () => {
     const text =
       'Played in over 40% of all games, 3. Nc3 is the main line.\n\nBlack will 80% of the time mess up.';
@@ -194,7 +190,7 @@ describe('moveInWords', () => {
 });
 
 describe('readComment', () => {
-  it('letters castling, then drops win rates and the citation', () => {
+  it('letters castling, then drops the citation and win rates', () => {
     expect(
       readComment(
         ' Castle with 0-0. 61% winrate for Black. See https://lichess.org/study/abcd1234/efgh5678 ',

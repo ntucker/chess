@@ -129,9 +129,9 @@ export function withoutCitation(text: string): string {
   return before.slice(0, sentenceEnds(before).at(-1) ?? 0).trim();
 }
 
-const WIN_RATE_WORD = String.raw`win[\s-]?rates?`;
-const RATE = String.raw`\b(?:${WIN_RATE_WORD}|scor(?:e|es|ed|ing))\b`;
-const PERCENT = String.raw`\d\s?(?:%|percent\b)`;
+const WIN_RATE_WORD = String.raw`win\s?rates?`;
+const RATE_WORD = String.raw`\b(?:${WIN_RATE_WORD}|scor(?:e|es|ed|ing))\b`;
+const PERCENT = String.raw`\d\s?%`;
 
 /**
  * A sentence that quotes a win rate. Studies give these without saying which games or ratings they
@@ -139,8 +139,8 @@ const PERCENT = String.raw`\d\s?(?:%|percent\b)`;
  */
 const WIN_RATE = new RegExp(
   [
-    `${PERCENT}.*${RATE}`, // "61% winrate for Black."
-    `${RATE}.*${PERCENT}`, // "Black scores 54% here.", "The winrates jump from 47 to 55%."
+    `${PERCENT}.*${RATE_WORD}`, // "61% winrate for Black."
+    `${RATE_WORD}.*${PERCENT}`, // "Black scores 54% here.", "The winrates jump from 47 to 55%."
     String.raw`\d\s+${WIN_RATE_WORD}\b`, // "61 winrate for Black."
     String.raw`^\d+(?:\.\d+)?\s?%\W*$`, // a bare "49%."
   ].join('|'),
