@@ -151,7 +151,7 @@ function GameRow({
       {({ pressed, hovered }) => (
         <View
           style={[
-            styles.rowLink,
+            styles.rowFace,
             (pressed || hovered) && { backgroundColor: color.tones.neutral.subtle },
           ]}
         >
@@ -271,7 +271,8 @@ const styles = StyleSheet.create({
   disabled: { opacity: 0.45 },
   // The row's tap target: its size, and the focus ring's corners.
   rowTarget: { flex: 1, minWidth: 0, borderRadius: ROW_RADIUS },
-  rowLink: {
+  // What the row shows, and its hover.
+  rowFace: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
