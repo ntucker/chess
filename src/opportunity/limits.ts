@@ -38,7 +38,25 @@ export interface Limits {
    * finds its punishment, so knowing it is worth nothing.
    */
   readonly minGain: number;
+  /** Set-ups: the punishing side's moves keep its score against best defence at this or more (its best move always counts). */
+  readonly gambitFloor: number;
+  /** Set-ups: how many of Stockfish's top moves are the punishing side's candidates. */
+  readonly ourMoves: number;
+  /** Set-ups: a line still open after this many of the punishing side's moves past the entering move gains nothing. */
+  readonly setupMoves: number;
+  /** Set-ups: a line rarer than this, from the set-up, counts as open (not converted). */
+  readonly lineFloor: number;
+  /** Set-ups: a set-up is listed with a payoff over this. */
+  readonly minPayoff: number;
 }
+
+/**
+ * The least expected score (0 to 1) a gambit lesson's mistake may leave the
+ * learner: about two pawns down. The Stafford's 5...Ne4 leaves 0.31. The
+ * importer's engine check holds gambit lessons to it, and the set-up finder
+ * our own moves (`Limits.gambitFloor`).
+ */
+export const GAMBIT_FLOOR = 0.3;
 
 export const LIMITS: Limits = {
   // The share under which the list calls a reply rare.
@@ -60,4 +78,10 @@ export const LIMITS: Limits = {
   // the reply at the cue, so a trap whose hard move comes later gains little
   // there yet is real (6.Bc4 Bc5 7.O-O Nxf2 in the Stafford gains 0.04).
   minGain: 0.01,
+  gambitFloor: GAMBIT_FLOOR,
+  ourMoves: 3,
+  setupMoves: 10,
+  lineFloor: 0.02,
+  // The live list's floor: one point.
+  minPayoff: 0.01,
 };

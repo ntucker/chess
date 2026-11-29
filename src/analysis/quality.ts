@@ -39,6 +39,9 @@ export type ReviewQuality = MoveQuality | 'brilliant' | 'great' | 'miss';
 /** The least expected score (0 to 1, the mover's) a mistake gives away (see `LEAST_LOSS`). */
 export const MISTAKE_LOSS = 0.1;
 
+/** The least expected score an inaccuracy gives away: a move giving away less is good (see `LEAST_LOSS`). */
+export const INACCURACY_LOSS = 0.05;
+
 /**
  * The least expected score (0 to 1, the mover's) a move must give away for
  * each label. These are chess.com's "expected points lost" limits
@@ -51,7 +54,7 @@ export const MISTAKE_LOSS = 0.1;
 const LEAST_LOSS: readonly (readonly [number, MoveQuality])[] = [
   [0.2, 'blunder'],
   [MISTAKE_LOSS, 'mistake'],
-  [0.05, 'inaccuracy'],
+  [INACCURACY_LOSS, 'inaccuracy'],
 ];
 
 /** An expected score (0 to 1) as a percentage of the winning chances: "15%". */

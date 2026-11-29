@@ -10,6 +10,7 @@ describe('repliesFrom', () => {
     expect(repliesFrom(key, { e2e4: 30, h8h1: 10 }, 50)).toEqual({
       shares: { e2e4: 0.75 },
       thin: true,
+      games: 40,
     });
   });
 

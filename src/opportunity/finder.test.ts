@@ -1,18 +1,13 @@
 import { describe, expect, it } from '@jest/globals';
-import type { Chess } from 'chessops/chess';
 
-import {
-  type Analysis,
-  type Evaluation,
-  type FinalAnalysis,
-  SKETCH_DEPTH,
-} from '@/evaluation/evaluation';
-import { parsePosition, playLine, sanToUci } from '@/game/replay';
+import { type Analysis, type FinalAnalysis, SKETCH_DEPTH } from '@/evaluation/evaluation';
+import { sanToUci } from '@/game/replay';
 import type { Uci } from '@/lesson/lesson';
 
 import { acceptedReplies, byScore, type Find, findOpportunities, rankBy, reachOf } from './finder';
 import { gainIfKnown } from './gain';
 import { LIMITS, MIN_GAMES } from './limits';
+import { at, evaluation, type Lines, search, START } from './opportunity.fixture';
 import { keepsGuide, payoff } from './payoff';
 import {
   type Answers,
@@ -23,34 +18,9 @@ import {
   walkTo,
 } from './walk';
 
-const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
-
-/** The position `sans` (moves in SAN, space-separated) reaches from the start, and its line. */
-function at(sans: string): { line: Uci[]; key: string; pos: Chess } {
-  const pos = parsePosition(START)!;
-  const line = sans
-    .split(' ')
-    .filter(Boolean)
-    .map((san) => {
-      const move = sanToUci(pos, san)!;
-      Array.from(playLine([move], pos));
-      return move;
-    });
-  return { line, key: [...playLine([], pos)][0].key, pos };
-}
 const uci = (sans: string) => at(sans).line;
 /** The last move of `sans`, in UCI. */
 const last = (sans: string) => uci(sans).at(-1)!;
-
-/** White's expected score, or a mate: `#2` when White mates in 2, `#-2` when Black does. */
-function evaluation(score: number | string): Evaluation {
-  if (typeof score === 'number') return { score, pawns: 0 };
-  const mate = Number(score.slice(1));
-  return { score: mate > 0 ? 1 : 0, pawns: 0, mate };
-}
-
-/** Lines of (SAN, White's expected score or a mate), best first. */
-type Lines = [san: string | undefined, score: number | string][];
 
 const replies = new Map<string, MoveCounts>();
 /** Each position's searches, shallowest first. */
@@ -66,18 +36,6 @@ function games(sans: string, counts: Record<string, number>) {
   );
 }
 
-/** A search of the position after `sans`: a sketch, or with `final`, a full search. */
-function search(sans: string, lines: Lines, final = false): Analysis {
-  const { pos } = at(sans);
-  return {
-    lines: lines.map(([san, score]) => ({
-      ...(san && { uci: sanToUci(pos, san)! }),
-      evaluation: evaluation(score),
-    })),
-    depth: final ? 18 : SKETCH_DEPTH,
-    final,
-  };
-}
 const full = (sans: string, lines: Lines) => search(sans, lines, true) as FinalAnalysis;
 const searched = (sans: string, ...found: Analysis[]) => analyses.set(at(sans).key, found);
 

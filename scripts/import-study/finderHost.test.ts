@@ -38,4 +38,9 @@ describe('settle', () => {
     const { host } = fakeHost();
     await expect(settle(host, () => undefined)).rejects.toThrow('never asked for');
   });
+
+  it('throws when the value asks again for an answer the host just gave', async () => {
+    const host: FinderHost = { answers: {} as Answers, answer: async () => {}, stop: () => {} };
+    await expect(settle(host, (ask) => ask(request('a')))).rejects.toThrow('asks again');
+  });
 });

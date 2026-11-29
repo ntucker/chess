@@ -21,7 +21,6 @@
  * cache git ignores. A thin lichess position ends the search for mistakes;
  * the report counts where.
  */
-import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { Chess } from 'chessops/chess';
@@ -45,6 +44,7 @@ import { LIMITS, MIN_GAMES } from '@/opportunity/limits';
 import { keepsGuide } from '@/opportunity/payoff';
 import type { ReplySource } from '@/opportunity/walk';
 
+import { args, flag, numberedAfter, write } from './cli';
 import { FIND_BAND, finderHost, lessonStart, positionHost, runFinder } from './finderHost';
 import { readLessonFile } from './register';
 
@@ -79,11 +79,6 @@ async function reportFrom(moves: string, side: Color, source: ReplySource, { top
   }
 }
 
-const write = (report: string, out: string | undefined) => {
-  if (out) writeFileSync(out, report);
-  else console.log(report);
-};
-
 const points = (score: number) => Math.round(score * 100);
 
 /** A report column: its name, and its cell for a find and its rank. */
@@ -91,9 +86,8 @@ type Column = [name: string, cell: (find: Find, rank: number) => string | number
 
 /** The columns every report has, for finds whose lines start at `start`. */
 function findColumns(start: Chess): Column[] {
-  const sans = (line: readonly Uci[]) => lineSans(line, start);
   const numbered = (from: readonly Uci[], moves: readonly Uci[]) =>
-    numberedLine(sans([...from, ...moves]).slice(from.length), from.length + 1);
+    numberedAfter(start, from, moves);
   const cue = (find: Find) => [...find.line, find.mistake];
   return [
     ['#', (_, rank) => rank + 1],
@@ -300,11 +294,6 @@ const USAGE = [
   '       yarn opportunities --from "<moves>" --side white|black [--band 1400 | --maia 1500] [--top 20] [--out report.md]',
 ].join('\n');
 
-const args = process.argv.slice(2);
-const flag = (name: string) => {
-  const at = args.indexOf(`--${name}`);
-  return at < 0 ? undefined : args[at + 1];
-};
 const options: Options = {
   band: Number(flag('band') ?? FIND_BAND),
   top: Number(flag('top') ?? 20),

@@ -45,6 +45,7 @@ import {
 } from '@/game/replay';
 import { needsBookMove } from '@/lesson/cleanRun';
 import { markId, mistakeLine } from '@/lesson/mistakes';
+import { GAMBIT_FLOOR } from '@/opportunity/limits';
 import type {
   Evaluation as Verdict,
   Lesson,
@@ -84,12 +85,6 @@ export interface EngineReport {
   /** What `fillBook` picked, or ended, again where the engine overruled one of several guide moves. */
   readonly refilled: FillReport;
 }
-
-/**
- * The least expected score (0 to 1) a gambit lesson's mistake may leave the
- * learner: about two pawns down. The Stafford's 5...Ne4 leaves 0.31.
- */
-const GAMBIT_FLOOR = 0.3;
 
 /** `lesson` with what `evaluate` overrules taken out, and what was taken. */
 export async function engineCheck(

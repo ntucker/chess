@@ -1,0 +1,454 @@
+/**
+ * Set-up opportunities, by the Definition in docs/plans/opportunities.md: a
+ * set-up is a position one of the punishing side's moves enters where a reply
+ * the band plays `shareFloor` or more is a mistake, and it ranks by reach ×
+ * payoff. Only the erring side's moves carry chances: the punishing side's
+ * route is its choice, so each of its candidates counts as certain.
+ *
+ * Like `findOpportunities`, `findSetups` is a pure function of the answers so
+ * far that returns the requests still missing; the host answers them and
+ * calls again. Within one call each position's outcome is worked out once
+ * (`outcomes`, keyed by position and moves left), and every set-up whose
+ * lines pass through it reads that, so transpositions and nested set-ups
+ * share the work. Not built yet: the cap at the set-up a concession entered,
+ * and the guide's moves as candidates where Stockfish doesn't list them.
+ */
+import { parseUci } from 'chessops/util';
+
+import { INACCURACY_LOSS, MISTAKE_LOSS, moveLoss } from '@/analysis/quality';
+import {
+  type Analysis,
+  forSide,
+  resultEvaluation,
+  scoreFor,
+  sketchOnly,
+} from '@/evaluation/evaluation';
+import type { Color } from '@/game/replay';
+import type { PositionKey, Uci } from '@/lesson/lesson';
+import { LikeliestFirst } from '@/lesson/likeliestFirst';
+import { materialGivenUp } from '@/review/exchange';
+
+import { type Move, rankBy, reachOf } from './finder';
+import { type Limits, LIMITS, MIN_GAMES } from './limits';
+import { fullAnalysis, obviouslyWon } from './payoff';
+import {
+  type Answers,
+  type Context,
+  legalChild,
+  type Node,
+  punishingLoss,
+  type Request,
+  requestLog,
+  resultAt,
+  walkTo,
+} from './walk';
+
+/** A likely mistake at a set-up: the erring side's reply, its share of the band's games, and what it gives away. */
+export interface SetupMistake {
+  readonly uci: Uci;
+  readonly share: number;
+  readonly cost: number;
+}
+
+export interface Setup {
+  /** The moves from where the finder opens to the set-up, ending with the punishing side's entering move. */
+  readonly line: readonly Uci[];
+  /** The likely replies there that are mistakes, most played first. */
+  readonly mistakes: readonly SetupMistake[];
+  /** The chance the erring side's moves lead from the board to the position before the entering move. */
+  readonly reach: number;
+  /** The expected score where the lines end, less the higher of the board's and the before position's best-play score. */
+  readonly payoff: number;
+  /** The share of lines that end above that baseline. */
+  readonly trapped: number;
+  /** `payoff` ÷ `trapped`. */
+  readonly gain: number;
+  /** `reach` × `payoff`. */
+  readonly score: number;
+  /** The best-play score before the entering move, and what the entering move gives away beside the best. */
+  readonly before: number;
+  readonly entering: number;
+}
+
+export interface SetupInput {
+  readonly start: string;
+  readonly line: readonly Uci[];
+  readonly side: Color;
+  readonly answers: Answers;
+  readonly limits?: Partial<Limits>;
+}
+
+export interface SetupResult {
+  /** Set-ups with a payoff over `minPayoff`, best first. */
+  readonly setups: readonly Setup[];
+  /** The best-play score at the board. */
+  readonly board?: number;
+  readonly requests: readonly Request[];
+}
+
+/**
+ * How the lines below a position end, under the punishing side's best
+ * candidates: the summed share × score of lines that reach a concrete
+ * advantage (`concrete`), the share of lines that don't, and those lines'
+ * summed share × what the punishing side's own moves gave away on them. Each
+ * concrete line's share and score is kept too (`wins`, whose summed product
+ * `concrete` keeps, since lines are compared far more often than counted),
+ * for how many end above a baseline. It doesn't depend on the board, so
+ * set-ups share it.
+ */
+interface Outcome {
+  readonly concrete: number;
+  readonly open: number;
+  readonly cost: number;
+  readonly wins: readonly (readonly [share: number, score: number])[];
+}
+
+/** The outcome's expected score where an unconverted line counts at `base` less its costs. */
+const valueAt = (o: Outcome, base: number) => o.concrete + o.open * base - o.cost;
+
+const scaled = (o: Outcome, by: number, cost = 0): Outcome => ({
+  concrete: o.concrete * by,
+  open: o.open * by,
+  cost: (o.cost + o.open * cost) * by,
+  wins: by === 1 ? o.wins : o.wins.map(([share, score]) => [share * by, score] as const),
+});
+
+const sum = (outcomes: readonly Outcome[]): Outcome => ({
+  concrete: outcomes.reduce((total, o) => total + o.concrete, 0),
+  open: outcomes.reduce((total, o) => total + o.open, 0),
+  cost: outcomes.reduce((total, o) => total + o.cost, 0),
+  wins: outcomes.flatMap((o) => o.wins),
+});
+
+const won = (score: number): Outcome => ({ concrete: score, open: 0, cost: 0, wins: [[1, score]] });
+const OPEN: Outcome = { concrete: 0, open: 1, cost: 0, wins: [] };
+
+/** A punishing move into a set-up: the position it's played from, and what it gives away beside the best. */
+interface Way {
+  readonly from: Node;
+  readonly uci: Uci;
+  readonly cost: number;
+}
+/**
+ * The loss by sketches that sends a reply on to a full search to confirm a
+ * mistake: under `MISTAKE_LOSS`, since a sketch misjudges by a few points
+ * (6.Qa4 Bd6 7.Bg3 Ne4 8.Ba6 O-O: under 10 by the sketch, 16.6 by the full search).
+ */
+const SCREEN_LOSS = 0.7 * MISTAKE_LOSS;
+/** An outcome still waiting on answers, kept so a call walks its lines once. */
+const PENDING = 'pending';
+
+/** A position fewer than `MIN_GAMES` can reach (`games`, a bound from the moves before) is thin without asking. */
+const thinBy = (games: number | undefined) => games !== undefined && games < MIN_GAMES;
+
+export function findSetups({ start, line, side, answers, limits: given }: SetupInput): SetupResult {
+  const limits = { ...LIMITS, ...given };
+  const { requests, ask } = requestLog();
+  const context: Context = { side, answers, limits, ask };
+  const sketch = (node: Node) => {
+    const analysis = sketchOnly(answers.analysis(node));
+    if (!analysis) ask('sketch', node);
+    return analysis;
+  };
+  const full = (node: Node) => fullAnalysis(node, context);
+  /** What a move `analysis` lists gives away beside its best, for the punishing side. */
+  const costOf = (analysis: Analysis, uci: Uci) => moveLoss(analysis, undefined, uci, side)!.loss;
+  const scoreOf = (analysis: Analysis) => scoreFor(analysis.lines[0].evaluation, side);
+
+  /**
+   * The punishing side's candidates at `node`, each with what it gives away
+   * beside the best: of Stockfish's top `ourMoves`, the best, a good move
+   * (under the inaccuracy limit, `INACCURACY_LOSS`), and a sacrifice (it gives up a
+   * piece, `materialGivenUp`) that keeps the score at `gambitFloor` or more. A
+   * worse move that sacrifices nothing sets no trap worth its cost.
+   */
+  const candidates = (node: Node, analysis: Analysis) =>
+    analysis.lines.slice(0, limits.ourMoves).flatMap(({ uci, evaluation }, rank) => {
+      if (!uci) return [];
+      const cost = costOf(analysis, uci);
+      const move = parseUci(uci);
+      const gambit =
+        scoreFor(evaluation, side) >= limits.gambitFloor &&
+        !!move &&
+        'from' in move &&
+        materialGivenUp(node.pos, move) > 0;
+      return rank === 0 || cost < INACCURACY_LOSS || gambit ? [{ uci, cost }] : [];
+    });
+
+  /** Past the entering move: Stockfish's best, and the guide's moves it lists. */
+  const bestMoves = (node: Node, analysis: Analysis) => {
+    const guide = answers.guideMoves?.(node) ?? [];
+    return analysis.lines.flatMap(({ uci }, rank) =>
+      uci && (rank === 0 || guide.includes(uci)) ? [{ uci, cost: costOf(analysis, uci) }] : [],
+    );
+  };
+
+  /**
+   * The erring side's moves at `node` and their weights, each with a bound on
+   * the games after it: each over the share floor, the rest of the games on
+   * its best move; only its best where the position is thin, which a bound
+   * on the games reaching it (`games`) can tell without asking (`thinBy`):
+   * every position after a thin one is thinner still.
+   */
+  const erringMoves = (
+    node: Node,
+    games: number | undefined,
+  ): (readonly [Uci, number, number | undefined])[] | undefined => {
+    const thinAlready = thinBy(games);
+    const replies = thinAlready ? undefined : answers.replies(node);
+    if (!thinAlready && !replies) ask('replies', node);
+    const analysis = sketch(node);
+    if ((!thinAlready && !replies) || !analysis) return undefined;
+    const best = analysis.lines[0]?.uci;
+    if (!replies || replies.thin) return best ? [[best, 1, games]] : [];
+    const kept = Object.entries(replies.shares).filter(([, share]) => share >= limits.shareFloor);
+    const after = (share: number) => replies.games && replies.games * share;
+    const rest = 1 - kept.reduce((total, [, share]) => total + share, 0);
+    const weighted: [Uci, number, number | undefined][] = kept.map(([uci, share]) => [
+      uci,
+      share,
+      after(share),
+    ]);
+    if (best && rest > 0) {
+      const at = weighted.findIndex(([uci]) => uci === best);
+      const played = replies.shares[best] ?? 0;
+      if (at < 0) weighted.push([best, rest, after(played)]);
+      else weighted[at] = [best, weighted[at][1] + rest, weighted[at][2]];
+    }
+    const total = weighted.reduce((sum, [, share]) => sum + share, 0);
+    return weighted.map(([uci, share, bound]) => [uci, share / total, bound] as const);
+  };
+
+  const outcomes = new Map<string, Outcome | typeof PENDING>();
+  const ended = (node: Node) => {
+    const result = resultAt(node);
+    return result && won(scoreFor(resultEvaluation(result), side));
+  };
+  /**
+   * The punishing side to move at `node`, with `left` of its moves before an
+   * unconverted line ends; `chance` is the line's from the set-up, and `games`
+   * a bound on the games reaching it. It plays its best move (and the guide's):
+   * measured on the London's 6.Qa4 and the Stafford, a worse candidate never
+   * won the comparison past the entering move. Kept per position, moves left,
+   * thinness and chance, so set-ups share it where their lines meet; the
+   * chance is exact, since a line's cut at `lineFloor` depends on it and a
+   * set-up must not get a result another computed at a different chance.
+   */
+  const ours = (
+    node: Node,
+    left: number,
+    chance: number,
+    games: number | undefined,
+  ): Outcome | undefined => {
+    const id = `${node.key} ${left} ${thinBy(games)} ${chance}`;
+    if (!outcomes.has(id)) outcomes.set(id, outcomeOf(node, left, chance, games) ?? PENDING);
+    const known = outcomes.get(id)!;
+    return known === PENDING ? undefined : known;
+  };
+  const outcomeOf = (
+    node: Node,
+    left: number,
+    chance: number,
+    games: number | undefined,
+  ): Outcome | undefined => {
+    const over = ended(node);
+    if (over) return over;
+    const analysis = sketch(node);
+    if (!analysis) return undefined;
+    if (concrete(node, analysis)) return won(scoreOf(analysis));
+    if (left === 0 || chance < limits.lineFloor) return OPEN;
+    const here = scoreOf(analysis);
+    let best: { after: Outcome; cost: number } | undefined;
+    let pending = false;
+    for (const { uci, cost } of bestMoves(node, analysis)) {
+      const after = theirs(legalChild(node, uci, 0), left - 1, chance, games);
+      if (!after) pending = true;
+      // A move's costs count on its unconverted lines only.
+      else if (
+        !best ||
+        valueAt(after, here) - after.open * cost >
+          valueAt(best.after, here) - best.after.open * best.cost
+      )
+        best = { after, cost };
+    }
+    if (pending) return undefined;
+    return best ? scaled(best.after, 1, best.cost) : OPEN;
+  };
+  const theirs = (
+    node: Node,
+    left: number,
+    chance: number,
+    games: number | undefined,
+  ): Outcome | undefined => {
+    const over = ended(node);
+    if (over) return over;
+    const moves = erringMoves(node, games);
+    if (!moves) return undefined;
+    if (!moves.length) return OPEN;
+    const each = moves.map(([uci, weight, bound]) => {
+      const after = ours(legalChild(node, uci, 0), left, chance * weight, bound);
+      return after && scaled(after, weight);
+    });
+    return each.every((o) => o) ? sum(each as Outcome[]) : undefined;
+  };
+  /** A concrete advantage: the punishing side's forced mate on sight, else `obviouslyWon`. */
+  const concrete = (node: Node, analysis: Analysis) =>
+    forSide(analysis.lines[0].evaluation.mate ?? 0, side) > 0 ||
+    obviouslyWon(node, analysis, context);
+
+  // The walk: most reached first, the punishing side's candidates and the
+  // erring side's replies over the share floor, to the reach floor and the ply cap.
+  const opening = walkTo(start, line);
+  if (!opening) throw new Error(`The start line isn't legal: ${start} ${line.join(' ')}`);
+  const lastPly = line.length + limits.maxPlies;
+  const frontier = new LikeliestFirst<Node>((node) => node.reach);
+  frontier.push(opening);
+  const visited = new Map<PositionKey, Node>();
+  // A bound on the games reaching each position (the most any move order allows); none at the board.
+  const gamesAt = new Map<PositionKey, number>();
+  const isThin = (key: PositionKey) => thinBy(gamesAt.get(key));
+  // A position walked while thin is walked again once another way in shows enough games.
+  const bound = (key: PositionKey, games: number | undefined) => {
+    if (games === undefined) return;
+    const wasThin = isThin(key);
+    gamesAt.set(key, Math.max(gamesAt.get(key) ?? 0, games));
+    const walked = visited.get(key);
+    if (walked && wasThin && !isThin(key)) {
+      visited.delete(key);
+      frontier.push(walked);
+    }
+  };
+  // Reach is read off the guide (`onGuide` false), so no move is `guided`; a position walked
+  // again adds no move twice.
+  const moves: Move[] = [];
+  const moved = new Set<string>();
+  const addMove = (move: Move) => {
+    const id = `${move.from} ${move.to}`;
+    if (moved.has(id)) return;
+    moved.add(id);
+    moves.push(move);
+  };
+  // Each set-up candidate: the position, and each move into it with what it gives away.
+  const entered = new Map<PositionKey, { node: Node; ways: Way[] }>();
+  for (let node = frontier.pop(); node; node = frontier.pop()) {
+    if (visited.has(node.key) || node.line.length > lastPly || resultAt(node)) continue;
+    visited.set(node.key, node);
+    if (node.pos.turn === side) {
+      const analysis = sketch(node);
+      for (const { uci, cost } of analysis ? candidates(node, analysis) : []) {
+        const next = legalChild(node, uci, node.reach);
+        addMove({ from: node.key, to: next.key, share: 1, guided: false, chosen: true });
+        bound(next.key, gamesAt.get(node.key));
+        const known = entered.get(next.key) ?? { node: next, ways: [] };
+        if (!known.ways.some((way) => way.from.key === node.key))
+          known.ways.push({ from: node, uci, cost });
+        entered.set(next.key, known);
+        frontier.push(next);
+      }
+      continue;
+    }
+    if (isThin(node.key)) continue;
+    const replies = answers.replies(node);
+    if (!replies) ask('replies', node);
+    if (!replies || replies.thin) continue;
+    for (const [uci, share] of Object.entries(replies.shares)) {
+      if (share < limits.shareFloor) continue;
+      const next = legalChild(node, uci, node.reach * share);
+      bound(next.key, replies.games && replies.games * share);
+      addMove({ from: node.key, to: next.key, share, guided: false, chosen: false });
+      if (next.reach >= limits.reachFloor) frontier.push(next);
+    }
+  }
+
+  const reach = reachOf(opening.key, moves, limits.maxPlies);
+  const boardAnalysis = full(opening);
+  const board = boardAnalysis && scoreOf(boardAnalysis);
+  const setups = [...entered.values()].flatMap(({ node, ways }) => setupAt(node, ways) ?? []);
+  setups.sort(rankBy<Setup>(({ line }) => line));
+  return { setups, board, requests };
+
+  /**
+   * The set-up `node` is, entered by one of `ways`, if a likely reply there is
+   * a mistake and its payoff clears `minPayoff`; undefined too while answers
+   * are missing. The row starts at the most reached way in.
+   */
+  function setupAt(node: Node, ways: readonly Way[]): Setup | undefined {
+    if (isThin(node.key)) return undefined;
+    const mistakes = likelyMistakes(node);
+    if (!mistakes?.length) return undefined;
+    const way = ways.reduce((most, w) =>
+      reach(w.from.key, false) > reach(most.from.key, false) ? w : most,
+    );
+    const beforeAnalysis = full(way.from);
+    const after = theirs(node, limits.setupMoves, 1, gamesAt.get(node.key));
+    if (!beforeAnalysis || !after || board === undefined) return undefined;
+    const before = scoreOf(beforeAnalysis);
+    const base = Math.max(board, before);
+    const outcome = scaled(after, 1, way.cost);
+    const payoff = valueAt(outcome, before) - base;
+    const trapped = outcome.wins.reduce(
+      (total, [share, score]) => total + (score > base ? share : 0),
+      0,
+    );
+    if (!trapped || payoff <= limits.minPayoff) return undefined;
+    const setUp = reach(way.from.key, false);
+    return {
+      line: [...way.from.line.slice(line.length), way.uci],
+      mistakes,
+      reach: setUp,
+      payoff,
+      trapped,
+      gain: payoff / trapped,
+      score: setUp * payoff,
+      before,
+      entering: way.cost,
+    };
+  }
+
+  /**
+   * The replies at `node` over the share floor that are mistakes: screened
+   * with sketches, confirmed with full searches. A search's own lines settle a
+   * reply they list, so only the replies they don't list need a search of
+   * their own; and one ranked below a listed mistake is a mistake too.
+   */
+  function likelyMistakes(node: Node): SetupMistake[] | undefined {
+    const replies = answers.replies(node);
+    const before = sketch(node);
+    if (!replies || replies.thin || !before) return undefined;
+    const mover = node.pos.turn;
+    const found: SetupMistake[] = [];
+    let pending = false;
+    for (const [uci, share] of Object.entries(replies.shares)) {
+      if (share < limits.shareFloor) continue;
+      const next = legalChild(node, uci, 0);
+      if (resultAt(next)) continue;
+      const screened =
+        listedLoss(before, uci, mover) ?? lossAfter(before, sketch(next), uci, mover);
+      if (screened === undefined) pending = true;
+      if (screened === undefined || screened < SCREEN_LOSS) continue;
+      const fullBefore = full(node);
+      const confirmed =
+        fullBefore && punishingLoss(node, fullBefore, uci, { ...context, side: mover });
+      if (!fullBefore || confirmed === 'pending') pending = true;
+      else if (confirmed && confirmed.loss >= MISTAKE_LOSS)
+        found.push({ uci, share, cost: confirmed.loss });
+    }
+    return pending ? undefined : found.sort((a, b) => b.share - a.share);
+  }
+}
+
+/**
+ * What `uci` gives away by `before`'s lines alone, where they settle it: the
+ * line's own loss where they list it, else the last listed move's loss when
+ * that already passes the screen, since Stockfish ranks an unlisted move lower.
+ */
+function listedLoss(before: Analysis, uci: Uci, mover: Color): number | undefined {
+  const listed = moveLoss(before, undefined, uci, mover);
+  if (listed) return listed.loss;
+  const last = before.lines.at(-1)?.uci;
+  const lowest = last && moveLoss(before, undefined, last, mover);
+  return lowest && lowest.loss >= SCREEN_LOSS ? lowest.loss : undefined;
+}
+
+const lossAfter = (before: Analysis, after: Analysis | undefined, uci: Uci, mover: Color) =>
+  after && moveLoss(before, after, uci, mover)?.loss;

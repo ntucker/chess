@@ -21,7 +21,7 @@
  */
 import { join } from 'node:path';
 
-import { type Analysis, sketched } from '@/evaluation/evaluation';
+import { type Analysis, SKETCH_DEPTH, sketched } from '@/evaluation/evaluation';
 import type { Lesson, PositionKey, Uci } from '@/lesson/lesson';
 import { guideOrder } from '@/lesson/mistakes';
 import { findOpportunities, type FinderInput, type FinderResult } from '@/opportunity/finder';
@@ -47,9 +47,14 @@ export const FIND_BAND = 1400;
 
 const ROOT = join(__dirname, '../..');
 
-/** A sketch as its answers file keeps it. */
+/**
+ * A sketch as its answers file keeps it, with whether its search ended before
+ * `SKETCH_DEPTH` (a mate): rows written before `final` was kept are final when
+ * they stop short of it.
+ */
 interface SketchRow extends Pick<Analysis, 'lines' | 'depth'> {
   readonly key: string;
+  readonly final?: boolean;
 }
 
 /** The first whole depth of at least `SKETCH_DEPTH` on `watch`'s engine, or the final analysis if the search ends sooner. */
@@ -100,14 +105,19 @@ export const finderHost = (lesson: Lesson, band: number): Promise<FinderHost> =>
  * lesson: no guide moves, so its punishing side plays Stockfish's best. Its
  * answers are shared by every such run, since each is keyed by its position.
  */
-export const positionHost = (source: ReplySource): Promise<FinderHost> =>
-  host(source, join(ROOT, '.cache/opportunities/'));
+export const positionHost = (source: ReplySource, engines = 1): Promise<FinderHost> =>
+  host(source, join(ROOT, '.cache/opportunities/'), undefined, engines);
 
-/** A host keeping its answers in `<prefix>{explorer,sketch,full}.jsonl`, with a lesson's `guideMoves` where it has one. */
+/**
+ * A host keeping its answers in `<prefix>{explorer,sketch,full}.jsonl`, with a
+ * lesson's `guideMoves` where it has one, searching on `engines` engines side
+ * by side (each single-threaded, so up to one per core).
+ */
 async function host(
   source: ReplySource,
   prefix: string,
   guideMoves?: Answers['guideMoves'],
+  engines = 1,
 ): Promise<FinderHost> {
   const path = (kind: 'explorer' | 'sketch' | 'full') => `${prefix}${kind}.jsonl`;
   const repliesAt = replySource(source, path('explorer'));
@@ -116,7 +126,9 @@ async function host(
     (row) => row.key,
     () => true,
   );
-  const engine = await nodeStockfish(path('full'), APP_SEARCH);
+  const pool = await Promise.all(
+    Array.from({ length: engines }, () => nodeStockfish(path('full'), APP_SEARCH)),
+  );
   // By position. Maia reads the moves before a position too, so a Maia run keeps
   // the answer from the first move order that reaches it.
   const replies = new Map<string, Replies>();
@@ -126,17 +138,19 @@ async function host(
     replies: ({ key }) => replies.get(key),
     analysis: ({ key }) => {
       const row = sketches.get(key);
-      return fulls.get(key) ?? (row && { lines: row.lines, depth: row.depth, final: false });
+      const final = row && (row.final ?? row.depth < SKETCH_DEPTH);
+      return fulls.get(key) ?? (row && { lines: row.lines, depth: row.depth, final: !!final });
     },
     guideMoves,
   };
 
+  type Engine = (typeof pool)[number];
   let searched = 0;
-  const search = async ({ kind, spot }: Request) => {
+  const search = async ({ kind, spot }: Request, engine: Engine) => {
     if (kind === 'full') fulls.set(spot.key, await engine.evaluate(spot.line, spot.key));
     else if (!sketches.get(spot.key)) {
-      const { lines, depth } = await sketch(engine.watch, spot.line);
-      sketches.add({ key: spot.key, lines, depth });
+      const { lines, depth, final } = await sketch(engine.watch, spot.line);
+      sketches.add({ key: spot.key, lines, depth, final });
     }
     if (++searched % 50 === 0) console.log(`${searched} searches`);
   };
@@ -146,26 +160,21 @@ async function host(
 
   /**
    * Gets every missing answer: the replies one at a time (the explorer is paced),
-   * Stockfish's one at a time beside them (it searches one position at a time).
+   * Stockfish's beside them, each engine taking the next search as it finishes one.
    */
   const answer = async (requests: readonly Request[]) => {
-    const oneAtATime = async (
-      wanted: readonly Request[],
-      get: (request: Request) => Promise<void>,
-    ) => {
-      for (const request of wanted) await get(request);
-    };
     const isReplies = ({ kind }: Request) => kind === 'replies';
-    await Promise.all([
-      oneAtATime(requests.filter(isReplies), ask),
-      oneAtATime(
-        requests.filter((request) => !isReplies(request)),
-        search,
-      ),
-    ]);
+    const searches = requests.filter((request) => !isReplies(request));
+    const work = async (engine: Engine) => {
+      for (let next = searches.shift(); next; next = searches.shift()) await search(next, engine);
+    };
+    const replies = async () => {
+      for (const request of requests.filter(isReplies)) await ask(request);
+    };
+    await Promise.all([replies(), ...pool.map(work)]);
   };
 
-  return { answers, answer, stop: engine.stop };
+  return { answers, answer, stop: () => pool.forEach((engine) => engine.stop()) };
 }
 
 /** The replies at a position from `source`; lichess's answers are kept in `explorerFile`. */
@@ -186,21 +195,47 @@ export const explorerReplies = (key: PositionKey, { counts, total }: ExplorerAns
  * The value `compute` gives once the host has every answer it asks for:
  * `compute` asks for the missing ones through `ask` and returns undefined
  * until then. Example: the finder's whole run, or a cue's gain in another band.
+ * Asking again for an answer the host just gave would never end, so it throws.
  */
 export async function settle<T>(
   host: FinderHost,
   compute: (ask: (request: Request) => void) => T | undefined,
   log?: (round: number, missing: number) => void,
 ): Promise<T> {
+  const id = ({ kind, spot }: Request) => `${kind} ${spot.key}`;
+  let answered = new Set<string>();
   for (let round = 1; ; round++) {
     const requests: Request[] = [];
     const value = compute((request) => requests.push(request));
     if (!requests.length && value !== undefined) return value;
     if (!requests.length) throw new Error('The finder is waiting on an answer it never asked for');
+    const again = requests.find((request) => answered.has(id(request)));
+    if (again) throw new Error(`The finder asks again for an answer it was given: ${id(again)}`);
     log?.(round, requests.length);
     await host.answer(requests);
+    answered = new Set(requests.map(id));
   }
 }
+
+/**
+ * `find`'s result once the host has every answer its requests ask for, like
+ * the finder's run (`runFinder`); `each` sees every round's result.
+ */
+export const settleFind = <R extends { readonly requests: readonly Request[] }>(
+  host: FinderHost,
+  find: () => R,
+  each?: (result: R) => void,
+): Promise<R> =>
+  settle(
+    host,
+    (ask) => {
+      const result = find();
+      result.requests.forEach(ask);
+      each?.(result);
+      return result;
+    },
+    (round, missing) => console.error(`round ${round}: ${missing} answers to get`),
+  );
 
 /** Where a run over `lesson` opens: its start, for its side. */
 export const lessonStart = ({ start, side }: Lesson) => ({ start, line: [], side });
@@ -209,15 +244,5 @@ export const lessonStart = ({ start, side }: Lesson) => ({ start, line: [], side
 export const runFinder = (
   host: FinderHost,
   from: Pick<FinderInput, 'start' | 'line' | 'side'>,
-): Promise<FinderResult> => {
-  const input = { ...from, answers: host.answers };
-  return settle(
-    host,
-    (ask) => {
-      const result = findOpportunities(input);
-      result.requests.forEach(ask);
-      return result;
-    },
-    (round, missing) => console.log(`round ${round}: ${missing} answers to get`),
-  );
-};
+): Promise<FinderResult> =>
+  settleFind(host, () => findOpportunities({ ...from, answers: host.answers }));

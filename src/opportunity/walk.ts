@@ -33,6 +33,8 @@ export type MoveCounts = Readonly<Record<Uci, number>>;
 export interface Replies {
   readonly shares: Readonly<Record<Uci, number>>;
   readonly thin: boolean;
+  /** The games that reach the position, where the source counts them (lichess); a move's share of them bounds the games after it. */
+  readonly games?: number;
 }
 
 /** A position the finder asks about: the line from the start that reaches it, and its key. */
@@ -78,6 +80,19 @@ export interface Request {
 export interface Node extends Spot {
   readonly pos: Chess;
   readonly reach: number;
+}
+
+/** The requests a run makes, each once: `ask` adds one unless it was asked already. */
+export function requestLog() {
+  const requests: Request[] = [];
+  const asked = new Set<string>();
+  const ask = (kind: Request['kind'], spot: Spot) => {
+    const id = `${kind} ${spot.key}`;
+    if (asked.has(id)) return;
+    asked.add(id);
+    requests.push({ kind, spot: { line: spot.line, key: spot.key } });
+  };
+  return { requests, ask };
 }
 
 /** What every step of the walk reads, and how it asks for a missing answer. */
@@ -180,6 +195,7 @@ export function repliesFrom(
         .map(([uci, games]) => [uci, moveShare(games, listed, total) ?? 0]),
     ),
     thin: (total ?? listed) < minGames,
+    games: total ?? listed,
   };
 }
 
