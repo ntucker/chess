@@ -19,7 +19,6 @@ import { percent } from '@/analysis/quality';
 import { type Color, COLORS, lineSans, numberedLine, parseMoves } from '@/game/replay';
 import type { Uci } from '@/lesson/lesson';
 import { LIMITS } from '@/opportunity/limits';
-import { walkTo } from '@/opportunity/walk';
 import { findSetups, type SetupResult } from '@/opportunity/setups';
 
 import { FIND_BAND, positionHost, settle } from './finderHost';
@@ -29,6 +28,8 @@ const flag = (name: string) => {
   const at = args.indexOf(`--${name}`);
   return at < 0 ? undefined : args[at + 1];
 };
+/** The live app, whose start page opens at a shared position (`positionHref`, src/review/address.ts). */
+const SITE = 'https://ntucker.github.io/chess/';
 const points = (score: number) => (score * 100).toFixed(1);
 
 async function main() {
@@ -91,8 +92,9 @@ function setupReport(
     const mistakes = setup.mistakes
       .map(({ uci, share, cost }) => `${numbered([uci], into)} ${percent(share)} −${points(cost)}`)
       .join(', ');
-    const fen = makeFen(walkTo(makeFen(start.toSetup()), into)!.pos.toSetup());
-    const link = `[board](https://lichess.org/analysis/${fen.replaceAll(' ', '_')})`;
+    // Shown at the set-up, with its likeliest mistake one step ahead, so the app's opponent doesn't reply.
+    const shown = [...into, ...setup.mistakes.slice(0, 1).map(({ uci }) => uci)];
+    const link = `[board](${SITE}?moves=${encodeURIComponent(shown.join(' '))}&ply=${into.length}&side=${side})`;
     return `| ${rank + 1} | ${numbered(setup.line)} ${link} | ${percent(setup.reach)} | ${percent(setup.trapped)} | ${points(setup.gain)} | ${points(setup.payoff)} | ${(setup.score * 1000).toFixed(1)} | ${points(setup.before)} | ${points(setup.entering)} | ${mistakes} |`;
   });
   return [
@@ -100,7 +102,7 @@ function setupReport(
     '',
     `lichess ${band} band. Board ${board === undefined ? '?' : points(board)} points. Routes up to ${limits.maxPlies} plies; up to ${limits.setupMoves} of our moves past the entering move, Stockfish's top ${limits.ourMoves} as our candidates (at ${points(LIMITS.gambitFloor)} or more against best defence), lines rarer than ${percent(limits.lineFloor)} count as open. ${setups.length} set-ups with a payoff over ${points(LIMITS.minPayoff)} points.`,
     '',
-    "Route: from the board, ending with our entering move, with a link to the set-up position. Set up: the chance the opponent's moves lead there. Trapped: the share of lines ending above the baseline (the higher of the board's score and the score before our entering move). Gain: payoff ÷ trapped, in points. Payoff: points over the baseline. Score: set up × payoff, in thousandths. Before: our best-play score before the entering move. Entering: what our entering move gives away beside the best. Likely mistakes: replies 5%+ that lose 10+ points.",
+    "Route: from the board, ending with our entering move, with a link to the set-up position in Opening Night. Set up: the chance the opponent's moves lead there. Trapped: the share of lines ending above the baseline (the higher of the board's score and the score before our entering move). Gain: payoff ÷ trapped, in points. Payoff: points over the baseline. Score: set up × payoff, in thousandths. Before: our best-play score before the entering move. Entering: what our entering move gives away beside the best. Likely mistakes: replies 5%+ that lose 10+ points.",
     '',
     '| # | Route | Set up | Trapped | Gain | Payoff | Score | Before | Entering | Likely mistakes |',
     '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |',
