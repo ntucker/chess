@@ -117,6 +117,35 @@ plan doesn't depend on those links.
 - Code says `opportunity`, `trap` and `mistake`, never `slip` (`practice.ts` uses that for a
   learner's non-book move).
 
+## Definition (Nathaniel, 2026-11-29)
+
+Approved at D3's gate, with measured examples in the [definition
+page](https://claude.ai/artifact/KwG2x7kSJstDNRimtFhNnY). Where it differs from Rules below, it wins;
+piece M builds it and rewrites those Rules.
+
+- **An opportunity is a set-up position**: the position our move enters, with the opponent to move.
+  Its row starts before that move. Example: in the London, 6...Ne4 7.Ba6, not 7...Qd7.
+- **Payoff**: our expected score after the opponent's next three moves, minus our score at the
+  set-up with best play. The opponent plays each move the band plays 5% or more (the share floor);
+  we play the guide's move, else Stockfish's best. So every likely mistake counts, later ones too,
+  each weighted by the chance of its whole line. Example (1400 band): 7.Ba6 is +23 points (White 60%
+  to 82%); Stafford 5.d3 Bc5 is +20 (Black 34% to 54%).
+- **Score** = reach × payoff. Reach is the chance that the opponent's moves lead from the board's
+  position to the position before our entering move.
+- **Minimum**: a set-up under 10 points of payoff (`MISTAKE_LOSS`, the size of a mistake) is no
+  opportunity. Our entering move must still label good (`labelMove`).
+- **Only the opponent's moves carry chances.** No number reads how often our side plays a move,
+  since the learner can learn to play anything: not reach, Trapped, payoff, or which line the guide
+  follows. Today three places do and go: the gain (`cueGain` weighs our side's replies at the cue),
+  the report's Found rate, and `guideOrder` (`src/lesson/mistakes.ts`), which orders our moves by
+  games.
+- **Traps read the same stored data with their own score.** Each side's moves and counts are stored
+  once, by side, so one record serves both colors' lessons. A trap our side can fall into ranks by
+  reach × the mistake's cost, never by how often our side falls for it, and is never ranked
+  together with opportunities.
+- **Opportunity guide**: from the set-up, each opponent reply over the share floor, and the best
+  reply, are lines to explore, as an opening guide's are.
+
 ## Rules
 
 The gate settings are in `limits.ts`, set at piece B's gate; `MIN_GAMES` sits beside them for the
@@ -463,13 +492,18 @@ comes after):
   applies to marks without a study verdict, the finder's.
 
 Gate before the second part (Nathaniel, 2026-11-27): the definition of a trap and an opportunity is
-reworked before the finder runs on every lesson. The second part, which scores every lesson, waits
-until Nathaniel decides that the definition works well. The work tests today's definition
-against real finds and measured study traps. Today's definition is the Rules above: a reply played
-5% or more that costs at least `MISTAKE_LOSS`, a gain of at least `minGain`, and an Act III that
-ends at `keepScore` or better, with study traps exempt from the cost floor. The work proposes
-changes with side-by-side examples, and updates Rules and `limits.ts` to the definition he
-approves.
+reworked before the finder runs on every lesson. Passed 2026-11-29: Definition above. The second
+part, which scores every lesson, now waits on piece M.
+
+### Piece M: Set-up opportunities
+
+Builds Definition: the finder ranks set-up positions by reach × payoff and drops the three readers of
+our side's shares; the importer marks our entering move and stores its payoff per band (it needs
+Stockfish's evaluations, which lessons don't keep) and writes the opportunity guide into the tree;
+the list starts each row before our entering move; traps rank by reach × cost. Rules and `limits.ts`
+are rewritten to match. One set-up took about 12 explorer requests and 50 full searches (about 35 s
+in the cloud) for 7.Ba6, so the live finder (K) screens with sketches and computes payoff only for
+promising set-ups; how many opponent moves it looks ahead live is set after timing it on a phone.
 
 ### Piece G: List page
 
