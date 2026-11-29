@@ -22,8 +22,8 @@ export interface Settings {
   readonly auto: boolean;
   /**
    * In a lesson's Explore, the next moves' arrows and Stockfish's best are
-   * drawn before the learner points at one, and the move just played's label
-   * is badged on its piece.
+   * drawn before the learner points at one, the move just played's label is
+   * badged on its piece, and the reply that punishes a mistake is drawn.
    */
   readonly showMoves: boolean;
   /** In a lesson, a trap's moves are drawn before the learner can fall in. */
