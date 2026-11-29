@@ -26,7 +26,7 @@ function paintedWidth(frame: number) {
 }
 
 describe('StillBoard', () => {
-  it("takes chessground's size before it first paints", () => {
+  it("takes chessground's size without waiting for onLayout", () => {
     expect(paintedWidth(645)).toBe('640px');
   });
 

@@ -30,20 +30,20 @@ export function StillBoard({ moves, orientation, turnsWithSavedSide }: StillGame
   const last = moves && lastStep(moves);
   const frame = useRef<ComponentRef<typeof View>>(null);
   const [width, setWidth] = useState<number>();
+  // Zero while hidden, which keeps the size it had (or fills the frame).
+  const measure = (measured: number | undefined) => {
+    if (measured) setWidth(measured);
+  };
   // Measured before the first paint, so the board is the right size by the
   // time chessground paints (onLayout comes frames later, on the web), and
   // again at each layout after.
-  useLayoutEffect(() => {
-    // Zero while hidden: the board keeps filling the frame until it is shown.
-    const measured = frame.current?.getBoundingClientRect().width;
-    if (measured) setWidth(measured);
-  }, []);
+  useLayoutEffect(() => measure(frame.current?.getBoundingClientRect().width), []);
   return (
     <View
       ref={frame}
       {...(turnsWithSavedSide && SAVED_SIDE_PROPS)}
       style={styles.still}
-      onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
+      onLayout={(event) => measure(event.nativeEvent.layout.width)}
     >
       <MiniBoard
         position={last?.key}
