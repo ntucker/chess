@@ -54,7 +54,7 @@ export interface Limits {
  * The least expected score (0 to 1) a gambit lesson's mistake may leave the
  * learner: about two pawns down. The Stafford's 5...Ne4 leaves 0.31. The
  * importer's engine check holds gambit lessons to it, and the set-up finder
- * our own moves (`Limits.gambitFloor`).
+ * holds our own moves on the way to a set-up to it (`Limits.gambitFloor`).
  */
 export const GAMBIT_FLOOR = 0.3;
 
@@ -85,3 +85,12 @@ export const LIMITS: Limits = {
   // The live list's floor: one point.
   minPayoff: 0.01,
 };
+
+/**
+ * The live set-up estimate's limits (`useSetupFinder`): routes of at most 6
+ * plies, so a run ends. From 6.Qa4 in the London, 6 plies takes 278 searches
+ * and 24 never finishes in the app; both show the same top three set-ups
+ * (6...Be7 7.Ba6, 6...Qd7 7.Bb5, 6...Bd6 7.Bg3 Ne4 8.Ba6) after 75 searches.
+ * To be set again after timing it on a phone (piece M).
+ */
+export const LIVE_SETUP_LIMITS: Partial<Limits> = { maxPlies: 6 };

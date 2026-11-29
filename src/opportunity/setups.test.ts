@@ -5,7 +5,7 @@ import { sanToUci } from '@/game/replay';
 
 import { MIN_GAMES } from './limits';
 import { at, evaluation, type Lines, search, START } from './opportunity.fixture';
-import { findSetups } from './setups';
+import { estimateSetups, findSetups } from './setups';
 import { type Answers, type MoveCounts, repliesFrom, type Request, type Spot } from './walk';
 
 const counts = new Map<string, MoveCounts>();
@@ -85,5 +85,39 @@ describe('findSetups', () => {
     }
     expect(result.requests).toEqual([]);
     expect(result.setups).toEqual(run(known).setups);
+  });
+});
+
+describe('estimateSetups', () => {
+  it('scores a set-up by what its likely mistakes give away, from sketches alone', () => {
+    const { setups, board, requests } = estimateSetups({
+      start: START,
+      line: at(OPENING).line,
+      side: 'black',
+      answers: known,
+    });
+    expect(requests).toEqual([]);
+    expect(board).toBeCloseTo(0.4);
+    expect(setups).toHaveLength(1);
+    const [setup] = setups;
+    expect(setup.line).toEqual(at(`${OPENING} d3 Bc5`).line.slice(-2));
+    // 6.Bg5 (30%) gives away 0.55 from the 45% before 5...Bc5, the higher baseline.
+    expect(setup.payoff).toBeCloseTo(0.3 * 0.55);
+    expect(setup.trapped).toBeCloseTo(0.3);
+    expect(setup.score).toBeCloseTo(0.6 * 0.3 * 0.55);
+  });
+
+  it("asks for the board's sketch first, which every payoff counts from", () => {
+    // White to move at the board: the walk itself sketches only Black's positions.
+    const { requests } = estimateSetups({
+      start: START,
+      line: at(OPENING).line,
+      side: 'black',
+      answers: { replies: known.replies, analysis: () => undefined },
+    });
+    expect(requests[0]).toEqual({
+      kind: 'sketch',
+      spot: { line: at(OPENING).line, key: at(OPENING).key },
+    });
   });
 });

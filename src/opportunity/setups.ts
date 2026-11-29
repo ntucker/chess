@@ -141,7 +141,29 @@ const PENDING = 'pending';
 /** A position fewer than `MIN_GAMES` can reach (`games`, a bound from the moves before) is thin without asking. */
 const thinBy = (games: number | undefined) => games !== undefined && games < MIN_GAMES;
 
-export function findSetups({ start, line, side, answers, limits: given }: SetupInput): SetupResult {
+/**
+ * The set-ups from `input`'s position, each measured to the end of its lines:
+ * its payoff plays the lines on to a concrete advantage (`setupMoves`), and
+ * full searches confirm its mistakes.
+ */
+export const findSetups = (input: SetupInput): SetupResult => setupsFrom(input, 'full');
+
+/**
+ * The set-ups from `input`'s position, estimated from sketches alone, for a
+ * list that must answer in seconds: a set-up's payoff is what its likely
+ * mistakes give away, weighted by how often each is played, less what the
+ * entering move and the moves before it gave away. On the 6.Qa4 London and
+ * the Stafford, reach × that estimate correlates 0.96 and 0.90 with the full
+ * score, with the same top two. The searches it asks for come nearest first
+ * (fewest plies, then most reached), after the board's, so a host answering
+ * them in order finds the closest set-ups first.
+ */
+export const estimateSetups = (input: SetupInput): SetupResult => setupsFrom(input, 'estimate');
+
+function setupsFrom(
+  { start, line, side, answers, limits: given }: SetupInput,
+  measure: 'full' | 'estimate',
+): SetupResult {
   const limits = { ...LIMITS, ...given };
   const { requests, ask } = requestLog();
   const context: Context = { side, answers, limits, ask };
@@ -296,13 +318,21 @@ export function findSetups({ start, line, side, answers, limits: given }: SetupI
     forSide(analysis.lines[0].evaluation.mate ?? 0, side) > 0 ||
     obviouslyWon(node, analysis, context);
 
-  // The walk: most reached first, the punishing side's candidates and the
+  // The walk: most reached first (an estimate: nearest first), the punishing side's candidates and the
   // erring side's replies over the share floor, to the reach floor and the ply cap.
   const opening = walkTo(start, line);
   if (!opening) throw new Error(`The start line isn't legal: ${start} ${line.join(' ')}`);
   const lastPly = line.length + limits.maxPlies;
-  const frontier = new LikeliestFirst<Node>((node) => node.reach);
+  // An estimate answers nearest first: fewest plies, then most reached (reach is under 1, so it
+  // orders only within a ply). Most reached first, a likely line's deep positions kept the set-ups
+  // one move away waiting (6.Qa4 Bd6's took 40 searches before any set-up showed).
+  const frontier = new LikeliestFirst<Node>((node) =>
+    measure === 'full' ? node.reach : node.reach - node.line.length,
+  );
   frontier.push(opening);
+  // Asked for first: every set-up's payoff counts from the board's score, so none shows without it.
+  const boardAnalysis = measure === 'full' ? full(opening) : sketch(opening);
+  const board = boardAnalysis && scoreOf(boardAnalysis);
   const visited = new Map<PositionKey, Node>();
   // A bound on the games reaching each position (the most any move order allows); none at the board.
   const gamesAt = new Map<PositionKey, number>();
@@ -330,6 +360,7 @@ export function findSetups({ start, line, side, answers, limits: given }: SetupI
   };
   // Each set-up candidate: the position, and each move into it with what it gives away.
   const entered = new Map<PositionKey, { node: Node; ways: Way[] }>();
+  const mistakesFound = new Map<PositionKey, SetupMistake[] | undefined>();
   for (let node = frontier.pop(); node; node = frontier.pop()) {
     if (visited.has(node.key) || node.line.length > lastPly || resultAt(node)) continue;
     visited.set(node.key, node);
@@ -348,6 +379,8 @@ export function findSetups({ start, line, side, answers, limits: given }: SetupI
       continue;
     }
     if (isThin(node.key)) continue;
+    // A set-up's own searches are asked for as it comes off the frontier, in the frontier's order.
+    if (entered.has(node.key)) mistakesAt(node);
     const replies = answers.replies(node);
     if (!replies) ask('replies', node);
     if (!replies || replies.thin) continue;
@@ -361,8 +394,6 @@ export function findSetups({ start, line, side, answers, limits: given }: SetupI
   }
 
   const reach = reachOf(opening.key, moves, limits.maxPlies);
-  const boardAnalysis = full(opening);
-  const board = boardAnalysis && scoreOf(boardAnalysis);
   const setups = [...entered.values()].flatMap(({ node, ways }) => setupAt(node, ways) ?? []);
   setups.sort(rankBy<Setup>(({ line }) => line));
   return { setups, board, requests };
@@ -374,11 +405,12 @@ export function findSetups({ start, line, side, answers, limits: given }: SetupI
    */
   function setupAt(node: Node, ways: readonly Way[]): Setup | undefined {
     if (isThin(node.key)) return undefined;
-    const mistakes = likelyMistakes(node);
+    const mistakes = mistakesAt(node);
     if (!mistakes?.length) return undefined;
     const way = ways.reduce((most, w) =>
       reach(w.from.key, false) > reach(most.from.key, false) ? w : most,
     );
+    if (measure === 'estimate') return estimatedSetup(way, mistakes);
     const beforeAnalysis = full(way.from);
     const after = theirs(node, limits.setupMoves, 1, gamesAt.get(node.key));
     if (!beforeAnalysis || !after || board === undefined) return undefined;
@@ -390,6 +422,31 @@ export function findSetups({ start, line, side, answers, limits: given }: SetupI
       (total, [share, score]) => total + (score > base ? share : 0),
       0,
     );
+    return setupOf(way, mistakes, { before, payoff, trapped });
+  }
+
+  /**
+   * A set-up's numbers from its likely mistakes alone (`estimateSetups`):
+   * the score before the entering move, less what it gave away, plus each
+   * mistake's cost at its share, over the higher of the board's score and
+   * the score before. Only the mistakes count as trapped lines.
+   */
+  function estimatedSetup(way: Way, mistakes: readonly SetupMistake[]) {
+    const beforeAnalysis = sketch(way.from);
+    if (!beforeAnalysis || board === undefined) return undefined;
+    const before = scoreOf(beforeAnalysis);
+    const gained = mistakes.reduce((total, { share, cost }) => total + share * cost, 0);
+    const payoff = before - way.cost + gained - Math.max(board, before);
+    const trapped = mistakes.reduce((total, { share }) => total + share, 0);
+    return setupOf(way, mistakes, { before, payoff, trapped });
+  }
+
+  /** The set-up entered by `way`, from its measured numbers, if its payoff clears `minPayoff`. */
+  function setupOf(
+    way: Way,
+    mistakes: readonly SetupMistake[],
+    { before, payoff, trapped }: Pick<Setup, 'before' | 'payoff' | 'trapped'>,
+  ): Setup | undefined {
     if (!trapped || payoff <= limits.minPayoff) return undefined;
     const setUp = reach(way.from.key, false);
     return {
@@ -405,9 +462,16 @@ export function findSetups({ start, line, side, answers, limits: given }: SetupI
     };
   }
 
+  /** `likelyMistakes` at `node`, worked out once a call. */
+  function mistakesAt(node: Node) {
+    if (!mistakesFound.has(node.key)) mistakesFound.set(node.key, likelyMistakes(node));
+    return mistakesFound.get(node.key);
+  }
+
   /**
    * The replies at `node` over the share floor that are mistakes: screened
-   * with sketches, confirmed with full searches. A search's own lines settle a
+   * with sketches, confirmed with full searches (an estimate takes the
+   * sketches' word). A search's own lines settle a
    * reply they list, so only the replies they don't list need a search of
    * their own; and one ranked below a listed mistake is a mistake too.
    */
@@ -422,10 +486,16 @@ export function findSetups({ start, line, side, answers, limits: given }: SetupI
       if (share < limits.shareFloor) continue;
       const next = legalChild(node, uci, 0);
       if (resultAt(next)) continue;
-      const screened =
-        listedLoss(before, uci, mover) ?? lossAfter(before, sketch(next), uci, mover);
+      // An estimate keeps what it screens with, so it reads a loss the lines only bound from the reply's own sketch.
+      const settled =
+        measure === 'full' ? listedLoss(before, uci, mover) : listed(before, uci, mover);
+      const screened = settled ?? lossAfter(before, sketch(next), uci, mover);
       if (screened === undefined) pending = true;
       if (screened === undefined || screened < SCREEN_LOSS) continue;
+      if (measure === 'estimate') {
+        if (screened >= MISTAKE_LOSS) found.push({ uci, share, cost: screened });
+        continue;
+      }
       const fullBefore = full(node);
       const confirmed =
         fullBefore && punishingLoss(node, fullBefore, uci, { ...context, side: mover });
@@ -443,12 +513,16 @@ export function findSetups({ start, line, side, answers, limits: given }: SetupI
  * that already passes the screen, since Stockfish ranks an unlisted move lower.
  */
 function listedLoss(before: Analysis, uci: Uci, mover: Color): number | undefined {
-  const listed = moveLoss(before, undefined, uci, mover);
-  if (listed) return listed.loss;
+  const own = listed(before, uci, mover);
+  if (own !== undefined) return own;
   const last = before.lines.at(-1)?.uci;
   const lowest = last && moveLoss(before, undefined, last, mover);
   return lowest && lowest.loss >= SCREEN_LOSS ? lowest.loss : undefined;
 }
+
+/** What `uci` gives away by `before`'s own line for it, if it lists one. */
+const listed = (before: Analysis, uci: Uci, mover: Color) =>
+  moveLoss(before, undefined, uci, mover)?.loss;
 
 const lossAfter = (before: Analysis, after: Analysis | undefined, uci: Uci, mover: Color) =>
   after && moveLoss(before, after, uci, mover)?.loss;

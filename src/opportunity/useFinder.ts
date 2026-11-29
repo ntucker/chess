@@ -22,8 +22,8 @@ import { type ExplorerCounts, getExplorerCounts } from '@/resources/explorer';
 import { getMaiaShares } from '@/resources/maia';
 import { useNeedsStockfish } from '@/stockfish/demand';
 
-import { byScore, type Find, findOpportunities, keeps } from './finder';
-import { MIN_GAMES } from './limits';
+import { LIVE_SETUP_LIMITS, MIN_GAMES } from './limits';
+import { estimateSetups, type Setup } from './setups';
 import {
   type Answers,
   maiaReplies,
@@ -35,7 +35,7 @@ import {
 
 /** Where a run of the finder opens, and whose replies it reads. */
 export interface FinderAsk {
-  /** The moves from the starting position to where it opens (`FinderInput.line`). */
+  /** The moves from the starting position to where it opens (`SetupInput.line`). */
   readonly line: readonly Uci[];
   /** The side looking for opportunities: the one that punishes. */
   readonly side: Color;
@@ -45,10 +45,12 @@ export interface FinderAsk {
   readonly lesson?: Lesson;
 }
 
-/** A run of the finder as far as the answers in the store take it. */
-export interface FinderRun {
-  /** The finds that leave the punishing side clearly better, best first (`byScore`). */
-  readonly finds: readonly Find[];
+/** A run of the set-up estimate (`estimateSetups`) as far as the answers in the store take it. */
+export interface SetupRun {
+  /** The moves from the starting position to where it runs from, which each set-up's line follows. */
+  readonly line: readonly Uci[];
+  /** The set-ups found so far, best first. */
+  readonly setups: readonly Setup[];
   /**
    * Whether answers it can ask for are still missing: the run goes on. One
    * that failed (Stockfish gave up, Maia's network threw, lichess refused) is not asked again,
@@ -59,6 +61,9 @@ export interface FinderRun {
   readonly retry?: () => void;
 }
 
+const NO_LINE: readonly Uci[] = [];
+const NO_SETUPS: readonly Setup[] = [];
+
 /**
  * How many replies are asked for at once: Maia's worker answers one after
  * another, and lichess's explorer one request every 2.5 s (`pacedExplorer`).
@@ -66,22 +71,23 @@ export interface FinderRun {
 const REPLIES_AT_ONCE = 4;
 
 /**
- * The opportunity finder run from `ask` in the app: a pure function of the
- * answers the store has (the replies from `ask.source`, Stockfish lite's
- * analyses), worked out again as they arrive, so nothing is stored but the
- * answers. It asks for the missing ones: the replies a few at a time, and
- * Stockfish's one at a time behind every search a screen shows
- * (`getAnalysisBehind`), so the board's own searches never wait for it.
- * Pass no `ask` while the screen isn't in front: nothing is worked out or
- * asked for.
+ * The set-ups from `ask`'s position, estimated in the app (`estimateSetups`,
+ * with `LIVE_SETUP_LIMITS`): a pure function of the answers the store has
+ * (the replies from `ask.source`, Stockfish lite's analyses), worked out
+ * again as they arrive, so nothing is stored but the answers. It asks for the
+ * missing ones: the replies a few at a time, and Stockfish's one at a time
+ * behind every search a screen shows (`getAnalysisBehind`), so the board's own
+ * searches never wait for it. The estimate asks nearest first, so the closest
+ * set-ups show within seconds and the rest follow. Pass no `ask` while the
+ * screen isn't in front: nothing is worked out or asked for.
  *
  * ```ts
  * const source = { from: 'maia', rating: 1500 } as const;
- * const run = useFinder(focused ? { line, side: 'white', source } : undefined);
- * run.finds[0]?.mistake;
+ * const run = useSetupFinder(focused ? { line, side: 'white', source } : undefined);
+ * run.setups[0]?.line;
  * ```
  */
-export function useFinder(ask: FinderAsk | undefined): FinderRun {
+export function useSetupFinder(ask: FinderAsk | undefined): SetupRun {
   const ctrl = useController();
   // Worked out behind the screen's own renders: a walk takes 5 to 12 ms in Node
   // (more on a phone), and the store changes at every depth of every search.
@@ -100,11 +106,12 @@ export function useFinder(ask: FinderAsk | undefined): FinderRun {
           }
         : undefined,
     };
-    const { requests, finds, offGuide } = findOpportunities({
+    const { requests, setups } = estimateSetups({
       start: INITIAL_FEN,
       line,
       side,
       answers,
+      limits: LIVE_SETUP_LIMITS,
     });
     // An answer that failed is not asked again: the walk goes on where it can.
     const isFailed = ({ kind, spot }: (typeof requests)[number]) =>
@@ -114,7 +121,7 @@ export function useFinder(ask: FinderAsk | undefined): FinderRun {
     return {
       asking: requests.filter((request) => !isFailed(request)),
       failed: requests.filter(isFailed),
-      finds: [...finds, ...offGuide.filter((find) => keeps(find))].sort(byScore),
+      setups,
     };
   }, [ask, ctrl, state]);
 
@@ -141,7 +148,8 @@ export function useFinder(ask: FinderAsk | undefined): FinderRun {
 
   const failed = result?.failed ?? [];
   return {
-    finds: result?.finds ?? [],
+    line: ask?.line ?? NO_LINE,
+    setups: result?.setups ?? NO_SETUPS,
     running: asking.length > 0,
     // Clearing an answer's error asks for it again: the replies through the effect, Stockfish's
     // through the manager, which restarts a search that gave up once it is invalidated.

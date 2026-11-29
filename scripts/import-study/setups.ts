@@ -7,6 +7,8 @@
  * `--setup-moves`, `--our-moves`, `--plies` (`maxPlies`) and `--line-floor`
  * override those limits. It shares the opportunities report's answers in
  * .cache/opportunities/. Each row links to its set-up in the live app.
+ * `--estimate` measures set-ups as the live list does (`estimateSetups`), with
+ * its limits (`LIVE_SETUP_LIMITS`) unless `--plies` overrides them.
  */
 import { writeFileSync } from 'node:fs';
 
@@ -17,15 +19,15 @@ import { INACCURACY_LOSS, percent } from '@/analysis/quality';
 import { siteUrl } from '@/files/basePath';
 import { type Color, COLORS, parseMoves } from '@/game/replay';
 import type { Uci } from '@/lesson/lesson';
-import { type Limits, LIMITS } from '@/opportunity/limits';
-import { findSetups, type SetupResult } from '@/opportunity/setups';
+import { type Limits, LIMITS, LIVE_SETUP_LIMITS } from '@/opportunity/limits';
+import { estimateSetups, findSetups, type SetupResult } from '@/opportunity/setups';
 import { positionHref } from '@/review/address';
 
-import { flag, numberedAfter, write } from './cli';
+import { args, flag, numberedAfter, write } from './cli';
 import { FIND_BAND, positionHost, settleFind } from './finderHost';
 
 const USAGE =
-  'Usage: yarn setups --from "<moves>" --side white|black [--band 1400] [--engines 4] [--setup-moves 10] [--our-moves 3] [--plies 24] [--line-floor 0.02] [--top 30] [--out report.md]';
+  'Usage: yarn setups --from "<moves>" --side white|black [--band 1400] [--engines 4] [--setup-moves 10] [--our-moves 3] [--plies 24] [--line-floor 0.02] [--top 30] [--estimate] [--out report.md]';
 
 type ReportLimits = Pick<Limits, 'setupMoves' | 'ourMoves' | 'maxPlies' | 'lineFloor'>;
 
@@ -39,23 +41,26 @@ async function main() {
     process.exit(1);
   }
   const band = Number(flag('band') ?? FIND_BAND);
+  const estimate = args.includes('--estimate');
+  const defaults = estimate ? { ...LIMITS, ...LIVE_SETUP_LIMITS } : LIMITS;
   const limits: ReportLimits = {
-    setupMoves: Number(flag('setup-moves') ?? LIMITS.setupMoves),
-    ourMoves: Number(flag('our-moves') ?? LIMITS.ourMoves),
-    maxPlies: Number(flag('plies') ?? LIMITS.maxPlies),
-    lineFloor: Number(flag('line-floor') ?? LIMITS.lineFloor),
+    setupMoves: Number(flag('setup-moves') ?? defaults.setupMoves),
+    ourMoves: Number(flag('our-moves') ?? defaults.ourMoves),
+    maxPlies: Number(flag('plies') ?? defaults.maxPlies),
+    lineFloor: Number(flag('line-floor') ?? defaults.lineFloor),
   };
   const top = Number(flag('top') ?? 30);
   const out = flag('out');
   const start = Chess.default();
   const line = parseMoves(moves, start);
-  const report = (result: SetupResult) => setupReport(start, line, side, band, limits, result, top);
+  const report = (result: SetupResult) =>
+    setupReport(start, line, side, band, limits, result, top, estimate);
   const host = await positionHost({ from: 'lichess', band }, Number(flag('engines') ?? 1));
   const input = { start: makeFen(start.toSetup()), line, side, answers: host.answers, limits };
   try {
     const result = await settleFind(
       host,
-      () => findSetups(input),
+      () => (estimate ? estimateSetups(input) : findSetups(input)),
       // Each round's set-ups so far, complete ones only, so a long run can be read before it ends.
       (found) => {
         if (out && found.requests.length) writeFileSync(`${out}.partial`, report(found));
@@ -75,6 +80,7 @@ function setupReport(
   limits: ReportLimits,
   { setups, board }: SetupResult,
   top: number,
+  estimate: boolean,
 ): string {
   const rows = setups.slice(0, top).map((setup, rank) => {
     const into = [...line, ...setup.line];
@@ -92,9 +98,9 @@ function setupReport(
   return [
     `# Set-ups for ${side} after ${numberedAfter(start, [], line) || 'the start'}`,
     '',
-    `lichess ${band} band. Board ${board === undefined ? '?' : points(board)} points. Routes up to ${limits.maxPlies} plies; up to ${limits.setupMoves} of our moves past the entering move, our candidates from Stockfish's top ${limits.ourMoves}: the best move, any giving away under ${points(INACCURACY_LOSS)} points, and piece sacrifices that keep ${points(LIMITS.gambitFloor)} or more against best defence, lines rarer than ${percent(limits.lineFloor)} count as open. ${setups.length} set-ups with a payoff over ${points(LIMITS.minPayoff)} points.`,
+    `lichess ${band} band. Board ${board === undefined ? '?' : points(board)} points. Routes up to ${limits.maxPlies} plies${estimate ? '' : `; up to ${limits.setupMoves} of our moves past the entering move`}, our candidates from Stockfish's top ${limits.ourMoves}: the best move, any giving away under ${points(INACCURACY_LOSS)} points, and piece sacrifices that keep ${points(LIMITS.gambitFloor)} or more against best defence${estimate ? '' : `, lines rarer than ${percent(limits.lineFloor)} count as open`}. ${setups.length} set-ups with a payoff over ${points(LIMITS.minPayoff)} points.`,
     '',
-    "Route: from the board, ending with our entering move, with a link to the set-up position in Opening Night. Set up: the chance the opponent's moves lead there. Trapped: the share of lines ending above the baseline (the higher of the board's score and the score before our entering move). Gain: payoff ÷ trapped, in points. Payoff: points over the baseline. Score: set up × payoff, in thousandths. Before: our best-play score before the entering move. Entering: what our entering move gives away beside the best. Likely mistakes: replies 5%+ that lose 10+ points.",
+    `Route: from the board, ending with our entering move, with a link to the set-up position in Opening Night. Set up: the chance the opponent's moves lead there. ${estimate ? 'Estimated from sketches alone, as the live list is: no lines are played out. Trapped: the summed share of the likely mistakes.' : 'Trapped: the share of lines ending above the baseline.'} Gain: payoff ÷ trapped, in points. Payoff: points over the baseline, the higher of the board's score and the score before our entering move. Score: set up × payoff, in thousandths. Before: our best-play score before the entering move. Entering: what our entering move gives away beside the best. Likely mistakes: replies 5%+ that lose 10+ points.`,
     '',
     '| # | Route | Set up | Trapped | Gain | Payoff | Score | Before | Entering | Likely mistakes |',
     '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |',

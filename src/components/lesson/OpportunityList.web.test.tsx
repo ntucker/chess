@@ -10,6 +10,7 @@ import { readShippedLesson, uciLine } from '@/lesson/lesson.fixture';
 import { lessonOpportunities } from '@/lesson/opportunities';
 import type { Find } from '@/opportunity/finder';
 import { cueOf, savedFind } from '@/opportunity/saved';
+import type { Setup } from '@/opportunity/setups';
 import { positionHash, UNTOUCHED } from '@/progress/progress';
 import { SettingsProvider } from '@/settings/SettingsProvider';
 import { themes } from '@/theme/theme';
@@ -28,16 +29,16 @@ const START: readonly Uci[] = [];
 
 type Props = Parameters<typeof OpportunityList>[0];
 
-/** A finder run from the board's position and done, with nothing found. */
+/** A set-up estimate run from the board's position and done, with nothing found. */
 const DONE: FinderProps = {
-  run: { finds: [], running: false },
+  run: { line: [], setups: [], running: false },
   from: 'here',
   source: { from: 'maia', rating: 1500 },
   onFind: () => {},
 };
 
 /** Nothing saved. */
-const NONE_SAVED: SavedProps = { finds: [], onSave: () => {}, onUnsave: () => {} };
+const NONE_SAVED: SavedProps = { finds: [], onUnsave: () => {} };
 
 /** A find after the Stafford's 4...dxc6: 5.d3 Bc5 6.Be2 Qd4 7.O-O Bg4?, punished by 8.Bxg4. */
 const FIND: Find = {
@@ -70,19 +71,31 @@ const FIND: Find = {
   score: 0.0014,
 };
 
-/** Scholar's mate as a find: 3...Nf6?, punished by 4.Qxf7#. */
-const SCHOLAR = uciLine('e4', 'e5', 'Bc4', 'Nc6', 'Qh5', 'Nf6', 'Qxf7#');
-const MATE: Find = {
-  ...FIND,
-  line: SCHOLAR.slice(0, 5),
-  mistake: SCHOLAR[5],
-  replies: [SCHOLAR[6]],
-  payoff: [],
+/** Where `SETUP`'s run opens: the Stafford's 4...dxc6 5.d3. */
+const RUN_LINE = FIND.line.slice(0, 9);
+
+/** A set-up from `RUN_LINE`: 5...Bc5 6.Be2 Qd4, entered by Black's 6...Qd4, threatening mate on f2. */
+const SETUP: Setup = {
+  line: ['f8c5', 'f1e2', 'd8d4'],
+  mistakes: [{ uci: 'e1g1', share: 0.3, cost: 0.4 }],
+  reach: 0.12,
+  payoff: 0.036,
+  trapped: 0.3,
+  gain: 0.12,
+  score: 0.0043,
+  before: 0.55,
+  entering: 0,
 };
 
-/** The list with one find from elsewhere, `FIND` with its gain at `gain`, as its last row. */
+/** A run done from the board's position with `setups` found. */
+const foundHere = (...setups: Setup[]): FinderProps => ({
+  ...DONE,
+  run: { line: RUN_LINE, setups, running: false },
+});
+
+/** The list with one set-up from elsewhere, `SETUP` with its gain at `gain`, as its last row. */
 const foundAt = (gain: number): Partial<Props> => ({
-  finder: { ...DONE, from: 'elsewhere', run: { finds: [{ ...FIND, gain }], running: false } },
+  finder: { ...foundHere({ ...SETUP, gain }), from: 'elsewhere' },
 });
 
 /** `lesson` with no gain on any marked mistake, as a trap is before the importer measures it. */
@@ -102,11 +115,10 @@ const unmeasured = (lesson: Lesson): Lesson => ({
 });
 
 /** The finder's button, named by its tooltip. */
-const FIND_TIP = 'Find opportunities from this position';
-/** A row's bookmark, saving the find or forgetting it, named by its tooltip. */
-const SAVE_TIP = 'Save this find: the lesson then plays it like its own';
+const FIND_TIP = 'Find set-ups from this position';
+/** A saved row's bookmark, forgetting the find, named by its tooltip. */
 const UNSAVE_TIP = 'Remove from saved';
-const CONTROLS = [FIND_TIP, SAVE_TIP, UNSAVE_TIP];
+const CONTROLS = [FIND_TIP, UNSAVE_TIP];
 
 /** Renders the Stafford lesson's list with `props`, and reads its host with `read`. */
 function render<T>(props: Partial<Props>, read: (host: HTMLElement) => T): T {
@@ -188,8 +200,7 @@ describe('OpportunityList', () => {
     // Its saved or found finds alone are rows too.
     const saved = { ...NONE_SAVED, finds: [savedFind(FIND, DONE.source)] };
     expect(text({ lesson: antiLondon, saved })).toContain(columns[0]);
-    const found = { ...DONE, run: { finds: [FIND], running: false } };
-    expect(text({ lesson: antiLondon, finder: found })).toContain(columns[0]);
+    expect(text({ lesson: antiLondon, finder: foundHere(SETUP) })).toContain(columns[0]);
   });
 
   it('shows and says what knowing a row gains, a dash where not measured', () => {
@@ -220,60 +231,30 @@ describe('OpportunityList', () => {
     expect(labels({ progress })[0]).toMatch(/, seen$/);
   });
 
-  it("lists the finder's finds after the lesson's, and plays one through its mistake", () => {
+  it("lists the set-ups after the lesson's, and plays one up to its entering move", () => {
     const onPlay = jest.fn<(line: readonly Uci[]) => void>();
-    const finder = { ...DONE, run: { finds: [FIND, MATE], running: false } };
-    const said = render({ finder, onPlay }, (host) => {
+    const said = render({ finder: foundHere(SETUP), onPlay }, (host) => {
       const rows = rowsIn(host);
-      act(() => rows.at(-2)!.click());
-      return rows.map((row) => row.getAttribute('aria-label'));
+      act(() => rows.at(-1)!.click());
+      return { labels: rows.map((row) => row.getAttribute('aria-label')) };
     });
-    expect(said).toHaveLength(ranked.length + 2);
-    expect(said.at(-2)).toMatch(
-      /^7\.\.\.Bg4, after 6\.\.\.Qd4 7\.O-O, set up in 12% of games, trapped 10% of the time, knowing it gains 12%$/,
+    expect(said.labels).toHaveLength(ranked.length + 1);
+    expect(said.labels.at(-1)).toMatch(
+      /^6\.\.\.Qd4, after 5\.\.\.Bc5 6\.Be2, set up in 12% of games, trapped 30% of the time, knowing it gains 12%$/,
     );
-    expect(said.at(-1)).toMatch(/^3\.\.\.Nf6, after 2\.\.\.Nc6 3\.Qh5, .*, punished with mate$/);
-    expect(onPlay).toHaveBeenCalledWith([...FIND.line, FIND.mistake]);
+    expect(onPlay).toHaveBeenCalledWith([...RUN_LINE, ...SETUP.line.slice(0, -1)]);
   });
 
-  it('leaves out a find the lesson already lists', () => {
-    const [first] = ranked;
-    const again: Find = { ...FIND, line: first.line.slice(0, -1), mistake: first.line.at(-1)! };
-    const finder = { ...DONE, run: { finds: [again], running: false } };
-    expect(labels({ finder })).toHaveLength(ranked.length);
-  });
-
-  it("leaves out a find the lesson marks once the board is past it, as the lesson's own row is", () => {
+  it("leaves out a saved find the lesson marks once the board is past it, as the lesson's own row is", () => {
     const [first] = ranked;
     const again: Find = { ...FIND, line: first.line.slice(0, -1), mistake: first.line.at(-1)! };
     const past = { line: first.line };
     const ahead = lessonOpportunities(STAFFORD, BAND, first.line).length;
-    const finder = { ...DONE, run: { finds: [again], running: false } };
-    expect(labels({ ...past, finder })).toHaveLength(ahead);
     const saved = { ...NONE_SAVED, finds: [savedFind(again, DONE.source)] };
     expect(labels({ ...past, saved })).toHaveLength(ahead);
     // Off the guide, nothing is left to list: no rows, so no column heads.
-    const offGuide = text({ line: uciLine('d4'), finder, saved });
+    const offGuide = text({ line: uciLine('d4'), saved });
     expect(offGuide).not.toContain('Set up: how often');
-  });
-
-  it('leaves out a find that reaches a listed position by another order of moves', () => {
-    // 1.e4 Nf6 2.Nf3 e5 for 1.e4 e5 2.Nf3 Nf6: the same position after the mistake.
-    const swapped = (line: readonly Uci[]) => [
-      line[0],
-      line[3],
-      line[2],
-      line[1],
-      ...line.slice(4),
-    ];
-    const bg5 = ranked.find(({ san }) => san === 'Bg5')!;
-    const transposed: Find = {
-      ...FIND,
-      line: swapped(bg5.line.slice(0, -1)),
-      mistake: bg5.line.at(-1)!,
-    };
-    const finder = { ...DONE, run: { finds: [transposed, FIND], running: false } };
-    expect(labels({ finder })).toHaveLength(ranked.length + 1);
   });
 
   it('runs the finder from a position it has not run from, and is disabled where it runs', () => {
@@ -292,22 +273,17 @@ describe('OpportunityList', () => {
   });
 
   it('says what the finder is doing: searching, done with nothing, or found elsewhere', () => {
-    const searching = text({ finder: { ...DONE, run: { finds: [], running: true } } });
-    expect(searching).toContain('the first finds take a few minutes');
+    const searching = text({ finder: { ...DONE, run: { ...DONE.run, running: true } } });
+    expect(searching).toContain('the likeliest set-ups show within seconds');
     expect(searching).not.toContain('No opportunity found');
     expect(text({})).toContain('No opportunity found from here.');
-    const elsewhere = render(foundAt(FIND.gain), (host) => ({
+    const elsewhere = render(foundAt(SETUP.gain), (host) => ({
       text: host.textContent ?? '',
       labels: labelsIn(host),
     }));
     expect(elsewhere.text).toContain('From another position');
-    expect(elsewhere.labels.at(-1)).toMatch(/^7\.\.\.Bg4/);
-    // A run whose only find the lesson already lists found something: no "nothing found".
-    const [first] = ranked;
-    const again: Find = { ...FIND, line: first.line.slice(0, -1), mistake: first.line.at(-1)! };
-    expect(text({ finder: { ...DONE, run: { finds: [again], running: false } } })).not.toContain(
-      'No opportunity found',
-    );
+    expect(elsewhere.labels.at(-1)).toMatch(/^6\.\.\.Qd4/);
+    expect(text({ finder: foundHere(SETUP) })).not.toContain('No opportunity found');
   });
 
   it("names the replies' source on its chip: Maia's estimate, or lichess's counted games", () => {
@@ -321,7 +297,7 @@ describe('OpportunityList', () => {
 
   it('says when the search stopped short, and retries it from the button', () => {
     const retry = jest.fn();
-    const finder = { ...DONE, run: { finds: [], running: false, retry } };
+    const finder = { ...DONE, run: { ...DONE.run, retry } };
     const said = render({ finder }, (host) => {
       act(() => host.querySelector<HTMLElement>(`[aria-label="Try again"]`)!.click());
       return host.textContent ?? '';
@@ -331,36 +307,20 @@ describe('OpportunityList', () => {
     expect(retry).toHaveBeenCalledTimes(1);
   });
 
-  it("saves a finder's find from its bookmark, with the run's source", () => {
-    const onSave = jest.fn<(find: Find) => void>();
-    const finder = { ...DONE, run: { finds: [FIND], running: false } };
-    render({ finder, saved: { ...NONE_SAVED, onSave } }, (host) => {
-      expect(bookmarksIn(host, UNSAVE_TIP)).toHaveLength(0);
-      act(() => bookmarksIn(host, SAVE_TIP)[0].click());
-    });
-    expect(onSave).toHaveBeenCalledWith(FIND);
-  });
-
-  it("lists the saved finds under their source after the lesson's, in place of the finder's", () => {
+  it("lists the saved finds under their source after the lesson's, then the set-ups", () => {
     const onUnsave = jest.fn();
     const kept = savedFind(FIND, { from: 'lichess', band: 1400 });
     const saved = { ...NONE_SAVED, finds: [kept], onUnsave };
-    const finder = { ...DONE, run: { finds: [FIND, MATE], running: false } };
-    const shown = render({ finder, saved }, (host) => {
+    const shown = render({ finder: foundHere(SETUP), saved }, (host) => {
       act(() => bookmarksIn(host, UNSAVE_TIP)[0].click());
-      return {
-        text: host.textContent ?? '',
-        labels: labelsIn(host),
-        saves: bookmarksIn(host, SAVE_TIP),
-      };
+      return { text: host.textContent ?? '', labels: labelsIn(host) };
     });
     expect(onUnsave).toHaveBeenCalledWith(cueOf(kept));
     expect(shown.text).toMatch(/Saved.*lichess 1400–1599.*From this position.*Maia 1500/);
-    // The saved find, then the finder's other find alone.
+    // The saved find, then the set-up, which has no bookmark yet.
     expect(shown.labels).toHaveLength(ranked.length + 2);
     expect(shown.labels.at(-2)).toMatch(/^7\.\.\.Bg4/);
-    expect(shown.labels.at(-1)).toMatch(/^3\.\.\.Nf6/);
-    expect(shown.saves).toHaveLength(1);
+    expect(shown.labels.at(-1)).toMatch(/^6\.\.\.Qd4/);
   });
 
   it('lets the lesson list a saved find it marks too, and forget it from its row', () => {
