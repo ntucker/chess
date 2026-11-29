@@ -73,24 +73,27 @@ function openingFromUrl(url?: string) {
   return slug?.split(/-\d/)[0].replace(/-/g, ' ') || undefined;
 }
 
+/** A day's length. */
+const DAY_MS = 24 * 60 * 60 * 1000;
+
 /**
  * The pace of a `TimeControl` tag, as lichess counts it (the clock plus 40
  * moves' increments): seconds plus seconds a move (`180+2`). A period of moves
- * in seconds (`40/9000`, the first of `40/9000:3600`) counts its seconds; one
- * move in a day or more (`1/86400`) is a correspondence game.
+ * in seconds (`40/9000`, the first of `40/9000:3600`) counts its seconds; a day
+ * or more a move (`1/86400`) is a correspondence game.
  */
 export function speedOf(control?: string): Speed | undefined {
-  const first = control?.split(':')[0];
-  if (!first) return undefined;
-  const [moves, clock] = first.includes('/') ? first.split('/') : ['', first];
-  const [base, increment = 0] = clock.split('+').map(Number);
-  if (!Number.isFinite(base) || !Number.isFinite(increment)) return undefined;
-  if (moves === '1' && base >= DAY_SECONDS) return 'daily';
+  const period = control?.split(':')[0].match(/^(?:(\d+)\/)?(\d+)(?:\+(\d+))?$/);
+  if (!period) return undefined;
+  const [moves, base, increment] = [
+    Number(period[1] ?? 1),
+    Number(period[2]),
+    Number(period[3] ?? 0),
+  ];
+  if (period[1] && base / moves >= DAY_MS / 1000) return 'daily';
   const total = base + 40 * increment;
   return total < 180 ? 'bullet' : total < 480 ? 'blitz' : total < 1500 ? 'rapid' : 'classical';
 }
-
-const DAY_SECONDS = 24 * 60 * 60;
 
 /** A PGN date (`2017.12.02`) as `2017-12-02`, when it names a whole day. */
 function dateOf(date?: string) {
@@ -111,6 +114,5 @@ export function dayLabel(date: string, today: Date) {
   });
 }
 
-const DAY_MS = 24 * 60 * 60 * 1000;
 const startOfDay = (date: Date) =>
   new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();

@@ -75,7 +75,7 @@ describe('gameFromPgn', () => {
 });
 
 describe('speedOf', () => {
-  it("sorts a clock by lichess's estimate: the base plus 40 increments", () => {
+  it("sorts a clock by lichess's estimate (the base plus 40 increments), and a day a move as daily", () => {
     expect(speedOf('60+0')).toBe('bullet');
     expect(speedOf('180+2')).toBe('blitz');
     expect(speedOf('abc')).toBeUndefined();
@@ -84,6 +84,9 @@ describe('speedOf', () => {
     expect(speedOf('1/259200')).toBe('daily');
     expect(speedOf('40/9000:3600')).toBe('classical');
     expect(speedOf('40/600')).toBe('rapid');
+    expect(speedOf('2/172800')).toBe('daily');
+    expect(speedOf('1/86399')).toBe('classical');
+    expect(speedOf('40/')).toBeUndefined();
     expect(speedOf(undefined)).toBeUndefined();
   });
 });
