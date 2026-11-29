@@ -30,7 +30,7 @@ import { bySource, cueOf, type SavedFind } from '@/opportunity/saved';
 import type { FinderRun } from '@/opportunity/useFinder';
 import type { ReplySource } from '@/opportunity/walk';
 import type { Mark, MarkedPositions } from '@/progress/progress';
-import type { Density } from '@/theme/Narrow';
+import { type Density, FadingScroll } from '@/theme/Narrow';
 import { fonts } from '@/theme/theme';
 import { touchTarget } from '@/theme/touch';
 
@@ -166,8 +166,11 @@ export function OpportunityList({
         </View>
       ) : (
         <Surface elevation="sunken" border="subtle" radius="md" style={STATIC.card}>
-          {list}
-          {found}
+          {/* Capped, so a long list scrolls in its card and leaves the scoresheet in view. */}
+          <FadingScroll style={STATIC.scroll} contentStyle={STATIC.cardRows}>
+            {list}
+            {found}
+          </FadingScroll>
         </Surface>
       )}
     </Stack>
@@ -595,7 +598,11 @@ const STATIC = StyleSheet.create({
   shrink: { flexShrink: 1 },
   compact: { gap: 4 },
   empty: { paddingVertical: 8 },
-  card: { overflow: 'hidden', paddingVertical: 4 },
+  card: { overflow: 'hidden' },
+  // About six rows.
+  scroll: { maxHeight: 320 },
+  // The foot's padding is the fade's (`FadingScroll`).
+  cardRows: { paddingTop: 4 },
   mark: { width: MARK_SIZE, height: MARK_SIZE },
   title: { flexGrow: 1, flexShrink: 1, gap: 1 },
   mono: { fontFamily: fonts.mono },
