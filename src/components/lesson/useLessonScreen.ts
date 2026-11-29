@@ -209,7 +209,7 @@ export function useLessonScreen({
     chooseMode,
   } = useLesson(lesson, store, {
     pending,
-    // All of an imported game: nobody plays on from its end.
+    // `played` holds only while the board has all of an imported game: nobody plays on from its end.
     playedThrough: !!played,
   });
   const { mode } = modeState;

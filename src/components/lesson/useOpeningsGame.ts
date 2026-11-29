@@ -230,8 +230,9 @@ export function useOpeningsGame(at: Address, entry: string | undefined) {
   return {
     store,
     /**
-     * The game the page's game was imported from, while its moves are all of
-     * that game's: stepping through them keeps it, any move made drops it.
+     * The game the page's game was imported from, while the board holds
+     * exactly that game's moves: stepping through them keeps it, and a move
+     * that changes the line drops it until the line is that game again.
      */
     played: played && sameLine(played.moves, shown.moves) ? played : undefined,
     /** The lesson the page's game plays. */

@@ -3,6 +3,7 @@ import { describe, expect, it } from '@jest/globals';
 import {
   addressMoves,
   addressOrigin,
+  addressPlayed,
   addressPly,
   playOnHref,
   positionHref,
@@ -78,6 +79,9 @@ describe('positionHref', () => {
     expect(readOrigin(params)).toEqual(origin);
     expect(readOrigin(positionHref(moves, 3, 'white').params)).toBeUndefined();
     expect(readOrigin({ from: 'https://example.com/x', result: '*' })).toBeUndefined();
+    // An imported game needs a legal move to be one.
+    expect(addressPlayed({ ...params, moves: 'e2e4' })).toEqual({ ...origin, moves: ['e2e4'] });
+    expect(addressPlayed({ ...params, moves: 'e2e5' })).toBeUndefined();
   });
 
   it('opens a review at a move, as addressPly reads it back', () => {
