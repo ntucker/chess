@@ -126,6 +126,7 @@ const OPEN: Outcome = { concrete: 0, open: 1, cost: 0, wins: [] };
 /** A punishing move into a set-up: the position it's played from, and what it gives away beside the best. */
 interface Way {
   readonly from: Node;
+  readonly uci: Uci;
   readonly cost: number;
 }
 /**
@@ -302,28 +303,45 @@ export function findSetups({ start, line, side, answers, limits: given }: SetupI
   const lastPly = line.length + limits.maxPlies;
   const frontier = new LikeliestFirst<Node>((node) => node.reach);
   frontier.push(opening);
-  const visited = new Set<PositionKey>();
+  const visited = new Map<PositionKey, Node>();
   // A bound on the games reaching each position (the most any move order allows); none at the board.
   const gamesAt = new Map<PositionKey, number>();
-  const bound = (key: PositionKey, games: number | undefined) => {
-    if (games !== undefined) gamesAt.set(key, Math.max(gamesAt.get(key) ?? 0, games));
-  };
   const isThin = (key: PositionKey) => thinBy(gamesAt.get(key));
-  // Reach is read off the guide (`onGuide` false), so no move is `guided`.
+  // A position walked while thin is walked again once another way in shows enough games.
+  const bound = (key: PositionKey, games: number | undefined) => {
+    if (games === undefined) return;
+    const wasThin = isThin(key);
+    gamesAt.set(key, Math.max(gamesAt.get(key) ?? 0, games));
+    const walked = visited.get(key);
+    if (walked && wasThin && !isThin(key)) {
+      visited.delete(key);
+      frontier.push(walked);
+    }
+  };
+  // Reach is read off the guide (`onGuide` false), so no move is `guided`; a position walked
+  // again adds no move twice.
   const moves: Move[] = [];
+  const moved = new Set<string>();
+  const addMove = (move: Move) => {
+    const id = `${move.from} ${move.to}`;
+    if (moved.has(id)) return;
+    moved.add(id);
+    moves.push(move);
+  };
   // Each set-up candidate: the position, and each move into it with what it gives away.
   const entered = new Map<PositionKey, { node: Node; ways: Way[] }>();
   for (let node = frontier.pop(); node; node = frontier.pop()) {
     if (visited.has(node.key) || node.line.length > lastPly || resultAt(node)) continue;
-    visited.add(node.key);
+    visited.set(node.key, node);
     if (node.pos.turn === side) {
       const analysis = sketch(node);
       for (const { uci, cost } of analysis ? candidates(node, analysis) : []) {
         const next = legalChild(node, uci, node.reach);
-        moves.push({ from: node.key, to: next.key, share: 1, guided: false, chosen: true });
+        addMove({ from: node.key, to: next.key, share: 1, guided: false, chosen: true });
         bound(next.key, gamesAt.get(node.key));
         const known = entered.get(next.key) ?? { node: next, ways: [] };
-        known.ways.push({ from: node, cost });
+        if (!known.ways.some((way) => way.from.key === node.key))
+          known.ways.push({ from: node, uci, cost });
         entered.set(next.key, known);
         frontier.push(next);
       }
@@ -337,7 +355,7 @@ export function findSetups({ start, line, side, answers, limits: given }: SetupI
       if (share < limits.shareFloor) continue;
       const next = legalChild(node, uci, node.reach * share);
       bound(next.key, replies.games && replies.games * share);
-      moves.push({ from: node.key, to: next.key, share, guided: false, chosen: false });
+      addMove({ from: node.key, to: next.key, share, guided: false, chosen: false });
       if (next.reach >= limits.reachFloor) frontier.push(next);
     }
   }
@@ -375,7 +393,7 @@ export function findSetups({ start, line, side, answers, limits: given }: SetupI
     if (!trapped || payoff <= limits.minPayoff) return undefined;
     const setUp = reach(way.from.key, false);
     return {
-      line: [...way.from.line.slice(line.length), node.line.at(-1)!],
+      line: [...way.from.line.slice(line.length), way.uci],
       mistakes,
       reach: setUp,
       payoff,
