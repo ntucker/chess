@@ -57,10 +57,13 @@ export const DWELL_MS = 1000;
 export const reviewedGame = (learner: string, moves: readonly Uci[]) =>
   `${learner} ${moves.join(' ')}`;
 
-/** `game`'s review at its start: the summary, before any move, with nothing visited or tried. */
-export const startReview = (game: string): ReviewScreen => ({
+/**
+ * `game`'s review with nothing visited or tried, at its start (the summary,
+ * before any move) or at `ply`.
+ */
+export const startReview = (game: string, ply = 0): ReviewScreen => ({
   game,
-  ply: 0,
+  ply,
   visited: new Set(),
   tries: new Map(),
   shown: new Set(),

@@ -39,6 +39,8 @@ interface ReviewOf {
   readonly learner: Color;
   /** The lesson the game was played in: its guide's moves are book, never searched. */
   readonly lesson?: Lesson;
+  /** The move the review opens at, as a shared link names it; the start without one. */
+  readonly opensAt?: number;
   /**
    * Whether the page is in front. Behind another screen it asks Stockfish
    * for nothing, and goes on from what the store has once it's back.
@@ -58,12 +60,14 @@ interface ReviewOf {
  * const review = useReview({ moves, learner: 'black', lesson, active: useIsFocused() });
  * ```
  */
-export function useReview({ moves, learner, lesson, active }: ReviewOf) {
+export function useReview({ moves, learner, lesson, opensAt, active }: ReviewOf) {
   const ctrl = useController();
   const state = use(StateContext);
   useNeedsStockfish(active);
   const game = reviewedGame(learner, moves);
-  const [stored, dispatch] = useReducer(reviewReducer, game, startReview);
+  const [stored, dispatch] = useReducer(reviewReducer, game, (first) =>
+    startReview(first, Math.max(0, Math.min(opensAt ?? 0, moves.length))),
+  );
   // Another game on the same page starts its review afresh. React renders
   // again at once with the new state, but this pass runs on, so it reads
   // the fresh review too rather than a ply the new game may not have.

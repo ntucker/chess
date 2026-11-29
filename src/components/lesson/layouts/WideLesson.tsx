@@ -4,6 +4,7 @@ import { useLabelled, useSections } from '@/components/Eyebrow';
 import { OpponentChoice } from '@/components/OpponentChoice';
 import { Scoresheet, ScoresheetTitle } from '@/components/Scoresheet';
 import { ScoresheetReview } from '@/components/ReviewLinks';
+import { ShareLink } from '@/components/ShareLink';
 
 import { CandidateList } from '../CandidateList';
 import { ActsCard, OpportunityCard } from '../CueActs';
@@ -47,7 +48,10 @@ export function WideLesson({ model }: { readonly model: LessonScreenModel }) {
       <Stack style={labelled}>
         <Inline align="center" justify="between" wrap="nowrap">
           <ScoresheetTitle />
-          <ScoresheetReview {...model.review.button} />
+          <Inline align="center" gap="1" wrap="nowrap">
+            <ShareLink {...model.share} />
+            <ScoresheetReview {...model.review.button} />
+          </Inline>
         </Inline>
         <Scoresheet {...model.scoresheet} />
       </Stack>

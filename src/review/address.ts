@@ -15,14 +15,44 @@ export interface ReviewAddress {
   readonly side?: string;
   /** The lesson the game was played in, if any. */
   readonly lesson?: string;
+  /** The move the review opens at (`addressPly`); at the start without one. */
+  readonly ply?: string;
 }
 
-/** The review of a game: its moves from the start, the learner's side, and its lesson, if any. */
-export const reviewHref = (moves: readonly Uci[], side: Color, lesson?: LessonId) =>
+/**
+ * The review of a game: its moves from the start, the learner's side, and
+ * its lesson, if any; opened at `ply`, when given, as a shared link does.
+ */
+export const reviewHref = (moves: readonly Uci[], side: Color, lesson?: LessonId, ply?: number) =>
   ({
     pathname: '/review',
-    params: { moves: moves.join(' '), side, ...(lesson && { lesson }) },
+    params: {
+      moves: moves.join(' '),
+      side,
+      ...(lesson && { lesson }),
+      ...(ply !== undefined && { ply: String(ply) }),
+    },
   }) as const;
+
+/**
+ * A link to the openings page at the position after the first `ply` of
+ * `moves`, from `side`: in `lesson`'s page, which plays from its own side,
+ * or at the start, which names the side (`/?moves=e2e4 g7g6&side=black`).
+ * It keeps the whole game, so the moves after the position are there to
+ * step through, and at an earlier move no opponent replies.
+ */
+export function positionHref(moves: readonly Uci[], ply: number, side: Color, lesson?: LessonId) {
+  const at = { moves: moves.join(' '), ...(ply < moves.length && { ply: String(ply) }) };
+  return lesson
+    ? ({ pathname: lessonHref(lesson), params: at } as const)
+    : ({ pathname: '/', params: { ...at, side } } as const);
+}
+
+/** The ply an address names (`?ply=2`), if it names a whole number; the moves it shows at clamp it. */
+export function addressPly(ply?: string): number | undefined {
+  const named = Number(ply);
+  return ply && Number.isInteger(named) ? named : undefined;
+}
 
 /**
  * The moves an address names, as `reviewHref` or `playOnHref` wrote them, up

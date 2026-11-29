@@ -10,7 +10,7 @@ import { FIXTURE_INDEX } from '@/lesson/openings.fixture';
 import { LessonIndexContext, type LessonId } from '@/resources/lesson';
 import { SettingsProvider, useSettings } from '@/settings/SettingsProvider';
 
-import { useOpeningsGame } from './useOpeningsGame';
+import { type Address, useOpeningsGame } from './useOpeningsGame';
 
 const mockRouter = {
   push: jest.fn(),
@@ -35,16 +35,8 @@ function Lesson({ side, moves }: { readonly side: Color; readonly moves: readonl
   return 'lesson';
 }
 
-function Page({
-  address,
-  variation,
-  entry,
-}: {
-  readonly address?: LessonId;
-  readonly variation?: string;
-  readonly entry?: string;
-}) {
-  const answer = useOpeningsGame(address, variation, entry);
+function Page({ at, entry }: { readonly at: Address; readonly entry?: string }) {
+  const answer = useOpeningsGame(at, entry);
   const setting = useSettings().side;
   // On commit: a render that waits for a lesson never shows.
   useLayoutEffect(() => {
@@ -61,14 +53,19 @@ function Page({
 let entry = 0;
 /** How many times each depth's entry was replaced, as each replace makes a new key. */
 let replaced: number[] = [];
-/** The page at an address, in the history entry `key` names. */
-const render = (address: LessonId | undefined, variation: string | undefined, key?: string) =>
+/** The page at an address, with any other `params` it names, in the history entry `key` names. */
+const render = (
+  address: LessonId | undefined,
+  variation: string | undefined,
+  key?: string,
+  params?: Omit<Address, 'address' | 'variation'>,
+) =>
   act(() => {
     root ??= createRoot();
     root.render(
       <LessonIndexContext value={FIXTURE_INDEX}>
         <SettingsProvider>
-          <Page address={address} variation={variation} entry={key} />
+          <Page at={{ address, variation, ...params }} entry={key} />
         </SettingsProvider>
       </LessonIndexContext>,
     );
@@ -113,6 +110,34 @@ afterEach(() => {
 });
 
 describe('useOpeningsGame', () => {
+  it('opens a shared position at the start at its move, from its side, and drops it once the line changes', async () => {
+    // A line no lesson of Black's plays.
+    await render(undefined, undefined, '0.0', { moves: 'h2h3 h7h6 a2a3', ply: '2', side: 'black' });
+    expect(latest().store[0]).toEqual({ moves: uciLine('h3', 'h6', 'a3'), ply: 2 });
+    expect([latest().lesson, latest().side, latest().setting]).toEqual([
+      undefined,
+      'black',
+      'black',
+    ]);
+    // Stepping through the shared moves keeps the address.
+    await act(() => latest().store[1]({ type: 'goto', ply: 3 }));
+    expect(mockRouter.setParams).not.toHaveBeenCalled();
+    await act(() => latest().store[1]({ type: 'goto', ply: 2 }));
+    await play('b2b3');
+    expect(mockRouter.setParams).toHaveBeenCalledWith({
+      variation: undefined,
+      moves: undefined,
+      ply: undefined,
+      side: undefined,
+    });
+  });
+
+  it("opens a shared position in a lesson at its move, from the lesson's side", async () => {
+    await render('caro-kann', undefined, '0.0', { moves: 'e2e4 c7c6 d2d4 d7d5', ply: '2' });
+    expect(latest().store[0]).toEqual({ moves: uciLine('e4', 'c6', 'd4', 'd5'), ply: 2 });
+    expect(latest().side).toBe('black');
+  });
+
   it('starts at the line that opens the variation an address names, and keeps it while the game is that line', async () => {
     await show('caro-kann', 'advance');
     expect(moves()).toEqual(uciLine('e4', 'c6', 'd4', 'd5', 'e5'));

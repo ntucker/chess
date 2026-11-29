@@ -12,8 +12,8 @@ import { shownMove } from '@/game/replay';
 import { FIGURINE_ADVANCE, fonts, MONO_ADVANCE } from '@/theme/theme';
 
 interface PageProps extends Omit<ComponentProps<typeof Scoresheet>, 'fill'> {
-  /** The game's Review button, first in its head (the lesson's). */
-  readonly reviewButton?: ReactNode;
+  /** The page's own buttons, first in its head: Share, and the lesson's Review. */
+  readonly actions?: ReactNode;
 }
 
 /**
@@ -23,7 +23,7 @@ interface PageProps extends Omit<ComponentProps<typeof Scoresheet>, 'fill'> {
  * stepper leaves out there. It fills its page beside the screen's own
  * (`PhonePages`).
  */
-export function ScoresheetPage({ reviewButton, ...scoresheet }: PageProps) {
+export function ScoresheetPage({ actions, ...scoresheet }: PageProps) {
   const { plies, ply, onGoto } = scoresheet;
   /** The ply of the latest move: `plies` begins with the start position. */
   const last = plies.length - 1;
@@ -33,7 +33,7 @@ export function ScoresheetPage({ reviewButton, ...scoresheet }: PageProps) {
       <Inline align="center" justify="between" wrap="nowrap">
         <ScoresheetTitle />
         <Inline align="center" gap="1" wrap="nowrap">
-          {reviewButton}
+          {actions}
           <Jump label="Start" disabled={ply === 0} onPress={() => onGoto(0)} />
           <Jump label="Latest" disabled={ply === last} onPress={() => onGoto(last)} />
         </Inline>

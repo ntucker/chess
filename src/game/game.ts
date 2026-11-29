@@ -40,8 +40,8 @@ interface Answer {
 }
 
 export type GameAction =
-  /** A new game from the starting position, or having played `moves`. */
-  | { readonly type: 'newGame'; readonly moves?: readonly string[] }
+  /** A new game from the starting position, or having played `moves`, shown at `ply` (their last by default). */
+  | { readonly type: 'newGame'; readonly moves?: readonly string[]; readonly ply?: number }
   /** A move from the shown position; moves after it are dropped. */
   | { readonly type: 'move'; readonly uci: string }
   | ({ readonly type: 'reply'; readonly uci: string } & Answer)
@@ -50,15 +50,24 @@ export type GameAction =
   | { readonly type: 'retry' }
   | { readonly type: 'goto'; readonly ply: number };
 
-/** A game that has played `moves`, showing the latest: `useReducer(gameReducer, moves, startGame)`. */
-export const startGame = (moves: readonly string[]): GameState => ({ moves, ply: moves.length });
+/**
+ * A game that has played `moves`, showing the latest, or the position after
+ * the first `ply` of them: `useReducer(gameReducer, moves, startGame)`.
+ */
+export const startGame = (moves: readonly string[], ply = moves.length): GameState => ({
+  moves,
+  ply: clampPly(ply, moves),
+});
+
+const clampPly = (ply: number, moves: readonly string[]) =>
+  Math.max(0, Math.min(ply, moves.length));
 
 export const initialGame = startGame([]);
 
 export function gameReducer(state: GameState, action: GameAction): GameState {
   switch (action.type) {
     case 'newGame':
-      return startGame(action.moves ?? []);
+      return startGame(action.moves ?? [], action.ply);
     case 'move': {
       const before = state.moves.slice(0, state.ply);
       const uci = lineMove(lastPosition(before).fen, action.uci);
@@ -83,7 +92,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
     case 'retry':
       return state.failed ? { moves: state.moves, ply: state.ply } : state;
     case 'goto':
-      return { ...state, ply: Math.max(0, Math.min(action.ply, state.moves.length)) };
+      return { ...state, ply: clampPly(action.ply, state.moves) };
   }
 }
 

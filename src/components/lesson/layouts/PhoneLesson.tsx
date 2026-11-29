@@ -4,6 +4,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { type PhonePage, PhonePages } from '@/components/PhonePages';
 import { ScoresheetReview } from '@/components/ReviewLinks';
+import { ShareLink } from '@/components/ShareLink';
 import type { Lesson } from '@/lesson/lesson';
 import { FadingScroll } from '@/theme/Narrow';
 
@@ -106,7 +107,12 @@ export function PhoneLesson({
       onPage={onPage}
       scoresheet={{
         ...model.scoresheet,
-        reviewButton: <ScoresheetReview {...model.review.button} compact />,
+        actions: (
+          <>
+            <ShareLink {...model.share} />
+            <ScoresheetReview {...model.review.button} compact />
+          </>
+        ),
       }}
       scoresheetReachable={scoresheetReachable}
       // Room in the page's margin for the rows' highlight (`styles.bleed`), which the pager would clip.

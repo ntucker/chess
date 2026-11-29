@@ -37,8 +37,11 @@ jest.mock('expo-router/entry', () => {
 let latest: ReturnType<typeof useOpeningsGame> & { readonly id?: string };
 /** The openings layout, as `src/app/(openings)/_layout.tsx` reads its address; `latest` is the one in front. */
 function Page() {
-  const { id, variation, moves, entry } = useOpeningsAddress();
-  const answer = { ...useOpeningsGame(id as LessonId | undefined, variation, entry, moves), id };
+  const {
+    params: { id, ...at },
+    entry,
+  } = useOpeningsAddress();
+  const answer = { ...useOpeningsGame({ ...at, address: id as LessonId | undefined }, entry), id };
   const focused = useIsFocused();
   useLayoutEffect(() => {
     if (focused) latest = answer;

@@ -163,3 +163,12 @@ describe('a new game', () => {
     });
   });
 });
+
+describe('a new game', () => {
+  it('shows the move it names, within its moves', () => {
+    const moves = ['e2e4', 'e7e5'];
+    expect(play({ type: 'newGame', moves, ply: 1 })).toEqual({ moves, ply: 1 });
+    expect(play({ type: 'newGame', moves, ply: 9 })).toEqual({ moves, ply: 2 });
+    expect(play({ type: 'newGame', moves })).toEqual({ moves, ply: 2 });
+  });
+});

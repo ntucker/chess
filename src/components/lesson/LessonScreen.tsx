@@ -17,8 +17,7 @@ import { useLongWait } from '@/components/useLongWait';
 import { useNavigating } from '@/components/navigation';
 import { usePages } from '@/components/usePages';
 import { NewVersionError } from '@/files/newVersion';
-import type { VariationId } from '@/lesson/lesson';
-import { getLesson, isLessonId, LessonIndexContext, type LessonId } from '@/resources/lesson';
+import { getLesson, isLessonId, LessonIndexContext } from '@/resources/lesson';
 import { getProgress } from '@/resources/progress';
 import { DEFAULT_SETTINGS } from '@/settings/settings';
 import { useLayout } from '@/theme/Narrow';
@@ -30,7 +29,8 @@ import { LessonSettings } from './LessonSettings';
 import { LOADING, OPENINGS_TITLE } from './status';
 import { SourceCredits } from './SourceCredits';
 import { type LessonScreenInput, useLessonScreen } from './useLessonScreen';
-import { startOf, useOpeningsGame } from './useOpeningsGame';
+import type { OpeningsParams } from './useOpeningsAddress';
+import { type Address, startOf, useOpeningsGame } from './useOpeningsGame';
 
 /**
  * The openings as a page: the start position, where the learner picks a
@@ -41,15 +41,9 @@ import { startOf, useOpeningsGame } from './useOpeningsGame';
  */
 export function LessonPage({
   id,
-  variation,
-  moves,
   entry,
-}: {
-  readonly id?: string;
-  /** A variation of the lesson to open at (`useOpeningsGame`). */
-  readonly variation?: string;
-  /** Moves the game starts from, as the URL has them ("Play on from here", `useOpeningsGame`). */
-  readonly moves?: string;
+  ...at
+}: OpeningsParams & {
   /** The history entry the address is (`useOpeningsGame`). */
   readonly entry?: string;
 }) {
@@ -70,12 +64,12 @@ export function LessonPage({
         ) : (
           <LessonLoading
             eyebrow={index[id].title}
-            still={{ moves: startOf(index, { address: id }), orientation: index[id].side }}
+            still={{ moves: startOf(index, { address: id }).moves, orientation: index[id].side }}
           />
         )
       }
     >
-      <Openings address={id} variation={variation} moves={moves} entry={entry} />
+      <Openings at={{ ...at, address: id }} entry={entry} />
     </BrowserOnly>
   );
 }
@@ -91,23 +85,8 @@ export function LessonPage({
  * The address follows the lesson picked (`useOpeningsGame`), so a reload
  * reopens it and the browser's Back returns to the start.
  */
-function Openings({
-  address,
-  variation,
-  moves,
-  entry,
-}: {
-  readonly address?: LessonId;
-  readonly variation?: VariationId;
-  readonly moves?: string;
-  readonly entry?: string;
-}) {
-  const { store, lesson, side, playAs, pending, pendingMove } = useOpeningsGame(
-    address,
-    variation,
-    entry,
-    moves,
-  );
+function Openings({ at, entry }: { readonly at: Address; readonly entry?: string }) {
+  const { store, lesson, side, playAs, pending, pendingMove } = useOpeningsGame(at, entry);
   // A navigation in a transition (the browser's Back or Forward) keeps the page
   // up while the next one loads its lesson: a long one says so too. It changes
   // nothing else, so the board, maybe hidden by then, doesn't redraw.

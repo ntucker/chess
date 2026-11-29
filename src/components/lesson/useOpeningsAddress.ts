@@ -3,19 +3,24 @@ import { useNavigationState } from 'expo-router/react-navigation';
 
 /**
  * An address's params, as the URL has them: a lesson's id, and a variation to
- * open or moves to start from. A type, as `useLocalSearchParams` takes no interface.
+ * open or moves to start from, maybe shown at an earlier move and, at the
+ * start, from a side (`positionHref`). A type, as `useLocalSearchParams` takes no interface.
  */
-type Params = {
+export type OpeningsParams = {
   readonly id?: string;
   readonly variation?: string;
   /** The moves (UCI, separated by spaces) the game starts having played: "Play on from here". */
   readonly moves?: string;
+  /** The move of `moves` the game is shown at, when not their last: a shared position. */
+  readonly ply?: string;
+  /** The side the game is played from, at the start (a lesson's address has its own). */
+  readonly side?: string;
 };
 
 /** A route as far as the address needs it. */
 interface Route {
   readonly key?: string;
-  readonly params?: Params;
+  readonly params?: OpeningsParams;
   readonly state?: Routes;
 }
 
@@ -45,7 +50,7 @@ export function focusedRoute(root: Routes, key: string): Route | undefined {
 export function useOpeningsAddress() {
   const { key } = useRoute();
   const route = useNavigationState((root) => focusedRoute(root, key));
-  const url = useLocalSearchParams<Params>();
-  const { id, variation, moves }: Params = route ? (route.params ?? {}) : url;
-  return { entry: route?.key, id, variation, moves };
+  const url = useLocalSearchParams<OpeningsParams>();
+  const { id, variation, moves, ply, side }: OpeningsParams = route ? (route.params ?? {}) : url;
+  return { entry: route?.key, params: { id, variation, moves, ply, side } };
 }
