@@ -21,7 +21,7 @@ export interface ReviewAddress {
 
 /**
  * The review of a game: its moves from the start, the learner's side, and
- * its lesson, if any; opened at `ply`, when given, as a shared link does.
+ * its lesson, if any; opened at `ply` past the start, as a shared link does.
  */
 export const reviewHref = (moves: readonly Uci[], side: Color, lesson?: LessonId, ply?: number) =>
   ({
@@ -30,7 +30,7 @@ export const reviewHref = (moves: readonly Uci[], side: Color, lesson?: LessonId
       moves: moves.join(' '),
       side,
       ...(lesson && { lesson }),
-      ...(ply !== undefined && { ply: String(ply) }),
+      ...(ply ? { ply: String(ply) } : {}),
     },
   }) as const;
 

@@ -102,7 +102,7 @@ function ReviewScreen({
   const { page, show } = usePages<PhonePage<'review'>>('review', phone);
   const scoresheetShown = page === 'scoresheet';
   const { place, eyebrow } = reviewNames(picked?.title);
-  const share = reviewHref(moves, learner, lesson, ply || undefined);
+  const share = reviewHref(moves, learner, lesson, ply);
   return (
     <Stage
       paged
