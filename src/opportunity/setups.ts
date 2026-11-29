@@ -154,8 +154,9 @@ export const findSetups = (input: SetupInput): SetupResult => setupsFrom(input, 
  * mistakes give away, weighted by how often each is played, less what the
  * entering move and the moves before it gave away. On the 6.Qa4 London and
  * the Stafford, reach × that estimate correlates 0.96 and 0.90 with the full
- * score, with the same top two. The searches it asks for come most reached
- * first, so a host answering them in order finds the likeliest set-ups first.
+ * score, with the same top two. The searches it asks for come nearest first
+ * (fewest plies, then most reached), after the board's, so a host answering
+ * them in order finds the closest set-ups first.
  */
 export const estimateSetups = (input: SetupInput): SetupResult => setupsFrom(input, 'estimate');
 
@@ -317,7 +318,7 @@ function setupsFrom(
     forSide(analysis.lines[0].evaluation.mate ?? 0, side) > 0 ||
     obviouslyWon(node, analysis, context);
 
-  // The walk: most reached first, the punishing side's candidates and the
+  // The walk: most reached first (an estimate: nearest first), the punishing side's candidates and the
   // erring side's replies over the share floor, to the reach floor and the ply cap.
   const opening = walkTo(start, line);
   if (!opening) throw new Error(`The start line isn't legal: ${start} ${line.join(' ')}`);
@@ -378,7 +379,7 @@ function setupsFrom(
       continue;
     }
     if (isThin(node.key)) continue;
-    // A set-up's own searches are asked for as it comes off the frontier, most reached first.
+    // A set-up's own searches are asked for as it comes off the frontier, in the frontier's order.
     if (entered.has(node.key)) mistakesAt(node);
     const replies = answers.replies(node);
     if (!replies) ask('replies', node);
