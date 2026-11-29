@@ -50,6 +50,14 @@ export interface Limits {
   readonly minPayoff: number;
 }
 
+/**
+ * The least expected score (0 to 1) a gambit lesson's mistake may leave the
+ * learner: about two pawns down. The Stafford's 5...Ne4 leaves 0.31. The
+ * importer's engine check holds gambit lessons to it, and the set-up finder
+ * our own moves (`Limits.gambitFloor`).
+ */
+export const GAMBIT_FLOOR = 0.3;
+
 export const LIMITS: Limits = {
   // The share under which the list calls a reply rare.
   shareFloor: RARE_SHARE,
@@ -70,8 +78,7 @@ export const LIMITS: Limits = {
   // the reply at the cue, so a trap whose hard move comes later gains little
   // there yet is real (6.Bc4 Bc5 7.O-O Nxf2 in the Stafford gains 0.04).
   minGain: 0.01,
-  // The gambit lessons' floor (`GAMBIT_FLOOR`, scripts/import-study/engineCheck.ts).
-  gambitFloor: 0.3,
+  gambitFloor: GAMBIT_FLOOR,
   ourMoves: 3,
   setupMoves: 10,
   lineFloor: 0.02,
