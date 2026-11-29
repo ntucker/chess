@@ -146,7 +146,7 @@ function GameRow({
       accessibilityLabel={`Review ${white} – ${black} as ${colorName(side)}`}
       disabled={!playable}
       // A static style: Link's asChild drops a style function, so the hover shows on the face inside.
-      style={styles.rowPress}
+      style={styles.rowTarget}
     >
       {({ pressed, hovered }) => (
         <View
@@ -266,7 +266,8 @@ const styles = StyleSheet.create({
   boxButton: { position: 'absolute', right: 6, top: 8 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   disabled: { opacity: 0.45 },
-  rowPress: { flex: 1, minWidth: 0 },
+  // The row's tap target: its size, and the focus ring's corners, matching the face's.
+  rowTarget: { flex: 1, minWidth: 0, borderRadius: 12 },
   rowLink: {
     flexDirection: 'row',
     alignItems: 'center',
