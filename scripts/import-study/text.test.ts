@@ -146,7 +146,9 @@ describe('mentionsWinRate', () => {
   it('finds a win rate given without its number', () => {
     expect(mentionsWinRate('11. Nxg5 has a high winrate for White but is dubious.')).toBe(true);
     expect(mentionsWinRate('It is not best, but it scores best for Black in practice.')).toBe(true);
+    expect(mentionsWinRate('The most successful move!')).toBe(true);
     expect(mentionsWinRate('Black wins a pawn.')).toBe(false);
+    expect(mentionsWinRate('White was successful in rerouting the knight.')).toBe(false);
   });
 });
 

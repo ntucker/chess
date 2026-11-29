@@ -147,12 +147,17 @@ const WIN_RATE_WORD = String.raw`win[\s-]?rates?`;
 const RATE_WORD = String.raw`\b(?:${WIN_RATE_WORD}|scor(?:e|es|ed|ing))\b`;
 const PERCENT = String.raw`\d\s?%`;
 
-const WIN_RATE_MENTION = new RegExp(RATE_WORD, 'i');
+// Every "score" word counts, since a comment asked with `WIN_RATES` only loses a win-rate claim;
+// "successful" only after a word that makes it a record ("the most successful move").
+const WIN_RATE_MENTION = new RegExp(
+  String.raw`${RATE_WORD}|\b(?:most|very|immensely|incredibly|highly)\s+successful\b`,
+  'i',
+);
 
 /**
  * Whether `text` still mentions a win rate once its numbers are gone ("Nxg5 has a high winrate but
- * is dubious", "it scores best in practice"), which a note must not repeat either (`WIN_RATES` in
- * convert/prompt.ts).
+ * is dubious", "it scores best in practice", "the most successful move"), which a note must not
+ * repeat either (`WIN_RATES` in convert/prompt.ts).
  */
 export const mentionsWinRate = (text: string) => WIN_RATE_MENTION.test(text);
 
@@ -201,6 +206,7 @@ function withoutWinRate(sentence: string): string {
     const tail = RATE_TAIL.exec(sentence);
     if (!tail || !WIN_RATE.test(tail[0])) return '';
     const head = sentence.slice(0, tail.index);
+    // A head that ends in its own mark keeps it: "Play Nc3!, which…" is "Play Nc3!", not "Nc3!.".
     point = /[.!?]$/.test(head) ? head : head + (/[.!?]+$/.exec(tail[0])?.[0] ?? '.');
   }
   return HAS_LETTER.test(point) && !RATE_OR_PERCENT.test(point) ? point : '';
