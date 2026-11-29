@@ -44,6 +44,14 @@ describe('ShareLink', () => {
     unmount();
   });
 
+  it('does nothing outside a secure page, which has no clipboard', async () => {
+    Object.assign(navigator, { clipboard: undefined });
+    const { host, unmount } = render(positionHref(['e2e4'], 1, 'white'));
+    await act(async () => button(host).click());
+    expect(button(host).getAttribute('aria-label')).toBe('Copy a link to this position');
+    unmount();
+  });
+
   it('shows disabled with nothing to share', () => {
     const { host, unmount } = render(undefined);
     expect(button(host).getAttribute('aria-disabled')).toBe('true');

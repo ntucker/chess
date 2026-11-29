@@ -58,13 +58,13 @@ export const reviewedGame = (learner: string, moves: readonly Uci[]) =>
   `${learner} ${moves.join(' ')}`;
 
 /**
- * `game`'s review with nothing visited or tried, at its start (the summary,
- * before any move) or at `ply`.
+ * `game`'s review with nothing tried, at its start (the summary, before any
+ * move) with nothing visited, or at `ply`, which counts as visited.
  */
 export const startReview = (game: string, ply = 0): ReviewScreen => ({
   game,
   ply,
-  visited: new Set(),
+  visited: new Set(ply ? [ply] : []),
   tries: new Map(),
   shown: new Set(),
 });

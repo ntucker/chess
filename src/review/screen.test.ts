@@ -47,7 +47,9 @@ describe('reviewReducer', () => {
       startReview('white d2d4'),
     );
     // A shared link opens the other game at its move.
-    expect(reviewReducer(shown, { type: 'review', game: 'white d2d4', ply: 1 }).ply).toBe(1);
+    const opened = reviewReducer(shown, { type: 'review', game: 'white d2d4', ply: 1 });
+    // Visited, so Next moment goes past it.
+    expect([opened.ply, [...opened.visited]]).toEqual([1, [1]]);
   });
 
   it("keeps each moment's tries and answers shown, and ends what the board shows on leaving it", () => {
