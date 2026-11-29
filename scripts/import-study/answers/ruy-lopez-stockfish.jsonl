@@ -696,7 +696,6 @@
 {"key":"r3kbnr/pp1q1ppp/8/3pp3/1n6/5N2/PPPP1PPP/RNBQ1RK1 w kq -","search":"1x100000","evaluation":{"score":0.6818291390214323,"pawns":2.07,"best":"f3e5"}}
 {"key":"r3kbnr/pppqnppp/3p4/3Pp3/4P3/5N2/PPP2PPP/RNBQ1RK1 b kq -","search":"1x100000","evaluation":{"score":0.5404145195219514,"pawns":0.44,"best":"g8f6"}}
 {"key":"r3kbnr/pppqnppp/3p4/3Pp3/4P3/5N2/PPP2PPP/RNBQK2R w KQkq -","search":"1x100000","evaluation":{"score":0.5695065266470701,"pawns":0.76,"best":"c2c4"}}
-{"key":"r3qb1r/pppbk1p1/2np2n1/4p1B1/2BPP3/2P5/PP3PPP/RN3RK1 b - -","search":"1x100000","evaluation":{"score":1,"pawns":0,"mate":0}}
 {"key":"r3r1k1/1q1bbppp/2np1n2/1p2p3/p2PP3/3BBN1P/PP1NQPP1/2R1R1K1 b - -","search":"1x100000","evaluation":{"score":0.522078114090291,"pawns":0.24,"best":"a4a3"}}
 {"key":"r3r1k1/1q1bbppp/2np1n2/1p2p3/p2PP3/4BN1P/PPBNQPP1/2R1R1K1 w - -","search":"1x100000","evaluation":{"score":0.5586421525846197,"pawns":0.64,"best":"d4d5"}}
 {"key":"r4k1r/1pp2ppp/p3b3/3N4/B3R3/8/PPP2PPb/RNB4K b - -","search":"1x100000","evaluation":{"score":0.8795656272368988,"pawns":5.4,"best":"e6d5"}}

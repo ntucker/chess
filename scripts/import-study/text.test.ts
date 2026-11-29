@@ -11,6 +11,7 @@ import {
   sideDoes,
   textVerdicts,
   withoutCitation,
+  mentionsWinRate,
   withoutWinRates,
 } from './text';
 
@@ -111,6 +112,10 @@ describe('withoutWinRates', () => {
     );
   });
 
+  it('ends a kept point once, after a move glyph too', () => {
+    expect(withoutWinRates('Play Nc3!, which has a 60% winrate.')).toBe('Play Nc3!');
+  });
+
   it('drops the whole sentence when the win rate is its point', () => {
     expect(withoutWinRates('Also, white is the one with a whopping 55% winrate!')).toBe('');
     expect(withoutWinRates('At first glance, the winrates look bad with Black scoring 50%.')).toBe(
@@ -134,6 +139,14 @@ describe('withoutWinRates', () => {
     const text =
       'Played in over 40% of all games, 3. Nc3 is the main line.\n\nBlack will 80% of the time mess up.';
     expect(withoutWinRates(text)).toBe(text);
+  });
+});
+
+describe('mentionsWinRate', () => {
+  it('finds a win rate given without its number', () => {
+    expect(mentionsWinRate('11. Nxg5 has a high winrate for White but is dubious.')).toBe(true);
+    expect(mentionsWinRate('It is not best, but it scores best for Black in practice.')).toBe(true);
+    expect(mentionsWinRate('Black wins a pawn.')).toBe(false);
   });
 });
 

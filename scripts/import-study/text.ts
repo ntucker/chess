@@ -147,11 +147,12 @@ const WIN_RATE_WORD = String.raw`win[\s-]?rates?`;
 const RATE_WORD = String.raw`\b(?:${WIN_RATE_WORD}|scor(?:e|es|ed|ing))\b`;
 const PERCENT = String.raw`\d\s?%`;
 
-const WIN_RATE_MENTION = new RegExp(String.raw`\b${WIN_RATE_WORD}\b`, 'i');
+const WIN_RATE_MENTION = new RegExp(RATE_WORD, 'i');
 
 /**
  * Whether `text` still mentions a win rate once its numbers are gone ("Nxg5 has a high winrate but
- * is dubious"), which a note must not repeat either (`WIN_RATES` in convert/prompt.ts).
+ * is dubious", "it scores best in practice"), which a note must not repeat either (`WIN_RATES` in
+ * convert/prompt.ts).
  */
 export const mentionsWinRate = (text: string) => WIN_RATE_MENTION.test(text);
 
@@ -187,7 +188,7 @@ const HAS_LETTER_OR_DIGIT = /[\p{L}\d]/u;
 
 /**
  * `sentence` without the win rate it quotes (`WIN_RATE`): without the clause that adds it to the
- * sentence's point (`RATE_TAIL`, `RATE_LEAD`), or nothing when the win rate is its point.
+ * sentence's point (`RATE_TAIL`, `RATE_LEAD`), or nothing when no such clause holds it.
  */
 function withoutWinRate(sentence: string): string {
   if (!WIN_RATE.test(sentence)) return sentence;
@@ -199,7 +200,8 @@ function withoutWinRate(sentence: string): string {
   } else {
     const tail = RATE_TAIL.exec(sentence);
     if (!tail || !WIN_RATE.test(tail[0])) return '';
-    point = sentence.slice(0, tail.index) + (/[.!?]+$/.exec(tail[0])?.[0] ?? '.');
+    const head = sentence.slice(0, tail.index);
+    point = /[.!?]$/.test(head) ? head : head + (/[.!?]+$/.exec(tail[0])?.[0] ?? '.');
   }
   return HAS_LETTER.test(point) && !RATE_OR_PERCENT.test(point) ? point : '';
 }
