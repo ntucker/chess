@@ -4,10 +4,10 @@
  * docs/plans/opportunities.md scores them.
  *
  *   yarn setups --from "<moves>" --side white|black [--band 1400] [--engines 4]
- *     [--setup-moves 10] [--our-moves 3] [--plies 24] [--top 30] [--out report.md]
+ *     [--setup-moves 10] [--our-moves 3] [--plies 24] [--line-floor 0.02] [--top 30] [--out report.md]
  *
  * `--engines` searches on that many engines side by side (one per core);
- * `--setup-moves`, `--our-moves` and `--plies` (`maxPlies`) override those limits. It
+ * `--setup-moves`, `--our-moves`, `--plies` (`maxPlies`) and `--line-floor` override those limits. It
  * shares the opportunities report's answers in .cache/opportunities/.
  */
 import { writeFileSync } from 'node:fs';
@@ -35,7 +35,7 @@ async function main() {
   const side = COLORS.find((color) => color === flag('side'));
   if (moves === undefined || !side) {
     console.error(
-      'Usage: yarn setups --from "<moves>" --side white|black [--band 1400] [--engines 4] [--setup-moves 10] [--our-moves 3] [--plies 24] [--top 30] [--out report.md]',
+      'Usage: yarn setups --from "<moves>" --side white|black [--band 1400] [--engines 4] [--setup-moves 10] [--our-moves 3] [--plies 24] [--line-floor 0.02] [--top 30] [--out report.md]',
     );
     process.exit(1);
   }
@@ -44,7 +44,9 @@ async function main() {
     setupMoves: Number(flag('setup-moves') ?? LIMITS.setupMoves),
     ourMoves: Number(flag('our-moves') ?? LIMITS.ourMoves),
     maxPlies: Number(flag('plies') ?? LIMITS.maxPlies),
+    lineFloor: Number(flag('line-floor') ?? LIMITS.lineFloor),
   };
+  const top = Number(flag('top') ?? 30);
   const start = Chess.default();
   const line = parseMoves(moves, start);
   const host = await positionHost({ from: 'lichess', band }, Number(flag('engines') ?? 1));
@@ -55,11 +57,15 @@ async function main() {
       (ask) => {
         const found = findSetups(input);
         found.requests.forEach(ask);
+        // Each round's set-ups so far, complete ones only, so a long run can be read before it ends.
+        const out = flag('out');
+        if (out && found.requests.length)
+          writeFileSync(`${out}.partial`, setupReport(start, line, side, band, limits, found, top));
         return found;
       },
       (round, missing) => console.error(`round ${round}: ${missing} answers to get`),
     );
-    const report = setupReport(start, line, side, band, limits, result, Number(flag('top') ?? 30));
+    const report = setupReport(start, line, side, band, limits, result, top);
     const out = flag('out');
     if (out) writeFileSync(out, report);
     else console.log(report);
@@ -73,7 +79,7 @@ function setupReport(
   line: readonly Uci[],
   side: Color,
   band: number,
-  limits: { setupMoves: number; ourMoves: number; maxPlies: number },
+  limits: { setupMoves: number; ourMoves: number; maxPlies: number; lineFloor: number },
   { setups, board }: SetupResult,
   top: number,
 ): string {
@@ -89,7 +95,7 @@ function setupReport(
   return [
     `# Set-ups for ${side} after ${numbered(line, []) || 'the start'}`,
     '',
-    `lichess ${band} band. Board ${board === undefined ? '?' : points(board)} points. Routes up to ${limits.maxPlies} plies; up to ${limits.setupMoves} of our moves past the entering move, Stockfish's top ${limits.ourMoves} as our candidates (at ${points(LIMITS.gambitFloor)} or more against best defence), lines rarer than ${percent(LIMITS.lineFloor)} count as open. ${setups.length} set-ups with a payoff over ${points(LIMITS.minPayoff)} points.`,
+    `lichess ${band} band. Board ${board === undefined ? '?' : points(board)} points. Routes up to ${limits.maxPlies} plies; up to ${limits.setupMoves} of our moves past the entering move, Stockfish's top ${limits.ourMoves} as our candidates (at ${points(LIMITS.gambitFloor)} or more against best defence), lines rarer than ${percent(limits.lineFloor)} count as open. ${setups.length} set-ups with a payoff over ${points(LIMITS.minPayoff)} points.`,
     '',
     "Route: from the board, ending with our entering move. Set up: the chance the opponent's moves lead there. Trapped: the share of lines ending above the baseline (the higher of the board's score and the score before our entering move). Gain: payoff ÷ trapped, in points. Payoff: points over the baseline. Score: set up × payoff, in thousandths. Before: our best-play score before the entering move. Entering: what our entering move gives away beside the best. Likely mistakes: replies 5%+ that lose 10+ points.",
     '',

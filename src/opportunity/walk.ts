@@ -33,6 +33,8 @@ export type MoveCounts = Readonly<Record<Uci, number>>;
 export interface Replies {
   readonly shares: Readonly<Record<Uci, number>>;
   readonly thin: boolean;
+  /** The games that reach the position, where the source counts them (lichess); a move's share of them bounds the games after it. */
+  readonly games?: number;
 }
 
 /** A position the finder asks about: the line from the start that reaches it, and its key. */
@@ -180,6 +182,7 @@ export function repliesFrom(
         .map(([uci, games]) => [uci, moveShare(games, listed, total) ?? 0]),
     ),
     thin: (total ?? listed) < minGames,
+    games: total ?? listed,
   };
 }
 
