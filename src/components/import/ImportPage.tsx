@@ -10,8 +10,7 @@ import { Page } from '@/components/Page';
 import { PieceGlyph } from '@/components/PieceGlyph';
 import { Tip } from '@/components/Tip';
 import { type Color, colorName, opposite } from '@/game/replay';
-import { sideMood } from '@/game/origin';
-import type { Mood } from '@/game/ending';
+import { type Mood, sideMood } from '@/game/ending';
 import { dayLabel, gameFromPgn, type ImportedGame, type Speed } from '@/import/game';
 import { reviewHref } from '@/review/address';
 import { pieceColors } from '@/theme/pieceColors';
@@ -156,13 +155,13 @@ function GameRow({
         <View
           style={[
             styles.badge,
-            { backgroundColor: mood ? SCORES[mood].tone(color) : color.tones.neutral.subtle },
+            { backgroundColor: mood ? BADGES[mood].tone(color) : color.tones.neutral.subtle },
           ]}
-          aria-label={mood ? SCORES[mood].name : 'Unfinished'}
+          aria-label={mood ? BADGES[mood].name : 'Unfinished'}
           role="img"
         >
           <Text role="body" style={styles.badgeText}>
-            {mood ? SCORES[mood].score : '*'}
+            {mood ? BADGES[mood].text : '*'}
           </Text>
         </View>
         <View style={styles.middle}>
@@ -218,15 +217,13 @@ const NOT_STANDARD = 'The review needs standard chess from the start position.';
 
 type SemanticColor = ReturnType<typeof useTheme>['theme']['semantic']['color'];
 
-/** How each ending looks on the row's badge: its score, its name for screen readers, and its tone. */
-const SCORES: Record<
-  Mood,
-  { score: string; name: string; tone: (color: SemanticColor) => string }
-> = {
-  won: { score: '1', name: 'Won', tone: (color) => color.tones.accent.subtle },
-  drawn: { score: '½', name: 'Drew', tone: (color) => color.surfaceRaised },
-  lost: { score: '0', name: 'Lost', tone: (color) => color.tones.neutral.subtle },
-};
+/** How each ending looks on the row's badge: its text, its name for screen readers, and its tone. */
+const BADGES: Record<Mood, { text: string; name: string; tone: (color: SemanticColor) => string }> =
+  {
+    won: { text: '1', name: 'Won', tone: (color) => color.tones.accent.subtle },
+    drawn: { text: '½', name: 'Drew', tone: (color) => color.surfaceRaised },
+    lost: { text: '0', name: 'Lost', tone: (color) => color.tones.neutral.subtle },
+  };
 
 const SPEED_ICON: Record<Speed, ComponentProps<typeof Ionicons>['name']> = {
   bullet: 'rocket-outline',

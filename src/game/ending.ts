@@ -4,6 +4,7 @@
  * web view (Board.tsx), which imports only the types, so it bundles none of the
  * rules `gameEnding` reads the position with.
  */
+import type { PgnResult } from '@/game/origin';
 import type { Color, SquareName } from 'chessops/types';
 import { makeSquare } from 'chessops/util';
 
@@ -54,6 +55,12 @@ export function gameEnding(
     // A game ends only on a move.
     landed: move!.to,
   };
+}
+
+/** How a game that ended went for `side`, for a game played elsewhere, whose board may not show it (`PgnResult`). */
+export function sideMood(result: PgnResult, side: Color): Mood {
+  if (result === '1/2-1/2') return 'drawn';
+  return result === (side === 'white' ? '1-0' : '0-1') ? 'won' : 'lost';
 }
 
 const DRAWS: Record<DrawReason, string> = {

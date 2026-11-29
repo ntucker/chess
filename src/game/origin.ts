@@ -1,4 +1,3 @@
-import type { Mood } from '@/game/ending';
 import type { Color } from '@/game/replay';
 import { onDomain } from '@/lesson/lesson';
 
@@ -11,12 +10,6 @@ export type PgnResult = '1-0' | '0-1' | '1/2-1/2';
 /** `text` as a PGN result, if it is one ("*", an unfinished game's, isn't). */
 export const pgnResult = (text?: string): PgnResult | undefined =>
   text === '1-0' || text === '0-1' || text === '1/2-1/2' ? text : undefined;
-
-/** How a game that ended went for `side`, in the words of a game's ending (`Mood`). */
-export function sideMood(result: PgnResult, side: Color): Mood {
-  if (result === '1/2-1/2') return 'drawn';
-  return result === (side === 'white' ? '1-0' : '0-1') ? 'won' : 'lost';
-}
 
 /** The sites whose game pages the review links to. */
 export type GameSite = 'lichess' | 'chess.com';

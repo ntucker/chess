@@ -3,8 +3,8 @@
  * the verdict on the learner's game, over how it went. Pure, like the rest
  * of `src/review/`.
  */
-import { resultVerdict } from '@/game/ending';
-import { type PgnResult, sideMood } from '@/game/origin';
+import { resultVerdict, sideMood } from '@/game/ending';
+import type { PgnResult } from '@/game/origin';
 import { analyze, type Color, type Ply } from '@/game/replay';
 import { plural } from '@/words';
 
