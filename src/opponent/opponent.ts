@@ -65,7 +65,7 @@ export const OPPONENT_PRESETS: readonly Opponent[] = OPPONENTS.filter(
  * a" 1500), a landmark's name if it is one, one sentence on how it plays,
  * and its rating: Maia's is the one it was trained on; Patricia's is the one
  * it's held to and Stockfish's is measured, both estimated (`estimated`) on
- * the same scale.
+ * the same scale. `ratedName` when its step's name already says its rating.
  */
 export function describeOpponent(opponent: Opponent) {
   const preset = PRESETS[opponent];
@@ -77,6 +77,7 @@ export function describeOpponent(opponent: Opponent) {
       preset,
       rating: opponent as number,
       estimated: false,
+      ratedName: true,
       style: `Maia plays the way people rated about ${opponent} do.`,
     };
   if (isPatricia(opponent)) {
@@ -88,10 +89,18 @@ export function describeOpponent(opponent: Opponent) {
       preset,
       rating,
       estimated: true,
+      ratedName: true,
       style: `Patricia attacks and sacrifices, giving away about as much as a ${rating} player does.`,
     };
   }
-  return { name: 'Stockfish', lead: 'Plays like', preset, estimated: true, ...STOCKFISH[opponent] };
+  return {
+    name: 'Stockfish',
+    lead: 'Plays like',
+    preset,
+    estimated: true,
+    ratedName: false,
+    ...STOCKFISH[opponent],
+  };
 }
 
 /**

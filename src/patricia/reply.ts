@@ -1,4 +1,10 @@
-import { type FinalAnalysis, forSide, type Evaluation } from '@/evaluation/evaluation';
+import {
+  type AnalysisLine,
+  type Evaluation,
+  evaluationLeader,
+  type FinalAnalysis,
+  forSide,
+} from '@/evaluation/evaluation';
 import { type Color } from '@/game/replay';
 
 /**
@@ -21,15 +27,19 @@ export const allowance = (rating: number) => Math.max(0, 120 - rating / 25) / 10
  * but drops what makes a reply depend on the game before it or the device.
  */
 export function patriciaReply(analysis: FinalAnalysis, side: Color, rating: number): string {
-  const moves = analysis.lines.filter((line) => line.uci);
-  if (!moves.length) throw new Error('Patricia found no move');
-  const best = pawnsFor(moves[0].evaluation, side);
+  const [best, ...rest] = analysis.lines.filter(hasMove);
+  if (!best) throw new Error('Patricia found no move');
   const most = allowance(rating);
-  // The best always qualifies, also when it mates (where the loss would be NaN).
-  const loses = (evaluation: Evaluation) => best - pawnsFor(evaluation, side);
-  return moves.findLast(({ evaluation }, rank) => !rank || loses(evaluation) <= most)!.uci!;
+  const loses = ({ evaluation }: AnalysisLine) =>
+    pawnsFor(best.evaluation, side) - pawnsFor(evaluation, side);
+  // Without the best in `rest`: when it mates, its own loss would be NaN.
+  return (rest.findLast((line) => loses(line) <= most) ?? best).uci;
 }
 
-/** `side`'s advantage in pawns, endless when it mates or is mated. */
-const pawnsFor = ({ mate, score, pawns }: Evaluation, side: Color) =>
-  forSide(mate === undefined ? pawns : score > 0.5 ? Infinity : -Infinity, side);
+const hasMove = (line: AnalysisLine): line is AnalysisLine & { readonly uci: string } => !!line.uci;
+
+/** `side`'s advantage in pawns, endless when either side mates. */
+function pawnsFor(evaluation: Evaluation, side: Color) {
+  if (evaluation.mate === undefined) return forSide(evaluation.pawns, side);
+  return evaluationLeader(evaluation) === side ? Infinity : -Infinity;
+}

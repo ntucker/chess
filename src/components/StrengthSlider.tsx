@@ -39,12 +39,11 @@ function ratingOf(opponent: Opponent) {
 
 /**
  * A step as a screen reader says it: "1500, Club", "Stockfish, about 3200,
- * Best move", "Patricia 2300, Expert" (whose name says its rating).
+ * Best move", "Patricia 2300, Expert" (whose name says its rating, `ratedName`).
  */
 function spoken(opponent: Opponent) {
-  const { level, rating, estimated, preset } = describeOpponent(opponent);
-  const unnamed = estimated && !level.includes(String(rating));
-  return [level, unnamed ? `about ${rating}` : undefined, preset]
+  const { level, rating, estimated, ratedName, preset } = describeOpponent(opponent);
+  return [level, estimated && !ratedName ? `about ${rating}` : undefined, preset]
     .filter((part) => part !== undefined)
     .join(', ');
 }

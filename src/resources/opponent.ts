@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 
 import type { Analysis } from '@/evaluation/evaluation';
 import type { GameOpponent } from '@/game/game';
+import { lastPosition } from '@/game/replay';
 import { isMaia, isPatricia, type Opponent, PATRICIA_RATINGS } from '@/opponent/opponent';
 import { patricia } from '@/patricia/engine';
 import { patriciaReply } from '@/patricia/reply';
@@ -44,7 +45,7 @@ export async function fetchOpponentMove(
   if (opponent === 'stockfish-full') return ctrl.fetchIfStale(getFullStockfishMove, line);
   if (isPatricia(opponent)) {
     const analysis = await ctrl.fetchIfStale(getPatriciaAnalysis, line);
-    return patriciaReply(analysis, line.length % 2 ? 'black' : 'white', PATRICIA_RATINGS[opponent]);
+    return patriciaReply(analysis, lastPosition(line).turn, PATRICIA_RATINGS[opponent]);
   }
   if (opponent !== 'stockfish') return ctrl.fetchIfStale(getMaiaMove, opponent, line);
   return bestMove(await ctrl.fetchIfStale(getAnalysis, 'stockfish', line));
