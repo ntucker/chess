@@ -156,6 +156,8 @@ describe('forwardNeededLines', () => {
       'readyok',
       'info depth 10 multipv 1 score cp 30 nodes 4000 pv e2e4',
       'info depth 10 multipv 2 score cp 20 nodes 4000 pv d2d4',
+      // The last set below depth 10, in case the deeper ones were cut short.
+      'info depth 9 multipv 1 score cp 10 nodes 2000 pv e2e4',
       'bestmove e2e4 ponder e7e5',
     ]);
   });
@@ -181,6 +183,25 @@ describe('forwardNeededLines', () => {
       // The next search starts with nothing left over.
       'info depth 1 multipv 1 score cp 5 nodes 20 pv e7e5',
       'bestmove e7e5',
+    ]);
+  });
+
+  it('passes on the last sets below depth 10 when the deeper lines are only bounds', () => {
+    const passed: string[] = [];
+    const pass = forwardNeededLines((line) => passed.push(line));
+    // Patricia's end at 64,000 nodes after 1.e4 e5 2.d4 exd4 3.Nf3.
+    for (const line of [
+      'info multipv 1 depth 8 score cp -15 nodes 21000 pv f8b4',
+      'info multipv 1 depth 9 score cp -11 nodes 33604 pv f8b4',
+      'info multipv 1 depth 10 score cp -21 upperbound nodes 38790 pv f8b4',
+      'bestmove f8b4',
+    ])
+      pass(line);
+    expect(passed).toEqual([
+      'info multipv 1 depth 10 score cp -21 upperbound nodes 38790 pv f8b4',
+      'info multipv 1 depth 8 score cp -15 nodes 21000 pv f8b4',
+      'info multipv 1 depth 9 score cp -11 nodes 33604 pv f8b4',
+      'bestmove f8b4',
     ]);
   });
 });

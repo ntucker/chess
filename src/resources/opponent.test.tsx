@@ -93,7 +93,9 @@ describe('fetchOpponentMove', () => {
     const full = fetchOpponentMove(controller, 'patricia-full', ['e2e4']);
     await waitForSearch(sent, 'e2e4', 2);
     expect(sent.at(-1)).toBe('go nodes 500000');
-    engine.receive('info depth 12 multipv 1 score cp 30 nodes 420000 pv c7c5');
+    // Its deepest line only a bound, the shallower set forwarded at the end answers.
+    engine.receive('info depth 12 multipv 1 score cp 30 upperbound nodes 420000 pv c7c5');
+    engine.receive('info depth 11 multipv 1 score cp 25 nodes 300000 pv c7c5');
     engine.receive('bestmove c7c5');
     expect(await full).toBe('c7c5');
     engine.detach();
