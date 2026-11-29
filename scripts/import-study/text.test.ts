@@ -10,6 +10,7 @@ import {
   sideDoes,
   textVerdicts,
   withoutCitation,
+  withoutWinRates,
 } from './text';
 
 describe('letterCastling', () => {
@@ -34,9 +35,43 @@ describe('withoutCitation', () => {
     ).toBe('');
   });
 
+  it('keeps the sentences before a citation at the end', () => {
+    expect(
+      withoutCitation(
+        'Black must play ...c5 to hit d4. See https://lichess.org/study/abcd1234/efgh5678',
+      ),
+    ).toBe('Black must play ...c5 to hit d4.');
+  });
+
   it('keeps a comment about the game', () => {
     const text = 'Bxh4 is just not possible because of h5! The bishop is now trapped!';
     expect(withoutCitation(text)).toBe(text);
+  });
+});
+
+describe('withoutWinRates', () => {
+  it('drops the sentences that quote a win rate', () => {
+    expect(
+      withoutWinRates(
+        '86% winrate for Black.\nNo need to sacrifice the c6 knight for a pawn, you can play Ne7.',
+      ),
+    ).toBe('No need to sacrifice the c6 knight for a pawn, you can play Ne7.');
+    expect(
+      withoutWinRates('The most successful move! The winrates jump from 47 to 55%. We develop.'),
+    ).toBe('The most successful move! We develop.');
+    expect(withoutWinRates('49%.\nIf White plays Bc2, we play Qb6.')).toBe(
+      'If White plays Bc2, we play Qb6.',
+    );
+    expect(withoutWinRates('Black scores 54% here.')).toBe('');
+    expect(withoutWinRates('61 winrate for Black here.\nIf a3, play Bd7.')).toBe(
+      'If a3, play Bd7.',
+    );
+  });
+
+  it('keeps other numbers and blank lines', () => {
+    const text =
+      'Played in over 40% of all games, 3. Nc3 is the main line.\n\nBlack will 80% of the time mess up.';
+    expect(withoutWinRates(text)).toBe(text);
   });
 });
 

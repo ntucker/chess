@@ -111,13 +111,51 @@ export function sentenceEnds(text: string): number[] {
 }
 
 /**
- * A comment that only cites the study chapter it was copied from, ending in that chapter's link:
- * "Tarrasch Variation …, https://lichess.org/study/KHRUxEM1/Bj2dzMTU, 2022.07.11".
+ * The study chapter a comment was copied from, as its last words: "…, https://lichess.org/study/KHRUxEM1/Bj2dzMTU,
+ * 2022.07.11".
  */
 const CITATION = /https:\/\/lichess\.org\/study\/\w+\/\w+,?(?:\s+\d{4}\.\d\d\.\d\d)?$/;
 
-/** `text`, a study comment, or nothing when it only cites the chapter it was copied from. */
-export const withoutCitation = (text: string) => (CITATION.test(text) ? '' : text);
+/**
+ * `text`, a study comment, without the sentence that cites the chapter it was copied from: nothing
+ * when that is all it says ("Tarrasch Variation: - Theory B, …, https://lichess.org/study/…"), or the
+ * sentences before it ("Black must hit d4. See https://lichess.org/study/…").
+ */
+export function withoutCitation(text: string): string {
+  const citation = CITATION.exec(text);
+  if (!citation) return text;
+  const before = text.slice(0, citation.index);
+  return before.slice(0, sentenceEnds(before).at(-1) ?? 0).trim();
+}
+
+/**
+ * A sentence that quotes a win rate: "61% winrate for Black.", "61 winrate for Black.", "Black scores
+ * 54% here.", "The winrates jump from 47 to 55%.", or a bare "49%.". Studies give these without saying
+ * which games or ratings they count, so a note must not repeat them as fact.
+ */
+const WIN_RATE =
+  /\d\s?%.*\b(?:win\s?rates?|scor(?:e|es|ed|ing))\b|\b(?:win\s?rates?|scor(?:e|es|ed|ing))\b.*\d\s?%|\d\s+win\s?rates?\b|^\d+(?:\.\d+)?\s?%\W*$/i;
+
+/** `text`, a study comment, without its sentences that quote a win rate (`WIN_RATE`). */
+export function withoutWinRates(text: string): string {
+  return text
+    .split('\n')
+    .flatMap((line) => {
+      const starts = [0, ...sentenceEnds(line)];
+      const sentences = starts.map((start, i) => line.slice(start, starts[i + 1]).trim());
+      if (!sentences.some((sentence) => WIN_RATE.test(sentence))) return [line];
+      const kept = sentences.filter((sentence) => sentence && !WIN_RATE.test(sentence)).join(' ');
+      return kept ? [kept] : [];
+    })
+    .join('\n');
+}
+
+/**
+ * A study comment as the importer reads it, once, so every later reader sees the same text:
+ * castling in letters, without its chapter citation or the win rates it quotes.
+ */
+export const readComment = (text: string) =>
+  withoutWinRates(withoutCitation(letterCastling(text.trim())));
 
 /**
  * `text` as a note's sentence: its first sentence, cut to the word limit.
