@@ -1,4 +1,5 @@
 import { type Color, COLORS, replay } from '@/game/replay';
+import { gameLink, type Players } from '@/import/game';
 import type { Uci } from '@/lesson/lesson';
 import { lessonHref } from '@/lesson/openings';
 import type { LessonId } from '@/resources/lesson';
@@ -17,13 +18,30 @@ export interface ReviewAddress {
   readonly lesson?: string;
   /** The move the review opens at (`addressPly`); at the start without one. */
   readonly ply?: string;
+  /** Who played White and Black, for a game played elsewhere (`addressOrigin`). */
+  readonly white?: string;
+  readonly black?: string;
+  /** The game's page on lichess or chess.com, for a game played there. */
+  readonly from?: string;
+}
+
+/** Where a game played elsewhere came from: who played it, and its page there. */
+export interface GameOrigin {
+  readonly players?: Players;
+  readonly from?: string;
 }
 
 /**
  * The review of a game: its moves from the start, the learner's side, and
  * its lesson, if any; opened at `ply` past the start, as a shared link does.
+ * A game played elsewhere names its players and its page there (`GameOrigin`).
  */
-export const reviewHref = (moves: readonly Uci[], side: Color, lesson?: LessonId, ply?: number) =>
+export const reviewHref = (
+  moves: readonly Uci[],
+  side: Color,
+  lesson?: LessonId,
+  { ply, players, from }: { readonly ply?: number } & GameOrigin = {},
+) =>
   ({
     pathname: '/review',
     params: {
@@ -31,8 +49,17 @@ export const reviewHref = (moves: readonly Uci[], side: Color, lesson?: LessonId
       side,
       ...(lesson && { lesson }),
       ...(ply ? { ply: String(ply) } : {}),
+      ...(players?.white && { white: players.white }),
+      ...(players?.black && { black: players.black }),
+      ...(from && { from }),
     },
   }) as const;
+
+/** Who played the game an address names, and its page elsewhere, linked only on lichess or chess.com. */
+export const addressOrigin = ({ white, black, from }: ReviewAddress) => ({
+  players: { white: white || undefined, black: black || undefined },
+  link: gameLink(from),
+});
 
 /**
  * A link to the openings page at the position after the first `ply` of

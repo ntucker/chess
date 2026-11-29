@@ -1,6 +1,13 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { addressMoves, addressPly, playOnHref, positionHref, reviewHref } from './address';
+import {
+  addressMoves,
+  addressOrigin,
+  addressPly,
+  playOnHref,
+  positionHref,
+  reviewHref,
+} from './address';
 
 describe('reviewHref', () => {
   it('names the moves, the side and the lesson, which addressMoves reads back', () => {
@@ -60,9 +67,9 @@ describe('positionHref', () => {
   });
 
   it('opens a review at a move, as addressPly reads it back', () => {
-    const { params } = reviewHref(moves, 'white', undefined, 2);
+    const { params } = reviewHref(moves, 'white', undefined, { ply: 2 });
     expect(addressPly(params.ply)).toBe(2);
-    expect(reviewHref(moves, 'white', undefined, 0).params).not.toHaveProperty('ply');
+    expect(reviewHref(moves, 'white', undefined, { ply: 0 }).params).not.toHaveProperty('ply');
   });
 });
 
@@ -75,5 +82,23 @@ describe('addressPly', () => {
       undefined,
       undefined,
     ]);
+  });
+});
+
+describe('addressOrigin', () => {
+  it("reads back the players and page reviewHref wrote, linking only a game site's page", () => {
+    const players = { white: 'Lance5500', black: 'TryingHard87' };
+    const { params } = reviewHref(['d2d4'], 'black', undefined, {
+      players,
+      from: 'https://lichess.org/q7ZvsdUF',
+    });
+    expect(addressOrigin(params)).toEqual({
+      players,
+      link: { url: 'https://lichess.org/q7ZvsdUF', site: 'lichess' },
+    });
+    expect(addressOrigin({ from: 'https://example.com/x' })).toEqual({
+      players: { white: undefined, black: undefined },
+      link: undefined,
+    });
   });
 });

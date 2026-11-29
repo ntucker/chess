@@ -1,0 +1,69 @@
+// Renders Silk, which ships ES modules: the web project's transformIgnorePatterns
+// (package.json) lets @reactive through Babel for it.
+import { describe, expect, it, jest } from '@jest/globals';
+import { SilkProvider } from '@reactive/silk-native';
+import { act } from 'react';
+import { createRoot } from 'react-dom/client';
+
+import { reviewHref } from '@/review/address';
+import { themes } from '@/theme/theme';
+
+import { Importer } from './ImportPage';
+
+// Its font needs Expo's asset registry, which the web preset doesn't resolve.
+jest.mock('@expo/vector-icons/Ionicons', () => () => null);
+const mockPush = jest.fn();
+jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush }) }));
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+const PGN = `[White "Lance5500"]
+[Black "TryingHard87"]
+[Result "0-1"]
+[Site "https://lichess.org/q7ZvsdUF"]
+
+1. d4 d5 2. c4 c6 0-1`;
+
+function render(initial: string) {
+  const host = document.createElement('div');
+  const root = createRoot(host);
+  act(() =>
+    root.render(
+      <SilkProvider theme={themes.dark}>
+        <Importer initial={initial} />
+      </SilkProvider>,
+    ),
+  );
+  return { host, unmount: () => act(() => root.unmount()) };
+}
+
+const byLabel = (host: HTMLElement, label: string) =>
+  host.querySelector<HTMLElement>(`[aria-label="${label}"]`);
+
+describe('Importer', () => {
+  it('reads a pasted game into a row that opens its review, as the side its king picks', () => {
+    mockPush.mockClear();
+    const { host, unmount } = render(PGN);
+    expect(host.textContent).toContain('Lance5500 – TryingHard87');
+    expect(byLabel(host, 'Lost')).not.toBeNull();
+    act(() => byLabel(host, 'Review as Black')!.click());
+    expect(byLabel(host, 'Won')).not.toBeNull();
+    act(() => byLabel(host, 'Review Lance5500 – TryingHard87 as Black')!.click());
+    expect(mockPush).toHaveBeenCalledWith(
+      reviewHref(['d2d4', 'd7d5', 'c2c4', 'c7c6'], 'black', undefined, {
+        players: { white: 'Lance5500', black: 'TryingHard87' },
+        from: 'https://lichess.org/q7ZvsdUF',
+      }),
+    );
+    unmount();
+  });
+
+  it('shows no row for text that holds no game, and disables a variant', () => {
+    const empty = render('hello');
+    expect(empty.host.querySelector('[role="link"]')).toBeNull();
+    empty.unmount();
+    const variant = render('[Variant "Chess960"]\n\n1. e4 e5 *');
+    expect(variant.host.querySelector('[role="link"]')?.getAttribute('aria-disabled')).toBe('true');
+    variant.unmount();
+  });
+});

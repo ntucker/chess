@@ -1,5 +1,6 @@
 import { lostPercent } from '@/analysis/quality';
 import type { Color } from '@/game/replay';
+import type { Players } from '@/import/game';
 import type { LessonId } from '@/resources/lesson';
 import { playOnHref } from '@/review/address';
 import { compareMove } from '@/review/comparison';
@@ -14,15 +15,18 @@ export function ReviewCard({
   learner,
   review,
   lesson,
+  players,
 }: {
   readonly learner: Color;
   readonly review: ReviewView;
   /** The lesson the game was played in, if any: "Play on from here" opens its page. */
   readonly lesson?: LessonId;
+  /** Who played each side, for a game played elsewhere (`ReviewTally`). */
+  readonly players?: Players;
 }) {
   const { plies, ply, moves, analyses, pointed, moment, point } = review;
   const move = ply > 0 ? moves[ply - 1] : undefined;
-  if (!move) return <ReviewTally tally={review.tally} learner={learner} />;
+  if (!move) return <ReviewTally tally={review.tally} learner={learner} players={players} />;
   return (
     <MoveCard
       whose={move.mover === learner ? 'yours' : 'theirs'}

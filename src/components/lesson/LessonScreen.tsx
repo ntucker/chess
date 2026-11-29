@@ -161,6 +161,7 @@ function LessonScreen({ id, onPlayAs, ...input }: Omit<LessonScreenInput, 'picke
       header={{
         ...model.header,
         back,
+        importsGames: true,
         // Only a phone shows the button, so only there does the sheet open.
         narrowButton: {
           icon: 'settings-outline',

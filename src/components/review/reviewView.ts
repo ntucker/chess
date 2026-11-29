@@ -1,3 +1,5 @@
+import { type Color } from '@/game/replay';
+import type { Players } from '@/import/game';
 import type { Review } from '@/review/useReview';
 
 import type { GraphView } from './ReviewGraph';
@@ -34,3 +36,7 @@ export function reviewScoresheet({
     onGoto: goto,
   };
 }
+
+/** Who played `side`: its player's name for a game played elsewhere, else "You" for the learner and "Opponent". */
+export const playerName = (side: Color, learner: Color, players: Players = {}) =>
+  players[side] ?? (side === learner ? 'You' : 'Opponent');
