@@ -270,13 +270,17 @@ describe('guidance', () => {
     const engine = { best: 'g1f3', top: ['g1f3', 'c2c3', 'f1d3'], final: true };
     const refutation = 'g1f3';
 
-    it('marks it in every mode, with "Arrows" on or off, in place of the best', () => {
-      for (const mode of ['explore', 'practice'] as const) {
-        for (const showMoves of [true, false]) {
-          const marked = shown(beyond, mode, { showMoves }, { engine, refutation });
-          expect(marked.refutation).toBe('g1f3');
-          expect(marked.best).toBeUndefined();
-        }
+    it('marks it in place of the best, only in Explore with "Arrows" on', () => {
+      const marked = shown(beyond, 'explore', {}, { engine, refutation });
+      expect(marked.refutation).toBe('g1f3');
+      expect(marked.best).toBeUndefined();
+      expect(
+        shown(beyond, 'explore', { showMoves: false }, { engine, refutation }).refutation,
+      ).toBeUndefined();
+      for (const showMoves of [true, false]) {
+        expect(
+          shown(beyond, 'practice', { showMoves }, { engine, refutation }).refutation,
+        ).toBeUndefined();
       }
       // Its row stays listed beside the other top moves.
       expect(shown(beyond, 'explore', {}, { engine, refutation }).top).toHaveLength(3);

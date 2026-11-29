@@ -57,17 +57,16 @@
  *   the resting best-move mark the same way, until the piece is unselected.
  * - After a mistake or blunder of the learner's side, the reply that punishes
  *   it (`refutation` in src/analysis/quality.ts) is marked while nothing is
- *   previewed, pointed at, picked up or playing back, in every mode and with
- *   "Arrows" on or off, since it judges the move just played.
+ *   previewed, pointed at, picked up or playing back, in Explore with
+ *   "Arrows" on (`engineMarksShown`).
  *   Never on the learner's turn: there it would be their own next move,
  *   drawn in the color of what goes wrong. Where the best move or a candidate
  *   is the same move, the refutation's arrow is drawn instead of theirs. Its
  *   being a rare reply doesn't hide it: it still punishes.
  * - The label of the move just played (best, mistake...) is badged on its
- *   piece only in Explore with "Arrows" on, like Stockfish's best
- *   (`engineMarksShown`). It grades the move, and Practice keeps grades off
- *   the board: the scoresheet and review show them. The refutation above
- *   differs: it is the reply coming, not a grade.
+ *   piece only in Explore with "Arrows" on too. Like the refutation, it
+ *   judges the move, and Practice keeps judgments off the board: the
+ *   scoresheet and review show them.
  * - In Explore, each guide candidate carries Stockfish's verdict on it
  *   (`Guidance.verdicts`), the book move too, so the learner can tell a
  *   popular move from a good one. Practice keeps it hidden like every
@@ -199,7 +198,7 @@ export interface Guidance {
    * Explore away from the moves that pick the opening. Empty elsewhere.
    */
   readonly opportunities: ReadonlySet<Uci>;
-  /** The reply that punishes the move just played, where guidance marks it. */
+  /** The reply that punishes the move just played, where the board marks it: in Explore with "Arrows" on. */
   readonly refutation?: Uci;
   /** The label of the move just played, where the board badges it: in Explore with "Arrows" on. */
   readonly quality?: MoveQuality;
@@ -378,13 +377,15 @@ export function guidance(input: GuidanceInput): Guidance {
   });
   // The board at rest: nothing previewed, picked up, pointed at or playing back.
   const resting = !preview && !lifted && !playing && !pointedNote;
+  // What the analysis marks on the board: Stockfish's best move, the reply
+  // that punishes the move just played, and that move's label.
+  const engineMarksShown = explore && movesShown;
   // Only after a move of the learner's side: on their turn it would be their
   // own next move, drawn in the color of what goes wrong.
-  const refutation = resting && !view.learnerToMove ? input.refutation : undefined;
+  const refutation =
+    engineMarksShown && resting && !view.learnerToMove ? input.refutation : undefined;
   // Where the list judges its moves: Stockfish's verdicts, and the opportunities.
   const judged = explore && !picking;
-  // Stockfish's marks on the board: its best move, and the label of the move just played.
-  const engineMarksShown = explore && movesShown;
   const best =
     engineMarksShown && resting && engine?.best !== refutation ? engine?.best : undefined;
 
