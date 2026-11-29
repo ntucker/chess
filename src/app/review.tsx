@@ -13,9 +13,17 @@ const first = (value: Param) => (Array.isArray(value) ? value[0] : value);
  * a game played elsewhere adds `&white=…&black=…&from=…` (`ReviewAddress`).
  */
 export default function ReviewRoute() {
-  const params = useLocalSearchParams<Record<keyof ReviewAddress, Param>>();
-  const address = Object.fromEntries(
-    Object.entries(params).map(([name, value]) => [name, first(value)]),
-  ) as ReviewAddress;
-  return <ReviewPage {...address} />;
+  const { moves, side, lesson, ply, white, black, from } =
+    useLocalSearchParams<Record<keyof ReviewAddress, Param>>();
+  return (
+    <ReviewPage
+      moves={first(moves)}
+      side={first(side)}
+      lesson={first(lesson)}
+      ply={first(ply)}
+      white={first(white)}
+      black={first(black)}
+      from={first(from)}
+    />
+  );
 }

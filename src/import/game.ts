@@ -1,14 +1,12 @@
 import { Chess } from 'chessops/chess';
 import { parsePgn } from 'chessops/pgn';
 
+import { gameLink, type Players } from '@/game/origin';
 import { type Color, playMove, sanToUci } from '@/game/replay';
 import type { Uci } from '@/lesson/lesson';
 
-/** Who played each side, by colour, as far as the game says. */
-export type Players = Partial<Readonly<Record<Color, string>>>;
-
 /** How a game ended, as PGN writes it: White won, Black won, or a draw. */
-export type GameResult = '1-0' | '0-1' | '1/2-1/2';
+export type PgnResult = '1-0' | '0-1' | '1/2-1/2';
 
 /** A game's pace, as both sites sort games by it. */
 export type Speed = 'bullet' | 'blitz' | 'rapid' | 'classical' | 'daily';
@@ -18,7 +16,7 @@ export interface ImportedGame {
   /** The main line's moves from the start (UCI, castling as the app records it), up to the first illegal one. */
   readonly moves: readonly Uci[];
   readonly players: Players;
-  readonly result?: GameResult;
+  readonly result?: PgnResult;
   /** The opening's name, as the site that wrote the game named it. */
   readonly opening?: string;
   readonly speed?: Speed;
@@ -30,7 +28,11 @@ export interface ImportedGame {
   readonly standard: boolean;
 }
 
-/** The first game in `pgn`, or none when it holds no moves. */
+/**
+ * The first game in `pgn`, or none when it holds no game with moves. A
+ * variant or a game from a set-up position comes back with no moves, marked
+ * not `standard`.
+ */
 export function gameFromPgn(pgn: string): ImportedGame | undefined {
   const [game] = parsePgn(pgn);
   if (!game) return undefined;
@@ -50,7 +52,7 @@ export function gameFromPgn(pgn: string): ImportedGame | undefined {
     opening: tag('Opening') ?? openingFromUrl(tag('ECOUrl')),
     speed: speedOf(tag('TimeControl')),
     date: dateOf(tag('UTCDate') ?? tag('Date')),
-    from: gameLink(tag('Link') ?? tag('Site'))?.url,
+    from: (gameLink(tag('Link')) ?? gameLink(tag('Site')))?.url,
     standard,
   };
 }
@@ -94,22 +96,8 @@ function dateOf(date?: string) {
   return day ? `${day[1]}-${day[2]}-${day[3]}` : undefined;
 }
 
-/** The sites whose game pages the review links to. */
-export type GameSite = 'lichess' | 'chess.com';
-
-/** A game page's address on either site, over https; React Native's URL can't read a host. */
-const GAME_PAGE = /^https:\/\/(lichess\.org|(?:www\.)?chess\.com)\/\S+$/;
-
-/** `url` as a link to a game's page on lichess or chess.com; nothing for any other address. */
-export function gameLink(
-  url?: string,
-): { readonly url: string; readonly site: GameSite } | undefined {
-  const host = url?.match(GAME_PAGE)?.[1];
-  return url && host ? { url, site: host === 'lichess.org' ? 'lichess' : 'chess.com' } : undefined;
-}
-
 /** The learner's score in a game that ended: 1 for a win, ½ for a draw, 0 for a loss. */
-export function scoreOf(result: GameResult | undefined, side: Color) {
+export function scoreOf(result: PgnResult | undefined, side: Color) {
   if (!result) return undefined;
   if (result === '1/2-1/2') return '½';
   return (result === '1-0') === (side === 'white') ? '1' : '0';

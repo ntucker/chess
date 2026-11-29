@@ -6,7 +6,7 @@ import { StyleSheet, View } from 'react-native';
 import type { FinalAnalysis } from '@/evaluation/evaluation';
 import { Eyebrow } from '@/components/Eyebrow';
 import { ReviewPanel } from '@/components/review/ReviewPanel';
-import type { ReviewView } from '@/components/review/reviewView';
+import { type ReviewView, sideNames } from '@/components/review/reviewView';
 import { legalMoveCountAt, replay } from '@/game/replay';
 import type { Uci } from '@/lesson/lesson';
 import { reviewHref } from '@/review/address';
@@ -225,6 +225,7 @@ function StateCard({ title, sentence, searched, failed = [], ply, retried, accur
       </Stack>
       <Surface elevation="raised" radius="md" border="subtle" style={styles.panel}>
         <ReviewPanel
+          names={sideNames('black')}
           eyebrow="Review · Caro-Kann"
           learner="black"
           review={review}

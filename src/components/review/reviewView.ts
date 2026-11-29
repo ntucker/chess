@@ -1,5 +1,5 @@
 import { type Color } from '@/game/replay';
-import type { Players } from '@/import/game';
+import type { Players } from '@/game/origin';
 import type { Review } from '@/review/useReview';
 
 import type { GraphView } from './ReviewGraph';
@@ -37,6 +37,10 @@ export function reviewScoresheet({
   };
 }
 
-/** Who played `side`: its player's name for a game played elsewhere, else "You" for the learner and "Opponent". */
-export const playerName = (side: Color, learner: Color, players: Players = {}) =>
-  players[side] ?? (side === learner ? 'You' : 'Opponent');
+/** What the review calls each side: who played it, for a game played elsewhere; else "You" for the learner and "Opponent". */
+export type SideNames = Readonly<Record<Color, string>>;
+
+export function sideNames(learner: Color, players: Players = {}): SideNames {
+  const name = (side: Color) => players[side] ?? (side === learner ? 'You' : 'Opponent');
+  return { white: name('white'), black: name('black') };
+}

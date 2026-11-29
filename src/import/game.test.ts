@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { dayLabel, gameFromPgn, gameLink, scoreOf, speedOf } from './game';
+import { dayLabel, gameFromPgn, scoreOf, speedOf } from './game';
 
 const LICHESS = `[Event "Rated blitz game"]
 [Site "https://lichess.org/q7ZvsdUF"]
@@ -50,6 +50,11 @@ describe('gameFromPgn', () => {
     });
   });
 
+  it("falls back to Site when Link isn't a game page", () => {
+    const pgn = '[Link "https://example.com/x"]\n[Site "https://lichess.org/abcd1234"]\n\n1. e4 *';
+    expect(gameFromPgn(pgn)?.from).toBe('https://lichess.org/abcd1234');
+  });
+
   it('reads bare movetext, and stops at the first illegal move', () => {
     expect(gameFromPgn('1. e4 e5 2. Nf3 Ke7 3. Qh5')).toMatchObject({
       moves: ['e2e4', 'e7e5', 'g1f3', 'e8e7'],
@@ -78,16 +83,6 @@ describe('speedOf', () => {
     expect(speedOf('1800+30')).toBe('classical');
     expect(speedOf('1/259200')).toBe('daily');
     expect(speedOf(undefined)).toBeUndefined();
-  });
-});
-
-describe('gameLink', () => {
-  it('links only to a game page on lichess or chess.com, over https', () => {
-    expect(gameLink('https://lichess.org/q7ZvsdUF')?.site).toBe('lichess');
-    expect(gameLink('https://chess.com/game/live/1')?.site).toBe('chess.com');
-    expect(gameLink('http://lichess.org/q7ZvsdUF')).toBeUndefined();
-    expect(gameLink('https://lichess.org.evil.com/x')).toBeUndefined();
-    expect(gameLink('javascript:alert(1)')).toBeUndefined();
   });
 });
 

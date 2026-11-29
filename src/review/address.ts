@@ -1,5 +1,5 @@
 import { type Color, COLORS, replay } from '@/game/replay';
-import { gameLink, type Players } from '@/import/game';
+import { gameLink, type Players } from '@/game/origin';
 import type { Uci } from '@/lesson/lesson';
 import { lessonHref } from '@/lesson/openings';
 import type { LessonId } from '@/resources/lesson';

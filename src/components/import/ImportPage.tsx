@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Pressable, Stack, Text, Textarea, useTheme } from '@reactive/silk-native';
 import { useRouter } from 'expo-router';
-import { type ComponentProps, useState } from 'react';
+import { type ComponentProps, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { BrowserOnly } from '@/components/BrowserOnly';
@@ -12,6 +12,7 @@ import { Tip } from '@/components/Tip';
 import { type Color, colorName, opposite } from '@/game/replay';
 import { dayLabel, gameFromPgn, type ImportedGame, scoreOf, type Speed } from '@/import/game';
 import { reviewHref } from '@/review/address';
+import { pieceColors } from '@/theme/pieceColors';
 import { fonts } from '@/theme/theme';
 
 const WEB = process.env.EXPO_OS === 'web';
@@ -29,7 +30,7 @@ export function ImportPage({ q }: { readonly q?: string }) {
       maxWidth={IMPORT_MAX}
     >
       <BrowserOnly fallback={<ImportBox text="" onText={() => {}} />}>
-        <Importer initial={q ?? ''} />
+        <Importer key={q} initial={q ?? ''} />
       </BrowserOnly>
     </Page>
   );
@@ -38,11 +39,13 @@ export function ImportPage({ q }: { readonly q?: string }) {
 /** The box and the game it reads (exported for its test). */
 export function Importer({ initial }: { readonly initial: string }) {
   const [text, setText] = useState(initial);
-  const game = gameFromPgn(text);
+  // The side the review takes: it stays as picked from one game to the next.
+  const [side, setSide] = useState<Color>('white');
+  const game = useMemo(() => gameFromPgn(text), [text]);
   return (
     <Stack gap="4" style={styles.content}>
       <ImportBox text={text} onText={setText} />
-      {game ? <GameRow game={game} /> : null}
+      {game ? <GameRow game={game} side={side} onSide={setSide} /> : null}
     </Stack>
   );
 }
@@ -56,9 +59,16 @@ function ImportBox({
   readonly onText: (text: string) => void;
 }) {
   // Only a browser can read the clipboard from a button: a phone pastes from the box's own menu.
-  const paste =
-    WEB && !text && navigator.clipboard?.readText
-      ? () => navigator.clipboard.readText().then(onText, () => {})
+  // Only a browser can read the clipboard from a button: a phone pastes from the box's own menu.
+  const canPaste = WEB && Boolean(navigator.clipboard?.readText);
+  const action = text
+    ? ({ icon: 'close', label: 'Clear', onPress: () => onText('') } as const)
+    : canPaste
+      ? ({
+          icon: 'clipboard-outline',
+          label: 'Paste',
+          onPress: () => navigator.clipboard.readText().then(onText, () => {}),
+        } as const)
       : undefined;
   return (
     <View style={styles.box}>
@@ -73,25 +83,17 @@ function ImportBox({
         numberOfLines={text ? 4 : 1}
         style={styles.field}
       />
-      <View style={styles.boxButton}>
-        {text ? (
+      {action ? (
+        <View style={styles.boxButton}>
           <HeaderButton
-            icon="close"
+            icon={action.icon}
             iconSize={20}
             accessibilityRole="button"
-            accessibilityLabel="Clear"
-            onPress={() => onText('')}
+            accessibilityLabel={action.label}
+            onPress={action.onPress}
           />
-        ) : paste ? (
-          <HeaderButton
-            icon="clipboard-outline"
-            iconSize={20}
-            accessibilityRole="button"
-            accessibilityLabel="Paste"
-            onPress={paste}
-          />
-        ) : null}
-      </View>
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -101,11 +103,18 @@ function ImportBox({
  * and its length, its pace and its day. It opens the game's review as the
  * side it shows; the king at its end swaps the side.
  */
-function GameRow({ game }: { readonly game: ImportedGame }) {
+function GameRow({
+  game,
+  side,
+  onSide,
+}: {
+  readonly game: ImportedGame;
+  readonly side: Color;
+  readonly onSide: (side: Color) => void;
+}) {
   const { theme } = useTheme();
   const { color } = theme.semantic;
   const router = useRouter();
-  const [side, setSide] = useState<Color>('white');
   const other = opposite(side);
   const { white = 'White', black = 'Black' } = game.players;
   const playable = game.standard;
@@ -130,8 +139,11 @@ function GameRow({ game }: { readonly game: ImportedGame }) {
         ]}
       >
         <View
-          style={[styles.badge, { backgroundColor: SCORE_TONE[score ?? '½'](color) }]}
-          aria-label={score ? SCORE_NAME[score] : 'Unfinished'}
+          style={[
+            styles.badge,
+            { backgroundColor: score ? SCORES[score].tone(color) : color.tones.neutral.subtle },
+          ]}
+          aria-label={score ? SCORES[score].name : 'Unfinished'}
           role="img"
         >
           <Text role="body" style={styles.badgeText}>
@@ -143,7 +155,10 @@ function GameRow({ game }: { readonly game: ImportedGame }) {
             <View
               role="img"
               aria-label={`You play ${colorName(side)}`}
-              style={[styles.dot, { backgroundColor: DOT[side], borderColor: color.textSecondary }]}
+              style={[
+                styles.dot,
+                { backgroundColor: pieceColors[side], borderColor: color.textSecondary },
+              ]}
             />
             <Text role="body" numberOfLines={1} style={styles.players}>
               {white} – {black}
@@ -176,7 +191,7 @@ function GameRow({ game }: { readonly game: ImportedGame }) {
         accessibilityRole="button"
         accessibilityLabel={`Review as ${colorName(other)}`}
         disabled={!playable}
-        onPress={() => setSide(other)}
+        onPress={() => onSide(other)}
       />
     </View>
   );
@@ -189,15 +204,11 @@ const NOT_STANDARD = 'The review needs standard chess from the start position.';
 type Score = NonNullable<ReturnType<typeof scoreOf>>;
 type SemanticColor = ReturnType<typeof useTheme>['theme']['semantic']['color'];
 
-const SCORE_NAME: Record<Score, string> = { '1': 'Won', '½': 'Drew', '0': 'Lost' };
-const SCORE_TONE: Record<Score, (color: SemanticColor) => string> = {
-  '1': (color) => color.tones.accent.subtle,
-  '½': (color) => color.surfaceRaised,
-  '0': (color) => color.tones.neutral.subtle,
-};
-const DOT: Record<Color, string> = {
-  white: 'oklch(0.977 0.011 85)',
-  black: 'oklch(0.192 0.029 303)',
+/** Each score's name, for screen readers, and its badge's tone. */
+const SCORES: Record<Score, { name: string; tone: (color: SemanticColor) => string }> = {
+  '1': { name: 'Won', tone: (color) => color.tones.accent.subtle },
+  '½': { name: 'Drew', tone: (color) => color.surfaceRaised },
+  '0': { name: 'Lost', tone: (color) => color.tones.neutral.subtle },
 };
 
 const SPEED_ICON: Record<Speed, ComponentProps<typeof Ionicons>['name']> = {
@@ -214,7 +225,8 @@ const IMPORT_MAX = 640;
 const styles = StyleSheet.create({
   content: { paddingHorizontal: 16, paddingVertical: 12 },
   box: { flexDirection: 'row', alignItems: 'flex-start' },
-  field: { flex: 1, minHeight: 52, fontFamily: fonts.mono, fontSize: 13 },
+  // Leaves room for the button at its end, so no text runs under it.
+  field: { flex: 1, minHeight: 52, paddingRight: 44, fontFamily: fonts.mono, fontSize: 13 },
   boxButton: { position: 'absolute', right: 6, top: 8 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   disabled: { opacity: 0.45 },

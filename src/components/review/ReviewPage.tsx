@@ -15,11 +15,10 @@ import type { StillGame } from '@/components/StillBoard';
 import { usePages } from '@/components/usePages';
 import { NewVersionError } from '@/files/newVersion';
 import { type Color, colorName, dropMove, fenAfter, opposite } from '@/game/replay';
+import type { GameLinkTarget, Players } from '@/game/origin';
 import type { Uci } from '@/lesson/lesson';
 import { lessonHref, withOpenings } from '@/lesson/openings';
 import { getLesson, isLessonId, LessonIndexContext, type LessonId } from '@/resources/lesson';
-import { type GameLinkTarget } from '@/components/GameLink';
-import type { Players } from '@/import/game';
 import {
   addressMoves,
   addressOrigin,
@@ -34,7 +33,7 @@ import { AccuracyMark } from './Accuracy';
 import { PhoneReview } from './PhoneReview';
 import { ReviewActionBar } from './ReviewActions';
 import { ReviewPanel } from './ReviewPanel';
-import { playerName } from './reviewView';
+import { sideNames } from './reviewView';
 
 const TITLE = 'Review · Opening Night';
 /** Back to the game: history's previous page, or, opened fresh, the lesson the review came from. */
@@ -127,6 +126,7 @@ function ReviewScreen({
   const { place, eyebrow } = reviewNames(picked?.title);
   const share = reviewHref(moves, learner, lesson, { ply, players, from: link?.url });
   const other = opposite(learner);
+  const names = sideNames(learner, players);
   return (
     <Stage
       paged
@@ -144,7 +144,7 @@ function ReviewScreen({
             captures: review.captures,
           }}
           rival={{
-            name: playerName(other, learner, players),
+            name: names[other],
             detail: colorName(other),
             children: (
               <AccuracyMark
@@ -157,7 +157,7 @@ function ReviewScreen({
           // A phone's bar under the board has no room beside the stepper:
           // the summary's verdict carries the learner's accuracy there.
           player={{
-            name: playerName(learner, learner, players),
+            name: names[learner],
             children: phone ? null : (
               <AccuracyMark accuracy={review.accuracy[learner]} whose="Your" named />
             ),
@@ -202,7 +202,7 @@ function ReviewScreen({
             page={page}
             onPage={show}
             share={share}
-            players={players}
+            names={names}
             link={link}
           />
         ) : (
@@ -212,7 +212,7 @@ function ReviewScreen({
             review={review}
             lesson={lesson}
             share={share}
-            players={players}
+            names={names}
             link={link}
           />
         )

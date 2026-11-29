@@ -3,18 +3,18 @@ import { StyleSheet, View } from 'react-native';
 
 import { useLabelled, useSections } from '@/components/Eyebrow';
 import { Scoresheet, ScoresheetTitle } from '@/components/Scoresheet';
-import { GameLink, type GameLinkTarget } from '@/components/GameLink';
+import { GameLink } from '@/components/GameLink';
 import { ShareLink } from '@/components/ShareLink';
 import type { PageHref } from '@/files/basePath';
 import type { Color } from '@/game/replay';
-import type { Players } from '@/import/game';
+import type { GameLinkTarget } from '@/game/origin';
 import type { LessonId } from '@/resources/lesson';
 
 import { ReviewActions } from './ReviewActions';
 import { ReviewGraph } from './ReviewGraph';
 import { ReviewHeadline } from './ReviewHeadline';
 import { ReviewCard } from './ReviewCard';
-import { reviewScoresheet, type ReviewView } from './reviewView';
+import { reviewScoresheet, type ReviewView, type SideNames } from './reviewView';
 
 interface Props {
   /** What the headline's eyebrow names: "Review · Caro-Kann". */
@@ -26,8 +26,8 @@ interface Props {
   readonly lesson?: LessonId;
   /** The scoresheet's Share button: a link to the review at the move shown. */
   readonly share?: PageHref;
-  /** Who played each side, for a game played elsewhere (`ReviewTally`). */
-  readonly players?: Players;
+  /** What the review calls each side (`sideNames`). */
+  readonly names: SideNames;
   /** The game's own page, for a game played on lichess or chess.com: a button beside Share opens it. */
   readonly link?: GameLinkTarget;
 }
@@ -38,7 +38,7 @@ interface Props {
  * and the scoresheet. A phone lays the same blocks out in pages under the
  * board instead (`PhoneReview`).
  */
-export function ReviewPanel({ eyebrow, learner, review, lesson, share, players, link }: Props) {
+export function ReviewPanel({ eyebrow, learner, review, lesson, share, names, link }: Props) {
   const labelled = useLabelled();
   const sections = useSections();
   const { plies, moves, ply, goto } = review;
@@ -48,7 +48,7 @@ export function ReviewPanel({ eyebrow, learner, review, lesson, share, players, 
       <View style={styles.graph}>
         <ReviewGraph review={review} learner={learner} height={GRAPH_HEIGHT} />
       </View>
-      <ReviewCard learner={learner} review={review} lesson={lesson} players={players} />
+      <ReviewCard learner={learner} review={review} lesson={lesson} names={names} />
       <ReviewActions {...review} />
       <Separator />
       <Stack style={labelled}>

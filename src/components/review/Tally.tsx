@@ -9,13 +9,12 @@ import { qualityTip, TippedBadge } from '@/components/QualityBadge';
 import { Sheet } from '@/components/Sheet';
 import { type Color, opposite } from '@/game/replay';
 import { LABELS_BEST_FIRST, LISTED_WHEN_COUNTED, type Tally } from '@/review/review';
-import type { Players } from '@/import/game';
 import type { Review } from '@/review/useReview';
 import { NarrowOnly, useNarrowPart } from '@/theme/Narrow';
 import { qualityLooks } from '@/theme/moveQuality';
 import { fonts } from '@/theme/theme';
 
-import { playerName } from './reviewView';
+import type { SideNames } from './reviewView';
 
 /** How many labels a row of a narrow page's grid holds. */
 const COLUMNS = 3;
@@ -32,8 +31,8 @@ const listedLabels = (...sides: Tally[]) =>
 interface Props {
   readonly tally: Review['tally'];
   readonly learner: Color;
-  /** Who played each side, for a game played elsewhere: the table's headings name them. */
-  readonly players?: Players;
+  /** What the table's headings call each side (`sideNames`). */
+  readonly names: SideNames;
 }
 
 /**
@@ -42,10 +41,10 @@ interface Props {
  * "Both sides" button that opens the table in a sheet. Each badge's tooltip
  * gives its label's rule.
  */
-export function ReviewTally({ tally, learner, players }: Props) {
+export function ReviewTally({ tally, learner, names }: Props) {
   const part = useNarrowPart();
   const [open, setOpen] = useState(false);
-  const table = <TallyTable tally={tally} learner={learner} players={players} />;
+  const table = <TallyTable tally={tally} learner={learner} names={names} />;
   return (
     <>
       <View {...part('wide-only')}>{table}</View>
@@ -75,7 +74,7 @@ export function ReviewTally({ tally, learner, players }: Props) {
 }
 
 /** Both sides' counts, a row a label: the learner's column, then the opponent's. */
-function TallyTable({ tally, learner, players }: Props) {
+function TallyTable({ tally, learner, names }: Props) {
   const colors = [learner, opposite(learner)];
   const sides = colors.map((color) => tally[color]);
   return (
@@ -84,7 +83,7 @@ function TallyTable({ tally, learner, players }: Props) {
         <View style={styles.label} />
         {colors.map((color) => (
           <Eyebrow key={color} numberOfLines={1} style={styles.column}>
-            {playerName(color, learner, players)}
+            {names[color]}
           </Eyebrow>
         ))}
       </View>
