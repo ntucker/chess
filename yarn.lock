@@ -1079,9 +1079,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@data-client/react@npm:^0.19.0":
-  version: 0.19.0
-  resolution: "@data-client/react@npm:0.19.0"
+"@data-client/react@npm:^0.19.1":
+  version: 0.19.1
+  resolution: "@data-client/react@npm:0.19.1"
   dependencies:
     "@babel/runtime": "npm:^7.20.0 || ^8.0.0"
     "@data-client/core": "npm:^0.19.0"
@@ -1097,7 +1097,7 @@ __metadata:
       optional: true
   bin:
     data-client-skills: ./bin/data-client-skills.mjs
-  checksum: 10c0/233c466be9286d4ee77dd3764eff9e4362c50365d53017ea08739eecb8673eb74e43802fc6cab0b03d43cc27a9fe3a9f5c83f1d1350dddae09955f4905bd6bdc
+  checksum: 10c0/840a733b7f04af20be654f47b8e8c229b4954bdcb1658268e368b4cc78d1dbae59e2cc84b2c27c8ec5573801f93da18b0ec7a89a331b8b32c787f44373d0bd0f
   languageName: node
   linkType: hard
 
@@ -9574,7 +9574,7 @@ __metadata:
   dependencies:
     "@babel/core": "npm:^7.29.13"
     "@babel/preset-typescript": "npm:^7.29.7"
-    "@data-client/react": "npm:^0.19.0"
+    "@data-client/react": "npm:^0.19.1"
     "@data-client/rest": "npm:^0.19.0"
     "@expo-google-fonts/dm-mono": "npm:^0.4.2"
     "@expo-google-fonts/dm-serif-display": "npm:^0.4.2"
