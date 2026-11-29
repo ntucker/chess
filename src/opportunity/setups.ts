@@ -364,33 +364,51 @@ export function findSetups({ start, line, side, answers, limits: given }: SetupI
   setups.sort((a, b) => b.score - a.score || a.line.join(' ').localeCompare(b.line.join(' ')));
   return { setups, board, requests };
 
-  /** The replies at `node` over the share floor that are mistakes: screened with sketches, confirmed with full searches. */
+  /**
+   * The replies at `node` over the share floor that are mistakes: screened
+   * with sketches, confirmed with full searches. A search's own lines settle a
+   * reply they list, so only the replies they don't list need a search of
+   * their own; and one ranked below a listed mistake is a mistake too.
+   */
   function likelyMistakes(node: Node): SetupMistake[] | undefined {
     const replies = answers.replies(node);
     const before = sketch(node);
     if (!replies || replies.thin || !before) return undefined;
+    const mover = node.pos.turn;
     const found: SetupMistake[] = [];
     let pending = false;
     for (const [uci, share] of Object.entries(replies.shares)) {
       if (share < limits.shareFloor) continue;
       const next = legalChild(node, uci, 0);
       if (resultAt(next)) continue;
-      const after = sketch(next);
-      if (!after) {
-        pending = true;
-        continue;
-      }
-      const screened = moveLoss(before, after, uci, node.pos.turn);
-      if (!screened || screened.loss < MISTAKE_LOSS) continue;
+      const screened =
+        listedLoss(before, uci, mover) ?? lossAfter(before, sketch(next), uci, mover);
+      if (screened === undefined) pending = true;
+      if (screened === undefined || screened < MISTAKE_LOSS) continue;
       const fullBefore = full(node);
-      const fullAfter = full(next);
-      if (!fullBefore || !fullAfter) {
-        pending = true;
-        continue;
-      }
-      const cost = moveLoss(fullBefore, fullAfter, uci, node.pos.turn)?.loss ?? 0;
-      if (cost >= MISTAKE_LOSS) found.push({ uci, share, cost });
+      const cost =
+        fullBefore &&
+        (moveLoss(fullBefore, undefined, uci, mover)?.loss ??
+          lossAfter(fullBefore, full(next), uci, mover));
+      if (cost === undefined) pending = true;
+      else if (cost >= MISTAKE_LOSS) found.push({ uci, share, cost });
     }
     return pending ? undefined : found.sort((a, b) => b.share - a.share);
   }
 }
+
+/**
+ * What `uci` gives away by `before`'s lines alone, where they settle it: the
+ * line's own loss where they list it, else the last listed move's loss when
+ * that is already a mistake, since Stockfish ranks an unlisted move lower.
+ */
+function listedLoss(before: Analysis, uci: Uci, mover: Color): number | undefined {
+  const listed = moveLoss(before, undefined, uci, mover);
+  if (listed) return listed.loss;
+  const last = before.lines.at(-1)?.uci;
+  const lowest = last && moveLoss(before, undefined, last, mover);
+  return lowest && lowest.loss >= MISTAKE_LOSS ? lowest.loss : undefined;
+}
+
+const lossAfter = (before: Analysis, after: Analysis | undefined, uci: Uci, mover: Color) =>
+  after && moveLoss(before, after, uci, mover)?.loss;
