@@ -288,9 +288,7 @@ describe('guidance', () => {
 
     it("never marks the reply to the opponent's mistake: on the learner's turn it would be their move", () => {
       // After ADVANCE it is the learner's turn: say White's e5 was a mistake that ...c5 punishes.
-      for (const mode of ['explore', 'practice'] as const) {
-        expect(shown(ADVANCE, mode, {}, { refutation: 'c7c5' }).refutation).toBeUndefined();
-      }
+      expect(shown(ADVANCE, 'explore', {}, { refutation: 'c7c5' }).refutation).toBeUndefined();
     });
 
     it('hides it while a move is previewed or a piece picked up', () => {

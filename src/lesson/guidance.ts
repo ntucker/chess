@@ -27,10 +27,12 @@
  *   Where the moves pick the opening (`picking`: the start, and the moves
  *   lessons share), nobody replies, so their candidates and previews show
  *   in every mode.
- * - "Arrows" off keeps the candidates' arrows and Stockfish's
- *   best off the resting board in Explore, so the next moves show only once
- *   the learner points at a row or drags a piece; the list still shows them.
- *   The board draws the ideas of the move just played in their place.
+ * - "Arrows" off keeps the candidates' arrows and the analysis's marks
+ *   (`engineMarksShown`: Stockfish's best, the reply that punishes the move
+ *   just played, and that move's label) off the resting board in Explore, so
+ *   the next moves show only once the learner points at a row or drags a
+ *   piece; the list still shows them. The board draws the ideas of the move
+ *   just played in their place.
  *   Practice ignores it (`movesSwitchApplies`) and draws the arrows of the
  *   few choices it lists (the opening's pick, the opponent's reply with auto
  *   play off).
@@ -179,7 +181,7 @@ export interface Guidance {
    */
   readonly pointed?: BoardNote;
   /**
-   * Stockfish's best move to mark, with "Arrows" on, while nothing
+   * Stockfish's best move to mark, in Explore with "Arrows" on, while nothing
    * is previewed, pointed at or playing back, when `tagsBest` says so.
    * Past the guide's moves it is the first of `top`: both come from one analysis.
    */
@@ -198,7 +200,10 @@ export interface Guidance {
    * Explore away from the moves that pick the opening. Empty elsewhere.
    */
   readonly opportunities: ReadonlySet<Uci>;
-  /** The reply that punishes the move just played, where the board marks it: in Explore with "Arrows" on. */
+  /**
+   * The reply that punishes the move just played, where the board marks it:
+   * in Explore with "Arrows" on.
+   */
   readonly refutation?: Uci;
   /** The label of the move just played, where the board badges it: in Explore with "Arrows" on. */
   readonly quality?: MoveQuality;
@@ -384,10 +389,10 @@ export function guidance(input: GuidanceInput): Guidance {
   // own next move, drawn in the color of what goes wrong.
   const refutation =
     engineMarksShown && resting && !view.learnerToMove ? input.refutation : undefined;
-  // Where the list judges its moves: Stockfish's verdicts, and the opportunities.
-  const judged = explore && !picking;
   const best =
     engineMarksShown && resting && engine?.best !== refutation ? engine?.best : undefined;
+  // Where the list judges its moves: Stockfish's verdicts, and the opportunities.
+  const judged = explore && !picking;
 
   const acts = cueActs(view, mode, picking);
   const opportunity =
