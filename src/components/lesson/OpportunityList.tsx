@@ -12,7 +12,7 @@ import {
   useTheme,
 } from '@reactive/silk-native';
 import { useDeferredValue, useMemo } from 'react';
-import { ScrollView, StyleSheet, View, type ViewStyle } from 'react-native';
+import { StyleSheet, View, type ViewStyle } from 'react-native';
 
 import { finePercent } from '@/analysis/quality';
 import { Eyebrow, useLabelled } from '@/components/Eyebrow';
@@ -30,7 +30,7 @@ import { bySource, cueOf, type SavedFind } from '@/opportunity/saved';
 import type { FinderRun } from '@/opportunity/useFinder';
 import type { ReplySource } from '@/opportunity/walk';
 import type { Mark, MarkedPositions } from '@/progress/progress';
-import { type Density, VERTICAL_PAN } from '@/theme/Narrow';
+import { type Density, FadingScroll } from '@/theme/Narrow';
 import { fonts } from '@/theme/theme';
 import { touchTarget } from '@/theme/touch';
 
@@ -167,14 +167,10 @@ export function OpportunityList({
       ) : (
         <Surface elevation="sunken" border="subtle" radius="md" style={STATIC.card}>
           {/* Capped, so a long list scrolls in its card and leaves the scoresheet in view. */}
-          <ScrollView
-            style={[STATIC.scroll, VERTICAL_PAN]}
-            contentContainerStyle={STATIC.cardRows}
-            nestedScrollEnabled
-          >
+          <FadingScroll style={STATIC.scroll} contentStyle={STATIC.cardRows}>
             {list}
             {found}
-          </ScrollView>
+          </FadingScroll>
         </Surface>
       )}
     </Stack>
@@ -605,7 +601,8 @@ const STATIC = StyleSheet.create({
   card: { overflow: 'hidden' },
   // About six rows.
   scroll: { maxHeight: 320 },
-  cardRows: { paddingVertical: 4 },
+  // The foot's padding is the fade's (`FadingScroll`).
+  cardRows: { paddingTop: 4 },
   mark: { width: MARK_SIZE, height: MARK_SIZE },
   title: { flexGrow: 1, flexShrink: 1, gap: 1 },
   mono: { fontFamily: fonts.mono },
