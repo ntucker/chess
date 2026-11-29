@@ -36,7 +36,7 @@ export interface ReviewScreen {
 
 export type ReviewAction =
   /** Starts the review afresh if `game` is another game than the one reviewed. */
-  | { readonly type: 'review'; readonly game: string }
+  | { readonly type: 'review'; readonly game: string; readonly ply?: number }
   /** Shows `plies[ply]`, or the end it's past: the arrow keys step past either end. */
   | { readonly type: 'goto'; readonly ply: number }
   /** Points at the row of `uci`, or at none. */
@@ -72,7 +72,7 @@ export const startReview = (game: string, ply = 0): ReviewScreen => ({
 export function reviewReducer(state: ReviewScreen, action: ReviewAction): ReviewScreen {
   switch (action.type) {
     case 'review':
-      return action.game === state.game ? state : startReview(action.game);
+      return action.game === state.game ? state : startReview(action.game, action.ply);
     case 'goto': {
       // The game's words are the learner's side, then one per move.
       const moves = state.game.split(' ').filter(Boolean).length - 1;

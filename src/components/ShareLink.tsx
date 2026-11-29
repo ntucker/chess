@@ -27,8 +27,9 @@ export function ShareLink({ href }: { readonly href?: PageHref }) {
   }, [copied]);
   const share = () => {
     if (!url) return;
-    if (WEB) void navigator.clipboard.writeText(url).then(() => setCopied(url));
-    else void Share.share({ message: url });
+    // Outside a secure page the browser has no clipboard; a refused copy shows no tick.
+    if (WEB) navigator.clipboard?.writeText(url).then(() => setCopied(url), ignore);
+    else Share.share({ message: url }).catch(ignore);
   };
   const done = url !== undefined && copied === url;
   const tip = shareTip(url !== undefined, done);
@@ -45,8 +46,10 @@ export function ShareLink({ href }: { readonly href?: PageHref }) {
   );
 }
 
-function shareTip(started: boolean, copied: boolean) {
-  if (!started) return 'Sharing opens after the first move.';
+const ignore = () => {};
+
+function shareTip(sharable: boolean, copied: boolean) {
+  if (!sharable) return 'Sharing opens after the first move.';
   if (copied) return 'Link copied';
   return WEB ? 'Copy a link to this position' : 'Share a link to this position';
 }

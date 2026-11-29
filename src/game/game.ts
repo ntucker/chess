@@ -59,7 +59,8 @@ export const startGame = (moves: readonly string[], ply = moves.length): GameSta
   ply: clampPly(ply, moves),
 });
 
-const clampPly = (ply: number, moves: readonly string[]) =>
+/** `ply` within `moves`: from the start to after the last. */
+export const clampPly = (ply: number, moves: readonly string[]) =>
   Math.max(0, Math.min(ply, moves.length));
 
 export const initialGame = startGame([]);

@@ -1,4 +1,4 @@
-import { type Color, replay } from '@/game/replay';
+import { type Color, COLORS, replay } from '@/game/replay';
 import type { Uci } from '@/lesson/lesson';
 import { lessonHref } from '@/lesson/openings';
 import type { LessonId } from '@/resources/lesson';
@@ -47,6 +47,10 @@ export function positionHref(moves: readonly Uci[], ply: number, side: Color, le
     ? ({ pathname: lessonHref(lesson), params: at } as const)
     : ({ pathname: '/', params: { ...at, side } } as const);
 }
+
+/** The side an address names (`?side=`), which counts only with moves. */
+export const addressSide = ({ moves, side }: Pick<ReviewAddress, 'moves' | 'side'>) =>
+  moves === undefined ? undefined : COLORS.find((color) => color === side);
 
 /** The ply an address names (`?ply=2`), if it names a whole number; the moves it shows at clamp it. */
 export function addressPly(ply?: string): number | undefined {

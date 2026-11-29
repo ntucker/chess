@@ -4,7 +4,6 @@ import { type Dispatch, use, useDeferredValue, useEffect, useReducer, useState }
 import { AT_ONCE } from '@/components/navigation';
 import { type GameAction, gameReducer, type GameState, startGame } from '@/game/game';
 import type { GameStore } from '@/game/useGame';
-import type { VariationId } from '@/lesson/lesson';
 import {
   lessonHref,
   type LessonIndex,
@@ -13,25 +12,15 @@ import {
   startsWith,
   variationLine,
 } from '@/lesson/openings';
-import { addressMoves, addressPly } from '@/review/address';
+import { addressMoves, addressPly, addressSide } from '@/review/address';
 import { LessonIndexContext, type LessonId } from '@/resources/lesson';
 import { useSettings, useSettingsDispatch } from '@/settings/SettingsProvider';
-import { type Color, COLORS } from '@/game/replay';
+import type { Color } from '@/game/replay';
 
-/**
- * An address: `/` or a lesson, and a variation of it or moves to start from
- * (`?moves=`), maybe shown at an earlier move (`?ply=`) and at `/` from a
- * side (`?side=`): a shared position (`positionHref`). Every part but the
- * lesson is as the URL has it.
- */
-export interface Address {
-  readonly address?: LessonId;
-  readonly variation?: VariationId;
-  /** The moves as the URL has them (`addressMoves`). */
-  readonly moves?: string;
-  readonly ply?: string;
-  readonly side?: string;
-}
+import type { OpeningsParams } from './useOpeningsAddress';
+
+/** An address (`OpeningsParams`) with its lesson checked: `/` or a lesson. */
+export type Address = Omit<OpeningsParams, 'id'> & { readonly address?: LessonId };
 const sameAddress = (a: Address, b: Address) =>
   a.address === b.address &&
   a.variation === b.variation &&
@@ -59,10 +48,8 @@ function opensAt(index: LessonIndex<LessonId>, { address, variation, moves }: Ad
 }
 
 /** The side an address plays from: its lesson's, or at `/` the one it names alongside moves. */
-function sideOf(index: LessonIndex<LessonId>, { address, moves, side }: Address) {
-  if (address !== undefined) return index[address].side;
-  return moves ? COLORS.find((color) => color === side) : undefined;
-}
+const sideOf = (index: LessonIndex<LessonId>, at: Address) =>
+  at.address === undefined ? addressSide(at) : index[at.address].side;
 
 /**
  * An address the page sent to follow the game: the lesson it picked, added
@@ -167,12 +154,14 @@ export function useOpeningsGame(at: Address, entry: string | undefined) {
       const visit = entry === undefined ? undefined : left[entry];
       // A later push can reuse a key that Back left (keys follow the stack).
       const resumed = visit && sameAddress(visit.at, at) ? visit : undefined;
-      dispatch({ type: 'newGame', ...(resumed?.game ?? startOf(index, at)) });
+      const { moves: startMoves, ply } = resumed?.game ?? startOf(index, at);
+      dispatch({ type: 'newGame', moves: startMoves, ply });
       // The side the game was played from: at `/`, maybe not the setting's.
       if (resumed) setAddressSide(resumed.side);
     } else {
       // A link to the page already open, such as an Android deep link.
-      dispatch({ type: 'newGame', ...startOf(index, at) });
+      const { moves: startMoves, ply } = startOf(index, at);
+      dispatch({ type: 'newGame', moves: startMoves, ply });
     }
     setSynced({ entry, at, sent });
   } else {
