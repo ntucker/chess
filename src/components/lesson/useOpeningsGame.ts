@@ -117,8 +117,8 @@ export function useOpeningsGame(at: Address, entry: string | undefined) {
   const settingsDispatch = useSettingsDispatch();
   // The side this page plays: the last lesson address's, or a resumed game's,
   // at once, which the setting saves only after this render; otherwise the setting's.
-  const [addressSide, setAddressSide] = useState(sideOf(index, at));
-  const side = addressSide ?? settings.side;
+  const [pageSide, setPageSide] = useState(sideOf(index, at));
+  const side = pageSide ?? settings.side;
   const [game, dispatch] = useReducer(gameReducer, undefined, () => startOf(index, at));
   const restart = ({ moves: started, ply }: GameState) =>
     dispatch({ type: 'newGame', moves: started, ply });
@@ -133,7 +133,7 @@ export function useOpeningsGame(at: Address, entry: string | undefined) {
     // A lesson's address, or a shared position's at `/`, sets the side.
     const named = sideOf(index, at);
     if (named !== undefined && (address !== synced.at.address || at.side !== synced.at.side)) {
-      setAddressSide(named);
+      setPageSide(named);
     }
     // One of the page's own sends arriving, maybe after the game has moved on.
     const arrivedAt = synced.sent.findIndex((sent) => sameAddress(sent, at));
@@ -157,7 +157,7 @@ export function useOpeningsGame(at: Address, entry: string | undefined) {
       const resumed = visit && sameAddress(visit.at, at) ? visit : undefined;
       restart(resumed?.game ?? startOf(index, at));
       // The side the game was played from: at `/`, maybe not the setting's.
-      if (resumed) setAddressSide(resumed.side);
+      if (resumed) setPageSide(resumed.side);
     } else {
       // A link to the page already open, such as an Android deep link.
       restart(startOf(index, at));
@@ -171,9 +171,8 @@ export function useOpeningsGame(at: Address, entry: string | undefined) {
   // Saves the side whenever an address or a resumed game sets it, not on
   // each address: a lesson of the same side leaves the setting as it is.
   useEffect(() => {
-    if (addressSide !== undefined)
-      settingsDispatch({ type: 'chosen', choice: { side: addressSide } });
-  }, [addressSide, settingsDispatch]);
+    if (pageSide !== undefined) settingsDispatch({ type: 'chosen', choice: { side: pageSide } });
+  }, [pageSide, settingsDispatch]);
   // The address is outside React, so the page's sends go out in an effect.
   const sending = synced.sent.at(-1);
   useEffect(() => {
@@ -213,8 +212,8 @@ export function useOpeningsGame(at: Address, entry: string | undefined) {
     /** The learner plays as `next` from now on: its start, unless that is the side already. */
     playAs: (next: Color) => {
       if (next === side) return;
-      // The setting holds it now; `addressSide` holds an address's side until saved.
-      setAddressSide(undefined);
+      // The setting holds it now; `pageSide` holds an address's side until saved.
+      setPageSide(undefined);
       settingsDispatch({ type: 'chosen', choice: { side: next } });
       dispatch({ type: 'newGame', moves: [] });
     },

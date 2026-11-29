@@ -62,6 +62,7 @@ describe('positionHref', () => {
   it('opens a review at a move, as addressPly reads it back', () => {
     const { params } = reviewHref(moves, 'white', undefined, 2);
     expect(addressPly(params.ply)).toBe(2);
+    expect(reviewHref(moves, 'white', undefined, 0).params).not.toHaveProperty('ply');
   });
 });
 

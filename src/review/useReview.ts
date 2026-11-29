@@ -66,15 +66,15 @@ export function useReview({ moves, learner, lesson, opensAt, active }: ReviewOf)
   const state = use(StateContext);
   useNeedsStockfish(active);
   const game = reviewedGame(learner, moves);
-  const opening = clampPly(opensAt ?? 0, moves);
+  const startPly = clampPly(opensAt ?? 0, moves);
   const [stored, dispatch] = useReducer(reviewReducer, game, (first) =>
-    startReview(first, opening),
+    startReview(first, startPly),
   );
   // Another game on the same page starts its review afresh. React renders
   // again at once with the new state, but this pass runs on, so it reads
   // the fresh review too rather than a ply the new game may not have.
-  if (stored.game !== game) dispatch({ type: 'review', game, ply: opening });
-  const screen = stored.game === game ? stored : startReview(game, opening);
+  if (stored.game !== game) dispatch({ type: 'review', game, ply: startPly });
+  const screen = stored.game === game ? stored : startReview(game, startPly);
   const { ply, dwelt } = screen;
   useEffect(() => {
     const timer = setTimeout(() => dispatch({ type: 'dwell', ply }), DWELL_MS);
