@@ -42,7 +42,7 @@ import type { Cue } from '@/opportunity/cue';
 import { type SavedFind, savedFind, withSavedFinds } from '@/opportunity/saved';
 import { useFinder } from '@/opportunity/useFinder';
 import type { ReplySource } from '@/opportunity/walk';
-import { describeOpponent, isStockfish, type Opponent } from '@/opponent/opponent';
+import { describeOpponent, isMaia, type Opponent } from '@/opponent/opponent';
 import { getAccounts } from '@/resources/accounts';
 import { getLesson, LessonIndexContext, type LessonId } from '@/resources/lesson';
 import { getSavedFinds, saveFind, unsaveFind } from '@/resources/savedFinds';
@@ -495,9 +495,9 @@ function useLessonFinder(
   const signedIn = !!useDLE(getAccounts).data?.lichess;
   const source = useMemo((): ReplySource => {
     if (!signedIn) {
-      return { from: 'maia', rating: isStockfish(opponent) ? MAIA_RATINGS.at(-1)! : opponent };
+      return { from: 'maia', rating: isMaia(opponent) ? opponent : MAIA_RATINGS.at(-1)! };
     }
-    const band = ratingBandIndex(RATING_BANDS, isStockfish(opponent) ? Infinity : opponent);
+    const band = ratingBandIndex(RATING_BANDS, describeOpponent(opponent).rating);
     return { from: 'lichess', band: RATING_BANDS[band] };
   }, [signedIn, opponent]);
   const ask = useMemo(

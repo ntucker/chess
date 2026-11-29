@@ -4,7 +4,7 @@ import { assetUrl } from '@/files/assetUrl';
 import { fetchOk } from '@/files/fetchOk';
 import { type Needs, NewVersionError } from '@/files/newVersion';
 
-import { type Connection, liteStockfish, type Stockfish } from './engine';
+import { type Connection, liteStockfish, type UciEngine } from './engine';
 import { LOADER, WASM } from './files';
 import { useRestarts } from './restarts';
 import { type EngineFiles, startStockfishWorker, type StockfishWorker } from './worker';
@@ -15,21 +15,21 @@ import { type EngineFiles, startStockfishWorker, type StockfishWorker } from './
  * stops answering or can't start. Unmounting it stops the worker.
  */
 export function StockfishHost() {
-  useWorkerHost(liteStockfish, loadLite);
+  useWorkerHost(liteStockfish, (signal) => loadBundled(LOADER, WASM, signal));
   return null;
 }
 
 /**
- * Runs a Stockfish build in a Web Worker while the calling component is
+ * Runs an engine build in a Web Worker while the calling component is
  * mounted, from the files `load` fetches, and connects it to `engine`. A
  * worker that crashes, stops answering, or whose files can't be loaded is
  * replaced after a pause (`useRestarts`), which loads the files again. When
  * `load` rejects with a NewVersionError, trying again can't help: the engine
- * stays off, and fails what's asked of it (`Stockfish.unavailable`) with
+ * stays off, and fails what's asked of it (`UciEngine.unavailable`) with
  * `needs`, where a reload can't help either.
  */
 export function useWorkerHost(
-  engine: Stockfish,
+  engine: UciEngine,
   load: (signal: AbortSignal) => Promise<EngineFiles>,
   needs?: Needs,
 ) {
@@ -69,11 +69,15 @@ export function useWorkerHost(
   }, [running, supervisor, engine, needs]);
 }
 
-/** Stockfish lite's files, which ship with the app. */
-async function loadLite(signal: AbortSignal): Promise<EngineFiles> {
-  const [loader, wasm] = await Promise.all([
-    fetchOk(assetUrl(LOADER), { signal }).then((file) => file.text()),
-    fetchOk(assetUrl(WASM), { signal }).then((file) => file.blob()),
+/** The files of an engine that ships with the app: its `loader` and `wasm` assets. */
+export async function loadBundled(
+  loader: number,
+  wasm: number,
+  signal: AbortSignal,
+): Promise<EngineFiles> {
+  const [source, binary] = await Promise.all([
+    fetchOk(assetUrl(loader), { signal }).then((file) => file.text()),
+    fetchOk(assetUrl(wasm), { signal }).then((file) => file.blob()),
   ]);
-  return { loader, wasm };
+  return { loader: source, wasm: binary };
 }

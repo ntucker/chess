@@ -5,7 +5,7 @@ import { OPPONENTS } from '@/opponent/opponent';
 import { DEFAULT_SETTINGS, parseSettings, settingsReducer } from './settings';
 
 describe('settings', () => {
-  it('ranks the opponents from Maia 1100 up to full Stockfish', () => {
+  it('ranks the opponents from Maia 1100 through Patricia up to full Stockfish', () => {
     expect(OPPONENTS).toEqual([
       1100,
       1200,
@@ -16,6 +16,8 @@ describe('settings', () => {
       1700,
       1800,
       1900,
+      'patricia-2300',
+      'patricia-2700',
       'stockfish',
       'stockfish-full',
     ]);

@@ -5,6 +5,7 @@ import { createRoot, type Root } from 'test-renderer';
 
 import { maiaMove } from '@/maia/engine';
 import type { Opponent } from '@/opponent/opponent';
+import { patricia } from '@/patricia/engine';
 import { fullStockfish, liteStockfish } from '@/stockfish/engine';
 import { NO_RESTARTS } from '@/stockfish/testing';
 
@@ -72,6 +73,29 @@ describe('fetchOpponentMove', () => {
     expect(lite.some((command) => command.startsWith('position'))).toBe(false);
     engine.detach();
     liteEngine.detach();
+  });
+
+  it("picks each Patricia step's move from one search of Patricia's five best", async () => {
+    const controller = newController();
+    const sent: string[] = [];
+    const engine = patricia.attach((command) => sent.push(command), NO_RESTARTS);
+    engine.receive('uciok');
+    expect(sent).toContain('setoption name MultiPV value 5');
+
+    const expert = fetchOpponentMove(controller, 'patricia-2300', ['e2e4']);
+    await waitForSearch(sent, 'e2e4');
+    // Black to move: its scores are the other way round.
+    engine.receive('info depth 12 multipv 1 score cp 30 nodes 900 pv c7c5');
+    engine.receive('info depth 12 multipv 2 score cp 20 nodes 900 pv e7e5');
+    engine.receive('info depth 12 multipv 3 score cp 5 nodes 900 pv e7e6');
+    engine.receive('info depth 12 multipv 4 score cp -10 nodes 900 pv g8f6');
+    engine.receive('info depth 12 multipv 5 score cp -40 nodes 900 pv b7b6');
+    engine.receive('bestmove c7c5');
+    // 2300 gives away up to 0.28 pawns: Nf6 (0.4 worse) is out; 2700 up to 0.12: e6 is out.
+    expect(await expert).toBe('e7e6');
+    expect(await fetchOpponentMove(controller, 'patricia-2700', ['e2e4'])).toBe('e7e5');
+    expect(sent.filter((command) => command.startsWith('position'))).toHaveLength(1);
+    engine.detach();
   });
 });
 

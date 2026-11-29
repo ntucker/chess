@@ -3,29 +3,53 @@ import { FULL_STOCKFISH_MB } from '@/stockfish/fullFiles';
 
 /**
  * Who the learner plays against, as one ladder of difficulty: Maia at a
- * rating, 1100 to 1900, playing the way people of that rating do, then
- * Stockfish above them all, playing the move it judges best: lite, which
- * ships with the app, and full Stockfish, its large network, which
- * downloads once when first picked (src/stockfish/full.ts).
+ * rating, 1100 to 1900, playing the way people of that rating do; then
+ * Patricia (src/patricia), an aggressive engine, held to a rating above
+ * Maia's; then Stockfish above them all, playing the move it judges best:
+ * lite, which ships with the app, and full Stockfish, its large network,
+ * which downloads once when first picked (src/stockfish/full.ts).
  */
-export type Opponent = MaiaRating | StockfishOpponent;
+export type Opponent = MaiaRating | PatriciaOpponent | StockfishOpponent;
+
+/** Patricia's steps, easiest first, each named for the rating it plays at (`PATRICIA_RATINGS`). */
+const PATRICIA_OPPONENTS = ['patricia-2300', 'patricia-2700'] as const;
+export type PatriciaOpponent = (typeof PATRICIA_OPPONENTS)[number];
 
 /** The Stockfish steps at the top of the ladder, easiest first. */
 const STOCKFISH_OPPONENTS = ['stockfish', 'stockfish-full'] as const;
 type StockfishOpponent = (typeof STOCKFISH_OPPONENTS)[number];
 
 /** Every opponent, easiest first. */
-export const OPPONENTS: readonly Opponent[] = [...MAIA_RATINGS, ...STOCKFISH_OPPONENTS];
+export const OPPONENTS: readonly Opponent[] = [
+  ...MAIA_RATINGS,
+  ...PATRICIA_OPPONENTS,
+  ...STOCKFISH_OPPONENTS,
+];
 
-/** Whether `opponent` is Stockfish, which plays its best move rather than a rating's. */
-export const isStockfish = (opponent: Opponent): opponent is StockfishOpponent =>
-  (STOCKFISH_OPPONENTS as readonly Opponent[]).includes(opponent);
+/** Whether `opponent` is Maia, whose step is the rating of the players it learned from. */
+export const isMaia = (opponent: Opponent): opponent is MaiaRating => typeof opponent === 'number';
+
+/** Whether `opponent` is one of Patricia's steps. */
+export const isPatricia = (opponent: Opponent): opponent is PatriciaOpponent =>
+  (PATRICIA_OPPONENTS as readonly Opponent[]).includes(opponent);
+
+/**
+ * The rating each Patricia step plays at, which sets how much it may give
+ * away a move (src/patricia/reply.ts). Between Maia's top step and
+ * Stockfish's estimate, about evenly apart.
+ */
+export const PATRICIA_RATINGS: Record<PatriciaOpponent, number> = {
+  'patricia-2300': 2300,
+  'patricia-2700': 2700,
+};
 
 /** The landmarks on the ladder, named for who plays there. */
 const PRESETS: Partial<Record<Opponent, string>> = {
   1100: 'Beginner',
   1500: 'Club',
   1900: 'Advanced',
+  'patricia-2300': 'Expert',
+  'patricia-2700': 'Master',
   stockfish: 'Best move',
   'stockfish-full': 'Full strength',
 };
@@ -36,15 +60,16 @@ export const OPPONENT_PRESETS: readonly Opponent[] = OPPONENTS.filter(
 );
 
 /**
- * How `opponent` is shown: its name, its step on the difficulty ladder, the
- * words that lead up to that step on its name plate ("Plays like a" 1500),
- * a landmark's name if it is one, one sentence on how it plays, and its
- * rating: Maia's is the one it was trained on; Stockfish's is estimated
- * (`estimated`), on the same scale.
+ * How `opponent` is shown: its engine's name, its step on the difficulty
+ * ladder, the words that lead up to that step on its name plate ("Plays like
+ * a" 1500), a landmark's name if it is one, one sentence on how it plays,
+ * and its rating: Maia's is the one it was trained on; Patricia's is the one
+ * it's held to and Stockfish's is measured, both estimated (`estimated`) on
+ * the same scale.
  */
 export function describeOpponent(opponent: Opponent) {
   const preset = PRESETS[opponent];
-  if (!isStockfish(opponent))
+  if (isMaia(opponent))
     return {
       name: 'Maia',
       level: String(opponent),
@@ -54,6 +79,18 @@ export function describeOpponent(opponent: Opponent) {
       estimated: false,
       style: `Maia plays the way people rated about ${opponent} do.`,
     };
+  if (isPatricia(opponent)) {
+    const rating = PATRICIA_RATINGS[opponent];
+    return {
+      name: 'Patricia',
+      level: `Patricia ${rating}`,
+      lead: 'Plays like',
+      preset,
+      rating,
+      estimated: true,
+      style: `Patricia attacks and sacrifices, giving away about as much as a ${rating} player does.`,
+    };
+  }
   return { name: 'Stockfish', lead: 'Plays like', preset, estimated: true, ...STOCKFISH[opponent] };
 }
 

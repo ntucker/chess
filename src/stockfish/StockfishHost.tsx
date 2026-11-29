@@ -5,7 +5,7 @@ import { type Needs, NewVersionError } from '@/files/newVersion';
 import { readAsset } from '@/files/readAsset';
 import type { ReportDownload } from '@/resources/download';
 
-import { type Connection, liteStockfish, type Stockfish, type Supervisor } from './engine';
+import { type Connection, liteStockfish, type UciEngine, type Supervisor } from './engine';
 import EngineView, { type EngineViewRef } from './EngineView';
 import { LOADER, WASM } from './files';
 import { useRestarts } from './restarts';
@@ -27,28 +27,33 @@ export function StockfishHost() {
 type StartEngine = (view: EngineViewRef, signal: AbortSignal) => Promise<void> | void;
 
 /**
- * Lite's files are read each time rather than kept, so choosing Maia frees
- * them too.
+ * Starts an engine that ships with the app, from its `loader` and `wasm`
+ * assets. They're read each time rather than kept, so choosing an opponent
+ * that doesn't need the engine frees them too.
  */
-async function startLite(view: EngineViewRef, signal: AbortSignal) {
-  const [loader, wasm] = await Promise.all([
-    readAsset(LOADER).then((file) => file.text()),
-    readAsset(WASM).then((file) => file.base64()),
-  ]);
-  if (!signal.aborted) view.start(loader, wasm);
-}
+export const startBundled =
+  (loader: number, wasm: number): StartEngine =>
+  async (view, signal) => {
+    const [source, binary] = await Promise.all([
+      readAsset(loader).then((file) => file.text()),
+      readAsset(wasm).then((file) => file.base64()),
+    ]);
+    if (!signal.aborted) view.start(source, binary);
+  };
+
+const startLite = startBundled(LOADER, WASM);
 
 interface HostProps {
-  readonly engine: Stockfish;
+  readonly engine: UciEngine;
   readonly start: StartEngine;
   /** How a download the web view does itself goes (EngineView's `startFull`). */
   readonly onDownload?: ReportDownload;
-  /** What the app needs when the engine's files are another build's (`Stockfish.unavailable`). */
+  /** What the app needs when the engine's files are another build's (`UciEngine.unavailable`). */
   readonly needs?: Needs;
 }
 
 /**
- * Runs a Stockfish build in a hidden web view while mounted, connected to
+ * Runs an engine build in a hidden web view while mounted, connected to
  * `engine`, replacing a web view whose engine fails (`useRestarts`).
  */
 export function HiddenHost(props: HostProps) {

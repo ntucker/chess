@@ -35,7 +35,7 @@ import {
   type Request,
   type Spot,
 } from '@/opportunity/walk';
-import { APP_SEARCH, type Stockfish } from '@/stockfish/engine';
+import { APP_SEARCH, type UciEngine } from '@/stockfish/engine';
 
 import { answersFile } from './jsonLines';
 import { nodeMaiaShares } from './maia';
@@ -53,7 +53,7 @@ interface SketchRow extends Pick<Analysis, 'lines' | 'depth'> {
 }
 
 /** The first whole depth of at least `SKETCH_DEPTH` on `watch`'s engine, or the final analysis if the search ends sooner. */
-const sketch = (watch: Stockfish['watch'], line: readonly Uci[]) =>
+const sketch = (watch: UciEngine['watch'], line: readonly Uci[]) =>
   new Promise<Analysis>((resolve, reject) => {
     let stop: (() => void) | undefined;
     let done = false;

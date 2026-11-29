@@ -9,7 +9,7 @@ import type { SquareName } from 'chessops/types';
 import type { BookLabel, BookLabels } from '@/analysis/quality';
 import { type AnalysisLine, type MoveChange, moveChange } from '@/evaluation/evaluation';
 import { parsePositionKey, playLine, playMove, positionKey } from '@/game/replay';
-import { isStockfish, type Opponent } from '@/opponent/opponent';
+import { describeOpponent, isMaia, type Opponent } from '@/opponent/opponent';
 
 import {
   type Lesson,
@@ -185,15 +185,12 @@ export function bookMoves(lesson: Lesson, line: readonly Uci[]): BookLabels {
 
 /**
  * Which popularity band "most common" reads for `opponent`: the highest band
- * at or below its rating (1500 reads 1400), and the top band for Stockfish.
+ * at or below its rating (1500 reads 1400; an engine's estimate reads the top band).
  * Undefined when the lesson has no counts.
  */
 export function opponentBand(lesson: Lesson, opponent: Opponent): number | undefined {
   if (!lesson.popularity) return undefined;
-  return ratingBandIndex(
-    lesson.popularity.ratingBands,
-    isStockfish(opponent) ? Infinity : opponent,
-  );
+  return ratingBandIndex(lesson.popularity.ratingBands, describeOpponent(opponent).rating);
 }
 
 /** `words` read as a list: "blitz, rapid and classical". */
@@ -210,16 +207,16 @@ export function shareSource(lesson: Lesson, opponent: Opponent): string | undefi
   if (!lesson.popularity || !players) return undefined;
   const { speeds } = lesson.popularity;
   const games = speeds.length ? ` in ${listed(speeds)} games` : '';
-  const why = isStockfish(opponent)
-    ? 'the strongest band, since Stockfish plays above it'
-    : `the band for your opponent's ${opponent}`;
+  const why = isMaia(opponent)
+    ? `the band for your opponent's ${opponent}`
+    : `the strongest band, since ${describeOpponent(opponent).name} plays above it`;
   return `Percentages: how often ${players} play each move${games}. That's ${why}.`;
 }
 
 /**
  * The players `opponentBand` counts, in words: "Lichess players rated
  * 1400–1599" (1500's band), or "rated 1800 and up" for the top band
- * (Stockfish's). Undefined when the lesson has no counts.
+ * (Patricia's and Stockfish's). Undefined when the lesson has no counts.
  */
 export function bandPlayers(lesson: Lesson, opponent: Opponent): string | undefined {
   const band = opponentBand(lesson, opponent);

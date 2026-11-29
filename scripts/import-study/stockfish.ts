@@ -8,9 +8,9 @@
 import { type AnalysisLine, type Evaluation, settledAnalysis } from '@/evaluation/evaluation';
 import {
   type Connection,
-  createStockfish,
+  createUciEngine,
   type SearchBudget,
-  type Stockfish,
+  type UciEngine,
 } from '@/stockfish/engine';
 import { type NodeEngine, sendTo, startNodeEngine } from '@/stockfish/node';
 
@@ -47,11 +47,11 @@ export async function nodeStockfish(
   /** Rewrites the answers file with only the positions this run evaluated. */
   saveUsed: () => void;
   stop: () => void;
-  /** Watches a position on this engine (`Stockfish.watch`), for a search the answers file doesn't keep. */
-  watch: Stockfish['watch'];
+  /** Watches a position on this engine (`UciEngine.watch`), for a search the answers file doesn't keep. */
+  watch: UciEngine['watch'];
 }> {
   // Its own queue, not the app's `liteStockfish`, so two of these can search side by side.
-  const stockfish = createStockfish(search);
+  const stockfish = createUciEngine('Stockfish', search);
   let engine: NodeEngine | undefined;
   let connection: Connection | undefined;
   let restarts = 0;

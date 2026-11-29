@@ -1,0 +1,75 @@
+diff --git a/engine/src/nnue.h b/engine/src/nnue.h
+index 1ef42c1..0260f2c 100644
+--- a/engine/src/nnue.h
++++ b/engine/src/nnue.h
+@@ -197,9 +197,21 @@ struct alignas(64) NNUE_Params {
+   int16_t output_bias;
+ };
+ 
++#ifdef __EMSCRIPTEN__
++alignas(64) static const unsigned char g_nnueData[] = {
++#embed "../nets/fingolfin.nnue"
++};
++alignas(64) static const unsigned char g_nnue2Data[] = {
++#embed "../nets/finarfin.nnue"
++};
++alignas(64) static const unsigned char g_nnue3Data[] = {
++#embed "../nets/feanor.nnue"
++};
++#else
+ INCBIN(nnue, "nets/fingolfin.nnue");
+ INCBIN(nnue2, "nets/finarfin.nnue");
+ INCBIN(nnue3, "nets/feanor.nnue");
++#endif
+ 
+ [[nodiscard]] NNUE_INLINE const NNUE_Params &get_nnue(size_t index) noexcept {
+   PATRICIA_NNUE_ASSERT(index < NUM_NETS);
+diff --git a/engine/src/uci.h b/engine/src/uci.h
+index 471c5ee..07c3214 100644
+--- a/engine/src/uci.h
++++ b/engine/src/uci.h
+@@ -8,10 +8,35 @@ constexpr std::array<int, 20> skill_levels = {
+     500,  800,  1000, 1200, 1300, 1400, 1500, 1600, 1700, 1800,
+     1900, 2000, 2100, 2200, 2300, 2400, 2500, 2650, 2800, 3000};
+ 
++#ifdef __EMSCRIPTEN__
++#include <emscripten.h>
++// Waits for the next command the page posts to the worker (patricia.pre.js).
++EM_ASYNC_JS(char *, next_command, (), {
++  const line = await Module.nextCommand();
++  return stringToNewUTF8(line);
++});
++bool read_command(std::string &input) {
++  char *line = next_command();
++  input = line;
++  free(line);
++  return true;
++}
++#else
++bool read_command(std::string &input) { return bool(getline(std::cin, input)); }
++#endif
++
+ void run_thread(Position &position, ThreadInfo &thread_info, std::thread &s) {
+ 
+   // This wrapper function allows the user to call the "stop" command to stop
+   // the search immediately.
++#ifdef __EMSCRIPTEN__
++  // One thread: the search runs to its limit before the next command is read.
++  if (thread_info.is_human)
++    search_human(position, thread_info);
++  else
++    search_position(position, thread_info, TT);
++  return;
++#endif
+   if (thread_info.is_human) {
+     s = std::thread(search_human, std::ref(position), std::ref(thread_info));
+   }
+@@ -173,7 +198,7 @@ void uci(ThreadInfo &thread_info, Position &position) {
+ 
+   std::thread s;
+ 
+-  while (getline(std::cin, input)) {
++  while (read_command(input)) {
+ 
+     std::istringstream input_stream(input);
+ 

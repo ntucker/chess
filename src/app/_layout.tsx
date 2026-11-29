@@ -15,6 +15,7 @@ import { LichessTokens } from '@/resources/lichessTokens';
 import { ProgressSync } from '@/resources/progress';
 import { SavedFindsSync } from '@/resources/savedFinds';
 import { SettingsProvider } from '@/settings/SettingsProvider';
+import { PatriciaHost } from '@/patricia/PatriciaHost';
 import { StockfishWhileNeeded } from '@/stockfish/demand';
 import { FullStockfishHost } from '@/stockfish/FullStockfishHost';
 import { StockfishHost } from '@/stockfish/StockfishHost';
@@ -42,7 +43,11 @@ export default function RootLayout() {
       <DataProvider managers={managers}>
         <SettingsProvider>
           <AppTheme>
-            <StockfishWhileNeeded host={<StockfishHost />} fullHost={<FullStockfishHost />}>
+            <StockfishWhileNeeded
+              host={<StockfishHost />}
+              fullHost={<FullStockfishHost />}
+              patriciaHost={<PatriciaHost />}
+            >
               {/* Every screen ships in the app's first file (app.json turns off
                   Expo Router's asyncRoutes): a screen whose file loads on its
                   first visit opens empty for a moment, even in a transition,

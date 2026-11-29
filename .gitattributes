@@ -1,2 +1,3 @@
 assets/lessons/caro-kann.json linguist-generated=true
 scripts/import-study/answers/*.jsonl linguist-generated=true
+scripts/patricia/browser.patch -text
