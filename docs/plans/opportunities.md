@@ -117,6 +117,93 @@ plan doesn't depend on those links.
 - Code says `opportunity`, `trap` and `mistake`, never `slip` (`practice.ts` uses that for a
   learner's non-book move).
 
+## Definition (Nathaniel, 2026-11-29)
+
+Measured examples are on the [definition page](https://claude.ai/artifact/KwG2x7kSJstDNRimtFhNnY).
+Piece M builds it and rewrites Rules to match; until then it overrides Rules, including Decisions'
+"must still be a good move", the old score and "clearly better", and Shape's `gain`, `gainIfKnown`
+and found rate.
+
+**Chances.** Only the opponent's moves carry chances, so no number reads how often our side plays
+a move (the learner can learn to play anything). The opponent plays each move its rating band plays
+5% or more; rarer moves, and positions with fewer than `MIN_GAMES` games in the band, count as the
+opponent's best play.
+
+**Our moves.** We choose our route, so every route of ours counts as certain, and our moves need
+not be the best: a worse move can pay if it leads the opponent into mistakes (the Stafford's
+3...Nc6, the London's 6.Qa4). At each of our turns the candidates are the guide's and the study's
+moves plus Stockfish's top three, each kept only while our score against best defence stays at
+`GAMBIT_FLOOR` (30%) or more; the best move always qualifies, even below it, and our own forced mate
+always does. `GAMBIT_FLOOR` moves from `scripts/import-study/engineCheck.ts` to `limits.ts`. Each
+set-up has one route: the guide's move, unless another candidate's expected result against the
+1400 band beats it by 5 points; the importer stores the choice. So `guideOrder`
+(`src/lesson/mistakes.ts`) stops ordering our moves by games, and the gain and Found rate, which read
+our side's replies, go.
+
+**Set-up.** A set-up is a position one of our moves enters, with the opponent to move, where a
+reply the band plays 5% or more is a mistake (loses `MISTAKE_LOSS` or more). Its record sits on the
+position, so transpositions share it; its row starts before our entering move (in the London,
+6...Ne4 7.Ba6, not 7...Qd7), at the most-reached entering move where several lead there. Positions
+of ours with no such reply are routes to set-ups, not rows; set-ups further down a set-up's lines
+are rows of their own and branches in its guide. Its score is reach × payoff:
+
+- Reach is the chance that the opponent's moves lead from the board's position to the position
+  before our entering move. At the set-up itself it is 1, and the row stays listed as the current
+  one. From any position the list looks several moves ahead, over every route of ours, to set-ups
+  up to `maxPlies` away while reach stays above `reachFloor`, and each row shows how to get there:
+  the route from the board, our moves and the opponent's likely replies, ending with our entering
+  move.
+- Payoff is our expected score where each line ends, minus a baseline: the higher of our best-play
+  score at the board's position and our best-play score before the entering move. So nothing counts
+  until we are ahead of where we started, whatever our own worse moves on the way gave up is paid
+  back first (a gambit that costs 15 points against best play and wins 25 more on average against
+  the band pays 10), and an opponent mistake before the entering move, already in reach, is not
+  counted again. Every likely mistake after it counts, later ones too, weighted by the chance of its
+  whole line. Scores are Stockfish's everywhere, the start included.
+- A line ends where its advantage is concrete, at `obviouslyWon` (`src/opportunity/payoff.ts`), or
+  at a forced mate for us on sight, since a player at the band's level still has to find the moves.
+  A line not concrete within 10 of our moves from the entering move (a setting, default 10,
+  replacing Act III's stop at 6) gains nothing but keeps the cost of our own non-best moves in it:
+  it counts at the best-play score before the entering move minus those costs, so engine noise
+  never turns into loss.
+- A set-up reached through our own concession scores at most the set-up that concession entered,
+  so games that leave the route after the concession are charged too.
+- The list shows the score as Set up (reach) × Trapped × Gain. Trapped is the chance of a line
+  that ends above the baseline; Gain is payoff ÷ Trapped (what each such line is worth once the
+  others have paid back our own worse moves), so Trapped × Gain is the payoff. A set-up with
+  Trapped 0 makes no row.
+
+Playing a concession raises every set-up below it, since the cost is then behind the board (5...Bc5
+goes from about +8 on the board before 3...Nc6 to +20 on the board at 5.d3).
+
+**Stored and live.** Each side's moves and counts are stored once, by side, so one record serves
+both colors' lessons. The importer stores per band a set-up's concrete share and its mean score, the
+other lines' share and their mean cost, and the best-play score before the entering move, and stores
+the best-play score on each guide position; from these any board's payoff follows. It keeps set-ups
+whose payoff from the position before the entering move is 10 points (`MISTAKE_LOSS`) or more, plus
+every study trap. The live list ("From this position") sorts by score and shows any set-up with a
+payoff over 1 point, always including the best few ahead of the board. Payoffs the live finder
+estimates from sketches are labeled estimates and never ranked with stored ones. Besides
+`GAMBIT_FLOOR`, the share floor, `MIN_GAMES`, the reach floor and these two payoff floors, nothing
+decides a set-up: `cueGain`, the Found rate, `minGain`, `estimateCoverage` and `keepScore` go.
+
+**Opportunity guide.** The set-up's guide, explored like an opening guide, shows each opponent
+reply the payoff follows, walked through to its concrete end, and the opponent's best reply, walked
+through to our move limit to show where an advantage would come from or that none does. Our moves in
+it are added to the guide, not the lesson's book.
+
+**Traps.** A trap our side can fall into is the other color's set-up, found the same way for that
+color; it is scored reach × the mistake's cost (it stores only the cost) and never ranked with
+opportunities.
+
+**Lessons.** A new mark on our entering move holds the stored numbers per band (a new row in the
+Shape table), while the marks on the opponent's mistakes stay as the cues. Act I ends with our
+entering move, and a set-up can hold several cues, each its own "Your cue." In Practice the opponent
+steers to the position before our entering move, then plays every reply 10% or more of games
+(`countedReplies`, over every band), and the learner must pass each. Saved finds move to a new
+format version; a version-1 save is re-measured on load, not dropped. The study traps measured in
+D3's first part get their set-ups measured this way.
+
 ## Rules
 
 The gate settings are in `limits.ts`, set at piece B's gate; `MIN_GAMES` sits beside them for the
@@ -463,13 +550,20 @@ comes after):
   applies to marks without a study verdict, the finder's.
 
 Gate before the second part (Nathaniel, 2026-11-27): the definition of a trap and an opportunity is
-reworked before the finder runs on every lesson. The second part, which scores every lesson, waits
-until Nathaniel decides that the definition works well. The work tests today's definition
-against real finds and measured study traps. Today's definition is the Rules above: a reply played
-5% or more that costs at least `MISTAKE_LOSS`, a gain of at least `minGain`, and an Act III that
-ends at `keepScore` or better, with study traps exempt from the cost floor. The work proposes
-changes with side-by-side examples, and updates Rules and `limits.ts` to the definition he
-approves.
+reworked before the finder runs on every lesson. Passed 2026-11-29: Definition above. The second
+part, which scores every lesson, now waits on piece M.
+
+### Piece M: Set-up opportunities
+
+Builds Definition: the finder ranks set-up positions by reach × payoff and drops the three readers of
+our side's shares; the importer marks our entering move and stores its numbers per band (it needs
+Stockfish's evaluations, which lessons don't keep) and writes the opportunity guide into the tree;
+the list starts each row before our entering move; traps rank by reach × cost. Rules and `limits.ts`
+are rewritten to match. One set-up took about 12 explorer requests and 50 full searches (about 35 s
+in the cloud) for 7.Ba6 in one band, and the London has about 1,500 book moves across 5 bands, so the
+importer shares explorer requests between set-ups and sets a request budget per lesson before it
+runs; the live finder (K) estimates payoff from sketches for the set-ups with the highest reach, and
+how many opponent moves it looks ahead is set after timing it on a phone.
 
 ### Piece G: List page
 
