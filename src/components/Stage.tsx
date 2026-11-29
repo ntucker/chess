@@ -1,6 +1,6 @@
 import { Surface, useFlickGesture, useTheme } from '@reactive/silk-native';
 import { type ComponentProps, type ReactNode, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 import { GestureDetector } from 'react-native-gesture-handler';
 
 import { asideAfter, type CardAside } from '@/board/cardAside';
@@ -9,11 +9,10 @@ import Board, { type BoardProps } from '@/components/Board';
 import { EndingCard } from '@/components/EndingCard';
 import { EvaluationBar } from '@/components/EvaluationBar';
 import { haptic } from '@/components/haptics';
-import { MiniBoard } from '@/components/MiniBoard';
-import { SAVED_SIDE_PROPS } from '@/components/savedSide';
 import type { HeaderProps } from '@/components/Header';
 import { Page } from '@/components/Page';
 import { PlayerBar } from '@/components/PlayerBar';
+import { StillBoard, type StillGame } from '@/components/StillBoard';
 import {
   BOARD_COLUMN_GAP,
   BOARD_COLUMN_MAX,
@@ -31,8 +30,7 @@ import {
 import { Transport } from '@/components/Transport';
 import { useStepKeys } from '@/components/useStepKeys';
 import type { EvaluationEngine } from '@/evaluation/evaluation';
-import { type Color, colorName, lastStep, opposite } from '@/game/replay';
-import type { Uci } from '@/lesson/lesson';
+import { colorName, opposite } from '@/game/replay';
 import type { Game } from '@/game/useGame';
 import { narrowLength, narrowStyles, type ScrollingPart } from '@/theme/narrow';
 import {
@@ -259,20 +257,6 @@ function FlickUp({
 }
 
 /**
- * The board a page opens on, drawn still while the real one loads: the
- * position after `moves`, its last move lit, with `orientation` at the
- * bottom. `moves` undefined draws the squares alone, for a page that can't
- * yet know them (named outright, so an omitted one can't hide the pieces by
- * mistake). `turnsWithSavedSide` marks a pre-rendered board drawn for the default
- * side, which the page's head turns for the side the learner saved (`savedSide.ts`).
- */
-export interface StillGame {
-  readonly moves: readonly Uci[] | undefined;
-  readonly orientation: Color;
-  readonly turnsWithSavedSide?: boolean;
-}
-
-/**
  * Where the board column stands while what it shows loads: the frame and the
  * space around it, so nothing moves when the board arrives, with `still`'s
  * board in the frame. None leaves the frame empty, as when the page can't be
@@ -289,20 +273,6 @@ export function BoardColumnPlaceholder({ still }: { readonly still?: StillGame }
       </View>
       <View style={styles.controlsBar} />
     </>
-  );
-}
-
-function StillBoard({ moves, orientation, turnsWithSavedSide }: StillGame) {
-  const last = moves && lastStep(moves);
-  return (
-    <View {...(turnsWithSavedSide && SAVED_SIDE_PROPS)}>
-      <MiniBoard
-        position={last?.key}
-        orientation={orientation}
-        lit={last?.move ? [last.move.from, last.move.to] : []}
-        highlight="lastMove"
-      />
-    </View>
   );
 }
 
@@ -332,11 +302,7 @@ function BoardFrame({
       <View
         style={[styles.fill, { borderRadius: theme.semantic.radius.md - 1, overflow: 'hidden' }]}
       >
-        {still ? (
-          <View style={StyleSheet.absoluteFill}>
-            <StillBoard {...still} />
-          </View>
-        ) : null}
+        {still ? <StillBoard {...still} /> : null}
         {children}
       </View>
     </Surface>

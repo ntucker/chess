@@ -1,7 +1,7 @@
 import { opposite } from '@/game/replay';
 import { DEFAULT_SETTINGS } from '@/settings/settings';
 
-// The pre-rendered home page draws its still board (`StillGame` in Stage.tsx)
+// The pre-rendered home page draws its still board (`StillGame` in StillBoard.tsx)
 // for the side the learner last played, which only the browser knows: the
 // export draws it for the default side, and the page's head turns it around
 // before the first paint when the learner saved the other: its script sets
