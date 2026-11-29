@@ -36,6 +36,19 @@ describe('withoutCitation', () => {
     ).toBe('');
   });
 
+  it('drops a chapter title that ends in a move glyph or a bare glyph', () => {
+    expect(
+      withoutCitation(
+        "French Defence - Variation line 31, Interactive - Napoleon's French\nDefence - Complete Repertoire: French - Classical Rubinstein Variation e4\ne6 d4 d5 Nc3 dxe4! Variation Line #2, https://lichess.org/study/wXXtCxpM/rLVrvAaZ, 2022.08.01",
+      ),
+    ).toBe('');
+    expect(
+      withoutCitation(
+        '? - Advance Variation - Theory B, French Defence: Complete Repertoire:\nChapter 4, https://lichess.org/study/KHRUxEM1/dXhakiRA,',
+      ),
+    ).toBe('');
+  });
+
   it('keeps the sentences before a citation at the end', () => {
     expect(
       withoutCitation(
@@ -75,6 +88,40 @@ describe('withoutWinRates', () => {
     expect(withoutWinRates('61 winrate for Black here.\nIf a3, play Bd7.')).toBe(
       'If a3, play Bd7.',
     );
+  });
+
+  it('keeps the point of a sentence that adds a win rate to it', () => {
+    expect(
+      withoutWinRates('Black retreats. Now you *could* play 7. d6 here, which has a 65% winrate.'),
+    ).toBe('Black retreats. Now you *could* play 7. d6 here.');
+    expect(withoutWinRates('Although h6 has a 100% winrate, I recommend playing Be6.')).toBe(
+      'I recommend playing Be6.',
+    );
+    expect(withoutWinRates("It's an equal game, but White has the 61% winrate here!")).toBe(
+      "It's an equal game!",
+    );
+    expect(withoutWinRates('White has a +3.6 advantage and a 69% winrate.')).toBe(
+      'White has a +3.6 advantage.',
+    );
+    expect(withoutWinRates('Instead we play this fine move that scores a 54% winrate!')).toBe(
+      'Instead we play this fine move!',
+    );
+    expect(withoutWinRates('Up material, but still 0.0, although white has a 54% winrate :D')).toBe(
+      'Up material, but still 0.0.',
+    );
+  });
+
+  it('drops the whole sentence when the win rate is its point', () => {
+    expect(withoutWinRates('Also, white is the one with a whopping 55% winrate!')).toBe('');
+    expect(withoutWinRates('At first glance, the winrates look bad with Black scoring 50%.')).toBe(
+      '',
+    );
+    expect(withoutWinRates('Overall 65% Winrate for Black, 64% if White takes on c6.')).toBe('');
+  });
+
+  it('drops dots left after a dropped sentence unless a move follows them', () => {
+    expect(withoutWinRates('Play Nf6. 61% winrate for Black. ...')).toBe('Play Nf6.');
+    expect(withoutWinRates('Play Nf6. 61% winrate for Black. ;) !!')).toBe('Play Nf6.');
   });
 
   it('reads "percent" only before a win-rate word', () => {

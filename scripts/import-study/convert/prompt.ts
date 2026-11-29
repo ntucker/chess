@@ -145,6 +145,15 @@ COMMENTS WRITTEN FOR THE OTHER SIDE
 Each comment here also has "writtenFor": the side its author wrote the study for, which is the learner's opponent. In these comments "you", "we" and "our" usually mean the writtenFor side, and "the opponent" the learner. A chapter that shows how to play against the author's side may speak for the learner instead ("Now we can take the pawn on b2" after the learner's move offers it): read each sentence's side from the moves it names. Convert each comment for the learner, following every rule above: "you" in your note text always means the learner. Say what the author says, from the learner's side: "you win a pawn" (the author's side) becomes "White wins a pawn" or "you lose a pawn", and advice to the author's side becomes what that side plans against you. Never recommend a move to the learner that the comment only shows the author's side punishing. The learner never sees the rest of the author's study, so leave out what points to it ("as earlier chapters showed", "as we saw"): say the point itself, or leave it out.`;
 
 /**
+ * Added to `PROMPT` for comments that mention a win rate without its number
+ * (`mentionsWinRate`). Changing it re-asks only those comments.
+ */
+export const WIN_RATES = `
+
+COMMENTS THAT MENTION WIN RATES
+These comments mention how often a move wins ("Nxg5 has a high winrate for White"). Studies give win rates without saying which games or ratings they count, so a note never repeats one, in any words ("scores well", "wins often", "is popular and successful"). Follow every rule above, and say the chess reason the comment gives instead (a move that "scores well but is dubious" is dubious, and the comment's line shows why), or leave the claim out.`;
+
+/**
  * Added to `PROMPT` when comments are asked again because a note text ran
  * over the word limit and was cut (`Comment.cutText`). Changing it re-asks
  * only those comments.

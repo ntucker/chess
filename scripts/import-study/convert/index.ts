@@ -29,7 +29,7 @@ import type { ChapterNotes, MoveNote, PositionNote } from '../extract';
 import type { StudyNote } from '../mistakes';
 import { topReasons } from '../report';
 import { trapPosition } from '../study';
-import { namedMoves, nextPly } from '../text';
+import { mentionsWinRate, namedMoves, nextPly } from '../text';
 import type { Answer, AnswerIdea } from './answer';
 import { MODELS, type Ask } from './claude';
 import { noteComment, type Comment } from './comments';
@@ -40,6 +40,7 @@ import {
   SHORTEN,
   STANDALONE,
   TRAP_START,
+  WIN_RATES,
   WRITTEN_FOR_OPPONENT,
 } from './prompt';
 
@@ -263,8 +264,9 @@ function undrawnMistakes(comment: Comment, result: Converted): string[] {
 
 /**
  * `ask`, telling the model about comments written for the learner's opponent
- * (`Comment.writtenFor`) and comments whose trap starts later
- * (`Comment.trapStart`). The others are asked as before, so their stored
+ * (`Comment.writtenFor`), comments whose trap starts later
+ * (`Comment.trapStart`) and comments that mention a win rate
+ * (`mentionsWinRate`). The others are asked as before, so their stored
  * answers still match.
  */
 const withAddenda =
@@ -273,7 +275,9 @@ const withAddenda =
     const byAddenda = Map.groupBy(
       comments,
       (comment) =>
-        (comment.writtenFor ? WRITTEN_FOR_OPPONENT : '') + (comment.trapStart ? TRAP_START : ''),
+        (comment.writtenFor ? WRITTEN_FOR_OPPONENT : '') +
+        (comment.trapStart ? TRAP_START : '') +
+        (mentionsWinRate(comment.comment) ? WIN_RATES : ''),
     );
     const answers = new Map<string, Answer>();
     for (const [prefix, group] of byAddenda)

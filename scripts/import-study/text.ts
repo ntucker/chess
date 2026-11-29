@@ -116,23 +116,44 @@ export function sentenceEnds(text: string): number[] {
  */
 const CITATION = /https:\/\/lichess\.org\/study\/\w+\/\w+,?(?:\s+\d{4}\.\d\d\.\d\d)?$/;
 
+const HAS_LETTER = /\p{L}/u;
+
+/**
+ * Whether `text` ends a sentence of prose: a word with a period ("…hit d4."), or with "!" or "?"
+ * when the word is not a move. A chapter title can end in a move glyph ("…Nc3 dxe4! Variation
+ * Line #7") or a bare "?" before its link, and neither is a sentence of its own.
+ */
+function endsProse(text: string): boolean {
+  const word = text.slice(text.search(/\S*$/));
+  return HAS_LETTER.test(word) && (word.endsWith('.') || !MOVE_WORD.test(word));
+}
+
 /**
  * `text`, a study comment, without the sentence that cites the chapter it was copied from: the
- * sentences before it ("Black must hit d4. See https://lichess.org/study/…"), or nothing when no
- * sentence ends before the link. Chapter headers have none ("Tarrasch Variation: - Theory B, …,
+ * sentences of prose before it ("Black must hit d4. See https://lichess.org/study/…"), or nothing
+ * when none ends before the link. Chapter headers have none ("Tarrasch Variation: - Theory B, …,
  * https://lichess.org/study/…"), so an unpunctuated lead-in goes with them.
  */
 export function withoutCitation(text: string): string {
   const citation = CITATION.exec(text);
   if (!citation) return text;
   const before = text.slice(0, citation.index);
-  return before.slice(0, sentenceEnds(before).at(-1) ?? 0).trim();
+  const end = sentenceEnds(before).findLast((at) => endsProse(before.slice(0, at)));
+  return before.slice(0, end ?? 0).trim();
 }
 
 // Studies write "winrate", "win rate" or "win-rate".
 const WIN_RATE_WORD = String.raw`win[\s-]?rates?`;
 const RATE_WORD = String.raw`\b(?:${WIN_RATE_WORD}|scor(?:e|es|ed|ing))\b`;
 const PERCENT = String.raw`\d\s?%`;
+
+const WIN_RATE_MENTION = new RegExp(String.raw`\b${WIN_RATE_WORD}\b`, 'i');
+
+/**
+ * Whether `text` still mentions a win rate once its numbers are gone ("Nxg5 has a high winrate but
+ * is dubious"), which a note must not repeat either (`WIN_RATES` in convert/prompt.ts).
+ */
+export const mentionsWinRate = (text: string) => WIN_RATE_MENTION.test(text);
 
 /**
  * A sentence that quotes a win rate. Studies give these without saying which games or ratings they
@@ -150,25 +171,65 @@ const WIN_RATE = new RegExp(
   'i',
 );
 
-/**
- * What follows a dropped sentence's end and goes with it: no letter or digit ("…used to it. ;)"),
- * but not the dots of a Black move ("… here. ... Qe2").
- */
-const LEFTOVER = /^(?!\.+$)[^\p{L}\d]*$/u;
+/** Any rate or percentage, which a sentence cut down to its point must not keep. */
+const RATE_OR_PERCENT = new RegExp(`${RATE_WORD}|${PERCENT}`, 'i');
 
-/** `text`, a study comment, without its sentences that quote a win rate (`WIN_RATE`). */
+/**
+ * The clause that ends a sentence, or starts it, when it only adds a win rate to the sentence's
+ * point: "Play 7.d6, which has a 65% winrate.", "A +3.6 edge and a 69% winrate.", "It's equal, but
+ * White has the 61% winrate.", "Although h6 has a 100% winrate, I recommend Be6."
+ */
+const RATE_TAIL =
+  /,?\s+(?:(?:which|that)\s+(?:has|scores)|(?:with|and)(?=\s+an?\s+\d)|but|although|though)\b[^,]*$/i;
+const RATE_LEAD = /^(?:although|though)\s[^,]*,\s*/i;
+
+const HAS_LETTER_OR_DIGIT = /[\p{L}\d]/u;
+
+/**
+ * `sentence` without the win rate it quotes (`WIN_RATE`): without the clause that adds it to the
+ * sentence's point (`RATE_TAIL`, `RATE_LEAD`), or nothing when the win rate is its point.
+ */
+function withoutWinRate(sentence: string): string {
+  if (!WIN_RATE.test(sentence)) return sentence;
+  let point: string;
+  const lead = RATE_LEAD.exec(sentence);
+  if (lead && WIN_RATE.test(lead[0])) {
+    const rest = sentence.slice(lead[0].length);
+    point = rest.charAt(0).toUpperCase() + rest.slice(1);
+  } else {
+    const tail = RATE_TAIL.exec(sentence);
+    if (!tail || !WIN_RATE.test(tail[0])) return '';
+    point = sentence.slice(0, tail.index) + (/[.!?]+$/.exec(tail[0])?.[0] ?? '.');
+  }
+  return HAS_LETTER.test(point) && !RATE_OR_PERCENT.test(point) ? point : '';
+}
+
+/**
+ * A line's sentences as kept: each without the win rate it quotes (`withoutWinRate`), and empty
+ * when it is what is left of a sentence dropped before it: no letter or digit ("…used to it. ;)"),
+ * or dots that start no Black move ("…for Black. ..." but not "…for Black. ... Qe2").
+ */
+function keptSentences(sentences: readonly string[]): string[] {
+  let dropping = false;
+  return sentences.map((sentence, i) => {
+    const blackMove = /^\.+$/.test(sentence) && !!sentences[i + 1];
+    const leftover = dropping && !HAS_LETTER_OR_DIGIT.test(sentence) && !blackMove;
+    const kept = leftover ? '' : withoutWinRate(sentence);
+    dropping = leftover || (!!sentence && !kept);
+    return kept;
+  });
+}
+
+/** `text`, a study comment, with each sentence as `keptSentences` keeps it. */
 export function withoutWinRates(text: string): string {
   return text
     .split('\n')
     .flatMap((line) => {
       const starts = [0, ...sentenceEnds(line)];
       const sentences = starts.map((start, i) => line.slice(start, starts[i + 1]).trim());
-      const dropped: boolean[] = [];
-      sentences.forEach((sentence, i) => {
-        dropped[i] = WIN_RATE.test(sentence) || (!!dropped[i - 1] && LEFTOVER.test(sentence));
-      });
-      if (!dropped.includes(true)) return [line];
-      const rest = sentences.filter((sentence, i) => sentence && !dropped[i]).join(' ');
+      const kept = keptSentences(sentences);
+      if (kept.every((sentence, i) => sentence === sentences[i])) return [line];
+      const rest = kept.filter(Boolean).join(' ');
       return rest ? [rest] : [];
     })
     .join('\n');
