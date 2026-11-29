@@ -78,6 +78,17 @@ export function readOrigin({ white, black, from, result }: OriginParams): GameOr
   return players.white || players.black || origin.from || origin.result ? origin : undefined;
 }
 
+/** An imported game: its moves, and where it came from. */
+export type PlayedGame = GameOrigin & { readonly moves: readonly Uci[] };
+
+/** The imported game an address starts (`positionHref` with an origin), if it names one. */
+export function addressPlayed(
+  address: OriginParams & { readonly moves?: string },
+): PlayedGame | undefined {
+  const origin = address.moves ? readOrigin(address) : undefined;
+  return origin && { ...origin, moves: addressMoves(address.moves) };
+}
+
 /** Who played the game an address names, its page elsewhere, and how it ended there. */
 export function addressOrigin(address: OriginParams) {
   const { players = {}, from, result } = readOrigin(address) ?? {};

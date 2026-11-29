@@ -135,11 +135,7 @@ function GameRow({
   const detail = [game.opening, playable && plural(Math.ceil(game.moves.length / 2), 'move')]
     .filter(Boolean)
     .join(' · ');
-  const href = positionHref(game.moves, game.moves.length, side, undefined, {
-    players: game.players,
-    from: game.from,
-    result: game.result,
-  });
+  const href = positionHref(game.moves, game.moves.length, side, undefined, game);
   const rowContent = (
     <Pressable
       accessibilityRole="link"

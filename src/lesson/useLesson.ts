@@ -84,13 +84,16 @@ export interface Playback {
  * plays each move whoever's turn it is.
  * While `pending`, the game has moved on to a lesson still loading and the
  * store holds the one shown, so the learner can't move or preview a move.
- * While `over`, the game is all of a game played elsewhere (an imported
- * one): nobody replies, so it stays that game, though the learner may play on.
+ * While `playedThrough`, the board holds all of an imported game: nobody
+ * replies, so it stays that game, though the learner may play on.
  */
 export function useLesson(
   lesson: Lesson,
   store: GameStore,
-  { pending, over = false }: { readonly pending: boolean; readonly over?: boolean },
+  {
+    pending,
+    playedThrough = false,
+  }: { readonly pending: boolean; readonly playedThrough?: boolean },
 ) {
   const ctrl = useController();
   const settings = useSettings();
@@ -121,7 +124,7 @@ export function useLesson(
   // Through the payoff the opponent plays the line's moves.
   const payoffCue = acts?.payoff === 'playing' ? acts.cue : undefined;
   const payoff = useMemo(() => payoffCue && payoffReplies(payoffCue), [payoffCue]);
-  const opponentMoves = !over && opponentPlays(mode, settings.auto, store[0], picking);
+  const opponentMoves = !playedThrough && opponentPlays(mode, settings.auto, store[0], picking);
   const rival = opponentMoves
     ? lessonOpponent(
         lesson,

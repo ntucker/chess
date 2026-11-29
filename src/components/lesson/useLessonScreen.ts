@@ -47,7 +47,7 @@ import { describeOpponent, isMaia, type Opponent } from '@/opponent/opponent';
 import { getAccounts } from '@/resources/accounts';
 import { getLesson, LessonIndexContext, type LessonId } from '@/resources/lesson';
 import { getSavedFinds, unsaveFind } from '@/resources/savedFinds';
-import { positionHref, reviewHref } from '@/review/address';
+import { type PlayedGame, positionHref, reviewHref } from '@/review/address';
 import { useSettings } from '@/settings/SettingsProvider';
 
 import type { CandidateList } from './CandidateList';
@@ -57,7 +57,6 @@ import type { LessonControls } from './LessonControls';
 import type { FinderProps, OpportunityList } from './OpportunityList';
 import type { TrapCard } from './TrapCard';
 import { describeStatus, OPENINGS_TITLE, type Status, shownEnding } from './status';
-import type { PlayedGame } from './useOpeningsGame';
 
 /** What the lesson screen is given: the address's lesson and the game held above it. */
 export interface LessonScreenInput {
@@ -76,7 +75,7 @@ export interface LessonScreenInput {
   readonly pendingMove?: Uci;
   /** A lesson, or the next page, has been loading long enough to say so. */
   readonly loading: boolean;
-  /** The game played elsewhere the game is, while its moves are that game's (an imported one). */
+  /** The game this one was imported from, while the moves on the board are still its moves. */
   readonly played?: PlayedGame;
 }
 
@@ -185,7 +184,7 @@ export function useLessonScreen({
     [picked, saved, index, side],
   );
   // All of an imported game: nobody plays on from its end.
-  const over = played?.moves.length === store[0].moves.length;
+  const playedThrough = !!played && sameLine(played.moves, store[0].moves);
   const {
     game,
     opponent,
@@ -210,7 +209,7 @@ export function useLessonScreen({
     modeState,
     startsRun,
     chooseMode,
-  } = useLesson(lesson, store, { pending, over });
+  } = useLesson(lesson, store, { pending, playedThrough });
   const { mode } = modeState;
   const [, dispatchGame] = store;
   const { auto } = useSettings();

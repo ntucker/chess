@@ -38,13 +38,17 @@ const lesson = () => renders[renders.length - 1];
 function Lesson({
   start,
   pending = false,
+  playedThrough = false,
   of = SAMPLE,
 }: {
   readonly start: readonly string[];
   readonly pending?: boolean;
+  readonly playedThrough?: boolean;
   readonly of?: LessonFile;
 }) {
-  renders.push(useLesson(of, useReducer(gameReducer, start, startGame), { pending }));
+  renders.push(
+    useLesson(of, useReducer(gameReducer, start, startGame), { pending, playedThrough }),
+  );
   return null;
 }
 
@@ -89,6 +93,24 @@ afterEach(async () => {
   root = undefined;
   renders.length = 0;
   mockFetch.mockClear();
+});
+
+describe('useLesson replies', () => {
+  afterEach(() => {
+    mockSettings.auto = false;
+  });
+
+  it('replies with auto play on, except at the end of an imported game', async () => {
+    mockSettings.auto = true;
+    await exploreAfter('e4', 'c6', 'd4', 'd5');
+    expect(lesson().game.replying).toBe(true);
+    await act(async () => root?.unmount());
+    await act(async () => {
+      root = createRoot();
+      render(<Lesson start={uciLine('e4', 'c6', 'd4', 'd5')} playedThrough />);
+    });
+    expect(lesson().game.replying).toBe(false);
+  });
 });
 
 describe('useLesson Practice run', () => {
