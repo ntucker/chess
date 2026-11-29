@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { addressMoves, playOnHref, reviewHref } from './address';
+import { addressMoves, addressPly, playOnHref, positionHref, reviewHref } from './address';
 
 describe('reviewHref', () => {
   it('names the moves, the side and the lesson, which addressMoves reads back', () => {
@@ -39,5 +39,41 @@ describe('playOnHref', () => {
       pathname: '/play',
       params: { moves: 'e2e4 c7c6', side: 'black' },
     });
+  });
+});
+
+describe('positionHref', () => {
+  const moves = ['e2e4', 'c7c6', 'd2d4'];
+
+  it("names a lesson's whole game and the move shown, and no side, which the lesson has", () => {
+    expect(positionHref(moves, 2, 'black', 'caro-kann')).toEqual({
+      pathname: '/lesson/caro-kann',
+      params: { moves: 'e2e4 c7c6 d2d4', ply: '2' },
+    });
+  });
+
+  it('names the side at the start, and no move when the last is shown', () => {
+    expect(positionHref(moves, 3, 'black')).toEqual({
+      pathname: '/',
+      params: { moves: 'e2e4 c7c6 d2d4', side: 'black' },
+    });
+  });
+
+  it('opens a review at a move, as addressPly reads it back', () => {
+    const { params } = reviewHref(moves, 'white', undefined, 2);
+    expect(addressPly(params.ply)).toBe(2);
+    expect(reviewHref(moves, 'white', undefined, 0).params).not.toHaveProperty('ply');
+  });
+});
+
+describe('addressPly', () => {
+  it('reads a whole number, and nothing from none or anything else', () => {
+    expect(addressPly('0')).toBe(0);
+    expect([addressPly(), addressPly(''), addressPly('1.5'), addressPly('e4')]).toEqual([
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+    ]);
   });
 });

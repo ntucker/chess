@@ -5,6 +5,7 @@ import { type ComponentProps, use, useMemo, useState } from 'react';
 import type { HeadlineProps } from '@/components/GameStatus';
 import type { Header } from '@/components/Header';
 import type { ScoresheetReview } from '@/components/ReviewLinks';
+import type { ShareLink } from '@/components/ShareLink';
 import type { Scoresheet } from '@/components/Scoresheet';
 import type { ScoresheetOpener } from '@/components/ScoresheetPage';
 import type { BoardColumn } from '@/components/Stage';
@@ -45,7 +46,7 @@ import { describeOpponent, isStockfish, type Opponent } from '@/opponent/opponen
 import { getAccounts } from '@/resources/accounts';
 import { getLesson, LessonIndexContext, type LessonId } from '@/resources/lesson';
 import { getSavedFinds, saveFind, unsaveFind } from '@/resources/savedFinds';
-import { reviewHref } from '@/review/address';
+import { positionHref, reviewHref } from '@/review/address';
 import { useSettings } from '@/settings/SettingsProvider';
 
 import type { CandidateList } from './CandidateList';
@@ -114,6 +115,8 @@ export interface LessonScreenModel {
     readonly button: ComponentProps<typeof ScoresheetReview>;
     readonly offered: boolean;
   };
+  /** The scoresheet's Share button: a link to the position shown, once the game has started. */
+  readonly share: ComponentProps<typeof ShareLink>;
   /**
    * Past the guide, where Stockfish's moves stand in for the guide's and no
    * idea card shows, why: the headline's title and detail again, for a
@@ -390,6 +393,7 @@ export function useLessonScreen({
       },
       offered: !!ending,
     },
+    share: { href: started ? positionHref(game.moves, game.ply, learner, id) : undefined },
     aside,
     moves,
     idea: ideaCard

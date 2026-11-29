@@ -3,6 +3,7 @@ import { use, useEffect, useMemo, useReducer } from 'react';
 
 import type { BookLabel } from '@/analysis/quality';
 import { finalOnly } from '@/evaluation/evaluation';
+import { clampPly } from '@/game/game';
 import { captures } from '@/game/material';
 import { analyze, type Color, legalMoveCountAt, replay } from '@/game/replay';
 import type { Lesson, Uci } from '@/lesson/lesson';
@@ -39,6 +40,8 @@ interface ReviewOf {
   readonly learner: Color;
   /** The lesson the game was played in: its guide's moves are book, never searched. */
   readonly lesson?: Lesson;
+  /** The move the review opens at, as a shared link names it; the start without one. */
+  readonly opensAt?: number;
   /**
    * Whether the page is in front. Behind another screen it asks Stockfish
    * for nothing, and goes on from what the store has once it's back.
@@ -58,17 +61,20 @@ interface ReviewOf {
  * const review = useReview({ moves, learner: 'black', lesson, active: useIsFocused() });
  * ```
  */
-export function useReview({ moves, learner, lesson, active }: ReviewOf) {
+export function useReview({ moves, learner, lesson, opensAt, active }: ReviewOf) {
   const ctrl = useController();
   const state = use(StateContext);
   useNeedsStockfish(active);
   const game = reviewedGame(learner, moves);
-  const [stored, dispatch] = useReducer(reviewReducer, game, startReview);
+  const startPly = clampPly(opensAt ?? 0, moves);
+  const [stored, dispatch] = useReducer(reviewReducer, game, (first) =>
+    startReview(first, startPly),
+  );
   // Another game on the same page starts its review afresh. React renders
   // again at once with the new state, but this pass runs on, so it reads
   // the fresh review too rather than a ply the new game may not have.
-  if (stored.game !== game) dispatch({ type: 'review', game });
-  const screen = stored.game === game ? stored : startReview(game);
+  if (stored.game !== game) dispatch({ type: 'review', game, ply: startPly });
+  const screen = stored.game === game ? stored : startReview(game, startPly);
   const { ply, dwelt } = screen;
   useEffect(() => {
     const timer = setTimeout(() => dispatch({ type: 'dwell', ply }), DWELL_MS);

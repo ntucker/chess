@@ -1,6 +1,8 @@
 import { StyleSheet } from 'react-native';
 
 import { type PhonePage, PhonePages } from '@/components/PhonePages';
+import { ShareLink } from '@/components/ShareLink';
+import type { PageHref } from '@/files/basePath';
 import type { Color } from '@/game/replay';
 import type { LessonId } from '@/resources/lesson';
 import { FadingScroll } from '@/theme/Narrow';
@@ -25,6 +27,7 @@ export function PhoneReview({
   lesson,
   page,
   onPage,
+  share,
 }: {
   readonly eyebrow: string;
   readonly learner: Color;
@@ -32,6 +35,8 @@ export function PhoneReview({
   readonly lesson?: LessonId;
   readonly page: PhonePage<'review'>;
   readonly onPage: (page: PhonePage<'review'>) => void;
+  /** The scoresheet's Share button (`ReviewPanel`). */
+  readonly share?: PageHref;
 }) {
   const { plies, moves, ply, goto } = review;
   return (
@@ -45,7 +50,10 @@ export function PhoneReview({
       home="review"
       page={page}
       onPage={onPage}
-      scoresheet={reviewScoresheet({ plies, moves, ply, goto })}
+      scoresheet={{
+        ...reviewScoresheet({ plies, moves, ply, goto }),
+        actions: <ShareLink href={share} />,
+      }}
     >
       <FadingScroll style={styles.pane}>
         <ReviewCard learner={learner} review={review} lesson={lesson} />

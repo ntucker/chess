@@ -17,7 +17,7 @@ import { type Color, colorName, dropMove, fenAfter, opposite } from '@/game/repl
 import type { Uci } from '@/lesson/lesson';
 import { lessonHref, withOpenings } from '@/lesson/openings';
 import { getLesson, isLessonId, LessonIndexContext, type LessonId } from '@/resources/lesson';
-import { addressMoves, type ReviewAddress } from '@/review/address';
+import { addressMoves, addressPly, type ReviewAddress, reviewHref } from '@/review/address';
 import { REVIEW_ENGINE, useReview } from '@/review/useReview';
 import { useLayout } from '@/theme/Narrow';
 
@@ -56,7 +56,7 @@ export function ReviewPage(address: ReviewAddress) {
 }
 
 /** The review the address names, or why there is none. */
-function AddressedReview({ moves, side, lesson }: ReviewAddress) {
+function AddressedReview({ moves, side, lesson, ply }: ReviewAddress) {
   if (lesson !== undefined && !isLessonId(lesson)) {
     return <ReviewMissing message="There is no lesson here." />;
   }
@@ -71,7 +71,7 @@ function AddressedReview({ moves, side, lesson }: ReviewAddress) {
       fallback={<ReviewLoading lesson={lesson} still={{ moves: [], orientation: side }} />}
       errorComponent={ReviewFailure}
     >
-      <ReviewScreen moves={played} learner={side} lesson={lesson} />
+      <ReviewScreen moves={played} learner={side} lesson={lesson} opensAt={addressPly(ply)} />
     </AsyncBoundary>
   );
 }
@@ -82,16 +82,19 @@ function ReviewScreen({
   moves,
   learner,
   lesson,
+  opensAt,
 }: {
   readonly moves: readonly Uci[];
   readonly learner: Color;
   readonly lesson?: LessonId;
+  /** The move the review opens at (`?ply=`, a shared link's); the start without one. */
+  readonly opensAt?: number;
 }) {
   const picked = useSuspense(getLesson, lesson ?? null);
   const index = use(LessonIndexContext);
   // The lesson as the game played it: with the other openings' first moves (`withOpenings`).
   const played = picked ? withOpenings(picked, index) : undefined;
-  const review = useReview({ moves, learner, lesson: played, active: useIsFocused() });
+  const review = useReview({ moves, learner, lesson: played, opensAt, active: useIsFocused() });
   const { plies, ply, current, pointed, moment, goto } = review;
   const preview = pointed && ply > 0 ? fenAfter(plies[ply - 1].fen, pointed) : undefined;
   const retrying = moment.board === 'retry';
@@ -99,6 +102,7 @@ function ReviewScreen({
   const { page, show } = usePages<PhonePage<'review'>>('review', phone);
   const scoresheetShown = page === 'scoresheet';
   const { place, eyebrow } = reviewNames(picked?.title);
+  const share = reviewHref(moves, learner, lesson, ply);
   return (
     <Stage
       paged
@@ -172,9 +176,16 @@ function ReviewScreen({
             lesson={lesson}
             page={page}
             onPage={show}
+            share={share}
           />
         ) : (
-          <ReviewPanel eyebrow={eyebrow} learner={learner} review={review} lesson={lesson} />
+          <ReviewPanel
+            eyebrow={eyebrow}
+            learner={learner}
+            review={review}
+            lesson={lesson}
+            share={share}
+          />
         )
       }
       programFoot={<ReviewActionBar {...review} />}

@@ -5,7 +5,8 @@
 // scripts/copy-stockfish.mjs), which the web export serves beside the app.
 // The app downloads them only when the learner first picks full Stockfish
 // (full.ts): the web app from its own site, Android from the live site.
-// Imports only a type, so the opponent ladder can name the size.
+// Imports only a type and the site's address, so the opponent ladder can name the size.
+import { LIVE_SITE } from '@/files/basePath';
 import type { Needs } from '@/files/newVersion';
 
 /** The engine's JavaScript loader, in public/stockfish/. */
@@ -27,7 +28,7 @@ export const FULL_STOCKFISH_MB = Math.round(FULL_WASM_BYTES / 1_000_000);
  * build, an app built before can't download full Stockfish. Every platform
  * also keeps the files in its cache under their addresses here (full.ts).
  */
-export const LIVE_FOLDER = 'https://ntucker.github.io/chess/stockfish/';
+export const LIVE_FOLDER = `${LIVE_SITE}/stockfish/`;
 
 /**
  * Where a preview of a pull request downloads the files: the live site's

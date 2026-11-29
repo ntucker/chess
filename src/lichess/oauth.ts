@@ -1,5 +1,5 @@
 import { parseStoredObject, readStorage, storageKey, writeStorage } from '@/context/storage';
-import { BASE_PATH } from '@/files/basePath';
+import { thisSite } from '@/files/basePath';
 
 /** lichess's site, where it signs in and answers about accounts. */
 export const LICHESS = 'https://lichess.org';
@@ -27,7 +27,7 @@ export const LICHESS_DISCOVERY = { authorizationEndpoint: `${LICHESS}/oauth` };
  * (`isLichessReturn`, src/app/+native-intent.tsx).
  */
 export const lichessRedirectUri = () =>
-  process.env.EXPO_OS === 'web' ? `${window.location.origin}${BASE_PATH}/lichess` : PHONE_RETURN;
+  process.env.EXPO_OS === 'web' ? `${thisSite()}/lichess` : PHONE_RETURN;
 
 const PHONE_RETURN = 'io.github.ntucker.openingnight://lichess';
 

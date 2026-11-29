@@ -1,8 +1,10 @@
-import { Separator, Stack } from '@reactive/silk-native';
+import { Inline, Separator, Stack } from '@reactive/silk-native';
 import { StyleSheet, View } from 'react-native';
 
 import { useLabelled, useSections } from '@/components/Eyebrow';
 import { Scoresheet, ScoresheetTitle } from '@/components/Scoresheet';
+import { ShareLink } from '@/components/ShareLink';
+import type { PageHref } from '@/files/basePath';
 import type { Color } from '@/game/replay';
 import type { LessonId } from '@/resources/lesson';
 
@@ -20,6 +22,8 @@ interface Props {
   readonly review: ReviewView;
   /** The lesson the game was played in, if any: "Play on from here" opens its page. */
   readonly lesson?: LessonId;
+  /** The scoresheet's Share button: a link to the review at the move shown. */
+  readonly share?: PageHref;
 }
 
 /**
@@ -28,7 +32,7 @@ interface Props {
  * and the scoresheet. A phone lays the same blocks out in pages under the
  * board instead (`PhoneReview`).
  */
-export function ReviewPanel({ eyebrow, learner, review, lesson }: Props) {
+export function ReviewPanel({ eyebrow, learner, review, lesson, share }: Props) {
   const labelled = useLabelled();
   const sections = useSections();
   const { plies, moves, ply, goto } = review;
@@ -42,7 +46,10 @@ export function ReviewPanel({ eyebrow, learner, review, lesson }: Props) {
       <ReviewActions {...review} />
       <Separator />
       <Stack style={labelled}>
-        <ScoresheetTitle />
+        <Inline align="center" justify="between" wrap="nowrap">
+          <ScoresheetTitle />
+          <ShareLink href={share} />
+        </Inline>
         <Scoresheet {...reviewScoresheet({ plies, moves, ply, goto })} />
       </Stack>
     </Stack>
