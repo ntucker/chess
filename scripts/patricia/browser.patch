@@ -25,7 +25,7 @@ index 1ef42c1..0260f2c 100644
  [[nodiscard]] NNUE_INLINE const NNUE_Params &get_nnue(size_t index) noexcept {
    PATRICIA_NNUE_ASSERT(index < NUM_NETS);
 diff --git a/engine/src/uci.h b/engine/src/uci.h
-index 471c5ee..07c3214 100644
+index 471c5ee..9e7accd 100644
 --- a/engine/src/uci.h
 +++ b/engine/src/uci.h
 @@ -8,10 +8,35 @@ constexpr std::array<int, 20> skill_levels = {
@@ -73,3 +73,14 @@ index 471c5ee..07c3214 100644
  
      std::istringstream input_stream(input);
  
+@@ -436,7 +461,9 @@ void uci(ThreadInfo &thread_info, Position &position) {
+       // Calculate time allotted to search
+ 
+       time = std::max(2, time - thread_data.move_overhead);
+-      thread_info.max_time = time * 8 / 10;
++      // Divided first: time * 8 overflows when no clock was given (INT32_MAX),
++      // which made a node-limited search sleep instead of answering.
++      thread_info.max_time = time / 10 * 8;
+       thread_info.opt_time = (time / 20 + increment) * 6 / 10;
+ 
+     run:

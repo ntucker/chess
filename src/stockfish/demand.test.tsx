@@ -141,7 +141,7 @@ describe('StockfishWhileNeeded', () => {
   });
 
   it('runs Patricia only while one of its steps is the opponent, and a minute after', async () => {
-    mockSettings.opponent = 'patricia-2300';
+    mockSettings.opponent = 'patricia-expert';
     await render([]);
     expect(patriciaHost).toBe(true);
     expect(hosts).toBe(0);

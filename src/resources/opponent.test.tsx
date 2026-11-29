@@ -75,26 +75,27 @@ describe('fetchOpponentMove', () => {
     liteEngine.detach();
   });
 
-  it("picks each Patricia step's move from one search of Patricia's five best", async () => {
+  it("plays each Patricia step's best move within its own node limit", async () => {
     const controller = newController();
     const sent: string[] = [];
     const engine = patricia.attach((command) => sent.push(command), NO_RESTARTS);
     engine.receive('uciok');
-    expect(sent).toContain('setoption name MultiPV value 5');
+    expect(sent).toContain('setoption name MultiPV value 1');
 
-    const expert = fetchOpponentMove(controller, 'patricia-2300', ['e2e4']);
+    const expert = fetchOpponentMove(controller, 'patricia-expert', ['e2e4']);
     await waitForSearch(sent, 'e2e4');
-    // Black to move: its scores are the other way round.
-    engine.receive('info depth 12 multipv 1 score cp 30 nodes 900 pv c7c5');
-    engine.receive('info depth 12 multipv 2 score cp 20 nodes 900 pv e7e5');
-    engine.receive('info depth 12 multipv 3 score cp 5 nodes 900 pv e7e6');
-    engine.receive('info depth 12 multipv 4 score cp -10 nodes 900 pv g8f6');
-    engine.receive('info depth 12 multipv 5 score cp -40 nodes 900 pv b7b6');
+    expect(sent.at(-1)).toBe('go nodes 8000');
+    engine.receive('info depth 6 multipv 1 score cp 20 nodes 7000 pv e7e5');
+    engine.receive('bestmove e7e5');
+    expect(await expert).toBe('e7e5');
+
+    // Full strength searches the same position again, further.
+    const full = fetchOpponentMove(controller, 'patricia-full', ['e2e4']);
+    await waitForSearch(sent, 'e2e4', 2);
+    expect(sent.at(-1)).toBe('go nodes 500000');
+    engine.receive('info depth 12 multipv 1 score cp 30 nodes 420000 pv c7c5');
     engine.receive('bestmove c7c5');
-    // 2300 gives away up to 0.28 pawns: Nf6 (0.4 worse) is out; 2700 up to 0.12: e6 is out.
-    expect(await expert).toBe('e7e6');
-    expect(await fetchOpponentMove(controller, 'patricia-2700', ['e2e4'])).toBe('e7e5');
-    expect(sent.filter((command) => command.startsWith('position'))).toHaveLength(1);
+    expect(await full).toBe('c7c5');
     engine.detach();
   });
 });

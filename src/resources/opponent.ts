@@ -4,10 +4,8 @@ import { useEffect } from 'react';
 
 import type { Analysis } from '@/evaluation/evaluation';
 import type { GameOpponent } from '@/game/game';
-import { lastPosition } from '@/game/replay';
-import { isMaia, isPatricia, type Opponent, PATRICIA_RATINGS } from '@/opponent/opponent';
+import { isMaia, isPatricia, type Opponent, PATRICIA } from '@/opponent/opponent';
 import { patricia } from '@/patricia/engine';
-import { patriciaReply } from '@/patricia/reply';
 import { fullStockfish } from '@/stockfish/engine';
 
 import { getAnalysis } from './analysis';
@@ -19,9 +17,8 @@ import { getMaiaMove } from './maia';
  *
  * - A rating: the move Maia's network for that rating picks, the way people
  *   rated about that tend to play.
- * - A Patricia step: of Patricia's five best moves (`getPatriciaAnalysis`),
- *   the one its rating plays (`patriciaReply`). Every step shares the
- *   position's search. It needs PatriciaHost mounted.
+ * - A Patricia step: Patricia's best move within its step's node limit
+ *   (`getPatriciaMove`). It needs PatriciaHost mounted.
  * - `stockfish`: Stockfish's best move, the first line of the position's
  *   final analysis (`getAnalysis`), so it plays the move the board's arrow
  *   shows. A position the bar or move labels already searched, or are
@@ -43,18 +40,16 @@ export async function fetchOpponentMove(
   line: readonly string[],
 ): Promise<string> {
   if (opponent === 'stockfish-full') return ctrl.fetchIfStale(getFullStockfishMove, line);
-  if (isPatricia(opponent)) {
-    const analysis = await ctrl.fetchIfStale(getPatriciaAnalysis, line);
-    return patriciaReply(analysis, lastPosition(line).turn, PATRICIA_RATINGS[opponent]);
-  }
+  if (isPatricia(opponent))
+    return ctrl.fetchIfStale(getPatriciaMove, PATRICIA[opponent].nodes, line);
   if (opponent !== 'stockfish') return ctrl.fetchIfStale(getMaiaMove, opponent, line);
   return bestMove(await ctrl.fetchIfStale(getAnalysis, 'stockfish', line));
 }
 
-/** The first line's move of Stockfish's final analysis. */
+/** The first line's move of an engine's final analysis. */
 function bestMove({ lines }: Analysis): string {
   const best = lines[0]?.uci;
-  if (!best) throw new Error('Stockfish found no move');
+  if (!best) throw new Error('The engine found no move');
   return best;
 }
 
@@ -69,13 +64,14 @@ export const getFullStockfishMove = new Endpoint(
 );
 
 /**
- * Patricia's final analysis of the position after `line`: its five best
- * moves (`PATRICIA_SEARCH`). Like Maia's moves, a position's answer never
- * changes, and a failure goes stale at once so the next ask tries again.
+ * Patricia's move (UCI) after `line`, the first line of a search of `nodes`
+ * positions. Like Maia's, a position's answer never changes, and a failure
+ * goes stale at once so the next ask tries again.
  */
-export const getPatriciaAnalysis = new Endpoint(
-  (line: readonly string[]) => patricia.analysis(line),
-  { name: 'getPatriciaAnalysis', dataExpiryLength: Infinity, errorExpiryLength: 0 },
+export const getPatriciaMove = new Endpoint(
+  async (nodes: number, line: readonly string[]) =>
+    bestMove(await patricia.analysis(line, { nodes })),
+  { name: 'getPatriciaMove', dataExpiryLength: Infinity, errorExpiryLength: 0 },
 );
 
 /** `opponent` as the opponent of a game (useGame). */

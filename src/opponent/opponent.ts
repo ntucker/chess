@@ -4,15 +4,16 @@ import { FULL_STOCKFISH_MB } from '@/stockfish/fullFiles';
 /**
  * Who the learner plays against, as one ladder of difficulty: Maia at a
  * rating, 1100 to 1900, playing the way people of that rating do; then
- * Patricia (src/patricia), an aggressive engine, held to a rating above
- * Maia's; then Stockfish above them all, playing the move it judges best:
+ * Patricia (src/patricia), an aggressive engine, held below its full
+ * strength by how far it may look, then at full strength; then Stockfish
+ * above them all, playing the move it judges best:
  * lite, which ships with the app, and full Stockfish, its large network,
  * which downloads once when first picked (src/stockfish/full.ts).
  */
 export type Opponent = MaiaRating | PatriciaOpponent | StockfishOpponent;
 
-/** Patricia's steps, easiest first, each named for the rating it plays at (`PATRICIA_RATINGS`). */
-const PATRICIA_OPPONENTS = ['patricia-2300', 'patricia-2700'] as const;
+/** Patricia's steps, easiest first (`PATRICIA`). */
+const PATRICIA_OPPONENTS = ['patricia-expert', 'patricia-master', 'patricia-full'] as const;
 export type PatriciaOpponent = (typeof PATRICIA_OPPONENTS)[number];
 
 /** The Stockfish steps at the top of the ladder, easiest first. */
@@ -34,13 +35,17 @@ export const isPatricia = (opponent: Opponent): opponent is PatriciaOpponent =>
   (PATRICIA_OPPONENTS as readonly Opponent[]).includes(opponent);
 
 /**
- * The rating each Patricia step plays at, which sets how much it may give
- * away a move (src/patricia/reply.ts). Between Maia's top step and
- * Stockfish's estimate, about evenly apart.
+ * How many positions each Patricia step searches per move, and the rating
+ * that plays at, estimated on Maia's (human) scale. The limits are Patricia's
+ * own: no handicap picks a worse move, it only looks less far. The ratings
+ * are its author's calibration (commit d9561f3, 60+0.6s games: 4,000 nodes
+ * about 1900, 8,000 about 2200, 64,000 about 2550), and full strength's is
+ * a guess below Stockfish's, until the app's own matches measure them.
  */
-export const PATRICIA_RATINGS: Record<PatriciaOpponent, number> = {
-  'patricia-2300': 2300,
-  'patricia-2700': 2700,
+export const PATRICIA: Record<PatriciaOpponent, { nodes: number; rating: number }> = {
+  'patricia-expert': { nodes: 8_000, rating: 2200 },
+  'patricia-master': { nodes: 64_000, rating: 2550 },
+  'patricia-full': { nodes: 500_000, rating: 3000 },
 };
 
 /** The landmarks on the ladder, named for who plays there. */
@@ -48,8 +53,9 @@ const PRESETS: Partial<Record<Opponent, string>> = {
   1100: 'Beginner',
   1500: 'Club',
   1900: 'Advanced',
-  'patricia-2300': 'Expert',
-  'patricia-2700': 'Master',
+  'patricia-expert': 'Expert',
+  'patricia-master': 'Master',
+  'patricia-full': 'Attacker',
   stockfish: 'Best move',
   'stockfish-full': 'Full strength',
 };
@@ -63,8 +69,8 @@ export const OPPONENT_PRESETS: readonly Opponent[] = OPPONENTS.filter(
  * How `opponent` is shown: its engine's name, its step on the difficulty
  * ladder, the words that lead up to that step on its name plate ("Plays like
  * a" 1500), a landmark's name if it is one, one sentence on how it plays,
- * and its rating: Maia's is the one it was trained on; Patricia's is the one
- * it's held to and Stockfish's is measured, both estimated (`estimated`) on
+ * and its rating: Maia's is the one it was trained on; Patricia's and
+ * Stockfish's are engine ratings, estimated (`estimated`) on
  * the same scale. `ratedName` when its step's name already says its rating.
  */
 export function describeOpponent(opponent: Opponent) {
@@ -81,16 +87,19 @@ export function describeOpponent(opponent: Opponent) {
       style: `Maia plays the way people rated about ${opponent} do.`,
     };
   if (isPatricia(opponent)) {
-    const rating = PATRICIA_RATINGS[opponent];
+    const { rating } = PATRICIA[opponent];
+    const full = opponent === 'patricia-full';
     return {
       name: 'Patricia',
-      level: `Patricia ${rating}`,
+      level: full ? 'Full Patricia' : `Patricia ${rating}`,
       lead: 'Plays like',
       preset,
       rating,
       estimated: true,
-      ratedName: true,
-      style: `Patricia attacks and sacrifices, giving away about as much as a ${rating} player does.`,
+      ratedName: !full,
+      style: full
+        ? 'Patricia at full strength: an attacking, sacrificing alternative to Stockfish.'
+        : `Patricia attacks and sacrifices, looking only as far as a ${rating} player does.`,
     };
   }
   return {

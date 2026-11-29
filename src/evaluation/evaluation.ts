@@ -126,7 +126,7 @@ export function pawnsLabel(pawns: number): string {
  * The side ahead: by the score for a mate, since a side already mated has
  * `mate` 0; otherwise by the pawns.
  */
-export function evaluationLeader({ score, pawns, mate }: Evaluation): Color {
+function evaluationLeader({ score, pawns, mate }: Evaluation): Color {
   if (mate !== undefined) return score < 0.5 ? 'black' : 'white';
   return pawns < 0 ? 'black' : 'white';
 }

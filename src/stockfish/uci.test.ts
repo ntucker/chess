@@ -160,7 +160,7 @@ describe('forwardNeededLines', () => {
     ]);
   });
 
-  it('passes on the last set of a search that ends before depth 10', () => {
+  it('passes on the last two sets of a search that ends before depth 10', () => {
     const passed: string[] = [];
     const pass = forwardNeededLines((line) => passed.push(line));
     for (const line of [
@@ -173,6 +173,8 @@ describe('forwardNeededLines', () => {
     ])
       pass(line);
     expect(passed).toEqual([
+      // The set before the last too, for when the last was cut short.
+      'info depth 1 multipv 1 score mate 1 nodes 20 pv d8h4',
       'info depth 2 multipv 1 score mate 1 nodes 40 pv d8h4',
       'info depth 2 multipv 2 score cp -30 nodes 40 pv e7e5',
       'bestmove d8h4',

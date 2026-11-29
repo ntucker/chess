@@ -105,11 +105,21 @@ export interface Connection {
 export interface WatchOptions {
   /** Waits behind every other position watched rather than going first. */
   readonly behind?: boolean;
+  /**
+   * How many positions its search visits, instead of the connected engine's
+   * budget: a separate search of the same position, as with Patricia's
+   * opponent steps, which each search a different number.
+   */
+  readonly nodes?: number;
 }
 
-/** A position someone is watching. */
+/** A position someone is watching, at one search size. */
 interface Wanted {
+  /** Its place in `wanted`: its moves, and its `nodes` if it has its own. */
+  readonly key: string;
   readonly line: readonly string[];
+  /** How many positions its search visits, if not the engine's budget (`WatchOptions.nodes`). */
+  readonly nodes?: number;
   readonly watchers: Set<Watcher>;
   /** Those of `watchers` that wait behind every other position (`WatchOptions.behind`). */
   readonly behind: Set<Watcher>;
@@ -124,6 +134,8 @@ interface Search {
   readonly wanted: Wanted;
   /** How many lines each of its depths prints: the budget's ranks, or fewer when fewer moves are legal. */
   readonly ranks: number;
+  /** How many positions it visits. */
+  readonly nodes: number;
   /** The set of lines being printed (`addLine`). */
   printing: readonly SearchLine[];
   /**
@@ -188,7 +200,7 @@ export interface UciEngine {
    */
   watch(line: readonly string[], watcher: Watcher, options?: WatchOptions): () => void;
   /** The final analysis of the position after `line` (`watch`). */
-  analysis(line: readonly string[]): Promise<FinalAnalysis>;
+  analysis(line: readonly string[], options?: WatchOptions): Promise<FinalAnalysis>;
   /**
    * The host can't start an engine, and trying again won't help, as when the
    * site serves another build's files: fails every position watched, and each
@@ -234,9 +246,17 @@ export function createUciEngine(name: string, defaultBudget: SearchBudget): UciE
   }
 
   function watch(line: readonly string[], watcher: Watcher, options?: WatchOptions): () => void {
-    const key = line.join(' ');
+    const { nodes } = options ?? {};
+    const key = nodes === undefined ? line.join(' ') : `${line.join(' ')} @${nodes}`;
     const known = wanted.get(key);
-    const position = known ?? { line, watchers: new Set(), behind: new Set(), failures: 0 };
+    const position = known ?? {
+      key,
+      line,
+      nodes,
+      watchers: new Set(),
+      behind: new Set(),
+      failures: 0,
+    };
     if (!options?.behind) {
       // To the end, as the newest.
       wanted.delete(key);
@@ -307,6 +327,7 @@ export function createUciEngine(name: string, defaultBudget: SearchBudget): UciE
       wanted: next,
       // A finished game still gets one line: its score, with no move.
       ranks: Math.max(1, Math.min(connected.budget.ranks, legalMoveCount(next.line))),
+      nodes: next.nodes ?? connected.budget.nodes,
       printing: [],
       stopping: false,
     };
@@ -314,7 +335,7 @@ export function createUciEngine(name: string, defaultBudget: SearchBudget): UciE
     // lines whatever came before it.
     connected.send('ucinewgame');
     connected.send(positionCommand(next.line));
-    connected.send(`go nodes ${connected.budget.nodes}`);
+    connected.send(`go nodes ${running.nodes}`);
     awaitAnswer(connected);
   }
 
@@ -341,15 +362,15 @@ export function createUciEngine(name: string, defaultBudget: SearchBudget): UciE
     if (!running) return;
     const info = parseInfo(line);
     if (info) {
-      if (!running.stopping) finishDepth(running, info, session.budget.nodes);
+      if (!running.stopping) finishDepth(running, info);
     } else if (line.startsWith('bestmove')) finishSearch();
   }
 
   /** Takes in a line `search` printed, and tells its watchers when it finishes a deeper depth. */
-  function finishDepth(search: Search, info: SearchLine, nodes: number) {
+  function finishDepth(search: Search, info: SearchLine) {
     search.printing = addLine(search.printing, info, info.rank);
     const { printing, wanted: position } = search;
-    if (!isWholeDepth(printing, search.ranks, nodes)) return;
+    if (!isWholeDepth(printing, search.ranks, search.nodes)) return;
     if (position.deepest && printing[0].depth <= position.deepest.depth) return;
     position.deepest = {
       lines: printing.map(analysisLine(position.line)),
@@ -380,8 +401,7 @@ export function createUciEngine(name: string, defaultBudget: SearchBudget): UciE
 
   /** Stops watching `position`: it's final, or failed. */
   function remove(position: Wanted) {
-    const key = position.line.join(' ');
-    if (wanted.get(key) === position) wanted.delete(key);
+    if (wanted.get(position.key) === position) wanted.delete(position.key);
   }
 
   /** Stops watching `position`, and tells its watchers it failed with `error`. */
@@ -445,7 +465,7 @@ export function createUciEngine(name: string, defaultBudget: SearchBudget): UciE
   return {
     attach,
     watch,
-    analysis: (line) => finalAnalysis((watcher) => watch(line, watcher)),
+    analysis: (line, options) => finalAnalysis((watcher) => watch(line, watcher, options)),
     unavailable,
   };
 }

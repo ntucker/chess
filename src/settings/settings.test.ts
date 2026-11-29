@@ -16,8 +16,9 @@ describe('settings', () => {
       1700,
       1800,
       1900,
-      'patricia-2300',
-      'patricia-2700',
+      'patricia-expert',
+      'patricia-master',
+      'patricia-full',
       'stockfish',
       'stockfish-full',
     ]);
