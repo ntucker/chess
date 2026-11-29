@@ -82,6 +82,8 @@ describe('speedOf', () => {
     expect(speedOf('600+0')).toBe('rapid');
     expect(speedOf('1800+30')).toBe('classical');
     expect(speedOf('1/259200')).toBe('daily');
+    expect(speedOf('40/9000:3600')).toBe('classical');
+    expect(speedOf('40/600')).toBe('rapid');
     expect(speedOf(undefined)).toBeUndefined();
   });
 });

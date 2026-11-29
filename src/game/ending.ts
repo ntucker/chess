@@ -57,7 +57,7 @@ export function gameEnding(
   };
 }
 
-/** How a game that ended went for `side`, for a game played elsewhere, whose board may not show it (`PgnResult`). */
+/** How a game played elsewhere went for `side`, from its PGN result: its board may not show the ending. */
 export function sideMood(result: PgnResult, side: Color): Mood {
   if (result === '1/2-1/2') return 'drawn';
   return result === (side === 'white' ? '1-0' : '0-1') ? 'won' : 'lost';

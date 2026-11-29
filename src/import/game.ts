@@ -74,17 +74,23 @@ function openingFromUrl(url?: string) {
 }
 
 /**
- * The pace of a `TimeControl` tag: seconds plus seconds a move (`180+2`), as
- * lichess counts it (the clock plus 40 moves' increments), or a day a move (`1/86400`).
+ * The pace of a `TimeControl` tag, as lichess counts it (the clock plus 40
+ * moves' increments): seconds plus seconds a move (`180+2`). A period of moves
+ * in seconds (`40/9000`, the first of `40/9000:3600`) counts its seconds; one
+ * move in a day or more (`1/86400`) is a correspondence game.
  */
 export function speedOf(control?: string): Speed | undefined {
-  if (!control) return undefined;
-  if (control.includes('/')) return 'daily';
-  const [base, increment = 0] = control.split('+').map(Number);
+  const first = control?.split(':')[0];
+  if (!first) return undefined;
+  const [moves, clock] = first.includes('/') ? first.split('/') : ['', first];
+  const [base, increment = 0] = clock.split('+').map(Number);
   if (!Number.isFinite(base) || !Number.isFinite(increment)) return undefined;
+  if (moves === '1' && base >= DAY_SECONDS) return 'daily';
   const total = base + 40 * increment;
   return total < 180 ? 'bullet' : total < 480 ? 'blitz' : total < 1500 ? 'rapid' : 'classical';
 }
+
+const DAY_SECONDS = 24 * 60 * 60;
 
 /** A PGN date (`2017.12.02`) as `2017-12-02`, when it names a whole day. */
 function dateOf(date?: string) {
