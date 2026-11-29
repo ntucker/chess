@@ -123,8 +123,11 @@ Measured examples are on the [definition page](https://claude.ai/artifact/KwG2x7
 Where this differs from Rules below, it wins; piece M builds it and rewrites those Rules to match.
 
 Only the opponent's moves carry chances, so no number reads how often our side plays a move (the
-learner can learn to play anything). Our moves are chosen by quality alone: the guide's move (the
-one Stockfish rates best where the guide has several), else Stockfish's best. The opponent plays
+learner can learn to play anything). We can choose any route, so every route of ours counts as
+certain: at each of our turns any reasonable move (one that labels good, `labelMove`) may be played,
+not only Stockfish's best, since a slightly worse move can lead the opponent into a mistake. The
+payoff takes, at each of our turns, the reasonable move with the best expected result against the
+band's replies (the guide's move where it ties). The opponent plays
 each move its rating band plays 5% or more. So `guideOrder` (`src/lesson/mistakes.ts`) stops ordering
 our moves by games, and the gain and Found rate, which read our side's replies, go (below).
 
