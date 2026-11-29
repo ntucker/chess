@@ -1,6 +1,6 @@
 import { Surface, useFlickGesture, useTheme } from '@reactive/silk-native';
 import { type ComponentProps, type ReactNode, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { PixelRatio, StyleSheet, View } from 'react-native';
 import { GestureDetector } from 'react-native-gesture-handler';
 
 import { asideAfter, type CardAside } from '@/board/cardAside';
@@ -292,18 +292,36 @@ export function BoardColumnPlaceholder({ still }: { readonly still?: StillGame }
   );
 }
 
+/**
+ * Drawn the size chessground draws the board that replaces it, centered as it
+ * is, so none of it shows around that board. Until the frame is measured (a
+ * pre-rendered page before its script runs), it fills the frame.
+ */
 function StillBoard({ moves, orientation, turnsWithSavedSide }: StillGame) {
   const last = moves && lastStep(moves);
+  const styles = useNarrowStyles(STYLES);
+  const [squareSize, setSquareSize] = useState<number>();
   return (
-    <View {...(turnsWithSavedSide && SAVED_SIDE_PROPS)}>
+    <View
+      {...(turnsWithSavedSide && SAVED_SIDE_PROPS)}
+      style={styles.still}
+      onLayout={(event) => setSquareSize(boardSquareSize(event.nativeEvent.layout.width))}
+    >
       <MiniBoard
         position={last?.key}
         orientation={orientation}
         lit={last?.move ? [last.move.from, last.move.to] : []}
         highlight="lastMove"
+        squareSize={squareSize}
       />
     </View>
   );
+}
+
+/** Chessground's square in a board `width` wide: whole device pixels (its `updateBounds`). */
+function boardSquareSize(width: number) {
+  const ratio = PixelRatio.get();
+  return Math.floor((width * ratio) / 8) / ratio;
 }
 
 /**
@@ -332,11 +350,7 @@ function BoardFrame({
       <View
         style={[styles.fill, { borderRadius: theme.semantic.radius.md - 1, overflow: 'hidden' }]}
       >
-        {still ? (
-          <View style={StyleSheet.absoluteFill}>
-            <StillBoard {...still} />
-          </View>
-        ) : null}
+        {still ? <StillBoard {...still} /> : null}
         {children}
       </View>
     </Surface>
@@ -398,6 +412,7 @@ const STYLES = narrowStyles((px) => ({
     marginHorizontal: px(PLAYER_DISC.size.minus(EVALUATION_BAR_WIDTH).times(0.5)),
   },
   frame: { flex: 1, aspectRatio: 1 },
+  still: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
   program: {
     flexGrow: 1,
     flexShrink: 1,
