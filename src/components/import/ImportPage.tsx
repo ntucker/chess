@@ -15,7 +15,14 @@ import { reviewHref } from '@/review/address';
 import { pieceColors } from '@/theme/pieceColors';
 import { fonts } from '@/theme/theme';
 
-const WEB = process.env.EXPO_OS === 'web';
+/**
+ * Whether a button can read the clipboard: only a browser lets it (a phone
+ * pastes from the box's own menu). Read only in the browser, never in the export.
+ */
+const CAN_PASTE =
+  process.env.EXPO_OS === 'web' &&
+  typeof navigator !== 'undefined' &&
+  Boolean(navigator.clipboard?.readText);
 
 /**
  * Import (/import): a box to paste a game into, and the game it reads, a
@@ -29,7 +36,8 @@ export function ImportPage({ q }: { readonly q?: string }) {
       header={{ place: { name: 'Import' }, back: { href: '/', label: 'Back to the board' } }}
       maxWidth={IMPORT_MAX}
     >
-      <BrowserOnly fallback={<ImportBox text="" onText={() => {}} />}>
+      <BrowserOnly fallback={<ImportBox text="" onText={() => {}} canPaste={false} />}>
+        {/* The box reads `initial` once, so a new ?q= takes a new box. */}
         <Importer key={q} initial={q ?? ''} />
       </BrowserOnly>
     </Page>
@@ -44,7 +52,7 @@ export function Importer({ initial }: { readonly initial: string }) {
   const game = useMemo(() => gameFromPgn(text), [text]);
   return (
     <Stack gap="4" style={styles.content}>
-      <ImportBox text={text} onText={setText} />
+      <ImportBox text={text} onText={setText} canPaste={CAN_PASTE} />
       {game ? <GameRow game={game} side={side} onSide={setSide} /> : null}
     </Stack>
   );
@@ -54,13 +62,13 @@ export function Importer({ initial }: { readonly initial: string }) {
 function ImportBox({
   text,
   onText,
+  canPaste,
 }: {
   readonly text: string;
   readonly onText: (text: string) => void;
+  /** Paste reads the clipboard: false where the page can't, and in the export, which can't know. */
+  readonly canPaste: boolean;
 }) {
-  // Only a browser can read the clipboard from a button: a phone pastes from the box's own menu.
-  // Only a browser can read the clipboard from a button: a phone pastes from the box's own menu.
-  const canPaste = WEB && Boolean(navigator.clipboard?.readText);
   const action = text
     ? ({ icon: 'close', label: 'Clear', onPress: () => onText('') } as const)
     : canPaste

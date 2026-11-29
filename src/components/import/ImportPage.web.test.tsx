@@ -58,6 +58,23 @@ describe('Importer', () => {
     unmount();
   });
 
+  it('clears the box, and keeps the side picked for the next game typed in', () => {
+    const { host, unmount } = render(PGN);
+    act(() => byLabel(host, 'Review as Black')!.click());
+    act(() => byLabel(host, 'Clear')!.click());
+    expect(host.querySelector('[role="link"]')).toBeNull();
+    const box = host.querySelector('textarea')!;
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(
+        box,
+        '1. e4 e5',
+      );
+      box.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    expect(byLabel(host, 'Review White – Black as Black')).not.toBeNull();
+    unmount();
+  });
+
   it('shows no row for text that holds no game, and disables a variant', () => {
     const empty = render('hello');
     expect(empty.host.querySelector('[role="link"]')).toBeNull();
