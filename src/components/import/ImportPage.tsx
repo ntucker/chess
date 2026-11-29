@@ -10,15 +10,16 @@ import { Page } from '@/components/Page';
 import { PieceGlyph } from '@/components/PieceGlyph';
 import { Tip } from '@/components/Tip';
 import { type Color, colorName, opposite } from '@/game/replay';
-import { dayLabel, gameFromPgn, type ImportedGame, scoreOf, type Speed } from '@/import/game';
+import { sideScore } from '@/game/origin';
+import { dayLabel, gameFromPgn, type ImportedGame, type Speed } from '@/import/game';
 import { reviewHref } from '@/review/address';
 import { pieceColors } from '@/theme/pieceColors';
 import { fonts } from '@/theme/theme';
 
 /**
  * Whether a button can read the clipboard: only a browser lets it (a phone
- * pastes from the box's own menu). Safe to work out in the export, but only the
- * box drawn in the browser uses it: the export's box has no Paste, which can't know.
+ * pastes from the box's own menu). Worked out as the module loads, false in the
+ * export; only the box drawn in the browser uses it.
  */
 const CAN_PASTE =
   process.env.EXPO_OS === 'web' &&
@@ -127,7 +128,7 @@ function GameRow({
   const other = opposite(side);
   const { white = 'White', black = 'Black' } = game.players;
   const playable = game.standard;
-  const score = scoreOf(game.result, side);
+  const score = sideScore(game.result, side);
   const detail = [game.opening, playable && `${Math.ceil(game.moves.length / 2)} moves`]
     .filter(Boolean)
     .join(' · ');
@@ -214,7 +215,7 @@ function GameRow({
 
 const NOT_STANDARD = 'The review needs standard chess from the start position.';
 
-type Score = NonNullable<ReturnType<typeof scoreOf>>;
+type Score = NonNullable<ReturnType<typeof sideScore>>;
 type SemanticColor = ReturnType<typeof useTheme>['theme']['semantic']['color'];
 
 /** Each score's name, for screen readers, and its badge's tone. */

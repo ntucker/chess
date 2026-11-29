@@ -2,7 +2,7 @@ import { Chess } from 'chessops/chess';
 import { parsePgn } from 'chessops/pgn';
 
 import { gameLink, type PgnResult, pgnResult, type Players } from '@/game/origin';
-import { type Color, playMove, sanToUci } from '@/game/replay';
+import { playMove, sanToUci } from '@/game/replay';
 import type { Uci } from '@/lesson/lesson';
 
 /** A game's pace, as both sites sort games by it. */
@@ -90,13 +90,6 @@ export function speedOf(control?: string): Speed | undefined {
 function dateOf(date?: string) {
   const day = date?.match(/^(\d{4})\.(\d{2})\.(\d{2})$/);
   return day ? `${day[1]}-${day[2]}-${day[3]}` : undefined;
-}
-
-/** The learner's score in a game that ended: 1 for a win, ½ for a draw, 0 for a loss. */
-export function scoreOf(result: PgnResult | undefined, side: Color) {
-  if (!result) return undefined;
-  if (result === '1/2-1/2') return '½';
-  return (result === '1-0') === (side === 'white') ? '1' : '0';
 }
 
 /** When a game was played, as a list says it: "Today", "Yesterday", "Nov 22", or "Dec 2017" in another year. */

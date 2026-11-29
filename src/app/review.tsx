@@ -10,7 +10,7 @@ const first = (value: Param) => (Array.isArray(value) ? value[0] : value);
 
 /**
  * A finished game reviewed move by move, at `/review?moves=…&side=…&lesson=…&ply=…`;
- * a game played elsewhere adds `&white=…&black=…&from=…` (`ReviewAddress`).
+ * a game played elsewhere adds `&white=…&black=…&from=…&result=…` (`ReviewAddress`).
  */
 export default function ReviewRoute() {
   const { moves, side, lesson, ply, white, black, from, result } =

@@ -4,7 +4,7 @@
  * of `src/review/`.
  */
 import { resultVerdict } from '@/game/ending';
-import type { PgnResult } from '@/game/origin';
+import { type PgnResult, sideScore } from '@/game/origin';
 import { analyze, type Color, type Ply } from '@/game/replay';
 import { plural } from '@/words';
 
@@ -64,8 +64,10 @@ function gameLength(plies: readonly Ply[], learner: Color, ended?: PgnResult) {
   const length = plural(Math.ceil((plies.length - 1) / 2), 'move');
   const last = analyze(plies.at(-1)!);
   if (!last.result && ended) {
-    if (ended === '1/2-1/2') return `Drawn in ${length}.`;
-    return `You ${(ended === '1-0') === (learner === 'white') ? 'won' : 'lost'} in ${length}.`;
+    const score = sideScore(ended, learner);
+    return score === '½'
+      ? `Drawn in ${length}.`
+      : `You ${score === '1' ? 'won' : 'lost'} in ${length}.`;
   }
   // Reviewed before it ended: the side to move resigned.
   if (!last.result) {

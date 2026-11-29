@@ -98,7 +98,7 @@ describe('addressOrigin', () => {
       link: { url: 'https://lichess.org/q7ZvsdUF', site: 'lichess' },
       ended: '1/2-1/2',
     });
-    expect(addressOrigin({ from: 'https://example.com/x' })).toEqual({
+    expect(addressOrigin({ from: 'https://example.com/x', result: '*' })).toEqual({
       players: { white: undefined, black: undefined },
       link: undefined,
       ended: undefined,

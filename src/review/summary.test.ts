@@ -49,6 +49,9 @@ describe('summaryHeadline', () => {
     expect(summaryHeadline({ ...input, learner: 'black', ended: '0-1' }).detail).toBe(
       'You won in 2 moves. No moments to replay.',
     );
+    expect(summaryHeadline({ ...input, learner: 'black', ended: '1-0' }).detail).toBe(
+      'You lost in 2 moves. No moments to replay.',
+    );
     // The board's own ending wins: a mate is a mate.
     expect(
       summaryHeadline({

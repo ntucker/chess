@@ -43,7 +43,11 @@ interface ReviewOf {
   readonly lesson?: Lesson;
   /** The move the review opens at, as a shared link names it; the start without one. */
   readonly opensAt?: number;
-  /** How a game played elsewhere ended, when its board doesn't show it (`summaryHeadline`). */
+  /**
+   * How a game played elsewhere ended, when its board doesn't show it. The
+   * review hands it back as is, so the headline (`summaryHeadline`) reads it
+   * with the rest of the game.
+   */
   readonly ended?: PgnResult;
   /**
    * Whether the page is in front. Behind another screen it asks Stockfish

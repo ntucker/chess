@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { dayLabel, gameFromPgn, scoreOf, speedOf } from './game';
+import { dayLabel, gameFromPgn, speedOf } from './game';
 
 const LICHESS = `[Event "Rated blitz game"]
 [Site "https://lichess.org/q7ZvsdUF"]
@@ -83,16 +83,6 @@ describe('speedOf', () => {
     expect(speedOf('1800+30')).toBe('classical');
     expect(speedOf('1/259200')).toBe('daily');
     expect(speedOf(undefined)).toBeUndefined();
-  });
-});
-
-describe('scoreOf', () => {
-  it('scores the game for the side the review takes', () => {
-    expect(scoreOf('1-0', 'white')).toBe('1');
-    expect(scoreOf('1-0', 'black')).toBe('0');
-    expect(scoreOf('0-1', 'black')).toBe('1');
-    expect(scoreOf('1/2-1/2', 'white')).toBe('½');
-    expect(scoreOf(undefined, 'white')).toBeUndefined();
   });
 });
 
