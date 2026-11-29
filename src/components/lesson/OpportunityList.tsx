@@ -25,9 +25,10 @@ import { opportunityMarks } from '@/lesson/marks';
 import { markId } from '@/lesson/mistakes';
 import { guideCues, lessonOpportunities, type Opportunity } from '@/lesson/opportunities';
 import { RATING_BANDS } from '@/lichess/explorer';
-import type { Find } from '@/opportunity/finder';
 import { bySource, cueOf, type SavedFind } from '@/opportunity/saved';
-import type { FinderRun } from '@/opportunity/useFinder';
+import type { Find } from '@/opportunity/finder';
+import type { Setup } from '@/opportunity/setups';
+import type { SetupRun } from '@/opportunity/useFinder';
 import type { ReplySource } from '@/opportunity/walk';
 import type { Mark, MarkedPositions } from '@/progress/progress';
 import { type Density, FadingScroll } from '@/theme/Narrow';
@@ -50,7 +51,7 @@ interface Props {
   readonly onPlay: (line: readonly Uci[]) => void;
   /** The finds the learner saved on this lesson, which follow the lesson's own. */
   readonly saved: SavedProps;
-  /** The finder run from a position of the board (`useFinder`), whose finds follow the saved ones. */
+  /** The set-up estimate run from a position of the board (`useSetupFinder`), whose rows follow the saved ones. */
   readonly finder: FinderProps;
   /**
    * `compact`, a phone's page: the rows alone, which the page scrolls.
@@ -59,21 +60,19 @@ interface Props {
   readonly density: Density;
 }
 
-/** The learner's saved finds, and saving or forgetting one. */
+/** The learner's saved finds, and forgetting one. */
 export interface SavedProps {
   readonly finds: readonly SavedFind[];
-  /** Saves one of the finder's finds, with the numbers of its source. */
-  readonly onSave: (find: Find) => void;
   /** Forgets the saved find at `cue` (`cueOf`). */
   readonly onUnsave: (cue: PositionKey) => void;
 }
 
 /** The finder's part of the list. */
 export interface FinderProps {
-  readonly run: FinderRun;
+  readonly run: SetupRun;
   /**
    * Where it runs from: nowhere yet on this lesson, the position the board
-   * shows, or another one (its finds are from there).
+   * shows, or another one (its set-ups are from there).
    */
   readonly from: 'none' | 'here' | 'elsewhere';
   /** Where its replies come from (`FinderAsk.source`), named on its source chip. */
@@ -91,9 +90,9 @@ export interface FinderProps {
  * learner's winning chances each time). Its rank multiplies those three. A
  * row's progress mark leads it, as the move's row has it in the candidate
  * list. Pressing a row plays Act I and hands the learner the board at the
- * cue. After them, the finder's (`FinderPart`): run from the board's
- * position, its finds join as Stockfish confirms them, ranked apart, since
- * their shares are Maia's estimate rather than counted games.
+ * cue. After them, the set-up estimate's (`FinderPart`): run from the board's
+ * position, its set-ups join nearest first and sharpen as Stockfish searches,
+ * ranked apart, since their numbers are estimates.
  */
 export function OpportunityList({
   lesson,
@@ -132,25 +131,17 @@ export function OpportunityList({
   ));
   // Every cue the lesson lists from its start, so a find on one the board has passed stays off the finder's and saved parts.
   const listed = shown ? guideCues(shown.lesson) : NO_CUES;
-  // The finder lists only what neither the lesson nor the saved finds list.
-  const taken = useMemo(() => new Set([...listed, ...savedCues]), [listed, savedCues]);
   const found = (
     <>
       <SavedPart saved={saved} listed={listed} styles={styles} onPlay={onPlay} />
-      <FinderPart
-        finder={finder}
-        taken={taken}
-        onSave={saved.onSave}
-        styles={styles}
-        onPlay={onPlay}
-      />
+      <FinderPart finder={finder} styles={styles} onPlay={onPlay} />
     </>
   );
-  // The column heads show only where some row does, so a find another row's cue leaves out doesn't count.
+  // The column heads show only where some row does, so a saved find a lesson's row lists doesn't count.
   const anyRow =
     rows.length > 0 ||
     [...savedCues].some((cue) => !listed.has(cue)) ||
-    finder.run.finds.some((find) => !taken.has(cueOf(find)));
+    finder.run.setups.length > 0;
   return (
     <Stack style={compact ? STATIC.compact : labelled}>
       <View style={[STATIC.line, STATIC.headWrap]}>
@@ -229,36 +220,32 @@ const SAVED_TIP =
   'Finds you saved, kept on this device. The lesson plays each one like its own: your cue, then the payoff.';
 
 /**
- * The finder's part of the list: its heading, source chip and button
- * (`finderAction`), then its finds best first, leaving out any whose mistake
- * leads to a position the lesson's rows or the saved finds already list
- * (`taken`), however its line got there. Each row's bookmark saves it. A
- * spinner shows while it runs.
+ * The set-up estimate's part of the list: its heading, source chip and
+ * button (`finderAction`), then its set-ups best first. Saving one waits
+ * until saved finds can hold set-ups, so its rows keep the bookmark's room
+ * empty. A spinner shows while it runs.
  */
 function FinderPart({
   finder: { run, from, source, onFind },
-  taken,
-  onSave,
   styles,
   onPlay,
 }: {
   readonly finder: FinderProps;
-  readonly taken: ReadonlySet<PositionKey>;
-  readonly onSave: (find: Find) => void;
   readonly styles: Styles;
   readonly onPlay: (line: readonly Uci[]) => void;
 }) {
   // Each row replays its line: once per run's answer, not per render.
-  const found = useMemo(() => run.finds.map((find) => ({ find, row: findRow(find) })), [run.finds]);
-  // Each find leads to its own position (the finder keeps one per position), so `next` keys its row.
-  const rows = found.filter(({ row: { next } }) => !taken.has(next));
+  const rows = useMemo(
+    () => run.setups.map((setup) => setupRow(run.line, setup)),
+    [run.line, run.setups],
+  );
   // Done where it runs from: it found nothing, or an answer failed (the button retries).
   const done = from === 'here' && !run.running;
   const note = !done
     ? undefined
     : run.retry
       ? 'The search stopped short: an engine failed.'
-      : found.length
+      : rows.length
         ? undefined
         : 'No opportunity found from here.';
   return (
@@ -270,20 +257,15 @@ function FinderPart({
         <SourceChip source={source} />
         {run.running ? (
           <Tip tip={SEARCHING_TIP}>
-            <Spinner size="sm" tone="accent" label="Searching for opportunities" />
+            <Spinner size="sm" tone="accent" label="Searching for set-ups" />
           </Tip>
         ) : null}
         <View style={STATIC.grow} />
         <IconActions actions={[finderAction(from, run, onFind)]} />
       </Inline>
-      {rows.map(({ find, row }) => (
-        <Row
-          key={row.next}
-          row={row}
-          styles={styles}
-          onPlay={onPlay}
-          bookmark={saveAction(find, onSave)}
-        />
+      {/* Each set-up is entered into its own position (the estimate keeps one per position), so `next` keys its row. */}
+      {rows.map((row) => (
+        <Row key={row.next} row={row} styles={styles} onPlay={onPlay} />
       ))}
       {note ? (
         <Text role="caption" tone="secondary" style={[styles.finder, STATIC.empty]}>
@@ -299,25 +281,19 @@ function FinderPart({
  * runs from there and stopped short, try the failed answers again; disabled
  * while it runs or once it is done.
  */
-function finderAction(from: FinderProps['from'], run: FinderRun, onFind: () => void): IconAction {
+function finderAction(from: FinderProps['from'], run: SetupRun, onFind: () => void): IconAction {
   if (from !== 'here') return { icon: 'search', tip: FIND_TIP, onPress: onFind };
   if (run.retry && !run.running) return { icon: 'refresh', tip: 'Try again', onPress: run.retry };
   return { icon: 'search', tip: FIND_TIP };
 }
 
-const FIND_TIP = 'Find opportunities from this position';
+const FIND_TIP = 'Find set-ups from this position';
 
-const SEARCHING_TIP = 'Searching on this device: the first finds take a few minutes.';
+const SEARCHING_TIP =
+  'Searching on this device: the likeliest set-ups show within seconds, and the numbers sharpen as Stockfish looks deeper.';
 
 const FINDER_TIP =
-  "Looks for the opponent's likely mistakes from the board's position, on this device: Stockfish judges each reply players are likely to make. Each find joins the list once confirmed; the whole search takes a while.";
-
-/** A finder row's bookmark that saves `find`. */
-const saveAction = (find: Find, onSave: (find: Find) => void): IconAction => ({
-  icon: 'bookmark-outline',
-  tip: 'Save this find: the lesson then plays it like its own',
-  onPress: () => onSave(find),
-});
+  "Looks for set-ups from the board's position, on this device: moves of yours after which players at this level often go wrong. Each is estimated from Stockfish's quick look at the replies players are likely to make, nearest first.";
 
 /** A row's bookmark that forgets the saved find at `cue`. */
 const unsaveAction = (cue: PositionKey, onUnsave: (cue: PositionKey) => void): IconAction => ({
@@ -450,6 +426,29 @@ const lessonRow = (
   mark,
   hint: 'Plays the line up to your cue',
 });
+
+/**
+ * A set-up as a row, its line from the lesson's start through `from` (where
+ * the estimate runs from) to the learner's entering move: a press plays that
+ * move, and the opponent answers as it would in a game. Its meters are the
+ * estimate's: Set up its reach, Trapped the share of replies that are
+ * mistakes, Gain what each of those pays.
+ */
+function setupRow(from: readonly Uci[], { line, reach, trapped, gain }: Setup): ListRow {
+  const through = [...from, ...line];
+  const { key, move } = lastStep(through);
+  return {
+    line: through,
+    next: key,
+    san: move!.san,
+    reach,
+    share: trapped,
+    // The estimate plays no punishment, so it never knows of a mate.
+    mates: false,
+    gain,
+    hint: 'Plays the line through your set-up move',
+  };
+}
 
 /** A find as a row: its line through the mistake, and whether its punishment mates where Act III ends. */
 function findRow({

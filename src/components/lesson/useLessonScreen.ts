@@ -39,13 +39,13 @@ import { useLesson } from '@/lesson/useLesson';
 import { RATING_BANDS } from '@/lichess/explorer';
 import { MAIA_RATINGS } from '@/maia/ratings';
 import type { Cue } from '@/opportunity/cue';
-import { type SavedFind, savedFind, withSavedFinds } from '@/opportunity/saved';
-import { useFinder } from '@/opportunity/useFinder';
+import { type SavedFind, withSavedFinds } from '@/opportunity/saved';
+import { useSetupFinder } from '@/opportunity/useFinder';
 import type { ReplySource } from '@/opportunity/walk';
 import { describeOpponent, isStockfish, type Opponent } from '@/opponent/opponent';
 import { getAccounts } from '@/resources/accounts';
 import { getLesson, LessonIndexContext, type LessonId } from '@/resources/lesson';
-import { getSavedFinds, saveFind, unsaveFind } from '@/resources/savedFinds';
+import { getSavedFinds, unsaveFind } from '@/resources/savedFinds';
 import { positionHref, reviewHref } from '@/review/address';
 import { useSettings } from '@/settings/SettingsProvider';
 
@@ -435,10 +435,6 @@ export function useLessonScreen({
             onPlay: (line) => dispatchGame({ type: 'newGame', moves: line }),
             saved: {
               finds: saved,
-              onSave: (find) => {
-                if (id)
-                  void ctrl.fetch(saveFind, { lesson: id, find: savedFind(find, finder.source) });
-              },
               onUnsave: (cue) => {
                 if (id) void ctrl.fetch(unsaveFind, { lesson: id, cue });
               },
@@ -476,7 +472,7 @@ export function useLessonScreen({
 const NO_FINDS: readonly SavedFind[] = [];
 
 /**
- * The opportunity finder on the lesson `picked`, for its list: run from the
+ * The set-up estimate (`useSetupFinder`) on the lesson `picked`, for its list: run from the
  * position the board showed when the learner last asked, while `active`
  * (Explore, in front). The replies it reads are lichess's games in the
  * opponent's band when the learner signed in with lichess, else Maia's at the
@@ -505,7 +501,7 @@ function useLessonFinder(
     [picked, line, source],
   );
   return {
-    run: useFinder(active ? ask : undefined),
+    run: useSetupFinder(active ? ask : undefined),
     from: !line ? 'none' : sameLine(line, shownLine) ? 'here' : 'elsewhere',
     source,
     onFind: () => picked && setFrom({ lesson: picked, line: shownLine }),

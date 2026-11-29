@@ -24,9 +24,11 @@ jest.mock('@/resources/opponent', () => mockStandIns().opponent);
 let mockFocused = true;
 jest.mock('expo-router', () => ({ useIsFocused: () => mockFocused }));
 jest.mock('@/stockfish/demand', () => mockStandIns().demand);
-// The finder finds nothing; what it is asked is recorded.
-const mockUseFinder = jest.fn((_ask: unknown) => ({ finds: [], running: false }));
-jest.mock('@/opportunity/useFinder', () => ({ useFinder: (ask: unknown) => mockUseFinder(ask) }));
+// The set-up estimate finds nothing; what it is asked is recorded.
+const mockUseFinder = jest.fn((_ask: unknown) => ({ line: [], setups: [], running: false }));
+jest.mock('@/opportunity/useFinder', () => ({
+  useSetupFinder: (ask: unknown) => mockUseFinder(ask),
+}));
 const mockFetchIfStale = jest.fn((..._args: unknown[]) => {});
 // The device's accounts (`getAccounts`): none unless a test signs in.
 let mockAccounts: object | undefined;

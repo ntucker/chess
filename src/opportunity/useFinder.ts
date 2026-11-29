@@ -96,6 +96,8 @@ function opportunitiesFound(input: FinderInput): Finding<readonly Find[]> {
 
 /** A run of the set-up estimate (`estimateSetups`) as far as the answers in the store take it. */
 export interface SetupRun extends Omit<FinderRun, 'finds'> {
+  /** The moves from the starting position to where it runs from, which each set-up's line follows. */
+  readonly line: readonly Uci[];
   /** The set-ups found so far, best first. */
   readonly setups: readonly Setup[];
 }
@@ -108,8 +110,10 @@ export interface SetupRun extends Omit<FinderRun, 'finds'> {
  */
 export function useSetupFinder(ask: FinderAsk | undefined): SetupRun {
   const { found, running, retry } = useRun(ask, setupsFound);
-  return { setups: found ?? [], running, retry };
+  return { line: ask?.line ?? NO_LINE, setups: found ?? [], running, retry };
 }
+
+const NO_LINE: readonly Uci[] = [];
 
 function setupsFound(input: SetupInput): Finding<readonly Setup[]> {
   const { requests, setups } = estimateSetups(input);
