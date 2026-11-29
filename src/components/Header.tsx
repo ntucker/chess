@@ -11,6 +11,7 @@ import { LichessAccount } from '@/components/LichessAccount';
 import { CHEVRON_WIDTH, type Destination, PlaceLink } from '@/components/PlaceLink';
 import { SourceLink } from '@/components/SourceLink';
 import { ThemeSwitch } from '@/components/ThemeSwitch';
+import { Tip } from '@/components/Tip';
 import { NARROW_CSS_LOADS, narrowCalc, narrowLength, narrowStyles } from '@/theme/narrow';
 import { NarrowOnly, useNarrowPart, useNarrowStyles } from '@/theme/Narrow';
 import { HEADER_HEIGHT } from '@/theme/sideBySide';
@@ -140,13 +141,15 @@ export function Header({
 function ImportButton() {
   const router = useRouter();
   return (
-    <HeaderButton
-      icon="download-outline"
-      iconSize={20}
-      accessibilityRole="button"
-      accessibilityLabel="Import a game"
-      onPress={() => router.push('/import')}
-    />
+    <Tip tip="Import a game">
+      <HeaderButton
+        icon="download-outline"
+        iconSize={20}
+        accessibilityRole="button"
+        accessibilityLabel="Import a game"
+        onPress={() => router.push('/import')}
+      />
+    </Tip>
   );
 }
 
