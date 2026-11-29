@@ -251,6 +251,9 @@ const SPEED_ICON: Record<Speed, ComponentProps<typeof Ionicons>['name']> = {
 /** The page's width at most: a list, not a board. */
 const IMPORT_MAX = 640;
 
+/** The row's corners: its face and its focus ring share them. */
+const ROW_RADIUS = 12;
+
 const styles = StyleSheet.create({
   content: { ...textColumn, maxWidth: IMPORT_MAX },
   box: { flexDirection: 'row', alignItems: 'flex-start' },
@@ -266,15 +269,15 @@ const styles = StyleSheet.create({
   boxButton: { position: 'absolute', right: 6, top: 8 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   disabled: { opacity: 0.45 },
-  // The row's tap target: its size, and the focus ring's corners, matching the face's.
-  rowTarget: { flex: 1, minWidth: 0, borderRadius: 12 },
+  // The row's tap target: its size, and the focus ring's corners.
+  rowTarget: { flex: 1, minWidth: 0, borderRadius: ROW_RADIUS },
   rowLink: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
     minHeight: 60,
     paddingHorizontal: 12,
-    borderRadius: 12,
+    borderRadius: ROW_RADIUS,
   },
   badge: { width: 28, height: 28, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
   badgeText: { fontWeight: '600', fontSize: 15 },
