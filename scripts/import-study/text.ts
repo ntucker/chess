@@ -129,7 +129,9 @@ export function withoutCitation(text: string): string {
   return before.slice(0, sentenceEnds(before).at(-1) ?? 0).trim();
 }
 
-const WIN_RATE_WORD = String.raw`win\s?rates?`;
+// Studies write "winrate", "win rate" or "win-rate"; "percent" counts only right before one, since
+// beside "scores" it also names ordinary numbers ("scores better with a 2 percent space edge").
+const WIN_RATE_WORD = String.raw`win[\s-]?rates?`;
 const RATE_WORD = String.raw`\b(?:${WIN_RATE_WORD}|scor(?:e|es|ed|ing))\b`;
 const PERCENT = String.raw`\d\s?%`;
 
@@ -141,7 +143,7 @@ const WIN_RATE = new RegExp(
   [
     `${PERCENT}.*${RATE_WORD}`, // "61% winrate for Black."
     `${RATE_WORD}.*${PERCENT}`, // "Black scores 54% here.", "The winrates jump from 47 to 55%."
-    String.raw`\d\s+${WIN_RATE_WORD}\b`, // "61 winrate for Black."
+    String.raw`\d\s+(?:percent\s+)?${WIN_RATE_WORD}\b`, // "61 winrate", "60 percent win-rate"
     String.raw`^\d+(?:\.\d+)?\s?%\W*$`, // a bare "49%."
   ].join('|'),
   'i',

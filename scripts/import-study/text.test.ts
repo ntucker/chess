@@ -69,6 +69,12 @@ describe('withoutWinRates', () => {
     );
   });
 
+  it('reads "percent" only before a win-rate word', () => {
+    expect(withoutWinRates('A 60 percent win-rate for Black. Play Nf6.')).toBe('Play Nf6.');
+    const advice = 'Black scores better with a 2 percent space edge.';
+    expect(withoutWinRates(advice)).toBe(advice);
+  });
+
   it('keeps other numbers and blank lines', () => {
     const text =
       'Played in over 40% of all games, 3. Nc3 is the main line.\n\nBlack will 80% of the time mess up.';
