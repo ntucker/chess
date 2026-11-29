@@ -75,6 +75,7 @@ function openingFromUrl(url?: string) {
 
 /** A day's length. */
 const DAY_MS = 24 * 60 * 60 * 1000;
+const DAY_SECONDS = DAY_MS / 1000;
 
 /**
  * The pace of a `TimeControl` tag, as lichess counts it (the clock plus 40
@@ -83,15 +84,11 @@ const DAY_MS = 24 * 60 * 60 * 1000;
  * or more a move (`1/86400`) is a correspondence game.
  */
 export function speedOf(control?: string): Speed | undefined {
-  const period = control?.split(':')[0].match(/^(?:(\d+)\/)?(\d+)(?:\+(\d+))?$/);
+  const period = control?.split(':')[0].match(/^(?:([1-9]\d*)\/)?(\d{1,7})(?:\+(\d{1,4}))?$/);
   if (!period) return undefined;
-  const [moves, base, increment] = [
-    Number(period[1] ?? 1),
-    Number(period[2]),
-    Number(period[3] ?? 0),
-  ];
-  if (period[1] && base / moves >= DAY_MS / 1000) return 'daily';
-  const total = base + 40 * increment;
+  const base = Number(period[2]);
+  if (period[1] && base / Number(period[1]) >= DAY_SECONDS) return 'daily';
+  const total = base + 40 * Number(period[3] ?? 0);
   return total < 180 ? 'bullet' : total < 480 ? 'blitz' : total < 1500 ? 'rapid' : 'classical';
 }
 
