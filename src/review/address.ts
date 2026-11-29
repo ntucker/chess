@@ -1,5 +1,5 @@
 import { type Color, COLORS, replay } from '@/game/replay';
-import { gameLink, type Players } from '@/game/origin';
+import { gameLink, type PgnResult, pgnResult, type Players } from '@/game/origin';
 import type { Uci } from '@/lesson/lesson';
 import { lessonHref } from '@/lesson/openings';
 import type { LessonId } from '@/resources/lesson';
@@ -23,12 +23,16 @@ export interface ReviewAddress {
   readonly black?: string;
   /** The game's page on lichess or chess.com, for a game played there. */
   readonly from?: string;
+  /** How a game played elsewhere ended (`PgnResult`), when its board doesn't show it. */
+  readonly result?: string;
 }
 
 /** Where a game played elsewhere came from: who played it, and its page there. */
 export interface GameOrigin {
   readonly players?: Players;
   readonly from?: string;
+  /** How it ended there: a resignation, a timeout or an agreed draw leaves no sign on the board. */
+  readonly result?: PgnResult;
 }
 
 /**
@@ -40,7 +44,7 @@ export const reviewHref = (
   moves: readonly Uci[],
   side: Color,
   lesson?: LessonId,
-  { ply, players, from }: { readonly ply?: number } & GameOrigin = {},
+  { ply, players, from, result }: { readonly ply?: number } & GameOrigin = {},
 ) =>
   ({
     pathname: '/review',
@@ -52,13 +56,15 @@ export const reviewHref = (
       ...(players?.white && { white: players.white }),
       ...(players?.black && { black: players.black }),
       ...(from && { from }),
+      ...(result && { result }),
     },
   }) as const;
 
 /** Who played the game an address names, and its page elsewhere, linked only on lichess or chess.com. */
-export const addressOrigin = ({ white, black, from }: ReviewAddress) => ({
+export const addressOrigin = ({ white, black, from, result }: ReviewAddress) => ({
   players: { white: white || undefined, black: black || undefined },
   link: gameLink(from),
+  ended: pgnResult(result),
 });
 
 /**

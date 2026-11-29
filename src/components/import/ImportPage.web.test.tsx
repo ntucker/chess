@@ -53,6 +53,7 @@ describe('Importer', () => {
       reviewHref(['d2d4', 'd7d5', 'c2c4', 'c7c6'], 'black', undefined, {
         players: { white: 'Lance5500', black: 'TryingHard87' },
         from: 'https://lichess.org/q7ZvsdUF',
+        result: '0-1',
       }),
     );
     unmount();

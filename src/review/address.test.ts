@@ -91,14 +91,17 @@ describe('addressOrigin', () => {
     const { params } = reviewHref(['d2d4'], 'black', undefined, {
       players,
       from: 'https://lichess.org/q7ZvsdUF',
+      result: '1/2-1/2',
     });
     expect(addressOrigin(params)).toEqual({
       players,
       link: { url: 'https://lichess.org/q7ZvsdUF', site: 'lichess' },
+      ended: '1/2-1/2',
     });
     expect(addressOrigin({ from: 'https://example.com/x' })).toEqual({
       players: { white: undefined, black: undefined },
       link: undefined,
+      ended: undefined,
     });
   });
 });

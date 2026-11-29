@@ -4,6 +4,7 @@
  * of `src/review/`.
  */
 import { resultVerdict } from '@/game/ending';
+import type { PgnResult } from '@/game/origin';
 import { analyze, type Color, type Ply } from '@/game/replay';
 import { plural } from '@/words';
 
@@ -18,6 +19,8 @@ interface SummaryInput {
   /** The learner's accuracy (`gameAccuracy`). */
   readonly accuracy: number | 'brief' | undefined;
   readonly learner: Color;
+  /** How a game played elsewhere ended, when its board doesn't show it. */
+  readonly ended?: PgnResult;
 }
 
 /**
@@ -27,8 +30,8 @@ interface SummaryInput {
  * too few of their moves judged, "A brief appearance.", with why there's no
  * verdict in its tooltip.
  */
-export function summaryHeadline({ plies, moves, moments, accuracy, learner }: SummaryInput) {
-  const game = gameLength(plies, learner);
+export function summaryHeadline({ plies, moves, moments, accuracy, learner, ended }: SummaryInput) {
+  const game = gameLength(plies, learner, ended);
   if (accuracy === 'brief') {
     return {
       title: 'A brief appearance.',
@@ -54,11 +57,16 @@ export function summaryHeadline({ plies, moves, moments, accuracy, learner }: Su
 /**
  * How long the game went, and how it ended for the learner: "You won in 34
  * moves.", "Drawn in 12 moves.", or, reviewed before it ended, "You lost by
- * resignation in 9 moves."
+ * resignation in 9 moves." A game played elsewhere says how it `ended` there,
+ * which the board can't show: "Drawn in 8 moves." for an agreed draw.
  */
-function gameLength(plies: readonly Ply[], learner: Color) {
+function gameLength(plies: readonly Ply[], learner: Color, ended?: PgnResult) {
   const length = plural(Math.ceil((plies.length - 1) / 2), 'move');
   const last = analyze(plies.at(-1)!);
+  if (!last.result && ended) {
+    if (ended === '1/2-1/2') return `Drawn in ${length}.`;
+    return `You ${(ended === '1-0') === (learner === 'white') ? 'won' : 'lost'} in ${length}.`;
+  }
   // Reviewed before it ended: the side to move resigned.
   if (!last.result) {
     return `You ${last.turn === learner ? 'lost' : 'won'} by resignation in ${length}.`;

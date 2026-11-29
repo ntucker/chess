@@ -17,7 +17,8 @@ import { fonts } from '@/theme/theme';
 
 /**
  * Whether a button can read the clipboard: only a browser lets it (a phone
- * pastes from the box's own menu). Read only in the browser, never in the export.
+ * pastes from the box's own menu). Safe to work out in the export, but only the
+ * box drawn in the browser uses it: the export's box has no Paste, which can't know.
  */
 const CAN_PASTE =
   process.env.EXPO_OS === 'web' &&
@@ -132,7 +133,11 @@ function GameRow({
     .join(' · ');
   const open = () =>
     router.push(
-      reviewHref(game.moves, side, undefined, { players: game.players, from: game.from }),
+      reviewHref(game.moves, side, undefined, {
+        players: game.players,
+        from: game.from,
+        result: game.result,
+      }),
     );
   const row = (
     <View style={[styles.row, !playable && styles.disabled]}>

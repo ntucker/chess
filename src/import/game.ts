@@ -1,12 +1,9 @@
 import { Chess } from 'chessops/chess';
 import { parsePgn } from 'chessops/pgn';
 
-import { gameLink, type Players } from '@/game/origin';
+import { gameLink, type PgnResult, pgnResult, type Players } from '@/game/origin';
 import { type Color, playMove, sanToUci } from '@/game/replay';
 import type { Uci } from '@/lesson/lesson';
-
-/** How a game ended, as PGN writes it: White won, Black won, or a draw. */
-export type PgnResult = '1-0' | '0-1' | '1/2-1/2';
 
 /** A game's pace, as both sites sort games by it. */
 export type Speed = 'bullet' | 'blitz' | 'rapid' | 'classical' | 'daily';
@@ -44,11 +41,10 @@ export function gameFromPgn(pgn: string): ImportedGame | undefined {
   const standard = !tag('FEN') && (!variant || /^(standard|chess)$/i.test(variant));
   const moves = standard ? mainLine(game.moves.mainline()) : [];
   if (standard && !moves.length) return undefined;
-  const result = tag('Result');
   return {
     moves,
     players: { white: tag('White'), black: tag('Black') },
-    result: result === '1-0' || result === '0-1' || result === '1/2-1/2' ? result : undefined,
+    result: pgnResult(tag('Result')),
     opening: tag('Opening') ?? openingFromUrl(tag('ECOUrl')),
     speed: speedOf(tag('TimeControl')),
     date: dateOf(tag('UTCDate') ?? tag('Date')),

@@ -4,6 +4,13 @@ import { onDomain } from '@/lesson/lesson';
 /** Who played each side of a game played elsewhere, by colour, as far as the game says. */
 export type Players = Partial<Readonly<Record<Color, string>>>;
 
+/** How a game played elsewhere ended, as PGN writes it: White won, Black won, or a draw. */
+export type PgnResult = '1-0' | '0-1' | '1/2-1/2';
+
+/** `text` as a PGN result, if it is one ("*", an unfinished game's, isn't). */
+export const pgnResult = (text?: string): PgnResult | undefined =>
+  text === '1-0' || text === '0-1' || text === '1/2-1/2' ? text : undefined;
+
 /** The sites whose game pages the review links to. */
 export type GameSite = 'lichess' | 'chess.com';
 

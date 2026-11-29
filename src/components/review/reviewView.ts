@@ -20,7 +20,9 @@ export type ReviewView = GraphView &
     | 'searchTriesAgain'
     | 'tally'
     | 'accuracy'
-  >;
+  > &
+  /** How a game played elsewhere ended (`useReview`); the gallery's made-up games have none. */
+  Partial<Pick<Review, 'ended'>>;
 
 /** The review's game as a scoresheet shows it, each move marked with its label or its state. */
 export function reviewScoresheet({

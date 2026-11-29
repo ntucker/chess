@@ -1,4 +1,5 @@
 import { StateContext, useController, useSubscription } from '@data-client/react';
+import type { PgnResult } from '@/game/origin';
 import { use, useEffect, useMemo, useReducer } from 'react';
 
 import type { BookLabel } from '@/analysis/quality';
@@ -42,6 +43,8 @@ interface ReviewOf {
   readonly lesson?: Lesson;
   /** The move the review opens at, as a shared link names it; the start without one. */
   readonly opensAt?: number;
+  /** How a game played elsewhere ended, when its board doesn't show it (`summaryHeadline`). */
+  readonly ended?: PgnResult;
   /**
    * Whether the page is in front. Behind another screen it asks Stockfish
    * for nothing, and goes on from what the store has once it's back.
@@ -61,7 +64,7 @@ interface ReviewOf {
  * const review = useReview({ moves, learner: 'black', lesson, active: useIsFocused() });
  * ```
  */
-export function useReview({ moves, learner, lesson, opensAt, active }: ReviewOf) {
+export function useReview({ moves, learner, lesson, opensAt, ended, active }: ReviewOf) {
   const ctrl = useController();
   const state = use(StateContext);
   useNeedsStockfish(active);
@@ -151,6 +154,7 @@ export function useReview({ moves, learner, lesson, opensAt, active }: ReviewOf)
   const accuracy = (side: Color) => gameAccuracy(judged, final, book, side, failed);
   return {
     plies,
+    ended,
     /** The position the board shows (`shownLine`), with what the board needs (`analyze`). */
     current: analyze(shownPlies[shownAt]),
     /** What each side is up and has taken by the position the board shows (`captures`). */

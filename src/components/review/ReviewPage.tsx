@@ -15,7 +15,7 @@ import type { StillGame } from '@/components/StillBoard';
 import { usePages } from '@/components/usePages';
 import { NewVersionError } from '@/files/newVersion';
 import { type Color, colorName, dropMove, fenAfter, opposite } from '@/game/replay';
-import type { GameLinkTarget, Players } from '@/game/origin';
+import type { GameLinkTarget, PgnResult, Players } from '@/game/origin';
 import type { Uci } from '@/lesson/lesson';
 import { lessonHref, withOpenings } from '@/lesson/openings';
 import { getLesson, isLessonId, LessonIndexContext, type LessonId } from '@/resources/lesson';
@@ -101,6 +101,7 @@ function ReviewScreen({
   opensAt,
   players,
   link,
+  ended,
 }: {
   readonly moves: readonly Uci[];
   readonly learner: Color;
@@ -111,12 +112,21 @@ function ReviewScreen({
   readonly players: Players;
   /** The game's own page on lichess or chess.com: the review links to it and keeps it in its Share link. */
   readonly link?: GameLinkTarget;
+  /** How it ended there, when the board doesn't show it (`summaryHeadline`). */
+  readonly ended?: PgnResult;
 }) {
   const picked = useSuspense(getLesson, lesson ?? null);
   const index = use(LessonIndexContext);
   // The lesson as the game played it: with the other openings' first moves (`withOpenings`).
   const played = picked ? withOpenings(picked, index) : undefined;
-  const review = useReview({ moves, learner, lesson: played, opensAt, active: useIsFocused() });
+  const review = useReview({
+    moves,
+    learner,
+    lesson: played,
+    opensAt,
+    ended,
+    active: useIsFocused(),
+  });
   const { plies, ply, current, pointed, moment, goto } = review;
   const preview = pointed && ply > 0 ? fenAfter(plies[ply - 1].fen, pointed) : undefined;
   const retrying = moment.board === 'retry';
@@ -124,7 +134,12 @@ function ReviewScreen({
   const { page, show } = usePages<PhonePage<'review'>>('review', phone);
   const scoresheetShown = page === 'scoresheet';
   const { place, eyebrow } = reviewNames(picked?.title);
-  const share = reviewHref(moves, learner, lesson, { ply, players, from: link?.url });
+  const share = reviewHref(moves, learner, lesson, {
+    ply,
+    players,
+    from: link?.url,
+    result: ended,
+  });
   const other = opposite(learner);
   const names = sideNames(learner, players);
   return (
