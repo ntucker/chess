@@ -23,7 +23,7 @@ import { getMaiaShares } from '@/resources/maia';
 import { useNeedsStockfish } from '@/stockfish/demand';
 
 import { byScore, type Find, findOpportunities, type FinderInput, keeps } from './finder';
-import { MIN_GAMES } from './limits';
+import { LIVE_SETUP_LIMITS, MIN_GAMES } from './limits';
 import { estimateSetups, type Setup, type SetupInput } from './setups';
 import {
   type Answers,
@@ -116,7 +116,7 @@ export function useSetupFinder(ask: FinderAsk | undefined): SetupRun {
 const NO_LINE: readonly Uci[] = [];
 
 function setupsFound(input: SetupInput): Finding<readonly Setup[]> {
-  const { requests, setups } = estimateSetups(input);
+  const { requests, setups } = estimateSetups({ ...input, limits: LIVE_SETUP_LIMITS });
   return { requests, found: setups };
 }
 

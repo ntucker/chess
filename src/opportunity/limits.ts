@@ -85,3 +85,12 @@ export const LIMITS: Limits = {
   // The live list's floor: one point.
   minPayoff: 0.01,
 };
+
+/**
+ * The live set-up estimate's limits (`useSetupFinder`): routes of at most 6
+ * plies, so a run ends. From 6.Qa4 in the London, 6 plies takes 278 searches
+ * and 24 never finishes in the app; both show the same top three set-ups
+ * (6...Be7 7.Ba6, 6...Qd7 7.Bb5, 6...Bd6 7.Bg3 Ne4 8.Ba6) after 75 searches.
+ * To be set again after timing it on a phone (piece M).
+ */
+export const LIVE_SETUP_LIMITS: Partial<Limits> = { maxPlies: 6 };

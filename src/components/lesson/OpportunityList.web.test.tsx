@@ -231,7 +231,7 @@ describe('OpportunityList', () => {
     expect(labels({ progress })[0]).toMatch(/, seen$/);
   });
 
-  it("lists the set-ups after the lesson's, and plays one through its entering move", () => {
+  it("lists the set-ups after the lesson's, and plays one up to its entering move", () => {
     const onPlay = jest.fn<(line: readonly Uci[]) => void>();
     const said = render({ finder: foundHere(SETUP), onPlay }, (host) => {
       const rows = rowsIn(host);
@@ -242,7 +242,7 @@ describe('OpportunityList', () => {
     expect(said.labels.at(-1)).toMatch(
       /^6\.\.\.Qd4, after 5\.\.\.Bc5 6\.Be2, set up in 12% of games, trapped 30% of the time, knowing it gains 12%$/,
     );
-    expect(onPlay).toHaveBeenCalledWith([...RUN_LINE, ...SETUP.line]);
+    expect(onPlay).toHaveBeenCalledWith([...RUN_LINE, ...SETUP.line.slice(0, -1)]);
   });
 
   it("leaves out a saved find the lesson marks once the board is past it, as the lesson's own row is", () => {

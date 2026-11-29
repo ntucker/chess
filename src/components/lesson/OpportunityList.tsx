@@ -394,8 +394,10 @@ const FULL_GAIN = 0.3;
 
 /** What a row shows, from the lesson's opportunity (`lessonRow`) or a find (`findRow`). */
 interface ListRow {
-  /** The moves from the start through the mistake, which a press plays. */
+  /** The moves from the start through the move the row names. */
   readonly line: readonly Uci[];
+  /** What a press plays: `line`, or for a set-up, up to the learner's entering move. */
+  readonly plays: readonly Uci[];
   /** The position the mistake leads to: what tells a find from the lesson's rows, since lines transpose. */
   readonly next: PositionKey;
   /** The mistake as the scoresheet names it. */
@@ -416,6 +418,7 @@ const lessonRow = (
   mark: Mark | undefined,
 ): ListRow => ({
   line,
+  plays: line,
   next,
   san,
   name: move.mistake?.name,
@@ -429,8 +432,8 @@ const lessonRow = (
 
 /**
  * A set-up as a row, its line from the lesson's start through `from` (where
- * the estimate runs from) to the learner's entering move: a press plays that
- * move, and the opponent answers as it would in a game. Its meters are the
+ * the estimate runs from) to the learner's entering move: a press plays up
+ * to that move, for the learner to play it (Definition). Its meters are the
  * estimate's: Set up its reach, Trapped the share of replies that are
  * mistakes, Gain what each of those pays.
  */
@@ -439,6 +442,7 @@ function setupRow(from: readonly Uci[], { line, reach, trapped, gain }: Setup): 
   const { key, move } = lastStep(through);
   return {
     line: through,
+    plays: through.slice(0, -1),
     next: key,
     san: move!.san,
     reach,
@@ -446,7 +450,7 @@ function setupRow(from: readonly Uci[], { line, reach, trapped, gain }: Setup): 
     // The estimate plays no punishment, so it never knows of a mate.
     mates: false,
     gain,
-    hint: 'Plays the line through your set-up move',
+    hint: 'Plays the line up to your set-up move',
   };
 }
 
@@ -464,6 +468,7 @@ function findRow({
   const { key, move } = lastStep(through);
   return {
     line: through,
+    plays: through,
     next: key,
     san: move!.san,
     reach,
@@ -521,7 +526,7 @@ function Row({
           .filter(Boolean)
           .join(', ')}
         accessibilityHint={row.hint}
-        onPress={() => onPlay(line)}
+        onPress={() => onPlay(row.plays)}
         style={({ pressed }) => [
           styles.frame,
           styles.row,
