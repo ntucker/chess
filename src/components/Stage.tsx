@@ -1,27 +1,18 @@
 import { Surface, useFlickGesture, useTheme } from '@reactive/silk-native';
-import {
-  type ComponentProps,
-  type ComponentRef,
-  type ReactNode,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from 'react';
-import { PixelRatio, StyleSheet, View } from 'react-native';
+import { type ComponentProps, type ReactNode, useState } from 'react';
+import { View } from 'react-native';
 import { GestureDetector } from 'react-native-gesture-handler';
 
 import { asideAfter, type CardAside } from '@/board/cardAside';
-import { boardSquareSize } from '@/board/drawing';
 import { gameEnding } from '@/game/ending';
 import Board, { type BoardProps } from '@/components/Board';
 import { EndingCard } from '@/components/EndingCard';
 import { EvaluationBar } from '@/components/EvaluationBar';
 import { haptic } from '@/components/haptics';
-import { MiniBoard } from '@/components/MiniBoard';
-import { SAVED_SIDE_PROPS } from '@/components/savedSide';
 import type { HeaderProps } from '@/components/Header';
 import { Page } from '@/components/Page';
 import { PlayerBar } from '@/components/PlayerBar';
+import { StillBoard, type StillGame } from '@/components/StillBoard';
 import {
   BOARD_COLUMN_GAP,
   BOARD_COLUMN_MAX,
@@ -39,8 +30,7 @@ import {
 import { Transport } from '@/components/Transport';
 import { useStepKeys } from '@/components/useStepKeys';
 import type { EvaluationEngine } from '@/evaluation/evaluation';
-import { type Color, colorName, lastStep, opposite } from '@/game/replay';
-import type { Uci } from '@/lesson/lesson';
+import { colorName, opposite } from '@/game/replay';
 import type { Game } from '@/game/useGame';
 import { narrowLength, narrowStyles, type ScrollingPart } from '@/theme/narrow';
 import {
@@ -267,20 +257,6 @@ function FlickUp({
 }
 
 /**
- * The board a page opens on, drawn still while the real one loads: the
- * position after `moves`, its last move lit, with `orientation` at the
- * bottom. `moves` undefined draws the squares alone, for a page that can't
- * yet know them (named outright, so an omitted one can't hide the pieces by
- * mistake). `turnsWithSavedSide` marks a pre-rendered board drawn for the default
- * side, which the page's head turns for the side the learner saved (`savedSide.ts`).
- */
-export interface StillGame {
-  readonly moves: readonly Uci[] | undefined;
-  readonly orientation: Color;
-  readonly turnsWithSavedSide?: boolean;
-}
-
-/**
  * Where the board column stands while what it shows loads: the frame and the
  * space around it, so nothing moves when the board arrives, with `still`'s
  * board in the frame. None leaves the frame empty, as when the page can't be
@@ -297,38 +273,6 @@ export function BoardColumnPlaceholder({ still }: { readonly still?: StillGame }
       </View>
       <View style={styles.controlsBar} />
     </>
-  );
-}
-
-/**
- * Drawn at the size of the chessground board that replaces it, and centered in
- * the frame as that board is, so none of it shows around that board. Until the
- * frame is measured (a pre-rendered page before its script runs), it fills the frame.
- */
-function StillBoard({ moves, orientation, turnsWithSavedSide }: StillGame) {
-  const last = moves && lastStep(moves);
-  const styles = useNarrowStyles(STYLES);
-  const frame = useRef<ComponentRef<typeof View>>(null);
-  const [width, setWidth] = useState<number>();
-  // Measured before the first paint, so the board is the right size by the
-  // time chessground paints (onLayout comes frames later, on the web), and
-  // again at each layout after.
-  useLayoutEffect(() => setWidth(frame.current?.getBoundingClientRect().width), []);
-  return (
-    <View
-      ref={frame}
-      {...(turnsWithSavedSide && SAVED_SIDE_PROPS)}
-      style={styles.still}
-      onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
-    >
-      <MiniBoard
-        position={last?.key}
-        orientation={orientation}
-        lit={last?.move ? [last.move.from, last.move.to] : []}
-        highlight="lastMove"
-        squareSize={width === undefined ? undefined : boardSquareSize(width, PixelRatio.get())}
-      />
-    </View>
   );
 }
 
@@ -420,7 +364,6 @@ const STYLES = narrowStyles((px) => ({
     marginHorizontal: px(PLAYER_DISC.size.minus(EVALUATION_BAR_WIDTH).times(0.5)),
   },
   frame: { flex: 1, aspectRatio: 1 },
-  still: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
   program: {
     flexGrow: 1,
     flexShrink: 1,

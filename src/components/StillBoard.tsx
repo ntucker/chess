@@ -1,0 +1,61 @@
+import { type ComponentRef, useLayoutEffect, useRef, useState } from 'react';
+import { PixelRatio, StyleSheet, View } from 'react-native';
+
+import { boardSquareSize } from '@/board/drawing';
+import { MiniBoard } from '@/components/MiniBoard';
+import { SAVED_SIDE_PROPS } from '@/components/savedSide';
+import { type Color, lastStep } from '@/game/replay';
+import type { Uci } from '@/lesson/lesson';
+
+/**
+ * The board a page opens on, drawn still while the real one loads: the
+ * position after `moves`, its last move lit, with `orientation` at the
+ * bottom. `moves` undefined draws the squares alone, for a page that can't
+ * yet know them (named outright, so an omitted one can't hide the pieces by
+ * mistake). `turnsWithSavedSide` marks a pre-rendered board drawn for the default
+ * side, which the page's head turns for the side the learner saved (`savedSide.ts`).
+ */
+export interface StillGame {
+  readonly moves: readonly Uci[] | undefined;
+  readonly orientation: Color;
+  readonly turnsWithSavedSide?: boolean;
+}
+
+/**
+ * Drawn at the size of the chessground board that replaces it, and centered in
+ * the frame as that board is, so none of it shows around that board. Until the
+ * frame is measured (a pre-rendered page before its script runs), it fills the frame.
+ */
+export function StillBoard({ moves, orientation, turnsWithSavedSide }: StillGame) {
+  const last = moves && lastStep(moves);
+  const frame = useRef<ComponentRef<typeof View>>(null);
+  const [width, setWidth] = useState<number>();
+  // Measured before the first paint, so the board is the right size by the
+  // time chessground paints (onLayout comes frames later, on the web), and
+  // again at each layout after.
+  useLayoutEffect(() => {
+    // Zero while hidden: the board keeps filling the frame until it is shown.
+    const measured = frame.current?.getBoundingClientRect().width;
+    if (measured) setWidth(measured);
+  }, []);
+  return (
+    <View
+      ref={frame}
+      {...(turnsWithSavedSide && SAVED_SIDE_PROPS)}
+      style={styles.still}
+      onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
+    >
+      <MiniBoard
+        position={last?.key}
+        orientation={orientation}
+        lit={last?.move ? [last.move.from, last.move.to] : []}
+        highlight="lastMove"
+        squareSize={width === undefined ? undefined : boardSquareSize(width, PixelRatio.get())}
+      />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  still: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
+});
