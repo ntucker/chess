@@ -125,15 +125,26 @@ piece M builds it and rewrites those Rules.
 
 - **An opportunity is a set-up position**: the position our move enters, with the opponent to move.
   Its row starts before that move. Example: in the London, 6...Ne4 7.Ba6, not 7...Qd7.
-- **Payoff**: our expected score after the opponent's next three moves, minus our score at the
-  set-up with best play. The opponent plays each move the band plays 5% or more (the share floor);
-  we play the guide's move, else Stockfish's best. So every likely mistake counts, later ones too,
-  each weighted by the chance of its whole line. Example (1400 band): 7.Ba6 is +23 points (White 60%
-  to 82%); Stafford 5.d3 Bc5 is +20 (Black 34% to 54%).
+- **Payoff**: our expected score where each line's advantage becomes concrete, minus our score at
+  the set-up with best play. The opponent plays each move the band plays 5% or more (the share
+  floor); we play the guide's move (the one Stockfish rates best where the guide has several), else
+  Stockfish's best. So every likely mistake counts, later ones too, each weighted by the chance of
+  its whole line. Example (1400 band, counted after the opponent's next three moves): 7.Ba6 is +23
+  points (White 60% to 82%); Stafford 5.d3 Bc5 is +20 (Black 34% to 54%).
+- **The payoff must be obvious** (Nathaniel, 2026-11-29): a higher score with nothing won yet is not
+  a payoff, since a player at the band's level still has to find the moves. Each line goes on until
+  the advantage is concrete by the obvious-win test (`obviouslyWon`: three points of material up,
+  mate, or even our second-best move still wins), at most 10 of our moves (a setting, default 10;
+  today's Act III stops at 6). A line that isn't concrete by then adds no payoff. Those moves are the
+  walk-through the opportunity guide shows.
 - **Score** = reach × payoff. Reach is the chance that the opponent's moves lead from the board's
-  position to the position before our entering move.
-- **Minimum**: a set-up under 10 points of payoff (`MISTAKE_LOSS`, the size of a mistake) is no
-  opportunity. Our entering move must still label good (`labelMove`).
+  position to the position before our entering move. Our entering move must still label good
+  (`labelMove`). No `keepScore` gate: the payoff already measures how much better we end.
+- **Floors**: the importer stores only set-ups with a payoff of 10 points or more (`MISTAKE_LOSS`, the
+  size of a mistake). The live list ("From this position") sorts by score and shows anything over 1
+  point, and always shows the best few set-ups ahead of the board's position over that floor, so
+  there is always something to look for. A study's trap under 10 points (the Queen's Gambit's
+  10...Ne4) still shows there when it is among the best ahead.
 - **Only the opponent's moves carry chances.** No number reads how often our side plays a move,
   since the learner can learn to play anything: not reach, Trapped, payoff, or which line the guide
   follows. Today three places do and go: the gain (`cueGain` weighs our side's replies at the cue),
@@ -145,6 +156,19 @@ piece M builds it and rewrites those Rules.
   together with opportunities.
 - **Opportunity guide**: from the set-up, each opponent reply over the share floor, and the best
   reply, are lines to explore, as an opening guide's are.
+- **What changes elsewhere** (piece M rewrites each):
+  - List columns stay three: Set up (reach), Trapped (the chance the opponent goes wrong at least
+    once on the way) and Gain (the average payoff when they do); Trapped × Gain is the payoff.
+  - Removed: gain if known, the Found rate, `minGain`, `estimateCoverage` and `keepScore`.
+  - Data: a new mark on our entering move holds the payoff per band; the marks on the opponent's
+    mistakes stay, as the cues. The Shape table gains that row.
+  - Acts: Act I ends with our entering move; one set-up can hold several cues, one per likely
+    mistake, each with its own "Your cue."
+  - Practice: the opponent steers to the position before our entering move, then plays every reply
+    10% or more of the band plays, as now.
+  - Saved finds store the payoff, not the gain, under a new format version.
+  - The study traps measured in D3's first part get their set-ups measured by payoff; a trap our
+    side can fall into keeps only its cost.
 
 ## Rules
 
