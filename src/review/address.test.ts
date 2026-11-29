@@ -79,15 +79,26 @@ describe('positionHref', () => {
     expect(readOrigin(params)).toEqual(origin);
     expect(readOrigin(positionHref(moves, 3, 'white').params)).toBeUndefined();
     expect(readOrigin({ from: 'https://example.com/x', result: '*' })).toBeUndefined();
-    // An imported game needs a legal move to be one.
-    expect(addressPlayed({ ...params, moves: 'e2e4' })).toEqual({ ...origin, moves: ['e2e4'] });
-    expect(addressPlayed({ ...params, moves: 'e2e5' })).toBeUndefined();
   });
 
   it('opens a review at a move, as addressPly reads it back', () => {
     const { params } = reviewHref(moves, 'white', undefined, { ply: 2 });
     expect(addressPly(params.ply)).toBe(2);
     expect(reviewHref(moves, 'white', undefined, { ply: 0 }).params).not.toHaveProperty('ply');
+  });
+});
+
+describe('addressPlayed', () => {
+  it('names an imported game only when its address names who played it and a legal move', () => {
+    const origin = { white: 'Lance5500', result: '0-1' } as const;
+    expect(addressPlayed({ ...origin, moves: 'e2e4' })).toEqual({
+      players: { white: 'Lance5500', black: undefined },
+      from: undefined,
+      result: '0-1',
+      moves: ['e2e4'],
+    });
+    expect(addressPlayed({ ...origin, moves: 'e2e5' })).toBeUndefined();
+    expect(addressPlayed({ moves: 'e2e4' })).toBeUndefined();
   });
 });
 
