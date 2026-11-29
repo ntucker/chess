@@ -149,8 +149,8 @@ payoff follows and the opponent's best reply, each walked through to its concret
 Only the good entering move and the two floors that follow decide a set-up. Gain if known (`cueGain`), the Found
 rate, `minGain`, `estimateCoverage` and the end-score gate `keepScore` are removed, since the payoff
 already measures how much better we end. The importer stores set-ups with a payoff of 10 points or more
-(`MISTAKE_LOSS`); the live list ("From this position") sorts by score and shows anything over 1
-point, always including the best few set-ups ahead of the board, so a study trap under 10 points
+(`MISTAKE_LOSS`); the live list ("From this position") sorts by score and shows any set-up with a
+payoff over 1 point, always including the best few set-ups ahead of the board, so a study trap under 10 points
 still shows there when it is among them.
 
 Each side's moves and counts are stored once, by side, so one record serves both colors' lessons.
