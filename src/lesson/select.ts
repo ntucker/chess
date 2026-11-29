@@ -185,7 +185,7 @@ export function bookMoves(lesson: Lesson, line: readonly Uci[]): BookLabels {
 
 /**
  * Which popularity band "most common" reads for `opponent`: the highest band
- * at or below its rating (1500 reads 1400; an engine's estimate reads the top band).
+ * at or below its rating (1500 reads 1400; an engine reads by its estimate).
  * Undefined when the lesson has no counts.
  */
 export function opponentBand(lesson: Lesson, opponent: Opponent): number | undefined {
@@ -209,7 +209,7 @@ export function shareSource(lesson: Lesson, opponent: Opponent): string | undefi
   const games = speeds.length ? ` in ${listed(speeds)} games` : '';
   const why = isMaia(opponent)
     ? `the band for your opponent's ${opponent}`
-    : `the strongest band, since ${describeOpponent(opponent).name} plays above it`;
+    : `the highest band at or below ${describeOpponent(opponent).name}'s estimated ${describeOpponent(opponent).rating}`;
   return `Percentages: how often ${players} play each move${games}. That's ${why}.`;
 }
 

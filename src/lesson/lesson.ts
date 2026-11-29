@@ -92,7 +92,7 @@ export interface Popularity {
  * Which of `ratingBands` (`Popularity.ratingBands`, the entries of
  * `LessonMove.games`) counts for an opponent of `rating`: the highest band
  * starting at or below it (1500 reads the 1400 band), or the lowest band for a
- * rating below them all. Stockfish reads the top band (`Infinity`).
+ * rating below them all. An engine passes its estimated rating.
  */
 export function ratingBandIndex(ratingBands: readonly number[], rating: number): number {
   const index = ratingBands.findLastIndex((band) => band <= rating);

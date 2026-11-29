@@ -249,7 +249,7 @@ describe('shareSource', () => {
 
   it('names the top band open-ended for Stockfish', () => {
     expect(shareSource(SAMPLE, 'stockfish')).toMatch(
-      /rated 1800 and up .+ since Stockfish plays above it\.$/,
+      /rated 1800 and up .+ at or below Stockfish's estimated 3200\.$/,
     );
   });
 

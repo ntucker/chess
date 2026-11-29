@@ -14,7 +14,7 @@ export type NotationStyle = (typeof NOTATION_STYLES)[number];
 
 /** What the learner chose, remembered on the device as one object. */
 export interface Settings {
-  /** Who plays the other side: a Maia rating, or Stockfish above them all. */
+  /** Who plays the other side: a step on the ladder of `Opponent`. */
   readonly opponent: Opponent;
   /** Who judges positions for the evaluation bar. */
   readonly evaluationEngine: EvaluationEngine;

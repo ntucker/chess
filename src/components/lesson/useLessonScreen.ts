@@ -480,7 +480,7 @@ const NO_FINDS: readonly SavedFind[] = [];
  * position the board showed when the learner last asked, while `active`
  * (Explore, in front). The replies it reads are lichess's games in the
  * opponent's band when the learner signed in with lichess, else Maia's at the
- * opponent's rating; against Stockfish, the top band or network. Another
+ * opponent's rating; against an engine, the band at its estimate, or Maia's top network. Another
  * lesson starts with none.
  */
 function useLessonFinder(
