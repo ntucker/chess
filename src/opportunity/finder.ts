@@ -34,8 +34,8 @@ import {
   type Node,
   type Replies,
   type Request,
+  requestLog,
   resultAt,
-  type Spot,
   walkTo,
 } from './walk';
 
@@ -131,14 +131,7 @@ export function findOpportunities({
   limits: given,
 }: FinderInput): FinderResult {
   const limits = { ...LIMITS, ...given };
-  const requests: Request[] = [];
-  const asked = new Set<string>();
-  const ask = (kind: Request['kind'], spot: Spot) => {
-    const id = `${kind} ${spot.key}`;
-    if (asked.has(id)) return;
-    asked.add(id);
-    requests.push({ kind, spot: { line: spot.line, key: spot.key } });
-  };
+  const { requests, ask } = requestLog();
   const context: Context = { side, answers, limits, ask };
 
   const opening = walkTo(start, line);

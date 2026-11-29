@@ -83,6 +83,19 @@ export interface Node extends Spot {
 }
 
 /** What every step of the walk reads, and how it asks for a missing answer. */
+/** The requests a run makes, each once: `ask` adds one unless it was asked already. */
+export function requestLog() {
+  const requests: Request[] = [];
+  const asked = new Set<string>();
+  const ask = (kind: Request['kind'], spot: Spot) => {
+    const id = `${kind} ${spot.key}`;
+    if (asked.has(id)) return;
+    asked.add(id);
+    requests.push({ kind, spot: { line: spot.line, key: spot.key } });
+  };
+  return { requests, ask };
+}
+
 export interface Context {
   /** The side looking for opportunities: the one that punishes. */
   readonly side: Color;

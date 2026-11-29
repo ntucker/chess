@@ -47,9 +47,14 @@ export const FIND_BAND = 1400;
 
 const ROOT = join(__dirname, '../..');
 
-/** A sketch as its answers file keeps it. */
+/**
+ * A sketch as its answers file keeps it, with whether its search ended before
+ * `SKETCH_DEPTH` (a mate): rows written before `final` was kept are final when
+ * they stop short of it.
+ */
 interface SketchRow extends Pick<Analysis, 'lines' | 'depth'> {
   readonly key: string;
+  readonly final?: boolean;
 }
 
 /** The first whole depth of at least `SKETCH_DEPTH` on `watch`'s engine, or the final analysis if the search ends sooner. */
@@ -133,19 +138,19 @@ async function host(
     replies: ({ key }) => replies.get(key),
     analysis: ({ key }) => {
       const row = sketches.get(key);
-      // A sketch kept short of `SKETCH_DEPTH` is a search that ended sooner (a mate), so it's final.
-      const final = !!row && row.depth < SKETCH_DEPTH;
-      return fulls.get(key) ?? (row && { lines: row.lines, depth: row.depth, final });
+      const final = row && (row.final ?? row.depth < SKETCH_DEPTH);
+      return fulls.get(key) ?? (row && { lines: row.lines, depth: row.depth, final: !!final });
     },
     guideMoves,
   };
 
+  type Engine = (typeof pool)[number];
   let searched = 0;
-  const search = async ({ kind, spot }: Request, engine: (typeof pool)[number]) => {
+  const search = async ({ kind, spot }: Request, engine: Engine) => {
     if (kind === 'full') fulls.set(spot.key, await engine.evaluate(spot.line, spot.key));
     else if (!sketches.get(spot.key)) {
-      const { lines, depth } = await sketch(engine.watch, spot.line);
-      sketches.add({ key: spot.key, lines, depth });
+      const { lines, depth, final } = await sketch(engine.watch, spot.line);
+      sketches.add({ key: spot.key, lines, depth, final });
     }
     if (++searched % 50 === 0) console.log(`${searched} searches`);
   };
@@ -160,7 +165,7 @@ async function host(
   const answer = async (requests: readonly Request[]) => {
     const isReplies = ({ kind }: Request) => kind === 'replies';
     const searches = requests.filter((request) => !isReplies(request));
-    const work = async (engine: (typeof pool)[number]) => {
+    const work = async (engine: Engine) => {
       for (let next = searches.shift(); next; next = searches.shift()) await search(next, engine);
     };
     const replies = async () => {
@@ -190,21 +195,47 @@ export const explorerReplies = (key: PositionKey, { counts, total }: ExplorerAns
  * The value `compute` gives once the host has every answer it asks for:
  * `compute` asks for the missing ones through `ask` and returns undefined
  * until then. Example: the finder's whole run, or a cue's gain in another band.
+ * Asking again for an answer the host just gave would never end, so it throws.
  */
 export async function settle<T>(
   host: FinderHost,
   compute: (ask: (request: Request) => void) => T | undefined,
   log?: (round: number, missing: number) => void,
 ): Promise<T> {
+  const id = ({ kind, spot }: Request) => `${kind} ${spot.key}`;
+  let answered = new Set<string>();
   for (let round = 1; ; round++) {
     const requests: Request[] = [];
     const value = compute((request) => requests.push(request));
     if (!requests.length && value !== undefined) return value;
     if (!requests.length) throw new Error('The finder is waiting on an answer it never asked for');
+    const again = requests.find((request) => answered.has(id(request)));
+    if (again) throw new Error(`The finder asks again for an answer it was given: ${id(again)}`);
     log?.(round, requests.length);
     await host.answer(requests);
+    answered = new Set(requests.map(id));
   }
 }
+
+/**
+ * `find`'s result once the host has every answer its requests ask for, like
+ * the finder's run (`runFinder`); `each` sees every round's result.
+ */
+export const settleFind = <R extends { readonly requests: readonly Request[] }>(
+  host: FinderHost,
+  find: () => R,
+  each?: (result: R) => void,
+): Promise<R> =>
+  settle(
+    host,
+    (ask) => {
+      const result = find();
+      result.requests.forEach(ask);
+      each?.(result);
+      return result;
+    },
+    (round, missing) => console.error(`round ${round}: ${missing} answers to get`),
+  );
 
 /** Where a run over `lesson` opens: its start, for its side. */
 export const lessonStart = ({ start, side }: Lesson) => ({ start, line: [], side });
@@ -213,15 +244,5 @@ export const lessonStart = ({ start, side }: Lesson) => ({ start, line: [], side
 export const runFinder = (
   host: FinderHost,
   from: Pick<FinderInput, 'start' | 'line' | 'side'>,
-): Promise<FinderResult> => {
-  const input = { ...from, answers: host.answers };
-  return settle(
-    host,
-    (ask) => {
-      const result = findOpportunities(input);
-      result.requests.forEach(ask);
-      return result;
-    },
-    (round, missing) => console.log(`round ${round}: ${missing} answers to get`),
-  );
-};
+): Promise<FinderResult> =>
+  settleFind(host, () => findOpportunities({ ...from, answers: host.answers }));

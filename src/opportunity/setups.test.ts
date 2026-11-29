@@ -1,56 +1,24 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { type Analysis, type Evaluation, SKETCH_DEPTH } from '@/evaluation/evaluation';
-import { parsePosition, playLine, sanToUci } from '@/game/replay';
-import type { Uci } from '@/lesson/lesson';
+import { type Analysis, SKETCH_DEPTH } from '@/evaluation/evaluation';
+import { sanToUci } from '@/game/replay';
 
 import { MIN_GAMES } from './limits';
+import { at, evaluation, type Lines, search, START } from './opportunity.fixture';
 import { findSetups } from './setups';
 import { type Answers, type MoveCounts, repliesFrom, type Request, type Spot } from './walk';
-
-const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
-
-function at(sans: string): { line: Uci[]; key: string } {
-  const pos = parsePosition(START)!;
-  const line = sans
-    .split(' ')
-    .filter(Boolean)
-    .map((san) => {
-      const move = sanToUci(pos, san)!;
-      Array.from(playLine([move], pos));
-      return move;
-    });
-  return { line, key: [...playLine([], pos)][0].key };
-}
-
-/** White's expected score, or `#-3` when Black mates in 3. */
-const evaluation = (score: number | string): Evaluation =>
-  typeof score === 'number'
-    ? { score, pawns: 0 }
-    : { score: 0, pawns: 0, mate: Number(score.slice(1)) };
 
 const counts = new Map<string, MoveCounts>();
 const searches = new Map<string, Analysis>();
 function games(sans: string, played: Record<string, number>) {
-  const pos = parsePosition(START)!;
-  for (const move of at(sans).line) Array.from(playLine([move], pos));
+  const { pos, key } = at(sans);
   counts.set(
-    at(sans).key,
+    key,
     Object.fromEntries(Object.entries(played).map(([san, n]) => [sanToUci(pos, san)!, n])),
   );
 }
-function lines(sans: string, ranked: [san: string | undefined, score: number | string][]) {
-  const pos = parsePosition(START)!;
-  for (const move of at(sans).line) Array.from(playLine([move], pos));
-  searches.set(at(sans).key, {
-    lines: ranked.map(([san, score]) => ({
-      ...(san && { uci: sanToUci(pos, san)! }),
-      evaluation: evaluation(score),
-    })),
-    depth: SKETCH_DEPTH,
-    final: true,
-  });
-}
+const lines = (sans: string, ranked: Lines) =>
+  searches.set(at(sans).key, search(sans, ranked, true));
 
 // The Stafford after 4...dxc6, for Black: 5.d3 (60%) and Black's 5...Bc5
 // enter a position where 30% of White players play 6.Bg5, which walks into

@@ -113,7 +113,7 @@ export function payoff(
 }
 
 /** The final analysis of `node`, asking for it while it's missing. */
-function fullAnalysis(node: Node, { answers, ask }: Context): FinalAnalysis | undefined {
+export function fullAnalysis(node: Node, { answers, ask }: Context): FinalAnalysis | undefined {
   const analysis = answers.analysis(node);
   if (isFinal(analysis)) return analysis;
   ask('full', node);
