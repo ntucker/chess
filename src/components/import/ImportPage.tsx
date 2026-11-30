@@ -295,10 +295,11 @@ function ChesscomName({ saved }: { readonly saved?: string }) {
   }, [keep, settled]);
   const leave = () => {
     if (draft === undefined || !keepable(draft)) return;
-    // Hand the box back to the saved name once it holds the draft; a draft
-    // already kept isn't written again, over a name another tab saved since.
-    if (draft === settled) setDraft(undefined);
-    else void keep(draft).then(() => setDraft(undefined));
+    // Hand the box back to the saved name once it holds the draft, unless
+    // typing has started again meanwhile.
+    const handBack = () => setDraft((now) => (now === draft ? undefined : now));
+    if (draft.trim() === (saved ?? '')) handBack();
+    else void keep(draft).then(handBack);
   };
   return (
     <NameInput

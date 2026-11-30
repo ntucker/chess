@@ -6,7 +6,7 @@ import { SilkProvider } from '@reactive/silk-native';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 
-import { accountsText } from '@/accounts/accounts';
+import { accountsText, parseAccounts } from '@/accounts/accounts';
 import { storageKey } from '@/context/storage';
 import { positionHref } from '@/review/address';
 import { themes } from '@/theme/theme';
@@ -122,6 +122,18 @@ const settle = (ms = 0) => act(() => new Promise((resolve) => setTimeout(resolve
 const byLabel = (host: HTMLElement, label: string) =>
   host.querySelector<HTMLElement>(`[aria-label="${label}"]`);
 
+/** The chess.com name kept on the device. */
+const savedChesscom = () =>
+  parseAccounts(localStorage.getItem(storageKey('accounts')) ?? '').chesscom;
+
+/** Leaves the learner's chess.com name box. */
+const leave = (host: HTMLElement) =>
+  act(async () =>
+    byLabel(host, 'Your chess.com name')!.dispatchEvent(
+      new FocusEvent('focusout', { bubbles: true }),
+    ),
+  );
+
 /** Types `text` into the box, or into `field` (the box for whose chess.com game). */
 function type(host: HTMLElement, text: string, field: 'textarea' | 'input' = 'textarea') {
   const box = host.querySelector(field)!;
@@ -212,9 +224,7 @@ describe('Importer', () => {
     type(first.host, 'ana', 'input');
     await settle(SETTLE);
     await settle();
-    expect(JSON.parse(localStorage.getItem(storageKey('accounts'))!).chesscom).toEqual({
-      username: 'ana',
-    });
+    expect(savedChesscom()).toEqual({ username: 'ana' });
     first.unmount();
     asked = [];
     // A new page asks at once, as the learner, with nothing typed.
@@ -260,13 +270,12 @@ describe('Importer', () => {
     type(host, 'ana', 'input');
     await settle(SETTLE);
     await settle();
-    const saved = () => JSON.parse(localStorage.getItem(storageKey('accounts'))!).chesscom;
-    expect(saved()).toEqual({ username: 'ana' });
+    expect(savedChesscom()).toEqual({ username: 'ana' });
     expect(byLabel(host, 'Open erik – Ana as Black')).not.toBeNull();
     type(host, '', 'input');
     await settle(SETTLE);
     await settle();
-    expect(saved()).toBeUndefined();
+    expect(savedChesscom()).toBeUndefined();
     expect(byLabel(host, 'Open erik – Ana as Black')).toBeNull();
     unmount();
   });
@@ -279,26 +288,29 @@ describe('Importer', () => {
     await settle();
     const box = byLabel(host, 'Your chess.com name')!;
     // Leaving the box keeps the refused name in it, still marked.
-    act(() => box.dispatchEvent(new FocusEvent('focusout', { bubbles: true })));
+    await leave(host);
     expect(box.getAttribute('aria-invalid')).toBe('true');
     expect((box as HTMLInputElement).value).toBe('a b');
-    expect(JSON.parse(localStorage.getItem(storageKey('accounts'))!).chesscom).toEqual({
-      username: 'ana',
-    });
+    expect(savedChesscom()).toEqual({ username: 'ana' });
     unmount();
   });
 
   it('keeps a typed chess.com name at once when the box is left', async () => {
     const { host, unmount } = await render('');
     type(host, 'ana', 'input');
-    await act(async () =>
-      byLabel(host, 'Your chess.com name')!.dispatchEvent(
-        new FocusEvent('focusout', { bubbles: true }),
-      ),
-    );
-    expect(JSON.parse(localStorage.getItem(storageKey('accounts'))!).chesscom).toEqual({
-      username: 'ana',
-    });
+    await leave(host);
+    expect(savedChesscom()).toEqual({ username: 'ana' });
+    unmount();
+  });
+
+  it('writes nothing on leaving the box with the name already kept', async () => {
+    localStorage.setItem(storageKey('accounts'), accountsText({ chesscom: { username: 'ana' } }));
+    const { host, unmount } = await render('');
+    type(host, 'ana ', 'input');
+    const write = jest.spyOn(Storage.prototype, 'setItem');
+    await leave(host);
+    expect(write).not.toHaveBeenCalled();
+    expect((byLabel(host, 'Your chess.com name') as HTMLInputElement).value).toBe('ana');
     unmount();
   });
 
