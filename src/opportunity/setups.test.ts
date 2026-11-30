@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { at, START } from './opportunity.fixture';
+import { at, search, START } from './opportunity.fixture';
 import {
   estimateSetups,
   findSetups,
@@ -15,14 +15,14 @@ import { type Answers, type Request, type Spot } from './walk';
 const run = (answers: Answers) =>
   findSetups({ start: START, line: at(OPENING).line, side: 'black', answers });
 
-/** `walk` called again, answering what it asks for from `known`, until it asks for nothing (or 50 rounds). */
-function settle(walk: (answers: Answers) => SetupResult): SetupResult {
+/** `walk` called again, answering what it asks for from `from`, until it asks for nothing (or 50 rounds). */
+function settle(walk: (answers: Answers) => SetupResult, from: Answers = known): SetupResult {
   const asked = new Set<string>();
   const has = (kind: Request['kind'], { key }: Spot) => asked.has(`${kind} ${key}`);
   const answers: Answers = {
-    replies: (spot) => (has('replies', spot) ? known.replies(spot) : undefined),
+    replies: (spot) => (has('replies', spot) ? from.replies(spot) : undefined),
     analysis: (spot) =>
-      has('full', spot) || has('sketch', spot) ? known.analysis(spot) : undefined,
+      has('full', spot) || has('sketch', spot) ? from.analysis(spot) : undefined,
   };
   let result = walk(answers);
   for (let round = 0; result.requests.length && round < 50; round++) {
@@ -99,6 +99,32 @@ describe('measureSetup', () => {
       return { setups: setup ? [setup] : [], requests, cut: false };
     };
     expect(settle(walk).setups[0]?.ends).toEqual({ won: 0.3, score: 1, cost: 0 });
+  });
+
+  it('asks nothing past a position too few games reach', () => {
+    // Past 6.Be2 h6, which no one has played: 7.O-O Bd6 is thinner still, so its replies aren't asked.
+    const line = at(`${OPENING} d3 Bc5`).line;
+    const played = ['Be2', 'h6', 'O-O', 'Bd6'].map((_, n, sans) =>
+      [`${OPENING} d3 Bc5`, ...sans.slice(0, n + 1)].join(' '),
+    );
+    const sketches = new Map(
+      played.slice(0, -1).map((sans, n) => {
+        const next = played[n + 1].split(' ').at(-1)!;
+        return [at(sans).key, search(sans, [[next, 0.55]], true)];
+      }),
+    );
+    const asked: string[] = [];
+    const from: Answers = {
+      replies: (spot) => (asked.push(spot.key), known.replies(spot)),
+      analysis: (spot) => sketches.get(spot.key) ?? known.analysis(spot),
+    };
+    const walk = (answers: Answers) => {
+      const { setup, requests } = measureSetup({ start: START, line, side: 'black', answers });
+      return { setups: setup ? [setup] : [], requests, cut: false };
+    };
+    expect(settle(walk, from).requests).toEqual([]);
+    expect(asked).toContain(at(played[1]).key);
+    expect(asked).not.toContain(at(played[3]).key);
   });
 });
 
