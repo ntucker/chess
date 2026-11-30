@@ -40,6 +40,31 @@ describe('summaryHeadline', () => {
     );
   });
 
+  it('says how a game played elsewhere ended there, which its board does not show', () => {
+    const plies = MATE.slice(0, 4);
+    const input = { plies, moves: moves.slice(0, 3), moments: [], accuracy: undefined };
+    expect(summaryHeadline({ ...input, learner: 'black', ended: '1/2-1/2' }).detail).toBe(
+      'Drawn in 2 moves. No moments to replay.',
+    );
+    expect(summaryHeadline({ ...input, learner: 'black', ended: '0-1' }).detail).toBe(
+      'You won in 2 moves. No moments to replay.',
+    );
+    expect(summaryHeadline({ ...input, learner: 'black', ended: '1-0' }).detail).toBe(
+      'You lost in 2 moves. No moments to replay.',
+    );
+    // The board's own ending wins: a mate is a mate.
+    expect(
+      summaryHeadline({
+        plies: MATE,
+        moves,
+        moments: [],
+        accuracy: undefined,
+        learner: 'black',
+        ended: '1-0',
+      }).detail,
+    ).toBe('You won in 2 moves. No moments to replay.');
+  });
+
   it('counts the moves that could not be checked, after how the game ended', () => {
     const plies = MATE.slice(0, 4);
     expect(

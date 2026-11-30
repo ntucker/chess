@@ -19,7 +19,7 @@ import { themes } from '@/theme/theme';
 import { PhoneReview } from './PhoneReview';
 import { ReviewActionBar } from './ReviewActions';
 import { ReviewPanel } from './ReviewPanel';
-import type { ReviewView } from './reviewView';
+import { type ReviewView, sideNames } from './reviewView';
 
 // The graph draws with react-native-svg, and its gestures need gesture handler's root.
 jest.mock('./ReviewGraph', () => ({ ReviewGraph: () => <span data-testid="graph" /> }));
@@ -119,7 +119,7 @@ function review(
 function render<T>(
   view: ReviewView,
   read: (host: HTMLElement) => T,
-  ui = <ReviewPanel eyebrow="Review" learner="black" review={view} />,
+  ui = <ReviewPanel eyebrow="Review" learner="black" names={sideNames('black')} review={view} />,
 ) {
   const host = document.createElement('div');
   document.body.append(host);
@@ -251,7 +251,7 @@ describe('ReviewPanel', () => {
 
   /** The panel of White's review, at 2.Qh5, a mistake. */
   const asWhite = (view: ReviewView) => (
-    <ReviewPanel eyebrow="Review" learner="white" review={view} />
+    <ReviewPanel eyebrow="Review" learner="white" names={sideNames('white')} review={view} />
   );
 
   it("hides Stockfish's moves at the learner's mistake, and offers Retry and Show best", () => {
@@ -340,7 +340,13 @@ describe('ReviewPanel', () => {
         expect(JSON.parse(link(host)!.getAttribute('data-href')!)).toEqual(playOn);
         expect(link(host)!.getAttribute('data-push')).toBe('true');
       },
-      <ReviewPanel eyebrow="Review" learner="white" review={revealed} lesson="caro-kann" />,
+      <ReviewPanel
+        eyebrow="Review"
+        learner="white"
+        names={sideNames('white')}
+        review={revealed}
+        lesson="caro-kann"
+      />,
     );
     // Without a lesson, the link goes to the free-game page, keeping the learner's side.
     render(
@@ -350,7 +356,7 @@ describe('ReviewPanel', () => {
           pathname: '/play',
           params: { moves: 'e2e4 e7e5 g1f3', side: 'white' },
         }),
-      <ReviewPanel eyebrow="Review" learner="white" review={revealed} />,
+      <ReviewPanel eyebrow="Review" learner="white" names={sideNames('white')} review={revealed} />,
     );
   });
 
@@ -403,6 +409,7 @@ describe('PhoneReview', () => {
           };
         },
         <PhoneReview
+          names={sideNames('black')}
           eyebrow="Review"
           learner="black"
           review={view}

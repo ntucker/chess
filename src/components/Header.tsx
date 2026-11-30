@@ -1,5 +1,6 @@
 import type Ionicons from '@expo/vector-icons/Ionicons';
 import { Inline, Pressable, Separator, Text } from '@reactive/silk-native';
+import { useRouter } from 'expo-router';
 import type { ComponentProps } from 'react';
 import { Image, View } from 'react-native';
 
@@ -10,6 +11,7 @@ import { LichessAccount } from '@/components/LichessAccount';
 import { CHEVRON_WIDTH, type Destination, PlaceLink } from '@/components/PlaceLink';
 import { SourceLink } from '@/components/SourceLink';
 import { ThemeSwitch } from '@/components/ThemeSwitch';
+import { Tip } from '@/components/Tip';
 import { NARROW_CSS_LOADS, narrowCalc, narrowLength, narrowStyles } from '@/theme/narrow';
 import { NarrowOnly, useNarrowPart, useNarrowStyles } from '@/theme/Narrow';
 import { HEADER_HEIGHT } from '@/theme/sideBySide';
@@ -38,6 +40,8 @@ export interface HeaderProps {
    * wide page shows what it opens itself, and no button shows.
    */
   readonly narrowButton?: NarrowButton;
+  /** The page offers to import a game: an icon at the header's end opens the Import page. */
+  readonly importsGames?: boolean;
   /** The logo starts the board over from its start position; without it, the logo is only a picture. */
   readonly onRestart?: () => void;
 }
@@ -57,7 +61,14 @@ export interface NarrowButton {
  * one slim row: a smaller logo, the page's `place` (or the name, when there
  * is none), and no tagline. A page on top of another starts with a back button.
  */
-export function Header({ place, placeLink, back, narrowButton, onRestart }: HeaderProps) {
+export function Header({
+  place,
+  placeLink,
+  back,
+  narrowButton,
+  importsGames,
+  onRestart,
+}: HeaderProps) {
   const styles = useNarrowStyles(STYLES);
   const part = useNarrowPart();
   const logo = (
@@ -102,6 +113,7 @@ export function Header({ place, placeLink, back, narrowButton, onRestart }: Head
           </Text>
           <Separator orientation="vertical" style={styles.rule} />
         </Inline>
+        {importsGames ? <ImportButton /> : null}
         <ThemeSwitch wideOnly={narrowButton?.holdsHeaderChoices} />
         <View {...part(Boolean(narrowButton?.holdsHeaderChoices) && 'wide-only')}>
           <LichessAccount />
@@ -122,6 +134,22 @@ export function Header({ place, placeLink, back, narrowButton, onRestart }: Head
         ) : null}
       </Inline>
     </Inline>
+  );
+}
+
+/** The header's Import icon: opens the page that imports a game to review. */
+function ImportButton() {
+  const router = useRouter();
+  return (
+    <Tip tip="Import a game">
+      <HeaderButton
+        icon="download-outline"
+        iconSize={20}
+        accessibilityRole="button"
+        accessibilityLabel="Import a game"
+        onPress={() => router.push('/import')}
+      />
+    </Tip>
   );
 }
 

@@ -1,16 +1,17 @@
 import { StyleSheet } from 'react-native';
 
 import { type PhonePage, PhonePages } from '@/components/PhonePages';
-import { ShareLink } from '@/components/ShareLink';
 import type { PageHref } from '@/files/basePath';
 import type { Color } from '@/game/replay';
+import type { GameLinkTarget } from '@/game/origin';
 import type { LessonId } from '@/resources/lesson';
 import { FadingScroll } from '@/theme/Narrow';
 
 import { ReviewCard } from './ReviewCard';
 import { ReviewGraph } from './ReviewGraph';
 import { ReviewHeadline } from './ReviewHeadline';
-import { reviewScoresheet, type ReviewView } from './reviewView';
+import { ScoresheetLinks } from './ReviewPanel';
+import { reviewScoresheet, type ReviewView, type SideNames } from './reviewView';
 
 /**
  * The review under the board on a phone: its headline and a thin graph of
@@ -28,6 +29,8 @@ export function PhoneReview({
   page,
   onPage,
   share,
+  names,
+  link,
 }: {
   readonly eyebrow: string;
   readonly learner: Color;
@@ -37,6 +40,9 @@ export function PhoneReview({
   readonly onPage: (page: PhonePage<'review'>) => void;
   /** The scoresheet's Share button (`ReviewPanel`). */
   readonly share?: PageHref;
+  /** What the review calls each side, and the game's own page (`ReviewPanel`). */
+  readonly names: SideNames;
+  readonly link?: GameLinkTarget;
 }) {
   const { plies, moves, ply, goto } = review;
   return (
@@ -52,11 +58,11 @@ export function PhoneReview({
       onPage={onPage}
       scoresheet={{
         ...reviewScoresheet({ plies, moves, ply, goto }),
-        actions: <ShareLink href={share} />,
+        actions: <ScoresheetLinks share={share} link={link} />,
       }}
     >
       <FadingScroll style={styles.pane}>
-        <ReviewCard learner={learner} review={review} lesson={lesson} />
+        <ReviewCard learner={learner} review={review} lesson={lesson} names={names} />
       </FadingScroll>
     </PhonePages>
   );

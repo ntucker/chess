@@ -120,7 +120,7 @@ interface BoardColumnProps {
     'name' | 'detail' | 'detailWideOnly' | 'detailControl' | 'download' | 'children'
   >;
   /** The player's name bar: anything to show before the move stepper at its end. */
-  readonly player?: Pick<ComponentProps<typeof PlayerBar>, 'children'>;
+  readonly player?: Pick<ComponentProps<typeof PlayerBar>, 'name' | 'children'>;
   /**
    * A finger thrown up from the player's bar: a phone's way to open its
    * settings. Not on a page short enough to scroll, where a finger moving up
@@ -164,7 +164,7 @@ export function BoardColumn({
   const styles = useNarrowStyles(STYLES);
   const playerBar = (
     <PlayerBar
-      name="You"
+      name={player?.name ?? 'You'}
       detail={colorName(side)}
       style={styles.controlsBar}
       color={side}

@@ -3,16 +3,18 @@ import { StyleSheet, View } from 'react-native';
 
 import { useLabelled, useSections } from '@/components/Eyebrow';
 import { Scoresheet, ScoresheetTitle } from '@/components/Scoresheet';
+import { GameLink } from '@/components/GameLink';
 import { ShareLink } from '@/components/ShareLink';
 import type { PageHref } from '@/files/basePath';
 import type { Color } from '@/game/replay';
+import type { GameLinkTarget } from '@/game/origin';
 import type { LessonId } from '@/resources/lesson';
 
 import { ReviewActions } from './ReviewActions';
 import { ReviewGraph } from './ReviewGraph';
 import { ReviewHeadline } from './ReviewHeadline';
 import { ReviewCard } from './ReviewCard';
-import { reviewScoresheet, type ReviewView } from './reviewView';
+import { reviewScoresheet, type ReviewView, type SideNames } from './reviewView';
 
 interface Props {
   /** What the headline's eyebrow names: "Review · Caro-Kann". */
@@ -24,6 +26,10 @@ interface Props {
   readonly lesson?: LessonId;
   /** The scoresheet's Share button: a link to the review at the move shown. */
   readonly share?: PageHref;
+  /** What the review calls each side (`sideNames`). */
+  readonly names: SideNames;
+  /** The game's own page, for a game played on lichess or chess.com: a button beside Share opens it. */
+  readonly link?: GameLinkTarget;
 }
 
 /**
@@ -32,7 +38,7 @@ interface Props {
  * and the scoresheet. A phone lays the same blocks out in pages under the
  * board instead (`PhoneReview`).
  */
-export function ReviewPanel({ eyebrow, learner, review, lesson, share }: Props) {
+export function ReviewPanel({ eyebrow, learner, review, lesson, share, names, link }: Props) {
   const labelled = useLabelled();
   const sections = useSections();
   const { plies, moves, ply, goto } = review;
@@ -42,17 +48,27 @@ export function ReviewPanel({ eyebrow, learner, review, lesson, share }: Props) 
       <View style={styles.graph}>
         <ReviewGraph review={review} learner={learner} height={GRAPH_HEIGHT} />
       </View>
-      <ReviewCard learner={learner} review={review} lesson={lesson} />
+      <ReviewCard learner={learner} review={review} lesson={lesson} names={names} />
       <ReviewActions {...review} />
       <Separator />
       <Stack style={labelled}>
         <Inline align="center" justify="between" wrap="nowrap">
           <ScoresheetTitle />
-          <ShareLink href={share} />
+          <ScoresheetLinks share={share} link={link} />
         </Inline>
         <Scoresheet {...reviewScoresheet({ plies, moves, ply, goto })} />
       </Stack>
     </Stack>
+  );
+}
+
+/** The buttons by the scoresheet's title: Share, and the game's own page when it has one. */
+export function ScoresheetLinks({ share, link }: Pick<Props, 'share' | 'link'>) {
+  return (
+    <Inline gap="2" align="center" wrap="nowrap">
+      {link ? <GameLink link={link} /> : null}
+      <ShareLink href={share} />
+    </Inline>
   );
 }
 

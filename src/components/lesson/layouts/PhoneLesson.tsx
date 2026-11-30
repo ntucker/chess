@@ -4,6 +4,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { type PhonePage, PhonePages } from '@/components/PhonePages';
 import { ScoresheetReview } from '@/components/ReviewLinks';
+import { GameLink } from '@/components/GameLink';
 import { ShareLink } from '@/components/ShareLink';
 import type { Lesson } from '@/lesson/lesson';
 import { FadingScroll } from '@/theme/Narrow';
@@ -109,6 +110,7 @@ export function PhoneLesson({
         ...model.scoresheet,
         actions: (
           <>
+            {model.link ? <GameLink link={model.link} /> : null}
             <ShareLink {...model.share} />
             <ScoresheetReview {...model.review.button} compact />
           </>

@@ -14,6 +14,8 @@ import { NarrowOnly, useNarrowPart } from '@/theme/Narrow';
 import { qualityLooks } from '@/theme/moveQuality';
 import { fonts } from '@/theme/theme';
 
+import type { SideNames } from './reviewView';
+
 /** How many labels a row of a narrow page's grid holds. */
 const COLUMNS = 3;
 
@@ -29,6 +31,8 @@ const listedLabels = (...sides: Tally[]) =>
 interface Props {
   readonly tally: Review['tally'];
   readonly learner: Color;
+  /** What the table's headings call each side (`sideNames`). */
+  readonly names: SideNames;
 }
 
 /**
@@ -37,10 +41,10 @@ interface Props {
  * "Both sides" button that opens the table in a sheet. Each badge's tooltip
  * gives its label's rule.
  */
-export function ReviewTally({ tally, learner }: Props) {
+export function ReviewTally({ tally, learner, names }: Props) {
   const part = useNarrowPart();
   const [open, setOpen] = useState(false);
-  const table = <TallyTable tally={tally} learner={learner} />;
+  const table = <TallyTable tally={tally} learner={learner} names={names} />;
   return (
     <>
       <View {...part('wide-only')}>{table}</View>
@@ -70,15 +74,16 @@ export function ReviewTally({ tally, learner }: Props) {
 }
 
 /** Both sides' counts, a row a label: the learner's column, then the opponent's. */
-function TallyTable({ tally, learner }: Props) {
-  const sides = [tally[learner], tally[opposite(learner)]];
+function TallyTable({ tally, learner, names }: Props) {
+  const colors = [learner, opposite(learner)];
+  const sides = colors.map((color) => tally[color]);
   return (
     <View role="table" aria-label="Moves by label">
       <View role="row" style={styles.row}>
         <View style={styles.label} />
-        {['You', 'Opponent'].map((side) => (
-          <Eyebrow key={side} numberOfLines={1} style={styles.column}>
-            {side}
+        {colors.map((color) => (
+          <Eyebrow key={color} numberOfLines={1} style={styles.column}>
+            {names[color]}
           </Eyebrow>
         ))}
       </View>
@@ -151,7 +156,8 @@ const BADGE_SIZE = 16;
 
 const styles = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  row: { flexDirection: 'row', alignItems: 'center', minHeight: 26 },
+  // The gap keeps two players' names apart in the headings; every row shares it, so the columns line up.
+  row: { flexDirection: 'row', alignItems: 'center', columnGap: 12, minHeight: 26 },
   gridRow: { flexDirection: 'row', columnGap: 14 },
   cell: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', minHeight: 30 },
   label: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 6 },

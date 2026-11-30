@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { endingWords, gameEnding, resultVerdict } from '@/game/ending';
+import { endingWords, gameEnding, resultVerdict, sideMood } from '@/game/ending';
 import { endingExamples } from '@/board/endingExamples';
 import { lastPosition } from '@/game/replay';
 
@@ -71,5 +71,14 @@ describe('endingWords', () => {
     expect(endingWords({ mood: 'drawn', reason: 'threefold repetition' }, 'Maia').title).toBe(
       'Threefold repetition',
     );
+  });
+});
+
+describe('sideMood', () => {
+  it('says how a game played elsewhere went for the side the review takes', () => {
+    expect(sideMood('1-0', 'white')).toBe('won');
+    expect(sideMood('1-0', 'black')).toBe('lost');
+    expect(sideMood('0-1', 'black')).toBe('won');
+    expect(sideMood('1/2-1/2', 'white')).toBe('drawn');
   });
 });

@@ -47,6 +47,7 @@ function reviewHeadline(
     tryAgain,
     moments,
     accuracy,
+    ended,
     ...retried
   }: Pick<
     ReviewView,
@@ -60,6 +61,7 @@ function reviewHeadline(
     | 'searchTriesAgain'
     | 'moments'
     | 'accuracy'
+    | 'ended'
   >,
   learner: Color,
 ) {
@@ -71,7 +73,7 @@ function reviewHeadline(
   };
   if (!move) {
     if (waiting) return coming;
-    return summaryHeadline({ plies, moves, moments, accuracy: accuracy[learner], learner });
+    return summaryHeadline({ plies, moves, moments, accuracy: accuracy[learner], learner, ended });
   }
   const named = shownMove(plies[ply].move?.san, ply);
   if (move.status === 'waiting') return coming;

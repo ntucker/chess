@@ -7,6 +7,7 @@ import type { Lesson } from '@/lesson/lesson';
 import { uciLine } from '@/lesson/lesson.fixture';
 import { FIXTURE_INDEX, FIXTURE_LESSONS } from '@/lesson/openings.fixture';
 import { LessonIndexContext } from '@/resources/lesson';
+import { type PlayedGame, positionHref, reviewHref } from '@/review/address';
 import { DEFAULT_SETTINGS } from '@/settings/settings';
 
 import { type LessonScreenModel, useLessonScreen } from './useLessonScreen';
@@ -49,11 +50,14 @@ function Screen({
   picked,
   start,
   pendingMove,
+  played,
 }: {
   readonly picked?: Lesson;
   readonly start: string[];
   /** A pick's move whose lesson has been loading long enough to say so. */
   readonly pendingMove?: string;
+  /** The game played elsewhere it is. */
+  readonly played?: PlayedGame;
 }) {
   renders.push(
     useLessonScreen({
@@ -65,6 +69,7 @@ function Screen({
       pending: pendingMove !== undefined,
       pendingMove,
       loading: pendingMove !== undefined,
+      played,
     }),
   );
   return null;
@@ -132,7 +137,7 @@ describe('useLessonScreen', () => {
 
   it("shows the lesson's line once picked, leaving where rows lead to the idea, with no swap", async () => {
     await showAfter(CARO_KANN, 'e4', 'c6', 'd4');
-    const { header, moves, board, idea, learner, scoresheet } = shown();
+    const { header, moves, board, idea, learner, scoresheet, review } = shown();
     expect(header.place).toStrictEqual({ name: 'Caro-Kann Defence', parent: undefined });
     expect(header.placeLink?.href).toMatchObject({ params: { lesson: 'caro-kann' } });
     expect(moves).toMatchObject({
@@ -142,6 +147,9 @@ describe('useLessonScreen', () => {
     });
     expect(board.onSwap).toBeUndefined();
     expect(board.rival.name).toBe('White');
+    expect(board.rival.detail).toMatch(/^The guide's moves, then /);
+    // An unfinished game's review ends it as the side to move resigning.
+    expect(review.button.resigns).toBe('black');
     expect(learner).toBe('black');
     expect(idea?.title).toBe('The idea');
     expect(scoresheet.ply).toBe(3);
@@ -186,6 +194,42 @@ describe('useLessonScreen', () => {
     await showAfter(CARO_KANN, 'e4', 'c6', 'd4');
     expect(shown().opportunities!.finder.source).toEqual({ from: 'lichess', band: 1400 });
   });
+  it('names the players of a game played elsewhere, and keeps them in its review and shared link', async () => {
+    const played = {
+      moves: uciLine('e4', 'c6', 'd4'),
+      players: { white: 'Lance5500', black: 'TryingHard87' },
+      from: 'https://lichess.org/q7ZvsdUF',
+      result: '1-0',
+    } as const;
+    await act(async () => {
+      root = createRoot();
+      root.render(
+        <LessonIndexContext value={FIXTURE_INDEX}>
+          <Screen picked={CARO_KANN} start={played.moves.slice()} played={played} />
+        </LessonIndexContext>,
+      );
+    });
+    const { board, review, share, link } = shown();
+    expect([board.rival.name, board.player?.name]).toEqual(['Lance5500', 'TryingHard87']);
+    expect(board.rival.detail).toBe('White');
+    expect(review.button.href).toEqual(reviewHref(played.moves, 'black', 'caro-kann', played));
+    expect(review.button.resigns).toBeUndefined();
+    expect(share.href).toEqual(positionHref(played.moves, 3, 'black', 'caro-kann', played));
+    expect(link).toEqual({ url: 'https://lichess.org/q7ZvsdUF', site: 'lichess' });
+  });
+  it("calls an imported game's unnamed rival the opponent, not the guide", async () => {
+    const played = { moves: uciLine('e4', 'c6', 'd4'), result: '1-0' } as const;
+    await act(async () => {
+      root = createRoot();
+      root.render(
+        <LessonIndexContext value={FIXTURE_INDEX}>
+          <Screen picked={CARO_KANN} start={played.moves.slice()} played={played} />
+        </LessonIndexContext>,
+      );
+    });
+    expect(shown().board.rival).toMatchObject({ name: 'Opponent', detail: 'White' });
+  });
+
   it("names the rival's moves as likely replies, with whose they are", async () => {
     await showAfter(CARO_KANN, 'e4', 'c6');
     expect(shown().moves).toMatchObject({ heading: 'likely replies', owner: 'White' });

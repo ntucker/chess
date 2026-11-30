@@ -15,10 +15,17 @@ import type { StillGame } from '@/components/StillBoard';
 import { usePages } from '@/components/usePages';
 import { NewVersionError } from '@/files/newVersion';
 import { type Color, colorName, dropMove, fenAfter, opposite } from '@/game/replay';
+import type { GameLinkTarget, PgnResult, Players } from '@/game/origin';
 import type { Uci } from '@/lesson/lesson';
 import { lessonHref, withOpenings } from '@/lesson/openings';
 import { getLesson, isLessonId, LessonIndexContext, type LessonId } from '@/resources/lesson';
-import { addressMoves, addressPly, type ReviewAddress, reviewHref } from '@/review/address';
+import {
+  addressMoves,
+  addressOrigin,
+  addressPly,
+  type ReviewAddress,
+  reviewHref,
+} from '@/review/address';
 import { REVIEW_ENGINE, useReview } from '@/review/useReview';
 import { useLayout } from '@/theme/Narrow';
 
@@ -26,6 +33,7 @@ import { AccuracyMark } from './Accuracy';
 import { PhoneReview } from './PhoneReview';
 import { ReviewActionBar } from './ReviewActions';
 import { ReviewPanel } from './ReviewPanel';
+import { sideNames } from './reviewView';
 
 const TITLE = 'Review · Opening Night';
 /** Back to the game: history's previous page, or, opened fresh, the lesson the review came from. */
@@ -57,7 +65,8 @@ export function ReviewPage(address: ReviewAddress) {
 }
 
 /** The review the address names, or why there is none. */
-function AddressedReview({ moves, side, lesson, ply }: ReviewAddress) {
+function AddressedReview(address: ReviewAddress) {
+  const { moves, side, lesson, ply } = address;
   if (lesson !== undefined && !isLessonId(lesson)) {
     return <ReviewMissing message="There is no lesson here." />;
   }
@@ -72,7 +81,13 @@ function AddressedReview({ moves, side, lesson, ply }: ReviewAddress) {
       fallback={<ReviewLoading lesson={lesson} still={{ moves: [], orientation: side }} />}
       errorComponent={ReviewFailure}
     >
-      <ReviewScreen moves={played} learner={side} lesson={lesson} opensAt={addressPly(ply)} />
+      <ReviewScreen
+        moves={played}
+        learner={side}
+        lesson={lesson}
+        opensAt={addressPly(ply)}
+        {...addressOrigin(address)}
+      />
     </AsyncBoundary>
   );
 }
@@ -84,18 +99,34 @@ function ReviewScreen({
   learner,
   lesson,
   opensAt,
+  players,
+  link,
+  ended,
 }: {
   readonly moves: readonly Uci[];
   readonly learner: Color;
   readonly lesson?: LessonId;
   /** The move the review opens at (`?ply=`, a shared link's); the start without one. */
   readonly opensAt?: number;
+  /** Who played each side, for a game played elsewhere: the name bars and the tally name them. */
+  readonly players: Players;
+  /** The game's own page on lichess or chess.com: the review links to it and keeps it in its Share link. */
+  readonly link?: GameLinkTarget;
+  /** How it ended there, when the board doesn't show it (`summaryHeadline`). */
+  readonly ended?: PgnResult;
 }) {
   const picked = useSuspense(getLesson, lesson ?? null);
   const index = use(LessonIndexContext);
   // The lesson as the game played it: with the other openings' first moves (`withOpenings`).
   const played = picked ? withOpenings(picked, index) : undefined;
-  const review = useReview({ moves, learner, lesson: played, opensAt, active: useIsFocused() });
+  const review = useReview({
+    moves,
+    learner,
+    lesson: played,
+    opensAt,
+    ended,
+    active: useIsFocused(),
+  });
   const { plies, ply, current, pointed, moment, goto } = review;
   const preview = pointed && ply > 0 ? fenAfter(plies[ply - 1].fen, pointed) : undefined;
   const retrying = moment.board === 'retry';
@@ -103,7 +134,14 @@ function ReviewScreen({
   const { page, show } = usePages<PhonePage<'review'>>('review', phone);
   const scoresheetShown = page === 'scoresheet';
   const { place, eyebrow } = reviewNames(picked?.title);
-  const share = reviewHref(moves, learner, lesson, ply);
+  const share = reviewHref(moves, learner, lesson, {
+    ply,
+    players,
+    from: link?.url,
+    result: ended,
+  });
+  const other = opposite(learner);
+  const names = sideNames(learner, players);
   return (
     <Stage
       paged
@@ -121,11 +159,11 @@ function ReviewScreen({
             captures: review.captures,
           }}
           rival={{
-            name: 'Opponent',
-            detail: colorName(opposite(learner)),
+            name: names[other],
+            detail: colorName(other),
             children: (
               <AccuracyMark
-                accuracy={review.accuracy[opposite(learner)]}
+                accuracy={review.accuracy[other]}
                 whose="The opponent's"
                 named={!phone}
               />
@@ -134,6 +172,7 @@ function ReviewScreen({
           // A phone's bar under the board has no room beside the stepper:
           // the summary's verdict carries the learner's accuracy there.
           player={{
+            name: names[learner],
             children: phone ? null : (
               <AccuracyMark accuracy={review.accuracy[learner]} whose="Your" named />
             ),
@@ -178,6 +217,8 @@ function ReviewScreen({
             page={page}
             onPage={show}
             share={share}
+            names={names}
+            link={link}
           />
         ) : (
           <ReviewPanel
@@ -186,6 +227,8 @@ function ReviewScreen({
             review={review}
             lesson={lesson}
             share={share}
+            names={names}
+            link={link}
           />
         )
       }

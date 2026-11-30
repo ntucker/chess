@@ -20,7 +20,11 @@ export const analysis = {
   useAnalysis: () => undefined,
 };
 
-export const opponent = { gameOpponent: () => undefined, useWarmOpponent: () => {} };
+/** An engine that thinks for ever: with auto play on, the opponent is always replying. */
+export const opponent = {
+  gameOpponent: () => ({ id: 'stand-in', reply: () => new Promise<never>(() => {}) }),
+  useWarmOpponent: () => {},
+};
 
 export const router = { useIsFocused: () => true };
 
