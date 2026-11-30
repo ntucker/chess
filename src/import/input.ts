@@ -18,7 +18,8 @@ export type ImportInput =
  * plan for the box has it. Other text names the first game whose link it
  * holds, as apps share one ("My game on lichess: https://…"), else it is read
  * as a PGN; but text that opens as a PGN does (a tag pair or a move number) is
- * read as one first, since its tags and comments hold links of their own.
+ * read as one first, since its tags and comments hold links of their own, and
+ * names its link only when it holds no game.
  *
  * ```ts
  * readInput('lichess.org/q7ZvsdUFabcd#12'); // { kind: 'lichess', id: 'q7ZvsdUF' }

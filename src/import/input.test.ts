@@ -86,10 +86,13 @@ describe('readInput', () => {
       kind: 'pgn',
       game: { moves: ['e2e4', 'e7e5', 'g1f3'] },
     });
-    // Text that only opens like a PGN, with no moves, still names its link.
+  });
+
+  it('names the link in text that only opens like a PGN, holding no moves', () => {
     expect(readInput('5. Lichess game: https://lichess.org/q7ZvsdUF')).toEqual({
       kind: 'lichess',
       id: 'q7ZvsdUF',
     });
+    expect(readInput('5. no game here')).toBeUndefined();
   });
 });
