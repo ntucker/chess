@@ -282,37 +282,41 @@ function YourGames({
 /**
  * The learner's chess.com name, kept on the device once typing stops or the box
  * is left; blank forgets it. Until typed in, the box shows the saved name, so a
- * name another tab saves shows here too.
+ * name another tab saves shows here too. A name chess.com would refuse stays
+ * in the box, marked, and isn't kept.
  */
 function ChesscomName({ saved }: { readonly saved?: string }) {
   const ctrl = useController();
   const [draft, setDraft] = useState<string>();
-  const keep = useCallback(
-    (typed?: string) => {
-      const name = typed?.trim();
-      if (name !== undefined && keepable(name)) void ctrl.fetch(saveChesscomName, name);
-    },
-    [ctrl],
-  );
   const settled = useSettled(draft, SETTLE_MS);
-  useEffect(() => keep(settled), [keep, settled]);
+  const keep = useCallback((typed: string) => ctrl.fetch(saveChesscomName, typed.trim()), [ctrl]);
+  useEffect(() => {
+    if (settled !== undefined && keepable(settled)) void keep(settled);
+  }, [keep, settled]);
+  const leave = () => {
+    if (draft === undefined || !keepable(draft)) return;
+    // Hand the box back to the saved name once it holds the draft; a draft
+    // already kept isn't written again, over a name another tab saved since.
+    if (draft === settled) setDraft(undefined);
+    else void keep(draft).then(() => setDraft(undefined));
+  };
   return (
     <NameInput
       value={draft ?? saved ?? ''}
       onChangeText={setDraft}
-      onBlur={() => {
-        keep(draft);
-        setDraft(undefined);
-      }}
-      invalid={draft !== undefined && !keepable(draft.trim())}
+      onBlur={leave}
+      invalid={draft !== undefined && !keepable(draft)}
       placeholder="Your chess.com name"
       accessibilityLabel="Your chess.com name"
     />
   );
 }
 
-/** Whether `name` can be kept as a chess.com name: one chess.com allows, or blank to forget it. */
-const keepable = (name: string) => !name || USERNAME.test(name);
+/** Whether `typed` can be kept as a chess.com name: one chess.com allows, or blank to forget it. */
+const keepable = (typed: string) => {
+  const name = typed.trim();
+  return !name || USERNAME.test(name);
+};
 
 /** A box for a player's name, typed as is: no capitals, corrections or spell check. */
 function NameInput(
@@ -327,7 +331,7 @@ function NameInput(
       autoCapitalize="none"
       autoCorrect={false}
       spellCheck={false}
-      style={styles.ownerField}
+      style={styles.nameField}
     />
   );
 }
@@ -660,7 +664,7 @@ const styles = StyleSheet.create({
   content: { ...textColumn, maxWidth: IMPORT_MAX },
   column: { width: '100%', maxWidth: COLUMN_MAX, gap: 16 },
   owner: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  ownerField: { flex: 1, minWidth: 0 },
+  nameField: { flex: 1, minWidth: 0 },
   lists: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 48, rowGap: 24 },
   list: { flexGrow: 1, flexShrink: 1, flexBasis: LIST_MIN, minWidth: 0 },
   box: { flexDirection: 'row', alignItems: 'flex-start' },

@@ -278,7 +278,24 @@ describe('Importer', () => {
     await settle(SETTLE);
     await settle();
     const box = byLabel(host, 'Your chess.com name')!;
+    // Leaving the box keeps the refused name in it, still marked.
+    act(() => box.dispatchEvent(new FocusEvent('focusout', { bubbles: true })));
     expect(box.getAttribute('aria-invalid')).toBe('true');
+    expect((box as HTMLInputElement).value).toBe('a b');
+    expect(JSON.parse(localStorage.getItem(storageKey('accounts'))!).chesscom).toEqual({
+      username: 'ana',
+    });
+    unmount();
+  });
+
+  it('keeps a typed chess.com name at once when the box is left', async () => {
+    const { host, unmount } = await render('');
+    type(host, 'ana', 'input');
+    await act(async () =>
+      byLabel(host, 'Your chess.com name')!.dispatchEvent(
+        new FocusEvent('focusout', { bubbles: true }),
+      ),
+    );
     expect(JSON.parse(localStorage.getItem(storageKey('accounts'))!).chesscom).toEqual({
       username: 'ana',
     });
