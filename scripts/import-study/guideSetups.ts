@@ -7,10 +7,12 @@
  * guide come later.
  *
  * Book moves are measured nearest the start first, until the step has asked
- * for `budget` answers (lichess's and Stockfish's together, counting only
- * those the answers files lacked): a book move started is measured in every
- * band, and the ones left are reported as skipped. The answers are the finder's
- * (`bandHosts` in ./finderHost.ts), so a rerun asks only for new ones.
+ * for `budget` answers (lichess's and Stockfish's together, the ones the
+ * answers files already hold included): a book move started is measured in
+ * every band, and the ones left are reported as skipped. So the budget caps
+ * each lesson the same way on every run: a rerun measures the same book
+ * moves and writes the same lesson, fetching only the answers the files
+ * (the finder's, `bandHosts` in ./finderHost.ts) lack.
  */
 import { MISTAKE_LOSS } from '@/analysis/quality';
 import { isFinal, scoreFor } from '@/evaluation/evaluation';
@@ -32,7 +34,10 @@ export const SETUP_BUDGET = 20_000;
 export interface GuideSetups {
   /** The set-ups kept, nearest the start first. */
   readonly setups: readonly SetupFragment[];
-  /** White's best-play score at each position the step searched in full. */
+  /**
+   * White's best-play score before each book move measured and at the
+   * position it enters, where the step searched them in full.
+   */
   readonly bestPlay: Readonly<Record<PositionKey, number>>;
   /** The book moves the budget left unmeasured, each as the line from the start through it. */
   readonly skipped: readonly (readonly Uci[])[];
