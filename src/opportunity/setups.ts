@@ -167,11 +167,16 @@ function setupsFrom(
   measure: 'full' | 'estimate',
 ): SetupResult {
   const limits = { ...LIMITS, ...given };
-  const { requests, ask } = requestLog();
-  const context: Context = { side, answers, limits, ask };
-  // The positions sketched so far, in the walk's order: past the budget, nothing new is.
+  const { requests, ask: log } = requestLog();
+  // The positions sketched so far, in the walk's order. The walk ends at the first one past the
+  // budget (`cut`): from there it asks for nothing, so a cut run ends as soon as what it asked
+  // for arrives.
   const sketched = new Set<PositionKey>();
   let cut = false;
+  const ask: typeof log = (kind, spot) => {
+    if (!cut) log(kind, spot);
+  };
+  const context: Context = { side, answers, limits, ask };
   const sketch = (node: Node) => {
     if (!sketched.has(node.key)) {
       if (sketched.size >= limits.sketches) {
@@ -373,7 +378,6 @@ function setupsFrom(
   // Each set-up candidate: the position, and each move into it with what it gives away.
   const entered = new Map<PositionKey, { node: Node; ways: Way[] }>();
   const mistakesFound = new Map<PositionKey, SetupMistake[] | undefined>();
-  // Cut short at the sketch budget: nothing past it is walked, so no reply is asked for either.
   for (let node = frontier.pop(); node && !cut; node = frontier.pop()) {
     if (visited.has(node.key) || node.line.length > lastPly || resultAt(node)) continue;
     visited.set(node.key, node);
