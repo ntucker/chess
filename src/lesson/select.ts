@@ -207,9 +207,10 @@ export function shareSource(lesson: Lesson, opponent: Opponent): string | undefi
   if (!lesson.popularity || !players) return undefined;
   const { speeds } = lesson.popularity;
   const games = speeds.length ? ` in ${listed(speeds)} games` : '';
+  const { name, rating } = describeOpponent(opponent);
   const why = isMaia(opponent)
     ? `the band for your opponent's ${opponent}`
-    : `the highest band at or below ${describeOpponent(opponent).name}'s estimated ${describeOpponent(opponent).rating}`;
+    : `the highest band at or below ${name}'s estimated ${rating}`;
   return `Percentages: how often ${players} play each move${games}. That's ${why}.`;
 }
 

@@ -39,10 +39,10 @@ export async function fetchOpponentMove(
   opponent: Opponent,
   line: readonly string[],
 ): Promise<string> {
-  if (opponent === 'stockfish-full') return ctrl.fetchIfStale(getFullStockfishMove, line);
+  if (isMaia(opponent)) return ctrl.fetchIfStale(getMaiaMove, opponent, line);
   if (isPatricia(opponent))
     return ctrl.fetchIfStale(getPatriciaMove, PATRICIA_STEPS[opponent].nodes, line);
-  if (opponent !== 'stockfish') return ctrl.fetchIfStale(getMaiaMove, opponent, line);
+  if (opponent === 'stockfish-full') return ctrl.fetchIfStale(getFullStockfishMove, line);
   return bestMove(await ctrl.fetchIfStale(getAnalysis, 'stockfish', line));
 }
 
