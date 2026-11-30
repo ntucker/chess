@@ -15,7 +15,9 @@ export type ImportInput =
  * game, and the side its address ends in (`lichess.org/q7ZvsdUF/black`); a
  * chess.com link names its game and whether it was live or daily; a
  * single word is a player's name, even one that is also a move (`e4`), as the
- * plan for the box has it; anything else is read as a PGN.
+ * plan for the box has it; anything else is read as a PGN, and failing that,
+ * as text around a game's link, the way apps share one ("My game on lichess:
+ * https://…"), so a PGN's own links (its Site tag) never stand in for it.
  *
  * ```ts
  * readInput('lichess.org/q7ZvsdUFabcd#12'); // { kind: 'lichess', id: 'q7ZvsdUF' }
@@ -24,12 +26,23 @@ export type ImportInput =
 export function readInput(text: string): ImportInput | undefined {
   const trimmed = text.trim();
   if (USERNAME.test(trimmed)) return { kind: 'username', name: trimmed };
-  const link = lichessGamePage(trimmed);
-  if (link) return { kind: 'lichess', ...link };
-  const chesscom = chesscomGamePage(trimmed);
-  if (chesscom) return { kind: 'chesscom', ...chesscom };
+  const link = gameLink(trimmed);
+  if (link) return link;
   const game = gameFromPgn(trimmed);
-  return game && { kind: 'pgn', game };
+  if (game) return { kind: 'pgn', game };
+  for (const word of trimmed.split(/\s+/)) {
+    const linked = gameLink(word);
+    if (linked) return linked;
+  }
+  return undefined;
+}
+
+/** The game a lichess or chess.com game page's link names. */
+function gameLink(text: string): ImportInput | undefined {
+  const lichess = lichessGamePage(text);
+  if (lichess) return { kind: 'lichess', ...lichess };
+  const chesscom = chesscomGamePage(text);
+  return chesscom && { kind: 'chesscom', ...chesscom };
 }
 
 /**

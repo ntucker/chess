@@ -1,17 +1,14 @@
 import { useLocalSearchParams } from 'expo-router';
 
 import { ImportPage } from '@/components/import/ImportPage';
-import { sharedText } from '@/import/share';
-
-type Param = string | string[] | undefined;
+import { first, type Param } from '@/components/searchParams';
 
 /**
  * Import a game to open on the board, at `/import`; `?q=` fills the box, as
- * does what another app shares to the web app (`url`, `text`: `sharedText`).
+ * does what another app shares to the web app (its manifest's `share_target`):
+ * the shared link, else the shared text, which the box reads as it would a paste.
  */
 export default function ImportRoute() {
-  const { q, url, text } = useLocalSearchParams<{ q?: Param; url?: Param; text?: Param }>();
-  return <ImportPage q={sharedText({ q: first(q), url: first(url), text: first(text) })} />;
+  const { q, url, text } = useLocalSearchParams<Record<'q' | 'url' | 'text', Param>>();
+  return <ImportPage q={first(q) || first(url) || first(text) || undefined} />;
 }
-
-const first = (param: Param) => (Array.isArray(param) ? param[0] : param);
