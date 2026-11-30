@@ -373,7 +373,8 @@ function setupsFrom(
   // Each set-up candidate: the position, and each move into it with what it gives away.
   const entered = new Map<PositionKey, { node: Node; ways: Way[] }>();
   const mistakesFound = new Map<PositionKey, SetupMistake[] | undefined>();
-  for (let node = frontier.pop(); node; node = frontier.pop()) {
+  // Cut short at the sketch budget: nothing past it is walked, so no reply is asked for either.
+  for (let node = frontier.pop(); node && !cut; node = frontier.pop()) {
     if (visited.has(node.key) || node.line.length > lastPly || resultAt(node)) continue;
     visited.set(node.key, node);
     if (node.pos.turn === side) {

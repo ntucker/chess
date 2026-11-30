@@ -135,4 +135,20 @@ describe('estimateSetups', () => {
     });
     expect(none.requests.filter(({ kind }) => kind === 'sketch')).toHaveLength(1);
   });
+
+  it('asks for no replies once it is cut short', () => {
+    // Only the board's replies are known, so every position past the first sketched ones would ask for its own.
+    const { requests, cut } = estimateSetups({
+      start: START,
+      line: at(OPENING).line,
+      side: 'black',
+      answers: {
+        ...known,
+        replies: (spot) => (spot.key === at(OPENING).key ? known.replies(spot) : undefined),
+      },
+      limits: { sketches: 2 },
+    });
+    expect(cut).toBe(true);
+    expect(requests.filter(({ kind }) => kind === 'replies')).toEqual([]);
+  });
 });
