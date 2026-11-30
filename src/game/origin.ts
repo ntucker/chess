@@ -35,7 +35,7 @@ export function gameLink(url = ''): GameLinkTarget | undefined {
 }
 
 /** `url` parsed, if it is one (`URL.canParse` may be missing from the phone's `URL`). */
-function parsedUrl(url: string) {
+export function parsedUrl(url: string) {
   try {
     return new URL(url);
   } catch {

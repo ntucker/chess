@@ -1,8 +1,8 @@
 import { Chess } from 'chessops/chess';
-import { parsePgn } from 'chessops/pgn';
+import { type Game, parsePgn, type PgnNodeData } from 'chessops/pgn';
 
 import { gameLink, type PgnResult, pgnResult, type Players } from '@/game/origin';
-import { parsePosition, playMove, positionKey, sanToUci } from '@/game/replay';
+import { type Color, COLORS, parsePosition, playMove, positionKey, sanToUci } from '@/game/replay';
 import type { Uci } from '@/lesson/lesson';
 
 /** A game's pace, as both sites sort games by it. */
@@ -26,13 +26,27 @@ export interface ImportedGame {
 }
 
 /**
- * The first game in `pgn`, or none when it holds no game with moves. A
+ * The first game in `pgn` with moves, or none when it holds no such game. A
  * variant or a game from a set-up position comes back with no moves, marked
  * not `standard`.
  */
-export function gameFromPgn(pgn: string): ImportedGame | undefined {
-  const [game] = parsePgn(pgn);
-  if (!game) return undefined;
+export const gameFromPgn = (pgn: string): ImportedGame | undefined => gamesFromPgn(pgn)[0];
+
+/** Every game in `pgn` (`gameFromPgn`), as a site's export of a player's games writes them. */
+export const gamesFromPgn = (pgn: string): ImportedGame[] =>
+  parsePgn(pgn).flatMap((game) => importedGame(game) ?? []);
+
+/**
+ * The side the player `name` played, in any case, or White, which a game is
+ * seen from when neither player is `name`.
+ */
+export function sideOf({ players }: ImportedGame, name = ''): Color {
+  const named = name.toLowerCase();
+  return COLORS.find((color) => named && players[color]?.toLowerCase() === named) ?? 'white';
+}
+
+/** One game a PGN holds, unless it is standard chess with no moves. */
+function importedGame(game: Game<PgnNodeData>): ImportedGame | undefined {
   const tag = (name: string) => {
     const value = game.headers.get(name)?.trim();
     return value && value !== '?' && value !== '-' ? value : undefined;

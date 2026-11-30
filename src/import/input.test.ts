@@ -1,0 +1,40 @@
+import { describe, expect, it } from '@jest/globals';
+
+import { readInput } from './input';
+
+describe('readInput', () => {
+  it("reads a lichess game's link however it is copied: player links, sides, move anchors, no https", () => {
+    expect(readInput('https://lichess.org/q7ZvsdUF')).toEqual({ kind: 'lichess', id: 'q7ZvsdUF' });
+    expect(readInput(' lichess.org/q7ZvsdUFabcd#12 ')).toEqual({ kind: 'lichess', id: 'q7ZvsdUF' });
+    expect(readInput('https://lichess.org/q7ZvsdUF/black')).toEqual({
+      kind: 'lichess',
+      id: 'q7ZvsdUF',
+      side: 'black',
+    });
+    expect(readInput('https://en.lichess.org/q7ZvsdUFabcd/white/')).toEqual({
+      kind: 'lichess',
+      id: 'q7ZvsdUF',
+      side: 'white',
+    });
+  });
+
+  it("reads a single word as a player's name, as lichess allows names", () => {
+    expect(readInput('erik')).toEqual({ kind: 'username', name: 'erik' });
+    expect(readInput(' Lance5500\n')).toEqual({ kind: 'username', name: 'Lance5500' });
+    expect(readInput('fianchetto_fred')).toEqual({ kind: 'username', name: 'fianchetto_fred' });
+    // Too short, or ending in a mark: not a name, and not a game either.
+    expect(readInput('x')).toBeUndefined();
+    expect(readInput('fred_')).toBeUndefined();
+  });
+
+  it('reads anything else as a PGN, and nothing from text with no game', () => {
+    expect(readInput('1. e4 e5 2. Nf3')).toMatchObject({
+      kind: 'pgn',
+      game: { moves: ['e2e4', 'e7e5', 'g1f3'] },
+    });
+    // Another site's page, or a lichess page that isn't a game.
+    expect(readInput('https://example.com/q7ZvsdUF')).toBeUndefined();
+    expect(readInput('https://lichess.org/@/erik')).toBeUndefined();
+    expect(readInput('hello there')).toBeUndefined();
+  });
+});

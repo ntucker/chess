@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { dayLabel, gameFromPgn, speedOf } from './game';
+import { dayLabel, gameFromPgn, gamesFromPgn, sideOf, speedOf } from './game';
 
 const LICHESS = `[Event "Rated blitz game"]
 [Site "https://lichess.org/q7ZvsdUF"]
@@ -85,6 +85,26 @@ describe('gameFromPgn', () => {
   it('reads nothing from text with no moves', () => {
     expect(gameFromPgn('')).toBeUndefined();
     expect(gameFromPgn('hello there')).toBeUndefined();
+  });
+});
+
+describe('gamesFromPgn', () => {
+  it('reads every game a PGN holds, leaving out those with no moves', () => {
+    const games = gamesFromPgn(`${LICHESS}\n\n[White "a"]\n\n*\n\n${CHESS_COM}`);
+    expect(games.map(({ players }) => players)).toEqual([
+      { white: 'Lance5500', black: 'TryingHard87' },
+      { white: 'ZARASDRTA', black: 'erik' },
+    ]);
+  });
+});
+
+describe('sideOf', () => {
+  it('is the side a player played, in any case, else White', () => {
+    const game = gameFromPgn(CHESS_COM)!;
+    expect(sideOf(game, 'Erik')).toBe('black');
+    expect(sideOf(game, 'zarasdrta')).toBe('white');
+    expect(sideOf(game, 'someone')).toBe('white');
+    expect(sideOf(game)).toBe('white');
   });
 });
 
