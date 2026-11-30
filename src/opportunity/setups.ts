@@ -84,6 +84,8 @@ export interface SetupResult {
   /** The best-play score at the board. */
   readonly board?: number;
   readonly requests: readonly Request[];
+  /** Whether the walk stopped at its sketch budget (`Limits.sketches`) with positions left to search. */
+  readonly cut: boolean;
 }
 
 /**
@@ -167,7 +169,17 @@ function setupsFrom(
   const limits = { ...LIMITS, ...given };
   const { requests, ask } = requestLog();
   const context: Context = { side, answers, limits, ask };
+  // The positions sketched so far, in the walk's order: past the budget, nothing new is.
+  const sketched = new Set<PositionKey>();
+  let cut = false;
   const sketch = (node: Node) => {
+    if (!sketched.has(node.key)) {
+      if (sketched.size >= limits.sketches) {
+        cut = true;
+        return undefined;
+      }
+      sketched.add(node.key);
+    }
     const analysis = sketchOnly(answers.analysis(node));
     if (!analysis) ask('sketch', node);
     return analysis;
@@ -396,7 +408,7 @@ function setupsFrom(
   const reach = reachOf(opening.key, moves, limits.maxPlies);
   const setups = [...entered.values()].flatMap(({ node, ways }) => setupAt(node, ways) ?? []);
   setups.sort(rankBy<Setup>(({ line }) => line));
-  return { setups, board, requests };
+  return { setups, board, requests, cut };
 
   /**
    * The set-up `node` is, entered by one of `ways`, if a likely reply there is

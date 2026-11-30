@@ -120,4 +120,19 @@ describe('estimateSetups', () => {
       spot: { line: at(OPENING).line, key: at(OPENING).key },
     });
   });
+
+  it('stops at its sketch budget, asking for nothing past it, and says it was cut short', () => {
+    const input = { start: START, line: at(OPENING).line, side: 'black' as const, answers: known };
+    expect(estimateSetups(input).cut).toBe(false);
+    // The board's sketch is the whole budget: no set-up position is sketched.
+    const cut = estimateSetups({ ...input, limits: { sketches: 1 } });
+    expect(cut).toMatchObject({ cut: true, setups: [] });
+    expect(cut.board).toBeCloseTo(0.4);
+    const none = estimateSetups({
+      ...input,
+      answers: { replies: known.replies, analysis: () => undefined },
+      limits: { sketches: 1 },
+    });
+    expect(none.requests.filter(({ kind }) => kind === 'sketch')).toHaveLength(1);
+  });
 });
