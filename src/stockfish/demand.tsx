@@ -10,6 +10,7 @@ import {
 } from 'react';
 
 import { requireProvider } from '@/context/requireProvider';
+import { isPatricia } from '@/opponent/opponent';
 import { useSettings } from '@/settings/SettingsProvider';
 
 /**
@@ -24,30 +25,35 @@ const DemandContext = createContext<Dispatch<SetStateAction<number>> | null>(nul
 /**
  * Runs Stockfish lite while the evaluation bar or the opponent uses it, or a
  * screen calls `useNeedsStockfish(true)` (a lesson, which always labels moves
- * with it), and full Stockfish while it's the opponent. Once nothing needs
- * one, it stops after `KEEP_MS`, which frees its memory. The root layout
- * renders it once around every screen, with `<StockfishHost />` as `host`
- * and `<FullStockfishHost />` as `fullHost`; it takes the hosts as props so
- * screens calling the hook don't import the engines.
+ * with it), and full Stockfish or Patricia while it's the opponent. Once
+ * nothing needs one, it stops after `KEEP_MS`, which frees its memory. The
+ * root layout renders it once around every screen, with `<StockfishHost />`
+ * as `host`, `<FullStockfishHost />` as `fullHost` and `<PatriciaHost />` as
+ * `patriciaHost`; it takes the hosts as props so screens calling the hook
+ * don't import the engines.
  */
 export function StockfishWhileNeeded({
   host,
   fullHost,
+  patriciaHost,
   children,
 }: {
   readonly host: ReactElement;
   readonly fullHost: ReactElement;
+  readonly patriciaHost: ReactElement;
   readonly children: ReactNode;
 }) {
   const { evaluationEngine, opponent } = useSettings();
   const [screens, setScreens] = useState(0);
   const lite = useKept(evaluationEngine === 'stockfish' || opponent === 'stockfish' || screens > 0);
   const full = useKept(opponent === 'stockfish-full');
+  const patricia = useKept(isPatricia(opponent));
   return (
     <DemandContext value={setScreens}>
       {children}
       {lite ? host : null}
       {full ? fullHost : null}
+      {patricia ? patriciaHost : null}
     </DemandContext>
   );
 }

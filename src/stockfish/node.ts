@@ -27,7 +27,7 @@ export async function startNodeEngine(loader = 'stockfish-19-lite-single.js'): P
 }
 
 /**
- * Connects `engine` with `Stockfish.attach`'s `send`. The engine can't take a
+ * Connects `engine` with `UciEngine.attach`'s `send`. The engine can't take a
  * command from inside its own output callback, so each one waits a tick, as
  * messages to a Web Worker do.
  */

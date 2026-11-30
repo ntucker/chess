@@ -25,10 +25,10 @@ afterEach(() => {
 const decided = () => new Promise((resolve) => setTimeout(resolve));
 
 /** A scripted engine: what it was sent, a way to make it print, and what it told its host. */
-function scripted() {
+function scripted(on: Engine.UciEngine = engine.liteStockfish) {
   const sent: string[] = [];
   const supervisor = { ready: jest.fn(), failed: jest.fn() };
-  const connection = engine.liteStockfish.attach((command) => sent.push(command), supervisor);
+  const connection = on.attach((command) => sent.push(command), supervisor);
   connections.push(connection);
   const print = (line: string) => connection.receive(line);
   /** Prints a finished depth: one line for each move, best first, centipawns falling by 10. */
@@ -44,10 +44,14 @@ function scripted() {
 }
 
 /** Watches the position after `line`, recording what the watcher is told. */
-function watch(line: string[], options?: Engine.WatchOptions) {
+function watch(
+  line: string[],
+  options?: Engine.WatchOptions,
+  on: Engine.UciEngine = engine.liteStockfish,
+) {
   const updates: Analysis[] = [];
   const failures: Error[] = [];
-  const release = engine.liteStockfish.watch(
+  const release = on.watch(
     line,
     {
       update: (analysis) => updates.push(analysis),
@@ -97,6 +101,25 @@ describe('the engine lifecycle', () => {
     ]);
     // Scores are White's: Black to move, 30 centipawns for Black.
     expect(watched.updates[2].lines[0].evaluation.pawns).toBe(-0.3);
+  });
+
+  it('searches a position again for a watch with its own node limit, and judges depths by it', async () => {
+    const { print, depth, sent } = scripted();
+    print('uciok');
+    watch(['e2e4']);
+    await decided();
+    print('bestmove e7e5');
+    const limited = watch(['e2e4'], { nodes: 60_000 });
+    await decided();
+    expect(sent.at(-1)).toBe('go nodes 60000');
+    depth(10, 50_000, REPLIES);
+    // Printed where its own limit stops it, so not a whole depth.
+    depth(11, 60_100, REPLIES);
+    print('bestmove e7e5');
+    expect(limited.told()).toEqual([
+      [10, REPLIES, false],
+      [10, REPLIES, true],
+    ]);
   });
 
   it('ranks only the legal moves where fewer than three are', async () => {
@@ -422,5 +445,49 @@ describe('the engine lifecycle', () => {
     await decided();
     expect(searching()).toBe('position startpos moves c2c4');
     expect(attached.failures).toEqual([]);
+  });
+});
+
+describe('an engine that reads no command until its search ends', () => {
+  const busy = () =>
+    engine.createUciEngine('Busy', { ranks: 1, nodes: 8000 }, { answersMidSearch: false });
+
+  it('finishes the running search for a newer position instead of stopping it', async () => {
+    const patricia = busy();
+    const { print, sent, searching } = scripted(patricia);
+    print('uciok');
+    const older = watch(['e2e4'], undefined, patricia);
+    await decided();
+    older.release();
+    const newer = watch(['d2d4'], undefined, patricia);
+    await decided();
+    expect(sent).not.toContain('stop');
+    print('info depth 6 multipv 1 score cp 20 nodes 7000 pv e7e5');
+    print('bestmove e7e5');
+    expect(searching()).toBe('position startpos moves d2d4');
+    print('info depth 6 multipv 1 score cp 20 nodes 7000 pv d7d5');
+    print('bestmove d7d5');
+    expect(newer.told()).toEqual([
+      [6, ['d7d5'], false],
+      [6, ['d7d5'], true],
+    ]);
+  });
+
+  it('gives a quiet search a minute, without asking isready', async () => {
+    jest.useFakeTimers();
+    try {
+      const patricia = busy();
+      const { print, sent, supervisor } = scripted(patricia);
+      print('uciok');
+      watch(['e2e4'], undefined, patricia);
+      await Promise.resolve();
+      jest.advanceTimersByTime(59_999);
+      expect(sent).not.toContain('isready');
+      expect(supervisor.failed).not.toHaveBeenCalled();
+      jest.advanceTimersByTime(1);
+      expect(supervisor.failed).toHaveBeenCalledTimes(1);
+    } finally {
+      jest.useRealTimers();
+    }
   });
 });

@@ -4,7 +4,7 @@
 
 Learn your lines. An app for learning chess openings by playing them, on the web and on Android. [GOALS.md](GOALS.md) says what it aims to be.
 
-For now it has one screen: a game against [Maia](https://www.maiachess.com), an engine trained to play like people of a rating rather than to find the best move, or, one step harder than Maia's strongest rating, against Stockfish, which plays its best move. You can play either color, step back and forward through the moves, play a different move from any earlier position, and start over.
+For now it has one screen: a game against [Maia](https://www.maiachess.com), an engine trained to play like people of a rating rather than to find the best move, or, one step harder than Maia's strongest rating, against Patricia, an aggressive engine, or Stockfish, which plays its best move. You can play either color, step back and forward through the moves, play a different move from any earlier position, and start over.
 
 ## Get started
 
@@ -29,6 +29,7 @@ yarn web        # or: yarn android
 | `yarn vendor:silk [path]` | Rebuild the vendored Silk packages from a Silk checkout (default `../silk`) |
 | `yarn brand` | Redraw the logo and every icon made from it (`scripts/make-brand.mjs`) |
 | `yarn maia` | Download Maia's models and convert them for the app (see [Maia](#maia)) |
+| `yarn patricia` | Build Patricia for WebAssembly from a pinned commit and `scripts/patricia/browser.patch` into `assets/patricia/` (needs Emscripten; see `scripts/build-patricia.mjs`) |
 | `yarn stockfish` | Copy Stockfish from the pinned `stockfish` package into `assets/stockfish/`, and full Stockfish into `public/stockfish/` (every `yarn install` runs it; see [Evaluation bar](#evaluation-bar)) |
 | `yarn import-study <name>` | Turn the lichess studies and Wikibooks pages listed in `scripts/import-study/studies.ts` into a lesson file in `assets/lessons/`, with popularity from the lichess explorer, which needs a lichess token in `LICHESS_TOKEN` or a proxy that adds one, notes rewritten by Claude through a signed-in `claude` CLI, and a generated idea note for each book move no guide explains (Claude's, Stockfish's and the explorer's answers committed in `scripts/import-study/answers/`, so a rerun rebuilds the same file and `--no-model` calls no model; usage in `scripts/import-study/index.ts`) |
 | `yarn cover-opponent <source>` | Check that a lesson answers every line a known opponent plays, from the opponent's lesson and then club players' common moves, and write a PGN source that fills the gaps with Stockfish's moves (Fable picking among near-equal ones); `--measure` only counts the gaps. Sources and settings are in `scripts/import-study/coverOpponent.ts` |
@@ -42,7 +43,7 @@ yarn web        # or: yarn android
 | Design system | [Silk](https://github.com/reactive/silk) (`@reactive/silk-native`) | `src/components/` |
 | Board | [chessground](https://github.com/lichess-org/chessground) in an [Expo DOM component](https://docs.expo.dev/guides/dom-components/) | `src/components/Board.tsx` |
 | Chess rules | [chessops](https://github.com/niklasf/chessops) | `src/game/` |
-| Opponent | [Maia](https://github.com/CSSLab/maia-chess) at a rating from 1100 to 1900 (1500 by default), or Stockfish above them: lite, then full Stockfish as the hardest step; the rating in the opponent's name bar ("plays like a 1500") opens a rating slider to pick it on (Stockfish's ratings are estimates), as does a footnote under the scoresheet ("Play against 1100 · 1500 · 1900 · Stockfish · Full Stockfish") | `src/opponent/` |
+| Opponent | [Maia](https://github.com/CSSLab/maia-chess) at a rating from 1100 to 1900 (1500 by default), then [Patricia](https://github.com/Adam-Kulju/Patricia) at three node limits (the last its full strength), then Stockfish: lite, then full Stockfish as the hardest step; the rating in the opponent's name bar ("plays like a 1500") opens a rating slider to pick it on (Patricia's and Stockfish's ratings are estimates), as does a footnote under the scoresheet | `src/opponent/` |
 | Evaluation bar, and the opponent when chosen | [Stockfish](https://stockfishchess.org) 19 lite in WebAssembly, run on the device; full Stockfish 19, downloaded when first chosen as the opponent | `src/stockfish/` |
 
 Silk isn't on npm yet, so the app installs it from the tarballs in `vendor/`.

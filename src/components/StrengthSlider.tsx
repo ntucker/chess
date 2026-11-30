@@ -10,13 +10,7 @@ import {
 import { useId, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import {
-  describeOpponent,
-  isStockfish,
-  type Opponent,
-  OPPONENT_PRESETS,
-  OPPONENTS,
-} from '@/opponent/opponent';
+import { describeOpponent, type Opponent, OPPONENT_PRESETS, OPPONENTS } from '@/opponent/opponent';
 import { useSettings, useSettingsDispatch } from '@/settings/SettingsProvider';
 import { spokenOnly } from '@/theme/narrow';
 import { fonts } from '@/theme/theme';
@@ -37,16 +31,19 @@ const stepsFor = (value: Opponent, kept: Opponent) =>
     (opponent) => OPPONENT_PRESETS.includes(opponent) || opponent === value || opponent === kept,
   );
 
-/** A step's rating as the scale prints it: "1500", or "≈3200" for an estimate. */
+/** A step's rating as the heading prints it: "1500", or "≈3200" for an estimate. */
 function ratingOf(opponent: Opponent) {
   const { rating, estimated } = describeOpponent(opponent);
   return estimated ? `≈${rating}` : String(rating);
 }
 
-/** A step as a screen reader says it: "1500, Club", "Stockfish, about 3200, Best move". */
+/**
+ * A step as a screen reader says it: "1500, Club", "Stockfish, about 3200,
+ * Best move", "Patricia 2200, Expert" (whose name says its rating, `ratedName`).
+ */
 function spoken(opponent: Opponent) {
-  const { level, rating, estimated, preset } = describeOpponent(opponent);
-  return [level, estimated ? `about ${rating}` : undefined, preset]
+  const { level, rating, estimated, ratedName, preset } = describeOpponent(opponent);
+  return [level, estimated && !ratedName ? `about ${rating}` : undefined, preset]
     .filter((part) => part !== undefined)
     .join(', ');
 }
@@ -79,8 +76,8 @@ interface StrengthProps {
 
 /**
  * The opponent's strength as a rating slider: a stop for each step, easiest
- * first, on a scale that breaks where Maia's ratings end and Stockfish
- * begins. Above it, the name and rating of the stop under the thumb, which
+ * first, on a scale that breaks where one engine's stops end and the next's
+ * begin. Above it, the name and rating of the stop under the thumb, which
  * follow the thumb as it slides; the stop is chosen only as the thumb is let
  * go (or on each key), so sliding across full Stockfish doesn't start its
  * download. Nothing explains itself in standing text: how the stop plays is
@@ -188,11 +185,11 @@ const SLIDER_BOX = SLIDER_MARGIN.top + SLIDER_HEIGHT + SLIDER_MARGIN.bottom;
 const RATING_GAP = 6;
 /** A stop's dot on the track. */
 const STOP_SIZE = 6;
-/** The box a stop's rating centers in: wider than "≈3200", narrower than six stops' spacing. */
+/** The box a stop's rating centers in, wider than "3200"; the heading marks an estimate, so the scale's ratings stay apart. */
 const RATING_WIDTH = 48;
 /** The break in the track between the engines: two slanted strokes with a gap between. */
 const BREAK = { width: 12, height: 14, stroke: 2, lean: '20deg' } as const;
-/** How far right of the break's middle Stockfish's name starts: clear of its strokes. */
+/** How far right of a break's middle the next engine's name starts: clear of its strokes. */
 const NAME_INSET = 10;
 /** The mark that the heading has more to say. */
 const INFO_SIZE = 16;
@@ -208,9 +205,18 @@ interface ScaleProps {
 }
 
 /**
+ * Where each engine's stops start among `steps` (easiest first), with its
+ * name: Maia at 0, then Patricia, then Stockfish.
+ */
+function engineStarts(steps: readonly Opponent[]) {
+  const names = steps.map((step) => describeOpponent(step).name);
+  return names.flatMap((name, start) => (names[start - 1] === name ? [] : [{ name, start }]));
+}
+
+/**
  * What the slider draws over its track, under its thumb: a dot at each stop,
- * lit up to the thumb, its rating below, the break between Maia's last stop
- * and Stockfish's first (the scale jumps there, and so does the way of
+ * lit up to the thumb, its rating below, a break where one engine's stops
+ * end and the next's begin (the scale jumps there, and so does the way of
  * playing), and each engine's name where its stops start, the thumb's lit.
  * Hidden from screen readers, which hear the thumb's own text.
  */
@@ -220,26 +226,23 @@ function Scale({ steps, shownAt }: ScaleProps) {
   const { thumbSize } = mapSliderStyle(theme, { size: SLIDER_SIZE }, density);
   /** Places something `offset` right of the thumb's center at stop `index` (a half is midway). */
   const at = useSliderMarkStyle();
-  const engineBreak = steps.findIndex(isStockfish) - 0.5;
-  const onStockfish = isStockfish(steps[shownAt]!);
+  const engines = engineStarts(steps);
+  // The engine under the thumb: the last whose stops start at or before it.
+  const shownEngine = engines.findLast(({ start }) => start <= shownAt);
   // The track's own fill, so a passed stop reads as a bead on it.
   const lit = color.tones.accent.solid;
   return (
     <View aria-hidden style={StyleSheet.absoluteFill}>
-      <Eyebrow
-        tone={onStockfish ? 'secondary' : 'primary'}
-        numberOfLines={1}
-        style={[styles.engine, styles.maia]}
-      >
-        Maia
-      </Eyebrow>
-      <Eyebrow
-        tone={onStockfish ? 'primary' : 'secondary'}
-        numberOfLines={1}
-        style={[styles.engine, at(engineBreak, NAME_INSET)]}
-      >
-        Stockfish
-      </Eyebrow>
+      {engines.map((engine) => (
+        <Eyebrow
+          key={engine.name}
+          tone={engine === shownEngine ? 'primary' : 'secondary'}
+          numberOfLines={1}
+          style={[styles.engine, engine.start ? at(engine.start - 0.5, NAME_INSET) : styles.first]}
+        >
+          {engine.name}
+        </Eyebrow>
+      ))}
       {steps.map((step, index) => (
         <View
           key={step}
@@ -250,17 +253,20 @@ function Scale({ steps, shownAt }: ScaleProps) {
           ]}
         />
       ))}
-      <View
-        style={[
-          styles.break,
-          {
-            // The popover's own surface, so the track looks cut.
-            backgroundColor: elevationBackground(theme, 'overlay'),
-            borderColor: color.textSecondary,
-          },
-          at(engineBreak, -BREAK.width / 2),
-        ]}
-      />
+      {engines.slice(1).map(({ name, start }) => (
+        <View
+          key={name}
+          style={[
+            styles.break,
+            {
+              // The popover's own surface, so the track looks cut.
+              backgroundColor: elevationBackground(theme, 'overlay'),
+              borderColor: color.textSecondary,
+            },
+            at(start - 0.5, -BREAK.width / 2),
+          ]}
+        />
+      ))}
       {steps.map((step, index) => (
         <Text
           key={step}
@@ -273,7 +279,7 @@ function Scale({ steps, shownAt }: ScaleProps) {
             at(index, -RATING_WIDTH / 2),
           ]}
         >
-          {ratingOf(step)}
+          {describeOpponent(step).rating}
         </Text>
       ))}
     </View>
@@ -302,7 +308,7 @@ const styles = StyleSheet.create({
   tip: spokenOnly,
   engine: { position: 'absolute', top: 0, fontSize: 10, lineHeight: 13 },
   // Out to where the first rating starts.
-  maia: { left: -5 },
+  first: { left: -5 },
   stop: {
     position: 'absolute',
     top: '50%',

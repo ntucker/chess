@@ -39,6 +39,18 @@ function FullHost() {
   return null;
 }
 
+// Whether Patricia's host is mounted.
+let patriciaHost = false;
+function PatriciaHost() {
+  useEffect(() => {
+    patriciaHost = true;
+    return () => {
+      patriciaHost = false;
+    };
+  }, []);
+  return null;
+}
+
 function Screen({ needed }: { readonly needed: boolean }) {
   useNeedsStockfish(needed);
   return null;
@@ -50,7 +62,7 @@ const render = (screens: readonly boolean[]) =>
   act(async () => {
     root ??= createRoot();
     root.render(
-      <StockfishWhileNeeded host={<Host />} fullHost={<FullHost />}>
+      <StockfishWhileNeeded host={<Host />} fullHost={<FullHost />} patriciaHost={<PatriciaHost />}>
         {screens.map((needed, n) => (
           <Screen key={n} needed={needed} />
         ))}
@@ -126,5 +138,18 @@ describe('StockfishWhileNeeded', () => {
     expect(fullHost).toBe(true);
     await wait(1);
     expect(fullHost).toBe(false);
+  });
+
+  it('runs Patricia only while one of its steps is the opponent, and a minute after', async () => {
+    mockSettings.opponent = 'patricia-expert';
+    await render([]);
+    expect(patriciaHost).toBe(true);
+    expect(hosts).toBe(0);
+    mockSettings.opponent = 1500;
+    await render([]);
+    await wait(KEEP_MS - 1);
+    expect(patriciaHost).toBe(true);
+    await wait(1);
+    expect(patriciaHost).toBe(false);
   });
 });

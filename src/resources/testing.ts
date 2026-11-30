@@ -9,11 +9,13 @@ export const newController = () =>
 
 /**
  * Waits until a scripted Stockfish, whose commands are recorded in `sent`,
- * starts searching after `moves` (space-separated UCI). The store calls the
- * endpoint asynchronously, so the search starts a few ticks after the fetch.
+ * starts searching after `moves` (space-separated UCI), the `times`th time.
+ * The store calls the endpoint asynchronously, so the search starts a few
+ * ticks after the fetch.
  */
-export async function waitForSearch(sent: readonly string[], moves: string) {
-  for (let tick = 0; !sent.includes(`position startpos moves ${moves}`); tick++) {
+export async function waitForSearch(sent: readonly string[], moves: string, times = 1) {
+  const position = `position startpos moves ${moves}`;
+  for (let tick = 0; sent.filter((command) => command === position).length < times; tick++) {
     if (tick > 100) throw new Error(`Stockfish never searched ${moves}`);
     await new Promise((resolve) => setTimeout(resolve));
   }

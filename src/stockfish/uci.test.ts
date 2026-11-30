@@ -156,11 +156,13 @@ describe('forwardNeededLines', () => {
       'readyok',
       'info depth 10 multipv 1 score cp 30 nodes 4000 pv e2e4',
       'info depth 10 multipv 2 score cp 20 nodes 4000 pv d2d4',
+      // The last set below depth 10, in case the deeper ones were cut short.
+      'info depth 9 multipv 1 score cp 10 nodes 2000 pv e2e4',
       'bestmove e2e4 ponder e7e5',
     ]);
   });
 
-  it('passes on the last set of a search that ends before depth 10', () => {
+  it('passes on the last two sets of a search that ends before depth 10', () => {
     const passed: string[] = [];
     const pass = forwardNeededLines((line) => passed.push(line));
     for (const line of [
@@ -173,11 +175,50 @@ describe('forwardNeededLines', () => {
     ])
       pass(line);
     expect(passed).toEqual([
+      // The set before the last too, for when the last was cut short.
+      'info depth 1 multipv 1 score mate 1 nodes 20 pv d8h4',
       'info depth 2 multipv 1 score mate 1 nodes 40 pv d8h4',
       'info depth 2 multipv 2 score cp -30 nodes 40 pv e7e5',
       'bestmove d8h4',
       // The next search starts with nothing left over.
       'info depth 1 multipv 1 score cp 5 nodes 20 pv e7e5',
+      'bestmove e7e5',
+    ]);
+  });
+
+  it('passes on the last sets below depth 10 when the deeper lines are only bounds', () => {
+    const passed: string[] = [];
+    const pass = forwardNeededLines((line) => passed.push(line));
+    // Patricia's end at 64,000 nodes after 1.e4 e5 2.d4 exd4 3.Nf3.
+    for (const line of [
+      'info multipv 1 depth 8 score cp -15 nodes 21000 pv f8b4',
+      'info multipv 1 depth 9 score cp -11 nodes 33604 pv f8b4',
+      'info multipv 1 depth 10 score cp -21 upperbound nodes 38790 pv f8b4',
+      'bestmove f8b4',
+    ])
+      pass(line);
+    expect(passed).toEqual([
+      'info multipv 1 depth 10 score cp -21 upperbound nodes 38790 pv f8b4',
+      'info multipv 1 depth 8 score cp -15 nodes 21000 pv f8b4',
+      'info multipv 1 depth 9 score cp -11 nodes 33604 pv f8b4',
+      'bestmove f8b4',
+    ]);
+  });
+
+  it('keeps the last exact sets below depth 10 past a failed window', () => {
+    const passed: string[] = [];
+    const pass = forwardNeededLines((line) => passed.push(line));
+    for (const line of [
+      'info multipv 1 depth 6 score cp 10 nodes 4000 pv e7e5',
+      'info multipv 1 depth 7 score cp 15 nodes 6000 pv e7e5',
+      'info multipv 1 depth 8 score cp -20 upperbound nodes 7000 pv e7e5',
+      'info multipv 1 depth 8 score cp -40 upperbound nodes 7900 pv e7e5',
+      'bestmove e7e5',
+    ])
+      pass(line);
+    expect(passed).toEqual([
+      'info multipv 1 depth 6 score cp 10 nodes 4000 pv e7e5',
+      'info multipv 1 depth 7 score cp 15 nodes 6000 pv e7e5',
       'bestmove e7e5',
     ]);
   });

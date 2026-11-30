@@ -61,7 +61,7 @@ export const analysisKey = (engine: EvaluationEngine, line: readonly string[]) =
 
 /**
  * Tells `watcher` how `engine` judges the position after `line`: each deeper
- * depth of Stockfish's search, then its final one (`Stockfish.watch`). Maia
+ * depth of Stockfish's search, then its final one (`UciEngine.watch`). Maia
  * and a finished game (scored by its result: 1, 0.5 or 0) answer final at
  * once. Returns a function that stops watching.
  */
@@ -115,7 +115,7 @@ export const getAnalysis = new Endpoint(searchedTo(), {
 
 /**
  * `getAnalysis` for a search that waits behind every other one (`behind` in
- * `Stockfish.watch`): subscribed to, it runs only once nothing a screen
+ * `UciEngine.watch`): subscribed to, it runs only once nothing a screen
  * shows is searching, and never stops a search the board waits on. Its
  * analysis goes into the same `PositionAnalysis` as `getAnalysis`'s. For
  * work in the background, like the opportunity finder's searches.
@@ -203,7 +203,7 @@ interface Shown {
  * each deeper depth goes into the store as it arrives, so every screen
  * showing that position updates. The final analysis settles `getAnalysis`
  * too, for anything waiting on it. A position no screen shows any more
- * stops being searched (`Stockfish.watch`).
+ * stops being searched (`UciEngine.watch`).
  */
 export class AnalysisManager implements Manager {
   protected controller!: Controller;

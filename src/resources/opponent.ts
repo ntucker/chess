@@ -4,7 +4,8 @@ import { useEffect } from 'react';
 
 import type { Analysis } from '@/evaluation/evaluation';
 import type { GameOpponent } from '@/game/game';
-import { isStockfish, type Opponent } from '@/opponent/opponent';
+import { isMaia, isPatricia, type Opponent, PATRICIA_STEPS } from '@/opponent/opponent';
+import { patricia } from '@/patricia/engine';
 import { fullStockfish } from '@/stockfish/engine';
 
 import { getAnalysis } from './analysis';
@@ -16,6 +17,8 @@ import { getMaiaMove } from './maia';
  *
  * - A rating: the move Maia's network for that rating picks, the way people
  *   rated about that tend to play.
+ * - A Patricia step: Patricia's best move within its step's node limit
+ *   (`getPatriciaMove`). It needs PatriciaHost mounted.
  * - `stockfish`: Stockfish's best move, the first line of the position's
  *   final analysis (`getAnalysis`), so it plays the move the board's arrow
  *   shows. A position the bar or move labels already searched, or are
@@ -36,15 +39,17 @@ export async function fetchOpponentMove(
   opponent: Opponent,
   line: readonly string[],
 ): Promise<string> {
+  if (isMaia(opponent)) return ctrl.fetchIfStale(getMaiaMove, opponent, line);
+  if (isPatricia(opponent))
+    return ctrl.fetchIfStale(getPatriciaMove, PATRICIA_STEPS[opponent].nodes, line);
   if (opponent === 'stockfish-full') return ctrl.fetchIfStale(getFullStockfishMove, line);
-  if (opponent !== 'stockfish') return ctrl.fetchIfStale(getMaiaMove, opponent, line);
   return bestMove(await ctrl.fetchIfStale(getAnalysis, 'stockfish', line));
 }
 
-/** The first line's move of Stockfish's final analysis. */
+/** The first line's move of an engine's final analysis. */
 function bestMove({ lines }: Analysis): string {
   const best = lines[0]?.uci;
-  if (!best) throw new Error('Stockfish found no move');
+  if (!best) throw new Error('The engine found no move');
   return best;
 }
 
@@ -58,6 +63,17 @@ export const getFullStockfishMove = new Endpoint(
   { name: 'getFullStockfishMove', dataExpiryLength: Infinity, errorExpiryLength: 0 },
 );
 
+/**
+ * Patricia's move (UCI) after `line`, the first line of a search of `nodes`
+ * positions. Like Maia's, a position's answer never changes, and a failure
+ * goes stale at once so the next ask tries again.
+ */
+export const getPatriciaMove = new Endpoint(
+  async (nodes: number, line: readonly string[]) =>
+    bestMove(await patricia.analysis(line, { nodes })),
+  { name: 'getPatriciaMove', dataExpiryLength: Infinity, errorExpiryLength: 0 },
+);
+
 /** `opponent` as the opponent of a game (useGame). */
 export function gameOpponent(ctrl: Controller, opponent: Opponent): GameOpponent {
   return {
@@ -69,14 +85,14 @@ export function gameOpponent(ctrl: Controller, opponent: Opponent): GameOpponent
 /**
  * Starts `opponent`'s engine while `active`, so it's ready before its first
  * move: Maia loads its worker and network by answering the starting position.
- * Stockfish starts with its host (`StockfishWhileNeeded`).
+ * The other engines start with their hosts (`StockfishWhileNeeded`).
  */
 export function useWarmOpponent(opponent: Opponent, active: boolean) {
   const ctrl = useController();
   // An effect, not useFetch, which fetches during render: the web export
   // pre-renders screens and must not start an engine.
   useEffect(() => {
-    if (!active || isStockfish(opponent)) return;
+    if (!active || !isMaia(opponent)) return;
     // Unawaited, a failure is only stored, and Maia's move asks again
     // (getMaiaMove's failures go stale at once).
     ctrl.fetchIfStale(getMaiaMove, opponent, []);

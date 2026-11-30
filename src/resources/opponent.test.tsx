@@ -5,6 +5,7 @@ import { createRoot, type Root } from 'test-renderer';
 
 import { maiaMove } from '@/maia/engine';
 import type { Opponent } from '@/opponent/opponent';
+import { patricia } from '@/patricia/engine';
 import { fullStockfish, liteStockfish } from '@/stockfish/engine';
 import { NO_RESTARTS } from '@/stockfish/testing';
 
@@ -72,6 +73,32 @@ describe('fetchOpponentMove', () => {
     expect(lite.some((command) => command.startsWith('position'))).toBe(false);
     engine.detach();
     liteEngine.detach();
+  });
+
+  it("plays each Patricia step's best move within its own node limit", async () => {
+    const controller = newController();
+    const sent: string[] = [];
+    const engine = patricia.attach((command) => sent.push(command), NO_RESTARTS);
+    engine.receive('uciok');
+    expect(sent).toContain('setoption name MultiPV value 1');
+
+    const expert = fetchOpponentMove(controller, 'patricia-expert', ['e2e4']);
+    await waitForSearch(sent, 'e2e4');
+    expect(sent.at(-1)).toBe('go nodes 8000');
+    engine.receive('info depth 6 multipv 1 score cp 20 nodes 7000 pv e7e5');
+    engine.receive('bestmove e7e5');
+    expect(await expert).toBe('e7e5');
+
+    // Full strength searches the same position again, further.
+    const full = fetchOpponentMove(controller, 'patricia-full', ['e2e4']);
+    await waitForSearch(sent, 'e2e4', 2);
+    expect(sent.at(-1)).toBe('go nodes 500000');
+    // Its deepest line only a bound, the shallower set forwarded at the end answers.
+    engine.receive('info depth 12 multipv 1 score cp 30 upperbound nodes 420000 pv c7c5');
+    engine.receive('info depth 11 multipv 1 score cp 25 nodes 300000 pv c7c5');
+    engine.receive('bestmove c7c5');
+    expect(await full).toBe('c7c5');
+    engine.detach();
   });
 });
 

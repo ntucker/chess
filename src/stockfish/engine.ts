@@ -57,7 +57,8 @@ const ANSWER_MS = 10_000;
 /**
  * How long it then has to answer `readyok`, which Stockfish does at once,
  * even mid-search. One that doesn't is stuck, as when Android drops the web
- * view, and is restarted.
+ * view, and is restarted. An engine that can't answer mid-search isn't asked
+ * while searching (`EngineTraits`).
  */
 const READY_MS = 3_000;
 
@@ -67,6 +68,13 @@ const READY_MS = 3_000;
  * most likely lost a command (`uci` or `go`) and is restarted.
  */
 const QUIET_ANSWERS = 6;
+
+/**
+ * How long an engine that can't answer mid-search (`answersMidSearch`) may
+ * search without printing a line it forwards before it's failed: the minute
+ * a slow phone's depth may take, which `QUIET_ANSWERS` allows the others.
+ */
+const SILENT_SEARCH_MS = QUIET_ANSWERS * ANSWER_MS;
 
 /** How many engines a search is tried on before it's given up on. */
 const TRIES = 2;
@@ -99,15 +107,25 @@ export interface Connection {
   fail(message: string): void;
 }
 
-/** How a position is watched (`Stockfish.watch`). */
+/** How a position is watched (`UciEngine.watch`). */
 export interface WatchOptions {
   /** Waits behind every other position watched rather than going first. */
   readonly behind?: boolean;
+  /**
+   * How many positions its search visits, instead of the connected engine's
+   * budget: a separate search of the same position, as with Patricia's
+   * opponent steps, which each search a different number.
+   */
+  readonly nodes?: number;
 }
 
-/** A position someone is watching. */
+/** A position someone is watching, at one search size. */
 interface Wanted {
+  /** Its place in `wanted`: its moves, and its `nodes` if it has its own. */
+  readonly key: string;
   readonly line: readonly string[];
+  /** How many positions its search visits, if not the engine's budget (`WatchOptions.nodes`). */
+  readonly nodes?: number;
   readonly watchers: Set<Watcher>;
   /** Those of `watchers` that wait behind every other position (`WatchOptions.behind`). */
   readonly behind: Set<Watcher>;
@@ -122,6 +140,8 @@ interface Search {
   readonly wanted: Wanted;
   /** How many lines each of its depths prints: the budget's ranks, or fewer when fewer moves are legal. */
   readonly ranks: number;
+  /** How many positions it visits. */
+  readonly nodes: number;
   /** The set of lines being printed (`addLine`). */
   printing: readonly SearchLine[];
   /**
@@ -149,11 +169,12 @@ const analysisLine =
   });
 
 /**
- * One Stockfish engine as the app sees it: the host that runs it attaches it,
- * and screens watch positions on it. The app has two (`liteStockfish` and
- * `fullStockfish`), each with its own host, queue and search.
+ * One UCI engine as the app sees it: the host that runs it attaches it, and
+ * screens watch positions on it. The app has three, each with its own host,
+ * queue and search: `liteStockfish`, `fullStockfish` and `patricia`
+ * (src/patricia).
  */
-export interface Stockfish {
+export interface UciEngine {
   /**
    * Connects the engine that `send` talks to. The host that runs the engine
    * (StockfishHost) calls this once the engine has started, hands every line
@@ -161,18 +182,19 @@ export interface Stockfish {
    * stopped, and fails it when the engine crashes. An engine that doesn't
    * answer in time fails too. Positions watched while no engine is connected
    * wait for one. Every search on it does `budget`: the one this engine was
-   * made with (`createStockfish`), unless a tool that searches many
+   * made with (`createUciEngine`), unless a tool that searches many
    * positions, like the lesson importer's engine check, needs less.
    */
   attach(send: Send, supervisor: Supervisor, budget?: SearchBudget): Connection;
   /**
-   * Has Stockfish analyse the position after `line` (UCI moves from the
+   * Has the engine analyse the position after `line` (UCI moves from the
    * starting position) and tell `watcher` each deeper depth it finishes, then
    * the final one, once it has visited the connected engine's budget of
-   * positions (`attach`). Stockfish works on one position at a time: the
+   * positions (`attach`). The engine works on one position at a time: the
    * newest one asked for. When a newer one is asked for, or nobody watches
-   * the running one any more, the running search stops; a position still
-   * watched starts again later from the beginning. Each search starts fresh
+   * the running one any more, the running search stops (or, on an engine
+   * that can't answer mid-search, finishes first: `EngineTraits`); a position
+   * still watched starts again later from the beginning. Each search starts fresh
    * (`ucinewgame`) and is limited only by nodes, so it finishes the same
    * depths with the same lines every time: one that started again repeats
    * what it found before, and `watcher` hears only about depths deeper than
@@ -185,7 +207,7 @@ export interface Stockfish {
    */
   watch(line: readonly string[], watcher: Watcher, options?: WatchOptions): () => void;
   /** The final analysis of the position after `line` (`watch`). */
-  analysis(line: readonly string[]): Promise<FinalAnalysis>;
+  analysis(line: readonly string[], options?: WatchOptions): Promise<FinalAnalysis>;
   /**
    * The host can't start an engine, and trying again won't help, as when the
    * site serves another build's files: fails every position watched, and each
@@ -194,8 +216,27 @@ export interface Stockfish {
   unavailable(error: Error): void;
 }
 
-/** An engine whose searches each do `defaultBudget` unless `attach` says otherwise. */
-export function createStockfish(defaultBudget: SearchBudget): Stockfish {
+/** How an engine behaves beyond UCI's rules (`createUciEngine`). */
+export interface EngineTraits {
+  /**
+   * False for one that reads no command until its search ends, such as a
+   * single-threaded Patricia: a newer position waits for the running search
+   * instead of stopping it (a stop would be read too late, and the work
+   * thrown away), and a quiet search is given `SILENT_SEARCH_MS` instead of
+   * an `isready` it can't answer.
+   */
+  readonly answersMidSearch: boolean;
+}
+
+/**
+ * An engine whose searches each do `defaultBudget` unless `attach` says
+ * otherwise. `name` is how its errors call it.
+ */
+export function createUciEngine(
+  name: string,
+  defaultBudget: SearchBudget,
+  { answersMidSearch }: EngineTraits = { answersMidSearch: true },
+): UciEngine {
   let connected: Session | undefined;
   let running: Search | undefined;
   /** Fails the connected engine if it goes quiet for too long. */
@@ -228,9 +269,17 @@ export function createStockfish(defaultBudget: SearchBudget): Stockfish {
   }
 
   function watch(line: readonly string[], watcher: Watcher, options?: WatchOptions): () => void {
-    const key = line.join(' ');
+    const nodes = options?.nodes;
+    const key = nodes === undefined ? line.join(' ') : `${line.join(' ')} @${nodes}`;
     const known = wanted.get(key);
-    const position = known ?? { line, watchers: new Set(), behind: new Set(), failures: 0 };
+    const position = known ?? {
+      key,
+      line,
+      nodes,
+      watchers: new Set(),
+      behind: new Set(),
+      failures: 0,
+    };
     if (!options?.behind) {
       // To the end, as the newest.
       wanted.delete(key);
@@ -279,7 +328,8 @@ export function createStockfish(defaultBudget: SearchBudget): Stockfish {
   /**
    * Drops the positions nobody watches any more (or fails them all while no
    * engine can start), then starts the newest position's search, or stops the
-   * running one if it isn't that (its `bestmove` then starts the next).
+   * running one if it isn't that and the engine answers mid-search (its
+   * `bestmove` then starts the next).
    */
   function decide() {
     // `unavailable` disconnected the engine, so there's no search to stop or start.
@@ -290,7 +340,7 @@ export function createStockfish(defaultBudget: SearchBudget): Stockfish {
     for (const position of wanted.values()) if (!position.watchers.size) remove(position);
     const next = [...wanted.values()].at(-1);
     if (running) {
-      if (!running.stopping && running.wanted !== next) {
+      if (answersMidSearch && !running.stopping && running.wanted !== next) {
         running.stopping = true;
         connected?.send('stop');
       }
@@ -301,6 +351,7 @@ export function createStockfish(defaultBudget: SearchBudget): Stockfish {
       wanted: next,
       // A finished game still gets one line: its score, with no move.
       ranks: Math.max(1, Math.min(connected.budget.ranks, legalMoveCount(next.line))),
+      nodes: next.nodes ?? connected.budget.nodes,
       printing: [],
       stopping: false,
     };
@@ -308,7 +359,7 @@ export function createStockfish(defaultBudget: SearchBudget): Stockfish {
     // lines whatever came before it.
     connected.send('ucinewgame');
     connected.send(positionCommand(next.line));
-    connected.send(`go nodes ${connected.budget.nodes}`);
+    connected.send(`go nodes ${running.nodes}`);
     awaitAnswer(connected);
   }
 
@@ -335,15 +386,15 @@ export function createStockfish(defaultBudget: SearchBudget): Stockfish {
     if (!running) return;
     const info = parseInfo(line);
     if (info) {
-      if (!running.stopping) finishDepth(running, info, session.budget.nodes);
+      if (!running.stopping) finishDepth(running, info);
     } else if (line.startsWith('bestmove')) finishSearch();
   }
 
   /** Takes in a line `search` printed, and tells its watchers when it finishes a deeper depth. */
-  function finishDepth(search: Search, info: SearchLine, nodes: number) {
+  function finishDepth(search: Search, info: SearchLine) {
     search.printing = addLine(search.printing, info, info.rank);
     const { printing, wanted: position } = search;
-    if (!isWholeDepth(printing, search.ranks, nodes)) return;
+    if (!isWholeDepth(printing, search.ranks, search.nodes)) return;
     if (position.deepest && printing[0].depth <= position.deepest.depth) return;
     position.deepest = {
       lines: printing.map(analysisLine(position.line)),
@@ -367,15 +418,14 @@ export function createStockfish(defaultBudget: SearchBudget): Stockfish {
       if (position.deepest) {
         const final = { ...position.deepest, final: true };
         for (const watcher of position.watchers) watcher.update(final);
-      } else giveUp(position, new Error('Stockfish finished without a score'));
+      } else giveUp(position, new Error(`${name} finished without a score`));
     }
     decide();
   }
 
   /** Stops watching `position`: it's final, or failed. */
   function remove(position: Wanted) {
-    const key = position.line.join(' ');
-    if (wanted.get(key) === position) wanted.delete(key);
+    if (wanted.get(position.key) === position) wanted.delete(position.key);
   }
 
   /** Stops watching `position`, and tells its watchers it failed with `error`. */
@@ -392,10 +442,15 @@ export function createStockfish(defaultBudget: SearchBudget): Stockfish {
 
   /**
    * Asks `session` whether it's alive unless it prints within `ANSWER_MS`, and
-   * fails it unless it then answers within `READY_MS`.
+   * fails it unless it then answers within `READY_MS`; or fails a search of an
+   * engine that can't answer after `SILENT_SEARCH_MS` of silence.
    */
   function armWatchdog(session: Session) {
     clearTimeout(watchdog);
+    if (running && !answersMidSearch) {
+      watchdog = setTimeout(() => fail(session, 'it stopped answering'), SILENT_SEARCH_MS);
+      return;
+    }
     watchdog = setTimeout(() => {
       session.send('isready');
       watchdog = setTimeout(() => fail(session, 'it stopped answering'), READY_MS);
@@ -419,12 +474,12 @@ export function createStockfish(defaultBudget: SearchBudget): Stockfish {
    */
   function fail(session: Session, message: string) {
     if (connected !== session) return;
-    console.error(`Stockfish stopped: ${message}`);
+    console.error(`${name} stopped: ${message}`);
     const position = running && !running.stopping ? running.wanted : undefined;
     if (position && ++position.failures >= TRIES) {
-      // Most likely this position crashes Stockfish: give up on it rather
+      // Most likely this position crashes the engine: give up on it rather
       // than restart engines forever, and let the positions behind it run.
-      giveUp(position, new Error(`Stockfish stopped ${TRIES} times on this position: ${message}`));
+      giveUp(position, new Error(`${name} stopped ${TRIES} times on this position: ${message}`));
     }
     disconnect();
     session.supervisor.failed();
@@ -439,7 +494,7 @@ export function createStockfish(defaultBudget: SearchBudget): Stockfish {
   return {
     attach,
     watch,
-    analysis: (line) => finalAnalysis((watcher) => watch(line, watcher)),
+    analysis: (line, options) => finalAnalysis((watcher) => watch(line, watcher, options)),
     unavailable,
   };
 }
@@ -449,7 +504,7 @@ export function createStockfish(defaultBudget: SearchBudget): Stockfish {
  * a lesson's guide, every move label, and the `stockfish` opponent, all at the
  * app's budget (`APP_SEARCH`).
  */
-export const liteStockfish = createStockfish(APP_SEARCH);
+export const liteStockfish = createUciEngine('Stockfish', APP_SEARCH);
 
 /** Full Stockfish 19, its large network: only the `stockfish-full` opponent (`FULL_SEARCH`). */
-export const fullStockfish = createStockfish(FULL_SEARCH);
+export const fullStockfish = createUciEngine('Full Stockfish', FULL_SEARCH);

@@ -112,24 +112,28 @@ const FIRST_FORWARDED_DEPTH = 10;
  * `FIRST_FORWARDED_DEPTH` on, which the app shows as the search deepens.
  * The engine runs in a web view on Android, and every line that crosses into
  * the app costs a trip across the bridge, so this runs where the engine
- * does: a search prints a few hundred lines, and about 30 cross. A search
- * that ends before that depth (a forced mate, one legal move) passes on its
- * last set.
+ * does: a search prints a few hundred lines, and about 30 cross. Its last
+ * two sets of exact lines below that depth pass on at its end, since a
+ * search can stop short of it (a forced mate, one legal move, a small node
+ * limit) or print only cut-off or bound lines from it, and the last set may
+ * be cut short too. Bounds below it are dropped, so a failed window's
+ * re-searches never push out the last exact set.
  */
 export function forwardNeededLines(onLine: (line: string) => void): (line: string) => void {
   let shallow: string[] = [];
-  let forwarded = false;
+  let previous: string[] = [];
   return (line) => {
     const info = parseInfo(line);
-    if (info && info.depth >= FIRST_FORWARDED_DEPTH) {
-      forwarded = true;
-      onLine(line);
-    } else if (info) shallow = addLine(shallow, line, info.rank);
-    else if (line === 'uciok' || line === 'readyok') onLine(line);
+    if (info) {
+      if (info.depth >= FIRST_FORWARDED_DEPTH) onLine(line);
+      else if (!info.bound) {
+        if (info.rank === 1) previous = shallow;
+        shallow = addLine(shallow, line, info.rank);
+      }
+    } else if (line === 'uciok' || line === 'readyok') onLine(line);
     else if (line.startsWith('bestmove')) {
-      if (!forwarded) shallow.forEach(onLine);
-      shallow = [];
-      forwarded = false;
+      [...previous, ...shallow].forEach(onLine);
+      shallow = previous = [];
       onLine(line);
     }
   };

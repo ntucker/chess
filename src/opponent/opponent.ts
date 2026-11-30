@@ -3,29 +3,60 @@ import { FULL_STOCKFISH_MB } from '@/stockfish/fullFiles';
 
 /**
  * Who the learner plays against, as one ladder of difficulty: Maia at a
- * rating, 1100 to 1900, playing the way people of that rating do, then
- * Stockfish above them all, playing the move it judges best: lite, which
- * ships with the app, and full Stockfish, its large network, which
- * downloads once when first picked (src/stockfish/full.ts).
+ * rating, 1100 to 1900, playing the way people of that rating do; then
+ * Patricia (src/patricia), an aggressive engine, held below its full
+ * strength by how far it may look, then at full strength; then Stockfish
+ * above them all, playing the move it judges best:
+ * lite, which ships with the app, and full Stockfish, its large network,
+ * which downloads once when first picked (src/stockfish/full.ts).
  */
-export type Opponent = MaiaRating | StockfishOpponent;
+export type Opponent = MaiaRating | PatriciaOpponent | StockfishOpponent;
+
+/** Patricia's steps, easiest first (`PATRICIA_STEPS`). */
+const PATRICIA_OPPONENTS = ['patricia-expert', 'patricia-master', 'patricia-full'] as const;
+export type PatriciaOpponent = (typeof PATRICIA_OPPONENTS)[number];
 
 /** The Stockfish steps at the top of the ladder, easiest first. */
 const STOCKFISH_OPPONENTS = ['stockfish', 'stockfish-full'] as const;
 type StockfishOpponent = (typeof STOCKFISH_OPPONENTS)[number];
 
 /** Every opponent, easiest first. */
-export const OPPONENTS: readonly Opponent[] = [...MAIA_RATINGS, ...STOCKFISH_OPPONENTS];
+export const OPPONENTS: readonly Opponent[] = [
+  ...MAIA_RATINGS,
+  ...PATRICIA_OPPONENTS,
+  ...STOCKFISH_OPPONENTS,
+];
 
-/** Whether `opponent` is Stockfish, which plays its best move rather than a rating's. */
-export const isStockfish = (opponent: Opponent): opponent is StockfishOpponent =>
-  (STOCKFISH_OPPONENTS as readonly Opponent[]).includes(opponent);
+/** Whether `opponent` is Maia, whose step is the rating of the players it learned from. */
+export const isMaia = (opponent: Opponent): opponent is MaiaRating => typeof opponent === 'number';
+
+/** Whether `opponent` is one of Patricia's steps. */
+export const isPatricia = (opponent: Opponent): opponent is PatriciaOpponent =>
+  (PATRICIA_OPPONENTS as readonly Opponent[]).includes(opponent);
+
+/**
+ * How many positions each Patricia step searches per move, and the rating
+ * that plays at, estimated. The limits are Patricia's own: no handicap
+ * picks a worse move, it only looks less far. The ratings are rough
+ * placeholders until the app's own matches measure them (#292): its author's
+ * engine-list calibration of a 2024 version (commit d9561f3, 60+0.6s games:
+ * 8,000 nodes about 2200, 64,000 about 2550), not converted to Maia's human
+ * scale as Stockfish's are, and for full strength a guess below Stockfish.
+ */
+export const PATRICIA_STEPS: Record<PatriciaOpponent, { nodes: number; rating: number }> = {
+  'patricia-expert': { nodes: 8_000, rating: 2200 },
+  'patricia-master': { nodes: 64_000, rating: 2550 },
+  'patricia-full': { nodes: 500_000, rating: 3000 },
+};
 
 /** The landmarks on the ladder, named for who plays there. */
 const PRESETS: Partial<Record<Opponent, string>> = {
   1100: 'Beginner',
   1500: 'Club',
   1900: 'Advanced',
+  'patricia-expert': 'Expert',
+  'patricia-master': 'Master',
+  'patricia-full': 'Attacker',
   stockfish: 'Best move',
   'stockfish-full': 'Full strength',
 };
@@ -36,15 +67,16 @@ export const OPPONENT_PRESETS: readonly Opponent[] = OPPONENTS.filter(
 );
 
 /**
- * How `opponent` is shown: its name, its step on the difficulty ladder, the
- * words that lead up to that step on its name plate ("Plays like a" 1500),
- * a landmark's name if it is one, one sentence on how it plays, and its
- * rating: Maia's is the one it was trained on; Stockfish's is estimated
- * (`estimated`), on the same scale.
+ * How `opponent` is shown: its engine's name, its step on the difficulty
+ * ladder, the words that lead up to that step on its name plate ("Plays like
+ * a" 1500), a landmark's name if it is one, one sentence on how it plays,
+ * and its rating: Maia's is the one it was trained on; Patricia's and
+ * Stockfish's are estimated (`estimated`; Patricia's still unconverted
+ * placeholders, `PATRICIA_STEPS`). `ratedName` when its step's name already says its rating.
  */
 export function describeOpponent(opponent: Opponent) {
   const preset = PRESETS[opponent];
-  if (!isStockfish(opponent))
+  if (isMaia(opponent))
     return {
       name: 'Maia',
       level: String(opponent),
@@ -52,9 +84,33 @@ export function describeOpponent(opponent: Opponent) {
       preset,
       rating: opponent as number,
       estimated: false,
+      ratedName: true,
       style: `Maia plays the way people rated about ${opponent} do.`,
     };
-  return { name: 'Stockfish', lead: 'Plays like', preset, estimated: true, ...STOCKFISH[opponent] };
+  if (isPatricia(opponent)) {
+    const { rating } = PATRICIA_STEPS[opponent];
+    const full = opponent === 'patricia-full';
+    return {
+      name: 'Patricia',
+      level: full ? 'Full Patricia' : `Patricia ${rating}`,
+      lead: 'Plays like',
+      preset,
+      rating,
+      estimated: true,
+      ratedName: !full,
+      style: full
+        ? 'Patricia at full strength: an attacking, sacrificing alternative to Stockfish.'
+        : 'Patricia attacks and sacrifices, but looks fewer moves ahead than at full strength.',
+    };
+  }
+  return {
+    name: 'Stockfish',
+    lead: 'Plays like',
+    preset,
+    estimated: true,
+    ratedName: false,
+    ...STOCKFISH[opponent],
+  };
 }
 
 /**

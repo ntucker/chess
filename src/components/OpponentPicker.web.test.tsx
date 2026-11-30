@@ -73,7 +73,7 @@ const thumb = () => document.querySelector<HTMLElement>('[role="slider"]');
 /** The stop under the thumb, as a screen reader says it. */
 const stop = () => thumb()?.getAttribute('aria-valuetext');
 /** Stockfish's ratings are estimates that may be measured again: read them, don't repeat them. */
-const about = (opponent: 'stockfish' | 'stockfish-full') =>
+const about = (opponent: 'patricia-full' | 'stockfish' | 'stockfish-full') =>
   `about ${describeOpponent(opponent).rating}`;
 
 /** Presses `key` on whatever has focus; returns whether something took it (prevented its default). */
@@ -107,6 +107,13 @@ describe('OpponentPicker', () => {
     // Chosen at once, and still open to try the next.
     expect(trigger().textContent).toBe('1900');
     expect(document.activeElement).toBe(thumb());
+    press('ArrowRight');
+    expect(stop()).toBe('Patricia 2200, Expert');
+    expect(trigger().textContent).toBe('Patricia 2200');
+    press('ArrowRight');
+    expect(stop()).toBe('Patricia 2550, Master');
+    press('ArrowRight');
+    expect(stop()).toBe(`Full Patricia, ${about('patricia-full')}, Attacker`);
     press('ArrowRight');
     expect(stop()).toBe(`Stockfish, ${about('stockfish')}, Best move`);
     press('End');
@@ -270,11 +277,11 @@ describe('OpponentPicker', () => {
     press('ArrowDown');
     expect(stop()).toBe('1300');
     expect(thumb()!.getAttribute('aria-valuenow')).toBe('1');
-    expect(thumb()!.getAttribute('aria-valuemax')).toBe('5');
+    expect(thumb()!.getAttribute('aria-valuemax')).toBe('8');
     press('ArrowRight');
     expect(stop()).toBe('1500, Club');
     // Its stop stays while the slider is open, to go back to.
-    expect(thumb()!.getAttribute('aria-valuemax')).toBe('5');
+    expect(thumb()!.getAttribute('aria-valuemax')).toBe('8');
     press('ArrowLeft');
     expect(stop()).toBe('1300');
     expect(trigger().textContent).toBe('1300');
@@ -283,7 +290,7 @@ describe('OpponentPicker', () => {
     press('Escape');
     press('Escape');
     act(() => trigger().click());
-    expect(thumb()!.getAttribute('aria-valuemax')).toBe('4');
+    expect(thumb()!.getAttribute('aria-valuemax')).toBe('7');
   });
 
   it('leaves an Escape another control took', () => {

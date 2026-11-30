@@ -23,6 +23,8 @@ jest.mock('@/stockfish/engine', () => ({
     },
   },
 }));
+// Patricia's engine is made at import from the engine module, mocked above without its factory.
+jest.mock('@/patricia/engine', () => ({ patricia: {} }));
 // Maia's engine needs a native worklet runtime; it's only warmed up here, since
 // with auto play off nobody replies.
 jest.mock('@/maia/engine', () => ({ maiaMove: () => new Promise(() => {}) }));
