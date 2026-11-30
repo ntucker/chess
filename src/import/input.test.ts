@@ -71,6 +71,13 @@ describe('readInput', () => {
       id: '186299800014',
       type: 'live',
     });
+    // Moves named in the text don't make it a PGN, and a sentence's marks
+    // around the link don't hide it.
+    expect(readInput('Nf3 was the move, see (https://lichess.org/q7ZvsdUF/black).')).toEqual({
+      kind: 'lichess',
+      id: 'q7ZvsdUF',
+      side: 'black',
+    });
     expect(readInput('[Site "https://lichess.org/q7ZvsdUF"]\n\n1. e4 e5 *')).toMatchObject({
       kind: 'pgn',
       game: { moves: ['e2e4', 'e7e5'] },
