@@ -44,8 +44,9 @@ export function PrivacyPolicy() {
           When you paste a lichess game&apos;s link or type a lichess player&apos;s name into
           Import, the app asks lichess for that game, or for that player&apos;s recent games. It
           sends lichess only the game&apos;s id or the name you typed, without your account, and
-          keeps nothing it gets back once you leave the page. A game you paste in full (a PGN) is
-          read on your device and sent nowhere. lichess handles these requests under its{' '}
+          saves nothing lichess sends back: a game stays in memory while the app is open, and a
+          player&apos;s list for a few minutes. A game you paste in full (a PGN) is read on your
+          device and sent nowhere. lichess handles these requests under its{' '}
           <ExternalLink url={LICHESS_PRIVACY}>privacy policy</ExternalLink>.
         </Section>
         <Section heading="Signing in with lichess">
@@ -74,8 +75,8 @@ export function PrivacyPolicy() {
         </Section>
         <Section heading="Children">
           The app collects no information from anyone, including children under 13. Importing a game
-          from lichess and signing in with it, described above, are the only times it sends
-          anything, and only to lichess.
+          from lichess and signing in with it, described above, are the only times it sends anything
+          about you, and only to lichess.
         </Section>
         <Section heading="Questions">
           Ask on the app&apos;s{' '}

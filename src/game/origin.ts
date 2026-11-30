@@ -58,7 +58,7 @@ export function lichessGamePage(text: string): { id: string; side?: Color } | un
   const path = page && siteOf(page) === 'lichess' ? page.pathname.match(LICHESS_GAME_PATH) : null;
   if (!path) return undefined;
   const [, id, side] = path;
-  return { id, side: side?.toLowerCase() as Color | undefined };
+  return side ? { id, side: side.toLowerCase() as Color } : { id };
 }
 
 /**

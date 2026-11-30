@@ -65,13 +65,14 @@ every image in `screenshots/`, in name order.
 - **Target audience**: 13 and over. Including under-13 age groups brings in the Families policy's
   extra requirements; the app suits children, but nothing in it is made for them.
 - **Data safety**: the app collects no user data and shares none. Answer "No" to "Does your app
-  collect or share any of the required user data types?" The developer receives nothing. Three
-  kinds of network request leave the device: Full Stockfish's one-time download from GitHub Pages,
-  which sends nothing about the user; importing a game from lichess, which sends lichess the game id
-  or player name the user typed, with no account or token, and keeps nothing it gets back; and,
-  only for a user who signs in with lichess, the sign-in itself, then the opening explorer's counts
-  for the positions the finder asks about, sent with the token the sign-in gave. The username and token stay on the device, and go only to
-  lichess, the service the user chose to sign in to, which Play's form treats as a user-initiated
-  transfer rather than sharing. The opportunities a user saves (their moves and the numbers the
-  finder measured) stay on the device, like settings and progress, and are never sent.
+  collect or share any of the required user data types?" The developer receives nothing. Three kinds
+  of network request leave the device: Full Stockfish's one-time download from GitHub Pages, which
+  sends nothing about the user; importing a game from lichess, which sends lichess the game id or
+  player name the user typed, with no account or token, and saves nothing it gets back (it stays in
+  memory while the app runs); and, only for a user who signs in with lichess, the sign-in itself,
+  then the opening explorer's counts for the positions the finder asks about, sent with the token
+  the sign-in gave. The username and token stay on the device, and go only to lichess, the service
+  the user chose to sign in to, which Play's form treats as a user-initiated transfer rather than
+  sharing. The opportunities a user saves (their moves and the numbers the finder measured) stay on
+  the device, like settings and progress, and are never sent.
 - **Government apps**, **Financial features**, **Health**, **News**: not applicable (No).
