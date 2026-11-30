@@ -1,53 +1,17 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { type Analysis, SKETCH_DEPTH } from '@/evaluation/evaluation';
-import { sanToUci } from '@/game/replay';
+import { at, START } from './opportunity.fixture';
+import {
+  estimateSetups,
+  findSetups,
+  measureSetup,
+  setupPayoff,
+  type SetupResult,
+  setupTrapped,
+} from './setups';
+import { known, OPENING } from './setups.fixture';
+import { type Answers, type Request, type Spot } from './walk';
 
-import { MIN_GAMES } from './limits';
-import { at, evaluation, type Lines, search, START } from './opportunity.fixture';
-import { estimateSetups, findSetups, setupPayoff, type SetupResult, setupTrapped } from './setups';
-import { type Answers, type MoveCounts, repliesFrom, type Request, type Spot } from './walk';
-
-const counts = new Map<string, MoveCounts>();
-const searches = new Map<string, Analysis>();
-function games(sans: string, played: Record<string, number>) {
-  const { pos, key } = at(sans);
-  counts.set(
-    key,
-    Object.fromEntries(Object.entries(played).map(([san, n]) => [sanToUci(pos, san)!, n])),
-  );
-}
-const lines = (sans: string, ranked: Lines) =>
-  searches.set(at(sans).key, search(sans, ranked, true));
-
-// The Stafford after 4...dxc6, for Black: 5.d3 (60%) and Black's 5...Bc5
-// enter a position where 30% of White players play 6.Bg5, which walks into
-// mate. 5...Be7 is a worse move Black may also play (still 40% against best
-// defence); 5...h6 falls under the gambit floor. Positions not listed have
-// no games and a search that names no move.
-const OPENING = 'e4 e5 Nf3 Nf6 Nxe5 Nc6 Nxc6 dxc6';
-games(OPENING, { d3: 600, Nc3: 400 });
-lines(OPENING, [['d3', 0.6]]);
-lines(`${OPENING} d3`, [
-  ['Bc5', 0.55],
-  ['Be7', 0.6],
-  ['h6', 0.75],
-]);
-games(`${OPENING} d3 Bc5`, { Be2: 700, Bg5: 300 });
-lines(`${OPENING} d3 Bc5`, [['Be2', 0.55]]);
-lines(`${OPENING} d3 Bc5 Bg5`, [['Nxe4', '#-3']]);
-games(`${OPENING} d3 Be7`, { Be2: 1000 });
-lines(`${OPENING} d3 Be7`, [['Be2', 0.6]]);
-
-const NO_MOVE: Analysis = {
-  lines: [{ evaluation: evaluation(0.5) }],
-  depth: SKETCH_DEPTH,
-  final: true,
-};
-const known: Answers = {
-  replies: ({ key }: Spot) => repliesFrom(key, counts.get(key) ?? {}, MIN_GAMES),
-  analysis: ({ key }: Spot) => searches.get(key) ?? NO_MOVE,
-};
 const run = (answers: Answers) =>
   findSetups({ start: START, line: at(OPENING).line, side: 'black', answers });
 
@@ -107,6 +71,34 @@ describe('findSetups', () => {
     const result = settle(run);
     expect(result.requests).toEqual([]);
     expect(result.setups).toEqual(run(known).setups);
+  });
+});
+
+describe('measureSetup', () => {
+  const measure = (sans: string) =>
+    measureSetup({ start: START, line: at(sans).line, side: 'black', answers: known });
+
+  it('measures the set-up a move enters, from the position before it', () => {
+    const { setup, requests } = measure(`${OPENING} d3 Bc5`);
+    expect(requests).toEqual([]);
+    expect(setup?.ends).toEqual({ won: 0.3, score: 1, cost: 0 });
+    expect(setup?.reach).toBe(1);
+    expect(setup?.payoff).toBeCloseTo(0.3 + 0.7 * 0.45 - 0.45);
+  });
+
+  it('measures a move Stockfish ranks below the gambit floor, and finds none where no reply is a mistake', () => {
+    // 5...Be7's one reply, 6.Be2, gives nothing away; 5...h6 enters a position no one has played.
+    expect(measure(`${OPENING} d3 Be7`).setup).toBeUndefined();
+    expect(measure(`${OPENING} d3 h6`)).toEqual({ setup: undefined, requests: [] });
+  });
+
+  it('asks for what it lacks and settles on the same measure', () => {
+    const line = at(`${OPENING} d3 Bc5`).line;
+    const walk = (answers: Answers) => {
+      const { setup, requests } = measureSetup({ start: START, line, side: 'black', answers });
+      return { setups: setup ? [setup] : [], requests, cut: false };
+    };
+    expect(settle(walk).setups[0]?.ends).toEqual({ won: 0.3, score: 1, cost: 0 });
   });
 });
 

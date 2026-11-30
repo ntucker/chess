@@ -65,7 +65,11 @@ export interface Setup {
   readonly gain: number;
   /** `reach` × `payoff`. */
   readonly score: number;
-  /** The best-play score before the entering move, and what the entering move gives away beside the best. */
+  /**
+   * The best-play score before the entering move, and what the entering move
+   * gives away beside the best: by the full searches before and after it
+   * where the lines are played out, else by the sketch's listing.
+   */
   readonly before: number;
   readonly entering: number;
   /**
@@ -209,9 +213,38 @@ export const findSetups = (input: SetupInput): SetupResult => setupsFrom(input, 
  */
 export const estimateSetups = (input: SetupInput): SetupResult => setupsFrom(input, 'estimate');
 
+/**
+ * The set-up `input.line`'s last move enters, measured as `findSetups`
+ * measures one, from the position before that move: the move counts as the
+ * punishing side's only candidate there, whether or not Stockfish lists it
+ * (a guide's move). None where no reply the band plays often there is a
+ * mistake, or while answers are missing (`requests`). Its payoff counts from
+ * the position before the move, the importer's floor.
+ */
+export function measureSetup(input: SetupInput): {
+  readonly setup?: Setup;
+  readonly requests: readonly Request[];
+} {
+  const entering = input.line.at(-1);
+  if (entering === undefined) throw new Error('A set-up is entered by a move');
+  const { setups, requests } = setupsFrom(
+    {
+      ...input,
+      line: input.line.slice(0, -1),
+      // The set-up alone, kept whatever its payoff, so a band where it pays nothing still measures.
+      limits: { ...input.limits, maxPlies: 1, minPayoff: -Infinity },
+    },
+    'full',
+    entering,
+  );
+  return { setup: setups.find(({ line }) => line[0] === entering), requests };
+}
+
 function setupsFrom(
   { start, line, side, answers, limits: given }: SetupInput,
   measure: 'full' | 'estimate',
+  /** The punishing side's only candidate at the board (`measureSetup`). */
+  entering?: Uci,
 ): SetupResult {
   const limits = { ...LIMITS, ...given };
   const { requests, ask: log } = requestLog();
@@ -429,8 +462,15 @@ function setupsFrom(
     if (visited.has(node.key) || node.line.length > lastPly || resultAt(node)) continue;
     visited.set(node.key, node);
     if (node.pos.turn === side) {
-      const analysis = sketch(node);
-      for (const { uci, cost } of analysis ? candidates(node, analysis) : []) {
+      const forced = entering !== undefined && node === opening;
+      const analysis = forced ? undefined : sketch(node);
+      // A forced move's cost is read from full searches at the set-up (`setupAt`).
+      const moves = forced
+        ? [{ uci: entering, cost: 0 }]
+        : analysis
+          ? candidates(node, analysis)
+          : [];
+      for (const { uci, cost } of moves) {
         const next = legalChild(node, uci, node.reach);
         addMove({ from: node.key, to: next.key, share: 1, guided: false, chosen: true });
         bound(next.key, gamesAt.get(node.key));
@@ -482,6 +522,7 @@ function setupsFrom(
     const scores = { setup: scoreOf(setupAnalysis), before: scoreOf(beforeAnalysis), board };
     return setupOf(way, mistakes, {
       before: scores.before,
+      entering: Math.max(0, scores.before - scores.setup),
       payoff: setupPayoff(ends, scores),
       trapped: setupTrapped(ends, Math.max(board, scores.before)),
       ends,
@@ -508,7 +549,13 @@ function setupsFrom(
   function setupOf(
     way: Way,
     mistakes: readonly SetupMistake[],
-    { before, payoff, trapped, ends }: Pick<Setup, 'before' | 'payoff' | 'trapped' | 'ends'>,
+    {
+      before,
+      payoff,
+      trapped,
+      ends,
+      entering = way.cost,
+    }: Pick<Setup, 'before' | 'payoff' | 'trapped' | 'ends'> & { readonly entering?: number },
   ): Setup | undefined {
     if (!trapped || payoff <= limits.minPayoff) return undefined;
     const setUp = reach(way.from.key, false);
@@ -521,7 +568,7 @@ function setupsFrom(
       gain: payoff / trapped,
       score: setUp * payoff,
       before,
-      entering: way.cost,
+      entering,
       ...(ends && { ends }),
     };
   }

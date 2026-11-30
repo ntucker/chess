@@ -89,9 +89,17 @@ export interface FinderHost {
  * `guideOrder` for `lesson.side` (so `lesson` must hold the counts the order
  * reads).
  */
-export const finderHost = (lesson: Lesson, band: number): Promise<FinderHost> =>
-  host(
-    { from: 'lichess', band },
+export const finderHost = async (lesson: Lesson, band: number): Promise<FinderHost> =>
+  (await bandHosts(lesson, [band]))[0];
+
+/**
+ * A host per band of `bands` over `lesson`, as `finderHost` makes one: they
+ * share one engine and the answers files, so a search one host got is known
+ * to all. Stopping any stops them all.
+ */
+export const bandHosts = (lesson: Lesson, bands: readonly number[]): Promise<FinderHost[]> =>
+  hosts(
+    bands.map((band) => ({ from: 'lichess', band })),
     join(ROOT, `scripts/import-study/answers/${lesson.id}-opportunities-`),
     // The run is for `lesson.side`: its book moves (off the book, its unmarked moves), and every move of the erring side.
     ({ key }) => {
@@ -105,22 +113,23 @@ export const finderHost = (lesson: Lesson, band: number): Promise<FinderHost> =>
  * lesson: no guide moves, so its punishing side plays Stockfish's best. Its
  * answers are shared by every such run, since each is keyed by its position.
  */
-export const positionHost = (source: ReplySource, engines = 1): Promise<FinderHost> =>
-  host(source, join(ROOT, '.cache/opportunities/'), undefined, engines);
+export const positionHost = async (source: ReplySource, engines = 1): Promise<FinderHost> =>
+  (await hosts([source], join(ROOT, '.cache/opportunities/'), undefined, engines))[0];
 
 /**
- * A host keeping its answers in `<prefix>{explorer,sketch,full}.jsonl`, with a
- * lesson's `guideMoves` where it has one, searching on `engines` engines side
- * by side (each single-threaded, so up to one per core).
+ * A host per reply source of `sources`, keeping their answers in
+ * `<prefix>{explorer,sketch,full}.jsonl`, with a lesson's `guideMoves` where
+ * it has one, all searching on the same `engines` engines side by side (each
+ * single-threaded, so up to one per core).
  */
-async function host(
-  source: ReplySource,
+async function hosts(
+  sources: readonly ReplySource[],
   prefix: string,
   guideMoves?: Answers['guideMoves'],
   engines = 1,
-): Promise<FinderHost> {
+): Promise<FinderHost[]> {
   const path = (kind: 'explorer' | 'sketch' | 'full') => `${prefix}${kind}.jsonl`;
-  const repliesAt = replySource(source, path('explorer'));
+  const replySource = replySources(path('explorer'));
   const sketches = answersFile<SketchRow>(
     path('sketch'),
     (row) => row.key,
@@ -129,19 +138,11 @@ async function host(
   const pool = await Promise.all(
     Array.from({ length: engines }, () => nodeStockfish(path('full'), APP_SEARCH)),
   );
-  // By position. Maia reads the moves before a position too, so a Maia run keeps
-  // the answer from the first move order that reaches it.
-  const replies = new Map<string, Replies>();
   const fulls = new Map<string, Analysis>();
-
-  const answers: Answers = {
-    replies: ({ key }) => replies.get(key),
-    analysis: ({ key }) => {
-      const row = sketches.get(key);
-      const final = row && (row.final ?? row.depth < SKETCH_DEPTH);
-      return fulls.get(key) ?? (row && { lines: row.lines, depth: row.depth, final: !!final });
-    },
-    guideMoves,
+  const analysis: Answers['analysis'] = ({ key }) => {
+    const row = sketches.get(key);
+    const final = row && (row.final ?? row.depth < SKETCH_DEPTH);
+    return fulls.get(key) ?? (row && { lines: row.lines, depth: row.depth, final: !!final });
   };
 
   type Engine = (typeof pool)[number];
@@ -154,37 +155,56 @@ async function host(
     }
     if (++searched % 50 === 0) console.log(`${searched} searches`);
   };
-  const ask = async ({ spot }: Request) => {
-    replies.set(spot.key, await repliesAt(spot));
-  };
+  const stop = () => pool.forEach((engine) => engine.stop());
 
-  /**
-   * Gets every missing answer: the replies one at a time (the explorer is paced),
-   * Stockfish's beside them, each engine taking the next search as it finishes one.
-   */
-  const answer = async (requests: readonly Request[]) => {
-    const isReplies = ({ kind }: Request) => kind === 'replies';
-    const searches = requests.filter((request) => !isReplies(request));
-    const work = async (engine: Engine) => {
-      for (let next = searches.shift(); next; next = searches.shift()) await search(next, engine);
+  return sources.map((source) => {
+    const repliesAt = replySource(source);
+    // By position. Maia reads the moves before a position too, so a Maia run keeps
+    // the answer from the first move order that reaches it.
+    const replies = new Map<string, Replies>();
+    const ask = async ({ spot }: Request) => {
+      replies.set(spot.key, await repliesAt(spot));
     };
-    const replies = async () => {
-      for (const request of requests.filter(isReplies)) await ask(request);
+    /**
+     * Gets every missing answer: the replies one at a time (the explorer is paced),
+     * Stockfish's beside them, each engine taking the next search as it finishes one.
+     */
+    const answer = async (requests: readonly Request[]) => {
+      const isReplies = ({ kind }: Request) => kind === 'replies';
+      const searches = requests.filter((request) => !isReplies(request));
+      const work = async (engine: Engine) => {
+        for (let next = searches.shift(); next; next = searches.shift()) await search(next, engine);
+      };
+      const asked = async () => {
+        for (const request of requests.filter(isReplies)) await ask(request);
+      };
+      await Promise.all([asked(), ...pool.map(work)]);
     };
-    await Promise.all([replies(), ...pool.map(work)]);
-  };
-
-  return { answers, answer, stop: () => pool.forEach((engine) => engine.stop()) };
+    return {
+      answers: { replies: ({ key }) => replies.get(key), analysis, guideMoves },
+      answer,
+      stop,
+    };
+  });
 }
 
-/** The replies at a position from `source`; lichess's answers are kept in `explorerFile`. */
-function replySource(source: ReplySource, explorerFile: string): (spot: Spot) => Promise<Replies> {
-  if (source.from === 'maia') {
-    const shares = nodeMaiaShares(source.rating);
-    return async ({ line }) => maiaReplies(shares(line));
-  }
-  const explorer = lichessExplorer({ token: process.env.LICHESS_TOKEN, cacheFile: explorerFile });
-  return async ({ key }) => explorerReplies(key, await explorer.ask(key, source.band));
+/**
+ * The replies at a position from a source; lichess's answers are kept in
+ * `explorerFile`, by one explorer for every band, so its pacing holds across them.
+ */
+function replySources(
+  explorerFile: string,
+): (source: ReplySource) => (spot: Spot) => Promise<Replies> {
+  let explorer: ReturnType<typeof lichessExplorer> | undefined;
+  return (source) => {
+    if (source.from === 'maia') {
+      const shares = nodeMaiaShares(source.rating);
+      return async ({ line }) => maiaReplies(shares(line));
+    }
+    explorer ??= lichessExplorer({ token: process.env.LICHESS_TOKEN, cacheFile: explorerFile });
+    const lichess = explorer;
+    return async ({ key }) => explorerReplies(key, await lichess.ask(key, source.band));
+  };
 }
 
 /** The explorer's answer at `key` as the finder's replies (`repliesFrom`, thin under `MIN_GAMES`). */

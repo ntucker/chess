@@ -9,7 +9,15 @@ import type { Chess } from 'chessops/chess';
 
 import { parsePosition, playMove, positionKey } from '@/game/replay';
 
-import type { Lesson, LessonMove, LessonPosition, Mistake, PositionKey, Uci } from './lesson';
+import type {
+  Lesson,
+  LessonMove,
+  LessonPosition,
+  Mistake,
+  PositionKey,
+  SetupMeasure,
+  Uci,
+} from './lesson';
 import { keepMistakeLines } from './mistakes';
 import { guidePosition } from './select';
 
@@ -162,4 +170,62 @@ export function writeFinds(lesson: Lesson, finds: readonly FindFragment[]): Less
   // The new markers store their whole line, so this keeps each as written; the
   // older ones keep the guide's line they had before.
   return keepMistakeLines(lesson, { ...lesson, positions: positions as Lesson['positions'] });
+}
+
+/** A set-up as a lesson keeps it (`LessonPosition.setup`), with the mistakes that make it one. */
+export interface SetupFragment {
+  /** The moves from the lesson's start to the set-up, the last the learner's entering move. */
+  readonly line: readonly Uci[];
+  /** How its lines end in each of the lesson's rating bands. */
+  readonly measure: SetupMeasure;
+  /** The replies there that are mistakes in some band, each with its cost and a move that punishes it. */
+  readonly mistakes: readonly { readonly uci: Uci; readonly cost: number; readonly reply: Uci }[];
+}
+
+/**
+ * `lesson` with each of `setups` on its position and White's best-play
+ * scores (`LessonPosition.bestPlay`) at the positions of its tree that
+ * `bestPlay` names, which must hold each set-up's and the one before its
+ * entering move. Each mistake
+ * is written as a find whose line ends at its reply (`writeFinds`), so it
+ * plays back as a cue; the opportunity guide's moves past it come later.
+ * Values are kept to a thousandth, and a band whose won share rounds to 0
+ * keeps a score of 0.
+ */
+export function writeSetups(
+  lesson: Lesson,
+  setups: readonly SetupFragment[],
+  bestPlay: Readonly<Record<PositionKey, number>>,
+): Lesson {
+  const written = writeFinds(
+    lesson,
+    setups.flatMap(({ line, mistakes }) =>
+      mistakes.map(({ uci, cost, reply }) => ({
+        line,
+        mistake: uci,
+        replies: [reply],
+        payoff: [],
+        cost,
+      })),
+    ),
+  );
+  const positions = { ...written.positions };
+  for (const [key, score] of Object.entries(bestPlay))
+    if (positions[key]) positions[key] = { ...positions[key], bestPlay: thousandths(score) };
+  const start = parsePosition(lesson.start)!;
+  for (const { line, measure } of setups) {
+    const pos = start.clone();
+    for (const uci of line) playMove(pos, uci);
+    const key = positionKey(pos);
+    const won = measure.won.map(thousandths);
+    positions[key] = {
+      ...positions[key],
+      setup: {
+        won,
+        score: measure.score.map((score, band) => (won[band] ? thousandths(score) : 0)),
+        cost: measure.cost.map(thousandths),
+      },
+    };
+  }
+  return { ...written, positions };
 }

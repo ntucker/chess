@@ -382,12 +382,17 @@ function checkScores(
   if (bestPlay !== undefined && !isScore(bestPlay))
     report(`${at}.bestPlay`, 'must be an expected score from 0 to 1');
   if (!setup) return;
-  for (const field of ['won', 'score', 'cost'] as const)
-    checkPerBand(lesson, setup[field], SCORE, `${at}.setup.${field}`, report);
-  setup.won.forEach((won, i) => {
-    if (won === 0 && setup.score[i] !== 0)
-      report(`${at}.setup.score[${i}]`, 'must be 0 where no line is won');
-  });
+  for (const field of ['won', 'score', 'cost'] as const) {
+    // Unlike other per-band values, a set-up's are never left out.
+    if (!Array.isArray(setup[field]))
+      report(`${at}.setup.${field}`, `needs ${SCORE[1]} per rating band`);
+    else checkPerBand(lesson, setup[field], SCORE, `${at}.setup.${field}`, report);
+  }
+  if (Array.isArray(setup.won) && Array.isArray(setup.score))
+    setup.won.forEach((won, i) => {
+      if (won === 0 && setup.score[i] !== 0)
+        report(`${at}.setup.score[${i}]`, 'must be 0 where no line is won');
+    });
   if (bestPlay === undefined) report(`${at}.setup`, 'needs the best-play score here');
   if (!moves.some((move) => move.mistake))
     report(`${at}.setup`, 'needs a marked mistake among its moves');

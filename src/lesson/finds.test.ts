@@ -1,7 +1,8 @@
 import { describe, expect, it } from '@jest/globals';
 
 import { cleanLineEnds } from './cleanRun';
-import { withMeasures, writeFinds } from './finds';
+import { checkLesson } from './check';
+import { withMeasures, writeFinds, writeSetups } from './finds';
 import type { Lesson, Mistake, PositionKey } from './lesson';
 import { keyAfter, SAMPLE, uci, uciLine, withMoves } from './lesson.fixture';
 
@@ -126,5 +127,51 @@ describe('withMeasures', () => {
     expect(measured).toEqual(
       marked({ verdict: 'losesMaterial', line, cost: 0.412, gain: [0.101, 0.2, 0.3, 0.4, 0.5] }),
     );
+  });
+});
+
+describe('writeSetups', () => {
+  // 1...c6 sets up 2.Qh5?, which 2...d5 punishes (the numbers are made up).
+  const setup = {
+    line: uciLine('e4', 'c6'),
+    measure: { won: [0.30049, 0.0004], score: [0.9, 0.8], cost: [0.0201, 0] },
+    mistakes: [{ uci: uci('e4', 'c6', 'Qh5'), cost: 0.2, reply: uci('e4', 'c6', 'Qh5', 'd5') }],
+  };
+  const scores = {
+    [keyAfter('e4')]: 0.4404,
+    [keyAfter('e4', 'c6')]: 0.45,
+    // Not in the tree, so not written.
+    [keyAfter('d4')]: 0.5,
+  };
+  const written = writeSetups(
+    {
+      ...lesson(),
+      popularity: { ratingBands: [1000, 1200], speeds: ['blitz'], date: '2026-11-30' },
+    },
+    [setup],
+    scores,
+  );
+
+  it('keeps the measure and the best-play scores on their positions, to a thousandth', () => {
+    expect(written.positions[keyAfter('e4', 'c6')]).toMatchObject({
+      bestPlay: 0.45,
+      // The second band's won share rounds to 0, so its score is 0 too.
+      setup: { won: [0.3, 0], score: [0.9, 0], cost: [0.02, 0] },
+    });
+    expect(written.positions[keyAfter('e4')].bestPlay).toBe(0.44);
+    expect(written.positions[keyAfter('d4')]).toBeUndefined();
+  });
+
+  it('marks each mistake with its cost and books the reply that punishes it, so the lesson checks', () => {
+    expect(written.positions[keyAfter('e4', 'c6')].moves).toContainEqual({
+      uci: uci('e4', 'c6', 'Qh5'),
+      // The guide's choice rule plays the booked reply, so the mark stores no line.
+      mistake: { cost: 0.2 },
+    });
+    expect(written.positions[keyAfter('e4', 'c6', 'Qh5')].moves).toEqual([
+      { uci: uci('e4', 'c6', 'Qh5', 'd5'), book: true, found: true },
+    ]);
+    // The sample's variations name positions this small tree lacks.
+    expect(checkLesson(written).filter(({ path }) => path.startsWith('positions'))).toEqual([]);
   });
 });

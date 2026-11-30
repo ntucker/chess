@@ -1,0 +1,96 @@
+import { describe, expect, it } from '@jest/globals';
+
+import type { Lesson, LessonPosition, PositionKey } from '@/lesson/lesson';
+import { RATING_BANDS } from '@/lichess/explorer';
+import { MIN_GAMES } from '@/opportunity/limits';
+import { at as reached } from '@/opportunity/opportunity.fixture';
+import { known, OPENING } from '@/opportunity/setups.fixture';
+import { type Answers, repliesFrom, type Request, type Spot } from '@/opportunity/walk';
+
+import { at, testLesson } from './fixture';
+import type { FinderHost } from './finderHost';
+import { guideSetups } from './guideSetups';
+
+const uciOf = (sans: string) => reached(sans).line.at(-1)!;
+
+/** Black's guide to `${OPENING} d3`, booking 5...Bc5 and 5...Be7 there. */
+function staffordLesson(): Lesson {
+  const sans = `${OPENING} d3`.split(' ');
+  const positions: Record<PositionKey, LessonPosition> = {};
+  sans.forEach((san, n) => {
+    const before = sans.slice(0, n).join(' ');
+    positions[reached(before).key] = at([
+      { uci: uciOf(`${before} ${san}`), ...(n % 2 === 1 && { book: true }) },
+    ]);
+  });
+  positions[reached(`${OPENING} d3`).key] = at(
+    ['Bc5', 'Be7'].map((san) => ({ uci: uciOf(`${OPENING} d3 ${san}`), book: true })),
+  );
+  return testLesson(positions);
+}
+
+/** A host that knows `answers` once asked for them, as the importer's does once it fetched them. */
+function fakeHost(answers: Answers): FinderHost {
+  const asked = new Set<string>();
+  const has = (kind: Request['kind'], { key }: Spot) => asked.has(`${kind} ${key}`);
+  return {
+    answers: {
+      replies: (spot) => (has('replies', spot) ? answers.replies(spot) : undefined),
+      analysis: (spot) =>
+        has('full', spot) || has('sketch', spot) ? answers.analysis(spot) : undefined,
+    },
+    answer: async (requests) => {
+      for (const { kind, spot } of requests) asked.add(`${kind} ${spot.key}`);
+    },
+    stop: () => {},
+  };
+}
+
+/** The fixture's answers where only 3% of games play 6.Bg5, under the share floor: no set-up. */
+const rareBg5: Answers = {
+  ...known,
+  replies: (spot) =>
+    spot.key === reached(`${OPENING} d3 Bc5`).key
+      ? repliesFrom(
+          spot.key,
+          { [uciOf(`${OPENING} d3 Bc5 Be2`)]: 970, [uciOf(`${OPENING} d3 Bc5 Bg5`)]: 30 },
+          MIN_GAMES,
+        )
+      : known.replies(spot),
+};
+
+/** A host per rating band: the first band's games play 6.Bg5 30% of the time, the rest 3%. */
+const hosts = () => RATING_BANDS.map((_, band) => fakeHost(band ? rareBg5 : known));
+
+describe('guideSetups', () => {
+  it('keeps a book move that sets up a mistake in some band, with its ends in every band', async () => {
+    const { setups, bestPlay, skipped, asked } = await guideSetups(staffordLesson(), hosts());
+    expect(skipped).toEqual([]);
+    expect(asked).toBeGreaterThan(0);
+    const zeros = RATING_BANDS.slice(1).map(() => 0);
+    expect(setups).toEqual([
+      {
+        line: reached(`${OPENING} d3 Bc5`).line,
+        measure: { won: [0.3, ...zeros], score: [1, ...zeros], cost: [0, ...zeros] },
+        // 6.Bg5 is punished by Stockfish's best, 6...Nxe4, where the guide has no move.
+        mistakes: [
+          {
+            uci: uciOf(`${OPENING} d3 Bc5 Bg5`),
+            cost: 0.55,
+            reply: uciOf(`${OPENING} d3 Bc5 Bg5 Nxe4`),
+          },
+        ],
+      },
+    ]);
+    // White's scores before 5...Bc5 and after it, from the full searches.
+    expect(bestPlay[reached(`${OPENING} d3`).key]).toBeCloseTo(0.55);
+    expect(bestPlay[reached(`${OPENING} d3 Bc5`).key]).toBeCloseTo(0.55);
+  });
+
+  it('measures book moves nearest the start first, and skips the rest once the budget is spent', async () => {
+    const { setups, skipped } = await guideSetups(staffordLesson(), hosts(), 1);
+    expect(setups).toEqual([]);
+    // 1...e5 is measured; 2...Nf6, 3...Nc6, 4...dxc6, 5...Bc5 and 5...Be7 are not.
+    expect(skipped.map((line) => line.length)).toEqual([4, 6, 8, 10, 10]);
+  });
+});
