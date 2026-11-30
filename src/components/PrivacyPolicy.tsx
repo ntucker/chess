@@ -51,8 +51,10 @@ export function PrivacyPolicy() {
           clearing that box deletes it. It sends each site only the game&apos;s id or the name you
           typed, without your account, and saves nothing they send back: a game stays in memory
           while the app is open, and a player&apos;s list for a few minutes. A game you paste in
-          full (a PGN) is read on your device and sent nowhere. The sites handle these requests
-          under their own policies: lichess&apos;s{' '}
+          full (a PGN) is read on your device and sent nowhere. A game you share to the installed
+          website from another app arrives in the page&apos;s address, so GitHub Pages, which hosts
+          the website, receives it as part of that address. The sites handle these requests under
+          their own policies: lichess&apos;s{' '}
           <ExternalLink url={LICHESS_PRIVACY}>privacy policy</ExternalLink> and chess.com&apos;s{' '}
           <ExternalLink url={CHESSCOM_PRIVACY}>privacy policy</ExternalLink>.
         </Section>
@@ -83,7 +85,7 @@ export function PrivacyPolicy() {
         <Section heading="Children">
           The app collects no information from anyone, including children under 13. Importing a game
           and signing in with lichess, described above, are the only times it sends anything about
-          you, and only to lichess or chess.com.
+          you, and only to lichess or chess.com (and a game shared to the website, to its host).
         </Section>
         <Section heading="Questions">
           Ask on the app&apos;s{' '}

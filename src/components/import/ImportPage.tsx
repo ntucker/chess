@@ -673,7 +673,8 @@ const styles = StyleSheet.create({
   owner: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   nameField: { flex: 1, minWidth: 0 },
   lists: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 48, rowGap: 24 },
-  list: { flexGrow: 1, flexShrink: 1, flexBasis: LIST_MIN, minWidth: 0 },
+  // No wider than the import box, when one list fills the page.
+  list: { flexGrow: 1, flexShrink: 1, flexBasis: LIST_MIN, minWidth: 0, maxWidth: COLUMN_MAX },
   box: { flexDirection: 'row', alignItems: 'flex-start' },
   // Leaves room for the button at its end, so no text runs under it.
   field: {

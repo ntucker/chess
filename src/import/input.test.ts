@@ -59,4 +59,40 @@ describe('readInput', () => {
     expect(readInput('https://lichess.org/@/erik')).toBeUndefined();
     expect(readInput('hello there')).toBeUndefined();
   });
+
+  it("finds a game's link in text around it, as apps share one, but not in a PGN's tags or comments", () => {
+    expect(readInput('My game on lichess: https://lichess.org/q7ZvsdUF/black')).toEqual({
+      kind: 'lichess',
+      id: 'q7ZvsdUF',
+      side: 'black',
+    });
+    expect(readInput('Check out my game\nchess.com/game/live/186299800014')).toEqual({
+      kind: 'chesscom',
+      id: '186299800014',
+      type: 'live',
+    });
+    // Moves named in the text don't make it a PGN, and a sentence's marks
+    // around the link don't hide it.
+    expect(readInput('Nf3 was the move, see (https://lichess.org/q7ZvsdUF/black).')).toEqual({
+      kind: 'lichess',
+      id: 'q7ZvsdUF',
+      side: 'black',
+    });
+    expect(readInput('[Site "https://lichess.org/q7ZvsdUF"]\n\n1. e4 e5 *')).toMatchObject({
+      kind: 'pgn',
+      game: { moves: ['e2e4', 'e7e5'] },
+    });
+    expect(readInput('1. e4 e5 {see https://lichess.org/q7ZvsdUF} 2. Nf3 *')).toMatchObject({
+      kind: 'pgn',
+      game: { moves: ['e2e4', 'e7e5', 'g1f3'] },
+    });
+  });
+
+  it('names the link in text that only opens like a PGN, holding no moves', () => {
+    expect(readInput('5. Lichess game: https://lichess.org/q7ZvsdUF')).toEqual({
+      kind: 'lichess',
+      id: 'q7ZvsdUF',
+    });
+    expect(readInput('5. no game here')).toBeUndefined();
+  });
 });
