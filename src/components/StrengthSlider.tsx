@@ -31,7 +31,7 @@ const stepsFor = (value: Opponent, kept: Opponent) =>
     (opponent) => OPPONENT_PRESETS.includes(opponent) || opponent === value || opponent === kept,
   );
 
-/** A step's rating as the scale prints it: "1500", or "≈3200" for an estimate. */
+/** A step's rating as the heading prints it: "1500", or "≈3200" for an estimate. */
 function ratingOf(opponent: Opponent) {
   const { rating, estimated } = describeOpponent(opponent);
   return estimated ? `≈${rating}` : String(rating);
@@ -185,7 +185,7 @@ const SLIDER_BOX = SLIDER_MARGIN.top + SLIDER_HEIGHT + SLIDER_MARGIN.bottom;
 const RATING_GAP = 6;
 /** A stop's dot on the track. */
 const STOP_SIZE = 6;
-/** The box a stop's rating centers in: wider than "≈3200", narrower than six stops' spacing. */
+/** The box a stop's rating centers in, wider than "3200"; the heading marks an estimate, so the scale's ratings stay apart. */
 const RATING_WIDTH = 48;
 /** The break in the track between the engines: two slanted strokes with a gap between. */
 const BREAK = { width: 12, height: 14, stroke: 2, lean: '20deg' } as const;
@@ -279,7 +279,7 @@ function Scale({ steps, shownAt }: ScaleProps) {
             at(index, -RATING_WIDTH / 2),
           ]}
         >
-          {ratingOf(step)}
+          {describeOpponent(step).rating}
         </Text>
       ))}
     </View>

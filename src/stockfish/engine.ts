@@ -57,9 +57,8 @@ const ANSWER_MS = 10_000;
 /**
  * How long it then has to answer `readyok`, which Stockfish does at once,
  * even mid-search. One that doesn't is stuck, as when Android drops the web
- * view, and is restarted. Patricia answers only once its search ends
- * (scripts/build-patricia.mjs), so its budget keeps each depth well inside
- * `ANSWER_MS`.
+ * view, and is restarted. An engine that can't answer mid-search isn't asked
+ * while searching (`EngineTraits`).
  */
 const READY_MS = 3_000;
 
@@ -69,6 +68,13 @@ const READY_MS = 3_000;
  * most likely lost a command (`uci` or `go`) and is restarted.
  */
 const QUIET_ANSWERS = 6;
+
+/**
+ * How long an engine that can't answer mid-search (`answersMidSearch`) may
+ * search without printing a line it forwards before it's failed: the minute
+ * a slow phone's depth may take, which `QUIET_ANSWERS` allows the others.
+ */
+const SILENT_SEARCH_MS = QUIET_ANSWERS * ANSWER_MS;
 
 /** How many engines a search is tried on before it's given up on. */
 const TRIES = 2;
@@ -209,11 +215,27 @@ export interface UciEngine {
   unavailable(error: Error): void;
 }
 
+/** How an engine behaves beyond UCI's rules (`createUciEngine`). */
+export interface EngineTraits {
+  /**
+   * False for one that reads no command until its search ends, such as a
+   * single-threaded Patricia: a newer position waits for the running search
+   * instead of stopping it (a stop would be read too late, and the work
+   * thrown away), and a quiet search is given `SILENT_SEARCH_MS` instead of
+   * an `isready` it can't answer.
+   */
+  readonly answersMidSearch: boolean;
+}
+
 /**
  * An engine whose searches each do `defaultBudget` unless `attach` says
  * otherwise. `name` is how its errors call it.
  */
-export function createUciEngine(name: string, defaultBudget: SearchBudget): UciEngine {
+export function createUciEngine(
+  name: string,
+  defaultBudget: SearchBudget,
+  { answersMidSearch }: EngineTraits = { answersMidSearch: true },
+): UciEngine {
   let connected: Session | undefined;
   let running: Search | undefined;
   /** Fails the connected engine if it goes quiet for too long. */
@@ -316,7 +338,7 @@ export function createUciEngine(name: string, defaultBudget: SearchBudget): UciE
     for (const position of wanted.values()) if (!position.watchers.size) remove(position);
     const next = [...wanted.values()].at(-1);
     if (running) {
-      if (!running.stopping && running.wanted !== next) {
+      if (answersMidSearch && !running.stopping && running.wanted !== next) {
         running.stopping = true;
         connected?.send('stop');
       }
@@ -418,10 +440,15 @@ export function createUciEngine(name: string, defaultBudget: SearchBudget): UciE
 
   /**
    * Asks `session` whether it's alive unless it prints within `ANSWER_MS`, and
-   * fails it unless it then answers within `READY_MS`.
+   * fails it unless it then answers within `READY_MS`; or fails a search of an
+   * engine that can't answer after `SILENT_SEARCH_MS` of silence.
    */
   function armWatchdog(session: Session) {
     clearTimeout(watchdog);
+    if (running && !answersMidSearch) {
+      watchdog = setTimeout(() => fail(session, 'it stopped answering'), SILENT_SEARCH_MS);
+      return;
+    }
     watchdog = setTimeout(() => {
       session.send('isready');
       watchdog = setTimeout(() => fail(session, 'it stopped answering'), READY_MS);

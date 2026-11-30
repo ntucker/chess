@@ -34,7 +34,7 @@ index 471c5ee..9e7accd 100644
  
 +#ifdef __EMSCRIPTEN__
 +#include <emscripten.h>
-+// Waits for the next command the page posts to the worker (patricia.pre.js).
++// Waits for the next command the page posts to the worker (scripts/patricia/pre.js).
 +EM_ASYNC_JS(char *, next_command, (), {
 +  const line = await Module.nextCommand();
 +  return stringToNewUTF8(line);

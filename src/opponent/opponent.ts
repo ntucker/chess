@@ -36,11 +36,12 @@ export const isPatricia = (opponent: Opponent): opponent is PatriciaOpponent =>
 
 /**
  * How many positions each Patricia step searches per move, and the rating
- * that plays at, estimated on Maia's (human) scale. The limits are Patricia's
- * own: no handicap picks a worse move, it only looks less far. The ratings
- * are its author's calibration (commit d9561f3, 60+0.6s games: 4,000 nodes
- * about 1900, 8,000 about 2200, 64,000 about 2550), and full strength's is
- * a guess below Stockfish's, until the app's own matches measure them.
+ * that plays at, estimated. The limits are Patricia's own: no handicap
+ * picks a worse move, it only looks less far. The ratings are rough
+ * placeholders until the app's own matches measure them (#292): its author's
+ * engine-list calibration of a 2024 version (commit d9561f3, 60+0.6s games:
+ * 8,000 nodes about 2200, 64,000 about 2550), not converted to Maia's human
+ * scale as Stockfish's are, and for full strength a guess below Stockfish.
  */
 export const PATRICIA_STEPS: Record<PatriciaOpponent, { nodes: number; rating: number }> = {
   'patricia-expert': { nodes: 8_000, rating: 2200 },
