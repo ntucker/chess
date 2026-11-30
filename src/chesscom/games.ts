@@ -11,7 +11,7 @@ const API = 'https://api.chess.com/pub';
 
 /**
  * The months the chess.com player `name` has games in, oldest first, each as
- * the address of its games (which `chesscomMonthPgn` reads).
+ * the address of its games (which `chesscomMonthPgns` reads).
  *
  * ```ts
  * const months = await chesscomArchives('erik');

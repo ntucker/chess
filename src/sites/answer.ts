@@ -1,3 +1,5 @@
+import type { GameSite } from '@/game/origin';
+
 /**
  * What a failed request to a chess site says, in one line: `missing` when the
  * site answers 404, and `unreachable` when the request gets no answer it can
@@ -19,15 +21,15 @@ export class SiteFailure extends Error {
 }
 
 /**
- * The answer `site` (named as a learner reads it, such as `chess.com`) gives
- * at `url`, or a `SiteFailure` saying in one line why there is none.
+ * The answer `site` gives at `url`, or a `SiteFailure` saying in one line why
+ * there is none.
  *
  * ```ts
  * const response = await siteAnswer('lichess', url, { missing: 'No lichess player by that name.' });
  * ```
  */
 export async function siteAnswer(
-  site: string,
+  site: GameSite,
   url: string,
   { missing, unreachable = `${site} could not be reached.` }: Failures,
   init?: RequestInit,
@@ -42,7 +44,7 @@ export async function siteAnswer(
 }
 
 /** Why `site` answered `status`. */
-function refusal(site: string, status: number, missing: string) {
+function refusal(site: GameSite, status: number, missing: string) {
   if (status === 404) return missing;
   if (status === 429) return `${site} asked to wait a minute. Try again then.`;
   return `${site} answered ${status}.`;
