@@ -6,8 +6,8 @@ import { isLichessReturn } from '@/lichess/oauth';
  * answer to a sign-in belongs to the sign-in that is waiting for it
  * (`useLichessSignIn`), so while the app runs the router stays where the
  * learner is, with the settings sheet still open. If the app had to start
- * for it, the `/lichess` route sends the learner home. A game shared from
- * another app opens Import (`sharePath`).
+ * for it, the `/lichess` route sends the learner home. Text shared from
+ * another app, such as a game's link or PGN, opens Import (`sharePath`).
  */
 export function redirectSystemPath({ path, initial }: { path: string; initial: boolean }) {
   if (!initial && isLichessReturn(path)) return null;
