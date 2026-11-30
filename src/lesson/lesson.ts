@@ -159,7 +159,8 @@ export interface LessonPosition<I = Idea> {
    * White's expected score here (0 to 1) under best play, by Stockfish's full
    * search: what a set-up's payoff counts from, at the set-up, before its
    * entering move and at the board (`SetupScores` in
-   * src/opportunity/setups.ts). Absent means not searched.
+   * src/opportunity/setups.ts), which are for the side that set it up, so
+   * `1 - bestPlay` for Black (`scoreFor`). Absent means not searched.
    */
   readonly bestPlay?: number;
   /**

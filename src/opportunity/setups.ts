@@ -79,8 +79,9 @@ export interface Setup {
 
 /**
  * The best-play scores a set-up's payoff counts from, for the side that set it
- * up: at the set-up (`setup`), before the entering move (`before`), and at the
- * board the list runs from (`board`).
+ * up (a stored `LessonPosition.bestPlay` is White's: `1 - bestPlay` for
+ * Black): at the set-up (`setup`), before the entering move (`before`), and at
+ * the board the list runs from (`board`).
  */
 export interface SetupScores {
   readonly setup: number;
@@ -104,9 +105,10 @@ export const setupPayoff = (
 
 /**
  * A set-up's trapped share over `base` (the payoff's baseline): its concrete
- * lines' share, counted when their mean score clears it. Exact while every
- * concrete line scores above `base`, as an obvious win does over any baseline
- * short of one.
+ * lines' share, counted whole when their mean score clears it. The share
+ * holds every line that reaches the game's end too, a draw or a loss among
+ * them, so where those mix with wins it can overstate trapped (and
+ * understate gain); their product is still the payoff.
  */
 export const setupTrapped = ({ won, score }: SetupEnds, base: number) => (score > base ? won : 0);
 

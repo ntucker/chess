@@ -144,9 +144,7 @@ export function checkLesson(lesson: Lesson): LessonProblem[] {
   }
   // A set-up's payoff counts from the best-play score before its entering move too.
   const afterBestPlay = new Set(
-    [...children].flatMap(([from, to]) =>
-      lesson.positions[from].bestPlay === undefined ? [] : to,
-    ),
+    [...children].flatMap(([from, to]) => (isScore(lesson.positions[from].bestPlay) ? to : [])),
   );
   for (const [key, entry] of Object.entries(lesson.positions)) {
     if (entry.setup && !afterBestPlay.has(key))
@@ -346,7 +344,7 @@ function checkMove(
 
 const isCount = (n: number) => Number.isInteger(n) && n >= 0;
 /** Whether `n` is an expected score: a number from 0 to 1. */
-const isScore = (n: number) => n >= 0 && n <= 1;
+const isScore = (n: unknown) => typeof n === 'number' && n >= 0 && n <= 1;
 
 /**
  * Checks values stored per rating band: one per entry of

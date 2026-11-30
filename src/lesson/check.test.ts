@@ -701,6 +701,10 @@ describe('checkLesson', () => {
       expect(setUp(good, { c6: 0.5, d4: 1.5 }).map(({ path }) => path)).toEqual([
         `positions["${d4}"].bestPlay`,
       ]);
+      // A stored null is no score, here or as the entering position's.
+      expect(
+        setUp(good, { c6: null as unknown as number, d4: 0.45 }).map(({ path }) => path),
+      ).toEqual([`positions["${c6}"].bestPlay`, `positions["${d4}"].setup`]);
       expect(setUp(good, { c6: 0.5 }).map(({ message }) => message)).toEqual([
         'needs the best-play score here',
       ]);
