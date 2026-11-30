@@ -7,9 +7,26 @@ import {
 } from '@data-client/react';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { oklch } from '@reactive/silk-core/color';
-import { Input, Pressable, Spinner, Stack, Text, Textarea, useTheme } from '@reactive/silk-native';
+import {
+  Input,
+  type InputProps,
+  Pressable,
+  Spinner,
+  Stack,
+  Text,
+  Textarea,
+  useTheme,
+} from '@reactive/silk-native';
 import { Link, useRouter } from 'expo-router';
-import { type ComponentProps, type ReactNode, useCallback, useMemo, useState } from 'react';
+import {
+  type ComponentProps,
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useMemo,
+  useState,
+} from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { BrowserOnly } from '@/components/BrowserOnly';
@@ -25,7 +42,7 @@ import { type Mood, sideMood } from '@/game/ending';
 import { type GameSite, sideOf } from '@/game/origin';
 import { dayLabel, type ImportedGame, type Speed } from '@/import/game';
 import { type ImportInput, readInput, USERNAME } from '@/import/input';
-import { getAccounts } from '@/resources/accounts';
+import { getAccounts, rememberChesscomName, saveChesscomName } from '@/resources/accounts';
 import {
   type ChesscomLookup,
   getChesscomGame,
@@ -80,10 +97,15 @@ export function ImportPage({ q }: { readonly q?: string }) {
 /** The box and the games it names (exported for its test). */
 export function Importer({ initial }: { readonly initial: string }) {
   const [text, setText] = useState(initial);
-  // Whose archive holds a chess.com link's game.
-  const [owner, setOwner] = useState('');
+  const accounts = useDLE(getAccounts).data;
+  // The learner's names, whose side a game they played opens as.
+  const signedIn = accounts?.lichess?.username;
+  const mine = accounts?.chesscom?.username;
+  // Whose archive holds a chess.com link's game: the learner's own, until another is typed.
+  const [owner, setOwner] = useState<string>();
   const input = useMemo(() => readInput(text), [text]);
-  const player = owner.trim();
+  const ownerName = owner ?? mine ?? '';
+  const player = ownerName.trim();
   // A site is asked once the lookup stops changing, so a name typed letter by letter asks once.
   const lookup = lookupOf(input, player);
   // One object for both the ask and the row, so the row reads the answer it asked for.
@@ -92,27 +114,27 @@ export function Importer({ initial }: { readonly initial: string }) {
     [input, player],
   );
   const settled = useSettled(lookup, SETTLE_MS) === lookup;
-  // The signed-in player's side, in a game they played.
-  const signedIn = useDLE(getAccounts).data?.lichess?.username;
   return (
     <>
       <View style={styles.column}>
         <ImportBox text={text} onText={setText} canPaste={CAN_PASTE} />
-        {input?.kind === 'chesscom' ? <OwnerBox name={owner} onName={setOwner} /> : null}
+        {input?.kind === 'chesscom' ? <OwnerBox name={ownerName} onName={setOwner} /> : null}
         {input?.kind === 'pgn' ? (
-          <GameRow game={input.game} side={sideOf(input.game.players, signedIn)} />
+          <GameRow game={input.game} side={sideOf(input.game.players, signedIn, mine)} />
         ) : !settled ? null : input?.kind === 'lichess' ? (
           <SiteAnswer key={lookup} site="lichess" ask={getLichessGame} arg={input.id}>
             <LichessGame id={input.id} side={input.side} player={signedIn} />
           </SiteAnswer>
         ) : chesscom && lookup ? (
           <SiteAnswer key={lookup} site="chess.com" ask={getChesscomGame} arg={chesscom}>
-            <ChesscomGame lookup={chesscom} />
+            <ChesscomGame lookup={chesscom} mine={mine} />
           </SiteAnswer>
         ) : null}
       </View>
       {settled && input?.kind === 'username' ? (
         <PlayerLists key={lookup} name={input.name} />
+      ) : !text.trim() && accounts ? (
+        <YourGames lichess={signedIn} chesscom={mine} />
       ) : null}
     </>
   );
@@ -189,10 +211,24 @@ function LichessGame({
   return <GameRow game={game} side={side ?? sideOf(game.players, player)} />;
 }
 
-/** A chess.com link's game, found in the archive of the player named, as that player's side. */
-function ChesscomGame({ lookup }: { readonly lookup: ChesscomLookup }) {
+/**
+ * A chess.com link's game, found in the archive of the player named, as the
+ * learner's side (`mine`) if they played it, else that player's. The name that
+ * finds it is kept as the learner's when none is yet.
+ */
+function ChesscomGame({
+  lookup,
+  mine,
+}: {
+  readonly lookup: ChesscomLookup;
+  readonly mine?: string;
+}) {
+  const ctrl = useController();
   const game = useSuspense(getChesscomGame, lookup);
-  return <GameRow game={game} side={sideOf(game.players, lookup.player)} />;
+  useEffect(() => {
+    void ctrl.fetch(rememberChesscomName, lookup.player);
+  }, [ctrl, lookup.player]);
+  return <GameRow game={game} side={sideOf(game.players, mine, lookup.player)} />;
 }
 
 /**
@@ -209,15 +245,11 @@ function OwnerBox({
   return (
     <View style={styles.owner}>
       <SiteMark site="chess.com" />
-      <Input
+      <NameInput
         value={name}
         onChangeText={onName}
         placeholder="Whose game?"
         accessibilityLabel="Whose chess.com game"
-        autoCapitalize="none"
-        autoCorrect={false}
-        spellCheck={false}
-        style={styles.ownerField}
       />
       <Tip tip={OWNER_TIP} focusable>
         <InfoMark size={20} />
@@ -226,7 +258,90 @@ function OwnerBox({
   );
 }
 
-const OWNER_TIP = "chess.com finds a game only in its player's archive: type either player's name.";
+const OWNER_TIP =
+  "chess.com finds a game only in its player's archive: type either player's name. The first that finds a game is kept as yours.";
+
+/**
+ * The learner's own games, with nothing in the box: lichess's while signed in
+ * (the header signs in), and chess.com's under a box for the learner's name there.
+ */
+function YourGames({
+  lichess,
+  chesscom,
+}: {
+  readonly lichess?: string;
+  readonly chesscom?: string;
+}) {
+  return (
+    <View style={styles.lists}>
+      {lichess ? <PlayerGames site="lichess" name={lichess} /> : null}
+      <PlayerGames site="chess.com" name={chesscom} head={<ChesscomName saved={chesscom} />} />
+    </View>
+  );
+}
+
+/**
+ * The learner's chess.com name, kept on the device once typing stops or the box
+ * is left; blank forgets it. Until typed in, the box shows the saved name, so a
+ * name another tab saves shows here too. A name chess.com would refuse stays
+ * in the box, marked, and isn't kept.
+ */
+function ChesscomName({ saved }: { readonly saved?: string }) {
+  const ctrl = useController();
+  const [draft, setDraft] = useState<string>();
+  // Keeps `typed` unless it is the name kept already, then hands the box back to
+  // the saved name (unless typing started again), so a name another tab saves
+  // later shows and is never written over by a draft kept before it.
+  const keep = (typed: string) => {
+    if (!keepable(typed)) return;
+    const handBack = () => setDraft((now) => (now === typed ? undefined : now));
+    const name = typed.trim();
+    if (name === (saved ?? '')) handBack();
+    else void ctrl.fetch(saveChesscomName, name).then(handBack);
+  };
+  const keepSettled = useEffectEvent(keep);
+  const settled = useSettled(draft, SETTLE_MS);
+  useEffect(() => {
+    if (settled !== undefined) keepSettled(settled);
+  }, [settled]);
+  const leave = () => {
+    if (draft !== undefined) keep(draft);
+  };
+  return (
+    <NameInput
+      value={draft ?? saved ?? ''}
+      onChangeText={setDraft}
+      onBlur={leave}
+      invalid={draft !== undefined && !keepable(draft)}
+      placeholder="Your chess.com name"
+      accessibilityLabel="Your chess.com name"
+    />
+  );
+}
+
+/** Whether `typed` can be kept as a chess.com name: one chess.com allows, or blank to forget it. */
+const keepable = (typed: string) => {
+  const name = typed.trim();
+  return !name || USERNAME.test(name);
+};
+
+/** A box for a player's name, typed as is: no capitals, corrections or spell check. */
+function NameInput(
+  props: Pick<
+    InputProps,
+    'value' | 'onChangeText' | 'onBlur' | 'invalid' | 'placeholder' | 'accessibilityLabel'
+  >,
+) {
+  return (
+    <Input
+      {...props}
+      autoCapitalize="none"
+      autoCorrect={false}
+      spellCheck={false}
+      style={styles.nameField}
+    />
+  );
+}
 
 /** A player's games on each site, each list under its site's mark, side by side where they fit. */
 function PlayerLists({ name }: { readonly name: string }) {
@@ -242,19 +357,34 @@ function PlayerLists({ name }: { readonly name: string }) {
 /** Each site's list of a player's games. */
 const PLAYER_GAMES = { lichess: getLichessGames, 'chess.com': getChesscomGames } as const;
 
-/** A player's games on `site`, under its mark and the player's name. */
-function PlayerGames({ site, name }: { readonly site: GameSite; readonly name: string }) {
+/**
+ * A player's games on `site`, under its mark and `head`, by default the
+ * player's name. With no name, only the head shows.
+ */
+function PlayerGames({
+  site,
+  name,
+  head,
+}: {
+  readonly site: GameSite;
+  readonly name?: string;
+  readonly head?: ReactNode;
+}) {
   return (
     <Stack gap="1" style={styles.list}>
       <View style={styles.listHead}>
         <SiteMark site={site} />
-        <Text role="body" numberOfLines={1} style={styles.players}>
-          {name}
-        </Text>
+        {head ?? (
+          <Text role="body" numberOfLines={1} style={styles.players}>
+            {name}
+          </Text>
+        )}
       </View>
-      <SiteAnswer site={site} ask={PLAYER_GAMES[site]} arg={name}>
-        <GameList ask={PLAYER_GAMES[site]} name={name} />
-      </SiteAnswer>
+      {name ? (
+        <SiteAnswer key={name.toLowerCase()} site={site} ask={PLAYER_GAMES[site]} arg={name}>
+          <GameList ask={PLAYER_GAMES[site]} name={name} />
+        </SiteAnswer>
+      ) : null}
     </Stack>
   );
 }
@@ -541,7 +671,7 @@ const styles = StyleSheet.create({
   content: { ...textColumn, maxWidth: IMPORT_MAX },
   column: { width: '100%', maxWidth: COLUMN_MAX, gap: 16 },
   owner: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  ownerField: { flex: 1, minWidth: 0 },
+  nameField: { flex: 1, minWidth: 0 },
   lists: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 48, rowGap: 24 },
   list: { flexGrow: 1, flexShrink: 1, flexBasis: LIST_MIN, minWidth: 0 },
   box: { flexDirection: 'row', alignItems: 'flex-start' },
@@ -580,7 +710,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    minHeight: 36,
+    // The height of the chess.com name's box, so lists side by side start level.
+    minHeight: 44,
     paddingHorizontal: 12,
   },
   mark: { width: 18, height: 18, alignItems: 'center', justifyContent: 'center' },

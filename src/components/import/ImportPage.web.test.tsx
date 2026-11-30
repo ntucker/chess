@@ -6,7 +6,7 @@ import { SilkProvider } from '@reactive/silk-native';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 
-import { accountsText } from '@/accounts/accounts';
+import { accountsText, parseAccounts } from '@/accounts/accounts';
 import { storageKey } from '@/context/storage';
 import { positionHref } from '@/review/address';
 import { themes } from '@/theme/theme';
@@ -122,6 +122,18 @@ const settle = (ms = 0) => act(() => new Promise((resolve) => setTimeout(resolve
 const byLabel = (host: HTMLElement, label: string) =>
   host.querySelector<HTMLElement>(`[aria-label="${label}"]`);
 
+/** The chess.com name kept on the device. */
+const savedChesscom = () =>
+  parseAccounts(localStorage.getItem(storageKey('accounts')) ?? '').chesscom;
+
+/** Leaves the learner's chess.com name box. */
+const leave = (host: HTMLElement) =>
+  act(async () =>
+    byLabel(host, 'Your chess.com name')!.dispatchEvent(
+      new FocusEvent('focusout', { bubbles: true }),
+    ),
+  );
+
 /** Types `text` into the box, or into `field` (the box for whose chess.com game). */
 function type(host: HTMLElement, text: string, field: 'textarea' | 'input' = 'textarea') {
   const box = host.querySelector(field)!;
@@ -200,6 +212,121 @@ describe('Importer', () => {
       '/pub/player/ana/games/2026/11',
     ]);
     expect(byLabel(host, 'Open erik – Ana as Black')).not.toBeNull();
+    unmount();
+  });
+
+  it('remembers the name that finds a chess.com game, and asks with it for the next link', async () => {
+    chesscom({
+      [`${CHESSCOM}/ana/games/archives`]: { json: { archives: [`${CHESSCOM}/ana/games/2026/11`] } },
+      [`${CHESSCOM}/ana/games/2026/11`]: chesscomMonth('erik', 'Ana', 186299800014),
+    });
+    const first = await render('https://www.chess.com/game/live/186299800014');
+    type(first.host, 'ana', 'input');
+    await settle(SETTLE);
+    await settle();
+    expect(savedChesscom()).toEqual({ username: 'ana' });
+    first.unmount();
+    asked = [];
+    // A new page asks at once, as the learner, with nothing typed.
+    const { host, unmount } = await render('chess.com/game/live/186299800014');
+    await settle(SETTLE);
+    await settle();
+    expect(askedOf('api.chess.com')[0]).toBe('/pub/player/ana/games/archives');
+    expect(byLabel(host, 'Open erik – Ana as Black')).not.toBeNull();
+    unmount();
+  });
+
+  it("opens on the learner's own games, lichess's while signed in and chess.com's by its name", async () => {
+    localStorage.setItem(
+      storageKey('accounts'),
+      accountsText({
+        lichess: { username: 'TryingHard87', token: 'lip_token' },
+        chesscom: { username: 'ana' },
+      }),
+    );
+    chesscom({
+      [`${CHESSCOM}/ana/games/archives`]: { json: { archives: [`${CHESSCOM}/ana/games/2026/11`] } },
+      [`${CHESSCOM}/ana/games/2026/11`]: chesscomMonth('erik', 'Ana', 7),
+    });
+    const { host, unmount } = await render('');
+    await settle();
+    expect(askedOf('lichess.org')).toEqual(['/api/games/user/TryingHard87']);
+    expect(byLabel(host, 'Open Lance5500 – TryingHard87 as Black')).not.toBeNull();
+    expect(byLabel(host, 'Open erik – Ana as Black')).not.toBeNull();
+    // A pasted game the learner played on chess.com opens as their side too.
+    type(host, PGN.replace('TryingHard87', 'ANA'));
+    expect(byLabel(host, 'Open Lance5500 – ANA as Black')).not.toBeNull();
+    unmount();
+  });
+
+  it('keeps the chess.com name typed with nothing in the box, and forgets it when cleared', async () => {
+    chesscom({
+      [`${CHESSCOM}/ana/games/archives`]: { json: { archives: [`${CHESSCOM}/ana/games/2026/11`] } },
+      [`${CHESSCOM}/ana/games/2026/11`]: chesscomMonth('erik', 'Ana', 7),
+    });
+    const { host, unmount } = await render('');
+    // Signed out of lichess: chess.com's box alone.
+    expect(byLabel(host, 'lichess')).toBeNull();
+    type(host, 'ana', 'input');
+    await settle(SETTLE);
+    await settle();
+    expect(savedChesscom()).toEqual({ username: 'ana' });
+    expect(byLabel(host, 'Open erik – Ana as Black')).not.toBeNull();
+    type(host, '', 'input');
+    await settle(SETTLE);
+    await settle();
+    expect(savedChesscom()).toBeUndefined();
+    expect(byLabel(host, 'Open erik – Ana as Black')).toBeNull();
+    unmount();
+  });
+
+  it('marks a chess.com name chess.com would refuse, and keeps the saved one', async () => {
+    localStorage.setItem(storageKey('accounts'), accountsText({ chesscom: { username: 'ana' } }));
+    const { host, unmount } = await render('');
+    type(host, 'a b', 'input');
+    await settle(SETTLE);
+    await settle();
+    const box = byLabel(host, 'Your chess.com name')!;
+    // Leaving the box keeps the refused name in it, still marked.
+    await leave(host);
+    expect(box.getAttribute('aria-invalid')).toBe('true');
+    expect((box as HTMLInputElement).value).toBe('a b');
+    expect(savedChesscom()).toEqual({ username: 'ana' });
+    unmount();
+  });
+
+  it('keeps a typed chess.com name at once when the box is left', async () => {
+    const { host, unmount } = await render('');
+    type(host, 'ana', 'input');
+    await leave(host);
+    expect(savedChesscom()).toEqual({ username: 'ana' });
+    unmount();
+  });
+
+  it('writes nothing on leaving the box with the name already kept', async () => {
+    localStorage.setItem(storageKey('accounts'), accountsText({ chesscom: { username: 'ana' } }));
+    const { host, unmount } = await render('');
+    // Only a trailing space apart from the kept name.
+    type(host, 'ana ', 'input');
+    const write = jest.spyOn(Storage.prototype, 'setItem');
+    await leave(host);
+    expect(write).not.toHaveBeenCalled();
+    expect((byLabel(host, 'Your chess.com name') as HTMLInputElement).value).toBe('ana');
+    unmount();
+  });
+
+  it('hands the box back to the saved name once typing stops, so leaving writes nothing more', async () => {
+    const { host, unmount } = await render('');
+    type(host, 'zara ', 'input');
+    await settle(SETTLE);
+    await settle();
+    expect(savedChesscom()).toEqual({ username: 'zara' });
+    // The trailing space keeps the draft unlike the saved name, so 'zara' in the
+    // box can only be the hand-back; with no draft left, leaving has nothing to write.
+    expect((byLabel(host, 'Your chess.com name') as HTMLInputElement).value).toBe('zara');
+    const write = jest.spyOn(Storage.prototype, 'setItem');
+    await leave(host);
+    expect(write).not.toHaveBeenCalled();
     unmount();
   });
 

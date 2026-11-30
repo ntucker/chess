@@ -8,13 +8,20 @@ export type BySide<T> = Partial<Readonly<Record<Color, T>>>;
 export type Players = BySide<string>;
 
 /**
- * The side the player `name` played, in any case, or White, which a game is
- * seen from when neither player is `name`.
+ * The side the first of `names` to have played it played, in any case, or
+ * White, which a game is seen from when none of them is a player.
+ *
+ * ```ts
+ * sideOf({ white: 'zarasdrta', black: 'Erik' }, undefined, 'erik'); // 'black'
+ * ```
  */
-export function sideOf(players: Players, name?: string): Color {
-  if (!name) return 'white';
-  const named = name.toLowerCase();
-  return COLORS.find((color) => players[color]?.toLowerCase() === named) ?? 'white';
+export function sideOf(players: Players, ...names: (string | undefined)[]): Color {
+  for (const name of names) {
+    const named = name?.toLowerCase();
+    const side = named && COLORS.find((color) => players[color]?.toLowerCase() === named);
+    if (side) return side;
+  }
+  return 'white';
 }
 
 /** How a game played elsewhere ended, as PGN writes it: White won, Black won, or a draw. */

@@ -3,6 +3,7 @@ import { Endpoint, Entity } from '@data-client/rest';
 import {
   type Accounts,
   accountsText,
+  type ChesscomAccount,
   type LichessAccount,
   parseAccounts,
 } from '@/accounts/accounts';
@@ -18,6 +19,7 @@ const KEY = storageKey('accounts');
 /** The accounts the device keeps (src/accounts/accounts.ts): one record, whatever is signed in. */
 export class SavedAccounts extends Entity {
   readonly lichess: LichessAccount | undefined = undefined;
+  readonly chesscom: ChesscomAccount | undefined = undefined;
 
   pk() {
     return 'device';
@@ -30,7 +32,7 @@ const saved = (): Accounts => parseAccounts(readStorage(KEY) ?? '');
 
 // Every field present, an absent account as undefined, so the store's copy
 // loses an account the save no longer has.
-const record = ({ lichess }: Accounts) => ({ lichess });
+const record = ({ lichess, chesscom }: Accounts) => ({ lichess, chesscom });
 
 const save = (accounts: Accounts) => {
   writeStorage(KEY, accountsText(accounts));
@@ -39,7 +41,8 @@ const save = (accounts: Accounts) => {
 
 /**
  * The learner's accounts, read from the device. They change only by signing
- * in or out (`signInLichess`, `signOutLichess`), or by another tab doing so
+ * in or out (`signInLichess`, `signOutLichess`), by naming the learner's
+ * chess.com account (`saveChesscomName`, `rememberChesscomName`), or by another tab doing so
  * (`AccountsSync`).
  *
  * ```ts
@@ -115,6 +118,35 @@ export const signOutLichess = new Endpoint(
     return save(rest);
   },
   { schema: SavedAccounts, sideEffect: true, name: 'signOutLichess' },
+);
+
+/**
+ * Saves `username` as the learner's chess.com name, or forgets it when blank.
+ * chess.com needs no sign-in to serve a player's games, so a name is all it takes.
+ *
+ * ```ts
+ * await ctrl.fetch(saveChesscomName, 'erik');
+ * ```
+ */
+export const saveChesscomName = new Endpoint(
+  async (username: string) => {
+    const { chesscom: _, ...rest } = saved();
+    const name = username.trim();
+    return save(name ? { ...rest, chesscom: { username: name } } : rest);
+  },
+  { schema: SavedAccounts, sideEffect: true, name: 'saveChesscomName' },
+);
+
+/**
+ * Keeps `username` as the learner's chess.com name unless one is kept already:
+ * the first name that finds the learner's game is theirs.
+ */
+export const rememberChesscomName = new Endpoint(
+  async (username: string) => {
+    const accounts = saved();
+    return accounts.chesscom ? record(accounts) : save({ ...accounts, chesscom: { username } });
+  },
+  { schema: SavedAccounts, sideEffect: true, name: 'rememberChesscomName' },
 );
 
 /** The lichess token saved on the device, if the learner signed in. */
