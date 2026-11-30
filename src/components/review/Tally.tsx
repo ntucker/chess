@@ -156,7 +156,8 @@ const BADGE_SIZE = 16;
 
 const styles = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  row: { flexDirection: 'row', alignItems: 'center', minHeight: 26 },
+  // The gap keeps two players' names apart in the headings.
+  row: { flexDirection: 'row', alignItems: 'center', columnGap: 12, minHeight: 26 },
   gridRow: { flexDirection: 'row', columnGap: 14 },
   cell: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', minHeight: 30 },
   label: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 6 },

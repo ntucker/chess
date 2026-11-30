@@ -406,7 +406,8 @@ export function useLessonScreen({
       button: {
         href: reviewHref(game.moves, learner, id, played),
         started,
-        resigns: game.toMove,
+        // An imported game's review ends it as its result says, not by a resignation.
+        resigns: played?.result ? undefined : game.toMove,
       },
       offered: !!ending,
     },

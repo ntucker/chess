@@ -211,6 +211,7 @@ describe('useLessonScreen', () => {
     expect([board.rival.name, board.player?.name]).toEqual(['Lance5500', 'TryingHard87']);
     expect(board.rival.detail).toBe('White');
     expect(review.button.href).toEqual(reviewHref(played.moves, 'black', 'caro-kann', played));
+    expect(review.button.resigns).toBeUndefined();
     expect(share.href).toEqual(positionHref(played.moves, 3, 'black', 'caro-kann', played));
     expect(link).toEqual({ url: 'https://lichess.org/q7ZvsdUF', site: 'lichess' });
   });
