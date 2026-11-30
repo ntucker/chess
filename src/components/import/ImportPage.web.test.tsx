@@ -311,6 +311,16 @@ describe('Importer', () => {
     await leave(host);
     expect(write).not.toHaveBeenCalled();
     expect((byLabel(host, 'Your chess.com name') as HTMLInputElement).value).toBe('ana');
+    // A name kept once typing stops isn't written again on leaving, over
+    // whatever another tab saves meanwhile.
+    write.mockRestore();
+    type(host, 'zara', 'input');
+    await settle(SETTLE);
+    await settle();
+    expect(savedChesscom()).toEqual({ username: 'zara' });
+    const again = jest.spyOn(Storage.prototype, 'setItem');
+    await leave(host);
+    expect(again).not.toHaveBeenCalled();
     unmount();
   });
 

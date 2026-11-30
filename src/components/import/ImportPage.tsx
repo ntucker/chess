@@ -23,6 +23,7 @@ import {
   type ReactNode,
   useCallback,
   useEffect,
+  useEffectEvent,
   useMemo,
   useState,
 } from 'react';
@@ -288,18 +289,23 @@ function YourGames({
 function ChesscomName({ saved }: { readonly saved?: string }) {
   const ctrl = useController();
   const [draft, setDraft] = useState<string>();
+  // Keeps `typed` unless it is the name kept already, then hands the box back to
+  // the saved name (unless typing started again), so a name another tab saves
+  // later shows and is never written over by a draft kept before it.
+  const keep = (typed: string) => {
+    if (!keepable(typed)) return;
+    const handBack = () => setDraft((now) => (now === typed ? undefined : now));
+    const name = typed.trim();
+    if (name === (saved ?? '')) handBack();
+    else void ctrl.fetch(saveChesscomName, name).then(handBack);
+  };
+  const keepSettled = useEffectEvent(keep);
   const settled = useSettled(draft, SETTLE_MS);
-  const keep = useCallback((typed: string) => ctrl.fetch(saveChesscomName, typed.trim()), [ctrl]);
   useEffect(() => {
-    if (settled !== undefined && keepable(settled)) void keep(settled);
-  }, [keep, settled]);
+    if (settled !== undefined) keepSettled(settled);
+  }, [settled]);
   const leave = () => {
-    if (draft === undefined || !keepable(draft)) return;
-    // Hand the box back to the saved name once it holds the draft, unless
-    // typing has started again meanwhile.
-    const handBack = () => setDraft((now) => (now === draft ? undefined : now));
-    if (draft.trim() === (saved ?? '')) handBack();
-    else void keep(draft).then(handBack);
+    if (draft !== undefined) keep(draft);
   };
   return (
     <NameInput
