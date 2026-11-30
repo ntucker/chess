@@ -161,10 +161,11 @@ const WIN_RATE_MENTION = new RegExp(
  */
 export const mentionsWinRate = (text: string) => WIN_RATE_MENTION.test(text);
 
-// A "usually … win" counts only when it wins no thing ("usually wins", not "usually can win a pawn").
+// "usually … win" names a result only when nothing follows the win: "usually wins in practice" is a
+// result, "usually wins the pawn back" is a move's point.
 const RESULTS_CLAIM = new RegExp(
   [
-    String.raw`\busually\b[^.!?]{0,40}\bwins?\b(?!\s+(?:at\s+least\s+)?(?:an?|the|some|material|back)\b)`,
+    String.raw`\busually\b[^.!?]{0,40}\b(?:wins?|won)\b(?!\s+(?:at\s+least\s+)?(?:an?|the|some|material|back)\b)`,
     String.raw`\bgames\s+(?:I|we)(?:'ve|\s+have)\s+won\b`,
     String.raw`\bwins?\s+(?:the\s+)?majority\b`,
     String.raw`\bwins?\s+practically\b`,
@@ -174,7 +175,7 @@ const RESULTS_CLAIM = new RegExp(
 
 /**
  * Whether `text` says how often a side wins, in words ("Most of the games I've won came from Ba6",
- * "Black usually wins in practice"), which a note must not repeat (`RESULTS` in convert/prompt.ts).
+ * "Black usually wins in practice"), which a note must not repeat (`RESULT_CLAIMS` in convert/prompt.ts).
  */
 export const claimsResults = (text: string) => RESULTS_CLAIM.test(text);
 

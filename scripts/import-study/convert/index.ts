@@ -36,7 +36,7 @@ import { noteComment, type Comment } from './comments';
 import { convertedNotes, notesOf, type Converted } from './notes';
 import {
   DRAW_MISTAKES,
-  RESULTS,
+  RESULT_CLAIMS,
   REWORD,
   SHORTEN,
   STANDALONE,
@@ -279,7 +279,7 @@ const withAddenda =
         (comment.writtenFor ? WRITTEN_FOR_OPPONENT : '') +
         (comment.trapStart ? TRAP_START : '') +
         (mentionsWinRate(comment.comment) ? WIN_RATES : '') +
-        (claimsResults(comment.comment) ? RESULTS : ''),
+        (claimsResults(comment.comment) ? RESULT_CLAIMS : ''),
     );
     const answers = new Map<string, Answer>();
     for (const [prefix, group] of byAddenda)

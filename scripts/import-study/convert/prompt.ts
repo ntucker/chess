@@ -179,7 +179,7 @@ Each comment here also has "trapStart": "moves", the moves after the commented m
  * Added to `PROMPT` for comments that say how often a side wins, in words
  * (`claimsResults`). Changing it re-asks only those comments.
  */
-export const RESULTS = `
+export const RESULT_CLAIMS = `
 
 COMMENTS THAT CLAIM RESULTS
 These comments say how often a side wins with a move or plan ("Most of the games I've won in this line came from Ba6", "Black usually wins in practice"). Nobody can check those games, so a note never repeats such a claim: not as fact, not as the author's results, and not as yours ("is how White usually wins", "decided most of the author's wins"). Follow every rule above, and say what the move or plan does on the board instead (which piece or weakness it hits), or leave the claim out.`;

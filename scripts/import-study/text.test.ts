@@ -160,6 +160,7 @@ describe('claimsResults', () => {
     expect(claimsResults('This usually is enough for black to win practically.')).toBe(true);
     expect(claimsResults("White usually doesn't win with any other move.")).toBe(true);
     expect(claimsResults('White wins the majority of games in the OB.')).toBe(true);
+    expect(claimsResults('White usually won from here.')).toBe(true);
     expect(claimsResults('White usually can win at least an additional pawn.')).toBe(false);
   });
 });
