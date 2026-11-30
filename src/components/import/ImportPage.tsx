@@ -712,6 +712,8 @@ const styles = StyleSheet.create({
     gap: 8,
     // The height of the chess.com name's box, so lists side by side start level.
     minHeight: 44,
+    // No wider than the import box, when one list fills the page.
+    maxWidth: COLUMN_MAX,
     paddingHorizontal: 12,
   },
   mark: { width: 18, height: 18, alignItems: 'center', justifyContent: 'center' },
