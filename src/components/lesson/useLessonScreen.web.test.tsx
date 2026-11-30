@@ -137,7 +137,7 @@ describe('useLessonScreen', () => {
 
   it("shows the lesson's line once picked, leaving where rows lead to the idea, with no swap", async () => {
     await showAfter(CARO_KANN, 'e4', 'c6', 'd4');
-    const { header, moves, board, idea, learner, scoresheet } = shown();
+    const { header, moves, board, idea, learner, scoresheet, review } = shown();
     expect(header.place).toStrictEqual({ name: 'Caro-Kann Defence', parent: undefined });
     expect(header.placeLink?.href).toMatchObject({ params: { lesson: 'caro-kann' } });
     expect(moves).toMatchObject({
@@ -148,6 +148,8 @@ describe('useLessonScreen', () => {
     expect(board.onSwap).toBeUndefined();
     expect(board.rival.name).toBe('White');
     expect(board.rival.detail).toMatch(/^The guide's moves, then /);
+    // An unfinished game's review ends it as the side to move resigning.
+    expect(review.button.resigns).toBe('black');
     expect(learner).toBe('black');
     expect(idea?.title).toBe('The idea');
     expect(scoresheet.ply).toBe(3);
