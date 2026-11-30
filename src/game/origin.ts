@@ -30,12 +30,38 @@ const SITES: readonly (readonly [domain: string, site: GameSite])[] = [
 export function gameLink(url = ''): GameLinkTarget | undefined {
   const page = parsedUrl(url);
   if (page?.protocol !== 'https:' || page.pathname === '/') return undefined;
-  const site = SITES.find(([domain]) => onDomain(page, domain))?.[1];
+  const site = siteOf(page);
   return site && { url, site };
 }
 
+/**
+ * The game, and the side, a lichess game page's address names
+ * (`lichess.org/q7ZvsdUFabcd/black#12`), copied with or without its `https://`.
+ *
+ * ```ts
+ * lichessGamePage('lichess.org/q7ZvsdUF/black'); // { id: 'q7ZvsdUF', side: 'black' }
+ * ```
+ */
+export function lichessGamePage(text: string): { id: string; side?: Color } | undefined {
+  if (/\s/.test(text)) return undefined;
+  const page = parsedUrl(/^https?:\/\//i.test(text) ? text : `https://${text}`);
+  const path = page && siteOf(page) === 'lichess' ? page.pathname.match(LICHESS_GAME_PATH) : null;
+  if (!path) return undefined;
+  const [, id, side] = path;
+  return side ? { id, side: side.toLowerCase() as Color } : { id };
+}
+
+/**
+ * A lichess game page's path: the game's 8 characters, the 4 more a player's
+ * own link adds, and a side. Only the first 8 name the game.
+ */
+const LICHESS_GAME_PATH = /^\/([A-Za-z0-9]{8})(?:[A-Za-z0-9]{4})?(?:\/(white|black))?\/?$/i;
+
+/** The site `page` is on, if it is one the review links to. */
+const siteOf = (page: URL) => SITES.find(([domain]) => onDomain(page, domain))?.[1];
+
 /** `url` parsed, if it is one (`URL.canParse` may be missing from the phone's `URL`). */
-export function parsedUrl(url: string) {
+function parsedUrl(url: string) {
   try {
     return new URL(url);
   } catch {

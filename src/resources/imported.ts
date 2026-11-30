@@ -5,7 +5,7 @@ import { gameFromPgn, gamesFromPgn, type ImportedGame } from '@/import/game';
 import { LICHESS } from '@/lichess/oauth';
 
 /** How many of a player's games a list shows: lichess's newest. */
-export const RECENT_GAMES = 20;
+const RECENT_GAMES = 20;
 
 /**
  * The lichess game `id` (its 8 characters), read from lichess's PGN. Games

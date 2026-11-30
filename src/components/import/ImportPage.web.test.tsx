@@ -136,9 +136,9 @@ describe('Importer', () => {
     const { host, unmount } = await render('');
     type(host, 'eri');
     type(host, 'erik');
-    await settle(100);
+    await settle(300);
     expect(asked).toEqual([]);
-    await settle(500);
+    await settle(600);
     await settle();
     expect(asked.map((url) => new URL(url).pathname)).toEqual(['/api/games/user/erik']);
     unmount();

@@ -26,13 +26,22 @@ export interface ImportedGame {
 }
 
 /**
- * The first game in `pgn` with moves, or none when it holds no such game. A
- * variant or a game from a set-up position comes back with no moves, marked
- * not `standard`.
+ * The first game in `pgn` (`gamesFromPgn`), or none when it holds none. Games
+ * after it aren't replayed, so a long export pasted whole reads quickly.
  */
-export const gameFromPgn = (pgn: string): ImportedGame | undefined => gamesFromPgn(pgn)[0];
+export function gameFromPgn(pgn: string): ImportedGame | undefined {
+  for (const game of parsePgn(pgn)) {
+    const imported = importedGame(game);
+    if (imported) return imported;
+  }
+  return undefined;
+}
 
-/** Every game in `pgn` (`gameFromPgn`), as a site's export of a player's games writes them. */
+/**
+ * Every game in `pgn`, as a site's export of a player's games writes them,
+ * leaving out standard games with no moves. A variant or a game from a set-up
+ * position comes back with no moves, marked not `standard`.
+ */
 export const gamesFromPgn = (pgn: string): ImportedGame[] =>
   parsePgn(pgn).flatMap((game) => importedGame(game) ?? []);
 

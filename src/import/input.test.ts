@@ -11,6 +11,11 @@ describe('readInput', () => {
       id: 'q7ZvsdUF',
       side: 'black',
     });
+    expect(readInput('lichess.org/q7ZvsdUF/Black')).toEqual({
+      kind: 'lichess',
+      id: 'q7ZvsdUF',
+      side: 'black',
+    });
     expect(readInput('https://en.lichess.org/q7ZvsdUFabcd/white/')).toEqual({
       kind: 'lichess',
       id: 'q7ZvsdUF',
@@ -22,6 +27,8 @@ describe('readInput', () => {
     expect(readInput('erik')).toEqual({ kind: 'username', name: 'erik' });
     expect(readInput(' Lance5500\n')).toEqual({ kind: 'username', name: 'Lance5500' });
     expect(readInput('fianchetto_fred')).toEqual({ kind: 'username', name: 'fianchetto_fred' });
+    // Even a word that is also a move.
+    expect(readInput('e4')).toEqual({ kind: 'username', name: 'e4' });
     // Too short, or ending in a mark: not a name, and not a game either.
     expect(readInput('x')).toBeUndefined();
     expect(readInput('fred_')).toBeUndefined();

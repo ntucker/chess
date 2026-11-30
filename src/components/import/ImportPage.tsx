@@ -7,6 +7,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { BrowserOnly } from '@/components/BrowserOnly';
 import { HeaderButton } from '@/components/HeaderButton';
+import { IconActions } from '@/components/IconActions';
 import { Page } from '@/components/Page';
 import { textColumn } from '@/components/PageIntro';
 import { PieceGlyph } from '@/components/PieceGlyph';
@@ -77,7 +78,7 @@ export function Importer({ initial }: { readonly initial: string }) {
 }
 
 /** How long the box's text stays the same before lichess is asked about it. */
-const SETTLE_MS = 500;
+const SETTLE_MS = 800;
 
 type Lookup = Exclude<ImportInput, { kind: 'pgn' }>;
 
@@ -167,13 +168,7 @@ function LookupFailure({
 }) {
   return (
     <Reason text={error.message}>
-      <HeaderButton
-        icon="refresh"
-        iconSize={20}
-        accessibilityRole="button"
-        accessibilityLabel="Try again"
-        onPress={resetErrorBoundary}
-      />
+      <IconActions actions={[{ icon: 'refresh', tip: 'Try again', onPress: resetErrorBoundary }]} />
     </Reason>
   );
 }
@@ -330,13 +325,15 @@ function GameRow({ game, side }: { readonly game: ImportedGame; readonly side: C
       ) : (
         rowContent
       )}
-      <HeaderButton
-        face={() => <PieceGlyph role="king" color={other} size={24} />}
-        accessibilityRole="link"
-        accessibilityLabel={`Open as ${colorName(other)}`}
-        disabled={!playable}
-        onPress={() => router.push(href(other))}
-      />
+      <Tip tip={`Open as ${colorName(other)}`}>
+        <HeaderButton
+          face={() => <PieceGlyph role="king" color={other} size={24} />}
+          accessibilityRole="link"
+          accessibilityLabel={`Open as ${colorName(other)}`}
+          disabled={!playable}
+          onPress={() => router.push(href(other))}
+        />
+      </Tip>
     </View>
   );
   // A tip says why a row that can't be opened is disabled.
