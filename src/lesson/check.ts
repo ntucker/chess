@@ -349,7 +349,7 @@ const isScore = (n: unknown) => typeof n === 'number' && n >= 0 && n <= 1;
 /**
  * Checks values stored per rating band: one per entry of
  * `Lesson.popularity.ratingBands`, each passing `valid` (`what` says what
- * one must be).
+ * one must be); absent only where not `required`.
  */
 function checkPerBand(
   lesson: Lesson,
@@ -357,8 +357,12 @@ function checkPerBand(
   [valid, what]: readonly [(n: number) => boolean, string],
   path: string,
   report: Report,
+  required = false,
 ) {
-  if (!values) return;
+  if (!values) {
+    if (required) report(path, `needs ${what} per rating band`);
+    return;
+  }
   const bands = lesson.popularity?.ratingBands;
   if (!bands) report(path, 'needs popularity in the lesson');
   else if (values.length !== bands.length || !values.every(valid))
@@ -382,12 +386,9 @@ function checkScores(
   if (bestPlay !== undefined && !isScore(bestPlay))
     report(`${at}.bestPlay`, 'must be an expected score from 0 to 1');
   if (!setup) return;
-  for (const field of ['won', 'score', 'cost'] as const) {
-    // Unlike other per-band values, a set-up's are never left out.
-    if (!Array.isArray(setup[field]))
-      report(`${at}.setup.${field}`, `needs ${SCORE[1]} per rating band`);
-    else checkPerBand(lesson, setup[field], SCORE, `${at}.setup.${field}`, report);
-  }
+  // Unlike other per-band values, a set-up's are never left out.
+  for (const field of ['won', 'score', 'cost'] as const)
+    checkPerBand(lesson, setup[field], SCORE, `${at}.setup.${field}`, report, true);
   if (Array.isArray(setup.won) && Array.isArray(setup.score))
     setup.won.forEach((won, i) => {
       if (won === 0 && setup.score[i] !== 0)

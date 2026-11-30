@@ -39,7 +39,7 @@ import { APP_SEARCH, type UciEngine } from '@/stockfish/engine';
 
 import { answersFile } from './jsonLines';
 import { nodeMaiaShares } from './maia';
-import { type ExplorerAnswer, lichessExplorer } from './popularity';
+import { type ExplorerAnswer, lichessExplorer, type LichessExplorer } from './popularity';
 import { nodeStockfish } from './stockfish';
 
 /** The rating band the finder's limits (`LIMITS`) were tuned at: the report's default, and the band the importer's finds come from. */
@@ -90,14 +90,14 @@ export interface FinderHost {
  * reads).
  */
 export const finderHost = async (lesson: Lesson, band: number): Promise<FinderHost> =>
-  (await bandHosts(lesson, [band]))[0];
+  (await bandHosts(lesson, [band])).hosts[0];
 
 /**
- * A host per band of `bands` over `lesson`, as `finderHost` makes one: they
- * share one engine and the answers files, so a search one host got is known
- * to all. Stopping any stops them all.
+ * A host per band of `bands` over `lesson`, in their order, as `finderHost`
+ * makes one: they share one engine, the answers files and the guide, so a
+ * search one host got is known to all, and `stop` (any host's) stops them all.
  */
-export const bandHosts = (lesson: Lesson, bands: readonly number[]): Promise<FinderHost[]> =>
+export const bandHosts = (lesson: Lesson, bands: readonly number[]): Promise<HostGroup> =>
   hosts(
     bands.map((band) => ({ from: 'lichess', band })),
     join(ROOT, `scripts/import-study/answers/${lesson.id}-opportunities-`),
@@ -114,7 +114,13 @@ export const bandHosts = (lesson: Lesson, bands: readonly number[]): Promise<Fin
  * answers are shared by every such run, since each is keyed by its position.
  */
 export const positionHost = async (source: ReplySource, engines = 1): Promise<FinderHost> =>
-  (await hosts([source], join(ROOT, '.cache/opportunities/'), undefined, engines))[0];
+  (await hosts([source], join(ROOT, '.cache/opportunities/'), undefined, engines)).hosts[0];
+
+/** Hosts sharing one engine pool, and what stops it. */
+export interface HostGroup {
+  readonly hosts: readonly FinderHost[];
+  readonly stop: () => void;
+}
 
 /**
  * A host per reply source of `sources`, keeping their answers in
@@ -127,9 +133,11 @@ async function hosts(
   prefix: string,
   guideMoves?: Answers['guideMoves'],
   engines = 1,
-): Promise<FinderHost[]> {
+): Promise<HostGroup> {
   const path = (kind: 'explorer' | 'sketch' | 'full') => `${prefix}${kind}.jsonl`;
-  const replySource = replySources(path('explorer'));
+  const explorer = sources.some(({ from }) => from === 'lichess')
+    ? lichessExplorer({ token: process.env.LICHESS_TOKEN, cacheFile: path('explorer') })
+    : undefined;
   const sketches = answersFile<SketchRow>(
     path('sketch'),
     (row) => row.key,
@@ -157,8 +165,8 @@ async function hosts(
   };
   const stop = () => pool.forEach((engine) => engine.stop());
 
-  return sources.map((source) => {
-    const repliesAt = replySource(source);
+  const hosted = sources.map((source): FinderHost => {
+    const repliesAt = replySource(source, explorer);
     // By position. Maia reads the moves before a position too, so a Maia run keeps
     // the answer from the first move order that reaches it.
     const replies = new Map<string, Replies>();
@@ -186,25 +194,23 @@ async function hosts(
       stop,
     };
   });
+  return { hosts: hosted, stop };
 }
 
 /**
- * The replies at a position from a source; lichess's answers are kept in
- * `explorerFile`, by one explorer for every band, so its pacing holds across them.
+ * The replies at a position from `source`; lichess's come from `explorer`,
+ * one for every band, so its pacing holds across them.
  */
-function replySources(
-  explorerFile: string,
-): (source: ReplySource) => (spot: Spot) => Promise<Replies> {
-  let explorer: ReturnType<typeof lichessExplorer> | undefined;
-  return (source) => {
-    if (source.from === 'maia') {
-      const shares = nodeMaiaShares(source.rating);
-      return async ({ line }) => maiaReplies(shares(line));
-    }
-    explorer ??= lichessExplorer({ token: process.env.LICHESS_TOKEN, cacheFile: explorerFile });
-    const lichess = explorer;
-    return async ({ key }) => explorerReplies(key, await lichess.ask(key, source.band));
-  };
+function replySource(
+  source: ReplySource,
+  explorer: LichessExplorer | undefined,
+): (spot: Spot) => Promise<Replies> {
+  if (source.from === 'maia') {
+    const shares = nodeMaiaShares(source.rating);
+    return async ({ line }) => maiaReplies(shares(line));
+  }
+  if (!explorer) throw new Error('A lichess source needs the explorer');
+  return async ({ key }) => explorerReplies(key, await explorer.ask(key, source.band));
 }
 
 /** The explorer's answer at `key` as the finder's replies (`repliesFrom`, thin under `MIN_GAMES`). */

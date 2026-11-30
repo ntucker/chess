@@ -8,6 +8,7 @@
 import type { Chess } from 'chessops/chess';
 
 import { parsePosition, playMove, positionKey } from '@/game/replay';
+import { walkTo } from '@/opportunity/walk';
 
 import type {
   Lesson,
@@ -212,11 +213,8 @@ export function writeSetups(
   const positions = { ...written.positions };
   for (const [key, score] of Object.entries(bestPlay))
     if (positions[key]) positions[key] = { ...positions[key], bestPlay: thousandths(score) };
-  const start = parsePosition(lesson.start)!;
   for (const { line, measure } of setups) {
-    const pos = start.clone();
-    for (const uci of line) playMove(pos, uci);
-    const key = positionKey(pos);
+    const { key } = walkTo(lesson.start, line)!;
     const won = measure.won.map(thousandths);
     positions[key] = {
       ...positions[key],

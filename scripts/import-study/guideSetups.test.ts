@@ -13,7 +13,7 @@ import { guideSetups } from './guideSetups';
 
 const uciOf = (sans: string) => reached(sans).line.at(-1)!;
 
-/** Black's guide to `${OPENING} d3`, booking 5...Bc5 and 5...Be7 there. */
+/** Black's guide to `${OPENING} d3`, booking 5...Bc5 and 5...Be7 there; 5.Nc3 ends it. */
 function staffordLesson(): Lesson {
   const sans = `${OPENING} d3`.split(' ');
   const positions: Record<PositionKey, LessonPosition> = {};
@@ -23,6 +23,10 @@ function staffordLesson(): Lesson {
       { uci: uciOf(`${before} ${san}`), ...(n % 2 === 1 && { book: true }) },
     ]);
   });
+  // 5.Nc3 leads past the guide's end.
+  positions[reached(OPENING).key] = at(
+    ['d3', 'Nc3'].map((san) => ({ uci: uciOf(`${OPENING} ${san}`) })),
+  );
   positions[reached(`${OPENING} d3`).key] = at(
     ['Bc5', 'Be7'].map((san) => ({ uci: uciOf(`${OPENING} d3 ${san}`), book: true })),
   );

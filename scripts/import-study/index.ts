@@ -248,8 +248,8 @@ async function main() {
   if (study.opportunities && counting) {
     // The guide's moves past each set-up are picked by their counts, as the finds' are.
     const counted = await addPopularity(lesson, explorer.ask, explorer.answeredOn);
-    const hosts = await bandHosts(counted, RATING_BANDS);
-    const found = await guideSetups(counted, hosts).finally(hosts[0].stop);
+    const { hosts, stop } = await bandHosts(counted, RATING_BANDS);
+    const found = await guideSetups(counted, hosts).finally(stop);
     lesson = writeSetups(lesson, found.setups, found.bestPlay);
     console.log(
       `set-ups: ${found.setups.length} written: ${found.setups.map(({ line }) => sans(lesson, line)).join('; ') || 'none'}; ${found.asked} answers asked, ${found.skipped.length} book moves left unmeasured past the budget of ${SETUP_BUDGET}`,

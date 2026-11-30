@@ -16,8 +16,8 @@ import { MISTAKE_LOSS } from '@/analysis/quality';
 import { isFinal, scoreFor } from '@/evaluation/evaluation';
 import type { SetupFragment } from '@/lesson/finds';
 import type { Lesson, PositionKey, SetupEnds, Uci } from '@/lesson/lesson';
-import { measureSetup, type Setup } from '@/opportunity/setups';
-import { legalChild, type Node, walkTo } from '@/opportunity/walk';
+import { measureSetup, punishingReply, type Setup } from '@/opportunity/setups';
+import { type Answers, legalChild, type Node, walkTo } from '@/opportunity/walk';
 
 import { linesTo } from './engineCheck';
 import { type FinderHost, settle } from './finderHost';
@@ -49,6 +49,8 @@ export async function guideSetups(
   hosts: readonly FinderHost[],
   budget = SETUP_BUDGET,
 ): Promise<GuideSetups> {
+  // The bands' hosts share their searches and the guide.
+  const [{ answers }] = hosts;
   const setups: SetupFragment[] = [];
   const bestPlay: Record<PositionKey, number> = {};
   const skipped: Uci[][] = [];
@@ -78,16 +80,13 @@ export async function guideSetups(
       );
       measured.push(setup);
     }
-    const [before, entered] = [
-      walkTo(lesson.start, line.slice(0, -1))!,
-      walkTo(lesson.start, line)!,
-    ];
-    for (const node of [before, entered]) {
-      const analysis = hosts[0].answers.analysis(node);
+    const entered = walkTo(lesson.start, line)!;
+    for (const node of [walkTo(lesson.start, line.slice(0, -1))!, entered]) {
+      const analysis = answers.analysis(node);
       if (isFinal(analysis)) bestPlay[node.key] = scoreFor(analysis.lines[0].evaluation, 'white');
     }
     if (measured.some((setup) => setup && setup.payoff >= MISTAKE_LOSS))
-      setups.push(fragment(hosts[0], entered, measured));
+      setups.push(fragment(answers, entered, measured));
   }
   return { setups, bestPlay, skipped, asked };
 }
@@ -96,7 +95,9 @@ export async function guideSetups(
 function bookMoves(lesson: Lesson): Uci[][] {
   return [...linesTo(lesson).entries()].flatMap(([key, { line, pos }]) =>
     pos.turn === lesson.side
-      ? lesson.positions[key].moves.filter((move) => move.book).map(({ uci }) => [...line, uci])
+      ? (lesson.positions[key]?.moves ?? [])
+          .filter((move) => move.book)
+          .map(({ uci }) => [...line, uci])
       : [],
   );
 }
@@ -106,10 +107,10 @@ const NONE: SetupEnds = { won: 0, score: 0, cost: 0 };
 /**
  * The set-up at `entered` as the lesson keeps it, from its measure in each
  * band (none where it is no set-up there): each band's ends, and every
- * band's mistakes once, each with the reply that punishes it (`punishingReply`).
+ * band's mistakes once, each with the reply that punishes it.
  */
 function fragment(
-  host: FinderHost,
+  answers: Answers,
   entered: Node,
   measured: readonly (Setup | undefined)[],
 ): SetupFragment {
@@ -127,21 +128,14 @@ function fragment(
     mistakes: [...costs].map(([uci, cost]) => ({
       uci,
       cost,
-      reply: punishingReply(host, legalChild(entered, uci, 0)),
+      reply: reply(answers, legalChild(entered, uci, 0)),
     })),
   };
 }
 
-/**
- * A move that punishes the mistake that led to `cue`, of those the payoff
- * walk tries there (`findSetups`: Stockfish's best and the guide's moves it
- * lists): the guide's first that Stockfish lists, else Stockfish's best. The
- * walk searched the cue, so its analysis is in.
- */
-function punishingReply(host: FinderHost, cue: Node): Uci {
-  const lines = host.answers.analysis(cue)?.lines ?? [];
-  const listed = (uci: Uci) => lines.some((line) => line.uci === uci);
-  const reply = host.answers.guideMoves?.(cue)?.find(listed) ?? lines[0]?.uci;
-  if (!reply) throw new Error(`No search names a reply at the cue ${cue.key}`);
-  return reply;
+/** The reply that punishes the mistake leading to `cue` (`punishingReply`), which the walk searched. */
+function reply(answers: Answers, cue: Node): Uci {
+  const uci = punishingReply(answers, cue);
+  if (!uci) throw new Error(`No search names a reply at the cue ${cue.key}`);
+  return uci;
 }

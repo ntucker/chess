@@ -235,7 +235,8 @@ export function measureSetup(input: SetupInput): {
       limits: { ...input.limits, maxPlies: 1, minPayoff: -Infinity },
     },
     'full',
-    entering,
+    // Its cost is read from the full searches at the set-up (`setupAt`).
+    () => [{ uci: entering, cost: 0 }],
   );
   return { setup: setups.find(({ line }) => line[0] === entering), requests };
 }
@@ -243,8 +244,11 @@ export function measureSetup(input: SetupInput): {
 function setupsFrom(
   { start, line, side, answers, limits: given }: SetupInput,
   measure: 'full' | 'estimate',
-  /** The punishing side's only candidate at the board (`measureSetup`). */
-  entering?: Uci,
+  /**
+   * The punishing side's candidates at a position, each with what it gives
+   * away, in place of Stockfish's (`candidates`): `measureSetup`'s one move.
+   */
+  candidatesAt?: (node: Node) => readonly Candidate[],
 ): SetupResult {
   const limits = { ...LIMITS, ...given };
   const { requests, ask: log } = requestLog();
@@ -294,13 +298,18 @@ function setupsFrom(
       return rank === 0 || cost < INACCURACY_LOSS || gambit ? [{ uci, cost }] : [];
     });
 
-  /** Past the entering move: Stockfish's best, and the guide's moves it lists. */
-  const bestMoves = (node: Node, analysis: Analysis) => {
-    const guide = answers.guideMoves?.(node) ?? [];
-    return analysis.lines.flatMap(({ uci }, rank) =>
-      uci && (rank === 0 || guide.includes(uci)) ? [{ uci, cost: costOf(analysis, uci) }] : [],
-    );
+  /** Stockfish's candidates at `node`, once it is sketched (`candidates`). */
+  const sketchedCandidates = (node: Node) => {
+    const analysis = sketch(node);
+    return analysis ? candidates(node, analysis) : [];
   };
+
+  /** Past the entering move: the moves the walk tries (`triedMoves`), each with what it gives away. */
+  const bestMoves = (node: Node, analysis: Analysis) =>
+    triedMoves(analysis, answers.guideMoves?.(node) ?? []).map((uci) => ({
+      uci,
+      cost: costOf(analysis, uci),
+    }));
 
   /**
    * The erring side's moves at `node` and their weights, each with a bound on
@@ -462,14 +471,7 @@ function setupsFrom(
     if (visited.has(node.key) || node.line.length > lastPly || resultAt(node)) continue;
     visited.set(node.key, node);
     if (node.pos.turn === side) {
-      const forced = entering !== undefined && node === opening;
-      const analysis = forced ? undefined : sketch(node);
-      // A forced move's cost is read from full searches at the set-up (`setupAt`).
-      const moves = forced
-        ? [{ uci: entering, cost: 0 }]
-        : analysis
-          ? candidates(node, analysis)
-          : [];
+      const moves = candidatesAt ? candidatesAt(node) : sketchedCandidates(node);
       for (const { uci, cost } of moves) {
         const next = legalChild(node, uci, node.reach);
         addMove({ from: node.key, to: next.key, share: 1, guided: false, chosen: true });
@@ -616,6 +618,32 @@ function setupsFrom(
     }
     return pending ? undefined : found.sort((a, b) => b.share - a.share);
   }
+}
+
+/** A move of the punishing side's, with what it gives away beside the best. */
+interface Candidate {
+  readonly uci: Uci;
+  readonly cost: number;
+}
+
+/** The punishing side's moves the payoff walk tries past the entering move: Stockfish's best, and the guide's moves it lists. */
+const triedMoves = (analysis: Analysis, guide: readonly Uci[]): Uci[] =>
+  analysis.lines.flatMap(({ uci }, rank) =>
+    uci && (rank === 0 || guide.includes(uci)) ? [uci] : [],
+  );
+
+/**
+ * A move that punishes the mistake that led to `cue`, of those the payoff
+ * walk tries there (`triedMoves`): the guide's first, else Stockfish's best.
+ * Undefined until `cue` is searched, which the walk does for every mistake
+ * of a set-up it measures.
+ */
+export function punishingReply(answers: Answers, cue: Node): Uci | undefined {
+  const analysis = answers.analysis(cue);
+  if (!analysis) return undefined;
+  const guide = answers.guideMoves?.(cue) ?? [];
+  const tried = triedMoves(analysis, guide);
+  return guide.find((uci) => tried.includes(uci)) ?? tried[0];
 }
 
 /**
