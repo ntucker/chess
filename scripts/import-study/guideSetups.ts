@@ -7,9 +7,9 @@
  * guide come later.
  *
  * Book moves are measured nearest the start first, until the step has asked
- * for `budget` answers (lichess's and Stockfish's together, answers files
- * already hold none of them): a book move started is measured in every band,
- * and the ones left are reported as skipped. The answers are the finder's
+ * for `budget` answers (lichess's and Stockfish's together, counting only
+ * those the answers files lacked): a book move started is measured in every
+ * band, and the ones left are reported as skipped. The answers are the finder's
  * (`bandHosts` in ./finderHost.ts), so a rerun asks only for new ones.
  */
 import { MISTAKE_LOSS } from '@/analysis/quality';
@@ -60,26 +60,9 @@ export async function guideSetups(
       skipped.push(line);
       continue;
     }
-    const measured: (Setup | undefined)[] = [];
-    for (const host of hosts) {
-      const { setup } = await settle(
-        host,
-        (ask) => {
-          const { setup, requests } = measureSetup({
-            start: lesson.start,
-            line,
-            side: lesson.side,
-            answers: host.answers,
-          });
-          requests.forEach(ask);
-          return requests.length ? undefined : { setup };
-        },
-        (_round, missing) => {
-          asked += missing;
-        },
-      );
-      measured.push(setup);
-    }
+    const measured = await inBands(lesson, line, hosts, (missing) => {
+      asked += missing;
+    });
     const entered = walkTo(lesson.start, line)!;
     for (const node of [walkTo(lesson.start, line.slice(0, -1))!, entered]) {
       const analysis = answers.analysis(node);
@@ -89,6 +72,38 @@ export async function guideSetups(
       setups.push(fragment(answers, entered, measured));
   }
   return { setups, bestPlay, skipped, asked };
+}
+
+/**
+ * The set-up `line`'s last move enters in `lesson`, measured on each of
+ * `hosts` (`measureSetup`), none where it is no set-up in that band;
+ * `asking` hears how many answers each round asks for.
+ */
+async function inBands(
+  lesson: Lesson,
+  line: readonly Uci[],
+  hosts: readonly FinderHost[],
+  asking: (missing: number) => void,
+): Promise<(Setup | undefined)[]> {
+  const measured: (Setup | undefined)[] = [];
+  for (const host of hosts) {
+    const { setup } = await settle(
+      host,
+      (ask) => {
+        const result = measureSetup({
+          start: lesson.start,
+          line,
+          side: lesson.side,
+          answers: host.answers,
+        });
+        result.requests.forEach(ask);
+        return result.requests.length ? undefined : { setup: result.setup };
+      },
+      (_round, missing) => asking(missing),
+    );
+    measured.push(setup);
+  }
+  return measured;
 }
 
 /** Each of `lesson`'s book moves, as the line from the start through it, nearest the start first. */

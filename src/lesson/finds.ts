@@ -187,9 +187,9 @@ export interface SetupFragment {
  * `lesson` with each of `setups` on its position and White's best-play
  * scores (`LessonPosition.bestPlay`) at the positions of its tree that
  * `bestPlay` names, which must hold each set-up's and the one before its
- * entering move. Each mistake
- * is written as a find whose line ends at its reply (`writeFinds`), so it
- * plays back as a cue; the opportunity guide's moves past it come later.
+ * entering move. Each mistake is written as a find whose line ends at its
+ * reply (`writeFinds`), so it plays back as a cue; the opportunity guide's
+ * moves past it come later.
  * Values are kept to a thousandth, and a band whose won share rounds to 0
  * keeps a score of 0.
  */
