@@ -128,7 +128,8 @@ describe('getChesscomGames', () => {
       [`${API}/archives`]: { json: { archives: [`${API}/2026/11`] } },
       [`${API}/2026/11`]: { status: 404 },
       [`${API}/2026/11/pgn`]: {
-        text: month(40, 41)
+        // chess.com writes a month's PGN newest first, the reverse of its JSON.
+        text: month(41, 40)
           .json.games.map(({ pgn }) => pgn)
           .join('\n\n'),
       },

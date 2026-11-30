@@ -33,7 +33,8 @@ const PLAYER_FAILURES: Failures = { missing: 'No chess.com player by that name.'
  * A month's games (an address from `chesscomArchives`), each as its PGN,
  * oldest first. chess.com fails the games of a heavy month (thousands of
  * games) with an error while its PGN of them works, so such a failure reads
- * that instead; a request it asks to wait, or that gets no answer, fails as it is.
+ * that instead (newest first, so it is turned round); a request it asks to
+ * wait, or that gets no answer, fails as it is.
  */
 export async function chesscomMonthPgns(month: string): Promise<string[]> {
   try {
@@ -43,7 +44,7 @@ export async function chesscomMonthPgns(month: string): Promise<string[]> {
   } catch (error) {
     if (!answeredWithout(error)) throw error;
     const response = await siteAnswer('chess.com', `${month}/pgn`, MONTH_FAILURES);
-    return (await response.text()).split(/\n\s*\n(?=\[Event )/);
+    return (await response.text()).split(/\n\s*\n(?=\[Event )/).reverse();
   }
 }
 
