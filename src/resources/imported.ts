@@ -113,9 +113,8 @@ export const getChesscomGame = new Endpoint(
         return imported;
       }
     }
-    throw new Error(
-      `${player} has no chess.com game with that link in the ${lost ? 'months chess.com could send' : `last ${SEARCH_MONTHS} months`}.`,
-    );
+    const searched = lost ? 'months chess.com could send' : `last ${SEARCH_MONTHS} months`;
+    throw new Error(`${player} has no chess.com game with that link in the ${searched}.`);
   },
   {
     name: 'getChesscomGame',

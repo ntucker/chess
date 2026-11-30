@@ -4,7 +4,7 @@
  * token, but has no call for one game by its id. A failure says why in one line.
  */
 
-import { answeredWithout, type Failures, siteAnswer } from '@/sites/answer';
+import { answeredWithout, type Failures, siteAnswer, SiteFailure } from '@/sites/answer';
 
 /** chess.com's public API. */
 const API = 'https://api.chess.com/pub';
@@ -42,7 +42,8 @@ export async function chesscomMonthPgns(month: string): Promise<string[]> {
     const { games } = (await response.json()) as { games?: readonly { pgn?: unknown }[] };
     return (games ?? []).flatMap(({ pgn }) => (typeof pgn === 'string' ? [pgn] : []));
   } catch (error) {
-    if (!answeredWithout(error)) throw error;
+    // Anything else, such as JSON that doesn't parse, may still read as PGN.
+    if (error instanceof SiteFailure && !answeredWithout(error)) throw error;
     const response = await siteAnswer('chess.com', `${month}/pgn`, MONTH_FAILURES);
     return (await response.text()).split(/\n\s*\n(?=\[Event )/).reverse();
   }

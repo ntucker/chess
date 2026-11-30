@@ -16,7 +16,9 @@ function answer(status: number, body = '') {
   };
 }
 /** chess.com as the endpoints ask it: each address answered from `routes`, else 404. */
-function serve(routes: Record<string, { status?: number; json?: unknown; text?: string }>) {
+function serve(
+  routes: Record<string, { status?: number; json?: unknown; text?: string; garbled?: boolean }>,
+) {
   asked = [];
   globalThis.fetch = async (url: RequestInfo | URL) => {
     asked.push({ url: String(url) });
@@ -25,7 +27,10 @@ function serve(routes: Record<string, { status?: number; json?: unknown; text?: 
     return {
       ok: status < 400,
       status,
-      json: async () => route?.json,
+      json: async () => {
+        if (route?.garbled) throw new SyntaxError('Unexpected token <');
+        return route?.json;
+      },
       text: async () => route?.text ?? '',
     } as Response;
   };
@@ -213,6 +218,19 @@ describe('getChesscomGame', () => {
     expect((await newController().fetch(getChesscomGame, lookup(20))).players.black).toBe('o20');
     await expect(newController().fetch(getChesscomGame, lookup(5))).rejects.toThrow(
       'erik has no chess.com game with that link in the months chess.com could send.',
+    );
+  });
+
+  it("reads a month as PGN when its JSON doesn't parse, and fails as it is when asked to wait", async () => {
+    serve({
+      [`${API}/archives`]: archives,
+      [`${API}/2026/11`]: { garbled: true },
+      [`${API}/2026/11/pgn`]: { text: month(30).json.games[0].pgn },
+    });
+    expect((await newController().fetch(getChesscomGame, lookup(30))).players.black).toBe('o30');
+    serve({ [`${API}/archives`]: archives, [`${API}/2026/11`]: { status: 429 } });
+    await expect(newController().fetch(getChesscomGame, lookup(30))).rejects.toThrow(
+      'chess.com asked to wait a minute. Try again then.',
     );
   });
 
