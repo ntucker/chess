@@ -311,16 +311,21 @@ describe('Importer', () => {
     await leave(host);
     expect(write).not.toHaveBeenCalled();
     expect((byLabel(host, 'Your chess.com name') as HTMLInputElement).value).toBe('ana');
-    // A name kept once typing stops isn't written again on leaving, over
-    // whatever another tab saves meanwhile.
-    write.mockRestore();
-    type(host, 'zara', 'input');
+    unmount();
+  });
+
+  it('hands the box back to the saved name once typing stops, so leaving writes nothing more', async () => {
+    const { host, unmount } = await render('');
+    type(host, 'zara ', 'input');
     await settle(SETTLE);
     await settle();
     expect(savedChesscom()).toEqual({ username: 'zara' });
-    const again = jest.spyOn(Storage.prototype, 'setItem');
+    // The box shows the saved name, not the draft, so a name another tab saves
+    // later shows there and no draft is left to write over it.
+    expect((byLabel(host, 'Your chess.com name') as HTMLInputElement).value).toBe('zara');
+    const write = jest.spyOn(Storage.prototype, 'setItem');
     await leave(host);
-    expect(again).not.toHaveBeenCalled();
+    expect(write).not.toHaveBeenCalled();
     unmount();
   });
 
