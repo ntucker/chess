@@ -1,12 +1,9 @@
 import { Chess } from 'chessops/chess';
 import { type Game, parsePgn, type PgnNodeData } from 'chessops/pgn';
 
-import { gameLink, type PgnResult, pgnResult, type Players } from '@/game/origin';
-import { type Color, parsePosition, playMove, positionKey, sanToUci } from '@/game/replay';
+import { type BySide, gameLink, type PgnResult, pgnResult, type Players } from '@/game/origin';
+import { parsePosition, playMove, positionKey, sanToUci } from '@/game/replay';
 import type { Uci } from '@/lesson/lesson';
-
-/** Each side's rating, by colour. */
-export type Ratings = Partial<Readonly<Record<Color, number>>>;
 
 /** A game's pace, as both sites sort games by it. */
 export type Speed = 'bullet' | 'blitz' | 'rapid' | 'classical' | 'daily';
@@ -17,7 +14,7 @@ export interface ImportedGame {
   readonly moves: readonly Uci[];
   readonly players: Players;
   /** Each side's rating when the game was played, as the site that wrote it rated them. */
-  readonly ratings: Ratings;
+  readonly ratings: BySide<number>;
   readonly result?: PgnResult;
   /** The opening's name, as the site that wrote the game named it. */
   readonly opening?: string;

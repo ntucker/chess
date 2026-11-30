@@ -1,8 +1,11 @@
 import { type Color, COLORS } from '@/game/replay';
 import { onDomain } from '@/lesson/lesson';
 
-/** Who played each side of a game played elsewhere, by colour, as far as the game says. */
-export type Players = Partial<Readonly<Record<Color, string>>>;
+/** A value for each side of a game played elsewhere, as far as the game says. */
+export type BySide<T> = Partial<Readonly<Record<Color, T>>>;
+
+/** Who played each side. */
+export type Players = BySide<string>;
 
 /**
  * The side the player `name` played, in any case, or White, which a game is

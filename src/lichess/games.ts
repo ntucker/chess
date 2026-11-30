@@ -12,36 +12,43 @@ import { LICHESS } from './oauth';
  * const pgn = await lichessGamePgn('q7ZvsdUF');
  * ```
  */
-export const lichessGamePgn = (id: string) =>
-  lichessPgn(`/game/export/${id}`, NO_GAME, NO_GAME_OR_UNREACHABLE);
+export const lichessGamePgn = (id: string) => lichessPgn(`/game/export/${id}`, GAME_FAILURES);
 
-const NO_GAME = 'No lichess game with that link.';
-/**
- * lichess answers a game it doesn't have with a 404 that a browser can't read
- * (no CORS header), so the request fails as if lichess were out of reach.
- */
-const NO_GAME_OR_UNREACHABLE = 'No lichess game with that link, or lichess could not be reached.';
+const GAME_FAILURES: Failures = {
+  missing: 'No lichess game with that link.',
+  // lichess answers a game it doesn't have with a 404 that a browser can't read
+  // (no CORS header, unlike the player list's), so the request fails as if
+  // lichess were out of reach.
+  unreachable: 'No lichess game with that link, or lichess could not be reached.',
+};
 
 /** The lichess player `name`'s newest `max` games as PGN, newest first. */
 export const lichessPlayerPgn = (name: string, max: number) =>
-  lichessPgn(
-    `/api/games/user/${encodeURIComponent(name)}`,
-    'No lichess player by that name.',
-    UNREACHABLE,
-    { max: String(max) },
-  );
+  lichessPgn(`/api/games/user/${encodeURIComponent(name)}`, PLAYER_FAILURES, {
+    max: String(max),
+  });
 
-const UNREACHABLE = 'lichess could not be reached.';
+const PLAYER_FAILURES: Failures = {
+  missing: 'No lichess player by that name.',
+  unreachable: 'lichess could not be reached.',
+};
+
+/**
+ * What a failed request says: `missing` when lichess answers 404, and
+ * `unreachable` when the request gets no answer it can read.
+ */
+interface Failures {
+  readonly missing: string;
+  readonly unreachable: string;
+}
 
 /**
  * lichess's PGN at `path`, with the opening's name and none of the clocks or
- * evaluations the review doesn't read; `missing` says why when lichess answers
- * 404, and `unreachable` when the request gets no answer it can read.
+ * evaluations the review doesn't read.
  */
 async function lichessPgn(
   path: string,
-  missing: string,
-  unreachable: string,
+  { missing, unreachable }: Failures,
   params: Record<string, string> = {},
 ) {
   const query = new URLSearchParams({

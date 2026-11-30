@@ -441,7 +441,7 @@ const styles = StyleSheet.create({
   names: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   dot: { width: 8, height: 8, borderRadius: 4, borderWidth: 1.5 },
   players: { flexShrink: 1, fontWeight: '600' },
-  rating: { fontFamily: fonts.mono, fontWeight: '400' },
+  rating: { fontFamily: fonts.mono, fontWeight: '400', fontVariant: ['tabular-nums'] },
   end: { alignItems: 'flex-end', gap: 3 },
   listHead: {
     flexDirection: 'row',
