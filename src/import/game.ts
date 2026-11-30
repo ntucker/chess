@@ -1,7 +1,7 @@
 import { Chess } from 'chessops/chess';
-import { parsePgn } from 'chessops/pgn';
+import { type Game, parsePgn, type PgnNodeData } from 'chessops/pgn';
 
-import { gameLink, type PgnResult, pgnResult, type Players } from '@/game/origin';
+import { type BySide, gameLink, type PgnResult, pgnResult, type Players } from '@/game/origin';
 import { parsePosition, playMove, positionKey, sanToUci } from '@/game/replay';
 import type { Uci } from '@/lesson/lesson';
 
@@ -13,6 +13,8 @@ export interface ImportedGame {
   /** The main line's moves from the start (UCI, castling as the app records it), up to the first illegal one. */
   readonly moves: readonly Uci[];
   readonly players: Players;
+  /** Each side's rating when the game was played, as the site that wrote it rated them. */
+  readonly ratings: BySide<number>;
   readonly result?: PgnResult;
   /** The opening's name, as the site that wrote the game named it. */
   readonly opening?: string;
@@ -26,13 +28,27 @@ export interface ImportedGame {
 }
 
 /**
- * The first game in `pgn`, or none when it holds no game with moves. A
- * variant or a game from a set-up position comes back with no moves, marked
- * not `standard`.
+ * The first game in `pgn` (`gamesFromPgn`), or none when it holds none. Games
+ * after it aren't replayed, so a long export pasted whole reads quickly.
  */
 export function gameFromPgn(pgn: string): ImportedGame | undefined {
-  const [game] = parsePgn(pgn);
-  if (!game) return undefined;
+  for (const game of parsePgn(pgn)) {
+    const imported = importedGame(game);
+    if (imported) return imported;
+  }
+  return undefined;
+}
+
+/**
+ * Every game in `pgn`, as a site's export of a player's games writes them,
+ * leaving out standard games with no moves. A variant or a game from a set-up
+ * position comes back with no moves, marked not `standard`.
+ */
+export const gamesFromPgn = (pgn: string): ImportedGame[] =>
+  parsePgn(pgn).flatMap((game) => importedGame(game) ?? []);
+
+/** One game a PGN holds, unless it is standard chess with no moves. */
+function importedGame(game: Game<PgnNodeData>): ImportedGame | undefined {
   const tag = (name: string) => {
     const value = game.headers.get(name)?.trim();
     return value && value !== '?' && value !== '-' ? value : undefined;
@@ -45,6 +61,7 @@ export function gameFromPgn(pgn: string): ImportedGame | undefined {
   return {
     moves,
     players: { white: tag('White'), black: tag('Black') },
+    ratings: { white: ratingOf(tag('WhiteElo')), black: ratingOf(tag('BlackElo')) },
     result: pgnResult(tag('Result')),
     opening: tag('Opening') ?? openingFromUrl(tag('ECOUrl')),
     speed: speedOf(tag('TimeControl')),
@@ -101,6 +118,11 @@ export function speedOf(control?: string): Speed | undefined {
   if (moves && Number(base) / Number(moves) >= DAY_SECONDS) return 'daily';
   const total = Number(base) + 40 * Number(increment);
   return total < 180 ? 'bullet' : total < 480 ? 'blitz' : total < 1500 ? 'rapid' : 'classical';
+}
+
+/** A rating tag (`1850`) as a number, when it is one. */
+function ratingOf(tag?: string) {
+  return tag && /^[1-9]\d{0,3}$/.test(tag) ? Number(tag) : undefined;
 }
 
 /** A PGN date (`2017.12.02`) as `2017-12-02`, when it names a whole day. */
