@@ -172,19 +172,21 @@ export interface LessonPosition<I = Idea> {
 }
 
 /**
- * How a set-up's lines end, one value per entry of
- * `Lesson.popularity.ratingBands` in each field (`SetupEnds` in
- * src/opportunity/setups.ts, whose `payoffAt` turns them into a payoff from
- * any board).
+ * How a set-up's lines end, for the side that set it up: the share that
+ * reach a concrete advantage or the game's end (`won`), their mean score
+ * (`score`, 0 where none do), and on the other lines, the mean of what that
+ * side's own moves after the set-up give away beside the best (`cost`). The
+ * other lines' share is `1 - won`. `setupPayoff` (src/opportunity/setups.ts)
+ * turns one band's into a payoff from any board.
  */
-export interface SetupMeasure {
-  /** The share of the lines that reach a concrete advantage or the game's end. */
-  readonly won: readonly number[];
-  /** Their mean score for the side that set it up; 0 where none do. */
-  readonly score: readonly number[];
-  /** On the other lines, the mean of what that side's own moves give away beside the best. */
-  readonly cost: readonly number[];
+export interface SetupEnds<T = number> {
+  readonly won: T;
+  readonly score: T;
+  readonly cost: T;
 }
+
+/** A set-up's ends as a lesson stores them: one value per entry of `Lesson.popularity.ratingBands` in each field. */
+export type SetupMeasure = SetupEnds<readonly number[]>;
 
 export interface LessonMove<I = Idea> {
   readonly uci: Uci;

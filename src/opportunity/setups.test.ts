@@ -5,7 +5,7 @@ import { sanToUci } from '@/game/replay';
 
 import { MIN_GAMES } from './limits';
 import { at, evaluation, type Lines, search, START } from './opportunity.fixture';
-import { estimateSetups, findSetups, payoffAt, type SetupResult, trappedAt } from './setups';
+import { estimateSetups, findSetups, setupPayoff, type SetupResult, setupTrapped } from './setups';
 import { type Answers, type MoveCounts, repliesFrom, type Request, type Spot } from './walk';
 
 const counts = new Map<string, MoveCounts>();
@@ -68,18 +68,18 @@ function settle(walk: (answers: Answers) => SetupResult): SetupResult {
   return result;
 }
 
-describe('payoffAt and trappedAt', () => {
+describe('setupPayoff and setupTrapped', () => {
   const ends = { won: 0.4, score: 0.9, cost: 0.02 };
 
   it('pays a gambit back before it counts: open lines at the set-up less our later costs, over the before score', () => {
-    expect(payoffAt(ends, { setup: 0.35, before: 0.5, board: 0.5 })).toBeCloseTo(0.058);
-    expect(trappedAt(ends, 0.5)).toBe(0.4);
+    expect(setupPayoff(ends, { setup: 0.35, before: 0.5, board: 0.5 })).toBeCloseTo(0.058);
+    expect(setupTrapped(ends, 0.5)).toBe(0.4);
   });
 
   it('counts from the board where it stands higher than before the entering move', () => {
-    expect(payoffAt(ends, { setup: 0.35, before: 0.5, board: 0.55 })).toBeCloseTo(0.008);
+    expect(setupPayoff(ends, { setup: 0.35, before: 0.5, board: 0.55 })).toBeCloseTo(0.008);
     // Concrete lines that don't clear the baseline trap nothing.
-    expect(trappedAt(ends, 0.95)).toBe(0);
+    expect(setupTrapped(ends, 0.95)).toBe(0);
   });
 });
 

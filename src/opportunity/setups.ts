@@ -24,7 +24,7 @@ import {
   sketchOnly,
 } from '@/evaluation/evaluation';
 import type { Color } from '@/game/replay';
-import type { PositionKey, Uci } from '@/lesson/lesson';
+import type { PositionKey, SetupEnds, Uci } from '@/lesson/lesson';
 import { LikeliestFirst } from '@/lesson/likeliestFirst';
 import { materialGivenUp } from '@/review/exchange';
 
@@ -70,24 +70,11 @@ export interface Setup {
   readonly entering: number;
   /**
    * How its lines end, from which `payoff` and `trapped` follow for any
-   * board (`payoffAt`, `trappedAt`): what the importer stores per band
+   * board (`setupPayoff`, `setupTrapped`): what the importer stores per band
    * (`SetupMeasure` in src/lesson/lesson.ts). Only `findSetups` plays the
    * lines out; an estimate has none.
    */
   readonly ends?: SetupEnds;
-}
-
-/**
- * How a set-up's lines end in one rating band, for the side that set it up:
- * the share that reach a concrete advantage or the game's end (`won`), their
- * mean score (`score`, 0 where none do), and on the other lines, the mean of
- * what that side's own moves after the set-up give away beside the best
- * (`cost`). The other lines' share is `1 - won`.
- */
-export interface SetupEnds {
-  readonly won: number;
-  readonly score: number;
-  readonly cost: number;
 }
 
 /**
@@ -110,8 +97,10 @@ export interface SetupScores {
  * 0.4 at 0.9 with cost 0.02, from a set-up at 0.35 and a board and before at
  * 0.5, pays 0.4 × 0.9 + 0.6 × (0.35 − 0.02) − 0.5 = 0.058.
  */
-export const payoffAt = ({ won, score, cost }: SetupEnds, { setup, before, board }: SetupScores) =>
-  won * score + (1 - won) * (setup - cost) - Math.max(board, before);
+export const setupPayoff = (
+  { won, score, cost }: SetupEnds,
+  { setup, before, board }: SetupScores,
+) => won * score + (1 - won) * (setup - cost) - Math.max(board, before);
 
 /**
  * A set-up's trapped share over `base` (the payoff's baseline): its concrete
@@ -119,7 +108,7 @@ export const payoffAt = ({ won, score, cost }: SetupEnds, { setup, before, board
  * concrete line scores above `base`, as an obvious win does over any baseline
  * short of one.
  */
-export const trappedAt = ({ won, score }: SetupEnds, base: number) => (score > base ? won : 0);
+export const setupTrapped = ({ won, score }: SetupEnds, base: number) => (score > base ? won : 0);
 
 export interface SetupInput {
   readonly start: string;
@@ -491,8 +480,8 @@ function setupsFrom(
     const scores = { setup: scoreOf(setupAnalysis), before: scoreOf(beforeAnalysis), board };
     return setupOf(way, mistakes, {
       before: scores.before,
-      payoff: payoffAt(ends, scores),
-      trapped: trappedAt(ends, Math.max(board, scores.before)),
+      payoff: setupPayoff(ends, scores),
+      trapped: setupTrapped(ends, Math.max(board, scores.before)),
       ends,
     });
   }

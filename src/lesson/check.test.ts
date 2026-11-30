@@ -689,8 +689,11 @@ describe('checkLesson', () => {
       expect(setUp(good)).toEqual([]);
       const setupAt = `positions["${d4}"].setup`;
       expect(setUp({ ...good, won: [0.3], score: [0.9, 0], cost: [0.02, 1.2] })).toEqual([
-        { path: `${setupAt}.won`, message: 'needs one value from 0 to 1 per rating band' },
-        { path: `${setupAt}.cost`, message: 'needs one value from 0 to 1 per rating band' },
+        { path: `${setupAt}.won`, message: 'needs one expected score from 0 to 1 per rating band' },
+        {
+          path: `${setupAt}.cost`,
+          message: 'needs one expected score from 0 to 1 per rating band',
+        },
       ]);
       expect(setUp({ ...good, won: [0, 0.25] }).map(({ path }) => path)).toEqual([
         `${setupAt}.score[0]`,
