@@ -24,7 +24,7 @@ import {
   sketchOnly,
 } from '@/evaluation/evaluation';
 import type { Color } from '@/game/replay';
-import type { PositionKey, Uci } from '@/lesson/lesson';
+import type { PositionKey, SetupEnds, Uci } from '@/lesson/lesson';
 import { LikeliestFirst } from '@/lesson/likeliestFirst';
 import { materialGivenUp } from '@/review/exchange';
 
@@ -68,7 +68,49 @@ export interface Setup {
   /** The best-play score before the entering move, and what the entering move gives away beside the best. */
   readonly before: number;
   readonly entering: number;
+  /**
+   * How its lines end, from which `payoff` and `trapped` follow for any
+   * board (`setupPayoff`, `setupTrapped`): what the importer stores per band
+   * (`SetupMeasure` in src/lesson/lesson.ts). Only `findSetups` plays the
+   * lines out; an estimate has none.
+   */
+  readonly ends?: SetupEnds;
 }
+
+/**
+ * The best-play scores a set-up's payoff counts from, for the side that set it
+ * up (a stored `LessonPosition.bestPlay` is White's: `1 - bestPlay` for
+ * Black): at the set-up (`setup`), before the entering move (`before`), and at
+ * the board the list runs from (`board`).
+ */
+export interface SetupScores {
+  readonly setup: number;
+  readonly before: number;
+  readonly board: number;
+}
+
+/**
+ * A set-up's payoff from `scores.board` (the Definition in
+ * docs/plans/opportunities.md): the expected score where its lines end, a
+ * line that turns concrete at its score and any other at the set-up's
+ * best-play score less what our own moves gave away on it, over the higher
+ * of the board's and the before position's best-play score. Example: won
+ * 0.4 at 0.9 with cost 0.02, from a set-up at 0.35 and a board and before at
+ * 0.5, pays 0.4 × 0.9 + 0.6 × (0.35 − 0.02) − 0.5 = 0.058.
+ */
+export const setupPayoff = (
+  { won, score, cost }: SetupEnds,
+  { setup, before, board }: SetupScores,
+) => won * score + (1 - won) * (setup - cost) - Math.max(board, before);
+
+/**
+ * A set-up's trapped share over `base` (the payoff's baseline): its concrete
+ * lines' share, counted whole when their mean score clears it. The share
+ * holds every line that reaches the game's end too, a draw or a loss among
+ * them, so where those mix with wins it can overstate trapped (and
+ * understate gain); their product is still the payoff.
+ */
+export const setupTrapped = ({ won, score }: SetupEnds, base: number) => (score > base ? won : 0);
 
 export interface SetupInput {
   readonly start: string;
@@ -90,20 +132,25 @@ export interface SetupResult {
 
 /**
  * How the lines below a position end, under the punishing side's best
- * candidates: the summed share × score of lines that reach a concrete
- * advantage (`concrete`), the share of lines that don't, and those lines'
- * summed share × what the punishing side's own moves gave away on them. Each
- * concrete line's share and score is kept too (`wins`, whose summed product
- * `concrete` keeps, since lines are compared far more often than counted),
- * for how many end above a baseline. It doesn't depend on the board, so
- * set-ups share it.
+ * candidates: the share of lines that reach a concrete advantage
+ * (`concreteShare`) and their summed share × score (`concrete`), the share of
+ * lines that don't, and those lines' summed share × what the punishing side's
+ * own moves gave away on them. It doesn't depend on the board, so set-ups
+ * share it.
  */
 interface Outcome {
   readonly concrete: number;
+  readonly concreteShare: number;
   readonly open: number;
   readonly cost: number;
-  readonly wins: readonly (readonly [share: number, score: number])[];
 }
+
+/** `o`, the outcome from a set-up, as the means its payoff reads (`SetupEnds`). */
+const endsOf = (o: Outcome): SetupEnds => ({
+  won: o.concreteShare,
+  score: o.concreteShare ? o.concrete / o.concreteShare : 0,
+  cost: o.open ? o.cost / o.open : 0,
+});
 
 /** The outcome's expected score where an unconverted line counts at `base` less its costs. */
 const valueAt = (o: Outcome, base: number) => o.concrete + o.open * base - o.cost;
@@ -112,18 +159,18 @@ const scaled = (o: Outcome, by: number, cost = 0): Outcome => ({
   concrete: o.concrete * by,
   open: o.open * by,
   cost: (o.cost + o.open * cost) * by,
-  wins: by === 1 ? o.wins : o.wins.map(([share, score]) => [share * by, score] as const),
+  concreteShare: o.concreteShare * by,
 });
 
 const sum = (outcomes: readonly Outcome[]): Outcome => ({
   concrete: outcomes.reduce((total, o) => total + o.concrete, 0),
   open: outcomes.reduce((total, o) => total + o.open, 0),
   cost: outcomes.reduce((total, o) => total + o.cost, 0),
-  wins: outcomes.flatMap((o) => o.wins),
+  concreteShare: outcomes.reduce((total, o) => total + o.concreteShare, 0),
 });
 
-const won = (score: number): Outcome => ({ concrete: score, open: 0, cost: 0, wins: [[1, score]] });
-const OPEN: Outcome = { concrete: 0, open: 1, cost: 0, wins: [] };
+const won = (score: number): Outcome => ({ concrete: score, concreteShare: 1, open: 0, cost: 0 });
+const OPEN: Outcome = { concrete: 0, concreteShare: 0, open: 1, cost: 0 };
 
 /** A punishing move into a set-up: the position it's played from, and what it gives away beside the best. */
 interface Way {
@@ -428,18 +475,17 @@ function setupsFrom(
       reach(w.from.key, false) > reach(most.from.key, false) ? w : most,
     );
     if (measure === 'estimate') return estimatedSetup(way, mistakes);
-    const beforeAnalysis = full(way.from);
+    const [beforeAnalysis, setupAnalysis] = [full(way.from), full(node)];
     const after = theirs(node, limits.setupMoves, 1, gamesAt.get(node.key));
-    if (!beforeAnalysis || !after || board === undefined) return undefined;
-    const before = scoreOf(beforeAnalysis);
-    const base = Math.max(board, before);
-    const outcome = scaled(after, 1, way.cost);
-    const payoff = valueAt(outcome, before) - base;
-    const trapped = outcome.wins.reduce(
-      (total, [share, score]) => total + (score > base ? share : 0),
-      0,
-    );
-    return setupOf(way, mistakes, { before, payoff, trapped });
+    if (!beforeAnalysis || !setupAnalysis || !after || board === undefined) return undefined;
+    const ends = endsOf(after);
+    const scores = { setup: scoreOf(setupAnalysis), before: scoreOf(beforeAnalysis), board };
+    return setupOf(way, mistakes, {
+      before: scores.before,
+      payoff: setupPayoff(ends, scores),
+      trapped: setupTrapped(ends, Math.max(board, scores.before)),
+      ends,
+    });
   }
 
   /**
@@ -462,7 +508,7 @@ function setupsFrom(
   function setupOf(
     way: Way,
     mistakes: readonly SetupMistake[],
-    { before, payoff, trapped }: Pick<Setup, 'before' | 'payoff' | 'trapped'>,
+    { before, payoff, trapped, ends }: Pick<Setup, 'before' | 'payoff' | 'trapped' | 'ends'>,
   ): Setup | undefined {
     if (!trapped || payoff <= limits.minPayoff) return undefined;
     const setUp = reach(way.from.key, false);
@@ -476,6 +522,7 @@ function setupsFrom(
       score: setUp * payoff,
       before,
       entering: way.cost,
+      ...(ends && { ends }),
     };
   }
 

@@ -5,7 +5,7 @@ import { sanToUci } from '@/game/replay';
 
 import { MIN_GAMES } from './limits';
 import { at, evaluation, type Lines, search, START } from './opportunity.fixture';
-import { estimateSetups, findSetups, type SetupResult } from './setups';
+import { estimateSetups, findSetups, setupPayoff, type SetupResult, setupTrapped } from './setups';
 import { type Answers, type MoveCounts, repliesFrom, type Request, type Spot } from './walk';
 
 const counts = new Map<string, MoveCounts>();
@@ -68,6 +68,21 @@ function settle(walk: (answers: Answers) => SetupResult): SetupResult {
   return result;
 }
 
+describe('setupPayoff and setupTrapped', () => {
+  const ends = { won: 0.4, score: 0.9, cost: 0.02 };
+
+  it('pays a gambit back before it counts: open lines at the set-up less our later costs, over the before score', () => {
+    expect(setupPayoff(ends, { setup: 0.35, before: 0.5, board: 0.5 })).toBeCloseTo(0.058);
+    expect(setupTrapped(ends, 0.5)).toBe(0.4);
+  });
+
+  it('counts from the board where it stands higher than before the entering move', () => {
+    expect(setupPayoff(ends, { setup: 0.35, before: 0.5, board: 0.55 })).toBeCloseTo(0.008);
+    // Concrete lines that don't clear the baseline trap nothing.
+    expect(setupTrapped(ends, 0.95)).toBe(0);
+  });
+});
+
 describe('findSetups', () => {
   it('scores a set-up by reach × payoff, from the higher of the board and the move before', () => {
     const { setups, board, requests } = run(known);
@@ -79,8 +94,9 @@ describe('findSetups', () => {
     expect(setup.mistakes).toEqual([
       { uci: at(`${OPENING} d3 Bc5 Bg5`).line.at(-1), share: 0.3, cost: 0.55 },
     ]);
-    // 30% of lines mate (1), 70% stay open at the 45% before 5...Bc5, over that 45%.
+    // 30% of lines mate (1), 70% stay open at the set-up's 45%, over the 45% before 5...Bc5.
     expect(setup.reach).toBeCloseTo(0.6);
+    expect(setup.ends).toEqual({ won: 0.3, score: 1, cost: 0 });
     expect(setup.payoff).toBeCloseTo(0.3 + 0.7 * 0.45 - 0.45);
     expect(setup.trapped).toBeCloseTo(0.3);
     expect(setup.trapped * setup.gain).toBeCloseTo(setup.payoff);

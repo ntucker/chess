@@ -665,6 +665,57 @@ describe('checkLesson', () => {
       ]);
     });
 
+    it("holds a set-up to its scores per band, its own and the entering position's best play, and a marked reply", () => {
+      const POPULARITY = { ratingBands: [1000, 1200], speeds: ['blitz'], date: '2026-11-18' };
+      const mark = { uci: 'g7g5', mistake: { verdict: 'whiteWinning' as const } };
+      const [c6, d4] = [positionKey(afterC6), positionKey(afterD4)];
+      /** The 2.d4 lesson with `setup` on the position after 2.d4, and best-play scores where given. */
+      const setUp = (
+        setup: Lesson['positions'][string]['setup'],
+        scores: { c6?: number; d4?: number } = { c6: 0.5, d4: 0.45 },
+        move: Move = mark,
+      ) => {
+        const lesson: Lesson = marking(move, { popularity: POPULARITY });
+        return checkLesson({
+          ...lesson,
+          positions: {
+            ...lesson.positions,
+            [c6]: { ...lesson.positions[c6], bestPlay: scores.c6 },
+            [d4]: { ...lesson.positions[d4], bestPlay: scores.d4, setup },
+          },
+        });
+      };
+      const good = { won: [0.3, 0.25], score: [0.9, 0.9], cost: [0.02, 0] };
+      expect(setUp(good)).toEqual([]);
+      const setupAt = `positions["${d4}"].setup`;
+      expect(setUp({ ...good, won: [0.3], score: [0.9, 0], cost: [0.02, 1.2] })).toEqual([
+        { path: `${setupAt}.won`, message: 'needs one expected score from 0 to 1 per rating band' },
+        {
+          path: `${setupAt}.cost`,
+          message: 'needs one expected score from 0 to 1 per rating band',
+        },
+      ]);
+      expect(setUp({ ...good, won: [0, 0.25] }).map(({ path }) => path)).toEqual([
+        `${setupAt}.score[0]`,
+      ]);
+      expect(setUp(good, { c6: 0.5, d4: 1.5 }).map(({ path }) => path)).toEqual([
+        `positions["${d4}"].bestPlay`,
+      ]);
+      // A stored null is no score, here or as the entering position's.
+      expect(
+        setUp(good, { c6: null as unknown as number, d4: 0.45 }).map(({ path }) => path),
+      ).toEqual([`positions["${c6}"].bestPlay`, `positions["${d4}"].setup`]);
+      expect(setUp(good, { c6: 0.5 }).map(({ message }) => message)).toEqual([
+        'needs the best-play score here',
+      ]);
+      expect(setUp(good, { d4: 0.45 }).map(({ message }) => message)).toEqual([
+        'needs the best-play score on a position whose move enters it',
+      ]);
+      expect(setUp(good, undefined, { uci: 'g7g5' }).map(({ message }) => message)).toEqual([
+        'needs a marked mistake among its moves',
+      ]);
+    });
+
     it("takes a study's trap at any cost Stockfish measures, but no find under a mistake", () => {
       const costProblems = (mistake: Mistake) =>
         checkLesson(marking({ uci: 'g7g5', mistake })).filter(({ path }) => path.endsWith('.cost'));

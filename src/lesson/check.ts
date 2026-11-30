@@ -142,6 +142,17 @@ export function checkLesson(lesson: Lesson): LessonProblem[] {
     );
     if (learner && needsBookMove(entry.moves)) unbooked.add(key);
   }
+  // A set-up's payoff counts from the best-play score before its entering move too.
+  const afterBestPlay = new Set(
+    [...children].flatMap(([from, to]) => (isScore(lesson.positions[from].bestPlay) ? to : [])),
+  );
+  for (const [key, entry] of Object.entries(lesson.positions)) {
+    if (entry.setup && !afterBestPlay.has(key))
+      report(
+        `positions[${JSON.stringify(key)}].setup`,
+        'needs the best-play score on a position whose move enters it',
+      );
+  }
   const reached = reachable(startKey, children);
   for (const key of children.keys()) {
     if (!reached.has(key))
@@ -191,7 +202,8 @@ function checkPosition(
   if (!(entry.variation in lesson.variations)) {
     report(`${at}.variation`, `${entry.variation} is not in variations`);
   }
-  checkGames(lesson, entry.games, `${at}.games`, report);
+  checkPerBand(lesson, entry.games, COUNT, `${at}.games`, report);
+  checkScores(lesson, entry, at, report);
   checkNotes(lesson, entry.notes, pos, `${at}.notes`, report);
   const learner = pos.turn === lesson.side;
   const next: { key: string; book: boolean }[] = [];
@@ -318,7 +330,7 @@ function checkMove(
   if (move.book && pos.turn !== lesson.side)
     report(`${path}.book`, `only ${lesson.side}'s moves are book moves`);
   if (move.found && !move.book) report(`${path}.found`, 'only book moves come from an opportunity');
-  checkGames(lesson, games, `${path}.games`, report);
+  checkPerBand(lesson, games, COUNT, `${path}.games`, report);
   const riskProblem = risk === undefined ? undefined : notOneOf(RISKS, risk);
   if (riskProblem) report(`${path}.risk`, riskProblem);
   try {
@@ -331,19 +343,54 @@ function checkMove(
 }
 
 const isCount = (n: number) => Number.isInteger(n) && n >= 0;
+/** Whether `n` is an expected score: a number from 0 to 1. */
+const isScore = (n: unknown) => typeof n === 'number' && n >= 0 && n <= 1;
 
-/** Checks game counts (a move's or a position's): one whole count per rating band. */
-function checkGames(
+/**
+ * Checks values stored per rating band: one per entry of
+ * `Lesson.popularity.ratingBands`, each passing `valid` (`what` says what
+ * one must be).
+ */
+function checkPerBand(
   lesson: Lesson,
-  games: readonly number[] | undefined,
+  values: readonly number[] | undefined,
+  [valid, what]: readonly [(n: number) => boolean, string],
   path: string,
   report: Report,
 ) {
-  if (!games) return;
+  if (!values) return;
   const bands = lesson.popularity?.ratingBands;
   if (!bands) report(path, 'needs popularity in the lesson');
-  else if (games.length !== bands.length || !games.every(isCount))
-    report(path, 'needs one whole count per rating band');
+  else if (values.length !== bands.length || !values.every(valid))
+    report(path, `needs ${what} per rating band`);
+}
+
+const COUNT = [isCount, 'one whole count'] as const;
+const SCORE = [isScore, 'one expected score from 0 to 1'] as const;
+
+/**
+ * Checks a position's best-play score and set-up measure: scores in range,
+ * one per rating band, a set-up's own best-play score (its payoff counts
+ * from it) and a marked reply there (the mistake that makes it one).
+ */
+function checkScores(
+  lesson: Lesson,
+  { bestPlay, setup, moves }: LessonPosition,
+  at: string,
+  report: Report,
+) {
+  if (bestPlay !== undefined && !isScore(bestPlay))
+    report(`${at}.bestPlay`, 'must be an expected score from 0 to 1');
+  if (!setup) return;
+  for (const field of ['won', 'score', 'cost'] as const)
+    checkPerBand(lesson, setup[field], SCORE, `${at}.setup.${field}`, report);
+  setup.won.forEach((won, i) => {
+    if (won === 0 && setup.score[i] !== 0)
+      report(`${at}.setup.score[${i}]`, 'must be 0 where no line is won');
+  });
+  if (bestPlay === undefined) report(`${at}.setup`, 'needs the best-play score here');
+  if (!moves.some((move) => move.mistake))
+    report(`${at}.setup`, 'needs a marked mistake among its moves');
 }
 
 /**
@@ -367,9 +414,7 @@ function checkMistake(
       : [0, 'from 0 to 1'];
   if (cost !== undefined && !(cost >= floor && cost <= 1))
     report(`${path}.cost`, `must be ${range}`);
-  const bands = lesson.popularity?.ratingBands;
-  if (gain && (gain.length !== bands?.length || !gain.every((n) => n >= 0 && n <= 1)))
-    report(`${path}.gain`, 'needs one expected score from 0 to 1 per rating band');
+  checkPerBand(lesson, gain, SCORE, `${path}.gain`, report);
   if (name !== undefined && !name.trim()) report(`${path}.name`, 'is empty');
   const key = positionKey(pos);
   if (line) {
