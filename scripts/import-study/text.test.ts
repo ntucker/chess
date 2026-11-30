@@ -3,6 +3,7 @@ import { describe, expect, it } from '@jest/globals';
 import { parsePosition, sanToUci } from '@/game/replay';
 
 import {
+  claimsResults,
   letterCastling,
   moveInWords,
   namedMoves,
@@ -122,6 +123,7 @@ describe('withoutWinRates', () => {
       '',
     );
     expect(withoutWinRates('Overall 65% Winrate for Black, 64% if White takes on c6.')).toBe('');
+    expect(withoutWinRates('Play d4. (40%w,40%=,20%b).')).toBe('Play d4.');
   });
 
   it('drops dots left after a dropped sentence unless a move follows them', () => {
@@ -149,6 +151,16 @@ describe('mentionsWinRate', () => {
     expect(mentionsWinRate('The most successful move!')).toBe(true);
     expect(mentionsWinRate('Black wins a pawn.')).toBe(false);
     expect(mentionsWinRate('White was successful in rerouting the knight.')).toBe(false);
+  });
+});
+
+describe('claimsResults', () => {
+  it('finds how often a side wins, in words', () => {
+    expect(claimsResults("Most of the games I've won in this line came from Ba6.")).toBe(true);
+    expect(claimsResults('This usually is enough for black to win practically.')).toBe(true);
+    expect(claimsResults("White usually doesn't win with any other move.")).toBe(true);
+    expect(claimsResults('White wins the majority of games in the OB.')).toBe(true);
+    expect(claimsResults('White usually can win at least an additional pawn.')).toBe(false);
   });
 });
 

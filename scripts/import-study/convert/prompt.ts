@@ -174,3 +174,12 @@ A TRAP THAT STARTS LATER
 Each comment here also has "trapStart": "moves", the moves after the commented move up to the first move of the trap the comment warns about (the last of "moves"), and "fen", the position before that first move. The lesson recommends the commented move, so the comment's warning is about the trap's first move, not about the commented move: never call the commented move a mistake, and never start a trap with it. Write the comment's notes following every rule above, and also:
 - One note about "before" warns about the trap's first move: say which later move to avoid and why, in the comment's terms. Draw a line idea from fenBefore that plays the commented move and "moves" without their last move, and stops there: the lesson picks the move to play instead. Recommend no move there in the text either.
 - One note about "trap" is shown in "fen", before the trap's first move, and its ideas are checked there: a trap idea that starts with that move and follows the comment's own moves, with the verdict the comment gives for the final position. Use "losesMaterial" only when the side that erred ends the trap with at least two points less material than it has in "fen": count only what changes hands during the trap's moves, and use an evaluation verdict otherwise.`;
+
+/**
+ * Added to `PROMPT` for comments that say how often a side wins, in words
+ * (`claimsResults`). Changing it re-asks only those comments.
+ */
+export const RESULTS = `
+
+COMMENTS THAT CLAIM RESULTS
+These comments say how often a side wins with a move or plan ("Most of the games I've won in this line came from Ba6", "Black usually wins in practice"). Nobody can check those games, so a note never repeats such a claim: not as fact, not as the author's results, and not as yours ("is how White usually wins", "decided most of the author's wins"). Follow every rule above, and say what the move or plan does on the board instead (which piece or weakness it hits), or leave the claim out.`;

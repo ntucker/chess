@@ -161,6 +161,23 @@ const WIN_RATE_MENTION = new RegExp(
  */
 export const mentionsWinRate = (text: string) => WIN_RATE_MENTION.test(text);
 
+// A "usually … win" counts only when it wins no thing ("usually wins", not "usually can win a pawn").
+const RESULTS_CLAIM = new RegExp(
+  [
+    String.raw`\busually\b[^.!?]{0,40}\bwins?\b(?!\s+(?:at\s+least\s+)?(?:an?|the|some|material|back)\b)`,
+    String.raw`\bgames\s+(?:I|we)(?:'ve|\s+have)\s+won\b`,
+    String.raw`\bwins?\s+(?:the\s+)?majority\b`,
+    String.raw`\bwins?\s+practically\b`,
+  ].join('|'),
+  'i',
+);
+
+/**
+ * Whether `text` says how often a side wins, in words ("Most of the games I've won came from Ba6",
+ * "Black usually wins in practice"), which a note must not repeat (`RESULTS` in convert/prompt.ts).
+ */
+export const claimsResults = (text: string) => RESULTS_CLAIM.test(text);
+
 /**
  * A sentence that quotes a win rate. Studies give these without saying which games or ratings they
  * count, so a note must not repeat them as fact.
@@ -173,6 +190,7 @@ const WIN_RATE = new RegExp(
     // "scores" it also names ordinary numbers ("scores better with a 2 percent space edge").
     String.raw`\d\s+(?:percent\s+)?${WIN_RATE_WORD}\b`,
     String.raw`^\d+(?:\.\d+)?\s?%\W*$`, // a bare "49%."
+    String.raw`\d\s?%\s?[wb]\b`, // "(40%w,40%=,20%b)."
   ].join('|'),
   'i',
 );
