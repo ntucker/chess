@@ -192,8 +192,9 @@ export interface UciEngine {
    * the final one, once it has visited the connected engine's budget of
    * positions (`attach`). The engine works on one position at a time: the
    * newest one asked for. When a newer one is asked for, or nobody watches
-   * the running one any more, the running search stops; a position still
-   * watched starts again later from the beginning. Each search starts fresh
+   * the running one any more, the running search stops (or, on an engine
+   * that can't answer mid-search, finishes first: `EngineTraits`); a position
+   * still watched starts again later from the beginning. Each search starts fresh
    * (`ucinewgame`) and is limited only by nodes, so it finishes the same
    * depths with the same lines every time: one that started again repeats
    * what it found before, and `watcher` hears only about depths deeper than
@@ -327,7 +328,8 @@ export function createUciEngine(
   /**
    * Drops the positions nobody watches any more (or fails them all while no
    * engine can start), then starts the newest position's search, or stops the
-   * running one if it isn't that (its `bestmove` then starts the next).
+   * running one if it isn't that and the engine answers mid-search (its
+   * `bestmove` then starts the next).
    */
   function decide() {
     // `unavailable` disconnected the engine, so there's no search to stop or start.

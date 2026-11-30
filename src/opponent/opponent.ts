@@ -71,8 +71,8 @@ export const OPPONENT_PRESETS: readonly Opponent[] = OPPONENTS.filter(
  * ladder, the words that lead up to that step on its name plate ("Plays like
  * a" 1500), a landmark's name if it is one, one sentence on how it plays,
  * and its rating: Maia's is the one it was trained on; Patricia's and
- * Stockfish's are engine ratings, estimated (`estimated`) on
- * the same scale. `ratedName` when its step's name already says its rating.
+ * Stockfish's are estimated (`estimated`; Patricia's still unconverted
+ * placeholders, `PATRICIA_STEPS`). `ratedName` when its step's name already says its rating.
  */
 export function describeOpponent(opponent: Opponent) {
   const preset = PRESETS[opponent];
@@ -100,7 +100,7 @@ export function describeOpponent(opponent: Opponent) {
       ratedName: !full,
       style: full
         ? 'Patricia at full strength: an attacking, sacrificing alternative to Stockfish.'
-        : `Patricia attacks and sacrifices, looking only as far as a ${rating} player does.`,
+        : 'Patricia attacks and sacrifices, but looks fewer moves ahead than at full strength.',
     };
   }
   return {
