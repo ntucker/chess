@@ -1,18 +1,25 @@
+import { AsyncBoundary, useController, useDLE, useSuspense } from '@data-client/react';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { Pressable, Stack, Text, Textarea, useTheme } from '@reactive/silk-native';
-import { Link } from 'expo-router';
-import { type ComponentProps, useMemo, useState } from 'react';
+import { Pressable, Spinner, Stack, Text, Textarea, useTheme } from '@reactive/silk-native';
+import { Link, useRouter } from 'expo-router';
+import { type ComponentProps, type ReactNode, useCallback, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { BrowserOnly } from '@/components/BrowserOnly';
 import { HeaderButton } from '@/components/HeaderButton';
+import { IconActions } from '@/components/IconActions';
 import { Page } from '@/components/Page';
 import { textColumn } from '@/components/PageIntro';
 import { PieceGlyph } from '@/components/PieceGlyph';
 import { Tip } from '@/components/Tip';
+import { useSettled } from '@/components/useSettled';
 import { type Color, colorName, opposite } from '@/game/replay';
 import { type Mood, sideMood } from '@/game/ending';
-import { dayLabel, gameFromPgn, type ImportedGame, type Speed } from '@/import/game';
+import { sideOf } from '@/game/origin';
+import { dayLabel, type ImportedGame, type Speed } from '@/import/game';
+import { type ImportInput, readInput } from '@/import/input';
+import { getAccounts } from '@/resources/accounts';
+import { getLichessGame, getLichessGames } from '@/resources/imported';
 import { positionHref } from '@/review/address';
 import { pieceColors } from '@/theme/pieceColors';
 import { fonts } from '@/theme/theme';
@@ -29,9 +36,10 @@ const CAN_PASTE =
   Boolean(navigator.clipboard?.readText);
 
 /**
- * Import (/import): a box to paste a game into, and the game it reads, a
- * row that opens it on the board. `q` fills the box, as a link to the page can.
- * The export can't know `q`, so the page reads it in the browser.
+ * Import (/import): a box to paste a game, a lichess game's link or a lichess
+ * player's name into, and the games it names, each a row that opens it on the
+ * board. `q` fills the box, as a link to the page can. The export can't know
+ * `q`, so the page reads it in the browser.
  */
 export function ImportPage({ q }: { readonly q?: string }) {
   return (
@@ -50,17 +58,161 @@ export function ImportPage({ q }: { readonly q?: string }) {
   );
 }
 
-/** The box and the game it reads (exported for its test). */
+/** The box and the games it names (exported for its test). */
 export function Importer({ initial }: { readonly initial: string }) {
   const [text, setText] = useState(initial);
-  // The side the board takes: it stays as picked from one game to the next.
-  const [side, setSide] = useState<Color>('white');
-  const game = useMemo(() => gameFromPgn(text), [text]);
+  const input = useMemo(() => readInput(text), [text]);
+  // lichess is asked once the lookup stops changing, so a name typed letter by letter asks once.
+  const lookup = lookupOf(input);
+  const settled = useSettled(lookup, SETTLE_MS) === lookup;
+  // The signed-in player's side, in a game they played.
+  const player = useDLE(getAccounts).data?.lichess?.username;
   return (
     <>
       <ImportBox text={text} onText={setText} canPaste={CAN_PASTE} />
-      {game ? <GameRow game={game} side={side} onSide={setSide} /> : null}
+      {input?.kind === 'pgn' ? (
+        <GameRow game={input.game} side={sideOf(input.game.players, player)} />
+      ) : !settled ? null : input?.kind === 'lichess' ? (
+        <LichessAnswer key={lookup} ask={getLichessGame} arg={input.id}>
+          <LichessGame id={input.id} side={input.side} player={player} />
+        </LichessAnswer>
+      ) : input?.kind === 'username' ? (
+        <LichessPlayer key={lookup} name={input.name} />
+      ) : null}
     </>
+  );
+}
+
+/** How long a lookup stays the same before lichess is asked for it. */
+const SETTLE_MS = 800;
+
+/**
+ * What `input` asks lichess, if anything: the same for a name in any case, or
+ * a link with another side, so the answer shown stays, and a new one starts
+ * afresh, even after a failure.
+ */
+function lookupOf(input?: ImportInput) {
+  if (input?.kind === 'lichess') return input.id;
+  if (input?.kind === 'username') return `@${input.name.toLowerCase()}`;
+  return undefined;
+}
+
+/**
+ * lichess's answer to `ask` about `arg`, which `children` read: a spinner
+ * while it comes, and why not when it can't, with a press to ask again.
+ */
+function LichessAnswer({
+  ask,
+  arg,
+  children,
+}: {
+  readonly ask: typeof getLichessGame | typeof getLichessGames;
+  readonly arg: string;
+  readonly children: ReactNode;
+}) {
+  const ctrl = useController();
+  // Asks again before showing the answer: the store keeps a failure a moment
+  // (`errorExpiryLength`), which a remount alone would show again.
+  const Failure = useCallback(
+    ({ error, resetErrorBoundary }: { error: Error; resetErrorBoundary: () => void }) => (
+      <LookupFailure
+        error={error}
+        retry={() =>
+          void ctrl
+            .fetch(ask, arg)
+            .catch(() => {})
+            .finally(resetErrorBoundary)
+        }
+      />
+    ),
+    [ctrl, ask, arg],
+  );
+  return (
+    <AsyncBoundary fallback={<Waiting />} errorComponent={Failure}>
+      {children}
+    </AsyncBoundary>
+  );
+}
+
+/** A lichess game, as the side its link names, else the signed-in player's. */
+function LichessGame({
+  id,
+  side,
+  player,
+}: {
+  readonly id: string;
+  readonly side?: Color;
+  readonly player?: string;
+}) {
+  const game = useSuspense(getLichessGame, id);
+  return <GameRow game={game} side={side ?? sideOf(game.players, player)} />;
+}
+
+/** A lichess player's newest games, under the player's name and lichess's mark. */
+function LichessPlayer({ name }: { readonly name: string }) {
+  return (
+    <Stack gap="1">
+      <View style={styles.listHead}>
+        <LichessMark />
+        <Text role="body" numberOfLines={1} style={styles.players}>
+          {name}
+        </Text>
+      </View>
+      <LichessAnswer ask={getLichessGames} arg={name}>
+        <LichessGames name={name} />
+      </LichessAnswer>
+    </Stack>
+  );
+}
+
+/** A lichess player's newest games, each as the side they played. */
+function LichessGames({ name }: { readonly name: string }) {
+  const games = useSuspense(getLichessGames, name);
+  if (!games.length) return <Reason text="No games yet." />;
+  return (
+    <Stack gap="1">
+      {games.map((game, index) => (
+        <GameRow key={game.from ?? index} game={game} side={sideOf(game.players, name)} />
+      ))}
+    </Stack>
+  );
+}
+
+/** lichess's mark: a knight on a light disc. */
+function LichessMark() {
+  return (
+    <View role="img" aria-label="lichess" style={styles.mark}>
+      <PieceGlyph role="knight" color="black" size={14} />
+    </View>
+  );
+}
+
+function Waiting() {
+  return (
+    <View style={styles.waiting}>
+      <Spinner tone="accent" label="Asking lichess" />
+    </View>
+  );
+}
+
+/** Why lichess gave nothing, with a press to `retry`. */
+function LookupFailure({ error, retry }: { readonly error: Error; readonly retry: () => void }) {
+  return (
+    <Reason text={error.message}>
+      <IconActions actions={[{ icon: 'refresh', tip: 'Try again', onPress: retry }]} />
+    </Reason>
+  );
+}
+
+/** A line in place of games, saying why there are none. */
+function Reason({ text, children }: { readonly text: string; readonly children?: ReactNode }) {
+  return (
+    <View style={styles.reason}>
+      <Text role="body" tone="secondary" style={styles.reasonText}>
+        {text}
+      </Text>
+      {children}
+    </View>
   );
 }
 
@@ -89,7 +241,7 @@ function ImportBox({
       <Textarea
         value={text}
         onChangeText={onText}
-        placeholder="Paste a PGN"
+        placeholder="Link, PGN or username"
         accessibilityLabel="Game to import"
         autoCapitalize="none"
         autoCorrect={false}
@@ -114,18 +266,11 @@ function ImportBox({
 
 /**
  * A game, a row: the learner's score, their colour, the players, the opening
- * and its length, its pace and its day. It opens the game on the board, at its last move, as the
- * side it shows; the king at its end swaps the side.
+ * and its length, its pace and its day. It opens the game on the board, at its
+ * last move, as `side`; the king at its end opens it as the other side.
  */
-function GameRow({
-  game,
-  side,
-  onSide,
-}: {
-  readonly game: ImportedGame;
-  readonly side: Color;
-  readonly onSide: (side: Color) => void;
-}) {
+function GameRow({ game, side }: { readonly game: ImportedGame; readonly side: Color }) {
+  const router = useRouter();
   const { theme } = useTheme();
   const { color } = theme.semantic;
   const other = opposite(side);
@@ -135,7 +280,7 @@ function GameRow({
   const detail = [game.opening, playable && plural(Math.ceil(game.moves.length / 2), 'move')]
     .filter(Boolean)
     .join(' · ');
-  const href = positionHref(game.moves, game.moves.length, side, undefined, game);
+  const href = (as: Color) => positionHref(game.moves, game.moves.length, as, undefined, game);
   const rowContent = (
     <Pressable
       accessibilityRole="link"
@@ -174,7 +319,9 @@ function GameRow({
                 ]}
               />
               <Text role="body" numberOfLines={1} style={styles.players}>
-                {white} – {black}
+                {white}
+                <Rating rating={game.ratings.white} /> – {black}
+                <Rating rating={game.ratings.black} />
               </Text>
             </View>
             {detail ? (
@@ -205,23 +352,35 @@ function GameRow({
   const row = (
     <View style={[styles.row, !playable && styles.disabled]}>
       {playable ? (
-        <Link href={href} asChild>
+        <Link href={href(side)} asChild>
           {rowContent}
         </Link>
       ) : (
         rowContent
       )}
-      <HeaderButton
-        face={() => <PieceGlyph role="king" color={other} size={24} />}
-        accessibilityRole="button"
-        accessibilityLabel={`Open as ${colorName(other)}`}
-        disabled={!playable}
-        onPress={() => onSide(other)}
-      />
+      <Tip tip={`Open as ${colorName(other)}`}>
+        <HeaderButton
+          face={() => <PieceGlyph role="king" color={other} size={24} />}
+          accessibilityRole="link"
+          accessibilityLabel={`Open as ${colorName(other)}`}
+          disabled={!playable}
+          onPress={() => router.push(href(other))}
+        />
+      </Tip>
     </View>
   );
   // A tip says why a row that can't be opened is disabled.
   return playable ? row : <Tip tip={NOT_STANDARD}>{row}</Tip>;
+}
+
+/** A player's rating after their name, in the secondary ink, when the game gives one. */
+function Rating({ rating }: { readonly rating?: number }) {
+  if (!rating) return null;
+  return (
+    <Text role="caption" tone="secondary" style={styles.rating}>
+      {` ${rating}`}
+    </Text>
+  );
 }
 
 const NOT_STANDARD = 'The board plays standard chess from the start position.';
@@ -282,5 +441,24 @@ const styles = StyleSheet.create({
   names: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   dot: { width: 8, height: 8, borderRadius: 4, borderWidth: 1.5 },
   players: { flexShrink: 1, fontWeight: '600' },
+  rating: { fontFamily: fonts.mono, fontWeight: '400', fontVariant: ['tabular-nums'] },
   end: { alignItems: 'flex-end', gap: 3 },
+  listHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    minHeight: 36,
+    paddingHorizontal: 12,
+  },
+  mark: {
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: pieceColors.white,
+  },
+  waiting: { alignItems: 'center', paddingVertical: 16 },
+  reason: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 52, paddingLeft: 12 },
+  reasonText: { flex: 1 },
 });
