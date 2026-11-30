@@ -4,7 +4,13 @@ import { initialState, prepareStore } from '@data-client/react/redux';
 
 import { lineKeys } from '@/lesson/select';
 
-import { AccountsSync, getAccounts, signInLichess, signOutLichess } from './accounts';
+import {
+  AccountsSync,
+  getAccounts,
+  saveChesscomName,
+  signInLichess,
+  signOutLichess,
+} from './accounts';
 import { getExplorerCounts } from './explorer';
 import { LichessTokens } from './lichessTokens';
 
@@ -181,5 +187,24 @@ describe('lichess account on the device', () => {
     ]);
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(saved().lichess.token).toBe('lip_new');
+  });
+});
+
+describe('chess.com name on the device', () => {
+  it('keeps the name beside the lichess account, and forgets it when blank', async () => {
+    const lichess = { username: 'learner', token: 'lip_token' };
+    localStorage.setItem('accounts', JSON.stringify({ version: 1, lichess }));
+    const { controller, shown } = newStore();
+    await controller.fetch(getAccounts);
+    await controller.fetch(saveChesscomName, ' Erik ');
+    expect(await shown()).toEqual({ lichess, chesscom: { username: 'Erik' } });
+    expect(saved()).toEqual({ version: 1, lichess, chesscom: { username: 'Erik' } });
+    // Signing out of lichess leaves the chess.com name.
+    answers = [json({})];
+    await controller.fetch(signOutLichess);
+    expect(saved()).toEqual({ version: 1, chesscom: { username: 'Erik' } });
+    await controller.fetch(saveChesscomName, '');
+    expect(await shown()).toEqual({ lichess: undefined, chesscom: undefined });
+    expect(saved()).toEqual({ version: 1 });
   });
 });

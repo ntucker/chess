@@ -203,6 +203,74 @@ describe('Importer', () => {
     unmount();
   });
 
+  it('remembers the name that finds a chess.com game, and asks with it for the next link', async () => {
+    chesscom({
+      [`${CHESSCOM}/ana/games/archives`]: { json: { archives: [`${CHESSCOM}/ana/games/2026/11`] } },
+      [`${CHESSCOM}/ana/games/2026/11`]: chesscomMonth('erik', 'Ana', 186299800014),
+    });
+    const first = await render('https://www.chess.com/game/live/186299800014');
+    type(first.host, 'ana', 'input');
+    await settle(SETTLE);
+    await settle();
+    expect(JSON.parse(localStorage.getItem(storageKey('accounts'))!).chesscom).toEqual({
+      username: 'ana',
+    });
+    first.unmount();
+    asked = [];
+    // A new page asks at once, as the learner, with nothing typed.
+    const { host, unmount } = await render('chess.com/game/live/186299800014');
+    await settle(SETTLE);
+    await settle();
+    expect(askedOf('api.chess.com')[0]).toBe('/pub/player/ana/games/archives');
+    expect(byLabel(host, 'Open erik – Ana as Black')).not.toBeNull();
+    unmount();
+  });
+
+  it("opens on the learner's own games, lichess's while signed in and chess.com's by its name", async () => {
+    localStorage.setItem(
+      storageKey('accounts'),
+      accountsText({
+        lichess: { username: 'TryingHard87', token: 'lip_token' },
+        chesscom: { username: 'ana' },
+      }),
+    );
+    chesscom({
+      [`${CHESSCOM}/ana/games/archives`]: { json: { archives: [`${CHESSCOM}/ana/games/2026/11`] } },
+      [`${CHESSCOM}/ana/games/2026/11`]: chesscomMonth('erik', 'Ana', 7),
+    });
+    const { host, unmount } = await render('');
+    await settle();
+    expect(askedOf('lichess.org')).toEqual(['/api/games/user/TryingHard87']);
+    expect(byLabel(host, 'Open Lance5500 – TryingHard87 as Black')).not.toBeNull();
+    expect(byLabel(host, 'Open erik – Ana as Black')).not.toBeNull();
+    // A pasted game the learner played on chess.com opens as their side too.
+    type(host, PGN.replace('TryingHard87', 'ANA'));
+    expect(byLabel(host, 'Open Lance5500 – ANA as Black')).not.toBeNull();
+    unmount();
+  });
+
+  it('keeps the chess.com name typed with nothing in the box, and forgets it when cleared', async () => {
+    chesscom({
+      [`${CHESSCOM}/ana/games/archives`]: { json: { archives: [`${CHESSCOM}/ana/games/2026/11`] } },
+      [`${CHESSCOM}/ana/games/2026/11`]: chesscomMonth('erik', 'Ana', 7),
+    });
+    const { host, unmount } = await render('');
+    // Signed out of lichess: chess.com's box alone.
+    expect(byLabel(host, 'lichess')).toBeNull();
+    type(host, 'ana', 'input');
+    await settle(SETTLE);
+    await settle();
+    const saved = () => JSON.parse(localStorage.getItem(storageKey('accounts'))!).chesscom;
+    expect(saved()).toEqual({ username: 'ana' });
+    expect(byLabel(host, 'Open erik – Ana as Black')).not.toBeNull();
+    type(host, '', 'input');
+    await settle(SETTLE);
+    await settle();
+    expect(saved()).toBeUndefined();
+    expect(byLabel(host, 'Open erik – Ana as Black')).toBeNull();
+    unmount();
+  });
+
   it('asks each site once typing stops', async () => {
     const { host, unmount } = await render('');
     type(host, 'eri');

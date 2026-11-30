@@ -46,8 +46,10 @@ export function PrivacyPolicy() {
           When you paste a game&apos;s link or type a player&apos;s name into Import, the app asks
           that game&apos;s site for it, or both sites for that player&apos;s recent games. chess.com
           finds a game only among its player&apos;s games, so for a chess.com link the app asks for
-          the games of the player you name. It sends each site only the game&apos;s id or the name
-          you typed, without your account, and saves nothing they send back: a game stays in memory
+          the games of the player you name. The first name that finds a game, or the chess.com name
+          you type on Import, is kept on your device as yours, so Import opens on your games;
+          clearing that box deletes it. It sends each site only the game&apos;s id or the name you
+          typed, without your account, and saves nothing they send back: a game stays in memory
           while the app is open, and a player&apos;s list for a few minutes. A game you paste in
           full (a PGN) is read on your device and sent nowhere. The sites handle these requests
           under their own policies: lichess&apos;s{' '}
