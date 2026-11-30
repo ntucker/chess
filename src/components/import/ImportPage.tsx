@@ -1,8 +1,8 @@
-import { AsyncBoundary, useDLE, useSuspense } from '@data-client/react';
+import { AsyncBoundary, useController, useDLE, useSuspense } from '@data-client/react';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Pressable, Spinner, Stack, Text, Textarea, useTheme } from '@reactive/silk-native';
 import { Link, useRouter } from 'expo-router';
-import { type ComponentProps, type ReactNode, useMemo, useState } from 'react';
+import { type ComponentProps, type ReactNode, useCallback, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { BrowserOnly } from '@/components/BrowserOnly';
@@ -73,7 +73,7 @@ export function Importer({ initial }: { readonly initial: string }) {
       {input?.kind === 'pgn' ? (
         <GameRow game={input.game} side={sideOf(input.game.players, player)} />
       ) : !settled ? null : input?.kind === 'lichess' ? (
-        <LichessAnswer key={lookup}>
+        <LichessAnswer key={lookup} ask={getLichessGame} arg={input.id}>
           <LichessGame id={input.id} side={input.side} player={player} />
         </LichessAnswer>
       ) : input?.kind === 'username' ? (
@@ -97,10 +97,38 @@ function lookupOf(input?: ImportInput) {
   return undefined;
 }
 
-/** lichess's answer: a spinner while it comes, and why not when it can't. */
-function LichessAnswer({ children }: { readonly children: ReactNode }) {
+/**
+ * lichess's answer to `ask` about `arg`, which `children` read: a spinner
+ * while it comes, and why not when it can't, with a press to ask again.
+ */
+function LichessAnswer({
+  ask,
+  arg,
+  children,
+}: {
+  readonly ask: typeof getLichessGame | typeof getLichessGames;
+  readonly arg: string;
+  readonly children: ReactNode;
+}) {
+  const ctrl = useController();
+  // Asks again before showing the answer: the store keeps a failure a moment
+  // (`errorExpiryLength`), which a remount alone would show again.
+  const Failure = useCallback(
+    ({ error, resetErrorBoundary }: { error: Error; resetErrorBoundary: () => void }) => (
+      <LookupFailure
+        error={error}
+        retry={() =>
+          void ctrl
+            .fetch(ask, arg)
+            .catch(() => {})
+            .finally(resetErrorBoundary)
+        }
+      />
+    ),
+    [ctrl, ask, arg],
+  );
   return (
-    <AsyncBoundary fallback={<Waiting />} errorComponent={LookupFailure}>
+    <AsyncBoundary fallback={<Waiting />} errorComponent={Failure}>
       {children}
     </AsyncBoundary>
   );
@@ -130,7 +158,7 @@ function LichessPlayer({ name }: { readonly name: string }) {
           {name}
         </Text>
       </View>
-      <LichessAnswer>
+      <LichessAnswer ask={getLichessGames} arg={name}>
         <LichessGames name={name} />
       </LichessAnswer>
     </Stack>
@@ -167,17 +195,11 @@ function Waiting() {
   );
 }
 
-/** Why lichess gave nothing, with a press to ask again. */
-function LookupFailure({
-  error,
-  resetErrorBoundary,
-}: {
-  readonly error: Error;
-  readonly resetErrorBoundary: () => void;
-}) {
+/** Why lichess gave nothing, with a press to `retry`. */
+function LookupFailure({ error, retry }: { readonly error: Error; readonly retry: () => void }) {
   return (
     <Reason text={error.message}>
-      <IconActions actions={[{ icon: 'refresh', tip: 'Try again', onPress: resetErrorBoundary }]} />
+      <IconActions actions={[{ icon: 'refresh', tip: 'Try again', onPress: retry }]} />
     </Reason>
   );
 }

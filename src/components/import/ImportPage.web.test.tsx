@@ -151,9 +151,6 @@ describe('Importer', () => {
     const { host, unmount } = await render('nobody');
     expect(host.textContent).toContain('No lichess player by that name.');
     lichess(200, PGN);
-    // A failure is kept for a second (Data Client's errorExpiryLength), so ask again after it.
-    const now = Date.now();
-    jest.spyOn(Date, 'now').mockReturnValue(now + 2000);
     await act(async () => byLabel(host, 'Try again')!.click());
     await settle();
     expect(asked).toHaveLength(2);
