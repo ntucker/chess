@@ -66,6 +66,17 @@ describe('gameFromPgn', () => {
   it('marks a variant or a set-up position as not standard, with no moves', () => {
     const variant = gameFromPgn('[Variant "Chess960"]\n[FEN "x"]\n\n1. e4 e5 *');
     expect(variant).toMatchObject({ standard: false, moves: [] });
+    const setUp = gameFromPgn('[FEN "8/8/8/8/8/8/4k3/4K3 w - - 0 1"]\n\n1. Kd1 *');
+    expect(setUp).toMatchObject({ standard: false, moves: [] });
+  });
+
+  it('reads a game whose FEN tag is the start position as standard', () => {
+    const start = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq -';
+    expect(gameFromPgn(`[FEN "${start} 0 1"]\n\n1. e4 e5 *`)).toMatchObject({
+      standard: true,
+      moves: ['e2e4', 'e7e5'],
+    });
+    expect(gameFromPgn(`[FEN "${start}"]\n\n1. e4 *`)?.standard).toBe(true);
   });
 
   it('reads nothing from text with no moves', () => {

@@ -1,4 +1,5 @@
 import { Chess } from 'chessops/chess';
+import { INITIAL_FEN } from 'chessops/fen';
 import { parsePgn } from 'chessops/pgn';
 
 import { gameLink, type PgnResult, pgnResult, type Players } from '@/game/origin';
@@ -38,7 +39,8 @@ export function gameFromPgn(pgn: string): ImportedGame | undefined {
     return value && value !== '?' && value !== '-' ? value : undefined;
   };
   const variant = tag('Variant');
-  const standard = !tag('FEN') && (!variant || /^(standard|chess)$/i.test(variant));
+  const fen = tag('FEN');
+  const standard = (!fen || isStartFen(fen)) && (!variant || /^(standard|chess)$/i.test(variant));
   const moves = standard ? mainLine(game.moves.mainline()) : [];
   if (standard && !moves.length) return undefined;
   return {
@@ -52,6 +54,10 @@ export function gameFromPgn(pgn: string): ImportedGame | undefined {
     standard,
   };
 }
+
+/** Whether `fen` is the start position, as some boards write it on an ordinary game; the move counters don't matter. */
+const isStartFen = (fen: string) =>
+  fen.split(/\s+/).slice(0, 4).join(' ') === INITIAL_FEN.split(' ').slice(0, 4).join(' ');
 
 /** The main line's moves as UCI, up to the first that isn't legal. */
 function mainLine(nodes: Iterable<{ readonly san: string }>): Uci[] {
