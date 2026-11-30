@@ -20,5 +20,7 @@ describe('sideOf', () => {
     expect(sideOf(players, 'zarasdrta')).toBe('white');
     expect(sideOf(players, 'someone')).toBe('white');
     expect(sideOf(players)).toBe('white');
+    // The first name that played wins: the learner's names on each site, say.
+    expect(sideOf(players, undefined, 'someone', 'ERIK', 'zarasdrta')).toBe('black');
   });
 });
