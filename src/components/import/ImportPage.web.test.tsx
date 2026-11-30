@@ -29,6 +29,8 @@ jest.mock('expo-router', () => ({
 
 const PGN = `[White "Lance5500"]
 [Black "TryingHard87"]
+[WhiteElo "1612"]
+[BlackElo "1580"]
 [Result "0-1"]
 [Site "https://lichess.org/q7ZvsdUF"]
 
@@ -91,9 +93,9 @@ function type(host: HTMLElement, text: string) {
 }
 
 describe('Importer', () => {
-  it('reads a pasted game into a row that opens it on the board as White, and its king as Black', async () => {
+  it('reads a pasted game into a row, with ratings, that opens it on the board as White, and its king as Black', async () => {
     const { host, unmount } = await render(PGN);
-    expect(host.textContent).toContain('Lance5500 – TryingHard87');
+    expect(host.textContent).toContain('Lance5500 1612 – TryingHard87 1580');
     expect(byLabel(host, 'Lost')).not.toBeNull();
     act(() => byLabel(host, 'Open Lance5500 – TryingHard87 as White')!.click());
     expect(mockFollow).toHaveBeenLastCalledWith(opened('white'));
@@ -154,7 +156,7 @@ describe('Importer', () => {
     await act(async () => byLabel(host, 'Try again')!.click());
     await settle();
     expect(asked).toHaveLength(2);
-    expect(host.textContent).toContain('Lance5500 – TryingHard87');
+    expect(host.textContent).toContain('Lance5500 1612 – TryingHard87 1580');
     unmount();
   });
 

@@ -319,7 +319,9 @@ function GameRow({ game, side }: { readonly game: ImportedGame; readonly side: C
                 ]}
               />
               <Text role="body" numberOfLines={1} style={styles.players}>
-                {white} – {black}
+                {white}
+                <Rating rating={game.ratings.white} /> – {black}
+                <Rating rating={game.ratings.black} />
               </Text>
             </View>
             {detail ? (
@@ -369,6 +371,16 @@ function GameRow({ game, side }: { readonly game: ImportedGame; readonly side: C
   );
   // A tip says why a row that can't be opened is disabled.
   return playable ? row : <Tip tip={NOT_STANDARD}>{row}</Tip>;
+}
+
+/** A player's rating after their name, in the secondary ink, when the game gives one. */
+function Rating({ rating }: { readonly rating?: number }) {
+  if (!rating) return null;
+  return (
+    <Text role="caption" tone="secondary" style={styles.rating}>
+      {` ${rating}`}
+    </Text>
+  );
 }
 
 const NOT_STANDARD = 'The board plays standard chess from the start position.';
@@ -429,6 +441,7 @@ const styles = StyleSheet.create({
   names: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   dot: { width: 8, height: 8, borderRadius: 4, borderWidth: 1.5 },
   players: { flexShrink: 1, fontWeight: '600' },
+  rating: { fontFamily: fonts.mono, fontWeight: '400' },
   end: { alignItems: 'flex-end', gap: 3 },
   listHead: {
     flexDirection: 'row',

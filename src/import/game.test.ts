@@ -8,6 +8,8 @@ const LICHESS = `[Event "Rated blitz game"]
 [White "Lance5500"]
 [Black "TryingHard87"]
 [Result "1/2-1/2"]
+[WhiteElo "1612"]
+[BlackElo "?"]
 [UTCDate "2017.12.28"]
 [Variant "Standard"]
 [TimeControl "300+3"]
@@ -27,10 +29,11 @@ const CHESS_COM = `[Event "Let's Play!"]
 1. e4 {[%clk 0:00:00]} 1... d6 2. d4 Nf6 3. Nc3 g6 4. Nf3 Bg7 5. Be3 O-O 1-0`;
 
 describe('gameFromPgn', () => {
-  it("reads a lichess game's main line, players, result, opening, pace, day and page", () => {
+  it("reads a lichess game's main line, players, ratings, result, opening, pace, day and page", () => {
     expect(gameFromPgn(LICHESS)).toEqual({
       moves: ['d2d4', 'd7d5', 'c2c4', 'c7c6', 'b1c3', 'e7e6', 'e2e4', 'd5e4', 'c3e4', 'f8b4'],
       players: { white: 'Lance5500', black: 'TryingHard87' },
+      ratings: { white: 1612 },
       result: '1/2-1/2',
       opening: 'Semi-Slav Defense: Marshall Gambit',
       speed: 'blitz',

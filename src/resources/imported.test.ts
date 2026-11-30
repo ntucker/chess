@@ -47,8 +47,9 @@ describe('getLichessGame', () => {
     globalThis.fetch = async () => {
       throw new TypeError('Failed to fetch');
     };
+    // A browser can't read lichess's 404 for a game it lacks, so it fails like no answer.
     await expect(newController().fetch(getLichessGame, 'q7ZvsdUF')).rejects.toThrow(
-      'lichess could not be reached.',
+      'No lichess game with that link, or lichess could not be reached.',
     );
   });
 });
