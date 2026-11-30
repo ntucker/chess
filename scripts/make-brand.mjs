@@ -369,6 +369,13 @@ const manifest = {
     { src: 'icon-512.png', sizes: '512x512', type: 'image/png' },
     { src: 'icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
   ],
+  // Lists the installed web app among a phone's share targets: a shared game's link or PGN
+  // opens the import page with it (src/app/import.tsx reads these names).
+  share_target: {
+    action: 'import',
+    method: 'GET',
+    params: { title: 'title', text: 'text', url: 'url' },
+  },
 };
 
 const texts = {
