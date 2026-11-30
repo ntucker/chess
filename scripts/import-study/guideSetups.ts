@@ -1,0 +1,160 @@
+/**
+ * The importer's set-up step (piece M of docs/plans/opportunities.md): on a
+ * lesson whose recipe sets `opportunities`, it measures the set-up each of the
+ * learner's book moves enters (`measureSetup`) in every rating band, and keeps
+ * those whose payoff from the position before the move is `MISTAKE_LOSS` or
+ * more in some band, for `writeSetups` (src/lesson/finds.ts). Set-ups off the
+ * guide come later.
+ *
+ * Book moves are measured nearest the start first, until the step has asked
+ * for `budget` answers: lichess's replies and Stockfish's full searches,
+ * which the step asks for whether or not the answers files (the finder's,
+ * `bandHosts` in ./finderHost.ts) hold them, so the count is the same on
+ * every run. Sketches don't count, since the files answer those without
+ * being asked. A book move started is measured in every band, and the ones
+ * left are reported as skipped. So the budget caps each lesson the same way
+ * on every run: a rerun measures the same book moves and writes the same
+ * lesson, fetching only the answers the files lack.
+ */
+import { MISTAKE_LOSS } from '@/analysis/quality';
+import { isFinal, scoreFor } from '@/evaluation/evaluation';
+import type { SetupFragment } from '@/lesson/finds';
+import type { Lesson, PositionKey, SetupEnds, Uci } from '@/lesson/lesson';
+import { measureSetup, punishingReply, type Setup } from '@/opportunity/setups';
+import { type Answers, legalChild, type Node, walkTo } from '@/opportunity/walk';
+
+import { linesTo } from './engineCheck';
+import { type FinderHost, settle } from './finderHost';
+
+/**
+ * The most answers one lesson's set-up step asks for. One set-up took about
+ * 12 explorer requests and 50 full searches in one band (7.Ba6 in the
+ * London); a book move that enters none takes a few.
+ */
+export const SETUP_BUDGET = 20_000;
+
+export interface GuideSetups {
+  /** The set-ups kept, nearest the start first. */
+  readonly setups: readonly SetupFragment[];
+  /**
+   * White's best-play score before each book move measured and at the
+   * position it enters, where the step searched them in full.
+   */
+  readonly bestPlay: Readonly<Record<PositionKey, number>>;
+  /** The book moves the budget left unmeasured, each as the line from the start through it. */
+  readonly skipped: readonly (readonly Uci[])[];
+  /** How many answers the step asked for, as the budget counts them. */
+  readonly asked: number;
+}
+
+/**
+ * The set-ups `lesson`'s book moves enter (see the file's comment), measured
+ * on `hosts`, one per rating band of the lesson (`bandHosts`).
+ */
+export async function guideSetups(
+  lesson: Lesson,
+  hosts: readonly FinderHost[],
+  budget = SETUP_BUDGET,
+): Promise<GuideSetups> {
+  // The bands' hosts share their searches and the guide.
+  const [{ answers }] = hosts;
+  const setups: SetupFragment[] = [];
+  const bestPlay: Record<PositionKey, number> = {};
+  const skipped: Uci[][] = [];
+  let asked = 0;
+  for (const line of bookMoves(lesson)) {
+    if (asked >= budget) {
+      skipped.push(line);
+      continue;
+    }
+    const measured = await inBands(lesson, line, hosts, (missing) => {
+      asked += missing;
+    });
+    const entered = walkTo(lesson.start, line)!;
+    for (const node of [walkTo(lesson.start, line.slice(0, -1))!, entered]) {
+      const analysis = answers.analysis(node);
+      if (isFinal(analysis)) bestPlay[node.key] = scoreFor(analysis.lines[0].evaluation, 'white');
+    }
+    if (measured.some((setup) => setup && setup.payoff >= MISTAKE_LOSS))
+      setups.push(fragment(answers, entered, measured));
+  }
+  return { setups, bestPlay, skipped, asked };
+}
+
+/**
+ * The set-up `line`'s last move enters in `lesson`, measured on each of
+ * `hosts` (`measureSetup`), none where it is no set-up in that band;
+ * `asking` hears how many replies and full searches each round asks for.
+ */
+async function inBands(
+  lesson: Lesson,
+  line: readonly Uci[],
+  hosts: readonly FinderHost[],
+  asking: (missing: number) => void,
+): Promise<(Setup | undefined)[]> {
+  const measured: (Setup | undefined)[] = [];
+  for (const host of hosts) {
+    const { setup } = await settle(host, (ask) => {
+      const result = measureSetup({
+        start: lesson.start,
+        line,
+        side: lesson.side,
+        answers: host.answers,
+      });
+      result.requests.forEach(ask);
+      asking(result.requests.filter(({ kind }) => kind !== 'sketch').length);
+      return result.requests.length ? undefined : { setup: result.setup };
+    });
+    measured.push(setup);
+  }
+  return measured;
+}
+
+/** Each of `lesson`'s book moves, as the line from the start through it, nearest the start first. */
+function bookMoves(lesson: Lesson): Uci[][] {
+  return [...linesTo(lesson).entries()].flatMap(([key, { line, pos }]) =>
+    pos.turn === lesson.side
+      ? (lesson.positions[key]?.moves ?? [])
+          .filter((move) => move.book)
+          .map(({ uci }) => [...line, uci])
+      : [],
+  );
+}
+
+const NONE: SetupEnds = { won: 0, score: 0, cost: 0 };
+
+/**
+ * The set-up at `entered` as the lesson keeps it, from its measure in each
+ * band (none where it is no set-up there): each band's ends, and every
+ * band's mistakes once, each with the reply that punishes it.
+ */
+function fragment(
+  answers: Answers,
+  entered: Node,
+  measured: readonly (Setup | undefined)[],
+): SetupFragment {
+  const ends = measured.map((setup) => setup?.ends ?? NONE);
+  const costs = new Map(
+    measured.flatMap((setup) => setup?.mistakes ?? []).map(({ uci, cost }) => [uci, cost]),
+  );
+  return {
+    line: entered.line,
+    measure: {
+      won: ends.map(({ won }) => won),
+      score: ends.map(({ score }) => score),
+      cost: ends.map(({ cost }) => cost),
+    },
+    mistakes: [...costs].map(([uci, cost]) => ({
+      uci,
+      cost,
+      reply: reply(answers, legalChild(entered, uci, 0)),
+    })),
+  };
+}
+
+/** The reply that punishes the mistake leading to `cue` (`punishingReply`), which the walk searched. */
+function reply(answers: Answers, cue: Node): Uci {
+  const uci = punishingReply(answers, cue);
+  if (!uci) throw new Error(`No search names a reply at the cue ${cue.key}`);
+  return uci;
+}

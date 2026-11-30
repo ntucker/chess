@@ -65,7 +65,11 @@ export interface Setup {
   readonly gain: number;
   /** `reach` × `payoff`. */
   readonly score: number;
-  /** The best-play score before the entering move, and what the entering move gives away beside the best. */
+  /**
+   * The best-play score before the entering move, and what the entering move
+   * gives away beside the best: by the full searches before and after it
+   * where the lines are played out, else by the sketch's listing.
+   */
   readonly before: number;
   readonly entering: number;
   /**
@@ -209,9 +213,42 @@ export const findSetups = (input: SetupInput): SetupResult => setupsFrom(input, 
  */
 export const estimateSetups = (input: SetupInput): SetupResult => setupsFrom(input, 'estimate');
 
+/**
+ * The set-up `input.line`'s last move enters, measured as `findSetups`
+ * measures one, from the position before that move: the move counts as the
+ * punishing side's only candidate there, whether or not Stockfish lists it
+ * (a guide's move). None where no reply the band plays often there is a
+ * mistake, or while answers are missing (`requests`). Its payoff counts from
+ * the position before the move, the importer's floor.
+ */
+export function measureSetup(input: SetupInput): {
+  readonly setup?: Setup;
+  readonly requests: readonly Request[];
+} {
+  const entering = input.line.at(-1);
+  if (entering === undefined) throw new Error('A set-up is entered by a move');
+  const { setups, requests } = setupsFrom(
+    {
+      ...input,
+      line: input.line.slice(0, -1),
+      // The set-up alone, kept whatever its payoff, so a band where it pays nothing still measures.
+      limits: { ...input.limits, maxPlies: 1, minPayoff: -Infinity },
+    },
+    'full',
+    // Its cost is read from the full searches at the set-up (`setupAt`).
+    () => [{ uci: entering, cost: 0 }],
+  );
+  return { setup: setups.find(({ line }) => line[0] === entering), requests };
+}
+
 function setupsFrom(
   { start, line, side, answers, limits: given }: SetupInput,
   measure: 'full' | 'estimate',
+  /**
+   * The punishing side's candidates at a position, each with what it gives
+   * away, in place of Stockfish's (`candidates`): `measureSetup`'s one move.
+   */
+  candidatesAt?: (node: Node) => readonly Candidate[],
 ): SetupResult {
   const limits = { ...LIMITS, ...given };
   const { requests, ask: log } = requestLog();
@@ -261,13 +298,18 @@ function setupsFrom(
       return rank === 0 || cost < INACCURACY_LOSS || gambit ? [{ uci, cost }] : [];
     });
 
-  /** Past the entering move: Stockfish's best, and the guide's moves it lists. */
-  const bestMoves = (node: Node, analysis: Analysis) => {
-    const guide = answers.guideMoves?.(node) ?? [];
-    return analysis.lines.flatMap(({ uci }, rank) =>
-      uci && (rank === 0 || guide.includes(uci)) ? [{ uci, cost: costOf(analysis, uci) }] : [],
-    );
+  /** Stockfish's candidates at `node`, once it is sketched (`candidates`). */
+  const sketchedCandidates = (node: Node) => {
+    const analysis = sketch(node);
+    return analysis ? candidates(node, analysis) : [];
   };
+
+  /** Past the entering move: the moves the walk tries (`triedMoves`), each with what it gives away. */
+  const bestMoves = (node: Node, analysis: Analysis) =>
+    triedMoves(analysis, answers.guideMoves?.(node) ?? []).map((uci) => ({
+      uci,
+      cost: costOf(analysis, uci),
+    }));
 
   /**
    * The erring side's moves at `node` and their weights, each with a bound on
@@ -429,8 +471,8 @@ function setupsFrom(
     if (visited.has(node.key) || node.line.length > lastPly || resultAt(node)) continue;
     visited.set(node.key, node);
     if (node.pos.turn === side) {
-      const analysis = sketch(node);
-      for (const { uci, cost } of analysis ? candidates(node, analysis) : []) {
+      const moves = candidatesAt ? candidatesAt(node) : sketchedCandidates(node);
+      for (const { uci, cost } of moves) {
         const next = legalChild(node, uci, node.reach);
         addMove({ from: node.key, to: next.key, share: 1, guided: false, chosen: true });
         bound(next.key, gamesAt.get(node.key));
@@ -482,6 +524,7 @@ function setupsFrom(
     const scores = { setup: scoreOf(setupAnalysis), before: scoreOf(beforeAnalysis), board };
     return setupOf(way, mistakes, {
       before: scores.before,
+      entering: Math.max(0, scores.before - scores.setup),
       payoff: setupPayoff(ends, scores),
       trapped: setupTrapped(ends, Math.max(board, scores.before)),
       ends,
@@ -508,7 +551,13 @@ function setupsFrom(
   function setupOf(
     way: Way,
     mistakes: readonly SetupMistake[],
-    { before, payoff, trapped, ends }: Pick<Setup, 'before' | 'payoff' | 'trapped' | 'ends'>,
+    {
+      before,
+      payoff,
+      trapped,
+      ends,
+      entering = way.cost,
+    }: Pick<Setup, 'before' | 'payoff' | 'trapped' | 'ends'> & { readonly entering?: number },
   ): Setup | undefined {
     if (!trapped || payoff <= limits.minPayoff) return undefined;
     const setUp = reach(way.from.key, false);
@@ -521,7 +570,7 @@ function setupsFrom(
       gain: payoff / trapped,
       score: setUp * payoff,
       before,
-      entering: way.cost,
+      entering,
       ...(ends && { ends }),
     };
   }
@@ -569,6 +618,32 @@ function setupsFrom(
     }
     return pending ? undefined : found.sort((a, b) => b.share - a.share);
   }
+}
+
+/** A move of the punishing side's, with what it gives away beside the best. */
+interface Candidate {
+  readonly uci: Uci;
+  readonly cost: number;
+}
+
+/** The punishing side's moves the payoff walk tries past the entering move: Stockfish's best, and the guide's moves it lists. */
+const triedMoves = (analysis: Analysis, guide: readonly Uci[]): Uci[] =>
+  analysis.lines.flatMap(({ uci }, rank) =>
+    uci && (rank === 0 || guide.includes(uci)) ? [uci] : [],
+  );
+
+/**
+ * A move that punishes the mistake that led to `cue`, of those the payoff
+ * walk tries there (`triedMoves`): the guide's first, else Stockfish's best.
+ * Undefined until `cue` is searched, which the walk does for every mistake
+ * of a set-up it measures.
+ */
+export function punishingReply(answers: Answers, cue: Node): Uci | undefined {
+  const analysis = answers.analysis(cue);
+  if (!analysis) return undefined;
+  const guide = answers.guideMoves?.(cue) ?? [];
+  const tried = triedMoves(analysis, guide);
+  return guide.find((uci) => tried.includes(uci)) ?? tried[0];
 }
 
 /**

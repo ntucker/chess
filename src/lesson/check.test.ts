@@ -698,6 +698,10 @@ describe('checkLesson', () => {
       expect(setUp({ ...good, won: [0, 0.25] }).map(({ path }) => path)).toEqual([
         `${setupAt}.score[0]`,
       ]);
+      // A malformed measure is reported, not thrown on.
+      expect(setUp({} as typeof good).map(({ path }) => path)).toEqual(
+        ['won', 'score', 'cost'].map((field) => `${setupAt}.${field}`),
+      );
       expect(setUp(good, { c6: 0.5, d4: 1.5 }).map(({ path }) => path)).toEqual([
         `positions["${d4}"].bestPlay`,
       ]);

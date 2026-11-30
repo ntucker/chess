@@ -11,6 +11,7 @@
  * the position the lesson reaches (./transpositions) → on a recipe that sets
  * `opportunities`, write the opportunity finder's finds into the tree
  * (./finds) → measure every other mark's cost and gains (./finds) → write
+ * the set-ups the book moves enter (./guideSetups) → write
  * the idea of each book move nothing explains with AI
  * (./explain) → drop variation names no position carries (./emptyVariations)
  * → count where each mark is judged (./finds) → add popularity →
@@ -61,9 +62,10 @@ import type { Color } from 'chessops/types';
 
 import { MISTAKE_LOSS } from '@/analysis/quality';
 import { checkLesson } from '@/lesson/check';
-import { withMeasures } from '@/lesson/finds';
+import { withMeasures, writeSetups } from '@/lesson/finds';
 import type { Lesson } from '@/lesson/lesson';
 import { keepMistakeLines } from '@/lesson/mistakes';
+import { RATING_BANDS } from '@/lichess/explorer';
 import { lessonIndex } from '@/lesson/openings';
 
 import { convertChapters, convertReport } from './convert';
@@ -89,6 +91,8 @@ import {
   recountCounted,
   withFinds,
 } from './finds';
+import { bandHosts } from './finderHost';
+import { guideSetups, SETUP_BUDGET } from './guideSetups';
 import { addPopularity, lichessExplorer, type LichessExplorer } from './popularity';
 import { indexedWith, readLessonFile, registered, writeIndex } from './register';
 import { report, sourceReport } from './report';
@@ -239,6 +243,17 @@ async function main() {
     lesson = withMeasures(lesson, measures);
     const cheap = measures.filter(({ cost }) => cost < MISTAKE_LOSS).length;
     console.log(`marks measured: ${measures.length}, ${cheap} cheaper than a mistake`);
+  }
+  // The set-ups the book moves enter, measured in every band like the finds.
+  if (study.opportunities && counting) {
+    // The guide's moves past each set-up are picked by their counts, as the finds' are.
+    const counted = await addPopularity(lesson, explorer.ask, explorer.answeredOn);
+    const { hosts, stop } = await bandHosts(counted, RATING_BANDS);
+    const found = await guideSetups(counted, hosts).finally(stop);
+    lesson = writeSetups(lesson, found.setups, found.bestPlay);
+    console.log(
+      `set-ups: ${found.setups.length} written: ${found.setups.map(({ line }) => sans(lesson, line)).join('; ') || 'none'}; ${found.asked} answers asked, ${found.skipped.length} book moves left unmeasured past the budget of ${SETUP_BUDGET}`,
+    );
   }
   const explainer = explainCli({
     learner: info.side,
