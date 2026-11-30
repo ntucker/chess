@@ -201,4 +201,30 @@ describe('getChesscomGame', () => {
     // September is never read: October's games all came before the link's.
     expect(asked.map(({ url }) => url)).not.toContain(`${API}/2026/09`);
   });
+
+  it("looks past a month chess.com can't send, and says so if the game isn't found", async () => {
+    serve({
+      [`${API}/archives`]: archives,
+      [`${API}/2026/10`]: month(20, 21),
+      [`${API}/2026/09`]: month(10, 11),
+    });
+    // November fails as JSON and as PGN; October still has the game.
+    expect((await newController().fetch(getChesscomGame, lookup(20))).players.black).toBe('o20');
+    await expect(newController().fetch(getChesscomGame, lookup(5))).rejects.toThrow(
+      'erik has no chess.com game with that link in the months chess.com could send.',
+    );
+  });
+
+  it('stops at the linked game when it has no moves, and says so', async () => {
+    const empty = {
+      json: {
+        games: [{ pgn: '[Link "https://www.chess.com/game/live/30"]\n[White "erik"]\n\n*' }],
+      },
+    };
+    serve({ [`${API}/archives`]: archives, [`${API}/2026/11`]: empty });
+    await expect(newController().fetch(getChesscomGame, lookup(30))).rejects.toThrow(
+      'That chess.com game has no moves.',
+    );
+    expect(asked).toHaveLength(2);
+  });
 });

@@ -3,6 +3,7 @@ import { Endpoint } from '@data-client/rest';
 import { chesscomArchives, chesscomMonthPgns } from '@/chesscom/games';
 import type { ChesscomGameId } from '@/game/origin';
 import { findInMonth, SEARCH_MONTHS, searchMonths } from '@/import/archive';
+import { answeredWithout } from '@/sites/answer';
 import { gameFromPgn, gamesFromPgn, type ImportedGame } from '@/import/game';
 import { lichessGamePgn, lichessPlayerPgn } from '@/lichess/games';
 
@@ -88,7 +89,8 @@ export interface ChesscomLookup {
 /**
  * The chess.com game a link names, found among its `player`'s games of the
  * last `SEARCH_MONTHS` months, since chess.com has no call for one game by its
- * id. Games don't change once played, so an answer is kept.
+ * id. A month chess.com can't send is passed over, and the failure then
+ * says so. Games don't change once played, so an answer is kept.
  *
  * ```ts
  * const game = useSuspense(getChesscomGame, { game: { id: '186299800014', type: 'live' }, player: 'erik' });
@@ -96,14 +98,23 @@ export interface ChesscomLookup {
  */
 export const getChesscomGame = new Endpoint(
   async ({ game, player }: ChesscomLookup): Promise<ImportedGame> => {
+    let lost = false;
     for (const month of searchMonths(await chesscomArchives(player))) {
-      const found = findInMonth((await chesscomMonthPgns(month)).reverse(), game);
+      const pgns = await chesscomMonthPgns(month).catch((error: unknown) => {
+        if (!answeredWithout(error)) throw error;
+        lost = true;
+        return [];
+      });
+      const found = findInMonth(pgns.reverse(), game);
       if (found === 'passed') break;
-      const imported = found && gameFromPgn(found);
-      if (imported) return imported;
+      if (found) {
+        const imported = gameFromPgn(found);
+        if (!imported) throw new Error('That chess.com game has no moves.');
+        return imported;
+      }
     }
     throw new Error(
-      `${player} has no chess.com game with that link in the last ${SEARCH_MONTHS} months.`,
+      `${player} has no chess.com game with that link in the ${lost ? 'months chess.com could send' : `last ${SEARCH_MONTHS} months`}.`,
     );
   },
   {

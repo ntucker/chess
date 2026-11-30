@@ -21,6 +21,14 @@ export class SiteFailure extends Error {
 }
 
 /**
+ * Whether `error` is a site's answer without what was asked (a 404, or a
+ * failure of its own), so asking it for something else may still work: not
+ * a request it asked to wait on, nor one that got no answer.
+ */
+export const answeredWithout = (error: unknown) =>
+  error instanceof SiteFailure && error.status !== undefined && error.status !== 429;
+
+/**
  * The answer `site` gives at `url`, or a `SiteFailure` saying in one line why
  * there is none.
  *
