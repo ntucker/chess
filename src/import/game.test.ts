@@ -77,6 +77,9 @@ describe('gameFromPgn', () => {
       moves: ['e2e4', 'e7e5'],
     });
     expect(gameFromPgn(`[FEN "${start}"]\n\n1. e4 *`)?.standard).toBe(true);
+    // The start's pieces with Black to move is a set-up position.
+    const blackFirst = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR b KQkq - 0 1';
+    expect(gameFromPgn(`[FEN "${blackFirst}"]\n\n1... e5 *`)?.standard).toBe(false);
   });
 
   it('reads nothing from text with no moves', () => {

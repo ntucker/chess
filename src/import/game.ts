@@ -1,9 +1,8 @@
 import { Chess } from 'chessops/chess';
-import { INITIAL_FEN } from 'chessops/fen';
 import { parsePgn } from 'chessops/pgn';
 
 import { gameLink, type PgnResult, pgnResult, type Players } from '@/game/origin';
-import { playMove, sanToUci } from '@/game/replay';
+import { parsePosition, playMove, positionKey, sanToUci } from '@/game/replay';
 import type { Uci } from '@/lesson/lesson';
 
 /** A game's pace, as both sites sort games by it. */
@@ -55,9 +54,14 @@ export function gameFromPgn(pgn: string): ImportedGame | undefined {
   };
 }
 
-/** Whether `fen` is the start position, as some boards write it on an ordinary game; the move counters don't matter. */
-const isStartFen = (fen: string) =>
-  fen.split(/\s+/).slice(0, 4).join(' ') === INITIAL_FEN.split(' ').slice(0, 4).join(' ');
+/** The start position's key (`positionKey`), which some boards write as a FEN tag on an ordinary game. */
+const START_KEY = positionKey(Chess.default());
+
+/** Whether `fen` is the start position, however its move counters read. */
+function isStartFen(fen: string) {
+  const pos = parsePosition(fen);
+  return !!pos && positionKey(pos) === START_KEY;
+}
 
 /** The main line's moves as UCI, up to the first that isn't legal. */
 function mainLine(nodes: Iterable<{ readonly san: string }>): Uci[] {
