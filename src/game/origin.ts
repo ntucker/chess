@@ -56,9 +56,7 @@ export function gameLink(url = ''): GameLinkTarget | undefined {
  * ```
  */
 export function lichessGamePage(text: string): { id: string; side?: Color } | undefined {
-  if (/\s/.test(text)) return undefined;
-  const page = parsedUrl(/^https?:\/\//i.test(text) ? text : `https://${text}`);
-  const path = page && siteOf(page) === 'lichess' ? page.pathname.match(LICHESS_GAME_PATH) : null;
+  const path = pageOn(text, 'lichess')?.pathname.match(LICHESS_GAME_PATH);
   if (!path) return undefined;
   const [, id, side] = path;
   return side ? { id, side: side.toLowerCase() as Color } : { id };
@@ -69,6 +67,41 @@ export function lichessGamePage(text: string): { id: string; side?: Color } | un
  * own link adds, and a side. Only the first 8 name the game.
  */
 const LICHESS_GAME_PATH = /^\/([a-z0-9]{8})(?:[a-z0-9]{4})?(?:\/(white|black))?\/?$/i;
+
+/** How a chess.com game was played: live, or a move a day. Each has its own run of ids. */
+export type ChesscomGameType = 'live' | 'daily';
+
+/** A chess.com game, as its page's address names it. */
+export interface ChesscomGameId {
+  readonly id: string;
+  readonly type: ChesscomGameType;
+}
+
+/**
+ * The game a chess.com game page's address names, from the game, the old
+ * game or the analysis page (`chess.com/game/live/186299800014`).
+ *
+ * ```ts
+ * chesscomGamePage('chess.com/analysis/game/daily/1067252730'); // { id: '1067252730', type: 'daily' }
+ * ```
+ */
+export function chesscomGamePage(text: string): ChesscomGameId | undefined {
+  const path = pageOn(text, 'chess.com')?.pathname.match(CHESSCOM_GAME_PATH);
+  if (!path) return undefined;
+  const [, type, oldType, id] = path;
+  return { id, type: (type ?? oldType).toLowerCase() as ChesscomGameType };
+}
+
+/** A chess.com game page's path: `/game/live/{id}`, `/live/game/{id}`, either under `/analysis`. */
+const CHESSCOM_GAME_PATH =
+  /^(?:\/analysis)?\/(?:game\/(live|daily)|(live|daily)\/game)\/(\d+)\/?$/i;
+
+/** `text` as an address on `site`, copied with or without its `https://`. */
+function pageOn(text: string, site: GameSite) {
+  if (/\s/.test(text)) return undefined;
+  const page = parsedUrl(/^https?:\/\//i.test(text) ? text : `https://${text}`);
+  return page && siteOf(page) === site ? page : undefined;
+}
 
 /** The site `page` is on, if it is one the review links to. */
 const siteOf = (page: URL) => SITES.find(([domain]) => onDomain(page, domain))?.[1];

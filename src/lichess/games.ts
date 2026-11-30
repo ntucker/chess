@@ -3,6 +3,8 @@
  * serves them to anyone, with no token. A failure says why in one line.
  */
 
+import { type Failures, siteAnswer } from '@/sites/answer';
+
 import { LICHESS } from './oauth';
 
 /**
@@ -28,47 +30,21 @@ export const lichessPlayerPgn = (name: string, max: number) =>
     max: String(max),
   });
 
-const PLAYER_FAILURES: Failures = {
-  missing: 'No lichess player by that name.',
-  unreachable: 'lichess could not be reached.',
-};
-
-/**
- * What a failed request says: `missing` when lichess answers 404, and
- * `unreachable` when the request gets no answer it can read.
- */
-interface Failures {
-  readonly missing: string;
-  readonly unreachable: string;
-}
+const PLAYER_FAILURES: Failures = { missing: 'No lichess player by that name.' };
 
 /**
  * lichess's PGN at `path`, with the opening's name and none of the clocks or
  * evaluations the review doesn't read.
  */
-async function lichessPgn(
-  path: string,
-  { missing, unreachable }: Failures,
-  params: Record<string, string> = {},
-) {
+async function lichessPgn(path: string, failures: Failures, params: Record<string, string> = {}) {
   const query = new URLSearchParams({
     ...params,
     opening: 'true',
     clocks: 'false',
     evals: 'false',
   });
-  const response = await fetch(`${LICHESS}${path}?${query}`, {
+  const response = await siteAnswer('lichess', `${LICHESS}${path}?${query}`, failures, {
     headers: { Accept: 'application/x-chess-pgn' },
-  }).catch(() => {
-    throw new Error(unreachable);
   });
-  if (!response.ok) throw new Error(refusal(response.status, missing));
   return response.text();
-}
-
-/** Why lichess answered `status`. */
-function refusal(status: number, missing: string) {
-  if (status === 404) return missing;
-  if (status === 429) return 'lichess asked to wait a minute. Try again then.';
-  return `lichess answered ${status}.`;
 }
