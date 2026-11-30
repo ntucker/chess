@@ -60,7 +60,7 @@ describe('readInput', () => {
     expect(readInput('hello there')).toBeUndefined();
   });
 
-  it("finds a game's link in text around it, as apps share one, but not in a PGN's tags", () => {
+  it("finds a game's link in text around it, as apps share one, but not in a PGN's tags or comments", () => {
     expect(readInput('My game on lichess: https://lichess.org/q7ZvsdUF/black')).toEqual({
       kind: 'lichess',
       id: 'q7ZvsdUF',
@@ -85,6 +85,11 @@ describe('readInput', () => {
     expect(readInput('1. e4 e5 {see https://lichess.org/q7ZvsdUF} 2. Nf3 *')).toMatchObject({
       kind: 'pgn',
       game: { moves: ['e2e4', 'e7e5', 'g1f3'] },
+    });
+    // Text that only opens like a PGN, with no moves, still names its link.
+    expect(readInput('5. Lichess game: https://lichess.org/q7ZvsdUF')).toEqual({
+      kind: 'lichess',
+      id: 'q7ZvsdUF',
     });
   });
 });
