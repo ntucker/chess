@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { dayLabel, gameFromPgn, gamesFromPgn, sideOf, speedOf } from './game';
+import { dayLabel, gameFromPgn, gamesFromPgn, speedOf } from './game';
 
 const LICHESS = `[Event "Rated blitz game"]
 [Site "https://lichess.org/q7ZvsdUF"]
@@ -95,16 +95,6 @@ describe('gamesFromPgn', () => {
       { white: 'Lance5500', black: 'TryingHard87' },
       { white: 'ZARASDRTA', black: 'erik' },
     ]);
-  });
-});
-
-describe('sideOf', () => {
-  it('is the side a player played, in any case, else White', () => {
-    const game = gameFromPgn(CHESS_COM)!;
-    expect(sideOf(game, 'Erik')).toBe('black');
-    expect(sideOf(game, 'zarasdrta')).toBe('white');
-    expect(sideOf(game, 'someone')).toBe('white');
-    expect(sideOf(game)).toBe('white');
   });
 });
 

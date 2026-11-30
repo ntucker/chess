@@ -1,8 +1,18 @@
-import type { Color } from '@/game/replay';
+import { type Color, COLORS } from '@/game/replay';
 import { onDomain } from '@/lesson/lesson';
 
 /** Who played each side of a game played elsewhere, by colour, as far as the game says. */
 export type Players = Partial<Readonly<Record<Color, string>>>;
+
+/**
+ * The side the player `name` played, in any case, or White, which a game is
+ * seen from when neither player is `name`.
+ */
+export function sideOf(players: Players, name?: string): Color {
+  if (!name) return 'white';
+  const named = name.toLowerCase();
+  return COLORS.find((color) => players[color]?.toLowerCase() === named) ?? 'white';
+}
 
 /** How a game played elsewhere ended, as PGN writes it: White won, Black won, or a draw. */
 export type PgnResult = '1-0' | '0-1' | '1/2-1/2';
@@ -48,14 +58,14 @@ export function lichessGamePage(text: string): { id: string; side?: Color } | un
   const path = page && siteOf(page) === 'lichess' ? page.pathname.match(LICHESS_GAME_PATH) : null;
   if (!path) return undefined;
   const [, id, side] = path;
-  return side ? { id, side: side.toLowerCase() as Color } : { id };
+  return { id, side: side?.toLowerCase() as Color | undefined };
 }
 
 /**
  * A lichess game page's path: the game's 8 characters, the 4 more a player's
  * own link adds, and a side. Only the first 8 name the game.
  */
-const LICHESS_GAME_PATH = /^\/([A-Za-z0-9]{8})(?:[A-Za-z0-9]{4})?(?:\/(white|black))?\/?$/i;
+const LICHESS_GAME_PATH = /^\/([a-z0-9]{8})(?:[a-z0-9]{4})?(?:\/(white|black))?\/?$/i;
 
 /** The site `page` is on, if it is one the review links to. */
 const siteOf = (page: URL) => SITES.find(([domain]) => onDomain(page, domain))?.[1];

@@ -15,7 +15,8 @@ import { Tip } from '@/components/Tip';
 import { useSettled } from '@/components/useSettled';
 import { type Color, colorName, opposite } from '@/game/replay';
 import { type Mood, sideMood } from '@/game/ending';
-import { dayLabel, type ImportedGame, sideOf, type Speed } from '@/import/game';
+import { sideOf } from '@/game/origin';
+import { dayLabel, type ImportedGame, type Speed } from '@/import/game';
 import { type ImportInput, readInput } from '@/import/input';
 import { getAccounts } from '@/resources/accounts';
 import { getLichessGame, getLichessGames } from '@/resources/imported';
@@ -61,56 +62,47 @@ export function ImportPage({ q }: { readonly q?: string }) {
 export function Importer({ initial }: { readonly initial: string }) {
   const [text, setText] = useState(initial);
   const input = useMemo(() => readInput(text), [text]);
-  // lichess is asked once typing stops, so a name typed letter by letter asks once.
-  const settled = useSettled(text, SETTLE_MS) === text;
+  // lichess is asked once the lookup stops changing, so a name typed letter by letter asks once.
+  const lookup = lookupOf(input);
+  const settled = useSettled(lookup, SETTLE_MS) === lookup;
   // The signed-in player's side, in a game they played.
   const player = useDLE(getAccounts).data?.lichess?.username;
   return (
     <>
       <ImportBox text={text} onText={setText} canPaste={CAN_PASTE} />
       {input?.kind === 'pgn' ? (
-        <GameRow game={input.game} side={sideOf(input.game, player)} />
-      ) : input && settled ? (
-        <LichessLookup key={lookupKey(input)} input={input} player={player} />
+        <GameRow game={input.game} side={sideOf(input.game.players, player)} />
+      ) : !settled ? null : input?.kind === 'lichess' ? (
+        <LichessAnswer key={lookup}>
+          <LichessGame id={input.id} side={input.side} player={player} />
+        </LichessAnswer>
+      ) : input?.kind === 'username' ? (
+        <LichessPlayer key={lookup} name={input.name} />
       ) : null}
     </>
   );
 }
 
-/** How long the box's text stays the same before lichess is asked about it. */
+/** How long a lookup stays the same before lichess is asked for it. */
 const SETTLE_MS = 800;
 
-type Lookup = Exclude<ImportInput, { kind: 'pgn' }>;
-
-/** What a lookup asks lichess, so a new one starts afresh, even after a failure. */
-const lookupKey = (input: Lookup) => (input.kind === 'lichess' ? input.id : `@${input.name}`);
-
 /**
- * What lichess has for a link (its game) or a name (the player's newest
- * games, under the player's name), while it answers a spinner, and why not
- * when it can't.
+ * What `input` asks lichess, if anything: the same for a name in any case, or
+ * a link with another side, so the answer shown stays, and a new one starts
+ * afresh, even after a failure.
  */
-function LichessLookup({ input, player }: { readonly input: Lookup; readonly player?: string }) {
-  const answer = (
-    <AsyncBoundary fallback={<Waiting />} errorComponent={LookupFailure}>
-      {input.kind === 'lichess' ? (
-        <LichessGame id={input.id} side={input.side} player={player} />
-      ) : (
-        <LichessGames name={input.name} />
-      )}
-    </AsyncBoundary>
-  );
-  if (input.kind === 'lichess') return answer;
+function lookupOf(input?: ImportInput) {
+  if (input?.kind === 'lichess') return input.id;
+  if (input?.kind === 'username') return `@${input.name.toLowerCase()}`;
+  return undefined;
+}
+
+/** lichess's answer: a spinner while it comes, and why not when it can't. */
+function LichessAnswer({ children }: { readonly children: ReactNode }) {
   return (
-    <Stack gap="1">
-      <View style={styles.listHead}>
-        <LichessMark />
-        <Text role="body" numberOfLines={1} style={styles.players}>
-          {input.name}
-        </Text>
-      </View>
-      {answer}
-    </Stack>
+    <AsyncBoundary fallback={<Waiting />} errorComponent={LookupFailure}>
+      {children}
+    </AsyncBoundary>
   );
 }
 
@@ -125,17 +117,34 @@ function LichessGame({
   readonly player?: string;
 }) {
   const game = useSuspense(getLichessGame, id);
-  return <GameRow game={game} side={side ?? sideOf(game, player)} />;
+  return <GameRow game={game} side={side ?? sideOf(game.players, player)} />;
+}
+
+/** A lichess player's newest games, under the player's name and lichess's mark. */
+function LichessPlayer({ name }: { readonly name: string }) {
+  return (
+    <Stack gap="1">
+      <View style={styles.listHead}>
+        <LichessMark />
+        <Text role="body" numberOfLines={1} style={styles.players}>
+          {name}
+        </Text>
+      </View>
+      <LichessAnswer>
+        <LichessGames name={name} />
+      </LichessAnswer>
+    </Stack>
+  );
 }
 
 /** A lichess player's newest games, each as the side they played. */
 function LichessGames({ name }: { readonly name: string }) {
-  const games = useSuspense(getLichessGames, name.toLowerCase());
+  const games = useSuspense(getLichessGames, name);
   if (!games.length) return <Reason text="No games yet." />;
   return (
     <Stack gap="1">
       {games.map((game, index) => (
-        <GameRow key={game.from ?? index} game={game} side={sideOf(game, name)} />
+        <GameRow key={game.from ?? index} game={game} side={sideOf(game.players, name)} />
       ))}
     </Stack>
   );

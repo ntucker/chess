@@ -2,7 +2,7 @@ import { Chess } from 'chessops/chess';
 import { type Game, parsePgn, type PgnNodeData } from 'chessops/pgn';
 
 import { gameLink, type PgnResult, pgnResult, type Players } from '@/game/origin';
-import { type Color, COLORS, parsePosition, playMove, positionKey, sanToUci } from '@/game/replay';
+import { parsePosition, playMove, positionKey, sanToUci } from '@/game/replay';
 import type { Uci } from '@/lesson/lesson';
 
 /** A game's pace, as both sites sort games by it. */
@@ -44,15 +44,6 @@ export function gameFromPgn(pgn: string): ImportedGame | undefined {
  */
 export const gamesFromPgn = (pgn: string): ImportedGame[] =>
   parsePgn(pgn).flatMap((game) => importedGame(game) ?? []);
-
-/**
- * The side the player `name` played, in any case, or White, which a game is
- * seen from when neither player is `name`.
- */
-export function sideOf({ players }: ImportedGame, name = ''): Color {
-  const named = name.toLowerCase();
-  return COLORS.find((color) => named && players[color]?.toLowerCase() === named) ?? 'white';
-}
 
 /** One game a PGN holds, unless it is standard chess with no moves. */
 function importedGame(game: Game<PgnNodeData>): ImportedGame | undefined {

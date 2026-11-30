@@ -125,7 +125,7 @@ describe('Importer', () => {
   it("lists a lichess player's games under lichess's mark, each as the side they played", async () => {
     lichess(200, `${PGN}\n\n[White "TryingHard87"]\n[Black "erik"]\n\n1. e4 e5 *`);
     const { host, unmount } = await render('TryingHard87');
-    expect(new URL(asked[0]).pathname).toBe('/api/games/user/tryinghard87');
+    expect(new URL(asked[0]).pathname).toBe('/api/games/user/TryingHard87');
     expect(byLabel(host, 'lichess')).not.toBeNull();
     expect(byLabel(host, 'Open Lance5500 – TryingHard87 as Black')).not.toBeNull();
     expect(byLabel(host, 'Open TryingHard87 – erik as White')).not.toBeNull();

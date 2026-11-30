@@ -66,6 +66,10 @@ describe('getLichessGames', () => {
     expect(url.searchParams.get('max')).toBe('20');
   });
 
+  it('keeps one answer for a name however it is typed', () => {
+    expect(getLichessGames.key('Erik')).toBe(getLichessGames.key('erik'));
+  });
+
   it('says when lichess has no player by the name', async () => {
     answer(404);
     await expect(newController().fetch(getLichessGames, 'nobody')).rejects.toThrow(
