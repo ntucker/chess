@@ -17,14 +17,7 @@ import { parseUci } from 'chessops/util';
 import { positionKey, sanToUci } from '@/game/replay';
 import type { Uci } from '@/lesson/lesson';
 
-import {
-  letterCastling,
-  namedMoves,
-  nextPly,
-  NUMBER_SLACK,
-  plainSan,
-  withoutCitation,
-} from './text';
+import { namedMoves, nextPly, NUMBER_SLACK, plainSan, readComment } from './text';
 
 export interface Chapter {
   /** The chapter's name, as the study shows it. */
@@ -411,9 +404,8 @@ function readMoves(
       after,
       parent,
       children,
-      // Castling is lettered here, once, so every later reader of the comment sees one spelling.
       comment: comments
-        .map((raw) => withoutCitation(letterCastling(parseComment(raw).text.trim())))
+        .map((raw) => readComment(parseComment(raw).text))
         .filter(Boolean)
         .join('\n'),
       nags: node.data.nags ?? [],

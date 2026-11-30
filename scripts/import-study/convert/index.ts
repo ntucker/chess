@@ -29,17 +29,19 @@ import type { ChapterNotes, MoveNote, PositionNote } from '../extract';
 import type { StudyNote } from '../mistakes';
 import { topReasons } from '../report';
 import { trapPosition } from '../study';
-import { namedMoves, nextPly } from '../text';
+import { claimsResults, mentionsWinRate, namedMoves, nextPly } from '../text';
 import type { Answer, AnswerIdea } from './answer';
 import { MODELS, type Ask } from './claude';
 import { noteComment, type Comment } from './comments';
 import { convertedNotes, notesOf, type Converted } from './notes';
 import {
   DRAW_MISTAKES,
+  RESULT_CLAIMS,
   REWORD,
   SHORTEN,
   STANDALONE,
   TRAP_START,
+  WIN_RATES,
   WRITTEN_FOR_OPPONENT,
 } from './prompt';
 
@@ -263,9 +265,10 @@ function undrawnMistakes(comment: Comment, result: Converted): string[] {
 
 /**
  * `ask`, telling the model about comments written for the learner's opponent
- * (`Comment.writtenFor`) and comments whose trap starts later
- * (`Comment.trapStart`). The others are asked as before, so their stored
- * answers still match.
+ * (`Comment.writtenFor`), comments whose trap starts later
+ * (`Comment.trapStart`), comments that mention a win rate
+ * (`mentionsWinRate`) and comments that claim results (`claimsResults`).
+ * The others are asked as before, so their stored answers still match.
  */
 const withAddenda =
   (ask: Ask): Ask =>
@@ -273,7 +276,10 @@ const withAddenda =
     const byAddenda = Map.groupBy(
       comments,
       (comment) =>
-        (comment.writtenFor ? WRITTEN_FOR_OPPONENT : '') + (comment.trapStart ? TRAP_START : ''),
+        (comment.writtenFor ? WRITTEN_FOR_OPPONENT : '') +
+        (comment.trapStart ? TRAP_START : '') +
+        (mentionsWinRate(comment.comment) ? WIN_RATES : '') +
+        (claimsResults(comment.comment) ? RESULT_CLAIMS : ''),
     );
     const answers = new Map<string, Answer>();
     for (const [prefix, group] of byAddenda)

@@ -145,6 +145,15 @@ COMMENTS WRITTEN FOR THE OTHER SIDE
 Each comment here also has "writtenFor": the side its author wrote the study for, which is the learner's opponent. In these comments "you", "we" and "our" usually mean the writtenFor side, and "the opponent" the learner. A chapter that shows how to play against the author's side may speak for the learner instead ("Now we can take the pawn on b2" after the learner's move offers it): read each sentence's side from the moves it names. Convert each comment for the learner, following every rule above: "you" in your note text always means the learner. Say what the author says, from the learner's side: "you win a pawn" (the author's side) becomes "White wins a pawn" or "you lose a pawn", and advice to the author's side becomes what that side plans against you. Never recommend a move to the learner that the comment only shows the author's side punishing. The learner never sees the rest of the author's study, so leave out what points to it ("as earlier chapters showed", "as we saw"): say the point itself, or leave it out.`;
 
 /**
+ * Added to `PROMPT` for comments that mention a win rate without its number
+ * (`mentionsWinRate`). Changing it re-asks only those comments.
+ */
+export const WIN_RATES = `
+
+COMMENTS THAT MENTION WIN RATES
+These comments mention how often a move wins ("Nxg5 has a high winrate for White"). Studies give win rates without saying which games or ratings they count, so a note never repeats one, in any words ("scores well", "wins often", "is popular and successful"). Follow every rule above, and say the chess reason the comment gives instead (a move that "scores well but is dubious" is dubious, and the comment's line shows why), or leave the claim out.`;
+
+/**
  * Added to `PROMPT` when comments are asked again because a note text ran
  * over the word limit and was cut (`Comment.cutText`). Changing it re-asks
  * only those comments.
@@ -165,3 +174,12 @@ A TRAP THAT STARTS LATER
 Each comment here also has "trapStart": "moves", the moves after the commented move up to the first move of the trap the comment warns about (the last of "moves"), and "fen", the position before that first move. The lesson recommends the commented move, so the comment's warning is about the trap's first move, not about the commented move: never call the commented move a mistake, and never start a trap with it. Write the comment's notes following every rule above, and also:
 - One note about "before" warns about the trap's first move: say which later move to avoid and why, in the comment's terms. Draw a line idea from fenBefore that plays the commented move and "moves" without their last move, and stops there: the lesson picks the move to play instead. Recommend no move there in the text either.
 - One note about "trap" is shown in "fen", before the trap's first move, and its ideas are checked there: a trap idea that starts with that move and follows the comment's own moves, with the verdict the comment gives for the final position. Use "losesMaterial" only when the side that erred ends the trap with at least two points less material than it has in "fen": count only what changes hands during the trap's moves, and use an evaluation verdict otherwise.`;
+
+/**
+ * Added to `PROMPT` for comments that say how often a side wins, in words
+ * (`claimsResults`). Changing it re-asks only those comments.
+ */
+export const RESULT_CLAIMS = `
+
+COMMENTS THAT CLAIM RESULTS
+These comments say how often a side wins with a move or plan ("Most of the games I've won in this line came from Ba6", "Black usually wins in practice"). Nobody can check those games, so a note never repeats such a claim: not as fact, not as the author's results, and not as yours ("is how White usually wins", "decided most of the author's wins"). Follow every rule above, and say what the move or plan does on the board instead (which piece or weakness it hits), or leave the claim out.`;

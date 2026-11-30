@@ -15,6 +15,7 @@ import {
   SHORTEN,
   STANDALONE,
   TRAP_START,
+  RESULT_CLAIMS,
   WRITTEN_FOR_OPPONENT,
 } from './prompt';
 import { convertChapters } from '.';
@@ -464,6 +465,17 @@ describe('convertChapters', () => {
     // Only the London chapter's comment, asked last, carries the side it was written for.
     expect(seen.at(-1)?.writtenFor).toBe('white');
     expect(seen.slice(0, -1).filter((comment) => comment.writtenFor)).toEqual([]);
+  });
+
+  it('tells the model when a comment claims results, asking the rest as before', async () => {
+    const [london] = parseStudy(
+      '[Event "London"]\n\n1. d4 d5 2. Bf4 { Most of the games I\'ve won came from this bishop. } *\n',
+      () => true,
+    );
+    const { ask, asked, addenda } = fakeAsk({});
+    await convertChapters([extracted[0], extractChapter(london, 'white')], ask);
+    expect(addenda).toEqual(['', RESULT_CLAIMS]);
+    expect(asked[1]).toEqual([MODELS.convert, ['Bf4']]);
   });
 
   describe('a comment whose trap starts later', () => {
