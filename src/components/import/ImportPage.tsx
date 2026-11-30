@@ -1,6 +1,13 @@
-import { AsyncBoundary, useController, useDLE, useSuspense } from '@data-client/react';
+import {
+  AsyncBoundary,
+  type EndpointInterface,
+  useController,
+  useDLE,
+  useSuspense,
+} from '@data-client/react';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { Pressable, Spinner, Stack, Text, Textarea, useTheme } from '@reactive/silk-native';
+import { oklch } from '@reactive/silk-core/color';
+import { Input, Pressable, Spinner, Stack, Text, Textarea, useTheme } from '@reactive/silk-native';
 import { Link, useRouter } from 'expo-router';
 import { type ComponentProps, type ReactNode, useCallback, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -11,15 +18,21 @@ import { IconActions } from '@/components/IconActions';
 import { Page } from '@/components/Page';
 import { textColumn } from '@/components/PageIntro';
 import { PieceGlyph } from '@/components/PieceGlyph';
-import { Tip } from '@/components/Tip';
+import { InfoMark, Tip } from '@/components/Tip';
 import { useSettled } from '@/components/useSettled';
 import { type Color, colorName, opposite } from '@/game/replay';
 import { type Mood, sideMood } from '@/game/ending';
-import { sideOf } from '@/game/origin';
+import { type GameSite, sideOf } from '@/game/origin';
 import { dayLabel, type ImportedGame, type Speed } from '@/import/game';
-import { type ImportInput, readInput } from '@/import/input';
+import { type ImportInput, readInput, USERNAME } from '@/import/input';
 import { getAccounts } from '@/resources/accounts';
-import { getLichessGame, getLichessGames } from '@/resources/imported';
+import {
+  type ChesscomLookup,
+  getChesscomGame,
+  getChesscomGames,
+  getLichessGame,
+  getLichessGames,
+} from '@/resources/imported';
 import { positionHref } from '@/review/address';
 import { pieceColors } from '@/theme/pieceColors';
 import { fonts } from '@/theme/theme';
@@ -36,10 +49,10 @@ const CAN_PASTE =
   Boolean(navigator.clipboard?.readText);
 
 /**
- * Import (/import): a box to paste a game, a lichess game's link or a lichess
- * player's name into, and the games it names, each a row that opens it on the
- * board. `q` fills the box, as a link to the page can. The export can't know
- * `q`, so the page reads it in the browser.
+ * Import (/import): a box to paste a game, a lichess or chess.com game's link
+ * or a player's name into, and the games it names, each a row that opens it
+ * on the board. `q` fills the box, as a link to the page can. The export can't
+ * know `q`, so the page reads it in the browser.
  */
 export function ImportPage({ q }: { readonly q?: string }) {
   return (
@@ -49,7 +62,13 @@ export function ImportPage({ q }: { readonly q?: string }) {
       maxWidth={IMPORT_MAX}
     >
       <Stack gap="4" style={styles.content}>
-        <BrowserOnly fallback={<ImportBox text="" onText={() => {}} canPaste={false} />}>
+        <BrowserOnly
+          fallback={
+            <View style={styles.column}>
+              <ImportBox text="" onText={() => {}} canPaste={false} />
+            </View>
+          }
+        >
           {/* The box reads `initial` once, so a new ?q= takes a new box. */}
           <Importer key={q} initial={q ?? ''} />
         </BrowserOnly>
@@ -61,53 +80,75 @@ export function ImportPage({ q }: { readonly q?: string }) {
 /** The box and the games it names (exported for its test). */
 export function Importer({ initial }: { readonly initial: string }) {
   const [text, setText] = useState(initial);
+  // Whose archive holds a chess.com link's game.
+  const [owner, setOwner] = useState('');
   const input = useMemo(() => readInput(text), [text]);
-  // lichess is asked once the lookup stops changing, so a name typed letter by letter asks once.
-  const lookup = lookupOf(input);
+  const player = owner.trim();
+  // A site is asked once the lookup stops changing, so a name typed letter by letter asks once.
+  const lookup = lookupOf(input, player);
+  // One object for both the ask and the row, so the row reads the answer it asked for.
+  const chesscom = useMemo<ChesscomLookup | undefined>(
+    () => (input?.kind === 'chesscom' ? { game: input, player } : undefined),
+    [input, player],
+  );
   const settled = useSettled(lookup, SETTLE_MS) === lookup;
   // The signed-in player's side, in a game they played.
-  const player = useDLE(getAccounts).data?.lichess?.username;
+  const signedIn = useDLE(getAccounts).data?.lichess?.username;
   return (
     <>
-      <ImportBox text={text} onText={setText} canPaste={CAN_PASTE} />
-      {input?.kind === 'pgn' ? (
-        <GameRow game={input.game} side={sideOf(input.game.players, player)} />
-      ) : !settled ? null : input?.kind === 'lichess' ? (
-        <LichessAnswer key={lookup} ask={getLichessGame} arg={input.id}>
-          <LichessGame id={input.id} side={input.side} player={player} />
-        </LichessAnswer>
-      ) : input?.kind === 'username' ? (
-        <LichessPlayer key={lookup} name={input.name} />
+      <View style={styles.column}>
+        <ImportBox text={text} onText={setText} canPaste={CAN_PASTE} />
+        {input?.kind === 'chesscom' ? <OwnerBox name={owner} onName={setOwner} /> : null}
+        {input?.kind === 'pgn' ? (
+          <GameRow game={input.game} side={sideOf(input.game.players, signedIn)} />
+        ) : !settled ? null : input?.kind === 'lichess' ? (
+          <SiteAnswer key={lookup} site="lichess" ask={getLichessGame} arg={input.id}>
+            <LichessGame id={input.id} side={input.side} player={signedIn} />
+          </SiteAnswer>
+        ) : chesscom && lookup ? (
+          <SiteAnswer key={lookup} site="chess.com" ask={getChesscomGame} arg={chesscom}>
+            <ChesscomGame lookup={chesscom} />
+          </SiteAnswer>
+        ) : null}
+      </View>
+      {settled && input?.kind === 'username' ? (
+        <PlayerLists key={lookup} name={input.name} />
       ) : null}
     </>
   );
 }
 
-/** How long a lookup stays the same before lichess is asked for it. */
+/** How long a lookup stays the same before a site is asked for it. */
 const SETTLE_MS = 800;
 
 /**
- * What `input` asks lichess, if anything: the same for a name in any case, or
+ * What `input` asks a site, if anything: the same for a name in any case, or
  * a link with another side, so the answer shown stays, and a new one starts
- * afresh, even after a failure.
+ * afresh, even after a failure. A chess.com link asks nothing until `owner`
+ * names a player.
  */
-function lookupOf(input?: ImportInput) {
+function lookupOf(input: ImportInput | undefined, owner: string) {
   if (input?.kind === 'lichess') return input.id;
   if (input?.kind === 'username') return `@${input.name.toLowerCase()}`;
+  if (input?.kind === 'chesscom' && USERNAME.test(owner)) {
+    return `${input.type}/${input.id}@${owner.toLowerCase()}`;
+  }
   return undefined;
 }
 
 /**
- * lichess's answer to `ask` about `arg`, which `children` read: a spinner
+ * `site`'s answer to `ask` about `arg`, which `children` read: a spinner
  * while it comes, and why not when it can't, with a press to ask again.
  */
-function LichessAnswer({
+function SiteAnswer<A>({
+  site,
   ask,
   arg,
   children,
 }: {
-  readonly ask: typeof getLichessGame | typeof getLichessGames;
-  readonly arg: string;
+  readonly site: GameSite;
+  readonly ask: EndpointInterface<(arg: A) => Promise<unknown>>;
+  readonly arg: A;
   readonly children: ReactNode;
 }) {
   const ctrl = useController();
@@ -128,7 +169,7 @@ function LichessAnswer({
     [ctrl, ask, arg],
   );
   return (
-    <AsyncBoundary fallback={<Waiting />} errorComponent={Failure}>
+    <AsyncBoundary fallback={<Waiting site={site} />} errorComponent={Failure}>
       {children}
     </AsyncBoundary>
   );
@@ -148,26 +189,85 @@ function LichessGame({
   return <GameRow game={game} side={side ?? sideOf(game.players, player)} />;
 }
 
-/** A lichess player's newest games, under the player's name and lichess's mark. */
-function LichessPlayer({ name }: { readonly name: string }) {
+/** A chess.com link's game, found in the archive of the player named, as that player's side. */
+function ChesscomGame({ lookup }: { readonly lookup: ChesscomLookup }) {
+  const game = useSuspense(getChesscomGame, lookup);
+  return <GameRow game={game} side={sideOf(game.players, lookup.player)} />;
+}
+
+/**
+ * The box for whose chess.com game a link names: chess.com finds a game only
+ * in a player's archive.
+ */
+function OwnerBox({
+  name,
+  onName,
+}: {
+  readonly name: string;
+  readonly onName: (name: string) => void;
+}) {
   return (
-    <Stack gap="1">
+    <View style={styles.owner}>
+      <SiteMark site="chess.com" />
+      <Input
+        value={name}
+        onChangeText={onName}
+        placeholder="Whose game?"
+        accessibilityLabel="Whose chess.com game"
+        autoCapitalize="none"
+        autoCorrect={false}
+        spellCheck={false}
+        style={styles.ownerField}
+      />
+      <Tip tip={OWNER_TIP} focusable>
+        <InfoMark size={20} />
+      </Tip>
+    </View>
+  );
+}
+
+const OWNER_TIP = "chess.com finds a game only in its player's archive: type either player's name.";
+
+/** A player's games on each site, each list under its site's mark, side by side where they fit. */
+function PlayerLists({ name }: { readonly name: string }) {
+  return (
+    <View style={styles.lists}>
+      {(['lichess', 'chess.com'] as const).map((site) => (
+        <PlayerGames key={site} site={site} name={name} />
+      ))}
+    </View>
+  );
+}
+
+/** Each site's list of a player's games. */
+const PLAYER_GAMES = { lichess: getLichessGames, 'chess.com': getChesscomGames } as const;
+
+/** A player's games on `site`, under its mark and the player's name. */
+function PlayerGames({ site, name }: { readonly site: GameSite; readonly name: string }) {
+  return (
+    <Stack gap="1" style={styles.list}>
       <View style={styles.listHead}>
-        <LichessMark />
+        <SiteMark site={site} />
         <Text role="body" numberOfLines={1} style={styles.players}>
           {name}
         </Text>
       </View>
-      <LichessAnswer ask={getLichessGames} arg={name}>
-        <LichessGames name={name} />
-      </LichessAnswer>
+      <SiteAnswer site={site} ask={PLAYER_GAMES[site]} arg={name}>
+        <GameList ask={PLAYER_GAMES[site]} name={name} />
+      </SiteAnswer>
     </Stack>
   );
 }
 
-/** A lichess player's newest games, each as the side they played. */
-function LichessGames({ name }: { readonly name: string }) {
-  const games = useSuspense(getLichessGames, name);
+/** A player's games, as `ask` lists them, each as the side they played. */
+function GameList({
+  ask,
+  name,
+}: {
+  readonly ask: (typeof PLAYER_GAMES)[GameSite];
+  readonly name: string;
+}) {
+  const games = useSuspense(ask, name);
   if (!games.length) return <Reason text="No games yet." />;
   return (
     <Stack gap="1">
@@ -178,24 +278,25 @@ function LichessGames({ name }: { readonly name: string }) {
   );
 }
 
-/** lichess's mark: a knight on a light disc. */
-function LichessMark() {
+/** A site's mark: lichess's knight on a light disc, chess.com's pawn on green. */
+function SiteMark({ site }: { readonly site: GameSite }) {
+  const { style, piece } = SITE_MARKS[site];
   return (
-    <View role="img" aria-label="lichess" style={styles.mark}>
-      <PieceGlyph role="knight" color="black" size={14} />
+    <View role="img" aria-label={site} style={[styles.mark, style]}>
+      <PieceGlyph role={piece.role} color={piece.color} size={14} />
     </View>
   );
 }
 
-function Waiting() {
+function Waiting({ site }: { readonly site: GameSite }) {
   return (
     <View style={styles.waiting}>
-      <Spinner tone="accent" label="Asking lichess" />
+      <Spinner tone="accent" label={`Asking ${site}`} />
     </View>
   );
 }
 
-/** Why lichess gave nothing, with a press to `retry`. */
+/** Why a site gave nothing, with a press to `retry`. */
 function LookupFailure({ error, retry }: { readonly error: Error; readonly retry: () => void }) {
   return (
     <Reason text={error.message}>
@@ -403,14 +504,46 @@ const SPEED_ICON: Record<Speed, ComponentProps<typeof Ionicons>['name']> = {
   daily: 'sunny-outline',
 };
 
-/** The page's width at most: a list, not a board. */
-const IMPORT_MAX = 640;
+/** The page's width at most: room for two sites' lists side by side. */
+const IMPORT_MAX = 1120;
+
+/** The box's width at most, and a single game's under it. */
+const COLUMN_MAX = 640;
+
+/** How narrow a site's list gets before the lists stack. */
+const LIST_MIN = 480;
+
+/** chess.com's green, behind its pawn. */
+const CHESSCOM_GREEN = oklch(0.62, 0.13, 140);
+
+/** How each site's mark looks: its disc, and its piece. */
+const SITE_MARKS: Record<
+  GameSite,
+  {
+    style: { borderRadius: number; backgroundColor: string };
+    piece: { role: 'knight' | 'pawn'; color: Color };
+  }
+> = {
+  lichess: {
+    style: { borderRadius: 9, backgroundColor: pieceColors.white },
+    piece: { role: 'knight', color: 'black' },
+  },
+  'chess.com': {
+    style: { borderRadius: 5, backgroundColor: CHESSCOM_GREEN },
+    piece: { role: 'pawn', color: 'white' },
+  },
+};
 
 /** The row's corners: its face and its focus ring share them. */
 const ROW_RADIUS = 12;
 
 const styles = StyleSheet.create({
   content: { ...textColumn, maxWidth: IMPORT_MAX },
+  column: { width: '100%', maxWidth: COLUMN_MAX, gap: 16 },
+  owner: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  ownerField: { flex: 1, minWidth: 0 },
+  lists: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 48, rowGap: 24 },
+  list: { flexGrow: 1, flexShrink: 1, flexBasis: LIST_MIN, minWidth: 0 },
   box: { flexDirection: 'row', alignItems: 'flex-start' },
   // Leaves room for the button at its end, so no text runs under it.
   field: {
@@ -450,14 +583,7 @@ const styles = StyleSheet.create({
     minHeight: 36,
     paddingHorizontal: 12,
   },
-  mark: {
-    width: 18,
-    height: 18,
-    borderRadius: 9,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: pieceColors.white,
-  },
+  mark: { width: 18, height: 18, alignItems: 'center', justifyContent: 'center' },
   waiting: { alignItems: 'center', paddingVertical: 16 },
   reason: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 52, paddingLeft: 12 },
   reasonText: { flex: 1 },

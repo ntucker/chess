@@ -43,20 +43,55 @@ const ORIGIN = {
 } as const;
 const opened = (side: 'white' | 'black') => positionHref(MOVES, 4, side, undefined, ORIGIN);
 
-/** lichess, answering every request with `status` and `body`; the addresses asked are kept. */
+/**
+ * The sites, as the page asks them: lichess answers every request with one
+ * status and body (`lichess`), chess.com each address from its routes
+ * (`chesscom`), else 404. The addresses asked are kept.
+ */
 let asked: string[] = [];
+let lichessAnswer = { status: 200, body: PGN };
+let chesscomRoutes: Record<string, { json: unknown }> = {};
 function lichess(status: number, body = '') {
-  globalThis.fetch = async (url: RequestInfo | URL) => {
-    asked.push(String(url));
-    return { ok: status < 400, status, text: async () => body } as Response;
-  };
+  lichessAnswer = { status, body };
 }
+function chesscom(routes: Record<string, { json: unknown }>) {
+  chesscomRoutes = routes;
+}
+/** The paths asked of `host`, in order. */
+const askedOf = (host: string) =>
+  asked.map((url) => new URL(url)).flatMap((url) => (url.host === host ? [url.pathname] : []));
+
+const CHESSCOM = 'https://api.chess.com/pub/player';
+/** A chess.com month holding one live game, `id`, its PGN as chess.com writes it. */
+const chesscomMonth = (white: string, black: string, id: number) => ({
+  json: {
+    games: [
+      {
+        pgn: `[White "${white}"]\n[Black "${black}"]\n[Result "1-0"]\n[Link "https://www.chess.com/game/live/${id}"]\n\n1. e4 e5 2. Nf3 1-0`,
+      },
+    ],
+  },
+});
 
 beforeEach(() => {
   localStorage.clear();
   mockFollow.mockClear();
   asked = [];
   lichess(200, PGN);
+  chesscom({});
+  globalThis.fetch = async (url: RequestInfo | URL) => {
+    asked.push(String(url));
+    const route = chesscomRoutes[String(url)];
+    const { status, body } = new URL(String(url)).host.endsWith('chess.com')
+      ? { status: route ? 200 : 404, body: '' }
+      : lichessAnswer;
+    return {
+      ok: status < 400,
+      status,
+      text: async () => body,
+      json: async () => route?.json,
+    } as Response;
+  };
 });
 afterEach(() => {
   jest.restoreAllMocks();
@@ -79,15 +114,20 @@ async function render(initial: string) {
   return { host, unmount: () => act(() => root.unmount()) };
 }
 
+/** How long the page waits for typing to stop (`SETTLE_MS`), and a little more. */
+const SETTLE = 900;
+
 const settle = (ms = 0) => act(() => new Promise((resolve) => setTimeout(resolve, ms)));
 
 const byLabel = (host: HTMLElement, label: string) =>
   host.querySelector<HTMLElement>(`[aria-label="${label}"]`);
 
-function type(host: HTMLElement, text: string) {
-  const box = host.querySelector('textarea')!;
+/** Types `text` into the box, or into `field` (the box for whose chess.com game). */
+function type(host: HTMLElement, text: string, field: 'textarea' | 'input' = 'textarea') {
+  const box = host.querySelector(field)!;
+  const prototype = field === 'textarea' ? HTMLTextAreaElement : HTMLInputElement;
   act(() => {
-    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(box, text);
+    Object.getOwnPropertyDescriptor(prototype.prototype, 'value')!.set!.call(box, text);
     box.dispatchEvent(new Event('input', { bubbles: true }));
   });
 }
@@ -124,17 +164,46 @@ describe('Importer', () => {
     unmount();
   });
 
-  it("lists a lichess player's games under lichess's mark, each as the side they played", async () => {
+  it("lists a player's games on both sites, each under its mark, each as the side they played", async () => {
     lichess(200, `${PGN}\n\n[White "TryingHard87"]\n[Black "erik"]\n\n1. e4 e5 *`);
+    chesscom({
+      [`${CHESSCOM}/tryinghard87/games/archives`]: {
+        json: { archives: [`${CHESSCOM}/tryinghard87/games/2026/11`] },
+      },
+      [`${CHESSCOM}/tryinghard87/games/2026/11`]: chesscomMonth('TryingHard87', 'ana', 7),
+    });
     const { host, unmount } = await render('TryingHard87');
-    expect(new URL(asked[0]).pathname).toBe('/api/games/user/TryingHard87');
+    await settle();
+    expect(askedOf('lichess.org')).toEqual(['/api/games/user/TryingHard87']);
     expect(byLabel(host, 'lichess')).not.toBeNull();
     expect(byLabel(host, 'Open Lance5500 – TryingHard87 as Black')).not.toBeNull();
     expect(byLabel(host, 'Open TryingHard87 – erik as White')).not.toBeNull();
+    expect(byLabel(host, 'chess.com')).not.toBeNull();
+    expect(byLabel(host, 'Open TryingHard87 – ana as White')).not.toBeNull();
     unmount();
   });
 
-  it('asks lichess once typing stops', async () => {
+  it("finds a chess.com link's game in the archive of the player named, as their side", async () => {
+    chesscom({
+      [`${CHESSCOM}/ana/games/archives`]: { json: { archives: [`${CHESSCOM}/ana/games/2026/11`] } },
+      [`${CHESSCOM}/ana/games/2026/11`]: chesscomMonth('erik', 'Ana', 186299800014),
+    });
+    const { host, unmount } = await render('https://www.chess.com/game/live/186299800014');
+    // Nothing is asked until the box for whose game names a player.
+    expect(byLabel(host, 'Whose chess.com game')).not.toBeNull();
+    expect(asked).toEqual([]);
+    type(host, 'ana', 'input');
+    await settle(SETTLE);
+    await settle();
+    expect(askedOf('api.chess.com')).toEqual([
+      '/pub/player/ana/games/archives',
+      '/pub/player/ana/games/2026/11',
+    ]);
+    expect(byLabel(host, 'Open erik – Ana as Black')).not.toBeNull();
+    unmount();
+  });
+
+  it('asks each site once typing stops', async () => {
     const { host, unmount } = await render('');
     type(host, 'eri');
     type(host, 'erik');
@@ -142,20 +211,26 @@ describe('Importer', () => {
     expect(asked).toEqual([]);
     await settle(600);
     await settle();
-    expect(asked.map((url) => new URL(url).pathname)).toEqual(['/api/games/user/erik']);
+    expect(asked.map((url) => new URL(url).pathname)).toEqual([
+      '/api/games/user/erik',
+      '/pub/player/erik/games/archives',
+    ]);
     unmount();
   });
 
-  it('says why lichess gave nothing, and asks again on a press', async () => {
+  it('says why each site gave nothing, and asks that site again on a press', async () => {
     lichess(404);
     // React reports the error its boundary caught.
     jest.spyOn(console, 'error').mockImplementation(() => {});
     const { host, unmount } = await render('nobody');
     expect(host.textContent).toContain('No lichess player by that name.');
+    expect(host.textContent).toContain('No chess.com player by that name.');
     lichess(200, PGN);
+    // lichess's list comes first.
     await act(async () => byLabel(host, 'Try again')!.click());
     await settle();
-    expect(asked).toHaveLength(2);
+    expect(askedOf('lichess.org')).toHaveLength(2);
+    expect(askedOf('api.chess.com')).toHaveLength(1);
     expect(host.textContent).toContain('Lance5500 1612 – TryingHard87 1580');
     unmount();
   });

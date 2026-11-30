@@ -13,6 +13,8 @@ const UPDATED = 'November 30, 2026';
 
 const LICHESS_PRIVACY = 'https://lichess.org/privacy';
 
+const CHESSCOM_PRIVACY = 'https://www.chess.com/legal/privacy';
+
 const GITHUB_PRIVACY =
   'https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement';
 
@@ -31,8 +33,8 @@ export function PrivacyPolicy() {
       <View style={styles.content}>
         <PageIntro eyebrow={`Updated ${UPDATED}`} title="Privacy">
           Opening Night collects nothing about you. It has no accounts of its own, ads, analytics or
-          tracking, and it sends nothing you do to anyone, except to lichess when you import a game
-          from it or sign in with it.
+          tracking, and it sends nothing you do to anyone, except to lichess or chess.com when you
+          import a game from them, and to lichess when you sign in with it.
         </PageIntro>
         <Section heading="What stays on your device">
           Your settings, your progress through the lessons and the opportunities you save are saved
@@ -40,14 +42,17 @@ export function PrivacyPolicy() {
           never leave it. Uninstalling the app, or clearing the site&apos;s data in your browser,
           deletes them.
         </Section>
-        <Section heading="Importing a game from lichess">
-          When you paste a lichess game&apos;s link or type a lichess player&apos;s name into
-          Import, the app asks lichess for that game, or for that player&apos;s recent games. It
-          sends lichess only the game&apos;s id or the name you typed, without your account, and
-          saves nothing lichess sends back: a game stays in memory while the app is open, and a
-          player&apos;s list for a few minutes. A game you paste in full (a PGN) is read on your
-          device and sent nowhere. lichess handles these requests under its{' '}
-          <ExternalLink url={LICHESS_PRIVACY}>privacy policy</ExternalLink>.
+        <Section heading="Importing a game from lichess or chess.com">
+          When you paste a game&apos;s link or type a player&apos;s name into Import, the app asks
+          that game&apos;s site for it, or both sites for that player&apos;s recent games. chess.com
+          finds a game only among its player&apos;s games, so for a chess.com link the app asks for
+          the games of the player you name. It sends each site only the game&apos;s id or the name
+          you typed, without your account, and saves nothing they send back: a game stays in memory
+          while the app is open, and a player&apos;s list for a few minutes. A game you paste in
+          full (a PGN) is read on your device and sent nowhere. The sites handle these requests
+          under their own policies: lichess&apos;s{' '}
+          <ExternalLink url={LICHESS_PRIVACY}>privacy policy</ExternalLink> and chess.com&apos;s{' '}
+          <ExternalLink url={CHESSCOM_PRIVACY}>privacy policy</ExternalLink>.
         </Section>
         <Section heading="Signing in with lichess">
           You can sign in with your lichess account, so the opportunity finder counts real lichess
@@ -75,8 +80,8 @@ export function PrivacyPolicy() {
         </Section>
         <Section heading="Children">
           The app collects no information from anyone, including children under 13. Importing a game
-          from lichess and signing in with it, described above, are the only times it sends anything
-          about you, and only to lichess.
+          and signing in with lichess, described above, are the only times it sends anything about
+          you, and only to lichess or chess.com.
         </Section>
         <Section heading="Questions">
           Ask on the app&apos;s{' '}

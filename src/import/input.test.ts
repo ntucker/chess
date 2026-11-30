@@ -23,6 +23,21 @@ describe('readInput', () => {
     });
   });
 
+  it("reads a chess.com game's link from its game, old game or analysis page, live or daily", () => {
+    const live = { kind: 'chesscom', id: '186299800014', type: 'live' };
+    expect(readInput('https://www.chess.com/game/live/186299800014')).toEqual(live);
+    expect(readInput('chess.com/live/game/186299800014?username=erik')).toEqual(live);
+    expect(readInput('https://www.chess.com/analysis/game/live/186299800014/')).toEqual(live);
+    expect(readInput('https://www.chess.com/game/daily/1067252730#move=3')).toEqual({
+      kind: 'chesscom',
+      id: '1067252730',
+      type: 'daily',
+    });
+    // A chess.com page that isn't a game.
+    expect(readInput('https://www.chess.com/member/erik')).toBeUndefined();
+    expect(readInput('https://www.chess.com/game/live/abc')).toBeUndefined();
+  });
+
   it("reads a single word as a player's name, as lichess allows names", () => {
     expect(readInput('erik')).toEqual({ kind: 'username', name: 'erik' });
     expect(readInput(' Lance5500\n')).toEqual({ kind: 'username', name: 'Lance5500' });
