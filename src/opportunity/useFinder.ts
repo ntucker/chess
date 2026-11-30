@@ -96,9 +96,10 @@ const REPLIES_AT_ONCE = 4;
  */
 export function useSetupFinder(ask: FinderAsk | undefined): SetupRun {
   const ctrl = useController();
-  // Raised by `more`, and only for the ask it was raised on: a new ask starts at the live budget.
-  const [deeper, setDeeper] = useState<{ ask: FinderAsk; sketches: number }>();
-  const sketches = deeper && deeper.ask === ask ? deeper.sketches : LIVE_SETUP_SKETCHES;
+  // The presses of `more`, counted only for the ask they were made on: a new ask starts afresh.
+  const [deeper, setDeeper] = useState<{ ask: FinderAsk; presses: number }>();
+  const presses = deeper && deeper.ask === ask ? deeper.presses : 0;
+  const sketches = LIVE_SETUP_SKETCHES * (1 + presses);
   // Worked out behind the screen's own renders: a walk takes 5 to 12 ms in Node
   // (more on a phone), and the store changes at every depth of every search.
   const state = useDeferredValue(use(StateContext));
@@ -176,9 +177,7 @@ export function useSetupFinder(ask: FinderAsk | undefined): SetupRun {
           }
         : undefined,
     more:
-      ask && result?.cut && !running
-        ? () => setDeeper({ ask, sketches: sketches + LIVE_SETUP_SKETCHES })
-        : undefined,
+      ask && result?.cut && !running ? () => setDeeper({ ask, presses: presses + 1 }) : undefined,
   };
 }
 
