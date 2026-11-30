@@ -5,7 +5,7 @@ import { sanToUci } from '@/game/replay';
 
 import { MIN_GAMES } from './limits';
 import { at, evaluation, type Lines, search, START } from './opportunity.fixture';
-import { estimateSetups, findSetups } from './setups';
+import { estimateSetups, findSetups, type SetupResult } from './setups';
 import { type Answers, type MoveCounts, repliesFrom, type Request, type Spot } from './walk';
 
 const counts = new Map<string, MoveCounts>();
@@ -51,6 +51,23 @@ const known: Answers = {
 const run = (answers: Answers) =>
   findSetups({ start: START, line: at(OPENING).line, side: 'black', answers });
 
+/** `walk` called again, answering what it asks for from `known`, until it asks for nothing (or 50 rounds). */
+function settle(walk: (answers: Answers) => SetupResult): SetupResult {
+  const asked = new Set<string>();
+  const has = (kind: Request['kind'], { key }: Spot) => asked.has(`${kind} ${key}`);
+  const answers: Answers = {
+    replies: (spot) => (has('replies', spot) ? known.replies(spot) : undefined),
+    analysis: (spot) =>
+      has('full', spot) || has('sketch', spot) ? known.analysis(spot) : undefined,
+  };
+  let result = walk(answers);
+  for (let round = 0; result.requests.length && round < 50; round++) {
+    for (const { kind, spot } of result.requests) asked.add(`${kind} ${spot.key}`);
+    result = walk(answers);
+  }
+  return result;
+}
+
 describe('findSetups', () => {
   it('scores a set-up by reach × payoff, from the higher of the board and the move before', () => {
     const { setups, board, requests } = run(known);
@@ -71,18 +88,7 @@ describe('findSetups', () => {
   });
 
   it('asks for what it lacks and settles on the same set-ups', () => {
-    const asked = new Set<string>();
-    const has = (kind: Request['kind'], { key }: Spot) => asked.has(`${kind} ${key}`);
-    const answers: Answers = {
-      replies: (spot) => (has('replies', spot) ? known.replies(spot) : undefined),
-      analysis: (spot) =>
-        has('full', spot) || has('sketch', spot) ? known.analysis(spot) : undefined,
-    };
-    let result = run(answers);
-    for (let round = 0; result.requests.length && round < 50; round++) {
-      for (const { kind, spot } of result.requests) asked.add(`${kind} ${spot.key}`);
-      result = run(answers);
-    }
+    const result = settle(run);
     expect(result.requests).toEqual([]);
     expect(result.setups).toEqual(run(known).setups);
   });
@@ -119,5 +125,40 @@ describe('estimateSetups', () => {
       kind: 'sketch',
       spot: { line: at(OPENING).line, key: at(OPENING).key },
     });
+  });
+
+  it('stops at its sketch budget, asking for nothing past it, and says it was cut short', () => {
+    const input = { start: START, line: at(OPENING).line, side: 'black' as const, answers: known };
+    expect(estimateSetups(input).cut).toBe(false);
+    // The board's sketch is the whole budget: no set-up position is sketched.
+    const cut = estimateSetups({ ...input, limits: { sketches: 1 } });
+    expect(cut).toMatchObject({ cut: true, setups: [] });
+    expect(cut.board).toBeCloseTo(0.4);
+    const none = estimateSetups({
+      ...input,
+      answers: { replies: known.replies, analysis: () => undefined },
+      limits: { sketches: 1 },
+    });
+    expect(none.requests.filter(({ kind }) => kind === 'sketch')).toHaveLength(1);
+  });
+
+  it('asks for nothing past the sketch where it was cut short', () => {
+    const walk = (answers: Answers, sketches?: number) =>
+      estimateSetups({
+        start: START,
+        line: at(OPENING).line,
+        side: 'black',
+        answers,
+        limits: { sketches },
+      });
+    for (const sketches of [1, 2, 3, 4, 5, 6, 8]) {
+      settle((answers) => {
+        const result = walk(answers, sketches);
+        // Up to the cut it asks what the whole walk asks, in the same order, and nothing after it.
+        const whole = walk(answers).requests.slice(0, result.requests.length);
+        expect({ sketches, requests: result.requests }).toEqual({ sketches, requests: whole });
+        return result;
+      });
+    }
   });
 });

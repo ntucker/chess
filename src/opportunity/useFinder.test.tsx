@@ -11,6 +11,7 @@ import { listing } from '@/review/review.fixture';
 import { lineKeys } from '@/lesson/select';
 import * as explorer from '@/resources/explorer';
 
+import { LIVE_SETUP_SKETCHES } from './limits';
 import * as setups from './setups';
 import { type FinderAsk, type SetupRun, useSetupFinder } from './useFinder';
 
@@ -116,6 +117,7 @@ describe('useSetupFinder', () => {
     const spot = (n: number) => ({ line: [...STAFFORD, `a${n}`], key: `k${n}` });
     jest.spyOn(setups, 'estimateSetups').mockReturnValue({
       setups: [],
+      cut: false,
       requests: [
         ...[1, 2, 3, 4, 5, 6].map((n) => ({ kind: 'replies' as const, spot: spot(n) })),
         { kind: 'sketch', spot: spot(7) },
@@ -161,6 +163,22 @@ describe('useSetupFinder', () => {
     mockShares.mockClear();
     await act(async () => runs.at(-1)!.retry!());
     expect(mockShares).toHaveBeenCalledWith(1500, [...STAFFORD, 'd2d3']);
+  });
+
+  it('searches deeper on request once a run stops at its budget, and starts a new ask afresh', async () => {
+    const estimate = jest
+      .spyOn(setups, 'estimateSetups')
+      .mockReturnValue({ setups: [], requests: [], cut: true });
+    const budget = () => estimate.mock.calls.at(-1)![0].limits?.sketches;
+    await render(ASK);
+    expect(budget()).toBe(LIVE_SETUP_SKETCHES);
+    await act(async () => runs.at(-1)!.more!());
+    expect(budget()).toBe(2 * LIVE_SETUP_SKETCHES);
+    await render({ ...ASK, side: 'black' });
+    expect(budget()).toBe(LIVE_SETUP_SKETCHES);
+    estimate.mockReturnValue({ setups: [], requests: [], cut: false });
+    await render(ASK);
+    expect(runs.at(-1)!.more).toBeUndefined();
   });
 
   it("asks lichess's explorer for the replies when that is the run's source, never Maia", async () => {

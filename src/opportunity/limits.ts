@@ -48,6 +48,11 @@ export interface Limits {
   readonly lineFloor: number;
   /** Set-ups: a set-up is listed with a payoff over this. */
   readonly minPayoff: number;
+  /**
+   * Set-ups: the most positions the walk sketches, in its order; past it, it
+   * asks for no more and reports itself cut short (`SetupResult.cut`).
+   */
+  readonly sketches: number;
 }
 
 /**
@@ -84,13 +89,21 @@ export const LIMITS: Limits = {
   lineFloor: 0.02,
   // The live list's floor: one point.
   minPayoff: 0.01,
+  sketches: Infinity,
 };
 
 /**
- * The live set-up estimate's limits (`useSetupFinder`): routes of at most 6
- * plies, so a run ends. From 6.Qa4 in the London, 6 plies takes 278 searches
- * and 24 never finishes in the app; both show the same top three set-ups
- * (6...Be7 7.Ba6, 6...Qd7 7.Bb5, 6...Bd6 7.Bg3 Ne4 8.Ba6) after 75 searches.
- * To be set again after timing it on a phone (piece M).
+ * The live set-up estimate's sketch budget (`Limits.sketches`), which
+ * `useSetupFinder` owns: a run starts with this many and each "Search deeper"
+ * adds as many again. From 6.Qa4 in the London, the top three set-ups
+ * (6...Be7 7.Ba6, 6...Qd7 7.Bb5, 6...Bd6 7.Bg3 Ne4 8.Ba6) settle after 75
+ * sketches, of 278 for all 6 plies; from 5...Nc6 all 6 plies took about 2,500
+ * sketches and 12 minutes in a browser.
+ */
+export const LIVE_SETUP_SKETCHES = 100;
+
+/**
+ * The live set-up estimate's other limits: routes of at most 6 plies. To be
+ * set again, with the budget, after timing it on a phone (piece M).
  */
 export const LIVE_SETUP_LIMITS: Partial<Limits> = { maxPlies: 6 };

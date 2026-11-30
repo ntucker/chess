@@ -247,7 +247,9 @@ function FinderPart({
       ? 'The search stopped short: an engine failed.'
       : rows.length
         ? undefined
-        : 'No opportunity found from here.';
+        : run.more
+          ? 'No opportunity found nearby.'
+          : 'No opportunity found from here.';
   return (
     <View>
       <Inline gap="2" align="center" style={[styles.finder, STATIC.finderHead]}>
@@ -277,17 +279,21 @@ function FinderPart({
 }
 
 /**
- * The finder's button: run it from the board's position, or where it already
- * runs from there and stopped short, try the failed answers again; disabled
- * while it runs or once it is done.
+ * The finder's button: run it from the board's position; where it already
+ * runs from there and stopped, try the failed answers again, or else search
+ * past its budget; disabled while it runs or once it is done.
  */
 function finderAction(from: FinderProps['from'], run: SetupRun, onFind: () => void): IconAction {
   if (from !== 'here') return { icon: 'search', tip: FIND_TIP, onPress: onFind };
   if (run.retry && !run.running) return { icon: 'refresh', tip: 'Try again', onPress: run.retry };
+  if (run.more) return { icon: 'play-forward', tip: DEEPER_TIP, onPress: run.more };
   return { icon: 'search', tip: FIND_TIP };
 }
 
 const FIND_TIP = 'Find set-ups from this position';
+
+const DEEPER_TIP =
+  'Search deeper: the search stopped after the nearest positions, and this carries on past them';
 
 const SEARCHING_TIP =
   'Searching on this device: the likeliest set-ups show within seconds, and the numbers sharpen as Stockfish looks deeper.';

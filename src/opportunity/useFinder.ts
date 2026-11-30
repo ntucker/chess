@@ -6,7 +6,7 @@ import {
   useSubscription,
 } from '@data-client/react';
 import { INITIAL_FEN } from 'chessops/fen';
-import { use, useDeferredValue, useEffect, useMemo } from 'react';
+import { use, useDeferredValue, useEffect, useMemo, useState } from 'react';
 
 import type { Color } from '@/game/replay';
 import type { Lesson, Uci } from '@/lesson/lesson';
@@ -22,7 +22,7 @@ import { type ExplorerCounts, getExplorerCounts } from '@/resources/explorer';
 import { getMaiaShares } from '@/resources/maia';
 import { useNeedsStockfish } from '@/stockfish/demand';
 
-import { LIVE_SETUP_LIMITS, MIN_GAMES } from './limits';
+import { LIVE_SETUP_LIMITS, LIVE_SETUP_SKETCHES, MIN_GAMES } from './limits';
 import { estimateSetups, type Setup } from './setups';
 import {
   type Answers,
@@ -59,6 +59,12 @@ export interface SetupRun {
   readonly running: boolean;
   /** Asks again for the answers that failed; none while none has. */
   readonly retry?: () => void;
+  /**
+   * Searches further: the run stopped at its sketch budget (`Limits.sketches`)
+   * with positions left, and this raises the budget by as much again. None
+   * while it runs or when nothing was left.
+   */
+  readonly more?: () => void;
 }
 
 const NO_LINE: readonly Uci[] = [];
@@ -78,7 +84,8 @@ const REPLIES_AT_ONCE = 4;
  * missing ones: the replies a few at a time, and Stockfish's one at a time
  * behind every search a screen shows (`getAnalysisBehind`), so the board's own
  * searches never wait for it. The estimate asks nearest first, so the closest
- * set-ups show within seconds and the rest follow. Pass no `ask` while the
+ * set-ups show within seconds and the rest follow, until it has sketched
+ * `LIVE_SETUP_SKETCHES` positions; `more` lets it go on. Pass no `ask` while the
  * screen isn't in front: nothing is worked out or asked for.
  *
  * ```ts
@@ -89,6 +96,10 @@ const REPLIES_AT_ONCE = 4;
  */
 export function useSetupFinder(ask: FinderAsk | undefined): SetupRun {
   const ctrl = useController();
+  // The presses of `more`, counted only for the ask they were made on: a new ask starts afresh.
+  const [deeper, setDeeper] = useState<{ ask: FinderAsk; presses: number }>();
+  const presses = deeper && deeper.ask === ask ? deeper.presses : 0;
+  const sketches = LIVE_SETUP_SKETCHES * (1 + presses);
   // Worked out behind the screen's own renders: a walk takes 5 to 12 ms in Node
   // (more on a phone), and the store changes at every depth of every search.
   const state = useDeferredValue(use(StateContext));
@@ -106,12 +117,12 @@ export function useSetupFinder(ask: FinderAsk | undefined): SetupRun {
           }
         : undefined,
     };
-    const { requests, setups } = estimateSetups({
+    const { requests, setups, cut } = estimateSetups({
       start: INITIAL_FEN,
       line,
       side,
       answers,
-      limits: LIVE_SETUP_LIMITS,
+      limits: { ...LIVE_SETUP_LIMITS, sketches },
     });
     // An answer that failed is not asked again: the walk goes on where it can.
     const isFailed = ({ kind, spot }: (typeof requests)[number]) =>
@@ -122,8 +133,9 @@ export function useSetupFinder(ask: FinderAsk | undefined): SetupRun {
       asking: requests.filter((request) => !isFailed(request)),
       failed: requests.filter(isFailed),
       setups,
+      cut,
     };
-  }, [ask, ctrl, state]);
+  }, [ask, ctrl, state, sketches]);
 
   const asking = result?.asking ?? [];
   const search = asking.find(({ kind }) => kind !== 'replies');
@@ -147,10 +159,11 @@ export function useSetupFinder(ask: FinderAsk | undefined): SetupRun {
   }, [ask, ctrl, wanted]);
 
   const failed = result?.failed ?? [];
+  const running = asking.length > 0;
   return {
     line: ask?.line ?? NO_LINE,
     setups: result?.setups ?? NO_SETUPS,
-    running: asking.length > 0,
+    running,
     // Clearing an answer's error asks for it again: the replies through the effect, Stockfish's
     // through the manager, which restarts a search that gave up once it is invalidated.
     retry:
@@ -163,6 +176,8 @@ export function useSetupFinder(ask: FinderAsk | undefined): SetupRun {
             }
           }
         : undefined,
+    more:
+      ask && result?.cut && !running ? () => setDeeper({ ask, presses: presses + 1 }) : undefined,
   };
 }
 

@@ -307,6 +307,17 @@ describe('OpportunityList', () => {
     expect(retry).toHaveBeenCalledTimes(1);
   });
 
+  it('searches deeper from the button once the search stops at its budget', () => {
+    const more = jest.fn();
+    const finder = { ...DONE, run: { ...DONE.run, more } };
+    const said = render({ finder }, (host) => {
+      act(() => host.querySelector<HTMLElement>(`[aria-label^="Search deeper"]`)!.click());
+      return host.textContent ?? '';
+    });
+    expect(said).toContain('No opportunity found nearby.');
+    expect(more).toHaveBeenCalledTimes(1);
+  });
+
   it("lists the saved finds under their source after the lesson's, then the set-ups", () => {
     const onUnsave = jest.fn();
     const kept = savedFind(FIND, { from: 'lichess', band: 1400 });
