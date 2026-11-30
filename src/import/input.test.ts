@@ -82,5 +82,9 @@ describe('readInput', () => {
       kind: 'pgn',
       game: { moves: ['e2e4', 'e7e5'] },
     });
+    expect(readInput('1. e4 e5 {see https://lichess.org/q7ZvsdUF} 2. Nf3 *')).toMatchObject({
+      kind: 'pgn',
+      game: { moves: ['e2e4', 'e7e5', 'g1f3'] },
+    });
   });
 });

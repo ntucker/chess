@@ -15,8 +15,10 @@ export type ImportInput =
  * game, and the side its address ends in (`lichess.org/q7ZvsdUF/black`); a
  * chess.com link names its game and whether it was live or daily; a
  * single word is a player's name, even one that is also a move (`e4`), as the
- * plan for the box has it. Text around a game's link names that game, as apps
- * share one ("My game on lichess: https://…"); anything else is read as a PGN.
+ * plan for the box has it. Text that opens as a PGN does (a tag pair or a
+ * move number) is read as one, though its tags and comments hold links;
+ * other text names the first game whose link it holds, as apps share one ("My
+ * game on lichess: https://…"), and failing that is read as a PGN.
  *
  * ```ts
  * readInput('lichess.org/q7ZvsdUFabcd#12'); // { kind: 'lichess', id: 'q7ZvsdUF' }
@@ -25,7 +27,7 @@ export type ImportInput =
 export function readInput(text: string): ImportInput | undefined {
   const trimmed = text.trim();
   if (USERNAME.test(trimmed)) return { kind: 'username', name: trimmed };
-  const linked = linkedGame(trimmed) ?? (TAG_PAIR.test(trimmed) ? undefined : linkAmong(trimmed));
+  const linked = PGN_START.test(trimmed) ? undefined : linkAmong(trimmed);
   if (linked) return linked;
   const game = gameFromPgn(trimmed);
   return game && { kind: 'pgn', game };
@@ -48,11 +50,8 @@ function linkAmong(text: string): ImportInput | undefined {
   return undefined;
 }
 
-/**
- * A PGN's opening tag pair (`[Site "https://lichess.org/…"]`): its tags hold
- * links of their own, so a PGN is never searched for one.
- */
-const TAG_PAIR = /^\[\w+\s+"/;
+/** How a PGN opens: a tag pair (`[Site "https://lichess.org/…"]`) or the first move's number. */
+const PGN_START = /^(\[\w+\s+"|\d+\.)/;
 
 /** Brackets, quotes and a sentence's end around a link. */
 const AROUND_LINK = /^[("'<[]+|[)"'>\].,;:!?]+$/g;
