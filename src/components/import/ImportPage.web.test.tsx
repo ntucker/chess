@@ -306,6 +306,7 @@ describe('Importer', () => {
   it('writes nothing on leaving the box with the name already kept', async () => {
     localStorage.setItem(storageKey('accounts'), accountsText({ chesscom: { username: 'ana' } }));
     const { host, unmount } = await render('');
+    // Only a trailing space apart from the kept name.
     type(host, 'ana ', 'input');
     const write = jest.spyOn(Storage.prototype, 'setItem');
     await leave(host);
@@ -320,8 +321,8 @@ describe('Importer', () => {
     await settle(SETTLE);
     await settle();
     expect(savedChesscom()).toEqual({ username: 'zara' });
-    // The box shows the saved name, not the draft, so a name another tab saves
-    // later shows there and no draft is left to write over it.
+    // The trailing space keeps the draft unlike the saved name, so 'zara' in the
+    // box can only be the hand-back; with no draft left, leaving has nothing to write.
     expect((byLabel(host, 'Your chess.com name') as HTMLInputElement).value).toBe('zara');
     const write = jest.spyOn(Storage.prototype, 'setItem');
     await leave(host);
