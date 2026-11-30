@@ -7,7 +7,16 @@ import {
 } from '@data-client/react';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { oklch } from '@reactive/silk-core/color';
-import { Input, Pressable, Spinner, Stack, Text, Textarea, useTheme } from '@reactive/silk-native';
+import {
+  Input,
+  type InputProps,
+  Pressable,
+  Spinner,
+  Stack,
+  Text,
+  Textarea,
+  useTheme,
+} from '@reactive/silk-native';
 import { Link, useRouter } from 'expo-router';
 import {
   type ComponentProps,
@@ -15,7 +24,6 @@ import {
   useCallback,
   useEffect,
   useMemo,
-  useRef,
   useState,
 } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -33,7 +41,7 @@ import { type Mood, sideMood } from '@/game/ending';
 import { type GameSite, sideOf } from '@/game/origin';
 import { dayLabel, type ImportedGame, type Speed } from '@/import/game';
 import { type ImportInput, readInput, USERNAME } from '@/import/input';
-import { getAccounts, saveChesscomName } from '@/resources/accounts';
+import { getAccounts, rememberChesscomName, saveChesscomName } from '@/resources/accounts';
 import {
   type ChesscomLookup,
   getChesscomGame,
@@ -95,7 +103,8 @@ export function Importer({ initial }: { readonly initial: string }) {
   // Whose archive holds a chess.com link's game: the learner's own, until another is typed.
   const [owner, setOwner] = useState<string>();
   const input = useMemo(() => readInput(text), [text]);
-  const player = (owner ?? mine ?? '').trim();
+  const ownerName = owner ?? mine ?? '';
+  const player = ownerName.trim();
   // A site is asked once the lookup stops changing, so a name typed letter by letter asks once.
   const lookup = lookupOf(input, player);
   // One object for both the ask and the row, so the row reads the answer it asked for.
@@ -108,9 +117,7 @@ export function Importer({ initial }: { readonly initial: string }) {
     <>
       <View style={styles.column}>
         <ImportBox text={text} onText={setText} canPaste={CAN_PASTE} />
-        {input?.kind === 'chesscom' ? (
-          <OwnerBox name={owner ?? mine ?? ''} onName={setOwner} />
-        ) : null}
+        {input?.kind === 'chesscom' ? <OwnerBox name={ownerName} onName={setOwner} /> : null}
         {input?.kind === 'pgn' ? (
           <GameRow game={input.game} side={sideOf(input.game.players, signedIn, mine)} />
         ) : !settled ? null : input?.kind === 'lichess' ? (
@@ -119,7 +126,7 @@ export function Importer({ initial }: { readonly initial: string }) {
           </SiteAnswer>
         ) : chesscom && lookup ? (
           <SiteAnswer key={lookup} site="chess.com" ask={getChesscomGame} arg={chesscom}>
-            <ChesscomGame lookup={chesscom} mine={mine} remember={!accounts?.chesscom} />
+            <ChesscomGame lookup={chesscom} mine={mine} />
           </SiteAnswer>
         ) : null}
       </View>
@@ -205,23 +212,21 @@ function LichessGame({
 
 /**
  * A chess.com link's game, found in the archive of the player named, as the
- * learner's side (`mine`) if they played it, else that player's. With
- * `remember`, a name that finds a game is kept as the learner's.
+ * learner's side (`mine`) if they played it, else that player's. The name that
+ * finds it is kept as the learner's when none is yet.
  */
 function ChesscomGame({
   lookup,
   mine,
-  remember,
 }: {
   readonly lookup: ChesscomLookup;
   readonly mine?: string;
-  readonly remember: boolean;
 }) {
   const ctrl = useController();
   const game = useSuspense(getChesscomGame, lookup);
   useEffect(() => {
-    if (remember) void ctrl.fetch(saveChesscomName, lookup.player);
-  }, [ctrl, remember, lookup.player]);
+    void ctrl.fetch(rememberChesscomName, lookup.player);
+  }, [ctrl, lookup.player]);
   return <GameRow game={game} side={sideOf(game.players, mine, lookup.player)} />;
 }
 
@@ -239,15 +244,11 @@ function OwnerBox({
   return (
     <View style={styles.owner}>
       <SiteMark site="chess.com" />
-      <Input
+      <NameInput
         value={name}
         onChangeText={onName}
         placeholder="Whose game?"
         accessibilityLabel="Whose chess.com game"
-        autoCapitalize="none"
-        autoCorrect={false}
-        spellCheck={false}
-        style={styles.ownerField}
       />
       <Tip tip={OWNER_TIP} focusable>
         <InfoMark size={20} />
@@ -278,24 +279,51 @@ function YourGames({
   );
 }
 
-/** The learner's chess.com name, kept on the device once typing stops; blank forgets it. */
+/**
+ * The learner's chess.com name, kept on the device once typing stops or the box
+ * is left; blank forgets it. Until typed in, the box shows the saved name, so a
+ * name another tab saves shows here too.
+ */
 function ChesscomName({ saved }: { readonly saved?: string }) {
   const ctrl = useController();
-  const [name, setName] = useState(saved ?? '');
-  const settled = useSettled(name.trim(), SETTLE_MS);
-  // Only typing saves, so a name another tab saves meanwhile isn't written over.
-  const typed = useRef(settled);
-  useEffect(() => {
-    if (settled === typed.current) return;
-    typed.current = settled;
-    if (!settled || USERNAME.test(settled)) void ctrl.fetch(saveChesscomName, settled);
-  }, [ctrl, settled]);
+  const [draft, setDraft] = useState<string>();
+  const keep = useCallback(
+    (typed?: string) => {
+      const name = typed?.trim();
+      if (name !== undefined && keepable(name)) void ctrl.fetch(saveChesscomName, name);
+    },
+    [ctrl],
+  );
+  const settled = useSettled(draft, SETTLE_MS);
+  useEffect(() => keep(settled), [keep, settled]);
   return (
-    <Input
-      value={name}
-      onChangeText={setName}
+    <NameInput
+      value={draft ?? saved ?? ''}
+      onChangeText={setDraft}
+      onBlur={() => {
+        keep(draft);
+        setDraft(undefined);
+      }}
+      invalid={draft !== undefined && !keepable(draft.trim())}
       placeholder="Your chess.com name"
       accessibilityLabel="Your chess.com name"
+    />
+  );
+}
+
+/** Whether `name` can be kept as a chess.com name: one chess.com allows, or blank to forget it. */
+const keepable = (name: string) => !name || USERNAME.test(name);
+
+/** A box for a player's name, typed as is: no capitals, corrections or spell check. */
+function NameInput(
+  props: Pick<
+    InputProps,
+    'value' | 'onChangeText' | 'onBlur' | 'invalid' | 'placeholder' | 'accessibilityLabel'
+  >,
+) {
+  return (
+    <Input
+      {...props}
       autoCapitalize="none"
       autoCorrect={false}
       spellCheck={false}

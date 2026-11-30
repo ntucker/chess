@@ -42,7 +42,7 @@ const save = (accounts: Accounts) => {
 /**
  * The learner's accounts, read from the device. They change only by signing
  * in or out (`signInLichess`, `signOutLichess`), by naming the learner's
- * chess.com account (`saveChesscomName`), or by another tab doing so
+ * chess.com account (`saveChesscomName`, `rememberChesscomName`), or by another tab doing so
  * (`AccountsSync`).
  *
  * ```ts
@@ -135,6 +135,18 @@ export const saveChesscomName = new Endpoint(
     return save(name ? { ...rest, chesscom: { username: name } } : rest);
   },
   { schema: SavedAccounts, sideEffect: true, name: 'saveChesscomName' },
+);
+
+/**
+ * Keeps `username` as the learner's chess.com name unless one is kept already:
+ * the first name that finds the learner's game is theirs.
+ */
+export const rememberChesscomName = new Endpoint(
+  async (username: string) => {
+    const accounts = saved();
+    return accounts.chesscom ? record(accounts) : save({ ...accounts, chesscom: { username } });
+  },
+  { schema: SavedAccounts, sideEffect: true, name: 'rememberChesscomName' },
 );
 
 /** The lichess token saved on the device, if the learner signed in. */

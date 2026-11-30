@@ -271,6 +271,20 @@ describe('Importer', () => {
     unmount();
   });
 
+  it('marks a chess.com name chess.com would refuse, and keeps the saved one', async () => {
+    localStorage.setItem(storageKey('accounts'), accountsText({ chesscom: { username: 'ana' } }));
+    const { host, unmount } = await render('');
+    type(host, 'a b', 'input');
+    await settle(SETTLE);
+    await settle();
+    const box = byLabel(host, 'Your chess.com name')!;
+    expect(box.getAttribute('aria-invalid')).toBe('true');
+    expect(JSON.parse(localStorage.getItem(storageKey('accounts'))!).chesscom).toEqual({
+      username: 'ana',
+    });
+    unmount();
+  });
+
   it('asks each site once typing stops', async () => {
     const { host, unmount } = await render('');
     type(host, 'eri');

@@ -7,6 +7,7 @@ import { lineKeys } from '@/lesson/select';
 import {
   AccountsSync,
   getAccounts,
+  rememberChesscomName,
   saveChesscomName,
   signInLichess,
   signOutLichess,
@@ -206,5 +207,14 @@ describe('chess.com name on the device', () => {
     await controller.fetch(saveChesscomName, '');
     expect(await shown()).toEqual({ lichess: undefined, chesscom: undefined });
     expect(saved()).toEqual({ version: 1 });
+  });
+
+  it('remembers only the first name, so a found game never writes over a kept one', async () => {
+    const { controller, shown } = newStore();
+    await controller.fetch(getAccounts);
+    await controller.fetch(rememberChesscomName, 'ana');
+    await controller.fetch(rememberChesscomName, 'erik');
+    expect(await shown()).toEqual({ lichess: undefined, chesscom: { username: 'ana' } });
+    expect(saved()).toEqual({ version: 1, chesscom: { username: 'ana' } });
   });
 });
