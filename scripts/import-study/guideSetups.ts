@@ -7,12 +7,14 @@
  * guide come later.
  *
  * Book moves are measured nearest the start first, until the step has asked
- * for `budget` answers (lichess's and Stockfish's together, the ones the
- * answers files already hold included): a book move started is measured in
- * every band, and the ones left are reported as skipped. So the budget caps
- * each lesson the same way on every run: a rerun measures the same book
- * moves and writes the same lesson, fetching only the answers the files
- * (the finder's, `bandHosts` in ./finderHost.ts) lack.
+ * for `budget` answers: lichess's replies and Stockfish's full searches,
+ * which the step asks for whether or not the answers files (the finder's,
+ * `bandHosts` in ./finderHost.ts) hold them, so the count is the same on
+ * every run. Sketches don't count, since the files answer those without
+ * being asked. A book move started is measured in every band, and the ones
+ * left are reported as skipped. So the budget caps each lesson the same way
+ * on every run: a rerun measures the same book moves and writes the same
+ * lesson, fetching only the answers the files lack.
  */
 import { MISTAKE_LOSS } from '@/analysis/quality';
 import { isFinal, scoreFor } from '@/evaluation/evaluation';
@@ -41,7 +43,7 @@ export interface GuideSetups {
   readonly bestPlay: Readonly<Record<PositionKey, number>>;
   /** The book moves the budget left unmeasured, each as the line from the start through it. */
   readonly skipped: readonly (readonly Uci[])[];
-  /** How many answers the step asked for. */
+  /** How many answers the step asked for, as the budget counts them. */
   readonly asked: number;
 }
 
@@ -82,7 +84,7 @@ export async function guideSetups(
 /**
  * The set-up `line`'s last move enters in `lesson`, measured on each of
  * `hosts` (`measureSetup`), none where it is no set-up in that band;
- * `asking` hears how many answers each round asks for.
+ * `asking` hears how many replies and full searches each round asks for.
  */
 async function inBands(
   lesson: Lesson,
@@ -92,20 +94,17 @@ async function inBands(
 ): Promise<(Setup | undefined)[]> {
   const measured: (Setup | undefined)[] = [];
   for (const host of hosts) {
-    const { setup } = await settle(
-      host,
-      (ask) => {
-        const result = measureSetup({
-          start: lesson.start,
-          line,
-          side: lesson.side,
-          answers: host.answers,
-        });
-        result.requests.forEach(ask);
-        return result.requests.length ? undefined : { setup: result.setup };
-      },
-      (_round, missing) => asking(missing),
-    );
+    const { setup } = await settle(host, (ask) => {
+      const result = measureSetup({
+        start: lesson.start,
+        line,
+        side: lesson.side,
+        answers: host.answers,
+      });
+      result.requests.forEach(ask);
+      asking(result.requests.filter(({ kind }) => kind !== 'sketch').length);
+      return result.requests.length ? undefined : { setup: result.setup };
+    });
     measured.push(setup);
   }
   return measured;
