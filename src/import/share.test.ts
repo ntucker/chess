@@ -15,6 +15,9 @@ describe('sharedText', () => {
 
   it('takes shared text with no link whole, such as a PGN, and nothing from nothing', () => {
     expect(sharedText({ text: '1. e4 e5 2. Nf3' })).toBe('1. e4 e5 2. Nf3');
+    // A PGN's own links (its Site or Link tag) don't stand in for the game.
+    const pgn = '[Site "https://lichess.org/q7ZvsdUF"]\n\n1. e4 e5 2. Nf3 *';
+    expect(sharedText({ text: pgn })).toBe(pgn);
     expect(sharedText({ text: '' })).toBeUndefined();
     expect(sharedText({})).toBeUndefined();
   });
