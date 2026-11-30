@@ -1,4 +1,4 @@
-import { Pager, Stack, useTheme } from '@reactive/silk-native';
+import { createPager, Stack, useTheme } from '@reactive/silk-native';
 import type { ComponentProps, ReactNode } from 'react';
 import { StyleSheet } from 'react-native';
 
@@ -47,13 +47,14 @@ export function PhonePages<H extends string>({
   const pageStyle = [styles.page, { paddingHorizontal: bleed }];
   const { theme } = useTheme();
   const clearDots = { paddingBottom: DOTS_STEPS * theme.semantic.space[2] };
+  // Typed by this screen's pages; it is `Pager` itself, so making it each render costs nothing.
+  const Pager = createPager<PhonePage<H>>();
   return (
     <Stack {...part('pages-panel', sections)}>
       {head}
-      {/* The pager proposes only its pages' values. */}
       <Pager.Root
         value={page}
-        onValueChange={(value) => onPage(value as PhonePage<H>)}
+        onValueChange={onPage}
         style={[styles.pages, { marginHorizontal: -bleed }]}
       >
         {before ? (
