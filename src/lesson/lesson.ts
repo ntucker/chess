@@ -155,6 +155,35 @@ export interface LessonPosition<I = Idea> {
    * measured, not zero.
    */
   readonly games?: readonly number[];
+  /**
+   * White's expected score here (0 to 1) under best play, by Stockfish's full
+   * search: what a set-up's payoff counts from, at the set-up, before its
+   * entering move and at the board (`SetupScores` in
+   * src/opportunity/setups.ts). Absent means not searched.
+   */
+  readonly bestPlay?: number;
+  /**
+   * This position is a set-up for the side that just moved
+   * (docs/plans/opportunities.md, Definition): a reply its opponent plays
+   * often here is a mistake, marked on that move. How its lines end in each
+   * rating band, so transpositions share it and both colors' lessons read it.
+   */
+  readonly setup?: SetupMeasure;
+}
+
+/**
+ * How a set-up's lines end, one value per entry of
+ * `Lesson.popularity.ratingBands` in each field (`SetupEnds` in
+ * src/opportunity/setups.ts, whose `payoffAt` turns them into a payoff from
+ * any board).
+ */
+export interface SetupMeasure {
+  /** The share of the lines that reach a concrete advantage or the game's end. */
+  readonly won: readonly number[];
+  /** Their mean score for the side that set it up; 0 where none do. */
+  readonly score: readonly number[];
+  /** On the other lines, the mean of what that side's own moves give away beside the best. */
+  readonly cost: readonly number[];
 }
 
 export interface LessonMove<I = Idea> {

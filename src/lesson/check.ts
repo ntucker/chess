@@ -142,6 +142,18 @@ export function checkLesson(lesson: Lesson): LessonProblem[] {
     );
     if (learner && needsBookMove(entry.moves)) unbooked.add(key);
   }
+  // A set-up's payoff counts from the best-play score before its entering move too.
+  for (const [key, entry] of Object.entries(lesson.positions)) {
+    if (!entry.setup) continue;
+    const entered = [...children].some(
+      ([from, to]) => to.includes(key) && lesson.positions[from].bestPlay !== undefined,
+    );
+    if (!entered)
+      report(
+        `positions[${JSON.stringify(key)}].setup`,
+        'needs the best-play score on a position whose move enters it',
+      );
+  }
   const reached = reachable(startKey, children);
   for (const key of children.keys()) {
     if (!reached.has(key))
@@ -192,6 +204,7 @@ function checkPosition(
     report(`${at}.variation`, `${entry.variation} is not in variations`);
   }
   checkGames(lesson, entry.games, `${at}.games`, report);
+  checkScores(lesson, entry, at, report);
   checkNotes(lesson, entry.notes, pos, `${at}.notes`, report);
   const learner = pos.turn === lesson.side;
   const next: { key: string; book: boolean }[] = [];
@@ -346,6 +359,38 @@ function checkGames(
     report(path, 'needs one whole count per rating band');
 }
 
+/** Whether `n` is an expected score: a number from 0 to 1. */
+const isScore = (n: unknown) => typeof n === 'number' && n >= 0 && n <= 1;
+
+/**
+ * Checks a position's best-play score and set-up measure: scores in range,
+ * one per rating band, a set-up's own best-play score (its payoff counts
+ * from it) and a marked reply there (the mistake that makes it one).
+ */
+function checkScores(
+  lesson: Lesson,
+  { bestPlay, setup, moves }: LessonPosition,
+  at: string,
+  report: Report,
+) {
+  if (bestPlay !== undefined && !isScore(bestPlay))
+    report(`${at}.bestPlay`, 'must be an expected score from 0 to 1');
+  if (!setup) return;
+  const bands = lesson.popularity?.ratingBands;
+  for (const field of ['won', 'score', 'cost'] as const) {
+    const values = setup[field];
+    if (values.length !== bands?.length || !values.every(isScore))
+      report(`${at}.setup.${field}`, 'needs one value from 0 to 1 per rating band');
+  }
+  setup.won.forEach((won, i) => {
+    if (won === 0 && setup.score[i] !== 0)
+      report(`${at}.setup.score[${i}]`, 'must be 0 where no line is won');
+  });
+  if (bestPlay === undefined) report(`${at}.setup`, 'needs the best-play score here');
+  if (!moves.some((move) => move.mistake))
+    report(`${at}.setup`, 'needs a marked mistake among its moves');
+}
+
 /**
  * Checks the marker on `move`, legal in `pos`: its numbers in range, its
  * stored line made of guide moves and stored only where the guide's choice
@@ -368,7 +413,7 @@ function checkMistake(
   if (cost !== undefined && !(cost >= floor && cost <= 1))
     report(`${path}.cost`, `must be ${range}`);
   const bands = lesson.popularity?.ratingBands;
-  if (gain && (gain.length !== bands?.length || !gain.every((n) => n >= 0 && n <= 1)))
+  if (gain && (gain.length !== bands?.length || !gain.every(isScore)))
     report(`${path}.gain`, 'needs one expected score from 0 to 1 per rating band');
   if (name !== undefined && !name.trim()) report(`${path}.name`, 'is empty');
   const key = positionKey(pos);
