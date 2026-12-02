@@ -1,7 +1,5 @@
 import { useEffect, useEffectEvent } from 'react';
 
-import { assetUrl } from '@/files/assetUrl';
-import { fetchOk } from '@/files/fetchOk';
 import { type Needs, NewVersionError } from '@/files/newVersion';
 
 import { useRestarts } from './restarts';
@@ -56,17 +54,4 @@ export function useWorkerHost(
       connection?.detach();
     };
   }, [running, supervisor, engine, needs]);
-}
-
-/** The files of an engine that ships with the app: its `loader` and `wasm` assets. */
-export async function loadBundled(
-  loader: number,
-  wasm: number,
-  signal: AbortSignal,
-): Promise<EngineFiles> {
-  const [source, binary] = await Promise.all([
-    fetchOk(assetUrl(loader), { signal }).then((file) => file.text()),
-    fetchOk(assetUrl(wasm), { signal }).then((file) => file.blob()),
-  ]);
-  return { loader: source, wasm: binary };
 }

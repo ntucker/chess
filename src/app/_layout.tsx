@@ -44,7 +44,7 @@ export default function RootLayout() {
         <SettingsProvider>
           <AppTheme>
             <EnginesWhileNeeded
-              host={<StockfishHost />}
+              liteHost={<StockfishHost />}
               fullHost={<FullStockfishHost />}
               patriciaHost={<PatriciaHost />}
             >

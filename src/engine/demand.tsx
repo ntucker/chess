@@ -29,17 +29,17 @@ const DemandContext = createContext<Dispatch<SetStateAction<number>> | null>(nul
  * and full Stockfish or Patricia while it's the opponent. Once
  * nothing needs one, it stops after `KEEP_MS`, which frees its memory. The
  * root layout renders it once around every screen, with `<StockfishHost />`
- * as `host`, `<FullStockfishHost />` as `fullHost` and `<PatriciaHost />` as
+ * as `liteHost`, `<FullStockfishHost />` as `fullHost` and `<PatriciaHost />` as
  * `patriciaHost`; it takes the hosts as props so screens calling the hook
  * don't import the engines.
  */
 export function EnginesWhileNeeded({
-  host,
+  liteHost,
   fullHost,
   patriciaHost,
   children,
 }: {
-  readonly host: ReactElement;
+  readonly liteHost: ReactElement;
   readonly fullHost: ReactElement;
   readonly patriciaHost: ReactElement;
   readonly children: ReactNode;
@@ -52,7 +52,7 @@ export function EnginesWhileNeeded({
   return (
     <DemandContext value={setScreens}>
       {children}
-      {lite ? host : null}
+      {lite ? liteHost : null}
       {full ? fullHost : null}
       {patricia ? patriciaHost : null}
     </DemandContext>

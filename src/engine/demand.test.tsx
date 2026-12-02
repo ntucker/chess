@@ -62,7 +62,11 @@ const render = (screens: readonly boolean[]) =>
   act(async () => {
     root ??= createRoot();
     root.render(
-      <EnginesWhileNeeded host={<Host />} fullHost={<FullHost />} patriciaHost={<PatriciaHost />}>
+      <EnginesWhileNeeded
+        liteHost={<Host />}
+        fullHost={<FullHost />}
+        patriciaHost={<PatriciaHost />}
+      >
         {screens.map((needed, n) => (
           <Screen key={n} needed={needed} />
         ))}

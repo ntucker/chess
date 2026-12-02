@@ -2,7 +2,6 @@ import { useEffect, useRef } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { type Needs, NewVersionError } from '@/files/newVersion';
-import { readAsset } from '@/files/readAsset';
 import type { ReportDownload } from '@/resources/download';
 
 import EngineView, { type EngineViewRef } from './EngineView';
@@ -13,22 +12,7 @@ import type { Connection, Supervisor, UciEngine } from './uciEngine';
  * Starts the engine in a web view whose page has loaded, unless `signal`
  * aborts first (the web view went); throws if it can't.
  */
-type StartEngine = (view: EngineViewRef, signal: AbortSignal) => Promise<void> | void;
-
-/**
- * Starts an engine that ships with the app, from its `loader` and `wasm`
- * assets. They're read each time rather than kept, so choosing an opponent
- * that doesn't need the engine frees them too.
- */
-export const startBundled =
-  (loader: number, wasm: number): StartEngine =>
-  async (view, signal) => {
-    const [source, binary] = await Promise.all([
-      readAsset(loader).then((file) => file.text()),
-      readAsset(wasm).then((file) => file.base64()),
-    ]);
-    if (!signal.aborted) view.start(source, binary);
-  };
+export type StartEngine = (view: EngineViewRef, signal: AbortSignal) => Promise<void> | void;
 
 interface HostProps {
   readonly engine: UciEngine;

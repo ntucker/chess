@@ -111,6 +111,8 @@ function watchAnalysis(
 export const getAnalysis = new Endpoint(searchedTo(), {
   schema: PositionAnalysis,
   name: 'getAnalysis',
+  // Kept while the app runs, so no position is searched twice: about 200
+  // bytes a position, beside each engine's own hash table (Stockfish's 16 MB).
   dataExpiryLength: Infinity,
 });
 
