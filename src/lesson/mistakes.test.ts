@@ -41,7 +41,7 @@ describe('mistakeLine', () => {
     );
   });
 
-  it("follows the learner's first move off the book, whatever the counts", () => {
+  it("follows the learner's first move off the book in the file's order, not the more played one", () => {
     expect(lineOf(lesson([BXA6, NXA6]))).toEqual(uciLine('e4', 'e5', 'Ba6', 'bxa6').slice(2));
   });
 
