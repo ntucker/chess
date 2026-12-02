@@ -122,37 +122,48 @@ const FIND_TIP = 'Find set-ups from this position';
 const UNSAVE_TIP = 'Remove from saved';
 const CONTROLS = [FIND_TIP, UNSAVE_TIP];
 
-/** Renders the Stafford lesson's list with `props`, and reads its host with `read`. */
-function render<T>(props: Partial<Props>, read: (host: HTMLElement) => T): T {
+/** Mounts the Stafford lesson's list with `props` in the page; `update` renders it with others. */
+function mount(props: Partial<Props>) {
   const host = document.createElement('div');
   // In the page, where React Native Web listens for presses and focus can go.
   document.body.append(host);
   const root = createRoot(host);
-  act(() =>
-    root.render(
-      <SilkProvider theme={themes.dark}>
-        <SettingsProvider>
-          <OpportunityList
-            lesson={STAFFORD}
-            band={BAND}
-            line={START}
-            progress={UNTOUCHED}
-            players="Lichess players rated 1400–1599"
-            onPlay={() => {}}
-            onPreview={() => {}}
-            onPreviewEnd={() => {}}
-            saved={NONE_SAVED}
-            finder={DONE}
-            density="comfortable"
-            {...props}
-          />
-        </SettingsProvider>
-      </SilkProvider>,
-    ),
-  );
+  const update = (next: Partial<Props>) =>
+    act(() =>
+      root.render(
+        <SilkProvider theme={themes.dark}>
+          <SettingsProvider>
+            <OpportunityList
+              lesson={STAFFORD}
+              band={BAND}
+              line={START}
+              progress={UNTOUCHED}
+              players="Lichess players rated 1400–1599"
+              onPlay={() => {}}
+              onPreview={() => {}}
+              onPreviewEnd={() => {}}
+              saved={NONE_SAVED}
+              finder={DONE}
+              density="comfortable"
+              {...next}
+            />
+          </SettingsProvider>
+        </SilkProvider>,
+      ),
+    );
+  update(props);
+  const unmount = () => {
+    act(() => root.unmount());
+    host.remove();
+  };
+  return { host, update, unmount };
+}
+
+/** Renders the Stafford lesson's list with `props`, and reads its host with `read`. */
+function render<T>(props: Partial<Props>, read: (host: HTMLElement) => T): T {
+  const { host, unmount } = mount(props);
   const result = read(host);
-  act(() => root.unmount());
-  host.remove();
+  unmount();
   return result;
 }
 
@@ -314,6 +325,25 @@ describe('OpportunityList', () => {
     render({ previewed, onPreviewEnd }, () => expect(onPreviewEnd).not.toHaveBeenCalled());
     // The list unmounting takes the row with it.
     expect(onPreviewEnd).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps previewing a pointed finder row as its likeliest mistake changes', () => {
+    const onPreview = jest.fn<(setup: SetupPreview) => void>();
+    const onPreviewEnd = jest.fn<() => void>();
+    const at = positionAfter([...RUN_LINE, ...SETUP.line]);
+    const previewed: SetupPreview = { kind: 'setup', at, mistake: 'e1g1', mates: false };
+    const { update, unmount } = mount({
+      finder: foundHere(SETUP),
+      previewed,
+      onPreview,
+      onPreviewEnd,
+    });
+    expect(onPreview).not.toHaveBeenCalled();
+    // The search sharpens: another reply is now the likeliest mistake.
+    const sharper = { ...SETUP, mistakes: [{ uci: 'e2f3', share: 0.4, cost: 0.4 }] };
+    update({ finder: foundHere(sharper), previewed, onPreview, onPreviewEnd });
+    expect(onPreview).toHaveBeenCalledWith({ ...previewed, mistake: 'e2f3' });
+    unmount();
   });
 
   it("previews a set-up's likeliest mistake, and a saved find's punishment", () => {

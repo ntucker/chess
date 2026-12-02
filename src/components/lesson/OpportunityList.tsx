@@ -531,17 +531,28 @@ function Row({
 }) {
   const { color } = useTheme().theme.semantic;
   const { san, line, name, reach, share, gain, mark, setup } = row;
-  const { mates } = setup;
+  const { at, mistake: mistakeUci, reply, mates } = setup;
   const pointed = previewed !== undefined && sameSetup(previewed, setup);
   const preview = () => onPreview(setup);
   // A hold's preview lasts until its finger lifts.
   const held = useRef(false);
-  // A row that leaves the list while pointed at (the finder's set-ups change
-  // as it searches) would leave its preview up under a still mouse, so it ends as it goes.
-  const gone = useEffectEvent(() => {
-    if (pointed) onPreviewEnd();
+  // The row's preview goes with it, or a still mouse would leave a stale one
+  // up: the finder sharpens its rows in place as it searches (a row's
+  // likeliest mistake can change), so a pointed row previews its new set-up,
+  // and a row that leaves the list ends its preview.
+  const followed = useRef(false);
+  const leave = useEffectEvent((was: SetupPreview) => {
+    followed.current = previewed !== undefined && sameSetup(previewed, was);
+    if (followed.current) onPreviewEnd();
   });
-  useEffect(() => () => gone(), []);
+  const follow = useEffectEvent(() => {
+    if (followed.current) preview();
+    followed.current = false;
+  });
+  useEffect(() => {
+    follow();
+    return () => leave({ kind: 'setup', at, mistake: mistakeUci, reply, mates });
+  }, [at, mistakeUci, reply, mates]);
   const mistake = numberedMove(san, line.length);
   // Without a name, the two moves before it tell apart one mistake played after several.
   const caption = name ? mistake : leadIn(line);
