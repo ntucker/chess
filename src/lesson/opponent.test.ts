@@ -8,7 +8,7 @@ import { lessonOpponent } from './opponent';
 /** An engine that always answers `uci`, recording what it was asked. */
 function engine(uci: string) {
   const reply = jest.fn(async (_line: readonly string[]) => uci);
-  return { id: 'engine', reply } satisfies GameOpponent;
+  return { id: 'engine', name: 'Engine', reply } satisfies GameOpponent;
 }
 
 describe('lessonOpponent', () => {
@@ -63,5 +63,12 @@ describe('lessonOpponent', () => {
     const one = lessonOpponent(SAMPLE, 1500, engine('a2a3'));
     expect(one.id).toBe('caro-kann-sample:engine');
     expect(lessonOpponent(SAMPLE, 1500, { ...engine('a2a3'), id: '1900' }).id).not.toBe(one.id);
+  });
+});
+
+describe('lessonOpponent name', () => {
+  it('names the opponent by its side, whether the guide or the engine plays', () => {
+    // The Caro-Kann sample is Black's lesson.
+    expect(lessonOpponent(SAMPLE, 1500, engine('h2h3')).name).toBe('White');
   });
 });
