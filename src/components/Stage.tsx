@@ -190,8 +190,9 @@ export function BoardColumn({
   const [drawn, setDrawn] = useState(false);
   const still = drawn ? undefined : { moves: moves.slice(0, ply), orientation: side };
   // Android ended the board's web view process (to free memory, or it
-  // crashed). That web view can't load a page again, so the board gets a new
-  // one, and the frame shows the game still until it draws.
+  // crashed). Android says not to reuse that web view, and a page Expo
+  // reloads there can fail to reach the app, so the board gets a new one; the
+  // frame shows the game still until it draws.
   const [webView, setWebView] = useState(0);
   const renewWebView = () => {
     setWebView((count) => count + 1);

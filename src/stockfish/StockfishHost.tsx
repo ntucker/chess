@@ -115,9 +115,11 @@ function Engine({
     else supervisor.failed();
   };
 
-  // Android ended the web view's process (to free memory, or it crashed). That
-  // web view can't load a page again, so the host starts the engine in a new
-  // one, and the search waits for it (`detach` when this one unmounts).
+  // Android ended the web view's process (to free memory, or it crashed).
+  // Expo would reload the page in the same web view, but Android says not to
+  // reuse it, and the reloaded page often can't reach the app (it never calls
+  // `onLoad`). So the host starts the engine in a new web view, and the
+  // search waits for it (`detach` when this one unmounts).
   const onRenderProcessGone = () => {
     if (!stopped()) supervisor.failed();
   };
