@@ -11,9 +11,9 @@ thread, what is left.
   of theirs the coordinator attached), or the PR's `Plan piece: <plan>/<piece>` line names a piece
   of a plan in `docs/plans/` on `main`. A follow-up handed on from approved work (`PROJECTS.md`,
   "Follow-ups"; named by a Staff, Bugbot or autoland-review comment on that PR, which the new PR
-  links, directly or through its queue item or issue) may be built without asking. It lands like
-  approved work only when it fixes, cleans up or finishes what the person approved and adds no
-  behavior they didn't ask for; otherwise ask the person once and wait for their yes.
+  links) may be built without asking. It lands like approved work only when it fixes, cleans up or
+  finishes what the person approved and adds no behavior they didn't ask for; otherwise ask the
+  person once and wait for their yes.
 - It changes none of these, which wait for the person so a PR can't change the rules it lands by:
   `GOALS.md`, `docs/plans/`, `.github/`, `.claude/`, `.cursor/`, `.mcp.json`, `CLAUDE.md` and
   `AGENTS.md` at any depth, `.agents/`, `PROJECTS.md`, `scripts/replace-site.mjs`.

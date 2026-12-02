@@ -76,40 +76,38 @@ wrong, with a stated reason. Hand it on only when it is blocked (it needs anothe
 goal-changing choice, secret or access only the person can give), in a different area than the
 PR's goal, or a redesign from an edge-case bug (below).
 
-Handed-on work goes to exactly one place, picked by whose work it is, and is taken from there:
+Handed-on work goes to exactly one place, picked by whose work it is:
 
-- Project-scope work: an item in the project's work queue (the `queue` tool), which the worker adds
-  itself: a self-contained brief, its source (link the PR or review comment), what it waits on, and
-  its priority. The coordinator files one item per unbuilt piece of an approved plan. When a worker
-  slot is free, the coordinator starts the next ready item. Project memory and PR descriptions never
-  hold work.
-- Chess work outside the project's scope: a self-contained issue on `ntucker/chess`, which the
-  worker files after searching for a duplicate. It waits there for the person or a project whose
-  goal covers it; that project's coordinator queues an item linking the issue.
-- Work in another repo that chess doesn't need: draft the issue and hand it to the coordinator; file
-  it only when the person asked in their own words. The same holds for any other write outside this
-  repo and your PR (GitHub comments elsewhere, Slack). Upstream work chess needs is project-scope
-  work, fixed upstream ("Upstream fixes").
+- In the project's scope (project memory `project-scope` says what is; upstream work chess needs
+  counts, also while you follow data-client's `PROJECTS.md`): an item in the project's work queue.
+  When unsure, queue it with a decision wait.
+- Chess work outside the project's scope: an issue on `ntucker/chess`, after searching for a
+  duplicate. The person picks these up; when they pull one into a project, it becomes a queue item
+  linking the issue.
+- Work in another repo that chess doesn't need, or any other write outside this repo and your PR
+  (GitHub comments elsewhere, Slack): a queue item that holds the draft and waits on the person's
+  decision. File or post it only once they say so.
 
-Name what you queued or filed in your reply. The PR that does the work says `Closes #N` for each
-issue it finishes; its queue item ends `done` with the PR as outcome, or `dropped` with a reason.
-Whoever starts an item or issue first checks that its premise still holds.
+The queue is one file shared by every session of the project,
+`/mnt/project-files/work-queue/work-queue.json`, which the project's cloud environment points the
+`queue` tool at. Before your first `queue` call, check that the tool's description names that path.
+If it names a bare `work-queue.json`, the tool would write a private file nobody reads: write
+nothing, and tell the coordinator.
 
-The queue's file lives in the project's shared folder so every session reads the same queue. The
-`queue` tool reads `work-queue.json` from your current directory, so before your first `queue` call,
-run this in the directory your session started in; it links the file there and in each checkout
-below it, and keeps the links out of git. It replaces a plain local `work-queue.json`, so first add
-any items in one to the shared queue.
-
-```sh
-q=/mnt/project-files/work-queue && mkdir -p $q
-[ -e $q/work-queue.json ] || echo '{"version":1,"order":[],"items":[]}' > $q/work-queue.json
-for d in . */; do
-  for f in work-queue.json work-queue.archive.jsonl; do ln -sfn $q/$f "$d/$f"; done
-  [ -d "$d/.git" ] && { grep -qsx work-queue.json "$d/.git/info/exclude" ||
-    printf 'work-queue.json\nwork-queue.archive.jsonl\n' >> "$d/.git/info/exclude"; }
-done
-```
+- Adding: the worker who finds the work adds the item with the `queue` tool, never by editing the
+  file: a self-contained brief, its source (the review comment's URL when there is one, else the
+  PR), what it waits on, and its priority. When a plan is approved, the thread that wrote it adds
+  one item per unbuilt piece. Name each item you add, by number and title, in your reply.
+- Taking: the coordinator has no `queue` tool, so it reads the file and never writes it. An item is
+  ready when it is `queued` and each wait is clear: a PR wait once that PR merged, an item wait once
+  that item is `done` or `dropped`, an event or decision wait only once removed. When a worker slot
+  is free, the coordinator starts the next ready item (`high`, then `normal`, then `low`, oldest
+  first) and names its number in the worker's brief.
+- Working: the started worker first `get`s its item. If it is already `running`, stop and tell the
+  coordinator. Otherwise mark it `running` with your thread, and check that its premise still holds.
+- Ending: mark the item `done` with the PR once it merges, or `dropped` with a reason. The PR says
+  `Closes #N` for each issue it finishes; a dropped item's issue is closed as not planned, with the
+  reason. Repeat the item's source link in the PR.
 
 When you fix a bug caused by an edge case, ask whether the edge case is intrinsic to the problem or
 a sign of a weak abstraction. If it may be the abstraction, have a Fable subagent load

@@ -41,6 +41,21 @@ for example the `post-push-review` workflow. If they don't, ask the person to in
 
 ## 5. Work queue
 
-Confirm the work-queue tool loads and link its shared file (`PROJECTS.md`, "Follow-ups"). Ask the
-person whether to change the worker cap (`PROJECTS.md`, "Roles and models"), and save any other cap
-to project memory.
+The queue is `/mnt/project-files/work-queue/work-queue.json` (`PROJECTS.md`, "Follow-ups"). Ask the
+person to add this to the cloud environment's setup script, so every session's `queue` tool uses
+that file whatever its working directory (the plugin reads options only from user settings). Use
+the plugin id its startup warning names, `work-queue@synced` for a plugin synced from their account:
+
+```sh
+mkdir -p ~/.claude && python3 - <<'PY'
+import json, os
+p = os.path.expanduser('~/.claude/settings.json')
+s = json.load(open(p)) if os.path.exists(p) else {}
+q = s.setdefault('pluginConfigs', {}).setdefault('work-queue@synced', {})
+q.setdefault('options', {})['file'] = '/mnt/project-files/work-queue/work-queue.json'
+json.dump(s, open(p, 'w'), indent=2)
+PY
+```
+
+Ask the person whether to change the worker cap (`PROJECTS.md`, "Roles and models"), and save any
+other cap to project memory.
