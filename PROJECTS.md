@@ -17,8 +17,8 @@ new project follow `.agents/projects/setup.md`.
 - Default for advisors and subagents: the strongest model (latest Fable). Exceptions:
   - Haiku: post-push reviews.
   - Sonnet: simple merge conflicts, and the autoland review.
-- The coordinator keeps a worker on every ready piece of work ("Follow-ups"), unless the person set
-  a cap or a token budget in project memory, which holds for the window they named.
+- The coordinator keeps a worker on all ready work ("Follow-ups"), unless the person set a cap or
+  token budget in project memory, for the window they named.
 - Workers rely on user-kit's skills (Skill tool) and workflows (Workflow tool), both named
   `user-kit:<name>`. If one you need is missing, use the fallback the step gives; with none, pause
   that step. Either way, tell the coordinator, who asks the person to install user-kit.
@@ -77,50 +77,36 @@ wrong, with a stated reason. Hand it on only when it is blocked (it needs anothe
 goal-changing choice, secret or access only the person can give), in a different area than the
 PR's goal, or a redesign from an edge-case bug (below).
 
-Handed-on work goes to exactly one place, picked by whose work it is:
+Handed-on work goes to exactly one place:
 
-- In the project's scope (project memory `project-scope` says what is; upstream work chess needs
-  counts, also while you follow data-client's `PROJECTS.md`): an item in the project's work queue.
-  When unsure, queue it with a decision wait.
-- Chess work outside the project's scope: an issue on `ntucker/chess`, after searching for a
-  duplicate. Projects take issues on when their queue has nothing ready (Taking).
-- Work in another repo that chess doesn't need, or any other write outside this repo and your PR
-  (GitHub comments elsewhere, Slack): a queue item that holds the draft and waits on the person's
-  decision. File or post it only once they say so.
+- Project work (see project memory `project-scope`; includes upstream fixes chess needs, whichever
+  repo's rules you follow): a work queue item. If unsure, queue it with a decision wait.
+- Chess work outside the project: an issue on `ntucker/chess`, after searching for a duplicate.
+- Work for another repo that chess doesn't need, or any other write outside this repo and your PR:
+  a queue item holding the draft and waiting on the person's decision.
 
-The queue is one file shared by every session of the project,
-`/mnt/project-files/work-queue/work-queue.json`, which the project's cloud environment points the
-`queue` tool at. Before your first `queue` call, check that the tool's description names that path.
-If it names a bare `work-queue.json`, the tool reads and writes that name in your current directory,
-a private file nobody else reads: run `ln -sfn /mnt/project-files/work-queue/work-queue.json
-work-queue.json` in each directory you call it from, and tell the coordinator the environment's
-setup is missing (`.agents/projects/setup.md`, step 5).
+The queue is `/mnt/project-files/work-queue/work-queue.json`, shared by every session; change it
+only through the `queue` tool. If the tool's description names a bare `work-queue.json`, it would
+use a private file: `ln -sfn` the shared file into each directory you call it from, and tell the
+coordinator (`.agents/projects/setup.md`, step 5).
 
-- Adding: the worker who finds the work adds the item with the `queue` tool, never by editing the
-  file: a self-contained brief, its source (the review comment's URL when there is one, else the
-  PR), what it waits on, and its priority. When a plan is approved, the thread that wrote it adds
-  one item per unbuilt piece. Name each item you add, by number and title, in your reply.
-- Taking: the coordinator has no `queue` tool, so it reads the file and never writes it. An item is
-  ready when it is `queued` and each wait is clear: a PR wait once that PR merged, an item wait once
-  that item is `done` or `dropped`, an event or decision wait only once removed. Within any cap or
-  budget (Roles and models), the coordinator starts ready items (those in the file's `order` first,
-  then by priority, then oldest) and names the number in each worker's brief. When no item is
-  ready, spare budget goes to issues: it starts one worker whose brief is to take the oldest open
-  `ntucker/chess` issue no queue item links yet. That worker adds the item, linking the issue, and
-  works it as below. Start the next such worker only once that item is in the file, so two never
-  take the same issue.
-- Working: the started worker first `get`s its item. If it is already `running`, stop and tell the
-  coordinator. Otherwise mark it `running` with your thread, and check that its premise still holds.
-- Ending: mark the item `done` with the PR once it merges, or `dropped` with a reason. The PR says
-  `Closes #N` for each issue it finishes. When an item is dropped because its premise is gone, close
-  its issue as not planned, with the reason. Repeat the item's source link in the PR, since autoland
-  checks a follow-up against it.
+- Add: a self-contained brief, its source (the review comment's URL, else the PR), waits and
+  priority. Name each item (number and title) in your reply. Once a plan is approved, its author
+  queues one item per unbuilt piece.
+- Take: the coordinator has no `queue` tool and only reads the file. It starts every ready item
+  (`queued`, and each wait cleared: PR merged, item ended, event or decision removed), in the
+  file's `order`, then priority, then age, naming the item in the brief. With none ready, it starts
+  one worker at a time on the oldest open chess issue no item links; that worker queues it.
+- Work: `get` your item. If it is already `running`, stop and tell the coordinator; otherwise mark
+  it `running` with your thread and check that its premise still holds.
+- End: mark it `done` with the PR once that merges, or `dropped` with a reason, closing a stale
+  item's issue as not planned. The PR says `Closes #N` and repeats the item's source, which autoland
+  checks.
 
-When you fix a bug caused by an edge case, ask whether the edge case is intrinsic to the problem or
-a sign of a weak abstraction. If it may be the abstraction, have a Fable subagent load
-`user-kit:clean-code` and look for a simpler design with stronger invariants that rules out that
-class of bug. Queue a good idea as a `high` priority item (a redesign needs its own reviewed plan).
-Its brief says to start with a subagent's adversarial review of the plan, then implement.
+When a bug comes from an edge case, ask whether a weak abstraction allows it. If it may, have a
+Fable subagent load `user-kit:clean-code` and look for a simpler design with stronger invariants
+that rules out that class of bug. Queue a good idea as a `high` item; its brief starts with a
+subagent's adversarial review of the plan.
 
 ## Talking to the person
 
