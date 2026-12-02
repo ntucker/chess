@@ -7,7 +7,7 @@ import { castlingSide, type Chess } from 'chessops/chess';
 import type { Color, NormalMove } from 'chessops/types';
 import { makeSquare, opposite, parseUci, squareFile } from 'chessops/util';
 
-import { colorName, NAMED_MOVE, sanToUci, WRITTEN_MOVE } from '@/game/replay';
+import { colorName, MOVE_NUMBER, NAMED_MOVE, sanToUci, WRITTEN_MOVE } from '@/game/replay';
 import { MAX_NOTE_WORDS, type Evaluation, type Uci } from '@/lesson/lesson';
 
 /** A move written in a comment, like `6...Nd7` or `...Nd7`. */
@@ -116,15 +116,25 @@ export function sentenceStart(text: string, index: number): number {
   return Math.max(ended.at(-1) ?? 0, text.lastIndexOf('\n', index) + 1);
 }
 
-/** "dubious" as a word, and after "the dubious" or "a dubious", the next word on its line, which may be a move (`5.Nxe5`, `5. Nxe5`). */
-const DUBIOUS = /\b(?:(?:the|a|this)[ \t]+)?dubious\b(?:[ \t]+(?:\d+[ \t]*\.+[ \t]*)?\S+)?/gi;
+/** A word that can sit between "the" and "dubious": "the objectively dubious", "a rather dubious". */
+const ADVERB = String.raw`(?:\w+ly|very|rather|quite|more|most|somewhat)`;
+
+/**
+ * "dubious" as a word, with the determiner before it ("the", "a", "an" or "this", maybe with
+ * adverbs between: "the objectively dubious", not "the knight is dubious") as group 1, and the next
+ * word on its line, which may be a move (`5.Nxe5`, `5. Nxe5`).
+ */
+const DUBIOUS = new RegExp(
+  String.raw`\b(?:(the|an?|this)[ \t]+(?:${ADVERB}[ \t]+){0,2})?dubious\b(?:[ \t]+(?:${MOVE_NUMBER})?\S+)?`,
+  'gi',
+);
 
 /**
  * The moves `text` condemns, by a glyph or by the word "dubious":
  * - written with `?`, `??` or `?!`;
- * - called dubious: the move right after "the dubious" or "a dubious" (`the dubious 5.Nxe5`), else
- *   the last move its sentence names before the word (`11. Nxg5 has a high winrate but is a dubious
- *   move`).
+ * - called dubious: the move right after "the dubious" and the like (`DUBIOUS`: `the objectively
+ *   dubious 5.Nxe5`), else the last move its sentence names before the word (`11. Nxg5 has a high
+ *   winrate but is a dubious move`).
  *
  * `?!` counts here, unlike the mistakes a comment is asked to draw (`?` and `??`), since neither
  * it nor the word proves the move errs ("it looks dubious, but it is not"): only a line that
@@ -132,12 +142,13 @@ const DUBIOUS = /\b(?:(?:the|a|this)[ \t]+)?dubious\b(?:[ \t]+(?:\d+[ \t]*\.+[ \
  */
 export function condemnedMoves(text: string): NamedMove[] {
   const marked = namedMoves(text).filter(({ glyph }) => glyph && /^\?[?!]?$/.test(glyph));
-  const called = [...text.matchAll(DUBIOUS)].flatMap(({ index, 0: match }) => {
+  const called = [...text.matchAll(DUBIOUS)].flatMap(({ index, 0: match, 1: determiner }) => {
     // Prefixes of the whole text, not the sentence alone, so a bare move keeps its number.
     const before = namedMoves(text.slice(0, index));
-    const attributive = !/^dubious/i.test(match);
-    const through = namedMoves(text.slice(0, index + match.length));
-    if (attributive && through.length > before.length) return [through.at(-1)!];
+    if (determiner) {
+      const through = namedMoves(text.slice(0, index + match.length));
+      if (through.length > before.length) return [through.at(-1)!];
+    }
     const inSentence = before.length > namedMoves(text.slice(0, sentenceStart(text, index))).length;
     return inSentence ? [before.at(-1)!] : [];
   });
