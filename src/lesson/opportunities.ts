@@ -174,12 +174,12 @@ function remember<T>(kept: Map<string, T>, key: string, make: () => T): T {
  * by the line, as the finder ranks its finds (`rankBy`). Only what the
  * guide's moves reach from the board's position is listed, as the finder
  * keeps only finds on the guide for a lesson, so reach rises as the line
- * nears a set-up and one the opponent has answered drops out; a set-up stays
- * listed while the board is at it. In a band, a set-up that traps nothing or
- * pays no more than `LIMITS.minPayoff` from the board makes no row (as the
- * plan's Definition says), and its marks are listed as mistakes instead, so
- * no marked trap leaves the list. Worked
- * out once per lesson, band and position.
+ * nears a set-up and one the opponent has answered drops out; a set-up that
+ * pays stays listed while the board is at it. In a band, a set-up that traps
+ * nothing or pays no more than `LIMITS.minPayoff` from the board makes no row
+ * (as the plan's Definition says), and its marks are listed as mistakes
+ * instead, so no marked trap leaves the list. Worked out once per lesson,
+ * band and position.
  */
 export function lessonOpportunities(
   lesson: Lesson,
@@ -235,10 +235,10 @@ function rankOpportunities(
     return row ? [row] : [];
   });
   // A mark whose set-up makes no row here keeps its own.
-  const held = new Set(setups.map(({ key }) => key));
+  const setupRows = new Set(setups.map(({ key }) => key));
   const mistakes = marks.flatMap(({ key, move }): MistakeOpportunity[] => {
     const into = walk.lines.get(key);
-    if (!into || held.has(key)) return [];
+    if (!into || setupRows.has(key)) return [];
     const cue = cueAt(lesson, band, key, move);
     const gain = band === undefined ? undefined : move.mistake?.gain?.[band];
     const reach = onGuide(key);

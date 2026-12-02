@@ -206,9 +206,10 @@ describe('lessonOpportunities', () => {
   it("ranks the Stafford lesson's set-ups for 1400 players by worth, not reach alone", () => {
     const lesson = readShippedLesson('stafford');
     const { setups, mistakes } = lessonOpportunities(lesson, 2, []);
-    // Every marked mistake sits on a measured set-up; one listed as a mistake is on a set-up that makes no row in this band.
+    // Every marked mistake sits on a measured set-up, so a mistake row is the mark of a set-up that makes no row in this band.
     const rows = new Set(setups.map(({ key }) => key));
-    expect(mistakes.filter(({ key }) => !lesson.positions[key].setup || rows.has(key))).toEqual([]);
+    expect(mistakes.length).toBeGreaterThan(0);
+    expect(mistakes.every(({ key }) => lesson.positions[key].setup && !rows.has(key))).toBe(true);
     expect(setups.every(({ score }) => score !== undefined)).toBe(true);
     const scores = setups.map(({ score }) => score!);
     expect(scores).toEqual([...scores].sort((a, b) => b - a));
@@ -292,6 +293,21 @@ describe('lessonOpportunities with measured set-ups', () => {
     const none = lessonOpportunities(withSetup({ [at('e4')]: 0.335 }), 0, uciLine('e4'));
     expect(none.setups).toEqual([]);
     expect(none.mistakes.map(({ key }) => key)).toContain(higher.key);
+  });
+
+  it('lists no set-up that traps nothing in the band, and its mark keeps a row of its own', () => {
+    const lesson = withSetup();
+    const key = at('e4', 'e5');
+    const trapsNothing: Lesson = {
+      ...lesson,
+      positions: {
+        ...lesson.positions,
+        [key]: { ...lesson.positions[key], setup: { won: [0], score: [0], cost: [0] } },
+      },
+    };
+    const { setups, mistakes } = lessonOpportunities(trapsNothing, 0, []);
+    expect(setups).toEqual([]);
+    expect(mistakes.map(({ san }) => san)).toContain('Qh5');
   });
 
   it('lists a set-up unscored where a score it counts from is missing, or without a band', () => {

@@ -8,6 +8,7 @@ import {
   setupPayoff,
   type SetupResult,
   setupTrapped,
+  setupWorth,
 } from './setups';
 import { known, OPENING } from './setups.fixture';
 import { type Answers, type Request, type Spot } from './walk';
@@ -71,6 +72,18 @@ describe('findSetups', () => {
     const result = settle(run);
     expect(result.requests).toEqual([]);
     expect(result.setups).toEqual(run(known).setups);
+  });
+});
+
+describe('setupWorth', () => {
+  it('keeps a set-up that traps something and pays over the floor, with its gain', () => {
+    expect(setupWorth({ payoff: 0.06, trapped: 0.4 }, 0.01)).toEqual({
+      payoff: 0.06,
+      trapped: 0.4,
+      gain: 0.06 / 0.4,
+    });
+    expect(setupWorth({ payoff: 0.06, trapped: 0 }, 0.01)).toBeUndefined();
+    expect(setupWorth({ payoff: 0.01, trapped: 0.4 }, 0.01)).toBeUndefined();
   });
 });
 
