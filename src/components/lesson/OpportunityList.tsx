@@ -36,7 +36,7 @@ import type { ReplySource } from '@/opportunity/walk';
 import type { Mark, MarkedPositions } from '@/progress/progress';
 import { type Density, FadingScroll } from '@/theme/Narrow';
 import { fonts } from '@/theme/theme';
-import { touchTarget } from '@/theme/touch';
+import { HELD, touchTarget } from '@/theme/touch';
 
 import { PointingArea } from './PointingArea';
 import { MARK_SIZE, ProgressMark, SPOKEN_MARKS } from './ProgressMark';
@@ -591,6 +591,7 @@ function Row({
           .filter(Boolean)
           .join(', ')}
         accessibilityHint={row.hint}
+        {...HELD}
         onPress={() => onOpen(row.plays, row.next)}
         // A hold previews, and the finger lifting (which then plays nothing) ends it.
         onLongPress={() => {
