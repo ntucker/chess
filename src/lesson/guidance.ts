@@ -100,6 +100,7 @@ import {
   previewedCandidate,
   type ShownNote,
   shownKey,
+  slidCandidate,
 } from './view';
 
 export type LessonMode = 'explore' | 'practice';
@@ -485,7 +486,7 @@ function boardShown({
   if (pointed) {
     return { candidates: [], drawn: ideas.filter(({ idea }) => pointed.ideas?.includes(idea)) };
   }
-  if (preview?.kind === 'candidate' && preview.slide) return { candidates: [], drawn: ideas };
+  if (slidCandidate(preview)) return { candidates: [], drawn: ideas };
   if (lifted) return { candidates: liftable.filter(({ from }) => from === lifted), drawn: [] };
   if (!candidates.length) return { candidates, drawn: ideas };
   if (showMoves) return { candidates, drawn: ideas.filter(({ idea }) => idea.type === 'trap') };

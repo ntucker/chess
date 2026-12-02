@@ -255,19 +255,22 @@ describe('OpportunityList', () => {
     expect(onPlay).toHaveBeenCalledWith(ranked[0].line);
   });
 
-  it('previews a row while a mouse is on it or focus is in it, but not under a moving finger', () => {
+  it('previews a row while a mouse or focus is in the list, but not under a moving finger', () => {
     const onPreview = jest.fn<(setup: SetupPreview) => void>();
-    const onPreviewEnd = jest.fn<(setup: SetupPreview) => void>();
+    const onPreviewEnd = jest.fn<() => void>();
     const [first] = ranked;
+    const outside = document.body.appendChild(document.createElement('button'));
     render({ onPreview, onPreviewEnd }, (host) => {
       const [row] = rowsIn(host);
       pointer(row, 'pointermove', 'touch');
       expect(onPreview).not.toHaveBeenCalled();
       pointer(row, 'pointermove', 'mouse');
+      // The mouse leaving the row for the page leaves the list too.
       pointer(row, 'pointerout', 'mouse');
       act(() => row.focus());
-      act(() => row.blur());
+      act(() => outside.focus());
     });
+    outside.remove();
     // The board shows the position the mistake is played in, with the guide's punishment.
     const setup: SetupPreview = {
       kind: 'setup',
@@ -277,14 +280,14 @@ describe('OpportunityList', () => {
       mates: first.mates,
     };
     expect(onPreview.mock.calls).toEqual([[setup], [setup]]);
-    expect(onPreviewEnd.mock.calls).toEqual([[setup], [setup]]);
+    expect(onPreviewEnd).toHaveBeenCalledTimes(2);
   });
 
   it('previews a held row until the finger lifts, and plays nothing', () => {
     jest.useFakeTimers();
     const onPlay = jest.fn<(line: readonly Uci[]) => void>();
     const onPreview = jest.fn<(setup: SetupPreview) => void>();
-    const onPreviewEnd = jest.fn<(setup: SetupPreview) => void>();
+    const onPreviewEnd = jest.fn<() => void>();
     render({ onPlay, onPreview, onPreviewEnd }, (host) => {
       const [row] = rowsIn(host);
       press(row, 'mousedown');
@@ -294,12 +297,12 @@ describe('OpportunityList', () => {
       press(row, 'mouseup');
     });
     jest.useRealTimers();
-    expect(onPreviewEnd).toHaveBeenCalledWith(onPreview.mock.calls[0][0]);
+    expect(onPreviewEnd).toHaveBeenCalledTimes(1);
     expect(onPlay).not.toHaveBeenCalled();
   });
 
   it('ends the preview of a row that leaves the list while pointed at', () => {
-    const onPreviewEnd = jest.fn<(setup: SetupPreview) => void>();
+    const onPreviewEnd = jest.fn<() => void>();
     const [first] = ranked;
     const previewed: SetupPreview = {
       kind: 'setup',
@@ -310,7 +313,7 @@ describe('OpportunityList', () => {
     };
     render({ previewed, onPreviewEnd }, () => expect(onPreviewEnd).not.toHaveBeenCalled());
     // The list unmounting takes the row with it.
-    expect(onPreviewEnd).toHaveBeenCalledWith(previewed);
+    expect(onPreviewEnd).toHaveBeenCalledTimes(1);
   });
 
   it("previews a set-up's likeliest mistake, and a saved find's punishment", () => {

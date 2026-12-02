@@ -172,10 +172,8 @@ export type Preview = CandidatePreview | SetupPreview;
  * The position a preview shows on the board, if it shows one: a sliding
  * candidate's, after its move, or a set-up's.
  */
-export function previewedKey(preview: Preview | undefined): PositionKey | undefined {
-  if (preview?.kind === 'setup') return preview.at;
-  return preview?.slide ? preview.candidate.next : undefined;
-}
+export const previewedKey = (preview: Preview | undefined): PositionKey | undefined =>
+  preview?.kind === 'setup' ? preview.at : slidCandidate(preview)?.next;
 
 /** The position the board shows: a preview's (`previewedKey`), or the game's `key`. */
 export const shownKey = (key: PositionKey, preview?: Preview): PositionKey =>
@@ -184,6 +182,14 @@ export const shownKey = (key: PositionKey, preview?: Preview): PositionKey =>
 /** The candidate a preview shows, sliding or under a dragged piece; none for a set-up. */
 export const previewedCandidate = (preview: Preview | undefined): Candidate | undefined =>
   preview?.kind === 'candidate' ? preview.candidate : undefined;
+
+/** The candidate a sliding preview shows played, if any. */
+export const slidCandidate = (preview: Preview | undefined): Candidate | undefined =>
+  preview?.kind === 'candidate' && preview.slide ? preview.candidate : undefined;
+
+/** The set-up a preview shows, if it shows one. */
+export const previewedSetup = (preview: Preview | undefined): SetupPreview | undefined =>
+  preview?.kind === 'setup' ? preview : undefined;
 
 /**
  * What `pointer` previews in `view`: an opportunity row its set-up, or a

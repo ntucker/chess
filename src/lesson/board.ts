@@ -13,11 +13,11 @@ import { lastMoveBadge } from '@/board/drawing';
 import type { BoardProps } from '@/components/Board';
 import { type Color, pieceAt, type Position } from '@/game/replay';
 
-import { lessonDrawings, type PlaybackFrame, slidCandidate } from './drawings';
+import { lessonDrawings, type PlaybackFrame } from './drawings';
 import type { Guidance } from './guidance';
 import type { PositionKey } from './lesson';
 import type { Candidate } from './select';
-import { previewedKey, shownKey } from './view';
+import { previewedKey, shownKey, slidCandidate } from './view';
 
 interface LessonBoardInput {
   /** The learner's side, at the bottom of the board. */
@@ -90,7 +90,7 @@ export function boardPress(
   selected?: Square,
 ): Candidate | 'end' | undefined {
   if (!previewedKey(guidance.preview)) return undefined;
-  const slid = slidCandidate(guidance);
+  const slid = slidCandidate(guidance.preview);
   return slid && canMove && !boardPlays(current, square, selected) && slid.to === square
     ? slid
     : 'end';

@@ -396,24 +396,21 @@ export function useLesson(
     },
     /**
      * The learner points at an opportunity row: the board previews its
-     * set-up. Like `pointRow`, the mouse moving on the row already pointed
-     * at sends nothing.
+     * set-up, and `leave` ends it. Like `pointRow`, the mouse moving on the
+     * row already pointed at sends nothing.
      */
     pointSetup: (setup: SetupPreview) => {
       const candidate: Pointer = { at: 'setup', setup };
       if (peek?.key === key && samePointer(peek.candidate, candidate)) return;
       dispatch({ type: 'candidate', key, candidate });
     },
-    /** The learner leaves an opportunity row: its preview ends, if it still shows. */
-    leaveSetup: (setup: SetupPreview) =>
-      dispatch({ type: 'unpoint', key, candidate: { at: 'setup', setup } }),
     /** The mouse reaches the idea card at `time`: a row it only crossed on the way gives the card back. */
     reachCard: (time: number) => dispatch({ type: 'card', key, time }),
     /** The learner points at a note on the idea card, or at none. */
     pointNote: (note: BoardNote | undefined) => dispatch({ type: 'note', key, note }),
     /** The learner lets a note on the idea card go: the mouse leaves it, or a second tap. */
     leaveNote: (note: BoardNote) => dispatch({ type: 'leaveNote', key, note }),
-    /** The learner leaves the candidates and the idea card: their previews end. */
+    /** The learner leaves the candidates and the idea card, or the opportunities: previews end. */
     leave: () => dispatch({ type: 'leave' }),
   };
 }

@@ -1,15 +1,10 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { a11yState, Badge, Button, Pressable, Stack, Text, useTheme } from '@reactive/silk-native';
-import {
-  type ComponentProps,
-  type FocusEvent as ReactFocusEvent,
-  type ReactNode,
-  useState,
-} from 'react';
+import { type ComponentProps, type ReactNode, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import type { Tone } from '@/board/drawing';
-import { hovers } from '@/board/pointer';
+import { hovers, keyboardFocused } from '@/board/pointer';
 import { Eyebrow, useLabelled } from '@/components/Eyebrow';
 import { Notation } from '@/components/Notation';
 import { verdictText, type VerdictWords } from '@/components/QualityBadge';
@@ -229,8 +224,7 @@ export function NoteView({
   // from a tap or click on a button doesn't, so Play keeps the pointing it
   // started from: the pointer has its own rules.
   const focus = (event: unknown) => {
-    const { target } = event as ReactFocusEvent<Element>;
-    if (target.matches(':focus-visible')) point();
+    if (keyboardFocused(event)) point();
   };
   const compact = density === 'compact';
   const heading =

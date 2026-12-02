@@ -38,7 +38,7 @@ import {
   shareSource,
 } from '@/lesson/select';
 import { useLesson } from '@/lesson/useLesson';
-import { previewedCandidate } from '@/lesson/view';
+import { previewedCandidate, previewedSetup } from '@/lesson/view';
 import { RATING_BANDS } from '@/lichess/explorer';
 import { MAIA_RATINGS } from '@/maia/ratings';
 import type { Cue } from '@/opportunity/cue';
@@ -203,7 +203,6 @@ export function useLessonScreen({
     showRare,
     pointRow,
     pointSetup,
-    leaveSetup,
     reachCard,
     pointNote,
     leaveNote,
@@ -455,9 +454,9 @@ export function useLessonScreen({
             progress,
             players: bandPlayers(picked, opponent),
             onPlay: (line) => dispatchGame({ type: 'newGame', moves: line }),
-            previewed: guidance.preview?.kind === 'setup' ? guidance.preview : undefined,
+            previewed: previewedSetup(guidance.preview),
             onPreview: pointSetup,
-            onPreviewEnd: leaveSetup,
+            onPreviewEnd: leave,
             saved: {
               finds: saved,
               onUnsave: (cue) => {

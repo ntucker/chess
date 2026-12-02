@@ -82,20 +82,10 @@ describe('peekReducer', () => {
       pointing({ note: PLAN }),
     ],
     [
-      'an opportunity row previews its set-up, which leaving that row ends, keeping the note',
+      "an opportunity row previews its set-up, leaving the card's note, until the list is left",
       pointing({ note: PLAN }),
-      [
-        { type: 'candidate', key: HERE, candidate: SETUP },
-        { type: 'note', key: HERE, note: PLAN },
-        { type: 'unpoint', key: HERE, candidate: SAME_SETUP },
-      ],
-      pointing({ note: PLAN }),
-    ],
-    [
-      'leaving an opportunity row keeps what was pointed at since',
-      pointing({ candidate: ROW }),
-      [{ type: 'unpoint', key: HERE, candidate: SETUP }],
-      pointing({ candidate: ROW }),
+      [{ type: 'candidate', key: HERE, candidate: SETUP }],
+      pointing({ candidate: SETUP }),
     ],
     [
       'leaving ends pointing',
@@ -189,6 +179,8 @@ describe('peekReducer', () => {
   it('keeps the same state when pointing changes nothing, so nothing re-renders', () => {
     const peek = pointing({ candidate: ROW });
     expect(peekReducer(peek, { type: 'candidate', key: HERE, candidate: { ...ROW } })).toBe(peek);
+    const setup = pointing({ candidate: SETUP });
+    expect(peekReducer(setup, { type: 'candidate', key: HERE, candidate: SAME_SETUP })).toBe(setup);
     expect(peekReducer(undefined, { type: 'candidate', key: HERE })).toBeUndefined();
   });
 

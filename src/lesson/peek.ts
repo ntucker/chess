@@ -79,12 +79,6 @@ export type PeekAction =
    * than `HOLD_MS` before was crossed on the way, so the held one returns.
    */
   | { readonly type: 'card'; readonly key: PositionKey; readonly time: number }
-  /**
-   * The learner stops pointing at `candidate` (an opportunity row the mouse
-   * or focus leaves, or a held finger lifts from): it is no longer pointed
-   * at, if it was. Something else pointed at since stays.
-   */
-  | { readonly type: 'unpoint'; readonly key: PositionKey; readonly candidate: Pointer }
   /** The learner points at a note on the idea card, or at none. */
   | { readonly type: 'note'; readonly key: PositionKey; readonly note?: BoardNote }
   /** A click selects a piece on the board, or lets it go. */
@@ -136,11 +130,6 @@ export function peekReducer(peek: Peek | undefined, action: PeekAction): Peek | 
       const holds = now.hover && !next.hover;
       if (samePointing(now, next) && !holds) return peek;
       return repoint(here, next);
-    }
-    case 'unpoint': {
-      const here = peek?.key === action.key ? peek : undefined;
-      if (!here || !samePointer(here.candidate, action.candidate)) return peek;
-      return repoint(here, { ...here, candidate: undefined, hover: undefined });
     }
     case 'select': {
       const here = peek?.key === action.key ? peek : undefined;

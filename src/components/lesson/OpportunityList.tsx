@@ -11,18 +11,11 @@ import {
   Text,
   useTheme,
 } from '@reactive/silk-native';
-import {
-  type FocusEvent as ReactFocusEvent,
-  useDeferredValue,
-  useEffect,
-  useEffectEvent,
-  useMemo,
-  useRef,
-} from 'react';
+import { useDeferredValue, useEffect, useEffectEvent, useMemo, useRef } from 'react';
 import { StyleSheet, View, type ViewStyle } from 'react-native';
 
 import { finePercent } from '@/analysis/quality';
-import { hovers } from '@/board/pointer';
+import { hovers, keyboardFocused } from '@/board/pointer';
 import { Eyebrow, useLabelled } from '@/components/Eyebrow';
 import { type IconAction, IconActions } from '@/components/IconActions';
 import { Notation } from '@/components/Notation';
@@ -45,6 +38,7 @@ import { type Density, FadingScroll } from '@/theme/Narrow';
 import { fonts } from '@/theme/theme';
 import { touchTarget } from '@/theme/touch';
 
+import { PointingArea } from './PointingArea';
 import { MARK_SIZE, ProgressMark, SPOKEN_MARKS } from './ProgressMark';
 
 interface Props {
@@ -63,8 +57,11 @@ interface Props {
   readonly previewed?: SetupPreview;
   /** The learner hovers, holds or focuses a row: the board previews its set-up. */
   readonly onPreview: (setup: SetupPreview) => void;
-  /** The learner leaves that row, or lifts the finger holding it: the preview ends. */
-  readonly onPreviewEnd: (setup: SetupPreview) => void;
+  /**
+   * The mouse or focus leaves the list (`PointingArea`), or the finger
+   * holding a row lifts: the preview ends. Moving between rows keeps one up.
+   */
+  readonly onPreviewEnd: () => void;
   /** The finds the learner saved on this lesson, which follow the lesson's own. */
   readonly saved: SavedProps;
   /** The set-up estimate run from a position of the board (`useSetupFinder`), whose rows follow the saved ones. */
@@ -166,28 +163,30 @@ export function OpportunityList({
     [...savedCues].some((cue) => !listed.has(cue)) ||
     finder.run.setups.length > 0;
   return (
-    <Stack style={compact ? STATIC.compact : labelled}>
-      <View style={[STATIC.line, STATIC.headWrap]}>
-        <HeadingTip tip={listTip(players)} style={STATIC.heading}>
-          <Eyebrow>Opportunities</Eyebrow>
-        </HeadingTip>
-        {anyRow ? <ColumnHeads styles={styles} /> : null}
-      </View>
-      {compact ? (
-        <View>
-          {list}
-          {found}
+    <PointingArea onLeave={onPreviewEnd}>
+      <Stack style={compact ? STATIC.compact : labelled}>
+        <View style={[STATIC.line, STATIC.headWrap]}>
+          <HeadingTip tip={listTip(players)} style={STATIC.heading}>
+            <Eyebrow>Opportunities</Eyebrow>
+          </HeadingTip>
+          {anyRow ? <ColumnHeads styles={styles} /> : null}
         </View>
-      ) : (
-        <Surface elevation="sunken" border="subtle" radius="md" style={STATIC.card}>
-          {/* Capped, so a long list scrolls in its card and leaves the scoresheet in view. */}
-          <FadingScroll style={STATIC.scroll} contentStyle={STATIC.cardRows}>
+        {compact ? (
+          <View>
             {list}
             {found}
-          </FadingScroll>
-        </Surface>
-      )}
-    </Stack>
+          </View>
+        ) : (
+          <Surface elevation="sunken" border="subtle" radius="md" style={STATIC.card}>
+            {/* Capped, so a long list scrolls in its card and leaves the scoresheet in view. */}
+            <FadingScroll style={STATIC.scroll} contentStyle={STATIC.cardRows}>
+              {list}
+              {found}
+            </FadingScroll>
+          </Surface>
+        )}
+      </Stack>
+    </PointingArea>
   );
 }
 
@@ -432,7 +431,6 @@ interface ListRow {
   readonly name?: string;
   readonly reach?: number;
   readonly share?: number;
-  readonly mates: boolean;
   /** What knowing the punishment adds to the expected score at the cue, where measured. */
   readonly gain?: number;
   readonly mark?: Mark;
@@ -452,7 +450,6 @@ const lessonRow = (
   name: move.mistake?.name,
   reach,
   share,
-  mates,
   gain,
   mark,
   hint: 'Plays the line up to your cue',
@@ -472,13 +469,11 @@ function setupRow(from: readonly Uci[], { line, mistakes, reach, trapped, gain }
     line: through,
     plays: through.slice(0, -1),
     next: key,
-    // The likeliest mistake; the estimate plays no punishment, so it knows no reply.
+    // The likeliest mistake; the estimate plays no punishment, so it knows no reply or mate.
     setup: { kind: 'setup', at: key, mistake: mistakes[0].uci, mates: false },
     san: move!.san,
     reach,
     share: trapped,
-    // The estimate plays no punishment, so it never knows of a mate.
-    mates: false,
     gain,
     hint: 'Plays the line up to your set-up move',
   };
@@ -505,7 +500,6 @@ function findRow({
     san: move!.san,
     reach,
     share,
-    mates,
     gain,
     hint: 'Plays the line through the mistake',
   };
@@ -522,8 +516,8 @@ type RowActions = Pick<Props, 'previewed' | 'onPlay' | 'onPreview' | 'onPreviewE
 /**
  * A row: pressing it plays its line (`ListRow.plays`). A mouse moving on it,
  * a finger holding it or keyboard focus previews its set-up on the board
- * (`ListRow.setup`), until the mouse or focus leaves or the finger lifts; a
- * hold plays nothing. A saved find's bookmark, beside it, forgets it; every
+ * (`ListRow.setup`), until the mouse or focus leaves the list or the finger
+ * lifts; a hold plays nothing. A saved find's bookmark, beside it, forgets it; every
  * row keeps the bookmark's room, so the meters line up down the list.
  */
 function Row({
@@ -536,16 +530,18 @@ function Row({
   readonly bookmark?: IconAction;
 }) {
   const { color } = useTheme().theme.semantic;
-  const { san, line, name, reach, share, mates, gain, mark, setup } = row;
+  const { san, line, name, reach, share, gain, mark, setup } = row;
+  const { mates } = setup;
   const pointed = previewed !== undefined && sameSetup(previewed, setup);
   const preview = () => onPreview(setup);
-  const end = () => onPreviewEnd(setup);
   // A hold's preview lasts until its finger lifts.
   const held = useRef(false);
   // A row that leaves the list while pointed at (the finder's set-ups change
-  // as it searches) gets no leave or blur, so its preview ends as it goes.
-  const gone = useEffectEvent(end);
-  useEffect(() => (pointed ? () => gone() : undefined), [pointed]);
+  // as it searches) would leave its preview up under a still mouse, so it ends as it goes.
+  const gone = useEffectEvent(() => {
+    if (pointed) onPreviewEnd();
+  });
+  useEffect(() => () => gone(), []);
   const mistake = numberedMove(san, line.length);
   // Without a name, the two moves before it tell apart one mistake played after several.
   const caption = name ? mistake : leadIn(line);
@@ -584,7 +580,7 @@ function Row({
           preview();
         }}
         onPressOut={() => {
-          if (held.current) end();
+          if (held.current) onPreviewEnd();
           held.current = false;
         }}
         // A move, not an enter, as a candidate row's: a list that changes
@@ -592,13 +588,9 @@ function Row({
         onPointerMove={({ nativeEvent }) => {
           if (hovers(nativeEvent.pointerType)) preview();
         }}
-        onPointerLeave={({ nativeEvent }) => {
-          if (hovers(nativeEvent.pointerType)) end();
-        }}
         onFocus={(event) => {
-          if (keyboardFocus(event)) preview();
+          if (keyboardFocused(event)) preview();
         }}
-        onBlur={end}
         style={({ pressed }) => [
           styles.frame,
           styles.row,
@@ -640,16 +632,6 @@ function Row({
     </View>
   );
 }
-
-/**
- * Whether a row's focus came from the keyboard, so it previews: on the web,
- * a tap or click focuses the row too (after a hold, the browser's mouse
- * events would preview it again once the finger lifts). Natively only a
- * keyboard or D-pad focuses it.
- */
-const keyboardFocus = (event: unknown) =>
-  process.env.EXPO_OS !== 'web' ||
-  (event as ReactFocusEvent<Element>).target.matches(':focus-visible');
 
 /** A row's bookmark: a small icon button named by its tooltip. */
 function Bookmark({ action: { icon, tip, onPress } }: { readonly action: IconAction }) {

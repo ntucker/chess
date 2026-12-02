@@ -20,7 +20,7 @@ import type { BoardIdea } from './mistakes';
 import { relativeRank, spaceSquares } from './pawns';
 import { planBoards } from './plan';
 import { type Candidate, mainCandidate } from './select';
-import type { LandedTrap, SetupPreview } from './view';
+import { type LandedTrap, type SetupPreview, slidCandidate } from './view';
 
 /**
  * The board's drawings for `guidance` while the board shows `shown`, for a
@@ -33,7 +33,7 @@ import type { LandedTrap, SetupPreview } from './view';
 export function lessonDrawings(guidance: Guidance, shown: PositionKey, learner: Color): Drawing[] {
   const { main, opportunities, preview } = guidance;
   const ideas = guidance.drawn.filter(({ at }) => at === shown).map(({ idea }) => idea);
-  const slid = slidCandidate(guidance);
+  const slid = slidCandidate(guidance.preview);
   return [
     ...(slid
       ? [glow(slid.to, candidateTone(slid, slid === main, opportunities.has(slid.move.uci)))]
@@ -57,10 +57,6 @@ function ideasDrawings(ideas: readonly BoardIdea[], shown: PositionKey, learner:
   return ideas.flatMap((idea) => ideaDrawings(idea, position, learner));
 }
 
-/** The candidate a sliding preview shows played, if any. */
-export const slidCandidate = ({ preview }: Guidance): Candidate | undefined =>
-  preview?.kind === 'candidate' && preview.slide ? preview.candidate : undefined;
-
 /**
  * A previewed set-up on its position, numbered as a trap's moves are: the
  * other side's mistake (1) in the danger tone, the learner's punishing reply
@@ -73,7 +69,7 @@ function setupDrawings({ at, mistake, reply, mates }: SetupPreview): Drawing[] {
   return [
     moveArrow(mistake, 'danger', 1),
     ...(reply ? [moveArrow(reply, 'main', 2)] : []),
-    ...(mated ? [{ kind: 'ring', square: mated, tone: 'target' } as const] : []),
+    ...rings(mated ? [mated] : [], 'target'),
   ];
 }
 
