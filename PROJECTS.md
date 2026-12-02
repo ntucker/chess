@@ -83,7 +83,7 @@ Handed-on work goes to exactly one place, picked by whose work it is:
   counts, also while you follow data-client's `PROJECTS.md`): an item in the project's work queue.
   When unsure, queue it with a decision wait.
 - Chess work outside the project's scope: an issue on `ntucker/chess`, after searching for a
-  duplicate.
+  duplicate. Projects take issues on when their queue has nothing ready (Taking).
 - Work in another repo that chess doesn't need, or any other write outside this repo and your PR
   (GitHub comments elsewhere, Slack): a queue item that holds the draft and waits on the person's
   decision. File or post it only once they say so.
@@ -105,14 +105,16 @@ setup is missing (`.agents/projects/setup.md`, step 5).
   that item is `done` or `dropped`, an event or decision wait only once removed. Within any cap or
   budget (Roles and models), the coordinator starts ready items (those in the file's `order` first,
   then by priority, then oldest) and names the number in each worker's brief. When no item is
-  ready, it starts a worker on the oldest open `ntucker/chess` issue that no queue item links yet;
-  that worker adds the item, linking the issue, and works it as below. Spare budget never sits idle
-  while open issues remain.
+  ready, spare budget goes to issues: it starts one worker whose brief is to take the oldest open
+  `ntucker/chess` issue no queue item links yet. That worker adds the item, linking the issue, and
+  works it as below. Start the next such worker only once that item is in the file, so two never
+  take the same issue.
 - Working: the started worker first `get`s its item. If it is already `running`, stop and tell the
   coordinator. Otherwise mark it `running` with your thread, and check that its premise still holds.
 - Ending: mark the item `done` with the PR once it merges, or `dropped` with a reason. The PR says
-  `Closes #N` for each issue it finishes; a dropped item's issue is closed as not planned, with the
-  reason. Repeat the item's source link in the PR, since autoland checks a follow-up against it.
+  `Closes #N` for each issue it finishes. When an item is dropped because its premise is gone, close
+  its issue as not planned, with the reason. Repeat the item's source link in the PR, since autoland
+  checks a follow-up against it.
 
 When you fix a bug caused by an edge case, ask whether the edge case is intrinsic to the problem or
 a sign of a weak abstraction. If it may be the abstraction, have a Fable subagent load
