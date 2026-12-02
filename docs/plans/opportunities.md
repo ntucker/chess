@@ -259,7 +259,7 @@ setting.
   calls a reply rare; if the gate moves it, `limits.ts` gets its own number.
 - **Minimum games**: a position fewer than 100 games reach (in the band) is too thin to judge, and
   the walk (`Walk`) ends there: where the lichess host marks it thin (`repliesFrom`), or, without
-  asking, where the most games any way in has shown play into it are fewer. Another way in that
+  asking, where no way in so far has shown that many games playing into it. A later way in that
   shows enough walks it again. Act III is not the walk: at a thin position with no guide move it
   takes Stockfish's reply and goes on under its own ends, since the position after the cue can be
   thin when the mistake's position was not (only the games that played the mistake reach it). A Maia
@@ -342,9 +342,9 @@ Tests use hand-made fixture answers, including the Stafford 6.Bg5 find.
   guide's moves, else Stockfish's best. The walk stops where the game is over, below the reach floor
   (along the path it arrived by, since it is best-first by that), past the ply cap (counted in
   full), or at a thin position; Act III continues past a thin position (Rules). One find per cue; a
-  position reached again isn't walked again, but its reach counts every way in (Rules). Every move
-  goes through `legalChild` (`walk.ts`), which throws on an illegal one, since every source promises
-  legal moves.
+  position reached again isn't walked again unless another way in lifts it from thin, but its reach
+  counts every way in (Rules). Every move goes through `legalChild` (`walk.ts`), which throws on an
+  illegal one, since every source promises legal moves.
 - Its own floors and caps are named settings in `src/opportunity/limits.ts`, set at piece B's gate:
   the share floor (`RARE_SHARE`), the estimate's coverage mark, `keepScore` and `minGain` from
   Rules, the Act III caps, a reach floor (0.5%) and a ply cap (24 plies past where the finder
