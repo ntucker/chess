@@ -63,12 +63,31 @@ const reload = () => act(async () => view.onLoad());
 describe('FullStockfishHost', () => {
   it("starts the engine in a new web view when Android ends the old one's process", async () => {
     jest.useFakeTimers();
-    Object.defineProperty(AppState, 'currentState', { value: 'active', configurable: true });
     await startHost();
     act(() => view.dom?.onRenderProcessGone?.({ nativeEvent: { url: '', didCrash: false } }));
     // The search waits for the new engine, without counting this one as failing on it.
     expect(connections[0].detach).toHaveBeenCalled();
     expect(connections[0].fail).not.toHaveBeenCalled();
+    await act(async () => jest.advanceTimersByTime(1000));
+    expect(views).toBe(2);
+  });
+
+  it('detaches the engine at once in the background, and replaces its web view on return', async () => {
+    jest.useFakeTimers();
+    await startHost();
+    let comeBack = () => {};
+    const foreground = Object.getOwnPropertyDescriptor(AppState, 'currentState');
+    Object.defineProperty(AppState, 'currentState', { value: 'background', configurable: true });
+    jest.spyOn(AppState, 'addEventListener').mockImplementation((_type, listener) => {
+      comeBack = () => listener('active');
+      return { remove() {} };
+    });
+    act(() => view.dom?.onRenderProcessGone?.({ nativeEvent: { url: '', didCrash: false } }));
+    expect(connections[0].detach).toHaveBeenCalled();
+    await act(async () => jest.advanceTimersByTime(60_000));
+    expect(views).toBe(1);
+    Object.defineProperty(AppState, 'currentState', foreground ?? { value: 'active' });
+    act(() => comeBack());
     await act(async () => jest.advanceTimersByTime(1000));
     expect(views).toBe(2);
   });

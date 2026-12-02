@@ -82,13 +82,17 @@ function Engine({
   // Aborts when this web view goes, so nothing reaches it or restarts it after.
   const stop = useRef<AbortController>(null);
   const stopped = () => stop.current?.signal.aborted ?? true;
+  // What its engine was searching waits for the next one attached.
+  const detach = () => {
+    connection.current?.detach();
+    connection.current = null;
+  };
 
   // Also runs after the page reloads (a development reload). The old engine
   // went with it: its search waits, detached, for the new one (`onStarted`),
   // so its time to answer doesn't run out while the new one loads.
   const onLoad = async () => {
-    connection.current?.detach();
-    connection.current = null;
+    detach();
     const page = view.current;
     if (!page || !stop.current) return;
     try {
@@ -116,12 +120,10 @@ function Engine({
     else supervisor.failed();
   };
 
-  // Its engine went with the web view: what it was searching waits for the
-  // next engine (`detach`), which starts in a new web view. Like a crash, it
-  // counts toward the pause before the restart (`useRestarts`).
+  // Its engine went with the web view. The next one starts in a new web view,
+  // after the pause a crash also counts toward (`useRestarts`).
   const onRenderProcessGone = () => {
-    connection.current?.detach();
-    connection.current = null;
+    detach();
     replaceGoneWebView(() => {
       if (!stopped()) supervisor.failed();
     });

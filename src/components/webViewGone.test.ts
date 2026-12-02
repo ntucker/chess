@@ -24,6 +24,13 @@ describe('replaceGoneWebView', () => {
     expect(replace).toHaveBeenCalledTimes(1);
   });
 
+  it('replaces the web view at once while the state is not known yet', () => {
+    setAppState(null as unknown as AppStateStatus);
+    const replace = jest.fn();
+    replaceGoneWebView(replace);
+    expect(replace).toHaveBeenCalledTimes(1);
+  });
+
   it('waits in the background until the app comes back, then replaces it once', () => {
     jest.spyOn(AppState, 'addEventListener').mockImplementation((_type, listener) => {
       listeners.add(listener);

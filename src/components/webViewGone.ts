@@ -12,7 +12,8 @@ import { AppState } from 'react-native';
  * couldn't reach the app: it threw before the component mounted.
  */
 export function replaceGoneWebView(replace: () => void) {
-  if (AppState.currentState === 'active') {
+  // Anything but the background, so a state not yet known doesn't wait forever.
+  if (AppState.currentState !== 'background') {
     replace();
     return;
   }
