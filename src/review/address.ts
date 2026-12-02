@@ -142,6 +142,10 @@ export function addressMoves(moves = ''): Uci[] {
   return line.slice(0, replay(line).length - 1);
 }
 
+/** Lesson `lesson`'s page, starting a game that has played `moves`, with `params` beside them. */
+const lessonPlayedHref = <P extends object>(lesson: LessonId, moves: readonly Uci[], params: P) =>
+  ({ pathname: lessonHref(lesson), params: { moves: moves.join(' '), ...params } }) as const;
+
 /**
  * "Play on from here": the game's page, starting a game that has played
  * `moves`. A lesson's page plays from its own side (`?moves=`); the free-game
@@ -162,7 +166,3 @@ export const opportunityHref = (
   moves: readonly Uci[],
   opportunity: PositionKey,
 ) => lessonPlayedHref(lesson, moves, { opportunity });
-
-/** Lesson `lesson`'s page, starting a game that has played `moves`, with `params` beside them. */
-const lessonPlayedHref = <P extends object>(lesson: LessonId, moves: readonly Uci[], params: P) =>
-  ({ pathname: lessonHref(lesson), params: { moves: moves.join(' '), ...params } }) as const;

@@ -6,9 +6,8 @@ import { gameReducer, startGame } from '@/game/game';
 import type { Lesson } from '@/lesson/lesson';
 import { uciLine } from '@/lesson/lesson.fixture';
 import { FIXTURE_INDEX, FIXTURE_LESSONS } from '@/lesson/openings.fixture';
-import { opportunityHref } from '@/review/address';
 import { LessonIndexContext } from '@/resources/lesson';
-import { type PlayedGame, positionHref, reviewHref } from '@/review/address';
+import { opportunityHref, type PlayedGame, positionHref, reviewHref } from '@/review/address';
 import { DEFAULT_SETTINGS } from '@/settings/settings';
 
 import { type LessonScreenModel, useLessonScreen } from './useLessonScreen';

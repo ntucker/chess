@@ -147,6 +147,18 @@ describe('useOpeningsGame on the router', () => {
     expect(router.canGoBack()).toBe(false);
   });
 
+  it('keeps an opened opportunity when its game moves to another lesson, so its header back still returns', async () => {
+    const left = uciLine('e4', 'c6', 'd4');
+    await open(lessonHref('caro-kann'));
+    await play('c7c6', 'd2d4');
+    await run(() => router.push(opportunityHref('caro-kann', uciLine('e4', 'c6'), 'cue')));
+    await run(() => latest.store[1]({ type: 'goto', ply: 0 }));
+    await play('d2d4', 'd7d5', 'c2c4');
+    expect([latest.id, shown.params.opportunity]).toEqual(['slav', 'cue']);
+    await run(() => latest.back!.onPress());
+    expect([latest.id, moves()]).toEqual(['caro-kann', left]);
+  });
+
   it('offers no header back to an opportunity opened with nothing under it, as after a reload', async () => {
     await open(`${lessonHref('caro-kann')}?moves=${uciLine('e4', 'c6').join('+')}&opportunity=cue`);
     expect([moves(), latest.back]).toEqual([uciLine('e4', 'c6'), undefined]);
