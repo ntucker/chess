@@ -51,8 +51,8 @@ interface Props {
   readonly progress: MarkedPositions;
   /** Whose games the counts are (`bandPlayers`), for the heading's tooltip. */
   readonly players: string | undefined;
-  /** The learner picks a row: the game plays its line, up to the cue. */
-  readonly onPlay: (line: readonly Uci[]) => void;
+  /** The learner picks a row: the game opens it. */
+  readonly onOpen: OpenOpportunity;
   /** The set-up the board previews, whose row shows as pointed at. */
   readonly previewed?: SetupPreview;
   /** The learner hovers, holds or focuses a row: the board previews its set-up. */
@@ -72,6 +72,12 @@ interface Props {
    */
   readonly density: Density;
 }
+
+/**
+ * Opens a row's opportunity, `opportunity` (`ListRow.next`): the game plays
+ * `line` (`ListRow.plays`), as a history entry of its own (`opportunityHref`).
+ */
+export type OpenOpportunity = (line: readonly Uci[], opportunity: PositionKey) => void;
 
 /** The learner's saved finds, and forgetting one. */
 export interface SavedProps {
@@ -103,8 +109,9 @@ export interface FinderProps {
  * learner's winning chances each time). Its rank multiplies those three. A
  * row's progress mark leads it, as the move's row has it in the candidate
  * list. Hovering, holding or focusing a row previews its set-up on the board
- * (`SetupPreview`); pressing it plays Act I and hands the learner the board
- * at the cue. After them, the set-up estimate's (`FinderPart`): run from the board's
+ * (`SetupPreview`); pressing it opens it (`onOpen`): it plays Act I and hands
+ * the learner the board at the cue, and Back returns to the game before.
+ * After them, the set-up estimate's (`FinderPart`): run from the board's
  * position, its set-ups join nearest first and sharpen as Stockfish searches,
  * ranked apart, since their numbers are estimates.
  */
@@ -114,7 +121,7 @@ export function OpportunityList({
   line,
   progress,
   players,
-  onPlay,
+  onOpen,
   previewed,
   onPreview,
   onPreviewEnd,
@@ -130,7 +137,7 @@ export function OpportunityList({
   const compact = density === 'compact';
   const styles = compact ? COMPACT : COMFORTABLE;
   // What every row does when pressed or pointed at.
-  const actions: RowActions = { styles, previewed, onPlay, onPreview, onPreviewEnd };
+  const actions: RowActions = { styles, previewed, onOpen, onPreview, onPreviewEnd };
   // Each row reads its mistake's line: once per list, not per preview.
   const rows = useMemo(() => {
     if (!shown) return NONE;
@@ -509,12 +516,12 @@ function findRow({
  * What every row shares: its density's styles, the set-up previewed, and
  * what pressing or pointing at a row does.
  */
-type RowActions = Pick<Props, 'previewed' | 'onPlay' | 'onPreview' | 'onPreviewEnd'> & {
+type RowActions = Pick<Props, 'previewed' | 'onOpen' | 'onPreview' | 'onPreviewEnd'> & {
   readonly styles: Styles;
 };
 
 /**
- * A row: pressing it plays its line (`ListRow.plays`). A mouse moving on it,
+ * A row: pressing it opens its opportunity (`OpenOpportunity`). A mouse moving on it,
  * a finger holding it or keyboard focus previews its set-up on the board
  * (`ListRow.setup`), until the mouse or focus leaves the list or the finger
  * lifts; a hold plays nothing. A set-up that changes while previewed is
@@ -523,7 +530,7 @@ type RowActions = Pick<Props, 'previewed' | 'onPlay' | 'onPreview' | 'onPreviewE
  */
 function Row({
   row,
-  actions: { styles, previewed, onPlay, onPreview, onPreviewEnd },
+  actions: { styles, previewed, onOpen, onPreview, onPreviewEnd },
   bookmark,
 }: {
   readonly row: ListRow;
@@ -584,7 +591,7 @@ function Row({
           .filter(Boolean)
           .join(', ')}
         accessibilityHint={row.hint}
-        onPress={() => onPlay(row.plays)}
+        onPress={() => onOpen(row.plays, row.next)}
         // A hold previews, and the finger lifting (which then plays nothing) ends it.
         onLongPress={() => {
           // A mouse already previews the row it rests on, and keeps it on release.

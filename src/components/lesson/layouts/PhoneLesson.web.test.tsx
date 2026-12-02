@@ -6,6 +6,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import type { PhonePage } from '@/components/PhonePages';
 import { themes } from '@/theme/theme';
 
+import type { OpenOpportunity } from '../OpportunityList';
 import type { LessonScreenModel } from '../useLessonScreen';
 
 import { type LessonPageName, PhoneLesson } from './PhoneLesson';
@@ -27,7 +28,7 @@ jest.mock('../CandidateList', () => {
   };
 });
 jest.mock('../IdeaCard', () => ({ IdeaCard: () => 'idea', IdeaAside: () => 'aside' }));
-let mockListProps: { onPlay: (line: readonly string[]) => void } | undefined;
+let mockListProps: { onOpen: OpenOpportunity } | undefined;
 jest.mock('../OpportunityList', () => ({
   OpportunityList: (props: typeof mockListProps) => {
     mockListProps = props;
@@ -120,7 +121,7 @@ describe('PhoneLesson', () => {
     expect(dots()).toBe(2);
     render('lesson', {
       ...MODEL,
-      opportunities: { onPlay: () => {}, lesson: {} },
+      opportunities: { onOpen: () => {}, lesson: {} },
     } as unknown as LessonScreenModel);
     expect(dots()).toBe(3);
   });
@@ -137,10 +138,10 @@ describe('PhoneLesson', () => {
   });
 
   describe('with opportunities', () => {
-    const onPlay = jest.fn<(line: readonly string[]) => void>();
+    const onOpen = jest.fn<OpenOpportunity>();
     const model = {
       ...MODEL,
-      opportunities: { onPlay, lesson: {} },
+      opportunities: { onOpen, lesson: {} },
     } as unknown as LessonScreenModel;
 
     it('lists them one swipe before the lesson, only once their page shows, then keeps them', () => {
@@ -159,7 +160,7 @@ describe('PhoneLesson', () => {
       mockListProps = undefined;
       const next = {
         ...model,
-        opportunities: { onPlay, lesson: {} },
+        opportunities: { onOpen, lesson: {} },
       } as unknown as LessonScreenModel;
       render('lesson', next);
       expect(mockListProps).toBeUndefined();
@@ -167,11 +168,11 @@ describe('PhoneLesson', () => {
       expect(mockListProps).toBeDefined();
     });
 
-    it('plays a row picked and goes back to the lesson, where the cue shows', () => {
+    it('opens a row picked and goes back to the lesson, where the cue shows', () => {
       const onPage = jest.fn();
       render('opportunities', model, onPage);
-      act(() => mockListProps!.onPlay(['e2e4']));
-      expect(onPlay).toHaveBeenCalledWith(['e2e4']);
+      act(() => mockListProps!.onOpen(['e2e4'], 'cue'));
+      expect(onOpen).toHaveBeenCalledWith(['e2e4'], 'cue');
       expect(onPage).toHaveBeenCalledWith('lesson');
     });
   });

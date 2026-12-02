@@ -30,7 +30,7 @@ import { LessonSettings } from './LessonSettings';
 import { LOADING, OPENINGS_TITLE } from './status';
 import { SourceCredits } from './SourceCredits';
 import { type LessonScreenInput, useLessonScreen } from './useLessonScreen';
-import type { OpeningsParams } from './useOpeningsAddress';
+import { type OpeningsParams, useBackFromOpportunity } from './useOpeningsAddress';
 import { type Address, startOf, useOpeningsGame } from './useOpeningsGame';
 
 /**
@@ -148,7 +148,10 @@ function LessonScreen({ id, onPlayAs, ...input }: Omit<LessonScreenInput, 'picke
   const scoresheetShown = page === 'scoresheet';
   // Not before the first move; but a scoresheet showing stays, since a new game empties it.
   const scoresheetReachable = scoresheetShown || model.stepper.started;
-  const back = useBackToReview();
+  // An opportunity opened pops first, back to the game it was opened from.
+  const fromOpportunity = useBackFromOpportunity();
+  const toReview = useBackToReview();
+  const back = fromOpportunity ?? toReview;
   const opponentDownload = useOpponentDownload();
   const openSettings = () => {
     haptic('sheetOpened');

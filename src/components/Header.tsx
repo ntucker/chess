@@ -4,7 +4,7 @@ import { useRouter } from 'expo-router';
 import type { ComponentProps } from 'react';
 import { Image, View } from 'react-native';
 
-import { BackButton } from '@/components/BackButton';
+import { BackButton, type BackStep } from '@/components/BackButton';
 import { Eyebrow } from '@/components/Eyebrow';
 import { HeaderButton } from '@/components/HeaderButton';
 import { LichessAccount } from '@/components/LichessAccount';
@@ -29,10 +29,11 @@ export interface HeaderProps {
   /** The place links to the screen listing the others (`PlaceLink`). */
   readonly placeLink?: Destination;
   /**
-   * The page sits on top of another: a back button leads first, back to the
-   * page underneath, or to this address when nothing is (`BackButton`).
+   * The page sits on top of another, or on an entry of its own history: a
+   * back button leads first, back to the page underneath (or to its `href`
+   * when nothing is), or a step back the page takes itself (`BackButton`).
    */
-  readonly back?: Destination;
+  readonly back?: Destination | BackStep;
   /**
    * A narrow page's one button of its own, such as the lesson's settings.
    * It takes the source link's place, so the page links to the source
