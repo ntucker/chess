@@ -20,7 +20,7 @@ import {
 } from '@/resources/analysis';
 import { getExplorerCounts } from '@/resources/explorer';
 import { getMaiaShares } from '@/resources/maia';
-import { useNeedsStockfish } from '@/stockfish/demand';
+import { useNeedsStockfish } from '@/engine/demand';
 
 import { LIVE_SETUP_LIMITS, LIVE_SETUP_SKETCHES, MIN_GAMES } from './limits';
 import { estimateSetups, type Setup } from './setups';

@@ -15,7 +15,7 @@ import { momentAt } from '@/review/retry';
 import { gameAccuracy } from '@/review/accuracy';
 import { moments, reviewMoves, tally } from '@/review/review';
 import { type ReviewScreen, reviewedGame, reviewReducer, startReview } from '@/review/screen';
-import { evaluationFromScore } from '@/stockfish/uci';
+import { evaluationFromScore } from '@/engine/uci';
 
 import { DevPage, devStyles } from './DevPage';
 

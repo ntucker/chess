@@ -14,8 +14,8 @@ import { isPatricia } from '@/opponent/opponent';
 import { useSettings } from '@/settings/SettingsProvider';
 
 /**
- * How long Stockfish keeps running once nothing needs it, so stepping out of
- * a lesson and back doesn't start it again (about 0.75 s on a phone).
+ * How long an engine keeps running once nothing needs it, so stepping out of
+ * a lesson and back doesn't start Stockfish again (about 0.75 s on a phone).
  */
 export const KEEP_MS = 60_000;
 
@@ -23,16 +23,17 @@ export const KEEP_MS = 60_000;
 const DemandContext = createContext<Dispatch<SetStateAction<number>> | null>(null);
 
 /**
- * Runs Stockfish lite while the evaluation bar or the opponent uses it, or a
- * screen calls `useNeedsStockfish(true)` (a lesson, which always labels moves
- * with it), and full Stockfish or Patricia while it's the opponent. Once
+ * Runs each engine while something needs it: Stockfish lite while the
+ * evaluation bar or the opponent uses it, or a screen calls
+ * `useNeedsStockfish(true)` (a lesson, which always labels moves with it),
+ * and full Stockfish or Patricia while it's the opponent. Once
  * nothing needs one, it stops after `KEEP_MS`, which frees its memory. The
  * root layout renders it once around every screen, with `<StockfishHost />`
  * as `host`, `<FullStockfishHost />` as `fullHost` and `<PatriciaHost />` as
  * `patriciaHost`; it takes the hosts as props so screens calling the hook
  * don't import the engines.
  */
-export function StockfishWhileNeeded({
+export function EnginesWhileNeeded({
   host,
   fullHost,
   patriciaHost,
@@ -76,7 +77,7 @@ function useKept(needed: boolean): boolean {
  * from routes.
  */
 export function useNeedsStockfish(needed: boolean) {
-  const setScreens = requireProvider(use(DemandContext), 'StockfishWhileNeeded');
+  const setScreens = requireProvider(use(DemandContext), 'EnginesWhileNeeded');
   useEffect(() => {
     if (!needed) return;
     setScreens((screens) => screens + 1);

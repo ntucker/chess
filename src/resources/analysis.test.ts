@@ -4,7 +4,7 @@ import { initialState, prepareStore } from '@data-client/react/redux';
 
 import { maiaEvaluation } from '@/maia/engine';
 import { liteStockfish } from '@/stockfish/engine';
-import { NO_RESTARTS } from '@/stockfish/testing';
+import { NO_RESTARTS } from '@/engine/testing';
 
 import {
   AnalysisManager,

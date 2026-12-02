@@ -11,7 +11,7 @@
 // page posts (scripts/patricia/pre.js) instead of reading stdin. So it can't
 // answer `isready` or `stop` mid-search; its budget keeps searches short
 // (src/patricia/engine.ts). It runs like Stockfish lite: in a Web Worker on
-// the web, and inside the hidden web view on Android (src/stockfish).
+// the web, and inside the hidden web view on Android (src/engine).
 //
 // Patricia is MIT licensed; its license ships beside it. The loader is
 // written with a .txt extension so that Metro ships it as an asset instead

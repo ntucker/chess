@@ -29,7 +29,7 @@ jest.mock('@/patricia/engine', () => ({ patricia: {} }));
 // Maia's engine needs a native worklet runtime; it's only warmed up here, since
 // with auto play off nobody replies.
 jest.mock('@/maia/engine', () => ({ maiaMove: () => new Promise(() => {}) }));
-jest.mock('@/stockfish/demand', () => ({ useNeedsStockfish: () => {} }));
+jest.mock('@/engine/demand', () => ({ useNeedsStockfish: () => {} }));
 jest.mock('@/settings/SettingsProvider', () => {
   const { DEFAULT_SETTINGS } =
     jest.requireActual<typeof import('@/settings/settings')>('@/settings/settings');

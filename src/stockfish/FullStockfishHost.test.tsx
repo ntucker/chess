@@ -2,16 +2,17 @@ import { afterEach, describe, expect, it, jest } from '@jest/globals';
 import { act } from 'react';
 import { createRoot, type Root } from 'test-renderer';
 
+import type EngineView from '@/engine/EngineView';
+import type { Connection } from '@/engine/uciEngine';
 import { NEW_VERSION, NewVersionError } from '@/files/newVersion';
 
-import { type Connection, fullStockfish } from './engine';
-import type EngineView from './EngineView';
+import { fullStockfish } from './engine';
 import { FullStockfishHost } from './FullStockfishHost';
 
 /** The props the host last gave its hidden web view, and how many it has mounted. */
 let view: Parameters<typeof EngineView>[0];
 let views = 0;
-jest.mock('./EngineView', () => {
+jest.mock('@/engine/EngineView', () => {
   const { useEffect, useImperativeHandle } = jest.requireActual<typeof import('react')>('react');
   return function EngineViewMock(props: Parameters<typeof EngineView>[0]) {
     view = props;
@@ -23,8 +24,6 @@ jest.mock('./EngineView', () => {
   };
 });
 jest.mock('@/resources/download', () => ({ useReportFullStockfishDownload: () => () => {} }));
-// Lite's asset files, which the host's module names but this test never loads.
-jest.mock('./files', () => ({ LOADER: 0, WASM: 0 }));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 

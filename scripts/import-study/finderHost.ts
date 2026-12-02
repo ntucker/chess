@@ -35,7 +35,8 @@ import {
   type Request,
   type Spot,
 } from '@/opportunity/walk';
-import { APP_SEARCH, type UciEngine } from '@/stockfish/engine';
+import type { UciEngine } from '@/engine/uciEngine';
+import { APP_SEARCH } from '@/stockfish/engine';
 
 import { answersFile } from './jsonLines';
 import { nodeMaiaShares } from './maia';

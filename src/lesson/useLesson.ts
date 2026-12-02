@@ -27,7 +27,7 @@ import { hasMark, UNTOUCHED } from '@/progress/progress';
 import { LessonIndexContext } from '@/resources/lesson';
 import { addMark, getProgress } from '@/resources/progress';
 import { useSettings } from '@/settings/SettingsProvider';
-import { useNeedsStockfish } from '@/stockfish/demand';
+import { useNeedsStockfish } from '@/engine/demand';
 
 import { boardPress, boardSelect, lessonBoard } from './board';
 import { ideaPlayback } from './drawings';

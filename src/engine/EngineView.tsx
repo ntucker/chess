@@ -1,7 +1,8 @@
 'use dom';
 
-// The hidden web view that runs Stockfish on Android, where the app's
-// own JavaScript engine (Hermes) has no WebAssembly. It's an Expo DOM
+// The hidden web view that runs an engine (Stockfish lite or full, or
+// Patricia) on Android, where the app's own JavaScript engine (Hermes) has no
+// WebAssembly. It's an Expo DOM
 // component, like the board, so it runs in its own web view; the engine runs
 // in a Web Worker inside it, off every thread the app draws with.
 import type { DOMImperativeFactory, DOMProps } from 'expo/dom';
@@ -10,9 +11,9 @@ import { type Ref, useEffect, useRef } from 'react';
 
 import { NewVersionError } from '@/files/newVersion';
 import type { ReportDownload } from '@/resources/download';
+import { loadFullStockfish } from '@/stockfish/full';
 
-import { loadFullStockfish } from './full';
-import { startStockfishWorker, type StockfishWorker } from './worker';
+import { type EngineWorker, startEngineWorker } from './worker';
 
 export interface EngineViewRef {
   /**
@@ -52,7 +53,7 @@ interface Props {
 }
 
 export default function EngineView({ ref, onLoad, onLine, onError, onDownload, onStarted }: Props) {
-  const worker = useRef<StockfishWorker>(null);
+  const worker = useRef<EngineWorker>(null);
   // Aborts full Stockfish's download when the page goes.
   const download = useRef<AbortController>(null);
   useDOMImperativeHandle(
@@ -61,7 +62,7 @@ export default function EngineView({ ref, onLoad, onLine, onError, onDownload, o
     () => {
       const run = (loader: string, wasm: Blob) => {
         worker.current?.terminate();
-        worker.current = startStockfishWorker(loader, wasm, onLine, onError);
+        worker.current = startEngineWorker(loader, wasm, onLine, onError);
         onStarted();
       };
       return {

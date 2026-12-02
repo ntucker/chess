@@ -10,7 +10,7 @@ import { analyze, type Color, legalMoveCountAt, replay } from '@/game/replay';
 import type { Lesson, Uci } from '@/lesson/lesson';
 import { bookMoves } from '@/lesson/select';
 import { analysisError, getAnalysis, storedAnalyses } from '@/resources/analysis';
-import { useNeedsStockfish } from '@/stockfish/demand';
+import { useNeedsStockfish } from '@/engine/demand';
 
 import { gameAccuracy } from './accuracy';
 import { nextSearch } from './order';

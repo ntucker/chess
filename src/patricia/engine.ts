@@ -1,5 +1,5 @@
 import { PATRICIA_STEPS } from '@/opponent/opponent';
-import { createUciEngine } from '@/stockfish/engine';
+import { createUciEngine } from '@/engine/uciEngine';
 
 /**
  * Patricia (https://github.com/Adam-Kulju/Patricia), an aggressive engine

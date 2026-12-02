@@ -22,7 +22,8 @@ import {
 import { lastPosition } from '@/game/replay';
 import { maiaEvaluation } from '@/maia/engine';
 import { JUDGE_RATING } from '@/maia/maia';
-import { liteStockfish, type WatchOptions } from '@/stockfish/engine';
+import type { WatchOptions } from '@/engine/uciEngine';
+import { liteStockfish } from '@/stockfish/engine';
 
 /**
  * How `engine` judges the position after `moves` (UCI, space-separated): one

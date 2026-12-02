@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it } from '@jest/globals';
 
-import { startStockfishWorker } from './worker';
+import { startEngineWorker } from './worker';
 
-// startStockfishWorker against a stand-in Worker and Blob addresses, since
+// startEngineWorker against a stand-in Worker and Blob addresses, since
 // Jest has neither.
 class FakeWorker {
   static last: FakeWorker;
@@ -50,9 +50,9 @@ beforeEach(() => {
 const start = (
   onLine: (line: string) => void = () => {},
   onError: (message: string) => void = () => {},
-) => startStockfishWorker('loader', new Blob(['wasm']), onLine, onError);
+) => startEngineWorker('loader', new Blob(['wasm']), onLine, onError);
 
-describe('startStockfishWorker', () => {
+describe('startEngineWorker', () => {
   it('passes the WebAssembly address in the hash, and frees both files once the engine prints', () => {
     const lines: string[] = [];
     start((line) => lines.push(line));
@@ -91,6 +91,6 @@ describe('startStockfishWorker', () => {
     const reported: string[] = [];
     start(undefined, (message) => reported.push(message));
     FakeWorker.last.onerror?.({ message: '' });
-    expect(reported).toEqual(['Stockfish stopped']);
+    expect(reported).toEqual(['Its worker stopped']);
   });
 });

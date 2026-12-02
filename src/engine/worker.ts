@@ -1,21 +1,21 @@
 import { forwardNeededLines } from './uci';
 
-/** Stockfish running in a Web Worker. */
-export interface StockfishWorker {
+/** A UCI engine running in a Web Worker. */
+export interface EngineWorker {
   /** Sends the engine one UCI command. */
   send(command: string): void;
   /** Stops the engine and frees its files. */
   terminate(): void;
 }
 
-/** The files a Web Worker starts the engine from (`startStockfishWorker`). */
+/** The files a Web Worker starts the engine from (`startEngineWorker`). */
 export interface EngineFiles {
   readonly loader: string;
   readonly wasm: Blob;
 }
 
 /**
- * Starts Stockfish in a Web Worker. `loader` is the source of the engine's
+ * Starts a UCI engine in a Web Worker. `loader` is the source of the engine's
  * JavaScript loader, and `wasm` its WebAssembly; the loader reads the
  * WebAssembly's Blob address from its own address's hash. Running
  * the loader from a Blob means it works whatever MIME type the loader file
@@ -26,12 +26,12 @@ export interface EngineFiles {
  * Runs on the web and inside the hidden web view on Android
  * (EngineView), so it may only use the DOM.
  */
-export function startStockfishWorker(
+export function startEngineWorker(
   loader: string,
   wasm: Blob,
   onLine: (line: string) => void,
   onError: (message: string) => void,
-): StockfishWorker {
+): EngineWorker {
   const script = URL.createObjectURL(new Blob([loader], { type: 'text/javascript' }));
   // Typed, since the loader compiles it as it streams, which needs the type.
   const wasmUrl = URL.createObjectURL(new Blob([wasm], { type: 'application/wasm' }));
@@ -56,7 +56,7 @@ export function startStockfishWorker(
   // and free its files before reporting it.
   worker.onerror = (event) => {
     terminate();
-    onError(event.message || 'Stockfish stopped');
+    onError(event.message || 'Its worker stopped');
   };
   return { send: (command) => worker.postMessage(command), terminate };
 }

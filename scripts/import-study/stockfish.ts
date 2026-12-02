@@ -11,7 +11,7 @@ import {
   createUciEngine,
   type SearchBudget,
   type UciEngine,
-} from '@/stockfish/engine';
+} from '@/engine/uciEngine';
 import { type NodeEngine, sendTo, startNodeEngine } from '@/stockfish/node';
 
 import type { Evaluate } from './engineCheck';
@@ -36,7 +36,7 @@ const MAX_RESTARTS = 5;
 
 /**
  * Starts the engine, searching with `search`. One that crashes or stops answering is replaced; a
- * position that stops `TRIES` engines (src/stockfish/engine.ts) rejects its search, and an engine that
+ * position that stops `TRIES` engines (src/engine/uciEngine.ts) rejects its search, and an engine that
  * can't be started, or stops more than `MAX_RESTARTS` times, ends the import.
  */
 export async function nodeStockfish(
