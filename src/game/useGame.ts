@@ -99,8 +99,9 @@ export function useGame(
     moves,
     /**
      * Who played the latest move, by name: the opponent that did
-     * (`GameState.playedBy`), though another may play on since; else its
-     * side, "Black", for a move the player made or the game started with.
+     * (`GameState.playedBy`), though the player may have picked another
+     * since; else its side, "Black", for a move the player made or the game
+     * started with.
      */
     lastMover: state.playedBy.at(-1) ?? colorName(opposite(latest.turn)),
     ply,
