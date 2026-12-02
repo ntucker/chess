@@ -11,6 +11,8 @@ import { lastPosition, lineMove } from './replay';
 export interface GameOpponent {
   /** Names the opponent, so the game notices when a different one takes over. */
   readonly id: string;
+  /** Who the moves it plays are credited to, as the screens name it: "Patricia". */
+  readonly name: string;
   /** The opponent's move (UCI) after `line`, the moves so far. */
   reply(line: readonly string[]): Promise<string>;
 }
@@ -23,10 +25,11 @@ export interface GameState {
    */
   readonly moves: readonly string[];
   /**
-   * Which opponent (by id) played each of `moves`, whichever side it played:
-   * `playedBy[n]` played `moves[n]`. Undefined for a move nobody answered
-   * with: the player's, or one the game started having played. The opponent
-   * can change mid-game, so a move keeps the name of the one that played it.
+   * Who played each of `moves`, whichever side, by the opponent's name
+   * (`GameOpponent.name`): `playedBy[n]` played `moves[n]`. Undefined for a
+   * move no opponent answered with: the player's, or one the game started
+   * having played. The opponent can change mid-game, so a move keeps the
+   * name of the one that played it.
    */
   readonly playedBy: readonly (string | undefined)[];
   /** How many of `moves` the board shows: `moves.length` is the latest. */
@@ -52,7 +55,8 @@ export type GameAction =
   | { readonly type: 'newGame'; readonly moves?: readonly string[]; readonly ply?: number }
   /** A move from the shown position; moves after it are dropped. */
   | { readonly type: 'move'; readonly uci: string }
-  | ({ readonly type: 'reply'; readonly uci: string } & Answer)
+  /** The opponent's move, by `name` (`GameOpponent.name`). */
+  | ({ readonly type: 'reply'; readonly uci: string; readonly name: string } & Answer)
   | ({ readonly type: 'failed'; readonly error: Error } & Answer)
   /** Asks the opponent that failed again. */
   | { readonly type: 'retry' }
@@ -99,7 +103,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       const moves = [...state.moves, uci];
       return {
         moves,
-        playedBy: [...state.playedBy, action.opponent],
+        playedBy: [...state.playedBy, action.name],
         // Follow the reply only if the player was looking at the latest move.
         ply: state.ply === state.moves.length ? moves.length : state.ply,
       };
@@ -107,10 +111,10 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
     case 'failed':
       if (action.after !== state.moves) return state;
       return { ...state, failed: { opponent: action.opponent, error: action.error } };
-    case 'retry':
-      return state.failed
-        ? { moves: state.moves, playedBy: state.playedBy, ply: state.ply }
-        : state;
+    case 'retry': {
+      const { failed, ...rest } = state;
+      return failed ? rest : state;
+    }
     case 'goto':
       return { ...state, ply: clampPly(action.ply, state.moves) };
   }

@@ -124,8 +124,8 @@ describe('StatusHeadline', () => {
 });
 
 describe('GameStatus', () => {
-  /** The headline's text for a game of `moves` against Maia, whose last move `lastMover` played. */
-  const said = (moves: readonly string[], lastMover: string) => {
+  /** The headline's text for a game of `moves` against Maia, whose last move `lastMover` played, where known. */
+  const said = (moves: readonly string[], lastMover?: string) => {
     const host = document.createElement('div');
     const root = createRoot(host);
     act(() =>
@@ -155,7 +155,11 @@ describe('GameStatus', () => {
     expect(said(['e2e4', 'e7e5'], 'Patricia')).toContain('Patricia played e5.');
   });
 
+  it('credits Maia with a move the game started having played', () => {
+    expect(said(['e2e4', 'e7e5'])).toContain('Maia played e5.');
+  });
+
   it('names Maia while it thinks', () => {
-    expect(said(['e2e4'], 'White')).toContain('Maia is thinking…');
+    expect(said(['e2e4'])).toContain('Maia is thinking…');
   });
 });

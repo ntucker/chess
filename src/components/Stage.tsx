@@ -105,11 +105,15 @@ const PROGRAM_PARTS = {
   true: { false: 'paged-program', true: 'footed-paged-program' },
 } as const satisfies Record<`${boolean}`, Record<`${boolean}`, ScrollingPart>>;
 
-/** What the board column shows of a game: its moves, the one on the board, and whose turn it is. */
+/**
+ * What the board column shows of a game: its moves, the one on the board,
+ * whose turn it is, and who played each move, where the game knows.
+ */
 export type BoardGame = Pick<
   Game,
   'moves' | 'ply' | 'goto' | 'current' | 'toMove' | 'thinking' | 'captures'
->;
+> &
+  Partial<Pick<Game, 'playedBy'>>;
 
 interface BoardColumnProps {
   /** The game on the board. */
@@ -119,12 +123,6 @@ interface BoardColumnProps {
     ComponentProps<typeof PlayerBar>,
     'name' | 'detail' | 'detailWideOnly' | 'detailControl' | 'download' | 'children'
   >;
-  /**
-   * Who played the game's last move, whom the ending card names when the
-   * opponent wins: the opponent that played it, though another may play on
-   * since. The rival's name by default.
-   */
-  readonly lastMover?: string;
   /** The player's name bar: anything to show before the move stepper at its end. */
   readonly player?: Pick<ComponentProps<typeof PlayerBar>, 'name' | 'children'>;
   /**
@@ -154,7 +152,6 @@ interface BoardColumnProps {
 export function BoardColumn({
   game,
   rival,
-  lastMover = rival.name,
   player,
   board,
   onSwap,
@@ -231,7 +228,8 @@ export function BoardColumn({
           {ending ? (
             <EndingCard
               ending={ending}
-              rival={lastMover}
+              // The mate's player wins, though another opponent may play on since.
+              rival={game.playedBy?.at(-1) ?? rival.name}
               orientation={side}
               aside={aside !== undefined}
             />

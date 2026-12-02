@@ -70,7 +70,7 @@ export function useGame(
         opponent.reply(after),
         new Promise((resolve) => setTimeout(resolve, THINKING_MS)),
       ]);
-      action = { type: 'reply', uci, ...answer };
+      action = { type: 'reply', uci, name: opponent.name, ...answer };
     } catch (cause) {
       const error = cause instanceof Error ? cause : new Error(String(cause));
       action = { type: 'failed', error, ...answer };
@@ -97,7 +97,7 @@ export function useGame(
 
   return {
     moves,
-    /** Which opponent (by id) played each move, if one did (`GameState.playedBy`). */
+    /** Who played each move, where an opponent did (`GameState.playedBy`). */
     playedBy: state.playedBy,
     ply,
     plies,

@@ -4,13 +4,13 @@ import { act } from 'react';
 import { createRoot, type Root } from 'test-renderer';
 
 import { maiaMove } from '@/maia/engine';
-import { type Opponent, OPPONENTS } from '@/opponent/opponent';
+import type { Opponent } from '@/opponent/opponent';
 import { patricia } from '@/patricia/engine';
 import { fullStockfish, liteStockfish } from '@/stockfish/engine';
 import { NO_RESTARTS } from '@/stockfish/testing';
 
 import { getAnalysis } from './analysis';
-import { fetchOpponentMove, gameOpponent, opponentOfId, useWarmOpponent } from './opponent';
+import { fetchOpponentMove, gameOpponent, useWarmOpponent } from './opponent';
 import { newController, waitForSearch } from './testing';
 
 // Maia runs on a worklet runtime, which Jest doesn't have, so it's scripted.
@@ -102,14 +102,13 @@ describe('fetchOpponentMove', () => {
   });
 });
 
-describe('opponentOfId', () => {
-  it.each(OPPONENTS)("reads %s back from its game opponent's id", (opponent) => {
-    expect(opponentOfId(gameOpponent(newController(), opponent).id)).toBe(opponent);
-  });
-
-  it("reads no opponent from a move nobody answered with, or a lesson's id", () => {
-    expect(opponentOfId(undefined)).toBe(undefined);
-    expect(opponentOfId('italian:1500')).toBe(undefined);
+describe('gameOpponent', () => {
+  it.each([
+    [1500, 'Maia'],
+    ['patricia-expert', 'Patricia'],
+    ['stockfish-full', 'Stockfish'],
+  ] as const)('credits %s’s moves to %s', (opponent, name) => {
+    expect(gameOpponent(newController(), opponent).name).toBe(name);
   });
 });
 

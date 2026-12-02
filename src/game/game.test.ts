@@ -5,12 +5,19 @@ import { failure, type GameAction, gameReducer, type GameState, initialGame } fr
 const play = (...actions: GameAction[]) => actions.reduce(gameReducer, initialGame);
 const e4: GameAction = { type: 'move', uci: 'e2e4' };
 const MAIA = '1500';
+/** Each opponent's name, by id. */
+const NAMES: Record<string, string> = {
+  [MAIA]: 'Maia',
+  stockfish: 'Stockfish',
+  'patricia-expert': 'Patricia',
+};
 
 /** The opponent's answer `uci` to the moves of `state`. */
 const reply = (state: GameState, uci: string, opponent = MAIA): GameAction => ({
   type: 'reply',
   after: state.moves,
   opponent,
+  name: NAMES[opponent],
   uci,
 });
 const fail = (state: GameState, error = new Error('down'), opponent = MAIA): GameAction => ({
@@ -25,7 +32,7 @@ describe('when the opponent answers', () => {
     const asked = play(e4);
     expect(gameReducer(asked, reply(asked, 'e7e5'))).toEqual({
       moves: ['e2e4', 'e7e5'],
-      playedBy: [undefined, MAIA],
+      playedBy: [undefined, 'Maia'],
       ply: 2,
     });
   });
@@ -76,7 +83,7 @@ describe('who played each move', () => {
   };
 
   it('keeps the opponent that played a move, after another takes over', () => {
-    expect(switched().playedBy).toEqual([undefined, 'patricia-expert', undefined, MAIA]);
+    expect(switched().playedBy).toEqual([undefined, 'Patricia', undefined, 'Maia']);
   });
 
   it('drops the record of the moves a move played earlier replaces', () => {
@@ -84,7 +91,7 @@ describe('who played each move', () => {
       type: 'move',
       uci: 'b1c3',
     });
-    expect(state.playedBy).toEqual([undefined, 'patricia-expert', undefined]);
+    expect(state.playedBy).toEqual([undefined, 'Patricia', undefined]);
   });
 
   it('credits nobody with the moves a game starts having played', () => {

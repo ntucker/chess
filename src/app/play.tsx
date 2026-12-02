@@ -18,7 +18,7 @@ import { usePlayAddress } from '@/components/usePlayAddress';
 import { type Color, colorName, opposite } from '@/game/replay';
 import { useGame } from '@/game/useGame';
 import { describeOpponent } from '@/opponent/opponent';
-import { gameOpponent, opponentOfId, useWarmOpponent } from '@/resources/opponent';
+import { gameOpponent, useWarmOpponent } from '@/resources/opponent';
 import { reviewHref } from '@/review/address';
 import { useSettings } from '@/settings/SettingsProvider';
 
@@ -42,11 +42,6 @@ export default function PlayScreen() {
     judge: evaluationEngine,
   });
   const { moves, ply, current, thinking, goto } = game;
-  // The opponent that played the latest move, though the learner may have picked another since.
-  const latestBy = opponentOfId(game.playedBy.at(-1));
-  const lastMover = latestBy
-    ? describeOpponent(latestBy).name
-    : colorName(opposite(game.latest.turn));
   // Not `game`, which changes every move, so `newGame` and the header's restart don't either.
   const restart = game.newGame;
   const review = reviewHref(moves, playerColor);
@@ -63,7 +58,6 @@ export default function PlayScreen() {
       board={
         <BoardColumn
           game={game}
-          lastMover={lastMover}
           rival={{
             name: described.name,
             detail: `${colorName(opposite(playerColor))} · ${described.lead.toLowerCase()}`,
@@ -98,7 +92,7 @@ export default function PlayScreen() {
             viewing={game.atLatest ? undefined : ply}
             total={moves.length}
             opponent={opponent}
-            lastMover={lastMover}
+            lastMover={game.playedBy.at(-1)}
             thinking={thinking}
             error={game.error}
             onRetry={game.retry}

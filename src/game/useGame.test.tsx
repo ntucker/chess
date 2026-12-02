@@ -17,6 +17,7 @@ function scripted(id: string) {
   const asked: { line: readonly string[]; answer(uci: string): void; fail(): void }[] = [];
   const opponent: GameOpponent = {
     id,
+    name: id,
     reply: (line) =>
       new Promise((resolve, reject) => {
         asked.push({ line, answer: resolve, fail: () => reject(new Error(`${id} is down`)) });
