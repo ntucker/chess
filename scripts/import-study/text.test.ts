@@ -205,9 +205,20 @@ describe('condemnedMoves', () => {
   });
 
   it('reads the move right after "dubious" before any the sentence named', () => {
-    expect(condemnedMoves('After 4...Nf6 the dubious 5.Nxe5 wins a pawn.')).toEqual([
-      { san: 'Nxe5', ply: 9, side: 'white' },
-    ]);
+    for (const written of ['5.Nxe5', '5. Nxe5', '5 . Nxe5'])
+      expect(condemnedMoves(`After 4...Nf6 the dubious ${written} wins a pawn.`)).toEqual([
+        { san: 'Nxe5', ply: 9, side: 'white' },
+      ]);
+  });
+
+  it('reads the move before "is dubious", not one after it or in a longer word', () => {
+    for (const comment of [
+      '11. Nxg5 is dubious 12. Bd3 Qxd3.',
+      '11. Nxg5 is dubious 12.Bd3 Qxd3.',
+      '11. Nxg5 is dubious\n12.Bd3 Qxd3.',
+    ])
+      expect(condemnedMoves(comment).map(({ san }) => san)).toEqual(['Nxg5']);
+    expect(condemnedMoves('11. Nxg5 is dubiously placed.')).toEqual([]);
   });
 
   it('reads no move for "dubious" before its sentence names one', () => {

@@ -116,20 +116,28 @@ export function sentenceStart(text: string, index: number): number {
   return Math.max(ended.at(-1) ?? 0, text.lastIndexOf('\n', index) + 1);
 }
 
+/** "dubious" as a word, and after "the dubious" or "a dubious", the next word on its line, which may be a move (`5.Nxe5`, `5. Nxe5`). */
+const DUBIOUS = /\b(?:(?:the|a|this)[ \t]+)?dubious\b(?:[ \t]+(?:\d+[ \t]*\.+[ \t]*)?\S+)?/gi;
+
 /**
- * The moves `text` condemns: written with `?`, `??` or `?!`, or called "dubious" (the move right
- * after the word, `the dubious 5.Nxe5`, else the last move its sentence names before it, `11. Nxg5
- * has a high winrate but is a dubious move`). Unlike a mistake the comment draws a punishment for
- * (`?` and `??` alone), `?!` counts: the words alone don't prove the move errs ("it looks dubious,
- * but it is not"); a line that punishes it does.
+ * The moves `text` condemns, by a glyph or by the word "dubious":
+ * - written with `?`, `??` or `?!`;
+ * - called dubious: the move right after "the dubious" or "a dubious" (`the dubious 5.Nxe5`), else
+ *   the last move its sentence names before the word (`11. Nxg5 has a high winrate but is a dubious
+ *   move`).
+ *
+ * `?!` counts here, unlike the mistakes a comment is asked to draw (`?` and `??`), since neither
+ * it nor the word proves the move errs ("it looks dubious, but it is not"): only a line that
+ * punishes it does (`lineAsTrap`).
  */
 export function condemnedMoves(text: string): NamedMove[] {
   const marked = namedMoves(text).filter(({ glyph }) => glyph && /^\?[?!]?$/.test(glyph));
-  const called = [...text.matchAll(/\bdubious(\s+\S+)?/gi)].flatMap(({ index, 0: match }) => {
+  const called = [...text.matchAll(DUBIOUS)].flatMap(({ index, 0: match }) => {
     // Prefixes of the whole text, not the sentence alone, so a bare move keeps its number.
     const before = namedMoves(text.slice(0, index));
+    const attributive = !/^dubious/i.test(match);
     const through = namedMoves(text.slice(0, index + match.length));
-    if (through.length > before.length) return [through.at(-1)!];
+    if (attributive && through.length > before.length) return [through.at(-1)!];
     const inSentence = before.length > namedMoves(text.slice(0, sentenceStart(text, index))).length;
     return inSentence ? [before.at(-1)!] : [];
   });
