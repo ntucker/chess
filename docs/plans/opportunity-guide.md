@@ -17,10 +17,10 @@ scores are in [opportunities.md](opportunities.md); this plan changes only how t
   fold arrow (›).
 - Every path where the opponent can go wrong shows, at whatever point. Example: 6.Bg5? and then
   7.Bxd8?; 6.h3 Bxf2+ 7.Kxf2 Nxe4+ and then 8.Kg1?, 8.Ke1? or 8.dxe4?.
-- Every opponent move shows its share for the learner's band. Our moves never do.
-- Hovering a tree row draws its whole line at once on one board, with numbered arrows: 1 our move
-  that led there (dashed), 2 their reply (red when it is a mistake), 3 our answer. No animation.
-  Deeper rows carry the line further. Leaving the row puts the board back.
+- Every opponent move shows its share for the opponent's band (`opponentBand`). Our moves never do.
+- Hovering a tree row draws its last three moves at once on the position before them, with numbered
+  arrows: 1 our move that led there (dashed), 2 their reply (red when it is a mistake), 3 our answer.
+  No animation. Deeper rows carry the line further. Leaving the row puts the board back.
 - Clicking a tree row jumps the game to that branch, as the scoresheet does. Hover only previews.
 - The pieces that make the trap work are labelled on the board ("bait", "aims at f2", "target").
 - Room stays for #288 (a trap's invariant pieces): labels are where those would show.
@@ -33,13 +33,17 @@ scores are in [opportunities.md](opportunities.md); this plan changes only how t
   it as indented rows; the rest collapse into one "n set-ups further down" row.
 - The opened opportunity: back button, name, meters; a one-line idea note; then the tree. "Get
   there" is the route to the set-up with its share. "White's replies" (the opponent's) lists each
-  reply of 5% or more, walked to its concrete end: their move (red with "?" when a mistake, ✗ in
+  reply of 5% or more in some band, walked to its end (mate, concrete, or open): their move (red with "?" when a mistake, ✗ in
   the margin), our answer in green, their share on the right, a cost chip (−53) or # for mate, and a
   shield with "best" on the best defence.
 - The address holds the opened opportunity (`opportunity` search param, not a start param); the game
-  is `gameReducer`'s; the pointed row is `peek`'s. Everything else is derived. A preview never changes
-  the game. `guidance.ts` alone hides; the mode alone reveals or tests.
-- No number reads our own moves' frequency (`guideOrder` and `mistakeLine` must not feed the tree).
+  is `gameReducer`'s; the pointed row is `peek`'s, which holds only the row's node key (arrows are
+  derived). Everything else is derived; a live guide stores no tree. A preview never changes the game. `guidance.ts` alone hides; the mode alone reveals or tests.
+- No number reads our own moves' frequency, and our moves are never picked by it: `guideOrder`,
+  `mistakeLine` and `punishingReply` (which takes `guideOrder`'s first) must not feed the tree.
+- The best defence is the first line of the set-up's full search, which the measure already asks for:
+  stored even under 5%, with `bestPlay` on it, walked to the end of that search. The shield is derived
+  from our score there (`bestPlay` is White's; read it with `scoreFor`'s side), not a marker.
 
 ## Pieces
 
@@ -50,59 +54,81 @@ Done: #316 (opening a row is `router.push(opportunityHref(…))`; header back vi
 
 ### Piece 2: Row preview
 
-Done: #317 (pointer `setup` variant, `SetupPreview`), #319 (no text selection under a held button on
-a touch screen).
+Done: #317 (pointer `setup` variant, `SetupPreview`). #319 (no text selection under a held button on
+a touch screen) is open.
 
 ### Piece 3: Stored set-ups in the app
 
-Land the app-reads work: rows become the lesson's stored set-ups (`LessonOpportunities`), replacing
-the old Gain that reads our side's reply shares. Ships with the Stafford re-import. This is the
-setup-importer thread's open work.
+Rows are the lesson's positions with `setup` (no shipped lesson has one yet; today
+`lessonOpportunities` in `src/lesson/opportunities.ts` ranks marked mistakes by `Mistake.gain`). Set
+up is reach to the position before the entering move; Trapped and Gain are `setupTrapped` and
+`setupPayoff` over `bestPlay`, per band. `Mistake.gain` and `guideOrder` leave the list. The
+`opportunity` param becomes the set-up's position key, and opening a row no longer moves the game
+(today it plays the line to the cue). A key that is no set-up in the lesson shows the list. Ships
+with a Stafford re-import from the committed answers files.
 
 ### Piece 4: Keep the lines
 
-`setupsFrom` (`src/opportunity/setups.ts`) returns each line it walks, with every opponent mistake on
-it and where it ends, not just the `Outcome` sums. Pure, with tests. Can start now.
+`measureSetup` (`src/opportunity/setups.ts`) also returns its walk as nodes by position, not just the
+`Outcome` sums. Today only replies at the set-up are judged (`likelyMistakes`), outcomes are memoised
+by position (a graph, not lines), and the unplayed remainder is added to the best move's weight, so
+walk weights are not shares. Each node holds: at our turns, the move the walk chose; at theirs, each
+walked reply with its true share and, where it loses `MISTAKE_LOSS` (screened then confirmed as at the
+set-up), its cost; at a leaf, its end (mate, concrete, or open). An estimate returns no walk. Pure,
+with tests. Judging deeper replies adds full searches: report the count on Stafford. Can start now.
 
 ### Piece 5: Importer writes the tree
 
-Needs 3 and 4. For each stored set-up, the importer writes every opponent reply of 5% or more walked
-to its end, the best defence (lowest child `bestPlay`), and our chosen move at each of our turns
-where it is not a book move (a new marker; `LessonMove.found` stays book-only).
-`guideSetups.ts`, `writeSetups`, `lesson.ts`, `check.ts`. Re-import Stafford. Watch lesson size.
+Needs 3 and 4. For each stored set-up, the importer writes Piece 4's walk: every opponent reply of 5%
+or more in some band, the best defence (Shape), and our move at each of our turns where it is not a
+book move (a new marker; `LessonMove.found` stays book-only). Our move is the walk's choice in the
+1400 band, as the route's is. A nested set-up is derived (a node of ours whose position has a flagged
+reply), not read from a stored `setup`, since the importer keeps set-ups only at 10 points or more
+from before the entering move. `guideSetups.ts`, `writeSetups`, `lesson.ts`, `check.ts`. Re-import
+Stafford and report its size and answers asked before and after (the Caro-Kann is already 5.3 MB).
+Other lessons wait on a size cap Nathaniel sets.
 
 ### Piece 6: Shared fold-able tree
 
-Needs 5; can start on fixtures after 4. `src/lesson/opportunityGuide.ts`,
+Needs 3 and 5; can start on fixtures after 4. `src/lesson/opportunityGuide.ts`,
 `opportunityGuide(lesson, setupKey, band)`: nodes, shares, best defence, end kind, nested set-ups,
 and the list row's cause → effect text. One tree component, extracted from the opening list's branch
 rows: open in an opportunity, folded in the book with the current line open. Rows as in Shape; the
-opponent's share on every opponent move. Click jumps the game. The detail reads the lesson the board
-plays (`withSavedFinds(picked)`). Proving test: on Stafford 5.d3 Bc5, 6.Bg5 and 6.Nc3 are flagged, a
-best defence is present, 6.Bg5 Nxe4 is a nested set-up, and no field reads our moves' games.
+opponent's share on every opponent move. Until Piece 8, the name is the entering move and there is no
+note. Click jumps the game. The detail reads `withSavedFinds(picked, saved)` before `withOpenings`,
+which drops counts. Indented list rows are nested set-ups with a stored `setup`; the rest count in
+"n further down". While `opportunity` is set, `usePages` leaves Android Back to the router (today it
+takes Back whenever the page is not home). Proving test, on shipped Stafford at 1400: 5.d3 Bc5 flags
+6.Bg5 and 6.Nc3, has a best defence, and has 6.Bg5 Nxe4 as a nested set-up; built again from the
+lesson with `games` removed from every learner move, the guide is deep-equal.
 
-### Piece 7: Tree row preview and piece labels
+### Piece 7: Tree row preview
 
-Needs 6. Hovering or holding a tree row previews it as in Decisions: the board before our move that
-led there, numbered arrows 1–3 drawn together, a ring on the mistake's square. Labels on the key
-pieces come from the idea's drawings. Check multi-arrow looks at `/dev/drawings`.
+Needs 6. Hovering or holding a tree row previews it as in Decisions, with a ring on the mistake's
+square. Check multi-arrow looks at `/dev/drawings`.
 
 ### Piece 8: Names and ideas
 
-Needs 5. A `name` per set-up and its idea as a `Note` on the entering move, with which pieces matter,
-written by the explain step at import.
+Needs 5. A `name` on the entering move and the set-up's idea as a `Note` there, with which pieces
+matter, written by the explain step at import. Once 7 has landed, the preview labels those pieces from
+the idea's drawings ("bait", "aims at f2", "target").
 
 ### Piece 9: Practice inside a guide
 
-Needs 6. The opponent steers into the set-up and plays every reply of 10% or more; each branch gets a
-progress mark. Open ruling, asked before building: the guide's moves count as book for that run
-(recommended), since today a clean run allows no non-book move (`practice.ts`, `cleanRun.ts`).
+Needs 6. Blocked until Nathaniel rules on both open points. The opponent steers to before the
+entering move, then plays `countedReplies` (10% or more, over every band); each branch gets a progress
+mark. Open: (a) the guide's moves count as book in the guide's walk only (recommended), since today a
+clean run and passed marks walk book moves only (`cleanRun.ts`); the lesson's line ends and the index
+stay unchanged. (b) In Practice, where the list is hidden (`listsOpportunities`), an open guide shows
+only branch marks, not the tree (recommended), so it doesn't reveal the answers.
 
 ### Piece 10: Saved and live set-ups
 
-Needs 4 and 6. Saved finds (`saved.ts` version 2) and "From this position" open the same guide. The
-first level comes from answers in the store; deeper levels fill in as Stockfish searches
-(`measureSetup` behind the board), since a full guide is about 50 searches on a phone.
+Needs 4 and 6. Saved finds move to version 2 (`saved.ts`, today version 1), holding the set-up; a
+version-1 save is re-measured on load, not dropped. Saved finds and "From this position" open the same
+guide. The first level comes from answers in the store; deeper levels fill in as Stockfish searches
+(`measureSetup` behind the board). A full guide is about 50 searches at 5–6 s plus about 12 explorer
+requests on a phone, roughly 5 minutes.
 
 ### Piece 11: Retire the act chips
 
@@ -111,7 +137,7 @@ outside one, a cue card opens the guide.
 
 ## Risks
 
-- Phone Back order: `usePages` takes Android back before the router; with a guide open, Back must
-  pop the entry. Device check.
+- Phone Back order (fixed in piece 6). Device check.
 - Live guide cost on a phone (piece 10). Estimate, not measured.
+- Deeper judging adds full searches to every import (piece 4).
 - Lesson size and import budget once whole trees are stored (the London has about 1,500 book moves).
