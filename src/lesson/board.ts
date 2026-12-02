@@ -17,7 +17,7 @@ import { lessonDrawings, type PlaybackFrame } from './drawings';
 import type { Guidance } from './guidance';
 import type { PositionKey } from './lesson';
 import type { Candidate } from './select';
-import { previewedKey, shownKey, slidCandidate } from './view';
+import { previewedKey, previewedSetup, shownKey, slidCandidate } from './view';
 
 interface LessonBoardInput {
   /** The learner's side, at the bottom of the board. */
@@ -53,13 +53,18 @@ export function lessonBoard({
 }: LessonBoardInput): LessonBoard {
   const previewed = previewedKey(guidance.preview);
   const shown = frame ?? current;
+  // A set-up is often many moves from the game, so the game's last move and
+  // check, which the board paints on its own pieces under the preview's,
+  // would mark squares the preview has moved on from. A candidate preview is
+  // one move on, and keeps the move it was played after.
+  const marked = !frame && previewedSetup(guidance.preview) ? undefined : shown;
   return {
     fen: shown.fen,
     orientation: side,
     turnColor: shown.turn,
     movableColor: canMove && !frame ? current.turn : undefined,
     dests: frame ? {} : current.dests,
-    lastMove: shown.move && [shown.move.from, shown.move.to],
+    lastMove: marked?.move && [marked.move.from, marked.move.to],
     preview: frame ? undefined : previewed,
     drawings: frame
       ? []
@@ -67,7 +72,7 @@ export function lessonBoard({
           ...lessonDrawings(guidance, shownKey(key, guidance.preview), side),
           ...lastMoveBadge(previewed ? undefined : current.move?.to, guidance.quality),
         ],
-    check: shown.check,
+    check: marked?.check ?? false,
   };
 }
 

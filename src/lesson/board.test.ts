@@ -95,6 +95,9 @@ describe('lessonBoard', () => {
     const game = board(ADVANCE).board;
     expect(shown.preview).toBe(keyAfter(...ADVANCE, 'Bf5'));
     expect(shown).toMatchObject({ fen: game.fen, movableColor: 'black', dests: game.dests });
+    // The game's last move, 3.e5, would mark squares the set-up has moved on from.
+    expect(game.lastMove).toEqual(['e4', 'e5']);
+    expect(shown).toMatchObject({ lastMove: undefined, check: false });
     expect(shown.drawings).toEqual([
       { kind: 'arrow', from: 'f1', to: 'd3', tone: 'danger', step: 1 },
       { kind: 'arrow', from: 'f5', to: 'd3', tone: 'main', step: 2 },
