@@ -3,6 +3,7 @@
  * the opponent engine. The one place that rule lives.
  */
 import type { GameOpponent } from '@/game/game';
+import { colorName, opposite } from '@/game/replay';
 import type { Opponent } from '@/opponent/opponent';
 
 import type { Lesson, PositionKey } from './lesson';
@@ -42,6 +43,8 @@ export function lessonOpponent(
   return {
     // A new choice asks again: a reply chosen the other way no longer fits.
     id: `${lesson.id}:${choose ? 'chosen:' : ''}${beyond.id}`,
+    // A lesson names the opponent by its side: the guide plays its moves as much as the engine.
+    name: colorName(opposite(lesson.side)),
     reply: async (line) => {
       const key = lineKeys(line).at(-1)!;
       const replies = candidates(lesson, key, band);
