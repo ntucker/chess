@@ -29,12 +29,20 @@ function pages() {
     return { remove: () => handlers.splice(handlers.indexOf(handler), 1) };
   });
   let current: ReturnType<typeof usePages<Page>> | undefined;
-  function Pages({ shown, missing }: { readonly shown: boolean; readonly missing?: Page[] }) {
-    current = usePages<Page>('lesson', shown, missing);
+  function Pages({
+    shown,
+    missing,
+    routerBack,
+  }: {
+    readonly shown: boolean;
+    readonly missing?: Page[];
+    readonly routerBack?: boolean;
+  }) {
+    current = usePages<Page>('lesson', shown, missing, routerBack);
     return null;
   }
-  const render = (shown: boolean, missing?: Page[]) =>
-    act(() => root!.render(<Pages shown={shown} missing={missing} />));
+  const render = (shown: boolean, missing?: Page[], routerBack?: boolean) =>
+    act(() => root!.render(<Pages shown={shown} missing={missing} routerBack={routerBack} />));
   root = createRoot();
   render(true);
   return {
@@ -98,5 +106,16 @@ it('drops a page picked that the screen has nothing for, leaving back to the scr
   expect(back()).toEqual([]);
   // It doesn't come back on its own with the page.
   render(true);
+  expect(page()).toBe('lesson');
+});
+
+it("leaves Back to the router while the screen's own entry is open, as an opened opportunity", () => {
+  const { page, show, render, back } = pages();
+  show('scoresheet');
+  render(true, undefined, true);
+  expect(back()).toEqual([]);
+  expect(page()).toBe('scoresheet');
+  render(true, undefined, false);
+  expect(back()).toEqual([true]);
   expect(page()).toBe('lesson');
 });

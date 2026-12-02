@@ -4,7 +4,7 @@ import { createRoot, type Root } from 'test-renderer';
 
 import { gameReducer, startGame } from '@/game/game';
 import type { Lesson } from '@/lesson/lesson';
-import { uciLine } from '@/lesson/lesson.fixture';
+import { keyAfter, uciLine } from '@/lesson/lesson.fixture';
 import { FIXTURE_INDEX, FIXTURE_LESSONS } from '@/lesson/openings.fixture';
 import { LessonIndexContext } from '@/resources/lesson';
 import { opportunityHref, type PlayedGame, positionHref, reviewHref } from '@/review/address';
@@ -46,6 +46,7 @@ jest.mock('@/settings/SettingsProvider', () => mockStandIns().settingsProvider((
 
 const CARO_KANN = FIXTURE_LESSONS['caro-kann'] as Lesson;
 const onPlayAs = jest.fn();
+const mockClose = jest.fn();
 let root: Root | undefined;
 /** What the hook answered on each render; the latest last. */
 const renders: LessonScreenModel[] = [];
@@ -55,6 +56,7 @@ function Screen({
   start,
   pendingMove,
   played,
+  opportunity,
 }: {
   readonly picked?: Lesson;
   readonly start: string[];
@@ -62,6 +64,8 @@ function Screen({
   readonly pendingMove?: string;
   /** The game played elsewhere it is. */
   readonly played?: PlayedGame;
+  /** The opportunity the address opened. */
+  readonly opportunity?: string;
 }) {
   renders.push(
     useLessonScreen({
@@ -74,6 +78,8 @@ function Screen({
       pendingMove,
       loading: pendingMove !== undefined,
       played,
+      opportunity,
+      closeOpportunity: mockClose,
     }),
   );
   return null;
@@ -197,8 +203,36 @@ describe('useLessonScreen', () => {
   it('opens an opportunity at its own address, so Back returns to the game', async () => {
     await showAfter(CARO_KANN, 'e4', 'c6', 'd4');
     const line = uciLine('e4', 'c6', 'd4', 'd5');
-    shown().opportunities!.onOpen(line, 'cue');
+    shown().opportunities!.onOpen(line, 'cue', false);
     expect(mockPush).toHaveBeenCalledWith(opportunityHref('caro-kann', line, 'cue'));
+  });
+
+  it("takes the game to an opened opportunity's rows by the game's own moves, stepping where it holds them", async () => {
+    await act(async () => {
+      root = createRoot();
+      root.render(
+        <LessonIndexContext value={FIXTURE_INDEX}>
+          <Screen
+            picked={CARO_KANN}
+            start={uciLine('e4', 'c6', 'd4')}
+            opportunity={keyAfter('e4', 'c6')}
+          />
+        </LessonIndexContext>,
+      );
+    });
+    const opened = () => shown().opportunities!.opened!;
+    expect(opened()).toMatchObject({ key: keyAfter('e4', 'c6'), here: keyAfter('e4', 'c6', 'd4') });
+    // Past the game's moves: a game having played the line.
+    await act(async () =>
+      opened().onJump(uciLine('e4', 'c6'), uciLine('e4', 'c6', 'd4', 'd5').slice(2)),
+    );
+    expect(shown().board.game.moves).toEqual(uciLine('e4', 'c6', 'd4', 'd5'));
+    // On them: a step back, keeping the moves after it.
+    await act(async () => opened().onJump([], uciLine('e4', 'c6', 'd4').slice(2)));
+    expect(shown().board.game.moves).toEqual(uciLine('e4', 'c6', 'd4', 'd5'));
+    expect(shown().board.game.ply).toBe(3);
+    opened().onBack();
+    expect(mockClose).toHaveBeenCalled();
   });
 
   it("reads lichess's games in the opponent's band once the learner signed in", async () => {

@@ -1,0 +1,119 @@
+import { describe, expect, it } from '@jest/globals';
+
+import { keyTurn } from '@/game/replay';
+
+import type { Lesson, SetupNode } from './lesson';
+import { keyAfter, readShippedLesson, uciLine } from './lesson.fixture';
+import { BC5, START, withLines } from './opportunityGuide.fixture';
+import {
+  type GuideReply,
+  matesAfter,
+  nestedSetups,
+  type OpportunityGuide,
+  opportunityGuide,
+} from './opportunityGuide';
+
+const SHIPPED = readShippedLesson('stafford');
+/** The 1400 band, the plan's example. */
+const BAND_1400 = SHIPPED.popularity!.ratingBands.indexOf(1400);
+
+const STAFFORD = withLines(SHIPPED, BC5);
+
+const guideOf = (lesson: Lesson, sans: string[], band: number | undefined) =>
+  opportunityGuide(lesson, keyAfter(...sans), band)!;
+
+/** The reply at the set-up named `san`. */
+const reply = (guide: OpportunityGuide, san: string) =>
+  guide.replies.find(({ move }) => move.san === san)!;
+
+/** Every row of the tree, depth first. */
+const rows = (replies: readonly GuideReply[]): GuideReply[] =>
+  replies.flatMap((each) => [each, ...rows(each.replies)]);
+
+describe('opportunityGuide', () => {
+  it('flags 6.Bg5 and 6.Nc3 after 5.d3 Bc5, with a best defence and 6.Bg5 Nxe4 nested (plan, piece 6)', () => {
+    const guide = guideOf(STAFFORD, BC5, BAND_1400);
+    const flagged = guide.replies
+      .filter(({ cost }) => cost !== undefined)
+      .map(({ move }) => move.san);
+    expect(flagged).toEqual(expect.arrayContaining(['Bg5', 'Nc3']));
+    expect(guide.replies.filter(({ best }) => best).map(({ move }) => move.san)).toEqual(['Be2']);
+    const bg5 = reply(guide, 'Bg5');
+    expect(bg5.answer?.san).toBe('Nxe4');
+    expect(bg5.setup).toBe('stored');
+    expect(nestedSetups(guide).map(({ next }) => next)).toContain(keyAfter(...BC5, 'Bg5', 'Nxe4'));
+  });
+
+  it('is the same with games removed from every learner move: our moves are never picked by games', () => {
+    const stripped: Lesson = {
+      ...STAFFORD,
+      positions: Object.fromEntries(
+        Object.entries(STAFFORD.positions).map(([key, entry]) => [
+          key,
+          keyTurn(key) === STAFFORD.side
+            ? { ...entry, moves: entry.moves.map(({ games: _, ...move }) => move) }
+            : entry,
+        ]),
+      ),
+    };
+    expect(guideOf(stripped, BC5, BAND_1400)).toEqual(guideOf(STAFFORD, BC5, BAND_1400));
+  });
+
+  it('gets there by the opponent move before the entering move, with its share, and ours with none', () => {
+    const guide = guideOf(STAFFORD, BC5, BAND_1400);
+    expect(guide.line).toEqual(uciLine(...BC5));
+    expect(guide.before).toMatchObject({ san: 'd3', ply: 9 });
+    expect(guide.before?.share).toBeGreaterThan(0);
+    expect(guide.entering).toEqual({ uci: uciLine(...BC5).at(-1), san: 'Bc5', ply: 10 });
+  });
+
+  it("shares every opponent move and none of the learner's", () => {
+    const tree = rows(guideOf(STAFFORD, BC5, BAND_1400).replies);
+    // White's moves are odd plies; the learner's answers carry no share field at all.
+    expect(tree.every(({ move }) => move.ply % 2 === 1)).toBe(true);
+    expect(tree.every(({ answer }) => !answer || answer.ply % 2 === 0)).toBe(true);
+    expect(tree.filter(({ share }) => share !== undefined).length).toBeGreaterThan(tree.length / 2);
+  });
+
+  it('lists the replies most played in the band first, each walked to its end', () => {
+    const guide = guideOf(STAFFORD, BC5, BAND_1400);
+    const shares = guide.replies.map(({ share }) => share!);
+    expect(shares).toEqual([...shares].sort((a, b) => b - a));
+    // 6.Bg5 Nxe4 7.Bxd8 Bxf2+ 8.Ke2 Bg4#.
+    const bxd8 = reply(guide, 'Bg5').replies.find(({ move }) => move.san === 'Bxd8')!;
+    expect(bxd8.replies[0]).toMatchObject({
+      move: { san: 'Ke2' },
+      answer: { san: 'Bg4#' },
+      end: 'mate',
+      path: uciLine(...BC5, 'Bg5', 'Nxe4', 'Bxd8', 'Bxf2+', 'Ke2', 'Bg4#').slice(BC5.length),
+    });
+    expect(matesAfter(reply(guide, 'Bg5'))).toBe(true);
+  });
+
+  it('takes a stored end over the board', () => {
+    const key = keyAfter(...BC5);
+    const lines: SetupNode = {
+      moves: [{ uci: uciLine(...BC5, 'Bg5').at(-1)!, then: { moves: [], end: 'won' } }],
+    };
+    const entry = SHIPPED.positions[key];
+    const lesson = {
+      ...SHIPPED,
+      positions: { ...SHIPPED.positions, [key]: { ...entry, setup: { ...entry.setup!, lines } } },
+    };
+    const [only, ...rest] = guideOf(lesson, BC5, BAND_1400).replies;
+    expect(rest).toEqual([]);
+    expect(only).toMatchObject({ end: 'won', replies: [] });
+    expect(only.answer).toBeUndefined();
+  });
+
+  it('is none where the set-up stores no lines, or the position is no set-up', () => {
+    expect(opportunityGuide(SHIPPED, keyAfter(...BC5), BAND_1400)).toBeUndefined();
+    expect(opportunityGuide(STAFFORD, keyAfter(...START), BAND_1400)).toBeUndefined();
+  });
+
+  it('works without a band, with no shares', () => {
+    const guide = guideOf(STAFFORD, BC5, undefined);
+    expect(guide.replies.length).toBeGreaterThan(0);
+    expect(rows(guide.replies).every(({ share }) => share === undefined)).toBe(true);
+  });
+});

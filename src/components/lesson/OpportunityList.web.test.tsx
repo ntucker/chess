@@ -11,6 +11,8 @@ import { lineKeys } from '@/lesson/select';
 import type { SetupPreview } from '@/lesson/view';
 import { readShippedLesson, uciLine } from '@/lesson/lesson.fixture';
 import { lessonOpportunities } from '@/lesson/opportunities';
+import { opportunityGuide } from '@/lesson/opportunityGuide';
+import { BC5, withLines } from '@/lesson/opportunityGuide.fixture';
 import type { Find } from '@/opportunity/finder';
 import { cueOf, savedFind } from '@/opportunity/saved';
 import type { Setup } from '@/opportunity/setups';
@@ -20,6 +22,7 @@ import { themes } from '@/theme/theme';
 
 import {
   type FinderProps,
+  type OpenedOpportunity,
   type OpenOpportunity,
   OpportunityList,
   type SavedProps,
@@ -275,8 +278,8 @@ describe('OpportunityList', () => {
     render({ onOpen }, (host) => {
       act(() => host.querySelector<HTMLElement>('[role="button"]')!.click());
     });
-    // Up to the entering move, for the learner to play it.
-    expect(onOpen).toHaveBeenCalledWith(ranked[0].line.slice(0, -1), ranked[0].key);
+    // Without stored lines: up to the entering move, for the learner to play it.
+    expect(onOpen).toHaveBeenCalledWith(ranked[0].line.slice(0, -1), ranked[0].key, false);
   });
 
   it('previews a row while a mouse or focus is in the list, but not under a moving finger', () => {
@@ -412,6 +415,7 @@ describe('OpportunityList', () => {
     expect(onOpen).toHaveBeenCalledWith(
       [...RUN_LINE, ...SETUP.line.slice(0, -1)],
       lastStep([...RUN_LINE, ...SETUP.line]).key,
+      false,
     );
   });
 
@@ -518,5 +522,72 @@ describe('OpportunityList', () => {
     expect(shown.labels).toHaveLength(listed);
     expect(shown.text).not.toContain('Saved');
     expect(onUnsave).toHaveBeenCalledWith(cue.next);
+  });
+});
+
+describe('a set-up with stored lines (plan, piece 6)', () => {
+  /** The Stafford with lines stored under 5.d3 Bc5. */
+  const GUIDED = withLines(STAFFORD, BC5);
+  const key = positionAfter(uciLine(...BC5));
+  const guide = opportunityGuide(GUIDED, key, BAND)!;
+
+  it('reads as cause and effect, and opens in place with the game where it is', () => {
+    const onOpen = jest.fn<OpenOpportunity>();
+    const row = render({ lesson: GUIDED, onOpen }, (host) => {
+      const found = rowsIn(host).find((each) => each.textContent?.startsWith('5...Bc5'))!;
+      act(() => found.click());
+      return found.textContent;
+    });
+    expect(row).toMatch(/after 5\.d3 \d+%: 5…Bc5 · 6\.Bg5\? \d+% Nxe4! # \+1/);
+    expect(onOpen).toHaveBeenCalledWith(START, key, true);
+  });
+
+  it("shows the opened set-up's guide in the list's place: get there, then every reply", () => {
+    const onJump = jest.fn<OpenedOpportunity['onJump']>();
+    const onBack = jest.fn();
+    const opened: OpenedOpportunity = { key, lesson: GUIDED, here: key, onJump, onBack };
+    const shown = render({ lesson: GUIDED, opened }, (host) => {
+      const text = host.textContent ?? '';
+      const rows = [...host.querySelectorAll<HTMLElement>('[role="button"]')];
+      act(() => rows.find((row) => row.getAttribute('aria-label')?.startsWith('6.Bg5'))!.click());
+      act(() => host.querySelector<HTMLElement>('[aria-label="Back to the list"]')!.click());
+      return text;
+    });
+    expect(shown).toContain('Get there');
+    expect(shown).toContain("White's replies");
+    expect(shown).toContain('best');
+    expect(shown).not.toContain('Opportunities');
+    expect(onJump).toHaveBeenCalledWith(
+      guide.line,
+      uciLine(...BC5, 'Bg5', 'Nxe4').slice(BC5.length),
+    );
+    expect(onBack).toHaveBeenCalled();
+  });
+
+  it('folds a branch with its chevron', () => {
+    const opened: OpenedOpportunity = {
+      key,
+      lesson: GUIDED,
+      here: key,
+      onJump: () => {},
+      onBack: () => {},
+    };
+    render({ lesson: GUIDED, opened }, (host) => {
+      const fold = host.querySelector<HTMLElement>('[aria-label="Lines after Bg5"]')!;
+      expect(fold.getAttribute('aria-expanded')).toBe('true');
+      act(() => fold.click());
+      expect(fold.getAttribute('aria-expanded')).toBe('false');
+    });
+  });
+
+  it('shows the list for an opened key the lesson stores no lines for', () => {
+    const opened: OpenedOpportunity = {
+      key,
+      lesson: STAFFORD,
+      here: key,
+      onJump: () => {},
+      onBack: () => {},
+    };
+    expect(text({ opened })).toContain('Opportunities');
   });
 });

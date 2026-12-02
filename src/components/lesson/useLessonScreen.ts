@@ -26,6 +26,7 @@ import {
   lessonsFrom,
   openingsLesson,
   sameLine,
+  startsWith,
   withOpenings,
 } from '@/lesson/openings';
 import {
@@ -33,6 +34,7 @@ import {
   type Candidate,
   candidates,
   captionName,
+  lineKeys,
   opponentBand,
   pathNames,
   shareSource,
@@ -79,6 +81,10 @@ export interface LessonScreenInput {
   readonly loading: boolean;
   /** The game this one was imported from, while the moves on the board are still its moves. */
   readonly played?: PlayedGame;
+  /** The opportunity the address opened from the list (`opportunityHref`), its set-up's key. */
+  readonly opportunity?: PositionKey;
+  /** Back from that opportunity to the history entry underneath, where there is one (`useBackFromOpportunity`). */
+  readonly closeOpportunity?: () => void;
 }
 
 type HeaderProps = ComponentProps<typeof Header>;
@@ -173,6 +179,8 @@ export function useLessonScreen({
   pendingMove,
   loading,
   played,
+  opportunity: opened,
+  closeOpportunity,
 }: LessonScreenInput): LessonScreenModel {
   const ctrl = useController();
   const router = useRouter();
@@ -180,11 +188,12 @@ export function useLessonScreen({
   // Until the device answers, none: the lesson plays its own marks alone.
   const everySaved = useDLE(getSavedFinds).data?.lessons;
   const saved = (id && everySaved?.[id]) || NO_FINDS;
-  // Before one is picked, the openings of `side` alone. The learner's saved finds play as its own marks.
+  // The learner's saved finds play as the lesson's own marks.
+  const withSaved = useMemo(() => picked && withSavedFinds(picked, saved), [picked, saved]);
+  // Before one is picked, the openings of `side` alone.
   const lesson = useMemo(
-    () =>
-      picked ? withOpenings(withSavedFinds(picked, saved), index) : openingsLesson(index, side),
-    [picked, saved, index, side],
+    () => (withSaved ? withOpenings(withSaved, index) : openingsLesson(index, side)),
+    [withSaved, index, side],
   );
   const {
     game,
@@ -455,6 +464,19 @@ export function useLessonScreen({
             players: bandPlayers(picked, opponent),
             // A history entry of its own, so Back returns to the game as left (`useOpeningsGame`).
             onOpen: (line, key) => router.push(opportunityHref(id, line, key)),
+            opened:
+              opened === undefined || !withSaved
+                ? undefined
+                : {
+                    key: opened,
+                    // Its counts kept, which `withOpenings` drops.
+                    lesson: withSaved,
+                    here: view.key,
+                    onJump: (into, path) => jumpTo(store, opened, into, path),
+                    // After a reload there is no entry underneath: the list replaces it.
+                    onBack:
+                      closeOpportunity ?? (() => router.setParams({ opportunity: undefined })),
+                  },
             previewed: previewedSetup(guidance.preview),
             onPreview: pointSetup,
             onPreviewEnd: leave,
@@ -495,6 +517,28 @@ export function useLessonScreen({
 
 /** No saved finds, the same each render. */
 const NO_FINDS: readonly SavedFind[] = [];
+
+/**
+ * Takes the game in `store` to a row of an opened opportunity's guide: `path`
+ * from the set-up at `setup`, which the game reaches by its own moves where
+ * it went through it, else by `into`, the guide's line. A line the game's
+ * moves already hold is stepped to, as the scoresheet does, keeping the
+ * moves after it; any other starts the game having played it.
+ */
+function jumpTo(
+  [game, dispatch]: GameStore,
+  setup: PositionKey,
+  into: readonly Uci[],
+  path: readonly Uci[],
+) {
+  const at = lineKeys(game.moves).indexOf(setup);
+  const line = [...(at < 0 ? into : game.moves.slice(0, at)), ...path];
+  dispatch(
+    startsWith(game.moves, line)
+      ? { type: 'goto', ply: line.length }
+      : { type: 'newGame', moves: line },
+  );
+}
 
 /**
  * The set-up estimate (`useSetupFinder`) on the lesson `picked`, for its list: run from the

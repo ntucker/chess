@@ -31,13 +31,19 @@ export function moveShare(
   return games === undefined || of <= 0 ? undefined : games / of;
 }
 
+/** Where moves are counted: a lesson's position, or a node of a set-up's stored lines. */
+type Counted = Pick<LessonPosition, 'games'> & {
+  readonly moves: readonly Pick<LessonMove, 'games'>[];
+};
+
 /**
  * Each of `entry`'s moves' share in `band` (`moveShare`), by move: undefined
  * for a move without counts there, and for every move without a band.
  */
-export function bandShare(entry: LessonPosition, band: number | undefined) {
-  const count = (move: LessonMove) => (band === undefined ? undefined : moveGames(move, band));
+export function bandShare(entry: Counted, band: number | undefined) {
+  const count = (move: Pick<LessonMove, 'games'>) =>
+    band === undefined ? undefined : countIn(move.games, band);
   const listed = entry.moves.reduce((sum, move) => sum + (count(move) ?? 0), 0);
-  const total = band === undefined ? undefined : positionGames(entry, band);
-  return (move: LessonMove) => moveShare(count(move), listed, total);
+  const total = band === undefined ? undefined : countIn(entry.games, band);
+  return (move: Pick<LessonMove, 'games'>) => moveShare(count(move), listed, total);
 }

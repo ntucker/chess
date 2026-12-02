@@ -186,8 +186,36 @@ export interface SetupEnds<T = number> {
   readonly cost: T;
 }
 
-/** A set-up's ends as a lesson stores them: one value per entry of `Lesson.popularity.ratingBands` in each field. */
-export type SetupMeasure = SetupEnds<readonly number[]>;
+/**
+ * A set-up's ends as a lesson stores them: one value per entry of
+ * `Lesson.popularity.ratingBands` in each field; and the lines its walk
+ * played (`lines`), from the node at the set-up, the opponent to move.
+ */
+export interface SetupMeasure extends SetupEnds<readonly number[]> {
+  readonly lines?: SetupNode;
+}
+
+/**
+ * A position on a set-up's stored lines. At the opponent's turn, its replies
+ * the walk kept, with the games here (`games`, per band); at the learner's,
+ * at most one move, the walk's, and where the line ends in the learner's
+ * favor, how (`end`: a forced mate, or another concrete advantage).
+ * `bestPlay` is White's best-play score, on the node after the best defence.
+ */
+export interface SetupNode {
+  readonly moves: readonly SetupMove[];
+  readonly games?: readonly number[];
+  readonly end?: 'mate' | 'won';
+  readonly bestPlay?: number;
+}
+
+/** A move on a set-up's stored lines: the opponent's with its games per band and, on a mistake, its cost. No `then`: the line stops there. */
+export interface SetupMove {
+  readonly uci: Uci;
+  readonly games?: readonly number[];
+  readonly cost?: number;
+  readonly then?: SetupNode;
+}
 
 /** `measure`'s ends in the rating band at index `band`. */
 export const bandEnds = ({ won, score, cost }: SetupMeasure, band: number): SetupEnds => ({
