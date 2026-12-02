@@ -382,11 +382,15 @@ function sourceChip(source: ReplySource) {
   };
 }
 
-/** What the list ranks, against `players` where counted; each meter's column says what it shows (`COLUMNS`). */
+/**
+ * What the list ranks, against `players` where counted, in a unit the learner
+ * can check from the cells: percents multiplied, ÷ 1,000, are points per 1,000
+ * games. Each meter's column says what it shows (`COLUMNS`).
+ */
 const listTip = (players: string | undefined) =>
   `The traps the guide sets for the opponent that the board can still reach${
     players ? `, against ${players}` : ''
-  }, best first by set up \u00d7 trapped \u00d7 gain, which multiply to the winning chances knowing it adds per game. Those not measured yet come last, by how often your games set them up. Tap one to play up to it.`;
+  }, best first by what knowing each is worth: set up \u00d7 trapped \u00d7 gain \u00f7 1,000 is about the points it adds per 1,000 games (a win is 1, a draw \u00bd). Those not measured yet come last, by how often your games set them up. Tap one to play up to it.`;
 
 /** After a row's mistake, where its punishment mates (the gain column's tip says so). */
 const MATE_MARK = '#';
