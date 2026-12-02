@@ -140,6 +140,15 @@ describe('boardPress', () => {
     expect(press(BF5, 'f5', undefined, false)).toBe('end');
   });
 
+  it("keeps the game's check off a set-up's position, and on a set-up at the game's", () => {
+    // 6...Qa5+: White is in check.
+    const checked = [...ADVANCE, 'Bf5', 'Nf3', 'Qa5+'];
+    expect(board(checked).board.check).toBe(true);
+    expect(board(checked, SETUP).board.check).toBe(false);
+    const here: Pointer = { at: 'setup', setup: { ...SETUP.setup, at: keyAfter(...checked) } };
+    expect(board(checked, here).board).toMatchObject({ check: true, lastMove: ['d8', 'a5'] });
+  });
+
   it("ends a set-up's preview on any press", () => {
     expect(press(SETUP, 'f5')).toBe('end');
     expect(press(SETUP, 'd3')).toBe('end');
