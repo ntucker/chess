@@ -204,6 +204,24 @@ describe('useGame', () => {
     expect(game().moves).toEqual(['e2e4', 'e7e5']);
   });
 
+  it('credits the latest move to the opponent that played it, after another is picked', async () => {
+    const patricia = scripted('Patricia');
+    await render({ opponent: patricia.opponent, side: 'white', active: true });
+    await act(async () => game().play('e2e4'));
+    expect(game().lastMover).toBe('White');
+    patricia.asked[0].answer('e7e5');
+    await think();
+    await render({ opponent: scripted('Maia').opponent, side: 'white', active: true });
+    expect(game().lastMover).toBe('Patricia');
+  });
+
+  it('credits a move no opponent played to its side', async () => {
+    await render({ side: 'white', active: true });
+    await act(async () => game().play('e2e4'));
+    await act(async () => game().play('e7e5'));
+    expect(game().lastMover).toBe('Black');
+  });
+
   it('drops the answer to a game since replaced, even from the same position', async () => {
     const maia = scripted('1500');
     await render({ opponent: maia.opponent, side: 'black', active: true });
