@@ -134,7 +134,7 @@ function Engine({
     stop.current = controller;
     return () => {
       controller.abort();
-      connection.current?.detach();
+      detach();
     };
   }, []);
 

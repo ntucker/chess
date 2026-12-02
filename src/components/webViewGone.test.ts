@@ -25,7 +25,7 @@ describe('replaceGoneWebView', () => {
   });
 
   it('replaces the web view at once while the state is not known yet', () => {
-    setAppState(null as unknown as AppStateStatus);
+    setAppState('unknown');
     const replace = jest.fn();
     replaceGoneWebView(replace);
     expect(replace).toHaveBeenCalledTimes(1);

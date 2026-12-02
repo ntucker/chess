@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, jest } from '@jest/globals';
 import { act } from 'react';
-import { AppState } from 'react-native';
+import { AppState, type AppStateStatus } from 'react-native';
 import { createRoot, type Root } from 'test-renderer';
 
 import { NEW_VERSION, NewVersionError } from '@/files/newVersion';
@@ -29,11 +29,18 @@ jest.mock('./files', () => ({ LOADER: 0, WASM: 0 }));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
+/** Puts the app in `state` (`replaceGoneWebView` reads it), until the test ends. */
+const appState = Object.getOwnPropertyDescriptor(AppState, 'currentState');
+function setAppState(state: AppStateStatus) {
+  Object.defineProperty(AppState, 'currentState', { value: state, configurable: true });
+}
+
 let root: Root;
 afterEach(async () => {
   await act(async () => root.unmount());
   jest.restoreAllMocks();
   jest.useRealTimers();
+  if (appState) Object.defineProperty(AppState, 'currentState', appState);
 });
 
 /** Connections to full Stockfish, in the order the host attached them. */
@@ -63,6 +70,7 @@ const reload = () => act(async () => view.onLoad());
 describe('FullStockfishHost', () => {
   it("starts the engine in a new web view when Android ends the old one's process", async () => {
     jest.useFakeTimers();
+    setAppState('active');
     await startHost();
     act(() => view.dom?.onRenderProcessGone?.({ nativeEvent: { url: '', didCrash: false } }));
     // The search waits for the new engine, without counting this one as failing on it.
@@ -76,8 +84,7 @@ describe('FullStockfishHost', () => {
     jest.useFakeTimers();
     await startHost();
     let comeBack = () => {};
-    const foreground = Object.getOwnPropertyDescriptor(AppState, 'currentState');
-    Object.defineProperty(AppState, 'currentState', { value: 'background', configurable: true });
+    setAppState('background');
     jest.spyOn(AppState, 'addEventListener').mockImplementation((_type, listener) => {
       comeBack = () => listener('active');
       return { remove() {} };
@@ -86,7 +93,7 @@ describe('FullStockfishHost', () => {
     expect(connections[0].detach).toHaveBeenCalled();
     await act(async () => jest.advanceTimersByTime(60_000));
     expect(views).toBe(1);
-    Object.defineProperty(AppState, 'currentState', foreground ?? { value: 'active' });
+    setAppState('active');
     act(() => comeBack());
     await act(async () => jest.advanceTimersByTime(1000));
     expect(views).toBe(2);
