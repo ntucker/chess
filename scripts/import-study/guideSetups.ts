@@ -3,7 +3,8 @@
  * lesson whose recipe sets `opportunities`, it measures the set-up each of the
  * learner's book moves enters (`measureSetup`) in every rating band, and keeps
  * those whose payoff from the position before the move is `MISTAKE_LOSS` or
- * more in some band, for `writeSetups` (src/lesson/finds.ts). Set-ups off the
+ * more in some band, and every one where the lesson already marks a mistake
+ * (`keptSetup`), for `writeSetups` (src/lesson/finds.ts). Set-ups off the
  * guide come later.
  *
  * Book moves are measured nearest the start first, until the step has asked
@@ -75,8 +76,7 @@ export async function guideSetups(
       const analysis = answers.analysis(node);
       if (isFinal(analysis)) bestPlay[node.key] = scoreFor(analysis.lines[0].evaluation, 'white');
     }
-    if (measured.some((setup) => setup && setup.payoff >= MISTAKE_LOSS))
-      setups.push(fragment(answers, entered, measured));
+    if (keptSetup(lesson, entered, measured)) setups.push(fragment(answers, entered, measured));
   }
   return { setups, bestPlay, skipped, asked };
 }
@@ -108,6 +108,21 @@ async function inBands(
     measured.push(setup);
   }
   return measured;
+}
+
+/**
+ * Whether the set-up `entered` is kept, from its measure in each band: where
+ * it pays `MISTAKE_LOSS` or more in some band, or where it is a set-up in
+ * some band and `lesson` already marks a mistake there. The plan keeps
+ * "every study trap"; the finds the opportunities step marked (./finds.ts)
+ * are kept too, so every mark the list shows is ranked as a set-up. The
+ * importer builds `lesson` from its sources on every run, so a set-up's own
+ * marks from a run before never keep it.
+ */
+function keptSetup(lesson: Lesson, entered: Node, measured: readonly (Setup | undefined)[]) {
+  const pays = measured.some((setup) => setup && setup.payoff >= MISTAKE_LOSS);
+  const marked = !!lesson.positions[entered.key]?.moves.some(({ mistake }) => mistake);
+  return pays || (marked && measured.some(Boolean));
 }
 
 /** Each of `lesson`'s book moves, as the line from the start through it, nearest the start first. */

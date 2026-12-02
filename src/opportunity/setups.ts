@@ -145,19 +145,34 @@ export interface SetupScores {
  * 0.4 at 0.9 with cost 0.02, from a set-up at 0.35 and a board and before at
  * 0.5, pays 0.4 × 0.9 + 0.6 × (0.35 − 0.02) − 0.5 = 0.058.
  */
-export const setupPayoff = (
-  { won, score, cost }: SetupEnds,
-  { setup, before, board }: SetupScores,
-) => won * score + (1 - won) * (setup - cost) - Math.max(board, before);
+export const setupPayoff = ({ won, score, cost }: SetupEnds, scores: SetupScores) =>
+  won * score + (1 - won) * (scores.setup - cost) - setupBaseline(scores);
+
+/** What a set-up's payoff counts from: the higher of the board's and the before position's best-play score. */
+const setupBaseline = ({ board, before }: Pick<SetupScores, 'board' | 'before'>) =>
+  Math.max(board, before);
 
 /**
- * A set-up's trapped share over `base` (the payoff's baseline): its concrete
- * lines' share, counted whole when their mean score clears it. The share
+ * A set-up's trapped share from `scores`: its concrete lines' share, counted
+ * whole when their mean score clears the payoff's baseline (`setupBaseline`). The share
  * holds every line that reaches the game's end too, a draw or a loss among
  * them, so where those mix with wins it can overstate trapped (and
  * understate gain); their product is still the payoff.
  */
-export const setupTrapped = ({ won, score }: SetupEnds, base: number) => (score > base ? won : 0);
+export const setupTrapped = (
+  { won, score }: SetupEnds,
+  scores: Pick<SetupScores, 'board' | 'before'>,
+) => (score > setupBaseline(scores) ? won : 0);
+
+/**
+ * A set-up's payoff and trapped share with its gain (payoff ÷ trapped),
+ * where it traps something and its payoff clears `minPayoff`: the rule the
+ * finder and the lesson's list both keep set-ups by.
+ */
+export const setupWorth = (
+  { payoff, trapped }: { readonly payoff: number; readonly trapped: number },
+  minPayoff: number,
+) => (!trapped || payoff <= minPayoff ? undefined : { payoff, trapped, gain: payoff / trapped });
 
 export interface SetupInput {
   readonly start: string;
@@ -584,7 +599,7 @@ function setupsFrom(
       before: scores.before,
       entering: Math.max(0, scores.before - scores.setup),
       payoff: setupPayoff(ends, scores),
-      trapped: setupTrapped(ends, Math.max(board, scores.before)),
+      trapped: setupTrapped(ends, scores),
       ends,
       lines: after.turn,
     });
@@ -601,7 +616,7 @@ function setupsFrom(
     if (!beforeAnalysis || board === undefined) return undefined;
     const before = scoreOf(beforeAnalysis);
     const gained = mistakes.reduce((total, { share, cost }) => total + share * cost, 0);
-    const payoff = before - way.cost + gained - Math.max(board, before);
+    const payoff = before - way.cost + gained - setupBaseline({ board, before });
     const trapped = mistakes.reduce((total, { share }) => total + share, 0);
     return setupOf(way, mistakes, { before, payoff, trapped });
   }
@@ -621,15 +636,14 @@ function setupsFrom(
       readonly entering?: number;
     },
   ): Setup | undefined {
-    if (!trapped || payoff <= limits.minPayoff) return undefined;
+    const worth = setupWorth({ payoff, trapped }, limits.minPayoff);
+    if (!worth) return undefined;
     const setUp = reach(way.from.key, false);
     return {
       line: [...way.from.line.slice(line.length), way.uci],
       mistakes,
       reach: setUp,
-      payoff,
-      trapped,
-      gain: payoff / trapped,
+      ...worth,
       score: setUp * payoff,
       before,
       entering,

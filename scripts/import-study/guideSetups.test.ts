@@ -50,18 +50,21 @@ function fakeHost(answers: Answers): FinderHost {
   };
 }
 
-/** The fixture's answers where only 3% of games play 6.Bg5, under the share floor: no set-up. */
-const rareBg5: Answers = {
+/** The fixture's answers where `bg5` of 1000 games play 6.Bg5. */
+const withBg5 = (bg5: number): Answers => ({
   ...known,
   replies: (spot) =>
     spot.key === reached(`${OPENING} d3 Bc5`).key
       ? repliesFrom(
           spot.key,
-          { [uciOf(`${OPENING} d3 Bc5 Be2`)]: 970, [uciOf(`${OPENING} d3 Bc5 Bg5`)]: 30 },
+          { [uciOf(`${OPENING} d3 Bc5 Be2`)]: 1000 - bg5, [uciOf(`${OPENING} d3 Bc5 Bg5`)]: bg5 },
           MIN_GAMES,
         )
       : known.replies(spot),
-};
+});
+
+/** 3% of games play 6.Bg5, under the share floor: no set-up. */
+const rareBg5 = withBg5(30);
 
 /** A host per rating band: the first band's games play 6.Bg5 30% of the time, the rest 3%. */
 const hosts = () => RATING_BANDS.map((_, band) => fakeHost(band ? rareBg5 : known));
@@ -89,6 +92,20 @@ describe('guideSetups', () => {
     // White's scores before 5...Bc5 and after it, from the full searches.
     expect(bestPlay[reached(`${OPENING} d3`).key]).toBeCloseTo(0.55);
     expect(bestPlay[reached(`${OPENING} d3 Bc5`).key]).toBeCloseTo(0.55);
+  });
+
+  it('keeps the set-up of a mistake the lesson marks, though it pays under the floor in every band', async () => {
+    // 6% play 6.Bg5: a set-up, paying 0.06 × 1 + 0.94 × 0.45 less the 0.45 before 5...Bc5.
+    const thin = () => RATING_BANDS.map(() => fakeHost(withBg5(60)));
+    expect((await guideSetups(staffordLesson(), thin())).setups).toEqual([]);
+    // The lesson marks 6.Bg5 after 5...Bc5 (a study trap), so its set-up is kept whatever it pays.
+    const lesson = staffordLesson();
+    const key = reached(`${OPENING} d3 Bc5`).key;
+    const bg5 = { uci: uciOf(`${OPENING} d3 Bc5 Bg5`), mistake: { cost: 0.55 } };
+    const trapped = { ...lesson, positions: { ...lesson.positions, [key]: at([bg5]) } };
+    const { setups } = await guideSetups(trapped, thin());
+    expect(setups.map(({ line }) => line)).toEqual([reached(`${OPENING} d3 Bc5`).line]);
+    expect(setups[0].measure.won).toEqual(RATING_BANDS.map(() => 0.06));
   });
 
   it('measures book moves nearest the start first, and skips the rest once the budget is spent', async () => {

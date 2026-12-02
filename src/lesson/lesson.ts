@@ -189,6 +189,22 @@ export interface SetupEnds<T = number> {
 /** A set-up's ends as a lesson stores them: one value per entry of `Lesson.popularity.ratingBands` in each field. */
 export type SetupMeasure = SetupEnds<readonly number[]>;
 
+/** `measure`'s ends in the rating band at index `band`. */
+export const bandEnds = ({ won, score, cost }: SetupMeasure, band: number): SetupEnds => ({
+  won: won[band],
+  score: score[band],
+  cost: cost[band],
+});
+
+/** `side`'s best-play score at `position` (`LessonPosition.bestPlay` is White's), where searched. */
+export const bestPlayFor = (
+  position: Pick<LessonPosition, 'bestPlay'> | undefined,
+  side: Color,
+): number | undefined => {
+  const white = position?.bestPlay;
+  return white === undefined || side === 'white' ? white : 1 - white;
+};
+
 export interface LessonMove<I = Idea> {
   readonly uci: Uci;
   /**

@@ -357,8 +357,8 @@ export function acceptedReplies(before: FinalAnalysis, after: FinalAnalysis, sid
 /**
  * A find's score: the share of games set up for its trap (by every move
  * order) × the share of those that walk into it × its gain in the band, what
- * knowing it is worth per game. The three numbers its row shows multiply to
- * it. The lesson's list ranks by it too.
+ * knowing it is worth per game, as an expected score (0 to 1). The lesson's
+ * list ranks by it too.
  */
 export const findScore = (reach: number, share: number, gain: number) => reach * share * gain;
 
