@@ -20,28 +20,32 @@ import type { BoardIdea } from './mistakes';
 import { relativeRank, spaceSquares } from './pawns';
 import { planBoards } from './plan';
 import { type Candidate, mainCandidate } from './select';
-import type { LandedTrap } from './view';
+import { type LandedTrap, previewedSetup, type SetupPreview, slidCandidate } from './view';
 
 /**
  * The board's drawings for `guidance` while the board shows `shown`, for a
  * learner playing `learner`: the candidates and ideas guidance draws (ideas
  * only on the position they are about), a glow where a sliding preview's
- * piece lands (the board draws its slide), Stockfish's best move, the reply
- * that punishes the learner's mistake, and a trap fallen into.
+ * piece lands (the board draws its slide), a previewed set-up's mistake and
+ * punishment, Stockfish's best move, the reply that punishes the learner's
+ * mistake, and a trap fallen into (none over a set-up's preview).
  */
 export function lessonDrawings(guidance: Guidance, shown: PositionKey, learner: Color): Drawing[] {
-  const { main, opportunities } = guidance;
+  const { main, opportunities, preview } = guidance;
   const ideas = guidance.drawn.filter(({ at }) => at === shown).map(({ idea }) => idea);
-  const slid = slidCandidate(guidance);
+  const slid = slidCandidate(preview);
+  const setup = previewedSetup(preview);
   return [
     ...(slid
       ? [glow(slid.to, candidateTone(slid, slid === main, opportunities.has(slid.move.uci)))]
       : []),
+    ...(setup ? setupDrawings(setup) : []),
     ...candidateDrawings(guidance.drawnCandidates, opportunities, main),
     ...ideasDrawings(ideas, shown, learner),
     ...bestDrawings(guidance.best),
     ...refutationArrow(guidance.refutation),
-    ...(guidance.trap ? landedTrapDrawings(guidance.trap, shown) : []),
+    // A set-up's preview draws only its own mistake and punishment, even at the trap's landing.
+    ...(guidance.trap && !setup ? landedTrapDrawings(guidance.trap, shown) : []),
   ];
 }
 
@@ -55,9 +59,28 @@ function ideasDrawings(ideas: readonly BoardIdea[], shown: PositionKey, learner:
   return ideas.flatMap((idea) => ideaDrawings(idea, position, learner));
 }
 
-/** The candidate a sliding preview shows played, if any. */
-export const slidCandidate = ({ preview }: Guidance): Candidate | undefined =>
-  preview?.slide ? preview.candidate : undefined;
+/**
+ * A previewed set-up on its position, numbered as a trap's moves are: the
+ * other side's mistake (1) in the danger tone, the learner's punishing reply
+ * (2) in the main tone, and the mistaken side's king ringed as the target
+ * where the punishment mates. Example: the Stafford's 5.d3 Bc5 draws 6.Bg5
+ * and 6...Nxe4, and rings White's king.
+ */
+function setupDrawings({ at, mistake, reply, mates }: SetupPreview): Drawing[] {
+  const mated = mates ? kingSquare(at) : undefined;
+  return [
+    moveArrow(mistake, 'danger', 1),
+    ...(reply ? [moveArrow(reply, 'main', 2)] : []),
+    ...(mated ? rings([mated], 'target') : []),
+  ];
+}
+
+/** The square of the king of the side to move at `key`. */
+function kingSquare(key: PositionKey): SquareName | undefined {
+  const { board, turn } = parsePositionKey(key)!;
+  const square = board.kingOf(turn);
+  return square === undefined ? undefined : makeSquare(square);
+}
 
 /**
  * A candidate's tone, on the board and its list row: the danger tone for an

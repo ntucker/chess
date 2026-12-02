@@ -7,6 +7,8 @@ import { createRoot } from 'react-dom/client';
 
 import { lastStep } from '@/game/replay';
 import type { Lesson, Uci } from '@/lesson/lesson';
+import { lineKeys } from '@/lesson/select';
+import type { SetupPreview } from '@/lesson/view';
 import { readShippedLesson, uciLine } from '@/lesson/lesson.fixture';
 import { lessonOpportunities } from '@/lesson/opportunities';
 import type { Find } from '@/opportunity/finder';
@@ -126,32 +128,48 @@ const FIND_TIP = 'Find set-ups from this position';
 const UNSAVE_TIP = 'Remove from saved';
 const CONTROLS = [FIND_TIP, UNSAVE_TIP];
 
+/** Mounts the Stafford lesson's list with `props` in the page; `update` renders it with others. */
+function mount(props: Partial<Props>) {
+  const host = document.createElement('div');
+  // In the page, where React Native Web listens for presses and focus can go.
+  document.body.append(host);
+  const root = createRoot(host);
+  const update = (next: Partial<Props>) =>
+    act(() =>
+      root.render(
+        <SilkProvider theme={themes.dark}>
+          <SettingsProvider>
+            <OpportunityList
+              lesson={STAFFORD}
+              band={BAND}
+              line={START}
+              progress={UNTOUCHED}
+              players="Lichess players rated 1400–1599"
+              onOpen={() => {}}
+              onPreview={() => {}}
+              onPreviewEnd={() => {}}
+              saved={NONE_SAVED}
+              finder={DONE}
+              density="comfortable"
+              {...next}
+            />
+          </SettingsProvider>
+        </SilkProvider>,
+      ),
+    );
+  update(props);
+  const unmount = () => {
+    act(() => root.unmount());
+    host.remove();
+  };
+  return { host, update, unmount };
+}
+
 /** Renders the Stafford lesson's list with `props`, and reads its host with `read`. */
 function render<T>(props: Partial<Props>, read: (host: HTMLElement) => T): T {
-  const host = document.createElement('div');
-  const root = createRoot(host);
-  act(() =>
-    root.render(
-      <SilkProvider theme={themes.dark}>
-        <SettingsProvider>
-          <OpportunityList
-            lesson={STAFFORD}
-            band={BAND}
-            line={START}
-            progress={UNTOUCHED}
-            players="Lichess players rated 1400–1599"
-            onOpen={() => {}}
-            saved={NONE_SAVED}
-            finder={DONE}
-            density="comfortable"
-            {...props}
-          />
-        </SettingsProvider>
-      </SilkProvider>,
-    ),
-  );
+  const { host, unmount } = mount(props);
   const result = read(host);
-  act(() => root.unmount());
+  unmount();
   return result;
 }
 
@@ -160,6 +178,28 @@ const rowsIn = (host: HTMLElement) =>
   [...host.querySelectorAll<HTMLElement>('[role="button"]')].filter(
     (row) => !CONTROLS.includes(row.getAttribute('aria-label')!),
   );
+
+/** A pointer of `pointerType` moving on `row`, or leaving it for the page. */
+const pointer = (row: HTMLElement, type: 'pointermove' | 'pointerout', pointerType: string) =>
+  act(() => {
+    // jsdom has no PointerEvent: a mouse event that carries the pointer's type.
+    const event = new MouseEvent(type, {
+      bubbles: true,
+      relatedTarget: type === 'pointerout' ? document.body : null,
+    });
+    row.dispatchEvent(Object.assign(event, { pointerType }));
+  });
+
+/** A press going down on `row`, or lifting from it. */
+const press = (row: HTMLElement, type: 'mousedown' | 'mouseup') =>
+  act(() => {
+    row.dispatchEvent(
+      new MouseEvent(type, { bubbles: true, button: 0, buttons: type === 'mousedown' ? 1 : 0 }),
+    );
+  });
+
+/** The position after `line`. */
+const positionAfter = (line: readonly Uci[]) => lineKeys(line).at(-1)!;
 
 /** The aria-labels of the list's rows in `host`. */
 const labelsIn = (host: HTMLElement) => rowsIn(host).map((row) => row.getAttribute('aria-label'));
@@ -230,6 +270,118 @@ describe('OpportunityList', () => {
       act(() => host.querySelector<HTMLElement>('[role="button"]')!.click());
     });
     expect(onOpen).toHaveBeenCalledWith(ranked[0].line, ranked[0].next);
+  });
+
+  it('previews a row while a mouse or focus is in the list, but not under a moving finger', () => {
+    const onPreview = jest.fn<(setup: SetupPreview) => void>();
+    const onPreviewEnd = jest.fn<() => void>();
+    const [first] = ranked;
+    const outside = document.body.appendChild(document.createElement('button'));
+    render({ onPreview, onPreviewEnd }, (host) => {
+      const [row] = rowsIn(host);
+      pointer(row, 'pointermove', 'touch');
+      expect(onPreview).not.toHaveBeenCalled();
+      pointer(row, 'pointermove', 'mouse');
+      // The mouse leaving the row for the page leaves the list too.
+      pointer(row, 'pointerout', 'mouse');
+      act(() => row.focus());
+      act(() => outside.focus());
+    });
+    outside.remove();
+    // The board shows the position the mistake is played in, with the guide's punishment.
+    const setup: SetupPreview = {
+      kind: 'setup',
+      at: first.key,
+      mistake: first.move.uci,
+      reply: first.reply,
+      mates: first.mates,
+    };
+    expect(onPreview.mock.calls).toEqual([[setup], [setup]]);
+    expect(onPreviewEnd).toHaveBeenCalledTimes(2);
+  });
+
+  it('previews a held row until the finger lifts, and plays nothing', () => {
+    jest.useFakeTimers();
+    const onOpen = jest.fn<OpenOpportunity>();
+    const onPreview = jest.fn<(setup: SetupPreview) => void>();
+    const onPreviewEnd = jest.fn<() => void>();
+    render({ onOpen, onPreview, onPreviewEnd }, (host) => {
+      const [row] = rowsIn(host);
+      press(row, 'mousedown');
+      act(() => jest.advanceTimersByTime(1000));
+      expect(onPreview).toHaveBeenCalledTimes(1);
+      expect(onPreviewEnd).not.toHaveBeenCalled();
+      press(row, 'mouseup');
+    });
+    jest.useRealTimers();
+    expect(onPreviewEnd).toHaveBeenCalledTimes(1);
+    expect(onOpen).not.toHaveBeenCalled();
+  });
+
+  it('ends the preview of a row that leaves the list while pointed at', () => {
+    const onPreviewEnd = jest.fn<() => void>();
+    const [first] = ranked;
+    const previewed: SetupPreview = {
+      kind: 'setup',
+      at: first.key,
+      mistake: first.move.uci,
+      reply: first.reply,
+      mates: first.mates,
+    };
+    render({ previewed, onPreviewEnd }, () => expect(onPreviewEnd).not.toHaveBeenCalled());
+    // The list unmounting takes the row with it.
+    expect(onPreviewEnd).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps previewing a pointed finder row as its likeliest mistake changes', () => {
+    const onPreview = jest.fn<(setup: SetupPreview) => void>();
+    const onPreviewEnd = jest.fn<() => void>();
+    const at = positionAfter([...RUN_LINE, ...SETUP.line]);
+    const previewed: SetupPreview = { kind: 'setup', at, mistake: 'e1g1', mates: false };
+    const { update, unmount } = mount({
+      finder: foundHere(SETUP),
+      previewed,
+      onPreview,
+      onPreviewEnd,
+    });
+    expect(onPreview).not.toHaveBeenCalled();
+    // The search sharpens: another reply is now the likeliest mistake.
+    const sharper = { ...SETUP, mistakes: [{ uci: 'e2f3', share: 0.4, cost: 0.4 }] };
+    update({ finder: foundHere(sharper), previewed, onPreview, onPreviewEnd });
+    expect(onPreview.mock.calls).toEqual([[{ ...previewed, mistake: 'e2f3' }]]);
+    expect(onPreviewEnd).not.toHaveBeenCalled();
+    unmount();
+  });
+
+  it('previews nothing as a finder row not pointed at sharpens', () => {
+    const onPreview = jest.fn<(setup: SetupPreview) => void>();
+    const { update, unmount } = mount({ finder: foundHere(SETUP), onPreview });
+    const sharper = { ...SETUP, mistakes: [{ uci: 'e2f3', share: 0.4, cost: 0.4 }] };
+    update({ finder: foundHere(sharper), onPreview });
+    expect(onPreview).not.toHaveBeenCalled();
+    unmount();
+  });
+
+  it("previews a set-up's likeliest mistake, and a saved find's punishment", () => {
+    const onPreview = jest.fn<(setup: SetupPreview) => void>();
+    const saved = { ...NONE_SAVED, finds: [savedFind(FIND, DONE.source)] };
+    render({ finder: foundHere(SETUP), saved, onPreview }, (host) => {
+      for (const row of rowsIn(host).slice(-2)) pointer(row, 'pointermove', 'mouse');
+    });
+    const [find, setup] = onPreview.mock.calls.map(([shown]) => shown);
+    expect(find).toEqual({
+      kind: 'setup',
+      at: positionAfter(FIND.line),
+      mistake: 'c8g4',
+      reply: 'e2g4',
+      mates: false,
+    });
+    expect(setup).toEqual({
+      kind: 'setup',
+      at: positionAfter([...RUN_LINE, ...SETUP.line]),
+      mistake: 'e1g1',
+      mates: false,
+    });
   });
 
   it('marks a row seen once its cue was shown', () => {

@@ -13,6 +13,13 @@ const DRAG = { at: 'drag', from: 'c7', to: 'c6' } as const;
 const OTHER = { at: 'row', uci: 'e7e6' } as const;
 const THIRD = { at: 'row', uci: 'd7d5' } as const;
 type Row = typeof ROW | typeof OTHER | typeof THIRD;
+const SETUP_AT = 'setup' as PositionKey;
+const SETUP = {
+  at: 'setup',
+  setup: { kind: 'setup', at: SETUP_AT, mistake: 'f1d3', mates: false },
+} as const;
+/** The same set-up, from a row rendered again. */
+const SAME_SETUP = { at: 'setup', setup: { ...SETUP.setup } } as const;
 
 type Pointing = Extract<Peek, { kind: 'point' }>;
 type Playing = Extract<Peek, { kind: 'play' }>;
@@ -73,6 +80,12 @@ describe('peekReducer', () => {
       pointing({ note: PLAN }),
       [{ type: 'leaveNote', key: HERE, note: STRUCTURE }],
       pointing({ note: PLAN }),
+    ],
+    [
+      "an opportunity row previews its set-up, leaving the card's note, until the list is left",
+      pointing({ note: PLAN }),
+      [{ type: 'candidate', key: HERE, candidate: SETUP }],
+      pointing({ candidate: SETUP }),
     ],
     [
       'leaving ends pointing',
@@ -166,7 +179,19 @@ describe('peekReducer', () => {
   it('keeps the same state when pointing changes nothing, so nothing re-renders', () => {
     const peek = pointing({ candidate: ROW });
     expect(peekReducer(peek, { type: 'candidate', key: HERE, candidate: { ...ROW } })).toBe(peek);
+    const setup = pointing({ candidate: SETUP });
+    expect(peekReducer(setup, { type: 'candidate', key: HERE, candidate: SAME_SETUP })).toBe(setup);
     expect(peekReducer(undefined, { type: 'candidate', key: HERE })).toBeUndefined();
+  });
+
+  it('points anew at a set-up whose reply or mate became known, since it draws more', () => {
+    const setup = pointing({ candidate: SETUP });
+    for (const known of [{ reply: 'f5d3' }, { mates: true }]) {
+      const candidate = { at: 'setup', setup: { ...SETUP.setup, ...known } } as const;
+      expect(peekReducer(setup, { type: 'candidate', key: HERE, candidate })).toEqual(
+        pointing({ candidate }),
+      );
+    }
   });
 
   it('keeps a piece the board selected while the panel is pointed at and left', () => {

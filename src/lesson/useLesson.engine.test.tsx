@@ -12,6 +12,7 @@ import { LessonIndexContext } from '@/resources/lesson';
 import { ADVANCE, SAMPLE, uciLine } from './lesson.fixture';
 import { FIXTURE_INDEX } from './openings.fixture';
 import { useLesson } from './useLesson';
+import { previewedCandidate } from './view';
 
 // Every position Stockfish is asked to search, by the moves before it; none answers.
 const mockSearched: string[] = [];
@@ -132,7 +133,7 @@ describe("useLesson's Stockfish best move", () => {
     expect(guidance.best).toBe('c2c3');
     // Pointing at a row previews it, as a guide candidate's row does.
     await act(async () => lesson().pointRow('g1f3'));
-    expect(lesson().guidance.preview?.candidate.san).toBe('Nf3');
+    expect(previewedCandidate(lesson().guidance.preview)?.san).toBe('Nf3');
     // Inside the guide, its analysis gives the best move but lists nothing.
     await store(uciLine(...ADVANCE), [
       ['c8f5', 0.45],
@@ -165,7 +166,7 @@ describe("useLesson's Stockfish best move", () => {
     // Pointing at a row previews it; leaving the panel brings the piece's moves back.
     await act(async () => lesson().board.onPress?.('g1'));
     await act(async () => lesson().pointRow('c2c3'));
-    expect(lesson().guidance.preview?.candidate.san).toBe('c3');
+    expect(previewedCandidate(lesson().guidance.preview)?.san).toBe('c3');
     await act(async () => lesson().leave());
     expect(lesson().guidance.drawnCandidates.map(({ san }) => san)).toEqual(['Nf3']);
     expect(lesson().guidance.best).toBeUndefined();

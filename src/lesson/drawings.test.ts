@@ -18,7 +18,7 @@ import {
   uciLine,
 } from './lesson.fixture';
 import { engineCandidates, mainCandidate } from './select';
-import { preview } from './view';
+import { preview, previewedCandidate } from './view';
 
 const SWITCHES: LessonSwitches = {
   auto: true,
@@ -279,7 +279,7 @@ describe('lessonDrawings', () => {
 
   it("lights a sliding preview's piece where it lands, and draws the ideas about the position after it", () => {
     const { shown } = explore(['e4'], 'c7c6');
-    const { next } = shown.preview!.candidate;
+    const { next } = previewedCandidate(shown.preview)!;
     expect(lessonDrawings(shown, next, 'black')).toEqual([
       { kind: 'glow', square: 'c6', tone: 'main' },
       { kind: 'glow', square: 'c6', tone: 'main' },
@@ -290,7 +290,7 @@ describe('lessonDrawings', () => {
 
   it("lights a sliding opportunity's piece in the danger tone", () => {
     const { shown } = explore(['e4'], 'c7c6');
-    const { next } = shown.preview!.candidate;
+    const { next } = previewedCandidate(shown.preview)!;
     const drawings = lessonDrawings({ ...shown, opportunities: new Set(['c7c6']) }, next, 'black');
     expect(drawings[0]).toEqual({ kind: 'glow', square: 'c6', tone: 'danger' });
   });
@@ -319,6 +319,18 @@ describe('lessonDrawings', () => {
       { kind: 'ghost', square: 'c6', piece: { role: 'knight', color: 'black' } },
       { kind: 'arrow', from: 'c6', to: 'e5', tone: 'danger', step: undefined },
     ]);
+    // A set-up previewed at the landing draws only its own mistake and punishment.
+    const setup = { kind: 'setup', at: view.key, mistake: 'd1g4', mates: false } as const;
+    const previewing = lessonDrawings({ ...shown, preview: setup }, view.key, 'black');
+    expect(previewing).toContainEqual({
+      kind: 'arrow',
+      from: 'd1',
+      to: 'g4',
+      tone: 'danger',
+      step: 1,
+    });
+    expect(previewing).not.toContainEqual(expect.objectContaining({ kind: 'ghost' }));
+    expect(previewing).not.toContainEqual(expect.objectContaining({ from: 'c6', to: 'e5' }));
     const later = explore([...landed, 'Bxd1']);
     expect(later.shown.trap).toBeDefined();
     expect(lessonDrawings(later.shown, later.view.key, 'black')).not.toContainEqual(

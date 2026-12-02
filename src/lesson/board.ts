@@ -1,22 +1,23 @@
 /**
  * What the lesson's board shows: the game's position, with a previewed move
- * drawn played over it, or a board of an idea playing back, with guidance's
- * drawings and the label of the move just played.
+ * or set-up drawn over it, or a board of an idea playing back, with
+ * guidance's drawings and the label of the move just played.
  * Whether the learner points at a candidate list row or drags a piece over
  * a square, the preview comes from `preview` (./view.ts) through guidance,
- * so both show a candidate the same way. A piece clicked (`boardSelect`)
- * draws its moves as a dragged one does.
+ * so both show a candidate the same way; an opportunity row's set-up comes
+ * the same way. A piece clicked (`boardSelect`) draws its moves as a
+ * dragged one does.
  */
 import type { Square } from '@/board/drawing';
 import { lastMoveBadge } from '@/board/drawing';
 import type { BoardProps } from '@/components/Board';
 import { type Color, pieceAt, type Position } from '@/game/replay';
 
-import { lessonDrawings, type PlaybackFrame, slidCandidate } from './drawings';
+import { lessonDrawings, type PlaybackFrame } from './drawings';
 import type { Guidance } from './guidance';
 import type { PositionKey } from './lesson';
 import type { Candidate } from './select';
-import { shownKey } from './view';
+import { previewedKey, previewedSetup, shownKey, slidCandidate } from './view';
 
 interface LessonBoardInput {
   /** The learner's side, at the bottom of the board. */
@@ -37,9 +38,10 @@ export type LessonBoard = Omit<BoardProps, 'dom' | 'onMove' | 'onDrag' | 'onPres
 
 /**
  * The board for a lesson. A sliding preview draws the position after its
- * move over the game's, which stays movable underneath, so every press and
- * drag plays on the game. A playback's boards aren't games: nothing moves on
- * them and nothing is drawn.
+ * move over the game's, and a set-up's preview its position, while the
+ * game's stays movable underneath, so every press and drag plays on the
+ * game. A playback's boards aren't games: nothing moves on them and nothing
+ * is drawn.
  */
 export function lessonBoard({
   side,
@@ -49,35 +51,43 @@ export function lessonBoard({
   canMove,
   frame,
 }: LessonBoardInput): LessonBoard {
-  const slid = slidCandidate(guidance);
+  const previewed = previewedKey(guidance.preview);
   const shown = frame ?? current;
+  // The position whose last move and check the board marks, if any. A set-up is
+  // often many moves from the game, so the game's marks, which the board
+  // paints on its own pieces under the preview's, would mark squares the
+  // preview has moved on from. A candidate preview is one move on, and keeps
+  // the move it was played after; so does a set-up at the game's position.
+  const awayAtSetup = !frame && !!previewedSetup(guidance.preview) && previewed !== key;
+  const markedPosition = awayAtSetup ? undefined : shown;
   return {
     fen: shown.fen,
     orientation: side,
     turnColor: shown.turn,
     movableColor: canMove && !frame ? current.turn : undefined,
     dests: frame ? {} : current.dests,
-    lastMove: shown.move && [shown.move.from, shown.move.to],
-    preview: frame || !slid ? undefined : slid.next,
+    lastMove: markedPosition?.move && [markedPosition.move.from, markedPosition.move.to],
+    preview: frame ? undefined : previewed,
     drawings: frame
       ? []
       : [
           ...lessonDrawings(guidance, shownKey(key, guidance.preview), side),
-          ...lastMoveBadge(slid ? undefined : current.move?.to, guidance.quality),
+          ...lastMoveBadge(previewed ? undefined : current.move?.to, guidance.quality),
         ],
-    check: shown.check,
+    check: markedPosition?.check ?? false,
   };
 }
 
 /**
- * What a press on `square` does to a sliding preview, while the game is at
- * `current`: a press where the preview shows its piece plays the preview's
- * candidate, unless the board plays the press itself, as the move of a piece
- * picked before it (`selected`), so no move is played twice. Any other press
- * `'end'`s the preview, and the board handles it as usual. Example:
- * previewing Bf5, a click on f5 plays Bf5, and a click on any other square
- * ends the preview, so a finger, which never hovers off it, gets back to the
- * game. Without a sliding preview, nothing.
+ * What a press on `square` does to a preview the board shows, while the game
+ * is at `current`: a press where a sliding preview shows its piece plays the
+ * preview's candidate, unless the board plays the press itself, as the move
+ * of a piece picked before it (`selected`), so no move is played twice. Any
+ * other press, and any press on a set-up's preview, `'end'`s the preview, and
+ * the board handles it as usual. Example: previewing Bf5, a click on f5
+ * plays Bf5, and a click on any other square ends the preview, so a finger,
+ * which never hovers off it, gets back to the game. Without a preview on the
+ * board, nothing.
  */
 export function boardPress(
   guidance: Guidance,
@@ -86,9 +96,11 @@ export function boardPress(
   square: Square,
   selected?: Square,
 ): Candidate | 'end' | undefined {
-  const slid = slidCandidate(guidance);
-  if (!slid) return undefined;
-  return canMove && !boardPlays(current, square, selected) && slid.to === square ? slid : 'end';
+  if (!previewedKey(guidance.preview)) return undefined;
+  const slid = slidCandidate(guidance.preview);
+  return slid && canMove && !boardPlays(current, square, selected) && slid.to === square
+    ? slid
+    : 'end';
 }
 
 /**

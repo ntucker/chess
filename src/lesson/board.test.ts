@@ -6,8 +6,20 @@ import { lastPosition } from '@/game/replay';
 
 import { boardPress, boardSelect, lessonBoard } from './board';
 import { guidance, type LessonSwitches } from './guidance';
-import { ADVANCE, SAMPLE, sampleView, uciLine } from './lesson.fixture';
+import { ADVANCE, keyAfter, SAMPLE, sampleView, uciLine } from './lesson.fixture';
 import { type Pointer, preview } from './view';
+
+/** An opportunity row's set-up a move ahead of `ADVANCE`: 4.Bd3? Bxd3, as if it mated. */
+const SETUP: Pointer = {
+  at: 'setup',
+  setup: {
+    kind: 'setup',
+    at: keyAfter(...ADVANCE, 'Bf5'),
+    mistake: 'f1d3',
+    reply: 'f5d3',
+    mates: true,
+  },
+};
 
 const SWITCHES: LessonSwitches = { auto: true, showMoves: true, showTraps: false };
 
@@ -78,6 +90,21 @@ describe('lessonBoard', () => {
     });
   });
 
+  it("draws a set-up's position over the game, with its mistake and reply, and nothing else", () => {
+    const shown = board(ADVANCE, SETUP, 'best').board;
+    const game = board(ADVANCE).board;
+    expect(shown.preview).toBe(keyAfter(...ADVANCE, 'Bf5'));
+    expect(shown).toMatchObject({ fen: game.fen, movableColor: 'black', dests: game.dests });
+    // The game's last move, 3.e5, would mark squares the set-up has moved on from.
+    expect(game.lastMove).toEqual(['e4', 'e5']);
+    expect(shown).toMatchObject({ lastMove: undefined, check: false });
+    expect(shown.drawings).toEqual([
+      { kind: 'arrow', from: 'f1', to: 'd3', tone: 'danger', step: 1 },
+      { kind: 'arrow', from: 'f5', to: 'd3', tone: 'main', step: 2 },
+      { kind: 'ring', square: 'e1', tone: 'target' },
+    ]);
+  });
+
   it("badges the last move's label, but not on a preview", () => {
     expect(board(ADVANCE, undefined, 'best').board.drawings).toContainEqual({
       kind: 'badge',
@@ -111,6 +138,20 @@ describe('boardPress', () => {
   it('ends the preview on a press anywhere else, or while the learner may not move', () => {
     expect(press(BF5, 'c8')).toBe('end');
     expect(press(BF5, 'f5', undefined, false)).toBe('end');
+  });
+
+  it("marks the game's check and last move on a set-up at the game's position only", () => {
+    // 6...Qa5+: White is in check.
+    const checked = [...ADVANCE, 'Bf5', 'Nf3', 'Qa5+'];
+    expect(board(checked).board.check).toBe(true);
+    expect(board(checked, SETUP).board).toMatchObject({ check: false, lastMove: undefined });
+    const here: Pointer = { at: 'setup', setup: { ...SETUP.setup, at: keyAfter(...checked) } };
+    expect(board(checked, here).board).toMatchObject({ check: true, lastMove: ['d8', 'a5'] });
+  });
+
+  it("ends a set-up's preview on any press", () => {
+    expect(press(SETUP, 'f5')).toBe('end');
+    expect(press(SETUP, 'd3')).toBe('end');
   });
 
   it('leaves presses to the board when no preview slides', () => {

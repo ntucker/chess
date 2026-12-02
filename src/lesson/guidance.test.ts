@@ -35,7 +35,7 @@ import {
   withMoves,
   readShippedLesson,
 } from './lesson.fixture';
-import { lessonView, type Pointer, preview } from './view';
+import { lessonView, type Pointer, preview, previewedCandidate } from './view';
 
 /** The trap the sample sets, fallen into: the tempting move and the punishing reply. */
 const LANDED = [...TRAP, 'Nxe5', 'Nxe5'];
@@ -93,7 +93,7 @@ function shown(
 /** What a guidance shows, in words: candidates by SAN, notes by kind, ideas by type. */
 const summary = (shown: Guidance) => ({
   candidates: shown.candidates.map(({ san }) => san),
-  preview: shown.preview?.candidate.san,
+  preview: previewedCandidate(shown.preview)?.san,
   notes: shown.notes.map(({ before }) => (before ? 'move' : 'position')),
   ideas: shown.ideas.map(({ idea }) => idea.type),
   best: shown.best,
@@ -121,6 +121,26 @@ describe('guidance', () => {
     it("shows the opponent's candidates with auto play on and off", () => {
       expect(shown(MAIN, 'explore', { auto: true }).candidates).toHaveLength(4);
       expect(shown(MAIN, 'explore', { auto: false }).candidates).toHaveLength(4);
+    });
+
+    it("draws nothing of the game's beside a set-up's preview, and keeps the game's notes", () => {
+      const setup: Pointer = {
+        at: 'setup',
+        setup: { kind: 'setup', at: keyAfter(...ADVANCE, 'Bf5'), mistake: 'f1d3', mates: false },
+      };
+      const resting = shown(ADVANCE, 'explore');
+      const previewing = shown(ADVANCE, 'explore', {}, { pointer: setup, refutation: 'c8f5' });
+      expect(previewing.preview).toBe(setup.setup);
+      expect(previewing.notes).toEqual(resting.notes);
+      expect(previewing).toMatchObject({
+        drawnCandidates: [],
+        drawn: [],
+        pointable: [],
+        best: undefined,
+        refutation: undefined,
+      });
+      // Practice lists no opportunities, so a set-up left pointed at shows nothing.
+      expect(shown(MAIN, 'practice', { auto: false }, { pointer: setup }).preview).toBeUndefined();
     });
 
     it("shows a previewed move's notes and ideas in place of the position's", () => {
