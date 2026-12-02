@@ -80,7 +80,7 @@ export const multiPvCommand = (ranks: number) => `setoption name MultiPV value $
 /**
  * The commands that set up the position after `line` (UCI moves from the
  * starting position, castling as the king's two-square move, `e1g1`, which is
- * how Stockfish writes it in standard chess).
+ * how UCI engines write it in standard chess).
  */
 export function positionCommand(line: readonly string[]): string {
   return line.length ? `position startpos moves ${line.join(' ')}` : 'position startpos';
