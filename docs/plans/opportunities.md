@@ -281,7 +281,8 @@ limit, and is not a gate setting.
   of its positions, Act III follows the guide's most played move there (else its first, where no
   move has counts, or where the erring side is `Lesson.side`) and adds nothing, so the tree stays
   the one source for that line. Only where the guide has none does it add one reply: the most
-  played, which `countedReplies` keeps, or, where the position is thin, Stockfish's. That reply is then the only one in the tree there, so a clean run
+  played, which `countedReplies` keeps, or, where the position is thin, Stockfish's. That reply is
+  then the only one in the tree there, so a clean run
   plays through it, and it never adds a second line to pass (where the erring side is
   `Lesson.side`, a migrated trap, that move is not a book move, so a clean run never plays it and
   it adds no line to pass either). Where the guide's move is a better
@@ -325,7 +326,8 @@ Tests use hand-made fixture answers, including the Stafford 6.Bg5 find.
   lichess counts into that, dropping moves `recordedMove` rejects but counting their games),
   analyses (sketch or final) and the guide's moves (a lesson's moves at a position, the opponent's
   most played first and the learner's in the file's order: every guide move at the erring side's
-  turn, and at the punishing side's turn those it plays, as Rules define them) that the host has so far. It returns the finds so far (kept, dropped
+  turn, and at the punishing side's turn those it plays, as Rules define them) that the host has so
+  far. It returns the finds so far (kept, dropped
   as not clearly better, and off the guide; Rules), where walks ended thin, and the requests still
   missing, most useful first: a position's replies, a sketch, or a full search, each naming its line
   and position. It takes no band, since the host's answers belong to one. The script loops over it;

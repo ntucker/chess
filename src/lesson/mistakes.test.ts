@@ -7,14 +7,22 @@ import { markedMoves, mistakeLine } from './mistakes';
 const at = (moves: LessonMove[]): LessonPosition => ({ variation: 'caro-kann', moves });
 const BA6 = { uci: uci('e4', 'e5', 'Ba6'), mistake: { verdict: 'losesMaterial' as const } };
 
-/** Black's lesson 1.e4 e5, then 2.Nf3 or the marked 2.Ba6?, with `afterBa6` the guide's moves after it. */
-const lesson = (afterBa6: LessonMove[], ba6: LessonMove = BA6): Lesson => ({
+/**
+ * Black's lesson 1.e4 e5, then 2.Nf3 or the marked 2.Ba6?, with `afterBa6` the guide's moves after
+ * it and `more` any positions past them.
+ */
+const lesson = (
+  afterBa6: LessonMove[],
+  ba6: LessonMove = BA6,
+  more: Lesson['positions'] = {},
+): Lesson => ({
   ...SAMPLE,
   positions: {
     [keyAfter()]: at([{ uci: uci('e4') }]),
     [keyAfter('e4')]: at([{ uci: uci('e4', 'e5'), book: true }]),
     [keyAfter('e4', 'e5')]: at([{ uci: uci('e4', 'e5', 'Nf3') }, ba6]),
     [keyAfter('e4', 'e5', 'Ba6')]: at(afterBa6),
+    ...more,
   },
 });
 const lineOf = (l: Lesson, ba6: LessonMove = BA6) => mistakeLine(l, keyAfter('e4', 'e5'), ba6);
@@ -33,20 +41,17 @@ describe('mistakeLine', () => {
     );
   });
 
-  it("follows the learner's first move off the book in the file's order, however often each is played", () => {
+  it("follows the learner's first move off the book, whatever the counts", () => {
     expect(lineOf(lesson([BXA6, NXA6]))).toEqual(uciLine('e4', 'e5', 'Ba6', 'bxa6').slice(2));
   });
 
   it("follows the opponent's most played move", () => {
-    const l = lesson([{ ...NXA6, book: true }]);
-    const afterNxa6: LessonPosition = at([
-      { uci: uci('e4', 'e5', 'Ba6', 'Nxa6', 'd4'), games: [0, 0, 0, 0, 10] },
-      { uci: uci('e4', 'e5', 'Ba6', 'Nxa6', 'Nf3'), games: [0, 0, 0, 0, 90] },
-    ]);
-    const withReplies = {
-      ...l,
-      positions: { ...l.positions, [keyAfter('e4', 'e5', 'Ba6', 'Nxa6')]: afterNxa6 },
-    };
+    const withReplies = lesson([{ ...NXA6, book: true }], BA6, {
+      [keyAfter('e4', 'e5', 'Ba6', 'Nxa6')]: at([
+        { uci: uci('e4', 'e5', 'Ba6', 'Nxa6', 'd4'), games: [0, 0, 0, 0, 10] },
+        { uci: uci('e4', 'e5', 'Ba6', 'Nxa6', 'Nf3'), games: [0, 0, 0, 0, 90] },
+      ]),
+    });
     expect(lineOf(withReplies)).toEqual(uciLine('e4', 'e5', 'Ba6', 'Nxa6', 'Nf3').slice(2));
   });
 
