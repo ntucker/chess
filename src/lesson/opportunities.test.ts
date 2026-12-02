@@ -283,13 +283,14 @@ describe('lessonOpportunities with measured set-ups', () => {
     expect(lessonOpportunities(lesson, 0, uciLine('e4', 'e5', 'Qh5')).setups).toEqual([]);
   });
 
-  it("counts from the board's score where it stands higher, and lists nothing that pays too little", () => {
+  it("counts from the board's score where it stands higher, and still lists one that pays little", () => {
     // At 1.e4 Black stands at 56%, over the 50% before 1...e5.
     const [higher] = lessonOpportunities(withSetup({ [at('e4')]: 0.44 }), 0, uciLine('e4')).setups;
     expect(higher.payoff).toBeCloseTo(PAYOFF - 0.06);
-    // At 66.5% the set-up pays half a point, under the live floor: no row.
-    const none = lessonOpportunities(withSetup({ [at('e4')]: 0.335 }), 0, uciLine('e4'));
-    expect(none.setups).toEqual([]);
+    // At 66.5% the set-up pays half a point, under the finder's floor: the stored set-up keeps its row, ranked by it.
+    const [low] = lessonOpportunities(withSetup({ [at('e4')]: 0.335 }), 0, uciLine('e4')).setups;
+    expect(low.payoff).toBeCloseTo(PAYOFF - 0.165);
+    expect(low.score).toBeCloseTo(low.reach! * low.payoff!);
   });
 
   it('lists a set-up unscored where a score it counts from is missing, or without a band', () => {

@@ -121,16 +121,6 @@ export const setupTrapped = (
   scores: Pick<SetupScores, 'board' | 'before'>,
 ) => (score > setupBaseline(scores) ? won : 0);
 
-/**
- * A set-up's payoff and trapped share with its gain (payoff ÷ trapped),
- * where it traps something and its payoff clears `minPayoff`: the rule the
- * finder and the lesson's list both keep set-ups by.
- */
-export const setupWorth = (
-  { payoff, trapped }: { readonly payoff: number; readonly trapped: number },
-  minPayoff: number,
-) => (!trapped || payoff <= minPayoff ? undefined : { payoff, trapped, gain: payoff / trapped });
-
 export interface SetupInput {
   readonly start: string;
   readonly line: readonly Uci[];
@@ -575,14 +565,15 @@ function setupsFrom(
       entering = way.cost,
     }: Pick<Setup, 'before' | 'payoff' | 'trapped' | 'ends'> & { readonly entering?: number },
   ): Setup | undefined {
-    const worth = setupWorth({ payoff, trapped }, limits.minPayoff);
-    if (!worth) return undefined;
+    if (!trapped || payoff <= limits.minPayoff) return undefined;
     const setUp = reach(way.from.key, false);
     return {
       line: [...way.from.line.slice(line.length), way.uci],
       mistakes,
       reach: setUp,
-      ...worth,
+      payoff,
+      trapped,
+      gain: payoff / trapped,
       score: setUp * payoff,
       before,
       entering,
