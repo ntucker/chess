@@ -53,6 +53,7 @@ import {
   type Plan,
   type Pressure,
   type Purpose,
+  type SetupNode,
   type Structure,
   type StructureFeature,
   type Threat,
@@ -203,7 +204,7 @@ function checkPosition(
     report(`${at}.variation`, `${entry.variation} is not in variations`);
   }
   checkPerBand(lesson, entry.games, COUNT, `${at}.games`, report);
-  checkScores(lesson, entry, at, report);
+  checkScores(lesson, entry, pos, at, report);
   checkNotes(lesson, entry.notes, pos, `${at}.notes`, report);
   const learner = pos.turn === lesson.side;
   const next: { key: string; book: boolean }[] = [];
@@ -380,6 +381,7 @@ const SCORE = [isScore, 'one expected score from 0 to 1'] as const;
 function checkScores(
   lesson: Lesson,
   { bestPlay, setup, moves }: LessonPosition,
+  pos: Chess,
   at: string,
   report: Report,
 ) {
@@ -397,6 +399,74 @@ function checkScores(
   if (bestPlay === undefined) report(`${at}.setup`, 'needs the best-play score here');
   if (!moves.some((move) => move.mistake))
     report(`${at}.setup`, 'needs a marked mistake among its moves');
+  if (setup.lines) checkLines(lesson, setup.lines, pos, moves, `${at}.setup.lines`, report);
+}
+
+/**
+ * Checks a set-up's lines (`SetupMeasure.lines`) from the set-up `pos`, where
+ * the guide has `marked` moves: legal moves, counts on the erring side's
+ * turns only, one move and any end on the punishing side's, mistakes' costs
+ * in range and matching the set-up's own marks, and a best-play score only
+ * after one of the set-up's replies.
+ */
+function checkLines(
+  lesson: Lesson,
+  lines: SetupNode,
+  pos: Chess,
+  marked: readonly LessonMove[],
+  at: string,
+  report: Report,
+) {
+  let scored = 0;
+  const visit = (node: SetupNode, here: Chess, path: string, depth: number) => {
+    const erring = depth % 2 === 0;
+    if (node.bestPlay !== undefined) {
+      scored++;
+      if (depth !== 1) report(`${path}.bestPlay`, "is only after one of the set-up's replies");
+      if (!isScore(node.bestPlay))
+        report(`${path}.bestPlay`, 'must be an expected score from 0 to 1');
+    }
+    if (erring) {
+      checkPerBand(lesson, node.games, COUNT, `${path}.games`, report, true);
+      if (node.end) report(`${path}.end`, 'is only where the punishing side moves');
+    } else {
+      if (node.games) report(`${path}.games`, 'is only where the erring side moves');
+      if (node.moves.length > 1)
+        report(`${path}.moves`, 'holds one move where the punishing side moves');
+      if (node.end && here.isEnd()) report(`${path}.end`, 'is on a position whose game is over');
+    }
+    const seen = new Set<Uci>();
+    node.moves.forEach((move, i) => {
+      const where = `${path}.moves[${i}]`;
+      if (seen.has(move.uci)) report(where, `${move.uci} is listed twice`);
+      seen.add(move.uci);
+      if (erring) checkPerBand(lesson, move.games, COUNT, `${where}.games`, report, true);
+      else if (move.games || move.cost !== undefined)
+        report(where, 'a punishing move carries no games or cost');
+      if (move.cost !== undefined && !(move.cost >= MISTAKE_LOSS && move.cost <= 1))
+        report(`${where}.cost`, `must be from ${MISTAKE_LOSS} (a mistake) to 1`);
+      if (depth === 0 && move.cost !== undefined) {
+        const mark = marked.find(({ uci }) => uci === move.uci)?.mistake;
+        if (mark?.cost !== move.cost) report(`${where}.cost`, "must be the set-up's mark's cost");
+      }
+      if (!erring && node.end && move.then) report(`${where}.then`, 'is past the end of the line');
+      let after: Chess;
+      try {
+        after = played(here, [move.uci]);
+      } catch (error) {
+        if (!(error instanceof Rejection)) throw error;
+        return report(`${where}.uci`, error.message);
+      }
+      if (move.then) visit(move.then, after, `${where}.then`, depth + 1);
+    });
+    if (erring && node.games && node.moves.every(({ games }) => games))
+      node.games.forEach((games, band) => {
+        const sum = node.moves.reduce((total, move) => total + (move.games![band] ?? 0), 0);
+        if (sum > games) report(`${path}.games[${band}]`, 'is fewer than its moves were played');
+      });
+  };
+  visit(lines, pos, at, 0);
+  if (scored > 1) report(at, 'holds more than one best-play score');
 }
 
 /**

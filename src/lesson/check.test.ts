@@ -11,6 +11,7 @@ import {
   type Lesson,
   LESSON_FORMAT,
   type Mistake,
+  type SetupNode,
   type Note,
   type Purpose,
 } from './lesson';
@@ -717,6 +718,72 @@ describe('checkLesson', () => {
       ]);
       expect(setUp(good, undefined, { uci: 'g7g5' }).map(({ message }) => message)).toEqual([
         'needs a marked mistake among its moves',
+      ]);
+    });
+
+    it("holds a set-up's lines to counts on the erring side, one punishing move, and its marks' costs", () => {
+      const POPULARITY = { ratingBands: [1000, 1200], speeds: ['blitz'], date: '2026-11-18' };
+      const [c6, d4] = [positionKey(afterC6), positionKey(afterD4)];
+      /** The 2.d4 lesson whose 2...g5 is marked at 0.3, a set-up holding `lines`. */
+      const withLines = (lines: SetupNode) => {
+        const lesson: Lesson = marking(
+          { uci: 'g7g5', mistake: { cost: 0.3 } },
+          { popularity: POPULARITY },
+        );
+        const setup = { won: [0.3, 0.25], score: [0.9, 0.9], cost: [0.02, 0], lines };
+        return checkLesson({
+          ...lesson,
+          positions: {
+            ...lesson.positions,
+            [c6]: { ...lesson.positions[c6], bestPlay: 0.5 },
+            [d4]: { ...lesson.positions[d4], bestPlay: 0.45, setup },
+          },
+        });
+      };
+      // 2...g5? 3.Bxg5 wins; 2...d5, the best defence, holds White's best-play score after it.
+      const good: SetupNode = {
+        games: [100, 100],
+        moves: [
+          {
+            uci: 'g7g5',
+            games: [10, 20],
+            cost: 0.3,
+            then: { end: 'won', moves: [{ uci: 'c1g5' }] },
+          },
+          { uci: 'd7d5', games: [90, 80], then: { moves: [], bestPlay: 0.45 } },
+        ],
+      };
+      expect(withLines(good)).toEqual([]);
+      const at = `positions["${d4}"].setup.lines`;
+      const [g5, d5] = good.moves;
+      const bad: SetupNode = {
+        games: [100, 50],
+        end: 'mate',
+        moves: [
+          {
+            ...g5,
+            cost: 0.31,
+            then: { moves: [{ uci: 'c1g5', games: [1, 1] }, { uci: 'e1e2' }], games: [1, 1] },
+          },
+          {
+            ...d5,
+            cost: 0.05,
+            then: { moves: [{ uci: 'e4e5', then: { bestPlay: 0.5, games: [5, 5], moves: [] } }] },
+          },
+          { uci: 'a1a8', games: [0, 0] },
+        ],
+      };
+      expect(withLines(bad).map(({ path }) => path)).toEqual([
+        `${at}.end`,
+        `${at}.moves[0].cost`,
+        `${at}.moves[0].then.games`,
+        `${at}.moves[0].then.moves`,
+        `${at}.moves[0].then.moves[0]`,
+        `${at}.moves[1].cost`,
+        `${at}.moves[1].cost`,
+        `${at}.moves[1].then.moves[0].then.bestPlay`,
+        `${at}.moves[2].uci`,
+        `${at}.games[1]`,
       ]);
     });
 

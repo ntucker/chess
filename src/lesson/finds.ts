@@ -17,6 +17,7 @@ import type {
   Mistake,
   PositionKey,
   SetupMeasure,
+  SetupNode,
   Uci,
 } from './lesson';
 import { keepMistakeLines } from './mistakes';
@@ -179,6 +180,8 @@ export interface SetupFragment {
   readonly line: readonly Uci[];
   /** How its lines end in each of the lesson's rating bands. */
   readonly measure: SetupMeasure;
+  /** Its lines, the opportunity guide's tree (`SetupMeasure.lines`). */
+  readonly lines?: SetupNode;
   /** The replies there that are mistakes in some band, each with its cost and a move that punishes it. */
   readonly mistakes: readonly { readonly uci: Uci; readonly cost: number; readonly reply: Uci }[];
 }
@@ -188,8 +191,8 @@ export interface SetupFragment {
  * scores (`LessonPosition.bestPlay`) at the positions of its tree that
  * `bestPlay` names, which must hold each set-up's and the one before its
  * entering move. Each mistake is written as a find whose line ends at its
- * reply (`writeFinds`), so it plays back as a cue; the opportunity guide's
- * moves past it come later.
+ * reply (`writeFinds`), so it plays back as a cue; its lines, the
+ * opportunity guide's tree, stay on the set-up (`SetupMeasure.lines`).
  * Values are kept to a thousandth, and a band whose won share rounds to 0
  * keeps a score of 0.
  */
@@ -213,7 +216,7 @@ export function writeSetups(
   const positions = { ...written.positions };
   for (const [key, score] of Object.entries(bestPlay))
     if (positions[key]) positions[key] = { ...positions[key], bestPlay: thousandths(score) };
-  for (const { line, measure } of setups) {
+  for (const { line, measure, lines } of setups) {
     const { key } = walkTo(lesson.start, line)!;
     const won = measure.won.map(thousandths);
     positions[key] = {
@@ -222,8 +225,20 @@ export function writeSetups(
         won,
         score: measure.score.map((score, band) => (won[band] ? thousandths(score) : 0)),
         cost: measure.cost.map(thousandths),
+        ...(lines && { lines: rounded(lines) }),
       },
     };
   }
   return { ...written, positions };
 }
+
+/** `node` with its costs and best-play score to a thousandth. */
+const rounded = ({ moves, bestPlay, ...node }: SetupNode): SetupNode => ({
+  ...node,
+  ...(bestPlay !== undefined && { bestPlay: thousandths(bestPlay) }),
+  moves: moves.map(({ cost, then, ...move }) => ({
+    ...move,
+    ...(cost !== undefined && { cost: thousandths(cost) }),
+    ...(then && { then: rounded(then) }),
+  })),
+});

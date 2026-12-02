@@ -87,6 +87,25 @@ describe('guideSetups', () => {
             reply: uciOf(`${OPENING} d3 Bc5 Bg5 Nxe4`),
           },
         ],
+        // Only the first band's walk measures a set-up, but every band's games are counted.
+        lines: {
+          games: RATING_BANDS.map(() => 1000),
+          moves: [
+            // The best defence, after which White's best-play score stands; its line stays open.
+            {
+              uci: uciOf(`${OPENING} d3 Bc5 Be2`),
+              games: [700, 970, 970, 970, 970],
+              then: { moves: [], bestPlay: 0.55 },
+            },
+            // 6...Nxe4 has a forced mate.
+            {
+              uci: uciOf(`${OPENING} d3 Bc5 Bg5`),
+              games: [300, 30, 30, 30, 30],
+              cost: 0.55,
+              then: { end: 'mate', moves: [{ uci: uciOf(`${OPENING} d3 Bc5 Bg5 Nxe4`) }] },
+            },
+          ],
+        },
       },
     ]);
     // White's scores before 5...Bc5 and after it, from the full searches.

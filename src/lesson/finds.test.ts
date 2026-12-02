@@ -136,6 +136,18 @@ describe('writeSetups', () => {
     line: uciLine('e4', 'c6'),
     measure: { won: [0.30049, 0.0004], score: [0.9, 0.8], cost: [0.0201, 0] },
     mistakes: [{ uci: uci('e4', 'c6', 'Qh5'), cost: 0.2, reply: uci('e4', 'c6', 'Qh5', 'd5') }],
+    lines: {
+      games: [100, 100],
+      moves: [
+        { uci: uci('e4', 'c6', 'd4'), games: [90, 80], then: { moves: [], bestPlay: 0.45049 } },
+        {
+          uci: uci('e4', 'c6', 'Qh5'),
+          games: [10, 20],
+          cost: 0.20004,
+          then: { moves: [{ uci: uci('e4', 'c6', 'Qh5', 'd5') }] },
+        },
+      ],
+    },
   };
   const scores = {
     [keyAfter('e4')]: 0.4404,
@@ -159,6 +171,14 @@ describe('writeSetups', () => {
       setup: { won: [0.3, 0], score: [0.9, 0], cost: [0.02, 0] },
     });
     expect(written.positions[keyAfter('e4')].bestPlay).toBe(0.44);
+    // The lines' costs and best-play score too.
+    expect(written.positions[keyAfter('e4', 'c6')].setup?.lines).toEqual({
+      ...setup.lines,
+      moves: [
+        { ...setup.lines.moves[0], then: { moves: [], bestPlay: 0.45 } },
+        { ...setup.lines.moves[1], cost: 0.2 },
+      ],
+    });
     expect(written.positions[keyAfter('d4')]).toBeUndefined();
   });
 

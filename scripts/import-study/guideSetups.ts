@@ -18,14 +18,16 @@
  * lesson, fetching only the answers the files lack.
  */
 import { MISTAKE_LOSS } from '@/analysis/quality';
-import { isFinal, scoreFor } from '@/evaluation/evaluation';
+import { type Analysis, isFinal, scoreFor } from '@/evaluation/evaluation';
 import type { SetupFragment } from '@/lesson/finds';
-import type { Lesson, PositionKey, SetupEnds, Uci } from '@/lesson/lesson';
+import type { Lesson, PositionKey, SetupEnds, SetupNode, Uci } from '@/lesson/lesson';
+import { RATING_BANDS } from '@/lichess/explorer';
 import { measureSetup, punishingReply, type Setup } from '@/opportunity/setups';
-import { type Answers, legalChild, type Node, walkTo } from '@/opportunity/walk';
+import { type Answers, legalChild, type Node, type Replies, walkTo } from '@/opportunity/walk';
 
 import { linesTo } from './engineCheck';
 import { type FinderHost, settle } from './finderHost';
+import { choiceOrder, erringNodes, mergeLines, withGames } from './setupLines';
 
 /**
  * The most answers one lesson's set-up step asks for. One set-up took about
@@ -46,6 +48,11 @@ export interface GuideSetups {
   readonly skipped: readonly (readonly Uci[])[];
   /** How many answers the step asked for, as the budget counts them. */
   readonly asked: number;
+  /**
+   * How many times a band's walk chose another move than its set-up's lines
+   * keep, whose replies below that move the lines leave out (./setupLines.ts).
+   */
+  readonly differing: number;
 }
 
 /**
@@ -63,22 +70,82 @@ export async function guideSetups(
   const bestPlay: Record<PositionKey, number> = {};
   const skipped: Uci[][] = [];
   let asked = 0;
+  let differing = 0;
+  const asking = (missing: number) => {
+    asked += missing;
+  };
+  const order = choiceOrder(lesson.popularity?.ratingBands ?? RATING_BANDS);
   for (const line of bookMoves(lesson)) {
     if (asked >= budget) {
       skipped.push(line);
       continue;
     }
-    const measured = await inBands(lesson, line, hosts, (missing) => {
-      asked += missing;
-    });
+    const measured = await inBands(lesson, line, hosts, asking);
     const entered = walkTo(lesson.start, line)!;
     for (const node of [walkTo(lesson.start, line.slice(0, -1))!, entered]) {
       const analysis = answers.analysis(node);
       if (isFinal(analysis)) bestPlay[node.key] = scoreFor(analysis.lines[0].evaluation, 'white');
     }
-    if (keptSetup(lesson, entered, measured)) setups.push(fragment(answers, entered, measured));
+    if (!keptSetup(lesson, entered, measured)) continue;
+    const merged = mergeLines(
+      measured.map((setup) => setup?.lines),
+      order,
+    );
+    differing += merged.differing;
+    const lines =
+      merged.lines &&
+      (await counted(
+        withBestDefence(merged.lines, answers.analysis(entered)),
+        entered,
+        hosts,
+        asking,
+      ));
+    setups.push({ ...fragment(answers, entered, measured), ...(lines && { lines }) });
   }
-  return { setups, bestPlay, skipped, asked };
+  return { setups, bestPlay, skipped, asked, differing };
+}
+
+/**
+ * `lines` with White's best-play score after the set-up's best defence, the
+ * first move of `analysis` (the set-up's full search), adding that move where
+ * no band's walk played it.
+ */
+function withBestDefence(lines: SetupNode, analysis: Analysis | undefined): SetupNode {
+  if (!isFinal(analysis)) return lines;
+  const [{ uci, evaluation }] = analysis.lines;
+  if (!uci) return lines;
+  const bestPlay = scoreFor(evaluation, 'white');
+  const at = lines.moves.findIndex((move) => move.uci === uci);
+  const move = lines.moves[at] ?? { uci };
+  const moves = [...lines.moves];
+  moves[at < 0 ? moves.length : at] = { ...move, then: { moves: [], ...move.then, bestPlay } };
+  return { ...lines, moves };
+}
+
+/**
+ * `lines` from the set-up `entered` with each band's games (`withGames`),
+ * from each band's host (`hosts`, in the bands' order); `asking` hears how
+ * many replies each round asks for.
+ */
+async function counted(
+  lines: SetupNode,
+  entered: Node,
+  hosts: readonly FinderHost[],
+  asking: (missing: number) => void,
+): Promise<SetupNode> {
+  const nodes = erringNodes(lines, entered);
+  const byBand: ReadonlyMap<PositionKey, Replies>[] = [];
+  for (const host of hosts)
+    byBand.push(
+      await settle(host, (ask) => {
+        const replies = nodes.map((node) => host.answers.replies(node));
+        const missing = nodes.filter((_, i) => !replies[i]);
+        missing.forEach((spot) => ask({ kind: 'replies', spot }));
+        asking(missing.length);
+        return missing.length ? undefined : new Map(nodes.map(({ key }, i) => [key, replies[i]!]));
+      }),
+    );
+  return withGames(lines, entered, (key) => byBand.map((replies) => replies.get(key)!));
 }
 
 /**
