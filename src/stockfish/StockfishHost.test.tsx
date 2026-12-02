@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, jest } from '@jest/globals';
 import { act } from 'react';
+import { AppState } from 'react-native';
 import { createRoot, type Root } from 'test-renderer';
 
 import { NEW_VERSION, NewVersionError } from '@/files/newVersion';
@@ -62,6 +63,7 @@ const reload = () => act(async () => view.onLoad());
 describe('FullStockfishHost', () => {
   it("starts the engine in a new web view when Android ends the old one's process", async () => {
     jest.useFakeTimers();
+    Object.defineProperty(AppState, 'currentState', { value: 'active', configurable: true });
     await startHost();
     act(() => view.dom?.onRenderProcessGone?.({ nativeEvent: { url: '', didCrash: false } }));
     // The search waits for the new engine, without counting this one as failing on it.

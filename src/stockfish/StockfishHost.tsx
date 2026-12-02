@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { replaceGoneWebView } from '@/components/webViewGone';
 import { type Needs, NewVersionError } from '@/files/newVersion';
 import { readAsset } from '@/files/readAsset';
 import type { ReportDownload } from '@/resources/download';
@@ -115,13 +116,15 @@ function Engine({
     else supervisor.failed();
   };
 
-  // Android ended the web view's process (to free memory, or it crashed).
-  // Expo would reload the page in the same web view, but Android says not to
-  // reuse it, and the reloaded page often can't reach the app (it never calls
-  // `onLoad`). So the host starts the engine in a new web view, and the
-  // search waits for it (`detach` when this one unmounts).
+  // Its engine went with the web view: what it was searching waits for the
+  // next engine (`detach`), which starts in a new web view. Like a crash, it
+  // counts toward the pause before the restart (`useRestarts`).
   const onRenderProcessGone = () => {
-    if (!stopped()) supervisor.failed();
+    connection.current?.detach();
+    connection.current = null;
+    replaceGoneWebView(() => {
+      if (!stopped()) supervisor.failed();
+    });
   };
 
   useEffect(() => {
