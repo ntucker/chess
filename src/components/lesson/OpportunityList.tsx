@@ -541,9 +541,11 @@ function Row({
   // up. The finder sharpens its rows in place as it searches (a row's
   // likeliest mistake can change), so a row pointed at under its old set-up
   // previews its new one; and a row that leaves the list ends its preview.
+  // The rows do it, not the screen, since only the list builds them (from the
+  // lesson, the saved finds and the finder), so the screen holds a copy.
   const before = useRef(setup);
   const follow = useEffectEvent(() => {
-    // On mounting, `before` is the row's own set-up, which already shows if pointed.
+    // Mounting is no change: the row's own set-up already shows, if pointed.
     if (before.current !== setup && previewed && sameSetup(previewed, before.current)) preview();
     before.current = setup;
   });
