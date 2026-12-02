@@ -228,7 +228,7 @@ export function BoardColumn({
           {ending ? (
             <EndingCard
               ending={ending}
-              // The mate's player wins, though another opponent may play on since.
+              // Whoever played the mating move, though the learner may have picked another opponent since.
               rival={game.playedBy?.at(-1) ?? rival.name}
               orientation={side}
               aside={aside !== undefined}

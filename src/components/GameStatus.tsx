@@ -10,7 +10,7 @@ import { ReviewGameButton } from '@/components/ReviewLinks';
 import { Tip } from '@/components/Tip';
 import { NEW_VERSION, NewVersionError, reload } from '@/files/newVersion';
 import { endingHeadline, resultVerdict } from '@/game/ending';
-import type { Color, Position } from '@/game/replay';
+import { type Color, colorName, opposite, type Position } from '@/game/replay';
 import { describeOpponent, type Opponent } from '@/opponent/opponent';
 import { narrowLength, narrowStyles } from '@/theme/narrow';
 import { NarrowOnly, useNarrowPart, useNarrowStyles } from '@/theme/Narrow';
@@ -28,7 +28,7 @@ interface Props {
   /**
    * Who played the latest move, where the game knows (`Game.playedBy`): the
    * headline credits it, though another opponent may play on since. Else
-   * the headline credits `opponent`.
+   * the headline credits the move's side: "Black played e5."
    */
   readonly lastMover?: string;
   readonly thinking: boolean;
@@ -228,7 +228,7 @@ function describeLatest({
 }: Omit<Game, 'viewing' | 'total'>) {
   const { result } = latest;
   const { name, style } = describeOpponent(opponent);
-  const mover = lastMover ?? name;
+  const mover = lastMover ?? colorName(opposite(latest.turn));
   if (result) return endingHeadline(resultVerdict(result, playerColor), mover);
   if (latest.turn === playerColor)
     return {

@@ -155,8 +155,8 @@ describe('GameStatus', () => {
     expect(said(['e2e4', 'e7e5'], 'Patricia')).toContain('Patricia played e5.');
   });
 
-  it('credits Maia with a move the game started having played', () => {
-    expect(said(['e2e4', 'e7e5'])).toContain('Maia played e5.');
+  it('credits a move the game started having played to its side', () => {
+    expect(said(['e2e4', 'e7e5'])).toContain('Black played e5.');
   });
 
   it('names Maia while it thinks', () => {
