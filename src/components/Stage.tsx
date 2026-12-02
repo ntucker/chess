@@ -189,6 +189,14 @@ export function BoardColumn({
   // Android's web view while it boots), the frame shows the game still.
   const [drawn, setDrawn] = useState(false);
   const still = drawn ? undefined : { moves: moves.slice(0, ply), orientation: side };
+  // Android ended the board's web view process (to free memory, or it
+  // crashed). That web view can't load a page again, so the board gets a new
+  // one, and the frame shows the game still until it draws.
+  const [webView, setWebView] = useState(0);
+  const renewWebView = () => {
+    setWebView((count) => count + 1);
+    setDrawn(false);
+  };
   return (
     <>
       <PlayerBar
@@ -209,6 +217,7 @@ export function BoardColumn({
         />
         <BoardFrame still={still}>
           <Board
+            key={webView}
             {...board}
             onDrawn={() => setDrawn(true)}
             onMove={(from, to) => {
@@ -219,7 +228,7 @@ export function BoardColumn({
             onEndingPointer={(pointer) => {
               if (endingFen) setAside((current) => asideAfter(current, pointer, endingFen));
             }}
-            dom={{ style: styles.fill, scrollEnabled: false }}
+            dom={{ style: styles.fill, scrollEnabled: false, onRenderProcessGone: renewWebView }}
           />
           {ending ? (
             <EndingCard

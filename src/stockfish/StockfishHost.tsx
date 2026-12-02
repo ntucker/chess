@@ -82,10 +82,9 @@ function Engine({
   const stop = useRef<AbortController>(null);
   const stopped = () => stop.current?.signal.aborted ?? true;
 
-  // Also runs after the web view's page reloads, which Expo does when the
-  // system ends the web view's process. The old engine went with it: its
-  // search waits, detached, for the new one (`onStarted`), so its time to
-  // answer doesn't run out while the new one loads.
+  // Also runs after the page reloads (a development reload). The old engine
+  // went with it: its search waits, detached, for the new one (`onStarted`),
+  // so its time to answer doesn't run out while the new one loads.
   const onLoad = async () => {
     connection.current?.detach();
     connection.current = null;
@@ -116,6 +115,13 @@ function Engine({
     else supervisor.failed();
   };
 
+  // Android ended the web view's process (to free memory, or it crashed). That
+  // web view can't load a page again, so the host starts the engine in a new
+  // one, and the search waits for it (`detach` when this one unmounts).
+  const onRenderProcessGone = () => {
+    if (!stopped()) supervisor.failed();
+  };
+
   useEffect(() => {
     const controller = new AbortController();
     stop.current = controller;
@@ -133,7 +139,7 @@ function Engine({
       onError={onError}
       onDownload={onDownload}
       onStarted={onStarted}
-      dom={{ style: styles.hidden }}
+      dom={{ style: styles.hidden, onRenderProcessGone }}
     />
   );
 }
