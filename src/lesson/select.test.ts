@@ -222,7 +222,6 @@ describe('engineCandidates', () => {
   });
 
   it('names the variation of a move that leads back into the guide', () => {
-    // Only the position c6 leads to counts, not the one it is played from.
     const [row] = engineCandidates(SAMPLE, keyAfter('e4'), [
       { uci: 'c7c6', evaluation: { score: 0.5, pawns: 0 } },
     ]);

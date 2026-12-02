@@ -51,10 +51,10 @@ export interface Candidate {
   /** The position the move leads to. */
   readonly next: PositionKey;
   /**
-   * The variation the move leads into (`lineVariationId`). A guide move counts
-   * the position it is played from, so one that ends its line stays in that
-   * variation; a move of Stockfish's counts only `next`, so it has none when
-   * it leads beyond the guide.
+   * The variation the move leads into (`lineVariationId`): `next`'s. Where
+   * `next` has no entry, a guide move (which ends its line there) keeps the
+   * variation it is played in, and a move of Stockfish's (which leaves the
+   * guide) has none.
    */
   readonly variation?: VariationId;
   /**
