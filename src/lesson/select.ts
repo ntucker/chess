@@ -50,7 +50,11 @@ export interface Candidate {
   readonly to: SquareName;
   /** The position the move leads to. */
   readonly next: PositionKey;
-  /** The variation of `next`, or undefined when the move leads beyond the guide. */
+  /**
+   * The variation of `next`, or undefined when the move leads beyond the guide.
+   * A guide move that ends its line is in the variation it is played in, since
+   * the file keeps no entry for a line's last position.
+   */
   readonly variation?: VariationId;
   /**
    * The move's share of the candidates' games in the band, from 0 to 1;
@@ -108,7 +112,7 @@ export function candidates(
 
   const share = bandShare(guide.entry, band);
   const rows = guide.entry.moves.map((move): Candidate => {
-    const row = candidateRow(lesson, pos, move);
+    const row = candidateRow(lesson, pos, move, guide.entry.variation);
     // checkLesson proves every guide move legal, so this is a broken file.
     if (!row) throw new Error(`Guide move ${move.uci} is illegal in ${key}`);
     return { ...row, share: share(move) };
@@ -141,18 +145,23 @@ export function engineCandidates(
   });
 }
 
-/** `move` played at `pos`: the row's move, squares and where it leads, or undefined if illegal. */
+/**
+ * `move` played at `pos`: the row's move, squares and where it leads, or
+ * undefined if illegal. A guide move passes `playedIn`, the variation it is
+ * played in, which its row keeps where its line ends.
+ */
 function candidateRow(
   lesson: Lesson,
   pos: Chess,
   move: LessonMove,
+  playedIn?: VariationId,
 ): Omit<Candidate, 'share'> | undefined {
   const after = pos.clone();
   const played = playMove(after, move.uci);
   if (!played) return undefined;
   const { san, from, to } = played;
   const next = positionKey(after);
-  return { move, san, from, to, next, variation: lesson.positions[next]?.variation };
+  return { move, san, from, to, next, variation: lesson.positions[next]?.variation ?? playedIn };
 }
 
 /**
