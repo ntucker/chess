@@ -17,7 +17,8 @@ new project follow `.agents/projects/setup.md`.
 - Default for advisors and subagents: the strongest model (latest Fable). Exceptions:
   - Haiku: post-push reviews.
   - Sonnet: simple merge conflicts, and the autoland review.
-- The coordinator runs at most 3 workers at once, unless the person set another cap in project memory.
+- The coordinator keeps a worker on every ready piece of work ("Follow-ups"), unless the person set a
+  cap or a token budget in project memory, which holds for the window they named.
 - Workers rely on user-kit's skills (Skill tool) and workflows (Workflow tool), both named
   `user-kit:<name>`. If one you need is missing, use the fallback the step gives; with none, pause
   that step. Either way, tell the coordinator, who asks the person to install user-kit.
@@ -82,8 +83,7 @@ Handed-on work goes to exactly one place, picked by whose work it is:
   counts, also while you follow data-client's `PROJECTS.md`): an item in the project's work queue.
   When unsure, queue it with a decision wait.
 - Chess work outside the project's scope: an issue on `ntucker/chess`, after searching for a
-  duplicate. The person picks these up; when they pull one into a project, it becomes a queue item
-  linking the issue.
+  duplicate.
 - Work in another repo that chess doesn't need, or any other write outside this repo and your PR
   (GitHub comments elsewhere, Slack): a queue item that holds the draft and waits on the person's
   decision. File or post it only once they say so.
@@ -102,9 +102,12 @@ setup is missing (`.agents/projects/setup.md`, step 5).
   one item per unbuilt piece. Name each item you add, by number and title, in your reply.
 - Taking: the coordinator has no `queue` tool, so it reads the file and never writes it. An item is
   ready when it is `queued` and each wait is clear: a PR wait once that PR merged, an item wait once
-  that item is `done` or `dropped`, an event or decision wait only once removed. When a worker slot
-  is free, the coordinator starts the next ready item (those in the file's `order` first, then by
-  priority, then oldest) and names its number in the worker's brief.
+  that item is `done` or `dropped`, an event or decision wait only once removed. Within any cap or
+  budget (Roles and models), the coordinator starts ready items (those in the file's `order` first,
+  then by priority, then oldest) and names the number in each worker's brief. When no item is ready, it
+  starts a worker on the oldest open `ntucker/chess` issue that no queue item links yet; that worker
+  adds the item, linking the issue, and works it as below. Spare budget never sits idle while open
+  issues remain.
 - Working: the started worker first `get`s its item. If it is already `running`, stop and tell the
   coordinator. Otherwise mark it `running` with your thread, and check that its premise still holds.
 - Ending: mark the item `done` with the PR once it merges, or `dropped` with a reason. The PR says
