@@ -384,9 +384,9 @@ function sourceChip(source: ReplySource) {
 
 /** What the list ranks, against `players` where counted; each meter's column says what it shows (`COLUMNS`). */
 const listTip = (players: string | undefined) =>
-  `The opponent's mistakes the guide marks that the board can still reach${
+  `The traps the guide sets for the opponent that the board can still reach${
     players ? `, against ${players}` : ''
-  }, best first by set up \u00d7 trapped \u00d7 gain, which multiply to the winning chances knowing it adds per game. Those not measured yet come last, by how often your games set them up. Tap one to play up to your cue.`;
+  }, best first by set up \u00d7 trapped \u00d7 gain, which multiply to the winning chances knowing it adds per game. Those not measured yet come last, by how often your games set them up. Tap one to play up to your move that sets the trap, or for a trap not measured as a set-up yet, up to the opponent's mistake.`;
 
 /** After a row's mistake, where its punishment mates (the gain column's tip says so). */
 const MATE_MARK = '#';
@@ -401,7 +401,7 @@ const COLUMNS = [
   {
     meter: 'trapped',
     icon: 'fish-outline',
-    tip: 'Trapped: once the trap is set up, how often the opponent walks into the trap by playing the mistake. \u2013 means no count for this move.',
+    tip: 'Trapped: once the trap is set up, how often the opponent walks into it, with a mistake that knowing the punishment makes pay. \u2013 means no count for this move.',
   },
   {
     meter: 'gain',
