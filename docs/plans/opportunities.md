@@ -259,11 +259,12 @@ setting.
   calls a reply rare; if the gate moves it, `limits.ts` gets its own number.
 - **Minimum games**: a position fewer than 100 games reach (in the band) is too thin to judge, and
   the walk (`Walk`) ends there: where the lichess host marks it thin (`repliesFrom`), or, without
-  asking, where no way in so far has shown that many games playing into it. A later way in that
-  shows enough walks it again. Act III is not the walk: at a thin position with no guide move it
-  takes Stockfish's reply and goes on under its own ends, since the position after the cue can be
-  thin when the mistake's position was not (only the games that played the mistake reach it). A Maia
-  run has no thin positions; its walk ends at the reach floor and the ply cap.
+  asking, where the counts along the way show fewer play into it (the most any way in has shown so
+  far). A later way in that shows enough walks it again. Act III is not the walk: at a thin position
+  with no guide move it takes Stockfish's reply and goes on under its own ends, since the position
+  after the cue can be thin when the mistake's position was not (only the games that played the
+  mistake reach it). A Maia run has no thin positions; its walk ends at the reach floor and the ply
+  cap.
 - **Line to pass**: an opportunity whose mistake `countedReplies` counts (`src/lesson/cleanRun.ts`:
   10% over all bands, or the most played reply). Other finds show in the list and the finder but are
   never required. Piece C adds one exception to `countedReplies`, beside `COUNTED_SHARE`: a marked
