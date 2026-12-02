@@ -1,0 +1,46 @@
+diff --git a/android/src/main/java/expo/modules/sharing/dataParsers/ResolvingShareIntentDataParser.kt b/android/src/main/java/expo/modules/sharing/dataParsers/ResolvingShareIntentDataParser.kt
+index 252d3b94a923d167ce5695b6fa0ed08ddceac136..e0a7a72a7f1e656fdb9848c80100fe9c7a58bf66 100644
+--- a/android/src/main/java/expo/modules/sharing/dataParsers/ResolvingShareIntentDataParser.kt
++++ b/android/src/main/java/expo/modules/sharing/dataParsers/ResolvingShareIntentDataParser.kt
+@@ -25,8 +25,11 @@ class ResolvingShareIntentDataParser {
+     }
+ 
+     private fun handleSendAction(context: Context, intent: Intent, type: String): List<ResolvedSharePayload> {
+-      return if (type == "text/plain") {
+-        extractTextPayload(intent)
++      // Opening Night patch (src/import/share.ts): a text/plain share without EXTRA_TEXT is a file
++      // (a .txt, or a .pgn some apps label so), so read its EXTRA_STREAM like any other type's.
++      val text = if (type == "text/plain") intent.getStringExtra(Intent.EXTRA_TEXT) else null
++      return if (text != null) {
++        extractTextPayload(text)
+       } else {
+         val uri = intent.getParcelableExtraCompat<Uri>(Intent.EXTRA_STREAM)
+         listOfNotNull(uri?.let { resolveUri(context, it, type) })
+@@ -38,9 +41,7 @@ class ResolvingShareIntentDataParser {
+       return uris?.map { resolveUri(context, it, type) } ?: emptyList()
+     }
+ 
+-    private fun extractTextPayload(intent: Intent): List<ResolvedSharePayload> {
+-      val text = intent.getStringExtra(Intent.EXTRA_TEXT) ?: return emptyList()
+-
++    private fun extractTextPayload(text: String): List<ResolvedSharePayload> {
+       if (android.util.Patterns.WEB_URL.matcher(text).matches()) {
+         return listOf(resolveUrlContext(text))
+       }
+diff --git a/android/src/main/java/expo/modules/sharing/dataParsers/SimpleShareIntentDataParser.kt b/android/src/main/java/expo/modules/sharing/dataParsers/SimpleShareIntentDataParser.kt
+index 3381c5fd207ebb4cd8e0301aac59d307939ff162..8b637c14fa3a063297a0a7684a22c85891a1aaa7 100644
+--- a/android/src/main/java/expo/modules/sharing/dataParsers/SimpleShareIntentDataParser.kt
++++ b/android/src/main/java/expo/modules/sharing/dataParsers/SimpleShareIntentDataParser.kt
+@@ -17,8 +17,10 @@ internal class SimpleShareIntentDataParser {
+     }
+ 
+     private fun handleSendAction(context: Context, intent: Intent, type: String): List<SharePayload> {
+-      return if (type == "text/plain") {
+-        val text = intent.getStringExtra(Intent.EXTRA_TEXT) ?: return emptyList()
++      // Opening Night patch (src/import/share.ts): a text/plain share without EXTRA_TEXT is a file
++      // (a .txt, or a .pgn some apps label so), so read its EXTRA_STREAM like any other type's.
++      val text = if (type == "text/plain") intent.getStringExtra(Intent.EXTRA_TEXT) else null
++      return if (text != null) {
+         val isUrl = android.util.Patterns.WEB_URL.matcher(text).matches()
+ 
+         listOf(
