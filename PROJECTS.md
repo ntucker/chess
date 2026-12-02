@@ -95,14 +95,20 @@ Name what you queued or filed in your reply. The PR that does the work says `Clo
 issue it finishes; its queue item ends `done` with the PR as outcome, or `dropped` with a reason.
 Whoever starts an item or issue first checks that its premise still holds.
 
-The queue's file lives in the project's shared folder so every session reads the same queue. Before
-your first `queue` call, run this in the directory your session started in (the tool reads
-`work-queue.json` from there):
+The queue's file lives in the project's shared folder so every session reads the same queue. The
+`queue` tool reads `work-queue.json` from your current directory, so before your first `queue` call,
+run this in the directory your session started in; it links the file there and in each checkout
+below it, and keeps the links out of git. It replaces a plain local `work-queue.json`, so first add
+any items in one to the shared queue.
 
 ```sh
 q=/mnt/project-files/work-queue && mkdir -p $q
 [ -e $q/work-queue.json ] || echo '{"version":1,"order":[],"items":[]}' > $q/work-queue.json
-ln -sfn $q/work-queue.json work-queue.json && ln -sfn $q/work-queue.archive.jsonl work-queue.archive.jsonl
+for d in . */; do
+  for f in work-queue.json work-queue.archive.jsonl; do ln -sfn $q/$f "$d/$f"; done
+  [ -d "$d/.git" ] && { grep -qsx work-queue.json "$d/.git/info/exclude" ||
+    printf 'work-queue.json\nwork-queue.archive.jsonl\n' >> "$d/.git/info/exclude"; }
+done
 ```
 
 When you fix a bug caused by an edge case, ask whether the edge case is intrinsic to the problem or
