@@ -6,7 +6,6 @@ import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 
 import type { Lesson, Uci } from '@/lesson/lesson';
-import { mistakeLine } from '@/lesson/mistakes';
 import { lineKeys } from '@/lesson/select';
 import type { SetupPreview } from '@/lesson/view';
 import { readShippedLesson, uciLine } from '@/lesson/lesson.fixture';
@@ -274,7 +273,7 @@ describe('OpportunityList', () => {
       kind: 'setup',
       at: first.key,
       mistake: first.move.uci,
-      reply: mistakeLine(STAFFORD, first.key, first.move)[1],
+      reply: first.reply,
       mates: first.mates,
     };
     expect(onPreview.mock.calls).toEqual([[setup], [setup]]);
@@ -297,6 +296,21 @@ describe('OpportunityList', () => {
     jest.useRealTimers();
     expect(onPreviewEnd).toHaveBeenCalledWith(onPreview.mock.calls[0][0]);
     expect(onPlay).not.toHaveBeenCalled();
+  });
+
+  it('ends the preview of a row that leaves the list while pointed at', () => {
+    const onPreviewEnd = jest.fn<(setup: SetupPreview) => void>();
+    const [first] = ranked;
+    const previewed: SetupPreview = {
+      kind: 'setup',
+      at: first.key,
+      mistake: first.move.uci,
+      reply: first.reply,
+      mates: first.mates,
+    };
+    render({ previewed, onPreviewEnd }, () => expect(onPreviewEnd).not.toHaveBeenCalled());
+    // The list unmounting takes the row with it.
+    expect(onPreviewEnd).toHaveBeenCalledWith(previewed);
   });
 
   it("previews a set-up's likeliest mistake, and a saved find's punishment", () => {

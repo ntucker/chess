@@ -37,6 +37,8 @@ export interface Opportunity {
   readonly reach?: number;
   /** The mistake's share of the band's games at `key`, where counted. */
   readonly share?: number;
+  /** The learner's reply that punishes the mistake (`mistakeLine`), where the line has one. */
+  readonly reply?: Uci;
   /** The punishment ends in mate. */
   readonly mates: boolean;
   /** What knowing the punishment is worth per game at the cue in the band (`Mistake.gain`), where measured. */
@@ -157,6 +159,7 @@ function rankOpportunities(
     const share = bandShare(lesson.positions[key], band)(move);
     const gain = band === undefined ? undefined : move.mistake?.gain?.[band];
     const reach = onGuide(key);
+    const punished = mistakeLine(lesson, key, move);
     return [
       {
         key,
@@ -166,7 +169,8 @@ function rankOpportunities(
         line: [...into, move.uci],
         reach,
         share,
-        mates: mates(lesson, key, move),
+        reply: punished[1],
+        mates: mates(key, punished),
         gain,
         score:
           gain === undefined || share === undefined || reach === undefined
@@ -338,10 +342,10 @@ function linesInto(
   return new Map([...wanted].filter((key) => reached.has(key)).map((key) => [key, lineTo(key)]));
 }
 
-/** Whether the punishment ends in checkmate: the line from `key` through `move`, a marked mistake there. */
-function mates(lesson: Lesson, key: PositionKey, move: LessonMove): boolean {
+/** Whether the punishment ends in checkmate: `line`, a mistake's (`mistakeLine`), played from `key`. */
+function mates(key: PositionKey, line: readonly Uci[]): boolean {
   const pos = readPositionKey(key)!;
   // Checked lines (check.ts), so this skips playMove's checks and move names, as `guideLevels` does.
-  for (const uci of mistakeLine(lesson, key, move)) pos.play(parseUci(uci)!);
+  for (const uci of line) pos.play(parseUci(uci)!);
   return pos.isCheckmate();
 }

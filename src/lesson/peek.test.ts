@@ -19,7 +19,7 @@ const SETUP = {
   setup: { kind: 'setup', at: SETUP_AT, mistake: 'f1d3', mates: false },
 } as const;
 /** The same set-up, from a row rendered again. */
-const SAME_SETUP = { at: 'setup', setup: { ...SETUP.setup, reply: 'f5d3' } } as const;
+const SAME_SETUP = { at: 'setup', setup: { ...SETUP.setup } } as const;
 
 type Pointing = Extract<Peek, { kind: 'point' }>;
 type Playing = Extract<Peek, { kind: 'play' }>;

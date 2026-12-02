@@ -11,7 +11,14 @@ import {
   Text,
   useTheme,
 } from '@reactive/silk-native';
-import { type FocusEvent as ReactFocusEvent, useDeferredValue, useMemo, useRef } from 'react';
+import {
+  type FocusEvent as ReactFocusEvent,
+  useDeferredValue,
+  useEffect,
+  useEffectEvent,
+  useMemo,
+  useRef,
+} from 'react';
 import { StyleSheet, View, type ViewStyle } from 'react-native';
 
 import { finePercent } from '@/analysis/quality';
@@ -20,10 +27,10 @@ import { Eyebrow, useLabelled } from '@/components/Eyebrow';
 import { type IconAction, IconActions } from '@/components/IconActions';
 import { Notation } from '@/components/Notation';
 import { HEADING_INFO_SIZE, HeadingTip, InfoMark, Tip } from '@/components/Tip';
-import { lastPosition, lastStep, lineText, numberedMove, playLine } from '@/game/replay';
+import { lastPosition, lastStep, lineText, numberedMove } from '@/game/replay';
 import { bandRatings, type Lesson, type PositionKey, type Uci } from '@/lesson/lesson';
 import { opportunityMarks } from '@/lesson/marks';
-import { markId, mistakeLine } from '@/lesson/mistakes';
+import { markId } from '@/lesson/mistakes';
 import { guideCues, lessonOpportunities, type Opportunity } from '@/lesson/opportunities';
 import { sameSetup } from '@/lesson/peek';
 import type { SetupPreview } from '@/lesson/view';
@@ -132,7 +139,7 @@ export function OpportunityList({
     if (!shown) return NONE;
     const ranked = lessonOpportunities(shown.lesson, shown.band, shown.line);
     const marks = opportunityMarks(shown.lesson, shown.progress, ranked);
-    return ranked.map((row, i) => lessonRow(shown.lesson, row, marks[i]));
+    return ranked.map((row, i) => lessonRow(row, marks[i]));
   }, [shown]);
   const savedCues = useMemo(() => new Set(saved.finds.map(cueOf)), [saved.finds]);
   // A lesson that marks none of the opponent's mistakes lists the saved and the finder's alone.
@@ -434,21 +441,13 @@ interface ListRow {
 }
 
 const lessonRow = (
-  lesson: Lesson,
-  { key, move, san, line, next, reach, share, mates, gain }: Opportunity,
+  { key, move, san, line, next, reply, reach, share, mates, gain }: Opportunity,
   mark: Mark | undefined,
 ): ListRow => ({
   line,
   plays: line,
   next,
-  // The mistake's line goes on with the learner's punishing reply.
-  setup: {
-    kind: 'setup',
-    at: key,
-    mistake: move.uci,
-    reply: mistakeLine(lesson, key, move)[1],
-    mates,
-  },
+  setup: { kind: 'setup', at: key, mistake: move.uci, reply, mates },
   san,
   name: move.mistake?.name,
   reach,
@@ -496,17 +495,14 @@ function findRow({
   gain,
 }: Pick<Find, 'line' | 'mistake' | 'replies' | 'payoff' | 'reach' | 'share' | 'gain'>): ListRow {
   const through = [...line, mistake];
-  // Each step is one object, changed by the next: copy what each holds.
-  const [before, after] = Array.from(playLine(through), ({ key, move }) => ({ key, move })).slice(
-    -2,
-  );
+  const { key, move } = lastStep(through);
   const mates = lastPosition([...through, replies[0], ...payoff]).result?.reason === 'checkmate';
   return {
     line: through,
     plays: through,
-    next: after.key,
-    setup: { kind: 'setup', at: before.key, mistake, reply: replies[0], mates },
-    san: after.move!.san,
+    next: key,
+    setup: { kind: 'setup', at: lastStep(line).key, mistake, reply: replies[0], mates },
+    san: move!.san,
     reach,
     share,
     mates,
@@ -515,7 +511,10 @@ function findRow({
   };
 }
 
-/** What every row shares: its density's styles, the set-up previewed, and what pressing or pointing at a row does. */
+/**
+ * What every row shares: its density's styles, the set-up previewed, and
+ * what pressing or pointing at a row does.
+ */
 type RowActions = Pick<Props, 'previewed' | 'onPlay' | 'onPreview' | 'onPreviewEnd'> & {
   readonly styles: Styles;
 };
@@ -543,6 +542,10 @@ function Row({
   const end = () => onPreviewEnd(setup);
   // A hold's preview lasts until its finger lifts.
   const held = useRef(false);
+  // A row that leaves the list while pointed at (the finder's set-ups change
+  // as it searches) gets no leave or blur, so its preview ends as it goes.
+  const gone = useEffectEvent(end);
+  useEffect(() => (pointed ? () => gone() : undefined), [pointed]);
   const mistake = numberedMove(san, line.length);
   // Without a name, the two moves before it tell apart one mistake played after several.
   const caption = name ? mistake : leadIn(line);
@@ -575,6 +578,8 @@ function Row({
         onPress={() => onPlay(row.plays)}
         // A hold previews, and the finger lifting (which then plays nothing) ends it.
         onLongPress={() => {
+          // A mouse already previews the row it rests on, and keeps it on release.
+          if (pointed) return;
           held.current = true;
           preview();
         }}

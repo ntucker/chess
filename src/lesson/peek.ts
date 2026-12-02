@@ -63,9 +63,10 @@ export type PeekAction =
   /**
    * The learner points at a candidate, by its row or by dragging its piece
    * there, or at an opportunity row's set-up, which leaves the card's note;
-   * or drags onto no candidate, which keeps it. `time` is when a hovering pointer pointed (milliseconds, the
-   * `card` action's clock), so the card can tell a row crossed on the way
-   * from one held; focus, taps and drags carry none.
+   * or drags onto no candidate, which keeps it. `time` is when a hovering
+   * pointer pointed (milliseconds, the `card` action's clock), so the card
+   * can tell a row crossed on the way from one held; focus, taps and drags
+   * carry none.
    */
   | {
       readonly type: 'candidate';
@@ -209,7 +210,7 @@ const repoint = (here: Peek | undefined, next: Pointing): Peek => {
 
 /**
  * Whether two pointers point at the same thing: a candidate by its row or
- * its piece's drag, or a set-up by its position and mistake.
+ * its piece's drag, or a set-up by what it draws (`sameSetup`).
  */
 export const samePointer = (a?: Pointer, b?: Pointer) =>
   a === b ||
@@ -217,9 +218,9 @@ export const samePointer = (a?: Pointer, b?: Pointer) =>
   (a?.at === 'drag' && b?.at === 'drag' && a.from === b.from && a.to === b.to) ||
   (a?.at === 'setup' && b?.at === 'setup' && sameSetup(a.setup, b.setup));
 
-/** Whether two set-up previews show the same set-up: one mistake in one position. */
+/** Whether two set-up previews draw the same: one mistake in one position, punished alike. */
 export const sameSetup = (a: SetupPreview, b: SetupPreview) =>
-  a.at === b.at && a.mistake === b.mistake;
+  a.at === b.at && a.mistake === b.mistake && a.reply === b.reply && a.mates === b.mates;
 
 const samePointing = (a: Pointing, b: Pointing) =>
   a.key === b.key &&

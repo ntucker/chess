@@ -353,8 +353,8 @@ export function guidance(input: GuidanceInput): Guidance {
   // Where the moves pick the opening they are a choice, not a quiz.
   const choices = explore || picking || (!view.learnerToMove && !switches.auto);
   // A set-up previews only where the opportunity list shows.
-  const previews = pointerPreview?.kind === 'setup' ? listsOpportunities(mode) : choices;
-  const preview = previews ? pointerPreview : undefined;
+  const previewShown = pointerPreview?.kind === 'setup' ? listsOpportunities(mode) : choices;
+  const preview = previewShown ? pointerPreview : undefined;
   const lifted = choices ? pointerLifted : undefined;
   // In Practice a previewed reply leads to the learner's move, so its notes
   // are kept as on the learner's turn. Explore shows every note.

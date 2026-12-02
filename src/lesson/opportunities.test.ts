@@ -205,6 +205,8 @@ describe('lessonOpportunities', () => {
     // By what knowing each is worth, not by reach alone: 6.Bg5 comes more often.
     expect(top[1].reach).toBeGreaterThan(top[0].reach ?? 1);
     expect(top.map(({ mates }) => mates)).toEqual([true, true, false]);
+    // The guide's punishing reply: 6.Bc4? Ng4 and 6.Bg5? Nxe4.
+    expect(top.slice(0, 2).map(({ reply }) => reply)).toEqual(['f6g4', 'f6e4']);
   });
 });
 
