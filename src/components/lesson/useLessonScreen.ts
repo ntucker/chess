@@ -1,5 +1,5 @@
 import { useController, useDLE } from '@data-client/react';
-import { useIsFocused } from 'expo-router';
+import { useIsFocused, useRouter } from 'expo-router';
 import { type ComponentProps, use, useMemo, useState } from 'react';
 
 import type { HeadlineProps } from '@/components/GameStatus';
@@ -48,7 +48,7 @@ import { describeOpponent, isMaia, type Opponent } from '@/opponent/opponent';
 import { getAccounts } from '@/resources/accounts';
 import { getLesson, LessonIndexContext, type LessonId } from '@/resources/lesson';
 import { getSavedFinds, unsaveFind } from '@/resources/savedFinds';
-import { type PlayedGame, positionHref, reviewHref } from '@/review/address';
+import { opportunityHref, type PlayedGame, positionHref, reviewHref } from '@/review/address';
 import { useSettings } from '@/settings/SettingsProvider';
 
 import type { CandidateList } from './CandidateList';
@@ -174,6 +174,7 @@ export function useLessonScreen({
   played,
 }: LessonScreenInput): LessonScreenModel {
   const ctrl = useController();
+  const router = useRouter();
   const index = use(LessonIndexContext);
   // Until the device answers, none: the lesson plays its own marks alone.
   const everySaved = useDLE(getSavedFinds).data?.lessons;
@@ -214,7 +215,6 @@ export function useLessonScreen({
     playedThrough: !!played,
   });
   const { mode } = modeState;
-  const [, dispatchGame] = store;
   const { auto } = useSettings();
   const learner = lesson.side;
   const rival = opposite(learner);
@@ -443,7 +443,7 @@ export function useLessonScreen({
           }
         : null,
     opportunities:
-      picked && listing
+      id && picked && listing
         ? {
             // The file's own counts, which `withOpenings` drops where the openings are picked.
             lesson: picked,
@@ -451,7 +451,8 @@ export function useLessonScreen({
             line: shownLine,
             progress,
             players: bandPlayers(picked, opponent),
-            onPlay: (line) => dispatchGame({ type: 'newGame', moves: line }),
+            // A history entry of its own, so Back returns to the game as left (`useOpeningsGame`).
+            onOpen: (line, key) => router.push(opportunityHref(id, line, key)),
             saved: {
               finds: saved,
               onUnsave: (cue) => {

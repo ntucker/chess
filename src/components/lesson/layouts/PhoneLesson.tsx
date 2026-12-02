@@ -92,8 +92,8 @@ export function PhoneLesson({
                   <OpportunityList
                     {...opportunities}
                     // Back to the lesson's page, where the cue's moves and idea show.
-                    onPlay={(line) => {
-                      opportunities.onPlay(line);
+                    onOpen={(line, key) => {
+                      opportunities.onOpen(line, key);
                       onPage('lesson');
                     }}
                     density="compact"

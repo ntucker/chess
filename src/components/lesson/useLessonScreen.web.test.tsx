@@ -7,7 +7,7 @@ import type { Lesson } from '@/lesson/lesson';
 import { uciLine } from '@/lesson/lesson.fixture';
 import { FIXTURE_INDEX, FIXTURE_LESSONS } from '@/lesson/openings.fixture';
 import { LessonIndexContext } from '@/resources/lesson';
-import { type PlayedGame, positionHref, reviewHref } from '@/review/address';
+import { opportunityHref, type PlayedGame, positionHref, reviewHref } from '@/review/address';
 import { DEFAULT_SETTINGS } from '@/settings/settings';
 
 import { type LessonScreenModel, useLessonScreen } from './useLessonScreen';
@@ -23,7 +23,11 @@ jest.mock('@/analysis/useMoveQualities', () => mockStandIns().moveQualities);
 jest.mock('@/resources/analysis', () => mockStandIns().analysis);
 jest.mock('@/resources/opponent', () => mockStandIns().opponent);
 let mockFocused = true;
-jest.mock('expo-router', () => ({ useIsFocused: () => mockFocused }));
+const mockPush = jest.fn();
+jest.mock('expo-router', () => ({
+  useIsFocused: () => mockFocused,
+  useRouter: () => ({ push: mockPush }),
+}));
 jest.mock('@/stockfish/demand', () => mockStandIns().demand);
 // The set-up estimate finds nothing; what it is asked is recorded.
 const mockUseFinder = jest.fn((_ask: unknown) => ({ line: [], setups: [], running: false }));
@@ -107,6 +111,7 @@ afterEach(async () => {
   onPlayAs.mockClear();
   mockFetchIfStale.mockClear();
   mockUseFinder.mockClear();
+  mockPush.mockClear();
   mockFocused = true;
   mockAccounts = undefined;
 });
@@ -187,6 +192,13 @@ describe('useLessonScreen', () => {
     );
     expect(mockUseFinder).toHaveBeenLastCalledWith(undefined);
     expect(shown().opportunities!.finder.from).toBe('here');
+  });
+
+  it('opens an opportunity at its own address, so Back returns to the game', async () => {
+    await showAfter(CARO_KANN, 'e4', 'c6', 'd4');
+    const line = uciLine('e4', 'c6', 'd4', 'd5');
+    shown().opportunities!.onOpen(line, 'cue');
+    expect(mockPush).toHaveBeenCalledWith(opportunityHref('caro-kann', line, 'cue'));
   });
 
   it("reads lichess's games in the opponent's band once the learner signed in", async () => {

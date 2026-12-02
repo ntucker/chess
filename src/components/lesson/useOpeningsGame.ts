@@ -27,7 +27,11 @@ import type { OpeningsParams } from './useOpeningsAddress';
 
 /** An address (`OpeningsParams`) with its lesson checked: `/` or a lesson. */
 export type Address = Omit<OpeningsParams, 'id'> & { readonly address?: LessonId };
-/** The params of an address that say where the game starts and whose game it is, which a drop clears. */
+/**
+ * The params of an address that say where the game starts and whose game it
+ * is, which a drop clears. Not `opportunity`, which names the entry: a drop
+ * or a change of lesson keeps it.
+ */
 const START_PARAMS = [
   'variation',
   'moves',
@@ -106,7 +110,9 @@ interface Visit {
  * names the move shown (`?ply=`), and at `/` the side (`?side=`). A game
  * played elsewhere (an imported one) also names its players, its page and
  * its result, which stay with the game (`played`) into the lesson it picks,
- * while its moves are that game's.
+ * while its moves are that game's. An opportunity opened from the list
+ * (`opportunityHref`) names its key, which stays with the entry while the
+ * game moves on.
  *
  * The page keeps each address it sends until it arrives, in order, maybe
  * after the game has moved on; its own keeps the game where it is. Any other
@@ -203,8 +209,14 @@ export function useOpeningsGame(at: Address, entry: string | undefined) {
   useEffect(() => {
     if (sending?.how === 'drop') router.setParams(DROPPED);
     else if (sending?.how === 'push') router.push(lessonHref(sending.address), AT_ONCE);
-    else if (sending)
-      router.replace(sending.address === undefined ? '/' : lessonHref(sending.address), AT_ONCE);
+    else if (sending) {
+      const { address, opportunity } = sending;
+      const pathname = address === undefined ? '/' : lessonHref(address);
+      router.replace(
+        opportunity === undefined ? pathname : { pathname, params: { opportunity } },
+        AT_ONCE,
+      );
+    }
   }, [sending, router]);
   // Only a change of lesson waits: within one, the page shows each move in
   // its first render (the deferred one that follows shows the same game), so
@@ -281,7 +293,7 @@ function nextSend(
     const startPicks = opens !== undefined && lessonOf(index, side, opens) === picked;
     return bound.address === undefined && picked !== undefined && !startPicks
       ? { address: picked, how: 'push' }
-      : { address: picked, how: 'replace' };
+      : { address: picked, how: 'replace', opportunity: bound.opportunity };
   }
   return opens !== undefined && !sameLine(moves, opens)
     ? { address: picked, how: 'drop' }

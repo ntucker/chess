@@ -35,6 +35,7 @@ jest.mock('./useLessonScreen', () => ({
 jest.mock('@/components/navigation', () => ({ useNavigating: () => false }));
 jest.mock('expo-router', () => ({ useIsFocused: () => true }));
 jest.mock('@/components/useBackToReview', () => ({ useBackToReview: () => undefined }));
+jest.mock('./useOpeningsAddress', () => ({ useBackFromOpportunity: () => undefined }));
 jest.mock('@/components/haptics', () => ({ haptic: jest.fn() }));
 
 let mockBoardMounts = 0;

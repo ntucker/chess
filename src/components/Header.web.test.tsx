@@ -78,6 +78,16 @@ describe('Header', () => {
     expect(onRestart).toHaveBeenCalledTimes(1);
   });
 
+  it("leads with a back button that takes the page's own step back", () => {
+    const onPress = jest.fn();
+    withHeader({ back: { label: 'Back to the game before', onPress } }, (host) =>
+      act(() =>
+        (host.querySelector('[aria-label="Back to the game before"]') as HTMLElement).click(),
+      ),
+    );
+    expect(onPress).toHaveBeenCalledTimes(1);
+  });
+
   it('puts the settings button in the source link’s place on a narrow page', () => {
     expect(
       buttonParts({
