@@ -6,10 +6,10 @@ import { createRoot, type Root } from 'test-renderer';
 import { goBack, runNavigationInTransitions } from '@/components/navigation';
 import { RootStack, shown } from '@/components/testing';
 import { uciLine } from '@/lesson/lesson.fixture';
-import { lessonHref, opportunityHref, variationHref } from '@/lesson/openings';
+import { lessonHref, variationHref } from '@/lesson/openings';
 import { FIXTURE_INDEX } from '@/lesson/openings.fixture';
 import { LessonIndexContext, type LessonId } from '@/resources/lesson';
-import { playOnHref } from '@/review/address';
+import { opportunityHref, playOnHref } from '@/review/address';
 import { SettingsProvider } from '@/settings/SettingsProvider';
 
 import { useBackFromOpportunity, useOpeningsAddress } from './useOpeningsAddress';

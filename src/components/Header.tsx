@@ -30,7 +30,8 @@ export interface HeaderProps {
   readonly placeLink?: Destination;
   /**
    * The page sits on top of another, or on an entry of its own history: a
-   * back button leads first (`BackButton`).
+   * back button leads first, back to the page underneath (or to this address
+   * when nothing is), or a step back the page takes itself (`BackButton`).
    */
   readonly back?: Destination | BackStep;
   /**

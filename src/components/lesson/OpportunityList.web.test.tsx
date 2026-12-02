@@ -5,6 +5,7 @@ import { SilkProvider } from '@reactive/silk-native';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 
+import { lastStep } from '@/game/replay';
 import type { Lesson, Uci } from '@/lesson/lesson';
 import { readShippedLesson, uciLine } from '@/lesson/lesson.fixture';
 import { lessonOpportunities } from '@/lesson/opportunities';
@@ -249,7 +250,7 @@ describe('OpportunityList', () => {
     );
     expect(onOpen).toHaveBeenCalledWith(
       [...RUN_LINE, ...SETUP.line.slice(0, -1)],
-      expect.any(String),
+      lastStep([...RUN_LINE, ...SETUP.line]).key,
     );
   });
 

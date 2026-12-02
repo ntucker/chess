@@ -39,8 +39,8 @@ interface Routes {
   readonly routes: readonly Route[];
 }
 
-/** The navigator that `root`'s route `key` holds, if it has state yet. */
-const ownRoutes = (root: Routes, key: string) =>
+/** The state of the navigator that `root`'s route `key` holds, if it has any yet. */
+const childState = (root: Routes, key: string) =>
   root.routes.find((route) => route.key === key)?.state;
 
 /** Where a navigator's focused route is in its routes. */
@@ -48,7 +48,7 @@ const focusedAt = ({ index, routes }: Routes) => index ?? routes.length - 1;
 
 /** The route focused in the navigator that `root`'s route `key` holds. */
 export function focusedRoute(root: Routes, key: string): Route | undefined {
-  const own = ownRoutes(root, key);
+  const own = childState(root, key);
   return own?.routes[focusedAt(own)];
 }
 
@@ -87,8 +87,8 @@ export function useOpeningsAddress() {
 
 /**
  * The header's back button for an opportunity opened from the list
- * (`opportunityHref`): back to the game underneath, as the learner left it
- * (`useOpeningsGame`), as the browser's Back and Android's go. Undefined
+ * (`opportunityHref`): back to the entry underneath, the game as the learner
+ * left it (`useOpeningsGame`), as the browser's Back and Android's go. Undefined
  * with no entry under it, such as after a reload. Call it from the openings
  * layout or a screen it renders, as `useOpeningsAddress`.
  */
@@ -96,10 +96,11 @@ export function useBackFromOpportunity(): BackStep | undefined {
   const { key } = useRoute();
   const router = useRouter();
   const opened = useNavigationState((root) => {
-    const own = ownRoutes(root, key);
+    const own = childState(root, key);
     if (!own) return false;
     const at = focusedAt(own);
     return at > 0 && own.routes[at].params?.opportunity !== undefined;
   });
-  return opened ? { label: 'Back to your game', onPress: () => router.back() } : undefined;
+  // The router's Back, which pops this navigator's entry, not the layout from the root stack (`useBack`).
+  return opened ? { label: 'Back to the game before', onPress: () => router.back() } : undefined;
 }

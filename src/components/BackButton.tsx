@@ -4,7 +4,7 @@ import type { Destination } from '@/components/PlaceLink';
 
 /** A step back that a page takes itself, such as through its own history entries. */
 export interface BackStep {
-  /** What a screen reader says, such as "Back to your game". */
+  /** What a screen reader says, such as "Back to the game before". */
   readonly label: string;
   readonly onPress: () => void;
 }

@@ -25,7 +25,6 @@ import {
   lessonsAfter,
   lessonsFrom,
   openingsLesson,
-  opportunityHref,
   sameLine,
   withOpenings,
 } from '@/lesson/openings';
@@ -49,7 +48,7 @@ import { describeOpponent, isMaia, type Opponent } from '@/opponent/opponent';
 import { getAccounts } from '@/resources/accounts';
 import { getLesson, LessonIndexContext, type LessonId } from '@/resources/lesson';
 import { getSavedFinds, unsaveFind } from '@/resources/savedFinds';
-import { type PlayedGame, positionHref, reviewHref } from '@/review/address';
+import { opportunityHref, type PlayedGame, positionHref, reviewHref } from '@/review/address';
 import { useSettings } from '@/settings/SettingsProvider';
 
 import type { CandidateList } from './CandidateList';
@@ -444,7 +443,7 @@ export function useLessonScreen({
           }
         : null,
     opportunities:
-      picked && listing
+      id && picked && listing
         ? {
             // The file's own counts, which `withOpenings` drops where the openings are picked.
             lesson: picked,
@@ -453,7 +452,7 @@ export function useLessonScreen({
             progress,
             players: bandPlayers(picked, opponent),
             // A history entry of its own, so Back returns to the game as left (`useOpeningsGame`).
-            onOpen: (line, key) => router.push(opportunityHref(picked.id, line, key)),
+            onOpen: (line, key) => router.push(opportunityHref(id, line, key)),
             saved: {
               finds: saved,
               onUnsave: (cue) => {

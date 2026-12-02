@@ -70,17 +70,6 @@ export const lessonHref = <Id extends string>(id: Id) => `/lesson/${id}` as cons
 export const variationHref = <Id extends string>(id: Id, variation?: VariationId) =>
   ({ pathname: lessonHref(id), params: variation === undefined ? {} : { variation } }) as const;
 
-/**
- * The address that opens opportunity `opportunity` (its row's position key)
- * of lesson `id`, its line `moves` played: a history entry of its own, so
- * Back returns to the game before it.
- */
-export const opportunityHref = <Id extends string>(
-  id: Id,
-  moves: readonly Uci[],
-  opportunity: PositionKey,
-) => ({ pathname: lessonHref(id), params: { moves: moves.join(' '), opportunity } }) as const;
-
 /** The line variation `id` of lesson `entry` opens at; none when it names none of its variations. */
 export const variationLine = (entry: Pick<IndexEntry, 'variations'>, id?: VariationId) =>
   entry.variations.find((variation) => variation.id === id)?.moves;

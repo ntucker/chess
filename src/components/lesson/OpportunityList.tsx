@@ -96,9 +96,10 @@ export interface FinderProps {
  * learner's winning chances each time). Its rank multiplies those three. A
  * row's progress mark leads it, as the move's row has it in the candidate
  * list. Pressing a row opens it (`onOpen`): it plays Act I and hands the
- * learner the board at the cue, and Back returns to the game before. After them, the set-up estimate's (`FinderPart`): run from the board's
- * position, its set-ups join nearest first and sharpen as Stockfish searches,
- * ranked apart, since their numbers are estimates.
+ * learner the board at the cue, and Back returns to the game before. After
+ * them, the set-up estimate's (`FinderPart`): run from the board's position,
+ * its set-ups join nearest first and sharpen as Stockfish searches, ranked
+ * apart, since their numbers are estimates.
  */
 export function OpportunityList({
   lesson,
