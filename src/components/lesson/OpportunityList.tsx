@@ -11,19 +11,22 @@ import {
   Text,
   useTheme,
 } from '@reactive/silk-native';
-import { useDeferredValue, useMemo } from 'react';
+import { useDeferredValue, useMemo, useRef } from 'react';
 import { StyleSheet, View, type ViewStyle } from 'react-native';
 
 import { finePercent } from '@/analysis/quality';
+import { hovers } from '@/board/pointer';
 import { Eyebrow, useLabelled } from '@/components/Eyebrow';
 import { type IconAction, IconActions } from '@/components/IconActions';
 import { Notation } from '@/components/Notation';
 import { HEADING_INFO_SIZE, HeadingTip, InfoMark, Tip } from '@/components/Tip';
-import { lastPosition, lastStep, lineText, numberedMove } from '@/game/replay';
+import { lastPosition, lastStep, lineText, numberedMove, playLine } from '@/game/replay';
 import { bandRatings, type Lesson, type PositionKey, type Uci } from '@/lesson/lesson';
 import { opportunityMarks } from '@/lesson/marks';
-import { markId } from '@/lesson/mistakes';
+import { markId, mistakeLine } from '@/lesson/mistakes';
 import { guideCues, lessonOpportunities, type Opportunity } from '@/lesson/opportunities';
+import { sameSetup } from '@/lesson/peek';
+import type { SetupPreview } from '@/lesson/view';
 import { RATING_BANDS } from '@/lichess/explorer';
 import { bySource, cueOf, type SavedFind } from '@/opportunity/saved';
 import type { Find } from '@/opportunity/finder';
@@ -49,6 +52,12 @@ interface Props {
   readonly players: string | undefined;
   /** The learner picks a row: the game plays its line, up to the cue. */
   readonly onPlay: (line: readonly Uci[]) => void;
+  /** The set-up the board previews, whose row shows as pointed at. */
+  readonly previewed?: SetupPreview;
+  /** The learner hovers, holds or focuses a row: the board previews its set-up. */
+  readonly onPreview: (setup: SetupPreview) => void;
+  /** The learner leaves that row, or lifts the finger holding it: the preview ends. */
+  readonly onPreviewEnd: (setup: SetupPreview) => void;
   /** The finds the learner saved on this lesson, which follow the lesson's own. */
   readonly saved: SavedProps;
   /** The set-up estimate run from a position of the board (`useSetupFinder`), whose rows follow the saved ones. */
@@ -89,8 +98,9 @@ export interface FinderProps {
  * opponent then plays it) and Gain (what knowing the punishment adds to the
  * learner's winning chances each time). Its rank multiplies those three. A
  * row's progress mark leads it, as the move's row has it in the candidate
- * list. Pressing a row plays Act I and hands the learner the board at the
- * cue. After them, the set-up estimate's (`FinderPart`): run from the board's
+ * list. Hovering, holding or focusing a row previews its set-up on the board
+ * (`SetupPreview`); pressing it plays Act I and hands the learner the board
+ * at the cue. After them, the set-up estimate's (`FinderPart`): run from the board's
  * position, its set-ups join nearest first and sharpen as Stockfish searches,
  * ranked apart, since their numbers are estimates.
  */
@@ -101,6 +111,9 @@ export function OpportunityList({
   progress,
   players,
   onPlay,
+  previewed,
+  onPreview,
+  onPreviewEnd,
   saved,
   finder,
   density,
@@ -112,6 +125,8 @@ export function OpportunityList({
   const labelled = useLabelled();
   const compact = density === 'compact';
   const styles = compact ? COMPACT : COMFORTABLE;
+  // What every row does when pressed or pointed at.
+  const actions: RowActions = { styles, previewed, onPlay, onPreview, onPreviewEnd };
   const rows = useMemo(
     () => (shown ? lessonOpportunities(shown.lesson, shown.band, shown.line) : NONE),
     [shown],
@@ -122,9 +137,8 @@ export function OpportunityList({
   const list = rows.map((row, i) => (
     <Row
       key={markId(row.key, row.move.uci)}
-      row={lessonRow(row, marks[i])}
-      styles={styles}
-      onPlay={onPlay}
+      row={lessonRow(shown!.lesson, row, marks[i])}
+      actions={actions}
       // A find saved before the lesson marked it too: the lesson's row lists it, and forgets it.
       bookmark={savedCues.has(row.next) ? unsaveAction(row.next, saved.onUnsave) : undefined}
     />
@@ -133,8 +147,8 @@ export function OpportunityList({
   const listed = shown ? guideCues(shown.lesson) : NO_CUES;
   const found = (
     <>
-      <SavedPart saved={saved} listed={listed} styles={styles} onPlay={onPlay} />
-      <FinderPart finder={finder} styles={styles} onPlay={onPlay} />
+      <SavedPart saved={saved} listed={listed} actions={actions} />
+      <FinderPart finder={finder} actions={actions} />
     </>
   );
   // The column heads show only where some row does, so a saved find a lesson's row lists doesn't count.
@@ -176,13 +190,11 @@ export function OpportunityList({
 function SavedPart({
   saved: { finds, onUnsave },
   listed,
-  styles,
-  onPlay,
+  actions,
 }: {
   readonly saved: SavedProps;
   readonly listed: ReadonlySet<PositionKey>;
-  readonly styles: Styles;
-  readonly onPlay: (line: readonly Uci[]) => void;
+  readonly actions: RowActions;
 }) {
   // Each row replays its line: once per change of the saved finds, not per render.
   const groups = useMemo(
@@ -197,7 +209,7 @@ function SavedPart({
   );
   return groups.map(({ source, rows }) => (
     <View key={sourceChip(source).label}>
-      <Inline gap="2" align="center" style={[styles.finder, STATIC.finderHead]}>
+      <Inline gap="2" align="center" style={[actions.styles.finder, STATIC.finderHead]}>
         <HeadingTip tip={SAVED_TIP}>
           <Eyebrow>Saved</Eyebrow>
         </HeadingTip>
@@ -207,8 +219,7 @@ function SavedPart({
         <Row
           key={row.next}
           row={row}
-          styles={styles}
-          onPlay={onPlay}
+          actions={actions}
           bookmark={unsaveAction(row.next, onUnsave)}
         />
       ))}
@@ -227,13 +238,12 @@ const SAVED_TIP =
  */
 function FinderPart({
   finder: { run, from, source, onFind },
-  styles,
-  onPlay,
+  actions,
 }: {
   readonly finder: FinderProps;
-  readonly styles: Styles;
-  readonly onPlay: (line: readonly Uci[]) => void;
+  readonly actions: RowActions;
 }) {
+  const { styles } = actions;
   // Each row replays its line: once per run's answer, not per render.
   const rows = useMemo(
     () => run.setups.map((setup) => setupRow(run.line, setup)),
@@ -267,7 +277,7 @@ function FinderPart({
       </Inline>
       {/* Each set-up is entered into its own position (the estimate keeps one per position), so `next` keys its row. */}
       {rows.map((row) => (
-        <Row key={row.next} row={row} styles={styles} onPlay={onPlay} />
+        <Row key={row.next} row={row} actions={actions} />
       ))}
       {note ? (
         <Text role="caption" tone="secondary" style={[styles.finder, STATIC.empty]}>
@@ -406,6 +416,8 @@ interface ListRow {
   readonly plays: readonly Uci[];
   /** The position the mistake leads to: what tells a find from the lesson's rows, since lines transpose. */
   readonly next: PositionKey;
+  /** What hovering or holding the row shows on the board. */
+  readonly setup: SetupPreview;
   /** The mistake as the scoresheet names it. */
   readonly san: string;
   readonly name?: string;
@@ -420,12 +432,21 @@ interface ListRow {
 }
 
 const lessonRow = (
-  { move, san, line, next, reach, share, mates, gain }: Opportunity,
+  lesson: Lesson,
+  { key, move, san, line, next, reach, share, mates, gain }: Opportunity,
   mark: Mark | undefined,
 ): ListRow => ({
   line,
   plays: line,
   next,
+  // The mistake's line goes on with the learner's punishing reply.
+  setup: {
+    kind: 'setup',
+    at: key,
+    mistake: move.uci,
+    reply: mistakeLine(lesson, key, move)[1],
+    mates,
+  },
   san,
   name: move.mistake?.name,
   reach,
@@ -443,13 +464,15 @@ const lessonRow = (
  * estimate's: Set up its reach, Trapped the share of replies that are
  * mistakes, Gain what each of those pays.
  */
-function setupRow(from: readonly Uci[], { line, reach, trapped, gain }: Setup): ListRow {
+function setupRow(from: readonly Uci[], { line, mistakes, reach, trapped, gain }: Setup): ListRow {
   const through = [...from, ...line];
   const { key, move } = lastStep(through);
   return {
     line: through,
     plays: through.slice(0, -1),
     next: key,
+    // The likeliest mistake; the estimate plays no punishment, so it knows no reply.
+    setup: { kind: 'setup', at: key, mistake: mistakes[0].uci, mates: false },
     san: move!.san,
     reach,
     share: trapped,
@@ -471,38 +494,53 @@ function findRow({
   gain,
 }: Pick<Find, 'line' | 'mistake' | 'replies' | 'payoff' | 'reach' | 'share' | 'gain'>): ListRow {
   const through = [...line, mistake];
-  const { key, move } = lastStep(through);
+  // Each step is one object, changed by the next: copy what each holds.
+  const [before, after] = Array.from(playLine(through), ({ key, move }) => ({ key, move })).slice(
+    -2,
+  );
+  const mates = lastPosition([...through, replies[0], ...payoff]).result?.reason === 'checkmate';
   return {
     line: through,
     plays: through,
-    next: key,
-    san: move!.san,
+    next: after.key,
+    setup: { kind: 'setup', at: before.key, mistake, reply: replies[0], mates },
+    san: after.move!.san,
     reach,
     share,
-    mates: lastPosition([...through, replies[0], ...payoff]).result?.reason === 'checkmate',
+    mates,
     gain,
     hint: 'Plays the line through the mistake',
   };
 }
 
+/** What every row shares: its density's styles, the set-up previewed, and what pressing or pointing at a row does. */
+type RowActions = Pick<Props, 'previewed' | 'onPlay' | 'onPreview' | 'onPreviewEnd'> & {
+  readonly styles: Styles;
+};
+
 /**
- * A row: pressing it plays its line (`ListRow.plays`). A saved find's
- * bookmark, beside it, forgets it; every row keeps the bookmark's room, so
- * the meters line up down the list.
+ * A row: pressing it plays its line (`ListRow.plays`). A mouse moving on it,
+ * a finger holding it or keyboard focus previews its set-up on the board
+ * (`ListRow.setup`), until the mouse or focus leaves or the finger lifts; a
+ * hold plays nothing. A saved find's bookmark, beside it, forgets it; every
+ * row keeps the bookmark's room, so the meters line up down the list.
  */
 function Row({
   row,
-  styles,
-  onPlay,
+  actions: { styles, previewed, onPlay, onPreview, onPreviewEnd },
   bookmark,
 }: {
   readonly row: ListRow;
-  readonly styles: Styles;
-  readonly onPlay: (line: readonly Uci[]) => void;
+  readonly actions: RowActions;
   readonly bookmark?: IconAction;
 }) {
   const { color } = useTheme().theme.semantic;
-  const { san, line, name, reach, share, mates, gain, mark } = row;
+  const { san, line, name, reach, share, mates, gain, mark, setup } = row;
+  const pointed = previewed !== undefined && sameSetup(previewed, setup);
+  const preview = () => onPreview(setup);
+  const end = () => onPreviewEnd(setup);
+  // A hold's preview lasts until its finger lifts.
+  const held = useRef(false);
   const mistake = numberedMove(san, line.length);
   // Without a name, the two moves before it tell apart one mistake played after several.
   const caption = name ? mistake : leadIn(line);
@@ -533,11 +571,30 @@ function Row({
           .join(', ')}
         accessibilityHint={row.hint}
         onPress={() => onPlay(row.plays)}
+        // A hold previews, and the finger lifting (which then plays nothing) ends it.
+        onLongPress={() => {
+          held.current = true;
+          preview();
+        }}
+        onPressOut={() => {
+          if (held.current) end();
+          held.current = false;
+        }}
+        // A move, not an enter, as a candidate row's: a list that changes
+        // under a still mouse previews nothing until the mouse moves.
+        onPointerMove={({ nativeEvent }) => {
+          if (hovers(nativeEvent.pointerType)) preview();
+        }}
+        onPointerLeave={({ nativeEvent }) => {
+          if (hovers(nativeEvent.pointerType)) end();
+        }}
+        onFocus={preview}
+        onBlur={end}
         style={({ pressed }) => [
           styles.frame,
           styles.row,
           STATIC.press,
-          pressed && { backgroundColor: color.tones.neutral.subtle },
+          (pointed || pressed) && { backgroundColor: color.tones.neutral.subtle },
         ]}
       >
         <View style={STATIC.mark}>{mark ? <ProgressMark mark={mark} /> : null}</View>

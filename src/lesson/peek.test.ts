@@ -13,6 +13,13 @@ const DRAG = { at: 'drag', from: 'c7', to: 'c6' } as const;
 const OTHER = { at: 'row', uci: 'e7e6' } as const;
 const THIRD = { at: 'row', uci: 'd7d5' } as const;
 type Row = typeof ROW | typeof OTHER | typeof THIRD;
+const SETUP_AT = 'setup' as PositionKey;
+const SETUP = {
+  at: 'setup',
+  setup: { kind: 'setup', at: SETUP_AT, mistake: 'f1d3', mates: false },
+} as const;
+/** The same set-up, from a row rendered again. */
+const SAME_SETUP = { at: 'setup', setup: { ...SETUP.setup, reply: 'f5d3' } } as const;
 
 type Pointing = Extract<Peek, { kind: 'point' }>;
 type Playing = Extract<Peek, { kind: 'play' }>;
@@ -73,6 +80,22 @@ describe('peekReducer', () => {
       pointing({ note: PLAN }),
       [{ type: 'leaveNote', key: HERE, note: STRUCTURE }],
       pointing({ note: PLAN }),
+    ],
+    [
+      'an opportunity row previews its set-up, which leaving that row ends, keeping the note',
+      pointing({ note: PLAN }),
+      [
+        { type: 'candidate', key: HERE, candidate: SETUP },
+        { type: 'note', key: HERE, note: PLAN },
+        { type: 'unpoint', key: HERE, candidate: SAME_SETUP },
+      ],
+      pointing({ note: PLAN }),
+    ],
+    [
+      'leaving an opportunity row keeps what was pointed at since',
+      pointing({ candidate: ROW }),
+      [{ type: 'unpoint', key: HERE, candidate: SETUP }],
+      pointing({ candidate: ROW }),
     ],
     [
       'leaving ends pointing',

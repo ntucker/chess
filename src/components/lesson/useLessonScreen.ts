@@ -38,6 +38,7 @@ import {
   shareSource,
 } from '@/lesson/select';
 import { useLesson } from '@/lesson/useLesson';
+import { previewedCandidate } from '@/lesson/view';
 import { RATING_BANDS } from '@/lichess/explorer';
 import { MAIA_RATINGS } from '@/maia/ratings';
 import type { Cue } from '@/opportunity/cue';
@@ -201,6 +202,8 @@ export function useLessonScreen({
     rareShown,
     showRare,
     pointRow,
+    pointSetup,
+    leaveSetup,
     reachCard,
     pointNote,
     leaveNote,
@@ -222,7 +225,7 @@ export function useLessonScreen({
   const focused = useIsFocused();
   const listing = !!picked && listsOpportunities(mode);
   const finder = useLessonFinder(picked, opponent, shownLine, listing && focused);
-  const preview = guidance.preview?.candidate;
+  const preview = previewedCandidate(guidance.preview);
   const { acts, opportunity } = guidance;
   const trap = guidance.trapIn === 'card' ? guidance.trap : undefined;
   // The guide's note on the cue's mistake, once its punishment lands.
@@ -452,6 +455,9 @@ export function useLessonScreen({
             progress,
             players: bandPlayers(picked, opponent),
             onPlay: (line) => dispatchGame({ type: 'newGame', moves: line }),
+            previewed: guidance.preview?.kind === 'setup' ? guidance.preview : undefined,
+            onPreview: pointSetup,
+            onPreviewEnd: leaveSetup,
             saved: {
               finds: saved,
               onUnsave: (cue) => {

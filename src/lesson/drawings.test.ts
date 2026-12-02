@@ -18,7 +18,7 @@ import {
   uciLine,
 } from './lesson.fixture';
 import { engineCandidates, mainCandidate } from './select';
-import { preview } from './view';
+import { preview, previewedCandidate } from './view';
 
 const SWITCHES: LessonSwitches = {
   auto: true,
@@ -279,7 +279,7 @@ describe('lessonDrawings', () => {
 
   it("lights a sliding preview's piece where it lands, and draws the ideas about the position after it", () => {
     const { shown } = explore(['e4'], 'c7c6');
-    const { next } = shown.preview!.candidate;
+    const { next } = previewedCandidate(shown.preview)!;
     expect(lessonDrawings(shown, next, 'black')).toEqual([
       { kind: 'glow', square: 'c6', tone: 'main' },
       { kind: 'glow', square: 'c6', tone: 'main' },
@@ -290,7 +290,7 @@ describe('lessonDrawings', () => {
 
   it("lights a sliding opportunity's piece in the danger tone", () => {
     const { shown } = explore(['e4'], 'c7c6');
-    const { next } = shown.preview!.candidate;
+    const { next } = previewedCandidate(shown.preview)!;
     const drawings = lessonDrawings({ ...shown, opportunities: new Set(['c7c6']) }, next, 'black');
     expect(drawings[0]).toEqual({ kind: 'glow', square: 'c6', tone: 'danger' });
   });

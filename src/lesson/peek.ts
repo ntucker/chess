@@ -1,8 +1,8 @@
 /**
  * What the lesson's board shows beyond the game, as a reducer: what the
  * learner points at (a candidate, by its list row or a piece dragged onto
- * its square, and a note on the idea card), the piece a click selects, or a
- * note's idea playing back.
+ * its square, or an opportunity row's set-up, and a note on the idea card),
+ * the piece a click selects, or a note's idea playing back.
  * While an idea plays, the board is its own: pointing goes on out of sight,
  * and the board shows it once the playback stops. Each peek belongs to the
  * position it started in, and ends once the board moves on (the screen's
@@ -12,7 +12,7 @@ import type { SquareName } from 'chessops/types';
 
 import type { PositionKey } from './lesson';
 import type { BoardNote } from './mistakes';
-import type { Pointer } from './view';
+import type { Pointer, SetupPreview } from './view';
 
 /**
  * How long a row stays pointed at before the idea card holds on to it. Rows
@@ -62,8 +62,8 @@ export type Peek =
 export type PeekAction =
   /**
    * The learner points at a candidate, by its row or by dragging its piece
-   * there, which leaves the card's note; or drags onto no candidate, which
-   * keeps it. `time` is when a hovering pointer pointed (milliseconds, the
+   * there, or at an opportunity row's set-up, which leaves the card's note;
+   * or drags onto no candidate, which keeps it. `time` is when a hovering pointer pointed (milliseconds, the
    * `card` action's clock), so the card can tell a row crossed on the way
    * from one held; focus, taps and drags carry none.
    */
@@ -78,6 +78,12 @@ export type PeekAction =
    * than `HOLD_MS` before was crossed on the way, so the held one returns.
    */
   | { readonly type: 'card'; readonly key: PositionKey; readonly time: number }
+  /**
+   * The learner stops pointing at `candidate` (an opportunity row the mouse
+   * or focus leaves, or a held finger lifts from): it is no longer pointed
+   * at, if it was. Something else pointed at since stays.
+   */
+  | { readonly type: 'unpoint'; readonly key: PositionKey; readonly candidate: Pointer }
   /** The learner points at a note on the idea card, or at none. */
   | { readonly type: 'note'; readonly key: PositionKey; readonly note?: BoardNote }
   /** A click selects a piece on the board, or lets it go. */
@@ -129,6 +135,11 @@ export function peekReducer(peek: Peek | undefined, action: PeekAction): Peek | 
       const holds = now.hover && !next.hover;
       if (samePointing(now, next) && !holds) return peek;
       return repoint(here, next);
+    }
+    case 'unpoint': {
+      const here = peek?.key === action.key ? peek : undefined;
+      if (!here || !samePointer(here.candidate, action.candidate)) return peek;
+      return repoint(here, { ...here, candidate: undefined, hover: undefined });
     }
     case 'select': {
       const here = peek?.key === action.key ? peek : undefined;
@@ -196,11 +207,19 @@ const repoint = (here: Peek | undefined, next: Pointing): Peek => {
     : { kind: 'point', key: next.key, candidate, note, hover, selected };
 };
 
-/** Whether two pointers point at the same candidate, by its row or its piece's drag. */
+/**
+ * Whether two pointers point at the same thing: a candidate by its row or
+ * its piece's drag, or a set-up by its position and mistake.
+ */
 export const samePointer = (a?: Pointer, b?: Pointer) =>
   a === b ||
   (a?.at === 'row' && b?.at === 'row' && a.uci === b.uci) ||
-  (a?.at === 'drag' && b?.at === 'drag' && a.from === b.from && a.to === b.to);
+  (a?.at === 'drag' && b?.at === 'drag' && a.from === b.from && a.to === b.to) ||
+  (a?.at === 'setup' && b?.at === 'setup' && sameSetup(a.setup, b.setup));
+
+/** Whether two set-up previews show the same set-up: one mistake in one position. */
+export const sameSetup = (a: SetupPreview, b: SetupPreview) =>
+  a.at === b.at && a.mistake === b.mistake;
 
 const samePointing = (a: Pointing, b: Pointing) =>
   a.key === b.key &&

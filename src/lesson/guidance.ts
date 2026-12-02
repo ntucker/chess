@@ -77,6 +77,10 @@
  *   them only when asked, and off the board's arrows; Stockfish's best isn't
  *   tagged on one either. Only a preview of one, or dragging its piece,
  *   draws it.
+ * - An opportunity row's set-up previewed (`SetupPreview`) shows its own
+ *   position, so the board draws nothing of the game's: no candidates,
+ *   ideas or analysis marks, only the set-up's mistake and punishment. The
+ *   idea card keeps the game's notes, none of them pointable.
  *
  * guidance stays in lesson terms; lessonDrawings (./drawings.ts) turns it
  * into board shapes, and says which ideas draw nothing (`drawsOnBoard`).
@@ -89,7 +93,14 @@ import { drawsOnBoard } from './drawings';
 import type { PositionKey, Uci } from './lesson';
 import type { BoardIdea, BoardNote } from './mistakes';
 import { type Candidate, mainCandidate } from './select';
-import { type LandedTrap, type LessonView, type Preview, type ShownNote, shownKey } from './view';
+import {
+  type LandedTrap,
+  type LessonView,
+  type Preview,
+  previewedCandidate,
+  type ShownNote,
+  shownKey,
+} from './view';
 
 export type LessonMode = 'explore' | 'practice';
 
@@ -265,7 +276,7 @@ export function verdictSearch(
   const waiting = [...shown.candidates, ...(rareShown ? shown.rare : [])]
     .map(({ move }) => move.uci)
     .filter((uci) => !verdicts.has(uci) && searchOf(uci) !== 'final');
-  const pointed = shown.preview?.candidate.move.uci;
+  const pointed = previewedCandidate(shown.preview)?.move.uci;
   return (
     waiting.find((uci) => searchOf(uci) === 'started') ??
     waiting.find((uci) => uci === pointed) ??
@@ -341,13 +352,16 @@ export function guidance(input: GuidanceInput): Guidance {
   const movesShown = switches.showMoves || !movesSwitchApplies(mode);
   // Where the moves pick the opening they are a choice, not a quiz.
   const choices = explore || picking || (!view.learnerToMove && !switches.auto);
-  const preview = choices ? pointerPreview : undefined;
+  // A set-up previews only where the opportunity list shows.
+  const previews = pointerPreview?.kind === 'setup' ? listsOpportunities(mode) : choices;
+  const preview = previews ? pointerPreview : undefined;
   const lifted = choices ? pointerLifted : undefined;
   // In Practice a previewed reply leads to the learner's move, so its notes
   // are kept as on the learner's turn. Explore shows every note.
-  const notes = preview
-    ? preview.notes.filter((shown) => explore || beforeMove(shown, switches.showTraps))
-    : restingNotes(view, explore, switches.showTraps);
+  const notes =
+    preview?.kind === 'candidate'
+      ? preview.notes.filter((shown) => explore || beforeMove(shown, switches.showTraps))
+      : restingNotes(view, explore, switches.showTraps);
   const allowed = (idea: BoardIdea) => !isLearnerTrap(idea) || switches.showTraps;
   const ideas = notes.flatMap((shown) => noteIdeas(shown, allowed));
   const moveIdeas = new Set(
@@ -436,8 +450,9 @@ const isCandidate = (view: LessonView, uci: Uci | undefined) =>
   view.candidates.some(({ move }) => move.uci === uci);
 
 /**
- * What the board draws: nothing while a note plays back; a pointed note's
- * ideas alone; a sliding preview's ideas; a picked-up piece's moves alone
+ * What the board draws: nothing while a note plays back or a set-up is
+ * previewed; a pointed note's ideas alone; a sliding preview's ideas; a
+ * picked-up piece's moves alone
  * (`liftable`: dragged or selected); or else the listed candidates with only
  * traps beside them (every idea where none are listed); with `showMoves`
  * off, the traps and the ideas of the move just played instead.
@@ -466,11 +481,11 @@ function boardShown({
   /** The ideas of the notes on the move just played. */
   readonly moveIdeas: ReadonlySet<BoardIdea>;
 }): { readonly candidates: readonly Candidate[]; readonly drawn: readonly ShownIdea[] } {
-  if (playing) return { candidates: [], drawn: [] };
+  if (playing || preview?.kind === 'setup') return { candidates: [], drawn: [] };
   if (pointed) {
     return { candidates: [], drawn: ideas.filter(({ idea }) => pointed.ideas?.includes(idea)) };
   }
-  if (preview?.slide) return { candidates: [], drawn: ideas };
+  if (preview?.kind === 'candidate' && preview.slide) return { candidates: [], drawn: ideas };
   if (lifted) return { candidates: liftable.filter(({ from }) => from === lifted), drawn: [] };
   if (!candidates.length) return { candidates, drawn: ideas };
   if (showMoves) return { candidates, drawn: ideas.filter(({ idea }) => idea.type === 'trap') };

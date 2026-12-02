@@ -49,7 +49,7 @@ import { samePointer } from './peek';
 import { beforeSideMoves, moveKinds, opponentPlays } from './practice';
 import { initialScreen, screenReducer } from './screen';
 import { bookMoves, type Candidate, engineCandidates } from './select';
-import { lessonView, type Pointer, preview, type ShownNote } from './view';
+import { lessonView, type Pointer, preview, type SetupPreview, type ShownNote } from './view';
 
 /** How long each board of a playback shows before the next. */
 const PLAYBACK_STEP_MS = 1100;
@@ -394,6 +394,19 @@ export function useLesson(
       if (time !== undefined && peek?.key === key && samePointer(peek.candidate, candidate)) return;
       dispatch({ type: 'candidate', key, candidate, time });
     },
+    /**
+     * The learner points at an opportunity row: the board previews its
+     * set-up. Like `pointRow`, the mouse moving on the row already pointed
+     * at sends nothing.
+     */
+    pointSetup: (setup: SetupPreview) => {
+      const candidate: Pointer = { at: 'setup', setup };
+      if (peek?.key === key && samePointer(peek.candidate, candidate)) return;
+      dispatch({ type: 'candidate', key, candidate });
+    },
+    /** The learner leaves an opportunity row: its preview ends, if it still shows. */
+    leaveSetup: (setup: SetupPreview) =>
+      dispatch({ type: 'unpoint', key, candidate: { at: 'setup', setup } }),
     /** The mouse reaches the idea card at `time`: a row it only crossed on the way gives the card back. */
     reachCard: (time: number) => dispatch({ type: 'card', key, time }),
     /** The learner points at a note on the idea card, or at none. */

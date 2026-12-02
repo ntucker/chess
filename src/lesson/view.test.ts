@@ -157,14 +157,24 @@ describe('preview', () => {
 
   it("previews a row's move, sliding it, with the move's notes and its position's", () => {
     const shown = previewing(MAIN, { at: 'row', uci: 'e4e5' });
-    expect(shown).toMatchObject({ candidate: { san: 'e5' }, slide: true });
-    expect(shown!.notes).toEqual(view(ADVANCE).notes);
+    expect(shown).toMatchObject({ kind: 'candidate', candidate: { san: 'e5' }, slide: true });
+    expect(shown?.kind === 'candidate' && shown.notes).toEqual(view(ADVANCE).notes);
+  });
+
+  it("previews an opportunity row's set-up as the row gives it", () => {
+    const setup = {
+      kind: 'setup',
+      at: keyAfter(...ADVANCE, 'Bf5'),
+      mistake: 'f1d3',
+      mates: false,
+    } as const;
+    expect(previewing(MAIN, { at: 'setup', setup })).toBe(setup);
   });
 
   it("previews a dragged piece's move onto the square without sliding it, with its notes", () => {
     const shown = previewing(MAIN, drag('e4', 'e5'));
-    expect(shown).toMatchObject({ candidate: { san: 'e5' }, slide: false });
-    expect(shown!.notes).toEqual(view(ADVANCE).notes);
+    expect(shown).toMatchObject({ kind: 'candidate', candidate: { san: 'e5' }, slide: false });
+    expect(shown?.kind === 'candidate' && shown.notes).toEqual(view(ADVANCE).notes);
     expect(previewing(MAIN, drag('e4', 'd5'))).toMatchObject({ candidate: { san: 'exd5' } });
     expect(previewing(MAIN, drag('b1', 'c3'))).toMatchObject({ candidate: { san: 'Nc3' } });
   });

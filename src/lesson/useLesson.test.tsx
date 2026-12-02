@@ -11,6 +11,7 @@ import { keyAfter, SAMPLE, uciLine } from './lesson.fixture';
 import { FIXTURE_INDEX, FIXTURE_LESSONS } from './openings.fixture';
 import { HOLD_MS } from './peek';
 import { useLesson } from './useLesson';
+import { previewedCandidate } from './view';
 
 // What useLesson reads besides the lesson and the game is stood in for
 // (useLesson.fixture.ts; useLesson.engine.test.tsx covers Stockfish's best
@@ -199,6 +200,29 @@ describe('useLesson Practice run', () => {
   });
 });
 
+describe('useLesson opportunity rows', () => {
+  /** A set-up a move ahead of 3...dxe4 4.Nxe4: the position after 4...Bf5, where 5.Bd3? Bxd3. */
+  const setup = {
+    kind: 'setup',
+    at: keyAfter('e4', 'c6', 'd4', 'd5', 'Nc3', 'dxe4', 'Nxe4', 'Bf5'),
+    mistake: 'f1d3',
+    reply: 'f5d3',
+    mates: false,
+  } as const;
+
+  it("previews a row's set-up until the row is left, or the board pressed", async () => {
+    await exploreAfter('e4', 'c6', 'd4', 'd5', 'Nc3', 'dxe4', 'Nxe4');
+    await act(async () => lesson().pointSetup(setup));
+    expect(lesson().guidance.preview).toBe(setup);
+    expect(lesson().board.preview).toBe(setup.at);
+    await act(async () => lesson().leaveSetup(setup));
+    expect(lesson().board.preview).toBeUndefined();
+    await act(async () => lesson().pointSetup(setup));
+    await act(async () => lesson().board.onPress?.('e4'));
+    expect(lesson().board.preview).toBeUndefined();
+  });
+});
+
 describe('useLesson while a lesson loads', () => {
   it('offers no move while the game waits on another lesson', async () => {
     await loadingAfter('e4');
@@ -217,7 +241,7 @@ describe('useLesson while a lesson loads', () => {
     await act(async () => lesson().pointRow(second, HOLD_MS));
     await act(async () => lesson().pointRow(second));
     await act(async () => lesson().reachCard(HOLD_MS + 10));
-    expect(lesson().guidance.preview?.candidate.move.uci).toBe(second);
+    expect(previewedCandidate(lesson().guidance.preview)?.move.uci).toBe(second);
   });
 
   it('previews no row while the game waits on another lesson', async () => {
@@ -227,7 +251,7 @@ describe('useLesson while a lesson loads', () => {
     expect(lesson().board.preview).toBeUndefined();
     // The pointing is kept, so it previews once the lesson is shown.
     await loaded('e4');
-    expect(lesson().guidance.preview?.candidate.san).toBe('c6');
+    expect(previewedCandidate(lesson().guidance.preview)?.san).toBe('c6');
     expect(lesson().board.preview).toBeDefined();
   });
 
