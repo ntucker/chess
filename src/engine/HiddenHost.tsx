@@ -85,7 +85,7 @@ function Engine({
     }
   };
   // Attached only once the engine has its files, so its time to answer
-  // (engine.ts) doesn't run during a download.
+  // (uciEngine.ts) doesn't run during a download.
   const onStarted = () => {
     const started = view.current;
     if (!started || stopped()) return;

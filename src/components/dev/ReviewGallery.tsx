@@ -3,6 +3,7 @@ import { Link } from 'expo-router';
 import { useReducer } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { evaluationFromScore } from '@/engine/uci';
 import type { FinalAnalysis } from '@/evaluation/evaluation';
 import { Eyebrow } from '@/components/Eyebrow';
 import { ReviewPanel } from '@/components/review/ReviewPanel';
@@ -15,7 +16,6 @@ import { momentAt } from '@/review/retry';
 import { gameAccuracy } from '@/review/accuracy';
 import { moments, reviewMoves, tally } from '@/review/review';
 import { type ReviewScreen, reviewedGame, reviewReducer, startReview } from '@/review/screen';
-import { evaluationFromScore } from '@/engine/uci';
 
 import { DevPage, devStyles } from './DevPage';
 

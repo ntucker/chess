@@ -3,11 +3,11 @@ import { DataProvider } from '@data-client/react';
 import { act } from 'react';
 import { createRoot, type Root } from 'test-renderer';
 
+import { NO_RESTARTS } from '@/engine/testing';
 import { maiaMove } from '@/maia/engine';
 import type { Opponent } from '@/opponent/opponent';
 import { patricia } from '@/patricia/engine';
 import { fullStockfish, liteStockfish } from '@/stockfish/engine';
-import { NO_RESTARTS } from '@/engine/testing';
 
 import { getAnalysis } from './analysis';
 import { fetchOpponentMove, useWarmOpponent } from './opponent';

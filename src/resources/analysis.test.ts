@@ -2,9 +2,9 @@ import { describe, expect, it, jest } from '@jest/globals';
 import { Controller, NetworkManager } from '@data-client/react';
 import { initialState, prepareStore } from '@data-client/react/redux';
 
+import { NO_RESTARTS } from '@/engine/testing';
 import { maiaEvaluation } from '@/maia/engine';
 import { liteStockfish } from '@/stockfish/engine';
-import { NO_RESTARTS } from '@/engine/testing';
 
 import {
   AnalysisManager,

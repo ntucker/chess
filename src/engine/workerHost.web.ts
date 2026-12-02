@@ -33,7 +33,7 @@ export function useWorkerHost(
     const stop = new AbortController();
     (async () => {
       // Loaded here, not by the worker, so the engine's time to answer
-      // (engine.ts) starts once it has its files, however slow the network.
+      // (uciEngine.ts) starts once it has its files, however slow the network.
       const files = await loadFiles(stop.signal);
       if (stop.signal.aborted) return;
       worker = startEngineWorker(

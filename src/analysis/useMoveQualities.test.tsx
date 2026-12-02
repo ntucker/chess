@@ -4,10 +4,10 @@ import { act } from 'react';
 import { createRoot, type Root } from 'test-renderer';
 
 import type { BookLabels } from '@/analysis/quality';
+import { evaluationFromScore } from '@/engine/uci';
 import type { Analysis } from '@/evaluation/evaluation';
 import { replay } from '@/game/replay';
 import { AnalysisManager, PositionAnalysis } from '@/resources/analysis';
-import { evaluationFromScore } from '@/engine/uci';
 
 import { type MoveJudgements, useMoveQualities } from './useMoveQualities';
 

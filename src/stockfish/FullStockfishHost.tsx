@@ -1,5 +1,5 @@
-import { HiddenHost } from '@/engine/HiddenHost';
 import type { EngineViewRef } from '@/engine/EngineView';
+import { HiddenHost } from '@/engine/HiddenHost';
 import { useReportFullStockfishDownload } from '@/resources/download';
 
 import { fullStockfish } from './engine';

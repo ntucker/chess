@@ -2,9 +2,9 @@
 
 // The hidden web view that runs an engine (Stockfish lite or full, or
 // Patricia) on Android, where the app's own JavaScript engine (Hermes) has no
-// WebAssembly. It's an Expo DOM
-// component, like the board, so it runs in its own web view; the engine runs
-// in a Web Worker inside it, off every thread the app draws with.
+// WebAssembly. It's an Expo DOM component, like the board, so it runs in its
+// own web view; the engine runs in a Web Worker inside it, off every thread
+// the app draws with.
 import type { DOMImperativeFactory, DOMProps } from 'expo/dom';
 import { useDOMImperativeHandle } from 'expo/dom';
 import { type Ref, useEffect, useRef } from 'react';

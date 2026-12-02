@@ -9,6 +9,7 @@ import { StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { ScreenFailure } from '@/components/NewVersion';
+import { EnginesWhileNeeded } from '@/engine/demand';
 import { AccountsSync } from '@/resources/accounts';
 import { AnalysisManager } from '@/resources/analysis';
 import { LichessTokens } from '@/resources/lichessTokens';
@@ -16,7 +17,6 @@ import { ProgressSync } from '@/resources/progress';
 import { SavedFindsSync } from '@/resources/savedFinds';
 import { SettingsProvider } from '@/settings/SettingsProvider';
 import { PatriciaHost } from '@/patricia/PatriciaHost';
-import { EnginesWhileNeeded } from '@/engine/demand';
 import { FullStockfishHost } from '@/stockfish/FullStockfishHost';
 import { StockfishHost } from '@/stockfish/StockfishHost';
 import { AppTheme } from '@/theme/AppTheme';

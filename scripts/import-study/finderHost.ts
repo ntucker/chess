@@ -21,6 +21,7 @@
  */
 import { join } from 'node:path';
 
+import type { UciEngine } from '@/engine/uciEngine';
 import { type Analysis, SKETCH_DEPTH, sketched } from '@/evaluation/evaluation';
 import type { Lesson, PositionKey, Uci } from '@/lesson/lesson';
 import { guideOrder } from '@/lesson/mistakes';
@@ -35,7 +36,6 @@ import {
   type Request,
   type Spot,
 } from '@/opportunity/walk';
-import type { UciEngine } from '@/engine/uciEngine';
 import { APP_SEARCH } from '@/stockfish/engine';
 
 import { answersFile } from './jsonLines';
