@@ -113,6 +113,13 @@ describe('CandidateList', () => {
     expect(waits()).toEqual([null, null]);
   });
 
+  it("selects no text under a finger's long press on a row, which previews it", () => {
+    const held = render({ candidates: SHARED, rare: [] }, (host) =>
+      [...host.querySelectorAll<HTMLElement>('[role="button"]')].map((row) => row.dataset.held),
+    );
+    expect(held).toEqual(['true', 'true']);
+  });
+
   it("says Stockfish's verdict on a row in its badge and its label", () => {
     const verdicts = new Map([
       [
