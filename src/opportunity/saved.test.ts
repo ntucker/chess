@@ -2,7 +2,7 @@ import { describe, expect, it } from '@jest/globals';
 
 import { readShippedLesson, uciLine, keyAfter } from '@/lesson/lesson.fixture';
 import { mistakeLine } from '@/lesson/mistakes';
-import { lessonOpportunities } from '@/lesson/opportunities';
+import { guideCues, lessonOpportunities } from '@/lesson/opportunities';
 
 import {
   bySource,
@@ -131,14 +131,12 @@ describe('withSavedFinds', () => {
     const reply = lesson.positions[cueOf(OFF_GUIDE)].moves.find(({ uci }) => uci === NXF7[7]);
     expect(reply?.book).toBe(true);
     // The list of the lesson's own opportunities reads the shipped lesson, never the saved finds.
-    expect(lessonOpportunities(STAFFORD, 2, []).some(({ next }) => next === cueOf(OFF_GUIDE))).toBe(
-      false,
-    );
+    expect(guideCues(STAFFORD).has(cueOf(OFF_GUIDE))).toBe(false);
   });
 
   it("leaves a mistake the lesson already marks to the lesson's own mark", () => {
-    const [first] = lessonOpportunities(STAFFORD, 2, []);
-    const marked = { ...OFF_GUIDE, line: first.line.slice(0, -1), mistake: first.move.uci };
+    const [first] = lessonOpportunities(STAFFORD, 2, []).setups;
+    const marked = { ...OFF_GUIDE, line: first.line, mistake: first.cues[0].move.uci };
     expect(withSavedFinds(STAFFORD, [marked])).toBe(STAFFORD);
   });
 });
