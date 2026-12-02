@@ -28,7 +28,7 @@ import { type LandedTrap, previewedSetup, type SetupPreview, slidCandidate } fro
  * only on the position they are about), a glow where a sliding preview's
  * piece lands (the board draws its slide), a previewed set-up's mistake and
  * punishment, Stockfish's best move, the reply that punishes the learner's
- * mistake, and a trap fallen into.
+ * mistake, and a trap fallen into (none over a set-up's preview).
  */
 export function lessonDrawings(guidance: Guidance, shown: PositionKey, learner: Color): Drawing[] {
   const { main, opportunities, preview } = guidance;
@@ -44,7 +44,8 @@ export function lessonDrawings(guidance: Guidance, shown: PositionKey, learner: 
     ...ideasDrawings(ideas, shown, learner),
     ...bestDrawings(guidance.best),
     ...refutationArrow(guidance.refutation),
-    ...(guidance.trap ? landedTrapDrawings(guidance.trap, shown) : []),
+    // A set-up's preview draws only its own mistake and punishment, even at the trap's landing.
+    ...(guidance.trap && !setup ? landedTrapDrawings(guidance.trap, shown) : []),
   ];
 }
 
