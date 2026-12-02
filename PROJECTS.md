@@ -17,7 +17,8 @@ new project follow `.agents/projects/setup.md`.
 - Default for advisors and subagents: the strongest model (latest Fable). Exceptions:
   - Haiku: post-push reviews.
   - Sonnet: simple merge conflicts, and the autoland review.
-- The coordinator runs at most 3 workers at once, unless the person set another cap in project memory.
+- The coordinator keeps a worker on all ready work ("Follow-ups"), unless the person set a cap or
+  token budget in project memory, for the window they named.
 - Workers rely on user-kit's skills (Skill tool) and workflows (Workflow tool), both named
   `user-kit:<name>`. If one you need is missing, use the fallback the step gives; with none, pause
   that step. Either way, tell the coordinator, who asks the person to install user-kit.
@@ -74,19 +75,38 @@ Never leave a follow-up (a review finding, a nearby bug, a cleanup) dangling, an
 Fix it in the PR by default; always fix there anything the PR made worse. Reject it only when it is
 wrong, with a stated reason. Hand it on only when it is blocked (it needs another unmerged PR, or a
 goal-changing choice, secret or access only the person can give), in a different area than the
-PR's goal, or a redesign from an edge-case bug (below):
+PR's goal, or a redesign from an edge-case bug (below).
 
-- Project-scope work: tell the coordinator, with a self-contained brief. The coordinator queues it.
-- Work outside the project's scope: draft a GitHub issue on `ntucker/chess` (self-contained) and hand
-  it to the coordinator. File it yourself only when the person asked in their own words.
-- The same holds for any other write outside the repo and your PR (GitHub comments elsewhere, Slack).
+Handed-on work goes to exactly one place:
 
-When you fix a bug caused by an edge case, ask whether the edge case is intrinsic to the problem or
-a sign of a weak abstraction. If it may be the abstraction, have a Fable subagent load
-`user-kit:clean-code` and look for a simpler design with stronger invariants that rules out that
-class of bug. Hand a good idea on as a high-priority follow-up (a redesign needs its own reviewed
-plan). The follow-up's brief says to start with a subagent's adversarial review of the plan, then
-implement.
+- Project work (see project memory `project-scope`; includes upstream fixes chess needs, whichever
+  repo's rules you follow): a work queue item. If unsure, queue it with a decision wait.
+- Chess work outside the project: an issue on `ntucker/chess`, after searching for a duplicate.
+- Work for another repo that chess doesn't need, or any other write outside this repo and your PR:
+  a queue item holding the draft and waiting on the person's decision.
+
+The queue is `/mnt/project-files/work-queue/work-queue.json`, shared by every session; change it
+only through the `queue` tool. If the tool's description names a bare `work-queue.json`, it would
+use a private file: `ln -sfn` the shared file into each directory you call it from, and tell the
+coordinator (`.agents/projects/setup.md`, step 5).
+
+- Add: a self-contained brief, its source (the review comment's URL, else the PR), waits and
+  priority. Name each item (number and title) in your reply. Once a plan is approved, its author
+  queues one item per unbuilt piece.
+- Take: the coordinator has no `queue` tool and only reads the file. It starts every ready item
+  (`queued`, and each wait cleared: PR merged, item ended, event or decision removed), in the
+  file's `order`, then priority, then age, naming the item in the brief. With none ready, it starts
+  one worker at a time on the oldest open chess issue no item links; that worker queues it.
+- Work: `get` your item. If it is already `running`, stop and tell the coordinator; otherwise mark
+  it `running` with your thread and check that its premise still holds.
+- End: mark it `done` with the PR once that merges, or `dropped` with a reason, closing a stale
+  item's issue as not planned. The PR says `Closes #N` and repeats the item's source, which autoland
+  checks.
+
+When a bug comes from an edge case, ask whether a weak abstraction allows it. If it may, have a
+Fable subagent load `user-kit:clean-code` and look for a simpler design with stronger invariants
+that rules out that class of bug. Queue a good idea as a `high` item; its brief starts with a
+subagent's adversarial review of the plan.
 
 ## Talking to the person
 

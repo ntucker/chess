@@ -3,6 +3,7 @@ import {
   type EndpointInterface,
   useController,
   useDLE,
+  useLoading,
   useSuspense,
 } from '@data-client/react';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -179,16 +180,17 @@ function SiteAnswer<A>({
   const Failure = useCallback(
     ({ error, resetErrorBoundary }: { error: Error; resetErrorBoundary: () => void }) => (
       <LookupFailure
+        site={site}
         error={error}
         retry={() =>
-          void ctrl
+          ctrl
             .fetch(ask, arg)
             .catch(() => {})
             .finally(resetErrorBoundary)
         }
       />
     ),
-    [ctrl, ask, arg],
+    [ctrl, site, ask, arg],
   );
   return (
     <AsyncBoundary fallback={<Waiting site={site} />} errorComponent={Failure}>
@@ -426,11 +428,26 @@ function Waiting({ site }: { readonly site: GameSite }) {
   );
 }
 
-/** Why a site gave nothing, with a press to `retry`. */
-function LookupFailure({ error, retry }: { readonly error: Error; readonly retry: () => void }) {
+/**
+ * Why `site` gave nothing, with a press to `retry`, and a spinner while it
+ * asks again, since a site that doesn't answer takes `siteAnswer`'s whole limit.
+ */
+function LookupFailure({
+  site,
+  error,
+  retry,
+}: {
+  readonly site: GameSite;
+  readonly error: Error;
+  readonly retry: () => Promise<void>;
+}) {
+  const [askAgain, asking] = useLoading(retry);
+  if (asking) return <Waiting site={site} />;
   return (
     <Reason text={error.message}>
-      <IconActions actions={[{ icon: 'refresh', tip: 'Try again', onPress: retry }]} />
+      <IconActions
+        actions={[{ icon: 'refresh', tip: 'Try again', onPress: () => void askAgain() }]}
+      />
     </Reason>
   );
 }
