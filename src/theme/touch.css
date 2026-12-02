@@ -18,14 +18,15 @@
 }
 
 /*
- * A finger's long press on the board, its bars or a chip in them, or on a
- * list row that previews while held (`HELD`), picks nothing up: no text
- * selected, no callout. Holding is how these are used (a held step button
- * repeats, a held piece drags, a held row previews). A mouse still selects.
+ * A finger's long press on the board, its bars or a chip in them, or on any
+ * button, picks nothing up: no text selected, no callout. Holding is how
+ * these are used (a held step button repeats, a held piece drags, a held list
+ * row previews), and a button's words are never there to copy. A mouse still
+ * selects.
  */
 @media (pointer: coarse) {
   [data-narrow='board-column'],
-  [data-held] {
+  [role='button'] {
     -webkit-user-select: none;
     user-select: none;
     -webkit-touch-callout: none;

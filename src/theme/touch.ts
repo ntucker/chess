@@ -12,13 +12,6 @@ const WEB = process.env.EXPO_OS === 'web';
 export const TOUCH_TARGET = 48;
 
 /**
- * Props for a row a finger holds to preview it (a candidate or an
- * opportunity): on a touch screen's page the hold selects no text and opens
- * no callout (touch.css). Off the web, text isn't selectable unless asked.
- */
-export const HELD = WEB ? { dataSet: { held: 'true' } } : {};
-
-/**
  * A control's least width and height, so a finger can hit it: TOUCH_TARGET
  * off the web, and on the web too under a finger (touch.css's media query);
  * none for a mouse. Typed as a number because React Native's types don't

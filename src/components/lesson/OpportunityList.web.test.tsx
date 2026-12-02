@@ -307,8 +307,6 @@ describe('OpportunityList', () => {
     const onPreviewEnd = jest.fn<() => void>();
     render({ onOpen, onPreview, onPreviewEnd }, (host) => {
       const [row] = rowsIn(host);
-      // A finger's long press on it selects no text (touch.css's `[data-held]`).
-      expect(row.dataset.held).toBe('true');
       press(row, 'mousedown');
       act(() => jest.advanceTimersByTime(1000));
       expect(onPreview).toHaveBeenCalledTimes(1);

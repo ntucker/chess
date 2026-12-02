@@ -28,7 +28,6 @@ import type { Density } from '@/theme/Narrow';
 import { fonts } from '@/theme/theme';
 import { toneColors } from '@/theme/drawingTones';
 import { qualityLooks } from '@/theme/moveQuality';
-import { HELD } from '@/theme/touch';
 
 import { MARK_SIZE, MarkLegend, ProgressMark, SPOKEN_MARKS } from './ProgressMark';
 import { LOADING } from './status';
@@ -357,7 +356,6 @@ function Row({
       accessibilityHint={playable ? 'Plays this move' : undefined}
       // Not disabled: the opponent's rows still preview while not playable.
       accessibilityState={{ disabled: !playable }}
-      {...HELD}
       onPress={playable ? () => onPlay(candidate) : point}
       onLongPress={point}
       // On the first move, replacing the preview before mid-slide. A move, not
