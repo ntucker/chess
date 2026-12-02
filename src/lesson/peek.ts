@@ -207,9 +207,12 @@ export const samePointer = (a?: Pointer, b?: Pointer) =>
   (a?.at === 'drag' && b?.at === 'drag' && a.from === b.from && a.to === b.to) ||
   (a?.at === 'setup' && b?.at === 'setup' && sameSetup(a.setup, b.setup));
 
-/** Whether two set-up previews draw the same: one mistake in one position, punished alike. */
-export const sameSetup = (a: SetupPreview, b: SetupPreview) =>
-  a.at === b.at && a.mistake === b.mistake && a.reply === b.reply && a.mates === b.mates;
+/** What a set-up preview draws, as a key: one mistake in one position, punished alike. */
+export const setupKey = ({ at, mistake, reply, mates }: SetupPreview) =>
+  `${at} ${mistake} ${reply ?? ''} ${mates}`;
+
+/** Whether two set-up previews draw the same (`setupKey`). */
+export const sameSetup = (a: SetupPreview, b: SetupPreview) => setupKey(a) === setupKey(b);
 
 const samePointing = (a: Pointing, b: Pointing) =>
   a.key === b.key &&

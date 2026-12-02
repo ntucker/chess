@@ -342,7 +342,17 @@ describe('OpportunityList', () => {
     // The search sharpens: another reply is now the likeliest mistake.
     const sharper = { ...SETUP, mistakes: [{ uci: 'e2f3', share: 0.4, cost: 0.4 }] };
     update({ finder: foundHere(sharper), previewed, onPreview, onPreviewEnd });
-    expect(onPreview).toHaveBeenCalledWith({ ...previewed, mistake: 'e2f3' });
+    expect(onPreview.mock.calls).toEqual([[{ ...previewed, mistake: 'e2f3' }]]);
+    expect(onPreviewEnd).not.toHaveBeenCalled();
+    unmount();
+  });
+
+  it('previews nothing as a finder row not pointed at sharpens', () => {
+    const onPreview = jest.fn<(setup: SetupPreview) => void>();
+    const { update, unmount } = mount({ finder: foundHere(SETUP), onPreview });
+    const sharper = { ...SETUP, mistakes: [{ uci: 'e2f3', share: 0.4, cost: 0.4 }] };
+    update({ finder: foundHere(sharper), onPreview });
+    expect(onPreview).not.toHaveBeenCalled();
     unmount();
   });
 

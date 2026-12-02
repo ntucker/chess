@@ -25,7 +25,7 @@ import { bandRatings, type Lesson, type PositionKey, type Uci } from '@/lesson/l
 import { opportunityMarks } from '@/lesson/marks';
 import { markId } from '@/lesson/mistakes';
 import { guideCues, lessonOpportunities, type Opportunity } from '@/lesson/opportunities';
-import { sameSetup } from '@/lesson/peek';
+import { sameSetup, setupKey } from '@/lesson/peek';
 import type { SetupPreview } from '@/lesson/view';
 import { RATING_BANDS } from '@/lichess/explorer';
 import { bySource, cueOf, type SavedFind } from '@/opportunity/saved';
@@ -517,8 +517,9 @@ type RowActions = Pick<Props, 'previewed' | 'onPlay' | 'onPreview' | 'onPreviewE
  * A row: pressing it plays its line (`ListRow.plays`). A mouse moving on it,
  * a finger holding it or keyboard focus previews its set-up on the board
  * (`ListRow.setup`), until the mouse or focus leaves the list or the finger
- * lifts; a hold plays nothing. A saved find's bookmark, beside it, forgets it; every
- * row keeps the bookmark's room, so the meters line up down the list.
+ * lifts; a hold plays nothing. A set-up that changes while previewed is
+ * previewed anew. A saved find's bookmark, beside it, forgets it; every row
+ * keeps the bookmark's room, so the meters line up down the list.
  */
 function Row({
   row,
@@ -531,28 +532,27 @@ function Row({
 }) {
   const { color } = useTheme().theme.semantic;
   const { san, line, name, reach, share, gain, mark, setup } = row;
-  const { at, mistake: mistakeUci, reply, mates } = setup;
+  const { mates } = setup;
   const pointed = previewed !== undefined && sameSetup(previewed, setup);
   const preview = () => onPreview(setup);
   // A hold's preview lasts until its finger lifts.
   const held = useRef(false);
   // The row's preview goes with it, or a still mouse would leave a stale one
-  // up: the finder sharpens its rows in place as it searches (a row's
-  // likeliest mistake can change), so a pointed row previews its new set-up,
-  // and a row that leaves the list ends its preview.
-  const followed = useRef(false);
-  const leave = useEffectEvent((was: SetupPreview) => {
-    followed.current = previewed !== undefined && sameSetup(previewed, was);
-    if (followed.current) onPreviewEnd();
-  });
+  // up. The finder sharpens its rows in place as it searches (a row's
+  // likeliest mistake can change), so a row pointed at under its old set-up
+  // previews its new one; and a row that leaves the list ends its preview.
+  const before = useRef(setup);
   const follow = useEffectEvent(() => {
-    if (followed.current) preview();
-    followed.current = false;
+    // On mounting, `before` is the row's own set-up, which already shows if pointed.
+    if (before.current !== setup && previewed && sameSetup(previewed, before.current)) preview();
+    before.current = setup;
   });
-  useEffect(() => {
-    follow();
-    return () => leave({ kind: 'setup', at, mistake: mistakeUci, reply, mates });
-  }, [at, mistakeUci, reply, mates]);
+  const drawn = setupKey(setup);
+  useEffect(() => follow(), [drawn]);
+  const gone = useEffectEvent(() => {
+    if (pointed) onPreviewEnd();
+  });
+  useEffect(() => () => gone(), []);
   const mistake = numberedMove(san, line.length);
   // Without a name, the two moves before it tell apart one mistake played after several.
   const caption = name ? mistake : leadIn(line);
@@ -594,8 +594,9 @@ function Row({
           if (held.current) onPreviewEnd();
           held.current = false;
         }}
-        // A move, not an enter, as a candidate row's: a list that changes
-        // under a still mouse previews nothing until the mouse moves.
+        // A move, not an enter, as a candidate row's: a row that comes under
+        // a still mouse previews nothing until the mouse moves (a row already
+        // pointed at keeps previewing as its set-up sharpens).
         onPointerMove={({ nativeEvent }) => {
           if (hovers(nativeEvent.pointerType)) preview();
         }}
