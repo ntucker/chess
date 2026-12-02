@@ -32,7 +32,6 @@ import {
   legalChild,
   type Node,
   punishingLoss,
-  reachOf,
   type Replies,
   type Reply,
   type Request,
@@ -150,12 +149,11 @@ export function findOpportunities({
       if (confirmed) append(finds, reply.next.key, { confirmed, from: node.key });
     }
   }
-  const { opening, moves } = walk;
   // The walk plays from positions up to `maxPlies` past the opening, so a cue can be a move further.
-  const reach = reachOf(opening.key, moves, limits.maxPlies);
-  const cueReach = reachOf(opening.key, moves, limits.maxPlies + 1);
+  const reach = walk.reach();
+  const cueReach = walk.reach(limits.maxPlies + 1);
   const setUps = new Map<PositionKey, PositionKey[]>();
-  for (const { from, to, chosen } of moves) if (!chosen) append(setUps, to, from);
+  for (const { from, to, chosen } of walk.moves) if (!chosen) append(setUps, to, from);
   const sorted = [...finds]
     .map(([cue, ways]): Find => {
       // On the guide if the guide's moves alone lead to one of its mistakes.
@@ -238,7 +236,9 @@ function erringSteps(node: Node, replies: readonly Reply[], context: Context): E
     if (!screened || screened.loss < MISTAKE_LOSS) return [{ reply }];
     const confirmed = confirm({ node, before }, { cue, after }, share, context);
     if (confirmed === 'pending') return [];
-    return [{ reply, ...(confirmed && worthKnowing(confirmed, limits) && { confirmed }) }];
+    // A mistake not worth knowing is no find: the walk goes on past it.
+    if (!confirmed || !worthKnowing(confirmed, limits)) return [{ reply }];
+    return [{ reply, confirmed }];
   });
 }
 

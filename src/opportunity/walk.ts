@@ -205,19 +205,18 @@ export interface Reply {
  * where a position is thin: by its own count, or, without asking the host, by
  * a bound on the games that reach it from the counts along the way
  * (`gamesAt`), since every position after a thin one is thinner still. A
- * thin position is walked again when another way in lifts its bound. It records each move it takes once
- * (`moves`), for `reachOf`.
+ * thin position is walked again when another way in lifts its bound. It
+ * records each move it takes once (`moves`), for `reachOf` (`reach`).
  */
 export class Walk implements Iterable<Node> {
   readonly opening: Node;
-  /** Every move taken, each once. */
-  readonly moves: Move[] = [];
   private readonly frontier: LikeliestFirst<Node>;
   private readonly lastPly: number;
   private readonly visited = new Map<PositionKey, Node>();
   /** A bound on the games reaching each position: the most any move order allows; none at the opening. */
   private readonly bounds = new Map<PositionKey, number>();
-  private readonly moved = new Set<string>();
+  /** Every move taken, each once, by where it goes from and to. */
+  private readonly taken = new Map<string, Move>();
   private readonly thinEnds = new Map<PositionKey, Node>();
 
   constructor(
@@ -257,8 +256,18 @@ export class Walk implements Iterable<Node> {
     return [...this.thinEnds.values()];
   }
 
+  /** Every move taken, each once, in the order taken. */
+  get moves(): readonly Move[] {
+    return [...this.taken.values()];
+  }
+
+  /** `reachOf` over the moves taken, within `plies` of the opening. */
+  reach(plies = this.context.limits.maxPlies) {
+    return reachOf(this.opening.key, this.moves, plies);
+  }
+
   /** Plays the punishing side's `uci` at `node` and walks on from it, `guided` where it is the guide's move (`Move.guided`). */
-  play(node: Node, uci: Uci, guided: boolean): Node {
+  play(node: Node, uci: Uci, guided = false): Node {
     const next = legalChild(node, uci, node.reach);
     this.record({ from: node.key, to: next.key, share: 1, guided, chosen: true });
     this.bound(next.key, this.gamesAt(node.key));
@@ -305,9 +314,7 @@ export class Walk implements Iterable<Node> {
 
   private record(move: Move) {
     const id = `${move.from} ${move.to}`;
-    if (this.moved.has(id)) return;
-    this.moved.add(id);
-    this.moves.push(move);
+    if (!this.taken.has(id)) this.taken.set(id, move);
   }
 
   /** Raises `key`'s bound to `games`; a position walked while thin is walked again once the bound lifts it. */

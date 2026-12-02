@@ -36,7 +36,6 @@ import {
   legalChild,
   type Node,
   punishingLoss,
-  reachOf,
   type Replies,
   type Request,
   requestLog,
@@ -541,9 +540,8 @@ function setupsFrom(
   for (const node of walk) {
     if (cut) break;
     if (node.pos.turn === side) {
-      // Reach is read off the guide (`onGuide` false), so whether a move is `guided` doesn't count.
       for (const { uci, cost } of candidatesAt ? candidatesAt(node) : sketchedCandidates(node)) {
-        const next = walk.play(node, uci, false);
+        const next = walk.play(node, uci);
         const known = entered.get(next.key) ?? { node: next, ways: [] };
         if (!known.ways.some((way) => way.from.key === node.key))
           known.ways.push({ from: node, uci, cost });
@@ -558,7 +556,8 @@ function setupsFrom(
     for (const reply of replies ?? []) walk.follow(node, reply);
   }
 
-  const reach = reachOf(walk.opening.key, walk.moves, limits.maxPlies);
+  // Read off the guide (`onGuide` false), so whether a move is `guided` doesn't count.
+  const reach = walk.reach();
   const setups = [...entered.values()].flatMap(({ node, ways }) => setupAt(node, ways) ?? []);
   setups.sort(rankBy<Setup>(({ line }) => line));
   return { setups, board, requests, cut };

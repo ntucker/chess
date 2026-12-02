@@ -35,12 +35,12 @@ import {
   type Request,
   type Spot,
 } from '@/opportunity/walk';
-import { APP_SEARCH, type UciEngine } from '@/stockfish/engine';
+import { APP_SEARCH } from '@/stockfish/engine';
 
 import { answersFile } from './jsonLines';
 import { nodeMaiaShares } from './maia';
 import { type ExplorerAnswer, lichessExplorer, type LichessExplorer } from './popularity';
-import { nodeStockfish } from './stockfish';
+import { nodeStockfish, type NodeStockfish } from './stockfish';
 
 /** The rating band the finder's limits (`LIMITS`) were tuned at: the report's default, and the band the importer's finds come from. */
 export const FIND_BAND = 1400;
@@ -58,7 +58,7 @@ interface SketchRow extends Pick<Analysis, 'lines' | 'depth'> {
 }
 
 /** The first whole depth of at least `SKETCH_DEPTH` on `watch`'s engine, or the final analysis if the search ends sooner. */
-const sketch = (watch: UciEngine['watch'], line: readonly Uci[]) =>
+const sketch = (watch: NodeStockfish['watch'], line: readonly Uci[]) =>
   new Promise<Analysis>((resolve, reject) => {
     let stop: (() => void) | undefined;
     let done = false;

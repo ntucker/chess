@@ -76,7 +76,7 @@ describe('Walk', () => {
     for (const node of walk) {
       if (node.pos.turn === 'black') {
         const uci = ours.get(node.key);
-        if (uci) walk.play(node, uci, false);
+        if (uci) walk.play(node, uci);
         continue;
       }
       const replies = walk.replies(node);
@@ -100,9 +100,7 @@ describe('Walk', () => {
     const { walk } = walked();
     const ids = walk.moves.map(({ from, to }) => `${from} ${to}`);
     expect(new Set(ids).size).toBe(ids.length);
-    expect(reachOf(walk.opening.key, walk.moves, LIMITS.maxPlies)(NF6, false)).toBeCloseTo(
-      0.9 * 0.5 + 0.1,
-    );
+    expect(walk.reach()(NF6, false)).toBeCloseTo(0.9 * 0.5 + 0.1);
   });
 
   it('ends thin where no other way in lifts the bound, and says where', () => {
