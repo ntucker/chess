@@ -12,7 +12,7 @@ function answer(status: number, body = '') {
   asked = [];
   globalThis.fetch = async (url: RequestInfo | URL, init?: RequestInit) => {
     asked.push({ url: String(url), init });
-    return { ok: status < 400, status, text: async () => body } as Response;
+    return new Response(body, { status });
   };
 }
 /** chess.com as the endpoints ask it: each address answered from `routes`, else 404. */
@@ -24,15 +24,9 @@ function serve(
     asked.push({ url: String(url) });
     const route = routes[String(url)];
     const status = route ? (route.status ?? 200) : 404;
-    return {
-      ok: status < 400,
-      status,
-      json: async () => {
-        if (route?.garbled) throw new SyntaxError('Unexpected token <');
-        return route?.json;
-      },
-      text: async () => route?.text ?? '',
-    } as Response;
+    // A garbled answer is text that isn't JSON.
+    const body = route?.garbled ? '<html>' : (route?.text ?? JSON.stringify(route?.json));
+    return new Response(body, { status });
   };
 }
 const API = 'https://api.chess.com/pub/player/erik/games';
