@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { Controller, NetworkManager } from '@data-client/react';
 import { initialState, prepareStore } from '@data-client/react/redux';
 
@@ -14,6 +14,13 @@ import {
 } from './accounts';
 import { getExplorerCounts } from './explorer';
 import { LichessTokens } from './lichessTokens';
+
+// The explorer's pace (src/lichess/explorer.test.ts tests it) would hold each request up to
+// 2.5 s after the previous test's, so here it lets every request out at once.
+jest.mock('@/lichess/explorer', () => {
+  const actual = jest.requireActual<typeof import('@/lichess/explorer')>('@/lichess/explorer');
+  return { ...actual, pacedExplorer: () => actual.pacedExplorer({ sleep: async () => {} }) };
+});
 
 /** After 1.e4 e5 2.Nf3 Nc6 3.Bc4 Nf6, where White may castle. */
 const CASTLES = lineKeys(['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4', 'g8f6']).at(-1)!;
@@ -166,22 +173,17 @@ describe('lichess account on the device', () => {
         JSON.stringify({ version: 1, lichess: { username: 'learner', token } }),
       );
     signedIn('lip_old');
-    let refuse: (() => void) | undefined;
     answers = [
-      () =>
-        new Promise((resolve) => {
-          refuse = () => resolve({ ok: false, status: 401 } as Response);
-        }),
+      async () => {
+        // The learner signs in again while the request is out.
+        signedIn('lip_new');
+        return { ok: false, status: 401 } as Response;
+      },
+      json({ white: 1, draws: 0, black: 0, moves: [] }),
     ];
     const { controller } = newStore();
-    const asked = controller.fetch(getExplorerCounts, 1400, CASTLES);
-    // Waits for lichess's pace to let the request out.
-    while (!refuse) await new Promise((resolve) => setTimeout(resolve, 20));
-    signedIn('lip_new');
-    answers = [json({ white: 1, draws: 0, black: 0, moves: [] })];
-    refuse();
 
-    expect((await asked).total).toBe(1);
+    expect((await controller.fetch(getExplorerCounts, 1400, CASTLES)).total).toBe(1);
     expect(calls.map((call) => call.init?.headers)).toEqual([
       { Authorization: 'Bearer lip_old' },
       { Authorization: 'Bearer lip_new' },

@@ -10,7 +10,7 @@ import { patricia } from '@/patricia/engine';
 import { fullStockfish, liteStockfish } from '@/stockfish/engine';
 
 import { getAnalysis } from './analysis';
-import { fetchOpponentMove, useWarmOpponent } from './opponent';
+import { fetchOpponentMove, gameOpponent, useWarmOpponent } from './opponent';
 import { newController, waitForSearch } from './testing';
 
 // Maia runs on a worklet runtime, which Jest doesn't have, so it's scripted.
@@ -99,6 +99,16 @@ describe('fetchOpponentMove', () => {
     engine.receive('bestmove c7c5');
     expect(await full).toBe('c7c5');
     engine.detach();
+  });
+});
+
+describe('gameOpponent', () => {
+  it.each([
+    [1500, 'Maia'],
+    ['patricia-expert', 'Patricia'],
+    ['stockfish-full', 'Stockfish'],
+  ] as const)('credits %s’s moves to %s', (opponent, name) => {
+    expect(gameOpponent(newController(), opponent).name).toBe(name);
   });
 });
 

@@ -4,7 +4,13 @@ import { useEffect } from 'react';
 
 import type { Analysis } from '@/evaluation/evaluation';
 import type { GameOpponent } from '@/game/game';
-import { isMaia, isPatricia, type Opponent, PATRICIA_STEPS } from '@/opponent/opponent';
+import {
+  describeOpponent,
+  isMaia,
+  isPatricia,
+  type Opponent,
+  PATRICIA_STEPS,
+} from '@/opponent/opponent';
 import { patricia } from '@/patricia/engine';
 import { fullStockfish } from '@/stockfish/engine';
 
@@ -78,6 +84,7 @@ export const getPatriciaMove = new Endpoint(
 export function gameOpponent(ctrl: Controller, opponent: Opponent): GameOpponent {
   return {
     id: String(opponent),
+    name: describeOpponent(opponent).name,
     reply: (line) => fetchOpponentMove(ctrl, opponent, line),
   };
 }

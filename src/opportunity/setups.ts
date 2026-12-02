@@ -25,11 +25,10 @@ import {
 } from '@/evaluation/evaluation';
 import type { Color } from '@/game/replay';
 import type { PositionKey, SetupEnds, Uci } from '@/lesson/lesson';
-import { LikeliestFirst } from '@/lesson/likeliestFirst';
 import { materialGivenUp } from '@/review/exchange';
 
-import { type Move, rankBy, reachOf } from './finder';
-import { type Limits, LIMITS, MIN_GAMES } from './limits';
+import { rankBy } from './finder';
+import { type Limits, LIMITS } from './limits';
 import { fullAnalysis, obviouslyWon } from './payoff';
 import {
   type Answers,
@@ -41,7 +40,8 @@ import {
   type Request,
   requestLog,
   resultAt,
-  walkTo,
+  thinBy,
+  Walk,
 } from './walk';
 
 /** A likely mistake at a set-up: the erring side's reply, its share of the band's games, and what it gives away. */
@@ -145,19 +145,34 @@ export interface SetupScores {
  * 0.4 at 0.9 with cost 0.02, from a set-up at 0.35 and a board and before at
  * 0.5, pays 0.4 × 0.9 + 0.6 × (0.35 − 0.02) − 0.5 = 0.058.
  */
-export const setupPayoff = (
-  { won, score, cost }: SetupEnds,
-  { setup, before, board }: SetupScores,
-) => won * score + (1 - won) * (setup - cost) - Math.max(board, before);
+export const setupPayoff = ({ won, score, cost }: SetupEnds, scores: SetupScores) =>
+  won * score + (1 - won) * (scores.setup - cost) - setupBaseline(scores);
+
+/** What a set-up's payoff counts from: the higher of the board's and the before position's best-play score. */
+const setupBaseline = ({ board, before }: Pick<SetupScores, 'board' | 'before'>) =>
+  Math.max(board, before);
 
 /**
- * A set-up's trapped share over `base` (the payoff's baseline): its concrete
- * lines' share, counted whole when their mean score clears it. The share
+ * A set-up's trapped share from `scores`: its concrete lines' share, counted
+ * whole when their mean score clears the payoff's baseline (`setupBaseline`). The share
  * holds every line that reaches the game's end too, a draw or a loss among
  * them, so where those mix with wins it can overstate trapped (and
  * understate gain); their product is still the payoff.
  */
-export const setupTrapped = ({ won, score }: SetupEnds, base: number) => (score > base ? won : 0);
+export const setupTrapped = (
+  { won, score }: SetupEnds,
+  scores: Pick<SetupScores, 'board' | 'before'>,
+) => (score > setupBaseline(scores) ? won : 0);
+
+/**
+ * A set-up's payoff and trapped share with its gain (payoff ÷ trapped),
+ * where it traps something and its payoff clears `minPayoff`: the rule the
+ * finder and the lesson's list both keep set-ups by.
+ */
+export const setupWorth = (
+  { payoff, trapped }: { readonly payoff: number; readonly trapped: number },
+  minPayoff: number,
+) => (!trapped || payoff <= minPayoff ? undefined : { payoff, trapped, gain: payoff / trapped });
 
 export interface SetupInput {
   readonly start: string;
@@ -246,9 +261,6 @@ interface Way {
 const SCREEN_LOSS = 0.7 * MISTAKE_LOSS;
 /** An outcome still waiting on answers, kept so a call walks its lines once. */
 const PENDING = 'pending';
-
-/** A position fewer than `MIN_GAMES` can reach (`games`, a bound from the moves before) is thin without asking. */
-const thinBy = (games: number | undefined) => games !== undefined && games < MIN_GAMES;
 
 /**
  * The set-ups from `input`'s position, each measured to the end of its lines:
@@ -528,82 +540,39 @@ function setupsFrom(
         ? ('won' as const)
         : undefined;
 
-  // The walk: most reached first (an estimate: nearest first), the punishing side's candidates and the
-  // erring side's replies over the share floor, to the reach floor and the ply cap.
-  const opening = walkTo(start, line);
-  if (!opening) throw new Error(`The start line isn't legal: ${start} ${line.join(' ')}`);
-  const lastPly = line.length + limits.maxPlies;
-  // An estimate answers nearest first: fewest plies, then most reached (reach is under 1, so it
-  // orders only within a ply). Most reached first, a likely line's deep positions kept the set-ups
-  // one move away waiting (6.Qa4 Bd6's took 40 searches before any set-up showed).
-  const frontier = new LikeliestFirst<Node>((node) =>
+  // The walk: an estimate answers nearest first: fewest plies, then most reached (reach is under 1,
+  // so it orders only within a ply). Most reached first, a likely line's deep positions kept the
+  // set-ups one move away waiting (6.Qa4 Bd6's took 40 searches before any set-up showed).
+  const walk = new Walk(start, line, context, (node) =>
     measure === 'full' ? node.reach : node.reach - node.line.length,
   );
-  frontier.push(opening);
   // Asked for first: every set-up's payoff counts from the board's score, so none shows without it.
-  const boardAnalysis = measure === 'full' ? full(opening) : sketch(opening);
+  const boardAnalysis = measure === 'full' ? full(walk.opening) : sketch(walk.opening);
   const board = boardAnalysis && scoreOf(boardAnalysis);
-  const visited = new Map<PositionKey, Node>();
-  // A bound on the games reaching each position (the most any move order allows); none at the board.
-  const gamesAt = new Map<PositionKey, number>();
-  const isThin = (key: PositionKey) => thinBy(gamesAt.get(key));
-  // A position walked while thin is walked again once another way in shows enough games.
-  const bound = (key: PositionKey, games: number | undefined) => {
-    if (games === undefined) return;
-    const wasThin = isThin(key);
-    gamesAt.set(key, Math.max(gamesAt.get(key) ?? 0, games));
-    const walked = visited.get(key);
-    if (walked && wasThin && !isThin(key)) {
-      visited.delete(key);
-      frontier.push(walked);
-    }
-  };
-  // Reach is read off the guide (`onGuide` false), so no move is `guided`; a position walked
-  // again adds no move twice.
-  const moves: Move[] = [];
-  const moved = new Set<string>();
-  const addMove = (move: Move) => {
-    const id = `${move.from} ${move.to}`;
-    if (moved.has(id)) return;
-    moved.add(id);
-    moves.push(move);
-  };
   // Each set-up candidate: the position, and each move into it with what it gives away.
   const entered = new Map<PositionKey, { node: Node; ways: Way[] }>();
   const mistakesFound = new Map<PositionKey, SetupMistake[] | undefined>();
-  for (let node = frontier.pop(); node && !cut; node = frontier.pop()) {
-    if (visited.has(node.key) || node.line.length > lastPly || resultAt(node)) continue;
-    visited.set(node.key, node);
+  for (const node of walk) {
+    if (cut) break;
     if (node.pos.turn === side) {
-      const moves = candidatesAt ? candidatesAt(node) : sketchedCandidates(node);
-      for (const { uci, cost } of moves) {
-        const next = legalChild(node, uci, node.reach);
-        addMove({ from: node.key, to: next.key, share: 1, guided: false, chosen: true });
-        bound(next.key, gamesAt.get(node.key));
+      for (const { uci, cost } of candidatesAt ? candidatesAt(node) : sketchedCandidates(node)) {
+        const next = walk.play(node, uci, false);
         const known = entered.get(next.key) ?? { node: next, ways: [] };
         if (!known.ways.some((way) => way.from.key === node.key))
           known.ways.push({ from: node, uci, cost });
         entered.set(next.key, known);
-        frontier.push(next);
       }
       continue;
     }
-    if (isThin(node.key)) continue;
+    const replies = walk.replies(node);
+    if (replies === 'thin') continue;
     // A set-up's own searches are asked for as it comes off the frontier, in the frontier's order.
     if (entered.has(node.key)) mistakesAt(node);
-    const replies = answers.replies(node);
-    if (!replies) ask('replies', node);
-    if (!replies || replies.thin) continue;
-    for (const [uci, share] of Object.entries(replies.shares)) {
-      if (share < limits.shareFloor) continue;
-      const next = legalChild(node, uci, node.reach * share);
-      bound(next.key, replies.games && replies.games * share);
-      addMove({ from: node.key, to: next.key, share, guided: false, chosen: false });
-      if (next.reach >= limits.reachFloor) frontier.push(next);
-    }
+    for (const reply of replies ?? []) walk.follow(node, reply);
   }
 
-  const reach = reachOf(opening.key, moves, limits.maxPlies);
+  // Read off the guide (`onGuide` false), so whether a move is `guided` doesn't count.
+  const reach = walk.reachOf();
   const setups = [...entered.values()].flatMap(({ node, ways }) => setupAt(node, ways) ?? []);
   setups.sort(rankBy<Setup>(({ line }) => line));
   return { setups, board, requests, cut };
@@ -614,7 +583,7 @@ function setupsFrom(
    * are missing. The row starts at the most reached way in.
    */
   function setupAt(node: Node, ways: readonly Way[]): Setup | undefined {
-    if (isThin(node.key)) return undefined;
+    if (walk.isThin(node.key)) return undefined;
     const mistakes = mistakesAt(node);
     if (!mistakes?.length) return undefined;
     const way = ways.reduce((most, w) =>
@@ -622,7 +591,7 @@ function setupsFrom(
     );
     if (measure === 'estimate') return estimatedSetup(way, mistakes);
     const [beforeAnalysis, setupAnalysis] = [full(way.from), full(node)];
-    const after = theirs(node, limits.setupMoves, 1, gamesAt.get(node.key));
+    const after = theirs(node, limits.setupMoves, 1, walk.gamesAt(node.key));
     if (!beforeAnalysis || !setupAnalysis || !after || board === undefined) return undefined;
     const ends = endsOf(after.outcome);
     const scores = { setup: scoreOf(setupAnalysis), before: scoreOf(beforeAnalysis), board };
@@ -630,7 +599,7 @@ function setupsFrom(
       before: scores.before,
       entering: Math.max(0, scores.before - scores.setup),
       payoff: setupPayoff(ends, scores),
-      trapped: setupTrapped(ends, Math.max(board, scores.before)),
+      trapped: setupTrapped(ends, scores),
       ends,
       lines: after.turn,
     });
@@ -647,7 +616,7 @@ function setupsFrom(
     if (!beforeAnalysis || board === undefined) return undefined;
     const before = scoreOf(beforeAnalysis);
     const gained = mistakes.reduce((total, { share, cost }) => total + share * cost, 0);
-    const payoff = before - way.cost + gained - Math.max(board, before);
+    const payoff = before - way.cost + gained - setupBaseline({ board, before });
     const trapped = mistakes.reduce((total, { share }) => total + share, 0);
     return setupOf(way, mistakes, { before, payoff, trapped });
   }
@@ -667,15 +636,14 @@ function setupsFrom(
       readonly entering?: number;
     },
   ): Setup | undefined {
-    if (!trapped || payoff <= limits.minPayoff) return undefined;
+    const worth = setupWorth({ payoff, trapped }, limits.minPayoff);
+    if (!worth) return undefined;
     const setUp = reach(way.from.key, false);
     return {
       line: [...way.from.line.slice(line.length), way.uci],
       mistakes,
       reach: setUp,
-      payoff,
-      trapped,
-      gain: payoff / trapped,
+      ...worth,
       score: setUp * payoff,
       before,
       entering,
@@ -698,8 +666,9 @@ function setupsFrom(
    */
   function likelyMistakes(node: Node): SetupMistake[] | undefined {
     const replies = answers.replies(node);
+    if (replies?.thin) return undefined;
     const before = sketch(node);
-    if (!replies || replies.thin || !before) return undefined;
+    if (!replies || !before) return undefined;
     const mover = node.pos.turn;
     const found: SetupMistake[] = [];
     let pending = false;

@@ -142,8 +142,8 @@ export interface LessonPosition<I = Idea> {
   /**
    * The guide's moves here for the side to move (the candidate moves), book
    * moves first, then in study order. Empty when the guide stops here. A move
-   * whose resulting position has no entry in `Lesson.positions` leads beyond
-   * the guide.
+   * whose resulting position has no entry in `Lesson.positions` ends its line
+   * there (the importer writes no entry for a line's last position).
    */
   readonly moves: readonly LessonMove<I>[];
   /** What is worth knowing about this position however it was reached. */
@@ -188,6 +188,22 @@ export interface SetupEnds<T = number> {
 
 /** A set-up's ends as a lesson stores them: one value per entry of `Lesson.popularity.ratingBands` in each field. */
 export type SetupMeasure = SetupEnds<readonly number[]>;
+
+/** `measure`'s ends in the rating band at index `band`. */
+export const bandEnds = ({ won, score, cost }: SetupMeasure, band: number): SetupEnds => ({
+  won: won[band],
+  score: score[band],
+  cost: cost[band],
+});
+
+/** `side`'s best-play score at `position` (`LessonPosition.bestPlay` is White's), where searched. */
+export const bestPlayFor = (
+  position: Pick<LessonPosition, 'bestPlay'> | undefined,
+  side: Color,
+): number | undefined => {
+  const white = position?.bestPlay;
+  return white === undefined || side === 'white' ? white : 1 - white;
+};
 
 export interface LessonMove<I = Idea> {
   readonly uci: Uci;
@@ -250,8 +266,8 @@ export interface Mistake {
    * The moves of the line after this one, each a guide move at its position,
    * stored only where the guide's choice rule (`guideOrder` in ./mistakes.ts)
    * from this move would play another line, or go on past its end; absent,
-   * the line is that rule's. Example: a marked 15...Qe7 with the line
-   * 16.Ng5 Qf6 17.Qh7#, where the guide's most played reply to 16.Ng5 is 16...Qxg5.
+   * the line is that rule's. Example: in White's lesson, a marked 15...Qe7 with
+   * the line 16.Ng5 Qf6 17.Qh7#, where Black's most played reply to 16.Ng5 is 16...Qxg5.
    */
   readonly line?: readonly Uci[];
 }

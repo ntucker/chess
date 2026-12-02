@@ -23,7 +23,10 @@ interface Props {
   /** The ply on the board when it isn't the latest. */
   readonly viewing?: number;
   readonly total: number;
+  /** Who plays on: the opponent thinking, or that didn't answer. */
   readonly opponent: Opponent;
+  /** Who played the latest move, as the headline credits it, though another opponent may play on since. */
+  readonly lastMover: string;
   readonly thinking: boolean;
   readonly error?: Error;
   readonly onRetry: () => void;
@@ -216,16 +219,17 @@ function describeLatest({
   playerColor,
   latest,
   opponent,
+  lastMover,
   thinking,
 }: Omit<Game, 'viewing' | 'total'>) {
   const { result } = latest;
   const { name, style } = describeOpponent(opponent);
-  if (result) return endingHeadline(resultVerdict(result, playerColor), name);
+  if (result) return endingHeadline(resultVerdict(result, playerColor), lastMover);
   if (latest.turn === playerColor)
     return {
       title: 'Your move.',
       detail: latest.move
-        ? `${name} played ${latest.move.san}.`
+        ? `${lastMover} played ${latest.move.san}.`
         : 'Drag a piece, or tap it and then its square.',
     };
   return {
