@@ -4,6 +4,7 @@ import { parsePosition, sanToUci } from '@/game/replay';
 
 import {
   claimsResults,
+  condemnedMoves,
   letterCastling,
   moveInWords,
   namedMoves,
@@ -187,6 +188,26 @@ describe('namedMoves', () => {
       { san: 'Qxd4', side: 'black' },
       { san: 'Nc3', side: 'white' },
     ]);
+  });
+});
+
+describe('condemnedMoves', () => {
+  it('reads ?, ?? and ?!, but not ! or !?', () => {
+    expect(
+      condemnedMoves('5.e3? Nc6 6.Nf3?? Bg4 7.h3?! Bh5 8.g4! Bg6 9.Nh4!?').map(({ san }) => san),
+    ).toEqual(['e3', 'Nf3', 'h3']);
+  });
+
+  it('reads the last move its sentence names before "dubious", keeping its number', () => {
+    const comment =
+      'Worth mentioning that 11. Nxg5 has a high winrate for White but is a dubious move because after Bxg5 Bxg5 Qxg5 Nxd5, Black has Kf8.';
+    expect(condemnedMoves(comment)).toEqual([{ san: 'Nxg5', ply: 21, side: 'white' }]);
+  });
+
+  it('reads no move for "dubious" before its sentence names one', () => {
+    expect(condemnedMoves('Play 5.Nf3. It looks dubious, but after 6.Bd3 White is fine.')).toEqual(
+      [],
+    );
   });
 });
 

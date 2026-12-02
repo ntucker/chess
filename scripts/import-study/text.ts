@@ -7,7 +7,7 @@ import { castlingSide, type Chess } from 'chessops/chess';
 import type { Color, NormalMove } from 'chessops/types';
 import { makeSquare, opposite, parseUci, squareFile } from 'chessops/util';
 
-import { colorName, NAMED_MOVE, WRITTEN_MOVE } from '@/game/replay';
+import { colorName, NAMED_MOVE, sanToUci, WRITTEN_MOVE } from '@/game/replay';
 import { MAX_NOTE_WORDS, type Evaluation, type Uci } from '@/lesson/lesson';
 
 /** A move written in a comment, like `6...Nd7` or `...Nd7`. */
@@ -108,6 +108,43 @@ export function sentenceEnds(text: string): number[] {
     if (!moveNumber && !glyph) ends.push(end);
   }
   return ends;
+}
+
+/** Where the sentence of `text` holding `index` starts: after the last sentence end or line break before it. */
+export function sentenceStart(text: string, index: number): number {
+  const ended = sentenceEnds(text).filter((end) => end <= index);
+  return Math.max(ended.at(-1) ?? 0, text.lastIndexOf('\n', index) + 1);
+}
+
+/**
+ * The moves `text` condemns: written with `?`, `??` or `?!`, or the last move its sentence names
+ * before the word "dubious" (`11. Nxg5 has a high winrate but is a dubious move`). The words alone
+ * don't prove the move errs ("it looks dubious, but it is not"); a line that punishes it does.
+ */
+export function condemnedMoves(text: string): NamedMove[] {
+  const marked = namedMoves(text).filter(({ glyph }) => glyph && /^\?[?!]?$/.test(glyph));
+  const called = [...text.matchAll(/\bdubious\b/gi)].flatMap(({ index }) => {
+    const before = namedMoves(text.slice(0, index));
+    const sentence = before.length - namedMoves(text.slice(0, sentenceStart(text, index))).length;
+    return sentence > 0 ? [before.at(-1)!] : [];
+  });
+  return [...marked, ...called];
+}
+
+/**
+ * The moves of `named` that the side to move in `pos` plays next by their number, in UCI, each
+ * once with the first of `named` that names it. A bare move counts only when a numbered move
+ * before it places it (`3.Nf3 e6?`), since a comment also names moves deeper in its lines.
+ */
+export function nextMoves(named: readonly NamedMove[], pos: Chess): Map<Uci, NamedMove> {
+  const next = nextPly(pos);
+  const found = new Map<Uci, NamedMove>();
+  for (const move of named) {
+    if (move.ply !== next || move.side !== pos.turn) continue;
+    const uci = sanToUci(pos, move.san);
+    if (uci && !found.has(uci)) found.set(uci, move);
+  }
+  return found;
 }
 
 /**

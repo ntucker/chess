@@ -11,7 +11,9 @@ import { lineCue, payoffAt, payoffReplies } from './cue';
 
 // Black's Berlin: after 4.d3 Ne7, White's 5.Nxe5? is marked, and the line
 // punishes it with 5...c6 6.Bc4 Qa5+, forking king and knight. The guide
-// books no move at the cue: 5...c6 is the line's reply, off the book.
+// books no move at the cue: 5...c6 is the line's reply, off the book. 6.Bc4?
+// is marked too, so from move 11 the board is at that cue; 5.Nxe5's is read
+// at its reply (ply 10), where the game's later moves still count.
 const BERLIN = readShippedLesson('berlin');
 const SETUP = ['e4', 'e5', 'Nf3', 'Nc6', 'Bb5', 'Nf6', 'd3', 'Ne7'];
 const LINE = [...SETUP, 'Nxe5', 'c6', 'Bc4', 'Qa5+'];
@@ -36,7 +38,7 @@ describe('lineCue', () => {
   });
 
   it('counts the moves the game plays along its line', () => {
-    expect(cueAt(moves(12)).followed).toBe(4);
+    expect(cueAt(moves(12), 10).followed).toBe(4);
     const offLine = [...moves(9), played(cueAt(moves(9)).key, 'a6')];
     expect(cueAt(offLine).followed).toBe(1);
   });
@@ -71,7 +73,7 @@ describe('lineCue', () => {
 });
 
 describe('payoffAt', () => {
-  const cue = cueAt(moves(12));
+  const cue = cueAt(moves(12), 10);
 
   it('is ahead at the cue, played through the line, done at its end', () => {
     expect(payoffAt(cue, 9)).toBe('ahead');

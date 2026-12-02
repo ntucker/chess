@@ -18,10 +18,11 @@
  * never call a model.
  */
 import type { Chess } from 'chessops/chess';
+import type { Color } from 'chessops/types';
 import { makeSan } from 'chessops/san';
 import { parseUci } from 'chessops/util';
 
-import { parsePosition, positionKey, sanToUci } from '@/game/replay';
+import { parsePosition, positionKey } from '@/game/replay';
 import { notationProblem, pointsToStudy } from '@/lesson/check';
 import { noteShows, type AiModel, type NoteShows } from '@/lesson/lesson';
 
@@ -29,7 +30,7 @@ import type { ChapterNotes, MoveNote, PositionNote } from '../extract';
 import type { StudyNote } from '../mistakes';
 import { topReasons } from '../report';
 import { trapPosition } from '../study';
-import { claimsResults, mentionsWinRate, namedMoves, nextPly } from '../text';
+import { claimsResults, mentionsWinRate, namedMoves, nextMoves } from '../text';
 import type { Answer, AnswerIdea } from './answer';
 import { MODELS, type Ask } from './claude';
 import { noteComment, type Comment } from './comments';
@@ -80,6 +81,7 @@ interface Job {
   readonly comment: Comment | undefined;
   /** Where the comment's trap starts (`Comment.trapStart`): its trap notes go there. */
   readonly trap?: Chess;
+  readonly learner: Color;
 }
 
 /** `extracted` with every commented move's notes rewritten by the model. */
@@ -91,7 +93,7 @@ export async function convertChapters(
     chapter.moveNotes.map((moveNote): Job => {
       const comment = noteComment(moveNote, chapter);
       const trap = comment?.trapStart && trapPosition(moveNote.source);
-      return { moveNote, comment, ...(trap && { trap }) };
+      return { moveNote, comment, learner: chapter.learner, ...(trap && { trap }) };
     }),
   );
   const comments = new Map<string, Comment>();
@@ -127,7 +129,7 @@ async function convertComments(
     addendum?: string,
   ) => {
     const answers = await ask(model, items, addendum);
-    for (const { moveNote, comment, trap } of jobs) {
+    for (const { moveNote, comment, trap, learner } of jobs) {
       const answer = comment && answers.get(comment.id);
       if (!answer) continue;
       const { move } = moveNote;
@@ -137,6 +139,7 @@ async function convertComments(
         model,
         { before: move.before, after: move.after, ...(trap && { trap }) },
         moveNote.note.ideas ?? [],
+        learner,
       );
       if (notesOf(result).length === 0) continue;
       const previous = converted.get(comment.id);
@@ -219,24 +222,19 @@ async function convertComments(
 
 /**
  * The moves `comment` marks as mistakes (`3.e3?`, not `?!`) that the side to
- * move can play after its move, in UCI and in SAN as the model reads moves:
- * what a note warning against one should show is how it is punished. A
- * mistake must be the next move by its number, since a comment also warns
- * about moves deeper in its lines (`5.Bd2?` after 3...e6). A bare move counts
- * only when a numbered move before it places it (`3.Nf3 e6?`).
+ * move can play after its move (`nextMoves`), in UCI and in SAN as the model
+ * reads moves: what a note warning against one should show is how it is
+ * punished. A mistake must be the next move by its number, since a comment
+ * also warns about moves deeper in its lines (`5.Bd2?` after 3...e6).
  */
 function commentMistakes(comment: Comment): { uci: string; san: string }[] {
   const marked = namedMoves(comment.comment).filter(({ glyph }) => glyph === '?' || glyph === '??');
   if (marked.length === 0) return [];
   const pos = parsePosition(comment.fenAfter)!;
-  const next = nextPly(pos);
-  const found = new Map<string, string>();
-  for (const { san, ply, side } of marked) {
-    if (ply !== next || side !== pos.turn) continue;
-    const uci = sanToUci(pos, san);
-    if (uci && !found.has(uci)) found.set(uci, makeSan(pos, parseUci(uci)!));
-  }
-  return [...found].map(([uci, san]) => ({ uci, san }));
+  return [...nextMoves(marked, pos).keys()].map((uci) => ({
+    uci,
+    san: makeSan(pos, parseUci(uci)!),
+  }));
 }
 
 /** The trap and line ideas in `result`, by their first move. */

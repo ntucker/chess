@@ -4,6 +4,8 @@
  * refuses dropped, so the comment's idea stays in the note's text.
  */
 import type { Chess } from 'chessops/chess';
+import type { Color } from 'chessops/types';
+import { opposite } from 'chessops/util';
 import { isDeepStrictEqual } from 'node:util';
 
 import { sanToUci, withTurn } from '@/game/replay';
@@ -11,7 +13,7 @@ import { MAX_NOTE_WORDS, type AiModel, type StructureFeature, type Uci } from '@
 
 import { checkStudyIdea, type StudyIdea, type StudyNote } from '../mistakes';
 import { played } from '../study';
-import { shorten } from '../text';
+import { condemnedMoves, direction, nextMoves, shorten } from '../text';
 import type { Answer, AnswerFeature, AnswerIdea, NoteAbout } from './answer';
 import type { Comment } from './comments';
 
@@ -42,7 +44,8 @@ export const notesOf = (result: Converted): readonly StudyNote[] => [
  * the importer's ideas on the move's note: they join the model's first note on
  * the move. Ideas repeating anything in
  * `comment.extracted` (those, plus the importer's notes on other positions)
- * are dropped.
+ * are dropped. A line from a move of `learner`'s opponent that the comment
+ * condemns becomes a trap (`punishing`).
  */
 export function convertedNotes(
   comment: Comment,
@@ -50,6 +53,7 @@ export function convertedNotes(
   model: AiModel,
   positions: { readonly before: Chess; readonly after: Chess; readonly trap?: Chess },
   own: readonly StudyIdea[],
+  learner: Color,
 ): Converted {
   const rejected: { idea: AnswerIdea; why: string }[] = [];
   const extractedEvaluation = comment.extracted.some((idea) => idea.type === 'evaluation');
@@ -61,16 +65,20 @@ export function convertedNotes(
     if (text !== labelless(written) && text.endsWith('…')) cut.push(text);
     return text;
   };
-  const notesAbout = (about: NoteAbout, pos: Chess) =>
-    answer.notes
+  const notesAbout = (about: NoteAbout, pos: Chess) => {
+    // Only the opponent's: the learner's condemned move is often booked, and a mark there goes with its note.
+    const condemned =
+      pos.turn === learner ? new Map() : nextMoves(condemnedMoves(comment.comment), pos);
+    return answer.notes
       .filter((note) => note.about === about)
       .map((note): StudyNote => {
         const ideas = note.ideas.flatMap((raw) => {
-          const result = lessonIdea(raw, pos, extractedEvaluation);
-          if (typeof result === 'string') {
-            rejected.push({ idea: raw, why: result });
+          const checked = lessonIdea(raw, pos, extractedEvaluation);
+          if (typeof checked === 'string') {
+            rejected.push({ idea: raw, why: checked });
             return [];
           }
+          const result = punishing(checked, condemned, pos.turn);
           if (comment.extracted.some((idea) => isDeepStrictEqual(idea, result))) return [];
           kept++;
           return [result];
@@ -78,6 +86,7 @@ export function convertedNotes(
         return lessonNote(shown(note.text), comment.comment, ideas, model);
       })
       .filter((note) => note.text);
+  };
   const before = notesAbout('before', positions.before);
   // A trap note without the comment's trap start has no position to be said in.
   const trap = positions.trap ? notesAbout('trap', positions.trap) : [];
@@ -97,6 +106,23 @@ export function convertedNotes(
           ...rest,
         ];
   return { move, before, trap, kept, rejected, cut };
+}
+
+/**
+ * `idea` as a trap when it is a line from a move the comment condemns (`condemned`, played by
+ * `erring`) to a verdict for the other side, so the move gets its mark however the model drew it:
+ * "11. Nxg5 is a dubious move because after Bxg5 Bxg5 Qxg5 Nxd5, Black has Kf8", drawn as that
+ * line ending ⩱, marks 11.Nxg5. A line the comment's words condemn but that ends well for
+ * `erring` ("looks dubious, but it is not") stays a line.
+ */
+function punishing(
+  idea: StudyIdea,
+  condemned: ReadonlyMap<Uci, unknown>,
+  erring: Color,
+): StudyIdea {
+  if (idea.type !== 'line' || !condemned.has(idea.moves[0])) return idea;
+  if (direction(idea.verdict) !== opposite(erring)) return idea;
+  return { type: 'trap', moves: idea.moves, verdict: idea.verdict };
 }
 
 /** The note's text without a label the card already shows, cut to the word limit. */

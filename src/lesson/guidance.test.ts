@@ -811,10 +811,14 @@ describe('guidance', () => {
 });
 
 // Black's Berlin: White's 5.Nxe5? is marked, punished by 5...c6 6.Bc4 Qa5+,
-// and the guide's note on it names the trap.
+// and the guide's note on it names the trap. 6.Bc4? is marked too, punished by
+// 6...Qa5+ 7.Nc3 Qxe5.
 describe('a cue', () => {
   const BERLIN = readShippedLesson('berlin');
-  const LINE = ['e4', 'e5', 'Nf3', 'Nc6', 'Bb5', 'Nf6', 'd3', 'Ne7', 'Nxe5', 'c6', 'Bc4', 'Qa5+'];
+  const LINE = [
+    ...['e4', 'e5', 'Nf3', 'Nc6', 'Bb5', 'Nf6', 'd3', 'Ne7', 'Nxe5', 'c6', 'Bc4', 'Qa5+'],
+    ...['Nc3', 'Qxe5'],
+  ];
   const at = (sans: readonly string[], mode: LessonMode, ply = sans.length) => {
     const view = lessonView({ lesson: BERLIN, line: uciLine(...sans), ply, opponent: 1500 });
     return guidance({ view, mode, switches: ALL_ON, picking: false });
@@ -832,7 +836,10 @@ describe('a cue', () => {
 
     it('follows the line through the payoff, and keeps its end as news', () => {
       expect(at(upTo(10), 'explore').acts).toMatchObject({ replied: true, payoff: 'playing' });
-      expect(at(upTo(12), 'explore').acts).toMatchObject({ replied: true, payoff: 'done' });
+      // 6.Bc4 is a cue of its own, whose payoff runs to 7...Qxe5.
+      expect(at(upTo(11), 'explore').acts).toMatchObject({ replied: false, payoff: 'ahead' });
+      expect(at(upTo(12), 'explore').acts).toMatchObject({ replied: true, payoff: 'playing' });
+      expect(at(upTo(14), 'explore').acts).toMatchObject({ replied: true, payoff: 'done' });
       // The mistake's trap shows its note in the acts, not on its own card.
       expect(at(upTo(10), 'explore').trapIn).toBe('cue');
     });

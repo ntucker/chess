@@ -1,7 +1,8 @@
 import { describe, expect, it } from '@jest/globals';
+import type { Color } from 'chessops/types';
 
 import { positionKey } from '@/game/replay';
-import type { AiModel } from '@/lesson/lesson';
+import type { AiModel, Evaluation } from '@/lesson/lesson';
 
 import { extractChapter } from '../extract';
 import { STUDY_PGN } from '../fixture';
@@ -449,6 +450,60 @@ describe('convertChapters', () => {
       const { report } = await convertChapters(mistake, ask);
       expect(asked).toEqual([[MODELS.convert, ['h5']]]);
       expect(report.punished).toBe(0);
+    });
+  });
+
+  describe('a line from a move the comment condemns', () => {
+    const lineIdea = (verdict: Evaluation) => ({
+      type: 'line' as const,
+      moves: ['e3', 'e5', 'Bxe5', 'f6'],
+      verdict,
+    });
+    /** The ideas on h5's note in `learner`'s lesson when `text` comments it and the model draws `idea`. */
+    const ideasFor = async (
+      text: string,
+      idea: ReturnType<typeof lineIdea>,
+      learner: Color = 'black',
+    ) => {
+      const [chapter] = parseStudy(
+        `[Event "h5"]\n\n1. d4 d5 2. Bf4 h5 { ${text} } *\n`,
+        () => true,
+      );
+      const { ask } = fakeAsk({
+        [MODELS.convert]: { h5: [{ about: 'move', text: 'Careful with e3.', ideas: [idea] }] },
+      });
+      const {
+        extracted: [converted],
+      } = await convertChapters([extractChapter(chapter, learner)], ask);
+      return notesOn(converted, 'h5')[0].ideas;
+    };
+    const uci = ['e2e3', 'e7e5', 'f4e5', 'f7f6'];
+
+    it('is a trap when the line ends for the punishing side, so the move gets its mark', async () => {
+      for (const text of [
+        '3. e3 is a dubious move because after e5 Bxe5 f6 the bishop is trapped.',
+        '3.e3?! e5 4.Bxe5 f6 traps the bishop.',
+      ])
+        expect(await ideasFor(text, lineIdea('blackSlightly'))).toEqual([
+          { type: 'trap', moves: uci, verdict: 'blackSlightly' },
+        ]);
+    });
+
+    it('stays a line when it ends well for the side that played the move, or the comment condemns another', async () => {
+      for (const [text, verdict] of [
+        ['3. e3 looks dubious, but after e5 Bxe5 f6 White is fine.', 'whiteSlightly'],
+        ['3. e3 is natural; 3. Nf3 is dubious.', 'blackSlightly'],
+        ['This is dubious: 3. e3 e5 4. Bxe5 f6.', 'blackSlightly'],
+      ] as const)
+        expect(await ideasFor(text, lineIdea(verdict))).toEqual([
+          { type: 'line', moves: uci, verdict },
+        ]);
+    });
+
+    it("stays a line from the learner's own move, which the lesson may book", async () => {
+      expect(await ideasFor('3.e3?! e5 4.Bxe5 f6.', lineIdea('blackSlightly'), 'white')).toEqual([
+        { type: 'line', moves: uci, verdict: 'blackSlightly' },
+      ]);
     });
   });
 
