@@ -321,9 +321,16 @@ describe('lessonDrawings', () => {
     ]);
     // A set-up previewed at the landing draws only its own mistake and punishment.
     const setup = { kind: 'setup', at: view.key, mistake: 'd1g4', mates: false } as const;
-    expect(lessonDrawings({ ...shown, preview: setup }, view.key, 'black')).not.toContainEqual(
-      expect.objectContaining({ kind: 'ghost' }),
-    );
+    const previewing = lessonDrawings({ ...shown, preview: setup }, view.key, 'black');
+    expect(previewing).toContainEqual({
+      kind: 'arrow',
+      from: 'd1',
+      to: 'g4',
+      tone: 'danger',
+      step: 1,
+    });
+    expect(previewing).not.toContainEqual(expect.objectContaining({ kind: 'ghost' }));
+    expect(previewing).not.toContainEqual(expect.objectContaining({ from: 'c6', to: 'e5' }));
     const later = explore([...landed, 'Bxd1']);
     expect(later.shown.trap).toBeDefined();
     expect(lessonDrawings(later.shown, later.view.key, 'black')).not.toContainEqual(
