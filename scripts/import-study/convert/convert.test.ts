@@ -478,6 +478,9 @@ describe('convertChapters', () => {
       for (const text of [
         '3. e3 is a dubious move because after e5 Bxe5 f6 the bishop is trapped.',
         '3.e3?! e5 4.Bxe5 f6 traps the bishop.',
+        // The study's number is off by one; the line from e3 places it.
+        '4. e3 is a dubious move because after e5 Bxe5 f6 the bishop is trapped.',
+        'Here the dubious 3.e3 runs into e5 4.Bxe5 f6.',
       ])
         expect(await ideasFor(text, 'blackSlightly')).toEqual([
           { type: 'trap', moves: uci, verdict: 'blackSlightly' },

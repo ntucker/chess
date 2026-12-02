@@ -21,6 +21,8 @@ const moves = (count: number) => uciLine(...LINE).slice(0, count);
 const view = (line: readonly Uci[], ply = line.length) =>
   lessonView({ lesson: BERLIN, line, ply, opponent: 1500 });
 const cueAt = (line: readonly Uci[], ply = line.length) => view(line, ply).cue!;
+/** 5...c6, the reply to 5.Nxe5: from the next ply the board is at 6.Bc4's own cue. */
+const REPLY_PLY = 10;
 
 /** `san` played at `key`, in UCI; it throws where the move is illegal. */
 function played(key: string, san: string): Uci {
@@ -38,7 +40,7 @@ describe('lineCue', () => {
   });
 
   it('counts the moves the game plays along its line', () => {
-    expect(cueAt(moves(12), 10).followed).toBe(4);
+    expect(cueAt(moves(12), REPLY_PLY).followed).toBe(4);
     const offLine = [...moves(9), played(cueAt(moves(9)).key, 'a6')];
     expect(cueAt(offLine).followed).toBe(1);
   });
@@ -73,7 +75,7 @@ describe('lineCue', () => {
 });
 
 describe('payoffAt', () => {
-  const cue = cueAt(moves(12), 10);
+  const cue = cueAt(moves(12), REPLY_PLY);
 
   it('is ahead at the cue, played through the line, done at its end', () => {
     expect(payoffAt(cue, 9)).toBe('ahead');

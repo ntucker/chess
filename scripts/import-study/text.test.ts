@@ -204,6 +204,12 @@ describe('condemnedMoves', () => {
     expect(condemnedMoves(comment)).toEqual([{ san: 'Nxg5', ply: 21, side: 'white' }]);
   });
 
+  it('reads the move right after "dubious" before any the sentence named', () => {
+    expect(condemnedMoves('After 4...Nf6 the dubious 5.Nxe5 wins a pawn.')).toEqual([
+      { san: 'Nxe5', ply: 9, side: 'white' },
+    ]);
+  });
+
   it('reads no move for "dubious" before its sentence names one', () => {
     expect(condemnedMoves('Play 5.Nf3. It looks dubious, but after 6.Bd3 White is fine.')).toEqual(
       [],

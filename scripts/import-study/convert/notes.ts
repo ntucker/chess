@@ -13,7 +13,7 @@ import { MAX_NOTE_WORDS, type AiModel, type StructureFeature, type Uci } from '@
 
 import { checkStudyIdea, type StudyIdea, type StudyNote } from '../mistakes';
 import { played } from '../study';
-import { condemnedMoves, direction, nextMoves, shorten } from '../text';
+import { condemnedMoves, direction, nextMoves, NUMBER_SLACK, shorten } from '../text';
 import type { Answer, AnswerFeature, AnswerIdea, NoteAbout } from './answer';
 import type { Comment } from './comments';
 
@@ -45,7 +45,7 @@ export const notesOf = (result: Converted): readonly StudyNote[] => [
  * the move. Ideas repeating anything in
  * `comment.extracted` (those, plus the importer's notes on other positions)
  * are dropped. A line from a move of `learner`'s opponent that the comment
- * condemns becomes a trap (`punishing`).
+ * condemns becomes a trap (`lineAsTrap`).
  */
 export function convertedNotes(
   comment: Comment,
@@ -68,8 +68,9 @@ export function convertedNotes(
   const condemnedNamed = condemnedMoves(comment.comment);
   const notesAbout = (about: NoteAbout, pos: Chess) => {
     // Only the opponent's: the learner's condemned move is often booked, and a mark there goes
-    // with its note.
-    const condemned = pos.turn === learner ? new Set<Uci>() : nextMoves(condemnedNamed, pos);
+    // with its note. A study's numbers are often off, and the line starting with the move is proof.
+    const condemned =
+      pos.turn === learner ? new Set<Uci>() : nextMoves(condemnedNamed, pos, NUMBER_SLACK);
     return answer.notes
       .filter((note) => note.about === about)
       .map((note): StudyNote => {
@@ -79,7 +80,7 @@ export function convertedNotes(
             rejected.push({ idea: raw, why: checked });
             return [];
           }
-          const result = punishing(checked, condemned, pos.turn);
+          const result = lineAsTrap(checked, condemned, pos.turn);
           if (comment.extracted.some((idea) => isDeepStrictEqual(idea, result))) return [];
           kept++;
           return [result];
@@ -116,7 +117,7 @@ export function convertedNotes(
  * line ending ⩱, marks 11.Nxg5. A line the comment's words condemn but that ends well for
  * `erring` ("looks dubious, but it is not") stays a line.
  */
-function punishing(idea: StudyIdea, condemned: ReadonlySet<Uci>, erring: Color): StudyIdea {
+function lineAsTrap(idea: StudyIdea, condemned: ReadonlySet<Uci>, erring: Color): StudyIdea {
   if (idea.type !== 'line' || !condemned.has(idea.moves[0])) return idea;
   if (direction(idea.verdict) !== opposite(erring)) return idea;
   return { type: 'trap', moves: idea.moves, verdict: idea.verdict };

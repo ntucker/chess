@@ -222,10 +222,9 @@ async function convertComments(
 
 /**
  * The moves `comment` marks as mistakes (`3.e3?`, not `?!`) that the side to
- * move can play after its move (`nextMoves`), in UCI and in SAN as the model
- * reads moves: what a note warning against one should show is how it is
- * punished. A mistake must be the next move by its number, since a comment
- * also warns about moves deeper in its lines (`5.Bd2?` after 3...e6).
+ * move plays next (`nextMoves`, by its exact number), in UCI and in SAN as the
+ * model reads moves: what a note warning against one should show is how it is
+ * punished.
  */
 function commentMistakes(comment: Comment): { uci: string; san: string }[] {
   const marked = namedMoves(comment.comment).filter(({ glyph }) => glyph === '?' || glyph === '??');
