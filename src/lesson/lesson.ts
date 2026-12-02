@@ -266,8 +266,8 @@ export interface Mistake {
    * The moves of the line after this one, each a guide move at its position,
    * stored only where the guide's choice rule (`guideOrder` in ./mistakes.ts)
    * from this move would play another line, or go on past its end; absent,
-   * the line is that rule's. Example: a marked 15...Qe7 with the line
-   * 16.Ng5 Qf6 17.Qh7#, where the guide's most played reply to 16.Ng5 is 16...Qxg5.
+   * the line is that rule's. Example: in White's lesson, a marked 15...Qe7 with
+   * the line 16.Ng5 Qf6 17.Qh7#, where Black's most played reply to 16.Ng5 is 16...Qxg5.
    */
   readonly line?: readonly Uci[];
 }
