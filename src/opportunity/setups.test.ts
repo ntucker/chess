@@ -1,28 +1,66 @@
 import { describe, expect, it } from '@jest/globals';
 
+import type { Analysis } from '@/evaluation/evaluation';
+import type { SetupEnds } from '@/lesson/lesson';
+
 import { at, search, START } from './opportunity.fixture';
 import {
   estimateSetups,
   findSetups,
   measureSetup,
+  type OurTurn,
   setupPayoff,
   type SetupResult,
   setupTrapped,
+  type TheirTurn,
 } from './setups';
-import { known, OPENING } from './setups.fixture';
+import { BE2, deeper, known, OPENING } from './setups.fixture';
 import { type Answers, type Request, type Spot } from './walk';
+
+/** The ends `lines` sum to, as `SetupEnds`: each line's chance is the product of the replies' weights on it. */
+function endsOfLines(lines: TheirTurn): SetupEnds {
+  let won = 0;
+  let concrete = 0;
+  let open = 0;
+  let cost = 0;
+  const walk = (turn: TheirTurn | OurTurn, chance: number, spent: number): void => {
+    if ('end' in turn) {
+      if (turn.end.kind === 'open') {
+        open += chance;
+        cost += chance * spent;
+      } else {
+        won += chance;
+        concrete += chance * turn.end.score;
+      }
+    } else if ('replies' in turn) {
+      for (const { weight, then } of turn.replies) walk(then, chance * weight, spent);
+    } else walk(turn.then, chance, spent + turn.cost);
+  };
+  walk(lines, 1, 0);
+  return { won, score: won ? concrete / won : 0, cost: open ? cost / open : 0 };
+}
 
 const run = (answers: Answers) =>
   findSetups({ start: START, line: at(OPENING).line, side: 'black', answers });
 
-/** `walk` called again, answering what it asks for from `from`, until it asks for nothing (or 50 rounds). */
-function settle(walk: (answers: Answers) => SetupResult, from: Answers = known): SetupResult {
+/**
+ * `walk` called again, answering what it asks for from `from`, until it asks
+ * for nothing (or 50 rounds); a full search asked for comes from `fulls` where
+ * it has one, as a host's deeper search replaces its sketch.
+ */
+function settle(
+  walk: (answers: Answers) => SetupResult,
+  from: Answers = known,
+  fulls = new Map<string, Analysis>(),
+): SetupResult {
   const asked = new Set<string>();
   const has = (kind: Request['kind'], { key }: Spot) => asked.has(`${kind} ${key}`);
   const answers: Answers = {
     replies: (spot) => (has('replies', spot) ? from.replies(spot) : undefined),
-    analysis: (spot) =>
-      has('full', spot) || has('sketch', spot) ? from.analysis(spot) : undefined,
+    analysis: (spot) => {
+      if (has('full', spot) && fulls.has(spot.key)) return fulls.get(spot.key);
+      return has('full', spot) || has('sketch', spot) ? from.analysis(spot) : undefined;
+    },
   };
   let result = walk(answers);
   for (let round = 0; result.requests.length && round < 50; round++) {
@@ -74,6 +112,95 @@ describe('findSetups', () => {
   });
 });
 
+describe('the lines a set-up keeps', () => {
+  const uci = (sans: string) => at(sans).line.at(-1)!;
+  const SETUP = `${OPENING} d3 Bc5`;
+
+  it('keeps each reply walked from the set-up, with its share, its mistake and its end', () => {
+    expect(run(known).setups[0].lines).toEqual({
+      replies: [
+        { uci: uci(BE2), share: 0.7, weight: 0.7, then: { end: { kind: 'open' } } },
+        {
+          uci: uci(`${SETUP} Bg5`),
+          share: 0.3,
+          weight: 0.3,
+          cost: 0.55,
+          then: { end: { kind: 'mate', score: 1 }, uci: uci(`${SETUP} Bg5 Nxe4`) },
+        },
+      ],
+    });
+  });
+
+  it('keeps every mistake on a line, past the set-up too, with the move that answers each', () => {
+    const [setup] = run(deeper).setups;
+    expect(setup.lines).toMatchObject({
+      replies: [
+        {
+          uci: uci(BE2),
+          then: {
+            uci: uci(`${BE2} h5`),
+            cost: 0,
+            then: {
+              replies: [
+                { uci: uci(`${BE2} h5 c3`), share: 0.6, then: { end: { kind: 'open' } } },
+                {
+                  uci: uci(`${BE2} h5 O-O`),
+                  share: 0.4,
+                  cost: 0.55,
+                  then: { end: { kind: 'mate' }, uci: uci(`${BE2} h5 O-O Ng4`) },
+                },
+              ],
+            },
+          },
+        },
+        { uci: uci(`${SETUP} Bg5`), cost: 0.55 },
+      ],
+    });
+    expect(setup.lines).not.toHaveProperty('replies.0.then.then.replies.0.cost');
+  });
+
+  it("plays the move whose lines score best, not the one our side's guide or Stockfish lists first", () => {
+    // Stockfish and the guide both put 6...a6 first, but only 6...h5 sets the second trap.
+    const guided: Answers = {
+      ...deeper,
+      analysis: (spot) =>
+        spot.key === at(BE2).key
+          ? search(BE2, [
+              ['a6', 0.55],
+              ['h5', 0.55],
+            ])
+          : deeper.analysis(spot),
+      guideMoves: (spot) =>
+        spot.key === at(BE2).key ? [uci(`${BE2} a6`), uci(`${BE2} h5`)] : undefined,
+    };
+    expect(run(guided).setups[0].lines).toHaveProperty('replies.0.then.uci', uci(`${BE2} h5`));
+  });
+
+  it('reads the full search where a mistake was confirmed, over the sketch', () => {
+    // Confirming 7.O-O searches the position after it in full, and that search mates with 7...Qd4.
+    const castled = `${BE2} h5 O-O`;
+    const sketched: Answers = {
+      ...deeper,
+      analysis: (spot) =>
+        spot.key === at(castled).key ? search(castled, [['Ng4', '#-4']]) : deeper.analysis(spot),
+    };
+    const fulls = new Map([[at(castled).key, search(castled, [['Qd4', '#-3']], true)]]);
+    const { lines } = settle(run, sketched, fulls).setups[0];
+    expect(lines).toHaveProperty('replies.0.then.then.replies.1.then.uci', uci(`${castled} Qd4`));
+  });
+
+  it("sums to the set-up's ends", () => {
+    for (const answers of [known, deeper]) {
+      const { ends, lines } = run(answers).setups[0];
+      expect(lines && endsOfLines(lines)).toEqual(ends);
+    }
+  });
+
+  it('asks for what it lacks and settles on the same lines', () => {
+    expect(settle(run, deeper).setups).toEqual(run(deeper).setups);
+  });
+});
+
 describe('measureSetup', () => {
   const measure = (sans: string) =>
     measureSetup({ start: START, line: at(sans).line, side: 'black', answers: known });
@@ -82,6 +209,7 @@ describe('measureSetup', () => {
     const { setup, requests } = measure(`${OPENING} d3 Bc5`);
     expect(requests).toEqual([]);
     expect(setup?.ends).toEqual({ won: 0.3, score: 1, cost: 0 });
+    expect(setup?.lines).toEqual(run(known).setups[0].lines);
     expect(setup?.reach).toBe(1);
     expect(setup?.payoff).toBeCloseTo(0.3 + 0.7 * 0.45 - 0.45);
   });
