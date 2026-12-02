@@ -386,7 +386,7 @@ function sourceChip(source: ReplySource) {
 const listTip = (players: string | undefined) =>
   `The traps the guide sets for the opponent that the board can still reach${
     players ? `, against ${players}` : ''
-  }, best first by set up \u00d7 trapped \u00d7 gain \u00f7 1,000, about the wins knowing each adds per 1,000 games (a draw counts half). Those not measured yet come last, by how often your games set them up. Tap one to play up to it.`;
+  }, best first by set up \u00d7 trapped \u00d7 gain: the three percents multiplied, \u00f7 1,000, are about the wins knowing each adds per 1,000 games (a draw counts half). Those not measured yet come last, by how often your games set them up. Tap one to play up to it.`;
 
 /** After a row's mistake, where its punishment mates (the gain column's tip says so). */
 const MATE_MARK = '#';
