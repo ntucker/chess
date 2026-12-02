@@ -11,7 +11,7 @@ import {
   Text,
   useTheme,
 } from '@reactive/silk-native';
-import { useDeferredValue, useMemo, useRef } from 'react';
+import { type FocusEvent as ReactFocusEvent, useDeferredValue, useMemo, useRef } from 'react';
 import { StyleSheet, View, type ViewStyle } from 'react-native';
 
 import { finePercent } from '@/analysis/quality';
@@ -590,7 +590,9 @@ function Row({
         onPointerLeave={({ nativeEvent }) => {
           if (hovers(nativeEvent.pointerType)) end();
         }}
-        onFocus={preview}
+        onFocus={(event) => {
+          if (keyboardFocus(event)) preview();
+        }}
         onBlur={end}
         style={({ pressed }) => [
           styles.frame,
@@ -633,6 +635,16 @@ function Row({
     </View>
   );
 }
+
+/**
+ * Whether a row's focus came from the keyboard, so it previews: on the web,
+ * a tap or click focuses the row too (after a hold, the browser's mouse
+ * events would preview it again once the finger lifts). Natively only a
+ * keyboard or D-pad focuses it.
+ */
+const keyboardFocus = (event: unknown) =>
+  process.env.EXPO_OS !== 'web' ||
+  (event as ReactFocusEvent<Element>).target.matches(':focus-visible');
 
 /** A row's bookmark: a small icon button named by its tooltip. */
 function Bookmark({ action: { icon, tip, onPress } }: { readonly action: IconAction }) {
