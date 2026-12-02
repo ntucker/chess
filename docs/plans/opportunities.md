@@ -207,7 +207,7 @@ D3's first part get their set-ups measured this way.
 ## Rules
 
 The gate settings are in `limits.ts`, set at piece B's gate; `MIN_GAMES` sits beside them for the
-lichess host's `repliesFrom`. The cost floor is `MISTAKE_LOSS` (`quality.ts`), the app's mistake
+thin bound (Minimum games). The cost floor is `MISTAKE_LOSS` (`quality.ts`), the app's mistake
 limit, and is not a gate setting.
 
 - **Reach** of a position: the share of games that reach it when the punishing side steers toward
@@ -257,12 +257,15 @@ limit, and is not a gate setting.
   screened. It is a bare 5% test on every reply, with none exempt as some of the list's rows are.
   `limits.ts` starts it at `RARE_SHARE` (`src/lesson/select.ts`), the share under which the list
   calls a reply rare; if the gate moves it, `limits.ts` gets its own number.
-- **Minimum games**: a position fewer than 100 games reach (in the band) is too thin to judge; the
-  lichess host marks it thin (`repliesFrom`), and the walk (piece A's search for mistakes) ends
-  there. Act III is not the walk: at a thin position with no guide move it takes Stockfish's reply
-  and goes on under its own ends, since the position after the cue can be thin when the mistake's
-  position was not (only the games that played the mistake reach it). A Maia run has no thin
-  positions; its walk ends at the reach floor and the ply cap.
+- **Minimum games**: a position fewer than 100 games reach (in the band) is too thin to judge, and
+  the walk both finders take (`Walk`) ends there: where the lichess host marks it thin
+  (`repliesFrom`), or, without asking, where the counts along the way show fewer games play into it
+  (the most any way in has found so far). That is an estimate, since another move order can bring
+  more games, so a position walked as thin is walked again once another way in shows enough. Act III
+  is not the walk: at a thin position with no guide move it takes Stockfish's reply and goes on
+  under its own ends, since the position after the cue can be thin when the mistake's position was
+  not (only the games that played the mistake reach it). A Maia run has no thin positions; its walk
+  ends at the reach floor and the ply cap.
 - **Line to pass**: an opportunity whose mistake `countedReplies` counts (`src/lesson/cleanRun.ts`:
   10% over all bands, or the most played reply). Other finds show in the list and the finder but are
   never required. Piece C adds one exception to `countedReplies`, beside `COUNTED_SHARE`: a marked
