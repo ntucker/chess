@@ -1,5 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
 
+import type { Analysis } from '@/evaluation/evaluation';
 import type { SetupEnds } from '@/lesson/lesson';
 
 import { at, search, START } from './opportunity.fixture';
@@ -42,14 +43,23 @@ function endsOfLines(lines: TheirTurn): SetupEnds {
 const run = (answers: Answers) =>
   findSetups({ start: START, line: at(OPENING).line, side: 'black', answers });
 
-/** `walk` called again, answering what it asks for from `from`, until it asks for nothing (or 50 rounds). */
-function settle(walk: (answers: Answers) => SetupResult, from: Answers = known): SetupResult {
+/**
+ * `walk` called again, answering what it asks for from `from`, until it asks
+ * for nothing (or 50 rounds); a full search asked for comes from `fulls` where
+ * it has one, as a host's deeper search replaces its sketch.
+ */
+function settle(
+  walk: (answers: Answers) => SetupResult,
+  from: Answers = known,
+  fulls = new Map<string, Analysis>(),
+): SetupResult {
   const asked = new Set<string>();
   const has = (kind: Request['kind'], { key }: Spot) => asked.has(`${kind} ${key}`);
   const answers: Answers = {
     replies: (spot) => (has('replies', spot) ? from.replies(spot) : undefined),
     analysis: (spot) =>
-      has('full', spot) || has('sketch', spot) ? from.analysis(spot) : undefined,
+      (has('full', spot) && fulls.get(spot.key)) ||
+      (has('full', spot) || has('sketch', spot) ? from.analysis(spot) : undefined),
   };
   let result = walk(answers);
   for (let round = 0; result.requests.length && round < 50; round++) {
@@ -163,6 +173,19 @@ describe('the lines a set-up keeps', () => {
         spot.key === at(BE2).key ? [uci(`${BE2} a6`), uci(`${BE2} h5`)] : undefined,
     };
     expect(run(guided).setups[0].lines).toHaveProperty('replies.0.then.uci', uci(`${BE2} h5`));
+  });
+
+  it('reads the full search where a mistake was confirmed, over the sketch', () => {
+    // Confirming 7.O-O searches the position after it in full, and that search mates with 7...Qd4.
+    const castled = `${BE2} h5 O-O`;
+    const sketched: Answers = {
+      ...deeper,
+      analysis: (spot) =>
+        spot.key === at(castled).key ? search(castled, [['Ng4', '#-4']]) : deeper.analysis(spot),
+    };
+    const fulls = new Map([[at(castled).key, search(castled, [['Qd4', '#-3']], true)]]);
+    const { lines } = settle(run, sketched, fulls).setups[0];
+    expect(lines).toHaveProperty('replies.0.then.then.replies.1.then.uci', uci(`${castled} Qd4`));
   });
 
   it("sums to the set-up's ends", () => {

@@ -317,6 +317,12 @@ function setupsFrom(
     if (!cut) log(kind, spot);
   };
   const context: Context = { side, answers, limits, ask };
+  /**
+   * The deepest search of `node` there is, once it is at least a sketch: a
+   * full search where one was asked for (a set-up, a reply judged a mistake
+   * at any depth, the position after it), else the sketch. So the walk's
+   * moves and ends read the full search wherever a mistake was confirmed.
+   */
   const sketch = (node: Node) => {
     if (!sketched.has(node.key)) {
       if (sketched.size >= limits.sketches) {
