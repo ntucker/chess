@@ -127,17 +127,19 @@ export function OpportunityList({
   const styles = compact ? COMPACT : COMFORTABLE;
   // What every row does when pressed or pointed at.
   const actions: RowActions = { styles, previewed, onPlay, onPreview, onPreviewEnd };
-  const rows = useMemo(
-    () => (shown ? lessonOpportunities(shown.lesson, shown.band, shown.line) : NONE),
-    [shown],
-  );
-  const marks = shown ? opportunityMarks(shown.lesson, shown.progress, rows) : [];
+  // Each row reads its mistake's line: once per list, not per preview.
+  const rows = useMemo(() => {
+    if (!shown) return NONE;
+    const ranked = lessonOpportunities(shown.lesson, shown.band, shown.line);
+    const marks = opportunityMarks(shown.lesson, shown.progress, ranked);
+    return ranked.map((row, i) => lessonRow(shown.lesson, row, marks[i]));
+  }, [shown]);
   const savedCues = useMemo(() => new Set(saved.finds.map(cueOf)), [saved.finds]);
   // A lesson that marks none of the opponent's mistakes lists the saved and the finder's alone.
-  const list = rows.map((row, i) => (
+  const list = rows.map((row) => (
     <Row
-      key={markId(row.key, row.move.uci)}
-      row={lessonRow(shown!.lesson, row, marks[i])}
+      key={markId(row.setup.at, row.setup.mistake)}
+      row={row}
       actions={actions}
       // A find saved before the lesson marked it too: the lesson's row lists it, and forgets it.
       bookmark={savedCues.has(row.next) ? unsaveAction(row.next, saved.onUnsave) : undefined}
@@ -400,7 +402,7 @@ function ColumnHeads({ styles }: { readonly styles: Styles }) {
 }
 
 /** No rows, the same each render. */
-const NONE: readonly Opportunity[] = [];
+const NONE: readonly ListRow[] = [];
 
 /** No lesson shown yet: no cues to leave out. */
 const NO_CUES: ReadonlySet<PositionKey> = new Set();
