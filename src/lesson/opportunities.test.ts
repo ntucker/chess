@@ -206,7 +206,7 @@ describe('lessonOpportunities', () => {
   it("ranks the Stafford lesson's set-ups for 1400 players by worth, not reach alone", () => {
     const lesson = readShippedLesson('stafford');
     const { setups, mistakes } = lessonOpportunities(lesson, 2, []);
-    // Every marked mistake sits on a measured set-up, so a mistake row is the mark of a set-up that makes no row in this band.
+    // Each listed mistake is on a measured set-up that makes no row in this band.
     const rows = new Set(setups.map(({ key }) => key));
     expect(mistakes.length).toBeGreaterThan(0);
     expect(mistakes.every(({ key }) => lesson.positions[key].setup && !rows.has(key))).toBe(true);

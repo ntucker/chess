@@ -174,8 +174,8 @@ function remember<T>(kept: Map<string, T>, key: string, make: () => T): T {
  * by the line, as the finder ranks its finds (`rankBy`). Only what the
  * guide's moves reach from the board's position is listed, as the finder
  * keeps only finds on the guide for a lesson, so reach rises as the line
- * nears a set-up and one the opponent has answered drops out; a set-up that
- * pays stays listed while the board is at it. In a band, a set-up that traps
+ * nears a set-up and one the opponent has answered drops out; a set-up
+ * stays listed while the board is at it. In a band, a set-up that traps
  * nothing or pays no more than `LIMITS.minPayoff` from the board makes no row
  * (as the plan's Definition says), and its marks are listed as mistakes
  * instead, so no marked trap leaves the list. Worked out once per lesson,
