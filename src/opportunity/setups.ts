@@ -541,7 +541,7 @@ function setupsFrom(
     if (cut) break;
     if (node.pos.turn === side) {
       for (const { uci, cost } of candidatesAt ? candidatesAt(node) : sketchedCandidates(node)) {
-        const next = walk.play(node, uci);
+        const next = walk.play(node, uci, false);
         const known = entered.get(next.key) ?? { node: next, ways: [] };
         if (!known.ways.some((way) => way.from.key === node.key))
           known.ways.push({ from: node, uci, cost });
@@ -557,7 +557,7 @@ function setupsFrom(
   }
 
   // Read off the guide (`onGuide` false), so whether a move is `guided` doesn't count.
-  const reach = walk.reach();
+  const reach = walk.reachOf();
   const setups = [...entered.values()].flatMap(({ node, ways }) => setupAt(node, ways) ?? []);
   setups.sort(rankBy<Setup>(({ line }) => line));
   return { setups, board, requests, cut };

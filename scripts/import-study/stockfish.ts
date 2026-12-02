@@ -15,11 +15,7 @@ import {
   settledAnalysis,
   type Watcher,
 } from '@/evaluation/evaluation';
-import {
-  type Connection,
-  createUciEngine,
-  type SearchBudget,
-} from '@/stockfish/engine';
+import { type Connection, createUciEngine, type SearchBudget } from '@/stockfish/engine';
 import { type NodeEngine, sendTo, startNodeEngine } from '@/stockfish/node';
 
 import type { Evaluate } from './engineCheck';
@@ -67,6 +63,7 @@ export async function nodeStockfish(
   search: SearchBudget = CHECK_SEARCH,
   engines = 1,
 ): Promise<NodeStockfish> {
+  if (!Number.isInteger(engines) || engines < 1) throw new Error(`Not an engine count: ${engines}`);
   const pool = enginePool(
     await Promise.all(Array.from({ length: engines }, () => startEngine(search))),
   );
@@ -117,7 +114,7 @@ export async function nodeStockfish(
 type PoolWatch = (line: readonly string[], watcher: Watcher) => () => void;
 
 /** One engine: its watch (its own `UciEngine`, not the app's `liteStockfish`, so engines search side by side), and what stops it. */
-interface PoolEngine {
+export interface PoolEngine {
   readonly watch: PoolWatch;
   readonly stop: () => void;
 }
@@ -159,7 +156,7 @@ async function startEngine(search: SearchBudget): Promise<PoolEngine> {
  * first served, and holds it until its analysis is final, it fails, or it is
  * stopped.
  */
-function enginePool(engines: readonly PoolEngine[]) {
+export function enginePool(engines: readonly PoolEngine[]) {
   const free = [...engines];
   const waiting: ((engine: PoolEngine) => void)[] = [];
   const release = (engine: PoolEngine) => {

@@ -17,8 +17,8 @@ import {
 } from '@/game/replay';
 import type { PositionKey, Uci } from '@/lesson/lesson';
 import { LikeliestFirst } from '@/lesson/likeliestFirst';
-import type { MaiaRating } from '@/maia/ratings';
 import { moveShare } from '@/lesson/share';
+import type { MaiaRating } from '@/maia/ratings';
 
 import { type Limits, MIN_GAMES } from './limits';
 
@@ -171,7 +171,7 @@ export function walkTo(start: string, line: readonly Uci[]): Node | undefined {
   return node;
 }
 
-/** A position fewer than `MIN_GAMES` can reach (`games`, a bound from the moves before) is thin without asking. */
+/** A position the counts along the way show fewer than `MIN_GAMES` games play into (`games`) is thin without asking. */
 export const thinBy = (games: number | undefined) => games !== undefined && games < MIN_GAMES;
 
 /** One move the walk took: between which positions, and its share of the games where it is played (1 for a chosen move). */
@@ -190,7 +190,7 @@ export interface Reply {
   readonly uci: Uci;
   readonly share: number;
   readonly next: Node;
-  /** A bound on the games after it: its share of the games the position's count holds. */
+  /** The games that play it: its share of the games the position's count holds. */
   readonly games?: number;
 }
 
@@ -202,19 +202,20 @@ export interface Reply {
  * already, one past the ply cap (`maxPlies` after `line`) and one where the
  * game is over, offers no reply that ends the game (nothing is left to
  * punish), and goes on from a reply only at the reach floor or over. It ends
- * where a position is thin: by its own count, or, without asking the host, by
- * a bound on the games that reach it from the counts along the way
- * (`gamesAt`), since every position after a thin one is thinner still. A
- * thin position is walked again when another way in lifts its bound. It
- * records each move it takes once (`moves`), for `reachOf` (`reach`).
+ * where a position is thin: by its own count, or, without asking the host,
+ * by the counts along the way (`gamesAt`): the most games any way in the
+ * walk has found plays into it. That is an estimate, not a limit: other move
+ * orders can bring more games, and a position walked as thin is walked again
+ * when another way in shows enough. It records each move it takes once
+ * (`moves`), for `reachOf`.
  */
 export class Walk implements Iterable<Node> {
   readonly opening: Node;
   private readonly frontier: LikeliestFirst<Node>;
   private readonly lastPly: number;
   private readonly visited = new Map<PositionKey, Node>();
-  /** A bound on the games reaching each position: the most any move order allows; none at the opening. */
-  private readonly bounds = new Map<PositionKey, number>();
+  /** The most games any way in found so far plays into each position; none at the opening. */
+  private readonly games = new Map<PositionKey, number>();
   /** Every move taken, each once, by where it goes from and to. */
   private readonly taken = new Map<string, Move>();
   private readonly thinEnds = new Map<PositionKey, Node>();
@@ -241,14 +242,14 @@ export class Walk implements Iterable<Node> {
     }
   }
 
-  /** The bound on the games that reach `key`; undefined before the walk meets counts. */
+  /** The most games any way in found so far plays into `key`; undefined before the walk meets counts. */
   gamesAt(key: PositionKey) {
-    return this.bounds.get(key);
+    return this.games.get(key);
   }
 
-  /** Whether the bound alone shows too few games reach `key`. */
+  /** Whether the counts along the way alone show too few games reach `key` (`gamesAt`). */
   isThin(key: PositionKey) {
-    return thinBy(this.bounds.get(key));
+    return thinBy(this.games.get(key));
   }
 
   /** Where the walk ended thin. */
@@ -261,16 +262,16 @@ export class Walk implements Iterable<Node> {
     return [...this.taken.values()];
   }
 
-  /** `reachOf` over the moves taken, within `plies` of the opening. */
-  reach(plies = this.context.limits.maxPlies) {
+  /** `reachOf` over the moves taken, within `plies` of the opening: each position's reach, on the guide or off it. */
+  reachOf(plies = this.context.limits.maxPlies) {
     return reachOf(this.opening.key, this.moves, plies);
   }
 
   /** Plays the punishing side's `uci` at `node` and walks on from it, `guided` where it is the guide's move (`Move.guided`). */
-  play(node: Node, uci: Uci, guided = false): Node {
+  play(node: Node, uci: Uci, guided: boolean): Node {
     const next = legalChild(node, uci, node.reach);
     this.record({ from: node.key, to: next.key, share: 1, guided, chosen: true });
-    this.bound(next.key, this.gamesAt(node.key));
+    this.raiseGames(next.key, this.gamesAt(node.key));
     this.frontier.push(next);
     return next;
   }
@@ -282,13 +283,14 @@ export class Walk implements Iterable<Node> {
    */
   replies(node: Node): readonly Reply[] | 'thin' | undefined {
     if (this.isThin(node.key)) return this.endsThin(node);
+    // Walked again once another way in lifted it: no longer thin unless its own count says so.
+    this.thinEnds.delete(node.key);
     const counted = this.context.answers.replies(node);
     if (!counted) {
       this.context.ask('replies', node);
       return undefined;
     }
     if (counted.thin) return this.endsThin(node);
-    this.thinEnds.delete(node.key);
     return Object.entries(counted.shares)
       .filter(([, share]) => share >= this.context.limits.shareFloor)
       .sort(([, a], [, b]) => b - a)
@@ -303,7 +305,7 @@ export class Walk implements Iterable<Node> {
   follow(node: Node, reply: Reply, ends = false) {
     const { next, share, games } = reply;
     this.record({ from: node.key, to: next.key, share, guided: true, chosen: false });
-    this.bound(next.key, games);
+    this.raiseGames(next.key, games);
     if (!ends && next.reach >= this.context.limits.reachFloor) this.frontier.push(next);
   }
 
@@ -317,11 +319,11 @@ export class Walk implements Iterable<Node> {
     if (!this.taken.has(id)) this.taken.set(id, move);
   }
 
-  /** Raises `key`'s bound to `games`; a position walked while thin is walked again once the bound lifts it. */
-  private bound(key: PositionKey, games: number | undefined) {
+  /** Raises `key`'s games to `games` (`gamesAt`); a position walked while thin is walked again once that lifts it. */
+  private raiseGames(key: PositionKey, games: number | undefined) {
     if (games === undefined) return;
     const wasThin = this.isThin(key);
-    this.bounds.set(key, Math.max(this.bounds.get(key) ?? 0, games));
+    this.games.set(key, Math.max(this.games.get(key) ?? 0, games));
     const walked = this.visited.get(key);
     if (walked && wasThin && !this.isThin(key)) {
       this.visited.delete(key);

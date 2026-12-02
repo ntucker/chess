@@ -119,9 +119,9 @@ export interface FinderResult {
  * punishing side's move (its own moves, else Stockfish's best). A mistake
  * whose punishment nearly everyone finds (gain under `minGain`) is no find,
  * and the walk goes on past it. The walk (`Walk`) stops where the game is
- * over, at thin positions, below the reach floor and past the ply cap; a position
- * reached again is not walked again, though its reach counts every way in
- * (`reachOf`), and a cue several mistakes lead to is one find.
+ * over, at thin positions, below the reach floor and past the ply cap; a
+ * position reached again is not walked again, though its reach counts every
+ * way in (`reachOf`), and a cue several mistakes lead to is one find.
  */
 export function findOpportunities({
   start,
@@ -150,8 +150,8 @@ export function findOpportunities({
     }
   }
   // The walk plays from positions up to `maxPlies` past the opening, so a cue can be a move further.
-  const reach = walk.reach();
-  const cueReach = walk.reach(limits.maxPlies + 1);
+  const reach = walk.reachOf();
+  const cueReach = walk.reachOf(limits.maxPlies + 1);
   const setUps = new Map<PositionKey, PositionKey[]>();
   for (const { from, to, chosen } of walk.moves) if (!chosen) append(setUps, to, from);
   const sorted = [...finds]
