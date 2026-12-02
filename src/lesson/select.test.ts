@@ -118,7 +118,6 @@ describe('candidates', () => {
   });
 
   it('keeps the variation it is played in for a move that ends its line', () => {
-    // Shipped files keep no entry for a line's last position, so Bc4 lands where none is.
     const ending = withMoves(SAMPLE, key, (moves) => [...moves, { uci: 'f1c4' }]);
     expect(candidates(ending, key, 2).at(-1)).toMatchObject({
       san: 'Bc4',
