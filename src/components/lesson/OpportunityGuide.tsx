@@ -5,18 +5,14 @@ import { StyleSheet, View } from 'react-native';
 
 import { percent } from '@/analysis/quality';
 import { Eyebrow } from '@/components/Eyebrow';
-import { FoldBranch, type Folding } from '@/components/FoldTree';
+import { FOLD_TOGGLE, FoldBranch, type Folding } from '@/components/FoldTree';
 import { IconActions } from '@/components/IconActions';
 import { Notation } from '@/components/Notation';
 import { Tip } from '@/components/Tip';
-import { type Color, colorName, numberedMove } from '@/game/replay';
+import { useCloseKeys } from '@/components/useCloseKeys';
+import { type Color, colorName, shownMove } from '@/game/replay';
 import type { PositionKey, Uci } from '@/lesson/lesson';
-import {
-  type GuideMove,
-  type GuideReply,
-  matesAfter,
-  type OpportunityGuide as Guide,
-} from '@/lesson/opportunityGuide';
+import type { GuideMove, GuideReply, OpportunityGuide as Guide } from '@/lesson/opportunityGuide';
 import type { Density } from '@/theme/Narrow';
 import { fonts, lineHeightOf } from '@/theme/theme';
 
@@ -56,8 +52,10 @@ export function OpportunityGuide({
   onBack,
   density,
 }: Props) {
-  const name = numberedMove(guide.entering.san, guide.entering.ply, '…');
-  const folding = useGuideFolding(here, onJump, density);
+  const name = movePhrase(guide.entering);
+  const folding = guideFolding(here, onJump, density);
+  // Escape, and Android's Back, close it as they would a dialog.
+  useCloseKeys(onBack);
   return (
     <View style={styles.guide}>
       <View style={styles.head}>
@@ -88,7 +86,7 @@ export function OpportunityGuide({
 }
 
 /** How the guide's tree folds (`FoldBranch`): every branch open at first. */
-function useGuideFolding(
+function guideFolding(
   here: PositionKey,
   onJump: (path: readonly Uci[]) => void,
   density: Density,
@@ -129,7 +127,7 @@ function RouteRow({
       <View style={styles.gutter} />
       <GuideRow
         mark={{ icon: 'return-down-forward', tip: 'Get there', tone: 'secondary' }}
-        theirs={before && { move: before }}
+        theirs={before}
         ours={entering}
         share={before?.share}
         here={here === key}
@@ -163,7 +161,8 @@ function ReplyRow({
             ? { icon: 'close', tip: 'A mistake', tone: 'danger' }
             : undefined
       }
-      theirs={{ move, mistake }}
+      theirs={move}
+      mistake={mistake}
       ours={answer}
       share={share}
       best={best}
@@ -198,6 +197,7 @@ type Mark = {
 function GuideRow({
   mark,
   theirs,
+  mistake,
   ours,
   share,
   best,
@@ -209,7 +209,8 @@ function GuideRow({
   onPress,
 }: {
   readonly mark?: Mark;
-  readonly theirs?: { readonly move: GuideMove; readonly mistake?: boolean };
+  readonly theirs?: GuideMove;
+  readonly mistake?: boolean;
   readonly ours?: GuideMove;
   readonly share?: number;
   readonly best?: boolean;
@@ -221,13 +222,12 @@ function GuideRow({
   readonly onPress: () => void;
 }) {
   const { color } = useTheme().theme.semantic;
-  const { accent, danger, success, neutral } = color.tones;
+  const { accent, danger, neutral } = color.tones;
   const markColor = {
     secondary: color.textSecondary,
     accent: accent.text,
     danger: danger.text,
   };
-  const mistake = !!theirs?.mistake;
   return (
     <Pressable
       accessibilityRole="button"
@@ -256,17 +256,7 @@ function GuideRow({
         ) : null}
       </View>
       <Text role="bodySm" numberOfLines={1} style={styles.moves} aria-hidden>
-        {theirs ? (
-          <Text style={mistake && { color: danger.text }}>
-            <Notation>{`${numberedMove(theirs.move.san, theirs.move.ply, '…')}${mistake ? '?' : ''}`}</Notation>
-          </Text>
-        ) : null}
-        {theirs && ours ? ' ' : null}
-        {ours ? (
-          <Text style={{ color: success.text }}>
-            <Notation>{`${answerName(ours, !theirs)}${mistake ? '!' : ''}`}</Notation>
-          </Text>
-        ) : null}
+        <MovePair theirs={theirs} mistake={mistake} ours={ours} />
       </Text>
       <View style={styles.end} aria-hidden>
         {share === undefined ? null : (
@@ -283,6 +273,39 @@ function GuideRow({
         ) : null}
       </View>
     </Pressable>
+  );
+}
+
+/**
+ * The opponent's move (red with "?" where a mistake) and the learner's
+ * answer (green, "!" after a mistake), inside a line of text, `between` them.
+ */
+function MovePair({
+  theirs,
+  mistake = false,
+  between = ' ',
+  ours,
+}: {
+  readonly theirs?: GuideMove;
+  readonly mistake?: boolean;
+  readonly between?: string;
+  readonly ours?: GuideMove;
+}) {
+  const { danger, success } = useTheme().theme.semantic.color.tones;
+  return (
+    <>
+      {theirs ? (
+        <Text style={mistake && { color: danger.text }}>
+          <Notation>{`${movePhrase(theirs)}${mistake ? '?' : ''}`}</Notation>
+        </Text>
+      ) : null}
+      {theirs && ours ? between : null}
+      {ours ? (
+        <Text style={{ color: success.text }}>
+          <Notation>{`${answerName(ours, !theirs)}${mistake ? '!' : ''}`}</Notation>
+        </Text>
+      ) : null}
+    </>
   );
 }
 
@@ -308,11 +331,11 @@ const shareText = (share: number) => (share > 0 && share < 0.005 ? '<1%' : perce
  * The learner's move after the opponent's: White's numbered, Black's bare
  * after White's ("6.Bg5 Nxe4"), and numbered where it starts the row.
  */
-const answerName = ({ san, ply }: GuideMove, starts: boolean) =>
-  starts || ply % 2 === 1 ? numberedMove(san, ply, '…') : san;
+const answerName = (move: GuideMove, starts: boolean) =>
+  starts || move.ply % 2 === 1 ? movePhrase(move) : move.san;
 
-/** A move said aloud: "6.Bg5". */
-const movePhrase = ({ san, ply }: GuideMove) => numberedMove(san, ply, '…');
+/** A move as the scoresheet names it: "6.Bg5", "5…Bc5". */
+const movePhrase = ({ san, ply }: GuideMove) => shownMove(san, ply);
 
 /**
  * A set-up's line as cause and effect, for its row in the list: the
@@ -321,14 +344,10 @@ const movePhrase = ({ san, ply }: GuideMove) => numberedMove(san, ply, '…');
  * line mates, and "+n" for its other mistakes there. Example:
  * "after 5.d3 36%: 5…Bc5 · 6.Bg5? 15% Nxe4! #".
  */
-export function GuideCause({ guide }: { readonly guide: Guide }) {
-  const { color } = useTheme().theme.semantic;
-  const { danger, success } = color.tones;
-  const { before, entering } = guide;
-  const mistakes = guide.replies.filter(({ cost }) => cost !== undefined);
-  const [likeliest] = mistakes;
+export function GuideCause({ guide: { before, entering, cause } }: { readonly guide: Guide }) {
+  const { danger } = useTheme().theme.semantic.color.tones;
   return (
-    <Text role="caption" tone="secondary" numberOfLines={1} style={styles.cause}>
+    <Text role="caption" tone="secondary" numberOfLines={2} style={styles.cause}>
       {before ? (
         <>
           {'after '}
@@ -338,25 +357,19 @@ export function GuideCause({ guide }: { readonly guide: Guide }) {
         </>
       ) : null}
       <Notation>{movePhrase(entering)}</Notation>
-      {likeliest ? (
+      {cause ? (
         <>
           {' · '}
-          <Text style={{ color: danger.text }}>
-            <Notation>{`${movePhrase(likeliest.move)}?`}</Notation>
-          </Text>
-          {likeliest.share === undefined ? null : ` ${shareText(likeliest.share)}`}
-          {likeliest.answer ? (
-            <>
-              {' '}
-              <Text style={{ color: success.text }}>
-                <Notation>{`${answerName(likeliest.answer, false)}!`}</Notation>
-              </Text>
-            </>
-          ) : null}
-          {matesAfter(likeliest) ? (
+          <MovePair
+            theirs={cause.reply.move}
+            mistake
+            between={cause.reply.share === undefined ? ' ' : ` ${shareText(cause.reply.share)} `}
+            ours={cause.reply.answer}
+          />
+          {cause.mates ? (
             <Text style={[styles.mate, { color: danger.text }]}>{` ${MATE_MARK}`}</Text>
           ) : null}
-          {mistakes.length > 1 ? ` +${mistakes.length - 1}` : null}
+          {cause.more ? ` +${cause.more}` : null}
         </>
       ) : null}
     </Text>
@@ -364,10 +377,8 @@ export function GuideCause({ guide }: { readonly guide: Guide }) {
 }
 
 /** The likeliest mistake of `guide`'s set-up, said aloud. */
-export const spokenCause = (guide: Guide) => {
-  const likeliest = guide.replies.find(({ cost }) => cost !== undefined);
-  return likeliest && `likeliest mistake ${movePhrase(likeliest.move)}`;
-};
+export const spokenCause = ({ cause }: Guide) =>
+  cause && `likeliest mistake ${movePhrase(cause.reply.move)}`;
 
 const ROW_PAD = 7;
 
@@ -379,7 +390,7 @@ const styles = StyleSheet.create({
   card: { overflow: 'hidden', paddingVertical: 6, paddingRight: 6 },
   section: { paddingHorizontal: 14, paddingTop: 12, paddingBottom: 4 },
   routeRow: { flexDirection: 'row' },
-  gutter: { width: 28 },
+  gutter: { width: FOLD_TOGGLE },
   row: {
     flex: 1,
     flexDirection: 'row',

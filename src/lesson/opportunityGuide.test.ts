@@ -5,13 +5,7 @@ import { keyTurn } from '@/game/replay';
 import type { Lesson, SetupNode } from './lesson';
 import { keyAfter, readShippedLesson, uciLine } from './lesson.fixture';
 import { BC5, START, withLines } from './opportunityGuide.fixture';
-import {
-  type GuideReply,
-  matesAfter,
-  nestedSetups,
-  type OpportunityGuide,
-  opportunityGuide,
-} from './opportunityGuide';
+import { type GuideReply, type OpportunityGuide, opportunityGuide } from './opportunityGuide';
 
 const SHIPPED = readShippedLesson('stafford');
 /** The 1400 band, the plan's example. */
@@ -40,8 +34,8 @@ describe('opportunityGuide', () => {
     expect(guide.replies.filter(({ best }) => best).map(({ move }) => move.san)).toEqual(['Be2']);
     const bg5 = reply(guide, 'Bg5');
     expect(bg5.answer?.san).toBe('Nxe4');
-    expect(bg5.setup).toBe('stored');
-    expect(nestedSetups(guide).map(({ next }) => next)).toContain(keyAfter(...BC5, 'Bg5', 'Nxe4'));
+    expect(bg5.setsUp).toBe(true);
+    expect(guide.nested.map(({ next }) => next)).toContain(keyAfter(...BC5, 'Bg5', 'Nxe4'));
   });
 
   it('is the same with games removed from every learner move: our moves are never picked by games', () => {
@@ -87,7 +81,14 @@ describe('opportunityGuide', () => {
       end: 'mate',
       path: uciLine(...BC5, 'Bg5', 'Nxe4', 'Bxd8', 'Bxf2+', 'Ke2', 'Bg4#').slice(BC5.length),
     });
-    expect(matesAfter(reply(guide, 'Bg5'))).toBe(true);
+  });
+
+  it("reads the list row's cause and effect: the likeliest mistake, whether it mates, and how many more", () => {
+    const { cause, replies } = guideOf(STAFFORD, BC5, BAND_1400);
+    const mistakes = replies.filter(({ cost }) => cost !== undefined);
+    // 6.Bg5? Nxe4!, whose likeliest line goes on 7.Bxd8 Bxf2+ 8.Ke2 Bg4#.
+    expect(cause).toEqual({ reply: mistakes[0], mates: true, more: mistakes.length - 1 });
+    expect(cause?.reply.move.san).toBe('Bg5');
   });
 
   it('takes a stored end over the board', () => {

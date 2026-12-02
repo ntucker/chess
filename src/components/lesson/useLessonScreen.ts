@@ -29,6 +29,8 @@ import {
   startsWith,
   withOpenings,
 } from '@/lesson/openings';
+import { lessonOpportunities } from '@/lesson/opportunities';
+import { type OpportunityGuide, opportunityGuide } from '@/lesson/opportunityGuide';
 import {
   bandPlayers,
   type Candidate,
@@ -58,6 +60,7 @@ import type { CandidateList } from './CandidateList';
 import type { ActsModel, OpportunityCard } from './CueActs';
 import { type IdeaAside, type IdeaCard, noNotesText } from './IdeaCard';
 import type { LessonControls } from './LessonControls';
+import type { MeterValues } from './OpportunityMeters';
 import type { FinderProps, OpportunityList } from './OpportunityList';
 import type { TrapCard } from './TrapCard';
 import { describeStatus, OPENINGS_TITLE, type Status, shownEnding } from './status';
@@ -233,6 +236,11 @@ export function useLessonScreen({
   const focused = useIsFocused();
   const listing = !!picked && listsOpportunities(mode);
   const finder = useLessonFinder(picked, opponent, shownLine, listing && focused);
+  // The opponent's band in the file's own counts, which `withOpenings` drops where the openings are picked.
+  const band = picked && opponentBand(picked, opponent);
+  // The opportunity the address opened, as its guide where the lesson guides it, the learner's saved finds written in.
+  const guide =
+    opened === undefined || !withSaved ? undefined : opportunityGuide(withSaved, opened, band);
   const preview = previewedCandidate(guidance.preview);
   const { acts, opportunity } = guidance;
   const trap = guidance.trapIn === 'card' ? guidance.trap : undefined;
@@ -458,25 +466,20 @@ export function useLessonScreen({
         ? {
             // The file's own counts, which `withOpenings` drops where the openings are picked.
             lesson: picked,
-            band: opponentBand(picked, opponent),
+            band,
             line: shownLine,
             progress,
             players: bandPlayers(picked, opponent),
             // A history entry of its own, so Back returns to the game as left (`useOpeningsGame`).
             onOpen: (line, key) => router.push(opportunityHref(id, line, key)),
-            opened:
-              opened === undefined || !withSaved
-                ? undefined
-                : {
-                    key: opened,
-                    // Its counts kept, which `withOpenings` drops.
-                    lesson: withSaved,
-                    here: view.key,
-                    onJump: (into, path) => jumpTo(store, opened, into, path),
-                    // After a reload there is no entry underneath: the list replaces it.
-                    onBack:
-                      closeOpportunity ?? (() => router.setParams({ opportunity: undefined })),
-                  },
+            opened: guide && {
+              guide,
+              meters: guideMeters(picked, band, shownLine, guide),
+              here: view.key,
+              onJump: (path) => jumpTo(store, guide, path),
+              // After a reload there is no entry underneath: the list replaces it.
+              onBack: closeOpportunity ?? (() => router.setParams({ opportunity: undefined })),
+            },
             previewed: previewedSetup(guidance.preview),
             onPreview: pointSetup,
             onPreviewEnd: leave,
@@ -515,24 +518,36 @@ export function useLessonScreen({
   };
 }
 
+/**
+ * The meters of `guide`'s set-up as the list reads them in `band`: from the
+ * board while it is on the way there, else from just before the entering
+ * move, where the learner reaches it, so they stay once the board goes into
+ * its lines.
+ */
+function guideMeters(
+  lesson: Lesson,
+  band: number | undefined,
+  board: readonly Uci[],
+  { key, line }: OpportunityGuide,
+): MeterValues {
+  const from = board.length < line.length && startsWith(line, board) ? board : line.slice(0, -1);
+  const row = lessonOpportunities(lesson, band, from).setups.find((setup) => setup.key === key);
+  return { reach: row?.reach, share: row?.trapped, gain: row?.gain };
+}
+
 /** No saved finds, the same each render. */
 const NO_FINDS: readonly SavedFind[] = [];
 
 /**
- * Takes the game in `store` to a row of an opened opportunity's guide: `path`
- * from the set-up at `setup`, which the game reaches by its own moves where
- * it went through it, else by `into`, the guide's line. A line the game's
- * moves already hold is stepped to, as the scoresheet does, keeping the
- * moves after it; any other starts the game having played it.
+ * Takes the game in `store` to a row of an opened opportunity's `guide`:
+ * `path` from its set-up, which the game reaches by its own moves where it
+ * went through it, else by the guide's line. A line the game's moves already
+ * hold is stepped to, as the scoresheet does, keeping the moves after it; any
+ * other starts the game having played it.
  */
-function jumpTo(
-  [game, dispatch]: GameStore,
-  setup: PositionKey,
-  into: readonly Uci[],
-  path: readonly Uci[],
-) {
-  const at = lineKeys(game.moves).indexOf(setup);
-  const line = [...(at < 0 ? into : game.moves.slice(0, at)), ...path];
+function jumpTo([game, dispatch]: GameStore, guide: OpportunityGuide, path: readonly Uci[]) {
+  const at = lineKeys(game.moves).indexOf(guide.key);
+  const line = [...(at < 0 ? guide.line : game.moves.slice(0, at)), ...path];
   dispatch(
     startsWith(game.moves, line)
       ? { type: 'goto', ply: line.length }

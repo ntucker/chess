@@ -30,6 +30,8 @@ import {
 
 // Its font needs Expo's asset registry too.
 jest.mock('@expo/vector-icons/Ionicons', () => () => null);
+// An opened guide closes with Escape while the screen is in front.
+jest.mock('expo-router', () => ({ useIsFocused: () => true }));
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const STAFFORD = readShippedLesson('stafford');
@@ -530,6 +532,17 @@ describe('a set-up with stored lines (plan, piece 6)', () => {
   const GUIDED = withLines(STAFFORD, BC5);
   const key = positionAfter(uciLine(...BC5));
   const guide = opportunityGuide(GUIDED, key, BAND)!;
+  /** The guide opened, at its set-up. */
+  const openedAt = (
+    onJump: OpenedOpportunity['onJump'] = () => {},
+    onBack = () => {},
+  ): OpenedOpportunity => ({
+    guide,
+    meters: {},
+    here: key,
+    onJump,
+    onBack,
+  });
 
   it('reads as cause and effect, and opens in place with the game where it is', () => {
     const onOpen = jest.fn<OpenOpportunity>();
@@ -545,49 +558,32 @@ describe('a set-up with stored lines (plan, piece 6)', () => {
   it("shows the opened set-up's guide in the list's place: get there, then every reply", () => {
     const onJump = jest.fn<OpenedOpportunity['onJump']>();
     const onBack = jest.fn();
-    const opened: OpenedOpportunity = { key, lesson: GUIDED, here: key, onJump, onBack };
+    const opened = openedAt(onJump, onBack);
     const shown = render({ lesson: GUIDED, opened }, (host) => {
       const text = host.textContent ?? '';
       const rows = [...host.querySelectorAll<HTMLElement>('[role="button"]')];
       act(() => rows.find((row) => row.getAttribute('aria-label')?.startsWith('6.Bg5'))!.click());
       act(() => host.querySelector<HTMLElement>('[aria-label="Back to the list"]')!.click());
+      act(() => {
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      });
       return text;
     });
     expect(shown).toContain('Get there');
     expect(shown).toContain("White's replies");
     expect(shown).toContain('best');
     expect(shown).not.toContain('Opportunities');
-    expect(onJump).toHaveBeenCalledWith(
-      guide.line,
-      uciLine(...BC5, 'Bg5', 'Nxe4').slice(BC5.length),
-    );
-    expect(onBack).toHaveBeenCalled();
+    expect(onJump).toHaveBeenCalledWith(uciLine(...BC5, 'Bg5', 'Nxe4').slice(BC5.length));
+    // The back button, then Escape.
+    expect(onBack).toHaveBeenCalledTimes(2);
   });
 
   it('folds a branch with its chevron', () => {
-    const opened: OpenedOpportunity = {
-      key,
-      lesson: GUIDED,
-      here: key,
-      onJump: () => {},
-      onBack: () => {},
-    };
-    render({ lesson: GUIDED, opened }, (host) => {
+    render({ lesson: GUIDED, opened: openedAt() }, (host) => {
       const fold = host.querySelector<HTMLElement>('[aria-label="Lines after Bg5"]')!;
       expect(fold.getAttribute('aria-expanded')).toBe('true');
       act(() => fold.click());
       expect(fold.getAttribute('aria-expanded')).toBe('false');
     });
-  });
-
-  it('shows the list for an opened key the lesson stores no lines for', () => {
-    const opened: OpenedOpportunity = {
-      key,
-      lesson: STAFFORD,
-      here: key,
-      onJump: () => {},
-      onBack: () => {},
-    };
-    expect(text({ opened })).toContain('Opportunities');
   });
 });

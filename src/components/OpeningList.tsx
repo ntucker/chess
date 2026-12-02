@@ -25,7 +25,7 @@ import {
 import { LessonIndexContext, type LessonId } from '@/resources/lesson';
 import { narrowLength, narrowStyles } from '@/theme/narrow';
 import { useNarrowStyles } from '@/theme/Narrow';
-import { fonts, typography } from '@/theme/theme';
+import { fonts, lineHeightOf } from '@/theme/theme';
 
 /**
  * Every opening the app teaches, by the side the learner plays, each with
@@ -115,10 +115,7 @@ function OpeningEntry({
     key: (variation) => variation.id,
     startsOpen: (variation) => path.includes(variation.id),
     toggleLabel: (variation) => `Variations of ${variation.name}`,
-    lineHeight: (depth) => {
-      const role = typography[nameRole(depth)];
-      return 2 * ROW_PAD + role.size * role.lineHeight;
-    },
+    lineHeight: (depth) => 2 * ROW_PAD + lineHeightOf(nameRole(depth)),
     row: (variation, depth) => (
       <LineLink
         lesson={opening.id}

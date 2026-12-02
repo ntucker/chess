@@ -10,7 +10,15 @@ import {
   Text,
   useTheme,
 } from '@reactive/silk-native';
-import { Fragment, useDeferredValue, useEffect, useEffectEvent, useMemo, useRef } from 'react';
+import {
+  type ComponentProps,
+  Fragment,
+  useDeferredValue,
+  useEffect,
+  useEffectEvent,
+  useMemo,
+  useRef,
+} from 'react';
 import { StyleSheet, View, type ViewStyle } from 'react-native';
 
 import { hovers, keyboardFocused } from '@/board/pointer';
@@ -28,11 +36,7 @@ import {
   type MistakeOpportunity,
   type SetupOpportunity,
 } from '@/lesson/opportunities';
-import {
-  nestedSetups,
-  type OpportunityGuide as Guide,
-  opportunityGuide,
-} from '@/lesson/opportunityGuide';
+import { type OpportunityGuide as Guide, opportunityGuide } from '@/lesson/opportunityGuide';
 import { sameSetup, setupKey } from '@/lesson/peek';
 import type { SetupPreview } from '@/lesson/view';
 import { RATING_BANDS } from '@/lichess/explorer';
@@ -97,19 +101,11 @@ export type OpenOpportunity = (
   inPlace: boolean,
 ) => void;
 
-/** The opportunity the address opened, and what its guide does (`OpportunityGuide`). */
-export interface OpenedOpportunity {
-  /** The set-up's position key. */
-  readonly key: PositionKey;
-  /** The lesson the guide reads: the file's, with the learner's saved finds written in, counts kept. */
-  readonly lesson: Lesson;
-  /** The position the board shows. */
-  readonly here: PositionKey;
-  /** Takes the game to the guide's row `path` from the set-up, `into` the moves from the start to it. */
-  readonly onJump: (into: readonly Uci[], path: readonly Uci[]) => void;
-  /** Back to the list as it was left. */
-  readonly onBack: () => void;
-}
+/** The opportunity the address opened, as its guide: what `OpportunityGuide` shows and does. */
+export type OpenedOpportunity = Omit<
+  ComponentProps<typeof OpportunityGuide>,
+  'opponent' | 'density'
+>;
 
 /** The learner's saved finds, and forgetting one. */
 export interface SavedProps {
@@ -175,8 +171,10 @@ export function OpportunityList({
   // What every row does when pressed or pointed at.
   const actions: RowActions = { styles, previewed, onOpen, onPreview, onPreviewEnd };
   // Each row reads its mistake's line: once per list, not per preview.
+  // Not while a guide takes the list's place.
+  const guided = opened !== undefined;
   const rows = useMemo(() => {
-    if (!shown) return NONE;
+    if (!shown || guided) return NONE;
     const ranked = lessonOpportunities(shown.lesson, shown.band, shown.line);
     const marks = opportunityMarks(shown.lesson, shown.progress, ranked);
     const setups = ranked.setups.map((row, i) =>
@@ -192,31 +190,23 @@ export function OpportunityList({
       ...nestRows(setups),
       ...ranked.mistakes.map((row, i) => lessonRow(row, marks.mistakes[i])),
     ];
-  }, [shown]);
-  // The opportunity the address opened, as its guide, where the lesson guides it.
-  const guide = useMemo(
-    () => opened && opportunityGuide(opened.lesson, opened.key, band),
-    [opened, band],
-  );
+  }, [shown, guided]);
   const savedCues = useMemo(() => new Set(saved.finds.map(cueOf)), [saved.finds]);
   // A lesson that marks none of the opponent's mistakes lists the saved and the finder's alone.
+  const rowView = (row: ListRow, indented?: boolean) => (
+    <Row
+      key={row.next}
+      row={row}
+      actions={actions}
+      // A find saved before the lesson marked it too: the lesson's row lists it, and forgets it.
+      bookmark={unsaveFirst(row.cues ?? [], savedCues, saved.onUnsave)}
+      indented={indented}
+    />
+  );
   const list = rows.map((row) => (
     <Fragment key={markId(row.setup.at, row.setup.mistake)}>
-      <Row
-        row={row}
-        actions={actions}
-        // A find saved before the lesson marked it too: the lesson's row lists it, and forgets it.
-        bookmark={unsaveFirst(row.cues ?? [], savedCues, saved.onUnsave)}
-      />
-      {row.nested?.map((child) => (
-        <Row
-          key={child.next}
-          row={child}
-          actions={actions}
-          bookmark={unsaveFirst(child.cues ?? [], savedCues, saved.onUnsave)}
-          indented
-        />
-      ))}
+      {rowView(row)}
+      {row.nested?.map((child) => rowView(child, true))}
       {row.further ? <FurtherRow row={row} actions={actions} /> : null}
     </Fragment>
   ));
@@ -233,18 +223,8 @@ export function OpportunityList({
     rows.length > 0 ||
     [...savedCues].some((cue) => !listed.has(cue)) ||
     finder.run.setups.length > 0;
-  if (opened && guide) {
-    return (
-      <OpportunityGuide
-        guide={guide}
-        opponent={opposite(lesson.side)}
-        meters={metersOf(rows, guide.key)}
-        here={opened.here}
-        onJump={(path) => opened.onJump(guide.line, path)}
-        onBack={opened.onBack}
-        density={density}
-      />
-    );
+  if (opened) {
+    return <OpportunityGuide {...opened} opponent={opposite(lesson.side)} density={density} />;
   }
   return (
     <PointingArea onLeave={onPreviewEnd}>
@@ -554,7 +534,7 @@ function measuredRow(
 
 /**
  * `rows`, the set-ups ranked best first, with each one further down a
- * higher row's guide (`nestedSetups`) moved under it, indented; the rest of
+ * higher row's guide (`OpportunityGuide.nested`) moved under it, indented; the rest of
  * that tree's set-ups only counted (`ListRow.further`).
  */
 function nestRows(rows: readonly ListRow[]): ListRow[] {
@@ -564,7 +544,7 @@ function nestRows(rows: readonly ListRow[]): ListRow[] {
   for (const row of rows) {
     if (placed.has(row.next)) continue;
     placed.add(row.next);
-    const below = row.guide ? nestedSetups(row.guide) : [];
+    const below = row.guide?.nested ?? [];
     const nested = below.flatMap(({ next }) => {
       const child = byKey.get(next);
       if (!child || placed.has(next)) return [];
@@ -574,14 +554,6 @@ function nestRows(rows: readonly ListRow[]): ListRow[] {
     top.push({ ...row, nested, further: below.length - nested.length });
   }
   return top;
-}
-
-/** The meters of the row for the set-up at `key`, top or nested, where the list has one. */
-function metersOf(rows: readonly ListRow[], key: PositionKey) {
-  const row = rows
-    .flatMap((each) => [each, ...(each.nested ?? [])])
-    .find(({ next }) => next === key);
-  return { reach: row?.reach, share: row?.share, gain: row?.gain };
 }
 
 const lessonRow = (

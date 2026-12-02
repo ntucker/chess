@@ -4,7 +4,8 @@ import { createRoot, type Root } from 'test-renderer';
 
 import { gameReducer, startGame } from '@/game/game';
 import type { Lesson } from '@/lesson/lesson';
-import { keyAfter, uciLine } from '@/lesson/lesson.fixture';
+import { keyAfter, readShippedLesson, uciLine } from '@/lesson/lesson.fixture';
+import { BC5, START, withLines } from '@/lesson/opportunityGuide.fixture';
 import { FIXTURE_INDEX, FIXTURE_LESSONS } from '@/lesson/openings.fixture';
 import { LessonIndexContext } from '@/resources/lesson';
 import { opportunityHref, type PlayedGame, positionHref, reviewHref } from '@/review/address';
@@ -45,6 +46,8 @@ const mockSettings = { ...DEFAULT_SETTINGS, auto: false };
 jest.mock('@/settings/SettingsProvider', () => mockStandIns().settingsProvider(() => mockSettings));
 
 const CARO_KANN = FIXTURE_LESSONS['caro-kann'] as Lesson;
+/** The Stafford with lines stored under 5.d3 Bc5. */
+const GUIDED = withLines(readShippedLesson('stafford'), BC5);
 const onPlayAs = jest.fn();
 const mockClose = jest.fn();
 let root: Root | undefined;
@@ -208,6 +211,34 @@ describe('useLessonScreen', () => {
   });
 
   it("takes the game to an opened opportunity's rows by the game's own moves, stepping where it holds them", async () => {
+    const setup = keyAfter(...BC5);
+    await act(async () => {
+      root = createRoot();
+      root.render(
+        <LessonIndexContext value={FIXTURE_INDEX}>
+          <Screen picked={GUIDED} start={uciLine(...START)} opportunity={setup} />
+        </LessonIndexContext>,
+      );
+    });
+    const opened = () => shown().opportunities!.opened!;
+    expect(opened()).toMatchObject({ guide: { key: setup }, here: keyAfter(...START) });
+    const meters = opened().meters;
+    expect(meters.reach).toBeGreaterThan(0);
+    // Past the game's moves: a game having played the line.
+    const mistake = uciLine(...BC5, 'Bg5', 'Nxe4');
+    await act(async () => opened().onJump(mistake.slice(BC5.length)));
+    expect(shown().board.game.moves).toEqual(mistake);
+    // Into its lines, the meters stay, read from where the learner enters it.
+    expect(opened().meters).toEqual({ ...meters, reach: 1 });
+    // On them: a step back, keeping the moves after it.
+    await act(async () => opened().onJump([]));
+    expect(shown().board.game.moves).toEqual(mistake);
+    expect(shown().board.game.ply).toBe(BC5.length);
+    opened().onBack();
+    expect(mockClose).toHaveBeenCalled();
+  });
+
+  it('opens no guide where the set-up stores no lines', async () => {
     await act(async () => {
       root = createRoot();
       root.render(
@@ -220,19 +251,7 @@ describe('useLessonScreen', () => {
         </LessonIndexContext>,
       );
     });
-    const opened = () => shown().opportunities!.opened!;
-    expect(opened()).toMatchObject({ key: keyAfter('e4', 'c6'), here: keyAfter('e4', 'c6', 'd4') });
-    // Past the game's moves: a game having played the line.
-    await act(async () =>
-      opened().onJump(uciLine('e4', 'c6'), uciLine('e4', 'c6', 'd4', 'd5').slice(2)),
-    );
-    expect(shown().board.game.moves).toEqual(uciLine('e4', 'c6', 'd4', 'd5'));
-    // On them: a step back, keeping the moves after it.
-    await act(async () => opened().onJump([], uciLine('e4', 'c6', 'd4').slice(2)));
-    expect(shown().board.game.moves).toEqual(uciLine('e4', 'c6', 'd4', 'd5'));
-    expect(shown().board.game.ply).toBe(3);
-    opened().onBack();
-    expect(mockClose).toHaveBeenCalled();
+    expect(shown().opportunities!.opened).toBeUndefined();
   });
 
   it("reads lichess's games in the opponent's band once the learner signed in", async () => {
