@@ -97,6 +97,8 @@ export function useGame(
 
   return {
     moves,
+    /** Which opponent (by id) played each move, if one did (`GameState.playedBy`). */
+    playedBy: state.playedBy,
     ply,
     plies,
     current,

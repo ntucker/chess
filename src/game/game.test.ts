@@ -23,7 +23,11 @@ const fail = (state: GameState, error = new Error('down'), opponent = MAIA): Gam
 describe('when the opponent answers', () => {
   it('plays its move after the moves it was asked about', () => {
     const asked = play(e4);
-    expect(gameReducer(asked, reply(asked, 'e7e5'))).toEqual({ moves: ['e2e4', 'e7e5'], ply: 2 });
+    expect(gameReducer(asked, reply(asked, 'e7e5'))).toEqual({
+      moves: ['e2e4', 'e7e5'],
+      playedBy: [undefined, MAIA],
+      ply: 2,
+    });
   });
 
   // Italian Game: the player castles by dragging the king onto its rook, and
@@ -59,6 +63,35 @@ describe('when the opponent answers', () => {
       moves: ['e2e4', 'e7e5'],
       ply: 0,
     });
+  });
+});
+
+describe('who played each move', () => {
+  // Patricia answers 1.e4, then the player picks Maia, who answers 2.Nf3.
+  const switched = () => {
+    const asked = play(e4);
+    const answered = gameReducer(asked, reply(asked, 'e7e5', 'patricia-expert'));
+    const next = gameReducer(answered, { type: 'move', uci: 'g1f3' });
+    return gameReducer(next, reply(next, 'b8c6'));
+  };
+
+  it('keeps the opponent that played a move, after another takes over', () => {
+    expect(switched().playedBy).toEqual([undefined, 'patricia-expert', undefined, MAIA]);
+  });
+
+  it('drops the record of the moves a move played earlier replaces', () => {
+    const state = gameReducer(gameReducer(switched(), { type: 'goto', ply: 2 }), {
+      type: 'move',
+      uci: 'b1c3',
+    });
+    expect(state.playedBy).toEqual([undefined, 'patricia-expert', undefined]);
+  });
+
+  it('credits nobody with the moves a game starts having played', () => {
+    expect(play({ type: 'newGame', moves: ['e2e4', 'e7e5'] }).playedBy).toEqual([
+      undefined,
+      undefined,
+    ]);
   });
 });
 
@@ -103,7 +136,11 @@ describe('failures', () => {
   it('clear on retry, keeping the moves and the board', () => {
     const asked = play(e4, { type: 'goto', ply: 0 });
     const failed = gameReducer(asked, fail(asked));
-    expect(gameReducer(failed, { type: 'retry' })).toEqual({ moves: ['e2e4'], ply: 0 });
+    expect(gameReducer(failed, { type: 'retry' })).toEqual({
+      moves: ['e2e4'],
+      playedBy: [undefined],
+      ply: 0,
+    });
   });
 
   it('clear when the moves change', () => {
@@ -143,7 +180,7 @@ describe('gameReducer', () => {
         uci: 'c7c5',
       },
     );
-    expect(state).toEqual({ moves: ['e2e4', 'c7c5'], ply: 2 });
+    expect(state).toEqual({ moves: ['e2e4', 'c7c5'], playedBy: [undefined, undefined], ply: 2 });
   });
 
   it('keeps goto within the moves played', () => {
@@ -156,17 +193,18 @@ describe('gameReducer', () => {
 describe('a new game', () => {
   it('starts from the starting position, or having played the moves it names', () => {
     const played = play(e4, { type: 'move', uci: 'c7c6' });
-    expect(gameReducer(played, { type: 'newGame' })).toEqual({ moves: [], ply: 0 });
+    expect(gameReducer(played, { type: 'newGame' })).toEqual({ moves: [], playedBy: [], ply: 0 });
     expect(gameReducer(played, { type: 'newGame', moves: ['d2d4'] })).toEqual({
       moves: ['d2d4'],
+      playedBy: [undefined],
       ply: 1,
     });
   });
 
   it('shows the move it names, within its moves', () => {
     const moves = ['e2e4', 'e7e5'];
-    expect(play({ type: 'newGame', moves, ply: 1 })).toEqual({ moves, ply: 1 });
-    expect(play({ type: 'newGame', moves, ply: 9 })).toEqual({ moves, ply: 2 });
-    expect(play({ type: 'newGame', moves })).toEqual({ moves, ply: 2 });
+    expect(play({ type: 'newGame', moves, ply: 1 })).toMatchObject({ moves, ply: 1 });
+    expect(play({ type: 'newGame', moves, ply: 9 })).toMatchObject({ moves, ply: 2 });
+    expect(play({ type: 'newGame', moves })).toMatchObject({ moves, ply: 2 });
   });
 });

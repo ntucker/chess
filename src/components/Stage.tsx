@@ -119,6 +119,12 @@ interface BoardColumnProps {
     ComponentProps<typeof PlayerBar>,
     'name' | 'detail' | 'detailWideOnly' | 'detailControl' | 'download' | 'children'
   >;
+  /**
+   * Who played the game's last move, whom the ending card names when the
+   * opponent wins: the opponent that played it, though another may play on
+   * since. The rival's name by default.
+   */
+  readonly lastMover?: string;
   /** The player's name bar: anything to show before the move stepper at its end. */
   readonly player?: Pick<ComponentProps<typeof PlayerBar>, 'name' | 'children'>;
   /**
@@ -148,6 +154,7 @@ interface BoardColumnProps {
 export function BoardColumn({
   game,
   rival,
+  lastMover = rival.name,
   player,
   board,
   onSwap,
@@ -224,7 +231,7 @@ export function BoardColumn({
           {ending ? (
             <EndingCard
               ending={ending}
-              rival={rival.name}
+              rival={lastMover}
               orientation={side}
               aside={aside !== undefined}
             />
