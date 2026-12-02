@@ -11,10 +11,10 @@ import type { Chess } from 'chessops/chess';
 import { parseUci } from 'chessops/util';
 
 import { keyTurn, playMove, positionKey, readPositionKey } from '@/game/replay';
-import { findScore, type Move, rankBy, reachOf } from '@/opportunity/finder';
+import { findScore, rankBy } from '@/opportunity/finder';
 import { LIMITS } from '@/opportunity/limits';
 import { setupPayoff, setupTrapped, setupWorth } from '@/opportunity/setups';
-import { type Node, walkTo } from '@/opportunity/walk';
+import { type Move, type Node, reachOf, walkTo } from '@/opportunity/walk';
 
 import {
   bandEnds,

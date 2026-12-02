@@ -41,7 +41,7 @@ import { answersFile } from './jsonLines';
 import { mergeTrees, pgnOf, type Step, walk } from './opponent';
 import { lichessExplorer } from './popularity';
 import { readLessonFile } from './register';
-import { nodeStockfish } from './stockfish';
+import { nodeStockfish, type NodeStockfish } from './stockfish';
 
 /** How the opponent is modelled and how far the learner must be answered, for every source. */
 const SETTINGS = {
@@ -98,10 +98,8 @@ const lessonAt = (id: string) => readLessonFile(join(ROOT, `assets/lessons/${id}
 const answers = (source: string, kind: string) =>
   join(ROOT, `scripts/import-study/answers/opponent-${source}-${kind}.jsonl`);
 
-type Engine = Awaited<ReturnType<typeof nodeStockfish>>;
-
 /** The opponent's moves: their lesson's, else club players' common ones, else Stockfish's. */
-function opponentModel(theirs: Lesson, engine: Engine, source: string) {
+function opponentModel(theirs: Lesson, engine: NodeStockfish, source: string) {
   const explorer = lichessExplorer({ cacheFile: answers(source, 'explorer') });
   return async ({ pos, ucis }: Step): Promise<readonly Uci[]> => {
     const key = positionKey(pos);
@@ -131,7 +129,7 @@ const toCandidate = ({ san, evaluation }: { san: string; evaluation: Evaluation 
 });
 
 /** Fills gaps with Stockfish's moves, Fable picking among near-best ones; counts what it did. */
-function gapFiller(source: string, mine: Lesson, style: string, engine: Engine) {
+function gapFiller(source: string, mine: Lesson, style: string, engine: NodeStockfish) {
   const picks = answersFile<{ key: string; move: string }>(
     answers(source, 'picks'),
     (row) => row.key,

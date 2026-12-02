@@ -21,22 +21,22 @@ import {
 } from '@/evaluation/evaluation';
 import type { Color } from '@/game/replay';
 import type { PositionKey, Uci } from '@/lesson/lesson';
-import { LikeliestFirst } from '@/lesson/likeliestFirst';
 
 import { gainIfKnown } from './gain';
 import { type Limits, LIMITS } from './limits';
 import { type Disagreement, payoff } from './payoff';
 import {
   type Answers,
-  punishingLoss,
+  append,
   type Context,
   legalChild,
   type Node,
+  punishingLoss,
   type Replies,
+  type Reply,
   type Request,
   requestLog,
-  resultAt,
-  walkTo,
+  Walk,
 } from './walk';
 
 /** A confirmed opportunity. Everything here is derived from the answers. */
@@ -118,10 +118,10 @@ export interface FinderResult {
  * its cue's replies and its payoff are known. Other replies go on, as does the
  * punishing side's move (its own moves, else Stockfish's best). A mistake
  * whose punishment nearly everyone finds (gain under `minGain`) is no find,
- * and the walk goes on past it. The walk stops where the game is over, at
- * thin positions, below the reach floor and past the ply cap; a position
- * reached again is not walked again, though its reach counts every way in
- * (`reachOf`), and a cue several mistakes lead to is one find.
+ * and the walk goes on past it. The walk (`Walk`) stops where the game is
+ * over, at thin positions, below the reach floor and past the ply cap; a
+ * position reached again is not walked again, though its reach counts every
+ * way in (`reachOf`), and a cue several mistakes lead to is one find.
  */
 export function findOpportunities({
   start,
@@ -134,46 +134,26 @@ export function findOpportunities({
   const { requests, ask } = requestLog();
   const context: Context = { side, answers, limits, ask };
 
-  const opening = walkTo(start, line);
-  if (!opening) throw new Error(`The finder's start line isn't legal: ${start} ${line.join(' ')}`);
-  const lastPly = line.length + limits.maxPlies;
-  // Most reached first, then in the order added.
-  const frontier = new LikeliestFirst<Node>((node) => node.reach);
-  frontier.push(opening);
-  const visited = new Set<PositionKey>();
-  const moves: Move[] = [];
+  const walk = new Walk(start, line, context);
   const finds = new Map<PositionKey, { confirmed: Confirmed; from: PositionKey }[]>();
-  const thinKeys = new Map<PositionKey, readonly Uci[]>();
-
-  for (let node = frontier.pop(); node; node = frontier.pop()) {
-    if (visited.has(node.key) || node.line.length > lastPly || resultAt(node)) continue;
-    visited.add(node.key);
+  for (const node of walk) {
     if (node.pos.turn === side) {
       const { ucis, guided } = punishingMoves(node, context);
-      for (const uci of ucis) {
-        const next = legalChild(node, uci, node.reach);
-        moves.push({ from: node.key, to: next.key, share: 1, guided, chosen: true });
-        frontier.push(next);
-      }
+      for (const uci of ucis) walk.play(node, uci, guided);
       continue;
     }
-    const steps = erringSteps(node, context);
-    if (steps === 'thin') {
-      thinKeys.set(node.key, node.line);
-      continue;
-    }
-    for (const { next, share, confirmed } of steps) {
-      moves.push({ from: node.key, to: next.key, share, guided: true, chosen: false });
-      if (confirmed) {
-        append(finds, next.key, { confirmed, from: node.key });
-      } else if (next.reach >= limits.reachFloor) frontier.push(next);
+    const replies = walk.replies(node);
+    if (!replies || replies === 'thin') continue;
+    for (const { reply, confirmed } of erringSteps(node, replies, context)) {
+      walk.follow(node, reply, !!confirmed);
+      if (confirmed) append(finds, reply.next.key, { confirmed, from: node.key });
     }
   }
   // The walk plays from positions up to `maxPlies` past the opening, so a cue can be a move further.
-  const reach = reachOf(opening.key, moves, limits.maxPlies);
-  const cueReach = reachOf(opening.key, moves, limits.maxPlies + 1);
+  const reach = walk.reachOf();
+  const cueReach = walk.reachOf(limits.maxPlies + 1);
   const setUps = new Map<PositionKey, PositionKey[]>();
-  for (const { from, to, chosen } of moves) if (!chosen) append(setUps, to, from);
+  for (const { from, to, chosen } of walk.moves) if (!chosen) append(setUps, to, from);
   const sorted = [...finds]
     .map(([cue, ways]): Find => {
       // On the guide if the guide's moves alone lead to one of its mistakes.
@@ -194,8 +174,8 @@ export function findOpportunities({
       };
     })
     .sort(byScore);
-  const thin = [...thinKeys]
-    .map(([key, line]) => ({ line, key, reach: reach(key, false) }))
+  const thin = walk.thin
+    .map(({ line, key }) => ({ line, key, reach: reach(key, false) }))
     .sort((a, b) => b.reach - a.reach);
   const kept = (find: Find) => keeps(find, limits);
   const guided = sorted.filter((find) => find.onGuide);
@@ -206,129 +186,6 @@ export function findOpportunities({
     thin,
     requests,
   };
-}
-
-/** One move the walk took: between which positions, and its share of the games where it is played (1 for a chosen move). */
-export interface Move {
-  readonly from: PositionKey;
-  readonly to: PositionKey;
-  readonly share: number;
-  /** Whether a move order through it stays on the guide: the guide's punishing-side move, or any erring-side reply. */
-  readonly guided: boolean;
-  /** The punishing side's move: chosen, not a share of games, so its position takes its most reached move, not their sum. */
-  readonly chosen: boolean;
-}
-
-/**
- * Each walked position's reach: the share of games that get there within
- * `plies` moves when the punishing side steers toward it. Every move order
- * counts: erring-side replies add up, weighted by share, so the games of two
- * move orders that meet (a transposition) add up, while the punishing side
- * plays whichever of its moves gets there most, so two book moves that meet
- * again count their games once. A game counts where it first gets there, so
- * the start stays 1 and each game counts once. With `onGuide`, only guided
- * moves count (`Move.guided`). Given several positions, the share of games
- * that get to any of them, steering toward any. Reach stays derived: nothing
- * stores it.
- */
-export function reachOf(start: PositionKey, moves: readonly Move[], plies: number) {
-  // Each laid out by ply the first time it is asked for, since a lesson asks only on the guide.
-  let all: ReturnType<typeof reachOver> | undefined;
-  let guided: ReturnType<typeof reachOver> | undefined;
-  const over = (onGuide: boolean) =>
-    onGuide
-      ? (guided ??= reachOver(
-          start,
-          movesByPly(
-            start,
-            moves.filter((move) => move.guided),
-            plies,
-          ),
-        ))
-      : (all ??= reachOver(start, movesByPly(start, moves, plies)));
-  return (keys: PositionKey | readonly PositionKey[], onGuide: boolean) =>
-    over(onGuide)(typeof keys === 'string' ? [keys] : keys);
-}
-
-/** A move a game from the start can play after `ply` moves. */
-interface PlyMove {
-  readonly move: Move;
-  readonly ply: number;
-}
-
-/** The reach of each set of positions over `steps` (`movesByPly`), worked out the first time it is asked for. */
-function reachOver(start: PositionKey, steps: readonly PlyMove[]) {
-  const known = new Map<string, number>();
-  return (targets: readonly PositionKey[]) => {
-    const id = targets.join(' ');
-    let reach = known.get(id);
-    if (reach === undefined) {
-      reach = steeredReach(start, new Set(targets), steps);
-      known.set(id, reach);
-    }
-    return reach;
-  };
-}
-
-/**
- * The share of games that reach one of `targets` from `start` when the
- * punishing side steers toward them: dynamic programming worked back from the
- * targets (1 each, at every ply) over `steps`, a position's value at each ply
- * from its moves' values one ply later, so read from the last ply back, each
- * value is complete before a move into it reads it. Each step is read once,
- * so the work grows with the moves times the plies each can be played at,
- * not with the move orders. A game that reaches a target is counted there,
- * so moves out of a target are not read.
- */
-function steeredReach(
-  start: PositionKey,
-  targets: ReadonlySet<PositionKey>,
-  steps: readonly PlyMove[],
-): number {
-  const byPly: Map<PositionKey, number>[] = [];
-  const at = (key: PositionKey, ply: number) =>
-    targets.has(key) ? 1 : (byPly[ply]?.get(key) ?? 0);
-  for (let i = steps.length - 1; i >= 0; i--) {
-    const { move, ply } = steps[i];
-    if (targets.has(move.from)) continue;
-    const through = at(move.to, ply + 1) * move.share;
-    if (!through) continue;
-    const values = (byPly[ply] ??= new Map());
-    const before = values.get(move.from) ?? 0;
-    values.set(move.from, move.chosen ? Math.max(before, through) : before + through);
-  }
-  return at(start, 0);
-}
-
-/**
- * The moves a game from `start` can play within `plies` moves, each with the
- * ply it is played at, ply by ply. A position reached at several plies has
- * its moves at each, so a move order that goes round a circle still counts
- * where it leads somewhere new.
- */
-function movesByPly(start: PositionKey, moves: readonly Move[], plies: number): PlyMove[] {
-  const out = new Map<PositionKey, Move[]>();
-  for (const move of moves) append(out, move.from, move);
-  const steps: PlyMove[] = [];
-  let level = new Set([start]);
-  for (let ply = 0; ply < plies && level.size; ply++) {
-    const next = new Set<PositionKey>();
-    for (const key of level) {
-      for (const move of out.get(key) ?? []) {
-        steps.push({ move, ply });
-        next.add(move.to);
-      }
-    }
-    level = next;
-  }
-  return steps;
-}
-
-/** Adds `value` to `map`'s list at `key`, starting the list where there is none. */
-function append<K, V>(map: Map<K, V[]>, key: K, value: V) {
-  const list = map.get(key);
-  if (list) list.push(value);
-  else map.set(key, [value]);
 }
 
 /**
@@ -350,51 +207,38 @@ function punishingMoves(
   return { ucis: best ? [best] : [], guided: false };
 }
 
-/** A reply where the erring side moves: its position and share, and the find it makes once confirmed (else the walk goes on from it). */
+/** A reply where the erring side moves, and the find it makes once confirmed (else the walk goes on from it). */
 interface ErringStep {
-  readonly next: Node;
-  readonly share: number;
+  readonly reply: Reply;
   readonly confirmed?: Confirmed;
 }
 
 /**
- * The erring side's replies at `node` over the share floor, most played
- * first: each a find once confirmed, or a reply to walk on from. A reply
- * still being judged is neither. `'thin'` where the position is.
+ * The erring side's `replies` at `node` (`Walk.replies`) that are judged:
+ * each a find once confirmed, or a reply to walk on from. A reply still being
+ * judged is neither.
  */
-function erringSteps(node: Node, context: Context): ErringStep[] | 'thin' {
+function erringSteps(node: Node, replies: readonly Reply[], context: Context): ErringStep[] {
   const { answers, limits, ask } = context;
-  const replies = answers.replies(node);
-  if (!replies) {
-    ask('replies', node);
-    return [];
-  }
-  if (replies.thin) return 'thin';
-  const played = Object.entries(replies.shares)
-    .filter(([, share]) => share >= limits.shareFloor)
-    .sort(([, a], [, b]) => b - a);
   const before = sketchOnly(answers.analysis(node));
   if (!before) {
     ask('sketch', node);
     return [];
   }
-  return played.flatMap(([uci, share]): ErringStep[] => {
-    // A move that ends the game leaves nothing to punish, and no line to walk on.
-    const cue = legalChild(node, uci, node.reach * share);
-    if (resultAt(cue)) return [];
-    const walkOn = [{ next: cue, share }];
+  return replies.flatMap((reply): ErringStep[] => {
+    const { uci, share, next: cue } = reply;
     const after = sketchOnly(answers.analysis(cue));
     if (!after) {
       ask('sketch', cue);
       return [];
     }
     const screened = moveLoss(before, after, uci, node.pos.turn);
-    if (!screened || screened.loss < MISTAKE_LOSS) return walkOn;
+    if (!screened || screened.loss < MISTAKE_LOSS) return [{ reply }];
     const confirmed = confirm({ node, before }, { cue, after }, share, context);
     if (confirmed === 'pending') return [];
-    return confirmed && worthKnowing(confirmed, limits)
-      ? [{ next: cue, share, confirmed }]
-      : walkOn;
+    // A mistake not worth knowing is no find: the walk goes on past it.
+    if (!confirmed || !worthKnowing(confirmed, limits)) return [{ reply }];
+    return [{ reply, confirmed }];
   });
 }
 
