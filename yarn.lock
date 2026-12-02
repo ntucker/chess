@@ -1048,43 +1048,43 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@data-client/core@npm:^0.19.0":
-  version: 0.19.0
-  resolution: "@data-client/core@npm:0.19.0"
+"@data-client/core@npm:^0.19.2":
+  version: 0.19.2
+  resolution: "@data-client/core@npm:0.19.2"
   dependencies:
     "@babel/runtime": "npm:^7.20.0 || ^8.0.0"
-    "@data-client/normalizr": "npm:^0.19.0"
+    "@data-client/normalizr": "npm:^0.19.2"
     flux-standard-action: "npm:^2.1.1"
-  checksum: 10c0/2639f62c7d9c32234ecf61d9f45fe957359fe3a7ade85134ebb6d34cb46bdd2677021f31db8f1376432d83b5a99e394d10cced3bebad9c324189b7a2f2d12759
+  checksum: 10c0/9564d982995c39aab7c8fcddc5e652087d703f0ccd4e4dde8d41b5dd01f89ac6ad82eeafd108acf109b56550183e68106ffa069bb53c261362c941cc80db8241
   languageName: node
   linkType: hard
 
-"@data-client/endpoint@npm:^0.19.0":
-  version: 0.19.0
-  resolution: "@data-client/endpoint@npm:0.19.0"
+"@data-client/endpoint@npm:^0.19.2":
+  version: 0.19.2
+  resolution: "@data-client/endpoint@npm:0.19.2"
   dependencies:
     "@babel/runtime": "npm:^7.20.0 || ^8.0.0"
   bin:
     data-client-skills: ./bin/data-client-skills.mjs
-  checksum: 10c0/bbc405ed1a7fd01a2b25b157ee535cd3aa8d3421b9d5a76b8f534e2600ee3172d49b4df44bdaab8e0ee422a98780646652c3daa603bba2de3235e50e9ac3c2a7
+  checksum: 10c0/d90c1bbe04916e6562e24a271e39b0fedd3101cc625a3889ccbe2953e95f01a10b506b38940f7ecc915fc6b1d7181a3c72612d898fa439bab266d7caa992646e
   languageName: node
   linkType: hard
 
-"@data-client/normalizr@npm:^0.19.0":
-  version: 0.19.0
-  resolution: "@data-client/normalizr@npm:0.19.0"
+"@data-client/normalizr@npm:^0.19.2":
+  version: 0.19.2
+  resolution: "@data-client/normalizr@npm:0.19.2"
   dependencies:
     "@babel/runtime": "npm:^7.20.0 || ^8.0.0"
-  checksum: 10c0/27479520fff7f84fcf8c4e2d83da9f4f231fddd5362bcfebc7151eae18a70dfdebc804de5a9f534763d31afb44ce82370cb6a6dbd79e39a587966cb8ce254938
+  checksum: 10c0/9a9c9121b855d49a131a0adcb6cddfc6408f14409586b8c54d4968554147a95f9c2c527dbddeff31618c13e5d2681b5473d00526ee6500772cf524163fa6b75c
   languageName: node
   linkType: hard
 
-"@data-client/react@npm:^0.19.1":
-  version: 0.19.1
-  resolution: "@data-client/react@npm:0.19.1"
+"@data-client/react@npm:^0.19.2":
+  version: 0.19.2
+  resolution: "@data-client/react@npm:0.19.2"
   dependencies:
     "@babel/runtime": "npm:^7.20.0 || ^8.0.0"
-    "@data-client/core": "npm:^0.19.0"
+    "@data-client/core": "npm:^0.19.2"
     "@data-client/use-enhanced-reducer": "npm:^0.2.0"
   peerDependencies:
     "@react-navigation/native": ^6.0.0 || ^7.0.0
@@ -1097,20 +1097,20 @@ __metadata:
       optional: true
   bin:
     data-client-skills: ./bin/data-client-skills.mjs
-  checksum: 10c0/840a733b7f04af20be654f47b8e8c229b4954bdcb1658268e368b4cc78d1dbae59e2cc84b2c27c8ec5573801f93da18b0ec7a89a331b8b32c787f44373d0bd0f
+  checksum: 10c0/462076f28ed3ace0dd34b2284f46a82e0c0b33108c69fd116f72a396d99449a495397c2fefe3b11222c09e02e77e971cc696eed980a224d0c726e7fb90aee2c8
   languageName: node
   linkType: hard
 
-"@data-client/rest@npm:^0.19.0":
-  version: 0.19.0
-  resolution: "@data-client/rest@npm:0.19.0"
+"@data-client/rest@npm:^0.19.2":
+  version: 0.19.2
+  resolution: "@data-client/rest@npm:0.19.2"
   dependencies:
     "@babel/runtime": "npm:^7.20.0 || ^8.0.0"
-    "@data-client/endpoint": "npm:^0.19.0"
+    "@data-client/endpoint": "npm:^0.19.2"
     path-to-regexp: "npm:^8.1.0"
   bin:
     data-client-skills: ./bin/data-client-skills.mjs
-  checksum: 10c0/5ba1f1bc66b791fcaf3d540188cb6fc4162d5607de5980f9ea51ada318054fb4d9269ead6c9aef358f3f98ac95899478f5dc473e8d4bd5edaad3450165c3e69c
+  checksum: 10c0/f470f5473861a75081894f26e6d9add24a00fbcab54d2c8f9be5b39612a7345abefd12afd779b007021210983cb410aaca7745731fe78b66b051b97faa86776b
   languageName: node
   linkType: hard
 
@@ -9589,8 +9589,8 @@ __metadata:
   dependencies:
     "@babel/core": "npm:^7.29.13"
     "@babel/preset-typescript": "npm:^7.29.7"
-    "@data-client/react": "npm:^0.19.1"
-    "@data-client/rest": "npm:^0.19.0"
+    "@data-client/react": "npm:^0.19.2"
+    "@data-client/rest": "npm:^0.19.2"
     "@expo-google-fonts/dm-mono": "npm:^0.4.2"
     "@expo-google-fonts/dm-serif-display": "npm:^0.4.2"
     "@expo-google-fonts/instrument-sans": "npm:^0.4.2"

@@ -18,7 +18,7 @@ import {
   getAnalysisBehind,
   PositionAnalysis,
 } from '@/resources/analysis';
-import { type ExplorerCounts, getExplorerCounts } from '@/resources/explorer';
+import { getExplorerCounts } from '@/resources/explorer';
 import { getMaiaShares } from '@/resources/maia';
 import { useNeedsStockfish } from '@/stockfish/demand';
 
@@ -202,9 +202,7 @@ function replyStore(ctrl: Controller, source: ReplySource) {
   const { band } = source;
   return {
     at: (spot: Spot, state: State<unknown>): Replies | undefined => {
-      // Data Client types a schema-less endpoint's stored answer as undefined.
-      const counted = ctrl.getResponse(getExplorerCounts, band, spot.key, state).data as
-        ExplorerCounts | undefined;
+      const counted = ctrl.getResponse(getExplorerCounts, band, spot.key, state).data;
       return counted && repliesFrom(spot.key, counted.counts, MIN_GAMES, counted.total);
     },
     failed: (spot: Spot, state: State<unknown>) =>
