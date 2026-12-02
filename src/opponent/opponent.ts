@@ -49,6 +49,13 @@ export const PATRICIA_STEPS: Record<PatriciaOpponent, { nodes: number; rating: n
   'patricia-full': { nodes: 500_000, rating: 3000 },
 };
 
+/**
+ * A rating on engine lists' scale (CCRL, and Stockfish's `UCI_Elo`) on
+ * Maia's human scale, by the common fit human ≈ 0.7 × engine + 840: engine
+ * ratings run far above human ones this high.
+ */
+export const humanRating = (engine: number) => 0.7 * engine + 840;
+
 /** The landmarks on the ladder, named for who plays there. */
 const PRESETS: Partial<Record<Opponent, string>> = {
   1100: 'Beginner',
