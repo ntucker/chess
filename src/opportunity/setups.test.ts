@@ -57,9 +57,10 @@ function settle(
   const has = (kind: Request['kind'], { key }: Spot) => asked.has(`${kind} ${key}`);
   const answers: Answers = {
     replies: (spot) => (has('replies', spot) ? from.replies(spot) : undefined),
-    analysis: (spot) =>
-      (has('full', spot) && fulls.get(spot.key)) ||
-      (has('full', spot) || has('sketch', spot) ? from.analysis(spot) : undefined),
+    analysis: (spot) => {
+      if (has('full', spot) && fulls.has(spot.key)) return fulls.get(spot.key);
+      return has('full', spot) || has('sketch', spot) ? from.analysis(spot) : undefined;
+    },
   };
   let result = walk(answers);
   for (let round = 0; result.requests.length && round < 50; round++) {

@@ -318,10 +318,10 @@ function setupsFrom(
   };
   const context: Context = { side, answers, limits, ask };
   /**
-   * The deepest search of `node` there is, once it is at least a sketch: a
-   * full search where one was asked for (a set-up, a reply judged a mistake
-   * at any depth, the position after it), else the sketch. So the walk's
-   * moves and ends read the full search wherever a mistake was confirmed.
+   * `node`'s analysis, once it is at least a sketch: the host's deepest
+   * (`Answers.analysis`), so a full search `full` or `likelyMistakes` asked
+   * for replaces the sketch (`sketched` takes a final analysis). The walk's
+   * moves and ends read it wherever a mistake was confirmed.
    */
   const sketch = (node: Node) => {
     if (!sketched.has(node.key)) {
