@@ -16,10 +16,11 @@ import {
   recordedMove,
 } from '@/game/replay';
 import type { PositionKey, Uci } from '@/lesson/lesson';
-import type { MaiaRating } from '@/maia/ratings';
+import { LikeliestFirst } from '@/lesson/likeliestFirst';
 import { moveShare } from '@/lesson/share';
+import type { MaiaRating } from '@/maia/ratings';
 
-import type { Limits } from './limits';
+import { type Limits, MIN_GAMES } from './limits';
 
 /** Games per move in one position, in the band the host answers for; a move missing was not played. */
 export type MoveCounts = Readonly<Record<Uci, number>>;
@@ -33,7 +34,7 @@ export type MoveCounts = Readonly<Record<Uci, number>>;
 export interface Replies {
   readonly shares: Readonly<Record<Uci, number>>;
   readonly thin: boolean;
-  /** The games that reach the position, where the source counts them (lichess); a move's share of them bounds the games after it. */
+  /** The games that reach the position, where the source counts them (lichess); a move's share of them is the games that play it. */
   readonly games?: number;
 }
 
@@ -171,6 +172,167 @@ export function walkTo(start: string, line: readonly Uci[]): Node | undefined {
   return node;
 }
 
+/** A position the counts along the way show fewer than `MIN_GAMES` games play into (`games`) is thin without asking. */
+export const thinBy = (games: number | undefined) => games !== undefined && games < MIN_GAMES;
+
+/** One move the walk took: between which positions, and its share of the games where it is played (1 for a chosen move). */
+export interface Move {
+  readonly from: PositionKey;
+  readonly to: PositionKey;
+  readonly share: number;
+  /** Whether a move order through it stays on the guide: the guide's punishing-side move, or any erring-side reply. */
+  readonly guided: boolean;
+  /** The punishing side's move: chosen, not a share of games, so its position takes its most reached move, not their sum. */
+  readonly chosen: boolean;
+}
+
+/** A reply of the erring side's that the walk can follow (`Walk.replies`): its share of the games, and its node. */
+export interface Reply {
+  readonly uci: Uci;
+  readonly share: number;
+  readonly next: Node;
+  /** The games that play it: its share of the games the position's count holds. */
+  readonly games?: number;
+}
+
+/**
+ * The walk both finders take from `start` after `line`, the most useful
+ * position first (`priority`; the most reached by default). The finder picks
+ * the punishing side's moves (`play`) and which of the erring side's replies
+ * to follow (`follow`); the walk keeps the rest. It skips a position walked
+ * already, one past the ply cap (`maxPlies` after `line`) and one where the
+ * game is over, offers no reply that ends the game (nothing is left to
+ * punish), and goes on from a reply only at the reach floor or over. It ends
+ * where a position is thin: by its own count, or, without asking the host,
+ * by the counts along the way (`gamesAt`): the most games any way in the
+ * walk has found plays into it. That is an estimate, not a limit: other move
+ * orders can bring more games, and a position walked as thin is walked again
+ * when another way in shows enough. It records each move it takes once
+ * (`moves`), for `reachOf`.
+ */
+export class Walk implements Iterable<Node> {
+  readonly opening: Node;
+  private readonly frontier: LikeliestFirst<Node>;
+  private readonly lastPly: number;
+  private readonly visited = new Map<PositionKey, Node>();
+  /** The most games any way in found so far plays into each position; none at the opening. */
+  private readonly games = new Map<PositionKey, number>();
+  /** Every move taken, each once, by where it goes from and to. */
+  private readonly taken = new Map<string, Move>();
+  private readonly thinEnds = new Map<PositionKey, Node>();
+
+  constructor(
+    start: string,
+    line: readonly Uci[],
+    private readonly context: Context,
+    priority: (node: Node) => number = (node) => node.reach,
+  ) {
+    const opening = walkTo(start, line);
+    if (!opening) throw new Error(`The start line isn't legal: ${start} ${line.join(' ')}`);
+    this.opening = opening;
+    this.lastPly = line.length + context.limits.maxPlies;
+    this.frontier = new LikeliestFirst(priority);
+    this.frontier.push(opening);
+  }
+
+  *[Symbol.iterator](): Iterator<Node> {
+    for (let node = this.frontier.pop(); node; node = this.frontier.pop()) {
+      if (this.visited.has(node.key) || node.line.length > this.lastPly || resultAt(node)) continue;
+      this.visited.set(node.key, node);
+      yield node;
+    }
+  }
+
+  /** The most games any way in found so far plays into `key`; undefined before the walk meets counts. */
+  gamesAt(key: PositionKey) {
+    return this.games.get(key);
+  }
+
+  /** Whether the counts along the way alone show too few games reach `key` (`gamesAt`). */
+  isThin(key: PositionKey) {
+    return thinBy(this.games.get(key));
+  }
+
+  /** Where the walk ended thin. */
+  get thin(): readonly Node[] {
+    return [...this.thinEnds.values()];
+  }
+
+  /** Every move taken, each once, in the order taken. */
+  get moves(): readonly Move[] {
+    return [...this.taken.values()];
+  }
+
+  /** `reachOf` over the moves taken, within `plies` of the opening: each position's reach, on the guide or off it. */
+  reachOf(plies = this.context.limits.maxPlies) {
+    return reachOf(this.opening.key, this.moves, plies);
+  }
+
+  /** Plays the punishing side's `uci` at `node` and walks on from it, `guided` where it is the guide's move (`Move.guided`). */
+  play(node: Node, uci: Uci, guided: boolean): Node {
+    const next = legalChild(node, uci, node.reach);
+    this.record({ from: node.key, to: next.key, share: 1, guided, chosen: true });
+    this.raiseGames(next.key, this.gamesAt(node.key));
+    this.frontier.push(next);
+    return next;
+  }
+
+  /**
+   * The erring side's replies at `node` the walk can follow: those over the
+   * share floor, most played first. `'thin'` where too few games reach it;
+   * undefined while its replies are asked for.
+   */
+  replies(node: Node): readonly Reply[] | 'thin' | undefined {
+    if (this.isThin(node.key)) return this.endsThin(node);
+    // Walked again once another way in lifted it: no longer thin unless its own count says so.
+    this.thinEnds.delete(node.key);
+    const counted = this.context.answers.replies(node);
+    if (!counted) {
+      this.context.ask('replies', node);
+      return undefined;
+    }
+    if (counted.thin) return this.endsThin(node);
+    return Object.entries(counted.shares)
+      .filter(([, share]) => share >= this.context.limits.shareFloor)
+      .sort(([, a], [, b]) => b - a)
+      .flatMap(([uci, share]) => {
+        const next = legalChild(node, uci, node.reach * share);
+        const games = counted.games && counted.games * share;
+        return resultAt(next) ? [] : [{ uci, share, next, games }];
+      });
+  }
+
+  /** Takes the erring side's `reply` at `node`, and walks on from it unless it `ends` the line (a find). */
+  follow(node: Node, reply: Reply, ends = false) {
+    const { next, share, games } = reply;
+    this.record({ from: node.key, to: next.key, share, guided: true, chosen: false });
+    this.raiseGames(next.key, games);
+    if (!ends && next.reach >= this.context.limits.reachFloor) this.frontier.push(next);
+  }
+
+  private endsThin(node: Node) {
+    this.thinEnds.set(node.key, node);
+    return 'thin' as const;
+  }
+
+  private record(move: Move) {
+    const id = `${move.from} ${move.to}`;
+    if (!this.taken.has(id)) this.taken.set(id, move);
+  }
+
+  /** Raises `key`'s games to `games` (`gamesAt`); a position walked while thin is walked again once that lifts it. */
+  private raiseGames(key: PositionKey, games: number | undefined) {
+    if (games === undefined) return;
+    const wasThin = this.isThin(key);
+    this.games.set(key, Math.max(this.games.get(key) ?? 0, games));
+    const walked = this.visited.get(key);
+    if (walked && wasThin && !this.isThin(key)) {
+      this.visited.delete(key);
+      this.frontier.push(walked);
+    }
+  }
+}
+
 /**
  * Lichess's `counts` at the position `key` as replies: each move's share
  * (`moveShare`: over `total`, the games reaching the position, where the
@@ -209,3 +371,115 @@ export const maiaReplies = (shares: Readonly<Record<Uci, number>>): Replies => (
   shares,
   thin: false,
 });
+
+/**
+ * Each walked position's reach: the share of games that get there within
+ * `plies` moves when the punishing side steers toward it. Every move order
+ * counts: erring-side replies add up, weighted by share, so the games of two
+ * move orders that meet (a transposition) add up, while the punishing side
+ * plays whichever of its moves gets there most, so two book moves that meet
+ * again count their games once. A game counts where it first gets there, so
+ * the start stays 1 and each game counts once. With `onGuide`, only guided
+ * moves count (`Move.guided`). Given several positions, the share of games
+ * that get to any of them, steering toward any. Reach stays derived: nothing
+ * stores it.
+ */
+export function reachOf(start: PositionKey, moves: readonly Move[], plies: number) {
+  // Each laid out by ply the first time it is asked for, since a lesson asks only on the guide.
+  let all: ReturnType<typeof reachOver> | undefined;
+  let guided: ReturnType<typeof reachOver> | undefined;
+  const over = (onGuide: boolean) =>
+    onGuide
+      ? (guided ??= reachOver(
+          start,
+          movesByPly(
+            start,
+            moves.filter((move) => move.guided),
+            plies,
+          ),
+        ))
+      : (all ??= reachOver(start, movesByPly(start, moves, plies)));
+  return (keys: PositionKey | readonly PositionKey[], onGuide: boolean) =>
+    over(onGuide)(typeof keys === 'string' ? [keys] : keys);
+}
+
+/** A move a game from the start can play after `ply` moves. */
+interface PlyMove {
+  readonly move: Move;
+  readonly ply: number;
+}
+
+/** The reach of each set of positions over `steps` (`movesByPly`), worked out the first time it is asked for. */
+function reachOver(start: PositionKey, steps: readonly PlyMove[]) {
+  const known = new Map<string, number>();
+  return (targets: readonly PositionKey[]) => {
+    const id = targets.join(' ');
+    let reach = known.get(id);
+    if (reach === undefined) {
+      reach = steeredReach(start, new Set(targets), steps);
+      known.set(id, reach);
+    }
+    return reach;
+  };
+}
+
+/**
+ * The share of games that reach one of `targets` from `start` when the
+ * punishing side steers toward them: dynamic programming worked back from the
+ * targets (1 each, at every ply) over `steps`, a position's value at each ply
+ * from its moves' values one ply later, so read from the last ply back, each
+ * value is complete before a move into it reads it. Each step is read once,
+ * so the work grows with the moves times the plies each can be played at,
+ * not with the move orders. A game that reaches a target is counted there,
+ * so moves out of a target are not read.
+ */
+function steeredReach(
+  start: PositionKey,
+  targets: ReadonlySet<PositionKey>,
+  steps: readonly PlyMove[],
+): number {
+  const byPly: Map<PositionKey, number>[] = [];
+  const at = (key: PositionKey, ply: number) =>
+    targets.has(key) ? 1 : (byPly[ply]?.get(key) ?? 0);
+  for (let i = steps.length - 1; i >= 0; i--) {
+    const { move, ply } = steps[i];
+    if (targets.has(move.from)) continue;
+    const through = at(move.to, ply + 1) * move.share;
+    if (!through) continue;
+    const values = (byPly[ply] ??= new Map());
+    const before = values.get(move.from) ?? 0;
+    values.set(move.from, move.chosen ? Math.max(before, through) : before + through);
+  }
+  return at(start, 0);
+}
+
+/**
+ * The moves a game from `start` can play within `plies` moves, each with the
+ * ply it is played at, ply by ply. A position reached at several plies has
+ * its moves at each, so a move order that goes round a circle still counts
+ * where it leads somewhere new.
+ */
+function movesByPly(start: PositionKey, moves: readonly Move[], plies: number): PlyMove[] {
+  const out = new Map<PositionKey, Move[]>();
+  for (const move of moves) append(out, move.from, move);
+  const steps: PlyMove[] = [];
+  let level = new Set([start]);
+  for (let ply = 0; ply < plies && level.size; ply++) {
+    const next = new Set<PositionKey>();
+    for (const key of level) {
+      for (const move of out.get(key) ?? []) {
+        steps.push({ move, ply });
+        next.add(move.to);
+      }
+    }
+    level = next;
+  }
+  return steps;
+}
+
+/** Adds `value` to `map`'s list at `key`, starting the list where there is none. */
+export function append<K, V>(map: Map<K, V[]>, key: K, value: V) {
+  const list = map.get(key);
+  if (list) list.push(value);
+  else map.set(key, [value]);
+}

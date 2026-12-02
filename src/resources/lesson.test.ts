@@ -45,11 +45,15 @@ describe('shipped lessons', () => {
     expect(checkLesson(lesson)).toEqual([]);
   });
 
-  it.each(shippedIds)('%s measures every trap: its cost and its gain in each band', (id) => {
-    // The importer's opportunities step measures every mark, a study's trap or a find (piece D3).
+  it.each(shippedIds)('%s measures every trap: its cost, and its set-up or its gain', (id) => {
+    // The importer measures every mark, a study's trap or a find: its set-up in each band (piece M),
+    // or until a lesson's set-ups are measured, its gain in each band (piece D3).
     const lesson = readShippedLesson(id);
     const unmeasured = markedMoves(lesson)
-      .filter(({ move: { mistake } }) => mistake.cost === undefined || !mistake.gain)
+      .filter(
+        ({ key, move: { mistake } }) =>
+          mistake.cost === undefined || (!mistake.gain && !lesson.positions[key].setup),
+      )
       .map(({ key, move }) => markId(key, move.uci));
     expect(unmeasured).toEqual([]);
   });
