@@ -37,6 +37,7 @@ import {
   legalChild,
   type Node,
   punishingLoss,
+  type Replies,
   type Request,
   requestLog,
   resultAt,
@@ -79,7 +80,49 @@ export interface Setup {
    * lines out; an estimate has none.
    */
   readonly ends?: SetupEnds;
+  /** The lines `ends` sums, as the walk plays them from the set-up. With `ends` only. */
+  readonly lines?: TheirTurn;
 }
+
+/**
+ * Where a walked line ends: the punishing side mates or has a forced mate
+ * (`mate`), has another concrete advantage (`won`, `obviouslyWon`), or the
+ * game ends another way (`over`), each with its score for the punishing
+ * side; or the line stays open (`open`): out of moves (`Limits.setupMoves`),
+ * rarer than `Limits.lineFloor`, or with no move to walk. The payoff counts an
+ * open line at the set-up's best-play score less the punishing side's move
+ * costs on it.
+ */
+export type LineEnd =
+  { readonly kind: 'mate' | 'won' | 'over'; readonly score: number } | { readonly kind: 'open' };
+
+/** The erring side to move on a walked line: each of its replies the walk plays, most played first, or where the line ends. */
+export type TheirTurn = { readonly end: LineEnd } | { readonly replies: readonly LineReply[] };
+
+/** A reply of the erring side's on a walked line, and the line after it. */
+export interface LineReply {
+  readonly uci: Uci;
+  /** Its share of the band's games here; 0 where no one plays it, or too few games reach the position. */
+  readonly share: number;
+  /**
+   * Its weight in the payoff, of the replies walked here: its share, and on
+   * the best reply the games of every reply under `Limits.shareFloor` too.
+   */
+  readonly weight: number;
+  /** What it gives away, where it is a mistake as a set-up's are judged (`SetupMistake`). */
+  readonly cost?: number;
+  readonly then: OurTurn;
+}
+
+/**
+ * The punishing side to move on a walked line: the move the walk plays, with
+ * what it gives away beside the best, or where the line ends; where it ends
+ * in a concrete advantage, with the move that takes it: Stockfish's best,
+ * never one picked by how often our side plays it.
+ */
+export type OurTurn =
+  | { readonly end: LineEnd; readonly uci?: Uci }
+  | { readonly uci: Uci; readonly cost: number; readonly then: TheirTurn };
 
 /**
  * The best-play scores a set-up's payoff counts from, for the side that set it
@@ -102,19 +145,34 @@ export interface SetupScores {
  * 0.4 at 0.9 with cost 0.02, from a set-up at 0.35 and a board and before at
  * 0.5, pays 0.4 × 0.9 + 0.6 × (0.35 − 0.02) − 0.5 = 0.058.
  */
-export const setupPayoff = (
-  { won, score, cost }: SetupEnds,
-  { setup, before, board }: SetupScores,
-) => won * score + (1 - won) * (setup - cost) - Math.max(board, before);
+export const setupPayoff = ({ won, score, cost }: SetupEnds, scores: SetupScores) =>
+  won * score + (1 - won) * (scores.setup - cost) - setupBaseline(scores);
+
+/** What a set-up's payoff counts from: the higher of the board's and the before position's best-play score. */
+const setupBaseline = ({ board, before }: Pick<SetupScores, 'board' | 'before'>) =>
+  Math.max(board, before);
 
 /**
- * A set-up's trapped share over `base` (the payoff's baseline): its concrete
- * lines' share, counted whole when their mean score clears it. The share
+ * A set-up's trapped share from `scores`: its concrete lines' share, counted
+ * whole when their mean score clears the payoff's baseline (`setupBaseline`). The share
  * holds every line that reaches the game's end too, a draw or a loss among
  * them, so where those mix with wins it can overstate trapped (and
  * understate gain); their product is still the payoff.
  */
-export const setupTrapped = ({ won, score }: SetupEnds, base: number) => (score > base ? won : 0);
+export const setupTrapped = (
+  { won, score }: SetupEnds,
+  scores: Pick<SetupScores, 'board' | 'before'>,
+) => (score > setupBaseline(scores) ? won : 0);
+
+/**
+ * A set-up's payoff and trapped share with its gain (payoff ÷ trapped),
+ * where it traps something and its payoff clears `minPayoff`: the rule the
+ * finder and the lesson's list both keep set-ups by.
+ */
+export const setupWorth = (
+  { payoff, trapped }: { readonly payoff: number; readonly trapped: number },
+  minPayoff: number,
+) => (!trapped || payoff <= minPayoff ? undefined : { payoff, trapped, gain: payoff / trapped });
 
 export interface SetupInput {
   readonly start: string;
@@ -173,8 +231,21 @@ const sum = (outcomes: readonly Outcome[]): Outcome => ({
   concreteShare: outcomes.reduce((total, o) => total + o.concreteShare, 0),
 });
 
-const won = (score: number): Outcome => ({ concrete: score, concreteShare: 1, open: 0, cost: 0 });
-const OPEN: Outcome = { concrete: 0, concreteShare: 0, open: 1, cost: 0 };
+/** An outcome and the walked lines it sums. */
+interface Walked<Turn> {
+  readonly outcome: Outcome;
+  readonly turn: Turn;
+}
+
+/** A line that ends at `end`, its outcome read from it; `uci` takes a concrete advantage there. */
+const leaf = (end: LineEnd, uci?: Uci): Walked<{ end: LineEnd; uci?: Uci }> => ({
+  outcome:
+    end.kind === 'open'
+      ? { concrete: 0, concreteShare: 0, open: 1, cost: 0 }
+      : { concrete: end.score, concreteShare: 1, open: 0, cost: 0 },
+  turn: { end, ...(uci && { uci }) },
+});
+const OPEN = leaf({ kind: 'open' });
 
 /** A punishing move into a set-up: the position it's played from, and what it gives away beside the best. */
 interface Way {
@@ -261,6 +332,13 @@ function setupsFrom(
     if (!cut) log(kind, spot);
   };
   const context: Context = { side, answers, limits, ask };
+  /**
+   * `node`'s analysis, once it is at least a sketch (`sketchOnly`, which
+   * admits a final analysis too): the host's deepest (`Answers.analysis`).
+   * Once a 'full' request is answered (a set-up, a mistake confirmed at any
+   * depth), its search replaces the sketch, and the walk's moves and ends
+   * read it.
+   */
   const sketch = (node: Node) => {
     if (!sketched.has(node.key)) {
       if (sketched.size >= limits.sketches) {
@@ -316,12 +394,18 @@ function setupsFrom(
    * the games after it: each over the share floor, the rest of the games on
    * its best move; only its best where the position is thin, which a bound
    * on the games reaching it (`games`) can tell without asking (`thinBy`):
-   * every position after a thin one is thinner still.
+   * every position after a thin one is thinner still. `counted` holds the
+   * replies, unless the position is thin.
    */
   const erringMoves = (
     node: Node,
     games: number | undefined,
-  ): (readonly [Uci, number, number | undefined])[] | undefined => {
+  ):
+    | {
+        readonly moves: readonly (readonly [Uci, number, number | undefined])[];
+        readonly counted?: Replies;
+      }
+    | undefined => {
     const thinAlready = thinBy(games);
     const replies = thinAlready ? undefined : answers.replies(node);
     if (!thinAlready && !replies) ask('replies', node);
@@ -329,7 +413,8 @@ function setupsFrom(
     if ((!thinAlready && !replies) || !analysis) return undefined;
     const best = analysis.lines[0]?.uci;
     // A thin position's own count bounds the games after it, so the walk asks nothing further down.
-    if (!replies || replies.thin) return best ? [[best, 1, replies?.games ?? games]] : [];
+    if (!replies || replies.thin)
+      return { moves: best ? [[best, 1, replies?.games ?? games]] : [] };
     const kept = Object.entries(replies.shares).filter(([, share]) => share >= limits.shareFloor);
     const after = (share: number) => replies.games && replies.games * share;
     const rest = 1 - kept.reduce((total, [, share]) => total + share, 0);
@@ -345,13 +430,19 @@ function setupsFrom(
       else weighted[at] = [best, weighted[at][1] + rest, weighted[at][2]];
     }
     const total = weighted.reduce((sum, [, share]) => sum + share, 0);
-    return weighted.map(([uci, share, bound]) => [uci, share / total, bound] as const);
+    return {
+      moves: weighted.map(([uci, share, bound]) => [uci, share / total, bound] as const),
+      counted: replies,
+    };
   };
 
-  const outcomes = new Map<string, Outcome | typeof PENDING>();
+  const outcomes = new Map<string, Walked<OurTurn> | typeof PENDING>();
+  /** Where the game ends at `node`: mate where the punishing side gave it. */
   const ended = (node: Node) => {
     const result = resultAt(node);
-    return result && won(scoreFor(resultEvaluation(result), side));
+    if (!result) return undefined;
+    const score = scoreFor(resultEvaluation(result), side);
+    return leaf({ kind: result.winner === side ? 'mate' : 'over', score });
   };
   /**
    * The punishing side to move at `node`, with `left` of its moves before an
@@ -368,7 +459,7 @@ function setupsFrom(
     left: number,
     chance: number,
     games: number | undefined,
-  ): Outcome | undefined => {
+  ): Walked<OurTurn> | undefined => {
     const id = `${node.key} ${left} ${thinBy(games)} ${chance}`;
     if (!outcomes.has(id)) outcomes.set(id, outcomeOf(node, left, chance, games) ?? PENDING);
     const known = outcomes.get(id)!;
@@ -379,15 +470,16 @@ function setupsFrom(
     left: number,
     chance: number,
     games: number | undefined,
-  ): Outcome | undefined => {
+  ): Walked<OurTurn> | undefined => {
     const over = ended(node);
     if (over) return over;
     const analysis = sketch(node);
     if (!analysis) return undefined;
-    if (concrete(node, analysis)) return won(scoreOf(analysis));
+    const kind = concreteEnd(node, analysis);
+    if (kind) return leaf({ kind, score: scoreOf(analysis) }, analysis.lines[0].uci);
     if (left === 0 || chance < limits.lineFloor) return OPEN;
     const here = scoreOf(analysis);
-    let best: { after: Outcome; cost: number } | undefined;
+    let best: { after: Walked<TheirTurn>; uci: Uci; cost: number } | undefined;
     let pending = false;
     for (const { uci, cost } of bestMoves(node, analysis)) {
       const after = theirs(legalChild(node, uci, 0), left - 1, chance, games);
@@ -395,35 +487,61 @@ function setupsFrom(
       // A move's costs count on its unconverted lines only.
       else if (
         !best ||
-        valueAt(after, here) - after.open * cost >
-          valueAt(best.after, here) - best.after.open * best.cost
+        valueAt(after.outcome, here) - after.outcome.open * cost >
+          valueAt(best.after.outcome, here) - best.after.outcome.open * best.cost
       )
-        best = { after, cost };
+        best = { after, uci, cost };
     }
     if (pending) return undefined;
-    return best ? scaled(best.after, 1, best.cost) : OPEN;
+    if (!best) return OPEN;
+    const { after, uci, cost } = best;
+    return { outcome: scaled(after.outcome, 1, cost), turn: { uci, cost, then: after.turn } };
   };
   const theirs = (
     node: Node,
     left: number,
     chance: number,
     games: number | undefined,
-  ): Outcome | undefined => {
+  ): Walked<TheirTurn> | undefined => {
     const over = ended(node);
     if (over) return over;
-    const moves = erringMoves(node, games);
-    if (!moves) return undefined;
+    const erring = erringMoves(node, games);
+    if (!erring) return undefined;
+    const { moves, counted } = erring;
     if (!moves.length) return OPEN;
-    const each = moves.map(([uci, weight, bound]) => {
+    // Judged as a set-up's mistakes are, so the payoff waits on their full searches too; a thin
+    // position walks only its best move.
+    const mistakes = counted ? mistakesAt(node) : [];
+    const weighted: Outcome[] = [];
+    const replies: LineReply[] = [];
+    let pending = !mistakes;
+    for (const [uci, weight, bound] of moves) {
       const after = ours(legalChild(node, uci, 0), left, chance * weight, bound);
-      return after && scaled(after, weight);
-    });
-    return each.every((o) => o) ? sum(each as Outcome[]) : undefined;
+      if (!after) pending = true;
+      if (!after || !mistakes) continue;
+      weighted.push(scaled(after.outcome, weight));
+      const cost = mistakes.find((mistake) => mistake.uci === uci)?.cost;
+      replies.push({
+        uci,
+        share: counted?.shares[uci] ?? 0,
+        weight,
+        ...(cost !== undefined && { cost }),
+        then: after.turn,
+      });
+    }
+    if (pending) return undefined;
+    return {
+      outcome: sum(weighted),
+      turn: { replies: replies.sort((a, b) => b.share - a.share) },
+    };
   };
-  /** A concrete advantage: the punishing side's forced mate on sight, else `obviouslyWon`. */
-  const concrete = (node: Node, analysis: Analysis) =>
-    forSide(analysis.lines[0].evaluation.mate ?? 0, side) > 0 ||
-    obviouslyWon(node, analysis, context);
+  /** How the line ends at `node` if the punishing side has a concrete advantage: a forced mate on sight, else `obviouslyWon`. */
+  const concreteEnd = (node: Node, analysis: Analysis) =>
+    forSide(analysis.lines[0].evaluation.mate ?? 0, side) > 0
+      ? ('mate' as const)
+      : obviouslyWon(node, analysis, context)
+        ? ('won' as const)
+        : undefined;
 
   // The walk: most reached first (an estimate: nearest first), the punishing side's candidates and the
   // erring side's replies over the share floor, to the reach floor and the ply cap.
@@ -521,14 +639,15 @@ function setupsFrom(
     const [beforeAnalysis, setupAnalysis] = [full(way.from), full(node)];
     const after = theirs(node, limits.setupMoves, 1, gamesAt.get(node.key));
     if (!beforeAnalysis || !setupAnalysis || !after || board === undefined) return undefined;
-    const ends = endsOf(after);
+    const ends = endsOf(after.outcome);
     const scores = { setup: scoreOf(setupAnalysis), before: scoreOf(beforeAnalysis), board };
     return setupOf(way, mistakes, {
       before: scores.before,
       entering: Math.max(0, scores.before - scores.setup),
       payoff: setupPayoff(ends, scores),
-      trapped: setupTrapped(ends, Math.max(board, scores.before)),
+      trapped: setupTrapped(ends, scores),
       ends,
+      lines: after.turn,
     });
   }
 
@@ -543,7 +662,7 @@ function setupsFrom(
     if (!beforeAnalysis || board === undefined) return undefined;
     const before = scoreOf(beforeAnalysis);
     const gained = mistakes.reduce((total, { share, cost }) => total + share * cost, 0);
-    const payoff = before - way.cost + gained - Math.max(board, before);
+    const payoff = before - way.cost + gained - setupBaseline({ board, before });
     const trapped = mistakes.reduce((total, { share }) => total + share, 0);
     return setupOf(way, mistakes, { before, payoff, trapped });
   }
@@ -557,22 +676,24 @@ function setupsFrom(
       payoff,
       trapped,
       ends,
+      lines,
       entering = way.cost,
-    }: Pick<Setup, 'before' | 'payoff' | 'trapped' | 'ends'> & { readonly entering?: number },
+    }: Pick<Setup, 'before' | 'payoff' | 'trapped' | 'ends' | 'lines'> & {
+      readonly entering?: number;
+    },
   ): Setup | undefined {
-    if (!trapped || payoff <= limits.minPayoff) return undefined;
+    const worth = setupWorth({ payoff, trapped }, limits.minPayoff);
+    if (!worth) return undefined;
     const setUp = reach(way.from.key, false);
     return {
       line: [...way.from.line.slice(line.length), way.uci],
       mistakes,
       reach: setUp,
-      payoff,
-      trapped,
-      gain: payoff / trapped,
+      ...worth,
       score: setUp * payoff,
       before,
       entering,
-      ...(ends && { ends }),
+      ...(ends && { ends, lines }),
     };
   }
 

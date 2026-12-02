@@ -6,6 +6,7 @@ import type { Lesson, LessonMove, Mistake, PositionKey } from './lesson';
 import { keyAfter, readShippedLesson, SAMPLE, uci, uciLine } from './lesson.fixture';
 import { opportunityMarks } from './marks';
 import { guideCues, lessonOpportunities } from './opportunities';
+import { lineKeys } from './select';
 
 /** A move after `sans`, written in SAN, played in `games` games of the one band. */
 const move = (sans: string[], san: string, games: number, extra: Partial<LessonMove> = {}) => ({
@@ -23,6 +24,7 @@ const mistake = (fields: Mistake) => ({ mistake: fields });
  * After 1.d4 d5, the marked 2.c4 has no gain yet: a trap from a guide.
  */
 const at = (...sans: string[]) => keyAfter(...sans);
+
 const positions: Record<PositionKey, { moves: LessonMove[]; games: number[] }> = {
   [at()]: { moves: [move([], 'e4', 100), move([], 'd4', 100)], games: [200] },
   [at('e4')]: { moves: [move(['e4'], 'e5', 100, { book: true })], games: [100] },
@@ -66,7 +68,7 @@ const LESSON: Lesson = {
 };
 
 describe('lessonOpportunities', () => {
-  const list = lessonOpportunities(LESSON, 0, []);
+  const list = lessonOpportunities(LESSON, 0, []).mistakes;
 
   it('ranks by reach × share × gain, the unscored after', () => {
     expect(list.map(({ san }) => san)).toEqual(['Qh5', 'Nxe5', 'c4']);
@@ -86,7 +88,7 @@ describe('lessonOpportunities', () => {
 
   it("counts reach from the board's position, leaving out the mistakes it can't reach", () => {
     const from = (...sans: string[]) =>
-      lessonOpportunities(LESSON, 0, uciLine(...sans)).map(({ san, reach, line }) => ({
+      lessonOpportunities(LESSON, 0, uciLine(...sans)).mistakes.map(({ san, reach, line }) => ({
         san,
         reach,
         line,
@@ -130,7 +132,7 @@ describe('lessonOpportunities', () => {
   });
 
   it('leaves the reach, shares and scores out without a band', () => {
-    const unbanded = lessonOpportunities(LESSON, undefined, []);
+    const unbanded = lessonOpportunities(LESSON, undefined, []).mistakes;
     expect(unbanded).toHaveLength(3);
     expect(
       unbanded.every(
@@ -141,8 +143,8 @@ describe('lessonOpportunities', () => {
   });
 
   it("lists none of the learner's own mistakes", () => {
-    expect(lessonOpportunities(LESSON, 0, [])).not.toEqual([]);
-    expect(lessonOpportunities({ ...LESSON, side: 'white' }, 0, [])).toEqual([]);
+    expect(lessonOpportunities(LESSON, 0, []).mistakes).not.toEqual([]);
+    expect(lessonOpportunities({ ...LESSON, side: 'white' }, 0, []).mistakes).toEqual([]);
   });
 
   it("leaves out a mistake only a learner's move off the book leads to", () => {
@@ -163,7 +165,7 @@ describe('lessonOpportunities', () => {
         },
       },
     };
-    expect(lessonOpportunities(offBook, 0, [])).toEqual([]);
+    expect(lessonOpportunities(offBook, 0, []).mistakes).toEqual([]);
   });
 
   it("lists a mistake on the lesson's first move, at its start", () => {
@@ -178,7 +180,9 @@ describe('lessonOpportunities', () => {
         [at('f3')]: { variation, moves: [move(['f3'], 'e5', 10, { book: true })], games: [10] },
       },
     };
-    expect(lessonOpportunities(first, 0, []).map(({ line }) => line)).toEqual([[uci('f3')]]);
+    expect(lessonOpportunities(first, 0, []).mistakes.map(({ line }) => line)).toEqual([
+      [uci('f3')],
+    ]);
   });
 
   it('shares the games equally among the moves where the band counts none', () => {
@@ -187,26 +191,185 @@ describe('lessonOpportunities', () => {
       ...LESSON,
       positions: { ...LESSON.positions, [at()]: { variation, moves: [{ uci: uci('e4') }] } },
     };
-    const [qh5] = lessonOpportunities(uncounted, 0, []);
+    const [qh5] = lessonOpportunities(uncounted, 0, []).mistakes;
     expect(qh5).toMatchObject({ san: 'Qh5', reach: 1 });
   });
 
-  it("ranks the Stafford lesson's top three for 1400 players by worth, not reach alone", () => {
-    const stafford = lessonOpportunities(readShippedLesson('stafford'), 2, []);
-    expect(stafford.every(({ score }) => score !== undefined)).toBe(true);
+  it("lists no set-up the board came into by a move order the lesson doesn't hold", () => {
+    // 5.d3 Bc5 reached through 4...Bc5 5.d3 dxc6, which the lesson doesn't play.
+    const lesson = readShippedLesson('stafford');
+    const line = uciLine('e4', 'e5', 'Nf3', 'Nf6', 'Nxe5', 'Nc6', 'Nxc6', 'Bc5', 'd3', 'dxc6');
+    const { setups } = lessonOpportunities(lesson, 2, line);
+    expect(setups.map(({ key }) => key)).not.toContain(lineKeys(line).at(-1));
+  });
+
+  it("ranks the Stafford lesson's set-ups for 1400 players by worth, not reach alone", () => {
+    const lesson = readShippedLesson('stafford');
+    const { setups, mistakes } = lessonOpportunities(lesson, 2, []);
+    // Each listed mistake is on a measured set-up that makes no row in this band.
+    const rows = new Set(setups.map(({ key }) => key));
+    expect(mistakes.length).toBeGreaterThan(0);
+    expect(mistakes.every(({ key }) => lesson.positions[key].setup && !rows.has(key))).toBe(true);
+    expect(setups.every(({ score }) => score !== undefined)).toBe(true);
+    const scores = setups.map(({ score }) => score!);
+    expect(scores).toEqual([...scores].sort((a, b) => b - a));
+    for (const { key, line, entering, cues } of setups) {
+      // Each line ends with the learner's entering move into the set-up, whose marks are its cues.
+      expect(lineKeys(line).at(-1)).toBe(key);
+      expect(entering.uci).toBe(line.at(-1));
+      expect(cues.every(({ move }) => lesson.positions[key].moves.includes(move))).toBe(true);
+    }
     const after = (...sans: string[]) =>
       uciLine('e4', 'e5', 'Nf3', 'Nf6', 'Nxe5', 'Nc6', 'Nxc6', 'dxc6', ...sans);
-    const top = stafford.slice(0, 3);
+    const top = setups.slice(0, 3);
     expect(top.map(({ line }) => line)).toEqual([
-      after('Nc3', 'Bc5', 'Bc4'),
-      after('d3', 'Bc5', 'Bg5'),
-      after('Nc3', 'Bc5', 'd3'),
+      after('d3', 'Bc5'),
+      after('Nc3', 'Bc5'),
+      after('Nc3', 'Bc5', 'Bc4', 'Ng4'),
     ]);
-    // By what knowing each is worth, not by reach alone: 6.Bg5 comes more often.
-    expect(top[1].reach).toBeGreaterThan(top[0].reach ?? 1);
-    expect(top.map(({ mates }) => mates)).toEqual([true, true, false]);
-    // The guide's punishing reply: 6.Bc4? Ng4 and 6.Bg5? Nxe4.
-    expect(top.slice(0, 2).map(({ reply }) => reply)).toEqual(['f6g4', 'f6e4']);
+    // By what each pays, not by reach alone: 5...Ne4 after 5.e5 comes more often than 7...Ng4.
+    expect(setups[4].line).toEqual(after('e5', 'Ne4'));
+    expect(setups[4].reach).toBeGreaterThan(top[2].reach!);
+    expect(top.map(({ cues }) => cues.some(({ mates }) => mates))).toEqual([true, true, false]);
+    // The likeliest cue's punishing reply, from the guide: 6.Bg5? Nxe4 and 6.Bc4? Ng4.
+    expect(top.slice(0, 2).map(({ cues }) => cues[0].reply)).toEqual(['f6e4', 'f6g4']);
+  });
+});
+
+describe('lessonOpportunities with measured set-ups', () => {
+  /**
+   * LESSON with 1...e5 measured as a set-up: 40% of its lines win outright
+   * (2.Qh5), the rest stay at the set-up's best-play score. Black stands at
+   * 50% before 1...e5 and 45% after it (White's 0.5 and 0.55), so from the
+   * start 1...e5 pays 0.4 + 0.6 × 0.45 − 0.5.
+   */
+  const withSetup = (scores: Record<PositionKey, number> = {}): Lesson => {
+    const bestPlay = { [at('e4')]: 0.5, [at('e4', 'e5')]: 0.55, ...scores };
+    const positions = { ...LESSON.positions };
+    for (const [key, white] of Object.entries(bestPlay))
+      positions[key] = { ...positions[key], bestPlay: white };
+    positions[at('e4', 'e5')] = {
+      ...positions[at('e4', 'e5')],
+      setup: { won: [0.4], score: [1], cost: [0] },
+    };
+    return { ...LESSON, positions };
+  };
+  const PAYOFF = 0.4 + 0.6 * 0.45 - 0.5;
+
+  it('lists a set-up by reach × payoff, its marks as cues, ahead of the mistakes no set-up holds', () => {
+    const { setups, mistakes } = lessonOpportunities(withSetup(), 0, []);
+    expect(mistakes.map(({ san }) => san)).toEqual(['Nxe5', 'c4']);
+    expect(setups).toHaveLength(1);
+    const [e5] = setups;
+    expect(e5).toMatchObject({
+      key: at('e4', 'e5'),
+      san: 'e5',
+      line: uciLine('e4', 'e5'),
+      reach: 0.5,
+      trapped: 0.4,
+    });
+    expect(e5.entering.uci).toBe(uci('e4', 'e5'));
+    expect(e5.payoff).toBeCloseTo(PAYOFF);
+    expect(e5.gain).toBeCloseTo(PAYOFF / 0.4);
+    expect(e5.score).toBeCloseTo(0.5 * PAYOFF);
+    expect(e5.cues).toEqual([
+      expect.objectContaining({ san: 'Qh5', next: at('e4', 'e5', 'Qh5'), share: 0.4 }),
+    ]);
+    expect([...guideCues(withSetup())]).toContain(at('e4', 'e5', 'Qh5'));
+  });
+
+  it("stays listed while the board is at it, at reach 1, and drops out once it's answered", () => {
+    const lesson = withSetup();
+    const [atIt] = lessonOpportunities(lesson, 0, uciLine('e4', 'e5')).setups;
+    expect(atIt).toMatchObject({ line: uciLine('e4', 'e5'), reach: 1 });
+    expect(lessonOpportunities(lesson, 0, uciLine('e4', 'e5', 'Qh5')).setups).toEqual([]);
+  });
+
+  it("counts from the board's score where it stands higher, and lists nothing that pays too little", () => {
+    // At 1.e4 Black stands at 56%, over the 50% before 1...e5.
+    const [higher] = lessonOpportunities(withSetup({ [at('e4')]: 0.44 }), 0, uciLine('e4')).setups;
+    expect(higher.payoff).toBeCloseTo(PAYOFF - 0.06);
+    // At 66.5% the set-up pays half a point, under the live floor: no row, and its mark keeps a row of its own.
+    const none = lessonOpportunities(withSetup({ [at('e4')]: 0.335 }), 0, uciLine('e4'));
+    expect(none.setups).toEqual([]);
+    expect(none.mistakes.map(({ key }) => key)).toContain(higher.key);
+  });
+
+  it('lists no set-up that traps nothing in the band, and its mark keeps a row of its own', () => {
+    const lesson = withSetup();
+    const key = at('e4', 'e5');
+    const trapsNothing: Lesson = {
+      ...lesson,
+      positions: {
+        ...lesson.positions,
+        [key]: { ...lesson.positions[key], setup: { won: [0], score: [0], cost: [0] } },
+      },
+    };
+    const { setups, mistakes } = lessonOpportunities(trapsNothing, 0, []);
+    expect(setups).toEqual([]);
+    expect(mistakes.map(({ san }) => san)).toContain('Qh5');
+  });
+
+  it('lists a set-up unscored where a score it counts from is missing, or without a band', () => {
+    const lesson = withSetup();
+    const unsearched = {
+      ...lesson,
+      positions: {
+        ...lesson.positions,
+        [at('e4')]: { ...lesson.positions[at('e4')], bestPlay: undefined },
+      },
+    };
+    const [unscored] = lessonOpportunities(unsearched, 0, []).setups;
+    expect(unscored.reach).toBe(0.5);
+    expect([unscored.payoff, unscored.score]).toEqual([undefined, undefined]);
+    const [unbanded] = lessonOpportunities(lesson, undefined, []).setups;
+    expect([unbanded.reach, unbanded.payoff, unbanded.score]).toEqual([
+      undefined,
+      undefined,
+      undefined,
+    ]);
+  });
+
+  it("takes the guide's first entering move where two lead in equally, whatever the counts", () => {
+    // 1.e4 e5 2.Nf3 Nc6 and 1.e4 Nc6 2.Nf3 e5 reach one set-up; Black's games play 1...Nc6 more.
+    const into = at('e4', 'e5', 'Nf3', 'Nc6');
+    const bf = (sans: string[], san: string, games: number) =>
+      move(sans, san, games, { book: true });
+    const lesson: Lesson = {
+      ...LESSON,
+      positions: Object.fromEntries(
+        Object.entries({
+          [at()]: { moves: [move([], 'e4', 100)], games: [100] },
+          [at('e4')]: {
+            moves: [bf(['e4'], 'e5', 10), bf(['e4'], 'Nc6', 90)],
+            games: [100],
+          },
+          [at('e4', 'e5')]: { moves: [move(['e4', 'e5'], 'Nf3', 10)], games: [10] },
+          [at('e4', 'Nc6')]: { moves: [move(['e4', 'Nc6'], 'Nf3', 90)], games: [90] },
+          [at('e4', 'e5', 'Nf3')]: {
+            moves: [bf(['e4', 'e5', 'Nf3'], 'Nc6', 10)],
+            games: [10],
+            bestPlay: 0.5,
+          },
+          [at('e4', 'Nc6', 'Nf3')]: {
+            moves: [bf(['e4', 'Nc6', 'Nf3'], 'e5', 90)],
+            games: [90],
+            bestPlay: 0.5,
+          },
+          [into]: {
+            moves: [
+              move(['e4', 'e5', 'Nf3', 'Nc6'], 'Ng5', 30, mistake({ cost: 0.3 })),
+              move(['e4', 'e5', 'Nf3', 'Nc6'], 'Bc4', 70),
+            ],
+            games: [100],
+            bestPlay: 0.55,
+            setup: { won: [0.3], score: [1], cost: [0] },
+          },
+        }).map(([key, entry]) => [key, { variation, ...entry }]),
+      ),
+    };
+    const [row] = lessonOpportunities(lesson, 0, []).setups;
+    expect(row).toMatchObject({ line: uciLine('e4', 'e5', 'Nf3', 'Nc6'), san: 'Nc6', reach: 1 });
   });
 });
 
@@ -219,7 +382,7 @@ describe('opportunityMarks', () => {
 
   it('marks a mistake seen once its cue was shown, passed once every line end below it is', () => {
     const marks = (progress: MarkedPositions) =>
-      opportunityMarks(LESSON, progress, list).filter(Boolean);
+      opportunityMarks(LESSON, progress, list).mistakes.filter(Boolean);
     expect(marks(marked([]))).toEqual([]);
     expect(marks(marked([], [at('e4', 'e5', 'Qh5')]))).toEqual(['seen']);
     expect(marks(marked([at('e4', 'e5', 'Qh5', 'Nc6')]))).toEqual(['passed']);
