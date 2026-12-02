@@ -77,7 +77,7 @@ export function guideAt(lesson: Lesson, line: readonly Uci[]) {
     uci: first.move.uci,
     quality: first.quality,
     note: first.move.notes?.[0]?.text,
-    // The answer's line is in the guide, so it has a variation.
+    // The line's last position has an entry, since it has the answer's move, so there is a variation.
     practice: variationHref(
       lesson.id,
       lineVariationId(lesson, lineKeys([...line, first.move.uci]))!,

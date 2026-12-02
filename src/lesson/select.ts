@@ -112,7 +112,7 @@ export function candidates(
 
   const share = bandShare(guide.entry, band);
   const rows = guide.entry.moves.map((move): Candidate => {
-    const row = candidateRow(lesson, pos, move);
+    const row = candidateRow(pos, move);
     // checkLesson proves every guide move legal, so this is a broken file.
     if (!row) throw new Error(`Guide move ${move.uci} is illegal in ${key}`);
     return { ...row, variation: lineVariationId(lesson, [key, row.next]), share: share(move) };
@@ -140,23 +140,23 @@ export function engineCandidates(
   const pos = parsePositionKey(key);
   if (!pos) return [];
   return top.flatMap(({ uci, evaluation }) => {
-    const row = uci && candidateRow(lesson, pos, { uci });
-    return row ? [{ ...row, engine: moveChange(top[0].evaluation, evaluation, lesson.side) }] : [];
+    const row = uci && candidateRow(pos, { uci });
+    if (!row) return [];
+    const variation = lesson.positions[row.next]?.variation;
+    return [{ ...row, variation, engine: moveChange(top[0].evaluation, evaluation, lesson.side) }];
   });
 }
 
 /** `move` played at `pos`: the row's move, squares and where it leads, or undefined if illegal. */
 function candidateRow(
-  lesson: Lesson,
   pos: Chess,
   move: LessonMove,
-): Omit<Candidate, 'share'> | undefined {
+): Pick<Candidate, 'move' | 'san' | 'from' | 'to' | 'next'> | undefined {
   const after = pos.clone();
   const played = playMove(after, move.uci);
   if (!played) return undefined;
   const { san, from, to } = played;
-  const next = positionKey(after);
-  return { move, san, from, to, next, variation: lesson.positions[next]?.variation };
+  return { move, san, from, to, next: positionKey(after) };
 }
 
 /**
