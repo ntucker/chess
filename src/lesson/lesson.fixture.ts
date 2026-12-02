@@ -27,7 +27,8 @@ export const readShippedLesson = (id: string): Lesson =>
 
 /**
  * A hand-made lesson for tests: the Caro-Kann's first six moves, at least one
- * idea of each type, and invented play counts the tests rely on.
+ * idea of each type, and invented play counts the tests rely on. Like the
+ * shipped files, it keeps no entry for a line's last position.
  */
 export const SAMPLE = readLessonFile(join(__dirname, 'fixtures/caro-kann-sample.json'));
 

@@ -17,13 +17,12 @@ import { dropMove, parsePositionKey } from '@/game/replay';
 import { type Cue, lineCue } from '@/opportunity/cue';
 import type { Opponent } from '@/opponent/opponent';
 
-import { linePlace } from './cleanRun';
+import { type LinePlace, linePlace } from './cleanRun';
 import type { Lesson, LessonMove, PositionKey, Uci } from './lesson';
 import { type BoardNote, boardNote, followedMoves, type Trap } from './mistakes';
 import {
   type Candidate,
   candidates,
-  type GuidePosition,
   guideMove,
   lineKeys,
   lineVariation,
@@ -76,7 +75,7 @@ export interface LessonView {
   readonly ply: number;
   readonly learnerToMove: boolean;
   /** Where the board's position stands in the guide (see `linePlace`). */
-  readonly place: GuidePosition['place'];
+  readonly place: LinePlace;
   /** The latest ply, up to the board, whose position ends a guide line. */
   readonly lineEnd?: number;
   /** The variation the board is in, the opening itself first (see `lineVariation`). */
