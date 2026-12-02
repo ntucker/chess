@@ -6,13 +6,13 @@ import { createRoot, type Root } from 'test-renderer';
 import { goBack, runNavigationInTransitions } from '@/components/navigation';
 import { RootStack, shown } from '@/components/testing';
 import { uciLine } from '@/lesson/lesson.fixture';
-import { lessonHref, variationHref } from '@/lesson/openings';
+import { lessonHref, opportunityHref, variationHref } from '@/lesson/openings';
 import { FIXTURE_INDEX } from '@/lesson/openings.fixture';
 import { LessonIndexContext, type LessonId } from '@/resources/lesson';
 import { playOnHref } from '@/review/address';
 import { SettingsProvider } from '@/settings/SettingsProvider';
 
-import { useOpeningsAddress } from './useOpeningsAddress';
+import { useBackFromOpportunity, useOpeningsAddress } from './useOpeningsAddress';
 import { useOpeningsGame } from './useOpeningsGame';
 
 // The real router, so its keys and params are what the page gets in the app:
@@ -34,14 +34,21 @@ jest.mock('expo-router/entry', () => {
   return {};
 });
 
-let latest: ReturnType<typeof useOpeningsGame> & { readonly id?: string };
+let latest: ReturnType<typeof useOpeningsGame> & {
+  readonly id?: string;
+  readonly back: ReturnType<typeof useBackFromOpportunity>;
+};
 /** The openings layout, as `src/app/(openings)/_layout.tsx` reads its address; `latest` is the one in front. */
 function Page() {
   const {
     params: { id, ...at },
     entry,
   } = useOpeningsAddress();
-  const answer = { ...useOpeningsGame({ ...at, address: id as LessonId | undefined }, entry), id };
+  const answer = {
+    ...useOpeningsGame({ ...at, address: id as LessonId | undefined }, entry),
+    id,
+    back: useBackFromOpportunity(),
+  };
   const focused = useIsFocused();
   useLayoutEffect(() => {
     if (focused) latest = answer;
@@ -119,6 +126,30 @@ describe('useOpeningsGame on the router', () => {
     expect(moves()).toEqual(uciLine('e4', 'c6', 'd4'));
     // Back left the list for good: the lesson the test opened is the first page.
     expect(router.canGoBack()).toBe(false);
+  });
+
+  it('opens an opportunity as an entry of its own: its header back, or Back, resumes the game left', async () => {
+    const left = uciLine('e4', 'c6', 'd4');
+    const opened = uciLine('e4', 'c6', 'd4', 'd5', 'e5');
+    await open(lessonHref('caro-kann'));
+    await play('c7c6', 'd2d4');
+    expect(latest.back).toBeUndefined();
+    await run(() => router.push(opportunityHref('caro-kann', opened, 'cue')));
+    expect([latest.id, moves(), shown.params.opportunity]).toEqual(['caro-kann', opened, 'cue']);
+    // A move past its line drops the line, not the opportunity: Back still returns.
+    await play('c8f5');
+    expect([shown.params.moves, shown.params.opportunity]).toEqual([undefined, 'cue']);
+    await run(() => latest.back!.onPress());
+    expect([moves(), latest.back]).toEqual([left, undefined]);
+    await run(() => router.push(opportunityHref('caro-kann', opened, 'cue')));
+    await run(() => router.back());
+    expect(moves()).toEqual(left);
+    expect(router.canGoBack()).toBe(false);
+  });
+
+  it('offers no header back to an opportunity opened with nothing under it, as after a reload', async () => {
+    await open(`${lessonHref('caro-kann')}?moves=${uciLine('e4', 'c6').join('+')}&opportunity=cue`);
+    expect([moves(), latest.back]).toEqual([uciLine('e4', 'c6'), undefined]);
   });
 
   it('starts the other side at `/`, not the lesson the page opened at', async () => {

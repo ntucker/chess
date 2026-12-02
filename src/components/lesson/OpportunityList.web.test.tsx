@@ -15,7 +15,12 @@ import { positionHash, UNTOUCHED } from '@/progress/progress';
 import { SettingsProvider } from '@/settings/SettingsProvider';
 import { themes } from '@/theme/theme';
 
-import { type FinderProps, OpportunityList, type SavedProps } from './OpportunityList';
+import {
+  type FinderProps,
+  type OpenOpportunity,
+  OpportunityList,
+  type SavedProps,
+} from './OpportunityList';
 
 // Its font needs Expo's asset registry too.
 jest.mock('@expo/vector-icons/Ionicons', () => () => null);
@@ -134,7 +139,7 @@ function render<T>(props: Partial<Props>, read: (host: HTMLElement) => T): T {
             line={START}
             progress={UNTOUCHED}
             players="Lichess players rated 1400–1599"
-            onPlay={() => {}}
+            onOpen={() => {}}
             saved={NONE_SAVED}
             finder={DONE}
             density="comfortable"
@@ -218,12 +223,12 @@ describe('OpportunityList', () => {
     expect(worth({ lesson: unmeasured(readShippedLesson('london')) })).toMatch(/\u2013$/);
   });
 
-  it("plays a row's line when it is pressed", () => {
-    const onPlay = jest.fn<(line: readonly Uci[]) => void>();
-    render({ onPlay }, (host) => {
+  it("opens a row's opportunity, its line, when it is pressed", () => {
+    const onOpen = jest.fn<OpenOpportunity>();
+    render({ onOpen }, (host) => {
       act(() => host.querySelector<HTMLElement>('[role="button"]')!.click());
     });
-    expect(onPlay).toHaveBeenCalledWith(ranked[0].line);
+    expect(onOpen).toHaveBeenCalledWith(ranked[0].line, ranked[0].next);
   });
 
   it('marks a row seen once its cue was shown', () => {
@@ -232,8 +237,8 @@ describe('OpportunityList', () => {
   });
 
   it("lists the set-ups after the lesson's, and plays one up to its entering move", () => {
-    const onPlay = jest.fn<(line: readonly Uci[]) => void>();
-    const said = render({ finder: foundHere(SETUP), onPlay }, (host) => {
+    const onOpen = jest.fn<OpenOpportunity>();
+    const said = render({ finder: foundHere(SETUP), onOpen }, (host) => {
       const rows = rowsIn(host);
       act(() => rows.at(-1)!.click());
       return { labels: rows.map((row) => row.getAttribute('aria-label')) };
@@ -242,7 +247,10 @@ describe('OpportunityList', () => {
     expect(said.labels.at(-1)).toMatch(
       /^6\.\.\.Qd4, after 5\.\.\.Bc5 6\.Be2, set up in 12% of games, trapped 30% of the time, knowing it gains 12%$/,
     );
-    expect(onPlay).toHaveBeenCalledWith([...RUN_LINE, ...SETUP.line.slice(0, -1)]);
+    expect(onOpen).toHaveBeenCalledWith(
+      [...RUN_LINE, ...SETUP.line.slice(0, -1)],
+      expect.any(String),
+    );
   });
 
   it("leaves out a saved find the lesson marks once the board is past it, as the lesson's own row is", () => {

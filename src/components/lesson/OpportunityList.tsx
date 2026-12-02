@@ -47,8 +47,8 @@ interface Props {
   readonly progress: MarkedPositions;
   /** Whose games the counts are (`bandPlayers`), for the heading's tooltip. */
   readonly players: string | undefined;
-  /** The learner picks a row: the game plays its line, up to the cue. */
-  readonly onPlay: (line: readonly Uci[]) => void;
+  /** The learner picks a row: the game opens it. */
+  readonly onOpen: OpenOpportunity;
   /** The finds the learner saved on this lesson, which follow the lesson's own. */
   readonly saved: SavedProps;
   /** The set-up estimate run from a position of the board (`useSetupFinder`), whose rows follow the saved ones. */
@@ -59,6 +59,12 @@ interface Props {
    */
   readonly density: Density;
 }
+
+/**
+ * Opens a row's opportunity, `opportunity` (`ListRow.next`): the game plays
+ * `line` (`ListRow.plays`), as a history entry of its own (`opportunityHref`).
+ */
+export type OpenOpportunity = (line: readonly Uci[], opportunity: PositionKey) => void;
 
 /** The learner's saved finds, and forgetting one. */
 export interface SavedProps {
@@ -89,8 +95,8 @@ export interface FinderProps {
  * opponent then plays it) and Gain (what knowing the punishment adds to the
  * learner's winning chances each time). Its rank multiplies those three. A
  * row's progress mark leads it, as the move's row has it in the candidate
- * list. Pressing a row plays Act I and hands the learner the board at the
- * cue. After them, the set-up estimate's (`FinderPart`): run from the board's
+ * list. Pressing a row opens it (`onOpen`): it plays Act I and hands the
+ * learner the board at the cue, and Back returns to the game before. After them, the set-up estimate's (`FinderPart`): run from the board's
  * position, its set-ups join nearest first and sharpen as Stockfish searches,
  * ranked apart, since their numbers are estimates.
  */
@@ -100,7 +106,7 @@ export function OpportunityList({
   line,
   progress,
   players,
-  onPlay,
+  onOpen,
   saved,
   finder,
   density,
@@ -124,7 +130,7 @@ export function OpportunityList({
       key={markId(row.key, row.move.uci)}
       row={lessonRow(row, marks[i])}
       styles={styles}
-      onPlay={onPlay}
+      onOpen={onOpen}
       // A find saved before the lesson marked it too: the lesson's row lists it, and forgets it.
       bookmark={savedCues.has(row.next) ? unsaveAction(row.next, saved.onUnsave) : undefined}
     />
@@ -133,8 +139,8 @@ export function OpportunityList({
   const listed = shown ? guideCues(shown.lesson) : NO_CUES;
   const found = (
     <>
-      <SavedPart saved={saved} listed={listed} styles={styles} onPlay={onPlay} />
-      <FinderPart finder={finder} styles={styles} onPlay={onPlay} />
+      <SavedPart saved={saved} listed={listed} styles={styles} onOpen={onOpen} />
+      <FinderPart finder={finder} styles={styles} onOpen={onOpen} />
     </>
   );
   // The column heads show only where some row does, so a saved find a lesson's row lists doesn't count.
@@ -177,12 +183,12 @@ function SavedPart({
   saved: { finds, onUnsave },
   listed,
   styles,
-  onPlay,
+  onOpen,
 }: {
   readonly saved: SavedProps;
   readonly listed: ReadonlySet<PositionKey>;
   readonly styles: Styles;
-  readonly onPlay: (line: readonly Uci[]) => void;
+  readonly onOpen: OpenOpportunity;
 }) {
   // Each row replays its line: once per change of the saved finds, not per render.
   const groups = useMemo(
@@ -208,7 +214,7 @@ function SavedPart({
           key={row.next}
           row={row}
           styles={styles}
-          onPlay={onPlay}
+          onOpen={onOpen}
           bookmark={unsaveAction(row.next, onUnsave)}
         />
       ))}
@@ -228,11 +234,11 @@ const SAVED_TIP =
 function FinderPart({
   finder: { run, from, source, onFind },
   styles,
-  onPlay,
+  onOpen,
 }: {
   readonly finder: FinderProps;
   readonly styles: Styles;
-  readonly onPlay: (line: readonly Uci[]) => void;
+  readonly onOpen: OpenOpportunity;
 }) {
   // Each row replays its line: once per run's answer, not per render.
   const rows = useMemo(
@@ -267,7 +273,7 @@ function FinderPart({
       </Inline>
       {/* Each set-up is entered into its own position (the estimate keeps one per position), so `next` keys its row. */}
       {rows.map((row) => (
-        <Row key={row.next} row={row} styles={styles} onPlay={onPlay} />
+        <Row key={row.next} row={row} styles={styles} onOpen={onOpen} />
       ))}
       {note ? (
         <Text role="caption" tone="secondary" style={[styles.finder, STATIC.empty]}>
@@ -486,19 +492,19 @@ function findRow({
 }
 
 /**
- * A row: pressing it plays its line (`ListRow.plays`). A saved find's
+ * A row: pressing it opens its opportunity (`OpenOpportunity`). A saved find's
  * bookmark, beside it, forgets it; every row keeps the bookmark's room, so
  * the meters line up down the list.
  */
 function Row({
   row,
   styles,
-  onPlay,
+  onOpen,
   bookmark,
 }: {
   readonly row: ListRow;
   readonly styles: Styles;
-  readonly onPlay: (line: readonly Uci[]) => void;
+  readonly onOpen: OpenOpportunity;
   readonly bookmark?: IconAction;
 }) {
   const { color } = useTheme().theme.semantic;
@@ -532,7 +538,7 @@ function Row({
           .filter(Boolean)
           .join(', ')}
         accessibilityHint={row.hint}
-        onPress={() => onPlay(row.plays)}
+        onPress={() => onOpen(row.plays, row.next)}
         style={({ pressed }) => [
           styles.frame,
           styles.row,

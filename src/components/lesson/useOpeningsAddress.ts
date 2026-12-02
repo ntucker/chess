@@ -1,6 +1,7 @@
-import { useLocalSearchParams, useRoute } from 'expo-router';
+import { useLocalSearchParams, useRoute, useRouter } from 'expo-router';
 import { useNavigationState } from 'expo-router/react-navigation';
 
+import type { BackStep } from '@/components/BackButton';
 import type { OriginParams } from '@/review/address';
 
 /**
@@ -18,6 +19,11 @@ export type OpeningsParams = OriginParams & {
   readonly ply?: string;
   /** The side the game is played from, at the start (a lesson's address has its own). */
   readonly side?: string;
+  /**
+   * The opportunity the learner opened from the list (its row's `next`
+   * position key), with `moves` its line: Back returns to the game before it.
+   */
+  readonly opportunity?: string;
 };
 
 /** A route as far as the address needs it. */
@@ -33,10 +39,17 @@ interface Routes {
   readonly routes: readonly Route[];
 }
 
+/** The navigator that `root`'s route `key` holds, if it has state yet. */
+const ownRoutes = (root: Routes, key: string) =>
+  root.routes.find((route) => route.key === key)?.state;
+
+/** Where a navigator's focused route is in its routes. */
+const focusedAt = ({ index, routes }: Routes) => index ?? routes.length - 1;
+
 /** The route focused in the navigator that `root`'s route `key` holds. */
 export function focusedRoute(root: Routes, key: string): Route | undefined {
-  const own = root.routes.find((route) => route.key === key)?.state;
-  return own?.routes[own.index ?? own.routes.length - 1];
+  const own = ownRoutes(root, key);
+  return own?.routes[focusedAt(own)];
 }
 
 /**
@@ -54,11 +67,39 @@ export function useOpeningsAddress() {
   const { key } = useRoute();
   const route = useNavigationState((root) => focusedRoute(root, key));
   const url = useLocalSearchParams<OpeningsParams>();
-  const { id, variation, moves, ply, side, white, black, from, result }: OpeningsParams = route
-    ? (route.params ?? {})
-    : url;
+  const {
+    id,
+    variation,
+    moves,
+    ply,
+    side,
+    opportunity,
+    white,
+    black,
+    from,
+    result,
+  }: OpeningsParams = route ? (route.params ?? {}) : url;
   return {
     entry: route?.key,
-    params: { id, variation, moves, ply, side, white, black, from, result },
+    params: { id, variation, moves, ply, side, opportunity, white, black, from, result },
   };
+}
+
+/**
+ * The header's back button for an opportunity opened from the list
+ * (`opportunityHref`): back to the game underneath, as the learner left it
+ * (`useOpeningsGame`), as the browser's Back and Android's go. Undefined
+ * with no entry under it, such as after a reload. Call it from the openings
+ * layout or a screen it renders, as `useOpeningsAddress`.
+ */
+export function useBackFromOpportunity(): BackStep | undefined {
+  const { key } = useRoute();
+  const router = useRouter();
+  const opened = useNavigationState((root) => {
+    const own = ownRoutes(root, key);
+    if (!own) return false;
+    const at = focusedAt(own);
+    return at > 0 && own.routes[at].params?.opportunity !== undefined;
+  });
+  return opened ? { label: 'Back to your game', onPress: () => router.back() } : undefined;
 }
