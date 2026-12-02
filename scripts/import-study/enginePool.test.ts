@@ -3,7 +3,6 @@ import { describe, expect, it } from '@jest/globals';
 import type { Analysis, Watcher } from '@/evaluation/evaluation';
 
 import { enginePool, type PoolEngine } from './enginePool';
-import { nodeStockfish } from './stockfish';
 
 const sketch: Analysis = { lines: [], depth: 12, final: false };
 const final: Analysis = { lines: [], depth: 20, final: true };
@@ -66,14 +65,5 @@ describe('enginePool', () => {
     stopFirst();
     expect(one.searching[0].stopped).toBe(true);
     expect(one.searching.map(({ line }) => line)).toEqual(['e2e4', 'c2c4']);
-  });
-});
-
-describe('nodeStockfish', () => {
-  it('refuses an engine count that is no whole number of at least 1', async () => {
-    for (const engines of [0, -1, 1.5, Number.NaN])
-      await expect(nodeStockfish('unused.jsonl', undefined, engines)).rejects.toThrow(
-        'Not an engine count',
-      );
   });
 });

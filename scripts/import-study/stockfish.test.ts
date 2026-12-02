@@ -3,6 +3,8 @@ import { join } from 'node:path';
 
 import { describe, expect, it } from '@jest/globals';
 
+import { nodeStockfish } from './stockfish';
+
 describe('the Node engine', () => {
   // The importer replaces an engine that stops (./stockfish.ts); the build used to start only once per process.
   it('starts again after one is stopped', () => {
@@ -30,4 +32,13 @@ describe('the Node engine', () => {
     });
     expect(output.trim().split('\n')).toEqual(['rows: 4', 'same: true']);
   }, 60_000);
+});
+
+describe('nodeStockfish', () => {
+  it('refuses an engine count that is no whole number of at least 1', async () => {
+    for (const engines of [0, -1, 1.5, Number.NaN])
+      await expect(nodeStockfish('unused.jsonl', undefined, engines)).rejects.toThrow(
+        'Not an engine count',
+      );
+  });
 });
