@@ -102,13 +102,11 @@ export interface SetupScores {
  * 0.4 at 0.9 with cost 0.02, from a set-up at 0.35 and a board and before at
  * 0.5, pays 0.4 × 0.9 + 0.6 × (0.35 − 0.02) − 0.5 = 0.058.
  */
-export const setupPayoff = (
-  { won, score, cost }: SetupEnds,
-  { setup, before, board }: SetupScores,
-) => won * score + (1 - won) * (setup - cost) - setupBaseline({ board, before });
+export const setupPayoff = ({ won, score, cost }: SetupEnds, scores: SetupScores) =>
+  won * score + (1 - won) * (scores.setup - cost) - setupBaseline(scores);
 
 /** What a set-up's payoff counts from: the higher of the board's and the before position's best-play score. */
-export const setupBaseline = ({ board, before }: Pick<SetupScores, 'board' | 'before'>) =>
+const setupBaseline = ({ board, before }: Pick<SetupScores, 'board' | 'before'>) =>
   Math.max(board, before);
 
 /**
@@ -118,8 +116,20 @@ export const setupBaseline = ({ board, before }: Pick<SetupScores, 'board' | 'be
  * them, so where those mix with wins it can overstate trapped (and
  * understate gain); their product is still the payoff.
  */
-export const setupTrapped = ({ won, score }: SetupEnds, scores: SetupScores) =>
-  score > setupBaseline(scores) ? won : 0;
+export const setupTrapped = (
+  { won, score }: SetupEnds,
+  scores: Pick<SetupScores, 'board' | 'before'>,
+) => (score > setupBaseline(scores) ? won : 0);
+
+/**
+ * A set-up's payoff and trapped share with its gain (payoff ÷ trapped),
+ * where it traps something and its payoff clears `minPayoff`: the rule the
+ * finder and the lesson's list both keep set-ups by.
+ */
+export const setupWorth = (
+  { payoff, trapped }: { readonly payoff: number; readonly trapped: number },
+  minPayoff: number,
+) => (!trapped || payoff <= minPayoff ? undefined : { payoff, trapped, gain: payoff / trapped });
 
 export interface SetupInput {
   readonly start: string;
@@ -565,15 +575,14 @@ function setupsFrom(
       entering = way.cost,
     }: Pick<Setup, 'before' | 'payoff' | 'trapped' | 'ends'> & { readonly entering?: number },
   ): Setup | undefined {
-    if (!trapped || payoff <= limits.minPayoff) return undefined;
+    const worth = setupWorth({ payoff, trapped }, limits.minPayoff);
+    if (!worth) return undefined;
     const setUp = reach(way.from.key, false);
     return {
       line: [...way.from.line.slice(line.length), way.uci],
       mistakes,
       reach: setUp,
-      payoff,
-      trapped,
-      gain: payoff / trapped,
+      ...worth,
       score: setUp * payoff,
       before,
       entering,

@@ -13,7 +13,7 @@ import { parseUci } from 'chessops/util';
 import { keyTurn, playMove, positionKey, readPositionKey } from '@/game/replay';
 import { findScore, type Move, rankBy, reachOf } from '@/opportunity/finder';
 import { LIMITS } from '@/opportunity/limits';
-import { setupPayoff, setupTrapped } from '@/opportunity/setups';
+import { setupPayoff, setupTrapped, setupWorth } from '@/opportunity/setups';
 import { type Node, walkTo } from '@/opportunity/walk';
 
 import {
@@ -26,6 +26,7 @@ import {
   type Uci,
 } from './lesson';
 import { guideMoves, type MarkedMove, markedMoves, mistakeLine } from './mistakes';
+import { guideMove } from './select';
 import { bandShare } from './share';
 
 /** The lesson's list from the board's position (`lessonOpportunities`): two parts, ranked apart. */
@@ -64,6 +65,7 @@ export interface SetupOpportunity {
 
 /** One of a set-up's marked mistakes. */
 export interface Cue {
+  /** The marked mistake: its name, cost and gains. */
   readonly move: LessonMove;
   readonly san: string;
   /** The cue: the position the mistake leads to. */
@@ -77,14 +79,9 @@ export interface Cue {
 }
 
 /** One of the other side's marked mistakes, with what its row shows. */
-export interface MistakeOpportunity {
+export interface MistakeOpportunity extends Cue {
   /** The position the mistake is played in. */
   readonly key: PositionKey;
-  /** The marked mistake: its name, cost and gains. */
-  readonly move: LessonMove;
-  readonly san: string;
-  /** The cue: the position the mistake leads to. */
-  readonly next: PositionKey;
   /**
    * Act I, then the mistake: the moves from the lesson's start, through the
    * board's position the list is from (`guideLines`).
@@ -96,12 +93,6 @@ export interface MistakeOpportunity {
    * how positions the band doesn't count weigh). Absent without a band.
    */
   readonly reach?: number;
-  /** The mistake's share of the band's games at `key`, where counted. */
-  readonly share?: number;
-  /** The learner's reply that punishes the mistake (`mistakeLine`), where the line has one. */
-  readonly reply?: Uci;
-  /** The punishment ends in mate. */
-  readonly mates: boolean;
   /** What knowing the punishment is worth per game at the cue in the band (`Mistake.gain`), where measured. */
   readonly gain?: number;
   /**
@@ -185,7 +176,8 @@ function remember<T>(kept: Map<string, T>, key: string, make: () => T): T {
  * keeps only finds on the guide for a lesson, so reach rises as the line
  * nears a set-up and one the opponent has answered drops out; a set-up stays
  * listed while the board is at it. In a band, a set-up that traps nothing or
- * pays no more than `LIMITS.minPayoff` from the board makes no row. Worked
+ * pays no more than `LIMITS.minPayoff` from the board makes no row, and its
+ * marks none either. Worked
  * out once per lesson, band and position.
  */
 export function lessonOpportunities(
@@ -244,25 +236,20 @@ function rankOpportunities(
   const mistakes = marks.flatMap(({ key, move }): MistakeOpportunity[] => {
     const into = walk.lines.get(key);
     if (!into || atSetup.has(key)) return [];
-    const { san, next, share, reply, mates } = cueAt(lesson, band, key, move);
+    const cue = cueAt(lesson, band, key, move);
     const gain = band === undefined ? undefined : move.mistake?.gain?.[band];
     const reach = onGuide(key);
     return [
       {
+        ...cue,
         key,
-        move,
-        san,
-        next,
         line: [...line, ...into, move.uci],
         reach,
-        share,
-        reply,
-        mates,
         gain,
         score:
-          gain === undefined || share === undefined || reach === undefined
+          gain === undefined || cue.share === undefined || reach === undefined
             ? undefined
-            : findScore(reach, share, gain),
+            : findScore(reach, cue.share, gain),
       },
     ];
   });
@@ -300,9 +287,9 @@ interface SetupAt {
  * The set-up `at` as a row, `board` the learner's best-play score at the
  * board where searched: none where the board came into the set-up by a move
  * the lesson doesn't hold (a transposition), or where, in a band, it traps
- * nothing or pays no more than `LIMITS.minPayoff` (`setupMeasured`). Its
- * entering move is always the learner's, since only the other side's
- * mistakes are marks.
+ * nothing or pays no more than `LIMITS.minPayoff` (`setupWorth`), as the
+ * finder keeps its set-ups. Its entering move is always the learner's, since
+ * only the other side's mistakes are marks.
  */
 function setupOpportunity(
   lesson: Lesson,
@@ -311,9 +298,12 @@ function setupOpportunity(
   board: number | undefined,
 ): SetupOpportunity | undefined {
   const uci = line.at(-1)!;
-  const entering = lesson.positions[before]?.moves.find((move) => move.uci === uci);
+  const entering = guideMove(lesson, before, uci);
   if (!entering) return undefined;
-  const row: SetupOpportunity = {
+  const measured = band === undefined ? undefined : setupMeasured(lesson, band, key, before, board);
+  const worth = measured && setupWorth(measured, LIMITS.minPayoff);
+  if (measured && !worth) return undefined;
+  return {
     key,
     entering,
     san: playMove(readPositionKey(before)!, uci)!.san,
@@ -322,18 +312,7 @@ function setupOpportunity(
       .map(({ move }) => cueAt(lesson, band, key, move))
       .sort((a, b) => (b.share ?? -1) - (a.share ?? -1)),
     reach,
-  };
-  if (band === undefined) return row;
-  const measured = setupMeasured(lesson, band, key, before, board);
-  if (!measured) return row;
-  const { payoff, trapped } = measured;
-  if (!trapped || payoff <= LIMITS.minPayoff) return undefined;
-  return {
-    ...row,
-    trapped,
-    gain: payoff / trapped,
-    payoff,
-    score: reach === undefined ? undefined : reach * payoff,
+    ...(worth && { ...worth, score: reach === undefined ? undefined : reach * worth.payoff }),
   };
 }
 
@@ -352,17 +331,12 @@ function setupMeasured(
   board: number | undefined,
 ): { readonly payoff: number; readonly trapped: number } | undefined {
   const at = lesson.positions[key];
-  const scores = {
-    setup: bestPlayFor(at, lesson.side),
-    before: bestPlayFor(lesson.positions[before], lesson.side),
-  };
-  if (scores.setup === undefined || scores.before === undefined) return undefined;
-  const counted = { setup: scores.setup, before: scores.before, board: board ?? scores.before };
+  const setup = bestPlayFor(at, lesson.side);
+  const beforeScore = bestPlayFor(lesson.positions[before], lesson.side);
+  if (setup === undefined || beforeScore === undefined) return undefined;
+  const scores = { setup, before: beforeScore, board: board ?? beforeScore };
   const ends = bandEnds(at.setup!, band);
-  return {
-    payoff: setupPayoff(ends, counted),
-    trapped: setupTrapped(ends, counted),
-  };
+  return { payoff: setupPayoff(ends, scores), trapped: setupTrapped(ends, scores) };
 }
 
 /** Best first, as the finder ranks (`rankBy`), by each row's line. */

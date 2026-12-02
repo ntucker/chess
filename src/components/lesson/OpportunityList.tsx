@@ -165,7 +165,7 @@ export function OpportunityList({
       row={row}
       actions={actions}
       // A find saved before the lesson marked it too: the lesson's row lists it, and forgets it.
-      bookmark={unsaveFirst(row.cues, savedCues, saved.onUnsave)}
+      bookmark={unsaveFirst(row.cues ?? [], savedCues, saved.onUnsave)}
     />
   ));
   // Every cue the lesson lists from its start, so a find on one the board has passed stays off the finder's and saved parts.
@@ -338,7 +338,6 @@ const SEARCHING_TIP =
 const FINDER_TIP =
   "Looks for set-ups from the board's position, on this device: moves of yours after which players at this level often go wrong. Each is estimated from Stockfish's quick look at the replies players are likely to make, nearest first.";
 
-/** A row's bookmark that forgets the saved find at `cue`. */
 /** Forgetting the first of `cues` the learner saved a find on, where any. */
 function unsaveFirst(
   cues: readonly PositionKey[],
@@ -349,6 +348,7 @@ function unsaveFirst(
   return cue === undefined ? undefined : unsaveAction(cue, onUnsave);
 }
 
+/** A row's bookmark that forgets the saved find at `cue`. */
 const unsaveAction = (cue: PositionKey, onUnsave: (cue: PositionKey) => void): IconAction => ({
   icon: 'bookmark',
   tip: 'Remove from saved',
@@ -445,16 +445,16 @@ const NO_CUES: ReadonlySet<PositionKey> = new Set();
 /** The gain meter's full width: knowing the punishment adds this much expected score. */
 const FULL_GAIN = 0.3;
 
-/** What a row shows, from the lesson's opportunity (`lessonRow`) or a find (`findRow`). */
+/** What a row shows, from the lesson's set-up (`measuredRow`) or mistake (`lessonRow`), or a find (`setupRow`, `findRow`). */
 interface ListRow {
   /** The moves from the start through the move the row names. */
   readonly line: readonly Uci[];
   /** What a press plays: `line`, or for a set-up, up to the learner's entering move. */
   readonly plays: readonly Uci[];
-  /** The position the mistake leads to: what tells a find from the lesson's rows, since lines transpose. */
+  /** The row's key, which opening it names: a set-up row's set-up, else the position its mistake leads to (since lines transpose). */
   readonly next: PositionKey;
-  /** The positions its mistakes lead to, which a saved find of the same mistake shares: a set-up row's cues, else `next`. */
-  readonly cues: readonly PositionKey[];
+  /** A lesson row's cues (the positions its mistakes lead to), which a saved find of the same mistake shares. */
+  readonly cues?: readonly PositionKey[];
   /** What hovering or holding the row shows on the board. */
   readonly setup: SetupPreview;
   /** The mistake as the scoresheet names it. */
@@ -535,8 +535,6 @@ function setupRow(from: readonly Uci[], { line, mistakes, reach, trapped, gain }
     line: through,
     plays: through.slice(0, -1),
     next: key,
-    // The estimate plays none of its mistakes, so it reaches no cue.
-    cues: [],
     // The likeliest mistake; the estimate plays no punishment, so it knows no reply or mate.
     setup: { kind: 'setup', at: key, mistake: mistakes[0].uci, mates: false },
     san: move!.san,
@@ -564,7 +562,6 @@ function findRow({
     line: through,
     plays: through,
     next: key,
-    cues: [key],
     setup: { kind: 'setup', at: lastStep(line).key, mistake, reply: replies[0], mates },
     san: move!.san,
     reach,

@@ -37,13 +37,13 @@ describe('setupPayoff and setupTrapped', () => {
 
   it('pays a gambit back before it counts: open lines at the set-up less our later costs, over the before score', () => {
     expect(setupPayoff(ends, { setup: 0.35, before: 0.5, board: 0.5 })).toBeCloseTo(0.058);
-    expect(setupTrapped(ends, { setup: 0.35, before: 0.5, board: 0.5 })).toBe(0.4);
+    expect(setupTrapped(ends, { before: 0.5, board: 0.5 })).toBe(0.4);
   });
 
   it('counts from the board where it stands higher than before the entering move', () => {
     expect(setupPayoff(ends, { setup: 0.35, before: 0.5, board: 0.55 })).toBeCloseTo(0.008);
     // Concrete lines that don't clear the baseline trap nothing.
-    expect(setupTrapped(ends, { setup: 0.35, before: 0.5, board: 0.95 })).toBe(0);
+    expect(setupTrapped(ends, { before: 0.5, board: 0.95 })).toBe(0);
   });
 });
 
