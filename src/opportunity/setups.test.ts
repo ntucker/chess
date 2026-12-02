@@ -148,6 +148,22 @@ describe('the lines a set-up keeps', () => {
     expect(setup.lines).not.toHaveProperty('replies.0.then.then.replies.0.cost');
   });
 
+  it("plays our best move, not the one our side's guide lists first", () => {
+    // The guide puts 6...a6 first, and Stockfish lists it too, but 6...h5 sets the second trap.
+    const guided: Answers = {
+      ...deeper,
+      analysis: (spot) =>
+        spot.key === at(BE2).key
+          ? search(BE2, [
+              ['h5', 0.55],
+              ['a6', 0.55],
+            ])
+          : deeper.analysis(spot),
+      guideMoves: (spot) => (spot.key === at(BE2).key ? [uci(`${BE2} a6`)] : undefined),
+    };
+    expect(run(guided).setups[0].lines).toHaveProperty('replies.0.then.uci', uci(`${BE2} h5`));
+  });
+
   it("sums to the set-up's ends", () => {
     for (const answers of [known, deeper]) {
       const { ends, lines } = run(answers).setups[0];

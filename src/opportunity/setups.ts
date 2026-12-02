@@ -372,8 +372,8 @@ function setupsFrom(
    * the games after it: each over the share floor, the rest of the games on
    * its best move; only its best where the position is thin, which a bound
    * on the games reaching it (`games`) can tell without asking (`thinBy`):
-   * every position after a thin one is thinner still. With the replies,
-   * where they are counted.
+   * every position after a thin one is thinner still. `counted` holds the
+   * replies, unless the position is thin.
    */
   const erringMoves = (
     node: Node,
@@ -453,7 +453,7 @@ function setupsFrom(
     if (over) return over;
     const analysis = sketch(node);
     if (!analysis) return undefined;
-    const kind = concrete(node, analysis);
+    const kind = concreteEnd(node, analysis);
     if (kind) return leaf({ kind, score: scoreOf(analysis) }, analysis.lines[0].uci);
     if (left === 0 || chance < limits.lineFloor) return OPEN;
     const here = scoreOf(analysis);
@@ -513,8 +513,8 @@ function setupsFrom(
       turn: { replies: replies.sort((a, b) => b.share - a.share) },
     };
   };
-  /** A concrete advantage, if there is one: the punishing side's forced mate on sight, else `obviouslyWon`. */
-  const concrete = (node: Node, analysis: Analysis) =>
+  /** How the line ends at `node` if the punishing side has a concrete advantage: a forced mate on sight, else `obviouslyWon`. */
+  const concreteEnd = (node: Node, analysis: Analysis) =>
     forSide(analysis.lines[0].evaluation.mate ?? 0, side) > 0
       ? ('mate' as const)
       : obviouslyWon(node, analysis, context)
