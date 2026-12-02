@@ -43,8 +43,9 @@ for example the `post-push-review` workflow. If they don't, ask the person to in
 
 The queue is `/mnt/project-files/work-queue/work-queue.json` (`PROJECTS.md`, "Follow-ups"). Ask the
 person to add this to the cloud environment's setup script, so every session's `queue` tool uses
-that file whatever its working directory (the plugin reads options only from user settings). Use
-the plugin id its startup warning names, `work-queue@synced` for a plugin synced from their account:
+that file whatever its working directory (the plugin reads options only from user settings). The
+key is the plugin's id: `work-queue@synced` when the plugin is synced from their account, else
+`work-queue@<marketplace>`:
 
 ```sh
 mkdir -p ~/.claude && python3 - <<'PY'

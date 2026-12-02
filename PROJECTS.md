@@ -91,8 +91,10 @@ Handed-on work goes to exactly one place, picked by whose work it is:
 The queue is one file shared by every session of the project,
 `/mnt/project-files/work-queue/work-queue.json`, which the project's cloud environment points the
 `queue` tool at. Before your first `queue` call, check that the tool's description names that path.
-If it names a bare `work-queue.json`, the tool would write a private file nobody reads: write
-nothing, and tell the coordinator.
+If it names a bare `work-queue.json`, the tool reads and writes that name in your current directory,
+a private file nobody else reads: run `ln -sfn /mnt/project-files/work-queue/work-queue.json
+work-queue.json` in each directory you call it from, and tell the coordinator the environment's
+setup is missing (`.agents/projects/setup.md`, step 5).
 
 - Adding: the worker who finds the work adds the item with the `queue` tool, never by editing the
   file: a self-contained brief, its source (the review comment's URL when there is one, else the
@@ -101,20 +103,19 @@ nothing, and tell the coordinator.
 - Taking: the coordinator has no `queue` tool, so it reads the file and never writes it. An item is
   ready when it is `queued` and each wait is clear: a PR wait once that PR merged, an item wait once
   that item is `done` or `dropped`, an event or decision wait only once removed. When a worker slot
-  is free, the coordinator starts the next ready item (`high`, then `normal`, then `low`, oldest
-  first) and names its number in the worker's brief.
+  is free, the coordinator starts the next ready item (those in the file's `order` first, then by
+  priority, then oldest) and names its number in the worker's brief.
 - Working: the started worker first `get`s its item. If it is already `running`, stop and tell the
   coordinator. Otherwise mark it `running` with your thread, and check that its premise still holds.
 - Ending: mark the item `done` with the PR once it merges, or `dropped` with a reason. The PR says
   `Closes #N` for each issue it finishes; a dropped item's issue is closed as not planned, with the
-  reason. Repeat the item's source link in the PR.
+  reason. Repeat the item's source link in the PR, since autoland checks a follow-up against it.
 
 When you fix a bug caused by an edge case, ask whether the edge case is intrinsic to the problem or
 a sign of a weak abstraction. If it may be the abstraction, have a Fable subagent load
 `user-kit:clean-code` and look for a simpler design with stronger invariants that rules out that
-class of bug. Hand a good idea on as a high-priority follow-up (a redesign needs its own reviewed
-plan). The follow-up's brief says to start with a subagent's adversarial review of the plan, then
-implement.
+class of bug. Queue a good idea as a `high` priority item (a redesign needs its own reviewed plan).
+Its brief says to start with a subagent's adversarial review of the plan, then implement.
 
 ## Talking to the person
 
