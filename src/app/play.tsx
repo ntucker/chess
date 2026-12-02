@@ -42,6 +42,9 @@ export default function PlayScreen() {
     judge: evaluationEngine,
   });
   const { moves, ply, current, thinking, goto } = game;
+  // The opponent that played the latest move, though the learner may have picked another since;
+  // the move's side where no opponent did here (a game started having played it).
+  const lastMover = game.playedBy.at(-1) ?? colorName(opposite(game.latest.turn));
   // Not `game`, which changes every move, so `newGame` and the header's restart don't either.
   const restart = game.newGame;
   const review = reviewHref(moves, playerColor);
@@ -58,6 +61,7 @@ export default function PlayScreen() {
       board={
         <BoardColumn
           game={game}
+          lastMover={lastMover}
           rival={{
             name: described.name,
             detail: `${colorName(opposite(playerColor))} · ${described.lead.toLowerCase()}`,
@@ -92,7 +96,7 @@ export default function PlayScreen() {
             viewing={game.atLatest ? undefined : ply}
             total={moves.length}
             opponent={opponent}
-            lastMover={game.playedBy.at(-1)}
+            lastMover={lastMover}
             thinking={thinking}
             error={game.error}
             onRetry={game.retry}

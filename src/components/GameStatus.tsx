@@ -10,7 +10,7 @@ import { ReviewGameButton } from '@/components/ReviewLinks';
 import { Tip } from '@/components/Tip';
 import { NEW_VERSION, NewVersionError, reload } from '@/files/newVersion';
 import { endingHeadline, resultVerdict } from '@/game/ending';
-import { type Color, colorName, opposite, type Position } from '@/game/replay';
+import type { Color, Position } from '@/game/replay';
 import { describeOpponent, type Opponent } from '@/opponent/opponent';
 import { narrowLength, narrowStyles } from '@/theme/narrow';
 import { NarrowOnly, useNarrowPart, useNarrowStyles } from '@/theme/Narrow';
@@ -25,12 +25,8 @@ interface Props {
   readonly total: number;
   /** Who plays on: the opponent thinking, or that didn't answer. */
   readonly opponent: Opponent;
-  /**
-   * Who played the latest move, where the game knows (`Game.playedBy`): the
-   * headline credits it, though another opponent may play on since. Else
-   * the headline credits the move's side: "Black played e5."
-   */
-  readonly lastMover?: string;
+  /** Who played the latest move, as the headline credits it, though another opponent may play on since. */
+  readonly lastMover: string;
   readonly thinking: boolean;
   readonly error?: Error;
   readonly onRetry: () => void;
@@ -228,13 +224,12 @@ function describeLatest({
 }: Omit<Game, 'viewing' | 'total'>) {
   const { result } = latest;
   const { name, style } = describeOpponent(opponent);
-  const mover = lastMover ?? colorName(opposite(latest.turn));
-  if (result) return endingHeadline(resultVerdict(result, playerColor), mover);
+  if (result) return endingHeadline(resultVerdict(result, playerColor), lastMover);
   if (latest.turn === playerColor)
     return {
       title: 'Your move.',
       detail: latest.move
-        ? `${mover} played ${latest.move.san}.`
+        ? `${lastMover} played ${latest.move.san}.`
         : 'Drag a piece, or tap it and then its square.',
     };
   return {
