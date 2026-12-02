@@ -65,10 +65,11 @@ export function convertedNotes(
     if (text !== labelless(written) && text.endsWith('…')) cut.push(text);
     return text;
   };
+  const condemnedNamed = condemnedMoves(comment.comment);
   const notesAbout = (about: NoteAbout, pos: Chess) => {
-    // Only the opponent's: the learner's condemned move is often booked, and a mark there goes with its note.
-    const condemned =
-      pos.turn === learner ? new Map() : nextMoves(condemnedMoves(comment.comment), pos);
+    // Only the opponent's: the learner's condemned move is often booked, and a mark there goes
+    // with its note.
+    const condemned = pos.turn === learner ? new Set<Uci>() : nextMoves(condemnedNamed, pos);
     return answer.notes
       .filter((note) => note.about === about)
       .map((note): StudyNote => {
@@ -115,11 +116,7 @@ export function convertedNotes(
  * line ending ⩱, marks 11.Nxg5. A line the comment's words condemn but that ends well for
  * `erring` ("looks dubious, but it is not") stays a line.
  */
-function punishing(
-  idea: StudyIdea,
-  condemned: ReadonlyMap<Uci, unknown>,
-  erring: Color,
-): StudyIdea {
+function punishing(idea: StudyIdea, condemned: ReadonlySet<Uci>, erring: Color): StudyIdea {
   if (idea.type !== 'line' || !condemned.has(idea.moves[0])) return idea;
   if (direction(idea.verdict) !== opposite(erring)) return idea;
   return { type: 'trap', moves: idea.moves, verdict: idea.verdict };

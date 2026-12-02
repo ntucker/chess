@@ -454,17 +454,12 @@ describe('convertChapters', () => {
   });
 
   describe('a line from a move the comment condemns', () => {
-    const lineIdea = (verdict: Evaluation) => ({
-      type: 'line' as const,
-      moves: ['e3', 'e5', 'Bxe5', 'f6'],
-      verdict,
-    });
-    /** The ideas on h5's note in `learner`'s lesson when `text` comments it and the model draws `idea`. */
-    const ideasFor = async (
-      text: string,
-      idea: ReturnType<typeof lineIdea>,
-      learner: Color = 'black',
-    ) => {
+    /**
+     * The ideas on h5's note in `learner`'s lesson when `text` comments it and the model draws
+     * 3.e3 e5 4.Bxe5 f6 as a line ending `verdict`.
+     */
+    const ideasFor = async (text: string, verdict: Evaluation, learner: Color = 'black') => {
+      const idea = { type: 'line' as const, moves: ['e3', 'e5', 'Bxe5', 'f6'], verdict };
       const [chapter] = parseStudy(
         `[Event "h5"]\n\n1. d4 d5 2. Bf4 h5 { ${text} } *\n`,
         () => true,
@@ -484,7 +479,7 @@ describe('convertChapters', () => {
         '3. e3 is a dubious move because after e5 Bxe5 f6 the bishop is trapped.',
         '3.e3?! e5 4.Bxe5 f6 traps the bishop.',
       ])
-        expect(await ideasFor(text, lineIdea('blackSlightly'))).toEqual([
+        expect(await ideasFor(text, 'blackSlightly')).toEqual([
           { type: 'trap', moves: uci, verdict: 'blackSlightly' },
         ]);
     });
@@ -495,13 +490,11 @@ describe('convertChapters', () => {
         ['3. e3 is natural; 3. Nf3 is dubious.', 'blackSlightly'],
         ['This is dubious: 3. e3 e5 4. Bxe5 f6.', 'blackSlightly'],
       ] as const)
-        expect(await ideasFor(text, lineIdea(verdict))).toEqual([
-          { type: 'line', moves: uci, verdict },
-        ]);
+        expect(await ideasFor(text, verdict)).toEqual([{ type: 'line', moves: uci, verdict }]);
     });
 
     it("stays a line from the learner's own move, which the lesson may book", async () => {
-      expect(await ideasFor('3.e3?! e5 4.Bxe5 f6.', lineIdea('blackSlightly'), 'white')).toEqual([
+      expect(await ideasFor('3.e3?! e5 4.Bxe5 f6.', 'blackSlightly', 'white')).toEqual([
         { type: 'line', moves: uci, verdict: 'blackSlightly' },
       ]);
     });

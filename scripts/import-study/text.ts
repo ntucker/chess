@@ -132,19 +132,18 @@ export function condemnedMoves(text: string): NamedMove[] {
 }
 
 /**
- * The moves of `named` that the side to move in `pos` plays next by their number, in UCI, each
- * once with the first of `named` that names it. A bare move counts only when a numbered move
- * before it places it (`3.Nf3 e6?`), since a comment also names moves deeper in its lines.
+ * The moves of `named` that the side to move in `pos` plays next by their number, in UCI. A bare
+ * move counts only when a numbered move before it places it (`3.Nf3 e6?`), since a comment also
+ * names moves deeper in its lines.
  */
-export function nextMoves(named: readonly NamedMove[], pos: Chess): Map<Uci, NamedMove> {
+export function nextMoves(named: readonly NamedMove[], pos: Chess): Set<Uci> {
   const next = nextPly(pos);
-  const found = new Map<Uci, NamedMove>();
-  for (const move of named) {
-    if (move.ply !== next || move.side !== pos.turn) continue;
-    const uci = sanToUci(pos, move.san);
-    if (uci && !found.has(uci)) found.set(uci, move);
-  }
-  return found;
+  return new Set(
+    named.flatMap(({ san, ply, side }) => {
+      const uci = ply === next && side === pos.turn ? sanToUci(pos, san) : undefined;
+      return uci ? [uci] : [];
+    }),
+  );
 }
 
 /**

@@ -231,7 +231,7 @@ function commentMistakes(comment: Comment): { uci: string; san: string }[] {
   const marked = namedMoves(comment.comment).filter(({ glyph }) => glyph === '?' || glyph === '??');
   if (marked.length === 0) return [];
   const pos = parsePosition(comment.fenAfter)!;
-  return [...nextMoves(marked, pos).keys()].map((uci) => ({
+  return [...nextMoves(marked, pos)].map((uci) => ({
     uci,
     san: makeSan(pos, parseUci(uci)!),
   }));
