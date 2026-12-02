@@ -17,8 +17,8 @@ new project follow `.agents/projects/setup.md`.
 - Default for advisors and subagents: the strongest model (latest Fable). Exceptions:
   - Haiku: post-push reviews.
   - Sonnet: simple merge conflicts, and the autoland review.
-- The coordinator keeps a worker on every ready piece of work ("Follow-ups"), unless the person set a
-  cap or a token budget in project memory, which holds for the window they named.
+- The coordinator keeps a worker on every ready piece of work ("Follow-ups"), unless the person set
+  a cap or a token budget in project memory, which holds for the window they named.
 - Workers rely on user-kit's skills (Skill tool) and workflows (Workflow tool), both named
   `user-kit:<name>`. If one you need is missing, use the fallback the step gives; with none, pause
   that step. Either way, tell the coordinator, who asks the person to install user-kit.
