@@ -8,7 +8,7 @@ steps. Workers never read this file; they read `PROJECTS.md`.
 Ask the person for anything you cannot find in the project's settings:
 
 - Goal, in one line (it becomes the post-push review `goals`).
-- Scope: what is in the goal. Other chess work becomes a drafted GitHub issue (`PROJECTS.md`,
+- Scope: what is in the goal. Other chess work stays an open issue for the person (`PROJECTS.md`,
   "Follow-ups"). Fixes in `reactive/data-client` or `reactive/silk` are in scope when chess needs
   them (`PROJECTS.md`, "Upstream fixes"). The project needs `reactive/silk` attached (Silk isn't
   on npm), and `reactive/data-client` if the goal needs it; ask the person to attach any missing.
@@ -30,7 +30,7 @@ Do not copy `PROJECTS.md` into instructions or memory: read from `main`, it stay
 
 One file per subject, only what `PROJECTS.md` and the repo don't say:
 
-- `project-scope`: the goal, what's in and out of scope, and where handed-on follow-ups go.
+- `project-scope`: the goal and what's in and out of scope.
 - Add a fact to project memory in the turn you learn it. Shared process rules go to `PROJECTS.md` per
   its "Keeping this file current" section; history and "why" stay in memory.
 
@@ -39,8 +39,8 @@ One file per subject, only what `PROJECTS.md` and the repo don't say:
 Workers rely on user-kit's skills and workflows (`PROJECTS.md`, "Roles and models"). Confirm they load,
 for example the `post-push-review` workflow. If they don't, ask the person to install user-kit.
 
-## 5. Work queue
+## 5. Backlog
 
-Confirm the work-queue tool loads; handed-on follow-ups go there through it, never the queue file by hand (`PROJECTS.md`, "Follow-ups"). Ask the person
+Open issues on `ntucker/chess` are the backlog (`PROJECTS.md`, "Follow-ups"). Ask the person
 whether to change the worker cap (`PROJECTS.md`, "Roles and models"), and save any other cap to
 project memory.

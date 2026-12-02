@@ -74,19 +74,37 @@ Never leave a follow-up (a review finding, a nearby bug, a cleanup) dangling, an
 Fix it in the PR by default; always fix there anything the PR made worse. Reject it only when it is
 wrong, with a stated reason. Hand it on only when it is blocked (it needs another unmerged PR, or a
 goal-changing choice, secret or access only the person can give), in a different area than the
-PR's goal, or a redesign from an edge-case bug (below):
+PR's goal, or a redesign from an edge-case bug (below).
 
-- Project-scope work: tell the coordinator, with a self-contained brief. The coordinator queues it.
-- Work outside the project's scope: draft a GitHub issue on `ntucker/chess` (self-contained) and hand
-  it to the coordinator. File it yourself only when the person asked in their own words.
-- The same holds for any other write outside the repo and your PR (GitHub comments elsewhere, Slack).
+Handed-on work has one home: an open issue on `ntucker/chess`. It is filed there and taken from
+there, so nothing waits where nobody looks; project memory, queue files and PR descriptions never
+hold it.
+
+- Filing: the worker files it, one issue per piece of work, self-contained: what and why, where it
+  came from (link the PR or review comment), and how to tell it is done. Search open issues first,
+  and add to a match rather than file a duplicate. If it can't start yet, the body's first line is
+  `Waits on:` with the issues, PRs or person's decision it needs. Label it `high priority` when it
+  should start before older issues. Name the issues you filed in your reply.
+- Approved plans: the coordinator files one issue per unbuilt piece, starting `Plan piece:
+  <plan>/<piece>`.
+- Taking: when a worker slot is free, the coordinator starts the next ready issue that serves the
+  project's goal, `high priority` first, then oldest. Ready: nothing in its `Waits on:` line is
+  still open, and no open PR closes it. The coordinator asks the person for any decision an issue
+  waits on and writes the answer into the issue. Issues outside the goal stay open for the person.
+  Whoever starts an issue first checks that its premise still holds.
+- Closing: the PR that does the work says `Closes #N` for each issue it finishes, so merging closes
+  them. Work that ends without a PR (stale, superseded, rejected): close the issue as not planned,
+  with a one-line reason.
+- Work in another repo that chess doesn't need: draft the issue and hand it to the coordinator; file
+  it only when the person asked in their own words. The same holds for any other write outside this
+  repo and your PR (GitHub comments elsewhere, Slack). Upstream work chess needs is a chess issue,
+  fixed upstream ("Upstream fixes").
 
 When you fix a bug caused by an edge case, ask whether the edge case is intrinsic to the problem or
 a sign of a weak abstraction. If it may be the abstraction, have a Fable subagent load
 `user-kit:clean-code` and look for a simpler design with stronger invariants that rules out that
-class of bug. Hand a good idea on as a high-priority follow-up (a redesign needs its own reviewed
-plan). The follow-up's brief says to start with a subagent's adversarial review of the plan, then
-implement.
+class of bug. File a good idea as a `high priority` issue (a redesign needs its own reviewed plan).
+Its body says to start with a subagent's adversarial review of the plan, then implement.
 
 ## Talking to the person
 
