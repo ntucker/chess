@@ -53,7 +53,7 @@ export function lessonBoard({
 }: LessonBoardInput): LessonBoard {
   const previewed = previewedKey(guidance.preview);
   const shown = frame ?? current;
-  // The position whose last move and check the board marks. A set-up is
+  // The position whose last move and check the board marks, if any. A set-up is
   // often many moves from the game, so the game's marks, which the board
   // paints on its own pieces under the preview's, would mark squares the
   // preview has moved on from. A candidate preview is one move on, and keeps
