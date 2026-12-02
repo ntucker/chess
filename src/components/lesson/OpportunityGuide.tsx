@@ -341,19 +341,26 @@ const movePhrase = ({ san, ply }: GuideMove) => shownMove(san, ply);
  * A set-up's line as cause and effect, for its row in the list: the
  * opponent's move before it with its share, the entering move, then its
  * likeliest mistake with its share and the learner's answer, # where that
- * line mates, and "+n" for its other mistakes there. Example:
- * "after 5.d3 36%: 5…Bc5 · 6.Bg5? 15% Nxe4! #".
+ * line mates, and "+n" for its other mistakes there. It wraps, so the
+ * mistake always shows. Example: "after 5.d3 36%: 5…Bc5 · 6.Bg5? 15% Nxe4! #",
+ * on a phone's narrow row "5.d3 36% 5…Bc5 · …".
  */
-export function GuideCause({ guide: { before, entering, cause } }: { readonly guide: Guide }) {
+export function GuideCause({
+  guide: { before, entering, cause },
+  compact,
+}: {
+  readonly guide: Guide;
+  readonly compact: boolean;
+}) {
   const { danger } = useTheme().theme.semantic.color.tones;
   return (
-    <Text role="caption" tone="secondary" numberOfLines={2} style={styles.cause}>
+    <Text role="caption" tone="secondary" style={styles.cause}>
       {before ? (
         <>
-          {'after '}
+          {compact ? null : 'after '}
           <Notation>{movePhrase(before)}</Notation>
           {before.share === undefined ? null : ` ${shareText(before.share)}`}
-          {': '}
+          {compact ? ' ' : ': '}
         </>
       ) : null}
       <Notation>{movePhrase(entering)}</Notation>

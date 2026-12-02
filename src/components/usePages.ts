@@ -16,8 +16,8 @@ import { useCloseKeys } from '@/components/useCloseKeys';
  * so it doesn't come back on its own when it returns. A page `show` picks
  * ticks on Android; Back doesn't, since the system answers it. While
  * `routerBack` (a history entry of the screen's own is open on the page,
- * such as an opened opportunity), Back and Escape are the router's: Back
- * pops that entry before it changes page.
+ * such as an opened opportunity), Back and Escape are left to whoever owns
+ * that entry, so Back leaves it before it changes page.
  */
 export function usePages<P extends string>(
   home: P,

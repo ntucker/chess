@@ -10,15 +10,7 @@ import {
   Text,
   useTheme,
 } from '@reactive/silk-native';
-import {
-  type ComponentProps,
-  Fragment,
-  useDeferredValue,
-  useEffect,
-  useEffectEvent,
-  useMemo,
-  useRef,
-} from 'react';
+import { Fragment, useDeferredValue, useEffect, useEffectEvent, useMemo, useRef } from 'react';
 import { StyleSheet, View, type ViewStyle } from 'react-native';
 
 import { hovers, keyboardFocused } from '@/board/pointer';
@@ -26,7 +18,7 @@ import { Eyebrow, useLabelled } from '@/components/Eyebrow';
 import { type IconAction, IconActions } from '@/components/IconActions';
 import { Notation } from '@/components/Notation';
 import { HEADING_INFO_SIZE, HeadingTip, InfoMark, Tip } from '@/components/Tip';
-import { lastPosition, lastStep, lineText, numberedMove, opposite } from '@/game/replay';
+import { lastPosition, lastStep, lineText, numberedMove } from '@/game/replay';
 import { bandRatings, type Lesson, type PositionKey, type Uci } from '@/lesson/lesson';
 import { opportunityMarks } from '@/lesson/marks';
 import { markId } from '@/lesson/mistakes';
@@ -50,7 +42,7 @@ import { type Density, FadingScroll } from '@/theme/Narrow';
 import { fonts } from '@/theme/theme';
 import { touchTarget } from '@/theme/touch';
 
-import { GuideCause, OpportunityGuide, spokenCause } from './OpportunityGuide';
+import { GuideCause, spokenCause } from './OpportunityGuide';
 import { COLUMNS, MATE_MARK, Meters, metersRow, spokenMeters } from './OpportunityMeters';
 import { PointingArea } from './PointingArea';
 import { MARK_SIZE, ProgressMark, SPOKEN_MARKS } from './ProgressMark';
@@ -67,8 +59,6 @@ interface Props {
   readonly players: string | undefined;
   /** The learner picks a row: the game opens it. */
   readonly onOpen: OpenOpportunity;
-  /** The opportunity the address opened (`opportunity`), shown in the list's place where it is a set-up the lesson guides. */
-  readonly opened?: OpenedOpportunity;
   /** The set-up the board previews, whose row shows as pointed at. */
   readonly previewed?: SetupPreview;
   /** The learner hovers, holds or focuses a row: the board previews its set-up. */
@@ -100,12 +90,6 @@ export type OpenOpportunity = (
   opportunity: PositionKey,
   inPlace: boolean,
 ) => void;
-
-/** The opportunity the address opened, as its guide: what `OpportunityGuide` shows and does. */
-export type OpenedOpportunity = Omit<
-  ComponentProps<typeof OpportunityGuide>,
-  'opponent' | 'density'
->;
 
 /** The learner's saved finds, and forgetting one. */
 export interface SavedProps {
@@ -153,7 +137,6 @@ export function OpportunityList({
   progress,
   players,
   onOpen,
-  opened,
   previewed,
   onPreview,
   onPreviewEnd,
@@ -169,11 +152,10 @@ export function OpportunityList({
   const compact = density === 'compact';
   const styles = compact ? COMPACT : COMFORTABLE;
   // What every row does when pressed or pointed at.
-  const actions: RowActions = { styles, previewed, onOpen, onPreview, onPreviewEnd };
-  // Each row reads its mistake's line: once per list, not per preview, and not while a guide takes the list's place.
-  const guided = opened !== undefined;
+  const actions: RowActions = { styles, density, previewed, onOpen, onPreview, onPreviewEnd };
+  // Each row reads its mistake's line: once per list, not per preview.
   const rows = useMemo(() => {
-    if (!shown || guided) return NONE;
+    if (!shown) return NONE;
     const ranked = lessonOpportunities(shown.lesson, shown.band, shown.line);
     const marks = opportunityMarks(shown.lesson, shown.progress, ranked);
     const setups = ranked.setups.map((row, i) =>
@@ -189,11 +171,8 @@ export function OpportunityList({
       ...nestRows(setups),
       ...ranked.mistakes.map((row, i) => lessonRow(row, marks.mistakes[i])),
     ];
-  }, [shown, guided]);
+  }, [shown]);
   const savedCues = useMemo(() => new Set(saved.finds.map(cueOf)), [saved.finds]);
-  if (opened) {
-    return <OpportunityGuide {...opened} opponent={opposite(lesson.side)} density={density} />;
-  }
   // A lesson that marks none of the opponent's mistakes lists the saved and the finder's alone.
   const rowView = (row: ListRow, indented?: boolean) => (
     <Row
@@ -507,6 +486,8 @@ function measuredRow(
   guide: Guide | undefined,
 ): ListRow {
   const [likeliest] = cues;
+  // A guided row's likeliest mistake is its guide's, as its caption says.
+  const cause = guide?.cause;
   return {
     line,
     // Its guide opens in place, the game where it is; without one, up to the entering move.
@@ -517,9 +498,9 @@ function measuredRow(
     setup: {
       kind: 'setup',
       at: key,
-      mistake: likeliest.move.uci,
-      reply: likeliest.reply,
-      mates: likeliest.mates,
+      ...(cause
+        ? { mistake: cause.reply.move.uci, reply: cause.reply.answer?.uci, mates: cause.mates }
+        : { mistake: likeliest.move.uci, reply: likeliest.reply, mates: likeliest.mates }),
     },
     san,
     name: cues.find(({ move }) => move.mistake?.name)?.move.mistake?.name,
@@ -550,7 +531,9 @@ function nestRows(rows: readonly ListRow[]): ListRow[] {
       placed.add(next);
       return [child];
     });
-    top.push({ ...row, nested, further: below.length - nested.length });
+    // The rest that no row of the list shows.
+    const further = below.filter(({ next }) => !byKey.has(next)).length;
+    top.push({ ...row, nested, further });
   }
   return top;
 }
@@ -627,7 +610,7 @@ function findRow({
  * What every row shares: its density's styles, the set-up previewed, and
  * what pressing or pointing at a row does.
  */
-type RowActions = Pick<Props, 'previewed' | 'onOpen' | 'onPreview' | 'onPreviewEnd'> & {
+type RowActions = Pick<Props, 'density' | 'previewed' | 'onOpen' | 'onPreview' | 'onPreviewEnd'> & {
   readonly styles: Styles;
 };
 
@@ -641,7 +624,7 @@ type RowActions = Pick<Props, 'previewed' | 'onOpen' | 'onPreview' | 'onPreviewE
  */
 function Row({
   row,
-  actions: { styles, previewed, onOpen, onPreview, onPreviewEnd },
+  actions: { styles, density, previewed, onOpen, onPreview, onPreviewEnd },
   bookmark,
   indented,
 }: {
@@ -729,14 +712,15 @@ function Row({
             <Text role="body" numberOfLines={1} style={STATIC.shrink}>
               {name ?? <Notation>{mistake}</Notation>}
             </Text>
-            {mates ? (
+            {/* A guided row's caption marks its mate. */}
+            {mates && !guide ? (
               <Text role="body" tone="danger">
                 {` ${MATE_MARK}`}
               </Text>
             ) : null}
           </View>
           {guide ? (
-            <GuideCause guide={guide} />
+            <GuideCause guide={guide} compact={density === 'compact'} />
           ) : caption ? (
             <Text role="caption" tone="secondary" style={STATIC.mono} numberOfLines={1}>
               <Notation>{caption}</Notation>

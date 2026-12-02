@@ -13,7 +13,7 @@ import { gameResult, parsePosition, playLine, playMove, positionKey } from '@/ga
 
 import type { Lesson, PositionKey, SetupMove, SetupNode, Uci } from './lesson';
 import { lessonOpportunities } from './opportunities';
-import { guideMove } from './select';
+import { guideMove, lineKeys } from './select';
 import { bandShare } from './share';
 
 /** A move of the guide as the scoresheet names it: `ply` 1 is White's first move. */
@@ -41,7 +41,7 @@ export interface GuideReply {
   readonly share?: number;
   /** What it gives away, where it is a mistake. */
   readonly cost?: number;
-  /** The set-up's best defence: the first line of its full search. */
+  /** The set-up's best defence: the first line of its full search, the one reply whose stored node keeps that search's `bestPlay`. */
   readonly best: boolean;
   /** The learner's move after it, where the line goes on. */
   readonly answer?: GuideMove;
@@ -292,4 +292,18 @@ function matesAfter(reply: GuideReply): boolean {
   let at = reply;
   while (at.replies.length) at = at.replies[0];
   return at.end === 'mate';
+}
+
+/**
+ * The moves from the start to `guide`'s row `path` (moves from the set-up),
+ * through the set-up the way `played` (a game's moves) went, where it went
+ * through it, else by the guide's line.
+ */
+export function guideLine(
+  guide: OpportunityGuide,
+  played: readonly Uci[],
+  path: readonly Uci[],
+): Uci[] {
+  const at = lineKeys(played).indexOf(guide.key);
+  return [...(at < 0 ? guide.line : played.slice(0, at)), ...path];
 }

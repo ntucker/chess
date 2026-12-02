@@ -5,7 +5,12 @@ import { keyTurn } from '@/game/replay';
 import type { Lesson, SetupNode } from './lesson';
 import { keyAfter, readShippedLesson, uciLine } from './lesson.fixture';
 import { BC5, START, withLines } from './opportunityGuide.fixture';
-import { type GuideReply, type OpportunityGuide, opportunityGuide } from './opportunityGuide';
+import {
+  guideLine,
+  type GuideReply,
+  type OpportunityGuide,
+  opportunityGuide,
+} from './opportunityGuide';
 
 const SHIPPED = readShippedLesson('stafford');
 /** The 1400 band, the plan's example. */
@@ -116,5 +121,14 @@ describe('opportunityGuide', () => {
     const guide = guideOf(STAFFORD, BC5, undefined);
     expect(guide.replies.length).toBeGreaterThan(0);
     expect(rows(guide.replies).every(({ share }) => share === undefined)).toBe(true);
+  });
+
+  it("goes to a row through the set-up the way the game went, else by the guide's line", () => {
+    const guide = guideOf(STAFFORD, BC5, BAND_1400);
+    const path = uciLine(...BC5, 'Bg5', 'Nxe4').slice(BC5.length);
+    expect(guideLine(guide, [], path)).toEqual(uciLine(...BC5, 'Bg5', 'Nxe4'));
+    // Past the set-up: its own moves to it, then the row's.
+    const played = uciLine(...BC5, 'Be2', 'h5');
+    expect(guideLine(guide, played, path)).toEqual(uciLine(...BC5, 'Bg5', 'Nxe4'));
   });
 });

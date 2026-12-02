@@ -30,13 +30,12 @@ import {
   withOpenings,
 } from '@/lesson/openings';
 import { lessonOpportunities } from '@/lesson/opportunities';
-import { type OpportunityGuide, opportunityGuide } from '@/lesson/opportunityGuide';
+import { guideLine, type OpportunityGuide, opportunityGuide } from '@/lesson/opportunityGuide';
 import {
   bandPlayers,
   type Candidate,
   candidates,
   captionName,
-  lineKeys,
   opponentBand,
   pathNames,
   shareSource,
@@ -61,7 +60,8 @@ import type { ActsModel, OpportunityCard } from './CueActs';
 import { type IdeaAside, type IdeaCard, noNotesText } from './IdeaCard';
 import type { LessonControls } from './LessonControls';
 import type { MeterValues } from './OpportunityMeters';
-import type { FinderProps, OpportunityList } from './OpportunityList';
+import type { FinderProps } from './OpportunityList';
+import type { OpportunityPanel } from './OpportunityPanel';
 import type { TrapCard } from './TrapCard';
 import { describeStatus, OPENINGS_TITLE, type Status, shownEnding } from './status';
 
@@ -157,7 +157,7 @@ export interface LessonScreenModel {
    * once it shows, since a big lesson's walk takes a moment.
    * Not `opportunity`, the Practice card after the learner's move at a cue.
    */
-  readonly opportunities: Omit<ComponentProps<typeof OpportunityList>, 'density'> | null;
+  readonly opportunities: Omit<ComponentProps<typeof OpportunityPanel>, 'density'> | null;
   /** The game's moves. */
   readonly scoresheet: Omit<ComponentProps<typeof Scoresheet>, 'fill'>;
   readonly settings: Pick<ComponentProps<typeof LessonControls>, 'mode' | 'onMode'>;
@@ -539,15 +539,13 @@ function guideMeters(
 const NO_FINDS: readonly SavedFind[] = [];
 
 /**
- * Takes the game in `store` to a row of an opened opportunity's `guide`:
- * `path` from its set-up, which the game reaches by its own moves where it
- * went through it, else by the guide's line. A line the game's moves already
- * hold is stepped to, as the scoresheet does, keeping the moves after it; any
+ * Takes the game in `store` to a row of an opened opportunity's `guide`,
+ * `path` from its set-up (`guideLine`). A line the game's moves already hold
+ * is stepped to, as the scoresheet does, keeping the moves after it; any
  * other starts the game having played it.
  */
 function jumpTo([game, dispatch]: GameStore, guide: OpportunityGuide, path: readonly Uci[]) {
-  const at = lineKeys(game.moves).indexOf(guide.key);
-  const line = [...(at < 0 ? guide.line : game.moves.slice(0, at)), ...path];
+  const line = guideLine(guide, game.moves, path);
   dispatch(
     startsWith(game.moves, line)
       ? { type: 'goto', ply: line.length }

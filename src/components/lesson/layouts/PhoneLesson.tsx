@@ -12,7 +12,7 @@ import { FadingScroll } from '@/theme/Narrow';
 import { CandidateList, COMPACT_INSET } from '../CandidateList';
 import { ActsCard, OpportunityCard } from '../CueActs';
 import { IdeaAside, IdeaCard } from '../IdeaCard';
-import { OpportunityList } from '../OpportunityList';
+import { OpportunityPanel } from '../OpportunityPanel';
 import { PointingArea } from '../PointingArea';
 import { headlineNews } from '../status';
 import { TrapCard } from '../TrapCard';
@@ -88,8 +88,9 @@ export function PhoneLesson({
           ? {
               page: 'opportunities',
               children: listed ? (
-                <FadingScroll style={styles.list}>
-                  <OpportunityList
+                // A guide opening or closing starts at its top.
+                <FadingScroll key={opportunities.opened?.guide.key} style={styles.list}>
+                  <OpportunityPanel
                     {...opportunities}
                     // A guide opens on this page; any other row back on the lesson's, where the cue's moves and idea show.
                     onOpen={(line, key, inPlace) => {

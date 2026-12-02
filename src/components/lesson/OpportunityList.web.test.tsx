@@ -20,13 +20,8 @@ import { positionHash, UNTOUCHED } from '@/progress/progress';
 import { SettingsProvider } from '@/settings/SettingsProvider';
 import { themes } from '@/theme/theme';
 
-import {
-  type FinderProps,
-  type OpenedOpportunity,
-  type OpenOpportunity,
-  OpportunityList,
-  type SavedProps,
-} from './OpportunityList';
+import type { FinderProps, OpenOpportunity, SavedProps } from './OpportunityList';
+import { type OpenedOpportunity, OpportunityPanel } from './OpportunityPanel';
 
 // Its font needs Expo's asset registry too.
 jest.mock('@expo/vector-icons/Ionicons', () => () => null);
@@ -40,7 +35,7 @@ const BAND = 2;
 /** The board at the lesson's start: every row ahead. */
 const START: readonly Uci[] = [];
 
-type Props = Parameters<typeof OpportunityList>[0];
+type Props = Parameters<typeof OpportunityPanel>[0];
 
 /** A set-up estimate run from the board's position and done, with nothing found. */
 const DONE: FinderProps = {
@@ -144,7 +139,7 @@ function mount(props: Partial<Props>) {
       root.render(
         <SilkProvider theme={themes.dark}>
           <SettingsProvider>
-            <OpportunityList
+            <OpportunityPanel
               lesson={STAFFORD}
               band={BAND}
               line={START}
