@@ -117,9 +117,12 @@ describe('candidates', () => {
     expect(candidates(SAMPLE, keyAfter('e4', 'e5'), 2)).toEqual([]);
   });
 
-  it('leaves the variation out for a move that leads beyond the guide', () => {
-    const beyond = withMoves(SAMPLE, key, (moves) => [...moves, { uci: 'f1c4' }]);
-    expect(candidates(beyond, key, 2).at(-1)).toMatchObject({ san: 'Bc4', variation: undefined });
+  it('keeps the variation it is played in for a move that ends its line', () => {
+    const ending = withMoves(SAMPLE, key, (moves) => [...moves, { uci: 'f1c4' }]);
+    expect(candidates(ending, key, 2).at(-1)).toMatchObject({
+      san: 'Bc4',
+      variation: SAMPLE.positions[key].variation,
+    });
   });
   describe('rare moves', () => {
     const rareOnes = (lesson: Lesson, at: PositionKey, band: number | undefined) =>
@@ -216,6 +219,23 @@ describe('engineCandidates', () => {
         ['h5f3', -2],
       ]),
     ).toEqual(['Qe2 0.0', 'Qf3 +0.5']);
+  });
+
+  it('names the variation of a move that leads back into the guide', () => {
+    const [row] = engineCandidates(SAMPLE, keyAfter('e4'), [
+      { uci: 'c7c6', evaluation: { score: 0.5, pawns: 0 } },
+    ]);
+    expect(row).toMatchObject({
+      san: 'c6',
+      variation: SAMPLE.positions[keyAfter('e4', 'c6')].variation,
+    });
+  });
+
+  it('leaves the variation out for a move that leads beyond the guide', () => {
+    const [row] = engineCandidates(SAMPLE, keyAfter(...MAIN), [
+      { uci: 'f1c4', evaluation: { score: 0.5, pawns: 0 } },
+    ]);
+    expect(row).toMatchObject({ san: 'Bc4', variation: undefined });
   });
 });
 

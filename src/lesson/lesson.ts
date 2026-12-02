@@ -142,8 +142,8 @@ export interface LessonPosition<I = Idea> {
   /**
    * The guide's moves here for the side to move (the candidate moves), book
    * moves first, then in study order. Empty when the guide stops here. A move
-   * whose resulting position has no entry in `Lesson.positions` leads beyond
-   * the guide.
+   * whose resulting position has no entry in `Lesson.positions` ends its line
+   * there (the importer writes no entry for a line's last position).
    */
   readonly moves: readonly LessonMove<I>[];
   /** What is worth knowing about this position however it was reached. */
