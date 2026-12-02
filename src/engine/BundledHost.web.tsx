@@ -1,7 +1,7 @@
 import { assetUrl } from '@/files/assetUrl';
 import { fetchOk } from '@/files/fetchOk';
 
-import type { UciEngine } from './uciEngine';
+import type { BundledHostProps } from './BundledHost';
 import type { EngineFiles } from './worker';
 import { useWorkerHost } from './workerHost.web';
 
@@ -9,15 +9,7 @@ import { useWorkerHost } from './workerHost.web';
  * Runs an engine that ships with the app, from its `loader` and `wasm`
  * assets, in a Web Worker for as long as it's mounted, connected to `engine`.
  */
-export function BundledHost({
-  engine,
-  loader,
-  wasm,
-}: {
-  readonly engine: UciEngine;
-  readonly loader: number;
-  readonly wasm: number;
-}) {
+export function BundledHost({ engine, loader, wasm }: BundledHostProps) {
   useWorkerHost(engine, (signal) => loadBundled(loader, wasm, signal));
   return null;
 }

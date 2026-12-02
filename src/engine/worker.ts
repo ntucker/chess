@@ -56,7 +56,7 @@ export function startEngineWorker(
   // and free its files before reporting it.
   worker.onerror = (event) => {
     terminate();
-    onError(event.message || 'its Web Worker stopped');
+    onError(event.message || "the engine's Web Worker stopped");
   };
   return { send: (command) => worker.postMessage(command), terminate };
 }

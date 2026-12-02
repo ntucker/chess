@@ -3,20 +3,19 @@ import { readAsset } from '@/files/readAsset';
 import { HiddenHost, type StartEngine } from './HiddenHost';
 import type { UciEngine } from './uciEngine';
 
+/** An engine that ships with the app, and its `loader` and `wasm` assets. */
+export interface BundledHostProps {
+  readonly engine: UciEngine;
+  readonly loader: number;
+  readonly wasm: number;
+}
+
 /**
  * Runs an engine that ships with the app, from its `loader` and `wasm`
  * assets, for as long as it's mounted, connected to `engine`: in a hidden web
  * view (`HiddenHost`), or on the web in a Web Worker (BundledHost.web.tsx).
  */
-export function BundledHost({
-  engine,
-  loader,
-  wasm,
-}: {
-  readonly engine: UciEngine;
-  readonly loader: number;
-  readonly wasm: number;
-}) {
+export function BundledHost({ engine, loader, wasm }: BundledHostProps) {
   return <HiddenHost engine={engine} start={startBundled(loader, wasm)} />;
 }
 

@@ -91,6 +91,6 @@ describe('startEngineWorker', () => {
     const reported: string[] = [];
     start(undefined, (message) => reported.push(message));
     FakeWorker.last.onerror?.({ message: '' });
-    expect(reported).toEqual(['its Web Worker stopped']);
+    expect(reported).toEqual(["the engine's Web Worker stopped"]);
   });
 });
