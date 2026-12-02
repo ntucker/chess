@@ -197,6 +197,7 @@ function addKotlinCode(
   },
 ) {
   if (file.language !== 'kt') throw new Error(`${className} must be Kotlin`);
+  if (!code.includes(marker)) throw new Error(`${className}'s code must hold its marker`);
   if (file.contents.includes(marker)) return;
   file.contents = appendContentsInsideDeclarationBlock(
     addImports(file.contents, imports, false),
