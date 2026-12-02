@@ -181,6 +181,13 @@ describe('peekReducer', () => {
     expect(peekReducer(peek, { type: 'candidate', key: HERE, candidate: { ...ROW } })).toBe(peek);
     const setup = pointing({ candidate: SETUP });
     expect(peekReducer(setup, { type: 'candidate', key: HERE, candidate: SAME_SETUP })).toBe(setup);
+    // A row whose punishment the finder has since found draws more, so it points anew.
+    for (const sharper of [{ reply: 'f5d3' }, { mates: true }]) {
+      const candidate = { at: 'setup', setup: { ...SETUP.setup, ...sharper } } as const;
+      expect(peekReducer(setup, { type: 'candidate', key: HERE, candidate })).toEqual(
+        pointing({ candidate }),
+      );
+    }
     expect(peekReducer(undefined, { type: 'candidate', key: HERE })).toBeUndefined();
   });
 

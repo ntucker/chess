@@ -20,7 +20,7 @@ import type { BoardIdea } from './mistakes';
 import { relativeRank, spaceSquares } from './pawns';
 import { planBoards } from './plan';
 import { type Candidate, mainCandidate } from './select';
-import { type LandedTrap, type SetupPreview, slidCandidate } from './view';
+import { type LandedTrap, previewedSetup, type SetupPreview, slidCandidate } from './view';
 
 /**
  * The board's drawings for `guidance` while the board shows `shown`, for a
@@ -33,12 +33,13 @@ import { type LandedTrap, type SetupPreview, slidCandidate } from './view';
 export function lessonDrawings(guidance: Guidance, shown: PositionKey, learner: Color): Drawing[] {
   const { main, opportunities, preview } = guidance;
   const ideas = guidance.drawn.filter(({ at }) => at === shown).map(({ idea }) => idea);
-  const slid = slidCandidate(guidance.preview);
+  const slid = slidCandidate(preview);
+  const setup = previewedSetup(preview);
   return [
     ...(slid
       ? [glow(slid.to, candidateTone(slid, slid === main, opportunities.has(slid.move.uci)))]
       : []),
-    ...(preview?.kind === 'setup' ? setupDrawings(preview) : []),
+    ...(setup ? setupDrawings(setup) : []),
     ...candidateDrawings(guidance.drawnCandidates, opportunities, main),
     ...ideasDrawings(ideas, shown, learner),
     ...bestDrawings(guidance.best),
@@ -69,7 +70,7 @@ function setupDrawings({ at, mistake, reply, mates }: SetupPreview): Drawing[] {
   return [
     moveArrow(mistake, 'danger', 1),
     ...(reply ? [moveArrow(reply, 'main', 2)] : []),
-    ...rings(mated ? [mated] : [], 'target'),
+    ...(mated ? rings([mated], 'target') : []),
   ];
 }
 
