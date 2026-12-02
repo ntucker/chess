@@ -206,8 +206,16 @@ describe('useLessonScreen', () => {
   it('opens an opportunity at its own address, so Back returns to the game', async () => {
     await showAfter(CARO_KANN, 'e4', 'c6', 'd4');
     const line = uciLine('e4', 'c6', 'd4', 'd5');
-    shown().opportunities!.onOpen(line, 'cue', false);
+    shown().opportunities!.onOpen(line, 'cue');
     expect(mockPush).toHaveBeenCalledWith(opportunityHref('caro-kann', line, 'cue'));
+  });
+
+  it('opens a guide at its own address with the whole game where it is', async () => {
+    await showAfter(CARO_KANN, 'e4', 'c6', 'd4', 'd5');
+    const played = uciLine('e4', 'c6', 'd4', 'd5');
+    await act(async () => shown().scoresheet.onGoto(3));
+    shown().opportunities!.onOpen(undefined, 'setup');
+    expect(mockPush).toHaveBeenLastCalledWith(opportunityHref('caro-kann', played, 'setup', 3));
   });
 
   it("takes the game to an opened opportunity's rows by the game's own moves, stepping where it holds them", async () => {

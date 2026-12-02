@@ -171,16 +171,16 @@ describe('PhoneLesson', () => {
     it('opens a row picked and goes back to the lesson, where the cue shows', () => {
       const onPage = jest.fn();
       render('opportunities', model, onPage);
-      act(() => mockListProps!.onOpen(['e2e4'], 'cue', false));
-      expect(onOpen).toHaveBeenCalledWith(['e2e4'], 'cue', false);
+      act(() => mockListProps!.onOpen(['e2e4'], 'cue'));
+      expect(onOpen).toHaveBeenCalledWith(['e2e4'], 'cue');
       expect(onPage).toHaveBeenCalledWith('lesson');
     });
 
     it("stays on the list's page for a guide, which opens in the list's place", () => {
       const onPage = jest.fn();
       render('opportunities', model, onPage);
-      act(() => mockListProps!.onOpen([], 'setup', true));
-      expect(onOpen).toHaveBeenCalledWith([], 'setup', true);
+      act(() => mockListProps!.onOpen(undefined, 'setup'));
+      expect(onOpen).toHaveBeenCalledWith(undefined, 'setup');
       expect(onPage).not.toHaveBeenCalled();
     });
   });

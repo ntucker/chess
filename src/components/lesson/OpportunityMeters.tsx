@@ -2,6 +2,7 @@ import { Progress, Text } from '@reactive/silk-native';
 import { StyleSheet, View, type ViewStyle } from 'react-native';
 
 import { finePercent } from '@/analysis/quality';
+import type { SetupOpportunity } from '@/lesson/opportunities';
 import { fonts } from '@/theme/theme';
 
 /** After a move whose punishment mates (the gain column's tip says so). */
@@ -39,6 +40,13 @@ export interface MeterValues {
   /** Gain: what each time adds to the learner's winning chances. */
   readonly gain?: number;
 }
+
+/** A measured set-up's meters (`lessonOpportunities`), or none where the list has no row for it. */
+export const setupMeters = (setup: SetupOpportunity | undefined): MeterValues => ({
+  reach: setup?.reach,
+  share: setup?.trapped,
+  gain: setup?.gain,
+});
 
 /**
  * The three meters (`COLUMNS`), each its number over its bar, `meter` sizing

@@ -345,7 +345,7 @@ const movePhrase = ({ san, ply }: GuideMove) => shownMove(san, ply);
  * mistake always shows. Example: "after 5.d3 36%: 5…Bc5 · 6.Bg5? 15% Nxe4! #",
  * on a phone's narrow row "5.d3 36% 5…Bc5 · …".
  */
-export function GuideCause({
+export function GuideCaption({
   guide: { before, entering, cause },
   compact,
 }: {

@@ -29,8 +29,12 @@ import {
   startsWith,
   withOpenings,
 } from '@/lesson/openings';
-import { lessonOpportunities } from '@/lesson/opportunities';
-import { guideLine, type OpportunityGuide, opportunityGuide } from '@/lesson/opportunityGuide';
+import {
+  guideLine,
+  guideSetup,
+  type OpportunityGuide,
+  opportunityGuide,
+} from '@/lesson/opportunityGuide';
 import {
   bandPlayers,
   type Candidate,
@@ -59,7 +63,7 @@ import type { CandidateList } from './CandidateList';
 import type { ActsModel, OpportunityCard } from './CueActs';
 import { type IdeaAside, type IdeaCard, noNotesText } from './IdeaCard';
 import type { LessonControls } from './LessonControls';
-import type { MeterValues } from './OpportunityMeters';
+import { setupMeters } from './OpportunityMeters';
 import type { FinderProps } from './OpportunityList';
 import type { OpportunityPanel } from './OpportunityPanel';
 import type { TrapCard } from './TrapCard';
@@ -470,11 +474,17 @@ export function useLessonScreen({
             line: shownLine,
             progress,
             players: bandPlayers(picked, opponent),
-            // A history entry of its own, so Back returns to the game as left (`useOpeningsGame`).
-            onOpen: (line, key) => router.push(opportunityHref(id, line, key)),
+            // A history entry of its own, so Back returns to the game as left
+            // (`useOpeningsGame`); a guide opens with the whole game where it is.
+            onOpen: (line, key) =>
+              router.push(
+                line
+                  ? opportunityHref(id, line, key)
+                  : opportunityHref(id, game.moves, key, game.ply),
+              ),
             opened: guide && {
               guide,
-              meters: guideMeters(picked, band, shownLine, guide),
+              meters: setupMeters(guideSetup(picked, band, shownLine, guide)),
               here: view.key,
               onJump: (path) => jumpTo(store, guide, path),
               // After a reload there is no entry underneath: the list replaces it.
@@ -516,23 +526,6 @@ export function useLessonScreen({
     sources: lesson.sources,
     onLeave: leave,
   };
-}
-
-/**
- * The meters of `guide`'s set-up as the list reads them in `band`: from the
- * board while it is on the way there, else from just before the entering
- * move, where the learner reaches it, so they stay once the board goes into
- * its lines.
- */
-function guideMeters(
-  lesson: Lesson,
-  band: number | undefined,
-  board: readonly Uci[],
-  { key, line }: OpportunityGuide,
-): MeterValues {
-  const from = board.length < line.length && startsWith(line, board) ? board : line.slice(0, -1);
-  const row = lessonOpportunities(lesson, band, from).setups.find((setup) => setup.key === key);
-  return { reach: row?.reach, share: row?.trapped, gain: row?.gain };
 }
 
 /** No saved finds, the same each render. */

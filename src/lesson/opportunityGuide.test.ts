@@ -7,6 +7,7 @@ import { keyAfter, readShippedLesson, uciLine } from './lesson.fixture';
 import { BC5, START, withLines } from './opportunityGuide.fixture';
 import {
   guideLine,
+  guideSetup,
   type GuideReply,
   type OpportunityGuide,
   opportunityGuide,
@@ -130,5 +131,15 @@ describe('opportunityGuide', () => {
     // Past the set-up: its own moves to it, then the row's.
     const played = uciLine(...BC5, 'Be2', 'h5');
     expect(guideLine(guide, played, path)).toEqual(uciLine(...BC5, 'Bg5', 'Nxe4'));
+  });
+
+  it('measures its set-up from the board on the way there, else from just before the entering move', () => {
+    const guide = guideOf(STAFFORD, BC5, BAND_1400);
+    const fromStart = guideSetup(STAFFORD, BAND_1400, uciLine(...START), guide);
+    expect(fromStart?.key).toBe(guide.key);
+    expect(fromStart!.reach).toBeLessThan(1);
+    // In its lines, it reads as reached.
+    const inside = guideSetup(STAFFORD, BAND_1400, uciLine(...BC5, 'Bg5', 'Nxe4'), guide);
+    expect(inside).toMatchObject({ key: guide.key, reach: 1, trapped: fromStart!.trapped });
   });
 });

@@ -42,8 +42,15 @@ import { type Density, FadingScroll } from '@/theme/Narrow';
 import { fonts } from '@/theme/theme';
 import { touchTarget } from '@/theme/touch';
 
-import { GuideCause, spokenCause } from './OpportunityGuide';
-import { COLUMNS, MATE_MARK, Meters, metersRow, spokenMeters } from './OpportunityMeters';
+import { GuideCaption, spokenCause } from './OpportunityGuide';
+import {
+  COLUMNS,
+  MATE_MARK,
+  Meters,
+  metersRow,
+  setupMeters,
+  spokenMeters,
+} from './OpportunityMeters';
 import { PointingArea } from './PointingArea';
 import { MARK_SIZE, ProgressMark, SPOKEN_MARKS } from './ProgressMark';
 
@@ -80,16 +87,12 @@ interface Props {
 }
 
 /**
- * Opens a row's opportunity, `opportunity` (`ListRow.next`): the game plays
- * `line` (`ListRow.plays`), as a history entry of its own (`opportunityHref`).
- * `inPlace`: a set-up the lesson guides, whose guide takes the list's place
- * while the game stays where it is.
+ * Opens a row's opportunity, `opportunity` (`ListRow.next`), as a history
+ * entry of its own (`opportunityHref`): the game plays `line`
+ * (`ListRow.plays`), or with none, a set-up the lesson guides, stays where
+ * it is while the guide takes the list's place.
  */
-export type OpenOpportunity = (
-  line: readonly Uci[],
-  opportunity: PositionKey,
-  inPlace: boolean,
-) => void;
+export type OpenOpportunity = (line: readonly Uci[] | undefined, opportunity: PositionKey) => void;
 
 /** The learner's saved finds, and forgetting one. */
 export interface SavedProps {
@@ -159,12 +162,7 @@ export function OpportunityList({
     const ranked = lessonOpportunities(shown.lesson, shown.band, shown.line);
     const marks = opportunityMarks(shown.lesson, shown.progress, ranked);
     const setups = ranked.setups.map((row, i) =>
-      measuredRow(
-        row,
-        marks.setups[i],
-        shown.line,
-        opportunityGuide(shown.lesson, row.key, shown.band),
-      ),
+      measuredRow(row, marks.setups[i], opportunityGuide(shown.lesson, row.key, shown.band)),
     );
     // The measured set-ups lead, then the mistakes no set-up holds, each part ranked apart.
     return [
@@ -173,7 +171,6 @@ export function OpportunityList({
     ];
   }, [shown]);
   const savedCues = useMemo(() => new Set(saved.finds.map(cueOf)), [saved.finds]);
-  // A lesson that marks none of the opponent's mistakes lists the saved and the finder's alone.
   const rowView = (row: ListRow, indented?: boolean) => (
     <Row
       key={row.next}
@@ -184,6 +181,7 @@ export function OpportunityList({
       indented={indented}
     />
   );
+  // A lesson that marks none of the opponent's mistakes lists the saved and the finder's alone.
   const list = rows.map((row) => (
     <Fragment key={markId(row.setup.at, row.setup.mistake)}>
       {rowView(row)}
@@ -446,8 +444,11 @@ const NO_CUES: ReadonlySet<PositionKey> = new Set();
 interface ListRow {
   /** The moves from the start through the move the row names. */
   readonly line: readonly Uci[];
-  /** What a press plays: `line`, or for a set-up, up to the learner's entering move. */
-  readonly plays: readonly Uci[];
+  /**
+   * What a press plays: `line`, or for a set-up, up to the learner's entering
+   * move; none for a set-up the lesson guides, whose guide opens with the game where it is.
+   */
+  readonly plays?: readonly Uci[];
   /** The row's key, which opening it names: a set-up row's set-up, else the position its mistake leads to (since lines transpose). */
   readonly next: PositionKey;
   /** A lesson row's cues (the positions its mistakes lead to), which a saved find of the same mistake shares. */
@@ -480,18 +481,17 @@ interface ListRow {
  * likeliest named cue's.
  */
 function measuredRow(
-  { key, san, line, cues, reach, trapped, gain }: SetupOpportunity,
+  setup: SetupOpportunity,
   mark: Mark | undefined,
-  board: readonly Uci[],
   guide: Guide | undefined,
 ): ListRow {
+  const { key, san, line, cues } = setup;
   const [likeliest] = cues;
   // A guided row's likeliest mistake is its guide's, as its caption says.
   const cause = guide?.cause;
   return {
     line,
-    // Its guide opens in place, the game where it is; without one, up to the entering move.
-    plays: guide ? board : line.slice(0, -1),
+    plays: guide ? undefined : line.slice(0, -1),
     guide,
     next: key,
     cues: cues.map(({ next }) => next),
@@ -504,9 +504,7 @@ function measuredRow(
     },
     san,
     name: cues.find(({ move }) => move.mistake?.name)?.move.mistake?.name,
-    reach,
-    share: trapped,
-    gain,
+    ...setupMeters(setup),
     mark,
     hint: guide ? 'Opens its lines' : 'Plays the line up to your set-up move',
   };
@@ -676,7 +674,7 @@ function Row({
           .filter(Boolean)
           .join(', ')}
         accessibilityHint={row.hint}
-        onPress={() => onOpen(row.plays, row.next, !!guide)}
+        onPress={() => onOpen(row.plays, row.next)}
         // A hold previews, and the finger lifting (which then plays nothing) ends it.
         onLongPress={() => {
           // A mouse already previews the row it rests on, and keeps it on release.
@@ -720,7 +718,7 @@ function Row({
             ) : null}
           </View>
           {guide ? (
-            <GuideCause guide={guide} compact={density === 'compact'} />
+            <GuideCaption guide={guide} compact={density === 'compact'} />
           ) : caption ? (
             <Text role="caption" tone="secondary" style={STATIC.mono} numberOfLines={1}>
               <Notation>{caption}</Notation>
@@ -753,7 +751,7 @@ function FurtherRow({
         accessibilityRole="button"
         accessibilityLabel={words}
         accessibilityHint="Opens its lines"
-        onPress={() => onOpen(row.plays, row.next, true)}
+        onPress={() => onOpen(undefined, row.next)}
         style={({ pressed, hovered }) => [
           styles.frame,
           styles.row,

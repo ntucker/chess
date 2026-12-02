@@ -22,7 +22,7 @@ afterEach(() => {
 type Page = 'lesson' | 'scoresheet';
 
 /** Renders pages from `usePages`; returns what shows, a way to pick, and what Android's back does. */
-function pages() {
+function pages(opened?: Page) {
   const handlers: Parameters<typeof BackHandler.addEventListener>[1][] = [];
   jest.spyOn(BackHandler, 'addEventListener').mockImplementation((_, handler) => {
     handlers.push(handler);
@@ -32,19 +32,19 @@ function pages() {
   function Pages({
     shown,
     missing,
-    routerBack,
+    entry,
   }: {
     readonly shown: boolean;
     readonly missing?: Page[];
-    readonly routerBack?: boolean;
+    readonly entry?: Page;
   }) {
-    current = usePages<Page>('lesson', shown, missing, routerBack);
+    current = usePages<Page>('lesson', shown, missing, entry);
     return null;
   }
-  const render = (shown: boolean, missing?: Page[], routerBack?: boolean) =>
-    act(() => root!.render(<Pages shown={shown} missing={missing} routerBack={routerBack} />));
+  const render = (shown: boolean, missing?: Page[], entry?: Page) =>
+    act(() => root!.render(<Pages shown={shown} missing={missing} entry={entry} />));
   root = createRoot();
-  render(true);
+  render(true, undefined, opened);
   return {
     page: () => current!.page,
     show: (page: Page) => act(() => current!.show(page)),
@@ -112,10 +112,16 @@ it('drops a page picked that the screen has nothing for, leaving back to the scr
 it("leaves Back to the router while the screen's own entry is open, as an opened opportunity", () => {
   const { page, show, render, back } = pages();
   show('scoresheet');
-  render(true, undefined, true);
+  render(true, undefined, 'scoresheet');
   expect(back()).toEqual([]);
   expect(page()).toBe('scoresheet');
-  render(true, undefined, false);
+  render(true);
   expect(back()).toEqual([true]);
   expect(page()).toBe('lesson');
+});
+
+it('opens on the page an entry of its own shows on, as after a reload there', () => {
+  const { page, back } = pages('scoresheet');
+  expect(page()).toBe('scoresheet');
+  expect(back()).toEqual([]);
 });

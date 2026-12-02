@@ -157,8 +157,8 @@ function LessonScreen({
     'lesson',
     phone,
     model.opportunities ? [] : ['opportunities'],
-    // An opened opportunity is its own history entry: Back leaves it first, even after a reload.
-    input.opportunity !== undefined,
+    // An opened opportunity's guide is its own history entry, on the list's page: Back leaves it first.
+    model.opportunities?.opened ? 'opportunities' : undefined,
   );
   const scoresheetShown = page === 'scoresheet';
   // Not before the first move; but a scoresheet showing stays, since a new game empties it.

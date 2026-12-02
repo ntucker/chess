@@ -11,8 +11,11 @@ import type { Chess } from 'chessops/chess';
 
 import { gameResult, parsePosition, playLine, playMove, positionKey } from '@/game/replay';
 
+import type { LineEnd } from '@/opportunity/setups';
+
 import type { Lesson, PositionKey, SetupMove, SetupNode, Uci } from './lesson';
-import { lessonOpportunities } from './opportunities';
+import { startsWith } from './openings';
+import { lessonOpportunities, type SetupOpportunity } from './opportunities';
 import { guideMove, lineKeys } from './select';
 import { bandShare } from './share';
 
@@ -28,7 +31,7 @@ export interface GuideMove {
  * (`mate`), another concrete advantage (`won`), or the game's end another
  * way (`over`). A line that stops without one stays open.
  */
-type GuideEnd = 'mate' | 'won' | 'over';
+type GuideEnd = Exclude<LineEnd['kind'], 'open'>;
 
 /** One of the opponent's replies in the guide, the learner's answer, and the replies after it. */
 export interface GuideReply {
@@ -98,7 +101,11 @@ export function opportunityGuide(
   return tree && cached(guides, tree, `${band}`, () => inBand(lesson, tree, band));
 }
 
-/** `make()`, kept under `owner` and `key`. */
+/**
+ * `make()`, kept under `owner` and `key`. Unbounded, unlike the list's
+ * `remember`, since its keys are few (a lesson's set-ups, then the bands)
+ * and a set-up with no guide keeps its `undefined`.
+ */
 function cached<O extends object, T>(
   kept: WeakMap<O, Map<string, T>>,
   owner: O,
@@ -192,7 +199,7 @@ function branchesAt(
  * The rest of the row of `reply`, an opponent's move that led to `pos`,
  * `ply` moves into the game, `ours` the stored node after it: the learner's
  * answer, where the line goes on, how the line ends, whether the answer sets
- * up another trap, and the replies after it.
+ * up another trap, and the replies after it. Plays the answer on `pos`.
  */
 function answered(
   reply: Pick<GuideReply, 'id' | 'move' | 'cost' | 'best'>,
@@ -203,8 +210,9 @@ function answered(
 ): Omit<Row, 'move'> {
   const [move] = ours?.moves ?? [];
   if (!move) {
-    const next = positionKey(pos);
-    return { reply: { ...reply, path, next, end: ours?.end ?? boardEnd(pos), setsUp: false } };
+    // The learner to move: a board that ended in mate ended against the learner, no end of the guide's.
+    const end = ours?.end ?? (pos.isCheckmate() ? undefined : boardEnd(pos));
+    return { reply: { ...reply, path, next: positionKey(pos), end, setsUp: false } };
   }
   const { san } = playMove(pos, move.uci)!;
   const through = [...path, move.uci];
@@ -306,4 +314,20 @@ export function guideLine(
 ): Uci[] {
   const at = lineKeys(played).indexOf(guide.key);
   return [...(at < 0 ? guide.line : played.slice(0, at)), ...path];
+}
+
+/**
+ * `guide`'s set-up as the list measures it in `band`: from `board` (the
+ * moves from the start) while the board is on the way there, else from just
+ * before the entering move, where the learner reaches it, so its numbers
+ * stay once the board goes into its lines. None where the list has no row for it.
+ */
+export function guideSetup(
+  lesson: Lesson,
+  band: number | undefined,
+  board: readonly Uci[],
+  { key, line }: OpportunityGuide,
+): SetupOpportunity | undefined {
+  const from = board.length < line.length && startsWith(line, board) ? board : line.slice(0, -1);
+  return lessonOpportunities(lesson, band, from).setups.find((setup) => setup.key === key);
 }

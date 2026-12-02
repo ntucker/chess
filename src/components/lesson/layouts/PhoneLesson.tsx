@@ -92,10 +92,10 @@ export function PhoneLesson({
                 <FadingScroll key={opportunities.opened?.guide.key} style={styles.list}>
                   <OpportunityPanel
                     {...opportunities}
-                    // A guide opens on this page; any other row back on the lesson's, where the cue's moves and idea show.
-                    onOpen={(line, key, inPlace) => {
-                      opportunities.onOpen(line, key, inPlace);
-                      if (!inPlace) onPage('lesson');
+                    // A guide opens on this page; a row that plays its line, back on the lesson's, where the cue's moves and idea show.
+                    onOpen={(line, key) => {
+                      opportunities.onOpen(line, key);
+                      if (line) onPage('lesson');
                     }}
                     density="compact"
                   />
