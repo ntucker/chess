@@ -170,8 +170,7 @@ export function OpportunityList({
   const styles = compact ? COMPACT : COMFORTABLE;
   // What every row does when pressed or pointed at.
   const actions: RowActions = { styles, previewed, onOpen, onPreview, onPreviewEnd };
-  // Each row reads its mistake's line: once per list, not per preview.
-  // Not while a guide takes the list's place.
+  // Each row reads its mistake's line: once per list, not per preview, and not while a guide takes the list's place.
   const guided = opened !== undefined;
   const rows = useMemo(() => {
     if (!shown || guided) return NONE;
@@ -192,6 +191,9 @@ export function OpportunityList({
     ];
   }, [shown, guided]);
   const savedCues = useMemo(() => new Set(saved.finds.map(cueOf)), [saved.finds]);
+  if (opened) {
+    return <OpportunityGuide {...opened} opponent={opposite(lesson.side)} density={density} />;
+  }
   // A lesson that marks none of the opponent's mistakes lists the saved and the finder's alone.
   const rowView = (row: ListRow, indented?: boolean) => (
     <Row
@@ -223,9 +225,6 @@ export function OpportunityList({
     rows.length > 0 ||
     [...savedCues].some((cue) => !listed.has(cue)) ||
     finder.run.setups.length > 0;
-  if (opened) {
-    return <OpportunityGuide {...opened} opponent={opposite(lesson.side)} density={density} />;
-  }
   return (
     <PointingArea onLeave={onPreviewEnd}>
       <Stack style={compact ? STATIC.compact : labelled}>

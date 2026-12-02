@@ -230,19 +230,13 @@ function boardEnd(pos: Chess): GuideEnd | undefined {
 
 /** `tree` read in `band`: each reply's share, most played first, then in the stored order. */
 function inBand(lesson: Lesson, tree: Tree, band: number | undefined): OpportunityGuide {
-  const { before } = tree;
   const replies = ordered(tree.replies, band);
   const mistakes = replies.filter(({ cost }) => cost !== undefined);
   const [likeliest] = mistakes;
   return {
     key: tree.key,
     line: tree.line,
-    before: before && {
-      uci: before.uci,
-      san: before.san,
-      ply: before.ply,
-      share: shareOf(lesson, before.at, before.uci, band),
-    },
+    before: tree.before && withShare(lesson, tree.before, band),
     entering: tree.entering,
     replies,
     cause: likeliest && {
@@ -270,10 +264,14 @@ function ordered({ node, rows }: Branches, band: number | undefined): GuideReply
     .map(({ reply }) => reply);
 }
 
-/** The share in `band` of `uci`, a guide move at `key`, where counted. */
-function shareOf(lesson: Lesson, key: PositionKey, uci: Uci, band: number | undefined) {
-  const move = guideMove(lesson, key, uci);
-  return move && bandShare(lesson.positions[key], band)(move);
+/** The opponent's move `before` the entering move, played `at` a position of the lesson, with its share in `band`. */
+function withShare(
+  lesson: Lesson,
+  { at, ...before }: NonNullable<Tree['before']>,
+  band: number | undefined,
+) {
+  const move = guideMove(lesson, at, before.uci);
+  return { ...before, share: move && bandShare(lesson.positions[at], band)(move) };
 }
 
 /** The rows under `replies` whose answer sets up another trap, each position once, in the tree's order. */
