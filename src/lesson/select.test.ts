@@ -221,6 +221,17 @@ describe('engineCandidates', () => {
     ).toEqual(['Qe2 0.0', 'Qf3 +0.5']);
   });
 
+  it('names the variation of a move that leads back into the guide', () => {
+    // Only the position c6 leads to counts, not the one it is played from.
+    const [row] = engineCandidates(SAMPLE, keyAfter('e4'), [
+      { uci: 'c7c6', evaluation: { score: 0.5, pawns: 0 } },
+    ]);
+    expect(row).toMatchObject({
+      san: 'c6',
+      variation: SAMPLE.positions[keyAfter('e4', 'c6')].variation,
+    });
+  });
+
   it('leaves the variation out for a move that leads beyond the guide', () => {
     const [row] = engineCandidates(SAMPLE, keyAfter(...MAIN), [
       { uci: 'f1c4', evaluation: { score: 0.5, pawns: 0 } },

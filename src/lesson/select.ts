@@ -51,9 +51,10 @@ export interface Candidate {
   /** The position the move leads to. */
   readonly next: PositionKey;
   /**
-   * The variation the move leads into (`lineVariationId`): a guide move that
-   * ends its line stays in the one it is played in. Undefined for a move of
-   * Stockfish's that leads beyond the guide.
+   * The variation the move leads into (`lineVariationId`). A guide move counts
+   * the position it is played from, so one that ends its line stays in that
+   * variation; a move of Stockfish's counts only `next`, so it has none when
+   * it leads beyond the guide.
    */
   readonly variation?: VariationId;
   /**
@@ -142,7 +143,7 @@ export function engineCandidates(
   return top.flatMap(({ uci, evaluation }) => {
     const row = uci && candidateRow(pos, { uci });
     if (!row) return [];
-    const variation = lesson.positions[row.next]?.variation;
+    const variation = lineVariationId(lesson, [row.next]);
     return [{ ...row, variation, engine: moveChange(top[0].evaluation, evaluation, lesson.side) }];
   });
 }
