@@ -206,8 +206,9 @@ describe('lessonOpportunities', () => {
   it("ranks the Stafford lesson's set-ups for 1400 players by worth, not reach alone", () => {
     const lesson = readShippedLesson('stafford');
     const { setups, mistakes } = lessonOpportunities(lesson, 2, []);
-    // Every marked mistake sits on a measured set-up.
-    expect(mistakes).toEqual([]);
+    // Every marked mistake sits on a measured set-up; one listed as a mistake is on a set-up that makes no row in this band.
+    const rows = new Set(setups.map(({ key }) => key));
+    expect(mistakes.filter(({ key }) => !lesson.positions[key].setup || rows.has(key))).toEqual([]);
     expect(setups.every(({ score }) => score !== undefined)).toBe(true);
     const scores = setups.map(({ score }) => score!);
     expect(scores).toEqual([...scores].sort((a, b) => b - a));
@@ -283,14 +284,14 @@ describe('lessonOpportunities with measured set-ups', () => {
     expect(lessonOpportunities(lesson, 0, uciLine('e4', 'e5', 'Qh5')).setups).toEqual([]);
   });
 
-  it("counts from the board's score where it stands higher, and still lists one that pays little", () => {
+  it("counts from the board's score where it stands higher, and lists nothing that pays too little", () => {
     // At 1.e4 Black stands at 56%, over the 50% before 1...e5.
     const [higher] = lessonOpportunities(withSetup({ [at('e4')]: 0.44 }), 0, uciLine('e4')).setups;
     expect(higher.payoff).toBeCloseTo(PAYOFF - 0.06);
-    // At 66.5% the set-up pays half a point, under the finder's floor: the stored set-up keeps its row, ranked by it.
-    const [low] = lessonOpportunities(withSetup({ [at('e4')]: 0.335 }), 0, uciLine('e4')).setups;
-    expect(low.payoff).toBeCloseTo(PAYOFF - 0.165);
-    expect(low.score).toBeCloseTo(low.reach! * low.payoff!);
+    // At 66.5% the set-up pays half a point, under the live floor: no row, and its mark keeps a row of its own.
+    const none = lessonOpportunities(withSetup({ [at('e4')]: 0.335 }), 0, uciLine('e4'));
+    expect(none.setups).toEqual([]);
+    expect(none.mistakes.map(({ key }) => key)).toContain(higher.key);
   });
 
   it('lists a set-up unscored where a score it counts from is missing, or without a band', () => {

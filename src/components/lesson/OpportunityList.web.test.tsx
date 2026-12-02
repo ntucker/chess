@@ -214,17 +214,18 @@ const labels = (props: Partial<Props> = {}) => render(props, labelsIn);
 const text = (props: Partial<Props>) => render(props, (host) => host.textContent ?? '');
 
 describe('OpportunityList', () => {
-  // Every Stafford mark sits on a measured set-up, so its list is set-ups alone.
+  // Every Stafford mark sits on a measured set-up; those whose set-up pays too little in the band list as mistakes, after.
   const ranked = lessonOpportunities(STAFFORD, BAND, []).setups;
   /** The rows listed from the board after `line`, both parts. */
   const rowsAfter = (line: readonly Uci[]) => {
     const { setups, mistakes } = lessonOpportunities(STAFFORD, BAND, line);
     return setups.length + mistakes.length;
   };
+  const listed = rowsAfter([]);
 
   it('lists the ranked opportunities, each saying the moves before it and its meters aloud', () => {
     const said = labels();
-    expect(said).toHaveLength(ranked.length);
+    expect(said).toHaveLength(listed);
     expect(said[0]).toMatch(
       /^5\.\.\.Bc5, after 4\.\.\.dxc6 5\.d3, set up in 3\.9% of games, trapped 24% of the time, knowing it gains 62%, punished with mate$/,
     );
@@ -404,7 +405,7 @@ describe('OpportunityList', () => {
       act(() => rows.at(-1)!.click());
       return { labels: rows.map((row) => row.getAttribute('aria-label')) };
     });
-    expect(said.labels).toHaveLength(ranked.length + 1);
+    expect(said.labels).toHaveLength(listed + 1);
     expect(said.labels.at(-1)).toMatch(
       /^6\.\.\.Qd4, after 5\.\.\.Bc5 6\.Be2, set up in 12% of games, trapped 30% of the time, knowing it gains 12%$/,
     );
@@ -499,7 +500,7 @@ describe('OpportunityList', () => {
     expect(onUnsave).toHaveBeenCalledWith(cueOf(kept));
     expect(shown.text).toMatch(/Saved.*lichess 1400–1599.*From this position.*Maia 1500/);
     // The saved find, then the set-up, which has no bookmark yet.
-    expect(shown.labels).toHaveLength(ranked.length + 2);
+    expect(shown.labels).toHaveLength(listed + 2);
     expect(shown.labels.at(-2)).toMatch(/^7\.\.\.Bg4/);
     expect(shown.labels.at(-1)).toMatch(/^6\.\.\.Qd4/);
   });
@@ -514,7 +515,7 @@ describe('OpportunityList', () => {
       act(() => bookmarksIn(host, UNSAVE_TIP)[0].click());
       return { text: host.textContent ?? '', labels: labelsIn(host) };
     });
-    expect(shown.labels).toHaveLength(ranked.length);
+    expect(shown.labels).toHaveLength(listed);
     expect(shown.text).not.toContain('Saved');
     expect(onUnsave).toHaveBeenCalledWith(cue.next);
   });

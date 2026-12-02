@@ -12,7 +12,8 @@ import { parseUci } from 'chessops/util';
 
 import { keyTurn, playMove, positionKey, readPositionKey } from '@/game/replay';
 import { findScore, type Move, rankBy, reachOf } from '@/opportunity/finder';
-import { setupPayoff, setupTrapped } from '@/opportunity/setups';
+import { LIMITS } from '@/opportunity/limits';
+import { setupPayoff, setupTrapped, setupWorth } from '@/opportunity/setups';
 import { type Node, walkTo } from '@/opportunity/walk';
 
 import {
@@ -32,7 +33,7 @@ import { bandShare } from './share';
 export interface LessonOpportunities {
   /** The measured set-ups ahead, best first. */
   readonly setups: readonly SetupOpportunity[];
-  /** The marked mistakes ahead that no measured set-up holds, best first. */
+  /** The marked mistakes ahead that no set-up row holds, best first. */
   readonly mistakes: readonly MistakeOpportunity[];
 }
 
@@ -54,7 +55,7 @@ export interface SetupOpportunity {
   readonly reach?: number;
   /** The share of its lines that end above the baseline (`setupTrapped`), where scored. */
   readonly trapped?: number;
-  /** `payoff` ÷ `trapped`, where scored and it traps something. */
+  /** `payoff` ÷ `trapped`, where scored. */
   readonly gain?: number;
   /** The expected score where its lines end, over the higher of the board's and the before position's (`setupPayoff`). */
   readonly payoff?: number;
@@ -174,8 +175,10 @@ function remember<T>(kept: Map<string, T>, key: string, make: () => T): T {
  * guide's moves reach from the board's position is listed, as the finder
  * keeps only finds on the guide for a lesson, so reach rises as the line
  * nears a set-up and one the opponent has answered drops out; a set-up stays
- * listed while the board is at it. A set-up that pays little from the board
- * still makes a row, ranked low, so no mark on it leaves the list. Worked
+ * listed while the board is at it. In a band, a set-up that traps nothing or
+ * pays no more than `LIMITS.minPayoff` from the board makes no row (as the
+ * plan's Definition says), and its marks are listed as mistakes instead, so
+ * no marked trap leaves the list. Worked
  * out once per lesson, band and position.
  */
 export function lessonOpportunities(
@@ -231,9 +234,11 @@ function rankOpportunities(
     );
     return row ? [row] : [];
   });
+  // A mark whose set-up makes no row here keeps its own.
+  const held = new Set(setups.map(({ key }) => key));
   const mistakes = marks.flatMap(({ key, move }): MistakeOpportunity[] => {
     const into = walk.lines.get(key);
-    if (!into || atSetup.has(key)) return [];
+    if (!into || held.has(key)) return [];
     const cue = cueAt(lesson, band, key, move);
     const gain = band === undefined ? undefined : move.mistake?.gain?.[band];
     const reach = onGuide(key);
@@ -284,10 +289,10 @@ interface SetupAt {
 /**
  * The set-up `at` as a row, `board` the learner's best-play score at the
  * board where searched: none where the board came into the set-up by a move
- * the lesson doesn't hold (a transposition). Unlike the finder's estimates,
- * it is listed whatever it pays from the board: the importer stored it, and
- * its marks have no other row. Its entering move is always the learner's,
- * since only the other side's mistakes are marks.
+ * the lesson doesn't hold (a transposition), or where, in a band, it traps
+ * nothing or pays no more than `LIMITS.minPayoff` (`setupWorth`), as the
+ * finder keeps its set-ups. Its entering move is always the learner's, since
+ * only the other side's mistakes are marks.
  */
 function setupOpportunity(
   lesson: Lesson,
@@ -299,6 +304,8 @@ function setupOpportunity(
   const entering = guideMove(lesson, before, uci);
   if (!entering) return undefined;
   const measured = band === undefined ? undefined : setupMeasured(lesson, band, key, before, board);
+  const worth = measured && setupWorth(measured, LIMITS.minPayoff);
+  if (measured && !worth) return undefined;
   return {
     key,
     entering,
@@ -308,12 +315,7 @@ function setupOpportunity(
       .map(({ move }) => cueAt(lesson, band, key, move))
       .sort((a, b) => (b.share ?? -1) - (a.share ?? -1)),
     reach,
-    ...(measured && {
-      ...measured,
-      // Trapping nothing, it has no gain per trap.
-      gain: measured.trapped ? measured.payoff / measured.trapped : undefined,
-      score: reach === undefined ? undefined : reach * measured.payoff,
-    }),
+    ...(worth && { ...worth, score: reach === undefined ? undefined : reach * worth.payoff }),
   };
 }
 
