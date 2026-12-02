@@ -83,14 +83,9 @@ beforeEach(() => {
     asked.push(String(url));
     const route = chesscomRoutes[String(url)];
     const { status, body } = new URL(String(url)).host.endsWith('chess.com')
-      ? { status: route ? 200 : 404, body: '' }
+      ? { status: route ? 200 : 404, body: JSON.stringify(route?.json) }
       : lichessAnswer;
-    return {
-      ok: status < 400,
-      status,
-      text: async () => body,
-      json: async () => route?.json,
-    } as Response;
+    return { ok: status < 400, status, text: async () => body } as Response;
   };
 });
 afterEach(() => {

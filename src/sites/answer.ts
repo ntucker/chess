@@ -29,26 +29,35 @@ export const answeredWithout = (error: unknown) =>
   error instanceof SiteFailure && error.status !== undefined && error.status !== 429;
 
 /**
- * The answer `site` gives at `url`, or a `SiteFailure` saying in one line why
- * there is none.
+ * How long a site has to answer, body and all, before its request is given up
+ * as unreachable. Android's networking sets no limit of its own, so a request
+ * whose connection never completes would otherwise wait forever.
+ */
+const ANSWER_LIMIT = 20 * 1000;
+
+/**
+ * The answer `site` gives at `url`, as text, or a `SiteFailure` saying in one
+ * line why there is none.
  *
  * ```ts
- * const response = await siteAnswer('lichess', url, { missing: 'No lichess player by that name.' });
+ * const pgn = await siteAnswer('lichess', url, { missing: 'No lichess player by that name.' });
  * ```
  */
 export async function siteAnswer(
   site: GameSite,
   url: string,
   { missing, unreachable = `${site} could not be reached.` }: Failures,
-  init?: RequestInit,
+  headers?: HeadersInit,
 ) {
-  const response = await fetch(url, init).catch(() => {
-    throw new SiteFailure(unreachable);
-  });
-  if (!response.ok) {
-    throw new SiteFailure(refusal(site, response.status, missing), response.status);
+  try {
+    const response = await fetch(url, { headers, signal: AbortSignal.timeout(ANSWER_LIMIT) });
+    if (!response.ok) {
+      throw new SiteFailure(refusal(site, response.status, missing), response.status);
+    }
+    return await response.text();
+  } catch (error) {
+    throw error instanceof SiteFailure ? error : new SiteFailure(unreachable);
   }
-  return response;
 }
 
 /** Why `site` answered `status`. */

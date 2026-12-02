@@ -43,8 +43,7 @@ async function lichessPgn(path: string, failures: Failures, params: Record<strin
     clocks: 'false',
     evals: 'false',
   });
-  const response = await siteAnswer('lichess', `${LICHESS}${path}?${query}`, failures, {
-    headers: { Accept: 'application/x-chess-pgn' },
+  return siteAnswer('lichess', `${LICHESS}${path}?${query}`, failures, {
+    Accept: 'application/x-chess-pgn',
   });
-  return response.text();
 }
