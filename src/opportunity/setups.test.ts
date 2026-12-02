@@ -37,13 +37,13 @@ describe('setupPayoff and setupTrapped', () => {
 
   it('pays a gambit back before it counts: open lines at the set-up less our later costs, over the before score', () => {
     expect(setupPayoff(ends, { setup: 0.35, before: 0.5, board: 0.5 })).toBeCloseTo(0.058);
-    expect(setupTrapped(ends, 0.5)).toBe(0.4);
+    expect(setupTrapped(ends, { setup: 0.35, before: 0.5, board: 0.5 })).toBe(0.4);
   });
 
   it('counts from the board where it stands higher than before the entering move', () => {
     expect(setupPayoff(ends, { setup: 0.35, before: 0.5, board: 0.55 })).toBeCloseTo(0.008);
     // Concrete lines that don't clear the baseline trap nothing.
-    expect(setupTrapped(ends, 0.95)).toBe(0);
+    expect(setupTrapped(ends, { setup: 0.35, before: 0.5, board: 0.95 })).toBe(0);
   });
 });
 
@@ -102,20 +102,22 @@ describe('measureSetup', () => {
   });
 
   it('asks nothing past a position too few games reach', () => {
-    // Past 6.Be2 h6, which no one has played: 7.O-O Bd6 is thinner still, so its replies aren't asked.
+    // No game plays 6...h6 after 6.Be2, so the walk asks for the replies after 6...h6
+    // but not for those after 7.O-O Bd6, deeper down the same line.
     const line = at(`${OPENING} d3 Bc5`).line;
-    const played = ['Be2', 'h6', 'O-O', 'Bd6'].map((_, n, sans) =>
-      [`${OPENING} d3 Bc5`, ...sans.slice(0, n + 1)].join(' '),
-    );
+    const sans = ['Be2', 'h6', 'O-O', 'Bd6'];
+    const lineTo = (n: number) => [`${OPENING} d3 Bc5`, ...sans.slice(0, n)].join(' ');
     const sketches = new Map(
-      played.slice(0, -1).map((sans, n) => {
-        const next = played[n + 1].split(' ').at(-1)!;
-        return [at(sans).key, search(sans, [[next, 0.55]], true)];
-      }),
+      sans
+        .slice(1)
+        .map((next, n) => [at(lineTo(n + 1)).key, search(lineTo(n + 1), [[next, 0.55]], true)]),
     );
     const asked: string[] = [];
     const from: Answers = {
-      replies: (spot) => (asked.push(spot.key), known.replies(spot)),
+      replies: (spot) => {
+        asked.push(spot.key);
+        return known.replies(spot);
+      },
       analysis: (spot) => sketches.get(spot.key) ?? known.analysis(spot),
     };
     const walk = (answers: Answers) => {
@@ -123,8 +125,8 @@ describe('measureSetup', () => {
       return { setups: setup ? [setup] : [], requests, cut: false };
     };
     expect(settle(walk, from).requests).toEqual([]);
-    expect(asked).toContain(at(played[1]).key);
-    expect(asked).not.toContain(at(played[3]).key);
+    expect(asked).toContain(at(lineTo(2)).key);
+    expect(asked).not.toContain(at(lineTo(4)).key);
   });
 });
 

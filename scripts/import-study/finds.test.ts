@@ -4,7 +4,14 @@ import { checkLesson } from '@/lesson/check';
 import type { Idea, Lesson, LessonMove, LessonPosition, PositionKey } from '@/lesson/lesson';
 import { keyAfter, readShippedLesson, uci, uciLine } from '@/lesson/lesson.fixture';
 import { mistakeLine } from '@/lesson/mistakes';
-import { lineSans, numberedLine, parsePosition, playLine, positionKey } from '@/game/replay';
+import {
+  keyTurn,
+  lineSans,
+  numberedLine,
+  parsePosition,
+  playLine,
+  positionKey,
+} from '@/game/replay';
 import { RATING_BANDS } from '@/lichess/explorer';
 
 import { addPathCounts, type LessonFind, recountCounted, withFinds } from './finds';
@@ -285,22 +292,26 @@ describe('recountCounted', () => {
 
 describe('the Stafford lesson', () => {
   // Piece B's report rows for the 1400 band (yarn opportunities stafford): a rebuild whose finds drift fails here.
-  it("marks the finds of the opportunities report's 1400 band, and no other move", () => {
+  it("marks the finds of the opportunities report's 1400 band, and the mistakes its set-ups trap", () => {
     const lesson = readShippedLesson('stafford');
     const start = parsePosition(lesson.start)!;
     const lines = new Map<PositionKey, string[]>([[positionKey(start), []]]);
     const marked: string[] = [];
+    const markedAt = new Set<PositionKey>();
     // Breadth-first over the tree, naming each marked move by its line from the start.
     for (const [key, line] of lines) {
       for (const move of lesson.positions[key]?.moves ?? []) {
         const moves = [...line, move.uci];
         const next = [...playLine(moves, start.clone())].at(-1)!.key;
         if (!lines.has(next)) lines.set(next, moves);
-        if (move.mistake) marked.push(numberedLine(lineSans(moves, start)));
+        if (!move.mistake) continue;
+        marked.push(numberedLine(lineSans(moves, start)));
+        markedAt.add(key);
       }
     }
-    expect(marked.sort()).toEqual(
-      [
+    // The 1400 band's finds, each the other side's mistake on a measured set-up, as every mark is.
+    expect(marked).toEqual(
+      expect.arrayContaining([
         '1.e4 e5 2.Nf3 Nf6 3.Nxe5 Nc6 4.Nxc6 dxc6 5.Nc3 Bc5 6.d3',
         '1.e4 e5 2.Nf3 Nf6 3.Nxe5 Nc6 4.Nxc6 dxc6 5.Nc3 Bc5 6.Bc4',
         '1.e4 e5 2.Nf3 Nf6 3.Nxe5 Nc6 4.Nxc6 dxc6 5.d3 Bc5 6.Bg5',
@@ -311,7 +322,12 @@ describe('the Stafford lesson', () => {
         '1.e4 e5 2.Nf3 Nf6 3.Nxe5 Nc6 4.Nxc6 dxc6 5.e5 Ne4 6.d4 Qh4 7.g3',
         '1.e4 e5 2.Nf3 Nf6 3.Nxe5 Nc6 4.Nxc6 dxc6 5.Nc3 Bc5 6.d4',
         '1.e4 e5 2.Nf3 Nf6 3.Nxe5 Nc6 4.Nxc6 dxc6 5.e5 Ne4 6.Bc4',
-      ].sort(),
+      ]),
     );
+    expect([...markedAt].filter((key) => !lesson.positions[key].setup)).toEqual([]);
+    expect([...markedAt].filter((key) => keyTurn(key) === lesson.side)).toEqual([]);
+    // Every measured set-up holds a mark.
+    const setups = Object.keys(lesson.positions).filter((key) => lesson.positions[key].setup);
+    expect(setups.filter((key) => !markedAt.has(key))).toEqual([]);
   });
 });

@@ -47,16 +47,13 @@ export type BoardIdea = Exclude<Idea, MistakeIdea> | Trap;
 export type BoardNote = Note<BoardIdea>;
 
 /**
- * The guide's moves at `key` in the order a mistake's line picks from them:
- * where the learner punishes, its book moves, or off the book, where it has
- * none, every move it doesn't mark as a mistake; where the opponent punishes,
- * every move it doesn't mark; where the erring side is to move, every move.
- * Most played first over every band; ties, and moves without counts, keep the
- * file's order. Act III picks the same way (docs/plans/opportunities.md).
- * Example: past 5...Qc8, a move Black's guide doesn't book, 6.Qxd5? Qxc1#
- * follows the guide's 6...Qxc1#.
+ * The guide's moves at `key` that a line through it may play, in the file's
+ * order: where the learner punishes, its book moves, or off the book, where
+ * it has none, every move it doesn't mark as a mistake; where the opponent
+ * punishes, every move it doesn't mark; where the erring side is to move,
+ * every move.
  */
-export function guideOrder(
+export function guideMoves(
   lesson: Lesson,
   key: PositionKey,
   punishing: Color,
@@ -64,15 +61,29 @@ export function guideOrder(
   const moves = lesson.positions[key]?.moves ?? [];
   const toMove = keyTurn(key);
   const book = moves.filter((move) => move.book);
-  const played =
-    toMove !== punishing
-      ? moves
-      : toMove === lesson.side && book.length > 0
-        ? book
-        : moves.filter((move) => !move.mistake);
-  // Array.sort is stable, so equal counts keep the file's order.
-  return [...played].sort((a, b) => (moveGames(b, 'all') ?? -1) - (moveGames(a, 'all') ?? -1));
+  return toMove !== punishing
+    ? moves
+    : toMove === lesson.side && book.length > 0
+      ? book
+      : moves.filter((move) => !move.mistake);
 }
+
+/**
+ * `guideMoves` in the order a mistake's line picks from them: most played
+ * first over every band; ties, and moves without counts, keep the file's
+ * order. Act III picks the same way (docs/plans/opportunities.md).
+ * Example: past 5...Qc8, a move Black's guide doesn't book, 6.Qxd5? Qxc1#
+ * follows the guide's 6...Qxc1#.
+ */
+export const guideOrder = (
+  lesson: Lesson,
+  key: PositionKey,
+  punishing: Color,
+): readonly LessonMove[] =>
+  // Array.sort is stable, so equal counts keep the file's order.
+  [...guideMoves(lesson, key, punishing)].sort(
+    (a, b) => (moveGames(b, 'all') ?? -1) - (moveGames(a, 'all') ?? -1),
+  );
 
 /**
  * The line that `move`, a marked mistake at `key`, starts: the move, then

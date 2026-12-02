@@ -24,7 +24,12 @@ import { lastPosition, lastStep, lineText, numberedMove } from '@/game/replay';
 import { bandRatings, type Lesson, type PositionKey, type Uci } from '@/lesson/lesson';
 import { opportunityMarks } from '@/lesson/marks';
 import { markId } from '@/lesson/mistakes';
-import { guideCues, lessonOpportunities, type Opportunity } from '@/lesson/opportunities';
+import {
+  guideCues,
+  lessonOpportunities,
+  type MistakeOpportunity,
+  type SetupOpportunity,
+} from '@/lesson/opportunities';
 import { sameSetup, setupKey } from '@/lesson/peek';
 import type { SetupPreview } from '@/lesson/view';
 import { RATING_BANDS } from '@/lichess/explorer';
@@ -101,19 +106,22 @@ export interface FinderProps {
 }
 
 /**
- * The lesson's opportunities (`lessonOpportunities`), best first, one row
- * each: its name over the mistake, or the mistake over the two moves
- * before it, then three meters: Set up (how often the learner's games get
- * to the position the mistake is played in), Trapped (how often the
- * opponent then plays it) and Gain (what knowing the punishment adds to the
- * learner's winning chances each time). Its rank multiplies those three. A
- * row's progress mark leads it, as the move's row has it in the candidate
- * list. Hovering, holding or focusing a row previews its set-up on the board
- * (`SetupPreview`); pressing it opens it (`onOpen`): it plays Act I and hands
- * the learner the board at the cue, and Back returns to the game before.
- * After them, the set-up estimate's (`FinderPart`): run from the board's
- * position, its set-ups join nearest first and sharpen as Stockfish searches,
- * ranked apart, since their numbers are estimates.
+ * The lesson's opportunities (`lessonOpportunities`), one row each: first
+ * its measured set-ups, best first, each its name over its entering move,
+ * or its entering move over the two moves before it, a press playing up to
+ * that move for the learner to play it; then its marked mistakes no set-up
+ * holds, best first, each its name over the mistake, or the mistake over the
+ * two moves before it, a press playing Act I and handing the learner the
+ * board at the cue. Each row shows three meters: Set up (how often the
+ * learner's games get there), Trapped (how often the opponent then errs) and
+ * Gain (what each time adds to the learner's winning chances); its rank
+ * multiplies them, and the two parts rank apart. A row's progress mark leads
+ * it, as its move's row has it in the candidate list. Hovering, holding or
+ * focusing a row previews its set-up on the board (`SetupPreview`); pressing
+ * it opens it (`onOpen`), and Back returns to the game before. After them,
+ * the set-up estimate's (`FinderPart`): run from the board's position, its
+ * set-ups join nearest first and sharpen as Stockfish searches, ranked
+ * apart, since their numbers are estimates.
  */
 export function OpportunityList({
   lesson,
@@ -143,7 +151,11 @@ export function OpportunityList({
     if (!shown) return NONE;
     const ranked = lessonOpportunities(shown.lesson, shown.band, shown.line);
     const marks = opportunityMarks(shown.lesson, shown.progress, ranked);
-    return ranked.map((row, i) => lessonRow(row, marks[i]));
+    // The measured set-ups lead, then the mistakes no set-up holds, each part ranked apart.
+    return [
+      ...ranked.setups.map((row, i) => measuredRow(row, marks.setups[i])),
+      ...ranked.mistakes.map((row, i) => lessonRow(row, marks.mistakes[i])),
+    ];
   }, [shown]);
   const savedCues = useMemo(() => new Set(saved.finds.map(cueOf)), [saved.finds]);
   // A lesson that marks none of the opponent's mistakes lists the saved and the finder's alone.
@@ -153,7 +165,7 @@ export function OpportunityList({
       row={row}
       actions={actions}
       // A find saved before the lesson marked it too: the lesson's row lists it, and forgets it.
-      bookmark={savedCues.has(row.next) ? unsaveAction(row.next, saved.onUnsave) : undefined}
+      bookmark={unsaveFirst(row.cues, savedCues, saved.onUnsave)}
     />
   ));
   // Every cue the lesson lists from its start, so a find on one the board has passed stays off the finder's and saved parts.
@@ -327,6 +339,16 @@ const FINDER_TIP =
   "Looks for set-ups from the board's position, on this device: moves of yours after which players at this level often go wrong. Each is estimated from Stockfish's quick look at the replies players are likely to make, nearest first.";
 
 /** A row's bookmark that forgets the saved find at `cue`. */
+/** Forgetting the first of `cues` the learner saved a find on, where any. */
+function unsaveFirst(
+  cues: readonly PositionKey[],
+  saved: ReadonlySet<PositionKey>,
+  onUnsave: (cue: PositionKey) => void,
+): IconAction | undefined {
+  const cue = cues.find((next) => saved.has(next));
+  return cue === undefined ? undefined : unsaveAction(cue, onUnsave);
+}
+
 const unsaveAction = (cue: PositionKey, onUnsave: (cue: PositionKey) => void): IconAction => ({
   icon: 'bookmark',
   tip: 'Remove from saved',
@@ -431,6 +453,8 @@ interface ListRow {
   readonly plays: readonly Uci[];
   /** The position the mistake leads to: what tells a find from the lesson's rows, since lines transpose. */
   readonly next: PositionKey;
+  /** The positions its mistakes lead to, which a saved find of the same mistake shares: a set-up row's cues, else `next`. */
+  readonly cues: readonly PositionKey[];
   /** What hovering or holding the row shows on the board. */
   readonly setup: SetupPreview;
   /** The mistake as the scoresheet names it. */
@@ -445,13 +469,48 @@ interface ListRow {
   readonly hint: string;
 }
 
+/**
+ * A measured set-up as a row: a press plays up to the learner's entering
+ * move, for the learner to play it (Definition), and a preview shows its
+ * likeliest cue. Set up is its reach, Trapped the share of its lines that end
+ * above the baseline, Gain what each of those pays. Its name is its
+ * likeliest named cue's.
+ */
+function measuredRow(
+  { key, san, line, cues, reach, trapped, gain }: SetupOpportunity,
+  mark: Mark | undefined,
+): ListRow {
+  const [likeliest] = cues;
+  return {
+    line,
+    plays: line.slice(0, -1),
+    next: key,
+    cues: cues.map(({ next }) => next),
+    setup: {
+      kind: 'setup',
+      at: key,
+      mistake: likeliest.move.uci,
+      reply: likeliest.reply,
+      mates: likeliest.mates,
+    },
+    san,
+    name: cues.find(({ move }) => move.mistake?.name)?.move.mistake?.name,
+    reach,
+    share: trapped,
+    gain,
+    mark,
+    hint: 'Plays the line up to your set-up move',
+  };
+}
+
 const lessonRow = (
-  { key, move, san, line, next, reply, reach, share, mates, gain }: Opportunity,
+  { key, move, san, line, next, reply, reach, share, mates, gain }: MistakeOpportunity,
   mark: Mark | undefined,
 ): ListRow => ({
   line,
   plays: line,
   next,
+  cues: [next],
   setup: { kind: 'setup', at: key, mistake: move.uci, reply, mates },
   san,
   name: move.mistake?.name,
@@ -476,6 +535,8 @@ function setupRow(from: readonly Uci[], { line, mistakes, reach, trapped, gain }
     line: through,
     plays: through.slice(0, -1),
     next: key,
+    // The estimate plays none of its mistakes, so it reaches no cue.
+    cues: [],
     // The likeliest mistake; the estimate plays no punishment, so it knows no reply or mate.
     setup: { kind: 'setup', at: key, mistake: mistakes[0].uci, mates: false },
     san: move!.san,
@@ -503,6 +564,7 @@ function findRow({
     line: through,
     plays: through,
     next: key,
+    cues: [key],
     setup: { kind: 'setup', at: lastStep(line).key, mistake, reply: replies[0], mates },
     san: move!.san,
     reach,

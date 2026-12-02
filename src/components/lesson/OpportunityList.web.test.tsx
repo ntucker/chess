@@ -214,14 +214,19 @@ const labels = (props: Partial<Props> = {}) => render(props, labelsIn);
 const text = (props: Partial<Props>) => render(props, (host) => host.textContent ?? '');
 
 describe('OpportunityList', () => {
-  const ranked = lessonOpportunities(STAFFORD, BAND, []);
+  // Every Stafford mark sits on a measured set-up, so its list is set-ups alone.
+  const ranked = lessonOpportunities(STAFFORD, BAND, []).setups;
+  /** The rows listed from the board after `line`, both parts. */
+  const rowsAfter = (line: readonly Uci[]) => {
+    const { setups, mistakes } = lessonOpportunities(STAFFORD, BAND, line);
+    return setups.length + mistakes.length;
+  };
 
   it('lists the ranked opportunities, each saying the moves before it and its meters aloud', () => {
     const said = labels();
     expect(said).toHaveLength(ranked.length);
-    const bg5 = said.find((label) => label?.includes('6.Bg5'));
-    expect(bg5).toMatch(
-      /^6\.Bg5, after 5\.d3 Bc5, set up in 3\.9% of games, trapped 15% of the time, knowing it gains 13%, punished with mate$/,
+    expect(said[0]).toMatch(
+      /^5\.\.\.Bc5, after 4\.\.\.dxc6 5\.d3, set up in 3\.9% of games, trapped 24% of the time, knowing it gains 62%, punished with mate$/,
     );
   });
 
@@ -259,7 +264,7 @@ describe('OpportunityList', () => {
     expect(render(foundAt(0.053), labelsIn).at(-1)).toContain('knowing it gains 5.3%');
     // A punishment that mates is marked beside its move.
     const titles = render({}, (host) => rowsIn(host).map((row) => row.textContent ?? ''));
-    expect(titles[0]).toMatch(/^6\.Bc4 #/);
+    expect(titles[0]).toMatch(/^5\.\.\.Bc5 #/);
     expect(titles[2]).not.toContain('#');
     expect(worth({ lesson: unmeasured(readShippedLesson('london')) })).toMatch(/\u2013$/);
   });
@@ -269,7 +274,8 @@ describe('OpportunityList', () => {
     render({ onOpen }, (host) => {
       act(() => host.querySelector<HTMLElement>('[role="button"]')!.click());
     });
-    expect(onOpen).toHaveBeenCalledWith(ranked[0].line, ranked[0].next);
+    // Up to the entering move, for the learner to play it.
+    expect(onOpen).toHaveBeenCalledWith(ranked[0].line.slice(0, -1), ranked[0].key);
   });
 
   it('previews a row while a mouse or focus is in the list, but not under a moving finger', () => {
@@ -288,13 +294,14 @@ describe('OpportunityList', () => {
       act(() => outside.focus());
     });
     outside.remove();
-    // The board shows the position the mistake is played in, with the guide's punishment.
+    // The board shows the set-up, with its likeliest mistake and the guide's punishment.
+    const [cue] = first.cues;
     const setup: SetupPreview = {
       kind: 'setup',
       at: first.key,
-      mistake: first.move.uci,
-      reply: first.reply,
-      mates: first.mates,
+      mistake: cue.move.uci,
+      reply: cue.reply,
+      mates: cue.mates,
     };
     expect(onPreview.mock.calls).toEqual([[setup], [setup]]);
     expect(onPreviewEnd).toHaveBeenCalledTimes(2);
@@ -321,12 +328,13 @@ describe('OpportunityList', () => {
   it('ends the preview of a row that leaves the list while pointed at', () => {
     const onPreviewEnd = jest.fn<() => void>();
     const [first] = ranked;
+    const [cue] = first.cues;
     const previewed: SetupPreview = {
       kind: 'setup',
       at: first.key,
-      mistake: first.move.uci,
-      reply: first.reply,
-      mates: first.mates,
+      mistake: cue.move.uci,
+      reply: cue.reply,
+      mates: cue.mates,
     };
     render({ previewed, onPreviewEnd }, () => expect(onPreviewEnd).not.toHaveBeenCalled());
     // The list unmounting takes the row with it.
@@ -384,8 +392,8 @@ describe('OpportunityList', () => {
     });
   });
 
-  it('marks a row seen once its cue was shown', () => {
-    const progress = { seen: [positionHash(ranked[0].next)], passed: [] };
+  it('marks a set-up row seen once its set-up was shown', () => {
+    const progress = { seen: [positionHash(ranked[0].key)], passed: [] };
     expect(labels({ progress })[0]).toMatch(/, seen$/);
   });
 
@@ -408,9 +416,10 @@ describe('OpportunityList', () => {
 
   it("leaves out a saved find the lesson marks once the board is past it, as the lesson's own row is", () => {
     const [first] = ranked;
-    const again: Find = { ...FIND, line: first.line.slice(0, -1), mistake: first.line.at(-1)! };
-    const past = { line: first.line };
-    const ahead = lessonOpportunities(STAFFORD, BAND, first.line).length;
+    const [cue] = first.cues;
+    const again: Find = { ...FIND, line: first.line, mistake: cue.move.uci };
+    const past = { line: [...first.line, cue.move.uci] };
+    const ahead = rowsAfter(past.line);
     const saved = { ...NONE_SAVED, finds: [savedFind(again, DONE.source)] };
     expect(labels({ ...past, saved })).toHaveLength(ahead);
     // Off the guide, nothing is left to list: no rows, so no column heads.
@@ -497,7 +506,8 @@ describe('OpportunityList', () => {
 
   it('lets the lesson list a saved find it marks too, and forget it from its row', () => {
     const [first] = ranked;
-    const again: Find = { ...FIND, line: first.line.slice(0, -1), mistake: first.line.at(-1)! };
+    const [cue] = first.cues;
+    const again: Find = { ...FIND, line: first.line, mistake: cue.move.uci };
     const onUnsave = jest.fn();
     const saved = { ...NONE_SAVED, finds: [savedFind(again, DONE.source)], onUnsave };
     const shown = render({ saved }, (host) => {
@@ -506,6 +516,6 @@ describe('OpportunityList', () => {
     });
     expect(shown.labels).toHaveLength(ranked.length);
     expect(shown.text).not.toContain('Saved');
-    expect(onUnsave).toHaveBeenCalledWith(first.next);
+    expect(onUnsave).toHaveBeenCalledWith(cue.next);
   });
 });
