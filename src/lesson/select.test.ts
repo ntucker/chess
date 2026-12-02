@@ -15,7 +15,7 @@ import {
   RARE_SHARE,
   ALWAYS_LISTED,
   guideMove,
-  guideEntry,
+  entryWithMoves,
   lineKeys,
   lineVariation,
   nameWithin,
@@ -28,25 +28,24 @@ import {
 const ucis = (lesson: Lesson, key: string, band: number | undefined) =>
   candidates(lesson, key, band).map(({ move }) => move.uci);
 
-describe('guideEntry', () => {
+describe('entryWithMoves', () => {
   it("is the guide's entry where the guide has moves", () => {
-    expect(guideEntry(SAMPLE, keyAfter(...MAIN))).toBe(SAMPLE.positions[keyAfter(...MAIN)]);
+    expect(entryWithMoves(SAMPLE, keyAfter(...MAIN))).toBe(SAMPLE.positions[keyAfter(...MAIN)]);
   });
 
   it("is undefined at a guide line's end, which the file keeps no entry for", () => {
     const end = keyAfter(...MAIN, 'e5', 'c5', 'dxc5', 'Nc6', 'Nf3', 'Bg4', 'Bb5', 'Qa5+');
     expect(end in SAMPLE.positions).toBe(false);
-    expect(guideEntry(SAMPLE, end)).toBeUndefined();
+    expect(entryWithMoves(SAMPLE, end)).toBeUndefined();
   });
 
-  it('is undefined where the entry has no moves, or the lesson has none', () => {
+  it('is undefined where the entry has no moves', () => {
     const key = keyAfter('e4', 'e5');
     const noted: Lesson = {
       ...SAMPLE,
       positions: { ...SAMPLE.positions, [key]: { variation: 'caro-kann', moves: [] } },
     };
-    expect(guideEntry(noted, key)).toBeUndefined();
-    expect(guideEntry(SAMPLE, key)).toBeUndefined();
+    expect(entryWithMoves(noted, key)).toBeUndefined();
   });
 });
 

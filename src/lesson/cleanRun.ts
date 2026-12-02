@@ -11,7 +11,7 @@ import { parseUci } from 'chessops/util';
 import { positionKey, readPositionKey } from '@/game/replay';
 
 import type { Lesson, LessonMove, LessonPosition, PositionKey } from './lesson';
-import { guideEntry } from './select';
+import { entryWithMoves } from './select';
 import { moveGames, moveShare, positionGames } from './share';
 
 /** Any opponent's move can be part of a clean run; of the learner's, only book moves. */
@@ -61,7 +61,7 @@ export function countedReplies(
  * a trap starts.
  */
 function lineGoesOn(lesson: Lesson, key: PositionKey): boolean {
-  const entry = guideEntry(lesson, key);
+  const entry = entryWithMoves(lesson, key);
   if (!entry) return false;
   if (!entry.moves.every(({ mistake }) => mistake)) return true;
   return countedMoves(entry, readPositionKey(key)!.turn === lesson.side).length > 0;
@@ -79,16 +79,14 @@ export const needsBookMove = (moves: readonly LessonMove[]) =>
  * Where a position stands on a guide line. `inside`: the line goes on from it
  * (`lineGoesOn`). `end`: a line stops there. `beyond`: the guide doesn't
  * know it. Past `inside`, the opponent engine plays and Stockfish's top
- * moves are listed.
+ * moves are listed. The shipped files keep no entry for a line's last
+ * position, so `end` comes mostly from the guide move that led there.
  */
 export type LinePlace = 'inside' | 'end' | 'beyond';
 
 /**
- * Where the position `arrivedBy` leads to stands on a guide line: at its end
- * where a guide move led and the line stops, or where the file keeps an entry
- * for it (notes, or only marked mistakes) and the line stops. The shipped
- * files keep no entry for a line's last position, so `end` comes mostly from
- * a guide move into a position the file doesn't hold.
+ * The `LinePlace` of the position `arrivedBy` leads to. Where the line stops,
+ * it is `end` when a guide move led there or the file keeps an entry for it.
  */
 export function linePlace(
   lesson: Lesson,

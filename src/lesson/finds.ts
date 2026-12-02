@@ -20,7 +20,7 @@ import type {
   Uci,
 } from './lesson';
 import { keepMistakeLines } from './mistakes';
-import { guideEntry } from './select';
+import { entryWithMoves } from './select';
 
 /** What a mark measures (`Mistake.cost` and `Mistake.gain`). */
 export interface MarkScores {
@@ -87,12 +87,12 @@ const booked = (move: LessonMove): LessonMove =>
   move.book ? move : { ...move, book: true, found: true };
 
 /**
- * Whether `lesson`, as given, has no moves at `pos` (`guideEntry`): its
+ * Whether `lesson`, as given, has no moves at `pos` (`entryWithMoves`): its
  * line ended before it, or never came. Read from the lesson given rather than
  * the tree being written, so every find in one call that passes such a
  * position books its learner move there, whatever the finds' order.
  */
-const pastEnd = (lesson: Lesson, pos: Chess) => !guideEntry(lesson, positionKey(pos));
+const pastEnd = (lesson: Lesson, pos: Chess) => !entryWithMoves(lesson, positionKey(pos));
 
 /**
  * Whether `find` plays from `start`: every move legal, and each other reply

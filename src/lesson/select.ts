@@ -30,7 +30,7 @@ import { bandShare } from './share';
  * position, so where a line ends comes from the move that led there
  * (`linePlace`), not from this.
  */
-export function guideEntry(lesson: Lesson, key: PositionKey): LessonPosition | undefined {
+export function entryWithMoves(lesson: Lesson, key: PositionKey): LessonPosition | undefined {
   const entry = lesson.positions[key] as LessonPosition | undefined;
   return entry?.moves.length ? entry : undefined;
 }
@@ -102,7 +102,7 @@ export function candidates(
   key: PositionKey,
   band: number | undefined,
 ): Candidate[] {
-  const entry = guideEntry(lesson, key);
+  const entry = entryWithMoves(lesson, key);
   const pos = entry && parsePositionKey(key);
   if (!entry || !pos) return [];
 
