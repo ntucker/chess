@@ -33,8 +33,21 @@ describe('mistakeLine', () => {
     );
   });
 
-  it('follows the most played move off the book, where the learner has no book move', () => {
-    expect(lineOf(lesson([BXA6, NXA6]))).toEqual(uciLine('e4', 'e5', 'Ba6', 'Nxa6').slice(2));
+  it("follows the learner's first move off the book in the file's order, however often each is played", () => {
+    expect(lineOf(lesson([BXA6, NXA6]))).toEqual(uciLine('e4', 'e5', 'Ba6', 'bxa6').slice(2));
+  });
+
+  it("follows the opponent's most played move", () => {
+    const l = lesson([{ ...NXA6, book: true }]);
+    const afterNxa6: LessonPosition = at([
+      { uci: uci('e4', 'e5', 'Ba6', 'Nxa6', 'd4'), games: [0, 0, 0, 0, 10] },
+      { uci: uci('e4', 'e5', 'Ba6', 'Nxa6', 'Nf3'), games: [0, 0, 0, 0, 90] },
+    ]);
+    const withReplies = {
+      ...l,
+      positions: { ...l.positions, [keyAfter('e4', 'e5', 'Ba6', 'Nxa6')]: afterNxa6 },
+    };
+    expect(lineOf(withReplies)).toEqual(uciLine('e4', 'e5', 'Ba6', 'Nxa6', 'Nf3').slice(2));
   });
 
   it('ends where the tree does', () => {

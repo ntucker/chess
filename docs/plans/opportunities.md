@@ -279,9 +279,9 @@ limit, and is not a gate setting.
   of them is listed in the report (`Find.guideReply`) for a person to check before merge.
 - **The erring side's Act III moves** stay ordinary moves. Where the guide already has moves at one
   of its positions, Act III follows the guide's most played move there (else its first, where no
-  move has counts) and adds nothing, so the tree stays the one source for that line. Only where the
-  guide has none does it add one reply: the most played, which `countedReplies` keeps, or, where the
-  position is thin, Stockfish's. That reply is then the only one in the tree there, so a clean run
+  move has counts, or where the erring side is `Lesson.side`) and adds nothing, so the tree stays
+  the one source for that line. Only where the guide has none does it add one reply: the most
+  played, which `countedReplies` keeps, or, where the position is thin, Stockfish's. That reply is then the only one in the tree there, so a clean run
   plays through it, and it never adds a second line to pass (where the erring side is
   `Lesson.side`, a migrated trap, that move is not a book move, so a clean run never plays it and
   it adds no line to pass either). Where the guide's move is a better
@@ -323,9 +323,9 @@ Tests use hand-made fixture answers, including the Stafford 6.Bg5 find.
   the side looking for opportunities, the limits, and lookups for the replies (each move's share of
   the games at the position, and whether the position is too thin to judge; `repliesFrom` turns
   lichess counts into that, dropping moves `recordedMove` rejects but counting their games),
-  analyses (sketch or final) and the guide's moves (a lesson's moves at a position, most played
-  first: every guide move at the erring side's turn, and at the punishing side's turn those it
-  plays, as Rules define them) that the host has so far. It returns the finds so far (kept, dropped
+  analyses (sketch or final) and the guide's moves (a lesson's moves at a position, the opponent's
+  most played first and the learner's in the file's order: every guide move at the erring side's
+  turn, and at the punishing side's turn those it plays, as Rules define them) that the host has so far. It returns the finds so far (kept, dropped
   as not clearly better, and off the guide; Rules), where walks ended thin, and the requests still
   missing, most useful first: a position's replies, a sketch, or a full search, each naming its line
   and position. It takes no band, since the host's answers belong to one. The script loops over it;
@@ -389,9 +389,10 @@ limits it ran with. Set 2026-11-24 (Decisions).
   marked move starts is read from the tree
   (`mistakeLine`, `src/lesson/mistakes.ts`): the marker's `line` (the moves after it, each a guide
   move at its position) where stored, else at each position the first move by Act III's choice rule
-  (`guideOrder`: the learner's book move where it punishes, or the most played unmarked move off
-  the book, where it has none; the opponent's most played unmarked move where it punishes; the
-  most played move where the erring side moves), ending where the tree does or on a
+  (`guideOrder`: the learner's first book move where it punishes, or its first unmarked move off
+  the book, where it has none; the opponent's most played unmarked move where it punishes; where
+  the erring side moves, its most played move if it is the opponent, else its first; the learner's
+  moves keep the file's order, never its games), ending where the tree does or on a
   repetition. `line` is stored exactly where that rule wouldn't give the intended line (it would
   play another branch, or go on past its end), and the importer keeps it so when popularity counts
   change the rule's pick. The same rule covers the lines the finder builds (D1, D3): an Act III that
