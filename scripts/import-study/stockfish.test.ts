@@ -21,4 +21,13 @@ describe('the Node engine', () => {
     });
     expect(output.trim().split('\n')).toEqual(['rows: 1', 'lines: 3', 'same: true', 'final: true']);
   }, 60_000);
+
+  // The finder's host searches on several engines with one answers file.
+  it('shares one answers file across engines, searching a position asked for twice once', () => {
+    const output = execFileSync('npx', ['tsx', join(__dirname, 'fixtures/enginePool.ts')], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    expect(output.trim().split('\n')).toEqual(['rows: 4', 'same: true']);
+  }, 60_000);
 });

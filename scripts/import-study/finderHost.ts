@@ -143,9 +143,7 @@ async function hosts(
     (row) => row.key,
     () => true,
   );
-  const pool = await Promise.all(
-    Array.from({ length: engines }, () => nodeStockfish(path('full'), APP_SEARCH)),
-  );
+  const engine = await nodeStockfish(path('full'), APP_SEARCH, engines);
   const fulls = new Map<string, Analysis>();
   const analysis: Answers['analysis'] = ({ key }) => {
     const row = sketches.get(key);
@@ -153,9 +151,8 @@ async function hosts(
     return fulls.get(key) ?? (row && { lines: row.lines, depth: row.depth, final: !!final });
   };
 
-  type Engine = (typeof pool)[number];
   let searched = 0;
-  const search = async ({ kind, spot }: Request, engine: Engine) => {
+  const search = async ({ kind, spot }: Request) => {
     if (kind === 'full') fulls.set(spot.key, await engine.evaluate(spot.line, spot.key));
     else if (!sketches.get(spot.key)) {
       const { lines, depth, final } = await sketch(engine.watch, spot.line);
@@ -163,7 +160,6 @@ async function hosts(
     }
     if (++searched % 50 === 0) console.log(`${searched} searches`);
   };
-  const stop = () => pool.forEach((engine) => engine.stop());
 
   const hosted = sources.map((source): FinderHost => {
     const repliesAt = replySource(source, explorer);
@@ -173,28 +169,24 @@ async function hosts(
     const ask = async ({ spot }: Request) => {
       replies.set(spot.key, await repliesAt(spot));
     };
-    /**
-     * Gets every missing answer: the replies one at a time (the explorer is paced),
-     * Stockfish's beside them, each engine taking the next search as it finishes one.
-     */
+    /** Gets every missing answer: the replies one at a time (the explorer is paced), Stockfish's beside them on the engines. */
     const answer = async (requests: readonly Request[]) => {
       const isReplies = ({ kind }: Request) => kind === 'replies';
-      const searches = requests.filter((request) => !isReplies(request));
-      const work = async (engine: Engine) => {
-        for (let next = searches.shift(); next; next = searches.shift()) await search(next, engine);
-      };
       const asked = async () => {
         for (const request of requests.filter(isReplies)) await ask(request);
       };
-      await Promise.all([asked(), ...pool.map(work)]);
+      await Promise.all([
+        asked(),
+        ...requests.filter((request) => !isReplies(request)).map(search),
+      ]);
     };
     return {
       answers: { replies: ({ key }) => replies.get(key), analysis, guideMoves },
       answer,
-      stop,
+      stop: engine.stop,
     };
   });
-  return { hosts: hosted, stop };
+  return { hosts: hosted, stop: engine.stop };
 }
 
 /**

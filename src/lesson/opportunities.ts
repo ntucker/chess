@@ -8,8 +8,8 @@ import type { Chess } from 'chessops/chess';
 import { parseUci } from 'chessops/util';
 
 import { keyTurn, playMove, positionKey, readPositionKey } from '@/game/replay';
-import { findScore, type Move, rankBy, reachOf } from '@/opportunity/finder';
-import { type Node, walkTo } from '@/opportunity/walk';
+import { findScore, rankBy } from '@/opportunity/finder';
+import { type Move, type Node, reachOf, walkTo } from '@/opportunity/walk';
 
 import type { Lesson, LessonMove, LessonPosition, PositionKey, Uci } from './lesson';
 import { guideOrder, type MarkedMove, markedMoves, mistakeLine } from './mistakes';
