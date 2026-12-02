@@ -103,7 +103,7 @@ describe('Walk', () => {
     expect(walk.reachOf()(NF6, false)).toBeCloseTo(0.9 * 0.5 + 0.1);
   });
 
-  it('ends thin where no other way in lifts the bound, and says where', () => {
+  it('ends thin where no other way in shows enough games, and says where', () => {
     counts.set(at('d4 d5').key, {});
     try {
       const { walk, read } = walked();

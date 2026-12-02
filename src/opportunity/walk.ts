@@ -34,7 +34,7 @@ export type MoveCounts = Readonly<Record<Uci, number>>;
 export interface Replies {
   readonly shares: Readonly<Record<Uci, number>>;
   readonly thin: boolean;
-  /** The games that reach the position, where the source counts them (lichess); a move's share of them bounds the games after it. */
+  /** The games that reach the position, where the source counts them (lichess); a move's share of them is the games that play it. */
   readonly games?: number;
 }
 

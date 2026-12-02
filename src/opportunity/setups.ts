@@ -394,7 +394,7 @@ function setupsFrom(
     const analysis = sketch(node);
     if ((!thinAlready && !replies) || !analysis) return undefined;
     const best = analysis.lines[0]?.uci;
-    // A thin position's own count bounds the games after it, so the walk asks nothing further down.
+    // Fewer games than a thin position's own count play on from it, so the walk asks nothing further down.
     if (!replies || replies.thin)
       return { moves: best ? [[best, 1, replies?.games ?? games]] : [] };
     const kept = Object.entries(replies.shares).filter(([, share]) => share >= limits.shareFloor);

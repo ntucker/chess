@@ -2,13 +2,14 @@ import { describe, expect, it } from '@jest/globals';
 
 import type { Analysis, Watcher } from '@/evaluation/evaluation';
 
-import { enginePool, type PoolEngine } from './stockfish';
+import { enginePool, type PoolEngine } from './enginePool';
+import { nodeStockfish } from './stockfish';
 
 const sketch: Analysis = { lines: [], depth: 12, final: false };
 const final: Analysis = { lines: [], depth: 20, final: true };
 
 /** An engine that searches whatever it is handed until the test answers it. */
-function fakeEngine(name: string) {
+function fakeEngine() {
   const searching: { line: string; watcher: Watcher; stopped: boolean }[] = [];
   const engine: PoolEngine = {
     watch(line, watcher) {
@@ -20,7 +21,7 @@ function fakeEngine(name: string) {
     },
     stop() {},
   };
-  return { name, engine, searching };
+  return { engine, searching };
 }
 
 const updates = () => {
@@ -32,7 +33,7 @@ const updates = () => {
 
 describe('enginePool', () => {
   it('runs a watch on the next free engine once the one before it is final', () => {
-    const one = fakeEngine('one');
+    const one = fakeEngine();
     const pool = enginePool([one.engine]);
     const first = updates();
     const second = updates();
@@ -47,7 +48,7 @@ describe('enginePool', () => {
   });
 
   it('searches side by side on several engines, first asked first served', () => {
-    const [a, b] = [fakeEngine('a'), fakeEngine('b')];
+    const [a, b] = [fakeEngine(), fakeEngine()];
     const pool = enginePool([a.engine, b.engine]);
     for (const line of [['e2e4'], ['d2d4'], ['c2c4']]) pool.watch(line, updates().watcher);
     expect([a.searching.length, b.searching.length]).toEqual([1, 1]);
@@ -56,7 +57,7 @@ describe('enginePool', () => {
   });
 
   it('frees the engine when a watch stops, and never starts one stopped in the queue', () => {
-    const one = fakeEngine('one');
+    const one = fakeEngine();
     const pool = enginePool([one.engine]);
     const stopFirst = pool.watch(['e2e4'], updates().watcher);
     const stopSecond = pool.watch(['d2d4'], updates().watcher);
@@ -65,5 +66,14 @@ describe('enginePool', () => {
     stopFirst();
     expect(one.searching[0].stopped).toBe(true);
     expect(one.searching.map(({ line }) => line)).toEqual(['e2e4', 'c2c4']);
+  });
+});
+
+describe('nodeStockfish', () => {
+  it('refuses an engine count that is no whole number of at least 1', async () => {
+    for (const engines of [0, -1, 1.5, Number.NaN])
+      await expect(nodeStockfish('unused.jsonl', undefined, engines)).rejects.toThrow(
+        'Not an engine count',
+      );
   });
 });

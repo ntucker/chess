@@ -11,14 +11,13 @@ import {
   type Evaluation,
   type FinalAnalysis,
   finalAnalysis,
-  isFinal,
   settledAnalysis,
-  type Watcher,
 } from '@/evaluation/evaluation';
 import { type Connection, createUciEngine, type SearchBudget } from '@/stockfish/engine';
 import { type NodeEngine, sendTo, startNodeEngine } from '@/stockfish/node';
 
 import type { Evaluate } from './engineCheck';
+import { enginePool, type PoolEngine, type PoolWatch } from './enginePool';
 import { answersFile } from './jsonLines';
 
 /**
@@ -107,18 +106,6 @@ export async function nodeStockfish(
   return { evaluate, saveUsed: cache.saveUsed, stop: pool.stop, watch: pool.watch };
 }
 
-/**
- * Watches the position after `line` as `UciEngine.watch` does, without its
- * options: which position goes first is the pool's queue, not the engine's.
- */
-type PoolWatch = (line: readonly string[], watcher: Watcher) => () => void;
-
-/** One engine: its watch (its own `UciEngine`, not the app's `liteStockfish`, so engines search side by side), and what stops it. */
-export interface PoolEngine {
-  readonly watch: PoolWatch;
-  readonly stop: () => void;
-}
-
 /** Starts an engine that searches with `search`, replacing it when it crashes or stops answering. */
 async function startEngine(search: SearchBudget): Promise<PoolEngine> {
   const stockfish = createUciEngine('Stockfish', search);
@@ -149,53 +136,6 @@ async function startEngine(search: SearchBudget): Promise<PoolEngine> {
       engine?.terminate?.();
     },
   };
-}
-
-/**
- * `engines` as one: each watch waits for the next free engine, first come
- * first served, and holds it until its analysis is final, it fails, or it is
- * stopped.
- */
-export function enginePool(engines: readonly PoolEngine[]) {
-  const free = [...engines];
-  const waiting: ((engine: PoolEngine) => void)[] = [];
-  const release = (engine: PoolEngine) => {
-    const next = waiting.shift();
-    if (next) next(engine);
-    else free.push(engine);
-  };
-  const watch: PoolWatch = (line, watcher) => {
-    let held: PoolEngine | undefined;
-    let unwatch: (() => void) | undefined;
-    const done = () => {
-      if (held) release(held);
-      held = undefined;
-    };
-    const start = (engine: PoolEngine) => {
-      held = engine;
-      unwatch = engine.watch(line, {
-        update(analysis) {
-          if (isFinal(analysis)) done();
-          watcher.update(analysis);
-        },
-        fail(error) {
-          done();
-          watcher.fail(error);
-        },
-      });
-    };
-    const engine = free.shift();
-    if (engine) start(engine);
-    else waiting.push(start);
-    return () => {
-      // Stopped before an engine was free: it leaves the queue.
-      const queued = waiting.indexOf(start);
-      if (queued >= 0) waiting.splice(queued, 1);
-      unwatch?.();
-      done();
-    };
-  };
-  return { watch, stop: () => engines.forEach((engine) => engine.stop()) };
 }
 
 /** A cached analysis, as the cache file holds it: its first line. */
