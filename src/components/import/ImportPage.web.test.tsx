@@ -357,6 +357,30 @@ describe('Importer', () => {
     unmount();
   });
 
+  it('shows the spinner, not the failure, while a press asks a site again', async () => {
+    lichess(404);
+    jest.spyOn(console, 'error').mockImplementation(() => {});
+    const { host, unmount } = await render('https://lichess.org/q7ZvsdUF');
+    expect(host.textContent).toContain('No lichess game with that link.');
+    // lichess answers the press only when the test says so.
+    let answer = () => {};
+    const answered = new Promise<void>((resolve) => (answer = resolve));
+    const fetchNow = globalThis.fetch;
+    globalThis.fetch = async (url, init) => {
+      await answered;
+      return fetchNow(url, init);
+    };
+    lichess(200, PGN);
+    await act(async () => byLabel(host, 'Try again')!.click());
+    expect(host.textContent).not.toContain('No lichess game with that link.');
+    expect(byLabel(host, 'Try again')).toBeNull();
+    expect(byLabel(host, 'Asking lichess')).not.toBeNull();
+    answer();
+    await settle();
+    expect(host.textContent).toContain('Lance5500 1612 – TryingHard87 1580');
+    unmount();
+  });
+
   it('shows no row for text that holds no game, and disables a variant', async () => {
     const empty = await render('hello there');
     expect(empty.host.querySelector('[role="link"]')).toBeNull();

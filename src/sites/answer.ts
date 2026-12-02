@@ -32,8 +32,8 @@ export const answeredWithout = (error: unknown) =>
  * How long a site has to answer, body and all, before its request is given up
  * as unreachable. Android's networking sets no limit of its own, so a request
  * whose connection never completes would otherwise wait forever. The limit
- * covers the body too, so it is generous: a slow connection may still be
- * bringing a big chess.com month.
+ * covers the body too, so it leaves room for a slow phone connection that is
+ * still bringing a big chess.com month.
  */
 const ANSWER_LIMIT = 30 * 1000;
 
