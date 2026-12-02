@@ -104,10 +104,10 @@ setup is missing (`.agents/projects/setup.md`, step 5).
   ready when it is `queued` and each wait is clear: a PR wait once that PR merged, an item wait once
   that item is `done` or `dropped`, an event or decision wait only once removed. Within any cap or
   budget (Roles and models), the coordinator starts ready items (those in the file's `order` first,
-  then by priority, then oldest) and names the number in each worker's brief. When no item is ready, it
-  starts a worker on the oldest open `ntucker/chess` issue that no queue item links yet; that worker
-  adds the item, linking the issue, and works it as below. Spare budget never sits idle while open
-  issues remain.
+  then by priority, then oldest) and names the number in each worker's brief. When no item is
+  ready, it starts a worker on the oldest open `ntucker/chess` issue that no queue item links yet;
+  that worker adds the item, linking the issue, and works it as below. Spare budget never sits idle
+  while open issues remain.
 - Working: the started worker first `get`s its item. If it is already `running`, stop and tell the
   coordinator. Otherwise mark it `running` with your thread, and check that its premise still holds.
 - Ending: mark the item `done` with the PR once it merges, or `dropped` with a reason. The PR says
