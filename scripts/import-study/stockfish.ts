@@ -1,20 +1,23 @@
 /**
  * Stockfish as the app runs it (the same build), in Node, for the engine
  * check (./engineCheck), with a smaller search than the app's (`CHECK_SEARCH`),
- * and for the opponent check (./coverOpponent), with the app's own.
+ * and for the opponent check (./coverOpponent) and the opportunity finder's
+ * host (./finderHost.ts), with the app's own, on one engine or several.
  * Each position's analysis is kept in a committed answers file, so a rerun
  * searches only new positions and books the moves the last import did.
  */
-import { type AnalysisLine, type Evaluation, settledAnalysis } from '@/evaluation/evaluation';
 import {
-  type Connection,
-  createUciEngine,
-  type SearchBudget,
-  type UciEngine,
-} from '@/stockfish/engine';
+  type AnalysisLine,
+  type Evaluation,
+  type FinalAnalysis,
+  finalAnalysis,
+  settledAnalysis,
+} from '@/evaluation/evaluation';
+import { type Connection, createUciEngine, type SearchBudget } from '@/stockfish/engine';
 import { type NodeEngine, sendTo, startNodeEngine } from '@/stockfish/node';
 
 import type { Evaluate } from './engineCheck';
+import { enginePool, type PoolEngine, type PoolWatch } from './enginePool';
 import { answersFile } from './jsonLines';
 
 /**
@@ -31,26 +34,80 @@ const CHECK_SEARCH: SearchBudget = { ranks: 1, nodes: 100_000 };
 /** How a cache row names the search that filled it, as `1x100000`. */
 const searchName = ({ ranks, nodes }: SearchBudget) => `${ranks}x${nodes}`;
 
-/** How many engines may stop (crash, or never answer) before the import gives up. */
+/** How many times one engine may stop (crash, or never answer) before the import gives up. */
 const MAX_RESTARTS = 5;
 
-/**
- * Starts the engine, searching with `search`. One that crashes or stops answering is replaced; a
- * position that stops `TRIES` engines (src/stockfish/engine.ts) rejects its search, and an engine that
- * can't be started, or stops more than `MAX_RESTARTS` times, ends the import.
- */
-export async function nodeStockfish(
-  cacheFile: string,
-  search: SearchBudget = CHECK_SEARCH,
-): Promise<{
+/** Stockfish in Node on `engines` engines (`nodeStockfish`), with one answers file. */
+export interface NodeStockfish {
   evaluate: Evaluate;
   /** Rewrites the answers file with only the positions this run evaluated. */
   saveUsed: () => void;
   stop: () => void;
-  /** Watches a position on this engine (`UciEngine.watch`), for a search the answers file doesn't keep. */
-  watch: UciEngine['watch'];
-}> {
-  // Its own queue, not the app's `liteStockfish`, so two of these can search side by side.
+  /** Watches a position on the next free engine, for a search the answers file doesn't keep. */
+  watch: PoolWatch;
+}
+
+/**
+ * Starts `engines` engines (each single-threaded, so up to one per core),
+ * searching with `search`, and keeps their answers in `cacheFile`. Each
+ * search waits for the next free engine, first asked first served, and a
+ * position asked for while it is being searched waits for that search. An
+ * engine that crashes or stops answering is replaced; a position that stops
+ * `TRIES` engines (src/stockfish/engine.ts) rejects its search, and an engine
+ * that can't be started, or stops more than `MAX_RESTARTS` times, ends the
+ * import.
+ */
+export async function nodeStockfish(
+  cacheFile: string,
+  search: SearchBudget = CHECK_SEARCH,
+  engines = 1,
+): Promise<NodeStockfish> {
+  if (!Number.isInteger(engines) || engines < 1) throw new Error(`Not an engine count: ${engines}`);
+  const pool = enginePool(
+    await Promise.all(Array.from({ length: engines }, () => startEngine(search))),
+  );
+
+  const checkSearch = searchName(search);
+  // Rows from another search are searched again, and left out when the file is rewritten.
+  const cache = answersFile<CacheRow | RankedRow>(
+    cacheFile,
+    (row) => row.key,
+    (row) => row.search === checkSearch,
+  );
+  const searching = new Map<string, Promise<FinalAnalysis>>();
+  let searched = 0;
+  const searchAndKeep = async (line: readonly string[], key: string) => {
+    const analysis = await finalAnalysis((watcher) => pool.watch(line, watcher));
+    const [{ uci, evaluation }] = analysis.lines;
+    cache.add({
+      key,
+      search: checkSearch,
+      evaluation: { ...evaluation, ...(uci && { best: uci }) },
+      // A search ranking several moves keeps them all; the engine check's keeps only its best.
+      ...(search.ranks > 1 && { lines: analysis.lines, depth: analysis.depth }),
+    });
+    if (++searched % 100 === 0) console.log(`engine check: ${searched} positions searched`);
+    return analysis;
+  };
+  const evaluate: Evaluate = async (line, key) => {
+    const known = cache.get(key);
+    if (known) {
+      if ('lines' in known) return { lines: known.lines, depth: known.depth, final: true };
+      const { best, ...evaluation } = known.evaluation;
+      return settledAnalysis(evaluation, best);
+    }
+    let running = searching.get(key);
+    if (!running) {
+      running = searchAndKeep(line, key).finally(() => searching.delete(key));
+      searching.set(key, running);
+    }
+    return running;
+  };
+  return { evaluate, saveUsed: cache.saveUsed, stop: pool.stop, watch: pool.watch };
+}
+
+/** Starts an engine that searches with `search`, replacing it when it crashes or stops answering. */
+async function startEngine(search: SearchBudget): Promise<PoolEngine> {
   const stockfish = createUciEngine('Stockfish', search);
   let engine: NodeEngine | undefined;
   let connection: Connection | undefined;
@@ -72,42 +129,12 @@ export async function nodeStockfish(
     started.listener = (line) => attached.receive(line);
   };
   await connect();
-
-  const checkSearch = searchName(search);
-  // Rows from another search are searched again, and left out when the file is rewritten.
-  const cache = answersFile<CacheRow | RankedRow>(
-    cacheFile,
-    (row) => row.key,
-    (row) => row.search === checkSearch,
-  );
-  let searched = 0;
-  const evaluate: Evaluate = async (line, key) => {
-    const known = cache.get(key);
-    if (known) {
-      if ('lines' in known) return { lines: known.lines, depth: known.depth, final: true };
-      const { best, ...evaluation } = known.evaluation;
-      return settledAnalysis(evaluation, best);
-    }
-    const analysis = await stockfish.analysis(line);
-    const [{ uci, evaluation }] = analysis.lines;
-    cache.add({
-      key,
-      search: checkSearch,
-      evaluation: { ...evaluation, ...(uci && { best: uci }) },
-      // A search ranking several moves keeps them all; the engine check's keeps only its best.
-      ...(search.ranks > 1 && { lines: analysis.lines, depth: analysis.depth }),
-    });
-    if (++searched % 100 === 0) console.log(`engine check: ${searched} positions searched`);
-    return analysis;
-  };
   return {
-    evaluate,
-    saveUsed: cache.saveUsed,
+    watch: (line, watcher) => stockfish.watch(line, watcher),
     stop() {
       connection?.detach();
       engine?.terminate?.();
     },
-    watch: stockfish.watch,
   };
 }
 
