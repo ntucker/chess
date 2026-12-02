@@ -24,15 +24,8 @@ function serve(
     asked.push({ url: String(url) });
     const route = routes[String(url)];
     const status = route ? (route.status ?? 200) : 404;
-    return {
-      ok: status < 400,
-      status,
-      json: async () => {
-        if (route?.garbled) throw new SyntaxError('Unexpected token <');
-        return route?.json;
-      },
-      text: async () => route?.text ?? '',
-    } as Response;
+    const body = route?.garbled ? '<html>' : (route?.text ?? JSON.stringify(route?.json ?? null));
+    return { ok: status < 400, status, text: async () => body } as Response;
   };
 }
 const API = 'https://api.chess.com/pub/player/erik/games';

@@ -51,13 +51,22 @@ describe('siteAnswer', () => {
     await expect(failure).rejects.toHaveProperty('status', 404);
   });
 
+  it('says a request that fails before any answer is unreachable', async () => {
+    globalThis.fetch = async () => {
+      throw new TypeError('Network request failed');
+    };
+    await expect(siteAnswer('lichess', ADDRESS, FAILURES)).rejects.toEqual(
+      new SiteFailure('lichess could not be reached.'),
+    );
+  });
+
   it('gives up a connection that never completes once the time limit is up', async () => {
     globalThis.fetch = async (_url, init) => untilAborted(init?.signal);
     const failure = siteAnswer('lichess', ADDRESS, FAILURES);
     timeUp();
     await expect(failure).rejects.toEqual(new SiteFailure('lichess could not be reached.'));
     await expect(failure).rejects.toHaveProperty('status', undefined);
-    expect(timeout).toHaveBeenCalledWith(20_000);
+    expect(timeout).toHaveBeenCalledWith(30_000);
   });
 
   it('gives up an answer whose body stops coming, with the failure the site names', async () => {

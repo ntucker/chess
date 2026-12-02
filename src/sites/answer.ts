@@ -31,9 +31,10 @@ export const answeredWithout = (error: unknown) =>
 /**
  * How long a site has to answer, body and all, before its request is given up
  * as unreachable. Android's networking sets no limit of its own, so a request
- * whose connection never completes would otherwise wait forever.
+ * whose connection never completes would otherwise wait forever. It is long
+ * enough for a busy chess.com month (a few MB) on a slow phone connection.
  */
-const ANSWER_LIMIT = 20 * 1000;
+const ANSWER_LIMIT = 30 * 1000;
 
 /**
  * The answer `site` gives at `url`, as text, or a `SiteFailure` saying in one
@@ -49,15 +50,16 @@ export async function siteAnswer(
   { missing, unreachable = `${site} could not be reached.` }: Failures,
   headers?: HeadersInit,
 ) {
-  try {
-    const response = await fetch(url, { headers, signal: AbortSignal.timeout(ANSWER_LIMIT) });
-    if (!response.ok) {
-      throw new SiteFailure(refusal(site, response.status, missing), response.status);
-    }
-    return await response.text();
-  } catch (error) {
-    throw error instanceof SiteFailure ? error : new SiteFailure(unreachable);
+  const fail = () => {
+    throw new SiteFailure(unreachable);
+  };
+  const response = await fetch(url, { headers, signal: AbortSignal.timeout(ANSWER_LIMIT) }).catch(
+    fail,
+  );
+  if (!response.ok) {
+    throw new SiteFailure(refusal(site, response.status, missing), response.status);
   }
+  return response.text().catch(fail);
 }
 
 /** Why `site` answered `status`. */
