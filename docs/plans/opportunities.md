@@ -207,8 +207,8 @@ D3's first part get their set-ups measured this way.
 ## Rules
 
 The gate settings are in `limits.ts`, set at piece B's gate; `MIN_GAMES` sits beside them for the
-thin bound (Minimum games). The cost floor is `MISTAKE_LOSS` (`quality.ts`), the app's mistake
-limit, and is not a gate setting.
+lichess host's `repliesFrom` and the walk (Minimum games). The cost floor is `MISTAKE_LOSS`
+(`quality.ts`), the app's mistake limit, and is not a gate setting.
 
 - **Reach** of a position: the share of games that reach it when the punishing side steers toward
   it, from 1 where the finder opens or the board stands (`reachOf`). The erring side's replies add
