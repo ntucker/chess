@@ -56,10 +56,21 @@ async function startHost() {
   expect(connections).toHaveLength(1);
 }
 
-/** The system ended the web view's process, and its page loads again. */
+/** The web view's page loads again (a development reload). */
 const reload = () => act(async () => view.onLoad());
 
 describe('FullStockfishHost', () => {
+  it("starts the engine in a new web view when Android ends the old one's process", async () => {
+    jest.useFakeTimers();
+    await startHost();
+    act(() => view.dom?.onRenderProcessGone?.({ nativeEvent: { url: '', didCrash: false } }));
+    // The search waits for the new engine, without counting this one as failing on it.
+    expect(connections[0].detach).toHaveBeenCalled();
+    expect(connections[0].fail).not.toHaveBeenCalled();
+    await act(async () => jest.advanceTimersByTime(1000));
+    expect(views).toBe(2);
+  });
+
   it('detaches the engine when its web view reloads, until the new one starts', async () => {
     await startHost();
     await reload();
