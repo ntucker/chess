@@ -6174,7 +6174,7 @@ __metadata:
 
 "expo-sharing@patch:expo-sharing@npm%3A58.0.24#~/.yarn/patches/expo-sharing-npm-58.0.24-1d4342c1f6.patch":
   version: 58.0.24
-  resolution: "expo-sharing@patch:expo-sharing@npm%3A58.0.24#~/.yarn/patches/expo-sharing-npm-58.0.24-1d4342c1f6.patch::version=58.0.24&hash=4af042"
+  resolution: "expo-sharing@patch:expo-sharing@npm%3A58.0.24#~/.yarn/patches/expo-sharing-npm-58.0.24-1d4342c1f6.patch::version=58.0.24&hash=37feae"
   dependencies:
     "@expo/config-plugins": "npm:^58.0.14"
     "@expo/config-types": "npm:^58.0.3"
@@ -6183,7 +6183,7 @@ __metadata:
     expo: "*"
     react: "*"
     react-native: "*"
-  checksum: 10c0/6803ba5f51d4f0d31cf483c240f0ad9ee77996e10f5b43fddc676e4794a4174ac281a7009e18f0b9d24a5d3e773a6e3d9b46fd9152e01ba6ecf29f227d3d389a
+  checksum: 10c0/af88234b05f1508399e613e37a414972738a751e3cf645211369b728d2c58b612df02593e98d3b2050bff097c439f2c2dd6bfc530ebc6471c68696b1fe669b78
   languageName: node
   linkType: hard
 

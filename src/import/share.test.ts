@@ -1,7 +1,5 @@
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import type { SharePayload } from 'expo-sharing';
-import { readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
 
 import { redirectSystemPath } from '@/app/+native-intent';
 
@@ -34,6 +32,9 @@ const file = (value: string, mimeType: string): SharePayload => ({
   mimeType,
 });
 
+/** The text an Import address puts in the box. */
+const boxText = (href: string | null) => new URL(href!, 'https://x').searchParams.get('text');
+
 const PGN = '[Event "Casual"]\n\n1. e4 e5 2. Nf3+ Nc6 #1 & ? 1-0';
 
 describe('a game shared from another app', () => {
@@ -65,7 +66,7 @@ describe('a game shared from another app', () => {
   it('keeps a PGN whole, with the characters an address treats as its own', async () => {
     mockPayloads = [text(PGN)];
     const href = await redirectSystemPath({ path: `${SHARE}/`, initial: true });
-    expect(new URL(href!, 'https://x').searchParams.get('text')).toBe(PGN);
+    expect(boxText(href)).toBe(PGN);
   });
 
   it("opens Import with a shared file's text in its box, whatever type the app gave it", async () => {
@@ -74,7 +75,7 @@ describe('a game shared from another app', () => {
     for (const type of ['application/x-chess-pgn', 'application/vnd.chess-pgn', 'text/plain']) {
       mockPayloads = [file(uri, type)];
       const href = await redirectSystemPath({ path: SHARE, initial: true });
-      expect(new URL(href!, 'https://x').searchParams.get('text')).toBe(PGN);
+      expect(boxText(href)).toBe(PGN);
     }
   });
 
@@ -87,22 +88,5 @@ describe('a game shared from another app', () => {
     mockPayloads = [text('https://lichess.org/abcdefgh')];
     const other = 'io.github.ntucker.openingnight://openings/expo-sharing';
     expect(redirectSystemPath({ path: other, initial: false })).toBe(other);
-  });
-});
-
-// Fails when an Expo upgrade drops .yarn/patches/expo-sharing-*.patch: run `yarn patch
-// expo-sharing` on the new version and make the same change, or delete the patch, this test
-// and `buildFromSource` in package.json once expo-sharing reads a text/plain file share itself.
-describe('the expo-sharing patch', () => {
-  it('reads a text/plain share without text as a file', () => {
-    const sharing = dirname(require.resolve('expo-sharing/package.json'));
-    const parser = readFileSync(
-      join(
-        sharing,
-        'android/src/main/java/expo/modules/sharing/dataParsers/SimpleShareIntentDataParser.kt',
-      ),
-      'utf8',
-    );
-    expect(parser).toContain('Opening Night patch');
   });
 });

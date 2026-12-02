@@ -16,6 +16,7 @@ const SHARE_ADDRESS = /^(?:[a-z][\w.+-]*:\/\/|\/)expo-sharing\/?$/i;
  * game's link inside a message as well as reading a PGN. It only reads the
  * share, so the router may ask again for the same address (as after a
  * JavaScript reload) and get the same page; the next share replaces it.
+ * Only a share waits for a promise: other addresses keep routing at once.
  */
 export function sharePath(url: string): Promise<string> | undefined {
   if (!SHARE_ADDRESS.test(url)) return undefined;
@@ -31,9 +32,8 @@ export function sharePath(url: string): Promise<string> | undefined {
  * shares nothing.
  */
 async function sharedText(payload: SharePayload | undefined): Promise<string | undefined> {
-  if (!payload || payload.shareType === 'text' || payload.shareType === 'url') {
-    return payload?.value;
-  }
+  if (!payload) return undefined;
+  if (payload.shareType === 'text' || payload.shareType === 'url') return payload.value;
   try {
     return await new File(payload.value).text();
   } catch {
