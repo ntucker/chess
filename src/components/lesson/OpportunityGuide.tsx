@@ -12,7 +12,12 @@ import { Tip } from '@/components/Tip';
 import { useCloseKeys } from '@/components/useCloseKeys';
 import { type Color, colorName, shownMove } from '@/game/replay';
 import type { PositionKey, Uci } from '@/lesson/lesson';
-import type { GuideMove, GuideReply, OpportunityGuide as Guide } from '@/lesson/opportunityGuide';
+import {
+  type GuideMove,
+  type GuideReply,
+  guideName,
+  type OpportunityGuide as Guide,
+} from '@/lesson/opportunityGuide';
 import { type Density, FadingScroll } from '@/theme/Narrow';
 import { fonts, lineHeightOf } from '@/theme/theme';
 
@@ -58,7 +63,6 @@ export function OpportunityGuide({
   onBack,
   density,
 }: Props) {
-  const name = movePhrase(guide.entering);
   const folding = guideFolding(here, onJump, density);
   // Escape, and Android's Back, close it as they would a dialog.
   useCloseKeys(onBack);
@@ -78,17 +82,7 @@ export function OpportunityGuide({
     <View style={styles.guide}>
       <View style={styles.head}>
         <IconActions actions={[{ icon: 'arrow-back', tip: 'Back to the list', onPress: onBack }]} />
-        <View
-          style={styles.title}
-          accessible
-          accessibilityRole="header"
-          accessibilityLabel={['Opportunity', name, ...spokenMeters(meters)].join(', ')}
-        >
-          <Eyebrow>Opportunity</Eyebrow>
-          <Text role="headingSm" numberOfLines={1}>
-            <Notation>{name}</Notation>
-          </Text>
-        </View>
+        <GuideTitle guide={guide} spoken={spokenMeters(meters)} />
         <Meters {...meters} meter={styles.meter} />
       </View>
       <Surface elevation="sunken" border="subtle" radius="md" style={styles.card}>
@@ -99,6 +93,33 @@ export function OpportunityGuide({
           rows
         )}
       </Surface>
+    </View>
+  );
+}
+
+/**
+ * An opportunity's title, as one header: "Opportunity" over its name. It
+ * takes the room its row leaves; `spoken` follows the name for a screen reader.
+ */
+export function GuideTitle({
+  guide,
+  spoken = [],
+}: {
+  readonly guide: Guide;
+  readonly spoken?: readonly string[];
+}) {
+  const name = guideName(guide);
+  return (
+    <View
+      style={styles.title}
+      accessible
+      accessibilityRole="header"
+      accessibilityLabel={['Opportunity', name, ...spoken].join(', ')}
+    >
+      <Eyebrow>Opportunity</Eyebrow>
+      <Text role="headingSm" numberOfLines={1}>
+        <Notation>{name}</Notation>
+      </Text>
     </View>
   );
 }

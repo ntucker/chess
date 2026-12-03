@@ -252,6 +252,28 @@ describe('useLessonScreen', () => {
     expect(mockClose).toHaveBeenCalled();
   });
 
+  it("opens a cue's guide from its card, which the opened guide's tree replaces", async () => {
+    const setup = keyAfter(...BC5);
+    const cue = uciLine(...BC5, 'Bg5');
+    const showCue = (opportunity?: string) =>
+      act(async () => {
+        root ??= createRoot();
+        root.render(
+          <LessonIndexContext value={FIXTURE_INDEX}>
+            <Screen picked={GUIDED} start={cue} opportunity={opportunity} />
+          </LessonIndexContext>,
+        );
+      });
+    await showCue();
+    const card = shown().cue!;
+    expect(card.guide!.guide.key).toBe(setup);
+    card.guide!.onOpen();
+    expect(mockPush).toHaveBeenLastCalledWith(opportunityHref('caro-kann', cue, setup, cue.length));
+    await showCue(setup);
+    expect(shown().opportunities!.opened).toBeDefined();
+    expect(shown().cue?.guide).toBeUndefined();
+  });
+
   it('opens no guide where the set-up stores no lines', async () => {
     await act(async () => {
       root = createRoot();
