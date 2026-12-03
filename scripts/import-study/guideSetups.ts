@@ -89,10 +89,7 @@ export async function guideSetups(
     if (!keptSetup(lesson, entered, measured)) continue;
     const kept = await setupLines(entered, measured, answers, hosts, order, asking);
     differing += kept.differing;
-    setups.push({
-      ...fragment(answers, entered, measured),
-      ...(kept.lines && { lines: kept.lines }),
-    });
+    setups.push(fragment(answers, entered, measured, kept.lines));
   }
   return { setups, bestPlay, skipped, asked, differing };
 }
@@ -231,13 +228,14 @@ const NONE: SetupEnds = { won: 0, score: 0, cost: 0 };
 
 /**
  * The set-up at `entered` as the lesson keeps it, from its measure in each
- * band (none where it is no set-up there): each band's ends, and every
- * band's mistakes once, each with the reply that punishes it.
+ * band (none where it is no set-up there): each band's ends, its `lines`,
+ * and every band's mistakes once, each with the reply that punishes it.
  */
 function fragment(
   answers: Answers,
   entered: Node,
   measured: readonly (Setup | undefined)[],
+  lines: SetupNode | undefined,
 ): SetupFragment {
   const ends = measured.map((setup) => setup?.ends ?? NONE);
   const costs = new Map(
@@ -249,6 +247,7 @@ function fragment(
       won: ends.map(({ won }) => won),
       score: ends.map(({ score }) => score),
       cost: ends.map(({ cost }) => cost),
+      ...(lines && { lines }),
     },
     mistakes: [...costs].map(([uci, cost]) => ({
       uci,
