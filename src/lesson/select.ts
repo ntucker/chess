@@ -25,19 +25,14 @@ import {
 import { bandShare } from './share';
 
 /**
- * Where a position stands in the guide. `inside`: the guide has moves here.
- * `end`: the guide has notes here but no moves, so a line of it ends here.
- * `beyond`: the guide doesn't know the position. Past `inside`, the
- * opponent engine plays and Stockfish's top moves are listed.
+ * The guide's entry at `key` when it has moves there (the position is inside
+ * the guide), else undefined. Shipped files keep no entry for a line's last
+ * position, so where a line ends comes from the move that led there
+ * (`linePlace`), not from this.
  */
-export type GuidePosition =
-  | { readonly place: 'inside' | 'end'; readonly entry: LessonPosition }
-  | { readonly place: 'beyond' };
-
-export function guidePosition(lesson: Lesson, key: PositionKey): GuidePosition {
+export function entryWithMoves(lesson: Lesson, key: PositionKey): LessonPosition | undefined {
   const entry = lesson.positions[key] as LessonPosition | undefined;
-  if (!entry) return { place: 'beyond' };
-  return { place: entry.moves.length ? 'inside' : 'end', entry };
+  return entry?.moves.length ? entry : undefined;
 }
 
 /** One of the guide's moves at a position, with what its list row shows. */
@@ -107,12 +102,12 @@ export function candidates(
   key: PositionKey,
   band: number | undefined,
 ): Candidate[] {
-  const guide = guidePosition(lesson, key);
-  const pos = guide.place === 'inside' ? parsePositionKey(key) : undefined;
-  if (guide.place !== 'inside' || !pos) return [];
+  const entry = entryWithMoves(lesson, key);
+  const pos = entry && parsePositionKey(key);
+  if (!entry || !pos) return [];
 
-  const share = bandShare(guide.entry, band);
-  const rows = guide.entry.moves.map((move): Candidate => {
+  const share = bandShare(entry, band);
+  const rows = entry.moves.map((move): Candidate => {
     const row = candidateRow(pos, move);
     // checkLesson proves every guide move legal, so this is a broken file.
     if (!row) throw new Error(`Guide move ${move.uci} is illegal in ${key}`);

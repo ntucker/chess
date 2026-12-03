@@ -141,9 +141,11 @@ export interface LessonPosition<I = Idea> {
   readonly variation: VariationId;
   /**
    * The guide's moves here for the side to move (the candidate moves), book
-   * moves first, then in study order. Empty when the guide stops here. A move
-   * whose resulting position has no entry in `Lesson.positions` ends its line
-   * there (the importer writes no entry for a line's last position).
+   * moves first, then in study order. A move whose resulting position has no
+   * entry in `Lesson.positions` ends its line there. The importer writes no
+   * entry for a line's last position (a study's comment there is a note on
+   * the move into it) unless notes about the position itself land there, and
+   * then this is empty.
    */
   readonly moves: readonly LessonMove<I>[];
   /** What is worth knowing about this position however it was reached. */
