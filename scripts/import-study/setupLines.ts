@@ -124,7 +124,10 @@ const UNREACHED: Replies = { shares: {}, thin: true, games: 0 };
 /**
  * `lines` (from the set-up `at`) with each of `bands` bands' games on the
  * erring side's positions and moves, the most played over every band first;
- * undefined while an answer is missing. `replies(node, band)` is that band's
+ * undefined while an answer is missing. It keeps only the erring side's
+ * moves some band's games play, and the set-up's best defence (its position
+ * holds `bestPlay`): where the games run out, the walk plays Stockfish's
+ * moves to finish the line, which no learner meets. `replies(node, band)` is that band's
  * answer at an erring position, undefined until it has one (the caller asks
  * for it then). A band isn't asked where no game of it reaches the position:
  * a move of the erring side's before it was played 0 times there. It counts 0,
@@ -148,9 +151,10 @@ export function withGames(
       missing = true;
       return node;
     }
-    const counted = node.moves.map((move) => {
+    const counted = node.moves.flatMap((move) => {
       const games = answers.map((answer) => played(answer!, move.uci));
-      return { ...next(move, games.map(Boolean)), games };
+      if (!games.some(Boolean) && move.then?.bestPlay === undefined) return [];
+      return [{ ...next(move, games.map(Boolean)), games }];
     });
     return {
       ...node,
