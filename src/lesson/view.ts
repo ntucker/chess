@@ -4,8 +4,8 @@
  * which moves were guide moves, a trap the line fell into and a cue it
  * reached (`lessonView`);
  * and what the learner's pointer previews (`preview`): a candidate, an
- * opportunity's set-up, or a row of an opened opportunity's guide. Facts and the preview rule only: what a mode or
- * switch hides is ./guidance.ts.
+ * opportunity's set-up, or a row of an opened opportunity's guide. Facts and
+ * the preview rule only: what a mode or switch hides is ./guidance.ts.
  *
  * `lessonView` replays the line, so the screen memoizes it on its inputs;
  * `preview` is cheap enough to run as the pointer moves.

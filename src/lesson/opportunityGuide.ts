@@ -327,8 +327,9 @@ export function rowLine(
  */
 export function guideRowPreview(guide: OpportunityGuide, row?: GuideReply): GuideRowPreview {
   const line = [...guide.line, ...(row?.path ?? [])];
-  // Where the learner's answer is in `line` (past its end where the row has
-  // none), "Get there"'s the entering move: a reply's `ply` counts from 1.
+  // The answer's index in `line`, past its end where the row has none; for
+  // "Get there", the entering move's. A reply's `ply` counts from 1, so its
+  // answer is at index `ply`.
   const answer = row ? row.move.ply : guide.line.length - 1;
   return {
     kind: 'guideRow',
