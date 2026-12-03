@@ -37,8 +37,8 @@ scores are in [opportunities.md](opportunities.md); this plan changes only how t
   the margin), our answer in green, their share on the right, a cost chip (−53) or # for mate, and a
   shield with "best" on the best defence.
 - The address holds the opened opportunity (`opportunity` search param, not a start param); the game
-  is `gameReducer`'s; the pointed row is `peek`'s, which holds only the row's node key (arrows are
-  derived). Everything else is derived; a live guide stores no tree. A preview never changes the game. `guidance.ts` alone hides; the mode alone reveals or tests.
+  is `gameReducer`'s; the pointed row is `peek`'s, which holds only the moves the row draws (arrows
+  are derived from them). Everything else is derived; a live guide stores no tree. A preview never changes the game. `guidance.ts` alone hides; the mode alone reveals or tests.
 - No number reads our own moves' frequency, and our moves are never picked by it: `guideOrder`,
   `mistakeLine` and `punishingReply` (which takes `guideOrder`'s first) must not feed the tree.
 - The best defence is the first line of the set-up's full search, which the measure already asks for:
@@ -98,8 +98,12 @@ nested set-ups with a stored `setup`; the rest count in "n further down". While 
 
 ### Piece 7: Tree row preview
 
-Needs 6. Hovering or holding a tree row previews it as in Decisions, with a ring on the mistake's
-square. Check multi-arrow looks at `/dev/drawings`.
+Done: #351. Hovering or holding a tree row previews its last three moves on the position before them
+(`guideRowPreview` in `opportunityGuide.ts`); "Get there" previews the three moves into the set-up.
+Each arrow keeps its number where another is missing: 1 dashed in the plan tone, 2 in the danger
+tone with its square ringed where a mistake, else in the alternatives' tone, 3 in the main tone. As
+with the list, the preview ends when the pointer or focus leaves the tree, or the holding finger
+lifts.
 
 ### Piece 8: Names and ideas
 
