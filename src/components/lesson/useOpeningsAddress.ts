@@ -108,7 +108,8 @@ export function useBackFromOpportunity(): BackStep | undefined {
 /**
  * Closes the opportunity the address opened (`opportunityHref`): back to the
  * entry underneath (`useBackFromOpportunity`), or with none, as after a
- * reload, the list in its place. Call it where `useBackFromOpportunity` may be.
+ * reload, the list in its place. Call it from the openings layout or a screen it
+ * renders, as `useBackFromOpportunity`.
  */
 export function useCloseOpportunity(): () => void {
   const router = useRouter();
