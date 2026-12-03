@@ -132,9 +132,13 @@ describe('explainSetups', () => {
           { ...(each.refused ? answer('Pin that backfires', '') : answer('Bg5 pin')), id: each.id },
         ]),
       );
-    const { lesson } = await explainSetups(STAFFORD, ask);
+    const { lesson, report } = await explainSetups(STAFFORD, ask);
     const setup = lesson.positions[keyAfter(...BC5)].setup!;
     expect([setup.name, setup.idea?.text]).toEqual(['Pin that backfires', IDEA]);
+    // The report counts what the lesson keeps, the first answer's idea included.
+    const kept = Object.values(lesson.positions).filter((each) => each.setup?.idea);
+    expect(report).toMatchObject({ named: 25, explained: kept.length });
+    expect(kept.length).toBeGreaterThan(0);
   });
 
   it('leaves a set-up as it was when the model has no answer', async () => {

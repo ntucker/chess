@@ -751,6 +751,10 @@ describe('checkLesson', () => {
       expect(named('After Bxg5 the pawn falls')).toEqual([
         { path: `${at}.name`, message: 'names a move in notation' },
       ]);
+      expect(named('Slight edge for you')).toEqual([
+        { path: `${at}.name`, message: 'says who is better' },
+      ]);
+      expect(named('Knight trapped on the edge')).toEqual([]);
       expect(named('One two three four five six')).toEqual([
         { path: `${at}.name`, message: 'has 6 words (most 5)' },
       ]);

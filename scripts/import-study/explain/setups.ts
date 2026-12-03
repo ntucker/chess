@@ -131,10 +131,17 @@ export async function explainSetups(
     SETUP_REFUSED,
   );
   const positions = { ...lesson.positions };
+  let named = 0;
+  let explained = 0;
+  let unanswered = 0;
   for (const { key, item } of items) {
-    // What passed in a refused first answer stands where the retry's doesn't.
+    // What passed in a refused first answer stands where the retry's doesn't:
+    // the name and idea are judged apart, both about this one set-up.
     const before = first.get(item.id);
     const { name = before?.name, idea = before?.idea } = results.get(item.id) ?? {};
+    if (name) named++;
+    if (idea) explained++;
+    if (!name && !idea) unanswered++;
     const position = positions[key];
     if (position.setup && (name || idea))
       positions[key] = { ...position, setup: { ...position.setup, name, idea } };
@@ -144,11 +151,11 @@ export async function explainSetups(
     lesson: { ...lesson, positions },
     report: {
       asked: items.length,
-      named: values.filter(({ name }) => name).length,
-      explained: values.filter(({ idea }) => idea).length,
+      named,
+      explained,
       retried,
       refused: values.flatMap(({ refused }) => refused),
-      unanswered: items.length - results.size,
+      unanswered,
     },
   };
 }

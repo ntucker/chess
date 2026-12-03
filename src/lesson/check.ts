@@ -624,8 +624,13 @@ function lengthProblem(text: string, most: number): string | undefined {
   return words > most ? `has ${words} words (most ${most})` : undefined;
 }
 
-/** A name that says who is better: "Winning endgame", "Better pawns". */
-const NAME_VERDICT = /\b(?:equal(?:ity)?|better|worse|advantage|winning|losing)\b/i;
+/**
+ * A name that says who is better: "Winning endgame", "Better pawns", "An edge
+ * for you". "Edge" alone is board talk ("Knight on the edge"), so only its
+ * verdict phrasings count.
+ */
+const NAME_VERDICT =
+  /\b(?:equal(?:ity)?|better|worse|advantage|winning|losing|(?:an?|slight|small|clear|big) edge|edge for)\b/i;
 
 /**
  * What is wrong with a set-up's name (`SetupMeasure.name`), or undefined:

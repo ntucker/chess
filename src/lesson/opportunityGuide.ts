@@ -151,7 +151,7 @@ function buildTree(lesson: Lesson, key: PositionKey): Tree | undefined {
   const lines = measure?.lines;
   if (!lines) return undefined;
   // The line in, without a band: whether it is listed doesn't depend on the band's numbers.
-  const row = lessonOpportunities(lesson, undefined, []).setups.find((setup) => setup.key === key);
+  const row = lessonOpportunities(lesson, undefined, []).setups.find((each) => each.key === key);
   if (!row) return undefined;
   const { line } = row;
   const pos = parsePosition(lesson.start)!;

@@ -15,9 +15,10 @@ type Retried<T> = T & { readonly refused?: readonly Refusal[] };
 /**
  * `model`'s answers about `items`, each judged by `judge`; an item
  * whose answer `refusals` finds refused is asked once more with `addendum`
- * and those refusals, and only that second answer counts for it, so with
- * none it is unanswered. Returns the results by item id, the first results
- * of those asked again, and how many were.
+ * and those refusals. Its result is that second answer's, so with none it
+ * has no result; its refused first result is returned apart, for a caller
+ * that keeps what passed in it. Returns the results by item id, those first
+ * results, and how many were asked again.
  */
 export async function judgedAnswers<T extends { readonly id: string }, A extends Answer, R>(
   model: AiModel,
@@ -41,13 +42,15 @@ export async function judgedAnswers<T extends { readonly id: string }, A extends
     }
   };
   await round(items);
+  const first = new Map<string, R>();
   const retry = items.flatMap((item) => {
     const result = results.get(item.id);
     const refused = result === undefined ? [] : refusals(result);
-    return refused.length > 0 ? [{ ...item, refused }] : [];
+    if (refused.length === 0) return [];
+    first.set(item.id, result!);
+    results.delete(item.id);
+    return [{ ...item, refused }];
   });
-  const first = new Map(retry.map(({ id }) => [id, results.get(id)!]));
-  for (const { id } of retry) results.delete(id);
   if (retry.length > 0) await round(retry, addendum);
   return { results, first, retried: retry.length };
 }
