@@ -104,3 +104,14 @@ export function useBackFromOpportunity(): BackStep | undefined {
   // The router's Back, which pops this navigator's entry, not the layout from the root stack (`useBack`).
   return opened ? { label: 'Back to the game before', onPress: () => router.back() } : undefined;
 }
+
+/**
+ * Closes the opportunity the address opened (`opportunityHref`): back to the
+ * entry underneath (`useBackFromOpportunity`), or with none, as after a
+ * reload, the list in its place. Call it where `useBackFromOpportunity` may be.
+ */
+export function useCloseOpportunity(): () => void {
+  const router = useRouter();
+  const back = useBackFromOpportunity();
+  return back?.onPress ?? (() => router.setParams({ opportunity: undefined }));
+}
