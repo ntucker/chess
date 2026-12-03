@@ -369,9 +369,10 @@ function setupsFrom(
    * admits a final analysis too): the host's deepest (`Answers.analysis`).
    * Once a 'full' request is answered (a set-up, a mistake confirmed at any
    * depth), its search replaces the sketch, and the walk's moves and ends
-   * read it. The punishing side's positions rank its candidates (`ourMoves`,
-   * or `ranks`); a sketch ranking more than the host's search is a search of
-   * its own, which no full search replaces.
+   * read it. By default the punishing side's positions rank its candidates
+   * (`ourMoves`), the erring side's as the host does; a sketch ranking more
+   * than the host's search is a search of its own, which no full search
+   * replaces.
    */
   const sketch = (node: Node, ranks = node.pos.turn === side ? limits.ourMoves : undefined) => {
     if (!sketched.has(node.key)) {
@@ -450,12 +451,12 @@ function setupsFrom(
    * where it lists the move, else by a sketch after it.
    */
   const otherCandidates = (node: Node, analysis: Analysis, moves: readonly Uci[]) => {
-    const listed = movesOf(analysis);
-    const top = listed.slice(0, limits.ourMoves);
+    const named = movesOf(analysis);
+    const top = analysis.lines.slice(0, limits.ourMoves).map(({ uci }) => uci);
     return moves
       .filter((uci) => !top.includes(uci))
       .flatMap((uci) => {
-        if (listed.includes(uci))
+        if (named.includes(uci))
           return asCandidate(node, uci, moveLoss(analysis, undefined, uci, side));
         const after = sketch(legalChild(node, uci, 0));
         return asCandidate(node, uci, after && moveLoss(analysis, after, uci, side));

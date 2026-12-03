@@ -354,6 +354,7 @@ describe('estimateSetups', () => {
     asked.delete(board.key);
     expect(asked.size).toBeGreaterThan(0);
     for (const [key, ranks] of asked)
+      // The punishing side (Black) ranks `ourMoves`, the erring side as the host does.
       expect(ranks).toEqual(new Set([keyTurn(key) === 'black' ? 4 : undefined]));
   });
 

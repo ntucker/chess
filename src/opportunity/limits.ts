@@ -47,11 +47,11 @@ export interface Limits {
   readonly ourMoves: number;
   /**
    * Set-ups: at the board, where the punishing side moves (every route's
-   * first move), how many of Stockfish's top moves are its candidates, where
-   * more than `ourMoves`: a search ranking that many names them, and those
-   * past `ourMoves` are each kept by the same rule, judged by the board's own
-   * sketch (or a sketch after the move, where it doesn't list it), as
-   * Patricia's are.
+   * first move), how many of Stockfish's top moves are its candidates; only
+   * more than `ourMoves` changes anything. A search ranking that many names
+   * them. Each past `ourMoves` is kept by the same rule as Patricia's: judged
+   * by the board's own sketch, or by a sketch after it where that doesn't
+   * list it.
    */
   readonly boardMoves: number;
   /**
