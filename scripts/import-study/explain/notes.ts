@@ -137,8 +137,9 @@ export function explainedNote(answer: Answer, move: Played, model: AiModel): Exp
 
 /**
  * The learner's material once the opponent has made its best reply to
- * `move` (Stockfish's for a book move, the guide's best defence for a set-up): its `lead` in points, and its `gain` over the position before the
- * move (a recapture after a trade gains nothing back).
+ * `move` (Stockfish's for a book move, the guide's best defence for a
+ * set-up): its `lead` in points, and its `gain` over the position before
+ * the move (a recapture after a trade gains nothing back).
  */
 function material({ fenBefore, fenAfter, engine }: Played) {
   const before = parsePosition(fenBefore)!;

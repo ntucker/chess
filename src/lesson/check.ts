@@ -391,8 +391,8 @@ const MISTAKE_COST = [
  * one per rating band, a set-up's own best-play score (its payoff counts
  * from it), a marked reply there (the mistake that makes it one), its
  * lines from `pos`, the position's board (`checkLines`), and its name and
- * generated idea, which the board there holds to a note's rules and which
- * need lines, the guide that shows them.
+ * generated idea, which need lines to show in and which the board there
+ * holds to a note's rules.
  */
 function checkScores(
   lesson: Lesson,

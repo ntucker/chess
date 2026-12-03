@@ -765,7 +765,7 @@ describe('checkLesson', () => {
       expect(named('Loose pawn on g5', idea)).toEqual([]);
       const at = `positions["${d4}"].setup`;
       // No guide to show them in.
-      expect(named('Loose pawn on g5', idea, null /* no lines */)).toEqual([
+      expect(named('Loose pawn on g5', idea, null)).toEqual([
         { path: at, message: 'has a name or idea but no lines, so no guide shows them' },
       ]);
       expect(named('After Bxg5 the pawn falls')).toEqual([
@@ -814,10 +814,9 @@ describe('checkLesson', () => {
           },
         });
       };
-      const good = GOOD_LINES;
-      expect(withLines(good)).toEqual([]);
+      expect(withLines(GOOD_LINES)).toEqual([]);
       const at = `positions["${d4}"].setup.lines`;
-      const [g5, d5] = good.moves;
+      const [g5, d5] = GOOD_LINES.moves;
       const bad: SetupNode = {
         games: [100, 50],
         end: 'mate',
@@ -850,9 +849,9 @@ describe('checkLesson', () => {
         `${at}.moves[2].uci`,
       ]);
       // No game may play the best defence.
-      expect(withLines({ ...good, moves: [g5, { ...d5, games: [0, 0] }] })).toEqual([]);
+      expect(withLines({ ...GOOD_LINES, moves: [g5, { ...d5, games: [0, 0] }] })).toEqual([]);
       // Without its best-play score, a reader can't tell the best defence.
-      const unscored = { ...good, moves: [g5, { ...d5, then: { moves: [] } }] };
+      const unscored = { ...GOOD_LINES, moves: [g5, { ...d5, then: { moves: [] } }] };
       expect(withLines(unscored)).toEqual([
         { path: at, message: "needs the best-play score after the set-up's best defence" },
       ]);
