@@ -240,12 +240,16 @@ describe('useLessonScreen', () => {
     const mistake = uciLine(...BC5, 'Bg5', 'Nxe4');
     await act(async () => opened().onJump(mistake.slice(BC5.length)));
     expect(shown().board.game.moves).toEqual(mistake);
+    // The board played through 6.Bg5's answer: its branch opens.
+    expect([...opened().reached]).toEqual([mistake.slice(BC5.length, BC5.length + 1).join(' ')]);
     // Into its lines, the meters stay, read from where the learner enters it.
     expect(opened().meters).toEqual({ ...meters, reach: 1 });
     // On them: a step back, keeping the moves after it.
     await act(async () => opened().onJump([]));
     expect(shown().board.game.moves).toEqual(mistake);
     expect(shown().board.game.ply).toBe(BC5.length);
+    // Stepped back, the board's line no longer plays through it.
+    expect(opened().reached.size).toBe(0);
     opened().onBack();
     expect(mockClose).toHaveBeenCalled();
   });

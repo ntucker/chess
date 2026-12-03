@@ -529,6 +529,7 @@ describe('a set-up with stored lines (plan, piece 6)', () => {
       guide: opportunityGuide(GUIDED, key, BAND)!,
       meters: {},
       here: key,
+      reached: new Set(),
       onJump,
       onPreview: () => {},
       onPreviewEnd: () => {},

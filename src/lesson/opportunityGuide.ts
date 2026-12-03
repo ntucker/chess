@@ -61,6 +61,8 @@ export interface GuideReply {
   readonly cost?: number;
   /** The set-up's best defence: the first line of its full search, the one reply whose stored node keeps that search's `bestPlay`. */
   readonly best: boolean;
+  /** The position after it, where the learner answers. */
+  readonly after: PositionKey;
   /** The learner's move after it, where the line goes on. */
   readonly answer?: GuideMove;
   /** The position after the answer, else after the reply: where `replies` are played. */
@@ -81,6 +83,8 @@ export interface OpportunityGuide {
   /** "Get there": the opponent's move before the entering move, with its share, where it has one. */
   readonly before?: GuideMove & { readonly share?: number };
   readonly entering: GuideMove;
+  /** The position the entering move is played in. */
+  readonly enteringAt: PositionKey;
   /** The opponent's replies at the set-up, most played in the band first. */
   readonly replies: readonly GuideReply[];
   /** The list row's cause and effect: the likeliest mistake at the set-up, where there is one. */
@@ -164,6 +168,7 @@ interface Tree {
   /** The opponent's move before the entering move, and the position it is played in. */
   readonly before?: GuideMove & { readonly at: PositionKey };
   readonly entering: GuideMove;
+  readonly enteringAt: PositionKey;
   readonly replies: Branches;
 }
 
@@ -198,6 +203,7 @@ function buildTree(lesson: Lesson, key: PositionKey): Tree | undefined {
     line,
     before: beforeAt >= 0 ? { ...moveAt(beforeAt), at: steps[beforeAt].key } : undefined,
     entering: moveAt(line.length - 1),
+    enteringAt: steps[line.length - 1].key,
     replies: branchesAt(lines, pos, line.length, [], true),
   };
 }
@@ -246,10 +252,11 @@ function answered(
   path: readonly Uci[],
 ): Omit<Row, 'move'> {
   const [move] = ours?.moves ?? [];
+  const after = positionKey(pos);
   if (!move) {
     // The learner to move: a board that ended in mate ended against the learner, no end of the guide's.
     const end = ours?.end ?? (pos.isCheckmate() ? undefined : boardEnd(pos));
-    return { reply: { ...reply, path, next: positionKey(pos), end, setsUp: false } };
+    return { reply: { ...reply, path, after, next: after, end, setsUp: false } };
   }
   const { san } = playMove(pos, move.uci)!;
   const through = [...path, move.uci];
@@ -258,6 +265,7 @@ function answered(
     reply: {
       ...reply,
       path: through,
+      after,
       answer: { uci: move.uci, san, ply: ply + 1 },
       next: positionKey(pos),
       end: ours?.end ?? boardEnd(pos),
@@ -283,6 +291,7 @@ function inBand(lesson: Lesson, tree: Tree, band: number | undefined): Opportuni
     line: tree.line,
     before: tree.before && withShare(lesson, tree.before, band),
     entering: tree.entering,
+    enteringAt: tree.enteringAt,
     replies,
     cause: likeliest && {
       reply: likeliest,
@@ -337,6 +346,33 @@ function matesAfter(reply: GuideReply): boolean {
   let at = reply;
   while (at.replies.length) at = at.replies[0];
   return at.end === 'mate';
+}
+
+/**
+ * The rows of `guide` the board's `line` (the moves from the start to the
+ * position it shows) has played through: each whose answer (its `next`) the
+ * line reached, by any move order, and each above one. Their branches open,
+ * as the book opens the line the board is in, so playing on reveals the
+ * guide a step at a time. Example: under the Stafford's 5.d3 Bc5, the board
+ * after 6.Bg5 Nxe4 has reached 6.Bg5's row, which opens on 7.Bxd8 and
+ * 7.dxe4; after 6.Bg5 alone, none, so every branch stays folded.
+ */
+export function reachedRows(guide: OpportunityGuide, line: readonly Uci[]): ReadonlySet<string> {
+  const keys = new Set(lineKeys(line));
+  const reached = new Set<string>();
+  const visit = (rows: readonly GuideReply[]): boolean => {
+    let any = false;
+    for (const reply of rows) {
+      // Every row under it is visited, since two branches can reach one position.
+      if (visit(reply.replies) || keys.has(reply.next)) {
+        reached.add(reply.id);
+        any = true;
+      }
+    }
+    return any;
+  };
+  visit(guide.replies);
+  return reached;
 }
 
 /**

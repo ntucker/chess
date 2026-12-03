@@ -13,6 +13,7 @@ import {
   guideRowPreview,
   type OpportunityGuide,
   opportunityGuide,
+  reachedRows,
 } from './opportunityGuide';
 
 const SHIPPED = readShippedLesson('stafford');
@@ -155,6 +156,33 @@ describe('opportunityGuide', () => {
     // In its lines, it reads as reached.
     const inside = guideSetup(STAFFORD, BAND_1400, uciLine(...BC5, 'Bg5', 'Nxe4'), guide);
     expect(inside).toMatchObject({ key: guide.key, reach: 1, trapped: fromStart!.trapped });
+  });
+});
+
+describe('reachedRows', () => {
+  const guide = guideOf(SHIPPED, BC5, BAND_1400);
+  const ids = (...sans: string[]) => [...reachedRows(guide, uciLine(...BC5, ...sans))];
+
+  it("opens a row's branch once the board plays its answer, and the rows above it", () => {
+    expect(ids()).toEqual([]);
+    expect(ids('Bg5')).toEqual([]);
+    const bg5 = reply(guide, 'Bg5');
+    expect(ids('Bg5', 'Nxe4')).toEqual([bg5.id]);
+    const bxd8 = bg5.replies.find(({ move }) => move.san === 'Bxd8')!;
+    expect(ids('Bg5', 'Nxe4', 'Bxd8', bxd8.answer!.san)).toEqual([bxd8.id, bg5.id]);
+  });
+
+  it('follows the board by position, so another move order opens the same rows', () => {
+    // The guide plays 6.Be2 Ng4 7.O-O h5; the book, 6.Be2 h5 7.O-O Ng4.
+    const be2 = reply(guide, 'Be2');
+    const castles = be2.replies.find(({ move }) => move.san === 'O-O')!;
+    expect(castles.answer?.san).toBe('h5');
+    expect(ids('Be2', 'h5', 'O-O', 'Ng4')).toEqual([castles.id, be2.id]);
+  });
+
+  it('marks where the learner answers a reply: the position after it', () => {
+    expect(reply(guide, 'Bg5').after).toBe(keyAfter(...BC5, 'Bg5'));
+    expect(guide.enteringAt).toBe(keyAfter(...BC5.slice(0, -1)));
   });
 });
 

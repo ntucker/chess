@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Badge, Pressable, Surface, Text, useTheme } from '@reactive/silk-native';
-import type { ComponentProps } from 'react';
+import { type ComponentProps, useEffect, useEffectEvent } from 'react';
 import { Text as RNText, StyleSheet, View } from 'react-native';
 
 import { percent } from '@/analysis/quality';
@@ -40,8 +40,13 @@ interface Props {
   readonly opponent: Color;
   /** The opportunity's meters, as its row in the list reads them. */
   readonly meters: MeterValues;
-  /** The position the board shows: the row that reaches it is marked. */
+  /**
+   * The position the board shows: the row being played there is marked,
+   * from the opponent's move on, "Get there" from the entering move's position.
+   */
   readonly here: PositionKey;
+  /** The rows the board's line has played through (`reachedRows`), whose branches open. */
+  readonly reached: ReadonlySet<string>;
   /** The learner picks a row: the game goes to that branch, `path` the moves from the set-up. */
   readonly onJump: (path: readonly Uci[]) => void;
   /** The guide row the board previews, if any. */
@@ -61,20 +66,22 @@ interface Props {
 /**
  * An opened opportunity, in the list's place (docs/plans/opportunity-guide.md):
  * a back button, its name (the entering move, until set-ups have names) and
- * meters, then its tree, open: "Get there", the route to the set-up, then
- * each of the opponent's replies walked to its end, every opponent move with
- * its share in the band and none of the learner's. A mistake is red with a
- * "?", its cost beside it (or # where it is mated), the learner's answer
- * green; a shield marks the best defence. Each branch folds (›). Pressing a
- * row takes the game to it, as the scoresheet does, and keeps the row in
- * view; hovering, holding or focusing one previews its last three moves on
- * the board (`guideRowPreview`).
+ * meters, then its tree: "Get there", the route to the set-up, then each of
+ * the opponent's replies walked to its end, every opponent move with its
+ * share in the band and none of the learner's. A mistake is red with a "?",
+ * its cost beside it (or # where it is mated), the learner's answer green; a
+ * shield marks the best defence. Each branch folds (›), and opens as the
+ * board plays through it, as the book's lines do, so playing move by move
+ * reveals it a step at a time. Pressing a row takes the game to it, as the
+ * scoresheet does; the row being played keeps in view. Hovering, holding or
+ * focusing one previews its last three moves on the board (`guideRowPreview`).
  */
 export function OpportunityGuide({
   guide,
   opponent,
   meters,
   here,
+  reached,
   onJump,
   previewed,
   onPreview,
@@ -88,7 +95,7 @@ export function OpportunityGuide({
     previews: (reply) =>
       previewed !== undefined && sameOpportunity(previewed, guideRowPreview(guide, reply)),
   };
-  const folding = guideFolding(here, onJump, previewing, density);
+  const folding = guideFolding(here, reached, onJump, previewing, density);
   // Escape, and Android's Back, close it as they would a dialog.
   useCloseKeys(onBack);
   const rows = (
@@ -159,9 +166,10 @@ export function GuideTitle({
   );
 }
 
-/** How the guide's tree folds (`FoldBranch`): every branch open at first. */
+/** How the guide's tree folds (`FoldBranch`): each branch the board has played through open. */
 function guideFolding(
   here: PositionKey,
+  reached: ReadonlySet<string>,
   onJump: (path: readonly Uci[]) => void,
   previewing: Previewing,
   density: Density,
@@ -169,7 +177,7 @@ function guideFolding(
   return {
     children: (reply) => reply.replies,
     key: (reply) => reply.id,
-    startsOpen: () => true,
+    startsOpen: (reply) => reached.has(reply.id),
     toggleLabel: (reply) => `Lines after ${reply.move.san}`,
     lineHeight: () => 2 * ROW_PAD + lineHeightOf('bodySm'),
     row: (reply) => (
@@ -195,7 +203,7 @@ function Section({ label }: { readonly label: string }) {
 
 /** "Get there": the opponent's move before the entering move, with its share, then the entering move. */
 function RouteRow({
-  guide: { before, entering, key },
+  guide: { before, entering, enteringAt, key },
   here,
   onJump,
   previewing,
@@ -213,7 +221,7 @@ function RouteRow({
         theirs={before}
         ours={entering}
         share={before?.share}
-        here={here === key}
+        here={here === enteringAt || here === key}
         label={['Get there', before && movePhrase(before), movePhrase(entering)]}
         onPress={() => onJump([])}
         previewing={previewing}
@@ -254,7 +262,7 @@ function ReplyRow({
       best={best}
       cost={end === 'mate' ? undefined : cost}
       mates={end === 'mate'}
-      here={here === reply.next}
+      here={here === reply.after || here === reply.next}
       compact={compact}
       label={[
         movePhrase(move),
@@ -318,8 +326,13 @@ function GuideRow({
 }) {
   const { color } = useTheme().theme.semantic;
   const { accent, danger, neutral } = color.tones;
-  // A pressed row stays in view as the page shrinks around it, when the board's jump brings a card.
+  // A pressed row stays in view as the page shrinks around it, when the board's jump brings a card;
+  // the row being played, as the board moves on into it.
   const [row, keepInView] = useKeepInView();
+  const keepHere = useEffectEvent(keepInView);
+  useEffect(() => {
+    if (here) keepHere();
+  }, [here]);
   const markColor = {
     secondary: color.textSecondary,
     accent: accent.text,

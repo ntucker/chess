@@ -36,6 +36,7 @@ import {
   guideSetup,
   type OpportunityGuide,
   opportunityGuide,
+  reachedRows,
 } from '@/lesson/opportunityGuide';
 import {
   bandPlayers,
@@ -504,6 +505,7 @@ export function useLessonScreen({
               guide,
               meters: setupMeters(guideSetup(picked, band, shownLine, guide)),
               here: view.key,
+              reached: reachedRows(guide, shownLine),
               onJump: (path) => jumpTo(store, guide, path),
               previewed: previewedGuideRow(guidance.preview),
               onPreview: pointOpportunity,
