@@ -98,7 +98,7 @@ export interface WatchOptions {
   /**
    * How many moves its search ranks, instead of the connected engine's
    * budget: a separate search of the same position too, as with the set-up
-   * finder's, which ranks more of the side it plays for (`Limits.boardMoves`).
+   * finder's, which ranks more of the side it plays for (`Limits.boardMoves`, `Limits.ourMoves`).
    */
   readonly ranks?: number;
 }

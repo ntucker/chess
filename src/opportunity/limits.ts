@@ -42,10 +42,11 @@ export interface Limits {
   readonly gambitFloor: number;
   /**
    * Set-ups: how many of Stockfish's top moves are the punishing side's
-   * candidates. Its positions are searched for that many (`Answers.analysis`).
+   * candidates past the board. Its positions are searched for that many
+   * (`Answers.analysis`).
    */
   readonly ourMoves: number;
-  /** Set-ups: `ourMoves` at the board, where the punishing side moves: every route's first move. */
+  /** Set-ups: the same at the board, where the punishing side moves: every route's first move. */
   readonly boardMoves: number;
   /**
    * Set-ups: how many of Patricia's top moves at the board, where the
@@ -130,4 +131,9 @@ export const LIVE_SETUP_SKETCHES = 100;
  * set-up, against 16 with the top 3. To be set again, with the budget, after
  * timing it on a phone (piece M).
  */
-export const LIVE_SETUP_LIMITS: Partial<Limits> = { maxPlies: 6, boardMoves: 5, patriciaMoves: 5 };
+export const LIVE_SETUP_LIMITS: Partial<Limits> = {
+  maxPlies: 6,
+  boardMoves: 5,
+  ourMoves: 3,
+  patriciaMoves: 5,
+};

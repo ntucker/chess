@@ -37,7 +37,7 @@ export type AnalysisEngine = EvaluationEngine | 'patricia';
  * A search `getAnalysis` runs: an engine's own, or one that ranks `ranks`
  * moves (`WatchOptions.ranks`), kept in a `PositionAnalysis` of its own: the
  * set-up finder's, which ranks more of its side's moves than the app's
- * search (`Limits.boardMoves`), and Patricia's for it.
+ * search (`Limits.boardMoves`, `Limits.ourMoves`), and Patricia's for it.
  */
 export type AnalysisSearch = AnalysisEngine | RankedSearch;
 
