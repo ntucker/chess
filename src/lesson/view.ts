@@ -103,9 +103,7 @@ export function lessonView({ lesson, line, ply, opponent }: LessonViewInput): Le
   const keys = lineKeys(line);
   const key = keys[ply];
   const guideMoves = line.map((uci, n) => guideMove(lesson, keys[n], uci));
-  const places = keys
-    .slice(0, ply + 1)
-    .map((at, n) => linePlace(lesson, at, n ? guideMoves[n - 1] : undefined));
+  const places = keys.slice(0, ply + 1).map((at) => linePlace(lesson, at));
   const lineEnd = places.lastIndexOf('end');
   return {
     key,

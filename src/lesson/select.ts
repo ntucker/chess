@@ -22,13 +22,14 @@ import {
   type Variation,
   type VariationId,
 } from './lesson';
+import { guideKnows, impliedEnds } from './impliedEnds';
 import { bandShare } from './share';
 
 /**
  * The guide's entry at `key` when it has moves there (the position is inside
  * the guide), else undefined. Shipped files keep no entry for a line's last
- * position, so where a line ends comes from the move that led there
- * (`linePlace`), not from this.
+ * position, so where a line ends comes from the guide's moves that lead
+ * there (`linePlace`), not from this.
  */
 export function entryWithMoves(lesson: Lesson, key: PositionKey): LessonPosition | undefined {
   const entry = lesson.positions[key] as LessonPosition | undefined;
@@ -46,10 +47,9 @@ export interface Candidate {
   /** The position the move leads to. */
   readonly next: PositionKey;
   /**
-   * The variation the move leads into (`lineVariationId`): `next`'s. Where
-   * `next` has no entry, a guide move (which ends its line there) keeps the
-   * variation it is played in, and a move of Stockfish's (which leaves the
-   * guide) has none.
+   * The variation a guide move leads into: `next`'s, or where `next` has no
+   * entry (the move ends its line), the variation it is played in. A row of
+   * Stockfish's has none here: `rowVariation` looks it up.
    */
   readonly variation?: VariationId;
   /**
@@ -111,7 +111,7 @@ export function candidates(
     const row = candidateRow(pos, move);
     // checkLesson proves every guide move legal, so this is a broken file.
     if (!row) throw new Error(`Guide move ${move.uci} is illegal in ${key}`);
-    return { ...row, variation: lineVariationId(lesson, [key, row.next]), share: share(move) };
+    return { ...row, variation: guideMoveVariation(lesson, entry, row.next), share: share(move) };
   });
   // Shares at one position share a denominator, so this is by count. Array.sort is stable, so
   // equal counts keep the file's order.
@@ -121,10 +121,11 @@ export function candidates(
 
 /**
  * Stockfish's top moves at `key` as rows of their own, best first, listed
- * where the guide has no candidates. A move that leads back into the guide
- * names its variation, as a guide move does. Each row says how its move
- * changes the position (the first line's evaluation) for the learner, on
- * either side's turn (`moveChange`), so the best move reads "0.0". Example:
+ * where the guide has no candidates. Which variation a row leads into is
+ * looked up only for the rows a list shows (`rowVariation`). Each row says
+ * how its move changes the position (the first line's evaluation) for the
+ * learner, on either side's turn (`moveChange`), so the best move reads
+ * "0.0". Example:
  * beyond the guide after 1.e4 c6 2.Qh5, Stockfish's g8f6 is the row Nf6, and
  * for a Black learner a move a pawn worse than the best reads "\u22121.0".
  */
@@ -138,10 +139,18 @@ export function engineCandidates(
   return top.flatMap(({ uci, evaluation }) => {
     const row = uci && candidateRow(pos, { uci });
     if (!row) return [];
-    const variation = lineVariationId(lesson, [row.next]);
-    return [{ ...row, variation, engine: moveChange(top[0].evaluation, evaluation, lesson.side) }];
+    return [{ ...row, engine: moveChange(top[0].evaluation, evaluation, lesson.side) }];
   });
 }
+
+/**
+ * The variation a guide move played at `entry` leads into, at `next`: `next`'s,
+ * or where the file keeps no entry for `next` (the move ends its line), the
+ * variation it is played in. Exact without `impliedEnds`, which a guide move
+ * never needs: the end's variations always hold `entry`'s.
+ */
+export const guideMoveVariation = (lesson: Lesson, entry: LessonPosition, next: PositionKey) =>
+  lesson.positions[next]?.variation ?? entry.variation;
 
 /** `move` played at `pos`: the row's move, squares and where it leads, or undefined if illegal. */
 function candidateRow(
@@ -265,18 +274,72 @@ export function pathNames(path: readonly Variation[]): string[] {
 }
 
 /**
- * The variation a line is in at its last position: that position's, or past
- * the guide's entries, that of the last guide position it passed. A line's
- * last guide move often lands on no entry (shipped files keep none for a
- * line's end), so it stays in the variation it was played in.
+ * The variation a line is in at its last position: that of the last position
+ * it passed that the guide knows (`guideKnows`). An entry has its own. A
+ * line end the file keeps no entry for (`impliedEnds`) has the variations
+ * its guide moves are played in: the line keeps the one it was already in
+ * where that is one of them or inside one, so a line's last guide move stays
+ * in its variation, and a line from elsewhere takes the deepest of them. Example: the Slav's 1.d4
+ * d5 2.c4 c6 3.Nc3 Nf6 4.e3 e6 ends lines of the Slav and the Semi-Slav; a
+ * line in neither reads the Semi-Slav.
  */
 export function lineVariationId(
   lesson: Lesson,
   keys: readonly PositionKey[],
 ): VariationId | undefined {
-  const last = keys.findLast((key) => lesson.positions[key]);
-  return last && lesson.positions[last].variation;
+  let variation: VariationId | undefined;
+  for (const key of keys) {
+    if (guideKnows(lesson, key)) variation = knownVariation(lesson, key, variation);
+  }
+  return variation;
 }
+
+/**
+ * The variation a list row's move leads into, from a line in `within`: a
+ * guide row's `variation`, or for a row of Stockfish's, the one
+ * `lineVariationId` gives where the guide knows where it leads; undefined
+ * where it leaves the guide. Looked up only for the rows a list shows: a
+ * Stockfish move off the guide's entries needs every line end
+ * (`impliedEnds`), which a lesson works out in slices once it opens.
+ */
+export function rowVariation(
+  lesson: Lesson,
+  within: VariationId | undefined,
+  row: Candidate,
+): VariationId | undefined {
+  if (!row.engine) return row.variation;
+  return guideKnows(lesson, row.next) ? knownVariation(lesson, row.next, within) : undefined;
+}
+
+/**
+ * The variation of `key`, which the guide knows, on a line in `within`: its
+ * entry's, or at a line end the file keeps no entry for, `within` where it
+ * is one of the variations the end's guide moves are played in or a
+ * variation inside one, else the deepest of those.
+ */
+function knownVariation(
+  lesson: Lesson,
+  key: PositionKey,
+  within: VariationId | undefined,
+): VariationId {
+  const entry = lesson.positions[key];
+  if (entry) return entry.variation;
+  const reached = impliedEnds(lesson).get(key)!;
+  const kept =
+    within !== undefined && variationPath(lesson, within).some(({ id }) => reached.includes(id));
+  return kept ? within : deepest(lesson, reached);
+}
+
+/**
+ * Of `ids`, the one deepest in the variation tree; of two as deep, the one
+ * `variations` lists first.
+ */
+const deepest = (lesson: Lesson, ids: readonly VariationId[]): VariationId =>
+  Object.keys(lesson.variations)
+    .filter((id) => ids.includes(id))
+    .reduce((best, id) =>
+      variationPath(lesson, id).length > variationPath(lesson, best).length ? id : best,
+    );
 
 /** `lineVariationId` as a `variationPath`, the opening itself first. */
 export function lineVariation(lesson: Lesson, keys: readonly PositionKey[]): VariationOf[] {

@@ -11,6 +11,7 @@ import { parseUci } from 'chessops/util';
 import { positionKey, readPositionKey } from '@/game/replay';
 
 import type { Lesson, LessonMove, LessonPosition, PositionKey } from './lesson';
+import { guideKnows } from './impliedEnds';
 import { entryWithMoves } from './select';
 import { moveGames, moveShare, positionGames } from './share';
 
@@ -79,22 +80,22 @@ export const needsBookMove = (moves: readonly LessonMove[]) =>
  * Where a position stands on a guide line. `inside`: the line goes on from it
  * (`lineGoesOn`). `end`: a line stops there. `beyond`: the guide doesn't
  * know it. Past `inside`, the opponent engine plays and Stockfish's top
- * moves are listed. The shipped files keep no entry for a line's last
- * position, so `end` comes mostly from the guide move that led there.
+ * moves are listed.
  */
 export type LinePlace = 'inside' | 'end' | 'beyond';
 
 /**
- * The `LinePlace` of the position `arrivedBy` leads to. Where the line stops,
- * it is `end` when a guide move led there or the file keeps an entry for it.
+ * Where the position `key` stands on a guide line, however the board got
+ * there: at a line's end where the file keeps an entry for it (notes, or only
+ * marked mistakes) and the line stops, or where a guide move leads and the
+ * file keeps no entry (`impliedEnds`), which is how the shipped files end
+ * every line. Example: the Slav's 1.d4 d5 2.c4 c6 3.cxd5 cxd5 4.Nf3 Nf6
+ * 5.Nc3 g6 ends a line, though the guide plays 5...Nc6 or 5...Bf5 there: its
+ * line gets there in another order.
  */
-export function linePlace(
-  lesson: Lesson,
-  key: PositionKey,
-  arrivedBy: LessonMove | undefined,
-): LinePlace {
+export function linePlace(lesson: Lesson, key: PositionKey): LinePlace {
   if (lineGoesOn(lesson, key)) return 'inside';
-  return arrivedBy || key in lesson.positions ? 'end' : 'beyond';
+  return guideKnows(lesson, key) ? 'end' : 'beyond';
 }
 
 /**
