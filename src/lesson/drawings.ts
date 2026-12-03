@@ -20,32 +20,39 @@ import type { BoardIdea } from './mistakes';
 import { relativeRank, spaceSquares } from './pawns';
 import { planBoards } from './plan';
 import { type Candidate, mainCandidate } from './select';
-import { type LandedTrap, previewedSetup, type SetupPreview, slidCandidate } from './view';
+import {
+  type GuideRowPreview,
+  type LandedTrap,
+  type OpportunityPreview,
+  previewedOpportunity,
+  type SetupPreview,
+  slidCandidate,
+} from './view';
 
 /**
  * The board's drawings for `guidance` while the board shows `shown`, for a
  * learner playing `learner`: the candidates and ideas guidance draws (ideas
  * only on the position they are about), a glow where a sliding preview's
- * piece lands (the board draws its slide), a previewed set-up's mistake and
- * punishment, Stockfish's best move, the reply that punishes the learner's
- * mistake, and a trap fallen into (none over a set-up's preview).
+ * piece lands (the board draws its slide), a previewed opportunity row's
+ * moves, Stockfish's best move, the reply that punishes the learner's
+ * mistake, and a trap fallen into (none over an opportunity row's preview).
  */
 export function lessonDrawings(guidance: Guidance, shown: PositionKey, learner: Color): Drawing[] {
   const { main, opportunities, preview } = guidance;
   const ideas = guidance.drawn.filter(({ at }) => at === shown).map(({ idea }) => idea);
   const slid = slidCandidate(preview);
-  const setup = previewedSetup(preview);
+  const opportunity = previewedOpportunity(preview);
   return [
     ...(slid
       ? [glow(slid.to, candidateTone(slid, slid === main, opportunities.has(slid.move.uci)))]
       : []),
-    ...(setup ? setupDrawings(setup) : []),
+    ...(opportunity ? opportunityDrawings(opportunity) : []),
     ...candidateDrawings(guidance.drawnCandidates, opportunities, main),
     ...ideasDrawings(ideas, shown, learner),
     ...bestDrawings(guidance.best),
     ...refutationArrow(guidance.refutation),
-    // A set-up's preview draws only its own mistake and punishment, even at the trap's landing.
-    ...(guidance.trap && !setup ? landedTrapDrawings(guidance.trap, shown) : []),
+    // An opportunity row's preview draws only its own moves, even at the trap's landing.
+    ...(guidance.trap && !opportunity ? landedTrapDrawings(guidance.trap, shown) : []),
   ];
 }
 
@@ -58,6 +65,10 @@ function ideasDrawings(ideas: readonly BoardIdea[], shown: PositionKey, learner:
   const position = parsePositionKey(shown)!;
   return ideas.flatMap((idea) => ideaDrawings(idea, position, learner));
 }
+
+/** A previewed opportunity row's moves on its position: a list row's set-up, or a guide row's line. */
+const opportunityDrawings = (row: OpportunityPreview): Drawing[] =>
+  row.kind === 'setup' ? setupDrawings(row) : guideRowDrawings(row);
 
 /**
  * A previewed set-up on its position, numbered as a trap's moves are: the
@@ -72,6 +83,26 @@ function setupDrawings({ at, mistake, reply, mates }: SetupPreview): Drawing[] {
     moveArrow(mistake, 'danger', 1),
     ...(reply ? [moveArrow(reply, 'main', 2)] : []),
     ...(mated ? rings([mated], 'target') : []),
+  ];
+}
+
+/**
+ * A previewed guide row's last moves on the position before them, at once,
+ * numbered 1 to 3 even where one is missing: 1 the learner's move that led
+ * there, dashed in the plan tone, since the board doesn't show it played
+ * yet; 2 the opponent's reply, in the danger tone where it is a mistake, its
+ * square ringed, else as an alternative; 3 the learner's answer, in the main
+ * tone. Example: the
+ * Stafford's 6.Bg5? Nxe4! under 5.d3 Bc5 draws 1 Bc5 dashed, 2 Bg5 and a
+ * ring on g5, 3 Nxe4.
+ */
+function guideRowDrawings({ led, reply, mistake, answer }: GuideRowPreview): Drawing[] {
+  const theirs = reply ? moveArrow(reply, mistake ? 'danger' : 'other', 2) : undefined;
+  return [
+    ...(led ? [{ ...moveArrow(led, 'plan', 1), dashed: true }] : []),
+    ...(theirs ? [theirs] : []),
+    ...(answer ? [moveArrow(answer, 'main', 3)] : []),
+    ...(theirs && mistake ? rings([theirs.to], 'danger') : []),
   ];
 }
 

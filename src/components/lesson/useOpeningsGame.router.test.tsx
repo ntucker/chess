@@ -142,9 +142,12 @@ describe('useOpeningsGame on the router', () => {
     expect(latest.back).toBeUndefined();
     await run(() => router.push(opportunityHref('caro-kann', opened, 'cue')));
     expect([latest.id, moves(), shown.params.opportunity]).toEqual(['caro-kann', opened, 'cue']);
-    // A move past its line drops the line, not the opportunity: Back still returns.
+    // A move past its line keeps the opportunity, the address naming the game: Back still returns.
     await play('c8f5');
-    expect([shown.params.moves, shown.params.opportunity]).toEqual([undefined, 'cue']);
+    expect([shown.params.moves, shown.params.opportunity]).toEqual([
+      [...opened, 'c8f5'].join(' '),
+      'cue',
+    ]);
     await run(() => latest.back!.onPress());
     expect([moves(), latest.back]).toEqual([left, undefined]);
     // Closing it from the guide goes the same way.
@@ -169,11 +172,51 @@ describe('useOpeningsGame on the router', () => {
     expect([latest.id, moves()]).toEqual(['caro-kann', left]);
   });
 
+  it("names an opportunity's game in its address as it moves, so a reload shows that game", async () => {
+    const played = {
+      moves: uciLine('e4', 'c6', 'd4', 'd5', 'e5'),
+      players: { white: 'Lance5500', black: 'TryingHard87' },
+    };
+    const opened = opportunityHref('caro-kann', played.moves, 'cue', 3, played);
+    await open(lessonHref('caro-kann'));
+    await run(() => router.push(opened));
+    const reloaded = async () => {
+      const params = Object.entries(shown.params).filter(
+        (param): param is [string, string] => param[0] !== 'id' && typeof param[1] === 'string',
+      );
+      await open(`${shown.path}?${new URLSearchParams(params)}`);
+      return latest.store[0];
+    };
+    // A step: the move shown, the game played elsewhere still its own.
+    await run(() => latest.store[1]({ type: 'goto', ply: 4 }));
+    expect(shown.params).toMatchObject(
+      opportunityHref('caro-kann', played.moves, 'cue', 4, played).params,
+    );
+    expect([latest.played?.players, await reloaded()]).toMatchObject([
+      played.players,
+      { moves: played.moves, ply: 4 },
+    ]);
+    // Another line, as a guide's row starts: its moves, played nowhere else.
+    const row = uciLine('e4', 'c6', 'd4', 'd5', 'exd5', 'cxd5');
+    await run(() => latest.store[1]({ type: 'newGame', moves: row }));
+    expect(shown.params).toEqual({
+      id: 'caro-kann',
+      ...opportunityHref('caro-kann', row, 'cue').params,
+    });
+    expect([await reloaded(), latest.played]).toMatchObject([
+      { moves: row, ply: row.length },
+      undefined,
+    ]);
+  });
+
   it('closes an opportunity opened with nothing under it, as after a reload, in place, offering no header back', async () => {
     await open(`${lessonHref('caro-kann')}?moves=${uciLine('e4', 'c6').join('+')}&opportunity=cue`);
     expect([moves(), latest.back]).toEqual([uciLine('e4', 'c6'), undefined]);
     await run(() => latest.close());
     expect([moves(), shown.params.opportunity]).toEqual([uciLine('e4', 'c6'), undefined]);
+    // It stays closed as the game moves on.
+    await play('d2d4');
+    expect([moves(), shown.params.opportunity]).toEqual([uciLine('e4', 'c6', 'd4'), undefined]);
   });
 
   it('starts the other side at `/`, not the lesson the page opened at', async () => {
