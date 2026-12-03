@@ -164,11 +164,18 @@ export const playOnHref = (moves: readonly Uci[], side: Color, lesson?: LessonId
  * An opportunity opened from the list (`opportunity`, its row's position
  * key): lesson `lesson`'s page, its line `moves` played and shown at `ply`
  * (their last unless given), as a history entry of its own, so Back returns
- * to the game before it.
+ * to the game before it. A game played elsewhere keeps its players, page
+ * and result (`origin`), as `positionHref` does.
  */
 export const opportunityHref = (
   lesson: LessonId,
   moves: readonly Uci[],
   opportunity: PositionKey,
   ply?: number,
-) => lessonPlayedHref(lesson, moves, { opportunity, ...plyParam(moves, ply) });
+  origin?: GameOrigin,
+) =>
+  lessonPlayedHref(lesson, moves, {
+    opportunity,
+    ...plyParam(moves, ply),
+    ...originParams(origin),
+  });

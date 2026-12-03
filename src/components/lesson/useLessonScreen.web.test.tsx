@@ -8,7 +8,13 @@ import { keyAfter, readShippedLesson, uciLine } from '@/lesson/lesson.fixture';
 import { BC5, START } from '@/lesson/opportunityGuide.fixture';
 import { FIXTURE_INDEX, FIXTURE_LESSONS } from '@/lesson/openings.fixture';
 import { LessonIndexContext } from '@/resources/lesson';
-import { opportunityHref, type PlayedGame, positionHref, reviewHref } from '@/review/address';
+import {
+  opportunityHref,
+  type PlayedGame,
+  positionHref,
+  readOrigin,
+  reviewHref,
+} from '@/review/address';
 import { DEFAULT_SETTINGS } from '@/settings/settings';
 
 import { type LessonScreenModel, useLessonScreen } from './useLessonScreen';
@@ -289,6 +295,14 @@ describe('useLessonScreen', () => {
     expect(review.button.resigns).toBeUndefined();
     expect(share.href).toEqual(positionHref(played.moves, 3, 'black', 'caro-kann', played));
     expect(link).toEqual({ url: 'https://lichess.org/q7ZvsdUF', site: 'lichess' });
+    // A guide opened over it keeps the game's players, page and result.
+    shown().opportunities!.onGuide('setup');
+    const { params } = mockPush.mock.lastCall![0] as ReturnType<typeof opportunityHref>;
+    expect(readOrigin(params)).toEqual({
+      players: played.players,
+      from: played.from,
+      result: played.result,
+    });
   });
   it("calls an imported game's unnamed rival the opponent, not the guide", async () => {
     const played = { moves: uciLine('e4', 'c6', 'd4'), result: '1-0' } as const;
