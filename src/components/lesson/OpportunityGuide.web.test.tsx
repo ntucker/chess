@@ -9,6 +9,7 @@ import { keyAfter, readShippedLesson, uciLine } from '@/lesson/lesson.fixture';
 import { guidePlace, guideRowPreview, opportunityGuide } from '@/lesson/opportunityGuide';
 import { lineKeys } from '@/lesson/select';
 import { BC5 } from '@/lesson/opportunityGuide.fixture';
+import type { Mark } from '@/progress/progress';
 import { SettingsProvider } from '@/settings/SettingsProvider';
 import { themes } from '@/theme/theme';
 
@@ -40,6 +41,7 @@ const GET_THERE = guideRowPreview(GUIDE);
 /** Where the board is in the guide after `sans` from the start. */
 const placeAfter = (...sans: string[]) => guidePlace(GUIDE, lineKeys(uciLine(...sans)));
 const AT_SETUP = placeAfter(...BC5);
+const NO_MARKS = new Map<string, Mark>();
 
 /**
  * Mounts the guide in the page, where React Native Web listens for presses
@@ -61,6 +63,7 @@ function mount() {
                 opponent="white"
                 meters={{}}
                 place={AT_SETUP}
+                marks={NO_MARKS}
                 onJump={() => {}}
                 onPreview={() => {}}
                 onPreviewEnd={() => {}}
@@ -233,5 +236,33 @@ describe('OpportunityGuide, played move by move', () => {
     render({ place: placeAfter(...BC5.slice(0, -1)) }, (host) =>
       expect(marked(host)).toEqual(['Get there']),
     );
+  });
+});
+
+describe('OpportunityGuide, in Practice (plan, piece 9)', () => {
+  const branches = GUIDE.replies.filter(({ move }) => move.san !== 'Nc3');
+  const h3 = GUIDE.replies.find(({ move }) => move.san === 'h3')!;
+  const marks = new Map<string, Mark>([[h3.id, 'passed']]);
+
+  it("lists the branches to pass with their marks, and none of the learner's answers", () => {
+    render({ practice: branches, marks }, (host) => {
+      const labels = [...host.querySelectorAll('[aria-label]')].map((row) =>
+        row.getAttribute('aria-label'),
+      );
+      expect(labels).toContainEqual(
+        expect.stringMatching(/^6\.h3, \d+% of games, passed in Practice$/),
+      );
+      expect(labels).toContainEqual(expect.stringMatching(/^6\.Bg5, \d+% of games$/));
+      const text = host.textContent ?? '';
+      expect(text).not.toMatch(/Nxe4|Bxf2|Get there|Nc3/);
+      // Nothing to press: a row would play the learner's answer for them.
+      expect(rowIn(host, '6.Bg5')).toBeUndefined();
+    });
+  });
+
+  it("marks the tree's rows outside Practice too", () => {
+    render({ marks }, (host) => {
+      expect(rowIn(host, '6.h3').getAttribute('aria-label')).toMatch(/passed in Practice/);
+    });
   });
 });

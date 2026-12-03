@@ -583,6 +583,7 @@ describe('a set-up with stored lines (plan, piece 6)', () => {
       guide: opportunityGuide(GUIDED, key, BAND)!,
       meters: {},
       place: guidePlace(opportunityGuide(GUIDED, key, BAND)!, [key]),
+      marks: new Map(),
       onJump,
       onPreview: () => {},
       onPreviewEnd: () => {},

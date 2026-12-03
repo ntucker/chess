@@ -14,7 +14,13 @@ import type { BoardColumn } from '@/components/Stage';
 import { gameLink, type GameLinkTarget } from '@/game/origin';
 import { type Color, colorName, opposite, playMove, readPositionKey } from '@/game/replay';
 import type { GameStore } from '@/game/useGame';
-import { listsOpportunities, listsTopMoves, shownRows } from '@/lesson/guidance';
+import {
+  listsOpportunities,
+  listsTopMoves,
+  opportunitiesShown,
+  shownRows,
+} from '@/lesson/guidance';
+import { countedBranches, guideWalk } from '@/lesson/guideWalk';
 import {
   type Lesson,
   type PositionKey,
@@ -22,15 +28,23 @@ import {
   type Uci,
   type VariationId,
 } from '@/lesson/lesson';
+import { guideMarks } from '@/lesson/marks';
 import {
   lessonsAfter,
   lessonsFrom,
   openingsLesson,
+  pickingMoves,
   sameLine,
   startsWith,
   withOpenings,
 } from '@/lesson/openings';
-import { cueGuide, guidePlace, rowLine, type OpportunityGuide } from '@/lesson/opportunityGuide';
+import {
+  cueGuide,
+  guidePlace,
+  opportunityGuide,
+  rowLine,
+  type OpportunityGuide,
+} from '@/lesson/opportunityGuide';
 import {
   bandPlayers,
   type Candidate,
@@ -50,6 +64,7 @@ import { estimatedSetup, type SavedSetup, withSavedSetups } from '@/opportunity/
 import { useSetupFinder } from '@/opportunity/useFinder';
 import type { ReplySource } from '@/opportunity/walk';
 import { describeOpponent, isMaia, type Opponent } from '@/opponent/opponent';
+import type { Mark } from '@/progress/progress';
 import { getAccounts } from '@/resources/accounts';
 import { getLesson, LessonIndexContext, type LessonId } from '@/resources/lesson';
 import { getSavedSetups, saveSetup, unsaveSetup } from '@/resources/savedSetups';
@@ -198,9 +213,16 @@ export function useLessonScreen({
     () => (withSaved ? withOpenings(withSaved, index) : openingsLesson(index, side)),
     [withSaved, index, side],
   );
+  const { auto, opponent } = useSettings();
+  // The opponent's band in the file's own counts, which `withOpenings` drops where the openings are picked.
+  const band = picked && opponentBand(picked, opponent);
+  // Where the lesson guides the opened set-up, what a Practice run plays while it is open
+  // (`guideWalk`); a saved or found set-up's guide has none, and Practice hides it.
+  const lessonGuide =
+    picked && opened !== undefined ? opportunityGuide(picked, opened, band) : undefined;
+  const walk = picked && lessonGuide && guideWalk(picked, lessonGuide);
   const {
     game,
-    opponent,
     picking,
     shownLine,
     view,
@@ -227,17 +249,18 @@ export function useLessonScreen({
     pending,
     // `played` holds only while the board has all of an imported game: nobody plays on from its end.
     playedThrough: !!played,
+    walk,
   });
   const { mode } = modeState;
-  const { auto } = useSettings();
+  // Not `game`, which changes every move, so the header's restart changes only with `runsGuide`.
+  const { newGame } = game;
   const learner = lesson.side;
   const rival = opposite(learner);
   const described = describeOpponent(opponent);
   const focused = useIsFocused();
   const listing = !!picked && listsOpportunities(mode);
+  const shown = opportunitiesShown(mode, !!walk);
   const finder = useLessonFinder(id, picked, opponent, shownLine, listing && focused);
-  // The opponent's band in the file's own counts, which `withOpenings` drops where the openings are picked.
-  const band = picked && opponentBand(picked, opponent);
   const savedSetups: SavedProps = {
     setups: saved,
     onUnsave: (key) => {
@@ -255,6 +278,12 @@ export function useLessonScreen({
     finder,
     active: listing && focused,
   });
+  // A Practice run inside an open guide starts once its opening is picked (`pickingMoves`):
+  // nobody replies before that, and the start position picks no lesson, so the guide would close.
+  const runsGuide =
+    mode === 'practice' && walk && lessonGuide
+      ? lessonGuide.line.slice(0, pickingMoves(index, learner, lessonGuide.line))
+      : undefined;
   // Where the board is in it: which rows open, and what each candidate does in its trap.
   const place = openedSetup && guidePlace(openedSetup.guide, view.keys.slice(0, view.ply + 1));
   const preview = previewedCandidate(guidance.preview);
@@ -423,8 +452,9 @@ export function useLessonScreen({
         ? { name: OPENINGS_TITLE }
         : { name: names.at(-1) ?? lesson.title, parent: names.at(-2) },
       placeLink: listLink,
-      // Back to the start position, from the side the learner plays, in the same mode.
-      onRestart: game.newGame,
+      // Back to the start position, from the side the learner plays, in the same mode;
+      // in Practice inside a guide, to its opening picked, so a clean run starts there.
+      onRestart: () => newGame(runsGuide),
     },
     board: {
       game,
@@ -497,8 +527,9 @@ export function useLessonScreen({
             note: mistakeNote,
           }
         : null,
+    // In Practice, only an open guide shows: its branches and their marks.
     opportunities:
-      id && picked && listing
+      id && picked && shown
         ? {
             // The file's own counts, which `withOpenings` drops where the openings are picked.
             lesson: picked,
@@ -515,6 +546,11 @@ export function useLessonScreen({
               place && {
                 ...openedSetup,
                 place,
+                marks: walk ? guideMarks(walk, progress, openedSetup.guide) : NO_MARKS,
+                practice:
+                  shown === 'branches' && walk
+                    ? countedBranches(walk, openedSetup.guide)
+                    : undefined,
                 onJump: (path) => jumpTo(store, openedSetup.guide, path),
                 previewed: previewedGuideRow(guidance.preview),
                 onPreview: pointOpportunity,
@@ -556,6 +592,8 @@ export function useLessonScreen({
 
 /** No saved set-ups, the same each render. */
 const NO_SETUPS: readonly SavedSetup[] = [];
+/** An opened guide's marks where the lesson doesn't guide it: none. */
+const NO_MARKS: ReadonlyMap<string, Mark> = new Map();
 
 /**
  * Takes the game in `store` to a row of an opened opportunity's `guide`,

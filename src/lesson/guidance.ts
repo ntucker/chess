@@ -255,6 +255,15 @@ export const movesSwitchApplies = (mode: LessonMode) => mode === 'explore';
  */
 export const listsOpportunities = (mode: LessonMode) => mode === 'explore';
 
+/**
+ * What the opportunities panel shows: in Explore the list and an opened
+ * guide's whole tree (`'all'`); in Practice, where the opened guide has a
+ * walk (`guideWalk`), only the replies a run passes with their marks
+ * (`'branches'`), since the tree holds the answers Practice tests; else none.
+ */
+export const opportunitiesShown = (mode: LessonMode, walked: boolean) =>
+  listsOpportunities(mode) ? 'all' : walked ? 'branches' : undefined;
+
 /** Whether Stockfish's top moves are listed: in Explore, past the guide's moves. */
 export const listsTopMoves = (view: LessonView, mode: LessonMode) =>
   mode === 'explore' && view.place !== 'inside';

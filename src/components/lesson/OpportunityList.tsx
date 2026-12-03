@@ -51,7 +51,7 @@ import {
 } from './OpportunityMeters';
 import { forgetAction, saveAction } from './bookmark';
 import { PointingArea } from './PointingArea';
-import { MARK_SIZE, ProgressMark, SPOKEN_MARKS } from './ProgressMark';
+import { MARK_SIZE, MarkSlot, SPOKEN_MARKS } from './ProgressMark';
 import { usePreviewPress } from './usePreviewPress';
 
 interface Props {
@@ -731,7 +731,7 @@ function Row({
           (pointed || pressed) && { backgroundColor: color.tones.neutral.subtle },
         ]}
       >
-        <View style={STATIC.mark}>{mark ? <ProgressMark mark={mark} /> : null}</View>
+        <MarkSlot mark={mark} />
         <View style={STATIC.title} aria-hidden>
           {/* The mark beside the name, never cut off with it. */}
           <View style={STATIC.line}>
@@ -842,7 +842,6 @@ const STATIC = StyleSheet.create({
   scroll: { maxHeight: CARD_ROWS_HEIGHT },
   // The foot's padding is the fade's (`FadingScroll`).
   cardRows: { paddingTop: 4 },
-  mark: { width: MARK_SIZE, height: MARK_SIZE },
   title: { flexGrow: 1, flexShrink: 1, gap: 1 },
   mono: { fontFamily: fonts.mono },
   // A set-up further down the row above's tree: in by the progress mark's room and a little more.

@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Badge, Pressable, Spinner, Surface, Text, useTheme } from '@reactive/silk-native';
-import { type ComponentProps, useEffect, useEffectEvent } from 'react';
+import { type ComponentProps, type ReactNode, useEffect, useEffectEvent } from 'react';
 import { Text as RNText, StyleSheet, View } from 'react-native';
 
 import { percent } from '@/analysis/quality';
@@ -24,6 +24,7 @@ import {
 import { sameOpportunity } from '@/lesson/peek';
 import type { GuideRowPreview } from '@/lesson/view';
 import type { SetupMeasureRun } from '@/opportunity/useFinder';
+import type { Mark } from '@/progress/progress';
 import { type Density, FadingScroll, useKeepInView } from '@/theme/Narrow';
 import { fonts, lineHeightOf } from '@/theme/theme';
 
@@ -36,6 +37,7 @@ import {
   spokenMeters,
 } from './OpportunityMeters';
 import { PointingArea } from './PointingArea';
+import { MarkSlot, SPOKEN_MARKS } from './ProgressMark';
 import { usePreviewPress } from './usePreviewPress';
 
 interface Props {
@@ -46,6 +48,14 @@ interface Props {
   readonly meters: MeterValues;
   /** Where the board is in it (`guidePlace`): the rows being played are marked, those it played through open. */
   readonly place: GuidePlace;
+  /** Each row's progress mark, by its id (`guideMarks`); a row with none is absent. */
+  readonly marks: ReadonlyMap<string, Mark>;
+  /**
+   * In Practice, the replies a run passes (`countedBranches`), listed with
+   * their marks alone: the tree and the learner's answers stay hidden, as the
+   * candidate list does, and the rows neither jump nor preview.
+   */
+  readonly practice?: readonly GuideReply[];
   /** The learner picks a row: the game goes to that branch, `path` the moves from the set-up. */
   readonly onJump: (path: readonly Uci[]) => void;
   /** The guide row the board previews, if any. */
@@ -86,6 +96,8 @@ export function OpportunityGuide({
   opponent,
   meters,
   place,
+  marks,
+  practice,
   onJump,
   previewed,
   onPreview,
@@ -101,7 +113,7 @@ export function OpportunityGuide({
     previews: (reply) =>
       previewed !== undefined && sameOpportunity(previewed, guideRowPreview(guide, reply)),
   };
-  const folding = guideFolding(place, onJump, previewing, density);
+  const folding = guideFolding(place, marks, onJump, previewing, density);
   // Escape, and Android's Back, close it as they would a dialog.
   useCloseKeys(onBack);
   // Its preview goes with it. Each row ends its own; a measure filling in can change a pointed
@@ -111,7 +123,19 @@ export function OpportunityGuide({
       onPreviewEnd();
   });
   useEffect(() => () => endUnclaimedPreview(), []);
-  const rows = (
+  const rows = practice ? (
+    <>
+      <Section label={`${colorName(opponent)}'s replies`} />
+      {practice.map((reply) => (
+        <BranchRow
+          key={reply.id}
+          reply={reply}
+          progress={marks.get(reply.id)}
+          markSlot={marks.size > 0}
+        />
+      ))}
+    </>
+  ) : (
     <>
       <Section label="Get there" />
       <RouteRow guide={guide} here={place.route} onJump={onJump} previewing={previewing} />
@@ -203,6 +227,7 @@ export function GuideTitle({
 /** How the guide's tree folds (`FoldBranch`): each branch the board has played through open. */
 function guideFolding(
   place: GuidePlace,
+  marks: ReadonlyMap<string, Mark>,
   onJump: (path: readonly Uci[]) => void,
   previewing: Previewing,
   density: Density,
@@ -216,6 +241,8 @@ function guideFolding(
     row: (reply) => (
       <ReplyRow
         reply={reply}
+        progress={marks.get(reply.id)}
+        markSlot={marks.size > 0}
         here={place.playing.has(reply.id)}
         onJump={onJump}
         previewing={previewing}
@@ -263,15 +290,51 @@ function RouteRow({
   );
 }
 
+/**
+ * In Practice, one of the replies a run passes: its move and share, and its
+ * progress mark. Nothing it reveals tells the learner's answer, so a mistake
+ * reads as any other move.
+ */
+function BranchRow({
+  reply: { move, share },
+  progress,
+  markSlot,
+}: {
+  readonly reply: GuideReply;
+  readonly progress?: Mark;
+  readonly markSlot: boolean;
+}) {
+  return (
+    <View
+      style={styles.routeRow}
+      accessible
+      accessibilityLabel={rowLabel([movePhrase(move)], { share, progress })}
+    >
+      <View style={styles.gutter} />
+      <View style={styles.row}>
+        <View style={styles.mark} />
+        <Text role="bodySm" numberOfLines={1} style={styles.moves} aria-hidden>
+          <Notation>{movePhrase(move)}</Notation>
+        </Text>
+        <RowEnd share={share} progress={progress} markSlot={markSlot} />
+      </View>
+    </View>
+  );
+}
+
 /** One of the opponent's replies as a row of the tree. */
 function ReplyRow({
   reply,
+  progress,
+  markSlot,
   here,
   onJump,
   previewing,
   compact,
 }: {
   readonly reply: GuideReply;
+  readonly progress?: Mark;
+  readonly markSlot: boolean;
   readonly here: boolean;
   readonly onJump: (path: readonly Uci[]) => void;
   readonly previewing: Previewing;
@@ -295,6 +358,8 @@ function ReplyRow({
       best={best}
       cost={end === 'mate' ? undefined : cost}
       mates={end === 'mate'}
+      progress={progress}
+      markSlot={markSlot}
       here={here}
       compact={compact}
       label={[
@@ -311,7 +376,7 @@ function ReplyRow({
   );
 }
 
-type Mark = {
+type MarginMark = {
   readonly icon: ComponentProps<typeof Ionicons>['name'];
   readonly tip: string;
   readonly tone: 'secondary' | 'accent' | 'danger';
@@ -334,6 +399,8 @@ function GuideRow({
   best,
   cost,
   mates,
+  progress,
+  markSlot = false,
   here,
   compact,
   label,
@@ -341,7 +408,7 @@ function GuideRow({
   previewing,
   reply,
 }: {
-  readonly mark?: Mark;
+  readonly mark?: MarginMark;
   readonly theirs?: GuideMove;
   readonly mistake?: boolean;
   readonly ours?: GuideMove;
@@ -349,6 +416,9 @@ function GuideRow({
   readonly best?: boolean;
   readonly cost?: number;
   readonly mates?: boolean;
+  /** The row's progress mark, in a slot at its end while any row has one (`markSlot`). */
+  readonly progress?: Mark;
+  readonly markSlot?: boolean;
   readonly here: boolean;
   readonly compact?: boolean;
   readonly label: readonly (string | false | undefined)[];
@@ -380,14 +450,7 @@ function GuideRow({
     <Pressable
       ref={row}
       accessibilityRole="button"
-      accessibilityLabel={[
-        ...label,
-        share !== undefined && `${shareText(share)} of games`,
-        cost !== undefined && `gives away ${percent(cost)}`,
-        here && 'where the board is',
-      ]
-        .filter(Boolean)
-        .join(', ')}
+      accessibilityLabel={rowLabel(label, { share, cost, progress, here })}
       accessibilityHint="Takes the board to this line"
       onPress={() => {
         keepInView();
@@ -411,12 +474,7 @@ function GuideRow({
       <Text role="bodySm" numberOfLines={1} style={styles.moves} aria-hidden>
         <MovePair theirs={theirs} mistake={mistake} ours={ours} />
       </Text>
-      <View style={styles.end} aria-hidden>
-        {share === undefined ? null : (
-          <Text role="caption" tone="secondary" style={styles.share}>
-            {shareText(share)}
-          </Text>
-        )}
+      <RowEnd share={share} progress={progress} markSlot={markSlot}>
         {best ? <Chip tone="accent">best</Chip> : null}
         {cost === undefined ? null : <Chip tone="danger">{`−${Math.round(cost * 100)}`}</Chip>}
         {mates ? (
@@ -424,8 +482,54 @@ function GuideRow({
             {MATE_MARK}
           </Text>
         ) : null}
-      </View>
+      </RowEnd>
     </Pressable>
+  );
+}
+
+/** A row's label: `parts`, then its share of games, the mistake's cost, its progress mark and whether the board is there. */
+function rowLabel(
+  parts: readonly (string | false | undefined)[],
+  {
+    share,
+    cost,
+    progress,
+    here,
+  }: { share?: number; cost?: number; progress?: Mark; here?: boolean },
+) {
+  return [
+    ...parts,
+    share !== undefined && `${shareText(share)} of games`,
+    cost !== undefined && `gives away ${percent(cost)}`,
+    progress && SPOKEN_MARKS[progress],
+    here && 'where the board is',
+  ]
+    .filter(Boolean)
+    .join(', ');
+}
+
+/** A row's right end: the opponent move's share, any chips, then its progress mark's slot. */
+function RowEnd({
+  share,
+  progress,
+  markSlot,
+  children,
+}: {
+  readonly share?: number;
+  readonly progress?: Mark;
+  readonly markSlot: boolean;
+  readonly children?: ReactNode;
+}) {
+  return (
+    <View style={styles.end} aria-hidden>
+      {share === undefined ? null : (
+        <Text role="caption" tone="secondary" style={styles.share}>
+          {shareText(share)}
+        </Text>
+      )}
+      {children}
+      {markSlot ? <MarkSlot mark={progress} /> : null}
+    </View>
   );
 }
 

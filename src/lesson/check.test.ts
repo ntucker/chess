@@ -899,6 +899,20 @@ describe('checkLesson', () => {
     ).toEqual([]);
   });
 
+  it("refuses an opportunity guide's move in a lesson file", () => {
+    expect(
+      checkLesson(
+        withPosition(positionKey(start), {
+          variation: 'caro',
+          moves: [{ uci: 'e2e4', guided: true }],
+        }),
+      ),
+    ).toContainEqual({
+      path: `positions["${positionKey(start)}"].moves[0].guided`,
+      message: "only an opportunity guide's walk plays guide moves",
+    });
+  });
+
   it("refuses an opportunity's mark on a move that isn't a book move", () => {
     expect(
       checkLesson(

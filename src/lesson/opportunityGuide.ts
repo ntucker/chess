@@ -20,6 +20,7 @@ import {
 
 import type { OurTurn, TheirTurn } from '@/opportunity/setups';
 
+import { cached } from './cache';
 import { isBestDefence, type Lesson, type PositionKey, type SetupNode, type Uci } from './lesson';
 import { startsWith } from './openings';
 import { lessonOpportunities, type SetupOpportunity } from './opportunities';
@@ -161,22 +162,6 @@ export function opportunityGuide(
   return cached(guides, lesson, `${key} ${band}`, () => lessonGuide(lesson, key, band));
 }
 
-/**
- * `make()`, kept under `owner` and `key`. Unbounded, since its keys are
- * bounded by their owner (a lesson's set-ups and bands, a guide's rows) and
- * go with it, and a set-up with no guide keeps its `undefined`.
- */
-function cached<O extends object, T>(
-  kept: WeakMap<O, Map<string, T>>,
-  owner: O,
-  key: string,
-  make: () => T,
-): T {
-  let byKey = kept.get(owner);
-  if (!byKey) kept.set(owner, (byKey = new Map()));
-  if (!byKey.has(key)) byKey.set(key, make());
-  return byKey.get(key)!;
-}
 const guides = new WeakMap<Lesson, Map<string, OpportunityGuide | undefined>>();
 const rowPreviews = new WeakMap<OpportunityGuide, Map<string, GuideRowPreview>>();
 

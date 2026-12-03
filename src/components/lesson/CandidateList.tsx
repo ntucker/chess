@@ -32,7 +32,7 @@ import { toneColors } from '@/theme/drawingTones';
 import { qualityLooks } from '@/theme/moveQuality';
 
 import { BEST_DEFENCE, MATE_MARK } from './OpportunityMeters';
-import { MARK_SIZE, MarkLegend, ProgressMark, SPOKEN_MARKS } from './ProgressMark';
+import { MarkLegend, MarkSlot, SPOKEN_MARKS } from './ProgressMark';
 import { LOADING } from './status';
 
 interface Props {
@@ -477,9 +477,7 @@ function Row({
           </ShareTip>
         </View>
       )}
-      {markSlot ? (
-        <View style={styles.mark}>{mark ? <ProgressMark mark={mark} /> : null}</View>
-      ) : null}
+      {markSlot ? <MarkSlot mark={mark} /> : null}
       {loading ? (
         // Silk's track is full width, so the insets go on a view around it.
         <View style={styles.sweep}>
@@ -621,7 +619,6 @@ const SAME = StyleSheet.create({
   fillBar: { height: '100%', borderRadius: 2 },
   percent: { minWidth: SHARE_WIDTH, textAlign: 'right', fontFamily: fonts.mono },
   evaluation: { minWidth: EVALUATION_WIDTH, textAlign: 'right', fontFamily: fonts.mono },
-  mark: { width: MARK_SIZE, height: MARK_SIZE },
 });
 
 type Styles = ReturnType<typeof rowStyles>;
