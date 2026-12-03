@@ -18,7 +18,7 @@
  * lesson, fetching only the answers the files lack.
  */
 import { MISTAKE_LOSS } from '@/analysis/quality';
-import { type Analysis, isFinal, scoreFor } from '@/evaluation/evaluation';
+import { isFinal, scoreFor } from '@/evaluation/evaluation';
 import type { SetupFragment } from '@/lesson/finds';
 import type { Lesson, PositionKey, SetupEnds, SetupNode, Uci } from '@/lesson/lesson';
 import { RATING_BANDS } from '@/lichess/explorer';
