@@ -44,7 +44,10 @@ jest.mock('expo-router', () => ({
   ),
 }));
 const mockPush = jest.fn();
-jest.mock('@/components/navigation', () => ({ usePushUnlessNavigating: () => mockPush }));
+jest.mock('@/components/navigation', () => ({
+  ...jest.requireActual<object>('@/components/navigation'),
+  usePushUnlessNavigating: () => mockPush,
+}));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 

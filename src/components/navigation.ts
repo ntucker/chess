@@ -5,7 +5,8 @@ import {
   unstable_useIsNavigating,
   useNavigation,
 } from 'expo-router';
-import { startTransition } from 'react';
+import { type MouseEvent, startTransition } from 'react';
+import type { GestureResponderEvent } from 'react-native';
 
 /**
  * Navigation to a page that loads first, such as another lesson: outside a
@@ -82,3 +83,16 @@ export function usePushUnlessNavigating() {
     if (!navigating) router.push(href);
   };
 }
+
+/** A tap, or a left click with no modifier key: other clicks open `href` as the browser does. */
+export const plainPress = (event: MouseEvent<HTMLAnchorElement> | GestureResponderEvent) =>
+  !('button' in event) ||
+  (event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey);
+
+/** A link's press that goes with `go` in place of the link's own navigation on a plain press. */
+export const onPlainPress =
+  (go: () => void) => (event: MouseEvent<HTMLAnchorElement> | GestureResponderEvent) => {
+    if (!plainPress(event)) return;
+    event.preventDefault();
+    go();
+  };

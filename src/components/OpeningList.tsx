@@ -5,8 +5,7 @@ import { Text as RNText, StyleSheet, View } from 'react-native';
 
 import { Eyebrow } from '@/components/Eyebrow';
 import { FoldBranch, type Folding } from '@/components/FoldTree';
-import { onPlainPress } from '@/components/FootnoteLink';
-import { goBack } from '@/components/navigation';
+import { goBack, onPlainPress } from '@/components/navigation';
 import { Notation } from '@/components/Notation';
 import { Page } from '@/components/Page';
 import { PageIntro, textColumn } from '@/components/PageIntro';
