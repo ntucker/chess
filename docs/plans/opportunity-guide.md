@@ -79,14 +79,16 @@ with tests. Judging deeper replies adds full searches: report the count on Staff
 
 ### Piece 5: Importer writes the tree
 
-Needs 3 and 4. For each stored set-up, the importer writes Piece 4's walk: every opponent reply of 5%
-or more in some band, the best defence (Shape), and our move at each of our turns where it is not a
-book move (a new marker; `LessonMove.found` stays book-only). Our move is the walk's choice in the
-1400 band, as the route's is. A nested set-up is derived (a node of ours whose position has a flagged
-reply), not read from a stored `setup`, since the importer keeps set-ups only at 10 points or more
-from before the entering move. `guideSetups.ts`, `writeSetups`, `lesson.ts`, `check.ts`. Re-import
-Stafford and report its size and answers asked before and after (the Caro-Kann is already 5.3 MB).
-Other lessons wait on a size cap Nathaniel sets.
+Done: #344. For each stored set-up the importer writes Piece 4's walk as `SetupMeasure.lines`
+(`SetupNode`, `SetupMove` in `src/lesson/lesson.ts`), nested under the set-up instead of in
+`positions`, so no guide reader sees it: no `LessonMove` marker, and a deeper mistake's cost sits on
+its tree move, not on a `LessonMove.mistake`. The tree holds every opponent reply of 5% or more in
+some band and the best defence (Shape); our move is the 1400 band's walk choice, else the nearest
+band's (`scripts/import-study/setupLines.ts`). A band no game reaches stores 0 games without being
+asked. A nested set-up is derived (a node of ours whose position has a flagged reply), not read from
+a stored `setup`, since the importer keeps set-ups only at 10 points or more from before the entering
+move. Stafford: 101,639 → 352,554 bytes; set-up answers asked 2,351 → 4,012. Other lessons wait on a
+size cap Nathaniel sets.
 
 ### Piece 6: Shared fold-able tree
 
