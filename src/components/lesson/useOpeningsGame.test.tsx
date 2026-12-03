@@ -101,14 +101,6 @@ const play = (...ucis: string[]) =>
     for (const uci of ucis) latest().store[1]({ type: 'move', uci });
   });
 
-/** The start params, each cleared, as a write in place clears those it doesn't name. */
-const DROPPED = Object.fromEntries(
-  ['variation', 'moves', 'ply', 'side', 'white', 'black', 'from', 'result'].map((param) => [
-    param,
-    undefined,
-  ]),
-);
-
 afterEach(() => {
   act(() => root?.unmount());
   root = undefined;
@@ -197,15 +189,20 @@ describe('useOpeningsGame', () => {
   it("names an opportunity's game in its address, one write on its way at a time", async () => {
     const line = uciLine('e4', 'c6', 'd4');
     const at = (ply?: number) => opportunityHref('caro-kann', line, 'cue', ply).params;
+    // Each write names the game and clears the start params it doesn't name.
+    const cleared = ['variation', 'side', 'white', 'black', 'from', 'result'];
+    const written = (ply: number) => ({
+      ...Object.fromEntries(cleared.map((param) => [param, undefined])),
+      ...at(ply),
+    });
     const key = `${entry}.0`;
     await render('caro-kann', undefined, key, at());
     await act(() => latest().store[1]({ type: 'goto', ply: 2 }));
     await act(() => latest().store[1]({ type: 'goto', ply: 1 }));
-    expect(mockRouter.setParams.mock.calls).toEqual([[{ ...DROPPED, ...at(2) }]]);
+    expect(mockRouter.setParams.mock.calls).toStrictEqual([[written(2)]]);
     // Once it arrives, the next names the game as it is then.
     await render('caro-kann', undefined, key, at(2));
-    expect(mockRouter.setParams).toHaveBeenLastCalledWith({ ...DROPPED, ...at(1) });
-    expect(mockRouter.setParams).toHaveBeenCalledTimes(2);
+    expect(mockRouter.setParams.mock.calls).toStrictEqual([[written(2)], [written(1)]]);
   });
 
   it('opens a variation picked from another lesson, or of the same name in another lesson', async () => {
