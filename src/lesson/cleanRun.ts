@@ -15,8 +15,12 @@ import { guideKnows } from './impliedEnds';
 import { entryWithMoves } from './select';
 import { moveGames, moveShare, positionGames } from './share';
 
-/** Any opponent's move can be part of a clean run; of the learner's, only book moves. */
-export const inCleanRun = (move: LessonMove, learner: boolean) => !learner || move.book === true;
+/**
+ * Any opponent's move can be part of a clean run; of the learner's, only book
+ * moves, and inside an opportunity's guide its guide moves (`LessonMove.guided`).
+ */
+export const inCleanRun = (move: LessonMove, learner: boolean) =>
+  !learner || move.book === true || move.guided === true;
 
 /**
  * An opponent's reply counts toward passing when lichess players chose it at

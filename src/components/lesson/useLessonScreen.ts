@@ -15,6 +15,7 @@ import { gameLink, type GameLinkTarget } from '@/game/origin';
 import { type Color, colorName, opposite, playMove, readPositionKey } from '@/game/replay';
 import type { GameStore } from '@/game/useGame';
 import { listsOpportunities, listsTopMoves, shownRows } from '@/lesson/guidance';
+import { countedBranches, guideWalk } from '@/lesson/guideWalk';
 import {
   type Lesson,
   type PositionKey,
@@ -48,6 +49,7 @@ import {
   rowVariation,
   shareSource,
 } from '@/lesson/select';
+import { guideMarks } from '@/lesson/marks';
 import { useLesson } from '@/lesson/useLesson';
 import { previewedCandidate, previewedGuideRow, previewedSetup } from '@/lesson/view';
 import { RATING_BANDS } from '@/lichess/explorer';
@@ -205,9 +207,16 @@ export function useLessonScreen({
     () => (withSaved ? withOpenings(withSaved, index) : openingsLesson(index, side)),
     [withSaved, index, side],
   );
+  const { auto, opponent } = useSettings();
+  // The opponent's band in the file's own counts, which `withOpenings` drops where the openings are picked.
+  const band = picked && opponentBand(picked, opponent);
+  // The opportunity the address opened, as its guide where the lesson guides it, the learner's saved finds written in.
+  const guide =
+    opened === undefined || !withSaved ? undefined : opportunityGuide(withSaved, opened, band);
+  // What a Practice run plays while it is open (`guideWalk`).
+  const walk = guide && guideWalk(lesson, guide);
   const {
     game,
-    opponent,
     picking,
     shownLine,
     view,
@@ -234,20 +243,15 @@ export function useLessonScreen({
     pending,
     // `played` holds only while the board has all of an imported game: nobody plays on from its end.
     playedThrough: !!played,
+    walk,
   });
   const { mode } = modeState;
-  const { auto } = useSettings();
   const learner = lesson.side;
   const rival = opposite(learner);
   const described = describeOpponent(opponent);
   const focused = useIsFocused();
   const listing = !!picked && listsOpportunities(mode);
   const finder = useLessonFinder(picked, opponent, shownLine, listing && focused);
-  // The opponent's band in the file's own counts, which `withOpenings` drops where the openings are picked.
-  const band = picked && opponentBand(picked, opponent);
-  // The opportunity the address opened, as its guide where the lesson guides it, the learner's saved finds written in.
-  const guide =
-    opened === undefined || !withSaved ? undefined : opportunityGuide(withSaved, opened, band);
   // Where the board is in it: which rows open, and what each candidate does in its trap.
   const place = guide && guidePlace(guide, view.keys.slice(0, view.ply + 1));
   const preview = previewedCandidate(guidance.preview);
@@ -490,8 +494,9 @@ export function useLessonScreen({
             note: mistakeNote,
           }
         : null,
+    // In Practice, only an open guide shows: its branches and their marks.
     opportunities:
-      id && picked && listing
+      id && picked && (listing || guide)
         ? {
             // The file's own counts, which `withOpenings` drops where the openings are picked.
             lesson: picked,
@@ -509,6 +514,8 @@ export function useLessonScreen({
                 guide,
                 meters: setupMeters(guideSetup(picked, band, shownLine, guide)),
                 place,
+                marks: guideMarks(walk!, progress, guide.replies),
+                practice: listing ? undefined : countedBranches(walk!, guide),
                 onJump: (path) => jumpTo(store, guide, path),
                 previewed: previewedGuideRow(guidance.preview),
                 onPreview: pointOpportunity,

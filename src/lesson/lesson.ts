@@ -281,6 +281,13 @@ export interface LessonMove<I = Idea> {
    * so the learner can tell it from the guide's line. Only on book moves.
    */
   readonly found?: boolean;
+  /**
+   * An opened opportunity's guide plays this learner's move where the book
+   * plays another or none (`guideWalk`): a run inside that opportunity plays
+   * it as a book move does, and it is labelled an opportunity's. Only an
+   * opportunity's walk has one, never a lesson file.
+   */
+  readonly guided?: boolean;
   /** How the study rates this move among the good ones (a "choice guide"). */
   readonly risk?: Risk;
   /**

@@ -42,6 +42,7 @@ import {
 } from './guidance';
 import type { Lesson, PositionKey, Uci } from './lesson';
 import type { BoardNote } from './mistakes';
+import { linePlace } from './cleanRun';
 import { walkImpliedEnds } from './impliedEnds';
 import { earnedMark, openingMarks, rowMarks, steering } from './marks';
 import { isPicking, pickingMoves } from './openings';
@@ -82,7 +83,7 @@ export interface Playback {
 }
 
 /**
- * `lesson` played on the board, the game held in `store`. The start position,
+ * The lesson `explored` played on the board, the game held in `store`. The start position,
  * and the moves the openings share after it, are where the learner picks the
  * opening (src/lesson/openings.ts): nobody replies there, so the learner
  * plays each move whoever's turn it is.
@@ -90,15 +91,22 @@ export interface Playback {
  * store holds the one shown, so the learner can't move or preview a move.
  * While `playedThrough`, the board holds all of an imported game: nobody
  * replies, so it stays that game, though the learner may play on.
+ * With an opportunity's guide open, `walk` is its walk (`guideWalk`): a
+ * Practice run plays it in the lesson's place, and Explore marks its
+ * positions seen.
  */
 export function useLesson(
-  lesson: Lesson,
+  explored: Lesson,
   store: GameStore,
   {
     pending,
     playedThrough = false,
-  }: { readonly pending: boolean; readonly playedThrough?: boolean },
+    walk,
+  }: { readonly pending: boolean; readonly playedThrough?: boolean; readonly walk?: Lesson },
 ) {
+  const [{ mode: modeState, peek, rareKey }, dispatch] = useReducer(screenReducer, initialScreen);
+  const { mode } = modeState;
+  const lesson = mode === 'practice' && walk ? walk : explored;
   const ctrl = useController();
   const settings = useSettings();
   const { opponent } = settings;
@@ -119,8 +127,6 @@ export function useLesson(
     timer = setTimeout(slice);
     return () => clearTimeout(timer);
   }, [lesson]);
-  const [{ mode: modeState, peek, rareKey }, dispatch] = useReducer(screenReducer, initialScreen);
-  const { mode } = modeState;
   const everyProgress = useSuspense(getProgress);
   const progress = everyProgress[lesson.id] ?? UNTOUCHED;
   // The opponent replies only where `opponentPlays` says; elsewhere the learner picks its move.
@@ -183,7 +189,9 @@ export function useLesson(
   // position shows by many events (a move, a step, the opponent's reply, a
   // mode change), and showing it is what earns the mark. Where the openings
   // are picked earns none: its rows are other lessons' (below).
-  const earned = picking ? undefined : earnedMark(view.place, modeState);
+  // In Explore, a guide's position past the lesson's lines is the walk's.
+  const place = view.place === 'beyond' && walk ? linePlace(walk, key) : view.place;
+  const earned = picking ? undefined : earnedMark(place, modeState);
   useEffect(() => {
     // addMark keeps a mark already there; checking first skips the request.
     if (earned && !hasMark(progress, earned, key)) {
