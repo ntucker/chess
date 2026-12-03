@@ -21,7 +21,7 @@ export type OpeningsParams = OriginParams & {
   readonly side?: string;
   /**
    * The opportunity the learner opened from the list (its row's `next`
-   * position key), with `moves` its line: Back returns to the game before it.
+   * position key), with `moves` the game it shows: Back returns to the game before it.
    */
   readonly opportunity?: string;
 };
