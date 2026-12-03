@@ -777,13 +777,17 @@ describe('checkLesson', () => {
       expect(withLines(bad).map(({ path }) => path)).toEqual([
         `${at}.end`,
         `${at}.games[1]`,
+        // Fewer than 100 of the second band's games: every reply needs Maia's estimate.
+        `${at}.moves[0].estimate`,
         `${at}.moves[0].cost`,
         `${at}.moves[0].then.games`,
         `${at}.moves[0].then.moves`,
         `${at}.moves[0].then.moves[0]`,
+        `${at}.moves[1].estimate`,
         `${at}.moves[1].cost`,
         `${at}.moves[1].cost`,
         `${at}.moves[1].then.moves[0].then.bestPlay`,
+        `${at}.moves[2].estimate`,
         `${at}.moves[2].games`,
         `${at}.moves[2].uci`,
       ]);
@@ -794,14 +798,31 @@ describe('checkLesson', () => {
       ]);
       // No game may play the best defence.
       expect(withLines({ ...good, moves: [g5, { ...d5, games: [0, 0] }] })).toEqual([]);
-      // Any other reply some band plays 5% of its games at a position 100 or more reach.
-      const rare: SetupNode = {
+      // Where 100 or more of a band's games reach a position, its share is by them; under
+      // that, by Maia's estimate, which is stored exactly there.
+      const thin: SetupNode = {
         ...good,
         games: [100, 50],
         moves: [
-          { ...g5, games: [4, 20] },
-          { ...d5, games: [90, 30] },
+          { ...g5, games: [10, 20], estimate: [0.1, 0.3] },
+          { ...d5, games: [90, 30], estimate: [0.9, 0.7] },
         ],
+      };
+      expect(withLines(thin)).toEqual([]);
+      const unestimated = { ...thin, moves: [{ ...g5, games: [10, 20] }, thin.moves[1]] };
+      expect(withLines(unestimated)).toEqual([
+        { path: `${at}.moves[0].estimate`, message: 'needs one share from 0 to 1 per rating band' },
+      ]);
+      expect(withLines({ ...good, moves: [{ ...g5, estimate: [0.1, 0.3] }, d5] })).toEqual([
+        {
+          path: `${at}.moves[0].estimate`,
+          message: "is only where too few of some band's games reach the position",
+        },
+      ]);
+      // Any other reply some band plays 5% of the time.
+      const rare = {
+        ...thin,
+        moves: [{ ...g5, games: [4, 20], estimate: [0.1, 0.04] }, thin.moves[1]],
       };
       expect(withLines(rare)).toEqual([
         {

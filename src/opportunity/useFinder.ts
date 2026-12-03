@@ -20,6 +20,7 @@ import {
   PositionAnalysis,
 } from '@/resources/analysis';
 import { getExplorerCounts } from '@/resources/explorer';
+import { maiaForBand } from '@/maia/ratings';
 import { getMaiaShares } from '@/resources/maia';
 
 import { LIVE_SETUP_LIMITS, LIVE_SETUP_SKETCHES, MIN_GAMES } from './limits';
@@ -30,6 +31,7 @@ import {
   type Replies,
   repliesFrom,
   type ReplySource,
+  type Request,
   type Spot,
 } from './walk';
 
@@ -106,9 +108,11 @@ export function useSetupFinder(ask: FinderAsk | undefined): SetupRun {
   const result = useMemo(() => {
     if (!ask) return undefined;
     const { line, side, source, lesson } = ask;
-    const replies = replyStore(ctrl, source);
+    const stores = replyStores(ctrl, source);
+    const { estimate } = stores;
     const answers: Answers = {
-      replies: (spot) => replies.at(spot, state),
+      replies: (spot) => stores.replies.at(spot, state),
+      ...(estimate && { estimate: (spot: Spot) => estimate.at(spot, state) }),
       analysis: (spot) => ctrl.get(PositionAnalysis, analysisKey('stockfish', spot.line), state),
       guideMoves: lesson
         ? ({ key }) => {
@@ -125,10 +129,12 @@ export function useSetupFinder(ask: FinderAsk | undefined): SetupRun {
       limits: { ...LIVE_SETUP_LIMITS, sketches },
     });
     // An answer that failed is not asked again: the walk goes on where it can.
-    const isFailed = ({ kind, spot }: (typeof requests)[number]) =>
-      kind === 'replies'
-        ? replies.failed(spot, state)
+    const isFailed = ({ kind, spot }: (typeof requests)[number]) => {
+      const store = storeFor(stores, kind);
+      return store
+        ? store.failed(spot, state)
         : analysisError(ctrl, 'stockfish', spot.line, state) !== undefined;
+    };
     return {
       asking: requests.filter((request) => !isFailed(request)),
       failed: requests.filter(isFailed),
@@ -138,7 +144,7 @@ export function useSetupFinder(ask: FinderAsk | undefined): SetupRun {
   }, [ask, ctrl, state, sketches]);
 
   const asking = result?.asking ?? [];
-  const search = asking.find(({ kind }) => kind !== 'replies');
+  const search = asking.find(({ kind }) => !isReplies(kind));
   useNeedsStockfish(search !== undefined);
   useSubscription(
     getAnalysisBehind,
@@ -147,15 +153,16 @@ export function useSetupFinder(ask: FinderAsk | undefined): SetupRun {
   // As text, so the effect runs again only when the positions asked about change.
   const wanted = JSON.stringify(
     asking
-      .filter(({ kind }) => kind === 'replies')
+      .filter(({ kind }) => isReplies(kind))
       .slice(0, REPLIES_AT_ONCE)
-      .map(({ spot }) => spot),
+      .map(({ kind, spot }) => ({ kind, spot })),
   );
   useEffect(() => {
     if (!ask) return;
-    const replies = replyStore(ctrl, ask.source);
+    const stores = replyStores(ctrl, ask.source);
     // A failure is stored as the answer's error, which ends asking for it.
-    for (const spot of JSON.parse(wanted) as Spot[]) void replies.ask(spot);
+    for (const { kind, spot } of JSON.parse(wanted) as Request[])
+      void storeFor(stores, kind)?.ask(spot);
   }, [ask, ctrl, wanted]);
 
   const failed = result?.failed ?? [];
@@ -169,9 +176,10 @@ export function useSetupFinder(ask: FinderAsk | undefined): SetupRun {
     retry:
       ask && failed.length
         ? () => {
-            const replies = replyStore(ctrl, ask.source);
+            const stores = replyStores(ctrl, ask.source);
             for (const { kind, spot } of failed) {
-              if (kind === 'replies') void replies.again(spot);
+              const store = storeFor(stores, kind);
+              if (store) void store.again(spot);
               else void ctrl.invalidate(getAnalysis, 'stockfish', spot.line);
             }
           }
@@ -180,6 +188,28 @@ export function useSetupFinder(ask: FinderAsk | undefined): SetupRun {
       ask && result?.cut && !running ? () => setDeeper({ ask, presses: presses + 1 }) : undefined,
   };
 }
+
+/** Whether a request of `kind` asks for replies (counts or Maia's estimate), not a search. */
+const isReplies = (kind: Request['kind']) => kind === 'replies' || kind === 'estimate';
+
+/**
+ * The stores a run from `source` reads replies from: `replies`, and for
+ * lichess's counts, Maia's `estimate` for where too few games reach a
+ * position, by the band's network (`maiaForBand`).
+ */
+function replyStores(ctrl: Controller, source: ReplySource) {
+  return {
+    replies: replyStore(ctrl, source),
+    estimate:
+      source.from === 'lichess'
+        ? replyStore(ctrl, { from: 'maia', rating: maiaForBand(source.band) })
+        : undefined,
+  };
+}
+
+/** The store a request of `kind` reads (`replyStores`); undefined for a search. */
+const storeFor = (stores: ReturnType<typeof replyStores>, kind: Request['kind']) =>
+  kind === 'replies' ? stores.replies : kind === 'estimate' ? stores.estimate : undefined;
 
 /**
  * The replies from `source` in the store: those at a spot, whether asking for

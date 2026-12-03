@@ -5,7 +5,8 @@ import type { SetupNode } from '@/lesson/lesson';
 import type { OurTurn, TheirTurn } from '@/opportunity/setups';
 import { at as reached } from '@/opportunity/opportunity.fixture';
 import { OPENING } from '@/opportunity/setups.fixture';
-import { repliesFrom } from '@/opportunity/walk';
+import { MIN_GAMES } from '@/lesson/share';
+import { maiaReplies, type Replies, repliesFrom } from '@/opportunity/walk';
 
 import { choiceOrder, mergeLines, withAnswers, withBestDefence, withGames } from './setupLines';
 
@@ -146,6 +147,12 @@ const setup = { ...reached(`${OPENING} d3 Bc5`), reach: 1 };
 const uciOf = (sans: string) => reached(`${OPENING} d3 Bc5 ${sans}`).line.at(-1)!;
 
 describe('withGames', () => {
+  type Answer = (node: { key: string }, band: number) => Replies | undefined;
+  /** `replies` as `withGames` asks them, with Maia's `estimate` (none, by default). */
+  const counting = (replies: Answer, estimate: Answer = () => maiaReplies({})) => ({
+    replies,
+    estimate,
+  });
   const afterNxe4 = reached(`${OPENING} d3 Bc5 Bg5 Nxe4`).key;
   const lines = {
     moves: [
@@ -172,21 +179,37 @@ describe('withGames', () => {
   it("counts each band's games, the most played over every band first, asking only where a game of the band reaches", () => {
     const asked: string[] = [];
     const known = new Set<string>();
-    const replies = (node: { key: string }, band: number) => {
-      if (known.has(`${band} ${node.key}`)) return answers(node.key, band);
-      asked.push(`${band} ${node.key}`);
-      return undefined;
+    const asking =
+      (kind: string, answer: (key: string, band: number) => Replies): Answer =>
+      ({ key }, band) => {
+        const id = `${kind} ${band} ${key}`;
+        if (known.has(id)) return answer(key, band);
+        asked.push(id);
+        return undefined;
+      };
+    const bxd8 = uciOf('Bg5 Nxe4 Bxd8');
+    const counted = counting(
+      asking('replies', answers),
+      asking('estimate', () => maiaReplies({ [bxd8]: 0.4 })),
+    );
+    const round = () => {
+      const result = withGames(lines, setup, 2, counted);
+      const ids = [...asked];
+      ids.forEach((id) => known.add(id));
+      asked.length = 0;
+      return { result, ids };
     };
     // Each call answers the asks before it, a level of the tree at a time.
-    expect(withGames(lines, setup, 2, replies)).toBeUndefined();
-    expect(asked).toEqual([`0 ${setup.key}`, `1 ${setup.key}`]);
-    asked.forEach((id) => known.add(id));
-    asked.length = 0;
-    expect(withGames(lines, setup, 2, replies)).toBeUndefined();
-    // No game of the second band plays 6.Bg5, so it isn't asked after it.
-    expect(asked).toEqual([`0 ${afterNxe4}`]);
-    known.add(asked[0]);
-    expect(withGames(lines, setup, 2, replies)).toEqual({
+    expect(round()).toEqual({
+      result: undefined,
+      ids: [`replies 0 ${setup.key}`, `replies 1 ${setup.key}`],
+    });
+    // No game of the second band plays 6.Bg5, so its games aren't asked after it: Maia's estimate stands in.
+    expect(round()).toEqual({
+      result: undefined,
+      ids: [`replies 0 ${afterNxe4}`, `estimate 0 ${afterNxe4}`, `estimate 1 ${afterNxe4}`],
+    });
+    expect(round().result).toEqual({
       games: [1000, 1000],
       moves: [
         { uci: uciOf('Be2'), games: [700, 500] },
@@ -199,7 +222,7 @@ describe('withGames', () => {
                 uci: uciOf('Bg5 Nxe4'),
                 then: {
                   games: [300, 0],
-                  moves: [{ uci: uciOf('Bg5 Nxe4 Bxd8'), games: [120, 0] }],
+                  moves: [{ uci: bxd8, games: [120, 0], estimate: [0.4, 0.4] }],
                 },
               },
             ],
@@ -209,7 +232,7 @@ describe('withGames', () => {
     });
   });
 
-  const answered = (node: { key: string }, band: number) => answers(node.key, band);
+  const answered = counting((node, band) => answers(node.key, band));
 
   it("drops the moves no band's games play, but the set-up's best defence", () => {
     const unplayed = {
@@ -241,21 +264,26 @@ describe('withGames', () => {
     });
   });
 
-  it('drops the replies of a position every band finds thin', () => {
-    const thin = (node: { key: string }, band: number) =>
-      node.key === setup.key
-        ? answers(node.key, band)
-        : repliesFrom(node.key, { [uciOf('Bg5 Nxe4 Bxd8')]: 12 }, 100, 30);
-    // 7.Bxd8 is 12 games of 30: too few to judge, so 6...Nxe4 ends the line.
-    expect(withGames(lines, setup, 2, thin)?.moves[1].then).toEqual({
+  it("reads Maia's estimate where too few of a band's games reach a position", () => {
+    const bxd8 = uciOf('Bg5 Nxe4 Bxd8');
+    const thin: Answer = ({ key }, band) =>
+      key === setup.key ? answers(key, band) : repliesFrom(key, { [bxd8]: 12 }, MIN_GAMES, 30);
+    const maia = (share: number) => counting(thin, () => maiaReplies({ [bxd8]: share }));
+    // 7.Bxd8 is 12 games of 30, too few to judge: Maia's 30% keeps it, and its 1% drops it.
+    expect(withGames(lines, setup, 2, maia(0.3))?.moves[1].then?.moves[0].then).toEqual({
+      games: [30, 0],
+      moves: [{ uci: bxd8, games: [12, 0], estimate: [0.3, 0.3] }],
+    });
+    expect(withGames(lines, setup, 2, maia(0.01))?.moves[1].then).toEqual({
       moves: [{ uci: uciOf('Bg5 Nxe4') }],
     });
   });
 
   // 6.Qe2 Qe7 7.Qd1 Qd8 comes back to the set-up.
   const shuffle = ['Qe2', 'Qe2 Qe7', 'Qe2 Qe7 Qd1', 'Qe2 Qe7 Qd1 Qd8'].map(uciOf);
-  const everyone = (node: { key: string }) =>
-    repliesFrom(node.key, Object.fromEntries(shuffle.map((uci) => [uci, 50])), 0, 100);
+  const everyone = counting((node) =>
+    repliesFrom(node.key, Object.fromEntries(shuffle.map((uci) => [uci, 50])), 0, 100),
+  );
 
   /** The line playing `ucis` one after another, ending with `end`. */
   const chain = ([uci, ...rest]: readonly string[], end?: SetupNode['end']): SetupNode =>
@@ -276,6 +304,22 @@ describe('withGames', () => {
       moves: [{ uci: qe7 }],
       end: 'won',
     });
+  });
+
+  it('keeps the replies after a win where one is another mistake', () => {
+    const [qe2, qe7, qd1, qd8] = shuffle;
+    const mistaken: SetupNode = {
+      moves: [{ uci: qe2, then: chain([qe7, qd1, qd8], 'won') }],
+    };
+    const [reply] = mistaken.moves[0].then!.moves[0].then!.moves;
+    const withMistake = {
+      moves: [
+        { uci: qe2, then: { moves: [{ uci: qe7, then: { moves: [{ ...reply, cost: 0.3 }] } }] } },
+      ],
+    };
+    const ours = withGames(withMistake, setup, 1, everyone)!.moves[0].then!;
+    expect(ours.end).toBeUndefined();
+    expect(ours.moves[0].then?.moves[0].cost).toBe(0.3);
   });
 });
 

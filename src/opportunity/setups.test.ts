@@ -189,6 +189,26 @@ describe('the lines a set-up keeps', () => {
     expect(run(guided).setups[0].lines).toHaveProperty('replies.0.then.uci', uci(`${BE2} h5`));
   });
 
+  it("keeps the guide's move unless another does 5 points better", () => {
+    // Without the second trap, 6...h5 and 6...a6 score alike: Stockfish lists 6...h5 first, the guide 6...a6.
+    const guided: Answers = {
+      ...known,
+      analysis: (spot) =>
+        spot.key === at(BE2).key
+          ? search(BE2, [
+              ['h5', 0.55],
+              ['a6', 0.55],
+            ])
+          : known.analysis(spot),
+      guideMoves: (spot) => (spot.key === at(BE2).key ? [uci(`${BE2} a6`)] : undefined),
+    };
+    expect(run(guided).setups[0].lines).toHaveProperty('replies.0.then.uci', uci(`${BE2} a6`));
+    expect(run({ ...guided, guideMoves: undefined }).setups[0].lines).toHaveProperty(
+      'replies.0.then.uci',
+      uci(`${BE2} h5`),
+    );
+  });
+
   it('reads the full search where a mistake was confirmed, over the sketch', () => {
     // Confirming 7.O-O searches the position after it in full, and that search mates with 7...Qd4.
     const castled = `${BE2} h5 O-O`;

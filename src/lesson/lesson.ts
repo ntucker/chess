@@ -237,6 +237,13 @@ export interface SetupMove {
   readonly uci: Uci;
   /** Its games (`LessonMove.games`): the erring side's moves only, always; the punishing side's never carry counts. */
   readonly games?: readonly number[];
+  /**
+   * Maia's share of it in each band (the network nearest the band's ratings,
+   * `maiaForBand`), on an erring position fewer than `MIN_GAMES` of some
+   * band's games reach: such a band's share (`bandShare`) reads it, since a
+   * share of so few games says nothing.
+   */
+  readonly estimate?: readonly number[];
   /** What it gives away (`Mistake.cost`), where it is a mistake: the erring side's moves only. */
   readonly cost?: number;
   /** The position after it; absent where the line stops with it. */

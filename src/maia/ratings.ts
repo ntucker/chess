@@ -2,3 +2,12 @@
 export const MAIA_RATINGS = [1100, 1200, 1300, 1400, 1500, 1600, 1700, 1800, 1900] as const;
 
 export type MaiaRating = (typeof MAIA_RATINGS)[number];
+
+/**
+ * The network for a lichess rating band from `band` (200 wide, the top one
+ * open-ended): the one nearest the band's middle, the higher of two as near.
+ */
+export const maiaForBand = (band: number): MaiaRating =>
+  MAIA_RATINGS.reduce((near, rating) =>
+    Math.abs(rating - band - 100) <= Math.abs(near - band - 100) ? rating : near,
+  );

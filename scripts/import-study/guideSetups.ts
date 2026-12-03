@@ -23,7 +23,7 @@ import type { SetupFragment } from '@/lesson/finds';
 import type { Lesson, PositionKey, SetupEnds, SetupNode, Uci } from '@/lesson/lesson';
 import { RATING_BANDS } from '@/lichess/explorer';
 import { measureSetup, punishingReply, type Setup } from '@/opportunity/setups';
-import { type Answers, legalChild, type Node, walkTo } from '@/opportunity/walk';
+import { type Answers, legalChild, type Node, type Replies, walkTo } from '@/opportunity/walk';
 
 import { linesTo } from './engineCheck';
 import { allBands, type BandRequest, type FinderHost, settle } from './finderHost';
@@ -132,12 +132,19 @@ const counted = (
 ): Promise<SetupNode> =>
   settle(
     allBands(hosts),
-    (ask: (request: BandRequest) => void) =>
-      withGames(lines, entered, hosts.length, (node, band) => {
-        const replies = hosts[band].answers.replies(node);
-        if (!replies) ask({ kind: 'replies', spot: node, band });
-        return replies;
-      }),
+    (ask: (request: BandRequest) => void) => {
+      const asking =
+        (kind: 'replies' | 'estimate') =>
+        (node: Node, band: number): Replies | undefined => {
+          const answer = hosts[band].answers[kind]?.(node);
+          if (!answer) ask({ kind, spot: node, band });
+          return answer;
+        };
+      return withGames(lines, entered, hosts.length, {
+        replies: asking('replies'),
+        estimate: asking('estimate'),
+      });
+    },
     (_, missing) => asking(missing),
   );
 

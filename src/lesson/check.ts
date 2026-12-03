@@ -66,6 +66,7 @@ import {
 import { needsBookMove } from './cleanRun';
 import { isGuideLine, mistakeLine } from './mistakes';
 import { guideMove, isMetReply } from './select';
+import { MIN_GAMES } from './share';
 import {
   filePawnCount,
   isBackward,
@@ -380,6 +381,7 @@ function checkPerBand(
 
 const COUNT = [isCount, 'one whole count'] as const;
 const SCORE = [isScore, 'one expected score from 0 to 1'] as const;
+const SHARE = [isScore, 'one share from 0 to 1'] as const;
 /** A mistake's cost (`Mistake.cost`): what it gives away, from `MISTAKE_LOSS` to 1. */
 const MISTAKE_COST = [
   (cost: number) => cost >= MISTAKE_LOSS && isScore(cost),
@@ -498,9 +500,10 @@ function checkLineNode(
 }
 
 /**
- * Checks one move of a set-up's lines: counts and a cost on the erring side's
- * moves only, each but the best defence one some band plays enough of its
- * games at the position (`isMetReply`), as the importer keeps them.
+ * Checks one move of a set-up's lines: counts, Maia's estimate (exactly where
+ * some band's games are too few) and a cost on the erring side's moves only,
+ * each but the best defence one some band plays enough at the position
+ * (`isMetReply`), as the importer keeps them.
  */
 function checkLineMove(
   lesson: Lesson,
@@ -510,12 +513,18 @@ function checkLineMove(
   path: string,
   report: Report,
 ) {
-  const { games, cost } = move;
+  const { games, cost, estimate } = move;
   if (!erring) {
-    if (games || cost !== undefined) report(path, 'a punishing move carries no games or cost');
+    if (games || estimate || cost !== undefined)
+      report(path, 'a punishing move carries no games, estimate or cost');
     return;
   }
   checkPerBand(lesson, games, COUNT, `${path}.games`, report, true);
+  // Maia's estimate stands in for a band's share exactly where too few of its games reach the position.
+  const thin = node.games?.some((total) => total < MIN_GAMES) ?? false;
+  checkPerBand(lesson, estimate, SHARE, `${path}.estimate`, report, thin);
+  if (estimate && !thin)
+    report(`${path}.estimate`, "is only where too few of some band's games reach the position");
   if (games && !isMetReply(node, move) && !isBestDefence(move))
     report(`${path}.games`, 'is rare or thin in every band, which only the best defence may be');
   const [isCost, range] = MISTAKE_COST;

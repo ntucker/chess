@@ -193,4 +193,15 @@ describe('useSetupFinder', () => {
     expect(asked).toEqual([[1400, lineKeys([...STAFFORD, 'd2d3']).at(-1)]]);
     expect(mockShares).not.toHaveBeenCalled();
   });
+
+  it("asks the band's Maia network where too few of lichess's games reach a position", async () => {
+    jest
+      .spyOn(explorer.getExplorerCounts, 'fetch')
+      .mockImplementation(async () => ({ counts: { a7a6: 30 }, total: 40 }));
+    await render({ ...ASK, source: { from: 'lichess', band: 1400 } });
+    await analyse(STAFFORD, 'd2d3');
+    // 40 games are too few to judge: the 1400–1599 band's network, Maia 1500, stands in.
+    await act(async () => {});
+    expect(mockShares).toHaveBeenCalledWith(1500, [...STAFFORD, 'd2d3']);
+  });
 });

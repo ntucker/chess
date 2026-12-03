@@ -28,7 +28,7 @@ import type { PositionKey, SetupEnds, Uci } from '@/lesson/lesson';
 import { materialGivenUp } from '@/review/exchange';
 
 import { rankBy } from './finder';
-import { type Limits, LIMITS } from './limits';
+import { GUIDE_MARGIN, type Limits, LIMITS } from './limits';
 import { fullAnalysis, obviouslyWon } from './payoff';
 import {
   type Answers,
@@ -37,6 +37,7 @@ import {
   type Node,
   punishingLoss,
   type Replies,
+  repliesAt,
   type Request,
   requestLog,
   resultAt,
@@ -389,10 +390,10 @@ function setupsFrom(
   /**
    * The erring side's moves at `node` and their weights, each with a bound on
    * the games after it: each over the share floor, the rest of the games on
-   * its best move; only its best where the position is thin, which a bound
-   * on the games reaching it (`games`) can tell without asking (`thinBy`):
-   * every position after a thin one is thinner still. `counted` holds the
-   * replies, unless the position is thin.
+   * its best move. The replies are the counts, or Maia's estimate where too
+   * few games reach `node` (`repliesAt`, which `games` bounds); only its best
+   * where the position is thin and the source has no estimate. `counted`
+   * holds the replies, unless the position is thin.
    */
   const erringMoves = (
     node: Node,
@@ -403,15 +404,12 @@ function setupsFrom(
         readonly counted?: Replies;
       }
     | undefined => {
-    const thinAlready = thinBy(games);
-    const replies = thinAlready ? undefined : answers.replies(node);
-    if (!thinAlready && !replies) ask('replies', node);
+    const replies = repliesAt(node, games, context);
     const analysis = sketch(node);
-    if ((!thinAlready && !replies) || !analysis) return undefined;
+    if (!replies || !analysis) return undefined;
     const best = analysis.lines[0]?.uci;
     // A thin position's own count bounds the games after it, so the walk asks nothing further down.
-    if (!replies || replies.thin)
-      return { moves: best ? [[best, 1, replies?.games ?? games]] : [] };
+    if (replies.thin) return { moves: best ? [[best, 1, replies.games]] : [] };
     const kept = Object.entries(replies.shares).filter(([, share]) => share >= limits.shareFloor);
     const after = (share: number) => replies.games && replies.games * share;
     const rest = 1 - kept.reduce((total, [, share]) => total + share, 0);
@@ -476,22 +474,26 @@ function setupsFrom(
     if (kind) return leaf({ kind, score: scoreOf(analysis) }, analysis.lines[0].uci);
     if (left === 0 || chance < limits.lineFloor) return OPEN;
     const here = scoreOf(analysis);
-    let best: { after: Walked<TheirTurn>; uci: Uci; cost: number } | undefined;
+    const tried: { after: Walked<TheirTurn>; uci: Uci; cost: number; value: number }[] = [];
     let pending = false;
     for (const { uci, cost } of bestMoves(node, analysis)) {
       const after = theirs(legalChild(node, uci, 0), left - 1, chance, games);
       if (!after) pending = true;
       // A move's costs count on its unconverted lines only.
-      else if (
-        !best ||
-        valueAt(after.outcome, here) - after.outcome.open * cost >
-          valueAt(best.after.outcome, here) - best.after.outcome.open * best.cost
-      )
-        best = { after, uci, cost };
+      else
+        tried.push({
+          after,
+          uci,
+          cost,
+          value: valueAt(after.outcome, here) - after.outcome.open * cost,
+        });
     }
     if (pending) return undefined;
-    if (!best) return OPEN;
-    const { after, uci, cost } = best;
+    if (!tried.length) return OPEN;
+    const best = tried.reduce((most, move) => (move.value > most.value ? move : most));
+    // The guide's move stays unless another does `GUIDE_MARGIN` better.
+    const guide = tried.find(({ uci }) => uci === answers.guideMoves?.(node)?.[0]);
+    const { after, uci, cost } = guide && best.value - guide.value < GUIDE_MARGIN ? guide : best;
     return { outcome: scaled(after.outcome, 1, cost), turn: { uci, cost, then: after.turn } };
   };
   const theirs = (
@@ -583,7 +585,7 @@ function setupsFrom(
    * are missing. The row starts at the most reached way in.
    */
   function setupAt(node: Node, ways: readonly Way[]): Setup | undefined {
-    if (walk.isThin(node.key)) return undefined;
+    if (walk.endedThin(node.key)) return undefined;
     const mistakes = mistakesAt(node);
     if (!mistakes?.length) return undefined;
     const way = ways.reduce((most, w) =>
@@ -665,7 +667,7 @@ function setupsFrom(
    * their own; and one ranked below a listed mistake is a mistake too.
    */
   function likelyMistakes(node: Node): SetupMistake[] | undefined {
-    const replies = answers.replies(node);
+    const replies = repliesAt(node, walk.gamesAt(node.key), context);
     if (replies?.thin) return undefined;
     const before = sketch(node);
     if (!replies || !before) return undefined;

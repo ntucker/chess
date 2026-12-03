@@ -5,7 +5,8 @@
  * app labels by, so every opportunity's first move labels as a mistake or a
  * blunder.
  */
-import { MIN_GAMES, RARE_SHARE } from '@/lesson/select';
+import { RARE_SHARE } from '@/lesson/select';
+import { MIN_GAMES } from '@/lesson/share';
 
 export { MIN_GAMES };
 
@@ -61,6 +62,13 @@ export interface Limits {
  * holds our own moves on the way to a set-up to it (`Limits.gambitFloor`).
  */
 export const GAMBIT_FLOOR = 0.3;
+
+/**
+ * How much better (in expected score, 0 to 1) another of our moves must do
+ * on a set-up's lines than the guide's for the walk to play it there instead
+ * (docs/plans/opportunities.md, Our moves): 5 points.
+ */
+export const GUIDE_MARGIN = 0.05;
 
 export const LIMITS: Limits = {
   // The share under which the list calls a reply rare.

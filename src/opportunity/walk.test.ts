@@ -7,10 +7,13 @@ import { LIMITS, MIN_GAMES } from './limits';
 import { at, START } from './opportunity.fixture';
 import {
   type Answers,
+  maiaReplies,
   type MoveCounts,
   reachOf,
+  repliesAt,
   repliesFrom,
   type Request,
+  type Spot,
   Walk,
   walkTo,
 } from './walk';
@@ -28,6 +31,49 @@ describe('repliesFrom', () => {
 
   it('throws on a key that is no position', () => {
     expect(() => repliesFrom('not a key', { e2e4: 30 }, 50)).toThrow('Not a position key');
+  });
+});
+
+describe('repliesAt', () => {
+  const start = walkTo(INITIAL_FEN, [])!;
+  const counted = (total: number) => repliesFrom(start.key, { e2e4: total }, MIN_GAMES, total);
+  const maia = maiaReplies({ d2d4: 1 });
+  /** `repliesAt` at the start with `bound`, answering with `answers`; what it returns and asks. */
+  const read = (bound: number | undefined, answers: Omit<Answers, 'analysis'>) => {
+    const asked: string[] = [];
+    const ask = (kind: Request['kind'], spot: Spot) => asked.push(`${kind} ${spot.key}`);
+    const replies = repliesAt(start, bound, {
+      answers: { analysis: () => undefined, ...answers },
+      ask,
+    });
+    return { replies, asked };
+  };
+
+  it('reads the counts where enough games reach the position', () => {
+    expect(read(undefined, { replies: () => counted(500), estimate: () => maia }).replies).toEqual(
+      counted(500),
+    );
+  });
+
+  it("reads Maia's estimate where too few do, keeping the games as the bound below", () => {
+    expect(read(undefined, { replies: () => counted(40), estimate: () => maia }).replies).toEqual({
+      ...maia,
+      games: 40,
+    });
+    // The bound alone shows it: the counts aren't asked for.
+    expect(read(30, { replies: () => undefined, estimate: () => undefined })).toEqual({
+      replies: undefined,
+      asked: [`estimate ${start.key}`],
+    });
+  });
+
+  it('is thin where the source has no estimate', () => {
+    expect(read(undefined, { replies: () => counted(40) }).replies).toEqual(counted(40));
+    expect(read(30, { replies: () => counted(500) }).replies).toEqual({
+      shares: {},
+      thin: true,
+      games: 30,
+    });
   });
 });
 

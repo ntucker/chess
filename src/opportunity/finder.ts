@@ -33,6 +33,7 @@ import {
   type Node,
   punishingLoss,
   type Replies,
+  repliesAt,
   type Reply,
   type Request,
   requestLog,
@@ -268,8 +269,7 @@ function confirm(
   const cost = moveLoss(before, after, mistake, node.pos.turn)!.loss;
   if (cost < MISTAKE_LOSS) return undefined;
   const replies = acceptedReplies(before, after, side);
-  const played = answers.replies(cue);
-  if (!played) ask('replies', cue);
+  const played = repliesAt(cue, undefined, context);
   const best = legalChild(cue, replies[0], 0);
   const rest = payoff(best, { before, cue: after }, context);
   const known = played && cueGain(cue, after, played, context);

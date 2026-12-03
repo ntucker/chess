@@ -5,10 +5,11 @@
  * and the importer's opportunities step (./finds.ts) both run the finder on it.
  *
  * The opponent's replies come from one source for a whole run (`ReplySource`):
- * the lichess explorer (which needs a token, as ./index.ts says), where a thin
- * position ends the search for mistakes, or, for a run from a position, Maia
- * at a rating (./maia.ts), whose shares are estimates and never thin, worked
- * out again on each run and kept only in memory.
+ * the lichess explorer (which needs a token, as ./index.ts says), with the
+ * band's Maia network (`maiaForBand`) estimating where too few games reach a
+ * position (`Answers.estimate`), or, for a run from a position, Maia at a
+ * rating (./maia.ts), whose shares are estimates and never thin. Maia's are
+ * worked out again on each run and kept only in memory.
  * Stockfish's searches come from the app's engine in Node: sketches stop at the
  * first whole depth of `SKETCH_DEPTH`, full searches are the app's
  * (`APP_SEARCH`). Every lichess and Stockfish answer is appended to the run's
@@ -25,6 +26,7 @@ import { type Analysis, SKETCH_DEPTH, sketched } from '@/evaluation/evaluation';
 import type { Lesson, PositionKey, Uci } from '@/lesson/lesson';
 import { guideOrder } from '@/lesson/mistakes';
 import { findOpportunities, type FinderInput, type FinderResult } from '@/opportunity/finder';
+import { maiaForBand } from '@/maia/ratings';
 import { MIN_GAMES } from '@/opportunity/limits';
 import {
   type Answers,
@@ -163,15 +165,22 @@ async function hosts(
 
   const hosted = sources.map((source): FinderHost => {
     const repliesAt = replySource(source, explorer);
+    // Where lichess's games are too few, Maia's network for the band estimates them.
+    const estimateAt =
+      source.from === 'lichess'
+        ? replySource({ from: 'maia', rating: maiaForBand(source.band) }, explorer)
+        : undefined;
     // By position. Maia reads the moves before a position too, so a Maia run keeps
     // the answer from the first move order that reaches it.
     const replies = new Map<string, Replies>();
-    const ask = async ({ spot }: Request) => {
-      replies.set(spot.key, await repliesAt(spot));
+    const estimates = new Map<string, Replies>();
+    const ask = async ({ kind, spot }: Request) => {
+      if (kind === 'replies') replies.set(spot.key, await repliesAt(spot));
+      else if (estimateAt) estimates.set(spot.key, await estimateAt(spot));
     };
     /** Gets every missing answer: the replies one at a time (the explorer is paced), Stockfish's beside them on the engines. */
     const answer = async (requests: readonly Request[]) => {
-      const isReplies = ({ kind }: Request) => kind === 'replies';
+      const isReplies = ({ kind }: Request) => kind === 'replies' || kind === 'estimate';
       const asked = async () => {
         for (const request of requests.filter(isReplies)) await ask(request);
       };
@@ -181,7 +190,12 @@ async function hosts(
       ]);
     };
     return {
-      answers: { replies: ({ key }) => replies.get(key), analysis, guideMoves },
+      answers: {
+        replies: ({ key }) => replies.get(key),
+        ...(estimateAt && { estimate: ({ key }: Spot) => estimates.get(key) }),
+        analysis,
+        guideMoves,
+      },
       answer,
       stop: engine.stop,
     };

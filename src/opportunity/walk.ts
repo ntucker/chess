@@ -28,7 +28,7 @@ export type MoveCounts = Readonly<Record<Uci, number>>;
 /**
  * A position's replies as the run's one source gives them: each move's share
  * of the games there (0 to 1; a move missing was not played), and whether too
- * few games reach the position to judge it. The walk ends at a thin position.
+ * few games reach the position to judge it (`repliesAt`).
  * Every key is a legal move there (`repliesFrom` drops any that isn't).
  */
 export interface Replies {
@@ -57,6 +57,12 @@ export type ReplySource =
 export interface Answers {
   /** The replies played at the position (one source and band for the whole run). */
   replies(spot: Spot): Replies | undefined;
+  /**
+   * Maia's estimate of the replies, at the rating nearest the run's band
+   * (`maiaForBand`), where the source counts games: it stands in where too
+   * few games reach a position to judge it (`repliesAt`).
+   */
+  estimate?(spot: Spot): Replies | undefined;
   /** Stockfish's analysis of the position: the deepest the host has, final or not. */
   analysis(spot: Spot): Analysis | undefined;
   /**
@@ -74,7 +80,7 @@ export interface Answers {
  * reached `SKETCH_DEPTH`, `src/evaluation/evaluation.ts`) or a full search (a final analysis).
  */
 export interface Request {
-  readonly kind: 'replies' | 'sketch' | 'full';
+  readonly kind: 'replies' | 'estimate' | 'sketch' | 'full';
   readonly spot: Spot;
 }
 
@@ -175,6 +181,36 @@ export function walkTo(start: string, line: readonly Uci[]): Node | undefined {
 /** A position the counts along the way show fewer than `MIN_GAMES` games play into (`games`) is thin without asking. */
 export const thinBy = (games: number | undefined) => games !== undefined && games < MIN_GAMES;
 
+/**
+ * The erring side's replies at `node`, `bound` the most games a way in brings
+ * there (`Walk.gamesAt`), if known: the counts, unless too few games reach it
+ * to judge by them (`thinBy`: by `bound` without asking, else by their own
+ * total). There Maia's estimate stands in (`Answers.estimate`), keeping the
+ * games as the bound below, so the positions after it ask Maia alone; thin
+ * where the source has none. Undefined while an answer is missing, which it
+ * asks for.
+ */
+export function repliesAt(
+  node: Spot,
+  bound: number | undefined,
+  { answers, ask }: Pick<Context, 'answers' | 'ask'>,
+): Replies | undefined {
+  let counted: Replies | undefined;
+  if (!thinBy(bound)) {
+    counted = answers.replies(node);
+    if (!counted) {
+      ask('replies', node);
+      return undefined;
+    }
+    if (!counted.thin) return counted;
+  }
+  const games = counted?.games ?? bound;
+  if (!answers.estimate) return counted ?? { shares: {}, thin: true, games };
+  const estimate = answers.estimate(node);
+  if (!estimate) ask('estimate', node);
+  return estimate && { ...estimate, games };
+}
+
 /** One move the walk took: between which positions, and its share of the games where it is played (1 for a chosen move). */
 export interface Move {
   readonly from: PositionKey;
@@ -202,8 +238,9 @@ export interface Reply {
  * to follow (`follow`); the walk keeps the rest. It skips a position walked
  * already, one past the ply cap (`maxPlies` after `line`) and one where the
  * game is over, offers no reply that ends the game (nothing is left to
- * punish), and goes on from a reply only at the reach floor or over. It ends
- * where a position is thin: by its own count, or, without asking the host,
+ * punish), and goes on from a reply only at the reach floor or over. Where a
+ * position is thin, it walks on by Maia's estimate, or ends where the source
+ * has none (`repliesAt`): thin by its own count, or, without asking the host,
  * by the counts along the way (`gamesAt`): the most games any way in the
  * walk has found plays into it. That is an estimate, not a limit: other move
  * orders can bring more games, and a position walked as thin is walked again
@@ -253,6 +290,11 @@ export class Walk implements Iterable<Node> {
     return thinBy(this.games.get(key));
   }
 
+  /** Whether the walk ended at `key` as thin (`thin`). */
+  endedThin(key: PositionKey) {
+    return this.thinEnds.has(key);
+  }
+
   /** Where the walk ended thin. */
   get thin(): readonly Node[] {
     return [...this.thinEnds.values()];
@@ -279,19 +321,16 @@ export class Walk implements Iterable<Node> {
 
   /**
    * The erring side's replies at `node` the walk can follow: those over the
-   * share floor, most played first. `'thin'` where too few games reach it;
-   * undefined while its replies are asked for.
+   * share floor, most played first (`repliesAt`). `'thin'` where too few
+   * games reach it and the source has no estimate; undefined while its
+   * replies are asked for.
    */
   replies(node: Node): readonly Reply[] | 'thin' | undefined {
-    if (this.isThin(node.key)) return this.endsThin(node);
+    const counted = repliesAt(node, this.games.get(node.key), this.context);
+    if (!counted) return undefined;
+    if (counted.thin) return this.endsThin(node);
     // Walked again once another way in lifted it: no longer thin unless its own count says so.
     this.thinEnds.delete(node.key);
-    const counted = this.context.answers.replies(node);
-    if (!counted) {
-      this.context.ask('replies', node);
-      return undefined;
-    }
-    if (counted.thin) return this.endsThin(node);
     return Object.entries(counted.shares)
       .filter(([, share]) => share >= this.context.limits.shareFloor)
       .sort(([, a], [, b]) => b - a)
@@ -327,6 +366,8 @@ export class Walk implements Iterable<Node> {
     this.games.set(key, Math.max(this.games.get(key) ?? 0, games));
     const walked = this.visited.get(key);
     if (walked && wasThin && !this.isThin(key)) {
+      // Its counts now stand in for the estimate it was walked by.
+      for (const [id, move] of this.taken) if (move.from === key) this.taken.delete(id);
       this.visited.delete(key);
       this.frontier.push(walked);
     }

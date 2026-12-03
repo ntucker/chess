@@ -21,6 +21,7 @@ import {
   type Node,
   punishingLoss,
   type Replies,
+  repliesAt,
   resultAt,
 } from './walk';
 
@@ -145,18 +146,14 @@ export function obviouslyWon(
 
 /**
  * The erring side's move at `node`, and whether the guide gave it: the
- * guide's, else its most played reply, else Stockfish's best where the
- * position is thin; undefined while an answer is missing.
+ * guide's, else its most played reply (`repliesAt`), else Stockfish's best
+ * where the position is thin; undefined while an answer is missing.
  */
 function erringMove(node: Node, context: Context): { uci: Uci; guided: boolean } | undefined {
-  const { answers, ask } = context;
-  const guide = answers.guideMoves?.(node)?.[0];
+  const guide = context.answers.guideMoves?.(node)?.[0];
   if (guide !== undefined) return { uci: guide, guided: true };
-  const replies = answers.replies(node);
-  if (!replies) {
-    ask('replies', node);
-    return undefined;
-  }
+  const replies = repliesAt(node, undefined, context);
+  if (!replies) return undefined;
   const uci = mostPlayed(replies) ?? fullAnalysis(node, context)?.lines[0].uci;
   return uci === undefined ? undefined : { uci, guided: false };
 }

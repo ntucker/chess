@@ -79,18 +79,13 @@ export interface Candidate {
  */
 export const RARE_SHARE = 0.05;
 
-/** A position fewer games reach is too thin to judge: the finder's walk stops there (`repliesFrom`). */
-export const MIN_GAMES = 100;
-
 /**
- * Whether some band plays `move` `RARE_SHARE` or more of its games at `node`,
- * a position `MIN_GAMES` or more of that band's games reach: a reply a
- * set-up's tree keeps for the learner (`SetupNode.moves`).
+ * Whether some band plays `move` `RARE_SHARE` or more of the time at `node`,
+ * by its games or, where too few reach `node`, by Maia's estimate
+ * (`bandShare`): a reply a set-up's tree keeps for the learner (`SetupNode.moves`).
  */
-export const isMetReply = (node: Pick<SetupNode, 'games'>, move: Pick<SetupMove, 'games'>) =>
-  node.games?.some(
-    (total, band) => total >= MIN_GAMES && (move.games?.[band] ?? 0) / total >= RARE_SHARE,
-  ) ?? false;
+export const isMetReply = (node: SetupNode, move: SetupMove) =>
+  node.games?.some((_, band) => (bandShare(node, band)(move) ?? 0) >= RARE_SHARE) ?? false;
 
 /** The most played this many candidates are never rare, so a short list hides nothing. */
 export const ALWAYS_LISTED = 5;

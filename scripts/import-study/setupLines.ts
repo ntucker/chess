@@ -147,12 +147,15 @@ const UNREACHED: Replies = { shares: {}, thin: true, games: 0 };
 
 /**
  * `lines` (from the set-up `at`) with each of `bands` bands' games on the
- * erring side's positions and moves, the most played over every band first;
- * undefined while an answer is missing. `replies(node, band)` is that band's
- * answer at an erring position, undefined until it has one (the caller asks
- * for it then). A band isn't asked where no game of it reaches the position:
- * a move of the erring side's before it was played 0 times there. It counts 0,
- * as `addPopularity` (./popularity.ts) counts a guide position no game reaches.
+ * erring side's positions and moves, the most played over every band first,
+ * and Maia's estimate of each move (`SetupMove.estimate`) where too few of
+ * some band's games reach the position; undefined while an answer is missing.
+ * `answers.replies(node, band)` is that band's counts at an erring position,
+ * `answers.estimate(node, band)` Maia's, each undefined until it has one (the
+ * caller asks for it then). A band isn't asked for counts where no game of it
+ * reaches the position: a move of the erring side's before it was played 0
+ * times there. It counts 0, as `addPopularity` (./popularity.ts) counts a
+ * guide position no game reaches.
  *
  * It keeps only what a learner meets:
  * - The erring side's moves some band plays enough at a position enough of
@@ -161,14 +164,18 @@ const UNREACHED: Replies = { shares: {}, thin: true, games: 0 };
  *   walk plays Stockfish's moves to finish the line.
  * - A line ends with the punishing move before an erring position that keeps
  *   no move, or that the line has already passed through (a repetition).
- * - Where every reply the erring side keeps ends at once in a concrete win,
- *   the punishing move before them ends the line with `end: 'won'`.
+ * - Where every reply the erring side keeps ends at once in a concrete win
+ *   and none is a mistake, the punishing move before them ends the line with
+ *   `end: 'won'`.
  */
 export function withGames(
   lines: SetupNode,
   at: Node,
   bands: number,
-  replies: (node: Node, band: number) => Replies | undefined,
+  answers: {
+    readonly replies: (node: Node, band: number) => Replies | undefined;
+    readonly estimate: (node: Node, band: number) => Replies | undefined;
+  },
 ): SetupNode | undefined {
   let missing = false;
   const visit = (
@@ -193,21 +200,30 @@ export function withGames(
       const ours = next(move, reached);
       const kept = ours.then?.moves ?? [];
       if (!kept.length) return { ...node, moves: [{ uci: ours.uci }] };
-      if (kept.every((reply) => reply.then?.end === 'won'))
+      // Nothing more to learn once the win is in, unless a reply there is another mistake.
+      if (kept.every((reply) => reply.then?.end === 'won' && reply.cost === undefined))
         return { ...node, moves: [{ uci: ours.uci }], end: 'won' };
       return { ...node, moves: [ours] };
     }
-    const asked = reached.map((yes, band) => (yes ? replies(here, band) : UNREACHED));
-    const answers = asked.filter((answer) => answer !== undefined);
-    if (answers.length < asked.length) {
+    const asked = reached.map((yes, band) => (yes ? answers.replies(here, band) : UNREACHED));
+    const thin = asked.some((answer) => answer?.thin);
+    const guessed = thin ? asked.map((_, band) => answers.estimate(here, band)) : [];
+    const counts = asked.filter((answer) => answer !== undefined);
+    const estimates = guessed.filter((answer) => answer !== undefined);
+    if (counts.length < asked.length || estimates.length < guessed.length) {
       missing = true;
       return node;
     }
-    const games = answers.map((answer) => answer.games ?? 0);
+    const games = counts.map((answer) => answer.games ?? 0);
     const counted = node.moves.flatMap((move) => {
-      const counts = answers.map((answer) => played(answer, move.uci));
-      if (!isMetReply({ games }, { games: counts }) && !isBestDefence(move)) return [];
-      return [{ ...next(move, counts.map(Boolean)), games: counts }];
+      const played = counts.map((answer) => playedIn(answer, move.uci));
+      const stored: SetupMove = {
+        ...move,
+        games: played,
+        ...(thin && { estimate: estimates.map(({ shares }) => rounded(shares[move.uci] ?? 0)) }),
+      };
+      if (!isMetReply({ moves: [], games }, stored) && !isBestDefence(move)) return [];
+      return [next(stored, played.map(Boolean))];
     });
     return { ...node, moves: counted.sort(mostPlayedFirst), games };
   };
@@ -220,6 +236,9 @@ export function withGames(
   );
   return missing ? undefined : counted;
 }
+/** A share as stored: to a tenth of a percent. */
+const rounded = (share: number) => Math.round(share * 1000) / 1000;
+
 /** The games that played `uci` in a band's `replies`: its share of the games reaching the position. */
-const played = ({ shares, games }: Replies, uci: Uci) =>
+const playedIn = ({ shares, games }: Replies, uci: Uci) =>
   Math.round((shares[uci] ?? 0) * (games ?? 0));
