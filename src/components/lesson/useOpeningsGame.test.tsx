@@ -11,7 +11,7 @@ import { LessonIndexContext, type LessonId } from '@/resources/lesson';
 import { opportunityHref } from '@/review/address';
 import { SettingsProvider, useSettings } from '@/settings/SettingsProvider';
 
-import { type Address, useOpeningsGame } from './useOpeningsGame';
+import { type Address, START_PARAMS, useOpeningsGame } from './useOpeningsGame';
 
 const mockRouter = {
   push: jest.fn(),
@@ -190,9 +190,8 @@ describe('useOpeningsGame', () => {
     const line = uciLine('e4', 'c6', 'd4');
     const at = (ply?: number) => opportunityHref('caro-kann', line, 'cue', ply).params;
     // Each write names the game and clears every start param it doesn't name.
-    const start = ['variation', 'moves', 'ply', 'side', 'white', 'black', 'from', 'result'];
     const written = (ply: number) => ({
-      ...Object.fromEntries(start.map((param) => [param, undefined])),
+      ...Object.fromEntries(START_PARAMS.map((param) => [param, undefined])),
       ...at(ply),
     });
     const key = `${entry}.0`;
@@ -206,7 +205,11 @@ describe('useOpeningsGame', () => {
     // At the last move it names no ply, so it clears it.
     await render('caro-kann', undefined, key, at(1));
     await act(() => latest().store[1]({ type: 'goto', ply: 3 }));
-    expect(mockRouter.setParams.mock.lastCall).toStrictEqual([written(3)]);
+    expect(mockRouter.setParams.mock.calls).toStrictEqual([
+      [written(2)],
+      [written(1)],
+      [written(3)],
+    ]);
   });
 
   it('opens a variation picked from another lesson, or of the same name in another lesson', async () => {

@@ -30,10 +30,10 @@ import type { OpeningsParams } from './useOpeningsAddress';
 export type Address = Omit<OpeningsParams, 'id'> & { readonly address?: LessonId };
 /**
  * The params of an address that say where the game starts and whose game it
- * is, which a drop clears. Not `opportunity`, which names the entry: a drop
- * or a change of lesson keeps it.
+ * is, which a set clears unless it names them. Not `opportunity`, which
+ * names the entry: a set or a change of lesson keeps it.
  */
-const START_PARAMS = [
+export const START_PARAMS = [
   'variation',
   'moves',
   'ply',
