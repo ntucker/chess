@@ -59,8 +59,8 @@ export interface Keeper {
   readonly scrolled: (y: number) => void;
   /** Its scroll view's layout, `height` tall. */
   readonly resized: (height: number) => void;
-  /** How far it and the scroll views around it are scrolled, as boxes inside them show it. */
-  readonly scrolledBy: () => number;
+  /** How far it and the scroll views around it are scrolled, all told: what moved their content on screen. */
+  readonly scrollOffset: () => number;
 }
 
 /**
@@ -143,8 +143,9 @@ export function keeperOfRows(fade: number, around?: Keeper): Keeper {
       top = y;
     },
     resized: (now) => {
+      // The views around scrolling move its top on screen too, but resize nothing: add them back.
       const edgeNow = view
-        ? view.getBoundingClientRect().top + (around?.scrolledBy() ?? 0)
+        ? view.getBoundingClientRect().top + (around?.scrollOffset() ?? 0)
         : undefined;
       const topMoved = edge === undefined || edgeNow === undefined ? 0 : edgeNow - edge;
       edge = edgeNow;
@@ -153,6 +154,6 @@ export function keeperOfRows(fade: number, around?: Keeper): Keeper {
       if (topMoved !== 0 && top > 0) scrollTo(Math.max(0, top + topMoved));
       reshow();
     },
-    scrolledBy: () => (view?.scrollTop ?? 0) + (around?.scrolledBy() ?? 0),
+    scrollOffset: () => (view?.scrollTop ?? 0) + (around?.scrollOffset() ?? 0),
   };
 }
