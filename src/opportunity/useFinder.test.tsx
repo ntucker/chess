@@ -4,7 +4,13 @@ import { act } from 'react';
 import { createRoot, type Root } from 'test-renderer';
 
 import type { Uci } from '@/lesson/lesson';
-import { AnalysisManager, getAnalysis, PositionAnalysis } from '@/resources/analysis';
+import {
+  type AnalysisEngine,
+  AnalysisManager,
+  getAnalysis,
+  getRankedAnalysis,
+  PositionAnalysis,
+} from '@/resources/analysis';
 import { getMaiaShares } from '@/resources/maia';
 import { listing } from '@/review/review.fixture';
 
@@ -21,12 +27,38 @@ import {
   useSetupMeasure,
 } from './useFinder';
 
-// Every search the estimate asks Stockfish for, and whether it waits behind the others; none answers.
-const mockWatched: { line: string; behind: boolean }[] = [];
+/** A search the estimate asked for: its position, whether it waits behind the others, and its own ranks if any. */
+interface Watched {
+  readonly line: string;
+  readonly behind: boolean;
+  readonly ranks?: number;
+}
+const watched = (
+  line: readonly string[],
+  options?: { readonly behind?: boolean; readonly ranks?: number },
+): Watched => ({
+  line: line.join(' '),
+  behind: !!options?.behind,
+  ...(options?.ranks && { ranks: options.ranks }),
+});
+// Every search the estimate asks Stockfish and Patricia for; none answers.
+const mockWatched: Watched[] = [];
+const mockPatricia: Watched[] = [];
 jest.mock('@/stockfish/engine', () => ({
+  widerRanks:
+    jest.requireActual<typeof import('@/stockfish/engine')>('@/stockfish/engine').widerRanks,
   liteStockfish: {
     watch: (line: readonly string[], _watcher: unknown, options?: { behind?: boolean }) => {
-      mockWatched.push({ line: line.join(' '), behind: !!options?.behind });
+      mockWatched.push(watched(line, options));
+      return () => {};
+    },
+  },
+}));
+jest.mock('@/patricia/engine', () => ({
+  CANDIDATE_NODES: 1_000_000,
+  patricia: {
+    watch: (line: readonly string[], _watcher: unknown, options?: { behind?: boolean }) => {
+      mockPatricia.push(watched(line, options));
       return () => {};
     },
   },
@@ -39,11 +71,13 @@ jest.mock('@/maia/engine', () => ({
   maiaEvaluation: jest.fn(),
 }));
 const mockNeeds: boolean[] = [];
+const mockNeedsPatricia: boolean[] = [];
 jest.mock('@/engine/demand', () => ({
   useNeedsStockfish: (needed: boolean) => void mockNeeds.push(needed),
+  useNeedsPatricia: (needed: boolean) => void mockNeedsPatricia.push(needed),
 }));
 
-/** The Stafford Gambit after 4...dxc6, White to move. */
+/** The Stafford Gambit after 4...dxc6, White to move: the run's side, so searched for its top 5 (`LIVE_SETUP_LIMITS`). */
 const STAFFORD: readonly Uci[] = ['e2e4', 'e7e5', 'g1f3', 'g8f6', 'f3e5', 'b8c6', 'e5c6', 'd7c6'];
 const ASK: FinderAsk = { line: STAFFORD, side: 'white', source: { from: 'maia', rating: 1500 } };
 
@@ -68,10 +102,15 @@ const render = (ask: FinderAsk | undefined) =>
     );
   });
 
-/** Stores Stockfish's final analysis after `line`, with `best` its one line. */
-const analyse = (line: readonly Uci[], best: Uci) =>
+/** Stores `engine`'s final analysis after `line`, ranking `ranks` moves of its own where set, with `best` its one line. */
+const analyse = (
+  line: readonly Uci[],
+  best: Uci,
+  ranks?: number,
+  engine: AnalysisEngine = 'stockfish',
+) =>
   act(async () => {
-    const args = { engine: 'stockfish', moves: line.join(' ') } as const;
+    const args = { engine, moves: line.join(' '), ...(ranks && { ranks }) };
     controllers[0].set(PositionAnalysis, args, { ...args, ...listing([best, 0.6]) });
   });
 
@@ -84,7 +123,9 @@ afterEach(async () => {
   root = undefined;
   controllers.length = 0;
   mockWatched.length = 0;
+  mockPatricia.length = 0;
   mockNeeds.length = 0;
+  mockNeedsPatricia.length = 0;
   runs.length = 0;
   mockShares.mockClear();
   jest.restoreAllMocks();
@@ -99,15 +140,23 @@ describe('useSetupFinder', () => {
     expect(mockNeeds.at(-1)).toBe(false);
   });
 
-  it("searches where it opens behind the board's searches, then asks Maia for the replies to Stockfish's move", async () => {
+  it("searches where it opens behind the board's searches, for its side's top 5, then asks Maia for the replies to Stockfish's move", async () => {
     await render(ASK);
     expect(runs.at(-1)!.running).toBe(true);
     expect(mockNeeds.at(-1)).toBe(true);
-    expect(mockWatched).toEqual([{ line: STAFFORD.join(' '), behind: true }]);
+    expect(mockWatched).toEqual([watched(STAFFORD, { behind: true, ranks: 5 })]);
     expect(mockShares).not.toHaveBeenCalled();
 
-    await analyse(STAFFORD, 'd2d3');
+    await analyse(STAFFORD, 'd2d3', 5);
     expect(mockShares).toHaveBeenCalledWith(1500, [...STAFFORD, 'd2d3']);
+  });
+
+  it("asks Patricia for its top 5 where it opens, beside Stockfish's search", async () => {
+    await render(ASK);
+    expect(mockNeedsPatricia.at(-1)).toBe(true);
+    expect(mockPatricia).toEqual([watched(STAFFORD, { behind: true, ranks: 5 })]);
+    await analyse(STAFFORD, 'd2d3', 5, 'patricia');
+    expect(mockNeedsPatricia.at(-1)).toBe(false);
   });
 
   it('stops asking once the ask is gone', async () => {
@@ -137,8 +186,10 @@ describe('useSetupFinder', () => {
 
   it('leaves out an answer that failed, ends the run when only failed ones are left, and retries them', async () => {
     await render(ASK);
+    await analyse(STAFFORD, 'd2d3', 5, 'patricia');
     await act(async () => {
-      controllers[0].setError(getAnalysis, 'stockfish', STAFFORD, new Error('gave up'));
+      const search = { engine: 'stockfish', ranks: 5 } as const;
+      controllers[0].setError(getRankedAnalysis, search, STAFFORD, new Error('gave up'));
     });
     expect(runs.at(-1)).toMatchObject({ setups: [], running: false });
     expect(mockNeeds.at(-1)).toBe(false);
@@ -146,11 +197,11 @@ describe('useSetupFinder', () => {
     mockWatched.length = 0;
     await act(async () => runs.at(-1)!.retry!());
     expect(runs.at(-1)).toMatchObject({ running: true, retry: undefined });
-    expect(mockWatched).toContainEqual({ line: STAFFORD.join(' '), behind: true });
+    expect(mockWatched).toContainEqual(watched(STAFFORD, { behind: true, ranks: 5 }));
 
     // Maia's failure is left out and retried the same way.
     mockShares.mockImplementationOnce(() => new Promise(() => {}));
-    await analyse(STAFFORD, 'd2d3');
+    await analyse(STAFFORD, 'd2d3', 5);
     expect(runs.at(-1)!.running).toBe(true);
     await act(async () => {
       controllers[0].setError(getMaiaShares, 1500, [...STAFFORD, 'd2d3'], new Error('threw'));
@@ -195,7 +246,7 @@ describe('useSetupFinder', () => {
       return counted;
     });
     await render({ ...ASK, source: { from: 'lichess', band: 1400 } });
-    await analyse(STAFFORD, 'd2d3');
+    await analyse(STAFFORD, 'd2d3', 5);
     expect(asked).toEqual([[1400, lineKeys([...STAFFORD, 'd2d3']).at(-1)]]);
     expect(mockShares).not.toHaveBeenCalled();
   });

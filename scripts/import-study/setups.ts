@@ -8,7 +8,8 @@
  * override those limits. It shares the opportunities report's answers in
  * .cache/opportunities/. Each row links to its set-up in the live app.
  * `--estimate` measures set-ups as the live list does (`estimateSetups`), with
- * its limits (`LIVE_SETUP_LIMITS`) unless `--plies` overrides them.
+ * its limits (`LIVE_SETUP_LIMITS`) unless `--plies` overrides them, but
+ * without Patricia's moves, since Node has no Patricia.
  */
 import { writeFileSync } from 'node:fs';
 
@@ -98,7 +99,7 @@ function setupReport(
   return [
     `# Set-ups for ${side} after ${numberedAfter(start, [], line) || 'the start'}`,
     '',
-    `lichess ${band} band. Board ${board === undefined ? '?' : points(board)} points. Routes up to ${limits.maxPlies} plies${estimate ? '' : `; up to ${limits.setupMoves} of our moves past the entering move`}, our candidates from Stockfish's top ${limits.ourMoves}: the best move, any giving away under ${points(INACCURACY_LOSS)} points, and piece sacrifices that keep ${points(LIMITS.gambitFloor)} or more against best defence${estimate ? '' : `, lines rarer than ${percent(limits.lineFloor)} count as open`}. ${setups.length} set-ups with a payoff over ${points(LIMITS.minPayoff)} points.`,
+    `lichess ${band} band. Board ${board === undefined ? '?' : points(board)} points. Routes up to ${limits.maxPlies} plies${estimate ? '' : `; up to ${limits.setupMoves} of our moves past the entering move`}, our candidates from Stockfish's top ${limits.ourMoves}: the best move, any giving away under ${points(INACCURACY_LOSS)} points, and piece sacrifices that keep ${points(LIMITS.gambitFloor)} or more against best defence${estimate ? ` (the app tries Patricia's top ${LIVE_SETUP_LIMITS.patriciaMoves} at the board too, which Node can't run)` : ''}${estimate ? '' : `, lines rarer than ${percent(limits.lineFloor)} count as open`}. ${setups.length} set-ups with a payoff over ${points(LIMITS.minPayoff)} points.`,
     '',
     `Route: from the board, ending with our entering move, with a link to the set-up position in Opening Night. Set up: the chance the opponent's moves lead there. ${estimate ? 'Estimated from sketches alone, as the live list is: no lines are played out. Trapped: the summed share of the likely mistakes.' : 'Trapped: the share of lines ending above the baseline.'} Gain: payoff ÷ trapped, in points. Payoff: points over the baseline, the higher of the board's score and the score before our entering move. Score: set up × payoff, in thousandths. Before: our best-play score before the entering move. Entering: what our entering move gives away beside the best. Likely mistakes: replies 5%+ that lose 10+ points.`,
     '',

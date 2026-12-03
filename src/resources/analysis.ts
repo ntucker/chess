@@ -23,22 +23,33 @@ import {
 import { lastPosition } from '@/game/replay';
 import { maiaEvaluation } from '@/maia/engine';
 import { JUDGE_RATING } from '@/maia/maia';
+import { CANDIDATE_NODES, patricia } from '@/patricia/engine';
 import { liteStockfish } from '@/stockfish/engine';
 
 /**
+ * The engines whose analyses the store keeps: those that judge positions
+ * (`EvaluationEngine`), and Patricia, whose top moves the set-up finder
+ * tries as candidates (`CANDIDATE_NODES`).
+ */
+export type AnalysisEngine = EvaluationEngine | 'patricia';
+
+/**
  * How `engine` judges the position after `moves` (UCI, space-separated): one
- * record per engine and position, whichever screen asks. Stockfish's deepens
- * while its search runs; once `final`, it never changes.
+ * record per engine, position and number of moves ranked (`ranks`, where a
+ * search ranks its own), whichever screen asks. Stockfish's deepens while its
+ * search runs; once `final`, it never changes.
  */
 export class PositionAnalysis extends Entity implements Analysis {
-  readonly engine: EvaluationEngine = 'stockfish';
+  readonly engine: AnalysisEngine = 'stockfish';
   readonly moves: string = '';
+  /** How many moves its search ranks, where not the engine's own number (`WatchOptions.ranks`). */
+  readonly ranks?: number;
   readonly lines: readonly AnalysisLine[] = [];
   readonly depth: number = 0;
   readonly final: boolean = false;
 
   pk() {
-    return `${this.engine} ${this.moves}`;
+    return `${this.engine}${this.ranks ? ` x${this.ranks}` : ''} ${this.moves}`;
   }
 
   static key = 'PositionAnalysis';
@@ -54,10 +65,11 @@ export class PositionAnalysis extends Entity implements Analysis {
   }
 }
 
-/** Which `PositionAnalysis` holds `engine`'s analysis of the position after `line`. */
-export const analysisKey = (engine: EvaluationEngine, line: readonly string[]) => ({
+/** Which `PositionAnalysis` holds `engine`'s analysis of the position after `line`, ranking `ranks` moves where set. */
+export const analysisKey = (engine: AnalysisEngine, line: readonly string[], ranks?: number) => ({
   engine,
   moves: line.join(' '),
+  ...(ranks && { ranks }),
 });
 
 /**
@@ -67,13 +79,15 @@ export const analysisKey = (engine: EvaluationEngine, line: readonly string[]) =
  * once. Returns a function that stops watching.
  */
 function watchAnalysis(
-  engine: EvaluationEngine,
+  engine: AnalysisEngine,
   line: readonly string[],
   watcher: Watcher,
   options?: WatchOptions,
 ): () => void {
   const { result } = lastPosition(line);
   if (engine === 'stockfish' && !result) return liteStockfish.watch(line, watcher, options);
+  if (engine === 'patricia' && !result)
+    return patricia.watch(line, watcher, { ...options, nodes: CANDIDATE_NODES });
   let watching = true;
   (result ? Promise.resolve(resultEvaluation(result)) : maiaEvaluation(JUDGE_RATING, line)).then(
     (evaluation) => {
@@ -132,12 +146,41 @@ export const getAnalysisBehind = getAnalysis.extend({
   fetch: searchedTo({ behind: true }),
 });
 
+/**
+ * `getAnalysisBehind` for a search that ranks `ranks` moves of its own
+ * (`WatchOptions.ranks`), kept in a `PositionAnalysis` of its own: the
+ * set-up finder's, which ranks more of its side's moves than the app's
+ * search (`Limits.ourMoves`), and Patricia's for it (`patricia`, its best
+ * moves from `CANDIDATE_NODES` positions; it needs PatriciaHost mounted:
+ * `useNeedsPatricia`).
+ *
+ * ```ts
+ * useSubscription(getRankedAnalysis, ...(next ? ([{ engine: 'stockfish', ranks: 5 }, next] as const) : [null]));
+ * ```
+ */
+export const getRankedAnalysis = new Endpoint(
+  ({ engine, ranks }: RankedSearch, line: readonly string[]) =>
+    searched(engine, line, { behind: true, ranks }),
+  { schema: PositionAnalysis, name: 'getRankedAnalysis', dataExpiryLength: Infinity },
+);
+
+/** Which engine searches for `getRankedAnalysis`, and how many moves it ranks. */
+export interface RankedSearch {
+  readonly engine: AnalysisEngine;
+  readonly ranks: number;
+}
+
 /** The fetch of `getAnalysis` and `getAnalysisBehind`: the final analysis, watched with `options`. */
 function searchedTo(options?: WatchOptions) {
-  return async (engine: EvaluationEngine, line: readonly string[]) => ({
-    ...analysisKey(engine, line),
+  return (engine: AnalysisEngine, line: readonly string[]) => searched(engine, line, options);
+}
+
+/** The final analysis of `engine`'s search of the position after `line`, watched with `options`. */
+async function searched(engine: AnalysisEngine, line: readonly string[], options?: WatchOptions) {
+  return {
+    ...analysisKey(engine, line, options?.ranks),
     ...(await finalAnalysis((watcher) => watchAnalysis(engine, line, watcher, options))),
-  });
+  };
 }
 
 /**
@@ -174,24 +217,41 @@ export const storedAnalyses = (
 ) => lines.map((line) => ctrl.get(PositionAnalysis, analysisKey(engine, line), state));
 
 /**
- * Why `engine`'s search of the position after `line` gave up (the engine
- * stopped on it too often), when it did: the error `AnalysisManager` stores.
- * `ctrl.invalidate(getAnalysis, engine, line)` clears it and starts the
- * search again for a screen still showing the position. A screen that shows
- * it later starts it again too, and the error stays until that search
- * reports a depth.
+ * Why `engine`'s search of the position after `line` (ranking `ranks` moves
+ * where set: `getRankedAnalysis`) gave up (the engine stopped on it too
+ * often), when it did: the error `AnalysisManager` stores. `retryAnalysis`
+ * clears it and starts the search again for a screen still showing the
+ * position. A screen that shows it later starts it again too, and the error
+ * stays until that search reports a depth.
  */
 export const analysisError = (
   ctrl: Controller,
-  engine: EvaluationEngine,
+  engine: AnalysisEngine,
   line: readonly string[],
   state: State<unknown>,
-) => ctrl.getError(getAnalysis, engine, line, state);
+  ranks?: number,
+) =>
+  ranks
+    ? ctrl.getError(getRankedAnalysis, { engine, ranks }, line, state)
+    : ctrl.getError(getAnalysis, engine, line, state);
+
+/** Clears the error of a search that gave up (`analysisError`), which starts it again for a screen still showing it. */
+export const retryAnalysis = (
+  ctrl: Controller,
+  engine: AnalysisEngine,
+  line: readonly string[],
+  ranks?: number,
+) =>
+  ranks
+    ? ctrl.invalidate(getRankedAnalysis, { engine, ranks }, line)
+    : ctrl.invalidate(getAnalysis, engine, line);
 
 /** A position some screen shows (`useAnalysis`), and its search's watch, while it runs. */
 interface Shown {
-  readonly engine: EvaluationEngine;
+  readonly engine: AnalysisEngine;
   readonly line: readonly string[];
+  /** How many moves its search ranks, where set (`WatchOptions.ranks`). */
+  readonly ranks?: number;
   /** Searched behind every other position (`getAnalysisBehind`). */
   readonly behind: boolean;
   /** How many screens show it. */
@@ -218,11 +278,16 @@ export class AnalysisManager implements Manager {
     return (next) => async (action) => {
       if (
         (action.type === actionTypes.SUBSCRIBE || action.type === actionTypes.UNSUBSCRIBE) &&
-        (action.endpoint === getAnalysis || action.endpoint === getAnalysisBehind)
+        (action.endpoint === getAnalysis ||
+          action.endpoint === getAnalysisBehind ||
+          action.endpoint === getRankedAnalysis)
       ) {
-        const [engine, line] = action.args as [EvaluationEngine, readonly string[]];
-        const behind = action.endpoint === getAnalysisBehind;
-        if (action.type === actionTypes.SUBSCRIBE) this.show(action.key, engine, line, behind);
+        const [first, line] = action.args as [AnalysisEngine | RankedSearch, readonly string[]];
+        const { engine, ranks } =
+          typeof first === 'string' ? { engine: first, ranks: undefined } : first;
+        const behind = action.endpoint !== getAnalysis;
+        if (action.type === actionTypes.SUBSCRIBE)
+          this.show(action.key, { engine, line, ranks, behind });
         else this.hide(action.key);
         return;
       }
@@ -232,7 +297,7 @@ export class AnalysisManager implements Manager {
       await next(action);
       if (this.paused) return;
       for (const shown of this.shown.values()) {
-        if (!shown.release && getAnalysis.key(shown.engine, shown.line) === action.key) {
+        if (!shown.release && endpointKey(shown) === action.key) {
           this.run(shown);
         }
       }
@@ -252,8 +317,8 @@ export class AnalysisManager implements Manager {
     }
   }
 
-  protected show(key: string, engine: EvaluationEngine, line: readonly string[], behind: boolean) {
-    const shown = this.shown.get(key) ?? { engine, line, behind, count: 0 };
+  protected show(key: string, search: Omit<Shown, 'count' | 'release'>) {
+    const shown = this.shown.get(key) ?? { ...search, count: 0 };
     this.shown.set(key, shown);
     if (++shown.count === 1 && !this.paused) this.run(shown);
   }
@@ -268,8 +333,8 @@ export class AnalysisManager implements Manager {
   /** Starts `shown`'s analysis, unless the store has its final one. */
   protected run(shown: Shown) {
     const { controller: ctrl } = this;
-    const { engine, line, behind } = shown;
-    const key = analysisKey(engine, line);
+    const { engine, line, ranks, behind } = shown;
+    const key = analysisKey(engine, line, ranks);
     const state = ctrl.getState();
     if (isFinal(ctrl.get(PositionAnalysis, key, state))) return;
     // A search started again, by a later visit, stops counting as one that
@@ -278,7 +343,7 @@ export class AnalysisManager implements Manager {
     // reduced, by when this has returned and set it, so it starts no second
     // search. Until a depth arrives the search may fail again at once, and
     // then asks for nothing more.
-    let gaveUp = analysisError(ctrl, engine, line, state) !== undefined;
+    let gaveUp = analysisError(ctrl, engine, line, state, ranks) !== undefined;
     // False once it fails, which can happen before `watchAnalysis` returns.
     let running = true;
     const release = watchAnalysis(
@@ -286,11 +351,12 @@ export class AnalysisManager implements Manager {
       line,
       {
         update(analysis) {
-          if (gaveUp && !analysis.final) void ctrl.invalidate(getAnalysis, engine, line);
+          if (gaveUp && !analysis.final) void retryAnalysis(ctrl, engine, line, ranks);
           gaveUp = false;
           const record = { ...key, ...analysis };
-          if (analysis.final) ctrl.setResponse(getAnalysis, engine, line, record);
-          else ctrl.set(PositionAnalysis, key, record);
+          if (!analysis.final) ctrl.set(PositionAnalysis, key, record);
+          else if (ranks) ctrl.setResponse(getRankedAnalysis, { engine, ranks }, line, record);
+          else ctrl.setResponse(getAnalysis, engine, line, record);
         },
         // The screen keeps the last depth it showed. The error goes into the
         // store, so a screen can tell the search gave up (`analysisError`)
@@ -298,11 +364,16 @@ export class AnalysisManager implements Manager {
         fail(error) {
           running = false;
           shown.release = undefined;
-          ctrl.setError(getAnalysis, engine, line, error);
+          if (ranks) ctrl.setError(getRankedAnalysis, { engine, ranks }, line, error);
+          else ctrl.setError(getAnalysis, engine, line, error);
         },
       },
-      { behind },
+      { behind, ...(ranks && { ranks }) },
     );
     if (running) shown.release = release;
   }
 }
+
+/** The key of the endpoint that keeps `shown`'s final analysis and its error: `getRankedAnalysis`'s where it ranks its own, else `getAnalysis`'s. */
+const endpointKey = ({ engine, line, ranks }: Shown) =>
+  ranks ? getRankedAnalysis.key({ engine, ranks }, line) : getAnalysis.key(engine, line);

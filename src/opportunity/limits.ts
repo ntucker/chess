@@ -40,8 +40,18 @@ export interface Limits {
   readonly minGain: number;
   /** Set-ups: the punishing side's moves keep its score against best defence at this or more (its best move always counts). */
   readonly gambitFloor: number;
-  /** Set-ups: how many of Stockfish's top moves are the punishing side's candidates. */
+  /**
+   * Set-ups: how many of Stockfish's top moves are the punishing side's
+   * candidates. Its positions are searched for that many (`Answers.analysis`).
+   */
   readonly ourMoves: number;
+  /**
+   * Set-ups: how many of Patricia's top moves at the board, where the
+   * punishing side moves, are its candidates too, each kept by the same rule
+   * from a sketch after it: Patricia finds gambits Stockfish ranks low
+   * (London 5...Nc6 6.Qb3). 0 for none.
+   */
+  readonly patriciaMoves: number;
   /** Set-ups: a line still open after this many of the punishing side's moves past the entering move gains nothing. */
   readonly setupMoves: number;
   /** Set-ups: a line rarer than this, from the set-up, counts as open (not converted). */
@@ -85,6 +95,7 @@ export const LIMITS: Limits = {
   minGain: 0.01,
   gambitFloor: GAMBIT_FLOOR,
   ourMoves: 3,
+  patriciaMoves: 0,
   setupMoves: 10,
   lineFloor: 0.02,
   // The live list's floor: one point.
@@ -103,7 +114,14 @@ export const LIMITS: Limits = {
 export const LIVE_SETUP_SKETCHES = 100;
 
 /**
- * The live set-up estimate's other limits: routes of at most 6 plies. To be
- * set again, with the budget, after timing it on a phone (piece M).
+ * The live set-up estimate's other limits: routes of at most 6 plies, and
+ * wider candidates than the importer's, since in the opening Stockfish's top
+ * moves are often within a point or two and its third is near arbitrary:
+ * its top 5, and Patricia's top 5 at the board. With Patricia's added at
+ * every one of our turns, the live list found London 5...Nc6 6.Qb3 (payoff
+ * 12.1 points, about three times the best before; Stockfish ranks it 4th)
+ * and Italian 3...Bc5 4.d4 (16.6; not in Stockfish's top 5), each a first
+ * move from the board. To be set again, with the budget, after timing it on
+ * a phone (piece M).
  */
-export const LIVE_SETUP_LIMITS: Partial<Limits> = { maxPlies: 6 };
+export const LIVE_SETUP_LIMITS: Partial<Limits> = { maxPlies: 6, ourMoves: 5, patriciaMoves: 5 };

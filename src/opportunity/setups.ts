@@ -15,9 +15,10 @@
  */
 import { parseUci } from 'chessops/util';
 
-import { INACCURACY_LOSS, MISTAKE_LOSS, moveLoss } from '@/analysis/quality';
+import { INACCURACY_LOSS, MISTAKE_LOSS, type MoveLoss, moveLoss } from '@/analysis/quality';
 import {
   type Analysis,
+  finalOnly,
   forSide,
   resultEvaluation,
   scoreFor,
@@ -355,8 +356,8 @@ function setupsFrom(
   // for arrives.
   const sketched = new Set<PositionKey>();
   let cut = false;
-  const ask: typeof log = (kind, spot) => {
-    if (!cut) log(kind, spot);
+  const ask: typeof log = (...request) => {
+    if (!cut) log(...request);
   };
   const context: Context = { side, answers, limits, ask };
   /**
@@ -374,8 +375,10 @@ function setupsFrom(
       }
       sketched.add(node.key);
     }
-    const analysis = sketchOnly(answers.analysis(node));
-    if (!analysis) ask('sketch', node);
+    // The punishing side's positions rank its candidates (`candidates`).
+    const ranks = node.pos.turn === side ? limits.ourMoves : undefined;
+    const analysis = sketchOnly(answers.analysis(node, ranks));
+    if (!analysis) ask('sketch', node, ranks);
     return analysis;
   };
   const full = (node: Node) => fullAnalysis(node, context);
@@ -384,29 +387,68 @@ function setupsFrom(
   const scoreOf = (analysis: Analysis) => scoreFor(analysis.lines[0].evaluation, side);
 
   /**
+   * Whether the punishing side's `uci` at `node` is worth trying, by what it
+   * gives away beside the best (`loss`) and the evaluation that judges it: a
+   * good move (under the inaccuracy limit, `INACCURACY_LOSS`), or a sacrifice
+   * (it gives up a piece, `materialGivenUp`) that keeps the score at
+   * `gambitFloor` or more. A worse move that sacrifices nothing sets no trap
+   * worth its cost.
+   */
+  const worthTrying = (node: Node, uci: Uci, { loss, evaluation }: MoveLoss) => {
+    if (loss < INACCURACY_LOSS) return true;
+    const move = parseUci(uci);
+    return (
+      scoreFor(evaluation, side) >= limits.gambitFloor &&
+      !!move &&
+      'from' in move &&
+      materialGivenUp(node.pos, move) > 0
+    );
+  };
+
+  /**
    * The punishing side's candidates at `node`, each with what it gives away
-   * beside the best: of Stockfish's top `ourMoves`, the best, a good move
-   * (under the inaccuracy limit, `INACCURACY_LOSS`), and a sacrifice (it gives up a
-   * piece, `materialGivenUp`) that keeps the score at `gambitFloor` or more. A
-   * worse move that sacrifices nothing sets no trap worth its cost.
+   * beside the best: of Stockfish's top `ourMoves`, the best and those worth
+   * trying (`worthTrying`).
    */
   const candidates = (node: Node, analysis: Analysis) =>
-    analysis.lines.slice(0, limits.ourMoves).flatMap(({ uci, evaluation }, rank) => {
-      if (!uci) return [];
-      const cost = costOf(analysis, uci);
-      const move = parseUci(uci);
-      const gambit =
-        scoreFor(evaluation, side) >= limits.gambitFloor &&
-        !!move &&
-        'from' in move &&
-        materialGivenUp(node.pos, move) > 0;
-      return rank === 0 || cost < INACCURACY_LOSS || gambit ? [{ uci, cost }] : [];
+    analysis.lines.slice(0, limits.ourMoves).flatMap(({ uci }, rank) => {
+      const judged = uci && moveLoss(analysis, undefined, uci, side)!;
+      return judged && (rank === 0 || worthTrying(node, uci, judged))
+        ? [{ uci, cost: judged.loss }]
+        : [];
     });
 
-  /** Stockfish's candidates at `node`, once it is sketched (`candidates`). */
-  const sketchedCandidates = (node: Node) => {
+  /**
+   * Patricia's top `patriciaMoves` at the board, where the punishing side
+   * moves, once its search is final; none elsewhere. Asked for beside
+   * Stockfish's search there, since it runs on its own engine.
+   */
+  const patriciaMoves = (node: Node): Uci[] => {
+    const atBoard = node.line.length === line.length && node.pos.turn === side;
+    if (!limits.patriciaMoves || !answers.patricia || !atBoard) return [];
+    const found = finalOnly(answers.patricia(node, limits.patriciaMoves));
+    if (!found) ask('patricia', node, limits.patriciaMoves);
+    return (found?.lines ?? []).flatMap(({ uci }) => uci ?? []);
+  };
+
+  /**
+   * The candidates at `node`, once it is sketched: Stockfish's
+   * (`candidates`), then Patricia's moves it doesn't list (`patriciaMoves`),
+   * each kept where a sketch after it shows it worth trying (`worthTrying`).
+   */
+  const sketchedCandidates = (node: Node): Candidate[] => {
+    const patricia = patriciaMoves(node);
     const analysis = sketch(node);
-    return analysis ? candidates(node, analysis) : [];
+    if (!analysis) return [];
+    const unlisted = patricia.filter((uci) => !analysis.lines.some((listed) => listed.uci === uci));
+    return [
+      ...candidates(node, analysis),
+      ...unlisted.flatMap((uci) => {
+        const after = sketch(legalChild(node, uci, 0));
+        const judged = after && moveLoss(analysis, after, uci, side);
+        return judged && worthTrying(node, uci, judged) ? [{ uci, cost: judged.loss }] : [];
+      }),
+    ];
   };
 
   /** Past the entering move: the moves the walk tries (`triedMoves`), each with what it gives away. */

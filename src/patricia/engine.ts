@@ -15,3 +15,11 @@ export const patricia = createUciEngine(
   { ranks: 1, nodes: PATRICIA_STEPS['patricia-full'].nodes },
   { answersMidSearch: false },
 );
+
+/**
+ * The set-up finder's search for the punishing side's candidates at the
+ * board (`Limits.patriciaMoves`): 1,000,000 positions, about 4.5 s in a
+ * desktop browser. Native Patricia ranked London 5...Nc6 6.Qb3 in its top 5
+ * only at this many, not at 500,000 or 250,000.
+ */
+export const CANDIDATE_NODES = 1_000_000;
