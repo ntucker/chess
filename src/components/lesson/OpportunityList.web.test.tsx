@@ -12,7 +12,7 @@ import type { SetupPreview } from '@/lesson/view';
 import { readShippedLesson, uciLine } from '@/lesson/lesson.fixture';
 import { lessonOpportunities } from '@/lesson/opportunities';
 import { opportunityGuide } from '@/lesson/opportunityGuide';
-import { BC5, withoutLines } from '@/lesson/opportunityGuide.fixture';
+import { BC5, withoutStoredLines } from '@/lesson/opportunityGuide.fixture';
 import type { Find } from '@/opportunity/finder';
 import { cueOf, savedFind } from '@/opportunity/saved';
 import type { Setup } from '@/opportunity/setups';
@@ -31,7 +31,7 @@ jest.mock('expo-router', () => ({ useIsFocused: () => true }));
 
 const SHIPPED = readShippedLesson('stafford');
 /** The Stafford as a lesson imported before set-ups stored their lines: rows without guides. */
-const STAFFORD = withoutLines(SHIPPED);
+const STAFFORD = withoutStoredLines(SHIPPED);
 /** The 1400 band, which the finder's limits were tuned at. */
 const BAND = 2;
 /** The board at the lesson's start: every row ahead. */

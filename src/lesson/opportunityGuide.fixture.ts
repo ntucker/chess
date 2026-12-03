@@ -1,6 +1,7 @@
-// For tests only: a set-up's stored lines (`SetupMeasure.lines`) made from a
-// lesson's own moves, in the importer's shape (docs/plans/opportunity-guide.md,
-// piece 5) but walked a fixed depth, past the ends where the importer stops.
+// For tests only: lessons with a set-up's stored lines (`SetupMeasure.lines`)
+// replaced or removed, including lines made from a lesson's own moves in the
+// importer's shape (docs/plans/opportunity-guide.md, piece 5) but walked a
+// fixed depth, past the ends where the importer stops.
 import { parseUci } from 'chessops/util';
 
 import { keyTurn, positionKey, readPositionKey } from '@/game/replay';
@@ -72,26 +73,28 @@ export function storedLines(lesson: Lesson, key: PositionKey, plies: number): Se
   };
 }
 
-/** `lesson` with lines stored under the set-up after `sans` (`storedLines`). */
-export function withLines(lesson: Lesson, sans: string[], plies = 8): Lesson {
+/** `lesson` with `lines` stored under the set-up after `sans`, or none where undefined. */
+export function storingLines(lesson: Lesson, sans: string[], lines: SetupNode | undefined): Lesson {
   const key = keyAfter(...sans);
   const entry = lesson.positions[key];
   return {
     ...lesson,
-    positions: {
-      ...lesson.positions,
-      [key]: { ...entry, setup: { ...entry.setup!, lines: storedLines(lesson, key, plies) } },
-    },
+    positions: { ...lesson.positions, [key]: { ...entry, setup: { ...entry.setup!, lines } } },
   };
 }
 
+/** `lesson` with the fixture's lines (`storedLines`, 8 plies) under the set-up after `sans`. */
+export const withLines = (lesson: Lesson, sans: string[]): Lesson =>
+  storingLines(lesson, sans, storedLines(lesson, keyAfter(...sans), 8));
+
 /** `lesson` with no set-up storing lines, as a lesson imported before set-ups stored them. */
-export const withoutLines = (lesson: Lesson): Lesson => ({
+export const withoutStoredLines = (lesson: Lesson): Lesson => ({
   ...lesson,
   positions: Object.fromEntries(
-    Object.entries(lesson.positions).map(([key, entry]) => [
-      key,
-      entry.setup ? { ...entry, setup: { ...entry.setup, lines: undefined } } : entry,
-    ]),
+    Object.entries(lesson.positions).map(([key, entry]) => {
+      if (!entry.setup) return [key, entry];
+      const { lines: _, ...setup } = entry.setup;
+      return [key, { ...entry, setup }];
+    }),
   ),
 });

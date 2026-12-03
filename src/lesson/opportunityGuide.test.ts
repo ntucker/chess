@@ -2,9 +2,9 @@ import { describe, expect, it } from '@jest/globals';
 
 import { keyTurn } from '@/game/replay';
 
-import type { Lesson, SetupNode } from './lesson';
+import type { Lesson } from './lesson';
 import { keyAfter, readShippedLesson, uciLine } from './lesson.fixture';
-import { BC5, START, withLines } from './opportunityGuide.fixture';
+import { BC5, START, storingLines, withLines } from './opportunityGuide.fixture';
 import {
   guideLine,
   guideSetup,
@@ -19,16 +19,6 @@ const BAND_1400 = SHIPPED.popularity!.ratingBands.indexOf(1400);
 
 /** Shipped Stafford with the fixture's lines at 5…Bc5, which walk past a mate the importer stops at. */
 const STAFFORD = withLines(SHIPPED, BC5);
-
-/** Shipped Stafford with `lines` stored at 5…Bc5 instead. */
-function storing(lines: SetupNode | undefined): Lesson {
-  const key = keyAfter(...BC5);
-  const entry = SHIPPED.positions[key];
-  return {
-    ...SHIPPED,
-    positions: { ...SHIPPED.positions, [key]: { ...entry, setup: { ...entry.setup!, lines } } },
-  };
-}
 
 const guideOf = (lesson: Lesson, sans: string[], band: number | undefined) =>
   opportunityGuide(lesson, keyAfter(...sans), band)!;
@@ -109,7 +99,7 @@ describe('opportunityGuide', () => {
   });
 
   it('takes a stored end over the board', () => {
-    const lesson = storing({
+    const lesson = storingLines(SHIPPED, BC5, {
       moves: [{ uci: uciLine(...BC5, 'Bg5').at(-1)!, then: { moves: [], end: 'won' } }],
     });
     const [only, ...rest] = guideOf(lesson, BC5, BAND_1400).replies;
@@ -119,8 +109,10 @@ describe('opportunityGuide', () => {
   });
 
   it('is none where the set-up stores no lines, or the position is no set-up', () => {
-    expect(opportunityGuide(storing(undefined), keyAfter(...BC5), BAND_1400)).toBeUndefined();
-    expect(opportunityGuide(STAFFORD, keyAfter(...START), BAND_1400)).toBeUndefined();
+    expect(
+      opportunityGuide(storingLines(SHIPPED, BC5, undefined), keyAfter(...BC5), BAND_1400),
+    ).toBeUndefined();
+    expect(opportunityGuide(SHIPPED, keyAfter(...START), BAND_1400)).toBeUndefined();
   });
 
   it('works without a band, with no shares', () => {
