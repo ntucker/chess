@@ -258,10 +258,10 @@ export function OpportunityList({
   );
 }
 
-/** A row of a saved or found set-up, and the set-up itself, which its bookmark saves. */
+/** A row of a saved or found set-up, and the set-up as its bookmark saves it. */
 interface SetupRow {
   readonly row: ListRow;
-  readonly setup: SavedSetup;
+  readonly saveable: SavedSetup;
 }
 
 /**
