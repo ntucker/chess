@@ -68,6 +68,7 @@ import { setupMeters } from './OpportunityMeters';
 import type { FinderProps } from './OpportunityList';
 import type { OpportunityPanel } from './OpportunityPanel';
 import type { TrapCard } from './TrapCard';
+import { useCloseOpportunity } from './useOpeningsAddress';
 import { describeStatus, OPENINGS_TITLE, type Status, shownEnding } from './status';
 
 /** What the lesson screen is given: the address's lesson and the game held above it. */
@@ -91,8 +92,6 @@ export interface LessonScreenInput {
   readonly played?: PlayedGame;
   /** The opportunity the address opened from the list (`opportunityHref`), its set-up's key. */
   readonly opportunity?: PositionKey;
-  /** Back from that opportunity to the history entry underneath, where there is one (`useBackFromOpportunity`). */
-  readonly closeOpportunity?: () => void;
 }
 
 type HeaderProps = ComponentProps<typeof Header>;
@@ -188,10 +187,10 @@ export function useLessonScreen({
   loading,
   played,
   opportunity: opened,
-  closeOpportunity,
 }: LessonScreenInput): LessonScreenModel {
   const ctrl = useController();
   const router = useRouter();
+  const closeOpportunity = useCloseOpportunity();
   const index = use(LessonIndexContext);
   // Until the device answers, none: the lesson plays its own marks alone.
   const everySaved = useDLE(getSavedFinds).data?.lessons;
@@ -492,8 +491,7 @@ export function useLessonScreen({
               previewed: previewedGuideRow(guidance.preview),
               onPreview: pointOpportunity,
               onPreviewEnd: leave,
-              // After a reload there is no entry underneath: the list replaces it.
-              onBack: closeOpportunity ?? (() => router.setParams({ opportunity: undefined })),
+              onBack: closeOpportunity,
             },
             previewed: previewedSetup(guidance.preview),
             onPreview: pointOpportunity,
