@@ -482,7 +482,7 @@ describe('OpportunityList', () => {
       act(() => host.querySelector<HTMLElement>(`[aria-label="Try again"]`)!.click());
       return host.textContent ?? '';
     });
-    expect(said).toContain('The search stopped short: an engine failed.');
+    expect(said).toContain('The search stopped short: an engine or lichess failed.');
     expect(said).not.toContain('No opportunity found');
     expect(retry).toHaveBeenCalledTimes(1);
   });
@@ -521,7 +521,7 @@ describe('OpportunityList', () => {
     expect(said).not.toContain('No opportunity found');
   });
 
-  it('lists a save at a lesson row that opens no guide as saved, since that row plays its line', () => {
+  it('lets the lesson list a saved set-up it lists too, forget it from its row, and open its guide', () => {
     const [first] = ranked;
     const [cue] = first.cues;
     const again: SavedSetup = {
@@ -530,14 +530,18 @@ describe('OpportunityList', () => {
       lines: [{ uci: cue.move.uci, cost: 0.3, answer: cue.reply }],
     };
     const onUnsave = jest.fn();
+    const onGuide = jest.fn<Props['onGuide']>();
     const saved = { ...NONE_SAVED, setups: [again], onUnsave };
-    const shown = render({ saved }, (host) => {
+    const shown = render({ saved, onGuide }, (host) => {
       act(() => bookmarksIn(host, UNSAVE_TIP)[0].click());
+      act(() => rowsIn(host)[0].click());
       return { text: host.textContent ?? '', labels: labelsIn(host) };
     });
-    expect(shown.labels).toHaveLength(listed + 1);
-    expect(shown.text).toContain('Saved');
+    expect(shown.labels).toHaveLength(listed);
+    expect(shown.text).not.toContain('Saved');
     expect(onUnsave).toHaveBeenCalledWith(first.key);
+    // The lesson stores no lines for it: the row opens the saved one's guide.
+    expect(onGuide).toHaveBeenCalledWith(first.key);
   });
 });
 

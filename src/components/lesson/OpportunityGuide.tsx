@@ -153,7 +153,7 @@ export function OpportunityGuide({
 const MEASURING_TIP =
   'Searching on this device: the first replies show within seconds, and deeper lines fill in as Stockfish looks at them.';
 
-const RETRY_TIP = 'The search stopped short: an engine failed. Try again';
+const RETRY_TIP = 'The search stopped short: an engine or lichess failed. Try again';
 
 /** What pointing at a row does: the board previews `reply`'s row, or "Get there"'s without one. */
 interface Pointing {

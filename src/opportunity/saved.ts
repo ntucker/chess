@@ -110,7 +110,7 @@ export function withMeasure(
   if (!holdsMistake(lines)) return seed;
   if (setup)
     return rounded({ ...seed, trapped: setup.trapped, gain: setup.gain, lines, measured: true });
-  return { ...seed, lines };
+  return rounded({ ...seed, lines });
 }
 
 /** `setup` with its numbers to a thousandth, finer than any screen shows. */
@@ -306,15 +306,15 @@ function readVersion1(value: unknown): SavedSetup[] {
     !isSource(source)
   )
     return [];
-  const measured = isNumber(gain) ? gain : olderGain(reach, share, score);
-  if (measured === undefined || !findPlays(START, { line, mistake, replies, payoff })) return [];
+  const known = isNumber(gain) ? gain : olderGain(reach, share, score);
+  if (known === undefined || !findPlays(START, { line, mistake, replies, payoff })) return [];
   return [
     {
       line,
       source,
       reach,
       trapped: share,
-      gain: measured,
+      gain: known,
       lines: [{ uci: mistake, share, cost, answer: replies[0] }],
       measured: false,
     },

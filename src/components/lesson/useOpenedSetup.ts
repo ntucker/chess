@@ -61,16 +61,23 @@ export function useOpenedSetup({
   active,
 }: Input): OpenedSetup | undefined {
   const ctrl = useController();
-  const lessonGuide = opened !== undefined && picked && opportunityGuide(picked, opened, band);
+  const lessonGuide =
+    picked && opened !== undefined ? opportunityGuide(picked, opened, band) : undefined;
   const at = (setups: readonly SavedSetup[]) =>
     opened === undefined ? undefined : setups.find((setup) => savedKey(setup) === opened);
   const savedOne = at(saved.setups);
   // A finder's set-up stays open while its run sharpens, even once the run no longer lists it.
   const finderOne = at(finder.found);
-  const [lastFound, setLastFound] = useState<SavedSetup>();
-  if (finderOne && finderOne !== lastFound) setLastFound(finderOne);
+  const [lastFound, setLastFound] = useState<{
+    readonly id?: string;
+    readonly setup: SavedSetup;
+  }>();
+  if (finderOne && finderOne !== lastFound?.setup) setLastFound({ id, setup: finderOne });
   const foundOne =
-    finderOne ?? (lastFound && savedKey(lastFound) === opened ? lastFound : undefined);
+    finderOne ??
+    (lastFound?.id === id && lastFound && savedKey(lastFound.setup) === opened
+      ? lastFound.setup
+      : undefined);
   const seed = lessonGuide ? undefined : (savedOne ?? foundOne);
   const side = picked?.side;
   const measuring = !!seed && !seed.measured && !!side && active;
@@ -87,10 +94,10 @@ export function useOpenedSetup({
 
   if (!id || opened === undefined) return undefined;
   const onUnsave = () => saved.onUnsave(opened);
-  if (lessonGuide) {
+  if (lessonGuide && picked) {
     return {
       guide: lessonGuide,
-      meters: setupMeters(guideSetup(picked!, band, board, lessonGuide)),
+      meters: setupMeters(guideSetup(picked, band, board, lessonGuide)),
       bookmark: savedOne ? forgetAction(onUnsave) : undefined,
     };
   }

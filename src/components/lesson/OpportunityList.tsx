@@ -144,9 +144,9 @@ export interface FinderProps {
  * the learner's saved set-ups (`SavedPart`), then the set-up estimate's
  * (`FinderPart`): run from the board's position, its set-ups join nearest
  * first and sharpen as Stockfish searches, ranked apart, since their numbers
- * are estimates. Each set-up is listed once: by a lesson row that guides it,
+ * are estimates. Each set-up is listed once: by a lesson row the list shows,
  * else as saved, else as found; a saved or found row opens the same guide as
- * a lesson's, and its bookmark forgets or saves it.
+ * a lesson's, as does a lesson row at one, and its bookmark forgets or saves it.
  */
 export function OpportunityList({
   lesson,
@@ -195,16 +195,21 @@ export function OpportunityList({
     ];
   }, [shown]);
   const savedKeys = useMemo(() => new Set(saved.setups.map(savedKey)), [saved.setups]);
+  const foundKeys = useMemo(() => new Set(finder.found.map(savedKey)), [finder.found]);
   const rowView = (row: ListRow, indented?: boolean) => (
     <Row
       key={row.next}
       row={row}
       actions={actions}
-      // A set-up saved that the lesson guides too: the lesson's row lists it, and forgets it.
-      bookmark={
-        row.guide && savedKeys.has(row.setup.at)
-          ? forgetAction(() => saved.onUnsave(row.setup.at))
+      // A saved or found set-up the lesson lists but doesn't guide opens from the lesson's row.
+      opens={
+        !row.guide && (savedKeys.has(row.setup.at) || foundKeys.has(row.setup.at))
+          ? row.setup.at
           : undefined
+      }
+      // A set-up saved that the lesson lists too: the lesson's row lists it, and forgets it.
+      bookmark={
+        savedKeys.has(row.setup.at) ? forgetAction(() => saved.onUnsave(row.setup.at)) : undefined
       }
       indented={indented}
     />
@@ -217,16 +222,9 @@ export function OpportunityList({
       {row.further ? <FurtherRow row={row} further={row.further} actions={actions} /> : null}
     </Fragment>
   ));
-  // The set-ups the lesson's rows guide, top and indented: those set-ups list there alone. A
-  // mistake row at a saved set-up opens no guide, so the save lists as saved.
+  // The set-ups the lesson's rows show, top and indented: those set-ups list there alone.
   const listed = useMemo(
-    () =>
-      new Set(
-        rows
-          .flatMap((row) => [row, ...(row.nested ?? [])])
-          .filter(({ guide }) => guide)
-          .map(({ setup }) => setup.at),
-      ),
+    () => new Set(rows.flatMap((row) => [row, ...(row.nested ?? [])]).map(({ setup }) => setup.at)),
     [rows],
   );
   const savedRows = useSavedRows(saved.setups, listed);
@@ -274,8 +272,8 @@ interface SetupRow {
 }
 
 /**
- * `setups`, the saved set-ups, as rows: those `listed` (a lesson row guides
- * them) left out, one group per source (`bySource`), so no score ranks
+ * `setups`, the saved set-ups, as rows: those `listed` (a lesson row the list
+ * shows) left out, one group per source (`bySource`), so no score ranks
  * beside another source's. Each row replays its line: once per change of the
  * saved set-ups, not per render.
  */
@@ -293,8 +291,8 @@ function useSavedRows(setups: readonly SavedSetup[], listed: ReadonlySet<Positio
 }
 
 /**
- * The finder's set-ups as rows, but for those `listed` (a lesson row guides
- * them) or `saved`, which list there. Once per run's answer, not per render.
+ * The finder's set-ups as rows, but for those `listed` (a lesson row the list
+ * shows) or `saved`, which list there. Once per run's answer, not per render.
  */
 function useFinderRows(
   found: readonly SavedSetup[],
@@ -364,7 +362,7 @@ function FinderPart({
   const note = !done
     ? undefined
     : run.retry
-      ? 'The search stopped short: an engine failed.'
+      ? 'The search stopped short: an engine or lichess failed.'
       : found.length
         ? undefined
         : run.more
@@ -668,11 +666,14 @@ type RowActions = Pick<
 function Row({
   row,
   actions: { styles, density, previewed, onOpen, onGuide, onPreview, onPreviewEnd },
+  opens,
   bookmark,
   indented,
 }: {
   readonly row: ListRow;
   readonly actions: RowActions;
+  /** A saved or found set-up at the row's, whose guide a press opens: else the row's own guide, if any. */
+  readonly opens?: PositionKey;
   readonly bookmark?: IconAction;
   /** A set-up further down the row above's tree, set in under it. */
   readonly indented?: boolean;
@@ -680,6 +681,7 @@ function Row({
   const { color } = useTheme().theme.semantic;
   const { san, line, name, reach, share, gain, mark, setup, guide } = row;
   const { mates } = setup;
+  const guideAt = opens ?? (guide && row.next);
   const pointed = previewed !== undefined && sameOpportunity(previewed, setup);
   const preview = () => onPreview(setup);
   const previewPress = usePreviewPress(preview, onPreviewEnd, () => pointed);
@@ -718,8 +720,8 @@ function Row({
         ]
           .filter(Boolean)
           .join(', ')}
-        accessibilityHint={row.hint}
-        onPress={() => (guide ? onGuide(row.next) : onOpen(row.plays, row.next))}
+        accessibilityHint={guideAt ? OPENS_GUIDE : row.hint}
+        onPress={() => (guideAt ? onGuide(guideAt) : onOpen(row.plays, row.next))}
         {...previewPress}
         style={({ pressed }) => [
           styles.frame,
