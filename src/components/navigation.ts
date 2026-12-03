@@ -73,8 +73,8 @@ export const useNavigating = unstable_useIsNavigating;
  * again, and Back would show it once more. Expo Router queues each push with
  * an urgent update (its transition starts after), which React commits before
  * the next tap, so the second tap's handler sees the first's navigation.
- * `router.setParams`, which each move sends, skips that queue: it is no
- * navigation here, so a move neither blocks a push nor redraws the caller.
+ * `router.setParams`, which a move within a lesson sends (`useOpeningsGame`),
+ * skips that queue: such a move is no navigation here, so it blocks no push.
  */
 export function usePushUnlessNavigating() {
   const navigating = useNavigating();
