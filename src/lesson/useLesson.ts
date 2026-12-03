@@ -42,6 +42,7 @@ import {
 } from './guidance';
 import type { Lesson, PositionKey, Uci } from './lesson';
 import type { BoardNote } from './mistakes';
+import { walkImpliedEnds } from './impliedEnds';
 import { earnedMark, openingMarks, rowMarks, steering } from './marks';
 import { isPicking, pickingMoves } from './openings';
 import { lessonOpponent } from './opponent';
@@ -53,6 +54,9 @@ import { lessonView, type Pointer, preview, type SetupPreview, type ShownNote } 
 
 /** How long each board of a playback shows before the next. */
 const PLAYBACK_STEP_MS = 1100;
+
+/** How long one slice of working out where the lesson's lines end runs before a frame can draw. */
+const LINE_END_SLICE_MS = 8;
 
 /** An idea playing back on the board: its note on the idea card, and the board it is on. */
 export interface Playing {
@@ -104,6 +108,17 @@ export function useLesson(
   useNeedsStockfish(focused);
   // Ready before the guide runs out, even with auto play off for now.
   useWarmOpponent(opponent, focused);
+  // Where the lesson's lines end (`impliedEnds`), worked out a slice at a
+  // time between frames, so the board finds it done when it gets there.
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const slice = () => {
+      const until = performance.now() + LINE_END_SLICE_MS;
+      if (walkImpliedEnds(lesson, () => performance.now() < until)) timer = setTimeout(slice);
+    };
+    timer = setTimeout(slice);
+    return () => clearTimeout(timer);
+  }, [lesson]);
   const [{ mode: modeState, peek, rareKey }, dispatch] = useReducer(screenReducer, initialScreen);
   const { mode } = modeState;
   const everyProgress = useSuspense(getProgress);

@@ -35,6 +35,7 @@ import {
   captionName,
   opponentBand,
   pathNames,
+  rowVariation,
   shareSource,
 } from '@/lesson/select';
 import { useLesson } from '@/lesson/useLesson';
@@ -252,11 +253,13 @@ export function useLessonScreen({
   // While picking, the header names no line, so a caption keeps its groups.
   const shortName = (variation: VariationId) =>
     captionName(lesson.variations[variation].name, picking ? [] : view.variation);
+  const variationOf = (candidate: Candidate) => rowVariation(lesson, line?.id, candidate);
   const leadsTo = (candidate: Candidate) => {
     const into = openings(candidate.move.uci);
     if (into.length) return into.map((lessonId) => index[lessonId].title).join(' or ');
-    if (candidate.variation === undefined) return 'Leaves the guide';
-    return candidate.variation === line?.id ? undefined : shortName(candidate.variation);
+    const variation = variationOf(candidate);
+    if (variation === undefined) return 'Leaves the guide';
+    return variation === line?.id ? undefined : shortName(variation);
   };
   // What the guide's candidate rows and Stockfish's top moves' rows share.
   const rowProps = {
@@ -268,8 +271,10 @@ export function useLessonScreen({
     onTabOut: leave,
   };
   // Past the guide, a move of Stockfish's can lead back into it.
-  const rejoins = ({ variation }: Candidate) =>
-    variation === undefined ? undefined : `Rejoins ${shortName(variation)}`;
+  const rejoins = (candidate: Candidate) => {
+    const variation = variationOf(candidate);
+    return variation === undefined ? undefined : `Rejoins ${shortName(variation)}`;
+  };
   // Pointing at an opening, or picking up a piece that plays one, starts
   // loading its lesson, so playing it needn't wait. A failure shows once the
   // opening is picked.
