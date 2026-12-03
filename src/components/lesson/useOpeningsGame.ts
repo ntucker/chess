@@ -285,10 +285,10 @@ const CLEARED_START_PARAMS = Object.fromEntries(START_PARAMS.map((param) => [par
 
 /**
  * The address to send so it follows the game, from the one it is bound for
- * (the last send on its way, else the one it has): the lesson the game picks
- * (`pickSend`); in an opportunity's, the game itself (`shownAddress`), since
- * its key means nothing without it; else the variation or moves dropped once
- * a move leaves their line (so the same link starts it afresh).
+ * (the last send on its way, else the one it has): the lesson the game picks;
+ * in an opportunity's, the game itself (`shownAddress`), since its key means
+ * nothing without it; else the variation or moves dropped once a move leaves
+ * their line (so the same link starts it afresh).
  */
 function nextSend(
   index: LessonIndex<LessonId>,
@@ -300,45 +300,29 @@ function nextSend(
 ): Send | undefined {
   const inFlight = sent.at(-1);
   const bound: Address = inFlight ?? at;
-  if (picked !== bound.address) return pickSend(index, bound, side, picked, game, played);
-  const { opportunity } = bound;
-  if (picked !== undefined && opportunity !== undefined) {
-    // One set on its way at a time: once it arrives, the next names the game as it is then.
-    if (inFlight?.how === 'set') return undefined;
-    const shows = shownAddress(picked, opportunity, game, played);
-    return sameAddress(bound, shows) ? undefined : { ...shows, how: 'set' };
-  }
-  const opens = opensAt(index, bound);
-  return opens !== undefined && !sameLine(game.moves, opens)
-    ? { address: picked, how: 'set' }
-    : undefined;
-}
-
-/**
- * The address that moves to the lesson the game picks, from `bound`. Back
- * from a pick returns to the start, unless the start's own moves pick it:
- * there Back would only pick it again, so the lesson takes its place, as it
- * does another lesson's. An opportunity's key stays, with the game it shows.
- */
-function pickSend(
-  index: LessonIndex<LessonId>,
-  bound: Address,
-  side: Color,
-  picked: LessonId | undefined,
-  game: GameState,
-  played: PlayedGame | undefined,
-): Send {
-  const opens = opensAt(index, bound);
-  const startPicks = opens !== undefined && lessonOf(index, side, opens) === picked;
-  if (bound.address === undefined && picked !== undefined && !startPicks) {
-    return { address: picked, how: 'push' };
-  }
   const { opportunity } = bound;
   const shows =
     picked === undefined || opportunity === undefined
       ? undefined
       : shownAddress(picked, opportunity, game, played);
-  return { address: picked, how: 'replace', opportunity, ...shows };
+  const opens = opensAt(index, bound);
+  if (picked !== bound.address) {
+    // Back from a pick returns to the start, unless the start's own moves
+    // pick it: there Back would only pick it again, so the lesson takes its place.
+    const startPicks = opens !== undefined && lessonOf(index, side, opens) === picked;
+    return bound.address === undefined && picked !== undefined && !startPicks
+      ? { address: picked, how: 'push' }
+      : { address: picked, how: 'replace', opportunity, ...shows };
+  }
+  if (shows) {
+    // One set on its way at a time: once it arrives, the next names the game
+    // as it is then. (A variation's set names no line, so none follows it.)
+    if (inFlight?.how === 'set') return undefined;
+    return sameAddress(bound, shows) ? undefined : { ...shows, how: 'set' };
+  }
+  return opens !== undefined && !sameLine(game.moves, opens)
+    ? { address: picked, how: 'set' }
+    : undefined;
 }
 
 /**
