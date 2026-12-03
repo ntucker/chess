@@ -73,11 +73,12 @@ export function useOpenedSetup({
     readonly setup: SavedSetup;
   }>();
   if (finderOne && finderOne !== lastFound?.setup) setLastFound({ id, setup: finderOne });
-  const foundOne =
-    finderOne ??
-    (lastFound?.id === id && lastFound && savedKey(lastFound.setup) === opened
+  // Only in the lesson it was found in, at the key it was found at.
+  const remembered =
+    lastFound && lastFound.id === id && savedKey(lastFound.setup) === opened
       ? lastFound.setup
-      : undefined);
+      : undefined;
+  const foundOne = finderOne ?? remembered;
   const seed = lessonGuide ? undefined : (savedOne ?? foundOne);
   const side = picked?.side;
   const measuring = !!seed && !seed.measured && !!side && active;

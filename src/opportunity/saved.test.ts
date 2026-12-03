@@ -183,6 +183,12 @@ describe('estimatedSetup and withMeasure', () => {
     const walking = withMeasure(seed, { walked: measure.walked });
     expect(walking).toMatchObject({ reach: 0.6, trapped: seed.trapped, measured: false });
     expect(walking.lines.length).toBeGreaterThan(seed.lines.length);
+    // Saved from its bookmark, it keeps its numbers to a thousandth, as a whole measure does.
+    const thousandth = (n?: number) =>
+      n === undefined || Math.abs(n * 1000 - Math.round(n * 1000)) < 1e-9;
+    expect(walking.lines.every(({ share, cost }) => thousandth(share) && thousandth(cost))).toBe(
+      true,
+    );
     const measured = withMeasure(seed, measure);
     expect(measured).toMatchObject({ reach: 0.6, trapped: 0.3, measured: true });
     // 6.Be2, the best defence, the walk plays too.

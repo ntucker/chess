@@ -19,6 +19,7 @@ import { positionHash, UNTOUCHED } from '@/progress/progress';
 import { SettingsProvider } from '@/settings/SettingsProvider';
 import { themes } from '@/theme/theme';
 
+import { STOPPED_SHORT } from './OpportunityGuide';
 import type { FinderProps, OpenOpportunity, SavedProps } from './OpportunityList';
 import { type OpenedOpportunity, OpportunityPanel } from './OpportunityPanel';
 
@@ -482,7 +483,7 @@ describe('OpportunityList', () => {
       act(() => host.querySelector<HTMLElement>(`[aria-label="Try again"]`)!.click());
       return host.textContent ?? '';
     });
-    expect(said).toContain('The search stopped short: an engine or lichess failed.');
+    expect(said).toContain(STOPPED_SHORT);
     expect(said).not.toContain('No opportunity found');
     expect(retry).toHaveBeenCalledTimes(1);
   });
@@ -519,6 +520,26 @@ describe('OpportunityList', () => {
     const said = text({ finder: foundHere(SETUP), saved: { ...NONE_SAVED, setups } });
     expect(said).toMatch(/Saved.*From this position/);
     expect(said).not.toContain('No opportunity found');
+  });
+
+  it('lets the lesson list a found set-up it lists too, save it from its row, and open its guide', () => {
+    const [first] = ranked;
+    const [cue] = first.cues;
+    const found: SavedSetup = {
+      ...SAVED,
+      line: first.line,
+      lines: [{ uci: cue.move.uci, share: 0.2, cost: 0.3 }],
+    };
+    const onSave = jest.fn<FinderProps['onSave']>();
+    const onGuide = jest.fn<Props['onGuide']>();
+    const labels = render({ finder: { ...DONE, found: [found], onSave }, onGuide }, (host) => {
+      act(() => bookmarksIn(host, SAVE_TIP)[0].click());
+      act(() => rowsIn(host)[0].click());
+      return labelsIn(host);
+    });
+    expect(labels).toHaveLength(listed);
+    expect(onSave).toHaveBeenCalledWith(found);
+    expect(onGuide).toHaveBeenCalledWith(first.key);
   });
 
   it('lets the lesson list a saved set-up it lists too, forget it from its row, and open its guide', () => {
