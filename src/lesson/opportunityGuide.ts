@@ -329,7 +329,15 @@ function replyOf(line: GuideLine, pos: Chess, ply: number, path: readonly Uci[])
   if (line.answer === undefined) {
     // The learner to move: a board that ended in mate ended against the learner, no end of the guide's.
     const end = line.end ?? (pos.isCheckmate() ? undefined : boardEnd(pos));
-    return { ...reply, path: through, after: replied, next: replied, end, setsUp: false, replies: [] };
+    return {
+      ...reply,
+      path: through,
+      after: replied,
+      next: replied,
+      end,
+      setsUp: false,
+      replies: [],
+    };
   }
   const answered = playMove(pos, line.answer)!;
   const answeredLine = [...through, line.answer];
