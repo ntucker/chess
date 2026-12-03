@@ -392,10 +392,23 @@ describe('lessonDrawings', () => {
       answer: 'f6e4',
       ideas,
     } as const;
+    // e4 and c5 are left to the numbers of the moves landing there, 3...Nxe4 and 1...Bc5.
     expect(labels(bg5)).toEqual([
-      { kind: 'label', square: 'f6', text: 'aims at e4', tone: 'main' },
-      { kind: 'label', square: 'e4', text: 'target', tone: 'target' },
-      { kind: 'label', square: 'c5', text: 'aims at f2', tone: 'main' },
+      { kind: 'label', square: 'f6', text: '→e4', tone: 'main' },
+      { kind: 'label', square: 'f2', text: 'target', tone: 'target' },
+    ]);
+    // On the list row's preview, after 5...Bc5, the bishop is on c5.
+    const listed = {
+      kind: 'setup',
+      at: keyAfter(...STAFFORD, 'Bc5'),
+      mistake: 'c1g5',
+      reply: 'f6e4',
+      mates: true,
+      ideas,
+    } as const;
+    expect(labels(listed)).toEqual([
+      { kind: 'label', square: 'f6', text: '→e4', tone: 'main' },
+      { kind: 'label', square: 'c5', text: '→f2', tone: 'main' },
       { kind: 'label', square: 'f2', text: 'target', tone: 'target' },
     ]);
     // A mistake that takes the learner's piece takes the bait, labelled first.

@@ -15,7 +15,7 @@ import { type Drawing, moveArrow, refutationArrow, type Tone } from '@/board/dra
 import { parsePositionKey, pieceAt, playLine, playMove, type Position } from '@/game/replay';
 
 import type { Guidance, PlayedBack } from './guidance';
-import type { Imbalance, PositionKey, Relation, Structure, StructureFeature, Uci } from './lesson';
+import type { Imbalance, PositionKey, Purpose, Structure, StructureFeature, Uci } from './lesson';
 import type { BoardIdea } from './mistakes';
 import { relativeRank, spaceSquares } from './pawns';
 import { planBoards } from './plan';
@@ -70,46 +70,59 @@ function ideasDrawings(ideas: readonly BoardIdea[], shown: PositionKey, learner:
  * A previewed opportunity row's moves on its position, a list row's set-up
  * or a guide row's line, with the set-up's pieces labelled where it has an idea.
  */
-const opportunityDrawings = (row: OpportunityPreview, learner: Color): Drawing[] => [
-  ...(row.kind === 'setup' ? setupDrawings(row) : guideRowDrawings(row)),
-  ...setupLabels(row, learner),
-];
+function opportunityDrawings(row: OpportunityPreview, learner: Color): Drawing[] {
+  const moves = row.kind === 'setup' ? setupDrawings(row) : guideRowDrawings(row);
+  return [...moves, ...setupLabels(row, learner, moves)];
+}
 
-/** What a piece with a purpose does, as its label says it: "aims at f2". */
-const PURPOSE_LABEL: Record<Relation, string> = {
-  attacks: 'aims at',
-  aims: 'aims at',
-  checks: 'checks',
-  controls: 'controls',
-  defends: 'guards',
-  pins: 'pins',
-  blocks: 'blocks',
+/**
+ * What a piece with a purpose does, as its label says it in a square's
+ * width: "→f2" where it aims at f2, else its relation's verb.
+ */
+const purposeLabel = ({ relation, targets }: Purpose): string => {
+  switch (relation) {
+    case 'attacks':
+    case 'aims':
+    case 'controls':
+      return `→${targets[0]}`;
+    case 'checks':
+      return 'check';
+    case 'defends':
+      return 'guards';
+    case 'pins':
+    case 'blocks':
+      return relation;
+  }
 };
 
 /**
  * Labels on the pieces that make a previewed set-up work, from its idea's
  * drawings (`SetupMeasure.idea`): a piece with a purpose says what it does
- * ("aims at f2"), what it or a pressure bears on is the "target", and the
- * learner's piece the opponent's mistake takes is the "bait". One label a
- * square, the bait's first. Example: the Stafford's 5.d3 Bc5 labels the c5
- * bishop "aims at f2" and f2 "target".
+ * ("→f2"), what it or a pressure bears on is the "target", and the learner's
+ * piece the opponent's mistake takes is the "bait". One label a square, the
+ * bait's first, and none of the idea's where one of `moves` lands, whose
+ * number sits there. Example: the Stafford's 5.d3 Bc5 labels the c5 bishop
+ * "→f2" and f2 "target".
  */
-function setupLabels(row: OpportunityPreview, learner: Color): Drawing[] {
+function setupLabels(
+  row: OpportunityPreview,
+  learner: Color,
+  moves: readonly Drawing[],
+): Drawing[] {
   const ideas = row.ideas ?? [];
   if (!ideas.length) return [];
+  const landings = new Set(
+    moves.flatMap((drawing) => (drawing.kind === 'arrow' ? [drawing.to] : [])),
+  );
   const labels = new Map<SquareName, { text: string; tone: Tone }>();
   const label = (square: SquareName, text: string, tone: Tone) => {
-    if (!labels.has(square)) labels.set(square, { text, tone });
+    if (!labels.has(square) && !landings.has(square)) labels.set(square, { text, tone });
   };
   const bait = baitSquare(row, learner);
-  if (bait) label(bait, 'bait', 'danger');
+  if (bait) labels.set(bait, { text: 'bait', tone: 'danger' });
   for (const idea of ideas) {
     if (idea.type === 'purpose') {
-      label(
-        idea.from,
-        `${PURPOSE_LABEL[idea.relation]} ${idea.targets.join(', ')}`,
-        ideaTone(idea, learner),
-      );
+      label(idea.from, purposeLabel(idea), ideaTone(idea, learner));
       for (const target of idea.targets) label(target, 'target', 'target');
     } else if (idea.type === 'pressure') label(idea.target, 'target', 'target');
   }
