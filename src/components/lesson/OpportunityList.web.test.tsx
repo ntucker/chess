@@ -5,12 +5,14 @@ import { SilkProvider } from '@reactive/silk-native';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 
-import { lastStep } from '@/game/replay';
+import { lastStep, numberedMove } from '@/game/replay';
 import type { Lesson, Uci } from '@/lesson/lesson';
 import { lineKeys } from '@/lesson/select';
 import type { SetupPreview } from '@/lesson/view';
 import { readShippedLesson, uciLine } from '@/lesson/lesson.fixture';
 import { lessonOpportunities } from '@/lesson/opportunities';
+import { opportunityGuide } from '@/lesson/opportunityGuide';
+import { BC5, withoutStoredLines } from '@/lesson/opportunityGuide.fixture';
 import type { Find } from '@/opportunity/finder';
 import { cueOf, savedFind } from '@/opportunity/saved';
 import type { Setup } from '@/opportunity/setups';
@@ -18,24 +20,24 @@ import { positionHash, UNTOUCHED } from '@/progress/progress';
 import { SettingsProvider } from '@/settings/SettingsProvider';
 import { themes } from '@/theme/theme';
 
-import {
-  type FinderProps,
-  type OpenOpportunity,
-  OpportunityList,
-  type SavedProps,
-} from './OpportunityList';
+import type { FinderProps, OpenOpportunity, SavedProps } from './OpportunityList';
+import { type OpenedOpportunity, OpportunityPanel } from './OpportunityPanel';
 
 // Its font needs Expo's asset registry too.
 jest.mock('@expo/vector-icons/Ionicons', () => () => null);
+// An opened guide closes with Escape while the screen is in front.
+jest.mock('expo-router', () => ({ useIsFocused: () => true }));
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const STAFFORD = readShippedLesson('stafford');
+const SHIPPED = readShippedLesson('stafford');
+/** The Stafford as a lesson imported before set-ups stored their lines: rows without guides. */
+const STAFFORD = withoutStoredLines(SHIPPED);
 /** The 1400 band, which the finder's limits were tuned at. */
 const BAND = 2;
 /** The board at the lesson's start: every row ahead. */
 const START: readonly Uci[] = [];
 
-type Props = Parameters<typeof OpportunityList>[0];
+type Props = Parameters<typeof OpportunityPanel>[0];
 
 /** A set-up estimate run from the board's position and done, with nothing found. */
 const DONE: FinderProps = {
@@ -139,13 +141,14 @@ function mount(props: Partial<Props>) {
       root.render(
         <SilkProvider theme={themes.dark}>
           <SettingsProvider>
-            <OpportunityList
+            <OpportunityPanel
               lesson={STAFFORD}
               band={BAND}
               line={START}
               progress={UNTOUCHED}
               players="Lichess players rated 1400–1599"
               onOpen={() => {}}
+              onGuide={() => {}}
               onPreview={() => {}}
               onPreviewEnd={() => {}}
               saved={NONE_SAVED}
@@ -275,7 +278,7 @@ describe('OpportunityList', () => {
     render({ onOpen }, (host) => {
       act(() => host.querySelector<HTMLElement>('[role="button"]')!.click());
     });
-    // Up to the entering move, for the learner to play it.
+    // Without stored lines: up to the entering move, for the learner to play it.
     expect(onOpen).toHaveBeenCalledWith(ranked[0].line.slice(0, -1), ranked[0].key);
   });
 
@@ -518,5 +521,114 @@ describe('OpportunityList', () => {
     expect(shown.labels).toHaveLength(listed);
     expect(shown.text).not.toContain('Saved');
     expect(onUnsave).toHaveBeenCalledWith(cue.next);
+  });
+});
+
+describe('a set-up with stored lines (plan, piece 6)', () => {
+  /** The Stafford as shipped, its set-ups storing their lines. */
+  const GUIDED = SHIPPED;
+  const key = positionAfter(uciLine(...BC5));
+  const guide = opportunityGuide(GUIDED, key, BAND)!;
+  /** The guide opened, at its set-up. */
+  const openedAt = (
+    onJump: OpenedOpportunity['onJump'] = () => {},
+    onBack = () => {},
+  ): OpenedOpportunity => ({
+    guide,
+    meters: {},
+    here: key,
+    onJump,
+    onBack,
+  });
+
+  it('reads as cause and effect, and opens in place with the game where it is', () => {
+    const onGuide = jest.fn<Props['onGuide']>();
+    const row = render({ lesson: GUIDED, onGuide }, (host) => {
+      const found = rowsIn(host).find((each) => each.textContent?.startsWith('5...Bc5'))!;
+      act(() => found.click());
+      return found.textContent;
+    });
+    expect(row).toMatch(/after 5\.d3 \d+%: 5…Bc5 · 6\.Bg5\? \d+% Nxe4! # \+1/);
+    expect(onGuide).toHaveBeenCalledWith(key);
+  });
+
+  it("shows the opened set-up's guide in the list's place: get there, then every reply", () => {
+    const onJump = jest.fn<OpenedOpportunity['onJump']>();
+    const onBack = jest.fn();
+    const opened = openedAt(onJump, onBack);
+    const shown = render({ lesson: GUIDED, opened }, (host) => {
+      const text = host.textContent ?? '';
+      const rows = [...host.querySelectorAll<HTMLElement>('[role="button"]')];
+      act(() => rows.find((row) => row.getAttribute('aria-label')?.startsWith('6.Bg5'))!.click());
+      act(() => host.querySelector<HTMLElement>('[aria-label="Back to the list"]')!.click());
+      act(() => {
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      });
+      return text;
+    });
+    expect(shown).toContain('Get there');
+    expect(shown).toContain("White's replies");
+    expect(shown).toContain('best');
+    expect(shown).not.toContain('Opportunities');
+    expect(onJump).toHaveBeenCalledWith(uciLine(...BC5, 'Bg5', 'Nxe4').slice(BC5.length));
+    // The back button, then Escape.
+    expect(onBack).toHaveBeenCalledTimes(2);
+  });
+
+  it('folds a branch with its chevron', () => {
+    render({ lesson: GUIDED, opened: openedAt() }, (host) => {
+      const fold = host.querySelector<HTMLElement>('[aria-label="Lines after Bg5"]')!;
+      expect(fold.getAttribute('aria-expanded')).toBe('true');
+      act(() => fold.click());
+      expect(fold.getAttribute('aria-expanded')).toBe('false');
+    });
+  });
+
+  it('sets the listed set-ups further down its guide under its row, and counts the rest, which open its guide', () => {
+    const onGuide = jest.fn<Props['onGuide']>();
+    const labels = render({ lesson: GUIDED, onGuide }, (host) => {
+      const buttons = [...host.querySelectorAll<HTMLElement>('[role="button"]')];
+      act(() => buttons.find((each) => each.textContent?.endsWith('further down'))!.click());
+      return buttons.map((each) => each.getAttribute('aria-label') ?? '');
+    });
+    const at = labels.findIndex((label) => label.startsWith('5...Bc5, likeliest mistake 6.Bg5'));
+    const further = labels.findIndex((label) => label.endsWith('further down'));
+    // Between them, 6.Bg5 Nxe4 among the rows set in under it.
+    expect(labels.slice(at + 1, further)).toContainEqual(expect.stringMatching(/^6\.\.\.Nxe4, /));
+    expect(onGuide).toHaveBeenCalledWith(key);
+  });
+
+  it('sets in, under its row, the listed set-ups further down the guides of those set in', () => {
+    const listed = new Map(
+      lessonOpportunities(GUIDED, BAND, []).setups.map((row) => [row.key, row]),
+    );
+    // 5...Bc5's set-ups further down, and theirs, as far as rows of the list go.
+    const under = new Set<string>();
+    const descend = (at: string) => {
+      for (const { next } of opportunityGuide(GUIDED, at, BAND)?.nested ?? []) {
+        if (listed.has(next) && !under.has(next)) {
+          under.add(next);
+          descend(next);
+        }
+      }
+    };
+    descend(key);
+    const deeper = [...under].filter(
+      (each) => !opportunityGuide(GUIDED, key, BAND)!.nested.some(({ next }) => next === each),
+    );
+    expect(deeper.length).toBeGreaterThan(0);
+    const labels = render({ lesson: GUIDED }, (host) =>
+      [...host.querySelectorAll<HTMLElement>('[role="button"]')].map(
+        (each) => each.getAttribute('aria-label') ?? '',
+      ),
+    );
+    const at = labels.findIndex((label) => label.startsWith('5...Bc5, likeliest mistake 6.Bg5'));
+    const further = labels.findIndex((label) => label.endsWith('further down'));
+    const setIn = labels.slice(at + 1, further);
+    for (const each of deeper) {
+      const { san, line } = listed.get(each)!;
+      const label = `${numberedMove(san, line.length)}, `;
+      expect(setIn.some((each) => each.startsWith(label))).toBe(true);
+    }
   });
 });

@@ -11,7 +11,7 @@ import { CandidateList } from '../CandidateList';
 import { ActsCard, OpportunityCard } from '../CueActs';
 import { IdeaCard } from '../IdeaCard';
 import { LessonControls } from '../LessonControls';
-import { OpportunityList } from '../OpportunityList';
+import { OpportunityPanel } from '../OpportunityPanel';
 import { PointingArea } from '../PointingArea';
 import { TrapCard } from '../TrapCard';
 import type { LessonScreenModel } from '../useLessonScreen';
@@ -42,7 +42,7 @@ export function WideLesson({ model }: { readonly model: LessonScreenModel }) {
       {model.opportunities ? (
         <>
           <Separator />
-          <OpportunityList {...model.opportunities} density="comfortable" />
+          <OpportunityPanel {...model.opportunities} density="comfortable" />
         </>
       ) : null}
       <Separator />

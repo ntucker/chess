@@ -4,17 +4,15 @@ import {
   Button,
   Inline,
   Pressable,
-  Progress,
   Spinner,
   Stack,
   Surface,
   Text,
   useTheme,
 } from '@reactive/silk-native';
-import { useDeferredValue, useEffect, useEffectEvent, useMemo, useRef } from 'react';
+import { Fragment, useDeferredValue, useEffect, useEffectEvent, useMemo, useRef } from 'react';
 import { StyleSheet, View, type ViewStyle } from 'react-native';
 
-import { finePercent } from '@/analysis/quality';
 import { hovers, keyboardFocused } from '@/board/pointer';
 import { Eyebrow, useLabelled } from '@/components/Eyebrow';
 import { type IconAction, IconActions } from '@/components/IconActions';
@@ -30,6 +28,7 @@ import {
   type MistakeOpportunity,
   type SetupOpportunity,
 } from '@/lesson/opportunities';
+import { type OpportunityGuide as Guide, opportunityGuide } from '@/lesson/opportunityGuide';
 import { sameSetup, setupKey } from '@/lesson/peek';
 import type { SetupPreview } from '@/lesson/view';
 import { RATING_BANDS } from '@/lichess/explorer';
@@ -42,7 +41,18 @@ import type { Mark, MarkedPositions } from '@/progress/progress';
 import { type Density, FadingScroll } from '@/theme/Narrow';
 import { fonts } from '@/theme/theme';
 import { touchTarget } from '@/theme/touch';
+import { plural } from '@/words';
 
+import { GuideCaption, spokenCause } from './OpportunityGuide';
+import {
+  CARD_ROWS_HEIGHT,
+  COLUMNS,
+  MATE_MARK,
+  Meters,
+  metersRow,
+  setupMeters,
+  spokenMeters,
+} from './OpportunityMeters';
 import { PointingArea } from './PointingArea';
 import { MARK_SIZE, ProgressMark, SPOKEN_MARKS } from './ProgressMark';
 
@@ -58,6 +68,12 @@ interface Props {
   readonly players: string | undefined;
   /** The learner picks a row: the game opens it. */
   readonly onOpen: OpenOpportunity;
+  /**
+   * The learner picks a set-up the lesson guides (`ListRow.guide`), or the
+   * set-ups further down its guide: its guide opens in the list's place, as
+   * a history entry of its own, with the game where it is.
+   */
+  readonly onGuide: (opportunity: PositionKey) => void;
   /** The set-up the board previews, whose row shows as pointed at. */
   readonly previewed?: SetupPreview;
   /** The learner hovers, holds or focuses a row: the board previews its set-up. */
@@ -79,8 +95,8 @@ interface Props {
 }
 
 /**
- * Opens a row's opportunity, `opportunity` (`ListRow.next`): the game plays
- * `line` (`ListRow.plays`), as a history entry of its own (`opportunityHref`).
+ * Opens a row's opportunity, `opportunity` (`ListRow.next`), as a history
+ * entry of its own (`opportunityHref`): the game plays `line` (`ListRow.plays`).
  */
 export type OpenOpportunity = (line: readonly Uci[], opportunity: PositionKey) => void;
 
@@ -130,6 +146,7 @@ export function OpportunityList({
   progress,
   players,
   onOpen,
+  onGuide,
   previewed,
   onPreview,
   onPreviewEnd,
@@ -145,28 +162,47 @@ export function OpportunityList({
   const compact = density === 'compact';
   const styles = compact ? COMPACT : COMFORTABLE;
   // What every row does when pressed or pointed at.
-  const actions: RowActions = { styles, previewed, onOpen, onPreview, onPreviewEnd };
+  const actions: RowActions = {
+    styles,
+    density,
+    previewed,
+    onOpen,
+    onGuide,
+    onPreview,
+    onPreviewEnd,
+  };
   // Each row reads its mistake's line: once per list, not per preview.
   const rows = useMemo(() => {
     if (!shown) return NONE;
     const ranked = lessonOpportunities(shown.lesson, shown.band, shown.line);
     const marks = opportunityMarks(shown.lesson, shown.progress, ranked);
+    const setups = ranked.setups.map((row, i) =>
+      measuredRow(row, marks.setups[i], opportunityGuide(shown.lesson, row.key, shown.band)),
+    );
     // The measured set-ups lead, then the mistakes no set-up holds, each part ranked apart.
     return [
-      ...ranked.setups.map((row, i) => measuredRow(row, marks.setups[i])),
+      ...nestRows(setups),
       ...ranked.mistakes.map((row, i) => lessonRow(row, marks.mistakes[i])),
     ];
   }, [shown]);
   const savedCues = useMemo(() => new Set(saved.finds.map(cueOf)), [saved.finds]);
-  // A lesson that marks none of the opponent's mistakes lists the saved and the finder's alone.
-  const list = rows.map((row) => (
+  const rowView = (row: ListRow, indented?: boolean) => (
     <Row
-      key={markId(row.setup.at, row.setup.mistake)}
+      key={row.next}
       row={row}
       actions={actions}
       // A find saved before the lesson marked it too: the lesson's row lists it, and forgets it.
       bookmark={unsaveFirst(row.cues ?? [], savedCues, saved.onUnsave)}
+      indented={indented}
     />
+  );
+  // A lesson that marks none of the opponent's mistakes lists the saved and the finder's alone.
+  const list = rows.map((row) => (
+    <Fragment key={markId(row.setup.at, row.setup.mistake)}>
+      {rowView(row)}
+      {row.nested?.map((child) => rowView(child, true))}
+      {row.further ? <FurtherRow row={row} further={row.further} actions={actions} /> : null}
+    </Fragment>
   ));
   // Every cue the lesson lists from its start, so a find on one the board has passed stays off the finder's and saved parts.
   const listed = shown ? guideCues(shown.lesson) : NO_CUES;
@@ -388,29 +424,6 @@ const listTip = (players: string | undefined) =>
     players ? `, against ${players}` : ''
   }, best first by set up \u00d7 trapped \u00d7 gain. Multiply the three percents and divide by 1,000 for about the wins knowing each adds per 1,000 games (a draw counts half). Those not measured yet come last, by how often your games set them up. Tap one to play up to it.`;
 
-/** After a row's mistake, where its punishment mates (the gain column's tip says so). */
-const MATE_MARK = '#';
-
-/** The rows' three meters, left to right: each column's icon, and what it shows in its tooltip. */
-const COLUMNS = [
-  {
-    meter: 'setUp',
-    icon: 'footsteps-outline',
-    tip: "Set up: how often your games get from the board's position, by any move order, to one where the trap is set, where the opponent can make the mistake. \u2013 means no games counted.",
-  },
-  {
-    meter: 'trapped',
-    icon: 'fish-outline',
-    tip: 'Trapped: once the trap is set up, how often the opponent walks into the trap by playing the mistake. \u2013 means no count for this move.',
-  },
-  {
-    meter: 'gain',
-    icon: 'trophy-outline',
-    tip: `Gain: each time the opponent is trapped, the winning chances you add by knowing the punishment, rather than playing what most players at your level play. \u2013 means it isn't measured yet; ${MATE_MARK} beside a move, the punishment mates.`,
-  },
-] as const;
-type Meter = (typeof COLUMNS)[number]['meter'];
-
 /**
  * An icon over each meter's column (`COLUMNS`), its tooltip saying what the
  * column shows. It sits on the heading's line where both fit, so it adds no
@@ -423,7 +436,7 @@ function ColumnHeads({ styles }: { readonly styles: Styles }) {
       {/* In a row's frame, so the icons sit where its meters do; never shrunk, as a row's meters aren't. */}
       <View style={[styles.frame, STATIC.grow]}>
         <View style={STATIC.grow} />
-        <View style={STATIC.meters}>
+        <View style={metersRow}>
           {COLUMNS.map(({ meter, icon, tip }) => (
             <Tip key={meter} tip={tip} style={styles.column} focusable>
               <InfoMark name={icon} size={HEADING_INFO_SIZE} />
@@ -439,17 +452,20 @@ function ColumnHeads({ styles }: { readonly styles: Styles }) {
 /** No rows, the same each render. */
 const NONE: readonly ListRow[] = [];
 
+/** What pressing a row that opens a guide does, for screen readers. */
+const OPENS_GUIDE = 'Opens its lines';
+
 /** No lesson shown yet: no cues to leave out. */
 const NO_CUES: ReadonlySet<PositionKey> = new Set();
-
-/** The gain meter's full width: knowing the punishment adds this much expected score. */
-const FULL_GAIN = 0.3;
 
 /** What a row shows, from the lesson's set-up (`measuredRow`) or mistake (`lessonRow`), or a find (`setupRow`, `findRow`). */
 interface ListRow {
   /** The moves from the start through the move the row names. */
   readonly line: readonly Uci[];
-  /** What a press plays: `line`, or for a set-up, up to the learner's entering move. */
+  /**
+   * What a press plays: `line`, or for a set-up, up to the learner's entering
+   * move. A set-up the lesson guides opens its guide instead (`guide`).
+   */
   readonly plays: readonly Uci[];
   /** The row's key, which opening it names: a set-up row's set-up, else the position its mistake leads to (since lines transpose). */
   readonly next: PositionKey;
@@ -467,6 +483,12 @@ interface ListRow {
   readonly mark?: Mark;
   /** What a press plays, for screen readers. */
   readonly hint: string;
+  /** A set-up the lesson guides: its guide, whose line the row reads as cause and effect, opens in the list's place. */
+  readonly guide?: Guide;
+  /** The listed set-ups further down its guide's tree, indented under it (`nestRows`). */
+  readonly nested?: readonly ListRow[];
+  /** How many set-ups further down its tree aren't rows of their own under it. */
+  readonly further?: number;
 }
 
 /**
@@ -477,30 +499,67 @@ interface ListRow {
  * likeliest named cue's.
  */
 function measuredRow(
-  { key, san, line, cues, reach, trapped, gain }: SetupOpportunity,
+  setup: SetupOpportunity,
   mark: Mark | undefined,
+  guide: Guide | undefined,
 ): ListRow {
+  const { key, san, line, cues } = setup;
   const [likeliest] = cues;
+  // A guided row's likeliest mistake is its guide's, as its caption says.
+  const cause = guide?.cause;
   return {
     line,
     plays: line.slice(0, -1),
+    guide,
     next: key,
     cues: cues.map(({ next }) => next),
     setup: {
       kind: 'setup',
       at: key,
-      mistake: likeliest.move.uci,
-      reply: likeliest.reply,
-      mates: likeliest.mates,
+      ...(cause
+        ? { mistake: cause.reply.move.uci, reply: cause.reply.answer?.uci, mates: cause.mates }
+        : { mistake: likeliest.move.uci, reply: likeliest.reply, mates: likeliest.mates }),
     },
     san,
     name: cues.find(({ move }) => move.mistake?.name)?.move.mistake?.name,
-    reach,
-    share: trapped,
-    gain,
+    ...setupMeters(setup),
     mark,
-    hint: 'Plays the line up to your set-up move',
+    hint: guide ? OPENS_GUIDE : 'Plays the line up to your set-up move',
   };
+}
+
+/**
+ * `rows`, the set-ups ranked best first, with each one further down a
+ * higher row's guide (`OpportunityGuide.nested`), at any depth through the
+ * guides of the set-ups moved under it, moved under it, indented; the ones
+ * no row of the list shows only counted (`ListRow.further`).
+ */
+function nestRows(rows: readonly ListRow[]): ListRow[] {
+  const byKey = new Map(rows.map((row) => [row.next, row]));
+  const placed = new Set<PositionKey>();
+  const top: ListRow[] = [];
+  for (const row of rows) {
+    if (placed.has(row.next)) continue;
+    placed.add(row.next);
+    const nested: ListRow[] = [];
+    // The set-ups further down that no row of the list shows.
+    const unlisted = new Set<PositionKey>();
+    // Down every listed set-up's own guide too, so one further down that sits under it.
+    const descend = (guide: Guide | undefined) => {
+      for (const { next } of guide?.nested ?? []) {
+        const child = byKey.get(next);
+        if (!child) unlisted.add(next);
+        else if (!placed.has(next)) {
+          placed.add(next);
+          nested.push(child);
+          descend(child.guide);
+        }
+      }
+    };
+    descend(row.guide);
+    top.push({ ...row, nested, further: unlisted.size });
+  }
+  return top;
 }
 
 const lessonRow = (
@@ -575,12 +634,15 @@ function findRow({
  * What every row shares: its density's styles, the set-up previewed, and
  * what pressing or pointing at a row does.
  */
-type RowActions = Pick<Props, 'previewed' | 'onOpen' | 'onPreview' | 'onPreviewEnd'> & {
+type RowActions = Pick<
+  Props,
+  'density' | 'previewed' | 'onOpen' | 'onGuide' | 'onPreview' | 'onPreviewEnd'
+> & {
   readonly styles: Styles;
 };
 
 /**
- * A row: pressing it opens its opportunity (`OpenOpportunity`). A mouse moving on it,
+ * A row: pressing it opens its opportunity (`OpenOpportunity`), or its guide. A mouse moving on it,
  * a finger holding it or keyboard focus previews its set-up on the board
  * (`ListRow.setup`), until the mouse or focus leaves the list or the finger
  * lifts; a hold plays nothing. A set-up that changes while previewed is
@@ -589,15 +651,18 @@ type RowActions = Pick<Props, 'previewed' | 'onOpen' | 'onPreview' | 'onPreviewE
  */
 function Row({
   row,
-  actions: { styles, previewed, onOpen, onPreview, onPreviewEnd },
+  actions: { styles, density, previewed, onOpen, onGuide, onPreview, onPreviewEnd },
   bookmark,
+  indented,
 }: {
   readonly row: ListRow;
   readonly actions: RowActions;
   readonly bookmark?: IconAction;
+  /** A set-up further down the row above's tree, set in under it. */
+  readonly indented?: boolean;
 }) {
   const { color } = useTheme().theme.semantic;
-  const { san, line, name, reach, share, gain, mark, setup } = row;
+  const { san, line, name, reach, share, gain, mark, setup, guide } = row;
   const { mates } = setup;
   const pointed = previewed !== undefined && sameSetup(previewed, setup);
   const preview = () => onPreview(setup);
@@ -624,33 +689,21 @@ function Row({
   const mistake = numberedMove(san, line.length);
   // Without a name, the two moves before it tell apart one mistake played after several.
   const caption = name ? mistake : leadIn(line);
-  // Each meter's number and how full its bar is, in its column (`COLUMNS`).
-  const meters: Record<Meter, { label: string; fill: number }> = {
-    setUp: { label: reach === undefined ? '–' : finePercent(reach), fill: reach ?? 0 },
-    trapped: { label: share === undefined ? '–' : finePercent(share), fill: share ?? 0 },
-    // Always the learner's gain, so a plus: never read as what they lose.
-    gain: {
-      label: gain === undefined ? '–' : `+${finePercent(gain)}`,
-      fill: Math.min((gain ?? 0) / FULL_GAIN, 1),
-    },
-  };
   return (
     <View style={STATIC.line}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={[
           name ?? mistake,
-          caption,
-          reach !== undefined && `set up in ${finePercent(reach)} of games`,
-          share !== undefined && `trapped ${finePercent(share)} of the time`,
-          gain !== undefined && `knowing it gains ${finePercent(gain)}`,
+          guide ? spokenCause(guide) : caption,
+          ...spokenMeters({ reach, share, gain }),
           mates && 'punished with mate',
           mark && SPOKEN_MARKS[mark],
         ]
           .filter(Boolean)
           .join(', ')}
         accessibilityHint={row.hint}
-        onPress={() => onOpen(row.plays, row.next)}
+        onPress={() => (guide ? onGuide(row.next) : onOpen(row.plays, row.next))}
         // A hold previews, and the finger lifting (which then plays nothing) ends it.
         onLongPress={() => {
           // A mouse already previews the row it rests on, and keeps it on release.
@@ -675,6 +728,7 @@ function Row({
           styles.frame,
           styles.row,
           STATIC.press,
+          indented && STATIC.indented,
           (pointed || pressed) && { backgroundColor: color.tones.neutral.subtle },
         ]}
       >
@@ -685,30 +739,65 @@ function Row({
             <Text role="body" numberOfLines={1} style={STATIC.shrink}>
               {name ?? <Notation>{mistake}</Notation>}
             </Text>
-            {mates ? (
+            {/* A guided row's caption marks its mate. */}
+            {mates && !guide ? (
               <Text role="body" tone="danger">
                 {` ${MATE_MARK}`}
               </Text>
             ) : null}
           </View>
-          {caption ? (
+          {guide ? (
+            <GuideCaption guide={guide} compact={density === 'compact'} />
+          ) : caption ? (
             <Text role="caption" tone="secondary" style={STATIC.mono} numberOfLines={1}>
               <Notation>{caption}</Notation>
             </Text>
           ) : null}
         </View>
-        <View style={STATIC.meters} aria-hidden>
-          {COLUMNS.map(({ meter }) => (
-            <View key={meter} style={styles.meter}>
-              <Text role="caption" tone="secondary" style={STATIC.mono}>
-                {meters[meter].label}
-              </Text>
-              <Progress size="sm" value={meters[meter].fill} max={1} />
-            </View>
-          ))}
-        </View>
+        <Meters reach={reach} share={share} gain={gain} meter={styles.meter} />
       </Pressable>
       <View style={styles.bookmark}>{bookmark ? <Bookmark action={bookmark} /> : null}</View>
+    </View>
+  );
+}
+
+/**
+ * After a set-up's row and the set-ups under it, how many more its tree
+ * holds: pressing it opens the set-up's guide, where they show.
+ */
+function FurtherRow({
+  row,
+  further,
+  actions: { styles, onGuide },
+}: {
+  readonly row: ListRow;
+  /** How many: `row.further`, once there are some. */
+  readonly further: number;
+  readonly actions: RowActions;
+}) {
+  const { color } = useTheme().theme.semantic;
+  const words = `${plural(further, 'set-up')} further down`;
+  return (
+    <View style={STATIC.line}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={words}
+        accessibilityHint={OPENS_GUIDE}
+        onPress={() => onGuide(row.next)}
+        style={({ pressed, hovered }) => [
+          styles.frame,
+          styles.row,
+          STATIC.press,
+          STATIC.indented,
+          (pressed || hovered) && { backgroundColor: color.tones.neutral.subtle },
+        ]}
+      >
+        <Ionicons name="chevron-forward" size={14} color={color.textSecondary} />
+        <Text role="caption" tone="secondary">
+          {words}
+        </Text>
+      </Pressable>
+      <View style={styles.bookmark} />
     </View>
   );
 }
@@ -748,13 +837,14 @@ const STATIC = StyleSheet.create({
   empty: { paddingVertical: 8 },
   card: { overflow: 'hidden' },
   // About six rows.
-  scroll: { maxHeight: 320 },
+  scroll: { maxHeight: CARD_ROWS_HEIGHT },
   // The foot's padding is the fade's (`FadingScroll`).
   cardRows: { paddingTop: 4 },
   mark: { width: MARK_SIZE, height: MARK_SIZE },
   title: { flexGrow: 1, flexShrink: 1, gap: 1 },
   mono: { fontFamily: fonts.mono },
-  meters: { flexDirection: 'row', gap: 6 },
+  // A set-up further down the row above's tree: in by the progress mark's room and a little more.
+  indented: { paddingLeft: MARK_SIZE + 24 },
   line: { flexDirection: 'row', alignItems: 'center' },
   press: { flexGrow: 1, flexShrink: 1 },
   // Grown in layout, not by hitSlop, which can't reach past the row on Android (touch.ts).

@@ -4,10 +4,17 @@ import { createRoot, type Root } from 'test-renderer';
 
 import { gameReducer, startGame } from '@/game/game';
 import type { Lesson } from '@/lesson/lesson';
-import { uciLine } from '@/lesson/lesson.fixture';
+import { keyAfter, readShippedLesson, uciLine } from '@/lesson/lesson.fixture';
+import { BC5, START } from '@/lesson/opportunityGuide.fixture';
 import { FIXTURE_INDEX, FIXTURE_LESSONS } from '@/lesson/openings.fixture';
 import { LessonIndexContext } from '@/resources/lesson';
-import { opportunityHref, type PlayedGame, positionHref, reviewHref } from '@/review/address';
+import {
+  opportunityHref,
+  type PlayedGame,
+  positionHref,
+  readOrigin,
+  reviewHref,
+} from '@/review/address';
 import { DEFAULT_SETTINGS } from '@/settings/settings';
 
 import { type LessonScreenModel, useLessonScreen } from './useLessonScreen';
@@ -45,7 +52,10 @@ const mockSettings = { ...DEFAULT_SETTINGS, auto: false };
 jest.mock('@/settings/SettingsProvider', () => mockStandIns().settingsProvider(() => mockSettings));
 
 const CARO_KANN = FIXTURE_LESSONS['caro-kann'] as Lesson;
+/** The Stafford as shipped, its set-ups storing their lines. */
+const GUIDED = readShippedLesson('stafford');
 const onPlayAs = jest.fn();
+const mockClose = jest.fn();
 let root: Root | undefined;
 /** What the hook answered on each render; the latest last. */
 const renders: LessonScreenModel[] = [];
@@ -55,6 +65,7 @@ function Screen({
   start,
   pendingMove,
   played,
+  opportunity,
 }: {
   readonly picked?: Lesson;
   readonly start: string[];
@@ -62,6 +73,8 @@ function Screen({
   readonly pendingMove?: string;
   /** The game played elsewhere it is. */
   readonly played?: PlayedGame;
+  /** The opportunity the address opened. */
+  readonly opportunity?: string;
 }) {
   renders.push(
     useLessonScreen({
@@ -74,6 +87,8 @@ function Screen({
       pendingMove,
       loading: pendingMove !== undefined,
       played,
+      opportunity,
+      closeOpportunity: mockClose,
     }),
   );
   return null;
@@ -201,12 +216,64 @@ describe('useLessonScreen', () => {
     expect(mockPush).toHaveBeenCalledWith(opportunityHref('caro-kann', line, 'cue'));
   });
 
+  it('opens a guide at its own address with the whole game where it is', async () => {
+    await showAfter(CARO_KANN, 'e4', 'c6', 'd4', 'd5');
+    const played = uciLine('e4', 'c6', 'd4', 'd5');
+    await act(async () => shown().scoresheet.onGoto(3));
+    shown().opportunities!.onGuide('setup');
+    expect(mockPush).toHaveBeenLastCalledWith(opportunityHref('caro-kann', played, 'setup', 3));
+  });
+
+  it("takes the game to an opened opportunity's rows by the game's own moves, stepping where it holds them", async () => {
+    const setup = keyAfter(...BC5);
+    await act(async () => {
+      root = createRoot();
+      root.render(
+        <LessonIndexContext value={FIXTURE_INDEX}>
+          <Screen picked={GUIDED} start={uciLine(...START)} opportunity={setup} />
+        </LessonIndexContext>,
+      );
+    });
+    const opened = () => shown().opportunities!.opened!;
+    expect(opened()).toMatchObject({ guide: { key: setup }, here: keyAfter(...START) });
+    const meters = opened().meters;
+    expect(meters.reach).toBeGreaterThan(0);
+    // Past the game's moves: a game having played the line.
+    const mistake = uciLine(...BC5, 'Bg5', 'Nxe4');
+    await act(async () => opened().onJump(mistake.slice(BC5.length)));
+    expect(shown().board.game.moves).toEqual(mistake);
+    // Into its lines, the meters stay, read from where the learner enters it.
+    expect(opened().meters).toEqual({ ...meters, reach: 1 });
+    // On them: a step back, keeping the moves after it.
+    await act(async () => opened().onJump([]));
+    expect(shown().board.game.moves).toEqual(mistake);
+    expect(shown().board.game.ply).toBe(BC5.length);
+    opened().onBack();
+    expect(mockClose).toHaveBeenCalled();
+  });
+
+  it('opens no guide where the set-up stores no lines', async () => {
+    await act(async () => {
+      root = createRoot();
+      root.render(
+        <LessonIndexContext value={FIXTURE_INDEX}>
+          <Screen
+            picked={CARO_KANN}
+            start={uciLine('e4', 'c6', 'd4')}
+            opportunity={keyAfter('e4', 'c6')}
+          />
+        </LessonIndexContext>,
+      );
+    });
+    expect(shown().opportunities!.opened).toBeUndefined();
+  });
+
   it("reads lichess's games in the opponent's band once the learner signed in", async () => {
     mockAccounts = { lichess: { username: 'learner', token: 'token' } };
     await showAfter(CARO_KANN, 'e4', 'c6', 'd4');
     expect(shown().opportunities!.finder.source).toEqual({ from: 'lichess', band: 1400 });
   });
-  it('names the players of a game played elsewhere, and keeps them in its review and shared link', async () => {
+  it('names the players of a game played elsewhere, and keeps them in its review, shared link and a guide opened over it', async () => {
     const played = {
       moves: uciLine('e4', 'c6', 'd4'),
       players: { white: 'Lance5500', black: 'TryingHard87' },
@@ -228,6 +295,14 @@ describe('useLessonScreen', () => {
     expect(review.button.resigns).toBeUndefined();
     expect(share.href).toEqual(positionHref(played.moves, 3, 'black', 'caro-kann', played));
     expect(link).toEqual({ url: 'https://lichess.org/q7ZvsdUF', site: 'lichess' });
+    // A guide opened over it keeps the game's players, page and result.
+    shown().opportunities!.onGuide('setup');
+    const { params } = mockPush.mock.lastCall![0] as ReturnType<typeof opportunityHref>;
+    expect(readOrigin(params)).toEqual({
+      players: played.players,
+      from: played.from,
+      result: played.result,
+    });
   });
   it("calls an imported game's unnamed rival the opponent, not the guide", async () => {
     const played = { moves: uciLine('e4', 'c6', 'd4'), result: '1-0' } as const;

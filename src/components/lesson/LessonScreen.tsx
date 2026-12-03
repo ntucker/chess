@@ -114,6 +114,7 @@ function Openings({ at, entry }: { readonly at: Address; readonly entry?: string
     >
       <LessonScreen
         id={lesson}
+        opportunity={at.opportunity}
         side={side}
         onPlayAs={playAs}
         store={store}
@@ -132,24 +133,36 @@ function Openings({ at, entry }: { readonly at: Address; readonly entry?: string
  * panel takes (`useLayout`), as only a screen may: the frame around it,
  * which pre-renders, takes its parts from narrow.css.
  */
-function LessonScreen({ id, onPlayAs, ...input }: Omit<LessonScreenInput, 'picked'>) {
+function LessonScreen({
+  id,
+  onPlayAs,
+  ...input
+}: Omit<LessonScreenInput, 'picked' | 'closeOpportunity'>) {
   const phone = useLayout() === 'phone';
   // The progress loads beside the lesson, rather than once it has loaded.
   useFetch(getProgress);
   const picked = useSuspense(getLesson, id ?? null);
-  const model = useLessonScreen({ id, picked, onPlayAs, ...input });
+  // An opportunity opened pops first, back to the game it was opened from.
+  const fromOpportunity = useBackFromOpportunity();
+  const model = useLessonScreen({
+    id,
+    picked,
+    onPlayAs,
+    closeOpportunity: fromOpportunity?.onPress,
+    ...input,
+  });
   // A phone's settings sheet (unmounted while the window is wide) and its pages under the board.
   const [settingsOpen, setSettingsOpen] = useState(false);
   const { page, show } = usePages<PhonePage<LessonPageName>>(
     'lesson',
     phone,
     model.opportunities ? [] : ['opportunities'],
+    // An opened opportunity's guide is its own history entry, on the list's page: Back leaves it first.
+    model.opportunities?.opened ? 'opportunities' : undefined,
   );
   const scoresheetShown = page === 'scoresheet';
   // Not before the first move; but a scoresheet showing stays, since a new game empties it.
   const scoresheetReachable = scoresheetShown || model.stepper.started;
-  // An opportunity opened pops first, back to the game it was opened from.
-  const fromOpportunity = useBackFromOpportunity();
   const toReview = useBackToReview();
   const back = fromOpportunity ?? toReview;
   const opponentDownload = useOpponentDownload();
