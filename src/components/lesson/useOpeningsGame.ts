@@ -273,6 +273,12 @@ export function useOpeningsGame(at: Address, entry: string | undefined) {
     pending,
     /** The move that picked the lesson loading, played on the position the page shows. */
     pendingMove,
+    /**
+     * A set is on its way: a navigation now is the address catching up with
+     * the game in its own entry, which loads nothing. The router sends a set
+     * in a transition too, so this alone tells it from Back or Forward.
+     */
+    settingParams: synced.sent.some((sent) => sent.how === 'set'),
   };
 }
 

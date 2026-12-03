@@ -23,7 +23,7 @@ import {
 import { sameOpportunity } from '@/lesson/peek';
 import type { GuideRowPreview } from '@/lesson/view';
 import type { SetupMeasureRun } from '@/opportunity/useFinder';
-import { type Density, FadingScroll } from '@/theme/Narrow';
+import { type Density, FadingScroll, useKeepInView } from '@/theme/Narrow';
 import { fonts, lineHeightOf } from '@/theme/theme';
 
 import {
@@ -72,10 +72,11 @@ interface Props {
  * its share in the band and none of the learner's. A mistake is red with a
  * "?", its cost beside it (or # where it is mated), the learner's answer
  * green; a shield marks the best defence. Each branch folds (›). Pressing a
- * row takes the game to it, as the scoresheet does; hovering, holding or
- * focusing one previews its last three moves on the board (`guideRowPreview`).
- * A set-up measured on the device fills in as Stockfish searches, a spinner
- * beside its meters meanwhile, or a retry where an answer failed.
+ * row takes the game to it, as the scoresheet does, and keeps the row in
+ * view; hovering, holding or focusing one previews its last three moves on
+ * the board (`guideRowPreview`). A set-up measured on the device fills in as
+ * Stockfish searches, a spinner beside its meters meanwhile, or a retry where
+ * an answer failed.
  */
 export function OpportunityGuide({
   guide,
@@ -355,6 +356,8 @@ function GuideRow({
 }) {
   const { color } = useTheme().theme.semantic;
   const { accent, danger, neutral } = color.tones;
+  // A pressed row stays in view as the page shrinks around it, when the board's jump brings a card.
+  const [row, keepInView] = useKeepInView();
   const markColor = {
     secondary: color.textSecondary,
     accent: accent.text,
@@ -367,6 +370,7 @@ function GuideRow({
   );
   return (
     <Pressable
+      ref={row}
       accessibilityRole="button"
       accessibilityLabel={[
         ...label,
@@ -377,7 +381,10 @@ function GuideRow({
         .filter(Boolean)
         .join(', ')}
       accessibilityHint="Takes the board to this line"
-      onPress={onPress}
+      onPress={() => {
+        keepInView();
+        onPress();
+      }}
       {...previewPress}
       style={({ hovered, pressed }) => [
         styles.row,
