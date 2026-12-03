@@ -1,87 +1,204 @@
 /**
- * Finds the learner saved (docs/plans/opportunities.md, piece L), remembered
- * on the device by lesson: each the lesson fragment the importer writes (the
- * line, the mistake, the cue's replies and Act III), so a lesson plays it
- * back as it plays its own marks (`withSavedFinds`), with the numbers its
- * one source measured, which the network answers behind them don't outlive.
- * It is read and saved through src/resources/savedFinds.ts.
+ * Set-ups the learner saved (docs/plans/opportunity-guide.md, piece 10),
+ * remembered on the device by lesson: each the line into the set-up, the
+ * numbers its one source measured and its lines (`GuideLines`), which the
+ * network answers behind them don't outlive, so its guide opens at once on
+ * any later visit. One saved from the set-up estimate holds only its likely
+ * mistakes until a measure walks its lines (`withMeasure`); a lesson plays
+ * each measured mistake back as it plays its own marks (`withSavedSetups`).
+ * It is read and saved through src/resources/savedSetups.ts.
  */
 import { Chess } from 'chessops/chess';
+import { INITIAL_FEN } from 'chessops/fen';
 
 import { isObject, parseStoredObject } from '@/context/storage';
-import { lastStep, positionKey } from '@/game/replay';
-import { type FindFragment, findPlays, writeFinds } from '@/lesson/finds';
+import { lastStep, playMove } from '@/game/replay';
+import { findPlays, thousandths, writeFinds } from '@/lesson/finds';
 import type { Lesson, PositionKey, Uci } from '@/lesson/lesson';
+import {
+  type GuideLine,
+  type GuideLines,
+  guideOf,
+  holdsMistake,
+  type OpportunityGuide,
+  walkedLines,
+} from '@/lesson/opportunityGuide';
 import { guideMove } from '@/lesson/select';
 import { RATING_BANDS } from '@/lichess/explorer';
 import { MAIA_RATINGS } from '@/maia/ratings';
 
-import { type Find, findScore, rankBy } from './finder';
+import { findScore, rankBy } from './finder';
+import { LIMITS } from './limits';
+import type { Setup, WalkedLines } from './setups';
 import type { ReplySource } from './walk';
 
-/**
- * A find as the device keeps it: its moves and cost as the lesson's tree
- * keeps them, and the numbers its one source measured.
- */
-export interface SavedFind
-  extends Omit<FindFragment, 'gain'>, Pick<Find, 'reach' | 'share' | 'gain'> {
-  /** Whose replies measured `reach`, `share` and `gain`: they never rank beside another source's. */
+/** A set-up as the device keeps it: how it is entered, what its one source measured, and its lines. */
+export interface SavedSetup {
+  /** The moves from the lesson's start to the set-up, the learner's entering move last. */
+  readonly line: readonly Uci[];
+  /** Whose replies measured it: its numbers never rank beside another source's. */
   readonly source: ReplySource;
+  /** Set up: how often the source's games reached it from where it was found. */
+  readonly reach: number;
+  /** Trapped: how often its lines end in the learner's favor (the estimate's: how often a mistake is played). */
+  readonly trapped: number;
+  /** Gain: what each of those adds to the learner's winning chances. */
+  readonly gain: number;
+  /** Its lines: the whole walk once `measured`, before that only its likely mistakes. Always one mistake or more. */
+  readonly lines: GuideLines;
+  /** Whether a measure walked `lines` (`withMeasure`). */
+  readonly measured: boolean;
 }
 
-/** Every lesson's saved finds, by lesson id. */
-export type SavedFinds = Readonly<Record<string, readonly SavedFind[]>>;
-
-/** `find`, run with replies from `source`, as the device keeps it. */
-export const savedFind = (
-  { line, mistake, replies, payoff, cost, reach, share, gain }: Find,
-  source: ReplySource,
-): SavedFind => ({ line, mistake, replies, payoff, cost, source, reach, share, gain });
+/** Every lesson's saved set-ups, by lesson id. */
+export type SavedSetups = Readonly<Record<string, readonly SavedSetup[]>>;
 
 /**
- * The position `find`'s mistake leads to, its cue: one find is kept per cue,
- * as the finder keeps one. Worked out once per find, saved or the finder's,
- * since it replays the line.
+ * The position `setup` enters, which keys it: one is kept per set-up.
+ * Worked out once per set-up, since it replays the line.
  */
-export function cueOf(find: Pick<Find, 'line' | 'mistake'>): PositionKey {
-  let cue = cues.get(find);
-  if (cue === undefined) cues.set(find, (cue = lastStep([...find.line, find.mistake]).key));
-  return cue;
+export function savedKey(setup: Pick<SavedSetup, 'line'>): PositionKey {
+  let key = keys.get(setup);
+  if (key === undefined) keys.set(setup, (key = lastStep(setup.line).key));
+  return key;
 }
-const cues = new WeakMap<Pick<Find, 'line' | 'mistake'>, PositionKey>();
+const keys = new WeakMap<Pick<SavedSetup, 'line'>, PositionKey>();
 
-/** `saved` with `find` among the lesson `lesson`'s, in place of one saved at its cue. */
-export function withSaved(saved: SavedFinds, lesson: string, find: SavedFind): SavedFinds {
-  const cue = cueOf(find);
-  return { ...saved, [lesson]: [...(saved[lesson] ?? []).filter((f) => cueOf(f) !== cue), find] };
+/** `setup`'s guide, from its own lines, played from the initial position. Worked out once per set-up. */
+export function savedGuide(setup: SavedSetup): OpportunityGuide {
+  let guide = guides.get(setup);
+  if (!guide) guides.set(setup, (guide = guideOf(INITIAL_FEN, setup.line, setup.lines)));
+  return guide;
+}
+const guides = new WeakMap<SavedSetup, OpportunityGuide>();
+
+/**
+ * The set-up estimate's `setup` (`estimateSetups`, run from `from`, the moves
+ * from the start) as the device keeps it: its likely mistakes, not yet
+ * measured.
+ */
+export const estimatedSetup = (
+  from: readonly Uci[],
+  { line, reach, trapped, gain, mistakes }: Setup,
+  source: ReplySource,
+): SavedSetup =>
+  rounded({
+    line: [...from, ...line],
+    source,
+    reach,
+    trapped,
+    gain,
+    lines: mistakes.map(({ uci, share, cost }) => ({ uci, share, cost })),
+    measured: false,
+  });
+
+/**
+ * `seed` with its measure (`measureSetup`): while it runs, its lines as far
+ * as the answers go, where they show any (a screen's view of it filling
+ * in); once whole, its lines and the Trapped and Gain they give. Its Set up
+ * stays the one found, since a measure opens at the set-up. `measureSetup`
+ * hands back `walked` with every `setup`, which reads its lines from there.
+ */
+export function withMeasure(
+  seed: SavedSetup,
+  { setup, walked }: { readonly setup?: Setup; readonly walked?: WalkedLines },
+): SavedSetup {
+  if (seed.measured || !walked) return seed;
+  const lines = walkedLines(walked.lines, walked.defence);
+  // Lines with no mistake (only the best defence searched yet) keep the seed's, so the guide
+  // keeps its cause and a save keeps the mistake `parseSavedSetups` asks of it.
+  if (!holdsMistake(lines)) return seed;
+  if (setup)
+    return rounded({ ...seed, trapped: setup.trapped, gain: setup.gain, lines, measured: true });
+  return rounded({ ...seed, lines });
 }
 
-/** `saved` without the lesson `lesson`'s find at `cue`. */
-export function withoutSaved(saved: SavedFinds, lesson: string, cue: PositionKey): SavedFinds {
-  const kept = (saved[lesson] ?? []).filter((find) => cueOf(find) !== cue);
-  const { [lesson]: _gone, ...rest } = saved;
-  return kept.length ? { ...rest, [lesson]: kept } : rest;
+/** `setup` with its numbers to a thousandth, finer than any screen shows. */
+const rounded = (setup: SavedSetup): SavedSetup => ({
+  ...setup,
+  reach: thousandths(setup.reach),
+  trapped: thousandths(setup.trapped),
+  gain: thousandths(setup.gain),
+  lines: roundedLines(setup.lines),
+});
+
+const roundedLines = (lines: GuideLines): GuideLines =>
+  lines.map(({ share, cost, then, ...line }) => ({
+    ...line,
+    ...(share !== undefined && { share: thousandths(share) }),
+    ...(cost !== undefined && { cost: thousandths(cost) }),
+    ...(then && { then: roundedLines(then) }),
+  }));
+
+/** `saved` with `setup` among the lesson `lesson`'s, in place of one saved at its set-up. */
+export const withSaved = (saved: SavedSetups, lesson: string, setup: SavedSetup): SavedSetups =>
+  withLesson(saved, lesson, (setups) => [...without(setups, savedKey(setup)), setup]);
+
+/** `saved` without the lesson `lesson`'s set-up at `key`: the inverse of `withSaved`. */
+export const withoutSaved = (saved: SavedSetups, lesson: string, key: PositionKey): SavedSetups =>
+  withLesson(saved, lesson, (setups) => without(setups, key));
+
+/**
+ * `saved` with `measured` in place of the lesson `lesson`'s set-up of the
+ * same key and source while that one is still unmeasured: a measure never
+ * brings back a set-up forgotten meanwhile, nor replaces another source's.
+ */
+export function withMeasured(
+  saved: SavedSetups,
+  lesson: string,
+  measured: SavedSetup,
+): SavedSetups {
+  const key = savedKey(measured);
+  const replaces = (setup: SavedSetup) =>
+    savedKey(setup) === key &&
+    !setup.measured &&
+    sourceId(setup.source) === sourceId(measured.source);
+  if (!saved[lesson]?.some(replaces)) return saved;
+  return withLesson(saved, lesson, (setups) =>
+    setups.map((setup) => (replaces(setup) ? measured : setup)),
+  );
 }
 
-/** The shape `savedFindsText` writes; a save in another version reads as none. */
-const VERSION = 1;
+/** `saved` with the lesson `lesson`'s set-ups changed by `change`; a lesson left with none is dropped. */
+function withLesson(
+  saved: SavedSetups,
+  lesson: string,
+  change: (setups: readonly SavedSetup[]) => readonly SavedSetup[],
+): SavedSetups {
+  const { [lesson]: setups = [], ...rest } = saved;
+  const changed = change(setups);
+  return changed.length ? { ...rest, [lesson]: changed } : rest;
+}
+
+const without = (setups: readonly SavedSetup[], key: PositionKey) =>
+  setups.filter((setup) => savedKey(setup) !== key);
+
+/** The shape `savedSetupsText` writes; version 1 held single mistakes (`readVersion1`). */
+const VERSION = 2;
 
 /** `saved` as the text the device keeps. */
-export const savedFindsText = (saved: SavedFinds) =>
+export const savedSetupsText = (saved: SavedSetups) =>
   JSON.stringify({ version: VERSION, lessons: saved });
 
 /**
- * The saved finds kept as `text` (`savedFindsText`). A save in another
- * version reads as none; a find missing a field, or whose moves don't play
- * from the starting position, is dropped, so a damaged save loses only what
- * it damaged.
+ * The saved set-ups kept as `text` (`savedSetupsText`). A version-1 save, a
+ * single mistake, reads as its set-up, not yet measured, so it is measured
+ * again when opened; those at one set-up join (`onePerSetup`). Another
+ * version reads as none; a set-up missing a field, or whose moves don't
+ * play, is dropped, so a damaged save loses only what it damaged.
  */
-export function parseSavedFinds(text: string): SavedFinds {
+export function parseSavedSetups(text: string): SavedSetups {
   const saved = parseStoredObject(text);
-  if (saved.version !== VERSION || !isObject(saved.lessons)) return {};
+  const read: ((setups: unknown[]) => SavedSetup[]) | undefined =
+    saved.version === VERSION
+      ? (setups) => setups.flatMap(readSetup)
+      : saved.version === 1
+        ? (setups) => onePerSetup(setups.flatMap(readVersion1))
+        : undefined;
+  if (!read || !isObject(saved.lessons)) return {};
   return Object.fromEntries(
-    Object.entries(saved.lessons).flatMap(([lesson, finds]) => {
-      const kept = Array.isArray(finds) ? finds.flatMap(readFind) : [];
+    Object.entries(saved.lessons).flatMap(([lesson, setups]) => {
+      const kept = Array.isArray(setups) ? read(setups) : [];
       return kept.length ? [[lesson, kept]] : [];
     }),
   );
@@ -89,12 +206,95 @@ export function parseSavedFinds(text: string): SavedFinds {
 
 const START = Chess.default();
 
-/** `value` as a saved find, in a list for `flatMap`: empty where it isn't one. */
-function readFind(value: unknown): SavedFind[] {
+/**
+ * Version-1 `setups` with one per set-up, as `withSaved` keeps them: version
+ * 1 kept one save per mistake, so those at one set-up join under the first's
+ * source, to be measured again. A mistake from the same source adds its
+ * share to Trapped, as an estimate's does; one from another source joins
+ * without its share, since sources never mix.
+ */
+function onePerSetup(setups: readonly SavedSetup[]): SavedSetup[] {
+  const kept = new Map<PositionKey, SavedSetup>();
+  for (const setup of setups) {
+    const key = savedKey(setup);
+    const first = kept.get(key);
+    if (!first) {
+      kept.set(key, setup);
+      continue;
+    }
+    const sameSource = sourceId(first.source) === sourceId(setup.source);
+    const more = setup.lines.filter(({ uci }) => !first.lines.some((line) => line.uci === uci));
+    if (!more.length) continue;
+    const joined: GuideLine[] = sameSource ? more : more.map(({ share: _, ...line }) => line);
+    const trapped = joined.reduce((total, { share = 0 }) => total + share, first.trapped);
+    kept.set(key, { ...first, trapped, lines: [...first.lines, ...joined] });
+  }
+  return [...kept.values()];
+}
+
+/** `value` as a saved set-up, in a list for `flatMap`: empty where it isn't one. */
+function readSetup(value: unknown): SavedSetup[] {
+  if (!isObject(value)) return [];
+  const { line, source, reach, trapped, gain, lines, measured } = value;
+  if (
+    !isMoves(line) ||
+    !line.length ||
+    !isSource(source) ||
+    !isNumber(reach) ||
+    !isNumber(trapped) ||
+    !isNumber(gain) ||
+    typeof measured !== 'boolean'
+  )
+    return [];
+  const pos = START.clone();
+  if (!line.every((uci) => playMove(pos, uci))) return [];
+  const read = readLines(lines, pos, 0);
+  if (!read || !holdsMistake(read)) return [];
+  return [{ line, source, reach, trapped, gain, lines: read, measured }];
+}
+
+/** How deep saved lines may go: each of the learner's moves past the entering one, with the reply before it, and room for the last. */
+const MAX_DEPTH = LIMITS.setupMoves + 2;
+
+/** `value` as lines whose every move plays from `pos`, `depth` levels down; none where any doesn't. */
+function readLines(value: unknown, pos: Chess, depth: number): GuideLines | undefined {
+  if (!Array.isArray(value) || depth > MAX_DEPTH) return undefined;
+  const lines: GuideLine[] = [];
+  for (const line of value) {
+    const read = isObject(line) ? readLine(line, pos.clone(), depth) : undefined;
+    if (!read) return undefined;
+    lines.push(read);
+  }
+  return lines;
+}
+
+function readLine(
+  { uci, share, cost, best, answer, end, then }: Record<string, unknown>,
+  pos: Chess,
+  depth: number,
+): GuideLine | undefined {
+  if (typeof uci !== 'string' || !playMove(pos, uci)) return undefined;
+  if (!isOptionalNumber(share) || !isOptionalNumber(cost)) return undefined;
+  if (best !== undefined && best !== true) return undefined;
+  if (end !== undefined && end !== 'mate' && end !== 'won') return undefined;
+  if (answer === undefined) return then === undefined ? { uci, share, cost, best, end } : undefined;
+  if (typeof answer !== 'string' || !playMove(pos, answer)) return undefined;
+  const after = then === undefined ? undefined : readLines(then, pos, depth + 1);
+  if (then !== undefined && !after) return undefined;
+  return { uci, share, cost, best, answer, end, then: after };
+}
+
+/**
+ * `value`, a version-1 save (a mistake the finder found, its punishment and
+ * the numbers its source measured), as the set-up its line enters: its one
+ * mistake and the reply that punishes it, not yet measured.
+ */
+function readVersion1(value: unknown): SavedSetup[] {
   if (!isObject(value)) return [];
   const { line, mistake, replies, payoff, cost, source, reach, share, gain, score } = value;
   if (
     !isMoves(line) ||
+    !line.length ||
     typeof mistake !== 'string' ||
     !isMoves(replies) ||
     !replies.length ||
@@ -106,27 +306,27 @@ function readFind(value: unknown): SavedFind[] {
     !isSource(source)
   )
     return [];
-  const measured = isNumber(gain) ? gain : olderGain(reach, share, score);
-  if (measured === undefined) return [];
-  const find: SavedFind = {
-    line,
-    mistake,
-    replies,
-    payoff,
-    cost,
-    source,
-    reach,
-    share,
-    gain: measured,
-  };
-  return findPlays(START, find) ? [find] : [];
+  const known = isNumber(gain) ? gain : olderGain(reach, share, score);
+  if (known === undefined || !findPlays(START, { line, mistake, replies, payoff })) return [];
+  return [
+    {
+      line,
+      source,
+      reach,
+      trapped: share,
+      gain: known,
+      lines: [{ uci: mistake, share, cost, answer: replies[0] }],
+      measured: false,
+    },
+  ];
 }
 
 /**
- * The gain of a find saved before finds kept their gain, from the score it
- * kept then: the cue's reach × gain, about reach × share × gain (more where
- * another move order reaches the cue too), so an estimate. None where it kept
- * no score. `readFind` has checked that reach and share are above 0.
+ * The gain of a version-1 save made before finds kept their gain, from the
+ * score it kept then, about reach × share × gain (more where another move
+ * order reaches the cue too), so gain is about score ÷ (reach × share): an
+ * estimate. None
+ * where it kept no score. Reach and share are above 0.
  */
 const olderGain = (reach: number, share: number, score: unknown) =>
   // Another move order into the cue can push the estimate past all the winning chances: kept to them.
@@ -134,6 +334,9 @@ const olderGain = (reach: number, share: number, score: unknown) =>
 
 const isNumber = (value: unknown): value is number =>
   typeof value === 'number' && Number.isFinite(value);
+
+const isOptionalNumber = (value: unknown): value is number | undefined =>
+  value === undefined || isNumber(value);
 
 const isMoves = (value: unknown): value is Uci[] =>
   Array.isArray(value) && value.every((uci) => typeof uci === 'string');
@@ -145,44 +348,40 @@ function isSource(value: unknown): value is ReplySource {
 }
 
 /**
- * `lesson` with `finds` written into its tree (`writeFinds`), so it plays
- * each back as it plays its own marks. A find on a mistake the lesson already
- * marks is left to the lesson's own mark, with its counted numbers. The
- * numbers a source measured stay off the tree, where they would rank beside
- * the lesson's counted ones: the marks carry the cost alone. With none, it is
- * `lesson` itself. A saved find's moves play (`parseSavedFinds`), and the
- * finder runs for the lesson's side, so its mistake is the other side's.
+ * `lesson` with the mistakes `saved` measured at their set-ups written into
+ * its tree as marks (`writeFinds`), each ending at the learner's answer as a
+ * lesson's own set-ups' do (`writeSetups`), so it plays them back as it
+ * plays its own marks. A mistake the lesson already marks is left to the
+ * lesson's own mark, with its counted numbers; one not yet answered (an
+ * estimate's) waits for its measure. The marks carry the cost alone, so a
+ * source's numbers never rank beside the lesson's counted ones. With none,
+ * it is `lesson` itself. A saved set-up's moves play (`parseSavedSetups`),
+ * and the finder runs for the lesson's side, so its mistakes are the other
+ * side's.
  */
-export const withSavedFinds = (lesson: Lesson, finds: readonly SavedFind[]): Lesson =>
+export const withSavedSetups = (lesson: Lesson, saved: readonly SavedSetup[]): Lesson =>
   writeFinds(
     lesson,
-    // Without the source's numbers: the mark takes the cost alone.
-    finds
-      .filter((find) => !marks(lesson, find))
-      .map(({ line, mistake, replies, payoff, cost }) => ({
-        line,
-        mistake,
-        replies,
-        payoff,
-        cost,
-      })),
+    saved.flatMap((setup) => {
+      const { line, lines } = setup;
+      const key = savedKey(setup);
+      return lines.flatMap(({ uci, cost, answer }) =>
+        cost === undefined || answer === undefined || guideMove(lesson, key, uci)?.mistake
+          ? []
+          : [{ line, mistake: uci, replies: [answer], payoff: [], cost }],
+      );
+    }),
   );
 
-/** Whether `lesson` already marks `find`'s mistake where it is played. */
-function marks(lesson: Lesson, { line, mistake }: SavedFind): boolean {
-  const key = line.length ? lastStep(line).key : positionKey(START);
-  return !!guideMove(lesson, key, mistake)?.mistake;
-}
-
-/** One source's saved finds best first (`rankBy`), by the score their three numbers multiply to (`findScore`), which nothing stores. */
-function bestFirst(finds: readonly SavedFind[]): SavedFind[] {
-  const scored = finds.map((find) => ({
-    find,
-    line: [...find.line, find.mistake],
-    reach: find.reach,
-    score: findScore(find.reach, find.share, find.gain),
+/** One source's saved set-ups best first (`rankBy`), by the score their three numbers multiply to (`findScore`), which nothing stores. */
+function bestFirst(setups: readonly SavedSetup[]): SavedSetup[] {
+  const scored = setups.map((setup) => ({
+    setup,
+    line: setup.line,
+    reach: setup.reach,
+    score: findScore(setup.reach, setup.trapped, setup.gain),
   }));
-  return scored.sort(rankScored).map(({ find }) => find);
+  return scored.sort(rankScored).map(({ setup }) => setup);
 }
 const rankScored = rankBy<{
   readonly line: readonly Uci[];
@@ -190,31 +389,32 @@ const rankScored = rankBy<{
   readonly score: number;
 }>(({ line }) => line);
 
-/** One source's saved finds, best first. */
-export interface SavedGroup {
+/** One source's saved set-ups, best first. */
+interface SavedGroup {
   readonly source: ReplySource;
-  readonly finds: readonly SavedFind[];
+  readonly setups: readonly SavedSetup[];
 }
 
 /**
- * `finds` in one group per source, so no score ranks beside another
+ * `setups` in one group per source, so no score ranks beside another
  * source's: lichess's bands first, lowest first, then Maia's estimates by
  * rating; each group best first.
  */
-export function bySource(finds: readonly SavedFind[]): SavedGroup[] {
-  const groups = new Map<string, { source: ReplySource; finds: SavedFind[] }>();
-  for (const find of finds) {
-    const id = sourceId(find.source);
-    const group = groups.get(id) ?? { source: find.source, finds: [] };
-    group.finds.push(find);
+export function bySource(setups: readonly SavedSetup[]): SavedGroup[] {
+  const groups = new Map<string, { source: ReplySource; setups: SavedSetup[] }>();
+  for (const setup of setups) {
+    const id = sourceId(setup.source);
+    const group = groups.get(id) ?? { source: setup.source, setups: [] };
+    group.setups.push(setup);
     groups.set(id, group);
   }
   return [...groups.values()]
     .sort((a, b) => sourceOrder(a.source) - sourceOrder(b.source))
-    .map(({ source, finds: group }) => ({ source, finds: bestFirst(group) }));
+    .map(({ source, setups: group }) => ({ source, setups: bestFirst(group) }));
 }
 
-const sourceId = (source: ReplySource) =>
+/** One source's id, the same for each of its saves. */
+export const sourceId = (source: ReplySource) =>
   source.from === 'lichess' ? `lichess ${source.band}` : `maia ${source.rating}`;
 
 /** Lichess's counted games before Maia's estimates, each by rating. */

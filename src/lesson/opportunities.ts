@@ -119,26 +119,6 @@ function markedMistakes(lesson: Lesson): readonly MarkedMove[] {
 const marked = new WeakMap<Lesson, readonly MarkedMove[]>();
 
 /**
- * The cues of the opportunities `lesson` lists from its start
- * (`lessonOpportunities`): its marked mistakes the guide leads to, in both
- * parts, wherever the board is now. Read once per lesson; no band is
- * needed, since which mistakes the guide leads to doesn't depend on one.
- */
-export function guideCues(lesson: Lesson): ReadonlySet<PositionKey> {
-  let found = cues.get(lesson);
-  if (!found) {
-    const { setups, mistakes } = lessonOpportunities(lesson, undefined, []);
-    found = new Set([
-      ...setups.flatMap(({ cues }) => cues.map(({ next }) => next)),
-      ...mistakes.map(({ next }) => next),
-    ]);
-    cues.set(lesson, found);
-  }
-  return found;
-}
-const cues = new WeakMap<Lesson, ReadonlySet<PositionKey>>();
-
-/**
  * How many times the walk's depth a move order through the moves it went may
  * take and still count: a longer detour is rare, and counting further costs
  * a pass per ply where a circle goes round (twice costs what the fewest-move

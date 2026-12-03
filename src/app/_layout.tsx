@@ -15,7 +15,7 @@ import { AccountsSync } from '@/resources/accounts';
 import { AnalysisManager } from '@/resources/analysis';
 import { LichessTokens } from '@/resources/lichessTokens';
 import { ProgressSync } from '@/resources/progress';
-import { SavedFindsSync } from '@/resources/savedFinds';
+import { SavedSetupsSync } from '@/resources/savedSetups';
 import { SettingsProvider } from '@/settings/SettingsProvider';
 import { FullStockfishHost } from '@/stockfish/FullStockfishHost';
 import { StockfishHost } from '@/stockfish/StockfishHost';
@@ -25,7 +25,7 @@ import { FONT_FILES } from '@/theme/fontFiles';
 const managers = () => [
   new ProgressSync(),
   new AccountsSync(),
-  new SavedFindsSync(),
+  new SavedSetupsSync(),
   new LichessTokens(),
   new AnalysisManager(),
   ...getDefaultManagers(),

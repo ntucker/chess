@@ -152,6 +152,14 @@ describe('OpportunityGuide (plan, piece 7)', () => {
     expect(onPreviewEnd).toHaveBeenCalledTimes(1);
   });
 
+  it("ends a preview none of its rows shows any more when it closes, as a measure's rows change", () => {
+    const onPreviewEnd = jest.fn<() => void>();
+    // Bg5's row as it was before the measure gave it its answer.
+    const previewed = { ...BG5, answer: undefined };
+    render({ previewed, onPreviewEnd });
+    expect(onPreviewEnd).toHaveBeenCalledTimes(1);
+  });
+
   it('ends nothing when it closes previewing nothing', () => {
     const onPreviewEnd = jest.fn<() => void>();
     render({ onPreviewEnd });

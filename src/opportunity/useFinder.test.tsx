@@ -13,7 +13,13 @@ import * as explorer from '@/resources/explorer';
 
 import { LIVE_SETUP_SKETCHES } from './limits';
 import * as setups from './setups';
-import { type FinderAsk, type SetupRun, useSetupFinder } from './useFinder';
+import {
+  type FinderAsk,
+  type SetupMeasureRun,
+  type SetupRun,
+  useSetupFinder,
+  useSetupMeasure,
+} from './useFinder';
 
 // Every search the estimate asks Stockfish for, and whether it waits behind the others; none answers.
 const mockWatched: { line: string; behind: boolean }[] = [];
@@ -192,5 +198,43 @@ describe('useSetupFinder', () => {
     await analyse(STAFFORD, 'd2d3');
     expect(asked).toEqual([[1400, lineKeys([...STAFFORD, 'd2d3']).at(-1)]]);
     expect(mockShares).not.toHaveBeenCalled();
+  });
+});
+
+describe('useSetupMeasure', () => {
+  const measures: SetupMeasureRun[] = [];
+  function Measure({ ask }: { readonly ask: FinderAsk | undefined }) {
+    measures.push(useSetupMeasure(ask));
+    return null;
+  }
+  const measure = (ask: FinderAsk | undefined) =>
+    act(async () => {
+      root ??= createRoot();
+      root.render(
+        <DataProvider managers={managers}>
+          <Measure ask={ask} />
+        </DataProvider>,
+      );
+    });
+  afterEach(() => void (measures.length = 0));
+
+  it('asks for nothing without an ask', async () => {
+    await measure(undefined);
+    expect(measures.at(-1)).toEqual({ running: false });
+    expect(mockWatched).toEqual([]);
+  });
+
+  it('searches the position nearest the set-up first, so its first lines show first', async () => {
+    const spot = (plies: number) => ({ line: STAFFORD.slice(0, plies), key: `k${plies}` });
+    jest.spyOn(setups, 'measureSetup').mockReturnValue({
+      requests: [
+        { kind: 'sketch', spot: spot(7) },
+        { kind: 'full', spot: spot(5) },
+        { kind: 'full', spot: spot(6) },
+      ],
+    });
+    await measure(ASK);
+    expect(measures.at(-1)!.running).toBe(true);
+    expect(mockWatched).toEqual([{ line: spot(5).line.join(' '), behind: true }]);
   });
 });
