@@ -262,7 +262,7 @@ function ReplyRow({
       label={[
         movePhrase(move),
         mistake && 'a mistake',
-        best && BEST_DEFENCE.tip.toLowerCase(),
+        best && 'the best defence',
         answer && `answered ${movePhrase(answer)}`,
         end === 'mate' && 'mate',
       ]}

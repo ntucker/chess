@@ -225,7 +225,7 @@ describe('guidePlace', () => {
     });
   });
 
-  it('keeps the first step the walk meets when two branches reach the board', () => {
+  it('keeps the first step the walk meets for a move, as where two rows reach the board', () => {
     // A second row that reaches the same position, its move no mistake there.
     const twice = { ...guide, replies: [bg5, { ...bg5, id: 'again', cost: undefined }] };
     const steps = guidePlace(twice, lineKeys(uciLine(...BC5))).steps;

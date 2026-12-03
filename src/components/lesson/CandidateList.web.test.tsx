@@ -176,6 +176,15 @@ describe('CandidateList', () => {
         { quality: 'best', change: { label: '0.0', description: NO_CHANGE }, loss: -0.004 },
       ] as const,
     ]);
+    // Nor beside an opened guide's # (its answer mates).
+    expect(
+      read({
+        candidates: [mistake],
+        verdicts,
+        opportunities: new Set(['g1f3']),
+        steps: new Map([['g1f3', { kind: 'reply', mates: true, best: false }]]),
+      }),
+    ).toEqual({ cost: false, label: `${judged}, Your answer mates` });
     expect(
       read({ candidates: [mistake], verdicts: best, opportunities: new Set(['g1f3']) }),
     ).toEqual({ cost: false, label: 'Nf3, Stockfish: Best move' });
@@ -210,25 +219,6 @@ describe('CandidateList', () => {
       'Nf3, Your answer mates, Then Nxe4!',
       ['#', 'Then Nxe4!'],
     ]);
-    // Nor Stockfish's cost, where the guide counts none.
-    const verdicts = new Map([
-      [
-        'g1f3',
-        { quality: 'blunder', change: { label: '+2.4', description: 'better' }, loss: 0.26 },
-      ] as const,
-    ]);
-    expect(
-      render(
-        {
-          candidates: [COMMON],
-          rare: [],
-          verdicts,
-          opportunities: new Set(['g1f3']),
-          steps: new Map([['g1f3', { kind: 'reply', mates: true, best: false }]]),
-        },
-        (host) => host.textContent!.includes('\u221226%'),
-      ),
-    ).toBe(false);
     expect(
       stepped({ kind: 'reply', mates: false, best: true, answer: nxe4 }, ['Then Nxe4']),
     ).toEqual(['Nf3, The best defence, Then Nxe4', ['Then Nxe4']]);
