@@ -5,7 +5,7 @@ import {
   unstable_useIsNavigating,
   useNavigation,
 } from 'expo-router';
-import { startTransition, useLayoutEffect } from 'react';
+import { startTransition } from 'react';
 
 /**
  * Navigation to a page that loads first, such as another lesson: outside a
@@ -66,37 +66,17 @@ export function useBack(fallback: Href) {
  */
 export const useNavigating = unstable_useIsNavigating;
 
-/** Whether a navigation was under way at the last commit, as `NavigationWatch` keeps it. */
-let navigating = false;
-
-/**
- * Keeps whether a navigation is under way for `pushUnlessNavigating`, so the
- * screens that push needn't read it and redraw on every navigation (each
- * move sets the address's params). Render it once, beside the root stack:
- * like Expo Router's `router`, it serves the app's one navigation container.
- */
-export function NavigationWatch() {
-  const now = useNavigating();
-  useLayoutEffect(() => {
-    navigating = now;
-  }, [now]);
-  useLayoutEffect(
-    () => () => {
-      navigating = false;
-    },
-    [],
-  );
-  return null;
-}
-
 /**
  * `router.push`, from a page that may be one being left: while a navigation
  * is under way it pushes nothing, whatever the target. A button stays up
  * until the page it opens is ready, so a second tap would push that page
  * again, and Back would show it once more. Expo Router queues each push with
- * an urgent update, outside the transition, which React commits before the
- * next tap: the second tap sees the first's navigation.
+ * an urgent update (its transition starts after), which React commits before
+ * the next tap, so the second tap's handler sees the first's navigation.
  */
-export function pushUnlessNavigating(href: Href) {
-  if (!navigating) router.push(href);
+export function usePushUnlessNavigating() {
+  const navigating = useNavigating();
+  return (href: Href) => {
+    if (!navigating) router.push(href);
+  };
 }

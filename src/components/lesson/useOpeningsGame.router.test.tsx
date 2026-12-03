@@ -3,7 +3,11 @@ import { router, Slot, useIsFocused } from 'expo-router';
 import { act, use, useLayoutEffect } from 'react';
 import { createRoot, type Root } from 'test-renderer';
 
-import { goBack, pushUnlessNavigating, runNavigationInTransitions } from '@/components/navigation';
+import {
+  goBack,
+  usePushUnlessNavigating,
+  runNavigationInTransitions,
+} from '@/components/navigation';
 import { RootStack, shown } from '@/components/testing';
 import { uciLine } from '@/lesson/lesson.fixture';
 import { lessonHref, variationHref } from '@/lesson/openings';
@@ -48,6 +52,7 @@ let latest: ReturnType<typeof useOpeningsGame> & {
   readonly id?: string;
   readonly back: ReturnType<typeof useBackFromOpportunity>;
   readonly close: () => void;
+  readonly push: ReturnType<typeof usePushUnlessNavigating>;
 };
 /** The openings layout, as `src/app/(openings)/_layout.tsx` reads its address; `latest` is the one in front. */
 function Page() {
@@ -60,6 +65,7 @@ function Page() {
     id,
     back: useBackFromOpportunity(),
     close: useCloseOpportunity(),
+    push: usePushUnlessNavigating(),
   };
   const focused = useIsFocused();
   useLayoutEffect(() => {
@@ -175,8 +181,8 @@ describe('useOpeningsGame on the router', () => {
     await play('c7c6', 'd2d4');
     let loaded!: () => void;
     loading = new Promise((resolve) => (loaded = resolve));
-    await run(() => pushUnlessNavigating(opened));
-    await run(() => pushUnlessNavigating(opened));
+    await run(() => latest.push(opened));
+    await run(() => latest.push(opened));
     await run(loaded);
     expect(shown.params.opportunity).toBe('cue');
     await run(() => router.back());

@@ -8,7 +8,6 @@ import { type ErrorBoundaryProps, Stack } from 'expo-router';
 import { StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
-import { NavigationWatch } from '@/components/navigation';
 import { ScreenFailure } from '@/components/NewVersion';
 import { EnginesWhileNeeded } from '@/engine/demand';
 import { PatriciaHost } from '@/patricia/PatriciaHost';
@@ -54,7 +53,6 @@ export default function RootLayout() {
                   first visit opens empty for a moment, even in a transition,
                   since its Suspense boundary is new. */}
               <Stack screenOptions={{ headerShown: false }} />
-              <NavigationWatch />
             </EnginesWhileNeeded>
           </AppTheme>
         </SettingsProvider>

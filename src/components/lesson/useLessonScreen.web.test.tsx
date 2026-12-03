@@ -32,9 +32,7 @@ jest.mock('@/resources/opponent', () => mockStandIns().opponent);
 let mockFocused = true;
 const mockPush = jest.fn();
 jest.mock('expo-router', () => ({ useIsFocused: () => mockFocused }));
-jest.mock('@/components/navigation', () => ({
-  pushUnlessNavigating: (href: unknown) => mockPush(href),
-}));
+jest.mock('@/components/navigation', () => ({ usePushUnlessNavigating: () => mockPush }));
 jest.mock('@/engine/demand', () => mockStandIns().demand);
 const mockClose = jest.fn();
 jest.mock('./useOpeningsAddress', () => ({ useCloseOpportunity: () => mockClose }));
