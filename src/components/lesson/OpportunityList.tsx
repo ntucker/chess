@@ -431,10 +431,10 @@ const listTip = (players: string | undefined) =>
  * One piece, so the bookmark's room never wraps apart from the icons.
  */
 function ColumnHeads({ styles }: { readonly styles: Styles }) {
+  // Pushed right by its margin, not grown: Android's Yoga sizes a growing piece to the
+  // whole line before wrapping it, which put the icons past their columns.
   return (
-    // Pushed right by its margin, not grown: Android's Yoga sizes a growing piece to the
-    // whole line before wrapping it, which put the icons past their columns.
-    <View style={[STATIC.line, STATIC.end]}>
+    <View style={[STATIC.line, STATIC.pushEnd]}>
       {/* With a row's side padding, so the icons sit where its meters do; never shrunk, as a row's meters aren't. */}
       <View style={[styles.frame, metersRow]}>
         {COLUMNS.map(({ meter, icon, tip }) => (
@@ -832,7 +832,7 @@ const STATIC = StyleSheet.create({
   finderHead: { paddingTop: 10, paddingBottom: 2 },
   grow: { flexGrow: 1 },
   // To the line's end, as a row's meters are.
-  end: { marginStart: 'auto' },
+  pushEnd: { marginLeft: 'auto' },
   shrink: { flexShrink: 1 },
   compact: { gap: 4 },
   empty: { paddingVertical: 8 },
