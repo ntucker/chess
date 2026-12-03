@@ -72,16 +72,20 @@ let navigating = false;
 /**
  * Keeps whether a navigation is under way for `pushUnlessNavigating`, so the
  * screens that push needn't read it and redraw on every navigation (each
- * move sets the address's params). Render it once, inside the router.
+ * move sets the address's params). Render it once, beside the root stack:
+ * like Expo Router's `router`, it serves the app's one navigation container.
  */
 export function NavigationWatch() {
   const now = useNavigating();
   useLayoutEffect(() => {
     navigating = now;
-    return () => {
+  }, [now]);
+  useLayoutEffect(
+    () => () => {
       navigating = false;
-    };
-  });
+    },
+    [],
+  );
   return null;
 }
 
@@ -89,8 +93,9 @@ export function NavigationWatch() {
  * `router.push`, from a page that may be one being left: while a navigation
  * is under way it pushes nothing, whatever the target. A button stays up
  * until the page it opens is ready, so a second tap would push that page
- * again, and Back would show it once more. React commits each tap's update
- * before the next tap, so the second sees the first's navigation.
+ * again, and Back would show it once more. Expo Router queues each push with
+ * an urgent update, outside the transition, which React commits before the
+ * next tap: the second tap sees the first's navigation.
  */
 export function pushUnlessNavigating(href: Href) {
   if (!navigating) router.push(href);
