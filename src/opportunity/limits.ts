@@ -42,11 +42,15 @@ export interface Limits {
   readonly gambitFloor: number;
   /**
    * Set-ups: how many of Stockfish's top moves are the punishing side's
-   * candidates past the board. Its positions are searched for that many
-   * (`Answers.analysis`).
+   * candidates. Its positions are searched for that many (`Answers.analysis`).
    */
   readonly ourMoves: number;
-  /** Set-ups: the same at the board, where the punishing side moves: every route's first move. */
+  /**
+   * Set-ups: at the board, where the punishing side moves (every route's
+   * first move), how many of Stockfish's top moves are its candidates, from
+   * a search ranking that many; those past `ourMoves` are each kept by the
+   * same rule from a sketch after it, as Patricia's are.
+   */
   readonly boardMoves: number;
   /**
    * Set-ups: how many of Patricia's top moves at the board, where the
@@ -111,8 +115,9 @@ export const LIMITS: Limits = {
 
 /**
  * The live set-up estimate's sketch budget (`Limits.sketches`), which
- * `useSetupFinder` owns: a run starts with this many and each "Search deeper"
- * adds as many again. From 6.Qa4 in the London, the top three set-ups
+ * `useSetupFinder` owns: a run starts with this many (more where the board
+ * has more candidates than `ourMoves`) and each "Search deeper" adds as many
+ * again. From 6.Qa4 in the London, the top three set-ups
  * (6...Be7 7.Ba6, 6...Qd7 7.Bb5, 6...Bd6 7.Bg3 Ne4 8.Ba6) settle after 75
  * sketches, of 278 for all 6 plies; from 5...Nc6 all 6 plies took about 2,500
  * sketches and 12 minutes in a browser.

@@ -139,14 +139,15 @@ describe('useSetupFinder', () => {
     expect(mockNeeds.at(-1)).toBe(false);
   });
 
-  it("searches where it opens behind the board's searches, for its side's top 5, then asks Maia for the replies to Stockfish's move", async () => {
+  it("searches where it opens behind the board's searches, then for its side's top 5 there, and asks Maia for the replies to Stockfish's move", async () => {
     await render(ASK);
     expect(runs.at(-1)!.running).toBe(true);
     expect(mockNeeds.at(-1)).toBe(true);
-    expect(mockWatched).toEqual([watched(STAFFORD, { behind: true, ranks: 5 })]);
+    expect(mockWatched).toEqual([watched(STAFFORD, { behind: true })]);
     expect(mockShares).not.toHaveBeenCalled();
 
-    await analyse(STAFFORD, 'd2d3', 5);
+    await analyse(STAFFORD, 'd2d3');
+    expect(mockWatched).toContainEqual(watched(STAFFORD, { behind: true, ranks: 5 }));
     expect(mockShares).toHaveBeenCalledWith(1500, [...STAFFORD, 'd2d3']);
   });
 
@@ -187,8 +188,8 @@ describe('useSetupFinder', () => {
     await render(ASK);
     await analyse(STAFFORD, 'd2d3', 5, 'patricia');
     await act(async () => {
-      const search = { engine: 'stockfish', ranks: 5 } as const;
-      controllers[0].setError(getAnalysis, search, STAFFORD, new Error('gave up'));
+      for (const search of ['stockfish', { engine: 'stockfish', ranks: 5 }] as const)
+        controllers[0].setError(getAnalysis, search, STAFFORD, new Error('gave up'));
     });
     expect(runs.at(-1)).toMatchObject({ setups: [], running: false });
     expect(mockNeeds.at(-1)).toBe(false);
@@ -196,10 +197,11 @@ describe('useSetupFinder', () => {
     mockWatched.length = 0;
     await act(async () => runs.at(-1)!.retry!());
     expect(runs.at(-1)).toMatchObject({ running: true, retry: undefined });
-    expect(mockWatched).toContainEqual(watched(STAFFORD, { behind: true, ranks: 5 }));
+    expect(mockWatched).toContainEqual(watched(STAFFORD, { behind: true }));
 
     // Maia's failure is left out and retried the same way.
     mockShares.mockImplementationOnce(() => new Promise(() => {}));
+    await analyse(STAFFORD, 'd2d3');
     await analyse(STAFFORD, 'd2d3', 5);
     expect(runs.at(-1)!.running).toBe(true);
     await act(async () => {
@@ -245,7 +247,7 @@ describe('useSetupFinder', () => {
       return counted;
     });
     await render({ ...ASK, source: { from: 'lichess', band: 1400 } });
-    await analyse(STAFFORD, 'd2d3', 5);
+    await analyse(STAFFORD, 'd2d3');
     expect(asked).toEqual([[1400, lineKeys([...STAFFORD, 'd2d3']).at(-1)]]);
     expect(mockShares).not.toHaveBeenCalled();
   });

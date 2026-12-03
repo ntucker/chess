@@ -91,8 +91,8 @@ const REPLIES_AT_ONCE = 4;
  * (the replies from `ask.source`, Stockfish lite's analyses), worked out
  * again as they arrive, so nothing is stored but the answers (`useStoreWalk`).
  * The estimate asks nearest first, so the closest set-ups show within
- * seconds and the rest follow, until it has sketched `LIVE_SETUP_SKETCHES`
- * positions; `more` lets it go on. Pass no `ask` while the screen isn't in
+ * seconds and the rest follow, until it has sketched its budget
+ * (`LIVE_SETUP_SKETCHES`); `more` lets it go on. Pass no `ask` while the screen isn't in
  * front: nothing is worked out or asked for.
  *
  * ```ts

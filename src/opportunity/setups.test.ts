@@ -1,7 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
 
 import type { Analysis } from '@/evaluation/evaluation';
-import { keyTurn } from '@/game/replay';
 import type { SetupEnds } from '@/lesson/lesson';
 
 import { at, type Lines, search, START } from './opportunity.fixture';
@@ -329,8 +328,9 @@ describe('estimateSetups', () => {
     });
   });
 
-  it("asks for the board's sketch ranking its candidates, the erring side's as the host ranks them", () => {
+  it('searches the board ranking `boardMoves` beside its sketch, and every other position as the host ranks it', () => {
     const board = at(`${OPENING} d3`);
+    const spot = { line: board.line, key: board.key };
     const walk = (analysis: Answers['analysis']) =>
       estimateSetups({
         start: START,
@@ -339,41 +339,16 @@ describe('estimateSetups', () => {
         answers: { replies: known.replies, analysis },
         limits: { boardMoves: 5 },
       }).requests;
-    expect(walk((spot, ranks) => (ranks ? undefined : known.analysis(spot)))).toEqual([
-      { kind: 'sketch', spot: { line: board.line, key: board.key }, ranks: 5 },
+    expect(walk(() => undefined)).toEqual([
+      { kind: 'sketch', spot },
+      { kind: 'sketch', spot, ranks: 5 },
     ]);
-    // Past the board, White's positions after Black's candidates.
-    const past = walk((spot, ranks) => (ranks ? known.analysis(spot) : undefined));
-    expect(past.length).toBeGreaterThan(0);
-    for (const { kind, spot, ranks } of past) {
-      expect({ kind, ranks, turn: keyTurn(spot.key) }).toEqual({
-        kind: 'sketch',
-        ranks: undefined,
-        turn: 'white',
-      });
-    }
-  });
-
-  it("ranks the board's candidates by `boardMoves` and the punishing side's past it by `ourMoves`", () => {
-    const board = at(`${OPENING} d3`);
-    const asked = new Map<string, number | undefined>();
-    estimateSetups({
-      start: START,
-      line: board.line,
-      side: 'black',
-      answers: {
-        replies: known.replies,
-        analysis: (spot, ranks) => {
-          if (keyTurn(spot.key) === 'black') asked.set(spot.key, ranks);
-          return known.analysis(spot);
-        },
-      },
-      limits: { boardMoves: 5, ourMoves: 3 },
+    const ranked: string[] = [];
+    walk((at, ranks) => {
+      if (ranks) ranked.push(`${at.key} ${ranks}`);
+      return known.analysis(at);
     });
-    expect(asked.get(board.key)).toBe(5);
-    const past = [...asked].filter(([key]) => key !== board.key);
-    expect(past.length).toBeGreaterThan(0);
-    for (const [, ranks] of past) expect(ranks).toBe(3);
+    expect(new Set(ranked)).toEqual(new Set([`${board.key} 5`]));
   });
 
   it('stops at its sketch budget, asking for nothing past it, and says it was cut short', () => {
@@ -462,6 +437,28 @@ describe("Patricia's candidates at the board", () => {
     );
     expect(requests).toEqual([]);
     expect(setups.map(({ line }) => line)).toEqual([at(`${BOARD} Bc5`).line.slice(-1)]);
+  });
+
+  it("tries Stockfish's moves past `ourMoves` at the board the same way, from a search ranking `boardMoves`", () => {
+    const wide = search(BOARD, [
+      ['Be7', 0.6],
+      ['Bc5', 0.5],
+    ]);
+    const from: Answers = {
+      replies: known.replies,
+      analysis: (spot, ranks) =>
+        spot.key !== board.key ? known.analysis(spot) : ranks ? wide : onlyBe7,
+    };
+    const walk = (boardMoves: number) =>
+      estimateSetups({
+        start: START,
+        line: board.line,
+        side: 'black',
+        answers: from,
+        limits: { boardMoves, ourMoves: 1 },
+      });
+    expect(walk(1).setups).toEqual([]);
+    expect(walk(2).setups.map(({ line }) => line)).toEqual([at(`${BOARD} Bc5`).line.slice(-1)]);
   });
 
   it('keeps none that gives away too much, nor any where it reads none', () => {
