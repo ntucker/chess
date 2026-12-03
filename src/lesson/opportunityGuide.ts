@@ -138,8 +138,9 @@ export function cueGuide(
 
 /**
  * `make()`, kept under `owner` and `key`. Unbounded, unlike the list's
- * `remember`, since its keys are few (a lesson's set-ups, the bands, a guide's rows)
- * and a set-up with no guide keeps its `undefined`.
+ * `remember`, since its keys are bounded by their owner (a lesson's set-ups,
+ * a tree's bands, a guide's rows) and go with it, and a set-up with no guide
+ * keeps its `undefined`.
  */
 function cached<O extends object, T>(
   kept: WeakMap<O, Map<string, T>>,
@@ -154,6 +155,7 @@ function cached<O extends object, T>(
 }
 const trees = new WeakMap<Lesson, Map<string, Tree | undefined>>();
 const guides = new WeakMap<Tree, Map<string, OpportunityGuide>>();
+const rowPreviews = new WeakMap<OpportunityGuide, Map<string, GuideRowPreview>>();
 
 /** A guide before a band is read: the stored moves each row counts its share among. */
 interface Tree {
@@ -361,10 +363,9 @@ export function rowLine(
  * row of an open guide asks whether the board previews it at each render.
  */
 export function guideRowPreview(guide: OpportunityGuide, row?: GuideReply): GuideRowPreview {
-  // "Get there" under '', which no reply's moves are.
+  // A reply's id is its moves, never empty, so "Get there" is kept under ''.
   return cached(rowPreviews, guide, row?.id ?? '', () => readRowPreview(guide, row));
 }
-const rowPreviews = new WeakMap<OpportunityGuide, Map<string, GuideRowPreview>>();
 
 function readRowPreview(guide: OpportunityGuide, row?: GuideReply): GuideRowPreview {
   const line = [...guide.line, ...(row?.path ?? [])];
