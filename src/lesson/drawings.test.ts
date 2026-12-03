@@ -426,6 +426,19 @@ describe('lessonDrawings', () => {
       { kind: 'label', square: 'e4', text: 'target', tone: 'target' },
       { kind: 'label', square: 'f2', text: 'target', tone: 'target' },
     ]);
+    // On a guide row, the mistake takes the bait after the move that led there.
+    const guideTakes = {
+      kind: 'guideRow',
+      at: keyAfter('e4', 'e5', 'Nf3'),
+      led: 'g8f6',
+      reply: 'f3e5',
+      mistake: true,
+      answer: 'd8e7',
+      ideas,
+    } as const;
+    expect(labels(guideTakes)).toContainEqual(
+      expect.objectContaining({ square: 'e5', text: 'bait' }),
+    );
     // A mistake that takes nothing leaves no bait.
     expect(labels({ ...takes, mistake: 'b1c3' })).not.toContainEqual(
       expect.objectContaining({ text: 'bait' }),

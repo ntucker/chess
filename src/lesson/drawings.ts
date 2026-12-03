@@ -12,7 +12,7 @@ import { type Color, FILE_NAMES, type FileName, type Piece, type SquareName } fr
 import { makeSquare, opposite, parseSquare } from 'chessops/util';
 
 import { type Drawing, moveArrow, refutationArrow, type Tone } from '@/board/drawing';
-import { parsePositionKey, pieceAt, playLine, playMove, type Position } from '@/game/replay';
+import { parsePositionKey, pieceAt, playLine, type Position } from '@/game/replay';
 
 import type { Guidance, PlayedBack } from './guidance';
 import type { Imbalance, PositionKey, Purpose, Structure, StructureFeature, Uci } from './lesson';
@@ -102,7 +102,7 @@ const purposeLabel = ({ relation, targets }: Purpose): string => {
  * ("→f2"), what it or a pressure bears on is the "target", and the learner's
  * piece the opponent's mistake takes is the "bait". One label a square, the
  * bait's first, and none of the idea's where one of `moves` lands, whose
- * number sits there. Example: the Stafford's 5.d3 Bc5 labels the c5 bishop
+ * number sits there. Only a set-up with an idea is labelled, bait and all. Example: the Stafford's 5.d3 Bc5 labels the c5 bishop
  * "→f2" and f2 "target".
  */
 function setupLabels(
@@ -134,16 +134,21 @@ function setupLabels(
 }
 
 /**
- * Where the previewed mistake takes the learner's piece, if it takes one: on
- * a guide row, after the learner's move that led there. Anything the
+ * Where the previewed mistake lands if it takes the learner's piece: on a
+ * guide row, played after the learner's move that led there. Anything the
  * opponent takes is the learner's.
  */
 function baitSquare(row: OpportunityPreview): SquareName | undefined {
-  const mistake = row.kind === 'setup' ? row.mistake : row.mistake ? row.reply : undefined;
-  if (!mistake) return undefined;
-  const position = parsePositionKey(row.at)!;
-  if (row.kind === 'guideRow' && row.led && !playMove(position, row.led)) return undefined;
-  const taken = playMove(position, mistake);
+  const line =
+    row.kind === 'setup'
+      ? [row.mistake]
+      : row.mistake && row.reply
+        ? [...(row.led ? [row.led] : []), row.reply]
+        : [];
+  if (!line.length) return undefined;
+  const steps = Array.from(playLine(line, parsePositionKey(row.at)!));
+  // Short of the whole line, a move wasn't legal.
+  const taken = steps.length > line.length ? steps.at(-1)!.move : undefined;
   return taken?.captured ? (taken.to as SquareName) : undefined;
 }
 
