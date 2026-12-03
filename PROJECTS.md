@@ -1,14 +1,13 @@
 # Opening Night projects
 
 Read this only when your instructions tell you to: you are an agent in a long-running, multi-agent
-project that works on this repo. Plain agent sessions in this repo follow `AGENTS.md` alone.
+project on this repo. Plain agent sessions follow `AGENTS.md` alone.
 
-Load skill "project-process" from user-kit (`user-kit:project-process`) and follow it. A session
-that can't load skills (the project chat) reads it from
-`https://raw.githubusercontent.com/ntucker/user-kit/main/skills/project-process/SKILL.md`, with its
+Follow skill "project-process" from user-kit (`user-kit:project-process`), with the values below.
+The project chat, which can't load skills, reads it from
+`https://raw.githubusercontent.com/ntucker/user-kit/main/skills/project-process/SKILL.md` and the
 `references/` beside it. A worker without the skill stops and tells the coordinator, who asks the
-person to [install user-kit](https://github.com/ntucker/user-kit#install-in-claude-code). This file
-names what that process leaves to the repository.
+person to [install user-kit](https://github.com/ntucker/user-kit#install-in-claude-code).
 
 - Repository: `ntucker/chess`, default branch `main`.
 - Required checks: `Format, lint, typecheck and test`, `Build`, `Publish`, `Layout`, `Cursor Bugbot`.
