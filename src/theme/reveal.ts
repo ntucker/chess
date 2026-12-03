@@ -57,18 +57,18 @@ export interface Keeper {
   readonly attach: (view: Scroller | null) => void;
   /** Its scroll view's scroll event, at `y`. */
   readonly scrolled: (y: number) => void;
-  /** Its scroll view's layout, `height` tall, in a window `window` tall. */
-  readonly resized: (height: number, window: number) => void;
+  /** Its scroll view's layout, `height` tall. */
+  readonly resized: (height: number) => void;
 }
 
 /**
  * Keeps a row in view of one scroll view, whose foot fades by `fade`, and of
  * the scroll views around it (`around`): `show` scrolls each as little as
  * shows the row whole, and it stays kept as they resize, until the learner
- * scrolls any of them. A scroll view fills the page down to its foot, so
- * beyond what the window's foot moves, it resizes at its top, as when a card
- * appears above it: once scrolled, what it shows stays where it was on screen
- * rather than sliding with that edge.
+ * scrolls any of them. As a scroll view resizes at its top, as when a card
+ * appears above it, what it shows once scrolled stays where it was on screen
+ * rather than sliding with that edge; a resize at its foot, as the window's
+ * moves, leaves its scroll alone.
  * Only the scroll views around the row keep it, never one beside it.
  */
 export function keeperOfRows(fade: number, around?: Keeper): Keeper {
@@ -76,9 +76,9 @@ export function keeperOfRows(fade: number, around?: Keeper): Keeper {
   let view: Scroller | null = null;
   /** Where it is scrolled to: an event's, or the last scroll asked for, which may not show yet. */
   let top = 0;
-  /** Its height as last laid out, and the window's then. */
+  /** Its height as last laid out, and where its top edge was on screen then. */
   let height: number | undefined;
-  let window: number | undefined;
+  let edge: number | undefined;
   const scrollTo = (y: number) => {
     // First, so a scroll event fired at once, inside `scrollTo`, reads as this scroll.
     top = y;
@@ -138,13 +138,14 @@ export function keeperOfRows(fade: number, around?: Keeper): Keeper {
       if (Math.abs(y - top) > 1) letGo();
       top = y;
     },
-    resized: (now, windowNow) => {
+    resized: (now) => {
+      // Where its top edge is on screen, as laid out now.
+      const edgeNow = view?.getBoundingClientRect().top;
+      const topMoved = edge === undefined || edgeNow === undefined ? 0 : edgeNow - edge;
+      edge = edgeNow;
       if (now === height) return;
-      // Its foot moves with the window's, so the rest of the change is at its top.
-      const topMoved = windowNow - (window ?? windowNow) - (now - (height ?? now));
-      if (topMoved !== 0 && top > 0) scrollTo(Math.max(0, top + topMoved));
       height = now;
-      window = windowNow;
+      if (topMoved !== 0 && top > 0) scrollTo(Math.max(0, top + topMoved));
       reshow();
     },
   };

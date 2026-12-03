@@ -8,7 +8,6 @@ import {
   useSyncExternalStore,
 } from 'react';
 import {
-  Dimensions,
   type LayoutChangeEvent,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
@@ -294,8 +293,7 @@ function useKeeper(fade: number) {
       scrollEventThrottle: 16,
       onScroll: (event: NativeSyntheticEvent<NativeScrollEvent>) =>
         keeper.scrolled(event.nativeEvent.contentOffset.y),
-      onLayout: (event: LayoutChangeEvent) =>
-        keeper.resized(event.nativeEvent.layout.height, Dimensions.get('window').height),
+      onLayout: (event: LayoutChangeEvent) => keeper.resized(event.nativeEvent.layout.height),
     },
   };
 }
