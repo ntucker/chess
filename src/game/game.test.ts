@@ -9,7 +9,7 @@ const MAIA = '1500';
 const NAMES: Record<string, string> = {
   [MAIA]: 'Maia',
   stockfish: 'Stockfish',
-  'patricia-expert': 'Patricia',
+  'patricia-2k': 'Patricia',
 };
 
 /** The opponent's answer `uci` to the moves of `state`. */
@@ -77,7 +77,7 @@ describe('who played each move', () => {
   // Patricia answers 1.e4, then the player picks Maia, who answers 2.Nf3.
   const switched = () => {
     const asked = play(e4);
-    const answered = gameReducer(asked, reply(asked, 'e7e5', 'patricia-expert'));
+    const answered = gameReducer(asked, reply(asked, 'e7e5', 'patricia-2k'));
     const next = gameReducer(answered, { type: 'move', uci: 'g1f3' });
     return gameReducer(next, reply(next, 'b8c6'));
   };

@@ -82,10 +82,10 @@ describe('fetchOpponentMove', () => {
     engine.receive('uciok');
     expect(sent).toContain('setoption name MultiPV value 1');
 
-    const expert = fetchOpponentMove(controller, 'patricia-expert', ['e2e4']);
+    const expert = fetchOpponentMove(controller, 'patricia-2k', ['e2e4']);
     await waitForSearch(sent, 'e2e4');
-    expect(sent.at(-1)).toBe('go nodes 8000');
-    engine.receive('info depth 6 multipv 1 score cp 20 nodes 7000 pv e7e5');
+    expect(sent.at(-1)).toBe('go nodes 2000');
+    engine.receive('info depth 6 multipv 1 score cp 20 nodes 1500 pv e7e5');
     engine.receive('bestmove e7e5');
     expect(await expert).toBe('e7e5');
 
@@ -105,7 +105,7 @@ describe('fetchOpponentMove', () => {
 describe('gameOpponent', () => {
   it.each([
     [1500, 'Maia'],
-    ['patricia-expert', 'Patricia'],
+    ['patricia-2k', 'Patricia'],
     ['stockfish-full', 'Stockfish'],
   ] as const)('credits %s’s moves to %s', (opponent, name) => {
     expect(gameOpponent(newController(), opponent).name).toBe(name);

@@ -74,6 +74,20 @@ export const isWholeDepth = (set: readonly SearchLine[], ranks: number, nodeLimi
   set.every(({ rank, depth, bound }, i) => rank === i + 1 && depth === set[0].depth && !bound) &&
   set[0].nodes < nodeLimit;
 
+/**
+ * Whether `set` is a whole depth (`isWholeDepth`) deeper than `deepest`, the
+ * depth of the deepest one taken so far, or any whole depth before the first
+ * is taken (a finished game's only line is depth 0): the next one an
+ * analysis takes, whose first line's move is the one an opponent plays once
+ * the search ends.
+ */
+export const isDeeperWholeDepth = (
+  set: readonly SearchLine[],
+  ranks: number,
+  nodeLimit: number,
+  deepest?: number,
+) => isWholeDepth(set, ranks, nodeLimit) && (deepest === undefined || set[0].depth > deepest);
+
 /** The command that has the engine rank its `ranks` best moves in each search. */
 export const multiPvCommand = (ranks: number) => `setoption name MultiPV value ${ranks}`;
 

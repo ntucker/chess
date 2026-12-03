@@ -145,7 +145,7 @@ describe('EnginesWhileNeeded', () => {
   });
 
   it('runs Patricia only while one of its steps is the opponent, and a minute after', async () => {
-    mockSettings.opponent = 'patricia-expert';
+    mockSettings.opponent = 'patricia-2k';
     await render([]);
     expect(patriciaHost).toBe(true);
     expect(hosts).toBe(0);
