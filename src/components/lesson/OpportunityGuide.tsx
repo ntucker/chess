@@ -143,7 +143,7 @@ export function GuideTitle({
       accessibilityRole="header"
       accessibilityLabel={['Opportunity', name, ...spoken].join(', ')}
     >
-      <Eyebrow>Opportunity</Eyebrow>
+      <Eyebrow numberOfLines={1}>Opportunity</Eyebrow>
       <Text role="headingSm" numberOfLines={1}>
         <Notation>{name}</Notation>
       </Text>

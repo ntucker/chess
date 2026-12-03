@@ -1,5 +1,5 @@
 import { useController } from '@data-client/react';
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 import type { IconAction } from '@/components/IconActions';
 import type { Lesson, PositionKey, Uci } from '@/lesson/lesson';
@@ -65,7 +65,12 @@ export function useOpenedSetup({
   const at = (setups: readonly SavedSetup[]) =>
     opened === undefined ? undefined : setups.find((setup) => savedKey(setup) === opened);
   const savedOne = at(saved.setups);
-  const seed = lessonGuide ? undefined : (savedOne ?? at(finder.found));
+  // A finder's set-up stays open while its run sharpens, even once the run no longer lists it.
+  const finderOne = at(finder.found);
+  const [lastFound, setLastFound] = useState<SavedSetup>();
+  if (finderOne && finderOne !== lastFound) setLastFound(finderOne);
+  const foundOne = finderOne ?? (lastFound && at([lastFound]));
+  const seed = lessonGuide ? undefined : (savedOne ?? foundOne);
   const side = picked?.side;
   const measuring = !!seed && !seed.measured && !!side && active;
   const { setup, walked, running, retry } = useSetupMeasure(

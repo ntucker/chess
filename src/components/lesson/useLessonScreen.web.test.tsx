@@ -20,7 +20,7 @@ import { DEFAULT_SETTINGS } from '@/settings/settings';
 import { type LessonScreenModel, useLessonScreen } from './useLessonScreen';
 import type { SavedSetup, SavedSetups } from '@/opportunity/saved';
 import type { Setup } from '@/opportunity/setups';
-import type { SetupMeasureRun } from '@/opportunity/useFinder';
+import type { SetupMeasureRun, SetupRun } from '@/opportunity/useFinder';
 import { keepMeasure } from '@/resources/savedSetups';
 
 // What useLesson reads besides the lesson and the game is stood in for
@@ -43,7 +43,11 @@ jest.mock('@/engine/demand', () => mockStandIns().demand);
 const mockClose = jest.fn();
 jest.mock('./useOpeningsAddress', () => ({ useCloseOpportunity: () => mockClose }));
 // The set-up estimate finds nothing; what it is asked is recorded.
-const mockUseFinder = jest.fn((_ask: unknown) => ({ line: [], setups: [], running: false }));
+const mockUseFinder = jest.fn((_ask: unknown): SetupRun => ({
+  line: [],
+  setups: [],
+  running: false,
+}));
 // A set-up's measure answers nothing unless a test says; what it is asked is recorded.
 const mockUseMeasure = jest.fn((_ask: unknown): SetupMeasureRun => ({ running: false }));
 jest.mock('@/opportunity/useFinder', () => ({
@@ -335,6 +339,30 @@ describe('useLessonScreen', () => {
       expect(kept).toBe(keepMeasure);
       expect(args).toMatchObject({ lesson: 'caro-kann', measured: { measured: true, gain: 0.7 } });
       mockUseMeasure.mockReturnValue({ running: false });
+    });
+
+    it("keeps a finder's set-up open once its run no longer lists it", async () => {
+      const show = () =>
+        act(async () => {
+          root ??= createRoot();
+          root.render(
+            <LessonIndexContext value={FIXTURE_INDEX}>
+              <Screen picked={GUIDED} start={NXF7.slice(0, 5)} opportunity={key} />
+            </LessonIndexContext>,
+          );
+        });
+      const run = { line: NXF7.slice(0, 5), setups: [MEASURED], running: true };
+      mockUseFinder.mockReturnValue(run);
+      await show();
+      expect(shown().opportunities!.opened).toMatchObject({
+        guide: { key },
+        bookmark: { tip: 'Save' },
+      });
+      // Its numbers sharpened past the run's limits.
+      mockUseFinder.mockReturnValue({ ...run, setups: [] });
+      await show();
+      expect(shown().opportunities!.opened?.guide.key).toBe(key);
+      mockUseFinder.mockReturnValue({ line: [], setups: [], running: false });
     });
 
     it('asks no measure once measured', async () => {
