@@ -363,7 +363,6 @@ export function useLessonScreen({
         rareShown,
         onShowRare: showRare,
         main: guidance.main,
-        // Explore's alone: Practice tests the answers they name.
         steps: listing ? place?.steps : undefined,
         onPoint: pointCandidate,
       }
