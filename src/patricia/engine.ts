@@ -20,8 +20,9 @@ export const patricia = createUciEngine(
  * The set-up finder's search for the punishing side's candidates at the
  * board (`Limits.patriciaMoves`): 1,000,000 positions, about 4.5 s in a
  * desktop browser. Native Patricia ranked London 5...Nc6 6.Qb3 in its top 5
- * only at this many, not at 500,000 or 250,000. Twice the opponent's longest
- * step: it runs once each time the learner asks the finder, so a Patricia
- * opponent's reply waits for it at most once.
+ * only at this many, not at 500,000 or 250,000. It is twice
+ * `PATRICIA_STEPS['patricia-full']`, against keeping Patricia's searches
+ * short: it runs once each time the learner asks the finder, so a Patricia
+ * opponent's reply waits behind it at most once per ask.
  */
 export const CANDIDATE_NODES = 1_000_000;

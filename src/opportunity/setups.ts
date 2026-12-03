@@ -365,8 +365,8 @@ function setupsFrom(
    * admits a final analysis too): the host's deepest (`Answers.analysis`).
    * Once a 'full' request is answered (a set-up, a mistake confirmed at any
    * depth), its search replaces the sketch, and the walk's moves and ends
-   * read it; not at the punishing side's positions where it ranks more
-   * moves (`ourMoves`) than the host's search, a record of its own.
+   * read it. Where the punishing side moves and `ourMoves` is more than the
+   * host's search ranks, the sketch is a separate search and stays.
    */
   const sketch = (node: Node) => {
     if (!sketched.has(node.key)) {

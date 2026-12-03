@@ -289,8 +289,8 @@ export class AnalysisManager implements Manager {
     }
   }
 
-  protected show(key: string, position: Omit<Shown, 'count' | 'release'>) {
-    const shown = this.shown.get(key) ?? { ...position, count: 0 };
+  protected show(key: string, entry: Omit<Shown, 'count' | 'release'>) {
+    const shown = this.shown.get(key) ?? { ...entry, count: 0 };
     this.shown.set(key, shown);
     if (++shown.count === 1 && !this.paused) this.run(shown);
   }
