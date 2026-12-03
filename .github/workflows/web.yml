@@ -25,7 +25,7 @@ env:
   PREVIEW: ${{ github.event_name == 'pull_request' && format('pr-preview/pr-{0}', github.event.number) || '' }}
 
 jobs:
-  # .agents/projects/autoland.md lists this job's name as a required check; rename both together.
+  # PROJECTS.md lists this job's name as a required check; rename both together.
   build:
     name: Build
     if: github.event.action != 'closed'
@@ -146,7 +146,7 @@ jobs:
 
   # Measures the export's phone layout in a real browser (scripts/check-layout.mjs),
   # beside Publish, so previews and deploys don't wait for it.
-  # .agents/projects/autoland.md lists this job's name as a required check; rename both together.
+  # PROJECTS.md lists this job's name as a required check; rename both together.
   layout:
     name: Layout
     needs: build
@@ -195,7 +195,7 @@ jobs:
           path: layout-check
           retention-days: 7
 
-  # .agents/projects/autoland.md lists this job's name as a required check; rename both together.
+  # PROJECTS.md lists this job's name as a required check; rename both together.
   publish:
     name: Publish
     needs: build

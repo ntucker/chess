@@ -6,4 +6,4 @@ letters, digits and dashes.
 
 A PR that builds a piece says so in a `Plan piece: <plan>/<piece>` line (`<plan>` is a file name here
 without `.md`), and explains any difference from the plan in a `Plan deviations:` line. The piece is
-its approval to autoland (`.agents/projects/autoland.md`).
+its approval to autoland.
