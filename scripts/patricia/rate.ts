@@ -54,14 +54,14 @@ const fastchess = resolve(values.fastchess);
 const stockfish = resolve(values.stockfish);
 const patricia = resolve(values.patricia);
 const book = resolve(values.book);
-const out = resolve(values.out);
-mkdirSync(out, { recursive: true });
 const steps = positionals.length
   ? positionals.map(Number)
   : Object.values(PATRICIA_STEPS).map(({ nodes }) => nodes);
 const badStep = steps.find((nodes) => !Number.isInteger(nodes) || nodes <= 0);
 if (badStep !== undefined)
   throw new Error(`A node limit must be a whole number above 0: ${badStep}`);
+const out = resolve(values.out);
+mkdirSync(out, { recursive: true });
 
 /** Patricia's wins, draws and losses. */
 interface Tally {
@@ -102,9 +102,9 @@ function tally(pgn: string): Tally {
   let losses = 0;
   for (const game of pgn.split(/\n(?=\[Event )/)) {
     const result = /\[Result "([^"]+)"\]/.exec(game)?.[1];
-    const patriciaWon = /\[White "patricia"\]/.test(game) ? '1-0' : '0-1';
+    const patriciaWin = /\[White "patricia"\]/.test(game) ? '1-0' : '0-1';
     if (result === '1/2-1/2') draws++;
-    else if (result === patriciaWon) wins++;
+    else if (result === patriciaWin) wins++;
     else if (result === '1-0' || result === '0-1') losses++;
   }
   return { wins, draws, losses };

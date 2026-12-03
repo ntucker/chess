@@ -10,7 +10,7 @@ import { legalMoveCount } from '@/game/replay';
 import {
   addLine,
   evaluationFromScore,
-  isWholeDepth,
+  isDeeperWholeDepth,
   multiPvCommand,
   parseInfo,
   positionCommand,
@@ -372,8 +372,7 @@ export function createUciEngine(
   function finishDepth(search: Search, info: SearchLine) {
     search.printing = addLine(search.printing, info, info.rank);
     const { printing, wanted: position } = search;
-    if (!isWholeDepth(printing, search.ranks, search.nodes)) return;
-    if (position.deepest && printing[0].depth <= position.deepest.depth) return;
+    if (!isDeeperWholeDepth(printing, search.ranks, search.nodes, position.deepest?.depth)) return;
     position.deepest = {
       lines: printing.map(analysisLine(position.line)),
       depth: printing[0].depth,

@@ -1,7 +1,7 @@
 import { parseStoredObject, storageKey } from '@/context/storage';
 import { EVALUATION_ENGINES, type EvaluationEngine } from '@/evaluation/evaluation';
 import { type Color, COLORS } from '@/game/replay';
-import { type Opponent, OPPONENTS } from '@/opponent/opponent';
+import { type Opponent, OPPONENTS, RENAMED_OPPONENTS } from '@/opponent/opponent';
 
 /** The key the settings are saved under. */
 export const SETTINGS_KEY = storageKey('settings');
@@ -81,7 +81,7 @@ const BOOLEANS = [true, false] as const;
  */
 export function settingsFrom(stored: StoredSettings): Settings {
   return {
-    opponent: oneOf(OPPONENTS, stored.opponent) ?? DEFAULT_SETTINGS.opponent,
+    opponent: oneOf(OPPONENTS, renamed(stored.opponent)) ?? DEFAULT_SETTINGS.opponent,
     evaluationEngine:
       oneOf(EVALUATION_ENGINES, stored.evaluationEngine) ?? DEFAULT_SETTINGS.evaluationEngine,
     auto: oneOf(BOOLEANS, stored.auto) ?? DEFAULT_SETTINGS.auto,
@@ -92,6 +92,12 @@ export function settingsFrom(stored: StoredSettings): Settings {
     notation: oneOf(NOTATION_STYLES, stored.notation) ?? DEFAULT_SETTINGS.notation,
   };
 }
+
+/** A saved opponent under the id it has now (`RENAMED_OPPONENTS`). */
+const renamed = (opponent: unknown) =>
+  typeof opponent === 'string' && Object.hasOwn(RENAMED_OPPONENTS, opponent)
+    ? RENAMED_OPPONENTS[opponent]
+    : opponent;
 
 const oneOf = <T>(choices: readonly T[], value: unknown) =>
   choices.find((choice) => choice === value);
