@@ -6,7 +6,7 @@ import { at as reached } from '@/opportunity/opportunity.fixture';
 import { OPENING } from '@/opportunity/setups.fixture';
 import { repliesFrom } from '@/opportunity/walk';
 
-import { choiceOrder, mergeLines, withBestDefence, withGames } from './setupLines';
+import { choiceOrder, mergeLines, withAnswers, withBestDefence, withGames } from './setupLines';
 
 const RATINGS = [1000, 1200, 1400, 1600, 1800];
 const ORDER = choiceOrder(RATINGS);
@@ -53,6 +53,16 @@ describe('mergeLines', () => {
     });
     // 1800's 'y' and the 'q' only it walked are left out.
     expect(differing).toBe(1);
+  });
+
+  it('lets the next band choose where 1400 stopped open, as no choice', () => {
+    const at1400: TheirTurn = { replies: [reply('a', open)] };
+    const at1200: TheirTurn = { replies: [reply('a', ours('x', reply('p', open)))] };
+    const { lines, differing } = mergeLines([undefined, at1200, at1400], ORDER);
+    expect(lines).toEqual({
+      moves: [{ uci: 'a', then: { moves: [{ uci: 'x', then: { moves: [{ uci: 'p' }] } }] } }],
+    });
+    expect(differing).toBe(0);
   });
 
   it("takes the nearest band's move where 1400's walk never reached the position", () => {
@@ -223,6 +233,87 @@ describe('withGames', () => {
     };
     expect(withGames(unplayedAfter, setup, 2, answered)?.moves[0].then).toEqual({
       moves: [{ uci: uciOf('Bg5 Nxe4') }],
+    });
+  });
+
+  it('drops the replies of a position every band finds thin', () => {
+    const thin = (node: { key: string }, band: number) =>
+      node.key === setup.key
+        ? answers(node.key, band)
+        : repliesFrom(node.key, { [uciOf('Bg5 Nxe4 Bxd8')]: 12 }, 100, 30);
+    // 7.Bxd8 is 12 games of 30: too few to judge, so 6...Nxe4 ends the line.
+    expect(withGames(lines, setup, 2, thin)?.moves[1].then).toEqual({
+      moves: [{ uci: uciOf('Bg5 Nxe4') }],
+    });
+  });
+
+  // 6.Qe2 Qe7 7.Qd1 Qd8 comes back to the set-up.
+  const shuffle = ['Qe2', 'Qe2 Qe7', 'Qe2 Qe7 Qd1', 'Qe2 Qe7 Qd1 Qd8'].map(uciOf);
+  const everyone = (node: { key: string }) =>
+    repliesFrom(node.key, Object.fromEntries(shuffle.map((uci) => [uci, 50])), 0, 100);
+
+  it('ends a line that comes back to a position it passed', () => {
+    const [qe2, qe7, qd1, qd8] = shuffle;
+    const repeated = {
+      moves: [
+        {
+          uci: qe2,
+          then: {
+            moves: [
+              {
+                uci: qe7,
+                then: {
+                  moves: [
+                    { uci: qd1, then: { moves: [{ uci: qd8, then: { moves: [{ uci: qe2 }] } }] } },
+                  ],
+                },
+              },
+            ],
+          },
+        },
+      ],
+    };
+    const ends = withGames(repeated, setup, 1, everyone)!.moves[0].then!.moves[0].then!.moves[0];
+    expect(ends.then).toEqual({ moves: [{ uci: qd8 }] });
+  });
+
+  it('ends a line with a win where every reply kept ends in one at once', () => {
+    const [qe2, qe7, qd1, qd8] = shuffle;
+    const wonOut = {
+      moves: [
+        {
+          uci: qe2,
+          then: {
+            moves: [
+              {
+                uci: qe7,
+                then: {
+                  moves: [{ uci: qd1, then: { moves: [{ uci: qd8 }], end: 'won' as const } }],
+                },
+              },
+            ],
+          },
+        },
+      ],
+    };
+    expect(withGames(wonOut, setup, 1, everyone)!.moves[0].then).toEqual({
+      moves: [{ uci: qe7 }],
+      end: 'won',
+    });
+  });
+});
+
+describe('withAnswers', () => {
+  const setup = { ...reached(`${OPENING} d3 Bc5`), reach: 1 };
+  const uciOf = (sans: string) => reached(`${OPENING} d3 Bc5 ${sans}`).line.at(-1)!;
+
+  it('answers each mistake whose line stopped open with the reply that punishes it', () => {
+    const lines = { moves: [{ uci: uciOf('Bg5'), cost: 0.5 }, { uci: uciOf('Be2') }] };
+    expect(withAnswers(lines, setup, () => uciOf('Bg5 Nxe4'))).toEqual({
+      moves: [
+        { uci: uciOf('Bg5'), cost: 0.5, then: { moves: [{ uci: uciOf('Bg5 Nxe4') }] } },
+        { uci: uciOf('Be2') },
+      ],
     });
   });
 });

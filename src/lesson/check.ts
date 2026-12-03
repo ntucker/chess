@@ -421,7 +421,8 @@ function checkScores(
  * the guide has `marked` moves and White's best-play score is `bestPlay`:
  * legal moves, counts on the erring side's turns only, one move and any end
  * on the punishing side's, mistakes' costs in range and matching the set-up's
- * own marks, and the set-up's best-play score exactly once, after one of its replies.
+ * own marks, each mistake followed by the move that punishes it, and the
+ * set-up's best-play score exactly once, after one of its replies.
  */
 function checkLines(
   lesson: Lesson,
@@ -451,6 +452,8 @@ function checkLines(
       if (!erring && node.end && move.then) report(`${where}.then`, 'is past the end of the line');
       const after = legalAfter(here, move.uci, where, report);
       if (after && move.then) visit(move.then, after, `${where}.then`, depth + 1);
+      else if (after && erring && move.cost !== undefined && !after.isEnd())
+        report(`${where}.then`, 'needs the move that punishes the mistake');
     });
   };
   visit(lines, pos, at, 0);

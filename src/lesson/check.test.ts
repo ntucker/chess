@@ -787,6 +787,11 @@ describe('checkLesson', () => {
         `${at}.moves[2].games`,
         `${at}.moves[2].uci`,
       ]);
+      // A mistake shows how to punish it.
+      const unanswered = { ...good, moves: [{ uci: g5.uci, games: g5.games, cost: g5.cost }, d5] };
+      expect(withLines(unanswered)).toEqual([
+        { path: `${at}.moves[0].then`, message: 'needs the move that punishes the mistake' },
+      ]);
       // No game may play the best defence.
       expect(withLines({ ...good, moves: [g5, { ...d5, games: [0, 0] }] })).toEqual([]);
       // Without its best-play score, a reader can't tell the best defence.

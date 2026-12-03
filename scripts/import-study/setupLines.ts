@@ -18,7 +18,8 @@ import { type Analysis, isFinal, scoreFor } from '@/evaluation/evaluation';
 import { isBestDefence, type SetupMove, type SetupNode, type Uci } from '@/lesson/lesson';
 import { mostPlayedFirst } from '@/lesson/share';
 import type { OurTurn, TheirTurn } from '@/opportunity/setups';
-import { legalChild, type Node, type Replies } from '@/opportunity/walk';
+import { LIMITS } from '@/opportunity/limits';
+import { legalChild, type Node, type Replies, resultAt } from '@/opportunity/walk';
 
 import { FIND_BAND } from './finderHost';
 
@@ -76,11 +77,13 @@ export function mergeLines(
   const ours = (turns: readonly (OurTurn | undefined)[]): SetupNode | undefined => {
     const bands = present(turns);
     if (!bands.length) return undefined;
-    const [, chosen] = bands[0];
+    // A band whose line stopped open made no choice: the next band that plays on chooses.
+    const [, chosen] = bands.find(([, turn]) => turn.uci) ?? bands[0];
     const after: (TheirTurn | undefined)[] = [];
     for (const [band, turn] of bands) {
-      if (turn.uci !== chosen.uci) differing++;
-      else if (!('end' in turn)) after[band] = turn.then;
+      if (turn.uci === chosen.uci) {
+        if (!('end' in turn)) after[band] = turn.then;
+      } else if (turn.uci) differing++;
     }
     if ('end' in chosen) {
       const { kind } = chosen.end;
@@ -119,6 +122,31 @@ export function withBestDefence(lines: SetupNode, analysis: Analysis | undefined
   };
 }
 
+/**
+ * `lines` (from the set-up `at`) with our answer after each of the erring
+ * side's mistakes whose line stopped open there: `answer(node)`, the reply
+ * that punishes it (`punishingReply`), so every mistake the tree flags shows
+ * how to punish it.
+ */
+export function withAnswers(
+  lines: SetupNode,
+  at: Node,
+  answer: (node: Node) => Uci | undefined,
+): SetupNode {
+  const visit = (node: SetupNode, here: Node, erring: boolean): SetupNode => ({
+    ...node,
+    moves: node.moves.map((move) => {
+      const after = legalChild(here, move.uci, 0);
+      if (move.then) return { ...move, then: visit(move.then, after, !erring) };
+      if (!erring || move.cost === undefined || resultAt(after)) return move;
+      const uci = answer(after);
+      if (!uci) throw new Error(`No search names a reply to the mistake at ${after.key}`);
+      return { ...move, then: { moves: [{ uci }] } };
+    }),
+  });
+  return visit(lines, at, true);
+}
+
 /** What a band reached no game of reads: no games, so none of its moves either. */
 const UNREACHED: Replies = { shares: {}, thin: true, games: 0 };
 
@@ -131,10 +159,15 @@ const UNREACHED: Replies = { shares: {}, thin: true, games: 0 };
  * a move of the erring side's before it was played 0 times there. It counts 0,
  * as `addPopularity` (./popularity.ts) counts a guide position no game reaches.
  *
- * It keeps only the erring side's moves some band's games play, and the
- * set-up's best defence (`isBestDefence`): where the games run out, the walk
- * plays Stockfish's moves to finish the line, which no learner meets. A line
- * whose erring position keeps no move ends with the punishing move before it.
+ * It keeps only what a learner meets:
+ * - The erring side's moves some band plays `LIMITS.shareFloor` or more of
+ *   its games at a position it doesn't find thin (`Replies.thin`), and the
+ *   set-up's best defence (`isBestDefence`). Where the games run out, the
+ *   walk plays Stockfish's moves to finish the line.
+ * - A line ends with the punishing move before an erring position that keeps
+ *   no move, or that the line has already passed through (a repetition).
+ * - Where every reply the erring side keeps ends at once in a concrete win,
+ *   the punishing move before them ends the line with `end: 'won'`.
  */
 export function withGames(
   lines: SetupNode,
@@ -143,22 +176,42 @@ export function withGames(
   replies: (node: Node, band: number) => Replies | undefined,
 ): SetupNode | undefined {
   let missing = false;
-  const visit = (node: SetupNode, here: Node, erring: boolean, reached: boolean[]): SetupNode => {
+  const visit = (
+    node: SetupNode,
+    here: Node,
+    erring: boolean,
+    reached: boolean[],
+    passed: ReadonlySet<string>,
+  ): SetupNode => {
     const next = (move: SetupMove, after: boolean[]): SetupMove => {
       if (!move.then) return move;
-      const then = visit(move.then, legalChild(here, move.uci, 0), !erring, after);
-      // Where no game plays any reply the walk did, the punishing move ends the line.
-      return erring || then.moves.length ? { ...move, then } : { uci: move.uci };
+      const child = legalChild(here, move.uci, 0);
+      if (!erring && passed.has(child.key)) return { uci: move.uci };
+      return {
+        ...move,
+        then: visit(move.then, child, !erring, after, new Set([...passed, here.key])),
+      };
     };
-    if (!erring) return { ...node, moves: node.moves.map((move) => next(move, reached)) };
+    if (!erring) {
+      const [move] = node.moves;
+      if (!move) return node;
+      const ours = next(move, reached);
+      const kept = ours.then?.moves ?? [];
+      if (!kept.length) return { ...node, moves: [{ uci: ours.uci }] };
+      if (kept.every((reply) => reply.then?.end === 'won'))
+        return { ...node, moves: [{ uci: ours.uci }], end: 'won' };
+      return { ...node, moves: [ours] };
+    }
     const answers = reached.map((yes, band) => (yes ? replies(here, band) : UNREACHED));
     if (answers.some((answer) => !answer)) {
       missing = true;
       return node;
     }
+    const met = (uci: Uci) =>
+      answers.some((answer) => !answer!.thin && (answer!.shares[uci] ?? 0) >= LIMITS.shareFloor);
     const counted = node.moves.flatMap((move) => {
+      if (!met(move.uci) && !isBestDefence(move)) return [];
       const games = answers.map((answer) => played(answer!, move.uci));
-      if (!games.some(Boolean) && !isBestDefence(move)) return [];
       return [{ ...next(move, games.map(Boolean)), games }];
     });
     return {
@@ -172,6 +225,7 @@ export function withGames(
     at,
     true,
     Array.from({ length: bands }, () => true),
+    new Set(),
   );
   return missing ? undefined : counted;
 }
