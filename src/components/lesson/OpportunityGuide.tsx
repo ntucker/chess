@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Badge, Pressable, Surface, Text, useTheme } from '@reactive/silk-native';
-import { type ComponentProps, useEffect, useEffectEvent } from 'react';
+import type { ComponentProps } from 'react';
 import { Text as RNText, StyleSheet, View } from 'react-native';
 
 import { percent } from '@/analysis/quality';
@@ -81,24 +81,19 @@ export function OpportunityGuide({
   onBack,
   density,
 }: Props) {
-  const pointing: Pointing = {
+  const previewing: Previewing = {
     onPreview: (reply) => onPreview(guideRowPreview(guide, reply)),
     onPreviewEnd,
     previews: (reply) =>
       previewed !== undefined && sameOpportunity(previewed, guideRowPreview(guide, reply)),
   };
-  const folding = guideFolding(here, onJump, pointing, density);
+  const folding = guideFolding(here, onJump, previewing, density);
   // Escape, and Android's Back, close it as they would a dialog.
   useCloseKeys(onBack);
-  // Its preview goes with it, or Back would leave the board showing a row no longer listed.
-  const gone = useEffectEvent(() => {
-    if (previewed) onPreviewEnd();
-  });
-  useEffect(() => () => gone(), []);
   const rows = (
     <>
       <Section label="Get there" />
-      <RouteRow guide={guide} here={here} onJump={onJump} pointing={pointing} />
+      <RouteRow guide={guide} here={here} onJump={onJump} previewing={previewing} />
       <Section label={`${colorName(opponent)}'s replies`} />
       {/* Under the section's heading, as the opening list's variations are under its
       opening: depth 1, so the lines under each reply hang from its chevron. */}
@@ -129,7 +124,7 @@ export function OpportunityGuide({
 }
 
 /** What pointing at a row does: the board previews `reply`'s row, or "Get there"'s without one. */
-interface Pointing {
+interface Previewing {
   readonly onPreview: (reply?: GuideReply) => void;
   readonly onPreviewEnd: () => void;
   /** Whether the board previews `reply`'s row already, or "Get there"'s without one. */
@@ -167,7 +162,7 @@ export function GuideTitle({
 function guideFolding(
   here: PositionKey,
   onJump: (path: readonly Uci[]) => void,
-  pointing: Pointing,
+  previewing: Previewing,
   density: Density,
 ): Folding<GuideReply> {
   return {
@@ -181,7 +176,7 @@ function guideFolding(
         reply={reply}
         here={here}
         onJump={onJump}
-        pointing={pointing}
+        previewing={previewing}
         compact={density === 'compact'}
       />
     ),
@@ -202,12 +197,12 @@ function RouteRow({
   guide: { before, entering, key },
   here,
   onJump,
-  pointing,
+  previewing,
 }: {
   readonly guide: Guide;
   readonly here: PositionKey;
   readonly onJump: (path: readonly Uci[]) => void;
-  readonly pointing: Pointing;
+  readonly previewing: Previewing;
 }) {
   return (
     <View style={styles.routeRow}>
@@ -220,7 +215,7 @@ function RouteRow({
         here={here === key}
         label={['Get there', before && movePhrase(before), movePhrase(entering)]}
         onPress={() => onJump([])}
-        pointing={pointing}
+        previewing={previewing}
       />
     </View>
   );
@@ -231,13 +226,13 @@ function ReplyRow({
   reply,
   here,
   onJump,
-  pointing,
+  previewing,
   compact,
 }: {
   readonly reply: GuideReply;
   readonly here: PositionKey;
   readonly onJump: (path: readonly Uci[]) => void;
-  readonly pointing: Pointing;
+  readonly previewing: Previewing;
   readonly compact: boolean;
 }) {
   const { move, answer, share, cost, best, end } = reply;
@@ -268,7 +263,7 @@ function ReplyRow({
         end === 'mate' && 'mate',
       ]}
       onPress={() => onJump(reply.path)}
-      pointing={pointing}
+      previewing={previewing}
       reply={reply}
     />
   );
@@ -301,7 +296,7 @@ function GuideRow({
   compact,
   label,
   onPress,
-  pointing,
+  previewing,
   reply,
 }: {
   readonly mark?: Mark;
@@ -316,7 +311,7 @@ function GuideRow({
   readonly compact?: boolean;
   readonly label: readonly (string | false | undefined)[];
   readonly onPress: () => void;
-  readonly pointing: Pointing;
+  readonly previewing: Previewing;
   /** The reply the row is, which it previews; none for "Get there". */
   readonly reply?: GuideReply;
 }) {
@@ -328,9 +323,9 @@ function GuideRow({
     danger: danger.text,
   };
   const previewPress = usePreviewPress(
-    () => pointing.onPreview(reply),
-    pointing.onPreviewEnd,
-    () => pointing.previews(reply),
+    () => previewing.onPreview(reply),
+    previewing.onPreviewEnd,
+    previewing.previews(reply),
   );
   return (
     <Pressable

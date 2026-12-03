@@ -1,0 +1,168 @@
+// Renders Silk, which ships ES modules: the web project's transformIgnorePatterns
+// (package.json) lets @reactive through Babel for it.
+import { describe, expect, it, jest } from '@jest/globals';
+import { SilkProvider } from '@reactive/silk-native';
+import { act } from 'react';
+import { createRoot } from 'react-dom/client';
+
+import { lineKeys } from '@/lesson/select';
+import { readShippedLesson, uciLine } from '@/lesson/lesson.fixture';
+import { guideRowPreview, opportunityGuide } from '@/lesson/opportunityGuide';
+import { BC5 } from '@/lesson/opportunityGuide.fixture';
+import { SettingsProvider } from '@/settings/SettingsProvider';
+import { themes } from '@/theme/theme';
+
+import { OpportunityGuide } from './OpportunityGuide';
+import { pointer, press } from './pointing.fixture';
+
+// Its font needs Expo's asset registry too.
+jest.mock('@expo/vector-icons/Ionicons', () => () => null);
+// It closes with Escape while the screen is in front.
+jest.mock('expo-router', () => ({ useIsFocused: () => true }));
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+type Props = Parameters<typeof OpportunityGuide>[0];
+
+/** The Stafford as shipped, its set-ups storing their lines. */
+const STAFFORD = readShippedLesson('stafford');
+/** 5.d3 Bc5's set-up, opened at the 1400 band. */
+const KEY = lineKeys(uciLine(...BC5)).at(-1)!;
+const GUIDE = opportunityGuide(STAFFORD, KEY, 2)!;
+/** 6.Bg5, a mistake Black punishes with 6...Nxe4, and the lines after it. */
+const BG5_REPLY = GUIDE.replies.find(({ move }) => move.san === 'Bg5')!;
+/** 6.Bg5's row. */
+const BG5 = guideRowPreview(GUIDE, BG5_REPLY);
+/** "Get there"'s row. */
+const GET_THERE = guideRowPreview(GUIDE);
+
+/**
+ * Renders the guide with `props` in the page, where React Native Web listens
+ * for presses and focus can go, hands its host to `inside`, then unmounts it.
+ */
+function render(props: Partial<Props>, inside: (host: HTMLElement) => void = () => {}) {
+  const host = document.createElement('div');
+  document.body.append(host);
+  const root = createRoot(host);
+  act(() =>
+    root.render(
+      <SilkProvider theme={themes.dark}>
+        <SettingsProvider>
+          <OpportunityGuide
+            guide={GUIDE}
+            opponent="white"
+            meters={{}}
+            here={KEY}
+            onJump={() => {}}
+            onPreview={() => {}}
+            onPreviewEnd={() => {}}
+            onBack={() => {}}
+            density="comfortable"
+            {...props}
+          />
+        </SettingsProvider>
+      </SilkProvider>,
+    ),
+  );
+  inside(host);
+  act(() => root.unmount());
+  host.remove();
+}
+
+/** The guide's row whose label starts with `label`. */
+const rowIn = (host: HTMLElement, label: string) =>
+  [...host.querySelectorAll<HTMLElement>('[role="button"]')].find((row) =>
+    row.getAttribute('aria-label')?.startsWith(label),
+  )!;
+
+describe('OpportunityGuide (plan, piece 7)', () => {
+  it('previews a row while a mouse or focus is in the tree, but not under a moving finger', () => {
+    const onPreview = jest.fn<Props['onPreview']>();
+    const onPreviewEnd = jest.fn<() => void>();
+    const outside = document.body.appendChild(document.createElement('button'));
+    render({ onPreview, onPreviewEnd }, (host) => {
+      const bg5 = rowIn(host, '6.Bg5');
+      pointer(bg5, 'pointermove', 'touch');
+      expect(onPreview).not.toHaveBeenCalled();
+      pointer(bg5, 'pointermove', 'mouse');
+      pointer(rowIn(host, 'Get there'), 'pointermove', 'mouse');
+      // The mouse leaving the row for the page leaves the tree too.
+      pointer(bg5, 'pointerout', 'mouse');
+      act(() => bg5.focus());
+      act(() => outside.focus());
+    });
+    outside.remove();
+    expect(onPreview.mock.calls).toEqual([[BG5], [GET_THERE], [BG5]]);
+    expect(onPreviewEnd).toHaveBeenCalledTimes(2);
+  });
+
+  it('previews a held row while another row is previewed', () => {
+    jest.useFakeTimers();
+    const onPreview = jest.fn<Props['onPreview']>();
+    render({ previewed: GET_THERE, onPreview }, (host) => {
+      const bg5 = rowIn(host, '6.Bg5');
+      press(bg5, 'mousedown');
+      act(() => jest.advanceTimersByTime(1000));
+      press(bg5, 'mouseup');
+    });
+    jest.useRealTimers();
+    expect(onPreview.mock.calls).toEqual([[BG5]]);
+  });
+
+  it('keeps a previewed row up under a hold, as a resting mouse leaves it', () => {
+    jest.useFakeTimers();
+    const onPreview = jest.fn<Props['onPreview']>();
+    const onPreviewEnd = jest.fn<() => void>();
+    render({ previewed: BG5, onPreview, onPreviewEnd }, (host) => {
+      const bg5 = rowIn(host, '6.Bg5');
+      press(bg5, 'mousedown');
+      act(() => jest.advanceTimersByTime(1000));
+      press(bg5, 'mouseup');
+      expect(onPreviewEnd).not.toHaveBeenCalled();
+    });
+    jest.useRealTimers();
+    expect(onPreview).not.toHaveBeenCalled();
+  });
+
+  it('previews a held row until the finger lifts, and jumps nowhere', () => {
+    jest.useFakeTimers();
+    const onJump = jest.fn<Props['onJump']>();
+    const onPreview = jest.fn<Props['onPreview']>();
+    const onPreviewEnd = jest.fn<() => void>();
+    render({ onJump, onPreview, onPreviewEnd }, (host) => {
+      const bg5 = rowIn(host, '6.Bg5');
+      press(bg5, 'mousedown');
+      act(() => jest.advanceTimersByTime(1000));
+      expect(onPreview.mock.calls).toEqual([[BG5]]);
+      expect(onPreviewEnd).not.toHaveBeenCalled();
+      press(bg5, 'mouseup');
+    });
+    jest.useRealTimers();
+    expect(onPreviewEnd).toHaveBeenCalledTimes(1);
+    expect(onJump).not.toHaveBeenCalled();
+  });
+
+  it('ends its preview when it closes while previewing one of its rows, even in a folded branch', () => {
+    const onPreviewEnd = jest.fn<() => void>();
+    const previewed = guideRowPreview(GUIDE, BG5_REPLY.replies[0]);
+    render({ previewed, onPreviewEnd }, (host) => {
+      act(() => host.querySelector<HTMLElement>('[aria-label="Lines after Bg5"]')!.click());
+      expect(onPreviewEnd).not.toHaveBeenCalled();
+    });
+    expect(onPreviewEnd).toHaveBeenCalledTimes(1);
+  });
+
+  it('ends nothing when it closes previewing nothing', () => {
+    const onPreviewEnd = jest.fn<() => void>();
+    render({ onPreviewEnd });
+    expect(onPreviewEnd).not.toHaveBeenCalled();
+  });
+
+  it('folds a branch with its chevron', () => {
+    render({}, (host) => {
+      const fold = host.querySelector<HTMLElement>('[aria-label="Lines after Bg5"]')!;
+      expect(fold.getAttribute('aria-expanded')).toBe('true');
+      act(() => fold.click());
+      expect(fold.getAttribute('aria-expanded')).toBe('false');
+    });
+  });
+});
