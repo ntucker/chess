@@ -83,13 +83,14 @@ Done: #344. For each stored set-up the importer writes Piece 4's walk as `SetupM
 (`SetupNode`, `SetupMove` in `src/lesson/lesson.ts`), nested under the set-up instead of in
 `positions[].moves`, so no guide reader sees it: no `LessonMove` marker, and a deeper mistake's cost
 sits on its tree move, not on a `LessonMove.mistake`. At their turns the tree holds each reply some
-band's walk played (5% or more there, and its best); our move is the 1400 band's walk choice, else
-the nearest band's, and below it only the bands that chose it go on
-(`scripts/import-study/setupLines.ts`; 248 choices dropped on Stafford). The set-up's best defence
-is added at the root. Where no game of a band reaches a position, that band counts 0 and isn't
-asked. A nested set-up is derived (an answer of ours after which a reply carries a cost), not read
-from a stored `setup`, since the importer keeps only some set-ups (`keptSetup`). Stafford: 101,639 →
-352,554 bytes; set-up answers asked 2,351 → 4,012. Other lessons wait on a size cap Nathaniel sets.
+band's walk played (5% or more there, and its best) that some band's games play (#353); our move is
+the 1400 band's walk choice, else the nearest band's, and below it only the bands that chose it go
+on (`scripts/import-study/setupLines.ts`; 248 choices dropped on Stafford). The set-up's best
+defence is added at the root and kept even where no game plays it. Where no game of a band reaches a
+position, that band counts 0 and isn't asked. A nested set-up is derived (an answer of ours after
+which a reply carries a cost), not read from a stored `setup`, since the importer keeps only some
+set-ups (`keptSetup`). Stafford: 101,639 → 352,554 bytes; set-up answers asked 2,351 → 4,012. Other
+lessons wait on a size cap Nathaniel sets.
 
 ### Piece 6: Shared fold-able tree
 
@@ -135,8 +136,9 @@ requests on a phone, roughly 5 minutes.
 
 ### Piece 11: Retire the act chips
 
-Needs 6. Inside an opened opportunity the tree replaces Setup / Your cue / Payoff (`ActsCard`);
-outside one, a cue card opens the guide.
+Done: #349 (`CueCard` opens `cueGuide`: the guide of the set-up where the cue's mistake is played,
+unless an opened guide's tree holds it). Needs 6. Inside an opened opportunity the tree replaces
+Setup / Your cue / Payoff (`ActsCard`); outside one, a cue card opens the guide.
 
 ## Risks
 
