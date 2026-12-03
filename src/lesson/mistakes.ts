@@ -70,8 +70,8 @@ export function guideMoves(
 
 /**
  * `guideMoves` in the order a mistake's line picks from them: the opponent's
- * most played first over every band; ties, moves without counts, and every
- * move of the learner's side keep the file's order, since the learner can
+ * most played first over every band, moves without counts last, ties in the
+ * file's order; the learner's in the file's order, since the learner can
  * play whichever move it learns. Act III picks the same way
  * (docs/plans/opportunities.md).
  * Example: past 5...Qc8, a move Black's guide doesn't book, 6.Qxd5? Qxc1#

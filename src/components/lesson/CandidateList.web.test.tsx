@@ -6,7 +6,7 @@ import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 
 import { NO_CHANGE } from '@/evaluation/evaluation';
-import type { GuideStep } from '@/lesson/opportunityGuide';
+import type { TrapStep } from '@/lesson/opportunityGuide';
 import type { Candidate } from '@/lesson/select';
 import { SettingsProvider } from '@/settings/SettingsProvider';
 import type { Density } from '@/theme/Narrow';
@@ -193,7 +193,7 @@ describe('CandidateList', () => {
   it("tells each row's step in an opened guide's trap, at either density", () => {
     const nxe4 = { uci: 'f6e4', san: 'Nxe4', ply: 12 };
     /** The row's label, and whether its text shows each of `shown`. */
-    const stepped = (step: GuideStep, shown: string[], density: Density = 'comfortable') =>
+    const stepped = (step: TrapStep, shown: string[], density: Density = 'comfortable') =>
       render(
         { candidates: [COMMON], rare: [], steps: new Map([['g1f3', step]]), density },
         (host) => {

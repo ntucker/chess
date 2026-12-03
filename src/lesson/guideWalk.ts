@@ -17,7 +17,7 @@ import { guideMove } from './select';
 import { positionGames } from './share';
 
 /** The part of a guide its walk reads: where its set-up is and the moves that get there. */
-type GuideLine = Pick<OpportunityGuide, 'key' | 'line'>;
+type GuideRoute = Pick<OpportunityGuide, 'key' | 'line'>;
 
 /**
  * `lesson` cut to the walk of `guide`: the moves that get to its set-up, then
@@ -30,11 +30,11 @@ type GuideLine = Pick<OpportunityGuide, 'key' | 'line'>;
  * its own (notes, mistake, counts); a stored mistake the lesson lacks keeps
  * its cost. Worked out once per lesson and set-up.
  */
-export const guideWalk = (lesson: Lesson, guide: GuideLine): Lesson =>
+export const guideWalk = (lesson: Lesson, guide: GuideRoute): Lesson =>
   cached(walks, lesson, guide.key, () => buildWalk(lesson, guide));
 const walks = new WeakMap<Lesson, Map<PositionKey, Lesson>>();
 
-function buildWalk(lesson: Lesson, { key, line }: GuideLine): Lesson {
+function buildWalk(lesson: Lesson, { key, line }: GuideRoute): Lesson {
   const positions: Record<PositionKey, LessonPosition> = {};
   // A position past the lesson's lines is in the set-up's variation.
   const { variation } = lesson.positions[key];

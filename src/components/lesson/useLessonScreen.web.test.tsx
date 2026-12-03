@@ -19,6 +19,10 @@ import {
 import { DEFAULT_SETTINGS } from '@/settings/settings';
 
 import { type LessonScreenModel, useLessonScreen } from './useLessonScreen';
+import type { SavedSetup, SavedSetups } from '@/opportunity/saved';
+import type { Setup } from '@/opportunity/setups';
+import type { SetupMeasureRun, SetupRun } from '@/opportunity/useFinder';
+import { keepMeasure } from '@/resources/savedSetups';
 
 // What useLesson reads besides the lesson and the game is stood in for
 // (useLesson.fixture.ts), and nobody replies with auto play off: these tests
@@ -38,16 +42,27 @@ jest.mock('@/engine/demand', () => mockStandIns().demand);
 const mockClose = jest.fn();
 jest.mock('./useOpeningsAddress', () => ({ useCloseOpportunity: () => mockClose }));
 // The set-up estimate finds nothing; what it is asked is recorded.
-const mockUseFinder = jest.fn((_ask: unknown) => ({ line: [], setups: [], running: false }));
+const mockUseFinder = jest.fn((_ask: unknown): SetupRun => ({
+  line: [],
+  setups: [],
+  running: false,
+}));
+// A set-up's measure answers nothing unless a test says; what it is asked is recorded.
+const mockUseMeasure = jest.fn((_ask: unknown): SetupMeasureRun => ({ running: false }));
 jest.mock('@/opportunity/useFinder', () => ({
   useSetupFinder: (ask: unknown) => mockUseFinder(ask),
+  useSetupMeasure: (ask: unknown) => mockUseMeasure(ask),
 }));
 const mockFetchIfStale = jest.fn((..._args: unknown[]) => {});
-// The device's accounts (`getAccounts`): none unless a test signs in.
+const mockFetch = jest.fn(async (..._args: unknown[]) => {});
+// The device's accounts (`getAccounts`) and saved set-ups: none unless a test signs in or saves.
 let mockAccounts: object | undefined;
+let mockSaved: SavedSetups | undefined;
 jest.mock('@data-client/react', () => ({
-  ...mockStandIns().dataClient(() => ({ fetch: async () => {}, fetchIfStale: mockFetchIfStale })),
-  useDLE: () => ({ data: mockAccounts }),
+  ...mockStandIns().dataClient(() => ({ fetch: mockFetch, fetchIfStale: mockFetchIfStale })),
+  useDLE: (endpoint: { name: string }) => ({
+    data: endpoint.name === 'getSavedSetups' ? { lessons: mockSaved } : mockAccounts,
+  }),
 }));
 const mockSettings = { ...DEFAULT_SETTINGS, auto: false };
 jest.mock('@/settings/SettingsProvider', () => mockStandIns().settingsProvider(() => mockSettings));
@@ -257,6 +272,114 @@ describe('useLessonScreen', () => {
     expect(opened().place.reached.size).toBe(0);
     opened().onBack();
     expect(mockClose).toHaveBeenCalled();
+    // Practice tests the answers the steps name, so its candidates carry none.
+    await act(async () => shown().settings.onMode('practice'));
+    expect(shown().moves?.steps).toBeUndefined();
+  });
+
+  describe('a saved set-up', () => {
+    /** Off the Stafford's guide: 3...d6, where 4.Nxf7? Kxf7 gives a knight away. */
+    const NXF7 = uciLine('e4', 'e5', 'Nf3', 'Nf6', 'Nxe5', 'd6', 'Nxf7', 'Kxf7');
+    const SEED: SavedSetup = {
+      line: NXF7.slice(0, 6),
+      source: { from: 'maia', rating: 1500 },
+      reach: 0.4,
+      trapped: 0.05,
+      gain: 0.5,
+      lines: [{ uci: NXF7[6], share: 0.05, cost: 0.3, answer: NXF7[7] }],
+      measured: false,
+    };
+    const key = keyAfter('e4', 'e5', 'Nf3', 'Nf6', 'Nxe5', 'd6');
+    /** Its measure: 4.Nxf7 at 10%, answered 4...Kxf7 and won. */
+    const MEASURED: Setup = {
+      line: NXF7.slice(5, 6),
+      mistakes: [{ uci: NXF7[6], share: 0.1, cost: 0.3 }],
+      reach: 1,
+      payoff: 0.1,
+      trapped: 0.1,
+      gain: 0.7,
+      score: 0.1,
+      before: 0.5,
+      entering: 0,
+      lines: {
+        replies: [
+          {
+            uci: NXF7[6],
+            share: 0.1,
+            weight: 1,
+            cost: 0.3,
+            then: { end: { kind: 'won', score: 0.9 }, uci: NXF7[7] },
+          },
+        ],
+      },
+    };
+    const open = (saved: SavedSetup) =>
+      act(async () => {
+        mockSaved = { 'caro-kann': [saved] };
+        root = createRoot();
+        root.render(
+          <LessonIndexContext value={FIXTURE_INDEX}>
+            <Screen picked={GUIDED} start={NXF7.slice(0, 5)} opportunity={key} />
+          </LessonIndexContext>,
+        );
+      });
+    afterEach(() => {
+      mockSaved = undefined;
+      mockUseMeasure.mockClear();
+      mockFetch.mockClear();
+    });
+
+    it('opens its guide from its own lines, measures it, and keeps the whole measure', async () => {
+      await open(SEED);
+      const opened = shown().opportunities!.opened!;
+      expect(opened.guide).toMatchObject({ key, entering: { san: 'd6' } });
+      expect(opened.meters).toEqual({ reach: 0.4, share: 0.05, gain: 0.5 });
+      expect(opened.bookmark?.tip).toBe('Remove from saved');
+      expect(mockUseMeasure).toHaveBeenLastCalledWith(
+        expect.objectContaining({ line: SEED.line, source: SEED.source }),
+      );
+      mockUseMeasure.mockReturnValue({
+        setup: MEASURED,
+        walked: { lines: MEASURED.lines! },
+        running: false,
+      });
+      await open(SEED);
+      expect(shown().opportunities!.opened!.meters).toEqual({ reach: 0.4, share: 0.1, gain: 0.7 });
+      const [kept, args] = mockFetch.mock.calls.find(([endpoint]) => endpoint === keepMeasure)!;
+      expect(kept).toBe(keepMeasure);
+      expect(args).toMatchObject({ lesson: 'caro-kann', measured: { measured: true, gain: 0.7 } });
+      mockUseMeasure.mockReturnValue({ running: false });
+    });
+
+    it("keeps a finder's set-up open once its run no longer lists it", async () => {
+      const show = () =>
+        act(async () => {
+          root ??= createRoot();
+          root.render(
+            <LessonIndexContext value={FIXTURE_INDEX}>
+              <Screen picked={GUIDED} start={NXF7.slice(0, 5)} opportunity={key} />
+            </LessonIndexContext>,
+          );
+        });
+      const run = { line: NXF7.slice(0, 5), setups: [MEASURED], running: true };
+      mockUseFinder.mockReturnValue(run);
+      await show();
+      expect(shown().opportunities!.opened).toMatchObject({
+        guide: { key },
+        bookmark: { tip: 'Save' },
+      });
+      // Its numbers sharpened past the run's limits.
+      mockUseFinder.mockReturnValue({ ...run, setups: [] });
+      await show();
+      expect(shown().opportunities!.opened?.guide.key).toBe(key);
+      mockUseFinder.mockReturnValue({ line: [], setups: [], running: false });
+    });
+
+    it('asks no measure once measured', async () => {
+      await open({ ...SEED, measured: true });
+      expect(mockUseMeasure).toHaveBeenLastCalledWith(undefined);
+      expect(shown().opportunities!.opened!.guide.key).toBe(key);
+    });
   });
 
   it('practices inside an open guide: its branches alone, and starting over keeps it open', async () => {

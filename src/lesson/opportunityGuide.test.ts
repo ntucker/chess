@@ -7,12 +7,19 @@ import { lineKeys } from './select';
 import type { Lesson } from './lesson';
 import { keyAfter, readShippedLesson, uciLine } from './lesson.fixture';
 import { BC5, START, storingLines, withLines } from './opportunityGuide.fixture';
+import { at, START as START_FEN } from '@/opportunity/opportunity.fixture';
+import { measureSetup } from '@/opportunity/setups';
+import { deeper, OPENING } from '@/opportunity/setups.fixture';
+
 import {
   cueGuide,
+  guideOf,
+  walkedLines,
   rowLine,
   guideSetup,
   type GuideReply,
   guideRowPreview,
+  guideRows,
   type OpportunityGuide,
   opportunityGuide,
   guidePlace,
@@ -25,7 +32,7 @@ const BAND_1400 = SHIPPED.popularity!.ratingBands.indexOf(1400);
 /** Shipped Stafford with the fixture's lines at 5…Bc5, which walk past a mate the importer stops at. */
 const STAFFORD = withLines(SHIPPED, BC5);
 
-const guideOf = (lesson: Lesson, sans: string[], band: number | undefined) =>
+const lessonGuide = (lesson: Lesson, sans: string[], band: number | undefined) =>
   opportunityGuide(lesson, keyAfter(...sans), band)!;
 
 /** The reply at the set-up named `san`. */
@@ -38,7 +45,7 @@ const rows = (replies: readonly GuideReply[]): GuideReply[] =>
 
 describe('opportunityGuide', () => {
   it('flags 6.Bg5 and 6.Nc3 after 5.d3 Bc5, with a best defence and 6.Bg5 Nxe4 nested (plan, piece 6)', () => {
-    const guide = guideOf(SHIPPED, BC5, BAND_1400);
+    const guide = lessonGuide(SHIPPED, BC5, BAND_1400);
     const flagged = guide.replies
       .filter(({ cost }) => cost !== undefined)
       .map(({ move }) => move.san);
@@ -62,11 +69,11 @@ describe('opportunityGuide', () => {
         ]),
       ),
     };
-    expect(guideOf(stripped, BC5, BAND_1400)).toEqual(guideOf(SHIPPED, BC5, BAND_1400));
+    expect(lessonGuide(stripped, BC5, BAND_1400)).toEqual(lessonGuide(SHIPPED, BC5, BAND_1400));
   });
 
   it('gets there by the opponent move before the entering move, with its share, and ours with none', () => {
-    const guide = guideOf(SHIPPED, BC5, BAND_1400);
+    const guide = lessonGuide(SHIPPED, BC5, BAND_1400);
     expect(guide.line).toEqual(uciLine(...BC5));
     expect(guide.before).toMatchObject({ san: 'd3', ply: 9 });
     expect(guide.before?.share).toBeGreaterThan(0);
@@ -74,7 +81,7 @@ describe('opportunityGuide', () => {
   });
 
   it("shares every opponent move and none of the learner's", () => {
-    const tree = rows(guideOf(SHIPPED, BC5, BAND_1400).replies);
+    const tree = rows(lessonGuide(SHIPPED, BC5, BAND_1400).replies);
     // White's moves are odd plies; the learner's answers carry no share field at all.
     expect(tree.every(({ move }) => move.ply % 2 === 1)).toBe(true);
     expect(tree.every(({ answer }) => !answer || answer.ply % 2 === 0)).toBe(true);
@@ -82,7 +89,7 @@ describe('opportunityGuide', () => {
   });
 
   it('lists the replies most played in the band first, each walked to its end', () => {
-    const guide = guideOf(STAFFORD, BC5, BAND_1400);
+    const guide = lessonGuide(STAFFORD, BC5, BAND_1400);
     const shares = guide.replies.map(({ share }) => share!);
     expect(shares).toEqual([...shares].sort((a, b) => b - a));
     // 6.Bg5 Nxe4 7.Bxd8 Bxf2+ 8.Ke2 Bg4#.
@@ -96,7 +103,7 @@ describe('opportunityGuide', () => {
   });
 
   it("reads the list row's cause and effect: the likeliest mistake, whether it mates, and how many more", () => {
-    const { cause, replies } = guideOf(STAFFORD, BC5, BAND_1400);
+    const { cause, replies } = lessonGuide(STAFFORD, BC5, BAND_1400);
     const mistakes = replies.filter(({ cost }) => cost !== undefined);
     // 6.Bg5? Nxe4!, whose likeliest line goes on 7.Bxd8 Bxf2+ 8.Ke2 Bg4#.
     expect(cause).toEqual({ reply: mistakes[0], mates: true, more: mistakes.length - 1 });
@@ -107,7 +114,7 @@ describe('opportunityGuide', () => {
     const lesson = storingLines(SHIPPED, BC5, {
       moves: [{ uci: uciLine(...BC5, 'Bg5').at(-1)!, then: { moves: [], end: 'won' } }],
     });
-    const [only, ...rest] = guideOf(lesson, BC5, BAND_1400).replies;
+    const [only, ...rest] = lessonGuide(lesson, BC5, BAND_1400).replies;
     expect(rest).toEqual([]);
     expect(only).toMatchObject({ end: 'won', replies: [] });
     expect(only.answer).toBeUndefined();
@@ -125,24 +132,25 @@ describe('opportunityGuide', () => {
     const nxe4 = keyAfter(...BC5, 'Bg5', 'Nxe4');
     expect(cueGuide(SHIPPED, bc5, BAND_1400, undefined)?.key).toBe(bc5);
     expect(cueGuide(SHIPPED, nxe4, BAND_1400, undefined)?.key).toBe(nxe4);
-    const opened = guideOf(SHIPPED, BC5, BAND_1400);
+    const opened = lessonGuide(SHIPPED, BC5, BAND_1400);
     expect(cueGuide(SHIPPED, bc5, BAND_1400, opened)).toBeUndefined();
     // 6.Bg5 Nxe4 is further down 5…Bc5's tree.
     expect(cueGuide(SHIPPED, nxe4, BAND_1400, opened)).toBeUndefined();
     // Another set-up's cue opens its own guide.
     expect(
-      cueGuide(SHIPPED, bc5, BAND_1400, guideOf(SHIPPED, [...START, 'Nc3', 'Bc5'], BAND_1400))?.key,
+      cueGuide(SHIPPED, bc5, BAND_1400, lessonGuide(SHIPPED, [...START, 'Nc3', 'Bc5'], BAND_1400))
+        ?.key,
     ).toBe(bc5);
   });
 
   it('works without a band, with no shares', () => {
-    const guide = guideOf(STAFFORD, BC5, undefined);
+    const guide = lessonGuide(STAFFORD, BC5, undefined);
     expect(guide.replies.length).toBeGreaterThan(0);
     expect(rows(guide.replies).every(({ share }) => share === undefined)).toBe(true);
   });
 
   it("goes to a row through the set-up the way the game went, else by the guide's line", () => {
-    const guide = guideOf(STAFFORD, BC5, BAND_1400);
+    const guide = lessonGuide(STAFFORD, BC5, BAND_1400);
     const path = uciLine(...BC5, 'Bg5', 'Nxe4').slice(BC5.length);
     expect(rowLine(guide, [], path)).toEqual(uciLine(...BC5, 'Bg5', 'Nxe4'));
     // Past the set-up: its own moves to it, then the row's.
@@ -151,7 +159,7 @@ describe('opportunityGuide', () => {
   });
 
   it('measures its set-up from the board on the way there, else from just before the entering move', () => {
-    const guide = guideOf(STAFFORD, BC5, BAND_1400);
+    const guide = lessonGuide(STAFFORD, BC5, BAND_1400);
     const fromStart = guideSetup(STAFFORD, BAND_1400, uciLine(...START), guide);
     expect(fromStart?.key).toBe(guide.key);
     expect(fromStart!.reach).toBeLessThan(1);
@@ -161,8 +169,44 @@ describe('opportunityGuide', () => {
   });
 });
 
+describe('guideOf a measure (walkedLines)', () => {
+  const sans = `${OPENING} d3 Bc5`;
+  const line = at(sans).line;
+  const { walked } = measureSetup({ start: START_FEN, line, side: 'black', answers: deeper });
+  const guide = guideOf(START_FEN, line, walkedLines(walked!.lines, walked!.defence));
+
+  it('reads as the lesson guide does: the mistake, its answer, the mate and the best defence', () => {
+    expect(guide.key).toBe(at(sans).key);
+    expect(guide.entering.san).toBe('Bc5');
+    expect(guide.replies.map(({ move, share }) => [move.san, share])).toEqual([
+      ['Be2', 0.7],
+      ['Bg5', 0.3],
+    ]);
+    const [be2, bg5] = guide.replies;
+    expect(be2.best).toBe(true);
+    expect(bg5).toMatchObject({ cost: expect.any(Number), answer: { san: 'Nxe4' }, end: 'mate' });
+    expect(guide.cause).toMatchObject({ reply: bg5, mates: true, more: 0 });
+    // 6.Be2 h5 7.O-O?, a set-up further down.
+    expect(be2.setsUp).toBe(true);
+    expect(guide.nested).toEqual([be2]);
+  });
+
+  it('adds a best defence the walk never played, without lines', () => {
+    const [, bg5] = walkedLines(walked!.lines);
+    const lines = walkedLines({ replies: [] }, bg5.uci);
+    expect(lines).toEqual([{ uci: bg5.uci, best: true }]);
+  });
+});
+
+describe('guideRows', () => {
+  it('lists "Get there", then every reply depth first', () => {
+    const guide = lessonGuide(STAFFORD, BC5, BAND_1400);
+    expect(guideRows(guide)).toEqual([undefined, ...rows(guide.replies)]);
+  });
+});
+
 describe('guidePlace', () => {
-  const guide = guideOf(SHIPPED, BC5, BAND_1400);
+  const guide = lessonGuide(SHIPPED, BC5, BAND_1400);
   const placeAfter = (...sans: string[]) => guidePlace(guide, lineKeys(uciLine(...BC5, ...sans)));
   const bg5 = reply(guide, 'Bg5');
   const bxd8 = bg5.replies.find(({ move }) => move.san === 'Bxd8')!;
@@ -234,7 +278,7 @@ describe('guidePlace', () => {
 });
 
 describe('guideRowPreview', () => {
-  const guide = guideOf(STAFFORD, BC5, BAND_1400);
+  const guide = lessonGuide(STAFFORD, BC5, BAND_1400);
   const bg5 = reply(guide, 'Bg5');
 
   it("draws a reply's row from before the learner's move that led there (plan, piece 7)", () => {
@@ -265,7 +309,7 @@ describe('guideRowPreview', () => {
     });
     const be2 = uciLine(...BC5, 'Be2').at(-1)!;
     const stopping = storingLines(SHIPPED, BC5, { moves: [{ uci: be2 }] });
-    const short = guideOf(stopping, BC5, BAND_1400);
+    const short = lessonGuide(stopping, BC5, BAND_1400);
     expect(guideRowPreview(short, short.replies[0])).toMatchObject({
       reply: be2,
       mistake: false,
