@@ -143,6 +143,17 @@ describe('guidance', () => {
       expect(shown(MAIN, 'practice', { auto: false }, { pointer: setup }).preview).toBeUndefined();
     });
 
+    it("draws nothing of the game's beside a guide row's preview either, in Explore only", () => {
+      const row: Pointer = {
+        at: 'setup',
+        setup: { kind: 'guideRow', at: keyAfter(...ADVANCE), reply: 'c8f5', mistake: false },
+      };
+      const previewing = shown(ADVANCE, 'explore', {}, { pointer: row, refutation: 'c8f5' });
+      expect(previewing.preview).toBe(row.setup);
+      expect(previewing).toMatchObject({ drawnCandidates: [], drawn: [], refutation: undefined });
+      expect(shown(MAIN, 'practice', { auto: false }, { pointer: row }).preview).toBeUndefined();
+    });
+
     it("shows a previewed move's notes and ideas in place of the position's", () => {
       const previewing = shown(ADVANCE, 'explore', {}, { pointer: { at: 'row', uci: 'c8f5' } });
       expect(summary(previewing)).toMatchObject({

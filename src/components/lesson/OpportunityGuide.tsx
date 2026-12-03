@@ -1,9 +1,10 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Badge, Pressable, Surface, Text, useTheme } from '@reactive/silk-native';
-import type { ComponentProps } from 'react';
+import { type ComponentProps, useEffect, useEffectEvent, useRef } from 'react';
 import { Text as RNText, StyleSheet, View } from 'react-native';
 
 import { percent } from '@/analysis/quality';
+import { hovers, keyboardFocused } from '@/board/pointer';
 import { Eyebrow } from '@/components/Eyebrow';
 import { FOLD_TOGGLE, FoldBranch, type Folding } from '@/components/FoldTree';
 import { IconActions } from '@/components/IconActions';
@@ -12,7 +13,13 @@ import { Tip } from '@/components/Tip';
 import { useCloseKeys } from '@/components/useCloseKeys';
 import { type Color, colorName, shownMove } from '@/game/replay';
 import type { PositionKey, Uci } from '@/lesson/lesson';
-import type { GuideMove, GuideReply, OpportunityGuide as Guide } from '@/lesson/opportunityGuide';
+import {
+  type GuideMove,
+  type GuideReply,
+  type OpportunityGuide as Guide,
+  guideRowPreview,
+} from '@/lesson/opportunityGuide';
+import type { GuideRowPreview } from '@/lesson/view';
 import { type Density, FadingScroll } from '@/theme/Narrow';
 import { fonts, lineHeightOf } from '@/theme/theme';
 
@@ -23,6 +30,7 @@ import {
   type MeterValues,
   spokenMeters,
 } from './OpportunityMeters';
+import { PointingArea } from './PointingArea';
 
 interface Props {
   readonly guide: Guide;
@@ -34,6 +42,15 @@ interface Props {
   readonly here: PositionKey;
   /** The learner picks a row: the game goes to that branch, `path` the moves from the set-up. */
   readonly onJump: (path: readonly Uci[]) => void;
+  /** The board previews a row of this guide. */
+  readonly previewing: boolean;
+  /** The learner hovers, holds or focuses a row: the board previews its last moves. */
+  readonly onPreview: (row: GuideRowPreview) => void;
+  /**
+   * The mouse or focus leaves the tree (`PointingArea`), or the finger
+   * holding a row lifts: the preview ends. Moving between rows keeps one up.
+   */
+  readonly onPreviewEnd: () => void;
   /** Back to the list, as the game was left. */
   readonly onBack: () => void;
   readonly density: Density;
@@ -47,7 +64,8 @@ interface Props {
  * its share in the band and none of the learner's. A mistake is red with a
  * "?", its cost beside it (or # where it is mated), the learner's answer
  * green; a shield marks the best defence. Each branch folds (›). Pressing a
- * row takes the game to it, as the scoresheet does.
+ * row takes the game to it, as the scoresheet does; hovering, holding or
+ * focusing one previews its last three moves on the board (`guideRowPreview`).
  */
 export function OpportunityGuide({
   guide,
@@ -55,17 +73,29 @@ export function OpportunityGuide({
   meters,
   here,
   onJump,
+  previewing,
+  onPreview,
+  onPreviewEnd,
   onBack,
   density,
 }: Props) {
   const name = movePhrase(guide.entering);
-  const folding = guideFolding(here, onJump, density);
+  const pointing: Pointing = {
+    onPreview: (reply) => onPreview(guideRowPreview(guide, reply)),
+    onPreviewEnd,
+  };
+  const folding = guideFolding(here, onJump, pointing, density);
   // Escape, and Android's Back, close it as they would a dialog.
   useCloseKeys(onBack);
+  // Its preview goes with it, or Back would leave the board showing a row no longer listed.
+  const gone = useEffectEvent(() => {
+    if (previewing) onPreviewEnd();
+  });
+  useEffect(() => () => gone(), []);
   const rows = (
     <>
       <Section label="Get there" />
-      <RouteRow guide={guide} here={here} onJump={onJump} />
+      <RouteRow guide={guide} here={here} onJump={onJump} pointing={pointing} />
       <Section label={`${colorName(opponent)}'s replies`} />
       {/* Under the section's heading, as the opening list's variations are under its
       opening: depth 1, so the lines under each reply hang from its chevron. */}
@@ -91,22 +121,31 @@ export function OpportunityGuide({
         </View>
         <Meters {...meters} meter={styles.meter} />
       </View>
-      <Surface elevation="sunken" border="subtle" radius="md" style={styles.card}>
-        {/* Capped in a wide panel, as the list is, leaving the scoresheet in view; a phone's page scrolls it. */}
-        {density === 'comfortable' ? (
-          <FadingScroll style={styles.capped}>{rows}</FadingScroll>
-        ) : (
-          rows
-        )}
-      </Surface>
+      <PointingArea onLeave={onPreviewEnd}>
+        <Surface elevation="sunken" border="subtle" radius="md" style={styles.card}>
+          {/* Capped in a wide panel, as the list is, leaving the scoresheet in view; a phone's page scrolls it. */}
+          {density === 'comfortable' ? (
+            <FadingScroll style={styles.capped}>{rows}</FadingScroll>
+          ) : (
+            rows
+          )}
+        </Surface>
+      </PointingArea>
     </View>
   );
+}
+
+/** What pointing at a row does: the board previews `reply`'s row, or "Get there"'s without one. */
+interface Pointing {
+  readonly onPreview: (reply?: GuideReply) => void;
+  readonly onPreviewEnd: () => void;
 }
 
 /** How the guide's tree folds (`FoldBranch`): every branch open at first. */
 function guideFolding(
   here: PositionKey,
   onJump: (path: readonly Uci[]) => void,
+  pointing: Pointing,
   density: Density,
 ): Folding<GuideReply> {
   return {
@@ -116,7 +155,13 @@ function guideFolding(
     toggleLabel: (reply) => `Lines after ${reply.move.san}`,
     lineHeight: () => 2 * ROW_PAD + lineHeightOf('bodySm'),
     row: (reply) => (
-      <ReplyRow reply={reply} here={here} onJump={onJump} compact={density === 'compact'} />
+      <ReplyRow
+        reply={reply}
+        here={here}
+        onJump={onJump}
+        pointing={pointing}
+        compact={density === 'compact'}
+      />
     ),
   };
 }
@@ -135,10 +180,12 @@ function RouteRow({
   guide: { before, entering, key },
   here,
   onJump,
+  pointing,
 }: {
   readonly guide: Guide;
   readonly here: PositionKey;
   readonly onJump: (path: readonly Uci[]) => void;
+  readonly pointing: Pointing;
 }) {
   return (
     <View style={styles.routeRow}>
@@ -151,6 +198,8 @@ function RouteRow({
         here={here === key}
         label={['Get there', before && movePhrase(before), movePhrase(entering)]}
         onPress={() => onJump([])}
+        onPreview={() => pointing.onPreview()}
+        onPreviewEnd={pointing.onPreviewEnd}
       />
     </View>
   );
@@ -161,11 +210,13 @@ function ReplyRow({
   reply,
   here,
   onJump,
+  pointing,
   compact,
 }: {
   readonly reply: GuideReply;
   readonly here: PositionKey;
   readonly onJump: (path: readonly Uci[]) => void;
+  readonly pointing: Pointing;
   readonly compact: boolean;
 }) {
   const { move, answer, share, cost, best, end } = reply;
@@ -196,6 +247,8 @@ function ReplyRow({
         end === 'mate' && 'mate',
       ]}
       onPress={() => onJump(reply.path)}
+      onPreview={() => pointing.onPreview(reply)}
+      onPreviewEnd={pointing.onPreviewEnd}
     />
   );
 }
@@ -210,7 +263,9 @@ type Mark = {
  * A row of the guide: its margin mark, the opponent's move (red with "?"
  * where a mistake) and the learner's answer (green, "!" after a mistake),
  * then on the right the opponent move's share and any chips: "best", the
- * mistake's cost, # for mate.
+ * mistake's cost, # for mate. A mouse moving on it, a finger holding it or
+ * keyboard focus previews it (`onPreview`), until the mouse or focus leaves
+ * the tree or the finger lifts; a hold plays nothing.
  */
 function GuideRow({
   mark,
@@ -225,6 +280,8 @@ function GuideRow({
   compact,
   label,
   onPress,
+  onPreview,
+  onPreviewEnd,
 }: {
   readonly mark?: Mark;
   readonly theirs?: GuideMove;
@@ -238,6 +295,8 @@ function GuideRow({
   readonly compact?: boolean;
   readonly label: readonly (string | false | undefined)[];
   readonly onPress: () => void;
+  readonly onPreview: () => void;
+  readonly onPreviewEnd: () => void;
 }) {
   const { color } = useTheme().theme.semantic;
   const { accent, danger, neutral } = color.tones;
@@ -246,6 +305,10 @@ function GuideRow({
     accent: accent.text,
     danger: danger.text,
   };
+  // A mouse resting on the row already previews it, and keeps it on release.
+  const hovering = useRef(false);
+  // A hold's preview lasts until its finger lifts.
+  const held = useRef(false);
   return (
     <Pressable
       accessibilityRole="button"
@@ -259,6 +322,26 @@ function GuideRow({
         .join(', ')}
       accessibilityHint="Takes the board to this line"
       onPress={onPress}
+      // A hold previews, and the finger lifting (which then plays nothing) ends it.
+      onLongPress={() => {
+        if (hovering.current) return;
+        held.current = true;
+        onPreview();
+      }}
+      onPressOut={() => {
+        if (held.current) onPreviewEnd();
+        held.current = false;
+      }}
+      onHoverIn={() => (hovering.current = true)}
+      onHoverOut={() => (hovering.current = false)}
+      // A move, not an enter, as the list's rows: a row that comes under a
+      // still mouse (a branch folding above it) previews nothing until it moves.
+      onPointerMove={({ nativeEvent }) => {
+        if (hovers(nativeEvent.pointerType)) onPreview();
+      }}
+      onFocus={(event) => {
+        if (keyboardFocused(event)) onPreview();
+      }}
       style={({ hovered, pressed }) => [
         styles.row,
         compact && styles.compactRow,

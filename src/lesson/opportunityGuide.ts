@@ -18,6 +18,7 @@ import { startsWith } from './openings';
 import { lessonOpportunities, type SetupOpportunity } from './opportunities';
 import { guideMove, lineKeys } from './select';
 import { bandShare } from './share';
+import type { GuideRowPreview } from './view';
 
 /** A move of the guide as the scoresheet names it: `ply` 1 is White's first move. */
 export interface GuideMove {
@@ -314,6 +315,34 @@ export function rowLine(
 ): Uci[] {
   const at = lineKeys(played).indexOf(guide.key);
   return [...(at < 0 ? guide.line : played.slice(0, at)), ...path];
+}
+
+/**
+ * What hovering or holding `row` of `guide` previews, or its "Get there"
+ * row's without one: the row's last three moves on the position before
+ * them (`GuideRowPreview`), from the guide's line. Example: under the
+ * Stafford's 5.d3 Bc5, 6.Bg5's row previews 5...Bc5, 6.Bg5 (a mistake) and
+ * 6...Nxe4 from the position after 5.d3; "Get there" previews 4...dxc6, 5.d3
+ * and 5...Bc5 from the position after 4.Nxc6.
+ */
+export function guideRowPreview(guide: OpportunityGuide, row?: GuideReply): GuideRowPreview {
+  const line = [...guide.line, ...(row?.path ?? [])];
+  // The opponent's move in `line`: a move's `ply` counts from 1.
+  const theirs = (row?.move ?? guide.before)?.ply;
+  if (theirs === undefined) {
+    // No move before the entering move: the game's first move enters.
+    return { kind: 'guideRow', at: lineKeys([])[0], mistake: false, answer: guide.entering.uci };
+  }
+  const reply = theirs - 1;
+  const first = Math.max(reply - 1, 0);
+  return {
+    kind: 'guideRow',
+    at: lineKeys(line.slice(0, first)).at(-1)!,
+    led: reply > 0 ? line[first] : undefined,
+    reply: line[reply],
+    mistake: row?.cost !== undefined,
+    answer: line[reply + 1],
+  };
 }
 
 /**

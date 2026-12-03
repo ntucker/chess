@@ -107,6 +107,13 @@ lesson with `games` removed from every learner move, the guide is deep-equal.
 Needs 6. Hovering or holding a tree row previews it as in Decisions, with a ring on the mistake's
 square. Check multi-arrow looks at `/dev/drawings`.
 
+Built: `guideRowPreview` (`opportunityGuide.ts`) reads a row's last three moves and the position
+before them (`GuideRowPreview`); "Get there" draws the learner's move before the opponent's, theirs,
+then the entering move. Arrows: 1 in the plan tone, dashed; 2 in the danger tone with its square
+ringed where a mistake, else as an alternative; 3 in the main tone. As with the list, the preview
+ends when the mouse or focus leaves the tree, or the holding finger lifts. The pointer carries the
+row's moves, as the list's carries its set-up, since the guide is built above `useLesson`.
+
 ### Piece 8: Names and ideas
 
 Needs 5. A `name` on the entering move and the set-up's idea as a `Note` there, with which pieces

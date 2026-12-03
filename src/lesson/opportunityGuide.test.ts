@@ -9,6 +9,7 @@ import {
   rowLine,
   guideSetup,
   type GuideReply,
+  guideRowPreview,
   type OpportunityGuide,
   opportunityGuide,
 } from './opportunityGuide';
@@ -138,5 +139,52 @@ describe('opportunityGuide', () => {
     // In its lines, it reads as reached.
     const inside = guideSetup(STAFFORD, BAND_1400, uciLine(...BC5, 'Bg5', 'Nxe4'), guide);
     expect(inside).toMatchObject({ key: guide.key, reach: 1, trapped: fromStart!.trapped });
+  });
+});
+
+describe('guideRowPreview', () => {
+  const guide = guideOf(STAFFORD, BC5, BAND_1400);
+  const bg5 = reply(guide, 'Bg5');
+
+  it("draws a reply's row from before the learner's move that led there (plan, piece 7)", () => {
+    expect(guideRowPreview(guide, bg5)).toEqual({
+      kind: 'guideRow',
+      at: keyAfter(...BC5.slice(0, -1)),
+      led: uciLine(...BC5).at(-1),
+      reply: uciLine(...BC5, 'Bg5').at(-1),
+      mistake: true,
+      answer: uciLine(...BC5, 'Bg5', 'Nxe4').at(-1),
+    });
+  });
+
+  it('carries the line further on a deeper row, and draws no answer where the line stops', () => {
+    const deeper = bg5.replies.find(({ move }) => move.san === 'Bxd8')!;
+    const line = uciLine(...BC5, 'Bg5', 'Nxe4', 'Bxd8');
+    expect(guideRowPreview(guide, deeper)).toMatchObject({
+      at: keyAfter(...BC5, 'Bg5'),
+      led: line.at(-2),
+      reply: line.at(-1),
+      mistake: true,
+    });
+    const be2 = uciLine(...BC5, 'Be2').at(-1)!;
+    const stopping = storingLines(SHIPPED, BC5, { moves: [{ uci: be2 }] });
+    const short = guideOf(stopping, BC5, BAND_1400);
+    expect(guideRowPreview(short, short.replies[0])).toMatchObject({
+      reply: be2,
+      mistake: false,
+      answer: undefined,
+    });
+  });
+
+  it('draws "Get there" as the move before the opponent\'s, theirs, then the entering move', () => {
+    const line = uciLine(...BC5);
+    expect(guideRowPreview(guide)).toEqual({
+      kind: 'guideRow',
+      at: keyAfter(...BC5.slice(0, -3)),
+      led: line.at(-3),
+      reply: line.at(-2),
+      mistake: false,
+      answer: line.at(-1),
+    });
   });
 });

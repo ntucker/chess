@@ -20,31 +20,38 @@ import type { BoardIdea } from './mistakes';
 import { relativeRank, spaceSquares } from './pawns';
 import { planBoards } from './plan';
 import { type Candidate, mainCandidate } from './select';
-import { type LandedTrap, previewedSetup, type SetupPreview, slidCandidate } from './view';
+import {
+  type GuideRowPreview,
+  type LandedTrap,
+  type OpportunityPreview,
+  previewedOpportunity,
+  type SetupPreview,
+  slidCandidate,
+} from './view';
 
 /**
  * The board's drawings for `guidance` while the board shows `shown`, for a
  * learner playing `learner`: the candidates and ideas guidance draws (ideas
  * only on the position they are about), a glow where a sliding preview's
- * piece lands (the board draws its slide), a previewed set-up's mistake and
- * punishment, Stockfish's best move, the reply that punishes the learner's
- * mistake, and a trap fallen into (none over a set-up's preview).
+ * piece lands (the board draws its slide), a previewed opportunity row's
+ * moves, Stockfish's best move, the reply that punishes the learner's
+ * mistake, and a trap fallen into (none over an opportunity row's preview).
  */
 export function lessonDrawings(guidance: Guidance, shown: PositionKey, learner: Color): Drawing[] {
   const { main, opportunities, preview } = guidance;
   const ideas = guidance.drawn.filter(({ at }) => at === shown).map(({ idea }) => idea);
   const slid = slidCandidate(preview);
-  const setup = previewedSetup(preview);
+  const setup = previewedOpportunity(preview);
   return [
     ...(slid
       ? [glow(slid.to, candidateTone(slid, slid === main, opportunities.has(slid.move.uci)))]
       : []),
-    ...(setup ? setupDrawings(setup) : []),
+    ...(setup ? opportunityDrawings(setup) : []),
     ...candidateDrawings(guidance.drawnCandidates, opportunities, main),
     ...ideasDrawings(ideas, shown, learner),
     ...bestDrawings(guidance.best),
     ...refutationArrow(guidance.refutation),
-    // A set-up's preview draws only its own mistake and punishment, even at the trap's landing.
+    // An opportunity row's preview draws only its own moves, even at the trap's landing.
     ...(guidance.trap && !setup ? landedTrapDrawings(guidance.trap, shown) : []),
   ];
 }
@@ -59,6 +66,10 @@ function ideasDrawings(ideas: readonly BoardIdea[], shown: PositionKey, learner:
   return ideas.flatMap((idea) => ideaDrawings(idea, position, learner));
 }
 
+/** A previewed opportunity row's moves on its position: a list row's set-up, or a guide row's line. */
+const opportunityDrawings = (setup: OpportunityPreview): Drawing[] =>
+  setup.kind === 'setup' ? setupDrawings(setup) : guideRowDrawings(setup);
+
 /**
  * A previewed set-up on its position, numbered as a trap's moves are: the
  * other side's mistake (1) in the danger tone, the learner's punishing reply
@@ -72,6 +83,27 @@ function setupDrawings({ at, mistake, reply, mates }: SetupPreview): Drawing[] {
     moveArrow(mistake, 'danger', 1),
     ...(reply ? [moveArrow(reply, 'main', 2)] : []),
     ...(mated ? rings([mated], 'target') : []),
+  ];
+}
+
+/**
+ * A previewed guide row's last moves on the position before them, at once
+ * and numbered in turn: the learner's move that led there dashed in the plan
+ * tone, since the board doesn't show it played yet; the opponent's reply in
+ * the danger tone where it is a mistake, its square ringed, else as an
+ * alternative; the learner's answer in the main tone. Example: the
+ * Stafford's 6.Bg5? Nxe4! under 5.d3 Bc5 draws 1 Bc5 dashed, 2 Bg5 and a
+ * ring on g5, 3 Nxe4.
+ */
+function guideRowDrawings({ led, reply, mistake, answer }: GuideRowPreview): Drawing[] {
+  const moves = [
+    ...(led ? [{ ...moveArrow(led, 'plan'), dashed: true }] : []),
+    ...(reply ? [moveArrow(reply, mistake ? 'danger' : 'other')] : []),
+    ...(answer ? [moveArrow(answer, 'main')] : []),
+  ];
+  return [
+    ...moves.map((arrow, n) => ({ ...arrow, step: n + 1 })),
+    ...(reply && mistake ? rings([reply.slice(2, 4) as SquareName], 'danger') : []),
   ];
 }
 

@@ -147,6 +147,12 @@ describe('boardPress', () => {
     expect(board(checked, SETUP).board).toMatchObject({ check: false, lastMove: undefined });
     const here: Pointer = { at: 'setup', setup: { ...SETUP.setup, at: keyAfter(...checked) } };
     expect(board(checked, here).board).toMatchObject({ check: true, lastMove: ['d8', 'a5'] });
+    // A guide row's preview, on the position before its moves, the same.
+    const row: Pointer = {
+      at: 'setup',
+      setup: { kind: 'guideRow', at: keyAfter(...ADVANCE), reply: 'c8f5', mistake: false },
+    };
+    expect(board(checked, row).board).toMatchObject({ check: false, lastMove: undefined });
   });
 
   it("ends a set-up's preview on any press", () => {
