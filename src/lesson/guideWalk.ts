@@ -25,9 +25,10 @@ type GuideLine = Pick<OpportunityGuide, 'key' | 'line'>;
  * its counts and each answer of the learner's the lesson doesn't book a guide
  * move (`LessonMove.guided`), even where the lesson books another (after
  * 5.d3 Bc5 6.Be2 the book plays 6…h5, the guide 6…Ng4). Each line's last
- * position keeps an entry with no moves, so the line ends there. A position keeps the lesson's notes and other fields, and
- * a move the lesson has keeps its own (notes, mistake); a stored mistake the
- * lesson lacks keeps its cost. Worked out once per lesson and set-up.
+ * position keeps an entry with no moves, so the line ends there. A position
+ * keeps the lesson's notes and other fields, and a move the lesson has keeps
+ * its own (notes, mistake, counts); a stored mistake the lesson lacks keeps
+ * its cost. Worked out once per lesson and set-up.
  */
 export const guideWalk = (lesson: Lesson, guide: GuideLine): Lesson =>
   cached(walks, lesson, guide.key, () => buildWalk(lesson, guide));
@@ -51,8 +52,6 @@ function buildWalk(lesson: Lesson, { key, line }: GuideLine): Lesson {
       const move: LessonMove = {
         ...stored,
         ...own,
-        // A lesson that drops its counts (`withOpenings`) keeps the stored ones.
-        games: own?.games ?? stored.games,
         uci,
         // The guide's move where the book plays another or none: book only in this walk.
         ...(learner && !own?.book && { guided: true }),
