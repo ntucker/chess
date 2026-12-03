@@ -13,13 +13,12 @@ import type { Color } from '@/game/replay';
 import type { Lesson, Uci } from '@/lesson/lesson';
 import { guideOrder } from '@/lesson/mistakes';
 import {
-  type AnalysisEngine,
+  type AnalysisSearch,
   analysisError,
   analysisKey,
+  getAnalysis,
   getAnalysisBehind,
-  getRankedAnalysis,
   PositionAnalysis,
-  retryAnalysis,
 } from '@/resources/analysis';
 import { getExplorerCounts } from '@/resources/explorer';
 import { getMaiaShares } from '@/resources/maia';
@@ -193,12 +192,12 @@ function useStoreWalk<R extends { readonly requests: readonly Request[] }>(
     if (!ask) return undefined;
     const { line, side, source, lesson } = ask;
     const replies = replyStore(ctrl, source);
-    const analysis = (search: Search, { line }: Spot) =>
-      ctrl.get(PositionAnalysis, analysisKey(search.engine, line, search.ranks), state);
+    const analysis = (search: AnalysisSearch, { line }: Spot) =>
+      ctrl.get(PositionAnalysis, analysisKey(search, line), state);
     const answers: Answers = {
       replies: (spot) => replies.at(spot, state),
-      analysis: (spot, ranks) => analysis(searchOf({ kind: 'sketch', spot, ranks }), spot),
-      patricia: (spot, ranks) => analysis(searchOf({ kind: 'patricia', spot, ranks }), spot),
+      analysis: (spot, ranks) => analysis(searchOf('sketch', ranks), spot),
+      patricia: (spot, ranks) => analysis(searchOf('patricia', ranks), spot),
       guideMoves: lesson
         ? ({ key }) => {
             const moves = guideOrder(lesson, key, side);
@@ -208,11 +207,10 @@ function useStoreWalk<R extends { readonly requests: readonly Request[] }>(
     };
     const result = walk({ start: INITIAL_FEN, line, side, answers });
     // An answer that failed is not asked again: the walk goes on where it can.
-    const isFailed = (request: Request) => {
-      if (request.kind === 'replies') return replies.failed(request.spot, state);
-      const { engine, ranks } = searchOf(request);
-      return analysisError(ctrl, engine, request.spot.line, state, ranks) !== undefined;
-    };
+    const isFailed = ({ kind, spot, ranks }: Request) =>
+      kind === 'replies'
+        ? replies.failed(spot, state)
+        : analysisError(ctrl, searchOf(kind, ranks), spot.line, state) !== undefined;
     return {
       asking: result.requests.filter((request) => !isFailed(request)),
       failed: result.requests.filter(isFailed),
@@ -251,12 +249,9 @@ function useStoreWalk<R extends { readonly requests: readonly Request[] }>(
       ask && failed.length
         ? () => {
             const replies = replyStore(ctrl, ask.source);
-            for (const request of failed) {
-              if (request.kind === 'replies') void replies.again(request.spot);
-              else {
-                const { engine, ranks } = searchOf(request);
-                void retryAnalysis(ctrl, engine, request.spot.line, ranks);
-              }
+            for (const { kind, spot, ranks } of failed) {
+              if (kind === 'replies') void replies.again(spot);
+              else void ctrl.invalidate(getAnalysis, searchOf(kind, ranks), spot.line);
             }
           }
         : undefined,
@@ -265,33 +260,23 @@ function useStoreWalk<R extends { readonly requests: readonly Request[] }>(
 
 const NO_REQUESTS: readonly Request[] = [];
 
-/** An engine's search, ranking `ranks` moves where it ranks its own. */
-interface Search {
-  readonly engine: AnalysisEngine;
-  readonly ranks?: number;
-}
-
 /**
- * The search that answers `request`: Patricia's, or Stockfish's, which ranks
- * its own only where it needs more moves than the app's search (`widerRanks`).
+ * The search that answers a request of `kind` for `ranks` moves: Patricia's,
+ * or Stockfish's, which ranks its own only where it needs more moves than
+ * the app's search (`widerRanks`).
  */
-const searchOf = ({ kind, ranks }: Request): Search =>
-  kind === 'patricia'
-    ? { engine: 'patricia', ranks }
-    : { engine: 'stockfish', ranks: widerRanks(ranks) };
+function searchOf(kind: Request['kind'], ranks: number | undefined): AnalysisSearch {
+  const engine = kind === 'patricia' ? 'patricia' : 'stockfish';
+  const own = engine === 'patricia' ? ranks : widerRanks(ranks);
+  return own ? { engine, ranks: own } : engine;
+}
 
 /** Runs the search `request` asks for, if any, behind every search a screen shows. */
 function useSearchBehind(request: Request | undefined) {
-  const search = request && searchOf(request);
-  const line = request?.spot.line;
   useSubscription(
     getAnalysisBehind,
-    ...(search && line && !search.ranks ? ([search.engine, line] as const) : ([null] as const)),
-  );
-  useSubscription(
-    getRankedAnalysis,
-    ...(search?.ranks && line
-      ? ([{ engine: search.engine, ranks: search.ranks }, line] as const)
+    ...(request
+      ? ([searchOf(request.kind, request.ranks), request.spot.line] as const)
       : ([null] as const)),
   );
 }

@@ -11,9 +11,7 @@ import {
   analysisError,
   getAnalysis,
   getAnalysisBehind,
-  getRankedAnalysis,
   PositionAnalysis,
-  retryAnalysis,
 } from './analysis';
 import { newController, waitForSearch } from './testing';
 
@@ -208,7 +206,7 @@ describe('AnalysisManager', () => {
   it('searches a position ranking its own number of moves into a record of its own, behind, and retries it once it gave up', async () => {
     const { controller, sent, engine, stored } = setUp();
     const wide = { engine: 'stockfish', ranks: 5 } as const;
-    controller.subscribe(getRankedAnalysis, wide, ['e2e4']);
+    controller.subscribe(getAnalysisBehind, wide, ['e2e4']);
     await waitForSearch(sent, 'e2e4');
     expect(sent).toContain('setoption name MultiPV value 5');
     const five = ['c7c5', 'e7e5', 'e7e6', 'c7c6', 'd7d5'];
@@ -227,21 +225,19 @@ describe('AnalysisManager', () => {
     expect(ranked()?.final).toBe(true);
     // A search of another position gives up: the error is its own, and retrying searches it again.
     sent.length = 0;
-    controller.subscribe(getRankedAnalysis, wide, ['e2e4', 'e7e5']);
+    controller.subscribe(getAnalysisBehind, wide, ['e2e4', 'e7e5']);
     await waitForSearch(sent, 'e2e4 e7e5');
     engine.receive('bestmove d2d4');
     await new Promise((resolve) => setTimeout(resolve));
-    expect(
-      analysisError(controller, 'stockfish', ['e2e4', 'e7e5'], controller.getState(), 5),
-    ).toBeDefined();
+    expect(analysisError(controller, wide, ['e2e4', 'e7e5'], controller.getState())).toBeDefined();
     expect(analysisError(controller, 'stockfish', ['e2e4', 'e7e5'], controller.getState())).toBe(
       undefined,
     );
     sent.length = 0;
-    await retryAnalysis(controller, 'stockfish', ['e2e4', 'e7e5'], 5);
+    await controller.invalidate(getAnalysis, wide, ['e2e4', 'e7e5']);
     await waitForSearch(sent, 'e2e4 e7e5');
-    controller.unsubscribe(getRankedAnalysis, wide, ['e2e4']);
-    controller.unsubscribe(getRankedAnalysis, wide, ['e2e4', 'e7e5']);
+    controller.unsubscribe(getAnalysisBehind, wide, ['e2e4']);
+    controller.unsubscribe(getAnalysisBehind, wide, ['e2e4', 'e7e5']);
     await new Promise((resolve) => setTimeout(resolve));
     engine.detach();
   });

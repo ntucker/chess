@@ -82,7 +82,7 @@ const sketch = (watch: NodeStockfish['watch'], line: readonly Uci[], ranks: numb
         },
         fail: reject,
       },
-      ranks ? { ranks } : undefined,
+      { ranks },
     );
   });
 

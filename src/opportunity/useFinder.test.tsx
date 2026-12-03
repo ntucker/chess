@@ -8,7 +8,6 @@ import {
   type AnalysisEngine,
   AnalysisManager,
   getAnalysis,
-  getRankedAnalysis,
   PositionAnalysis,
 } from '@/resources/analysis';
 import { getMaiaShares } from '@/resources/maia';
@@ -189,7 +188,7 @@ describe('useSetupFinder', () => {
     await analyse(STAFFORD, 'd2d3', 5, 'patricia');
     await act(async () => {
       const search = { engine: 'stockfish', ranks: 5 } as const;
-      controllers[0].setError(getRankedAnalysis, search, STAFFORD, new Error('gave up'));
+      controllers[0].setError(getAnalysis, search, STAFFORD, new Error('gave up'));
     });
     expect(runs.at(-1)).toMatchObject({ setups: [], running: false });
     expect(mockNeeds.at(-1)).toBe(false);
