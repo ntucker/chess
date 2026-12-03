@@ -172,7 +172,9 @@ export function useLesson(
   const kinds = moveKinds(plies, lesson.side, book, picks);
   // A Practice run counts the game's moves as the screen gets them, whoever
   // played them and however many landed at once.
-  if (modeState.mode === 'practice' && modeState.line !== moves) {
+  if (modeState.mode === 'practice' && modeState.walk !== walk) {
+    dispatch({ type: 'walkChanged', walk, line: moves, kinds });
+  } else if (modeState.mode === 'practice' && modeState.line !== moves) {
     dispatch({ type: 'moved', from: modeState.line, line: moves, kinds });
   }
   // A row that leaves the list (played, or stepped away from) never reports
@@ -392,7 +394,8 @@ export function useLesson(
     /** A move played on the board now starts a Practice run: no move of the learner's comes before. */
     startsRun,
     /** The learner chooses Explore or Practice. */
-    chooseMode: (mode: LessonMode) => dispatch({ type: 'modeChosen', mode, line: moves, kinds }),
+    chooseMode: (mode: LessonMode) =>
+      dispatch({ type: 'modeChosen', mode, line: moves, kinds, walk }),
     /** Each candidate row's progress mark, by its move (`rowMarks`). */
     marks,
     /** The lesson's saved progress marks. */

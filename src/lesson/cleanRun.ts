@@ -35,7 +35,7 @@ export const inCleanRun = (move: LessonMove, learner: boolean) =>
 const COUNTED_SHARE = 0.1;
 
 /** Of the guide's moves at `entry`, those a clean run plays and counts. */
-export const countedMoves = (entry: LessonPosition, learner: boolean) =>
+const countedMoves = (entry: LessonPosition, learner: boolean) =>
   learner
     ? entry.moves.filter((move) => inCleanRun(move, learner))
     : countedReplies(entry.moves, positionGames(entry, 'all'));

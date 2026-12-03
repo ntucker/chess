@@ -20,6 +20,7 @@ import {
 
 import type { LineEnd } from '@/opportunity/setups';
 
+import { cached } from './cache';
 import {
   isBestDefence,
   type Lesson,
@@ -140,23 +141,6 @@ export function cueGuide(
   return held ? undefined : opportunityGuide(lesson, before, band);
 }
 
-/**
- * `make()`, kept under `owner` and `key`. Unbounded, unlike the list's
- * `remember`, since its keys are bounded by their owner (a lesson's set-ups,
- * a tree's bands, a guide's rows) and go with it, and a set-up with no guide
- * keeps its `undefined`.
- */
-function cached<O extends object, T>(
-  kept: WeakMap<O, Map<string, T>>,
-  owner: O,
-  key: string,
-  make: () => T,
-): T {
-  let byKey = kept.get(owner);
-  if (!byKey) kept.set(owner, (byKey = new Map()));
-  if (!byKey.has(key)) byKey.set(key, make());
-  return byKey.get(key)!;
-}
 const trees = new WeakMap<Lesson, Map<string, Tree | undefined>>();
 const guides = new WeakMap<Tree, Map<string, OpportunityGuide>>();
 const rowPreviews = new WeakMap<OpportunityGuide, Map<string, GuideRowPreview>>();

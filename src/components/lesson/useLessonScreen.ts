@@ -429,7 +429,7 @@ export function useLessonScreen({
       placeLink: listLink,
       // Back to the start position, from the side the learner plays, in the same mode;
       // in Practice inside a guide, to its opening picked, so a clean run starts there.
-      onRestart: runsGuide ? () => store[1]({ type: 'newGame', moves: runsGuide }) : game.newGame,
+      onRestart: () => game.newGame(runsGuide),
     },
     board: {
       game,

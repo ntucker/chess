@@ -9,7 +9,7 @@ import type { GameState } from '@/game/game';
 import type { Color, Ply } from '@/game/replay';
 
 import type { LessonMode } from './guidance';
-import type { Uci } from './lesson';
+import type { Lesson, Uci } from './lesson';
 
 export type ModeState =
   | { readonly mode: Extract<LessonMode, 'explore'> }
@@ -22,6 +22,8 @@ export type ModeState =
        * any change since and passes it on (`moved`), whoever made it.
        */
       readonly line: readonly Uci[];
+      /** The opened guide's walk (`guideWalk`) the run follows, if any. */
+      readonly walk?: Lesson;
     };
 
 export const initialMode: ModeState = { mode: 'explore' };
@@ -78,6 +80,17 @@ export type ModeAction =
       readonly line: readonly Uci[];
       /** Each move of `line` (`moveKinds`). */
       readonly kinds: readonly MoveKind[];
+      readonly walk?: Lesson;
+    }
+  | {
+      /**
+       * A guide opened or closed, so the run follows another lesson whose
+       * book moves differ: it starts again at `line`, as when chosen.
+       */
+      readonly type: 'walkChanged';
+      readonly walk?: Lesson;
+      readonly line: readonly Uci[];
+      readonly kinds: readonly MoveKind[];
     }
   | {
       /** The game's moves changed from `from`, the run's `line`, to `line`. */
@@ -94,7 +107,7 @@ export type ModeAction =
  * before were shown with every hint (wherever the board is: stepping back,
  * choosing Practice and stepping on would otherwise pass unplayed). A run
  * stays clean until the learner plays a non-book move or takes a move back,
- * and starts again at their first move.
+ * and starts again at their first move, or when a guide opens or closes.
  *
  * The game is held above the lesson (`useGame`'s store), so the run can't
  * change in the game's own transition: it keeps the line it counted, and
@@ -104,14 +117,26 @@ export function modeReducer(state: ModeState, action: ModeAction): ModeState {
   switch (action.type) {
     case 'modeChosen':
       if (action.mode === state.mode) return state;
-      return action.mode === 'explore'
-        ? initialMode
-        : { mode: 'practice', clean: untouched(action.kinds), line: action.line };
+      return action.mode === 'explore' ? initialMode : started(action);
+    case 'walkChanged':
+      return state.mode === 'explore' || state.walk === action.walk ? state : started(action);
     case 'moved':
       if (state.mode === 'explore' || state.line !== action.from) return state;
-      return { mode: 'practice', clean: cleanAfter(state.clean, action), line: action.line };
+      return { ...state, clean: cleanAfter(state.clean, action), line: action.line };
   }
 }
+
+/** A run that starts at `line`: clean while no move is the learner's. */
+const started = ({
+  line,
+  kinds,
+  walk,
+}: Omit<Extract<ModeAction, { type: 'walkChanged' }>, 'type'>): ModeState => ({
+  mode: 'practice',
+  clean: untouched(kinds),
+  line,
+  walk,
+});
 
 /**
  * Whether the run is clean once the game's moves went from `from` to `line`,

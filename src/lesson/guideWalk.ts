@@ -9,9 +9,12 @@ import type { Chess } from 'chessops/chess';
 
 import { parsePosition, playMove, positionKey } from '@/game/replay';
 
-import { countedMoves } from './cleanRun';
+import { cached } from './cache';
+import { countedReplies } from './cleanRun';
 import type { Lesson, LessonMove, LessonPosition, PositionKey, SetupNode, Uci } from './lesson';
 import type { GuideReply, OpportunityGuide } from './opportunityGuide';
+import { guideMove } from './select';
+import { positionGames } from './share';
 
 /** The part of a guide its walk reads: where its set-up is and the moves that get there. */
 type GuideLine = Pick<OpportunityGuide, 'key' | 'line'>;
@@ -26,13 +29,8 @@ type GuideLine = Pick<OpportunityGuide, 'key' | 'line'>;
  * a move the lesson has keeps its own (notes, mistake); a stored mistake the
  * lesson lacks keeps its cost. Worked out once per lesson and set-up.
  */
-export function guideWalk(lesson: Lesson, guide: GuideLine): Lesson {
-  let byKey = walks.get(lesson);
-  if (!byKey) walks.set(lesson, (byKey = new Map()));
-  let walk = byKey.get(guide.key);
-  if (!walk) byKey.set(guide.key, (walk = buildWalk(lesson, guide)));
-  return walk;
-}
+export const guideWalk = (lesson: Lesson, guide: GuideLine): Lesson =>
+  cached(walks, lesson, guide.key, () => buildWalk(lesson, guide));
 const walks = new WeakMap<Lesson, Map<PositionKey, Lesson>>();
 
 function buildWalk(lesson: Lesson, { key, line }: GuideLine): Lesson {
@@ -48,7 +46,7 @@ function buildWalk(lesson: Lesson, { key, line }: GuideLine): Lesson {
     const at = positionKey(pos);
     const entry = entryAt(at);
     if (!entry.moves.some((move) => move.uci === uci)) {
-      const own = lesson.positions[at]?.moves.find((move) => move.uci === uci);
+      const own = guideMove(lesson, at, uci);
       const learner = pos.turn === lesson.side;
       const move: LessonMove = {
         ...stored,
@@ -93,6 +91,9 @@ const NO_MOVES: SetupNode = { moves: [] };
  * 6.Nc3 (7% of all games).
  */
 export function countedBranches(walk: Lesson, guide: OpportunityGuide): readonly GuideReply[] {
-  const counted = new Set(countedMoves(walk.positions[guide.key], false).map(({ uci }) => uci));
+  const entry = walk.positions[guide.key];
+  const counted = new Set(
+    countedReplies(entry.moves, positionGames(entry, 'all')).map(({ uci }) => uci),
+  );
   return guide.replies.filter(({ move }) => counted.has(move.uci));
 }

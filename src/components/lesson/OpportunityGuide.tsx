@@ -35,7 +35,7 @@ import {
   spokenMeters,
 } from './OpportunityMeters';
 import { PointingArea } from './PointingArea';
-import { MARK_SIZE, ProgressMark, SPOKEN_MARKS } from './ProgressMark';
+import { MarkSlot, SPOKEN_MARKS } from './ProgressMark';
 import { usePreviewPress } from './usePreviewPress';
 
 interface Props {
@@ -103,15 +103,19 @@ export function OpportunityGuide({
     previews: (reply) =>
       previewed !== undefined && sameOpportunity(previewed, guideRowPreview(guide, reply)),
   };
-  const markSlot = marks.size > 0;
-  const folding = guideFolding(place, marks, markSlot, onJump, previewing, density);
+  const folding = guideFolding(place, marks, onJump, previewing, density);
   // Escape, and Android's Back, close it as they would a dialog.
   useCloseKeys(onBack);
   const rows = practice ? (
     <>
       <Section label={`${colorName(opponent)}'s replies`} />
       {practice.map((reply) => (
-        <BranchRow key={reply.id} reply={reply} mark={marks.get(reply.id)} markSlot={markSlot} />
+        <BranchRow
+          key={reply.id}
+          reply={reply}
+          progress={marks.get(reply.id)}
+          markSlot={marks.size > 0}
+        />
       ))}
     </>
   ) : (
@@ -186,7 +190,6 @@ export function GuideTitle({
 function guideFolding(
   place: GuidePlace,
   marks: ReadonlyMap<string, Mark>,
-  markSlot: boolean,
   onJump: (path: readonly Uci[]) => void,
   previewing: Previewing,
   density: Density,
@@ -201,7 +204,7 @@ function guideFolding(
       <ReplyRow
         reply={reply}
         progress={marks.get(reply.id)}
-        markSlot={markSlot}
+        markSlot={marks.size > 0}
         here={place.playing.has(reply.id)}
         onJump={onJump}
         previewing={previewing}
@@ -256,31 +259,27 @@ function RouteRow({
  */
 function BranchRow({
   reply: { move, share },
-  mark,
+  progress,
   markSlot,
 }: {
   readonly reply: GuideReply;
-  readonly mark?: Mark;
+  readonly progress?: Mark;
   readonly markSlot: boolean;
 }) {
   return (
     <View
-      style={styles.branch}
+      style={styles.routeRow}
       accessible
-      accessibilityLabel={[
-        movePhrase(move),
-        share !== undefined && `${shareText(share)} of games`,
-        mark && SPOKEN_MARKS[mark],
-      ]
-        .filter(Boolean)
-        .join(', ')}
+      accessibilityLabel={rowLabel([movePhrase(move)], { share, progress })}
     >
       <View style={styles.gutter} />
-      <View style={styles.mark} aria-hidden />
-      <Text role="bodySm" numberOfLines={1} style={styles.moves} aria-hidden>
-        <Notation>{movePhrase(move)}</Notation>
-      </Text>
-      <RowEnd share={share} progress={mark} markSlot={markSlot} />
+      <View style={styles.row}>
+        <View style={styles.mark} />
+        <Text role="bodySm" numberOfLines={1} style={styles.moves} aria-hidden>
+          <Notation>{movePhrase(move)}</Notation>
+        </Text>
+        <RowEnd share={share} progress={progress} markSlot={markSlot} />
+      </View>
     </View>
   );
 }
@@ -331,7 +330,6 @@ function ReplyRow({
         best && 'the best defence',
         answer && `answered ${movePhrase(answer)}`,
         end === 'mate' && 'mate',
-        progress && SPOKEN_MARKS[progress],
       ]}
       onPress={() => onJump(reply.path)}
       previewing={previewing}
@@ -414,14 +412,7 @@ function GuideRow({
     <Pressable
       ref={row}
       accessibilityRole="button"
-      accessibilityLabel={[
-        ...label,
-        share !== undefined && `${shareText(share)} of games`,
-        cost !== undefined && `gives away ${percent(cost)}`,
-        here && 'where the board is',
-      ]
-        .filter(Boolean)
-        .join(', ')}
+      accessibilityLabel={rowLabel(label, { share, cost, progress, here })}
       accessibilityHint="Takes the board to this line"
       onPress={() => {
         keepInView();
@@ -458,6 +449,27 @@ function GuideRow({
   );
 }
 
+/** A row's label: `parts`, then its share of games, the mistake's cost, its progress mark and whether the board is there. */
+function rowLabel(
+  parts: readonly (string | false | undefined)[],
+  {
+    share,
+    cost,
+    progress,
+    here,
+  }: { share?: number; cost?: number; progress?: Mark; here?: boolean },
+) {
+  return [
+    ...parts,
+    share !== undefined && `${shareText(share)} of games`,
+    cost !== undefined && `gives away ${percent(cost)}`,
+    progress && SPOKEN_MARKS[progress],
+    here && 'where the board is',
+  ]
+    .filter(Boolean)
+    .join(', ');
+}
+
 /** A row's right end: the opponent move's share, any chips, then its progress mark's slot. */
 function RowEnd({
   share,
@@ -478,9 +490,7 @@ function RowEnd({
         </Text>
       )}
       {children}
-      {markSlot ? (
-        <View style={styles.progress}>{progress ? <ProgressMark mark={progress} /> : null}</View>
-      ) : null}
+      {markSlot ? <MarkSlot mark={progress} /> : null}
     </View>
   );
 }
@@ -620,14 +630,6 @@ const styles = StyleSheet.create({
     outlineOffset: -2,
   },
   compactRow: { minHeight: 36 },
-  branch: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingVertical: ROW_PAD,
-    paddingRight: 8,
-  },
-  progress: { width: MARK_SIZE, alignItems: 'center' },
   mark: { width: 18, alignItems: 'center' },
   moves: { flex: 1, minWidth: 0, fontFamily: fonts.mono },
   end: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 0 },
