@@ -136,9 +136,9 @@ requests on a phone, roughly 5 minutes.
 
 ### Piece 11: Retire the act chips
 
-Done: #349 (`CueCard` opens `cueGuide`: the guide of the set-up where the cue's mistake is played,
-unless an opened guide's tree holds it). Needs 6. Inside an opened opportunity the tree replaces
-Setup / Your cue / Payoff (`ActsCard`); outside one, a cue card opens the guide.
+Done: #349. Inside an opened opportunity the tree replaces the act chips; outside one, the cue's
+card (`CueCard`) opens `cueGuide`: the guide of the set-up where the cue's mistake is played, unless
+an opened guide's tree holds it.
 
 ## Risks
 
