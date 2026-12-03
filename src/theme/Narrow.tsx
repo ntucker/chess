@@ -12,7 +12,6 @@ import {
   type NativeScrollEvent,
   type NativeSyntheticEvent,
   ScrollView,
-  type ScrollViewInstance,
   type StyleProp,
   type TextStyle,
   View,
@@ -20,7 +19,7 @@ import {
 } from 'react-native';
 import { useSafeAreaFrame, useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { revealOffset } from '@/components/reveal';
+import { type Keeper, keeperOfRows } from '@/theme/reveal';
 
 import { NARROW_PAGE_MIN, SIDE_BY_SIDE_MIN } from '@/theme/sideBySide';
 import {
@@ -202,8 +201,8 @@ export function NarrowScroll({
   const narrow = useIsNarrow();
   const fades = narrow && !(PAGED_PARTS as readonly ScrollingPart[]).includes(name);
   // A row kept in view in a pane inside it stays in view of the panel too
-  // (on the web narrow.css's scroll anchoring keeps the pane in place).
-  const keeper = useKeeper(fades ? NARROW_PX.fade : 0);
+  // (on the web, the browser's scroll anchoring keeps the pane in place: `NO_SCROLL_ANCHOR`).
+  const { keeper, scrollProps } = useKeeper(fades ? NARROW_PX.fade : 0);
   if (NARROW_CSS_LOADS) {
     return <View {...partProps(narrow, name, style)}>{children}</View>;
   }
@@ -214,9 +213,11 @@ export function NarrowScroll({
       scrollEnabled={narrow}
       nestedScrollEnabled
       fadingEdgeLength={fades ? FADING_EDGE : 0}
-      {...keeper.scrollProps}
+      {...scrollProps}
+      // A card appearing in the head above a pane in it pushes the pane down.
+      onContentSizeChange={keeper.reshow}
     >
-      <KeepsInView value={keeper.show}>{children}</KeepsInView>
+      <RowKeeper value={keeper}>{children}</RowKeeper>
     </ScrollView>
   );
 }
@@ -231,7 +232,8 @@ const FADING_EDGE = { start: 0, end: NARROW_PX.fade };
  * beside them, faded at its foot as `NarrowScroll` fades the panel around
  * it: the web masks the edge, Android fades it itself. A scroll that reaches
  * an end stops there rather than scroll the panel on. It holds still as it
- * resizes, and a row in it can ask to stay in view (`useKeepInView`).
+ * resizes, and a row in it can ask to stay in view (`useKeepInView`,
+ * `keeperOfRows`).
  */
 export function FadingScroll({
   style,
@@ -242,7 +244,7 @@ export function FadingScroll({
   readonly contentStyle?: Style;
   readonly children: ReactNode;
 }) {
-  const keeper = useKeeper(NARROW_PX.fade);
+  const { keeper, scrollProps } = useKeeper(NARROW_PX.fade);
   return (
     <ScrollView
       style={[PANE_FADE, style]}
@@ -250,98 +252,46 @@ export function FadingScroll({
       showsVerticalScrollIndicator={false}
       nestedScrollEnabled
       fadingEdgeLength={FADING_EDGE}
-      {...keeper.scrollProps}
+      {...scrollProps}
     >
-      <KeepsInView value={keeper.show}>{children}</KeepsInView>
+      <RowKeeper value={keeper}>{children}</RowKeeper>
     </ScrollView>
   );
 }
 
 type Row = ComponentRef<typeof View>;
 
-/** Shows a row whole in the scroll views around it, and keeps it shown as they resize. */
-type Show = (row: Row) => void;
-
-const KeepsInView = createContext<Show | undefined>(undefined);
+/** The keeper of the scroll view around a row (`useKeepInView`). */
+const RowKeeper = createContext<Keeper | undefined>(undefined);
 
 /**
  * A press's way to keep `row` in view of the scroll views around it, such as
  * a guide row that moves the board, which brings a card above a phone's page:
  * each scrolls as little as shows it whole, clear of a faded foot, now and
- * whenever it resizes, until it is scrolled otherwise or another row is kept.
+ * whenever it resizes, until the learner scrolls or another row is kept.
  */
 export function useKeepInView(row: RefObject<Row | null>) {
-  const show = use(KeepsInView);
+  const keeper = use(RowKeeper);
   return () => {
-    if (row.current) show?.(row.current);
+    if (row.current) keeper?.show(row.current);
   };
 }
 
 /**
- * The keeping of a scroll view whose foot fades by `fade`: its props, and
- * `show` for the rows in it, which also asks the scroll view around it to
- * show the row.
+ * The keeper of a scroll view whose foot fades by `fade`, within the one
+ * around it, and the props that wire it to its scroll view.
  */
 function useKeeper(fade: number) {
-  const around = use(KeepsInView);
-  return useMemo(() => keeperOfRows(fade, around), [fade, around]);
-}
-
-function keeperOfRows(fade: number, around: Show | undefined) {
-  let view: ScrollViewInstance | null = null;
-  let top = 0;
-  /** The pane's height as last laid out. */
-  let height: number | undefined;
-  let kept: Row | undefined;
-  const scrollTo = (y: number) => {
-    view?.scrollTo({ y, animated: false });
-    // Its event, and anything reckoned before it, start from here.
-    top = y;
-  };
-  const reveal = (row: Row) => {
-    if (!view) return;
-    const pane = view.getBoundingClientRect();
-    const box = row.getBoundingClientRect();
-    // Zero while hidden, as in a closed branch.
-    if (box.height === 0) return;
-    const y = revealOffset(
-      { y: top + box.top - pane.top, height: box.height },
-      { top, height: pane.height - fade },
-    );
-    if (y !== undefined) scrollTo(y);
-  };
-  const show: Show = (row) => {
-    kept = row;
-    reveal(row);
-    around?.(row);
-  };
+  const around = use(RowKeeper);
+  const keeper = useMemo(() => keeperOfRows(fade, around), [fade, around]);
   return {
-    show,
+    keeper,
     scrollProps: {
-      ref: (instance: ScrollViewInstance | null) => {
-        view = instance;
-      },
+      ref: keeper.attach,
       scrollEventThrottle: 16,
-      onScroll: (event: NativeSyntheticEvent<NativeScrollEvent>) => {
-        const { y } = event.nativeEvent.contentOffset;
-        // Scrolled by the learner: the kept row goes where they take it.
-        if (Math.abs(y - top) > 1) kept = undefined;
-        top = y;
-      },
-      // A pane fills the page down to its foot, so it resizes at its top, as
-      // when a card appears above it: once scrolled, what it shows stays where
-      // it was on screen rather than sliding with that edge, and then the kept
-      // row shows whole.
-      onLayout: (event: LayoutChangeEvent) => {
-        const now = event.nativeEvent.layout.height;
-        if (height !== undefined && top > 0) scrollTo(Math.max(0, top + height - now));
-        height = now;
-        if (kept) show(kept);
-      },
-      // Natively, as a card appearing above a pane in it pushes the pane down.
-      onContentSizeChange: () => {
-        if (kept) show(kept);
-      },
+      onScroll: (event: NativeSyntheticEvent<NativeScrollEvent>) =>
+        keeper.scrolled(event.nativeEvent.contentOffset.y),
+      onLayout: (event: LayoutChangeEvent) => keeper.resized(event.nativeEvent.layout.height),
     },
   };
 }
@@ -355,6 +305,12 @@ function keeperOfRows(fade: number, around: Show | undefined) {
 export const VERTICAL_PAN = (
   NARROW_CSS_LOADS ? { touchAction: 'pan-y pinch-zoom' } : {}
 ) as ViewStyle;
+
+/**
+ * Leaves a part out of the web's scroll anchoring, so a scroll view around it
+ * anchors on what follows it: a phone's pages, not the head above them.
+ */
+export const NO_SCROLL_ANCHOR = (NARROW_CSS_LOADS ? { overflowAnchor: 'none' } : {}) as ViewStyle;
 
 const PANE_FADE = (
   NARROW_CSS_LOADS

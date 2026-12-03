@@ -1,11 +1,10 @@
 import { createPager, Stack, useTheme } from '@reactive/silk-native';
 import type { ComponentProps, ReactNode } from 'react';
-import { StyleSheet, View, type ViewStyle } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { useSections } from '@/components/Eyebrow';
 import { ScoresheetPage } from '@/components/ScoresheetPage';
-import { useNarrowPart } from '@/theme/Narrow';
-import { NARROW_CSS_LOADS } from '@/theme/narrow';
+import { NO_SCROLL_ANCHOR, useNarrowPart } from '@/theme/Narrow';
 
 /** A phone's pages under the board: the screen's own (`home`, and any page before it), and the scoresheet. */
 export type PhonePage<H extends string> = H | 'scoresheet';
@@ -52,7 +51,11 @@ export function PhonePages<H extends string>({
   const Pager = createPager<PhonePage<H>>();
   return (
     <Stack {...part('pages-panel', sections)}>
-      <View style={[sections, HEAD]}>{head}</View>
+      {/*
+       * Spaced inside as the panel spaces its parts. Where the panel scrolls (its
+       * pages at their floor), a card appearing here leaves what the pages show where it was.
+       */}
+      <View style={[sections, NO_SCROLL_ANCHOR]}>{head}</View>
       <Pager.Root
         value={page}
         onValueChange={onPage}
@@ -86,13 +89,6 @@ export function PhonePages<H extends string>({
  * (`styles.dots`) a step tall, and a second step clears them.
  */
 const DOTS_STEPS = 2;
-
-/**
- * Where the panel scrolls (its pages at their floor), a card appearing in the
- * head leaves what the pages show where it was on screen: the web anchors the
- * panel's scroll on the pages, never on the head.
- */
-const HEAD = (NARROW_CSS_LOADS ? { overflowAnchor: 'none' } : {}) as ViewStyle;
 
 /** The pages' least height: a few lines. Below it the panel scrolls instead. */
 const PAGES_FLOOR = 140;
