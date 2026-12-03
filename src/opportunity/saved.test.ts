@@ -132,7 +132,7 @@ describe('parseSavedSetups', () => {
       // Lichess's share isn't Maia's: its mistake joins without it.
       { uci: 'e5g4', cost: 0.3, answer: 'f6g4' },
     ]);
-    // An estimate's Trapped, its mistakes' shares: Maia's two.
+    // Trapped adds Maia's shares alone: 0.05 from the first save, 0.1 from e5c4.
     expect(joined.trapped).toBeCloseTo(0.15);
   });
 

@@ -225,9 +225,9 @@ function onePerSetup(setups: readonly SavedSetup[]): SavedSetup[] {
     const sameSource = sourceId(first.source) === sourceId(setup.source);
     const more = setup.lines.filter(({ uci }) => !first.lines.some((line) => line.uci === uci));
     if (!more.length) continue;
-    const added = sameSource ? more.reduce((total, { share = 0 }) => total + share, 0) : 0;
-    const joined = sameSource ? more : more.map(({ share: _, ...line }) => line);
-    kept.set(key, { ...first, trapped: first.trapped + added, lines: [...first.lines, ...joined] });
+    const joined: GuideLine[] = sameSource ? more : more.map(({ share: _, ...line }) => line);
+    const trapped = joined.reduce((total, { share = 0 }) => total + share, first.trapped);
+    kept.set(key, { ...first, trapped: thousandths(trapped), lines: [...first.lines, ...joined] });
   }
   return [...kept.values()];
 }
