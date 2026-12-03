@@ -63,9 +63,11 @@ describe('opportunityGuide', () => {
     expect(bxg4.answer?.san).toBe('hxg4');
     expect(own.cause?.reply).toMatchObject({ move: { san: 'Bxg4' }, answer: { san: 'hxg4' } });
     // The same replies below, each a row of the set-up's own guide, its path from 5…Bc5.
-    const strip = ({ id: _, path: __, best: ___, replies }: GuideReply): unknown[] =>
-      replies.map(strip);
-    expect(row.replies.map(strip)).toEqual(own.replies.map(strip));
+    const read = ({ id: _, path: __, best: ___, replies, ...rest }: GuideReply): unknown => ({
+      ...rest,
+      replies: replies.map(read),
+    });
+    expect(row.replies.map(read)).toEqual(own.replies.map(read));
     expect(bxg4.path).toEqual(uciLine(...qd6, 'Bxg4', 'hxg4').slice(BC5.length));
   });
 

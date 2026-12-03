@@ -166,7 +166,10 @@ function buildTree(lesson: Lesson, key: PositionKey): Tree | undefined {
   };
 }
 
-/** Where a walk of the stored lines is: its lesson, and the set-ups whose own lines its line reads, the guide's first. */
+/**
+ * Where a walk of the stored lines is: its lesson, and the set-ups whose own
+ * lines it reads on its way down, starting with the guide's set-up.
+ */
 interface Reading {
   readonly lesson: Lesson;
   readonly setups: ReadonlySet<PositionKey>;
@@ -225,7 +228,7 @@ function answered(
   const { san } = playMove(pos, move.uci)!;
   const through = [...path, move.uci];
   const next = positionKey(pos);
-  const [theirs, inside] = repliesAt(reading, next, move.then);
+  const { theirs, below } = repliesAt(reading, next, move.then);
   return {
     reply: {
       ...reply,
@@ -235,26 +238,25 @@ function answered(
       end: ours?.end ?? boardEnd(pos),
       setsUp: theirs?.moves.some(({ cost }) => cost !== undefined) ?? false,
     },
-    replies: theirs && branchesAt(inside, theirs, pos, ply + 1, through),
+    replies: theirs && branchesAt(below, theirs, pos, ply + 1, through),
   };
 }
 
 /**
- * The opponent's replies stored at `key`, after the learner's answer, and the
- * reading below them: the lines of the set-up at `key` where the lesson stores
- * them and this line doesn't read them yet, since they are walked from there
- * and reach deeper than another set-up's lines through it, so the guide and
- * that set-up's own list row agree; else `stored`, the node this line was at.
- * A line that comes back to a set-up it reads keeps to its node, so the walk ends.
+ * The opponent's replies at `key`, after the learner's answer, and the reading
+ * below them. Where `key` is a set-up that stores lines and the walk doesn't
+ * read them yet, its own lines, walked from there and so deeper than another
+ * set-up's: the guide then agrees with that set-up's list row. Else `stored`,
+ * the node the walk was at, so a line back to a set-up it reads ends.
  */
 function repliesAt(
   reading: Reading,
   key: PositionKey,
   stored: SetupNode | undefined,
-): readonly [SetupNode | undefined, Reading] {
+): { readonly theirs?: SetupNode; readonly below: Reading } {
   const own = !reading.setups.has(key) && reading.lesson.positions[key]?.setup?.lines;
-  if (!own) return [stored, reading];
-  return [own, { ...reading, setups: new Set([...reading.setups, key]) }];
+  if (!own) return { theirs: stored, below: reading };
+  return { theirs: own, below: { ...reading, setups: new Set([...reading.setups, key]) } };
 }
 
 /** How the game stands at `pos`, where it is over (`gameResult`, which sees the fifty-move rule). */

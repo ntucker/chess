@@ -5,7 +5,7 @@ import { SilkProvider } from '@reactive/silk-native';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 
-import { lastStep } from '@/game/replay';
+import { lastStep, numberedMove } from '@/game/replay';
 import type { Lesson, Uci } from '@/lesson/lesson';
 import { lineKeys } from '@/lesson/select';
 import type { SetupPreview } from '@/lesson/view';
@@ -599,11 +599,15 @@ describe('a set-up with stored lines (plan, piece 6)', () => {
   });
 
   it("sets in, under its row, the listed set-ups its guide reaches through those set-ups' own lines", () => {
-    const listed = new Set(lessonOpportunities(GUIDED, BAND, []).setups.map(({ key }) => key));
+    const listed = new Map(
+      lessonOpportunities(GUIDED, BAND, []).setups.map((row) => [row.key, row]),
+    );
     // 9.Bxg4 hxg4, which 5...Bc5's guide reaches only through 8.h3 Qd6's own lines.
-    const hxg4 = uciLine(...BC5, 'Be2', 'Ng4', 'O-O', 'h5', 'h3', 'Qd6', 'Bxg4', 'hxg4');
-    expect(listed.has(positionAfter(hxg4))).toBe(true);
-    expect(guide.nested.map(({ next }) => next)).toContain(positionAfter(hxg4));
+    const hxg4 = positionAfter(
+      uciLine(...BC5, 'Be2', 'Ng4', 'O-O', 'h5', 'h3', 'Qd6', 'Bxg4', 'hxg4'),
+    );
+    const reached = guide.nested.map(({ next }) => next).filter((next) => listed.has(next));
+    expect(reached).toContain(hxg4);
     const labels = render({ lesson: GUIDED }, (host) =>
       [...host.querySelectorAll<HTMLElement>('[role="button"]')].map(
         (each) => each.getAttribute('aria-label') ?? '',
@@ -611,6 +615,13 @@ describe('a set-up with stored lines (plan, piece 6)', () => {
     );
     const at = labels.findIndex((label) => label.startsWith('5...Bc5, likeliest mistake 6.Bg5'));
     const further = labels.findIndex((label) => label.endsWith('further down'));
-    expect(labels.slice(at + 1, further)).toContainEqual(expect.stringMatching(/^9\.\.\.hxg4, /));
+    const setIn = labels.slice(at + 1, further);
+    // 5...Bc5 is the first row, so every listed set-up its guide reaches is set in under it.
+    expect(setIn).toHaveLength(reached.length);
+    for (const each of reached) {
+      const { san, line } = listed.get(each)!;
+      const label = `${numberedMove(san, line.length)}, `;
+      expect(setIn.filter((each) => each.startsWith(label))).toHaveLength(1);
+    }
   });
 });
