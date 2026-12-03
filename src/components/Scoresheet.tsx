@@ -20,7 +20,7 @@ import { Eyebrow } from './Eyebrow';
 import { Notation } from './Notation';
 import { NotationSwitch } from './NotationSwitch';
 import { QualityBadge } from './QualityBadge';
-import { type Frame, revealOffset, type Viewport } from './scoresheetReveal';
+import { type Frame, revealOffset, type Viewport } from './reveal';
 
 interface Props {
   /** Every position of the game; `plies[n]` follows the nth move. */

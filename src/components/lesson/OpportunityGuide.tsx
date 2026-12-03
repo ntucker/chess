@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Badge, Pressable, Surface, Text, useTheme } from '@reactive/silk-native';
-import type { ComponentProps } from 'react';
+import { type ComponentProps, type ComponentRef, useRef } from 'react';
 import { Text as RNText, StyleSheet, View } from 'react-native';
 
 import { percent } from '@/analysis/quality';
@@ -13,7 +13,7 @@ import { useCloseKeys } from '@/components/useCloseKeys';
 import { type Color, colorName, shownMove } from '@/game/replay';
 import type { PositionKey, Uci } from '@/lesson/lesson';
 import type { GuideMove, GuideReply, OpportunityGuide as Guide } from '@/lesson/opportunityGuide';
-import { type Density, FadingScroll } from '@/theme/Narrow';
+import { type Density, FadingScroll, useKeepInView } from '@/theme/Narrow';
 import { fonts, lineHeightOf } from '@/theme/theme';
 
 import {
@@ -47,7 +47,7 @@ interface Props {
  * its share in the band and none of the learner's. A mistake is red with a
  * "?", its cost beside it (or # where it is mated), the learner's answer
  * green; a shield marks the best defence. Each branch folds (›). Pressing a
- * row takes the game to it, as the scoresheet does.
+ * row takes the game to it, as the scoresheet does, and keeps the row in view.
  */
 export function OpportunityGuide({
   guide,
@@ -241,6 +241,9 @@ function GuideRow({
 }) {
   const { color } = useTheme().theme.semantic;
   const { accent, danger, neutral } = color.tones;
+  // A pressed row stays in view as the page shrinks around it, when the board's jump brings a card.
+  const row = useRef<ComponentRef<typeof View>>(null);
+  const keepInView = useKeepInView(row);
   const markColor = {
     secondary: color.textSecondary,
     accent: accent.text,
@@ -248,6 +251,7 @@ function GuideRow({
   };
   return (
     <Pressable
+      ref={row}
       accessibilityRole="button"
       accessibilityLabel={[
         ...label,
@@ -258,7 +262,10 @@ function GuideRow({
         .filter(Boolean)
         .join(', ')}
       accessibilityHint="Takes the board to this line"
-      onPress={onPress}
+      onPress={() => {
+        keepInView();
+        onPress();
+      }}
       style={({ hovered, pressed }) => [
         styles.row,
         compact && styles.compactRow,

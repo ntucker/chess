@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { revealOffset } from './scoresheetReveal';
+import { revealOffset } from './reveal';
 
 describe('revealOffset', () => {
   const viewport = { top: 100, height: 60 };

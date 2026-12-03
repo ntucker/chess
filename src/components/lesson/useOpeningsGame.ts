@@ -268,6 +268,8 @@ export function useOpeningsGame(at: Address, entry: string | undefined) {
     pending,
     /** The move that picked the lesson loading, played on the position the page shows. */
     pendingMove,
+    /** The address is on its way to follow the game: a navigation now is the page's own. */
+    following: synced.sent.length > 0,
   };
 }
 
