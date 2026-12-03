@@ -112,7 +112,7 @@ export function explainedNote(answer: Answer, move: Played, model: AiModel): Exp
   if (VERDICT.test(text)) return refuse('it says who is better');
   const { gain, lead } = material(move);
   // The reply's SAN stays out of why: the refusal is part of a retry's stored
-  // key, and Stockfish's reply can differ between machines.
+  // key, and the best reply can differ between machines.
   if (claimsWin(text, after.turn) && gain <= 0)
     return refuse(
       'it says you win material, but after the opponent’s best reply you are no more ahead than before',
@@ -136,8 +136,8 @@ export function explainedNote(answer: Answer, move: Played, model: AiModel): Exp
 }
 
 /**
- * The learner's material once the opponent has made Stockfish's reply to
- * `move`: its `lead` in points, and its `gain` over the position before the
+ * The learner's material once the opponent has made its best reply to
+ * `move` (Stockfish's for a book move, the guide's best defence for a set-up): its `lead` in points, and its `gain` over the position before the
  * move (a recapture after a trade gains nothing back).
  */
 function material({ fenBefore, fenAfter, engine }: Played) {
