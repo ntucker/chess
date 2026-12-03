@@ -36,14 +36,14 @@ export interface Scroller extends Measured {
  * One press's keeping, shared by the scroll views around its row: a
  * learner's scroll in any of them, or the row's own going, ends it in all.
  */
-interface Press {
+interface Keeping {
   live: boolean;
 }
 
 /** A row kept in view of a scroll view, as it shows there. */
 export interface Kept {
   readonly row: Measured;
-  readonly press: Press;
+  readonly keeping: Keeping;
 }
 
 /** Keeps a row in view of one scroll view and those around it (`keeperOfRows`). */
@@ -97,6 +97,7 @@ export function keeperOfRows(fade: number, around?: Keeper): Keeper {
     const box = row.getBoundingClientRect();
     // Zero while hidden, as in a closed branch.
     if (box.height === 0) return;
+    // The row's box shows the scroll applied; the viewport is where the one asked for takes it.
     const y = revealOffset(
       { y: view.scrollTop + box.top - pane.top, height: box.height },
       { top, height: pane.height - fade },
@@ -106,20 +107,20 @@ export function keeperOfRows(fade: number, around?: Keeper): Keeper {
   const hold = (next: Kept) => {
     kept = next;
     reveal(next);
-    around?.hold({ press: next.press, row: settled(next.row) });
+    around?.hold({ keeping: next.keeping, row: settled(next.row) });
   };
   const reshow = () => {
-    if (kept?.press.live) hold(kept);
+    if (kept?.keeping.live) hold(kept);
   };
   const letGo = () => {
-    if (kept) kept.press.live = false;
+    if (kept) kept.keeping.live = false;
     kept = undefined;
   };
   return {
     show: (row) => {
       // A row kept before lets go in the views that held it.
       letGo();
-      hold({ row, press: { live: true } });
+      hold({ row, keeping: { live: true } });
     },
     hold,
     reshow,

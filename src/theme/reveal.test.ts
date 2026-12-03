@@ -186,7 +186,7 @@ describe('keeperOfRows', () => {
     expect(beside.view.scrollTop).toBe(0);
   });
 
-  it('as a card above goes, scrolls back no further than the start', () => {
+  it('stops at the start when a card above goes and the view grows', () => {
     const { view } = pane(500, 200);
     const keeper = keeperOfRows(FADE);
     keeper.attach(view);
@@ -199,7 +199,7 @@ describe('keeperOfRows', () => {
     expect(view.scrollTop).toBe(0);
   });
 
-  it('lets the row go with its scroll view', () => {
+  it('lets the row go once its scroll view goes, so a later resize leaves the scroll', () => {
     const { view, row } = pane(500, 200);
     const keeper = keeperOfRows(FADE);
     keeper.attach(view);
