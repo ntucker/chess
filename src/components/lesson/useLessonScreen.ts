@@ -455,7 +455,6 @@ export function useLessonScreen({
       placeLink: listLink,
       // Back to the start position, from the side the learner plays, in the same mode;
       // in Practice inside a guide, to its opening picked, so a clean run starts there.
-      // A wrapper: the header passes its press event, which isn't moves.
       onRestart: () => newGame(runsGuide),
     },
     board: {

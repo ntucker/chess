@@ -87,7 +87,8 @@ export function Header({
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Start over"
-            onPress={onRestart}
+            // Not the press event: `onRestart` takes nothing.
+            onPress={() => onRestart()}
             style={({ pressed, hovered }) => [
               styles.logoButton,
               (pressed || hovered) && styles.dimmed,
