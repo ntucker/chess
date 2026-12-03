@@ -385,6 +385,9 @@ export function guideRowPreview(guide: OpportunityGuide, row?: GuideReply): Guid
     reply: line[answer - 1],
     mistake: row?.cost !== undefined,
     answer: line[answer],
+    // A reply to the set-up itself is drawn on a board that holds the idea's pieces.
+    ...(row?.move.ply === guide.line.length + 1 &&
+      guide.idea?.ideas && { ideas: guide.idea.ideas }),
   };
 }
 

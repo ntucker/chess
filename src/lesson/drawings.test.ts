@@ -18,7 +18,7 @@ import {
   uciLine,
 } from './lesson.fixture';
 import { engineCandidates, mainCandidate } from './select';
-import { preview, previewedCandidate } from './view';
+import { type OpportunityPreview, preview, previewedCandidate } from './view';
 
 const SWITCHES: LessonSwitches = {
   auto: true,
@@ -368,6 +368,47 @@ describe('lessonDrawings', () => {
       { kind: 'arrow', from: 'f3', to: 'e5', tone: 'other', step: 2 },
       { kind: 'arrow', from: 'd8', to: 'e7', tone: 'main', step: 3 },
     ]);
+  });
+
+  it("labels the pieces of a previewed set-up's idea: what each aims at, its target, and the bait (plan, piece 8)", () => {
+    const STAFFORD = ['e4', 'e5', 'Nf3', 'Nf6', 'Nxe5', 'Nc6', 'Nxc6', 'dxc6', 'd3'];
+    // The shipped Stafford's 5.d3 Bc5: the f6 knight on e4, the c5 bishop on f2.
+    const ideas = [
+      { type: 'purpose', from: 'f6', relation: 'attacks', targets: ['e4'] },
+      { type: 'purpose', from: 'c5', relation: 'attacks', targets: ['f2'] },
+    ] as const;
+    const { view, shown } = explore(ADVANCE);
+    const labels = (preview: OpportunityPreview) =>
+      lessonDrawings({ ...shown, preview }, view.key, 'black').filter(
+        ({ kind }) => kind === 'label',
+      );
+    // A reply to the set-up in its guide, 6.Bg5?, drawn before 5...Bc5.
+    const bg5 = {
+      kind: 'guideRow',
+      at: keyAfter(...STAFFORD),
+      led: 'f8c5',
+      reply: 'c1g5',
+      mistake: true,
+      answer: 'f6e4',
+      ideas,
+    } as const;
+    expect(labels(bg5)).toEqual([
+      { kind: 'label', square: 'f6', text: 'aims at e4', tone: 'main' },
+      { kind: 'label', square: 'e4', text: 'target', tone: 'target' },
+      { kind: 'label', square: 'c5', text: 'aims at f2', tone: 'main' },
+      { kind: 'label', square: 'f2', text: 'target', tone: 'target' },
+    ]);
+    // A mistake that takes the learner's piece takes the bait, labelled first.
+    const takes = {
+      kind: 'setup',
+      at: keyAfter('e4', 'e5', 'Nf3', 'Nf6'),
+      mistake: 'f3e5',
+      mates: false,
+      ideas,
+    } as const;
+    expect(labels(takes)[0]).toEqual({ kind: 'label', square: 'e5', text: 'bait', tone: 'danger' });
+    // Without an idea, nothing is labelled.
+    expect(labels({ ...bg5, ideas: undefined })).toEqual([]);
   });
 
   it("draws the reply that punishes the learner's mistake in the danger tone, in the best move's place", () => {

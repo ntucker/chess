@@ -516,6 +516,7 @@ function measuredRow(
       ...(cause
         ? { mistake: cause.reply.move.uci, reply: cause.reply.answer?.uci, mates: cause.mates }
         : { mistake: likeliest.move.uci, reply: likeliest.reply, mates: likeliest.mates }),
+      ...(guide?.idea?.ideas && { ideas: guide.idea.ideas }),
     },
     san,
     name: guide?.name ?? cues.find(({ move }) => move.mistake?.name)?.move.mistake?.name,

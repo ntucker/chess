@@ -18,7 +18,7 @@ import { type Cue, lineCue } from '@/opportunity/cue';
 import type { Opponent } from '@/opponent/opponent';
 
 import { type LinePlace, linePlace } from './cleanRun';
-import type { Lesson, LessonMove, PositionKey, Uci } from './lesson';
+import type { Idea, Lesson, LessonMove, PositionKey, Uci } from './lesson';
 import { type BoardNote, boardNote, followedMoves, type Trap } from './mistakes';
 import {
   type Candidate,
@@ -162,6 +162,8 @@ export interface SetupPreview {
   readonly reply?: Uci;
   /** The punishment ends in mate. */
   readonly mates: boolean;
+  /** The set-up's idea drawings (`SetupMeasure.idea`), whose pieces the preview labels. */
+  readonly ideas?: readonly Idea[];
 }
 
 /**
@@ -187,6 +189,11 @@ export interface GuideRowPreview {
   readonly mistake: boolean;
   /** The learner's move after the reply, where the line goes on. */
   readonly answer?: Uci;
+  /**
+   * The set-up's idea drawings, whose pieces the preview labels: only on a
+   * reply to the set-up itself, whose board holds the pieces they name.
+   */
+  readonly ideas?: readonly Idea[];
 }
 
 /** What an opportunity's row previews: a list row its set-up, a guide row its last moves. */

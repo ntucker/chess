@@ -177,6 +177,8 @@ describe('guideRowPreview', () => {
       reply: uciLine(...BC5, 'Bg5').at(-1),
       mistake: true,
       answer: uciLine(...BC5, 'Bg5', 'Nxe4').at(-1),
+      // The set-up's idea, whose pieces the preview labels (plan, piece 8).
+      ideas: guide.idea!.ideas,
     });
   });
 
@@ -189,6 +191,8 @@ describe('guideRowPreview', () => {
       reply: line.at(-1),
       mistake: true,
     });
+    // Its board no longer holds the set-up's pieces where the idea names them.
+    expect(guideRowPreview(guide, deeper).ideas).toBeUndefined();
     const be2 = uciLine(...BC5, 'Be2').at(-1)!;
     const stopping = storingLines(SHIPPED, BC5, { moves: [{ uci: be2 }] });
     const short = guideOf(stopping, BC5, BAND_1400);
