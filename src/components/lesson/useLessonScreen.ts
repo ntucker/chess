@@ -4,7 +4,7 @@ import { type ComponentProps, use, useMemo, useState } from 'react';
 
 import type { HeadlineProps } from '@/components/GameStatus';
 import type { Header } from '@/components/Header';
-import { useSettledPush } from '@/components/navigation';
+import { pushUnlessNavigating } from '@/components/navigation';
 import type { ScoresheetReview } from '@/components/ReviewLinks';
 import type { ShareLink } from '@/components/ShareLink';
 import type { Scoresheet } from '@/components/Scoresheet';
@@ -191,8 +191,6 @@ export function useLessonScreen({
   opportunity: opened,
 }: LessonScreenInput): LessonScreenModel {
   const ctrl = useController();
-  // An opportunity opens once for a double tap: its button stays up until it shows.
-  const push = useSettledPush();
   const closeOpportunity = useCloseOpportunity();
   const index = use(LessonIndexContext);
   // Until the device answers, none: the lesson plays its own marks alone.
@@ -260,7 +258,7 @@ export function useLessonScreen({
   const cueStatus = acts && cueFacts && { replied: acts.replied, payoff: acts.payoff, ...cueFacts };
   // A guide opens with the whole game where it is.
   const openGuide = (key: PositionKey) => {
-    if (id) push(opportunityHref(id, game.moves, key, game.ply, played));
+    if (id) pushUnlessNavigating(opportunityHref(id, game.moves, key, game.ply, played));
   };
   // The guide the cue's card opens, where the list shows.
   const guideOfCue =
@@ -499,7 +497,7 @@ export function useLessonScreen({
             // A history entry of its own, so Back returns to the game as left
             // (`useOpeningsGame`). A row's line replaces the game, an imported
             // one's players with it; a guide opens with the whole game where it is.
-            onOpen: (line, key) => push(opportunityHref(id, line, key)),
+            onOpen: (line, key) => pushUnlessNavigating(opportunityHref(id, line, key)),
             onGuide: openGuide,
             opened: guide && {
               guide,
