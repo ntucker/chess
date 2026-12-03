@@ -201,8 +201,8 @@ Shape table), while the marks on the opponent's mistakes stay as the cues. Act I
 entering move, and a set-up can hold several cues, each its own "Your cue." In Practice the opponent
 steers to the position before our entering move, then plays every reply 10% or more of games
 (`countedReplies`, over every band), and the learner must pass each. Saved finds move to a new
-format version (saved set-ups, `opportunity-guide.md` piece 10); a version-1 save is measured again
-when opened, not dropped. The study traps measured in D3's first part get their set-ups measured
+format version (saved set-ups, `opportunity-guide.md` piece 10); a readable version-1 save is
+measured again when opened, not dropped. The study traps measured in D3's first part get their set-ups measured
 this way.
 
 ## Rules
@@ -629,4 +629,5 @@ lesson as given, so their order doesn't change what is booked. Reach, share and 
 the find, since the answers behind them don't outlive the session; the score is their product.
 The index's line ends stay the shipped lesson's, so the marks of the rows before a lesson is picked
 (`openingMarks`) can disagree with the lesson's own. Replaced by saved set-ups
-(`docs/plans/opportunity-guide.md`, piece 10), which store no Act III and name share Trapped.
+(`docs/plans/opportunity-guide.md`, piece 10), which store the measured lines (`GuideLines`) in
+place of one Act III, and Trapped in place of share.
