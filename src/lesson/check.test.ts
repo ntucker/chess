@@ -785,6 +785,11 @@ describe('checkLesson', () => {
         `${at}.moves[1].then.moves[0].then.bestPlay`,
         `${at}.moves[2].uci`,
       ]);
+      // Without its best-play score, a reader can't tell the best defence.
+      const unscored = { ...good, moves: [g5, { ...d5, then: { moves: [] } }] };
+      expect(withLines(unscored)).toEqual([
+        { path: at, message: "needs the best-play score after the set-up's best defence" },
+      ]);
     });
 
     it("takes a study's trap at any cost Stockfish measures, but no find under a mistake", () => {

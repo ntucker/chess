@@ -420,7 +420,7 @@ function checkScores(
  * the guide has `marked` moves and White's best-play score is `bestPlay`:
  * legal moves, counts on the erring side's turns only, one move and any end
  * on the punishing side's, mistakes' costs in range and matching the set-up's
- * own marks, and the set-up's best-play score once, after one of its replies.
+ * own marks, and the set-up's best-play score exactly once, after one of its replies.
  */
 function checkLines(
   lesson: Lesson,
@@ -453,7 +453,13 @@ function checkLines(
     });
   };
   visit(lines, pos, at, 0);
-  if (scored > 1) report(at, 'holds more than one best-play score');
+  if (scored !== 1)
+    report(
+      at,
+      scored
+        ? 'holds more than one best-play score'
+        : "needs the best-play score after the set-up's best defence",
+    );
 }
 
 /** Checks one position of a set-up's lines at `pos`, apart from its moves: what each side's turn may hold. */
