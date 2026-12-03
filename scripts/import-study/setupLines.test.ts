@@ -5,7 +5,7 @@ import { at as reached } from '@/opportunity/opportunity.fixture';
 import { OPENING } from '@/opportunity/setups.fixture';
 import { repliesFrom } from '@/opportunity/walk';
 
-import { choiceOrder, erringNodes, mergeLines, withGames } from './setupLines';
+import { choiceOrder, mergeLines, withGames } from './setupLines';
 
 const RATINGS = [1000, 1200, 1400, 1600, 1800];
 const ORDER = choiceOrder(RATINGS);
@@ -100,31 +100,65 @@ describe('mergeLines', () => {
 });
 
 describe('withGames', () => {
-  // After 5.d3 Bc5: White's 6.Be2 and 6.Bg5, and Black's 6...Nxe4 after 6.Bg5.
+  // After 5.d3 Bc5: White's 6.Be2 and 6.Bg5, then 6...Nxe4 and White's 7.Bxd8.
   const setup = { ...reached(`${OPENING} d3 Bc5`), reach: 1 };
   const uciOf = (sans: string) => reached(`${OPENING} d3 Bc5 ${sans}`).line.at(-1)!;
+  const afterNxe4 = reached(`${OPENING} d3 Bc5 Bg5 Nxe4`).key;
   const lines = {
     moves: [
-      { uci: uciOf('Bg5'), then: { moves: [{ uci: uciOf('Bg5 Nxe4') }] } },
+      {
+        uci: uciOf('Bg5'),
+        then: {
+          moves: [{ uci: uciOf('Bg5 Nxe4'), then: { moves: [{ uci: uciOf('Bg5 Nxe4 Bxd8') }] } }],
+        },
+      },
       { uci: uciOf('Be2') },
     ],
   };
+  // The first band plays 6.Bg5 30 times in 100, the second never.
+  const answers = (key: string, band: number) =>
+    key === setup.key
+      ? repliesFrom(
+          key,
+          band ? { [uciOf('Be2')]: 50 } : { [uciOf('Be2')]: 70, [uciOf('Bg5')]: 30 },
+          0,
+          100,
+        )
+      : repliesFrom(key, { [uciOf('Bg5 Nxe4 Bxd8')]: 12 }, 0, 30);
 
-  it("lists the erring side's positions only", () => {
-    expect(erringNodes(lines, setup).map(({ key }) => key)).toEqual([setup.key]);
-  });
-
-  it("counts each band's games there, the most played over every band first", () => {
-    const counts = [
-      { [uciOf('Be2')]: 70, [uciOf('Bg5')]: 30 },
-      { [uciOf('Be2')]: 20, [uciOf('Bg5')]: 60 },
-    ];
-    const replies = counts.map((games) => repliesFrom(setup.key, games, 0, 100));
-    expect(withGames(lines, setup, () => replies)).toEqual({
+  it("counts each band's games, the most played over every band first, asking only where a game of the band reaches", () => {
+    const asked: string[] = [];
+    const known = new Set<string>();
+    const replies = (node: { key: string }, band: number) => {
+      if (known.has(`${band} ${node.key}`)) return answers(node.key, band);
+      asked.push(`${band} ${node.key}`);
+      return undefined;
+    };
+    // Each call answers the asks before it, a level of the tree at a time.
+    expect(withGames(lines, setup, 2, replies)).toBeUndefined();
+    expect(asked).toEqual([`0 ${setup.key}`, `1 ${setup.key}`]);
+    asked.forEach((id) => known.add(id));
+    asked.length = 0;
+    expect(withGames(lines, setup, 2, replies)).toBeUndefined();
+    // No game of the second band plays 6.Bg5, so it isn't asked after it.
+    expect(asked).toEqual([`0 ${afterNxe4}`]);
+    known.add(asked[0]);
+    expect(withGames(lines, setup, 2, replies)).toEqual({
       games: [100, 100],
       moves: [
-        { uci: uciOf('Bg5'), games: [30, 60], then: { moves: [{ uci: uciOf('Bg5 Nxe4') }] } },
-        { uci: uciOf('Be2'), games: [70, 20] },
+        { uci: uciOf('Be2'), games: [70, 50] },
+        {
+          uci: uciOf('Bg5'),
+          games: [30, 0],
+          then: {
+            moves: [
+              {
+                uci: uciOf('Bg5 Nxe4'),
+                then: { games: [30, 0], moves: [{ uci: uciOf('Bg5 Nxe4 Bxd8'), games: [12, 0] }] },
+              },
+            ],
+          },
+        },
       ],
     });
   });

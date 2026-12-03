@@ -775,6 +775,7 @@ describe('checkLesson', () => {
       };
       expect(withLines(bad).map(({ path }) => path)).toEqual([
         `${at}.end`,
+        `${at}.games[1]`,
         `${at}.moves[0].cost`,
         `${at}.moves[0].then.games`,
         `${at}.moves[0].then.moves`,
@@ -783,7 +784,6 @@ describe('checkLesson', () => {
         `${at}.moves[1].cost`,
         `${at}.moves[1].then.moves[0].then.bestPlay`,
         `${at}.moves[2].uci`,
-        `${at}.games[1]`,
       ]);
     });
 
