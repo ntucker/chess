@@ -72,7 +72,7 @@ describe('parseSavedSetups', () => {
       ],
       measured: true,
     };
-    const saved = { stafford: [measured], slav: [OFF_GUIDE] };
+    const saved = { stafford: [OFF_GUIDE, measured] };
     expect(parseSavedSetups(savedSetupsText(saved))).toEqual(saved);
   });
 
@@ -113,14 +113,17 @@ describe('parseSavedSetups', () => {
     );
   });
 
-  it('joins version-1 finds at one set-up from one source, and keeps one per set-up', () => {
+  it("joins version-1 finds at one set-up: the first's numbers, every mistake", () => {
     const nc4 = { ...VERSION_1, mistake: 'e5c4', replies: ['f6e4'], payoff: [], share: 0.1 };
-    const lichess = { ...VERSION_1, source: { from: 'lichess', band: 1400 } };
-    const [joined, ...rest] = parseSavedSetups(text(1, VERSION_1, nc4, lichess)).stafford!;
-    expect(rest).toEqual([]);
-    expect(joined.lines.map(({ uci }) => uci)).toEqual([NXF7[6], 'e5c4']);
-    expect(joined).toMatchObject({ source: MAIA, measured: false });
-    expect(joined.trapped).toBeCloseTo(0.15);
+    const lichess = { ...nc4, source: { from: 'lichess', band: 1400 } };
+    expect(parseSavedSetups(text(1, VERSION_1, nc4, lichess))).toEqual({
+      stafford: [
+        {
+          ...OFF_GUIDE,
+          lines: [...OFF_GUIDE.lines, { uci: 'e5c4', share: 0.1, cost: 0.3, answer: 'f6e4' }],
+        },
+      ],
+    });
   });
 
   it('reads another version, or damaged text, as none', () => {

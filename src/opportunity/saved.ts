@@ -183,18 +183,22 @@ export const savedSetupsText = (saved: SavedSetups) =>
 /**
  * The saved set-ups kept as `text` (`savedSetupsText`). A version-1 save, a
  * single mistake, reads as its set-up, not yet measured, so it is measured
- * again when opened. Another version reads as none; a set-up missing a
+ * again when opened; those at one set-up join (`onePerSetup`). Another version reads as none; a set-up missing a
  * field, or whose moves don't play, is dropped, so a damaged save loses
  * only what it damaged.
  */
 export function parseSavedSetups(text: string): SavedSetups {
   const saved = parseStoredObject(text);
-  const read =
-    saved.version === VERSION ? readSetup : saved.version === 1 ? readVersion1 : undefined;
+  const read: ((setups: unknown[]) => SavedSetup[]) | undefined =
+    saved.version === VERSION
+      ? (setups) => setups.flatMap(readSetup)
+      : saved.version === 1
+        ? (setups) => onePerSetup(setups.flatMap(readVersion1))
+        : undefined;
   if (!read || !isObject(saved.lessons)) return {};
   return Object.fromEntries(
     Object.entries(saved.lessons).flatMap(([lesson, setups]) => {
-      const kept = Array.isArray(setups) ? onePerSetup(setups.flatMap(read)) : [];
+      const kept = Array.isArray(setups) ? read(setups) : [];
       return kept.length ? [[lesson, kept]] : [];
     }),
   );
@@ -203,25 +207,20 @@ export function parseSavedSetups(text: string): SavedSetups {
 const START = Chess.default();
 
 /**
- * `setups` with one per set-up, as `withSaved` keeps them. Version 1 kept
- * one save per mistake, so two at one set-up from one source join: the
- * first's numbers with both mistakes, measured again. Another source's is
- * dropped, as saving it would have replaced the first.
+ * Version-1 `setups` with one per set-up, as `withSaved` keeps them: version
+ * 1 kept one save per mistake, so those at one set-up join, the first's
+ * numbers and source with every mistake, to be measured again.
  */
 function onePerSetup(setups: readonly SavedSetup[]): SavedSetup[] {
   const kept = new Map<PositionKey, SavedSetup>();
   for (const setup of setups) {
     const key = savedKey(setup);
     const first = kept.get(key);
-    if (!first) {
-      kept.set(key, setup);
-      continue;
-    }
-    if (sourceId(first.source) !== sourceId(setup.source)) continue;
-    const more = setup.lines.filter(({ uci }) => !first.lines.some((line) => line.uci === uci));
-    if (!more.length) continue;
-    const trapped = first.trapped + more.reduce((total, { share = 0 }) => total + share, 0);
-    kept.set(key, { ...first, trapped, lines: [...first.lines, ...more], measured: false });
+    const more = first
+      ? setup.lines.filter(({ uci }) => !first.lines.some((line) => line.uci === uci))
+      : [];
+    if (!first) kept.set(key, setup);
+    else if (more.length) kept.set(key, { ...first, lines: [...first.lines, ...more] });
   }
   return [...kept.values()];
 }
