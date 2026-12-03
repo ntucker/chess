@@ -131,20 +131,12 @@ const roundedLines = (lines: GuideLines): GuideLines =>
   }));
 
 /** `saved` with `setup` among the lesson `lesson`'s, in place of one saved at its set-up. */
-export function withSaved(saved: SavedSetups, lesson: string, setup: SavedSetup): SavedSetups {
-  const key = savedKey(setup);
-  return {
-    ...saved,
-    [lesson]: [...(saved[lesson] ?? []).filter((each) => savedKey(each) !== key), setup],
-  };
-}
+export const withSaved = (saved: SavedSetups, lesson: string, setup: SavedSetup): SavedSetups =>
+  withLesson(saved, lesson, (setups) => [...without(setups, savedKey(setup)), setup]);
 
 /** `saved` without the lesson `lesson`'s set-up at `key`: the inverse of `withSaved`. */
-export function withoutSaved(saved: SavedSetups, lesson: string, key: PositionKey): SavedSetups {
-  const kept = (saved[lesson] ?? []).filter((setup) => savedKey(setup) !== key);
-  const { [lesson]: _gone, ...rest } = saved;
-  return kept.length ? { ...rest, [lesson]: kept } : rest;
-}
+export const withoutSaved = (saved: SavedSetups, lesson: string, key: PositionKey): SavedSetups =>
+  withLesson(saved, lesson, (setups) => without(setups, key));
 
 /**
  * `saved` with `measured` in place of the lesson `lesson`'s set-up of the
@@ -157,17 +149,29 @@ export function withMeasured(
   measured: SavedSetup,
 ): SavedSetups {
   const key = savedKey(measured);
-  const kept = saved[lesson] ?? [];
-  const at = kept.findIndex(
-    (setup) =>
-      savedKey(setup) === key &&
-      !setup.measured &&
-      sourceId(setup.source) === sourceId(measured.source),
+  const replaces = (setup: SavedSetup) =>
+    savedKey(setup) === key &&
+    !setup.measured &&
+    sourceId(setup.source) === sourceId(measured.source);
+  if (!saved[lesson]?.some(replaces)) return saved;
+  return withLesson(saved, lesson, (setups) =>
+    setups.map((setup) => (replaces(setup) ? measured : setup)),
   );
-  return at < 0
-    ? saved
-    : { ...saved, [lesson]: kept.map((setup, i) => (i === at ? measured : setup)) };
 }
+
+/** `saved` with the lesson `lesson`'s set-ups changed by `change`; a lesson left with none is dropped. */
+function withLesson(
+  saved: SavedSetups,
+  lesson: string,
+  change: (setups: readonly SavedSetup[]) => readonly SavedSetup[],
+): SavedSetups {
+  const { [lesson]: setups = [], ...rest } = saved;
+  const changed = change(setups);
+  return changed.length ? { ...rest, [lesson]: changed } : rest;
+}
+
+const without = (setups: readonly SavedSetup[], key: PositionKey) =>
+  setups.filter((setup) => savedKey(setup) !== key);
 
 /** The shape `savedSetupsText` writes; version 1 held single mistakes (`readVersion1`). */
 const VERSION = 2;
@@ -378,7 +382,8 @@ export function bySource(setups: readonly SavedSetup[]): SavedGroup[] {
     .map(({ source, setups: group }) => ({ source, setups: bestFirst(group) }));
 }
 
-const sourceId = (source: ReplySource) =>
+/** One source's id, the same for each of its saves. */
+export const sourceId = (source: ReplySource) =>
   source.from === 'lichess' ? `lichess ${source.band}` : `maia ${source.rating}`;
 
 /** Lichess's counted games before Maia's estimates, each by rating. */

@@ -31,7 +31,7 @@ import { type OpportunityGuide as Guide, opportunityGuide } from '@/lesson/oppor
 import { sameSetup, setupKey } from '@/lesson/peek';
 import type { SetupPreview } from '@/lesson/view';
 import { RATING_BANDS } from '@/lichess/explorer';
-import { bySource, type SavedSetup, savedGuide, savedKey } from '@/opportunity/saved';
+import { bySource, type SavedSetup, savedGuide, savedKey, sourceId } from '@/opportunity/saved';
 import type { SetupRun } from '@/opportunity/useFinder';
 import type { ReplySource } from '@/opportunity/walk';
 import type { Mark, MarkedPositions } from '@/progress/progress';
@@ -312,7 +312,7 @@ function SavedPart({
   readonly actions: RowActions;
 }) {
   return groups.map(({ source, rows }) => (
-    <View key={sourceChip(source).label}>
+    <View key={sourceId(source)}>
       <Inline gap="2" align="center" style={[actions.styles.finder, STATIC.finderHead]}>
         <HeadingTip tip={SAVED_TIP}>
           <Eyebrow>Saved</Eyebrow>
@@ -376,12 +376,12 @@ function FinderPart({
         <IconActions actions={[finderAction(from, run, onFind)]} />
       </Inline>
       {/* Each set-up is entered into its own position (the estimate keeps one per position), so `next` keys its row. */}
-      {rows.map(({ row, setup }) => (
+      {rows.map(({ row, saveable }) => (
         <Row
           key={row.next}
           row={row}
           actions={actions}
-          bookmark={saveAction(() => onSave(setup))}
+          bookmark={saveAction(() => onSave(saveable))}
         />
       ))}
       {note ? (
@@ -636,7 +636,7 @@ function setupRow(setup: SavedSetup): SetupRow {
     gain,
     hint: OPENS_GUIDE,
   };
-  return { row, setup };
+  return { row, saveable: setup };
 }
 
 /**
