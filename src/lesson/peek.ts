@@ -1,7 +1,7 @@
 /**
  * What the lesson's board shows beyond the game, as a reducer: what the
  * learner points at (a candidate, by its list row or a piece dragged onto
- * its square, or an opportunity row's set-up, and a note on the idea card),
+ * its square, or an opportunity's row, and a note on the idea card),
  * the piece a click selects, or a note's idea playing back.
  * While an idea plays, the board is its own: pointing goes on out of sight,
  * and the board shows it once the playback stops. Each peek belongs to the
@@ -12,7 +12,7 @@ import type { SquareName } from 'chessops/types';
 
 import type { PositionKey } from './lesson';
 import type { BoardNote } from './mistakes';
-import type { Pointer, SetupPreview } from './view';
+import type { OpportunityPreview, Pointer } from './view';
 
 /**
  * How long a row stays pointed at before the idea card holds on to it. Rows
@@ -199,20 +199,26 @@ const repoint = (here: Peek | undefined, next: Pointing): Peek => {
 
 /**
  * Whether two pointers point at the same thing: a candidate by its row or
- * its piece's drag, or a set-up by what it draws (`sameSetup`).
+ * its piece's drag, or an opportunity row by what it draws (`sameOpportunity`).
  */
 export const samePointer = (a?: Pointer, b?: Pointer) =>
   a === b ||
   (a?.at === 'row' && b?.at === 'row' && a.uci === b.uci) ||
   (a?.at === 'drag' && b?.at === 'drag' && a.from === b.from && a.to === b.to) ||
-  (a?.at === 'setup' && b?.at === 'setup' && sameSetup(a.setup, b.setup));
+  (a?.at === 'opportunity' && b?.at === 'opportunity' && sameOpportunity(a.preview, b.preview));
 
-/** What a set-up preview draws, as a key: one mistake in one position, punished alike. */
-export const setupKey = ({ at, mistake, reply, mates }: SetupPreview) =>
-  `${at} ${mistake} ${reply ?? ''} ${mates}`;
+/**
+ * What an opportunity row's preview draws, as a key: a list row's one mistake
+ * in one position, punished alike; a guide row's moves in one position.
+ */
+export const opportunityKey = (row: OpportunityPreview) =>
+  row.kind === 'setup'
+    ? `${row.at} ${row.mistake} ${row.reply ?? ''} ${row.mates}`
+    : `row ${row.at} ${row.led ?? ''} ${row.reply ?? ''} ${row.mistake} ${row.answer ?? ''}`;
 
-/** Whether two set-up previews draw the same (`setupKey`). */
-export const sameSetup = (a: SetupPreview, b: SetupPreview) => setupKey(a) === setupKey(b);
+/** Whether two opportunity rows' previews draw the same (`opportunityKey`). */
+export const sameOpportunity = (a: OpportunityPreview, b: OpportunityPreview) =>
+  opportunityKey(a) === opportunityKey(b);
 
 const samePointing = (a: Pointing, b: Pointing) =>
   a.key === b.key &&

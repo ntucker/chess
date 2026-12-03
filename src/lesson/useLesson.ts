@@ -50,7 +50,7 @@ import { samePointer } from './peek';
 import { beforeSideMoves, moveKinds, opponentPlays } from './practice';
 import { initialScreen, screenReducer } from './screen';
 import { bookMoves, type Candidate, engineCandidates } from './select';
-import { lessonView, type Pointer, preview, type SetupPreview, type ShownNote } from './view';
+import { lessonView, type OpportunityPreview, type Pointer, preview, type ShownNote } from './view';
 
 /** How long each board of a playback shows before the next. */
 const PLAYBACK_STEP_MS = 1100;
@@ -410,12 +410,12 @@ export function useLesson(
       dispatch({ type: 'candidate', key, candidate, time });
     },
     /**
-     * The learner points at an opportunity row: the board previews its
-     * set-up, and `leave` ends it. Like `pointRow`, the mouse moving on the
-     * row already pointed at sends nothing.
+     * The learner points at an opportunity row, of the list or of an opened
+     * guide: the board previews it, and `leave` ends it. Like `pointRow`, the
+     * mouse moving on the row already pointed at sends nothing.
      */
-    pointSetup: (setup: SetupPreview) => {
-      const candidate: Pointer = { at: 'setup', setup };
+    pointOpportunity: (preview: OpportunityPreview) => {
+      const candidate: Pointer = { at: 'opportunity', preview };
       if (peek?.key === key && samePointer(peek.candidate, candidate)) return;
       dispatch({ type: 'candidate', key, candidate });
     },

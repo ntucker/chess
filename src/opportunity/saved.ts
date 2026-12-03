@@ -227,7 +227,7 @@ function onePerSetup(setups: readonly SavedSetup[]): SavedSetup[] {
     if (!more.length) continue;
     const joined: GuideLine[] = sameSource ? more : more.map(({ share: _, ...line }) => line);
     const trapped = joined.reduce((total, { share = 0 }) => total + share, first.trapped);
-    kept.set(key, { ...first, trapped: thousandths(trapped), lines: [...first.lines, ...joined] });
+    kept.set(key, { ...first, trapped, lines: [...first.lines, ...joined] });
   }
   return [...kept.values()];
 }

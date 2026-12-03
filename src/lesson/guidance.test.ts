@@ -125,12 +125,12 @@ describe('guidance', () => {
 
     it("draws nothing of the game's beside a set-up's preview, and keeps the game's notes", () => {
       const setup: Pointer = {
-        at: 'setup',
-        setup: { kind: 'setup', at: keyAfter(...ADVANCE, 'Bf5'), mistake: 'f1d3', mates: false },
+        at: 'opportunity',
+        preview: { kind: 'setup', at: keyAfter(...ADVANCE, 'Bf5'), mistake: 'f1d3', mates: false },
       };
       const resting = shown(ADVANCE, 'explore');
       const previewing = shown(ADVANCE, 'explore', {}, { pointer: setup, refutation: 'c8f5' });
-      expect(previewing.preview).toBe(setup.setup);
+      expect(previewing.preview).toBe(setup.preview);
       expect(previewing.notes).toEqual(resting.notes);
       expect(previewing).toMatchObject({
         drawnCandidates: [],
@@ -141,6 +141,17 @@ describe('guidance', () => {
       });
       // Practice lists no opportunities, so a set-up left pointed at shows nothing.
       expect(shown(MAIN, 'practice', { auto: false }, { pointer: setup }).preview).toBeUndefined();
+    });
+
+    it("draws nothing of the game's beside a guide row's preview either, in Explore only", () => {
+      const row: Pointer = {
+        at: 'opportunity',
+        preview: { kind: 'guideRow', at: keyAfter(...ADVANCE), reply: 'c8f5', mistake: false },
+      };
+      const previewing = shown(ADVANCE, 'explore', {}, { pointer: row, refutation: 'c8f5' });
+      expect(previewing.preview).toBe(row.preview);
+      expect(previewing).toMatchObject({ drawnCandidates: [], drawn: [], refutation: undefined });
+      expect(shown(MAIN, 'practice', { auto: false }, { pointer: row }).preview).toBeUndefined();
     });
 
     it("shows a previewed move's notes and ideas in place of the position's", () => {

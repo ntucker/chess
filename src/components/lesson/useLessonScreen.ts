@@ -41,7 +41,7 @@ import {
   shareSource,
 } from '@/lesson/select';
 import { useLesson } from '@/lesson/useLesson';
-import { previewedCandidate, previewedSetup } from '@/lesson/view';
+import { previewedCandidate, previewedGuideRow, previewedSetup } from '@/lesson/view';
 import { RATING_BANDS } from '@/lichess/explorer';
 import { MAIA_RATINGS } from '@/maia/ratings';
 import type { Cue } from '@/opportunity/cue';
@@ -214,7 +214,7 @@ export function useLessonScreen({
     rareShown,
     showRare,
     pointRow,
-    pointSetup,
+    pointOpportunity,
     reachCard,
     pointNote,
     leaveNote,
@@ -511,10 +511,13 @@ export function useLessonScreen({
               ...openedSetup,
               here: view.key,
               onJump: (path) => jumpTo(store, openedSetup.guide, path),
+              previewed: previewedGuideRow(guidance.preview),
+              onPreview: pointOpportunity,
+              onPreviewEnd: leave,
               onBack: closeOpportunity,
             },
             previewed: previewedSetup(guidance.preview),
-            onPreview: pointSetup,
+            onPreview: pointOpportunity,
             onPreviewEnd: leave,
             saved: savedSetups,
             finder,

@@ -79,10 +79,11 @@
  *   them only when asked, and off the board's arrows; Stockfish's best isn't
  *   tagged on one either. Only a preview of one, or dragging its piece,
  *   draws it.
- * - An opportunity row's set-up previewed (`SetupPreview`) shows its own
- *   position, so the board draws nothing of the game's: no candidates,
- *   ideas or analysis marks, only the set-up's mistake and punishment. The
- *   idea card keeps the game's notes, none of them pointable.
+ * - An opportunity row previewed, a list row's set-up (`SetupPreview`) or a
+ *   guide row's line (`GuideRowPreview`), shows its own position, so the
+ *   board draws nothing of the game's: no candidates, ideas or analysis
+ *   marks, only the row's moves. The idea card keeps the game's notes, none
+ *   of them pointable.
  *
  * guidance stays in lesson terms; lessonDrawings (./drawings.ts) turns it
  * into board shapes, and says which ideas draw nothing (`drawsOnBoard`).
@@ -100,6 +101,7 @@ import {
   type LessonView,
   type Preview,
   previewedCandidate,
+  previewedOpportunity,
   type ShownNote,
   shownKey,
   slidCandidate,
@@ -355,8 +357,8 @@ export function guidance(input: GuidanceInput): Guidance {
   const movesShown = switches.showMoves || !movesSwitchApplies(mode);
   // Where the moves pick the opening they are a choice, not a quiz.
   const choices = explore || picking || (!view.learnerToMove && !switches.auto);
-  // A set-up previews only where the opportunity list shows.
-  const previewShown = pointerPreview?.kind === 'setup' ? listsOpportunities(mode) : choices;
+  // An opportunity row previews only where the opportunity list shows.
+  const previewShown = previewedOpportunity(pointerPreview) ? listsOpportunities(mode) : choices;
   const preview = previewShown ? pointerPreview : undefined;
   const lifted = choices ? pointerLifted : undefined;
   // In Practice a previewed reply leads to the learner's move, so its notes
@@ -484,7 +486,7 @@ function boardShown({
   /** The ideas of the notes on the move just played. */
   readonly moveIdeas: ReadonlySet<BoardIdea>;
 }): { readonly candidates: readonly Candidate[]; readonly drawn: readonly ShownIdea[] } {
-  if (playing || preview?.kind === 'setup') return { candidates: [], drawn: [] };
+  if (playing || previewedOpportunity(preview)) return { candidates: [], drawn: [] };
   if (pointed) {
     return { candidates: [], drawn: ideas.filter(({ idea }) => pointed.ideas?.includes(idea)) };
   }
