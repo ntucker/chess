@@ -263,6 +263,9 @@ describe('OpportunityList', () => {
     // Under 10%, a tenth, as reach and share show it, so the three multiply as they rank.
     expect(worth(foundAt(0.053))).toMatch(/\+5\.3%$/);
     expect(render(foundAt(0.053), labelsIn).at(-1)).toContain('knowing it gains 5.3%');
+    // A set-up measured on the device can cost more than it pays: a minus, never "+-".
+    expect(worth(foundAt(-0.216))).toMatch(/\u221222%$/);
+    expect(render(foundAt(-0.216), labelsIn).at(-1)).toContain('playing for it costs 22%');
     // A punishment that mates is marked beside its move.
     const titles = render({}, (host) => rowsIn(host).map((row) => row.textContent ?? ''));
     expect(titles[0]).toMatch(/^5\.\.\.Bc5 #/);

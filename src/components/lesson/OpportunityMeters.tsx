@@ -61,10 +61,11 @@ export function Meters({ reach, share, gain, meter }: MeterValues & { readonly m
   const meters: Record<Meter, { label: string; fill: number }> = {
     setUp: { label: reach === undefined ? '–' : finePercent(reach), fill: reach ?? 0 },
     trapped: { label: share === undefined ? '–' : finePercent(share), fill: share ?? 0 },
-    // Always the learner's gain, so a plus: never read as what they lose.
+    // Signed, so a gain never reads as a loss; a set-up measured on the device can cost more
+    // than it pays (`measureSetup` keeps it whatever its payoff), an empty bar.
     gain: {
-      label: gain === undefined ? '–' : `+${finePercent(gain)}`,
-      fill: Math.min((gain ?? 0) / FULL_GAIN, 1),
+      label: gain === undefined ? '–' : `${gain < 0 ? '−' : '+'}${finePercent(Math.abs(gain))}`,
+      fill: Math.min(Math.max(gain ?? 0, 0) / FULL_GAIN, 1),
     },
   };
   return (
@@ -86,7 +87,10 @@ export const spokenMeters = ({ reach, share, gain }: MeterValues) =>
   [
     reach !== undefined && `set up in ${finePercent(reach)} of games`,
     share !== undefined && `trapped ${finePercent(share)} of the time`,
-    gain !== undefined && `knowing it gains ${finePercent(gain)}`,
+    gain !== undefined &&
+      (gain < 0
+        ? `playing for it costs ${finePercent(-gain)}`
+        : `knowing it gains ${finePercent(gain)}`),
   ].filter((part) => part !== false);
 
 const styles = StyleSheet.create({
