@@ -357,6 +357,13 @@ function nestedSetups(replies: readonly GuideReply[]): readonly GuideReply[] {
   return [...found.values()];
 }
 
+/** "Get there" (none), then every reply of `guide` at any depth: each row its tree shows. */
+export function guideRows(guide: OpportunityGuide): (GuideReply | undefined)[] {
+  const below = (replies: readonly GuideReply[]): GuideReply[] =>
+    replies.flatMap((reply) => [reply, ...below(reply.replies)]);
+  return [undefined, ...below(guide.replies)];
+}
+
 /** Whether the likeliest line after `reply` (each most played reply in turn) ends in mate. */
 function matesAfter(reply: GuideReply): boolean {
   let at = reply;

@@ -205,17 +205,17 @@ export function OpportunityList({
   const rowView = (row: ListRow, indented?: boolean) => {
     const { at } = row.setup;
     const isSaved = savedKeys.has(at);
-    const found = isSaved ? undefined : foundAt.get(at);
+    const foundSetup = isSaved ? undefined : foundAt.get(at);
     return (
       <Row
         key={row.next}
         row={row}
         actions={actions}
-        guideAt={!row.guide && (isSaved || found) ? at : undefined}
+        guideAt={!row.guide && (isSaved || foundSetup) ? at : undefined}
         bookmark={
           isSaved
             ? forgetAction(() => saved.onUnsave(at))
-            : found && saveAction(() => finder.onSave(found))
+            : foundSetup && saveAction(() => finder.onSave(foundSetup))
         }
         indented={indented}
       />

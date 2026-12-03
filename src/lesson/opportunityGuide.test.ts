@@ -17,6 +17,7 @@ import {
   guideSetup,
   type GuideReply,
   guideRowPreview,
+  guideRows,
   type OpportunityGuide,
   opportunityGuide,
 } from './opportunityGuide';
@@ -191,6 +192,13 @@ describe('guideOf a measure (walkedLines)', () => {
     const [, bg5] = walkedLines(walked!.lines);
     const lines = walkedLines({ replies: [] }, bg5.uci);
     expect(lines).toEqual([{ uci: bg5.uci, best: true }]);
+  });
+});
+
+describe('guideRows', () => {
+  it('lists "Get there", then every reply depth first', () => {
+    const guide = lessonGuide(STAFFORD, BC5, BAND_1400);
+    expect(guideRows(guide)).toEqual([undefined, ...rows(guide.replies)]);
   });
 });
 

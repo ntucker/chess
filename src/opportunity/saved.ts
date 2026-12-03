@@ -323,8 +323,9 @@ function readVersion1(value: unknown): SavedSetup[] {
 
 /**
  * The gain of a version-1 save made before finds kept their gain, from the
- * score it kept then: the cue's reach × gain, about reach × share × gain
- * (more where another move order reaches the cue too), so an estimate. None
+ * score it kept then, about reach × share × gain (more where another move
+ * order reaches the cue too), so gain is about score ÷ (reach × share): an
+ * estimate. None
  * where it kept no score. Reach and share are above 0.
  */
 const olderGain = (reach: number, share: number, score: unknown) =>

@@ -18,6 +18,7 @@ import {
   guideName,
   type OpportunityGuide as Guide,
   guideRowPreview,
+  guideRows,
 } from '@/lesson/opportunityGuide';
 import { sameOpportunity } from '@/lesson/peek';
 import type { GuideRowPreview } from '@/lesson/view';
@@ -101,11 +102,11 @@ export function OpportunityGuide({
   useCloseKeys(onBack);
   // Its preview goes with it. Each row ends its own; a measure filling in can change a pointed
   // row's preview, which no row then claims, or Back would leave the board showing it.
-  const gone = useEffectEvent(() => {
-    if (previewed?.kind === 'guideRow' && !everyRow(guide).some(previewing.previews))
+  const endUnclaimedPreview = useEffectEvent(() => {
+    if (previewed?.kind === 'guideRow' && !guideRows(guide).some(previewing.previews))
       onPreviewEnd();
   });
-  useEffect(() => () => gone(), []);
+  useEffect(() => () => endUnclaimedPreview(), []);
   const rows = (
     <>
       <Section label="Get there" />
@@ -159,13 +160,6 @@ const MEASURING_TIP =
 export const STOPPED_SHORT = 'The search stopped short: an engine or lichess failed.';
 
 const RETRY_TIP = `${STOPPED_SHORT} Try again`;
-
-/** "Get there" (none), then every reply of `guide` at any depth. */
-const everyRow = (guide: Guide): (GuideReply | undefined)[] => {
-  const below = (replies: readonly GuideReply[]): GuideReply[] =>
-    replies.flatMap((reply) => [reply, ...below(reply.replies)]);
-  return [undefined, ...below(guide.replies)];
-};
 
 /** What previewing a row does: the board shows `reply`'s row, or "Get there"'s without one. */
 interface Previewing {
