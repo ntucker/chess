@@ -164,6 +164,9 @@ function beforeShare(lesson: Lesson, line: readonly Uci[], band: number | undefi
   return move && bandShare(lesson.positions[at], band)(move);
 }
 
+/** Whether `lines`, the opponent's replies at a position, hold a mistake: a set-up's do. */
+export const holdsMistake = (lines: GuideLines) => lines.some(({ cost }) => cost !== undefined);
+
 /** A lesson's stored lines (`SetupMeasure.lines`, the erring side's node at the set-up) read in `band`: each reply's share there. */
 function storedLines(node: SetupNode, band: number | undefined): GuideLines {
   const share = bandShare(node, band);
@@ -290,7 +293,7 @@ function replyOf(line: GuideLine, pos: Chess, ply: number, path: readonly Uci[])
     answer: { uci: line.answer, san: answered.san, ply: ply + 2 },
     next: positionKey(pos),
     end: line.end ?? boardEnd(pos),
-    setsUp: line.then?.some(({ cost }) => cost !== undefined) ?? false,
+    setsUp: !!line.then && holdsMistake(line.then),
     replies: line.then ? repliesAt(line.then, pos, ply + 2, after) : [],
   };
 }

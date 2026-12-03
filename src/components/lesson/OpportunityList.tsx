@@ -50,6 +50,7 @@ import {
   setupMeters,
   spokenMeters,
 } from './OpportunityMeters';
+import { forgetAction, saveAction } from './bookmark';
 import { PointingArea } from './PointingArea';
 import { MARK_SIZE, ProgressMark, SPOKEN_MARKS } from './ProgressMark';
 
@@ -104,9 +105,13 @@ export interface SavedProps {
   readonly onUnsave: (key: PositionKey) => void;
 }
 
+/** How a run of the set-up estimate is going. */
+type FinderStatus = Pick<SetupRun, 'running' | 'retry' | 'more'>;
+
 /** The finder's part of the list. */
 export interface FinderProps {
-  readonly run: SetupRun;
+  /** How its run is going; its set-ups are `found`. */
+  readonly run: FinderStatus;
   /**
    * Where it runs from: nowhere yet on this lesson, the position the board
    * shows, or another one (its set-ups are from there).
@@ -196,10 +201,9 @@ export function OpportunityList({
       row={row}
       actions={actions}
       // A set-up saved that the lesson lists too: the lesson's row lists it, and forgets it.
-      bookmark={bookmarkAction({
-        saved: savedKeys.has(row.setup.at),
-        onUnsave: () => saved.onUnsave(row.setup.at),
-      })}
+      bookmark={
+        savedKeys.has(row.setup.at) ? forgetAction(() => saved.onUnsave(row.setup.at)) : undefined
+      }
       indented={indented}
     />
   );
@@ -320,7 +324,7 @@ function SavedPart({
           key={row.next}
           row={row}
           actions={actions}
-          bookmark={bookmarkAction({ saved: true, onUnsave: () => onUnsave(row.next) })}
+          bookmark={forgetAction(() => onUnsave(row.next))}
         />
       ))}
     </View>
@@ -377,7 +381,7 @@ function FinderPart({
           key={row.next}
           row={row}
           actions={actions}
-          bookmark={bookmarkAction({ saved: false, onSave: () => onSave(setup) })}
+          bookmark={saveAction(() => onSave(setup))}
         />
       ))}
       {note ? (
@@ -394,7 +398,11 @@ function FinderPart({
  * runs from there and stopped, try the failed answers again, or else search
  * past its budget; disabled while it runs or once it is done.
  */
-function finderAction(from: FinderProps['from'], run: SetupRun, onFind: () => void): IconAction {
+function finderAction(
+  from: FinderProps['from'],
+  run: FinderStatus,
+  onFind: () => void,
+): IconAction {
   if (from !== 'here') return { icon: 'search', tip: FIND_TIP, onPress: onFind };
   if (run.retry && !run.running) return { icon: 'refresh', tip: 'Try again', onPress: run.retry };
   if (run.more) return { icon: 'play-forward', tip: DEEPER_TIP, onPress: run.more };
@@ -411,20 +419,6 @@ const SEARCHING_TIP =
 
 const FINDER_TIP =
   "Looks for set-ups from the board's position, on this device: moves of yours after which players at this level often go wrong. Each is estimated from Stockfish's quick look at the replies players are likely to make, nearest first.";
-
-/** A set-up's bookmark: one that forgets it where `saved`, else one that saves it where it can be; none else. */
-export function bookmarkAction({
-  saved,
-  onSave,
-  onUnsave,
-}: {
-  readonly saved: boolean;
-  readonly onSave?: () => void;
-  readonly onUnsave?: () => void;
-}): IconAction | undefined {
-  if (saved) return onUnsave && { icon: 'bookmark', tip: 'Remove from saved', onPress: onUnsave };
-  return onSave && { icon: 'bookmark-outline', tip: 'Save', onPress: onSave };
-}
 
 /** Names the source of a run's numbers, explained in its tooltip (`sourceChip`). */
 function SourceChip({ source }: { readonly source: ReplySource }) {

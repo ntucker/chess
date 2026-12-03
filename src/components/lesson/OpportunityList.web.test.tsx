@@ -40,7 +40,7 @@ type Props = Parameters<typeof OpportunityPanel>[0];
 
 /** A set-up estimate run from the board's position and done, with nothing found. */
 const DONE: FinderProps = {
-  run: { line: [], setups: [], running: false },
+  run: { running: false },
   found: [],
   from: 'here',
   source: { from: 'maia', rating: 1500 },
@@ -93,7 +93,7 @@ const SETUP: Setup = {
 /** A run done from the board's position with `setups` found. */
 const foundHere = (...setups: Setup[]): FinderProps => ({
   ...DONE,
-  run: { line: RUN_LINE, setups, running: false },
+  run: { running: false },
   found: setups.map((setup) => estimatedSetup(RUN_LINE, setup, DONE.source)),
 });
 

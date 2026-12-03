@@ -19,6 +19,7 @@ import {
   type GuideLine,
   type GuideLines,
   guideOf,
+  holdsMistake,
   type OpportunityGuide,
   walkedLines,
 } from '@/lesson/opportunityGuide';
@@ -99,19 +100,18 @@ export const estimatedSetup = (
  */
 export function withMeasure(
   seed: SavedSetup,
+  // `measureSetup` hands back `walked` with every `setup`.
   { setup, walked }: { readonly setup?: Setup; readonly walked?: WalkedLines },
 ): SavedSetup {
   if (seed.measured || !walked) return seed;
   const lines = walkedLines(walked.lines, walked.defence);
   // Until its mistakes are judged, only the best defence may show: the seed's mistakes stay.
+  // Whole, it holds them (`setupAt` asks for one), but a save without one would not read back.
   if (!holdsMistake(lines)) return seed;
   if (setup)
     return rounded({ ...seed, trapped: setup.trapped, gain: setup.gain, lines, measured: true });
-  return lines.length ? { ...seed, lines } : seed;
+  return { ...seed, lines };
 }
-
-/** Whether `lines` hold a mistake at the set-up, which every saved set-up does. */
-const holdsMistake = (lines: GuideLines) => lines.some(({ cost }) => cost !== undefined);
 
 /** `setup` with its numbers to a thousandth, finer than any screen shows. */
 const rounded = (setup: SavedSetup): SavedSetup => ({

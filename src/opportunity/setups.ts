@@ -335,8 +335,8 @@ export function measureSetup(input: SetupInput): {
     () => [{ uci: entering, cost: 0 }],
   );
   // The one set-up its single move enters: the walk goes one ply.
-  const [measured] = walked.values();
-  return { setup: setups.find(({ line }) => line[0] === entering), walked: measured, requests };
+  const [atSetup] = walked.values();
+  return { setup: setups.find(({ line }) => line[0] === entering), walked: atSetup, requests };
 }
 
 function setupsFrom(
@@ -555,9 +555,9 @@ function setupsFrom(
       return { reply, outcome: after.outcome && scaled(after.outcome, weight) };
     });
     if (!mistakes) return PENDING;
-    const known = repliesWalked.flatMap(({ outcome }) => outcome ?? []);
+    const knownOutcomes = repliesWalked.flatMap(({ outcome }) => outcome ?? []);
     return {
-      ...(known.length === repliesWalked.length && { outcome: sum(known) }),
+      ...(knownOutcomes.length === repliesWalked.length && { outcome: sum(knownOutcomes) }),
       turn: {
         replies: repliesWalked.map(({ reply }) => reply).sort((a, b) => b.share - a.share),
       },

@@ -9,7 +9,8 @@ import { type SetupMeasureRun, useSetupMeasure } from '@/opportunity/useFinder';
 import { keepMeasure } from '@/resources/savedSetups';
 
 import { type MeterValues, setupMeters } from './OpportunityMeters';
-import { bookmarkAction, type FinderProps, type SavedProps } from './OpportunityList';
+import { forgetAction, saveAction } from './bookmark';
+import type { FinderProps, SavedProps } from './OpportunityList';
 
 interface Input {
   /** The lesson's id, under which its set-ups are saved. */
@@ -84,14 +85,14 @@ export function useOpenedSetup({
     return {
       guide: lessonGuide,
       meters: setupMeters(guideSetup(picked!, band, board, lessonGuide)),
-      bookmark: bookmarkAction({ saved: !!savedOne, onUnsave }),
+      bookmark: savedOne && forgetAction(onUnsave),
     };
   }
   if (!shown) return undefined;
   return {
     guide: savedGuide(shown),
     meters: { reach: shown.reach, share: shown.trapped, gain: shown.gain },
-    bookmark: bookmarkAction({ saved: !!savedOne, onUnsave, onSave: () => finder.onSave(shown) }),
+    bookmark: savedOne ? forgetAction(onUnsave) : saveAction(() => finder.onSave(shown)),
     measure: measuring ? { running, retry } : undefined,
   };
 }
