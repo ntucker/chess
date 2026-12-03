@@ -489,7 +489,7 @@ export function useLessonScreen({
               meters: setupMeters(guideSetup(picked, band, shownLine, guide)),
               here: view.key,
               onJump: (path) => jumpTo(store, guide, path),
-              previewing: !!previewedGuideRow(guidance.preview),
+              previewed: previewedGuideRow(guidance.preview),
               onPreview: pointOpportunity,
               onPreviewEnd: leave,
               // After a reload there is no entry underneath: the list replaces it.

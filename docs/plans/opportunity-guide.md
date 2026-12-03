@@ -37,8 +37,8 @@ scores are in [opportunities.md](opportunities.md); this plan changes only how t
   the margin), our answer in green, their share on the right, a cost chip (−53) or # for mate, and a
   shield with "best" on the best defence.
 - The address holds the opened opportunity (`opportunity` search param, not a start param); the game
-  is `gameReducer`'s; the pointed row is `peek`'s, which holds only the moves the row draws (arrows
-  are derived from them). Everything else is derived; a live guide stores no tree. A preview never changes the game. `guidance.ts` alone hides; the mode alone reveals or tests.
+  is `gameReducer`'s; the pointed row is `peek`'s, which holds only the row's node key (arrows are
+  derived). Everything else is derived; a live guide stores no tree. A preview never changes the game. `guidance.ts` alone hides; the mode alone reveals or tests.
 - No number reads our own moves' frequency, and our moves are never picked by it: `guideOrder`,
   `mistakeLine` and `punishingReply` (which takes `guideOrder`'s first) must not feed the tree.
 - The best defence is the first line of the set-up's full search, which the measure already asks for:
@@ -106,14 +106,6 @@ lesson with `games` removed from every learner move, the guide is deep-equal.
 
 Needs 6. Hovering or holding a tree row previews it as in Decisions, with a ring on the mistake's
 square. Check multi-arrow looks at `/dev/drawings`.
-
-Built: `guideRowPreview` (`opportunityGuide.ts`) reads a row's last three moves and the position
-before them (`GuideRowPreview`); "Get there" draws the learner's move before the opponent's, theirs,
-then the entering move. Arrows: 1 in the plan tone, dashed; 2 in the danger tone with its square
-ringed where a mistake, else as an alternative; 3 in the main tone. As with the list, the preview
-ends when the mouse or focus leaves the tree, or the holding finger lifts. The pointer carries the
-row's moves rather than its node key, as the list's carries its set-up, since the guide is built
-above `useLesson`.
 
 ### Piece 8: Names and ideas
 

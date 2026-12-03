@@ -539,7 +539,6 @@ describe('a set-up with stored lines (plan, piece 6)', () => {
     meters: {},
     here: key,
     onJump,
-    previewing: false,
     onPreview: () => {},
     onPreviewEnd: () => {},
     onBack,
@@ -611,6 +610,21 @@ describe('a set-up with stored lines (plan, piece 6)', () => {
     expect(onPreviewEnd).toHaveBeenCalledTimes(2);
   });
 
+  it('previews a held row while another row is previewed', () => {
+    jest.useFakeTimers();
+    const onPreview = jest.fn<OpenedOpportunity['onPreview']>();
+    const opened = openedAt(undefined, undefined, { previewed: guideRowPreview(guide), onPreview });
+    render({ lesson: GUIDED, opened }, (host) => {
+      const bg5 = guideRow(host, '6.Bg5');
+      press(bg5, 'mousedown');
+      act(() => jest.advanceTimersByTime(1000));
+      press(bg5, 'mouseup');
+    });
+    jest.useRealTimers();
+    const bg5 = guide.replies.find(({ move }) => move.san === 'Bg5');
+    expect(onPreview.mock.calls).toEqual([[guideRowPreview(guide, bg5)]]);
+  });
+
   it('previews a held row until the finger lifts, and jumps nowhere', () => {
     jest.useFakeTimers();
     const onJump = jest.fn<OpenedOpportunity['onJump']>();
@@ -632,7 +646,8 @@ describe('a set-up with stored lines (plan, piece 6)', () => {
 
   it('ends its preview when it closes while previewing', () => {
     const onPreviewEnd = jest.fn<() => void>();
-    const opened = openedAt(undefined, undefined, { previewing: true, onPreviewEnd });
+    const previewed = guideRowPreview(guide);
+    const opened = openedAt(undefined, undefined, { previewed, onPreviewEnd });
     render({ lesson: GUIDED, opened }, () => expect(onPreviewEnd).not.toHaveBeenCalled());
     expect(onPreviewEnd).toHaveBeenCalledTimes(1);
   });

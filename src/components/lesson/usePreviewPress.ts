@@ -9,15 +9,20 @@ import { hovers, keyboardFocused } from '@/board/pointer';
  * (`onPreview`), and the finger lifting ends a hold's preview
  * (`onPreviewEnd`), playing nothing, since a press held long isn't a press.
  * A move, not an enter: a row that comes under a still mouse previews
- * nothing until the mouse moves. `pointed`: the board previews the row
- * already, as under a resting mouse, which keeps it after a long press.
+ * nothing until the mouse moves. `pointed`: whether the board previews the
+ * row already, as under a resting mouse, which keeps it after a long press;
+ * asked only then.
  */
-export function usePreviewPress(onPreview: () => void, onPreviewEnd: () => void, pointed: boolean) {
+export function usePreviewPress(
+  onPreview: () => void,
+  onPreviewEnd: () => void,
+  pointed: () => boolean,
+) {
   // A hold's preview lasts until its finger lifts.
   const held = useRef(false);
   return {
     onLongPress: () => {
-      if (pointed) return;
+      if (pointed()) return;
       held.current = true;
       onPreview();
     },

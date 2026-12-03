@@ -87,23 +87,22 @@ function setupDrawings({ at, mistake, reply, mates }: SetupPreview): Drawing[] {
 }
 
 /**
- * A previewed guide row's last moves on the position before them, at once
- * and numbered in turn: the learner's move that led there dashed in the plan
- * tone, since the board doesn't show it played yet; the opponent's reply in
- * the danger tone where it is a mistake, its square ringed, else as an
- * alternative; the learner's answer in the main tone. Example: the
+ * A previewed guide row's last moves on the position before them, at once,
+ * numbered 1 to 3 even where one is missing: 1 the learner's move that led
+ * there, dashed in the plan tone, since the board doesn't show it played
+ * yet; 2 the opponent's reply, in the danger tone where it is a mistake, its
+ * square ringed, else as an alternative; 3 the learner's answer, in the main
+ * tone. Example: the
  * Stafford's 6.Bg5? Nxe4! under 5.d3 Bc5 draws 1 Bc5 dashed, 2 Bg5 and a
  * ring on g5, 3 Nxe4.
  */
 function guideRowDrawings({ led, reply, mistake, answer }: GuideRowPreview): Drawing[] {
-  const moves = [
-    ...(led ? [{ ...moveArrow(led, 'plan'), dashed: true }] : []),
-    ...(reply ? [moveArrow(reply, mistake ? 'danger' : 'other')] : []),
-    ...(answer ? [moveArrow(answer, 'main')] : []),
-  ];
+  const theirs = reply ? moveArrow(reply, mistake ? 'danger' : 'other', 2) : undefined;
   return [
-    ...moves.map((arrow, n) => ({ ...arrow, step: n + 1 })),
-    ...(reply && mistake ? rings([reply.slice(2, 4) as SquareName], 'danger') : []),
+    ...(led ? [{ ...moveArrow(led, 'plan', 1), dashed: true }] : []),
+    ...(theirs ? [theirs] : []),
+    ...(answer ? [moveArrow(answer, 'main', 3)] : []),
+    ...(theirs && mistake ? rings([theirs.to], 'danger') : []),
   ];
 }
 

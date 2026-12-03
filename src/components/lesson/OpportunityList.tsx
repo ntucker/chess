@@ -666,7 +666,7 @@ function Row({
   const { mates } = setup;
   const pointed = previewed !== undefined && sameOpportunity(previewed, setup);
   const preview = () => onPreview(setup);
-  const previewPress = usePreviewPress(preview, onPreviewEnd, pointed);
+  const previewPress = usePreviewPress(preview, onPreviewEnd, () => pointed);
   // The row's preview goes with it, or a still mouse would leave a stale one
   // up. The finder sharpens its rows in place as it searches (a row's
   // likeliest mistake can change), so a row pointed at under its old set-up

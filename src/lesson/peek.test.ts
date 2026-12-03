@@ -194,6 +194,19 @@ describe('peekReducer', () => {
     }
   });
 
+  it('tells guide rows apart by the moves they draw', () => {
+    const preview = { kind: 'guideRow', at: SETUP_AT, reply: 'f1d3', mistake: true } as const;
+    const row = pointing({ candidate: { at: 'opportunity', preview } });
+    const same = { at: 'opportunity', preview: { ...preview } } as const;
+    expect(peekReducer(row, { type: 'candidate', key: HERE, candidate: same })).toBe(row);
+    for (const other of [{ led: 'c8f5' }, { answer: 'c8d7' }, { mistake: false }]) {
+      const candidate = { at: 'opportunity', preview: { ...preview, ...other } } as const;
+      expect(peekReducer(row, { type: 'candidate', key: HERE, candidate })).toEqual(
+        pointing({ candidate }),
+      );
+    }
+  });
+
   it('keeps a piece the board selected while the panel is pointed at and left', () => {
     const select: PeekAction = { type: 'select', key: HERE, selected: 'g8' };
     const selected = reduce(undefined, select);

@@ -18,6 +18,7 @@ import {
   type OpportunityGuide as Guide,
   guideRowPreview,
 } from '@/lesson/opportunityGuide';
+import { sameOpportunity } from '@/lesson/peek';
 import type { GuideRowPreview } from '@/lesson/view';
 import { type Density, FadingScroll } from '@/theme/Narrow';
 import { fonts, lineHeightOf } from '@/theme/theme';
@@ -42,8 +43,8 @@ interface Props {
   readonly here: PositionKey;
   /** The learner picks a row: the game goes to that branch, `path` the moves from the set-up. */
   readonly onJump: (path: readonly Uci[]) => void;
-  /** The board previews a row of this guide. */
-  readonly previewing: boolean;
+  /** The guide row the board previews, if any. */
+  readonly previewed?: GuideRowPreview;
   /** The learner hovers, holds or focuses a row: the board previews its last moves. */
   readonly onPreview: (row: GuideRowPreview) => void;
   /**
@@ -73,7 +74,7 @@ export function OpportunityGuide({
   meters,
   here,
   onJump,
-  previewing,
+  previewed,
   onPreview,
   onPreviewEnd,
   onBack,
@@ -83,14 +84,15 @@ export function OpportunityGuide({
   const pointing: Pointing = {
     onPreview: (reply) => onPreview(guideRowPreview(guide, reply)),
     onPreviewEnd,
-    previewing,
+    previews: (reply) =>
+      previewed !== undefined && sameOpportunity(previewed, guideRowPreview(guide, reply)),
   };
   const folding = guideFolding(here, onJump, pointing, density);
   // Escape, and Android's Back, close it as they would a dialog.
   useCloseKeys(onBack);
   // Its preview goes with it, or Back would leave the board showing a row no longer listed.
   const gone = useEffectEvent(() => {
-    if (previewing) onPreviewEnd();
+    if (previewed) onPreviewEnd();
   });
   useEffect(() => () => gone(), []);
   const rows = (
@@ -140,8 +142,8 @@ export function OpportunityGuide({
 interface Pointing {
   readonly onPreview: (reply?: GuideReply) => void;
   readonly onPreviewEnd: () => void;
-  /** The board previews a row of the guide. */
-  readonly previewing: boolean;
+  /** Whether the board previews `reply`'s row already, or "Get there"'s without one. */
+  readonly previews: (reply?: GuideReply) => boolean;
 }
 
 /** How the guide's tree folds (`FoldBranch`): every branch open at first. */
@@ -311,7 +313,7 @@ function GuideRow({
   const previewPress = usePreviewPress(
     () => pointing.onPreview(reply),
     pointing.onPreviewEnd,
-    pointing.previewing,
+    () => pointing.previews(reply),
   );
   return (
     <Pressable
