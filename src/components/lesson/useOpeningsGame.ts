@@ -314,12 +314,10 @@ function nextSend(
       ? { address: picked, how: 'push' }
       : { address: picked, how: 'replace', opportunity, ...shows };
   }
-  if (shows) {
-    // One set on its way at a time: once it arrives, the next names the game
-    // as it is then. (A variation's set names no line, so none follows it.)
-    if (inFlight?.how === 'set') return undefined;
-    return sameAddress(bound, shows) ? undefined : { ...shows, how: 'set' };
-  }
+  // Within the lesson, every send is a set, one on its way at a time: once it
+  // arrives, the next names the game as it is then.
+  if (inFlight?.how === 'set') return undefined;
+  if (shows) return sameAddress(bound, shows) ? undefined : { ...shows, how: 'set' };
   return opens !== undefined && !sameLine(game.moves, opens)
     ? { address: picked, how: 'set' }
     : undefined;
