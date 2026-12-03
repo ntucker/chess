@@ -90,7 +90,9 @@ export function useOpeningsAddress() {
  * (`opportunityHref`): back to the entry underneath, the game as the learner
  * left it (`useOpeningsGame`), as the browser's Back and Android's go. Undefined
  * with no entry under it, such as after a reload. Call it from the openings
- * layout or a screen it renders, as `useOpeningsAddress`.
+ * layout or a component the layout draws itself (`LessonPage`), as
+ * `useOpeningsAddress`: not from a route under its `Slot`, whose own key
+ * holds no navigator.
  */
 export function useBackFromOpportunity(): BackStep | undefined {
   const { key } = useRoute();
@@ -108,8 +110,7 @@ export function useBackFromOpportunity(): BackStep | undefined {
 /**
  * Closes the opportunity the address opened (`opportunityHref`): back to the
  * entry underneath (`useBackFromOpportunity`), or with none, as after a
- * reload, the list in its place. Call it from the openings layout or a screen it
- * renders, as `useBackFromOpportunity`.
+ * reload, the list in its place. Call it where `useBackFromOpportunity` may be.
  */
 export function useCloseOpportunity(): () => void {
   const router = useRouter();
