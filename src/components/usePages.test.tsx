@@ -120,6 +120,14 @@ it("leaves Back to the router while the screen's own entry is open, as an opened
   expect(page()).toBe('lesson');
 });
 
+it("returns to the page an entry of its own was opened from, as a cue's card opens a guide", () => {
+  const { page, render } = pages();
+  render(true, undefined, 'scoresheet');
+  expect(page()).toBe('scoresheet');
+  render(true);
+  expect(page()).toBe('lesson');
+});
+
 it('opens on the page an entry of its own shows on, as after a reload there', () => {
   const { page, back } = pages('scoresheet');
   expect(page()).toBe('scoresheet');

@@ -18,7 +18,7 @@ interface Props {
 
 /**
  * The card a lesson's news sits in above the moves: a trap fallen into, a
- * cue's acts, a cue's answer. A tinted surface with an optional heading.
+ * cue, a cue's answer. A tinted surface with an optional heading.
  */
 export function ToneCard({ tone, heading, children }: Props) {
   const ink = useTheme().theme.semantic.color.tones[tone];

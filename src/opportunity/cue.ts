@@ -102,9 +102,9 @@ export function payoffAt(cue: Cue, ply: number): PayoffStage {
 }
 
 /**
- * The three acts of the cue the board is in, as Explore shows them beside
- * every hint: I Setup (reached), II Your cue (`replied` once the line's reply
- * is played: a move off the line ends the acts), III Payoff.
+ * The three acts of the cue the board is in, as Explore's headline tells
+ * them beside every hint: I Setup (reached), II Your cue (`replied` once the
+ * line's reply is played: a move off the line ends the acts), III Payoff.
  */
 export interface Acts {
   readonly cue: Cue;

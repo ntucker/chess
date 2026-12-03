@@ -10,6 +10,7 @@ import { measureSetup } from '@/opportunity/setups';
 import { deeper, OPENING } from '@/opportunity/setups.fixture';
 
 import {
+  cueGuide,
   guideOf,
   walkedLines,
   rowLine,
@@ -119,6 +120,22 @@ describe('opportunityGuide', () => {
       opportunityGuide(storingLines(SHIPPED, BC5, undefined), keyAfter(...BC5), BAND_1400),
     ).toBeUndefined();
     expect(opportunityGuide(SHIPPED, keyAfter(...START), BAND_1400)).toBeUndefined();
+  });
+
+  it("opens a cue's set-up, unless the opened guide's tree holds it", () => {
+    const bc5 = keyAfter(...BC5);
+    const nxe4 = keyAfter(...BC5, 'Bg5', 'Nxe4');
+    expect(cueGuide(SHIPPED, bc5, BAND_1400, undefined)?.key).toBe(bc5);
+    expect(cueGuide(SHIPPED, nxe4, BAND_1400, undefined)?.key).toBe(nxe4);
+    const opened = lessonGuide(SHIPPED, BC5, BAND_1400);
+    expect(cueGuide(SHIPPED, bc5, BAND_1400, opened)).toBeUndefined();
+    // 6.Bg5 Nxe4 is further down 5…Bc5's tree.
+    expect(cueGuide(SHIPPED, nxe4, BAND_1400, opened)).toBeUndefined();
+    // Another set-up's cue opens its own guide.
+    expect(
+      cueGuide(SHIPPED, bc5, BAND_1400, lessonGuide(SHIPPED, [...START, 'Nc3', 'Bc5'], BAND_1400))
+        ?.key,
+    ).toBe(bc5);
   });
 
   it('works without a band, with no shares', () => {

@@ -209,9 +209,11 @@ export interface SetupMeasure extends SetupEnds<readonly number[]> {
  */
 export interface SetupNode {
   /**
-   * The erring side's turn: every reply the walk played, the most played
-   * first (those played `RARE_SHARE` or more in some band, and its best). The
-   * punishing side's: the one move the lines play. Empty where the line stops.
+   * The erring side's turn: the replies the walk played (those played
+   * `RARE_SHARE` or more in some band, and its best) that some band's games
+   * play, the most played first, and the set-up's best defence
+   * (`isBestDefence`). The punishing side's: the one move the lines play, or
+   * none where the line stops.
    */
   readonly moves: readonly SetupMove[];
   /** The games reaching this position (`LessonPosition.games`): on the erring side's turn only, always. */
@@ -241,6 +243,12 @@ export interface SetupMove {
   /** The position after it; absent where the line stops with it. */
   readonly then?: SetupNode;
 }
+
+/**
+ * Whether `move`, a reply at a set-up, is its best defence: the one after
+ * which its lines hold `bestPlay`.
+ */
+export const isBestDefence = (move: SetupMove) => move.then?.bestPlay !== undefined;
 
 /** `measure`'s ends in the rating band at index `band`. */
 export const bandEnds = ({ won, score, cost }: SetupMeasure, band: number): SetupEnds => ({

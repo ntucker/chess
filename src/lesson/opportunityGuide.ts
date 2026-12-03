@@ -9,11 +9,18 @@
  */
 import type { Chess } from 'chessops/chess';
 
-import { gameResult, parsePosition, playLine, playMove, positionKey } from '@/game/replay';
+import {
+  gameResult,
+  parsePosition,
+  playLine,
+  playMove,
+  positionKey,
+  shownMove,
+} from '@/game/replay';
 
 import type { OurTurn, TheirTurn } from '@/opportunity/setups';
 
-import type { Lesson, PositionKey, SetupNode, Uci } from './lesson';
+import { isBestDefence, type Lesson, type PositionKey, type SetupNode, type Uci } from './lesson';
 import { startsWith } from './openings';
 import { lessonOpportunities, type SetupOpportunity } from './opportunities';
 import { guideMove, lineKeys } from './select';
@@ -114,6 +121,26 @@ export interface GuideLine {
   readonly then?: GuideLines;
 }
 
+/** What a guide is called: its entering move, "5…Bc5", until set-ups have names. */
+export const guideName = ({ entering }: OpportunityGuide) => shownMove(entering.san, entering.ply);
+
+/**
+ * The guide a cue's card opens: that of the set-up where the cue's mistake
+ * is played (`before`, the position the learner's entering move led to),
+ * where the lesson guides it, unless the `opened` guide's tree already holds
+ * that set-up, as its own or one further down (`nested`).
+ */
+export function cueGuide(
+  lesson: Lesson,
+  before: PositionKey,
+  band: number | undefined,
+  opened: OpportunityGuide | undefined,
+): OpportunityGuide | undefined {
+  const held =
+    opened && (opened.key === before || opened.nested.some(({ next }) => next === before));
+  return held ? undefined : opportunityGuide(lesson, before, band);
+}
+
 /**
  * The guide of `lesson`'s set-up at `key` in `band` (an index into its
  * rating bands, none where it has no counts), or none where the set-up
@@ -146,8 +173,7 @@ function lessonGuide(
   const row = lessonOpportunities(lesson, undefined, []).setups.find((setup) => setup.key === key);
   if (!row) return undefined;
   const { line } = row;
-  // The best defence is the reply whose node keeps the set-up's `bestPlay`.
-  const defence = lines.moves.find((move) => move.then?.bestPlay !== undefined)?.uci;
+  const defence = lines.moves.find(isBestDefence)?.uci;
   return guideOf(
     lesson.start,
     line,
