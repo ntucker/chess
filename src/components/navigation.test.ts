@@ -31,6 +31,8 @@ describe('onPlainPress', () => {
       click({ button: 1 }),
       click({ metaKey: true }),
       click({ ctrlKey: true }),
+      click({ shiftKey: true }),
+      click({ altKey: true }),
     ]) {
       onPlainPress(go)(event);
       expect(event.preventDefault).not.toHaveBeenCalled();

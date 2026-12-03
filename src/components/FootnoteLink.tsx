@@ -2,7 +2,7 @@ import { Text } from '@reactive/silk-native';
 import { type Href, Link, useRouter } from 'expo-router';
 import { StyleSheet } from 'react-native';
 
-import { plainPress } from '@/components/navigation';
+import { isPlainPress } from '@/components/navigation';
 import { lineHeightOf } from '@/theme/theme';
 import { touchPadding } from '@/theme/touch';
 
@@ -22,7 +22,7 @@ export function FootnoteLink({ href, back, children }: Props) {
       href={href}
       style={styles.target}
       onPress={(event) => {
-        if (!back || !plainPress(event) || !router.canGoBack()) return;
+        if (!back || !isPlainPress(event) || !router.canGoBack()) return;
         event.preventDefault();
         router.back();
       }}
