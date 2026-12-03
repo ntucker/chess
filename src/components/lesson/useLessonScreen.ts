@@ -33,10 +33,10 @@ import {
 import {
   cueGuide,
   rowLine,
+  guidePlace,
   guideSetup,
   type OpportunityGuide,
   opportunityGuide,
-  guidePlace,
 } from '@/lesson/opportunityGuide';
 import {
   bandPlayers,

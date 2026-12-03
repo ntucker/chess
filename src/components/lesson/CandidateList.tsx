@@ -32,7 +32,7 @@ import { toneColors } from '@/theme/drawingTones';
 import { qualityLooks } from '@/theme/moveQuality';
 
 import { MARK_SIZE, MarkLegend, ProgressMark, SPOKEN_MARKS } from './ProgressMark';
-import { MATE_MARK } from './OpportunityMeters';
+import { BEST_DEFENCE, MATE_MARK } from './OpportunityMeters';
 import { LOADING } from './status';
 
 interface Props {
@@ -325,7 +325,7 @@ function Row({
   main,
   topEngine,
   verdict,
-  opportunity: marked,
+  opportunity: listed,
   step,
   pointed,
   loading,
@@ -345,17 +345,10 @@ function Row({
   const { move, san, engine } = candidate;
   const reply = step?.kind === 'reply' ? step : undefined;
   // A mistake the opened guide's trap counts is one too.
-  const opportunity = marked || reply?.cost !== undefined;
+  const opportunity = listed || reply?.cost !== undefined;
   const tone = toneColors[candidateTone(candidate, main, opportunity)];
-  // What the other side's mistake gives away: the guide's measure, else once
-  // Stockfish has judged it to give away anything (a move it rates best costs nothing to show).
-  const cost =
-    reply?.cost !== undefined
-      ? lostPercent(reply.cost)
-      : opportunity && verdict
-        ? lostPercent(verdict.loss)
-        : undefined;
-  const mates = step?.kind !== 'enters' && step?.mates;
+  const cost = mistakeCost(reply, opportunity ? verdict : undefined);
+  const mates = step !== undefined && step.kind !== 'enters' && step.mates;
   const stepped = step && stepCaption(step);
   // The board marks Stockfish's best, the top move listed beside the guide's.
   const hollow = candidate.rare || (engine && !main && !topEngine);
@@ -373,7 +366,7 @@ function Row({
         topEngine ? TOP_ENGINE_MOVE : engine?.description,
         verdict && verdictText(verdict),
         cost !== undefined && costTip(cost),
-        reply?.best && BEST_DEFENCE,
+        reply?.best && BEST_DEFENCE.tip,
         mates && MATES,
         stepped,
         mark && SPOKEN_MARKS[mark],
@@ -442,8 +435,8 @@ function Row({
             </Tip>
           ) : null}
           {reply?.best ? (
-            <Tip tip={BEST_DEFENCE}>
-              <Ionicons name="shield-half-outline" size={14} color={color.tones.accent.text} />
+            <Tip tip={BEST_DEFENCE.tip}>
+              <Ionicons name={BEST_DEFENCE.icon} size={14} color={color.tones.accent.text} />
             </Tip>
           ) : null}
           {move.risk ? (
@@ -497,8 +490,21 @@ function Row({
 }
 
 /**
+ * What the other side's mistake gives away, in percent: the guide's measure
+ * (none when its answer mates, which the row's # says), else once Stockfish
+ * has judged it to give away anything (a move it rates best costs nothing to show).
+ */
+function mistakeCost(
+  reply: Extract<GuideStep, { kind: 'reply' }> | undefined,
+  verdict?: EngineVerdict,
+) {
+  if (reply?.cost !== undefined) return reply.mates ? undefined : lostPercent(reply.cost);
+  return verdict && lostPercent(verdict.loss);
+}
+
+/**
  * What a move does in an opened guide's trap, under its row: "sets the
- * trap"; after a reply, the learner's answer ("then Nxe4!" after a mistake);
+ * trap"; after a reply, the learner's answer ("Then Nxe4!" after a mistake);
  * the answer "punishes Bg5", or "keeps the trap" after a move that wasn't one.
  */
 function stepCaption(step: GuideStep): string | undefined {
@@ -506,13 +512,12 @@ function stepCaption(step: GuideStep): string | undefined {
     case 'enters':
       return 'Sets the trap';
     case 'reply':
-      return step.answer && `then ${step.answer.san}${step.cost === undefined ? '' : '!'}`;
+      return step.answer && `Then ${step.answer.san}${step.cost === undefined ? '' : '!'}`;
     case 'answer':
       return step.punishes ? `Punishes ${step.punishes.san}` : 'Keeps the trap';
   }
 }
 
-const BEST_DEFENCE = 'The best defence';
 const MATES = 'Your answer mates';
 
 /** What an opportunity's cost means, in its tooltip and its row's label. */

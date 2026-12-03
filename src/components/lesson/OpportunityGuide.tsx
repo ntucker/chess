@@ -27,6 +27,7 @@ import { fonts, lineHeightOf } from '@/theme/theme';
 
 import {
   CARD_ROWS_HEIGHT,
+  BEST_DEFENCE,
   MATE_MARK,
   Meters,
   type MeterValues,
@@ -244,7 +245,7 @@ function ReplyRow({
     <GuideRow
       mark={
         best
-          ? { icon: 'shield-half-outline', tip: 'The best defence', tone: 'accent' }
+          ? { ...BEST_DEFENCE, tone: 'accent' }
           : mistake
             ? { icon: 'close', tip: 'A mistake', tone: 'danger' }
             : undefined

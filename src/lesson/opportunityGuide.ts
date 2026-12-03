@@ -396,12 +396,17 @@ export function guidePlace(guide: OpportunityGuide, keys: readonly PositionKey[]
   const reached = new Set<string>();
   const playing = new Set<string>();
   const steps = new Map<Uci, GuideStep>();
+  // Two branches can reach the board's position with different steps from it:
+  // the first in the guide's order, its likeliest, wins.
+  const step = (uci: Uci, value: GuideStep) => {
+    if (!steps.has(uci)) steps.set(uci, value);
+  };
   const replyStep = (rows: readonly GuideReply[]) => {
     for (const { move, cost, end, best, answer } of rows) {
-      steps.set(move.uci, { kind: 'reply', cost, mates: end === 'mate', best, answer });
+      step(move.uci, { kind: 'reply', cost, mates: end === 'mate', best, answer });
     }
   };
-  if (here === guide.enteringAt) steps.set(guide.entering.uci, { kind: 'enters' });
+  if (here === guide.enteringAt) step(guide.entering.uci, { kind: 'enters' });
   if (here === guide.key) replyStep(guide.replies);
   const visit = (rows: readonly GuideReply[]): boolean => {
     let any = false;
@@ -410,7 +415,7 @@ export function guidePlace(guide: OpportunityGuide, keys: readonly PositionKey[]
       if (here === after || here === next) playing.add(reply.id);
       if (answer && here === after) {
         const punishes = reply.cost === undefined ? undefined : reply.move;
-        steps.set(answer.uci, { kind: 'answer', punishes, mates: reply.end === 'mate' });
+        step(answer.uci, { kind: 'answer', punishes, mates: reply.end === 'mate' });
       }
       if (answer && here === next) replyStep(reply.replies);
       // Every row under it is visited, since two branches can reach one position.
