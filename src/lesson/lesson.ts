@@ -209,10 +209,9 @@ export interface SetupMeasure extends SetupEnds<readonly number[]> {
  */
 export interface SetupNode {
   /**
-   * The erring side's turn: the replies the walk played (those played
-   * `RARE_SHARE` or more in some band, and its best) that some band's games
-   * play, the most played first, and the set-up's best defence
-   * (`isBestDefence`). The punishing side's: the one move the lines play, or
+   * The erring side's turn: the replies the walk played that some band plays
+   * `RARE_SHARE` or more of its games at a position it doesn't find thin, the
+   * most played first, and the set-up's best defence (`isBestDefence`). The punishing side's: the one move the lines play, or
    * none where the line stops.
    */
   readonly moves: readonly SetupMove[];

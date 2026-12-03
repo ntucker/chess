@@ -6,9 +6,9 @@
  *
  * At the erring side's turn the tree holds every reply some band's walk
  * played that some band's games play, and the set-up's best defence
- * (`withGames`). At the punishing side's it holds one move: the walk's choice in
- * `FIND_BAND` where that band's walk reached the position, else in the band
- * nearest it, and only the bands that chose the same move go on below it, so
+ * (`withGames`). At the punishing side's it holds one move: the choice of the
+ * band nearest `FIND_BAND` (that band first) whose walk reached the position
+ * and didn't stop open there, and only the bands that chose the same move go on below it, so
  * a line never mixes two choices. A band that chose another move there loses
  * the replies only it walked below (`MergedLines.differing` counts those
  * choices). Counts come last (`withGames`), asked top down, so a band no game
@@ -16,9 +16,9 @@
  */
 import { type Analysis, isFinal, scoreFor } from '@/evaluation/evaluation';
 import { isBestDefence, type SetupMove, type SetupNode, type Uci } from '@/lesson/lesson';
+import { isMetReply } from '@/lesson/select';
 import { mostPlayedFirst } from '@/lesson/share';
 import type { OurTurn, TheirTurn } from '@/opportunity/setups';
-import { LIMITS } from '@/opportunity/limits';
 import { legalChild, type Node, type Replies, resultAt } from '@/opportunity/walk';
 
 import { FIND_BAND } from './finderHost';
@@ -78,7 +78,8 @@ export function mergeLines(
     const bands = present(turns);
     if (!bands.length) return undefined;
     // A band whose line stopped open made no choice: the next band that plays on chooses.
-    const [, chosen] = bands.find(([, turn]) => turn.uci) ?? bands[0];
+    const [, chosen] =
+      bands.find(([, turn]) => !('end' in turn) || turn.end.kind !== 'open') ?? bands[0];
     const after: (TheirTurn | undefined)[] = [];
     for (const [band, turn] of bands) {
       if (turn.uci === chosen.uci) {
@@ -154,8 +155,8 @@ const UNREACHED: Replies = { shares: {}, thin: true, games: 0 };
  * as `addPopularity` (./popularity.ts) counts a guide position no game reaches.
  *
  * It keeps only what a learner meets:
- * - The erring side's moves some band plays `LIMITS.shareFloor` or more of
- *   its games at a position it doesn't find thin (`Replies.thin`), and the
+ * - The erring side's moves some band plays enough at a position enough of
+ *   its games reach (`isMetReply`), and the
  *   set-up's best defence (`isBestDefence`). Where the games run out, the
  *   walk plays Stockfish's moves to finish the line.
  * - A line ends with the punishing move before an erring position that keeps
@@ -196,23 +197,19 @@ export function withGames(
         return { ...node, moves: [{ uci: ours.uci }], end: 'won' };
       return { ...node, moves: [ours] };
     }
-    const answers = reached.map((yes, band) => (yes ? replies(here, band) : UNREACHED));
-    if (answers.some((answer) => !answer)) {
+    const asked = reached.map((yes, band) => (yes ? replies(here, band) : UNREACHED));
+    const answers = asked.filter((answer) => answer !== undefined);
+    if (answers.length < asked.length) {
       missing = true;
       return node;
     }
-    const met = (uci: Uci) =>
-      answers.some((answer) => !answer!.thin && (answer!.shares[uci] ?? 0) >= LIMITS.shareFloor);
+    const games = answers.map((answer) => answer.games ?? 0);
     const counted = node.moves.flatMap((move) => {
-      if (!met(move.uci) && !isBestDefence(move)) return [];
-      const games = answers.map((answer) => played(answer!, move.uci));
-      return [{ ...next(move, games.map(Boolean)), games }];
+      const counts = answers.map((answer) => played(answer, move.uci));
+      if (!isMetReply({ games }, { games: counts }) && !isBestDefence(move)) return [];
+      return [{ ...next(move, counts.map(Boolean)), games: counts }];
     });
-    return {
-      ...node,
-      moves: counted.sort(mostPlayedFirst),
-      games: answers.map((answer) => answer!.games ?? 0),
-    };
+    return { ...node, moves: counted.sort(mostPlayedFirst), games };
   };
   const counted = visit(
     lines,

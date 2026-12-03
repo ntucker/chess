@@ -5,10 +5,9 @@
  * app labels by, so every opportunity's first move labels as a mistake or a
  * blunder.
  */
-import { RARE_SHARE } from '@/lesson/select';
+import { MIN_GAMES, RARE_SHARE } from '@/lesson/select';
 
-/** A position fewer games reach is too thin to judge: the lichess host's `repliesFrom`. */
-export const MIN_GAMES = 100;
+export { MIN_GAMES };
 
 export interface Limits {
   /** A reply played under this share of the position's games is not screened. */

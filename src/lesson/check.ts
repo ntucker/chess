@@ -65,7 +65,7 @@ import {
 } from './lesson';
 import { needsBookMove } from './cleanRun';
 import { isGuideLine, mistakeLine } from './mistakes';
-import { guideMove } from './select';
+import { guideMove, isMetReply } from './select';
 import {
   filePawnCount,
   isBackward,
@@ -445,7 +445,7 @@ function checkLines(
     checkLineNode(lesson, node, here, erring, path, report);
     node.moves.forEach((move, i) => {
       const where = `${path}.moves[${i}]`;
-      checkLineMove(lesson, move, erring, where, report);
+      checkLineMove(lesson, node, move, erring, where, report);
       if (depth === 0 && move.cost !== undefined) {
         const mark = marked.find(({ uci }) => uci === move.uci)?.mistake;
         if (mark?.cost !== move.cost) report(`${where}.cost`, "must be the set-up's mark's cost");
@@ -453,6 +453,7 @@ function checkLines(
       if (!erring && node.end && move.then) report(`${where}.then`, 'is past the end of the line');
       const after = legalAfter(here, move.uci, where, report);
       if (after && move.then) visit(move.then, after, `${where}.then`, depth + 1);
+      // Over by the board alone, the fifty-move rule too, as the walk's `resultAt` reads it.
       else if (after && erring && move.cost !== undefined && !gameResult(after, 1))
         report(`${where}.then`, 'needs the move that punishes the mistake');
     });
@@ -498,10 +499,12 @@ function checkLineNode(
 
 /**
  * Checks one move of a set-up's lines: counts and a cost on the erring side's
- * moves only, and some band's games on each but the best defence.
+ * moves only, each but the best defence one some band plays enough of its
+ * games at the position (`isMetReply`), as the importer keeps them.
  */
 function checkLineMove(
   lesson: Lesson,
+  node: SetupNode,
   move: SetupMove,
   erring: boolean,
   path: string,
@@ -513,8 +516,8 @@ function checkLineMove(
     return;
   }
   checkPerBand(lesson, games, COUNT, `${path}.games`, report, true);
-  if (games?.every((count) => count === 0) && !isBestDefence(move))
-    report(`${path}.games`, 'is 0 in every band, which only the best defence may be');
+  if (games && !isMetReply(node, move) && !isBestDefence(move))
+    report(`${path}.games`, 'is rare or thin in every band, which only the best defence may be');
   const [isCost, range] = MISTAKE_COST;
   if (cost !== undefined && !isCost(cost)) report(`${path}.cost`, `must be ${range}`);
 }

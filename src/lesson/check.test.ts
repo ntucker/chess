@@ -794,6 +794,21 @@ describe('checkLesson', () => {
       ]);
       // No game may play the best defence.
       expect(withLines({ ...good, moves: [g5, { ...d5, games: [0, 0] }] })).toEqual([]);
+      // Any other reply some band plays 5% of its games at a position 100 or more reach.
+      const rare: SetupNode = {
+        ...good,
+        games: [100, 50],
+        moves: [
+          { ...g5, games: [4, 20] },
+          { ...d5, games: [90, 30] },
+        ],
+      };
+      expect(withLines(rare)).toEqual([
+        {
+          path: `${at}.moves[0].games`,
+          message: 'is rare or thin in every band, which only the best defence may be',
+        },
+      ]);
       // Without its best-play score, a reader can't tell the best defence.
       const unscored = { ...good, moves: [g5, { ...d5, then: { moves: [] } }] };
       expect(withLines(unscored)).toEqual([

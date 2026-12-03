@@ -141,10 +141,11 @@ describe('withBestDefence', () => {
   });
 });
 
+// After 5.d3 Bc5: White's 6.Be2 and 6.Bg5, then 6...Nxe4 and White's 7.Bxd8.
+const setup = { ...reached(`${OPENING} d3 Bc5`), reach: 1 };
+const uciOf = (sans: string) => reached(`${OPENING} d3 Bc5 ${sans}`).line.at(-1)!;
+
 describe('withGames', () => {
-  // After 5.d3 Bc5: White's 6.Be2 and 6.Bg5, then 6...Nxe4 and White's 7.Bxd8.
-  const setup = { ...reached(`${OPENING} d3 Bc5`), reach: 1 };
-  const uciOf = (sans: string) => reached(`${OPENING} d3 Bc5 ${sans}`).line.at(-1)!;
   const afterNxe4 = reached(`${OPENING} d3 Bc5 Bg5 Nxe4`).key;
   const lines = {
     moves: [
@@ -157,16 +158,16 @@ describe('withGames', () => {
       { uci: uciOf('Be2') },
     ],
   };
-  // The first band plays 6.Bg5 30 times in 100, the second never.
+  // The first band plays 6.Bg5 300 times in 1,000, the second never.
   const answers = (key: string, band: number) =>
     key === setup.key
       ? repliesFrom(
           key,
-          band ? { [uciOf('Be2')]: 50 } : { [uciOf('Be2')]: 70, [uciOf('Bg5')]: 30 },
+          band ? { [uciOf('Be2')]: 500 } : { [uciOf('Be2')]: 700, [uciOf('Bg5')]: 300 },
           0,
-          100,
+          1000,
         )
-      : repliesFrom(key, { [uciOf('Bg5 Nxe4 Bxd8')]: 12 }, 0, 30);
+      : repliesFrom(key, { [uciOf('Bg5 Nxe4 Bxd8')]: 120 }, 0, 300);
 
   it("counts each band's games, the most played over every band first, asking only where a game of the band reaches", () => {
     const asked: string[] = [];
@@ -186,17 +187,20 @@ describe('withGames', () => {
     expect(asked).toEqual([`0 ${afterNxe4}`]);
     known.add(asked[0]);
     expect(withGames(lines, setup, 2, replies)).toEqual({
-      games: [100, 100],
+      games: [1000, 1000],
       moves: [
-        { uci: uciOf('Be2'), games: [70, 50] },
+        { uci: uciOf('Be2'), games: [700, 500] },
         {
           uci: uciOf('Bg5'),
-          games: [30, 0],
+          games: [300, 0],
           then: {
             moves: [
               {
                 uci: uciOf('Bg5 Nxe4'),
-                then: { games: [30, 0], moves: [{ uci: uciOf('Bg5 Nxe4 Bxd8'), games: [12, 0] }] },
+                then: {
+                  games: [300, 0],
+                  moves: [{ uci: uciOf('Bg5 Nxe4 Bxd8'), games: [120, 0] }],
+                },
               },
             ],
           },
@@ -276,9 +280,6 @@ describe('withGames', () => {
 });
 
 describe('withAnswers', () => {
-  const setup = { ...reached(`${OPENING} d3 Bc5`), reach: 1 };
-  const uciOf = (sans: string) => reached(`${OPENING} d3 Bc5 ${sans}`).line.at(-1)!;
-
   it('answers each mistake whose line stopped open with the reply that punishes it', () => {
     const lines = { moves: [{ uci: uciOf('Bg5'), cost: 0.5 }, { uci: uciOf('Be2') }] };
     expect(withAnswers(lines, setup, () => uciOf('Bg5 Nxe4'))).toEqual({
@@ -287,5 +288,23 @@ describe('withAnswers', () => {
         { uci: uciOf('Be2') },
       ],
     });
+  });
+  it('answers a mistake deeper in a line', () => {
+    const [bg5, nxe4, bxd8, bxf2] = ['Bg5', 'Bg5 Nxe4', 'Bg5 Nxe4 Bxd8', 'Bg5 Nxe4 Bxd8 Bxf2+'].map(
+      uciOf,
+    );
+    const deep = (then?: SetupNode) => ({
+      moves: [
+        {
+          uci: bg5,
+          then: {
+            moves: [
+              { uci: nxe4, then: { moves: [{ uci: bxd8, cost: 0.4, ...(then && { then }) }] } },
+            ],
+          },
+        },
+      ],
+    });
+    expect(withAnswers(deep(), setup, () => bxf2)).toEqual(deep({ moves: [{ uci: bxf2 }] }));
   });
 });
