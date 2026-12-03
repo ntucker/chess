@@ -13,7 +13,7 @@ import { gameResult, parsePosition, playLine, playMove, positionKey } from '@/ga
 
 import type { LineEnd } from '@/opportunity/setups';
 
-import type { Lesson, PositionKey, SetupMove, SetupNode, Uci } from './lesson';
+import type { Lesson, Note, PositionKey, SetupMove, SetupNode, Uci } from './lesson';
 import { startsWith } from './openings';
 import { lessonOpportunities, type SetupOpportunity } from './opportunities';
 import { guideMove, lineKeys } from './select';
@@ -66,6 +66,9 @@ export interface OpportunityGuide {
   /** "Get there": the opponent's move before the entering move, with its share, where it has one. */
   readonly before?: GuideMove & { readonly share?: number };
   readonly entering: GuideMove;
+  /** What the set-up is called and why it works, where the importer wrote them (`SetupMeasure.name`, `SetupMeasure.idea`). */
+  readonly name?: string;
+  readonly idea?: Note;
   /** The opponent's replies at the set-up, most played in the band first. */
   readonly replies: readonly GuideReply[];
   /** The list row's cause and effect: the likeliest mistake at the set-up, where there is one. */
@@ -121,7 +124,7 @@ const trees = new WeakMap<Lesson, Map<string, Tree | undefined>>();
 const guides = new WeakMap<Tree, Map<string, OpportunityGuide>>();
 
 /** A guide before a band is read: the stored moves each row counts its share among. */
-interface Tree {
+interface Tree extends Pick<OpportunityGuide, 'name' | 'idea'> {
   readonly key: PositionKey;
   readonly line: readonly Uci[];
   /** The opponent's move before the entering move, and the position it is played in. */
@@ -144,7 +147,8 @@ interface Row {
 }
 
 function buildTree(lesson: Lesson, key: PositionKey): Tree | undefined {
-  const lines = lesson.positions[key]?.setup?.lines;
+  const setup = lesson.positions[key]?.setup;
+  const lines = setup?.lines;
   if (!lines) return undefined;
   // The line in, without a band: whether it is listed doesn't depend on the band's numbers.
   const row = lessonOpportunities(lesson, undefined, []).setups.find((setup) => setup.key === key);
@@ -161,6 +165,8 @@ function buildTree(lesson: Lesson, key: PositionKey): Tree | undefined {
     line,
     before: beforeAt >= 0 ? { ...moveAt(beforeAt), at: steps[beforeAt].key } : undefined,
     entering: moveAt(line.length - 1),
+    name: setup.name,
+    idea: setup.idea,
     replies: branchesAt(lines, pos, line.length, [], true),
   };
 }
@@ -246,6 +252,8 @@ function inBand(lesson: Lesson, tree: Tree, band: number | undefined): Opportuni
     line: tree.line,
     before: tree.before && withShare(lesson, tree.before, band),
     entering: tree.entering,
+    name: tree.name,
+    idea: tree.idea,
     replies,
     cause: likeliest && {
       reply: likeliest,

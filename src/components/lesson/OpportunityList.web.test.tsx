@@ -544,11 +544,13 @@ describe('a set-up with stored lines (plan, piece 6)', () => {
   it('reads as cause and effect, and opens in place with the game where it is', () => {
     const onGuide = jest.fn<Props['onGuide']>();
     const row = render({ lesson: GUIDED, onGuide }, (host) => {
-      const found = rowsIn(host).find((each) => each.textContent?.startsWith('5...Bc5'))!;
+      const found = rowsIn(host).find((each) => each.textContent?.includes('after 5.d3'))!;
       act(() => found.click());
       return found.textContent;
     });
+    // Its name first (plan, piece 8), then its line.
     expect(row).toMatch(/after 5\.d3 \d+%: 5…Bc5 · 6\.Bg5\? \d+% Nxe4! # \+1/);
+    expect(row?.startsWith(guide.name!)).toBe(true);
     expect(onGuide).toHaveBeenCalledWith(key);
   });
 
@@ -566,6 +568,9 @@ describe('a set-up with stored lines (plan, piece 6)', () => {
       });
       return text;
     });
+    // Its name and idea (plan, piece 8) above the tree.
+    expect(shown).toContain(guide.name!);
+    expect(shown).toContain(guide.idea!.text);
     expect(shown).toContain('Get there');
     expect(shown).toContain("White's replies");
     expect(shown).toContain('best');
@@ -591,10 +596,10 @@ describe('a set-up with stored lines (plan, piece 6)', () => {
       act(() => buttons.find((each) => each.textContent?.endsWith('further down'))!.click());
       return buttons.map((each) => each.getAttribute('aria-label') ?? '');
     });
-    const at = labels.findIndex((label) => label.startsWith('5...Bc5, likeliest mistake 6.Bg5'));
+    const at = labels.findIndex((label) => label.includes('5...Bc5, likeliest mistake 6.Bg5'));
     const further = labels.findIndex((label) => label.endsWith('further down'));
     // Between them, 6.Bg5 Nxe4 among the rows set in under it.
-    expect(labels.slice(at + 1, further)).toContainEqual(expect.stringMatching(/^6\.\.\.Nxe4, /));
+    expect(labels.slice(at + 1, further)).toContainEqual(expect.stringContaining(', 6...Nxe4, '));
     expect(onGuide).toHaveBeenCalledWith(key);
   });
 
@@ -622,13 +627,13 @@ describe('a set-up with stored lines (plan, piece 6)', () => {
         (each) => each.getAttribute('aria-label') ?? '',
       ),
     );
-    const at = labels.findIndex((label) => label.startsWith('5...Bc5, likeliest mistake 6.Bg5'));
+    const at = labels.findIndex((label) => label.includes('5...Bc5, likeliest mistake 6.Bg5'));
     const further = labels.findIndex((label) => label.endsWith('further down'));
     const setIn = labels.slice(at + 1, further);
     for (const each of deeper) {
       const { san, line } = listed.get(each)!;
-      const label = `${numberedMove(san, line.length)}, `;
-      expect(setIn.some((each) => each.startsWith(label))).toBe(true);
+      const label = `, ${numberedMove(san, line.length)}, `;
+      expect(setIn.some((each) => each.includes(label))).toBe(true);
     }
   });
 });

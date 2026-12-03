@@ -11,11 +11,12 @@ import { Notation } from '@/components/Notation';
 import { Tip } from '@/components/Tip';
 import { useCloseKeys } from '@/components/useCloseKeys';
 import { type Color, colorName, shownMove } from '@/game/replay';
-import type { PositionKey, Uci } from '@/lesson/lesson';
+import type { Note, PositionKey, Uci } from '@/lesson/lesson';
 import type { GuideMove, GuideReply, OpportunityGuide as Guide } from '@/lesson/opportunityGuide';
 import { type Density, FadingScroll } from '@/theme/Narrow';
 import { fonts, lineHeightOf } from '@/theme/theme';
 
+import { ModelMark } from './IdeaCard';
 import {
   CARD_ROWS_HEIGHT,
   MATE_MARK,
@@ -41,8 +42,8 @@ interface Props {
 
 /**
  * An opened opportunity, in the list's place (docs/plans/opportunity-guide.md):
- * a back button, its name (the entering move, until set-ups have names) and
- * meters, then its tree, open: "Get there", the route to the set-up, then
+ * a back button, its name (else the entering move) and meters, its idea in
+ * one sentence where the importer wrote one, then its tree, open: "Get there", the route to the set-up, then
  * each of the opponent's replies walked to its end, every opponent move with
  * its share in the band and none of the learner's. A mistake is red with a
  * "?", its cost beside it (or # where it is mated), the learner's answer
@@ -58,7 +59,7 @@ export function OpportunityGuide({
   onBack,
   density,
 }: Props) {
-  const name = movePhrase(guide.entering);
+  const name = guide.name ?? movePhrase(guide.entering);
   const folding = guideFolding(here, onJump, density);
   // Escape, and Android's Back, close it as they would a dialog.
   useCloseKeys(onBack);
@@ -86,11 +87,12 @@ export function OpportunityGuide({
         >
           <Eyebrow>Opportunity</Eyebrow>
           <Text role="headingSm" numberOfLines={1}>
-            <Notation>{name}</Notation>
+            {guide.name ?? <Notation>{name}</Notation>}
           </Text>
         </View>
         <Meters {...meters} meter={styles.meter} />
       </View>
+      {guide.idea ? <Idea note={guide.idea} /> : null}
       <Surface elevation="sunken" border="subtle" radius="md" style={styles.card}>
         {/* Capped in a wide panel, as the list is, leaving the scoresheet in view; a phone's page scrolls it. */}
         {density === 'comfortable' ? (
@@ -99,6 +101,18 @@ export function OpportunityGuide({
           rows
         )}
       </Surface>
+    </View>
+  );
+}
+
+/** The set-up's idea: its sentence, and the mark crediting the model that wrote it. */
+function Idea({ note }: { readonly note: Note }) {
+  return (
+    <View style={styles.idea}>
+      <Text role="bodySm" tone="secondary" style={styles.ideaText}>
+        {note.text}
+      </Text>
+      {note.model ? <ModelMark model={note.model} explains="set-up" /> : null}
     </View>
   );
 }
@@ -412,6 +426,8 @@ const styles = StyleSheet.create({
   guide: { gap: 12 },
   head: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 38 },
   title: { flex: 1, minWidth: 0 },
+  idea: { flexDirection: 'row', alignItems: 'flex-start', gap: 6 },
+  ideaText: { flex: 1, minWidth: 0 },
   meter: { width: 44, gap: 3 },
   card: { overflow: 'hidden', paddingVertical: 6, paddingRight: 6 },
   capped: { maxHeight: CARD_ROWS_HEIGHT },

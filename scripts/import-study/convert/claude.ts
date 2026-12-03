@@ -38,11 +38,11 @@ export const MODELS = {
  * the cache keys are the same as before addenda existed, so stored answers
  * still match.
  */
-export type Ask<T = Comment> = (
+export type Ask<T = Comment, A extends Answer = Answer> = (
   model: AiModel,
   items: readonly T[],
   addendum?: string,
-) => Promise<Map<string, Answer>>;
+) => Promise<Map<string, A>>;
 
 /** Comments per request by default: enough to share the prompt, few enough to answer carefully. */
 const BATCH = 20;
@@ -51,8 +51,13 @@ export const PARALLEL = 4;
 
 export type Effort = 'low' | 'medium' | 'high' | 'xhigh' | 'max';
 
-interface Options<T> {
+interface Options<T, A extends Answer> {
   readonly learner: Color;
+  /**
+   * What the model answers with: a JSON Schema, and a reader that refuses
+   * anything else. The converter's notes (`SCHEMA`, `asAnswer`) by default.
+   */
+  readonly answer?: { readonly schema: object; readonly read: (value: unknown) => A | undefined };
   /** The system prompt, with {LEARNER} and {OPPONENT} for the sides; the comment converter's by default. */
   readonly prompt?: string;
   /**
@@ -73,14 +78,15 @@ interface Options<T> {
   readonly log?: (message: string) => void;
 }
 
-export interface ClaudeCli<T> {
-  readonly ask: Ask<T>;
+export interface ClaudeCli<T, A extends Answer = Answer> {
+  readonly ask: Ask<T, A>;
   /** Rewrites the answers file with only the answers this run used, so stale ones don't pile up. */
   readonly saveUsed: () => void;
 }
 
-export function claudeCli<T extends { readonly id: string } = Comment>({
+export function claudeCli<T extends { readonly id: string } = Comment, A extends Answer = Answer>({
   learner,
+  answer: shape = { schema: SCHEMA, read: asAnswer as (value: unknown) => A | undefined },
   prompt: template = PROMPT,
   keyOf: itemKey = (item) => item,
   effort,
@@ -89,23 +95,23 @@ export function claudeCli<T extends { readonly id: string } = Comment>({
   cacheFile,
   callModel = true,
   log = console.log,
-}: Options<T>): ClaudeCli<T> {
+}: Options<T, A>): ClaudeCli<T, A> {
   const prompt = template
     .replaceAll('{LEARNER}', colorName(learner))
     .replaceAll('{OPPONENT}', colorName(opposite(learner)));
-  const cache = answersFile<{ key: string; answer: Answer }>(
+  const cache = answersFile<{ key: string; answer: A }>(
     cacheFile,
     (row) => row.key,
-    (row) => asAnswer(row.answer) !== undefined,
+    (row) => shape.read(row.answer) !== undefined,
   );
   const keyOf = (model: AiModel, system: string, item: T) =>
     createHash('sha256')
       .update(JSON.stringify([model, system, itemKey(item)]))
       .digest('hex');
 
-  const ask: Ask<T> = async (model, items, addendum = '') => {
+  const ask: Ask<T, A> = async (model, items, addendum = '') => {
     const system = prompt + addendum;
-    const answers = new Map<string, Answer>();
+    const answers = new Map<string, A>();
     const keys = new Map(items.map((item) => [item.id, keyOf(model, system, item)]));
     const asking: T[] = [];
     for (const item of items) {
@@ -129,7 +135,7 @@ export function claudeCli<T extends { readonly id: string } = Comment>({
     let cost = 0;
     await pool(batches, PARALLEL, async (group) => {
       try {
-        const result = await request(model, system, group, effort);
+        const result = await request(model, system, group, shape, effort);
         cost += result.cost;
         const asked = new Set(group.map((item) => item.id));
         for (const answer of result.answers) {
@@ -152,15 +158,16 @@ export function claudeCli<T extends { readonly id: string } = Comment>({
 }
 
 /** One `claude -p` run: the prompt as the system prompt, the items as the message, no tools. */
-async function request(
+async function request<A extends Answer>(
   model: AiModel,
   prompt: string,
   items: readonly unknown[],
+  { schema, read }: NonNullable<Options<unknown, A>['answer']>,
   effort: Effort | undefined,
-): Promise<{ answers: Answer[]; cost: number }> {
-  const { output, cost } = await claudeJson(model, prompt, JSON.stringify(items), SCHEMA, effort);
+): Promise<{ answers: A[]; cost: number }> {
+  const { output, cost } = await claudeJson(model, prompt, JSON.stringify(items), schema, effort);
   const { comments: answers } = (output ?? {}) as { comments?: unknown[] };
-  return { answers: (answers ?? []).flatMap((answer) => asAnswer(answer) ?? []), cost };
+  return { answers: (answers ?? []).flatMap((answer) => read(answer) ?? []), cost };
 }
 
 /**

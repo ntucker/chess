@@ -721,6 +721,55 @@ describe('checkLesson', () => {
       ]);
     });
 
+    it("holds a set-up's name to a few words and its idea to a generated note's rules, on its board", () => {
+      const POPULARITY = { ratingBands: [1000, 1200], speeds: ['blitz'], date: '2026-11-18' };
+      const [c6, d4] = [positionKey(afterC6), positionKey(afterD4)];
+      const named = (name?: string, idea?: Note) => {
+        const lesson: Lesson = marking(
+          { uci: 'g7g5', mistake: { cost: 0.3 } },
+          { popularity: POPULARITY },
+        );
+        const setup = { won: [0.3, 0.25], score: [0.9, 0.9], cost: [0.02, 0], name, idea };
+        return checkLesson({
+          ...lesson,
+          positions: {
+            ...lesson.positions,
+            [c6]: { ...lesson.positions[c6], bestPlay: 0.5 },
+            [d4]: { ...lesson.positions[d4], bestPlay: 0.45, setup },
+          },
+        });
+      };
+      // After 2.d4, White's pawn on d4 controls c5 and e5.
+      const idea: Note = {
+        text: 'If Black pushes the g-pawn, your bishop takes it for nothing.',
+        generated: true,
+        model: 'claude-fable-5-2',
+        ideas: [{ type: 'purpose', from: 'd4', relation: 'controls', targets: ['c5', 'e5'] }],
+      };
+      expect(named('Loose pawn on g5', idea)).toEqual([]);
+      const at = `positions["${d4}"].setup`;
+      expect(named('After Bxg5 the pawn falls')).toEqual([
+        { path: `${at}.name`, message: 'names a move in notation' },
+      ]);
+      expect(named('One two three four five six')).toEqual([
+        { path: `${at}.name`, message: 'has 6 words (most 5)' },
+      ]);
+      const { generated: _, ...guides } = idea;
+      expect(named(undefined, guides)).toEqual([
+        { path: `${at}.idea`, message: 'must be generated: no guide wrote it' },
+      ]);
+      // Checked on the set-up's board, where e5 is empty.
+      const wrong: Note = {
+        ...idea,
+        model: undefined,
+        ideas: [{ type: 'purpose', from: 'e5', relation: 'controls', targets: ['d4'] }],
+      };
+      expect(named(undefined, wrong).map(({ path }) => path)).toEqual([
+        `${at}.idea.model`,
+        `${at}.idea.ideas[0]`,
+      ]);
+    });
+
     it("holds a set-up's lines to counts on the erring side, one punishing move, and its marks' costs", () => {
       const POPULARITY = { ratingBands: [1000, 1200], speeds: ['blitz'], date: '2026-11-18' };
       const [c6, d4] = [positionKey(afterC6), positionKey(afterD4)];

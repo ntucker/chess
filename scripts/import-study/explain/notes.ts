@@ -23,7 +23,7 @@ import type { BookMove } from './items';
  * such word, stricter than ./unexplained.ts's VERDICT, which finds a guide's
  * note that says nothing else.
  */
-const VERDICT =
+export const VERDICT =
   /\b(?:equal(?:ity)?|better|worse|advantage|edge)\b|\b(?:is|are|stands?) (?:winning|losing)\b/i;
 /**
  * Winning material: "wins the pawn back", "winning a rook for a bishop",
@@ -83,8 +83,10 @@ function winsNow(clause: string, notNowAfter: RegExp): boolean {
 const AHEAD =
   /\b(?:you|you're|leaving you|keeps you)\b[^.,;]*?\b(?:(?:pawn|piece|exchange) (?:up|ahead)|extra (?:pawn|piece))\b|\byour extra (?:pawn|piece)\b/i;
 
-/** A book move as the guards read it: the boards around it and Stockfish's reply. */
-type Played = Pick<BookMove, 'fenBefore' | 'fenAfter' | 'engine'>;
+/** A move as the guards read it: the boards around it and the opponent's best reply. */
+type Played = Pick<BookMove, 'fenBefore' | 'fenAfter'> & {
+  readonly engine: Pick<BookMove['engine'], 'reply'>;
+};
 
 export type Explained =
   | { readonly note: Note }
@@ -92,7 +94,7 @@ export type Explained =
   /** The model found no idea it was sure of. */
   | { readonly none: true };
 
-/** `answer` as the note on the book move `move`, credited to `model`, which wrote it. */
+/** `answer` as the note on the move `move` (a book move, or a set-up's entering move), credited to `model`, which wrote it. */
 export function explainedNote(answer: Answer, move: Played, model: AiModel): Explained {
   const after = parsePosition(move.fenAfter)!;
   const [written] = answer.notes.filter((note) => note.about === 'move');

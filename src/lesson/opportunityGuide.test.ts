@@ -45,6 +45,13 @@ describe('opportunityGuide', () => {
     expect(guide.nested.map(({ next }) => next)).toContain(keyAfter(...BC5, 'Bg5', 'Nxe4'));
   });
 
+  it("carries the set-up's name and idea where the importer wrote them (plan, piece 8)", () => {
+    const { setup } = SHIPPED.positions[keyAfter(...BC5)];
+    const guide = guideOf(SHIPPED, BC5, BAND_1400);
+    expect(guide.name).toBeDefined();
+    expect([guide.name, guide.idea]).toEqual([setup!.name, setup!.idea]);
+  });
+
   it('is the same with games removed from every learner move: our moves are never picked by games', () => {
     const stripped: Lesson = {
       ...SHIPPED,

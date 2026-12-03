@@ -495,8 +495,8 @@ interface ListRow {
  * A measured set-up as a row: a press plays up to the learner's entering
  * move, for the learner to play it (Definition), and a preview shows its
  * likeliest cue. Set up is its reach, Trapped the share of its lines that end
- * above the baseline, Gain what each of those pays. Its name is its
- * likeliest named cue's.
+ * above the baseline, Gain what each of those pays. Its name is its guide's,
+ * else its likeliest named cue's.
  */
 function measuredRow(
   setup: SetupOpportunity,
@@ -521,7 +521,7 @@ function measuredRow(
         : { mistake: likeliest.move.uci, reply: likeliest.reply, mates: likeliest.mates }),
     },
     san,
-    name: cues.find(({ move }) => move.mistake?.name)?.move.mistake?.name,
+    name: guide?.name ?? cues.find(({ move }) => move.mistake?.name)?.move.mistake?.name,
     ...setupMeters(setup),
     mark,
     hint: guide ? OPENS_GUIDE : 'Plays the line up to your set-up move',
@@ -694,7 +694,9 @@ function Row({
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={[
-          name ?? mistake,
+          name,
+          // A named row's move too, but once: without a guide, the caption is the move.
+          !name || guide ? mistake : undefined,
           guide ? spokenCause(guide) : caption,
           ...spokenMeters({ reach, share, gain }),
           mates && 'punished with mate',

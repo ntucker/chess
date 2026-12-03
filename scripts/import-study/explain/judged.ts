@@ -1,0 +1,47 @@
+import type { AiModel } from '@/lesson/lesson';
+
+import type { Answer } from '../convert/answer';
+import { MODELS, type Ask } from '../convert/claude';
+
+/** A note or name the app refused, and why: what a retry is told. */
+export interface Refusal {
+  readonly text: string;
+  readonly why: string;
+}
+
+/**
+ * The explain model's answers about `items`, each judged by `judge`; an item
+ * whose answer `refusals` finds refused is asked once more with `addendum`
+ * and those refusals, and only that second answer counts for it, so with
+ * none it is unanswered. Returns the results by item id and how many were
+ * asked again.
+ */
+export async function judgedAnswers<T extends { readonly id: string }, A extends Answer, R>(
+  items: readonly T[],
+  ask: Ask<T & { readonly refused?: readonly Refusal[] }, A>,
+  judge: (answer: A, item: T, model: AiModel) => R,
+  refusals: (result: R) => readonly Refusal[],
+  addendum: string,
+): Promise<{ readonly results: Map<string, R>; readonly retried: number }> {
+  const results = new Map<string, R>();
+  const model = MODELS.explain;
+  const round = async (
+    asked: readonly (T & { readonly refused?: readonly Refusal[] })[],
+    more?: string,
+  ) => {
+    const answers = await ask(model, asked, more);
+    for (const item of asked) {
+      const answer = answers.get(item.id);
+      if (answer) results.set(item.id, judge(answer, item, model));
+    }
+  };
+  await round(items);
+  const retry = items.flatMap((item) => {
+    const result = results.get(item.id);
+    const refused = result === undefined ? [] : refusals(result);
+    return refused.length > 0 ? [{ ...item, refused }] : [];
+  });
+  for (const { id } of retry) results.delete(id);
+  if (retry.length > 0) await round(retry, addendum);
+  return { results, retried: retry.length };
+}
