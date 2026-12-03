@@ -540,6 +540,13 @@ describe('OpportunityList', () => {
     expect(labels).toHaveLength(listed);
     expect(onSave).toHaveBeenCalledWith(found);
     expect(onGuide).toHaveBeenCalledWith(first.key);
+    // Saved too, its row forgets it and offers no second save.
+    const saved = { ...NONE_SAVED, setups: [found] };
+    const tips = render({ finder: { ...DONE, found: [found] }, saved }, (host) => [
+      bookmarksIn(host, UNSAVE_TIP).length,
+      bookmarksIn(host, SAVE_TIP).length,
+    ]);
+    expect(tips).toEqual([1, 0]);
   });
 
   it('lets the lesson list a saved set-up it lists too, forget it from its row, and open its guide', () => {

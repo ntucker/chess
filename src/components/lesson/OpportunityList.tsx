@@ -502,8 +502,8 @@ interface ListRow {
   readonly line: readonly Uci[];
   /**
    * What a press plays: `line`, or for a set-up, up to the learner's entering
-   * move. A set-up with a guide opens it instead (`guide`, or a saved or
-   * found one at the row's: `Row`'s `guideAt`).
+   * move. A set-up with a guide opens it instead (`guide`, or the guide of a
+   * saved or found set-up at a lesson row the lesson stores no lines for).
    */
   readonly plays: readonly Uci[];
   /** The row's key, which opening it names: a set-up row's set-up, else the position its mistake leads to (since lines transpose). */
@@ -680,7 +680,7 @@ function Row({
 }: {
   readonly row: ListRow;
   readonly actions: RowActions;
-  /** A saved or found set-up at a lesson row's that the lesson guides not, whose guide a press opens. */
+  /** A saved or found set-up at this lesson row, where the lesson stores no lines: a press opens its guide. */
   readonly guideAt?: PositionKey;
   readonly bookmark?: IconAction;
   /** A set-up further down the row above's tree, set in under it. */
