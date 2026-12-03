@@ -418,6 +418,9 @@ function checkScores(
   if (setup.lines) checkLines(lesson, setup.lines, pos, entry, `${at}.setup.lines`, report);
   const named = setup.name === undefined ? undefined : setupNameProblem(setup.name);
   if (named) report(`${at}.setup.name`, named);
+  // Only a set-up with lines has a guide to show them.
+  if (!setup.lines && (setup.name !== undefined || setup.idea))
+    report(`${at}.setup`, 'has a name or idea but no lines, so no guide shows them');
   if (setup.idea) {
     if (!setup.idea.generated) report(`${at}.setup.idea`, 'must be generated: no guide wrote it');
     checkNote(lesson, setup.idea, pos, `${at}.setup.idea`, report);

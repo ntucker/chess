@@ -724,12 +724,32 @@ describe('checkLesson', () => {
     it("holds a set-up's name to a few words and its idea to a generated note's rules, on its board", () => {
       const POPULARITY = { ratingBands: [1000, 1200], speeds: ['blitz'], date: '2026-11-18' };
       const [c6, d4] = [positionKey(afterC6), positionKey(afterD4)];
-      const named = (name?: string, idea?: Note) => {
+      // 2...g5? 3.Bxg5 wins; 2...d5 is the best defence.
+      const lines: SetupNode = {
+        games: [100, 100],
+        moves: [
+          {
+            uci: 'g7g5',
+            games: [10, 20],
+            cost: 0.3,
+            then: { end: 'won', moves: [{ uci: 'c1g5' }] },
+          },
+          { uci: 'd7d5', games: [90, 80], then: { moves: [], bestPlay: 0.45 } },
+        ],
+      };
+      const named = (name?: string, idea?: Note, guide: SetupNode | null = lines) => {
         const lesson: Lesson = marking(
           { uci: 'g7g5', mistake: { cost: 0.3 } },
           { popularity: POPULARITY },
         );
-        const setup = { won: [0.3, 0.25], score: [0.9, 0.9], cost: [0.02, 0], name, idea };
+        const setup = {
+          won: [0.3, 0.25],
+          score: [0.9, 0.9],
+          cost: [0.02, 0],
+          lines: guide ?? undefined,
+          name,
+          idea,
+        };
         return checkLesson({
           ...lesson,
           positions: {
@@ -748,6 +768,10 @@ describe('checkLesson', () => {
       };
       expect(named('Loose pawn on g5', idea)).toEqual([]);
       const at = `positions["${d4}"].setup`;
+      // No guide to show them in.
+      expect(named('Loose pawn on g5', idea, null)).toEqual([
+        { path: at, message: 'has a name or idea but no lines, so no guide shows them' },
+      ]);
       expect(named('After Bxg5 the pawn falls')).toEqual([
         { path: `${at}.name`, message: 'names a move in notation' },
       ]);
