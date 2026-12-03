@@ -36,7 +36,7 @@ import {
   guideSetup,
   type OpportunityGuide,
   opportunityGuide,
-  reachedRows,
+  guidePlace,
 } from '@/lesson/opportunityGuide';
 import {
   bandPlayers,
@@ -248,6 +248,8 @@ export function useLessonScreen({
   // The opportunity the address opened, as its guide where the lesson guides it, the learner's saved finds written in.
   const guide =
     opened === undefined || !withSaved ? undefined : opportunityGuide(withSaved, opened, band);
+  // Where the board is in it: which rows open, and what each candidate does in its trap.
+  const place = guide && guidePlace(guide, view.keys.slice(0, view.ply + 1));
   const preview = previewedCandidate(guidance.preview);
   const { acts, opportunity } = guidance;
   const trap = guidance.trapIn === 'card' ? guidance.trap : undefined;
@@ -354,6 +356,7 @@ export function useLessonScreen({
         rareShown,
         onShowRare: showRare,
         main: guidance.main,
+        steps: place?.steps,
         onPoint: pointCandidate,
       }
     : guidance.top.length
@@ -501,17 +504,17 @@ export function useLessonScreen({
             // one's players with it; a guide opens with the whole game where it is.
             onOpen: (line, key) => push(opportunityHref(id, line, key)),
             onGuide: openGuide,
-            opened: guide && {
-              guide,
-              meters: setupMeters(guideSetup(picked, band, shownLine, guide)),
-              here: view.key,
-              reached: reachedRows(guide, shownLine),
-              onJump: (path) => jumpTo(store, guide, path),
-              previewed: previewedGuideRow(guidance.preview),
-              onPreview: pointOpportunity,
-              onPreviewEnd: leave,
-              onBack: closeOpportunity,
-            },
+            opened: guide &&
+              place && {
+                guide,
+                meters: setupMeters(guideSetup(picked, band, shownLine, guide)),
+                place,
+                onJump: (path) => jumpTo(store, guide, path),
+                previewed: previewedGuideRow(guidance.preview),
+                onPreview: pointOpportunity,
+                onPreviewEnd: leave,
+                onBack: closeOpportunity,
+              },
             previewed: previewedSetup(guidance.preview),
             onPreview: pointOpportunity,
             onPreviewEnd: leave,

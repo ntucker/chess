@@ -11,7 +11,7 @@ import { lineKeys } from '@/lesson/select';
 import type { SetupPreview } from '@/lesson/view';
 import { readShippedLesson, uciLine } from '@/lesson/lesson.fixture';
 import { lessonOpportunities } from '@/lesson/opportunities';
-import { opportunityGuide } from '@/lesson/opportunityGuide';
+import { guidePlace, opportunityGuide } from '@/lesson/opportunityGuide';
 import { BC5, withoutStoredLines } from '@/lesson/opportunityGuide.fixture';
 import type { Find } from '@/opportunity/finder';
 import { cueOf, savedFind } from '@/opportunity/saved';
@@ -528,8 +528,7 @@ describe('a set-up with stored lines (plan, piece 6)', () => {
     const opened: OpenedOpportunity = {
       guide: opportunityGuide(GUIDED, key, BAND)!,
       meters: {},
-      here: key,
-      reached: new Set(),
+      place: guidePlace(opportunityGuide(GUIDED, key, BAND)!, [key]),
       onJump,
       onPreview: () => {},
       onPreviewEnd: () => {},

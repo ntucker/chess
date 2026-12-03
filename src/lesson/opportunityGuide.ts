@@ -349,22 +349,73 @@ function matesAfter(reply: GuideReply): boolean {
 }
 
 /**
- * The rows of `guide` the board's `line` (the moves from the start to the
- * position it shows) has played through: each whose answer (its `next`) the
- * line reached, by any move order, and each above one. Their branches open,
- * as the book opens the line the board is in, so playing on reveals the
- * guide a step at a time. Example: under the Stafford's 5.d3 Bc5, the board
- * after 6.Bg5 Nxe4 has reached 6.Bg5's row, which opens on 7.Bxd8 and
- * 7.dxe4; after 6.Bg5 alone, none, so every branch stays folded.
+ * What a move at the board's position does in an opened guide's trap, for
+ * the candidate list: the learner's entering move sets it up; each of the
+ * opponent's replies has its cost where it is a mistake, mates where the
+ * learner's answer does, is the best defence, or none, and the learner's
+ * answer after it; the learner's answer after a reply punishes it where it
+ * was a mistake, and mates where it does.
  */
-export function reachedRows(guide: OpportunityGuide, line: readonly Uci[]): ReadonlySet<string> {
-  const keys = new Set(lineKeys(line));
+export type GuideStep =
+  | { readonly kind: 'enters' }
+  | {
+      readonly kind: 'reply';
+      readonly cost?: number;
+      readonly mates: boolean;
+      readonly best: boolean;
+      readonly answer?: GuideMove;
+    }
+  | { readonly kind: 'answer'; readonly punishes?: GuideMove; readonly mates: boolean };
+
+/** Where the board is in an opened guide (`guidePlace`). */
+export interface GuidePlace {
+  /**
+   * The rows the board's line has played through, whose branches open: each
+   * whose answer (its `next`) the line reached, by any move order, and each above one.
+   */
+  readonly reached: ReadonlySet<string>;
+  /** The rows being played, from the opponent's move on: two lines can reach one position. */
+  readonly playing: ReadonlySet<string>;
+  /** The board is on "Get there": where the entering move is played, or at the set-up. */
+  readonly route: boolean;
+  /** What each move at the board's position does in the trap, where the guide has it. */
+  readonly steps: ReadonlyMap<Uci, GuideStep>;
+}
+
+/**
+ * Where the board is in `guide`, `keys` its line's positions from the start
+ * to the one it shows. Playing on reveals the guide a step at a time, as the
+ * book does. Example: under the Stafford's 5.d3 Bc5, after 6.Bg5 the 6.Bg5
+ * row is being played, its branch still folded, and 6...Nxe4 punishes it;
+ * after 6...Nxe4 the branch opens, and 7.Bxd8 is a mistake 7...Bxf2+ mates
+ * after.
+ */
+export function guidePlace(guide: OpportunityGuide, keys: readonly PositionKey[]): GuidePlace {
+  const here = keys.at(-1);
+  const line = new Set(keys);
   const reached = new Set<string>();
+  const playing = new Set<string>();
+  const steps = new Map<Uci, GuideStep>();
+  const replyStep = (rows: readonly GuideReply[]) => {
+    for (const { move, cost, end, best, answer } of rows) {
+      steps.set(move.uci, { kind: 'reply', cost, mates: end === 'mate', best, answer });
+    }
+  };
+  if (here === guide.enteringAt) steps.set(guide.entering.uci, { kind: 'enters' });
+  if (here === guide.key) replyStep(guide.replies);
   const visit = (rows: readonly GuideReply[]): boolean => {
     let any = false;
     for (const reply of rows) {
+      const { after, next, answer } = reply;
+      if (here === after || here === next) playing.add(reply.id);
+      if (answer && here === after) {
+        const punishes = reply.cost === undefined ? undefined : reply.move;
+        steps.set(answer.uci, { kind: 'answer', punishes, mates: reply.end === 'mate' });
+      }
+      if (answer && here === next) replyStep(reply.replies);
       // Every row under it is visited, since two branches can reach one position.
-      if (visit(reply.replies) || keys.has(reply.next)) {
+      const under = visit(reply.replies);
+      if (under || line.has(next)) {
         reached.add(reply.id);
         any = true;
       }
@@ -372,7 +423,12 @@ export function reachedRows(guide: OpportunityGuide, line: readonly Uci[]): Read
     return any;
   };
   visit(guide.replies);
-  return reached;
+  return {
+    reached,
+    playing,
+    route: here === guide.enteringAt || here === guide.key,
+    steps,
+  };
 }
 
 /**

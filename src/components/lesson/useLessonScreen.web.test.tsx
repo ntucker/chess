@@ -233,7 +233,7 @@ describe('useLessonScreen', () => {
       );
     });
     const opened = () => shown().opportunities!.opened!;
-    expect(opened()).toMatchObject({ guide: { key: setup }, here: keyAfter(...START) });
+    expect(opened()).toMatchObject({ guide: { key: setup }, place: { route: false } });
     const meters = opened().meters;
     expect(meters.reach).toBeGreaterThan(0);
     // Past the game's moves: a game having played the line.
@@ -241,7 +241,11 @@ describe('useLessonScreen', () => {
     await act(async () => opened().onJump(mistake.slice(BC5.length)));
     expect(shown().board.game.moves).toEqual(mistake);
     // The board played through 6.Bg5's answer: its branch opens.
-    expect([...opened().reached]).toEqual([mistake.slice(BC5.length, BC5.length + 1).join(' ')]);
+    expect([...opened().place.reached]).toEqual([mistake[BC5.length]]);
+    // The candidates carry the trap's next step: White's replies there, with their costs.
+    const steps = shown().moves!.steps!;
+    expect([...steps.values()].every(({ kind }) => kind === 'reply')).toBe(true);
+    expect(steps.size).toBeGreaterThan(0);
     // Into its lines, the meters stay, read from where the learner enters it.
     expect(opened().meters).toEqual({ ...meters, reach: 1 });
     // On them: a step back, keeping the moves after it.
@@ -249,7 +253,7 @@ describe('useLessonScreen', () => {
     expect(shown().board.game.moves).toEqual(mistake);
     expect(shown().board.game.ply).toBe(BC5.length);
     // Stepped back, the board's line no longer plays through it.
-    expect(opened().reached.size).toBe(0);
+    expect(opened().place.reached.size).toBe(0);
     opened().onBack();
     expect(mockClose).toHaveBeenCalled();
   });

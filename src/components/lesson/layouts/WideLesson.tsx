@@ -20,13 +20,11 @@ import { LessonHeadline } from './LessonHeadline';
 /**
  * The lesson's panel beside the board: the headline, any trap or cue's card,
  * the moves over the idea, any list of opportunities, the scoresheet, then
- * the settings. An opened opportunity's guide comes before the moves, so it
- * stays beside the board as they are played.
+ * the settings.
  */
 export function WideLesson({ model }: { readonly model: LessonScreenModel }) {
   const labelled = useLabelled();
   const sections = useSections();
-  const guiding = !!model.opportunities?.opened;
   return (
     <Stack style={sections}>
       <LessonHeadline model={model} />
@@ -34,13 +32,6 @@ export function WideLesson({ model }: { readonly model: LessonScreenModel }) {
       {model.trap ? <TrapCard {...model.trap} /> : null}
       {model.cue ? <CueCard {...model.cue} /> : null}
       {model.opportunity ? <OpportunityCard {...model.opportunity} /> : null}
-      {/* An opened guide stays beside the board, its rows opening as the moves are played. */}
-      {model.opportunities && guiding ? (
-        <>
-          <OpportunityPanel {...model.opportunities} density="comfortable" />
-          <Separator />
-        </>
-      ) : null}
       {/* Leaving a row for the idea card keeps its preview, so its notes can be pointed at. */}
       {model.moves || model.idea ? (
         <PointingArea onLeave={model.onLeave} style={sections}>
@@ -48,7 +39,7 @@ export function WideLesson({ model }: { readonly model: LessonScreenModel }) {
           {model.idea ? <IdeaCard {...model.idea} density="comfortable" /> : null}
         </PointingArea>
       ) : null}
-      {model.opportunities && !guiding ? (
+      {model.opportunities ? (
         <>
           <Separator />
           <OpportunityPanel {...model.opportunities} density="comfortable" />

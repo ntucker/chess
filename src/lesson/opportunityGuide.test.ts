@@ -2,6 +2,8 @@ import { describe, expect, it } from '@jest/globals';
 
 import { keyTurn } from '@/game/replay';
 
+import { lineKeys } from './select';
+
 import type { Lesson } from './lesson';
 import { keyAfter, readShippedLesson, uciLine } from './lesson.fixture';
 import { BC5, START, storingLines, withLines } from './opportunityGuide.fixture';
@@ -13,7 +15,7 @@ import {
   guideRowPreview,
   type OpportunityGuide,
   opportunityGuide,
-  reachedRows,
+  guidePlace,
 } from './opportunityGuide';
 
 const SHIPPED = readShippedLesson('stafford');
@@ -159,17 +161,20 @@ describe('opportunityGuide', () => {
   });
 });
 
-describe('reachedRows', () => {
+describe('guidePlace', () => {
   const guide = guideOf(SHIPPED, BC5, BAND_1400);
-  const ids = (...sans: string[]) => [...reachedRows(guide, uciLine(...BC5, ...sans))];
+  const placeAfter = (...sans: string[]) => guidePlace(guide, lineKeys(uciLine(...BC5, ...sans)));
+  const bg5 = reply(guide, 'Bg5');
+  const bxd8 = bg5.replies.find(({ move }) => move.san === 'Bxd8')!;
 
   it("opens a row's branch once the board plays its answer, and the rows above it", () => {
-    expect(ids()).toEqual([]);
-    expect(ids('Bg5')).toEqual([]);
-    const bg5 = reply(guide, 'Bg5');
-    expect(ids('Bg5', 'Nxe4')).toEqual([bg5.id]);
-    const bxd8 = bg5.replies.find(({ move }) => move.san === 'Bxd8')!;
-    expect(ids('Bg5', 'Nxe4', 'Bxd8', bxd8.answer!.san)).toEqual([bxd8.id, bg5.id]);
+    expect([...placeAfter().reached]).toEqual([]);
+    expect([...placeAfter('Bg5').reached]).toEqual([]);
+    expect([...placeAfter('Bg5', 'Nxe4').reached]).toEqual([bg5.id]);
+    expect([...placeAfter('Bg5', 'Nxe4', 'Bxd8', bxd8.answer!.san).reached]).toEqual([
+      bxd8.id,
+      bg5.id,
+    ]);
   });
 
   it('follows the board by position, so another move order opens the same rows', () => {
@@ -177,12 +182,47 @@ describe('reachedRows', () => {
     const be2 = reply(guide, 'Be2');
     const castles = be2.replies.find(({ move }) => move.san === 'O-O')!;
     expect(castles.answer?.san).toBe('h5');
-    expect(ids('Be2', 'h5', 'O-O', 'Ng4')).toEqual([castles.id, be2.id]);
+    const place = placeAfter('Be2', 'h5', 'O-O', 'Ng4');
+    expect([...place.reached]).toEqual([castles.id, be2.id]);
+    expect([...place.playing]).toEqual([castles.id]);
   });
 
-  it('marks where the learner answers a reply: the position after it', () => {
-    expect(reply(guide, 'Bg5').after).toBe(keyAfter(...BC5, 'Bg5'));
-    expect(guide.enteringAt).toBe(keyAfter(...BC5.slice(0, -1)));
+  it('marks the row being played from the opponent\'s move on, and "Get there" from the entering move\'s', () => {
+    expect([...placeAfter('Bg5').playing]).toEqual([bg5.id]);
+    expect([...placeAfter('Bg5', 'Nxe4').playing]).toEqual([bg5.id]);
+    expect(guidePlace(guide, lineKeys(uciLine(...BC5.slice(0, -1)))).route).toBe(true);
+    expect(placeAfter().route).toBe(true);
+    expect(placeAfter('Bg5').route).toBe(false);
+  });
+
+  it("names each candidate's step in the trap: set-up, the replies' costs and answers, the punishment", () => {
+    const entering = uciLine(...BC5).at(-1)!;
+    const before = guidePlace(guide, lineKeys(uciLine(...BC5.slice(0, -1))));
+    expect(before.steps.get(entering)).toEqual({ kind: 'enters' });
+    const replies = placeAfter().steps;
+    expect(replies.get(bg5.move.uci)).toEqual({
+      kind: 'reply',
+      cost: bg5.cost,
+      mates: false,
+      best: false,
+      answer: bg5.answer,
+    });
+    expect(replies.get(reply(guide, 'Be2').move.uci)).toMatchObject({
+      best: true,
+      cost: undefined,
+    });
+    expect(placeAfter('Bg5').steps.get(bg5.answer!.uci)).toEqual({
+      kind: 'answer',
+      punishes: bg5.move,
+      mates: false,
+    });
+    // 7.Bxd8 Bxf2+ mates.
+    expect(placeAfter('Bg5', 'Nxe4').steps.get(bxd8.move.uci)).toMatchObject({ mates: true });
+    expect(placeAfter('Bg5', 'Nxe4', 'Bxd8').steps.get(bxd8.answer!.uci)).toEqual({
+      kind: 'answer',
+      punishes: bxd8.move,
+      mates: true,
+    });
   });
 });
 

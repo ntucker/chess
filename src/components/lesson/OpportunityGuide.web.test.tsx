@@ -5,11 +5,14 @@ import { SilkProvider } from '@reactive/silk-native';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 
-import { keyAfter, readShippedLesson } from '@/lesson/lesson.fixture';
-import { guideRowPreview, opportunityGuide } from '@/lesson/opportunityGuide';
+import { keyAfter, readShippedLesson, uciLine } from '@/lesson/lesson.fixture';
+import { guidePlace, guideRowPreview, opportunityGuide } from '@/lesson/opportunityGuide';
+import { lineKeys } from '@/lesson/select';
 import { BC5 } from '@/lesson/opportunityGuide.fixture';
 import { SettingsProvider } from '@/settings/SettingsProvider';
 import { themes } from '@/theme/theme';
+
+import { hidden } from '@/components/hidden.fixture';
 
 import { OpportunityGuide } from './OpportunityGuide';
 import { pointer, press } from './pointing.fixture';
@@ -35,6 +38,9 @@ const BG5_REPLY = GUIDE.replies.find(({ move }) => move.san === 'Bg5')!;
 const BG5 = guideRowPreview(GUIDE, BG5_REPLY);
 /** "Get there"'s row. */
 const GET_THERE = guideRowPreview(GUIDE);
+/** Where the board is in the guide after `sans` from the start. */
+const placeAfter = (...sans: string[]) => guidePlace(GUIDE, lineKeys(uciLine(...sans)));
+const AT_SETUP = placeAfter(...BC5);
 
 /**
  * Renders the guide with `props` in the page, where React Native Web listens
@@ -52,8 +58,7 @@ function render(props: Partial<Props>, inside: (host: HTMLElement) => void = () 
             guide={GUIDE}
             opponent="white"
             meters={{}}
-            here={KEY}
-            reached={new Set()}
+            place={AT_SETUP}
             onJump={() => {}}
             onPreview={() => {}}
             onPreviewEnd={() => {}}
@@ -170,23 +175,16 @@ describe('OpportunityGuide (plan, piece 7)', () => {
 });
 
 describe('OpportunityGuide, played move by move', () => {
-  /** Whether `row` shows: no branch above it is folded. */
-  const shows = (row: HTMLElement) => {
-    for (let at: HTMLElement | null = row; at; at = at.parentElement) {
-      if (getComputedStyle(at).display === 'none') return false;
-    }
-    return true;
-  };
   /** 6.Bg5 Nxe4 7.Bxd8, a row under 6.Bg5's. */
   const BXD8 = '7.Bxd8';
 
   it("folds every branch until the board plays through it, as the book's lines do", () => {
     render({}, (host) => {
-      expect(shows(rowIn(host, '6.Bg5'))).toBe(true);
-      expect(shows(rowIn(host, BXD8))).toBe(false);
+      expect(hidden(rowIn(host, '6.Bg5'))).toBe(false);
+      expect(hidden(rowIn(host, BXD8))).toBe(true);
     });
-    render({ reached: new Set([BG5_REPLY.id]) }, (host) => {
-      expect(shows(rowIn(host, BXD8))).toBe(true);
+    render({ place: placeAfter(...BC5, 'Bg5', 'Nxe4') }, (host) => {
+      expect(hidden(rowIn(host, BXD8))).toBe(false);
     });
   });
 
@@ -195,8 +193,12 @@ describe('OpportunityGuide, played move by move', () => {
       [...host.querySelectorAll('[role="button"]')]
         .filter((row) => row.getAttribute('aria-label')?.endsWith('where the board is'))
         .map((row) => row.getAttribute('aria-label')!.split(',')[0]);
-    render({ here: BG5_REPLY.after }, (host) => expect(marked(host)).toEqual(['6.Bg5']));
-    render({ here: BG5_REPLY.next }, (host) => expect(marked(host)).toEqual(['6.Bg5']));
-    render({ here: GUIDE.enteringAt }, (host) => expect(marked(host)).toEqual(['Get there']));
+    render({ place: placeAfter(...BC5, 'Bg5') }, (host) => expect(marked(host)).toEqual(['6.Bg5']));
+    render({ place: placeAfter(...BC5, 'Bg5', 'Nxe4') }, (host) =>
+      expect(marked(host)).toEqual(['6.Bg5']),
+    );
+    render({ place: placeAfter(...BC5.slice(0, -1)) }, (host) =>
+      expect(marked(host)).toEqual(['Get there']),
+    );
   });
 });

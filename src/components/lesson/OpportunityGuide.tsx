@@ -11,9 +11,10 @@ import { Notation } from '@/components/Notation';
 import { Tip } from '@/components/Tip';
 import { useCloseKeys } from '@/components/useCloseKeys';
 import { type Color, colorName, shownMove } from '@/game/replay';
-import type { PositionKey, Uci } from '@/lesson/lesson';
+import type { Uci } from '@/lesson/lesson';
 import {
   type GuideMove,
+  type GuidePlace,
   type GuideReply,
   guideName,
   type OpportunityGuide as Guide,
@@ -40,13 +41,8 @@ interface Props {
   readonly opponent: Color;
   /** The opportunity's meters, as its row in the list reads them. */
   readonly meters: MeterValues;
-  /**
-   * The position the board shows: the row being played there is marked,
-   * from the opponent's move on, "Get there" from the entering move's position.
-   */
-  readonly here: PositionKey;
-  /** The rows the board's line has played through (`reachedRows`), whose branches open. */
-  readonly reached: ReadonlySet<string>;
+  /** Where the board is in it (`guidePlace`): the rows being played are marked, those it played through open. */
+  readonly place: GuidePlace;
   /** The learner picks a row: the game goes to that branch, `path` the moves from the set-up. */
   readonly onJump: (path: readonly Uci[]) => void;
   /** The guide row the board previews, if any. */
@@ -80,8 +76,7 @@ export function OpportunityGuide({
   guide,
   opponent,
   meters,
-  here,
-  reached,
+  place,
   onJump,
   previewed,
   onPreview,
@@ -95,13 +90,13 @@ export function OpportunityGuide({
     previews: (reply) =>
       previewed !== undefined && sameOpportunity(previewed, guideRowPreview(guide, reply)),
   };
-  const folding = guideFolding(here, reached, onJump, previewing, density);
+  const folding = guideFolding(place, onJump, previewing, density);
   // Escape, and Android's Back, close it as they would a dialog.
   useCloseKeys(onBack);
   const rows = (
     <>
       <Section label="Get there" />
-      <RouteRow guide={guide} here={here} onJump={onJump} previewing={previewing} />
+      <RouteRow guide={guide} here={place.route} onJump={onJump} previewing={previewing} />
       <Section label={`${colorName(opponent)}'s replies`} />
       {/* Under the section's heading, as the opening list's variations are under its
       opening: depth 1, so the lines under each reply hang from its chevron. */}
@@ -168,8 +163,7 @@ export function GuideTitle({
 
 /** How the guide's tree folds (`FoldBranch`): each branch the board has played through open. */
 function guideFolding(
-  here: PositionKey,
-  reached: ReadonlySet<string>,
+  place: GuidePlace,
   onJump: (path: readonly Uci[]) => void,
   previewing: Previewing,
   density: Density,
@@ -177,13 +171,13 @@ function guideFolding(
   return {
     children: (reply) => reply.replies,
     key: (reply) => reply.id,
-    startsOpen: (reply) => reached.has(reply.id),
+    startsOpen: (reply) => place.reached.has(reply.id),
     toggleLabel: (reply) => `Lines after ${reply.move.san}`,
     lineHeight: () => 2 * ROW_PAD + lineHeightOf('bodySm'),
     row: (reply) => (
       <ReplyRow
         reply={reply}
-        here={here}
+        here={place.playing.has(reply.id)}
         onJump={onJump}
         previewing={previewing}
         compact={density === 'compact'}
@@ -203,13 +197,13 @@ function Section({ label }: { readonly label: string }) {
 
 /** "Get there": the opponent's move before the entering move, with its share, then the entering move. */
 function RouteRow({
-  guide: { before, entering, enteringAt, key },
+  guide: { before, entering },
   here,
   onJump,
   previewing,
 }: {
   readonly guide: Guide;
-  readonly here: PositionKey;
+  readonly here: boolean;
   readonly onJump: (path: readonly Uci[]) => void;
   readonly previewing: Previewing;
 }) {
@@ -221,7 +215,7 @@ function RouteRow({
         theirs={before}
         ours={entering}
         share={before?.share}
-        here={here === enteringAt || here === key}
+        here={here}
         label={['Get there', before && movePhrase(before), movePhrase(entering)]}
         onPress={() => onJump([])}
         previewing={previewing}
@@ -239,7 +233,7 @@ function ReplyRow({
   compact,
 }: {
   readonly reply: GuideReply;
-  readonly here: PositionKey;
+  readonly here: boolean;
   readonly onJump: (path: readonly Uci[]) => void;
   readonly previewing: Previewing;
   readonly compact: boolean;
@@ -262,7 +256,7 @@ function ReplyRow({
       best={best}
       cost={end === 'mate' ? undefined : cost}
       mates={end === 'mate'}
-      here={here === reply.after || here === reply.next}
+      here={here}
       compact={compact}
       label={[
         movePhrase(move),
