@@ -344,7 +344,8 @@ describe('estimateSetups', () => {
       { kind: 'sketch', spot, ranks: 4 },
       { kind: 'sketch', spot, ranks: 5 },
     ]);
-    // Each position's ranks: the punishing side's (Black's) `ourMoves`, the erring side's as the host ranks them.
+    // Each position's ranks: the punishing side's (Black's) `ourMoves`, the erring side's as
+    // the host ranks them.
     const asked = new Map<string, Set<number | undefined>>();
     walk((at, ranks) => {
       asked.set(at.key, (asked.get(at.key) ?? new Set()).add(ranks));
