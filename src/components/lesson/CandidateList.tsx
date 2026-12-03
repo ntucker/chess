@@ -347,7 +347,7 @@ function Row({
   // A mistake the opened guide's trap counts is one too.
   const opportunity = listed || reply?.cost !== undefined;
   const tone = toneColors[candidateTone(candidate, main, opportunity)];
-  const cost = mistakeCost(reply, opportunity ? verdict : undefined);
+  const cost = mistakeCost(opportunity, reply, verdict);
   const mates = step !== undefined && step.kind !== 'enters' && step.mates;
   const stepped = step && stepCaption(step);
   // The board marks Stockfish's best, the top move listed beside the guide's.
@@ -490,15 +490,18 @@ function Row({
 }
 
 /**
- * What the other side's mistake gives away, in percent: the guide's measure
- * (none when its answer mates, which the row's # says), else once Stockfish
- * has judged it to give away anything (a move it rates best costs nothing to show).
+ * What the other side's mistake gives away, in percent, on an opportunity's
+ * row: none when its answer mates (the row's # says more); the guide's
+ * measure; else once Stockfish has judged it to give away anything (a move it
+ * rates best costs nothing to show).
  */
 function mistakeCost(
+  opportunity: boolean,
   reply: Extract<GuideStep, { kind: 'reply' }> | undefined,
-  verdict?: EngineVerdict,
+  verdict: EngineVerdict | undefined,
 ) {
-  if (reply?.cost !== undefined) return reply.mates ? undefined : lostPercent(reply.cost);
+  if (!opportunity || reply?.mates) return undefined;
+  if (reply?.cost !== undefined) return lostPercent(reply.cost);
   return verdict && lostPercent(verdict.loss);
 }
 
