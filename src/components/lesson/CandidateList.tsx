@@ -16,7 +16,7 @@ import { StyleSheet, View, type ViewStyle } from 'react-native';
 import { candidateTone } from '@/lesson/drawings';
 import { shownRows } from '@/lesson/guidance';
 import type { PositionKey, Uci } from '@/lesson/lesson';
-import type { GuideStep } from '@/lesson/opportunityGuide';
+import type { TrapStep } from '@/lesson/opportunityGuide';
 import { bookLabel, type Candidate } from '@/lesson/select';
 import { hovers } from '@/board/pointer';
 import { Eyebrow, useLabelled } from '@/components/Eyebrow';
@@ -31,8 +31,8 @@ import { fonts } from '@/theme/theme';
 import { toneColors } from '@/theme/drawingTones';
 import { qualityLooks } from '@/theme/moveQuality';
 
-import { MARK_SIZE, MarkLegend, ProgressMark, SPOKEN_MARKS } from './ProgressMark';
 import { BEST_DEFENCE, MATE_MARK } from './OpportunityMeters';
+import { MARK_SIZE, MarkLegend, ProgressMark, SPOKEN_MARKS } from './ProgressMark';
 import { LOADING } from './status';
 
 interface Props {
@@ -65,7 +65,7 @@ interface Props {
    * trap (`guidePlace`): its cost and the answer after it, the best defence,
    * the move that sets it up or punishes the mistake.
    */
-  readonly steps?: ReadonlyMap<Uci, GuideStep>;
+  readonly steps?: ReadonlyMap<Uci, TrapStep>;
   /** Rare candidates, listed after the others while `rareShown`. */
   readonly rare: readonly Candidate[];
   readonly rareShown: boolean;
@@ -298,7 +298,7 @@ interface RowProps {
   /** The row is an opportunity (the list's `opportunities`). */
   readonly opportunity: boolean;
   /** What its move does in an opened guide's trap. */
-  readonly step?: GuideStep;
+  readonly step?: TrapStep;
   readonly pointed: boolean;
   /** Its move picked the lesson loading: a sweep along its foot shows the wait. */
   readonly loading: boolean;
@@ -496,7 +496,7 @@ function Row({
  * best costs nothing to show).
  */
 function mistakeCost(
-  reply: Extract<GuideStep, { kind: 'reply' }> | undefined,
+  reply: Extract<TrapStep, { kind: 'reply' }> | undefined,
   verdict: EngineVerdict | undefined,
 ) {
   return reply?.cost !== undefined ? lostPercent(reply.cost) : verdict && lostPercent(verdict.loss);
@@ -507,7 +507,7 @@ function mistakeCost(
  * trap"; after a reply, the learner's answer ("Then Nxe4!" after a mistake);
  * the answer "punishes Bg5", or "keeps the trap" after a move that wasn't one.
  */
-function stepCaption(step: GuideStep): string | undefined {
+function stepCaption(step: TrapStep): string | undefined {
   switch (step.kind) {
     case 'enters':
       return 'Sets the trap';

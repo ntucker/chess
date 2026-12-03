@@ -394,7 +394,7 @@ function matesAfter(reply: GuideReply): boolean {
  * answer after it; the learner's answer after a reply punishes it where it
  * was a mistake, and mates where it does.
  */
-export type GuideStep =
+export type TrapStep =
   | { readonly kind: 'enters' }
   | {
       readonly kind: 'reply';
@@ -417,7 +417,7 @@ export interface GuidePlace {
   /** The board is on "Get there": where the entering move is played, or at the set-up. */
   readonly route: boolean;
   /** What each move at the board's position does in the trap, where the guide has it. */
-  readonly steps: ReadonlyMap<Uci, GuideStep>;
+  readonly steps: ReadonlyMap<Uci, TrapStep>;
 }
 
 /**
@@ -433,10 +433,10 @@ export function guidePlace(guide: OpportunityGuide, keys: readonly PositionKey[]
   const line = new Set(keys);
   const reached = new Set<string>();
   const playing = new Set<string>();
-  const steps = new Map<Uci, GuideStep>();
+  const steps = new Map<Uci, TrapStep>();
   // Two branches can reach the board's position with different steps from it:
   // the first the walk meets wins (depth first, each row's replies likeliest first).
-  const keepFirst = (uci: Uci, value: GuideStep) => {
+  const keepFirst = (uci: Uci, value: TrapStep) => {
     if (!steps.has(uci)) steps.set(uci, value);
   };
   const replyStep = (rows: readonly GuideReply[]) => {

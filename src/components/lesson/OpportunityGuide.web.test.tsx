@@ -12,8 +12,7 @@ import { BC5 } from '@/lesson/opportunityGuide.fixture';
 import { SettingsProvider } from '@/settings/SettingsProvider';
 import { themes } from '@/theme/theme';
 
-import { hidden } from '@/components/hidden.fixture';
-
+import { hidden } from '../hidden.fixture';
 import { OpportunityGuide } from './OpportunityGuide';
 import { pointer, press } from './pointing.fixture';
 
@@ -43,36 +42,49 @@ const placeAfter = (...sans: string[]) => guidePlace(GUIDE, lineKeys(uciLine(...
 const AT_SETUP = placeAfter(...BC5);
 
 /**
- * Renders the guide with `props` in the page, where React Native Web listens
- * for presses and focus can go, hands its host to `inside`, then unmounts it.
+ * Mounts the guide in the page, where React Native Web listens for presses
+ * and focus can go: `show` renders it with `props`, again on each call.
  */
-function render(props: Partial<Props>, inside: (host: HTMLElement) => void = () => {}) {
+function mount() {
   const host = document.createElement('div');
   document.body.append(host);
   const root = createRoot(host);
-  act(() =>
-    root.render(
-      <SilkProvider theme={themes.dark}>
-        <SettingsProvider>
-          <OpportunityGuide
-            guide={GUIDE}
-            opponent="white"
-            meters={{}}
-            place={AT_SETUP}
-            onJump={() => {}}
-            onPreview={() => {}}
-            onPreviewEnd={() => {}}
-            onBack={() => {}}
-            density="comfortable"
-            {...props}
-          />
-        </SettingsProvider>
-      </SilkProvider>,
-    ),
-  );
-  inside(host);
-  act(() => root.unmount());
-  host.remove();
+  return {
+    host,
+    show: (props: Partial<Props>) =>
+      act(() =>
+        root.render(
+          <SilkProvider theme={themes.dark}>
+            <SettingsProvider>
+              <OpportunityGuide
+                guide={GUIDE}
+                opponent="white"
+                meters={{}}
+                place={AT_SETUP}
+                onJump={() => {}}
+                onPreview={() => {}}
+                onPreviewEnd={() => {}}
+                onBack={() => {}}
+                density="comfortable"
+                {...props}
+              />
+            </SettingsProvider>
+          </SilkProvider>,
+        ),
+      ),
+    unmount: () => {
+      act(() => root.unmount());
+      host.remove();
+    },
+  };
+}
+
+/** Renders the guide with `props`, hands its host to `inside`, then unmounts it. */
+function render(props: Partial<Props>, inside: (host: HTMLElement) => void = () => {}) {
+  const guide = mount();
+  guide.show(props);
+  inside(guide.host);
+  guide.unmount();
 }
 
 /** The guide's row whose label starts with `label`. */
@@ -194,6 +206,19 @@ describe('OpportunityGuide, played move by move', () => {
     render({ place: placeAfter(...BC5, 'Bg5', 'Nxe4') }, (host) => {
       expect(hidden(rowIn(host, BXD8))).toBe(false);
     });
+  });
+
+  it('opens a branch as the board plays through it, and folds it as the board steps back', () => {
+    const guide = mount();
+    guide.show({});
+    const fold = guide.host.querySelector<HTMLElement>('[aria-label="Lines after Bg5"]')!;
+    expect(fold.getAttribute('aria-expanded')).toBe('false');
+    guide.show({ place: placeAfter(...BC5, 'Bg5', 'Nxe4') });
+    expect(fold.getAttribute('aria-expanded')).toBe('true');
+    expect(hidden(rowIn(guide.host, BXD8))).toBe(false);
+    guide.show({});
+    expect(fold.getAttribute('aria-expanded')).toBe('false');
+    guide.unmount();
   });
 
   it('marks the row being played from the opponent\'s move on, and "Get there" from the entering move\'s', () => {

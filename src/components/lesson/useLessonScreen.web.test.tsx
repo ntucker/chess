@@ -271,6 +271,9 @@ describe('useLessonScreen', () => {
     expect(opened().place.reached.size).toBe(0);
     opened().onBack();
     expect(mockClose).toHaveBeenCalled();
+    // Practice tests the answers the steps name, so its candidates carry none.
+    await act(async () => shown().settings.onMode('practice'));
+    expect(shown().moves?.steps).toBeUndefined();
   });
 
   describe('a saved set-up', () => {
