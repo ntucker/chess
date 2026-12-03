@@ -13,12 +13,7 @@ import { FULL_STOCKFISH_MB } from '@/stockfish/fullFiles';
 export type Opponent = MaiaRating | PatriciaOpponent | StockfishOpponent;
 
 /** Patricia's steps, easiest first (`PATRICIA_STEPS`). */
-const PATRICIA_OPPONENTS = [
-  'patricia-expert',
-  'patricia-master',
-  'patricia-grandmaster',
-  'patricia-full',
-] as const;
+const PATRICIA_OPPONENTS = ['patricia-2k', 'patricia-8k', 'patricia-64k', 'patricia-full'] as const;
 export type PatriciaOpponent = (typeof PATRICIA_OPPONENTS)[number];
 
 /** The Stockfish steps at the top of the ladder, easiest first. */
@@ -41,20 +36,20 @@ export const isPatricia = (opponent: Opponent): opponent is PatriciaOpponent =>
 
 /**
  * How many positions each Patricia step searches per move, and the rating
- * that plays at on Maia's human scale (`humanRating`), rounded to 50. The
- * limits are Patricia's own: no handicap picks a worse move, it only looks
- * less far. Measured 2026-12-02 with scripts/patricia/rate.ts: native
- * Patricia searching as the app does, 200 games per step against Stockfish's
- * `UCI_Elo` at 60+0.6s. On that engine-list scale, with 95% intervals:
- * 2,000 nodes 2013 (1966-2060), 8,000 nodes 2465 (2420-2509), 64,000 nodes
- * 2881 (2842-2919), 500,000 nodes 3067 (3026-3113). 1,000 and 4,000 nodes
- * measured 1908 and 2327, too near their neighbors to be steps of their own.
+ * it plays at on engine lists' scale (`humanRating` converts it). Each step
+ * is named for its limit, which is what it is: a remeasured rating keeps
+ * its name. The limits are Patricia's own: no handicap picks a worse move,
+ * it only looks less far. Measured 2026-12-02 with scripts/patricia/rate.ts:
+ * native Patricia searching as the app does, 200 games per step against
+ * Stockfish's `UCI_Elo` at 60+0.6s; 95% intervals 2,000 nodes 1966-2060,
+ * 8,000 2420-2509, 64,000 2842-2919, 500,000 3026-3113. 1,000 and 4,000
+ * nodes measured 1908 and 2327, too near their neighbors to be steps.
  */
-export const PATRICIA_STEPS: Record<PatriciaOpponent, { nodes: number; rating: number }> = {
-  'patricia-expert': { nodes: 2_000, rating: 2250 },
-  'patricia-master': { nodes: 8_000, rating: 2550 },
-  'patricia-grandmaster': { nodes: 64_000, rating: 2850 },
-  'patricia-full': { nodes: 500_000, rating: 3000 },
+export const PATRICIA_STEPS: Record<PatriciaOpponent, { nodes: number; engineRating: number }> = {
+  'patricia-2k': { nodes: 2_000, engineRating: 2013 },
+  'patricia-8k': { nodes: 8_000, engineRating: 2465 },
+  'patricia-64k': { nodes: 64_000, engineRating: 2881 },
+  'patricia-full': { nodes: 500_000, engineRating: 3067 },
 };
 
 /**
@@ -69,9 +64,9 @@ const PRESETS: Partial<Record<Opponent, string>> = {
   1100: 'Beginner',
   1500: 'Club',
   1900: 'Advanced',
-  'patricia-expert': 'Expert',
-  'patricia-master': 'Master',
-  'patricia-grandmaster': 'Grandmaster',
+  'patricia-2k': 'Expert',
+  'patricia-8k': 'Master',
+  'patricia-64k': 'Grandmaster',
   'patricia-full': 'Attacker',
   stockfish: 'Best move',
   'stockfish-full': 'Full strength',
@@ -105,7 +100,8 @@ export function describeOpponent(opponent: Opponent) {
       style: `Maia plays the way people rated about ${opponent} do.`,
     };
   if (isPatricia(opponent)) {
-    const { rating } = PATRICIA_STEPS[opponent];
+    // To 50: the matches measure it to about ±45.
+    const rating = Math.round(humanRating(PATRICIA_STEPS[opponent].engineRating) / 50) * 50;
     const full = opponent === 'patricia-full';
     return {
       name: 'Patricia',

@@ -59,6 +59,9 @@ mkdirSync(out, { recursive: true });
 const steps = positionals.length
   ? positionals.map(Number)
   : Object.values(PATRICIA_STEPS).map(({ nodes }) => nodes);
+const badStep = steps.find((nodes) => !Number.isInteger(nodes) || nodes <= 0);
+if (badStep !== undefined)
+  throw new Error(`A node limit must be a whole number above 0: ${badStep}`);
 
 /** Patricia's wins, draws and losses. */
 interface Tally {
@@ -99,11 +102,10 @@ function tally(pgn: string): Tally {
   let losses = 0;
   for (const game of pgn.split(/\n(?=\[Event )/)) {
     const result = /\[Result "([^"]+)"\]/.exec(game)?.[1];
-    const white = /\[White "([^"]+)"\]/.exec(game)?.[1];
+    const patriciaWon = /\[White "patricia"\]/.test(game) ? '1-0' : '0-1';
     if (result === '1/2-1/2') draws++;
-    else if (result === '1-0' || result === '0-1')
-      if ((result === '1-0') === (white === 'patricia')) wins++;
-      else losses++;
+    else if (result === patriciaWon) wins++;
+    else if (result === '1-0' || result === '0-1') losses++;
   }
   return { wins, draws, losses };
 }
@@ -114,17 +116,18 @@ const eloDifference = (score: number) => -400 * Math.log10(1 / score - 1);
 /** The rating difference `tally` shows, with a 95% interval from the spread of its games' results. */
 function measure({ wins, draws, losses }: Tally) {
   const games = wins + draws + losses;
+  if (!games) throw new Error('The match finished no games');
   // Half a game short of a clean sweep at most, so a sweep still gives a finite estimate.
   const score = Math.min(Math.max((wins + draws / 2) / games, 0.5 / games), 1 - 0.5 / games);
   const variance =
     (wins * (1 - score) ** 2 + draws * (0.5 - score) ** 2 + losses * score ** 2) / games;
   const margin = 1.96 * Math.sqrt(variance / games);
-  const bound = (s: number) => eloDifference(Math.min(Math.max(s, 0.001), 0.999));
+  const boundDifference = (s: number) => eloDifference(Math.min(Math.max(s, 0.001), 0.999));
   return {
     score,
     difference: eloDifference(score),
-    low: bound(score - margin),
-    high: bound(score + margin),
+    lowDifference: boundDifference(score - margin),
+    highDifference: boundDifference(score + margin),
   };
 }
 
@@ -138,7 +141,7 @@ for (const nodes of steps) {
   const pilotElo = guess(nodes);
   const elo = nearestElo(pilotElo + measure(match(nodes, pilotElo, PILOT_GAMES)).difference);
   const result = match(nodes, elo, Number(values.games));
-  const { score, difference, low, high } = measure(result);
+  const { score, difference, lowDifference, highDifference } = measure(result);
   const rating = Math.round(elo + difference);
   const record = {
     nodes,
@@ -146,7 +149,7 @@ for (const nodes of steps) {
     ...result,
     score: Number(score.toFixed(3)),
     rating,
-    interval: [Math.round(elo + low), Math.round(elo + high)],
+    interval: [Math.round(elo + lowDifference), Math.round(elo + highDifference)],
     human: Math.round(humanRating(rating)),
   };
   appendFileSync(join(out, 'results.jsonl'), `${JSON.stringify(record)}\n`);

@@ -82,7 +82,7 @@ describe('fetchOpponentMove', () => {
     engine.receive('uciok');
     expect(sent).toContain('setoption name MultiPV value 1');
 
-    const expert = fetchOpponentMove(controller, 'patricia-expert', ['e2e4']);
+    const expert = fetchOpponentMove(controller, 'patricia-2k', ['e2e4']);
     await waitForSearch(sent, 'e2e4');
     expect(sent.at(-1)).toBe('go nodes 2000');
     engine.receive('info depth 6 multipv 1 score cp 20 nodes 1500 pv e7e5');
