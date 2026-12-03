@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Badge, Pressable, Surface, Text, useTheme } from '@reactive/silk-native';
 import type { ComponentProps } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Text as RNText, StyleSheet, View } from 'react-native';
 
 import { percent } from '@/analysis/quality';
 import { Eyebrow } from '@/components/Eyebrow';
@@ -67,8 +67,10 @@ export function OpportunityGuide({
       <Section label="Get there" />
       <RouteRow guide={guide} here={here} onJump={onJump} />
       <Section label={`${colorName(opponent)}'s replies`} />
+      {/* Under the section's heading, as the opening list's variations are under its
+      opening: depth 1, so the lines under each reply hang from its chevron. */}
       {guide.replies.map((reply) => (
-        <FoldBranch key={reply.id} node={reply} depth={0} gutter folding={folding} />
+        <FoldBranch key={reply.id} node={reply} depth={1} gutter folding={folding} />
       ))}
     </>
   );
@@ -308,18 +310,19 @@ function MovePair({
   readonly ours?: GuideMove;
 }) {
   const { danger, success } = useTheme().theme.semantic.color.tones;
+  // Spans in the text around them, whose role they keep: a row's, or a list caption's.
   return (
     <>
       {theirs ? (
-        <Text style={mistake && { color: danger.text }}>
+        <RNText style={mistake && { color: danger.text }}>
           <Notation>{`${movePhrase(theirs)}${mistake ? '?' : ''}`}</Notation>
-        </Text>
+        </RNText>
       ) : null}
       {theirs && ours ? between : null}
       {ours ? (
-        <Text style={{ color: success.text }}>
+        <RNText style={{ color: success.text }}>
           <Notation>{`${answerName(ours, !theirs)}${mistake ? '!' : ''}`}</Notation>
-        </Text>
+        </RNText>
       ) : null}
     </>
   );
@@ -390,7 +393,7 @@ export function GuideCaption({
             ours={cause.reply.answer}
           />
           {cause.mates ? (
-            <Text style={[styles.mate, { color: danger.text }]}>{` ${MATE_MARK}`}</Text>
+            <RNText style={[styles.mate, { color: danger.text }]}>{` ${MATE_MARK}`}</RNText>
           ) : null}
           {cause.more ? ` +${cause.more}` : null}
         </>

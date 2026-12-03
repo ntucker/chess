@@ -480,7 +480,8 @@ export function useLessonScreen({
             progress,
             players: bandPlayers(picked, opponent),
             // A history entry of its own, so Back returns to the game as left
-            // (`useOpeningsGame`); a guide opens with the whole game where it is.
+            // (`useOpeningsGame`). A row's line replaces the game, an imported
+            // one's players with it; a guide opens with the whole game where it is.
             onOpen: (line, key) => router.push(opportunityHref(id, line, key)),
             onGuide: (key) => router.push(opportunityHref(id, game.moves, key, game.ply, played)),
             opened: guide && {
