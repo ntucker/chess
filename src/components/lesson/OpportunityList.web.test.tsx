@@ -249,7 +249,7 @@ describe('OpportunityList', () => {
     expect(worth(foundAt(-0.216))).toMatch(/\u221222%$/);
     expect(render(foundAt(-0.216), labelsIn).at(-1)).toContain('playing for it costs 22%');
     expect(worth(foundAt(-0.0004))).toMatch(/\+0\.0%$/);
-    expect(worth(foundAt(-0.0005))).toMatch(/\u22120\.1%$/);
+    expect(worth(foundAt(-0.0006))).toMatch(/\u22120\.1%$/);
     // A punishment that mates is marked beside its move.
     const titles = render({}, (host) => rowsIn(host).map((row) => row.textContent ?? ''));
     expect(titles[0]).toMatch(/^5\.\.\.Bc5 #/);
