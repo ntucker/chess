@@ -2,8 +2,10 @@ import { describe, expect, it } from '@jest/globals';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
-const reactNative = dirname(require.resolve('react-native/package.json'));
-const read = (path: string) => readFileSync(join(reactNative, path), 'utf8');
+/** Reads a file of `pkg` (an installed package), by its path in the package. */
+const readIn = (pkg: string, path: string) =>
+  readFileSync(join(dirname(require.resolve(`${pkg}/package.json`)), path), 'utf8');
+const read = (path: string) => readIn('react-native', path);
 /** Reads a file of React Native's Android library, by its path under ReactAndroid/src/main. */
 const readAndroid = (path: string) => read(join('ReactAndroid/src/main', path));
 
@@ -47,6 +49,27 @@ describe("React Native's modal windows", () => {
     // Edge to edge sets a window's navigation icons only where contrast is enforced.
     expect(readAndroid('java/com/facebook/react/views/view/WindowUtil.kt')).toMatch(
       /if \(enforceNavigationBarContrast\) \{\s*insetsController\.isAppearanceLightNavigationBars/,
+    );
+  });
+});
+
+// REQUEST_LIMITS in app.config.ts gives Android's requests their time limits
+// through React Native's OkHttp client factory. An upgrade whose fetch builds
+// its client some other way leaves every request without a limit, silently:
+// this test fails instead.
+describe("Android's fetch", () => {
+  it("is Expo's", () => {
+    expect(readIn('expo', 'src/winter/runtime.native.ts')).toContain(
+      "install('fetch', () => require('./fetch').fetch)",
+    );
+  });
+
+  it("builds its client through React Native's factory, as React Native's own fetch does", () => {
+    expect(readIn('expo', 'android/src/main/java/expo/modules/fetch/ExpoFetchModule.kt')).toContain(
+      'OkHttpClientProvider.createClient(reactContext)',
+    );
+    expect(readAndroid('java/com/facebook/react/modules/network/NetworkingModule.kt')).toContain(
+      'OkHttpClientProvider.createClient(context.applicationContext)',
     );
   });
 });

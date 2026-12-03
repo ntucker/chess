@@ -6,7 +6,7 @@ import { parseUci } from 'chessops/util';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { sanToUci } from '@/game/replay';
+import { playMove, positionKey, readPositionKey, sanToUci } from '@/game/replay';
 
 import { type Lesson, type LessonMove, type PositionKey, readLesson, type Uci } from './lesson';
 import { lineKeys } from './select';
@@ -27,7 +27,8 @@ export const readShippedLesson = (id: string): Lesson =>
 
 /**
  * A hand-made lesson for tests: the Caro-Kann's first six moves, at least one
- * idea of each type, and invented play counts the tests rely on.
+ * idea of each type, and invented play counts the tests rely on. Like the
+ * shipped files, it keeps no entry for a line's last position.
  */
 export const SAMPLE = readLessonFile(join(__dirname, 'fixtures/caro-kann-sample.json'));
 
@@ -40,6 +41,17 @@ export function uciLine(...sans: string[]): string[] {
     pos.play(parseUci(uci)!);
     return uci;
   });
+}
+
+/** Each guide move of `lesson`: the entry it is played at, its key, and the position it leads to. */
+export function* guideMoves(lesson: Lesson) {
+  for (const [key, entry] of Object.entries(lesson.positions)) {
+    for (const { uci } of entry.moves) {
+      const pos = readPositionKey(key)!;
+      playMove(pos, uci);
+      yield { key, entry, next: positionKey(pos) };
+    }
+  }
 }
 
 /** `lesson` with the guide's moves at `key` changed by `edit`. */

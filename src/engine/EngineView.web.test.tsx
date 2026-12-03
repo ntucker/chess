@@ -5,13 +5,13 @@ import { createRoot, type Root } from 'react-dom/client';
 import { NEW_VERSION, NewVersionError } from '@/files/newVersion';
 
 import EngineView, { type EngineViewRef } from './EngineView';
-import { loadFullStockfish } from './full';
+import { loadFullStockfish } from '@/stockfish/full';
 
 // Expo's DOM bridge, which a DOM component outside its web view doesn't have.
 jest.mock('expo/dom', () => ({
   useDOMImperativeHandle: jest.requireActual<typeof import('react')>('react').useImperativeHandle,
 }));
-jest.mock('./full', () => ({ loadFullStockfish: jest.fn() }));
+jest.mock('@/stockfish/full', () => ({ loadFullStockfish: jest.fn() }));
 const load = jest.mocked(loadFullStockfish);
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;

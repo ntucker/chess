@@ -1,5 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
 
+import { startGame } from '@/game/game';
 import { replay } from '@/game/replay';
 
 import { uciLine } from './lesson.fixture';
@@ -141,7 +142,7 @@ describe('beforeSideMoves', () => {
 });
 
 describe('opponentPlays', () => {
-  const at = (ply: number) => ({ moves: uciLine('e4', 'c6', 'd4'), ply });
+  const at = (ply: number) => startGame(uciLine('e4', 'c6', 'd4'), ply);
 
   it('leaves every opponent move to the learner with auto play off', () => {
     expect(opponentPlays('explore', false, at(3), false)).toBe(false);

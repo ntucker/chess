@@ -479,21 +479,15 @@
          ]
         }
        ]
-      }
-     ]
-    }
-   ]
-  },
-  "r2qkbnr/pp3ppp/2n1p3/2ppPb2/3P4/5N2/PPP1BPPP/RNBQ1RK1 w kq -": {
-   "variation": "short",
-   "moves": [],
-   "notes": [
-    {
-     "text": "A balanced fight around d4.",
-     "ideas": [
+      },
       {
-       "type": "evaluation",
-       "value": "equal"
+       "text": "A balanced fight around d4.",
+       "ideas": [
+        {
+         "type": "evaluation",
+         "value": "equal"
+        }
+       ]
       }
      ]
     }
@@ -604,21 +598,15 @@
          ]
         }
        ]
-      }
-     ]
-    }
-   ]
-  },
-  "rn1qkbnr/pp3ppp/4p1b1/2ppP3/3P2P1/2N5/PPP1NP1P/R1BQKB1R w KQkq -": {
-   "variation": "nc3-g4",
-   "moves": [],
-   "notes": [
-    {
-     "text": "Sharp, with chances for both sides.",
-     "ideas": [
+      },
       {
-       "type": "evaluation",
-       "value": "equal"
+       "text": "Sharp, with chances for both sides.",
+       "ideas": [
+        {
+         "type": "evaluation",
+         "value": "equal"
+        }
+       ]
       }
      ]
     }
@@ -829,21 +817,15 @@
          ]
         }
        ]
-      }
-     ]
-    }
-   ]
-  },
-  "r3kbnr/pp2pppp/2n5/qBPpP3/6b1/5N2/PPP2PPP/RNBQK2R w KQkq -": {
-   "variation": "botvinnik-carls",
-   "moves": [],
-   "notes": [
-    {
-     "text": "You win back the c5 pawn soon.",
-     "ideas": [
+      },
       {
-       "type": "evaluation",
-       "value": "equal"
+       "text": "You win back the c5 pawn soon.",
+       "ideas": [
+        {
+         "type": "evaluation",
+         "value": "equal"
+        }
+       ]
       }
      ]
     }
@@ -885,10 +867,6 @@
      }
     }
    ]
-  },
-  "r2qkbnr/pp3ppp/2n1p3/2PpP3/6b1/2P2N2/PP3PPP/RNBQKB1R w KQkq -": {
-   "variation": "botvinnik-carls",
-   "moves": []
   },
   "rnbqkbnr/pp2pppp/8/2ppP3/3P4/2P5/PP3PPP/RNBQKBNR b KQkq -": {
    "variation": "botvinnik-carls",
@@ -971,10 +949,6 @@
      ]
     }
    ]
-  },
-  "r2qkbnr/pp2pppp/2n5/2ppP3/3P2b1/2P2N2/PP3PPP/RNBQKB1R w KQkq -": {
-   "variation": "botvinnik-carls",
-   "moves": []
   },
   "rnbqkbnr/pp2pppp/2p5/3P4/3P4/8/PPP2PPP/RNBQKBNR b KQkq -": {
    "variation": "exchange",
@@ -1148,21 +1122,15 @@
          "verdict": "equal"
         }
        ]
-      }
-     ]
-    }
-   ]
-  },
-  "r2qkb1r/pp2pppp/2n2n2/3p4/3P1Bb1/2PB4/PP3PPP/RN1QK1NR w KQkq -": {
-   "variation": "exchange",
-   "moves": [],
-   "notes": [
-    {
-     "text": "White has a small edge from the extra tempo.",
-     "ideas": [
+      },
       {
-       "type": "evaluation",
-       "value": "whiteSlightly"
+       "text": "White has a small edge from the extra tempo.",
+       "ideas": [
+        {
+         "type": "evaluation",
+         "value": "whiteSlightly"
+        }
+       ]
       }
      ]
     }
@@ -1310,21 +1278,15 @@
      "notes": [
       {
        "text": "Now h5 just pushes the bishop to h7, where it stays safe."
-      }
-     ]
-    }
-   ]
-  },
-  "rn1qkbnr/pp2ppp1/2p3bp/8/3P3P/6N1/PPP2PP1/R1BQKBNR w KQkq -": {
-   "variation": "classical",
-   "moves": [],
-   "notes": [
-    {
-     "text": "The main line: solid for you, a little more space for White.",
-     "ideas": [
+      },
       {
-       "type": "evaluation",
-       "value": "whiteSlightly"
+       "text": "The main line: solid for you, a little more space for White.",
+       "ideas": [
+        {
+         "type": "evaluation",
+         "value": "whiteSlightly"
+        }
+       ]
       }
      ]
     }

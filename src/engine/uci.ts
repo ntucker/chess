@@ -4,7 +4,7 @@ import type { Evaluation } from '@/evaluation/evaluation';
 // app uses: what to send for a position, and how to read the engine's score
 // and moves out of the lines it prints while it searches.
 
-/** A score as Stockfish reports it, from the side to move's point of view. */
+/** A score as the engine reports it, from the side to move's point of view. */
 export interface Score {
   readonly kind: 'cp' | 'mate';
   readonly value: number;
@@ -52,7 +52,7 @@ export function parseInfo(line: string): SearchLine | undefined {
 
 /**
  * The set of lines being printed, after the engine prints `line`, of rank
- * `rank`. Stockfish prints every rank together, best first, each time it
+ * `rank`. The engine prints every rank together, best first, each time it
  * finishes a depth, so a rank-1 line starts a new set.
  */
 export const addLine = <T>(printing: readonly T[], line: T, rank: number): T[] =>
@@ -80,7 +80,7 @@ export const multiPvCommand = (ranks: number) => `setoption name MultiPV value $
 /**
  * The commands that set up the position after `line` (UCI moves from the
  * starting position, castling as the king's two-square move, `e1g1`, which is
- * how Stockfish writes it in standard chess).
+ * how UCI engines write it in standard chess).
  */
 export function positionCommand(line: readonly string[]): string {
   return line.length ? `position startpos moves ${line.join(' ')}` : 'position startpos';
