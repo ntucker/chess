@@ -12,6 +12,7 @@ import { useNeedsStockfish } from '@/engine/demand';
 import type { Color } from '@/game/replay';
 import type { Lesson, Uci } from '@/lesson/lesson';
 import { guideOrder } from '@/lesson/mistakes';
+import { maiaForBand } from '@/maia/ratings';
 import {
   analysisError,
   analysisKey,
@@ -20,13 +21,13 @@ import {
   PositionAnalysis,
 } from '@/resources/analysis';
 import { getExplorerCounts } from '@/resources/explorer';
-import { maiaForBand } from '@/maia/ratings';
 import { getMaiaShares } from '@/resources/maia';
 
 import { LIVE_SETUP_LIMITS, LIVE_SETUP_SKETCHES, MIN_GAMES } from './limits';
 import { estimateSetups, type Setup } from './setups';
 import {
   type Answers,
+  isRepliesRequest,
   maiaReplies,
   type Replies,
   repliesFrom,
@@ -144,7 +145,7 @@ export function useSetupFinder(ask: FinderAsk | undefined): SetupRun {
   }, [ask, ctrl, state, sketches]);
 
   const asking = result?.asking ?? [];
-  const search = asking.find(({ kind }) => !isReplies(kind));
+  const search = asking.find(({ kind }) => !isRepliesRequest(kind));
   useNeedsStockfish(search !== undefined);
   useSubscription(
     getAnalysisBehind,
@@ -153,7 +154,7 @@ export function useSetupFinder(ask: FinderAsk | undefined): SetupRun {
   // As text, so the effect runs again only when the positions asked about change.
   const wanted = JSON.stringify(
     asking
-      .filter(({ kind }) => isReplies(kind))
+      .filter(({ kind }) => isRepliesRequest(kind))
       .slice(0, REPLIES_AT_ONCE)
       .map(({ kind, spot }) => ({ kind, spot })),
   );
@@ -189,9 +190,6 @@ export function useSetupFinder(ask: FinderAsk | undefined): SetupRun {
   };
 }
 
-/** Whether a request of `kind` asks for replies (counts or Maia's estimate), not a search. */
-const isReplies = (kind: Request['kind']) => kind === 'replies' || kind === 'estimate';
-
 /**
  * The stores a run from `source` reads replies from: `replies`, and for
  * lichess's counts, Maia's `estimate` for where too few games reach a
@@ -209,7 +207,7 @@ function replyStores(ctrl: Controller, source: ReplySource) {
 
 /** The store a request of `kind` reads (`replyStores`); undefined for a search. */
 const storeFor = (stores: ReturnType<typeof replyStores>, kind: Request['kind']) =>
-  kind === 'replies' ? stores.replies : kind === 'estimate' ? stores.estimate : undefined;
+  isRepliesRequest(kind) ? stores[kind] : undefined;
 
 /**
  * The replies from `source` in the store: those at a spot, whether asking for

@@ -84,8 +84,9 @@ export const RARE_SHARE = 0.05;
  * by its games or, where too few reach `node`, by Maia's estimate
  * (`bandShare`): a reply a set-up's tree keeps for the learner (`SetupNode.moves`).
  */
-export const isMetReply = (node: SetupNode, move: SetupMove) =>
-  node.games?.some((_, band) => (bandShare(node, band)(move) ?? 0) >= RARE_SHARE) ?? false;
+export const isMetReply = ({ games }: Pick<SetupNode, 'games'>, move: SetupMove) =>
+  games?.some((_, band) => (bandShare({ games, moves: [move] }, band)(move) ?? 0) >= RARE_SHARE) ??
+  false;
 
 /** The most played this many candidates are never rare, so a short list hides nothing. */
 export const ALWAYS_LISTED = 5;

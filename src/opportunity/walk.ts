@@ -17,10 +17,10 @@ import {
 } from '@/game/replay';
 import type { PositionKey, Uci } from '@/lesson/lesson';
 import { LikeliestFirst } from '@/lesson/likeliestFirst';
-import { moveShare } from '@/lesson/share';
+import { moveShare, thinBy } from '@/lesson/share';
 import type { MaiaRating } from '@/maia/ratings';
 
-import { type Limits, MIN_GAMES } from './limits';
+import type { Limits } from './limits';
 
 /** Games per move in one position, in the band the host answers for; a move missing was not played. */
 export type MoveCounts = Readonly<Record<Uci, number>>;
@@ -83,6 +83,10 @@ export interface Request {
   readonly kind: 'replies' | 'estimate' | 'sketch' | 'full';
   readonly spot: Spot;
 }
+
+/** Whether a request of `kind` asks for replies (the counts or Maia's estimate), not a search. */
+export const isRepliesRequest = (kind: Request['kind']): kind is 'replies' | 'estimate' =>
+  kind === 'replies' || kind === 'estimate';
 
 /** A position the walk reached, and the share of games that reach it by the move order the walk took (finds report `reachOf`). */
 export interface Node extends Spot {
@@ -177,9 +181,6 @@ export function walkTo(start: string, line: readonly Uci[]): Node | undefined {
   for (const uci of line) node = node && child(node, uci, 1);
   return node;
 }
-
-/** A position the counts along the way show fewer than `MIN_GAMES` games play into (`games`) is thin without asking. */
-export const thinBy = (games: number | undefined) => games !== undefined && games < MIN_GAMES;
 
 /**
  * The erring side's replies at `node`, `bound` the most games a way in brings
@@ -285,11 +286,6 @@ export class Walk implements Iterable<Node> {
     return this.games.get(key);
   }
 
-  /** Whether the counts along the way alone show too few games reach `key` (`gamesAt`). */
-  isThin(key: PositionKey) {
-    return thinBy(this.games.get(key));
-  }
-
   /** Whether the walk ended at `key` as thin (`thin`). */
   endedThin(key: PositionKey) {
     return this.thinEnds.has(key);
@@ -362,14 +358,20 @@ export class Walk implements Iterable<Node> {
   /** Raises `key`'s games to `games` (`gamesAt`); a position walked while thin is walked again once that lifts it. */
   private raiseGames(key: PositionKey, games: number | undefined) {
     if (games === undefined) return;
-    const wasThin = this.isThin(key);
+    const wasThin = thinBy(this.games.get(key));
     this.games.set(key, Math.max(this.games.get(key) ?? 0, games));
     const walked = this.visited.get(key);
-    if (walked && wasThin && !this.isThin(key)) {
-      // Its counts now stand in for the estimate it was walked by.
-      for (const [id, move] of this.taken) if (move.from === key) this.taken.delete(id);
+    if (walked && wasThin && !thinBy(this.games.get(key))) {
+      this.forgetMovesFrom(key);
       this.visited.delete(key);
       this.frontier.push(walked);
+    }
+  }
+
+  /** Forgets the moves taken from `key`: walked again by its counts, it takes them again in place of the estimate's. */
+  private forgetMovesFrom(key: PositionKey) {
+    for (const [id, move] of this.taken) {
+      if (move.from === key) this.taken.delete(id);
     }
   }
 }

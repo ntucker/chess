@@ -30,6 +30,7 @@ import { maiaForBand } from '@/maia/ratings';
 import { MIN_GAMES } from '@/opportunity/limits';
 import {
   type Answers,
+  isRepliesRequest,
   maiaReplies,
   type ReplySource,
   type Replies,
@@ -180,7 +181,7 @@ async function hosts(
     };
     /** Gets every missing answer: the replies one at a time (the explorer is paced), Stockfish's beside them on the engines. */
     const answer = async (requests: readonly Request[]) => {
-      const isReplies = ({ kind }: Request) => kind === 'replies' || kind === 'estimate';
+      const isReplies = ({ kind }: Request) => isRepliesRequest(kind);
       const asked = async () => {
         for (const request of requests.filter(isReplies)) await ask(request);
       };

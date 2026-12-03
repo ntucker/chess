@@ -206,24 +206,24 @@ export function withGames(
       return { ...node, moves: [ours] };
     }
     const asked = reached.map((yes, band) => (yes ? answers.replies(here, band) : UNREACHED));
+    // Maia's are asked beside the counts, as soon as one band's are thin.
     const thin = asked.some((answer) => answer?.thin);
-    const guessed = thin ? asked.map((_, band) => answers.estimate(here, band)) : [];
-    const counts = asked.filter((answer) => answer !== undefined);
-    const estimates = guessed.filter((answer) => answer !== undefined);
-    if (counts.length < asked.length || estimates.length < guessed.length) {
+    const counts = every(asked);
+    const estimates = thin ? every(reached.map((_, band) => answers.estimate(here, band))) : [];
+    if (!counts || !estimates) {
       missing = true;
       return node;
     }
     const games = counts.map((answer) => answer.games ?? 0);
     const counted = node.moves.flatMap((move) => {
-      const played = counts.map((answer) => playedIn(answer, move.uci));
+      const plays = counts.map((answer) => played(answer, move.uci));
       const stored: SetupMove = {
         ...move,
-        games: played,
+        games: plays,
         ...(thin && { estimate: estimates.map(({ shares }) => rounded(shares[move.uci] ?? 0)) }),
       };
-      if (!isMetReply({ moves: [], games }, stored) && !isBestDefence(move)) return [];
-      return [next(stored, played.map(Boolean))];
+      if (!isMetReply({ games }, stored) && !isBestDefence(move)) return [];
+      return [next(stored, plays.map(Boolean))];
     });
     return { ...node, moves: counted.sort(mostPlayedFirst), games };
   };
@@ -239,6 +239,10 @@ export function withGames(
 /** A share as stored: to a tenth of a percent. */
 const rounded = (share: number) => Math.round(share * 1000) / 1000;
 
+/** `answers`, or undefined while any is missing. */
+const every = <T>(answers: readonly (T | undefined)[]) =>
+  answers.every((answer): answer is T => answer !== undefined) ? answers : undefined;
+
 /** The games that played `uci` in a band's `replies`: its share of the games reaching the position. */
-const playedIn = ({ shares, games }: Replies, uci: Uci) =>
+const played = ({ shares, games }: Replies, uci: Uci) =>
   Math.round((shares[uci] ?? 0) * (games ?? 0));

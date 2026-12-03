@@ -133,7 +133,7 @@ const counted = (
   settle(
     allBands(hosts),
     (ask: (request: BandRequest) => void) => {
-      const asking =
+      const askFor =
         (kind: 'replies' | 'estimate') =>
         (node: Node, band: number): Replies | undefined => {
           const answer = hosts[band].answers[kind]?.(node);
@@ -141,8 +141,8 @@ const counted = (
           return answer;
         };
       return withGames(lines, entered, hosts.length, {
-        replies: asking('replies'),
-        estimate: asking('estimate'),
+        replies: askFor('replies'),
+        estimate: askFor('estimate'),
       });
     },
     (_, missing) => asking(missing),

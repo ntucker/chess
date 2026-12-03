@@ -66,7 +66,7 @@ import {
 import { needsBookMove } from './cleanRun';
 import { isGuideLine, mistakeLine } from './mistakes';
 import { guideMove, isMetReply } from './select';
-import { MIN_GAMES } from './share';
+import { thinBy } from './share';
 import {
   filePawnCount,
   isBackward,
@@ -521,7 +521,7 @@ function checkLineMove(
   }
   checkPerBand(lesson, games, COUNT, `${path}.games`, report, true);
   // Maia's estimate stands in for a band's share exactly where too few of its games reach the position.
-  const thin = node.games?.some((total) => total < MIN_GAMES) ?? false;
+  const thin = node.games?.some(thinBy) ?? false;
   checkPerBand(lesson, estimate, SHARE, `${path}.estimate`, report, thin);
   if (estimate && !thin)
     report(`${path}.estimate`, "is only where too few of some band's games reach the position");

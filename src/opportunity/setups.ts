@@ -25,6 +25,7 @@ import {
 } from '@/evaluation/evaluation';
 import type { Color } from '@/game/replay';
 import type { PositionKey, SetupEnds, Uci } from '@/lesson/lesson';
+import { thinBy } from '@/lesson/share';
 import { materialGivenUp } from '@/review/exchange';
 
 import { rankBy } from './finder';
@@ -41,7 +42,6 @@ import {
   type Request,
   requestLog,
   resultAt,
-  thinBy,
   Walk,
 } from './walk';
 
