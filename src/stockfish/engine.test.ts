@@ -1,11 +1,12 @@
 import { afterAll, beforeAll, describe, expect, it } from '@jest/globals';
 
+import { NO_RESTARTS } from '@/engine/testing';
+import type { Connection, SearchBudget } from '@/engine/uciEngine';
 import type { Analysis } from '@/evaluation/evaluation';
 
-import { type Connection, fullStockfish, liteStockfish, type SearchBudget } from './engine';
+import { fullStockfish, liteStockfish } from './engine';
 import { FULL_LOADER } from './fullFiles';
 import { type NodeEngine, sendTo, startNodeEngine } from './node';
-import { NO_RESTARTS } from './testing';
 
 // The real engine the app ships, driven through the app's protocol, with a
 // smaller search than the app's so the tests stay quick.

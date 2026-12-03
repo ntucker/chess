@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-import type { Supervisor } from './engine';
+import type { Supervisor } from './uciEngine';
 
 /**
  * The pause before the first restart. Each failure in a row doubles it, up to

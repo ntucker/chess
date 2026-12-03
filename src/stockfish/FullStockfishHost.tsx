@@ -1,9 +1,9 @@
+import type { EngineViewRef } from '@/engine/EngineView';
+import { HiddenHost } from '@/engine/HiddenHost';
 import { useReportFullStockfishDownload } from '@/resources/download';
 
 import { fullStockfish } from './engine';
-import type { EngineViewRef } from './EngineView';
 import { LIVE_FOLDER, OUTDATED_NEEDS } from './fullFiles';
-import { HiddenHost } from './StockfishHost';
 
 /**
  * Runs full Stockfish for as long as it's mounted, in a hidden web view, and
