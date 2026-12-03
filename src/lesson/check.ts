@@ -53,6 +53,8 @@ import {
   type Plan,
   type Pressure,
   type Purpose,
+  type SetupMove,
+  type SetupNode,
   type Structure,
   type StructureFeature,
   type Threat,
@@ -203,7 +205,7 @@ function checkPosition(
     report(`${at}.variation`, `${entry.variation} is not in variations`);
   }
   checkPerBand(lesson, entry.games, COUNT, `${at}.games`, report);
-  checkScores(lesson, entry, at, report);
+  checkScores(lesson, entry, pos, at, report);
   checkNotes(lesson, entry.notes, pos, `${at}.notes`, report);
   const learner = pos.turn === lesson.side;
   const next: { key: string; book: boolean }[] = [];
@@ -333,8 +335,13 @@ function checkMove(
   checkPerBand(lesson, games, COUNT, `${path}.games`, report);
   const riskProblem = risk === undefined ? undefined : notOneOf(RISKS, risk);
   if (riskProblem) report(`${path}.risk`, riskProblem);
+  return legalAfter(pos, move.uci, path, report);
+}
+
+/** The position after `uci`, or undefined after reporting why it is no legal move in `pos`. */
+function legalAfter(pos: Chess, uci: Uci, path: string, report: Report): Chess | undefined {
   try {
-    return played(pos, [move.uci]);
+    return played(pos, [uci]);
   } catch (error) {
     if (!(error instanceof Rejection)) throw error;
     report(`${path}.uci`, error.message);
@@ -371,18 +378,26 @@ function checkPerBand(
 
 const COUNT = [isCount, 'one whole count'] as const;
 const SCORE = [isScore, 'one expected score from 0 to 1'] as const;
+/** A mistake's cost (`Mistake.cost`): what it gives away, from `MISTAKE_LOSS` to 1. */
+const MISTAKE_COST = [
+  (cost: number) => cost >= MISTAKE_LOSS && isScore(cost),
+  `from ${MISTAKE_LOSS} (a mistake) to 1`,
+] as const;
 
 /**
  * Checks a position's best-play score and set-up measure: scores in range,
  * one per rating band, a set-up's own best-play score (its payoff counts
- * from it) and a marked reply there (the mistake that makes it one).
+ * from it), a marked reply there (the mistake that makes it one), and its
+ * lines from `pos`, the position's board (`checkLines`).
  */
 function checkScores(
   lesson: Lesson,
-  { bestPlay, setup, moves }: LessonPosition,
+  entry: LessonPosition,
+  pos: Chess,
   at: string,
   report: Report,
 ) {
+  const { bestPlay, setup, moves } = entry;
   if (bestPlay !== undefined && !isScore(bestPlay))
     report(`${at}.bestPlay`, 'must be an expected score from 0 to 1');
   if (!setup) return;
@@ -397,6 +412,100 @@ function checkScores(
   if (bestPlay === undefined) report(`${at}.setup`, 'needs the best-play score here');
   if (!moves.some((move) => move.mistake))
     report(`${at}.setup`, 'needs a marked mistake among its moves');
+  if (setup.lines) checkLines(lesson, setup.lines, pos, entry, `${at}.setup.lines`, report);
+}
+
+/**
+ * Checks a set-up's lines (`SetupMeasure.lines`) from the set-up `pos`, where
+ * the guide has `marked` moves and White's best-play score is `bestPlay`:
+ * legal moves, counts on the erring side's turns only, one move and any end
+ * on the punishing side's, mistakes' costs in range and matching the set-up's
+ * own marks, and the set-up's best-play score exactly once, after one of its replies.
+ */
+function checkLines(
+  lesson: Lesson,
+  lines: SetupNode,
+  pos: Chess,
+  { moves: marked, bestPlay }: LessonPosition,
+  at: string,
+  report: Report,
+) {
+  let scored = 0;
+  const visit = (node: SetupNode, here: Chess, path: string, depth: number) => {
+    const erring = depth % 2 === 0;
+    if (node.bestPlay !== undefined) {
+      scored++;
+      if (depth !== 1) report(`${path}.bestPlay`, "is only after one of the set-up's replies");
+      else if (node.bestPlay !== bestPlay)
+        report(`${path}.bestPlay`, "must be the set-up's best-play score");
+    }
+    checkLineNode(lesson, node, here, erring, path, report);
+    node.moves.forEach((move, i) => {
+      const where = `${path}.moves[${i}]`;
+      checkLineMove(lesson, move, erring, where, report);
+      if (depth === 0 && move.cost !== undefined) {
+        const mark = marked.find(({ uci }) => uci === move.uci)?.mistake;
+        if (mark?.cost !== move.cost) report(`${where}.cost`, "must be the set-up's mark's cost");
+      }
+      if (!erring && node.end && move.then) report(`${where}.then`, 'is past the end of the line');
+      const after = legalAfter(here, move.uci, where, report);
+      if (after && move.then) visit(move.then, after, `${where}.then`, depth + 1);
+    });
+  };
+  visit(lines, pos, at, 0);
+  if (scored !== 1)
+    report(
+      at,
+      scored
+        ? 'holds more than one best-play score'
+        : "needs the best-play score after the set-up's best defence",
+    );
+}
+
+/** Checks one position of a set-up's lines at `pos`, apart from its moves: what each side's turn may hold. */
+function checkLineNode(
+  lesson: Lesson,
+  { games, moves, end }: SetupNode,
+  pos: Chess,
+  erring: boolean,
+  path: string,
+  report: Report,
+) {
+  const seen = new Set<Uci>();
+  moves.forEach(({ uci }, i) => {
+    if (seen.has(uci)) report(`${path}.moves[${i}]`, `${uci} is listed twice`);
+    seen.add(uci);
+  });
+  if (!erring) {
+    if (games) report(`${path}.games`, 'is only where the erring side moves');
+    if (moves.length > 1) report(`${path}.moves`, 'holds one move where the punishing side moves');
+    if (end && pos.isEnd()) report(`${path}.end`, 'is on a position whose game is over');
+    return;
+  }
+  checkPerBand(lesson, games, COUNT, `${path}.games`, report, true);
+  if (end) report(`${path}.end`, 'is only where the punishing side moves');
+  if (!games || !moves.every((move) => move.games)) return;
+  games.forEach((reached, band) => {
+    const played = moves.reduce((total, move) => total + (move.games![band] ?? 0), 0);
+    if (played > reached) report(`${path}.games[${band}]`, 'is fewer than its moves were played');
+  });
+}
+
+/** Checks one move of a set-up's lines: counts and a cost on the erring side's moves only. */
+function checkLineMove(
+  lesson: Lesson,
+  { games, cost }: SetupMove,
+  erring: boolean,
+  path: string,
+  report: Report,
+) {
+  if (!erring) {
+    if (games || cost !== undefined) report(path, 'a punishing move carries no games or cost');
+    return;
+  }
+  checkPerBand(lesson, games, COUNT, `${path}.games`, report, true);
+  const [isCost, range] = MISTAKE_COST;
+  if (cost !== undefined && !isCost(cost)) report(`${path}.cost`, `must be ${range}`);
 }
 
 /**
@@ -414,12 +523,8 @@ function checkMistake(
 ) {
   if (move.book) report(path, BOOK_MARK);
   // A trap a study drew (it carries the study's verdict) holds whatever Stockfish measures; a find is a mistake.
-  const [floor, range] =
-    verdict === undefined
-      ? [MISTAKE_LOSS, `from ${MISTAKE_LOSS} (a mistake) to 1`]
-      : [0, 'from 0 to 1'];
-  if (cost !== undefined && !(cost >= floor && cost <= 1))
-    report(`${path}.cost`, `must be ${range}`);
+  const [isCost, range] = verdict === undefined ? MISTAKE_COST : [isScore, 'from 0 to 1'];
+  if (cost !== undefined && !isCost(cost)) report(`${path}.cost`, `must be ${range}`);
   checkPerBand(lesson, gain, SCORE, `${path}.gain`, report);
   if (name !== undefined && !name.trim()) report(`${path}.name`, 'is empty');
   const key = positionKey(pos);

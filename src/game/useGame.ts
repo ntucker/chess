@@ -6,7 +6,7 @@ import type { EvaluationEngine } from '@/evaluation/evaluation';
 
 import { failure, type GameAction, type GameOpponent, type GameState } from './game';
 import { captures } from './material';
-import { analyze, type Color, replay, toUci } from './replay';
+import { analyze, type Color, colorName, opposite, replay, toUci } from './replay';
 
 /** The least time the opponent takes to reply, so a fast answer reads as a reply, not a reflex. */
 const THINKING_MS = 400;
@@ -70,7 +70,7 @@ export function useGame(
         opponent.reply(after),
         new Promise((resolve) => setTimeout(resolve, THINKING_MS)),
       ]);
-      action = { type: 'reply', uci, ...answer };
+      action = { type: 'reply', uci, name: opponent.name, ...answer };
     } catch (cause) {
       const error = cause instanceof Error ? cause : new Error(String(cause));
       action = { type: 'failed', error, ...answer };
@@ -97,6 +97,13 @@ export function useGame(
 
   return {
     moves,
+    /**
+     * Who played the latest move, by name: the opponent that did
+     * (`GameState.playedBy`), though the player may have picked another
+     * since; else its side, "Black", for a move the player made or the game
+     * started with.
+     */
+    lastMover: state.playedBy.at(-1) ?? colorName(opposite(latest.turn)),
     ply,
     plies,
     current,

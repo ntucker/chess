@@ -16,8 +16,9 @@ describe('settings', () => {
       1700,
       1800,
       1900,
-      'patricia-expert',
-      'patricia-master',
+      'patricia-2k',
+      'patricia-8k',
+      'patricia-64k',
       'patricia-full',
       'stockfish',
       'stockfish-full',
@@ -51,5 +52,11 @@ describe('settings', () => {
     });
     expect(parseSettings('{"opponent":"1900","theme":"sepia"}')).toEqual(DEFAULT_SETTINGS);
     expect(parseSettings('not json')).toEqual(DEFAULT_SETTINGS);
+  });
+
+  it('reads a Patricia step saved under its old name as the same step, and an unknown one as the default', () => {
+    expect(parseSettings('{"opponent":"patricia-expert"}').opponent).toBe('patricia-8k');
+    expect(parseSettings('{"opponent":"patricia-master"}').opponent).toBe('patricia-64k');
+    expect(parseSettings('{"opponent":"toString"}').opponent).toBe(DEFAULT_SETTINGS.opponent);
   });
 });

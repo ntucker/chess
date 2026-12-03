@@ -82,7 +82,8 @@
   "packageManager": "yarn@4.18.1",
   "resolutions": {
     "@reactive/silk-core": "file:./vendor/reactive-silk-core.tgz",
-    "expo@npm:~58.0.26": "patch:expo@npm%3A58.0.26#~/.yarn/patches/expo-npm-58.0.26-ffd3f43c6e.patch"
+    "expo@npm:~58.0.26": "patch:expo@npm%3A58.0.26#~/.yarn/patches/expo-npm-58.0.26-ffd3f43c6e.patch",
+    "expo-sharing@npm:~58.0.24": "patch:expo-sharing@npm%3A58.0.24#~/.yarn/patches/expo-sharing-npm-58.0.24-1d4342c1f6.patch"
   },
   "jest": {
     "projects": [
@@ -125,5 +126,14 @@
         }
       }
     ]
+  },
+  "expo": {
+    "autolinking": {
+      "android": {
+        "buildFromSource": [
+          "expo-sharing"
+        ]
+      }
+    }
   }
 }

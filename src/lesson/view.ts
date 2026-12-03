@@ -17,13 +17,12 @@ import { dropMove, parsePositionKey } from '@/game/replay';
 import { type Cue, lineCue } from '@/opportunity/cue';
 import type { Opponent } from '@/opponent/opponent';
 
-import { linePlace } from './cleanRun';
+import { type LinePlace, linePlace } from './cleanRun';
 import type { Lesson, LessonMove, PositionKey, Uci } from './lesson';
 import { type BoardNote, boardNote, followedMoves, type Trap } from './mistakes';
 import {
   type Candidate,
   candidates,
-  type GuidePosition,
   guideMove,
   lineKeys,
   lineVariation,
@@ -76,7 +75,7 @@ export interface LessonView {
   readonly ply: number;
   readonly learnerToMove: boolean;
   /** Where the board's position stands in the guide (see `linePlace`). */
-  readonly place: GuidePosition['place'];
+  readonly place: LinePlace;
   /** The latest ply, up to the board, whose position ends a guide line. */
   readonly lineEnd?: number;
   /** The variation the board is in, the opening itself first (see `lineVariation`). */
@@ -104,9 +103,7 @@ export function lessonView({ lesson, line, ply, opponent }: LessonViewInput): Le
   const keys = lineKeys(line);
   const key = keys[ply];
   const guideMoves = line.map((uci, n) => guideMove(lesson, keys[n], uci));
-  const places = keys
-    .slice(0, ply + 1)
-    .map((at, n) => linePlace(lesson, at, n ? guideMoves[n - 1] : undefined));
+  const places = keys.slice(0, ply + 1).map((at) => linePlace(lesson, at));
   const lineEnd = places.lastIndexOf('end');
   return {
     key,

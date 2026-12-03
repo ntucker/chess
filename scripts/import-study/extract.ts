@@ -57,6 +57,8 @@ export interface ChapterNotes {
   readonly contradicted: number;
   /** The length in plies of each run of comment moves dropped as a quoted game (`MAX_LINE_PLIES`). */
   readonly quotedGamePlies: readonly number[];
+  /** The side the lesson teaches. */
+  readonly learner: Color;
   /** `Chapter.writtenFor`: the comments' "you" is the learner's opponent. */
   readonly writtenFor?: Color;
 }
@@ -186,6 +188,7 @@ export function extractChapter(chapter: Chapter, learner: Color): ChapterNotes {
     rejected,
     contradicted,
     quotedGamePlies,
+    learner,
     ...(writtenFor && { writtenFor }),
   };
 }

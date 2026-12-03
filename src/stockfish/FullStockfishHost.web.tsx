@@ -1,10 +1,10 @@
+import { useWorkerHost } from '@/engine/workerHost.web';
 import { BASE_PATH } from '@/files/basePath';
 import { useReportFullStockfishDownload } from '@/resources/download';
 
 import { fullStockfish } from './engine';
 import { loadFullStockfish } from './full';
 import { OUTDATED_NEEDS, PREVIEW_FOLDER } from './fullFiles';
-import { useWorkerHost } from './StockfishHost.web';
 
 /**
  * Runs full Stockfish in a Web Worker for as long as it's mounted, and

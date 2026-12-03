@@ -30,12 +30,13 @@ jest.mock('@/resources/opponent', () => ({
   }),
 }));
 jest.mock('expo-router', () => mockStandIns().router);
-jest.mock('@/stockfish/demand', () => mockStandIns().demand);
+jest.mock('@/engine/demand', () => mockStandIns().demand);
 jest.mock('@/components/haptics', () => ({ haptic: jest.fn() }));
 jest.mock('@data-client/react', () => mockStandIns().dataClient(() => ({ fetch: async () => {} })));
 jest.mock('@/settings/SettingsProvider', () => mockStandIns().settingsProvider(() => mockSettings));
 
-// Black's Berlin: White's 5.Nxe5? is marked, punished by 5...c6 6.Bc4 Qa5+.
+// Black's Berlin: White's 5.Nxe5? is marked, punished by 5...c6 6.Bc4 Qa5+;
+// 6.Bc4? is marked too, punished by 6...Qa5+ 7.Nc3 Qxe5.
 const BERLIN = readShippedLesson('berlin');
 const CUE = uciLine('e4', 'e5', 'Nf3', 'Nc6', 'Bb5', 'Nf6', 'd3', 'Ne7', 'Nxe5');
 const CUE_KEY = lineKeys(CUE).at(-1)!;
@@ -99,9 +100,10 @@ describe('useLesson at a cue', () => {
     await play('c6');
     await replyTime();
     expect(lesson().game.moves.slice(9)).toEqual([at('c6'), BERLIN_BC4]);
-    expect(lesson().guidance.acts).toMatchObject({ replied: true, payoff: 'playing' });
-    // The mistake's note shows in the acts, not on a trap card.
-    expect(lesson().guidance.trapIn).toBe('cue');
+    // The line's next move is 6.Bc4, a cue of its own, so the acts turn to it, and 5.Nxe5's
+    // trap, no longer the cue's own mistake, shows on its card.
+    expect(lesson().guidance.acts).toMatchObject({ replied: false, payoff: 'ahead' });
+    expect(lesson().guidance.trapIn).toBe('card');
   });
 
   it('holds nothing at a move off the line: the opponent answers, and the acts end', async () => {

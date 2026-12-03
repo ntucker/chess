@@ -4,7 +4,7 @@ import { type Analysis, type FinalAnalysis, SKETCH_DEPTH } from '@/evaluation/ev
 import { sanToUci } from '@/game/replay';
 import type { Uci } from '@/lesson/lesson';
 
-import { acceptedReplies, byScore, type Find, findOpportunities, rankBy, reachOf } from './finder';
+import { acceptedReplies, byScore, type Find, findOpportunities, rankBy } from './finder';
 import { gainIfKnown } from './gain';
 import { LIMITS, MIN_GAMES } from './limits';
 import { at, evaluation, type Lines, search, START } from './opportunity.fixture';
@@ -146,7 +146,7 @@ describe('findOpportunities', () => {
   it('throws on a start line that is not legal', () => {
     expect(() =>
       findOpportunities({ start: START, line: ['e2e5'], side: 'black', answers: known }),
-    ).toThrow("The finder's start line isn't legal");
+    ).toThrow("The start line isn't legal");
   });
 
   it('finds the Stafford 6.Bg5 trap: the setup, the cue and the payoff', () => {
@@ -222,6 +222,28 @@ describe('findOpportunities', () => {
     expect(finds).toEqual([]);
     expect(thin).toEqual([{ line: uci(OPENING), key: at(OPENING).key, reach: 1 }]);
     expect(find(known).thin).toEqual([]);
+  });
+
+  it('asks nothing where the counts before show too few games, and says it ended there', () => {
+    // 70 of the 1,000 games after 5...Bc5 play 6.c3, so at most 70 reach 6...O-O.
+    const castled = at(`${SETUP} c3 O-O`).key;
+    const read: string[] = [];
+    const answers: Answers = {
+      ...known,
+      replies: (spot) => {
+        read.push(spot.key);
+        return known.replies(spot);
+      },
+      analysis: (spot) =>
+        spot.key === at(`${SETUP} c3`).key
+          ? search(`${SETUP} c3`, [['O-O', 0.5]])
+          : known.analysis(spot),
+    };
+    const { finds, thin, requests } = find(answers);
+    expect(read).not.toContain(castled);
+    expect(requests).toEqual([]);
+    expect(thin.map(({ key }) => key)).toEqual([castled]);
+    expect(finds).toEqual(find(known).finds);
   });
 
   it('stops Act III after the most moves the punishing side may play', () => {
@@ -545,107 +567,6 @@ describe('gainIfKnown', () => {
       gain: expect.closeTo(0.1),
       covered: 1,
     });
-  });
-});
-
-describe('reachOf', () => {
-  /** An erring-side reply, played in `share` of the games at `from`. */
-  const reply = (from: string, to: string, share: number, guided = true) => ({
-    from,
-    to,
-    share,
-    guided,
-    chosen: false,
-  });
-  /** A punishing-side move, which its side chooses. */
-  const choice = (from: string, to: string, guided = true) => ({
-    from,
-    to,
-    share: 1,
-    guided,
-    chosen: true,
-  });
-
-  it('sums the move orders that reach a position, and with `guided`, only those the guide plays', () => {
-    const moves = [
-      reply('S', 'A', 0.5),
-      reply('S', 'B', 0.2),
-      reply('A', 'C', 0.4),
-      reply('B', 'C', 0.5, false),
-    ];
-    const reach = reachOf('S', moves, 10);
-    expect(reach('C', false)).toBeCloseTo(0.5 * 0.4 + 0.2 * 0.5);
-    expect(reach('C', true)).toBeCloseTo(0.5 * 0.4);
-  });
-
-  it('counts two book moves that meet again once, as the punishing side steers', () => {
-    // The learner books two moves at P; the opponent's replies to each reach X.
-    const moves = [
-      choice('P', 'A'),
-      choice('P', 'B'),
-      reply('A', 'X', 0.6),
-      reply('A', 'Y', 0.4),
-      reply('B', 'X', 0.8),
-    ];
-    const reach = reachOf('P', moves, 10);
-    expect(reach('X', false)).toBeCloseTo(0.8);
-    expect(reach('Y', false)).toBeCloseTo(0.4);
-    expect(['P', 'A', 'B', 'X', 'Y'].every((key) => reach(key, false) <= 1)).toBe(true);
-  });
-
-  it('counts move orders of every length, and with `guided`, only those the guide plays', () => {
-    // S -> A -> B -> C on the guide; S -> C off it, in fewer moves.
-    const moves = [
-      reply('S', 'A', 0.5),
-      choice('A', 'B'),
-      reply('B', 'C', 0.5),
-      reply('S', 'C', 0.1, false),
-    ];
-    const reach = reachOf('S', moves, 10);
-    expect(reach('C', false)).toBeCloseTo(0.1 + 0.25);
-    expect(reach('C', true)).toBeCloseTo(0.25);
-  });
-
-  it('counts a repetition for nothing, so the start stays 1 and each game counts once', () => {
-    // S -> X -> Y -> Z, then Z back to X and to S.
-    const moves = [
-      reply('S', 'X', 0.5),
-      choice('X', 'Y'),
-      reply('Y', 'Z', 0.5),
-      reply('Z', 'X', 0.5),
-      reply('Z', 'S', 0.5),
-    ];
-    const reach = reachOf('S', moves, 10);
-    expect(['S', 'X', 'Y', 'Z'].map((key) => reach(key, false))).toEqual([1, 0.5, 0.5, 0.25]);
-  });
-
-  it('counts a move order that goes round a circle where it leads somewhere new, whatever the list order', () => {
-    // S -> X <-> Y, and S -> Y: the game S, Y, X gets to X first by way of Y.
-    const moves = [
-      reply('S', 'X', 0.5),
-      reply('X', 'Y', 0.5),
-      reply('Y', 'X', 0.5),
-      reply('S', 'Y', 0.5),
-    ];
-    for (const listed of [moves, [...moves].reverse()]) {
-      const reach = reachOf('S', listed, 10);
-      expect(reach('X', false)).toBeCloseTo(0.5 + 0.5 * 0.5);
-      expect(reach('Y', false)).toBeCloseTo(0.5 + 0.5 * 0.5);
-    }
-  });
-
-  it('counts only move orders within the plies the walk went', () => {
-    const moves = [reply('S', 'A', 0.5), reply('A', 'B', 0.5), reply('S', 'B', 0.1)];
-    expect(reachOf('S', moves, 1)('B', false)).toBeCloseTo(0.1);
-    expect(reachOf('S', moves, 2)('B', false)).toBeCloseTo(0.35);
-  });
-
-  it('counts the games that reach any of several positions once, steering toward any', () => {
-    // S -> X -> Y, and S -> Y directly: a game through X to Y counts at X.
-    const moves = [reply('S', 'X', 0.5), reply('X', 'Y', 0.5), reply('S', 'Y', 0.2)];
-    const reach = reachOf('S', moves, 10);
-    expect(reach(['X', 'Y'], false)).toBeCloseTo(0.5 + 0.2);
-    expect(reach('Y', false)).toBeCloseTo(0.25 + 0.2);
   });
 });
 

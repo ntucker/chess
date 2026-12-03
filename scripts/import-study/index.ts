@@ -252,7 +252,7 @@ async function main() {
     const found = await guideSetups(counted, hosts).finally(stop);
     lesson = writeSetups(lesson, found.setups, found.bestPlay);
     console.log(
-      `set-ups: ${found.setups.length} written: ${found.setups.map(({ line }) => sans(lesson, line)).join('; ') || 'none'}; ${found.asked} answers asked, ${found.skipped.length} book moves left unmeasured past the budget of ${SETUP_BUDGET}`,
+      `set-ups: ${found.setups.length} written: ${found.setups.map(({ line }) => sans(lesson, line)).join('; ') || 'none'}; ${found.asked} answers asked, ${found.skipped.length} book moves left unmeasured past the budget of ${SETUP_BUDGET}; ${found.differing} band choices off the stored lines`,
     );
   }
   const explainer = explainCli({

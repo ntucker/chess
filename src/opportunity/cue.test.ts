@@ -11,7 +11,9 @@ import { lineCue, payoffAt, payoffReplies } from './cue';
 
 // Black's Berlin: after 4.d3 Ne7, White's 5.Nxe5? is marked, and the line
 // punishes it with 5...c6 6.Bc4 Qa5+, forking king and knight. The guide
-// books no move at the cue: 5...c6 is the line's reply, off the book.
+// books no move at the cue: 5...c6 is the line's reply, off the book. 6.Bc4?
+// is marked too, so from move 11 the board is at that cue; 5.Nxe5's is read
+// at its reply (ply 10), where the game's later moves still count.
 const BERLIN = readShippedLesson('berlin');
 const SETUP = ['e4', 'e5', 'Nf3', 'Nc6', 'Bb5', 'Nf6', 'd3', 'Ne7'];
 const LINE = [...SETUP, 'Nxe5', 'c6', 'Bc4', 'Qa5+'];
@@ -19,6 +21,8 @@ const moves = (count: number) => uciLine(...LINE).slice(0, count);
 const view = (line: readonly Uci[], ply = line.length) =>
   lessonView({ lesson: BERLIN, line, ply, opponent: 1500 });
 const cueAt = (line: readonly Uci[], ply = line.length) => view(line, ply).cue!;
+/** The board after 5...c6, the reply to 5.Nxe5; after 6.Bc4 it is at that move's own cue. */
+const AFTER_REPLY = 10;
 
 /** `san` played at `key`, in UCI; it throws where the move is illegal. */
 function played(key: string, san: string): Uci {
@@ -36,7 +40,7 @@ describe('lineCue', () => {
   });
 
   it('counts the moves the game plays along its line', () => {
-    expect(cueAt(moves(12)).followed).toBe(4);
+    expect(cueAt(moves(12), AFTER_REPLY).followed).toBe(4);
     const offLine = [...moves(9), played(cueAt(moves(9)).key, 'a6')];
     expect(cueAt(offLine).followed).toBe(1);
   });
@@ -71,7 +75,7 @@ describe('lineCue', () => {
 });
 
 describe('payoffAt', () => {
-  const cue = cueAt(moves(12));
+  const cue = cueAt(moves(12), AFTER_REPLY);
 
   it('is ahead at the cue, played through the line, done at its end', () => {
     expect(payoffAt(cue, 9)).toBe('ahead');

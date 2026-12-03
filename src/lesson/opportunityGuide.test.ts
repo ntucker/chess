@@ -17,7 +17,18 @@ const SHIPPED = readShippedLesson('stafford');
 /** The 1400 band, the plan's example. */
 const BAND_1400 = SHIPPED.popularity!.ratingBands.indexOf(1400);
 
+/** Shipped Stafford with the fixture's lines at 5…Bc5, which walk past a mate the importer stops at. */
 const STAFFORD = withLines(SHIPPED, BC5);
+
+/** Shipped Stafford with `lines` stored at 5…Bc5 instead. */
+function storing(lines: SetupNode | undefined): Lesson {
+  const key = keyAfter(...BC5);
+  const entry = SHIPPED.positions[key];
+  return {
+    ...SHIPPED,
+    positions: { ...SHIPPED.positions, [key]: { ...entry, setup: { ...entry.setup!, lines } } },
+  };
+}
 
 const guideOf = (lesson: Lesson, sans: string[], band: number | undefined) =>
   opportunityGuide(lesson, keyAfter(...sans), band)!;
@@ -32,7 +43,7 @@ const rows = (replies: readonly GuideReply[]): GuideReply[] =>
 
 describe('opportunityGuide', () => {
   it('flags 6.Bg5 and 6.Nc3 after 5.d3 Bc5, with a best defence and 6.Bg5 Nxe4 nested (plan, piece 6)', () => {
-    const guide = guideOf(STAFFORD, BC5, BAND_1400);
+    const guide = guideOf(SHIPPED, BC5, BAND_1400);
     const flagged = guide.replies
       .filter(({ cost }) => cost !== undefined)
       .map(({ move }) => move.san);
@@ -46,21 +57,21 @@ describe('opportunityGuide', () => {
 
   it('is the same with games removed from every learner move: our moves are never picked by games', () => {
     const stripped: Lesson = {
-      ...STAFFORD,
+      ...SHIPPED,
       positions: Object.fromEntries(
-        Object.entries(STAFFORD.positions).map(([key, entry]) => [
+        Object.entries(SHIPPED.positions).map(([key, entry]) => [
           key,
-          keyTurn(key) === STAFFORD.side
+          keyTurn(key) === SHIPPED.side
             ? { ...entry, moves: entry.moves.map(({ games: _, ...move }) => move) }
             : entry,
         ]),
       ),
     };
-    expect(guideOf(stripped, BC5, BAND_1400)).toEqual(guideOf(STAFFORD, BC5, BAND_1400));
+    expect(guideOf(stripped, BC5, BAND_1400)).toEqual(guideOf(SHIPPED, BC5, BAND_1400));
   });
 
   it('gets there by the opponent move before the entering move, with its share, and ours with none', () => {
-    const guide = guideOf(STAFFORD, BC5, BAND_1400);
+    const guide = guideOf(SHIPPED, BC5, BAND_1400);
     expect(guide.line).toEqual(uciLine(...BC5));
     expect(guide.before).toMatchObject({ san: 'd3', ply: 9 });
     expect(guide.before?.share).toBeGreaterThan(0);
@@ -68,7 +79,7 @@ describe('opportunityGuide', () => {
   });
 
   it("shares every opponent move and none of the learner's", () => {
-    const tree = rows(guideOf(STAFFORD, BC5, BAND_1400).replies);
+    const tree = rows(guideOf(SHIPPED, BC5, BAND_1400).replies);
     // White's moves are odd plies; the learner's answers carry no share field at all.
     expect(tree.every(({ move }) => move.ply % 2 === 1)).toBe(true);
     expect(tree.every(({ answer }) => !answer || answer.ply % 2 === 0)).toBe(true);
@@ -98,15 +109,9 @@ describe('opportunityGuide', () => {
   });
 
   it('takes a stored end over the board', () => {
-    const key = keyAfter(...BC5);
-    const lines: SetupNode = {
+    const lesson = storing({
       moves: [{ uci: uciLine(...BC5, 'Bg5').at(-1)!, then: { moves: [], end: 'won' } }],
-    };
-    const entry = SHIPPED.positions[key];
-    const lesson = {
-      ...SHIPPED,
-      positions: { ...SHIPPED.positions, [key]: { ...entry, setup: { ...entry.setup!, lines } } },
-    };
+    });
     const [only, ...rest] = guideOf(lesson, BC5, BAND_1400).replies;
     expect(rest).toEqual([]);
     expect(only).toMatchObject({ end: 'won', replies: [] });
@@ -114,7 +119,7 @@ describe('opportunityGuide', () => {
   });
 
   it('is none where the set-up stores no lines, or the position is no set-up', () => {
-    expect(opportunityGuide(SHIPPED, keyAfter(...BC5), BAND_1400)).toBeUndefined();
+    expect(opportunityGuide(storing(undefined), keyAfter(...BC5), BAND_1400)).toBeUndefined();
     expect(opportunityGuide(STAFFORD, keyAfter(...START), BAND_1400)).toBeUndefined();
   });
 

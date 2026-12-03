@@ -108,10 +108,12 @@ describe('OpponentPicker', () => {
     expect(trigger().textContent).toBe('1900');
     expect(document.activeElement).toBe(thumb());
     press('ArrowRight');
-    expect(stop()).toBe('Patricia 2200, Expert');
-    expect(trigger().textContent).toBe('Patricia 2200');
+    expect(stop()).toBe('Patricia 2250, Expert');
+    expect(trigger().textContent).toBe('Patricia 2250');
     press('ArrowRight');
     expect(stop()).toBe('Patricia 2550, Master');
+    press('ArrowRight');
+    expect(stop()).toBe('Patricia 2850, Grandmaster');
     press('ArrowRight');
     expect(stop()).toBe(`Full Patricia, ${about('patricia-full')}, Attacker`);
     press('ArrowRight');
@@ -277,11 +279,11 @@ describe('OpponentPicker', () => {
     press('ArrowDown');
     expect(stop()).toBe('1300');
     expect(thumb()!.getAttribute('aria-valuenow')).toBe('1');
-    expect(thumb()!.getAttribute('aria-valuemax')).toBe('8');
+    expect(thumb()!.getAttribute('aria-valuemax')).toBe('9');
     press('ArrowRight');
     expect(stop()).toBe('1500, Club');
     // Its stop stays while the slider is open, to go back to.
-    expect(thumb()!.getAttribute('aria-valuemax')).toBe('8');
+    expect(thumb()!.getAttribute('aria-valuemax')).toBe('9');
     press('ArrowLeft');
     expect(stop()).toBe('1300');
     expect(trigger().textContent).toBe('1300');
@@ -290,7 +292,7 @@ describe('OpponentPicker', () => {
     press('Escape');
     press('Escape');
     act(() => trigger().click());
-    expect(thumb()!.getAttribute('aria-valuemax')).toBe('7');
+    expect(thumb()!.getAttribute('aria-valuemax')).toBe('8');
   });
 
   it('leaves an Escape another control took', () => {

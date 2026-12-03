@@ -33,7 +33,7 @@ jest.mock('@/maia/engine', () => ({
   maiaEvaluation: jest.fn(),
 }));
 const mockNeeds: boolean[] = [];
-jest.mock('@/stockfish/demand', () => ({
+jest.mock('@/engine/demand', () => ({
   useNeedsStockfish: (needed: boolean) => void mockNeeds.push(needed),
 }));
 

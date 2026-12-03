@@ -113,7 +113,11 @@ describe('useOpeningsGame', () => {
   it('opens a shared position at the start at its move, from its side, and drops it once the line changes', async () => {
     // A line no lesson of Black's plays.
     await render(undefined, undefined, '0.0', { moves: 'h2h3 h7h6 a2a3', ply: '2', side: 'black' });
-    expect(latest().store[0]).toEqual({ moves: uciLine('h3', 'h6', 'a3'), ply: 2 });
+    expect(latest().store[0]).toEqual({
+      moves: uciLine('h3', 'h6', 'a3'),
+      playedBy: [undefined, undefined, undefined],
+      ply: 2,
+    });
     expect([latest().lesson, latest().side, latest().setting]).toEqual([
       undefined,
       'black',
@@ -162,7 +166,11 @@ describe('useOpeningsGame', () => {
 
   it("opens a shared position in a lesson at its move, from the lesson's side", async () => {
     await render('caro-kann', undefined, '0.0', { moves: 'e2e4 c7c6 d2d4 d7d5', ply: '2' });
-    expect(latest().store[0]).toEqual({ moves: uciLine('e4', 'c6', 'd4', 'd5'), ply: 2 });
+    expect(latest().store[0]).toEqual({
+      moves: uciLine('e4', 'c6', 'd4', 'd5'),
+      playedBy: [undefined, undefined, undefined, undefined],
+      ply: 2,
+    });
     expect(latest().side).toBe('black');
   });
 
@@ -364,7 +372,11 @@ describe('useOpeningsGame', () => {
     await back();
     expect(moves()).toEqual([]);
     await push('caro-kann');
-    expect(latest().store[0]).toEqual({ moves: ['e2e4', 'c7c6'], ply: 1 });
+    expect(latest().store[0]).toEqual({
+      moves: ['e2e4', 'c7c6'],
+      playedBy: [undefined, undefined],
+      ply: 1,
+    });
     await push('slav');
     expect(moves()).toEqual(['d2d4', 'd7d5', 'c2c4']);
     expect(mockRouter.push).toHaveBeenCalledTimes(1);

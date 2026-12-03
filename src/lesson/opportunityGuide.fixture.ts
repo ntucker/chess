@@ -1,6 +1,6 @@
 // For tests only: a set-up's stored lines (`SetupMeasure.lines`) made from a
-// lesson's own moves, as the importer writes them (docs/plans/opportunity-guide.md,
-// piece 5), until a shipped lesson stores them.
+// lesson's own moves, in the importer's shape (docs/plans/opportunity-guide.md,
+// piece 5) but walked a fixed depth, past the ends where the importer stops.
 import { parseUci } from 'chessops/util';
 
 import { keyTurn, positionKey, readPositionKey } from '@/game/replay';
@@ -84,3 +84,14 @@ export function withLines(lesson: Lesson, sans: string[], plies = 8): Lesson {
     },
   };
 }
+
+/** `lesson` with no set-up storing lines, as a lesson imported before set-ups stored them. */
+export const withoutLines = (lesson: Lesson): Lesson => ({
+  ...lesson,
+  positions: Object.fromEntries(
+    Object.entries(lesson.positions).map(([key, entry]) => [
+      key,
+      entry.setup ? { ...entry, setup: { ...entry.setup, lines: undefined } } : entry,
+    ]),
+  ),
+});

@@ -22,7 +22,7 @@ import type {
 } from './lesson';
 import { sameLine } from './openings';
 import { guideMove } from './select';
-import { moveGames } from './share';
+import { mostPlayedFirst } from './share';
 
 /** A marked mistake's line, as the board draws and plays it back. */
 export interface Trap {
@@ -69,21 +69,24 @@ export function guideMoves(
 }
 
 /**
- * `guideMoves` in the order a mistake's line picks from them: most played
- * first over every band; ties, and moves without counts, keep the file's
- * order. Act III picks the same way (docs/plans/opportunities.md).
+ * `guideMoves` in the order a mistake's line picks from them: the opponent's
+ * most played first over every band; ties, moves without counts, and every
+ * move of the learner's side keep the file's order, since the learner can
+ * play whichever move it learns. Act III picks the same way
+ * (docs/plans/opportunities.md).
  * Example: past 5...Qc8, a move Black's guide doesn't book, 6.Qxd5? Qxc1#
  * follows the guide's 6...Qxc1#.
  */
-export const guideOrder = (
+export function guideOrder(
   lesson: Lesson,
   key: PositionKey,
   punishing: Color,
-): readonly LessonMove[] =>
+): readonly LessonMove[] {
+  const moves = guideMoves(lesson, key, punishing);
+  if (keyTurn(key) === lesson.side) return moves;
   // Array.sort is stable, so equal counts keep the file's order.
-  [...guideMoves(lesson, key, punishing)].sort(
-    (a, b) => (moveGames(b, 'all') ?? -1) - (moveGames(a, 'all') ?? -1),
-  );
+  return [...moves].sort(mostPlayedFirst);
+}
 
 /**
  * The line that `move`, a marked mistake at `key`, starts: the move, then

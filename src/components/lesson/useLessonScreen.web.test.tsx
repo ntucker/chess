@@ -5,7 +5,7 @@ import { createRoot, type Root } from 'test-renderer';
 import { gameReducer, startGame } from '@/game/game';
 import type { Lesson } from '@/lesson/lesson';
 import { keyAfter, readShippedLesson, uciLine } from '@/lesson/lesson.fixture';
-import { BC5, START, withLines } from '@/lesson/opportunityGuide.fixture';
+import { BC5, START } from '@/lesson/opportunityGuide.fixture';
 import { FIXTURE_INDEX, FIXTURE_LESSONS } from '@/lesson/openings.fixture';
 import { LessonIndexContext } from '@/resources/lesson';
 import { opportunityHref, type PlayedGame, positionHref, reviewHref } from '@/review/address';
@@ -29,7 +29,7 @@ jest.mock('expo-router', () => ({
   useIsFocused: () => mockFocused,
   useRouter: () => ({ push: mockPush }),
 }));
-jest.mock('@/stockfish/demand', () => mockStandIns().demand);
+jest.mock('@/engine/demand', () => mockStandIns().demand);
 // The set-up estimate finds nothing; what it is asked is recorded.
 const mockUseFinder = jest.fn((_ask: unknown) => ({ line: [], setups: [], running: false }));
 jest.mock('@/opportunity/useFinder', () => ({
@@ -46,8 +46,8 @@ const mockSettings = { ...DEFAULT_SETTINGS, auto: false };
 jest.mock('@/settings/SettingsProvider', () => mockStandIns().settingsProvider(() => mockSettings));
 
 const CARO_KANN = FIXTURE_LESSONS['caro-kann'] as Lesson;
-/** The Stafford with lines stored under 5.d3 Bc5. */
-const GUIDED = withLines(readShippedLesson('stafford'), BC5);
+/** The Stafford as shipped, its set-ups storing their lines. */
+const GUIDED = readShippedLesson('stafford');
 const onPlayAs = jest.fn();
 const mockClose = jest.fn();
 let root: Root | undefined;

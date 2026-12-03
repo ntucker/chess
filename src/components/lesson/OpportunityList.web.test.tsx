@@ -12,7 +12,7 @@ import type { SetupPreview } from '@/lesson/view';
 import { readShippedLesson, uciLine } from '@/lesson/lesson.fixture';
 import { lessonOpportunities } from '@/lesson/opportunities';
 import { opportunityGuide } from '@/lesson/opportunityGuide';
-import { BC5, withLines } from '@/lesson/opportunityGuide.fixture';
+import { BC5, withoutLines } from '@/lesson/opportunityGuide.fixture';
 import type { Find } from '@/opportunity/finder';
 import { cueOf, savedFind } from '@/opportunity/saved';
 import type { Setup } from '@/opportunity/setups';
@@ -29,7 +29,9 @@ jest.mock('@expo/vector-icons/Ionicons', () => () => null);
 jest.mock('expo-router', () => ({ useIsFocused: () => true }));
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const STAFFORD = readShippedLesson('stafford');
+const SHIPPED = readShippedLesson('stafford');
+/** The Stafford as a lesson imported before set-ups stored their lines: rows without guides. */
+const STAFFORD = withoutLines(SHIPPED);
 /** The 1400 band, which the finder's limits were tuned at. */
 const BAND = 2;
 /** The board at the lesson's start: every row ahead. */
@@ -522,8 +524,8 @@ describe('OpportunityList', () => {
 });
 
 describe('a set-up with stored lines (plan, piece 6)', () => {
-  /** The Stafford with lines stored under 5.d3 Bc5. */
-  const GUIDED = withLines(STAFFORD, BC5);
+  /** The Stafford as shipped, its set-ups storing their lines. */
+  const GUIDED = SHIPPED;
   const key = positionAfter(uciLine(...BC5));
   const guide = opportunityGuide(GUIDED, key, BAND)!;
   /** The guide opened, at its set-up. */

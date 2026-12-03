@@ -35,12 +35,12 @@ import {
   type Request,
   type Spot,
 } from '@/opportunity/walk';
-import { APP_SEARCH, type UciEngine } from '@/stockfish/engine';
+import { APP_SEARCH } from '@/stockfish/engine';
 
 import { answersFile } from './jsonLines';
 import { nodeMaiaShares } from './maia';
 import { type ExplorerAnswer, lichessExplorer, type LichessExplorer } from './popularity';
-import { nodeStockfish } from './stockfish';
+import { nodeStockfish, type NodeStockfish } from './stockfish';
 
 /** The rating band the finder's limits (`LIMITS`) were tuned at: the report's default, and the band the importer's finds come from. */
 export const FIND_BAND = 1400;
@@ -58,7 +58,7 @@ interface SketchRow extends Pick<Analysis, 'lines' | 'depth'> {
 }
 
 /** The first whole depth of at least `SKETCH_DEPTH` on `watch`'s engine, or the final analysis if the search ends sooner. */
-const sketch = (watch: UciEngine['watch'], line: readonly Uci[]) =>
+const sketch = (watch: NodeStockfish['watch'], line: readonly Uci[]) =>
   new Promise<Analysis>((resolve, reject) => {
     let stop: (() => void) | undefined;
     let done = false;
@@ -143,9 +143,7 @@ async function hosts(
     (row) => row.key,
     () => true,
   );
-  const pool = await Promise.all(
-    Array.from({ length: engines }, () => nodeStockfish(path('full'), APP_SEARCH)),
-  );
+  const engine = await nodeStockfish(path('full'), APP_SEARCH, engines);
   const fulls = new Map<string, Analysis>();
   const analysis: Answers['analysis'] = ({ key }) => {
     const row = sketches.get(key);
@@ -153,9 +151,8 @@ async function hosts(
     return fulls.get(key) ?? (row && { lines: row.lines, depth: row.depth, final: !!final });
   };
 
-  type Engine = (typeof pool)[number];
   let searched = 0;
-  const search = async ({ kind, spot }: Request, engine: Engine) => {
+  const search = async ({ kind, spot }: Request) => {
     if (kind === 'full') fulls.set(spot.key, await engine.evaluate(spot.line, spot.key));
     else if (!sketches.get(spot.key)) {
       const { lines, depth, final } = await sketch(engine.watch, spot.line);
@@ -163,7 +160,6 @@ async function hosts(
     }
     if (++searched % 50 === 0) console.log(`${searched} searches`);
   };
-  const stop = () => pool.forEach((engine) => engine.stop());
 
   const hosted = sources.map((source): FinderHost => {
     const repliesAt = replySource(source, explorer);
@@ -173,28 +169,24 @@ async function hosts(
     const ask = async ({ spot }: Request) => {
       replies.set(spot.key, await repliesAt(spot));
     };
-    /**
-     * Gets every missing answer: the replies one at a time (the explorer is paced),
-     * Stockfish's beside them, each engine taking the next search as it finishes one.
-     */
+    /** Gets every missing answer: the replies one at a time (the explorer is paced), Stockfish's beside them on the engines. */
     const answer = async (requests: readonly Request[]) => {
       const isReplies = ({ kind }: Request) => kind === 'replies';
-      const searches = requests.filter((request) => !isReplies(request));
-      const work = async (engine: Engine) => {
-        for (let next = searches.shift(); next; next = searches.shift()) await search(next, engine);
-      };
       const asked = async () => {
         for (const request of requests.filter(isReplies)) await ask(request);
       };
-      await Promise.all([asked(), ...pool.map(work)]);
+      await Promise.all([
+        asked(),
+        ...requests.filter((request) => !isReplies(request)).map(search),
+      ]);
     };
     return {
       answers: { replies: ({ key }) => replies.get(key), analysis, guideMoves },
       answer,
-      stop,
+      stop: engine.stop,
     };
   });
-  return { hosts: hosted, stop };
+  return { hosts: hosted, stop: engine.stop };
 }
 
 /**
@@ -217,21 +209,35 @@ function replySource(
 export const explorerReplies = (key: PositionKey, { counts, total }: ExplorerAnswer) =>
   repliesFrom(key, counts, MIN_GAMES, total);
 
+/** A request to the host of one band (`BandRequest.band`, an index into `bandHosts`'s ratings). */
+export interface BandRequest extends Request {
+  readonly band: number;
+}
+
+/** Every band's host (`bandHosts`) as one, for `settle`: each request goes to its band's host. */
+export const allBands = (hosts: readonly FinderHost[]) => ({
+  answer: async (requests: readonly BandRequest[]) => {
+    for (const [band, host] of hosts.entries())
+      await host.answer(requests.filter((request) => request.band === band));
+  },
+});
+
 /**
  * The value `compute` gives once the host has every answer it asks for:
  * `compute` asks for the missing ones through `ask` and returns undefined
  * until then. Example: the finder's whole run, or a cue's gain in another band.
  * Asking again for an answer the host just gave would never end, so it throws.
  */
-export async function settle<T>(
-  host: FinderHost,
-  compute: (ask: (request: Request) => void) => T | undefined,
+export async function settle<T, R extends Request = Request>(
+  host: { readonly answer: (requests: readonly R[]) => Promise<void> },
+  compute: (ask: (request: R) => void) => T | undefined,
   log?: (round: number, missing: number) => void,
 ): Promise<T> {
-  const id = ({ kind, spot }: Request) => `${kind} ${spot.key}`;
+  const id = ({ band, kind, spot }: Request & Partial<BandRequest>) =>
+    [band, kind, spot.key].join(' ');
   let answered = new Set<string>();
   for (let round = 1; ; round++) {
-    const requests: Request[] = [];
+    const requests: R[] = [];
     const value = compute((request) => requests.push(request));
     if (!requests.length && value !== undefined) return value;
     if (!requests.length) throw new Error('The finder is waiting on an answer it never asked for');

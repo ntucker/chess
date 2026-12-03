@@ -3,16 +3,21 @@
  * caller (docs/plans/opportunities.md, Shape). Pure, and on game counts, so
  * a caller holding raw lichess explorer counts uses it as a lesson does.
  */
-import type { LessonMove, LessonPosition } from './lesson';
+import type { LessonMove, LessonPosition, SetupMove, SetupNode } from './lesson';
 
 /** A rating band: an index into `Lesson.popularity.ratingBands`, or every band summed. */
 export type Band = number | 'all';
 
 /** The games a move was played in, in `band`, if the guide counts them. */
-export const moveGames = ({ games }: LessonMove, band: Band) => countIn(games, band);
+export const moveGames = ({ games }: LessonMove | SetupMove, band: Band) => countIn(games, band);
 
 /** The games that reached a position, in `band`, if measured. */
-export const positionGames = ({ games }: LessonPosition, band: Band) => countIn(games, band);
+export const positionGames = ({ games }: LessonPosition | SetupNode, band: Band) =>
+  countIn(games, band);
+
+/** Orders moves the most played over every band first, those without counts last. */
+export const mostPlayedFirst = (a: LessonMove | SetupMove, b: LessonMove | SetupMove) =>
+  (moveGames(b, 'all') ?? -1) - (moveGames(a, 'all') ?? -1);
 
 const countIn = (games: readonly number[] | undefined, band: Band) =>
   band === 'all' ? games?.reduce((sum, n) => sum + n, 0) : games?.[band];
@@ -31,19 +36,17 @@ export function moveShare(
   return games === undefined || of <= 0 ? undefined : games / of;
 }
 
-/** Where moves are counted: a lesson's position, or a node of a set-up's stored lines. */
-type Counted = Pick<LessonPosition, 'games'> & {
-  readonly moves: readonly Pick<LessonMove, 'games'>[];
-};
-
 /**
  * Each of `entry`'s moves' share in `band` (`moveShare`), by move: undefined
  * for a move without counts there, and for every move without a band.
+ * `entry` is a lesson position or a node of a set-up's lines (`SetupNode`).
  */
-export function bandShare(entry: Counted, band: number | undefined) {
-  const count = (move: Pick<LessonMove, 'games'>) =>
-    band === undefined ? undefined : countIn(move.games, band);
+export function bandShare<M extends LessonMove | SetupMove>(
+  entry: (LessonPosition | SetupNode) & { readonly moves: readonly M[] },
+  band: number | undefined,
+) {
+  const count = (move: M) => (band === undefined ? undefined : moveGames(move, band));
   const listed = entry.moves.reduce((sum, move) => sum + (count(move) ?? 0), 0);
-  const total = band === undefined ? undefined : countIn(entry.games, band);
-  return (move: Pick<LessonMove, 'games'>) => moveShare(count(move), listed, total);
+  const total = band === undefined ? undefined : positionGames(entry, band);
+  return (move: M) => moveShare(count(move), listed, total);
 }
