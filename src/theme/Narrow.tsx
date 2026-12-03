@@ -2,9 +2,9 @@ import {
   type ComponentRef,
   createContext,
   type ReactNode,
-  type RefObject,
   use,
   useMemo,
+  useRef,
   useSyncExternalStore,
 } from 'react';
 import {
@@ -200,8 +200,9 @@ export function NarrowScroll({
 }) {
   const narrow = useIsNarrow();
   const fades = narrow && !(PAGED_PARTS as readonly ScrollingPart[]).includes(name);
-  // A row kept in view in a pane inside it stays in view of the panel too
-  // (on the web, the browser's scroll anchoring keeps the pane in place: `NO_SCROLL_ANCHOR`).
+  // A row kept in view in a pane inside it stays in view of the panel too. On the
+  // web the browser's scroll anchoring does more, holding the pages still for any
+  // card in the head (`NO_SCROLL_ANCHOR`), so the keeper made here goes unused.
   const { keeper, scrollProps } = useKeeper(fades ? NARROW_PX.fade : 0);
   if (NARROW_CSS_LOADS) {
     return <View {...partProps(narrow, name, style)}>{children}</View>;
@@ -233,7 +234,8 @@ const FADING_EDGE = { start: 0, end: NARROW_PX.fade };
  * it: the web masks the edge, Android fades it itself. A scroll that reaches
  * an end stops there rather than scroll the panel on. It holds still as it
  * resizes, and a row in it can ask to stay in view (`useKeepInView`,
- * `keeperOfRows`).
+ * `keeperOfRows`); a change to its own content, such as a branch folding,
+ * leaves where it is scrolled to alone.
  */
 export function FadingScroll({
   style,
@@ -259,22 +261,23 @@ export function FadingScroll({
   );
 }
 
-type Row = ComponentRef<typeof View>;
-
 /** The keeper of the scroll view around a row (`useKeepInView`). */
 const RowKeeper = createContext<Keeper | undefined>(undefined);
 
 /**
- * A press's way to keep `row` in view of the scroll views around it, such as
- * a guide row that moves the board, which brings a card above a phone's page:
- * each scrolls as little as shows it whole, clear of a faded foot, now and
- * whenever it resizes, until the learner scrolls or another row is kept.
+ * A row's ref, and a press's way to keep that row in view of the scroll
+ * views around it, such as a guide row that moves the board, which brings a
+ * card above a phone's page: each scrolls as little as shows it whole, clear
+ * of a faded foot, now and whenever it resizes, until the learner scrolls or
+ * another row is kept.
  */
-export function useKeepInView(row: RefObject<Row | null>) {
+export function useKeepInView() {
   const keeper = use(RowKeeper);
-  return () => {
+  const row = useRef<ComponentRef<typeof View>>(null);
+  const keep = () => {
     if (row.current) keeper?.show(row.current);
   };
+  return [row, keep] as const;
 }
 
 /**

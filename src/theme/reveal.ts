@@ -21,28 +21,32 @@ export function revealOffset(frame: Frame, { top, height }: Viewport) {
   return undefined;
 }
 
-/** What a keeper reads and moves: a scroll view, natively or on the web. */
-export interface Scroller {
-  readonly scrollTop: number;
-  getBoundingClientRect(): Pick<DOMRect, 'top' | 'height'>;
-  scrollTo(options: { y: number; animated: boolean }): void;
-}
-
 /** A row's box on screen. */
 export interface Measured {
   getBoundingClientRect(): Pick<DOMRect, 'top' | 'height'>;
 }
 
-/** The row kept in view, shared by a scroll view and the ones inside it. */
+/** What a keeper reads and moves: a scroll view, natively or on the web. */
+export interface Scroller extends Measured {
+  readonly scrollTop: number;
+  scrollTo(options: { y: number; animated: boolean }): void;
+}
+
+/**
+ * A row kept in view by the scroll views around it, one press's worth: a
+ * learner's scroll in any of them, or the row's own going, lets it go in all.
+ */
 interface Kept {
-  row?: Measured;
+  readonly row: Measured;
+  live: boolean;
 }
 
 /** Keeps a row in view of one scroll view and those around it (`keeperOfRows`). */
 export interface Keeper {
-  readonly kept: Kept;
   /** Keeps `row`, and scrolls as little as shows it whole. */
   readonly show: (row: Measured) => void;
+  /** Keeps a row a scroll view inside this one keeps. */
+  readonly hold: (kept: Kept) => void;
   /** Shows the kept row again, after something moved it. */
   readonly reshow: () => void;
   readonly attach: (view: Scroller | null) => void;
@@ -59,9 +63,10 @@ export interface Keeper {
  * scrolls any of them. A scroll view fills the page down to its foot, so it
  * resizes at its top, as when a card appears above it: once scrolled, what
  * it shows stays where it was on screen rather than sliding with that edge.
+ * Only the scroll views around the row keep it, never one beside it.
  */
 export function keeperOfRows(fade: number, around?: Keeper): Keeper {
-  const kept: Kept = around?.kept ?? {};
+  let kept: Kept | undefined;
   let view: Scroller | null = null;
   /** Where it is scrolled to: an event's, or the last scroll asked for, which comes before its event. */
   let top = 0;
@@ -71,7 +76,7 @@ export function keeperOfRows(fade: number, around?: Keeper): Keeper {
     view?.scrollTo({ y, animated: false });
     top = y;
   };
-  const reveal = (row: Measured) => {
+  const reveal = ({ row }: Kept) => {
     if (!view) return;
     const pane = view.getBoundingClientRect();
     const box = row.getBoundingClientRect();
@@ -83,29 +88,39 @@ export function keeperOfRows(fade: number, around?: Keeper): Keeper {
     );
     if (y !== undefined) scrollTo(y);
   };
-  const show = (row: Measured) => {
-    kept.row = row;
-    reveal(row);
-    around?.show(row);
+  const hold = (next: Kept) => {
+    kept = next;
+    reveal(next);
+    around?.hold(next);
   };
   const reshow = () => {
-    if (kept.row) show(kept.row);
+    if (kept?.live) hold(kept);
+  };
+  const letGo = () => {
+    if (kept) kept.live = false;
+    kept = undefined;
   };
   return {
-    kept,
-    show,
+    show: (row) => {
+      // A row kept before lets go in the views that held it.
+      letGo();
+      hold({ row, live: true });
+    },
+    hold,
     reshow,
-    attach: (instance: Scroller | null) => {
+    attach: (instance) => {
+      // A keeper made again for a scroll view starts where it is; one going lets its row go.
+      if (!instance) letGo();
       view = instance;
-      // A keeper made again for a scroll view starts where it is.
       top = instance?.scrollTop ?? 0;
     },
-    scrolled: (y: number) => {
+    scrolled: (y) => {
       // Scrolled by the learner, not to where it was asked: the row goes where they take it.
-      if (Math.abs(y - top) > 1) kept.row = undefined;
+      if (Math.abs(y - top) > 1) letGo();
       top = y;
     },
-    resized: (now: number) => {
+    resized: (now) => {
+      if (now === height) return;
       if (height !== undefined && top > 0) scrollTo(Math.max(0, top + height - now));
       height = now;
       reshow();

@@ -87,16 +87,16 @@ export function LessonPage({
  * reopens it and the browser's Back returns to the start.
  */
 function Openings({ at, entry }: { readonly at: Address; readonly entry?: string }) {
-  const { store, lesson, side, playAs, pending, pendingMove, played, following } = useOpeningsGame(
+  const { store, lesson, side, playAs, pending, pendingMove, played, dropping } = useOpeningsGame(
     at,
     entry,
   );
   // A navigation in a transition (the browser's Back or Forward) keeps the page
   // up while the next one loads its lesson: a long one says so too. It changes
   // nothing else, so the board, maybe hidden by then, doesn't redraw. The
-  // address following the game loads nothing (a lesson the game picks is
-  // `pending`), however long a slow phone takes to draw it.
-  const navigating = useNavigating() && !following;
+  // address dropping the start's params loads nothing, however long a slow
+  // phone takes to draw it.
+  const navigating = useNavigating() && !dropping;
   const loading = useLongWait(pending || navigating);
   // A failed lesson clears once the page shows another (Back to the start).
   // A `key` would remount the page and lose the game, so the boundary resets.

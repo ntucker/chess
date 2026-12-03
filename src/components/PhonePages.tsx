@@ -52,8 +52,8 @@ export function PhonePages<H extends string>({
   return (
     <Stack {...part('pages-panel', sections)}>
       {/*
-       * Spaced inside as the panel spaces its parts. Where the panel scrolls (its
-       * pages at their floor), a card appearing here leaves what the pages show where it was.
+       * Its parts spaced as the panel spaces its own. Where the panel scrolls (its pages at
+       * their floor), the browser anchors on the pages, so a card appearing here leaves them still.
        */}
       <View style={[sections, NO_SCROLL_ANCHOR]}>{head}</View>
       <Pager.Root

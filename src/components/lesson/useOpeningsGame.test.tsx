@@ -178,15 +178,15 @@ describe('useOpeningsGame', () => {
     await show('caro-kann', 'advance');
     expect(moves()).toEqual(uciLine('e4', 'c6', 'd4', 'd5', 'e5'));
     expect(mockRouter.setParams).not.toHaveBeenCalled();
-    expect(latest().following).toBe(false);
+    expect(latest().dropping).toBe(false);
     await play('c8f5');
     expect(mockRouter.setParams).toHaveBeenCalledWith({ variation: undefined, moves: undefined });
     // Until the drop arrives, a navigation is the page's own, which loads nothing.
-    expect(latest().following).toBe(true);
+    expect(latest().dropping).toBe(true);
     // The address dropping it keeps the game.
     await show('caro-kann');
     expect(moves()).toEqual(uciLine('e4', 'c6', 'd4', 'd5', 'e5', 'Bf5'));
-    expect(latest().following).toBe(false);
+    expect(latest().dropping).toBe(false);
   });
 
   it('opens a variation picked from another lesson, or of the same name in another lesson', async () => {

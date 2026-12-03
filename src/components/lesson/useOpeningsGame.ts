@@ -268,8 +268,12 @@ export function useOpeningsGame(at: Address, entry: string | undefined) {
     pending,
     /** The move that picked the lesson loading, played on the position the page shows. */
     pendingMove,
-    /** The address is on its way to follow the game: a navigation now is the page's own. */
-    following: synced.sent.length > 0,
+    /**
+     * The address is dropping the start's params the game left: a navigation
+     * now is that drop, which loads nothing. The router takes no way to send
+     * it outside a transition, as the page's other sends go.
+     */
+    dropping: synced.sent.some((sent) => sent.how === 'drop'),
   };
 }
 

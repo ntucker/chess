@@ -14,13 +14,13 @@ import {
 import type { ReviewQuality } from '@/analysis/quality';
 import type { Ply } from '@/game/replay';
 import { VERTICAL_PAN } from '@/theme/Narrow';
+import { type Frame, revealOffset, type Viewport } from '@/theme/reveal';
 import { fonts } from '@/theme/theme';
 
 import { Eyebrow } from './Eyebrow';
 import { Notation } from './Notation';
 import { NotationSwitch } from './NotationSwitch';
 import { QualityBadge } from './QualityBadge';
-import { type Frame, revealOffset, type Viewport } from '@/theme/reveal';
 
 interface Props {
   /** Every position of the game; `plies[n]` follows the nth move. */

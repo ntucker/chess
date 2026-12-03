@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Badge, Pressable, Surface, Text, useTheme } from '@reactive/silk-native';
-import { type ComponentProps, type ComponentRef, useRef } from 'react';
+import type { ComponentProps } from 'react';
 import { Text as RNText, StyleSheet, View } from 'react-native';
 
 import { percent } from '@/analysis/quality';
@@ -242,8 +242,7 @@ function GuideRow({
   const { color } = useTheme().theme.semantic;
   const { accent, danger, neutral } = color.tones;
   // A pressed row stays in view as the page shrinks around it, when the board's jump brings a card.
-  const row = useRef<ComponentRef<typeof View>>(null);
-  const keepInView = useKeepInView(row);
+  const [row, keepInView] = useKeepInView();
   const markColor = {
     secondary: color.textSecondary,
     accent: accent.text,

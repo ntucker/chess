@@ -27,15 +27,15 @@ describe('revealOffset', () => {
  * content offset `y` in it: their boxes follow its scroll as a browser's do.
  */
 function pane(edge: number, height: number) {
-  const view = {
+  const view: Scroller & { edge: number; height: number; scrollTop: number } = {
     edge,
     height,
     scrollTop: 0,
     getBoundingClientRect: () => ({ top: view.edge, height: view.height }),
-    scrollTo: ({ y }: { y: number }) => {
+    scrollTo: ({ y }) => {
       view.scrollTop = y;
     },
-  } satisfies Scroller & Record<string, unknown>;
+  };
   const row = (y: number, rowHeight = 30): Measured => ({
     getBoundingClientRect: () => ({ top: view.edge + y - view.scrollTop, height: rowHeight }),
   });
@@ -83,15 +83,18 @@ describe('keeperOfRows', () => {
     const keeper = keeperOfRows(FADE);
     keeper.attach(view);
     keeper.resized(200);
-    keeper.show(row(100));
-    // Its own scroll's event keeps it.
+    keeper.show(row(400));
+    // Its own scroll's event keeps it: a shrink shows it again.
     keeper.scrolled(view.scrollTop);
-    expect(keeper.kept.row).toBeDefined();
+    view.edge = 520;
+    view.height = 180;
+    keeper.resized(180);
+    expect(view.scrollTop).toBe(270);
     view.scrollTop = 900;
     keeper.scrolled(900);
-    expect(keeper.kept.row).toBeUndefined();
-    view.height = 150;
-    keeper.resized(150);
+    view.edge = 570;
+    view.height = 130;
+    keeper.resized(130);
     // Held still, not back to the row.
     expect(view.scrollTop).toBe(950);
   });
@@ -104,13 +107,35 @@ describe('keeperOfRows', () => {
     const keeper = keeperOfRows(FADE, around);
     keeper.attach(inner.view);
     // A row whose pane runs past the panel's foot.
-    const pressed = inner.row(150);
-    keeper.show(pressed);
-    expect(around.kept.row).toBe(pressed);
-    expect(outer.view.scrollTop).toBeGreaterThan(0);
+    keeper.show(inner.row(150));
+    expect(outer.view.scrollTop).toBe(80);
+    // The learner scrolls the panel: the pane, shrinking, holds still rather than show the row.
     outer.view.scrollTop = 0;
     around.scrolled(0);
-    expect(keeper.kept.row).toBeUndefined();
+    inner.view.scrollTop = 10;
+    keeper.scrolled(10);
+    keeper.resized(200);
+    inner.view.height = 100;
+    keeper.resized(100);
+    expect(inner.view.scrollTop).toBe(110);
+    expect(outer.view.scrollTop).toBe(0);
+  });
+
+  it('keeps a row only in the scroll views around it, not one beside it', () => {
+    const outer = pane(0, 500);
+    const around = keeperOfRows(0);
+    around.attach(outer.view);
+    const guide = pane(300, 200);
+    const keeper = keeperOfRows(FADE, around);
+    keeper.attach(guide.view);
+    const beside = pane(300, 200);
+    const other = keeperOfRows(FADE, around);
+    other.attach(beside.view);
+    other.resized(200);
+    keeper.show(guide.row(400));
+    beside.view.height = 100;
+    other.resized(100);
+    expect(beside.view.scrollTop).toBe(0);
   });
 
   it('skips a hidden row', () => {
