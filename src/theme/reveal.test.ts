@@ -112,6 +112,26 @@ describe('keeperOfRows', () => {
     expect(top.getBoundingClientRect().top).toBe(600);
   });
 
+  it('keeps the row through its own scroll, whose event may come at once', () => {
+    const { view, row } = pane(500, 200);
+    const keeper = keeperOfRows(FADE);
+    const scrollTo = view.scrollTo;
+    view.scrollTo = (options) => {
+      scrollTo(options);
+      keeper.scrolled(options.y);
+    };
+    keeper.attach(view);
+    keeper.resized(200);
+    view.scrollTop = 100;
+    keeper.scrolled(100);
+    keeper.show(row(50));
+    view.edge = 560;
+    view.height = 140;
+    keeper.resized(140);
+    // Still kept: at the new edge, not held below it (110).
+    expect(view.scrollTop).toBe(50);
+  });
+
   it('lets the row go once the learner scrolls', () => {
     const { view, row } = pane(500, 200);
     const keeper = keeperOfRows(FADE);
