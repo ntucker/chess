@@ -13,6 +13,7 @@ import { useCloseKeys } from '@/components/useCloseKeys';
 import { type Color, colorName, shownMove } from '@/game/replay';
 import type { PositionKey, Uci } from '@/lesson/lesson';
 import type { GuideMove, GuideReply, OpportunityGuide as Guide } from '@/lesson/opportunityGuide';
+import type { SetupMeasureRun } from '@/opportunity/useFinder';
 import { type Density, FadingScroll } from '@/theme/Narrow';
 import { fonts, lineHeightOf } from '@/theme/theme';
 
@@ -39,7 +40,7 @@ interface Props {
   /** Saves the opportunity, or forgets it once saved; none for a lesson's own the learner hasn't saved. */
   readonly bookmark?: IconAction;
   /** Its measure on this device, while it runs or once it stopped short; none once its lines are whole. */
-  readonly measure?: { readonly running: boolean; readonly retry?: () => void };
+  readonly measure?: Pick<SetupMeasureRun, 'running' | 'retry'>;
   readonly density: Density;
 }
 

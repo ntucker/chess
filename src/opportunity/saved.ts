@@ -103,10 +103,15 @@ export function withMeasure(
 ): SavedSetup {
   if (seed.measured || !walked) return seed;
   const lines = walkedLines(walked.lines, walked.defence);
+  // Until its mistakes are judged, only the best defence may show: the seed's mistakes stay.
+  if (!holdsMistake(lines)) return seed;
   if (setup)
     return rounded({ ...seed, trapped: setup.trapped, gain: setup.gain, lines, measured: true });
   return lines.length ? { ...seed, lines } : seed;
 }
+
+/** Whether `lines` hold a mistake at the set-up, which every saved set-up does. */
+const holdsMistake = (lines: GuideLines) => lines.some(({ cost }) => cost !== undefined);
 
 /** `setup` with its numbers to a thousandth, finer than any screen shows. */
 const rounded = (setup: SavedSetup): SavedSetup => ({
@@ -210,7 +215,7 @@ function readSetup(value: unknown): SavedSetup[] {
   const pos = START.clone();
   if (!line.every((uci) => playMove(pos, uci))) return [];
   const read = readLines(lines, pos, 0);
-  if (!read?.some(({ cost }) => cost !== undefined)) return [];
+  if (!read || !holdsMistake(read)) return [];
   return [{ line, source, reach, trapped, gain, lines: read, measured }];
 }
 
@@ -322,8 +327,9 @@ function isSource(value: unknown): value is ReplySource {
 export const withSavedSetups = (lesson: Lesson, saved: readonly SavedSetup[]): Lesson =>
   writeFinds(
     lesson,
-    saved.flatMap(({ line, lines }) => {
-      const key = lastStep(line).key;
+    saved.flatMap((setup) => {
+      const { line, lines } = setup;
+      const key = savedKey(setup);
       return lines.flatMap(({ uci, cost, answer }) =>
         cost === undefined || answer === undefined || guideMove(lesson, key, uci)?.mistake
           ? []

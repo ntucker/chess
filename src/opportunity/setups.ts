@@ -275,7 +275,8 @@ const SCREEN_LOSS = 0.7 * MISTAKE_LOSS;
  * its payoff plays the lines on to a concrete advantage (`setupMoves`), and
  * full searches confirm its mistakes.
  */
-export const findSetups = (input: SetupInput): SetupResult => result(setupsFrom(input, 'full'));
+export const findSetups = (input: SetupInput): SetupResult =>
+  withoutWalked(setupsFrom(input, 'full'));
 
 /**
  * The set-ups from `input`'s position, estimated from sketches alone, for a
@@ -288,10 +289,10 @@ export const findSetups = (input: SetupInput): SetupResult => result(setupsFrom(
  * them in order finds the closest set-ups first.
  */
 export const estimateSetups = (input: SetupInput): SetupResult =>
-  result(setupsFrom(input, 'estimate'));
+  withoutWalked(setupsFrom(input, 'estimate'));
 
 /** A walk's result without the lines only `measureSetup` reads. */
-const result = ({ walked: _, ...rest }: WalkResult): SetupResult => rest;
+const withoutWalked = ({ walked: _, ...rest }: WalkResult): SetupResult => rest;
 
 /** A set-up's lines as far as the answers go (`pending` where they stop), and its best defence once searched. */
 export interface WalkedLines {
@@ -334,8 +335,8 @@ export function measureSetup(input: SetupInput): {
     () => [{ uci: entering, cost: 0 }],
   );
   // The one set-up its single move enters: the walk goes one ply.
-  const [lines] = walked.values();
-  return { setup: setups.find(({ line }) => line[0] === entering), walked: lines, requests };
+  const [measured] = walked.values();
+  return { setup: setups.find(({ line }) => line[0] === entering), walked: measured, requests };
 }
 
 function setupsFrom(
@@ -541,7 +542,7 @@ function setupsFrom(
     // position walks only its best move.
     const mistakes = counted ? mistakesAt(node) : [];
     // Every reply is walked even before its mistakes are judged, so a round asks for all it can.
-    const walked = moves.map(([uci, weight, bound]) => {
+    const repliesWalked = moves.map(([uci, weight, bound]) => {
       const after = ours(legalChild(node, uci, 0), left, chance * weight, bound);
       const cost = mistakes?.find((mistake) => mistake.uci === uci)?.cost;
       const reply: LineReply = {
@@ -554,10 +555,12 @@ function setupsFrom(
       return { reply, outcome: after.outcome && scaled(after.outcome, weight) };
     });
     if (!mistakes) return PENDING;
-    const outcomes = walked.flatMap(({ outcome }) => outcome ?? []);
+    const known = repliesWalked.flatMap(({ outcome }) => outcome ?? []);
     return {
-      ...(outcomes.length === walked.length && { outcome: sum(outcomes) }),
-      turn: { replies: walked.map(({ reply }) => reply).sort((a, b) => b.share - a.share) },
+      ...(known.length === repliesWalked.length && { outcome: sum(known) }),
+      turn: {
+        replies: repliesWalked.map(({ reply }) => reply).sort((a, b) => b.share - a.share),
+      },
     };
   };
   /** How the line ends at `node` if the punishing side has a concrete advantage: a forced mate on sight, else `obviouslyWon`. */
@@ -610,7 +613,8 @@ function setupsFrom(
   /**
    * The set-up `node` is, entered by one of `ways`, if a likely reply there is
    * a mistake and its payoff clears `minPayoff`; undefined too while answers
-   * are missing. The row starts at the most reached way in.
+   * are missing. The row starts at the most reached way in. A full measure
+   * also records the lines it walked there in `walked`, measured or not.
    */
   function setupAt(node: Node, ways: readonly Way[]): Setup | undefined {
     if (walk.isThin(node.key)) return undefined;

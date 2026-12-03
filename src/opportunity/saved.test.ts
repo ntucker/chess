@@ -171,6 +171,11 @@ describe('estimatedSetup and withMeasure', () => {
     );
     expect(withMeasure(seed, {})).toBe(seed);
     expect(withMeasure(seed, { walked: { lines: { end: { kind: 'pending' } } } })).toBe(seed);
+    // Its best defence searched, its mistakes not yet judged: the seed's mistakes stay.
+    const defence = at(`${OPENING} d3 Bc5 Be2`).line.at(-1)!;
+    expect(withMeasure(seed, { walked: { lines: { end: { kind: 'pending' } }, defence } })).toBe(
+      seed,
+    );
   });
 });
 
