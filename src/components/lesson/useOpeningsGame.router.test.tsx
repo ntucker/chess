@@ -1,9 +1,9 @@
 import { afterEach, beforeAll, describe, expect, it, jest } from '@jest/globals';
 import { router, Slot, useIsFocused } from 'expo-router';
-import { act, useLayoutEffect } from 'react';
+import { act, use, useLayoutEffect } from 'react';
 import { createRoot, type Root } from 'test-renderer';
 
-import { goBack, runNavigationInTransitions } from '@/components/navigation';
+import { goBack, runNavigationInTransitions, useSettledPush } from '@/components/navigation';
 import { RootStack, shown } from '@/components/testing';
 import { uciLine } from '@/lesson/lesson.fixture';
 import { lessonHref, variationHref } from '@/lesson/openings';
@@ -38,10 +38,21 @@ jest.mock('expo-router/entry', () => {
   return {};
 });
 
+/**
+ * While set, an opportunity's page loads until it settles, as the lesson's
+ * screen may: the navigation to it stays under way, the page left still up.
+ */
+let loading: Promise<void> | undefined;
+function Loading({ opportunity }: { readonly opportunity?: string }) {
+  if (opportunity && loading) use(loading);
+  return null;
+}
+
 let latest: ReturnType<typeof useOpeningsGame> & {
   readonly id?: string;
   readonly back: ReturnType<typeof useBackFromOpportunity>;
   readonly close: () => void;
+  readonly push: ReturnType<typeof useSettledPush>;
 };
 /** The openings layout, as `src/app/(openings)/_layout.tsx` reads its address; `latest` is the one in front. */
 function Page() {
@@ -54,12 +65,18 @@ function Page() {
     id,
     back: useBackFromOpportunity(),
     close: useCloseOpportunity(),
+    push: useSettledPush(),
   };
   const focused = useIsFocused();
   useLayoutEffect(() => {
     if (focused) latest = answer;
   });
-  return <Slot />;
+  return (
+    <>
+      <Loading opportunity={at.opportunity} />
+      <Slot />
+    </>
+  );
 }
 
 let root: Root | undefined;
@@ -158,6 +175,25 @@ describe('useOpeningsGame on the router', () => {
     await run(() => router.back());
     expect(moves()).toEqual(left);
     expect(router.canGoBack()).toBe(false);
+  });
+
+  it('opens an opportunity once for two taps before its page shows: Back resumes the game left', async () => {
+    const left = uciLine('e4', 'c6', 'd4');
+    const opened = opportunityHref('caro-kann', uciLine('e4', 'c6', 'd4', 'd5', 'e5'), 'cue');
+    await open(lessonHref('caro-kann'));
+    await play('c7c6', 'd2d4');
+    let loaded!: () => void;
+    loading = new Promise((resolve) => (loaded = resolve));
+    try {
+      await run(() => latest.push(opened));
+      await run(() => latest.push(opened));
+      await run(loaded);
+    } finally {
+      loading = undefined;
+    }
+    expect(shown.params.opportunity).toBe('cue');
+    await run(() => router.back());
+    expect([moves(), shown.params.opportunity]).toEqual([left, undefined]);
   });
 
   it('keeps an opened opportunity when its game moves to another lesson, so its header back still returns', async () => {

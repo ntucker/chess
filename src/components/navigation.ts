@@ -65,3 +65,16 @@ export function useBack(fallback: Href) {
  * marks it unstable (`unstable_useIsNavigating`): check it on an upgrade.
  */
 export const useNavigating = unstable_useIsNavigating;
+
+/**
+ * `router.push`, from a page that may be one being left: while a navigation
+ * is under way it pushes nothing. A button stays up until the page it opens
+ * is ready, so a second tap would push that page again, and Back would show
+ * it once more.
+ */
+export function useSettledPush() {
+  const navigating = useNavigating();
+  return (href: Href) => {
+    if (!navigating) router.push(href);
+  };
+}
