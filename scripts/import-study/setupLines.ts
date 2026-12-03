@@ -5,7 +5,8 @@
  * erring side's positions and moves.
  *
  * At the erring side's turn the tree holds every reply some band's walk
- * played. At the punishing side's it holds one move: the walk's choice in
+ * played that some band's games play, and the set-up's best defence
+ * (`withGames`). At the punishing side's it holds one move: the walk's choice in
  * `FIND_BAND` where that band's walk reached the position, else in the band
  * nearest it, and only the bands that chose the same move go on below it, so
  * a line never mixes two choices. A band that chose another move there loses
@@ -132,7 +133,8 @@ const UNREACHED: Replies = { shares: {}, thin: true, games: 0 };
  *
  * It keeps only the erring side's moves some band's games play, and the
  * set-up's best defence (`isBestDefence`): where the games run out, the walk
- * plays Stockfish's moves to finish the line, which no learner meets.
+ * plays Stockfish's moves to finish the line, which no learner meets. A line
+ * whose erring position keeps no move ends with the punishing move before it.
  */
 export function withGames(
   lines: SetupNode,
@@ -142,10 +144,12 @@ export function withGames(
 ): SetupNode | undefined {
   let missing = false;
   const visit = (node: SetupNode, here: Node, erring: boolean, reached: boolean[]): SetupNode => {
-    const next = (move: SetupMove, after: boolean[]): SetupMove =>
-      move.then
-        ? { ...move, then: visit(move.then, legalChild(here, move.uci, 0), !erring, after) }
-        : move;
+    const next = (move: SetupMove, after: boolean[]): SetupMove => {
+      if (!move.then) return move;
+      const then = visit(move.then, legalChild(here, move.uci, 0), !erring, after);
+      // Where no game plays any reply the walk did, the punishing move ends the line.
+      return erring || then.moves.length ? { ...move, then } : { uci: move.uci };
+    };
     if (!erring) return { ...node, moves: node.moves.map((move) => next(move, reached)) };
     const answers = reached.map((yes, band) => (yes ? replies(here, band) : UNREACHED));
     if (answers.some((answer) => !answer)) {

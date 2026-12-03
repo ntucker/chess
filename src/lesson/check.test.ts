@@ -787,6 +787,8 @@ describe('checkLesson', () => {
         `${at}.moves[2].games`,
         `${at}.moves[2].uci`,
       ]);
+      // No game may play the best defence.
+      expect(withLines({ ...good, moves: [g5, { ...d5, games: [0, 0] }] })).toEqual([]);
       // Without its best-play score, a reader can't tell the best defence.
       const unscored = { ...good, moves: [g5, { ...d5, then: { moves: [] } }] };
       expect(withLines(unscored)).toEqual([
