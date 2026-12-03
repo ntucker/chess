@@ -25,15 +25,22 @@ describe('revealOffset', () => {
 /**
  * A scroll view on screen from `top` (its edge), `height` tall, and a row at
  * content offset `y` in it: their boxes follow its scroll as a browser's do.
+ * A `late` one applies a scroll asked for only once it `settle`s, as native does.
  */
-function pane(edge: number, height: number) {
-  const view: Scroller & { edge: number; height: number; scrollTop: number } = {
+function pane(edge: number, height: number, late = false) {
+  let asked: number | undefined;
+  const view: Scroller & { edge: number; height: number; scrollTop: number; settle(): void } = {
     edge,
     height,
     scrollTop: 0,
     getBoundingClientRect: () => ({ top: view.edge, height: view.height }),
     scrollTo: ({ y }) => {
-      view.scrollTop = y;
+      if (late) asked = y;
+      else view.scrollTop = y;
+    },
+    settle: () => {
+      if (asked !== undefined) view.scrollTop = asked;
+      asked = undefined;
     },
   };
   const row = (y: number, rowHeight = 30): Measured => ({
@@ -75,6 +82,33 @@ describe('keeperOfRows', () => {
     view.edge = 600;
     view.height = 100;
     keeper.resized(100);
+    expect(top.getBoundingClientRect().top).toBe(600);
+  });
+
+  it('measures the row where it shows while a scroll asked for is on its way', () => {
+    const { view, row } = pane(500, 200, true);
+    const keeper = keeperOfRows(FADE);
+    keeper.attach(view);
+    keeper.resized(200);
+    view.scrollTop = 100;
+    keeper.scrolled(100);
+    const pressed = row(250);
+    keeper.show(pressed);
+    const top = row(110);
+    const before = pressed.getBoundingClientRect().top;
+    // A 60px card: the scroll that holds the row still applies after the reshow.
+    view.edge = 560;
+    view.height = 140;
+    keeper.resized(140);
+    view.settle();
+    expect(pressed.getBoundingClientRect().top).toBe(before);
+    // A row near the top: at the new edge rather than left above it.
+    keeper.show(top);
+    view.settle();
+    view.edge = 600;
+    view.height = 100;
+    keeper.resized(100);
+    view.settle();
     expect(top.getBoundingClientRect().top).toBe(600);
   });
 
@@ -121,6 +155,20 @@ describe('keeperOfRows', () => {
     expect(outer.view.scrollTop).toBe(0);
   });
 
+  it('shows the views around the row where the scroll asked for of the one inside takes it', () => {
+    const outer = pane(0, 500, true);
+    const inner = pane(400, 200, true);
+    const around = keeperOfRows(0);
+    around.attach(outer.view);
+    const keeper = keeperOfRows(FADE, around);
+    keeper.attach(inner.view);
+    keeper.show(inner.row(300));
+    inner.view.settle();
+    outer.view.settle();
+    // The pane brings the row to its fade's edge (150); the panel shows the pane's foot (80).
+    expect([inner.view.scrollTop, outer.view.scrollTop]).toEqual([150, 80]);
+  });
+
   it('keeps a row only in the scroll views around it, not one beside it', () => {
     const outer = pane(0, 500);
     const around = keeperOfRows(0);
@@ -136,6 +184,33 @@ describe('keeperOfRows', () => {
     beside.view.height = 100;
     other.resized(100);
     expect(beside.view.scrollTop).toBe(0);
+  });
+
+  it('as a card above goes, scrolls back no further than the start', () => {
+    const { view } = pane(500, 200);
+    const keeper = keeperOfRows(FADE);
+    keeper.attach(view);
+    keeper.resized(200);
+    view.scrollTop = 30;
+    keeper.scrolled(30);
+    view.edge = 400;
+    view.height = 300;
+    keeper.resized(300);
+    expect(view.scrollTop).toBe(0);
+  });
+
+  it('lets the row go with its scroll view', () => {
+    const { view, row } = pane(500, 200);
+    const keeper = keeperOfRows(FADE);
+    keeper.attach(view);
+    keeper.resized(200);
+    keeper.show(row(110));
+    keeper.attach(null);
+    keeper.attach(view);
+    view.height = 100;
+    keeper.resized(100);
+    // Not scrolled to the row (60).
+    expect(view.scrollTop).toBe(0);
   });
 
   it('skips a hidden row', () => {

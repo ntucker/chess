@@ -20,7 +20,6 @@ import {
 import { useSafeAreaFrame, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { type Keeper, keeperOfRows } from '@/theme/reveal';
-
 import { NARROW_PAGE_MIN, SIDE_BY_SIDE_MIN } from '@/theme/sideBySide';
 import {
   NARROW_CSS_LOADS,
@@ -200,9 +199,9 @@ export function NarrowScroll({
 }) {
   const narrow = useIsNarrow();
   const fades = narrow && !(PAGED_PARTS as readonly ScrollingPart[]).includes(name);
-  // A row kept in view in a pane inside it stays in view of the panel too. On the
-  // web the browser's scroll anchoring does more, holding the pages still for any
-  // card in the head (`NO_SCROLL_ANCHOR`), so the keeper made here goes unused.
+  // A row kept in view in a pane inside it stays in view of the panel too. The
+  // web's panel is a plain View, so nothing attaches the keeper made here: the
+  // browser's scroll anchoring holds the pages still instead (`PhonePages`).
   const { keeper, scrollProps } = useKeeper(fades ? NARROW_PX.fade : 0);
   if (NARROW_CSS_LOADS) {
     return <View {...partProps(narrow, name, style)}>{children}</View>;

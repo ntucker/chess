@@ -279,8 +279,8 @@ export function useOpeningsGame(at: Address, entry: string | undefined) {
     pendingMove,
     /**
      * A set is on its way: a navigation now is the address catching up with
-     * the game in its own entry, which loads nothing. The router takes no way
-     * to send it outside a transition, as the page's other sends go.
+     * the game in its own entry, which loads nothing. The router sends a set
+     * in a transition too, so this alone tells it from Back or Forward.
      */
     settingParams: synced.sent.some((sent) => sent.how === 'set'),
   };

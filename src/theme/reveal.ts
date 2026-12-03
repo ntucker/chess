@@ -33,12 +33,17 @@ export interface Scroller extends Measured {
 }
 
 /**
- * A row kept in view by the scroll views around it, one press's worth: a
- * learner's scroll in any of them, or the row's own going, lets it go in all.
+ * One press's keeping, shared by the scroll views around its row: a
+ * learner's scroll in any of them, or the row's own going, ends it in all.
  */
-interface Kept {
-  readonly row: Measured;
+interface Press {
   live: boolean;
+}
+
+/** A row kept in view of a scroll view, as it shows there. */
+export interface Kept {
+  readonly row: Measured;
+  readonly press: Press;
 }
 
 /** Keeps a row in view of one scroll view and those around it (`keeperOfRows`). */
@@ -68,7 +73,7 @@ export interface Keeper {
 export function keeperOfRows(fade: number, around?: Keeper): Keeper {
   let kept: Kept | undefined;
   let view: Scroller | null = null;
-  /** Where it is scrolled to: an event's, or the last scroll asked for, which comes before its event. */
+  /** Where it is scrolled to: an event's, or the last scroll asked for, which may not show yet. */
   let top = 0;
   /** Its height as last laid out. */
   let height: number | undefined;
@@ -76,6 +81,16 @@ export function keeperOfRows(fade: number, around?: Keeper): Keeper {
     view?.scrollTo({ y, animated: false });
     top = y;
   };
+  /**
+   * `row` where the scroll asked for takes it: a native scroll applies a
+   * frame after it is asked for, and boxes show it only then.
+   */
+  const settled = (row: Measured): Measured => ({
+    getBoundingClientRect: () => {
+      const box = row.getBoundingClientRect();
+      return { top: box.top - (view ? top - view.scrollTop : 0), height: box.height };
+    },
+  });
   const reveal = ({ row }: Kept) => {
     if (!view) return;
     const pane = view.getBoundingClientRect();
@@ -83,7 +98,7 @@ export function keeperOfRows(fade: number, around?: Keeper): Keeper {
     // Zero while hidden, as in a closed branch.
     if (box.height === 0) return;
     const y = revealOffset(
-      { y: top + box.top - pane.top, height: box.height },
+      { y: view.scrollTop + box.top - pane.top, height: box.height },
       { top, height: pane.height - fade },
     );
     if (y !== undefined) scrollTo(y);
@@ -91,20 +106,20 @@ export function keeperOfRows(fade: number, around?: Keeper): Keeper {
   const hold = (next: Kept) => {
     kept = next;
     reveal(next);
-    around?.hold(next);
+    around?.hold({ press: next.press, row: settled(next.row) });
   };
   const reshow = () => {
-    if (kept?.live) hold(kept);
+    if (kept?.press.live) hold(kept);
   };
   const letGo = () => {
-    if (kept) kept.live = false;
+    if (kept) kept.press.live = false;
     kept = undefined;
   };
   return {
     show: (row) => {
       // A row kept before lets go in the views that held it.
       letGo();
-      hold({ row, live: true });
+      hold({ row, press: { live: true } });
     },
     hold,
     reshow,
