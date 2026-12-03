@@ -12,7 +12,11 @@ import { LessonIndexContext, type LessonId } from '@/resources/lesson';
 import { opportunityHref, playOnHref } from '@/review/address';
 import { SettingsProvider } from '@/settings/SettingsProvider';
 
-import { useBackFromOpportunity, useOpeningsAddress } from './useOpeningsAddress';
+import {
+  useBackFromOpportunity,
+  useCloseOpportunity,
+  useOpeningsAddress,
+} from './useOpeningsAddress';
 import { useOpeningsGame } from './useOpeningsGame';
 
 // The real router, so its keys and params are what the page gets in the app:
@@ -37,6 +41,7 @@ jest.mock('expo-router/entry', () => {
 let latest: ReturnType<typeof useOpeningsGame> & {
   readonly id?: string;
   readonly back: ReturnType<typeof useBackFromOpportunity>;
+  readonly close: () => void;
 };
 /** The openings layout, as `src/app/(openings)/_layout.tsx` reads its address; `latest` is the one in front. */
 function Page() {
@@ -48,6 +53,7 @@ function Page() {
     ...useOpeningsGame({ ...at, address: id as LessonId | undefined }, entry),
     id,
     back: useBackFromOpportunity(),
+    close: useCloseOpportunity(),
   };
   const focused = useIsFocused();
   useLayoutEffect(() => {
@@ -144,6 +150,10 @@ describe('useOpeningsGame on the router', () => {
     ]);
     await run(() => latest.back!.onPress());
     expect([moves(), latest.back]).toEqual([left, undefined]);
+    // Closing it from the guide goes the same way.
+    await run(() => router.push(opportunityHref('caro-kann', opened, 'cue')));
+    await run(() => latest.close());
+    expect(moves()).toEqual(left);
     await run(() => router.push(opportunityHref('caro-kann', opened, 'cue')));
     await run(() => router.back());
     expect(moves()).toEqual(left);
@@ -199,11 +209,12 @@ describe('useOpeningsGame on the router', () => {
     ]);
   });
 
-  it('offers no header back to an opportunity opened with nothing under it, as after a reload', async () => {
+  it('closes an opportunity opened with nothing under it, as after a reload, in place, offering no header back', async () => {
     await open(`${lessonHref('caro-kann')}?moves=${uciLine('e4', 'c6').join('+')}&opportunity=cue`);
     expect([moves(), latest.back]).toEqual([uciLine('e4', 'c6'), undefined]);
-    // Closed in place, it stays closed as the game moves on.
-    await run(() => router.setParams({ opportunity: undefined }));
+    await run(() => latest.close());
+    expect([moves(), shown.params.opportunity]).toEqual([uciLine('e4', 'c6'), undefined]);
+    // It stays closed as the game moves on.
     await play('d2d4');
     expect([moves(), shown.params.opportunity]).toEqual([uciLine('e4', 'c6', 'd4'), undefined]);
   });
