@@ -53,6 +53,7 @@ function pane(edge: number, height: number, late = false, onScroll?: (y: number)
 
 describe('keeperOfRows', () => {
   const FADE = 20;
+  const WINDOW = 800;
 
   it('shows a kept row whole, clear of the faded foot', () => {
     const { view, row } = pane(500, 200);
@@ -67,7 +68,7 @@ describe('keeperOfRows', () => {
     const { view, row } = pane(500, 200);
     const keeper = keeperOfRows(FADE);
     keeper.attach(view);
-    keeper.resized(200);
+    keeper.resized(200, WINDOW);
     view.scrollTop = 100;
     keeper.scrolled(100);
     const pressed = row(250);
@@ -76,14 +77,14 @@ describe('keeperOfRows', () => {
     // A 60px card: the edge moves down, the pane shrinks.
     view.edge = 560;
     view.height = 140;
-    keeper.resized(140);
+    keeper.resized(140, WINDOW);
     expect(pressed.getBoundingClientRect().top).toBe(before);
     // A row near the top: kept at the new edge.
     const top = row(110);
     keeper.show(top);
     view.edge = 600;
     view.height = 100;
-    keeper.resized(100);
+    keeper.resized(100, WINDOW);
     expect(top.getBoundingClientRect().top).toBe(600);
   });
 
@@ -91,7 +92,7 @@ describe('keeperOfRows', () => {
     const { view, row } = pane(500, 200, true);
     const keeper = keeperOfRows(FADE);
     keeper.attach(view);
-    keeper.resized(200);
+    keeper.resized(200, WINDOW);
     view.scrollTop = 100;
     keeper.scrolled(100);
     const pressed = row(250);
@@ -101,7 +102,7 @@ describe('keeperOfRows', () => {
     // A 60px card: the scroll that holds the row still applies after the reshow.
     view.edge = 560;
     view.height = 140;
-    keeper.resized(140);
+    keeper.resized(140, WINDOW);
     view.settle();
     expect(pressed.getBoundingClientRect().top).toBe(before);
     // A row near the top: at the new edge rather than left above it.
@@ -109,7 +110,7 @@ describe('keeperOfRows', () => {
     view.settle();
     view.edge = 600;
     view.height = 100;
-    keeper.resized(100);
+    keeper.resized(100, WINDOW);
     view.settle();
     expect(top.getBoundingClientRect().top).toBe(600);
   });
@@ -118,34 +119,51 @@ describe('keeperOfRows', () => {
     const keeper = keeperOfRows(FADE);
     const { view, row } = pane(500, 200, false, (y) => keeper.scrolled(y));
     keeper.attach(view);
-    keeper.resized(200);
+    keeper.resized(200, WINDOW);
     view.scrollTop = 100;
     keeper.scrolled(100);
     keeper.show(row(50));
     view.edge = 560;
     view.height = 140;
-    keeper.resized(140);
+    keeper.resized(140, WINDOW);
     // Shown again at its own offset (50), not left where the resize scrolled (110).
     expect(view.scrollTop).toBe(50);
+  });
+
+  it('holds still as the window takes its foot away', () => {
+    const { view } = pane(500, 300);
+    const keeper = keeperOfRows(FADE);
+    keeper.attach(view);
+    keeper.resized(300, WINDOW);
+    view.scrollTop = 100;
+    keeper.scrolled(100);
+    // The window 100 shorter, its foot with it; then a 40px card above it too.
+    view.height = 200;
+    keeper.resized(200, WINDOW - 100);
+    expect(view.scrollTop).toBe(100);
+    view.edge = 540;
+    view.height = 120;
+    keeper.resized(120, WINDOW - 140);
+    expect(view.scrollTop).toBe(140);
   });
 
   it('lets the row go once the learner scrolls', () => {
     const { view, row } = pane(500, 200);
     const keeper = keeperOfRows(FADE);
     keeper.attach(view);
-    keeper.resized(200);
+    keeper.resized(200, WINDOW);
     keeper.show(row(400));
     // Its own scroll's event keeps it: a shrink shows it again.
     keeper.scrolled(view.scrollTop);
     view.edge = 520;
     view.height = 180;
-    keeper.resized(180);
+    keeper.resized(180, WINDOW);
     expect(view.scrollTop).toBe(270);
     view.scrollTop = 900;
     keeper.scrolled(900);
     view.edge = 570;
     view.height = 130;
-    keeper.resized(130);
+    keeper.resized(130, WINDOW);
     // Held still, not back to the row.
     expect(view.scrollTop).toBe(950);
   });
@@ -165,9 +183,9 @@ describe('keeperOfRows', () => {
     around.scrolled(0);
     inner.view.scrollTop = 10;
     keeper.scrolled(10);
-    keeper.resized(200);
+    keeper.resized(200, WINDOW);
     inner.view.height = 100;
-    keeper.resized(100);
+    keeper.resized(100, WINDOW);
     expect(inner.view.scrollTop).toBe(110);
     expect(outer.view.scrollTop).toBe(0);
   });
@@ -196,10 +214,10 @@ describe('keeperOfRows', () => {
     const beside = pane(300, 200);
     const other = keeperOfRows(FADE, around);
     other.attach(beside.view);
-    other.resized(200);
+    other.resized(200, WINDOW);
     keeper.show(guide.row(400));
     beside.view.height = 100;
-    other.resized(100);
+    other.resized(100, WINDOW);
     expect(beside.view.scrollTop).toBe(0);
   });
 
@@ -207,12 +225,12 @@ describe('keeperOfRows', () => {
     const { view } = pane(500, 200);
     const keeper = keeperOfRows(FADE);
     keeper.attach(view);
-    keeper.resized(200);
+    keeper.resized(200, WINDOW);
     view.scrollTop = 30;
     keeper.scrolled(30);
     view.edge = 400;
     view.height = 300;
-    keeper.resized(300);
+    keeper.resized(300, WINDOW);
     expect(view.scrollTop).toBe(0);
   });
 
@@ -220,12 +238,12 @@ describe('keeperOfRows', () => {
     const { view, row } = pane(500, 200);
     const keeper = keeperOfRows(FADE);
     keeper.attach(view);
-    keeper.resized(200);
+    keeper.resized(200, WINDOW);
     keeper.show(row(110));
     keeper.attach(null);
     keeper.attach(view);
     view.height = 100;
-    keeper.resized(100);
+    keeper.resized(100, WINDOW);
     // Not scrolled to the row (60).
     expect(view.scrollTop).toBe(0);
   });
