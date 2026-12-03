@@ -14,12 +14,12 @@ jest.mock('@expo/vector-icons/Ionicons', () => () => null);
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-interface Node {
+interface TreeNode {
   readonly name: string;
-  readonly children: readonly Node[];
+  readonly children: readonly TreeNode[];
 }
-const leaf = (name: string): Node => ({ name, children: [] });
-const folding: Folding<Node> = {
+const leaf = (name: string): TreeNode => ({ name, children: [] });
+const folding: Folding<TreeNode> = {
   children: (node) => node.children,
   key: (node) => node.name,
   startsOpen: () => true,
@@ -29,7 +29,7 @@ const folding: Folding<Node> = {
 };
 
 let root: Root | undefined;
-function render(node: Node) {
+function render(node: TreeNode) {
   const host = document.createElement('div');
   document.body.append(host);
   root = createRoot(host);
@@ -52,7 +52,7 @@ const indented = (name: string) =>
   document.querySelector(`[data-testid="${name}"]`)!.previousElementSibling !== null;
 
 describe('FoldBranch', () => {
-  it('keeps a chevron’s space before rows under a rule, so they start right of their parent’s text', () => {
+  it('keeps a chevron’s space before every row under a rule', () => {
     render({ name: 'top', children: [{ name: 'reply', children: [leaf('a'), leaf('b')] }] });
     expect(indented('a')).toBe(true);
     expect(indented('b')).toBe(true);

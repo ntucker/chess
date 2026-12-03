@@ -47,10 +47,12 @@ export function FoldBranch<N>({
   const children = folding.children(node);
   // Whether the branches under it show; none for a node without any.
   const open = children.length ? (toggled ?? folding.startsOpen(node)) : undefined;
+  // Below the top, the rows under it hang on a rule from this row's chevron.
+  const underRule = depth > 0;
   // The rows under it keep a chevron's space when one of them has a chevron,
   // so their column lines up; and always under a rule, so they start right of
   // this row's text, not left of it.
-  const childGutter = depth > 0 || children.some((child) => folding.children(child).length > 0);
+  const childGutter = underRule || children.some((child) => folding.children(child).length > 0);
   return (
     <>
       <View style={styles.branch}>
@@ -75,7 +77,7 @@ export function FoldBranch<N>({
         <View
           style={[
             styles.rows,
-            depth > 0 && {
+            underRule && {
               ...styles.subRows,
               borderLeftColor: theme.semantic.color.borderSubtle,
             },
