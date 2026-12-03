@@ -54,6 +54,7 @@ import {
   type Plan,
   type Pressure,
   type Purpose,
+  isBestDefence,
   type SetupMove,
   type SetupNode,
   type Structure,
@@ -499,19 +500,25 @@ function checkLineNode(
   });
 }
 
-/** Checks one move of a set-up's lines: counts and a cost on the erring side's moves only. */
+/**
+ * Checks one move of a set-up's lines: counts and a cost on the erring side's
+ * moves only, and some band's games on each but the best defence.
+ */
 function checkLineMove(
   lesson: Lesson,
-  { games, cost }: SetupMove,
+  move: SetupMove,
   erring: boolean,
   path: string,
   report: Report,
 ) {
+  const { games, cost } = move;
   if (!erring) {
     if (games || cost !== undefined) report(path, 'a punishing move carries no games or cost');
     return;
   }
   checkPerBand(lesson, games, COUNT, `${path}.games`, report, true);
+  if (games?.every((count) => count === 0) && !isBestDefence(move))
+    report(`${path}.games`, 'is 0 in every band, which only the best defence may be');
   const [isCost, range] = MISTAKE_COST;
   if (cost !== undefined && !isCost(cost)) report(`${path}.cost`, `must be ${range}`);
 }
@@ -626,11 +633,11 @@ function lengthProblem(text: string, most: number): string | undefined {
 
 /**
  * A name that says who is better: "Winning endgame", "Better pawns", "An edge
- * for you". "Edge" alone is board talk ("Knight on the edge"), so only its
+ * for you". "Edge" alone is board talk ("Knight on an edge"), so only its
  * verdict phrasings count.
  */
 const NAME_VERDICT =
-  /\b(?:equal(?:ity)?|better|worse|advantage|winning|losing|(?:an?|slight|small|clear|big) edge|edge for)\b/i;
+  /\b(?:equal(?:ity)?|better|worse|advantage|winning|losing|(?:slight|small|clear|big) edge|edge for)\b/i;
 
 /**
  * What is wrong with a set-up's name (`SetupMeasure.name`), or undefined:

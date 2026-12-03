@@ -193,4 +193,36 @@ describe('withGames', () => {
       ],
     });
   });
+
+  const answered = (node: { key: string }, band: number) => answers(node.key, band);
+
+  it("drops the moves no band's games play, but the set-up's best defence", () => {
+    const unplayed = {
+      moves: [
+        ...lines.moves,
+        // Stockfish's 6.h3 finished a line, and its 6.Nc3 is the best defence; no game plays either.
+        { uci: uciOf('h3'), then: { moves: [{ uci: uciOf('h3 Nxe4') }] } },
+        { uci: uciOf('Nc3'), then: { moves: [], bestPlay: 0.5 } },
+      ],
+    };
+    expect(withGames(unplayed, setup, 2, answered)?.moves.map(({ uci }) => uci)).toEqual(
+      ['Be2', 'Bg5', 'Nc3'].map(uciOf),
+    );
+  });
+
+  it('ends a line with the punishing move where no game plays a reply after it', () => {
+    const unplayedAfter = {
+      moves: [
+        {
+          uci: uciOf('Bg5'),
+          then: {
+            moves: [{ uci: uciOf('Bg5 Nxe4'), then: { moves: [{ uci: uciOf('Bg5 Nxe4 Be3') }] } }],
+          },
+        },
+      ],
+    };
+    expect(withGames(unplayedAfter, setup, 2, answered)?.moves[0].then).toEqual({
+      moves: [{ uci: uciOf('Bg5 Nxe4') }],
+    });
+  });
 });

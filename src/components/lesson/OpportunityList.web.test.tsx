@@ -602,8 +602,9 @@ describe('a set-up with stored lines (plan, piece 6)', () => {
     const further = labels.findIndex((label) => label.endsWith('further down'));
     // Between them, 6.Bg5 Nxe4 among the rows set in under it, after its name.
     const nxe4 = opportunityGuide(GUIDED, keyAfter(...BC5, 'Bg5', 'Nxe4'), BAND)!;
-    const prefix = `${nxe4.name}, 6...Nxe4, `;
-    expect(labels.slice(at + 1, further).some((label) => label.startsWith(prefix))).toBe(true);
+    expect(labels.slice(at + 1, further)).toContainEqual(
+      expect.stringContaining(`${nxe4.name}, 6...Nxe4, `),
+    );
     expect(onGuide).toHaveBeenCalledWith(key);
   });
 

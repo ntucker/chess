@@ -754,7 +754,8 @@ describe('checkLesson', () => {
       expect(named('Slight edge for you')).toEqual([
         { path: `${at}.name`, message: 'says who is better' },
       ]);
-      expect(named('Knight trapped on the edge')).toEqual([]);
+      expect(named('An edge for you')).toHaveLength(1);
+      expect(named('Knight trapped on an edge')).toEqual([]);
       expect(named('One two three four five six')).toEqual([
         { path: `${at}.name`, message: 'has 6 words (most 5)' },
       ]);
@@ -823,6 +824,7 @@ describe('checkLesson', () => {
             cost: 0.05,
             then: { moves: [{ uci: 'e4e5', then: { bestPlay: 0.5, games: [5, 5], moves: [] } }] },
           },
+          // Illegal, and played by no game.
           { uci: 'a1a8', games: [0, 0] },
         ],
       };
@@ -836,8 +838,11 @@ describe('checkLesson', () => {
         `${at}.moves[1].cost`,
         `${at}.moves[1].cost`,
         `${at}.moves[1].then.moves[0].then.bestPlay`,
+        `${at}.moves[2].games`,
         `${at}.moves[2].uci`,
       ]);
+      // No game may play the best defence.
+      expect(withLines({ ...good, moves: [g5, { ...d5, games: [0, 0] }] })).toEqual([]);
       // Without its best-play score, a reader can't tell the best defence.
       const unscored = { ...good, moves: [g5, { ...d5, then: { moves: [] } }] };
       expect(withLines(unscored)).toEqual([

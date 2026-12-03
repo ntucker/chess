@@ -43,14 +43,15 @@ export async function judgedAnswers<T extends { readonly id: string }, A extends
   };
   await round(items);
   const first = new Map<string, R>();
-  const retry = items.flatMap((item) => {
+  const retry: Retried<T>[] = [];
+  for (const item of items) {
     const result = results.get(item.id);
     const refused = result === undefined ? [] : refusals(result);
-    if (refused.length === 0) return [];
+    if (refused.length === 0) continue;
     first.set(item.id, result!);
-    results.delete(item.id);
-    return [{ ...item, refused }];
-  });
+    retry.push({ ...item, refused });
+  }
+  for (const id of first.keys()) results.delete(id);
   if (retry.length > 0) await round(retry, addendum);
   return { results, first, retried: retry.length };
 }

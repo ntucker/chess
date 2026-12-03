@@ -13,7 +13,15 @@ import { gameResult, parsePosition, playLine, playMove, positionKey } from '@/ga
 
 import type { LineEnd } from '@/opportunity/setups';
 
-import type { Lesson, Note, PositionKey, SetupMove, SetupNode, Uci } from './lesson';
+import {
+  isBestDefence,
+  type Lesson,
+  type Note,
+  type PositionKey,
+  type SetupMove,
+  type SetupNode,
+  type Uci,
+} from './lesson';
 import { startsWith } from './openings';
 import { lessonOpportunities, type SetupOpportunity } from './opportunities';
 import { guideMove, lineKeys } from './select';
@@ -151,7 +159,7 @@ function buildTree(lesson: Lesson, key: PositionKey): Tree | undefined {
   const lines = measure?.lines;
   if (!lines) return undefined;
   // The line in, without a band: whether it is listed doesn't depend on the band's numbers.
-  const row = lessonOpportunities(lesson, undefined, []).setups.find((each) => each.key === key);
+  const row = lessonOpportunities(lesson, undefined, []).setups.find((setup) => setup.key === key);
   if (!row) return undefined;
   const { line } = row;
   const pos = parsePosition(lesson.start)!;
@@ -194,7 +202,7 @@ function branchesAt(
         id: through.join(' '),
         move: { uci: move.uci, san, ply: ply + 1 },
         cost: move.cost,
-        best: root && move.then?.bestPlay !== undefined,
+        best: root && isBestDefence(move),
       };
       return { move, ...answered(reply, move.then, after, ply + 1, through) };
     }),
