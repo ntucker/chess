@@ -212,11 +212,9 @@ export const samePointer = (a?: Pointer, b?: Pointer) =>
  * in one position, punished alike; a guide row's moves in one position.
  */
 export const opportunityKey = (row: OpportunityPreview) =>
-  `${row.kind} ${row.at} ${
-    row.kind === 'setup'
-      ? `${row.mistake} ${row.reply ?? ''} ${row.mates}`
-      : `${row.led ?? ''} ${row.reply ?? ''} ${row.mistake} ${row.answer ?? ''}`
-  }`;
+  row.kind === 'setup'
+    ? `setup ${row.at} ${row.mistake} ${row.reply ?? ''} ${row.mates}`
+    : `guideRow ${row.at} ${row.led ?? ''} ${row.reply ?? ''} ${row.mistake} ${row.answer ?? ''}`;
 
 /** Whether two opportunity rows' previews draw the same (`opportunityKey`). */
 export const sameOpportunity = (a: OpportunityPreview, b: OpportunityPreview) =>

@@ -138,7 +138,7 @@ export function cueGuide(
 
 /**
  * `make()`, kept under `owner` and `key`. Unbounded, unlike the list's
- * `remember`, since its keys are few (a lesson's set-ups, then the bands)
+ * `remember`, since its keys are few (a lesson's set-ups, the bands, a guide's rows)
  * and a set-up with no guide keeps its `undefined`.
  */
 function cached<O extends object, T>(
@@ -357,9 +357,16 @@ export function rowLine(
  * them (`GuideRowPreview`), from the guide's line. Example: under the
  * Stafford's 5.d3 Bc5, 6.Bg5's row previews 5...Bc5, 6.Bg5 (a mistake) and
  * 6...Nxe4 from the position after 5.d3; "Get there" previews 4...dxc6, 5.d3
- * and 5...Bc5 from the position after 4.Nxc6.
+ * and 5...Bc5 from the position after 4.Nxc6. Kept per row, since every
+ * row of an open guide asks whether the board previews it at each render.
  */
 export function guideRowPreview(guide: OpportunityGuide, row?: GuideReply): GuideRowPreview {
+  // "Get there" under '', which no reply's moves are.
+  return cached(rowPreviews, guide, row?.id ?? '', () => readRowPreview(guide, row));
+}
+const rowPreviews = new WeakMap<OpportunityGuide, Map<string, GuideRowPreview>>();
+
+function readRowPreview(guide: OpportunityGuide, row?: GuideReply): GuideRowPreview {
   const line = [...guide.line, ...(row?.path ?? [])];
   // The answer's index in `line`, past its end where the row has none; for
   // "Get there", the entering move's. A reply's `ply` counts from 1, so its

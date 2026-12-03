@@ -2,7 +2,7 @@ import { describe, expect, it } from '@jest/globals';
 
 import type { PositionKey } from './lesson';
 import type { BoardNote } from './mistakes';
-import { HOLD_MS, type Peek, type PeekAction, peekReducer } from './peek';
+import { HOLD_MS, type Peek, type PeekAction, peekReducer, sameOpportunity } from './peek';
 
 const HERE = 'here' as PositionKey;
 const THERE = 'there' as PositionKey;
@@ -297,5 +297,15 @@ describe('peekReducer', () => {
       );
       expect(peek).toMatchObject({ kind: 'play', candidate: OTHER, step: 1 });
     });
+  });
+});
+
+describe('sameOpportunity', () => {
+  it('tells a list row from a guide row, whatever they draw', () => {
+    const setup = { kind: 'setup', at: HERE, mistake: 'e7e5', mates: false } as const;
+    const guideRow = { kind: 'guideRow', at: HERE, reply: 'e7e5', mistake: false } as const;
+    expect(sameOpportunity(setup, { ...setup })).toBe(true);
+    expect(sameOpportunity(guideRow, { ...guideRow })).toBe(true);
+    expect(sameOpportunity(setup, guideRow)).toBe(false);
   });
 });

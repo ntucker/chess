@@ -123,7 +123,7 @@ export function OpportunityGuide({
   );
 }
 
-/** What pointing at a row does: the board previews `reply`'s row, or "Get there"'s without one. */
+/** What previewing a row does: the board shows `reply`'s row, or "Get there"'s without one. */
 interface Previewing {
   readonly onPreview: (reply?: GuideReply) => void;
   readonly onPreviewEnd: () => void;

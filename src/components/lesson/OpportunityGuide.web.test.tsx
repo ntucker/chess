@@ -5,8 +5,7 @@ import { SilkProvider } from '@reactive/silk-native';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 
-import { lineKeys } from '@/lesson/select';
-import { readShippedLesson, uciLine } from '@/lesson/lesson.fixture';
+import { keyAfter, readShippedLesson } from '@/lesson/lesson.fixture';
 import { guideRowPreview, opportunityGuide } from '@/lesson/opportunityGuide';
 import { BC5 } from '@/lesson/opportunityGuide.fixture';
 import { SettingsProvider } from '@/settings/SettingsProvider';
@@ -25,9 +24,11 @@ type Props = Parameters<typeof OpportunityGuide>[0];
 
 /** The Stafford as shipped, its set-ups storing their lines. */
 const STAFFORD = readShippedLesson('stafford');
-/** 5.d3 Bc5's set-up, opened at the 1400 band. */
-const KEY = lineKeys(uciLine(...BC5)).at(-1)!;
-const GUIDE = opportunityGuide(STAFFORD, KEY, 2)!;
+/** The 1400 band. */
+const BAND = 2;
+/** 5.d3 Bc5's set-up, opened in `BAND`. */
+const KEY = keyAfter(...BC5);
+const GUIDE = opportunityGuide(STAFFORD, KEY, BAND)!;
 /** 6.Bg5, a mistake Black punishes with 6...Nxe4, and the lines after it. */
 const BG5_REPLY = GUIDE.replies.find(({ move }) => move.san === 'Bg5')!;
 /** 6.Bg5's row. */

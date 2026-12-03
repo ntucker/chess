@@ -12,7 +12,7 @@ import { hovers, keyboardFocused } from '@/board/pointer';
  * nothing until the mouse moves. `pointed`: whether the board previews the
  * row already, as under a resting mouse, which keeps it after a long press.
  * A pointed row's preview ends when the row unmounts, or the board would
- * keep showing a row no longer listed.
+ * keep showing a row no longer shown.
  */
 export function usePreviewPress(onPreview: () => void, onPreviewEnd: () => void, pointed: boolean) {
   // A hold's preview lasts until its finger lifts.
