@@ -1,12 +1,12 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { Badge, Pressable, Surface, Text, useTheme } from '@reactive/silk-native';
-import type { ComponentProps } from 'react';
+import { Badge, Pressable, Spinner, Surface, Text, useTheme } from '@reactive/silk-native';
+import { type ComponentProps, useEffect, useEffectEvent } from 'react';
 import { Text as RNText, StyleSheet, View } from 'react-native';
 
 import { percent } from '@/analysis/quality';
 import { Eyebrow } from '@/components/Eyebrow';
 import { FOLD_TOGGLE, FoldBranch, type Folding } from '@/components/FoldTree';
-import { IconActions } from '@/components/IconActions';
+import { type IconAction, IconActions } from '@/components/IconActions';
 import { Notation } from '@/components/Notation';
 import { Tip } from '@/components/Tip';
 import { useCloseKeys } from '@/components/useCloseKeys';
@@ -18,9 +18,11 @@ import {
   guideName,
   type OpportunityGuide as Guide,
   guideRowPreview,
+  guideRows,
 } from '@/lesson/opportunityGuide';
 import { sameOpportunity } from '@/lesson/peek';
 import type { GuideRowPreview } from '@/lesson/view';
+import type { SetupMeasureRun } from '@/opportunity/useFinder';
 import { type Density, FadingScroll } from '@/theme/Narrow';
 import { fonts, lineHeightOf } from '@/theme/theme';
 
@@ -55,6 +57,10 @@ interface Props {
   readonly onPreviewEnd: () => void;
   /** Closes the guide: back to the game, and the page it was opened from, as left. */
   readonly onBack: () => void;
+  /** Saves the opportunity, or forgets it once saved; none for a lesson's own the learner hasn't saved. */
+  readonly bookmark?: IconAction;
+  /** Its measure on this device, while it runs or once it stopped short; none once its lines are whole. */
+  readonly measure?: Pick<SetupMeasureRun, 'running' | 'retry'>;
   readonly density: Density;
 }
 
@@ -68,6 +74,8 @@ interface Props {
  * green; a shield marks the best defence. Each branch folds (›). Pressing a
  * row takes the game to it, as the scoresheet does; hovering, holding or
  * focusing one previews its last three moves on the board (`guideRowPreview`).
+ * A set-up measured on the device fills in as Stockfish searches, a spinner
+ * beside its meters meanwhile, or a retry where an answer failed.
  */
 export function OpportunityGuide({
   guide,
@@ -79,6 +87,8 @@ export function OpportunityGuide({
   onPreview,
   onPreviewEnd,
   onBack,
+  bookmark,
+  measure,
   density,
 }: Props) {
   const previewing: Previewing = {
@@ -90,6 +100,13 @@ export function OpportunityGuide({
   const folding = guideFolding(here, onJump, previewing, density);
   // Escape, and Android's Back, close it as they would a dialog.
   useCloseKeys(onBack);
+  // Its preview goes with it. Each row ends its own; a measure filling in can change a pointed
+  // row's preview, which no row then claims, or Back would leave the board showing it.
+  const endUnclaimedPreview = useEffectEvent(() => {
+    if (previewed?.kind === 'guideRow' && !guideRows(guide).some(previewing.previews))
+      onPreviewEnd();
+  });
+  useEffect(() => () => endUnclaimedPreview(), []);
   const rows = (
     <>
       <Section label="Get there" />
@@ -108,6 +125,19 @@ export function OpportunityGuide({
         <IconActions actions={[{ icon: 'arrow-back', tip: 'Close the guide', onPress: onBack }]} />
         <GuideTitle guide={guide} spoken={spokenMeters(meters)} />
         <Meters {...meters} meter={styles.meter} />
+        {measure?.running ? (
+          <Tip tip={MEASURING_TIP}>
+            <Spinner size="sm" tone="accent" label="Searching its lines" />
+          </Tip>
+        ) : null}
+        <IconActions
+          actions={[
+            ...(measure?.retry && !measure.running
+              ? [{ icon: 'refresh', tip: RETRY_TIP, onPress: measure.retry } as const]
+              : []),
+            ...(bookmark ? [bookmark] : []),
+          ]}
+        />
       </View>
       <PointingArea onLeave={onPreviewEnd}>
         <Surface elevation="sunken" border="subtle" radius="md" style={styles.card}>
@@ -122,6 +152,14 @@ export function OpportunityGuide({
     </View>
   );
 }
+
+const MEASURING_TIP =
+  'Searching on this device: the first replies show within seconds, and deeper lines fill in as Stockfish looks at them.';
+
+/** A walk that stopped short: some answer failed, which a retry asks again. */
+export const STOPPED_SHORT = 'The search stopped short: an engine or lichess failed.';
+
+const RETRY_TIP = `${STOPPED_SHORT} Try again`;
 
 /** What previewing a row does: the board shows `reply`'s row, or "Get there"'s without one. */
 interface Previewing {
@@ -150,7 +188,7 @@ export function GuideTitle({
       accessibilityRole="header"
       accessibilityLabel={['Opportunity', name, ...spoken].join(', ')}
     >
-      <Eyebrow>Opportunity</Eyebrow>
+      <Eyebrow numberOfLines={1}>Opportunity</Eyebrow>
       <Text role="headingSm" numberOfLines={1}>
         <Notation>{name}</Notation>
       </Text>
