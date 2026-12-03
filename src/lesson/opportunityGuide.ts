@@ -1,7 +1,8 @@
 /**
  * An opened opportunity's guide (docs/plans/opportunity-guide.md, piece 6):
  * the lines the importer stored under one of a lesson's set-ups
- * (`SetupMeasure.lines`), read for the opponent's band. Every opponent reply
+ * (`SetupMeasure.lines`), read for the opponent's band, and below a row that
+ * reaches another set-up, that one's own (`repliesAt`). Every opponent reply
  * stored shows with its share; the learner's move after it is the walk's,
  * never picked by how often the learner's side plays it. Derived from the
  * lesson file on demand, like the list (`lessonOpportunities`); nothing
@@ -161,22 +162,28 @@ function buildTree(lesson: Lesson, key: PositionKey): Tree | undefined {
     line,
     before: beforeAt >= 0 ? { ...moveAt(beforeAt), at: steps[beforeAt].key } : undefined,
     entering: moveAt(line.length - 1),
-    replies: branchesAt(lines, pos, line.length, [], true),
+    replies: branchesAt({ lesson, setups: new Set([key]) }, lines, pos, line.length, []),
   };
+}
+
+/** Where a walk of the stored lines is: its lesson, and the set-ups whose own lines its line reads, the guide's first. */
+interface Reading {
+  readonly lesson: Lesson;
+  readonly setups: ReadonlySet<PositionKey>;
 }
 
 /**
  * The opponent's replies stored at `node`, at `pos`, `ply` moves into the
  * game, each walked on through the learner's answer, in the stored order.
- * `path` is the moves from the set-up; `root`, the node at the set-up, where
- * the best defence is marked.
+ * `path` is the moves from the set-up; at the set-up itself (no moves), the
+ * best defence is marked.
  */
 function branchesAt(
+  reading: Reading,
   node: SetupNode,
   pos: Chess,
   ply: number,
   path: readonly Uci[],
-  root: boolean,
 ): Branches {
   return {
     node,
@@ -188,9 +195,9 @@ function branchesAt(
         id: through.join(' '),
         move: { uci: move.uci, san, ply: ply + 1 },
         cost: move.cost,
-        best: root && move.then?.bestPlay !== undefined,
+        best: !path.length && move.then?.bestPlay !== undefined,
       };
-      return { move, ...answered(reply, move.then, after, ply + 1, through) };
+      return { move, ...answered(reading, reply, move.then, after, ply + 1, through) };
     }),
   };
 }
@@ -202,6 +209,7 @@ function branchesAt(
  * up another trap, and the replies after it. Plays the answer on `pos`.
  */
 function answered(
+  reading: Reading,
   reply: Pick<GuideReply, 'id' | 'move' | 'cost' | 'best'>,
   ours: SetupNode | undefined,
   pos: Chess,
@@ -216,18 +224,37 @@ function answered(
   }
   const { san } = playMove(pos, move.uci)!;
   const through = [...path, move.uci];
-  const theirs = move.then;
+  const next = positionKey(pos);
+  const [theirs, inside] = repliesAt(reading, next, move.then);
   return {
     reply: {
       ...reply,
       path: through,
       answer: { uci: move.uci, san, ply: ply + 1 },
-      next: positionKey(pos),
+      next,
       end: ours?.end ?? boardEnd(pos),
       setsUp: theirs?.moves.some(({ cost }) => cost !== undefined) ?? false,
     },
-    replies: theirs && branchesAt(theirs, pos, ply + 1, through, false),
+    replies: theirs && branchesAt(inside, theirs, pos, ply + 1, through),
   };
+}
+
+/**
+ * The opponent's replies stored at `key`, after the learner's answer, and the
+ * reading below them: the lines of the set-up at `key` where the lesson stores
+ * them and this line doesn't read them yet, since they are walked from there
+ * and reach deeper than another set-up's lines through it, so the guide and
+ * that set-up's own list row agree; else `stored`, the node this line was at.
+ * A line that comes back to a set-up it reads keeps to its node, so the walk ends.
+ */
+function repliesAt(
+  reading: Reading,
+  key: PositionKey,
+  stored: SetupNode | undefined,
+): readonly [SetupNode | undefined, Reading] {
+  const own = !reading.setups.has(key) && reading.lesson.positions[key]?.setup?.lines;
+  if (!own) return [stored, reading];
+  return [own, { ...reading, setups: new Set([...reading.setups, key]) }];
 }
 
 /** How the game stands at `pos`, where it is over (`gameResult`, which sees the fifty-move rule). */

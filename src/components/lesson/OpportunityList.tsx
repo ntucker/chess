@@ -530,9 +530,9 @@ function measuredRow(
 
 /**
  * `rows`, the set-ups ranked best first, with each one further down a
- * higher row's guide (`OpportunityGuide.nested`), at any depth through the
- * guides of the set-ups moved under it, moved under it, indented; the ones
- * no row of the list shows only counted (`ListRow.further`).
+ * higher row's guide (`OpportunityGuide.nested`, which reads every set-up's
+ * own lines below it, so holds those at any depth) moved under it, indented;
+ * the ones no row of the list shows only counted (`ListRow.further`).
  */
 function nestRows(rows: readonly ListRow[]): ListRow[] {
   const byKey = new Map(rows.map((row) => [row.next, row]));
@@ -543,21 +543,16 @@ function nestRows(rows: readonly ListRow[]): ListRow[] {
     placed.add(row.next);
     const nested: ListRow[] = [];
     // The set-ups further down that no row of the list shows.
-    const unlisted = new Set<PositionKey>();
-    // Down every listed set-up's own guide too, so one further down that sits under it.
-    const descend = (guide: Guide | undefined) => {
-      for (const { next } of guide?.nested ?? []) {
-        const child = byKey.get(next);
-        if (!child) unlisted.add(next);
-        else if (!placed.has(next)) {
-          placed.add(next);
-          nested.push(child);
-          descend(child.guide);
-        }
+    let further = 0;
+    for (const { next } of row.guide?.nested ?? []) {
+      const child = byKey.get(next);
+      if (!child) further++;
+      else if (!placed.has(next)) {
+        placed.add(next);
+        nested.push(child);
       }
-    };
-    descend(row.guide);
-    top.push({ ...row, nested, further: unlisted.size });
+    }
+    top.push({ ...row, nested, further });
   }
   return top;
 }
