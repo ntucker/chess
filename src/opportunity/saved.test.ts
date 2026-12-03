@@ -72,7 +72,7 @@ describe('parseSavedSetups', () => {
       ],
       measured: true,
     };
-    const saved = { stafford: [OFF_GUIDE, measured] };
+    const saved = { stafford: [measured], slav: [OFF_GUIDE] };
     expect(parseSavedSetups(savedSetupsText(saved))).toEqual(saved);
   });
 
@@ -113,17 +113,27 @@ describe('parseSavedSetups', () => {
     );
   });
 
-  it("joins version-1 finds at one set-up: the first's numbers, every mistake", () => {
+  it('joins version-1 finds at one set-up under the first source, without mixing sources', () => {
     const nc4 = { ...VERSION_1, mistake: 'e5c4', replies: ['f6e4'], payoff: [], share: 0.1 };
-    const lichess = { ...nc4, source: { from: 'lichess', band: 1400 } };
-    expect(parseSavedSetups(text(1, VERSION_1, nc4, lichess))).toEqual({
-      stafford: [
-        {
-          ...OFF_GUIDE,
-          lines: [...OFF_GUIDE.lines, { uci: 'e5c4', share: 0.1, cost: 0.3, answer: 'f6e4' }],
-        },
-      ],
-    });
+    const lichess = {
+      ...nc4,
+      mistake: 'e5g4',
+      replies: ['f6g4'],
+      source: { from: 'lichess', band: 1400 },
+    };
+    const [joined, ...rest] = parseSavedSetups(
+      text(1, VERSION_1, nc4, lichess, VERSION_1),
+    ).stafford!;
+    expect(rest).toEqual([]);
+    expect(joined).toMatchObject({ source: MAIA, measured: false });
+    expect(joined.lines).toEqual([
+      ...OFF_GUIDE.lines,
+      { uci: 'e5c4', share: 0.1, cost: 0.3, answer: 'f6e4' },
+      // Lichess's share isn't Maia's: its mistake joins without it.
+      { uci: 'e5g4', cost: 0.3, answer: 'f6g4' },
+    ]);
+    // An estimate's Trapped, its mistakes' shares: Maia's two.
+    expect(joined.trapped).toBeCloseTo(0.15);
   });
 
   it('reads another version, or damaged text, as none', () => {

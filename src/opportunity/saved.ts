@@ -183,9 +183,9 @@ export const savedSetupsText = (saved: SavedSetups) =>
 /**
  * The saved set-ups kept as `text` (`savedSetupsText`). A version-1 save, a
  * single mistake, reads as its set-up, not yet measured, so it is measured
- * again when opened; those at one set-up join (`onePerSetup`). Another version reads as none; a set-up missing a
- * field, or whose moves don't play, is dropped, so a damaged save loses
- * only what it damaged.
+ * again when opened; those at one set-up join (`onePerSetup`). Another
+ * version reads as none; a set-up missing a field, or whose moves don't
+ * play, is dropped, so a damaged save loses only what it damaged.
  */
 export function parseSavedSetups(text: string): SavedSetups {
   const saved = parseStoredObject(text);
@@ -208,19 +208,26 @@ const START = Chess.default();
 
 /**
  * Version-1 `setups` with one per set-up, as `withSaved` keeps them: version
- * 1 kept one save per mistake, so those at one set-up join, the first's
- * numbers and source with every mistake, to be measured again.
+ * 1 kept one save per mistake, so those at one set-up join under the first's
+ * source, to be measured again. A mistake from the same source adds its
+ * share to Trapped, as an estimate's does; one from another source joins
+ * without its share, since sources never mix.
  */
 function onePerSetup(setups: readonly SavedSetup[]): SavedSetup[] {
   const kept = new Map<PositionKey, SavedSetup>();
   for (const setup of setups) {
     const key = savedKey(setup);
     const first = kept.get(key);
-    const more = first
-      ? setup.lines.filter(({ uci }) => !first.lines.some((line) => line.uci === uci))
-      : [];
-    if (!first) kept.set(key, setup);
-    else if (more.length) kept.set(key, { ...first, lines: [...first.lines, ...more] });
+    if (!first) {
+      kept.set(key, setup);
+      continue;
+    }
+    const sameSource = sourceId(first.source) === sourceId(setup.source);
+    const more = setup.lines.filter(({ uci }) => !first.lines.some((line) => line.uci === uci));
+    if (!more.length) continue;
+    const added = sameSource ? more.reduce((total, { share = 0 }) => total + share, 0) : 0;
+    const joined = sameSource ? more : more.map(({ share: _, ...line }) => line);
+    kept.set(key, { ...first, trapped: first.trapped + added, lines: [...first.lines, ...joined] });
   }
   return [...kept.values()];
 }
