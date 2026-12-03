@@ -144,7 +144,7 @@ export interface FinderProps {
  * the learner's saved set-ups (`SavedPart`), then the set-up estimate's
  * (`FinderPart`): run from the board's position, its set-ups join nearest
  * first and sharpen as Stockfish searches, ranked apart, since their numbers
- * are estimates. Each set-up is listed once: by a lesson row the list shows,
+ * are estimates. Each set-up is listed once: by a lesson row that guides it,
  * else as saved, else as found; a saved or found row opens the same guide as
  * a lesson's, and its bookmark forgets or saves it.
  */
@@ -200,9 +200,11 @@ export function OpportunityList({
       key={row.next}
       row={row}
       actions={actions}
-      // A set-up saved that the lesson lists too: the lesson's row lists it, and forgets it.
+      // A set-up saved that the lesson guides too: the lesson's row lists it, and forgets it.
       bookmark={
-        savedKeys.has(row.setup.at) ? forgetAction(() => saved.onUnsave(row.setup.at)) : undefined
+        row.guide && savedKeys.has(row.setup.at)
+          ? forgetAction(() => saved.onUnsave(row.setup.at))
+          : undefined
       }
       indented={indented}
     />
@@ -215,9 +217,16 @@ export function OpportunityList({
       {row.further ? <FurtherRow row={row} further={row.further} actions={actions} /> : null}
     </Fragment>
   ));
-  // The set-ups the lesson's rows show, top and indented: those set-ups list there alone.
+  // The set-ups the lesson's rows guide, top and indented: those set-ups list there alone. A
+  // mistake row at a saved set-up opens no guide, so the save lists as saved.
   const listed = useMemo(
-    () => new Set(rows.flatMap((row) => [row, ...(row.nested ?? [])]).map(({ setup }) => setup.at)),
+    () =>
+      new Set(
+        rows
+          .flatMap((row) => [row, ...(row.nested ?? [])])
+          .filter(({ guide }) => guide)
+          .map(({ setup }) => setup.at),
+      ),
     [rows],
   );
   const savedRows = useSavedRows(saved.setups, listed);
@@ -265,8 +274,8 @@ interface SetupRow {
 }
 
 /**
- * `setups`, the saved set-ups, as rows: those `listed` (a lesson row the list
- * shows) left out, one group per source (`bySource`), so no score ranks
+ * `setups`, the saved set-ups, as rows: those `listed` (a lesson row guides
+ * them) left out, one group per source (`bySource`), so no score ranks
  * beside another source's. Each row replays its line: once per change of the
  * saved set-ups, not per render.
  */
@@ -284,8 +293,8 @@ function useSavedRows(setups: readonly SavedSetup[], listed: ReadonlySet<Positio
 }
 
 /**
- * The finder's set-ups as rows, but for those `listed` (a lesson row the list
- * shows) or `saved`, which list there. Once per run's answer, not per render.
+ * The finder's set-ups as rows, but for those `listed` (a lesson row guides
+ * them) or `saved`, which list there. Once per run's answer, not per render.
  */
 function useFinderRows(
   found: readonly SavedSetup[],

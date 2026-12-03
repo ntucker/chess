@@ -521,7 +521,7 @@ describe('OpportunityList', () => {
     expect(said).not.toContain('No opportunity found');
   });
 
-  it('lets the lesson list a saved set-up it lists too, and forget it from its row', () => {
+  it('lists a save at a lesson row that opens no guide as saved, since that row plays its line', () => {
     const [first] = ranked;
     const [cue] = first.cues;
     const again: SavedSetup = {
@@ -535,8 +535,8 @@ describe('OpportunityList', () => {
       act(() => bookmarksIn(host, UNSAVE_TIP)[0].click());
       return { text: host.textContent ?? '', labels: labelsIn(host) };
     });
-    expect(shown.labels).toHaveLength(listed);
-    expect(shown.text).not.toContain('Saved');
+    expect(shown.labels).toHaveLength(listed + 1);
+    expect(shown.text).toContain('Saved');
     expect(onUnsave).toHaveBeenCalledWith(first.key);
   });
 });
@@ -676,6 +676,23 @@ describe('a set-up with stored lines (plan, piece 6)', () => {
       act(() => fold.click());
       expect(fold.getAttribute('aria-expanded')).toBe('false');
     });
+  });
+
+  it('lets the row that guides a saved set-up list it, and forget it', () => {
+    const { reply } = guide.cause!;
+    const again: SavedSetup = {
+      ...SAVED,
+      line: uciLine(...BC5),
+      lines: [{ uci: reply.move.uci, cost: 0.3, answer: reply.answer!.uci }],
+    };
+    const onUnsave = jest.fn();
+    const saved = { ...NONE_SAVED, setups: [again], onUnsave };
+    const shown = render({ lesson: GUIDED, saved }, (host) => {
+      act(() => bookmarksIn(host, UNSAVE_TIP)[0].click());
+      return host.textContent ?? '';
+    });
+    expect(shown).not.toContain('Saved');
+    expect(onUnsave).toHaveBeenCalledWith(key);
   });
 
   it('sets the listed set-ups further down its guide under its row, and counts the rest, which open its guide', () => {
