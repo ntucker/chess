@@ -177,7 +177,7 @@ describe('keeperOfRows', () => {
     // A row whose pane runs past the panel's foot.
     keeper.show(inner.row(150));
     expect(outer.view.scrollTop).toBe(80);
-    // The learner scrolls the panel: the pane, shrinking, holds still rather than show the row.
+    // The learner scrolls the panel: the pane, shrinking at its top, holds still rather than show the row.
     outer.view.scrollTop = 0;
     around.scrolled(0);
     inner.view.scrollTop = 10;
@@ -202,6 +202,25 @@ describe('keeperOfRows', () => {
     outer.view.settle();
     // The pane brings the row to its fade's edge (150); the panel shows the pane's foot (80).
     expect([inner.view.scrollTop, outer.view.scrollTop]).toEqual([150, 80]);
+  });
+
+  it('tells its top edge moving from the views around it scrolling', () => {
+    const outer = pane(0, 500);
+    const inner = pane(400, 200);
+    const around = keeperOfRows(0);
+    around.attach(outer.view);
+    const keeper = keeperOfRows(FADE, around);
+    keeper.attach(inner.view);
+    keeper.resized(200);
+    inner.view.scrollTop = 100;
+    keeper.scrolled(100);
+    // The panel scrolled 120 takes the pane up; then its foot moves.
+    outer.view.scrollTop = 120;
+    around.scrolled(120);
+    inner.view.edge = 280;
+    inner.view.height = 140;
+    keeper.resized(140);
+    expect(inner.view.scrollTop).toBe(100);
   });
 
   it('keeps a row only in the scroll views around it, not one beside it', () => {

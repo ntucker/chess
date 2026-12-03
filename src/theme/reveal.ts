@@ -59,6 +59,8 @@ export interface Keeper {
   readonly scrolled: (y: number) => void;
   /** Its scroll view's layout, `height` tall. */
   readonly resized: (height: number) => void;
+  /** How far it and the scroll views around it are scrolled, as boxes inside them show it. */
+  readonly scrolledBy: () => number;
 }
 
 /**
@@ -76,8 +78,9 @@ export function keeperOfRows(fade: number, around?: Keeper): Keeper {
   let view: Scroller | null = null;
   /** Where it is scrolled to: an event's, or the last scroll asked for, which may not show yet. */
   let top = 0;
-  /** Its height as last laid out, and where its top edge was on screen then. */
+  /** Its height as last laid out. */
   let height: number | undefined;
+  /** Where its top edge was then, on screen as if the views around it weren't scrolled. */
   let edge: number | undefined;
   const scrollTo = (y: number) => {
     // First, so a scroll event fired at once, inside `scrollTo`, reads as this scroll.
@@ -132,6 +135,7 @@ export function keeperOfRows(fade: number, around?: Keeper): Keeper {
       if (!instance) letGo();
       view = instance;
       top = instance?.scrollTop ?? 0;
+      edge = undefined;
     },
     scrolled: (y) => {
       // Scrolled by the learner, not to where it was asked: the row goes where they take it.
@@ -139,8 +143,9 @@ export function keeperOfRows(fade: number, around?: Keeper): Keeper {
       top = y;
     },
     resized: (now) => {
-      // Where its top edge is on screen, as laid out now.
-      const edgeNow = view?.getBoundingClientRect().top;
+      const edgeNow = view
+        ? view.getBoundingClientRect().top + (around?.scrolledBy() ?? 0)
+        : undefined;
       const topMoved = edge === undefined || edgeNow === undefined ? 0 : edgeNow - edge;
       edge = edgeNow;
       if (now === height) return;
@@ -148,5 +153,6 @@ export function keeperOfRows(fade: number, around?: Keeper): Keeper {
       if (topMoved !== 0 && top > 0) scrollTo(Math.max(0, top + topMoved));
       reshow();
     },
+    scrolledBy: () => (view?.scrollTop ?? 0) + (around?.scrolledBy() ?? 0),
   };
 }
