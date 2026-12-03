@@ -21,7 +21,7 @@ export type OpeningsParams = OriginParams & {
   readonly side?: string;
   /**
    * The opportunity the learner opened from the list (its row's `next`
-   * position key), with `moves` its line: Back returns to the game before it.
+   * position key), with `moves` the game it shows: Back returns to the game before it.
    */
   readonly opportunity?: string;
 };
@@ -90,7 +90,9 @@ export function useOpeningsAddress() {
  * (`opportunityHref`): back to the entry underneath, the game as the learner
  * left it (`useOpeningsGame`), as the browser's Back and Android's go. Undefined
  * with no entry under it, such as after a reload. Call it from the openings
- * layout or a screen it renders, as `useOpeningsAddress`.
+ * layout or a component the layout draws itself (`LessonPage`), as
+ * `useOpeningsAddress`: not from a route under its `Slot`, whose own key
+ * holds no navigator.
  */
 export function useBackFromOpportunity(): BackStep | undefined {
   const { key } = useRoute();
@@ -103,4 +105,15 @@ export function useBackFromOpportunity(): BackStep | undefined {
   });
   // The router's Back, which pops this navigator's entry, not the layout from the root stack (`useBack`).
   return opened ? { label: 'Back to the game before', onPress: () => router.back() } : undefined;
+}
+
+/**
+ * Closes the opportunity the address opened (`opportunityHref`): back to the
+ * entry underneath (`useBackFromOpportunity`), or with none, as after a
+ * reload, the list in its place. Call it where `useBackFromOpportunity` may be.
+ */
+export function useCloseOpportunity(): () => void {
+  const router = useRouter();
+  const back = useBackFromOpportunity();
+  return back?.onPress ?? (() => router.setParams({ opportunity: undefined }));
 }

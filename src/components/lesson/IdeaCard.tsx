@@ -158,7 +158,7 @@ export function IdeaAside({ title, detail }: { readonly title: string; readonly 
 
 /**
  * The guide's note on a mistake whose punishment landed, with its
- * play-through, for a card of its own (a trap's, or a cue's acts): its
+ * play-through, for a card of its own (a trap's, or a cue's): its
  * ideas are about the position before the mistake, so pointing draws
  * nothing, and it keeps its rule on a phone too.
  */

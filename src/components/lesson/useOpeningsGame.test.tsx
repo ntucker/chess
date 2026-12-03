@@ -8,9 +8,10 @@ import { uciLine } from '@/lesson/lesson.fixture';
 import { lessonOf, variationLine } from '@/lesson/openings';
 import { FIXTURE_INDEX } from '@/lesson/openings.fixture';
 import { LessonIndexContext, type LessonId } from '@/resources/lesson';
+import { opportunityHref } from '@/review/address';
 import { SettingsProvider, useSettings } from '@/settings/SettingsProvider';
 
-import { type Address, useOpeningsGame } from './useOpeningsGame';
+import { type Address, START_PARAMS, useOpeningsGame } from './useOpeningsGame';
 
 const mockRouter = {
   push: jest.fn(),
@@ -187,6 +188,32 @@ describe('useOpeningsGame', () => {
     await show('caro-kann');
     expect(moves()).toEqual(uciLine('e4', 'c6', 'd4', 'd5', 'e5', 'Bf5'));
     expect(latest().dropping).toBe(false);
+  });
+
+  it("names an opportunity's game in its address, one write on its way at a time", async () => {
+    const line = uciLine('e4', 'c6', 'd4');
+    const at = (ply?: number) => opportunityHref('caro-kann', line, 'cue', ply).params;
+    // Each write names the game and clears every start param it doesn't name.
+    const written = (ply: number) => ({
+      ...Object.fromEntries(START_PARAMS.map((param) => [param, undefined])),
+      ...at(ply),
+    });
+    const key = `${entry}.0`;
+    await render('caro-kann', undefined, key, at());
+    await act(() => latest().store[1]({ type: 'goto', ply: 2 }));
+    await act(() => latest().store[1]({ type: 'goto', ply: 1 }));
+    expect(mockRouter.setParams.mock.calls).toStrictEqual([[written(2)]]);
+    // Once it arrives, the next names the game as it is then.
+    await render('caro-kann', undefined, key, at(2));
+    expect(mockRouter.setParams.mock.calls).toStrictEqual([[written(2)], [written(1)]]);
+    // At the last move it names no ply, so it clears it.
+    await render('caro-kann', undefined, key, at(1));
+    await act(() => latest().store[1]({ type: 'goto', ply: 3 }));
+    expect(mockRouter.setParams.mock.calls).toStrictEqual([
+      [written(2)],
+      [written(1)],
+      [written(3)],
+    ]);
   });
 
   it('opens a variation picked from another lesson, or of the same name in another lesson', async () => {

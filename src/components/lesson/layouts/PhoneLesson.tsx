@@ -10,7 +10,7 @@ import type { Lesson } from '@/lesson/lesson';
 import { FadingScroll } from '@/theme/Narrow';
 
 import { CandidateList, COMPACT_INSET } from '../CandidateList';
-import { ActsCard, OpportunityCard } from '../CueActs';
+import { CueCard, OpportunityCard } from '../CueCards';
 import { IdeaAside, IdeaCard } from '../IdeaCard';
 import { OpportunityPanel } from '../OpportunityPanel';
 import { PointingArea } from '../PointingArea';
@@ -79,7 +79,7 @@ export function PhoneLesson({
            * It stays over the scoresheet too: the trap is in the position on the board.
            */}
           {model.trap ? <TrapCard {...model.trap} /> : null}
-          {model.acts ? <ActsCard acts={model.acts} /> : null}
+          {model.cue ? <CueCard {...model.cue} /> : null}
           {model.opportunity ? <OpportunityCard {...model.opportunity} /> : null}
         </>
       }

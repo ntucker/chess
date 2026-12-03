@@ -36,6 +36,8 @@ jest.mock('expo-router', () => ({
   useRouter: () => ({ push: mockPush }),
 }));
 jest.mock('@/engine/demand', () => mockStandIns().demand);
+const mockClose = jest.fn();
+jest.mock('./useOpeningsAddress', () => ({ useCloseOpportunity: () => mockClose }));
 // The set-up estimate finds nothing; what it is asked is recorded.
 const mockUseFinder = jest.fn((_ask: unknown) => ({ line: [], setups: [], running: false }));
 jest.mock('@/opportunity/useFinder', () => ({
@@ -55,7 +57,6 @@ const CARO_KANN = FIXTURE_LESSONS['caro-kann'] as Lesson;
 /** The Stafford as shipped, its set-ups storing their lines. */
 const GUIDED = readShippedLesson('stafford');
 const onPlayAs = jest.fn();
-const mockClose = jest.fn();
 let root: Root | undefined;
 /** What the hook answered on each render; the latest last. */
 const renders: LessonScreenModel[] = [];
@@ -88,7 +89,6 @@ function Screen({
       loading: pendingMove !== undefined,
       played,
       opportunity,
-      closeOpportunity: mockClose,
     }),
   );
   return null;
@@ -250,6 +250,28 @@ describe('useLessonScreen', () => {
     expect(shown().board.game.ply).toBe(BC5.length);
     opened().onBack();
     expect(mockClose).toHaveBeenCalled();
+  });
+
+  it("opens a cue's guide from its card, which the opened guide's tree replaces", async () => {
+    const setup = keyAfter(...BC5);
+    const cue = uciLine(...BC5, 'Bg5');
+    const showCue = (opportunity?: string) =>
+      act(async () => {
+        root ??= createRoot();
+        root.render(
+          <LessonIndexContext value={FIXTURE_INDEX}>
+            <Screen picked={GUIDED} start={cue} opportunity={opportunity} />
+          </LessonIndexContext>,
+        );
+      });
+    await showCue();
+    const card = shown().cue!;
+    expect(card.guide!.guide.key).toBe(setup);
+    card.guide!.onOpen();
+    expect(mockPush).toHaveBeenLastCalledWith(opportunityHref('caro-kann', cue, setup, cue.length));
+    await showCue(setup);
+    expect(shown().opportunities!.opened).toBeDefined();
+    expect(shown().cue?.guide).toBeUndefined();
   });
 
   it('opens no guide where the set-up stores no lines', async () => {
