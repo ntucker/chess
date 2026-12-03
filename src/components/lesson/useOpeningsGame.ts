@@ -72,12 +72,12 @@ const sideOf = (index: LessonIndex<LessonId>, at: Address) =>
 /**
  * An address the page sent to follow the game: the lesson it picked, added
  * to the history from `/`; in place of another address, that lesson or `/`;
- * the address's variation dropped; or an opportunity's address naming the
- * game it shows.
+ * or in the same entry, the start params it names and no others (none drops
+ * the variation or moves; an opportunity's names the game it shows).
  */
 type Send =
   | { readonly how: 'push'; readonly address: LessonId; readonly variation?: undefined }
-  | (Address & { readonly how: 'replace' | 'drop' | 'follow' });
+  | (Address & { readonly how: 'replace' | 'set' });
 
 /** The address the page last caught up with, and its sends on their way, in order. */
 interface Synced {
@@ -199,8 +199,12 @@ export function useOpeningsGame(at: Address, entry: string | undefined) {
     setSynced({ entry, at, sent });
   } else {
     // Once the sends on their way arrive, the address is the last one's.
-    const next = nextSend(index, synced.sent.at(-1) ?? synced.at, side, picked, game, played);
-    if (next) setSynced({ ...synced, sent: [...synced.sent, next] });
+    const bound = synced.sent.at(-1);
+    const next = nextSend(index, bound ?? synced.at, side, picked, game, played);
+    // One set on its way at a time: once it arrives, the next names the game as it is then.
+    if (next && !(next.how === 'set' && bound?.how === 'set')) {
+      setSynced({ ...synced, sent: [...synced.sent, next] });
+    }
   }
   // Saves the side whenever an address or a resumed game sets it, not on
   // each address: a lesson of the same side leaves the setting as it is.
@@ -210,16 +214,13 @@ export function useOpeningsGame(at: Address, entry: string | undefined) {
   // The address is outside React, so the page's sends go out in an effect.
   const sending = synced.sent.at(-1);
   useEffect(() => {
-    if (sending?.how === 'drop') router.setParams(DROPPED);
-    else if (sending?.how === 'push') router.push(lessonHref(sending.address), AT_ONCE);
+    if (sending?.how === 'push') router.push(lessonHref(sending.address), AT_ONCE);
     else if (sending) {
-      const { how, address, ...named } = sending;
-      // Only the params it names: the router would write an undefined one out.
-      const params = Object.fromEntries(Object.entries(named).filter(([, value]) => value));
+      const { how, address, ...params } = sending;
       const pathname = address === undefined ? '/' : lessonHref(address);
-      if (how === 'follow') router.setParams({ ...DROPPED, ...params });
+      if (how === 'set') router.setParams({ ...DROPPED, ...params });
       else
-        router.replace(named.opportunity === undefined ? pathname : { pathname, params }, AT_ONCE);
+        router.replace(params.opportunity === undefined ? pathname : { pathname, params }, AT_ONCE);
     }
   }, [sending, router]);
   // Only a change of lesson waits: within one, the page shows each move in
@@ -297,12 +298,16 @@ function nextSend(
   { moves, ply }: GameState,
   played: PlayedGame | undefined,
 ): Send | undefined {
-  const opens = opensAt(index, bound);
   // An opportunity's address in a lesson: the game it shows.
   const shows =
     picked === undefined || bound.opportunity === undefined
       ? undefined
       : opportunityHref(picked, moves, bound.opportunity, ply, origin(played, moves)).params;
+  if (shows && picked === bound.address) {
+    const set = { address: picked, ...shows };
+    return sameAddress(bound, set) ? undefined : { ...set, how: 'set' };
+  }
+  const opens = opensAt(index, bound);
   if (picked !== bound.address) {
     // Back from a pick returns to the start, unless the start's own moves
     // pick it: there Back would only pick it again, so the lesson takes its place.
@@ -311,12 +316,8 @@ function nextSend(
       ? { address: picked, how: 'push' }
       : { address: picked, how: 'replace', opportunity: bound.opportunity, ...shows };
   }
-  if (shows) {
-    const follow = { address: picked, ...shows };
-    return sameAddress(bound, follow) ? undefined : { ...follow, how: 'follow' };
-  }
   return opens !== undefined && !sameLine(moves, opens)
-    ? { address: picked, how: 'drop' }
+    ? { address: picked, how: 'set' }
     : undefined;
 }
 
