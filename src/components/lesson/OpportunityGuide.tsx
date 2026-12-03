@@ -11,9 +11,10 @@ import { Notation } from '@/components/Notation';
 import { Tip } from '@/components/Tip';
 import { useCloseKeys } from '@/components/useCloseKeys';
 import { type Color, colorName, shownMove } from '@/game/replay';
-import type { PositionKey, Uci } from '@/lesson/lesson';
+import type { Uci } from '@/lesson/lesson';
 import {
   type GuideMove,
+  type GuidePlace,
   type GuideReply,
   guideName,
   type OpportunityGuide as Guide,
@@ -27,6 +28,7 @@ import { type Density, FadingScroll, useKeepInView } from '@/theme/Narrow';
 import { fonts, lineHeightOf } from '@/theme/theme';
 
 import {
+  BEST_DEFENCE,
   CARD_ROWS_HEIGHT,
   MATE_MARK,
   Meters,
@@ -42,8 +44,8 @@ interface Props {
   readonly opponent: Color;
   /** The opportunity's meters, as its row in the list reads them. */
   readonly meters: MeterValues;
-  /** The position the board shows: the row that reaches it is marked. */
-  readonly here: PositionKey;
+  /** Where the board is in it (`guidePlace`): the rows being played are marked, those it played through open. */
+  readonly place: GuidePlace;
   /** The learner picks a row: the game goes to that branch, `path` the moves from the set-up. */
   readonly onJump: (path: readonly Uci[]) => void;
   /** The guide row the board previews, if any. */
@@ -67,22 +69,23 @@ interface Props {
 /**
  * An opened opportunity, in the list's place (docs/plans/opportunity-guide.md):
  * a back button, its name (the entering move, until set-ups have names) and
- * meters, then its tree, open: "Get there", the route to the set-up, then
- * each of the opponent's replies walked to its end, every opponent move with
- * its share in the band and none of the learner's. A mistake is red with a
- * "?", its cost beside it (or # where it is mated), the learner's answer
- * green; a shield marks the best defence. Each branch folds (›). Pressing a
- * row takes the game to it, as the scoresheet does, and keeps the row in
- * view; hovering, holding or focusing one previews its last three moves on
- * the board (`guideRowPreview`). A set-up measured on the device fills in as
- * Stockfish searches, a spinner beside its meters meanwhile, or a retry where
- * an answer failed.
+ * meters, then its tree: "Get there", the route to the set-up, then each of
+ * the opponent's replies walked to its end, every opponent move with its
+ * share in the band and none of the learner's. A mistake is red with a "?",
+ * its cost beside it (or # where it is mated), the learner's answer green; a
+ * shield marks the best defence. Each branch folds (›), and opens as the
+ * board plays through it, as the book's lines do, so playing move by move
+ * reveals it a step at a time. Pressing a row takes the game to it, as the
+ * scoresheet does; the row being played keeps in view. Hovering, holding or
+ * focusing one previews its last three moves on the board (`guideRowPreview`).
+ * A set-up measured on the device fills in as Stockfish searches, a spinner
+ * beside its meters meanwhile, or a retry where an answer failed.
  */
 export function OpportunityGuide({
   guide,
   opponent,
   meters,
-  here,
+  place,
   onJump,
   previewed,
   onPreview,
@@ -98,7 +101,7 @@ export function OpportunityGuide({
     previews: (reply) =>
       previewed !== undefined && sameOpportunity(previewed, guideRowPreview(guide, reply)),
   };
-  const folding = guideFolding(here, onJump, previewing, density);
+  const folding = guideFolding(place, onJump, previewing, density);
   // Escape, and Android's Back, close it as they would a dialog.
   useCloseKeys(onBack);
   // Its preview goes with it. Each row ends its own; a measure filling in can change a pointed
@@ -111,7 +114,7 @@ export function OpportunityGuide({
   const rows = (
     <>
       <Section label="Get there" />
-      <RouteRow guide={guide} here={here} onJump={onJump} previewing={previewing} />
+      <RouteRow guide={guide} here={place.route} onJump={onJump} previewing={previewing} />
       <Section label={`${colorName(opponent)}'s replies`} />
       {/* Under the section's heading, as the opening list's variations are under its
       opening: depth 1, so the lines under each reply hang from its chevron. */}
@@ -197,9 +200,9 @@ export function GuideTitle({
   );
 }
 
-/** How the guide's tree folds (`FoldBranch`): every branch open at first. */
+/** How the guide's tree folds (`FoldBranch`): each branch the board has played through open. */
 function guideFolding(
-  here: PositionKey,
+  place: GuidePlace,
   onJump: (path: readonly Uci[]) => void,
   previewing: Previewing,
   density: Density,
@@ -207,13 +210,13 @@ function guideFolding(
   return {
     children: (reply) => reply.replies,
     key: (reply) => reply.id,
-    startsOpen: () => true,
+    startsOpen: (reply) => place.reached.has(reply.id),
     toggleLabel: (reply) => `Lines after ${reply.move.san}`,
     lineHeight: () => 2 * ROW_PAD + lineHeightOf('bodySm'),
     row: (reply) => (
       <ReplyRow
         reply={reply}
-        here={here}
+        here={place.playing.has(reply.id)}
         onJump={onJump}
         previewing={previewing}
         compact={density === 'compact'}
@@ -233,13 +236,13 @@ function Section({ label }: { readonly label: string }) {
 
 /** "Get there": the opponent's move before the entering move, with its share, then the entering move. */
 function RouteRow({
-  guide: { before, entering, key },
+  guide: { before, entering },
   here,
   onJump,
   previewing,
 }: {
   readonly guide: Guide;
-  readonly here: PositionKey;
+  readonly here: boolean;
   readonly onJump: (path: readonly Uci[]) => void;
   readonly previewing: Previewing;
 }) {
@@ -251,7 +254,7 @@ function RouteRow({
         theirs={before}
         ours={entering}
         share={before?.share}
-        here={here === key}
+        here={here}
         label={['Get there', before && movePhrase(before), movePhrase(entering)]}
         onPress={() => onJump([])}
         previewing={previewing}
@@ -269,7 +272,7 @@ function ReplyRow({
   compact,
 }: {
   readonly reply: GuideReply;
-  readonly here: PositionKey;
+  readonly here: boolean;
   readonly onJump: (path: readonly Uci[]) => void;
   readonly previewing: Previewing;
   readonly compact: boolean;
@@ -280,7 +283,7 @@ function ReplyRow({
     <GuideRow
       mark={
         best
-          ? { icon: 'shield-half-outline', tip: 'The best defence', tone: 'accent' }
+          ? { ...BEST_DEFENCE, tone: 'accent' }
           : mistake
             ? { icon: 'close', tip: 'A mistake', tone: 'danger' }
             : undefined
@@ -292,7 +295,7 @@ function ReplyRow({
       best={best}
       cost={end === 'mate' ? undefined : cost}
       mates={end === 'mate'}
-      here={here === reply.next}
+      here={here}
       compact={compact}
       label={[
         movePhrase(move),
@@ -356,8 +359,13 @@ function GuideRow({
 }) {
   const { color } = useTheme().theme.semantic;
   const { accent, danger, neutral } = color.tones;
-  // A pressed row stays in view as the page shrinks around it, when the board's jump brings a card.
+  // A pressed row stays in view as the page shrinks around it, when the board's jump brings a card;
+  // the row being played, as the board moves on into it.
   const [row, keepInView] = useKeepInView();
+  const keepHere = useEffectEvent(keepInView);
+  useEffect(() => {
+    if (here) keepHere();
+  }, [here]);
   const markColor = {
     secondary: color.textSecondary,
     accent: accent.text,

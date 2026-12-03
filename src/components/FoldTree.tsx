@@ -5,14 +5,17 @@ import { StyleSheet, View } from 'react-native';
 
 /**
  * How a tree folds and draws its rows (`FoldBranch`): the opening list's
- * variations, folded but for the line the board is in, and an opened
- * opportunity's lines, open.
+ * variations and an opened opportunity's lines, each folded but for the line
+ * the board is in.
  */
 export interface Folding<N> {
   readonly children: (node: N) => readonly N[];
   /** Tells a node from its siblings, as a React key. */
   readonly key: (node: N) => string;
-  /** Whether the branch under `node` shows at first; the learner's own toggle wins from then on. */
+  /**
+   * Whether the branch under `node` shows, until the learner toggles it: read
+   * at each render, so a tree can follow the board, opening the line it is in.
+   */
   readonly startsOpen: (node: N) => boolean;
   /** What the chevron before `node` does, for screen readers: "Variations of …". */
   readonly toggleLabel: (node: N) => string;

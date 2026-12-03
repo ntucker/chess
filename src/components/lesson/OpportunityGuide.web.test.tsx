@@ -5,11 +5,14 @@ import { SilkProvider } from '@reactive/silk-native';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 
-import { keyAfter, readShippedLesson } from '@/lesson/lesson.fixture';
-import { guideRowPreview, opportunityGuide } from '@/lesson/opportunityGuide';
+import { keyAfter, readShippedLesson, uciLine } from '@/lesson/lesson.fixture';
+import { guidePlace, guideRowPreview, opportunityGuide } from '@/lesson/opportunityGuide';
+import { lineKeys } from '@/lesson/select';
 import { BC5 } from '@/lesson/opportunityGuide.fixture';
 import { SettingsProvider } from '@/settings/SettingsProvider';
 import { themes } from '@/theme/theme';
+
+import { hidden } from '@/components/hidden.fixture';
 
 import { OpportunityGuide } from './OpportunityGuide';
 import { pointer, press } from './pointing.fixture';
@@ -35,6 +38,9 @@ const BG5_REPLY = GUIDE.replies.find(({ move }) => move.san === 'Bg5')!;
 const BG5 = guideRowPreview(GUIDE, BG5_REPLY);
 /** "Get there"'s row. */
 const GET_THERE = guideRowPreview(GUIDE);
+/** Where the board is in the guide after `sans` from the start. */
+const placeAfter = (...sans: string[]) => guidePlace(GUIDE, lineKeys(uciLine(...sans)));
+const AT_SETUP = placeAfter(...BC5);
 
 /**
  * Renders the guide with `props` in the page, where React Native Web listens
@@ -52,7 +58,7 @@ function render(props: Partial<Props>, inside: (host: HTMLElement) => void = () 
             guide={GUIDE}
             opponent="white"
             meters={{}}
-            here={KEY}
+            place={AT_SETUP}
             onJump={() => {}}
             onPreview={() => {}}
             onPreviewEnd={() => {}}
@@ -166,12 +172,41 @@ describe('OpportunityGuide (plan, piece 7)', () => {
     expect(onPreviewEnd).not.toHaveBeenCalled();
   });
 
-  it('folds a branch with its chevron', () => {
+  it('unfolds a branch with its chevron', () => {
     render({}, (host) => {
       const fold = host.querySelector<HTMLElement>('[aria-label="Lines after Bg5"]')!;
-      expect(fold.getAttribute('aria-expanded')).toBe('true');
-      act(() => fold.click());
       expect(fold.getAttribute('aria-expanded')).toBe('false');
+      act(() => fold.click());
+      expect(fold.getAttribute('aria-expanded')).toBe('true');
     });
+  });
+});
+
+describe('OpportunityGuide, played move by move', () => {
+  /** 6.Bg5 Nxe4 7.Bxd8, a row under 6.Bg5's. */
+  const BXD8 = '7.Bxd8';
+
+  it("folds every branch until the board plays through it, as the book's lines do", () => {
+    render({}, (host) => {
+      expect(hidden(rowIn(host, '6.Bg5'))).toBe(false);
+      expect(hidden(rowIn(host, BXD8))).toBe(true);
+    });
+    render({ place: placeAfter(...BC5, 'Bg5', 'Nxe4') }, (host) => {
+      expect(hidden(rowIn(host, BXD8))).toBe(false);
+    });
+  });
+
+  it('marks the row being played from the opponent\'s move on, and "Get there" from the entering move\'s', () => {
+    const marked = (host: HTMLElement) =>
+      [...host.querySelectorAll('[role="button"]')]
+        .filter((row) => row.getAttribute('aria-label')?.endsWith('where the board is'))
+        .map((row) => row.getAttribute('aria-label')!.split(',')[0]);
+    render({ place: placeAfter(...BC5, 'Bg5') }, (host) => expect(marked(host)).toEqual(['6.Bg5']));
+    render({ place: placeAfter(...BC5, 'Bg5', 'Nxe4') }, (host) =>
+      expect(marked(host)).toEqual(['6.Bg5']),
+    );
+    render({ place: placeAfter(...BC5.slice(0, -1)) }, (host) =>
+      expect(marked(host)).toEqual(['Get there']),
+    );
   });
 });

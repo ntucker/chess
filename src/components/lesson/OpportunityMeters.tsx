@@ -11,6 +11,9 @@ export const CARD_ROWS_HEIGHT = 320;
 /** After a move whose punishment mates (the gain column's tip says so). */
 export const MATE_MARK = '#';
 
+/** Beside the opponent's best defence, in a guide's row or a candidate's. */
+export const BEST_DEFENCE = { icon: 'shield-half-outline', tip: 'The best defence' } as const;
+
 /** An opportunity's three meters, left to right: each column's icon, and what it shows in its tooltip. */
 export const COLUMNS = [
   {
