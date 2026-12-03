@@ -42,7 +42,7 @@ export type AnalysisEngine = EvaluationEngine | 'patricia';
 export type AnalysisSearch = AnalysisEngine | RankedSearch;
 
 /** An engine's search that ranks `ranks` moves of its own. */
-export interface RankedSearch {
+interface RankedSearch {
   readonly engine: AnalysisEngine;
   readonly ranks: number;
 }
@@ -289,8 +289,8 @@ export class AnalysisManager implements Manager {
     }
   }
 
-  protected show(key: string, search: Omit<Shown, 'count' | 'release'>) {
-    const shown = this.shown.get(key) ?? { ...search, count: 0 };
+  protected show(key: string, position: Omit<Shown, 'count' | 'release'>) {
+    const shown = this.shown.get(key) ?? { ...position, count: 0 };
     this.shown.set(key, shown);
     if (++shown.count === 1 && !this.paused) this.run(shown);
   }

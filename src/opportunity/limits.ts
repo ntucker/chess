@@ -117,11 +117,11 @@ export const LIVE_SETUP_SKETCHES = 100;
  * The live set-up estimate's other limits: routes of at most 6 plies, and
  * wider candidates than the importer's, since in the opening Stockfish's top
  * moves are often within a point or two and its third is near arbitrary:
- * its top 5, and Patricia's top 5 at the board. With Patricia's added at
- * every one of our turns, the live list found London 5...Nc6 6.Qb3 (payoff
- * 12.1 points, about three times the best before; Stockfish ranks it 4th)
- * and Italian 3...Bc5 4.d4 (16.6; not in Stockfish's top 5), each a first
- * move from the board. To be set again, with the budget, after timing it on
+ * its top 5, and Patricia's top 5 at the board. A trial with Patricia's at
+ * every one of our turns found London 5...Nc6 6.Qb3 (payoff 12.1 points,
+ * about three times the best before; Stockfish ranks it 4th) and Italian
+ * 3...Bc5 4.d4 (16.6; not in Stockfish's top 5), both first moves from the
+ * board, so Patricia runs only there. To be set again, with the budget, after timing it on
  * a phone (piece M).
  */
 export const LIVE_SETUP_LIMITS: Partial<Limits> = { maxPlies: 6, ourMoves: 5, patriciaMoves: 5 };

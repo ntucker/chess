@@ -365,7 +365,8 @@ function setupsFrom(
    * admits a final analysis too): the host's deepest (`Answers.analysis`).
    * Once a 'full' request is answered (a set-up, a mistake confirmed at any
    * depth), its search replaces the sketch, and the walk's moves and ends
-   * read it.
+   * read it; not at the punishing side's positions where it ranks more
+   * moves (`ourMoves`) than the host's search, a record of its own.
    */
   const sketch = (node: Node) => {
     if (!sketched.has(node.key)) {
@@ -439,22 +440,25 @@ function setupsFrom(
   };
 
   /**
-   * The candidates at `node`, once it is sketched: Stockfish's
-   * (`candidates`), then Patricia's moves it doesn't list (`patriciaMoves`),
-   * each kept where a sketch after it shows it worth trying (`worthTrying`).
+   * Of `moves`, those Stockfish's `analysis` of `node` doesn't list, each a
+   * candidate where a sketch after it shows it worth trying (`worthTrying`).
    */
-  const sketchedCandidates = (node: Node): Candidate[] => {
-    const patricia = patriciaMoves(node);
-    const analysis = sketch(node);
-    if (!analysis) return [];
-    const unlisted = patricia.filter((uci) => !analysis.lines.some((listed) => listed.uci === uci));
-    return [
-      ...candidates(node, analysis),
-      ...unlisted.flatMap((uci) => {
+  const unlistedCandidates = (node: Node, analysis: Analysis, moves: readonly Uci[]) =>
+    moves
+      .filter((uci) => !analysis.lines.some((listed) => listed.uci === uci))
+      .flatMap((uci) => {
         const after = sketch(legalChild(node, uci, 0));
         return asCandidate(node, uci, after && moveLoss(analysis, after, uci, side));
-      }),
-    ];
+      });
+
+  /** The candidates at `node`, once it is sketched: Stockfish's, then Patricia's it doesn't list. */
+  const sketchedCandidates = (node: Node): Candidate[] => {
+    // Asked first, so Patricia searches beside Stockfish.
+    const patricia = patriciaMoves(node);
+    const analysis = sketch(node);
+    return analysis
+      ? [...candidates(node, analysis), ...unlistedCandidates(node, analysis, patricia)]
+      : [];
   };
 
   /** Past the entering move: the moves the walk tries (`triedMoves`), each with what it gives away. */

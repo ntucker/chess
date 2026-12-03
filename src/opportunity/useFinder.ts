@@ -192,8 +192,8 @@ function useStoreWalk<R extends { readonly requests: readonly Request[] }>(
     if (!ask) return undefined;
     const { line, side, source, lesson } = ask;
     const replies = replyStore(ctrl, source);
-    const analysis = (search: AnalysisSearch, { line }: Spot) =>
-      ctrl.get(PositionAnalysis, analysisKey(search, line), state);
+    const analysis = (search: AnalysisSearch, spot: Spot) =>
+      ctrl.get(PositionAnalysis, analysisKey(search, spot.line), state);
     const answers: Answers = {
       replies: (spot) => replies.at(spot, state),
       analysis: (spot, ranks) => analysis(searchOf('sketch', ranks), spot),
