@@ -625,7 +625,7 @@ function lengthProblem(text: string, most: number): string | undefined {
 }
 
 /** A name that says who is better: "Winning endgame", "Better pawns". */
-const NAME_VERDICT = /\b(?:equal(?:ity)?|better|worse|advantage|edge|winning|losing)\b/i;
+const NAME_VERDICT = /\b(?:equal(?:ity)?|better|worse|advantage|winning|losing)\b/i;
 
 /**
  * What is wrong with a set-up's name (`SetupMeasure.name`), or undefined:

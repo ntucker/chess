@@ -13,7 +13,7 @@ import { makeFen } from 'chessops/fen';
 import type { Color } from 'chessops/types';
 
 import { percent } from '@/analysis/quality';
-import { numberedLine, parsePosition, playLine } from '@/game/replay';
+import { numberedLine, playLine } from '@/game/replay';
 import { setupNameProblem } from '@/lesson/check';
 import type { AiModel, Lesson, Note, PositionKey } from '@/lesson/lesson';
 import {
@@ -27,7 +27,7 @@ import { RATING_BANDS } from '@/lichess/explorer';
 import { answersSchema, asAnswer, type Answer } from '../convert/answer';
 import { claudeCli, MODELS, type Ask } from '../convert/claude';
 import { hash, legalMoves, pieces } from '../convert/comments';
-import { sans } from '../engineCheck';
+import { sans, startOf } from '../engineCheck';
 import { FIND_BAND } from '../finderHost';
 import { played } from '../study';
 import { judgedAnswers, type Refusal } from './judged';
@@ -122,7 +122,7 @@ export async function explainSetups(
   ask: Ask<SetupItem, SetupAnswer>,
 ): Promise<{ lesson: Lesson; report: SetupsReport }> {
   const items = setupItems(lesson);
-  const { results, retried } = await judgedAnswers(
+  const { results, first, retried } = await judgedAnswers(
     MODELS.explain,
     items.map(({ item }) => item),
     ask,
@@ -132,7 +132,9 @@ export async function explainSetups(
   );
   const positions = { ...lesson.positions };
   for (const { key, item } of items) {
-    const { name, idea } = results.get(item.id) ?? {};
+    // What passed in a refused first answer stands where the retry's doesn't.
+    const before = first.get(item.id);
+    const { name = before?.name, idea = before?.idea } = results.get(item.id) ?? {};
     const position = positions[key];
     if (position.setup && (name || idea))
       positions[key] = { ...position, setup: { ...position.setup, name, idea } };
@@ -157,8 +159,8 @@ export function judgedSetup(answer: SetupAnswer, item: SetupItem, model: AiModel
   const nameProblem = setupNameProblem(name);
   const best = item.replies.find((reply) => reply.best);
   // The guards weigh a claimed win against the set-up's best defence.
-  const played = { ...item, engine: { reply: best?.move } };
-  const explained = explainedNote(answer, played, model);
+  const guarded = { ...item, engine: { reply: best?.move } };
+  const explained = explainedNote(answer, guarded, model);
   return {
     ...(!nameProblem && { name }),
     ...('note' in explained && { idea: explained.note }),
@@ -183,7 +185,7 @@ export function setupItems(
 function setupItem(lesson: Lesson, guide: OpportunityGuide): SetupItem {
   const { line, entering } = guide;
   // Played on in place up to the entering move.
-  const before = parsePosition(lesson.start)!;
+  const before = startOf(lesson);
   const beforeKey = Array.from(playLine(line.slice(0, -1), before), ({ key }) => key).at(-1)!;
   const after = played(before, entering.uci);
   const position = lesson.positions[beforeKey];

@@ -123,6 +123,20 @@ describe('explainSetups', () => {
     expect(report).toMatchObject({ asked: 25, named: 25, retried: 25, refused: [], unanswered: 0 });
   });
 
+  it("keeps what passed in a refused first answer where the retry's doesn't", async () => {
+    // First a refused name with a true idea, then a good name with no idea.
+    const ask: Ask<SetupItem, SetupAnswer> = async (_model, items) =>
+      new Map(
+        items.map((each) => [
+          each.id,
+          { ...(each.refused ? answer('Pin that backfires', '') : answer('Bg5 pin')), id: each.id },
+        ]),
+      );
+    const { lesson } = await explainSetups(STAFFORD, ask);
+    const setup = lesson.positions[keyAfter(...BC5)].setup!;
+    expect([setup.name, setup.idea?.text]).toEqual(['Pin that backfires', IDEA]);
+  });
+
   it('leaves a set-up as it was when the model has no answer', async () => {
     const { lesson, report } = await explainSetups(STAFFORD, async () => new Map());
     expect(lesson).toEqual(STAFFORD);

@@ -147,11 +147,11 @@ interface Row {
 }
 
 function buildTree(lesson: Lesson, key: PositionKey): Tree | undefined {
-  const setup = lesson.positions[key]?.setup;
-  const lines = setup?.lines;
+  const measure = lesson.positions[key]?.setup;
+  const lines = measure?.lines;
   if (!lines) return undefined;
   // The line in, without a band: whether it is listed doesn't depend on the band's numbers.
-  const row = lessonOpportunities(lesson, undefined, []).setups.find((each) => each.key === key);
+  const row = lessonOpportunities(lesson, undefined, []).setups.find((setup) => setup.key === key);
   if (!row) return undefined;
   const { line } = row;
   const pos = parsePosition(lesson.start)!;
@@ -165,8 +165,8 @@ function buildTree(lesson: Lesson, key: PositionKey): Tree | undefined {
     line,
     before: beforeAt >= 0 ? { ...moveAt(beforeAt), at: steps[beforeAt].key } : undefined,
     entering: moveAt(line.length - 1),
-    name: setup.name,
-    idea: setup.idea,
+    name: measure.name,
+    idea: measure.idea,
     replies: branchesAt(lines, pos, line.length, [], true),
   };
 }

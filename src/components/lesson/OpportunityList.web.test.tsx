@@ -9,7 +9,7 @@ import { lastStep, numberedMove } from '@/game/replay';
 import type { Lesson, Uci } from '@/lesson/lesson';
 import { lineKeys } from '@/lesson/select';
 import type { SetupPreview } from '@/lesson/view';
-import { readShippedLesson, uciLine } from '@/lesson/lesson.fixture';
+import { keyAfter, readShippedLesson, uciLine } from '@/lesson/lesson.fixture';
 import { lessonOpportunities } from '@/lesson/opportunities';
 import { opportunityGuide } from '@/lesson/opportunityGuide';
 import { BC5, withoutStoredLines } from '@/lesson/opportunityGuide.fixture';
@@ -596,10 +596,15 @@ describe('a set-up with stored lines (plan, piece 6)', () => {
       act(() => buttons.find((each) => each.textContent?.endsWith('further down'))!.click());
       return buttons.map((each) => each.getAttribute('aria-label') ?? '');
     });
-    const at = labels.findIndex((label) => label.includes('5...Bc5, likeliest mistake 6.Bg5'));
+    const at = labels.findIndex((label) =>
+      label.startsWith(`${guide.name}, 5...Bc5, likeliest mistake 6.Bg5`),
+    );
     const further = labels.findIndex((label) => label.endsWith('further down'));
-    // Between them, 6.Bg5 Nxe4 among the rows set in under it.
-    expect(labels.slice(at + 1, further)).toContainEqual(expect.stringContaining(', 6...Nxe4, '));
+    // Between them, 6.Bg5 Nxe4 among the rows set in under it, after its name.
+    const nxe4 = opportunityGuide(GUIDED, keyAfter(...BC5, 'Bg5', 'Nxe4'), BAND)!;
+    expect(labels.slice(at + 1, further)).toContainEqual(
+      expect.stringMatching(new RegExp(`^${nxe4.name}, 6\\.\\.\\.Nxe4, `)),
+    );
     expect(onGuide).toHaveBeenCalledWith(key);
   });
 
@@ -627,13 +632,16 @@ describe('a set-up with stored lines (plan, piece 6)', () => {
         (each) => each.getAttribute('aria-label') ?? '',
       ),
     );
-    const at = labels.findIndex((label) => label.includes('5...Bc5, likeliest mistake 6.Bg5'));
+    const at = labels.findIndex((label) =>
+      label.startsWith(`${guide.name}, 5...Bc5, likeliest mistake 6.Bg5`),
+    );
     const further = labels.findIndex((label) => label.endsWith('further down'));
     const setIn = labels.slice(at + 1, further);
     for (const each of deeper) {
       const { san, line } = listed.get(each)!;
-      const label = `, ${numberedMove(san, line.length)}, `;
-      expect(setIn.some((each) => each.includes(label))).toBe(true);
+      const { name } = opportunityGuide(GUIDED, each, BAND)!;
+      const label = `${name}, ${numberedMove(san, line.length)}, `;
+      expect(setIn.some((each) => each.startsWith(label))).toBe(true);
     }
   });
 });

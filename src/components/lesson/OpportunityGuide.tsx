@@ -59,7 +59,9 @@ export function OpportunityGuide({
   onBack,
   density,
 }: Props) {
+  // A set-up's name is words; without one, its entering move.
   const name = guide.name ?? movePhrase(guide.entering);
+  const title = guide.name ?? <Notation>{name}</Notation>;
   const folding = guideFolding(here, onJump, density);
   // Escape, and Android's Back, close it as they would a dialog.
   useCloseKeys(onBack);
@@ -88,7 +90,7 @@ export function OpportunityGuide({
           <Eyebrow>Opportunity</Eyebrow>
           {/* A name of a few words wraps rather than cut off beside the meters. */}
           <Text role="headingSm" numberOfLines={2}>
-            {guide.name ?? <Notation>{name}</Notation>}
+            {title}
           </Text>
         </View>
         <Meters {...meters} meter={styles.meter} />
@@ -113,7 +115,7 @@ function Idea({ note }: { readonly note: Note }) {
       <Text role="bodySm" tone="secondary" style={styles.ideaText}>
         {note.text}
       </Text>
-      {note.model ? <ModelMark model={note.model} explains="set-up" /> : null}
+      {note.model ? <ModelMark model={note.model} subject="set-up" /> : null}
     </View>
   );
 }
