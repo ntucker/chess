@@ -11,7 +11,7 @@ import { lineKeys } from '@/lesson/select';
 import type { SetupPreview } from '@/lesson/view';
 import { readShippedLesson, uciLine } from '@/lesson/lesson.fixture';
 import { lessonOpportunities } from '@/lesson/opportunities';
-import { opportunityGuide } from '@/lesson/opportunityGuide';
+import { guideRowPreview, opportunityGuide } from '@/lesson/opportunityGuide';
 import { BC5, withoutStoredLines } from '@/lesson/opportunityGuide.fixture';
 import type { Find } from '@/opportunity/finder';
 import { cueOf, savedFind } from '@/opportunity/saved';
@@ -533,13 +533,22 @@ describe('a set-up with stored lines (plan, piece 6)', () => {
   const openedAt = (
     onJump: OpenedOpportunity['onJump'] = () => {},
     onBack = () => {},
+    pointing: Partial<OpenedOpportunity> = {},
   ): OpenedOpportunity => ({
     guide,
     meters: {},
     here: key,
     onJump,
+    onPreview: () => {},
+    onPreviewEnd: () => {},
     onBack,
+    ...pointing,
   });
+  /** The guide's row whose label starts with `label`. */
+  const guideRow = (host: HTMLElement, label: string) =>
+    [...host.querySelectorAll<HTMLElement>('[role="button"]')].find((row) =>
+      row.getAttribute('aria-label')?.startsWith(label),
+    )!;
 
   it('reads as cause and effect, and opens in place with the game where it is', () => {
     const onGuide = jest.fn<Props['onGuide']>();
@@ -573,6 +582,74 @@ describe('a set-up with stored lines (plan, piece 6)', () => {
     expect(onJump).toHaveBeenCalledWith(uciLine(...BC5, 'Bg5', 'Nxe4').slice(BC5.length));
     // The back button, then Escape.
     expect(onBack).toHaveBeenCalledTimes(2);
+  });
+
+  it('previews a row while a mouse or focus is in the tree, but not under a moving finger (plan, piece 7)', () => {
+    const onPreview = jest.fn<OpenedOpportunity['onPreview']>();
+    const onPreviewEnd = jest.fn<() => void>();
+    const outside = document.body.appendChild(document.createElement('button'));
+    const opened = openedAt(undefined, undefined, { onPreview, onPreviewEnd });
+    render({ lesson: GUIDED, opened }, (host) => {
+      const bg5 = guideRow(host, '6.Bg5');
+      pointer(bg5, 'pointermove', 'touch');
+      expect(onPreview).not.toHaveBeenCalled();
+      pointer(bg5, 'pointermove', 'mouse');
+      pointer(guideRow(host, 'Get there'), 'pointermove', 'mouse');
+      // The mouse leaving the row for the page leaves the tree too.
+      pointer(bg5, 'pointerout', 'mouse');
+      act(() => bg5.focus());
+      act(() => outside.focus());
+    });
+    outside.remove();
+    const bg5 = guide.replies.find(({ move }) => move.san === 'Bg5');
+    expect(onPreview.mock.calls).toEqual([
+      [guideRowPreview(guide, bg5)],
+      [guideRowPreview(guide)],
+      [guideRowPreview(guide, bg5)],
+    ]);
+    expect(onPreviewEnd).toHaveBeenCalledTimes(2);
+  });
+
+  it('previews a held row while another row is previewed', () => {
+    jest.useFakeTimers();
+    const onPreview = jest.fn<OpenedOpportunity['onPreview']>();
+    const opened = openedAt(undefined, undefined, { previewed: guideRowPreview(guide), onPreview });
+    render({ lesson: GUIDED, opened }, (host) => {
+      const bg5 = guideRow(host, '6.Bg5');
+      press(bg5, 'mousedown');
+      act(() => jest.advanceTimersByTime(1000));
+      press(bg5, 'mouseup');
+    });
+    jest.useRealTimers();
+    const bg5 = guide.replies.find(({ move }) => move.san === 'Bg5');
+    expect(onPreview.mock.calls).toEqual([[guideRowPreview(guide, bg5)]]);
+  });
+
+  it('previews a held row until the finger lifts, and jumps nowhere', () => {
+    jest.useFakeTimers();
+    const onJump = jest.fn<OpenedOpportunity['onJump']>();
+    const onPreview = jest.fn<OpenedOpportunity['onPreview']>();
+    const onPreviewEnd = jest.fn<() => void>();
+    const opened = openedAt(onJump, undefined, { onPreview, onPreviewEnd });
+    render({ lesson: GUIDED, opened }, (host) => {
+      const bg5 = guideRow(host, '6.Bg5');
+      press(bg5, 'mousedown');
+      act(() => jest.advanceTimersByTime(1000));
+      expect(onPreview).toHaveBeenCalledTimes(1);
+      expect(onPreviewEnd).not.toHaveBeenCalled();
+      press(bg5, 'mouseup');
+    });
+    jest.useRealTimers();
+    expect(onPreviewEnd).toHaveBeenCalledTimes(1);
+    expect(onJump).not.toHaveBeenCalled();
+  });
+
+  it('ends its preview when it closes while previewing', () => {
+    const onPreviewEnd = jest.fn<() => void>();
+    const previewed = guideRowPreview(guide);
+    const opened = openedAt(undefined, undefined, { previewed, onPreviewEnd });
+    render({ lesson: GUIDED, opened }, () => expect(onPreviewEnd).not.toHaveBeenCalled());
+    expect(onPreviewEnd).toHaveBeenCalledTimes(1);
   });
 
   it('folds a branch with its chevron', () => {

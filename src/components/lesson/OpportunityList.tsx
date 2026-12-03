@@ -13,7 +13,6 @@ import {
 import { Fragment, useDeferredValue, useEffect, useEffectEvent, useMemo, useRef } from 'react';
 import { StyleSheet, View, type ViewStyle } from 'react-native';
 
-import { hovers, keyboardFocused } from '@/board/pointer';
 import { Eyebrow, useLabelled } from '@/components/Eyebrow';
 import { type IconAction, IconActions } from '@/components/IconActions';
 import { Notation } from '@/components/Notation';
@@ -29,7 +28,7 @@ import {
   type SetupOpportunity,
 } from '@/lesson/opportunities';
 import { type OpportunityGuide as Guide, opportunityGuide } from '@/lesson/opportunityGuide';
-import { sameSetup, setupKey } from '@/lesson/peek';
+import { opportunityKey, sameOpportunity } from '@/lesson/peek';
 import type { SetupPreview } from '@/lesson/view';
 import { RATING_BANDS } from '@/lichess/explorer';
 import { bySource, cueOf, type SavedFind } from '@/opportunity/saved';
@@ -55,6 +54,7 @@ import {
 } from './OpportunityMeters';
 import { PointingArea } from './PointingArea';
 import { MARK_SIZE, ProgressMark, SPOKEN_MARKS } from './ProgressMark';
+import { usePreviewPress } from './usePreviewPress';
 
 interface Props {
   readonly lesson: Lesson;
@@ -661,10 +661,9 @@ function Row({
   const { color } = useTheme().theme.semantic;
   const { san, line, name, reach, share, gain, mark, setup, guide } = row;
   const { mates } = setup;
-  const pointed = previewed !== undefined && sameSetup(previewed, setup);
+  const pointed = previewed !== undefined && sameOpportunity(previewed, setup);
   const preview = () => onPreview(setup);
-  // A hold's preview lasts until its finger lifts.
-  const held = useRef(false);
+  const previewPress = usePreviewPress(preview, onPreviewEnd, () => pointed);
   // The row's preview goes with it, or a still mouse would leave a stale one
   // up. The finder sharpens its rows in place as it searches (a row's
   // likeliest mistake can change), so a row pointed at under its old set-up
@@ -674,10 +673,11 @@ function Row({
   const before = useRef(setup);
   const follow = useEffectEvent(() => {
     // Mounting is no change: the row's own set-up already shows, if pointed.
-    if (before.current !== setup && previewed && sameSetup(previewed, before.current)) preview();
+    if (before.current !== setup && previewed && sameOpportunity(previewed, before.current))
+      preview();
     before.current = setup;
   });
-  const drawn = setupKey(setup);
+  const drawn = opportunityKey(setup);
   useEffect(() => follow(), [drawn]);
   const gone = useEffectEvent(() => {
     if (pointed) onPreviewEnd();
@@ -701,26 +701,7 @@ function Row({
           .join(', ')}
         accessibilityHint={row.hint}
         onPress={() => (guide ? onGuide(row.next) : onOpen(row.plays, row.next))}
-        // A hold previews, and the finger lifting (which then plays nothing) ends it.
-        onLongPress={() => {
-          // A mouse already previews the row it rests on, and keeps it on release.
-          if (pointed) return;
-          held.current = true;
-          preview();
-        }}
-        onPressOut={() => {
-          if (held.current) onPreviewEnd();
-          held.current = false;
-        }}
-        // A move, not an enter, as a candidate row's: a row that comes under
-        // a still mouse previews nothing until the mouse moves (a row already
-        // pointed at keeps previewing as its set-up sharpens).
-        onPointerMove={({ nativeEvent }) => {
-          if (hovers(nativeEvent.pointerType)) preview();
-        }}
-        onFocus={(event) => {
-          if (keyboardFocused(event)) preview();
-        }}
+        {...previewPress}
         style={({ pressed }) => [
           styles.frame,
           styles.row,
