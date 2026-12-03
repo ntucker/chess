@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Badge, Pressable, Spinner, Surface, Text, useTheme } from '@reactive/silk-native';
-import type { ComponentProps } from 'react';
+import { type ComponentProps, useEffect, useEffectEvent } from 'react';
 import { Text as RNText, StyleSheet, View } from 'react-native';
 
 import { percent } from '@/analysis/quality';
@@ -99,6 +99,13 @@ export function OpportunityGuide({
   const folding = guideFolding(here, onJump, previewing, density);
   // Escape, and Android's Back, close it as they would a dialog.
   useCloseKeys(onBack);
+  // Its preview goes with it. Each row ends its own; a measure filling in can change a pointed
+  // row's preview, which no row then claims, or Back would leave the board showing it.
+  const gone = useEffectEvent(() => {
+    if (previewed?.kind === 'guideRow' && !everyRow(guide).some(previewing.previews))
+      onPreviewEnd();
+  });
+  useEffect(() => () => gone(), []);
   const rows = (
     <>
       <Section label="Get there" />
@@ -152,6 +159,13 @@ const MEASURING_TIP =
 export const STOPPED_SHORT = 'The search stopped short: an engine or lichess failed.';
 
 const RETRY_TIP = `${STOPPED_SHORT} Try again`;
+
+/** "Get there" (none), then every reply of `guide` at any depth. */
+const everyRow = (guide: Guide): (GuideReply | undefined)[] => {
+  const below = (replies: readonly GuideReply[]): GuideReply[] =>
+    replies.flatMap((reply) => [reply, ...below(reply.replies)]);
+  return [undefined, ...below(guide.replies)];
+};
 
 /** What previewing a row does: the board shows `reply`'s row, or "Get there"'s without one. */
 interface Previewing {

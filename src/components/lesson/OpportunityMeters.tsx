@@ -94,7 +94,7 @@ export const spokenMeters = ({ reach, share, gain }: MeterValues) =>
   ].filter((part) => part !== false);
 
 /** Whether `gain` costs the learner, by as much as `finePercent` shows: never a minus on 0.0%. */
-const costs = (gain: number) => Math.round(gain * 1000) < 0;
+const costs = (gain: number) => gain < 0 && Math.round(-gain * 1000) > 0;
 
 const styles = StyleSheet.create({
   meters: { flexDirection: 'row', gap: 6 },
