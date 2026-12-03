@@ -130,7 +130,7 @@ export function lessonView({ lesson, line, ply, opponent }: LessonViewInput): Le
 export type Pointer =
   | { readonly at: 'row'; readonly uci: Uci }
   | ({ readonly at: 'drag' } & Drag<SquareName>)
-  | { readonly at: 'setup'; readonly setup: OpportunityPreview };
+  | { readonly at: 'opportunity'; readonly preview: OpportunityPreview };
 
 /**
  * A candidate move shown before it is played. `slide`: the board shows the
@@ -217,6 +217,10 @@ export const slidCandidate = (preview: Preview | undefined): Candidate | undefin
 export const previewedSetup = (preview: Preview | undefined): SetupPreview | undefined =>
   preview?.kind === 'setup' ? preview : undefined;
 
+/** The guide row a preview shows, if it shows one. */
+export const previewedGuideRow = (preview: Preview | undefined): GuideRowPreview | undefined =>
+  preview?.kind === 'guideRow' ? preview : undefined;
+
 /** What an opportunity row's preview shows, a list row's or a guide row's, if it shows one. */
 export const previewedOpportunity = (
   preview: Preview | undefined,
@@ -237,7 +241,7 @@ export function preview(
   pointer: Pointer,
   engine: readonly Candidate[] = [],
 ): Preview | undefined {
-  if (pointer.at === 'setup') return pointer.setup;
+  if (pointer.at === 'opportunity') return pointer.preview;
   const found = pointed(view.key, [...view.candidates, ...engine], pointer);
   if (!found) return undefined;
   const { move, next } = found.candidate;
@@ -247,7 +251,7 @@ export function preview(
 function pointed(
   key: PositionKey,
   candidates: readonly Candidate[],
-  pointer: Exclude<Pointer, { at: 'setup' }>,
+  pointer: Exclude<Pointer, { at: 'opportunity' }>,
 ) {
   if (pointer.at === 'row') {
     const candidate = candidates.find(({ move }) => move.uci === pointer.uci);

@@ -327,21 +327,16 @@ export function rowLine(
  */
 export function guideRowPreview(guide: OpportunityGuide, row?: GuideReply): GuideRowPreview {
   const line = [...guide.line, ...(row?.path ?? [])];
-  // The opponent's move in `line`: a move's `ply` counts from 1.
-  const theirs = (row?.move ?? guide.before)?.ply;
-  if (theirs === undefined) {
-    // No move before the entering move: the game's first move enters.
-    return { kind: 'guideRow', at: lineKeys([])[0], mistake: false, answer: guide.entering.uci };
-  }
-  const reply = theirs - 1;
-  const first = Math.max(reply - 1, 0);
+  // Where the learner's answer is in `line` (past its end where the row has
+  // none), "Get there"'s the entering move: a reply's `ply` counts from 1.
+  const answer = row ? row.move.ply : guide.line.length - 1;
   return {
     kind: 'guideRow',
-    at: lineKeys(line.slice(0, first)).at(-1)!,
-    led: reply > 0 ? line[first] : undefined,
-    reply: line[reply],
+    at: lineKeys(line.slice(0, Math.max(answer - 2, 0))).at(-1)!,
+    led: line[answer - 2],
+    reply: line[answer - 1],
     mistake: row?.cost !== undefined,
-    answer: line[reply + 1],
+    answer: line[answer],
   };
 }
 

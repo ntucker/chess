@@ -1,10 +1,9 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Badge, Pressable, Surface, Text, useTheme } from '@reactive/silk-native';
-import { type ComponentProps, useEffect, useEffectEvent, useRef } from 'react';
+import { type ComponentProps, useEffect, useEffectEvent } from 'react';
 import { Text as RNText, StyleSheet, View } from 'react-native';
 
 import { percent } from '@/analysis/quality';
-import { hovers, keyboardFocused } from '@/board/pointer';
 import { Eyebrow } from '@/components/Eyebrow';
 import { FOLD_TOGGLE, FoldBranch, type Folding } from '@/components/FoldTree';
 import { IconActions } from '@/components/IconActions';
@@ -31,6 +30,7 @@ import {
   spokenMeters,
 } from './OpportunityMeters';
 import { PointingArea } from './PointingArea';
+import { usePreviewPress } from './usePreviewPress';
 
 interface Props {
   readonly guide: Guide;
@@ -83,6 +83,7 @@ export function OpportunityGuide({
   const pointing: Pointing = {
     onPreview: (reply) => onPreview(guideRowPreview(guide, reply)),
     onPreviewEnd,
+    previewing,
   };
   const folding = guideFolding(here, onJump, pointing, density);
   // Escape, and Android's Back, close it as they would a dialog.
@@ -139,6 +140,8 @@ export function OpportunityGuide({
 interface Pointing {
   readonly onPreview: (reply?: GuideReply) => void;
   readonly onPreviewEnd: () => void;
+  /** The board previews a row of the guide. */
+  readonly previewing: boolean;
 }
 
 /** How the guide's tree folds (`FoldBranch`): every branch open at first. */
@@ -198,8 +201,7 @@ function RouteRow({
         here={here === key}
         label={['Get there', before && movePhrase(before), movePhrase(entering)]}
         onPress={() => onJump([])}
-        onPreview={() => pointing.onPreview()}
-        onPreviewEnd={pointing.onPreviewEnd}
+        pointing={pointing}
       />
     </View>
   );
@@ -247,8 +249,8 @@ function ReplyRow({
         end === 'mate' && 'mate',
       ]}
       onPress={() => onJump(reply.path)}
-      onPreview={() => pointing.onPreview(reply)}
-      onPreviewEnd={pointing.onPreviewEnd}
+      pointing={pointing}
+      reply={reply}
     />
   );
 }
@@ -264,8 +266,8 @@ type Mark = {
  * where a mistake) and the learner's answer (green, "!" after a mistake),
  * then on the right the opponent move's share and any chips: "best", the
  * mistake's cost, # for mate. A mouse moving on it, a finger holding it or
- * keyboard focus previews it (`onPreview`), until the mouse or focus leaves
- * the tree or the finger lifts; a hold plays nothing.
+ * keyboard focus previews it (`usePreviewPress`), until the mouse or focus
+ * leaves the tree or the finger lifts.
  */
 function GuideRow({
   mark,
@@ -280,8 +282,8 @@ function GuideRow({
   compact,
   label,
   onPress,
-  onPreview,
-  onPreviewEnd,
+  pointing,
+  reply,
 }: {
   readonly mark?: Mark;
   readonly theirs?: GuideMove;
@@ -295,8 +297,9 @@ function GuideRow({
   readonly compact?: boolean;
   readonly label: readonly (string | false | undefined)[];
   readonly onPress: () => void;
-  readonly onPreview: () => void;
-  readonly onPreviewEnd: () => void;
+  readonly pointing: Pointing;
+  /** The reply the row is, which it previews; none for "Get there". */
+  readonly reply?: GuideReply;
 }) {
   const { color } = useTheme().theme.semantic;
   const { accent, danger, neutral } = color.tones;
@@ -305,10 +308,11 @@ function GuideRow({
     accent: accent.text,
     danger: danger.text,
   };
-  // A mouse resting on the row already previews it, and keeps it on release.
-  const hovering = useRef(false);
-  // A hold's preview lasts until its finger lifts.
-  const held = useRef(false);
+  const previewPress = usePreviewPress(
+    () => pointing.onPreview(reply),
+    pointing.onPreviewEnd,
+    pointing.previewing,
+  );
   return (
     <Pressable
       accessibilityRole="button"
@@ -322,26 +326,7 @@ function GuideRow({
         .join(', ')}
       accessibilityHint="Takes the board to this line"
       onPress={onPress}
-      // A hold previews, and the finger lifting (which then plays nothing) ends it.
-      onLongPress={() => {
-        if (hovering.current) return;
-        held.current = true;
-        onPreview();
-      }}
-      onPressOut={() => {
-        if (held.current) onPreviewEnd();
-        held.current = false;
-      }}
-      onHoverIn={() => (hovering.current = true)}
-      onHoverOut={() => (hovering.current = false)}
-      // A move, not an enter, as the list's rows: a row that comes under a
-      // still mouse (a branch folding above it) previews nothing until it moves.
-      onPointerMove={({ nativeEvent }) => {
-        if (hovers(nativeEvent.pointerType)) onPreview();
-      }}
-      onFocus={(event) => {
-        if (keyboardFocused(event)) onPreview();
-      }}
+      {...previewPress}
       style={({ hovered, pressed }) => [
         styles.row,
         compact && styles.compactRow,

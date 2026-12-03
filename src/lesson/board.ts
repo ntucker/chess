@@ -59,8 +59,8 @@ export function lessonBoard({
   // preview's, would mark squares the preview has moved on from. A candidate
   // preview is one move on, and keeps the move it was played after; so does
   // an opportunity row's at the game's position.
-  const awayAtSetup = !frame && !!previewedOpportunity(guidance.preview) && previewed !== key;
-  const markedPosition = awayAtSetup ? undefined : shown;
+  const awayAtRow = !frame && !!previewedOpportunity(guidance.preview) && previewed !== key;
+  const markedPosition = awayAtRow ? undefined : shown;
   return {
     fen: shown.fen,
     orientation: side,

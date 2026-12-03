@@ -41,18 +41,18 @@ export function lessonDrawings(guidance: Guidance, shown: PositionKey, learner: 
   const { main, opportunities, preview } = guidance;
   const ideas = guidance.drawn.filter(({ at }) => at === shown).map(({ idea }) => idea);
   const slid = slidCandidate(preview);
-  const setup = previewedOpportunity(preview);
+  const opportunity = previewedOpportunity(preview);
   return [
     ...(slid
       ? [glow(slid.to, candidateTone(slid, slid === main, opportunities.has(slid.move.uci)))]
       : []),
-    ...(setup ? opportunityDrawings(setup) : []),
+    ...(opportunity ? opportunityDrawings(opportunity) : []),
     ...candidateDrawings(guidance.drawnCandidates, opportunities, main),
     ...ideasDrawings(ideas, shown, learner),
     ...bestDrawings(guidance.best),
     ...refutationArrow(guidance.refutation),
     // An opportunity row's preview draws only its own moves, even at the trap's landing.
-    ...(guidance.trap && !setup ? landedTrapDrawings(guidance.trap, shown) : []),
+    ...(guidance.trap && !opportunity ? landedTrapDrawings(guidance.trap, shown) : []),
   ];
 }
 
@@ -67,8 +67,8 @@ function ideasDrawings(ideas: readonly BoardIdea[], shown: PositionKey, learner:
 }
 
 /** A previewed opportunity row's moves on its position: a list row's set-up, or a guide row's line. */
-const opportunityDrawings = (setup: OpportunityPreview): Drawing[] =>
-  setup.kind === 'setup' ? setupDrawings(setup) : guideRowDrawings(setup);
+const opportunityDrawings = (row: OpportunityPreview): Drawing[] =>
+  row.kind === 'setup' ? setupDrawings(row) : guideRowDrawings(row);
 
 /**
  * A previewed set-up on its position, numbered as a trap's moves are: the

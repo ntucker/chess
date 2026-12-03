@@ -414,8 +414,8 @@ export function useLesson(
      * guide: the board previews it, and `leave` ends it. Like `pointRow`, the
      * mouse moving on the row already pointed at sends nothing.
      */
-    pointSetup: (setup: OpportunityPreview) => {
-      const candidate: Pointer = { at: 'setup', setup };
+    pointOpportunity: (preview: OpportunityPreview) => {
+      const candidate: Pointer = { at: 'opportunity', preview };
       if (peek?.key === key && samePointer(peek.candidate, candidate)) return;
       dispatch({ type: 'candidate', key, candidate });
     },

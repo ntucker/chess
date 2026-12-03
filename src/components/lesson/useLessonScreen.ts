@@ -46,7 +46,7 @@ import {
   shareSource,
 } from '@/lesson/select';
 import { useLesson } from '@/lesson/useLesson';
-import { previewedCandidate, previewedSetup } from '@/lesson/view';
+import { previewedCandidate, previewedGuideRow, previewedSetup } from '@/lesson/view';
 import { RATING_BANDS } from '@/lichess/explorer';
 import { MAIA_RATINGS } from '@/maia/ratings';
 import type { Cue } from '@/opportunity/cue';
@@ -220,7 +220,7 @@ export function useLessonScreen({
     rareShown,
     showRare,
     pointRow,
-    pointSetup,
+    pointOpportunity,
     reachCard,
     pointNote,
     leaveNote,
@@ -489,14 +489,14 @@ export function useLessonScreen({
               meters: setupMeters(guideSetup(picked, band, shownLine, guide)),
               here: view.key,
               onJump: (path) => jumpTo(store, guide, path),
-              previewing: guidance.preview?.kind === 'guideRow',
-              onPreview: pointSetup,
+              previewing: !!previewedGuideRow(guidance.preview),
+              onPreview: pointOpportunity,
               onPreviewEnd: leave,
               // After a reload there is no entry underneath: the list replaces it.
               onBack: closeOpportunity ?? (() => router.setParams({ opportunity: undefined })),
             },
             previewed: previewedSetup(guidance.preview),
-            onPreview: pointSetup,
+            onPreview: pointOpportunity,
             onPreviewEnd: leave,
             saved: {
               finds: saved,

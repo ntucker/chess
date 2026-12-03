@@ -199,26 +199,26 @@ const repoint = (here: Peek | undefined, next: Pointing): Peek => {
 
 /**
  * Whether two pointers point at the same thing: a candidate by its row or
- * its piece's drag, or an opportunity row by what it draws (`sameSetup`).
+ * its piece's drag, or an opportunity row by what it draws (`sameOpportunity`).
  */
 export const samePointer = (a?: Pointer, b?: Pointer) =>
   a === b ||
   (a?.at === 'row' && b?.at === 'row' && a.uci === b.uci) ||
   (a?.at === 'drag' && b?.at === 'drag' && a.from === b.from && a.to === b.to) ||
-  (a?.at === 'setup' && b?.at === 'setup' && sameSetup(a.setup, b.setup));
+  (a?.at === 'opportunity' && b?.at === 'opportunity' && sameOpportunity(a.preview, b.preview));
 
 /**
  * What an opportunity row's preview draws, as a key: a list row's one mistake
  * in one position, punished alike; a guide row's moves in one position.
  */
-export const setupKey = (setup: OpportunityPreview) =>
-  setup.kind === 'setup'
-    ? `${setup.at} ${setup.mistake} ${setup.reply ?? ''} ${setup.mates}`
-    : `row ${setup.at} ${setup.led ?? ''} ${setup.reply ?? ''} ${setup.mistake} ${setup.answer ?? ''}`;
+export const opportunityKey = (row: OpportunityPreview) =>
+  row.kind === 'setup'
+    ? `${row.at} ${row.mistake} ${row.reply ?? ''} ${row.mates}`
+    : `row ${row.at} ${row.led ?? ''} ${row.reply ?? ''} ${row.mistake} ${row.answer ?? ''}`;
 
-/** Whether two opportunity rows' previews draw the same (`setupKey`). */
-export const sameSetup = (a: OpportunityPreview, b: OpportunityPreview) =>
-  setupKey(a) === setupKey(b);
+/** Whether two opportunity rows' previews draw the same (`opportunityKey`). */
+export const sameOpportunity = (a: OpportunityPreview, b: OpportunityPreview) =>
+  opportunityKey(a) === opportunityKey(b);
 
 const samePointing = (a: Pointing, b: Pointing) =>
   a.key === b.key &&
