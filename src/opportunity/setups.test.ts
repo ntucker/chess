@@ -1,6 +1,7 @@
 import { describe, expect, it } from '@jest/globals';
 
 import type { Analysis } from '@/evaluation/evaluation';
+import { keyTurn } from '@/game/replay';
 import type { SetupEnds } from '@/lesson/lesson';
 
 import { at, type Lines, search, START } from './opportunity.fixture';
@@ -328,7 +329,7 @@ describe('estimateSetups', () => {
     });
   });
 
-  it('searches the board ranking `boardMoves` beside its sketch, and every other position as the host ranks it', () => {
+  it("ranks the punishing side's sketches by `ourMoves`, and the board's by `boardMoves` too", () => {
     const board = at(`${OPENING} d3`);
     const spot = { line: board.line, key: board.key };
     const walk = (analysis: Answers['analysis']) =>
@@ -337,18 +338,23 @@ describe('estimateSetups', () => {
         line: board.line,
         side: 'black',
         answers: { replies: known.replies, analysis },
-        limits: { boardMoves: 5 },
+        limits: { boardMoves: 5, ourMoves: 4 },
       }).requests;
     expect(walk(() => undefined)).toEqual([
-      { kind: 'sketch', spot },
+      { kind: 'sketch', spot, ranks: 4 },
       { kind: 'sketch', spot, ranks: 5 },
     ]);
-    const ranked: string[] = [];
+    // Each position's ranks: the erring side's as the host ranks them.
+    const asked = new Map<string, Set<number | undefined>>();
     walk((at, ranks) => {
-      if (ranks) ranked.push(`${at.key} ${ranks}`);
+      asked.set(at.key, (asked.get(at.key) ?? new Set()).add(ranks));
       return known.analysis(at);
     });
-    expect(new Set(ranked)).toEqual(new Set([`${board.key} 5`]));
+    expect(asked.get(board.key)).toEqual(new Set([4, 5]));
+    asked.delete(board.key);
+    expect(asked.size).toBeGreaterThan(0);
+    for (const [key, ranks] of asked)
+      expect(ranks).toEqual(new Set([keyTurn(key) === 'black' ? 4 : undefined]));
   });
 
   it('stops at its sketch budget, asking for nothing past it, and says it was cut short', () => {
