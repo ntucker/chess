@@ -96,17 +96,17 @@ export const estimatedSetup = (
  * `seed` with its measure (`measureSetup`): while it runs, its lines as far
  * as the answers go, where they show any (a screen's view of it filling
  * in); once whole, its lines and the Trapped and Gain they give. Its Set up
- * stays the one found, since a measure opens at the set-up.
+ * stays the one found, since a measure opens at the set-up. `measureSetup`
+ * hands back `walked` with every `setup`, which reads its lines from there.
  */
 export function withMeasure(
   seed: SavedSetup,
-  // `measureSetup` hands back `walked` with every `setup`.
   { setup, walked }: { readonly setup?: Setup; readonly walked?: WalkedLines },
 ): SavedSetup {
   if (seed.measured || !walked) return seed;
   const lines = walkedLines(walked.lines, walked.defence);
-  // Until its mistakes are judged, only the best defence may show: the seed's mistakes stay.
-  // Whole, it holds them (`setupAt` asks for one), but a save without one would not read back.
+  // Lines with no mistake (only the best defence searched yet) keep the seed's, so the guide
+  // keeps its cause and a save keeps the mistake `parseSavedSetups` asks of it.
   if (!holdsMistake(lines)) return seed;
   if (setup)
     return rounded({ ...seed, trapped: setup.trapped, gain: setup.gain, lines, measured: true });

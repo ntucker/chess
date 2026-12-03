@@ -85,7 +85,7 @@ export function useOpenedSetup({
     return {
       guide: lessonGuide,
       meters: setupMeters(guideSetup(picked!, band, board, lessonGuide)),
-      bookmark: savedOne && forgetAction(onUnsave),
+      bookmark: savedOne ? forgetAction(onUnsave) : undefined,
     };
   }
   if (!shown) return undefined;
