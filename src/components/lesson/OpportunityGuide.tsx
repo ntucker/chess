@@ -15,6 +15,7 @@ import type { PositionKey, Uci } from '@/lesson/lesson';
 import {
   type GuideMove,
   type GuideReply,
+  guideName,
   type OpportunityGuide as Guide,
   guideRowPreview,
 } from '@/lesson/opportunityGuide';
@@ -52,7 +53,7 @@ interface Props {
    * holding a row lifts: the preview ends. Moving between rows keeps one up.
    */
   readonly onPreviewEnd: () => void;
-  /** Back to the list, as the game was left. */
+  /** Closes the guide: back to the game, and the page it was opened from, as left. */
   readonly onBack: () => void;
   readonly density: Density;
 }
@@ -80,7 +81,6 @@ export function OpportunityGuide({
   onBack,
   density,
 }: Props) {
-  const name = movePhrase(guide.entering);
   const pointing: Pointing = {
     onPreview: (reply) => onPreview(guideRowPreview(guide, reply)),
     onPreviewEnd,
@@ -110,18 +110,8 @@ export function OpportunityGuide({
   return (
     <View style={styles.guide}>
       <View style={styles.head}>
-        <IconActions actions={[{ icon: 'arrow-back', tip: 'Back to the list', onPress: onBack }]} />
-        <View
-          style={styles.title}
-          accessible
-          accessibilityRole="header"
-          accessibilityLabel={['Opportunity', name, ...spokenMeters(meters)].join(', ')}
-        >
-          <Eyebrow>Opportunity</Eyebrow>
-          <Text role="headingSm" numberOfLines={1}>
-            <Notation>{name}</Notation>
-          </Text>
-        </View>
+        <IconActions actions={[{ icon: 'arrow-back', tip: 'Close the guide', onPress: onBack }]} />
+        <GuideTitle guide={guide} spoken={spokenMeters(meters)} />
         <Meters {...meters} meter={styles.meter} />
       </View>
       <PointingArea onLeave={onPreviewEnd}>
@@ -144,6 +134,33 @@ interface Pointing {
   readonly onPreviewEnd: () => void;
   /** Whether the board previews `reply`'s row already, or "Get there"'s without one. */
   readonly previews: (reply?: GuideReply) => boolean;
+}
+
+/**
+ * An opportunity's title, as one header: "Opportunity" over its name. It
+ * takes the room its row leaves; `spoken` follows the name for a screen reader.
+ */
+export function GuideTitle({
+  guide,
+  spoken = [],
+}: {
+  readonly guide: Guide;
+  readonly spoken?: readonly string[];
+}) {
+  const name = guideName(guide);
+  return (
+    <View
+      style={styles.title}
+      accessible
+      accessibilityRole="header"
+      accessibilityLabel={['Opportunity', name, ...spoken].join(', ')}
+    >
+      <Eyebrow>Opportunity</Eyebrow>
+      <Text role="headingSm" numberOfLines={1}>
+        <Notation>{name}</Notation>
+      </Text>
+    </View>
+  );
 }
 
 /** How the guide's tree folds (`FoldBranch`): every branch open at first. */

@@ -569,7 +569,7 @@ describe('a set-up with stored lines (plan, piece 6)', () => {
       const text = host.textContent ?? '';
       const rows = [...host.querySelectorAll<HTMLElement>('[role="button"]')];
       act(() => rows.find((row) => row.getAttribute('aria-label')?.startsWith('6.Bg5'))!.click());
-      act(() => host.querySelector<HTMLElement>('[aria-label="Back to the list"]')!.click());
+      act(() => host.querySelector<HTMLElement>('[aria-label="Close the guide"]')!.click());
       act(() => {
         window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
       });

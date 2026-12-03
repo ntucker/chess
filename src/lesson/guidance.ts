@@ -43,13 +43,15 @@
  *   ends it at once. With traps hidden, no note that holds a trap shows in
  *   Practice, on any turn.
  * - A cue (src/opportunity/cue.ts: the other side's marked mistake) hides
- *   nothing and tests nothing of its own: the mode does. Explore shows its
+ *   nothing and tests nothing of its own: the mode does. Explore tells its
  *   three acts beside every hint, from the cue along the line's moves the
  *   game plays (`cueActs`). In Practice the cue is an ordinary learner
  *   turn, named by nothing before the move; after it, the cue shows found
  *   or missed (`Guidance.opportunity`), as a trap fallen into shows its
  *   card. Where either shows, the mistake's trap shows its note with it
- *   rather than on its own card (`trapIn`).
+ *   rather than on its own card (`trapIn`). In Explore the cue's card opens
+ *   its set-up's guide, unless an opened guide's tree already holds it
+ *   (`cueGuide` in ./opportunityGuide.ts).
  * - While a note's idea plays back, the board is the playback's: nothing else
  *   is drawn, and the preview it started from stays.
  * - While a piece is dragged, or selected by a click, the board draws only
