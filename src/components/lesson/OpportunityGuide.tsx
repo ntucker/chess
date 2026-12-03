@@ -39,7 +39,7 @@ interface Props {
   readonly here: PositionKey;
   /** The learner picks a row: the game goes to that branch, `path` the moves from the set-up. */
   readonly onJump: (path: readonly Uci[]) => void;
-  /** Back to the list, as the game was left. */
+  /** Closes the guide: back to the game, and the page it was opened from, as left. */
   readonly onBack: () => void;
   readonly density: Density;
 }
@@ -81,7 +81,7 @@ export function OpportunityGuide({
   return (
     <View style={styles.guide}>
       <View style={styles.head}>
-        <IconActions actions={[{ icon: 'arrow-back', tip: 'Back to the list', onPress: onBack }]} />
+        <IconActions actions={[{ icon: 'arrow-back', tip: 'Close the guide', onPress: onBack }]} />
         <GuideTitle guide={guide} spoken={spokenMeters(meters)} />
         <Meters {...meters} meter={styles.meter} />
       </View>
