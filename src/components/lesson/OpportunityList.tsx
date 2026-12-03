@@ -663,13 +663,12 @@ function Row({
   const { mates } = setup;
   const pointed = previewed !== undefined && sameOpportunity(previewed, setup);
   const preview = () => onPreview(setup);
-  const previewPress = usePreviewPress(preview, onPreviewEnd, () => pointed);
-  // The row's preview goes with it, or a still mouse would leave a stale one
-  // up. The finder sharpens its rows in place as it searches (a row's
-  // likeliest mistake can change), so a row pointed at under its old set-up
-  // previews its new one; and a row that leaves the list ends its preview.
-  // The rows do it, not the screen, since only the list builds them (from the
-  // lesson, the saved finds and the finder), so the screen holds a copy.
+  const previewPress = usePreviewPress(preview, onPreviewEnd, pointed);
+  // The finder sharpens its rows in place as it searches (a row's likeliest
+  // mistake can change), so a row pointed at under its old set-up previews its
+  // new one, or a still mouse would leave a stale one up. The rows do it, not
+  // the screen, since only the list builds them (from the lesson, the saved
+  // finds and the finder), so the screen holds a copy.
   const before = useRef(setup);
   const follow = useEffectEvent(() => {
     // Mounting is no change: the row's own set-up already shows, if pointed.
@@ -679,10 +678,6 @@ function Row({
   });
   const drawn = opportunityKey(setup);
   useEffect(() => follow(), [drawn]);
-  const gone = useEffectEvent(() => {
-    if (pointed) onPreviewEnd();
-  });
-  useEffect(() => () => gone(), []);
   const mistake = numberedMove(san, line.length);
   // Without a name, the two moves before it tell apart one mistake played after several.
   const caption = name ? mistake : leadIn(line);

@@ -173,6 +173,12 @@ describe('guideRowPreview', () => {
     });
   });
 
+  it("keeps each row's preview, since every row asks at each render", () => {
+    expect(guideRowPreview(guide, bg5)).toBe(guideRowPreview(guide, bg5));
+    expect(guideRowPreview(guide)).toBe(guideRowPreview(guide));
+    expect(guideRowPreview(guide)).not.toBe(guideRowPreview(guide, bg5));
+  });
+
   it('carries the line further on a deeper row, and draws no answer where the line stops', () => {
     const deeper = bg5.replies.find(({ move }) => move.san === 'Bxd8')!;
     const line = uciLine(...BC5, 'Bg5', 'Nxe4', 'Bxd8');
