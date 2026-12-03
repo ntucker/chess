@@ -22,7 +22,7 @@ import type {
 } from './lesson';
 import { sameLine } from './openings';
 import { guideMove } from './select';
-import { moveGames } from './share';
+import { mostPlayedFirst } from './share';
 
 /** A marked mistake's line, as the board draws and plays it back. */
 export interface Trap {
@@ -81,9 +81,7 @@ export const guideOrder = (
   punishing: Color,
 ): readonly LessonMove[] =>
   // Array.sort is stable, so equal counts keep the file's order.
-  [...guideMoves(lesson, key, punishing)].sort(
-    (a, b) => (moveGames(b, 'all') ?? -1) - (moveGames(a, 'all') ?? -1),
-  );
+  [...guideMoves(lesson, key, punishing)].sort(mostPlayedFirst);
 
 /**
  * The line that `move`, a marked mistake at `key`, starts: the move, then

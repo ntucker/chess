@@ -378,11 +378,17 @@ function checkPerBand(
 
 const COUNT = [isCount, 'one whole count'] as const;
 const SCORE = [isScore, 'one expected score from 0 to 1'] as const;
+/** A mistake's cost (`Mistake.cost`): what it gives away, from `MISTAKE_LOSS` to 1. */
+const MISTAKE_COST = [
+  (cost: number) => cost >= MISTAKE_LOSS && isScore(cost),
+  `from ${MISTAKE_LOSS} (a mistake) to 1`,
+] as const;
 
 /**
  * Checks a position's best-play score and set-up measure: scores in range,
  * one per rating band, a set-up's own best-play score (its payoff counts
- * from it) and a marked reply there (the mistake that makes it one).
+ * from it), a marked reply there (the mistake that makes it one), and its
+ * lines from `pos`, the position's board (`checkLines`).
  */
 function checkScores(
   lesson: Lesson,
@@ -492,8 +498,8 @@ function checkLineMove(
     return;
   }
   checkPerBand(lesson, games, COUNT, `${path}.games`, report, true);
-  if (cost !== undefined && !(cost >= MISTAKE_LOSS && cost <= 1))
-    report(`${path}.cost`, `must be from ${MISTAKE_LOSS} (a mistake) to 1`);
+  const [isCost, range] = MISTAKE_COST;
+  if (cost !== undefined && !isCost(cost)) report(`${path}.cost`, `must be ${range}`);
 }
 
 /**
@@ -511,12 +517,8 @@ function checkMistake(
 ) {
   if (move.book) report(path, BOOK_MARK);
   // A trap a study drew (it carries the study's verdict) holds whatever Stockfish measures; a find is a mistake.
-  const [floor, range] =
-    verdict === undefined
-      ? [MISTAKE_LOSS, `from ${MISTAKE_LOSS} (a mistake) to 1`]
-      : [0, 'from 0 to 1'];
-  if (cost !== undefined && !(cost >= floor && cost <= 1))
-    report(`${path}.cost`, `must be ${range}`);
+  const [isCost, range] = verdict === undefined ? MISTAKE_COST : [isScore, 'from 0 to 1'];
+  if (cost !== undefined && !isCost(cost)) report(`${path}.cost`, `must be ${range}`);
   checkPerBand(lesson, gain, SCORE, `${path}.gain`, report);
   if (name !== undefined && !name.trim()) report(`${path}.name`, 'is empty');
   const key = positionKey(pos);

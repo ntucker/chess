@@ -1,11 +1,12 @@
 import { describe, expect, it } from '@jest/globals';
 
+import { settledAnalysis } from '@/evaluation/evaluation';
 import type { OurTurn, TheirTurn } from '@/opportunity/setups';
 import { at as reached } from '@/opportunity/opportunity.fixture';
 import { OPENING } from '@/opportunity/setups.fixture';
 import { repliesFrom } from '@/opportunity/walk';
 
-import { choiceOrder, mergeLines, withGames } from './setupLines';
+import { choiceOrder, mergeLines, withBestDefence, withGames } from './setupLines';
 
 const RATINGS = [1000, 1200, 1400, 1600, 1800];
 const ORDER = choiceOrder(RATINGS);
@@ -85,6 +86,17 @@ describe('mergeLines', () => {
     });
   });
 
+  it('counts a band that chose another move where the chosen line ends', () => {
+    const won: OurTurn = { end: { kind: 'won', score: 0.9 }, uci: 'w' };
+    const at1400: TheirTurn = { replies: [reply('a', won)] };
+    const at1200: TheirTurn = { replies: [reply('a', ours('x', reply('p', open)))] };
+    // 1000 stops with the same move, which is no other choice.
+    const at1000: TheirTurn = { replies: [reply('a', { end: { kind: 'open' }, uci: 'w' })] };
+    const { lines, differing } = mergeLines([at1000, at1200, at1400], ORDER);
+    expect(lines).toEqual({ moves: [{ uci: 'a', then: { moves: [{ uci: 'w' }], end: 'won' } }] });
+    expect(differing).toBe(1);
+  });
+
   it('merges identical walks into that walk', () => {
     const walk: TheirTurn = {
       replies: [reply('a', ours('x', reply('p', open), reply('q', open)))],
@@ -96,6 +108,25 @@ describe('mergeLines', () => {
         ORDER,
       ),
     ).toEqual({ lines: one, differing: 0 });
+  });
+});
+
+describe('withBestDefence', () => {
+  const lines = { moves: [{ uci: 'a', then: { moves: [{ uci: 'x' }] } }, { uci: 'b' }] };
+  const best = (uci: string) => settledAnalysis({ score: 0.6, pawns: 0.5 }, uci);
+
+  it("puts White's best-play score after the full search's best defence", () => {
+    expect(withBestDefence(lines, best('a')).moves[0]).toEqual({
+      uci: 'a',
+      then: { moves: [{ uci: 'x' }], bestPlay: 0.6 },
+    });
+  });
+
+  it("adds the best defence where no band's walk played it", () => {
+    expect(withBestDefence(lines, best('c')).moves).toEqual([
+      ...lines.moves,
+      { uci: 'c', then: { moves: [], bestPlay: 0.6 } },
+    ]);
   });
 });
 

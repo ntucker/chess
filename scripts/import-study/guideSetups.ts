@@ -26,8 +26,8 @@ import { measureSetup, punishingReply, type Setup } from '@/opportunity/setups';
 import { type Answers, legalChild, type Node, walkTo } from '@/opportunity/walk';
 
 import { linesTo } from './engineCheck';
-import { type FinderHost, settle } from './finderHost';
-import { choiceOrder, mergeLines, withGames } from './setupLines';
+import { allBands, type BandRequest, type FinderHost, settle } from './finderHost';
+import { choiceOrder, mergeLines, withBestDefence, withGames } from './setupLines';
 
 /**
  * The most answers one lesson's set-up step asks for. One set-up took about
@@ -119,55 +119,26 @@ async function setupLines(
 }
 
 /**
- * `lines` with White's best-play score after the set-up's best defence, the
- * first move of `analysis` (the set-up's full search). Every band's walk
- * plays it, since the walk always plays the erring side's best move.
- */
-function withBestDefence(lines: SetupNode, analysis: Analysis | undefined): SetupNode {
-  if (!isFinal(analysis)) throw new Error('A kept set-up has its full search');
-  const [{ uci, evaluation }] = analysis.lines;
-  const bestPlay = scoreFor(evaluation, 'white');
-  if (!lines.moves.some((move) => move.uci === uci))
-    throw new Error(`No walk played the set-up's best defence ${uci}`);
-  return {
-    ...lines,
-    moves: lines.moves.map((move) =>
-      move.uci === uci ? { ...move, then: { moves: [], ...move.then, bestPlay } } : move,
-    ),
-  };
-}
-
-/**
  * `lines` from the set-up `entered` with each band's games (`withGames`),
  * asking each band's host (`hosts`, in the bands' order) for the replies it
  * lacks, a level of the tree a round; `asking` hears how many each round asks for.
  */
-async function counted(
+const counted = (
   lines: SetupNode,
   entered: Node,
   hosts: readonly FinderHost[],
   asking: (missing: number) => void,
-): Promise<SetupNode> {
-  for (let asked = new Set<string>(); ;) {
-    const missing = new Map<string, { band: number; node: Node }>();
-    const done = withGames(lines, entered, hosts.length, (node, band) => {
-      const replies = hosts[band].answers.replies(node);
-      if (!replies) missing.set(`${band} ${node.key}`, { band, node });
-      return replies;
-    });
-    if (done) return done;
-    const again = [...missing.keys()].find((id) => asked.has(id));
-    if (again) throw new Error(`The host didn't answer the replies it was asked for: ${again}`);
-    asked = new Set(missing.keys());
-    asking(missing.size);
-    for (const [band, host] of hosts.entries())
-      await host.answer(
-        [...missing.values()].flatMap(({ band: of, node: spot }) =>
-          of === band ? [{ kind: 'replies' as const, spot }] : [],
-        ),
-      );
-  }
-}
+): Promise<SetupNode> =>
+  settle(
+    allBands(hosts),
+    (ask: (request: BandRequest) => void) =>
+      withGames(lines, entered, hosts.length, (node, band) => {
+        const replies = hosts[band].answers.replies(node);
+        if (!replies) ask({ kind: 'replies', spot: node, band });
+        return replies;
+      }),
+    (_, missing) => asking(missing),
+  );
 
 /**
  * The set-up `line`'s last move enters in `lesson`, measured on each of

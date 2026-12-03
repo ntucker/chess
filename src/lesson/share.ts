@@ -15,6 +15,10 @@ export const moveGames = ({ games }: LessonMove | SetupMove, band: Band) => coun
 export const positionGames = ({ games }: LessonPosition | SetupNode, band: Band) =>
   countIn(games, band);
 
+/** Orders moves the most played over every band first, those without counts last. */
+export const mostPlayedFirst = (a: LessonMove | SetupMove, b: LessonMove | SetupMove) =>
+  (moveGames(b, 'all') ?? -1) - (moveGames(a, 'all') ?? -1);
+
 const countIn = (games: readonly number[] | undefined, band: Band) =>
   band === 'all' ? games?.reduce((sum, n) => sum + n, 0) : games?.[band];
 

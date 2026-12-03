@@ -13,8 +13,9 @@
  * choices). Counts come last (`withGames`), asked top down, so a band no game
  * of reaches a position isn't asked there.
  */
+import { type Analysis, isFinal, scoreFor } from '@/evaluation/evaluation';
 import type { SetupMove, SetupNode, Uci } from '@/lesson/lesson';
-import { moveGames } from '@/lesson/share';
+import { mostPlayedFirst } from '@/lesson/share';
 import type { OurTurn, TheirTurn } from '@/opportunity/setups';
 import { legalChild, type Node, type Replies } from '@/opportunity/walk';
 
@@ -75,16 +76,16 @@ export function mergeLines(
     const bands = present(turns);
     if (!bands.length) return undefined;
     const [, chosen] = bands[0];
+    const after: (TheirTurn | undefined)[] = [];
+    for (const [band, turn] of bands) {
+      if (turn.uci !== chosen.uci) differing++;
+      else if (!('end' in turn)) after[band] = turn.then;
+    }
     if ('end' in chosen) {
       const { kind } = chosen.end;
       // Checkmate and a game over the board tells; an open line just stops.
       if (kind !== 'mate' && kind !== 'won') return undefined;
       return { moves: chosen.uci ? [{ uci: chosen.uci }] : [], end: kind };
-    }
-    const after: (TheirTurn | undefined)[] = [];
-    for (const [band, turn] of bands) {
-      if (!('end' in turn) && turn.uci === chosen.uci) after[band] = turn.then;
-      else differing++;
     }
     const then = theirs(after);
     return { moves: [{ uci: chosen.uci, ...(then && { then }) }] };
@@ -92,6 +93,29 @@ export function mergeLines(
 
   const lines = theirs(walks);
   return { lines, differing };
+}
+
+/**
+ * `lines` with White's best-play score after the set-up's best defence, the
+ * first move of `analysis` (the set-up's full search). The walk plays the
+ * erring side's best by its sketch, and only where the replies over the
+ * share floor leave games for it, so where no band's walk played the full
+ * search's best, it joins the lines with nothing after it.
+ */
+export function withBestDefence(lines: SetupNode, analysis: Analysis | undefined): SetupNode {
+  if (!isFinal(analysis)) throw new Error('A kept set-up has its full search');
+  const [{ uci, evaluation }] = analysis.lines;
+  if (!uci) throw new Error("The set-up's full search names no move");
+  const bestPlay = scoreFor(evaluation, 'white');
+  const moves: readonly SetupMove[] = lines.moves.some((move) => move.uci === uci)
+    ? lines.moves
+    : [...lines.moves, { uci }];
+  return {
+    ...lines,
+    moves: moves.map((move) =>
+      move.uci === uci ? { ...move, then: { moves: [], ...move.then, bestPlay } } : move,
+    ),
+  };
 }
 
 /** What a band reached no game of reads: no games, so none of its moves either. */
@@ -130,7 +154,7 @@ export function withGames(
     });
     return {
       ...node,
-      moves: counted.sort((a, b) => moveGames(b, 'all')! - moveGames(a, 'all')!),
+      moves: counted.sort(mostPlayedFirst),
       games: answers.map((answer) => answer!.games ?? 0),
     };
   };
