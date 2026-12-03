@@ -78,7 +78,7 @@ export function keeperOfRows(fade: number, around?: Keeper): Keeper {
   /** Its height as last laid out. */
   let height: number | undefined;
   const scrollTo = (y: number) => {
-    // First, so its scroll event, whenever it comes, reads as this scroll.
+    // First, so a scroll event fired at once, inside `scrollTo`, reads as this scroll.
     top = y;
     view?.scrollTo({ y, animated: false });
   };

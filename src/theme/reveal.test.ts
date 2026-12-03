@@ -25,9 +25,10 @@ describe('revealOffset', () => {
 /**
  * A scroll view on screen from `top` (its edge), `height` tall, and a row at
  * content offset `y` in it: their boxes follow its scroll as a browser's do.
- * A `late` one applies a scroll asked for only once it `settle`s, as native does.
+ * A `late` one applies a scroll asked for only once it `settle`s, as native does;
+ * `onScroll` hears each scroll asked for at once.
  */
-function pane(edge: number, height: number, late = false) {
+function pane(edge: number, height: number, late = false, onScroll?: (y: number) => void) {
   let asked: number | undefined;
   const view: Scroller & { edge: number; height: number; scrollTop: number; settle(): void } = {
     edge,
@@ -37,6 +38,7 @@ function pane(edge: number, height: number, late = false) {
     scrollTo: ({ y }) => {
       if (late) asked = y;
       else view.scrollTop = y;
+      onScroll?.(y);
     },
     settle: () => {
       if (asked !== undefined) view.scrollTop = asked;
@@ -113,13 +115,8 @@ describe('keeperOfRows', () => {
   });
 
   it('keeps the row through its own scroll, whose event may come at once', () => {
-    const { view, row } = pane(500, 200);
     const keeper = keeperOfRows(FADE);
-    const scrollTo = view.scrollTo;
-    view.scrollTo = (options) => {
-      scrollTo(options);
-      keeper.scrolled(options.y);
-    };
+    const { view, row } = pane(500, 200, false, (y) => keeper.scrolled(y));
     keeper.attach(view);
     keeper.resized(200);
     view.scrollTop = 100;
@@ -128,7 +125,7 @@ describe('keeperOfRows', () => {
     view.edge = 560;
     view.height = 140;
     keeper.resized(140);
-    // Still kept: at the new edge, not held below it (110).
+    // Shown again at its own offset (50), not left where the resize scrolled (110).
     expect(view.scrollTop).toBe(50);
   });
 
