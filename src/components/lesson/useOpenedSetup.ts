@@ -69,7 +69,8 @@ export function useOpenedSetup({
   const finderOne = at(finder.found);
   const [lastFound, setLastFound] = useState<SavedSetup>();
   if (finderOne && finderOne !== lastFound) setLastFound(finderOne);
-  const foundOne = finderOne ?? (lastFound && at([lastFound]));
+  const foundOne =
+    finderOne ?? (lastFound && savedKey(lastFound) === opened ? lastFound : undefined);
   const seed = lessonGuide ? undefined : (savedOne ?? foundOne);
   const side = picked?.side;
   const measuring = !!seed && !seed.measured && !!side && active;
