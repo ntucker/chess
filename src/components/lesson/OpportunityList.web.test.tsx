@@ -22,6 +22,7 @@ import { themes } from '@/theme/theme';
 
 import type { FinderProps, OpenOpportunity, SavedProps } from './OpportunityList';
 import { type OpenedOpportunity, OpportunityPanel } from './OpportunityPanel';
+import { pointer, press } from './pointing.fixture';
 
 // Its font needs Expo's asset registry too.
 jest.mock('@expo/vector-icons/Ionicons', () => () => null);
@@ -181,25 +182,6 @@ const rowsIn = (host: HTMLElement) =>
   [...host.querySelectorAll<HTMLElement>('[role="button"]')].filter(
     (row) => !CONTROLS.includes(row.getAttribute('aria-label')!),
   );
-
-/** A pointer of `pointerType` moving on `row`, or leaving it for the page. */
-const pointer = (row: HTMLElement, type: 'pointermove' | 'pointerout', pointerType: string) =>
-  act(() => {
-    // jsdom has no PointerEvent: a mouse event that carries the pointer's type.
-    const event = new MouseEvent(type, {
-      bubbles: true,
-      relatedTarget: type === 'pointerout' ? document.body : null,
-    });
-    row.dispatchEvent(Object.assign(event, { pointerType }));
-  });
-
-/** A press going down on `row`, or lifting from it. */
-const press = (row: HTMLElement, type: 'mousedown' | 'mouseup') =>
-  act(() => {
-    row.dispatchEvent(
-      new MouseEvent(type, { bubbles: true, button: 0, buttons: type === 'mousedown' ? 1 : 0 }),
-    );
-  });
 
 /** The position after `line`. */
 const positionAfter = (line: readonly Uci[]) => lineKeys(line).at(-1)!;
@@ -528,18 +510,6 @@ describe('a set-up with stored lines (plan, piece 6)', () => {
   /** The Stafford as shipped, its set-ups storing their lines. */
   const GUIDED = SHIPPED;
   const key = positionAfter(uciLine(...BC5));
-  const guide = opportunityGuide(GUIDED, key, BAND)!;
-  /** The guide opened, at its set-up. */
-  const openedAt = (
-    onJump: OpenedOpportunity['onJump'] = () => {},
-    onBack = () => {},
-  ): OpenedOpportunity => ({
-    guide,
-    meters: {},
-    here: key,
-    onJump,
-    onBack,
-  });
 
   it('reads as cause and effect, and opens in place with the game where it is', () => {
     const onGuide = jest.fn<Props['onGuide']>();
@@ -555,7 +525,15 @@ describe('a set-up with stored lines (plan, piece 6)', () => {
   it("shows the opened set-up's guide in the list's place: get there, then every reply", () => {
     const onJump = jest.fn<OpenedOpportunity['onJump']>();
     const onBack = jest.fn();
-    const opened = openedAt(onJump, onBack);
+    const opened: OpenedOpportunity = {
+      guide: opportunityGuide(GUIDED, key, BAND)!,
+      meters: {},
+      here: key,
+      onJump,
+      onPreview: () => {},
+      onPreviewEnd: () => {},
+      onBack,
+    };
     const shown = render({ lesson: GUIDED, opened }, (host) => {
       const text = host.textContent ?? '';
       const rows = [...host.querySelectorAll<HTMLElement>('[role="button"]')];
@@ -573,15 +551,6 @@ describe('a set-up with stored lines (plan, piece 6)', () => {
     expect(onJump).toHaveBeenCalledWith(uciLine(...BC5, 'Bg5', 'Nxe4').slice(BC5.length));
     // The back button, then Escape.
     expect(onBack).toHaveBeenCalledTimes(2);
-  });
-
-  it('folds a branch with its chevron', () => {
-    render({ lesson: GUIDED, opened: openedAt() }, (host) => {
-      const fold = host.querySelector<HTMLElement>('[aria-label="Lines after Bg5"]')!;
-      expect(fold.getAttribute('aria-expanded')).toBe('true');
-      act(() => fold.click());
-      expect(fold.getAttribute('aria-expanded')).toBe('false');
-    });
   });
 
   it('sets the listed set-ups further down its guide under its row, and counts the rest, which open its guide', () => {

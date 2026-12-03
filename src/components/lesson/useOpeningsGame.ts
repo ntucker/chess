@@ -4,6 +4,7 @@ import { type Dispatch, use, useDeferredValue, useEffect, useReducer, useState }
 import { AT_ONCE } from '@/components/navigation';
 import { type GameAction, gameReducer, type GameState, startGame } from '@/game/game';
 import type { GameStore } from '@/game/useGame';
+import type { PositionKey } from '@/lesson/lesson';
 import {
   lessonHref,
   type LessonIndex,
@@ -202,13 +203,8 @@ export function useOpeningsGame(at: Address, entry: string | undefined) {
     // The entry's opportunity changed in place (closed with nothing under it): the game stays.
     setSynced({ ...synced, at });
   } else {
-    // Once the sends on their way arrive, the address is the last one's.
-    const inFlight = synced.sent.at(-1);
-    const next = nextSend(index, inFlight ?? synced.at, side, picked, game, played);
-    // One set on its way at a time: once it arrives, the next names the game as it is then.
-    if (next && !(next.how === 'set' && inFlight?.how === 'set')) {
-      setSynced({ ...synced, sent: [...synced.sent, next] });
-    }
+    const next = nextSend(index, synced, side, picked, game, played);
+    if (next) setSynced({ ...synced, sent: [...synced.sent, next] });
   }
   // Saves the side whenever an address or a resumed game sets it, not on
   // each address: a lesson of the same side leaves the setting as it is.
@@ -222,7 +218,7 @@ export function useOpeningsGame(at: Address, entry: string | undefined) {
     else if (sending) {
       const { how, address, ...params } = sending;
       const pathname = address === undefined ? '/' : lessonHref(address);
-      if (how === 'set') router.setParams({ ...DROPPED, ...params });
+      if (how === 'set') router.setParams({ ...CLEARED_START_PARAMS, ...params });
       else
         router.replace(params.opportunity === undefined ? pathname : { pathname, params }, AT_ONCE);
     }
@@ -290,33 +286,31 @@ export function useOpeningsGame(at: Address, entry: string | undefined) {
 const playedHere = (played: PlayedGame | undefined, moves: readonly string[]) =>
   played && sameLine(played.moves, moves) ? played : undefined;
 
-/** The start params cleared from the address. */
-const DROPPED = Object.fromEntries(START_PARAMS.map((param) => [param, undefined]));
+/** Every start param cleared, for a set to clear those it doesn't name. */
+const CLEARED_START_PARAMS = Object.fromEntries(START_PARAMS.map((param) => [param, undefined]));
 
 /**
- * The address to send so it follows the game, from the one it is bound for:
- * the lesson the game picks; in an opportunity's, the game itself (`played`
- * where the board holds that game), since its key means nothing without it;
- * else the variation or moves dropped once a move leaves their line (so the
- * same link starts it afresh).
+ * The address to send so it follows the game, from the one it is bound for
+ * (the last send on its way, else the one it has): the lesson the game picks;
+ * in an opportunity's, the game itself (`shownAddress`), since its key means
+ * nothing without it; else the variation or moves dropped once a move leaves
+ * their line (so the same link starts it afresh).
  */
 function nextSend(
   index: LessonIndex<LessonId>,
-  bound: Address,
+  { at, sent }: Synced,
   side: Color,
   picked: LessonId | undefined,
-  { moves, ply }: GameState,
+  game: GameState,
   played: PlayedGame | undefined,
 ): Send | undefined {
-  // An opportunity's address in a lesson: the game it shows.
+  const inFlight = sent.at(-1);
+  const bound: Address = inFlight ?? at;
+  const { opportunity } = bound;
   const shows =
-    picked === undefined || bound.opportunity === undefined
+    picked === undefined || opportunity === undefined
       ? undefined
-      : opportunityHref(picked, moves, bound.opportunity, ply, playedHere(played, moves)).params;
-  if (shows && picked === bound.address) {
-    const set = { address: picked, ...shows };
-    return sameAddress(bound, set) ? undefined : { ...set, how: 'set' };
-  }
+      : shownAddress(picked, opportunity, game, played);
   const opens = opensAt(index, bound);
   if (picked !== bound.address) {
     // Back from a pick returns to the start, unless the start's own moves
@@ -324,12 +318,30 @@ function nextSend(
     const startPicks = opens !== undefined && lessonOf(index, side, opens) === picked;
     return bound.address === undefined && picked !== undefined && !startPicks
       ? { address: picked, how: 'push' }
-      : { address: picked, how: 'replace', opportunity: bound.opportunity, ...shows };
+      : { address: picked, how: 'replace', opportunity, ...shows };
   }
-  return opens !== undefined && !sameLine(moves, opens)
+  // Within the lesson, every send is a set, one on its way at a time: once it
+  // arrives, the next names the game as it is then.
+  if (inFlight?.how === 'set') return undefined;
+  if (shows) return sameAddress(bound, shows) ? undefined : { ...shows, how: 'set' };
+  return opens !== undefined && !sameLine(game.moves, opens)
     ? { address: picked, how: 'set' }
     : undefined;
 }
+
+/**
+ * An opportunity's address in `lesson`, naming the game it shows: its moves,
+ * the move shown, and where it was played while the board holds that game.
+ */
+const shownAddress = (
+  lesson: LessonId,
+  opportunity: PositionKey,
+  { moves, ply }: GameState,
+  played: PlayedGame | undefined,
+) => ({
+  address: lesson,
+  ...opportunityHref(lesson, moves, opportunity, ply, playedHere(played, moves)).params,
+});
 
 /**
  * What the learner does on the board, made on the position the page shows:

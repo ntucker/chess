@@ -5,7 +5,8 @@ import {
   unstable_useIsNavigating,
   useNavigation,
 } from 'expo-router';
-import { startTransition } from 'react';
+import { type MouseEvent, startTransition } from 'react';
+import type { GestureResponderEvent } from 'react-native';
 
 /**
  * Navigation to a page that loads first, such as another lesson: outside a
@@ -65,3 +66,33 @@ export function useBack(fallback: Href) {
  * marks it unstable (`unstable_useIsNavigating`): check it on an upgrade.
  */
 export const useNavigating = unstable_useIsNavigating;
+
+/**
+ * `router.push`, from a page that may be one being left: while a navigation
+ * is under way it pushes nothing, whatever the target. A button stays up
+ * until the page it opens is ready, so a second tap would push that page
+ * again, and Back would show it once more. Expo Router queues each push with
+ * an urgent update (its transition starts after), which React commits before
+ * the next tap, so the second tap's handler sees the first's navigation.
+ * `router.setParams`, which a move within a lesson sends (`useOpeningsGame`),
+ * skips that queue: such a move is no navigation here, so it blocks no push.
+ */
+export function usePushUnlessNavigating() {
+  const navigating = useNavigating();
+  return (href: Href) => {
+    if (!navigating) router.push(href);
+  };
+}
+
+/** A tap, or a left click with no modifier key: other clicks open `href` as the browser does. */
+export const isPlainPress = (event: MouseEvent<HTMLAnchorElement> | GestureResponderEvent) =>
+  !('button' in event) ||
+  (event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey);
+
+/** A link's press that goes with `go` in place of the link's own navigation on a plain press. */
+export const onPlainPress =
+  (go: () => void) => (event: MouseEvent<HTMLAnchorElement> | GestureResponderEvent) => {
+    if (!isPlainPress(event)) return;
+    event.preventDefault();
+    go();
+  };

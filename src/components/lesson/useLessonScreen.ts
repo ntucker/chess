@@ -1,9 +1,10 @@
 import { useController, useDLE } from '@data-client/react';
-import { useIsFocused, useRouter } from 'expo-router';
+import { useIsFocused } from 'expo-router';
 import { type ComponentProps, use, useMemo, useState } from 'react';
 
 import type { HeadlineProps } from '@/components/GameStatus';
 import type { Header } from '@/components/Header';
+import { usePushUnlessNavigating } from '@/components/navigation';
 import type { ScoresheetReview } from '@/components/ReviewLinks';
 import type { ShareLink } from '@/components/ShareLink';
 import type { Scoresheet } from '@/components/Scoresheet';
@@ -47,7 +48,7 @@ import {
   shareSource,
 } from '@/lesson/select';
 import { useLesson } from '@/lesson/useLesson';
-import { previewedCandidate, previewedSetup } from '@/lesson/view';
+import { previewedCandidate, previewedGuideRow, previewedSetup } from '@/lesson/view';
 import { RATING_BANDS } from '@/lichess/explorer';
 import { MAIA_RATINGS } from '@/maia/ratings';
 import type { Cue } from '@/opportunity/cue';
@@ -190,7 +191,7 @@ export function useLessonScreen({
   opportunity: opened,
 }: LessonScreenInput): LessonScreenModel {
   const ctrl = useController();
-  const router = useRouter();
+  const push = usePushUnlessNavigating();
   const closeOpportunity = useCloseOpportunity();
   const index = use(LessonIndexContext);
   // Until the device answers, none: the lesson plays its own marks alone.
@@ -220,7 +221,7 @@ export function useLessonScreen({
     rareShown,
     showRare,
     pointRow,
-    pointSetup,
+    pointOpportunity,
     reachCard,
     pointNote,
     leaveNote,
@@ -258,7 +259,7 @@ export function useLessonScreen({
   const cueStatus = acts && cueFacts && { replied: acts.replied, payoff: acts.payoff, ...cueFacts };
   // A guide opens with the whole game where it is.
   const openGuide = (key: PositionKey) => {
-    if (id) router.push(opportunityHref(id, game.moves, key, game.ply, played));
+    if (id) push(opportunityHref(id, game.moves, key, game.ply, played));
   };
   // The guide the cue's card opens, where the list shows.
   const guideOfCue =
@@ -497,17 +498,20 @@ export function useLessonScreen({
             // A history entry of its own, so Back returns to the game as left
             // (`useOpeningsGame`). A row's line replaces the game, an imported
             // one's players with it; a guide opens with the whole game where it is.
-            onOpen: (line, key) => router.push(opportunityHref(id, line, key)),
+            onOpen: (line, key) => push(opportunityHref(id, line, key)),
             onGuide: openGuide,
             opened: guide && {
               guide,
               meters: setupMeters(guideSetup(picked, band, shownLine, guide)),
               here: view.key,
               onJump: (path) => jumpTo(store, guide, path),
+              previewed: previewedGuideRow(guidance.preview),
+              onPreview: pointOpportunity,
+              onPreviewEnd: leave,
               onBack: closeOpportunity,
             },
             previewed: previewedSetup(guidance.preview),
-            onPreview: pointSetup,
+            onPreview: pointOpportunity,
             onPreviewEnd: leave,
             saved: {
               finds: saved,

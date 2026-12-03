@@ -2,7 +2,7 @@ import { describe, expect, it } from '@jest/globals';
 
 import type { PositionKey } from './lesson';
 import type { BoardNote } from './mistakes';
-import { HOLD_MS, type Peek, type PeekAction, peekReducer } from './peek';
+import { HOLD_MS, type Peek, type PeekAction, peekReducer, sameOpportunity } from './peek';
 
 const HERE = 'here' as PositionKey;
 const THERE = 'there' as PositionKey;
@@ -15,11 +15,11 @@ const THIRD = { at: 'row', uci: 'd7d5' } as const;
 type Row = typeof ROW | typeof OTHER | typeof THIRD;
 const SETUP_AT = 'setup' as PositionKey;
 const SETUP = {
-  at: 'setup',
-  setup: { kind: 'setup', at: SETUP_AT, mistake: 'f1d3', mates: false },
+  at: 'opportunity',
+  preview: { kind: 'setup', at: SETUP_AT, mistake: 'f1d3', mates: false },
 } as const;
 /** The same set-up, from a row rendered again. */
-const SAME_SETUP = { at: 'setup', setup: { ...SETUP.setup } } as const;
+const SAME_SETUP = { at: 'opportunity', preview: { ...SETUP.preview } } as const;
 
 type Pointing = Extract<Peek, { kind: 'point' }>;
 type Playing = Extract<Peek, { kind: 'play' }>;
@@ -187,8 +187,21 @@ describe('peekReducer', () => {
   it('points anew at a set-up whose reply or mate became known, since it draws more', () => {
     const setup = pointing({ candidate: SETUP });
     for (const known of [{ reply: 'f5d3' }, { mates: true }]) {
-      const candidate = { at: 'setup', setup: { ...SETUP.setup, ...known } } as const;
+      const candidate = { at: 'opportunity', preview: { ...SETUP.preview, ...known } } as const;
       expect(peekReducer(setup, { type: 'candidate', key: HERE, candidate })).toEqual(
+        pointing({ candidate }),
+      );
+    }
+  });
+
+  it('tells guide rows apart by the moves they draw', () => {
+    const preview = { kind: 'guideRow', at: SETUP_AT, reply: 'f1d3', mistake: true } as const;
+    const row = pointing({ candidate: { at: 'opportunity', preview } });
+    const same = { at: 'opportunity', preview: { ...preview } } as const;
+    expect(peekReducer(row, { type: 'candidate', key: HERE, candidate: same })).toBe(row);
+    for (const other of [{ led: 'c8f5' }, { answer: 'c8d7' }, { mistake: false }]) {
+      const candidate = { at: 'opportunity', preview: { ...preview, ...other } } as const;
+      expect(peekReducer(row, { type: 'candidate', key: HERE, candidate })).toEqual(
         pointing({ candidate }),
       );
     }
@@ -284,5 +297,15 @@ describe('peekReducer', () => {
       );
       expect(peek).toMatchObject({ kind: 'play', candidate: OTHER, step: 1 });
     });
+  });
+});
+
+describe('sameOpportunity', () => {
+  it('tells a list row from a guide row, whatever they draw', () => {
+    const setup = { kind: 'setup', at: HERE, mistake: 'e7e5', mates: false } as const;
+    const guideRow = { kind: 'guideRow', at: HERE, reply: 'e7e5', mistake: false } as const;
+    expect(sameOpportunity(setup, { ...setup })).toBe(true);
+    expect(sameOpportunity(guideRow, { ...guideRow })).toBe(true);
+    expect(sameOpportunity(setup, guideRow)).toBe(false);
   });
 });
