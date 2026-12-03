@@ -29,7 +29,8 @@ export const OPPONENTS: readonly Opponent[] = [
 
 /**
  * Steps saved under an id they no longer have, by the id they have now:
- * Patricia's were named for their ratings until those were measured (#292).
+ * Patricia's were named for their ratings until those were measured (#292),
+ * and these are the meanings those ids had then.
  */
 export const RENAMED_OPPONENTS: Readonly<Record<string, Opponent>> = {
   'patricia-expert': 'patricia-8k',

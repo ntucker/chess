@@ -102,9 +102,9 @@ function tally(pgn: string): Tally {
   let losses = 0;
   for (const game of pgn.split(/\n(?=\[Event )/)) {
     const result = /\[Result "([^"]+)"\]/.exec(game)?.[1];
-    const patriciaWin = /\[White "patricia"\]/.test(game) ? '1-0' : '0-1';
+    const patriciaWinResult = /\[White "patricia"\]/.test(game) ? '1-0' : '0-1';
     if (result === '1/2-1/2') draws++;
-    else if (result === patriciaWin) wins++;
+    else if (result === patriciaWinResult) wins++;
     else if (result === '1-0' || result === '0-1') losses++;
   }
   return { wins, draws, losses };

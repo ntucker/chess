@@ -76,9 +76,10 @@ export const isWholeDepth = (set: readonly SearchLine[], ranks: number, nodeLimi
 
 /**
  * Whether `set` is a whole depth (`isWholeDepth`) deeper than `deepest`, the
- * deepest one taken so far, if any (a finished game's is depth 0): the next
- * one an analysis takes, whose first line's move is the one an opponent
- * plays once the search ends.
+ * depth of the deepest one taken so far, or any whole depth before the first
+ * is taken (a finished game's only line is depth 0): the next one an
+ * analysis takes, whose first line's move is the one an opponent plays once
+ * the search ends.
  */
 export const isDeeperWholeDepth = (
   set: readonly SearchLine[],
