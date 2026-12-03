@@ -202,6 +202,10 @@ describe('useOpeningsGame on the router', () => {
   it('offers no header back to an opportunity opened with nothing under it, as after a reload', async () => {
     await open(`${lessonHref('caro-kann')}?moves=${uciLine('e4', 'c6').join('+')}&opportunity=cue`);
     expect([moves(), latest.back]).toEqual([uciLine('e4', 'c6'), undefined]);
+    // Closed in place, it stays closed as the game moves on.
+    await run(() => router.setParams({ opportunity: undefined }));
+    await play('d2d4');
+    expect([moves(), shown.params.opportunity]).toEqual([uciLine('e4', 'c6', 'd4'), undefined]);
   });
 
   it('starts the other side at `/`, not the lesson the page opened at', async () => {

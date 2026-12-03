@@ -198,6 +198,9 @@ export function useOpeningsGame(at: Address, entry: string | undefined) {
       setPlayed(addressPlayed(at));
     }
     setSynced({ entry, at, sent });
+  } else if (at.opportunity !== synced.at.opportunity) {
+    // The entry's opportunity closed in place (`setParams`), with nothing under it: the game stays.
+    setSynced({ ...synced, at });
   } else {
     // Once the sends on their way arrive, the address is the last one's.
     const inFlight = synced.sent.at(-1);
