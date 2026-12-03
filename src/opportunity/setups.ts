@@ -406,7 +406,12 @@ function setupsFrom(
   };
 
   /** `uci` as a candidate where it is judged (`judged`) and is the best (`best`) or worth trying. */
-  const tried = (node: Node, uci: Uci, judged: MoveLoss | undefined, best = false): Candidate[] =>
+  const asCandidate = (
+    node: Node,
+    uci: Uci,
+    judged: MoveLoss | undefined,
+    best = false,
+  ): Candidate[] =>
     judged && (best || worthTrying(node, uci, judged)) ? [{ uci, cost: judged.loss }] : [];
 
   /**
@@ -417,7 +422,7 @@ function setupsFrom(
   const candidates = (node: Node, analysis: Analysis) =>
     analysis.lines.slice(0, limits.ourMoves).flatMap(({ uci }, rank) => {
       if (!uci) return [];
-      return tried(node, uci, moveLoss(analysis, undefined, uci, side), rank === 0);
+      return asCandidate(node, uci, moveLoss(analysis, undefined, uci, side), rank === 0);
     });
 
   /**
@@ -447,7 +452,7 @@ function setupsFrom(
       ...candidates(node, analysis),
       ...unlisted.flatMap((uci) => {
         const after = sketch(legalChild(node, uci, 0));
-        return tried(node, uci, after && moveLoss(analysis, after, uci, side));
+        return asCandidate(node, uci, after && moveLoss(analysis, after, uci, side));
       }),
     ];
   };
