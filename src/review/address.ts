@@ -97,8 +97,8 @@ export function addressOrigin(address: OriginParams) {
   return { players, link: gameLink(from), ended: result };
 }
 
-/** The `ply` an address shows `moves` at: none at their last (or none given), which it shows unless told. */
-const shownPly = (moves: readonly Uci[], ply: number | undefined) =>
+/** The `ply` param of an address showing `moves` after `ply` of them: none at the last, or none given, which an address shows unless told. */
+const plyParam = (moves: readonly Uci[], ply: number | undefined) =>
   ply !== undefined && ply < moves.length && { ply: String(ply) };
 
 /**
@@ -118,7 +118,7 @@ export function positionHref(
 ) {
   const at = {
     moves: moves.join(' '),
-    ...shownPly(moves, ply),
+    ...plyParam(moves, ply),
     ...originParams(origin),
   };
   return lesson
@@ -171,4 +171,4 @@ export const opportunityHref = (
   moves: readonly Uci[],
   opportunity: PositionKey,
   ply?: number,
-) => lessonPlayedHref(lesson, moves, { opportunity, ...shownPly(moves, ply) });
+) => lessonPlayedHref(lesson, moves, { opportunity, ...plyParam(moves, ply) });

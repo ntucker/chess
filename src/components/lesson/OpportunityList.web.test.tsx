@@ -627,7 +627,8 @@ describe('a set-up with stored lines (plan, piece 6)', () => {
     const setIn = labels.slice(at + 1, further);
     for (const each of deeper) {
       const { san, line } = listed.get(each)!;
-      expect(setIn).toContainEqual(expect.stringMatching(`^${numberedMove(san, line.length)}, `));
+      const label = `${numberedMove(san, line.length)}, `;
+      expect(setIn.some((each) => each.startsWith(label))).toBe(true);
     }
   });
 });

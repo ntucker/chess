@@ -201,7 +201,7 @@ export function OpportunityList({
     <Fragment key={markId(row.setup.at, row.setup.mistake)}>
       {rowView(row)}
       {row.nested?.map((child) => rowView(child, true))}
-      {row.further ? <FurtherRow row={row} actions={actions} /> : null}
+      {row.further ? <FurtherRow row={row} further={row.further} actions={actions} /> : null}
     </Fragment>
   ));
   // Every cue the lesson lists from its start, so a find on one the board has passed stays off the finder's and saved parts.
@@ -530,9 +530,9 @@ function measuredRow(
 
 /**
  * `rows`, the set-ups ranked best first, with each one further down a
- * higher row's guide (`OpportunityGuide.nested`), or down the guide of one
- * moved under it, moved under it, indented; the rest of those trees'
- * set-ups only counted (`ListRow.further`).
+ * higher row's guide (`OpportunityGuide.nested`), at any depth through the
+ * guides of the set-ups moved under it, moved under it, indented; the ones
+ * no row of the list shows only counted (`ListRow.further`).
  */
 function nestRows(rows: readonly ListRow[]): ListRow[] {
   const byKey = new Map(rows.map((row) => [row.next, row]));
@@ -767,13 +767,16 @@ function Row({
  */
 function FurtherRow({
   row,
+  further,
   actions: { styles, onGuide },
 }: {
   readonly row: ListRow;
+  /** How many: `row.further`, once there are some. */
+  readonly further: number;
   readonly actions: RowActions;
 }) {
   const { color } = useTheme().theme.semantic;
-  const words = `${plural(row.further!, 'set-up')} further down`;
+  const words = `${plural(further, 'set-up')} further down`;
   return (
     <View style={STATIC.line}>
       <Pressable
