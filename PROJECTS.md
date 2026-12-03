@@ -12,6 +12,12 @@ names what that process leaves to the repository.
 
 - Repository: `ntucker/chess`, default branch `main`.
 - Required checks: `Format, lint, typecheck and test`, `Build`, `Publish`, `Layout`, `Cursor Bugbot`.
+- Sign-off review: Staff, posting on ntucker's account. Its verdict is the most recently edited
+  comment that starts with `**Staff Reviewer:**`, not counting those that go on `superseded by` or
+  `adversarial`. It approves when it reads `LGTM <head>` or `LGTM+FOLLOW_UP <head>` (`at <head>`
+  also counts; `<head>` is 7 or more characters of the head SHA). `reviewing` means wait, and so
+  does an `adversarial` comment that reads `CHANGE_THIS_PR`. Lead's end-to-end comments don't gate
+  autoland.
 - PR preview: `https://ntucker.github.io/chess/pr-preview/pr-<N>/`.
 - Waits for the person: `scripts/replace-site.mjs`.
 
