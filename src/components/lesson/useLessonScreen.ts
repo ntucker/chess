@@ -14,7 +14,7 @@ import type { BoardColumn } from '@/components/Stage';
 import { gameLink, type GameLinkTarget } from '@/game/origin';
 import { type Color, colorName, opposite, playMove, readPositionKey } from '@/game/replay';
 import type { GameStore } from '@/game/useGame';
-import { listsOpportunities, listsTopMoves, shownRows } from '@/lesson/guidance';
+import { listsOpportunities, listsTopMoves, showsGuideTree, shownRows } from '@/lesson/guidance';
 import { countedBranches, guideWalk } from '@/lesson/guideWalk';
 import {
   type Lesson,
@@ -214,8 +214,8 @@ export function useLessonScreen({
   // The opportunity the address opened, as its guide where the lesson guides it, the learner's saved finds written in.
   const guide =
     opened === undefined || !withSaved ? undefined : opportunityGuide(withSaved, opened, band);
-  // What a Practice run plays while it is open (`guideWalk`).
-  const walk = guide && guideWalk(lesson, guide);
+  // What a Practice run plays while it is open (`guideWalk`), from the lesson the guide reads.
+  const walk = guide && withSaved && guideWalk(withSaved, guide);
   const {
     game,
     picking,
@@ -524,7 +524,7 @@ export function useLessonScreen({
                 meters: setupMeters(guideSetup(picked, band, shownLine, guide)),
                 place,
                 marks: guideMarks(walk, progress, guide.replies),
-                practice: listing ? undefined : countedBranches(walk, guide),
+                practice: showsGuideTree(mode) ? undefined : countedBranches(walk, guide),
                 onJump: (path) => jumpTo(store, guide, path),
                 previewed: previewedGuideRow(guidance.preview),
                 onPreview: pointOpportunity,

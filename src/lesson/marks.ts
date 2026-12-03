@@ -66,7 +66,7 @@ export function opportunityMarks(
   };
 }
 
-/** A move's mark, to `next`: passed once clean runs pass every line end below it, else seen once shown. */
+/** A move's mark, to `next`: a clean run's move's `reachedMark`, any other's seen once shown. */
 const moveMark = (
   lesson: Lesson,
   sets: MarkSets,

@@ -253,6 +253,13 @@ export const movesSwitchApplies = (mode: LessonMode) => mode === 'explore';
  */
 export const listsOpportunities = (mode: LessonMode) => mode === 'explore';
 
+/**
+ * Whether an opened opportunity shows its whole tree, the learner's answers
+ * in it: in Explore. In Practice it lists only the replies a run passes, with
+ * their marks, since the answers are what Practice tests.
+ */
+export const showsGuideTree = (mode: LessonMode) => mode === 'explore';
+
 /** Whether Stockfish's top moves are listed: in Explore, past the guide's moves. */
 export const listsTopMoves = (view: LessonView, mode: LessonMode) =>
   mode === 'explore' && view.place !== 'inside';

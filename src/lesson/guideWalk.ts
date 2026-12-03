@@ -1,18 +1,17 @@
 /**
  * Practice inside an opened opportunity's guide (docs/plans/opportunity-guide.md,
- * piece 9): the run walks the guide as its lesson. The learner's moves are
- * the guide's, each a book or guide move, so a clean run, the passed marks and the opponent's steering
- * (`cleanRun.ts`, `marks.ts`) follow the guide's lines with no rule of their
- * own, and the lesson's own lines, line ends and index stay as they are.
+ * piece 9): the run walks the guide as its lesson, so a clean run, the
+ * passed marks and the opponent's steering (`cleanRun.ts`, `marks.ts`)
+ * follow the guide's lines with no rule of their own. The lesson's own
+ * lines, line ends and index stay as they are.
  */
 import type { Chess } from 'chessops/chess';
 
 import { parsePosition, playMove, positionKey } from '@/game/replay';
 
-import { countedReplies } from './cleanRun';
+import { countedMoves } from './cleanRun';
 import type { Lesson, LessonMove, LessonPosition, PositionKey, SetupNode, Uci } from './lesson';
 import type { GuideReply, OpportunityGuide } from './opportunityGuide';
-import { positionGames } from './share';
 
 /** The part of a guide its walk reads: where its set-up is and the moves that get there. */
 type GuideLine = Pick<OpportunityGuide, 'key' | 'line'>;
@@ -55,8 +54,6 @@ function buildWalk(lesson: Lesson, { key, line }: GuideLine): Lesson {
         ...stored,
         ...own,
         uci,
-        // Where the openings are picked, the lesson drops its counts (`withOpenings`).
-        games: own?.games ?? stored.games,
         // The guide's move where the book plays another or none: book only in this walk.
         ...(learner && !own?.book && { guided: true }),
       };
@@ -75,8 +72,8 @@ function buildWalk(lesson: Lesson, { key, line }: GuideLine): Lesson {
         games: move.games,
         ...(move.cost !== undefined && { mistake: { cost: move.cost } }),
       });
-      if (move.then?.moves.length) walkLines(move.then, after);
-      else entryAt(positionKey(after));
+      // A line's last node keeps an entry with no moves, which ends the line.
+      walkLines(move.then ?? NO_MOVES, after);
     }
   };
   const pos = parsePosition(lesson.start)!;
@@ -86,6 +83,9 @@ function buildWalk(lesson: Lesson, { key, line }: GuideLine): Lesson {
   return { ...lesson, positions };
 }
 
+/** A stored line's end: no moves after it. */
+const NO_MOVES: SetupNode = { moves: [] };
+
 /**
  * The replies at `guide`'s set-up a Practice run passes, each with a mark:
  * those that count (`countedReplies`, over every band) in its `walk`, in the
@@ -93,9 +93,6 @@ function buildWalk(lesson: Lesson, { key, line }: GuideLine): Lesson {
  * 6.Nc3 (7% of all games).
  */
 export function countedBranches(walk: Lesson, guide: OpportunityGuide): readonly GuideReply[] {
-  const entry = walk.positions[guide.key];
-  const counted = new Set(
-    countedReplies(entry.moves, positionGames(entry, 'all')).map(({ uci }) => uci),
-  );
+  const counted = new Set(countedMoves(walk.positions[guide.key], false).map(({ uci }) => uci));
   return guide.replies.filter(({ move }) => counted.has(move.uci));
 }

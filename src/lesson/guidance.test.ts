@@ -12,6 +12,7 @@ import {
   type LessonSwitches,
   listedEngineMoves,
   listsOpportunities,
+  showsGuideTree,
   notePlayback,
   type ShownIdea,
   shownRows,
@@ -950,5 +951,12 @@ describe('listsOpportunities', () => {
   it('lists them in Explore alone, since Practice tests what they would name', () => {
     expect(listsOpportunities('explore')).toBe(true);
     expect(listsOpportunities('practice')).toBe(false);
+  });
+});
+
+describe('showsGuideTree', () => {
+  it("shows an opened guide's tree in Explore alone, since Practice tests its answers", () => {
+    expect(showsGuideTree('explore')).toBe(true);
+    expect(showsGuideTree('practice')).toBe(false);
   });
 });

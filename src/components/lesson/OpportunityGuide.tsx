@@ -104,7 +104,7 @@ export function OpportunityGuide({
       previewed !== undefined && sameOpportunity(previewed, guideRowPreview(guide, reply)),
   };
   const markSlot = marks.size > 0;
-  const folding = guideFolding(place, marks, onJump, previewing, density);
+  const folding = guideFolding(place, marks, markSlot, onJump, previewing, density);
   // Escape, and Android's Back, close it as they would a dialog.
   useCloseKeys(onBack);
   const rows = practice ? (
@@ -186,6 +186,7 @@ export function GuideTitle({
 function guideFolding(
   place: GuidePlace,
   marks: ReadonlyMap<string, Mark>,
+  markSlot: boolean,
   onJump: (path: readonly Uci[]) => void,
   previewing: Previewing,
   density: Density,
@@ -200,7 +201,7 @@ function guideFolding(
       <ReplyRow
         reply={reply}
         progress={marks.get(reply.id)}
-        markSlot={marks.size > 0}
+        markSlot={markSlot}
         here={place.playing.has(reply.id)}
         onJump={onJump}
         previewing={previewing}

@@ -30,6 +30,7 @@ import { addMark, getProgress } from '@/resources/progress';
 import { useSettings } from '@/settings/SettingsProvider';
 
 import { boardPress, boardSelect, lessonBoard } from './board';
+import { linePlace } from './cleanRun';
 import { ideaPlayback } from './drawings';
 import {
   cueActs,
@@ -42,7 +43,6 @@ import {
 } from './guidance';
 import type { Lesson, PositionKey, Uci } from './lesson';
 import type { BoardNote } from './mistakes';
-import { linePlace } from './cleanRun';
 import { walkImpliedEnds } from './impliedEnds';
 import { earnedMark, openingMarks, rowMarks, steering } from './marks';
 import { isPicking, pickingMoves } from './openings';
