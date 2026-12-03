@@ -1,5 +1,5 @@
 // A UCI engine that plays Patricia's move the way the app's Patricia
-// opponent does (getPatriciaMove, src/stockfish/engine.ts), for the rating
+// opponent does (getPatriciaMove, src/engine/uciEngine.ts), for the rating
 // matches (rate.ts): every move is a fresh search (`ucinewgame`) of the
 // step's node limit with no clock, and the move played is the first line of
 // the deepest whole depth the search finished, not Patricia's own bestmove.
@@ -11,13 +11,7 @@
 import { spawn } from 'node:child_process';
 import { createInterface } from 'node:readline';
 
-import {
-  addLine,
-  isWholeDepth,
-  parseInfo,
-  positionCommand,
-  type SearchLine,
-} from '@/stockfish/uci';
+import { addLine, isWholeDepth, parseInfo, positionCommand, type SearchLine } from '@/engine/uci';
 
 const [binary, nodeArg] = process.argv.slice(2);
 const nodes = Number(nodeArg);

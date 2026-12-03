@@ -105,7 +105,7 @@ describe('fetchOpponentMove', () => {
 describe('gameOpponent', () => {
   it.each([
     [1500, 'Maia'],
-    ['patricia-expert', 'Patricia'],
+    ['patricia-2k', 'Patricia'],
     ['stockfish-full', 'Stockfish'],
   ] as const)('credits %s’s moves to %s', (opponent, name) => {
     expect(gameOpponent(newController(), opponent).name).toBe(name);
