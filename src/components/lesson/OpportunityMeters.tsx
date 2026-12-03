@@ -87,7 +87,7 @@ export const spokenMeters = ({ reach, share, gain }: MeterValues) =>
     reach !== undefined && `set up in ${finePercent(reach)} of games`,
     share !== undefined && `trapped ${finePercent(share)} of the time`,
     gain !== undefined && `knowing it gains ${finePercent(gain)}`,
-  ].filter(Boolean);
+  ].filter((part) => part !== false);
 
 const styles = StyleSheet.create({
   meters: { flexDirection: 'row', gap: 6 },

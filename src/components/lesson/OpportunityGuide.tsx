@@ -12,7 +12,12 @@ import { Tip } from '@/components/Tip';
 import { useCloseKeys } from '@/components/useCloseKeys';
 import { type Color, colorName, shownMove } from '@/game/replay';
 import type { PositionKey, Uci } from '@/lesson/lesson';
-import type { GuideMove, GuideReply, OpportunityGuide as Guide } from '@/lesson/opportunityGuide';
+import {
+  type GuideMove,
+  type GuideReply,
+  guideName,
+  type OpportunityGuide as Guide,
+} from '@/lesson/opportunityGuide';
 import { type Density, FadingScroll } from '@/theme/Narrow';
 import { fonts, lineHeightOf } from '@/theme/theme';
 
@@ -34,7 +39,7 @@ interface Props {
   readonly here: PositionKey;
   /** The learner picks a row: the game goes to that branch, `path` the moves from the set-up. */
   readonly onJump: (path: readonly Uci[]) => void;
-  /** Back to the list, as the game was left. */
+  /** Closes the guide: back to the game, and the page it was opened from, as left. */
   readonly onBack: () => void;
   readonly density: Density;
 }
@@ -58,7 +63,6 @@ export function OpportunityGuide({
   onBack,
   density,
 }: Props) {
-  const name = movePhrase(guide.entering);
   const folding = guideFolding(here, onJump, density);
   // Escape, and Android's Back, close it as they would a dialog.
   useCloseKeys(onBack);
@@ -77,18 +81,8 @@ export function OpportunityGuide({
   return (
     <View style={styles.guide}>
       <View style={styles.head}>
-        <IconActions actions={[{ icon: 'arrow-back', tip: 'Back to the list', onPress: onBack }]} />
-        <View
-          style={styles.title}
-          accessible
-          accessibilityRole="header"
-          accessibilityLabel={['Opportunity', name, ...spokenMeters(meters)].join(', ')}
-        >
-          <Eyebrow>Opportunity</Eyebrow>
-          <Text role="headingSm" numberOfLines={1}>
-            <Notation>{name}</Notation>
-          </Text>
-        </View>
+        <IconActions actions={[{ icon: 'arrow-back', tip: 'Close the guide', onPress: onBack }]} />
+        <GuideTitle guide={guide} spoken={spokenMeters(meters)} />
         <Meters {...meters} meter={styles.meter} />
       </View>
       <Surface elevation="sunken" border="subtle" radius="md" style={styles.card}>
@@ -99,6 +93,33 @@ export function OpportunityGuide({
           rows
         )}
       </Surface>
+    </View>
+  );
+}
+
+/**
+ * An opportunity's title, as one header: "Opportunity" over its name. It
+ * takes the room its row leaves; `spoken` follows the name for a screen reader.
+ */
+export function GuideTitle({
+  guide,
+  spoken = [],
+}: {
+  readonly guide: Guide;
+  readonly spoken?: readonly string[];
+}) {
+  const name = guideName(guide);
+  return (
+    <View
+      style={styles.title}
+      accessible
+      accessibilityRole="header"
+      accessibilityLabel={['Opportunity', name, ...spoken].join(', ')}
+    >
+      <Eyebrow>Opportunity</Eyebrow>
+      <Text role="headingSm" numberOfLines={1}>
+        <Notation>{name}</Notation>
+      </Text>
     </View>
   );
 }
