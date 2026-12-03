@@ -49,15 +49,16 @@ export interface Limits {
    * Set-ups: at the board, where the punishing side moves (every route's
    * first move), how many of Stockfish's top moves are its candidates; only
    * more than `ourMoves` changes anything. A search ranking that many names
-   * them. Each past `ourMoves` is kept by the same rule as Patricia's: judged
-   * by the board's own sketch, or by a sketch after it where that doesn't
-   * list it.
+   * them. Each past `ourMoves` is kept as Patricia's are (`otherCandidates`
+   * in setups.ts).
    */
   readonly boardMoves: number;
   /**
    * Set-ups: how many of Patricia's top moves at the board, where the
    * punishing side moves, are its candidates too, each kept by the same rule
-   * from a sketch after it: Patricia finds gambits Stockfish ranks low
+   * as Stockfish's, judged by the board's own sketch or, where that doesn't
+   * list it, a sketch after it (`otherCandidates` in setups.ts): Patricia
+   * finds gambits Stockfish ranks low
    * (London 5...Nc6 6.Qb3). 0 for none.
    */
   readonly patriciaMoves: number;

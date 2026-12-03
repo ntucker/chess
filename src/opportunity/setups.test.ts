@@ -344,7 +344,7 @@ describe('estimateSetups', () => {
       { kind: 'sketch', spot, ranks: 4 },
       { kind: 'sketch', spot, ranks: 5 },
     ]);
-    // Each position's ranks: the erring side's as the host ranks them.
+    // Each position's ranks: the punishing side's (Black's) `ourMoves`, the erring side's as the host ranks them.
     const asked = new Map<string, Set<number | undefined>>();
     walk((at, ranks) => {
       asked.set(at.key, (asked.get(at.key) ?? new Set()).add(ranks));
@@ -354,7 +354,6 @@ describe('estimateSetups', () => {
     asked.delete(board.key);
     expect(asked.size).toBeGreaterThan(0);
     for (const [key, ranks] of asked)
-      // The punishing side (Black) ranks `ourMoves`, the erring side as the host does.
       expect(ranks).toEqual(new Set([keyTurn(key) === 'black' ? 4 : undefined]));
   });
 

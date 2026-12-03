@@ -390,6 +390,8 @@ function setupsFrom(
   /** What a move `analysis` lists gives away beside its best, for the punishing side. */
   const costOf = (analysis: Analysis, uci: Uci) => moveLoss(analysis, undefined, uci, side)!.loss;
   const scoreOf = (analysis: Analysis) => scoreFor(analysis.lines[0].evaluation, side);
+  /** Stockfish's top `ourMoves` lines in `analysis`: the punishing side's own candidates. */
+  const topLines = (analysis: Analysis) => analysis.lines.slice(0, limits.ourMoves);
   /** The moves `analysis` lists, best first. */
   const movesOf = (analysis: Analysis | undefined): Uci[] =>
     (analysis?.lines ?? []).flatMap(({ uci }) => uci ?? []);
@@ -428,7 +430,7 @@ function setupsFrom(
    * trying (`worthTrying`).
    */
   const candidates = (node: Node, analysis: Analysis) =>
-    analysis.lines.slice(0, limits.ourMoves).flatMap(({ uci }, rank) => {
+    topLines(analysis).flatMap(({ uci }, rank) => {
       if (!uci) return [];
       return asCandidate(node, uci, moveLoss(analysis, undefined, uci, side), rank === 0);
     });
@@ -452,7 +454,7 @@ function setupsFrom(
    */
   const otherCandidates = (node: Node, analysis: Analysis, moves: readonly Uci[]) => {
     const named = movesOf(analysis);
-    const top = analysis.lines.slice(0, limits.ourMoves).map(({ uci }) => uci);
+    const top = topLines(analysis).map(({ uci }) => uci);
     return moves
       .filter((uci) => !top.includes(uci))
       .flatMap((uci) => {
