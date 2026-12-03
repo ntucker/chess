@@ -10,6 +10,7 @@ import {
   Text,
   useTheme,
 } from '@reactive/silk-native';
+import { INITIAL_FEN } from 'chessops/fen';
 import { Fragment, useDeferredValue, useEffect, useEffectEvent, useMemo, useRef } from 'react';
 import { StyleSheet, View, type ViewStyle } from 'react-native';
 
@@ -18,23 +19,24 @@ import { Eyebrow, useLabelled } from '@/components/Eyebrow';
 import { type IconAction, IconActions } from '@/components/IconActions';
 import { Notation } from '@/components/Notation';
 import { HEADING_INFO_SIZE, HeadingTip, InfoMark, Tip } from '@/components/Tip';
-import { lastPosition, lastStep, lineText, numberedMove } from '@/game/replay';
+import { lineText, numberedMove } from '@/game/replay';
 import { bandRatings, type Lesson, type PositionKey, type Uci } from '@/lesson/lesson';
 import { opportunityMarks } from '@/lesson/marks';
 import { markId } from '@/lesson/mistakes';
 import {
-  guideCues,
   lessonOpportunities,
   type MistakeOpportunity,
   type SetupOpportunity,
 } from '@/lesson/opportunities';
-import { type OpportunityGuide as Guide, opportunityGuide } from '@/lesson/opportunityGuide';
+import {
+  type OpportunityGuide as Guide,
+  guideOf,
+  opportunityGuide,
+} from '@/lesson/opportunityGuide';
 import { sameSetup, setupKey } from '@/lesson/peek';
 import type { SetupPreview } from '@/lesson/view';
 import { RATING_BANDS } from '@/lichess/explorer';
-import { bySource, cueOf, type SavedFind } from '@/opportunity/saved';
-import type { Find } from '@/opportunity/finder';
-import type { Setup } from '@/opportunity/setups';
+import { bySource, estimatedSetup, type SavedSetup, savedKey } from '@/opportunity/saved';
 import type { SetupRun } from '@/opportunity/useFinder';
 import type { ReplySource } from '@/opportunity/walk';
 import type { Mark, MarkedPositions } from '@/progress/progress';
@@ -83,7 +85,7 @@ interface Props {
    * holding a row lifts: the preview ends. Moving between rows keeps one up.
    */
   readonly onPreviewEnd: () => void;
-  /** The finds the learner saved on this lesson, which follow the lesson's own. */
+  /** The set-ups the learner saved on this lesson, which follow the lesson's own. */
   readonly saved: SavedProps;
   /** The set-up estimate run from a position of the board (`useSetupFinder`), whose rows follow the saved ones. */
   readonly finder: FinderProps;
@@ -100,11 +102,11 @@ interface Props {
  */
 export type OpenOpportunity = (line: readonly Uci[], opportunity: PositionKey) => void;
 
-/** The learner's saved finds, and forgetting one. */
+/** The learner's saved set-ups, and forgetting one. */
 export interface SavedProps {
-  readonly finds: readonly SavedFind[];
-  /** Forgets the saved find at `cue` (`cueOf`). */
-  readonly onUnsave: (cue: PositionKey) => void;
+  readonly setups: readonly SavedSetup[];
+  /** Forgets the saved set-up at `key` (`savedKey`). */
+  readonly onUnsave: (key: PositionKey) => void;
 }
 
 /** The finder's part of the list. */
@@ -119,6 +121,8 @@ export interface FinderProps {
   readonly source: ReplySource;
   /** Runs the finder from the position the board shows. */
   readonly onFind: () => void;
+  /** Saves one of its set-ups, as the device keeps it (`estimatedSetup`). */
+  readonly onSave: (setup: SavedSetup) => void;
 }
 
 /**
@@ -135,9 +139,12 @@ export interface FinderProps {
  * it, as its move's row has it in the candidate list. Hovering, holding or
  * focusing a row previews its set-up on the board (`SetupPreview`); pressing
  * it opens it (`onOpen`), and Back returns to the game before. After them,
- * the set-up estimate's (`FinderPart`): run from the board's position, its
- * set-ups join nearest first and sharpen as Stockfish searches, ranked
- * apart, since their numbers are estimates.
+ * the learner's saved set-ups (`SavedPart`), then the set-up estimate's
+ * (`FinderPart`): run from the board's position, its set-ups join nearest
+ * first and sharpen as Stockfish searches, ranked apart, since their numbers
+ * are estimates. Each set-up is listed once: by a lesson row the list shows,
+ * else as saved, else as found; a saved or found row opens the same guide as
+ * a lesson's, and its bookmark forgets or saves it.
  */
 export function OpportunityList({
   lesson,
@@ -185,14 +192,16 @@ export function OpportunityList({
       ...ranked.mistakes.map((row, i) => lessonRow(row, marks.mistakes[i])),
     ];
   }, [shown]);
-  const savedCues = useMemo(() => new Set(saved.finds.map(cueOf)), [saved.finds]);
+  const savedKeys = useMemo(() => new Set(saved.setups.map(savedKey)), [saved.setups]);
   const rowView = (row: ListRow, indented?: boolean) => (
     <Row
       key={row.next}
       row={row}
       actions={actions}
-      // A find saved before the lesson marked it too: the lesson's row lists it, and forgets it.
-      bookmark={unsaveFirst(row.cues ?? [], savedCues, saved.onUnsave)}
+      // A set-up saved that the lesson lists too: the lesson's row lists it, and forgets it.
+      bookmark={
+        savedKeys.has(row.setup.at) ? unsaveAction(row.setup.at, saved.onUnsave) : undefined
+      }
       indented={indented}
     />
   );
@@ -204,19 +213,21 @@ export function OpportunityList({
       {row.further ? <FurtherRow row={row} further={row.further} actions={actions} /> : null}
     </Fragment>
   ));
-  // Every cue the lesson lists from its start, so a find on one the board has passed stays off the finder's and saved parts.
-  const listed = shown ? guideCues(shown.lesson) : NO_CUES;
+  // The set-ups the lesson's rows show, top and indented: those set-ups list there alone.
+  const listed = useMemo(
+    () => new Set(rows.flatMap((row) => [row, ...(row.nested ?? [])]).map(({ setup }) => setup.at)),
+    [rows],
+  );
+  const savedRows = useSavedRows(saved.setups, listed);
+  const finderRows = useFinderRows(finder, listed, savedKeys);
   const found = (
     <>
-      <SavedPart saved={saved} listed={listed} actions={actions} />
-      <FinderPart finder={finder} actions={actions} />
+      <SavedPart groups={savedRows} onUnsave={saved.onUnsave} actions={actions} />
+      <FinderPart finder={finder} rows={finderRows} actions={actions} />
     </>
   );
-  // The column heads show only where some row does, so a saved find a lesson's row lists doesn't count.
-  const anyRow =
-    rows.length > 0 ||
-    [...savedCues].some((cue) => !listed.has(cue)) ||
-    finder.run.setups.length > 0;
+  // The column heads show only where some row does.
+  const anyRow = rows.length > 0 || savedRows.length > 0 || finderRows.length > 0;
   return (
     <PointingArea onLeave={onPreviewEnd}>
       <Stack style={compact ? STATIC.compact : labelled}>
@@ -245,31 +256,61 @@ export function OpportunityList({
   );
 }
 
+/** A row of a saved or found set-up, and the set-up itself, which its bookmark saves. */
+interface SetupRow {
+  readonly row: ListRow;
+  readonly setup: SavedSetup;
+}
+
 /**
- * The saved finds the lesson doesn't list (`listed`), one group per source
- * (`bySource`) under its own heading and source chip, so no score ranks
- * beside another source's. Each row's bookmark forgets it.
+ * `setups`, the saved set-ups, as rows: those `listed` (a lesson row the list
+ * shows) left out, one group per source (`bySource`), so no score ranks
+ * beside another source's. Each row replays its line: once per change of the
+ * saved set-ups, not per render.
  */
-function SavedPart({
-  saved: { finds, onUnsave },
-  listed,
-  actions,
-}: {
-  readonly saved: SavedProps;
-  readonly listed: ReadonlySet<PositionKey>;
-  readonly actions: RowActions;
-}) {
-  // Each row replays its line: once per change of the saved finds, not per render.
-  const groups = useMemo(
+function useSavedRows(setups: readonly SavedSetup[], listed: ReadonlySet<PositionKey>) {
+  return useMemo(
     () =>
-      bySource(finds)
-        .map(({ source, finds: group }) => ({
+      bySource(setups)
+        .map(({ source, setups: group }) => ({
           source,
-          rows: group.map(findRow).filter(({ next }) => !listed.has(next)),
+          rows: group.filter((setup) => !listed.has(savedKey(setup))).map(setupRow),
         }))
         .filter(({ rows }) => rows.length),
-    [finds, listed],
+    [setups, listed],
   );
+}
+
+/**
+ * The finder's set-ups as rows, as the device would save each
+ * (`estimatedSetup`), but for those `listed` (a lesson row the list shows)
+ * or `saved`, which list there. Once per run's answer, not per render.
+ */
+function useFinderRows(
+  { run, source }: FinderProps,
+  listed: ReadonlySet<PositionKey>,
+  saved: ReadonlySet<PositionKey>,
+): readonly SetupRow[] {
+  return useMemo(
+    () =>
+      run.setups
+        .map((setup) => estimatedSetup(run.line, setup, source))
+        .filter((setup) => !listed.has(savedKey(setup)) && !saved.has(savedKey(setup)))
+        .map(setupRow),
+    [run.line, run.setups, source, listed, saved],
+  );
+}
+
+/** The saved set-ups' rows, one group per source under its own heading and source chip. Each row's bookmark forgets it. */
+function SavedPart({
+  groups,
+  onUnsave,
+  actions,
+}: {
+  readonly groups: ReturnType<typeof useSavedRows>;
+  readonly onUnsave: (key: PositionKey) => void;
+  readonly actions: RowActions;
+}) {
   return groups.map(({ source, rows }) => (
     <View key={sourceChip(source).label}>
       <Inline gap="2" align="center" style={[actions.styles.finder, STATIC.finderHead]}>
@@ -278,7 +319,7 @@ function SavedPart({
         </HeadingTip>
         <SourceChip source={source} />
       </Inline>
-      {rows.map((row) => (
+      {rows.map(({ row }) => (
         <Row
           key={row.next}
           row={row}
@@ -291,27 +332,23 @@ function SavedPart({
 }
 
 const SAVED_TIP =
-  'Finds you saved, kept on this device. The lesson plays each one like its own: your cue, then the payoff.';
+  'Set-ups you saved, kept on this device with their lines. The lesson plays each mistake like its own: your cue, then your answer.';
 
 /**
  * The set-up estimate's part of the list: its heading, source chip and
- * button (`finderAction`), then its set-ups best first. Saving one waits
- * until saved finds can hold set-ups, so its rows keep the bookmark's room
- * empty. A spinner shows while it runs.
+ * button (`finderAction`), then its set-ups best first (`rows`), each with a
+ * bookmark that saves it. A spinner shows while it runs.
  */
 function FinderPart({
-  finder: { run, from, source, onFind },
+  finder: { run, from, source, onFind, onSave },
+  rows,
   actions,
 }: {
   readonly finder: FinderProps;
+  readonly rows: readonly SetupRow[];
   readonly actions: RowActions;
 }) {
   const { styles } = actions;
-  // Each row replays its line: once per run's answer, not per render.
-  const rows = useMemo(
-    () => run.setups.map((setup) => setupRow(run.line, setup)),
-    [run.line, run.setups],
-  );
   // Done where it runs from: it found nothing, or an answer failed (the button retries).
   const done = from === 'here' && !run.running;
   const note = !done
@@ -339,8 +376,13 @@ function FinderPart({
         <IconActions actions={[finderAction(from, run, onFind)]} />
       </Inline>
       {/* Each set-up is entered into its own position (the estimate keeps one per position), so `next` keys its row. */}
-      {rows.map((row) => (
-        <Row key={row.next} row={row} actions={actions} />
+      {rows.map(({ row, setup }) => (
+        <Row
+          key={row.next}
+          row={row}
+          actions={actions}
+          bookmark={{ icon: 'bookmark-outline', tip: 'Save', onPress: () => onSave(setup) }}
+        />
       ))}
       {note ? (
         <Text role="caption" tone="secondary" style={[styles.finder, STATIC.empty]}>
@@ -374,21 +416,11 @@ const SEARCHING_TIP =
 const FINDER_TIP =
   "Looks for set-ups from the board's position, on this device: moves of yours after which players at this level often go wrong. Each is estimated from Stockfish's quick look at the replies players are likely to make, nearest first.";
 
-/** Forgetting the first of `cues` the learner saved a find on, where any. */
-function unsaveFirst(
-  cues: readonly PositionKey[],
-  saved: ReadonlySet<PositionKey>,
-  onUnsave: (cue: PositionKey) => void,
-): IconAction | undefined {
-  const cue = cues.find((next) => saved.has(next));
-  return cue === undefined ? undefined : unsaveAction(cue, onUnsave);
-}
-
-/** A row's bookmark that forgets the saved find at `cue`. */
-const unsaveAction = (cue: PositionKey, onUnsave: (cue: PositionKey) => void): IconAction => ({
+/** A row's bookmark that forgets the saved set-up at `key`. */
+const unsaveAction = (key: PositionKey, onUnsave: (key: PositionKey) => void): IconAction => ({
   icon: 'bookmark',
   tip: 'Remove from saved',
-  onPress: () => onUnsave(cue),
+  onPress: () => onUnsave(key),
 });
 
 /** Names the source of a run's numbers, explained in its tooltip (`sourceChip`). */
@@ -455,10 +487,7 @@ const NONE: readonly ListRow[] = [];
 /** What pressing a row that opens a guide does, for screen readers. */
 const OPENS_GUIDE = 'Opens its lines';
 
-/** No lesson shown yet: no cues to leave out. */
-const NO_CUES: ReadonlySet<PositionKey> = new Set();
-
-/** What a row shows, from the lesson's set-up (`measuredRow`) or mistake (`lessonRow`), or a find (`setupRow`, `findRow`). */
+/** What a row shows, from the lesson's set-up (`measuredRow`) or mistake (`lessonRow`), or a saved or found set-up (`setupRow`). */
 interface ListRow {
   /** The moves from the start through the move the row names. */
   readonly line: readonly Uci[];
@@ -581,53 +610,36 @@ const lessonRow = (
 });
 
 /**
- * A set-up as a row, its line from the lesson's start through `from` (where
- * the estimate runs from) to the learner's entering move: a press plays up
- * to that move, for the learner to play it (Definition). Its meters are the
- * estimate's: Set up its reach, Trapped the share of replies that are
- * mistakes, Gain what each of those pays.
+ * A saved or found set-up as a row, opening its guide (from its own lines):
+ * its line read as cause and effect, previewing its likeliest mistake. Its
+ * meters are its source's: Set up its reach from where it was found,
+ * Trapped and Gain an estimate's (the share of replies that are mistakes,
+ * what each of those pays) until a measure walks its lines.
  */
-function setupRow(from: readonly Uci[], { line, mistakes, reach, trapped, gain }: Setup): ListRow {
-  const through = [...from, ...line];
-  const { key, move } = lastStep(through);
-  return {
-    line: through,
-    plays: through.slice(0, -1),
-    next: key,
-    // The likeliest mistake; the estimate plays no punishment, so it knows no reply or mate.
-    setup: { kind: 'setup', at: key, mistake: mistakes[0].uci, mates: false },
-    san: move!.san,
+function setupRow(setup: SavedSetup): SetupRow {
+  const { line, reach, trapped, gain } = setup;
+  const guide = guideOf(INITIAL_FEN, line, setup.lines);
+  // Every saved or found set-up holds a mistake (`parseSavedSetups`, the estimate's rule).
+  const { reply, mates } = guide.cause!;
+  const row: ListRow = {
+    line,
+    plays: line.slice(0, -1),
+    guide,
+    next: guide.key,
+    setup: {
+      kind: 'setup',
+      at: guide.key,
+      mistake: reply.move.uci,
+      reply: reply.answer?.uci,
+      mates,
+    },
+    san: guide.entering.san,
     reach,
     share: trapped,
     gain,
-    hint: 'Plays the line up to your set-up move',
+    hint: OPENS_GUIDE,
   };
-}
-
-/** A find as a row: its line through the mistake, and whether its punishment mates where Act III ends. */
-function findRow({
-  line,
-  mistake,
-  replies,
-  payoff,
-  reach,
-  share,
-  gain,
-}: Pick<Find, 'line' | 'mistake' | 'replies' | 'payoff' | 'reach' | 'share' | 'gain'>): ListRow {
-  const through = [...line, mistake];
-  const { key, move } = lastStep(through);
-  const mates = lastPosition([...through, replies[0], ...payoff]).result?.reason === 'checkmate';
-  return {
-    line: through,
-    plays: through,
-    next: key,
-    setup: { kind: 'setup', at: lastStep(line).key, mistake, reply: replies[0], mates },
-    san: move!.san,
-    reach,
-    share,
-    gain,
-    hint: 'Plays the line through the mistake',
-  };
+  return { row, setup };
 }
 
 /**

@@ -13,8 +13,7 @@ import { readShippedLesson, uciLine } from '@/lesson/lesson.fixture';
 import { lessonOpportunities } from '@/lesson/opportunities';
 import { opportunityGuide } from '@/lesson/opportunityGuide';
 import { BC5, withoutStoredLines } from '@/lesson/opportunityGuide.fixture';
-import type { Find } from '@/opportunity/finder';
-import { cueOf, savedFind } from '@/opportunity/saved';
+import { estimatedSetup, type SavedSetup } from '@/opportunity/saved';
 import type { Setup } from '@/opportunity/setups';
 import { positionHash, UNTOUCHED } from '@/progress/progress';
 import { SettingsProvider } from '@/settings/SettingsProvider';
@@ -45,13 +44,14 @@ const DONE: FinderProps = {
   from: 'here',
   source: { from: 'maia', rating: 1500 },
   onFind: () => {},
+  onSave: () => {},
 };
 
 /** Nothing saved. */
-const NONE_SAVED: SavedProps = { finds: [], onUnsave: () => {} };
+const NONE_SAVED: SavedProps = { setups: [], onUnsave: () => {} };
 
-/** A find after the Stafford's 4...dxc6: 5.d3 Bc5 6.Be2 Qd4 7.O-O Bg4?, punished by 8.Bxg4. */
-const FIND: Find = {
+/** A set-up saved after the Stafford's 4...dxc6: 5.d3 Bc5 6.Be2 Qd4 7.O-O, where 7...Bg4? is punished by 8.Bxg4. */
+const SAVED: SavedSetup = {
   line: [
     'e2e4',
     'e7e5',
@@ -65,24 +65,16 @@ const FIND: Find = {
     'f8c5',
     'f1e2',
   ].concat(['d8d4', 'e1g1']),
-  mistake: 'c8g4',
-  replies: ['e2g4'],
-  payoff: ['f6g4', 'd1g4', 'e8g8'],
-  disagreements: [],
-  end: 0.93,
-  holds: true,
+  source: DONE.source,
   reach: 0.12,
-  onGuide: true,
-  share: 0.1,
-  cost: 0.17,
-  found: 0.34,
+  trapped: 0.1,
   gain: 0.12,
-  estimate: true,
-  score: 0.0014,
+  lines: [{ uci: 'c8g4', share: 0.1, cost: 0.17, answer: 'e2g4' }],
+  measured: false,
 };
 
 /** Where `SETUP`'s run opens: the Stafford's 4...dxc6 5.d3. */
-const RUN_LINE = FIND.line.slice(0, 9);
+const RUN_LINE = SAVED.line.slice(0, 9);
 
 /** A set-up from `RUN_LINE`: 5...Bc5 6.Be2 Qd4, entered by Black's 6...Qd4, threatening mate on f2. */
 const SETUP: Setup = {
@@ -126,9 +118,11 @@ const unmeasured = (lesson: Lesson): Lesson => ({
 
 /** The finder's button, named by its tooltip. */
 const FIND_TIP = 'Find set-ups from this position';
-/** A saved row's bookmark, forgetting the find, named by its tooltip. */
+/** A saved row's bookmark, forgetting the set-up, named by its tooltip. */
 const UNSAVE_TIP = 'Remove from saved';
-const CONTROLS = [FIND_TIP, UNSAVE_TIP];
+/** A found row's bookmark, saving the set-up. */
+const SAVE_TIP = 'Save';
+const CONTROLS = [FIND_TIP, UNSAVE_TIP, SAVE_TIP];
 
 /** Mounts the Stafford lesson's list with `props` in the page; `update` renders it with others. */
 function mount(props: Partial<Props>) {
@@ -252,8 +246,8 @@ describe('OpportunityList', () => {
     const antiLondon = readShippedLesson('anti-london');
     const empty = text({ lesson: antiLondon });
     for (const column of columns) expect(empty).not.toContain(column);
-    // Its saved or found finds alone are rows too.
-    const saved = { ...NONE_SAVED, finds: [savedFind(FIND, DONE.source)] };
+    // Its saved or found set-ups alone are rows too.
+    const saved = { ...NONE_SAVED, setups: [SAVED] };
     expect(text({ lesson: antiLondon, saved })).toContain(columns[0]);
     expect(text({ lesson: antiLondon, finder: foundHere(SETUP) })).toContain(columns[0]);
   });
@@ -374,16 +368,16 @@ describe('OpportunityList', () => {
     unmount();
   });
 
-  it("previews a set-up's likeliest mistake, and a saved find's punishment", () => {
+  it("previews a set-up's likeliest mistake, and a saved one's punishment", () => {
     const onPreview = jest.fn<(setup: SetupPreview) => void>();
-    const saved = { ...NONE_SAVED, finds: [savedFind(FIND, DONE.source)] };
+    const saved = { ...NONE_SAVED, setups: [SAVED] };
     render({ finder: foundHere(SETUP), saved, onPreview }, (host) => {
       for (const row of rowsIn(host).slice(-2)) pointer(row, 'pointermove', 'mouse');
     });
-    const [find, setup] = onPreview.mock.calls.map(([shown]) => shown);
-    expect(find).toEqual({
+    const [kept, setup] = onPreview.mock.calls.map(([shown]) => shown);
+    expect(kept).toEqual({
       kind: 'setup',
-      at: positionAfter(FIND.line),
+      at: positionAfter(SAVED.line),
       mistake: 'c8g4',
       reply: 'e2g4',
       mates: false,
@@ -401,34 +395,44 @@ describe('OpportunityList', () => {
     expect(labels({ progress })[0]).toMatch(/, seen$/);
   });
 
-  it("lists the set-ups after the lesson's, and plays one up to its entering move", () => {
-    const onOpen = jest.fn<OpenOpportunity>();
-    const said = render({ finder: foundHere(SETUP), onOpen }, (host) => {
+  it("lists the set-ups after the lesson's, opens one's guide, and saves one from its bookmark", () => {
+    const onGuide = jest.fn<Props['onGuide']>();
+    const onSave = jest.fn<FinderProps['onSave']>();
+    const said = render({ finder: { ...foundHere(SETUP), onSave }, onGuide }, (host) => {
       const rows = rowsIn(host);
       act(() => rows.at(-1)!.click());
+      act(() => bookmarksIn(host, SAVE_TIP)[0].click());
       return { labels: rows.map((row) => row.getAttribute('aria-label')) };
     });
     expect(said.labels).toHaveLength(listed + 1);
     expect(said.labels.at(-1)).toMatch(
-      /^6\.\.\.Qd4, after 5\.\.\.Bc5 6\.Be2, set up in 12% of games, trapped 30% of the time, knowing it gains 12%$/,
+      /^6\.\.\.Qd4, likeliest mistake 7\.O-O.*set up in 12% of games, trapped 30% of the time, knowing it gains 12%$/,
     );
-    expect(onOpen).toHaveBeenCalledWith(
-      [...RUN_LINE, ...SETUP.line.slice(0, -1)],
-      lastStep([...RUN_LINE, ...SETUP.line]).key,
-    );
+    const key = lastStep([...RUN_LINE, ...SETUP.line]).key;
+    expect(onGuide).toHaveBeenCalledWith(key);
+    expect(onSave).toHaveBeenCalledWith(estimatedSetup(RUN_LINE, SETUP, DONE.source));
   });
 
-  it("leaves out a saved find the lesson marks once the board is past it, as the lesson's own row is", () => {
+  it('lists a saved set-up the lesson lists too in its own part once the board is past it, to forget it there (#273)', () => {
     const [first] = ranked;
     const [cue] = first.cues;
-    const again: Find = { ...FIND, line: first.line, mistake: cue.move.uci };
+    const again: SavedSetup = {
+      ...SAVED,
+      line: first.line,
+      lines: [{ uci: cue.move.uci, share: 0.2, cost: 0.3, answer: cue.reply }],
+    };
+    const onUnsave = jest.fn();
+    const saved = { ...NONE_SAVED, setups: [again], onUnsave };
     const past = { line: [...first.line, cue.move.uci] };
-    const ahead = rowsAfter(past.line);
-    const saved = { ...NONE_SAVED, finds: [savedFind(again, DONE.source)] };
-    expect(labels({ ...past, saved })).toHaveLength(ahead);
-    // Off the guide, nothing is left to list: no rows, so no column heads.
-    const offGuide = text({ line: uciLine('d4'), saved });
-    expect(offGuide).not.toContain('Set up: how often');
+    const shown = render({ ...past, saved }, (host) => {
+      act(() => bookmarksIn(host, UNSAVE_TIP)[0].click());
+      return { text: host.textContent ?? '', labels: labelsIn(host) };
+    });
+    expect(shown.labels).toHaveLength(rowsAfter(past.line) + 1);
+    expect(shown.text).toContain('Saved');
+    expect(onUnsave).toHaveBeenCalledWith(first.key);
+    // A saved one is listed off the guide too.
+    expect(text({ line: uciLine('d4'), saved })).toContain('Set up: how often');
   });
 
   it('runs the finder from a position it has not run from, and is disabled where it runs', () => {
@@ -492,35 +496,39 @@ describe('OpportunityList', () => {
     expect(more).toHaveBeenCalledTimes(1);
   });
 
-  it("lists the saved finds under their source after the lesson's, then the set-ups", () => {
+  it("lists the saved set-ups under their source after the lesson's, then the found ones", () => {
     const onUnsave = jest.fn();
-    const kept = savedFind(FIND, { from: 'lichess', band: 1400 });
-    const saved = { ...NONE_SAVED, finds: [kept], onUnsave };
+    const kept: SavedSetup = { ...SAVED, source: { from: 'lichess', band: 1400 } };
+    const saved = { ...NONE_SAVED, setups: [kept], onUnsave };
     const shown = render({ finder: foundHere(SETUP), saved }, (host) => {
       act(() => bookmarksIn(host, UNSAVE_TIP)[0].click());
       return { text: host.textContent ?? '', labels: labelsIn(host) };
     });
-    expect(onUnsave).toHaveBeenCalledWith(cueOf(kept));
+    expect(onUnsave).toHaveBeenCalledWith(positionAfter(SAVED.line));
     expect(shown.text).toMatch(/Saved.*lichess 1400–1599.*From this position.*Maia 1500/);
-    // The saved find, then the set-up, which has no bookmark yet.
+    // The saved set-up, then the found one.
     expect(shown.labels).toHaveLength(listed + 2);
-    expect(shown.labels.at(-2)).toMatch(/^7\.\.\.Bg4/);
+    expect(shown.labels.at(-2)).toMatch(/^7\.O-O, likeliest mistake 7…Bg4/);
     expect(shown.labels.at(-1)).toMatch(/^6\.\.\.Qd4/);
   });
 
-  it('lets the lesson list a saved find it marks too, and forget it from its row', () => {
+  it('lets the lesson list a saved set-up it lists too, and forget it from its row', () => {
     const [first] = ranked;
     const [cue] = first.cues;
-    const again: Find = { ...FIND, line: first.line, mistake: cue.move.uci };
+    const again: SavedSetup = {
+      ...SAVED,
+      line: first.line,
+      lines: [{ uci: cue.move.uci, cost: 0.3, answer: cue.reply }],
+    };
     const onUnsave = jest.fn();
-    const saved = { ...NONE_SAVED, finds: [savedFind(again, DONE.source)], onUnsave };
+    const saved = { ...NONE_SAVED, setups: [again], onUnsave };
     const shown = render({ saved }, (host) => {
       act(() => bookmarksIn(host, UNSAVE_TIP)[0].click());
       return { text: host.textContent ?? '', labels: labelsIn(host) };
     });
     expect(shown.labels).toHaveLength(listed);
     expect(shown.text).not.toContain('Saved');
-    expect(onUnsave).toHaveBeenCalledWith(cue.next);
+    expect(onUnsave).toHaveBeenCalledWith(first.key);
   });
 });
 

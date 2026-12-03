@@ -1,142 +1,211 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { readShippedLesson, uciLine, keyAfter } from '@/lesson/lesson.fixture';
+import { checkLesson } from '@/lesson/check';
+import { keyAfter, readShippedLesson, uciLine } from '@/lesson/lesson.fixture';
 import { mistakeLine } from '@/lesson/mistakes';
-import { guideCues, lessonOpportunities } from '@/lesson/opportunities';
+import { lessonOpportunities } from '@/lesson/opportunities';
 
+import { at, START } from './opportunity.fixture';
 import {
   bySource,
-  cueOf,
-  parseSavedFinds,
-  type SavedFind,
-  savedFindsText,
+  estimatedSetup,
+  measuredSetup,
+  parseSavedSetups,
+  type SavedSetup,
+  savedSetupsText,
+  savedKey,
+  walkingSetup,
+  withMeasured,
   withoutSaved,
   withSaved,
-  withSavedFinds,
+  withSavedSetups,
 } from './saved';
+import { measureSetup } from './setups';
+import { known, OPENING } from './setups.fixture';
 
 const STAFFORD = readShippedLesson('stafford');
 
 /** Off the Stafford's guide: 3...d6 4.Nxf7? Kxf7 5.d4 Nxe4, as Maia 1500 measured it. */
 const NXF7 = uciLine('e4', 'e5', 'Nf3', 'Nf6', 'Nxe5', 'd6', 'Nxf7', 'Kxf7', 'd4', 'Nxe4');
-const OFF_GUIDE: SavedFind = {
+const MAIA = { from: 'maia', rating: 1500 } as const;
+
+/** 3...d6 saved as a version-1 find: the mistake, its punishment and Maia's numbers. */
+const VERSION_1 = {
   line: NXF7.slice(0, 6),
   mistake: NXF7[6],
   replies: [NXF7[7]],
   payoff: NXF7.slice(8),
   cost: 0.3,
-  source: { from: 'maia', rating: 1500 },
+  source: MAIA,
   reach: 0.4,
   share: 0.05,
   gain: 0.5,
 };
 
-/** The same cue, measured from lichess's 1400 band. */
-const COUNTED: SavedFind = {
-  ...OFF_GUIDE,
-  source: { from: 'lichess', band: 1400 },
-  gain: 1,
+/** The same, as version 2 reads it: the set-up 3...d6 enters, its one mistake answered, not yet measured. */
+const OFF_GUIDE: SavedSetup = {
+  line: NXF7.slice(0, 6),
+  source: MAIA,
+  reach: 0.4,
+  trapped: 0.05,
+  gain: 0.5,
+  lines: [{ uci: NXF7[6], share: 0.05, cost: 0.3, answer: NXF7[7] }],
+  measured: false,
 };
 
-describe('parseSavedFinds', () => {
-  it('reads back what savedFindsText writes', () => {
-    const saved = { stafford: [OFF_GUIDE] };
-    expect(parseSavedFinds(savedFindsText(saved))).toEqual(saved);
+/** The same set-up, counted in lichess's 1400 band. */
+const COUNTED: SavedSetup = { ...OFF_GUIDE, source: { from: 'lichess', band: 1400 }, gain: 1 };
+
+const text = (version: number, ...setups: readonly object[]) =>
+  JSON.stringify({ version, lessons: { stafford: setups } });
+
+describe('parseSavedSetups', () => {
+  it('reads back what savedSetupsText writes', () => {
+    const measured: SavedSetup = {
+      ...OFF_GUIDE,
+      lines: [
+        {
+          ...OFF_GUIDE.lines[0],
+          end: 'won',
+          then: [{ uci: NXF7[8], share: 1, answer: NXF7[9] }],
+        },
+        { uci: uciLine('e4', 'e5', 'Nf3', 'Nf6', 'Nxe5', 'd6', 'Nf3')[6], share: 0.9, best: true },
+      ],
+      measured: true,
+    };
+    const saved = { stafford: [OFF_GUIDE, measured] };
+    expect(parseSavedSetups(savedSetupsText(saved))).toEqual(saved);
   });
 
-  it('reads a find saved before finds kept their gain, its gain from the score it kept', () => {
-    const { gain: _gain, ...older } = { ...OFF_GUIDE, score: 0.02 };
-    const text = (find: object) => JSON.stringify({ version: 1, lessons: { stafford: [find] } });
-    const [read] = parseSavedFinds(text(older)).stafford!;
+  it('reads a version-1 find as the set-up its line enters, to be measured again', () => {
+    expect(parseSavedSetups(text(1, VERSION_1))).toEqual({ stafford: [OFF_GUIDE] });
+  });
+
+  it('reads a version-1 find saved before finds kept their gain, its gain from the score it kept', () => {
+    const { gain: _gain, ...older } = { ...VERSION_1, score: 0.02 };
+    const [read] = parseSavedSetups(text(1, older)).stafford!;
     expect(read.gain).toBeCloseTo(0.02 / (0.4 * 0.05));
     // At most all the winning chances.
-    expect(parseSavedFinds(text({ ...older, score: 0.5 })).stafford![0].gain).toBe(1);
+    expect(parseSavedSetups(text(1, { ...older, score: 0.5 })).stafford![0].gain).toBe(1);
     // Not where reach × share leaves nothing to divide by.
-    expect(parseSavedFinds(text({ ...older, share: 0 }))).toEqual({});
+    expect(parseSavedSetups(text(1, { ...older, share: 0 }))).toEqual({});
+  });
+
+  it("drops a version-1 find missing a field, whose moves don't play, or with no move into a set-up", () => {
+    const { gain: _gain, ...unscored } = VERSION_1;
+    const illegal = { ...VERSION_1, mistake: 'e1e8' };
+    const unknownRating = { ...VERSION_1, source: { from: 'maia', rating: 1550 } };
+    const atStart = { ...VERSION_1, line: [], mistake: 'e2e4', replies: ['e7e5'], payoff: [] };
+    expect(parseSavedSetups(text(1, unscored, illegal, unknownRating, atStart, VERSION_1))).toEqual(
+      { stafford: [OFF_GUIDE] },
+    );
+  });
+
+  it("drops a set-up whose lines don't play, or hold no mistake, and keeps the rest", () => {
+    const illegal = { ...OFF_GUIDE, lines: [{ ...OFF_GUIDE.lines[0], answer: 'e1e8' }] };
+    const deepIllegal = {
+      ...OFF_GUIDE,
+      lines: [{ ...OFF_GUIDE.lines[0], then: [{ uci: 'a1a8' }] }],
+    };
+    const noMistake = { ...OFF_GUIDE, lines: [{ uci: NXF7[6], share: 0.05 }] };
+    const unmarked = { ...OFF_GUIDE, measured: 'yes' };
+    expect(parseSavedSetups(text(2, illegal, deepIllegal, noMistake, unmarked, OFF_GUIDE))).toEqual(
+      { stafford: [OFF_GUIDE] },
+    );
   });
 
   it('reads another version, or damaged text, as none', () => {
-    expect(
-      parseSavedFinds(JSON.stringify({ version: 2, lessons: { stafford: [OFF_GUIDE] } })),
-    ).toEqual({});
-    expect(parseSavedFinds(JSON.stringify({ stafford: [OFF_GUIDE] }))).toEqual({});
-    expect(parseSavedFinds('{"version":1,')).toEqual({});
-    expect(parseSavedFinds('')).toEqual({});
-  });
-
-  it("drops a find missing a field, or whose moves don't play, and keeps the rest", () => {
-    const { gain: _gain, ...unscored } = OFF_GUIDE;
-    const illegal = { ...OFF_GUIDE, mistake: 'e1e8' };
-    const unknownRating = { ...OFF_GUIDE, source: { from: 'maia', rating: 1550 } };
-    const text = JSON.stringify({
-      version: 1,
-      lessons: {
-        stafford: [unscored, illegal, unknownRating, OFF_GUIDE],
-        slav: [illegal],
-      },
-    });
-    expect(parseSavedFinds(text)).toEqual({ stafford: [OFF_GUIDE] });
-  });
-
-  it('drops a find whose reach or share is not above 0', () => {
-    const text = (find: object) => JSON.stringify({ version: 1, lessons: { stafford: [find] } });
-    expect(parseSavedFinds(text({ ...OFF_GUIDE, share: 0 }))).toEqual({});
-    expect(parseSavedFinds(text({ ...OFF_GUIDE, reach: -0.4, share: -0.05 }))).toEqual({});
+    expect(parseSavedSetups(text(3, OFF_GUIDE))).toEqual({});
+    expect(parseSavedSetups(JSON.stringify({ stafford: [OFF_GUIDE] }))).toEqual({});
+    expect(parseSavedSetups('{"version":2,')).toEqual({});
+    expect(parseSavedSetups('')).toEqual({});
   });
 });
 
-describe('withSaved and withoutSaved', () => {
-  it('keeps one find per cue, and forgets it again', () => {
+describe('withSaved, withoutSaved and withMeasured', () => {
+  it('keeps one set-up per position, and forgets it again', () => {
     const once = withSaved({}, 'stafford', OFF_GUIDE);
     const again = withSaved(once, 'stafford', COUNTED);
     expect(again).toEqual({ stafford: [COUNTED] });
-    expect(withoutSaved(again, 'stafford', cueOf(OFF_GUIDE))).toEqual({});
-    expect(withoutSaved(again, 'slav', cueOf(OFF_GUIDE))).toEqual(again);
+    expect(withoutSaved(again, 'stafford', savedKey(OFF_GUIDE))).toEqual({});
+    expect(withoutSaved(again, 'slav', savedKey(OFF_GUIDE))).toEqual(again);
+  });
+
+  it('puts a measure only in place of the same unmeasured set-up from the same source', () => {
+    const saved = withSaved({}, 'stafford', OFF_GUIDE);
+    const measured = { ...OFF_GUIDE, gain: 0.7, measured: true };
+    expect(withMeasured(saved, 'stafford', measured)).toEqual({ stafford: [measured] });
+    // Forgotten meanwhile, saved again from another source, or measured already: kept as it is.
+    expect(withMeasured({}, 'stafford', measured)).toEqual({});
+    expect(withMeasured(saved, 'stafford', { ...measured, source: COUNTED.source })).toBe(saved);
+    const twice = withMeasured(saved, 'stafford', measured);
+    expect(withMeasured(twice, 'stafford', { ...measured, gain: 0.1 })).toBe(twice);
+  });
+});
+
+describe('estimatedSetup, walkingSetup and measuredSetup', () => {
+  const line = at(`${OPENING} d3 Bc5`).line;
+  // A measure opens just before the entering move.
+  const from = line.slice(0, -1);
+  const { setup } = measureSetup({ start: START, line, side: 'black', answers: known });
+
+  it("keeps an estimate's likely mistakes from where it ran, then its measure's lines and numbers", () => {
+    const seed = estimatedSetup(from, { ...setup!, reach: 0.6 }, MAIA);
+    expect(seed.line).toEqual(line);
+    expect(seed.lines).toEqual([
+      { uci: setup!.mistakes[0].uci, share: 0.3, cost: expect.any(Number) },
+    ]);
+    expect(seed.measured).toBe(false);
+    const measured = measuredSetup(seed, setup!);
+    expect(measured).toMatchObject({ reach: 0.6, trapped: 0.3, measured: true });
+    // 6.Be2, the best defence, the walk plays too.
+    expect(measured.lines.find(({ best }) => best)?.uci).toBe(
+      at(`${OPENING} d3 Bc5 Be2`).line.at(-1),
+    );
+    expect(walkingSetup(measured, { lines: { end: { kind: 'pending' } } })).toBe(measured);
+    expect(walkingSetup(seed, undefined)).toBe(seed);
   });
 });
 
 describe('bySource', () => {
   it("groups lichess's bands first, then Maia's, each best first", () => {
-    const other = {
-      ...OFF_GUIDE,
-      line: uciLine('e4', 'e5', 'Nf3', 'd6'),
-      mistake: 'f3e5',
-      replies: ['d6e5'],
-      payoff: [],
-    };
+    const other = { ...OFF_GUIDE, line: uciLine('e4', 'e5', 'Nf3', 'd6') };
     const better = { ...other, gain: 0.9 };
     expect(bySource([OFF_GUIDE, COUNTED, better])).toEqual([
-      { source: COUNTED.source, finds: [COUNTED] },
-      { source: OFF_GUIDE.source, finds: [better, OFF_GUIDE] },
+      { source: COUNTED.source, setups: [COUNTED] },
+      { source: OFF_GUIDE.source, setups: [better, OFF_GUIDE] },
     ]);
   });
 });
 
-describe('withSavedFinds', () => {
-  it('is the lesson itself with no finds', () => {
-    expect(withSavedFinds(STAFFORD, [])).toBe(STAFFORD);
+describe('withSavedSetups', () => {
+  it('is the lesson itself with none, or with mistakes not yet answered', () => {
+    expect(withSavedSetups(STAFFORD, [])).toBe(STAFFORD);
+    const { answer: _, ...unanswered } = OFF_GUIDE.lines[0];
+    expect(withSavedSetups(STAFFORD, [{ ...OFF_GUIDE, lines: [unanswered] }])).toBe(STAFFORD);
   });
 
-  it("writes a find off the guide: the learner's moves unbooked, the mark playing back its line", () => {
-    const lesson = withSavedFinds(STAFFORD, [OFF_GUIDE]);
+  it("marks a set-up's answered mistakes off the guide, its line ending at the answer", () => {
+    const lesson = withSavedSetups(STAFFORD, [OFF_GUIDE]);
     const d6 = lesson.positions[keyAfter('e4', 'e5', 'Nf3', 'Nf6', 'Nxe5')].moves.find(
-      ({ uci }) => uci === OFF_GUIDE.line[5],
+      ({ uci }) => uci === NXF7[5],
     );
-    expect(d6).toEqual({ uci: OFF_GUIDE.line[5] });
-    const before = keyAfter('e4', 'e5', 'Nf3', 'Nf6', 'Nxe5', 'd6');
-    const mark = lesson.positions[before].moves.find(({ uci }) => uci === OFF_GUIDE.mistake)!;
+    expect(d6).toEqual({ uci: NXF7[5] });
+    const mark = lesson.positions[savedKey(OFF_GUIDE)].moves.find(({ uci }) => uci === NXF7[6])!;
     // The cost alone: a source's numbers never rank beside the lesson's counted ones.
     expect(mark.mistake).toEqual({ cost: 0.3 });
-    expect(mistakeLine(lesson, before, mark)).toEqual(NXF7.slice(6));
-    const reply = lesson.positions[cueOf(OFF_GUIDE)].moves.find(({ uci }) => uci === NXF7[7]);
-    expect(reply?.book).toBe(true);
-    // The list of the lesson's own opportunities reads the shipped lesson, never the saved finds.
-    expect(guideCues(STAFFORD).has(cueOf(OFF_GUIDE))).toBe(false);
+    expect(mistakeLine(lesson, savedKey(OFF_GUIDE), mark)).toEqual(NXF7.slice(6, 8));
+    expect(checkLesson(lesson)).toEqual([]);
   });
 
   it("leaves a mistake the lesson already marks to the lesson's own mark", () => {
     const [first] = lessonOpportunities(STAFFORD, 2, []).setups;
-    const marked = { ...OFF_GUIDE, line: first.line, mistake: first.cues[0].move.uci };
-    expect(withSavedFinds(STAFFORD, [marked])).toBe(STAFFORD);
+    const { move, reply } = first.cues[0];
+    const marked = {
+      ...OFF_GUIDE,
+      line: first.line,
+      lines: [{ uci: move.uci, cost: 0.3, answer: reply! }],
+    };
+    expect(withSavedSetups(STAFFORD, [marked])).toBe(STAFFORD);
   });
 });

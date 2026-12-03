@@ -1,12 +1,12 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { Badge, Pressable, Surface, Text, useTheme } from '@reactive/silk-native';
+import { Badge, Pressable, Spinner, Surface, Text, useTheme } from '@reactive/silk-native';
 import type { ComponentProps } from 'react';
 import { Text as RNText, StyleSheet, View } from 'react-native';
 
 import { percent } from '@/analysis/quality';
 import { Eyebrow } from '@/components/Eyebrow';
 import { FOLD_TOGGLE, FoldBranch, type Folding } from '@/components/FoldTree';
-import { IconActions } from '@/components/IconActions';
+import { type IconAction, IconActions } from '@/components/IconActions';
 import { Notation } from '@/components/Notation';
 import { Tip } from '@/components/Tip';
 import { useCloseKeys } from '@/components/useCloseKeys';
@@ -36,6 +36,10 @@ interface Props {
   readonly onJump: (path: readonly Uci[]) => void;
   /** Back to the list, as the game was left. */
   readonly onBack: () => void;
+  /** Saves the opportunity, or forgets it once saved; none for a lesson's own the learner hasn't saved. */
+  readonly bookmark?: IconAction;
+  /** Its measure on this device, while it runs or once it stopped short; none once its lines are whole. */
+  readonly measure?: { readonly running: boolean; readonly retry?: () => void };
   readonly density: Density;
 }
 
@@ -47,7 +51,9 @@ interface Props {
  * its share in the band and none of the learner's. A mistake is red with a
  * "?", its cost beside it (or # where it is mated), the learner's answer
  * green; a shield marks the best defence. Each branch folds (›). Pressing a
- * row takes the game to it, as the scoresheet does.
+ * row takes the game to it, as the scoresheet does. A set-up measured on the
+ * device fills in as Stockfish searches, a spinner beside its meters
+ * meanwhile, or a retry where an answer failed.
  */
 export function OpportunityGuide({
   guide,
@@ -56,6 +62,8 @@ export function OpportunityGuide({
   here,
   onJump,
   onBack,
+  bookmark,
+  measure,
   density,
 }: Props) {
   const name = movePhrase(guide.entering);
@@ -90,6 +98,19 @@ export function OpportunityGuide({
           </Text>
         </View>
         <Meters {...meters} meter={styles.meter} />
+        {measure?.running ? (
+          <Tip tip={MEASURING_TIP}>
+            <Spinner size="sm" tone="accent" label="Searching its lines" />
+          </Tip>
+        ) : null}
+        <IconActions
+          actions={[
+            ...(measure?.retry && !measure.running
+              ? [{ icon: 'refresh', tip: RETRY_TIP, onPress: measure.retry } as const]
+              : []),
+            ...(bookmark ? [bookmark] : []),
+          ]}
+        />
       </View>
       <Surface elevation="sunken" border="subtle" radius="md" style={styles.card}>
         {/* Capped in a wide panel, as the list is, leaving the scoresheet in view; a phone's page scrolls it. */}
@@ -102,6 +123,11 @@ export function OpportunityGuide({
     </View>
   );
 }
+
+const MEASURING_TIP =
+  'Searching on this device: the first replies show within seconds, and deeper lines fill in as Stockfish looks at them.';
+
+const RETRY_TIP = 'The search stopped short: an engine failed. Try again';
 
 /** How the guide's tree folds (`FoldBranch`): every branch open at first. */
 function guideFolding(

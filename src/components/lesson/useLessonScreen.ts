@@ -29,12 +29,7 @@ import {
   startsWith,
   withOpenings,
 } from '@/lesson/openings';
-import {
-  rowLine,
-  guideSetup,
-  type OpportunityGuide,
-  opportunityGuide,
-} from '@/lesson/opportunityGuide';
+import { rowLine, type OpportunityGuide } from '@/lesson/opportunityGuide';
 import {
   bandPlayers,
   type Candidate,
@@ -50,13 +45,13 @@ import { previewedCandidate, previewedSetup } from '@/lesson/view';
 import { RATING_BANDS } from '@/lichess/explorer';
 import { MAIA_RATINGS } from '@/maia/ratings';
 import type { Cue } from '@/opportunity/cue';
-import { type SavedFind, withSavedFinds } from '@/opportunity/saved';
+import { type SavedSetup, withSavedSetups } from '@/opportunity/saved';
 import { useSetupFinder } from '@/opportunity/useFinder';
 import type { ReplySource } from '@/opportunity/walk';
 import { describeOpponent, isMaia, type Opponent } from '@/opponent/opponent';
 import { getAccounts } from '@/resources/accounts';
 import { getLesson, LessonIndexContext, type LessonId } from '@/resources/lesson';
-import { getSavedFinds, unsaveFind } from '@/resources/savedFinds';
+import { getSavedSetups, saveSetup, unsaveSetup } from '@/resources/savedSetups';
 import { opportunityHref, type PlayedGame, positionHref, reviewHref } from '@/review/address';
 import { useSettings } from '@/settings/SettingsProvider';
 
@@ -64,11 +59,11 @@ import type { CandidateList } from './CandidateList';
 import type { ActsModel, OpportunityCard } from './CueActs';
 import { type IdeaAside, type IdeaCard, noNotesText } from './IdeaCard';
 import type { LessonControls } from './LessonControls';
-import { setupMeters } from './OpportunityMeters';
 import type { FinderProps } from './OpportunityList';
 import type { OpportunityPanel } from './OpportunityPanel';
 import type { TrapCard } from './TrapCard';
 import { useCloseOpportunity } from './useOpeningsAddress';
+import { useOpenedSetup } from './useOpenedSetup';
 import { describeStatus, OPENINGS_TITLE, type Status, shownEnding } from './status';
 
 /** What the lesson screen is given: the address's lesson and the game held above it. */
@@ -193,10 +188,10 @@ export function useLessonScreen({
   const closeOpportunity = useCloseOpportunity();
   const index = use(LessonIndexContext);
   // Until the device answers, none: the lesson plays its own marks alone.
-  const everySaved = useDLE(getSavedFinds).data?.lessons;
-  const saved = (id && everySaved?.[id]) || NO_FINDS;
-  // The learner's saved finds play as the lesson's own marks.
-  const withSaved = useMemo(() => picked && withSavedFinds(picked, saved), [picked, saved]);
+  const everySaved = useDLE(getSavedSetups).data?.lessons;
+  const saved = (id && everySaved?.[id]) || NO_SETUPS;
+  // The mistakes the learner's saved set-ups measured play as the lesson's own marks.
+  const withSaved = useMemo(() => picked && withSavedSetups(picked, saved), [picked, saved]);
   // Before one is picked, the openings of `side` alone.
   const lesson = useMemo(
     () => (withSaved ? withOpenings(withSaved, index) : openingsLesson(index, side)),
@@ -239,12 +234,20 @@ export function useLessonScreen({
   const described = describeOpponent(opponent);
   const focused = useIsFocused();
   const listing = !!picked && listsOpportunities(mode);
-  const finder = useLessonFinder(picked, opponent, shownLine, listing && focused);
+  const finder = useLessonFinder(id, picked, opponent, shownLine, listing && focused);
   // The opponent's band in the file's own counts, which `withOpenings` drops where the openings are picked.
   const band = picked && opponentBand(picked, opponent);
-  // The opportunity the address opened, as its guide where the lesson guides it, the learner's saved finds written in.
-  const guide =
-    opened === undefined || !withSaved ? undefined : opportunityGuide(withSaved, opened, band);
+  // The set-up the address opened, as its guide: the lesson's, a saved one's or the finder's.
+  const openedSetup = useOpenedSetup({
+    id,
+    picked,
+    opened,
+    band,
+    board: shownLine,
+    saved,
+    finder,
+    active: listing && focused,
+  });
   const preview = previewedCandidate(guidance.preview);
   const { acts, opportunity } = guidance;
   const trap = guidance.trapIn === 'card' ? guidance.trap : undefined;
@@ -483,21 +486,18 @@ export function useLessonScreen({
             // one's players with it; a guide opens with the whole game where it is.
             onOpen: (line, key) => router.push(opportunityHref(id, line, key)),
             onGuide: (key) => router.push(opportunityHref(id, game.moves, key, game.ply, played)),
-            opened: guide && {
-              guide,
-              meters: setupMeters(guideSetup(picked, band, shownLine, guide)),
+            opened: openedSetup && {
+              ...openedSetup,
               here: view.key,
-              onJump: (path) => jumpTo(store, guide, path),
+              onJump: (path) => jumpTo(store, openedSetup.guide, path),
               onBack: closeOpportunity,
             },
             previewed: previewedSetup(guidance.preview),
             onPreview: pointSetup,
             onPreviewEnd: leave,
             saved: {
-              finds: saved,
-              onUnsave: (cue) => {
-                if (id) void ctrl.fetch(unsaveFind, { lesson: id, cue });
-              },
+              setups: saved,
+              onUnsave: (key) => void ctrl.fetch(unsaveSetup, { lesson: id, key }),
             },
             finder,
           }
@@ -528,8 +528,8 @@ export function useLessonScreen({
   };
 }
 
-/** No saved finds, the same each render. */
-const NO_FINDS: readonly SavedFind[] = [];
+/** No saved set-ups, the same each render. */
+const NO_SETUPS: readonly SavedSetup[] = [];
 
 /**
  * Takes the game in `store` to a row of an opened opportunity's `guide`,
@@ -555,11 +555,13 @@ function jumpTo([game, dispatch]: GameStore, guide: OpportunityGuide, path: read
  * lesson starts with none.
  */
 function useLessonFinder(
+  id: LessonId | undefined,
   picked: Lesson | undefined,
   opponent: Opponent,
   shownLine: readonly Uci[],
   active: boolean,
 ): FinderProps {
+  const ctrl = useController();
   const [from, setFrom] = useState<{ readonly lesson: Lesson; readonly line: readonly Uci[] }>();
   const line = picked && from?.lesson === picked ? from.line : undefined;
   // Until the device answers, Maia's: a run starts only once the learner asks.
@@ -580,6 +582,9 @@ function useLessonFinder(
     from: !line ? 'none' : sameLine(line, shownLine) ? 'here' : 'elsewhere',
     source,
     onFind: () => picked && setFrom({ lesson: picked, line: shownLine }),
+    onSave: (setup) => {
+      if (id) void ctrl.fetch(saveSetup, { lesson: id, setup });
+    },
   };
 }
 

@@ -26,6 +26,7 @@ function endsOfLines(lines: TheirTurn): SetupEnds {
   let cost = 0;
   const walk = (turn: TheirTurn | OurTurn, chance: number, spent: number): void => {
     if ('end' in turn) {
+      if (turn.end.kind === 'pending') throw new Error('A measured line is never pending');
       if (turn.end.kind === 'open') {
         open += chance;
         cost += chance * spent;
@@ -240,6 +241,29 @@ describe('measureSetup', () => {
       return { setups: setup ? [setup] : [], requests, cut: false };
     };
     expect(settle(walk).setups[0]?.ends).toEqual({ won: 0.3, score: 1, cost: 0 });
+  });
+
+  it('hands back its lines as far as the answers go, then the measured lines', () => {
+    const line = at(`${OPENING} d3 Bc5`).line;
+    // Searches only at the set-up and one reply past it: the lines stop after the learner's answers.
+    const near: Answers = {
+      ...deeper,
+      analysis: (spot) => (spot.line.length <= line.length + 1 ? deeper.analysis(spot) : undefined),
+    };
+    const partial = measureSetup({ start: START, line, side: 'black', answers: near });
+    expect(partial.setup).toBeUndefined();
+    expect(partial.walked?.defence).toBe(at(BE2).line.at(-1));
+    const lines = partial.walked!.lines as Extract<TheirTurn, { replies: unknown }>;
+    expect(lines.replies.map(({ uci, cost }) => [uci, cost !== undefined])).toEqual([
+      [at(BE2).line.at(-1), false],
+      [at(`${OPENING} d3 Bc5 Bg5`).line.at(-1), true],
+    ]);
+    // 6.Be2 h5: the learner's one move, then lines still waiting.
+    expect(lines.replies[0].then).toMatchObject({ uci: at(`${BE2} h5`).line.at(-1) });
+    expect(lines.replies[0].then).toMatchObject({ then: { end: { kind: 'pending' } } });
+    const whole = measureSetup({ start: START, line, side: 'black', answers: deeper });
+    expect(whole.walked).toEqual({ lines: whole.setup!.lines, defence: whole.setup!.defence });
+    expect(JSON.stringify(whole.walked)).not.toContain('pending');
   });
 
   it('asks nothing past a position too few games reach', () => {

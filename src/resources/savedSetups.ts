@@ -1,0 +1,103 @@
+import { Endpoint, Entity } from '@data-client/rest';
+
+import { readStorage, storageKey, writeStorage } from '@/context/storage';
+import type { PositionKey } from '@/lesson/lesson';
+import {
+  parseSavedSetups,
+  type SavedSetup,
+  type SavedSetups,
+  savedSetupsText,
+  withMeasured,
+  withoutSaved,
+  withSaved,
+} from '@/opportunity/saved';
+
+import { StorageSync } from './storageSync';
+
+/** Where the saved set-ups are kept (`savedSetupsText`), under the name the first saved finds took. */
+const KEY = storageKey('finds');
+
+/** The set-ups the device keeps (src/opportunity/saved.ts), by lesson id: one record for every lesson. */
+export class DeviceSetups extends Entity {
+  readonly lessons: SavedSetups = {};
+
+  pk() {
+    return 'device';
+  }
+
+  static key = 'DeviceSetups';
+}
+
+const saved = (): SavedSetups => parseSavedSetups(readStorage(KEY) ?? '');
+
+/** Keeps `setups` as the device's saved set-ups, and answers with them. */
+const save = (setups: SavedSetups) => {
+  writeStorage(KEY, savedSetupsText(setups));
+  return { lessons: setups };
+};
+
+/**
+ * The set-ups the learner saved, by lesson id, read from the device. They
+ * change only by `saveSetup`, `unsaveSetup` and `keepMeasure`, or by another
+ * tab saving (`SavedSetupsSync`).
+ *
+ * ```ts
+ * const setups = useSuspense(getSavedSetups).lessons['stafford'];
+ * ```
+ */
+export const getSavedSetups = new Endpoint(async () => ({ lessons: saved() }), {
+  schema: DeviceSetups,
+  name: 'getSavedSetups',
+  dataExpiryLength: Infinity,
+});
+
+/**
+ * Saves `setup` among the lesson `lesson`'s, in place of one at its set-up.
+ * It adds to what the device has saved at that moment, so set-ups another
+ * tab saved are kept.
+ *
+ * ```ts
+ * ctrl.fetch(saveSetup, { lesson: 'stafford', setup: estimatedSetup(from, setup, source) });
+ * ```
+ */
+export const saveSetup = new Endpoint(
+  async ({ lesson, setup }: { lesson: string; setup: SavedSetup }) =>
+    save(withSaved(saved(), lesson, setup)),
+  { schema: DeviceSetups, sideEffect: true, name: 'saveSetup' },
+);
+
+/**
+ * Forgets the lesson `lesson`'s saved set-up at `key` (`savedKey`), the
+ * inverse of `saveSetup`.
+ *
+ * ```ts
+ * ctrl.fetch(unsaveSetup, { lesson: 'stafford', key });
+ * ```
+ */
+export const unsaveSetup = new Endpoint(
+  async ({ lesson, key }: { lesson: string; key: PositionKey }) =>
+    save(withoutSaved(saved(), lesson, key)),
+  { schema: DeviceSetups, sideEffect: true, name: 'unsaveSetup' },
+);
+
+/**
+ * Keeps `measured`, a saved set-up's measure (`measuredSetup`), in place of
+ * the unmeasured one saved at its set-up from the same source; a set-up
+ * forgotten meanwhile stays forgotten (`withMeasured`).
+ *
+ * ```ts
+ * ctrl.fetch(keepMeasure, { lesson: 'stafford', measured: measuredSetup(seed, setup) });
+ * ```
+ */
+export const keepMeasure = new Endpoint(
+  async ({ lesson, measured }: { lesson: string; measured: SavedSetup }) =>
+    save(withMeasured(saved(), lesson, measured)),
+  { schema: DeviceSetups, sideEffect: true, name: 'keepMeasure' },
+);
+
+/** Takes in the set-ups another tab saves, so each tab lists the set-ups saved in all of them (`StorageSync`). */
+export class SavedSetupsSync extends StorageSync {
+  constructor() {
+    super(KEY, (controller) => controller.setResponse(getSavedSetups, { lessons: saved() }));
+  }
+}
