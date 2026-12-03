@@ -391,6 +391,29 @@ describe('estimateSetups', () => {
     expect(none.requests.filter(({ kind }) => kind === 'sketch')).toHaveLength(1);
   });
 
+  it("grows its sketch budget with the board's candidates past `ourMoves`", () => {
+    const sketchedWith = (ourMoves: number) => {
+      const asked = new Set<string>();
+      estimateSetups({
+        start: START,
+        line: at(`${OPENING} d3`).line,
+        side: 'black',
+        answers: {
+          replies: known.replies,
+          analysis: (spot) => {
+            asked.add(spot.key);
+            return known.analysis(spot);
+          },
+        },
+        limits: { sketches: 3, ourMoves, boardMoves: 3 },
+      });
+      return asked.size;
+    };
+    expect(sketchedWith(3)).toBe(3);
+    // One move past the board, so the board's candidates each take a budget's share.
+    expect(sketchedWith(1)).toBeGreaterThan(3);
+  });
+
   it('asks for nothing past the sketch where it was cut short', () => {
     const walk = (answers: Answers, sketches?: number) =>
       estimateSetups({

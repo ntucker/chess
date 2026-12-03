@@ -63,7 +63,9 @@ export interface Limits {
   readonly minPayoff: number;
   /**
    * Set-ups: the most positions the walk sketches, in its order; past it, it
-   * asks for no more and reports itself cut short (`SetupResult.cut`).
+   * asks for no more and reports itself cut short (`SetupResult.cut`). It
+   * grows with the board's candidates past `ourMoves`: an estimate walks
+   * nearest first, so each first move takes its share of every ply.
    */
   readonly sketches: number;
 }

@@ -355,6 +355,8 @@ function setupsFrom(
   // budget (`cut`): from there it asks for nothing, so a cut run ends as soon as what it asked
   // for arrives.
   const sketched = new Set<PositionKey>();
+  // `Limits.sketches`, grown once the board's candidates are known.
+  let budget = limits.sketches;
   let cut = false;
   const ask: typeof log = (...request) => {
     if (!cut) log(...request);
@@ -374,7 +376,7 @@ function setupsFrom(
    */
   const sketch = (node: Node) => {
     if (!sketched.has(node.key)) {
-      if (sketched.size >= limits.sketches) {
+      if (sketched.size >= budget) {
         cut = true;
         return undefined;
       }
@@ -643,7 +645,9 @@ function setupsFrom(
   for (const node of walk) {
     if (cut) break;
     if (node.pos.turn === side) {
-      for (const { uci, cost } of candidatesAt ? candidatesAt(node) : sketchedCandidates(node)) {
+      const found = candidatesAt ? candidatesAt(node) : sketchedCandidates(node);
+      if (atBoard(node)) budget = limits.sketches * Math.max(1, found.length / limits.ourMoves);
+      for (const { uci, cost } of found) {
         const next = walk.play(node, uci, false);
         const known = entered.get(next.key) ?? { node: next, ways: [] };
         if (!known.ways.some((way) => way.from.key === node.key))
