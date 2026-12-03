@@ -1,7 +1,8 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Button, Inline } from '@reactive/silk-native';
-import { type Href, useRouter } from 'expo-router';
+import type { Href } from 'expo-router';
 
+import { usePushUnlessNavigating } from '@/components/navigation';
 import { Tip } from '@/components/Tip';
 import { type Color, colorName } from '@/game/replay';
 
@@ -11,10 +12,10 @@ const LABEL = 'Review the game';
 
 /** "Review the game", under the headline of a game that ended: opens its review on top of the game. */
 export function ReviewGameButton({ href }: { readonly href: Href }) {
-  const router = useRouter();
+  const push = usePushUnlessNavigating();
   return (
     <Inline>
-      <Button onPress={() => router.push(href)}>
+      <Button onPress={() => push(href)}>
         <Ionicons name={ICON} size={15} /> {LABEL}
       </Button>
     </Inline>
@@ -39,7 +40,7 @@ export function ScoresheetReview({
   readonly resigns?: Color;
   readonly compact?: boolean;
 }) {
-  const router = useRouter();
+  const push = usePushUnlessNavigating();
   const tip = reviewTip(started, resigns);
   const button = (
     <Button
@@ -47,7 +48,7 @@ export function ScoresheetReview({
       variant="outline"
       disabled={!started}
       accessibilityLabel={LABEL}
-      onPress={() => router.push(href)}
+      onPress={() => push(href)}
     >
       <Ionicons name={ICON} size={16} />
       {compact ? null : ' Review'}
