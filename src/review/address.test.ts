@@ -5,6 +5,7 @@ import {
   addressOrigin,
   addressPlayed,
   addressPly,
+  opportunityHref,
   playOnHref,
   positionHref,
   readOrigin,
@@ -85,6 +86,19 @@ describe('positionHref', () => {
     const { params } = reviewHref(moves, 'white', undefined, { ply: 2 });
     expect(addressPly(params.ply)).toBe(2);
     expect(reviewHref(moves, 'white', undefined, { ply: 0 }).params).not.toHaveProperty('ply');
+  });
+});
+
+describe('opportunityHref', () => {
+  const moves = ['e2e4', 'c7c6', 'd2d4'];
+
+  it('names the move shown only before the last, as positionHref does', () => {
+    expect(opportunityHref('caro-kann', moves, 'cue', 2)).toEqual({
+      pathname: '/lesson/caro-kann',
+      params: { moves: 'e2e4 c7c6 d2d4', opportunity: 'cue', ply: '2' },
+    });
+    expect(opportunityHref('caro-kann', moves, 'cue', 3).params).not.toHaveProperty('ply');
+    expect(opportunityHref('caro-kann', moves, 'cue').params).not.toHaveProperty('ply');
   });
 });
 

@@ -209,21 +209,35 @@ function replySource(
 export const explorerReplies = (key: PositionKey, { counts, total }: ExplorerAnswer) =>
   repliesFrom(key, counts, MIN_GAMES, total);
 
+/** A request to the host of one band (`BandRequest.band`, an index into `bandHosts`'s ratings). */
+export interface BandRequest extends Request {
+  readonly band: number;
+}
+
+/** Every band's host (`bandHosts`) as one, for `settle`: each request goes to its band's host. */
+export const allBands = (hosts: readonly FinderHost[]) => ({
+  answer: async (requests: readonly BandRequest[]) => {
+    for (const [band, host] of hosts.entries())
+      await host.answer(requests.filter((request) => request.band === band));
+  },
+});
+
 /**
  * The value `compute` gives once the host has every answer it asks for:
  * `compute` asks for the missing ones through `ask` and returns undefined
  * until then. Example: the finder's whole run, or a cue's gain in another band.
  * Asking again for an answer the host just gave would never end, so it throws.
  */
-export async function settle<T>(
-  host: FinderHost,
-  compute: (ask: (request: Request) => void) => T | undefined,
+export async function settle<T, R extends Request = Request>(
+  host: { readonly answer: (requests: readonly R[]) => Promise<void> },
+  compute: (ask: (request: R) => void) => T | undefined,
   log?: (round: number, missing: number) => void,
 ): Promise<T> {
-  const id = ({ kind, spot }: Request) => `${kind} ${spot.key}`;
+  const id = ({ band, kind, spot }: Request & Partial<BandRequest>) =>
+    [band, kind, spot.key].join(' ');
   let answered = new Set<string>();
   for (let round = 1; ; round++) {
-    const requests: Request[] = [];
+    const requests: R[] = [];
     const value = compute((request) => requests.push(request));
     if (!requests.length && value !== undefined) return value;
     if (!requests.length) throw new Error('The finder is waiting on an answer it never asked for');

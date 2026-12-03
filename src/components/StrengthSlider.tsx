@@ -39,7 +39,7 @@ function ratingOf(opponent: Opponent) {
 
 /**
  * A step as a screen reader says it: "1500, Club", "Stockfish, about 3200,
- * Best move", "Patricia 2200, Expert" (whose name says its rating, `ratedName`).
+ * Best move", "Patricia 2250, Expert" (whose name says its rating, `ratedName`).
  */
 function spoken(opponent: Opponent) {
   const { level, rating, estimated, ratedName, preset } = describeOpponent(opponent);
@@ -189,8 +189,12 @@ const STOP_SIZE = 6;
 const RATING_WIDTH = 48;
 /** The break in the track between the engines: two slanted strokes with a gap between. */
 const BREAK = { width: 12, height: 14, stroke: 2, lean: '20deg' } as const;
-/** How far right of a break's middle the next engine's name starts: clear of its strokes. */
-const NAME_INSET = 10;
+/**
+ * How far right of a break's middle the next engine's name starts. The names
+ * sit above the strokes, so only a little: with a saved step outside the
+ * presets, Stockfish's name ends at the popover's edge.
+ */
+const NAME_INSET = 4;
 /** The mark that the heading has more to say. */
 const INFO_SIZE = 16;
 /** A popover's padding and border around the slider (OpponentPicker's). */

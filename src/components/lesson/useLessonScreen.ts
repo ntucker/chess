@@ -26,8 +26,15 @@ import {
   lessonsFrom,
   openingsLesson,
   sameLine,
+  startsWith,
   withOpenings,
 } from '@/lesson/openings';
+import {
+  rowLine,
+  guideSetup,
+  type OpportunityGuide,
+  opportunityGuide,
+} from '@/lesson/opportunityGuide';
 import {
   bandPlayers,
   type Candidate,
@@ -35,6 +42,7 @@ import {
   captionName,
   opponentBand,
   pathNames,
+  rowVariation,
   shareSource,
 } from '@/lesson/select';
 import { useLesson } from '@/lesson/useLesson';
@@ -56,7 +64,9 @@ import type { CandidateList } from './CandidateList';
 import type { ActsModel, OpportunityCard } from './CueActs';
 import { type IdeaAside, type IdeaCard, noNotesText } from './IdeaCard';
 import type { LessonControls } from './LessonControls';
-import type { FinderProps, OpportunityList } from './OpportunityList';
+import { setupMeters } from './OpportunityMeters';
+import type { FinderProps } from './OpportunityList';
+import type { OpportunityPanel } from './OpportunityPanel';
 import type { TrapCard } from './TrapCard';
 import { describeStatus, OPENINGS_TITLE, type Status, shownEnding } from './status';
 
@@ -79,6 +89,10 @@ export interface LessonScreenInput {
   readonly loading: boolean;
   /** The game this one was imported from, while the moves on the board are still its moves. */
   readonly played?: PlayedGame;
+  /** The opportunity the address opened from the list (`opportunityHref`), its set-up's key. */
+  readonly opportunity?: PositionKey;
+  /** Back from that opportunity to the history entry underneath, where there is one (`useBackFromOpportunity`). */
+  readonly closeOpportunity?: () => void;
 }
 
 type HeaderProps = ComponentProps<typeof Header>;
@@ -148,7 +162,7 @@ export interface LessonScreenModel {
    * once it shows, since a big lesson's walk takes a moment.
    * Not `opportunity`, the Practice card after the learner's move at a cue.
    */
-  readonly opportunities: Omit<ComponentProps<typeof OpportunityList>, 'density'> | null;
+  readonly opportunities: Omit<ComponentProps<typeof OpportunityPanel>, 'density'> | null;
   /** The game's moves. */
   readonly scoresheet: Omit<ComponentProps<typeof Scoresheet>, 'fill'>;
   readonly settings: Pick<ComponentProps<typeof LessonControls>, 'mode' | 'onMode'>;
@@ -173,6 +187,8 @@ export function useLessonScreen({
   pendingMove,
   loading,
   played,
+  opportunity: opened,
+  closeOpportunity,
 }: LessonScreenInput): LessonScreenModel {
   const ctrl = useController();
   const router = useRouter();
@@ -180,11 +196,12 @@ export function useLessonScreen({
   // Until the device answers, none: the lesson plays its own marks alone.
   const everySaved = useDLE(getSavedFinds).data?.lessons;
   const saved = (id && everySaved?.[id]) || NO_FINDS;
-  // Before one is picked, the openings of `side` alone. The learner's saved finds play as its own marks.
+  // The learner's saved finds play as the lesson's own marks.
+  const withSaved = useMemo(() => picked && withSavedFinds(picked, saved), [picked, saved]);
+  // Before one is picked, the openings of `side` alone.
   const lesson = useMemo(
-    () =>
-      picked ? withOpenings(withSavedFinds(picked, saved), index) : openingsLesson(index, side),
-    [picked, saved, index, side],
+    () => (withSaved ? withOpenings(withSaved, index) : openingsLesson(index, side)),
+    [withSaved, index, side],
   );
   const {
     game,
@@ -224,6 +241,11 @@ export function useLessonScreen({
   const focused = useIsFocused();
   const listing = !!picked && listsOpportunities(mode);
   const finder = useLessonFinder(picked, opponent, shownLine, listing && focused);
+  // The opponent's band in the file's own counts, which `withOpenings` drops where the openings are picked.
+  const band = picked && opponentBand(picked, opponent);
+  // The opportunity the address opened, as its guide where the lesson guides it, the learner's saved finds written in.
+  const guide =
+    opened === undefined || !withSaved ? undefined : opportunityGuide(withSaved, opened, band);
   const preview = previewedCandidate(guidance.preview);
   const { acts, opportunity } = guidance;
   const trap = guidance.trapIn === 'card' ? guidance.trap : undefined;
@@ -252,11 +274,13 @@ export function useLessonScreen({
   // While picking, the header names no line, so a caption keeps its groups.
   const shortName = (variation: VariationId) =>
     captionName(lesson.variations[variation].name, picking ? [] : view.variation);
+  const variationOf = (candidate: Candidate) => rowVariation(lesson, line?.id, candidate);
   const leadsTo = (candidate: Candidate) => {
     const into = openings(candidate.move.uci);
     if (into.length) return into.map((lessonId) => index[lessonId].title).join(' or ');
-    if (candidate.variation === undefined) return 'Leaves the guide';
-    return candidate.variation === line?.id ? undefined : shortName(candidate.variation);
+    const variation = variationOf(candidate);
+    if (variation === undefined) return 'Leaves the guide';
+    return variation === line?.id ? undefined : shortName(variation);
   };
   // What the guide's candidate rows and Stockfish's top moves' rows share.
   const rowProps = {
@@ -268,8 +292,10 @@ export function useLessonScreen({
     onTabOut: leave,
   };
   // Past the guide, a move of Stockfish's can lead back into it.
-  const rejoins = ({ variation }: Candidate) =>
-    variation === undefined ? undefined : `Rejoins ${shortName(variation)}`;
+  const rejoins = (candidate: Candidate) => {
+    const variation = variationOf(candidate);
+    return variation === undefined ? undefined : `Rejoins ${shortName(variation)}`;
+  };
   // Pointing at an opening, or picking up a piece that plays one, starts
   // loading its lesson, so playing it needn't wait. A failure shows once the
   // opening is picked.
@@ -449,12 +475,23 @@ export function useLessonScreen({
         ? {
             // The file's own counts, which `withOpenings` drops where the openings are picked.
             lesson: picked,
-            band: opponentBand(picked, opponent),
+            band,
             line: shownLine,
             progress,
             players: bandPlayers(picked, opponent),
-            // A history entry of its own, so Back returns to the game as left (`useOpeningsGame`).
+            // A history entry of its own, so Back returns to the game as left
+            // (`useOpeningsGame`). A row's line replaces the game, an imported
+            // one's players with it; a guide opens with the whole game where it is.
             onOpen: (line, key) => router.push(opportunityHref(id, line, key)),
+            onGuide: (key) => router.push(opportunityHref(id, game.moves, key, game.ply, played)),
+            opened: guide && {
+              guide,
+              meters: setupMeters(guideSetup(picked, band, shownLine, guide)),
+              here: view.key,
+              onJump: (path) => jumpTo(store, guide, path),
+              // After a reload there is no entry underneath: the list replaces it.
+              onBack: closeOpportunity ?? (() => router.setParams({ opportunity: undefined })),
+            },
             previewed: previewedSetup(guidance.preview),
             onPreview: pointSetup,
             onPreviewEnd: leave,
@@ -495,6 +532,21 @@ export function useLessonScreen({
 
 /** No saved finds, the same each render. */
 const NO_FINDS: readonly SavedFind[] = [];
+
+/**
+ * Takes the game in `store` to a row of an opened opportunity's `guide`,
+ * `path` from its set-up (`rowLine`). A line the game's moves already hold
+ * is stepped to, as the scoresheet does, keeping the moves after it; any
+ * other starts the game having played it.
+ */
+function jumpTo([game, dispatch]: GameStore, guide: OpportunityGuide, path: readonly Uci[]) {
+  const line = rowLine(guide, game.moves, path);
+  dispatch(
+    startsWith(game.moves, line)
+      ? { type: 'goto', ply: line.length }
+      : { type: 'newGame', moves: line },
+  );
+}
 
 /**
  * The set-up estimate (`useSetupFinder`) on the lesson `picked`, for its list: run from the

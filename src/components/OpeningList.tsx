@@ -1,18 +1,10 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
-import { a11yState, Badge, Pressable, Text, useTheme } from '@reactive/silk-native';
+import { Badge, Pressable, Text, useTheme } from '@reactive/silk-native';
 import { Link, useRouter } from 'expo-router';
-import {
-  type ComponentRef,
-  type ReactNode,
-  use,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
+import { type ComponentRef, type ReactNode, use, useEffect, useMemo, useRef } from 'react';
 import { Text as RNText, StyleSheet, View } from 'react-native';
 
 import { Eyebrow } from '@/components/Eyebrow';
+import { FoldBranch, type Folding } from '@/components/FoldTree';
 import { plainPress } from '@/components/FootnoteLink';
 import { goBack } from '@/components/navigation';
 import { Notation } from '@/components/Notation';
@@ -33,7 +25,7 @@ import {
 import { LessonIndexContext, type LessonId } from '@/resources/lesson';
 import { narrowLength, narrowStyles } from '@/theme/narrow';
 import { useNarrowStyles } from '@/theme/Narrow';
-import { fonts, typography } from '@/theme/theme';
+import { fonts, lineHeightOf } from '@/theme/theme';
 
 /**
  * Every opening the app teaches, by the side the learner plays, each with
@@ -116,16 +108,32 @@ function OpeningEntry({
 }) {
   const { root } = opening;
   const spacing = useNarrowStyles(STYLES);
+  const path = listedPath(root, here);
+  // Each branch starts closed but those on the way to `here`.
+  const folding: Folding<ListedVariation> = {
+    children: (variation) => variation.children,
+    key: (variation) => variation.id,
+    startsOpen: (variation) => path.includes(variation.id),
+    toggleLabel: (variation) => `Variations of ${variation.name}`,
+    lineHeight: (depth) => 2 * ROW_PAD + lineHeightOf(nameRole(depth)),
+    row: (variation, depth) => (
+      <LineLink
+        lesson={opening.id}
+        variation={variation}
+        here={variation.id === path.at(-1)}
+        depth={depth}
+        tag={depth === 0 && here !== undefined ? <NowPlaying /> : undefined}
+      />
+    ),
+  };
   return (
     <View style={styles.opening}>
-      <Branch
-        lesson={opening.id}
-        variation={root}
+      <FoldBranch
+        node={root}
         depth={0}
-        path={listedPath(root, here)}
         // The heading keeps the chevron's column too, so its name lines up with its variations'.
         gutter
-        tag={here === undefined ? undefined : <NowPlaying />}
+        folding={folding}
         footer={
           <View style={[spacing.credits, lastOfSide && styles.lastOfSideCredits]}>
             <SourceCredits sources={opening.sources} />
@@ -133,138 +141,6 @@ function OpeningEntry({
         }
       />
     </View>
-  );
-}
-
-/**
- * `variation`'s row at `depth` of the tree (0 for the opening), then, while
- * it is open, the branches under it, hung from its chevron on a thin rule.
- * `path` is the way to the variation the board was in, which ends there: a
- * branch on it starts open, and the learner's own toggle wins from then on.
- * `gutter` keeps the chevron's space before a row without one, when a row
- * beside it has one, so the names in a column line up. `footer` follows the
- * branches under it, and shows and hides with them.
- */
-function Branch({
-  lesson,
-  variation,
-  depth,
-  path,
-  gutter,
-  tag,
-  footer,
-}: {
-  readonly lesson: LessonId;
-  readonly variation: ListedVariation;
-  readonly depth: number;
-  readonly path: readonly VariationId[];
-  readonly gutter: boolean;
-  readonly tag?: ReactNode;
-  readonly footer?: ReactNode;
-}) {
-  const { theme } = useTheme();
-  const [toggled, setToggled] = useState<boolean>();
-  const { children } = variation;
-  // Whether the variations under it show; none for a variation without any.
-  const open = children.length ? (toggled ?? path.includes(variation.id)) : undefined;
-  // The rows under it keep a chevron's space when one of them has a chevron.
-  const childGutter = children.some((child) => child.children.length > 0);
-  return (
-    <>
-      <View style={styles.branch}>
-        {open === undefined ? (
-          gutter && <View style={styles.toggle} />
-        ) : (
-          <BranchToggle
-            name={variation.name}
-            depth={depth}
-            open={open}
-            onPress={() => setToggled(!open)}
-          />
-        )}
-        <LineLink
-          lesson={lesson}
-          variation={variation}
-          here={variation.id === path.at(-1)}
-          depth={depth}
-          tag={tag}
-        />
-      </View>
-      {open === undefined ? (
-        footer
-      ) : (
-        // A closed branch stays mounted, only hidden: the branches under it
-        // keep the learner's toggles, and the row the board was in scrolls
-        // into view once, not each time its branch reopens.
-        <View
-          style={[
-            styles.rows,
-            depth > 0 && {
-              ...styles.subRows,
-              borderLeftColor: theme.semantic.color.borderSubtle,
-            },
-            !open && styles.closed,
-          ]}
-        >
-          {children.map((child) => (
-            <Branch
-              key={child.id}
-              lesson={lesson}
-              variation={child}
-              depth={depth + 1}
-              path={path}
-              gutter={childGutter}
-            />
-          ))}
-          {footer}
-        </View>
-      )}
-    </>
-  );
-}
-
-/** The chevron before a variation's row that shows or hides those under it. */
-function BranchToggle({
-  name,
-  depth,
-  open,
-  onPress,
-}: {
-  readonly name: string;
-  readonly depth: number;
-  readonly open: boolean;
-  readonly onPress: () => void;
-}) {
-  const { theme } = useTheme();
-  const { color } = theme.semantic;
-  const role = typography[nameRole(depth)];
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`Variations of ${name}`}
-      {...a11yState({ expanded: open })}
-      // At least 44 points to a finger's press, past the chevron's 28 and its row's height.
-      hitSlop={HIT_SLOP}
-      onPress={onPress}
-      // Level with the name's first line, however the row wraps.
-      style={[styles.toggle, { height: 2 * ROW_PAD + role.size * role.lineHeight }]}
-    >
-      {({ hovered, pressed }) => (
-        <View
-          style={[
-            styles.toggleFace,
-            (hovered || pressed) && { backgroundColor: color.tones.neutral.subtle },
-          ]}
-        >
-          <Ionicons
-            name="chevron-forward"
-            size={CHEVRON}
-            color={hovered || pressed ? color.textPrimary : color.textSecondary}
-            style={open && styles.chevronOpen}
-          />
-        </View>
-      )}
-    </Pressable>
   );
 }
 
@@ -365,10 +241,6 @@ function scrollIntoView(row: ComponentRef<typeof View> | null) {
 }
 
 const DOT = 8;
-const CHEVRON = 14;
-const HIT_SLOP = { top: 4, bottom: 4, left: 8, right: 8 };
-/** The chevron's column. */
-const TOGGLE = 28;
 const ROW_PAD = 8;
 /** A row's name, by depth: the opening's heading, a variation, a sub-variation. */
 const NAME_ROLE = ['headingLg', 'body', 'bodySm'] as const;
@@ -394,23 +266,8 @@ const styles = StyleSheet.create({
   opening: { gap: 6 },
   openingName: { fontFamily: fonts.display },
   nowText: { textTransform: 'uppercase', letterSpacing: 1.2 },
-  rows: { gap: 2 },
-  closed: { display: 'none' },
   // Below a side's last opening, the space between sides, or the page's end, follows instead.
   lastOfSideCredits: { paddingBottom: 0 },
-  // Sub-variations hang from their parent's chevron on a thin rule.
-  subRows: { marginLeft: TOGGLE / 2, paddingLeft: 6, borderLeftWidth: 1 },
-  branch: { flexDirection: 'row', alignItems: 'flex-start' },
-  // Rounded for its focus ring.
-  toggle: { width: TOGGLE, alignItems: 'center', justifyContent: 'center', borderRadius: 6 },
-  toggleFace: {
-    width: TOGGLE,
-    height: TOGGLE,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 6,
-  },
-  chevronOpen: { transform: [{ rotate: '90deg' }] },
   link: { flex: 1, borderRadius: 8, outlineOffset: -2 },
   row: {
     flexDirection: 'row',

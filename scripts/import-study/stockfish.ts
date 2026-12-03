@@ -13,7 +13,7 @@ import {
   finalAnalysis,
   settledAnalysis,
 } from '@/evaluation/evaluation';
-import { type Connection, createUciEngine, type SearchBudget } from '@/stockfish/engine';
+import { type Connection, createUciEngine, type SearchBudget } from '@/engine/uciEngine';
 import { type NodeEngine, sendTo, startNodeEngine } from '@/stockfish/node';
 
 import type { Evaluate } from './engineCheck';
@@ -53,7 +53,7 @@ export interface NodeStockfish {
  * search waits for the next free engine, first asked first served, and a
  * position asked for while it is being searched waits for that search. An
  * engine that crashes or stops answering is replaced; a position that stops
- * `TRIES` engines (src/stockfish/engine.ts) rejects its search, and an engine
+ * `TRIES` engines (src/engine/uciEngine.ts) rejects its search, and an engine
  * that can't be started, or stops more than `MAX_RESTARTS` times, ends the
  * import.
  */

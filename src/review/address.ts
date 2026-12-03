@@ -97,6 +97,10 @@ export function addressOrigin(address: OriginParams) {
   return { players, link: gameLink(from), ended: result };
 }
 
+/** The `ply` param of an address showing `moves` after `ply` of them: none at the last, or none given, which an address shows unless told. */
+const plyParam = (moves: readonly Uci[], ply: number | undefined) =>
+  ply !== undefined && ply < moves.length && { ply: String(ply) };
+
 /**
  * A link to the openings page at the position after the first `ply` of
  * `moves`, from `side`: in `lesson`'s page, which plays from its own side,
@@ -114,7 +118,7 @@ export function positionHref(
 ) {
   const at = {
     moves: moves.join(' '),
-    ...(ply < moves.length && { ply: String(ply) }),
+    ...plyParam(moves, ply),
     ...originParams(origin),
   };
   return lesson
@@ -158,11 +162,20 @@ export const playOnHref = (moves: readonly Uci[], side: Color, lesson?: LessonId
 
 /**
  * An opportunity opened from the list (`opportunity`, its row's position
- * key): lesson `lesson`'s page, its line `moves` played, as a history entry
- * of its own, so Back returns to the game before it.
+ * key): lesson `lesson`'s page, its line `moves` played and shown at `ply`
+ * (their last unless given), as a history entry of its own, so Back returns
+ * to the game before it. A game played elsewhere keeps its players, page
+ * and result (`origin`), as `positionHref` does.
  */
 export const opportunityHref = (
   lesson: LessonId,
   moves: readonly Uci[],
   opportunity: PositionKey,
-) => lessonPlayedHref(lesson, moves, { opportunity });
+  ply?: number,
+  origin?: GameOrigin,
+) =>
+  lessonPlayedHref(lesson, moves, {
+    opportunity,
+    ...plyParam(moves, ply),
+    ...originParams(origin),
+  });

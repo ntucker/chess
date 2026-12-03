@@ -14,8 +14,6 @@ jest.mock('./full', () => ({
   ...jest.requireActual<typeof import('./full')>('./full'),
   loadFullStockfish: jest.fn(),
 }));
-// Lite's asset files, which the host's module names but this test never loads.
-jest.mock('./files', () => ({ LOADER: 0, WASM: 0 }));
 // As a preview that shares the live site's copy says, though Jest names no preview folder.
 jest.mock('./fullFiles', () => ({
   ...jest.requireActual<typeof import('./fullFiles')>('./fullFiles'),

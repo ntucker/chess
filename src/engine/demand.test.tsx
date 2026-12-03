@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals
 import { act, useEffect } from 'react';
 import { createRoot, type Root } from 'test-renderer';
 
-import { KEEP_MS, StockfishWhileNeeded, useNeedsStockfish } from './demand';
+import { KEEP_MS, EnginesWhileNeeded, useNeedsStockfish } from './demand';
 
 // The settings pick Maia for both, so only screens ask for Stockfish.
 const mockSettings: { evaluationEngine: string; opponent: number | string } = {
@@ -62,11 +62,15 @@ const render = (screens: readonly boolean[]) =>
   act(async () => {
     root ??= createRoot();
     root.render(
-      <StockfishWhileNeeded host={<Host />} fullHost={<FullHost />} patriciaHost={<PatriciaHost />}>
+      <EnginesWhileNeeded
+        liteHost={<Host />}
+        fullHost={<FullHost />}
+        patriciaHost={<PatriciaHost />}
+      >
         {screens.map((needed, n) => (
           <Screen key={n} needed={needed} />
         ))}
-      </StockfishWhileNeeded>,
+      </EnginesWhileNeeded>,
     );
   });
 
@@ -86,7 +90,7 @@ afterEach(async () => {
   jest.useRealTimers();
 });
 
-describe('StockfishWhileNeeded', () => {
+describe('EnginesWhileNeeded', () => {
   it('runs Stockfish while a screen needs it, and a minute after', async () => {
     await render([false]);
     expect(hosts).toBe(0);
@@ -141,7 +145,7 @@ describe('StockfishWhileNeeded', () => {
   });
 
   it('runs Patricia only while one of its steps is the opponent, and a minute after', async () => {
-    mockSettings.opponent = 'patricia-expert';
+    mockSettings.opponent = 'patricia-2k';
     await render([]);
     expect(patriciaHost).toBe(true);
     expect(hosts).toBe(0);
