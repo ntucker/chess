@@ -609,27 +609,36 @@ export const pointsToStudy = (text: string) => STUDY_MENTION.test(text);
  * notation, or pointing to the study.
  */
 export function noteTextProblem(text: string): string | undefined {
-  const words = text.split(/\s+/).filter(Boolean).length;
-  if (words === 0) return 'is empty';
-  if (words > MAX_NOTE_WORDS) return `has ${words} words (most ${MAX_NOTE_WORDS})`;
+  const length = lengthProblem(text, MAX_NOTE_WORDS);
+  if (length) return length;
   const notation = notationProblem(text);
   if (notation) return notation;
   if (pointsToStudy(text)) return 'points to the study it came from';
   return undefined;
 }
 
+/** Why `text` is empty or over `most` words, or undefined. */
+function lengthProblem(text: string, most: number): string | undefined {
+  const words = text.split(/\s+/).filter(Boolean).length;
+  if (words === 0) return 'is empty';
+  return words > most ? `has ${words} words (most ${most})` : undefined;
+}
+
+/** A name that says who is better: "Winning endgame", "Better pawns". */
+const NAME_VERDICT = /\b(?:equal(?:ity)?|better|worse|advantage|edge|winning|losing)\b/i;
+
 /**
  * What is wrong with a set-up's name (`SetupMeasure.name`), or undefined:
- * empty, too long, pointing to the study, or naming a move in notation, which
- * a square alone ("f2") is not.
+ * empty, too long, pointing to the study, naming a move in notation (a
+ * square alone, "f2", is no move), or saying who is better.
  */
 export function setupNameProblem(name: string): string | undefined {
-  const words = name.split(/\s+/).filter(Boolean).length;
-  if (words === 0) return 'is empty';
-  if (words > MAX_SETUP_NAME_WORDS) return `has ${words} words (most ${MAX_SETUP_NAME_WORDS})`;
+  const length = lengthProblem(name, MAX_SETUP_NAME_WORDS);
+  if (length) return length;
   if ([...name.matchAll(MOVE)].some(([move]) => !/^[a-h][1-8]$/.test(move)))
     return 'names a move in notation';
   if (pointsToStudy(name)) return 'points to the study it came from';
+  if (NAME_VERDICT.test(name)) return 'says who is better';
   return undefined;
 }
 
@@ -700,12 +709,11 @@ function checkNote(lesson: Lesson, note: Note, pos: Chess, path: string, report:
     ? notOneOf(Object.keys(AI_MODELS), note.model)
     : note.generated && 'is missing on a generated note, so the app could not credit it';
   if (modelProblem) report(`${path}.model`, modelProblem);
-  const key = positionKey(pos);
   note.ideas?.forEach((idea, j) => {
     const problem =
       checkIdea(idea, pos) ??
       (note.generated ? generatedIdeaProblem(idea, pos) : undefined) ??
-      (idea.type === 'mistake' ? unmarked(lesson, key, idea.move) : undefined);
+      (idea.type === 'mistake' ? unmarked(lesson, positionKey(pos), idea.move) : undefined);
     if (problem) report(`${path}.ideas[${j}]`, `${idea.type}: ${problem}`);
   });
 }

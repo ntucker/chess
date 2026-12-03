@@ -695,9 +695,8 @@ function Row({
         accessibilityRole="button"
         accessibilityLabel={[
           name,
-          // A named row's move too, but once: without a guide, the caption is the move.
-          !name || guide ? mistake : undefined,
-          guide ? spokenCause(guide) : caption,
+          mistake,
+          guide ? spokenCause(guide) : !name && caption,
           ...spokenMeters({ reach, share, gain }),
           mates && 'punished with mate',
           mark && SPOKEN_MARKS[mark],
@@ -738,7 +737,8 @@ function Row({
         <View style={STATIC.title} aria-hidden>
           {/* The mark beside the name, never cut off with it. */}
           <View style={STATIC.line}>
-            <Text role="body" numberOfLines={1} style={STATIC.shrink}>
+            {/* A name of a few words wraps rather than cut off beside the meters. */}
+            <Text role="body" numberOfLines={2} style={STATIC.shrink}>
               {name ?? <Notation>{mistake}</Notation>}
             </Text>
             {/* A guided row's caption marks its mate. */}

@@ -1,7 +1,7 @@
 import type { AiModel } from '@/lesson/lesson';
 
 import type { Answer } from '../convert/answer';
-import { MODELS, type Ask } from '../convert/claude';
+import type { Ask } from '../convert/claude';
 
 /** A note or name the app refused, and why: what a retry is told. */
 export interface Refusal {
@@ -9,26 +9,26 @@ export interface Refusal {
   readonly why: string;
 }
 
+/** An item as asked again, with what was refused and why. */
+type Retried<T> = T & { readonly refused?: readonly Refusal[] };
+
 /**
- * The explain model's answers about `items`, each judged by `judge`; an item
+ * `model`'s answers about `items`, each judged by `judge`; an item
  * whose answer `refusals` finds refused is asked once more with `addendum`
  * and those refusals, and only that second answer counts for it, so with
  * none it is unanswered. Returns the results by item id and how many were
  * asked again.
  */
 export async function judgedAnswers<T extends { readonly id: string }, A extends Answer, R>(
+  model: AiModel,
   items: readonly T[],
-  ask: Ask<T & { readonly refused?: readonly Refusal[] }, A>,
+  ask: Ask<Retried<T>, A>,
   judge: (answer: A, item: T, model: AiModel) => R,
   refusals: (result: R) => readonly Refusal[],
   addendum: string,
 ): Promise<{ readonly results: Map<string, R>; readonly retried: number }> {
   const results = new Map<string, R>();
-  const model = MODELS.explain;
-  const round = async (
-    asked: readonly (T & { readonly refused?: readonly Refusal[] })[],
-    more?: string,
-  ) => {
+  const round = async (asked: readonly Retried<T>[], more?: string) => {
     const answers = await ask(model, asked, more);
     for (const item of asked) {
       const answer = answers.get(item.id);

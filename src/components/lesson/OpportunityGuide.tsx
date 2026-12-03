@@ -86,7 +86,8 @@ export function OpportunityGuide({
           accessibilityLabel={['Opportunity', name, ...spokenMeters(meters)].join(', ')}
         >
           <Eyebrow>Opportunity</Eyebrow>
-          <Text role="headingSm" numberOfLines={1}>
+          {/* A name of a few words wraps rather than cut off beside the meters. */}
+          <Text role="headingSm" numberOfLines={2}>
             {guide.name ?? <Notation>{name}</Notation>}
           </Text>
         </View>

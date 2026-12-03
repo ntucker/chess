@@ -13,12 +13,12 @@ import { makeFen } from 'chessops/fen';
 import type { Color } from 'chessops/types';
 
 import { percent } from '@/analysis/quality';
-import { numberedLine, parsePosition, playLine, playMove } from '@/game/replay';
+import { numberedLine, parsePosition, playLine } from '@/game/replay';
 import { setupNameProblem } from '@/lesson/check';
 import type { AiModel, Lesson, Note, PositionKey } from '@/lesson/lesson';
 import {
+  likeliestLine,
   opportunityGuide,
-  type GuideMove,
   type GuideReply,
   type OpportunityGuide,
 } from '@/lesson/opportunityGuide';
@@ -29,8 +29,9 @@ import { claudeCli, MODELS, type Ask } from '../convert/claude';
 import { hash, legalMoves, pieces } from '../convert/comments';
 import { sans } from '../engineCheck';
 import { FIND_BAND } from '../finderHost';
+import { played } from '../study';
 import { judgedAnswers, type Refusal } from './judged';
-import { explainedNote, VERDICT } from './notes';
+import { explainedNote } from './notes';
 import { SETUP_EXPLAIN, SETUP_REFUSED } from './prompt';
 
 /** Set-ups per request: each needs a look at several lines. */
@@ -122,6 +123,7 @@ export async function explainSetups(
 ): Promise<{ lesson: Lesson; report: SetupsReport }> {
   const items = setupItems(lesson);
   const { results, retried } = await judgedAnswers(
+    MODELS.explain,
     items.map(({ item }) => item),
     ask,
     judgedSetup,
@@ -152,8 +154,7 @@ export async function explainSetups(
 /** `answer` for the set-up `item`, credited to `model`: its name and note where they pass. */
 export function judgedSetup(answer: SetupAnswer, item: SetupItem, model: AiModel): NamedSetup {
   const name = answer.name.trim();
-  const nameProblem =
-    setupNameProblem(name) ?? (VERDICT.test(name) ? 'says who is better' : undefined);
+  const nameProblem = setupNameProblem(name);
   const best = item.replies.find((reply) => reply.best);
   // The guards weigh a claimed win against the set-up's best defence.
   const played = { ...item, engine: { reply: best?.move } };
@@ -173,8 +174,8 @@ export function setupItems(
   lesson: Lesson,
 ): { readonly key: PositionKey; readonly item: SetupItem }[] {
   const band = RATING_BANDS.indexOf(FIND_BAND);
-  return Object.keys(lesson.positions).flatMap((key) => {
-    const guide = opportunityGuide(lesson, key, band);
+  return Object.entries(lesson.positions).flatMap(([key, { setup }]) => {
+    const guide = setup?.lines && opportunityGuide(lesson, key, band);
     return guide ? [{ key, item: setupItem(lesson, guide) }] : [];
   });
 }
@@ -184,8 +185,7 @@ function setupItem(lesson: Lesson, guide: OpportunityGuide): SetupItem {
   // Played on in place up to the entering move.
   const before = parsePosition(lesson.start)!;
   const beforeKey = Array.from(playLine(line.slice(0, -1), before), ({ key }) => key).at(-1)!;
-  const after = before.clone();
-  playMove(after, entering.uci);
+  const after = played(before, entering.uci);
   const position = lesson.positions[beforeKey];
   const entered = position.moves.find(({ uci }) => uci === entering.uci);
   const fenAfter = makeFen(after.toSetup());
@@ -205,14 +205,8 @@ function setupItem(lesson: Lesson, guide: OpportunityGuide): SetupItem {
 
 /** `reply` as the model reads it: its share, and its likeliest line to where it ends. */
 function setupReply(reply: GuideReply): SetupReply {
-  const moves: GuideMove[] = [];
-  let at = reply;
-  for (;;) {
-    moves.push(at.move, ...(at.answer ? [at.answer] : []));
-    const [likeliest] = at.replies;
-    if (!likeliest) break;
-    at = likeliest;
-  }
+  const line = likeliestLine(reply);
+  const moves = line.flatMap(({ move, answer }) => (answer ? [move, answer] : [move]));
   return {
     move: reply.move.san,
     ...(reply.share !== undefined && { share: percent(reply.share) }),
@@ -222,7 +216,7 @@ function setupReply(reply: GuideReply): SetupReply {
       moves.map(({ san }) => san),
       moves[0].ply,
     ),
-    ends: at.end ?? 'open',
+    ends: line.at(-1)!.end ?? 'open',
   };
 }
 

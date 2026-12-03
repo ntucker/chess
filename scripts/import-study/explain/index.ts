@@ -20,8 +20,8 @@ import { claudeCli, MODELS, type Ask } from '../convert/claude';
 import type { Evaluate } from '../engineCheck';
 import { topReasons } from '../report';
 import { bookMoveItems, itemKey, type BookMove } from './items';
-import { judgedAnswers } from './judged';
-import { explainedNote } from './notes';
+import { judgedAnswers, type Refusal } from './judged';
+import { explainedNote, refusalsOf } from './notes';
 import { EXPLAIN, REFUSED } from './prompt';
 import { explainedCounts, unexplainedMoves, type Counts } from './unexplained';
 
@@ -55,7 +55,7 @@ export interface ExplainReport {
   /** Notes refused on the first answer, and asked again. */
   readonly retried: number;
   /** Notes refused on both answers, with why the second was. */
-  readonly refused: readonly { readonly text: string; readonly why: string }[];
+  readonly refused: readonly Refusal[];
   /** Moves left with no usable answer (a failed request, or none stored for `--no-model`). */
   readonly unanswered: number;
 }
@@ -70,10 +70,11 @@ export async function explainBookMoves(
   const before = explainedCounts(lesson, moves);
   const jobs = await bookMoveItems(lesson, moves, evaluate);
   const { results, retried } = await judgedAnswers(
+    MODELS.explain,
     jobs.map(({ item }) => item),
     ask,
     explainedNote,
-    (result) => ('refused' in result ? [result.refused] : []),
+    refusalsOf,
     REFUSED,
   );
 
@@ -93,7 +94,7 @@ export async function explainBookMoves(
       written: notes.size,
       unsure: values.filter((result) => 'none' in result).length,
       retried,
-      refused: values.flatMap((result) => ('refused' in result ? [result.refused] : [])),
+      refused: values.flatMap(refusalsOf),
       unanswered: jobs.length - results.size,
     },
   };

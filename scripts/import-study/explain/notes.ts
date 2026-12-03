@@ -17,13 +17,14 @@ import type { AiModel, Idea, Note } from '@/lesson/lesson';
 import type { Answer } from '../convert/answer';
 import { lessonIdea } from '../convert/notes';
 import type { BookMove } from './items';
+import type { Refusal } from './judged';
 
 /**
  * A note text saying who is better, which a generated note never does: any
  * such word, stricter than ./unexplained.ts's VERDICT, which finds a guide's
  * note that says nothing else.
  */
-export const VERDICT =
+const VERDICT =
   /\b(?:equal(?:ity)?|better|worse|advantage|edge)\b|\b(?:is|are|stands?) (?:winning|losing)\b/i;
 /**
  * Winning material: "wins the pawn back", "winning a rook for a bishop",
@@ -90,9 +91,13 @@ type Played = Pick<BookMove, 'fenBefore' | 'fenAfter'> & {
 
 export type Explained =
   | { readonly note: Note }
-  | { readonly refused: { readonly text: string; readonly why: string } }
+  | { readonly refused: Refusal }
   /** The model found no idea it was sure of. */
   | { readonly none: true };
+
+/** What the guards refused in `result`: its note, if they did. */
+export const refusalsOf = (result: Explained): readonly Refusal[] =>
+  'refused' in result ? [result.refused] : [];
 
 /** `answer` as the note on the move `move` (a book move, or a set-up's entering move), credited to `model`, which wrote it. */
 export function explainedNote(answer: Answer, move: Played, model: AiModel): Explained {

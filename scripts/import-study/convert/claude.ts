@@ -51,13 +51,17 @@ export const PARALLEL = 4;
 
 export type Effort = 'low' | 'medium' | 'high' | 'xhigh' | 'max';
 
-interface Options<T, A extends Answer> {
+/** What the model answers with: a JSON Schema, and a reader that refuses anything else. */
+export interface AnswerShape<A extends Answer> {
+  readonly schema: object;
+  readonly read: (value: unknown) => A | undefined;
+}
+
+/** The converter's answers: notes for each item. */
+const NOTES: AnswerShape<Answer> = { schema: SCHEMA, read: asAnswer };
+
+interface Options<T> {
   readonly learner: Color;
-  /**
-   * What the model answers with: a JSON Schema, and a reader that refuses
-   * anything else. The converter's notes (`SCHEMA`, `asAnswer`) by default.
-   */
-  readonly answer?: { readonly schema: object; readonly read: (value: unknown) => A | undefined };
   /** The system prompt, with {LEARNER} and {OPPONENT} for the sides; the comment converter's by default. */
   readonly prompt?: string;
   /**
@@ -84,9 +88,16 @@ export interface ClaudeCli<T, A extends Answer = Answer> {
   readonly saveUsed: () => void;
 }
 
-export function claudeCli<T extends { readonly id: string } = Comment, A extends Answer = Answer>({
+/** The converter's notes (`SCHEMA`, `asAnswer`) unless the options give another `answer` shape. */
+export function claudeCli<T extends { readonly id: string } = Comment>(
+  options: Options<T>,
+): ClaudeCli<T>;
+export function claudeCli<T extends { readonly id: string }, A extends Answer>(
+  options: Options<T> & { readonly answer: AnswerShape<A> },
+): ClaudeCli<T, A>;
+export function claudeCli<T extends { readonly id: string }, A extends Answer>({
   learner,
-  answer: shape = { schema: SCHEMA, read: asAnswer as (value: unknown) => A | undefined },
+  answer: shape = NOTES as AnswerShape<A>,
   prompt: template = PROMPT,
   keyOf: itemKey = (item) => item,
   effort,
@@ -95,7 +106,7 @@ export function claudeCli<T extends { readonly id: string } = Comment, A extends
   cacheFile,
   callModel = true,
   log = console.log,
-}: Options<T, A>): ClaudeCli<T, A> {
+}: Options<T> & { readonly answer?: AnswerShape<A> }): ClaudeCli<T, A> {
   const prompt = template
     .replaceAll('{LEARNER}', colorName(learner))
     .replaceAll('{OPPONENT}', colorName(opposite(learner)));
@@ -162,7 +173,7 @@ async function request<A extends Answer>(
   model: AiModel,
   prompt: string,
   items: readonly unknown[],
-  { schema, read }: NonNullable<Options<unknown, A>['answer']>,
+  { schema, read }: AnswerShape<A>,
   effort: Effort | undefined,
 ): Promise<{ answers: A[]; cost: number }> {
   const { output, cost } = await claudeJson(model, prompt, JSON.stringify(items), schema, effort);

@@ -18,6 +18,9 @@ function section(start: string, end: string): string {
 /** The idea types a generated note may draw, and a threat's rules: shared by both prompts, whose ideas are checked in fenAfter with {OPPONENT} to move. */
 const ALLOWED = `Allowed types: ${GENERATED_IDEAS.join(', ')}. Never an evaluation, trap or line. A threat's side is always {LEARNER}, the side NOT to move in fenAfter, and only for a real threat as defined above; its "answer", when given, is {OPPONENT}'s move that meets it.`;
 
+/** What a note may claim a piece does, and what a threat is: shared by both prompts. */
+const PIECE_CLAIMS = `A piece "attacks", "defends", "pins" or "controls" only along a clear line with the target there. "Threatens" means you would win material or mate with your next move if {OPPONENT} ignored it: count attackers and defenders first; a defended piece attacked only by a piece worth more is no threat.`;
+
 /** How each allowed idea is written, from the converter's prompt. */
 const IDEA_FORMATS = `${section('NOTATION IN IDEAS', '5. trap')}
 
@@ -38,7 +41,7 @@ WHAT TO WRITE
 - text: one sentence, 8 to 15 words, never more than 20, spoken to the {LEARNER} player as "you" ("your knight", "{OPPONENT}'s bishop"); {OPPONENT} is "{OPPONENT}" or "it", never "he". Plain words; name squares only when needed ("the e5 pawn"). No move numbers and no moves in a row. Never start with a label such as "Idea:".
 - Never say who is better or by how much: no "equal", "better", "worse", "advantage", "edge", "winning". The app shows the guide's verdicts apart, and the engine's numbers are only for you.
 - Agree with the guide: never contradict previousNote or the replies' notes, and never recommend a move the guide warns against.
-- Claim only what is true on the board in fenAfter. A piece "attacks", "defends", "pins" or "controls" only along a clear line with the target there. "Threatens" means you would win material or mate with your next move if {OPPONENT} ignored it: count attackers and defenders first; a defended piece attacked only by a piece worth more is no threat.
+- Claim only what is true on the board in fenAfter. ${PIECE_CLAIMS}
 - A move often does two things; say the more important one.
 - When you are not sure of an idea that is both true and specific, answer with no notes ("notes": []). A missing note costs little; a wrong one teaches a wrong idea.
 
@@ -89,7 +92,7 @@ THE IDEA (the note)
 - Nothing is won yet: say what happens if {OPPONENT} errs ("if White takes your knight, ..."), never that you win something now.
 - Never say who is better or by how much: no "equal", "better", "worse", "advantage", "edge", "winning".
 - Never repeat notesHere: say what they leave out, the trap.
-- Claim only what is true on the board in fenAfter and on the lines given. A piece "attacks", "defends", "pins" or "controls" only along a clear line with the target there. "Threatens" means you would win material or mate with your next move if {OPPONENT} ignored it: count attackers and defenders first; a defended piece attacked only by a piece worth more is no threat.
+- Claim only what is true on the board in fenAfter and on the lines given. ${PIECE_CLAIMS}
 - When you are not sure of an idea that is both true and specific, answer with no notes ("notes": []). The name is still needed. A missing note costs little; a wrong one teaches a wrong idea.
 
 DRAWINGS

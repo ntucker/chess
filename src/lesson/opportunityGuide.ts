@@ -151,7 +151,7 @@ function buildTree(lesson: Lesson, key: PositionKey): Tree | undefined {
   const lines = setup?.lines;
   if (!lines) return undefined;
   // The line in, without a band: whether it is listed doesn't depend on the band's numbers.
-  const row = lessonOpportunities(lesson, undefined, []).setups.find((setup) => setup.key === key);
+  const row = lessonOpportunities(lesson, undefined, []).setups.find((each) => each.key === key);
   if (!row) return undefined;
   const { line } = row;
   const pos = parsePosition(lesson.start)!;
@@ -303,12 +303,15 @@ function nestedSetups(replies: readonly GuideReply[]): readonly GuideReply[] {
   return [...found.values()];
 }
 
-/** Whether the likeliest line after `reply` (each most played reply in turn) ends in mate. */
-function matesAfter(reply: GuideReply): boolean {
-  let at = reply;
-  while (at.replies.length) at = at.replies[0];
-  return at.end === 'mate';
+/** The rows of the likeliest line from `reply`: it, then each most played reply in turn, to the line's end. */
+export function likeliestLine(reply: GuideReply): GuideReply[] {
+  const rows = [reply];
+  while (rows.at(-1)!.replies.length) rows.push(rows.at(-1)!.replies[0]);
+  return rows;
 }
+
+/** Whether the likeliest line after `reply` ends in mate. */
+const matesAfter = (reply: GuideReply) => likeliestLine(reply).at(-1)!.end === 'mate';
 
 /**
  * The moves from the start to `guide`'s row `path` (moves from the set-up),

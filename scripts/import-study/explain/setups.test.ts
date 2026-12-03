@@ -4,7 +4,7 @@ import type { Lesson } from '@/lesson/lesson';
 import { keyAfter, readShippedLesson } from '@/lesson/lesson.fixture';
 
 import type { AnswerIdea } from '../convert/answer';
-import type { Ask } from '../convert/claude';
+import { MODELS, type Ask } from '../convert/claude';
 import { SETUP_REFUSED } from './prompt';
 import { explainSetups, judgedSetup, setupItems, type SetupAnswer, type SetupItem } from './setups';
 
@@ -20,6 +20,9 @@ const STAFFORD: Lesson = (() => {
   );
   return { ...shipped, positions };
 })();
+
+/** The model the explain step asks. */
+const FABLE = MODELS.explain;
 
 const BC5 = ['e4', 'e5', 'Nf3', 'Nf6', 'Nxe5', 'Nc6', 'Nxc6', 'dxc6', 'd3', 'Bc5'];
 
@@ -58,12 +61,12 @@ describe('judgedSetup', () => {
   const item = itemAt(BC5);
 
   it('keeps a plain name and a true idea, crediting the model', () => {
-    expect(judgedSetup(answer('Pin that backfires'), item, 'claude-fable-5-2')).toEqual({
+    expect(judgedSetup(answer('Pin that backfires'), item, FABLE)).toEqual({
       name: 'Pin that backfires',
       idea: {
         text: IDEA,
         generated: true,
-        model: 'claude-fable-5-2',
+        model: FABLE,
         ideas: [{ type: 'purpose', from: 'c5', relation: 'attacks', targets: ['f2'] }],
       },
       refused: [],
@@ -71,22 +74,18 @@ describe('judgedSetup', () => {
   });
 
   it('refuses a name in notation or with a verdict, and an idea false on the set-up’s board, each apart', () => {
-    const noted = judgedSetup(answer('The Bg5 pin backfires'), item, 'claude-fable-5-2');
+    const noted = judgedSetup(answer('The Bg5 pin backfires'), item, FABLE);
     expect(noted.name).toBeUndefined();
     expect(noted.idea).toBeDefined();
     expect(noted.refused).toEqual([
       { text: 'The Bg5 pin backfires', why: 'its name names a move in notation' },
     ]);
-    expect(judgedSetup(answer('Better endgame for you'), item, 'claude-fable-5-2').refused).toEqual([
+    expect(judgedSetup(answer('Better endgame for you'), item, FABLE).refused).toEqual([
       { text: 'Better endgame for you', why: 'its name says who is better' },
     ]);
     // The knight on f6 doesn't aim at f2.
     const wrong = { ...AIMS_F2, from: 'f6' } as const;
-    const drawn = judgedSetup(
-      answer('Pin that backfires', IDEA, [wrong]),
-      item,
-      'claude-fable-5-2',
-    );
+    const drawn = judgedSetup(answer('Pin that backfires', IDEA, [wrong]), item, FABLE);
     expect(drawn.name).toBe('Pin that backfires');
     expect(drawn.idea).toBeUndefined();
     expect(drawn.refused).toHaveLength(1);
@@ -95,7 +94,7 @@ describe('judgedSetup', () => {
   it("weighs a claimed win against the set-up's best defence", () => {
     // After 6.Be2, the best defence, Black has won nothing back.
     const claim = 'Your bishop wins the f2 pawn back with check.';
-    expect(judgedSetup(answer('Bishop on f2', claim), item, 'claude-fable-5-2').refused).toEqual([
+    expect(judgedSetup(answer('Bishop on f2', claim), item, FABLE).refused).toEqual([
       expect.objectContaining({ text: claim }),
     ]);
   });
