@@ -360,12 +360,16 @@ function setupsFrom(
     if (!cut) log(...request);
   };
   const context: Context = { side, answers, limits, ask };
+  /** Whether `node` is the board, where the punishing side moves. */
+  const atBoard = (node: Node) => node.line.length === line.length && node.pos.turn === side;
+  /** How many of Stockfish's top moves are the punishing side's candidates at `node`. */
+  const ourMovesAt = (node: Node) => (atBoard(node) ? limits.boardMoves : limits.ourMoves);
   /**
    * `node`'s analysis, once it is at least a sketch (`sketchOnly`, which
    * admits a final analysis too): the host's deepest (`Answers.analysis`).
    * Once a 'full' request is answered (a set-up, a mistake confirmed at any
    * depth), its search replaces the sketch, and the walk's moves and ends
-   * read it. Where the punishing side moves and `ourMoves` is more than the
+   * read it. Where the punishing side moves and `ourMovesAt` is more than the
    * host's search ranks, the sketch is a separate search and stays.
    */
   const sketch = (node: Node) => {
@@ -377,7 +381,7 @@ function setupsFrom(
       sketched.add(node.key);
     }
     // The punishing side's positions rank its candidates (`candidates`).
-    const ranks = node.pos.turn === side ? limits.ourMoves : undefined;
+    const ranks = node.pos.turn === side ? ourMovesAt(node) : undefined;
     const analysis = sketchOnly(answers.analysis(node, ranks));
     if (!analysis) ask('sketch', node, ranks);
     return analysis;
@@ -417,11 +421,11 @@ function setupsFrom(
 
   /**
    * The punishing side's candidates at `node`, each with what it gives away
-   * beside the best: of Stockfish's top `ourMoves`, the best and those worth
+   * beside the best: of Stockfish's top `ourMovesAt`, the best and those worth
    * trying (`worthTrying`).
    */
   const candidates = (node: Node, analysis: Analysis) =>
-    analysis.lines.slice(0, limits.ourMoves).flatMap(({ uci }, rank) => {
+    analysis.lines.slice(0, ourMovesAt(node)).flatMap(({ uci }, rank) => {
       if (!uci) return [];
       return asCandidate(node, uci, moveLoss(analysis, undefined, uci, side), rank === 0);
     });
@@ -432,8 +436,7 @@ function setupsFrom(
    * Stockfish's search there, since it runs on its own engine.
    */
   const patriciaMoves = (node: Node): Uci[] => {
-    const atBoard = node.line.length === line.length && node.pos.turn === side;
-    if (!limits.patriciaMoves || !answers.patricia || !atBoard) return [];
+    if (!limits.patriciaMoves || !answers.patricia || !atBoard(node)) return [];
     const found = finalOnly(answers.patricia(node, limits.patriciaMoves));
     if (!found) ask('patricia', node, limits.patriciaMoves);
     return (found?.lines ?? []).flatMap(({ uci }) => uci ?? []);

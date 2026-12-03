@@ -4,7 +4,7 @@
  * docs/plans/opportunities.md scores them. Usage: `USAGE` below.
  *
  * `--engines` searches on that many engines side by side (one per core);
- * `--setup-moves`, `--our-moves`, `--plies` (`maxPlies`) and `--line-floor`
+ * `--setup-moves`, `--our-moves`, `--board-moves`, `--plies` (`maxPlies`) and `--line-floor`
  * override those limits. It shares the opportunities report's answers in
  * .cache/opportunities/. Each row links to its set-up in the live app.
  * `--estimate` measures set-ups as the live list does (`estimateSetups`), with
@@ -28,9 +28,12 @@ import { args, flag, numberedAfter, write } from './cli';
 import { FIND_BAND, positionHost, settleFind } from './finderHost';
 
 const USAGE =
-  'Usage: yarn setups --from "<moves>" --side white|black [--band 1400] [--engines 4] [--setup-moves 10] [--our-moves 3] [--plies 24] [--line-floor 0.02] [--top 30] [--estimate] [--out report.md]';
+  'Usage: yarn setups --from "<moves>" --side white|black [--band 1400] [--engines 4] [--setup-moves 10] [--our-moves 3] [--board-moves 3] [--plies 24] [--line-floor 0.02] [--top 30] [--estimate] [--out report.md]';
 
-type ReportLimits = Pick<Limits, 'setupMoves' | 'ourMoves' | 'maxPlies' | 'lineFloor'>;
+type ReportLimits = Pick<
+  Limits,
+  'setupMoves' | 'ourMoves' | 'boardMoves' | 'maxPlies' | 'lineFloor'
+>;
 
 const points = (score: number) => (score * 100).toFixed(1);
 
@@ -47,6 +50,7 @@ async function main() {
   const limits: ReportLimits = {
     setupMoves: Number(flag('setup-moves') ?? defaults.setupMoves),
     ourMoves: Number(flag('our-moves') ?? defaults.ourMoves),
+    boardMoves: Number(flag('board-moves') ?? defaults.boardMoves),
     maxPlies: Number(flag('plies') ?? defaults.maxPlies),
     lineFloor: Number(flag('line-floor') ?? defaults.lineFloor),
   };
@@ -99,7 +103,7 @@ function setupReport(
   return [
     `# Set-ups for ${side} after ${numberedAfter(start, [], line) || 'the start'}`,
     '',
-    `lichess ${band} band. Board ${board === undefined ? '?' : points(board)} points. Routes up to ${limits.maxPlies} plies${estimate ? '' : `; up to ${limits.setupMoves} of our moves past the entering move`}, our candidates from Stockfish's top ${limits.ourMoves}: the best move, any giving away under ${points(INACCURACY_LOSS)} points, and piece sacrifices that keep ${points(LIMITS.gambitFloor)} or more against best defence${estimate ? ` (the app tries Patricia's top ${LIVE_SETUP_LIMITS.patriciaMoves} at the board too, which Node can't run)` : `, lines rarer than ${percent(limits.lineFloor)} count as open`}. ${setups.length} set-ups with a payoff over ${points(LIMITS.minPayoff)} points.`,
+    `lichess ${band} band. Board ${board === undefined ? '?' : points(board)} points. Routes up to ${limits.maxPlies} plies${estimate ? '' : `; up to ${limits.setupMoves} of our moves past the entering move`}, our candidates from Stockfish's top ${limits.boardMoves} at the board and top ${limits.ourMoves} past it: the best move, any giving away under ${points(INACCURACY_LOSS)} points, and piece sacrifices that keep ${points(LIMITS.gambitFloor)} or more against best defence${estimate ? ` (the app tries Patricia's top ${LIVE_SETUP_LIMITS.patriciaMoves} at the board too, which Node can't run)` : `, lines rarer than ${percent(limits.lineFloor)} count as open`}. ${setups.length} set-ups with a payoff over ${points(LIMITS.minPayoff)} points.`,
     '',
     `Route: from the board, ending with our entering move, with a link to the set-up position in Opening Night. Set up: the chance the opponent's moves lead there. ${estimate ? 'Estimated from sketches alone, as the live list is: no lines are played out. Trapped: the summed share of the likely mistakes.' : 'Trapped: the share of lines ending above the baseline.'} Gain: payoff ÷ trapped, in points. Payoff: points over the baseline, the higher of the board's score and the score before our entering move. Score: set up × payoff, in thousandths. Before: our best-play score before the entering move. Entering: what our entering move gives away beside the best. Likely mistakes: replies 5%+ that lose 10+ points.`,
     '',

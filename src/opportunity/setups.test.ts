@@ -329,7 +329,7 @@ describe('estimateSetups', () => {
     });
   });
 
-  it("asks for the punishing side's sketches ranking its candidates, the erring side's as the host ranks them", () => {
+  it("asks for the board's sketch ranking its candidates, the erring side's as the host ranks them", () => {
     const board = at(`${OPENING} d3`);
     const walk = (analysis: Answers['analysis']) =>
       estimateSetups({
@@ -337,7 +337,7 @@ describe('estimateSetups', () => {
         line: board.line,
         side: 'black',
         answers: { replies: known.replies, analysis },
-        limits: { ourMoves: 5 },
+        limits: { boardMoves: 5 },
       }).requests;
     expect(walk((spot, ranks) => (ranks ? undefined : known.analysis(spot)))).toEqual([
       { kind: 'sketch', spot: { line: board.line, key: board.key }, ranks: 5 },
@@ -352,6 +352,28 @@ describe('estimateSetups', () => {
         turn: 'white',
       });
     }
+  });
+
+  it("ranks the board's candidates by `boardMoves` and the punishing side's past it by `ourMoves`", () => {
+    const board = at(`${OPENING} d3`);
+    const asked = new Map<string, number | undefined>();
+    estimateSetups({
+      start: START,
+      line: board.line,
+      side: 'black',
+      answers: {
+        replies: known.replies,
+        analysis: (spot, ranks) => {
+          if (keyTurn(spot.key) === 'black') asked.set(spot.key, ranks);
+          return known.analysis(spot);
+        },
+      },
+      limits: { boardMoves: 5, ourMoves: 3 },
+    });
+    expect(asked.get(board.key)).toBe(5);
+    const past = [...asked].filter(([key]) => key !== board.key);
+    expect(past.length).toBeGreaterThan(0);
+    for (const [, ranks] of past) expect(ranks).toBe(3);
   });
 
   it('stops at its sketch budget, asking for nothing past it, and says it was cut short', () => {
