@@ -194,9 +194,11 @@ export interface SetupMeasure extends SetupEnds<readonly number[]> {
    * The lines from the set-up as the importer walks them (`Setup.lines` in
    * src/opportunity/setups.ts), each rating band's walk merged: the
    * opportunity guide's tree (docs/plans/opportunity-guide.md). They are not
-   * the guide's moves, so no candidate list, clean run, opponent or mark reads
-   * them, and they stay inside the set-up rather than in `positions`, since
-   * the walk's own extent (where it cut a line) is part of what they say.
+   * the guide's moves, so the lesson's candidate list, clean runs, opponent
+   * and marks don't read them, and they stay inside the set-up rather than in
+   * `positions`, since the walk's own extent (where it cut a line) is part of
+   * what they say. Only an opened guide's walk (`guideWalk`), a lesson of its
+   * own, plays them.
    */
   readonly lines?: SetupNode;
 }

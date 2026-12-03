@@ -53,7 +53,7 @@ describe('guideWalk', () => {
     expect(linePlace(WALK, keyAfter(...BC5))).toBe('inside');
   });
 
-  it("keeps a line's last position's counts", () => {
+  it("takes no counts at a line's end, where another line may go on with its own", () => {
     const at = keyAfter(...BC5);
     const end = [...BC5, 'h3', 'Nxe4'];
     const line: SetupNode = {
@@ -72,9 +72,9 @@ describe('guideWalk', () => {
         [at]: { ...STAFFORD.positions[at], setup: { ...setup!, lines: line } },
       },
     };
-    expect(guideWalk(lesson, GUIDE).positions[keyAfter(...end)]).toEqual(
-      expect.objectContaining({ games: [3], moves: [] }),
-    );
+    const ended = guideWalk(lesson, GUIDE).positions[keyAfter(...end)];
+    expect(ended).toEqual(expect.objectContaining({ moves: [] }));
+    expect(ended.games).toBeUndefined();
   });
 
   it("lists the replies a run passes: those 10% or more of every band's games", () => {

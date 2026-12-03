@@ -64,7 +64,9 @@ function buildWalk(lesson: Lesson, { key, line }: GuideRoute): Lesson {
   const walkLines = (node: SetupNode, pos: Chess) => {
     const at = positionKey(pos);
     const entry = entryAt(at);
-    if (!entry.games && node.games) positions[at] = { ...entry, games: node.games };
+    // A line's end has no replies to count; another line may go on from the same position.
+    if (!entry.games && node.games && node.moves.length)
+      positions[at] = { ...entry, games: node.games };
     for (const move of node.moves) {
       const after = pos.clone();
       play(after, move.uci, {
