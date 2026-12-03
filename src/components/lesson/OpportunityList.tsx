@@ -508,8 +508,6 @@ interface ListRow {
   readonly plays: readonly Uci[];
   /** The row's key, which opening it names: a set-up row's set-up, else the position its mistake leads to (since lines transpose). */
   readonly next: PositionKey;
-  /** A lesson row's cues (the positions its mistakes lead to), which a saved find of the same mistake shares. */
-  readonly cues?: readonly PositionKey[];
   /** What hovering or holding the row shows on the board. */
   readonly setup: SetupPreview;
   /** The mistake as the scoresheet names it. */
@@ -551,7 +549,6 @@ function measuredRow(
     plays: line.slice(0, -1),
     guide,
     next: key,
-    cues: cues.map(({ next }) => next),
     setup: {
       kind: 'setup',
       at: key,
@@ -608,7 +605,6 @@ const lessonRow = (
   line,
   plays: line,
   next,
-  cues: [next],
   setup: { kind: 'setup', at: key, mistake: move.uci, reply, mates },
   san,
   name: move.mistake?.name,
@@ -668,8 +664,9 @@ type RowActions = Pick<
  * a finger holding it or keyboard focus previews its set-up on the board
  * (`ListRow.setup`), until the mouse or focus leaves the list or the finger
  * lifts; a hold plays nothing. A set-up that changes while previewed is
- * previewed anew. A saved find's bookmark, beside it, forgets it; every row
- * keeps the bookmark's room, so the meters line up down the list.
+ * previewed anew. A saved or found set-up's bookmark, beside it, forgets or
+ * saves it; every row keeps the bookmark's room, so the meters line up down
+ * the list.
  */
 function Row({
   row,
@@ -697,7 +694,7 @@ function Row({
   // mistake can change), so a row pointed at under its old set-up previews its
   // new one, or a still mouse would leave a stale one up. The rows do it, not
   // the screen, since only the list builds them (from the lesson, the saved
-  // finds and the finder), so the screen holds a copy.
+  // set-ups and the finder), so the screen holds a copy.
   const before = useRef(setup);
   const follow = useEffectEvent(() => {
     // Mounting is no change: the row's own set-up already shows, if pointed.
