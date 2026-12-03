@@ -22,7 +22,19 @@
     },
     "plugins": [
       ["expo-router", { "asyncRoutes": false }],
-      ["expo-sharing", { "android": { "enabled": true, "singleShareMimeTypes": ["text/plain"] } }]
+      [
+        "expo-sharing",
+        {
+          "android": {
+            "enabled": true,
+            "singleShareMimeTypes": [
+              "text/plain",
+              "application/x-chess-pgn",
+              "application/vnd.chess-pgn"
+            ]
+          }
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,
