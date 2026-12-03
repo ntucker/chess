@@ -4,6 +4,7 @@ import { parsePosition, sanToUci } from '@/game/replay';
 
 import {
   claimsResults,
+  condemnedMoves,
   letterCastling,
   moveInWords,
   namedMoves,
@@ -187,6 +188,54 @@ describe('namedMoves', () => {
       { san: 'Qxd4', side: 'black' },
       { san: 'Nc3', side: 'white' },
     ]);
+  });
+});
+
+describe('condemnedMoves', () => {
+  it('reads ?, ?? and ?!, but not ! or !?', () => {
+    expect(
+      condemnedMoves('5.e3? Nc6 6.Nf3?? Bg4 7.h3?! Bh5 8.g4! Bg6 9.Nh4!?').map(({ san }) => san),
+    ).toEqual(['e3', 'Nf3', 'h3']);
+  });
+
+  it('reads the last move its sentence names before "dubious", keeping its number', () => {
+    const comment =
+      'Worth mentioning that 11. Nxg5 has a high winrate for White but is a dubious move because after Bxg5 Bxg5 Qxg5 Nxd5, Black has Kf8.';
+    expect(condemnedMoves(comment)).toEqual([{ san: 'Nxg5', ply: 21, side: 'white' }]);
+  });
+
+  it('reads the move right after "dubious" before any the sentence named', () => {
+    for (const written of ['5.Nxe5', '5. Nxe5', '5 . Nxe5'])
+      expect(condemnedMoves(`After 4...Nf6 the dubious ${written} wins a pawn.`)).toEqual([
+        { san: 'Nxe5', ply: 9, side: 'white' },
+      ]);
+    for (const called of [
+      'a dubious',
+      'this dubious',
+      'the objectively dubious',
+      'a rather dubious',
+      'an extremely dubious',
+    ])
+      expect(condemnedMoves(`After 4...Nf6 ${called} 5.Nxe5 wins a pawn.`)).toEqual([
+        { san: 'Nxe5', ply: 9, side: 'white' },
+      ]);
+  });
+
+  it('reads the move before "is dubious", not one after it or in a longer word', () => {
+    for (const comment of [
+      '11. Nxg5 is dubious 12. Bd3 Qxd3.',
+      '11. Nxg5 is dubious 12.Bd3 Qxd3.',
+      '11. Nxg5 is dubious\n12.Bd3 Qxd3.',
+      'After 11. Nxg5 the knight is dubious 12.Bd3 Qxd3.',
+    ])
+      expect(condemnedMoves(comment).map(({ san }) => san)).toEqual(['Nxg5']);
+    expect(condemnedMoves('11. Nxg5 is dubiously placed.')).toEqual([]);
+  });
+
+  it('reads no move for "dubious" before its sentence names one', () => {
+    expect(condemnedMoves('Play 5.Nf3. It looks dubious, but after 6.Bd3 White is fine.')).toEqual(
+      [],
+    );
   });
 });
 

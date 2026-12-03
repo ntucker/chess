@@ -1,14 +1,9 @@
-import { HiddenHost, startBundled } from '@/stockfish/StockfishHost';
+import { BundledHost } from '@/engine/BundledHost';
 
 import { patricia } from './engine';
 import { LOADER, WASM } from './files';
 
-const startPatricia = startBundled(LOADER, WASM);
-
-/**
- * Runs Patricia for as long as it's mounted, in a hidden web view, and
- * connects it to `patricia`, as StockfishHost runs Stockfish lite.
- */
+/** Runs Patricia for as long as it's mounted and connects it to `patricia`. */
 export function PatriciaHost() {
-  return <HiddenHost engine={patricia} start={startPatricia} />;
+  return <BundledHost engine={patricia} loader={LOADER} wasm={WASM} />;
 }

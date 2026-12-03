@@ -254,6 +254,15 @@ describe('guideAt', () => {
     });
   });
 
+  it("practises the variation the answer is played in where it ends the guide's line", () => {
+    const key = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq -';
+    const ending = withMoves(lesson, key, () => [{ uci: 'g8f6', book: true }]);
+    expect(guideAt(ending, ['e2e4']).answer).toMatchObject({
+      uci: 'g8f6',
+      practice: { params: { variation: 'main' } },
+    });
+  });
+
   it('has nothing beyond the guide', () => {
     expect(guideAt(lesson, ['d2d4'])).toEqual({ book: new Map(), answer: undefined });
   });

@@ -7,7 +7,7 @@
 //   WebAssembly, into assets/stockfish, committed: the evaluation bar, move
 //   labels and the `stockfish` opponent. Both platforms run it in a Web
 //   Worker: on the web directly, on Android inside a hidden web view
-//   (src/stockfish).
+//   (src/engine).
 // - Full Stockfish 19 (its large network, 99 MB), single-threaded, into
 //   public/stockfish, which git ignores and the web export serves as is: the
 //   `stockfish-full` opponent, which the web app downloads only when it's

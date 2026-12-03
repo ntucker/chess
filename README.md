@@ -69,7 +69,7 @@ On 240 positions from club-level games, judged against full Stockfish 19 at dept
 
 The top opponent, **Full Stockfish**, is the package's full build: Stockfish 19 with its large network, a 99 MB WebAssembly file (79 MB compressed). Neither git nor the app holds it: the web export serves it from `public/stockfish/`, and the app downloads it the first time it's picked and keeps it (on Android, from the live site).
 
-Stockfish runs in a Web Worker. On the web that's in the page; on Android, whose JavaScript engine (Hermes) has no WebAssembly, it's inside a hidden web view (`src/stockfish/EngineView.tsx`, an Expo DOM component). Either way it searches off every thread that draws the app. It is licensed under the GPL-3.0 and ships unmodified as separate files that the app only talks to with UCI text commands; see `assets/stockfish/LICENSE` and the source at https://github.com/nmrugg/stockfish.js and https://github.com/official-stockfish/Stockfish.
+Stockfish runs in a Web Worker. On the web that's in the page; on Android, whose JavaScript engine (Hermes) has no WebAssembly, it's inside a hidden web view (`src/engine/EngineView.tsx`, an Expo DOM component). Either way it searches off every thread that draws the app. It is licensed under the GPL-3.0 and ships unmodified as separate files that the app only talks to with UCI text commands; see `assets/stockfish/LICENSE` and the source at https://github.com/nmrugg/stockfish.js and https://github.com/official-stockfish/Stockfish.
 
 ## Web deploys
 

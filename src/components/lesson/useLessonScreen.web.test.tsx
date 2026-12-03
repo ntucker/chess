@@ -28,7 +28,7 @@ jest.mock('expo-router', () => ({
   useIsFocused: () => mockFocused,
   useRouter: () => ({ push: mockPush }),
 }));
-jest.mock('@/stockfish/demand', () => mockStandIns().demand);
+jest.mock('@/engine/demand', () => mockStandIns().demand);
 // The set-up estimate finds nothing; what it is asked is recorded.
 const mockUseFinder = jest.fn((_ask: unknown) => ({ line: [], setups: [], running: false }));
 jest.mock('@/opportunity/useFinder', () => ({

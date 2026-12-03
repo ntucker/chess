@@ -29,26 +29,39 @@ export const answeredWithout = (error: unknown) =>
   error instanceof SiteFailure && error.status !== undefined && error.status !== 429;
 
 /**
- * The answer `site` gives at `url`, or a `SiteFailure` saying in one line why
- * there is none.
+ * How long a site has to answer, body and all, before its request is given up
+ * as unreachable. A browser can wait minutes on a connection that never opens
+ * or goes quiet. On Android, REQUEST_LIMITS in app.config.ts fail such a
+ * connection too, but only once it falls silent: this limit is the one that
+ * caps a whole game fetch on both. It covers the body, so it leaves room for a
+ * slow phone connection that is still bringing a big chess.com month.
+ */
+const ANSWER_LIMIT = 30 * 1000;
+
+/**
+ * The answer `site` gives at `url`, as text, or a `SiteFailure` saying in one
+ * line why there is none.
  *
  * ```ts
- * const response = await siteAnswer('lichess', url, { missing: 'No lichess player by that name.' });
+ * const pgn = await siteAnswer('lichess', url, { missing: 'No lichess player by that name.' });
  * ```
  */
 export async function siteAnswer(
   site: GameSite,
   url: string,
   { missing, unreachable = `${site} could not be reached.` }: Failures,
-  init?: RequestInit,
+  headers?: HeadersInit,
 ) {
-  const response = await fetch(url, init).catch(() => {
+  const throwUnreachable = () => {
     throw new SiteFailure(unreachable);
-  });
+  };
+  const response = await fetch(url, { headers, signal: AbortSignal.timeout(ANSWER_LIMIT) }).catch(
+    throwUnreachable,
+  );
   if (!response.ok) {
     throw new SiteFailure(refusal(site, response.status, missing), response.status);
   }
-  return response;
+  return response.text().catch(throwUnreachable);
 }
 
 /** Why `site` answered `status`. */

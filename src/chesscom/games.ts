@@ -19,8 +19,9 @@ const API = 'https://api.chess.com/pub';
  */
 export async function chesscomArchives(name: string): Promise<string[]> {
   const url = `${API}/player/${encodeURIComponent(name.toLowerCase())}/games/archives`;
-  const response = await siteAnswer('chess.com', url, PLAYER_FAILURES);
-  const { archives } = (await response.json()) as { archives?: unknown };
+  const { archives } = JSON.parse(await siteAnswer('chess.com', url, PLAYER_FAILURES)) as {
+    archives?: unknown;
+  };
   // Only chess.com's own addresses are asked for later.
   return Array.isArray(archives)
     ? archives.filter((month): month is string => String(month).startsWith(`${API}/`))
@@ -38,14 +39,15 @@ const PLAYER_FAILURES: Failures = { missing: 'No chess.com player by that name.'
  */
 export async function chesscomMonthPgns(month: string): Promise<string[]> {
   try {
-    const response = await siteAnswer('chess.com', month, MONTH_FAILURES);
-    const { games } = (await response.json()) as { games?: readonly { pgn?: unknown }[] };
+    const { games } = JSON.parse(await siteAnswer('chess.com', month, MONTH_FAILURES)) as {
+      games?: readonly { pgn?: unknown }[];
+    };
     return (games ?? []).flatMap(({ pgn }) => (typeof pgn === 'string' ? [pgn] : []));
   } catch (error) {
     // Anything else, such as JSON that doesn't parse, may still read as PGN.
     if (error instanceof SiteFailure && !answeredWithout(error)) throw error;
-    const response = await siteAnswer('chess.com', `${month}/pgn`, MONTH_FAILURES);
-    return (await response.text()).split(/\n\s*\n(?=\[Event )/).reverse();
+    const pgn = await siteAnswer('chess.com', `${month}/pgn`, MONTH_FAILURES);
+    return pgn.split(/\n\s*\n(?=\[Event )/).reverse();
   }
 }
 

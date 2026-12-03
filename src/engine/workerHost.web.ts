@@ -1,23 +1,10 @@
 import { useEffect, useEffectEvent } from 'react';
 
-import { assetUrl } from '@/files/assetUrl';
-import { fetchOk } from '@/files/fetchOk';
 import { type Needs, NewVersionError } from '@/files/newVersion';
 
-import { type Connection, liteStockfish, type UciEngine } from './engine';
-import { LOADER, WASM } from './files';
 import { useRestarts } from './restarts';
-import { type EngineFiles, startStockfishWorker, type StockfishWorker } from './worker';
-
-/**
- * Runs Stockfish lite in a Web Worker for as long as it's mounted and
- * connects it to `liteStockfish`, starting a new worker when one crashes,
- * stops answering or can't start. Unmounting it stops the worker.
- */
-export function StockfishHost() {
-  useWorkerHost(liteStockfish, (signal) => loadBundled(LOADER, WASM, signal));
-  return null;
-}
+import type { Connection, UciEngine } from './uciEngine';
+import { type EngineFiles, type EngineWorker, startEngineWorker } from './worker';
 
 /**
  * Runs an engine build in a Web Worker while the calling component is
@@ -38,16 +25,16 @@ export function useWorkerHost(
   const loadFiles = useEffectEvent(load);
   useEffect(() => {
     if (!running) return;
-    let worker: StockfishWorker | undefined;
+    let worker: EngineWorker | undefined;
     let connection: Connection | undefined;
     // Aborts the downloads, and tells the start-up after them that the host stopped.
     const stop = new AbortController();
     (async () => {
       // Loaded here, not by the worker, so the engine's time to answer
-      // (engine.ts) starts once it has its files, however slow the network.
+      // (uciEngine.ts) starts once it has its files, however slow the network.
       const files = await loadFiles(stop.signal);
       if (stop.signal.aborted) return;
-      worker = startStockfishWorker(
+      worker = startEngineWorker(
         files.loader,
         files.wasm,
         (line) => connection?.receive(line),
@@ -67,17 +54,4 @@ export function useWorkerHost(
       connection?.detach();
     };
   }, [running, supervisor, engine, needs]);
-}
-
-/** The files of an engine that ships with the app: its `loader` and `wasm` assets. */
-export async function loadBundled(
-  loader: number,
-  wasm: number,
-  signal: AbortSignal,
-): Promise<EngineFiles> {
-  const [source, binary] = await Promise.all([
-    fetchOk(assetUrl(loader), { signal }).then((file) => file.text()),
-    fetchOk(assetUrl(wasm), { signal }).then((file) => file.blob()),
-  ]);
-  return { loader: source, wasm: binary };
 }

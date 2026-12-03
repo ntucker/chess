@@ -6,10 +6,11 @@ import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 
 import { NEW_VERSION, NewVersionError } from '@/files/newVersion';
+import { analyze, replay } from '@/game/replay';
 import { SettingsProvider } from '@/settings/SettingsProvider';
 import { themes } from '@/theme/theme';
 
-import { StatusHeadline } from './GameStatus';
+import { GameStatus, StatusHeadline } from './GameStatus';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -119,5 +120,42 @@ describe('StatusHeadline', () => {
     expect(host.querySelector('[aria-live="polite"]')).toBe(live);
     expect(live?.textContent).toBe('A brief appearance.Too few moves.');
     unmount();
+  });
+});
+
+describe('GameStatus', () => {
+  /** The headline's text for a game of `moves` against Maia, whose last move `lastMover` played. */
+  const said = (moves: readonly string[], lastMover = 'Maia') => {
+    const host = document.createElement('div');
+    const root = createRoot(host);
+    act(() =>
+      root.render(
+        <SilkProvider theme={themes.dark}>
+          <SettingsProvider>
+            <GameStatus
+              playerColor="white"
+              latest={analyze(replay(moves).at(-1)!)}
+              total={moves.length}
+              opponent={1500}
+              lastMover={lastMover}
+              thinking
+              onRetry={() => {}}
+              review="/review"
+            />
+          </SettingsProvider>
+        </SilkProvider>,
+      ),
+    );
+    const text = host.querySelector('[aria-live="polite"]')?.parentElement?.textContent;
+    act(() => root.unmount());
+    return text;
+  };
+
+  it('credits the move to who played it, though Maia plays on', () => {
+    expect(said(['e2e4', 'e7e5'], 'Patricia')).toContain('Patricia played e5.');
+  });
+
+  it('names Maia while it thinks', () => {
+    expect(said(['e2e4'])).toContain('Maia is thinking…');
   });
 });

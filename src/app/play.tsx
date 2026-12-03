@@ -58,6 +58,7 @@ export default function PlayScreen() {
       board={
         <BoardColumn
           game={game}
+          lastMover={game.lastMover}
           rival={{
             name: described.name,
             detail: `${colorName(opposite(playerColor))} · ${described.lead.toLowerCase()}`,
@@ -92,6 +93,7 @@ export default function PlayScreen() {
             viewing={game.atLatest ? undefined : ply}
             total={moves.length}
             opponent={opponent}
+            lastMover={game.lastMover}
             thinking={thinking}
             error={game.error}
             onRetry={game.retry}

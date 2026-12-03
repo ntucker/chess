@@ -1,5 +1,5 @@
 // Prepended to Patricia's Emscripten loader (scripts/build-patricia.mjs).
-// Runs Patricia in a Web Worker as src/stockfish/worker.ts starts engines:
+// Runs Patricia in a Web Worker as src/engine/worker.ts starts engines:
 // each message the page posts is one UCI command, each line Patricia prints
 // is posted back, and the worker's own address carries the WebAssembly's
 // address after '#'. Patricia's patched UCI loop awaits `nextCommand`.
