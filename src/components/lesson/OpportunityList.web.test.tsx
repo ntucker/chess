@@ -562,7 +562,7 @@ describe('a set-up with stored lines (plan, piece 6)', () => {
       const text = host.textContent ?? '';
       const rows = [...host.querySelectorAll<HTMLElement>('[role="button"]')];
       act(() => rows.find((row) => row.getAttribute('aria-label')?.startsWith('6.Bg5'))!.click());
-      act(() => host.querySelector<HTMLElement>('[aria-label="Back to the list"]')!.click());
+      act(() => host.querySelector<HTMLElement>('[aria-label="Close the guide"]')!.click());
       act(() => {
         window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
       });
@@ -602,8 +602,9 @@ describe('a set-up with stored lines (plan, piece 6)', () => {
     const further = labels.findIndex((label) => label.endsWith('further down'));
     // Between them, 6.Bg5 Nxe4 among the rows set in under it, after its name.
     const nxe4 = opportunityGuide(GUIDED, keyAfter(...BC5, 'Bg5', 'Nxe4'), BAND)!;
-    expect(labels.slice(at + 1, further)).toContainEqual(
-      expect.stringContaining(`${nxe4.name}, 6...Nxe4, `),
+    const prefix = `${nxe4.name}, 6...Nxe4, `;
+    expect(labels.slice(at + 1, further).map((label) => label.slice(0, prefix.length))).toContain(
+      prefix,
     );
     expect(onGuide).toHaveBeenCalledWith(key);
   });

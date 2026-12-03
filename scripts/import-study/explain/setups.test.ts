@@ -5,7 +5,8 @@ import { keyAfter, readShippedLesson } from '@/lesson/lesson.fixture';
 
 import type { AnswerIdea } from '../convert/answer';
 import { MODELS, type Ask } from '../convert/claude';
-import { SETUP_REFUSED } from './prompt';
+import { FIND_BAND } from '../finderHost';
+import { SETUP_EXPLAIN, SETUP_REFUSED } from './prompt';
 import { explainSetups, judgedSetup, setupItems, type SetupAnswer, type SetupItem } from './setups';
 
 /** Shipped Stafford without the names and ideas this step writes. */
@@ -38,6 +39,10 @@ const answer = (name: string, text = IDEA, ideas: AnswerIdea[] = [AIMS_F2]): Set
 
 const itemAt = (sans: string[]) =>
   setupItems(STAFFORD).find(({ key }) => key === keyAfter(...sans))!.item;
+
+it("tells the model the rating band its replies' shares are counted at", () => {
+  expect(SETUP_EXPLAIN).toContain(`rated about ${FIND_BAND} play it`);
+});
 
 describe('setupItems', () => {
   it("reads each set-up's guide: the replies most played at 1400 first, each mistake's line to its end", () => {

@@ -12,7 +12,12 @@ import { Tip } from '@/components/Tip';
 import { useCloseKeys } from '@/components/useCloseKeys';
 import { type Color, colorName, shownMove } from '@/game/replay';
 import type { Note, PositionKey, Uci } from '@/lesson/lesson';
-import type { GuideMove, GuideReply, OpportunityGuide as Guide } from '@/lesson/opportunityGuide';
+import {
+  type GuideMove,
+  type GuideReply,
+  guideName,
+  type OpportunityGuide as Guide,
+} from '@/lesson/opportunityGuide';
 import { type Density, FadingScroll } from '@/theme/Narrow';
 import { fonts, lineHeightOf } from '@/theme/theme';
 
@@ -35,7 +40,7 @@ interface Props {
   readonly here: PositionKey;
   /** The learner picks a row: the game goes to that branch, `path` the moves from the set-up. */
   readonly onJump: (path: readonly Uci[]) => void;
-  /** Back to the list, as the game was left. */
+  /** Closes the guide: back to the game, and the page it was opened from, as left. */
   readonly onBack: () => void;
   readonly density: Density;
 }
@@ -59,9 +64,6 @@ export function OpportunityGuide({
   onBack,
   density,
 }: Props) {
-  // A set-up's name is words; without one, its entering move.
-  const name = guide.name ?? movePhrase(guide.entering);
-  const title = guide.name ?? <Notation>{name}</Notation>;
   const folding = guideFolding(here, onJump, density);
   // Escape, and Android's Back, close it as they would a dialog.
   useCloseKeys(onBack);
@@ -80,19 +82,8 @@ export function OpportunityGuide({
   return (
     <View style={styles.guide}>
       <View style={styles.head}>
-        <IconActions actions={[{ icon: 'arrow-back', tip: 'Back to the list', onPress: onBack }]} />
-        <View
-          style={styles.title}
-          accessible
-          accessibilityRole="header"
-          accessibilityLabel={['Opportunity', name, ...spokenMeters(meters)].join(', ')}
-        >
-          <Eyebrow>Opportunity</Eyebrow>
-          {/* A name of a few words wraps rather than cut off beside the meters. */}
-          <Text role="headingSm" numberOfLines={2}>
-            {title}
-          </Text>
-        </View>
+        <IconActions actions={[{ icon: 'arrow-back', tip: 'Close the guide', onPress: onBack }]} />
+        <GuideTitle guide={guide} spoken={spokenMeters(meters)} />
         <Meters {...meters} meter={styles.meter} />
       </View>
       {guide.idea ? <Idea note={guide.idea} /> : null}
@@ -116,6 +107,35 @@ function Idea({ note }: { readonly note: Note }) {
         {note.text}
       </Text>
       {note.model ? <ModelMark model={note.model} subject="set-up" /> : null}
+    </View>
+  );
+}
+
+/**
+ * An opportunity's title, as one header: "Opportunity" over its name (its
+ * set-up's name in words, else its entering move in notation). It
+ * takes the room its row leaves; `spoken` follows the name for a screen reader.
+ */
+export function GuideTitle({
+  guide,
+  spoken = [],
+}: {
+  readonly guide: Guide;
+  readonly spoken?: readonly string[];
+}) {
+  const name = guideName(guide);
+  return (
+    <View
+      style={styles.title}
+      accessible
+      accessibilityRole="header"
+      accessibilityLabel={['Opportunity', name, ...spoken].join(', ')}
+    >
+      <Eyebrow>Opportunity</Eyebrow>
+      {/* A name of a few words wraps rather than cut off beside the meters. */}
+      <Text role="headingSm" numberOfLines={2}>
+        {guide.name ?? <Notation>{name}</Notation>}
+      </Text>
     </View>
   );
 }
