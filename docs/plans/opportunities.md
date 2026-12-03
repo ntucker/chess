@@ -97,8 +97,8 @@ plan doesn't depend on those links.
   call; nothing else computes it), score, role (trap or opportunity, from the learner's side), the
   current act, whether a position is a cue, and whether an opportunity is a line to pass. No
   component recomputes them.
-- App state the whole feature adds: saved finds and the lichess token, each under its own storage
-  key, kept as `src/resources/progress.ts` keeps progress (`storageKey`, `readStorage`,
+- App state the whole feature adds: saved set-ups (key `finds`) and the lichess token, each under
+  its own storage key, kept as `src/resources/progress.ts` keeps progress (`storageKey`, `readStorage`,
   `writeStorage` and `subscribeStorage` from `src/context/storage.ts`), and its own parser beside
   its type, as `parseProgress` sits in `src/progress/progress.ts` (not `SavedProgress`, whose parser
   drops shapes it doesn't know, and not `Settings`, the preference record every tab syncs). The
@@ -201,8 +201,9 @@ Shape table), while the marks on the opponent's mistakes stay as the cues. Act I
 entering move, and a set-up can hold several cues, each its own "Your cue." In Practice the opponent
 steers to the position before our entering move, then plays every reply 10% or more of games
 (`countedReplies`, over every band), and the learner must pass each. Saved finds move to a new
-format version; a version-1 save is re-measured on load, not dropped. The study traps measured in
-D3's first part get their set-ups measured this way.
+format version (saved set-ups, `opportunity-guide.md` piece 10); a version-1 save is measured again
+when opened, not dropped. The study traps measured in D3's first part get their set-ups measured
+this way.
 
 ## Rules
 
@@ -617,8 +618,7 @@ with Maia. After A, G, I and J.
 A bookmark saves a find on the device as the same lesson fragment the importer writes (the line, the
 marked move, the cue's replies and Act III), under its own storage key with its own versioned parser
 (Shape; unknown versions are ignored), so it plays back through E's code. `/privacy` and the Play
-listing's Data safety answers updated for the new stored value. After K and E. Replaced by saved
-set-ups (`docs/plans/opportunity-guide.md`, piece 10).
+listing's Data safety answers updated for the new stored value. After K and E.
 
 As built (#260, #263): the board plays the lesson with the saved finds written in; the opportunity
 list and the finder read the shipped lesson. A saved find's learner moves in Act I are book moves
@@ -628,4 +628,5 @@ guide's). All of a lesson's saved finds are written in one `writeFinds` call, ea
 lesson as given, so their order doesn't change what is booked. Reach, share and gain are stored with
 the find, since the answers behind them don't outlive the session; the score is their product.
 The index's line ends stay the shipped lesson's, so the marks of the rows before a lesson is picked
-(`openingMarks`) can disagree with the lesson's own.
+(`openingMarks`) can disagree with the lesson's own. Replaced by saved set-ups
+(`docs/plans/opportunity-guide.md`, piece 10), which store no Act III and name share Trapped.

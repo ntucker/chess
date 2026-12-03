@@ -93,9 +93,9 @@ shares, best defence, end kind, nested set-ups, and the list row's cause → eff
 component, extracted from the opening list's branch rows: open in an opportunity, folded in the book
 with the current line open. Rows as in Shape; the opponent's share on every opponent move. Until
 Piece 8, the name is the entering move and there is no note. The detail reads the shipped `picked`,
-never `withOpenings`'s lesson, which drops counts. Indented list rows are
-nested set-ups with a stored `setup`; the rest count in "n further down". While a guide is open
-(`entryPage`), `usePages` leaves Back and Escape to the guide.
+never `withOpenings`'s lesson, which drops counts. Indented list rows are nested set-ups with a
+stored `setup`; the rest count in "n further down". While a guide is open (`entryPage`), `usePages`
+leaves Back and Escape to the guide.
 
 ### Piece 7: Tree row preview
 
@@ -122,14 +122,14 @@ only branch marks, not the tree (recommended), so it doesn't reveal the answers.
 
 ### Piece 10: Saved and live set-ups
 
-Done: #354. Saved set-ups are version 2 (`SavedSetup` in `saved.ts`: the line, its source's numbers
-and its guide lines); a version-1 save is read as the set-up its line enters and measured again when
-opened. Saved and "From this position" set-ups open the same guide as a lesson's own
-(`useOpenedSetup`): the first level from answers in the store, deeper levels as `measureSetup`
-searches behind the board; `keepMeasure` keeps a saved set-up's whole measure. Each set-up is listed
-once: the lesson's row, else Saved, else the finder. Not as planned: a version-1 save's payoff line is
-not kept (the measure walks it again), and a saved or live guide has no "Get there" share, which
-reads a lesson's counts.
+Done: #354. Saved set-ups are version 2 (`SavedSetup` in `saved.ts`); a version-1 save is read as
+the set-up its line enters and measured again when opened. Saved and "From this position" set-ups
+open the same guide as a lesson's own (`useOpenedSetup`): its likely mistakes at once, the rest as
+`measureSetup` searches behind the board; `keepMeasure` stores a saved set-up's whole measure. Each
+set-up is listed once: the lesson's row, else Saved, else the finder. Not as planned: a version-1
+save's payoff line is not kept (the measure walks it again); a saved or live guide has no "Get there"
+share, which reads a lesson's counts; a save whose measure finds no set-up is measured again on each
+open.
 
 ### Piece 11: Retire the act chips
 
