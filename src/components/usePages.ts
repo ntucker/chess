@@ -14,7 +14,7 @@ import { useCloseKeys } from '@/components/useCloseKeys';
  * `missing` (one the screen has nothing for now, such as the list of
  * opportunities in Practice or a lesson without one) is dropped for `home`,
  * so it doesn't come back on its own when it returns. A page `show` picks
- * ticks on Android; Back doesn't, since the system answers it. `entry`
+ * ticks on Android; Back doesn't, since the system answers it. `entryPage`
  * is the page a history entry of the screen's own shows on (an opened
  * opportunity's guide): the screen opens on it, as after a reload there,
  * and while it is set Back and Escape are left to that entry's owner, so
@@ -24,14 +24,14 @@ export function usePages<P extends string>(
   home: P,
   shown: boolean,
   missing: readonly P[] = [],
-  entry?: P,
+  entryPage?: P,
 ): { readonly page: P; readonly show: (page: P) => void } {
-  const [picked, setPicked] = useState<P>(entry ?? home);
+  const [picked, setPicked] = useState<P>(entryPage ?? home);
   // Dropped while rendering, as React's state-from-props pattern does, so the
   // page doesn't come back when the screen has it again (an effect would show it for a frame).
   if (picked !== home && missing.includes(picked)) setPicked(home);
   const page = shown && !missing.includes(picked) ? picked : home;
-  useCloseKeys(page === home || entry ? undefined : () => setPicked(home));
+  useCloseKeys(page === home || entryPage ? undefined : () => setPicked(home));
   const show = (to: P) => {
     haptic('pageSettled');
     setPicked(to);

@@ -27,9 +27,9 @@ export interface GuideMove {
 }
 
 /**
- * Where a line ends in the learner's favor: mate, forced or on the board
- * (`mate`), another concrete advantage (`won`), or the game's end another
- * way (`over`). A line that stops without one stays open.
+ * How a line ends: the learner mates, forced or on the board (`mate`), or
+ * holds another concrete advantage (`won`); or the game ends another way, a
+ * draw or stalemate (`over`). A line that stops without one stays open.
  */
 type GuideEnd = Exclude<LineEnd['kind'], 'open'>;
 
@@ -307,7 +307,7 @@ function matesAfter(reply: GuideReply): boolean {
  * through the set-up the way `played` (a game's moves) went, where it went
  * through it, else by the guide's line.
  */
-export function guideLine(
+export function rowLine(
   guide: OpportunityGuide,
   played: readonly Uci[],
   path: readonly Uci[],

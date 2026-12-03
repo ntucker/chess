@@ -66,6 +66,12 @@ interface Props {
   readonly players: string | undefined;
   /** The learner picks a row: the game opens it. */
   readonly onOpen: OpenOpportunity;
+  /**
+   * The learner picks a set-up the lesson guides (`ListRow.guide`), or the
+   * set-ups further down its guide: its guide opens in the list's place, as
+   * a history entry of its own, with the game where it is.
+   */
+  readonly onGuide: (opportunity: PositionKey) => void;
   /** The set-up the board previews, whose row shows as pointed at. */
   readonly previewed?: SetupPreview;
   /** The learner hovers, holds or focuses a row: the board previews its set-up. */
@@ -88,11 +94,9 @@ interface Props {
 
 /**
  * Opens a row's opportunity, `opportunity` (`ListRow.next`), as a history
- * entry of its own (`opportunityHref`): the game plays `line`
- * (`ListRow.plays`), or with none, a set-up the lesson guides, stays where
- * it is while the guide takes the list's place.
+ * entry of its own (`opportunityHref`): the game plays `line` (`ListRow.plays`).
  */
-export type OpenOpportunity = (line: readonly Uci[] | undefined, opportunity: PositionKey) => void;
+export type OpenOpportunity = (line: readonly Uci[], opportunity: PositionKey) => void;
 
 /** The learner's saved finds, and forgetting one. */
 export interface SavedProps {
@@ -140,6 +144,7 @@ export function OpportunityList({
   progress,
   players,
   onOpen,
+  onGuide,
   previewed,
   onPreview,
   onPreviewEnd,
@@ -155,7 +160,15 @@ export function OpportunityList({
   const compact = density === 'compact';
   const styles = compact ? COMPACT : COMFORTABLE;
   // What every row does when pressed or pointed at.
-  const actions: RowActions = { styles, density, previewed, onOpen, onPreview, onPreviewEnd };
+  const actions: RowActions = {
+    styles,
+    density,
+    previewed,
+    onOpen,
+    onGuide,
+    onPreview,
+    onPreviewEnd,
+  };
   // Each row reads its mistake's line: once per list, not per preview.
   const rows = useMemo(() => {
     if (!shown) return NONE;
@@ -446,9 +459,9 @@ interface ListRow {
   readonly line: readonly Uci[];
   /**
    * What a press plays: `line`, or for a set-up, up to the learner's entering
-   * move; none for a set-up the lesson guides, whose guide opens with the game where it is.
+   * move. A set-up the lesson guides opens its guide instead (`guide`).
    */
-  readonly plays?: readonly Uci[];
+  readonly plays: readonly Uci[];
   /** The row's key, which opening it names: a set-up row's set-up, else the position its mistake leads to (since lines transpose). */
   readonly next: PositionKey;
   /** A lesson row's cues (the positions its mistakes lead to), which a saved find of the same mistake shares. */
@@ -491,7 +504,7 @@ function measuredRow(
   const cause = guide?.cause;
   return {
     line,
-    plays: guide ? undefined : line.slice(0, -1),
+    plays: line.slice(0, -1),
     guide,
     next: key,
     cues: cues.map(({ next }) => next),
@@ -608,12 +621,15 @@ function findRow({
  * What every row shares: its density's styles, the set-up previewed, and
  * what pressing or pointing at a row does.
  */
-type RowActions = Pick<Props, 'density' | 'previewed' | 'onOpen' | 'onPreview' | 'onPreviewEnd'> & {
+type RowActions = Pick<
+  Props,
+  'density' | 'previewed' | 'onOpen' | 'onGuide' | 'onPreview' | 'onPreviewEnd'
+> & {
   readonly styles: Styles;
 };
 
 /**
- * A row: pressing it opens its opportunity (`OpenOpportunity`). A mouse moving on it,
+ * A row: pressing it opens its opportunity (`OpenOpportunity`), or its guide. A mouse moving on it,
  * a finger holding it or keyboard focus previews its set-up on the board
  * (`ListRow.setup`), until the mouse or focus leaves the list or the finger
  * lifts; a hold plays nothing. A set-up that changes while previewed is
@@ -622,7 +638,7 @@ type RowActions = Pick<Props, 'density' | 'previewed' | 'onOpen' | 'onPreview' |
  */
 function Row({
   row,
-  actions: { styles, density, previewed, onOpen, onPreview, onPreviewEnd },
+  actions: { styles, density, previewed, onOpen, onGuide, onPreview, onPreviewEnd },
   bookmark,
   indented,
 }: {
@@ -674,7 +690,7 @@ function Row({
           .filter(Boolean)
           .join(', ')}
         accessibilityHint={row.hint}
-        onPress={() => onOpen(row.plays, row.next)}
+        onPress={() => (guide ? onGuide(row.next) : onOpen(row.plays, row.next))}
         // A hold previews, and the finger lifting (which then plays nothing) ends it.
         onLongPress={() => {
           // A mouse already previews the row it rests on, and keeps it on release.
@@ -738,7 +754,7 @@ function Row({
  */
 function FurtherRow({
   row,
-  actions: { styles, onOpen },
+  actions: { styles, onGuide },
 }: {
   readonly row: ListRow;
   readonly actions: RowActions;
@@ -751,7 +767,7 @@ function FurtherRow({
         accessibilityRole="button"
         accessibilityLabel={words}
         accessibilityHint="Opens its lines"
-        onPress={() => onOpen(undefined, row.next)}
+        onPress={() => onGuide(row.next)}
         style={({ pressed, hovered }) => [
           styles.frame,
           styles.row,

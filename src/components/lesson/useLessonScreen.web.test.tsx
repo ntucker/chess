@@ -214,7 +214,7 @@ describe('useLessonScreen', () => {
     await showAfter(CARO_KANN, 'e4', 'c6', 'd4', 'd5');
     const played = uciLine('e4', 'c6', 'd4', 'd5');
     await act(async () => shown().scoresheet.onGoto(3));
-    shown().opportunities!.onOpen(undefined, 'setup');
+    shown().opportunities!.onGuide('setup');
     expect(mockPush).toHaveBeenLastCalledWith(opportunityHref('caro-kann', played, 'setup', 3));
   });
 

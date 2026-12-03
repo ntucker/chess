@@ -28,7 +28,7 @@ jest.mock('../CandidateList', () => {
   };
 });
 jest.mock('../IdeaCard', () => ({ IdeaCard: () => 'idea', IdeaAside: () => 'aside' }));
-let mockListProps: { onOpen: OpenOpportunity } | undefined;
+let mockListProps: { onOpen: OpenOpportunity; onGuide: (opportunity: string) => void } | undefined;
 jest.mock('../OpportunityList', () => ({
   OpportunityList: (props: typeof mockListProps) => {
     mockListProps = props;
@@ -139,9 +139,10 @@ describe('PhoneLesson', () => {
 
   describe('with opportunities', () => {
     const onOpen = jest.fn<OpenOpportunity>();
+    const onGuide = jest.fn();
     const model = {
       ...MODEL,
-      opportunities: { onOpen, lesson: {} },
+      opportunities: { onOpen, onGuide, lesson: {} },
     } as unknown as LessonScreenModel;
 
     it('lists them one swipe before the lesson, only once their page shows, then keeps them', () => {
@@ -179,8 +180,8 @@ describe('PhoneLesson', () => {
     it("stays on the list's page for a guide, which opens in the list's place", () => {
       const onPage = jest.fn();
       render('opportunities', model, onPage);
-      act(() => mockListProps!.onOpen(undefined, 'setup'));
-      expect(onOpen).toHaveBeenCalledWith(undefined, 'setup');
+      act(() => mockListProps!.onGuide('setup'));
+      expect(onGuide).toHaveBeenCalledWith('setup');
       expect(onPage).not.toHaveBeenCalled();
     });
   });

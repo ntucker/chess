@@ -148,6 +148,7 @@ function mount(props: Partial<Props>) {
               progress={UNTOUCHED}
               players="Lichess players rated 1400–1599"
               onOpen={() => {}}
+              onGuide={() => {}}
               onPreview={() => {}}
               onPreviewEnd={() => {}}
               saved={NONE_SAVED}
@@ -541,14 +542,14 @@ describe('a set-up with stored lines (plan, piece 6)', () => {
   });
 
   it('reads as cause and effect, and opens in place with the game where it is', () => {
-    const onOpen = jest.fn<OpenOpportunity>();
-    const row = render({ lesson: GUIDED, onOpen }, (host) => {
+    const onGuide = jest.fn<Props['onGuide']>();
+    const row = render({ lesson: GUIDED, onGuide }, (host) => {
       const found = rowsIn(host).find((each) => each.textContent?.startsWith('5...Bc5'))!;
       act(() => found.click());
       return found.textContent;
     });
     expect(row).toMatch(/after 5\.d3 \d+%: 5…Bc5 · 6\.Bg5\? \d+% Nxe4! # \+1/);
-    expect(onOpen).toHaveBeenCalledWith(undefined, key);
+    expect(onGuide).toHaveBeenCalledWith(key);
   });
 
   it("shows the opened set-up's guide in the list's place: get there, then every reply", () => {
@@ -584,8 +585,8 @@ describe('a set-up with stored lines (plan, piece 6)', () => {
   });
 
   it('sets the listed set-ups further down its guide under its row, and counts the rest, which open its guide', () => {
-    const onOpen = jest.fn<OpenOpportunity>();
-    const labels = render({ lesson: GUIDED, onOpen }, (host) => {
+    const onGuide = jest.fn<Props['onGuide']>();
+    const labels = render({ lesson: GUIDED, onGuide }, (host) => {
       const buttons = [...host.querySelectorAll<HTMLElement>('[role="button"]')];
       act(() => buttons.find((each) => each.textContent?.endsWith('further down'))!.click());
       return buttons.map((each) => each.getAttribute('aria-label') ?? '');
@@ -594,6 +595,6 @@ describe('a set-up with stored lines (plan, piece 6)', () => {
     const further = labels.findIndex((label) => label.endsWith('further down'));
     // Between them, 6.Bg5 Nxe4 among the rows set in under it.
     expect(labels.slice(at + 1, further)).toContainEqual(expect.stringMatching(/^6\.\.\.Nxe4, /));
-    expect(onOpen).toHaveBeenCalledWith(undefined, key);
+    expect(onGuide).toHaveBeenCalledWith(key);
   });
 });

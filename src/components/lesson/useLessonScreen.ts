@@ -30,7 +30,7 @@ import {
   withOpenings,
 } from '@/lesson/openings';
 import {
-  guideLine,
+  rowLine,
   guideSetup,
   type OpportunityGuide,
   opportunityGuide,
@@ -481,12 +481,8 @@ export function useLessonScreen({
             players: bandPlayers(picked, opponent),
             // A history entry of its own, so Back returns to the game as left
             // (`useOpeningsGame`); a guide opens with the whole game where it is.
-            onOpen: (line, key) =>
-              router.push(
-                line
-                  ? opportunityHref(id, line, key)
-                  : opportunityHref(id, game.moves, key, game.ply),
-              ),
+            onOpen: (line, key) => router.push(opportunityHref(id, line, key)),
+            onGuide: (key) => router.push(opportunityHref(id, game.moves, key, game.ply)),
             opened: guide && {
               guide,
               meters: setupMeters(guideSetup(picked, band, shownLine, guide)),
@@ -538,12 +534,12 @@ const NO_FINDS: readonly SavedFind[] = [];
 
 /**
  * Takes the game in `store` to a row of an opened opportunity's `guide`,
- * `path` from its set-up (`guideLine`). A line the game's moves already hold
+ * `path` from its set-up (`rowLine`). A line the game's moves already hold
  * is stepped to, as the scoresheet does, keeping the moves after it; any
  * other starts the game having played it.
  */
 function jumpTo([game, dispatch]: GameStore, guide: OpportunityGuide, path: readonly Uci[]) {
-  const line = guideLine(guide, game.moves, path);
+  const line = rowLine(guide, game.moves, path);
   dispatch(
     startsWith(game.moves, line)
       ? { type: 'goto', ply: line.length }
