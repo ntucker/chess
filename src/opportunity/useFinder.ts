@@ -146,7 +146,15 @@ export interface SetupMeasureRun {
  * ```
  */
 export function useSetupMeasure(ask: FinderAsk | undefined): SetupMeasureRun {
-  const { result, running, retry } = useStoreWalk(ask, measureNearestFirst);
+  // As text, so a new ask of the same set-up (its finder run sharpening its numbers) doesn't start it again.
+  const asked = ask && JSON.stringify([ask.line, ask.side, ask.source]);
+  const lesson = ask?.lesson;
+  const kept = useMemo(() => {
+    if (!asked) return undefined;
+    const [line, side, source] = JSON.parse(asked) as [Uci[], Color, ReplySource];
+    return { line, side, source, lesson };
+  }, [asked, lesson]);
+  const { result, running, retry } = useStoreWalk(kept, measureNearestFirst);
   return { setup: result?.setup, walked: result?.walked, running, retry };
 }
 

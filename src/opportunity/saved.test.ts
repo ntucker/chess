@@ -9,12 +9,11 @@ import { at, START } from './opportunity.fixture';
 import {
   bySource,
   estimatedSetup,
-  measuredSetup,
   parseSavedSetups,
   type SavedSetup,
   savedSetupsText,
   savedKey,
-  walkingSetup,
+  withMeasure,
   withMeasured,
   withoutSaved,
   withSaved,
@@ -143,11 +142,12 @@ describe('withSaved, withoutSaved and withMeasured', () => {
   });
 });
 
-describe('estimatedSetup, walkingSetup and measuredSetup', () => {
+describe('estimatedSetup and withMeasure', () => {
   const line = at(`${OPENING} d3 Bc5`).line;
   // A measure opens just before the entering move.
   const from = line.slice(0, -1);
-  const { setup } = measureSetup({ start: START, line, side: 'black', answers: known });
+  const measure = measureSetup({ start: START, line, side: 'black', answers: known });
+  const { setup } = measure;
 
   it("keeps an estimate's likely mistakes from where it ran, then its measure's lines and numbers", () => {
     const seed = estimatedSetup(from, { ...setup!, reach: 0.6 }, MAIA);
@@ -156,14 +156,21 @@ describe('estimatedSetup, walkingSetup and measuredSetup', () => {
       { uci: setup!.mistakes[0].uci, share: 0.3, cost: expect.any(Number) },
     ]);
     expect(seed.measured).toBe(false);
-    const measured = measuredSetup(seed, setup!);
+    // While it runs: its lines as far as they go, its numbers the estimate's.
+    const walking = withMeasure(seed, { walked: measure.walked });
+    expect(walking).toMatchObject({ reach: 0.6, trapped: seed.trapped, measured: false });
+    expect(walking.lines.length).toBeGreaterThan(seed.lines.length);
+    const measured = withMeasure(seed, measure);
     expect(measured).toMatchObject({ reach: 0.6, trapped: 0.3, measured: true });
     // 6.Be2, the best defence, the walk plays too.
     expect(measured.lines.find(({ best }) => best)?.uci).toBe(
       at(`${OPENING} d3 Bc5 Be2`).line.at(-1),
     );
-    expect(walkingSetup(measured, { lines: { end: { kind: 'pending' } } })).toBe(measured);
-    expect(walkingSetup(seed, undefined)).toBe(seed);
+    expect(withMeasure(measured, { walked: { lines: { end: { kind: 'pending' } } } })).toBe(
+      measured,
+    );
+    expect(withMeasure(seed, {})).toBe(seed);
+    expect(withMeasure(seed, { walked: { lines: { end: { kind: 'pending' } } } })).toBe(seed);
   });
 });
 

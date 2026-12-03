@@ -109,7 +109,7 @@ export interface GuideLine {
    * which `answer` takes. Absent: the board tells (mate, the game over), else
    * the line stays open.
    */
-  readonly end?: 'mate' | 'won';
+  readonly end?: Exclude<GuideEnd, 'over'>;
   /** The replies after `answer`. */
   readonly then?: GuideLines;
 }
@@ -146,7 +146,14 @@ function lessonGuide(
   const row = lessonOpportunities(lesson, undefined, []).setups.find((setup) => setup.key === key);
   if (!row) return undefined;
   const { line } = row;
-  return guideOf(lesson.start, line, storedLines(lines, band), beforeShare(lesson, line, band));
+  // The best defence is the reply whose node keeps the set-up's `bestPlay`.
+  const defence = lines.moves.find((move) => move.then?.bestPlay !== undefined)?.uci;
+  return guideOf(
+    lesson.start,
+    line,
+    withDefence(storedLines(lines, band), defence),
+    beforeShare(lesson, line, band),
+  );
 }
 
 /** The share in `band` of the opponent's move before `line`'s last (the entering move), where the lesson counts it. */
@@ -157,12 +164,8 @@ function beforeShare(lesson: Lesson, line: readonly Uci[], band: number | undefi
   return move && bandShare(lesson.positions[at], band)(move);
 }
 
-/**
- * A lesson's stored lines (`SetupMeasure.lines`, the erring side's node at
- * the set-up) read in `band`: each reply's share there, and the best defence,
- * the reply whose node keeps the set-up's `bestPlay`.
- */
-export function storedLines(node: SetupNode, band: number | undefined, root = true): GuideLines {
+/** A lesson's stored lines (`SetupMeasure.lines`, the erring side's node at the set-up) read in `band`: each reply's share there. */
+function storedLines(node: SetupNode, band: number | undefined): GuideLines {
   const share = bandShare(node, band);
   return node.moves.map((move) => {
     const ours = move.then;
@@ -171,10 +174,9 @@ export function storedLines(node: SetupNode, band: number | undefined, root = tr
       uci: move.uci,
       share: share(move),
       cost: move.cost,
-      ...(root && ours?.bestPlay !== undefined && { best: true }),
       answer: answer?.uci,
       end: ours?.end,
-      then: answer?.then && storedLines(answer.then, band, false),
+      then: answer?.then && storedLines(answer.then, band),
     };
   });
 }
@@ -182,11 +184,13 @@ export function storedLines(node: SetupNode, band: number | undefined, root = tr
 /**
  * A measure's walked lines (`Setup.lines`, `WalkedLines`) with their one
  * source's shares: where the walk still waits on answers (`pending`), the
- * lines stop. `defence`, the set-up's best defence, is marked, or added
- * without lines where the walk didn't play it.
+ * lines stop. `defence`, the set-up's best defence, is marked (`withDefence`).
  */
-export function walkedLines(turn: TheirTurn, defence?: Uci): GuideLines {
-  const lines = theirLines(turn);
+export const walkedLines = (turn: TheirTurn, defence?: Uci): GuideLines =>
+  withDefence(theirLines(turn), defence);
+
+/** `lines` with `defence`, the set-up's best defence, marked, or added without lines where they don't play it. */
+function withDefence(lines: GuideLines, defence: Uci | undefined): GuideLines {
   if (defence === undefined) return lines;
   const marked = lines.map((line) =>
     line.uci === defence ? { ...line, best: true as const } : line,

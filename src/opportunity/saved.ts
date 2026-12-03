@@ -4,17 +4,24 @@
  * numbers its one source measured and its lines (`GuideLines`), which the
  * network answers behind them don't outlive, so its guide opens at once on
  * any later visit. One saved from the set-up estimate holds only its likely
- * mistakes until a measure walks its lines (`measuredSetup`); a lesson plays
+ * mistakes until a measure walks its lines (`withMeasure`); a lesson plays
  * each measured mistake back as it plays its own marks (`withSavedSetups`).
  * It is read and saved through src/resources/savedSetups.ts.
  */
 import { Chess } from 'chessops/chess';
+import { INITIAL_FEN } from 'chessops/fen';
 
 import { isObject, parseStoredObject } from '@/context/storage';
 import { lastStep, playMove } from '@/game/replay';
 import { findPlays, thousandths, writeFinds } from '@/lesson/finds';
 import type { Lesson, PositionKey, Uci } from '@/lesson/lesson';
-import { type GuideLine, type GuideLines, walkedLines } from '@/lesson/opportunityGuide';
+import {
+  type GuideLine,
+  type GuideLines,
+  guideOf,
+  type OpportunityGuide,
+  walkedLines,
+} from '@/lesson/opportunityGuide';
 import { guideMove } from '@/lesson/select';
 import { RATING_BANDS } from '@/lichess/explorer';
 import { MAIA_RATINGS } from '@/maia/ratings';
@@ -38,7 +45,7 @@ export interface SavedSetup {
   readonly gain: number;
   /** Its lines: the whole walk once `measured`, before that only its likely mistakes. Always one mistake or more. */
   readonly lines: GuideLines;
-  /** Whether a measure walked `lines` (`measuredSetup`). */
+  /** Whether a measure walked `lines` (`withMeasure`). */
   readonly measured: boolean;
 }
 
@@ -55,6 +62,14 @@ export function savedKey(setup: Pick<SavedSetup, 'line'>): PositionKey {
   return key;
 }
 const keys = new WeakMap<Pick<SavedSetup, 'line'>, PositionKey>();
+
+/** `setup`'s guide, from its own lines, played from the initial position. Worked out once per set-up. */
+export function savedGuide(setup: SavedSetup): OpportunityGuide {
+  let guide = guides.get(setup);
+  if (!guide) guides.set(setup, (guide = guideOf(INITIAL_FEN, setup.line, setup.lines)));
+  return guide;
+}
+const guides = new WeakMap<SavedSetup, OpportunityGuide>();
 
 /**
  * The set-up estimate's `setup` (`estimateSetups`, run from `from`, the moves
@@ -77,27 +92,21 @@ export const estimatedSetup = (
   });
 
 /**
- * `seed` with `walked`, a measure's lines as far as its answers go, in place
- * of its own where they show more: a screen's view of a set-up measuring.
+ * `seed` with its measure (`measureSetup`): while it runs, its lines as far
+ * as the answers go, where they show any (a screen's view of it filling
+ * in); once whole, its lines and the Trapped and Gain they give. Its Set up
+ * stays the one found, since a measure opens at the set-up.
  */
-export const walkingSetup = (seed: SavedSetup, walked: WalkedLines | undefined): SavedSetup => {
-  const lines = walked && walkedLines(walked.lines, walked.defence);
-  return lines?.length && !seed.measured ? { ...seed, lines } : seed;
-};
-
-/**
- * `seed` as `setup`, its measure (`measureSetup`), finds it: its lines and
- * the Trapped and Gain they give. Its Set up stays the one found, since a
- * measure opens at the set-up.
- */
-export const measuredSetup = (seed: SavedSetup, setup: Setup): SavedSetup =>
-  rounded({
-    ...seed,
-    trapped: setup.trapped,
-    gain: setup.gain,
-    lines: walkedLines(setup.lines!, setup.defence),
-    measured: true,
-  });
+export function withMeasure(
+  seed: SavedSetup,
+  { setup, walked }: { readonly setup?: Setup; readonly walked?: WalkedLines },
+): SavedSetup {
+  if (seed.measured || !walked) return seed;
+  const lines = walkedLines(walked.lines, walked.defence);
+  if (setup)
+    return rounded({ ...seed, trapped: setup.trapped, gain: setup.gain, lines, measured: true });
+  return lines.length ? { ...seed, lines } : seed;
+}
 
 /** `setup` with its numbers to a thousandth, finer than any screen shows. */
 const rounded = (setup: SavedSetup): SavedSetup => ({
@@ -340,7 +349,7 @@ const rankScored = rankBy<{
 }>(({ line }) => line);
 
 /** One source's saved set-ups, best first. */
-export interface SavedGroup {
+interface SavedGroup {
   readonly source: ReplySource;
   readonly setups: readonly SavedSetup[];
 }

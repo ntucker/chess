@@ -10,7 +10,6 @@ import {
   Text,
   useTheme,
 } from '@reactive/silk-native';
-import { INITIAL_FEN } from 'chessops/fen';
 import { Fragment, useDeferredValue, useEffect, useEffectEvent, useMemo, useRef } from 'react';
 import { StyleSheet, View, type ViewStyle } from 'react-native';
 
@@ -28,15 +27,11 @@ import {
   type MistakeOpportunity,
   type SetupOpportunity,
 } from '@/lesson/opportunities';
-import {
-  type OpportunityGuide as Guide,
-  guideOf,
-  opportunityGuide,
-} from '@/lesson/opportunityGuide';
+import { type OpportunityGuide as Guide, opportunityGuide } from '@/lesson/opportunityGuide';
 import { sameSetup, setupKey } from '@/lesson/peek';
 import type { SetupPreview } from '@/lesson/view';
 import { RATING_BANDS } from '@/lichess/explorer';
-import { bySource, estimatedSetup, type SavedSetup, savedKey } from '@/opportunity/saved';
+import { bySource, type SavedSetup, savedGuide, savedKey } from '@/opportunity/saved';
 import type { SetupRun } from '@/opportunity/useFinder';
 import type { ReplySource } from '@/opportunity/walk';
 import type { Mark, MarkedPositions } from '@/progress/progress';
@@ -119,6 +114,8 @@ export interface FinderProps {
   readonly from: 'none' | 'here' | 'elsewhere';
   /** Where its replies come from (`FinderAsk.source`), named on its source chip. */
   readonly source: ReplySource;
+  /** Its set-ups as the device would save each (`estimatedSetup`), best first. */
+  readonly found: readonly SavedSetup[];
   /** Runs the finder from the position the board shows. */
   readonly onFind: () => void;
   /** Saves one of its set-ups, as the device keeps it (`estimatedSetup`). */
@@ -199,9 +196,10 @@ export function OpportunityList({
       row={row}
       actions={actions}
       // A set-up saved that the lesson lists too: the lesson's row lists it, and forgets it.
-      bookmark={
-        savedKeys.has(row.setup.at) ? unsaveAction(row.setup.at, saved.onUnsave) : undefined
-      }
+      bookmark={bookmarkAction({
+        saved: savedKeys.has(row.setup.at),
+        onUnsave: () => saved.onUnsave(row.setup.at),
+      })}
       indented={indented}
     />
   );
@@ -219,7 +217,7 @@ export function OpportunityList({
     [rows],
   );
   const savedRows = useSavedRows(saved.setups, listed);
-  const finderRows = useFinderRows(finder, listed, savedKeys);
+  const finderRows = useFinderRows(finder.found, listed, savedKeys);
   const found = (
     <>
       <SavedPart groups={savedRows} onUnsave={saved.onUnsave} actions={actions} />
@@ -282,22 +280,20 @@ function useSavedRows(setups: readonly SavedSetup[], listed: ReadonlySet<Positio
 }
 
 /**
- * The finder's set-ups as rows, as the device would save each
- * (`estimatedSetup`), but for those `listed` (a lesson row the list shows)
- * or `saved`, which list there. Once per run's answer, not per render.
+ * The finder's set-ups as rows, but for those `listed` (a lesson row the list
+ * shows) or `saved`, which list there. Once per run's answer, not per render.
  */
 function useFinderRows(
-  { run, source }: FinderProps,
+  found: readonly SavedSetup[],
   listed: ReadonlySet<PositionKey>,
   saved: ReadonlySet<PositionKey>,
 ): readonly SetupRow[] {
   return useMemo(
     () =>
-      run.setups
-        .map((setup) => estimatedSetup(run.line, setup, source))
+      found
         .filter((setup) => !listed.has(savedKey(setup)) && !saved.has(savedKey(setup)))
         .map(setupRow),
-    [run.line, run.setups, source, listed, saved],
+    [found, listed, saved],
   );
 }
 
@@ -324,7 +320,7 @@ function SavedPart({
           key={row.next}
           row={row}
           actions={actions}
-          bookmark={unsaveAction(row.next, onUnsave)}
+          bookmark={bookmarkAction({ saved: true, onUnsave: () => onUnsave(row.next) })}
         />
       ))}
     </View>
@@ -381,7 +377,7 @@ function FinderPart({
           key={row.next}
           row={row}
           actions={actions}
-          bookmark={{ icon: 'bookmark-outline', tip: 'Save', onPress: () => onSave(setup) }}
+          bookmark={bookmarkAction({ saved: false, onSave: () => onSave(setup) })}
         />
       ))}
       {note ? (
@@ -416,12 +412,19 @@ const SEARCHING_TIP =
 const FINDER_TIP =
   "Looks for set-ups from the board's position, on this device: moves of yours after which players at this level often go wrong. Each is estimated from Stockfish's quick look at the replies players are likely to make, nearest first.";
 
-/** A row's bookmark that forgets the saved set-up at `key`. */
-const unsaveAction = (key: PositionKey, onUnsave: (key: PositionKey) => void): IconAction => ({
-  icon: 'bookmark',
-  tip: 'Remove from saved',
-  onPress: () => onUnsave(key),
-});
+/** A set-up's bookmark: one that forgets it where `saved`, else one that saves it where it can be; none else. */
+export function bookmarkAction({
+  saved,
+  onSave,
+  onUnsave,
+}: {
+  readonly saved: boolean;
+  readonly onSave?: () => void;
+  readonly onUnsave?: () => void;
+}): IconAction | undefined {
+  if (saved) return onUnsave && { icon: 'bookmark', tip: 'Remove from saved', onPress: onUnsave };
+  return onSave && { icon: 'bookmark-outline', tip: 'Save', onPress: onSave };
+}
 
 /** Names the source of a run's numbers, explained in its tooltip (`sourceChip`). */
 function SourceChip({ source }: { readonly source: ReplySource }) {
@@ -618,7 +621,7 @@ const lessonRow = (
  */
 function setupRow(setup: SavedSetup): SetupRow {
   const { line, reach, trapped, gain } = setup;
-  const guide = guideOf(INITIAL_FEN, line, setup.lines);
+  const guide = savedGuide(setup);
   // Every saved or found set-up holds a mistake (`parseSavedSetups`, the estimate's rule).
   const { reply, mates } = guide.cause!;
   const row: ListRow = {

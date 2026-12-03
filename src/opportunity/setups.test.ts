@@ -262,7 +262,7 @@ describe('measureSetup', () => {
     expect(lines.replies[0].then).toMatchObject({ uci: at(`${BE2} h5`).line.at(-1) });
     expect(lines.replies[0].then).toMatchObject({ then: { end: { kind: 'pending' } } });
     const whole = measureSetup({ start: START, line, side: 'black', answers: deeper });
-    expect(whole.walked).toEqual({ lines: whole.setup!.lines, defence: whole.setup!.defence });
+    expect(whole.walked).toEqual({ lines: whole.setup!.lines, defence: at(BE2).line.at(-1) });
     expect(JSON.stringify(whole.walked)).not.toContain('pending');
   });
 

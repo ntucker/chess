@@ -82,8 +82,6 @@ export interface Setup {
   readonly ends?: SetupEnds;
   /** The lines `ends` sums, as the walk plays them from the set-up. With `ends` only. */
   readonly lines?: TheirTurn;
-  /** The first move of the set-up's full search, its best defence, which the lines may not walk. With `ends` only. */
-  readonly defence?: Uci;
 }
 
 /**
@@ -298,7 +296,7 @@ const result = ({ walked: _, ...rest }: WalkResult): SetupResult => rest;
 /** A set-up's lines as far as the answers go (`pending` where they stop), and its best defence once searched. */
 export interface WalkedLines {
   readonly lines: TheirTurn;
-  /** The first move of the set-up's full search (`Setup.defence`). */
+  /** The first move of the set-up's full search, its best defence, which the lines may not walk. */
   readonly defence?: Uci;
 }
 
@@ -637,7 +635,6 @@ function setupsFrom(
       trapped: setupTrapped(ends, scores),
       ends,
       lines: after.turn,
-      defence,
     });
   }
 
@@ -667,9 +664,8 @@ function setupsFrom(
       trapped,
       ends,
       lines,
-      defence,
       entering = way.cost,
-    }: Pick<Setup, 'before' | 'payoff' | 'trapped' | 'ends' | 'lines' | 'defence'> & {
+    }: Pick<Setup, 'before' | 'payoff' | 'trapped' | 'ends' | 'lines'> & {
       readonly entering?: number;
     },
   ): Setup | undefined {
@@ -684,7 +680,7 @@ function setupsFrom(
       score: setUp * payoff,
       before,
       entering,
-      ...(ends && { ends, lines, ...(defence && { defence }) }),
+      ...(ends && { ends, lines }),
     };
   }
 

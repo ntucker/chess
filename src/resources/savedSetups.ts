@@ -81,12 +81,12 @@ export const unsaveSetup = new Endpoint(
 );
 
 /**
- * Keeps `measured`, a saved set-up's measure (`measuredSetup`), in place of
+ * Keeps `measured`, a saved set-up with its whole measure (`withMeasure`), in place of
  * the unmeasured one saved at its set-up from the same source; a set-up
  * forgotten meanwhile stays forgotten (`withMeasured`).
  *
  * ```ts
- * ctrl.fetch(keepMeasure, { lesson: 'stafford', measured: measuredSetup(seed, setup) });
+ * ctrl.fetch(keepMeasure, { lesson: 'stafford', measured: withMeasure(seed, measure) });
  * ```
  */
 export const keepMeasure = new Endpoint(

@@ -45,7 +45,7 @@ import { previewedCandidate, previewedSetup } from '@/lesson/view';
 import { RATING_BANDS } from '@/lichess/explorer';
 import { MAIA_RATINGS } from '@/maia/ratings';
 import type { Cue } from '@/opportunity/cue';
-import { type SavedSetup, withSavedSetups } from '@/opportunity/saved';
+import { estimatedSetup, type SavedSetup, withSavedSetups } from '@/opportunity/saved';
 import { useSetupFinder } from '@/opportunity/useFinder';
 import type { ReplySource } from '@/opportunity/walk';
 import { describeOpponent, isMaia, type Opponent } from '@/opponent/opponent';
@@ -59,7 +59,7 @@ import type { CandidateList } from './CandidateList';
 import type { ActsModel, OpportunityCard } from './CueActs';
 import { type IdeaAside, type IdeaCard, noNotesText } from './IdeaCard';
 import type { LessonControls } from './LessonControls';
-import type { FinderProps } from './OpportunityList';
+import type { FinderProps, SavedProps } from './OpportunityList';
 import type { OpportunityPanel } from './OpportunityPanel';
 import type { TrapCard } from './TrapCard';
 import { useCloseOpportunity } from './useOpeningsAddress';
@@ -237,6 +237,12 @@ export function useLessonScreen({
   const finder = useLessonFinder(id, picked, opponent, shownLine, listing && focused);
   // The opponent's band in the file's own counts, which `withOpenings` drops where the openings are picked.
   const band = picked && opponentBand(picked, opponent);
+  const savedSetups: SavedProps = {
+    setups: saved,
+    onUnsave: (key) => {
+      if (id) void ctrl.fetch(unsaveSetup, { lesson: id, key });
+    },
+  };
   // The set-up the address opened, as its guide: the lesson's, a saved one's or the finder's.
   const openedSetup = useOpenedSetup({
     id,
@@ -244,7 +250,7 @@ export function useLessonScreen({
     opened,
     band,
     board: shownLine,
-    saved,
+    saved: savedSetups,
     finder,
     active: listing && focused,
   });
@@ -495,10 +501,7 @@ export function useLessonScreen({
             previewed: previewedSetup(guidance.preview),
             onPreview: pointSetup,
             onPreviewEnd: leave,
-            saved: {
-              setups: saved,
-              onUnsave: (key) => void ctrl.fetch(unsaveSetup, { lesson: id, key }),
-            },
+            saved: savedSetups,
             finder,
           }
         : null,
@@ -577,8 +580,14 @@ function useLessonFinder(
     () => picked && line && { line, side: picked.side, source, lesson: picked },
     [picked, line, source],
   );
+  const run = useSetupFinder(active ? ask : undefined);
+  const found = useMemo(
+    () => run.setups.map((setup) => estimatedSetup(run.line, setup, source)),
+    [run.line, run.setups, source],
+  );
   return {
-    run: useSetupFinder(active ? ask : undefined),
+    run,
+    found,
     from: !line ? 'none' : sameLine(line, shownLine) ? 'here' : 'elsewhere',
     source,
     onFind: () => picked && setFrom({ lesson: picked, line: shownLine }),

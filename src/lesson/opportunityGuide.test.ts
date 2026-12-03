@@ -150,8 +150,8 @@ describe('opportunityGuide', () => {
 describe('guideOf a measure (walkedLines)', () => {
   const sans = `${OPENING} d3 Bc5`;
   const line = at(sans).line;
-  const { setup } = measureSetup({ start: START_FEN, line, side: 'black', answers: deeper });
-  const guide = guideOf(START_FEN, line, walkedLines(setup!.lines!, setup!.defence));
+  const { walked } = measureSetup({ start: START_FEN, line, side: 'black', answers: deeper });
+  const guide = guideOf(START_FEN, line, walkedLines(walked!.lines, walked!.defence));
 
   it('reads as the lesson guide does: the mistake, its answer, the mate and the best defence', () => {
     expect(guide.key).toBe(at(sans).key);
@@ -170,7 +170,7 @@ describe('guideOf a measure (walkedLines)', () => {
   });
 
   it('adds a best defence the walk never played, without lines', () => {
-    const [, bg5] = walkedLines(setup!.lines!);
+    const [, bg5] = walkedLines(walked!.lines);
     const lines = walkedLines({ replies: [] }, bg5.uci);
     expect(lines).toEqual([{ uci: bg5.uci, best: true }]);
   });
