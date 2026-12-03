@@ -100,10 +100,11 @@ export function guideMarks(
 ): ReadonlyMap<string, Mark> {
   const sets = markSets(progress, walk);
   const marks = new Map<string, Mark>();
-  // "Get there" (none) carries no mark.
   for (const row of guideRows(guide)) {
-    const mark = row && reachedMark(walk, sets, row.after);
-    if (row && mark) marks.set(row.id, mark);
+    // "Get there" (none) carries no mark.
+    if (!row) continue;
+    const mark = reachedMark(walk, sets, row.after);
+    if (mark) marks.set(row.id, mark);
   }
   return marks;
 }

@@ -5,10 +5,15 @@
  * the game's moves; what each mode shows of it is src/lesson/guidance.ts's.
  */
 import { playLine, readPositionKey } from '@/game/replay';
-import type { Lesson, LessonMove, PositionKey, Uci } from '@/lesson/lesson';
+import {
+  type Lesson,
+  type LessonMove,
+  playsAsBook,
+  type PositionKey,
+  type Uci,
+} from '@/lesson/lesson';
 import { followedMoves, mistakeLine } from '@/lesson/mistakes';
 import type { ReplyChoice } from '@/lesson/opponent';
-import { playsAsBook } from '@/lesson/select';
 
 /**
  * A cue the line reached: the other side played a marked mistake, and the

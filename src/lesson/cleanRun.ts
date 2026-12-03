@@ -10,9 +10,15 @@ import { parseUci } from 'chessops/util';
 
 import { positionKey, readPositionKey } from '@/game/replay';
 
-import type { Lesson, LessonMove, LessonPosition, PositionKey } from './lesson';
+import {
+  type Lesson,
+  type LessonMove,
+  type LessonPosition,
+  playsAsBook,
+  type PositionKey,
+} from './lesson';
 import { guideKnows } from './impliedEnds';
-import { entryWithMoves, playsAsBook } from './select';
+import { entryWithMoves } from './select';
 import { moveGames, moveShare, positionGames } from './share';
 
 /**

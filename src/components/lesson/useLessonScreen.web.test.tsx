@@ -189,6 +189,13 @@ describe('useLessonScreen', () => {
     expect(scoresheet.ply).toBe(3);
   });
 
+  it('starts over from the start when the header passes its press event', async () => {
+    await showAfter(CARO_KANN, 'e4', 'c6', 'd4');
+    const onRestart = shown().header.onRestart as (event: unknown) => void;
+    await act(async () => onRestart({ type: 'press' }));
+    expect(shown().board.game.moves).toEqual([]);
+  });
+
   it('names in the idea where the row pointed at leads', async () => {
     await showAfter(CARO_KANN, 'e4', 'c6', 'd4', 'd5');
     const { moves } = shown();

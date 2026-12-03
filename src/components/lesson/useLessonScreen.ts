@@ -252,7 +252,7 @@ export function useLessonScreen({
     walk,
   });
   const { mode } = modeState;
-  // Not `game`, which changes every move, so the header's restart doesn't either.
+  // Not `game`, which changes every move, so the header's restart changes only with `runsGuide`.
   const { newGame } = game;
   const learner = lesson.side;
   const rival = opposite(learner);
@@ -455,7 +455,8 @@ export function useLessonScreen({
       placeLink: listLink,
       // Back to the start position, from the side the learner plays, in the same mode;
       // in Practice inside a guide, to its opening picked, so a clean run starts there.
-      onRestart: runsGuide ? () => newGame(runsGuide) : newGame,
+      // A wrapper: the header passes its press event, which isn't moves.
+      onRestart: () => newGame(runsGuide),
     },
     board: {
       game,

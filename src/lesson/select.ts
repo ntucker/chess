@@ -182,9 +182,6 @@ function rareLast(rows: readonly Candidate[]): Candidate[] {
 export const guideMove = (lesson: Lesson, key: PositionKey, uci: Uci): LessonMove | undefined =>
   lesson.positions[key]?.moves.find((move) => move.uci === uci);
 
-/** Whether a clean run accepts the learner's `move`: a book move, or an opened guide's (`guided`). */
-export const playsAsBook = (move: LessonMove) => move.book === true || move.guided === true;
-
 /**
  * `move`'s label where the lesson books it: the guide's book move, or an
  * opportunity's (`found`, or `guided` where an opened opportunity plays it).

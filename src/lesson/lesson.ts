@@ -252,6 +252,9 @@ export interface SetupMove {
  */
 export const isBestDefence = (move: SetupMove) => move.then?.bestPlay !== undefined;
 
+/** Whether a clean run accepts the learner's `move`: a book move, or an opened guide's (`guided`). */
+export const playsAsBook = (move: LessonMove) => move.book === true || move.guided === true;
+
 /** `measure`'s ends in the rating band at index `band`. */
 export const bandEnds = ({ won, score, cost }: SetupMeasure, band: number): SetupEnds => ({
   won: won[band],
