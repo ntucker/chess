@@ -30,6 +30,7 @@ import {
   withOpenings,
 } from '@/lesson/openings';
 import {
+  cueGuide,
   rowLine,
   guideSetup,
   type OpportunityGuide,
@@ -61,13 +62,14 @@ import { opportunityHref, type PlayedGame, positionHref, reviewHref } from '@/re
 import { useSettings } from '@/settings/SettingsProvider';
 
 import type { CandidateList } from './CandidateList';
-import type { ActsModel, OpportunityCard } from './CueActs';
+import type { CueModel, OpportunityCard } from './CueCards';
 import { type IdeaAside, type IdeaCard, noNotesText } from './IdeaCard';
 import type { LessonControls } from './LessonControls';
 import { setupMeters } from './OpportunityMeters';
 import type { FinderProps } from './OpportunityList';
 import type { OpportunityPanel } from './OpportunityPanel';
 import type { TrapCard } from './TrapCard';
+import { useCloseOpportunity } from './useOpeningsAddress';
 import { describeStatus, OPENINGS_TITLE, type Status, shownEnding } from './status';
 
 /** What the lesson screen is given: the address's lesson and the game held above it. */
@@ -91,8 +93,6 @@ export interface LessonScreenInput {
   readonly played?: PlayedGame;
   /** The opportunity the address opened from the list (`opportunityHref`), its set-up's key. */
   readonly opportunity?: PositionKey;
-  /** Back from that opportunity to the history entry underneath, where there is one (`useBackFromOpportunity`). */
-  readonly closeOpportunity?: () => void;
 }
 
 type HeaderProps = ComponentProps<typeof Header>;
@@ -150,10 +150,10 @@ export interface LessonScreenModel {
   readonly idea: Omit<ComponentProps<typeof IdeaCard>, 'density'> | null;
   readonly trap: ComponentProps<typeof TrapCard> | null;
   /**
-   * The acts of the cue the board is in (Explore only), which take the trap
-   * card's place for the other side's mistake.
+   * The cue the board is in (Explore only), which takes the trap card's
+   * place for the other side's mistake, where there is a guide to open or a note.
    */
-  readonly acts: ActsModel | null;
+  readonly cue: CueModel | null;
   /** In Practice, whether the learner's move at a cue punished the mistake. */
   readonly opportunity: ComponentProps<typeof OpportunityCard> | null;
   /**
@@ -188,10 +188,10 @@ export function useLessonScreen({
   loading,
   played,
   opportunity: opened,
-  closeOpportunity,
 }: LessonScreenInput): LessonScreenModel {
   const ctrl = useController();
   const router = useRouter();
+  const closeOpportunity = useCloseOpportunity();
   const index = use(LessonIndexContext);
   // Until the device answers, none: the lesson plays its own marks alone.
   const everySaved = useDLE(getSavedFinds).data?.lessons;
@@ -255,7 +255,16 @@ export function useLessonScreen({
       ? { lesson, shown: guidance.trap.note, learner, playback }
       : undefined;
   const cueFacts = useCueFacts(lesson, acts?.cue ?? opportunity, opponentBand(lesson, opponent));
-  const cue = acts && cueFacts && { replied: acts.replied, payoff: acts.payoff, ...cueFacts };
+  const cueStatus = acts && cueFacts && { replied: acts.replied, payoff: acts.payoff, ...cueFacts };
+  // A guide opens with the whole game where it is.
+  const openGuide = (key: PositionKey) => {
+    if (id) router.push(opportunityHref(id, game.moves, key, game.ply, played));
+  };
+  // The guide the cue's card opens, where the list shows.
+  const guideOfCue =
+    acts && id && listing && withSaved
+      ? cueGuide(withSaved, acts.cue.before, band, guide)
+      : undefined;
   // The card is for notes, or for the notes of a candidate pointed at.
   // Stockfish's moves have none of their own.
   const ideaCard = guidance.notes.length > 0 || guidance.candidates.length > 0;
@@ -385,7 +394,7 @@ export function useLessonScreen({
     practice:
       modeState.mode === 'practice' ? { clean: modeState.clean, verdict: game.quality } : undefined,
     ending,
-    cue,
+    cue: cueStatus,
   });
   // Where Stockfish's moves stand in for the guide's, a narrow page tells why
   // in the idea pane's place. A failure keeps the headline's.
@@ -459,7 +468,13 @@ export function useLessonScreen({
           onReach: reachCard,
         }
       : null,
-    acts: acts ? { replied: acts.replied, payoff: acts.payoff, note: mistakeNote } : null,
+    cue:
+      acts && (guideOfCue || mistakeNote)
+        ? {
+            guide: guideOfCue && { guide: guideOfCue, onOpen: () => openGuide(guideOfCue.key) },
+            note: mistakeNote,
+          }
+        : null,
     opportunity:
       opportunity?.tried && cueFacts
         ? {
@@ -483,14 +498,13 @@ export function useLessonScreen({
             // (`useOpeningsGame`). A row's line replaces the game, an imported
             // one's players with it; a guide opens with the whole game where it is.
             onOpen: (line, key) => router.push(opportunityHref(id, line, key)),
-            onGuide: (key) => router.push(opportunityHref(id, game.moves, key, game.ply, played)),
+            onGuide: openGuide,
             opened: guide && {
               guide,
               meters: setupMeters(guideSetup(picked, band, shownLine, guide)),
               here: view.key,
               onJump: (path) => jumpTo(store, guide, path),
-              // After a reload there is no entry underneath: the list replaces it.
-              onBack: closeOpportunity ?? (() => router.setParams({ opportunity: undefined })),
+              onBack: closeOpportunity,
             },
             previewed: previewedSetup(guidance.preview),
             onPreview: pointSetup,

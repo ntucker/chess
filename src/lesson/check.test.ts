@@ -770,6 +770,7 @@ describe('checkLesson', () => {
             cost: 0.05,
             then: { moves: [{ uci: 'e4e5', then: { bestPlay: 0.5, games: [5, 5], moves: [] } }] },
           },
+          // Illegal, and played by no game.
           { uci: 'a1a8', games: [0, 0] },
         ],
       };
@@ -783,8 +784,11 @@ describe('checkLesson', () => {
         `${at}.moves[1].cost`,
         `${at}.moves[1].cost`,
         `${at}.moves[1].then.moves[0].then.bestPlay`,
+        `${at}.moves[2].games`,
         `${at}.moves[2].uci`,
       ]);
+      // No game may play the best defence.
+      expect(withLines({ ...good, moves: [g5, { ...d5, games: [0, 0] }] })).toEqual([]);
       // Without its best-play score, a reader can't tell the best defence.
       const unscored = { ...good, moves: [g5, { ...d5, then: { moves: [] } }] };
       expect(withLines(unscored)).toEqual([

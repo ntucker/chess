@@ -18,7 +18,8 @@ import { useCloseKeys } from '@/components/useCloseKeys';
  * is the page a history entry of the screen's own shows on (an opened
  * opportunity's guide): the screen opens on it, as after a reload there,
  * and while it is set Back and Escape are left to that entry's owner, so
- * Back leaves the entry before it changes page.
+ * Back leaves the entry before it changes page, back to the page the entry
+ * was opened from (after a reload there, none: its page stays).
  */
 export function usePages<P extends string>(
   home: P,
@@ -27,11 +28,18 @@ export function usePages<P extends string>(
   entryPage?: P,
 ): { readonly page: P; readonly show: (page: P) => void } {
   const [picked, setPicked] = useState<P>(entryPage ?? home);
-  // An entry of the screen's own coming back (Forward to an opened guide) shows its page again.
+  // An entry of the screen's own opening, or coming back (Forward to an opened guide), shows its
+  // page; leaving it returns to the page it was opened from, as a cue's card opens a guide.
   const [lastEntry, setLastEntry] = useState(entryPage);
+  const [openedFrom, setOpenedFrom] = useState<P>();
   if (entryPage !== lastEntry) {
     setLastEntry(entryPage);
-    if (entryPage !== undefined) setPicked(entryPage);
+    if (entryPage === undefined) {
+      if (openedFrom !== undefined) setPicked(openedFrom);
+    } else {
+      if (lastEntry === undefined) setOpenedFrom(picked);
+      setPicked(entryPage);
+    }
   }
   // Dropped while rendering, as React's state-from-props pattern does, so the
   // page doesn't come back when the screen has it again (an effect would show it for a frame).

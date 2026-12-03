@@ -9,11 +9,25 @@
  */
 import type { Chess } from 'chessops/chess';
 
-import { gameResult, parsePosition, playLine, playMove, positionKey } from '@/game/replay';
+import {
+  gameResult,
+  parsePosition,
+  playLine,
+  playMove,
+  positionKey,
+  shownMove,
+} from '@/game/replay';
 
 import type { LineEnd } from '@/opportunity/setups';
 
-import type { Lesson, PositionKey, SetupMove, SetupNode, Uci } from './lesson';
+import {
+  isBestDefence,
+  type Lesson,
+  type PositionKey,
+  type SetupMove,
+  type SetupNode,
+  type Uci,
+} from './lesson';
 import { startsWith } from './openings';
 import { lessonOpportunities, type SetupOpportunity } from './opportunities';
 import { guideMove, lineKeys } from './select';
@@ -85,6 +99,9 @@ export interface GuideCause {
   readonly more: number;
 }
 
+/** What a guide is called: its entering move, "5…Bc5", until set-ups have names. */
+export const guideName = ({ entering }: OpportunityGuide) => shownMove(entering.san, entering.ply);
+
 /**
  * The guide of `lesson`'s set-up at `key` in `band` (an index into its
  * rating bands, none where it has no counts), or none where the set-up
@@ -99,6 +116,23 @@ export function opportunityGuide(
 ): OpportunityGuide | undefined {
   const tree = cached(trees, lesson, key, () => buildTree(lesson, key));
   return tree && cached(guides, tree, `${band}`, () => inBand(lesson, tree, band));
+}
+
+/**
+ * The guide a cue's card opens: that of the set-up where the cue's mistake
+ * is played (`before`, the position the learner's entering move led to),
+ * where the lesson guides it, unless the `opened` guide's tree already holds
+ * that set-up, as its own or one further down (`nested`).
+ */
+export function cueGuide(
+  lesson: Lesson,
+  before: PositionKey,
+  band: number | undefined,
+  opened: OpportunityGuide | undefined,
+): OpportunityGuide | undefined {
+  const held =
+    opened && (opened.key === before || opened.nested.some(({ next }) => next === before));
+  return held ? undefined : opportunityGuide(lesson, before, band);
 }
 
 /**
@@ -188,7 +222,7 @@ function branchesAt(
         id: through.join(' '),
         move: { uci: move.uci, san, ply: ply + 1 },
         cost: move.cost,
-        best: root && move.then?.bestPlay !== undefined,
+        best: root && isBestDefence(move),
       };
       return { move, ...answered(reply, move.then, after, ply + 1, through) };
     }),
