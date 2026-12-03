@@ -194,13 +194,37 @@ export function parseSavedSetups(text: string): SavedSetups {
   if (!read || !isObject(saved.lessons)) return {};
   return Object.fromEntries(
     Object.entries(saved.lessons).flatMap(([lesson, setups]) => {
-      const kept = Array.isArray(setups) ? setups.flatMap(read) : [];
+      const kept = Array.isArray(setups) ? onePerSetup(setups.flatMap(read)) : [];
       return kept.length ? [[lesson, kept]] : [];
     }),
   );
 }
 
 const START = Chess.default();
+
+/**
+ * `setups` with one per set-up, as `withSaved` keeps them. Version 1 kept
+ * one save per mistake, so two at one set-up from one source join: the
+ * first's numbers with both mistakes, measured again. Another source's is
+ * dropped, as saving it would have replaced the first.
+ */
+function onePerSetup(setups: readonly SavedSetup[]): SavedSetup[] {
+  const kept = new Map<PositionKey, SavedSetup>();
+  for (const setup of setups) {
+    const key = savedKey(setup);
+    const first = kept.get(key);
+    if (!first) {
+      kept.set(key, setup);
+      continue;
+    }
+    if (sourceId(first.source) !== sourceId(setup.source)) continue;
+    const more = setup.lines.filter(({ uci }) => !first.lines.some((line) => line.uci === uci));
+    if (!more.length) continue;
+    const trapped = first.trapped + more.reduce((total, { share = 0 }) => total + share, 0);
+    kept.set(key, { ...first, trapped, lines: [...first.lines, ...more], measured: false });
+  }
+  return [...kept.values()];
+}
 
 /** `value` as a saved set-up, in a list for `flatMap`: empty where it isn't one. */
 function readSetup(value: unknown): SavedSetup[] {

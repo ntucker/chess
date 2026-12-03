@@ -340,7 +340,7 @@ const SAVED_TIP =
  * bookmark that saves it. A spinner shows while it runs.
  */
 function FinderPart({
-  finder: { run, from, source, onFind, onSave },
+  finder: { run, found, from, source, onFind, onSave },
   rows,
   actions,
 }: {
@@ -349,13 +349,14 @@ function FinderPart({
   readonly actions: RowActions;
 }) {
   const { styles } = actions;
-  // Done where it runs from: it found nothing, or an answer failed (the button retries).
+  // Done where it runs from: it found nothing, or an answer failed (the button retries). What it
+  // found that lists above as a lesson's or saved row counts as found.
   const done = from === 'here' && !run.running;
   const note = !done
     ? undefined
     : run.retry
       ? 'The search stopped short: an engine failed.'
-      : rows.length
+      : found.length
         ? undefined
         : run.more
           ? 'No opportunity found nearby.'

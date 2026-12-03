@@ -514,6 +514,13 @@ describe('OpportunityList', () => {
     expect(shown.labels.at(-1)).toMatch(/^6\.\.\.Qd4/);
   });
 
+  it("doesn't call a run empty that found only set-ups listed above", () => {
+    const setups = [estimatedSetup(RUN_LINE, SETUP, DONE.source)];
+    const said = text({ finder: foundHere(SETUP), saved: { ...NONE_SAVED, setups } });
+    expect(said).toMatch(/Saved.*From this position/);
+    expect(said).not.toContain('No opportunity found');
+  });
+
   it('lets the lesson list a saved set-up it lists too, and forget it from its row', () => {
     const [first] = ranked;
     const [cue] = first.cues;

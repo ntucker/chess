@@ -72,7 +72,7 @@ describe('parseSavedSetups', () => {
       ],
       measured: true,
     };
-    const saved = { stafford: [OFF_GUIDE, measured] };
+    const saved = { stafford: [measured], slav: [OFF_GUIDE] };
     expect(parseSavedSetups(savedSetupsText(saved))).toEqual(saved);
   });
 
@@ -111,6 +111,16 @@ describe('parseSavedSetups', () => {
     expect(parseSavedSetups(text(2, illegal, deepIllegal, noMistake, unmarked, OFF_GUIDE))).toEqual(
       { stafford: [OFF_GUIDE] },
     );
+  });
+
+  it('joins version-1 finds at one set-up from one source, and keeps one per set-up', () => {
+    const nc4 = { ...VERSION_1, mistake: 'e5c4', replies: ['f6e4'], payoff: [], share: 0.1 };
+    const lichess = { ...VERSION_1, source: { from: 'lichess', band: 1400 } };
+    const [joined, ...rest] = parseSavedSetups(text(1, VERSION_1, nc4, lichess)).stafford!;
+    expect(rest).toEqual([]);
+    expect(joined.lines.map(({ uci }) => uci)).toEqual([NXF7[6], 'e5c4']);
+    expect(joined).toMatchObject({ source: MAIA, measured: false });
+    expect(joined.trapped).toBeCloseTo(0.15);
   });
 
   it('reads another version, or damaged text, as none', () => {
