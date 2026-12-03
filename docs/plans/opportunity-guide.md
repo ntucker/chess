@@ -92,8 +92,8 @@ Done: #330. `src/lesson/opportunityGuide.ts`, `opportunityGuide(lesson, setupKey
 shares, best defence, end kind, nested set-ups, and the list row's cause → effect text. One tree
 component, extracted from the opening list's branch rows: open in an opportunity, folded in the book
 with the current line open. Rows as in Shape; the opponent's share on every opponent move. Until
-Piece 8, the name is the entering move and there is no note. The detail reads
-`withSavedFinds(picked, saved)` before `withOpenings`, which drops counts. Indented list rows are
+Piece 8, the name is the entering move and there is no note. The detail reads the shipped `picked`,
+never `withOpenings`'s lesson, which drops counts. Indented list rows are
 nested set-ups with a stored `setup`; the rest count in "n further down". While a guide is open
 (`entryPage`), `usePages` leaves Back and Escape to the guide.
 
@@ -122,11 +122,14 @@ only branch marks, not the tree (recommended), so it doesn't reveal the answers.
 
 ### Piece 10: Saved and live set-ups
 
-Needs 4 and 6. Saved finds move to version 2 (`saved.ts`, today version 1), holding the set-up; a
-version-1 save is re-measured on load, not dropped. Saved finds and "From this position" open the same
-guide. The first level comes from answers in the store; deeper levels fill in as Stockfish searches
-(`measureSetup` behind the board). A full guide is about 50 searches at 5–6 s plus about 12 explorer
-requests on a phone, roughly 5 minutes.
+Done: #354. Saved set-ups are version 2 (`SavedSetup` in `saved.ts`: the line, its source's numbers
+and its guide lines); a version-1 save is read as the set-up its line enters and measured again when
+opened. Saved and "From this position" set-ups open the same guide as a lesson's own
+(`useOpenedSetup`): the first level from answers in the store, deeper levels as `measureSetup`
+searches behind the board; `keepMeasure` keeps a saved set-up's whole measure. Each set-up is listed
+once: the lesson's row, else Saved, else the finder. Not as planned: a version-1 save's payoff line is
+not kept (the measure walks it again), and a saved or live guide has no "Get there" share, which
+reads a lesson's counts.
 
 ### Piece 11: Retire the act chips
 
@@ -137,6 +140,7 @@ an opened guide's tree holds it.
 ## Risks
 
 - Phone Back order (fixed in piece 6). Device check.
-- Live guide cost on a phone (piece 10). Estimate, not measured.
+- Live guide cost on a phone (piece 10): about 50 searches at 5–6 s plus about 12 explorer requests,
+  roughly 5 minutes. Estimate, not measured.
 - Deeper judging adds full searches to every import (piece 4).
 - Lesson size and import budget once whole trees are stored (the London has about 1,500 book moves).

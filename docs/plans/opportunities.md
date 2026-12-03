@@ -617,7 +617,8 @@ with Maia. After A, G, I and J.
 A bookmark saves a find on the device as the same lesson fragment the importer writes (the line, the
 marked move, the cue's replies and Act III), under its own storage key with its own versioned parser
 (Shape; unknown versions are ignored), so it plays back through E's code. `/privacy` and the Play
-listing's Data safety answers updated for the new stored value. After K and E.
+listing's Data safety answers updated for the new stored value. After K and E. Replaced by saved
+set-ups (`docs/plans/opportunity-guide.md`, piece 10).
 
 As built (#260, #263): the board plays the lesson with the saved finds written in; the opportunity
 list and the finder read the shipped lesson. A saved find's learner moves in Act I are book moves
