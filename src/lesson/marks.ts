@@ -22,7 +22,7 @@ import type { Lesson, LessonMove, PositionKey, Uci } from './lesson';
 import { type LessonIndex, linesThrough } from './openings';
 import type { ReplyChoice } from './opponent';
 import type { LessonOpportunities } from './opportunities';
-import type { GuideReply } from './opportunityGuide';
+import { guideRows, type OpportunityGuide } from './opportunityGuide';
 import type { ModeState } from './practice';
 import type { Candidate } from './select';
 import { positionGames } from './share';
@@ -96,18 +96,15 @@ const reachedMark = (lesson: Lesson, { seen, passed }: MarkSets, next: PositionK
 export function guideMarks(
   walk: Lesson,
   progress: MarkedPositions,
-  replies: readonly GuideReply[],
+  guide: OpportunityGuide,
 ): ReadonlyMap<string, Mark> {
   const sets = markSets(progress, walk);
   const marks = new Map<string, Mark>();
-  const visit = (rows: readonly GuideReply[]) => {
-    for (const { id, after, replies: below } of rows) {
-      const mark = reachedMark(walk, sets, after);
-      if (mark) marks.set(id, mark);
-      visit(below);
-    }
-  };
-  visit(replies);
+  // "Get there" (none) carries no mark.
+  for (const row of guideRows(guide)) {
+    const mark = row && reachedMark(walk, sets, row.after);
+    if (row && mark) marks.set(row.id, mark);
+  }
   return marks;
 }
 

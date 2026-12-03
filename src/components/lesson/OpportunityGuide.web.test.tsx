@@ -9,8 +9,8 @@ import { keyAfter, readShippedLesson, uciLine } from '@/lesson/lesson.fixture';
 import { guidePlace, guideRowPreview, opportunityGuide } from '@/lesson/opportunityGuide';
 import { lineKeys } from '@/lesson/select';
 import { BC5 } from '@/lesson/opportunityGuide.fixture';
-import { SettingsProvider } from '@/settings/SettingsProvider';
 import type { Mark } from '@/progress/progress';
+import { SettingsProvider } from '@/settings/SettingsProvider';
 import { themes } from '@/theme/theme';
 
 import { hidden } from '../hidden.fixture';

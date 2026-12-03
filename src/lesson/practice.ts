@@ -72,26 +72,22 @@ export const moveKinds = (
     .slice(0, -1)
     .map(({ turn }, n) => (n < picks || turn !== side ? 'opponent' : book[n] ? 'book' : 'slip'));
 
+/** Where a run starts: the game's moves then, and the walk it follows. */
+interface RunStart {
+  readonly line: readonly Uci[];
+  /** Each move of `line` (`moveKinds`). */
+  readonly kinds: readonly MoveKind[];
+  /** The opened guide's walk (`guideWalk`), if any. */
+  readonly walk?: Lesson;
+}
+
 export type ModeAction =
-  | {
-      readonly type: 'modeChosen';
-      readonly mode: LessonMode;
-      /** The game's moves when the learner chose. */
-      readonly line: readonly Uci[];
-      /** Each move of `line` (`moveKinds`). */
-      readonly kinds: readonly MoveKind[];
-      readonly walk?: Lesson;
-    }
-  | {
-      /**
-       * A guide opened or closed, so the run follows another lesson whose
-       * book moves differ: it starts again at `line`, as when chosen.
-       */
-      readonly type: 'walkChanged';
-      readonly walk?: Lesson;
-      readonly line: readonly Uci[];
-      readonly kinds: readonly MoveKind[];
-    }
+  | (RunStart & { readonly type: 'modeChosen'; readonly mode: LessonMode })
+  /**
+   * A guide opened or closed, so the run follows another lesson whose book
+   * moves differ: it starts again, as when chosen.
+   */
+  | (RunStart & { readonly type: 'walkChanged' })
   | {
       /** The game's moves changed from `from`, the run's `line`, to `line`. */
       readonly type: 'moved';
@@ -127,11 +123,7 @@ export function modeReducer(state: ModeState, action: ModeAction): ModeState {
 }
 
 /** A run that starts at `line`: clean while no move is the learner's. */
-const started = ({
-  line,
-  kinds,
-  walk,
-}: Omit<Extract<ModeAction, { type: 'walkChanged' }>, 'type'>): ModeState => ({
+const started = ({ line, kinds, walk }: RunStart): ModeState => ({
   mode: 'practice',
   clean: untouched(kinds),
   line,

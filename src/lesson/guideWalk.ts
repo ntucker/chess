@@ -28,7 +28,8 @@ type GuideRoute = Pick<OpportunityGuide, 'key' | 'line'>;
  * position keeps an entry with no moves, so the line ends there. A position
  * keeps the lesson's notes and other fields, and a move the lesson has keeps
  * its own (notes, mistake, counts); a stored mistake the lesson lacks keeps
- * its cost. Worked out once per lesson and set-up.
+ * its cost. Worked out once per lesson and set-up: a lesson's route to a
+ * set-up (`guide.line`) is the same in every band.
  */
 export const guideWalk = (lesson: Lesson, guide: GuideRoute): Lesson =>
   cached(walks, lesson, guide.key, () => buildWalk(lesson, guide));

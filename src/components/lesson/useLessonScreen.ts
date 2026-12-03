@@ -14,7 +14,12 @@ import type { BoardColumn } from '@/components/Stage';
 import { gameLink, type GameLinkTarget } from '@/game/origin';
 import { type Color, colorName, opposite, playMove, readPositionKey } from '@/game/replay';
 import type { GameStore } from '@/game/useGame';
-import { listsOpportunities, listsTopMoves, shownRows } from '@/lesson/guidance';
+import {
+  listsOpportunities,
+  listsTopMoves,
+  opportunitiesShown,
+  shownRows,
+} from '@/lesson/guidance';
 import { countedBranches, guideWalk } from '@/lesson/guideWalk';
 import {
   type Lesson,
@@ -23,6 +28,7 @@ import {
   type Uci,
   type VariationId,
 } from '@/lesson/lesson';
+import { guideMarks } from '@/lesson/marks';
 import {
   lessonsAfter,
   lessonsFrom,
@@ -49,7 +55,6 @@ import {
   rowVariation,
   shareSource,
 } from '@/lesson/select';
-import { guideMarks } from '@/lesson/marks';
 import { useLesson } from '@/lesson/useLesson';
 import { previewedCandidate, previewedGuideRow, previewedSetup } from '@/lesson/view';
 import { RATING_BANDS } from '@/lichess/explorer';
@@ -247,11 +252,14 @@ export function useLessonScreen({
     walk,
   });
   const { mode } = modeState;
+  // Not `game`, which changes every move, so the header's restart doesn't either.
+  const { newGame } = game;
   const learner = lesson.side;
   const rival = opposite(learner);
   const described = describeOpponent(opponent);
   const focused = useIsFocused();
   const listing = !!picked && listsOpportunities(mode);
+  const shown = opportunitiesShown(mode, !!walk);
   const finder = useLessonFinder(id, picked, opponent, shownLine, listing && focused);
   const savedSetups: SavedProps = {
     setups: saved,
@@ -447,7 +455,7 @@ export function useLessonScreen({
       placeLink: listLink,
       // Back to the start position, from the side the learner plays, in the same mode;
       // in Practice inside a guide, to its opening picked, so a clean run starts there.
-      onRestart: () => game.newGame(runsGuide),
+      onRestart: runsGuide ? () => newGame(runsGuide) : newGame,
     },
     board: {
       game,
@@ -522,7 +530,7 @@ export function useLessonScreen({
         : null,
     // In Practice, only an open guide shows: its branches and their marks.
     opportunities:
-      id && picked && (listing || walk)
+      id && picked && shown
         ? {
             // The file's own counts, which `withOpenings` drops where the openings are picked.
             lesson: picked,
@@ -539,8 +547,11 @@ export function useLessonScreen({
               place && {
                 ...openedSetup,
                 place,
-                marks: walk ? guideMarks(walk, progress, openedSetup.guide.replies) : NO_MARKS,
-                practice: listing || !walk ? undefined : countedBranches(walk, openedSetup.guide),
+                marks: walk ? guideMarks(walk, progress, openedSetup.guide) : NO_MARKS,
+                practice:
+                  shown === 'branches' && walk
+                    ? countedBranches(walk, openedSetup.guide)
+                    : undefined,
                 onJump: (path) => jumpTo(store, openedSetup.guide, path),
                 previewed: previewedGuideRow(guidance.preview),
                 onPreview: pointOpportunity,

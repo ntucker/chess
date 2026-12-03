@@ -94,7 +94,7 @@ describe('guideMarks', () => {
     walkClean(WALK, bg5.after, (key) => (ends.push(key), true));
     expect(ends.length).toBeGreaterThan(0);
     const progress = { seen: [], passed: ends.map(positionHash) };
-    const marks = guideMarks(WALK, progress, GUIDE.replies);
+    const marks = guideMarks(WALK, progress, GUIDE);
     expect(marks.get(bg5.id)).toBe('passed');
     expect(marks.get(GUIDE.replies.find(({ move }) => move.san === 'Be2')!.id)).toBeUndefined();
   });
