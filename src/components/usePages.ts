@@ -27,11 +27,17 @@ export function usePages<P extends string>(
   entryPage?: P,
 ): { readonly page: P; readonly show: (page: P) => void } {
   const [picked, setPicked] = useState<P>(entryPage ?? home);
+  // An entry of the screen's own coming back (Forward to an opened guide) shows its page again.
+  const [lastEntry, setLastEntry] = useState(entryPage);
+  if (entryPage !== lastEntry) {
+    setLastEntry(entryPage);
+    if (entryPage !== undefined) setPicked(entryPage);
+  }
   // Dropped while rendering, as React's state-from-props pattern does, so the
   // page doesn't come back when the screen has it again (an effect would show it for a frame).
   if (picked !== home && missing.includes(picked)) setPicked(home);
   const page = shown && !missing.includes(picked) ? picked : home;
-  useCloseKeys(page === home || entryPage ? undefined : () => setPicked(home));
+  useCloseKeys(page === home || entryPage !== undefined ? undefined : () => setPicked(home));
   const show = (to: P) => {
     haptic('pageSettled');
     setPicked(to);

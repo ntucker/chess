@@ -5,6 +5,9 @@ import { finePercent } from '@/analysis/quality';
 import type { SetupOpportunity } from '@/lesson/opportunities';
 import { fonts } from '@/theme/theme';
 
+/** The most a wide panel's card of opportunities shows before it scrolls, the list's or a guide's. */
+export const CARD_ROWS_HEIGHT = 320;
+
 /** After a move whose punishment mates (the gain column's tip says so). */
 export const MATE_MARK = '#';
 

@@ -153,14 +153,14 @@ function buildTree(lesson: Lesson, key: PositionKey): Tree | undefined {
   const pos = parsePosition(lesson.start)!;
   // The key before each move and the move's SAN; `pos` ends at the set-up.
   const steps = [...playLine(line, pos)].map(({ key, move }) => ({ key, san: move?.san }));
-  const at = (n: number): GuideMove => ({ uci: line[n], san: steps[n + 1].san!, ply: n + 1 });
+  const moveAt = (n: number): GuideMove => ({ uci: line[n], san: steps[n + 1].san!, ply: n + 1 });
   // The entering move is the learner's, so the move before it is the opponent's.
   const beforeAt = line.length - 2;
   return {
     key,
     line,
-    before: beforeAt >= 0 ? { ...at(beforeAt), at: steps[beforeAt].key } : undefined,
-    entering: at(line.length - 1),
+    before: beforeAt >= 0 ? { ...moveAt(beforeAt), at: steps[beforeAt].key } : undefined,
+    entering: moveAt(line.length - 1),
     replies: branchesAt(lines, pos, line.length, [], true),
   };
 }

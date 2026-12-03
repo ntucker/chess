@@ -5,7 +5,7 @@ import { SilkProvider } from '@reactive/silk-native';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 
-import { lastStep } from '@/game/replay';
+import { lastStep, numberedMove } from '@/game/replay';
 import type { Lesson, Uci } from '@/lesson/lesson';
 import { lineKeys } from '@/lesson/select';
 import type { SetupPreview } from '@/lesson/view';
@@ -596,5 +596,38 @@ describe('a set-up with stored lines (plan, piece 6)', () => {
     // Between them, 6.Bg5 Nxe4 among the rows set in under it.
     expect(labels.slice(at + 1, further)).toContainEqual(expect.stringMatching(/^6\.\.\.Nxe4, /));
     expect(onGuide).toHaveBeenCalledWith(key);
+  });
+
+  it('sets in, under its row, the listed set-ups further down the guides of those set in', () => {
+    const listed = new Map(
+      lessonOpportunities(GUIDED, BAND, []).setups.map((row) => [row.key, row]),
+    );
+    // 5...Bc5's set-ups further down, and theirs, as far as rows of the list go.
+    const under = new Set<string>();
+    const descend = (at: string) => {
+      for (const { next } of opportunityGuide(GUIDED, at, BAND)?.nested ?? []) {
+        if (listed.has(next) && !under.has(next)) {
+          under.add(next);
+          descend(next);
+        }
+      }
+    };
+    descend(key);
+    const deeper = [...under].filter(
+      (each) => !opportunityGuide(GUIDED, key, BAND)!.nested.some(({ next }) => next === each),
+    );
+    expect(deeper.length).toBeGreaterThan(0);
+    const labels = render({ lesson: GUIDED }, (host) =>
+      [...host.querySelectorAll<HTMLElement>('[role="button"]')].map(
+        (each) => each.getAttribute('aria-label') ?? '',
+      ),
+    );
+    const at = labels.findIndex((label) => label.startsWith('5...Bc5, likeliest mistake 6.Bg5'));
+    const further = labels.findIndex((label) => label.endsWith('further down'));
+    const setIn = labels.slice(at + 1, further);
+    for (const each of deeper) {
+      const { san, line } = listed.get(each)!;
+      expect(setIn).toContainEqual(expect.stringMatching(`^${numberedMove(san, line.length)}, `));
+    }
   });
 });

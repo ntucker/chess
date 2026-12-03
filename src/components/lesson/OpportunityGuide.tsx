@@ -13,10 +13,16 @@ import { useCloseKeys } from '@/components/useCloseKeys';
 import { type Color, colorName, shownMove } from '@/game/replay';
 import type { PositionKey, Uci } from '@/lesson/lesson';
 import type { GuideMove, GuideReply, OpportunityGuide as Guide } from '@/lesson/opportunityGuide';
-import type { Density } from '@/theme/Narrow';
+import { type Density, FadingScroll } from '@/theme/Narrow';
 import { fonts, lineHeightOf } from '@/theme/theme';
 
-import { MATE_MARK, Meters, type MeterValues, spokenMeters } from './OpportunityMeters';
+import {
+  CARD_ROWS_HEIGHT,
+  MATE_MARK,
+  Meters,
+  type MeterValues,
+  spokenMeters,
+} from './OpportunityMeters';
 
 interface Props {
   readonly guide: Guide;
@@ -56,6 +62,16 @@ export function OpportunityGuide({
   const folding = guideFolding(here, onJump, density);
   // Escape, and Android's Back, close it as they would a dialog.
   useCloseKeys(onBack);
+  const rows = (
+    <>
+      <Section label="Get there" />
+      <RouteRow guide={guide} here={here} onJump={onJump} />
+      <Section label={`${colorName(opponent)}'s replies`} />
+      {guide.replies.map((reply) => (
+        <FoldBranch key={reply.id} node={reply} depth={0} gutter folding={folding} />
+      ))}
+    </>
+  );
   return (
     <View style={styles.guide}>
       <View style={styles.head}>
@@ -74,12 +90,12 @@ export function OpportunityGuide({
         <Meters {...meters} meter={styles.meter} />
       </View>
       <Surface elevation="sunken" border="subtle" radius="md" style={styles.card}>
-        <Section label="Get there" />
-        <RouteRow guide={guide} here={here} onJump={onJump} />
-        <Section label={`${colorName(opponent)}'s replies`} />
-        {guide.replies.map((reply) => (
-          <FoldBranch key={reply.id} node={reply} depth={0} gutter folding={folding} />
-        ))}
+        {/* Capped in a wide panel, as the list is, leaving the scoresheet in view; a phone's page scrolls it. */}
+        {density === 'comfortable' ? (
+          <FadingScroll style={styles.capped}>{rows}</FadingScroll>
+        ) : (
+          rows
+        )}
       </Surface>
     </View>
   );
@@ -395,6 +411,7 @@ const styles = StyleSheet.create({
   title: { flex: 1, minWidth: 0 },
   meter: { width: 44, gap: 3 },
   card: { overflow: 'hidden', paddingVertical: 6, paddingRight: 6 },
+  capped: { maxHeight: CARD_ROWS_HEIGHT },
   section: { paddingHorizontal: 14, paddingTop: 12, paddingBottom: 4 },
   routeRow: { flexDirection: 'row' },
   gutter: { width: FOLD_TOGGLE },

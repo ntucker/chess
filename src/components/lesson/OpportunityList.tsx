@@ -41,9 +41,11 @@ import type { Mark, MarkedPositions } from '@/progress/progress';
 import { type Density, FadingScroll } from '@/theme/Narrow';
 import { fonts } from '@/theme/theme';
 import { touchTarget } from '@/theme/touch';
+import { plural } from '@/words';
 
 import { GuideCaption, spokenCause } from './OpportunityGuide';
 import {
+  CARD_ROWS_HEIGHT,
   COLUMNS,
   MATE_MARK,
   Meters,
@@ -450,6 +452,9 @@ function ColumnHeads({ styles }: { readonly styles: Styles }) {
 /** No rows, the same each render. */
 const NONE: readonly ListRow[] = [];
 
+/** What pressing a row that opens a guide does, for screen readers. */
+const OPENS_GUIDE = 'Opens its lines';
+
 /** No lesson shown yet: no cues to leave out. */
 const NO_CUES: ReadonlySet<PositionKey> = new Set();
 
@@ -519,14 +524,15 @@ function measuredRow(
     name: cues.find(({ move }) => move.mistake?.name)?.move.mistake?.name,
     ...setupMeters(setup),
     mark,
-    hint: guide ? 'Opens its lines' : 'Plays the line up to your set-up move',
+    hint: guide ? OPENS_GUIDE : 'Plays the line up to your set-up move',
   };
 }
 
 /**
  * `rows`, the set-ups ranked best first, with each one further down a
- * higher row's guide (`OpportunityGuide.nested`) moved under it, indented; the rest of
- * that tree's set-ups only counted (`ListRow.further`).
+ * higher row's guide (`OpportunityGuide.nested`), or down the guide of one
+ * moved under it, moved under it, indented; the rest of those trees'
+ * set-ups only counted (`ListRow.further`).
  */
 function nestRows(rows: readonly ListRow[]): ListRow[] {
   const byKey = new Map(rows.map((row) => [row.next, row]));
@@ -535,16 +541,23 @@ function nestRows(rows: readonly ListRow[]): ListRow[] {
   for (const row of rows) {
     if (placed.has(row.next)) continue;
     placed.add(row.next);
-    const below = row.guide?.nested ?? [];
-    const nested = below.flatMap(({ next }) => {
-      const child = byKey.get(next);
-      if (!child || placed.has(next)) return [];
-      placed.add(next);
-      return [child];
-    });
-    // The rest that no row of the list shows.
-    const further = below.filter(({ next }) => !byKey.has(next)).length;
-    top.push({ ...row, nested, further });
+    const nested: ListRow[] = [];
+    // The set-ups further down that no row of the list shows.
+    const unlisted = new Set<PositionKey>();
+    // Down every listed set-up's own guide too, so one further down that sits under it.
+    const descend = (guide: Guide | undefined) => {
+      for (const { next } of guide?.nested ?? []) {
+        const child = byKey.get(next);
+        if (!child) unlisted.add(next);
+        else if (!placed.has(next)) {
+          placed.add(next);
+          nested.push(child);
+          descend(child.guide);
+        }
+      }
+    };
+    descend(row.guide);
+    top.push({ ...row, nested, further: unlisted.size });
   }
   return top;
 }
@@ -760,13 +773,13 @@ function FurtherRow({
   readonly actions: RowActions;
 }) {
   const { color } = useTheme().theme.semantic;
-  const words = `${row.further} set-up${row.further === 1 ? '' : 's'} further down`;
+  const words = `${plural(row.further!, 'set-up')} further down`;
   return (
     <View style={STATIC.line}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={words}
-        accessibilityHint="Opens its lines"
+        accessibilityHint={OPENS_GUIDE}
         onPress={() => onGuide(row.next)}
         style={({ pressed, hovered }) => [
           styles.frame,
@@ -821,7 +834,7 @@ const STATIC = StyleSheet.create({
   empty: { paddingVertical: 8 },
   card: { overflow: 'hidden' },
   // About six rows.
-  scroll: { maxHeight: 320 },
+  scroll: { maxHeight: CARD_ROWS_HEIGHT },
   // The foot's padding is the fade's (`FadingScroll`).
   cardRows: { paddingTop: 4 },
   mark: { width: MARK_SIZE, height: MARK_SIZE },

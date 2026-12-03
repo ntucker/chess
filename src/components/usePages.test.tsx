@@ -125,3 +125,13 @@ it('opens on the page an entry of its own shows on, as after a reload there', ()
   expect(page()).toBe('scoresheet');
   expect(back()).toEqual([]);
 });
+
+it('shows the page of an entry of its own that comes back, as Forward to an opened guide', () => {
+  const { page, show, render } = pages();
+  show('scoresheet');
+  render(true, undefined, 'scoresheet');
+  render(true);
+  show('lesson');
+  render(true, undefined, 'scoresheet');
+  expect(page()).toBe('scoresheet');
+});
