@@ -59,50 +59,51 @@ a touch screen) is open.
 
 ### Piece 3: Stored set-ups in the app
 
-Rows are the lesson's positions with `setup` (no shipped lesson has one yet; today
-`lessonOpportunities` in `src/lesson/opportunities.ts` ranks marked mistakes by `Mistake.gain`). Set
-up is reach to the position before the entering move; Trapped and Gain are `setupTrapped` and
-`setupPayoff` over `bestPlay`, per band. `Mistake.gain` and `guideOrder` leave the list. The
-`opportunity` param becomes the set-up's position key, and opening a row no longer moves the game
-(today it plays the line to the cue). A key that is no set-up in the lesson shows the list. Ships
-with a Stafford re-import from the committed answers files.
+Done: #322. Rows are the lesson's positions with `setup`. Set up is reach to the position before the
+entering move; Trapped and Gain are `setupTrapped` and `setupPayoff` over `bestPlay`, per band.
+`Mistake.gain` and `guideOrder` leave the list. The `opportunity` param becomes the set-up's
+position key, and opening a row no longer moves the game (before it, it played the line to the cue). A key
+that is no set-up in the lesson shows the list. Ships with a Stafford re-import from the committed
+answers files.
 
 ### Piece 4: Keep the lines
 
-`measureSetup` (`src/opportunity/setups.ts`) also returns its walk as nodes by position, not just the
-`Outcome` sums. Today only replies at the set-up are judged (`likelyMistakes`), outcomes are memoised
-by position (a graph, not lines), and the unplayed remainder is added to the best move's weight, so
-walk weights are not shares. Each node holds: at our turns, the move the walk chose; at theirs, each
-walked reply with its true share and, where it loses `MISTAKE_LOSS` (screened then confirmed as at the
-set-up), its cost; at a leaf, its end (mate, concrete, or open). An estimate returns no walk. Pure,
-with tests. Judging deeper replies adds full searches: report the count on Stafford. Can start now.
+Done: #324. `measureSetup` (`src/opportunity/setups.ts`) also returns its walk as nodes by position,
+not just the `Outcome` sums. Before it, only replies at the set-up are judged (`likelyMistakes`),
+outcomes are memoised by position (a graph, not lines), and the unplayed remainder is added to the
+best move's weight, so walk weights are not shares. Each node holds: at our turns, the move the walk
+chose; at theirs, each walked reply with its true share and, where it loses `MISTAKE_LOSS` (screened
+then confirmed as at the set-up), its cost; at a leaf, its end (mate, concrete, or open). An
+estimate returns no walk. Pure, with tests. Judging deeper replies adds full searches: report the
+count on Stafford.
 
 ### Piece 5: Importer writes the tree
 
 Done: #344. For each stored set-up the importer writes Piece 4's walk as `SetupMeasure.lines`
 (`SetupNode`, `SetupMove` in `src/lesson/lesson.ts`), nested under the set-up instead of in
-`positions`, so no guide reader sees it: no `LessonMove` marker, and a deeper mistake's cost sits on
-its tree move, not on a `LessonMove.mistake`. The tree holds every opponent reply of 5% or more in
-some band and the best defence (Shape); our move is the 1400 band's walk choice, else the nearest
-band's (`scripts/import-study/setupLines.ts`). A band no game reaches stores 0 games without being
-asked. A nested set-up is derived (a node of ours whose position has a flagged reply), not read from
-a stored `setup`, since the importer keeps set-ups only at 10 points or more from before the entering
-move. Stafford: 101,639 → 352,554 bytes; set-up answers asked 2,351 → 4,012. Other lessons wait on a
-size cap Nathaniel sets.
+`positions[].moves`, so no guide reader sees it: no `LessonMove` marker, and a deeper mistake's cost
+sits on its tree move, not on a `LessonMove.mistake`. At their turns the tree holds each reply some
+band's walk played (5% or more there, and its best); our move is the 1400 band's walk choice, else
+the nearest band's, and below it only the bands that chose it go on
+(`scripts/import-study/setupLines.ts`; 248 choices dropped on Stafford). The set-up's best defence
+is added at the root. Where no game of a band reaches a position, that band counts 0 and isn't
+asked. A nested set-up is derived (an answer of ours after which a reply carries a cost), not read
+from a stored `setup`, since the importer keeps only some set-ups (`keptSetup`). Stafford: 101,639 →
+352,554 bytes; set-up answers asked 2,351 → 4,012. Other lessons wait on a size cap Nathaniel sets.
 
 ### Piece 6: Shared fold-able tree
 
-Needs 3 and 5; can start on fixtures after 4. `src/lesson/opportunityGuide.ts`,
+Done: #330. `src/lesson/opportunityGuide.ts`,
 `opportunityGuide(lesson, setupKey, band)`: nodes, shares, best defence, end kind, nested set-ups,
 and the list row's cause → effect text. One tree component, extracted from the opening list's branch
 rows: open in an opportunity, folded in the book with the current line open. Rows as in Shape; the
-opponent's share on every opponent move. Until Piece 8, the name is the entering move and there is no
-note. Click jumps the game. The detail reads `withSavedFinds(picked, saved)` before `withOpenings`,
-which drops counts. Indented list rows are nested set-ups with a stored `setup`; the rest count in
-"n further down". While `opportunity` is set, `usePages` leaves Android Back to the router (today it
-takes Back whenever the page is not home). Proving test, on shipped Stafford at 1400: 5.d3 Bc5 flags
-6.Bg5 and 6.Nc3, has a best defence, and has 6.Bg5 Nxe4 as a nested set-up; built again from the
-lesson with `games` removed from every learner move, the guide is deep-equal.
+opponent's share on every opponent move. Until Piece 8, the name is the entering move and there is
+no note. Click jumps the game. The detail reads `withSavedFinds(picked, saved)` before
+`withOpenings`, which drops counts. Indented list rows are nested set-ups with a stored `setup`; the
+rest count in "n further down". While `opportunity` is set, `usePages` leaves Android Back to the
+router (before it, it took Back whenever the page was not home). Proving test, on shipped Stafford at
+1400: 5.d3 Bc5 flags 6.Bg5 and 6.Nc3, has a best defence, and has 6.Bg5 Nxe4 as a nested set-up;
+built again from the lesson with `games` removed from every learner move, the guide is deep-equal.
 
 ### Piece 7: Tree row preview
 
