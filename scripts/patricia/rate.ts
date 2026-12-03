@@ -14,7 +14,7 @@
 //   (scripts/build-patricia.mjs, scripts/patricia/browser.patch), with
 //   `make` in its engine/ folder; the patch's clock fix matters, since
 //   appSearch.ts searches with no clock.
-// - Stockfish: an official release (its default network).
+// - Stockfish, built from source with its default network.
 // - fastchess (https://github.com/Disservin/fastchess), and the opening
 //   book 8moves_v3.pgn from https://github.com/official-stockfish/books.
 //
@@ -86,7 +86,8 @@ function match(nodes: number, elo: number, games: number): Tally {
       ...['-resign', 'movecount=3', 'score=600', 'twosided=true'],
       ...['-pgnout', `file=${pgn}`, 'append=false'],
     ],
-    { stdio: 'inherit' },
+    // fastchess writes its config.json where it runs.
+    { stdio: 'inherit', cwd: out },
   );
   return tally(readFileSync(pgn, 'utf8'));
 }

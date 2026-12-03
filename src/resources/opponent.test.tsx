@@ -84,8 +84,8 @@ describe('fetchOpponentMove', () => {
 
     const expert = fetchOpponentMove(controller, 'patricia-expert', ['e2e4']);
     await waitForSearch(sent, 'e2e4');
-    expect(sent.at(-1)).toBe('go nodes 8000');
-    engine.receive('info depth 6 multipv 1 score cp 20 nodes 7000 pv e7e5');
+    expect(sent.at(-1)).toBe('go nodes 2000');
+    engine.receive('info depth 6 multipv 1 score cp 20 nodes 1500 pv e7e5');
     engine.receive('bestmove e7e5');
     expect(await expert).toBe('e7e5');
 
