@@ -8,6 +8,7 @@ import {
 import { INITIAL_FEN } from 'chessops/fen';
 import { use, useDeferredValue, useEffect, useMemo, useState } from 'react';
 
+import { useNeedsStockfish } from '@/engine/demand';
 import type { Color } from '@/game/replay';
 import type { Lesson, Uci } from '@/lesson/lesson';
 import { guideOrder } from '@/lesson/mistakes';
@@ -20,7 +21,6 @@ import {
 } from '@/resources/analysis';
 import { getExplorerCounts } from '@/resources/explorer';
 import { getMaiaShares } from '@/resources/maia';
-import { useNeedsStockfish } from '@/stockfish/demand';
 
 import { LIVE_SETUP_LIMITS, LIVE_SETUP_SKETCHES, MIN_GAMES } from './limits';
 import { estimateSetups, type Setup } from './setups';

@@ -71,7 +71,7 @@ export const LIMITS: Limits = {
   // Stafford walk missed 8.Ke1 Qh4+ and 7.g3 Nxg3, both on its guide.
   reachFloor: 0.005,
   maxPlies: 24,
-  // About 3.8 pawns on lichess's curve (`evaluationFromScore` in src/stockfish/uci.ts).
+  // About 3.8 pawns on lichess's curve (`evaluationFromScore` in src/engine/uci.ts).
   winScore: 0.8,
   materialUp: 3,
   payoffMoves: 6,

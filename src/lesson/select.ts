@@ -25,19 +25,14 @@ import {
 import { bandShare } from './share';
 
 /**
- * Where a position stands in the guide. `inside`: the guide has moves here.
- * `end`: the guide has notes here but no moves, so a line of it ends here.
- * `beyond`: the guide doesn't know the position. Past `inside`, the
- * opponent engine plays and Stockfish's top moves are listed.
+ * The guide's entry at `key` when it has moves there (the position is inside
+ * the guide), else undefined. Shipped files keep no entry for a line's last
+ * position, so where a line ends comes from the move that led there
+ * (`linePlace`), not from this.
  */
-export type GuidePosition =
-  | { readonly place: 'inside' | 'end'; readonly entry: LessonPosition }
-  | { readonly place: 'beyond' };
-
-export function guidePosition(lesson: Lesson, key: PositionKey): GuidePosition {
+export function entryWithMoves(lesson: Lesson, key: PositionKey): LessonPosition | undefined {
   const entry = lesson.positions[key] as LessonPosition | undefined;
-  if (!entry) return { place: 'beyond' };
-  return { place: entry.moves.length ? 'inside' : 'end', entry };
+  return entry?.moves.length ? entry : undefined;
 }
 
 /** One of the guide's moves at a position, with what its list row shows. */
@@ -50,7 +45,12 @@ export interface Candidate {
   readonly to: SquareName;
   /** The position the move leads to. */
   readonly next: PositionKey;
-  /** The variation of `next`, or undefined when the move leads beyond the guide. */
+  /**
+   * The variation the move leads into (`lineVariationId`): `next`'s. Where
+   * `next` has no entry, a guide move (which ends its line there) keeps the
+   * variation it is played in, and a move of Stockfish's (which leaves the
+   * guide) has none.
+   */
   readonly variation?: VariationId;
   /**
    * The move's share of the candidates' games in the band, from 0 to 1;
@@ -102,16 +102,16 @@ export function candidates(
   key: PositionKey,
   band: number | undefined,
 ): Candidate[] {
-  const guide = guidePosition(lesson, key);
-  const pos = guide.place === 'inside' ? parsePositionKey(key) : undefined;
-  if (guide.place !== 'inside' || !pos) return [];
+  const entry = entryWithMoves(lesson, key);
+  const pos = entry && parsePositionKey(key);
+  if (!entry || !pos) return [];
 
-  const share = bandShare(guide.entry, band);
-  const rows = guide.entry.moves.map((move): Candidate => {
-    const row = candidateRow(lesson, pos, move);
+  const share = bandShare(entry, band);
+  const rows = entry.moves.map((move): Candidate => {
+    const row = candidateRow(pos, move);
     // checkLesson proves every guide move legal, so this is a broken file.
     if (!row) throw new Error(`Guide move ${move.uci} is illegal in ${key}`);
-    return { ...row, share: share(move) };
+    return { ...row, variation: lineVariationId(lesson, [key, row.next]), share: share(move) };
   });
   // Shares at one position share a denominator, so this is by count. Array.sort is stable, so
   // equal counts keep the file's order.
@@ -136,23 +136,23 @@ export function engineCandidates(
   const pos = parsePositionKey(key);
   if (!pos) return [];
   return top.flatMap(({ uci, evaluation }) => {
-    const row = uci && candidateRow(lesson, pos, { uci });
-    return row ? [{ ...row, engine: moveChange(top[0].evaluation, evaluation, lesson.side) }] : [];
+    const row = uci && candidateRow(pos, { uci });
+    if (!row) return [];
+    const variation = lineVariationId(lesson, [row.next]);
+    return [{ ...row, variation, engine: moveChange(top[0].evaluation, evaluation, lesson.side) }];
   });
 }
 
 /** `move` played at `pos`: the row's move, squares and where it leads, or undefined if illegal. */
 function candidateRow(
-  lesson: Lesson,
   pos: Chess,
   move: LessonMove,
-): Omit<Candidate, 'share'> | undefined {
+): Pick<Candidate, 'move' | 'san' | 'from' | 'to' | 'next'> | undefined {
   const after = pos.clone();
   const played = playMove(after, move.uci);
   if (!played) return undefined;
   const { san, from, to } = played;
-  const next = positionKey(after);
-  return { move, san, from, to, next, variation: lesson.positions[next]?.variation };
+  return { move, san, from, to, next: positionKey(after) };
 }
 
 /**
@@ -265,12 +265,23 @@ export function pathNames(path: readonly Variation[]): string[] {
 }
 
 /**
- * The variation a line is in at its last position, as `variationPath`: that
- * position's, or beyond the guide, that of the last guide position it passed.
+ * The variation a line is in at its last position: that position's, or past
+ * the guide's entries, that of the last guide position it passed. A line's
+ * last guide move often lands on no entry (shipped files keep none for a
+ * line's end), so it stays in the variation it was played in.
  */
-export function lineVariation(lesson: Lesson, keys: readonly PositionKey[]): VariationOf[] {
+export function lineVariationId(
+  lesson: Lesson,
+  keys: readonly PositionKey[],
+): VariationId | undefined {
   const last = keys.findLast((key) => lesson.positions[key]);
-  return last ? variationPath(lesson, lesson.positions[last].variation) : [];
+  return last && lesson.positions[last].variation;
+}
+
+/** `lineVariationId` as a `variationPath`, the opening itself first. */
+export function lineVariation(lesson: Lesson, keys: readonly PositionKey[]): VariationOf[] {
+  const id = lineVariationId(lesson, keys);
+  return id ? variationPath(lesson, id) : [];
 }
 
 /** The key of each position in `line`: index `n` is the position after `n` moves. */

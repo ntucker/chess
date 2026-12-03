@@ -15,7 +15,7 @@ import {
   RARE_SHARE,
   ALWAYS_LISTED,
   guideMove,
-  guidePosition,
+  entryWithMoves,
   lineKeys,
   lineVariation,
   nameWithin,
@@ -28,22 +28,24 @@ import {
 const ucis = (lesson: Lesson, key: string, band: number | undefined) =>
   candidates(lesson, key, band).map(({ move }) => move.uci);
 
-describe('guidePosition', () => {
-  it('is inside the guide where the guide has moves', () => {
-    expect(guidePosition(SAMPLE, keyAfter(...MAIN))).toMatchObject({ place: 'inside' });
+describe('entryWithMoves', () => {
+  it("is the guide's entry where the guide has moves", () => {
+    expect(entryWithMoves(SAMPLE, keyAfter(...MAIN))).toBe(SAMPLE.positions[keyAfter(...MAIN)]);
   });
 
-  it("is a guide line's end where the guide has notes but no moves", () => {
-    const end = guidePosition(
-      SAMPLE,
-      keyAfter(...MAIN, 'e5', 'c5', 'dxc5', 'Nc6', 'Nf3', 'Bg4', 'Bb5', 'Qa5+'),
-    );
-    expect(end.place).toBe('end');
-    expect(end.place !== 'beyond' && end.entry.notes).toHaveLength(1);
+  it("is undefined at a guide line's end, which the file keeps no entry for", () => {
+    const end = keyAfter(...MAIN, 'e5', 'c5', 'dxc5', 'Nc6', 'Nf3', 'Bg4', 'Bb5', 'Qa5+');
+    expect(end in SAMPLE.positions).toBe(false);
+    expect(entryWithMoves(SAMPLE, end)).toBeUndefined();
   });
 
-  it('is beyond the guide where the lesson has no entry', () => {
-    expect(guidePosition(SAMPLE, keyAfter('e4', 'e5'))).toEqual({ place: 'beyond' });
+  it('is undefined where the entry has no moves', () => {
+    const key = keyAfter('e4', 'e5');
+    const noted: Lesson = {
+      ...SAMPLE,
+      positions: { ...SAMPLE.positions, [key]: { variation: 'caro-kann', moves: [] } },
+    };
+    expect(entryWithMoves(noted, key)).toBeUndefined();
   });
 });
 
@@ -117,9 +119,12 @@ describe('candidates', () => {
     expect(candidates(SAMPLE, keyAfter('e4', 'e5'), 2)).toEqual([]);
   });
 
-  it('leaves the variation out for a move that leads beyond the guide', () => {
-    const beyond = withMoves(SAMPLE, key, (moves) => [...moves, { uci: 'f1c4' }]);
-    expect(candidates(beyond, key, 2).at(-1)).toMatchObject({ san: 'Bc4', variation: undefined });
+  it('keeps the variation it is played in for a move that ends its line', () => {
+    const ending = withMoves(SAMPLE, key, (moves) => [...moves, { uci: 'f1c4' }]);
+    expect(candidates(ending, key, 2).at(-1)).toMatchObject({
+      san: 'Bc4',
+      variation: SAMPLE.positions[key].variation,
+    });
   });
   describe('rare moves', () => {
     const rareOnes = (lesson: Lesson, at: PositionKey, band: number | undefined) =>
@@ -216,6 +221,23 @@ describe('engineCandidates', () => {
         ['h5f3', -2],
       ]),
     ).toEqual(['Qe2 0.0', 'Qf3 +0.5']);
+  });
+
+  it('names the variation of a move that leads back into the guide', () => {
+    const [row] = engineCandidates(SAMPLE, keyAfter('e4'), [
+      { uci: 'c7c6', evaluation: { score: 0.5, pawns: 0 } },
+    ]);
+    expect(row).toMatchObject({
+      san: 'c6',
+      variation: SAMPLE.positions[keyAfter('e4', 'c6')].variation,
+    });
+  });
+
+  it('leaves the variation out for a move that leads beyond the guide', () => {
+    const [row] = engineCandidates(SAMPLE, keyAfter(...MAIN), [
+      { uci: 'f1c4', evaluation: { score: 0.5, pawns: 0 } },
+    ]);
+    expect(row).toMatchObject({ san: 'Bc4', variation: undefined });
   });
 });
 

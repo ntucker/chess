@@ -141,9 +141,11 @@ export interface LessonPosition<I = Idea> {
   readonly variation: VariationId;
   /**
    * The guide's moves here for the side to move (the candidate moves), book
-   * moves first, then in study order. Empty when the guide stops here. A move
-   * whose resulting position has no entry in `Lesson.positions` leads beyond
-   * the guide.
+   * moves first, then in study order. A move whose resulting position has no
+   * entry in `Lesson.positions` ends its line there. The importer writes no
+   * entry for a line's last position (a study's comment there is a note on
+   * the move into it) unless notes about the position itself land there, and
+   * then this is empty.
    */
   readonly moves: readonly LessonMove<I>[];
   /** What is worth knowing about this position however it was reached. */
@@ -266,8 +268,8 @@ export interface Mistake {
    * The moves of the line after this one, each a guide move at its position,
    * stored only where the guide's choice rule (`guideOrder` in ./mistakes.ts)
    * from this move would play another line, or go on past its end; absent,
-   * the line is that rule's. Example: a marked 15...Qe7 with the line
-   * 16.Ng5 Qf6 17.Qh7#, where the guide's most played reply to 16.Ng5 is 16...Qxg5.
+   * the line is that rule's. Example: in White's lesson, a marked 15...Qe7 with
+   * the line 16.Ng5 Qf6 17.Qh7#, where Black's most played reply to 16.Ng5 is 16...Qxg5.
    */
   readonly line?: readonly Uci[];
 }

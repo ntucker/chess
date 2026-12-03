@@ -6157,7 +6157,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"expo-sharing@npm:~58.0.24":
+"expo-sharing@npm:58.0.24":
   version: 58.0.24
   resolution: "expo-sharing@npm:58.0.24"
   dependencies:
@@ -6169,6 +6169,21 @@ __metadata:
     react: "*"
     react-native: "*"
   checksum: 10c0/560ad2432d759ffd0d6f928add5f92e7e574ce6f342dbd507bee72be2cac02b8746fc08cab6d52137ec286d4229145e93800249b6452e7a74cf90b1dfcb946f4
+  languageName: node
+  linkType: hard
+
+"expo-sharing@patch:expo-sharing@npm%3A58.0.24#~/.yarn/patches/expo-sharing-npm-58.0.24-1d4342c1f6.patch":
+  version: 58.0.24
+  resolution: "expo-sharing@patch:expo-sharing@npm%3A58.0.24#~/.yarn/patches/expo-sharing-npm-58.0.24-1d4342c1f6.patch::version=58.0.24&hash=37feae"
+  dependencies:
+    "@expo/config-plugins": "npm:^58.0.14"
+    "@expo/config-types": "npm:^58.0.3"
+    "@expo/plist": "npm:^0.10.2"
+  peerDependencies:
+    expo: "*"
+    react: "*"
+    react-native: "*"
+  checksum: 10c0/af88234b05f1508399e613e37a414972738a751e3cf645211369b728d2c58b612df02593e98d3b2050bff097c439f2c2dd6bfc530ebc6471c68696b1fe669b78
   languageName: node
   linkType: hard
 

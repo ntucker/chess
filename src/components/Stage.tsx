@@ -29,6 +29,7 @@ import {
 } from '@/theme/sideBySide';
 import { Transport } from '@/components/Transport';
 import { useStepKeys } from '@/components/useStepKeys';
+import { replaceGoneWebView } from '@/components/webViewGone';
 import type { EvaluationEngine } from '@/evaluation/evaluation';
 import { colorName, opposite } from '@/game/replay';
 import type { Game } from '@/game/useGame';
@@ -196,6 +197,7 @@ export function BoardColumn({
   // Android's web view while it boots), the frame shows the game still.
   const [drawn, setDrawn] = useState(false);
   const still = drawn ? undefined : { moves: moves.slice(0, ply), orientation: side };
+  const [boardKey, setBoardKey] = useState(0);
   return (
     <>
       <PlayerBar
@@ -216,6 +218,7 @@ export function BoardColumn({
         />
         <BoardFrame still={still}>
           <Board
+            key={boardKey}
             {...board}
             onDrawn={() => setDrawn(true)}
             onMove={(from, to) => {
@@ -226,7 +229,15 @@ export function BoardColumn({
             onEndingPointer={(pointer) => {
               if (endingFen) setAside((current) => asideAfter(current, pointer, endingFen));
             }}
-            dom={{ style: styles.fill, scrollEnabled: false }}
+            dom={{
+              style: styles.fill,
+              scrollEnabled: false,
+              onRenderProcessGone: () =>
+                replaceGoneWebView(() => {
+                  setBoardKey((key) => key + 1);
+                  setDrawn(false);
+                }),
+            }}
           />
           {ending ? (
             <EndingCard

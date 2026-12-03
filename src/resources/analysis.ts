@@ -9,6 +9,7 @@ import {
 } from '@data-client/react';
 import { Endpoint, Entity } from '@data-client/rest';
 
+import type { WatchOptions } from '@/engine/uciEngine';
 import {
   type Analysis,
   type AnalysisLine,
@@ -22,7 +23,7 @@ import {
 import { lastPosition } from '@/game/replay';
 import { maiaEvaluation } from '@/maia/engine';
 import { JUDGE_RATING } from '@/maia/maia';
-import { liteStockfish, type WatchOptions } from '@/stockfish/engine';
+import { liteStockfish } from '@/stockfish/engine';
 
 /**
  * How `engine` judges the position after `moves` (UCI, space-separated): one
@@ -110,6 +111,8 @@ function watchAnalysis(
 export const getAnalysis = new Endpoint(searchedTo(), {
   schema: PositionAnalysis,
   name: 'getAnalysis',
+  // Kept while the app runs, so no position is searched twice: about 200
+  // bytes a position, beside each engine's own hash table (Stockfish's 16 MB).
   dataExpiryLength: Infinity,
 });
 

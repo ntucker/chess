@@ -6,6 +6,7 @@ import {
   withAndroidManifest,
   withAndroidStyles,
   withMainActivity,
+  withMainApplication,
 } from 'expo/config-plugins';
 
 /** The plum stage behind the Android launcher icon and the splash screen. */
@@ -175,42 +176,59 @@ const CONFIGURATION_CHANGED = `
   }
 `;
 
+/**
+ * Adds `code` and its imports to the end of `className` in a generated Kotlin
+ * `file`. Prebuild without --clean edits the file it made last time, so one
+ * that already has the code keeps it: changed code reaches the file only with
+ * prebuild --clean.
+ */
+function addKotlinCode(
+  file: { language: string; contents: string },
+  className: string,
+  {
+    imports,
+    code,
+    marker,
+  }: {
+    imports: string[];
+    code: string;
+    /** Text only `code` has, by which a file that already has it is left alone. */
+    marker: string;
+  },
+) {
+  if (file.language !== 'kt') throw new Error(`${className} must be Kotlin`);
+  if (!code.includes(marker)) throw new Error(`${className}'s code must hold its marker`);
+  if (file.contents.includes(marker)) return;
+  file.contents = appendContentsInsideDeclarationBlock(
+    addImports(file.contents, imports, false),
+    `class ${className}`,
+    code,
+  );
+}
+
 const withMainActivityCode: ConfigPlugin = (config) =>
   withMainActivity(config, (activity) => {
-    if (activity.modResults.language !== 'kt') {
-      throw new Error('withMainActivityCode: MainActivity must be Kotlin');
-    }
-    let source = activity.modResults.contents;
-    // Prebuild without --clean edits the MainActivity it made last time. One
-    // made before SYSTEM_BAR_ICONS gets RELAYOUT twice and fails to build,
-    // loudly rather than missing the bar code: prebuild with --clean.
-    if (!source.includes('showThemeInSystemBars')) {
-      source = addImports(
-        source,
-        [
-          'android.content.res.Configuration',
-          'android.os.Build',
-          'android.view.View',
-          'android.view.ViewGroup',
-          'android.view.Window',
-          'android.view.WindowInsetsController',
-          'androidx.lifecycle.Lifecycle',
-          'com.facebook.react.ReactInstanceEventListener',
-          'com.facebook.react.ReactRootView',
-          'com.facebook.react.bridge.LifecycleEventListener',
-          'com.facebook.react.bridge.ReactContext',
-          'com.facebook.react.interfaces.ExtraWindowEventListener',
-          'com.facebook.react.uimanager.DisplayMetricsHolder',
-        ],
-        false,
-      );
-      source = appendContentsInsideDeclarationBlock(
-        source,
-        'class MainActivity',
-        RELAYOUT + SYSTEM_BAR_ICONS + CONFIGURATION_CHANGED,
-      );
-    }
-    activity.modResults.contents = source;
+    addKotlinCode(activity.modResults, 'MainActivity', {
+      imports: [
+        'android.content.res.Configuration',
+        'android.os.Build',
+        'android.view.View',
+        'android.view.ViewGroup',
+        'android.view.Window',
+        'android.view.WindowInsetsController',
+        'androidx.lifecycle.Lifecycle',
+        'com.facebook.react.ReactInstanceEventListener',
+        'com.facebook.react.ReactRootView',
+        'com.facebook.react.bridge.LifecycleEventListener',
+        'com.facebook.react.bridge.ReactContext',
+        'com.facebook.react.interfaces.ExtraWindowEventListener',
+        'com.facebook.react.uimanager.DisplayMetricsHolder',
+      ],
+      code: RELAYOUT + SYSTEM_BAR_ICONS + CONFIGURATION_CHANGED,
+      // A MainActivity made before SYSTEM_BAR_ICONS gets RELAYOUT twice and
+      // fails to build, loudly rather than missing the bar code.
+      marker: 'showThemeInSystemBars',
+    });
     return activity;
   });
 
@@ -231,8 +249,45 @@ const withNoNavigationBarScrim: ConfigPlugin = (config) =>
     return styles;
   });
 
+/**
+ * Time limits for every request the app makes on Android. React Native's
+ * networking (OkHttp, through OkHttpClientProvider) sets none, so a request
+ * whose connection never opens, or that stops hearing from the server, waits
+ * forever. These fail only a silent request: the read and write limits count
+ * from the last byte that moved, so a slow download that keeps coming finishes.
+ * Both `fetch`es (Expo's, which the app uses, and React Native's) build their
+ * clients here; app.config.test.ts fails when an upgrade changes that.
+ */
+const REQUEST_LIMITS = `
+  init {
+    OkHttpClientProvider.setOkHttpClientFactory {
+      // React Native's own client (its cookies and 10 MB cache), with OkHttp's
+      // connect limit. A server may think for as long as a game fetch's whole
+      // limit (ANSWER_LIMIT, src/sites/answer.ts) before it answers.
+      OkHttpClientProvider.createClientBuilder(this)
+        .connectTimeout(10, TimeUnit.SECONDS)
+        .readTimeout(30, TimeUnit.SECONDS)
+        .writeTimeout(30, TimeUnit.SECONDS)
+        .build()
+    }
+  }
+`;
+
+const withRequestLimits: ConfigPlugin = (config) =>
+  withMainApplication(config, (application) => {
+    addKotlinCode(application.modResults, 'MainApplication', {
+      imports: [
+        'com.facebook.react.modules.network.OkHttpClientProvider',
+        'java.util.concurrent.TimeUnit',
+      ],
+      code: REQUEST_LIMITS,
+      marker: 'setOkHttpClientFactory',
+    });
+    return application;
+  });
+
 const withAndroidNative: ConfigPlugin = (config) =>
-  withMainActivityCode(withNoNavigationBarScrim(withLiveFontScale(config)));
+  withRequestLimits(withMainActivityCode(withNoNavigationBarScrim(withLiveFontScale(config))));
 
 /**
  * app.json, plus what uses a color (JSON can't call `oklch()`), and the GitHub
