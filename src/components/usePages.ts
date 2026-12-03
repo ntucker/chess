@@ -19,7 +19,7 @@ import { useCloseKeys } from '@/components/useCloseKeys';
  * opportunity's guide): the screen opens on it, as after a reload there,
  * and while it is set Back and Escape are left to that entry's owner, so
  * Back leaves the entry before it changes page, back to the page the entry
- * was opened from.
+ * was opened from (after a reload there, none: its page stays).
  */
 export function usePages<P extends string>(
   home: P,
