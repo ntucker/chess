@@ -357,9 +357,16 @@ describe('lessonDrawings', () => {
       { kind: 'ring', square: 'e5', tone: 'danger' },
     ]);
     // A reply that is no mistake is an alternative, with no ring; each move keeps its number.
-    const quiet = { kind: 'guideRow', at: view.key, reply: 'f3e5', mistake: false } as const;
+    const quiet = {
+      kind: 'guideRow',
+      at: view.key,
+      reply: 'f3e5',
+      mistake: false,
+      answer: 'd8e7',
+    } as const;
     expect(lessonDrawings({ ...shown, preview: quiet }, view.key, 'black')).toEqual([
       { kind: 'arrow', from: 'f3', to: 'e5', tone: 'other', step: 2 },
+      { kind: 'arrow', from: 'd8', to: 'e7', tone: 'main', step: 3 },
     ]);
   });
 
