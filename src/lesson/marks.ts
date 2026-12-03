@@ -66,7 +66,10 @@ export function opportunityMarks(
   };
 }
 
-/** A move's mark, to `next`: a clean run's move's `reachedMark`, any other's seen once shown. */
+/**
+ * A move's mark, to `next`: a clean run's move is passed once every line end
+ * below it is, any move seen once shown.
+ */
 const moveMark = (
   lesson: Lesson,
   sets: MarkSets,
@@ -76,7 +79,10 @@ const moveMark = (
 ): Mark | undefined =>
   inCleanRun(move, learner) ? reachedMark(lesson, sets, next) : seenMark(sets.seen, next);
 
-/** The mark of a clean run's move to `next`: passed once clean runs pass every line end below it, else seen once shown. */
+/**
+ * The mark of a clean run's move to `next`: passed once clean runs pass every
+ * line end below it, else seen once shown.
+ */
 const reachedMark = (lesson: Lesson, { seen, passed }: MarkSets, next: PositionKey) =>
   cleanEnds(lesson, passed, next) === 'passed' ? 'passed' : seenMark(seen, next);
 

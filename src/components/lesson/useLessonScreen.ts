@@ -14,7 +14,7 @@ import type { BoardColumn } from '@/components/Stage';
 import { gameLink, type GameLinkTarget } from '@/game/origin';
 import { type Color, colorName, opposite, playMove, readPositionKey } from '@/game/replay';
 import type { GameStore } from '@/game/useGame';
-import { listsOpportunities, listsTopMoves, showsGuideTree, shownRows } from '@/lesson/guidance';
+import { listsOpportunities, listsTopMoves, shownRows } from '@/lesson/guidance';
 import { countedBranches, guideWalk } from '@/lesson/guideWalk';
 import {
   type Lesson,
@@ -524,7 +524,7 @@ export function useLessonScreen({
                 meters: setupMeters(guideSetup(picked, band, shownLine, guide)),
                 place,
                 marks: guideMarks(walk, progress, guide.replies),
-                practice: showsGuideTree(mode) ? undefined : countedBranches(walk, guide),
+                practice: listing ? undefined : countedBranches(walk, guide),
                 onJump: (path) => jumpTo(store, guide, path),
                 previewed: previewedGuideRow(guidance.preview),
                 onPreview: pointOpportunity,

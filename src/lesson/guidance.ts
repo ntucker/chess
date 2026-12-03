@@ -248,17 +248,12 @@ const NO_OPPORTUNITIES: ReadonlySet<Uci> = new Set();
 export const movesSwitchApplies = (mode: LessonMode) => mode === 'explore';
 
 /**
- * Whether the lesson's list of opportunities shows: in Explore, which
- * reveals, since each row names a mistake Practice tests the learner on.
+ * Whether the lesson's list of opportunities shows, and an opened one its
+ * whole tree: in Explore, which reveals, since each row names a mistake and
+ * the tree the answers Practice tests the learner on. In Practice an opened
+ * one lists only the replies a run passes, with their marks.
  */
 export const listsOpportunities = (mode: LessonMode) => mode === 'explore';
-
-/**
- * Whether an opened opportunity shows its whole tree, the learner's answers
- * in it: in Explore. In Practice it lists only the replies a run passes, with
- * their marks, since the answers are what Practice tests.
- */
-export const showsGuideTree = (mode: LessonMode) => mode === 'explore';
 
 /** Whether Stockfish's top moves are listed: in Explore, past the guide's moves. */
 export const listsTopMoves = (view: LessonView, mode: LessonMode) =>

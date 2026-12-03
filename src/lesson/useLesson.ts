@@ -172,10 +172,12 @@ export function useLesson(
   const kinds = moveKinds(plies, lesson.side, book, picks);
   // A Practice run counts the game's moves as the screen gets them, whoever
   // played them and however many landed at once.
-  if (modeState.mode === 'practice' && modeState.walk !== walk) {
-    dispatch({ type: 'walkChanged', walk, line: moves, kinds });
-  } else if (modeState.mode === 'practice' && modeState.line !== moves) {
-    dispatch({ type: 'moved', from: modeState.line, line: moves, kinds });
+  if (modeState.mode === 'practice') {
+    // A guide opened or closed: the run follows another walk, which judges moves its own way.
+    if (modeState.walk !== walk) dispatch({ type: 'walkChanged', walk, line: moves, kinds });
+    else if (modeState.line !== moves) {
+      dispatch({ type: 'moved', from: modeState.line, line: moves, kinds });
+    }
   }
   // A row that leaves the list (played, or stepped away from) never reports
   // a hover-out or blur, so a peek ends when the board moves on; otherwise

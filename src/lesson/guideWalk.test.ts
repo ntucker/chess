@@ -4,6 +4,7 @@ import { positionHash } from '@/progress/progress';
 
 import { linePlace, walkClean } from './cleanRun';
 import { guideWalk, countedBranches } from './guideWalk';
+import type { Lesson } from './lesson';
 import { keyAfter, readShippedLesson, uci } from './lesson.fixture';
 import { guideMarks, steering } from './marks';
 import { BC5 } from './opportunityGuide.fixture';
@@ -50,6 +51,40 @@ describe('guideWalk', () => {
     const mate = keyAfter(...BC5, 'Bg5', 'Nxe4', 'Bxd8', 'Bxf2+');
     expect(linePlace(WALK, mate)).toBe('end');
     expect(linePlace(WALK, keyAfter(...BC5))).toBe('inside');
+  });
+
+  it("keeps the stored counts, a line's last position's too, where the lesson has none", () => {
+    const at = keyAfter(...BC5);
+    const h3 = uci(...BC5, 'h3');
+    const end = [...BC5, 'h3', 'Nxe4'];
+    const lesson: Lesson = {
+      ...STAFFORD,
+      positions: {
+        ...STAFFORD.positions,
+        [at]: {
+          ...STAFFORD.positions[at],
+          // The lesson's own h3 with its counts dropped.
+          moves: [{ uci: h3, games: undefined }],
+          setup: {
+            ...STAFFORD.positions[at].setup!,
+            lines: {
+              moves: [
+                {
+                  uci: h3,
+                  games: [7],
+                  then: { moves: [{ uci: uci(...end), then: { games: [3], moves: [] } }] },
+                },
+              ],
+            },
+          },
+        },
+      },
+    };
+    const walk = guideWalk(lesson, GUIDE);
+    expect(walk.positions[at].moves[0].games).toEqual([7]);
+    expect(walk.positions[keyAfter(...end)]).toEqual(
+      expect.objectContaining({ games: [3], moves: [] }),
+    );
   });
 
   it("lists the replies a run passes: those 10% or more of every band's games", () => {
