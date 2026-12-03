@@ -114,7 +114,7 @@ async function setupLines(
   );
   if (!lines) return { differing };
   const answered = withAnswers(withBestDefence(lines, answers.analysis(entered)), entered, (cue) =>
-    punishingReply(answers, cue),
+    reply(answers, cue),
   );
   return { lines: await counted(answered, entered, hosts, asking), differing };
 }

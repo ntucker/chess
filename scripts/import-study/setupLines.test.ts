@@ -1,6 +1,7 @@
 import { describe, expect, it } from '@jest/globals';
 
 import { settledAnalysis } from '@/evaluation/evaluation';
+import type { SetupNode } from '@/lesson/lesson';
 import type { OurTurn, TheirTurn } from '@/opportunity/setups';
 import { at as reached } from '@/opportunity/opportunity.fixture';
 import { OPENING } from '@/opportunity/setups.fixture';
@@ -252,51 +253,22 @@ describe('withGames', () => {
   const everyone = (node: { key: string }) =>
     repliesFrom(node.key, Object.fromEntries(shuffle.map((uci) => [uci, 50])), 0, 100);
 
+  /** The line playing `ucis` one after another, ending with `end`. */
+  const chain = ([uci, ...rest]: readonly string[], end?: SetupNode['end']): SetupNode =>
+    rest.length
+      ? { moves: [{ uci, then: chain(rest, end) }] }
+      : { moves: [{ uci }], ...(end && { end }) };
+
   it('ends a line that comes back to a position it passed', () => {
-    const [qe2, qe7, qd1, qd8] = shuffle;
-    const repeated = {
-      moves: [
-        {
-          uci: qe2,
-          then: {
-            moves: [
-              {
-                uci: qe7,
-                then: {
-                  moves: [
-                    { uci: qd1, then: { moves: [{ uci: qd8, then: { moves: [{ uci: qe2 }] } }] } },
-                  ],
-                },
-              },
-            ],
-          },
-        },
-      ],
-    };
-    const ends = withGames(repeated, setup, 1, everyone)!.moves[0].then!.moves[0].then!.moves[0];
+    const [qe2, , , qd8] = shuffle;
+    const ends = withGames(chain([...shuffle, qe2]), setup, 1, everyone)!.moves[0].then!.moves[0]
+      .then!.moves[0];
     expect(ends.then).toEqual({ moves: [{ uci: qd8 }] });
   });
 
   it('ends a line with a win where every reply kept ends in one at once', () => {
-    const [qe2, qe7, qd1, qd8] = shuffle;
-    const wonOut = {
-      moves: [
-        {
-          uci: qe2,
-          then: {
-            moves: [
-              {
-                uci: qe7,
-                then: {
-                  moves: [{ uci: qd1, then: { moves: [{ uci: qd8 }], end: 'won' as const } }],
-                },
-              },
-            ],
-          },
-        },
-      ],
-    };
-    expect(withGames(wonOut, setup, 1, everyone)!.moves[0].then).toEqual({
+    const [, qe7] = shuffle;
+    expect(withGames(chain(shuffle, 'won'), setup, 1, everyone)!.moves[0].then).toEqual({
       moves: [{ uci: qe7 }],
       end: 'won',
     });

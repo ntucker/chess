@@ -128,20 +128,14 @@ export function withBestDefence(lines: SetupNode, analysis: Analysis | undefined
  * that punishes it (`punishingReply`), so every mistake the tree flags shows
  * how to punish it.
  */
-export function withAnswers(
-  lines: SetupNode,
-  at: Node,
-  answer: (node: Node) => Uci | undefined,
-): SetupNode {
+export function withAnswers(lines: SetupNode, at: Node, answer: (node: Node) => Uci): SetupNode {
   const visit = (node: SetupNode, here: Node, erring: boolean): SetupNode => ({
     ...node,
     moves: node.moves.map((move) => {
       const after = legalChild(here, move.uci, 0);
       if (move.then) return { ...move, then: visit(move.then, after, !erring) };
       if (!erring || move.cost === undefined || resultAt(after)) return move;
-      const uci = answer(after);
-      if (!uci) throw new Error(`No search names a reply to the mistake at ${after.key}`);
-      return { ...move, then: { moves: [{ uci }] } };
+      return { ...move, then: { moves: [{ uci: answer(after) }] } };
     }),
   });
   return visit(lines, at, true);

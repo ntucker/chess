@@ -23,6 +23,7 @@ import { makeSquare, opposite, parseSquare, parseUci } from 'chessops/util';
 import { MISTAKE_LOSS } from '@/analysis/quality';
 import { balance, points, VALUES } from '@/game/material';
 import {
+  gameResult,
   parsePosition,
   parsePositionKey,
   playMove,
@@ -452,7 +453,7 @@ function checkLines(
       if (!erring && node.end && move.then) report(`${where}.then`, 'is past the end of the line');
       const after = legalAfter(here, move.uci, where, report);
       if (after && move.then) visit(move.then, after, `${where}.then`, depth + 1);
-      else if (after && erring && move.cost !== undefined && !after.isEnd())
+      else if (after && erring && move.cost !== undefined && !gameResult(after, 1))
         report(`${where}.then`, 'needs the move that punishes the mistake');
     });
   };
