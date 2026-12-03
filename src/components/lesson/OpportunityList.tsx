@@ -432,17 +432,16 @@ const listTip = (players: string | undefined) =>
  */
 function ColumnHeads({ styles }: { readonly styles: Styles }) {
   return (
-    <View style={[STATIC.line, STATIC.grow]}>
-      {/* In a row's frame, so the icons sit where its meters do; never shrunk, as a row's meters aren't. */}
-      <View style={[styles.frame, STATIC.grow]}>
-        <View style={STATIC.grow} />
-        <View style={metersRow}>
-          {COLUMNS.map(({ meter, icon, tip }) => (
-            <Tip key={meter} tip={tip} style={styles.column} focusable>
-              <InfoMark name={icon} size={HEADING_INFO_SIZE} />
-            </Tip>
-          ))}
-        </View>
+    // Pushed right by its margin, not grown: Android's Yoga sizes a growing piece to the
+    // whole line before wrapping it, which put the icons past their columns.
+    <View style={[STATIC.line, STATIC.end]}>
+      {/* With a row's side padding, so the icons sit where its meters do; never shrunk, as a row's meters aren't. */}
+      <View style={[styles.frame, metersRow]}>
+        {COLUMNS.map(({ meter, icon, tip }) => (
+          <Tip key={meter} tip={tip} style={styles.column} focusable>
+            <InfoMark name={icon} size={HEADING_INFO_SIZE} />
+          </Tip>
+        ))}
       </View>
       <View style={styles.bookmarkRoom} />
     </View>
@@ -832,6 +831,8 @@ const STATIC = StyleSheet.create({
   headWrap: { flexWrap: 'wrap' },
   finderHead: { paddingTop: 10, paddingBottom: 2 },
   grow: { flexGrow: 1 },
+  // To the line's end, as a row's meters are.
+  end: { marginLeft: 'auto' },
   shrink: { flexShrink: 1 },
   compact: { gap: 4 },
   empty: { paddingVertical: 8 },
