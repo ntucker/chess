@@ -13,7 +13,14 @@ import { gameResult, parsePosition, playLine, playMove, positionKey } from '@/ga
 
 import type { LineEnd } from '@/opportunity/setups';
 
-import type { Lesson, PositionKey, SetupMove, SetupNode, Uci } from './lesson';
+import {
+  isBestDefence,
+  type Lesson,
+  type PositionKey,
+  type SetupMove,
+  type SetupNode,
+  type Uci,
+} from './lesson';
 import { startsWith } from './openings';
 import { lessonOpportunities, type SetupOpportunity } from './opportunities';
 import { guideMove, lineKeys } from './select';
@@ -188,7 +195,7 @@ function branchesAt(
         id: through.join(' '),
         move: { uci: move.uci, san, ply: ply + 1 },
         cost: move.cost,
-        best: root && move.then?.bestPlay !== undefined,
+        best: root && isBestDefence(move),
       };
       return { move, ...answered(reply, move.then, after, ply + 1, through) };
     }),

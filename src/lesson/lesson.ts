@@ -242,6 +242,9 @@ export interface SetupMove {
   readonly then?: SetupNode;
 }
 
+/** Whether `move`, a reply at a set-up, is its best defence: the one after which its lines hold `bestPlay`. */
+export const isBestDefence = (move: SetupMove) => move.then?.bestPlay !== undefined;
+
 /** `measure`'s ends in the rating band at index `band`. */
 export const bandEnds = ({ won, score, cost }: SetupMeasure, band: number): SetupEnds => ({
   won: won[band],
