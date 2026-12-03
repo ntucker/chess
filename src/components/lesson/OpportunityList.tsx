@@ -832,7 +832,7 @@ const STATIC = StyleSheet.create({
   finderHead: { paddingTop: 10, paddingBottom: 2 },
   grow: { flexGrow: 1 },
   // To the line's end, as a row's meters are.
-  end: { marginLeft: 'auto' },
+  end: { marginStart: 'auto' },
   shrink: { flexShrink: 1 },
   compact: { gap: 4 },
   empty: { paddingVertical: 8 },
