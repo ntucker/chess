@@ -289,15 +289,15 @@ setting.
   Where the guide's move is a better defence than the payoff assumed, Act III ends (its ends below);
   it never adds a competing move to force the payoff. These guide moves are every move the guide has
   at the erring side's position, book or not.
-- **The punishing side's Act III moves** also prefer the guide, by a different test: where the guide
-  has a move the punishing side plays there, Act III follows the first by the choice rule
-  (`guideOrder`, below) as long as that move gives back less than `MISTAKE_LOSS` beside Stockfish's
-  best in the same position, so the tree stays the one source for the line; otherwise, or where the
-  guide has none, it plays Stockfish's best, which the importer writes into the tree beside the
-  guide's (a book move where the punishing side is `Lesson.side`, an ordinary move otherwise, so the
-  tree stays the one source there too). Piece B's report counts how often Act III kept the guide's
-  move and lists each override (`Find.disagreements`), as the lesson's D1 or D3 pull request does:
-  the guide's own move costs a mistake's worth there, so a person looks at it before merge.
+- **The punishing side's Act III moves** also prefer the guide, by a different test: where the
+  choice rule (`guideOrder`, below) gives the punishing side a guide move there, Act III follows its
+  first as long as that move gives back less than `MISTAKE_LOSS` beside Stockfish's best in the same
+  position, so the tree stays the one source for the line; otherwise, or where the guide has none,
+  it plays Stockfish's best, which the importer writes into the tree beside the guide's (a book move
+  where the punishing side is `Lesson.side`, an ordinary move otherwise, so the tree stays the one
+  source there too). Piece B's report counts how often Act III kept the guide's move and lists each
+  override (`Find.disagreements`), as the lesson's D1 or D3 pull request does: the guide's own move
+  costs a mistake's worth there, so a person looks at it before merge.
 - **Act III** follows those moves for both sides. It ends where the game is over (`gameResult`; its
   end score is then the result), at an obvious win, after six of the punishing side's moves, or
   where, after an erring-side guide move, the punishment wins less than `MISTAKE_LOSS` over the
@@ -385,26 +385,27 @@ limits it ran with. Set 2026-11-24 (Decisions).
   other goes), so the lesson behaves as before apart from its kept traps. The line a marked move
   starts is read from the tree (`mistakeLine`, `src/lesson/mistakes.ts`): the marker's `line` (the
   moves after it, each a guide move at its position) where stored, else at each position the first
-  move by Act III's choice rule (`guideOrder`: where the side to move punishes, the learner's book
-  moves, or off the book its unmarked ones, or the opponent's unmarked moves; where it errs, every
-  move. The opponent's come most played first over all bands, ties in the file's order; the
-  learner's keep the file's order, since the learner can play whichever move it learns), ending
-  where the tree does or on a repetition. `line` is stored exactly where that rule wouldn't give the
-  intended line (it would play another branch, or go on past its end), and the importer keeps it so
-  when popularity counts change the rule's pick. The same rule covers the lines the finder builds
-  (D1, D3): an Act III that ends before the tree does, or leaves the rule's branch, stores `line`,
-  so piece E reads one stored end for both. Where one first move has two study lines, the mark keeps
-  the first note's, and the PR lists the other. The note stays where it was, and its trap idea
-  becomes a `{ type: 'mistake', move }` idea naming the marked move, from which the app derives the
-  trap card's line. The engine judges each marker on its study line; the importer reports each trap
-  whose line comes out other than the study wrote it, and each whose mark the engine overruled or
-  whose verdict its line contradicts (that mark goes with the notes naming it). A marked move of the
-  learner's side is not a book move, so the checker's traversal (book moves for the learner, every
-  opponent move) does not follow it; a position a book line also reaches still needs a book move,
-  and there is no exemption for positions after a marked move. A marked move never satisfies or
-  cancels the need for a book move: a learner position inside the book whose other moves are all
-  marked still needs one, which `fillBook` picks as usual (`needsBookMove`,
-  `src/lesson/cleanRun.ts`; decided with the planning thread in #224).
+  move by Act III's choice rule (`guideOrder`, which picks the moves a line may play and orders
+  them. Where the learner punishes, it picks the learner's book moves, or its unmarked moves where
+  it has no book move; where the opponent punishes, the opponent's unmarked moves; where either side
+  errs, every move. The opponent's moves come most played over all bands first, moves without counts
+  last, ties in the file's order; the learner's keep the file's order, since the learner can play
+  whichever move it learns), ending where the tree does or on a repetition. `line` is stored exactly
+  where that rule wouldn't give the intended line (it would play another branch, or go on past its
+  end), and the importer keeps it so when popularity counts change the rule's pick. The same rule
+  covers the lines the finder builds (D1, D3): an Act III that ends before the tree does, or leaves
+  the rule's branch, stores `line`, so piece E reads one stored end for both. Where one first move
+  has two study lines, the mark keeps the first note's, and the PR lists the other. The note stays
+  where it was, and its trap idea becomes a `{ type: 'mistake', move }` idea naming the marked move,
+  from which the app derives the trap card's line. The engine judges each marker on its study line;
+  the importer reports each trap whose line comes out other than the study wrote it, and each whose
+  mark the engine overruled or whose verdict its line contradicts (that mark goes with the notes
+  naming it). A marked move of the learner's side is not a book move, so the checker's traversal
+  (book moves for the learner, every opponent move) does not follow it; a position a book line also
+  reaches still needs a book move, and there is no exemption for positions after a marked move. A
+  marked move never satisfies or cancels the need for a book move: a learner position inside the
+  book whose other moves are all marked still needs one, which `fillBook` picks as usual
+  (`needsBookMove`, `src/lesson/cleanRun.ts`; decided with the planning thread in #224).
 - The app reads the new shape. The trap card, its playback and landing (`LandedTrap`) behave as
   before, except for the "show traps" scope in Decisions (before, it hid every trap). The marker
   takes over two call sites of the `Trap` idea: a landed trap still explains itself with show traps
