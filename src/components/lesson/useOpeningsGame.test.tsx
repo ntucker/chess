@@ -8,6 +8,7 @@ import { uciLine } from '@/lesson/lesson.fixture';
 import { lessonOf, variationLine } from '@/lesson/openings';
 import { FIXTURE_INDEX } from '@/lesson/openings.fixture';
 import { LessonIndexContext, type LessonId } from '@/resources/lesson';
+import { opportunityHref } from '@/review/address';
 import { SettingsProvider, useSettings } from '@/settings/SettingsProvider';
 
 import { type Address, useOpeningsGame } from './useOpeningsGame';
@@ -100,6 +101,14 @@ const play = (...ucis: string[]) =>
     for (const uci of ucis) latest().store[1]({ type: 'move', uci });
   });
 
+/** The start params, each cleared, as a write in place clears those it doesn't name. */
+const DROPPED = Object.fromEntries(
+  ['variation', 'moves', 'ply', 'side', 'white', 'black', 'from', 'result'].map((param) => [
+    param,
+    undefined,
+  ]),
+);
+
 afterEach(() => {
   act(() => root?.unmount());
   root = undefined;
@@ -183,6 +192,20 @@ describe('useOpeningsGame', () => {
     // The address dropping it keeps the game.
     await show('caro-kann');
     expect(moves()).toEqual(uciLine('e4', 'c6', 'd4', 'd5', 'e5', 'Bf5'));
+  });
+
+  it("names an opportunity's game in its address, one write on its way at a time", async () => {
+    const line = uciLine('e4', 'c6', 'd4');
+    const at = (ply?: number) => opportunityHref('caro-kann', line, 'cue', ply).params;
+    const key = `${entry}.0`;
+    await render('caro-kann', undefined, key, at());
+    await act(() => latest().store[1]({ type: 'goto', ply: 2 }));
+    await act(() => latest().store[1]({ type: 'goto', ply: 1 }));
+    expect(mockRouter.setParams.mock.calls).toEqual([[{ ...DROPPED, ...at(2) }]]);
+    // Once it arrives, the next names the game as it is then.
+    await render('caro-kann', undefined, key, at(2));
+    expect(mockRouter.setParams).toHaveBeenLastCalledWith({ ...DROPPED, ...at(1) });
+    expect(mockRouter.setParams).toHaveBeenCalledTimes(2);
   });
 
   it('opens a variation picked from another lesson, or of the same name in another lesson', async () => {

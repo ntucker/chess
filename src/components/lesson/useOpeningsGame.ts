@@ -72,8 +72,9 @@ const sideOf = (index: LessonIndex<LessonId>, at: Address) =>
 /**
  * An address the page sent to follow the game: the lesson it picked, added
  * to the history from `/`; in place of another address, that lesson or `/`;
- * or in the same entry, the start params it names and no others (none drops
- * the variation or moves; an opportunity's names the game it shows).
+ * or a set, which keeps the entry and clears every start param it doesn't
+ * name: naming none drops the variation or moves, and an opportunity's names
+ * the game it shows.
  */
 type Send =
   | { readonly how: 'push'; readonly address: LessonId; readonly variation?: undefined }
@@ -199,10 +200,10 @@ export function useOpeningsGame(at: Address, entry: string | undefined) {
     setSynced({ entry, at, sent });
   } else {
     // Once the sends on their way arrive, the address is the last one's.
-    const bound = synced.sent.at(-1);
-    const next = nextSend(index, bound ?? synced.at, side, picked, game, played);
+    const inFlight = synced.sent.at(-1);
+    const next = nextSend(index, inFlight ?? synced.at, side, picked, game, played);
     // One set on its way at a time: once it arrives, the next names the game as it is then.
-    if (next && !(next.how === 'set' && bound?.how === 'set')) {
+    if (next && !(next.how === 'set' && inFlight?.how === 'set')) {
       setSynced({ ...synced, sent: [...synced.sent, next] });
     }
   }
@@ -253,7 +254,7 @@ export function useOpeningsGame(at: Address, entry: string | undefined) {
      * exactly that game's moves: stepping through them keeps it, and a move
      * that changes the line drops it until the line is that game again.
      */
-    played: origin(played, shown.moves),
+    played: playedHere(played, shown.moves),
     /** The lesson the page's game plays. */
     lesson: pending ? shownLesson : picked,
     /** The side the page's game is played from. */
@@ -277,7 +278,7 @@ export function useOpeningsGame(at: Address, entry: string | undefined) {
 }
 
 /** Where `moves` were played, while they are the game played elsewhere (`played`). */
-const origin = (played: PlayedGame | undefined, moves: readonly string[]) =>
+const playedHere = (played: PlayedGame | undefined, moves: readonly string[]) =>
   played && sameLine(played.moves, moves) ? played : undefined;
 
 /** The start params cleared from the address. */
@@ -302,7 +303,7 @@ function nextSend(
   const shows =
     picked === undefined || bound.opportunity === undefined
       ? undefined
-      : opportunityHref(picked, moves, bound.opportunity, ply, origin(played, moves)).params;
+      : opportunityHref(picked, moves, bound.opportunity, ply, playedHere(played, moves)).params;
   if (shows && picked === bound.address) {
     const set = { address: picked, ...shows };
     return sameAddress(bound, set) ? undefined : { ...set, how: 'set' };

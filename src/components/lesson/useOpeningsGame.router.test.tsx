@@ -171,8 +171,10 @@ describe('useOpeningsGame on the router', () => {
     await open(lessonHref('caro-kann'));
     await run(() => router.push(opened));
     const reloaded = async () => {
-      const params = Object.entries(shown.params).filter(([name, value]) => name !== 'id' && value);
-      await open(`${shown.path}?${new URLSearchParams(params as [string, string][])}`);
+      const params = Object.entries(shown.params).filter(
+        (param): param is [string, string] => param[0] !== 'id' && typeof param[1] === 'string',
+      );
+      await open(`${shown.path}?${new URLSearchParams(params)}`);
       return latest.store[0];
     };
     // A step: the move shown, the game played elsewhere still its own.
