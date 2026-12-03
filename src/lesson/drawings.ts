@@ -9,7 +9,7 @@ import type { Chess } from 'chessops/chess';
 import { makeBoardFen, makeFen } from 'chessops/fen';
 import { SquareSet } from 'chessops/squareSet';
 import { type Color, FILE_NAMES, type FileName, type Piece, type SquareName } from 'chessops/types';
-import { makeSquare, opposite, parseSquare, parseUci } from 'chessops/util';
+import { makeSquare, opposite, parseSquare } from 'chessops/util';
 
 import { type Drawing, moveArrow, refutationArrow, type Tone } from '@/board/drawing';
 import { parsePositionKey, pieceAt, playLine, playMove, type Position } from '@/game/replay';
@@ -84,7 +84,8 @@ const purposeLabel = ({ relation, targets }: Purpose): string => {
     case 'attacks':
     case 'aims':
     case 'controls':
-      return `→${targets[0]}`;
+      // Several targets don't fit a square: the first, and an ellipsis.
+      return `→${targets[0]}${targets.length > 1 ? '…' : ''}`;
     case 'checks':
       return 'check';
     case 'defends':
@@ -118,25 +119,32 @@ function setupLabels(
   const label = (square: SquareName, text: string, tone: Tone) => {
     if (!labels.has(square) && !landings.has(square)) labels.set(square, { text, tone });
   };
-  const bait = baitSquare(row, learner);
+  // The bait is where the mistake lands, so it alone shares a square with a move's number.
+  const bait = baitSquare(row);
   if (bait) labels.set(bait, { text: 'bait', tone: 'danger' });
+  // What a piece does before what it is a target of, whatever the ideas' order.
+  for (const idea of ideas)
+    if (idea.type === 'purpose') label(idea.from, purposeLabel(idea), ideaTone(idea, learner));
   for (const idea of ideas) {
-    if (idea.type === 'purpose') {
-      label(idea.from, purposeLabel(idea), ideaTone(idea, learner));
+    if (idea.type === 'purpose')
       for (const target of idea.targets) label(target, 'target', 'target');
-    } else if (idea.type === 'pressure') label(idea.target, 'target', 'target');
+    else if (idea.type === 'pressure') label(idea.target, 'target', 'target');
   }
   return [...labels].map(([square, { text, tone }]) => ({ kind: 'label', square, text, tone }));
 }
 
-/** The square of the learner's piece the previewed mistake takes, if it takes one. */
-function baitSquare(row: OpportunityPreview, learner: Color): SquareName | undefined {
+/**
+ * Where the previewed mistake takes the learner's piece, if it takes one: on
+ * a guide row, after the learner's move that led there. Anything the
+ * opponent takes is the learner's.
+ */
+function baitSquare(row: OpportunityPreview): SquareName | undefined {
   const mistake = row.kind === 'setup' ? row.mistake : row.mistake ? row.reply : undefined;
   if (!mistake) return undefined;
   const position = parsePositionKey(row.at)!;
-  if (row.kind === 'guideRow' && row.led) playMove(position, row.led);
-  const to = makeSquare(parseUci(mistake)!.to);
-  return position.board.get(parseSquare(to)!)?.color === learner ? to : undefined;
+  if (row.kind === 'guideRow' && row.led && !playMove(position, row.led)) return undefined;
+  const taken = playMove(position, mistake);
+  return taken?.captured ? (taken.to as SquareName) : undefined;
 }
 
 /**

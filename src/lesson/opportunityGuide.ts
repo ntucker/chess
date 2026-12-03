@@ -385,7 +385,9 @@ export function guideRowPreview(guide: OpportunityGuide, row?: GuideReply): Guid
     reply: line[answer - 1],
     mistake: row?.cost !== undefined,
     answer: line[answer],
-    // A reply to the set-up itself is drawn on a board that holds the idea's pieces.
+    // A reply to the set-up itself (the first move after `guide.line`) is drawn
+    // just before the entering move, whose arrow shows its piece's way to the
+    // set-up; a deeper row's board has moved on from the pieces the idea names.
     ...(row?.move.ply === guide.line.length + 1 &&
       guide.idea?.ideas && { ideas: guide.idea.ideas }),
   };

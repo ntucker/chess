@@ -191,7 +191,8 @@ export interface GuideRowPreview {
   readonly answer?: Uci;
   /**
    * The set-up's idea drawings, whose pieces the preview labels: only on a
-   * reply to the set-up itself, whose board holds the pieces they name.
+   * reply to the set-up itself, drawn just before the entering move, since a
+   * deeper row's board has moved on from the pieces they name.
    */
   readonly ideas?: readonly Idea[];
 }

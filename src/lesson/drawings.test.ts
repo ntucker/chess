@@ -419,7 +419,17 @@ describe('lessonDrawings', () => {
       mates: false,
       ideas,
     } as const;
-    expect(labels(takes)[0]).toEqual({ kind: 'label', square: 'e5', text: 'bait', tone: 'danger' });
+    expect(labels(takes)).toEqual([
+      { kind: 'label', square: 'e5', text: 'bait', tone: 'danger' },
+      { kind: 'label', square: 'f6', text: '→e4', tone: 'main' },
+      { kind: 'label', square: 'c5', text: '→f2', tone: 'main' },
+      { kind: 'label', square: 'e4', text: 'target', tone: 'target' },
+      { kind: 'label', square: 'f2', text: 'target', tone: 'target' },
+    ]);
+    // A mistake that takes nothing leaves no bait.
+    expect(labels({ ...takes, mistake: 'b1c3' })).not.toContainEqual(
+      expect.objectContaining({ text: 'bait' }),
+    );
     // Without an idea, nothing is labelled.
     expect(labels({ ...bg5, ideas: undefined })).toEqual([]);
   });
