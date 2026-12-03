@@ -89,8 +89,8 @@ on (`scripts/import-study/setupLines.ts`; 248 choices dropped on Stafford). The 
 defence is added at the root and kept even where no game plays it. Where no game of a band reaches a
 position, that band counts 0 and isn't asked. A nested set-up is derived (an answer of ours after
 which a reply carries a cost), not read from a stored `setup`, since the importer keeps only some
-set-ups (`keptSetup`). Stafford: 101,639 → 352,554 bytes; set-up answers asked 2,351 → 4,012. Other
-lessons wait on a size cap Nathaniel sets.
+set-ups (`keptSetup`). Stafford: 101,639 → 352,554 bytes (267,763 after #353); set-up answers asked
+2,351 → 4,012. Other lessons wait on a size cap Nathaniel sets.
 
 ### Piece 6: Shared fold-able tree
 
