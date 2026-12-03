@@ -6,6 +6,7 @@ import { gameReducer, startGame } from '@/game/game';
 import type { Lesson } from '@/lesson/lesson';
 import { keyAfter, readShippedLesson, uciLine } from '@/lesson/lesson.fixture';
 import { BC5, START } from '@/lesson/opportunityGuide.fixture';
+import { pickingMoves } from '@/lesson/openings';
 import { FIXTURE_INDEX, FIXTURE_LESSONS } from '@/lesson/openings.fixture';
 import { LessonIndexContext } from '@/resources/lesson';
 import {
@@ -256,6 +257,27 @@ describe('useLessonScreen', () => {
     expect(opened().place.reached.size).toBe(0);
     opened().onBack();
     expect(mockClose).toHaveBeenCalled();
+  });
+
+  it('practices inside an open guide: its branches alone, and starting over keeps it open', async () => {
+    const setup = keyAfter(...BC5);
+    await act(async () => {
+      root = createRoot();
+      root.render(
+        <LessonIndexContext value={FIXTURE_INDEX}>
+          <Screen picked={GUIDED} start={uciLine(...START)} opportunity={setup} />
+        </LessonIndexContext>,
+      );
+    });
+    expect(shown().opportunities!.opened!.practice).toBeUndefined();
+    await act(async () => shown().settings.onMode('practice'));
+    const opened = () => shown().opportunities!.opened!;
+    expect(opened().practice!.map(({ move }) => move.san)).toEqual(['Be2', 'h3', 'Bg5', 'Be3']);
+    await act(async () => shown().header.onRestart!());
+    const picked = uciLine(...BC5).slice(0, pickingMoves(FIXTURE_INDEX, 'black', uciLine(...BC5)));
+    expect(picked.length).toBeGreaterThan(0);
+    expect(shown().board.game.moves).toEqual(picked);
+    expect(opened().guide.key).toBe(setup);
   });
 
   it("opens a cue's guide from its card, which the opened guide's tree replaces", async () => {

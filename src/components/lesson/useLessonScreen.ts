@@ -27,6 +27,7 @@ import {
   lessonsAfter,
   lessonsFrom,
   openingsLesson,
+  pickingMoves,
   sameLine,
   startsWith,
   withOpenings,
@@ -252,6 +253,12 @@ export function useLessonScreen({
   const focused = useIsFocused();
   const listing = !!picked && listsOpportunities(mode);
   const finder = useLessonFinder(picked, opponent, shownLine, listing && focused);
+  // A Practice run inside an open guide starts once its opening is picked (`pickingMoves`):
+  // nobody replies before that, and the start position picks no lesson, so the guide would close.
+  const runsGuide =
+    mode === 'practice' && guide
+      ? guide.line.slice(0, pickingMoves(index, learner, guide.line))
+      : undefined;
   // Where the board is in it: which rows open, and what each candidate does in its trap.
   const place = guide && guidePlace(guide, view.keys.slice(0, view.ply + 1));
   const preview = previewedCandidate(guidance.preview);
@@ -420,8 +427,9 @@ export function useLessonScreen({
         ? { name: OPENINGS_TITLE }
         : { name: names.at(-1) ?? lesson.title, parent: names.at(-2) },
       placeLink: listLink,
-      // Back to the start position, from the side the learner plays, in the same mode.
-      onRestart: game.newGame,
+      // Back to the start position, from the side the learner plays, in the same mode;
+      // in Practice inside a guide, to its opening picked, so a clean run starts there.
+      onRestart: runsGuide ? () => store[1]({ type: 'newGame', moves: runsGuide }) : game.newGame,
     },
     board: {
       game,
@@ -510,12 +518,13 @@ export function useLessonScreen({
             onOpen: (line, key) => push(opportunityHref(id, line, key)),
             onGuide: openGuide,
             opened: guide &&
+              walk &&
               place && {
                 guide,
                 meters: setupMeters(guideSetup(picked, band, shownLine, guide)),
                 place,
-                marks: guideMarks(walk!, progress, guide.replies),
-                practice: listing ? undefined : countedBranches(walk!, guide),
+                marks: guideMarks(walk, progress, guide.replies),
+                practice: listing ? undefined : countedBranches(walk, guide),
                 onJump: (path) => jumpTo(store, guide, path),
                 previewed: previewedGuideRow(guidance.preview),
                 onPreview: pointOpportunity,
