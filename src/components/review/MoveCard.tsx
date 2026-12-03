@@ -7,7 +7,9 @@ import { StyleSheet, View } from 'react-native';
 import type { ReviewQuality } from '@/analysis/quality';
 import { hovers } from '@/board/pointer';
 import { Eyebrow, useLabelled } from '@/components/Eyebrow';
+import { onPlainPress } from '@/components/FootnoteLink';
 import { PointingArea } from '@/components/lesson/PointingArea';
+import { usePushUnlessNavigating } from '@/components/navigation';
 import { Notation } from '@/components/Notation';
 import { qualityTip, TippedBadge } from '@/components/QualityBadge';
 import { Tip } from '@/components/Tip';
@@ -262,9 +264,10 @@ function Row({ move, badge, spoken, pointed, onPoint }: RowProps) {
  */
 function PlayOn({ href }: { readonly href: Href }) {
   const { theme } = useTheme();
+  const push = usePushUnlessNavigating();
   return (
     <Tip tip="A new game from the corrected position, against the same opponent. Back returns to the review.">
-      <Link href={href} push>
+      <Link href={href} onPress={onPlainPress(() => push(href))}>
         <View style={styles.playOn}>
           <Ionicons name="play-outline" size={16} color={theme.semantic.color.tones.accent.text} />
           <Text role="body" tone="accent" style={styles.link}>
