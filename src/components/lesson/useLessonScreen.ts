@@ -30,7 +30,7 @@ import {
   startsWith,
   withOpenings,
 } from '@/lesson/openings';
-import { cueGuide, rowLine, type OpportunityGuide } from '@/lesson/opportunityGuide';
+import { cueGuide, guidePlace, rowLine, type OpportunityGuide } from '@/lesson/opportunityGuide';
 import {
   bandPlayers,
   type Candidate,
@@ -255,6 +255,8 @@ export function useLessonScreen({
     finder,
     active: listing && focused,
   });
+  // Where the board is in it: which rows open, and what each candidate does in its trap.
+  const place = openedSetup && guidePlace(openedSetup.guide, view.keys.slice(0, view.ply + 1));
   const preview = previewedCandidate(guidance.preview);
   const { acts, opportunity } = guidance;
   const trap = guidance.trapIn === 'card' ? guidance.trap : undefined;
@@ -361,6 +363,7 @@ export function useLessonScreen({
         rareShown,
         onShowRare: showRare,
         main: guidance.main,
+        steps: listing ? place?.steps : undefined,
         onPoint: pointCandidate,
       }
     : guidance.top.length
@@ -508,15 +511,16 @@ export function useLessonScreen({
             // one's players with it; a guide opens with the whole game where it is.
             onOpen: (line, key) => push(opportunityHref(id, line, key)),
             onGuide: openGuide,
-            opened: openedSetup && {
-              ...openedSetup,
-              here: view.key,
-              onJump: (path) => jumpTo(store, openedSetup.guide, path),
-              previewed: previewedGuideRow(guidance.preview),
-              onPreview: pointOpportunity,
-              onPreviewEnd: leave,
-              onBack: closeOpportunity,
-            },
+            opened: openedSetup &&
+              place && {
+                ...openedSetup,
+                place,
+                onJump: (path) => jumpTo(store, openedSetup.guide, path),
+                previewed: previewedGuideRow(guidance.preview),
+                onPreview: pointOpportunity,
+                onPreviewEnd: leave,
+                onBack: closeOpportunity,
+              },
             previewed: previewedSetup(guidance.preview),
             onPreview: pointOpportunity,
             onPreviewEnd: leave,

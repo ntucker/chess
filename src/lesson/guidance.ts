@@ -23,7 +23,8 @@
  *   those of the position it was played in, which can't be pointed at. On
  *   the opponent's turn it shows the opponent's candidates, and their
  *   previews, only with auto play off, since the learner has to pick one;
- *   with auto play the opponent just plays. Stockfish's moves stay hidden.
+ *   with auto play the opponent just plays. Stockfish's moves stay hidden,
+ *   and so do an opened guide's trap steps (`listsOpportunities`).
  *   Where the moves pick the opening (`picking`: the start, and the moves
  *   lessons share), nobody replies, so their candidates and previews show
  *   in every mode.
@@ -248,8 +249,9 @@ const NO_OPPORTUNITIES: ReadonlySet<Uci> = new Set();
 export const movesSwitchApplies = (mode: LessonMode) => mode === 'explore';
 
 /**
- * Whether the lesson's list of opportunities shows: in Explore, which
- * reveals, since each row names a mistake Practice tests the learner on.
+ * Whether the lesson's opportunities show, their list and an opened guide's
+ * trap steps on the candidates: in Explore, which reveals, since each names
+ * a mistake or an answer Practice tests the learner on.
  */
 export const listsOpportunities = (mode: LessonMode) => mode === 'explore';
 
