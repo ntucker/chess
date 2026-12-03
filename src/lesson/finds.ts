@@ -2,7 +2,7 @@
  * Writes opportunities into a lesson's guide tree (docs/plans/opportunities.md,
  * pieces D1 and L), so a lesson plays them back as it plays a marked trap
  * (`lineCue` in src/opportunity/cue.ts): the importer writes the finds it
- * keeps into the shipped files, and the app writes the learner's saved finds
+ * keeps into the shipped files, and the app writes the learner's saved set-ups
  * into the lesson it shows (src/opportunity/saved.ts).
  */
 import type { Chess } from 'chessops/chess';
