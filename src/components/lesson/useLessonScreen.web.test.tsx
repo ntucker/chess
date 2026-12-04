@@ -4,7 +4,7 @@ import { createRoot, type Root } from 'test-renderer';
 
 import { gameReducer, startGame } from '@/game/game';
 import type { Lesson } from '@/lesson/lesson';
-import { keyAfter, readShippedLesson, uciLine } from '@/lesson/lesson.fixture';
+import { keyAfter, readShippedLesson, uci, uciLine } from '@/lesson/lesson.fixture';
 import { BC5, START } from '@/lesson/opportunityGuide.fixture';
 import { pickingMoves } from '@/lesson/openings';
 import { FIXTURE_INDEX, FIXTURE_LESSONS } from '@/lesson/openings.fixture';
@@ -287,7 +287,8 @@ describe('useLessonScreen', () => {
 
   describe('a saved set-up', () => {
     /** Off the Stafford's guide: 3...d6, where 4.Nxf7? Kxf7 gives a knight away. */
-    const NXF7 = uciLine('e4', 'e5', 'Nf3', 'Nf6', 'Nxe5', 'd6', 'Nxf7', 'Kxf7');
+    const SAN = ['e4', 'e5', 'Nf3', 'Nf6', 'Nxe5', 'd6', 'Nxf7', 'Kxf7'];
+    const NXF7 = uciLine(...SAN);
     const SEED: SavedSetup = {
       line: NXF7.slice(0, 6),
       source: { from: 'maia', rating: 1500 },
@@ -387,6 +388,31 @@ describe('useLessonScreen', () => {
       await open({ ...SEED, measured: true });
       expect(mockUseMeasure).toHaveBeenLastCalledWith(undefined);
       expect(shown().opportunities!.opened!.guide.key).toBe(key);
+    });
+
+    it('practices inside its guide once measured: the replies its source plays 10% or more', async () => {
+      const [nf3, qe2] = [uci(...SAN.slice(0, 6), 'Nf3'), uci(...SAN.slice(0, 6), 'Qe2')];
+      await open({
+        ...SEED,
+        lines: [
+          { uci: nf3, share: 0.8, best: true },
+          { ...SEED.lines[0], share: 0.15 },
+          { uci: qe2, share: 0.05 },
+        ],
+        measured: true,
+      });
+      await act(async () => shown().settings.onMode('practice'));
+      const { practice } = shown().opportunities!.opened!;
+      expect(practice!.map(({ move }) => move.san)).toEqual(['Nf3', 'Nxf7']);
+    });
+
+    it('goes on measuring in Practice, which shows its guide only once measured', async () => {
+      await open(SEED);
+      await act(async () => shown().settings.onMode('practice'));
+      expect(mockUseMeasure).toHaveBeenLastCalledWith(
+        expect.objectContaining({ line: SEED.line, source: SEED.source }),
+      );
+      expect(shown().opportunities).toBeNull();
     });
   });
 

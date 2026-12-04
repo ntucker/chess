@@ -1,4 +1,4 @@
-import { type Dispatch, useEffect, useEffectEvent } from 'react';
+import { type Dispatch, useEffect, useEffectEvent, useMemo } from 'react';
 
 import type { BookLabels } from '@/analysis/quality';
 import { useMoveQualities } from '@/analysis/useMoveQualities';
@@ -31,6 +31,11 @@ interface Options {
  * rest of what `useGame` takes (a lesson is picked by its first move).
  */
 export type GameStore = readonly [GameState, Dispatch<GameAction>];
+
+/** The moves up to the board's position in `store`, the same array while they are. */
+export function useShownLine([{ moves, ply }]: GameStore) {
+  return useMemo(() => moves.slice(0, ply), [moves, ply]);
+}
 
 /**
  * A game against `opponent`, or against nobody when it's undefined: its moves
