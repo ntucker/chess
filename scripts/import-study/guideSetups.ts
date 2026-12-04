@@ -124,7 +124,7 @@ async function setupLines(
  * asking each band's host (`hosts`, in the bands' order) for the replies it
  * lacks, a level of the tree a round; `asking` hears how many each round asks for.
  */
-const counted = (
+export const counted = (
   lines: SetupNode,
   entered: Node,
   hosts: readonly FinderHost[],
