@@ -8,10 +8,10 @@ that make it work, then let the learner find it on boards they haven't seen (#28
 ## Decisions (Nathaniel, 2026-12-04)
 
 - A family is the mistakes one punishing move answers, by side: our piece, its landing square, what
-  it takes, what it promotes to, and check or mate. In the Stafford (42 set-ups), 1,365 of 1,508 mistakes, counted once
-  per position, share their answer with a mistake at another position. The issue's London example
-  splits under this key (Bxb7 after 7.Ba6, Ne5 after 7.Bb5); the report also groups by our set-up's
-  pieces before the mistake, to see whether that key teaches better.
+  it takes, what it promotes to, and check or mate. In the Stafford (42 set-ups), 1,365 of 1,508
+  mistakes, counted once per position, share their answer with a mistake at another position. The
+  issue's London example splits under this key (Bxb7 after 7.Ba6, Ne5 after 7.Bb5); the report also
+  groups by our set-up's pieces before the mistake, to see whether that key teaches better.
 - The unit is the mistake row ("?") in an opened set-up's tree, not the list row: 38 of 42 Stafford
   set-ups hold two or more families. The list stays as it is.
 - Marks: one shape per role, only where the arrows say nothing. No mark on the attacker, the landing
@@ -32,11 +32,11 @@ that make it work, then let the learner find it on boards they haven't seen (#28
 - A trap's parts come from testing each square on every member: a piece matters by being there (f1
   must hold a bishop, rook or queen), by not being something (g2 may be empty but not a rook or queen),
   or on some boards only. Only "being there" pieces get a mark. Parts extend `BoardIdea`
-  (`src/lesson/mistakes.ts`) so `ideaDrawings` draws them; the crosshair, badge and corner brackets
-  are new `Drawing` kinds in the existing tones (`danger`, `other`, `plan`). Material won uses
-  `exchangeGain`.
+  (`src/lesson/mistakes.ts`) so `ideaDrawings` draws them. The crosshair and corner brackets are new
+  `Drawing` kinds; the plus badge generalizes the move badge (a glyph and tone, top-left corner). All
+  use existing tones. Material won uses `exchangeGain`.
 - Members come from the stored set-up trees as `src/lesson/setupTree.ts` reads them, keyed with the
-  existing position keys; no second line derivation.
+  existing position keys, and answers from `punishingReply`; no second derivation.
 - Members are ordered by the opponent's reach to them; our moves' frequencies are never read.
 
 ## Pieces
@@ -68,7 +68,7 @@ A1's report.
 
 No new drill. Practice (opportunity-guide piece 9) orders its branches so a family's members come
 together, and shows the marks only after the learner plays the answer. Waits on A1's report and
-piece B.
+Piece B (opportunity-guide piece 9 is done).
 
 ## Risks
 
