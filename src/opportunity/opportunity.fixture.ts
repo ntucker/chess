@@ -27,7 +27,7 @@ export function at(sans: string): { line: Uci[]; key: string; pos: Chess } {
 }
 
 /** Maia's estimate where a fixture gives none: no move, so nothing is walked past a thin position. */
-export const noEstimate = () => maiaReplies({});
+export const emptyEstimate = () => maiaReplies({});
 
 /** White's expected score, or a mate: `#2` when White mates in 2, `#-2` when Black does. */
 export function evaluation(score: number | string): Evaluation {

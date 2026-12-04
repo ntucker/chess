@@ -3,7 +3,7 @@ import { describe, expect, it } from '@jest/globals';
 import { settledAnalysis } from '@/evaluation/evaluation';
 import type { SetupNode } from '@/lesson/lesson';
 import type { OurTurn, TheirTurn } from '@/opportunity/setups';
-import { noEstimate, at as reached } from '@/opportunity/opportunity.fixture';
+import { emptyEstimate, at as reached } from '@/opportunity/opportunity.fixture';
 import { OPENING } from '@/opportunity/setups.fixture';
 import { MIN_GAMES } from '@/lesson/share';
 import { maiaReplies, repliesFrom, type SourceReplies } from '@/opportunity/walk';
@@ -149,7 +149,7 @@ const uciOf = (sans: string) => reached(`${OPENING} d3 Bc5 ${sans}`).line.at(-1)
 describe('withGames', () => {
   type Answer = (node: { key: string }, band: number) => SourceReplies | undefined;
   /** `replies` as `withGames` asks them, with Maia's `estimate` (none, by default). */
-  const counting = (replies: Answer, estimate: Answer = noEstimate) => ({
+  const counting = (replies: Answer, estimate: Answer = emptyEstimate) => ({
     replies,
     estimate,
   });

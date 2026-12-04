@@ -7,7 +7,7 @@ import type { Uci } from '@/lesson/lesson';
 import { acceptedReplies, byScore, type Find, findOpportunities, rankBy } from './finder';
 import { gainIfKnown } from './gain';
 import { LIMITS, MIN_GAMES } from './limits';
-import { at, evaluation, type Lines, noEstimate, search, START } from './opportunity.fixture';
+import { at, evaluation, type Lines, emptyEstimate, search, START } from './opportunity.fixture';
 import { keepsGuide, payoff } from './payoff';
 import {
   type Answers,
@@ -92,7 +92,7 @@ const NO_MOVE: FinalAnalysis = { lines: [{ evaluation: evaluation(0.5) }], depth
 /** Every answer known at once: the lichess host's replies from the games above, Maia's naming no move. */
 const known: Answers = {
   replies: ({ key }) => repliesFrom(key, replies.get(key) ?? {}, MIN_GAMES),
-  estimate: noEstimate,
+  estimate: emptyEstimate,
   analysis: ({ key }) => analyses.get(key)?.at(-1) ?? NO_MOVE,
   guideMoves: ({ key }) => guideMoves.get(key),
 };
@@ -463,7 +463,7 @@ describe('findOpportunities', () => {
     const answers: Answers = {
       replies: (spot) =>
         spot.key === start.key ? { shares: { b4b3: 1 }, thin: false } : undefined,
-      estimate: noEstimate,
+      estimate: emptyEstimate,
       analysis: (spot) =>
         spot.key === start.key
           ? final([{ uci: 'b4b2', evaluation: evaluation('#-1') }])
@@ -477,7 +477,7 @@ describe('findOpportunities', () => {
     // White's Ra8 is blocked by its own pawn on a2, at the walk's first position.
     const answers: Answers = {
       replies: () => undefined,
-      estimate: noEstimate,
+      estimate: emptyEstimate,
       analysis: () => undefined,
       guideMoves: () => ['a1a8'],
     };
@@ -491,7 +491,7 @@ describe('findOpportunities', () => {
     const fen = 'k7/8/1K6/8/8/8/8/7R w - - 0 1';
     const answers: Answers = {
       replies: () => undefined,
-      estimate: noEstimate,
+      estimate: emptyEstimate,
       analysis: (spot) =>
         spot.line.length
           ? undefined
@@ -581,7 +581,7 @@ describe('payoff', () => {
     } as const;
     const answers: Answers = {
       replies: () => undefined,
-      estimate: noEstimate,
+      estimate: emptyEstimate,
       analysis: (spot) => (spot.key === start.key ? winning : undefined),
     };
     const context = {
@@ -603,7 +603,7 @@ describe('payoff', () => {
     const final = { lines: [{ evaluation: evaluation(0.1) }], depth: 18, final: true } as const;
     const answers: Answers = {
       replies: () => undefined,
-      estimate: noEstimate,
+      estimate: emptyEstimate,
       analysis: () => undefined,
       guideMoves: (spot) => (spot.key === start.key ? ['b4b3'] : undefined),
     };
@@ -619,7 +619,7 @@ describe('payoff', () => {
     const final = { lines: [{ evaluation: evaluation(0.9) }], depth: 18, final: true } as const;
     const answers: Answers = {
       replies: () => undefined,
-      estimate: noEstimate,
+      estimate: emptyEstimate,
       analysis: () => undefined,
       guideMoves: (spot) => (spot.key === start.key ? ['a8a1'] : undefined),
     };
@@ -638,7 +638,7 @@ describe('payoff', () => {
     const final = { lines: [{ evaluation: evaluation(0.9) }], depth: 18, final: true } as const;
     const answers: Answers = {
       replies: () => undefined,
-      estimate: noEstimate,
+      estimate: emptyEstimate,
       analysis: () => undefined,
       guideMoves: (spot) => (spot.key === start.key ? ['e8d8'] : undefined),
     };

@@ -5,7 +5,7 @@ import { sanToUci } from '@/game/replay';
 import type { Uci } from '@/lesson/lesson';
 
 import { LIMITS, MIN_GAMES } from './limits';
-import { at, noEstimate, START } from './opportunity.fixture';
+import { at, emptyEstimate, START } from './opportunity.fixture';
 import {
   type Answers,
   legalChild,
@@ -105,7 +105,7 @@ describe('Walk', () => {
         read.push(key);
         return repliesFrom(key, counts.get(key) ?? {}, MIN_GAMES);
       },
-      estimate: noEstimate,
+      estimate: emptyEstimate,
       analysis: () => undefined,
     };
     const asked: Request[] = [];
