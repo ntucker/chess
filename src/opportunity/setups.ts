@@ -662,7 +662,7 @@ function setupsFrom(
   const boardAnalysis = measure === 'full' ? full(walk.opening) : sketch(walk.opening);
   const board = boardAnalysis && scoreOf(boardAnalysis);
   // Each set-up candidate: the position, and each move into it with what it gives away.
-  const entered = new Map<PositionKey, { node: Node; ways: Way[] }>();
+  const entered = new Map<PositionKey, Way[]>();
   const mistakesFound = new Map<string, SetupMistake[] | undefined>();
   // Each set-up's lines as far as the answers go, measured or not (`measureSetup`'s `walked`).
   const walked = new Map<PositionKey, WalkedLines>();
@@ -675,13 +675,13 @@ function setupsFrom(
         budget = limits.sketches * Math.max(1, found.length / Math.max(1, limits.ourMoves));
       for (const { uci, cost } of found) {
         const next = walk.play(node, uci, false);
-        const known = entered.get(next.key) ?? { node: next, ways: [] };
+        const ways = entered.get(next.key) ?? [];
         // Played again from a position walked again after a lift: the new way replaces the old.
         const way = { from: node, to: next, uci, cost };
-        const again = known.ways.findIndex(({ from }) => from.key === node.key);
-        if (again < 0) known.ways.push(way);
-        else known.ways[again] = way;
-        entered.set(next.key, known);
+        const again = ways.findIndex(({ from }) => from.key === node.key);
+        if (again < 0) ways.push(way);
+        else ways[again] = way;
+        entered.set(next.key, ways);
       }
       continue;
     }
@@ -694,20 +694,21 @@ function setupsFrom(
 
   // Read off the guide (`onGuide` false), so whether a move is `guided` doesn't count.
   const reach = walk.reachOf();
-  const setups = [...entered.values()].flatMap(({ node, ways }) => setupAt(node, ways) ?? []);
+  const setups = [...entered.values()].flatMap((ways) => setupAt(ways) ?? []);
   setups.sort(rankBy<Setup>(({ line }) => line));
   return { setups, board, requests, cut, walked };
 
   /**
-   * The set-up `node` is, entered by one of `ways`, if a likely reply there is
-   * a mistake and its payoff clears `minPayoff`; undefined too while answers
+   * The set-up the position `ways` enter is, if a likely reply there is a
+   * mistake and its payoff clears `minPayoff`; undefined too while answers
    * are missing. The row starts at the most reached way in. A full measure
    * also records the lines it walked there in `walked`, measured or not.
    */
-  function setupAt(first: Node, ways: readonly Way[]): Setup | undefined {
+  function setupAt(ways: readonly Way[]): Setup | undefined {
     // Only the ways the walk still holds: a lift may have forgotten the rest (`Walk.holds`).
+    // The position is the first held way's node, by the move order the walk holds.
     const kept = ways.filter(({ to }) => walk.holds(to));
-    const node = kept.find(({ to }) => to === first)?.to ?? kept[0]?.to;
+    const node = kept[0]?.to;
     if (!node || walk.endedThin(node.key)) return undefined;
     const mistakes = mistakesAt(node);
     if (!mistakes?.length) return undefined;

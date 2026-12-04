@@ -265,7 +265,7 @@ export interface Reply {
  * the punishing side's moves (`play`) and which of the erring side's replies
  * to follow (`follow`); the walk keeps the rest. It skips a position walked
  * already, one past the ply cap (`maxPlies` after `line`), one where the
- * game is over and one no move taken leads to any more (`reached`), offers
+ * game is over and one the walk no longer holds (`holds`), offers
  * no reply that ends the game (nothing is left to punish), and goes on from
  * a reply only at the reach floor or over. Where a position is thin, it
  * walks on by Maia's estimate, or ends where the source has none
@@ -337,11 +337,7 @@ export class Walk implements Iterable<Node> {
   holds(node: Node) {
     if (node === this.opening) return true;
     const from = this.cameFrom.get(node);
-    return (
-      from !== undefined &&
-      this.visited.get(from.key) === from &&
-      this.taken.has(moveId(from.key, node.key))
-    );
+    return from !== undefined && this.walkedAt(from) && this.taken.has(moveId(from.key, node.key));
   }
 
   /** Whether the walk ended at `key` as thin (`thin`). */
@@ -417,11 +413,16 @@ export class Walk implements Iterable<Node> {
     games: number | undefined,
     walkOn: boolean,
   ) {
-    if (this.visited.get(node.key) !== node) return;
+    if (!this.walkedAt(node)) return;
     this.record({ from: node.key, to: next.key, ...move });
     this.cameFrom.set(next, node);
     this.raiseGames(next.key, games);
     if (walkOn) this.frontier.push(next);
+  }
+
+  /** Whether `node` is the node walked at its position. */
+  private walkedAt(node: Node) {
+    return this.visited.get(node.key) === node;
   }
 
   private endsThin(node: Node) {
@@ -451,8 +452,9 @@ export class Walk implements Iterable<Node> {
 
   /**
    * Forgets the moves taken from `key`, and every position they alone led to
-   * from the opening: its moves too, and that it was walked or ended thin,
-   * so another way that reaches it walks it again.
+   * from the opening: the moves taken from such a position, and that it was
+   * walked or ended thin (`visited`, `thinEnds`), so another way that
+   * reaches it walks it again.
    */
   private forgetMovesFrom(key: PositionKey) {
     for (const [id, move] of this.taken) if (move.from === key) this.taken.delete(id);
