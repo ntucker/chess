@@ -18,6 +18,7 @@ import {
   withMoves,
 } from './lesson.fixture';
 import {
+  bookLabel,
   bookMoves,
   candidates,
   captionName,
@@ -328,6 +329,11 @@ describe('bookMoves', () => {
       undefined,
       undefined,
     ]);
+  });
+
+  it("labels an opened opportunity's move the book doesn't play as the opportunity's", () => {
+    expect(bookLabel({ uci: 'e2e4', guided: true })).toBe('opportunity');
+    expect(bookLabel({ uci: 'e2e4' })).toBeUndefined();
   });
 
   it("labels a book move an opportunity's line added as the opportunity's", () => {

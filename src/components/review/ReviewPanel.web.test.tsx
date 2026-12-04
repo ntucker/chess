@@ -26,14 +26,27 @@ jest.mock('./ReviewGraph', () => ({ ReviewGraph: () => <span data-testid="graph"
 // Its font needs Expo's asset registry too.
 jest.mock('@expo/vector-icons/Ionicons', () => () => null);
 // A sheet (the tally's) listens only on the focused screen, as this one is.
-// A link draws its text, and names where it goes and how.
+// A link draws its text, names where it goes, and hands a click to its press.
 jest.mock('expo-router', () => ({
   useIsFocused: () => true,
-  Link: ({ children, href, push }: { children: ReactNode; href: unknown; push?: boolean }) => (
-    <span data-href={JSON.stringify(href)} data-push={push}>
+  Link: ({
+    children,
+    href,
+    onPress,
+  }: {
+    children: ReactNode;
+    href: unknown;
+    onPress?: () => void;
+  }) => (
+    <span data-href={JSON.stringify(href)} onClick={onPress}>
       {children}
     </span>
   ),
+}));
+const mockPush = jest.fn();
+jest.mock('@/components/navigation', () => ({
+  ...jest.requireActual<object>('@/components/navigation'),
+  usePushUnlessNavigating: () => mockPush,
 }));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -338,7 +351,10 @@ describe('ReviewPanel', () => {
       revealed,
       (host) => {
         expect(JSON.parse(link(host)!.getAttribute('data-href')!)).toEqual(playOn);
-        expect(link(host)!.getAttribute('data-push')).toBe('true');
+        // A plain click pushes it over the review, through the push a double click cannot repeat.
+        mockPush.mockClear();
+        act(() => (link(host) as HTMLElement).click());
+        expect(mockPush).toHaveBeenCalledWith(playOn);
       },
       <ReviewPanel
         eyebrow="Review"

@@ -180,7 +180,7 @@ describe('preview', () => {
       mistake: 'f1d3',
       mates: false,
     } as const;
-    expect(previewing(MAIN, { at: 'setup', setup })).toBe(setup);
+    expect(previewing(MAIN, { at: 'opportunity', preview: setup })).toBe(setup);
   });
 
   it("previews a dragged piece's move onto the square without sliding it, with its notes", () => {

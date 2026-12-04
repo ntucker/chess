@@ -12,6 +12,7 @@ import { LessonIndexContext, type LessonId } from '@/resources/lesson';
 import { SettingsProvider } from '@/settings/SettingsProvider';
 import { themes } from '@/theme/theme';
 
+import { hidden } from './hidden.fixture';
 import { OpeningList } from './OpeningList';
 
 // Only the list itself: the page around it, the router and the icon font are others' tests.
@@ -62,9 +63,6 @@ afterEach(() => {
   scrollIntoView.mockClear();
 });
 
-/** Whether `node` or a view around it is hidden. */
-const hidden = (node: Element | null): boolean =>
-  node !== null && (getComputedStyle(node).display === 'none' || hidden(node.parentElement));
 /** The names of the rows on show, in order. */
 const rows = () =>
   [...host.querySelectorAll('[role=link][aria-label]')]

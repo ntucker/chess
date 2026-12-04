@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { cleanLineEnds } from './cleanRun';
+import { cleanLineEnds, inCleanRun } from './cleanRun';
 import type { Lesson, LessonMove, PositionKey } from './lesson';
 import { keyAfter, SAMPLE, uci } from './lesson.fixture';
 
@@ -63,5 +63,14 @@ describe('cleanLineEnds', () => {
     expect(ends([reply('d4', [95, 0]), reply('Nc3', [5, 0]), reply('f4')])).toEqual(
       [after('d4'), after('f4')].sort(),
     );
+  });
+});
+
+describe('inCleanRun', () => {
+  it("keeps the learner's book and opportunity-guide moves, and any of the opponent's", () => {
+    expect(inCleanRun({ uci: 'e2e4', book: true }, true)).toBe(true);
+    expect(inCleanRun({ uci: 'e2e4', guided: true }, true)).toBe(true);
+    expect(inCleanRun({ uci: 'e2e4' }, true)).toBe(false);
+    expect(inCleanRun({ uci: 'e2e4' }, false)).toBe(true);
   });
 });

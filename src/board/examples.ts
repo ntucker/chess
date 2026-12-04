@@ -1,7 +1,8 @@
 // One board per idea type, drawn the way the tech plan's table says
-// (opening lesson tech plan, section 7), in Caro-Kann positions. The drawings
-// gallery (src/app/dev/drawings.tsx) shows them, so every drawing kind can be
-// seen and screenshot without a lesson.
+// (opening lesson tech plan, section 7), in Caro-Kann positions, and an
+// opportunity guide row's preview (src/lesson/drawings.ts) in the Stafford.
+// The drawings gallery (src/app/dev/drawings.tsx) shows them, so every
+// drawing kind can be seen and screenshot without a lesson.
 import type { Drawing } from '@/board/drawing';
 
 export interface DrawingExample {
@@ -93,6 +94,17 @@ export const drawingExamples: readonly DrawingExample[] = [
       { kind: 'ghost', square: 'g8', piece: { role: 'knight', color: 'black' } },
       { kind: 'badge', square: 'f6', quality: 'blunder' },
       { kind: 'ring', square: 'e8', tone: 'danger' },
+    ],
+  },
+  {
+    title: 'Opportunity line',
+    sentence: 'Your …Bc5 led here; 6.Bg5? pins your knight, and …Nxe4! breaks the pin.',
+    line: ['e2e4', 'e7e5', 'g1f3', 'g8f6', 'f3e5', 'b8c6', 'e5c6', 'd7c6', 'd2d3'],
+    drawings: [
+      { kind: 'arrow', from: 'f8', to: 'c5', tone: 'plan', step: 1, dashed: true },
+      { kind: 'arrow', from: 'c1', to: 'g5', tone: 'danger', step: 2 },
+      { kind: 'arrow', from: 'f6', to: 'e4', tone: 'main', step: 3 },
+      { kind: 'ring', square: 'g5', tone: 'danger' },
     ],
   },
   {

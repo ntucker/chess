@@ -119,26 +119,6 @@ function markedMistakes(lesson: Lesson): readonly MarkedMove[] {
 const marked = new WeakMap<Lesson, readonly MarkedMove[]>();
 
 /**
- * The cues of the opportunities `lesson` lists from its start
- * (`lessonOpportunities`): its marked mistakes the guide leads to, in both
- * parts, wherever the board is now. Read once per lesson; no band is
- * needed, since which mistakes the guide leads to doesn't depend on one.
- */
-export function guideCues(lesson: Lesson): ReadonlySet<PositionKey> {
-  let found = cues.get(lesson);
-  if (!found) {
-    const { setups, mistakes } = lessonOpportunities(lesson, undefined, []);
-    found = new Set([
-      ...setups.flatMap(({ cues }) => cues.map(({ next }) => next)),
-      ...mistakes.map(({ next }) => next),
-    ]);
-    cues.set(lesson, found);
-  }
-  return found;
-}
-const cues = new WeakMap<Lesson, ReadonlySet<PositionKey>>();
-
-/**
  * How many times the walk's depth a move order through the moves it went may
  * take and still count: a longer detour is rare, and counting further costs
  * a pass per ply where a circle goes round (twice costs what the fewest-move
@@ -346,7 +326,7 @@ function setupMeasured(
 const byRank = rankBy<SetupOpportunity | MistakeOpportunity>(({ line }) => line);
 
 /** A move of the guide's walk (`guideLevels`): from one position to the next. */
-interface GuideStep {
+interface WalkMove {
   readonly from: PositionKey;
   readonly to: PositionKey;
   readonly move: LessonMove;
@@ -361,11 +341,11 @@ interface GuideStep {
  * a move never picks a line, and every one of the opponent's. Each position
  * is walked on from once, at the depth it is first reached.
  */
-function* guideLevels(lesson: Lesson, start: WalkStart): Generator<readonly GuideStep[]> {
+function* guideLevels(lesson: Lesson, start: WalkStart): Generator<readonly WalkMove[]> {
   const seen = new Set([start.key]);
   let level: (readonly [PositionKey, Chess])[] = [[start.key, start.pos]];
   while (level.length) {
-    const steps: GuideStep[] = [];
+    const steps: WalkMove[] = [];
     const next: (readonly [PositionKey, Chess])[] = [];
     for (const [from, pos] of level) {
       const entry = lesson.positions[from];
@@ -393,7 +373,7 @@ function* guideLevels(lesson: Lesson, start: WalkStart): Generator<readonly Guid
  * lesson and position and only as deep as a reader asks, so the list in each
  * band shares one walk.
  */
-function* sharedLevels(lesson: Lesson, start: WalkStart): Generator<readonly GuideStep[]> {
+function* sharedLevels(lesson: Lesson, start: WalkStart): Generator<readonly WalkMove[]> {
   let byStart = walks.get(lesson);
   if (!byStart) walks.set(lesson, (byStart = new Map()));
   const walk = remember(byStart, start.key, () => ({
@@ -411,8 +391,8 @@ function* sharedLevels(lesson: Lesson, start: WalkStart): Generator<readonly Gui
 }
 /** A lesson's guide levels walked so far, and the walk that goes on from there. */
 interface GuideWalk {
-  readonly levels: (readonly GuideStep[])[];
-  readonly rest: Generator<readonly GuideStep[]>;
+  readonly levels: (readonly WalkMove[])[];
+  readonly rest: Generator<readonly WalkMove[]>;
 }
 const walks = new WeakMap<Lesson, Map<PositionKey, GuideWalk>>();
 
@@ -425,8 +405,8 @@ function levelsTo(
   lesson: Lesson,
   wanted: ReadonlySet<PositionKey>,
   start: WalkStart,
-): readonly (readonly GuideStep[])[] {
-  const levels: (readonly GuideStep[])[] = [];
+): readonly (readonly WalkMove[])[] {
+  const levels: (readonly WalkMove[])[] = [];
   const left = new Set(wanted);
   left.delete(start.key);
   for (const level of sharedLevels(lesson, start)) {

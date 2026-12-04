@@ -1,7 +1,25 @@
-import { type ReactNode, useSyncExternalStore } from 'react';
-import { ScrollView, type StyleProp, type TextStyle, View, type ViewStyle } from 'react-native';
+import {
+  type ComponentRef,
+  createContext,
+  type ReactNode,
+  use,
+  useMemo,
+  useRef,
+  useSyncExternalStore,
+} from 'react';
+import {
+  type LayoutChangeEvent,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
+  ScrollView,
+  type StyleProp,
+  type TextStyle,
+  View,
+  type ViewStyle,
+} from 'react-native';
 import { useSafeAreaFrame, useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { type Keeper, keeperOfRows } from '@/theme/reveal';
 import { NARROW_PAGE_MIN, SIDE_BY_SIDE_MIN } from '@/theme/sideBySide';
 import {
   NARROW_CSS_LOADS,
@@ -180,10 +198,14 @@ export function NarrowScroll({
   readonly children: ReactNode;
 }) {
   const narrow = useIsNarrow();
+  const fades = narrow && !(PAGED_PARTS as readonly ScrollingPart[]).includes(name);
+  // A row kept in view in a pane inside it stays in view of the panel too. The
+  // web's panel is a plain View, so nothing attaches the keeper made here: the
+  // browser's scroll anchoring holds the pages still instead (`PhonePages`).
+  const { keeper, scrollProps } = useKeeper(fades ? NARROW_PX.fade : 0);
   if (NARROW_CSS_LOADS) {
     return <View {...partProps(narrow, name, style)}>{children}</View>;
   }
-  const fades = narrow && !(PAGED_PARTS as readonly ScrollingPart[]).includes(name);
   return (
     <ScrollView
       {...partProps(narrow, name, style)}
@@ -191,8 +213,11 @@ export function NarrowScroll({
       scrollEnabled={narrow}
       nestedScrollEnabled
       fadingEdgeLength={fades ? FADING_EDGE : 0}
+      {...scrollProps}
+      // A card appearing in the head above a pane in it pushes the pane down.
+      onContentSizeChange={keeper.reshow}
     >
-      {children}
+      <RowKeeper value={keeper}>{children}</RowKeeper>
     </ScrollView>
   );
 }
@@ -206,7 +231,10 @@ const FADING_EDGE = { start: 0, end: NARROW_PX.fade };
  * A pane that always scrolls on its own, such as a phone's moves or the idea
  * beside them, faded at its foot as `NarrowScroll` fades the panel around
  * it: the web masks the edge, Android fades it itself. A scroll that reaches
- * an end stops there rather than scroll the panel on.
+ * an end stops there rather than scroll the panel on. It holds still as it
+ * resizes, and a row in it can ask to stay in view (`useKeepInView`,
+ * `keeperOfRows`); a change to its own content, such as a branch folding,
+ * leaves where it is scrolled to alone.
  */
 export function FadingScroll({
   style,
@@ -217,6 +245,7 @@ export function FadingScroll({
   readonly contentStyle?: Style;
   readonly children: ReactNode;
 }) {
+  const { keeper, scrollProps } = useKeeper(NARROW_PX.fade);
   return (
     <ScrollView
       style={[PANE_FADE, style]}
@@ -224,10 +253,49 @@ export function FadingScroll({
       showsVerticalScrollIndicator={false}
       nestedScrollEnabled
       fadingEdgeLength={FADING_EDGE}
+      {...scrollProps}
     >
-      {children}
+      <RowKeeper value={keeper}>{children}</RowKeeper>
     </ScrollView>
   );
+}
+
+/** The keeper of the scroll view around a row (`useKeepInView`). */
+const RowKeeper = createContext<Keeper | undefined>(undefined);
+
+/**
+ * A row's ref, and a press's way to keep that row in view of the scroll
+ * views around it, such as a guide row that moves the board, which brings a
+ * card above a phone's page: each scrolls as little as shows it whole, clear
+ * of a faded foot, now and whenever it resizes, until the learner scrolls or
+ * another row is kept.
+ */
+export function useKeepInView() {
+  const keeper = use(RowKeeper);
+  const row = useRef<ComponentRef<typeof View>>(null);
+  const keep = () => {
+    if (row.current) keeper?.show(row.current);
+  };
+  return [row, keep] as const;
+}
+
+/**
+ * The keeper of a scroll view whose foot fades by `fade`, within the one
+ * around it, and the props that wire it to its scroll view.
+ */
+function useKeeper(fade: number) {
+  const around = use(RowKeeper);
+  const keeper = useMemo(() => keeperOfRows(fade, around), [fade, around]);
+  return {
+    keeper,
+    scrollProps: {
+      ref: keeper.attach,
+      scrollEventThrottle: 16,
+      onScroll: (event: NativeSyntheticEvent<NativeScrollEvent>) =>
+        keeper.scrolled(event.nativeEvent.contentOffset.y),
+      onLayout: (event: LayoutChangeEvent) => keeper.resized(event.nativeEvent.layout.height),
+    },
+  };
 }
 
 /**
@@ -239,6 +307,12 @@ export function FadingScroll({
 export const VERTICAL_PAN = (
   NARROW_CSS_LOADS ? { touchAction: 'pan-y pinch-zoom' } : {}
 ) as ViewStyle;
+
+/**
+ * Leaves a part out of the web's scroll anchoring, so a scroll view around it
+ * anchors on what follows it: a phone's pages, not the head above them.
+ */
+export const NO_SCROLL_ANCHOR = (NARROW_CSS_LOADS ? { overflowAnchor: 'none' } : {}) as ViewStyle;
 
 const PANE_FADE = (
   NARROW_CSS_LOADS

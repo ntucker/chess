@@ -1,8 +1,8 @@
 import { Text } from '@reactive/silk-native';
 import { type Href, Link, useRouter } from 'expo-router';
-import type { MouseEvent } from 'react';
-import { type GestureResponderEvent, StyleSheet } from 'react-native';
+import { StyleSheet } from 'react-native';
 
+import { isPlainPress } from '@/components/navigation';
 import { lineHeightOf } from '@/theme/theme';
 import { touchPadding } from '@/theme/touch';
 
@@ -22,7 +22,7 @@ export function FootnoteLink({ href, back, children }: Props) {
       href={href}
       style={styles.target}
       onPress={(event) => {
-        if (!back || !plainPress(event) || !router.canGoBack()) return;
+        if (!back || !isPlainPress(event) || !router.canGoBack()) return;
         event.preventDefault();
         router.back();
       }}
@@ -33,11 +33,6 @@ export function FootnoteLink({ href, back, children }: Props) {
     </Link>
   );
 }
-
-/** A tap, or a left click with no modifier key: other clicks open `href` as the browser does. */
-export const plainPress = (event: MouseEvent<HTMLAnchorElement> | GestureResponderEvent) =>
-  !('button' in event) ||
-  (event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey);
 
 const styles = StyleSheet.create({
   // On the link itself: a nested text can't take padding off the web.

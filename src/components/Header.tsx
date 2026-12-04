@@ -1,6 +1,5 @@
 import type Ionicons from '@expo/vector-icons/Ionicons';
 import { Inline, Pressable, Separator, Text } from '@reactive/silk-native';
-import { useRouter } from 'expo-router';
 import type { ComponentProps } from 'react';
 import { Image, View } from 'react-native';
 
@@ -8,6 +7,7 @@ import { BackButton, type BackStep } from '@/components/BackButton';
 import { Eyebrow } from '@/components/Eyebrow';
 import { HeaderButton } from '@/components/HeaderButton';
 import { LichessAccount } from '@/components/LichessAccount';
+import { usePushUnlessNavigating } from '@/components/navigation';
 import { CHEVRON_WIDTH, type Destination, PlaceLink } from '@/components/PlaceLink';
 import { SourceLink } from '@/components/SourceLink';
 import { ThemeSwitch } from '@/components/ThemeSwitch';
@@ -87,7 +87,8 @@ export function Header({
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Start over"
-            onPress={onRestart}
+            // Not the press event: `onRestart` takes nothing.
+            onPress={() => onRestart()}
             style={({ pressed, hovered }) => [
               styles.logoButton,
               (pressed || hovered) && styles.dimmed,
@@ -140,7 +141,7 @@ export function Header({
 
 /** The header's Import icon: opens the page that imports a game to review. */
 function ImportButton() {
-  const router = useRouter();
+  const push = usePushUnlessNavigating();
   return (
     <Tip tip="Import a game">
       <HeaderButton
@@ -148,7 +149,7 @@ function ImportButton() {
         iconSize={20}
         accessibilityRole="button"
         accessibilityLabel="Import a game"
-        onPress={() => router.push('/import')}
+        onPress={() => push('/import')}
       />
     </Tip>
   );
