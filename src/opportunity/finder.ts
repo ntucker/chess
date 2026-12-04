@@ -269,7 +269,7 @@ function confirm(
   const played = repliesAt(cue, undefined, context);
   const best = legalChild(cue, replies[0], 0);
   const rest = payoff(best, { before, cue: after }, context);
-  const known = played && cueGain(cue, after, played, context);
+  const known = played && cueGain(cue, after, played.shares, context);
   if (!played || !rest || !known) return 'pending';
   const found = replies.reduce((sum, uci) => sum + (played.shares[uci] ?? 0), 0);
   const { gain, estimate } = known;
@@ -292,20 +292,21 @@ function confirm(
 }
 
 /**
- * What knowing the cue is worth where its band plays `played` there
- * (`gainIfKnown`), from `after`, the cue's final analysis, and whether that
- * is an estimate (Rules); undefined while a reply awaits its full search.
- * The importer calls it again for each band's replies at a find's cue.
+ * What knowing the cue is worth where its band plays its replies there by
+ * `shares` (`gainIfKnown`), from `after`, the cue's final analysis, and
+ * whether that is an estimate (Rules); undefined while a reply awaits its
+ * full search. The importer calls it again for each band's replies at a
+ * find's cue.
  */
 export function cueGain(
   cue: Node,
   after: FinalAnalysis,
-  played: Replies,
+  shares: Replies['shares'],
   context: Context,
 ): { readonly gain: number; readonly estimate: boolean } | undefined {
-  const losses = replyLosses(cue, after, played.shares, context);
+  const losses = replyLosses(cue, after, shares, context);
   if (!losses) return undefined;
-  const { gain, covered } = gainIfKnown(played.shares, losses);
+  const { gain, covered } = gainIfKnown(shares, losses);
   return { gain, estimate: covered < context.limits.estimateCoverage };
 }
 
