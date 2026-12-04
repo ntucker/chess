@@ -241,11 +241,14 @@ export function legalMoveCount(line: readonly string[]): number {
   return countLegalMoves(last!);
 }
 
-/** The key of the position after `line` and the move that reached it, without the rest of the line's steps. */
-export function lastStep(line: readonly string[]): Pick<Step, 'key' | 'move'> {
+/**
+ * The key of the position after `line` and the move that reached it, without
+ * the rest of the line's steps; from `pos`, played on in place, as `playLine`.
+ */
+export function lastStep(line: readonly string[], pos?: Chess): Pick<Step, 'key' | 'move'> {
   let last: Pick<Step, 'key' | 'move'> | undefined;
   // Each step is one object, changed by the next: keep what it holds now.
-  for (const { key, move } of playLine(line)) last = { key, move };
+  for (const { key, move } of playLine(line, pos)) last = { key, move };
   return last!;
 }
 

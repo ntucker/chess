@@ -29,8 +29,15 @@ const SHIPPED = readShippedLesson('stafford');
 /** The 1400 band, the plan's example. */
 const BAND_1400 = SHIPPED.popularity!.ratingBands.indexOf(1400);
 
-/** Shipped Stafford with the fixture's lines at 5…Bc5, which walk past a mate the importer stops at. */
-const STAFFORD = withLines(SHIPPED, BC5);
+/** 6.Bg5 Nxe4, a set-up further down 5…Bc5's lines that stores lines of its own. */
+const NXE4 = [...BC5, 'Bg5', 'Nxe4'];
+
+/**
+ * Shipped Stafford with the fixture's lines at 5…Bc5 and at 6.Bg5 Nxe4,
+ * whose own lines the guide reads there: they walk past a mate the importer
+ * stops at.
+ */
+const STAFFORD = withLines(withLines(SHIPPED, BC5), NXE4);
 
 const lessonGuide = (lesson: Lesson, sans: string[], band: number | undefined) =>
   opportunityGuide(lesson, keyAfter(...sans), band)!;
@@ -54,7 +61,44 @@ describe('opportunityGuide', () => {
     const bg5 = reply(guide, 'Bg5');
     expect(bg5.answer?.san).toBe('Nxe4');
     expect(bg5.setsUp).toBe(true);
-    expect(guide.nested.map(({ next }) => next)).toContain(keyAfter(...BC5, 'Bg5', 'Nxe4'));
+    expect(guide.nested.map(({ next }) => next)).toContain(keyAfter(...NXE4));
+  });
+
+  it("reads a set-up's own lines under a row that reaches it, so its answers match its own guide", () => {
+    // 6.Be2 Ng4 7.O-O h5 8.h3 Qd6 is a set-up with lines walked deeper than 5…Bc5's.
+    const qd6 = [...BC5, 'Be2', 'Ng4', 'O-O', 'h5', 'h3', 'Qd6'];
+    const own = lessonGuide(SHIPPED, qd6, BAND_1400);
+    const row = rows(lessonGuide(SHIPPED, BC5, BAND_1400).replies).find(
+      ({ next }) => next === keyAfter(...qd6),
+    )!;
+    const bxg4 = row.replies.find(({ move }) => move.san === 'Bxg4')!;
+    expect(bxg4.answer?.san).toBe('hxg4');
+    expect(own.cause?.reply).toMatchObject({ move: { san: 'Bxg4' }, answer: { san: 'hxg4' } });
+    // The same replies below as the set-up's own guide, but for where each row sits: its
+    // id and path count from 5…Bc5, and only a guide's own set-up marks a best defence.
+    const read = ({ id: _, path: __, best: ___, replies, ...rest }: GuideReply): unknown => ({
+      ...rest,
+      replies: replies.map(read),
+    });
+    expect(row.replies.map(read)).toEqual(own.replies.map(read));
+    expect(bxg4.path).toEqual(uciLine(...qd6, 'Bxg4', 'hxg4').slice(BC5.length));
+  });
+
+  it('keeps to the stored node where a line comes back to a set-up whose lines it reads', () => {
+    // 6.Nc3 Ng8 7.Nb1 Nf6 is 5…Bc5 again.
+    const [nc3, ng8, nb1, nf6] = uciLine(...BC5, 'Nc3', 'Ng8', 'Nb1', 'Nf6').slice(BC5.length);
+    const lesson = storingLines(SHIPPED, BC5, {
+      moves: [
+        {
+          uci: nc3,
+          then: {
+            moves: [{ uci: ng8, then: { moves: [{ uci: nb1, then: { moves: [{ uci: nf6 }] } }] } }],
+          },
+        },
+      ],
+    });
+    const [back] = lessonGuide(lesson, BC5, BAND_1400).replies[0].replies;
+    expect(back).toMatchObject({ next: keyAfter(...BC5), replies: [], setsUp: false });
   });
 
   it('is the same with games removed from every learner move: our moves are never picked by games', () => {
