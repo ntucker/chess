@@ -100,7 +100,7 @@ export async function guideSetups(
  * its best defence, our answer to each mistake (`withAnswers`), and each
  * band's games (`counted`).
  */
-async function setupLines(
+export async function setupLines(
   entered: Node,
   measured: readonly (Setup | undefined)[],
   answers: Answers,
@@ -124,7 +124,7 @@ async function setupLines(
  * asking each band's host (`hosts`, in the bands' order) for the replies it
  * lacks, a level of the tree a round; `asking` hears how many each round asks for.
  */
-export const counted = (
+const counted = (
   lines: SetupNode,
   entered: Node,
   hosts: readonly FinderHost[],
@@ -237,7 +237,7 @@ function fragment(
 }
 
 /** The reply that punishes the mistake leading to `cue` (`punishingReply`), which the walk searched. */
-export function reply(answers: Answers, cue: Node): Uci {
+function reply(answers: Answers, cue: Node): Uci {
   const uci = punishingReply(answers, cue);
   if (!uci) throw new Error(`No search names a reply at the cue ${cue.key}`);
   return uci;

@@ -9,10 +9,11 @@ import type { Role, Square } from 'chessops/types';
 import { makeSquare, parseUci, roleToChar } from 'chessops/util';
 
 import { type Color, playMove, positionKey, readPositionKey, type TakenRole } from '@/game/replay';
-import type { Lesson, PositionKey, SetupNode, Uci } from '@/lesson/lesson';
+import { cached } from '@/lesson/cache';
+import type { Lesson, PositionKey, Uci } from '@/lesson/lesson';
 import { lessonOpportunities } from '@/lesson/opportunities';
+import { bandLines, type GuideLines } from '@/lesson/opportunityGuide';
 import { setupTree } from '@/lesson/setupTree';
-import { bandShare } from '@/lesson/share';
 
 /**
  * What makes two punishing moves one trap, by side: the piece that moves, its
@@ -49,12 +50,17 @@ export function trapKey(position: Chess, answer: Uci): TrapKey {
   };
 }
 
+/** A piece's letter in a key or a report: `N` for a knight, `P` for a pawn. */
+export const roleLetter = (role: Role) => roleToChar(role).toUpperCase();
+
 /** `key` written as one move, the piece it takes after the `x`: `Qh2#`, `QxPh2#`, `BxPf2+`. */
 export function trapName({ role, to, takes, promotes, ends }: TrapKey): string {
-  const letter = (piece: Role) => roleToChar(piece).toUpperCase();
   const mark = ends === 'mate' ? '#' : ends === 'check' ? '+' : '';
-  return `${letter(role)}${takes ? `x${letter(takes)}` : ''}${makeSquare(to)}${promotes ? `=${letter(promotes)}` : ''}${mark}`;
+  return `${roleLetter(role)}${takes ? `x${roleLetter(takes)}` : ''}${makeSquare(to)}${promotes ? `=${roleLetter(promotes)}` : ''}${mark}`;
 }
+
+/** `key` as one string, equal for equal keys: `black Qh2#`. */
+export const familyId = (key: TrapKey) => `${key.side} ${trapName(key)}`;
 
 /** A mistake on a set-up's lines and its answer: a "?" row of the opportunity guide's tree. */
 export interface TrapMember {
@@ -79,38 +85,48 @@ export interface TrapFamily {
   readonly members: readonly TrapMember[];
 }
 
-/** A set-up's tree (`setupTree`) and how likely the board reaches it, where known. */
+/** A set-up's lines read in one band (`GuideLines`), the moves into it, and how likely the board reaches it, where known. */
 export interface SetupLines {
   readonly setup: PositionKey;
-  readonly lines: SetupNode;
+  /** The moves from the start through the entering move. */
+  readonly line: readonly Uci[];
+  readonly lines: GuideLines;
   readonly reach?: number;
 }
 
 /**
  * Every answered mistake on `lesson`'s set-up trees in families, the largest
  * first; `band` (an index into the lesson's rating bands) orders them by
- * reach from the lesson's start (`lessonOpportunities`).
+ * reach from the lesson's start (`lessonOpportunities`). Worked out once per
+ * lesson and band.
  */
-export const trapFamilies = (lesson: Lesson, band: number | undefined): TrapFamily[] =>
-  familiesOf(lessonSetupLines(lesson, band), band);
+export function trapFamilies(lesson: Lesson, band: number | undefined): TrapFamily[] {
+  return cached(families, lesson, `${band}`, () => familiesOf(lessonSetupLines(lesson, band)));
+}
 
-/** Each of `lesson`'s set-up trees (`setupTree`), with its reach in `band` where the opportunity list ranks it. */
+const families = new WeakMap<Lesson, Map<string, TrapFamily[]>>();
+
+/**
+ * Each set-up the lesson's opportunity list holds, its tree (`setupTree`)
+ * read in `band` as the guide reads it, with its reach there.
+ */
 export function lessonSetupLines(lesson: Lesson, band: number | undefined): SetupLines[] {
   const reach = new Map(
     lessonOpportunities(lesson, band, []).setups.map(({ key, reach }) => [key, reach]),
   );
-  return Object.keys(lesson.positions).flatMap((setup): SetupLines[] => {
-    const lines = setupTree(lesson, setup);
-    return lines ? [{ setup, lines, reach: reach.get(setup) }] : [];
+  // The line in, without a band, as the guide takes it.
+  return lessonOpportunities(lesson, undefined, []).setups.flatMap(({ key, line }) => {
+    const tree = setupTree(lesson, key);
+    return tree ? [{ setup: key, line, lines: bandLines(tree, band), reach: reach.get(key) }] : [];
   });
 }
 
 /** The families of the answered mistakes on `trees` (`trapFamilies`). */
-export function familiesOf(trees: readonly SetupLines[], band: number | undefined): TrapFamily[] {
+export function familiesOf(trees: readonly SetupLines[]): TrapFamily[] {
   const families = new Map<string, { key: TrapKey; members: Map<PositionKey, TrapMember> }>();
   for (const tree of trees) {
-    for (const { member, key } of mistakesOn(tree, band)) {
-      const id = `${key.side} ${trapName(key)}`;
+    for (const { member, key } of mistakesOn(tree)) {
+      const id = familyId(key);
       const family = families.get(id) ?? { key, members: new Map() };
       families.set(id, family);
       // One member per position: a mistake reached on several trees counts once, by its likeliest way there.
@@ -130,31 +146,28 @@ const byReach = (a: TrapMember, b: TrapMember) => (b.reach ?? -1) - (a.reach ?? 
 const reachSum = (members: readonly TrapMember[]) =>
   members.reduce((sum, { reach }) => sum + (reach ?? 0), 0);
 
-/** Each answered mistake on `tree`'s lines, with its answer's key. */
-function* mistakesOn(
-  { setup, lines, reach }: SetupLines,
-  band: number | undefined,
-): Generator<{ member: TrapMember; key: TrapKey }> {
-  const start = readPositionKey(setup)!;
-  // The erring side moves at the set-up.
-  const erring = start.turn;
+/**
+ * Each answered mistake on `tree`'s lines, with its answer's key. Only the
+ * erring side's replies carry shares, so the punishing side's moves count as
+ * certain.
+ */
+function* mistakesOn({
+  setup,
+  lines,
+  reach,
+}: SetupLines): Generator<{ member: TrapMember; key: TrapKey }> {
   const visit = function* (
-    node: SetupNode,
+    replies: GuideLines,
     position: Chess,
     moves: readonly Uci[],
     reached: number | undefined,
   ): Generator<{ member: TrapMember; key: TrapKey }> {
-    const share = bandShare(node, band);
-    for (const move of node.moves) {
-      const after = position.clone();
-      if (!playMove(after, move.uci))
-        throw new Error(`${move.uci} is illegal at ${positionKey(position)}`);
-      const line = [...moves, move.uci];
-      // Only the erring side's moves carry chances; the punishing side's count as certain.
-      const odds = position.turn === erring ? share(move) : 1;
-      const here = reached === undefined || odds === undefined ? undefined : reached * odds;
-      const answer = move.then?.moves[0]?.uci;
-      if (move.cost !== undefined && answer) {
+    for (const { uci, share, cost, answer, then } of replies) {
+      const after = played(position, uci);
+      const line = [...moves, uci];
+      const here = reached === undefined || share === undefined ? undefined : reached * share;
+      if (!answer) continue;
+      if (cost !== undefined) {
         yield {
           member: {
             setup,
@@ -166,8 +179,18 @@ function* mistakesOn(
           key: trapKey(after, answer),
         };
       }
-      if (move.then) yield* visit(move.then, after, line, here);
+      if (then) yield* visit(then, played(after, answer), [...line, answer], here);
     }
   };
-  yield* visit(lines, start, [], reach);
+  yield* visit(lines, readPositionKey(setup)!, [], reach);
+}
+
+/** The position after `uci` at `position`, without writing its SAN as `playMove` does. */
+function played(position: Chess, uci: Uci): Chess {
+  const move = parseUci(uci);
+  if (!move || !position.isLegal(move))
+    throw new Error(`${uci} is illegal at ${positionKey(position)}`);
+  const after = position.clone();
+  after.play(move);
+  return after;
 }

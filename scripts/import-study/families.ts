@@ -1,7 +1,7 @@
 /**
  * The trap family report (piece A1 of docs/plans/trap-families.md): every
  * answered mistake on a lesson's set-up trees, grouped by the move that
- * punishes it (`trapFamilies`), with a link to each board in the live app.
+ * punishes it (`familiesOf`), with a link to each board in the live app.
  * Two checks the plan asks for come after: whether a pawn capture splits one
  * trap (Qh2# and QxPh2#), and the same mistakes grouped instead by our pieces
  * before the mistake and what the trap wins (`partsKey`), an exploratory
@@ -13,52 +13,33 @@
  */
 import { join } from 'node:path';
 
-import { attacks, between, kingAttacks } from 'chessops/attacks';
 import { Chess } from 'chessops/chess';
 import { makeFen } from 'chessops/fen';
-import { SquareSet } from 'chessops/squareSet';
-import type { Role, Square } from 'chessops/types';
-import { makeSquare, parseUci, roleToChar } from 'chessops/util';
 
 import { percent } from '@/analysis/quality';
 import { siteUrl } from '@/files/basePath';
-import { VALUES } from '@/game/material';
-import {
-  type Color,
-  COLORS,
-  opposite,
-  parseMoves,
-  playMove,
-  readPositionKey,
-  withTurn,
-} from '@/game/replay';
-import {
-  type Lesson,
-  type PositionKey,
-  ratingBandIndex,
-  type SetupNode,
-  type Uci,
-} from '@/lesson/lesson';
+import { type Color, COLORS, parseMoves, playMove, readPositionKey } from '@/game/replay';
+import { type Lesson, ratingBandIndex, type Uci } from '@/lesson/lesson';
+import { bandLines } from '@/lesson/opportunityGuide';
 import {
   familiesOf,
+  familyId,
+  lessonSetupLines,
   type SetupLines,
   type TrapFamily,
-  type TrapKey,
   type TrapMember,
-  lessonSetupLines,
   trapName,
 } from '@/opportunity/families';
 import { findSetups } from '@/opportunity/setups';
 import { walkTo } from '@/opportunity/walk';
 import { positionHref } from '@/review/address';
-import { exchangeGain } from '@/review/exchange';
 
 import { args, flag, numberedAfter, write } from './cli';
-import { linesTo, startOf } from './engineCheck';
+import { startOf } from './engineCheck';
 import { FIND_BAND, positionHost, settleFind } from './finderHost';
-import { counted, reply } from './guideSetups';
+import { setupLines } from './guideSetups';
 import { readLessonFile } from './register';
-import { mergeLines, withAnswers } from './setupLines';
+import { partsKey } from './trapParts';
 
 const USAGE =
   'Usage: yarn families <lesson> [--band 1400] [--examples 3] [--json] [--out report.md]\n' +
@@ -66,14 +47,13 @@ const USAGE =
 
 const ROOT = join(__dirname, '../..');
 
-/** Where the report's set-ups come from: their trees, the side they are for, and the moves from the start to each. */
+/** Where the report's set-ups come from: their trees, from `start`, and the side they are for. */
 interface Source {
   readonly title: string;
   readonly side: Color;
   readonly start: Chess;
   readonly trees: readonly SetupLines[];
   readonly families: readonly TrapFamily[];
-  readonly lineTo: (setup: PositionKey) => readonly Uci[];
 }
 
 async function main() {
@@ -100,16 +80,13 @@ async function main() {
 
 function lessonSource(lesson: Lesson, rating: number): Source {
   const band = ratingBandIndex(lesson.popularity?.ratingBands ?? [], rating);
-  const start = startOf(lesson);
-  const lines = linesTo(lesson);
   const trees = lessonSetupLines(lesson, band);
   return {
     title: `${lesson.title} (${lesson.side}), lichess ${lesson.popularity?.ratingBands[band] ?? rating} band`,
     side: lesson.side,
-    start,
+    start: startOf(lesson),
     trees,
-    families: familiesOf(trees, band),
-    lineTo: (setup) => lines.get(setup)?.line ?? [],
+    families: familiesOf(trees),
   };
 }
 
@@ -125,25 +102,25 @@ async function movesSource(moves: string, side: Color | undefined, band: number)
       findSetups({ start: fen, line, side, answers: host.answers }),
     );
     const trees: SetupLines[] = [];
-    const lineTo = new Map<PositionKey, Uci[]>();
     for (const setup of setups) {
       const into = [...line, ...setup.line];
       const entered = walkTo(fen, into)!;
-      const merged = mergeLines([setup.lines], [0]).lines;
-      if (!merged) continue;
-      const answered = withAnswers(merged, entered, (cue) => reply(host.answers, cue));
-      const lines = await counted(answered, entered, [host], () => undefined);
-      trees.push({ setup: entered.key, lines, reach: setup.reach });
-      lineTo.set(entered.key, into);
+      const { lines } = await setupLines(entered, [setup], host.answers, [host], [0], () => {});
+      // The tree counts one band's games (the host's), at index 0.
+      if (lines)
+        trees.push({
+          setup: entered.key,
+          line: into,
+          lines: bandLines(lines, 0),
+          reach: setup.reach,
+        });
     }
     return {
       title: `${side} after ${numberedAfter(start, [], line)}, lichess ${band} band`,
       side,
       start,
       trees,
-      // The trees count one band's games (the host's), at index 0.
-      families: familiesOf(trees, 0),
-      lineTo: (setup: PositionKey) => lineTo.get(setup) ?? [],
+      families: familiesOf(trees),
     } satisfies Source;
   } finally {
     host.stop();
@@ -164,8 +141,11 @@ interface ReportGroup {
   readonly name: string;
   readonly positions: number;
   readonly examples: readonly Example[];
-  /** The punishing moves a group by our set-up's pieces holds. */
-  readonly answers?: readonly string[];
+}
+
+/** A group by our set-up's pieces: a `ReportGroup` and the punishing moves it holds. */
+interface PartsGroup extends ReportGroup {
+  readonly answers: readonly string[];
 }
 
 /** What the report says (`--json` writes it as it is). */
@@ -185,7 +165,7 @@ interface FamilyReport {
 /** The mistakes grouped by our set-up's pieces (`partsKey`). */
 interface PartsReport {
   /** The groups spanning two or more positions, largest first, and how many mistakes they hold. */
-  readonly groups: readonly ReportGroup[];
+  readonly groups: readonly PartsGroup[];
   readonly inGroups: number;
   /** Mistakes without a key: their line wins nothing, or none of our pieces bear on what it wins. */
   readonly unknown: number;
@@ -198,10 +178,14 @@ function familyReport(source: Source, examples: number): FamilyReport {
   const group = (name: string, members: readonly TrapMember[]): ReportGroup => ({
     name,
     positions: members.length,
-    examples: distinctBoards(members.map((member) => example(source, member))).slice(0, examples),
+    examples: boards(source, members, examples),
   });
-  const named = (family: TrapFamily) =>
-    group(`${family.key.side} ${trapName(family.key)}`, family.members);
+  const reports = new Map<TrapFamily, ReportGroup>();
+  const named = (family: TrapFamily) => {
+    const report = reports.get(family) ?? group(familyId(family.key), family.members);
+    reports.set(family, report);
+    return report;
+  };
   const shared = families.filter(({ members }) => members.length > 1);
   return {
     title: source.title,
@@ -213,10 +197,6 @@ function familyReport(source: Source, examples: number): FamilyReport {
     parts: partsReport(source, group),
   };
 }
-
-/** `examples` without those whose board before the mistake an earlier one already shows. */
-const distinctBoards = (examples: readonly Example[]) =>
-  examples.filter(({ fen }, at) => examples.findIndex((other) => other.fen === fen) === at);
 
 /** `part` of `whole` as a percentage, none of nothing. */
 const share = (part: number, whole: number) => (whole ? percent(part / whole) : '0%');
@@ -271,18 +251,32 @@ function markdown(report: FamilyReport): string {
   ].join('\n');
 }
 
-/** `member`'s board before the mistake, with its link in the live app: the mistake and the answer are there to step through. */
-function example(source: Source, member: TrapMember): Example {
-  const into = [...source.lineTo(member.setup), ...member.moves];
-  const before = source.start.clone();
-  for (const uci of into.slice(0, -1)) playMove(before, uci);
-  return {
-    label: numberedAfter(source.start, into.slice(0, -1), [into.at(-1)!, member.answer]),
-    href: siteUrl(positionHref([...into, member.answer], into.length - 1, source.side)),
-    fen: makeFen(before.toSetup()),
-    mistake: into.at(-1)!,
-    answer: member.answer,
-  };
+/**
+ * The boards of the first `count` of `members` whose board before the
+ * mistake differs, each with its link in the live app: the mistake and the
+ * answer are there to step through.
+ */
+function boards(source: Source, members: readonly TrapMember[], count: number): Example[] {
+  const lines = new Map(source.trees.map(({ setup, line }) => [setup, line]));
+  const shown = new Set<string>();
+  const examples: Example[] = [];
+  for (const member of members) {
+    if (examples.length >= count) break;
+    const before = readPositionKey(member.setup)!;
+    for (const uci of member.moves.slice(0, -1)) playMove(before, uci);
+    const fen = makeFen(before.toSetup());
+    if (shown.has(fen)) continue;
+    shown.add(fen);
+    const into = [...lines.get(member.setup)!, ...member.moves];
+    examples.push({
+      label: numberedAfter(source.start, into.slice(0, -1), [into.at(-1)!, member.answer]),
+      href: siteUrl(positionHref([...into, member.answer], into.length - 1, source.side)),
+      fen,
+      mistake: into.at(-1)!,
+      answer: member.answer,
+    });
+  }
+  return examples;
 }
 
 /**
@@ -291,15 +285,14 @@ function example(source: Source, member: TrapMember): Example {
  * with), the most positions first.
  */
 function pawnPairs(families: readonly TrapFamily[]): (readonly [TrapFamily, TrapFamily])[] {
-  const id = ({ side, role, to, promotes, ends }: TrapKey) =>
-    `${side} ${role} ${to} ${promotes} ${ends}`;
   const quiet = new Map(
-    families.filter(({ key }) => !key.takes).map((family) => [id(family.key), family]),
+    families.filter(({ key }) => !key.takes).map((family) => [familyId(family.key), family]),
   );
   const size = ([a, b]: readonly [TrapFamily, TrapFamily]) => a.members.length + b.members.length;
   return families
     .flatMap((family) => {
-      const other = family.key.takes === 'pawn' && quiet.get(id(family.key));
+      const other =
+        family.key.takes === 'pawn' && quiet.get(familyId({ ...family.key, takes: undefined }));
       return other ? [[other, family] as const] : [];
     })
     .sort((a, b) => size(b) - size(a));
@@ -315,6 +308,7 @@ function partsReport(
   source: Source,
   group: (name: string, members: readonly TrapMember[]) => ReportGroup,
 ): PartsReport {
+  const trees = new Map(source.trees.map((tree) => [tree.setup, tree]));
   const groups = new Map<string, { members: TrapMember[]; answers: Set<string> }>();
   // How many groups each family of two or more positions falls into.
   const spread: number[] = [];
@@ -322,8 +316,7 @@ function partsReport(
   for (const family of source.families) {
     const keys = new Set<string>();
     for (const member of family.members) {
-      const tree = source.trees.find(({ setup }) => setup === member.setup);
-      const key = tree && partsKey(tree, member);
+      const key = partsKey(trees.get(member.setup)!, member);
       if (!key) {
         unknown++;
         continue;
@@ -348,124 +341,6 @@ function partsReport(
     unknown,
     spread: spread.length ? sum(spread) / spread.length : 0,
   };
-}
-
-const value = (role: Role) => (role === 'king' ? 100 : VALUES[role]);
-const letter = (role: Role) => roleToChar(role).toUpperCase();
-
-/**
- * `member`'s group by our set-up's pieces (see `partsReport`), or undefined
- * where its line on `tree` wins nothing.
- */
-function partsKey(tree: SetupLines, member: TrapMember): string | undefined {
-  const before = readPositionKey(tree.setup)!;
-  for (const uci of member.moves.slice(0, -1)) playMove(before, uci);
-  const mistake = parseUci(member.moves.at(-1)!);
-  if (!mistake || !('from' in mistake)) return undefined;
-  const us = opposite(before.turn);
-  const won = wins(tree, member);
-  if (!won) return undefined;
-  // The piece's square before the mistake, where the mistake moved it.
-  const square =
-    won.square === mistake.to &&
-    won.role !== 'king' &&
-    before.board.get(mistake.from)?.role === won.role
-      ? mistake.from
-      : won.square;
-  const at = won.role === 'king' ? before.board.kingOf(opposite(us))! : square;
-  const zone = won.role === 'king' ? kingAttacks(at).with(at) : SquareSet.fromSquare(at);
-  const aimed = [...before.board[us].diff(before.board.pawn).diff(before.board.king)].filter(
-    (from) => aims(before, from, zone, at),
-  );
-  if (!aimed.length) return undefined;
-  const roles = aimed
-    .map((from) => letter(before.board.get(from)!.role))
-    .sort()
-    .join('');
-  return `${letter(won.role)} ${makeSquare(at)} ← ${roles}`;
-}
-
-/** Whether our piece on `from` in `pos` bears on `zone`: attacks it, through one piece, or attacks a guard of `target`. */
-function aims(pos: Chess, from: Square, zone: SquareSet, target: Square): boolean {
-  const piece = pos.board.get(from)!;
-  const occupied = pos.board.occupied;
-  const hits = attacks(piece, from, occupied);
-  if (hits.intersects(zone)) return true;
-  const slider = piece.role === 'bishop' || piece.role === 'rook' || piece.role === 'queen';
-  const through =
-    slider &&
-    [...zone].some(
-      (square) =>
-        attacks(piece, from, SquareSet.empty()).has(square) &&
-        between(from, square).intersect(occupied).size() === 1,
-    );
-  if (through) return true;
-  const theirs = pos.board[opposite(piece.color)];
-  return [...theirs.intersect(hits)].some(
-    (guard) => guard !== target && attacks(pos.board.get(guard)!, guard, occupied).has(target),
-  );
-}
-
-/** A piece of theirs a trap wins, by its square after the mistake. */
-interface Won {
-  readonly role: Role;
-  readonly square: Square;
-}
-
-/**
- * What `member`'s answer line on `tree` wins, following the opponent's
- * likeliest reply each turn: their king where it mates, else the most
- * valuable piece of theirs our moves take, else what we would win next
- * where the line stops (`threatened`).
- */
-function wins(tree: SetupLines, member: TrapMember): Won | undefined {
-  const pos = readPositionKey(tree.setup)!;
-  let node: SetupNode | undefined = tree.lines;
-  for (const uci of member.moves) {
-    playMove(pos, uci);
-    node = node?.moves.find((move) => move.uci === uci)?.then;
-  }
-  const us = pos.turn;
-  const king = (): Won => ({ role: 'king', square: pos.board.kingOf(opposite(us))! });
-  // Where each of their pieces stood after the mistake, by where it stands now, so a piece taken after it moved is named by where the trap found it.
-  const origin = new Map<Square, Square>(
-    [...pos.board[opposite(us)]].map((square) => [square, square]),
-  );
-  let best: Won | undefined;
-  for (let uci: Uci | undefined = member.answer; uci; uci = node?.moves[0]?.uci) {
-    const move = parseUci(uci);
-    if (!move || !('from' in move)) break;
-    const ours = pos.turn === us;
-    const played = playMove(pos, uci);
-    if (!played) break;
-    if (ours && played.captured) {
-      // The taken piece's square: the landing square, or the pawn behind it en passant.
-      const at = origin.has(move.to) ? move.to : move.to + (us === 'white' ? -8 : 8);
-      const role = played.captured;
-      if (!best || value(role) > value(best.role)) best = { role, square: origin.get(at) ?? at };
-      origin.delete(at);
-    } else if (!ours) {
-      origin.set(move.to, origin.get(move.from) ?? move.from);
-      origin.delete(move.from);
-    }
-    node = node?.moves.find((next) => next.uci === uci)?.then;
-    if (pos.isCheckmate()) return king();
-  }
-  if (node?.end === 'mate') return king();
-  return best ?? threatened(pos, us, origin);
-}
-
-/**
- * The most valuable piece of theirs that `us` would win next at `pos`, where
- * a line ends with a threat rather than a capture (a pin, a fork), by its
- * square after the mistake (`origin`).
- */
-function threatened(pos: Chess, us: Color, origin: ReadonlyMap<Square, Square>): Won | undefined {
-  const ours = withTurn(pos, us);
-  const won = [...pos.board[opposite(us)].diff(pos.board.king)]
-    .filter((square) => exchangeGain(ours, square) > 0)
-    .map((square) => ({ role: pos.board.get(square)!.role, square: origin.get(square) ?? square }));
-  return won.sort((a, b) => value(b.role) - value(a.role))[0];
 }
 
 main().catch((error: unknown) => {

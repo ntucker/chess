@@ -218,7 +218,7 @@ export const holdsMistake = (lines: GuideLines) => lines.some(({ cost }) => cost
  * A lesson's set-up's lines (`setupTree`: its stored lines, each nested
  * set-up's own below it) read in `band`: each reply's share there.
  */
-function bandLines(node: SetupNode, band: number | undefined): GuideLines {
+export function bandLines(node: SetupNode, band: number | undefined): GuideLines {
   const share = bandShare(node, band);
   return node.moves.map((move) => {
     const ours = move.then;
