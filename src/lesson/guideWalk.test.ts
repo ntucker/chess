@@ -8,7 +8,7 @@ import type { SetupNode } from './lesson';
 import { keyAfter, readShippedLesson, uci, uciLine } from './lesson.fixture';
 import { guideMarks, steering } from './marks';
 import { BC5, storingLines } from './opportunityGuide.fixture';
-import { opportunityGuide } from './opportunityGuide';
+import { type GuideReply, guideRows, opportunityGuide } from './opportunityGuide';
 import { bookMoves, candidates } from './select';
 
 const STAFFORD = readShippedLesson('stafford');
@@ -50,6 +50,16 @@ describe('guideWalk', () => {
     expect(movesAt(BC5.slice(0, -2))).toEqual([uci(...BC5.slice(0, -1))]);
   });
 
+  it("plays every row the guide shows, nested set-ups' own lines too", () => {
+    const shown = guideRows(GUIDE).filter((row): row is GuideReply => row !== undefined);
+    // 6.Be2 Ng4 7.O-O h5 is a set-up with lines of its own, which go on past 5…Bc5's.
+    expect(shown.map(({ next }) => next)).toContain(
+      keyAfter(...BC5, 'Be2', 'Ng4', 'O-O', 'h5', 'h3', 'Qd6'),
+    );
+    for (const { after, answer } of shown.filter(({ answer }) => answer))
+      expect(WALK.positions[after]?.moves.map(({ uci }) => uci)).toContain(answer!.uci);
+  });
+
   it('leaves the lesson as it is, and is the same walk asked again', () => {
     const at = keyAfter(...BC5, 'Be2');
     expect(STAFFORD.positions[at].moves.map(({ uci }) => uci)).toEqual([uci(...BC5, 'Be2', 'h5')]);
@@ -60,27 +70,6 @@ describe('guideWalk', () => {
     const mate = keyAfter(...BC5, 'Bg5', 'Nxe4', 'Bxd8', 'Bxf2+');
     expect(linePlace(WALK, mate)).toBe('end');
     expect(linePlace(WALK, keyAfter(...BC5))).toBe('inside');
-  });
-
-  it('goes on past a book move where a stored line does: 6.Be2 h5 7.O-O', () => {
-    const be2 = [...BC5, 'Be2'];
-    const line: SetupNode = {
-      moves: [
-        {
-          uci: uci(...be2),
-          then: {
-            moves: [
-              { uci: uci(...be2, 'Ng4') },
-              { uci: uci(...be2, 'h5'), then: { moves: [{ uci: uci(...be2, 'h5', 'O-O') }] } },
-            ],
-          },
-        },
-      ],
-    };
-    const lesson = storingLines(STAFFORD, BC5, line);
-    const walk = guideWalk(lesson, GUIDE);
-    expect(linePlace(walk, keyAfter(...be2, 'h5'))).toBe('inside');
-    expect(linePlace(walk, keyAfter(...be2, 'h5', 'O-O'))).toBe('end');
   });
 
   it("takes no counts at a line's end, where another line may go on with its own", () => {

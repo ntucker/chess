@@ -14,6 +14,7 @@ import { countedReplies } from './cleanRun';
 import type { Lesson, LessonMove, LessonPosition, PositionKey, SetupNode, Uci } from './lesson';
 import type { GuideReply, OpportunityGuide } from './opportunityGuide';
 import { guideMove } from './select';
+import { setupTree } from './setupTree';
 import { positionGames } from './share';
 
 /** The part of a guide its walk reads: where its set-up is and the moves that get there. */
@@ -21,7 +22,7 @@ type GuideRoute = Pick<OpportunityGuide, 'key' | 'line'>;
 
 /**
  * `lesson` cut to the walk of `guide`: the moves that get to its set-up, then
- * the lines stored there (`SetupMeasure.lines`), each opponent's reply with
+ * its lines as the guide reads them (`setupTree`), each opponent's reply with
  * its counts and each answer of the learner's the lesson doesn't book a guide
  * move (`LessonMove.guided`). Where the learner moves, the lesson's book moves
  * stay beside the guide's, so "book" means the same as in the lesson: after
@@ -92,7 +93,7 @@ function buildWalk(lesson: Lesson, { key, line }: GuideRoute): Lesson {
   };
   const pos = parsePosition(lesson.start)!;
   for (const uci of line) play(pos, uci);
-  const lines = lesson.positions[key].setup?.lines;
+  const lines = setupTree(lesson, key);
   if (lines) walkLines(lines, pos);
   return { ...lesson, positions };
 }

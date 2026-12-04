@@ -2,7 +2,7 @@
  * An opened opportunity's guide (docs/plans/opportunity-guide.md, pieces 6
  * and 10), built one way from either source of lines (`guideOf`): those the
  * importer stored under one of a lesson's set-ups, read for the opponent's
- * band, each set-up further down from its own (`storedLines`), or those a
+ * band, each set-up further down from its own (`setupTree`), or those a
  * measure walked behind the board for a saved or found set-up
  * (`walkedLines`). Every opponent reply shows with its share; the learner's
  * move after it is the walk's, never picked by how often the learner's side
@@ -12,12 +12,10 @@ import type { Chess } from 'chessops/chess';
 
 import {
   gameResult,
-  lastStep,
   parsePosition,
   playLine,
   playMove,
   positionKey,
-  readPositionKey,
   shownMove,
 } from '@/game/replay';
 
@@ -35,6 +33,7 @@ import {
 import { startsWith } from './openings';
 import { lessonOpportunities, type SetupOpportunity } from './opportunities';
 import { guideMove, lineKeys } from './select';
+import { setupTree } from './setupTree';
 import { bandShare } from './share';
 import type { GuideRowPreview } from './view';
 
@@ -114,7 +113,7 @@ export interface GuideCause {
 /**
  * The opponent's replies at one position of a set-up's lines, each share
  * already read for one rating band or source: what `guideOf` builds a guide
- * from, whether the lines are a lesson's (`storedLines`), a measure's
+ * from, whether the lines are a lesson's (`bandLines`), a measure's
  * (`walkedLines`) or a saved set-up's (src/opportunity/saved.ts).
  */
 export type GuideLines = readonly GuideLine[];
@@ -185,8 +184,8 @@ function lessonGuide(
   band: number | undefined,
 ): OpportunityGuide | undefined {
   const setup = lesson.positions[key]?.setup;
-  const lines = setup?.lines;
-  if (!lines) return undefined;
+  const lines = setupTree(lesson, key);
+  if (!setup || !lines) return undefined;
   // The line in, without a band: whether it is listed doesn't depend on the band's numbers.
   const row = lessonOpportunities(lesson, undefined, []).setups.find((setup) => setup.key === key);
   if (!row) return undefined;
@@ -196,7 +195,7 @@ function lessonGuide(
     ...guideOf(
       lesson.start,
       line,
-      withDefence(storedLines(lesson, band, key, lines), defence),
+      withDefence(bandLines(lines, band), defence),
       beforeShare(lesson, line, band),
     ),
     name: setup.name,
@@ -216,49 +215,23 @@ function beforeShare(lesson: Lesson, line: readonly Uci[], band: number | undefi
 export const holdsMistake = (lines: GuideLines) => lines.some(({ cost }) => cost !== undefined);
 
 /**
- * The lines `lesson` stores under its set-up at `key` (`SetupMeasure.lines`,
- * the erring side's node there) read in `band`: each reply's share there.
- * Below an answer that reaches another set-up storing lines, its own lines
- * are read instead, since its walk started there and so went deeper: the
- * guide then agrees with that set-up's list row. A line back to a set-up
- * whose lines it reads keeps to its node, so it ends.
+ * A lesson's set-up's lines (`setupTree`: its stored lines, each nested
+ * set-up's own below it) read in `band`: each reply's share there.
  */
-function storedLines(
-  lesson: Lesson,
-  band: number | undefined,
-  key: PositionKey,
-  lines: SetupNode,
-): GuideLines {
-  /** `node`'s replies at `pos`; `setups` the set-ups whose lines this line reads. */
-  const read = (node: SetupNode, pos: Chess, setups: ReadonlySet<PositionKey>): GuideLines => {
-    const share = bandShare(node, band);
-    return node.moves.map((move) => {
-      const ours = move.then;
-      const [answer] = ours?.moves ?? [];
-      return {
-        uci: move.uci,
-        share: share(move),
-        cost: move.cost,
-        answer: answer?.uci,
-        end: ours?.end,
-        then: answer && readAfter(answer.then, pos, [move.uci, answer.uci], setups),
-      };
-    });
-  };
-  /** The lines after `moves` from `pos`, where the line itself holds `stored`. */
-  const readAfter = (
-    stored: SetupNode | undefined,
-    pos: Chess,
-    moves: readonly Uci[],
-    setups: ReadonlySet<PositionKey>,
-  ): GuideLines | undefined => {
-    const after = pos.clone();
-    const { key } = lastStep(moves, after);
-    const own = setups.has(key) ? undefined : lesson.positions[key]?.setup?.lines;
-    if (own) return read(own, after, new Set([...setups, key]));
-    return stored && read(stored, after, setups);
-  };
-  return read(lines, readPositionKey(key)!, new Set([key]));
+function bandLines(node: SetupNode, band: number | undefined): GuideLines {
+  const share = bandShare(node, band);
+  return node.moves.map((move) => {
+    const ours = move.then;
+    const [answer] = ours?.moves ?? [];
+    return {
+      uci: move.uci,
+      share: share(move),
+      cost: move.cost,
+      answer: answer?.uci,
+      end: ours?.end,
+      then: answer?.then && bandLines(answer.then, band),
+    };
+  });
 }
 
 /**
