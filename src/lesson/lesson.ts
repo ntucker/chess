@@ -198,7 +198,8 @@ export interface SetupMeasure extends SetupEnds<readonly number[]> {
    * and marks don't read them, and they stay inside the set-up rather than in
    * `positions`, since the walk's own extent (where it cut a line) is part of
    * what they say. Only an opened guide's walk (`guideWalk`), a lesson of its
-   * own, plays them.
+   * own, plays them; a saved or found set-up's walk (`sourceWalk`) plays its
+   * guide's tree in their place.
    */
   readonly lines?: SetupNode;
   /**
@@ -308,7 +309,7 @@ export interface LessonMove<I = Idea> {
   readonly found?: boolean;
   /**
    * An opened opportunity's guide plays this learner's move where the book
-   * plays another or none (`guideWalk`): a run inside that opportunity plays
+   * plays another or none (`guideWalk`, `sourceWalk`): a run inside that opportunity plays
    * it as a book move does, and it is labelled an opportunity's. Only an
    * opportunity's walk has one, never a lesson file.
    */
