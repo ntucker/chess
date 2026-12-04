@@ -18,8 +18,7 @@
  * Its answers come from its own answers files and lichess and Stockfish
  * (./finderHost.ts), so a rerun asks only about positions none has seen: a
  * lesson's are committed beside its other answers, a run from moves shares a
- * cache git ignores. A thin lichess position ends the search for mistakes;
- * the report counts where.
+ * cache git ignores. At a thin lichess position Maia's estimate stands in.
  */
 import { join } from 'node:path';
 
