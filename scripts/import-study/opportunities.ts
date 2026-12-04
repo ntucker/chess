@@ -11,14 +11,15 @@
  * `--from` it runs from the position after those moves (from the standard
  * start, read by `parseMoves`) with no lesson, for `--side`, the side looking
  * for opportunities, and lists every find in one ranking, since with no guide
- * there is no split. Its replies come from lichess's `--band`, or with
- * `--maia` from Maia's estimate at that rating (lichess band b matches Maia
- * b+100 best, since band 1400 is players rated 1400 to 1599).
+ * there is no split. Its replies come from lichess's `--band` (Maia's
+ * estimate where a position is thin), or with `--maia` from Maia's estimate
+ * at that rating (lichess band b matches Maia b+100 best, since band 1400 is
+ * players rated 1400 to 1599).
  *
  * Its answers come from its own answers files and lichess and Stockfish
  * (./finderHost.ts), so a rerun asks only about positions none has seen: a
  * lesson's are committed beside its other answers, a run from moves shares a
- * cache git ignores. At a thin lichess position Maia's estimate stands in.
+ * cache git ignores.
  */
 import { join } from 'node:path';
 
