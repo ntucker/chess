@@ -21,8 +21,8 @@ project on this repo. Plain agent sessions follow `AGENTS.md` alone.
 
 - PR preview: `https://ntucker.github.io/chess/pr-preview/pr-<N>/`. It serves the head when the
   `github-actions[bot]` preview comment names the head and the latest Pages build
-  (`GET /repos/ntucker/chess/pages/builds/latest`) is `built` and finished after that comment's
-  last update.
+  (`GET /repos/ntucker/chess/pages/builds/latest`) is `built` from the tip of `gh-pages` (its
+  `commit` is that branch's head).
 
 - Waits for the person, besides the paths [Autoland](.agents/projects/autoland.md) lists: `scripts/replace-site.mjs`.
 
