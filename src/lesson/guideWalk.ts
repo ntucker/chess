@@ -58,32 +58,43 @@ const NO_MOVES: SetupNode = { moves: [] };
  * own tree: each reply counted by the share its one source measured
  * (`LessonMove.share`), never by the lesson's games, since sources never
  * mix, and the learner's answers guide moves where the lesson books none. A
- * move the lesson has keeps its notes and mistake. Worked out once per
- * lesson and tree.
+ * move the lesson has keeps its notes and mistake. Worked out again only
+ * when the lesson or the tree changes.
  */
-export const sourceWalk = (lesson: Lesson, guide: OpportunityGuide): Lesson =>
-  // By what the guide holds: a saved set-up read again from the device is a new object, and a new
-  // walk would restart the run.
-  cached(sourceWalks, lesson, JSON.stringify([guide.line, guide.replies], TREE_FIELDS), () =>
-    buildWalk(lesson, guide.line, ({ play, reach }, pos) => {
-      const walkReplies = (replies: readonly GuideReply[], at: Chess) => {
-        reach(at);
-        for (const { move, share, cost, answer, replies: then } of replies) {
-          const after = at.clone();
-          play(after, move.uci, { share, cost, fromSource: true });
-          if (!answer) reach(after);
-          else {
-            play(after, answer.uci, { fromSource: true });
-            walkReplies(then, after);
-          }
+export function sourceWalk(lesson: Lesson, guide: OpportunityGuide): Lesson {
+  // By what the guide holds: a saved set-up read again from the device is a
+  // new object, and a new walk would restart the run.
+  const tree = treeOf(guide);
+  const last = sourceWalks.get(lesson);
+  if (last?.tree === tree) return last.walk;
+  const walk = buildWalk(lesson, guide.line, ({ play, reach }, pos) => {
+    const walkReplies = (replies: readonly GuideReply[], at: Chess) => {
+      reach(at);
+      for (const { move, share, cost, answer, replies: then } of replies) {
+        const after = at.clone();
+        play(after, move.uci, { share, cost, fromSource: true });
+        if (!answer) reach(after);
+        else {
+          play(after, answer.uci, { fromSource: true });
+          walkReplies(then, after);
         }
-      };
-      walkReplies(guide.replies, pos);
-    }),
-  );
-const sourceWalks = new WeakMap<Lesson, Map<string, Lesson>>();
-/** The fields of a guide's tree its walk reads. */
-const TREE_FIELDS = ['move', 'uci', 'share', 'cost', 'answer', 'replies'];
+      }
+    };
+    walkReplies(guide.replies, pos);
+  });
+  sourceWalks.set(lesson, { tree, walk });
+  return walk;
+}
+/** Each lesson's last walk of an opened guide: one is open at a time. */
+const sourceWalks = new WeakMap<Lesson, { readonly tree: string; readonly walk: Lesson }>();
+
+/** `guide`'s route and tree as text, worked out once per guide. */
+function treeOf(guide: OpportunityGuide): string {
+  let tree = trees.get(guide);
+  if (tree === undefined) trees.set(guide, (tree = JSON.stringify([guide.line, guide.replies])));
+  return tree;
+}
+const trees = new WeakMap<OpportunityGuide, string>();
 
 /** What a walk's lines say of a move they play: its counts, and its cost where it is a mistake. */
 interface LineMove {
@@ -114,11 +125,7 @@ function buildWalk(
 ): Lesson {
   const positions: Record<PositionKey, LessonPosition> = {};
   const pos = parsePosition(lesson.start)!;
-  // The lesson has its start, so some position on the route is the lesson's.
-  const variation = Array.from(
-    playLine(route, pos.clone()),
-    ({ key }) => lesson.positions[key],
-  ).findLast((known) => known)!.variation;
+  const variation = routeVariation(lesson, route);
   const entryAt = (at: PositionKey) => {
     const known = lesson.positions[at];
     return (positions[at] ??= known ? { ...known, moves: [] } : { variation, moves: [] });
@@ -154,6 +161,13 @@ function buildWalk(
   walkLines({ play, reach }, pos);
   return { ...lesson, positions };
 }
+
+/** The variation of the last position on `route`, from `lesson`'s start, the lesson has: it has its start. */
+const routeVariation = (lesson: Lesson, route: readonly Uci[]) =>
+  Array.from(
+    playLine(route, parsePosition(lesson.start)!),
+    ({ key }) => lesson.positions[key],
+  ).findLast((known) => known)!.variation;
 
 /**
  * The replies at `guide`'s set-up a Practice run passes, each with a mark:

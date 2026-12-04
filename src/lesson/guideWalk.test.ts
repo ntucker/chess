@@ -160,6 +160,9 @@ describe('sourceWalk', () => {
     expect(linePlace(walk, keyAfter(...BC5, 'Be2', 'Ng4'))).toBe('end');
     // A save read again from the device is a new object with the same tree: the run goes on.
     expect(sourceWalk(STAFFORD, { ...saved, replies: [...saved.replies] })).toBe(walk);
+    // A measure that changed the tree is walked again.
+    const remeasured = { ...saved, replies: saved.replies.slice(0, 1) };
+    expect(sourceWalk(STAFFORD, remeasured).positions[keyAfter(...BC5)].moves).toHaveLength(1);
   });
 
   it("puts a set-up past the lesson's lines in the variation where they stop", () => {
