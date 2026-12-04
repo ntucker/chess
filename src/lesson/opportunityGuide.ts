@@ -2,19 +2,22 @@
  * An opened opportunity's guide (docs/plans/opportunity-guide.md, pieces 6
  * and 10), built one way from either source of lines (`guideOf`): those the
  * importer stored under one of a lesson's set-ups, read for the opponent's
- * band (`storedLines`), or those a measure walked behind the board for a
- * saved or found set-up (`walkedLines`). Every opponent reply shows with its
- * share; the learner's move after it is the walk's, never picked by how
- * often the learner's side plays it. Derived on demand; nothing stores it.
+ * band, each set-up further down from its own (`storedLines`), or those a
+ * measure walked behind the board for a saved or found set-up
+ * (`walkedLines`). Every opponent reply shows with its share; the learner's
+ * move after it is the walk's, never picked by how often the learner's side
+ * plays it. Derived on demand; nothing stores it.
  */
 import type { Chess } from 'chessops/chess';
 
 import {
   gameResult,
+  lastStep,
   parsePosition,
   playLine,
   playMove,
   positionKey,
+  readPositionKey,
   shownMove,
 } from '@/game/replay';
 
@@ -84,9 +87,9 @@ export interface OpportunityGuide {
   /** The list row's cause and effect: the likeliest mistake at the set-up, where there is one. */
   readonly cause?: GuideCause;
   /**
-   * Every set-up further down the tree (nested set-ups), in the tree's order:
-   * the rows whose answer sets up another trap. The same position reached by
-   * two lines is listed once.
+   * Every set-up further down the tree (nested set-ups), at any depth, in the
+   * tree's order: the rows whose answer sets up another trap. The same
+   * position reached by two lines is listed once.
    */
   readonly nested: readonly GuideReply[];
 }
@@ -180,7 +183,7 @@ function lessonGuide(
   return guideOf(
     lesson.start,
     line,
-    withDefence(storedLines(lines, band), defence),
+    withDefence(storedLines(lesson, band, key, lines), defence),
     beforeShare(lesson, line, band),
   );
 }
@@ -196,21 +199,50 @@ function beforeShare(lesson: Lesson, line: readonly Uci[], band: number | undefi
 /** Whether `lines`, the opponent's replies at a position, hold a mistake: a set-up's do. */
 export const holdsMistake = (lines: GuideLines) => lines.some(({ cost }) => cost !== undefined);
 
-/** A lesson's stored lines (`SetupMeasure.lines`, the erring side's node at the set-up) read in `band`: each reply's share there. */
-function storedLines(node: SetupNode, band: number | undefined): GuideLines {
-  const share = bandShare(node, band);
-  return node.moves.map((move) => {
-    const ours = move.then;
-    const [answer] = ours?.moves ?? [];
-    return {
-      uci: move.uci,
-      share: share(move),
-      cost: move.cost,
-      answer: answer?.uci,
-      end: ours?.end,
-      then: answer?.then && storedLines(answer.then, band),
-    };
-  });
+/**
+ * The lines `lesson` stores under its set-up at `key` (`SetupMeasure.lines`,
+ * the erring side's node there) read in `band`: each reply's share there.
+ * Below an answer that reaches another set-up storing lines, its own lines
+ * are read instead, since its walk started there and so went deeper: the
+ * guide then agrees with that set-up's list row. A line back to a set-up
+ * whose lines it reads keeps to its node, so it ends.
+ */
+function storedLines(
+  lesson: Lesson,
+  band: number | undefined,
+  key: PositionKey,
+  lines: SetupNode,
+): GuideLines {
+  /** `node`'s replies at `pos`; `setups` the set-ups whose lines this line reads. */
+  const read = (node: SetupNode, pos: Chess, setups: ReadonlySet<PositionKey>): GuideLines => {
+    const share = bandShare(node, band);
+    return node.moves.map((move) => {
+      const ours = move.then;
+      const [answer] = ours?.moves ?? [];
+      return {
+        uci: move.uci,
+        share: share(move),
+        cost: move.cost,
+        answer: answer?.uci,
+        end: ours?.end,
+        then: answer && readAfter(answer.then, pos, [move.uci, answer.uci], setups),
+      };
+    });
+  };
+  /** The lines after `moves` from `pos`, where the line itself holds `stored`. */
+  const readAfter = (
+    stored: SetupNode | undefined,
+    pos: Chess,
+    moves: readonly Uci[],
+    setups: ReadonlySet<PositionKey>,
+  ): GuideLines | undefined => {
+    const after = pos.clone();
+    const { key } = lastStep(moves, after);
+    const own = setups.has(key) ? undefined : lesson.positions[key]?.setup?.lines;
+    if (own) return read(own, after, new Set([...setups, key]));
+    return stored && read(stored, after, setups);
+  };
+  return read(lines, readPositionKey(key)!, new Set([key]));
 }
 
 /**
