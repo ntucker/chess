@@ -76,6 +76,7 @@ describe('Header', () => {
       act(() => (host.querySelector('[aria-label="Start over"]') as HTMLElement).click()),
     );
     expect(onRestart).toHaveBeenCalledTimes(1);
+    expect(onRestart).toHaveBeenCalledWith();
   });
 
   it("leads with a back button that takes the page's own step back", () => {

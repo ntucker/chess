@@ -2,15 +2,21 @@ import { describe, expect, it } from '@jest/globals';
 import { INITIAL_FEN } from 'chessops/fen';
 
 import { sanToUci } from '@/game/replay';
+import type { Uci } from '@/lesson/lesson';
 
 import { LIMITS, MIN_GAMES } from './limits';
 import { at, START } from './opportunity.fixture';
 import {
   type Answers,
+  legalChild,
+  maiaReplies,
   type MoveCounts,
+  type Node,
   reachOf,
+  repliesAt,
   repliesFrom,
   type Request,
+  type Spot,
   Walk,
   walkTo,
 } from './walk';
@@ -28,6 +34,49 @@ describe('repliesFrom', () => {
 
   it('throws on a key that is no position', () => {
     expect(() => repliesFrom('not a key', { e2e4: 30 }, 50)).toThrow('Not a position key');
+  });
+});
+
+describe('repliesAt', () => {
+  const start = walkTo(INITIAL_FEN, [])!;
+  const counted = (total: number) => repliesFrom(start.key, { e2e4: total }, MIN_GAMES, total);
+  const maia = maiaReplies({ d2d4: 1 });
+  /** `repliesAt` at the start with `bound`, answering with `answers`; what it returns and asks. */
+  const read = (bound: number | undefined, answers: Omit<Answers, 'analysis'>) => {
+    const asked: string[] = [];
+    const ask = (kind: Request['kind'], spot: Spot) => asked.push(`${kind} ${spot.key}`);
+    const replies = repliesAt(start, bound, {
+      answers: { analysis: () => undefined, ...answers },
+      ask,
+    });
+    return { replies, asked };
+  };
+
+  it('reads the counts where enough games reach the position', () => {
+    expect(read(undefined, { replies: () => counted(500), estimate: () => maia }).replies).toEqual(
+      counted(500),
+    );
+  });
+
+  it("reads Maia's estimate where too few do, keeping the games as the bound below", () => {
+    expect(read(undefined, { replies: () => counted(40), estimate: () => maia }).replies).toEqual({
+      ...maia,
+      games: 40,
+    });
+    // The bound alone shows it: the counts aren't asked for.
+    expect(read(30, { replies: () => undefined, estimate: () => undefined })).toEqual({
+      replies: undefined,
+      asked: [`estimate ${start.key}`],
+    });
+  });
+
+  it('is thin where the source has no estimate', () => {
+    expect(read(undefined, { replies: () => counted(40) }).replies).toEqual(counted(40));
+    expect(read(30, { replies: () => counted(500) }).replies).toEqual({
+      shares: {},
+      thin: true,
+      games: 30,
+    });
   });
 });
 
@@ -53,6 +102,7 @@ describe('Walk', () => {
       ['d4', 'd5'],
       ['Nf3 d5 d4', 'Nf6'],
       ['Nf3 d5 c4', 'e6'],
+      ['Nf3 d5 d4 Nf6 e3', 'e6'],
     ].map(([sans, san]) => [at(sans).key, sanToUci(at(sans).pos, san)!]),
   );
 
@@ -101,6 +151,161 @@ describe('Walk', () => {
     const ids = walk.moves.map(({ from, to }) => `${from} ${to}`);
     expect(new Set(ids).size).toBe(ids.length);
     expect(walk.reachOf()(NF6, false)).toBeCloseTo(0.9 * 0.5 + 0.1);
+  });
+
+  /**
+   * The walk with Maia's estimate at 1.Nf3 d5 2.d4 Nf6, thin there by the counts before: 3.e3
+   * `e3` of the time, else 3.c4. `more.maia` gives Maia's estimates at other positions, and
+   * `more.ours` our moves, in place of the shared ones.
+   */
+  const walkedWithMaia = (
+    e3: number,
+    more: { maia?: Map<string, Record<Uci, number>>; ours?: Map<string, Uci> } = {},
+  ) => {
+    const { pos } = at('Nf3 d5 d4 Nf6');
+    const walk = new Walk(START, [], {
+      side: 'black',
+      answers: {
+        replies: ({ key }) => repliesFrom(key, counts.get(key) ?? {}, MIN_GAMES),
+        estimate: ({ key }) =>
+          maiaReplies(
+            key === NF6
+              ? { [sanToUci(pos, 'e3')!]: e3, [sanToUci(pos, 'c4')!]: 1 - e3 }
+              : (more.maia?.get(key) ?? {}),
+          ),
+        analysis: () => undefined,
+      },
+      limits: LIMITS,
+      ask: () => undefined,
+    });
+    const yielded: string[] = [];
+    const held = new Map<string, Node>();
+    for (const node of walk) {
+      yielded.push(node.key);
+      held.set(node.key, node);
+      if (node.pos.turn === 'black') {
+        const uci = more.ours?.get(node.key) ?? ours.get(node.key);
+        if (uci) walk.play(node, uci, false);
+        continue;
+      }
+      const replies = walk.replies(node);
+      if (replies !== 'thin') for (const reply of replies ?? []) walk.follow(node, reply);
+    }
+    return { walk, yielded, held };
+  };
+  const E3 = at('Nf3 d5 d4 Nf6 e3').key;
+  const E6 = at('Nf3 d5 d4 Nf6 e3 e6').key;
+
+  it("walks nothing on from a reply of Maia's that the counts drop once another way in lifts the position", () => {
+    // 3.e3 a fifth of the time comes off the frontier after 1.d4 d5 2.Nf3 lifts the position,
+    // whose 2,000 games play only 3.c4.
+    const { yielded } = walkedWithMaia(0.2);
+    expect(yielded.filter((key) => key === NF6)).toHaveLength(2);
+    expect(yielded).toContain(at('Nf3 d5 d4 Nf6 c4').key);
+    expect(yielded).not.toContain(E3);
+  });
+
+  it('forgets what it walked under such a reply before the lift, and the positions only it led to', () => {
+    // 3.e3 half the time comes off the frontier first, and 3...e6 after it.
+    const { walk, yielded } = walkedWithMaia(0.5);
+    expect(yielded).toEqual(expect.arrayContaining([E3, E6]));
+    expect([E3, E6].map((key) => walk.reached(key))).toEqual([false, false]);
+    expect(walk.moves.filter(({ from, to }) => [E3, E6].includes(from) || to === E3)).toEqual([]);
+  });
+
+  it('forgets a loop such a reply alone led to, though its moves lead into each other', () => {
+    // 4.Ng1 Ng8 5.Nf3 Nf6 comes back to 3...e6: each position in the loop has a move taken into it.
+    const loop = ['Ng1', 'Ng1 Ng8', 'Ng1 Ng8 Nf3', 'Ng1 Ng8 Nf3 Nf6'].map((sans) =>
+      at(`Nf3 d5 d4 Nf6 e3 e6 ${sans}`),
+    );
+    const { walk, yielded } = walkedWithMaia(0.5, {
+      maia: new Map([
+        [E6, { [sanToUci(loop[3].pos, 'Ng1')!]: 1 }],
+        [loop[1].key, { [sanToUci(loop[1].pos, 'Nf3')!]: 1 }],
+      ]),
+      ours: new Map([
+        [loop[0].key, sanToUci(loop[0].pos, 'Ng8')!],
+        [loop[2].key, sanToUci(loop[2].pos, 'Nf6')!],
+      ]),
+    });
+    expect(loop[3].key).toBe(E6);
+    expect(yielded).toEqual(expect.arrayContaining(loop.map(({ key }) => key)));
+    expect(loop.map(({ key }) => walk.reached(key))).toEqual([false, false, false, false]);
+    expect(walk.moves.filter(({ from }) => loop.some(({ key }) => key === from))).toEqual([]);
+  });
+
+  it('takes no move from a position a lift forgot, though the finder still holds it', () => {
+    const { walk, held } = walkedWithMaia(0.5);
+    const [e3, e6] = [held.get(E3)!, held.get(E6)!];
+    expect([walk.holds(e3), walk.holds(e6)]).toEqual([false, false]);
+    const played = walk.play(e3, sanToUci(e3.pos, 'e6')!, false);
+    const uci = sanToUci(e6.pos, 'Ng1')!;
+    const followed = legalChild(e6, uci, e6.reach);
+    walk.follow(e6, { uci, share: 1, next: followed });
+    expect([played, followed].map(({ key }) => walk.reached(key))).toEqual([false, false]);
+    expect(walk.moves.filter(({ from }) => from === E3 || from === E6)).toEqual([]);
+  });
+
+  it('walks a position a lift forgot by the way that reaches it again, not the forgotten one', () => {
+    // 1.d4 d5 2.e3 Nf6 3.Nf3 comes to 3.e3's position after the lift, with Maia's 3.e3 (a tenth
+    // of the time, so more often than by 1.d4 d5 2.e3) still queued.
+    games('d4 d5', { Nf3: 2000, e3: 2000 });
+    games('d4 d5 e3 Nf6', { Nf3: 1000, c4: 1000 });
+    const e3 = at('d4 d5 e3');
+    try {
+      const { yielded, held } = walkedWithMaia(0.1, {
+        ours: new Map([[e3.key, sanToUci(e3.pos, 'Nf6')!]]),
+      });
+      expect(yielded.filter((key) => key === E3)).toHaveLength(1);
+      expect(held.get(E3)?.line).toEqual(at('d4 d5 e3 Nf6 Nf3').line);
+    } finally {
+      games('d4 d5', { Nf3: 2000 });
+      counts.delete(at('d4 d5 e3 Nf6').key);
+    }
+  });
+
+  it("walks a lifted position's replies by the counts, though Maia's are still queued", () => {
+    // 1.d4 Nf6 2.Nf3 d5 lifts 1.Nf3 d5 2.d4 Nf6 itself (reach 0.45), walked by Maia's 3.c4 at 15%
+    // when its 2,000 games play it a tenth of the time: Maia's 3.c4 is still queued and more reached.
+    games('d4 Nf6', { Nf3: 2000 });
+    games('Nf3 d5 d4 Nf6', { c4: 100, e3: 900 });
+    const [d4, nf3] = [at('d4'), at('d4 Nf6 Nf3')];
+    try {
+      const { held } = walkedWithMaia(0.85, {
+        ours: new Map([
+          [d4.key, sanToUci(d4.pos, 'Nf6')!],
+          [nf3.key, sanToUci(nf3.pos, 'd5')!],
+        ]),
+      });
+      expect(held.get(at('Nf3 d5 d4 Nf6 c4').key)?.reach).toBeCloseTo(0.45 * 0.1);
+    } finally {
+      games('Nf3 d5 d4 Nf6', { c4: 500 });
+      counts.delete(at('d4 Nf6').key);
+    }
+  });
+
+  it('walks again by another way a position whose way in a lift forgot', () => {
+    // Maia's 3.c4 at 1.Nf3 d5 2.d4 Nf6 is walked first; 1.Nf3 d5 2.c4 Nf6 3.d4 reaches it too.
+    // 1.d4 Nf6 2.Nf3 d5 then lifts 2...Nf6, whose 2,000 games play 3.c4 under the share floor.
+    games('d4 Nf6', { Nf3: 2000 });
+    games('Nf3 d5 d4 Nf6', { c4: 40, e3: 960 });
+    const [d4, nf3, c4, r] = [at('d4'), at('d4 Nf6 Nf3'), at('Nf3 d5 c4'), at('Nf3 d5 c4 Nf6')];
+    const C4 = at('Nf3 d5 d4 Nf6 c4');
+    try {
+      const { walk, held } = walkedWithMaia(0.5, {
+        maia: new Map([[r.key, { [sanToUci(r.pos, 'd4')!]: 0.1, [sanToUci(r.pos, 'e3')!]: 0.9 }]]),
+        ours: new Map([
+          [d4.key, sanToUci(d4.pos, 'Nf6')!],
+          [nf3.key, sanToUci(nf3.pos, 'd5')!],
+          [c4.key, sanToUci(c4.pos, 'Nf6')!],
+        ]),
+      });
+      expect(at('Nf3 d5 c4 Nf6 d4').key).toBe(C4.key);
+      expect(walk.holds(held.get(C4.key)!)).toBe(true);
+    } finally {
+      games('Nf3 d5 d4 Nf6', { c4: 500 });
+      counts.delete(at('d4 Nf6').key);
+    }
   });
 
   it('ends thin where no other way in shows enough games, and says where', () => {

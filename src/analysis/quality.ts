@@ -21,8 +21,9 @@ export type MoveQuality =
 
 /**
  * A book move's label, never searched: `book` for the guide's own move, and
- * `opportunity` for one an opportunity's line adds (`LessonMove.found`), so
- * the learner can tell the guide's line from the finder's idea.
+ * `opportunity` for one an opportunity's line adds (`LessonMove.found`) or
+ * an opened opportunity plays where the book doesn't (`LessonMove.guided`),
+ * so the learner can tell the guide's line from an opportunity's.
  */
 export type BookLabel = 'book' | 'opportunity';
 

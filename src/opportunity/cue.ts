@@ -5,7 +5,13 @@
  * the game's moves; what each mode shows of it is src/lesson/guidance.ts's.
  */
 import { playLine, readPositionKey } from '@/game/replay';
-import type { Lesson, LessonMove, PositionKey, Uci } from '@/lesson/lesson';
+import {
+  type Lesson,
+  type LessonMove,
+  playsAsBook,
+  type PositionKey,
+  type Uci,
+} from '@/lesson/lesson';
 import { followedMoves, mistakeLine } from '@/lesson/mistakes';
 import type { ReplyChoice } from '@/lesson/opponent';
 
@@ -30,10 +36,11 @@ export interface Cue {
   /**
    * `tried` punishes the mistake: it is the line's reply, or a move the guide
    * books at the cue (the finder books every reply it accepts, except at a
-   * mark the study already made). Where a clean Practice run can reach the
-   * cue, the line's reply is booked too (`checkLesson`), so a found move
-   * keeps the run clean; elsewhere the run is no longer clean anyway. False
-   * until a move is tried; read it with `tried`.
+   * mark the study already made), or an opened guide's move there
+   * (`guided`). Where a clean Practice run can reach the cue, the line's
+   * reply is booked too (`checkLesson`), so a found move keeps the run
+   * clean; elsewhere the run is no longer clean anyway. False until a move
+   * is tried; read it with `tried`.
    */
   readonly found: boolean;
 }
@@ -59,6 +66,7 @@ export function lineCue(
     // A mark the guide gives no punishing reply has nothing to find.
     if (moves.length < 2) continue;
     const tried = line.at(n + 1);
+    const answer = guideMoves[n + 1];
     return {
       ply: n + 1,
       before: keys[n],
@@ -66,7 +74,7 @@ export function lineCue(
       line: moves,
       followed: followedMoves(moves, line, n),
       tried,
-      found: tried !== undefined && (tried === moves[1] || guideMoves[n + 1]?.book === true),
+      found: tried !== undefined && (tried === moves[1] || (!!answer && playsAsBook(answer))),
     };
   }
   return undefined;

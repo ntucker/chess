@@ -39,6 +39,11 @@ export function ProgressMark({ mark }: { readonly mark: Mark }) {
   );
 }
 
+/** A row's place for its progress mark, kept while any row of its list has one. */
+export function MarkSlot({ mark }: { readonly mark?: Mark }) {
+  return <View style={styles.slot}>{mark ? <ProgressMark mark={mark} /> : null}</View>;
+}
+
 /** A key to the `marks` a list shows, each beside its name; nothing when it shows none. */
 export function MarkLegend({ marks }: { readonly marks: ReadonlySet<Mark> }) {
   const kinds = (Object.keys(MARK_NAMES) as Mark[]).filter((mark) => marks.has(mark));
@@ -58,6 +63,7 @@ export function MarkLegend({ marks }: { readonly marks: ReadonlySet<Mark> }) {
 }
 
 const styles = StyleSheet.create({
+  slot: { width: MARK_SIZE, height: MARK_SIZE, alignItems: 'center', justifyContent: 'center' },
   legend: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 14, rowGap: 4 },
   item: { flexDirection: 'row', alignItems: 'center', gap: 6 },
 });

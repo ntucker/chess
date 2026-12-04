@@ -95,15 +95,23 @@ export interface WatchOptions {
    * opponent steps, which each search a different number.
    */
   readonly nodes?: number;
+  /**
+   * How many moves its search ranks, instead of the connected engine's
+   * budget: a separate search of the same position too, as with the set-up
+   * finder's, which ranks more of the side it plays for (`Limits.boardMoves`).
+   */
+  readonly ranks?: number;
 }
 
 /** A position someone is watching, at one search size. */
 interface Wanted {
-  /** Its place in `wanted`: its moves, and its `nodes` if it has its own. */
+  /** Its place in `wanted`: its moves, and its `nodes` and `ranks` if it has its own. */
   readonly key: string;
   readonly line: readonly string[];
   /** How many positions its search visits, if not the engine's budget (`WatchOptions.nodes`). */
   readonly nodes?: number;
+  /** How many moves its search ranks, if not the engine's budget (`WatchOptions.ranks`). */
+  readonly ranks?: number;
   readonly watchers: Set<Watcher>;
   /** Those of `watchers` that wait behind every other position (`WatchOptions.behind`). */
   readonly behind: Set<Watcher>;
@@ -116,7 +124,7 @@ interface Wanted {
 /** The search the engine is running. */
 interface Search {
   readonly wanted: Wanted;
-  /** How many lines each of its depths prints: the budget's ranks, or fewer when fewer moves are legal. */
+  /** How many lines each of its depths prints: its own ranks or the budget's, or fewer when fewer moves are legal. */
   readonly ranks: number;
   /** How many positions it visits. */
   readonly nodes: number;
@@ -135,6 +143,8 @@ interface Session {
   readonly supervisor: Supervisor;
   readonly budget: SearchBudget;
   ready: boolean;
+  /** How many moves its searches rank now: the last MultiPV it was sent. */
+  multiPv?: number;
   /** How many `readyok`s in a row it has printed while it owes an answer. */
   quietAnswers: number;
 }
@@ -161,7 +171,8 @@ export interface UciEngine {
    * answer in time fails too. Positions watched while no engine is connected
    * wait for one. Every search on it does `budget`: the one this engine was
    * made with (`createUciEngine`), unless a tool that searches many
-   * positions, like the lesson importer's engine check, needs less.
+   * positions, like the lesson importer's engine check, needs less, or a
+   * watch sets its own nodes or ranks (`WatchOptions`).
    */
   attach(send: Send, supervisor: Supervisor, budget?: SearchBudget): Connection;
   /**
@@ -248,12 +259,18 @@ export function createUciEngine(
 
   function watch(line: readonly string[], watcher: Watcher, options?: WatchOptions): () => void {
     const nodes = options?.nodes;
-    const key = nodes === undefined ? line.join(' ') : `${line.join(' ')} @${nodes}`;
+    const ranks = options?.ranks;
+    const key = [
+      line.join(' '),
+      ...(nodes === undefined ? [] : [`@${nodes}`]),
+      ...(ranks === undefined ? [] : [`x${ranks}`]),
+    ].join(' ');
     const known = wanted.get(key);
     const position = known ?? {
       key,
       line,
       nodes,
+      ranks,
       watchers: new Set(),
       behind: new Set(),
       failures: 0,
@@ -325,14 +342,19 @@ export function createUciEngine(
       return;
     }
     if (!next || !connected?.ready) return;
+    const ranks = next.ranks ?? connected.budget.ranks;
     running = {
       wanted: next,
       // A finished game still gets one line: its score, with no move.
-      ranks: Math.max(1, Math.min(connected.budget.ranks, legalMoveCount(next.line))),
+      ranks: Math.max(1, Math.min(ranks, legalMoveCount(next.line))),
       nodes: next.nodes ?? connected.budget.nodes,
       printing: [],
       stopping: false,
     };
+    if (connected.multiPv !== ranks) {
+      connected.send(multiPvCommand(ranks));
+      connected.multiPv = ranks;
+    }
     // A fresh start for every search, so a position always gets the same
     // lines whatever came before it.
     connected.send('ucinewgame');
@@ -356,8 +378,9 @@ export function createUciEngine(
       clearTimeout(watchdog);
       session.ready = true;
       session.supervisor.ready();
-      // Set once: every search ranks the same number of moves.
+      // The budget's ranks; a watch with its own changes it for its search (`decide`).
       session.send(multiPvCommand(session.budget.ranks));
+      session.multiPv = session.budget.ranks;
       decide();
       return;
     }

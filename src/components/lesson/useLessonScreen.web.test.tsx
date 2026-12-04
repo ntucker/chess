@@ -6,6 +6,7 @@ import { gameReducer, startGame } from '@/game/game';
 import type { Lesson } from '@/lesson/lesson';
 import { keyAfter, readShippedLesson, uciLine } from '@/lesson/lesson.fixture';
 import { BC5, START } from '@/lesson/opportunityGuide.fixture';
+import { pickingMoves } from '@/lesson/openings';
 import { FIXTURE_INDEX, FIXTURE_LESSONS } from '@/lesson/openings.fixture';
 import { LessonIndexContext } from '@/resources/lesson';
 import {
@@ -188,6 +189,13 @@ describe('useLessonScreen', () => {
     expect(scoresheet.ply).toBe(3);
   });
 
+  it('starts over from the start when the header passes its press event', async () => {
+    await showAfter(CARO_KANN, 'e4', 'c6', 'd4');
+    const onRestart = shown().header.onRestart as (event: unknown) => void;
+    await act(async () => onRestart({ type: 'press' }));
+    expect(shown().board.game.moves).toEqual([]);
+  });
+
   it('names in the idea where the row pointed at leads', async () => {
     await showAfter(CARO_KANN, 'e4', 'c6', 'd4', 'd5');
     const { moves } = shown();
@@ -248,21 +256,33 @@ describe('useLessonScreen', () => {
       );
     });
     const opened = () => shown().opportunities!.opened!;
-    expect(opened()).toMatchObject({ guide: { key: setup }, here: keyAfter(...START) });
+    expect(opened()).toMatchObject({ guide: { key: setup }, place: { route: false } });
     const meters = opened().meters;
     expect(meters.reach).toBeGreaterThan(0);
     // Past the game's moves: a game having played the line.
     const mistake = uciLine(...BC5, 'Bg5', 'Nxe4');
     await act(async () => opened().onJump(mistake.slice(BC5.length)));
     expect(shown().board.game.moves).toEqual(mistake);
+    // The board played through 6.Bg5's answer: its branch opens.
+    expect([...opened().place.reached]).toEqual([mistake[BC5.length]]);
+    // The candidates carry the trap's next step: White's replies there, with their costs.
+    const steps = shown().moves!.steps!;
+    expect([...steps.values()].every(({ kind }) => kind === 'reply')).toBe(true);
+    expect(steps.size).toBeGreaterThan(0);
     // Into its lines, the meters stay, read from where the learner enters it.
     expect(opened().meters).toEqual({ ...meters, reach: 1 });
     // On them: a step back, keeping the moves after it.
     await act(async () => opened().onJump([]));
     expect(shown().board.game.moves).toEqual(mistake);
     expect(shown().board.game.ply).toBe(BC5.length);
+    // Stepped back, the board's line no longer plays through it.
+    expect(opened().place.reached.size).toBe(0);
     opened().onBack();
     expect(mockClose).toHaveBeenCalled();
+    // Explore's candidates carry the steps here; Practice tests the answers they name, so its carry none.
+    expect(shown().moves!.steps!.size).toBeGreaterThan(0);
+    await act(async () => shown().settings.onMode('practice'));
+    expect(shown().moves!.steps).toBeUndefined();
   });
 
   describe('a saved set-up', () => {
@@ -368,6 +388,27 @@ describe('useLessonScreen', () => {
       expect(mockUseMeasure).toHaveBeenLastCalledWith(undefined);
       expect(shown().opportunities!.opened!.guide.key).toBe(key);
     });
+  });
+
+  it('practices inside an open guide: its branches alone, and starting over keeps it open', async () => {
+    const setup = keyAfter(...BC5);
+    await act(async () => {
+      root = createRoot();
+      root.render(
+        <LessonIndexContext value={FIXTURE_INDEX}>
+          <Screen picked={GUIDED} start={uciLine(...START)} opportunity={setup} />
+        </LessonIndexContext>,
+      );
+    });
+    expect(shown().opportunities!.opened!.practice).toBeUndefined();
+    await act(async () => shown().settings.onMode('practice'));
+    const opened = () => shown().opportunities!.opened!;
+    expect(opened().practice!.map(({ move }) => move.san)).toEqual(['Be2', 'h3', 'Bg5', 'Be3']);
+    await act(async () => shown().header.onRestart!());
+    const picked = uciLine(...BC5).slice(0, pickingMoves(FIXTURE_INDEX, 'black', uciLine(...BC5)));
+    expect(picked.length).toBeGreaterThan(0);
+    expect(shown().board.game.moves).toEqual(picked);
+    expect(opened().guide.key).toBe(setup);
   });
 
   it("opens a cue's guide from its card, which the opened guide's tree replaces", async () => {

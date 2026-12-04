@@ -12,6 +12,7 @@ import {
   type LessonSwitches,
   listedEngineMoves,
   listsOpportunities,
+  opportunitiesShown,
   notePlayback,
   type ShownIdea,
   shownRows,
@@ -950,5 +951,14 @@ describe('listsOpportunities', () => {
   it('lists them in Explore alone, since Practice tests what they would name', () => {
     expect(listsOpportunities('explore')).toBe(true);
     expect(listsOpportunities('practice')).toBe(false);
+  });
+});
+
+describe('opportunitiesShown', () => {
+  it("shows all in Explore, an opened guide's branches in Practice where it has a walk", () => {
+    expect(opportunitiesShown('explore', false)).toBe('all');
+    expect(opportunitiesShown('explore', true)).toBe('all');
+    expect(opportunitiesShown('practice', true)).toBe('branches');
+    expect(opportunitiesShown('practice', false)).toBeUndefined();
   });
 });

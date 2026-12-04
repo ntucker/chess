@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals
 import { act, useEffect } from 'react';
 import { createRoot, type Root } from 'test-renderer';
 
-import { KEEP_MS, EnginesWhileNeeded, useNeedsStockfish } from './demand';
+import { KEEP_MS, EnginesWhileNeeded, useNeedsPatricia, useNeedsStockfish } from './demand';
 
 // The settings pick Maia for both, so only screens ask for Stockfish.
 const mockSettings: { evaluationEngine: string; opponent: number | string } = {
@@ -51,14 +51,16 @@ function PatriciaHost() {
   return null;
 }
 
-function Screen({ needed }: { readonly needed: boolean }) {
-  useNeedsStockfish(needed);
+/** A screen that needs Stockfish (true), Patricia, or neither (false). */
+function Screen({ needed }: { readonly needed: boolean | 'patricia' }) {
+  useNeedsStockfish(needed === true);
+  useNeedsPatricia(needed === 'patricia');
   return null;
 }
 
 let root: Root | undefined;
-/** Renders one screen per entry, each needing Stockfish or not. */
-const render = (screens: readonly boolean[]) =>
+/** Renders one screen per entry, each needing Stockfish (true), Patricia, or neither. */
+const render = (screens: readonly (boolean | 'patricia')[]) =>
   act(async () => {
     root ??= createRoot();
     root.render(
@@ -144,7 +146,16 @@ describe('EnginesWhileNeeded', () => {
     expect(fullHost).toBe(false);
   });
 
-  it('runs Patricia only while one of its steps is the opponent, and a minute after', async () => {
+  it('runs Patricia, not Stockfish, while a screen needs it, and a minute after', async () => {
+    await render(['patricia']);
+    expect(patriciaHost).toBe(true);
+    expect(hosts).toBe(0);
+    await render([false]);
+    await wait(KEEP_MS);
+    expect(patriciaHost).toBe(false);
+  });
+
+  it('runs Patricia while one of its steps is the opponent, and a minute after', async () => {
     mockSettings.opponent = 'patricia-2k';
     await render([]);
     expect(patriciaHost).toBe(true);

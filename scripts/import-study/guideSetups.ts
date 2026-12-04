@@ -23,11 +23,11 @@ import type { SetupFragment } from '@/lesson/finds';
 import type { Lesson, PositionKey, SetupEnds, SetupNode, Uci } from '@/lesson/lesson';
 import { RATING_BANDS } from '@/lichess/explorer';
 import { measureSetup, punishingReply, type Setup } from '@/opportunity/setups';
-import { type Answers, legalChild, type Node, walkTo } from '@/opportunity/walk';
+import { type Answers, legalChild, type Node, type Replies, walkTo } from '@/opportunity/walk';
 
 import { linesTo } from './engineCheck';
 import { allBands, type BandRequest, type FinderHost, settle } from './finderHost';
-import { choiceOrder, mergeLines, withBestDefence, withGames } from './setupLines';
+import { choiceOrder, mergeLines, withAnswers, withBestDefence, withGames } from './setupLines';
 
 /**
  * The most answers one lesson's set-up step asks for. One set-up took about
@@ -97,7 +97,8 @@ export async function guideSetups(
 /**
  * The lines of the set-up `entered`, from its measure in each band: the
  * bands' walks merged by `order` (`mergeLines`), White's best-play score after
- * its best defence, and each band's games (`counted`).
+ * its best defence, our answer to each mistake (`withAnswers`), and each
+ * band's games (`counted`).
  */
 async function setupLines(
   entered: Node,
@@ -112,10 +113,10 @@ async function setupLines(
     order,
   );
   if (!lines) return { differing };
-  return {
-    lines: await counted(withBestDefence(lines, answers.analysis(entered)), entered, hosts, asking),
-    differing,
-  };
+  const answered = withAnswers(withBestDefence(lines, answers.analysis(entered)), entered, (cue) =>
+    reply(answers, cue),
+  );
+  return { lines: await counted(answered, entered, hosts, asking), differing };
 }
 
 /**
@@ -131,12 +132,19 @@ const counted = (
 ): Promise<SetupNode> =>
   settle(
     allBands(hosts),
-    (ask: (request: BandRequest) => void) =>
-      withGames(lines, entered, hosts.length, (node, band) => {
-        const replies = hosts[band].answers.replies(node);
-        if (!replies) ask({ kind: 'replies', spot: node, band });
-        return replies;
-      }),
+    (ask: (request: BandRequest) => void) => {
+      const askFor =
+        (kind: 'replies' | 'estimate') =>
+        (node: Node, band: number): Replies | undefined => {
+          const answer = hosts[band].answers[kind]?.(node);
+          if (!answer) ask({ kind, spot: node, band });
+          return answer;
+        };
+      return withGames(lines, entered, hosts.length, {
+        replies: askFor('replies'),
+        estimate: askFor('estimate'),
+      });
+    },
     (_, missing) => asking(missing),
   );
 
