@@ -10,7 +10,7 @@
  *
  * The finds come from one band's run (`FIND_BAND`, the report's), so a mistake
  * common only in another band is not written; each find's gain is still
- * measured in every band, from that band's replies at the cue.
+ * measured in every band, from that band's replies at the cue (`gainByBand`).
  */
 import { moveLoss } from '@/analysis/quality';
 import { isFinal } from '@/evaluation/evaluation';
@@ -22,8 +22,9 @@ import { keepMistakeLines, markedMoves, markId, mistakeLine } from '@/lesson/mis
 import { guideMove } from '@/lesson/select';
 import { cueGain, type Find } from '@/opportunity/finder';
 import { LIMITS } from '@/opportunity/limits';
-import { type Context, type Node, walkTo } from '@/opportunity/walk';
+import { type Context, type Node, type Replies, repliesAt, walkTo } from '@/opportunity/walk';
 import { RATING_BANDS } from '@/lichess/explorer';
+import { maiaForBand } from '@/maia/ratings';
 
 import { linesTo, startOf } from './engineCheck';
 import {
@@ -32,6 +33,7 @@ import {
   finderHost,
   type FinderHost,
   lessonStart,
+  maiaRepliesAt,
   runFinder,
   settle,
 } from './finderHost';
@@ -68,11 +70,10 @@ export async function lessonFinds(counted: Lesson, explorer: Explorer): Promise<
 /**
  * Each of `lesson`'s marks without a cost (a trap migrated from a study),
  * measured as the finder measures a find: its cost from full searches of the
- * positions before and after it, and its gain in each of `RATING_BANDS` from
- * that band's replies at the cue (`explorer`, with totals) for the side that
- * punishes it. Either side's marks, so a trap the learner falls into holds the
- * opponent's numbers. Each is reached by the guide's first line to it
- * (`linesTo`).
+ * positions before and after it, and its gain in each of `RATING_BANDS`
+ * (`gainByBand`) for the side that punishes it. Either side's marks, so a
+ * trap the learner falls into holds the opponent's numbers. Each is reached
+ * by the guide's first line to it (`linesTo`).
  */
 export async function measureMarks(lesson: Lesson, explorer: Explorer): Promise<MarkMeasure[]> {
   const unmeasured = markedMoves(lesson).filter(({ move }) => move.mistake.cost === undefined);
@@ -113,23 +114,38 @@ function markCost(host: FinderHost, before: Node, cue: Node, uci: Uci): Promise<
 
 /**
  * What knowing the punishment at `cue` is worth in each of `RATING_BANDS`,
- * from that band's replies there, for the side to move at `cue`.
+ * for the side to move at `cue`, from the replies that band plays there
+ * (`repliesAt`): its explorer counts (`explorer`, with totals), or Maia's
+ * estimate at the band's rating (`maiaForBand`) where too few of its games
+ * reach `cue`.
  */
-async function gainByBand(host: FinderHost, cue: Node, explorer: Explorer): Promise<number[]> {
+export async function gainByBand(
+  host: FinderHost,
+  cue: Node,
+  explorer: Explorer,
+): Promise<number[]> {
   const gains: number[] = [];
   for (const band of RATING_BANDS) {
-    const replies = explorerReplies(cue.key, await explorer(cue.key, band, { total: true }));
+    const counted = explorerReplies(cue.key, await explorer(cue.key, band, { total: true }));
+    let estimated: Replies | undefined;
+    const answers = {
+      ...host.answers,
+      replies: () => counted,
+      estimate: () => (estimated ??= maiaRepliesAt(maiaForBand(band))(cue.line)),
+    };
     gains.push(
       await settle(host, (ask) => {
         const context: Context = {
           side: cue.pos.turn,
-          answers: host.answers,
+          answers,
           limits: LIMITS,
           ask: (kind, { line, key }) => ask({ kind, spot: { line, key } }),
         };
         const after = host.answers.analysis(cue);
         if (!isFinal(after)) return void context.ask('full', cue);
-        return cueGain(cue, after, replies, context)?.gain;
+        // Both answers are in hand, so it never asks.
+        const { shares } = repliesAt(cue, undefined, context)!;
+        return cueGain(cue, after, shares, context)?.gain;
       }),
     );
   }

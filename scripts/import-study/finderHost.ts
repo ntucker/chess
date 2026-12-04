@@ -28,6 +28,7 @@ import { type Analysis, SKETCH_DEPTH, sketched } from '@/evaluation/evaluation';
 import type { Lesson, PositionKey, Uci } from '@/lesson/lesson';
 import { guideOrder } from '@/lesson/mistakes';
 import { findOpportunities, type FinderInput, type FinderResult } from '@/opportunity/finder';
+import type { MaiaRating } from '@/maia/ratings';
 import { MIN_GAMES } from '@/opportunity/limits';
 import {
   type Answers,
@@ -227,11 +228,17 @@ function replySource(
   explorer: LichessExplorer | undefined,
 ): (spot: Spot) => Promise<SourceReplies> {
   if (source.from === 'maia') {
-    const shares = nodeMaiaShares(source.rating);
-    return async ({ line }) => maiaReplies(shares(line));
+    const replies = maiaRepliesAt(source.rating);
+    return async ({ line }) => replies(line);
   }
   if (!explorer) throw new Error('A lichess source needs the explorer');
   return async ({ key }) => explorerReplies(key, await explorer.ask(key, source.band));
+}
+
+/** Maia `rating`'s replies after a line from the start (`nodeMaiaShares`), as the finder's. */
+export function maiaRepliesAt(rating: MaiaRating): (line: readonly Uci[]) => SourceReplies {
+  const shares = nodeMaiaShares(rating);
+  return (line) => maiaReplies(shares(line));
 }
 
 /** The explorer's answer at `key` as the finder's replies (`repliesFrom`, thin under `MIN_GAMES`). */

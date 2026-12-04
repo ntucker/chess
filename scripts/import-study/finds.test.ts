@@ -13,8 +13,13 @@ import {
   positionKey,
 } from '@/game/replay';
 import { RATING_BANDS } from '@/lichess/explorer';
+import { MIN_GAMES } from '@/opportunity/limits';
+import { at as reached, START } from '@/opportunity/opportunity.fixture';
+import { known, OPENING } from '@/opportunity/setups.fixture';
+import { walkTo } from '@/opportunity/walk';
 
-import { addPathCounts, type LessonFind, recountCounted, withFinds } from './finds';
+import type { FinderHost } from './finderHost';
+import { addPathCounts, gainByBand, type LessonFind, recountCounted, withFinds } from './finds';
 import { at, testLesson } from './fixture';
 import { type Explorer } from './popularity';
 
@@ -332,5 +337,23 @@ describe('the Stafford lesson', () => {
     // Every measured set-up holds a mark.
     const setups = Object.keys(lesson.positions).filter((key) => lesson.positions[key].setup);
     expect(setups.filter((key) => !markedAt.has(key))).toEqual([]);
+  });
+});
+
+describe('gainByBand', () => {
+  it("takes Maia's estimate in a band where too few games reach the cue", async () => {
+    // After 6.Bg5? in the Stafford, 6...Nxe4 mates, and every game counted plays it.
+    const cue = walkTo(START, reached(`${OPENING} d3 Bc5 Bg5`).line)!;
+    const [thin] = RATING_BANDS;
+    const explorer: Explorer = async (_key, band) => {
+      const games = band === thin ? MIN_GAMES - 1 : MIN_GAMES;
+      return { counts: { f6e4: games }, total: games };
+    };
+    const host: FinderHost = { answers: known, answer: async () => {}, stop: () => {} };
+
+    const [estimated, ...counted] = await gainByBand(host, cue, explorer);
+    // Maia's players miss the mate some of the time; the counted games never do.
+    expect(estimated).toBeGreaterThan(0);
+    expect(counted).toEqual(RATING_BANDS.slice(1).map(() => 0));
   });
 });
