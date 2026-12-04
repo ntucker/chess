@@ -8,6 +8,7 @@ import { countedBranches, guideWalk, sourceWalk } from './guideWalk';
 import type { Lesson, SetupNode } from './lesson';
 import { keyAfter, readShippedLesson, uci, uciLine } from './lesson.fixture';
 import { guideMarks, steering } from './marks';
+import { guideOrder } from './mistakes';
 import { BC5, START, storingLines } from './opportunityGuide.fixture';
 import { type GuideReply, guideOf, guideRows, opportunityGuide } from './opportunityGuide';
 import { bookMoves, candidates } from './select';
@@ -31,6 +32,12 @@ describe('guideWalk', () => {
     ]);
     expect(WALK.positions[keyAfter(...at)].moves[0].book).toBeUndefined();
     expect(bookMoves(WALK, uciLine(...at, 'h5')).at(-1)).toBe('book');
+  });
+
+  it("follows the guide's answer, not the book's, in a mistake's line: 6.Be2 Ng4", () => {
+    expect(guideOrder(WALK, keyAfter(...BC5, 'Be2'), 'black')[0].uci).toBe(
+      uci(...BC5, 'Be2', 'Ng4'),
+    );
   });
 
   it('ends the line at a book move the guide goes on without: 6.Be2 h5', () => {
