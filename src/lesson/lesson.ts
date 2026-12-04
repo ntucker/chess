@@ -197,8 +197,9 @@ export interface SetupMeasure extends SetupEnds<readonly number[]> {
    * the guide's moves, so the lesson's candidate list, clean runs, opponent
    * and marks don't read them, and they stay inside the set-up rather than in
    * `positions`, since the walk's own extent (where it cut a line) is part of
-   * what they say. Only an opened guide's walk (`guideWalk`), a lesson of its
-   * own, plays them.
+   * what they say, up to an answer that reaches another set-up storing lines:
+   * they end there, and readers go on with that set-up's own (`setupTree`).
+   * Only an opened guide's walk (`guideWalk`), a lesson of its own, plays them.
    */
   readonly lines?: SetupNode;
   /**

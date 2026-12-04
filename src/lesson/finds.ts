@@ -22,6 +22,7 @@ import type {
 } from './lesson';
 import { keepMistakeLines } from './mistakes';
 import { entryWithMoves } from './select';
+import { endAtSetups } from './setupTree';
 
 /** What a mark measures (`Mistake.cost` and `Mistake.gain`). */
 export interface MarkScores {
@@ -189,7 +190,8 @@ export interface SetupFragment {
  * `bestPlay` names, which must hold each set-up's and the one before its
  * entering move. Each mistake is written as a find whose line ends at its
  * reply (`writeFinds`), so it plays back as a cue; its lines, the
- * opportunity guide's tree, stay on the set-up (`SetupMeasure.lines`).
+ * opportunity guide's tree, stay on the set-up (`SetupMeasure.lines`), each
+ * ending where it reaches another set-up's (`endAtSetups`).
  * Values are kept to a thousandth, and a band whose won share rounds to 0
  * keeps a score of 0.
  */
@@ -213,8 +215,11 @@ export function writeSetups(
   const positions = { ...written.positions };
   for (const [key, score] of Object.entries(bestPlay))
     if (positions[key]) positions[key] = { ...positions[key], bestPlay: thousandths(score) };
-  for (const { line, measure } of setups) {
-    const { key } = walkTo(lesson.start, line)!;
+  const placed = setups.map(({ line, measure }) => ({
+    key: walkTo(lesson.start, line)!.key,
+    measure,
+  }));
+  for (const { key, measure } of placed) {
     const won = measure.won.map(thousandths);
     positions[key] = {
       ...positions[key],
@@ -226,7 +231,14 @@ export function writeSetups(
       },
     };
   }
-  return { ...written, positions };
+  // One position stores one tree: each set-up's lines end where they reach another's.
+  const uncut: Lesson = { ...written, positions };
+  const cut = { ...positions };
+  for (const { key } of placed) {
+    const lines = endAtSetups(uncut, key);
+    if (lines) cut[key] = { ...cut[key], setup: { ...cut[key].setup!, lines } };
+  }
+  return { ...written, positions: cut };
 }
 
 /** `node` with its costs and best-play score to a thousandth. */
