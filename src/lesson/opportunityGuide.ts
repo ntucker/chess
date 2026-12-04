@@ -2,7 +2,7 @@
  * An opened opportunity's guide (docs/plans/opportunity-guide.md, pieces 6
  * and 10), built one way from either source of lines (`guideOf`): those the
  * importer stored under one of a lesson's set-ups, read for the opponent's
- * band, each set-up further down from its own (`storedLines`), or those a
+ * band, each set-up further down from its own (`setupTree`), or those a
  * measure walked behind the board for a saved or found set-up
  * (`walkedLines`). Every opponent reply shows with its share; the learner's
  * move after it is the walk's, never picked by how often the learner's side
@@ -12,22 +12,28 @@ import type { Chess } from 'chessops/chess';
 
 import {
   gameResult,
-  lastStep,
   parsePosition,
   playLine,
   playMove,
   positionKey,
-  readPositionKey,
   shownMove,
 } from '@/game/replay';
 
 import type { OurTurn, TheirTurn } from '@/opportunity/setups';
 
 import { cached } from './cache';
-import { isBestDefence, type Lesson, type PositionKey, type SetupNode, type Uci } from './lesson';
+import {
+  isBestDefence,
+  type Lesson,
+  type Note,
+  type PositionKey,
+  type SetupNode,
+  type Uci,
+} from './lesson';
 import { startsWith } from './openings';
 import { lessonOpportunities, type SetupOpportunity } from './opportunities';
 import { guideMove, lineKeys } from './select';
+import { setupTree } from './setupTree';
 import { bandShare } from './share';
 import type { GuideRowPreview } from './view';
 
@@ -82,6 +88,9 @@ export interface OpportunityGuide {
   readonly entering: GuideMove;
   /** The position the entering move is played in. */
   readonly enteringAt: PositionKey;
+  /** What the set-up is called and why it works, where the importer wrote them (`SetupMeasure.name`, `SetupMeasure.idea`). */
+  readonly name?: string;
+  readonly idea?: Note;
   /** The opponent's replies at the set-up, most played in the band first. */
   readonly replies: readonly GuideReply[];
   /** The list row's cause and effect: the likeliest mistake at the set-up, where there is one. */
@@ -104,7 +113,7 @@ export interface GuideCause {
 /**
  * The opponent's replies at one position of a set-up's lines, each share
  * already read for one rating band or source: what `guideOf` builds a guide
- * from, whether the lines are a lesson's (`storedLines`), a measure's
+ * from, whether the lines are a lesson's (`bandLines`), a measure's
  * (`walkedLines`) or a saved set-up's (src/opportunity/saved.ts).
  */
 export type GuideLines = readonly GuideLine[];
@@ -130,8 +139,9 @@ export interface GuideLine {
   readonly then?: GuideLines;
 }
 
-/** What a guide is called: its entering move, "5…Bc5", until set-ups have names. */
-export const guideName = ({ entering }: OpportunityGuide) => shownMove(entering.san, entering.ply);
+/** What a guide is called: its set-up's name, like "Pin that backfires", else its entering move, "5…Bc5". */
+export const guideName = ({ name, entering }: OpportunityGuide) =>
+  name ?? shownMove(entering.san, entering.ply);
 
 /**
  * The guide a cue's card opens: that of the set-up where the cue's mistake
@@ -173,19 +183,24 @@ function lessonGuide(
   key: PositionKey,
   band: number | undefined,
 ): OpportunityGuide | undefined {
-  const lines = lesson.positions[key]?.setup?.lines;
-  if (!lines) return undefined;
+  const setup = lesson.positions[key]?.setup;
+  const lines = setupTree(lesson, key);
+  if (!setup || !lines) return undefined;
   // The line in, without a band: whether it is listed doesn't depend on the band's numbers.
   const row = lessonOpportunities(lesson, undefined, []).setups.find((setup) => setup.key === key);
   if (!row) return undefined;
   const { line } = row;
   const defence = lines.moves.find(isBestDefence)?.uci;
-  return guideOf(
-    lesson.start,
-    line,
-    withDefence(storedLines(lesson, band, key, lines), defence),
-    beforeShare(lesson, line, band),
-  );
+  return {
+    ...guideOf(
+      lesson.start,
+      line,
+      withDefence(bandLines(lines, band), defence),
+      beforeShare(lesson, line, band),
+    ),
+    name: setup.name,
+    idea: setup.idea,
+  };
 }
 
 /** The share in `band` of the opponent's move before `line`'s last (the entering move), where the lesson counts it. */
@@ -200,49 +215,23 @@ function beforeShare(lesson: Lesson, line: readonly Uci[], band: number | undefi
 export const holdsMistake = (lines: GuideLines) => lines.some(({ cost }) => cost !== undefined);
 
 /**
- * The lines `lesson` stores under its set-up at `key` (`SetupMeasure.lines`,
- * the erring side's node there) read in `band`: each reply's share there.
- * Below an answer that reaches another set-up storing lines, its own lines
- * are read instead, since its walk started there and so went deeper: the
- * guide then agrees with that set-up's list row. A line back to a set-up
- * whose lines it reads keeps to its node, so it ends.
+ * A lesson's set-up's lines (`setupTree`: its stored lines, each nested
+ * set-up's own below it) read in `band`: each reply's share there.
  */
-function storedLines(
-  lesson: Lesson,
-  band: number | undefined,
-  key: PositionKey,
-  lines: SetupNode,
-): GuideLines {
-  /** `node`'s replies at `pos`; `setups` the set-ups whose lines this line reads. */
-  const read = (node: SetupNode, pos: Chess, setups: ReadonlySet<PositionKey>): GuideLines => {
-    const share = bandShare(node, band);
-    return node.moves.map((move) => {
-      const ours = move.then;
-      const [answer] = ours?.moves ?? [];
-      return {
-        uci: move.uci,
-        share: share(move),
-        cost: move.cost,
-        answer: answer?.uci,
-        end: ours?.end,
-        then: answer && readAfter(answer.then, pos, [move.uci, answer.uci], setups),
-      };
-    });
-  };
-  /** The lines after `moves` from `pos`, where the line itself holds `stored`. */
-  const readAfter = (
-    stored: SetupNode | undefined,
-    pos: Chess,
-    moves: readonly Uci[],
-    setups: ReadonlySet<PositionKey>,
-  ): GuideLines | undefined => {
-    const after = pos.clone();
-    const { key } = lastStep(moves, after);
-    const own = setups.has(key) ? undefined : lesson.positions[key]?.setup?.lines;
-    if (own) return read(own, after, new Set([...setups, key]));
-    return stored && read(stored, after, setups);
-  };
-  return read(lines, readPositionKey(key)!, new Set([key]));
+function bandLines(node: SetupNode, band: number | undefined): GuideLines {
+  const share = bandShare(node, band);
+  return node.moves.map((move) => {
+    const ours = move.then;
+    const [answer] = ours?.moves ?? [];
+    return {
+      uci: move.uci,
+      share: share(move),
+      cost: move.cost,
+      answer: answer?.uci,
+      end: ours?.end,
+      then: answer?.then && bandLines(answer.then, band),
+    };
+  });
 }
 
 /**
@@ -396,12 +385,15 @@ export function guideRows(guide: OpportunityGuide): (GuideReply | undefined)[] {
   return [undefined, ...below(guide.replies)];
 }
 
-/** Whether the likeliest line after `reply` (each most played reply in turn) ends in mate. */
-function matesAfter(reply: GuideReply): boolean {
-  let at = reply;
-  while (at.replies.length) at = at.replies[0];
-  return at.end === 'mate';
+/** The rows of the likeliest line from `reply`: it, then each most played reply in turn, to the line's end. */
+export function likeliestLine(reply: GuideReply): GuideReply[] {
+  const rows = [reply];
+  for (let at = reply; at.replies.length;) rows.push((at = at.replies[0]));
+  return rows;
 }
+
+/** Whether the likeliest line after `reply` ends in mate. */
+const matesAfter = (reply: GuideReply) => likeliestLine(reply).at(-1)!.end === 'mate';
 
 /**
  * What a move at the board's position does in an opened guide's trap, for
@@ -532,6 +524,11 @@ function readRowPreview(guide: OpportunityGuide, row?: GuideReply): GuideRowPrev
     reply: line[answer - 1],
     mistake: row?.cost !== undefined,
     answer: line[answer],
+    // A reply to the set-up itself (the first move after `guide.line`) is drawn
+    // just before the entering move, whose arrow shows its piece's way to the
+    // set-up; a deeper row's board has moved on from the pieces the idea names.
+    ...(row?.move.ply === guide.line.length + 1 &&
+      guide.idea?.ideas && { ideas: guide.idea.ideas }),
   };
 }
 

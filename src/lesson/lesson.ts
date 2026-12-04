@@ -197,11 +197,26 @@ export interface SetupMeasure extends SetupEnds<readonly number[]> {
    * the guide's moves, so the lesson's candidate list, clean runs, opponent
    * and marks don't read them, and they stay inside the set-up rather than in
    * `positions`, since the walk's own extent (where it cut a line) is part of
-   * what they say. Only an opened guide's walk (`guideWalk`), a lesson of its
-   * own, plays them.
+   * what they say, up to an answer that reaches another set-up storing lines:
+   * they end there, and readers go on with that set-up's own (`setupTree`).
+   * Only an opened guide's walk (`guideWalk`), a lesson of its own, plays them.
    */
   readonly lines?: SetupNode;
+  /**
+   * What the opportunity guide calls the set-up, in a few plain words (at most
+   * `MAX_SETUP_NAME_WORDS`), like "Pin that backfires". Written by the
+   * importer's AI with `idea` (scripts/import-study/explain/setups.ts).
+   */
+  readonly name?: string;
+  /**
+   * Why the set-up works: the trap it lays and the pieces that make it work,
+   * drawn as its `ideas`, checked on the set-up's board like a move's note. A
+   * `generated` note, since no guide explains the set-up.
+   */
+  readonly idea?: Note;
 }
+
+export const MAX_SETUP_NAME_WORDS = 5;
 
 /**
  * A position on a set-up's lines. Whose turn it is the board tells: the side

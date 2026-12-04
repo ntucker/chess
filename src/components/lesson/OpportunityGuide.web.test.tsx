@@ -260,6 +260,18 @@ describe('OpportunityGuide, in Practice (plan, piece 9)', () => {
       expect(text).not.toMatch(/Nxe4|Bxf2|Get there|Nc3/);
       // Nothing to press: a row would play the learner's answer for them.
       expect(rowIn(host, '6.Bg5')).toBeUndefined();
+      // Its name and idea give the trap away, so the title is its entering move.
+      expect(text).toContain('5…Bc5');
+      expect(text).not.toContain(GUIDE.name!);
+      expect(text).not.toContain(GUIDE.idea!.text);
+    });
+  });
+
+  it('shows its name and idea outside Practice', () => {
+    render({}, (host) => {
+      const text = host.textContent ?? '';
+      expect(text).toContain(GUIDE.name!);
+      expect(text).toContain(GUIDE.idea!.text);
     });
   });
 

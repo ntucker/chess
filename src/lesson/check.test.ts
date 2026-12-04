@@ -569,6 +569,15 @@ describe('checkLesson', () => {
   });
 
   describe('marked mistakes', () => {
+    /** 2...g5? 3.Bxg5 wins; 2...d5, the best defence, holds White's best-play score after it. */
+    const GOOD_LINES: SetupNode = {
+      games: [100, 100],
+      moves: [
+        { uci: 'g7g5', games: [10, 20], cost: 0.3, then: { end: 'won', moves: [{ uci: 'c1g5' }] } },
+        { uci: 'd7d5', games: [90, 80], then: { moves: [], bestPlay: 0.45 } },
+      ],
+    };
+
     const afterD4 = afterC6.clone();
     afterD4.play(parseSan(afterD4, 'd4')!);
     type Move = Lesson['positions'][string]['moves'][number];
@@ -721,6 +730,71 @@ describe('checkLesson', () => {
       ]);
     });
 
+    it("holds a set-up's name to a few words and its idea to a generated note's rules, on its board, with lines to show them", () => {
+      const POPULARITY = { ratingBands: [1000, 1200], speeds: ['blitz'], date: '2026-11-18' };
+      const [c6, d4] = [positionKey(afterC6), positionKey(afterD4)];
+      const named = (name?: string, idea?: Note, guide: SetupNode | null = GOOD_LINES) => {
+        const lesson: Lesson = marking(
+          { uci: 'g7g5', mistake: { cost: 0.3 } },
+          { popularity: POPULARITY },
+        );
+        const setup = {
+          won: [0.3, 0.25],
+          score: [0.9, 0.9],
+          cost: [0.02, 0],
+          lines: guide ?? undefined,
+          name,
+          idea,
+        };
+        return checkLesson({
+          ...lesson,
+          positions: {
+            ...lesson.positions,
+            [c6]: { ...lesson.positions[c6], bestPlay: 0.5 },
+            [d4]: { ...lesson.positions[d4], bestPlay: 0.45, setup },
+          },
+        });
+      };
+      // After 2.d4, White's pawn on d4 controls c5 and e5.
+      const idea: Note = {
+        text: 'If Black pushes the g-pawn, your bishop takes it for nothing.',
+        generated: true,
+        model: 'claude-fable-5-2',
+        ideas: [{ type: 'purpose', from: 'd4', relation: 'controls', targets: ['c5', 'e5'] }],
+      };
+      expect(named('Loose pawn on g5', idea)).toEqual([]);
+      const at = `positions["${d4}"].setup`;
+      // No guide to show them in.
+      expect(named('Loose pawn on g5', idea, null)).toEqual([
+        { path: at, message: 'has a name or idea but no lines, so no guide shows them' },
+      ]);
+      expect(named('After Bxg5 the pawn falls')).toEqual([
+        { path: `${at}.name`, message: 'names a move in notation' },
+      ]);
+      expect(named('Slight edge for you')).toEqual([
+        { path: `${at}.name`, message: 'says who is better' },
+      ]);
+      expect(named('An edge for you')).toHaveLength(1);
+      expect(named('Knight trapped on an edge')).toEqual([]);
+      expect(named('One two three four five six')).toEqual([
+        { path: `${at}.name`, message: 'has 6 words (most 5)' },
+      ]);
+      const { generated: _, ...guides } = idea;
+      expect(named(undefined, guides)).toEqual([
+        { path: `${at}.idea`, message: 'must be generated: no guide wrote it' },
+      ]);
+      // Checked on the set-up's board, where e5 is empty.
+      const wrong: Note = {
+        ...idea,
+        model: undefined,
+        ideas: [{ type: 'purpose', from: 'e5', relation: 'controls', targets: ['d4'] }],
+      };
+      expect(named(undefined, wrong).map(({ path }) => path)).toEqual([
+        `${at}.idea.model`,
+        `${at}.idea.ideas[0]`,
+      ]);
+    });
+
     it("holds a set-up's lines to counts on the erring side, one punishing move, and its marks' costs", () => {
       const POPULARITY = { ratingBands: [1000, 1200], speeds: ['blitz'], date: '2026-11-18' };
       const [c6, d4] = [positionKey(afterC6), positionKey(afterD4)];
@@ -740,22 +814,9 @@ describe('checkLesson', () => {
           },
         });
       };
-      // 2...g5? 3.Bxg5 wins; 2...d5, the best defence, holds White's best-play score after it.
-      const good: SetupNode = {
-        games: [100, 100],
-        moves: [
-          {
-            uci: 'g7g5',
-            games: [10, 20],
-            cost: 0.3,
-            then: { end: 'won', moves: [{ uci: 'c1g5' }] },
-          },
-          { uci: 'd7d5', games: [90, 80], then: { moves: [], bestPlay: 0.45 } },
-        ],
-      };
-      expect(withLines(good)).toEqual([]);
+      expect(withLines(GOOD_LINES)).toEqual([]);
       const at = `positions["${d4}"].setup.lines`;
-      const [g5, d5] = good.moves;
+      const [g5, d5] = GOOD_LINES.moves;
       const bad: SetupNode = {
         games: [100, 50],
         end: 'mate',
@@ -792,16 +853,19 @@ describe('checkLesson', () => {
         `${at}.moves[2].uci`,
       ]);
       // A mistake shows how to punish it.
-      const unanswered = { ...good, moves: [{ uci: g5.uci, games: g5.games, cost: g5.cost }, d5] };
+      const unanswered = {
+        ...GOOD_LINES,
+        moves: [{ uci: g5.uci, games: g5.games, cost: g5.cost }, d5],
+      };
       expect(withLines(unanswered)).toEqual([
         { path: `${at}.moves[0].then`, message: 'needs the move that punishes the mistake' },
       ]);
       // No game may play the best defence.
-      expect(withLines({ ...good, moves: [g5, { ...d5, games: [0, 0] }] })).toEqual([]);
+      expect(withLines({ ...GOOD_LINES, moves: [g5, { ...d5, games: [0, 0] }] })).toEqual([]);
       // Where 100 or more of a band's games reach a position, its share is by them; under
       // that, by Maia's estimate, which is stored exactly there.
       const thin: SetupNode = {
-        ...good,
+        ...GOOD_LINES,
         games: [100, 50],
         moves: [
           { ...g5, games: [10, 20], estimate: [0.1, 0.3] },
@@ -813,7 +877,7 @@ describe('checkLesson', () => {
       expect(withLines(unestimated)).toEqual([
         { path: `${at}.moves[0].estimate`, message: 'needs one share from 0 to 1 per rating band' },
       ]);
-      expect(withLines({ ...good, moves: [{ ...g5, estimate: [0.1, 0.3] }, d5] })).toEqual([
+      expect(withLines({ ...GOOD_LINES, moves: [{ ...g5, estimate: [0.1, 0.3] }, d5] })).toEqual([
         {
           path: `${at}.moves[0].estimate`,
           message: "is only where too few of some band's games reach the position",
@@ -831,7 +895,7 @@ describe('checkLesson', () => {
         },
       ]);
       // Without its best-play score, a reader can't tell the best defence.
-      const unscored = { ...good, moves: [g5, { ...d5, then: { moves: [] } }] };
+      const unscored = { ...GOOD_LINES, moves: [g5, { ...d5, then: { moves: [] } }] };
       expect(withLines(unscored)).toEqual([
         { path: at, message: "needs the best-play score after the set-up's best defence" },
       ]);

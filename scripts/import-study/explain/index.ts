@@ -20,7 +20,8 @@ import { claudeCli, MODELS, type Ask } from '../convert/claude';
 import type { Evaluate } from '../engineCheck';
 import { topReasons } from '../report';
 import { bookMoveItems, itemKey, type BookMove } from './items';
-import { explainedNote, type Explained } from './notes';
+import { judgedAnswers, type Refusal } from './judged';
+import { explainedNote, refusalsOf } from './notes';
 import { EXPLAIN, REFUSED } from './prompt';
 import { explainedCounts, unexplainedMoves, type Counts } from './unexplained';
 
@@ -54,7 +55,7 @@ export interface ExplainReport {
   /** Notes refused on the first answer, and asked again. */
   readonly retried: number;
   /** Notes refused on both answers, with why the second was. */
-  readonly refused: readonly { readonly text: string; readonly why: string }[];
+  readonly refused: readonly Refusal[];
   /** Moves left with no usable answer (a failed request, or none stored for `--no-model`). */
   readonly unanswered: number;
 }
@@ -68,23 +69,14 @@ export async function explainBookMoves(
   const moves = unexplainedMoves(lesson);
   const before = explainedCounts(lesson, moves);
   const jobs = await bookMoveItems(lesson, moves, evaluate);
-  const results = new Map<string, Explained>();
-  const judge = async (items: readonly BookMove[], addendum?: string) => {
-    const model = MODELS.explain;
-    const answers = await ask(model, items, addendum);
-    for (const item of items) {
-      const answer = answers.get(item.id);
-      if (answer) results.set(item.id, explainedNote(answer, item, model));
-    }
-  };
-  await judge(jobs.map(({ item }) => item));
-  const retry = jobs.flatMap(({ item }) => {
-    const result = results.get(item.id);
-    return result && 'refused' in result ? [{ ...item, refused: [result.refused] }] : [];
-  });
-  // Only a retry's own answer counts: with none, the move is unanswered.
-  for (const { id } of retry) results.delete(id);
-  if (retry.length > 0) await judge(retry, REFUSED);
+  const { results, retried } = await judgedAnswers(
+    MODELS.explain,
+    jobs.map(({ item }) => item),
+    ask,
+    explainedNote,
+    refusalsOf,
+    REFUSED,
+  );
 
   const notes = new Map<string, Note>();
   for (const { move, item } of jobs) {
@@ -101,8 +93,8 @@ export async function explainBookMoves(
       asked: jobs.length,
       written: notes.size,
       unsure: values.filter((result) => 'none' in result).length,
-      retried: retry.length,
-      refused: values.flatMap((result) => ('refused' in result ? [result.refused] : [])),
+      retried,
+      refused: values.flatMap(refusalsOf),
       unanswered: jobs.length - results.size,
     },
   };
