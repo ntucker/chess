@@ -5,8 +5,7 @@ import { Text as RNText, StyleSheet, View } from 'react-native';
 
 import { Eyebrow } from '@/components/Eyebrow';
 import { FoldBranch, type Folding } from '@/components/FoldTree';
-import { plainPress } from '@/components/FootnoteLink';
-import { goBack } from '@/components/navigation';
+import { goBack, onPlainPress } from '@/components/navigation';
 import { Notation } from '@/components/Notation';
 import { Page } from '@/components/Page';
 import { PageIntro, textColumn } from '@/components/PageIntro';
@@ -187,12 +186,8 @@ function LineLink({
     <Link
       href={href}
       asChild
-      onPress={(event) => {
-        if (!plainPress(event)) return;
-        event.preventDefault();
-        // Another line leaves the list for the board as if picked there.
-        goBack(router, href, here ? undefined : href);
-      }}
+      // Another line leaves the list for the board as if picked there.
+      onPress={onPlainPress(() => goBack(router, href, here ? undefined : href))}
     >
       <Pressable
         accessibilityRole="link"

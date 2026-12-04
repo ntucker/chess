@@ -194,9 +194,11 @@ export interface SetupMeasure extends SetupEnds<readonly number[]> {
    * The lines from the set-up as the importer walks them (`Setup.lines` in
    * src/opportunity/setups.ts), each rating band's walk merged: the
    * opportunity guide's tree (docs/plans/opportunity-guide.md). They are not
-   * the guide's moves, so no candidate list, clean run, opponent or mark reads
-   * them, and they stay inside the set-up rather than in `positions`, since
-   * the walk's own extent (where it cut a line) is part of what they say.
+   * the guide's moves, so the lesson's candidate list, clean runs, opponent
+   * and marks don't read them, and they stay inside the set-up rather than in
+   * `positions`, since the walk's own extent (where it cut a line) is part of
+   * what they say. Only an opened guide's walk (`guideWalk`), a lesson of its
+   * own, plays them.
    */
   readonly lines?: SetupNode;
 }
@@ -256,6 +258,9 @@ export interface SetupMove {
  */
 export const isBestDefence = (move: SetupMove) => move.then?.bestPlay !== undefined;
 
+/** Whether a clean run accepts the learner's `move`: a book move, or an opened guide's (`guided`). */
+export const playsAsBook = (move: LessonMove) => move.book === true || move.guided === true;
+
 /** `measure`'s ends in the rating band at index `band`. */
 export const bandEnds = ({ won, score, cost }: SetupMeasure, band: number): SetupEnds => ({
   won: won[band],
@@ -287,6 +292,13 @@ export interface LessonMove<I = Idea> {
    * so the learner can tell it from the guide's line. Only on book moves.
    */
   readonly found?: boolean;
+  /**
+   * An opened opportunity's guide plays this learner's move where the book
+   * plays another or none (`guideWalk`): a run inside that opportunity plays
+   * it as a book move does, and it is labelled an opportunity's. Only an
+   * opportunity's walk has one, never a lesson file.
+   */
+  readonly guided?: boolean;
   /** How the study rates this move among the good ones (a "choice guide"). */
   readonly risk?: Risk;
   /**

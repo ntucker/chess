@@ -92,10 +92,13 @@ export interface Setup {
  * side; or the line stays open (`open`): out of moves (`Limits.setupMoves`),
  * rarer than `Limits.lineFloor`, or with no move to walk. The payoff counts an
  * open line at the set-up's best-play score less the punishing side's move
- * costs on it.
+ * costs on it. A line whose answers are still missing is `pending`: only
+ * `measureSetup`'s lines have one, until its set-up is measured.
  */
 export type LineEnd =
-  { readonly kind: 'mate' | 'won' | 'over'; readonly score: number } | { readonly kind: 'open' };
+  | { readonly kind: 'mate' | 'won' | 'over'; readonly score: number }
+  | { readonly kind: 'open' }
+  | { readonly kind: 'pending' };
 
 /** The erring side to move on a walked line: each of its replies the walk plays, most played first, or where the line ends. */
 export type TheirTurn = { readonly end: LineEnd } | { readonly replies: readonly LineReply[] };
@@ -232,14 +235,20 @@ const sum = (outcomes: readonly Outcome[]): Outcome => ({
   concreteShare: outcomes.reduce((total, o) => total + o.concreteShare, 0),
 });
 
-/** An outcome and the walked lines it sums. */
+/**
+ * An outcome and the walked lines it sums. While answers below are missing
+ * it has no outcome, and its lines stop where they are (`pending`).
+ */
 interface Walked<Turn> {
-  readonly outcome: Outcome;
+  readonly outcome?: Outcome;
   readonly turn: Turn;
 }
 
 /** A line that ends at `end`, its outcome read from it; `uci` takes a concrete advantage there. */
-const leaf = (end: LineEnd, uci?: Uci): Walked<{ end: LineEnd; uci?: Uci }> => ({
+const leaf = (
+  end: Exclude<LineEnd, { kind: 'pending' }>,
+  uci?: Uci,
+): Walked<{ end: LineEnd; uci?: Uci }> => ({
   outcome:
     end.kind === 'open'
       ? { concrete: 0, concreteShare: 0, open: 1, cost: 0 }
@@ -247,6 +256,8 @@ const leaf = (end: LineEnd, uci?: Uci): Walked<{ end: LineEnd; uci?: Uci }> => (
   turn: { end, ...(uci && { uci }) },
 });
 const OPEN = leaf({ kind: 'open' });
+/** A line whose answers are still missing: no outcome yet. */
+const PENDING: Walked<{ end: LineEnd }> = { turn: { end: { kind: 'pending' } } };
 
 /** A punishing move into a set-up: the position it's played from, and what it gives away beside the best. */
 interface Way {
@@ -260,15 +271,13 @@ interface Way {
  * (6.Qa4 Bd6 7.Bg3 Ne4 8.Ba6 O-O: under 10 by the sketch, 16.6 by the full search).
  */
 const SCREEN_LOSS = 0.7 * MISTAKE_LOSS;
-/** An outcome still waiting on answers, kept so a call walks its lines once. */
-const PENDING = 'pending';
-
 /**
  * The set-ups from `input`'s position, each measured to the end of its lines:
  * its payoff plays the lines on to a concrete advantage (`setupMoves`), and
  * full searches confirm its mistakes.
  */
-export const findSetups = (input: SetupInput): SetupResult => setupsFrom(input, 'full');
+export const findSetups = (input: SetupInput): SetupResult =>
+  withoutWalked(setupsFrom(input, 'full'));
 
 /**
  * The set-ups from `input`'s position, estimated from sketches alone, for a
@@ -280,7 +289,23 @@ export const findSetups = (input: SetupInput): SetupResult => setupsFrom(input, 
  * (fewest plies, then most reached), after the board's, so a host answering
  * them in order finds the closest set-ups first.
  */
-export const estimateSetups = (input: SetupInput): SetupResult => setupsFrom(input, 'estimate');
+export const estimateSetups = (input: SetupInput): SetupResult =>
+  withoutWalked(setupsFrom(input, 'estimate'));
+
+/** A walk's result without the lines only `measureSetup` reads. */
+const withoutWalked = ({ walked: _, ...rest }: WalkResult): SetupResult => rest;
+
+/** A set-up's lines as far as the answers go (`pending` where they stop), and its best defence once searched. */
+export interface WalkedLines {
+  readonly lines: TheirTurn;
+  /** The first move of the set-up's full search, its best defence, which the lines may not walk. */
+  readonly defence?: Uci;
+}
+
+/** What a walk finds, with each set-up's lines it walked, measured or not. */
+interface WalkResult extends SetupResult {
+  readonly walked: ReadonlyMap<PositionKey, WalkedLines>;
+}
 
 /**
  * The set-up `input.line`'s last move enters, measured as `findSetups`
@@ -288,15 +313,18 @@ export const estimateSetups = (input: SetupInput): SetupResult => setupsFrom(inp
  * punishing side's only candidate there, whether or not Stockfish lists it
  * (a guide's move). None where no reply the band plays often there is a
  * mistake, or while answers are missing (`requests`). Its payoff counts from
- * the position before the move, the importer's floor.
+ * the position before the move, the importer's floor. Until it is measured,
+ * `walked` holds its lines as far as the answers go, once its mistakes are
+ * judged, so a screen can show them filling in; measured, the set-up's own.
  */
 export function measureSetup(input: SetupInput): {
   readonly setup?: Setup;
+  readonly walked?: WalkedLines;
   readonly requests: readonly Request[];
 } {
   const entering = input.line.at(-1);
   if (entering === undefined) throw new Error('A set-up is entered by a move');
-  const { setups, requests } = setupsFrom(
+  const { setups, requests, walked } = setupsFrom(
     {
       ...input,
       line: input.line.slice(0, -1),
@@ -307,7 +335,9 @@ export function measureSetup(input: SetupInput): {
     // Its cost is read from the full searches at the set-up (`setupAt`).
     () => [{ uci: entering, cost: 0 }],
   );
-  return { setup: setups.find(({ line }) => line[0] === entering), requests };
+  // The one set-up its single move enters: the walk goes one ply.
+  const [atSetup] = walked.values();
+  return { setup: setups.find(({ line }) => line[0] === entering), walked: atSetup, requests };
 }
 
 function setupsFrom(
@@ -318,7 +348,7 @@ function setupsFrom(
    * away, in place of Stockfish's (`candidates`): `measureSetup`'s one move.
    */
   candidatesAt?: (node: Node) => readonly Candidate[],
-): SetupResult {
+): WalkResult {
   const limits = { ...LIMITS, ...given };
   const { requests, ask: log } = requestLog();
   // The positions sketched so far, in the walk's order. The walk ends at the first one past the
@@ -431,7 +461,7 @@ function setupsFrom(
     };
   };
 
-  const outcomes = new Map<string, Walked<OurTurn> | typeof PENDING>();
+  const outcomes = new Map<string, Walked<OurTurn>>();
   /** Where the game ends at `node`: mate where the punishing side gave it. */
   const ended = (node: Node) => {
     const result = resultAt(node);
@@ -454,84 +484,82 @@ function setupsFrom(
     left: number,
     chance: number,
     games: number | undefined,
-  ): Walked<OurTurn> | undefined => {
+  ): Walked<OurTurn> => {
     const id = `${node.key} ${left} ${thinBy(games)} ${chance}`;
-    if (!outcomes.has(id)) outcomes.set(id, outcomeOf(node, left, chance, games) ?? PENDING);
-    const known = outcomes.get(id)!;
-    return known === PENDING ? undefined : known;
+    let known = outcomes.get(id);
+    if (!known) outcomes.set(id, (known = outcomeOf(node, left, chance, games)));
+    return known;
   };
   const outcomeOf = (
     node: Node,
     left: number,
     chance: number,
     games: number | undefined,
-  ): Walked<OurTurn> | undefined => {
+  ): Walked<OurTurn> => {
     const over = ended(node);
     if (over) return over;
     const analysis = sketch(node);
-    if (!analysis) return undefined;
+    if (!analysis) return PENDING;
     const kind = concreteEnd(node, analysis);
     if (kind) return leaf({ kind, score: scoreOf(analysis) }, analysis.lines[0].uci);
     if (left === 0 || chance < limits.lineFloor) return OPEN;
     const here = scoreOf(analysis);
-    const tried: { after: Walked<TheirTurn>; uci: Uci; cost: number; value: number }[] = [];
-    let pending = false;
-    for (const { uci, cost } of bestMoves(node, analysis)) {
-      const after = theirs(legalChild(node, uci, 0), left - 1, chance, games);
-      if (!after) pending = true;
-      // A move's costs count on its unconverted lines only.
-      else
-        tried.push({
-          after,
-          uci,
-          cost,
-          value: valueAt(after.outcome, here) - after.outcome.open * cost,
-        });
-    }
-    if (pending) return undefined;
+    const tried = bestMoves(node, analysis).map(({ uci, cost }) => ({
+      uci,
+      cost,
+      after: theirs(legalChild(node, uci, 0), left - 1, chance, games),
+    }));
     if (!tried.length) return OPEN;
-    const best = tried.reduce((most, move) => (move.value > most.value ? move : most));
+    // The move is settled once every tried move's lines are measured, or where only one is tried.
+    if (tried.some(({ after }) => !after.outcome)) {
+      if (tried.length > 1) return PENDING;
+      const [{ uci, cost, after }] = tried;
+      return { turn: { uci, cost, then: after.turn } };
+    }
+    // A move's costs count on its unconverted lines only.
+    const worth = ({ after: { outcome }, cost }: (typeof tried)[number]) =>
+      valueAt(outcome!, here) - outcome!.open * cost;
+    const best = tried.reduce((most, move) => (worth(move) > worth(most) ? move : most));
     // The guide's move stays unless another does `GUIDE_MARGIN` better.
     const guide = tried.find(({ uci }) => uci === answers.guideMoves?.(node)?.[0]);
-    const { after, uci, cost } = guide && best.value - guide.value < GUIDE_MARGIN ? guide : best;
-    return { outcome: scaled(after.outcome, 1, cost), turn: { uci, cost, then: after.turn } };
+    const { after, uci, cost } = guide && worth(best) - worth(guide) < GUIDE_MARGIN ? guide : best;
+    return { outcome: scaled(after.outcome!, 1, cost), turn: { uci, cost, then: after.turn } };
   };
   const theirs = (
     node: Node,
     left: number,
     chance: number,
     games: number | undefined,
-  ): Walked<TheirTurn> | undefined => {
+  ): Walked<TheirTurn> => {
     const over = ended(node);
     if (over) return over;
     const erring = erringMoves(node, games);
-    if (!erring) return undefined;
+    if (!erring) return PENDING;
     const { moves, counted } = erring;
     if (!moves.length) return OPEN;
     // Judged as a set-up's mistakes are, so the payoff waits on their full searches too; a thin
     // position walks only its best move.
     const mistakes = counted ? mistakesAt(node) : [];
-    const weighted: Outcome[] = [];
-    const replies: LineReply[] = [];
-    let pending = !mistakes;
-    for (const [uci, weight, bound] of moves) {
+    // Every reply is walked even before its mistakes are judged, so a round asks for all it can.
+    const repliesWalked = moves.map(([uci, weight, bound]) => {
       const after = ours(legalChild(node, uci, 0), left, chance * weight, bound);
-      if (!after) pending = true;
-      if (!after || !mistakes) continue;
-      weighted.push(scaled(after.outcome, weight));
-      const cost = mistakes.find((mistake) => mistake.uci === uci)?.cost;
-      replies.push({
+      const cost = mistakes?.find((mistake) => mistake.uci === uci)?.cost;
+      const reply: LineReply = {
         uci,
         share: counted?.shares[uci] ?? 0,
         weight,
         ...(cost !== undefined && { cost }),
         then: after.turn,
-      });
-    }
-    if (pending) return undefined;
+      };
+      return { reply, outcome: after.outcome && scaled(after.outcome, weight) };
+    });
+    if (!mistakes) return PENDING;
+    const knownOutcomes = repliesWalked.flatMap(({ outcome }) => outcome ?? []);
     return {
-      outcome: sum(weighted),
-      turn: { replies: replies.sort((a, b) => b.share - a.share) },
+      ...(knownOutcomes.length === repliesWalked.length && { outcome: sum(knownOutcomes) }),
+      turn: {
+        replies: repliesWalked.map(({ reply }) => reply).sort((a, b) => b.share - a.share),
+      },
     };
   };
   /** How the line ends at `node` if the punishing side has a concrete advantage: a forced mate on sight, else `obviouslyWon`. */
@@ -554,6 +582,8 @@ function setupsFrom(
   // Each set-up candidate: the position, and each move into it with what it gives away.
   const entered = new Map<PositionKey, { node: Node; ways: Way[] }>();
   const mistakesFound = new Map<PositionKey, SetupMistake[] | undefined>();
+  // Each set-up's lines as far as the answers go, measured or not (`measureSetup`'s `walked`).
+  const walked = new Map<PositionKey, WalkedLines>();
   for (const node of walk) {
     if (cut) break;
     if (node.pos.turn === side) {
@@ -577,12 +607,13 @@ function setupsFrom(
   const reach = walk.reachOf();
   const setups = [...entered.values()].flatMap(({ node, ways }) => setupAt(node, ways) ?? []);
   setups.sort(rankBy<Setup>(({ line }) => line));
-  return { setups, board, requests, cut };
+  return { setups, board, requests, cut, walked };
 
   /**
    * The set-up `node` is, entered by one of `ways`, if a likely reply there is
    * a mistake and its payoff clears `minPayoff`; undefined too while answers
-   * are missing. The row starts at the most reached way in.
+   * are missing. The row starts at the most reached way in. A full measure
+   * also records the lines it walked there in `walked`, measured or not.
    */
   function setupAt(node: Node, ways: readonly Way[]): Setup | undefined {
     if (walk.endedThin(node.key)) return undefined;
@@ -594,7 +625,10 @@ function setupsFrom(
     if (measure === 'estimate') return estimatedSetup(way, mistakes);
     const [beforeAnalysis, setupAnalysis] = [full(way.from), full(node)];
     const after = theirs(node, limits.setupMoves, 1, walk.gamesAt(node.key));
-    if (!beforeAnalysis || !setupAnalysis || !after || board === undefined) return undefined;
+    const defence = setupAnalysis?.lines[0]?.uci;
+    walked.set(node.key, { lines: after.turn, ...(defence && { defence }) });
+    if (!beforeAnalysis || !setupAnalysis || !after.outcome || board === undefined)
+      return undefined;
     const ends = endsOf(after.outcome);
     const scores = { setup: scoreOf(setupAnalysis), before: scoreOf(beforeAnalysis), board };
     return setupOf(way, mistakes, {

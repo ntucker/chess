@@ -3,7 +3,8 @@ import { describe, expect, it } from '@jest/globals';
 import { startGame } from '@/game/game';
 import { replay } from '@/game/replay';
 
-import { uciLine } from './lesson.fixture';
+import type { Lesson } from './lesson';
+import { SAMPLE, uciLine } from './lesson.fixture';
 import {
   beforeSideMoves,
   initialMode,
@@ -97,6 +98,23 @@ describe('modeReducer', () => {
     expect(modeReducer(state, { type: 'moved', from: [...line], line, kinds: kindsOf(line) })).toBe(
       state,
     );
+  });
+
+  it('starts again when a guide opens or closes, its book moves being others', () => {
+    const walk: Lesson = { ...SAMPLE, positions: {} };
+    const walked = (to: Lesson | undefined, sans: string[]) => (state: ModeState) => {
+      const line = uciLine(...sans);
+      return modeReducer(state, { type: 'walkChanged', walk: to, line, kinds: kindsOf(line) });
+    };
+    const played = run(practiceOn(['e4']), moved(['e4', 'c6']));
+    // Mid-run: the moves so far were judged by the other lesson.
+    expect(clean(run(played, walked(walk, ['e4', 'c6'])))).toBe(false);
+    // Before the learner's first move a new run starts clean.
+    expect(clean(run(practiceOn(['e4']), walked(walk, ['e4'])))).toBe(true);
+    const opened = run(practiceOn(['e4']), walked(walk, ['e4']));
+    expect(run(opened, walked(walk, ['e4']))).toBe(opened);
+    expect(run(opened, walked(undefined, ['e4']))).not.toBe(opened);
+    expect(run(initialMode, walked(walk, ['e4']))).toBe(initialMode);
   });
 
   it('discards the run on leaving Practice, and keeps it when Practice is chosen again', () => {

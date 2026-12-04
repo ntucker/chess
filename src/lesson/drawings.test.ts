@@ -338,6 +338,38 @@ describe('lessonDrawings', () => {
     );
   });
 
+  it("draws a guide row's last moves at once, numbered, its mistake's square ringed (plan, piece 7)", () => {
+    const { view, shown: resting } = explore(TRAP);
+    // What guidance leaves under a guide row's preview: nothing of the game's.
+    const shown = { ...resting, drawnCandidates: [], drawn: [] };
+    const row = {
+      kind: 'guideRow',
+      at: view.key,
+      led: 'g8f6',
+      reply: 'f3e5',
+      mistake: true,
+      answer: 'd8e7',
+    } as const;
+    expect(lessonDrawings({ ...shown, preview: row }, view.key, 'black')).toEqual([
+      { kind: 'arrow', from: 'g8', to: 'f6', tone: 'plan', step: 1, dashed: true },
+      { kind: 'arrow', from: 'f3', to: 'e5', tone: 'danger', step: 2 },
+      { kind: 'arrow', from: 'd8', to: 'e7', tone: 'main', step: 3 },
+      { kind: 'ring', square: 'e5', tone: 'danger' },
+    ]);
+    // A reply that is no mistake is an alternative, with no ring; each move keeps its number.
+    const quiet = {
+      kind: 'guideRow',
+      at: view.key,
+      reply: 'f3e5',
+      mistake: false,
+      answer: 'd8e7',
+    } as const;
+    expect(lessonDrawings({ ...shown, preview: quiet }, view.key, 'black')).toEqual([
+      { kind: 'arrow', from: 'f3', to: 'e5', tone: 'other', step: 2 },
+      { kind: 'arrow', from: 'd8', to: 'e7', tone: 'main', step: 3 },
+    ]);
+  });
+
   it("draws the reply that punishes the learner's mistake in the danger tone, in the best move's place", () => {
     const view = sampleView([...ADVANCE, 'a6']);
     const top = engineCandidates(SAMPLE, view.key, [

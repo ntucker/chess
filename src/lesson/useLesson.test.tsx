@@ -212,12 +212,12 @@ describe('useLesson opportunity rows', () => {
 
   it("previews a row's set-up until the list is left, or the board pressed", async () => {
     await exploreAfter('e4', 'c6', 'd4', 'd5', 'Nc3', 'dxe4', 'Nxe4');
-    await act(async () => lesson().pointSetup(setup));
+    await act(async () => lesson().pointOpportunity(setup));
     expect(lesson().guidance.preview).toBe(setup);
     expect(lesson().board.preview).toBe(setup.at);
     await act(async () => lesson().leave());
     expect(lesson().board.preview).toBeUndefined();
-    await act(async () => lesson().pointSetup(setup));
+    await act(async () => lesson().pointOpportunity(setup));
     await act(async () => lesson().board.onPress?.('e4'));
     expect(lesson().board.preview).toBeUndefined();
   });

@@ -11,8 +11,8 @@ import { type Pointer, preview } from './view';
 
 /** An opportunity row's set-up a move ahead of `ADVANCE`: 4.Bd3? Bxd3, as if it mated. */
 const SETUP: Pointer = {
-  at: 'setup',
-  setup: {
+  at: 'opportunity',
+  preview: {
     kind: 'setup',
     at: keyAfter(...ADVANCE, 'Bf5'),
     mistake: 'f1d3',
@@ -145,8 +145,17 @@ describe('boardPress', () => {
     const checked = [...ADVANCE, 'Bf5', 'Nf3', 'Qa5+'];
     expect(board(checked).board.check).toBe(true);
     expect(board(checked, SETUP).board).toMatchObject({ check: false, lastMove: undefined });
-    const here: Pointer = { at: 'setup', setup: { ...SETUP.setup, at: keyAfter(...checked) } };
+    const here: Pointer = {
+      at: 'opportunity',
+      preview: { ...SETUP.preview, at: keyAfter(...checked) },
+    };
     expect(board(checked, here).board).toMatchObject({ check: true, lastMove: ['d8', 'a5'] });
+    // A guide row's preview, on the position before its moves, the same.
+    const row: Pointer = {
+      at: 'opportunity',
+      preview: { kind: 'guideRow', at: keyAfter(...ADVANCE), reply: 'c8f5', mistake: false },
+    };
+    expect(board(checked, row).board).toMatchObject({ check: false, lastMove: undefined });
   });
 
   it("ends a set-up's preview on any press", () => {

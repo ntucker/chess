@@ -6,7 +6,7 @@ import {
   useSubscription,
 } from '@data-client/react';
 import { INITIAL_FEN } from 'chessops/fen';
-import { use, useDeferredValue, useEffect, useMemo, useState } from 'react';
+import { use, useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
 
 import { useNeedsStockfish } from '@/engine/demand';
 import type { Color } from '@/game/replay';
@@ -23,7 +23,13 @@ import { getExplorerCounts } from '@/resources/explorer';
 import { getMaiaShares } from '@/resources/maia';
 
 import { LIVE_SETUP_LIMITS, LIVE_SETUP_SKETCHES, MIN_GAMES } from './limits';
-import { estimateSetups, type Setup } from './setups';
+import {
+  estimateSetups,
+  measureSetup,
+  type Setup,
+  type SetupInput,
+  type WalkedLines,
+} from './setups';
 import {
   type Answers,
   estimateSource,
@@ -83,13 +89,11 @@ const REPLIES_AT_ONCE = 4;
  * The set-ups from `ask`'s position, estimated in the app (`estimateSetups`,
  * with `LIVE_SETUP_LIMITS`): a pure function of the answers the store has
  * (the replies from `ask.source`, Stockfish lite's analyses), worked out
- * again as they arrive, so nothing is stored but the answers. It asks for the
- * missing ones: the replies a few at a time, and Stockfish's one at a time
- * behind every search a screen shows (`getAnalysisBehind`), so the board's own
- * searches never wait for it. The estimate asks nearest first, so the closest
- * set-ups show within seconds and the rest follow, until it has sketched
- * `LIVE_SETUP_SKETCHES` positions; `more` lets it go on. Pass no `ask` while the
- * screen isn't in front: nothing is worked out or asked for.
+ * again as they arrive, so nothing is stored but the answers (`useStoreWalk`).
+ * The estimate asks nearest first, so the closest set-ups show within
+ * seconds and the rest follow, until it has sketched `LIVE_SETUP_SKETCHES`
+ * positions; `more` lets it go on. Pass no `ask` while the screen isn't in
+ * front: nothing is worked out or asked for.
  *
  * ```ts
  * const source = { from: 'maia', rating: 1500 } as const;
@@ -98,15 +102,92 @@ const REPLIES_AT_ONCE = 4;
  * ```
  */
 export function useSetupFinder(ask: FinderAsk | undefined): SetupRun {
-  const ctrl = useController();
   // The presses of `more`, counted only for the ask they were made on: a new ask starts afresh.
   const [deeper, setDeeper] = useState<{ ask: FinderAsk; presses: number }>();
   const presses = deeper && deeper.ask === ask ? deeper.presses : 0;
   const sketches = LIVE_SETUP_SKETCHES * (1 + presses);
+  const estimate = useCallback(
+    (input: SetupInput) => estimateSetups({ ...input, limits: { ...LIVE_SETUP_LIMITS, sketches } }),
+    [sketches],
+  );
+  const { result, running, retry } = useStoreWalk(ask, estimate);
+  return {
+    line: ask?.line ?? NO_LINE,
+    setups: result?.setups ?? NO_SETUPS,
+    running,
+    retry,
+    more:
+      ask && result?.cut && !running ? () => setDeeper({ ask, presses: presses + 1 }) : undefined,
+  };
+}
+
+/** A set-up's measure (`measureSetup`) in the app, as far as the answers in the store take it. */
+export interface SetupMeasureRun {
+  /** The set-up measured, once every answer it needs is in. */
+  readonly setup?: Setup;
+  /** Its lines as far as the answers go (`pending` where they stop), measured or not. */
+  readonly walked?: WalkedLines;
+  /** Answers it can ask for are still missing: the measure goes on. */
+  readonly running: boolean;
+  /** Asks again for the answers that failed; none while none has. */
+  readonly retry?: () => void;
+}
+
+/**
+ * The set-up `ask.line`'s last move enters, measured in the app
+ * (`measureSetup`) as a function of the store, as `useSetupFinder` estimates
+ * (`useStoreWalk`): Stockfish's full searches behind the board's, the
+ * shallowest first, so its first level of lines shows first and deeper ones
+ * fill in (`walked`). On a phone a whole guide is about 50 searches and 12
+ * explorer requests, some minutes. Pass no `ask` while the screen isn't in
+ * front, or once the set-up's lines are kept: nothing is asked for.
+ *
+ * ```ts
+ * const run = useSetupMeasure(open ? { line, side: 'black', source } : undefined);
+ * run.walked?.lines;
+ * ```
+ */
+export function useSetupMeasure(ask: FinderAsk | undefined): SetupMeasureRun {
+  // As text, so a new ask of the same set-up (its finder run sharpening its numbers) doesn't start it again.
+  const asked = ask && JSON.stringify([ask.line, ask.side, ask.source]);
+  const lesson = ask?.lesson;
+  const kept = useMemo(() => {
+    if (!asked) return undefined;
+    const [line, side, source] = JSON.parse(asked) as [Uci[], Color, ReplySource];
+    return { line, side, source, lesson };
+  }, [asked, lesson]);
+  const { result, running, retry } = useStoreWalk(kept, measureNearestFirst);
+  return { setup: result?.setup, walked: result?.walked, running, retry };
+}
+
+/** `measureSetup` asking for the answers nearest the set-up first (`nearestFirst`). */
+const measureNearestFirst = (input: SetupInput) => {
+  const measured = measureSetup(input);
+  return { ...measured, requests: nearestFirst(measured.requests) };
+};
+
+/** `requests` the fewest moves from the start first, else in the order asked. */
+const nearestFirst = (requests: readonly Request[]) =>
+  [...requests].sort((a, b) => a.spot.line.length - b.spot.line.length);
+
+/**
+ * `walk` (a pure walk of the answers so far, like `estimateSetups`) on
+ * `ask`, worked out from the answers in the store (the replies from
+ * `ask.source`, Stockfish's analyses) again as they arrive, asking for the
+ * missing ones: the replies a few at a time, and Stockfish's one at a time
+ * behind every search a screen shows (`getAnalysisBehind`), so the board's
+ * own searches never wait for it. An answer that failed is not asked again
+ * until `retry`. `walk` must keep its identity between renders.
+ */
+function useStoreWalk<R extends { readonly requests: readonly Request[] }>(
+  ask: FinderAsk | undefined,
+  walk: (input: SetupInput) => R,
+): { readonly result?: R; readonly running: boolean; readonly retry?: () => void } {
+  const ctrl = useController();
   // Worked out behind the screen's own renders: a walk takes 5 to 12 ms in Node
   // (more on a phone), and the store changes at every depth of every search.
   const state = useDeferredValue(use(StateContext));
-  const result = useMemo(() => {
+  const worked = useMemo(() => {
     if (!ask) return undefined;
     const { line, side, source, lesson } = ask;
     const stores = replyStores(ctrl, source);
@@ -122,29 +203,22 @@ export function useSetupFinder(ask: FinderAsk | undefined): SetupRun {
           }
         : undefined,
     };
-    const { requests, setups, cut } = estimateSetups({
-      start: INITIAL_FEN,
-      line,
-      side,
-      answers,
-      limits: { ...LIVE_SETUP_LIMITS, sketches },
-    });
+    const result = walk({ start: INITIAL_FEN, line, side, answers });
     // An answer that failed is not asked again: the walk goes on where it can.
-    const isFailed = ({ kind, spot }: (typeof requests)[number]) => {
+    const isFailed = ({ kind, spot }: Request) => {
       const store = storeFor(stores, kind);
       return store
         ? store.failed(spot, state)
         : analysisError(ctrl, 'stockfish', spot.line, state) !== undefined;
     };
     return {
-      asking: requests.filter((request) => !isFailed(request)),
-      failed: requests.filter(isFailed),
-      setups,
-      cut,
+      asking: result.requests.filter((request) => !isFailed(request)),
+      failed: result.requests.filter(isFailed),
+      result,
     };
-  }, [ask, ctrl, state, sketches]);
+  }, [ask, ctrl, state, walk]);
 
-  const asking = result?.asking ?? [];
+  const asking = worked?.asking ?? NO_REQUESTS;
   const search = asking.find(({ kind }) => !isRepliesRequest(kind));
   useNeedsStockfish(search !== undefined);
   useSubscription(
@@ -166,12 +240,10 @@ export function useSetupFinder(ask: FinderAsk | undefined): SetupRun {
       void storeFor(stores, kind)?.ask(spot);
   }, [ask, ctrl, wanted]);
 
-  const failed = result?.failed ?? [];
-  const running = asking.length > 0;
+  const failed = worked?.failed ?? NO_REQUESTS;
   return {
-    line: ask?.line ?? NO_LINE,
-    setups: result?.setups ?? NO_SETUPS,
-    running,
+    result: worked?.result,
+    running: asking.length > 0,
     // Clearing an answer's error asks for it again: the replies through the effect, Stockfish's
     // through the manager, which restarts a search that gave up once it is invalidated.
     retry:
@@ -185,10 +257,10 @@ export function useSetupFinder(ask: FinderAsk | undefined): SetupRun {
             }
           }
         : undefined,
-    more:
-      ask && result?.cut && !running ? () => setDeeper({ ask, presses: presses + 1 }) : undefined,
   };
 }
+
+const NO_REQUESTS: readonly Request[] = [];
 
 /**
  * The stores a run from `source` reads replies from: `replies`, and
