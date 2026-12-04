@@ -1,7 +1,7 @@
 /**
- * The importer's set-up step (piece M of docs/plans/opportunities.md): on a
- * lesson whose recipe sets `opportunities`, it measures the set-up each of the
- * learner's book moves enters (`measureSetup`) in every rating band, and keeps
+ * The importer's set-up step (piece M of docs/plans/opportunities.md): on
+ * every lesson with counts, it measures the set-up each of the learner's book
+ * moves enters (`measureSetup`) in every rating band, and keeps
  * those whose payoff from the position before the move is `MISTAKE_LOSS` or
  * more in some band, and every one where the lesson already marks a mistake
  * (`keptSetup`), for `writeSetups` (src/lesson/finds.ts). Set-ups off the
