@@ -2,10 +2,11 @@
  * An opened opportunity's guide (docs/plans/opportunity-guide.md, pieces 6
  * and 10), built one way from either source of lines (`guideOf`): those the
  * importer stored under one of a lesson's set-ups, read for the opponent's
- * band, with each set-up further down read from its own (`storedLines`), or those a measure walked behind the board for a
- * saved or found set-up (`walkedLines`). Every opponent reply shows with its
- * share; the learner's move after it is the walk's, never picked by how
- * often the learner's side plays it. Derived on demand; nothing stores it.
+ * band, each set-up further down from its own (`storedLines`), or those a
+ * measure walked behind the board for a saved or found set-up
+ * (`walkedLines`). Every opponent reply shows with its share; the learner's
+ * move after it is the walk's, never picked by how often the learner's side
+ * plays it. Derived on demand; nothing stores it.
  */
 import type { Chess } from 'chessops/chess';
 
@@ -204,6 +205,7 @@ export const holdsMistake = (lines: GuideLines) => lines.some(({ cost }) => cost
  * are read instead, since its walk started there and so went deeper: the
  * guide then agrees with that set-up's list row. `read` holds the set-ups
  * whose lines this line reads, so a line back to one keeps to its node and ends.
+ * Only the guide's own set-up marks its best defence (`withDefence`).
  */
 function storedLines(
   lesson: Lesson,
@@ -237,10 +239,9 @@ function linesAfter(
   read: ReadonlySet<PositionKey>,
 ): GuideLines | undefined {
   const after = pos.clone();
-  for (const uci of moves) playMove(after, uci);
-  const key = positionKey(after);
-  const own = !read.has(key) && lesson.positions[key]?.setup?.lines;
-  if (own) return storedLines(lesson, band, own, after, new Set([...read, key]));
+  const { key } = [...playLine(moves, after)].at(-1)!;
+  const ownLines = read.has(key) ? undefined : lesson.positions[key]?.setup?.lines;
+  if (ownLines) return storedLines(lesson, band, ownLines, after, new Set([...read, key]));
   return stored && storedLines(lesson, band, stored, after, read);
 }
 
