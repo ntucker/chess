@@ -16,7 +16,7 @@ that make it work, then let the learner find it on boards they haven't seen (#28
   set-ups hold two or more families. The list stays as it is.
 - Marks: one shape per role, only where the arrows say nothing. No mark on the attacker, the landing
   square or the squares the answer crosses. Red crosshair: what the trap aims at (their king, or a
-  piece of theirs the answer hits away from the arrow's head). Blue shield badge: our pieces that back
+  piece of theirs the answer hits away from the arrow's head). Blue plus badge: our pieces that back
   the answer. Amber corner brackets: their pieces that box the king in; the tooltip says what may
   stand there. Nothing on pieces the trap doesn't need: faded and see-through already mean other
   things.
