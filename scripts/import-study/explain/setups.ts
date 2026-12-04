@@ -191,7 +191,7 @@ export function setupItems(
 
 function setupItem(lesson: Lesson, guide: OpportunityGuide): SetupItem {
   const { line, entering } = guide;
-  // Played on in place up to the entering move.
+  // `before` starts at the lesson's start and is played on in place up to the entering move.
   const before = startOf(lesson);
   const beforeKey = Array.from(playLine(line.slice(0, -1), before), ({ key }) => key).at(-1)!;
   const after = played(before, entering.uci);

@@ -2,6 +2,7 @@ import { describe, expect, it } from '@jest/globals';
 
 import { type Lesson, MAX_SETUP_NAME_WORDS } from '@/lesson/lesson';
 import { keyAfter, readShippedLesson } from '@/lesson/lesson.fixture';
+import { BC5 } from '@/lesson/opportunityGuide.fixture';
 
 import type { AnswerIdea } from '../convert/answer';
 import { MODELS, type Ask } from '../convert/claude';
@@ -24,8 +25,6 @@ const STAFFORD: Lesson = (() => {
 
 /** The model the explain step asks. */
 const FABLE = MODELS.explain;
-
-const BC5 = ['e4', 'e5', 'Nf3', 'Nf6', 'Nxe5', 'Nc6', 'Nxc6', 'dxc6', 'd3', 'Bc5'];
 
 /** Black's bishop on c5 aims at f2, which only White's king guards. */
 const AIMS_F2: AnswerIdea = { type: 'purpose', from: 'c5', relation: 'attacks', targets: ['f2'] };

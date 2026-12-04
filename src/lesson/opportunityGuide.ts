@@ -415,7 +415,7 @@ export function guideRows(guide: OpportunityGuide): (GuideReply | undefined)[] {
 /** The rows of the likeliest line from `reply`: it, then each most played reply in turn, to the line's end. */
 export function likeliestLine(reply: GuideReply): GuideReply[] {
   const rows = [reply];
-  while (rows.at(-1)!.replies.length) rows.push(rows.at(-1)!.replies[0]);
+  for (let at = reply; at.replies.length;) rows.push((at = at.replies[0]));
   return rows;
 }
 

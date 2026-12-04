@@ -173,7 +173,7 @@ export function OpportunityGuide({
           ]}
         />
       </View>
-      {guide.idea && !practice ? <Idea note={guide.idea} /> : null}
+      {guide.idea && !practice ? <SetupIdea note={guide.idea} /> : null}
       <PointingArea onLeave={onPreviewEnd}>
         <Surface elevation="sunken" border="subtle" radius="md" style={styles.card}>
           {/* Capped in a wide panel, as the list is, leaving the scoresheet in view; a phone's page scrolls it. */}
@@ -189,13 +189,13 @@ export function OpportunityGuide({
 }
 
 /** The set-up's idea: its sentence, and the mark crediting the model that wrote it. */
-function Idea({ note }: { readonly note: Note }) {
+function SetupIdea({ note }: { readonly note: Note }) {
   return (
     <View style={styles.idea}>
       <Text role="bodySm" tone="secondary" style={styles.ideaText}>
         {note.text}
       </Text>
-      {note.model ? <ModelMark model={note.model} subject="set-up" /> : null}
+      {note.generated && note.model ? <ModelMark model={note.model} subject="set-up" /> : null}
     </View>
   );
 }
