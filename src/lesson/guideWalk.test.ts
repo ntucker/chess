@@ -10,7 +10,8 @@ import { keyAfter, readShippedLesson, uci, uciLine } from './lesson.fixture';
 import { guideMarks, steering } from './marks';
 import { BC5, START } from './opportunityGuide.fixture';
 import { type GuideReply, guideOf, guideRows, opportunityGuide } from './opportunityGuide';
-import { candidates } from './select';
+import { candidates, lineKeys } from './select';
+import { setupTree } from './setupTree';
 
 const STAFFORD = readShippedLesson('stafford');
 const BAND_1400 = STAFFORD.popularity!.ratingBands.indexOf(1400);
@@ -50,6 +51,20 @@ describe('guideWalk', () => {
     );
     for (const { after, answer } of shown.filter(({ answer }) => answer))
       expect(WALK.positions[after]?.moves.map(({ uci }) => uci)).toContain(answer!.uci);
+  });
+
+  it("plays no stored reply the guide doesn't show, where no trap follows", () => {
+    const afterOf = (path: readonly string[]) => lineKeys([...GUIDE.line, ...path]).at(-1)!;
+    const shown = new Set(guideRows(GUIDE).flatMap((row) => (row ? [row.after] : [])));
+    // The position after each stored reply, the moves from the set-up `path`.
+    const stored = (node: SetupNode | undefined, path: string[]): string[] =>
+      (node?.moves ?? []).flatMap(({ uci, then }) => [
+        afterOf([...path, uci]),
+        ...(then?.moves ?? []).flatMap((answer) => stored(answer.then, [...path, uci, answer.uci])),
+      ]);
+    const hidden = stored(setupTree(STAFFORD, GUIDE.key), []).filter((key) => !shown.has(key));
+    expect(hidden.length).toBeGreaterThan(0);
+    expect(hidden.filter((key) => WALK.positions[key])).toEqual([]);
   });
 
   it('leaves the lesson as it is, and is the same walk asked again', () => {

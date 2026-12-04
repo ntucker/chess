@@ -4,9 +4,11 @@
  * importer stored under one of a lesson's set-ups, read for the opponent's
  * band, each set-up further down from its own (`setupTree`), or those a
  * measure walked behind the board for a saved or found set-up
- * (`walkedLines`). Every opponent reply shows with its share; the learner's
- * move after it is the walk's, never picked by how often the learner's side
- * plays it. Derived on demand; nothing stores it.
+ * (`walkedLines`). Past the set-up, a position's replies show where one of
+ * them leads to a trap, else the line ends there (`trapReplies`). Every
+ * opponent reply shows with its share; the learner's move after it is the
+ * walk's, never picked by how often the learner's side plays it. Derived on
+ * demand; nothing stores it.
  */
 import type { Chess } from 'chessops/chess';
 
@@ -320,6 +322,19 @@ function repliesAt(lines: GuideLines, pos: Chess, ply: number, path: readonly Uc
     .map(({ reply }) => reply);
 }
 
+/**
+ * `replies`, the opponent's past the set-up, where one of them leads to a
+ * trap (`leadsToTrap`), each kept so the learner sees the alternatives on a
+ * trap's line; none where none does, so the line ends there. Example: under
+ * the anti-London's 4…Be4, 5.Bxe4 Nxe4 ends, since no reply after it leads
+ * to a mistake, while after 5.Nf3 e6 every reply stays, since 6.c3 does.
+ */
+const trapReplies = (replies: GuideReply[]) => (replies.some(leadsToTrap) ? replies : []);
+
+/** Whether `reply` is a mistake, its line ends in the learner's favor, or a reply after it shows. */
+const leadsToTrap = ({ cost, end, replies }: GuideReply) =>
+  cost !== undefined || end === 'mate' || end === 'won' || replies.length > 0;
+
 /** `line`, a reply played at `pos` (`ply` moves into the game), as a row of the tree. Plays on `pos`. */
 function replyOf(line: GuideLine, pos: Chess, ply: number, path: readonly Uci[]): GuideReply {
   const { san } = playMove(pos, line.uci)!;
@@ -355,7 +370,7 @@ function replyOf(line: GuideLine, pos: Chess, ply: number, path: readonly Uci[])
     next: positionKey(pos),
     end: line.end ?? boardEnd(pos),
     setsUp: !!line.then && holdsMistake(line.then),
-    replies: line.then ? repliesAt(line.then, pos, ply + 2, answeredLine) : [],
+    replies: line.then ? trapReplies(repliesAt(line.then, pos, ply + 2, answeredLine)) : [],
   };
 }
 

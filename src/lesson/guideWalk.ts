@@ -12,16 +12,14 @@ import { parsePosition, playMove, positionKey } from '@/game/replay';
 import { cached } from './cache';
 import { countedReplies } from './cleanRun';
 import type { Lesson, LessonMove, LessonPosition, PositionKey, SetupNode, Uci } from './lesson';
-import type { GuideReply, OpportunityGuide } from './opportunityGuide';
+import { type GuideReply, guideRows, type OpportunityGuide } from './opportunityGuide';
 import { guideMove } from './select';
 import { setupTree } from './setupTree';
 
-/** The part of a guide its walk reads: where its set-up is and the moves that get there. */
-type GuideRoute = Pick<OpportunityGuide, 'key' | 'line'>;
-
 /**
  * `lesson` cut to the walk of its own set-up's `guide`: the moves that get to it, then
- * its lines as the guide reads them (`setupTree`), each opponent's reply with
+ * its lines as the guide reads them (`setupTree`), as far as the guide shows
+ * them (`guideRows`: a line ends where no reply leads to a trap), each opponent's reply with
  * its counts and each answer of the learner's the lesson doesn't book a guide
  * move (`LessonMove.guided`), even where the lesson books another (after
  * 5.d3 Bc5 6.Be2 the book plays 6…h5, the guide 6…Ng4). Each line's last
@@ -29,23 +27,29 @@ type GuideRoute = Pick<OpportunityGuide, 'key' | 'line'>;
  * keeps the lesson's notes and other fields, and a move the lesson has keeps
  * its own (notes, mistake, counts); a stored mistake the lesson lacks keeps
  * its cost. Worked out once per lesson and set-up: a lesson's route to a
- * set-up (`guide.line`) is the same in every band.
+ * set-up (`guide.line`) and the rows its guide shows are the same in every band.
  */
-export const guideWalk = (lesson: Lesson, guide: GuideRoute): Lesson =>
+export const guideWalk = (lesson: Lesson, guide: OpportunityGuide): Lesson =>
   cached(walks, lesson, guide.key, () =>
     buildWalk(lesson, guide.line, lessonCounts, ({ play, reach }, pos) => {
-      /** The stored `node` at `pos`, each line walked to its end. */
-      const walkLines = (node: SetupNode, at: Chess) => {
-        reach(at, node.moves.length ? node.games : undefined);
-        for (const move of node.moves) {
+      const shown = new Set(guideRows(guide).flatMap((row) => row?.id ?? []));
+      /** The stored `node` at `pos`, `path` moves from the set-up, each shown line walked to its end. */
+      const walkLines = (node: SetupNode, at: Chess, path: readonly Uci[]) => {
+        // The opponent's turn every other move from the set-up; the learner's answer is always shown.
+        const moves =
+          path.length % 2
+            ? node.moves
+            : node.moves.filter(({ uci }) => shown.has([...path, uci].join(' ')));
+        reach(at, moves.length ? node.games : undefined);
+        for (const move of moves) {
           const after = at.clone();
           play(after, move.uci, { games: move.games, cost: move.cost });
           // A line's last node keeps an entry with no moves, which ends the line.
-          walkLines(move.then ?? NO_MOVES, after);
+          walkLines(move.then ?? NO_MOVES, after, [...path, move.uci]);
         }
       };
       const lines = setupTree(lesson, guide.key);
-      if (lines) walkLines(lines, pos);
+      if (lines) walkLines(lines, pos, []);
     }),
   );
 const walks = new WeakMap<Lesson, Map<PositionKey, Lesson>>();
