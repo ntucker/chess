@@ -10,7 +10,7 @@ import { at, evaluation, type Lines, search } from './opportunity.fixture';
 import { type Answers, type MoveCounts, repliesFrom, type Spot } from './walk';
 
 /** Answers built position by position (`games` played there, a search's `lines`), on top of `base`'s. */
-function answering(base?: {
+export function answering(base?: {
   readonly counts: ReadonlyMap<string, MoveCounts>;
   readonly searches: ReadonlyMap<string, Analysis>;
 }) {

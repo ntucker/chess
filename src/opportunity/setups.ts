@@ -581,7 +581,7 @@ function setupsFrom(
   const board = boardAnalysis && scoreOf(boardAnalysis);
   // Each set-up candidate: the position, and each move into it with what it gives away.
   const entered = new Map<PositionKey, { node: Node; ways: Way[] }>();
-  const mistakesFound = new Map<PositionKey, SetupMistake[] | undefined>();
+  const mistakesFound = new Map<string, SetupMistake[] | undefined>();
   // Each set-up's lines as far as the answers go, measured or not (`measureSetup`'s `walked`).
   const walked = new Map<PositionKey, WalkedLines>();
   for (const node of walk) {
@@ -599,12 +599,7 @@ function setupsFrom(
     const replies = walk.replies(node);
     if (replies === 'thin') continue;
     // A set-up's own searches are asked for as it comes off the frontier, in the frontier's order.
-    // The walk hands a position back only once another way in lifts its games, so its
-    // mistakes are judged again from the counts in place of Maia's estimate.
-    if (entered.has(node.key)) {
-      mistakesFound.delete(node.key);
-      mistakesAt(node);
-    }
+    if (entered.has(node.key)) mistakesAt(node);
     for (const reply of replies ?? []) walk.follow(node, reply);
   }
 
@@ -692,10 +687,15 @@ function setupsFrom(
     };
   }
 
-  /** `likelyMistakes` at `node`, worked out once a call. */
+  /**
+   * `likelyMistakes` at `node`, worked out once a call for its thinness: once
+   * another way in lifts its games, they are judged again from the counts in
+   * place of Maia's estimate.
+   */
   function mistakesAt(node: Node) {
-    if (!mistakesFound.has(node.key)) mistakesFound.set(node.key, likelyMistakes(node));
-    return mistakesFound.get(node.key);
+    const id = `${node.key} ${thinBy(walk.gamesAt(node.key))}`;
+    if (!mistakesFound.has(id)) mistakesFound.set(id, likelyMistakes(node));
+    return mistakesFound.get(id);
   }
 
   /**
