@@ -359,9 +359,10 @@ describe('measureSetup', () => {
 
   it('asks nothing past a position too few games reach', () => {
     // No game plays 6...h6 after 6.Be2, so the walk asks for the replies after 6...h6
-    // but not for those after 7.O-O Bd6, deeper down the same line.
+    // but not for those after 7.O-O Bd6, deeper down the same line, not even to judge
+    // their mistakes: Maia's estimate stands in there.
     const line = at(`${OPENING} d3 Bc5`).line;
-    const sans = ['Be2', 'h6', 'O-O', 'Bd6'];
+    const sans = ['Be2', 'h6', 'O-O', 'Bd6', 'c3'];
     const lineTo = (n: number) => [`${OPENING} d3 Bc5`, ...sans.slice(0, n)].join(' ');
     const sketches = new Map(
       sans
