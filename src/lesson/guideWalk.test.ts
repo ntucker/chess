@@ -8,7 +8,7 @@ import { countedBranches, guideWalk, sourceWalk } from './guideWalk';
 import type { Lesson, SetupNode } from './lesson';
 import { keyAfter, readShippedLesson, uci, uciLine } from './lesson.fixture';
 import { guideMarks, steering } from './marks';
-import { BC5 } from './opportunityGuide.fixture';
+import { BC5, START } from './opportunityGuide.fixture';
 import { guideOf, opportunityGuide } from './opportunityGuide';
 import { candidates } from './select';
 
@@ -179,6 +179,19 @@ describe('sourceWalk', () => {
     expect(positions[keyAfter(...past)].moves).toEqual([
       expect.objectContaining({ share: 0.6, mistake: { cost: 0.1 } }),
     ]);
+  });
+
+  it('puts a gap in the lesson on the route in the variation before it, not after', () => {
+    // Without its entry after 5.d3, the Stafford goes from its own variation to 5.d3's after 5...Bc5.
+    const gap = keyAfter(...BC5.slice(0, -1));
+    const { [gap]: _, ...positions } = STAFFORD.positions;
+    const lesson: Lesson = { ...STAFFORD, positions };
+    const found = guideOf(INITIAL_FEN, uciLine(...BC5, 'a3'), []);
+    const walk = sourceWalk(lesson, found);
+    expect(walk.positions[gap].variation).toBe(STAFFORD.positions[keyAfter(...START)].variation);
+    expect(walk.positions[keyAfter(...BC5, 'a3')].variation).toBe(
+      STAFFORD.positions[keyAfter(...BC5)].variation,
+    );
   });
 });
 

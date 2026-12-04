@@ -7,19 +7,11 @@
  */
 import type { Chess } from 'chessops/chess';
 
-import { parsePosition, playLine, playMove, positionKey } from '@/game/replay';
+import { parsePosition, playMove, positionKey } from '@/game/replay';
 
 import { cached } from './cache';
 import { countedReplies } from './cleanRun';
-import type {
-  Lesson,
-  LessonMove,
-  LessonPosition,
-  PositionKey,
-  SetupNode,
-  Uci,
-  VariationId,
-} from './lesson';
+import type { Lesson, LessonMove, LessonPosition, PositionKey, SetupNode, Uci } from './lesson';
 import type { GuideReply, OpportunityGuide } from './opportunityGuide';
 import { guideMove } from './select';
 
@@ -139,7 +131,7 @@ interface Walker {
  * `lesson` cut to the moves `route` plays from its start, with the lesson's
  * own counts, then the lines `walkLines` adds from where `route` ends,
  * counted by `countsOf`. A position past the lesson's lines is in the
- * variation of the last position on `route` the lesson has (`routeVariation`).
+ * variation of the last position on `route` before it that the lesson has.
  */
 function buildWalk(
   lesson: Lesson,
@@ -149,7 +141,10 @@ function buildWalk(
 ): Lesson {
   const positions: Record<PositionKey, LessonPosition> = {};
   const pos = parsePosition(lesson.start)!;
-  const variation = routeVariation(lesson, route);
+  // A position the lesson lacks takes the variation of the last entry played before it, from
+  // entries only: the line ends a file keeps none for (`impliedEnds`) need a whole replay of the
+  // lesson. `checkLesson` requires an entry at the start.
+  let variation = lesson.positions[positionKey(pos)].variation;
   const entryAt = (at: PositionKey) => {
     const known = lesson.positions[at];
     return (positions[at] ??= known ? { ...known, moves: [] } : { variation, moves: [] });
@@ -179,23 +174,13 @@ function buildWalk(
     // A line's end has no replies to count; another line may go on from the same position.
     if (!entry.games && games) positions[at] = { ...entry, games };
   };
-  for (const uci of route) play(pos, uci, {}, lessonCounts);
+  for (const uci of route) {
+    play(pos, uci, {}, lessonCounts);
+    variation = lesson.positions[positionKey(pos)]?.variation ?? variation;
+  }
+  // Past the route, every position the lesson lacks takes the last entry's on it.
   walkLines({ play, reach }, pos);
   return { ...lesson, positions };
-}
-
-/**
- * The variation of the last position on `route`, played from the lesson's
- * start, that the lesson has an entry for. Entries only: a line end the file
- * keeps none for (`impliedEnds`) is found by replaying the whole lesson, which
- * takes about 0.75 s on Android.
- */
-function routeVariation(lesson: Lesson, route: readonly Uci[]): VariationId {
-  let variation: VariationId | undefined;
-  for (const { key } of playLine(route, parsePosition(lesson.start)!))
-    variation = lesson.positions[key]?.variation ?? variation;
-  // The lesson has an entry at its start.
-  return variation!;
 }
 
 /**
