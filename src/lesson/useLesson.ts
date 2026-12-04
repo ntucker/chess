@@ -391,8 +391,6 @@ export function useLesson(
     /** Whether the learner may play the side to move's candidates now. */
     canPlay: canMove,
     play,
-    /** Explore, or Practice with whether the run is clean. */
-    modeState,
     /** A move played on the board now starts a Practice run: no move of the learner's comes before. */
     startsRun,
     /** The learner chooses Explore or Practice. */

@@ -10,6 +10,7 @@ import type { Lesson as LessonFile } from './lesson';
 import { keyAfter, SAMPLE, uciLine } from './lesson.fixture';
 import { FIXTURE_INDEX, FIXTURE_LESSONS } from './openings.fixture';
 import { HOLD_MS } from './peek';
+import type { ModeState } from './practice';
 import { initialScreen, screenReducer } from './screen';
 import { useLesson } from './useLesson';
 import { previewedCandidate } from './view';
@@ -34,7 +35,7 @@ jest.mock('@/settings/SettingsProvider', () => mockStandIns().settingsProvider((
 
 let root: Root | undefined;
 /** What useLesson answered on each render; the latest last. */
-const renders: ReturnType<typeof useLesson>[] = [];
+const renders: (ReturnType<typeof useLesson> & { readonly modeState: ModeState })[] = [];
 const lesson = () => renders[renders.length - 1];
 
 function Lesson({
@@ -48,14 +49,12 @@ function Lesson({
   readonly playedThrough?: boolean;
   readonly of?: LessonFile;
 }) {
-  renders.push(
-    useLesson(
-      of,
-      useReducer(gameReducer, start, startGame),
-      useReducer(screenReducer, initialScreen),
-      { pending, playedThrough },
-    ),
-  );
+  const screen = useReducer(screenReducer, initialScreen);
+  const shown = useLesson(of, useReducer(gameReducer, start, startGame), screen, {
+    pending,
+    playedThrough,
+  });
+  renders.push({ ...shown, modeState: screen[0].mode });
   return null;
 }
 

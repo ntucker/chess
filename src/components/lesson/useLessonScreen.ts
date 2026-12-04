@@ -212,7 +212,9 @@ export function useLessonScreen({
   // The opponent's band in the file's own counts, which `withOpenings` drops where the openings are picked.
   const band = picked && opponentBand(picked, opponent);
   const screen = useReducer(screenReducer, initialScreen);
-  const { mode } = screen[0].mode;
+  // Explore, or Practice with whether the run is clean.
+  const [{ mode: modeState }] = screen;
+  const { mode } = modeState;
   const focused = useIsFocused();
   const listing = !!picked && listsOpportunities(mode);
   const shownLine = useShownLine(store);
@@ -256,7 +258,6 @@ export function useLessonScreen({
     pointNote,
     leaveNote,
     leave,
-    modeState,
     startsRun,
     chooseMode,
   } = useLesson(lesson, store, screen, {
