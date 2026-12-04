@@ -94,6 +94,8 @@ export interface SetupLines {
   readonly reach?: number;
 }
 
+const familiesByLesson = new WeakMap<Lesson, Map<string, TrapFamily[]>>();
+
 /**
  * Every answered mistake on `lesson`'s set-up trees in families, the largest
  * first; `band` (an index into the lesson's rating bands) orders them by
@@ -101,10 +103,10 @@ export interface SetupLines {
  * lesson and band.
  */
 export function trapFamilies(lesson: Lesson, band: number | undefined): TrapFamily[] {
-  return cached(families, lesson, `${band}`, () => familiesOf(lessonSetupLines(lesson, band)));
+  return cached(familiesByLesson, lesson, `${band}`, () =>
+    familiesOf(lessonSetupLines(lesson, band)),
+  );
 }
-
-const families = new WeakMap<Lesson, Map<string, TrapFamily[]>>();
 
 /**
  * Each set-up the lesson's opportunity list holds, its tree (`setupTree`)

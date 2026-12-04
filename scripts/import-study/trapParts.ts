@@ -6,7 +6,7 @@
 import { attacks, between, kingAttacks } from 'chessops/attacks';
 import type { Chess } from 'chessops/chess';
 import { SquareSet } from 'chessops/squareSet';
-import type { Role, Square } from 'chessops/types';
+import type { NormalMove, Role, Square } from 'chessops/types';
 import { makeSquare, parseUci } from 'chessops/util';
 
 import { pieceWorth } from '@/game/material';
@@ -17,7 +17,7 @@ import { roleLetter, type SetupLines, type TrapMember } from '@/opportunity/fami
 import { exchangeGain } from '@/review/exchange';
 
 /**
- * `member`'s group by our set-up's pieces (this module's comment), or
+ * `member`'s group by our set-up's pieces (this module's comment), or undefined
  * where its line on `tree` wins nothing.
  */
 export function partsKey(tree: SetupLines, member: TrapMember): string | undefined {
@@ -28,14 +28,8 @@ export function partsKey(tree: SetupLines, member: TrapMember): string | undefin
   const us = opposite(before.turn);
   const won = wins(tree, member);
   if (!won) return undefined;
-  // The piece's square before the mistake, where the mistake moved it.
-  const square =
-    won.square === mistake.to &&
-    won.role !== 'king' &&
-    before.board.get(mistake.from)?.role === won.role
-      ? mistake.from
-      : won.square;
-  const at = won.role === 'king' ? before.board.kingOf(opposite(us))! : square;
+  const at =
+    won.role === 'king' ? before.board.kingOf(opposite(us))! : squareBefore(before, mistake, won);
   const zone = won.role === 'king' ? kingAttacks(at).with(at) : SquareSet.fromSquare(at);
   const aimed = [...before.board[us].diff(before.board.pawn).diff(before.board.king)].filter(
     (from) => aims(before, from, zone, at),
@@ -47,6 +41,12 @@ export function partsKey(tree: SetupLines, member: TrapMember): string | undefin
     .join('');
   return `${roleLetter(won.role)} ${makeSquare(at)} ← ${roles}`;
 }
+
+/** Where the piece `won` stood before `mistake` at `before`: where it came from, if the mistake moved it. */
+const squareBefore = (before: Chess, mistake: NormalMove, won: Won) =>
+  won.square === mistake.to && before.board.get(mistake.from)?.role === won.role
+    ? mistake.from
+    : won.square;
 
 /** Whether our piece on `from` in `pos` bears on `zone`: attacks it, through one piece, or attacks a guard of `target`. */
 function aims(pos: Chess, from: Square, zone: SquareSet, target: Square): boolean {

@@ -4,7 +4,7 @@ import { parseSquare } from 'chessops/util';
 import { parsePosition, positionKey } from '@/game/replay';
 import type { SetupLines } from '@/opportunity/families';
 
-import { wins } from './trapParts';
+import { partsKey, wins } from './trapParts';
 
 /** A one-line tree from the position `fen`, the erring side to move: `mistake`, our `answer`, then `then`. */
 const tree = (fen: string, mistake: string, answer: string, then?: SetupLines['lines']) => ({
@@ -28,5 +28,22 @@ describe('wins', () => {
       { uci: 'e8g8', share: 1, answer: 'c1a3', then: [{ uci: 'a6a5', share: 1 }] },
     ]);
     expect(wins(lines, member)).toEqual({ role: 'rook', square: parseSquare('h8') });
+  });
+});
+
+describe('partsKey', () => {
+  it('names what the trap wins and our pieces aimed at it before the mistake, through one piece too', () => {
+    // After ...d6? Bxc6+ takes the knight the bishop and, through it, the queen bear on.
+    const { tree: lines, member } = tree(
+      'r1bqkbnr/pppp1ppp/2n5/1B2p3/Q7/8/PPPP1PPP/RNB1K1NR b KQkq - 0 1',
+      'd7d6',
+      'b5c6',
+    );
+    expect(partsKey(lines, member)).toBe('N c6 ← BQ');
+  });
+
+  it('gives no key where the line wins nothing', () => {
+    const { tree: lines, member } = tree('4k3/p7/8/8/8/8/8/1N2K3 b - - 0 1', 'a7a6', 'b1c3');
+    expect(partsKey(lines, member)).toBeUndefined();
   });
 });
