@@ -486,7 +486,7 @@ export class Walk implements Iterable<Node> {
 
   /** The nodes walked that the walk no longer holds: `holds` for each, parents first, in one pass. */
   private lapsed(): Set<Node> {
-    // Not even the opening is held unless walked, like `holds` (`walkedAt`) says.
+    // Only walked nodes count as held parents, the opening too: `holds` needs the parent `walkedAt`.
     const held = new Set<Node>();
     const lapsed = new Set<Node>();
     // A node's parent is a ply shorter, so by line length every parent comes before its children.
