@@ -229,6 +229,52 @@ describe('lichessExplorer', () => {
     expect(waits.filter((ms) => ms > 0)).toEqual([]);
   });
 
+  it('asks lichess once about a position asked for again while it waits', async () => {
+    const cacheFile = join(mkdtempSync(join(tmpdir(), 'explorer-')), 'explorer.jsonl');
+    let requests = 0;
+    const fetch = (async () => {
+      requests++;
+      return answer(200, { moves: [{ uci: 'e2e4', white: 5, draws: 1, black: 4 }] });
+    }) as typeof globalThis.fetch;
+    const explorer = lichessExplorer({ cacheFile, fetch, sleep: async () => {} });
+    const [first, again] = await Promise.all([
+      explorer.ask(key(), 1400),
+      explorer.ask(key(), 1400),
+    ]);
+    expect(again).toEqual(first);
+    expect(requests).toBe(1);
+  });
+
+  it("answers from another step's file before asking lichess, keeping only answers with their total", async () => {
+    const folder = mkdtempSync(join(tmpdir(), 'explorer-'));
+    const before = join(folder, 'lesson-explorer.jsonl');
+    writeFileSync(
+      before,
+      [
+        [`1400 ${key()}`, { e2e4: 10 }, '2026-11-20', 12],
+        [`1600 ${key()}`, { e2e4: 20 }, '2026-11-20'],
+      ]
+        .map((row) => `${JSON.stringify(row)}\n`)
+        .join(''),
+    );
+    const cacheFile = join(folder, 'opportunities-explorer.jsonl');
+    let requests = 0;
+    const fetch = (async () => {
+      requests++;
+      return answer(200, { moves: [{ uci: 'e2e4', white: 30, draws: 0, black: 0 }] });
+    }) as typeof globalThis.fetch;
+    const open = (from?: string) =>
+      lichessExplorer({ cacheFile, fallbackFile: from, fetch, sleep: async () => {} });
+
+    const explorer = open(before);
+    expect(await explorer.ask(key(), 1400)).toEqual({ counts: { e2e4: 10 }, total: 12 });
+    expect((await explorer.ask(key(), 1600)).counts).toEqual({ e2e4: 30 });
+    expect(requests).toBe(1);
+    // Its own file keeps the answer, so a rerun reads it there.
+    expect(await open().ask(key(), 1400)).toEqual({ counts: { e2e4: 10 }, total: 12 });
+    expect(requests).toBe(1);
+  });
+
   it('asks again for a cached answer without the total when asked for one', async () => {
     const cacheFile = join(mkdtempSync(join(tmpdir(), 'explorer-')), 'explorer.jsonl');
     writeFileSync(cacheFile, `${JSON.stringify([`1400 ${key()}`, { e2e4: 10 }, '2026-11-20'])}\n`);

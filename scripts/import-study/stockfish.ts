@@ -19,6 +19,7 @@ import { type NodeEngine, sendTo, startNodeEngine } from '@/stockfish/node';
 import type { Evaluate } from './engineCheck';
 import { enginePool, type PoolEngine, type PoolWatch } from './enginePool';
 import { answersFile } from './jsonLines';
+import { shareRunning } from './shareRunning';
 
 /**
  * The engine check's search: the best move, from 100,000 positions (about
@@ -74,7 +75,7 @@ export async function nodeStockfish(
     (row) => row.key,
     (row) => row.search === checkSearch,
   );
-  const searching = new Map<string, Promise<FinalAnalysis>>();
+  const searching = shareRunning<FinalAnalysis>();
   let searched = 0;
   const searchAndKeep = async (line: readonly string[], key: string) => {
     const analysis = await finalAnalysis((watcher) => pool.watch(line, watcher));
@@ -96,12 +97,7 @@ export async function nodeStockfish(
       const { best, ...evaluation } = known.evaluation;
       return settledAnalysis(evaluation, best);
     }
-    let running = searching.get(key);
-    if (!running) {
-      running = searchAndKeep(line, key).finally(() => searching.delete(key));
-      searching.set(key, running);
-    }
-    return running;
+    return searching(key, () => searchAndKeep(line, key));
   };
   return { evaluate, saveUsed: cache.saveUsed, stop: pool.stop, watch: pool.watch };
 }
