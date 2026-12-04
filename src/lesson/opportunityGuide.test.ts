@@ -261,12 +261,19 @@ describe('guideOf a measure (walkedLines)', () => {
         then: [{ uci: at('h3', 'h6', 'Bg5'), cost: 0.2 }, { uci: at('h3', 'h6', 'a3') }],
       },
       { uci: at('a3'), answer: at('a3', 'h6'), then: [{ uci: at('a3', 'h6', 'h3') }] },
+      // A line that ends won leads somewhere too.
+      {
+        uci: at('Nc3'),
+        answer: at('Nc3', 'h6'),
+        then: [{ uci: at('Nc3', 'h6', 'Nd5'), end: 'won' }, { uci: at('Nc3', 'h6', 'a3') }],
+      },
     ]);
     expect(
       guide.replies.map(({ move, replies }) => [move.san, replies.map(({ move }) => move.san)]),
     ).toEqual([
       ['h3', ['Bg5', 'a3']],
       ['a3', []],
+      ['Nc3', ['Nd5', 'a3']],
     ]);
   });
 

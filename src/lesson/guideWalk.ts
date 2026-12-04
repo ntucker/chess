@@ -70,7 +70,8 @@ function walkRows(walker: Walker, rows: readonly GuideReply[], at: Chess, node?:
     walker.play(after, move.uci, { games: stored?.games, share, cost });
     if (answer) walker.play(after, answer.uci, {});
     // A line's last position keeps an entry with no moves, which ends the line.
-    walkRows(walker, answer ? replies : [], after, stored?.then?.moves[0]?.then);
+    const ours = answer && stored?.then?.moves.find(({ uci }) => uci === answer.uci);
+    walkRows(walker, answer ? replies : [], after, ours?.then);
   }
 }
 
