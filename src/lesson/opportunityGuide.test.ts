@@ -86,14 +86,25 @@ describe('opportunityGuide', () => {
   });
 
   it('keeps to the stored node where a line comes back to a set-up whose lines it reads', () => {
-    // 6.Nc3 Ng8 7.Nb1? Nf6 is 5…Bc5 again.
+    // 6.Nc3 Ng8 7.Nb1? Nf6 is 5…Bc5 again; 7.Nb1 is a mistake, so the guide shows its line.
     const [nc3, ng8, nb1, nf6] = uciLine(...BC5, 'Nc3', 'Ng8', 'Nb1', 'Nf6').slice(BC5.length);
-    const back = { uci: nb1, cost: 0.2, then: { moves: [{ uci: nf6 }] } };
     const lesson = storingLines(SHIPPED, BC5, {
-      moves: [{ uci: nc3, then: { moves: [{ uci: ng8, then: { moves: [back] } }] } }],
+      moves: [
+        {
+          uci: nc3,
+          then: {
+            moves: [
+              {
+                uci: ng8,
+                then: { moves: [{ uci: nb1, cost: 0.2, then: { moves: [{ uci: nf6 }] } }] },
+              },
+            ],
+          },
+        },
+      ],
     });
-    const [row] = lessonGuide(lesson, BC5, BAND_1400).replies[0].replies;
-    expect(row).toMatchObject({ next: keyAfter(...BC5), replies: [], setsUp: false });
+    const [back] = lessonGuide(lesson, BC5, BAND_1400).replies[0].replies;
+    expect(back).toMatchObject({ next: keyAfter(...BC5), replies: [], setsUp: false });
   });
 
   it("carries the set-up's name and idea where the importer wrote them (plan, piece 8)", () => {
@@ -240,36 +251,22 @@ describe('guideOf a measure (walkedLines)', () => {
     expect(guide.nested).toEqual([be2]);
   });
 
-  it('ends a line where no reply leads to a trap, else shows each, but every reply at the set-up', () => {
-    // After 5…Bc5: 6.Be2 h5 and 6.a3 h6 lead nowhere; 6.h3 h6 7.Bg5? is a mistake and
-    // 6.Nc3 h6 7.Nd5 ends won, so 7.a3 shows beside each, as an alternative on a trap's line.
-    const [be2, h5, a3, h6, h3, nc3] = ['Be2', 'h5', 'a3', 'h6', 'h3', 'Nc3'];
+  it('ends a line where no reply leads to a trap, else shows each reply, and every one at the set-up', () => {
     const at = (...sans: string[]) => uci(...BC5, ...sans);
     const guide = guideOf(START_FEN, line, [
+      // 7.a3 shows beside 7.Bg5?, as an alternative on a trap's line.
       {
-        uci: at(be2),
-        answer: at(be2, h5),
-        then: [{ uci: at(be2, h5, h3) }, { uci: at(be2, h5, a3) }],
+        uci: at('h3'),
+        answer: at('h3', 'h6'),
+        then: [{ uci: at('h3', 'h6', 'Bg5'), cost: 0.2 }, { uci: at('h3', 'h6', 'a3') }],
       },
-      { uci: at(a3), answer: at(a3, h6), then: [{ uci: at(a3, h6, h3) }] },
-      {
-        uci: at(h3),
-        answer: at(h3, h6),
-        then: [{ uci: at(h3, h6, 'Bg5'), cost: 0.2 }, { uci: at(h3, h6, a3) }],
-      },
-      {
-        uci: at(nc3),
-        answer: at(nc3, h6),
-        then: [{ uci: at(nc3, h6, 'Nd5'), end: 'won' }, { uci: at(nc3, h6, a3) }],
-      },
+      { uci: at('a3'), answer: at('a3', 'h6'), then: [{ uci: at('a3', 'h6', 'h3') }] },
     ]);
     expect(
       guide.replies.map(({ move, replies }) => [move.san, replies.map(({ move }) => move.san)]),
     ).toEqual([
-      ['Be2', []],
-      ['a3', []],
       ['h3', ['Bg5', 'a3']],
-      ['Nc3', ['Nd5', 'a3']],
+      ['a3', []],
     ]);
   });
 

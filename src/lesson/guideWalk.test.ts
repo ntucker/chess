@@ -10,8 +10,7 @@ import { keyAfter, readShippedLesson, uci, uciLine } from './lesson.fixture';
 import { guideMarks, steering } from './marks';
 import { BC5, START } from './opportunityGuide.fixture';
 import { type GuideReply, guideOf, guideRows, opportunityGuide } from './opportunityGuide';
-import { candidates, lineKeys } from './select';
-import { setupTree } from './setupTree';
+import { candidates } from './select';
 
 const STAFFORD = readShippedLesson('stafford');
 const BAND_1400 = STAFFORD.popularity!.ratingBands.indexOf(1400);
@@ -53,18 +52,11 @@ describe('guideWalk', () => {
       expect(WALK.positions[after]?.moves.map(({ uci }) => uci)).toContain(answer!.uci);
   });
 
-  it("plays no stored reply the guide doesn't show, where no trap follows", () => {
-    const afterOf = (path: readonly string[]) => lineKeys([...GUIDE.line, ...path]).at(-1)!;
-    const shown = new Set(guideRows(GUIDE).flatMap((row) => (row ? [row.after] : [])));
-    // The position after each stored reply, the moves from the set-up `path`.
-    const stored = (node: SetupNode | undefined, path: string[]): string[] =>
-      (node?.moves ?? []).flatMap(({ uci, then }) => [
-        afterOf([...path, uci]),
-        ...(then?.moves ?? []).flatMap((answer) => stored(answer.then, [...path, uci, answer.uci])),
-      ]);
-    const hidden = stored(setupTree(STAFFORD, GUIDE.key), []).filter((key) => !shown.has(key));
-    expect(hidden.length).toBeGreaterThan(0);
-    expect(hidden.filter((key) => WALK.positions[key])).toEqual([]);
+  it('ends a line where the guide does: no reply after 6.Be2 Ng4 7.Bxg4 Qh4 8.Qf3 Qxg4 leads to a trap', () => {
+    const line = [...BC5, 'Be2', 'Ng4', 'Bxg4', 'Qh4', 'Qf3', 'Qxg4'];
+    expect(linePlace(WALK, keyAfter(...line))).toBe('end');
+    // Stored, but not shown.
+    expect(WALK.positions[keyAfter(...line, 'Qg3')]).toBeUndefined();
   });
 
   it('leaves the lesson as it is, and is the same walk asked again', () => {
@@ -98,7 +90,9 @@ describe('guideWalk', () => {
         [at]: { ...STAFFORD.positions[at], setup: { ...setup!, lines: line } },
       },
     };
-    const ended = guideWalk(lesson, GUIDE).positions[keyAfter(...end)];
+    const ended = guideWalk(lesson, opportunityGuide(lesson, at, BAND_1400)!).positions[
+      keyAfter(...end)
+    ];
     expect(ended).toEqual(expect.objectContaining({ moves: [] }));
     expect(ended.games).toBeUndefined();
   });

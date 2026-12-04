@@ -4,8 +4,7 @@
  * importer stored under one of a lesson's set-ups, read for the opponent's
  * band, each set-up further down from its own (`setupTree`), or those a
  * measure walked behind the board for a saved or found set-up
- * (`walkedLines`). Past the set-up, a position's replies show where one of
- * them leads to a trap, else the line ends there (`trapReplies`). Every
+ * (`walkedLines`), as far as its lines lead to a trap (`ifTrapFollows`). Every
  * opponent reply shows with its share; the learner's move after it is the
  * walk's, never picked by how often the learner's side plays it. Derived on
  * demand; nothing stores it.
@@ -329,7 +328,7 @@ function repliesAt(lines: GuideLines, pos: Chess, ply: number, path: readonly Uc
  * the anti-London's 4…Be4, 5.Bxe4 Nxe4 ends, since no reply after it leads
  * to a mistake, while after 5.Nf3 e6 every reply stays, since 6.c3 does.
  */
-const trapReplies = (replies: GuideReply[]) => (replies.some(leadsToTrap) ? replies : []);
+const ifTrapFollows = (replies: GuideReply[]) => (replies.some(leadsToTrap) ? replies : []);
 
 /** Whether `reply` is a mistake, its line ends in the learner's favor, or a reply after it shows. */
 const leadsToTrap = ({ cost, end, replies }: GuideReply) =>
@@ -370,7 +369,7 @@ function replyOf(line: GuideLine, pos: Chess, ply: number, path: readonly Uci[])
     next: positionKey(pos),
     end: line.end ?? boardEnd(pos),
     setsUp: !!line.then && holdsMistake(line.then),
-    replies: line.then ? trapReplies(repliesAt(line.then, pos, ply + 2, answeredLine)) : [],
+    replies: line.then ? ifTrapFollows(repliesAt(line.then, pos, ply + 2, answeredLine)) : [],
   };
 }
 
