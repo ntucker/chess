@@ -39,7 +39,7 @@ import {
 } from '@/game/replay';
 import type { Lesson, Uci } from '@/lesson/lesson';
 import { MAIA_RATINGS } from '@/maia/ratings';
-import { byScore, type Find, type FinderResult, type ThinEnd } from '@/opportunity/finder';
+import { byScore, type Find, type FinderResult } from '@/opportunity/finder';
 import { LIMITS, MIN_GAMES } from '@/opportunity/limits';
 import { keepsGuide } from '@/opportunity/payoff';
 import type { ReplySource } from '@/opportunity/walk';
@@ -96,7 +96,7 @@ function findColumns(start: Chess): Column[] {
     ['Share', (find) => percent(find.share)],
     ['Reach', (find) => percent(find.reach)],
     ['Cost', (find) => points(find.cost)],
-    ['Found', (find) => (find.found === undefined ? '?' : percent(find.found))],
+    ['Found', (find) => percent(find.found)],
     ['Gain', (find) => `${find.estimate ? '~' : ''}${points(find.gain)}`],
     ['Score', (find) => (find.score * 1000).toFixed(2)],
     ['End', (find) => points(find.end)],
@@ -122,7 +122,7 @@ function findTable(columns: readonly Column[], rows: readonly Find[]): string[] 
  * what its guide changes (reach on the guide, the finds a lesson keeps).
  */
 const columnsAndLimits = (lesson: boolean) => [
-  `A mistake whose punishment nearly everyone finds (gain under ${points(LIMITS.minGain)}) is no find. Reach: how often games get to a position one move from the cue, where the trap is set up, summed over every move order that does${lesson ? ' (on the guide, only those the guide plays)' : ''}. Share: of those games, how often the opponent plays into the cue (the mistake's share where it is the only way in). Cost: points of expected score (of 100) the mistake gives away. Found: how often players at the cue find a punishing reply. Gain: points a player at the cue scores more by knowing the punishment than by playing as the band does (~: an estimate, the cue is thin or its measured replies cover under ${percent(LIMITS.estimateCoverage)} of its games). Score: reach × share × gain, in thousandths, which ranks. End: the punishing side's expected score where Act III ends, following the band's likely replies${lesson ? `; a lesson keeps only finds ending at ${points(LIMITS.keepScore)} or more` : ''}. Holds: the best reply alone keeps the punishing side at least ${points(LIMITS.keepScore)} against best defence; practical: only the band's likely replies get there.`,
+  `A mistake whose punishment nearly everyone finds (gain under ${points(LIMITS.minGain)}) is no find. Reach: how often games get to a position one move from the cue, where the trap is set up, summed over every move order that does${lesson ? ' (on the guide, only those the guide plays)' : ''}. Share: of those games, how often the opponent plays into the cue (the mistake's share where it is the only way in). Cost: points of expected score (of 100) the mistake gives away. Found: how often players at the cue find a punishing reply. Gain: points a player at the cue scores more by knowing the punishment than by playing as the band does (~: an estimate, its measured replies cover under ${percent(LIMITS.estimateCoverage)} of its games). Score: reach × share × gain, in thousandths, which ranks. End: the punishing side's expected score where Act III ends, following the band's likely replies${lesson ? `; a lesson keeps only finds ending at ${points(LIMITS.keepScore)} or more` : ''}. Holds: the best reply alone keeps the punishing side at least ${points(LIMITS.keepScore)} against best defence; practical: only the band's likely replies get there.`,
   '',
   `Limits: minGames ${MIN_GAMES}, ${Object.entries(LIMITS)
     .map(([name, value]) => `${name} ${value}`)
@@ -137,7 +137,7 @@ const columnsAndLimits = (lesson: boolean) => [
 function lessonReport(
   lesson: Lesson,
   band: number,
-  { finds, dropped, offGuide: off, thin }: FinderResult,
+  { finds, dropped, offGuide: off }: FinderResult,
   top: number,
 ): string {
   const start = parsePosition(lesson.start)!;
@@ -166,8 +166,6 @@ function lessonReport(
     '',
     ...findTable(columns, off),
     '',
-    thinSummary(thin),
-    '',
     guideSummary(lesson, guided),
     '',
     guideReplySummary(lesson, guided),
@@ -195,7 +193,7 @@ function positionReport(
   line: readonly Uci[],
   side: Color,
   source: ReplySource,
-  { finds, dropped, offGuide, thin }: FinderResult,
+  { finds, dropped, offGuide }: FinderResult,
   top: number,
 ): string {
   const found = [...finds, ...dropped, ...offGuide].sort(byScore);
@@ -210,22 +208,7 @@ function positionReport(
     '',
     ...findTable(findColumns(start), found.slice(0, top)),
     '',
-    thinSummary(thin),
-    '',
   ].join('\n');
-}
-
-/** Where the walk ended thin: how many positions, at which plies, and how many games reach them. */
-function thinSummary(thin: readonly ThinEnd[]): string {
-  if (!thin.length) return 'No walk ended at a thin position.';
-  const byPly = new Map<number, number>();
-  for (const { line } of thin) byPly.set(line.length, (byPly.get(line.length) ?? 0) + 1);
-  const plies = [...byPly]
-    .sort(([a], [b]) => a - b)
-    .map(([ply, count]) => `ply ${ply}: ${count}`)
-    .join(', ');
-  const reach = thin.reduce((sum, end) => sum + end.reach, 0);
-  return `Thin: ${thin.length} walks ended where fewer than ${MIN_GAMES} games reach the position (${plies}), ${percent(reach)} of games in all.`;
 }
 
 /**

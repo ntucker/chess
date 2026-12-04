@@ -10,7 +10,7 @@
  */
 import { StateContext, useController, useSubscription, useSuspense } from '@data-client/react';
 import { useIsFocused } from 'expo-router';
-import { use, useEffect, useMemo, useReducer, useRef } from 'react';
+import { use, useEffect, useMemo, useRef } from 'react';
 
 import { type EngineVerdict, engineVerdict } from '@/analysis/quality';
 import type { Square } from '@/board/drawing';
@@ -19,7 +19,7 @@ import type { BoardProps } from '@/components/Board';
 import { haptic } from '@/components/haptics';
 import { useNeedsStockfish } from '@/engine/demand';
 import { dropMove, parsePositionKey } from '@/game/replay';
-import { type GameStore, useGame } from '@/game/useGame';
+import { type GameStore, useGame, useShownLine } from '@/game/useGame';
 import { finalOnly, isFinal } from '@/evaluation/evaluation';
 import { analysisError, getAnalysis, storedAnalyses, useAnalysis } from '@/resources/analysis';
 import { payoffReplies } from '@/opportunity/cue';
@@ -49,7 +49,7 @@ import { isPicking, pickingMoves } from './openings';
 import { lessonOpponent } from './opponent';
 import { samePointer } from './peek';
 import { beforeSideMoves, moveKinds, opponentPlays } from './practice';
-import { initialScreen, screenReducer } from './screen';
+import type { ScreenStore } from './screen';
 import { bookMoves, type Candidate, engineCandidates } from './select';
 import { lessonView, type OpportunityPreview, type Pointer, preview, type ShownNote } from './view';
 
@@ -83,7 +83,8 @@ export interface Playback {
 }
 
 /**
- * The lesson `explored` played on the board, the game held in `store`. The start position,
+ * The lesson `explored` played on the board, the game held in `store` and
+ * the screen's mode and previews in `screen`. The start position,
  * and the moves the openings share after it, are where the learner picks the
  * opening (src/lesson/openings.ts): nobody replies there, so the learner
  * plays each move whoever's turn it is.
@@ -98,13 +99,14 @@ export interface Playback {
 export function useLesson(
   explored: Lesson,
   store: GameStore,
+  screen: ScreenStore,
   {
     pending,
     playedThrough = false,
     walk,
   }: { readonly pending: boolean; readonly playedThrough?: boolean; readonly walk?: Lesson },
 ) {
-  const [{ mode: modeState, peek, rareKey }, dispatch] = useReducer(screenReducer, initialScreen);
+  const [{ mode: modeState, peek, rareKey }, dispatch] = screen;
   const { mode } = modeState;
   const lesson = mode === 'practice' && walk ? walk : explored;
   const ctrl = useController();
@@ -133,7 +135,7 @@ export function useLesson(
   // In a clean Practice run the opponent steers to lines not yet passed, so
   // runs with auto play on can pass every row, not only its most played replies.
   const [{ moves, ply: shownPly }] = store;
-  const shownLine = useMemo(() => moves.slice(0, shownPly), [moves, shownPly]);
+  const shownLine = useShownLine(store);
   // Where the openings are picked, nobody replies: the learner plays both sides.
   const index = use(LessonIndexContext);
   const picking = isPicking(index, lesson.side, shownLine);
@@ -308,7 +310,7 @@ export function useLesson(
     if (!stepping) return;
     const timer = setTimeout(() => dispatch({ type: 'step' }), PLAYBACK_STEP_MS);
     return () => clearTimeout(timer);
-  }, [stepping, playing?.step, playing?.played]);
+  }, [dispatch, stepping, playing?.step, playing?.played]);
 
   // A piece dragged over a square previews its candidate there. Over a
   // square without one it is only the piece, so dragging on over such
@@ -382,8 +384,6 @@ export function useLesson(
     opponent,
     /** The board's position is where the openings are picked. */
     picking,
-    /** The moves up to the board's position. */
-    shownLine,
     view,
     guidance: shown,
     board,
@@ -391,8 +391,6 @@ export function useLesson(
     /** Whether the learner may play the side to move's candidates now. */
     canPlay: canMove,
     play,
-    /** Explore, or Practice with whether the run is clean. */
-    modeState,
     /** A move played on the board now starts a Practice run: no move of the learner's comes before. */
     startsRun,
     /** The learner chooses Explore or Practice. */

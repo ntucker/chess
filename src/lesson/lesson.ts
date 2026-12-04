@@ -199,7 +199,9 @@ export interface SetupMeasure extends SetupEnds<readonly number[]> {
    * `positions`, since the walk's own extent (where it cut a line) is part of
    * what they say, up to an answer that reaches another set-up storing lines:
    * they end there, and readers go on with that set-up's own (`setupTree`).
-   * Only an opened guide's walk (`guideWalk`), a lesson of its own, plays them.
+   * Only an opened guide's walk (`guideWalk`), a lesson of its own, plays them;
+   * a saved or found set-up's walk (`sourceWalk`) plays its guide's tree in
+   * their place.
    */
   readonly lines?: SetupNode;
   /**
@@ -309,7 +311,7 @@ export interface LessonMove<I = Idea> {
   readonly found?: boolean;
   /**
    * An opened opportunity's guide plays this learner's move where the book
-   * plays another or none (`guideWalk`): a run inside that opportunity plays
+   * plays another or none (`guideWalk`, `sourceWalk`): a run inside that opportunity plays
    * it as a book move does, and it is labelled an opportunity's. Only an
    * opportunity's walk has one, never a lesson file.
    */
@@ -322,6 +324,13 @@ export interface LessonMove<I = Idea> {
    * measured, not zero.
    */
   readonly games?: readonly number[];
+  /**
+   * Its share of the games where it is played, by the one source that
+   * measured a saved or found set-up (`SavedSetup.source`), in place of
+   * `games`, since sources never mix: only that set-up's walk has one
+   * (`sourceWalk`), never a lesson file.
+   */
+  readonly share?: number;
   /** What this move does: shown when it is previewed or played. */
   readonly notes?: readonly Note<I>[];
   /** This move is a mistake the other side can punish: a trap for the side that plays it. */

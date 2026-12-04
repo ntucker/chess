@@ -20,7 +20,13 @@ import { isBestDefence, type SetupMove, type SetupNode, type Uci } from '@/lesso
 import { isMetReply } from '@/lesson/select';
 import { mostPlayedFirst, thinBy } from '@/lesson/share';
 import type { OurTurn, TheirTurn } from '@/opportunity/setups';
-import { legalChild, type Node, type Replies, resultAt } from '@/opportunity/walk';
+import {
+  legalChild,
+  type Node,
+  type Replies,
+  resultAt,
+  type SourceReplies,
+} from '@/opportunity/walk';
 
 import { FIND_BAND } from './finderHost';
 
@@ -144,7 +150,7 @@ export function withAnswers(lines: SetupNode, at: Node, answer: (node: Node) => 
 }
 
 /** What a band reads where too few of its games reach a position to count them: no games, so none of its moves either. */
-const UNREACHED: Replies = { shares: {}, thin: true, games: 0 };
+const UNREACHED: SourceReplies = { shares: {}, thin: true, games: 0 };
 
 /**
  * `lines` (from the set-up `at`) with each of `bands` bands' games on the
@@ -175,7 +181,7 @@ export function withGames(
   at: Node,
   bands: number,
   answers: {
-    readonly replies: (node: Node, band: number) => Replies | undefined;
+    readonly replies: (node: Node, band: number) => SourceReplies | undefined;
     readonly estimate: (node: Node, band: number) => Replies | undefined;
   },
 ): SetupNode | undefined {

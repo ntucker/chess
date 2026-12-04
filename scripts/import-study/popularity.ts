@@ -73,6 +73,33 @@ export interface LichessExplorer {
 
 /** What the importer calls itself to lichess. */
 const USER_AGENT = 'opening-lesson-importer';
+/** The waits before asking again after the network fails a request: about two minutes in all. */
+const NETWORK_RETRY_MS = [5_000, 10_000, 20_000, 40_000, 60_000];
+
+/**
+ * `get` as the importer asks lichess with it: naming itself, as lichess asks
+ * API clients to; saying so on a 429, which pauses every request for a
+ * minute; and asking again after a network failure (`NETWORK_RETRY_MS`),
+ * since one would otherwise stop an import hours long.
+ */
+const importerFetch =
+  (get: typeof fetch, sleep: (ms: number) => Promise<void>): typeof fetch =>
+  async (url, init) => {
+    const headers = new Headers(init?.headers);
+    headers.set('User-Agent', USER_AGENT);
+    for (let failed = 0; ; failed++) {
+      try {
+        const response = await get(url, { ...init, headers });
+        if (response.status === 429) console.log('lichess explorer: 429, waiting a minute');
+        return response;
+      } catch (error) {
+        const wait = NETWORK_RETRY_MS[failed];
+        if (wait === undefined) throw error;
+        console.log(`lichess explorer: ${String(error)}; asking again in ${wait / 1000} s`);
+        await sleep(wait);
+      }
+    }
+  };
 
 const ALL_BANDS: readonly boolean[] = RATING_BANDS.map(() => true);
 const NO_BANDS: readonly boolean[] = RATING_BANDS.map(() => false);
@@ -96,15 +123,7 @@ export function lichessExplorer({
     () => !fresh,
   );
   let answeredOn: string | undefined;
-  // Lichess asks API clients to name themselves; a 429 pauses every request for a minute, so say so.
-  const named: typeof fetch = async (url, init) => {
-    const headers = new Headers(init?.headers);
-    headers.set('User-Agent', USER_AGENT);
-    const response = await get(url, { ...init, headers });
-    if (response.status === 429) console.log('lichess explorer: 429, waiting a minute');
-    return response;
-  };
-  const askLichess = pacedExplorer({ fetch: named, sleep });
+  const askLichess = pacedExplorer({ fetch: importerFetch(get, sleep), sleep });
   const ask: Explorer = async (key, band, { total: needed = false } = {}) => {
     const id = `${band} ${key}`;
     const cached = cache.get(id);

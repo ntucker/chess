@@ -11,6 +11,7 @@ import { LessonIndexContext } from '@/resources/lesson';
 
 import { ADVANCE, SAMPLE, uciLine } from './lesson.fixture';
 import { FIXTURE_INDEX } from './openings.fixture';
+import { initialScreen, screenReducer } from './screen';
 import { useLesson } from './useLesson';
 import { previewedCandidate } from './view';
 
@@ -51,7 +52,14 @@ const lesson = () => renders.at(-1)!;
 
 function Lesson({ moves }: { readonly moves: readonly string[] }) {
   controllers.push(useController());
-  renders.push(useLesson(SAMPLE, useReducer(gameReducer, moves, startGame), { pending: false }));
+  renders.push(
+    useLesson(
+      SAMPLE,
+      useReducer(gameReducer, moves, startGame),
+      useReducer(screenReducer, initialScreen),
+      { pending: false },
+    ),
+  );
   return null;
 }
 
