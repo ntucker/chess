@@ -8,6 +8,8 @@ import { type Analysis, type Evaluation, SKETCH_DEPTH } from '@/evaluation/evalu
 import { parsePosition, playLine, sanToUci } from '@/game/replay';
 import type { Uci } from '@/lesson/lesson';
 
+import { maiaReplies } from './walk';
+
 export const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 
 /** The position `sans` (moves in SAN, space-separated) reaches from the start, and its line. */
@@ -23,6 +25,9 @@ export function at(sans: string): { line: Uci[]; key: string; pos: Chess } {
     });
   return { line, key: [...playLine([], pos)][0].key, pos };
 }
+
+/** Maia's estimate where a fixture gives none: no move, so nothing is walked past a thin position. */
+export const emptyEstimate = () => maiaReplies({});
 
 /** White's expected score, or a mate: `#2` when White mates in 2, `#-2` when Black does. */
 export function evaluation(score: number | string): Evaluation {

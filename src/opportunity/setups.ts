@@ -503,9 +503,7 @@ function setupsFrom(
    * The erring side's moves at `node` and their weights, each with a bound on
    * the games after it: each over the share floor, the rest of the games on
    * its best move. The replies are the counts, or Maia's estimate where too
-   * few games reach `node` (`repliesAt`, which `games` bounds); only its best
-   * where the position is thin and the source has no estimate. `counted`
-   * holds the replies, unless the position is thin.
+   * few games reach `node` (`repliesAt`, which `games` bounds).
    */
   const erringMoves = (
     node: Node,
@@ -513,15 +511,13 @@ function setupsFrom(
   ):
     | {
         readonly moves: readonly (readonly [Uci, number, number | undefined])[];
-        readonly counted?: Replies;
+        readonly replies: Replies;
       }
     | undefined => {
     const replies = repliesAt(node, games, context);
     const analysis = sketch(node);
     if (!replies || !analysis) return undefined;
     const best = analysis.lines[0]?.uci;
-    // A thin position's own count bounds the games after it, so the walk asks nothing further down.
-    if (replies.thin) return { moves: best ? [[best, 1, replies.games]] : [] };
     const kept = Object.entries(replies.shares).filter(([, share]) => share >= limits.shareFloor);
     const after = (share: number) => replies.games && replies.games * share;
     const rest = 1 - kept.reduce((total, [, share]) => total + share, 0);
@@ -539,7 +535,7 @@ function setupsFrom(
     const total = weighted.reduce((sum, [, share]) => sum + share, 0);
     return {
       moves: weighted.map(([uci, share, bound]) => [uci, share / total, bound] as const),
-      counted: replies,
+      replies,
     };
   };
 
@@ -617,18 +613,17 @@ function setupsFrom(
     if (over) return over;
     const erring = erringMoves(node, games);
     if (!erring) return PENDING;
-    const { moves, counted } = erring;
+    const { moves, replies } = erring;
     if (!moves.length) return OPEN;
-    // Judged as a set-up's mistakes are, so the payoff waits on their full searches too; a thin
-    // position walks only its best move.
-    const mistakes = counted ? mistakesAt(node) : [];
+    // Judged as a set-up's mistakes are, so the payoff waits on their full searches too.
+    const mistakes = mistakesAt(node);
     // Every reply is walked even before its mistakes are judged, so a round asks for all it can.
     const repliesWalked = moves.map(([uci, weight, bound]) => {
       const after = ours(legalChild(node, uci, 0), left, chance * weight, bound);
       const cost = mistakes?.find((mistake) => mistake.uci === uci)?.cost;
       const reply: LineReply = {
         uci,
-        share: counted?.shares[uci] ?? 0,
+        share: replies.shares[uci] ?? 0,
         weight,
         ...(cost !== undefined && { cost }),
         then: after.turn,
@@ -686,7 +681,6 @@ function setupsFrom(
       continue;
     }
     const replies = walk.replies(node);
-    if (replies === 'thin') continue;
     // A set-up's own searches are asked for as it comes off the frontier, in the frontier's order.
     if (entered.has(node.key)) mistakesAt(node);
     for (const reply of replies ?? []) walk.follow(node, reply);
@@ -709,7 +703,7 @@ function setupsFrom(
     // The node is the first held way's: ways stay in the order their from-positions were first recorded.
     const kept = ways.filter(({ to }) => walk.holds(to));
     const node = kept[0]?.to;
-    if (!node || walk.endedThin(node.key)) return undefined;
+    if (!node) return undefined;
     const mistakes = mistakesAt(node);
     if (!mistakes?.length) return undefined;
     const way = kept.reduce((most, w) =>
@@ -800,7 +794,6 @@ function setupsFrom(
    */
   function likelyMistakes(node: Node): SetupMistake[] | undefined {
     const replies = repliesAt(node, walk.gamesAt(node.key), context);
-    if (replies?.thin) return undefined;
     const before = sketch(node);
     if (!replies || !before) return undefined;
     const mover = node.pos.turn;

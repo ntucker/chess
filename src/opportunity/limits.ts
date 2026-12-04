@@ -8,7 +8,7 @@
 import { RARE_SHARE } from '@/lesson/select';
 import { MIN_GAMES } from '@/lesson/share';
 
-// The thin floor the walk ends or asks Maia at: one of the limits the report prints.
+// The thin floor the walk asks Maia at: one of the limits the report prints.
 export { MIN_GAMES };
 
 export interface Limits {
