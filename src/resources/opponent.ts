@@ -4,7 +4,13 @@ import { useEffect } from 'react';
 
 import type { Analysis } from '@/evaluation/evaluation';
 import type { GameOpponent } from '@/game/game';
-import { isMaia, isPatricia, type Opponent, PATRICIA_STEPS } from '@/opponent/opponent';
+import {
+  describeOpponent,
+  isMaia,
+  isPatricia,
+  type Opponent,
+  PATRICIA_STEPS,
+} from '@/opponent/opponent';
 import { patricia } from '@/patricia/engine';
 import { fullStockfish } from '@/stockfish/engine';
 
@@ -78,6 +84,7 @@ export const getPatriciaMove = new Endpoint(
 export function gameOpponent(ctrl: Controller, opponent: Opponent): GameOpponent {
   return {
     id: String(opponent),
+    name: describeOpponent(opponent).name,
     reply: (line) => fetchOpponentMove(ctrl, opponent, line),
   };
 }
@@ -85,7 +92,7 @@ export function gameOpponent(ctrl: Controller, opponent: Opponent): GameOpponent
 /**
  * Starts `opponent`'s engine while `active`, so it's ready before its first
  * move: Maia loads its worker and network by answering the starting position.
- * The other engines start with their hosts (`StockfishWhileNeeded`).
+ * The other engines start with their hosts (`EnginesWhileNeeded`).
  */
 export function useWarmOpponent(opponent: Opponent, active: boolean) {
   const ctrl = useController();

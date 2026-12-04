@@ -13,7 +13,7 @@ import { FULL_STOCKFISH_MB } from '@/stockfish/fullFiles';
 export type Opponent = MaiaRating | PatriciaOpponent | StockfishOpponent;
 
 /** Patricia's steps, easiest first (`PATRICIA_STEPS`). */
-const PATRICIA_OPPONENTS = ['patricia-expert', 'patricia-master', 'patricia-full'] as const;
+const PATRICIA_OPPONENTS = ['patricia-2k', 'patricia-8k', 'patricia-64k', 'patricia-full'] as const;
 export type PatriciaOpponent = (typeof PATRICIA_OPPONENTS)[number];
 
 /** The Stockfish steps at the top of the ladder, easiest first. */
@@ -27,6 +27,16 @@ export const OPPONENTS: readonly Opponent[] = [
   ...STOCKFISH_OPPONENTS,
 ];
 
+/**
+ * Steps saved under an id they no longer have, by the id they have now:
+ * Patricia's were named for their ratings until those were measured (#292),
+ * and these are the meanings those ids had then.
+ */
+export const RENAMED_OPPONENTS: Readonly<Record<string, Opponent>> = {
+  'patricia-expert': 'patricia-8k',
+  'patricia-master': 'patricia-64k',
+};
+
 /** Whether `opponent` is Maia, whose step is the rating of the players it learned from. */
 export const isMaia = (opponent: Opponent): opponent is MaiaRating => typeof opponent === 'number';
 
@@ -36,26 +46,41 @@ export const isPatricia = (opponent: Opponent): opponent is PatriciaOpponent =>
 
 /**
  * How many positions each Patricia step searches per move, and the rating
- * that plays at, estimated. The limits are Patricia's own: no handicap
- * picks a worse move, it only looks less far. The ratings are rough
- * placeholders until the app's own matches measure them (#292): its author's
- * engine-list calibration of a 2024 version (commit d9561f3, 60+0.6s games:
- * 8,000 nodes about 2200, 64,000 about 2550), not converted to Maia's human
- * scale as Stockfish's are, and for full strength a guess below Stockfish.
+ * it plays at on engine lists' scale (`humanRating` converts it). Each step
+ * is named for its limit, which is what it is: a remeasured rating keeps
+ * its name. The limits are Patricia's own: no handicap picks a worse move,
+ * it only looks less far. Measured 2026-12-02 with scripts/patricia/rate.ts:
+ * native Patricia searching as the app does, 200 games per step against
+ * Stockfish's `UCI_Elo` at 60+0.6s; 95% intervals 2,000 nodes 1966-2060,
+ * 8,000 2420-2509, 64,000 2842-2919, 500,000 3026-3113. 1,000 and 4,000
+ * nodes measured 1908 and 2327, too near their neighbors to be steps.
  */
-export const PATRICIA_STEPS: Record<PatriciaOpponent, { nodes: number; rating: number }> = {
-  'patricia-expert': { nodes: 8_000, rating: 2200 },
-  'patricia-master': { nodes: 64_000, rating: 2550 },
-  'patricia-full': { nodes: 500_000, rating: 3000 },
+export const PATRICIA_STEPS: Record<PatriciaOpponent, { nodes: number; engineRating: number }> = {
+  'patricia-2k': { nodes: 2_000, engineRating: 2013 },
+  'patricia-8k': { nodes: 8_000, engineRating: 2465 },
+  'patricia-64k': { nodes: 64_000, engineRating: 2881 },
+  'patricia-full': { nodes: 500_000, engineRating: 3067 },
 };
+
+/**
+ * A rating on engine lists' scale (CCRL, and Stockfish's `UCI_Elo`) on
+ * Maia's human scale, by the common fit human ≈ 0.7 × engine + 840: engine
+ * ratings run far above human ones this high.
+ */
+export const humanRating = (engine: number) => 0.7 * engine + 840;
+
+/** An engine-list rating as the ladder shows it: on Maia's scale, rounded to `precision`, as far as it was measured. */
+const ladderRating = (engine: number, precision: number) =>
+  Math.round(humanRating(engine) / precision) * precision;
 
 /** The landmarks on the ladder, named for who plays there. */
 const PRESETS: Partial<Record<Opponent, string>> = {
   1100: 'Beginner',
   1500: 'Club',
   1900: 'Advanced',
-  'patricia-expert': 'Expert',
-  'patricia-master': 'Master',
+  'patricia-2k': 'Expert',
+  'patricia-8k': 'Master',
+  'patricia-64k': 'Grandmaster',
   'patricia-full': 'Attacker',
   stockfish: 'Best move',
   'stockfish-full': 'Full strength',
@@ -71,8 +96,9 @@ export const OPPONENT_PRESETS: readonly Opponent[] = OPPONENTS.filter(
  * ladder, the words that lead up to that step on its name plate ("Plays like
  * a" 1500), a landmark's name if it is one, one sentence on how it plays,
  * and its rating: Maia's is the one it was trained on; Patricia's and
- * Stockfish's are estimated (`estimated`; Patricia's still unconverted
- * placeholders, `PATRICIA_STEPS`). `ratedName` when its step's name already says its rating.
+ * Stockfish's are estimated (`estimated`), measured against engines and
+ * converted to Maia's scale (`humanRating`). `ratedName` when its step's
+ * name already says its rating.
  */
 export function describeOpponent(opponent: Opponent) {
   const preset = PRESETS[opponent];
@@ -88,7 +114,8 @@ export function describeOpponent(opponent: Opponent) {
       style: `Maia plays the way people rated about ${opponent} do.`,
     };
   if (isPatricia(opponent)) {
-    const { rating } = PATRICIA_STEPS[opponent];
+    // To 50: the matches measure it to about ±45.
+    const rating = ladderRating(PATRICIA_STEPS[opponent].engineRating, 50);
     const full = opponent === 'patricia-full';
     return {
       name: 'Patricia',
@@ -109,29 +136,31 @@ export function describeOpponent(opponent: Opponent) {
     preset,
     estimated: true,
     ratedName: false,
-    ...STOCKFISH[opponent],
+    level: STOCKFISH[opponent].level,
+    style: STOCKFISH[opponent].style,
+    // To 100: its measurement is rougher.
+    rating: ladderRating(STOCKFISH[opponent].engineRating, 100),
   };
 }
 
 /**
  * How each Stockfish step differs from the other, with its rating estimated
- * on Maia's (human) scale, rounded to 100. Measured 2026-11-21 with the app's
- * own searches (lite: 2M nodes; full: 1M nodes): lite beat Stockfish's
- * `UCI_Elo 3190` (engine-list scale, 60+0.6s) 10 of 11 games, so about 3400
- * on that scale once wasm's slower clock is allowed for; full scored 20.5 of
- * 34 against lite (about +70). Engine-list ratings run far above human ones
- * this high; the common fit human ≈ 0.7 × engine + 840 gives about 3200 and
- * 3300. Treat them as rough: no person plays either.
+ * on engine lists' scale. Measured 2026-11-21 with the app's own searches
+ * (lite: 2M nodes; full: 1M nodes): lite beat Stockfish's `UCI_Elo 3190`
+ * (60+0.6s) 10 of 11 games, so about 3400 once wasm's slower clock is
+ * allowed for; full scored 20.5 of 34 against lite (about +70). Treat them
+ * as rough: no person plays either.
  */
-const STOCKFISH: Record<StockfishOpponent, { level: string; style: string; rating: number }> = {
-  stockfish: {
-    level: 'Stockfish',
-    rating: 3200,
-    style: 'Stockfish plays the move it judges best.',
-  },
-  'stockfish-full': {
-    level: 'Full Stockfish',
-    rating: 3300,
-    style: `Stockfish's full network, stronger still: a one-time ${FULL_STOCKFISH_MB} MB download.`,
-  },
-};
+const STOCKFISH: Record<StockfishOpponent, { level: string; style: string; engineRating: number }> =
+  {
+    stockfish: {
+      level: 'Stockfish',
+      engineRating: 3400,
+      style: 'Stockfish plays the move it judges best.',
+    },
+    'stockfish-full': {
+      level: 'Full Stockfish',
+      engineRating: 3470,
+      style: `Stockfish's full network, stronger still: a one-time ${FULL_STOCKFISH_MB} MB download.`,
+    },
+  };

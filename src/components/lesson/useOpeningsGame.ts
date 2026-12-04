@@ -4,6 +4,7 @@ import { type Dispatch, use, useDeferredValue, useEffect, useReducer, useState }
 import { AT_ONCE } from '@/components/navigation';
 import { type GameAction, gameReducer, type GameState, startGame } from '@/game/game';
 import type { GameStore } from '@/game/useGame';
+import type { PositionKey } from '@/lesson/lesson';
 import {
   lessonHref,
   type LessonIndex,
@@ -17,6 +18,7 @@ import {
   addressPlayed,
   addressPly,
   addressSide,
+  opportunityHref,
   type PlayedGame,
 } from '@/review/address';
 import { LessonIndexContext, type LessonId } from '@/resources/lesson';
@@ -29,10 +31,10 @@ import type { OpeningsParams } from './useOpeningsAddress';
 export type Address = Omit<OpeningsParams, 'id'> & { readonly address?: LessonId };
 /**
  * The params of an address that say where the game starts and whose game it
- * is, which a drop clears. Not `opportunity`, which names the entry: a drop
- * or a change of lesson keeps it.
+ * is, which a set clears unless it names them. Not `opportunity`, which
+ * names the entry: a set or a change of lesson keeps it.
  */
-const START_PARAMS = [
+export const START_PARAMS = [
   'variation',
   'moves',
   'ply',
@@ -71,11 +73,13 @@ const sideOf = (index: LessonIndex<LessonId>, at: Address) =>
 /**
  * An address the page sent to follow the game: the lesson it picked, added
  * to the history from `/`; in place of another address, that lesson or `/`;
- * or the address's variation dropped.
+ * or a set, which keeps the entry and clears every start param it doesn't
+ * name: naming none drops the variation or moves, and an opportunity's names
+ * the game it shows.
  */
 type Send =
   | { readonly how: 'push'; readonly address: LessonId; readonly variation?: undefined }
-  | (Address & { readonly how: 'replace' | 'drop' });
+  | (Address & { readonly how: 'replace' | 'set' });
 
 /** The address the page last caught up with, and its sends on their way, in order. */
 interface Synced {
@@ -112,7 +116,8 @@ interface Visit {
  * its result, which stay with the game (`played`) into the lesson it picks,
  * while its moves are that game's. An opportunity opened from the list
  * (`opportunityHref`) names its key, which stays with the entry while the
- * game moves on.
+ * game moves on, and the game it shows: its moves, the move shown and where
+ * it was played, which follow the game there, so a reload or Forward shows it.
  *
  * The page keeps each address it sends until it arrives, in order, maybe
  * after the game has moved on; its own keeps the game where it is. Any other
@@ -194,9 +199,11 @@ export function useOpeningsGame(at: Address, entry: string | undefined) {
       setPlayed(addressPlayed(at));
     }
     setSynced({ entry, at, sent });
+  } else if (at.opportunity !== synced.at.opportunity) {
+    // The entry's opportunity changed in place (closed with nothing under it): the game stays.
+    setSynced({ ...synced, at });
   } else {
-    // Once the sends on their way arrive, the address is the last one's.
-    const next = nextSend(index, synced.sent.at(-1) ?? synced.at, side, picked, moves);
+    const next = nextSend(index, synced, side, picked, game, played);
     if (next) setSynced({ ...synced, sent: [...synced.sent, next] });
   }
   // Saves the side whenever an address or a resumed game sets it, not on
@@ -207,15 +214,13 @@ export function useOpeningsGame(at: Address, entry: string | undefined) {
   // The address is outside React, so the page's sends go out in an effect.
   const sending = synced.sent.at(-1);
   useEffect(() => {
-    if (sending?.how === 'drop') router.setParams(DROPPED);
-    else if (sending?.how === 'push') router.push(lessonHref(sending.address), AT_ONCE);
+    if (sending?.how === 'push') router.push(lessonHref(sending.address), AT_ONCE);
     else if (sending) {
-      const { address, opportunity } = sending;
+      const { how, address, ...params } = sending;
       const pathname = address === undefined ? '/' : lessonHref(address);
-      router.replace(
-        opportunity === undefined ? pathname : { pathname, params: { opportunity } },
-        AT_ONCE,
-      );
+      if (how === 'set') router.setParams({ ...CLEARED_START_PARAMS, ...params });
+      else
+        router.replace(params.opportunity === undefined ? pathname : { pathname, params }, AT_ONCE);
     }
   }, [sending, router]);
   // Only a change of lesson waits: within one, the page shows each move in
@@ -248,7 +253,7 @@ export function useOpeningsGame(at: Address, entry: string | undefined) {
      * exactly that game's moves: stepping through them keeps it, and a move
      * that changes the line drops it until the line is that game again.
      */
-    played: played && sameLine(played.moves, shown.moves) ? played : undefined,
+    played: playedHere(played, shown.moves),
     /** The lesson the page's game plays. */
     lesson: pending ? shownLesson : picked,
     /** The side the page's game is played from. */
@@ -268,24 +273,44 @@ export function useOpeningsGame(at: Address, entry: string | undefined) {
     pending,
     /** The move that picked the lesson loading, played on the position the page shows. */
     pendingMove,
+    /**
+     * A set is on its way: a navigation now is the address catching up with
+     * the game in its own entry, which loads nothing. The router sends a set
+     * in a transition too, so this alone tells it from Back or Forward.
+     */
+    settingParams: synced.sent.some((sent) => sent.how === 'set'),
   };
 }
 
-/** The start params cleared from the address. */
-const DROPPED = Object.fromEntries(START_PARAMS.map((param) => [param, undefined]));
+/** Where `moves` were played, while they are the game played elsewhere (`played`). */
+const playedHere = (played: PlayedGame | undefined, moves: readonly string[]) =>
+  played && sameLine(played.moves, moves) ? played : undefined;
+
+/** Every start param cleared, for a set to clear those it doesn't name. */
+const CLEARED_START_PARAMS = Object.fromEntries(START_PARAMS.map((param) => [param, undefined]));
 
 /**
- * The address to send so it follows the game, from the one it is bound for:
- * the lesson the game picks, or the variation or moves dropped once a move
- * leaves their line (so the same link starts it afresh).
+ * The address to send so it follows the game, from the one it is bound for
+ * (the last send on its way, else the one it has): the lesson the game picks;
+ * in an opportunity's, the game itself (`shownAddress`), since its key means
+ * nothing without it; else the variation or moves dropped once a move leaves
+ * their line (so the same link starts it afresh).
  */
 function nextSend(
   index: LessonIndex<LessonId>,
-  bound: Address,
+  { at, sent }: Synced,
   side: Color,
   picked: LessonId | undefined,
-  moves: readonly string[],
+  game: GameState,
+  played: PlayedGame | undefined,
 ): Send | undefined {
+  const inFlight = sent.at(-1);
+  const bound: Address = inFlight ?? at;
+  const { opportunity } = bound;
+  const shows =
+    picked === undefined || opportunity === undefined
+      ? undefined
+      : shownAddress(picked, opportunity, game, played);
   const opens = opensAt(index, bound);
   if (picked !== bound.address) {
     // Back from a pick returns to the start, unless the start's own moves
@@ -293,12 +318,30 @@ function nextSend(
     const startPicks = opens !== undefined && lessonOf(index, side, opens) === picked;
     return bound.address === undefined && picked !== undefined && !startPicks
       ? { address: picked, how: 'push' }
-      : { address: picked, how: 'replace', opportunity: bound.opportunity };
+      : { address: picked, how: 'replace', opportunity, ...shows };
   }
-  return opens !== undefined && !sameLine(moves, opens)
-    ? { address: picked, how: 'drop' }
+  // Within the lesson, every send is a set, one on its way at a time: once it
+  // arrives, the next names the game as it is then.
+  if (inFlight?.how === 'set') return undefined;
+  if (shows) return sameAddress(bound, shows) ? undefined : { ...shows, how: 'set' };
+  return opens !== undefined && !sameLine(game.moves, opens)
+    ? { address: picked, how: 'set' }
     : undefined;
 }
+
+/**
+ * An opportunity's address in `lesson`, naming the game it shows: its moves,
+ * the move shown, and where it was played while the board holds that game.
+ */
+const shownAddress = (
+  lesson: LessonId,
+  opportunity: PositionKey,
+  { moves, ply }: GameState,
+  played: PlayedGame | undefined,
+) => ({
+  address: lesson,
+  ...opportunityHref(lesson, moves, opportunity, ply, playedHere(played, moves)).params,
+});
 
 /**
  * What the learner does on the board, made on the position the page shows:

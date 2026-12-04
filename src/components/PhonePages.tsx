@@ -1,10 +1,10 @@
 import { createPager, Stack, useTheme } from '@reactive/silk-native';
 import type { ComponentProps, ReactNode } from 'react';
-import { StyleSheet } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { useSections } from '@/components/Eyebrow';
 import { ScoresheetPage } from '@/components/ScoresheetPage';
-import { useNarrowPart } from '@/theme/Narrow';
+import { NO_SCROLL_ANCHOR, useNarrowPart } from '@/theme/Narrow';
 
 /** A phone's pages under the board: the screen's own (`home`, and any page before it), and the scoresheet. */
 export type PhonePage<H extends string> = H | 'scoresheet';
@@ -51,7 +51,11 @@ export function PhonePages<H extends string>({
   const Pager = createPager<PhonePage<H>>();
   return (
     <Stack {...part('pages-panel', sections)}>
-      {head}
+      {/*
+       * Its parts spaced as the panel spaces its own. Where the panel scrolls (its pages at
+       * their floor), the browser anchors on the pages, so a card appearing here leaves them still.
+       */}
+      <View style={[sections, NO_SCROLL_ANCHOR]}>{head}</View>
       <Pager.Root
         value={page}
         onValueChange={onPage}

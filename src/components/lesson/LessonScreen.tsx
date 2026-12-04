@@ -87,11 +87,14 @@ export function LessonPage({
  * reopens it and the browser's Back returns to the start.
  */
 function Openings({ at, entry }: { readonly at: Address; readonly entry?: string }) {
-  const { store, lesson, side, playAs, pending, pendingMove, played } = useOpeningsGame(at, entry);
+  const { store, lesson, side, playAs, pending, pendingMove, played, settingParams } =
+    useOpeningsGame(at, entry);
   // A navigation in a transition (the browser's Back or Forward) keeps the page
   // up while the next one loads its lesson: a long one says so too. It changes
-  // nothing else, so the board, maybe hidden by then, doesn't redraw.
-  const navigating = useNavigating();
+  // nothing else, so the board, maybe hidden by then, doesn't redraw. The
+  // address setting its params in its own entry loads nothing, however long a slow
+  // phone takes to draw it.
+  const navigating = useNavigating() && !settingParams;
   const loading = useLongWait(pending || navigating);
   // A failed lesson clears once the page shows another (Back to the start).
   // A `key` would remount the page and lose the game, so the boundary resets.
@@ -114,6 +117,7 @@ function Openings({ at, entry }: { readonly at: Address; readonly entry?: string
     >
       <LessonScreen
         id={lesson}
+        opportunity={at.opportunity}
         side={side}
         onPlayAs={playAs}
         store={store}
@@ -144,6 +148,8 @@ function LessonScreen({ id, onPlayAs, ...input }: Omit<LessonScreenInput, 'picke
     'lesson',
     phone,
     model.opportunities ? [] : ['opportunities'],
+    // An opened opportunity's guide is its own history entry, on the list's page: Back leaves it first.
+    model.opportunities?.opened ? 'opportunities' : undefined,
   );
   const scoresheetShown = page === 'scoresheet';
   // Not before the first move; but a scoresheet showing stays, since a new game empties it.

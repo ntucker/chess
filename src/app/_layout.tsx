@@ -1,5 +1,5 @@
-// localStorage on Android, where the app remembers its settings, progress, accounts and saved finds
-// (src/context/storage.ts). The web has its own.
+// localStorage on Android, where the app remembers its settings, progress, accounts and saved
+// set-ups (src/context/storage.ts). The web has its own.
 import 'expo-sqlite/localStorage/install';
 
 import { DataProvider, getDefaultManagers } from '@data-client/react';
@@ -9,14 +9,14 @@ import { StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { ScreenFailure } from '@/components/NewVersion';
+import { EnginesWhileNeeded } from '@/engine/demand';
+import { PatriciaHost } from '@/patricia/PatriciaHost';
 import { AccountsSync } from '@/resources/accounts';
 import { AnalysisManager } from '@/resources/analysis';
 import { LichessTokens } from '@/resources/lichessTokens';
 import { ProgressSync } from '@/resources/progress';
-import { SavedFindsSync } from '@/resources/savedFinds';
+import { SavedSetupsSync } from '@/resources/savedSetups';
 import { SettingsProvider } from '@/settings/SettingsProvider';
-import { PatriciaHost } from '@/patricia/PatriciaHost';
-import { StockfishWhileNeeded } from '@/stockfish/demand';
 import { FullStockfishHost } from '@/stockfish/FullStockfishHost';
 import { StockfishHost } from '@/stockfish/StockfishHost';
 import { AppTheme } from '@/theme/AppTheme';
@@ -25,7 +25,7 @@ import { FONT_FILES } from '@/theme/fontFiles';
 const managers = () => [
   new ProgressSync(),
   new AccountsSync(),
-  new SavedFindsSync(),
+  new SavedSetupsSync(),
   new LichessTokens(),
   new AnalysisManager(),
   ...getDefaultManagers(),
@@ -43,8 +43,8 @@ export default function RootLayout() {
       <DataProvider managers={managers}>
         <SettingsProvider>
           <AppTheme>
-            <StockfishWhileNeeded
-              host={<StockfishHost />}
+            <EnginesWhileNeeded
+              liteHost={<StockfishHost />}
               fullHost={<FullStockfishHost />}
               patriciaHost={<PatriciaHost />}
             >
@@ -53,7 +53,7 @@ export default function RootLayout() {
                   first visit opens empty for a moment, even in a transition,
                   since its Suspense boundary is new. */}
               <Stack screenOptions={{ headerShown: false }} />
-            </StockfishWhileNeeded>
+            </EnginesWhileNeeded>
           </AppTheme>
         </SettingsProvider>
       </DataProvider>

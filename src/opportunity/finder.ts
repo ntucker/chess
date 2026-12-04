@@ -33,6 +33,7 @@ import {
   type Node,
   punishingLoss,
   type Replies,
+  repliesAt,
   type Reply,
   type Request,
   requestLog,
@@ -69,11 +70,11 @@ export interface Find {
   readonly share: number;
   /** The expected score (0 to 1) the mistake gives away, from full searches: the mistake gate, carried into the lesson's mark; not ranked. */
   readonly cost: number;
-  /** The share of games at the cue that play an accepted reply; absent where the cue is thin. */
+  /** The share of games at the cue that play an accepted reply (Maia's, where few games reach it); absent where the cue is thin and nothing estimates it. */
   readonly found?: number;
   /** What knowing the cue is worth per game at it (`gainIfKnown`). */
   readonly gain: number;
-  /** Set where the gain is an estimate: the cue is thin, or its measured replies cover under half. */
+  /** Set where the gain is an estimate: the cue is thin and nothing estimates it, or its measured replies cover under half. */
   readonly estimate?: true;
   /** `reach` × `share` × `gain` (`findScore`): the expected score knowing the opportunity is worth per game. */
   readonly score: number;
@@ -135,7 +136,7 @@ export function findOpportunities({
   const context: Context = { side, answers, limits, ask };
 
   const walk = new Walk(start, line, context);
-  const finds = new Map<PositionKey, { confirmed: Confirmed; from: PositionKey }[]>();
+  const finds = new Map<PositionKey, { confirmed: Confirmed; from: PositionKey; next: Node }[]>();
   for (const node of walk) {
     if (node.pos.turn === side) {
       const { ucis, guided } = punishingMoves(node, context);
@@ -146,7 +147,7 @@ export function findOpportunities({
     if (!replies || replies === 'thin') continue;
     for (const { reply, confirmed } of erringSteps(node, replies, context)) {
       walk.follow(node, reply, !!confirmed);
-      if (confirmed) append(finds, reply.next.key, { confirmed, from: node.key });
+      if (confirmed) append(finds, reply.next.key, { confirmed, from: node.key, next: reply.next });
     }
   }
   // The walk plays from positions up to `maxPlies` past the opening, so a cue can be a move further.
@@ -155,6 +156,11 @@ export function findOpportunities({
   const setUps = new Map<PositionKey, PositionKey[]>();
   for (const { from, to, chosen } of walk.moves) if (!chosen) append(setUps, to, from);
   const sorted = [...finds]
+    // Only the mistakes the walk still holds: a lift may have forgotten the rest (`Walk.holds`).
+    .flatMap(([cue, all]) => {
+      const ways = all.filter(({ next }) => walk.holds(next));
+      return ways.length ? [[cue, ways] as const] : [];
+    })
     .map(([cue, ways]): Find => {
       // On the guide if the guide's moves alone lead to one of its mistakes.
       const onGuide = ways.some(({ from }) => reach(from, true) > 0);
@@ -268,8 +274,7 @@ function confirm(
   const cost = moveLoss(before, after, mistake, node.pos.turn)!.loss;
   if (cost < MISTAKE_LOSS) return undefined;
   const replies = acceptedReplies(before, after, side);
-  const played = answers.replies(cue);
-  if (!played) ask('replies', cue);
+  const played = repliesAt(cue, undefined, context);
   const best = legalChild(cue, replies[0], 0);
   const rest = payoff(best, { before, cue: after }, context);
   const known = played && cueGain(cue, after, played, context);

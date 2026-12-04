@@ -1,0 +1,677 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { Badge, Pressable, Spinner, Surface, Text, useTheme } from '@reactive/silk-native';
+import { type ComponentProps, type ReactNode, useEffect, useEffectEvent } from 'react';
+import { Text as RNText, StyleSheet, View } from 'react-native';
+
+import { percent } from '@/analysis/quality';
+import { Eyebrow } from '@/components/Eyebrow';
+import { FOLD_TOGGLE, FoldBranch, type Folding } from '@/components/FoldTree';
+import { type IconAction, IconActions } from '@/components/IconActions';
+import { Notation } from '@/components/Notation';
+import { Tip } from '@/components/Tip';
+import { useCloseKeys } from '@/components/useCloseKeys';
+import { type Color, colorName, shownMove } from '@/game/replay';
+import type { Uci } from '@/lesson/lesson';
+import {
+  type GuideMove,
+  type GuidePlace,
+  type GuideReply,
+  guideName,
+  type OpportunityGuide as Guide,
+  guideRowPreview,
+  guideRows,
+} from '@/lesson/opportunityGuide';
+import { sameOpportunity } from '@/lesson/peek';
+import type { GuideRowPreview } from '@/lesson/view';
+import type { SetupMeasureRun } from '@/opportunity/useFinder';
+import type { Mark } from '@/progress/progress';
+import { type Density, FadingScroll, useKeepInView } from '@/theme/Narrow';
+import { fonts, lineHeightOf } from '@/theme/theme';
+
+import {
+  BEST_DEFENCE,
+  CARD_ROWS_HEIGHT,
+  MATE_MARK,
+  Meters,
+  type MeterValues,
+  spokenMeters,
+} from './OpportunityMeters';
+import { PointingArea } from './PointingArea';
+import { MarkSlot, SPOKEN_MARKS } from './ProgressMark';
+import { usePreviewPress } from './usePreviewPress';
+
+interface Props {
+  readonly guide: Guide;
+  /** The opponent's color, whose replies the tree lists. */
+  readonly opponent: Color;
+  /** The opportunity's meters, as its row in the list reads them. */
+  readonly meters: MeterValues;
+  /** Where the board is in it (`guidePlace`): the rows being played are marked, those it played through open. */
+  readonly place: GuidePlace;
+  /** Each row's progress mark, by its id (`guideMarks`); a row with none is absent. */
+  readonly marks: ReadonlyMap<string, Mark>;
+  /**
+   * In Practice, the replies a run passes (`countedBranches`), listed with
+   * their marks alone: the tree and the learner's answers stay hidden, as the
+   * candidate list does, and the rows neither jump nor preview.
+   */
+  readonly practice?: readonly GuideReply[];
+  /** The learner picks a row: the game goes to that branch, `path` the moves from the set-up. */
+  readonly onJump: (path: readonly Uci[]) => void;
+  /** The guide row the board previews, if any. */
+  readonly previewed?: GuideRowPreview;
+  /** The learner hovers, holds or focuses a row: the board previews its last moves. */
+  readonly onPreview: (row: GuideRowPreview) => void;
+  /**
+   * The mouse or focus leaves the tree (`PointingArea`), or the finger
+   * holding a row lifts: the preview ends. Moving between rows keeps one up.
+   */
+  readonly onPreviewEnd: () => void;
+  /** Closes the guide: back to the game, and the page it was opened from, as left. */
+  readonly onBack: () => void;
+  /** Saves the opportunity, or forgets it once saved; none for a lesson's own the learner hasn't saved. */
+  readonly bookmark?: IconAction;
+  /** Its measure on this device, while it runs or once it stopped short; none once its lines are whole. */
+  readonly measure?: Pick<SetupMeasureRun, 'running' | 'retry'>;
+  readonly density: Density;
+}
+
+/**
+ * An opened opportunity, in the list's place (docs/plans/opportunity-guide.md):
+ * a back button, its name (the entering move, until set-ups have names) and
+ * meters, then its tree: "Get there", the route to the set-up, then each of
+ * the opponent's replies walked to its end, every opponent move with its
+ * share in the band and none of the learner's. A mistake is red with a "?",
+ * its cost beside it (or # where it is mated), the learner's answer green; a
+ * shield marks the best defence. Each branch folds (›), and opens as the
+ * board plays through it, as the book's lines do, so playing move by move
+ * reveals it a step at a time. Pressing a row takes the game to it, as the
+ * scoresheet does; the row being played keeps in view. Hovering, holding or
+ * focusing one previews its last three moves on the board (`guideRowPreview`).
+ * A set-up measured on the device fills in as Stockfish searches, a spinner
+ * beside its meters meanwhile, or a retry where an answer failed.
+ */
+export function OpportunityGuide({
+  guide,
+  opponent,
+  meters,
+  place,
+  marks,
+  practice,
+  onJump,
+  previewed,
+  onPreview,
+  onPreviewEnd,
+  onBack,
+  bookmark,
+  measure,
+  density,
+}: Props) {
+  const previewing: Previewing = {
+    onPreview: (reply) => onPreview(guideRowPreview(guide, reply)),
+    onPreviewEnd,
+    previews: (reply) =>
+      previewed !== undefined && sameOpportunity(previewed, guideRowPreview(guide, reply)),
+  };
+  const folding = guideFolding(place, marks, onJump, previewing, density);
+  // Escape, and Android's Back, close it as they would a dialog.
+  useCloseKeys(onBack);
+  // Its preview goes with it. Each row ends its own; a measure filling in can change a pointed
+  // row's preview, which no row then claims, or Back would leave the board showing it.
+  const endUnclaimedPreview = useEffectEvent(() => {
+    if (previewed?.kind === 'guideRow' && !guideRows(guide).some(previewing.previews))
+      onPreviewEnd();
+  });
+  useEffect(() => () => endUnclaimedPreview(), []);
+  const rows = practice ? (
+    <>
+      <Section label={`${colorName(opponent)}'s replies`} />
+      {practice.map((reply) => (
+        <BranchRow
+          key={reply.id}
+          reply={reply}
+          progress={marks.get(reply.id)}
+          markSlot={marks.size > 0}
+        />
+      ))}
+    </>
+  ) : (
+    <>
+      <Section label="Get there" />
+      <RouteRow guide={guide} here={place.route} onJump={onJump} previewing={previewing} />
+      <Section label={`${colorName(opponent)}'s replies`} />
+      {/* Under the section's heading, as the opening list's variations are under its
+      opening: depth 1, so the lines under each reply hang from its chevron. */}
+      {guide.replies.map((reply) => (
+        <FoldBranch key={reply.id} node={reply} depth={1} gutter folding={folding} />
+      ))}
+    </>
+  );
+  return (
+    <View style={styles.guide}>
+      <View style={styles.head}>
+        <IconActions actions={[{ icon: 'arrow-back', tip: 'Close the guide', onPress: onBack }]} />
+        <GuideTitle guide={guide} spoken={spokenMeters(meters)} />
+        <Meters {...meters} meter={styles.meter} />
+        {measure?.running ? (
+          <Tip tip={MEASURING_TIP}>
+            <Spinner size="sm" tone="accent" label="Searching its lines" />
+          </Tip>
+        ) : null}
+        <IconActions
+          actions={[
+            ...(measure?.retry && !measure.running
+              ? [{ icon: 'refresh', tip: RETRY_TIP, onPress: measure.retry } as const]
+              : []),
+            ...(bookmark ? [bookmark] : []),
+          ]}
+        />
+      </View>
+      <PointingArea onLeave={onPreviewEnd}>
+        <Surface elevation="sunken" border="subtle" radius="md" style={styles.card}>
+          {/* Capped in a wide panel, as the list is, leaving the scoresheet in view; a phone's page scrolls it. */}
+          {density === 'comfortable' ? (
+            <FadingScroll style={styles.capped}>{rows}</FadingScroll>
+          ) : (
+            rows
+          )}
+        </Surface>
+      </PointingArea>
+    </View>
+  );
+}
+
+const MEASURING_TIP =
+  'Searching on this device: the first replies show within seconds, and deeper lines fill in as Stockfish looks at them.';
+
+/** A walk that stopped short: some answer failed, which a retry asks again. */
+export const STOPPED_SHORT = 'The search stopped short: an engine or lichess failed.';
+
+const RETRY_TIP = `${STOPPED_SHORT} Try again`;
+
+/** What previewing a row does: the board shows `reply`'s row, or "Get there"'s without one. */
+interface Previewing {
+  readonly onPreview: (reply?: GuideReply) => void;
+  readonly onPreviewEnd: () => void;
+  /** Whether the board previews `reply`'s row already, or "Get there"'s without one. */
+  readonly previews: (reply?: GuideReply) => boolean;
+}
+
+/**
+ * An opportunity's title, as one header: "Opportunity" over its name. It
+ * takes the room its row leaves; `spoken` follows the name for a screen reader.
+ */
+export function GuideTitle({
+  guide,
+  spoken = [],
+}: {
+  readonly guide: Guide;
+  readonly spoken?: readonly string[];
+}) {
+  const name = guideName(guide);
+  return (
+    <View
+      style={styles.title}
+      accessible
+      accessibilityRole="header"
+      accessibilityLabel={['Opportunity', name, ...spoken].join(', ')}
+    >
+      <Eyebrow numberOfLines={1}>Opportunity</Eyebrow>
+      <Text role="headingSm" numberOfLines={1}>
+        <Notation>{name}</Notation>
+      </Text>
+    </View>
+  );
+}
+
+/** How the guide's tree folds (`FoldBranch`): each branch the board has played through open. */
+function guideFolding(
+  place: GuidePlace,
+  marks: ReadonlyMap<string, Mark>,
+  onJump: (path: readonly Uci[]) => void,
+  previewing: Previewing,
+  density: Density,
+): Folding<GuideReply> {
+  return {
+    children: (reply) => reply.replies,
+    key: (reply) => reply.id,
+    startsOpen: (reply) => place.reached.has(reply.id),
+    toggleLabel: (reply) => `Lines after ${reply.move.san}`,
+    lineHeight: () => 2 * ROW_PAD + lineHeightOf('bodySm'),
+    row: (reply) => (
+      <ReplyRow
+        reply={reply}
+        progress={marks.get(reply.id)}
+        markSlot={marks.size > 0}
+        here={place.playing.has(reply.id)}
+        onJump={onJump}
+        previewing={previewing}
+        compact={density === 'compact'}
+      />
+    ),
+  };
+}
+
+/** A small heading inside the tree's card. */
+function Section({ label }: { readonly label: string }) {
+  return (
+    <View style={styles.section}>
+      <Eyebrow>{label}</Eyebrow>
+    </View>
+  );
+}
+
+/** "Get there": the opponent's move before the entering move, with its share, then the entering move. */
+function RouteRow({
+  guide: { before, entering },
+  here,
+  onJump,
+  previewing,
+}: {
+  readonly guide: Guide;
+  readonly here: boolean;
+  readonly onJump: (path: readonly Uci[]) => void;
+  readonly previewing: Previewing;
+}) {
+  return (
+    <View style={styles.routeRow}>
+      <View style={styles.gutter} />
+      <GuideRow
+        mark={{ icon: 'return-down-forward', tip: 'Get there', tone: 'secondary' }}
+        theirs={before}
+        ours={entering}
+        share={before?.share}
+        here={here}
+        label={['Get there', before && movePhrase(before), movePhrase(entering)]}
+        onPress={() => onJump([])}
+        previewing={previewing}
+      />
+    </View>
+  );
+}
+
+/**
+ * In Practice, one of the replies a run passes: its move and share, and its
+ * progress mark. Nothing it reveals tells the learner's answer, so a mistake
+ * reads as any other move.
+ */
+function BranchRow({
+  reply: { move, share },
+  progress,
+  markSlot,
+}: {
+  readonly reply: GuideReply;
+  readonly progress?: Mark;
+  readonly markSlot: boolean;
+}) {
+  return (
+    <View
+      style={styles.routeRow}
+      accessible
+      accessibilityLabel={rowLabel([movePhrase(move)], { share, progress })}
+    >
+      <View style={styles.gutter} />
+      <View style={styles.row}>
+        <View style={styles.mark} />
+        <Text role="bodySm" numberOfLines={1} style={styles.moves} aria-hidden>
+          <Notation>{movePhrase(move)}</Notation>
+        </Text>
+        <RowEnd share={share} progress={progress} markSlot={markSlot} />
+      </View>
+    </View>
+  );
+}
+
+/** One of the opponent's replies as a row of the tree. */
+function ReplyRow({
+  reply,
+  progress,
+  markSlot,
+  here,
+  onJump,
+  previewing,
+  compact,
+}: {
+  readonly reply: GuideReply;
+  readonly progress?: Mark;
+  readonly markSlot: boolean;
+  readonly here: boolean;
+  readonly onJump: (path: readonly Uci[]) => void;
+  readonly previewing: Previewing;
+  readonly compact: boolean;
+}) {
+  const { move, answer, share, cost, best, end } = reply;
+  const mistake = cost !== undefined;
+  return (
+    <GuideRow
+      mark={
+        best
+          ? { ...BEST_DEFENCE, tone: 'accent' }
+          : mistake
+            ? { icon: 'close', tip: 'A mistake', tone: 'danger' }
+            : undefined
+      }
+      theirs={move}
+      mistake={mistake}
+      ours={answer}
+      share={share}
+      best={best}
+      cost={end === 'mate' ? undefined : cost}
+      mates={end === 'mate'}
+      progress={progress}
+      markSlot={markSlot}
+      here={here}
+      compact={compact}
+      label={[
+        movePhrase(move),
+        mistake && 'a mistake',
+        best && 'the best defence',
+        answer && `answered ${movePhrase(answer)}`,
+        end === 'mate' && 'mate',
+      ]}
+      onPress={() => onJump(reply.path)}
+      previewing={previewing}
+      reply={reply}
+    />
+  );
+}
+
+type MarginMark = {
+  readonly icon: ComponentProps<typeof Ionicons>['name'];
+  readonly tip: string;
+  readonly tone: 'secondary' | 'accent' | 'danger';
+};
+
+/**
+ * A row of the guide: its margin mark, the opponent's move (red with "?"
+ * where a mistake) and the learner's answer (green, "!" after a mistake),
+ * then on the right the opponent move's share and any chips: "best", the
+ * mistake's cost, # for mate. A mouse moving on it, a finger holding it or
+ * keyboard focus previews it (`usePreviewPress`), until the mouse or focus
+ * leaves the tree or the finger lifts.
+ */
+function GuideRow({
+  mark,
+  theirs,
+  mistake,
+  ours,
+  share,
+  best,
+  cost,
+  mates,
+  progress,
+  markSlot = false,
+  here,
+  compact,
+  label,
+  onPress,
+  previewing,
+  reply,
+}: {
+  readonly mark?: MarginMark;
+  readonly theirs?: GuideMove;
+  readonly mistake?: boolean;
+  readonly ours?: GuideMove;
+  readonly share?: number;
+  readonly best?: boolean;
+  readonly cost?: number;
+  readonly mates?: boolean;
+  /** The row's progress mark, in a slot at its end while any row has one (`markSlot`). */
+  readonly progress?: Mark;
+  readonly markSlot?: boolean;
+  readonly here: boolean;
+  readonly compact?: boolean;
+  readonly label: readonly (string | false | undefined)[];
+  readonly onPress: () => void;
+  readonly previewing: Previewing;
+  /** The reply the row is, which it previews; none for "Get there". */
+  readonly reply?: GuideReply;
+}) {
+  const { color } = useTheme().theme.semantic;
+  const { accent, danger, neutral } = color.tones;
+  // A pressed row stays in view as the page shrinks around it, when the board's jump brings a card;
+  // the row being played, as the board moves on into it.
+  const [row, keepInView] = useKeepInView();
+  const keepHere = useEffectEvent(keepInView);
+  useEffect(() => {
+    if (here) keepHere();
+  }, [here]);
+  const markColor = {
+    secondary: color.textSecondary,
+    accent: accent.text,
+    danger: danger.text,
+  };
+  const previewPress = usePreviewPress(
+    () => previewing.onPreview(reply),
+    previewing.onPreviewEnd,
+    previewing.previews(reply),
+  );
+  return (
+    <Pressable
+      ref={row}
+      accessibilityRole="button"
+      accessibilityLabel={rowLabel(label, { share, cost, progress, here })}
+      accessibilityHint="Takes the board to this line"
+      onPress={() => {
+        keepInView();
+        onPress();
+      }}
+      {...previewPress}
+      style={({ hovered, pressed }) => [
+        styles.row,
+        compact && styles.compactRow,
+        here && { boxShadow: `inset 3px 0 0 ${accent.solid}` },
+        (hovered || pressed) && { backgroundColor: neutral.subtle },
+      ]}
+    >
+      <View style={styles.mark} aria-hidden>
+        {mark ? (
+          <Tip tip={mark.tip}>
+            <Ionicons name={mark.icon} size={14} color={markColor[mark.tone]} />
+          </Tip>
+        ) : null}
+      </View>
+      <Text role="bodySm" numberOfLines={1} style={styles.moves} aria-hidden>
+        <MovePair theirs={theirs} mistake={mistake} ours={ours} />
+      </Text>
+      <RowEnd share={share} progress={progress} markSlot={markSlot}>
+        {best ? <Chip tone="accent">best</Chip> : null}
+        {cost === undefined ? null : <Chip tone="danger">{`−${Math.round(cost * 100)}`}</Chip>}
+        {mates ? (
+          <Text role="caption" style={[styles.mate, { color: danger.text }]}>
+            {MATE_MARK}
+          </Text>
+        ) : null}
+      </RowEnd>
+    </Pressable>
+  );
+}
+
+/** A row's label: `parts`, then its share of games, the mistake's cost, its progress mark and whether the board is there. */
+function rowLabel(
+  parts: readonly (string | false | undefined)[],
+  {
+    share,
+    cost,
+    progress,
+    here,
+  }: { share?: number; cost?: number; progress?: Mark; here?: boolean },
+) {
+  return [
+    ...parts,
+    share !== undefined && `${shareText(share)} of games`,
+    cost !== undefined && `gives away ${percent(cost)}`,
+    progress && SPOKEN_MARKS[progress],
+    here && 'where the board is',
+  ]
+    .filter(Boolean)
+    .join(', ');
+}
+
+/** A row's right end: the opponent move's share, any chips, then its progress mark's slot. */
+function RowEnd({
+  share,
+  progress,
+  markSlot,
+  children,
+}: {
+  readonly share?: number;
+  readonly progress?: Mark;
+  readonly markSlot: boolean;
+  readonly children?: ReactNode;
+}) {
+  return (
+    <View style={styles.end} aria-hidden>
+      {share === undefined ? null : (
+        <Text role="caption" tone="secondary" style={styles.share}>
+          {shareText(share)}
+        </Text>
+      )}
+      {children}
+      {markSlot ? <MarkSlot mark={progress} /> : null}
+    </View>
+  );
+}
+
+/**
+ * The opponent's move (red with "?" where a mistake) and the learner's
+ * answer (green, "!" after a mistake), inside a line of text, `between` them.
+ */
+function MovePair({
+  theirs,
+  mistake = false,
+  between = ' ',
+  ours,
+}: {
+  readonly theirs?: GuideMove;
+  readonly mistake?: boolean;
+  readonly between?: string;
+  readonly ours?: GuideMove;
+}) {
+  const { danger, success } = useTheme().theme.semantic.color.tones;
+  // Spans in the text around them, whose role they keep: a row's, or a list caption's.
+  return (
+    <>
+      {theirs ? (
+        <RNText style={mistake && { color: danger.text }}>
+          <Notation>{`${movePhrase(theirs)}${mistake ? '?' : ''}`}</Notation>
+        </RNText>
+      ) : null}
+      {theirs && ours ? between : null}
+      {ours ? (
+        <RNText style={{ color: success.text }}>
+          <Notation>{`${answerName(ours, !theirs)}${mistake ? '!' : ''}`}</Notation>
+        </RNText>
+      ) : null}
+    </>
+  );
+}
+
+/** A small chip on a row's right. */
+function Chip({
+  tone,
+  children,
+}: {
+  readonly tone: 'accent' | 'danger';
+  readonly children: string;
+}) {
+  return (
+    <Badge variant="soft" tone={tone} size="sm">
+      {children}
+    </Badge>
+  );
+}
+
+/** A share as a whole percent, and under 1% as "<1%", so a counted move never reads 0%. */
+const shareText = (share: number) => (share > 0 && share < 0.005 ? '<1%' : percent(share));
+
+/**
+ * The learner's move after the opponent's: White's numbered, Black's bare
+ * after White's ("6.Bg5 Nxe4"), and numbered where it starts the row.
+ */
+const answerName = (move: GuideMove, starts: boolean) =>
+  starts || move.ply % 2 === 1 ? movePhrase(move) : move.san;
+
+/** A move as the scoresheet names it: "6.Bg5", "5…Bc5". */
+const movePhrase = ({ san, ply }: GuideMove) => shownMove(san, ply);
+
+/**
+ * A set-up's line as cause and effect, for its row in the list: the
+ * opponent's move before it with its share, the entering move, then its
+ * likeliest mistake with its share and the learner's answer, # where that
+ * line mates, and "+n" for its other mistakes there. It wraps, so the
+ * mistake always shows. Example: "after 5.d3 36%: 5…Bc5 · 6.Bg5? 15% Nxe4! #",
+ * on a phone's narrow row "5.d3 36% 5…Bc5 · …".
+ */
+export function GuideCaption({
+  guide: { before, entering, cause },
+  compact,
+}: {
+  readonly guide: Guide;
+  readonly compact: boolean;
+}) {
+  const { danger } = useTheme().theme.semantic.color.tones;
+  return (
+    <Text role="caption" tone="secondary" style={styles.cause}>
+      {before ? (
+        <>
+          {compact ? null : 'after '}
+          <Notation>{movePhrase(before)}</Notation>
+          {before.share === undefined ? null : ` ${shareText(before.share)}`}
+          {compact ? ' ' : ': '}
+        </>
+      ) : null}
+      <Notation>{movePhrase(entering)}</Notation>
+      {cause ? (
+        <>
+          {' · '}
+          <MovePair
+            theirs={cause.reply.move}
+            mistake
+            between={cause.reply.share === undefined ? ' ' : ` ${shareText(cause.reply.share)} `}
+            ours={cause.reply.answer}
+          />
+          {cause.mates ? (
+            <RNText style={[styles.mate, { color: danger.text }]}>{` ${MATE_MARK}`}</RNText>
+          ) : null}
+          {cause.more ? ` +${cause.more}` : null}
+        </>
+      ) : null}
+    </Text>
+  );
+}
+
+/** The likeliest mistake of `guide`'s set-up, said aloud. */
+export const spokenCause = ({ cause }: Guide) =>
+  cause && `likeliest mistake ${movePhrase(cause.reply.move)}`;
+
+const ROW_PAD = 7;
+
+const styles = StyleSheet.create({
+  guide: { gap: 12 },
+  head: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 38 },
+  title: { flex: 1, minWidth: 0 },
+  meter: { width: 44, gap: 3 },
+  card: { overflow: 'hidden', paddingVertical: 6, paddingRight: 6 },
+  capped: { maxHeight: CARD_ROWS_HEIGHT },
+  section: { paddingHorizontal: 14, paddingTop: 12, paddingBottom: 4 },
+  routeRow: { flexDirection: 'row' },
+  gutter: { width: FOLD_TOGGLE },
+  row: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingVertical: ROW_PAD,
+    paddingRight: 8,
+    borderRadius: 6,
+    outlineOffset: -2,
+  },
+  compactRow: { minHeight: 36 },
+  mark: { width: 18, alignItems: 'center' },
+  moves: { flex: 1, minWidth: 0, fontFamily: fonts.mono },
+  end: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 0 },
+  share: { fontFamily: fonts.mono },
+  mate: { fontWeight: '600' },
+  cause: { fontFamily: fonts.mono },
+});

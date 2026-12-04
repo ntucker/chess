@@ -1,3 +1,4 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import {
   a11yState,
   MotionList,
@@ -15,6 +16,7 @@ import { StyleSheet, View, type ViewStyle } from 'react-native';
 import { candidateTone } from '@/lesson/drawings';
 import { shownRows } from '@/lesson/guidance';
 import type { PositionKey, Uci } from '@/lesson/lesson';
+import type { TrapStep } from '@/lesson/opportunityGuide';
 import { bookLabel, type Candidate } from '@/lesson/select';
 import { hovers } from '@/board/pointer';
 import { Eyebrow, useLabelled } from '@/components/Eyebrow';
@@ -29,7 +31,8 @@ import { fonts } from '@/theme/theme';
 import { toneColors } from '@/theme/drawingTones';
 import { qualityLooks } from '@/theme/moveQuality';
 
-import { MARK_SIZE, MarkLegend, ProgressMark, SPOKEN_MARKS } from './ProgressMark';
+import { BEST_DEFENCE, MATE_MARK } from './OpportunityMeters';
+import { MarkLegend, MarkSlot, SPOKEN_MARKS } from './ProgressMark';
 import { LOADING } from './status';
 
 interface Props {
@@ -57,6 +60,12 @@ interface Props {
    * in the danger tone, and the cost once Stockfish has judged the move.
    */
   readonly opportunities?: ReadonlySet<Uci>;
+  /**
+   * Inside an opened opportunity's guide, what each row's move does in its
+   * trap (`guidePlace`): its cost and the answer after it, the best defence,
+   * the move that sets it up or punishes the mistake.
+   */
+  readonly steps?: ReadonlyMap<Uci, TrapStep>;
   /** Rare candidates, listed after the others while `rareShown`. */
   readonly rare: readonly Candidate[];
   readonly rareShown: boolean;
@@ -128,6 +137,7 @@ export function CandidateList({
   engineBest,
   verdicts,
   opportunities,
+  steps,
   rare,
   rareShown,
   onShowRare,
@@ -169,6 +179,7 @@ export function CandidateList({
             topEngine={candidate === engineBest}
             verdict={verdicts?.get(candidate.move.uci)}
             opportunity={opportunities?.has(candidate.move.uci) ?? false}
+            step={steps?.get(candidate.move.uci)}
             pointed={candidate.move.uci === pointed}
             loading={candidate.move.uci === loadingMove}
             mark={marks.get(candidate.move.uci)}
@@ -286,6 +297,8 @@ interface RowProps {
   readonly verdict?: EngineVerdict;
   /** The row is an opportunity (the list's `opportunities`). */
   readonly opportunity: boolean;
+  /** What its move does in an opened guide's trap. */
+  readonly step?: TrapStep;
   readonly pointed: boolean;
   /** Its move picked the lesson loading: a sweep along its foot shows the wait. */
   readonly loading: boolean;
@@ -312,7 +325,8 @@ function Row({
   main,
   topEngine,
   verdict,
-  opportunity,
+  opportunity: listed,
+  step,
   pointed,
   loading,
   mark,
@@ -329,10 +343,14 @@ function Row({
   const { theme } = useTheme();
   const { color } = theme.semantic;
   const { move, san, engine } = candidate;
+  const reply = step?.kind === 'reply' ? step : undefined;
+  // A mistake the opened guide's trap counts is one too.
+  const opportunity = listed || reply?.cost !== undefined;
   const tone = toneColors[candidateTone(candidate, main, opportunity)];
-  // What the other side's mistake gives away, once Stockfish has judged it
-  // to give away anything: a move it rates best costs nothing to show.
-  const cost = opportunity && verdict ? lostPercent(verdict.loss) : undefined;
+  const mates = step !== undefined && step.kind !== 'enters' && step.mates;
+  // The row's # says more than any cost.
+  const cost = opportunity && !mates ? mistakeCost(reply, verdict) : undefined;
+  const stepped = step && stepCaption(step);
   // The board marks Stockfish's best, the top move listed beside the guide's.
   const hollow = candidate.rare || (engine && !main && !topEngine);
   const point = () => onPoint(move.uci);
@@ -349,6 +367,9 @@ function Row({
         topEngine ? TOP_ENGINE_MOVE : engine?.description,
         verdict && verdictText(verdict),
         cost !== undefined && costTip(cost),
+        reply?.best && BEST_DEFENCE.tip,
+        mates && MATES,
+        stepped,
         mark && SPOKEN_MARKS[mark],
       ]
         .filter(Boolean)
@@ -407,13 +428,30 @@ function Row({
               </Text>
             </Tip>
           )}
+          {mates ? (
+            <Tip tip={MATES}>
+              <Text role="caption" tone="danger" style={styles.mate}>
+                {MATE_MARK}
+              </Text>
+            </Tip>
+          ) : null}
+          {reply?.best ? (
+            <Tip tip={BEST_DEFENCE.tip}>
+              <Ionicons name={BEST_DEFENCE.icon} size={14} color={color.tones.accent.text} />
+            </Tip>
+          ) : null}
           {move.risk ? (
             <Text role="caption" tone="secondary" style={styles.risk}>
               {move.risk}
             </Text>
           ) : null}
         </View>
-        {leadsTo ? (
+        {stepped ? (
+          // The trap's step says more than where the move leads, at either density.
+          <Text role="caption" numberOfLines={1} style={{ color: color.tones.success.text }}>
+            <Notation>{stepped}</Notation>
+          </Text>
+        ) : leadsTo ? (
           <Text role="caption" tone="secondary" numberOfLines={1}>
             {leadsTo}
           </Text>
@@ -439,9 +477,7 @@ function Row({
           </ShareTip>
         </View>
       )}
-      {markSlot ? (
-        <View style={styles.mark}>{mark ? <ProgressMark mark={mark} /> : null}</View>
-      ) : null}
+      {markSlot ? <MarkSlot mark={mark} /> : null}
       {loading ? (
         // Silk's track is full width, so the insets go on a view around it.
         <View style={styles.sweep}>
@@ -451,6 +487,36 @@ function Row({
     </Pressable>
   );
 }
+
+/**
+ * What the other side's mistake gives away, in percent: the guide's measure,
+ * else once Stockfish has judged it to give away anything (a move it rates
+ * best costs nothing to show).
+ */
+function mistakeCost(
+  reply: Extract<TrapStep, { kind: 'reply' }> | undefined,
+  verdict: EngineVerdict | undefined,
+) {
+  return reply?.cost !== undefined ? lostPercent(reply.cost) : verdict && lostPercent(verdict.loss);
+}
+
+/**
+ * What a move does in an opened guide's trap, under its row: "sets the
+ * trap"; after a reply, the learner's answer ("Then Nxe4!" after a mistake);
+ * the answer "punishes Bg5", or "keeps the trap" after a move that wasn't one.
+ */
+function stepCaption(step: TrapStep): string | undefined {
+  switch (step.kind) {
+    case 'enters':
+      return 'Sets the trap';
+    case 'reply':
+      return step.answer && `Then ${step.answer.san}${step.cost === undefined ? '' : '!'}`;
+    case 'answer':
+      return step.punishes ? `Punishes ${step.punishes.san}` : 'Keeps the trap';
+  }
+}
+
+const MATES = 'Your answer mates';
 
 /** What an opportunity's cost means, in its tooltip and its row's label. */
 const costTip = (cost: string) =>
@@ -547,12 +613,12 @@ const SAME = StyleSheet.create({
   title: { flexDirection: 'row', alignItems: 'center', gap: TITLE_GAP },
   risk: { textTransform: 'capitalize' },
   cost: { fontFamily: fonts.mono },
+  mate: { fontFamily: fonts.mono, fontWeight: '600' },
   share: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   track: { width: 52, height: 4, borderRadius: 2, overflow: 'hidden' },
   fillBar: { height: '100%', borderRadius: 2 },
   percent: { minWidth: SHARE_WIDTH, textAlign: 'right', fontFamily: fonts.mono },
   evaluation: { minWidth: EVALUATION_WIDTH, textAlign: 'right', fontFamily: fonts.mono },
-  mark: { width: MARK_SIZE, height: MARK_SIZE },
 });
 
 type Styles = ReturnType<typeof rowStyles>;

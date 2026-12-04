@@ -2,13 +2,18 @@
  * Several engines as one (`enginePool`), for Stockfish in Node (./stockfish.ts):
  * one queue, first come first served, over every free engine.
  */
+import type { WatchOptions } from '@/engine/uciEngine';
 import { isFinal, type Watcher } from '@/evaluation/evaluation';
 
 /**
- * Watches the position after `line` as `UciEngine.watch` does, without its
- * options: which position goes first is the pool's queue, not the engine's.
+ * Watches the position after `line` as `UciEngine.watch` does, with only its
+ * `ranks` option: which position goes first is the pool's queue, not the engine's.
  */
-export type PoolWatch = (line: readonly string[], watcher: Watcher) => () => void;
+export type PoolWatch = (
+  line: readonly string[],
+  watcher: Watcher,
+  options?: Pick<WatchOptions, 'ranks'>,
+) => () => void;
 
 /** One engine: its watch (its own `UciEngine`, not the app's `liteStockfish`, so engines search side by side), and what stops it. */
 export interface PoolEngine {
@@ -29,7 +34,7 @@ export function enginePool(engines: readonly PoolEngine[]) {
     if (next) next(engine);
     else free.push(engine);
   };
-  const watch: PoolWatch = (line, watcher) => {
+  const watch: PoolWatch = (line, watcher, options) => {
     let held: PoolEngine | undefined;
     let unwatch: (() => void) | undefined;
     const done = () => {
@@ -38,16 +43,20 @@ export function enginePool(engines: readonly PoolEngine[]) {
     };
     const start = (engine: PoolEngine) => {
       held = engine;
-      unwatch = engine.watch(line, {
-        update(analysis) {
-          if (isFinal(analysis)) done();
-          watcher.update(analysis);
+      unwatch = engine.watch(
+        line,
+        {
+          update(analysis) {
+            if (isFinal(analysis)) done();
+            watcher.update(analysis);
+          },
+          fail(error) {
+            done();
+            watcher.fail(error);
+          },
         },
-        fail(error) {
-          done();
-          watcher.fail(error);
-        },
-      });
+        options,
+      );
     };
     const engine = free.shift();
     if (engine) start(engine);

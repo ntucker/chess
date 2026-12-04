@@ -10,9 +10,9 @@ import type { Lesson } from '@/lesson/lesson';
 import { FadingScroll } from '@/theme/Narrow';
 
 import { CandidateList, COMPACT_INSET } from '../CandidateList';
-import { ActsCard, OpportunityCard } from '../CueActs';
+import { CueCard, OpportunityCard } from '../CueCards';
 import { IdeaAside, IdeaCard } from '../IdeaCard';
-import { OpportunityList } from '../OpportunityList';
+import { OpportunityPanel } from '../OpportunityPanel';
 import { PointingArea } from '../PointingArea';
 import { headlineNews } from '../status';
 import { TrapCard } from '../TrapCard';
@@ -79,7 +79,7 @@ export function PhoneLesson({
            * It stays over the scoresheet too: the trap is in the position on the board.
            */}
           {model.trap ? <TrapCard {...model.trap} /> : null}
-          {model.acts ? <ActsCard acts={model.acts} /> : null}
+          {model.cue ? <CueCard {...model.cue} /> : null}
           {model.opportunity ? <OpportunityCard {...model.opportunity} /> : null}
         </>
       }
@@ -88,10 +88,11 @@ export function PhoneLesson({
           ? {
               page: 'opportunities',
               children: listed ? (
-                <FadingScroll style={styles.list}>
-                  <OpportunityList
+                // A guide opening or closing starts at its top.
+                <FadingScroll key={opportunities.opened?.guide.key} style={styles.list}>
+                  <OpportunityPanel
                     {...opportunities}
-                    // Back to the lesson's page, where the cue's moves and idea show.
+                    // A row that plays its line opens back on the lesson's page, where the cue's moves and idea show; a guide opens on this one.
                     onOpen={(line, key) => {
                       opportunities.onOpen(line, key);
                       onPage('lesson');

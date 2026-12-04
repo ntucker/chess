@@ -22,6 +22,7 @@ import type { Lesson, LessonMove, PositionKey, Uci } from './lesson';
 import { type LessonIndex, linesThrough } from './openings';
 import type { ReplyChoice } from './opponent';
 import type { LessonOpportunities } from './opportunities';
+import { guideRows, type OpportunityGuide } from './opportunityGuide';
 import type { ModeState } from './practice';
 import type { Candidate } from './select';
 import { positionGames } from './share';
@@ -65,17 +66,48 @@ export function opportunityMarks(
   };
 }
 
-/** A move's mark, to `next`: passed once clean runs pass every line end below it, else seen once shown. */
+/**
+ * A move's mark, to `next`: a clean run's move is passed once every line end
+ * below it is, any move seen once shown.
+ */
 const moveMark = (
   lesson: Lesson,
-  { seen, passed }: MarkSets,
+  sets: MarkSets,
   move: LessonMove,
   next: PositionKey,
   learner: boolean,
 ): Mark | undefined =>
-  inCleanRun(move, learner) && cleanEnds(lesson, passed, next) === 'passed'
-    ? 'passed'
-    : seenMark(seen, next);
+  inCleanRun(move, learner) ? reachedMark(lesson, sets, next) : seenMark(sets.seen, next);
+
+/**
+ * The mark of a clean run's move to `next`: passed once clean runs pass every
+ * line end below it, else seen once shown.
+ */
+const reachedMark = (lesson: Lesson, { seen, passed }: MarkSets, next: PositionKey) =>
+  cleanEnds(lesson, passed, next) === 'passed' ? 'passed' : seenMark(seen, next);
+
+/**
+ * Each row's mark in an opened opportunity's guide, by its id, as the
+ * candidate rows': an opponent's reply is passed once clean runs in the
+ * guide's `walk` (`guideWalk`) pass every line end below it, else seen once
+ * shown. Example: 6.h3 is passed once Practice has played 6…Bxf2+ through
+ * to the end of each line after it that counts.
+ */
+export function guideMarks(
+  walk: Lesson,
+  progress: MarkedPositions,
+  guide: OpportunityGuide,
+): ReadonlyMap<string, Mark> {
+  const sets = markSets(progress, walk);
+  const marks = new Map<string, Mark>();
+  for (const row of guideRows(guide)) {
+    // "Get there" (none) carries no mark.
+    if (!row) continue;
+    const mark = reachedMark(walk, sets, row.after);
+    if (mark) marks.set(row.id, mark);
+  }
+  return marks;
+}
 
 /**
  * The marks of the rows listed before a lesson is picked (src/lesson/openings.ts),

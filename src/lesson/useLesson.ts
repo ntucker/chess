@@ -17,6 +17,7 @@ import type { Square } from '@/board/drawing';
 import type { Drag } from '@/board/pointer';
 import type { BoardProps } from '@/components/Board';
 import { haptic } from '@/components/haptics';
+import { useNeedsStockfish } from '@/engine/demand';
 import { dropMove, parsePositionKey } from '@/game/replay';
 import { type GameStore, useGame } from '@/game/useGame';
 import { finalOnly, isFinal } from '@/evaluation/evaluation';
@@ -27,9 +28,9 @@ import { hasMark, UNTOUCHED } from '@/progress/progress';
 import { LessonIndexContext } from '@/resources/lesson';
 import { addMark, getProgress } from '@/resources/progress';
 import { useSettings } from '@/settings/SettingsProvider';
-import { useNeedsStockfish } from '@/stockfish/demand';
 
 import { boardPress, boardSelect, lessonBoard } from './board';
+import { linePlace } from './cleanRun';
 import { ideaPlayback } from './drawings';
 import {
   cueActs,
@@ -42,6 +43,7 @@ import {
 } from './guidance';
 import type { Lesson, PositionKey, Uci } from './lesson';
 import type { BoardNote } from './mistakes';
+import { walkImpliedEnds } from './impliedEnds';
 import { earnedMark, openingMarks, rowMarks, steering } from './marks';
 import { isPicking, pickingMoves } from './openings';
 import { lessonOpponent } from './opponent';
@@ -49,10 +51,13 @@ import { samePointer } from './peek';
 import { beforeSideMoves, moveKinds, opponentPlays } from './practice';
 import { initialScreen, screenReducer } from './screen';
 import { bookMoves, type Candidate, engineCandidates } from './select';
-import { lessonView, type Pointer, preview, type SetupPreview, type ShownNote } from './view';
+import { lessonView, type OpportunityPreview, type Pointer, preview, type ShownNote } from './view';
 
 /** How long each board of a playback shows before the next. */
 const PLAYBACK_STEP_MS = 1100;
+
+/** How long one slice of working out where the lesson's lines end runs before a frame can draw. */
+const LINE_END_SLICE_MS = 8;
 
 /** An idea playing back on the board: its note on the idea card, and the board it is on. */
 export interface Playing {
@@ -78,7 +83,7 @@ export interface Playback {
 }
 
 /**
- * `lesson` played on the board, the game held in `store`. The start position,
+ * The lesson `explored` played on the board, the game held in `store`. The start position,
  * and the moves the openings share after it, are where the learner picks the
  * opening (src/lesson/openings.ts): nobody replies there, so the learner
  * plays each move whoever's turn it is.
@@ -86,15 +91,22 @@ export interface Playback {
  * store holds the one shown, so the learner can't move or preview a move.
  * While `playedThrough`, the board holds all of an imported game: nobody
  * replies, so it stays that game, though the learner may play on.
+ * With an opportunity's guide open, `walk` is its walk (`guideWalk`): a
+ * Practice run plays it in the lesson's place, and Explore marks its
+ * positions seen.
  */
 export function useLesson(
-  lesson: Lesson,
+  explored: Lesson,
   store: GameStore,
   {
     pending,
     playedThrough = false,
-  }: { readonly pending: boolean; readonly playedThrough?: boolean },
+    walk,
+  }: { readonly pending: boolean; readonly playedThrough?: boolean; readonly walk?: Lesson },
 ) {
+  const [{ mode: modeState, peek, rareKey }, dispatch] = useReducer(screenReducer, initialScreen);
+  const { mode } = modeState;
+  const lesson = mode === 'practice' && walk ? walk : explored;
   const ctrl = useController();
   const settings = useSettings();
   const { opponent } = settings;
@@ -104,8 +116,17 @@ export function useLesson(
   useNeedsStockfish(focused);
   // Ready before the guide runs out, even with auto play off for now.
   useWarmOpponent(opponent, focused);
-  const [{ mode: modeState, peek, rareKey }, dispatch] = useReducer(screenReducer, initialScreen);
-  const { mode } = modeState;
+  // Where the lesson's lines end (`impliedEnds`), worked out a slice at a
+  // time between frames, so the board finds it done when it gets there.
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const slice = () => {
+      const until = performance.now() + LINE_END_SLICE_MS;
+      if (walkImpliedEnds(lesson, () => performance.now() < until)) timer = setTimeout(slice);
+    };
+    timer = setTimeout(slice);
+    return () => clearTimeout(timer);
+  }, [lesson]);
   const everyProgress = useSuspense(getProgress);
   const progress = everyProgress[lesson.id] ?? UNTOUCHED;
   // The opponent replies only where `opponentPlays` says; elsewhere the learner picks its move.
@@ -151,8 +172,12 @@ export function useLesson(
   const kinds = moveKinds(plies, lesson.side, book, picks);
   // A Practice run counts the game's moves as the screen gets them, whoever
   // played them and however many landed at once.
-  if (modeState.mode === 'practice' && modeState.line !== moves) {
-    dispatch({ type: 'moved', from: modeState.line, line: moves, kinds });
+  if (modeState.mode === 'practice') {
+    // A guide opened or closed: the run follows another walk, which judges moves its own way.
+    if (modeState.walk !== walk) dispatch({ type: 'walkChanged', walk, line: moves, kinds });
+    else if (modeState.line !== moves) {
+      dispatch({ type: 'moved', from: modeState.line, line: moves, kinds });
+    }
   }
   // A row that leaves the list (played, or stepped away from) never reports
   // a hover-out or blur, so a peek ends when the board moves on; otherwise
@@ -168,7 +193,9 @@ export function useLesson(
   // position shows by many events (a move, a step, the opponent's reply, a
   // mode change), and showing it is what earns the mark. Where the openings
   // are picked earns none: its rows are other lessons' (below).
-  const earned = picking ? undefined : earnedMark(view.place, modeState);
+  // In Explore, a guide's position past the lesson's lines is the walk's.
+  const place = view.place === 'beyond' && walk ? linePlace(walk, key) : view.place;
+  const earned = picking ? undefined : earnedMark(place, modeState);
   useEffect(() => {
     // addMark keeps a mark already there; checking first skips the request.
     if (earned && !hasMark(progress, earned, key)) {
@@ -369,7 +396,8 @@ export function useLesson(
     /** A move played on the board now starts a Practice run: no move of the learner's comes before. */
     startsRun,
     /** The learner chooses Explore or Practice. */
-    chooseMode: (mode: LessonMode) => dispatch({ type: 'modeChosen', mode, line: moves, kinds }),
+    chooseMode: (mode: LessonMode) =>
+      dispatch({ type: 'modeChosen', mode, line: moves, kinds, walk }),
     /** Each candidate row's progress mark, by its move (`rowMarks`). */
     marks,
     /** The lesson's saved progress marks. */
@@ -395,12 +423,12 @@ export function useLesson(
       dispatch({ type: 'candidate', key, candidate, time });
     },
     /**
-     * The learner points at an opportunity row: the board previews its
-     * set-up, and `leave` ends it. Like `pointRow`, the mouse moving on the
-     * row already pointed at sends nothing.
+     * The learner points at an opportunity row, of the list or of an opened
+     * guide: the board previews it, and `leave` ends it. Like `pointRow`, the
+     * mouse moving on the row already pointed at sends nothing.
      */
-    pointSetup: (setup: SetupPreview) => {
-      const candidate: Pointer = { at: 'setup', setup };
+    pointOpportunity: (preview: OpportunityPreview) => {
+      const candidate: Pointer = { at: 'opportunity', preview };
       if (peek?.key === key && samePointer(peek.candidate, candidate)) return;
       dispatch({ type: 'candidate', key, candidate });
     },

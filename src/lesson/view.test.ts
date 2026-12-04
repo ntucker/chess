@@ -11,6 +11,7 @@ import {
   TRAP_PUNISHED,
   uci,
   uciLine,
+  viewAfter,
   WITH_RARE,
   withMoves,
   withMistakeLine,
@@ -28,6 +29,17 @@ describe('lessonView', () => {
     expect(view(ADVANCE)).toMatchObject({ learnerToMove: true, place: 'inside' });
     expect(view([...ADVANCE, 'Bf5', 'Nf3', 'e6', 'Be2', 'c5', 'O-O', 'Nc6']).place).toBe('end');
     expect(view([...ADVANCE, 'a6']).place).toBe('beyond');
+  });
+
+  it('ends a guide line where the file keeps an entry without moves, however it was reached', () => {
+    const lesson = {
+      ...SAMPLE,
+      positions: {
+        ...SAMPLE.positions,
+        [keyAfter(...ADVANCE, 'a6')]: { variation: 'advance', moves: [] },
+      },
+    };
+    expect(viewAfter(lesson, [...ADVANCE, 'a6'])).toMatchObject({ place: 'end', candidates: [] });
   });
 
   it("ends a guide line where the guide's move leads off the file, as the shipped lessons do", () => {
@@ -168,7 +180,7 @@ describe('preview', () => {
       mistake: 'f1d3',
       mates: false,
     } as const;
-    expect(previewing(MAIN, { at: 'setup', setup })).toBe(setup);
+    expect(previewing(MAIN, { at: 'opportunity', preview: setup })).toBe(setup);
   });
 
   it("previews a dragged piece's move onto the square without sliding it, with its notes", () => {

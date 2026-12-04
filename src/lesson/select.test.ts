@@ -5,8 +5,20 @@ import { makeUci } from 'chessops/util';
 import { parsePositionKey } from '@/game/replay';
 
 import type { Lesson, PositionKey } from './lesson';
-import { ADVANCE, keyAfter, MAIN, SAMPLE, uciLine, WITH_RARE, withMoves } from './lesson.fixture';
+import { impliedEnds } from './impliedEnds';
 import {
+  ADVANCE,
+  guideMoves,
+  keyAfter,
+  MAIN,
+  readShippedLesson,
+  SAMPLE,
+  uciLine,
+  WITH_RARE,
+  withMoves,
+} from './lesson.fixture';
+import {
+  bookLabel,
   bookMoves,
   candidates,
   captionName,
@@ -15,35 +27,39 @@ import {
   RARE_SHARE,
   ALWAYS_LISTED,
   guideMove,
-  guidePosition,
+  entryWithMoves,
   lineKeys,
   lineVariation,
+  lineVariationId,
   nameWithin,
   opponentBand,
   shareSource,
   pathNames,
+  rowVariation,
   variationPath,
 } from './select';
 
 const ucis = (lesson: Lesson, key: string, band: number | undefined) =>
   candidates(lesson, key, band).map(({ move }) => move.uci);
 
-describe('guidePosition', () => {
-  it('is inside the guide where the guide has moves', () => {
-    expect(guidePosition(SAMPLE, keyAfter(...MAIN))).toMatchObject({ place: 'inside' });
+describe('entryWithMoves', () => {
+  it("is the guide's entry where the guide has moves", () => {
+    expect(entryWithMoves(SAMPLE, keyAfter(...MAIN))).toBe(SAMPLE.positions[keyAfter(...MAIN)]);
   });
 
-  it("is a guide line's end where the guide has notes but no moves", () => {
-    const end = guidePosition(
-      SAMPLE,
-      keyAfter(...MAIN, 'e5', 'c5', 'dxc5', 'Nc6', 'Nf3', 'Bg4', 'Bb5', 'Qa5+'),
-    );
-    expect(end.place).toBe('end');
-    expect(end.place !== 'beyond' && end.entry.notes).toHaveLength(1);
+  it("is undefined at a guide line's end, which the file keeps no entry for", () => {
+    const end = keyAfter(...MAIN, 'e5', 'c5', 'dxc5', 'Nc6', 'Nf3', 'Bg4', 'Bb5', 'Qa5+');
+    expect(end in SAMPLE.positions).toBe(false);
+    expect(entryWithMoves(SAMPLE, end)).toBeUndefined();
   });
 
-  it('is beyond the guide where the lesson has no entry', () => {
-    expect(guidePosition(SAMPLE, keyAfter('e4', 'e5'))).toEqual({ place: 'beyond' });
+  it('is undefined where the entry has no moves', () => {
+    const key = keyAfter('e4', 'e5');
+    const noted: Lesson = {
+      ...SAMPLE,
+      positions: { ...SAMPLE.positions, [key]: { variation: 'caro-kann', moves: [] } },
+    };
+    expect(entryWithMoves(noted, key)).toBeUndefined();
   });
 });
 
@@ -117,9 +133,12 @@ describe('candidates', () => {
     expect(candidates(SAMPLE, keyAfter('e4', 'e5'), 2)).toEqual([]);
   });
 
-  it('leaves the variation out for a move that leads beyond the guide', () => {
-    const beyond = withMoves(SAMPLE, key, (moves) => [...moves, { uci: 'f1c4' }]);
-    expect(candidates(beyond, key, 2).at(-1)).toMatchObject({ san: 'Bc4', variation: undefined });
+  it('keeps the variation it is played in for a move that ends its line', () => {
+    const ending = withMoves(SAMPLE, key, (moves) => [...moves, { uci: 'f1c4' }]);
+    expect(candidates(ending, key, 2).at(-1)).toMatchObject({
+      san: 'Bc4',
+      variation: SAMPLE.positions[key].variation,
+    });
   });
   describe('rare moves', () => {
     const rareOnes = (lesson: Lesson, at: PositionKey, band: number | undefined) =>
@@ -219,6 +238,40 @@ describe('engineCandidates', () => {
   });
 });
 
+describe('rowVariation', () => {
+  /** The variation Stockfish's `uci` leads into after `line`, in `lesson`. */
+  const engineRow = (lesson: Lesson, line: string[], uci: string) => {
+    const keys = lineKeys(line);
+    const [row] = engineCandidates(lesson, keys.at(-1)!, [
+      { uci, evaluation: { score: 0.5, pawns: 0 } },
+    ]);
+    return rowVariation(lesson, lineVariationId(lesson, keys), row);
+  };
+
+  it("names the variation of Stockfish's move that leads back into the guide", () => {
+    expect(engineRow(SAMPLE, uciLine('e4'), 'c7c6')).toBe(
+      SAMPLE.positions[keyAfter('e4', 'c6')].variation,
+    );
+  });
+
+  it("names none for Stockfish's move that leads beyond the guide", () => {
+    expect(engineRow(SAMPLE, uciLine(...MAIN), 'f1c4')).toBeUndefined();
+  });
+
+  it("names the variation of Stockfish's move into a line's end the file keeps no entry for", () => {
+    // From the end of 1.e4 e5 2.Bc4 Nc6 3.Nf3, Stockfish's 3...Bc5 ends another line.
+    const bc4 = readShippedLesson('bc4-system');
+    const line = uciLine('e4', 'e5', 'Bc4', 'Nc6', 'Nf3');
+    expect(keyAfter('e4', 'e5', 'Bc4', 'Nc6', 'Nf3', 'Bc5') in bc4.positions).toBe(false);
+    expect(engineRow(bc4, line, 'f8c5')).toBe('bishop-s-opening-classical-defence');
+  });
+
+  it("is a guide row's own variation", () => {
+    const [row] = candidates(SAMPLE, keyAfter('e4'), undefined);
+    expect(rowVariation(SAMPLE, undefined, row)).toBe(row.variation);
+  });
+});
+
 describe('opponentBand', () => {
   it.each([
     [1100, 0],
@@ -276,6 +329,11 @@ describe('bookMoves', () => {
       undefined,
       undefined,
     ]);
+  });
+
+  it("labels an opened opportunity's move the book doesn't play as the opportunity's", () => {
+    expect(bookLabel({ uci: 'e2e4', guided: true })).toBe('opportunity');
+    expect(bookLabel({ uci: 'e2e4' })).toBeUndefined();
   });
 
   it("labels a book move an opportunity's line added as the opportunity's", () => {
@@ -364,6 +422,51 @@ describe('lineVariation', () => {
     expect(names(MAIN)).toEqual(['Caro-Kann Defence']);
     expect(names(ADVANCE)).toEqual(['Caro-Kann Defence', 'Advance Variation']);
     expect(names([...ADVANCE, 'a6', 'Nf3'])).toEqual(['Caro-Kann Defence', 'Advance Variation']);
+  });
+});
+
+/** The Slav's 1.d4 d5 2.c4 c6 3.Nc3 Nf6 4.e3 e6, which ends lines of the Slav and the Semi-Slav. */
+const SLAV_END = 'rnbqkb1r/pp3ppp/2p1pn2/3p4/2PP4/2N1P3/PP3PPP/R1BQKBNR w KQkq -';
+
+describe('lineVariationId at a line end reached from two variations', () => {
+  // Each shipped end whose guide moves are played in two variations, and the
+  // one a line in neither reads: the deeper, or of two as deep, the one listed first.
+  it.each([
+    ['slav', SLAV_END, 'semi-slav'],
+    [
+      'ruy-lopez',
+      'r1bqkbnr/ppp2ppp/2np4/1B6/3QP3/5N2/PPP2PPP/RNB1K2R b KQkq -',
+      'steinitz-defence',
+    ],
+    [
+      'open-game',
+      'r1bqk1nr/pppp1Qpp/2n5/2b1p3/2B1P3/8/PPPP1PPP/RNB1K1NR b KQkq -',
+      'bishop-s-opening',
+    ],
+    [
+      'queens-gambit',
+      'r1bqkb1r/pp3ppp/2n1pn2/8/2BP4/2N2N2/PP3PPP/R1BQ1RK1 b kq -',
+      'queen-s-gambit-accepted-rosenthal-defence',
+    ],
+    ['london', 'r1bq1rk1/pp3ppp/2n1pn2/2pp4/3P4/2PBPNP1/PP1N1PP1/R2QK2R b KQ -', 'main-line-bd6'],
+    [
+      'caro-kann',
+      'r1bqkb1r/pp1npppp/2p5/8/3PQ3/5N2/PPP2PPP/R1B1KB1R b KQkq -',
+      'classical-variation',
+    ],
+  ])('%s: a line that gets there another way reads %s', (id, end, deepest) => {
+    const lesson = readShippedLesson(id);
+    expect(impliedEnds(lesson).get(end)).toHaveLength(2);
+    expect(lineVariationId(lesson, [end])).toBe(deepest);
+  });
+
+  it("keeps a guide move's own variation, from either side", () => {
+    const slav = readShippedLesson('slav');
+    const froms = [...guideMoves(slav)].filter(({ next }) => next === SLAV_END);
+    expect(froms.map(({ entry }) => entry.variation).sort()).toEqual(['semi-slav', 'slav']);
+    for (const { key, entry } of froms) {
+      expect(lineVariationId(slav, [key, SLAV_END])).toBe(entry.variation);
+    }
   });
 });
 

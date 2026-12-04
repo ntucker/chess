@@ -3,9 +3,9 @@
  * it stands in the guide, its candidate moves, the notes for the idea card,
  * which moves were guide moves, a trap the line fell into and a cue it
  * reached (`lessonView`);
- * and what the learner's pointer previews (`preview`): a candidate, or an
- * opportunity's set-up. Facts and the preview rule only: what a mode or
- * switch hides is ./guidance.ts.
+ * and what the learner's pointer previews (`preview`): a candidate, an
+ * opportunity's set-up, or a row of an opened opportunity's guide. Facts and
+ * the preview rule only: what a mode or switch hides is ./guidance.ts.
  *
  * `lessonView` replays the line, so the screen memoizes it on its inputs;
  * `preview` is cheap enough to run as the pointer moves.
@@ -17,13 +17,12 @@ import { dropMove, parsePositionKey } from '@/game/replay';
 import { type Cue, lineCue } from '@/opportunity/cue';
 import type { Opponent } from '@/opponent/opponent';
 
-import { linePlace } from './cleanRun';
+import { type LinePlace, linePlace } from './cleanRun';
 import type { Lesson, LessonMove, PositionKey, Uci } from './lesson';
 import { type BoardNote, boardNote, followedMoves, type Trap } from './mistakes';
 import {
   type Candidate,
   candidates,
-  type GuidePosition,
   guideMove,
   lineKeys,
   lineVariation,
@@ -76,7 +75,7 @@ export interface LessonView {
   readonly ply: number;
   readonly learnerToMove: boolean;
   /** Where the board's position stands in the guide (see `linePlace`). */
-  readonly place: GuidePosition['place'];
+  readonly place: LinePlace;
   /** The latest ply, up to the board, whose position ends a guide line. */
   readonly lineEnd?: number;
   /** The variation the board is in, the opening itself first (see `lineVariation`). */
@@ -104,9 +103,7 @@ export function lessonView({ lesson, line, ply, opponent }: LessonViewInput): Le
   const keys = lineKeys(line);
   const key = keys[ply];
   const guideMoves = line.map((uci, n) => guideMove(lesson, keys[n], uci));
-  const places = keys
-    .slice(0, ply + 1)
-    .map((at, n) => linePlace(lesson, at, n ? guideMoves[n - 1] : undefined));
+  const places = keys.slice(0, ply + 1).map((at) => linePlace(lesson, at));
   const lineEnd = places.lastIndexOf('end');
   return {
     key,
@@ -127,12 +124,13 @@ export function lessonView({ lesson, line, ply, opponent }: LessonViewInput): Le
 
 /**
  * What the learner points at: a row of the candidate list, a piece dragged
- * over a square, or a row of the opportunity list, which carries its set-up.
+ * over a square, or a row of the opportunity list or of an opened
+ * opportunity's guide, which carries what it previews.
  */
 export type Pointer =
   | { readonly at: 'row'; readonly uci: Uci }
   | ({ readonly at: 'drag' } & Drag<SquareName>)
-  | { readonly at: 'setup'; readonly setup: SetupPreview };
+  | { readonly at: 'opportunity'; readonly preview: OpportunityPreview };
 
 /**
  * A candidate move shown before it is played. `slide`: the board shows the
@@ -166,14 +164,42 @@ export interface SetupPreview {
   readonly mates: boolean;
 }
 
-export type Preview = CandidatePreview | SetupPreview;
+/**
+ * A row of an opened opportunity's guide shown before the game gets there:
+ * the board shows `at`, the position before the row's last three moves,
+ * sliding there from the game's, with those moves drawn at once and
+ * numbered: the learner's move that led to the row (dashed), the opponent's
+ * reply (its square ringed where it is a mistake), and the learner's answer.
+ * Example: under the Stafford's 5.d3 Bc5, the row "6.Bg5? Nxe4!" shows the
+ * position after 5.d3, with 5...Bc5, 6.Bg5 and 6...Nxe4 drawn on it.
+ */
+export interface GuideRowPreview {
+  readonly kind: 'guideRow';
+  readonly at: PositionKey;
+  /** The learner's move before the reply, where the line has one. */
+  readonly led?: Uci;
+  /**
+   * The opponent's move: the row's reply, or for "Get there" the move before
+   * the entering move. None where the entering move is the game's first.
+   */
+  readonly reply?: Uci;
+  /** The reply is a mistake. */
+  readonly mistake: boolean;
+  /** The learner's move after the reply, where the line goes on. */
+  readonly answer?: Uci;
+}
+
+/** What an opportunity's row previews: a list row its set-up, a guide row its last moves. */
+export type OpportunityPreview = SetupPreview | GuideRowPreview;
+
+export type Preview = CandidatePreview | OpportunityPreview;
 
 /**
  * The position a preview shows on the board, if it shows one: a sliding
- * candidate's, after its move, or a set-up's.
+ * candidate's, after its move, or an opportunity row's.
  */
 export const previewedKey = (preview: Preview | undefined): PositionKey | undefined =>
-  preview?.kind === 'setup' ? preview.at : slidCandidate(preview)?.next;
+  previewedOpportunity(preview)?.at ?? slidCandidate(preview)?.next;
 
 /** The position the board shows: a preview's (`previewedKey`), or the game's `key`. */
 export const shownKey = (key: PositionKey, preview?: Preview): PositionKey =>
@@ -187,12 +213,21 @@ export const previewedCandidate = (preview: Preview | undefined): Candidate | un
 export const slidCandidate = (preview: Preview | undefined): Candidate | undefined =>
   preview?.kind === 'candidate' && preview.slide ? preview.candidate : undefined;
 
-/** The set-up a preview shows, if it shows one. */
+/** The set-up a list row's preview shows, if it shows one. */
 export const previewedSetup = (preview: Preview | undefined): SetupPreview | undefined =>
   preview?.kind === 'setup' ? preview : undefined;
 
+/** The guide row a preview shows, if it shows one. */
+export const previewedGuideRow = (preview: Preview | undefined): GuideRowPreview | undefined =>
+  preview?.kind === 'guideRow' ? preview : undefined;
+
+/** What an opportunity row's preview shows, a list row's or a guide row's, if it shows one. */
+export const previewedOpportunity = (
+  preview: Preview | undefined,
+): OpportunityPreview | undefined => (preview?.kind === 'candidate' ? undefined : preview);
+
 /**
- * What `pointer` previews in `view`: an opportunity row its set-up, or a
+ * What `pointer` previews in `view`: an opportunity row what it carries, or a
  * candidate among the guide's and the rows of Stockfish's top moves listed
  * beside them (`engine`, see `engineCandidates`). A row previews its move,
  * sliding, rare or not. A piece dragged over a square previews its candidate
@@ -206,7 +241,7 @@ export function preview(
   pointer: Pointer,
   engine: readonly Candidate[] = [],
 ): Preview | undefined {
-  if (pointer.at === 'setup') return pointer.setup;
+  if (pointer.at === 'opportunity') return pointer.preview;
   const found = pointed(view.key, [...view.candidates, ...engine], pointer);
   if (!found) return undefined;
   const { move, next } = found.candidate;
@@ -216,7 +251,7 @@ export function preview(
 function pointed(
   key: PositionKey,
   candidates: readonly Candidate[],
-  pointer: Exclude<Pointer, { at: 'setup' }>,
+  pointer: Exclude<Pointer, { at: 'opportunity' }>,
 ) {
   if (pointer.at === 'row') {
     const candidate = candidates.find(({ move }) => move.uci === pointer.uci);

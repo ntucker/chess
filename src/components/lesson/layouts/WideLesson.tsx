@@ -8,10 +8,10 @@ import { GameLink } from '@/components/GameLink';
 import { ShareLink } from '@/components/ShareLink';
 
 import { CandidateList } from '../CandidateList';
-import { ActsCard, OpportunityCard } from '../CueActs';
+import { CueCard, OpportunityCard } from '../CueCards';
 import { IdeaCard } from '../IdeaCard';
 import { LessonControls } from '../LessonControls';
-import { OpportunityList } from '../OpportunityList';
+import { OpportunityPanel } from '../OpportunityPanel';
 import { PointingArea } from '../PointingArea';
 import { TrapCard } from '../TrapCard';
 import type { LessonScreenModel } from '../useLessonScreen';
@@ -30,7 +30,7 @@ export function WideLesson({ model }: { readonly model: LessonScreenModel }) {
       <LessonHeadline model={model} />
       <Separator />
       {model.trap ? <TrapCard {...model.trap} /> : null}
-      {model.acts ? <ActsCard acts={model.acts} /> : null}
+      {model.cue ? <CueCard {...model.cue} /> : null}
       {model.opportunity ? <OpportunityCard {...model.opportunity} /> : null}
       {/* Leaving a row for the idea card keeps its preview, so its notes can be pointed at. */}
       {model.moves || model.idea ? (
@@ -42,7 +42,7 @@ export function WideLesson({ model }: { readonly model: LessonScreenModel }) {
       {model.opportunities ? (
         <>
           <Separator />
-          <OpportunityList {...model.opportunities} density="comfortable" />
+          <OpportunityPanel {...model.opportunities} density="comfortable" />
         </>
       ) : null}
       <Separator />

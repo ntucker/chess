@@ -23,7 +23,8 @@
  *   those of the position it was played in, which can't be pointed at. On
  *   the opponent's turn it shows the opponent's candidates, and their
  *   previews, only with auto play off, since the learner has to pick one;
- *   with auto play the opponent just plays. Stockfish's moves stay hidden.
+ *   with auto play the opponent just plays. Stockfish's moves stay hidden,
+ *   and so do an opened guide's trap steps (`listsOpportunities`).
  *   Where the moves pick the opening (`picking`: the start, and the moves
  *   lessons share), nobody replies, so their candidates and previews show
  *   in every mode.
@@ -43,13 +44,15 @@
  *   ends it at once. With traps hidden, no note that holds a trap shows in
  *   Practice, on any turn.
  * - A cue (src/opportunity/cue.ts: the other side's marked mistake) hides
- *   nothing and tests nothing of its own: the mode does. Explore shows its
+ *   nothing and tests nothing of its own: the mode does. Explore tells its
  *   three acts beside every hint, from the cue along the line's moves the
  *   game plays (`cueActs`). In Practice the cue is an ordinary learner
  *   turn, named by nothing before the move; after it, the cue shows found
  *   or missed (`Guidance.opportunity`), as a trap fallen into shows its
  *   card. Where either shows, the mistake's trap shows its note with it
- *   rather than on its own card (`trapIn`).
+ *   rather than on its own card (`trapIn`). In Explore the cue's card opens
+ *   its set-up's guide, unless an opened guide's tree already holds it
+ *   (`cueGuide` in ./opportunityGuide.ts).
  * - While a note's idea plays back, the board is the playback's: nothing else
  *   is drawn, and the preview it started from stays.
  * - While a piece is dragged, or selected by a click, the board draws only
@@ -77,10 +80,11 @@
  *   them only when asked, and off the board's arrows; Stockfish's best isn't
  *   tagged on one either. Only a preview of one, or dragging its piece,
  *   draws it.
- * - An opportunity row's set-up previewed (`SetupPreview`) shows its own
- *   position, so the board draws nothing of the game's: no candidates,
- *   ideas or analysis marks, only the set-up's mistake and punishment. The
- *   idea card keeps the game's notes, none of them pointable.
+ * - An opportunity row previewed, a list row's set-up (`SetupPreview`) or a
+ *   guide row's line (`GuideRowPreview`), shows its own position, so the
+ *   board draws nothing of the game's: no candidates, ideas or analysis
+ *   marks, only the row's moves. The idea card keeps the game's notes, none
+ *   of them pointable.
  *
  * guidance stays in lesson terms; lessonDrawings (./drawings.ts) turns it
  * into board shapes, and says which ideas draw nothing (`drawsOnBoard`).
@@ -98,6 +102,7 @@ import {
   type LessonView,
   type Preview,
   previewedCandidate,
+  previewedOpportunity,
   type ShownNote,
   shownKey,
   slidCandidate,
@@ -244,10 +249,20 @@ const NO_OPPORTUNITIES: ReadonlySet<Uci> = new Set();
 export const movesSwitchApplies = (mode: LessonMode) => mode === 'explore';
 
 /**
- * Whether the lesson's list of opportunities shows: in Explore, which
- * reveals, since each row names a mistake Practice tests the learner on.
+ * Whether the lesson's opportunities show, their list and an opened guide's
+ * trap steps on the candidates: in Explore, which reveals, since each names
+ * a mistake or an answer Practice tests the learner on.
  */
 export const listsOpportunities = (mode: LessonMode) => mode === 'explore';
+
+/**
+ * What the opportunities panel shows: in Explore the list and an opened
+ * guide's whole tree (`'all'`); in Practice, where the opened guide has a
+ * walk (`guideWalk`), only the replies a run passes with their marks
+ * (`'branches'`), since the tree holds the answers Practice tests; else none.
+ */
+export const opportunitiesShown = (mode: LessonMode, walked: boolean) =>
+  listsOpportunities(mode) ? 'all' : walked ? 'branches' : undefined;
 
 /** Whether Stockfish's top moves are listed: in Explore, past the guide's moves. */
 export const listsTopMoves = (view: LessonView, mode: LessonMode) =>
@@ -353,8 +368,8 @@ export function guidance(input: GuidanceInput): Guidance {
   const movesShown = switches.showMoves || !movesSwitchApplies(mode);
   // Where the moves pick the opening they are a choice, not a quiz.
   const choices = explore || picking || (!view.learnerToMove && !switches.auto);
-  // A set-up previews only where the opportunity list shows.
-  const previewShown = pointerPreview?.kind === 'setup' ? listsOpportunities(mode) : choices;
+  // An opportunity row previews only where the opportunity list shows.
+  const previewShown = previewedOpportunity(pointerPreview) ? listsOpportunities(mode) : choices;
   const preview = previewShown ? pointerPreview : undefined;
   const lifted = choices ? pointerLifted : undefined;
   // In Practice a previewed reply leads to the learner's move, so its notes
@@ -482,7 +497,7 @@ function boardShown({
   /** The ideas of the notes on the move just played. */
   readonly moveIdeas: ReadonlySet<BoardIdea>;
 }): { readonly candidates: readonly Candidate[]; readonly drawn: readonly ShownIdea[] } {
-  if (playing || preview?.kind === 'setup') return { candidates: [], drawn: [] };
+  if (playing || previewedOpportunity(preview)) return { candidates: [], drawn: [] };
   if (pointed) {
     return { candidates: [], drawn: ideas.filter(({ idea }) => pointed.ideas?.includes(idea)) };
   }

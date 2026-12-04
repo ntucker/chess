@@ -2,19 +2,17 @@ import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals
 
 import type { Analysis } from '@/evaluation/evaluation';
 
-import type * as Engine from './engine';
+import { type Connection, createUciEngine, type UciEngine, type WatchOptions } from './uciEngine';
 
 // The engine's scheduling, takeover and stopping, against scripted engines
 // whose every command is recorded and whose every line the test writes.
-let engine: typeof Engine;
+/** A fresh engine for each test, with no engine attached, at Stockfish lite's budget. */
+let stockfish: UciEngine;
 /** The test's engines, detached after it so no answer timer outlives it. */
-const connections: Engine.Connection[] = [];
+const connections: Connection[] = [];
 
 beforeEach(() => {
-  // A fresh engine module, with no engine attached, for each test.
-  jest.resetModules();
-  // eslint-disable-next-line @typescript-eslint/no-require-imports -- reloaded after resetModules
-  engine = require('./engine') as typeof Engine;
+  stockfish = createUciEngine('Stockfish', { ranks: 3, nodes: 2_000_000 });
 });
 
 afterEach(() => {
@@ -25,7 +23,7 @@ afterEach(() => {
 const decided = () => new Promise((resolve) => setTimeout(resolve));
 
 /** A scripted engine: what it was sent, a way to make it print, and what it told its host. */
-function scripted(on: Engine.UciEngine = engine.liteStockfish) {
+function scripted(on: UciEngine = stockfish) {
   const sent: string[] = [];
   const supervisor = { ready: jest.fn(), failed: jest.fn() };
   const connection = on.attach((command) => sent.push(command), supervisor);
@@ -44,11 +42,7 @@ function scripted(on: Engine.UciEngine = engine.liteStockfish) {
 }
 
 /** Watches the position after `line`, recording what the watcher is told. */
-function watch(
-  line: string[],
-  options?: Engine.WatchOptions,
-  on: Engine.UciEngine = engine.liteStockfish,
-) {
+function watch(line: string[], options?: WatchOptions, on: UciEngine = stockfish) {
   const updates: Analysis[] = [];
   const failures: Error[] = [];
   const release = on.watch(
@@ -120,6 +114,32 @@ describe('the engine lifecycle', () => {
       [10, REPLIES, false],
       [10, REPLIES, true],
     ]);
+  });
+
+  it('searches a position again for a watch that ranks its own number of moves, and goes back after', async () => {
+    const { print, depth, sent } = scripted();
+    print('uciok');
+    const wide = watch(['e2e4'], { ranks: 5 });
+    await decided();
+    expect(sent.slice(2)).toEqual([
+      'setoption name MultiPV value 5',
+      'ucinewgame',
+      'position startpos moves e2e4',
+      'go nodes 2000000',
+    ]);
+    const five = ['e7e5', 'c7c5', 'e7e6', 'c7c6', 'd7d5'];
+    // Three lines are not a whole depth of a five-move search.
+    depth(10, 50_000, REPLIES);
+    depth(11, 90_000, five);
+    print('bestmove e7e5');
+    expect(wide.told()).toEqual([
+      [11, five, false],
+      [11, five, true],
+    ]);
+    const usual = watch(['e2e4']);
+    await decided();
+    expect(sent.slice(-4, -2)).toEqual(['setoption name MultiPV value 3', 'ucinewgame']);
+    expect(usual.told()).toEqual([]);
   });
 
   it('ranks only the legal moves where fewer than three are', async () => {
@@ -272,7 +292,7 @@ describe('the engine lifecycle', () => {
     const { print, depth, sent } = scripted();
     print('uciok');
     const bar = watch(['e2e4']);
-    const label = engine.liteStockfish.analysis(['e2e4']);
+    const label = stockfish.analysis(['e2e4']);
     await decided();
     depth(10, 50_000, REPLIES);
     print('bestmove e7e5');
@@ -433,7 +453,7 @@ describe('the engine lifecycle', () => {
   it('fails what is watched while no engine can start, until one attaches', async () => {
     const before = watch(['e2e4']);
     const outdated = new Error('another build');
-    engine.liteStockfish.unavailable(outdated);
+    stockfish.unavailable(outdated);
     expect(before.failures).toEqual([outdated]);
     const after = watch(['d2d4']);
     await decided();
@@ -450,7 +470,7 @@ describe('the engine lifecycle', () => {
 
 describe('an engine that reads no command until its search ends', () => {
   const busy = () =>
-    engine.createUciEngine('Busy', { ranks: 1, nodes: 8000 }, { answersMidSearch: false });
+    createUciEngine('Busy', { ranks: 1, nodes: 8000 }, { answersMidSearch: false });
 
   it('finishes the running search for a newer position instead of stopping it', async () => {
     const patricia = busy();

@@ -6,12 +6,12 @@
 // the hidden web view that runs the engine (EngineView) downloads them from
 // the live site and keeps them in its own cache. Uses only the DOM, for that
 // web view.
+import type { EngineFiles } from '@/engine/worker';
 import { fetchOk, HttpError } from '@/files/fetchOk';
 import { NewVersionError } from '@/files/newVersion';
 import type { ReportDownload } from '@/resources/download';
 
 import { FULL_LOADER, FULL_WASM, FULL_WASM_BYTES, LIVE_FOLDER } from './fullFiles';
-import type { EngineFiles } from './worker';
 
 /**
  * All of the app's Stockfish caches start with this; each build's has its own

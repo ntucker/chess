@@ -19,7 +19,7 @@ jest.mock('@/stockfish/engine', () => ({
   },
 }));
 jest.mock('@/maia/engine', () => ({ maiaEvaluation: jest.fn() }));
-jest.mock('@/stockfish/demand', () => ({ useNeedsStockfish: () => {} }));
+jest.mock('@/engine/demand', () => ({ useNeedsStockfish: () => {} }));
 
 const MOVES = ['e2e4', 'e7e5', 'g1f3', 'b8c6'];
 

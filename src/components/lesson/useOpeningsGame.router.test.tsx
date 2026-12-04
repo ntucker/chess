@@ -1,9 +1,13 @@
 import { afterEach, beforeAll, describe, expect, it, jest } from '@jest/globals';
 import { router, Slot, useIsFocused } from 'expo-router';
-import { act, useLayoutEffect } from 'react';
+import { act, use, useLayoutEffect } from 'react';
 import { createRoot, type Root } from 'test-renderer';
 
-import { goBack, runNavigationInTransitions } from '@/components/navigation';
+import {
+  goBack,
+  usePushUnlessNavigating,
+  runNavigationInTransitions,
+} from '@/components/navigation';
 import { RootStack, shown } from '@/components/testing';
 import { uciLine } from '@/lesson/lesson.fixture';
 import { lessonHref, variationHref } from '@/lesson/openings';
@@ -12,7 +16,11 @@ import { LessonIndexContext, type LessonId } from '@/resources/lesson';
 import { opportunityHref, playOnHref } from '@/review/address';
 import { SettingsProvider } from '@/settings/SettingsProvider';
 
-import { useBackFromOpportunity, useOpeningsAddress } from './useOpeningsAddress';
+import {
+  useBackFromOpportunity,
+  useCloseOpportunity,
+  useOpeningsAddress,
+} from './useOpeningsAddress';
 import { useOpeningsGame } from './useOpeningsGame';
 
 // The real router, so its keys and params are what the page gets in the app:
@@ -34,9 +42,17 @@ jest.mock('expo-router/entry', () => {
   return {};
 });
 
+/**
+ * While set, an opportunity's page loads until it settles, as the lesson's
+ * screen may: the navigation to it stays under way, the page left still up.
+ */
+let loading: Promise<void> | undefined;
+
 let latest: ReturnType<typeof useOpeningsGame> & {
   readonly id?: string;
   readonly back: ReturnType<typeof useBackFromOpportunity>;
+  readonly close: () => void;
+  readonly push: ReturnType<typeof usePushUnlessNavigating>;
 };
 /** The openings layout, as `src/app/(openings)/_layout.tsx` reads its address; `latest` is the one in front. */
 function Page() {
@@ -48,11 +64,14 @@ function Page() {
     ...useOpeningsGame({ ...at, address: id as LessonId | undefined }, entry),
     id,
     back: useBackFromOpportunity(),
+    close: useCloseOpportunity(),
+    push: usePushUnlessNavigating(),
   };
   const focused = useIsFocused();
   useLayoutEffect(() => {
     if (focused) latest = answer;
   });
+  if (at.opportunity && loading) use(loading);
   return <Slot />;
 }
 
@@ -91,6 +110,7 @@ beforeAll(() => {
 afterEach(() => {
   act(() => root?.unmount());
   root = undefined;
+  loading = undefined;
 });
 
 describe('useOpeningsGame on the router', () => {
@@ -136,15 +156,37 @@ describe('useOpeningsGame on the router', () => {
     expect(latest.back).toBeUndefined();
     await run(() => router.push(opportunityHref('caro-kann', opened, 'cue')));
     expect([latest.id, moves(), shown.params.opportunity]).toEqual(['caro-kann', opened, 'cue']);
-    // A move past its line drops the line, not the opportunity: Back still returns.
+    // A move past its line keeps the opportunity, the address naming the game: Back still returns.
     await play('c8f5');
-    expect([shown.params.moves, shown.params.opportunity]).toEqual([undefined, 'cue']);
+    expect([shown.params.moves, shown.params.opportunity]).toEqual([
+      [...opened, 'c8f5'].join(' '),
+      'cue',
+    ]);
     await run(() => latest.back!.onPress());
     expect([moves(), latest.back]).toEqual([left, undefined]);
+    // Closing it from the guide goes the same way.
+    await run(() => router.push(opportunityHref('caro-kann', opened, 'cue')));
+    await run(() => latest.close());
+    expect(moves()).toEqual(left);
     await run(() => router.push(opportunityHref('caro-kann', opened, 'cue')));
     await run(() => router.back());
     expect(moves()).toEqual(left);
     expect(router.canGoBack()).toBe(false);
+  });
+
+  it('opens an opportunity once for two taps before its page shows: Back resumes the game left', async () => {
+    const left = uciLine('e4', 'c6', 'd4');
+    const opened = opportunityHref('caro-kann', uciLine('e4', 'c6', 'd4', 'd5', 'e5'), 'cue');
+    await open(lessonHref('caro-kann'));
+    await play('c7c6', 'd2d4');
+    let loaded!: () => void;
+    loading = new Promise((resolve) => (loaded = resolve));
+    await run(() => latest.push(opened));
+    await run(() => latest.push(opened));
+    await run(loaded);
+    expect(shown.params.opportunity).toBe('cue');
+    await run(() => router.back());
+    expect([moves(), shown.params.opportunity]).toEqual([left, undefined]);
   });
 
   it('keeps an opened opportunity when its game moves to another lesson, so its header back still returns', async () => {
@@ -159,9 +201,51 @@ describe('useOpeningsGame on the router', () => {
     expect([latest.id, moves()]).toEqual(['caro-kann', left]);
   });
 
-  it('offers no header back to an opportunity opened with nothing under it, as after a reload', async () => {
+  it("names an opportunity's game in its address as it moves, so a reload shows that game", async () => {
+    const played = {
+      moves: uciLine('e4', 'c6', 'd4', 'd5', 'e5'),
+      players: { white: 'Lance5500', black: 'TryingHard87' },
+    };
+    const opened = opportunityHref('caro-kann', played.moves, 'cue', 3, played);
+    await open(lessonHref('caro-kann'));
+    await run(() => router.push(opened));
+    const reloaded = async () => {
+      const params = Object.entries(shown.params).filter(
+        (param): param is [string, string] => param[0] !== 'id' && typeof param[1] === 'string',
+      );
+      await open(`${shown.path}?${new URLSearchParams(params)}`);
+      return latest.store[0];
+    };
+    // A step: the move shown, the game played elsewhere still its own.
+    await run(() => latest.store[1]({ type: 'goto', ply: 4 }));
+    expect(shown.params).toMatchObject(
+      opportunityHref('caro-kann', played.moves, 'cue', 4, played).params,
+    );
+    expect([latest.played?.players, await reloaded()]).toMatchObject([
+      played.players,
+      { moves: played.moves, ply: 4 },
+    ]);
+    // Another line, as a guide's row starts: its moves, played nowhere else.
+    const row = uciLine('e4', 'c6', 'd4', 'd5', 'exd5', 'cxd5');
+    await run(() => latest.store[1]({ type: 'newGame', moves: row }));
+    expect(shown.params).toEqual({
+      id: 'caro-kann',
+      ...opportunityHref('caro-kann', row, 'cue').params,
+    });
+    expect([await reloaded(), latest.played]).toMatchObject([
+      { moves: row, ply: row.length },
+      undefined,
+    ]);
+  });
+
+  it('closes an opportunity opened with nothing under it, as after a reload, in place, offering no header back', async () => {
     await open(`${lessonHref('caro-kann')}?moves=${uciLine('e4', 'c6').join('+')}&opportunity=cue`);
     expect([moves(), latest.back]).toEqual([uciLine('e4', 'c6'), undefined]);
+    await run(() => latest.close());
+    expect([moves(), shown.params.opportunity]).toEqual([uciLine('e4', 'c6'), undefined]);
+    // It stays closed as the game moves on.
+    await play('d2d4');
+    expect([moves(), shown.params.opportunity]).toEqual([uciLine('e4', 'c6', 'd4'), undefined]);
   });
 
   it('starts the other side at `/`, not the lesson the page opened at', async () => {

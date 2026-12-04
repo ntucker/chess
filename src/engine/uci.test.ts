@@ -4,6 +4,7 @@ import {
   addLine,
   evaluationFromScore,
   forwardNeededLines,
+  isDeeperWholeDepth,
   isWholeDepth,
   multiPvCommand,
   parseInfo,
@@ -52,6 +53,23 @@ describe('parseInfo', () => {
     expect(parseInfo('info depth 18 currmove e2e4 currmovenumber 1')).toBe(undefined);
     expect(parseInfo('info string NNUE evaluation using nn-61e7af4bb97d.nnue')).toBe(undefined);
     expect(parseInfo('bestmove e2e4 ponder e7e5')).toBe(undefined);
+  });
+});
+
+describe('isDeeperWholeDepth', () => {
+  const set = (line: string) => [parseInfo(line)!];
+
+  it("takes the first whole depth, a finished game's depth 0 too, then only deeper ones", () => {
+    expect(isDeeperWholeDepth(set('info depth 0 score mate 0'), 1, 1000)).toBe(true);
+    const depth9 = set('info depth 9 multipv 1 score cp 20 nodes 500 pv e2e4');
+    expect(isDeeperWholeDepth(depth9, 1, 1000, 8)).toBe(true);
+    expect(isDeeperWholeDepth(depth9, 1, 1000, 9)).toBe(false);
+    expect(isDeeperWholeDepth(depth9, 1, 1000, 10)).toBe(false);
+  });
+
+  it('never takes a set that is not a whole depth', () => {
+    const bound = set('info depth 9 multipv 1 score cp 20 upperbound nodes 500 pv e2e4');
+    expect(isDeeperWholeDepth(bound, 1, 1000)).toBe(false);
   });
 });
 

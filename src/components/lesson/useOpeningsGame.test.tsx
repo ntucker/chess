@@ -8,9 +8,10 @@ import { uciLine } from '@/lesson/lesson.fixture';
 import { lessonOf, variationLine } from '@/lesson/openings';
 import { FIXTURE_INDEX } from '@/lesson/openings.fixture';
 import { LessonIndexContext, type LessonId } from '@/resources/lesson';
+import { opportunityHref } from '@/review/address';
 import { SettingsProvider, useSettings } from '@/settings/SettingsProvider';
 
-import { type Address, useOpeningsGame } from './useOpeningsGame';
+import { type Address, START_PARAMS, useOpeningsGame } from './useOpeningsGame';
 
 const mockRouter = {
   push: jest.fn(),
@@ -113,7 +114,11 @@ describe('useOpeningsGame', () => {
   it('opens a shared position at the start at its move, from its side, and drops it once the line changes', async () => {
     // A line no lesson of Black's plays.
     await render(undefined, undefined, '0.0', { moves: 'h2h3 h7h6 a2a3', ply: '2', side: 'black' });
-    expect(latest().store[0]).toEqual({ moves: uciLine('h3', 'h6', 'a3'), ply: 2 });
+    expect(latest().store[0]).toEqual({
+      moves: uciLine('h3', 'h6', 'a3'),
+      playedBy: [undefined, undefined, undefined],
+      ply: 2,
+    });
     expect([latest().lesson, latest().side, latest().setting]).toEqual([
       undefined,
       'black',
@@ -162,7 +167,11 @@ describe('useOpeningsGame', () => {
 
   it("opens a shared position in a lesson at its move, from the lesson's side", async () => {
     await render('caro-kann', undefined, '0.0', { moves: 'e2e4 c7c6 d2d4 d7d5', ply: '2' });
-    expect(latest().store[0]).toEqual({ moves: uciLine('e4', 'c6', 'd4', 'd5'), ply: 2 });
+    expect(latest().store[0]).toEqual({
+      moves: uciLine('e4', 'c6', 'd4', 'd5'),
+      playedBy: [undefined, undefined, undefined, undefined],
+      ply: 2,
+    });
     expect(latest().side).toBe('black');
   });
 
@@ -170,11 +179,41 @@ describe('useOpeningsGame', () => {
     await show('caro-kann', 'advance');
     expect(moves()).toEqual(uciLine('e4', 'c6', 'd4', 'd5', 'e5'));
     expect(mockRouter.setParams).not.toHaveBeenCalled();
+    expect(latest().settingParams).toBe(false);
     await play('c8f5');
     expect(mockRouter.setParams).toHaveBeenCalledWith({ variation: undefined, moves: undefined });
+    // Until the set arrives, a navigation is the page's own, which loads nothing.
+    expect(latest().settingParams).toBe(true);
     // The address dropping it keeps the game.
     await show('caro-kann');
     expect(moves()).toEqual(uciLine('e4', 'c6', 'd4', 'd5', 'e5', 'Bf5'));
+    expect(latest().settingParams).toBe(false);
+  });
+
+  it("names an opportunity's game in its address, one write on its way at a time", async () => {
+    const line = uciLine('e4', 'c6', 'd4');
+    const at = (ply?: number) => opportunityHref('caro-kann', line, 'cue', ply).params;
+    // Each write names the game and clears every start param it doesn't name.
+    const written = (ply: number) => ({
+      ...Object.fromEntries(START_PARAMS.map((param) => [param, undefined])),
+      ...at(ply),
+    });
+    const key = `${entry}.0`;
+    await render('caro-kann', undefined, key, at());
+    await act(() => latest().store[1]({ type: 'goto', ply: 2 }));
+    await act(() => latest().store[1]({ type: 'goto', ply: 1 }));
+    expect(mockRouter.setParams.mock.calls).toStrictEqual([[written(2)]]);
+    // Once it arrives, the next names the game as it is then.
+    await render('caro-kann', undefined, key, at(2));
+    expect(mockRouter.setParams.mock.calls).toStrictEqual([[written(2)], [written(1)]]);
+    // At the last move it names no ply, so it clears it.
+    await render('caro-kann', undefined, key, at(1));
+    await act(() => latest().store[1]({ type: 'goto', ply: 3 }));
+    expect(mockRouter.setParams.mock.calls).toStrictEqual([
+      [written(2)],
+      [written(1)],
+      [written(3)],
+    ]);
   });
 
   it('opens a variation picked from another lesson, or of the same name in another lesson', async () => {
@@ -364,7 +403,11 @@ describe('useOpeningsGame', () => {
     await back();
     expect(moves()).toEqual([]);
     await push('caro-kann');
-    expect(latest().store[0]).toEqual({ moves: ['e2e4', 'c7c6'], ply: 1 });
+    expect(latest().store[0]).toEqual({
+      moves: ['e2e4', 'c7c6'],
+      playedBy: [undefined, undefined],
+      ply: 1,
+    });
     await push('slav');
     expect(moves()).toEqual(['d2d4', 'd7d5', 'c2c4']);
     expect(mockRouter.push).toHaveBeenCalledTimes(1);

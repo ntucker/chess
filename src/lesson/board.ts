@@ -4,7 +4,7 @@
  * guidance's drawings and the label of the move just played.
  * Whether the learner points at a candidate list row or drags a piece over
  * a square, the preview comes from `preview` (./view.ts) through guidance,
- * so both show a candidate the same way; an opportunity row's set-up comes
+ * so both show a candidate the same way; an opportunity row's preview comes
  * the same way. A piece clicked (`boardSelect`) draws its moves as a
  * dragged one does.
  */
@@ -17,7 +17,7 @@ import { lessonDrawings, type PlaybackFrame } from './drawings';
 import type { Guidance } from './guidance';
 import type { PositionKey } from './lesson';
 import type { Candidate } from './select';
-import { previewedKey, previewedSetup, shownKey, slidCandidate } from './view';
+import { previewedKey, previewedOpportunity, shownKey, slidCandidate } from './view';
 
 interface LessonBoardInput {
   /** The learner's side, at the bottom of the board. */
@@ -38,7 +38,7 @@ export type LessonBoard = Omit<BoardProps, 'dom' | 'onMove' | 'onDrag' | 'onPres
 
 /**
  * The board for a lesson. A sliding preview draws the position after its
- * move over the game's, and a set-up's preview its position, while the
+ * move over the game's, and an opportunity row's preview its position, while the
  * game's stays movable underneath, so every press and drag plays on the
  * game. A playback's boards aren't games: nothing moves on them and nothing
  * is drawn.
@@ -53,13 +53,14 @@ export function lessonBoard({
 }: LessonBoardInput): LessonBoard {
   const previewed = previewedKey(guidance.preview);
   const shown = frame ?? current;
-  // The position whose last move and check the board marks, if any. A set-up is
-  // often many moves from the game, so the game's marks, which the board
-  // paints on its own pieces under the preview's, would mark squares the
-  // preview has moved on from. A candidate preview is one move on, and keeps
-  // the move it was played after; so does a set-up at the game's position.
-  const awayAtSetup = !frame && !!previewedSetup(guidance.preview) && previewed !== key;
-  const markedPosition = awayAtSetup ? undefined : shown;
+  // The position whose last move and check the board marks, if any. An
+  // opportunity row's position is often many moves from the game, so the
+  // game's marks, which the board paints on its own pieces under the
+  // preview's, would mark squares the preview has moved on from. A candidate
+  // preview is one move on, and keeps the move it was played after; so does
+  // an opportunity row's at the game's position.
+  const awayAtRow = !frame && !!previewedOpportunity(guidance.preview) && previewed !== key;
+  const markedPosition = awayAtRow ? undefined : shown;
   return {
     fen: shown.fen,
     orientation: side,

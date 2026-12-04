@@ -10,12 +10,22 @@ import { parseUci } from 'chessops/util';
 
 import { positionKey, readPositionKey } from '@/game/replay';
 
-import type { Lesson, LessonMove, LessonPosition, PositionKey } from './lesson';
-import { type GuidePosition, guidePosition } from './select';
+import {
+  type Lesson,
+  type LessonMove,
+  type LessonPosition,
+  playsAsBook,
+  type PositionKey,
+} from './lesson';
+import { guideKnows } from './impliedEnds';
+import { entryWithMoves } from './select';
 import { moveGames, moveShare, positionGames } from './share';
 
-/** Any opponent's move can be part of a clean run; of the learner's, only book moves. */
-export const inCleanRun = (move: LessonMove, learner: boolean) => !learner || move.book === true;
+/**
+ * Any opponent's move can be part of a clean run; of the learner's, only book
+ * moves, and inside an opportunity's guide its guide moves (`LessonMove.guided`).
+ */
+export const inCleanRun = (move: LessonMove, learner: boolean) => !learner || playsAsBook(move);
 
 /**
  * An opponent's reply counts toward passing when lichess players chose it at
@@ -61,11 +71,10 @@ export function countedReplies(
  * a trap starts.
  */
 function lineGoesOn(lesson: Lesson, key: PositionKey): boolean {
-  const guide = guidePosition(lesson, key);
-  if (guide.place !== 'inside') return false;
-  const { moves } = guide.entry;
-  if (!moves.every(({ mistake }) => mistake)) return true;
-  return countedMoves(guide.entry, readPositionKey(key)!.turn === lesson.side).length > 0;
+  const entry = entryWithMoves(lesson, key);
+  if (!entry) return false;
+  if (!entry.moves.every(({ mistake }) => mistake)) return true;
+  return countedMoves(entry, readPositionKey(key)!.turn === lesson.side).length > 0;
 }
 
 /**
@@ -77,19 +86,25 @@ export const needsBookMove = (moves: readonly LessonMove[]) =>
   moves.length > 0 && !moves.some(({ book }) => book);
 
 /**
- * Where the position `arrivedBy` leads to stands on a guide line: inside it
- * while the line goes on (`lineGoesOn`), at its end where a guide move led
- * and the line stops, else beyond the guide. The shipped files keep no entry
- * for a line's last position, so `end` comes mostly from a guide move into a
- * position the file doesn't hold.
+ * Where a position stands on a guide line. `inside`: the line goes on from it
+ * (`lineGoesOn`). `end`: a line stops there. `beyond`: the guide doesn't
+ * know it. Past `inside`, the opponent engine plays and Stockfish's top
+ * moves are listed.
  */
-export function linePlace(
-  lesson: Lesson,
-  key: PositionKey,
-  arrivedBy: LessonMove | undefined,
-): GuidePosition['place'] {
+export type LinePlace = 'inside' | 'end' | 'beyond';
+
+/**
+ * Where the position `key` stands on a guide line, however the board got
+ * there: at a line's end where the file keeps an entry for it (notes, or only
+ * marked mistakes) and the line stops, or where a guide move leads and the
+ * file keeps no entry (`impliedEnds`), which is how the shipped files end
+ * every line. Example: the Slav's 1.d4 d5 2.c4 c6 3.cxd5 cxd5 4.Nf3 Nf6
+ * 5.Nc3 g6 ends a line, though the guide plays 5...Nc6 or 5...Bf5 there: its
+ * line gets there in another order.
+ */
+export function linePlace(lesson: Lesson, key: PositionKey): LinePlace {
   if (lineGoesOn(lesson, key)) return 'inside';
-  return arrivedBy || key in lesson.positions ? 'end' : 'beyond';
+  return guideKnows(lesson, key) ? 'end' : 'beyond';
 }
 
 /**

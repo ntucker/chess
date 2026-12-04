@@ -22,21 +22,29 @@ afterEach(() => {
 type Page = 'lesson' | 'scoresheet';
 
 /** Renders pages from `usePages`; returns what shows, a way to pick, and what Android's back does. */
-function pages() {
+function pages(opened?: Page) {
   const handlers: Parameters<typeof BackHandler.addEventListener>[1][] = [];
   jest.spyOn(BackHandler, 'addEventListener').mockImplementation((_, handler) => {
     handlers.push(handler);
     return { remove: () => handlers.splice(handlers.indexOf(handler), 1) };
   });
   let current: ReturnType<typeof usePages<Page>> | undefined;
-  function Pages({ shown, missing }: { readonly shown: boolean; readonly missing?: Page[] }) {
-    current = usePages<Page>('lesson', shown, missing);
+  function Pages({
+    shown,
+    missing,
+    entry,
+  }: {
+    readonly shown: boolean;
+    readonly missing?: Page[];
+    readonly entry?: Page;
+  }) {
+    current = usePages<Page>('lesson', shown, missing, entry);
     return null;
   }
-  const render = (shown: boolean, missing?: Page[]) =>
-    act(() => root!.render(<Pages shown={shown} missing={missing} />));
+  const render = (shown: boolean, missing?: Page[], entry?: Page) =>
+    act(() => root!.render(<Pages shown={shown} missing={missing} entry={entry} />));
   root = createRoot();
-  render(true);
+  render(true, undefined, opened);
   return {
     page: () => current!.page,
     show: (page: Page) => act(() => current!.show(page)),
@@ -99,4 +107,39 @@ it('drops a page picked that the screen has nothing for, leaving back to the scr
   // It doesn't come back on its own with the page.
   render(true);
   expect(page()).toBe('lesson');
+});
+
+it("leaves Back to the router while the screen's own entry is open, as an opened opportunity", () => {
+  const { page, show, render, back } = pages();
+  show('scoresheet');
+  render(true, undefined, 'scoresheet');
+  expect(back()).toEqual([]);
+  expect(page()).toBe('scoresheet');
+  render(true);
+  expect(back()).toEqual([true]);
+  expect(page()).toBe('lesson');
+});
+
+it("returns to the page an entry of its own was opened from, as a cue's card opens a guide", () => {
+  const { page, render } = pages();
+  render(true, undefined, 'scoresheet');
+  expect(page()).toBe('scoresheet');
+  render(true);
+  expect(page()).toBe('lesson');
+});
+
+it('opens on the page an entry of its own shows on, as after a reload there', () => {
+  const { page, back } = pages('scoresheet');
+  expect(page()).toBe('scoresheet');
+  expect(back()).toEqual([]);
+});
+
+it('shows the page of an entry of its own that comes back, as Forward to an opened guide', () => {
+  const { page, show, render } = pages();
+  show('scoresheet');
+  render(true, undefined, 'scoresheet');
+  render(true);
+  show('lesson');
+  render(true, undefined, 'scoresheet');
+  expect(page()).toBe('scoresheet');
 });

@@ -2,7 +2,7 @@
  * Writes opportunities into a lesson's guide tree (docs/plans/opportunities.md,
  * pieces D1 and L), so a lesson plays them back as it plays a marked trap
  * (`lineCue` in src/opportunity/cue.ts): the importer writes the finds it
- * keeps into the shipped files, and the app writes the learner's saved finds
+ * keeps into the shipped files, and the app writes the learner's saved set-ups
  * into the lesson it shows (src/opportunity/saved.ts).
  */
 import type { Chess } from 'chessops/chess';
@@ -17,10 +17,11 @@ import type {
   Mistake,
   PositionKey,
   SetupMeasure,
+  SetupNode,
   Uci,
 } from './lesson';
 import { keepMistakeLines } from './mistakes';
-import { guidePosition } from './select';
+import { entryWithMoves } from './select';
 
 /** What a mark measures (`Mistake.cost` and `Mistake.gain`). */
 export interface MarkScores {
@@ -44,8 +45,8 @@ export interface FindFragment extends MarkScores {
 
 type Entry = Omit<LessonPosition, 'moves'> & { moves: LessonMove[] };
 
-/** An expected score as the lesson file keeps it: to a thousandth, finer than any screen shows. */
-const thousandths = (score: number) => Math.round(score * 1000) / 1000;
+/** An expected score or share as the lesson file keeps it: to a thousandth, finer than any screen shows. */
+export const thousandths = (score: number) => Math.round(score * 1000) / 1000;
 
 /** `mistake` with `scores` as the lesson file keeps them, replacing any it had. */
 const scored = (mistake: Mistake, { cost, gain }: MarkScores): Mistake => ({
@@ -87,13 +88,12 @@ const booked = (move: LessonMove): LessonMove =>
   move.book ? move : { ...move, book: true, found: true };
 
 /**
- * Whether `lesson`, as given, has no moves at `pos` (`guidePosition`): its
+ * Whether `lesson`, as given, has no moves at `pos` (`entryWithMoves`): its
  * line ended before it, or never came. Read from the lesson given rather than
  * the tree being written, so every find in one call that passes such a
  * position books its learner move there, whatever the finds' order.
  */
-const pastEnd = (lesson: Lesson, pos: Chess) =>
-  guidePosition(lesson, positionKey(pos)).place !== 'inside';
+const pastEnd = (lesson: Lesson, pos: Chess) => !entryWithMoves(lesson, positionKey(pos));
 
 /**
  * Whether `find` plays from `start`: every move legal, and each other reply
@@ -177,7 +177,7 @@ export function writeFinds(lesson: Lesson, finds: readonly FindFragment[]): Less
 export interface SetupFragment {
   /** The moves from the lesson's start to the set-up, the last the learner's entering move. */
   readonly line: readonly Uci[];
-  /** How its lines end in each of the lesson's rating bands. */
+  /** How its lines end in each of the lesson's rating bands, and the lines themselves. */
   readonly measure: SetupMeasure;
   /** The replies there that are mistakes in some band, each with its cost and a move that punishes it. */
   readonly mistakes: readonly { readonly uci: Uci; readonly cost: number; readonly reply: Uci }[];
@@ -188,8 +188,8 @@ export interface SetupFragment {
  * scores (`LessonPosition.bestPlay`) at the positions of its tree that
  * `bestPlay` names, which must hold each set-up's and the one before its
  * entering move. Each mistake is written as a find whose line ends at its
- * reply (`writeFinds`), so it plays back as a cue; the opportunity guide's
- * moves past it come later.
+ * reply (`writeFinds`), so it plays back as a cue; its lines, the
+ * opportunity guide's tree, stay on the set-up (`SetupMeasure.lines`).
  * Values are kept to a thousandth, and a band whose won share rounds to 0
  * keeps a score of 0.
  */
@@ -222,8 +222,20 @@ export function writeSetups(
         won,
         score: measure.score.map((score, band) => (won[band] ? thousandths(score) : 0)),
         cost: measure.cost.map(thousandths),
+        ...(measure.lines && { lines: rounded(measure.lines) }),
       },
     };
   }
   return { ...written, positions };
 }
+
+/** `node` with its costs and best-play score to a thousandth. */
+const rounded = ({ moves, bestPlay, ...node }: SetupNode): SetupNode => ({
+  ...node,
+  ...(bestPlay !== undefined && { bestPlay: thousandths(bestPlay) }),
+  moves: moves.map(({ cost, then, ...move }) => ({
+    ...move,
+    ...(cost !== undefined && { cost: thousandths(cost) }),
+    ...(then && { then: rounded(then) }),
+  })),
+});

@@ -325,7 +325,7 @@ describe('the Stafford lesson', () => {
       ]),
     );
     // A rebuild that marks more or fewer mistakes fails here too.
-    expect(marked).toHaveLength(76);
+    expect(marked).toHaveLength(138);
     expect([...markedAt].filter((key) => !lesson.positions[key].setup)).toEqual([]);
     expect([...markedAt].filter((key) => keyTurn(key) === lesson.side)).toEqual([]);
     // Every measured set-up holds a mark.
