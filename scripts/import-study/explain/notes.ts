@@ -17,6 +17,7 @@ import type { AiModel, Idea, Note } from '@/lesson/lesson';
 import type { Answer } from '../convert/answer';
 import { lessonIdea } from '../convert/notes';
 import type { BookMove } from './items';
+import type { Refusal } from './judged';
 
 /**
  * A note text saying who is better, which a generated note never does: any
@@ -83,16 +84,22 @@ function winsNow(clause: string, notNowAfter: RegExp): boolean {
 const AHEAD =
   /\b(?:you|you're|leaving you|keeps you)\b[^.,;]*?\b(?:(?:pawn|piece|exchange) (?:up|ahead)|extra (?:pawn|piece))\b|\byour extra (?:pawn|piece)\b/i;
 
-/** A book move as the guards read it: the boards around it and Stockfish's reply. */
-type Played = Pick<BookMove, 'fenBefore' | 'fenAfter' | 'engine'>;
+/** A move as the guards read it: the boards around it and the opponent's best reply. */
+type Played = Pick<BookMove, 'fenBefore' | 'fenAfter'> & {
+  readonly engine: Pick<BookMove['engine'], 'reply'>;
+};
 
 export type Explained =
   | { readonly note: Note }
-  | { readonly refused: { readonly text: string; readonly why: string } }
+  | { readonly refused: Refusal }
   /** The model found no idea it was sure of. */
   | { readonly none: true };
 
-/** `answer` as the note on the book move `move`, credited to `model`, which wrote it. */
+/** What the guards refused in `result`: its note, if they did. */
+export const refusalsOf = (result: Explained): readonly Refusal[] =>
+  'refused' in result ? [result.refused] : [];
+
+/** `answer` as the note on the move `move` (a book move, or a set-up's entering move), credited to `model`, which wrote it. */
 export function explainedNote(answer: Answer, move: Played, model: AiModel): Explained {
   const after = parsePosition(move.fenAfter)!;
   const [written] = answer.notes.filter((note) => note.about === 'move');
@@ -105,7 +112,7 @@ export function explainedNote(answer: Answer, move: Played, model: AiModel): Exp
   if (VERDICT.test(text)) return refuse('it says who is better');
   const { gain, lead } = material(move);
   // The reply's SAN stays out of why: the refusal is part of a retry's stored
-  // key, and Stockfish's reply can differ between machines.
+  // key, and the best reply can differ between machines.
   if (claimsWin(text, after.turn) && gain <= 0)
     return refuse(
       'it says you win material, but after the opponent’s best reply you are no more ahead than before',
@@ -129,9 +136,10 @@ export function explainedNote(answer: Answer, move: Played, model: AiModel): Exp
 }
 
 /**
- * The learner's material once the opponent has made Stockfish's reply to
- * `move`: its `lead` in points, and its `gain` over the position before the
- * move (a recapture after a trade gains nothing back).
+ * The learner's material once the opponent has made its best reply to
+ * `move` (Stockfish's for a book move, the guide's best defence for a
+ * set-up): its `lead` in points, and its `gain` over the position before
+ * the move (a recapture after a trade gains nothing back).
  */
 function material({ fenBefore, fenAfter, engine }: Played) {
   const before = parsePosition(fenBefore)!;

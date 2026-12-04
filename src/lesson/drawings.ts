@@ -9,13 +9,21 @@ import type { Chess } from 'chessops/chess';
 import { makeBoardFen, makeFen } from 'chessops/fen';
 import { SquareSet } from 'chessops/squareSet';
 import { type Color, FILE_NAMES, type FileName, type Piece, type SquareName } from 'chessops/types';
-import { makeSquare, opposite, parseSquare } from 'chessops/util';
+import { makeSquare, opposite, parseSquare, parseUci } from 'chessops/util';
 
 import { type Drawing, moveArrow, refutationArrow, type Tone } from '@/board/drawing';
 import { parsePositionKey, pieceAt, playLine, type Position } from '@/game/replay';
 
 import type { Guidance, PlayedBack } from './guidance';
-import type { Imbalance, PositionKey, Structure, StructureFeature, Uci } from './lesson';
+import type {
+  Idea,
+  Imbalance,
+  PositionKey,
+  Purpose,
+  Structure,
+  StructureFeature,
+  Uci,
+} from './lesson';
 import type { BoardIdea } from './mistakes';
 import { relativeRank, spaceSquares } from './pawns';
 import { planBoards } from './plan';
@@ -46,7 +54,7 @@ export function lessonDrawings(guidance: Guidance, shown: PositionKey, learner: 
     ...(slid
       ? [glow(slid.to, candidateTone(slid, slid === main, opportunities.has(slid.move.uci)))]
       : []),
-    ...(opportunity ? opportunityDrawings(opportunity) : []),
+    ...(opportunity ? opportunityDrawings(opportunity, learner) : []),
     ...candidateDrawings(guidance.drawnCandidates, opportunities, main),
     ...ideasDrawings(ideas, shown, learner),
     ...bestDrawings(guidance.best),
@@ -66,9 +74,111 @@ function ideasDrawings(ideas: readonly BoardIdea[], shown: PositionKey, learner:
   return ideas.flatMap((idea) => ideaDrawings(idea, position, learner));
 }
 
-/** A previewed opportunity row's moves on its position: a list row's set-up, or a guide row's line. */
-const opportunityDrawings = (row: OpportunityPreview): Drawing[] =>
-  row.kind === 'setup' ? setupDrawings(row) : guideRowDrawings(row);
+/**
+ * A previewed opportunity row's moves on its position, a list row's set-up
+ * or a guide row's line, with the set-up's pieces labelled where it has an idea.
+ */
+function opportunityDrawings(row: OpportunityPreview, learner: Color): Drawing[] {
+  const moves = row.kind === 'setup' ? setupDrawings(row) : guideRowDrawings(row);
+  return [...moves, ...setupLabels(row, learner, moves)];
+}
+
+/**
+ * What a piece with a purpose does, as its label says it in a square's
+ * width: "→f2" where it aims at f2, else its relation's verb.
+ */
+const purposeLabel = ({ relation, targets }: Purpose): string => {
+  switch (relation) {
+    case 'attacks':
+    case 'aims':
+    case 'controls':
+      // Several targets don't fit a square: the first, and an ellipsis.
+      return `→${targets[0]}${targets.length > 1 ? '…' : ''}`;
+    case 'checks':
+      return 'check';
+    case 'defends':
+      return 'guards';
+    case 'pins':
+    case 'blocks':
+      return relation;
+  }
+};
+
+/**
+ * Labels on the pieces that make a previewed set-up work, from its idea's
+ * drawings (`SetupMeasure.idea`): a piece with a purpose, a plan's route or a
+ * threat says what it does ("→f2"); what a purpose bears on against the other
+ * side, a pressure's target and a plan's goals are the "target"; and the
+ * learner's piece the opponent's mistake takes is the "bait". One label a
+ * square, the bait's first, and none of the idea's where one of `moves`
+ * lands, whose number sits there. Only a set-up with an idea is labelled,
+ * bait and all. Example: the Stafford's 5.d3 Bc5 labels the c5 bishop "→f2"
+ * and f2 "target".
+ */
+function setupLabels(
+  row: OpportunityPreview,
+  learner: Color,
+  moves: readonly Drawing[],
+): Drawing[] {
+  const ideas = row.ideas ?? [];
+  if (!ideas.length) return [];
+  const landings = new Set(
+    moves.flatMap((drawing) => (drawing.kind === 'arrow' ? [drawing.to] : [])),
+  );
+  const labels = new Map<SquareName, { text: string; tone: Tone }>();
+  const label = (square: SquareName, text: string, tone: Tone) => {
+    if (!labels.has(square) && !landings.has(square)) labels.set(square, { text, tone });
+  };
+  // The bait is where the mistake lands, so it alone shares a square with a move's number.
+  const bait = baitSquare(row);
+  if (bait) labels.set(bait, { text: 'bait', tone: 'danger' });
+  // What a piece does before what it is a target of, whatever the ideas' order.
+  for (const idea of ideas) {
+    if (idea.type === 'purpose') label(idea.from, purposeLabel(idea), ideaTone(idea, learner));
+    else if (idea.type === 'plan')
+      for (const { from, to } of idea.routes) label(from, `→${to}`, ideaTone(idea, learner));
+    else if (idea.type === 'threat') {
+      const move = parseUci(idea.move);
+      if (move && 'from' in move)
+        label(makeSquare(move.from), `→${makeSquare(move.to)}`, ideaTone(idea, learner));
+    }
+  }
+  for (const square of ideas.flatMap(targetsOf)) label(square, 'target', 'target');
+  return [...labels].map(([square, { text, tone }]) => ({ kind: 'label', square, text, tone }));
+}
+
+/** The squares `idea` bears on against the other side: never a piece it guards or shields. */
+function targetsOf(idea: Idea): readonly SquareName[] {
+  switch (idea.type) {
+    case 'purpose':
+      return idea.relation === 'defends' || idea.relation === 'blocks' ? [] : idea.targets;
+    case 'pressure':
+      return [idea.target];
+    case 'plan':
+      return idea.goals ?? [];
+    default:
+      return [];
+  }
+}
+
+/**
+ * Where the previewed mistake lands if it takes the learner's piece: on a
+ * guide row, played after the learner's move that led there. Anything the
+ * opponent takes is the learner's.
+ */
+function baitSquare(row: OpportunityPreview): SquareName | undefined {
+  const line =
+    row.kind === 'setup'
+      ? [row.mistake]
+      : row.mistake && row.reply
+        ? [...(row.led ? [row.led] : []), row.reply]
+        : [];
+  if (!line.length) return undefined;
+  const steps = Array.from(playLine(line, parsePositionKey(row.at)!));
+  // Short of the whole line, a move wasn't legal.
+  const taken = steps.length > line.length ? steps.at(-1)!.move : undefined;
+  return taken?.captured ? (taken.to as SquareName) : undefined;
+}
 
 /**
  * A previewed set-up on its position, numbered as a trap's moves are: the

@@ -1,11 +1,13 @@
 import { describe, expect, it } from '@jest/globals';
 import { Chess } from 'chessops/chess';
 import { parseFen } from 'chessops/fen';
+import type { SquareName } from 'chessops/types';
 
 import { parsePositionKey } from '@/game/replay';
 
 import { candidateDrawings, ideaDrawings, ideaPlayback, lessonDrawings } from './drawings';
 import { guidance, type LessonSwitches } from './guidance';
+import type { Idea, Relation } from './lesson';
 import type { BoardIdea } from './mistakes';
 import {
   ADVANCE,
@@ -18,7 +20,7 @@ import {
   uciLine,
 } from './lesson.fixture';
 import { engineCandidates, mainCandidate } from './select';
-import { preview, previewedCandidate } from './view';
+import { type OpportunityPreview, preview, previewedCandidate } from './view';
 
 const SWITCHES: LessonSwitches = {
   auto: true,
@@ -367,6 +369,142 @@ describe('lessonDrawings', () => {
     expect(lessonDrawings({ ...shown, preview: quiet }, view.key, 'black')).toEqual([
       { kind: 'arrow', from: 'f3', to: 'e5', tone: 'other', step: 2 },
       { kind: 'arrow', from: 'd8', to: 'e7', tone: 'main', step: 3 },
+    ]);
+  });
+
+  it("labels the pieces of a previewed set-up's idea: what each aims at, its target, and the bait (plan, piece 8)", () => {
+    const STAFFORD = ['e4', 'e5', 'Nf3', 'Nf6', 'Nxe5', 'Nc6', 'Nxc6', 'dxc6', 'd3'];
+    // The shipped Stafford's 5.d3 Bc5: the f6 knight on e4, the c5 bishop on f2.
+    const ideas = [
+      { type: 'purpose', from: 'f6', relation: 'attacks', targets: ['e4'] },
+      { type: 'purpose', from: 'c5', relation: 'attacks', targets: ['f2'] },
+    ] as const;
+    const { view, shown } = explore(ADVANCE);
+    const labels = (preview: OpportunityPreview) =>
+      lessonDrawings({ ...shown, preview }, view.key, 'black').filter(
+        ({ kind }) => kind === 'label',
+      );
+    // A reply to the set-up in its guide, 6.Bg5?, drawn before 5...Bc5.
+    const bg5 = {
+      kind: 'guideRow',
+      at: keyAfter(...STAFFORD),
+      led: 'f8c5',
+      reply: 'c1g5',
+      mistake: true,
+      answer: 'f6e4',
+      ideas,
+    } as const;
+    // e4 and c5 are left to the numbers of the moves landing there, 3...Nxe4 and 1...Bc5.
+    expect(labels(bg5)).toEqual([
+      { kind: 'label', square: 'f6', text: '→e4', tone: 'main' },
+      { kind: 'label', square: 'f2', text: 'target', tone: 'target' },
+    ]);
+    // On the list row's preview, after 5...Bc5, the bishop is on c5.
+    const listed = {
+      kind: 'setup',
+      at: keyAfter(...STAFFORD, 'Bc5'),
+      mistake: 'c1g5',
+      reply: 'f6e4',
+      mates: true,
+      ideas,
+    } as const;
+    expect(labels(listed)).toEqual([
+      { kind: 'label', square: 'f6', text: '→e4', tone: 'main' },
+      { kind: 'label', square: 'c5', text: '→f2', tone: 'main' },
+      { kind: 'label', square: 'f2', text: 'target', tone: 'target' },
+    ]);
+    // A mistake that takes the learner's piece takes the bait, labelled first.
+    const takes = {
+      kind: 'setup',
+      at: keyAfter('e4', 'e5', 'Nf3', 'Nf6'),
+      mistake: 'f3e5',
+      mates: false,
+      ideas,
+    } as const;
+    expect(labels(takes)).toEqual([
+      { kind: 'label', square: 'e5', text: 'bait', tone: 'danger' },
+      { kind: 'label', square: 'f6', text: '→e4', tone: 'main' },
+      { kind: 'label', square: 'c5', text: '→f2', tone: 'main' },
+      { kind: 'label', square: 'e4', text: 'target', tone: 'target' },
+      { kind: 'label', square: 'f2', text: 'target', tone: 'target' },
+    ]);
+    // On a guide row, the mistake takes the bait after the move that led there.
+    const guideTakes = {
+      kind: 'guideRow',
+      at: keyAfter('e4', 'e5', 'Nf3'),
+      led: 'g8f6',
+      reply: 'f3e5',
+      mistake: true,
+      answer: 'd8e7',
+      ideas,
+    } as const;
+    expect(labels(guideTakes)).toContainEqual(
+      expect.objectContaining({ square: 'e5', text: 'bait' }),
+    );
+    // A mistake that takes nothing leaves no bait.
+    expect(labels({ ...takes, mistake: 'b1c3' })).not.toContainEqual(
+      expect.objectContaining({ text: 'bait' }),
+    );
+    // Without an idea, nothing is labelled.
+    expect(labels({ ...bg5, ideas: undefined })).toEqual([]);
+  });
+
+  it("labels every kind of idea's pieces, but never a piece the idea guards as a target", () => {
+    const { view, shown } = explore(ADVANCE);
+    // The Stafford's list row after 5.d3 Bc5: 6.Bg5 lands on g5, 6...Nxe4 on e4.
+    const at = keyAfter('e4', 'e5', 'Nf3', 'Nf6', 'Nxe5', 'Nc6', 'Nxc6', 'dxc6', 'd3', 'Bc5');
+    const labelled = (...ideas: Idea[]) =>
+      lessonDrawings(
+        {
+          ...shown,
+          preview: { kind: 'setup', at, mistake: 'c1g5', reply: 'f6e4', mates: true, ideas },
+        },
+        view.key,
+        'black',
+      ).flatMap((drawing) => (drawing.kind === 'label' ? [[drawing.square, drawing.text]] : []));
+    const purpose = (from: SquareName, relation: Relation, ...targets: SquareName[]): Idea => ({
+      type: 'purpose',
+      from,
+      relation,
+      targets,
+    });
+    expect(labelled(purpose('d8', 'defends', 'd4'))).toEqual([['d8', 'guards']]);
+    expect(labelled(purpose('c6', 'blocks', 'c5'))).toEqual([['c6', 'blocks']]);
+    expect(labelled(purpose('c5', 'pins', 'f2'))).toEqual([
+      ['c5', 'pins'],
+      ['f2', 'target'],
+    ]);
+    expect(labelled(purpose('c5', 'checks', 'e1'))).toEqual([
+      ['c5', 'check'],
+      ['e1', 'target'],
+    ]);
+    // Two targets don't fit a square: the first, and an ellipsis.
+    expect(labelled(purpose('c5', 'attacks', 'f2', 'b2'))).toEqual([
+      ['c5', '→f2…'],
+      ['f2', 'target'],
+      ['b2', 'target'],
+    ]);
+    expect(
+      labelled({ type: 'plan', side: 'black', routes: [{ from: 'd8', to: 'h4' }], goals: ['h2'] }),
+    ).toEqual([
+      ['d8', '→h4'],
+      ['h2', 'target'],
+    ]);
+    expect(labelled({ type: 'threat', side: 'black', move: 'd8h4' })).toEqual([['d8', '→h4']]);
+    expect(
+      labelled({
+        type: 'pressure',
+        side: 'black',
+        target: 'f2',
+        attackers: ['c5', 'd4'],
+        defenders: [],
+      }),
+    ).toEqual([['f2', 'target']]);
+    // One label a square: what a piece does before what it is a target of.
+    expect(labelled(purpose('f6', 'attacks', 'c5'), purpose('c5', 'controls', 'f2'))).toEqual([
+      ['f6', '→c5'],
+      ['c5', '→f2'],
+      ['f2', 'target'],
     ]);
   });
 

@@ -24,7 +24,14 @@ import {
 import type { OurTurn, TheirTurn } from '@/opportunity/setups';
 
 import { cached } from './cache';
-import { isBestDefence, type Lesson, type PositionKey, type SetupNode, type Uci } from './lesson';
+import {
+  isBestDefence,
+  type Lesson,
+  type Note,
+  type PositionKey,
+  type SetupNode,
+  type Uci,
+} from './lesson';
 import { startsWith } from './openings';
 import { lessonOpportunities, type SetupOpportunity } from './opportunities';
 import { guideMove, lineKeys } from './select';
@@ -82,6 +89,9 @@ export interface OpportunityGuide {
   readonly entering: GuideMove;
   /** The position the entering move is played in. */
   readonly enteringAt: PositionKey;
+  /** What the set-up is called and why it works, where the importer wrote them (`SetupMeasure.name`, `SetupMeasure.idea`). */
+  readonly name?: string;
+  readonly idea?: Note;
   /** The opponent's replies at the set-up, most played in the band first. */
   readonly replies: readonly GuideReply[];
   /** The list row's cause and effect: the likeliest mistake at the set-up, where there is one. */
@@ -130,8 +140,9 @@ export interface GuideLine {
   readonly then?: GuideLines;
 }
 
-/** What a guide is called: its entering move, "5…Bc5", until set-ups have names. */
-export const guideName = ({ entering }: OpportunityGuide) => shownMove(entering.san, entering.ply);
+/** What a guide is called: its set-up's name, like "Pin that backfires", else its entering move, "5…Bc5". */
+export const guideName = ({ name, entering }: OpportunityGuide) =>
+  name ?? shownMove(entering.san, entering.ply);
 
 /**
  * The guide a cue's card opens: that of the set-up where the cue's mistake
@@ -173,19 +184,24 @@ function lessonGuide(
   key: PositionKey,
   band: number | undefined,
 ): OpportunityGuide | undefined {
-  const lines = lesson.positions[key]?.setup?.lines;
+  const setup = lesson.positions[key]?.setup;
+  const lines = setup?.lines;
   if (!lines) return undefined;
   // The line in, without a band: whether it is listed doesn't depend on the band's numbers.
   const row = lessonOpportunities(lesson, undefined, []).setups.find((setup) => setup.key === key);
   if (!row) return undefined;
   const { line } = row;
   const defence = lines.moves.find(isBestDefence)?.uci;
-  return guideOf(
-    lesson.start,
-    line,
-    withDefence(storedLines(lesson, band, key, lines), defence),
-    beforeShare(lesson, line, band),
-  );
+  return {
+    ...guideOf(
+      lesson.start,
+      line,
+      withDefence(storedLines(lesson, band, key, lines), defence),
+      beforeShare(lesson, line, band),
+    ),
+    name: setup.name,
+    idea: setup.idea,
+  };
 }
 
 /** The share in `band` of the opponent's move before `line`'s last (the entering move), where the lesson counts it. */
@@ -396,12 +412,15 @@ export function guideRows(guide: OpportunityGuide): (GuideReply | undefined)[] {
   return [undefined, ...below(guide.replies)];
 }
 
-/** Whether the likeliest line after `reply` (each most played reply in turn) ends in mate. */
-function matesAfter(reply: GuideReply): boolean {
-  let at = reply;
-  while (at.replies.length) at = at.replies[0];
-  return at.end === 'mate';
+/** The rows of the likeliest line from `reply`: it, then each most played reply in turn, to the line's end. */
+export function likeliestLine(reply: GuideReply): GuideReply[] {
+  const rows = [reply];
+  for (let at = reply; at.replies.length;) rows.push((at = at.replies[0]));
+  return rows;
 }
+
+/** Whether the likeliest line after `reply` ends in mate. */
+const matesAfter = (reply: GuideReply) => likeliestLine(reply).at(-1)!.end === 'mate';
 
 /**
  * What a move at the board's position does in an opened guide's trap, for
@@ -532,6 +551,11 @@ function readRowPreview(guide: OpportunityGuide, row?: GuideReply): GuideRowPrev
     reply: line[answer - 1],
     mistake: row?.cost !== undefined,
     answer: line[answer],
+    // A reply to the set-up itself (the first move after `guide.line`) is drawn
+    // just before the entering move, whose arrow shows its piece's way to the
+    // set-up; a deeper row's board has moved on from the pieces the idea names.
+    ...(row?.move.ply === guide.line.length + 1 &&
+      guide.idea?.ideas && { ideas: guide.idea.ideas }),
   };
 }
 

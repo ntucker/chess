@@ -13,6 +13,7 @@ import { deeper, OPENING } from '@/opportunity/setups.fixture';
 
 import {
   cueGuide,
+  guideName,
   guideOf,
   walkedLines,
   rowLine,
@@ -99,6 +100,16 @@ describe('opportunityGuide', () => {
     });
     const [back] = lessonGuide(lesson, BC5, BAND_1400).replies[0].replies;
     expect(back).toMatchObject({ next: keyAfter(...BC5), replies: [], setsUp: false });
+  });
+
+  it("carries the set-up's name and idea where the importer wrote them (plan, piece 8)", () => {
+    const { setup } = SHIPPED.positions[keyAfter(...BC5)];
+    const guide = lessonGuide(SHIPPED, BC5, BAND_1400);
+    expect(guide.name).toBeDefined();
+    expect([guide.name, guide.idea]).toEqual([setup!.name, setup!.idea]);
+    // Called by its name, else by its entering move, as a saved set-up's guide is.
+    expect(guideName(guide)).toBe(setup!.name);
+    expect(guideName({ ...guide, name: undefined })).toBe('5…Bc5');
   });
 
   it('is the same with games removed from every learner move: our moves are never picked by games', () => {
@@ -333,6 +344,8 @@ describe('guideRowPreview', () => {
       reply: uciLine(...BC5, 'Bg5').at(-1),
       mistake: true,
       answer: uciLine(...BC5, 'Bg5', 'Nxe4').at(-1),
+      // The set-up's idea, whose pieces the preview labels (plan, piece 8).
+      ideas: guide.idea!.ideas,
     });
   });
 
@@ -351,6 +364,8 @@ describe('guideRowPreview', () => {
       reply: line.at(-1),
       mistake: true,
     });
+    // Its board no longer holds the set-up's pieces where the idea names them.
+    expect(guideRowPreview(guide, deeper).ideas).toBeUndefined();
     const be2 = uciLine(...BC5, 'Be2').at(-1)!;
     const stopping = storingLines(SHIPPED, BC5, { moves: [{ uci: be2 }] });
     const short = lessonGuide(stopping, BC5, BAND_1400);

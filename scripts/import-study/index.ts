@@ -13,7 +13,7 @@
  * (./finds) → measure every other mark's cost and gains (./finds) → write
  * the set-ups the book moves enter (./guideSetups) → write
  * the idea of each book move nothing explains with AI
- * (./explain) → drop variation names no position carries (./emptyVariations)
+ * (./explain) → name and explain each set-up with AI (./explain/setups) → drop variation names no position carries (./emptyVariations)
  * → count where each mark is judged (./finds) → add popularity →
  * checkLesson → write
  * assets/lessons/<id>.json, register it in src/resources/lesson.ts and list
@@ -28,7 +28,8 @@
  * only about comments that changed (all of them after a prompt.ts edit:
  * about 190 requests and an hour for the Caro-Kann), then rewrites the file
  * with the answers it used. The explain step keeps its answers the same way in
- * scripts/import-study/answers/<name>-explain.jsonl. --no-model takes answers
+ * scripts/import-study/answers/<name>-explain.jsonl, and the set-ups' names
+ * and ideas in <name>-setups.jsonl. --no-model takes answers
  * from the files only and calls no model; comments missing there keep the
  * importer's notes, and book moves missing there stay unexplained.
  * Stockfish's evaluations and the explorer's counts are kept the same way
@@ -73,6 +74,7 @@ import { claudeCli } from './convert/claude';
 import { withoutEmptyVariations } from './emptyVariations';
 import { engineCheck, ENGINES_OWN, type Evaluate, fillBook, sans } from './engineCheck';
 import { explainBookMoves, explainCli, explainReport } from './explain';
+import { explainSetups, setupCli, setupsReport } from './explain/setups';
 import { extractChapter } from './extract';
 import { lessonJson } from './lessonJson';
 import { mergeChapters, numberedChapterName, type ChapterName, type SourceTally } from './merge';
@@ -263,12 +265,21 @@ async function main() {
   const explained = await explainBookMoves(lesson, explainer.ask, stockfish.evaluate);
   lesson = explained.lesson;
   console.log(explainReport(explained.report));
+  // After the book moves' notes, so a set-up's idea is asked with the note its entering move shows.
+  const setupNamer = setupCli({
+    learner: info.side,
+    cacheFile: answersPath(info.id, '-setups'),
+    callModel,
+  });
+  const ideas = await explainSetups(lesson, setupNamer.ask);
+  lesson = ideas.lesson;
+  console.log(setupsReport(ideas.report));
   const named = withoutEmptyVariations(lesson);
   lesson = named.lesson;
   console.log(`variations dropped for naming no position: ${named.dropped.join(', ') || 'none'}`);
   stockfish.stop();
   // A run without the model can miss answers a run with it used, so it must not drop them.
-  if (callModel) for (const answers of [cli, explainer, stockfish]) answers.saveUsed();
+  if (callModel) for (const answers of [cli, explainer, setupNamer, stockfish]) answers.saveUsed();
   if (counting) {
     lesson = await addPathCounts(lesson, finds, explorer.ask);
     lesson = await withPopularity(lesson, explorer);
@@ -315,11 +326,13 @@ async function checkTraps(
 
 /**
  * A lesson's committed answers file for one step: `''` holds the model's
- * conversions, and `-explain`, `-stockfish` and `-explorer` the other steps'
+ * conversions, and `-explain`, `-setups`, `-stockfish` and `-explorer` the other steps'
  * answers, so a rerun rebuilds the same lesson file.
  */
-const answersPath = (lessonId: string, step: '' | '-explain' | '-stockfish' | '-explorer' = '') =>
-  join(ROOT, `scripts/import-study/answers/${lessonId}${step}.jsonl`);
+const answersPath = (
+  lessonId: string,
+  step: '' | '-explain' | '-setups' | '-stockfish' | '-explorer' = '',
+) => join(ROOT, `scripts/import-study/answers/${lessonId}${step}.jsonl`);
 
 /**
  * The lichess explorer answering from the lesson's committed answers file;

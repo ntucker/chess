@@ -14,6 +14,7 @@ import type { Lesson, Note, Uci } from '@/lesson/lesson';
 import { hash, legalMoves, pieces } from '../convert/comments';
 import { linesTo, san, sans, startOf, type Evaluate } from '../engineCheck';
 import { played } from '../study';
+import type { Refusal } from './judged';
 import type { UnexplainedMove } from './unexplained';
 
 /** One unexplained book move as the model reads it. */
@@ -47,7 +48,7 @@ export interface BookMove {
   /** Short notes the lesson already shows with this move (verdicts): never repeated. */
   readonly notesHere: readonly string[];
   /** Only when asked again: the notes written before and why they were refused. */
-  readonly refused?: readonly { readonly text: string; readonly why: string }[];
+  readonly refused?: readonly Refusal[];
 }
 
 /**

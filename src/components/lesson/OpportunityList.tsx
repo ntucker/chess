@@ -532,8 +532,8 @@ interface ListRow {
  * A measured set-up as a row: a press plays up to the learner's entering
  * move, for the learner to play it (Definition), and a preview shows its
  * likeliest cue. Set up is its reach, Trapped the share of its lines that end
- * above the baseline, Gain what each of those pays. Its name is its
- * likeliest named cue's.
+ * above the baseline, Gain what each of those pays. Its name is its guide's,
+ * else its likeliest named cue's.
  */
 function measuredRow(
   setup: SetupOpportunity,
@@ -555,9 +555,10 @@ function measuredRow(
       ...(cause
         ? { mistake: cause.reply.move.uci, reply: cause.reply.answer?.uci, mates: cause.mates }
         : { mistake: likeliest.move.uci, reply: likeliest.reply, mates: likeliest.mates }),
+      ...(guide?.idea?.ideas && { ideas: guide.idea.ideas }),
     },
     san,
-    name: cues.find(({ move }) => move.mistake?.name)?.move.mistake?.name,
+    name: guide?.name ?? cues.find(({ move }) => move.mistake?.name)?.move.mistake?.name,
     ...setupMeters(setup),
     mark,
     hint: guide ? OPENS_GUIDE : 'Plays the line up to your set-up move',
@@ -707,8 +708,9 @@ function Row({
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={[
-          name ?? mistake,
-          guide ? spokenCause(guide) : caption,
+          name,
+          mistake,
+          guide ? spokenCause(guide) : !name && caption,
           ...spokenMeters({ reach, share, gain }),
           mates && 'punished with mate',
           mark && SPOKEN_MARKS[mark],
@@ -730,7 +732,8 @@ function Row({
         <View style={STATIC.title} aria-hidden>
           {/* The mark beside the name, never cut off with it. */}
           <View style={STATIC.line}>
-            <Text role="body" numberOfLines={1} style={STATIC.shrink}>
+            {/* A name of a few words wraps rather than cut off beside the meters. */}
+            <Text role="body" numberOfLines={2} style={STATIC.shrink}>
               {name ?? <Notation>{mistake}</Notation>}
             </Text>
             {/* A guided row's caption marks its mate. */}

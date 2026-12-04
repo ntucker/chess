@@ -153,22 +153,30 @@ const idea = {
   ],
 };
 
-export const SCHEMA = object({
-  comments: {
-    type: 'array',
-    items: object({
-      id: { type: 'string' },
-      notes: {
-        type: 'array',
-        items: object({
-          about: { enum: NOTE_ABOUT },
-          text: { type: 'string' },
-          ideas: { type: 'array', items: idea },
-        }),
-      },
-    }),
-  },
-});
+/**
+ * The JSON Schema of an answer whose items each have an id, notes and the
+ * string fields `named` (a set-up's `name`, say).
+ */
+export const answersSchema = (named: readonly string[] = []) =>
+  object({
+    comments: {
+      type: 'array',
+      items: object({
+        id: { type: 'string' },
+        ...Object.fromEntries(named.map((field) => [field, { type: 'string' }])),
+        notes: {
+          type: 'array',
+          items: object({
+            about: { enum: NOTE_ABOUT },
+            text: { type: 'string' },
+            ideas: { type: 'array', items: idea },
+          }),
+        },
+      }),
+    },
+  });
+
+export const SCHEMA = answersSchema();
 
 /** `value` if it has the shape of one comment's answer (the schema's details are checked idea by idea later). */
 export function asAnswer(value: unknown): Answer | undefined {
