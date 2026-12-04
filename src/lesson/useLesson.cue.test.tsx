@@ -11,6 +11,7 @@ import { DEFAULT_SETTINGS } from '@/settings/settings';
 import { readShippedLesson, uciLine } from './lesson.fixture';
 import { FIXTURE_INDEX } from './openings.fixture';
 import { lineKeys } from './select';
+import { initialScreen, screenReducer } from './screen';
 import { useLesson } from './useLesson';
 
 // What useLesson reads besides the lesson and the game is stood in for
@@ -47,7 +48,14 @@ const renders: ReturnType<typeof useLesson>[] = [];
 const lesson = () => renders[renders.length - 1];
 
 function Lesson({ line = CUE }: { readonly line?: readonly string[] }) {
-  renders.push(useLesson(BERLIN, useReducer(gameReducer, line, startGame), { pending: false }));
+  renders.push(
+    useLesson(
+      BERLIN,
+      useReducer(gameReducer, line, startGame),
+      useReducer(screenReducer, initialScreen),
+      { pending: false },
+    ),
+  );
   return null;
 }
 

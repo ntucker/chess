@@ -37,7 +37,7 @@ import {
   estimateSource,
   isRepliesRequest,
   maiaReplies,
-  type Replies,
+  type SourceReplies,
   repliesFrom,
   type ReplySource,
   type Request,
@@ -194,12 +194,11 @@ function useStoreWalk<R extends { readonly requests: readonly Request[] }>(
     if (!ask) return undefined;
     const { line, side, source, lesson } = ask;
     const stores = replyStores(ctrl, source);
-    const { estimate } = stores;
     const analysis = (search: AnalysisSearch, spot: Spot) =>
       ctrl.get(PositionAnalysis, analysisKey(search, spot.line), state);
     const answers: Answers = {
       replies: (spot) => stores.replies.at(spot, state),
-      ...(estimate && { estimate: (spot: Spot) => estimate.at(spot, state) }),
+      estimate: (spot) => stores.estimate.at(spot, state),
       analysis: (spot, ranks) => analysis(searchOf('sketch', ranks), spot),
       patricia: (spot, ranks) => analysis(searchOf('patricia', ranks), spot),
       guideMoves: lesson
@@ -273,10 +272,9 @@ const NO_REQUESTS: readonly Request[] = [];
  * `estimate` (`estimateSource`) for where too few games reach a position.
  */
 function replyStores(ctrl: Controller, source: ReplySource) {
-  const estimate = estimateSource(source);
   return {
     replies: replyStore(ctrl, source),
-    estimate: estimate && replyStore(ctrl, estimate),
+    estimate: replyStore(ctrl, estimateSource(source)),
   };
 }
 
@@ -313,7 +311,7 @@ function replyStore(ctrl: Controller, source: ReplySource) {
   if (source.from === 'maia') {
     const { rating } = source;
     return {
-      at: (spot: Spot, state: State<unknown>): Replies | undefined => {
+      at: (spot: Spot, state: State<unknown>): SourceReplies | undefined => {
         const shares = ctrl.getResponse(getMaiaShares, rating, spot.line, state).data;
         return shares && maiaReplies(shares);
       },
@@ -325,7 +323,7 @@ function replyStore(ctrl: Controller, source: ReplySource) {
   }
   const { band } = source;
   return {
-    at: (spot: Spot, state: State<unknown>): Replies | undefined => {
+    at: (spot: Spot, state: State<unknown>): SourceReplies | undefined => {
       const counted = ctrl.getResponse(getExplorerCounts, band, spot.key, state).data;
       return counted && repliesFrom(spot.key, counted.counts, MIN_GAMES, counted.total);
     },

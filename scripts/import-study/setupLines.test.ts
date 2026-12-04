@@ -3,10 +3,10 @@ import { describe, expect, it } from '@jest/globals';
 import { settledAnalysis } from '@/evaluation/evaluation';
 import type { SetupNode } from '@/lesson/lesson';
 import type { OurTurn, TheirTurn } from '@/opportunity/setups';
-import { at as reached } from '@/opportunity/opportunity.fixture';
+import { at as reached, emptyEstimate } from '@/opportunity/opportunity.fixture';
 import { OPENING } from '@/opportunity/setups.fixture';
 import { MIN_GAMES } from '@/lesson/share';
-import { maiaReplies, type Replies, repliesFrom } from '@/opportunity/walk';
+import { maiaReplies, repliesFrom, type SourceReplies } from '@/opportunity/walk';
 
 import { choiceOrder, mergeLines, withAnswers, withBestDefence, withGames } from './setupLines';
 
@@ -147,9 +147,9 @@ const setup = { ...reached(`${OPENING} d3 Bc5`), reach: 1 };
 const uciOf = (sans: string) => reached(`${OPENING} d3 Bc5 ${sans}`).line.at(-1)!;
 
 describe('withGames', () => {
-  type Answer = (node: { key: string }, band: number) => Replies | undefined;
+  type Answer = (node: { key: string }, band: number) => SourceReplies | undefined;
   /** `replies` as `withGames` asks them, with Maia's `estimate` (none, by default). */
-  const counting = (replies: Answer, estimate: Answer = () => maiaReplies({})) => ({
+  const counting = (replies: Answer, estimate: Answer = emptyEstimate) => ({
     replies,
     estimate,
   });
@@ -165,22 +165,24 @@ describe('withGames', () => {
       { uci: uciOf('Be2') },
     ],
   };
-  // The first band plays 6.Bg5 300 times in 1,000, the second never.
+  // The first band plays 6.Bg5 300 times in 1,000, the second 50 times, too few to count after it.
   const answers = (key: string, band: number) =>
     key === setup.key
       ? repliesFrom(
           key,
-          band ? { [uciOf('Be2')]: 500 } : { [uciOf('Be2')]: 700, [uciOf('Bg5')]: 300 },
+          band
+            ? { [uciOf('Be2')]: 500, [uciOf('Bg5')]: 50 }
+            : { [uciOf('Be2')]: 700, [uciOf('Bg5')]: 300 },
           0,
           1000,
         )
       : repliesFrom(key, { [uciOf('Bg5 Nxe4 Bxd8')]: 120 }, 0, 300);
 
-  it("counts each band's games, the most played over every band first, asking only where a game of the band reaches", () => {
+  it("counts each band's games, the most played over every band first, asking only where enough of the band's games reach", () => {
     const asked: string[] = [];
     const known = new Set<string>();
     const asking =
-      (kind: string, answer: (key: string, band: number) => Replies): Answer =>
+      (kind: string, answer: (key: string, band: number) => SourceReplies): Answer =>
       ({ key }, band) => {
         const id = `${kind} ${band} ${key}`;
         if (known.has(id)) return answer(key, band);
@@ -204,7 +206,8 @@ describe('withGames', () => {
       result: undefined,
       ids: [`replies 0 ${setup.key}`, `replies 1 ${setup.key}`],
     });
-    // No game of the second band plays 6.Bg5, so its games aren't asked after it: Maia's estimate stands in.
+    // Only 50 games of the second band play 6.Bg5, under MIN_GAMES, so its games aren't asked after it:
+    // Maia's estimate stands in.
     expect(round()).toEqual({
       result: undefined,
       ids: [`replies 0 ${afterNxe4}`, `estimate 0 ${afterNxe4}`, `estimate 1 ${afterNxe4}`],
@@ -215,7 +218,7 @@ describe('withGames', () => {
         { uci: uciOf('Be2'), games: [700, 500] },
         {
           uci: uciOf('Bg5'),
-          games: [300, 0],
+          games: [300, 50],
           then: {
             moves: [
               {
@@ -282,7 +285,7 @@ describe('withGames', () => {
   // 6.Qe2 Qe7 7.Qd1 Qd8 comes back to the set-up.
   const shuffle = ['Qe2', 'Qe2 Qe7', 'Qe2 Qe7 Qd1', 'Qe2 Qe7 Qd1 Qd8'].map(uciOf);
   const everyone = counting((node) =>
-    repliesFrom(node.key, Object.fromEntries(shuffle.map((uci) => [uci, 50])), 0, 100),
+    repliesFrom(node.key, Object.fromEntries(shuffle.map((uci) => [uci, 500])), 0, 1000),
   );
 
   /** The line playing `ucis` one after another, ending with `end`. */

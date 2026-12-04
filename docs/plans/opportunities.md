@@ -16,8 +16,9 @@ plan doesn't depend on those links.
 ## Decisions (Nathaniel, 2026-11-22 to 2026-11-24)
 
 - Real lichess counts per rating band are the source of "how often". Maia is only the fallback: in
-  the app when no lichess account is connected, or where lichess has too few games (as its own run,
-  labeled estimates; see Shape).
+  the app when no lichess account is connected (as its own run, labeled estimates; see Shape), and
+  wherever fewer than `MIN_GAMES` of a band's games reach a position, since a share of so few games
+  says nothing (Nathaniel, 2026-12-03).
 - Every move the learner plays on the way to an opportunity must still be a good move (`labelMove`
   in `src/analysis/quality.ts`, where a book move counts as book).
 - One entry per position, however it is reached.
@@ -36,8 +37,8 @@ plan doesn't depend on those links.
   better.
 - The finder opens at any position (in a lesson, past a guide, in free play) and finds can be saved
   on the device. Publishing finds to other users is later and not in this plan.
-- In the app, "how often" comes from the learner's connected lichess account, else (no account, or
-  too few games) Maia on the device, as its own run. Each number says which source it came from.
+- In the app, "how often" comes from the learner's connected lichess account, else (no account) Maia
+  on the device, as its own run. Each run names its source.
 - In Practice, an opportunity common enough to count (see "Line to pass" in Rules) is a line to
   pass, and the opponent steers into it until it is passed. Inside one, the opponent also plays
   every reply played 10% or more. A dice mode (real rates) and guides extended to every common reply
@@ -107,9 +108,9 @@ plan doesn't depend on those links.
 - Flow: lesson file or network, into the store, through the pure functions, through `guidance.ts`
   (the only place anything is hidden), into components. Components send events to reducers and never
   write derived values back.
-- A score never mixes sources: the host picks one source for a whole finder run (lichess when the
-  account can answer, else Maia), and its finds carry that source's name. A thin lichess position
-  ends the walk there (Act III goes on, Rules). A list may show a run of each,
+- The host picks one source for a whole finder run (lichess when the account can answer, else
+  Maia), and its finds carry that source's name; Maia's estimate for the band stands in only where
+  too few games reach a position (Rules, Minimum games). A list may show a run of each,
   lichess rows first and Maia rows labeled estimates; their scores are never combined.
 - Pieces E, G, I, J, K and L must be checked on Android (touch, the haptic tick, the pager, the
   sign-in redirect, the Maia worklet in `src/maia/network.ts`, on-device search, the bookmark). H's
@@ -126,19 +127,20 @@ and found rate.
 
 **Chances.** Only the opponent's moves carry chances, so no number reads how often our side plays
 a move (the learner can learn to play anything). The opponent plays each move its rating band plays
-5% or more; rarer moves, and positions with fewer than `MIN_GAMES` games in the band, count as the
-opponent's best play.
+5% or more; rarer moves count as the opponent's best play. Where fewer than `MIN_GAMES` of the
+band's games reach a position, Maia's shares at the band's rating stand in (Nathaniel, 2026-12-03).
 
-**Our moves.** We choose our route, so every route of ours counts as certain, and our moves need
-not be the best: a worse move can pay if it leads the opponent into mistakes (the Stafford's
-3...Nc6, the London's 6.Qa4). At each of our turns the candidates are the guide's and the study's
-moves plus Stockfish's top three, each kept only while our score against best defence stays at
-`GAMBIT_FLOOR` (30%) or more; the best move always qualifies, even below it, and our own forced mate
-always does. `GAMBIT_FLOOR` moves from `scripts/import-study/engineCheck.ts` to `limits.ts`. Each
-set-up has one route: the guide's move, unless another candidate's expected result against the
-1400 band beats it by 5 points; the importer stores the choice. So `guideOrder`
-(`src/lesson/mistakes.ts`) stops ordering our moves by games, and the gain and Found rate, which read
-our side's replies, go.
+**Our moves.** We choose our route, so every route of ours counts as certain, and our moves need not
+be the best: a worse move can pay if it leads the opponent into mistakes (the Stafford's 3...Nc6,
+the London's 6.Qa4). At each of our turns the candidates are the guide's and the study's moves plus
+Stockfish's top three (the live list tries more first moves at the board, Patricia's among them:
+`LIVE_SETUP_LIMITS`), each judged by Stockfish and kept only while our score against best defence
+stays at `GAMBIT_FLOOR` (30%) or more; the best move always qualifies, even below it, and our own
+forced mate always does. `GAMBIT_FLOOR` moves from `scripts/import-study/engineCheck.ts` to
+`limits.ts`. Each set-up has one route: the guide's move, unless another candidate's expected result
+against the 1400 band beats it by 5 points; the importer stores the choice. So `guideOrder`
+(`src/lesson/mistakes.ts`) stops ordering our moves by games, and the gain and Found rate, which
+read our side's replies, go.
 
 **Set-up.** A set-up is a position one of our moves enters, with the opponent to move, where a
 reply the band plays 5% or more is a mistake (loses `MISTAKE_LOSS` or more). Its record sits on the
@@ -179,11 +181,14 @@ goes from about +8 on the board before 3...Nc6 to +20 on the board at 5.d3).
 **Stored and live.** Each side's moves and counts are stored once, by side, so one record serves
 both colors' lessons. The importer stores per band a set-up's concrete share and its mean score, the
 other lines' share and their mean cost, and the best-play score before the entering move, and stores
-the best-play score on each guide position; from these any board's payoff follows. It keeps set-ups
-whose payoff from the position before the entering move is 10 points (`MISTAKE_LOSS`) or more, plus
-every study trap. The live list ("From this position") sorts by score and shows any set-up with a
-payoff over 1 point, always including the best few ahead of the board. Payoffs the live finder
-estimates from sketches are labeled estimates and never ranked with stored ones. Besides
+the best-play score on each guide position; from these any board's payoff follows. A set-up's lines
+keep the counts of the opponent's replies and, where some band has fewer than `MIN_GAMES` games at
+a position, Maia's share per band (`SetupMove.estimate`), which `bandShare` reads for the thin
+bands. It keeps
+set-ups whose payoff from the position before the entering move is 10 points (`MISTAKE_LOSS`) or
+more, plus every study trap. The live list ("From this position") sorts by score and shows any
+set-up with a payoff over 1 point, always including the best few ahead of the board. Payoffs the
+live finder estimates from sketches are labeled estimates and never ranked with stored ones. Besides
 `GAMBIT_FLOOR`, the share floor, `MIN_GAMES`, the reach floor and these two payoff floors, nothing
 decides a set-up: `cueGain`, the Found rate, `minGain`, `estimateCoverage` and `keepScore` go.
 
@@ -237,13 +242,13 @@ setting.
   gain is 0 and marked an estimate. It is what a player at the cue scores more by knowing the
   punishment than by playing as the band does: a recapture everyone finds gains nothing (6.Bxd5
   Qxd5), a cue whose natural reply is wrong gains most (5.Nxf7 Kxf7). Replies under the share floor
-  are left out and the rest renormalised. Where the cue is thin, or the measured replies cover under
-  the coverage mark (`estimateCoverage`) of its games, the gain is an estimate and the report marks
-  it. Each measured reply the cue's final analysis doesn't list takes one full search (about 60 for
-  Stafford). Deriving the gain from stored moves instead, by writing each wrong cue reply as a
-  marked move, is rejected for now: it would put the learner's wrong replies in the guide tree and
-  change Practice's lists. A migrated trap's gain is absent, not 0, until the importer measures it
-  (piece D1 for Stafford, D3 for the rest).
+  are left out and the rest renormalised. Where the cue is thin and nothing estimates it, or the
+  measured replies cover under the coverage mark (`estimateCoverage`) of its games, the gain is an
+  estimate and the report marks it. Each measured reply the cue's final analysis doesn't list takes
+  one full search (about 60 for Stafford). Deriving the gain from stored moves instead, by writing
+  each wrong cue reply as a marked move, is rejected for now: it would put the learner's wrong
+  replies in the guide tree and change Practice's lists. A migrated trap's gain is absent, not 0,
+  until the importer measures it (piece D1 for Stafford, D3 for the rest).
 - **Clearly better**: a find is kept only where the learner's expected score at Act III's end is at
   least `keepScore` (0.6, a `limits.ts` gate setting). Act III follows the band's likely replies, so
   a practical trap survives where best defence would hold (6.Bc4 Ng4 is 0.58 against best defence,
@@ -258,14 +263,14 @@ setting.
   screened. It is a bare 5% test on every reply, with none exempt as some of the list's rows are.
   `limits.ts` starts it at `RARE_SHARE` (`src/lesson/select.ts`), the share under which the list
   calls a reply rare; if the gate moves it, `limits.ts` gets its own number.
-- **Minimum games**: a position fewer than 100 games reach (in the band) is too thin to judge, and
-  the walk (`Walk`) ends there: where the lichess host marks it thin (`repliesFrom`), or, without
-  asking, where the counts along the way show fewer play into it (the most any way in has shown so
-  far). A later way in that shows enough walks it again. Act III is not the walk: at a thin position
-  with no guide move it takes Stockfish's reply and goes on under its own ends, since the position
-  after the cue can be thin when the mistake's position was not (only the games that played the
-  mistake reach it). A Maia run has no thin positions; its walk ends at the reach floor and the ply
-  cap.
+- **Minimum games**: a position fewer than 100 games reach (in the band) is too thin to judge by its
+  counts: where the lichess host marks it thin (`repliesFrom`), or, without asking, where the counts
+  along the way show fewer play into it (the most any way in has shown so far). There Maia's
+  estimate for the band stands in (`repliesAt`, which the walk and Act III both read); the walk
+  carries the count down, so the positions after it ask Maia alone. A later way in that shows enough
+  lifts it: the walk walks it again by its counts and forgets the moves it took there and the
+  positions only those reached (`Walk.holds`). A Maia run has no thin positions; its walk ends at
+  the reach floor and the ply cap.
 - **Line to pass**: an opportunity whose mistake `countedReplies` counts (`src/lesson/cleanRun.ts`:
   10% over all bands, or the most played reply). Other finds show in the list and the finder but are
   never required. Piece C adds one exception to `countedReplies`, beside `COUNTED_SHARE`: a marked
@@ -284,12 +289,12 @@ setting.
   of its positions, Act III follows the first of them by the choice rule (`guideOrder`, below) and
   adds nothing, so the tree stays the one source for that line. Only where the guide has none does
   it add one reply: the most played, which `countedReplies` keeps, or, where the position is thin,
-  Stockfish's. That reply is then the only one in the tree there, so a clean run plays through it,
-  and it never adds a second line to pass (where the erring side is `Lesson.side`, a migrated trap,
-  that move is not a book move, so a clean run never plays it and it adds no line to pass either).
-  Where the guide's move is a better defence than the payoff assumed, Act III ends (its ends below);
-  it never adds a competing move to force the payoff. These guide moves are every move the guide has
-  at the erring side's position, book or not.
+  Maia's likeliest. That reply is then the only one in the tree there, so a clean run plays through
+  it, and it never adds a second line to pass (where the erring side is `Lesson.side`, a migrated
+  trap, that move is not a book move, so a clean run never plays it and it adds no line to pass
+  either). Where the guide's move is a better defence than the payoff assumed, Act III ends (its
+  ends below); it never adds a competing move to force the payoff. These guide moves are every move
+  the guide has at the erring side's position, book or not.
 - **The punishing side's Act III moves** also prefer the guide, by a different test: where the
   choice rule (`guideOrder`, below) gives the punishing side a guide move there, Act III follows its
   first as long as that move gives back less than `MISTAKE_LOSS` beside Stockfish's best in the same
@@ -325,11 +330,11 @@ Tests use hand-made fixture answers, including the Stafford 6.Bg5 find.
   lichess counts into that, dropping moves `recordedMove` rejects but counting their games),
   analyses (sketch or final) and the guide's moves (a lesson's moves at a position, by the choice
   rule `guideOrder`) that the host has so far. It returns the finds so far (kept, dropped as not
-  clearly better, and off the guide; Rules), where walks ended thin, and the requests still missing,
-  most useful first: a position's replies, a sketch, or a full search, each naming its line and
-  position. It takes no band, since the host's answers belong to one. The script loops over it; the
-  app derives it from the store. No async generator and no queue. The hosts take the guide's moves
-  from `guideOrder`.
+  clearly better, and off the guide; Rules), where walks ended thin (only where the source has no
+  estimate), and the requests still missing, most useful first: a position's replies, a sketch, or a
+  full search, each naming its line and position. It takes no band, since the host's answers belong
+  to one. The script loops over it; the app derives it from the store. No async generator and no
+  queue. The hosts take the guide's moves from `guideOrder`.
 - The walk is best-first by reach from the start (reach 1), on `LikeliestFirst`
   (`src/lesson/likeliestFirst.ts`, made generic over what it holds). At the erring side's turn it
   screens every reply over the share floor with a sketch, confirms each reply at or over the cost
@@ -337,8 +342,8 @@ Tests use hand-made fixture answers, including the Stafford 6.Bg5 find.
   built from there (Act III is not part of the walk). Replies under the cost floor, and mistakes
   whose gain is under `minGain`, continue the walk. At the punishing side's turn it follows the
   guide's moves, else Stockfish's best. The walk stops where the game is over, below the reach floor
-  (along the path it arrived by, since it is best-first by that), past the ply cap (counted in
-  full), or at a thin position; Act III continues past a thin position (Rules). One find per cue; a
+  (along the path it arrived by, since it is best-first by that), or past the ply cap (counted in
+  full); at a thin position it and Act III read Maia's estimate (Rules). One find per cue; a
   position reached again isn't walked again unless another way in lifts it from thin, but its reach
   counts every way in (Rules). Every move goes through `legalChild` (`walk.ts`), which throws on an
   illegal one, since every source promises legal moves.
@@ -357,10 +362,8 @@ A script that runs the core over the Stafford lesson only, with the importer's l
 (`lichessExplorer`, `scripts/import-study/popularity.ts`) and Node Stockfish, and writes a ranked
 report to the project files. It changes no lesson file. Its answers go in its own files,
 `scripts/import-study/answers/<id>-opportunities-*.jsonl`, which no other step prunes (as
-`coverOpponent.ts` keeps its own; piece D1 reads them); commit them. It runs on lichess only: a thin
-position ends the walk (the search for another mistake; each find's Act III still finishes, Rules),
-and the report counts how many walks ended thin and at what depth, so the gate can judge whether a
-Maia supplement in the script is worth building. None is built now.
+`coverOpponent.ts` keeps its own; piece D1 reads them); commit them. It runs on lichess, with Maia's
+estimate at thin positions (Rules, Minimum games).
 
 Gate: Nathaniel reads the top 20 finds and the dropped ones and sets the `limits.ts` settings that
 Rules and piece A name (not the cost floor) before any lesson file changes. The report prints the
@@ -595,16 +598,17 @@ that move's UCI, so a castle stays the king taking its rook there), and exports 
 `lineMove` of the move (`src/game/replay.ts`), the name lesson lines and the game record, so a
 castle's share matches the line. The shares form a host source labeled `maia` for a whole run.
 Checks first how close they come to lichess's at the same rating. Maia finds are labeled estimates
-and listed after lichess ones, never ranked together.
+and listed after lichess ones, never ranked together. Maia also stands in inside a lichess run at
+thin positions (Rules, Minimum games).
 
 ### Piece K: Finder in the app
 
 The core run from any position, derived from the store and memoized on its only inputs, the answers
 it reads: engine answers through `useAnalysis` and replies through I or J. It has no queue of its
-own. Finds join the list page as they are confirmed, each number's source labeled. The cue
+own. Finds join the list page as they are confirmed, each run's source named. The cue
 replies' searches for the gain run at sketch depth first, and the ranking updates as full results
 arrive, with no stored list.
-The finder's searches use the existing Stockfish watch and queue behind whatever the board is
+The finder's engine searches queue behind whatever the board is
 watching: they never become the newest request (the engine searches the newest position first) while
 the board shows a position, or `decide` would stop the bar's and the lesson's searches. Measures
 first how long the first find takes on a phone, with lichess's pacing (one request every 2.5 s) and

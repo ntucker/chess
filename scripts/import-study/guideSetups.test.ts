@@ -40,6 +40,7 @@ function fakeHost(answers: Answers): FinderHost {
   return {
     answers: {
       replies: (spot) => (has('replies', spot) ? answers.replies(spot) : undefined),
+      estimate: answers.estimate,
       analysis: (spot) =>
         has('full', spot) || has('sketch', spot) ? answers.analysis(spot) : undefined,
     },

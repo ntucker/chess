@@ -1,4 +1,4 @@
-import { describe, expect, it } from '@jest/globals';
+import { describe, expect, it, jest } from '@jest/globals';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -151,7 +151,7 @@ describe('lichessExplorer', () => {
   const answer = (status: number, body: unknown = {}) =>
     new Response(JSON.stringify(body), { status });
 
-  it('waits a minute after a 429, sends the token, and answers from its cache after', async () => {
+  it('waits a minute after a 429 and says so, sends the token and its name, and answers from its cache after', async () => {
     const cacheFile = join(mkdtempSync(join(tmpdir(), 'explorer-')), 'explorer.jsonl');
     const replies = [
       answer(429),
@@ -164,6 +164,7 @@ describe('lichessExplorer', () => {
       return replies.shift()!;
     }) as typeof globalThis.fetch;
     const sleep = async (ms: number) => void waits.push(ms);
+    const log = jest.spyOn(console, 'log').mockImplementation(() => {});
 
     const explorer = lichessExplorer({
       token: 'secret',
@@ -177,8 +178,13 @@ describe('lichessExplorer', () => {
     const [wait, ...more] = waits.filter((ms) => ms > 0);
     expect(wait).toBeGreaterThan(59_000);
     expect(more).toEqual([]);
+    expect(log).toHaveBeenCalledWith('lichess explorer: 429, pausing');
+    log.mockRestore();
     expect(requests[0][0].searchParams.get('ratings')).toBe('1400');
-    expect(requests[0][1]?.headers).toEqual({ Authorization: 'Bearer secret' });
+    expect(Object.fromEntries(new Headers(requests[0][1]?.headers))).toEqual({
+      authorization: 'Bearer secret',
+      'user-agent': 'opening-lesson-importer',
+    });
 
     const resumed = lichessExplorer({ cacheFile, today: '2026-12-01', fetch, sleep });
     // Before any answer, the counts would be today's.
@@ -187,6 +193,40 @@ describe('lichessExplorer', () => {
     expect(requests).toHaveLength(2);
     // The answer keeps the date lichess gave it, not the rerun's.
     expect(resumed.answeredOn()).toBe('2026-11-21');
+  });
+
+  it('asks again after the network fails, waiting longer each time, and gives up after about two minutes', async () => {
+    const cacheFile = join(mkdtempSync(join(tmpdir(), 'explorer-')), 'explorer.jsonl');
+    const log = jest.spyOn(console, 'log').mockImplementation(() => {});
+    let failures = 2;
+    const fetch = (async () => {
+      if (failures-- > 0) throw new TypeError('fetch failed');
+      return answer(200, { moves: [{ uci: 'e2e4', white: 5, draws: 1, black: 4 }] });
+    }) as typeof globalThis.fetch;
+    const waits: number[] = [];
+    const sleep = async (ms: number) => void waits.push(ms);
+    const open = () => lichessExplorer({ cacheFile, today: '2026-12-04', fetch, sleep });
+
+    expect((await open().ask(key(), 1400)).counts).toEqual({ e2e4: 10 });
+    expect(waits.filter((ms) => ms > 0)).toEqual([5_000, 10_000]);
+
+    failures = Infinity;
+    waits.length = 0;
+    await expect(open().ask(key(), 1600)).rejects.toThrow('fetch failed');
+    const retries = waits.filter((ms) => ms > 0);
+    expect(retries).toHaveLength(5);
+    expect(retries.reduce((sum, ms) => sum + ms, 0)).toBeGreaterThan(120_000);
+    log.mockRestore();
+
+    // A request lichess can't be sent is a bug, not the network: it fails at once.
+    const refused = (async () => {
+      throw new TypeError('Failed to parse URL');
+    }) as typeof globalThis.fetch;
+    waits.length = 0;
+    await expect(
+      lichessExplorer({ cacheFile, fetch: refused, sleep }).ask(key(), 1800),
+    ).rejects.toThrow('Failed to parse URL');
+    expect(waits.filter((ms) => ms > 0)).toEqual([]);
   });
 
   it('asks again for a cached answer without the total when asked for one', async () => {

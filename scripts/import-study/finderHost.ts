@@ -28,6 +28,7 @@ import { type Analysis, SKETCH_DEPTH, sketched } from '@/evaluation/evaluation';
 import type { Lesson, PositionKey, Uci } from '@/lesson/lesson';
 import { guideOrder } from '@/lesson/mistakes';
 import { findOpportunities, type FinderInput, type FinderResult } from '@/opportunity/finder';
+import type { MaiaRating } from '@/maia/ratings';
 import { MIN_GAMES } from '@/opportunity/limits';
 import {
   type Answers,
@@ -36,6 +37,7 @@ import {
   maiaReplies,
   type ReplySource,
   type Replies,
+  type SourceReplies,
   repliesFrom,
   type Request,
   requestId,
@@ -109,10 +111,15 @@ export const finderHost = async (lesson: Lesson, band: number): Promise<FinderHo
 
 /**
  * A host per band of `bands` over `lesson`, in their order, as `finderHost`
- * makes one: they share one engine, the answers files and the guide, so a
- * search one host got is known to all, and `stop` (any host's) stops them all.
+ * makes one: they share `engines` engines, the answers files and the guide,
+ * so a search one host got is known to all, and `stop` (any host's) stops
+ * them all.
  */
-export const bandHosts = (lesson: Lesson, bands: readonly number[]): Promise<HostGroup> =>
+export const bandHosts = (
+  lesson: Lesson,
+  bands: readonly number[],
+  engines = 1,
+): Promise<HostGroup> =>
   hosts(
     bands.map((band) => ({ from: 'lichess', band })),
     join(ROOT, `scripts/import-study/answers/${lesson.id}-opportunities-`),
@@ -121,6 +128,7 @@ export const bandHosts = (lesson: Lesson, bands: readonly number[]): Promise<Hos
       const played = guideOrder(lesson, key, lesson.side);
       return played.length ? played.map((move) => move.uci) : undefined;
     },
+    engines,
   );
 
 /**
@@ -183,15 +191,14 @@ async function hosts(
 
   const hosted = sources.map((source): FinderHost => {
     const repliesAt = replySource(source, explorer);
-    const estimate = estimateSource(source);
-    const estimateAt = estimate && replySource(estimate, explorer);
+    const estimateAt = replySource(estimateSource(source), explorer);
     // By position. Maia reads the moves before a position too, so a Maia run keeps
     // the answer from the first move order that reaches it.
-    const replies = new Map<string, Replies>();
+    const replies = new Map<string, SourceReplies>();
     const estimates = new Map<string, Replies>();
     const ask = async ({ kind, spot }: Request) => {
       if (kind === 'replies') replies.set(spot.key, await repliesAt(spot));
-      else if (estimateAt) estimates.set(spot.key, await estimateAt(spot));
+      else estimates.set(spot.key, await estimateAt(spot));
     };
     /** Gets every missing answer: the replies one at a time (the explorer is paced), Stockfish's beside them on the engines. */
     const answer = async (requests: readonly Request[]) => {
@@ -207,7 +214,7 @@ async function hosts(
     return {
       answers: {
         replies: ({ key }) => replies.get(key),
-        ...(estimateAt && { estimate: ({ key }: Spot) => estimates.get(key) }),
+        estimate: ({ key }) => estimates.get(key),
         analysis,
         guideMoves,
       },
@@ -225,13 +232,19 @@ async function hosts(
 function replySource(
   source: ReplySource,
   explorer: LichessExplorer | undefined,
-): (spot: Spot) => Promise<Replies> {
+): (spot: Spot) => Promise<SourceReplies> {
   if (source.from === 'maia') {
-    const shares = nodeMaiaShares(source.rating);
-    return async ({ line }) => maiaReplies(shares(line));
+    const replies = maiaRepliesAt(source.rating);
+    return async ({ line }) => replies(line);
   }
   if (!explorer) throw new Error('A lichess source needs the explorer');
   return async ({ key }) => explorerReplies(key, await explorer.ask(key, source.band));
+}
+
+/** Maia `rating`'s replies after a line from the start (`nodeMaiaShares`), as the finder's. */
+export function maiaRepliesAt(rating: MaiaRating): (line: readonly Uci[]) => SourceReplies {
+  const shares = nodeMaiaShares(rating);
+  return (line) => maiaReplies(shares(line));
 }
 
 /** The explorer's answer at `key` as the finder's replies (`repliesFrom`, thin under `MIN_GAMES`). */

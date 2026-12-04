@@ -70,11 +70,11 @@ export interface Find {
   readonly share: number;
   /** The expected score (0 to 1) the mistake gives away, from full searches: the mistake gate, carried into the lesson's mark; not ranked. */
   readonly cost: number;
-  /** The share of games at the cue that play an accepted reply (Maia's, where few games reach it); absent where the cue is thin and nothing estimates it. */
-  readonly found?: number;
+  /** The share of games at the cue that play an accepted reply (Maia's, where few games reach it). */
+  readonly found: number;
   /** What knowing the cue is worth per game at it (`gainIfKnown`). */
   readonly gain: number;
-  /** Set where the gain is an estimate: the cue is thin and nothing estimates it, or its measured replies cover under half. */
+  /** Set where the gain is an estimate: the cue's measured replies cover under half its games. */
   readonly estimate?: true;
   /** `reach` × `share` × `gain` (`findScore`): the expected score knowing the opportunity is worth per game. */
   readonly score: number;
@@ -94,9 +94,6 @@ export interface FinderInput {
   readonly limits?: Partial<Limits>;
 }
 
-/** A position where the walk ended because it is thin, and the share of games that reach it. */
-export type ThinEnd = Pick<Node, 'line' | 'key' | 'reach'>;
-
 export interface FinderResult {
   /** Finds on the guide, best first (`byScore`), each leaving the learner clearly better where Act III ends. */
   readonly finds: readonly Find[];
@@ -104,8 +101,6 @@ export interface FinderResult {
   readonly dropped: readonly Find[];
   /** Finds off the guide, kept or not, best first: evidence only, never written into a lesson. */
   readonly offGuide: readonly Find[];
-  /** Where the walk ended thin, most reached first. */
-  readonly thin: readonly ThinEnd[];
   /** The answers still missing, most useful first. Empty once the walk is done. */
   readonly requests: readonly Request[];
 }
@@ -120,9 +115,10 @@ export interface FinderResult {
  * punishing side's move (its own moves, else Stockfish's best). A mistake
  * whose punishment nearly everyone finds (gain under `minGain`) is no find,
  * and the walk goes on past it. The walk (`Walk`) stops where the game is
- * over, at thin positions, below the reach floor and past the ply cap; a
- * position reached again is not walked again, though its reach counts every
- * way in (`reachOf`), and a cue several mistakes lead to is one find.
+ * over, below the reach floor and past the ply cap, and reads Maia's
+ * estimate at a thin position (`repliesAt`); a position reached again is not
+ * walked again, though its reach counts every way in (`reachOf`), and a cue
+ * several mistakes lead to is one find.
  */
 export function findOpportunities({
   start,
@@ -144,7 +140,7 @@ export function findOpportunities({
       continue;
     }
     const replies = walk.replies(node);
-    if (!replies || replies === 'thin') continue;
+    if (!replies) continue;
     for (const { reply, confirmed } of erringSteps(node, replies, context)) {
       walk.follow(node, reply, !!confirmed);
       if (confirmed) append(finds, reply.next.key, { confirmed, from: node.key, next: reply.next });
@@ -180,16 +176,12 @@ export function findOpportunities({
       };
     })
     .sort(byScore);
-  const thin = walk.thin
-    .map(({ line, key }) => ({ line, key, reach: reach(key, false) }))
-    .sort((a, b) => b.reach - a.reach);
   const kept = (find: Find) => keeps(find, limits);
   const guided = sorted.filter((find) => find.onGuide);
   return {
     finds: guided.filter(kept),
     dropped: guided.filter((find) => !kept(find)),
     offGuide: sorted.filter((find) => !find.onGuide),
-    thin,
     requests,
   };
 }
@@ -250,8 +242,8 @@ function erringSteps(node: Node, replies: readonly Reply[], context: Context): E
 
 /**
  * Whether knowing the punishment is worth a find: its gain reaches
- * `minGain`, or the gain is only an estimate (a thin cue, or too few of its
- * replies measured), which isn't enough to rule it out.
+ * `minGain`, or the gain is only an estimate (too few of the cue's replies
+ * measured), which isn't enough to rule it out.
  */
 const worthKnowing = ({ gain, estimate }: Confirmed, { minGain }: Limits) =>
   estimate || gain >= minGain;
@@ -277,11 +269,9 @@ function confirm(
   const played = repliesAt(cue, undefined, context);
   const best = legalChild(cue, replies[0], 0);
   const rest = payoff(best, { before, cue: after }, context);
-  const known = played && cueGain(cue, after, played, context);
+  const known = played && cueGain(cue, after, played.shares, context);
   if (!played || !rest || !known) return 'pending';
-  const found = played.thin
-    ? undefined
-    : replies.reduce((sum, uci) => sum + (played.shares[uci] ?? 0), 0);
+  const found = replies.reduce((sum, uci) => sum + (played.shares[uci] ?? 0), 0);
   const { gain, estimate } = known;
   const guideReply = answers.guideMoves?.(cue)?.[0];
   return {
@@ -295,28 +285,29 @@ function confirm(
     ...(guideReply !== undefined && !replies.includes(guideReply) && { guideReply }),
     share,
     cost,
-    ...(found !== undefined && { found }),
+    found,
     gain,
     ...(estimate && { estimate: true as const }),
   };
 }
 
 /**
- * What knowing the cue is worth where its band plays `played` there
- * (`gainIfKnown`), from `after`, the cue's final analysis, and whether that
- * is an estimate (Rules); undefined while a reply awaits its full search.
- * The importer calls it again for each band's replies at a find's cue.
+ * What knowing the cue is worth where its band plays its replies there by
+ * `shares` (`gainIfKnown`), from `after`, the cue's final analysis, and
+ * whether that is an estimate (Rules); undefined while a reply awaits its
+ * full search. The importer calls it again for each band's replies at a
+ * find's cue.
  */
 export function cueGain(
   cue: Node,
   after: FinalAnalysis,
-  played: Replies,
+  shares: Replies['shares'],
   context: Context,
 ): { readonly gain: number; readonly estimate: boolean } | undefined {
-  const losses = replyLosses(cue, after, played.shares, context);
+  const losses = replyLosses(cue, after, shares, context);
   if (!losses) return undefined;
-  const { gain, covered } = gainIfKnown(played.shares, losses);
-  return { gain, estimate: played.thin || covered < context.limits.estimateCoverage };
+  const { gain, covered } = gainIfKnown(shares, losses);
+  return { gain, estimate: covered < context.limits.estimateCoverage };
 }
 
 /**
