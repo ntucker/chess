@@ -183,7 +183,7 @@ describe('Walk', () => {
       yielded.push(node.key);
       held.set(node.key, node);
       if (node.pos.turn === 'black') {
-        const uci = ours.get(node.key) ?? more.ours?.get(node.key);
+        const uci = more.ours?.get(node.key) ?? ours.get(node.key);
         if (uci) walk.play(node, uci, false);
         continue;
       }
@@ -260,6 +260,26 @@ describe('Walk', () => {
     } finally {
       games('d4 d5', { Nf3: 2000 });
       counts.delete(at('d4 d5 e3 Nf6').key);
+    }
+  });
+
+  it("walks a lifted position's replies by the counts, though Maia's are still queued", () => {
+    // 1.d4 Nf6 2.Nf3 d5 lifts 1.Nf3 d5 2.d4 Nf6 itself, walked by Maia's 3.c4 at 15% when its
+    // 2,000 games play it a tenth of the time: Maia's 3.c4 is still queued and more reached.
+    games('d4 Nf6', { Nf3: 2000 });
+    games('Nf3 d5 d4 Nf6', { c4: 100, e3: 900 });
+    const [d4, nf3] = [at('d4'), at('d4 Nf6 Nf3')];
+    try {
+      const { held } = walkedWithMaia(0.85, {
+        ours: new Map([
+          [d4.key, sanToUci(d4.pos, 'Nf6')!],
+          [nf3.key, sanToUci(nf3.pos, 'd5')!],
+        ]),
+      });
+      expect(held.get(at('Nf3 d5 d4 Nf6 c4').key)?.reach).toBeCloseTo(0.45 * 0.1);
+    } finally {
+      games('Nf3 d5 d4 Nf6', { c4: 500 });
+      counts.delete(at('d4 Nf6').key);
     }
   });
 

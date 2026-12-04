@@ -661,7 +661,7 @@ function setupsFrom(
   // Asked for first: every set-up's payoff counts from the board's score, so none shows without it.
   const boardAnalysis = measure === 'full' ? full(walk.opening) : sketch(walk.opening);
   const board = boardAnalysis && scoreOf(boardAnalysis);
-  // Each set-up candidate: the position, and each move into it with what it gives away.
+  // Each set-up candidate, by its position: each move into it with what it gives away.
   const entered = new Map<PositionKey, Way[]>();
   const mistakesFound = new Map<string, SetupMistake[] | undefined>();
   // Each set-up's lines as far as the answers go, measured or not (`measureSetup`'s `walked`).
@@ -699,14 +699,14 @@ function setupsFrom(
   return { setups, board, requests, cut, walked };
 
   /**
-   * The set-up the position `ways` enter is, if a likely reply there is a
+   * The set-up at the position `ways` enter, if a likely reply there is a
    * mistake and its payoff clears `minPayoff`; undefined too while answers
    * are missing. The row starts at the most reached way in. A full measure
    * also records the lines it walked there in `walked`, measured or not.
    */
   function setupAt(ways: readonly Way[]): Setup | undefined {
     // Only the ways the walk still holds: a lift may have forgotten the rest (`Walk.holds`).
-    // The position is the first held way's node, by the move order the walk holds.
+    // `ways` are in the order the walk took them: the first held one gives the position's node.
     const kept = ways.filter(({ to }) => walk.holds(to));
     const node = kept[0]?.to;
     if (!node || walk.endedThin(node.key)) return undefined;

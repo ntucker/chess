@@ -288,8 +288,10 @@ export class Walk implements Iterable<Node> {
   /** Every position the moves taken lead to from the opening, the opening too. */
   private reachedKeys: Set<PositionKey>;
   private readonly thinEnds = new Map<PositionKey, Node>();
-  /** The position walked that each node was reached from (`holds`). */
-  private readonly cameFrom = new WeakMap<Node, Node>();
+  /** The node walked that each node was reached from, and on which of its walks (`holds`). */
+  private readonly cameFrom = new WeakMap<Node, { from: Node; walk: number }>();
+  /** How many times each node was walked: a lift walks it again. */
+  private readonly walks = new WeakMap<Node, number>();
 
   constructor(
     start: string,
@@ -311,6 +313,7 @@ export class Walk implements Iterable<Node> {
       if (this.visited.has(node.key) || node.line.length > this.lastPly || resultAt(node)) continue;
       if (!this.holds(node)) continue;
       this.visited.set(node.key, node);
+      this.walks.set(node, (this.walks.get(node) ?? 0) + 1);
       yield node;
     }
   }
@@ -330,14 +333,20 @@ export class Walk implements Iterable<Node> {
   }
 
   /**
-   * Whether the walk still reaches `node` the way it came: from the position
-   * walked before it, by a move still taken. A lift forgets the rest
-   * (`reached`), though a later way can reach their positions again.
+   * Whether the walk still reaches `node` the way it came: from the node
+   * walked before it, on its latest walk, by a move still taken. A lift
+   * forgets the rest (`reached`) and walks the lifted position again by its
+   * counts, though a later way can reach the forgotten positions again.
    */
   holds(node: Node) {
     if (node === this.opening) return true;
-    const from = this.cameFrom.get(node);
-    return from !== undefined && this.walkedAt(from) && this.taken.has(moveId(from.key, node.key));
+    const came = this.cameFrom.get(node);
+    return (
+      came !== undefined &&
+      this.walkedAt(came.from) &&
+      this.walks.get(came.from) === came.walk &&
+      this.taken.has(moveId(came.from.key, node.key))
+    );
   }
 
   /** Whether the walk ended at `key` as thin (`thin`). */
@@ -415,7 +424,7 @@ export class Walk implements Iterable<Node> {
   ) {
     if (!this.walkedAt(node)) return;
     this.record({ from: node.key, to: next.key, ...move });
-    this.cameFrom.set(next, node);
+    this.cameFrom.set(next, { from: node, walk: this.walks.get(node)! });
     this.raiseGames(next.key, games);
     if (walkOn) this.frontier.push(next);
   }
