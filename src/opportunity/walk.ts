@@ -27,16 +27,24 @@ import type { Limits } from './limits';
 export type MoveCounts = Readonly<Record<Uci, number>>;
 
 /**
- * A position's replies as the run's one source gives them: each move's share
- * of the games there (0 to 1; a move missing was not played), and whether too
- * few games reach the position to judge it (`repliesAt`).
- * Every key is a legal move there (`repliesFrom` drops any that isn't).
+ * A position's replies: each move's share of the games there (0 to 1; a move
+ * missing was not played). Every key is a legal move there (`repliesFrom`
+ * drops any that isn't).
  */
 export interface Replies {
   readonly shares: Readonly<Record<Uci, number>>;
-  readonly thin: boolean;
   /** The games that reach the position, where the source counts them (lichess); a move's share of them is the games that play it. */
   readonly games?: number;
+}
+
+/**
+ * The replies as the run's one source gives them (`Answers.replies`), and
+ * whether too few games reach the position to judge it by them: lichess's
+ * counts can be thin, Maia's never are. Where they are thin, Maia's
+ * estimate stands in (`repliesAt`), so the walk never sees `thin`.
+ */
+export interface SourceReplies extends Replies {
+  readonly thin: boolean;
 }
 
 /** A position the finder asks about: the line from the start that reaches it, and its key. */
@@ -65,7 +73,7 @@ export const estimateSource = (source: ReplySource): ReplySource =>
 /** What the host knows so far. Each lookup is undefined until the host has the answer. */
 export interface Answers {
   /** The replies played at the position (one source and band for the whole run). */
-  replies(spot: Spot): Replies | undefined;
+  replies(spot: Spot): SourceReplies | undefined;
   /**
    * The replies from `estimateSource`: Maia's, at the rating nearest the
    * run's band, standing in where too few games reach a position to judge it
@@ -214,15 +222,15 @@ export function walkTo(start: string, line: readonly Uci[]): Node | undefined {
  * there (`Walk.gamesAt`), if known: the counts, unless too few games reach it
  * to judge by them (`thinBy`: by `bound` without asking, else by their own
  * total). There Maia's estimate stands in (`Answers.estimate`), keeping the
- * games as the bound below, so the positions after it ask Maia alone. Never
- * thin; undefined while an answer is missing, which it asks for.
+ * games as the bound below, so the positions after it ask Maia alone.
+ * Undefined while an answer is missing, which it asks for.
  */
 export function repliesAt(
   node: Spot,
   bound: number | undefined,
   { answers, ask }: Pick<Context, 'answers' | 'ask'>,
 ): Replies | undefined {
-  let counted: Replies | undefined;
+  let counted: SourceReplies | undefined;
   if (!thinBy(bound)) {
     counted = answers.replies(node);
     if (!counted) {
@@ -503,7 +511,7 @@ export function repliesFrom(
   counts: MoveCounts,
   minGames: number,
   total?: number,
-): Replies {
+): SourceReplies {
   const pos = parsePositionKey(key);
   if (!pos) throw new Error(`Not a position key: ${key}`);
   const listed = Object.values(counts).reduce((sum, games) => sum + games, 0);
@@ -523,7 +531,7 @@ export function repliesFrom(
  * an estimate of how people of its rating play, which is never thin, so a
  * Maia run's walk ends only at the reach floor and the ply cap.
  */
-export const maiaReplies = (shares: Readonly<Record<Uci, number>>): Replies => ({
+export const maiaReplies = (shares: Readonly<Record<Uci, number>>): SourceReplies => ({
   shares,
   thin: false,
 });

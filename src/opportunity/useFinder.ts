@@ -37,7 +37,7 @@ import {
   estimateSource,
   isRepliesRequest,
   maiaReplies,
-  type Replies,
+  type SourceReplies,
   repliesFrom,
   type ReplySource,
   type Request,
@@ -311,7 +311,7 @@ function replyStore(ctrl: Controller, source: ReplySource) {
   if (source.from === 'maia') {
     const { rating } = source;
     return {
-      at: (spot: Spot, state: State<unknown>): Replies | undefined => {
+      at: (spot: Spot, state: State<unknown>): SourceReplies | undefined => {
         const shares = ctrl.getResponse(getMaiaShares, rating, spot.line, state).data;
         return shares && maiaReplies(shares);
       },
@@ -323,7 +323,7 @@ function replyStore(ctrl: Controller, source: ReplySource) {
   }
   const { band } = source;
   return {
-    at: (spot: Spot, state: State<unknown>): Replies | undefined => {
+    at: (spot: Spot, state: State<unknown>): SourceReplies | undefined => {
       const counted = ctrl.getResponse(getExplorerCounts, band, spot.key, state).data;
       return counted && repliesFrom(spot.key, counted.counts, MIN_GAMES, counted.total);
     },

@@ -23,7 +23,7 @@ import type { SetupFragment } from '@/lesson/finds';
 import type { Lesson, PositionKey, SetupEnds, SetupNode, Uci } from '@/lesson/lesson';
 import { RATING_BANDS } from '@/lichess/explorer';
 import { measureSetup, punishingReply, type Setup } from '@/opportunity/setups';
-import { type Answers, legalChild, type Node, type Replies, walkTo } from '@/opportunity/walk';
+import { type Answers, legalChild, type Node, walkTo } from '@/opportunity/walk';
 
 import { linesTo } from './engineCheck';
 import { allBands, type BandRequest, type FinderHost, settle } from './finderHost';
@@ -134,15 +134,15 @@ const counted = (
     allBands(hosts),
     (ask: (request: BandRequest) => void) => {
       const askFor =
-        (kind: 'replies' | 'estimate') =>
-        (node: Node, band: number): Replies | undefined => {
-          const answer = hosts[band].answers[kind](node);
+        <R>(kind: 'replies' | 'estimate', answerOf: (answers: Answers, node: Node) => R) =>
+        (node: Node, band: number) => {
+          const answer = answerOf(hosts[band].answers, node);
           if (!answer) ask({ kind, spot: node, band });
           return answer;
         };
       return withGames(lines, entered, hosts.length, {
-        replies: askFor('replies'),
-        estimate: askFor('estimate'),
+        replies: askFor('replies', (answers, node) => answers.replies(node)),
+        estimate: askFor('estimate', (answers, node) => answers.estimate(node)),
       });
     },
     (_, missing) => asking(missing),

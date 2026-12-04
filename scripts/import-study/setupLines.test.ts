@@ -3,10 +3,10 @@ import { describe, expect, it } from '@jest/globals';
 import { settledAnalysis } from '@/evaluation/evaluation';
 import type { SetupNode } from '@/lesson/lesson';
 import type { OurTurn, TheirTurn } from '@/opportunity/setups';
-import { at as reached } from '@/opportunity/opportunity.fixture';
+import { noEstimate, at as reached } from '@/opportunity/opportunity.fixture';
 import { OPENING } from '@/opportunity/setups.fixture';
 import { MIN_GAMES } from '@/lesson/share';
-import { maiaReplies, type Replies, repliesFrom } from '@/opportunity/walk';
+import { maiaReplies, repliesFrom, type SourceReplies } from '@/opportunity/walk';
 
 import { choiceOrder, mergeLines, withAnswers, withBestDefence, withGames } from './setupLines';
 
@@ -147,9 +147,9 @@ const setup = { ...reached(`${OPENING} d3 Bc5`), reach: 1 };
 const uciOf = (sans: string) => reached(`${OPENING} d3 Bc5 ${sans}`).line.at(-1)!;
 
 describe('withGames', () => {
-  type Answer = (node: { key: string }, band: number) => Replies | undefined;
+  type Answer = (node: { key: string }, band: number) => SourceReplies | undefined;
   /** `replies` as `withGames` asks them, with Maia's `estimate` (none, by default). */
-  const counting = (replies: Answer, estimate: Answer = () => maiaReplies({})) => ({
+  const counting = (replies: Answer, estimate: Answer = noEstimate) => ({
     replies,
     estimate,
   });
@@ -180,7 +180,7 @@ describe('withGames', () => {
     const asked: string[] = [];
     const known = new Set<string>();
     const asking =
-      (kind: string, answer: (key: string, band: number) => Replies): Answer =>
+      (kind: string, answer: (key: string, band: number) => SourceReplies): Answer =>
       ({ key }, band) => {
         const id = `${kind} ${band} ${key}`;
         if (known.has(id)) return answer(key, band);

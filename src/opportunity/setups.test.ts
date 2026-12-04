@@ -413,7 +413,7 @@ describe('estimateSetups', () => {
       start: START,
       line: at(OPENING).line,
       side: 'black',
-      answers: { replies: known.replies, estimate: known.estimate, analysis: () => undefined },
+      answers: { ...known, analysis: () => undefined },
     });
     expect(requests[0]).toEqual({
       kind: 'sketch',
@@ -429,7 +429,7 @@ describe('estimateSetups', () => {
         start: START,
         line: board.line,
         side: 'black',
-        answers: { replies: known.replies, estimate: known.estimate, analysis },
+        answers: { ...known, analysis },
         limits: { boardMoves: 5, ourMoves: 4 },
       }).requests;
     expect(walk(() => undefined)).toEqual([
@@ -459,7 +459,7 @@ describe('estimateSetups', () => {
     expect(cut.board).toBeCloseTo(0.4);
     const none = estimateSetups({
       ...input,
-      answers: { replies: known.replies, estimate: known.estimate, analysis: () => undefined },
+      answers: { ...known, analysis: () => undefined },
       limits: { sketches: 1 },
     });
     expect(none.requests.filter(({ kind }) => kind === 'sketch')).toHaveLength(1);
@@ -473,8 +473,7 @@ describe('estimateSetups', () => {
         line: at(`${OPENING} d3`).line,
         side: 'black',
         answers: {
-          replies: known.replies,
-          estimate: known.estimate,
+          ...known,
           analysis: (spot) => {
             asked.add(spot.key);
             return known.analysis(spot);
@@ -517,8 +516,7 @@ describe("Patricia's candidates at the board", () => {
   const onlyBe7 = search(BOARD, [['Be7', 0.6]]);
   /** `known`, with Stockfish listing only 5...Be7 at the board and Patricia's `moves` there (none elsewhere). */
   const answers = (moves?: Lines): Answers => ({
-    replies: known.replies,
-    estimate: known.estimate,
+    ...known,
     analysis: (spot) => (spot.key === board.key ? onlyBe7 : known.analysis(spot)),
     ...(moves && {
       patricia: (spot, ranks) =>
@@ -546,8 +544,7 @@ describe("Patricia's candidates at the board", () => {
       ['Bc5', 0.5],
     ]);
     const from: Answers = {
-      replies: known.replies,
-      estimate: known.estimate,
+      ...known,
       analysis: (spot, ranks) =>
         spot.key !== board.key ? known.analysis(spot) : ranks ? wide : onlyBe7,
     };

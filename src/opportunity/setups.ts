@@ -503,8 +503,7 @@ function setupsFrom(
    * The erring side's moves at `node` and their weights, each with a bound on
    * the games after it: each over the share floor, the rest of the games on
    * its best move. The replies are the counts, or Maia's estimate where too
-   * few games reach `node` (`repliesAt`, which `games` bounds), returned
-   * as `replies`.
+   * few games reach `node` (`repliesAt`, which `games` bounds).
    */
   const erringMoves = (
     node: Node,
