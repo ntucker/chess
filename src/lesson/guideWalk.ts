@@ -13,7 +13,7 @@ import { cached } from './cache';
 import { countedReplies } from './cleanRun';
 import type { Lesson, LessonMove, LessonPosition, PositionKey, SetupNode, Uci } from './lesson';
 import type { GuideReply, OpportunityGuide } from './opportunityGuide';
-import { guideMove, lineKeys } from './select';
+import { guideMove } from './select';
 
 /** The part of a guide its walk reads: where its set-up is and the moves that get there. */
 type GuideRoute = Pick<OpportunityGuide, 'key' | 'line'>;
@@ -141,11 +141,12 @@ function buildWalk(
 ): Lesson {
   const positions: Record<PositionKey, LessonPosition> = {};
   const pos = parsePosition(lesson.start)!;
-  // The last entry on the route, without the line ends a whole replay would find (`impliedEnds`):
-  // the lesson has its start.
-  const variation = lineKeys(route)
-    .map((key) => lesson.positions[key])
-    .findLast((known) => known)!.variation;
+  /**
+   * The variation of the last entry the route has passed, which a position
+   * past the lesson's lines takes. Entries only: the line ends a file keeps
+   * none for (`impliedEnds`) need a whole replay of the lesson.
+   */
+  let variation = lesson.positions[positionKey(pos)].variation;
   const entryAt = (at: PositionKey) => {
     const known = lesson.positions[at];
     return (positions[at] ??= known ? { ...known, moves: [] } : { variation, moves: [] });
@@ -175,7 +176,10 @@ function buildWalk(
     // A line's end has no replies to count; another line may go on from the same position.
     if (!entry.games && games) positions[at] = { ...entry, games };
   };
-  for (const uci of route) play(pos, uci, {}, lessonCounts);
+  for (const uci of route) {
+    play(pos, uci, {}, lessonCounts);
+    variation = lesson.positions[positionKey(pos)]?.variation ?? variation;
+  }
   walkLines({ play, reach }, pos);
   return { ...lesson, positions };
 }
