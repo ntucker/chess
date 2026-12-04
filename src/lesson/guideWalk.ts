@@ -73,8 +73,8 @@ function walkRows(walker: Walker, rows: readonly GuideReply[], at: Chess, node?:
     walker.play(after, move.uci, { games: stored?.games, share, cost });
     if (answer) walker.play(after, answer.uci, {});
     // A line's last position keeps an entry with no moves, which ends the line.
-    const ours = answer && stored?.then?.moves.find(({ uci }) => uci === answer.uci);
-    walkRows(walker, answer ? replies : [], after, ours?.then);
+    const storedAnswer = answer && stored?.then?.moves.find(({ uci }) => uci === answer.uci);
+    walkRows(walker, answer ? replies : [], after, storedAnswer?.then);
   }
 }
 
@@ -123,7 +123,7 @@ interface Walker {
 
 /**
  * `lesson` cut to the moves `route` plays from its start, with the lesson's
- * own counts, then the lines `walkLines` adds from where `route` ends,
+ * own counts, then the rows `walkGuide` adds from where `route` ends,
  * counted by `countsOf`. A position on `route` the lesson lacks is in the
  * variation of the last entry before it; one past `route`, in that of the last
  * entry on `route`.
@@ -132,7 +132,7 @@ function buildWalk(
   lesson: Lesson,
   route: readonly Uci[],
   countsOf: CountsOf,
-  walkLines: (walker: Walker, pos: Chess) => void,
+  walkGuide: (walker: Walker, pos: Chess) => void,
 ): Lesson {
   const positions: Record<PositionKey, LessonPosition> = {};
   const pos = parsePosition(lesson.start)!;
@@ -196,7 +196,7 @@ function buildWalk(
     play(pos, uci, {}, lessonCounts);
     variation = lesson.positions[positionKey(pos)]?.variation ?? variation;
   }
-  walkLines({ play, reach }, pos);
+  walkGuide({ play, reach }, pos);
   return { ...lesson, positions };
 }
 
