@@ -5,12 +5,12 @@
  * the importer writes them and the checker requires), and readers go on
  * there with that set-up's own lines (`setupTree`). Its walk started there,
  * so it goes deeper, and the guide above it agrees with its own guide and
- * list row. Example: 5.d3 Bc5 6.Be2 Ng4 7.O-O h5 8.h3 Qd6 is a set-up, so
- * 5…Bc5's lines stop at 8…Qd6 and read its lines below.
+ * list row. Example: 5.d3 Bc5 6.Be2 Ng4 7.O-O h5 is a set-up, so 5…Bc5's
+ * lines stop at 7…h5 and read its lines below.
  */
 import type { Chess } from 'chessops/chess';
 
-import { playMove, positionKey, readPositionKey } from '@/game/replay';
+import { lastStep, readPositionKey } from '@/game/replay';
 
 import { cached } from './cache';
 import type { Lesson, PositionKey, SetupMove, SetupNode } from './lesson';
@@ -21,22 +21,18 @@ import type { Lesson, PositionKey, SetupMove, SetupNode } from './lesson';
  * set-up it already reads ends there, as a stored line ends where it repeats
  * a position. Worked out once per lesson and set-up.
  */
-export const setupTree = (lesson: Lesson, key: PositionKey): SetupNode | undefined =>
-  cached(trees, lesson, key, () => readTree(lesson, key, new Set([key])));
+export function setupTree(lesson: Lesson, key: PositionKey): SetupNode | undefined {
+  const read = (at: PositionKey, reading: ReadonlySet<PositionKey>): SetupNode | undefined =>
+    replaceAtSetups(lesson, at, (next) =>
+      reading.has(next) ? undefined : read(next, new Set([...reading, next])),
+    );
+  return cached(trees, lesson, key, () => read(key, new Set([key])));
+}
 const trees = new WeakMap<Lesson, Map<PositionKey, SetupNode | undefined>>();
-
-const readTree = (
-  lesson: Lesson,
-  key: PositionKey,
-  reading: ReadonlySet<PositionKey>,
-): SetupNode | undefined =>
-  bySetups(lesson, key, (next) =>
-    reading.has(next) ? undefined : readTree(lesson, next, new Set([...reading, next])),
-  );
 
 /** The lines `lesson` stores under its set-up at `key`, cut at each answer that reaches another set-up storing lines. */
 export const endAtSetups = (lesson: Lesson, key: PositionKey): SetupNode | undefined =>
-  bySetups(lesson, key, () => undefined);
+  replaceAtSetups(lesson, key, () => undefined);
 
 /** Whether `lesson` stores a set-up's lines at `key`. */
 export const storesLines = (lesson: Lesson, key: PositionKey) =>
@@ -47,7 +43,7 @@ export const storesLines = (lesson: Lesson, key: PositionKey) =>
  * each learner's answer that reaches a position storing a set-up's lines
  * `next(position)` in place of what they hold there.
  */
-function bySetups(
+function replaceAtSetups(
   lesson: Lesson,
   key: PositionKey,
   next: (key: PositionKey) => SetupNode | undefined,
@@ -55,15 +51,14 @@ function bySetups(
   const visit = (node: SetupNode, here: Chess): SetupNode => ({
     ...node,
     moves: node.moves.map((move): SetupMove => {
-      const [answer] = move.then?.moves ?? [];
-      if (!answer) return move;
+      const ours = move.then;
+      const [answer] = ours?.moves ?? [];
+      if (!ours || !answer) return move;
       const after = here.clone();
-      playMove(after, move.uci);
-      playMove(after, answer.uci);
-      const at = positionKey(after);
+      const at = lastStep([move.uci, answer.uci], after).key;
       const then = storesLines(lesson, at) ? next(at) : answer.then && visit(answer.then, after);
       const { then: _, ...rest } = answer;
-      return { ...move, then: { ...move.then!, moves: [{ ...rest, ...(then && { then }) }] } };
+      return { ...move, then: { ...ours, moves: [{ ...rest, ...(then && { then }) }] } };
     }),
   });
   const lines = lesson.positions[key]?.setup?.lines;

@@ -3,7 +3,7 @@ import { describe, expect, it } from '@jest/globals';
 import { checkLesson } from './check';
 import type { SetupNode } from './lesson';
 import { keyAfter, readShippedLesson, uciLine } from './lesson.fixture';
-import { BC5, storingLines } from './opportunityGuide.fixture';
+import { BC5, chain, storingLines } from './opportunityGuide.fixture';
 import { endAtSetups, setupTree } from './setupTree';
 
 const STAFFORD = readShippedLesson('stafford');
@@ -29,33 +29,14 @@ describe('setupTree', () => {
     expect(read?.games).toEqual(own.games);
   });
 
-  it('ends a line where it comes back to a set-up it reads, and is the same tree asked again', () => {
+  it('ends a line where it comes back to a set-up it reads, past what it stores, and is the same tree asked again', () => {
     // 6.Nc3 Ng8 7.Nb1 Nf6 is 5…Bc5 again.
     const [nc3, ng8, nb1, nf6, h3] = uciLine(...BC5, 'Nc3', 'Ng8', 'Nb1', 'Nf6', 'h3').slice(
       BC5.length,
     );
-    const back = { moves: [{ uci: nb1, then: { moves: [{ uci: nf6 }] } }] };
-    const lesson = storingLines(STAFFORD, BC5, {
-      moves: [
-        {
-          uci: nc3,
-          then: {
-            moves: [
-              {
-                uci: ng8,
-                then: {
-                  moves: [
-                    { uci: nb1, then: { moves: [{ uci: nf6, then: { moves: [{ uci: h3 }] } }] } },
-                  ],
-                },
-              },
-            ],
-          },
-        },
-      ],
-    });
+    const lesson = storingLines(STAFFORD, BC5, chain(nc3, ng8, nb1, nf6, h3));
     const tree = setupTree(lesson, AT_BC5);
-    expect(nodeAfter(tree, [nc3, ng8])).toEqual(back);
+    expect(nodeAfter(tree, [nc3, ng8])).toEqual(chain(nb1, nf6));
     expect(setupTree(lesson, AT_BC5)).toBe(tree);
   });
 });

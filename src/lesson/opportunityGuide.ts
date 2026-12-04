@@ -32,8 +32,8 @@ import {
 } from './lesson';
 import { startsWith } from './openings';
 import { lessonOpportunities, type SetupOpportunity } from './opportunities';
-import { setupTree } from './setupTree';
 import { guideMove, lineKeys } from './select';
+import { setupTree } from './setupTree';
 import { bandShare } from './share';
 import type { GuideRowPreview } from './view';
 
@@ -113,7 +113,7 @@ export interface GuideCause {
 /**
  * The opponent's replies at one position of a set-up's lines, each share
  * already read for one rating band or source: what `guideOf` builds a guide
- * from, whether the lines are a lesson's (`storedLines`), a measure's
+ * from, whether the lines are a lesson's (`bandLines`), a measure's
  * (`walkedLines`) or a saved set-up's (src/opportunity/saved.ts).
  */
 export type GuideLines = readonly GuideLine[];
@@ -185,7 +185,7 @@ function lessonGuide(
 ): OpportunityGuide | undefined {
   const setup = lesson.positions[key]?.setup;
   const lines = setupTree(lesson, key);
-  if (!setup || !lines) return undefined;
+  if (!lines) return undefined;
   // The line in, without a band: whether it is listed doesn't depend on the band's numbers.
   const row = lessonOpportunities(lesson, undefined, []).setups.find((setup) => setup.key === key);
   if (!row) return undefined;
@@ -195,11 +195,11 @@ function lessonGuide(
     ...guideOf(
       lesson.start,
       line,
-      withDefence(storedLines(lines, band), defence),
+      withDefence(bandLines(lines, band), defence),
       beforeShare(lesson, line, band),
     ),
-    name: setup.name,
-    idea: setup.idea,
+    name: setup?.name,
+    idea: setup?.idea,
   };
 }
 
@@ -218,23 +218,20 @@ export const holdsMistake = (lines: GuideLines) => lines.some(({ cost }) => cost
  * A lesson's set-up's lines (`setupTree`: its stored lines, each nested
  * set-up's own below it) read in `band`: each reply's share there.
  */
-function storedLines(lines: SetupNode, band: number | undefined): GuideLines {
-  const read = (node: SetupNode): GuideLines => {
-    const share = bandShare(node, band);
-    return node.moves.map((move) => {
-      const ours = move.then;
-      const [answer] = ours?.moves ?? [];
-      return {
-        uci: move.uci,
-        share: share(move),
-        cost: move.cost,
-        answer: answer?.uci,
-        end: ours?.end,
-        then: answer?.then && read(answer.then),
-      };
-    });
-  };
-  return read(lines);
+function bandLines(node: SetupNode, band: number | undefined): GuideLines {
+  const share = bandShare(node, band);
+  return node.moves.map((move) => {
+    const ours = move.then;
+    const [answer] = ours?.moves ?? [];
+    return {
+      uci: move.uci,
+      share: share(move),
+      cost: move.cost,
+      answer: answer?.uci,
+      end: ours?.end,
+      then: answer?.then && bandLines(answer.then, band),
+    };
+  });
 }
 
 /**
