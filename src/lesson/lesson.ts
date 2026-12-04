@@ -199,9 +199,8 @@ export interface SetupMeasure extends SetupEnds<readonly number[]> {
    * `positions`, since the walk's own extent (where it cut a line) is part of
    * what they say, up to an answer that reaches another set-up storing lines:
    * they end there, and readers go on with that set-up's own (`setupTree`).
-   * Only an opened guide's walk (`guideWalk`), a lesson of its own, plays them;
-   * a saved or found set-up's walk (`sourceWalk`) plays its guide's tree in
-   * their place.
+   * The guide shows only the parts that lead to a trap, and an opened guide's
+   * walk (`guideWalk`) plays those rows, taking their counts from here.
    */
   readonly lines?: SetupNode;
   /**
