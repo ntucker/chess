@@ -41,8 +41,26 @@ export interface Limits {
   readonly minGain: number;
   /** Set-ups: the punishing side's moves keep its score against best defence at this or more (its best move always counts). */
   readonly gambitFloor: number;
-  /** Set-ups: how many of Stockfish's top moves are the punishing side's candidates. */
+  /**
+   * Set-ups: how many of Stockfish's top moves are the punishing side's
+   * candidates. Its positions are searched for that many (`Answers.analysis`).
+   */
   readonly ourMoves: number;
+  /**
+   * Set-ups: at the board, where the punishing side moves (every route's
+   * first move), how many of Stockfish's top moves are its candidates; only
+   * more than `ourMoves` changes anything. A search ranking that many names
+   * them, and each is kept by the usual rule, judged by the board's own
+   * sketch, or by a sketch after it where that doesn't list it.
+   */
+  readonly boardMoves: number;
+  /**
+   * Set-ups: how many of Patricia's top moves at the board, where the
+   * punishing side moves, are its candidates too, judged as `boardMoves`'s
+   * are: Patricia finds gambits Stockfish ranks low (London 5...Nc6 6.Qb3).
+   * 0 for none.
+   */
+  readonly patriciaMoves: number;
   /** Set-ups: a line still open after this many of the punishing side's moves past the entering move gains nothing. */
   readonly setupMoves: number;
   /** Set-ups: a line rarer than this, from the set-up, counts as open (not converted). */
@@ -51,7 +69,9 @@ export interface Limits {
   readonly minPayoff: number;
   /**
    * Set-ups: the most positions the walk sketches, in its order; past it, it
-   * asks for no more and reports itself cut short (`SetupResult.cut`).
+   * asks for no more and reports itself cut short (`SetupResult.cut`). It
+   * grows with the board's candidates past `ourMoves`: an estimate walks
+   * nearest first, so each first move takes its share of every ply.
    */
   readonly sketches: number;
 }
@@ -93,6 +113,8 @@ export const LIMITS: Limits = {
   minGain: 0.01,
   gambitFloor: GAMBIT_FLOOR,
   ourMoves: 3,
+  boardMoves: 3,
+  patriciaMoves: 0,
   setupMoves: 10,
   lineFloor: 0.02,
   // The live list's floor: one point.
@@ -102,8 +124,9 @@ export const LIMITS: Limits = {
 
 /**
  * The live set-up estimate's sketch budget (`Limits.sketches`), which
- * `useSetupFinder` owns: a run starts with this many and each "Search deeper"
- * adds as many again. From 6.Qa4 in the London, the top three set-ups
+ * `useSetupFinder` owns: a run starts with this many (more where the board
+ * has more candidates than `ourMoves`) and each "Search deeper" adds as many
+ * again. From 6.Qa4 in the London, the top three set-ups
  * (6...Be7 7.Ba6, 6...Qd7 7.Bb5, 6...Bd6 7.Bg3 Ne4 8.Ba6) settle after 75
  * sketches, of 278 for all 6 plies; from 5...Nc6 all 6 plies took about 2,500
  * sketches and 12 minutes in a browser.
@@ -111,7 +134,22 @@ export const LIMITS: Limits = {
 export const LIVE_SETUP_SKETCHES = 100;
 
 /**
- * The live set-up estimate's other limits: routes of at most 6 plies. To be
- * set again, with the budget, after timing it on a phone (piece M).
+ * The live set-up estimate's other limits: routes of at most 6 plies, and
+ * wider candidates for the first move than the importer's, since in the
+ * opening Stockfish's top moves are often within a point or two and its third
+ * is near arbitrary: its top 5, and Patricia's top 5. A trial with both at
+ * every one of our turns found London 5...Nc6 6.Qb3 (payoff 12.1 points,
+ * about three times the best before; Stockfish ranks it 4th) and Italian
+ * 3...Bc5 4.d4 (16.6; not in Stockfish's top 5), both first moves from the
+ * board. Past the board it stays at the top 3: our candidates multiply the
+ * positions to sketch, since our moves don't thin a route's reach, and with
+ * the top 5 everywhere the first 300 sketches from the Italian board found 1
+ * set-up, against 16 with the top 3. To be set again, with the budget, after
+ * timing it on a phone (piece M).
  */
-export const LIVE_SETUP_LIMITS: Partial<Limits> = { maxPlies: 6 };
+export const LIVE_SETUP_LIMITS: Partial<Limits> = {
+  maxPlies: 6,
+  boardMoves: 5,
+  ourMoves: 3,
+  patriciaMoves: 5,
+};
