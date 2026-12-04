@@ -246,9 +246,10 @@ describe('OpportunityGuide, in Practice (plan, piece 9)', () => {
   const branches = GUIDE.replies.filter(({ move }) => move.san !== 'Nc3');
   const h3 = GUIDE.replies.find(({ move }) => move.san === 'h3')!;
   const marks = new Map<string, Mark>([[h3.id, 'passed']]);
+  const METERS = { share: 0.77 };
 
   it("lists the branches to pass with their marks, and none of the learner's answers", () => {
-    render({ practice: branches, marks }, (host) => {
+    render({ practice: branches, marks, meters: METERS }, (host) => {
       const labels = [...host.querySelectorAll('[aria-label]')].map((row) =>
         row.getAttribute('aria-label'),
       );
@@ -260,17 +261,22 @@ describe('OpportunityGuide, in Practice (plan, piece 9)', () => {
       expect(text).not.toMatch(/Nxe4|Bxf2|Get there|Nc3/);
       // Nothing to press: a row would play the learner's answer for them.
       expect(rowIn(host, '6.Bg5')).toBeUndefined();
-      // Its name and idea give the trap away, so the title is its entering move.
+      // Its name, meters and idea give the trap away, so the title is its entering move.
       expect(text).toContain('5…Bc5');
       expect(text).not.toContain(GUIDE.name!);
       expect(text).not.toContain(GUIDE.idea!.text);
+      expect(text).not.toContain('77%');
+      expect(host.querySelector('[role="heading"]')?.getAttribute('aria-label')).toBe(
+        'Opportunity, 5…Bc5',
+      );
     });
   });
 
-  it('shows its name and idea outside Practice', () => {
-    render({}, (host) => {
+  it('shows its name, meters and idea outside Practice', () => {
+    render({ meters: METERS }, (host) => {
       const text = host.textContent ?? '';
       expect(text).toContain(GUIDE.name!);
+      expect(text).toContain('77%');
       expect(text).toContain(GUIDE.idea!.text);
     });
   });
