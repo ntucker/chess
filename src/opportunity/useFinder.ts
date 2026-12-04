@@ -12,7 +12,6 @@ import { useNeedsStockfish } from '@/engine/demand';
 import type { Color } from '@/game/replay';
 import type { Lesson, Uci } from '@/lesson/lesson';
 import { guideOrder } from '@/lesson/mistakes';
-import { maiaForBand } from '@/maia/ratings';
 import {
   analysisError,
   analysisKey,
@@ -27,6 +26,7 @@ import { LIVE_SETUP_LIMITS, LIVE_SETUP_SKETCHES, MIN_GAMES } from './limits';
 import { estimateSetups, type Setup } from './setups';
 import {
   type Answers,
+  estimateSource,
   isRepliesRequest,
   maiaReplies,
   type Replies,
@@ -191,17 +191,14 @@ export function useSetupFinder(ask: FinderAsk | undefined): SetupRun {
 }
 
 /**
- * The stores a run from `source` reads replies from: `replies`, and for
- * lichess's counts, Maia's `estimate` for where too few games reach a
- * position, by the band's network (`maiaForBand`).
+ * The stores a run from `source` reads replies from: `replies`, and
+ * `estimate` (`estimateSource`) for where too few games reach a position.
  */
 function replyStores(ctrl: Controller, source: ReplySource) {
+  const estimate = estimateSource(source);
   return {
     replies: replyStore(ctrl, source),
-    estimate:
-      source.from === 'lichess'
-        ? replyStore(ctrl, { from: 'maia', rating: maiaForBand(source.band) })
-        : undefined,
+    estimate: estimate && replyStore(ctrl, estimate),
   };
 }
 

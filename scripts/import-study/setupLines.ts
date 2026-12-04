@@ -15,6 +15,7 @@
  * of reaches a position isn't asked there.
  */
 import { type Analysis, isFinal, scoreFor } from '@/evaluation/evaluation';
+import { thousandths } from '@/lesson/finds';
 import { isBestDefence, type SetupMove, type SetupNode, type Uci } from '@/lesson/lesson';
 import { isMetReply } from '@/lesson/select';
 import { mostPlayedFirst } from '@/lesson/share';
@@ -155,7 +156,7 @@ const UNREACHED: Replies = { shares: {}, thin: true, games: 0 };
  * caller asks for it then). A band isn't asked for counts where no game of it
  * reaches the position: a move of the erring side's before it was played 0
  * times there. It counts 0, as `addPopularity` (./popularity.ts) counts a
- * guide position no game reaches.
+ * guide position no game reaches, so Maia's estimate stands in for it too.
  *
  * It keeps only what a learner meets:
  * - The erring side's moves some band plays enough at a position enough of
@@ -208,19 +209,21 @@ export function withGames(
     const asked = reached.map((yes, band) => (yes ? answers.replies(here, band) : UNREACHED));
     // Maia's are asked beside the counts, as soon as one band's are thin.
     const thin = asked.some((answer) => answer?.thin);
-    const counts = every(asked);
+    const bandReplies = every(asked);
     const estimates = thin ? every(reached.map((_, band) => answers.estimate(here, band))) : [];
-    if (!counts || !estimates) {
+    if (!bandReplies || !estimates) {
       missing = true;
       return node;
     }
-    const games = counts.map((answer) => answer.games ?? 0);
+    const games = bandReplies.map((answer) => answer.games ?? 0);
     const counted = node.moves.flatMap((move) => {
-      const plays = counts.map((answer) => played(answer, move.uci));
+      const plays = bandReplies.map((answer) => played(answer, move.uci));
       const stored: SetupMove = {
         ...move,
         games: plays,
-        ...(thin && { estimate: estimates.map(({ shares }) => rounded(shares[move.uci] ?? 0)) }),
+        ...(thin && {
+          estimate: estimates.map(({ shares }) => thousandths(shares[move.uci] ?? 0)),
+        }),
       };
       if (!isMetReply({ games }, stored) && !isBestDefence(move)) return [];
       return [next(stored, plays.map(Boolean))];
@@ -236,8 +239,6 @@ export function withGames(
   );
   return missing ? undefined : counted;
 }
-/** A share as stored: to a tenth of a percent. */
-const rounded = (share: number) => Math.round(share * 1000) / 1000;
 
 /** `answers`, or undefined while any is missing. */
 const every = <T>(answers: readonly (T | undefined)[]) =>

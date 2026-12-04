@@ -26,10 +26,10 @@ import { type Analysis, SKETCH_DEPTH, sketched } from '@/evaluation/evaluation';
 import type { Lesson, PositionKey, Uci } from '@/lesson/lesson';
 import { guideOrder } from '@/lesson/mistakes';
 import { findOpportunities, type FinderInput, type FinderResult } from '@/opportunity/finder';
-import { maiaForBand } from '@/maia/ratings';
 import { MIN_GAMES } from '@/opportunity/limits';
 import {
   type Answers,
+  estimateSource,
   isRepliesRequest,
   maiaReplies,
   type ReplySource,
@@ -166,11 +166,8 @@ async function hosts(
 
   const hosted = sources.map((source): FinderHost => {
     const repliesAt = replySource(source, explorer);
-    // Where lichess's games are too few, Maia's network for the band estimates them.
-    const estimateAt =
-      source.from === 'lichess'
-        ? replySource({ from: 'maia', rating: maiaForBand(source.band) }, explorer)
-        : undefined;
+    const estimate = estimateSource(source);
+    const estimateAt = estimate && replySource(estimate, explorer);
     // By position. Maia reads the moves before a position too, so a Maia run keeps
     // the answer from the first move order that reaches it.
     const replies = new Map<string, Replies>();

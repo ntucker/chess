@@ -207,6 +207,25 @@ describe('the lines a set-up keeps', () => {
       'replies.0.then.uci',
       uci(`${BE2} h5`),
     );
+    // 6...h5 4 points better keeps the guide's 6...a6; 6 points better, it is played.
+    const better = (h5: number): Answers => ({
+      ...guided,
+      analysis: (spot) =>
+        spot.key === at(BE2).key
+          ? search(BE2, [
+              ['h5', 0.55 - h5],
+              ['a6', 0.55],
+            ])
+          : known.analysis(spot),
+    });
+    expect(run(better(0.04)).setups[0].lines).toHaveProperty(
+      'replies.0.then.uci',
+      uci(`${BE2} a6`),
+    );
+    expect(run(better(0.06)).setups[0].lines).toHaveProperty(
+      'replies.0.then.uci',
+      uci(`${BE2} h5`),
+    );
   });
 
   it('reads the full search where a mistake was confirmed, over the sketch', () => {

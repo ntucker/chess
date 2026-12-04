@@ -18,7 +18,7 @@ import {
 import type { PositionKey, Uci } from '@/lesson/lesson';
 import { LikeliestFirst } from '@/lesson/likeliestFirst';
 import { moveShare, thinBy } from '@/lesson/share';
-import type { MaiaRating } from '@/maia/ratings';
+import { maiaForBand, type MaiaRating } from '@/maia/ratings';
 
 import type { Limits } from './limits';
 
@@ -52,6 +52,14 @@ export interface Spot {
 export type ReplySource =
   | { readonly from: 'lichess'; readonly band: number }
   | { readonly from: 'maia'; readonly rating: MaiaRating };
+
+/**
+ * The source that estimates `source`'s replies where too few games reach a
+ * position (`Answers.estimate`): for lichess's counts, Maia's network for the
+ * band (`maiaForBand`); none for Maia's own.
+ */
+export const estimateSource = (source: ReplySource): ReplySource | undefined =>
+  source.from === 'lichess' ? { from: 'maia', rating: maiaForBand(source.band) } : undefined;
 
 /** What the host knows so far. Each lookup is undefined until the host has the answer. */
 export interface Answers {

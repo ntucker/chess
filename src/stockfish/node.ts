@@ -10,8 +10,8 @@ export interface NodeEngine {
 }
 
 // Starting an engine sets the global fetch to null, and callers still need it.
-// Kept from before any start, so engines starting together don't keep each other's null.
-const nodeFetch = globalThis.fetch;
+// The last one seen set, so engines starting together don't keep each other's null.
+let nodeFetch = globalThis.fetch;
 
 /**
  * Starts the Node build of the same single-threaded WebAssembly the app runs,
@@ -23,6 +23,7 @@ export async function startNodeEngine(loader = 'stockfish-19-lite-single.js'): P
   delete require.cache[path];
   // eslint-disable-next-line @typescript-eslint/no-require-imports -- a CommonJS build with no types
   const start = require(path) as () => NodeEngine;
+  if (globalThis.fetch) nodeFetch = globalThis.fetch;
   const engine = await start();
   globalThis.fetch = nodeFetch;
   return engine;

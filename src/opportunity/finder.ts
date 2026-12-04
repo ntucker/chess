@@ -70,11 +70,11 @@ export interface Find {
   readonly share: number;
   /** The expected score (0 to 1) the mistake gives away, from full searches: the mistake gate, carried into the lesson's mark; not ranked. */
   readonly cost: number;
-  /** The share of games at the cue that play an accepted reply; absent where the cue is thin. */
+  /** The share of games at the cue that play an accepted reply (Maia's, where few games reach it); absent where the cue is thin and nothing estimates it. */
   readonly found?: number;
   /** What knowing the cue is worth per game at it (`gainIfKnown`). */
   readonly gain: number;
-  /** Set where the gain is an estimate: the cue is thin, or its measured replies cover under half. */
+  /** Set where the gain is an estimate: the cue is thin and nothing estimates it, or its measured replies cover under half. */
   readonly estimate?: true;
   /** `reach` × `share` × `gain` (`findScore`): the expected score knowing the opportunity is worth per game. */
   readonly score: number;
