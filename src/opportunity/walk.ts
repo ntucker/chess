@@ -476,9 +476,7 @@ export class Walk implements Iterable<Node> {
     for (const move of this.taken.values()) append(children, move.from, move.to);
     this.reachedKeys = reachable(this.opening.key, children);
     for (const [id, move] of this.taken) if (!this.reached(move.from)) this.taken.delete(id);
-    const lapsed = this.lapsed();
-    // In the order walked, so nodes waiting with equal priority come off the frontier as before.
-    for (const { key } of [...this.visited.values()].filter((node) => lapsed.has(node))) {
+    for (const { key } of this.lapsed()) {
       this.visited.delete(key);
       this.thinEnds.delete(key);
       for (const node of this.waiting.get(key) ?? []) this.frontier.push(node);
@@ -488,13 +486,15 @@ export class Walk implements Iterable<Node> {
 
   /** The nodes walked that the walk no longer holds: `holds` for each, parents first, in one pass. */
   private lapsed(): Set<Node> {
+    // Not even the opening is held unless walked, like `holds` (`walkedAt`) says.
     const held = new Set<Node>();
     const lapsed = new Set<Node>();
     // A node's parent is a ply shorter, so by line length every parent comes before its children.
     const byPly = [...this.visited.values()].sort((a, b) => a.line.length - b.line.length);
     for (const node of byPly) {
       const holds = node === this.opening || this.enteredFrom(node, (from) => held.has(from));
-      (holds ? held : lapsed).add(node);
+      if (holds) held.add(node);
+      else lapsed.add(node);
     }
     return lapsed;
   }
