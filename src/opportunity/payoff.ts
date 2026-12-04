@@ -62,7 +62,7 @@ export interface Payoff {
  * the cue. The punishing side plays the guide's move where it gives back
  * less than the mistake limit, else Stockfish's best (`end` reads the move it
  * plays); the erring side the guide's move, else its most played reply, else
- * Stockfish's best where the position is thin. It ends at mate (a mating
+ * Stockfish's best where none was played. It ends at mate (a mating
  * line plays out), when the win is obvious (`obviouslyWon`), after
  * `payoffMoves` of its moves, where after an erring-side guide move the
  * punishment wins less than the mistake limit beside `before` (the guide
@@ -147,7 +147,7 @@ export function obviouslyWon(
 /**
  * The erring side's move at `node`, and whether the guide gave it: the
  * guide's, else its most played reply (`repliesAt`), else Stockfish's best
- * where the position is thin; undefined while an answer is missing.
+ * where none was played; undefined while an answer is missing.
  */
 function erringMove(node: Node, context: Context): { uci: Uci; guided: boolean } | undefined {
   const guide = context.answers.guideMoves?.(node)?.[0];
@@ -182,9 +182,8 @@ function punishingMove(
     : { ...best, guide };
 }
 
-/** The most played move; undefined where the position is thin or no move was played. */
-function mostPlayed({ shares, thin }: Replies): Uci | undefined {
-  if (thin) return undefined;
+/** The most played move; undefined where no move was played. */
+function mostPlayed({ shares }: Replies): Uci | undefined {
   let most: [Uci, number] | undefined;
   for (const entry of Object.entries(shares)) {
     if (!most || entry[1] > most[1]) most = entry;

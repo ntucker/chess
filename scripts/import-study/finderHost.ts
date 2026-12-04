@@ -36,6 +36,7 @@ import {
   maiaReplies,
   type ReplySource,
   type Replies,
+  type SourceReplies,
   repliesFrom,
   type Request,
   requestId,
@@ -183,15 +184,14 @@ async function hosts(
 
   const hosted = sources.map((source): FinderHost => {
     const repliesAt = replySource(source, explorer);
-    const estimate = estimateSource(source);
-    const estimateAt = estimate && replySource(estimate, explorer);
+    const estimateAt = replySource(estimateSource(source), explorer);
     // By position. Maia reads the moves before a position too, so a Maia run keeps
     // the answer from the first move order that reaches it.
-    const replies = new Map<string, Replies>();
+    const replies = new Map<string, SourceReplies>();
     const estimates = new Map<string, Replies>();
     const ask = async ({ kind, spot }: Request) => {
       if (kind === 'replies') replies.set(spot.key, await repliesAt(spot));
-      else if (estimateAt) estimates.set(spot.key, await estimateAt(spot));
+      else estimates.set(spot.key, await estimateAt(spot));
     };
     /** Gets every missing answer: the replies one at a time (the explorer is paced), Stockfish's beside them on the engines. */
     const answer = async (requests: readonly Request[]) => {
@@ -207,7 +207,7 @@ async function hosts(
     return {
       answers: {
         replies: ({ key }) => replies.get(key),
-        ...(estimateAt && { estimate: ({ key }: Spot) => estimates.get(key) }),
+        estimate: ({ key }) => estimates.get(key),
         analysis,
         guideMoves,
       },
@@ -225,7 +225,7 @@ async function hosts(
 function replySource(
   source: ReplySource,
   explorer: LichessExplorer | undefined,
-): (spot: Spot) => Promise<Replies> {
+): (spot: Spot) => Promise<SourceReplies> {
   if (source.from === 'maia') {
     const shares = nodeMaiaShares(source.rating);
     return async ({ line }) => maiaReplies(shares(line));

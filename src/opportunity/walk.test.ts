@@ -5,7 +5,7 @@ import { sanToUci } from '@/game/replay';
 import type { Uci } from '@/lesson/lesson';
 
 import { LIMITS, MIN_GAMES } from './limits';
-import { at, START } from './opportunity.fixture';
+import { at, emptyEstimate, START } from './opportunity.fixture';
 import {
   type Answers,
   legalChild,
@@ -69,15 +69,6 @@ describe('repliesAt', () => {
       asked: [`estimate ${start.key}`],
     });
   });
-
-  it('is thin where the source has no estimate', () => {
-    expect(read(undefined, { replies: () => counted(40) }).replies).toEqual(counted(40));
-    expect(read(30, { replies: () => counted(500) }).replies).toEqual({
-      shares: {},
-      thin: true,
-      games: 30,
-    });
-  });
 });
 
 describe('Walk', () => {
@@ -114,6 +105,7 @@ describe('Walk', () => {
         read.push(key);
         return repliesFrom(key, counts.get(key) ?? {}, MIN_GAMES);
       },
+      estimate: emptyEstimate,
       analysis: () => undefined,
     };
     const asked: Request[] = [];
@@ -129,8 +121,7 @@ describe('Walk', () => {
         if (uci) walk.play(node, uci, false);
         continue;
       }
-      const replies = walk.replies(node);
-      if (replies !== 'thin') for (const reply of replies ?? []) walk.follow(node, reply);
+      for (const reply of walk.replies(node) ?? []) walk.follow(node, reply);
     }
     return { walk, read, asked };
   };
@@ -143,7 +134,6 @@ describe('Walk', () => {
     expect(read.filter((key) => key === NF6)).toHaveLength(1);
     expect(read.indexOf(NF6)).toBeGreaterThan(read.indexOf(at('d4 d5').key));
     expect(walk.gamesAt(NF6)).toBe(2000);
-    expect(walk.thin.map(({ key }) => key)).not.toContain(NF6);
   });
 
   it('records each move once, though a position is walked again', () => {
@@ -188,8 +178,7 @@ describe('Walk', () => {
         if (uci) walk.play(node, uci, false);
         continue;
       }
-      const replies = walk.replies(node);
-      if (replies !== 'thin') for (const reply of replies ?? []) walk.follow(node, reply);
+      for (const reply of walk.replies(node) ?? []) walk.follow(node, reply);
     }
     return { walk, yielded, held };
   };
@@ -305,17 +294,6 @@ describe('Walk', () => {
     } finally {
       games('Nf3 d5 d4 Nf6', { c4: 500 });
       counts.delete(at('d4 Nf6').key);
-    }
-  });
-
-  it('ends thin where no other way in shows enough games, and says where', () => {
-    counts.set(at('d4 d5').key, {});
-    try {
-      const { walk, read } = walked();
-      expect(read).not.toContain(NF6);
-      expect(walk.thin.map(({ key }) => key)).toEqual(expect.arrayContaining([NF6]));
-    } finally {
-      games('d4 d5', { Nf3: 2000 });
     }
   });
 });

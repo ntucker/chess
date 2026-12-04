@@ -43,6 +43,7 @@ const BA6: LessonFind = {
     onGuide: true,
     share: 0.2,
     cost: 0.4321,
+    found: 0.5,
     gain: 0.2,
     score: 0.02,
   },
