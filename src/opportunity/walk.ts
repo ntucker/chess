@@ -290,8 +290,11 @@ export class Walk implements Iterable<Node> {
   private readonly thinEnds = new Map<PositionKey, Node>();
   /** The node walked that each node was reached from, and on which of its walks (`holds`). */
   private readonly cameFrom = new WeakMap<Node, { from: Node; nth: number }>();
-  /** The nodes that came to a position already walked, walked instead if a lift forgets it. */
-  private readonly others = new Map<PositionKey, Node[]>();
+  /**
+   * The nodes that came to a position already walked, walked instead if a
+   * lift forgets the node walked there; one per transposition the walk met.
+   */
+  private readonly waiting = new Map<PositionKey, Node[]>();
   /** How many times each node was walked: a lift walks it again. */
   private readonly timesWalked = new WeakMap<Node, number>();
 
@@ -314,7 +317,7 @@ export class Walk implements Iterable<Node> {
     for (let node = this.frontier.pop(); node; node = this.frontier.pop()) {
       if (node.line.length > this.lastPly || resultAt(node) || !this.holds(node)) continue;
       if (this.visited.has(node.key)) {
-        append(this.others, node.key, node);
+        append(this.waiting, node.key, node);
         continue;
       }
       this.visited.set(node.key, node);
@@ -344,14 +347,8 @@ export class Walk implements Iterable<Node> {
    * position again by its counts.
    */
   holds(node: Node): boolean {
-    if (node === this.opening) return true;
-    const came = this.cameFrom.get(node);
     return (
-      came !== undefined &&
-      this.walkedAt(came.from) &&
-      this.holds(came.from) &&
-      this.timesWalked.get(came.from) === came.nth &&
-      this.taken.has(moveId(came.from.key, node.key))
+      node === this.opening || this.cameBy(node, (from) => this.walkedAt(from) && this.holds(from))
     );
   }
 
@@ -466,11 +463,11 @@ export class Walk implements Iterable<Node> {
   }
 
   /**
-   * Forgets the moves taken from `key`, and every position they alone led to
-   * from the opening, with the moves taken from it. Every node walked that
-   * the walk no longer holds is forgotten as walked or ended thin
-   * (`visited`, `thinEnds`), and the other nodes that came to its position
-   * are walked instead, if the walk holds them.
+   * Forgets the moves taken from `key`, every position they alone led to
+   * from the opening, and the moves taken from those positions. Then
+   * forgets every node walked that the walk no longer holds (`holds`), as
+   * walked and as ended thin, and walks instead the nodes waiting at its
+   * position.
    */
   private forgetMovesFrom(key: PositionKey) {
     for (const [id, move] of this.taken) if (move.from === key) this.taken.delete(id);
@@ -478,15 +475,34 @@ export class Walk implements Iterable<Node> {
     for (const move of this.taken.values()) append(children, move.from, move.to);
     this.reachedKeys = reachable(this.opening.key, children);
     for (const [id, move] of this.taken) if (!this.reached(move.from)) this.taken.delete(id);
-    const lapsed = [...this.visited.values()].filter((node) => !this.holds(node));
-    for (const { key } of lapsed) {
-      this.visited.delete(key);
-      this.thinEnds.delete(key);
+    for (const { key: lapsed } of this.lapsed()) {
+      this.visited.delete(lapsed);
+      this.thinEnds.delete(lapsed);
+      for (const node of this.waiting.get(lapsed) ?? []) this.frontier.push(node);
+      this.waiting.delete(lapsed);
     }
-    for (const { key } of lapsed) {
-      for (const other of this.others.get(key) ?? []) this.frontier.push(other);
-      this.others.delete(key);
-    }
+  }
+
+  /** The nodes walked that the walk no longer holds: `holds` for each, parents first, in one pass. */
+  private lapsed(): Node[] {
+    const held = new Set([this.opening]);
+    const byPly = [...this.visited.values()].sort((a, b) => a.line.length - b.line.length);
+    return byPly.filter((node) => {
+      const holds = node === this.opening || this.cameBy(node, (from) => held.has(from));
+      if (holds) held.add(node);
+      return !holds;
+    });
+  }
+
+  /** Whether `node` came from a node `held` says the walk holds, on its latest walk, by a move still taken. */
+  private cameBy(node: Node, held: (from: Node) => boolean) {
+    const came = this.cameFrom.get(node);
+    return (
+      came !== undefined &&
+      held(came.from) &&
+      this.timesWalked.get(came.from) === came.nth &&
+      this.taken.has(moveId(came.from.key, node.key))
+    );
   }
 }
 

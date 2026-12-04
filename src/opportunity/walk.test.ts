@@ -155,8 +155,8 @@ describe('Walk', () => {
 
   /**
    * The walk with Maia's estimate at 1.Nf3 d5 2.d4 Nf6, thin there by the counts before: 3.e3
-   * `e3` of the time, else 3.c4; `more` adds Maia's estimates and our moves, by position (its
-   * moves in place of the shared ones).
+   * `e3` of the time, else 3.c4. `more.maia` gives Maia's estimates at other positions, and
+   * `more.ours` our moves, in place of the shared ones.
    */
   const walkedWithMaia = (
     e3: number,
