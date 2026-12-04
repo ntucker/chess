@@ -266,12 +266,11 @@ setting.
 - **Minimum games**: a position fewer than 100 games reach (in the band) is too thin to judge by its
   counts: where the lichess host marks it thin (`repliesFrom`), or, without asking, where the counts
   along the way show fewer play into it (the most any way in has shown so far). There Maia's
-  estimate for the band stands in (`repliesAt`, which every reader of a band's replies goes
-  through: the walk, the finder's cue, Act III and the importer's gain per band at a cue); the walk
-  carries the count down, so the positions after it ask Maia alone. A later way in that shows
-  enough lifts it: the walk walks it again by its counts and forgets the moves it took there and the
-  positions only those reached (`Walk.holds`). A Maia run has no thin positions; its walk ends at
-  the reach floor and the ply cap.
+  estimate for the band stands in (`repliesAt`, in both finders and in the importer's gain per band
+  at a cue); the walk carries the count down, so the positions after it ask Maia alone. A later way
+  in that shows enough lifts it: the walk walks it again by its counts and forgets the moves it took
+  there and the positions only those reached (`Walk.holds`). A Maia run has no thin positions; its
+  walk ends at the reach floor and the ply cap.
 - **Line to pass**: an opportunity whose mistake `countedReplies` counts (`src/lesson/cleanRun.ts`:
   10% over all bands, or the most played reply). Other finds show in the list and the finder but are
   never required. Piece C adds one exception to `countedReplies`, beside `COUNTED_SHARE`: a marked
