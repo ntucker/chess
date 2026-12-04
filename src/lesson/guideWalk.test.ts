@@ -8,9 +8,10 @@ import { countedBranches, guideWalk, sourceWalk } from './guideWalk';
 import type { Lesson, SetupNode } from './lesson';
 import { keyAfter, readShippedLesson, uci, uciLine } from './lesson.fixture';
 import { guideMarks, steering } from './marks';
-import { BC5, START } from './opportunityGuide.fixture';
+import { guideOrder } from './mistakes';
+import { BC5, START, storingLines } from './opportunityGuide.fixture';
 import { type GuideReply, guideOf, guideRows, opportunityGuide } from './opportunityGuide';
-import { candidates } from './select';
+import { bookMoves, candidates } from './select';
 
 const STAFFORD = readShippedLesson('stafford');
 const BAND_1400 = STAFFORD.popularity!.ratingBands.indexOf(1400);
@@ -20,15 +21,30 @@ const WALK = guideWalk(STAFFORD, GUIDE);
 const movesAt = (sans: string[]) => WALK.positions[keyAfter(...sans)]?.moves.map(({ uci }) => uci);
 
 describe('guideWalk', () => {
-  it("makes the guide's answer a guide move where the lesson books another: 6.Be2 Ng4, not h5", () => {
+  it("keeps the lesson's book move beside the guide's: 6.Be2 Ng4 is guided, 6…h5 book", () => {
     const at = [...BC5, 'Be2'];
     expect(STAFFORD.positions[keyAfter(...at)].moves.find(({ book }) => book)?.uci).toBe(
       uci(...at, 'h5'),
     );
     expect(WALK.positions[keyAfter(...at)].moves).toEqual([
       expect.objectContaining({ uci: uci(...at, 'Ng4'), guided: true }),
+      expect.objectContaining({ uci: uci(...at, 'h5'), book: true }),
     ]);
     expect(WALK.positions[keyAfter(...at)].moves[0].book).toBeUndefined();
+    expect(bookMoves(WALK, uciLine(...at, 'h5')).at(-1)).toBe('book');
+  });
+
+  it("follows the guide's answer, not the book's, in a mistake's line: 6.Be2 Ng4", () => {
+    expect(guideOrder(WALK, keyAfter(...BC5, 'Be2'), 'black')[0].uci).toBe(
+      uci(...BC5, 'Be2', 'Ng4'),
+    );
+  });
+
+  it('ends the line at a book move the guide goes on without: 6.Be2 h5', () => {
+    const at = keyAfter(...BC5, 'Be2', 'h5');
+    expect(STAFFORD.positions[at].moves.length).toBeGreaterThan(0);
+    expect(linePlace(WALK, at)).toBe('end');
+    expect(WALK.positions[at]).toEqual({ ...STAFFORD.positions[at], moves: [] });
   });
 
   it('keeps a move the lesson books a book move: 6.Bg5 Nxe4', () => {
@@ -65,7 +81,6 @@ describe('guideWalk', () => {
   });
 
   it("takes no counts at a line's end, where another line may go on with its own", () => {
-    const at = keyAfter(...BC5);
     const end = [...BC5, 'h3', 'Nxe4'];
     const line: SetupNode = {
       moves: [
@@ -75,14 +90,7 @@ describe('guideWalk', () => {
         },
       ],
     };
-    const { setup } = STAFFORD.positions[at];
-    const lesson: Lesson = {
-      ...STAFFORD,
-      positions: {
-        ...STAFFORD.positions,
-        [at]: { ...STAFFORD.positions[at], setup: { ...setup!, lines: line } },
-      },
-    };
+    const lesson = storingLines(STAFFORD, BC5, line);
     const ended = guideWalk(lesson, GUIDE).positions[keyAfter(...end)];
     expect(ended).toEqual(expect.objectContaining({ moves: [] }));
     expect(ended.games).toBeUndefined();
@@ -150,14 +158,16 @@ describe('sourceWalk', () => {
     expect(countedBranches(walk, saved).map(({ move }) => move.san)).toEqual(['Be2', 'h3', 'a3']);
   });
 
-  it("keeps the route's own counts, its answers guide moves and its mistakes' costs", () => {
+  it("keeps the route's own counts, its answers guide moves beside the book's and its mistakes' costs", () => {
     const route = keyAfter(...BC5.slice(0, -1));
     expect(walk.positions[route].moves).toEqual([
       expect.objectContaining({ uci: uci(...BC5), games: expect.any(Array) }),
     ]);
     expect(walk.positions[keyAfter(...BC5, 'Be2')].moves).toEqual([
       expect.objectContaining({ uci: uci(...BC5, 'Be2', 'Ng4'), guided: true }),
+      expect.objectContaining({ uci: uci(...BC5, 'Be2', 'h5'), book: true }),
     ]);
+    expect(linePlace(walk, keyAfter(...BC5, 'Be2', 'h5'))).toBe('end');
     const bg5 = walk.positions[keyAfter(...BC5)].moves.find(({ share }) => share === 0.05);
     // The lesson marks 6.Bg5 itself: its own mistake stays.
     const { mistake } = guideMoveAt(...BC5, 'Bg5');
