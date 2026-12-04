@@ -33,9 +33,7 @@ import { setupTree } from './setupTree';
  */
 export const guideWalk = (lesson: Lesson, guide: OpportunityGuide): Lesson =>
   cached(walks, lesson, guide.key, () =>
-    buildWalk(lesson, guide.line, lessonCounts, (walker, pos) =>
-      walkRows(walker, guide.replies, pos, setupTree(lesson, guide.key)),
-    ),
+    buildWalk(lesson, guide, lessonCounts, setupTree(lesson, guide.key)),
   );
 const walks = new WeakMap<Lesson, Map<PositionKey, Lesson>>();
 
@@ -53,11 +51,7 @@ export const sourceWalk = (lesson: Lesson, guide: OpportunityGuide): Lesson =>
   // By what the guide holds: a saved set-up read again from the device is a
   // new object, and a new walk would restart the run. Not by its set-up,
   // which two sources' trees can share.
-  cached(sourceWalks, lesson, treeOf(guide), () =>
-    buildWalk(lesson, guide.line, sourceCounts, (walker, pos) =>
-      walkRows(walker, guide.replies, pos),
-    ),
-  );
+  cached(sourceWalks, lesson, treeOf(guide), () => buildWalk(lesson, guide, sourceCounts));
 const sourceWalks = new WeakMap<Lesson, Map<string, Lesson>>();
 
 /**
@@ -122,17 +116,17 @@ interface Walker {
 }
 
 /**
- * `lesson` cut to the moves `route` plays from its start, with the lesson's
- * own counts, then the rows `walkGuide` adds from where `route` ends,
- * counted by `countsOf`. A position on `route` the lesson lacks is in the
- * variation of the last entry before it; one past `route`, in that of the last
- * entry on `route`.
+ * `lesson` cut to the moves `guide.line` plays from its start, with the
+ * lesson's own counts, then the guide's rows from where it ends (`walkRows`,
+ * with `node`, the lines the lesson stores there), counted by `countsOf`. A
+ * position on the route the lesson lacks is in the variation of the last
+ * entry before it; one past the route, in that of the last entry on it.
  */
 function buildWalk(
   lesson: Lesson,
-  route: readonly Uci[],
+  guide: OpportunityGuide,
   countsOf: CountsOf,
-  walkGuide: (walker: Walker, pos: Chess) => void,
+  node?: SetupNode,
 ): Lesson {
   const positions: Record<PositionKey, LessonPosition> = {};
   const pos = parsePosition(lesson.start)!;
@@ -192,11 +186,11 @@ function buildWalk(
     // A line's end has no replies to count; another line may go on from the same position.
     if (!entry.games && games) positions[at] = { ...entry, games };
   };
-  for (const uci of route) {
+  for (const uci of guide.line) {
     play(pos, uci, {}, lessonCounts);
     variation = lesson.positions[positionKey(pos)]?.variation ?? variation;
   }
-  walkGuide({ play, reach }, pos);
+  walkRows({ play, reach }, guide.replies, pos, node);
   return { ...lesson, positions };
 }
 
