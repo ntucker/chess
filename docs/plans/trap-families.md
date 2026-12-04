@@ -3,7 +3,7 @@
 Many punished mistakes are one trap on different boards. Teach the trap once by marking the pieces
 that make it work, then let the learner find it on boards they haven't seen (#288). Builds on
 [opportunity-guide.md](opportunity-guide.md); it changes no score. Boards and options:
-[plan](https://claude.ai/artifact/RCTko6kFANxfknFGnuhV8d), version 7.
+[plan](https://claude.ai/artifact/RCTko6kFANxfknFGnuhV8d), version 9.
 
 ## Decisions (Nathaniel, 2026-12-04)
 
@@ -34,8 +34,9 @@ that make it work, then let the learner find it on boards they haven't seen (#28
   must hold a bishop, rook or queen), by not being something (g2 may be empty but not a rook or queen),
   or on some boards only. Only "being there" pieces get a mark. Parts extend `BoardIdea`
   (`src/lesson/mistakes.ts`) so `ideaDrawings` draws them. The crosshair and corner brackets are new
-  `Drawing` kinds; the plus badge generalizes the move badge (a glyph and tone, top-left corner).
-  Material won uses `exchangeGain`.
+  `Drawing` kinds; the plus badge generalizes the move badge (a glyph, tone and corner) and sits
+  top-left, clear of the move badge's top-right. The material-won part takes its gain from
+  `exchangeGain`.
 - Members come from the stored set-up trees as `src/lesson/setupTree.ts` reads them, keyed with the
   existing position keys, and answers from `punishingReply`; no second derivation.
 - Members are ordered by the opponent's reach to them; our moves' frequencies are never read.
