@@ -34,6 +34,8 @@ import {
 } from './setups';
 import {
   type Answers,
+  estimateSource,
+  isRepliesRequest,
   maiaReplies,
   type Replies,
   repliesFrom,
@@ -191,11 +193,13 @@ function useStoreWalk<R extends { readonly requests: readonly Request[] }>(
   const worked = useMemo(() => {
     if (!ask) return undefined;
     const { line, side, source, lesson } = ask;
-    const replies = replyStore(ctrl, source);
+    const stores = replyStores(ctrl, source);
+    const { estimate } = stores;
     const analysis = (search: AnalysisSearch, spot: Spot) =>
       ctrl.get(PositionAnalysis, analysisKey(search, spot.line), state);
     const answers: Answers = {
-      replies: (spot) => replies.at(spot, state),
+      replies: (spot) => stores.replies.at(spot, state),
+      ...(estimate && { estimate: (spot: Spot) => estimate.at(spot, state) }),
       analysis: (spot, ranks) => analysis(searchOf('sketch', ranks), spot),
       patricia: (spot, ranks) => analysis(searchOf('patricia', ranks), spot),
       guideMoves: lesson
@@ -207,10 +211,12 @@ function useStoreWalk<R extends { readonly requests: readonly Request[] }>(
     };
     const result = walk({ start: INITIAL_FEN, line, side, answers });
     // An answer that failed is not asked again: the walk goes on where it can.
-    const isFailed = ({ kind, spot, ranks }: Request) =>
-      kind === 'replies'
-        ? replies.failed(spot, state)
+    const isFailed = ({ kind, spot, ranks }: Request) => {
+      const store = storeFor(stores, kind);
+      return store
+        ? store.failed(spot, state)
         : analysisError(ctrl, searchOf(kind, ranks), spot.line, state) !== undefined;
+    };
     return {
       asking: result.requests.filter((request) => !isFailed(request)),
       failed: result.requests.filter(isFailed),
@@ -228,15 +234,16 @@ function useStoreWalk<R extends { readonly requests: readonly Request[] }>(
   // As text, so the effect runs again only when the positions asked about change.
   const wanted = JSON.stringify(
     asking
-      .filter(({ kind }) => kind === 'replies')
+      .filter(({ kind }) => isRepliesRequest(kind))
       .slice(0, REPLIES_AT_ONCE)
-      .map(({ spot }) => spot),
+      .map(({ kind, spot }) => ({ kind, spot })),
   );
   useEffect(() => {
     if (!ask) return;
-    const replies = replyStore(ctrl, ask.source);
+    const stores = replyStores(ctrl, ask.source);
     // A failure is stored as the answer's error, which ends asking for it.
-    for (const spot of JSON.parse(wanted) as Spot[]) void replies.ask(spot);
+    for (const { kind, spot } of JSON.parse(wanted) as Request[])
+      void storeFor(stores, kind)?.ask(spot);
   }, [ask, ctrl, wanted]);
 
   const failed = worked?.failed ?? NO_REQUESTS;
@@ -248,9 +255,10 @@ function useStoreWalk<R extends { readonly requests: readonly Request[] }>(
     retry:
       ask && failed.length
         ? () => {
-            const replies = replyStore(ctrl, ask.source);
+            const stores = replyStores(ctrl, ask.source);
             for (const { kind, spot, ranks } of failed) {
-              if (kind === 'replies') void replies.again(spot);
+              const store = storeFor(stores, kind);
+              if (store) void store.again(spot);
               else void ctrl.invalidate(getAnalysis, searchOf(kind, ranks), spot.line);
             }
           }
@@ -259,6 +267,22 @@ function useStoreWalk<R extends { readonly requests: readonly Request[] }>(
 }
 
 const NO_REQUESTS: readonly Request[] = [];
+
+/**
+ * The stores a run from `source` reads replies from: `replies`, and
+ * `estimate` (`estimateSource`) for where too few games reach a position.
+ */
+function replyStores(ctrl: Controller, source: ReplySource) {
+  const estimate = estimateSource(source);
+  return {
+    replies: replyStore(ctrl, source),
+    estimate: estimate && replyStore(ctrl, estimate),
+  };
+}
+
+/** The store a request of `kind` reads (`replyStores`); undefined for a search. */
+const storeFor = (stores: ReturnType<typeof replyStores>, kind: Request['kind']) =>
+  isRepliesRequest(kind) ? stores[kind] : undefined;
 
 /**
  * The search that answers a request of `kind` for `ranks` moves: Patricia's,

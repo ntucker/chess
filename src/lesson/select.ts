@@ -18,6 +18,8 @@ import {
   type PositionKey,
   ratingBandIndex,
   bandRatings,
+  type SetupMove,
+  type SetupNode,
   type Uci,
   type Variation,
   type VariationId,
@@ -76,6 +78,15 @@ export interface Candidate {
  * each, and listing them all buries the few that are played.
  */
 export const RARE_SHARE = 0.05;
+
+/**
+ * Whether some band plays `move` `RARE_SHARE` or more of the time at `node`,
+ * by its games or, where too few reach `node`, by Maia's estimate
+ * (`bandShare`): a reply a set-up's tree keeps for the learner (`SetupNode.moves`).
+ */
+export const isMetReply = ({ games }: Pick<SetupNode, 'games'>, move: SetupMove) =>
+  games?.some((_, band) => (bandShare({ games, moves: [move] }, band)(move) ?? 0) >= RARE_SHARE) ??
+  false;
 
 /** The most played this many candidates are never rare, so a short list hides nothing. */
 export const ALWAYS_LISTED = 5;

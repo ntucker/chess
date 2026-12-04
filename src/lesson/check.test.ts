@@ -777,18 +777,59 @@ describe('checkLesson', () => {
       expect(withLines(bad).map(({ path }) => path)).toEqual([
         `${at}.end`,
         `${at}.games[1]`,
+        // Fewer than 100 of the second band's games: every reply needs Maia's estimate.
+        `${at}.moves[0].estimate`,
         `${at}.moves[0].cost`,
         `${at}.moves[0].then.games`,
         `${at}.moves[0].then.moves`,
         `${at}.moves[0].then.moves[0]`,
+        `${at}.moves[1].estimate`,
         `${at}.moves[1].cost`,
         `${at}.moves[1].cost`,
         `${at}.moves[1].then.moves[0].then.bestPlay`,
+        `${at}.moves[2].estimate`,
         `${at}.moves[2].games`,
         `${at}.moves[2].uci`,
       ]);
+      // A mistake shows how to punish it.
+      const unanswered = { ...good, moves: [{ uci: g5.uci, games: g5.games, cost: g5.cost }, d5] };
+      expect(withLines(unanswered)).toEqual([
+        { path: `${at}.moves[0].then`, message: 'needs the move that punishes the mistake' },
+      ]);
       // No game may play the best defence.
       expect(withLines({ ...good, moves: [g5, { ...d5, games: [0, 0] }] })).toEqual([]);
+      // Where 100 or more of a band's games reach a position, its share is by them; under
+      // that, by Maia's estimate, which is stored exactly there.
+      const thin: SetupNode = {
+        ...good,
+        games: [100, 50],
+        moves: [
+          { ...g5, games: [10, 20], estimate: [0.1, 0.3] },
+          { ...d5, games: [90, 30], estimate: [0.9, 0.7] },
+        ],
+      };
+      expect(withLines(thin)).toEqual([]);
+      const unestimated = { ...thin, moves: [{ ...g5, games: [10, 20] }, thin.moves[1]] };
+      expect(withLines(unestimated)).toEqual([
+        { path: `${at}.moves[0].estimate`, message: 'needs one share from 0 to 1 per rating band' },
+      ]);
+      expect(withLines({ ...good, moves: [{ ...g5, estimate: [0.1, 0.3] }, d5] })).toEqual([
+        {
+          path: `${at}.moves[0].estimate`,
+          message: "is only where too few of some band's games reach the position",
+        },
+      ]);
+      // Any other reply some band plays 5% of the time.
+      const rare = {
+        ...thin,
+        moves: [{ ...g5, games: [4, 20], estimate: [0.1, 0.04] }, thin.moves[1]],
+      };
+      expect(withLines(rare)).toEqual([
+        {
+          path: `${at}.moves[0].games`,
+          message: 'is rare or thin in every band, which only the best defence may be',
+        },
+      ]);
       // Without its best-play score, a reader can't tell the best defence.
       const unscored = { ...good, moves: [g5, { ...d5, then: { moves: [] } }] };
       expect(withLines(unscored)).toEqual([

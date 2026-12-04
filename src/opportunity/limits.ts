@@ -6,9 +6,10 @@
  * blunder.
  */
 import { RARE_SHARE } from '@/lesson/select';
+import { MIN_GAMES } from '@/lesson/share';
 
-/** A position fewer games reach is too thin to judge: the lichess host's `repliesFrom`. */
-export const MIN_GAMES = 100;
+// The thin floor the walk ends or asks Maia at: one of the limits the report prints.
+export { MIN_GAMES };
 
 export interface Limits {
   /** A reply played under this share of the position's games is not screened. */
@@ -82,6 +83,13 @@ export interface Limits {
  * holds our own moves on the way to a set-up to it (`Limits.gambitFloor`).
  */
 export const GAMBIT_FLOOR = 0.3;
+
+/**
+ * How much better (in expected score, 0 to 1) another of our moves must do
+ * on a set-up's lines than the guide's for the walk to play it there instead
+ * (docs/plans/opportunities.md, Our moves): 5 points.
+ */
+export const GUIDE_MARGIN = 0.05;
 
 export const LIMITS: Limits = {
   // The share under which the list calls a reply rare.
