@@ -1,9 +1,10 @@
 import { describe, expect, it } from '@jest/globals';
 
 import type { Analysis } from '@/evaluation/evaluation';
+import { sanToUci } from '@/game/replay';
 import type { SetupEnds } from '@/lesson/lesson';
 
-import { at, search, START } from './opportunity.fixture';
+import { at, type Lines, search, START } from './opportunity.fixture';
 import {
   estimateSetups,
   findSetups,
@@ -16,7 +17,8 @@ import {
   type TheirTurn,
 } from './setups';
 import { BE2, deeper, known, OPENING } from './setups.fixture';
-import { type Answers, type Request, type Spot } from './walk';
+import { MIN_GAMES } from './limits';
+import { type Answers, type MoveCounts, repliesFrom, type Request, type Spot } from './walk';
 
 /** The ends `lines` sum to, as `SetupEnds`: each line's chance is the product of the replies' weights on it. */
 function endsOfLines(lines: TheirTurn): SetupEnds {
@@ -111,6 +113,45 @@ describe('findSetups', () => {
     const result = settle(run);
     expect(result.requests).toEqual([]);
     expect(result.setups).toEqual(run(known).setups);
+  });
+
+  it("judges a set-up's mistakes by the games once another way in lifts it past Maia's estimate", () => {
+    // 1.Nf3 d5 2.d4 Nf6 is first reached with 60 games, where Maia sees only 3.c4;
+    // 1.d4 d5 2.Nf3 brings 2,000, where 30% play 3.Bg5?, which walks into mate.
+    const counts = new Map<string, MoveCounts>();
+    const searches = new Map<string, Analysis>();
+    const games = (sans: string, played: Record<string, number>) => {
+      const { pos, key } = at(sans);
+      counts.set(
+        key,
+        Object.fromEntries(Object.entries(played).map(([san, n]) => [sanToUci(pos, san)!, n])),
+      );
+    };
+    const lines = (sans: string, ranked: Lines) =>
+      searches.set(at(sans).key, search(sans, ranked, true));
+    games('', { Nf3: 900, d4: 100 });
+    games('Nf3 d5', { d4: 60, c4: 60 });
+    games('d4 d5', { Nf3: 2000 });
+    games('Nf3 d5 d4 Nf6', { c4: 700, Bg5: 300 });
+    lines('', [['Nf3', 0.6]]);
+    for (const sans of ['Nf3', 'd4']) lines(sans, [['d5', 0.55]]);
+    lines('Nf3 d5 c4', [['e6', 0.55]]);
+    lines('Nf3 d5 d4', [['Nf6', 0.55]]);
+    lines('Nf3 d5 d4 Nf6', [['c4', 0.55]]);
+    lines('Nf3 d5 d4 Nf6 Bg5', [['Ne4', '#-3']]);
+    const setup = at('Nf3 d5 d4 Nf6');
+    const answers: Answers = {
+      replies: ({ key }) => repliesFrom(key, counts.get(key) ?? {}, MIN_GAMES),
+      estimate: ({ key }) => ({
+        shares: key === setup.key ? { [sanToUci(setup.pos, 'c4')!]: 1 } : {},
+        thin: false,
+      }),
+      analysis: ({ key }) => searches.get(key) ?? search('', [[undefined, 0.5]], true),
+    };
+    const { setups } = findSetups({ start: START, line: [], side: 'black', answers });
+    expect(setups.map(({ mistakes }) => mistakes)).toEqual([
+      [{ uci: sanToUci(setup.pos, 'Bg5'), share: 0.3, cost: 0.55 }],
+    ]);
   });
 });
 

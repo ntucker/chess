@@ -599,7 +599,12 @@ function setupsFrom(
     const replies = walk.replies(node);
     if (replies === 'thin') continue;
     // A set-up's own searches are asked for as it comes off the frontier, in the frontier's order.
-    if (entered.has(node.key)) mistakesAt(node);
+    // The walk hands a position back only once another way in lifts its games, so its
+    // mistakes are judged again from the counts in place of Maia's estimate.
+    if (entered.has(node.key)) {
+      mistakesFound.delete(node.key);
+      mistakesAt(node);
+    }
     for (const reply of replies ?? []) walk.follow(node, reply);
   }
 
