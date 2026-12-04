@@ -1,0 +1,72 @@
+# Trap families
+
+Many punished mistakes are one trap on different boards. Teach the trap once by marking the pieces
+that make it work, then let the learner find it on boards they haven't seen (#288). Builds on
+[opportunity-guide.md](opportunity-guide.md); it changes no score. Boards and options:
+[plan](https://claude.ai/artifact/RCTko6kFANxfknFGnuhV8d), version 7.
+
+## Decisions (Nathaniel, 2026-12-04)
+
+- A family is the mistakes one punishing move answers, by side: our piece, its landing square, what
+  it takes, and check or mate. In the Stafford (42 set-ups), 1,365 of 1,508 mistakes, counted once
+  per position, share their answer with a mistake at another position. The issue's London example
+  splits under this key (Bxb7 after 7.Ba6, Ne5 after 7.Bb5); the report also groups by our set-up's
+  pieces before the mistake, to see whether that key teaches better.
+- The unit is the mistake row ("?") in an opened set-up's tree, not the list row: 38 of 42 Stafford
+  set-ups hold two or more families. The list stays as it is.
+- Marks: one shape per role, only where the arrows say nothing. No mark on the attacker, the landing
+  square or the squares the answer crosses. Red crosshair: what the trap aims at (their king, or a
+  piece of theirs the answer hits away from the arrow's head). Blue shield badge: our pieces that back
+  the answer. Amber corner brackets: their pieces that box the king in; the tooltip says what may
+  stand there. Nothing on pieces the trap doesn't need: faded and see-through already mean other
+  things.
+- One owner per row: a set-up row's preview keeps piece 8's idea labels; a "?" row's preview shows
+  only the trap's parts.
+- The report comes first. Marks, chips and Practice order are built once it covers the London and two
+  non-gambit lessons.
+
+## Shape
+
+- Derived in the app, nothing stored. `trapKey(position, answer)` is a few lines from the board, so
+  it also works for live set-ups once their answer is searched.
+- A trap's parts come from testing each square on every member: a piece matters by being there (f1
+  must hold a bishop, rook or queen), by not being something (g2 may be empty but not a rook or queen),
+  or on some boards only. Only "being there" pieces get a mark. Parts are `Idea`s
+  (`src/lesson/lesson.ts`), so `ideaDrawings` draws them; material won uses `exchangeGain`.
+- Members are ordered by the opponent's reach to them; our moves' frequencies are never read.
+
+## Pieces
+
+### Piece A0: Answer every mistake
+
+Done: #356.
+
+### Piece A1: Family report
+
+`trapKey` and `trapFamilies` in `src/opportunity/`, and `yarn families <lesson>` printing each family
+with board links, also grouped by our set-up's pieces. Tests assert properties: every member's
+answer is legal and has its family's key; a mate family and a non-mate family each span two or more
+positions. Run it on the Stafford, the London 6.Qa4 (on GLaDOS) and two non-gambit lessons once they
+store set-ups.
+
+### Piece B: Trap marks
+
+The shapes above on a "?" row's preview, from the parts each family's members prove. Waits on A1's
+report.
+
+### Piece C: Family chip
+
+A chip on each "?" row that has a family (its icon, e.g. ♛h2#; the count in its tooltip). Tapping
+steps through the members: a cut, never a slide; pieces that differ fade in; no auto-play. Waits on
+A1's report.
+
+### Piece D: Families in Practice
+
+No new drill. Practice (opportunity-guide piece 9) orders its branches so a family's members come
+together, and shows the marks only after the learner plays the answer. Waits on A1's report and
+piece 9.
+
+## Risks
+
+- One opening, one side so far: the Stafford as Black, a gambit that repeats its tactics.
+- Pawn captures split one trap (Qh2# and Qxh2#); the report checks whether to merge them.
