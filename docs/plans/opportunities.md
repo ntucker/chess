@@ -182,15 +182,16 @@ goes from about +8 on the board before 3...Nc6 to +20 on the board at 5.d3).
 both colors' lessons. The importer stores per band a set-up's concrete share and its mean score, the
 other lines' share and their mean cost, and the best-play score before the entering move, and stores
 the best-play score on each guide position; from these any board's payoff follows. A set-up's lines
-keep the counts of the opponent's replies and, where some band has fewer than `MIN_GAMES` games at
-a position, Maia's share per band (`SetupMove.estimate`), which `bandShare` reads for the thin
-bands. It keeps
-set-ups whose payoff from the position before the entering move is 10 points (`MISTAKE_LOSS`) or
-more, plus every study trap. The live list ("From this position") sorts by score and shows any
-set-up with a payoff over 1 point, always including the best few ahead of the board. Payoffs the
-live finder estimates from sketches are labeled estimates and never ranked with stored ones. Besides
-`GAMBIT_FLOOR`, the share floor, `MIN_GAMES`, the reach floor and these two payoff floors, nothing
-decides a set-up: `cueGain`, the Found rate, `minGain`, `estimateCoverage` and `keepScore` go.
+keep the counts of the opponent's replies and, where some band has fewer than `MIN_GAMES` games at a
+position, Maia's share per band (`SetupMove.estimate`), which `bandShare` reads for the thin bands.
+A band is not asked for counts below a move fewer than `MIN_GAMES` of its games play; it stores no
+games there, and Maia's share stands in. It keeps set-ups whose payoff from the position before the
+entering move is 10 points (`MISTAKE_LOSS`) or more, plus every study trap. The live list ("From
+this position") sorts by score and shows any set-up with a payoff over 1 point, always including the
+best few ahead of the board. Payoffs the live finder estimates from sketches are labeled estimates
+and never ranked with stored ones. Besides `GAMBIT_FLOOR`, the share floor, `MIN_GAMES`, the reach
+floor and these two payoff floors, nothing decides a set-up: `cueGain`, the Found rate, `minGain`,
+`estimateCoverage` and `keepScore` go.
 
 **Opportunity guide.** The set-up's guide, explored like an opening guide, shows each opponent
 reply the payoff follows, walked through to its concrete end, and the opponent's best reply, walked
@@ -243,12 +244,12 @@ setting.
   punishment than by playing as the band does: a recapture everyone finds gains nothing (6.Bxd5
   Qxd5), a cue whose natural reply is wrong gains most (5.Nxf7 Kxf7). Replies under the share floor
   are left out and the rest renormalised. Where the measured replies cover under the coverage mark
-  (`estimateCoverage`) of its games, the gain is an estimate and the report marks it. Each measured
-  reply the cue's final analysis doesn't list takes one full search (about 60 for Stafford).
-  Deriving the gain from stored moves instead, by writing each wrong cue reply as a marked move, is
-  rejected for now: it would put the learner's wrong replies in the guide tree and change Practice's
-  lists. A migrated trap's gain is absent, not 0, until the importer measures it (piece D1 for
-  Stafford, D3 for the rest).
+  (`estimateCoverage`) of the cue's games, the gain is an estimate and the report marks it. Each
+  measured reply the cue's final analysis doesn't list takes one full search (about 60 for
+  Stafford). Deriving the gain from stored moves instead, by writing each wrong cue reply as a
+  marked move, is rejected for now: it would put the learner's wrong replies in the guide tree and
+  change Practice's lists. A migrated trap's gain is absent, not 0, until the importer measures it
+  (piece D1 for Stafford, D3 for the rest).
 - **Clearly better**: a find is kept only where the learner's expected score at Act III's end is at
   least `keepScore` (0.6, a `limits.ts` gate setting). Act III follows the band's likely replies, so
   a practical trap survives where best defence would hold (6.Bc4 Ng4 is 0.58 against best defence,
@@ -267,10 +268,11 @@ setting.
   counts: where the lichess host marks it thin (`repliesFrom`), or, without asking, where the counts
   along the way show fewer play into it (the most any way in has shown so far). There Maia's
   estimate for the band stands in (`repliesAt`, in both finders and in the importer's gain per band
-  at a cue); the walk carries the count down, so the positions after it ask Maia alone. A later way
-  in that shows enough lifts it: the walk walks it again by its counts and forgets the moves it took
-  there and the positions only those reached (`Walk.holds`). A Maia run has no thin positions; its
-  walk ends at the reach floor and the ply cap.
+  at a cue; a set-up's stored tree keeps Maia's share per band for it, `SetupMove.estimate`, read by
+  `bandShare`); the walk carries the count down, so the positions after it ask Maia alone. A later
+  way in that shows enough lifts it: the walk walks it again by its counts and forgets the moves it
+  took there and the positions only those reached (`Walk.holds`). A Maia run has no thin positions;
+  its walk ends at the reach floor and the ply cap.
 - **Line to pass**: an opportunity whose mistake `countedReplies` counts (`src/lesson/cleanRun.ts`:
   10% over all bands, or the most played reply). Other finds show in the list and the finder but are
   never required. Piece C adds one exception to `countedReplies`, beside `COUNTED_SHARE`: a marked
@@ -331,10 +333,10 @@ Tests use hand-made fixture answers, including the Stafford 6.Bg5 find.
   estimate where the counts are thin, analyses (sketch or final) and the guide's moves (a lesson's
   moves at a position, by the choice rule `guideOrder`) that the host has so far. It returns the
   finds so far (kept, dropped as not clearly better, and off the guide; Rules) and the requests
-  still missing, most useful first: a position's replies, a sketch, or a full search, each naming
-  its line and position. It takes no band, since the host's answers belong to one. The script loops
-  over it; the app derives it from the store. No async generator and no queue. The hosts take the
-  guide's moves from `guideOrder`.
+  still missing, most useful first: a position's replies (its counts, or Maia's estimate), a sketch,
+  or a full search, each naming its line and position. It takes no band, since the host's answers
+  belong to one. The script loops over it; the app derives it from the store. No async generator and
+  no queue. The hosts take the guide's moves from `guideOrder`.
 - The walk is best-first by reach from the start (reach 1), on `LikeliestFirst`
   (`src/lesson/likeliestFirst.ts`, made generic over what it holds). At the erring side's turn it
   screens every reply over the share floor with a sketch, confirms each reply at or over the cost
@@ -511,11 +513,12 @@ with the planning thread 2026-11-25):
   the report reads the shipped file, and writes into the uncounted lesson.
 - The explorer answers with totals go into the lesson's popularity answers file
   (`<id>-explorer.jsonl`), and one explorer serves the step and popularity in a run, so where
-  popularity asks about a path position it reads the same answer and its save keeps the step's.
-  The walk itself still reads B's `<id>-opportunities-explorer.jsonl`, whose answers have no total,
-  so the finder's shares are over the listed moves while the written gains are over each position's
-  games. On the Stafford lesson the two agree: every written 1400 gain equals the report's to the
-  point (checked 2026-11-25 against `yarn opportunities stafford`).
+  popularity asks about a path position it reads the same answer and its save keeps the step's. The
+  walk itself still reads B's `<id>-opportunities-explorer.jsonl`, whose answers have no total, so
+  the finder's shares are over the listed moves while the written gains are over each position's
+  games, or over Maia's shares in a band where too few games reach the cue. On the Stafford lesson
+  the two agree: every written 1400 gain equals the report's to the point (checked 2026-11-25
+  against `yarn opportunities stafford`).
 - The counts go on the line each mark plays (`mistakeLine`): the find's own path, except where the
   guide already marked the mistake (a migrated trap), whose mark keeps the guide's line. The counts
   can change the guide's choices, so the step then keeps every mark's line as it was
