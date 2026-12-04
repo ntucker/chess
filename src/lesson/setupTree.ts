@@ -18,8 +18,8 @@ import type { Lesson, PositionKey, SetupMove, SetupNode } from './lesson';
 /**
  * The lines stored under `lesson`'s set-up at `key`, read on with each nested
  * set-up's own lines (see the file's comment). A line that comes back to a
- * set-up it already reads ends there, as a stored line ends where it repeats
- * a position. Worked out once per lesson and set-up.
+ * set-up further up, whose lines it already reads, ends there, as a stored
+ * line ends where it repeats a position. Worked out once per lesson and set-up.
  */
 export function setupTree(lesson: Lesson, key: PositionKey): SetupNode | undefined {
   const read = (at: PositionKey, reading: ReadonlySet<PositionKey>): SetupNode | undefined =>
@@ -30,17 +30,21 @@ export function setupTree(lesson: Lesson, key: PositionKey): SetupNode | undefin
 }
 const trees = new WeakMap<Lesson, Map<PositionKey, SetupNode | undefined>>();
 
-/** The lines `lesson` stores under its set-up at `key`, cut at each answer that reaches another set-up storing lines. */
+/** The lines `lesson` stores under its set-up at `key`, cut at each answer that reaches another set-up storing lines (`nestsAt`). */
 export const endAtSetups = (lesson: Lesson, key: PositionKey): SetupNode | undefined =>
   replaceAtSetups(lesson, key, () => undefined);
 
-/** Whether `lesson` stores a set-up's lines at `key`. */
-export const storesLines = (lesson: Lesson, key: PositionKey) =>
-  lesson.positions[key]?.setup?.lines !== undefined;
+/**
+ * Whether a line of `lesson`'s set-up at `key` that reaches `at` reaches a
+ * nested set-up: another one storing lines. A line back to the set-up itself
+ * keeps to its own stored node.
+ */
+export const nestsAt = (lesson: Lesson, key: PositionKey, at: PositionKey) =>
+  at !== key && lesson.positions[at]?.setup?.lines !== undefined;
 
 /**
  * The lines `lesson` stores under its set-up at `key`, with the rest after
- * each learner's answer that reaches a position storing a set-up's lines
+ * each learner's answer that reaches a nested set-up (`nestsAt`)
  * `next(position)` in place of what they hold there.
  */
 function replaceAtSetups(
@@ -56,7 +60,7 @@ function replaceAtSetups(
       if (!ours || !answer) return move;
       const after = here.clone();
       const at = lastStep([move.uci, answer.uci], after).key;
-      const then = storesLines(lesson, at) ? next(at) : answer.then && visit(answer.then, after);
+      const then = nestsAt(lesson, key, at) ? next(at) : answer.then && visit(answer.then, after);
       const { then: _, ...rest } = answer;
       return { ...move, then: { ...ours, moves: [{ ...rest, ...(then && { then }) }] } };
     }),

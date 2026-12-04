@@ -67,7 +67,7 @@ import {
 import { needsBookMove } from './cleanRun';
 import { isGuideLine, mistakeLine } from './mistakes';
 import { guideMove, isMetReply } from './select';
-import { storesLines } from './setupTree';
+import { nestsAt } from './setupTree';
 import { thinBy } from './share';
 import {
   filePawnCount,
@@ -437,6 +437,7 @@ function checkLines(
   report: Report,
 ) {
   let scored = 0;
+  const setupKey = positionKey(pos);
   const visit = (node: SetupNode, here: Chess, path: string, depth: number) => {
     const erring = depth % 2 === 0;
     if (node.bestPlay !== undefined) {
@@ -456,8 +457,8 @@ function checkLines(
       if (!erring && node.end && move.then) report(`${where}.then`, 'is past the end of the line');
       const after = legalAfter(here, move.uci, where, report);
       // One position stores one tree: the guide reads a set-up's own lines there.
-      if (!erring && after && move.then && storesLines(lesson, positionKey(after)))
-        report(`${where}.then`, 'goes on past a set-up that stores its own lines');
+      if (!erring && after && move.then && nestsAt(lesson, setupKey, positionKey(after)))
+        report(`${where}.then`, 'goes on past another set-up that stores its own lines');
       if (after && move.then) visit(move.then, after, `${where}.then`, depth + 1);
       // Over by the board alone, the fifty-move rule too, as the walk's `resultAt` reads it.
       else if (after && erring && move.cost !== undefined && !gameResult(after, 1))

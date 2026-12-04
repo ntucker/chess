@@ -29,14 +29,18 @@ describe('setupTree', () => {
     expect(read?.games).toEqual(own.games);
   });
 
-  it('cuts a line where it comes back to a set-up it reads, dropping the moves stored after it, and is the same tree asked again', () => {
+  it('keeps to the stored node where a line comes back to its own set-up, which the checker accepts', () => {
     // 6.Nc3 Ng8 7.Nb1 Nf6 is 5…Bc5 again.
     const [nc3, ng8, nb1, nf6, h3] = uciLine(...BC5, 'Nc3', 'Ng8', 'Nb1', 'Nf6', 'h3').slice(
       BC5.length,
     );
     const lesson = storingLines(STAFFORD, BC5, chain(nc3, ng8, nb1, nf6, h3));
     const tree = setupTree(lesson, AT_BC5);
-    expect(nodeAfter(tree, [nc3, ng8])).toEqual(chain(nb1, nf6));
+    expect(nodeAfter(tree, [nc3, ng8])).toEqual(chain(nb1, nf6, h3));
+    expect(endAtSetups(lesson, AT_BC5)).toEqual(lesson.positions[AT_BC5].setup!.lines);
+    expect(checkLesson(lesson).filter(({ message }) => message.includes('another set-up'))).toEqual(
+      [],
+    );
     expect(setupTree(lesson, AT_BC5)).toBe(tree);
   });
 });
@@ -48,7 +52,7 @@ describe('endAtSetups', () => {
     expect(
       checkLesson(copied).filter(
         ({ path, message }) =>
-          path.startsWith(lines) && message.includes('a set-up that stores its own lines'),
+          path.startsWith(lines) && message.includes('another set-up that stores its own lines'),
       ).length,
     ).toBeGreaterThan(0);
     expect(endAtSetups(copied, AT_BC5)).toEqual(STAFFORD.positions[AT_BC5].setup!.lines);

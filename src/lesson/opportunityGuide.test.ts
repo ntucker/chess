@@ -6,7 +6,7 @@ import { lineKeys } from './select';
 
 import type { Lesson } from './lesson';
 import { keyAfter, readShippedLesson, uciLine } from './lesson.fixture';
-import { BC5, chain, START, storingLines, withLines } from './opportunityGuide.fixture';
+import { BC5, START, storingLines, withLines } from './opportunityGuide.fixture';
 import { at, START as START_FEN } from '@/opportunity/opportunity.fixture';
 import { measureSetup } from '@/opportunity/setups';
 import { deeper, OPENING } from '@/opportunity/setups.fixture';
@@ -85,10 +85,19 @@ describe('opportunityGuide', () => {
     expect(bxg4.path).toEqual(uciLine(...qd6, 'Bxg4', 'hxg4').slice(BC5.length));
   });
 
-  it('ends a line where it comes back to a set-up whose lines it reads', () => {
+  it('keeps to the stored node where a line comes back to a set-up whose lines it reads', () => {
     // 6.Nc3 Ng8 7.Nb1 Nf6 is 5…Bc5 again.
     const [nc3, ng8, nb1, nf6] = uciLine(...BC5, 'Nc3', 'Ng8', 'Nb1', 'Nf6').slice(BC5.length);
-    const lesson = storingLines(SHIPPED, BC5, chain(nc3, ng8, nb1, nf6));
+    const lesson = storingLines(SHIPPED, BC5, {
+      moves: [
+        {
+          uci: nc3,
+          then: {
+            moves: [{ uci: ng8, then: { moves: [{ uci: nb1, then: { moves: [{ uci: nf6 }] } }] } }],
+          },
+        },
+      ],
+    });
     const [back] = lessonGuide(lesson, BC5, BAND_1400).replies[0].replies;
     expect(back).toMatchObject({ next: keyAfter(...BC5), replies: [], setsUp: false });
   });
