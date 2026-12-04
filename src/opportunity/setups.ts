@@ -682,7 +682,7 @@ function setupsFrom(
     }
     const replies = walk.replies(node);
     // A set-up's own searches are asked for as it comes off the frontier, in the frontier's order.
-    if (entered.has(node.key)) mistakesAt(node);
+    if (entered.has(node.key)) mistakesAt(node, walk.gamesAt(node.key));
     for (const reply of replies ?? []) walk.follow(node, reply);
   }
 
@@ -704,7 +704,7 @@ function setupsFrom(
     const kept = ways.filter(({ to }) => walk.holds(to));
     const node = kept[0]?.to;
     if (!node) return undefined;
-    const mistakes = mistakesAt(node);
+    const mistakes = mistakesAt(node, walk.gamesAt(node.key));
     if (!mistakes?.length) return undefined;
     const way = kept.reduce((most, w) =>
       reach(w.from.key, false) > reach(most.from.key, false) ? w : most,
@@ -781,7 +781,7 @@ function setupsFrom(
    * Worked out once a call for its thinness: once another way in lifts its
    * games, they are judged again from the counts in place of Maia's estimate.
    */
-  function mistakesAt(node: Node, games = walk.gamesAt(node.key)) {
+  function mistakesAt(node: Node, games: number | undefined) {
     const id = `${node.key} ${thinBy(games)}`;
     if (!mistakesFound.has(id)) mistakesFound.set(id, likelyMistakes(node, games));
     return mistakesFound.get(id);

@@ -78,8 +78,8 @@ const NETWORK_RETRY_MS = [5_000, 10_000, 20_000, 40_000, 60_000];
 
 /**
  * `get` as the importer asks lichess with it: naming itself, as lichess asks
- * API clients to; saying so on a 429, which pauses every request for a
- * minute; and asking again after a network failure (`NETWORK_RETRY_MS`),
+ * API clients to; saying so on a 429, which pauses every request
+ * (`pacedExplorer`); and asking again after a network failure (`NETWORK_RETRY_MS`),
  * since one would otherwise stop an import hours long.
  */
 const importerFetch =
@@ -90,7 +90,7 @@ const importerFetch =
     for (let failed = 0; ; failed++) {
       try {
         const response = await get(url, { ...init, headers });
-        if (response.status === 429) console.log('lichess explorer: 429, waiting a minute');
+        if (response.status === 429) console.log('lichess explorer: 429, pausing');
         return response;
       } catch (error) {
         const wait = NETWORK_RETRY_MS[failed];

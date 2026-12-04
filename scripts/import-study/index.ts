@@ -125,16 +125,8 @@ const ROOT = join(__dirname, '../..');
 
 const CACHE = process.env.IMPORT_STUDY_CACHE ?? join(ROOT, '.cache/import-study');
 const STUDY_FLAGS = ['--no-model', '--no-popularity'];
-/** The engines the set-up step searches on: IMPORT_ENGINES, a whole number of 1 or more; 1 unset. */
-function importEngines() {
-  const engines = Number(process.env.IMPORT_ENGINES ?? 1);
-  if (!Number.isInteger(engines) || engines < 1)
-    throw new Error(
-      `IMPORT_ENGINES must be a whole number of 1 or more, not ${process.env.IMPORT_ENGINES}`,
-    );
-  return engines;
-}
-
+/** The engines the set-up step searches on (`nodeStockfish` refuses a count that isn't one). */
+const ENGINES = Number(process.env.IMPORT_ENGINES ?? 1);
 const USAGE = `Usage: yarn import-study <${Object.keys(STUDIES).join('|')}> ${STUDY_FLAGS.map((flag) => `[${flag}]`).join(' ')} | --popularity <lesson file>`;
 
 async function main() {
@@ -259,11 +251,11 @@ async function main() {
     const cheap = measures.filter(({ cost }) => cost < MISTAKE_LOSS).length;
     console.log(`marks measured: ${measures.length}, ${cheap} cheaper than a mistake`);
   }
-  // The set-ups the book moves enter, measured in every band like the finds, on every lesson.
+  // The set-ups the book moves enter, measured in every band like the finds.
   if (counting) {
     // The guide's moves past each set-up are picked by their counts, as the finds' are.
     const counted = await addPopularity(lesson, explorer.ask, explorer.answeredOn);
-    const { hosts, stop } = await bandHosts(counted, RATING_BANDS, importEngines());
+    const { hosts, stop } = await bandHosts(counted, RATING_BANDS, ENGINES);
     const found = await guideSetups(counted, hosts).finally(stop);
     lesson = writeSetups(lesson, found.setups, found.bestPlay);
     console.log(

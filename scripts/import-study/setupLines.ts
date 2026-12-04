@@ -150,7 +150,7 @@ export function withAnswers(lines: SetupNode, at: Node, answer: (node: Node) => 
 }
 
 /** What a band reads where too few of its games reach a position to count them: no games, so none of its moves either. */
-const UNREACHED: SourceReplies = { shares: {}, thin: true, games: 0 };
+const UNCOUNTED: SourceReplies = { shares: {}, thin: true, games: 0 };
 
 /**
  * `lines` (from the set-up `at`) with each of `bands` bands' games on the
@@ -161,9 +161,8 @@ const UNREACHED: SourceReplies = { shares: {}, thin: true, games: 0 };
  * `answers.estimate(node, band)` Maia's, each undefined until it has one (the
  * caller asks for it then). A band isn't asked for counts where fewer than
  * `MIN_GAMES` of its games reach the position (`thinBy`): a move of the
- * erring side's before it was played that few times there. It counts 0 below
- * that move, as `addPopularity` (./popularity.ts) counts a guide position no
- * game reaches, so Maia's estimate stands in for it too.
+ * erring side's before it was played that few times there. Below that move
+ * it reads no counts (`UNCOUNTED`), so Maia's estimate stands in.
  *
  * It keeps only what a learner meets:
  * - The erring side's moves some band plays enough at a position enough of
@@ -190,7 +189,7 @@ export function withGames(
     node: SetupNode,
     here: Node,
     erring: boolean,
-    reached: boolean[],
+    countable: boolean[],
     passed: ReadonlySet<string>,
   ): SetupNode => {
     const next = (move: SetupMove, after: boolean[]): SetupMove => {
@@ -205,7 +204,7 @@ export function withGames(
     if (!erring) {
       const [move] = node.moves;
       if (!move) return node;
-      const ours = next(move, reached);
+      const ours = next(move, countable);
       const kept = ours.then?.moves ?? [];
       if (!kept.length) return { ...node, moves: [{ uci: ours.uci }] };
       // Nothing more to learn once the win is in, unless a reply there is another mistake.
@@ -213,11 +212,11 @@ export function withGames(
         return { ...node, moves: [{ uci: ours.uci }], end: 'won' };
       return { ...node, moves: [ours] };
     }
-    const asked = reached.map((yes, band) => (yes ? answers.replies(here, band) : UNREACHED));
+    const asked = countable.map((yes, band) => (yes ? answers.replies(here, band) : UNCOUNTED));
     // Maia's are asked beside the counts, as soon as one band's are thin.
     const thin = asked.some((answer) => answer?.thin);
     const bandReplies = every(asked);
-    const estimates = thin ? every(reached.map((_, band) => answers.estimate(here, band))) : [];
+    const estimates = thin ? every(countable.map((_, band) => answers.estimate(here, band))) : [];
     if (!bandReplies || !estimates) {
       missing = true;
       return node;
@@ -236,7 +235,7 @@ export function withGames(
       return [
         next(
           stored,
-          plays.map((games) => !thinBy(games)),
+          plays.map((n) => !thinBy(n)),
         ),
       ];
     });
