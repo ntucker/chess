@@ -62,6 +62,35 @@ describe('guideWalk', () => {
     expect(linePlace(WALK, keyAfter(...BC5))).toBe('inside');
   });
 
+  it('goes on past a book move where a stored line does: 6.Be2 h5 7.O-O', () => {
+    const at = keyAfter(...BC5);
+    const be2 = [...BC5, 'Be2'];
+    const line: SetupNode = {
+      moves: [
+        {
+          uci: uci(...be2),
+          then: {
+            moves: [
+              { uci: uci(...be2, 'Ng4') },
+              { uci: uci(...be2, 'h5'), then: { moves: [{ uci: uci(...be2, 'h5', 'O-O') }] } },
+            ],
+          },
+        },
+      ],
+    };
+    const { setup } = STAFFORD.positions[at];
+    const lesson: Lesson = {
+      ...STAFFORD,
+      positions: {
+        ...STAFFORD.positions,
+        [at]: { ...STAFFORD.positions[at], setup: { ...setup!, lines: line } },
+      },
+    };
+    const walk = guideWalk(lesson, GUIDE);
+    expect(linePlace(walk, keyAfter(...be2, 'h5'))).toBe('inside');
+    expect(linePlace(walk, keyAfter(...be2, 'h5', 'O-O'))).toBe('end');
+  });
+
   it("takes no counts at a line's end, where another line may go on with its own", () => {
     const at = keyAfter(...BC5);
     const end = [...BC5, 'h3', 'Nxe4'];

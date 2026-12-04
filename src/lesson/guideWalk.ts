@@ -69,6 +69,7 @@ function buildWalk(lesson: Lesson, { key, line }: GuideRoute): Lesson {
       ...(learner && !own?.book && { guided: true }),
     });
     const books = learner ? (lesson.positions[at]?.moves.filter(({ book }) => book) ?? []) : [];
+    // The played move is in already, so only another book move gets an end entry.
     for (const book of books) if (add(at, book)) entryAt(lastStep([book.uci], pos.clone()).key);
     playMove(pos, uci);
   };
