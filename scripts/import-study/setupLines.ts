@@ -149,7 +149,10 @@ export function withAnswers(lines: SetupNode, at: Node, answer: (node: Node) => 
   return visit(lines, at, true);
 }
 
-/** What a band reads where too few of its games reach a position to count them: no games, so none of its moves either. */
+/**
+ * What a band reads where too few of its games reach a position to count
+ * them: no games, so none of its moves either.
+ */
 const UNCOUNTED: SourceReplies = { shares: {}, thin: true, games: 0 };
 
 /**
@@ -235,7 +238,7 @@ export function withGames(
       return [
         next(
           stored,
-          plays.map((n) => !thinBy(n)),
+          plays.map((count) => !thinBy(count)),
         ),
       ];
     });

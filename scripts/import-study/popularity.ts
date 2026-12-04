@@ -93,14 +93,17 @@ const importerFetch =
         if (response.status === 429) console.log('lichess explorer: 429, pausing');
         return response;
       } catch (error) {
-        // Node's fetch rejects with a TypeError when the network fails; anything else is a bug.
-        const wait = error instanceof TypeError ? NETWORK_RETRY_MS[failed] : undefined;
+        const wait = isNetworkFailure(error) ? NETWORK_RETRY_MS[failed] : undefined;
         if (wait === undefined) throw error;
         console.log(`lichess explorer: ${String(error)}; asking again in ${wait / 1000} s`);
         await sleep(wait);
       }
     }
   };
+
+/** Whether `error` is how Node's fetch fails when the network does (its cause names why), not a bad request. */
+const isNetworkFailure = (error: unknown) =>
+  error instanceof TypeError && error.message === 'fetch failed';
 
 const ALL_BANDS: readonly boolean[] = RATING_BANDS.map(() => true);
 const NO_BANDS: readonly boolean[] = RATING_BANDS.map(() => false);

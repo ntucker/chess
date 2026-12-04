@@ -125,8 +125,12 @@ const ROOT = join(__dirname, '../..');
 
 const CACHE = process.env.IMPORT_STUDY_CACHE ?? join(ROOT, '.cache/import-study');
 const STUDY_FLAGS = ['--no-model', '--no-popularity'];
-/** The engines the set-up step searches on (`nodeStockfish` refuses a count that isn't one). */
+/** The engines the set-up step searches on; checked here so a bad value stops the run before any request. */
 const ENGINES = Number(process.env.IMPORT_ENGINES ?? 1);
+if (!Number.isInteger(ENGINES) || ENGINES < 1)
+  throw new Error(
+    `IMPORT_ENGINES must be a whole number of 1 or more, not ${process.env.IMPORT_ENGINES}`,
+  );
 const USAGE = `Usage: yarn import-study <${Object.keys(STUDIES).join('|')}> ${STUDY_FLAGS.map((flag) => `[${flag}]`).join(' ')} | --popularity <lesson file>`;
 
 async function main() {

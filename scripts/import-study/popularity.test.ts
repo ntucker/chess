@@ -217,6 +217,16 @@ describe('lichessExplorer', () => {
     expect(retries).toHaveLength(5);
     expect(retries.reduce((sum, ms) => sum + ms, 0)).toBeGreaterThan(120_000);
     log.mockRestore();
+
+    // A request lichess can't be sent is a bug, not the network: it fails at once.
+    const refused = (async () => {
+      throw new TypeError('Failed to parse URL');
+    }) as typeof globalThis.fetch;
+    waits.length = 0;
+    await expect(
+      lichessExplorer({ cacheFile, fetch: refused, sleep }).ask(key(), 1800),
+    ).rejects.toThrow('Failed to parse URL');
+    expect(waits.filter((ms) => ms > 0)).toEqual([]);
   });
 
   it('asks again for a cached answer without the total when asked for one', async () => {
