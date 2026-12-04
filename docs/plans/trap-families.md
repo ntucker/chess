@@ -8,7 +8,7 @@ that make it work, then let the learner find it on boards they haven't seen (#28
 ## Decisions (Nathaniel, 2026-12-04)
 
 - A family is the mistakes one punishing move answers, by side: our piece, its landing square, what
-  it takes, and check or mate. In the Stafford (42 set-ups), 1,365 of 1,508 mistakes, counted once
+  it takes, what it promotes to, and check or mate. In the Stafford (42 set-ups), 1,365 of 1,508 mistakes, counted once
   per position, share their answer with a mistake at another position. The issue's London example
   splits under this key (Bxb7 after 7.Ba6, Ne5 after 7.Bb5); the report also groups by our set-up's
   pieces before the mistake, to see whether that key teaches better.
@@ -31,8 +31,12 @@ that make it work, then let the learner find it on boards they haven't seen (#28
   it also works for live set-ups once their answer is searched.
 - A trap's parts come from testing each square on every member: a piece matters by being there (f1
   must hold a bishop, rook or queen), by not being something (g2 may be empty but not a rook or queen),
-  or on some boards only. Only "being there" pieces get a mark. Parts are `Idea`s
-  (`src/lesson/lesson.ts`), so `ideaDrawings` draws them; material won uses `exchangeGain`.
+  or on some boards only. Only "being there" pieces get a mark. Parts extend `BoardIdea`
+  (`src/lesson/mistakes.ts`) so `ideaDrawings` draws them; the crosshair, badge and corner brackets
+  are new `Drawing` kinds in the existing tones (`danger`, `other`, `plan`). Material won uses
+  `exchangeGain`.
+- Members come from the stored set-up trees as `src/lesson/setupTree.ts` reads them, keyed with the
+  existing position keys; no second line derivation.
 - Members are ordered by the opponent's reach to them; our moves' frequencies are never read.
 
 ## Pieces
@@ -64,7 +68,7 @@ A1's report.
 
 No new drill. Practice (opportunity-guide piece 9) orders its branches so a family's members come
 together, and shows the marks only after the learner plays the answer. Waits on A1's report and
-piece 9.
+piece B.
 
 ## Risks
 
