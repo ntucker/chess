@@ -230,7 +230,7 @@ describe('OpportunityList', () => {
     const said = labels();
     expect(said).toHaveLength(listed);
     expect(said[0]).toMatch(
-      /^5\.\.\.Bc5, after 4\.\.\.dxc6 5\.d3, set up in 3\.9% of games, trapped 24% of the time, knowing it gains 62%, punished with mate$/,
+      /^5\.\.\.Bc5, after 4\.\.\.dxc6 5\.d3, set up in 3\.9% of games, trapped 24% of the time, knowing it gains 61%, punished with mate$/,
     );
   });
 

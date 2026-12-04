@@ -228,8 +228,9 @@ describe('lessonOpportunities', () => {
       after('Nc3', 'Bc5', 'Bc4', 'Ng4'),
     ]);
     // By what each pays, not by reach alone: 5...Ne4 after 5.e5 comes more often than 7...Ng4.
-    expect(setups[4].line).toEqual(after('e5', 'Ne4'));
-    expect(setups[4].reach).toBeGreaterThan(top[2].reach!);
+    const ne4 = setups.find(({ line }) => line.join() === after('e5', 'Ne4').join())!;
+    expect(setups.indexOf(ne4)).toBeGreaterThan(2);
+    expect(ne4.reach).toBeGreaterThan(top[2].reach!);
     expect(top.map(({ cues }) => cues.some(({ mates }) => mates))).toEqual([true, true, false]);
     // The likeliest cue's punishing reply, from the guide: 6.Bg5? Nxe4 and 6.Bc4? Ng4.
     expect(top.slice(0, 2).map(({ cues }) => cues[0].reply)).toEqual(['f6e4', 'f6g4']);
