@@ -93,7 +93,8 @@ const importerFetch =
         if (response.status === 429) console.log('lichess explorer: 429, pausing');
         return response;
       } catch (error) {
-        const wait = NETWORK_RETRY_MS[failed];
+        // Node's fetch rejects with a TypeError when the network fails; anything else is a bug.
+        const wait = error instanceof TypeError ? NETWORK_RETRY_MS[failed] : undefined;
         if (wait === undefined) throw error;
         console.log(`lichess explorer: ${String(error)}; asking again in ${wait / 1000} s`);
         await sleep(wait);
