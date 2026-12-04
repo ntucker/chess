@@ -3,7 +3,7 @@ import { describe, expect, it } from '@jest/globals';
 import { settledAnalysis } from '@/evaluation/evaluation';
 import type { SetupNode } from '@/lesson/lesson';
 import type { OurTurn, TheirTurn } from '@/opportunity/setups';
-import { emptyEstimate, at as reached } from '@/opportunity/opportunity.fixture';
+import { at as reached, emptyEstimate } from '@/opportunity/opportunity.fixture';
 import { OPENING } from '@/opportunity/setups.fixture';
 import { MIN_GAMES } from '@/lesson/share';
 import { maiaReplies, repliesFrom, type SourceReplies } from '@/opportunity/walk';

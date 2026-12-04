@@ -134,7 +134,6 @@ describe('findSetups', () => {
       ...counted,
       estimate: ({ key }) => ({
         shares: key === setup.key ? { [sanToUci(setup.pos, 'c4')!]: 1 } : {},
-        thin: false,
       }),
     };
     const { setups } = findSetups({ start: START, line: [], side: 'black', answers });
@@ -159,7 +158,7 @@ describe('findSetups', () => {
       start: START,
       line: [],
       side: 'black',
-      answers: { ...counted, estimate: ({ key }) => ({ shares: maia[key] ?? {}, thin: false }) },
+      answers: { ...counted, estimate: ({ key }) => ({ shares: maia[key] ?? {} }) },
     });
     expect(dropped.setups.map(({ mistakes }) => mistakes[0].uci)).toEqual([
       sanToUci(setup.pos, 'Bg5'),

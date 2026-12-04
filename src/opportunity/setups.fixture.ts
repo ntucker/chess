@@ -6,7 +6,7 @@ import { type Analysis, SKETCH_DEPTH } from '@/evaluation/evaluation';
 import { sanToUci } from '@/game/replay';
 
 import { MIN_GAMES } from './limits';
-import { at, evaluation, type Lines, emptyEstimate, search } from './opportunity.fixture';
+import { at, emptyEstimate, evaluation, type Lines, search } from './opportunity.fixture';
 import { type Answers, type MoveCounts, repliesFrom, type Spot } from './walk';
 
 /** Answers built position by position (`games` played there, a search's `lines`), on top of `base`'s. */

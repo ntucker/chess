@@ -7,7 +7,7 @@ import type { Uci } from '@/lesson/lesson';
 import { acceptedReplies, byScore, type Find, findOpportunities, rankBy } from './finder';
 import { gainIfKnown } from './gain';
 import { LIMITS, MIN_GAMES } from './limits';
-import { at, evaluation, type Lines, emptyEstimate, search, START } from './opportunity.fixture';
+import { at, emptyEstimate, evaluation, type Lines, search, START } from './opportunity.fixture';
 import { keepsGuide, payoff } from './payoff';
 import {
   type Answers,
