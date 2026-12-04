@@ -701,10 +701,12 @@ function setupsFrom(
    * also records the lines it walked there in `walked`, measured or not.
    */
   function setupAt(node: Node, ways: readonly Way[]): Setup | undefined {
-    if (walk.endedThin(node.key) || !walk.reached(node.key)) return undefined;
+    // Only the ways a lift (`Walk.reached`) left the walk taking.
+    const kept = ways.filter((w) => walk.took(w.from.key, node.key));
+    if (walk.endedThin(node.key) || !kept.length) return undefined;
     const mistakes = mistakesAt(node);
     if (!mistakes?.length) return undefined;
-    const way = ways.reduce((most, w) =>
+    const way = kept.reduce((most, w) =>
       reach(w.from.key, false) > reach(most.from.key, false) ? w : most,
     );
     if (measure === 'estimate') return estimatedSetup(way, mistakes);

@@ -150,6 +150,8 @@ describe('Walk', () => {
     expect(walk.reachOf()(NF6, false)).toBeCloseTo(0.9 * 0.5 + 0.1);
   });
 
+  /** Maia's estimates past 1.Nf3 d5 2.d4 Nf6, by position. */
+  const maia = new Map<string, Record<string, number>>();
   /** The walk with Maia's estimate at 1.Nf3 d5 2.d4 Nf6, thin there by the counts before: 3.e3 `e3` of the time, else 3.c4. */
   const walkedWithMaia = (e3: number) => {
     const { pos } = at('Nf3 d5 d4 Nf6');
@@ -159,7 +161,9 @@ describe('Walk', () => {
         replies: ({ key }) => repliesFrom(key, counts.get(key) ?? {}, MIN_GAMES),
         estimate: ({ key }) =>
           maiaReplies(
-            key === NF6 ? { [sanToUci(pos, 'e3')!]: e3, [sanToUci(pos, 'c4')!]: 1 - e3 } : {},
+            key === NF6
+              ? { [sanToUci(pos, 'e3')!]: e3, [sanToUci(pos, 'c4')!]: 1 - e3 }
+              : (maia.get(key) ?? {}),
           ),
         analysis: () => undefined,
       },
@@ -197,6 +201,28 @@ describe('Walk', () => {
     expect(yielded).toEqual(expect.arrayContaining([E3, E6]));
     expect([E3, E6].map((key) => walk.reached(key))).toEqual([false, false]);
     expect(walk.moves.filter(({ from, to }) => [E3, E6].includes(from) || to === E3)).toEqual([]);
+  });
+
+  it('forgets a loop such a reply alone led to, though its moves lead into each other', () => {
+    // 4.Ng1 Ng8 5.Nf3 Nf6 comes back to 3...e6: each position in the loop has a move taken into it.
+    const loop = ['Ng1', 'Ng8', 'Nf3', 'Nf6'].map((_, i, sans) =>
+      at(['Nf3 d5 d4 Nf6 e3 e6', ...sans.slice(0, i + 1)].join(' ')),
+    );
+    maia.set(E6, { [sanToUci(loop[3].pos, 'Ng1')!]: 1 });
+    maia.set(loop[1].key, { [sanToUci(loop[1].pos, 'Nf3')!]: 1 });
+    ours.set(loop[0].key, sanToUci(loop[0].pos, 'Ng8')!);
+    ours.set(loop[2].key, sanToUci(loop[2].pos, 'Nf6')!);
+    try {
+      const { walk, yielded } = walkedWithMaia(0.5);
+      expect(loop[3].key).toBe(E6);
+      expect(yielded).toEqual(expect.arrayContaining(loop.map(({ key }) => key)));
+      expect(loop.map(({ key }) => walk.reached(key))).toEqual([false, false, false, false]);
+      expect(walk.moves.filter(({ from }) => loop.some(({ key }) => key === from))).toEqual([]);
+    } finally {
+      maia.clear();
+      ours.delete(loop[0].key);
+      ours.delete(loop[2].key);
+    }
   });
 
   it('ends thin where no other way in shows enough games, and says where', () => {

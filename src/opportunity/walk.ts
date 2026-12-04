@@ -264,8 +264,9 @@ export interface Reply {
  * the punishing side's moves (`play`) and which of the erring side's replies
  * to follow (`follow`); the walk keeps the rest. It skips a position walked
  * already, one past the ply cap (`maxPlies` after `line`), one where the
- * game is over and one no move taken leads to any more (`reached`), offers no reply that ends the game (nothing is left to
- * punish), and goes on from a reply only at the reach floor or over. Where a
+ * game is over and one no move taken leads to any more (`reached`), offers
+ * no reply that ends the game (nothing is left to punish), and goes on from
+ * a reply only at the reach floor or over. Where a
  * position is thin, it walks on by Maia's estimate, or ends where the source
  * has none (`repliesAt`): thin by its own count, or, without asking the host,
  * by the counts along the way (`gamesAt`): the most games any way in the
@@ -283,8 +284,8 @@ export class Walk implements Iterable<Node> {
   private readonly games = new Map<PositionKey, number>();
   /** Every move taken, each once, by where it goes from and to. */
   private readonly taken = new Map<string, Move>();
-  /** How many moves taken go into each position. */
-  private readonly waysIn = new Map<PositionKey, number>();
+  /** Every position the moves taken lead to from the opening. */
+  private reachable = new Set<PositionKey>();
   private readonly thinEnds = new Map<PositionKey, Node>();
 
   constructor(
@@ -316,12 +317,17 @@ export class Walk implements Iterable<Node> {
   }
 
   /**
-   * Whether a move taken leads to `key` (the opening needs none): a lift
+   * Whether the moves taken lead to `key` from the opening: a lift
    * (`raiseGames`) forgets the moves Maia's estimate took, and with them
    * every position only they led to.
    */
   reached(key: PositionKey) {
-    return key === this.opening.key || !!this.waysIn.get(key);
+    return key === this.opening.key || this.reachable.has(key);
+  }
+
+  /** Whether the walk took a move from `from` to `to` and still keeps it (`reached`). */
+  took(from: PositionKey, to: PositionKey) {
+    return this.taken.has(moveId(from, to));
   }
 
   /** Whether the walk ended at `key` as thin (`thin`). */
@@ -389,10 +395,10 @@ export class Walk implements Iterable<Node> {
   }
 
   private record(move: Move) {
-    const id = `${move.from} ${move.to}`;
+    const id = moveId(move.from, move.to);
     if (this.taken.has(id)) return;
     this.taken.set(id, move);
-    this.waysIn.set(move.to, (this.waysIn.get(move.to) ?? 0) + 1);
+    this.reachable.add(move.to);
   }
 
   /** Raises `key`'s games to `games` (`gamesAt`); a position walked while thin is walked again once that lifts it. */
@@ -402,28 +408,46 @@ export class Walk implements Iterable<Node> {
     this.games.set(key, Math.max(this.games.get(key) ?? 0, games));
     const walked = this.visited.get(key);
     if (walked && wasThin && !thinBy(this.games.get(key))) {
-      this.forgetMovesFrom(key);
+      for (const [id, move] of this.taken) if (move.from === key) this.taken.delete(id);
       this.visited.delete(key);
       this.frontier.push(walked);
+      this.forgetUnreached();
     }
   }
 
   /**
-   * Forgets the moves taken from `key`: walked again by its counts, it takes
-   * them again in place of the estimate's. A position they alone led to is
-   * forgotten with its own moves, and walked again if another way reaches it.
+   * Forgets every position the moves taken no longer lead to from the
+   * opening, with the moves from it: walked again if another way reaches it.
    */
-  private forgetMovesFrom(key: PositionKey) {
-    for (const [id, move] of this.taken) {
-      if (move.from !== key) continue;
-      this.taken.delete(id);
-      const left = (this.waysIn.get(move.to) ?? 0) - 1;
-      this.waysIn.set(move.to, left);
-      if (left > 0 || move.to === this.opening.key) continue;
-      this.visited.delete(move.to);
-      this.forgetMovesFrom(move.to);
+  private forgetUnreached() {
+    const from = new Map<PositionKey, Move[]>();
+    for (const move of this.taken.values()) {
+      const out = from.get(move.from);
+      if (out) out.push(move);
+      else from.set(move.from, [move]);
     }
+    const reachable = new Set<PositionKey>();
+    const queue = [this.opening.key];
+    for (let key = queue.pop(); key !== undefined; key = queue.pop()) {
+      for (const { to } of from.get(key) ?? []) {
+        if (reachable.has(to)) continue;
+        reachable.add(to);
+        queue.push(to);
+      }
+    }
+    for (const [id, move] of this.taken)
+      if (move.from !== this.opening.key && !reachable.has(move.from)) this.taken.delete(id);
+    for (const key of this.reachable) {
+      if (reachable.has(key) || key === this.opening.key) continue;
+      this.visited.delete(key);
+      this.thinEnds.delete(key);
+    }
+    this.reachable = reachable;
   }
+}
+
+function moveId(from: PositionKey, to: PositionKey) {
+  return `${from} ${to}`;
 }
 
 /**
