@@ -11,7 +11,7 @@
  * the position the lesson reaches (./transpositions) → on a recipe that sets
  * `opportunities`, write the opportunity finder's finds into the tree
  * (./finds) → measure every other mark's cost and gains (./finds) → write
- * the set-ups the book moves enter (./guideSetups) → write
+ * the set-ups the book moves enter, on every lesson (./guideSetups) → write
  * the idea of each book move nothing explains with AI
  * (./explain) → name and explain each set-up with AI (./explain/setups) → drop variation names no position carries (./emptyVariations)
  * → count where each mark is judged (./finds) → add popularity →
@@ -52,7 +52,10 @@
  * The study and the Wikibooks pages are cached in IMPORT_STUDY_CACHE
  * (default .cache/import-study). Lichess allows about 24 requests a minute, so
  * the first crawl of the Caro-Kann takes about four hours; a stopped crawl
- * resumes from the explorer's answers file.
+ * resumes from the explorer's answers file. The set-up step searches on
+ * IMPORT_ENGINES Stockfish engines side by side (default 1; each
+ * single-threaded, so up to one per core); the lesson is the same for any
+ * number.
  */
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
@@ -122,6 +125,12 @@ const ROOT = join(__dirname, '../..');
 
 const CACHE = process.env.IMPORT_STUDY_CACHE ?? join(ROOT, '.cache/import-study');
 const STUDY_FLAGS = ['--no-model', '--no-popularity'];
+/** The engines the set-up step searches on; checked here so a bad value stops the run before any request. */
+const ENGINES = Number(process.env.IMPORT_ENGINES ?? 1);
+if (!Number.isInteger(ENGINES) || ENGINES < 1)
+  throw new Error(
+    `IMPORT_ENGINES must be a whole number of 1 or more, not ${process.env.IMPORT_ENGINES}`,
+  );
 const USAGE = `Usage: yarn import-study <${Object.keys(STUDIES).join('|')}> ${STUDY_FLAGS.map((flag) => `[${flag}]`).join(' ')} | --popularity <lesson file>`;
 
 async function main() {
@@ -247,10 +256,10 @@ async function main() {
     console.log(`marks measured: ${measures.length}, ${cheap} cheaper than a mistake`);
   }
   // The set-ups the book moves enter, measured in every band like the finds.
-  if (study.opportunities && counting) {
+  if (counting) {
     // The guide's moves past each set-up are picked by their counts, as the finds' are.
     const counted = await addPopularity(lesson, explorer.ask, explorer.answeredOn);
-    const { hosts, stop } = await bandHosts(counted, RATING_BANDS);
+    const { hosts, stop } = await bandHosts(counted, RATING_BANDS, ENGINES);
     const found = await guideSetups(counted, hosts).finally(stop);
     lesson = writeSetups(lesson, found.setups, found.bestPlay);
     console.log(

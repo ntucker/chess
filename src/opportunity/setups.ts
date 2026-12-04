@@ -616,7 +616,7 @@ function setupsFrom(
     const { moves, replies } = erring;
     if (!moves.length) return OPEN;
     // Judged as a set-up's mistakes are, so the payoff waits on their full searches too.
-    const mistakes = mistakesAt(node);
+    const mistakes = mistakesAt(node, games);
     // Every reply is walked even before its mistakes are judged, so a round asks for all it can.
     const repliesWalked = moves.map(([uci, weight, bound]) => {
       const after = ours(legalChild(node, uci, 0), left, chance * weight, bound);
@@ -682,7 +682,7 @@ function setupsFrom(
     }
     const replies = walk.replies(node);
     // A set-up's own searches are asked for as it comes off the frontier, in the frontier's order.
-    if (entered.has(node.key)) mistakesAt(node);
+    if (entered.has(node.key)) mistakesAt(node, walk.gamesAt(node.key));
     for (const reply of replies ?? []) walk.follow(node, reply);
   }
 
@@ -704,7 +704,7 @@ function setupsFrom(
     const kept = ways.filter(({ to }) => walk.holds(to));
     const node = kept[0]?.to;
     if (!node) return undefined;
-    const mistakes = mistakesAt(node);
+    const mistakes = mistakesAt(node, walk.gamesAt(node.key));
     if (!mistakes?.length) return undefined;
     const way = kept.reduce((most, w) =>
       reach(w.from.key, false) > reach(most.from.key, false) ? w : most,
@@ -775,13 +775,15 @@ function setupsFrom(
   }
 
   /**
-   * `likelyMistakes` at `node`, worked out once a call for its thinness: once
-   * another way in lifts its games, they are judged again from the counts in
-   * place of Maia's estimate.
+   * `likelyMistakes` at `node`, `games` the bound on the games reaching it:
+   * the walk's (`Walk.gamesAt`), or a payoff line's own along the line, as
+   * `erringMoves` reads it, so a line past a thin position asks only Maia.
+   * Worked out once a call for its thinness: once another way in lifts its
+   * games, they are judged again from the counts in place of Maia's estimate.
    */
-  function mistakesAt(node: Node) {
-    const id = `${node.key} ${thinBy(walk.gamesAt(node.key))}`;
-    if (!mistakesFound.has(id)) mistakesFound.set(id, likelyMistakes(node));
+  function mistakesAt(node: Node, games: number | undefined) {
+    const id = `${node.key} ${thinBy(games)}`;
+    if (!mistakesFound.has(id)) mistakesFound.set(id, likelyMistakes(node, games));
     return mistakesFound.get(id);
   }
 
@@ -792,8 +794,8 @@ function setupsFrom(
    * reply they list, so only the replies they don't list need a search of
    * their own; and one ranked below a listed mistake is a mistake too.
    */
-  function likelyMistakes(node: Node): SetupMistake[] | undefined {
-    const replies = repliesAt(node, walk.gamesAt(node.key), context);
+  function likelyMistakes(node: Node, games: number | undefined): SetupMistake[] | undefined {
+    const replies = repliesAt(node, games, context);
     const before = sketch(node);
     if (!replies || !before) return undefined;
     const mover = node.pos.turn;
