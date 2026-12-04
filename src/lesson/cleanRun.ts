@@ -29,7 +29,8 @@ export const inCleanRun = (move: LessonMove, learner: boolean) => !learner || pl
 
 /**
  * An opponent's reply counts toward passing when lichess players chose it at
- * least this share of the time, over all rating bands. The most played reply
+ * least this share of the time, over all rating bands (in a saved or found
+ * set-up's walk, its one source's players). The most played reply
  * always counts, and so does one without counts, which can't be told rare,
  * unless it is a marked mistake (`LessonMove.mistake`): a trap the guide
  * shows needn't be passed until its counts say how often it is played. Not
@@ -41,26 +42,27 @@ const COUNTED_SHARE = 0.1;
 
 /** Of the guide's moves at `entry`, those a clean run plays and counts. */
 const countedMoves = (entry: LessonPosition, learner: boolean) =>
-  learner
-    ? entry.moves.filter((move) => inCleanRun(move, learner))
-    : countedReplies(entry.moves, positionGames(entry, 'all'));
+  learner ? entry.moves.filter((move) => inCleanRun(move, learner)) : countedReplies(entry);
 
 /**
- * Of the opponent's replies at a position, those that count toward passing
- * (`COUNTED_SHARE`, over every band); `total` is the games that reached it,
- * where measured (`LessonPosition.games`).
+ * Of the opponent's replies at `entry`, those that count toward passing
+ * (`COUNTED_SHARE`): by their games over every band, out of the games that
+ * reached it where measured (`LessonPosition.games`), or in a saved or found
+ * set-up's walk by its one source's share (`LessonMove.share`).
  */
 export function countedReplies(
-  moves: readonly LessonMove[],
-  total?: number,
+  entry: Pick<LessonPosition, 'moves' | 'games'>,
 ): readonly LessonMove[] {
+  const { moves } = entry;
   const played = moves.map((move) => moveGames(move, 'all'));
   const listed = played.reduce<number>((sum, n) => sum + (n ?? 0), 0);
-  const most = Math.max(...played.map((n) => n ?? 0));
+  const total = positionGames(entry, 'all');
+  const shares = moves.map((move, i) => move.share ?? moveShare(played[i], listed, total));
+  const most = Math.max(...shares.map((share) => share ?? 0));
   return moves.filter((move, i) => {
-    if (played[i] === undefined) return !move.mistake;
-    const share = moveShare(played[i], listed, total);
-    return share === undefined || played[i] === most || share >= COUNTED_SHARE;
+    if (played[i] === undefined && move.share === undefined) return !move.mistake;
+    const share = shares[i];
+    return share === undefined || share === most || share >= COUNTED_SHARE;
   });
 }
 

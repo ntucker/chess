@@ -41,6 +41,9 @@ export type ScreenAction = ModeAction | PeekAction | RareAction | BoardAction;
 
 export const initialScreen: ScreenState = { mode: initialMode };
 
+/** The screen's state and its dispatch, as `useReducer(screenReducer, initialScreen)` gives them. */
+export type ScreenStore = readonly [ScreenState, (action: ScreenAction) => void];
+
 /** Each action goes to the part it is about; a part it leaves alone keeps the state. */
 export function screenReducer(state: ScreenState, action: ScreenAction): ScreenState {
   if (action.type === 'modeChosen' || action.type === 'moved' || action.type === 'walkChanged') {
