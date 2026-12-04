@@ -13,7 +13,7 @@ import { cached } from './cache';
 import { countedReplies } from './cleanRun';
 import type { Lesson, LessonMove, LessonPosition, PositionKey, SetupNode, Uci } from './lesson';
 import type { GuideReply, OpportunityGuide } from './opportunityGuide';
-import { guideMove, lineKeys, lineVariationId } from './select';
+import { guideMove, lineKeys } from './select';
 
 /** The part of a guide its walk reads: where its set-up is and the moves that get there. */
 type GuideRoute = Pick<OpportunityGuide, 'key' | 'line'>;
@@ -84,13 +84,21 @@ export const sourceWalk = (lesson: Lesson, guide: OpportunityGuide): Lesson =>
   );
 const sourceWalks = new WeakMap<Lesson, Map<string, Lesson>>();
 
-/** `guide`'s route and tree as text, worked out once per guide. */
+/**
+ * `guide`'s route and the parts of its tree its walk reads, as text, worked
+ * out once per guide: a field the walk doesn't read changing keeps the run.
+ * A lesson keeps one walk per tree opened, and a measured tree no longer
+ * changes, so they are few.
+ */
 function treeOf(guide: OpportunityGuide): string {
   let tree = trees.get(guide);
-  if (tree === undefined) trees.set(guide, (tree = JSON.stringify([guide.line, guide.replies])));
+  if (tree === undefined)
+    trees.set(guide, (tree = JSON.stringify([guide.line, guide.replies], WALKED_FIELDS)));
   return tree;
 }
 const trees = new WeakMap<OpportunityGuide, string>();
+/** What `sourceWalk` reads of a guide's replies. */
+const WALKED_FIELDS = ['move', 'uci', 'share', 'cost', 'answer', 'replies'];
 
 /** What a walk's lines say of a move they play: its counts, and its cost where it is a mistake. */
 interface LineMove {
@@ -105,7 +113,7 @@ type CountsOf = (
   line: LineMove,
 ) => Pick<LessonMove, 'games' | 'share'>;
 
-/** The lesson's own counts win: its lines (`SetupMeasure.lines`) and the route count by the same games. */
+/** The lesson's own games, else its stored lines' (`SetupMeasure.lines`): both count the lesson's games. */
 const lessonCounts: CountsOf = (own, line) => ({ games: own?.games ?? line.games });
 
 /** One source's share alone: the lesson's own counts never join a saved or found set-up's lines. */
@@ -122,8 +130,8 @@ interface Walker {
 /**
  * `lesson` cut to the moves `route` plays from its start, with the lesson's
  * own counts, then the lines `walkLines` adds from where `route` ends,
- * counted by `countsOf`. A position past the lesson's
- * lines is in the variation `route` ends in (`lineVariationId`).
+ * counted by `countsOf`. A position past the lesson's lines is in the
+ * variation of the last position on `route` the lesson has.
  */
 function buildWalk(
   lesson: Lesson,
@@ -133,19 +141,21 @@ function buildWalk(
 ): Lesson {
   const positions: Record<PositionKey, LessonPosition> = {};
   const pos = parsePosition(lesson.start)!;
-  // The lesson knows its start, so the route has a variation.
-  const variation = lineVariationId(lesson, lineKeys(route))!;
+  // The last entry on the route, without the line ends a whole replay would find (`impliedEnds`):
+  // the lesson has its start.
+  const variation = lineKeys(route)
+    .map((key) => lesson.positions[key])
+    .findLast((known) => known)!.variation;
   const entryAt = (at: PositionKey) => {
     const known = lesson.positions[at];
     return (positions[at] ??= known ? { ...known, moves: [] } : { variation, moves: [] });
   };
-  /** Adds the move `uci` at `pos`, the lesson's own where it has one, and plays it. */
-  const add = (pos: Chess, uci: Uci, counts: CountsOf, line: LineMove) => {
-    const at = positionKey(pos);
+  const play = (from: Chess, uci: Uci, line: LineMove, counts = countsOf) => {
+    const at = positionKey(from);
     const entry = entryAt(at);
     if (!entry.moves.some((move) => move.uci === uci)) {
       const own = guideMove(lesson, at, uci);
-      const learner = pos.turn === lesson.side;
+      const learner = from.turn === lesson.side;
       const { games: _, ...kept }: Partial<LessonMove> = own ?? {};
       const move: LessonMove = {
         ...kept,
@@ -157,16 +167,16 @@ function buildWalk(
       };
       positions[at] = { ...entry, moves: [...entry.moves, move] };
     }
-    playMove(pos, uci);
+    playMove(from, uci);
   };
-  const reach: Walker['reach'] = (pos, games) => {
-    const at = positionKey(pos);
+  const reach: Walker['reach'] = (reached, games) => {
+    const at = positionKey(reached);
     const entry = entryAt(at);
     // A line's end has no replies to count; another line may go on from the same position.
     if (!entry.games && games) positions[at] = { ...entry, games };
   };
-  for (const uci of route) add(pos, uci, lessonCounts, {});
-  walkLines({ play: (at, uci, line) => add(at, uci, countsOf, line), reach }, pos);
+  for (const uci of route) play(pos, uci, {}, lessonCounts);
+  walkLines({ play, reach }, pos);
   return { ...lesson, positions };
 }
 
