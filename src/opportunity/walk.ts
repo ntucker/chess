@@ -348,7 +348,8 @@ export class Walk implements Iterable<Node> {
    */
   holds(node: Node): boolean {
     return (
-      node === this.opening || this.cameBy(node, (from) => this.walkedAt(from) && this.holds(from))
+      node === this.opening ||
+      this.enteredFrom(node, (from) => this.walkedAt(from) && this.holds(from))
     );
   }
 
@@ -475,31 +476,35 @@ export class Walk implements Iterable<Node> {
     for (const move of this.taken.values()) append(children, move.from, move.to);
     this.reachedKeys = reachable(this.opening.key, children);
     for (const [id, move] of this.taken) if (!this.reached(move.from)) this.taken.delete(id);
-    for (const { key: lapsed } of this.lapsed()) {
-      this.visited.delete(lapsed);
-      this.thinEnds.delete(lapsed);
-      for (const node of this.waiting.get(lapsed) ?? []) this.frontier.push(node);
-      this.waiting.delete(lapsed);
+    const lapsed = this.lapsed();
+    // In the order walked, so nodes waiting with equal priority come off the frontier as before.
+    for (const { key } of [...this.visited.values()].filter((node) => lapsed.has(node))) {
+      this.visited.delete(key);
+      this.thinEnds.delete(key);
+      for (const node of this.waiting.get(key) ?? []) this.frontier.push(node);
+      this.waiting.delete(key);
     }
   }
 
   /** The nodes walked that the walk no longer holds: `holds` for each, parents first, in one pass. */
-  private lapsed(): Node[] {
-    const held = new Set([this.opening]);
+  private lapsed(): Set<Node> {
+    const held = new Set<Node>();
+    const lapsed = new Set<Node>();
+    // A node's parent is a ply shorter, so by line length every parent comes before its children.
     const byPly = [...this.visited.values()].sort((a, b) => a.line.length - b.line.length);
-    return byPly.filter((node) => {
-      const holds = node === this.opening || this.cameBy(node, (from) => held.has(from));
-      if (holds) held.add(node);
-      return !holds;
-    });
+    for (const node of byPly) {
+      const holds = node === this.opening || this.enteredFrom(node, (from) => held.has(from));
+      (holds ? held : lapsed).add(node);
+    }
+    return lapsed;
   }
 
-  /** Whether `node` came from a node `held` says the walk holds, on its latest walk, by a move still taken. */
-  private cameBy(node: Node, held: (from: Node) => boolean) {
+  /** Whether `node` came from a node `isHeld` accepts, on that node's latest walk, by a move still taken. */
+  private enteredFrom(node: Node, isHeld: (from: Node) => boolean) {
     const came = this.cameFrom.get(node);
     return (
       came !== undefined &&
-      held(came.from) &&
+      isHeld(came.from) &&
       this.timesWalked.get(came.from) === came.nth &&
       this.taken.has(moveId(came.from.key, node.key))
     );
