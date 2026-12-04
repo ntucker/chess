@@ -5,11 +5,11 @@ import { positionHash } from '@/progress/progress';
 import { linePlace, walkClean } from './cleanRun';
 import { guideWalk, countedBranches } from './guideWalk';
 import type { Lesson, SetupNode } from './lesson';
-import { keyAfter, readShippedLesson, uci } from './lesson.fixture';
+import { keyAfter, readShippedLesson, uci, uciLine } from './lesson.fixture';
 import { guideMarks, steering } from './marks';
 import { BC5 } from './opportunityGuide.fixture';
 import { opportunityGuide } from './opportunityGuide';
-import { candidates } from './select';
+import { bookMoves, candidates } from './select';
 
 const STAFFORD = readShippedLesson('stafford');
 const BAND_1400 = STAFFORD.popularity!.ratingBands.indexOf(1400);
@@ -19,15 +19,24 @@ const WALK = guideWalk(STAFFORD, GUIDE);
 const movesAt = (sans: string[]) => WALK.positions[keyAfter(...sans)]?.moves.map(({ uci }) => uci);
 
 describe('guideWalk', () => {
-  it("makes the guide's answer a guide move where the lesson books another: 6.Be2 Ng4, not h5", () => {
+  it("keeps the lesson's book move beside the guide's: 6.Be2 Ng4 is guided, 6…h5 book", () => {
     const at = [...BC5, 'Be2'];
     expect(STAFFORD.positions[keyAfter(...at)].moves.find(({ book }) => book)?.uci).toBe(
       uci(...at, 'h5'),
     );
     expect(WALK.positions[keyAfter(...at)].moves).toEqual([
       expect.objectContaining({ uci: uci(...at, 'Ng4'), guided: true }),
+      expect.objectContaining({ uci: uci(...at, 'h5'), book: true }),
     ]);
     expect(WALK.positions[keyAfter(...at)].moves[0].book).toBeUndefined();
+    expect(bookMoves(WALK, uciLine(...at, 'h5')).at(-1)).toBe('book');
+  });
+
+  it('ends the line at a book move the guide goes on without: 6.Be2 h5', () => {
+    const at = keyAfter(...BC5, 'Be2', 'h5');
+    expect(STAFFORD.positions[at].moves.length).toBeGreaterThan(0);
+    expect(linePlace(WALK, at)).toBe('end');
+    expect(WALK.positions[at]).toEqual({ ...STAFFORD.positions[at], moves: [] });
   });
 
   it('keeps a move the lesson books a book move: 6.Bg5 Nxe4', () => {

@@ -23,8 +23,10 @@ type GuideRoute = Pick<OpportunityGuide, 'key' | 'line'>;
  * `lesson` cut to the walk of `guide`: the moves that get to its set-up, then
  * the lines stored there (`SetupMeasure.lines`), each opponent's reply with
  * its counts and each answer of the learner's the lesson doesn't book a guide
- * move (`LessonMove.guided`), even where the lesson books another (after
- * 5.d3 Bc5 6.Be2 the book plays 6…h5, the guide 6…Ng4). Each line's last
+ * move (`LessonMove.guided`). Where the learner moves, the lesson's book moves
+ * stay beside the guide's, so "book" means the same as in the lesson: after
+ * 5.d3 Bc5 6.Be2 the guide plays 6…Ng4 and the book 6…h5. A book move the
+ * guide's lines don't go on from ends its line. Each line's last
  * position keeps an entry with no moves, so the line ends there. A position
  * keeps the lesson's notes and other fields, and a move the lesson has keeps
  * its own (notes, mistake, counts); a stored mistake the lesson lacks keeps
@@ -43,21 +45,40 @@ function buildWalk(lesson: Lesson, { key, line }: GuideRoute): Lesson {
     const known = lesson.positions[at];
     return (positions[at] ??= known ? { ...known, moves: [] } : { variation, moves: [] });
   };
-  /** Adds the move `uci` at `pos`, the lesson's own where it has one, and plays it. */
-  const play = (pos: Chess, uci: Uci, stored: Pick<LessonMove, 'games' | 'mistake'> = {}) => {
-    const at = positionKey(pos);
+  /** Adds the move `uci` at `at`, the lesson's own where it has one. */
+  const add = (
+    at: PositionKey,
+    uci: Uci,
+    learner: boolean,
+    stored: Pick<LessonMove, 'games' | 'mistake'> = {},
+  ) => {
     const entry = entryAt(at);
-    if (!entry.moves.some((move) => move.uci === uci)) {
-      const own = guideMove(lesson, at, uci);
-      const learner = pos.turn === lesson.side;
-      const move: LessonMove = {
-        ...stored,
-        ...own,
-        uci,
-        // The guide's move where the book plays another or none: book only in this walk.
-        ...(learner && !own?.book && { guided: true }),
-      };
-      positions[at] = { ...entry, moves: [...entry.moves, move] };
+    if (entry.moves.some((move) => move.uci === uci)) return;
+    const own = guideMove(lesson, at, uci);
+    const move: LessonMove = {
+      ...stored,
+      ...own,
+      uci,
+      // The guide's move where the book plays another or none: book only in this walk.
+      ...(learner && !own?.book && { guided: true }),
+    };
+    positions[at] = { ...entry, moves: [...entry.moves, move] };
+  };
+  /**
+   * Adds the move `uci` at `pos` and plays it. At the learner's turn the
+   * lesson's book moves there are added too, each ending its line unless the
+   * walk goes on from where it leads.
+   */
+  const play = (pos: Chess, uci: Uci, stored?: Pick<LessonMove, 'games' | 'mistake'>) => {
+    const at = positionKey(pos);
+    const learner = pos.turn === lesson.side;
+    add(at, uci, learner, stored);
+    const books = learner ? (lesson.positions[at]?.moves ?? []) : [];
+    for (const { uci: book } of books.filter((move) => move.book && move.uci !== uci)) {
+      add(at, book, learner);
+      const after = pos.clone();
+      playMove(after, book);
+      entryAt(positionKey(after));
     }
     playMove(pos, uci);
   };
