@@ -242,13 +242,13 @@ setting.
   gain is 0 and marked an estimate. It is what a player at the cue scores more by knowing the
   punishment than by playing as the band does: a recapture everyone finds gains nothing (6.Bxd5
   Qxd5), a cue whose natural reply is wrong gains most (5.Nxf7 Kxf7). Replies under the share floor
-  are left out and the rest renormalised. Where the cue is thin and nothing estimates it, or the
-  measured replies cover under the coverage mark (`estimateCoverage`) of its games, the gain is an
-  estimate and the report marks it. Each measured reply the cue's final analysis doesn't list takes
-  one full search (about 60 for Stafford). Deriving the gain from stored moves instead, by writing
-  each wrong cue reply as a marked move, is rejected for now: it would put the learner's wrong
-  replies in the guide tree and change Practice's lists. A migrated trap's gain is absent, not 0,
-  until the importer measures it (piece D1 for Stafford, D3 for the rest).
+  are left out and the rest renormalised. Where the measured replies cover under the coverage mark
+  (`estimateCoverage`) of its games, the gain is an estimate and the report marks it. Each measured
+  reply the cue's final analysis doesn't list takes one full search (about 60 for Stafford).
+  Deriving the gain from stored moves instead, by writing each wrong cue reply as a marked move, is
+  rejected for now: it would put the learner's wrong replies in the guide tree and change Practice's
+  lists. A migrated trap's gain is absent, not 0, until the importer measures it (piece D1 for
+  Stafford, D3 for the rest).
 - **Clearly better**: a find is kept only where the learner's expected score at Act III's end is at
   least `keepScore` (0.6, a `limits.ts` gate setting). Act III follows the band's likely replies, so
   a practical trap survives where best defence would hold (6.Bc4 Ng4 is 0.58 against best defence,
@@ -327,14 +327,14 @@ Tests use hand-made fixture answers, including the Stafford 6.Bg5 find.
 - One function of the answers known so far, like the review's `nextSearch`: it takes the start line,
   the side looking for opportunities, the limits, and lookups for the replies (each move's share of
   the games at the position, and whether the position is too thin to judge; `repliesFrom` turns
-  lichess counts into that, dropping moves `recordedMove` rejects but counting their games),
-  analyses (sketch or final) and the guide's moves (a lesson's moves at a position, by the choice
-  rule `guideOrder`) that the host has so far. It returns the finds so far (kept, dropped as not
-  clearly better, and off the guide; Rules), where walks ended thin (only where the source has no
-  estimate), and the requests still missing, most useful first: a position's replies, a sketch, or a
-  full search, each naming its line and position. It takes no band, since the host's answers belong
-  to one. The script loops over it; the app derives it from the store. No async generator and no
-  queue. The hosts take the guide's moves from `guideOrder`.
+  lichess counts into that, dropping moves `recordedMove` rejects but counting their games), Maia's
+  estimate where they are thin, analyses (sketch or final) and the guide's moves (a lesson's moves
+  at a position, by the choice rule `guideOrder`) that the host has so far. It returns the finds so
+  far (kept, dropped as not clearly better, and off the guide; Rules) and the requests still
+  missing, most useful first: a position's replies, a sketch, or a full search, each naming its line
+  and position. It takes no band, since the host's answers belong to one. The script loops over it;
+  the app derives it from the store. No async generator and no queue. The hosts take the guide's
+  moves from `guideOrder`.
 - The walk is best-first by reach from the start (reach 1), on `LikeliestFirst`
   (`src/lesson/likeliestFirst.ts`, made generic over what it holds). At the erring side's turn it
   screens every reply over the share floor with a sketch, confirms each reply at or over the cost

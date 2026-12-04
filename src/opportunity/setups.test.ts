@@ -60,6 +60,7 @@ function settle(
   const has = (kind: Request['kind'], { key }: Spot) => asked.has(`${kind} ${key}`);
   const answers: Answers = {
     replies: (spot) => (has('replies', spot) ? from.replies(spot) : undefined),
+    estimate: from.estimate,
     analysis: (spot) => {
       if (has('full', spot) && fulls.has(spot.key)) return fulls.get(spot.key);
       return has('full', spot) || has('sketch', spot) ? from.analysis(spot) : undefined;
@@ -374,6 +375,7 @@ describe('measureSetup', () => {
         asked.push(spot.key);
         return known.replies(spot);
       },
+      estimate: known.estimate,
       analysis: (spot) => sketches.get(spot.key) ?? known.analysis(spot),
     };
     const walk = (answers: Answers) => {
@@ -411,7 +413,7 @@ describe('estimateSetups', () => {
       start: START,
       line: at(OPENING).line,
       side: 'black',
-      answers: { replies: known.replies, analysis: () => undefined },
+      answers: { replies: known.replies, estimate: known.estimate, analysis: () => undefined },
     });
     expect(requests[0]).toEqual({
       kind: 'sketch',
@@ -427,7 +429,7 @@ describe('estimateSetups', () => {
         start: START,
         line: board.line,
         side: 'black',
-        answers: { replies: known.replies, analysis },
+        answers: { replies: known.replies, estimate: known.estimate, analysis },
         limits: { boardMoves: 5, ourMoves: 4 },
       }).requests;
     expect(walk(() => undefined)).toEqual([
@@ -457,7 +459,7 @@ describe('estimateSetups', () => {
     expect(cut.board).toBeCloseTo(0.4);
     const none = estimateSetups({
       ...input,
-      answers: { replies: known.replies, analysis: () => undefined },
+      answers: { replies: known.replies, estimate: known.estimate, analysis: () => undefined },
       limits: { sketches: 1 },
     });
     expect(none.requests.filter(({ kind }) => kind === 'sketch')).toHaveLength(1);
@@ -472,6 +474,7 @@ describe('estimateSetups', () => {
         side: 'black',
         answers: {
           replies: known.replies,
+          estimate: known.estimate,
           analysis: (spot) => {
             asked.add(spot.key);
             return known.analysis(spot);
@@ -515,6 +518,7 @@ describe("Patricia's candidates at the board", () => {
   /** `known`, with Stockfish listing only 5...Be7 at the board and Patricia's `moves` there (none elsewhere). */
   const answers = (moves?: Lines): Answers => ({
     replies: known.replies,
+    estimate: known.estimate,
     analysis: (spot) => (spot.key === board.key ? onlyBe7 : known.analysis(spot)),
     ...(moves && {
       patricia: (spot, ranks) =>
@@ -543,6 +547,7 @@ describe("Patricia's candidates at the board", () => {
     ]);
     const from: Answers = {
       replies: known.replies,
+      estimate: known.estimate,
       analysis: (spot, ranks) =>
         spot.key !== board.key ? known.analysis(spot) : ranks ? wide : onlyBe7,
     };

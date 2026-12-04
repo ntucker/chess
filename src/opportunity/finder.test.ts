@@ -7,10 +7,11 @@ import type { Uci } from '@/lesson/lesson';
 import { acceptedReplies, byScore, type Find, findOpportunities, rankBy } from './finder';
 import { gainIfKnown } from './gain';
 import { LIMITS, MIN_GAMES } from './limits';
-import { at, evaluation, type Lines, search, START } from './opportunity.fixture';
+import { at, evaluation, type Lines, noEstimate, search, START } from './opportunity.fixture';
 import { keepsGuide, payoff } from './payoff';
 import {
   type Answers,
+  maiaReplies,
   type MoveCounts,
   repliesFrom,
   type Request,
@@ -88,15 +89,10 @@ searched(`${CUE} Nxe4 Bxd8 Bxf2+ Ke2`, full(`${CUE} Nxe4 Bxd8 Bxf2+ Ke2`, [['Bg4
 
 const NO_MOVE: FinalAnalysis = { lines: [{ evaluation: evaluation(0.5) }], depth: 18, final: true };
 
-/** The replies the lichess host gives from the games above, thin under `MIN_GAMES`. */
-const fromGames =
-  (minGames = MIN_GAMES) =>
-  ({ key }: Spot) =>
-    repliesFrom(key, replies.get(key) ?? {}, minGames);
-
-/** Every answer known at once. */
+/** Every answer known at once: the lichess host's replies from the games above, Maia's naming no move. */
 const known: Answers = {
-  replies: fromGames(),
+  replies: ({ key }) => repliesFrom(key, replies.get(key) ?? {}, MIN_GAMES),
+  estimate: noEstimate,
   analysis: ({ key }) => analyses.get(key)?.at(-1) ?? NO_MOVE,
   guideMoves: ({ key }) => guideMoves.get(key),
 };
@@ -107,6 +103,7 @@ function asking() {
   const has = (kind: Request['kind'], { key }: Spot) => asked.has(`${kind} ${key}`);
   const answers: Answers = {
     replies: (spot) => (has('replies', spot) ? known.replies(spot) : undefined),
+    estimate: known.estimate,
     analysis: (spot) => {
       if (has('full', spot)) return known.analysis(spot);
       if (has('sketch', spot)) return analyses.get(spot.key)?.[0] ?? NO_MOVE;
@@ -217,14 +214,7 @@ describe('findOpportunities', () => {
     expect(find(known, { maxPlies: 2 }).finds).toHaveLength(1);
   });
 
-  it('ends the walk at a thin position, and says where', () => {
-    const { finds, thin } = find({ ...known, replies: fromGames(1001) });
-    expect(finds).toEqual([]);
-    expect(thin).toEqual([{ line: uci(OPENING), key: at(OPENING).key, reach: 1 }]);
-    expect(find(known).thin).toEqual([]);
-  });
-
-  it('asks nothing where the counts before show too few games, and says it ended there', () => {
+  it('reads no counts where the counts before show too few games', () => {
     // 70 of the 1,000 games after 5...Bc5 play 6.c3, so at most 70 reach 6...O-O.
     const castled = at(`${SETUP} c3 O-O`).key;
     const read: string[] = [];
@@ -239,10 +229,9 @@ describe('findOpportunities', () => {
           ? search(`${SETUP} c3`, [['O-O', 0.5]])
           : known.analysis(spot),
     };
-    const { finds, thin, requests } = find(answers);
+    const { finds, requests } = find(answers);
     expect(read).not.toContain(castled);
     expect(requests).toEqual([]);
-    expect(thin.map(({ key }) => key)).toEqual([castled]);
     expect(finds).toEqual(find(known).finds);
   });
 
@@ -279,7 +268,7 @@ describe('findOpportunities', () => {
       expect(dropped).toMatchObject([{ payoff: [last(BE3)], end: 0.5, holds: true }]);
     });
 
-    it("plays Stockfish's reply at a thin position and goes on", () => {
+    it("plays Stockfish's reply where no reply is played and goes on", () => {
       const [bg5] = find({
         ...withGuide(AFTER, full(AFTER, [['Be3', 0.2]])),
         guideMoves: known.guideMoves,
@@ -372,6 +361,7 @@ describe('findOpportunities', () => {
     ]);
     const answers: Answers = {
       replies: (spot) => (overrides.get(spot.key)?.replies ?? known.replies)(spot),
+      estimate: known.estimate,
       analysis: (spot) => (overrides.get(spot.key)?.analysis ?? known.analysis)(spot),
       guideMoves: (spot) => (overrides.get(spot.key)?.guideMoves ?? known.guideMoves!)(spot),
     };
@@ -446,15 +436,19 @@ describe('findOpportunities', () => {
     });
   });
 
-  it('leaves the found rate out where too few games reach the cue', () => {
+  it("reads the found rate from Maia's estimate where too few games reach the cue", () => {
     const [bg5] = find({
       ...known,
       replies: (spot) =>
         spot.key === at(CUE).key
           ? repliesFrom(at(CUE).key, { [last(`${CUE} Nxe4`)]: 5 }, MIN_GAMES)
           : known.replies(spot),
+      estimate: (spot) =>
+        maiaReplies(
+          spot.key === at(CUE).key ? { [last(`${CUE} Nxe4`)]: 0.6, [last(`${CUE} h6`)]: 0.4 } : {},
+        ),
     }).finds;
-    expect(bg5.found).toBeUndefined();
+    expect(bg5.found).toBe(0.6);
   });
 
   it('neither screens nor walks past a move that ends the game', () => {
@@ -469,6 +463,7 @@ describe('findOpportunities', () => {
     const answers: Answers = {
       replies: (spot) =>
         spot.key === start.key ? { shares: { b4b3: 1 }, thin: false } : undefined,
+      estimate: noEstimate,
       analysis: (spot) =>
         spot.key === start.key
           ? final([{ uci: 'b4b2', evaluation: evaluation('#-1') }])
@@ -482,6 +477,7 @@ describe('findOpportunities', () => {
     // White's Ra8 is blocked by its own pawn on a2, at the walk's first position.
     const answers: Answers = {
       replies: () => undefined,
+      estimate: noEstimate,
       analysis: () => undefined,
       guideMoves: () => ['a1a8'],
     };
@@ -495,13 +491,14 @@ describe('findOpportunities', () => {
     const fen = 'k7/8/1K6/8/8/8/8/7R w - - 0 1';
     const answers: Answers = {
       replies: () => undefined,
+      estimate: noEstimate,
       analysis: (spot) =>
         spot.line.length
           ? undefined
           : { lines: [{ uci: 'h1h8', evaluation: evaluation('#1') }], depth: 18, final: true },
     };
     const result = findOpportunities({ start: fen, line: [], side: 'white', answers });
-    expect(result).toMatchObject({ finds: [], thin: [], requests: [] });
+    expect(result).toMatchObject({ finds: [], requests: [] });
   });
 });
 
@@ -584,6 +581,7 @@ describe('payoff', () => {
     } as const;
     const answers: Answers = {
       replies: () => undefined,
+      estimate: noEstimate,
       analysis: (spot) => (spot.key === start.key ? winning : undefined),
     };
     const context = {
@@ -605,6 +603,7 @@ describe('payoff', () => {
     const final = { lines: [{ evaluation: evaluation(0.1) }], depth: 18, final: true } as const;
     const answers: Answers = {
       replies: () => undefined,
+      estimate: noEstimate,
       analysis: () => undefined,
       guideMoves: (spot) => (spot.key === start.key ? ['b4b3'] : undefined),
     };
@@ -620,6 +619,7 @@ describe('payoff', () => {
     const final = { lines: [{ evaluation: evaluation(0.9) }], depth: 18, final: true } as const;
     const answers: Answers = {
       replies: () => undefined,
+      estimate: noEstimate,
       analysis: () => undefined,
       guideMoves: (spot) => (spot.key === start.key ? ['a8a1'] : undefined),
     };
@@ -638,6 +638,7 @@ describe('payoff', () => {
     const final = { lines: [{ evaluation: evaluation(0.9) }], depth: 18, final: true } as const;
     const answers: Answers = {
       replies: () => undefined,
+      estimate: noEstimate,
       analysis: () => undefined,
       guideMoves: (spot) => (spot.key === start.key ? ['e8d8'] : undefined),
     };

@@ -136,7 +136,7 @@ const counted = (
       const askFor =
         (kind: 'replies' | 'estimate') =>
         (node: Node, band: number): Replies | undefined => {
-          const answer = hosts[band].answers[kind]?.(node);
+          const answer = hosts[band].answers[kind](node);
           if (!answer) ask({ kind, spot: node, band });
           return answer;
         };

@@ -194,12 +194,11 @@ function useStoreWalk<R extends { readonly requests: readonly Request[] }>(
     if (!ask) return undefined;
     const { line, side, source, lesson } = ask;
     const stores = replyStores(ctrl, source);
-    const { estimate } = stores;
     const analysis = (search: AnalysisSearch, spot: Spot) =>
       ctrl.get(PositionAnalysis, analysisKey(search, spot.line), state);
     const answers: Answers = {
       replies: (spot) => stores.replies.at(spot, state),
-      ...(estimate && { estimate: (spot: Spot) => estimate.at(spot, state) }),
+      estimate: (spot) => stores.estimate.at(spot, state),
       analysis: (spot, ranks) => analysis(searchOf('sketch', ranks), spot),
       patricia: (spot, ranks) => analysis(searchOf('patricia', ranks), spot),
       guideMoves: lesson
@@ -273,10 +272,9 @@ const NO_REQUESTS: readonly Request[] = [];
  * `estimate` (`estimateSource`) for where too few games reach a position.
  */
 function replyStores(ctrl: Controller, source: ReplySource) {
-  const estimate = estimateSource(source);
   return {
     replies: replyStore(ctrl, source),
-    estimate: estimate && replyStore(ctrl, estimate),
+    estimate: replyStore(ctrl, estimateSource(source)),
   };
 }
 
