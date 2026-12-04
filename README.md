@@ -105,7 +105,7 @@ To work on this repo through a Claude project on claude.ai:
 3. Send this in the project chat, then paste the text the coordinator replies with into the project's instructions:
 
    ```text
-   Set up this project: follow the project setup in skill "project-process" from user-kit for ntucker/chess.
+   Set up this project: read .agents/projects/setup.md from main in ntucker/chess and follow it.
    ```
 
 4. For Android checks, link your computer to the project.
