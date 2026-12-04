@@ -198,7 +198,8 @@ export interface SetupMeasure extends SetupEnds<readonly number[]> {
    * and marks don't read them, and they stay inside the set-up rather than in
    * `positions`, since the walk's own extent (where it cut a line) is part of
    * what they say. Only an opened guide's walk (`guideWalk`), a lesson of its
-   * own, plays them.
+   * own, plays them. They end at an answer that reaches another set-up storing
+   * lines, whose own its readers go on with (`setupTree`).
    */
   readonly lines?: SetupNode;
   /**

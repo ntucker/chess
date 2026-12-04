@@ -67,6 +67,7 @@ import {
 import { needsBookMove } from './cleanRun';
 import { isGuideLine, mistakeLine } from './mistakes';
 import { guideMove, isMetReply } from './select';
+import { storesLines } from './setupTree';
 import { thinBy } from './share';
 import {
   filePawnCount,
@@ -423,7 +424,8 @@ function checkScores(
  * the guide has `marked` moves and White's best-play score is `bestPlay`:
  * legal moves, counts on the erring side's turns only, one move and any end
  * on the punishing side's, mistakes' costs in range and matching the set-up's
- * own marks, each mistake followed by the move that punishes it, and the
+ * own marks, each mistake followed by the move that punishes it, no line
+ * going on past another set-up storing lines (`endAtSetups`), and the
  * set-up's best-play score exactly once, after one of its replies.
  */
 function checkLines(
@@ -453,6 +455,9 @@ function checkLines(
       }
       if (!erring && node.end && move.then) report(`${where}.then`, 'is past the end of the line');
       const after = legalAfter(here, move.uci, where, report);
+      // One position stores one tree: the guide reads a set-up's own lines there.
+      if (!erring && after && move.then && storesLines(lesson, positionKey(after)))
+        report(`${where}.then`, 'goes on past a set-up that stores its own lines');
       if (after && move.then) visit(move.then, after, `${where}.then`, depth + 1);
       // Over by the board alone, the fifty-move rule too, as the walk's `resultAt` reads it.
       else if (after && erring && move.cost !== undefined && !gameResult(after, 1))

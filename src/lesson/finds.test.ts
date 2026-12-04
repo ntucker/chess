@@ -198,4 +198,25 @@ describe('writeSetups', () => {
     // The sample's variations name positions this small tree lacks.
     expect(checkLesson(written).filter(({ path }) => path.startsWith('positions'))).toEqual([]);
   });
+
+  it("ends a set-up's lines where they reach another set-up, which stores the tree below", () => {
+    const d5 = ['e4', 'c6', 'Qh5', 'd5'];
+    const below = { games: [10, 20], moves: [{ uci: uci(...d5, 'exd5'), games: [5, 9] }] };
+    const [d4, qh5] = setup.measure.lines.moves;
+    const reaching = {
+      ...setup,
+      measure: {
+        ...setup.measure,
+        lines: {
+          ...setup.measure.lines,
+          moves: [d4, { ...qh5, then: { moves: [{ ...qh5.then.moves[0], then: below }] } }],
+        },
+      },
+    };
+    const nested = { ...setup, line: uciLine(...d5), measure: { ...setup.measure, lines: below } };
+    const both = writeSetups(lesson(), [reaching, nested], scores);
+    const [, stored] = both.positions[keyAfter('e4', 'c6')].setup!.lines!.moves;
+    expect(stored.then).toEqual({ moves: [{ uci: uci(...d5) }] });
+    expect(both.positions[keyAfter(...d5)].setup?.lines).toEqual(below);
+  });
 });

@@ -22,6 +22,7 @@ import type {
 } from './lesson';
 import { keepMistakeLines } from './mistakes';
 import { entryWithMoves } from './select';
+import { endAtSetups } from './setupTree';
 
 /** What a mark measures (`Mistake.cost` and `Mistake.gain`). */
 export interface MarkScores {
@@ -189,7 +190,8 @@ export interface SetupFragment {
  * `bestPlay` names, which must hold each set-up's and the one before its
  * entering move. Each mistake is written as a find whose line ends at its
  * reply (`writeFinds`), so it plays back as a cue; its lines, the
- * opportunity guide's tree, stay on the set-up (`SetupMeasure.lines`).
+ * opportunity guide's tree, stay on the set-up (`SetupMeasure.lines`), each
+ * ending where it reaches another set-up's (`endAtSetups`).
  * Values are kept to a thousandth, and a band whose won share rounds to 0
  * keeps a score of 0.
  */
@@ -226,7 +228,15 @@ export function writeSetups(
       },
     };
   }
-  return { ...written, positions };
+  // One position stores one tree: each set-up's lines end where they reach another's.
+  const all: Lesson = { ...written, positions };
+  for (const { line } of setups) {
+    const { key } = walkTo(lesson.start, line)!;
+    const { setup } = positions[key];
+    const lines = endAtSetups(all, key);
+    if (lines) positions[key] = { ...positions[key], setup: { ...setup!, lines } };
+  }
+  return all;
 }
 
 /** `node` with its costs and best-play score to a thousandth. */

@@ -85,7 +85,7 @@ describe('opportunityGuide', () => {
     expect(bxg4.path).toEqual(uciLine(...qd6, 'Bxg4', 'hxg4').slice(BC5.length));
   });
 
-  it('keeps to the stored node where a line comes back to a set-up whose lines it reads', () => {
+  it('ends a line where it comes back to a set-up whose lines it reads', () => {
     // 6.Nc3 Ng8 7.Nb1 Nf6 is 5…Bc5 again.
     const [nc3, ng8, nb1, nf6] = uciLine(...BC5, 'Nc3', 'Ng8', 'Nb1', 'Nf6').slice(BC5.length);
     const lesson = storingLines(SHIPPED, BC5, {
