@@ -25,7 +25,6 @@ import type { LessonOpportunities } from './opportunities';
 import { guideRows, type OpportunityGuide } from './opportunityGuide';
 import type { ModeState } from './practice';
 import type { Candidate } from './select';
-import { positionGames } from './share';
 import type { LessonView } from './view';
 
 /**
@@ -176,13 +175,7 @@ export function steering(
   return (replies, key) => {
     // A rare reply's lines don't count toward passing, so nothing steers there.
     const entry = lesson.positions[key];
-    const total = entry && positionGames(entry, 'all');
-    const counted = new Set(
-      countedReplies(
-        replies.map(({ move }) => move),
-        total,
-      ),
-    );
+    const counted = new Set(entry && countedReplies(entry));
     const steerable = replies.filter(({ move }) => counted.has(move));
     return steerable.find(({ next }) => cleanEnds(lesson, passed, next) === 'open') ?? steerable[0];
   };

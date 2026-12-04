@@ -3,12 +3,14 @@ import { describe, expect, it } from '@jest/globals';
 import { positionHash } from '@/progress/progress';
 
 import { linePlace, walkClean } from './cleanRun';
-import { guideWalk, countedBranches } from './guideWalk';
+import { INITIAL_FEN } from 'chessops/fen';
+
+import { countedBranches, guideWalk, sourceWalk } from './guideWalk';
 import type { Lesson, SetupNode } from './lesson';
-import { keyAfter, readShippedLesson, uci } from './lesson.fixture';
+import { keyAfter, readShippedLesson, uci, uciLine } from './lesson.fixture';
 import { guideMarks, steering } from './marks';
 import { BC5 } from './opportunityGuide.fixture';
-import { opportunityGuide } from './opportunityGuide';
+import { guideOf, opportunityGuide } from './opportunityGuide';
 import { candidates } from './select';
 
 const STAFFORD = readShippedLesson('stafford');
@@ -120,3 +122,59 @@ describe('steering in a guide', () => {
     expect(choose(ends, BC5)).toBe('h3');
   });
 });
+
+describe('sourceWalk', () => {
+  // A saved set-up at 5.d3 Bc5, measured by one source: its own shares, not the lesson's games.
+  const saved = guideOf(INITIAL_FEN, uciLine(...BC5), [
+    { uci: uci(...BC5, 'Be2'), share: 0.5, answer: uci(...BC5, 'Be2', 'Ng4') },
+    { uci: uci(...BC5, 'h3'), share: 0.3, answer: uci(...BC5, 'h3', 'Bxf2+') },
+    { uci: uci(...BC5, 'a3'), share: 0.15 },
+    { uci: uci(...BC5, 'Bg5'), share: 0.05, cost: 0.6, answer: uci(...BC5, 'Bg5', 'Nxe4') },
+  ]);
+  const walk = sourceWalk(STAFFORD, saved);
+
+  it("counts each reply by its source's share alone: 10% or more, not the lesson's games", () => {
+    const moves = walk.positions[keyAfter(...BC5)].moves;
+    expect(moves.every(({ games }) => games === undefined)).toBe(true);
+    expect(moves.map(({ share }) => share)).toEqual([0.5, 0.3, 0.15, 0.05]);
+    // The lesson's own walk counts 6.Bg5 by its games; this source plays it 5% of the time.
+    expect(countedBranches(walk, saved).map(({ move }) => move.san)).toEqual(['Be2', 'h3', 'a3']);
+  });
+
+  it("keeps the route's own counts, its answers guide moves and its mistakes' costs", () => {
+    const route = keyAfter(...BC5.slice(0, -1));
+    expect(walk.positions[route].moves).toEqual([
+      expect.objectContaining({ uci: uci(...BC5), games: expect.any(Array) }),
+    ]);
+    expect(walk.positions[keyAfter(...BC5, 'Be2')].moves).toEqual([
+      expect.objectContaining({ uci: uci(...BC5, 'Be2', 'Ng4'), guided: true }),
+    ]);
+    const bg5 = walk.positions[keyAfter(...BC5)].moves.find(({ share }) => share === 0.05);
+    // The lesson marks 6.Bg5 itself: its own mistake stays.
+    expect(bg5?.mistake).toBe(guideMoveAt(...BC5, 'Bg5').mistake);
+  });
+
+  it('ends each line where the guide stops, and is the same walk asked again', () => {
+    expect(linePlace(walk, keyAfter(...BC5, 'a3'))).toBe('end');
+    expect(linePlace(walk, keyAfter(...BC5, 'Be2', 'Ng4'))).toBe('end');
+    expect(sourceWalk(STAFFORD, saved)).toBe(walk);
+  });
+
+  it("puts a set-up past the lesson's lines in the variation where they stop", () => {
+    const past = [...BC5, 'a3', 'h5'];
+    const found = guideOf(INITIAL_FEN, uciLine(...past), [
+      { uci: uci(...past, 'Nc3'), share: 0.6, cost: 0.1 },
+    ]);
+    const { positions } = sourceWalk(STAFFORD, found);
+    const { variation } = STAFFORD.positions[keyAfter(...BC5)];
+    expect(positions[keyAfter(...BC5, 'a3')]).toEqual(expect.objectContaining({ variation }));
+    expect(positions[keyAfter(...past)].moves).toEqual([
+      expect.objectContaining({ share: 0.6, mistake: { cost: 0.1 } }),
+    ]);
+  });
+});
+
+const guideMoveAt = (...sans: string[]) =>
+  STAFFORD.positions[keyAfter(...sans.slice(0, -1))].moves.find(
+    (move) => move.uci === uci(...sans),
+  )!;

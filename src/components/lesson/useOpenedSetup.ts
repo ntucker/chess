@@ -2,6 +2,7 @@ import { useController } from '@data-client/react';
 import { useEffect, useMemo, useState } from 'react';
 
 import type { IconAction } from '@/components/IconActions';
+import { guideWalk, sourceWalk } from '@/lesson/guideWalk';
 import type { Lesson, PositionKey, Uci } from '@/lesson/lesson';
 import { guideSetup, type OpportunityGuide, opportunityGuide } from '@/lesson/opportunityGuide';
 import { type SavedSetup, savedGuide, savedKey, withMeasure } from '@/opportunity/saved';
@@ -27,7 +28,7 @@ interface Input {
   readonly saved: SavedProps;
   /** The set-up estimate's set-ups on this lesson, which open too, and saving one. */
   readonly finder: Pick<FinderProps, 'found' | 'onSave'>;
-  /** The screen is in front: a set-up's measure may ask for answers. */
+  /** The screen is in front: a set-up's measure may ask for answers, in Explore or Practice. */
   readonly active: boolean;
 }
 
@@ -39,6 +40,8 @@ export interface OpenedSetup {
   readonly bookmark?: IconAction;
   /** Its measure, while it runs or stopped short: a lesson's and a measured save's need none. */
   readonly measure?: Pick<SetupMeasureRun, 'running' | 'retry'>;
+  /** What a Practice run inside it plays (`guideWalk`, `sourceWalk`): none until its lines are measured. */
+  readonly walk?: Lesson;
 }
 
 /**
@@ -48,7 +51,8 @@ export interface OpenedSetup {
  * saved measured opens at once. Any other is measured (`useSetupMeasure`)
  * while the screen is in front, its lines filling in as Stockfish searches;
  * a saved one's measure, once whole, is kept on the device (`keepMeasure`),
- * so it is measured once. None where the key is none of these: the list shows.
+ * so it is measured once. Practice plays its walk once its lines are whole.
+ * None where the key is none of these: the list shows.
  */
 export function useOpenedSetup({
   id,
@@ -100,13 +104,17 @@ export function useOpenedSetup({
       guide: lessonGuide,
       meters: setupMeters(guideSetup(picked, band, board, lessonGuide)),
       bookmark: savedOne ? forgetAction(onUnsave) : undefined,
+      walk: guideWalk(picked, lessonGuide),
     };
   }
-  if (!shown) return undefined;
+  if (!shown || !picked) return undefined;
+  const guide = savedGuide(shown);
   return {
-    guide: savedGuide(shown),
+    guide,
     meters: { reach: shown.reach, share: shown.trapped, gain: shown.gain },
     bookmark: savedOne ? forgetAction(onUnsave) : saveAction(() => finder.onSave(shown)),
     measure: measuring ? { running, retry } : undefined,
+    // A walk filling in would restart the run at each new line.
+    walk: shown.measured ? sourceWalk(picked, guide) : undefined,
   };
 }

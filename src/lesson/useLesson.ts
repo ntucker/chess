@@ -10,7 +10,7 @@
  */
 import { StateContext, useController, useSubscription, useSuspense } from '@data-client/react';
 import { useIsFocused } from 'expo-router';
-import { use, useEffect, useMemo, useReducer, useRef } from 'react';
+import { use, useEffect, useMemo, useRef } from 'react';
 
 import { type EngineVerdict, engineVerdict } from '@/analysis/quality';
 import type { Square } from '@/board/drawing';
@@ -49,7 +49,7 @@ import { isPicking, pickingMoves } from './openings';
 import { lessonOpponent } from './opponent';
 import { samePointer } from './peek';
 import { beforeSideMoves, moveKinds, opponentPlays } from './practice';
-import { initialScreen, screenReducer } from './screen';
+import type { ScreenStore } from './screen';
 import { bookMoves, type Candidate, engineCandidates } from './select';
 import { lessonView, type OpportunityPreview, type Pointer, preview, type ShownNote } from './view';
 
@@ -83,7 +83,8 @@ export interface Playback {
 }
 
 /**
- * The lesson `explored` played on the board, the game held in `store`. The start position,
+ * The lesson `explored` played on the board, the game held in `store` and
+ * the screen's mode and previews in `screen`. The start position,
  * and the moves the openings share after it, are where the learner picks the
  * opening (src/lesson/openings.ts): nobody replies there, so the learner
  * plays each move whoever's turn it is.
@@ -98,13 +99,14 @@ export interface Playback {
 export function useLesson(
   explored: Lesson,
   store: GameStore,
+  screen: ScreenStore,
   {
     pending,
     playedThrough = false,
     walk,
   }: { readonly pending: boolean; readonly playedThrough?: boolean; readonly walk?: Lesson },
 ) {
-  const [{ mode: modeState, peek, rareKey }, dispatch] = useReducer(screenReducer, initialScreen);
+  const [{ mode: modeState, peek, rareKey }, dispatch] = screen;
   const { mode } = modeState;
   const lesson = mode === 'practice' && walk ? walk : explored;
   const ctrl = useController();
@@ -308,7 +310,7 @@ export function useLesson(
     if (!stepping) return;
     const timer = setTimeout(() => dispatch({ type: 'step' }), PLAYBACK_STEP_MS);
     return () => clearTimeout(timer);
-  }, [stepping, playing?.step, playing?.played]);
+  }, [dispatch, stepping, playing?.step, playing?.played]);
 
   // A piece dragged over a square previews its candidate there. Over a
   // square without one it is only the piece, so dragging on over such
@@ -382,8 +384,6 @@ export function useLesson(
     opponent,
     /** The board's position is where the openings are picked. */
     picking,
-    /** The moves up to the board's position. */
-    shownLine,
     view,
     guidance: shown,
     board,

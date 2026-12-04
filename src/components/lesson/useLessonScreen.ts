@@ -1,6 +1,6 @@
 import { useController, useDLE } from '@data-client/react';
 import { useIsFocused } from 'expo-router';
-import { type ComponentProps, use, useMemo, useState } from 'react';
+import { type ComponentProps, use, useMemo, useReducer, useState } from 'react';
 
 import type { HeadlineProps } from '@/components/GameStatus';
 import type { Header } from '@/components/Header';
@@ -20,7 +20,7 @@ import {
   opportunitiesShown,
   shownRows,
 } from '@/lesson/guidance';
-import { countedBranches, guideWalk } from '@/lesson/guideWalk';
+import { countedBranches } from '@/lesson/guideWalk';
 import {
   type Lesson,
   type PositionKey,
@@ -38,13 +38,7 @@ import {
   startsWith,
   withOpenings,
 } from '@/lesson/openings';
-import {
-  cueGuide,
-  guidePlace,
-  opportunityGuide,
-  rowLine,
-  type OpportunityGuide,
-} from '@/lesson/opportunityGuide';
+import { cueGuide, guidePlace, rowLine, type OpportunityGuide } from '@/lesson/opportunityGuide';
 import {
   bandPlayers,
   type Candidate,
@@ -55,6 +49,7 @@ import {
   rowVariation,
   shareSource,
 } from '@/lesson/select';
+import { initialScreen, screenReducer } from '@/lesson/screen';
 import { useLesson } from '@/lesson/useLesson';
 import { previewedCandidate, previewedGuideRow, previewedSetup } from '@/lesson/view';
 import { RATING_BANDS } from '@/lichess/explorer';
@@ -216,15 +211,36 @@ export function useLessonScreen({
   const { auto, opponent } = useSettings();
   // The opponent's band in the file's own counts, which `withOpenings` drops where the openings are picked.
   const band = picked && opponentBand(picked, opponent);
-  // Where the lesson guides the opened set-up, what a Practice run plays while it is open
-  // (`guideWalk`); a saved or found set-up's guide has none, and Practice hides it.
-  const lessonGuide =
-    picked && opened !== undefined ? opportunityGuide(picked, opened, band) : undefined;
-  const walk = picked && lessonGuide && guideWalk(picked, lessonGuide);
+  const screen = useReducer(screenReducer, initialScreen);
+  const { mode } = screen[0].mode;
+  const focused = useIsFocused();
+  const listing = !!picked && listsOpportunities(mode);
+  // The moves up to the board's position.
+  const [{ moves: gameMoves, ply: shownPly }] = store;
+  const shownLine = useMemo(() => gameMoves.slice(0, shownPly), [gameMoves, shownPly]);
+  const finder = useLessonFinder(id, picked, opponent, shownLine, listing && focused);
+  const savedSetups: SavedProps = {
+    setups: saved,
+    onUnsave: (key) => {
+      if (id) void ctrl.fetch(unsaveSetup, { lesson: id, key });
+    },
+  };
+  // The set-up the address opened, as its guide: the lesson's, a saved one's or the finder's.
+  // Its measure goes on in Practice, whose run plays its walk once measured.
+  const openedSetup = useOpenedSetup({
+    id,
+    picked,
+    opened,
+    band,
+    board: shownLine,
+    saved: savedSetups,
+    finder,
+    active: focused,
+  });
+  const walk = openedSetup?.walk;
   const {
     game,
     picking,
-    shownLine,
     view,
     guidance,
     board,
@@ -245,44 +261,24 @@ export function useLessonScreen({
     modeState,
     startsRun,
     chooseMode,
-  } = useLesson(lesson, store, {
+  } = useLesson(lesson, store, screen, {
     pending,
     // `played` holds only while the board has all of an imported game: nobody plays on from its end.
     playedThrough: !!played,
     walk,
   });
-  const { mode } = modeState;
   // Not `game`, which changes every move, so the header's restart changes only with `runsGuide`.
   const { newGame } = game;
   const learner = lesson.side;
   const rival = opposite(learner);
   const described = describeOpponent(opponent);
-  const focused = useIsFocused();
-  const listing = !!picked && listsOpportunities(mode);
   const shown = opportunitiesShown(mode, !!walk);
-  const finder = useLessonFinder(id, picked, opponent, shownLine, listing && focused);
-  const savedSetups: SavedProps = {
-    setups: saved,
-    onUnsave: (key) => {
-      if (id) void ctrl.fetch(unsaveSetup, { lesson: id, key });
-    },
-  };
-  // The set-up the address opened, as its guide: the lesson's, a saved one's or the finder's.
-  const openedSetup = useOpenedSetup({
-    id,
-    picked,
-    opened,
-    band,
-    board: shownLine,
-    saved: savedSetups,
-    finder,
-    active: listing && focused,
-  });
   // A Practice run inside an open guide starts once its opening is picked (`pickingMoves`):
   // nobody replies before that, and the start position picks no lesson, so the guide would close.
+  const guideLine = walk && openedSetup?.guide.line;
   const runsGuide =
-    mode === 'practice' && walk && lessonGuide
-      ? lessonGuide.line.slice(0, pickingMoves(index, learner, lessonGuide.line))
+    mode === 'practice' && guideLine
+      ? guideLine.slice(0, pickingMoves(index, learner, guideLine))
       : undefined;
   // Where the board is in it: which rows open, and what each candidate does in its trap.
   const place = openedSetup && guidePlace(openedSetup.guide, view.keys.slice(0, view.ply + 1));

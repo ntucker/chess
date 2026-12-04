@@ -321,6 +321,13 @@ export interface LessonMove<I = Idea> {
    * measured, not zero.
    */
   readonly games?: readonly number[];
+  /**
+   * Its share of the games where it is played, by the one source that
+   * measured a saved or found set-up (`SavedSetup.source`), in place of
+   * `games`, since sources never mix: only that set-up's walk has one
+   * (`sourceWalk`), never a lesson file.
+   */
+  readonly share?: number;
   /** What this move does: shown when it is previewed or played. */
   readonly notes?: readonly Note<I>[];
   /** This move is a mistake the other side can punish: a trap for the side that plays it. */

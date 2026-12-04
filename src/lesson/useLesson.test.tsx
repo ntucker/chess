@@ -10,6 +10,7 @@ import type { Lesson as LessonFile } from './lesson';
 import { keyAfter, SAMPLE, uciLine } from './lesson.fixture';
 import { FIXTURE_INDEX, FIXTURE_LESSONS } from './openings.fixture';
 import { HOLD_MS } from './peek';
+import { initialScreen, screenReducer } from './screen';
 import { useLesson } from './useLesson';
 import { previewedCandidate } from './view';
 
@@ -48,7 +49,12 @@ function Lesson({
   readonly of?: LessonFile;
 }) {
   renders.push(
-    useLesson(of, useReducer(gameReducer, start, startGame), { pending, playedThrough }),
+    useLesson(
+      of,
+      useReducer(gameReducer, start, startGame),
+      useReducer(screenReducer, initialScreen),
+      { pending, playedThrough },
+    ),
   );
   return null;
 }
