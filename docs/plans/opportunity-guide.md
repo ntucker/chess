@@ -86,13 +86,14 @@ A name and an idea note per set-up, on the set-up (`SetupMeasure.name`, `SetupMe
 move orders that reach it share them; written by the explain step at import. The preview of a list
 row, and of the guide's first-level replies, labels the pieces the idea draws: "bait", "→f2",
 "pins", "guards", "target". Labels fit one square; a square where a previewed move lands keeps its
-number. In progress: #350.
+number. Done: #350. Practice hides both, since they give the trap away.
 
 ### Piece 9: Practice inside a guide
 
 Done: #364. In Practice an open guide lists only the replies a run passes (`countedReplies`), each
-with its mark, and no answers or tree. The opponent steers to before the entering move. Not as
-planned: only the lesson's own guides; saved and found ones stay hidden in Practice.
+with its mark, and no answers or tree. The opponent steers to before the entering move. Done also
+in #371 for saved and found guides. Not as planned: there a reply counts by its one source's share
+(10%+ or most played), since that guide has no games over every band and sources never mix.
 
 ### Piece 10: Saved and live set-ups
 
