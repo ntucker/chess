@@ -7,7 +7,7 @@
  */
 import type { Chess } from 'chessops/chess';
 
-import { parsePosition, playMove, positionKey } from '@/game/replay';
+import { parsePosition, playLine, playMove, positionKey } from '@/game/replay';
 
 import { cached } from './cache';
 import { countedReplies } from './cleanRun';
@@ -59,14 +59,13 @@ const NO_MOVES: SetupNode = { moves: [] };
  * (`LessonMove.share`), never by the lesson's games, since sources never
  * mix, and the learner's answers guide moves where the lesson books none. A
  * move the lesson has keeps its notes and mistake. Worked out once per
- * lesson and guide.
+ * lesson and tree.
  */
-export function sourceWalk(lesson: Lesson, guide: OpportunityGuide): Lesson {
-  let byGuide = sourceWalks.get(lesson);
-  if (!byGuide) sourceWalks.set(lesson, (byGuide = new WeakMap()));
-  let walk = byGuide.get(guide);
-  if (!walk) {
-    walk = buildWalk(lesson, guide.line, ({ play, reach }, pos) => {
+export const sourceWalk = (lesson: Lesson, guide: OpportunityGuide): Lesson =>
+  // By what the guide holds: a saved set-up read again from the device is a new object, and a new
+  // walk would restart the run.
+  cached(sourceWalks, lesson, JSON.stringify([guide.line, guide.replies], TREE_FIELDS), () =>
+    buildWalk(lesson, guide.line, ({ play, reach }, pos) => {
       const walkReplies = (replies: readonly GuideReply[], at: Chess) => {
         reach(at);
         for (const { move, share, cost, answer, replies: then } of replies) {
@@ -80,12 +79,11 @@ export function sourceWalk(lesson: Lesson, guide: OpportunityGuide): Lesson {
         }
       };
       walkReplies(guide.replies, pos);
-    });
-    byGuide.set(guide, walk);
-  }
-  return walk;
-}
-const sourceWalks = new WeakMap<Lesson, WeakMap<OpportunityGuide, Lesson>>();
+    }),
+  );
+const sourceWalks = new WeakMap<Lesson, Map<string, Lesson>>();
+/** The fields of a guide's tree its walk reads. */
+const TREE_FIELDS = ['move', 'uci', 'share', 'cost', 'answer', 'replies'];
 
 /** What a walk's lines say of a move they play: its counts, and its cost where it is a mistake. */
 interface LineMove {
@@ -115,7 +113,12 @@ function buildWalk(
   walkLines: (walker: Walker, pos: Chess) => void,
 ): Lesson {
   const positions: Record<PositionKey, LessonPosition> = {};
-  let variation = lesson.positions[positionKey(parsePosition(lesson.start)!)].variation;
+  const pos = parsePosition(lesson.start)!;
+  // The lesson has its start, so some position on the route is the lesson's.
+  const variation = Array.from(
+    playLine(route, pos.clone()),
+    ({ key }) => lesson.positions[key],
+  ).findLast((known) => known)!.variation;
   const entryAt = (at: PositionKey) => {
     const known = lesson.positions[at];
     return (positions[at] ??= known ? { ...known, moves: [] } : { variation, moves: [] });
@@ -147,12 +150,7 @@ function buildWalk(
     // A line's end has no replies to count; another line may go on from the same position.
     if (!entry.games && games) positions[at] = { ...entry, games };
   };
-  const pos = parsePosition(lesson.start)!;
-  for (const uci of route) {
-    variation = lesson.positions[positionKey(pos)]?.variation ?? variation;
-    play(pos, uci);
-  }
-  variation = lesson.positions[positionKey(pos)]?.variation ?? variation;
+  for (const uci of route) play(pos, uci);
   walkLines({ play, reach }, pos);
   return { ...lesson, positions };
 }

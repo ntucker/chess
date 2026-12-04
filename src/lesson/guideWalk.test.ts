@@ -1,10 +1,9 @@
 import { describe, expect, it } from '@jest/globals';
+import { INITIAL_FEN } from 'chessops/fen';
 
 import { positionHash } from '@/progress/progress';
 
 import { linePlace, walkClean } from './cleanRun';
-import { INITIAL_FEN } from 'chessops/fen';
-
 import { countedBranches, guideWalk, sourceWalk } from './guideWalk';
 import type { Lesson, SetupNode } from './lesson';
 import { keyAfter, readShippedLesson, uci, uciLine } from './lesson.fixture';
@@ -151,13 +150,16 @@ describe('sourceWalk', () => {
     ]);
     const bg5 = walk.positions[keyAfter(...BC5)].moves.find(({ share }) => share === 0.05);
     // The lesson marks 6.Bg5 itself: its own mistake stays.
-    expect(bg5?.mistake).toBe(guideMoveAt(...BC5, 'Bg5').mistake);
+    const { mistake } = guideMoveAt(...BC5, 'Bg5');
+    expect(mistake).toBeDefined();
+    expect(bg5?.mistake).toBe(mistake);
   });
 
   it('ends each line where the guide stops, and is the same walk asked again', () => {
     expect(linePlace(walk, keyAfter(...BC5, 'a3'))).toBe('end');
     expect(linePlace(walk, keyAfter(...BC5, 'Be2', 'Ng4'))).toBe('end');
-    expect(sourceWalk(STAFFORD, saved)).toBe(walk);
+    // A save read again from the device is a new object with the same tree: the run goes on.
+    expect(sourceWalk(STAFFORD, { ...saved, replies: [...saved.replies] })).toBe(walk);
   });
 
   it("puts a set-up past the lesson's lines in the variation where they stop", () => {

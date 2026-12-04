@@ -13,7 +13,7 @@ import { sideNames } from '@/components/review/reviewView';
 import type { BoardColumn } from '@/components/Stage';
 import { gameLink, type GameLinkTarget } from '@/game/origin';
 import { type Color, colorName, opposite, playMove, readPositionKey } from '@/game/replay';
-import type { GameStore } from '@/game/useGame';
+import { type GameStore, useShownLine } from '@/game/useGame';
 import {
   listsOpportunities,
   listsTopMoves,
@@ -215,9 +215,7 @@ export function useLessonScreen({
   const { mode } = screen[0].mode;
   const focused = useIsFocused();
   const listing = !!picked && listsOpportunities(mode);
-  // The moves up to the board's position.
-  const [{ moves: gameMoves, ply: shownPly }] = store;
-  const shownLine = useMemo(() => gameMoves.slice(0, shownPly), [gameMoves, shownPly]);
+  const shownLine = useShownLine(store);
   const finder = useLessonFinder(id, picked, opponent, shownLine, listing && focused);
   const savedSetups: SavedProps = {
     setups: saved,

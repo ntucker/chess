@@ -19,7 +19,7 @@ import type { BoardProps } from '@/components/Board';
 import { haptic } from '@/components/haptics';
 import { useNeedsStockfish } from '@/engine/demand';
 import { dropMove, parsePositionKey } from '@/game/replay';
-import { type GameStore, useGame } from '@/game/useGame';
+import { type GameStore, useGame, useShownLine } from '@/game/useGame';
 import { finalOnly, isFinal } from '@/evaluation/evaluation';
 import { analysisError, getAnalysis, storedAnalyses, useAnalysis } from '@/resources/analysis';
 import { payoffReplies } from '@/opportunity/cue';
@@ -135,7 +135,7 @@ export function useLesson(
   // In a clean Practice run the opponent steers to lines not yet passed, so
   // runs with auto play on can pass every row, not only its most played replies.
   const [{ moves, ply: shownPly }] = store;
-  const shownLine = useMemo(() => moves.slice(0, shownPly), [moves, shownPly]);
+  const shownLine = useShownLine(store);
   // Where the openings are picked, nobody replies: the learner plays both sides.
   const index = use(LessonIndexContext);
   const picking = isPicking(index, lesson.side, shownLine);
