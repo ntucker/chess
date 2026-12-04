@@ -29,7 +29,7 @@ describe('setupTree', () => {
     expect(read?.games).toEqual(own.games);
   });
 
-  it('ends a line where it comes back to a set-up it reads, past what it stores, and is the same tree asked again', () => {
+  it('cuts a line where it comes back to a set-up it reads, dropping the moves stored after it, and is the same tree asked again', () => {
     // 6.Nc3 Ng8 7.Nb1 Nf6 is 5…Bc5 again.
     const [nc3, ng8, nb1, nf6, h3] = uciLine(...BC5, 'Nc3', 'Ng8', 'Nb1', 'Nf6', 'h3').slice(
       BC5.length,

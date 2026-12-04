@@ -215,11 +215,14 @@ export function writeSetups(
   const positions = { ...written.positions };
   for (const [key, score] of Object.entries(bestPlay))
     if (positions[key]) positions[key] = { ...positions[key], bestPlay: thousandths(score) };
-  const keys = setups.map(({ line }) => walkTo(lesson.start, line)!.key);
-  setups.forEach(({ measure }, i) => {
+  const placed = setups.map(({ line, measure }) => ({
+    key: walkTo(lesson.start, line)!.key,
+    measure,
+  }));
+  for (const { key, measure } of placed) {
     const won = measure.won.map(thousandths);
-    positions[keys[i]] = {
-      ...positions[keys[i]],
+    positions[key] = {
+      ...positions[key],
       setup: {
         won,
         score: measure.score.map((score, band) => (won[band] ? thousandths(score) : 0)),
@@ -227,11 +230,11 @@ export function writeSetups(
         ...(measure.lines && { lines: rounded(measure.lines) }),
       },
     };
-  });
+  }
   // One position stores one tree: each set-up's lines end where they reach another's.
   const uncut: Lesson = { ...written, positions };
   const cut = { ...positions };
-  for (const key of keys) {
+  for (const { key } of placed) {
     const lines = endAtSetups(uncut, key);
     if (lines) cut[key] = { ...cut[key], setup: { ...cut[key].setup!, lines } };
   }

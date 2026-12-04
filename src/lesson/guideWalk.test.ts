@@ -42,7 +42,7 @@ describe('guideWalk', () => {
   });
 
   it("plays every row the guide shows, nested set-ups' own lines too", () => {
-    const shown = guideRows(GUIDE).slice(1) as GuideReply[];
+    const shown = guideRows(GUIDE).filter((row): row is GuideReply => row !== undefined);
     // 6.Be2 Ng4 7.O-O h5 is a set-up with lines of its own, which go on past 5…Bc5's.
     expect(shown.map(({ next }) => next)).toContain(
       keyAfter(...BC5, 'Be2', 'Ng4', 'O-O', 'h5', 'h3', 'Qd6'),

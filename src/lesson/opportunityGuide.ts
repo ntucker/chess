@@ -185,7 +185,7 @@ function lessonGuide(
 ): OpportunityGuide | undefined {
   const setup = lesson.positions[key]?.setup;
   const lines = setupTree(lesson, key);
-  if (!lines) return undefined;
+  if (!setup || !lines) return undefined;
   // The line in, without a band: whether it is listed doesn't depend on the band's numbers.
   const row = lessonOpportunities(lesson, undefined, []).setups.find((setup) => setup.key === key);
   if (!row) return undefined;
@@ -198,8 +198,8 @@ function lessonGuide(
       withDefence(bandLines(lines, band), defence),
       beforeShare(lesson, line, band),
     ),
-    name: setup?.name,
-    idea: setup?.idea,
+    name: setup.name,
+    idea: setup.idea,
   };
 }
 
