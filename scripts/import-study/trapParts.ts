@@ -17,7 +17,7 @@ import { roleLetter, type SetupLines, type TrapMember } from '@/opportunity/fami
 import { exchangeGain } from '@/review/exchange';
 
 /**
- * `member`'s group by our set-up's pieces (see `partsReport`), or undefined
+ * `member`'s group by our set-up's pieces (this module's comment), or
  * where its line on `tree` wins nothing.
  */
 export function partsKey(tree: SetupLines, member: TrapMember): string | undefined {

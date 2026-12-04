@@ -19,7 +19,7 @@ import { makeFen } from 'chessops/fen';
 import { percent } from '@/analysis/quality';
 import { siteUrl } from '@/files/basePath';
 import { type Color, COLORS, parseMoves, playMove, readPositionKey } from '@/game/replay';
-import { type Lesson, ratingBandIndex, type Uci } from '@/lesson/lesson';
+import { type Lesson, type PositionKey, ratingBandIndex, type Uci } from '@/lesson/lesson';
 import { bandLines } from '@/lesson/opportunityGuide';
 import {
   familiesOf,
@@ -175,10 +175,11 @@ interface PartsReport {
 
 function familyReport(source: Source, examples: number): FamilyReport {
   const { families, trees } = source;
+  const lines = new Map(trees.map(({ setup, line }) => [setup, line]));
   const group = (name: string, members: readonly TrapMember[]): ReportGroup => ({
     name,
     positions: members.length,
-    examples: boards(source, members, examples),
+    examples: boards(source, lines, members, examples),
   });
   const reports = new Map<TrapFamily, ReportGroup>();
   const named = (family: TrapFamily) => {
@@ -237,7 +238,7 @@ function markdown(report: FamilyReport): string {
     '',
     `Key: what the trap wins (the king where it mates, else the most valuable piece our moves take on the answer's line, following the opponent's likeliest replies, else the most valuable piece we would win next where the line stops) and our pieces, not pawns, aimed at it before the mistake: attacking its square (for a king, its square or one beside it), through one piece, or attacking a piece of theirs that guards it. Example: "N c6 ← BQ" is a knight on c6 that a bishop and the queen bear on.`,
     '',
-    `${parts.groups.length} groups span two or more positions and hold ${parts.inGroups} of ${report.mistakes} mistakes (${share(parts.inGroups, report.mistakes)}); ${parts.groups.filter(({ answers }) => (answers?.length ?? 0) > 1).length} of them mix two or more punishing moves. ${parts.unknown} mistakes have no key: their line wins nothing, or none of our pieces bear on what it wins. A family of two or more positions falls into ${parts.spread.toFixed(1)} groups on average.`,
+    `${parts.groups.length} groups span two or more positions and hold ${parts.inGroups} of ${report.mistakes} mistakes (${share(parts.inGroups, report.mistakes)}); ${parts.groups.filter(({ answers }) => answers.length > 1).length} of them mix two or more punishing moves. ${parts.unknown} mistakes have no key: their line wins nothing, or none of our pieces bear on what it wins. A family of two or more positions falls into ${parts.spread.toFixed(1)} groups on average.`,
     '',
     '| Wins ← our pieces | Positions | Punishing moves | Boards |',
     '| --- | --- | --- | --- |',
@@ -245,7 +246,7 @@ function markdown(report: FamilyReport): string {
       .slice(0, 40)
       .map(
         (group) =>
-          `| ${group.name} | ${group.positions} | ${group.answers?.join(' ')} | ${links(group)} |`,
+          `| ${group.name} | ${group.positions} | ${group.answers.join(' ')} | ${links(group)} |`,
       ),
     '',
   ].join('\n');
@@ -253,11 +254,16 @@ function markdown(report: FamilyReport): string {
 
 /**
  * The boards of the first `count` of `members` whose board before the
- * mistake differs, each with its link in the live app: the mistake and the
- * answer are there to step through.
+ * mistake differs, each with its link in the live app (`lines` holds the
+ * moves into each set-up): the mistake and the answer are there to step
+ * through.
  */
-function boards(source: Source, members: readonly TrapMember[], count: number): Example[] {
-  const lines = new Map(source.trees.map(({ setup, line }) => [setup, line]));
+function boards(
+  source: Source,
+  lines: ReadonlyMap<PositionKey, readonly Uci[]>,
+  members: readonly TrapMember[],
+  count: number,
+): Example[] {
   const shown = new Set<string>();
   const examples: Example[] = [];
   for (const member of members) {
