@@ -64,6 +64,18 @@ describe('lineCue', () => {
     };
     const line = [...moves(9), played(key, 'a6')];
     expect(lessonView({ lesson: booked, line, ply: 10, opponent: 1500 }).cue?.found).toBe(true);
+    // An opened guide's move there punishes it too (`guided`).
+    const guided: Lesson = {
+      ...BERLIN,
+      positions: {
+        ...BERLIN.positions,
+        [key]: {
+          ...BERLIN.positions[key],
+          moves: [...BERLIN.positions[key].moves, { uci: played(key, 'a6'), guided: true }],
+        },
+      },
+    };
+    expect(lessonView({ lesson: guided, line, ply: 10, opponent: 1500 }).cue?.found).toBe(true);
   });
 
   it('is none before the mistake is on the board, nor for a mark of the learner’s side', () => {

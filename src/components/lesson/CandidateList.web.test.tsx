@@ -6,8 +6,10 @@ import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 
 import { NO_CHANGE } from '@/evaluation/evaluation';
+import type { TrapStep } from '@/lesson/opportunityGuide';
 import type { Candidate } from '@/lesson/select';
 import { SettingsProvider } from '@/settings/SettingsProvider';
+import type { Density } from '@/theme/Narrow';
 import { themes } from '@/theme/theme';
 
 import { CandidateList } from './CandidateList';
@@ -174,9 +176,60 @@ describe('CandidateList', () => {
         { quality: 'best', change: { label: '0.0', description: NO_CHANGE }, loss: -0.004 },
       ] as const,
     ]);
+    // Nor beside an opened guide's # (its answer mates).
+    expect(
+      read({
+        candidates: [mistake],
+        verdicts,
+        opportunities: new Set(['g1f3']),
+        steps: new Map([['g1f3', { kind: 'reply', mates: true, best: false }]]),
+      }),
+    ).toEqual({ cost: false, label: `${judged}, Your answer mates` });
     expect(
       read({ candidates: [mistake], verdicts: best, opportunities: new Set(['g1f3']) }),
     ).toEqual({ cost: false, label: 'Nf3, Stockfish: Best move' });
+  });
+
+  it("tells each row's step in an opened guide's trap, at either density", () => {
+    const nxe4 = { uci: 'f6e4', san: 'Nxe4', ply: 12 };
+    /** The row's label, and whether its text shows each of `shown`. */
+    const stepped = (step: TrapStep, shown: string[], density: Density = 'comfortable') =>
+      render(
+        { candidates: [COMMON], rare: [], steps: new Map([['g1f3', step]]), density },
+        (host) => {
+          const row = host.querySelector('[role="button"]')!;
+          return [
+            row.getAttribute('aria-label'),
+            shown.filter((text) => row.textContent!.includes(text)),
+          ];
+        },
+      );
+    const MISTAKE = 'An opportunity: this mistake gives away 26% of the winning chances';
+    expect(stepped({ kind: 'enters' }, ['Sets the trap'], 'compact')).toEqual([
+      'Nf3, Sets the trap',
+      ['Sets the trap'],
+    ]);
+    // A mistake shows the guide's cost, one whose answer mates its # instead.
+    const mistake = { kind: 'reply', cost: 0.26, best: false, answer: nxe4 } as const;
+    expect(stepped({ ...mistake, mates: false }, ['\u221226%', '#', 'Then Nxe4!'])).toEqual([
+      `Nf3, ${MISTAKE}, Then Nxe4!`,
+      ['\u221226%', 'Then Nxe4!'],
+    ]);
+    expect(stepped({ ...mistake, mates: true }, ['\u221226%', '#', 'Then Nxe4!'])).toEqual([
+      'Nf3, Your answer mates, Then Nxe4!',
+      ['#', 'Then Nxe4!'],
+    ]);
+    expect(
+      stepped({ kind: 'reply', mates: false, best: true, answer: nxe4 }, ['Then Nxe4']),
+    ).toEqual(['Nf3, The best defence, Then Nxe4', ['Then Nxe4']]);
+    expect(stepped({ kind: 'answer', punishes: nxe4, mates: false }, ['Punishes Nxe4'])).toEqual([
+      'Nf3, Punishes Nxe4',
+      ['Punishes Nxe4'],
+    ]);
+    expect(stepped({ kind: 'answer', mates: false }, ['Keeps the trap'])).toEqual([
+      'Nf3, Keeps the trap',
+      ['Keeps the trap'],
+    ]);
   });
 
   it('heads the rows with whose moves they are, on a wide panel', () => {

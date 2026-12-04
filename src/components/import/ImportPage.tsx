@@ -18,7 +18,7 @@ import {
   Textarea,
   useTheme,
 } from '@reactive/silk-native';
-import { Link, useRouter } from 'expo-router';
+import { Link } from 'expo-router';
 import {
   type ComponentProps,
   type ReactNode,
@@ -33,6 +33,7 @@ import { StyleSheet, View } from 'react-native';
 import { BrowserOnly } from '@/components/BrowserOnly';
 import { HeaderButton } from '@/components/HeaderButton';
 import { IconActions } from '@/components/IconActions';
+import { usePushUnlessNavigating } from '@/components/navigation';
 import { Page } from '@/components/Page';
 import { textColumn } from '@/components/PageIntro';
 import { PieceGlyph } from '@/components/PieceGlyph';
@@ -518,7 +519,7 @@ function ImportBox({
  * last move, as `side`; the king at its end opens it as the other side.
  */
 function GameRow({ game, side }: { readonly game: ImportedGame; readonly side: Color }) {
-  const router = useRouter();
+  const push = usePushUnlessNavigating();
   const { theme } = useTheme();
   const { color } = theme.semantic;
   const other = opposite(side);
@@ -612,7 +613,7 @@ function GameRow({ game, side }: { readonly game: ImportedGame; readonly side: C
           accessibilityRole="link"
           accessibilityLabel={`Open as ${colorName(other)}`}
           disabled={!playable}
-          onPress={() => router.push(href(other))}
+          onPress={() => push(href(other))}
         />
       </Tip>
     </View>

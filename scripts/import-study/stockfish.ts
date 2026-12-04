@@ -130,7 +130,7 @@ async function startEngine(search: SearchBudget): Promise<PoolEngine> {
   };
   await connect();
   return {
-    watch: (line, watcher) => stockfish.watch(line, watcher),
+    watch: stockfish.watch,
     stop() {
       connection?.detach();
       engine?.terminate?.();

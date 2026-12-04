@@ -213,8 +213,8 @@ export const samePointer = (a?: Pointer, b?: Pointer) =>
  */
 export const opportunityKey = (row: OpportunityPreview) =>
   row.kind === 'setup'
-    ? `${row.at} ${row.mistake} ${row.reply ?? ''} ${row.mates}`
-    : `row ${row.at} ${row.led ?? ''} ${row.reply ?? ''} ${row.mistake} ${row.answer ?? ''}`;
+    ? `setup ${row.at} ${row.mistake} ${row.reply ?? ''} ${row.mates}`
+    : `guideRow ${row.at} ${row.led ?? ''} ${row.reply ?? ''} ${row.mistake} ${row.answer ?? ''}`;
 
 /** Whether two opportunity rows' previews draw the same (`opportunityKey`). */
 export const sameOpportunity = (a: OpportunityPreview, b: OpportunityPreview) =>

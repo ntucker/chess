@@ -2,7 +2,7 @@
  * Writes opportunities into a lesson's guide tree (docs/plans/opportunities.md,
  * pieces D1 and L), so a lesson plays them back as it plays a marked trap
  * (`lineCue` in src/opportunity/cue.ts): the importer writes the finds it
- * keeps into the shipped files, and the app writes the learner's saved finds
+ * keeps into the shipped files, and the app writes the learner's saved set-ups
  * into the lesson it shows (src/opportunity/saved.ts).
  */
 import type { Chess } from 'chessops/chess';
@@ -45,8 +45,8 @@ export interface FindFragment extends MarkScores {
 
 type Entry = Omit<LessonPosition, 'moves'> & { moves: LessonMove[] };
 
-/** An expected score as the lesson file keeps it: to a thousandth, finer than any screen shows. */
-const thousandths = (score: number) => Math.round(score * 1000) / 1000;
+/** An expected score or share as the lesson file keeps it: to a thousandth, finer than any screen shows. */
+export const thousandths = (score: number) => Math.round(score * 1000) / 1000;
 
 /** `mistake` with `scores` as the lesson file keeps them, replacing any it had. */
 const scored = (mistake: Mistake, { cost, gain }: MarkScores): Mistake => ({

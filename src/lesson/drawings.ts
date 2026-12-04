@@ -9,13 +9,21 @@ import type { Chess } from 'chessops/chess';
 import { makeBoardFen, makeFen } from 'chessops/fen';
 import { SquareSet } from 'chessops/squareSet';
 import { type Color, FILE_NAMES, type FileName, type Piece, type SquareName } from 'chessops/types';
-import { makeSquare, opposite, parseSquare } from 'chessops/util';
+import { makeSquare, opposite, parseSquare, parseUci } from 'chessops/util';
 
 import { type Drawing, moveArrow, refutationArrow, type Tone } from '@/board/drawing';
 import { parsePositionKey, pieceAt, playLine, type Position } from '@/game/replay';
 
 import type { Guidance, PlayedBack } from './guidance';
-import type { Imbalance, PositionKey, Purpose, Structure, StructureFeature, Uci } from './lesson';
+import type {
+  Idea,
+  Imbalance,
+  PositionKey,
+  Purpose,
+  Structure,
+  StructureFeature,
+  Uci,
+} from './lesson';
 import type { BoardIdea } from './mistakes';
 import { relativeRank, spaceSquares } from './pawns';
 import { planBoards } from './plan';
@@ -98,12 +106,14 @@ const purposeLabel = ({ relation, targets }: Purpose): string => {
 
 /**
  * Labels on the pieces that make a previewed set-up work, from its idea's
- * drawings (`SetupMeasure.idea`): a piece with a purpose says what it does
- * ("→f2"), what it or a pressure bears on is the "target", and the learner's
- * piece the opponent's mistake takes is the "bait". One label a square, the
- * bait's first, and none of the idea's where one of `moves` lands, whose
- * number sits there. Only a set-up with an idea is labelled, bait and all. Example: the Stafford's 5.d3 Bc5 labels the c5 bishop
- * "→f2" and f2 "target".
+ * drawings (`SetupMeasure.idea`): a piece with a purpose, a plan's route or a
+ * threat says what it does ("→f2"); what a purpose bears on against the other
+ * side, a pressure's target and a plan's goals are the "target"; and the
+ * learner's piece the opponent's mistake takes is the "bait". One label a
+ * square, the bait's first, and none of the idea's where one of `moves`
+ * lands, whose number sits there. Only a set-up with an idea is labelled,
+ * bait and all. Example: the Stafford's 5.d3 Bc5 labels the c5 bishop "→f2"
+ * and f2 "target".
  */
 function setupLabels(
   row: OpportunityPreview,
@@ -123,14 +133,32 @@ function setupLabels(
   const bait = baitSquare(row);
   if (bait) labels.set(bait, { text: 'bait', tone: 'danger' });
   // What a piece does before what it is a target of, whatever the ideas' order.
-  for (const idea of ideas)
-    if (idea.type === 'purpose') label(idea.from, purposeLabel(idea), ideaTone(idea, learner));
   for (const idea of ideas) {
-    if (idea.type === 'purpose')
-      for (const target of idea.targets) label(target, 'target', 'target');
-    else if (idea.type === 'pressure') label(idea.target, 'target', 'target');
+    if (idea.type === 'purpose') label(idea.from, purposeLabel(idea), ideaTone(idea, learner));
+    else if (idea.type === 'plan')
+      for (const { from, to } of idea.routes) label(from, `→${to}`, ideaTone(idea, learner));
+    else if (idea.type === 'threat') {
+      const move = parseUci(idea.move);
+      if (move && 'from' in move)
+        label(makeSquare(move.from), `→${makeSquare(move.to)}`, ideaTone(idea, learner));
+    }
   }
+  for (const square of ideas.flatMap(targetsOf)) label(square, 'target', 'target');
   return [...labels].map(([square, { text, tone }]) => ({ kind: 'label', square, text, tone }));
+}
+
+/** The squares `idea` bears on against the other side: never a piece it guards or shields. */
+function targetsOf(idea: Idea): readonly SquareName[] {
+  switch (idea.type) {
+    case 'purpose':
+      return idea.relation === 'defends' || idea.relation === 'blocks' ? [] : idea.targets;
+    case 'pressure':
+      return [idea.target];
+    case 'plan':
+      return idea.goals ?? [];
+    default:
+      return [];
+  }
 }
 
 /**

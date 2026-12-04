@@ -194,9 +194,11 @@ export interface SetupMeasure extends SetupEnds<readonly number[]> {
    * The lines from the set-up as the importer walks them (`Setup.lines` in
    * src/opportunity/setups.ts), each rating band's walk merged: the
    * opportunity guide's tree (docs/plans/opportunity-guide.md). They are not
-   * the guide's moves, so no candidate list, clean run, opponent or mark reads
-   * them, and they stay inside the set-up rather than in `positions`, since
-   * the walk's own extent (where it cut a line) is part of what they say.
+   * the guide's moves, so the lesson's candidate list, clean runs, opponent
+   * and marks don't read them, and they stay inside the set-up rather than in
+   * `positions`, since the walk's own extent (where it cut a line) is part of
+   * what they say. Only an opened guide's walk (`guideWalk`), a lesson of its
+   * own, plays them.
    */
   readonly lines?: SetupNode;
   /**
@@ -223,10 +225,9 @@ export const MAX_SETUP_NAME_WORDS = 5;
  */
 export interface SetupNode {
   /**
-   * The erring side's turn: the replies the walk played (those played
-   * `RARE_SHARE` or more in some band, and its best) that some band's games
-   * play, the most played first, and the set-up's best defence
-   * (`isBestDefence`). The punishing side's: the one move the lines play, or
+   * The erring side's turn: the replies the walk played that some band plays
+   * `RARE_SHARE` or more of its games at a position it doesn't find thin, the
+   * most played first, and the set-up's best defence (`isBestDefence`). The punishing side's: the one move the lines play, or
    * none where the line stops.
    */
   readonly moves: readonly SetupMove[];
@@ -252,6 +253,13 @@ export interface SetupMove {
   readonly uci: Uci;
   /** Its games (`LessonMove.games`): the erring side's moves only, always; the punishing side's never carry counts. */
   readonly games?: readonly number[];
+  /**
+   * Maia's share of it in each band (the network nearest the band's ratings,
+   * `maiaForBand`), on an erring position fewer than `MIN_GAMES` of some
+   * band's games reach: such a band's share (`bandShare`) reads it, since a
+   * share of so few games says nothing.
+   */
+  readonly estimate?: readonly number[];
   /** What it gives away (`Mistake.cost`), where it is a mistake: the erring side's moves only. */
   readonly cost?: number;
   /** The position after it; absent where the line stops with it. */
@@ -263,6 +271,9 @@ export interface SetupMove {
  * which its lines hold `bestPlay`.
  */
 export const isBestDefence = (move: SetupMove) => move.then?.bestPlay !== undefined;
+
+/** Whether a clean run accepts the learner's `move`: a book move, or an opened guide's (`guided`). */
+export const playsAsBook = (move: LessonMove) => move.book === true || move.guided === true;
 
 /** `measure`'s ends in the rating band at index `band`. */
 export const bandEnds = ({ won, score, cost }: SetupMeasure, band: number): SetupEnds => ({
@@ -295,6 +306,13 @@ export interface LessonMove<I = Idea> {
    * so the learner can tell it from the guide's line. Only on book moves.
    */
   readonly found?: boolean;
+  /**
+   * An opened opportunity's guide plays this learner's move where the book
+   * plays another or none (`guideWalk`): a run inside that opportunity plays
+   * it as a book move does, and it is labelled an opportunity's. Only an
+   * opportunity's walk has one, never a lesson file.
+   */
+  readonly guided?: boolean;
   /** How the study rates this move among the good ones (a "choice guide"). */
   readonly risk?: Risk;
   /**

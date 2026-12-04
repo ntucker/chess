@@ -11,6 +11,9 @@ export const CARD_ROWS_HEIGHT = 320;
 /** After a move whose punishment mates (the gain column's tip says so). */
 export const MATE_MARK = '#';
 
+/** Beside the opponent's best defence, in a guide's row or a candidate's. */
+export const BEST_DEFENCE = { icon: 'shield-half-outline', tip: 'The best defence' } as const;
+
 /** An opportunity's three meters, left to right: each column's icon, and what it shows in its tooltip. */
 export const COLUMNS = [
   {
@@ -26,7 +29,7 @@ export const COLUMNS = [
   {
     meter: 'gain',
     icon: 'trophy-outline',
-    tip: `Gain: each time the opponent is trapped, the winning chances you add by knowing the punishment, rather than playing what most players at your level play. – means it isn't measured yet; ${MATE_MARK} beside a move, the punishment mates.`,
+    tip: `Gain: each time the opponent is trapped, the winning chances you add by knowing the punishment, rather than playing what most players at your level play; a minus, measured on this device, means playing for it costs more than it wins. – means it isn't measured yet; ${MATE_MARK} beside a move, the punishment mates.`,
   },
 ] as const;
 type Meter = (typeof COLUMNS)[number]['meter'];
@@ -61,10 +64,11 @@ export function Meters({ reach, share, gain, meter }: MeterValues & { readonly m
   const meters: Record<Meter, { label: string; fill: number }> = {
     setUp: { label: reach === undefined ? '–' : finePercent(reach), fill: reach ?? 0 },
     trapped: { label: share === undefined ? '–' : finePercent(share), fill: share ?? 0 },
-    // Always the learner's gain, so a plus: never read as what they lose.
+    // Signed, so a gain never reads as a loss. A set-up measured on the device can cost more
+    // than it pays (`measureSetup` keeps it whatever its payoff): a minus over an empty bar.
     gain: {
-      label: gain === undefined ? '–' : `+${finePercent(gain)}`,
-      fill: Math.min((gain ?? 0) / FULL_GAIN, 1),
+      label: gain === undefined ? '–' : `${costs(gain) ? '−' : '+'}${finePercent(Math.abs(gain))}`,
+      fill: Math.min(Math.max(gain ?? 0, 0) / FULL_GAIN, 1),
     },
   };
   return (
@@ -86,8 +90,14 @@ export const spokenMeters = ({ reach, share, gain }: MeterValues) =>
   [
     reach !== undefined && `set up in ${finePercent(reach)} of games`,
     share !== undefined && `trapped ${finePercent(share)} of the time`,
-    gain !== undefined && `knowing it gains ${finePercent(gain)}`,
+    gain !== undefined &&
+      (costs(gain)
+        ? `playing for it costs ${finePercent(-gain)}`
+        : `knowing it gains ${finePercent(Math.abs(gain))}`),
   ].filter((part) => part !== false);
+
+/** Whether `gain` costs the learner, by as much as `finePercent` shows: never a minus on 0.0%. */
+const costs = (gain: number) => gain < 0 && finePercent(-gain) !== finePercent(0);
 
 const styles = StyleSheet.create({
   meters: { flexDirection: 'row', gap: 6 },

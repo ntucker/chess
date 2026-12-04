@@ -30,7 +30,7 @@ interface Walk {
 
 /**
  * Each lesson's walk: a lesson never changes, so it is walked once. The one
- * the board plays with the learner's saved finds written in is another
+ * the board plays with the learner's saved set-ups written in is another
  * object, walked anew when they change.
  */
 const walks = new WeakMap<Lesson, Walk>();

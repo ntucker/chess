@@ -1,9 +1,10 @@
 import { describe, expect, it } from '@jest/globals';
 
 import type { Analysis } from '@/evaluation/evaluation';
+import { keyTurn, sanToUci } from '@/game/replay';
 import type { SetupEnds } from '@/lesson/lesson';
 
-import { at, search, START } from './opportunity.fixture';
+import { at, type Lines, search, START } from './opportunity.fixture';
 import {
   estimateSetups,
   findSetups,
@@ -15,7 +16,7 @@ import {
   setupWorth,
   type TheirTurn,
 } from './setups';
-import { BE2, deeper, known, OPENING } from './setups.fixture';
+import { answering, BE2, deeper, known, OPENING } from './setups.fixture';
 import { type Answers, type Request, type Spot } from './walk';
 
 /** The ends `lines` sum to, as `SetupEnds`: each line's chance is the product of the replies' weights on it. */
@@ -26,6 +27,7 @@ function endsOfLines(lines: TheirTurn): SetupEnds {
   let cost = 0;
   const walk = (turn: TheirTurn | OurTurn, chance: number, spent: number): void => {
     if ('end' in turn) {
+      if (turn.end.kind === 'pending') throw new Error('A measured line is never pending');
       if (turn.end.kind === 'open') {
         open += chance;
         cost += chance * spent;
@@ -111,6 +113,57 @@ describe('findSetups', () => {
     expect(result.requests).toEqual([]);
     expect(result.setups).toEqual(run(known).setups);
   });
+
+  it("judges a set-up's mistakes by the games once another way in lifts it past Maia's estimate", () => {
+    // 1.Nf3 d5 2.d4 Nf6 is first reached with 60 games, where Maia sees only 3.c4;
+    // 1.d4 d5 2.Nf3 brings 2,000, where 30% play 3.Bg5?, which walks into mate.
+    const { games, lines, answers: counted } = answering();
+    games('', { Nf3: 900, d4: 100 });
+    games('Nf3 d5', { d4: 60, c4: 60 });
+    games('d4 d5', { Nf3: 2000 });
+    games('Nf3 d5 d4 Nf6', { c4: 700, Bg5: 300 });
+    lines('', [['Nf3', 0.6]]);
+    for (const sans of ['Nf3', 'd4']) lines(sans, [['d5', 0.55]]);
+    lines('Nf3 d5 c4', [['e6', 0.55]]);
+    lines('Nf3 d5 d4', [['Nf6', 0.55]]);
+    lines('Nf3 d5 d4 Nf6', [['c4', 0.55]]);
+    lines('Nf3 d5 d4 Nf6 Bg5', [['Ne4', '#-3']]);
+    const setup = at('Nf3 d5 d4 Nf6');
+    const answers: Answers = {
+      ...counted,
+      estimate: ({ key }) => ({
+        shares: key === setup.key ? { [sanToUci(setup.pos, 'c4')!]: 1 } : {},
+        thin: false,
+      }),
+    };
+    const { setups } = findSetups({ start: START, line: [], side: 'black', answers });
+    expect(setups.map(({ mistakes }) => mistakes)).toEqual([
+      [{ uci: sanToUci(setup.pos, 'Bg5'), share: 0.3, cost: 0.55 }],
+    ]);
+
+    // Walked under Maia's 3.e3 before the lift, a set-up no game reaches once the counts drop 3.e3.
+    const e3 = 'Nf3 d5 d4 Nf6 e3';
+    lines(e3, [['Bf5', 0.55]]);
+    lines(`${e3} Bf5`, [['Bd3', 0.55]]);
+    lines(`${e3} Bf5 Qd3`, [['Bxd3', '#-3']]);
+    const share = (sans: string, played: Record<string, number>) =>
+      Object.fromEntries(
+        Object.entries(played).map(([san, n]) => [sanToUci(at(sans).pos, san)!, n]),
+      );
+    const maia: Record<string, Record<string, number>> = {
+      [setup.key]: share('Nf3 d5 d4 Nf6', { c4: 0.5, e3: 0.5 }),
+      [at(`${e3} Bf5`).key]: share(`${e3} Bf5`, { Bd3: 0.5, Qd3: 0.5 }),
+    };
+    const dropped = findSetups({
+      start: START,
+      line: [],
+      side: 'black',
+      answers: { ...counted, estimate: ({ key }) => ({ shares: maia[key] ?? {}, thin: false }) },
+    });
+    expect(dropped.setups.map(({ mistakes }) => mistakes[0].uci)).toEqual([
+      sanToUci(setup.pos, 'Bg5'),
+    ]);
+  });
 });
 
 describe('setupWorth', () => {
@@ -189,6 +242,45 @@ describe('the lines a set-up keeps', () => {
     expect(run(guided).setups[0].lines).toHaveProperty('replies.0.then.uci', uci(`${BE2} h5`));
   });
 
+  it("keeps the guide's move unless another does 5 points better", () => {
+    // Without the second trap, 6...h5 and 6...a6 score alike: Stockfish lists 6...h5 first, the guide 6...a6.
+    const guided: Answers = {
+      ...known,
+      analysis: (spot) =>
+        spot.key === at(BE2).key
+          ? search(BE2, [
+              ['h5', 0.55],
+              ['a6', 0.55],
+            ])
+          : known.analysis(spot),
+      guideMoves: (spot) => (spot.key === at(BE2).key ? [uci(`${BE2} a6`)] : undefined),
+    };
+    expect(run(guided).setups[0].lines).toHaveProperty('replies.0.then.uci', uci(`${BE2} a6`));
+    expect(run({ ...guided, guideMoves: undefined }).setups[0].lines).toHaveProperty(
+      'replies.0.then.uci',
+      uci(`${BE2} h5`),
+    );
+    // 6...h5 4 points better keeps the guide's 6...a6; 6 points better, it is played.
+    const better = (h5: number): Answers => ({
+      ...guided,
+      analysis: (spot) =>
+        spot.key === at(BE2).key
+          ? search(BE2, [
+              ['h5', 0.55 - h5],
+              ['a6', 0.55],
+            ])
+          : known.analysis(spot),
+    });
+    expect(run(better(0.04)).setups[0].lines).toHaveProperty(
+      'replies.0.then.uci',
+      uci(`${BE2} a6`),
+    );
+    expect(run(better(0.06)).setups[0].lines).toHaveProperty(
+      'replies.0.then.uci',
+      uci(`${BE2} h5`),
+    );
+  });
+
   it('reads the full search where a mistake was confirmed, over the sketch', () => {
     // Confirming 7.O-O searches the position after it in full, and that search mates with 7...Qd4.
     const castled = `${BE2} h5 O-O`;
@@ -240,6 +332,29 @@ describe('measureSetup', () => {
       return { setups: setup ? [setup] : [], requests, cut: false };
     };
     expect(settle(walk).setups[0]?.ends).toEqual({ won: 0.3, score: 1, cost: 0 });
+  });
+
+  it('hands back its lines as far as the answers go, then the measured lines', () => {
+    const line = at(`${OPENING} d3 Bc5`).line;
+    // Searches only at the set-up and one reply past it: the lines stop after the learner's answers.
+    const near: Answers = {
+      ...deeper,
+      analysis: (spot) => (spot.line.length <= line.length + 1 ? deeper.analysis(spot) : undefined),
+    };
+    const partial = measureSetup({ start: START, line, side: 'black', answers: near });
+    expect(partial.setup).toBeUndefined();
+    expect(partial.walked?.defence).toBe(at(BE2).line.at(-1));
+    const lines = partial.walked!.lines as Extract<TheirTurn, { replies: unknown }>;
+    expect(lines.replies.map(({ uci, cost }) => [uci, cost !== undefined])).toEqual([
+      [at(BE2).line.at(-1), false],
+      [at(`${OPENING} d3 Bc5 Bg5`).line.at(-1), true],
+    ]);
+    // 6.Be2 h5: the learner's one move, then lines still waiting.
+    expect(lines.replies[0].then).toMatchObject({ uci: at(`${BE2} h5`).line.at(-1) });
+    expect(lines.replies[0].then).toMatchObject({ then: { end: { kind: 'pending' } } });
+    const whole = measureSetup({ start: START, line, side: 'black', answers: deeper });
+    expect(whole.walked).toEqual({ lines: whole.setup!.lines, defence: at(BE2).line.at(-1) });
+    expect(JSON.stringify(whole.walked)).not.toContain('pending');
   });
 
   it('asks nothing past a position too few games reach', () => {
@@ -304,6 +419,35 @@ describe('estimateSetups', () => {
     });
   });
 
+  it("ranks the punishing side's sketches by `ourMoves`, and the board's by `boardMoves` too", () => {
+    const board = at(`${OPENING} d3`);
+    const spot = { line: board.line, key: board.key };
+    const walk = (analysis: Answers['analysis']) =>
+      estimateSetups({
+        start: START,
+        line: board.line,
+        side: 'black',
+        answers: { replies: known.replies, analysis },
+        limits: { boardMoves: 5, ourMoves: 4 },
+      }).requests;
+    expect(walk(() => undefined)).toEqual([
+      { kind: 'sketch', spot, ranks: 4 },
+      { kind: 'sketch', spot, ranks: 5 },
+    ]);
+    // Each position's ranks: the punishing side's (Black's) `ourMoves`, the erring side's as
+    // the host ranks them.
+    const asked = new Map<string, Set<number | undefined>>();
+    walk((at, ranks) => {
+      asked.set(at.key, (asked.get(at.key) ?? new Set()).add(ranks));
+      return known.analysis(at);
+    });
+    expect(asked.get(board.key)).toEqual(new Set([4, 5]));
+    asked.delete(board.key);
+    expect(asked.size).toBeGreaterThan(0);
+    for (const [key, ranks] of asked)
+      expect(ranks).toEqual(new Set([keyTurn(key) === 'black' ? 4 : undefined]));
+  });
+
   it('stops at its sketch budget, asking for nothing past it, and says it was cut short', () => {
     const input = { start: START, line: at(OPENING).line, side: 'black' as const, answers: known };
     expect(estimateSetups(input).cut).toBe(false);
@@ -317,6 +461,29 @@ describe('estimateSetups', () => {
       limits: { sketches: 1 },
     });
     expect(none.requests.filter(({ kind }) => kind === 'sketch')).toHaveLength(1);
+  });
+
+  it("grows its sketch budget with the board's candidates past `ourMoves`", () => {
+    const sketchedWith = (ourMoves: number) => {
+      const asked = new Set<string>();
+      estimateSetups({
+        start: START,
+        line: at(`${OPENING} d3`).line,
+        side: 'black',
+        answers: {
+          replies: known.replies,
+          analysis: (spot) => {
+            asked.add(spot.key);
+            return known.analysis(spot);
+          },
+        },
+        limits: { sketches: 3, ourMoves, boardMoves: 3 },
+      });
+      return asked.size;
+    };
+    expect(sketchedWith(3)).toBe(3);
+    // One move past the board, so the board's candidates each take a budget's share.
+    expect(sketchedWith(1)).toBeGreaterThan(3);
   });
 
   it('asks for nothing past the sketch where it was cut short', () => {
@@ -337,5 +504,80 @@ describe('estimateSetups', () => {
         return result;
       });
     }
+  });
+});
+
+describe("Patricia's candidates at the board", () => {
+  // Black to move after 5.d3, where Stockfish's sketch lists only 5...Be7.
+  const BOARD = `${OPENING} d3`;
+  const board = at(BOARD);
+  const onlyBe7 = search(BOARD, [['Be7', 0.6]]);
+  /** `known`, with Stockfish listing only 5...Be7 at the board and Patricia's `moves` there (none elsewhere). */
+  const answers = (moves?: Lines): Answers => ({
+    replies: known.replies,
+    analysis: (spot) => (spot.key === board.key ? onlyBe7 : known.analysis(spot)),
+    ...(moves && {
+      patricia: (spot, ranks) =>
+        spot.key === board.key ? search(BOARD, moves.slice(0, ranks), true) : undefined,
+    }),
+  });
+  const estimate = (from: Answers, line = board.line, patriciaMoves = 5) =>
+    estimateSetups({ start: START, line, side: 'black', answers: from, limits: { patriciaMoves } });
+
+  it("tries a move Stockfish doesn't list, where a sketch after it keeps it: 5...Bc5 sets up 6.Bg5", () => {
+    expect(estimate(answers()).setups).toEqual([]);
+    const { setups, requests } = estimate(
+      answers([
+        ['Bc5', 0.5],
+        ['Be7', 0.6],
+      ]),
+    );
+    expect(requests).toEqual([]);
+    expect(setups.map(({ line }) => line)).toEqual([at(`${BOARD} Bc5`).line.slice(-1)]);
+  });
+
+  it("tries Stockfish's moves past `ourMoves` at the board the same way, from a search ranking `boardMoves`", () => {
+    const wide = search(BOARD, [
+      ['Be7', 0.6],
+      ['Bc5', 0.5],
+    ]);
+    const from: Answers = {
+      replies: known.replies,
+      analysis: (spot, ranks) =>
+        spot.key !== board.key ? known.analysis(spot) : ranks ? wide : onlyBe7,
+    };
+    const walk = (boardMoves: number) =>
+      estimateSetups({
+        start: START,
+        line: board.line,
+        side: 'black',
+        answers: from,
+        limits: { boardMoves, ourMoves: 1 },
+      });
+    expect(walk(1).setups).toEqual([]);
+    expect(walk(2).setups.map(({ line }) => line)).toEqual([at(`${BOARD} Bc5`).line.slice(-1)]);
+  });
+
+  it('keeps none that gives away too much, nor any where it reads none', () => {
+    // 5...h6 leaves Black 25%, under the gambit floor, and sacrifices nothing.
+    expect(estimate(answers([['h6', 0.5]])).setups).toEqual([]);
+    expect(estimate(answers([['Bc5', 0.5]]), board.line, 0).setups).toEqual([]);
+    // White to move at the board: Patricia would rank the erring side's moves.
+    const offTurn = estimate(answers([['Bc5', 0.5]]), at(OPENING).line);
+    expect(offTurn.requests.filter(({ kind }) => kind === 'patricia')).toEqual([]);
+  });
+
+  it("asks for Patricia's search at the board beside Stockfish's, and waits for it to be final", () => {
+    const missing: Answers = { ...answers(), patricia: () => undefined };
+    expect(estimate(missing).requests).toContainEqual({
+      kind: 'patricia',
+      spot: { line: board.line, key: board.key },
+      ranks: 5,
+    });
+    const deepening: Answers = {
+      ...answers(),
+      patricia: () => search(BOARD, [['Bc5', 0.5]]),
+    };
+    expect(estimate(deepening).setups).toEqual([]);
   });
 });

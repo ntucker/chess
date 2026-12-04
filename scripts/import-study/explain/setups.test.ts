@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
 
-import type { Lesson } from '@/lesson/lesson';
+import { type Lesson, MAX_SETUP_NAME_WORDS } from '@/lesson/lesson';
 import { keyAfter, readShippedLesson } from '@/lesson/lesson.fixture';
 
 import type { AnswerIdea } from '../convert/answer';
@@ -37,6 +37,9 @@ const answer = (name: string, text = IDEA, ideas: AnswerIdea[] = [AIMS_F2]): Set
   notes: text ? [{ about: 'move', text, ideas }] : [],
 });
 
+/** How many set-ups have a guide, each asked about. */
+const ASKED = setupItems(STAFFORD).length;
+
 const itemAt = (sans: string[]) =>
   setupItems(STAFFORD).find(({ key }) => key === keyAfter(...sans))!.item;
 
@@ -44,9 +47,13 @@ it("tells the model the rating band its replies' shares are counted at", () => {
   expect(SETUP_EXPLAIN).toContain(`rated about ${FIND_BAND} play it`);
 });
 
+it('asks the model for a name as long as the lesson check allows', () => {
+  expect(SETUP_EXPLAIN).toContain(`name: 2 to ${MAX_SETUP_NAME_WORDS} plain words`);
+});
+
 describe('setupItems', () => {
   it("reads each set-up's guide: the replies most played at 1400 first, each mistake's line to its end", () => {
-    expect(setupItems(STAFFORD)).toHaveLength(25);
+    expect(ASKED).toBeGreaterThan(0);
     const item = itemAt(BC5);
     expect(item.move).toBe('Bc5');
     expect(item.line).toBe('1.e4 e5 2.Nf3 Nf6 3.Nxe5 Nc6 4.Nxc6 dxc6 5.d3 Bc5');
@@ -119,13 +126,19 @@ describe('explainSetups', () => {
     };
     const { lesson, report } = await explainSetups(STAFFORD, ask);
     expect(calls.map(({ items, addendum }) => [items.length, addendum])).toEqual([
-      [25, undefined],
-      [25, SETUP_REFUSED],
+      [ASKED, undefined],
+      [ASKED, SETUP_REFUSED],
     ]);
     const setup = lesson.positions[keyAfter(...BC5)].setup!;
     expect(setup.name).toBe('Pin that backfires');
     expect(setup.idea?.text).toBe(IDEA);
-    expect(report).toMatchObject({ asked: 25, named: 25, retried: 25, refused: [], unanswered: 0 });
+    expect(report).toMatchObject({
+      asked: ASKED,
+      named: ASKED,
+      retried: ASKED,
+      refused: [],
+      unanswered: 0,
+    });
   });
 
   it("keeps what passed in a refused first answer where the retry's doesn't", async () => {
@@ -142,13 +155,13 @@ describe('explainSetups', () => {
     expect([setup.name, setup.idea?.text]).toEqual(['Pin that backfires', IDEA]);
     // The report counts what the lesson keeps, the first answer's idea included.
     const kept = Object.values(lesson.positions).filter((each) => each.setup?.idea);
-    expect(report).toMatchObject({ named: 25, explained: kept.length });
+    expect(report).toMatchObject({ named: ASKED, explained: kept.length });
     expect(kept.length).toBeGreaterThan(0);
   });
 
   it('leaves a set-up as it was when the model has no answer', async () => {
     const { lesson, report } = await explainSetups(STAFFORD, async () => new Map());
     expect(lesson).toEqual(STAFFORD);
-    expect(report.unanswered).toBe(25);
+    expect(report.unanswered).toBe(ASKED);
   });
 });

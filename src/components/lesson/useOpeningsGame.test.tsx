@@ -179,11 +179,15 @@ describe('useOpeningsGame', () => {
     await show('caro-kann', 'advance');
     expect(moves()).toEqual(uciLine('e4', 'c6', 'd4', 'd5', 'e5'));
     expect(mockRouter.setParams).not.toHaveBeenCalled();
+    expect(latest().settingParams).toBe(false);
     await play('c8f5');
     expect(mockRouter.setParams).toHaveBeenCalledWith({ variation: undefined, moves: undefined });
+    // Until the set arrives, a navigation is the page's own, which loads nothing.
+    expect(latest().settingParams).toBe(true);
     // The address dropping it keeps the game.
     await show('caro-kann');
     expect(moves()).toEqual(uciLine('e4', 'c6', 'd4', 'd5', 'e5', 'Bf5'));
+    expect(latest().settingParams).toBe(false);
   });
 
   it("names an opportunity's game in its address, one write on its way at a time", async () => {

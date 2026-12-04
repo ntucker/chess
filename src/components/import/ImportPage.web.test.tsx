@@ -22,8 +22,8 @@ jest.mock('expo-router', () => ({
     jest
       .requireActual<typeof import('react')>('react')
       .cloneElement(children as never, { onPress: () => mockFollow(href) }),
-  useRouter: () => ({ push: mockFollow }),
 }));
+jest.mock('@/components/navigation', () => ({ usePushUnlessNavigating: () => mockFollow }));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 

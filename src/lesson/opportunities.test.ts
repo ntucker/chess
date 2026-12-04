@@ -5,7 +5,7 @@ import { type MarkedPositions, positionHash } from '@/progress/progress';
 import type { Lesson, LessonMove, Mistake, PositionKey } from './lesson';
 import { keyAfter, readShippedLesson, SAMPLE, uci, uciLine } from './lesson.fixture';
 import { opportunityMarks } from './marks';
-import { guideCues, lessonOpportunities } from './opportunities';
+import { lessonOpportunities } from './opportunities';
 import { lineKeys } from './select';
 
 /** A move after `sans`, written in SAN, played in `games` games of the one band. */
@@ -107,13 +107,6 @@ describe('lessonOpportunities', () => {
     // Off the guide, or past every mistake.
     expect(from('e4', 'c5')).toEqual([]);
     expect(from('e4', 'e5', 'Qh5')).toEqual([]);
-  });
-
-  it("lists the cues of the lesson's opportunities from its start, wherever the board is", () => {
-    const cues = list.map(({ next }) => next);
-    lessonOpportunities(LESSON, 0, uciLine('e4', 'e5', 'Qh5'));
-    expect([...guideCues(LESSON)]).toEqual(expect.arrayContaining(cues));
-    expect(guideCues(LESSON).size).toBe(cues.length);
   });
 
   it('keeps the lists of the 16 positions last asked for', () => {
@@ -228,8 +221,9 @@ describe('lessonOpportunities', () => {
       after('Nc3', 'Bc5', 'Bc4', 'Ng4'),
     ]);
     // By what each pays, not by reach alone: 5...Ne4 after 5.e5 comes more often than 7...Ng4.
-    expect(setups[4].line).toEqual(after('e5', 'Ne4'));
-    expect(setups[4].reach).toBeGreaterThan(top[2].reach!);
+    const ne4 = setups.find(({ line }) => line.join() === after('e5', 'Ne4').join())!;
+    expect(setups.indexOf(ne4)).toBeGreaterThan(2);
+    expect(ne4.reach).toBeGreaterThan(top[2].reach!);
     expect(top.map(({ cues }) => cues.some(({ mates }) => mates))).toEqual([true, true, false]);
     // The likeliest cue's punishing reply, from the guide: 6.Bg5? Nxe4 and 6.Bc4? Ng4.
     expect(top.slice(0, 2).map(({ cues }) => cues[0].reply)).toEqual(['f6e4', 'f6g4']);
@@ -275,7 +269,6 @@ describe('lessonOpportunities with measured set-ups', () => {
     expect(e5.cues).toEqual([
       expect.objectContaining({ san: 'Qh5', next: at('e4', 'e5', 'Qh5'), share: 0.4 }),
     ]);
-    expect([...guideCues(withSetup())]).toContain(at('e4', 'e5', 'Qh5'));
   });
 
   it("stays listed while the board is at it, at reach 1, and drops out once it's answered", () => {

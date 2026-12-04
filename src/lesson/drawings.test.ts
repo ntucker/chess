@@ -1,11 +1,13 @@
 import { describe, expect, it } from '@jest/globals';
 import { Chess } from 'chessops/chess';
 import { parseFen } from 'chessops/fen';
+import type { SquareName } from 'chessops/types';
 
 import { parsePositionKey } from '@/game/replay';
 
 import { candidateDrawings, ideaDrawings, ideaPlayback, lessonDrawings } from './drawings';
 import { guidance, type LessonSwitches } from './guidance';
+import type { Idea, Relation } from './lesson';
 import type { BoardIdea } from './mistakes';
 import {
   ADVANCE,
@@ -445,6 +447,65 @@ describe('lessonDrawings', () => {
     );
     // Without an idea, nothing is labelled.
     expect(labels({ ...bg5, ideas: undefined })).toEqual([]);
+  });
+
+  it("labels every kind of idea's pieces, but never a piece the idea guards as a target", () => {
+    const { view, shown } = explore(ADVANCE);
+    // The Stafford's list row after 5.d3 Bc5: 6.Bg5 lands on g5, 6...Nxe4 on e4.
+    const at = keyAfter('e4', 'e5', 'Nf3', 'Nf6', 'Nxe5', 'Nc6', 'Nxc6', 'dxc6', 'd3', 'Bc5');
+    const labelled = (...ideas: Idea[]) =>
+      lessonDrawings(
+        {
+          ...shown,
+          preview: { kind: 'setup', at, mistake: 'c1g5', reply: 'f6e4', mates: true, ideas },
+        },
+        view.key,
+        'black',
+      ).flatMap((drawing) => (drawing.kind === 'label' ? [[drawing.square, drawing.text]] : []));
+    const purpose = (from: SquareName, relation: Relation, ...targets: SquareName[]): Idea => ({
+      type: 'purpose',
+      from,
+      relation,
+      targets,
+    });
+    expect(labelled(purpose('d8', 'defends', 'd4'))).toEqual([['d8', 'guards']]);
+    expect(labelled(purpose('c6', 'blocks', 'c5'))).toEqual([['c6', 'blocks']]);
+    expect(labelled(purpose('c5', 'pins', 'f2'))).toEqual([
+      ['c5', 'pins'],
+      ['f2', 'target'],
+    ]);
+    expect(labelled(purpose('c5', 'checks', 'e1'))).toEqual([
+      ['c5', 'check'],
+      ['e1', 'target'],
+    ]);
+    // Two targets don't fit a square: the first, and an ellipsis.
+    expect(labelled(purpose('c5', 'attacks', 'f2', 'b2'))).toEqual([
+      ['c5', '→f2…'],
+      ['f2', 'target'],
+      ['b2', 'target'],
+    ]);
+    expect(
+      labelled({ type: 'plan', side: 'black', routes: [{ from: 'd8', to: 'h4' }], goals: ['h2'] }),
+    ).toEqual([
+      ['d8', '→h4'],
+      ['h2', 'target'],
+    ]);
+    expect(labelled({ type: 'threat', side: 'black', move: 'd8h4' })).toEqual([['d8', '→h4']]);
+    expect(
+      labelled({
+        type: 'pressure',
+        side: 'black',
+        target: 'f2',
+        attackers: ['c5', 'd4'],
+        defenders: [],
+      }),
+    ).toEqual([['f2', 'target']]);
+    // One label a square: what a piece does before what it is a target of.
+    expect(labelled(purpose('f6', 'attacks', 'c5'), purpose('c5', 'controls', 'f2'))).toEqual([
+      ['f6', '→c5'],
+      ['c5', '→f2'],
+      ['f2', 'target'],
+    ]);
   });
 
   it("draws the reply that punishes the learner's mistake in the danger tone, in the best move's place", () => {
