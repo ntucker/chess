@@ -701,14 +701,12 @@ function setupsFrom(
    * also records the lines it walked there in `walked`, measured or not.
    */
   function setupAt(node: Node, ways: readonly Way[]): Setup | undefined {
-    if (walk.endedThin(node.key)) return undefined;
+    if (walk.endedThin(node.key) || !walk.reached(node.key)) return undefined;
     const mistakes = mistakesAt(node);
     if (!mistakes?.length) return undefined;
     const way = ways.reduce((most, w) =>
       reach(w.from.key, false) > reach(most.from.key, false) ? w : most,
     );
-    // No game gets there: walked under a reply of Maia's the counts dropped once another way in lifted it.
-    if (!reach(way.from.key, false)) return undefined;
     if (measure === 'estimate') return estimatedSetup(way, mistakes);
     const [beforeAnalysis, setupAnalysis] = [full(way.from), full(node)];
     const after = theirs(node, limits.setupMoves, 1, walk.gamesAt(node.key));

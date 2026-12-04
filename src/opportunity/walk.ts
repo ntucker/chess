@@ -263,8 +263,8 @@ export interface Reply {
  * position first (`priority`; the most reached by default). The finder picks
  * the punishing side's moves (`play`) and which of the erring side's replies
  * to follow (`follow`); the walk keeps the rest. It skips a position walked
- * already, one past the ply cap (`maxPlies` after `line`) and one where the
- * game is over, offers no reply that ends the game (nothing is left to
+ * already, one past the ply cap (`maxPlies` after `line`), one where the
+ * game is over and one no move taken leads to any more (`reached`), offers no reply that ends the game (nothing is left to
  * punish), and goes on from a reply only at the reach floor or over. Where a
  * position is thin, it walks on by Maia's estimate, or ends where the source
  * has none (`repliesAt`): thin by its own count, or, without asking the host,
@@ -304,8 +304,7 @@ export class Walk implements Iterable<Node> {
   *[Symbol.iterator](): Iterator<Node> {
     for (let node = this.frontier.pop(); node; node = this.frontier.pop()) {
       if (this.visited.has(node.key) || node.line.length > this.lastPly || resultAt(node)) continue;
-      // Its only way in was forgotten (`forgetMovesFrom`) since it was queued.
-      if (node !== this.opening && !this.waysIn.get(node.key)) continue;
+      if (!this.reached(node.key)) continue;
       this.visited.set(node.key, node);
       yield node;
     }
@@ -314,6 +313,15 @@ export class Walk implements Iterable<Node> {
   /** The most games any way in found so far plays into `key`; undefined before the walk meets counts. */
   gamesAt(key: PositionKey) {
     return this.games.get(key);
+  }
+
+  /**
+   * Whether a move taken leads to `key` (the opening needs none): a lift
+   * (`raiseGames`) forgets the moves Maia's estimate took, and with them
+   * every position only they led to.
+   */
+  reached(key: PositionKey) {
+    return key === this.opening.key || !!this.waysIn.get(key);
   }
 
   /** Whether the walk ended at `key` as thin (`thin`). */
@@ -400,12 +408,20 @@ export class Walk implements Iterable<Node> {
     }
   }
 
-  /** Forgets the moves taken from `key`: walked again by its counts, it takes them again in place of the estimate's. */
+  /**
+   * Forgets the moves taken from `key`: walked again by its counts, it takes
+   * them again in place of the estimate's. A position they alone led to is
+   * forgotten with its own moves, and walked again if another way reaches it.
+   */
   private forgetMovesFrom(key: PositionKey) {
     for (const [id, move] of this.taken) {
       if (move.from !== key) continue;
       this.taken.delete(id);
-      this.waysIn.set(move.to, this.waysIn.get(move.to)! - 1);
+      const left = (this.waysIn.get(move.to) ?? 0) - 1;
+      this.waysIn.set(move.to, left);
+      if (left > 0 || move.to === this.opening.key) continue;
+      this.visited.delete(move.to);
+      this.forgetMovesFrom(move.to);
     }
   }
 }

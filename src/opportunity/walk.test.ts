@@ -99,6 +99,7 @@ describe('Walk', () => {
       ['d4', 'd5'],
       ['Nf3 d5 d4', 'Nf6'],
       ['Nf3 d5 c4', 'e6'],
+      ['Nf3 d5 d4 Nf6 e3', 'e6'],
     ].map(([sans, san]) => [at(sans).key, sanToUci(at(sans).pos, san)!]),
   );
 
@@ -149,22 +150,16 @@ describe('Walk', () => {
     expect(walk.reachOf()(NF6, false)).toBeCloseTo(0.9 * 0.5 + 0.1);
   });
 
-  it("walks nothing on from a reply of Maia's that the counts drop once another way in lifts the position", () => {
-    // Maia, read at 1.Nf3 d5 2.d4 Nf6 while it is thin, has 3.e3 a fifth of the time; the games
-    // brought by 1.d4 d5 2.Nf3 play only 3.c4.
-    const e3 = at('Nf3 d5 d4 Nf6 e3').key;
+  /** The walk with Maia's estimate at 1.Nf3 d5 2.d4 Nf6, thin there by the counts before: 3.e3 `e3` of the time, else 3.c4. */
+  const walkedWithMaia = (e3: number) => {
+    const { pos } = at('Nf3 d5 d4 Nf6');
     const walk = new Walk(START, [], {
       side: 'black',
       answers: {
         replies: ({ key }) => repliesFrom(key, counts.get(key) ?? {}, MIN_GAMES),
         estimate: ({ key }) =>
           maiaReplies(
-            key === NF6
-              ? {
-                  [sanToUci(at('Nf3 d5 d4 Nf6').pos, 'e3')!]: 0.2,
-                  [sanToUci(at('Nf3 d5 d4 Nf6').pos, 'c4')!]: 0.8,
-                }
-              : {},
+            key === NF6 ? { [sanToUci(pos, 'e3')!]: e3, [sanToUci(pos, 'c4')!]: 1 - e3 } : {},
           ),
         analysis: () => undefined,
       },
@@ -182,9 +177,26 @@ describe('Walk', () => {
       const replies = walk.replies(node);
       if (replies !== 'thin') for (const reply of replies ?? []) walk.follow(node, reply);
     }
+    return { walk, yielded };
+  };
+  const E3 = at('Nf3 d5 d4 Nf6 e3').key;
+  const E6 = at('Nf3 d5 d4 Nf6 e3 e6').key;
+
+  it("walks nothing on from a reply of Maia's that the counts drop once another way in lifts the position", () => {
+    // 3.e3 a fifth of the time comes off the frontier after 1.d4 d5 2.Nf3 lifts the position,
+    // whose 2,000 games play only 3.c4.
+    const { yielded } = walkedWithMaia(0.2);
     expect(yielded.filter((key) => key === NF6)).toHaveLength(2);
     expect(yielded).toContain(at('Nf3 d5 d4 Nf6 c4').key);
-    expect(yielded).not.toContain(e3);
+    expect(yielded).not.toContain(E3);
+  });
+
+  it('forgets what it walked under such a reply before the lift, and the positions only it led to', () => {
+    // 3.e3 half the time comes off the frontier first, and 3...e6 after it.
+    const { walk, yielded } = walkedWithMaia(0.5);
+    expect(yielded).toEqual(expect.arrayContaining([E3, E6]));
+    expect([E3, E6].map((key) => walk.reached(key))).toEqual([false, false]);
+    expect(walk.moves.filter(({ from, to }) => [E3, E6].includes(from) || to === E3)).toEqual([]);
   });
 
   it('ends thin where no other way in shows enough games, and says where', () => {
