@@ -567,9 +567,8 @@ function measuredRow(
 /**
  * `rows`, the set-ups ranked best first, with each one further down a higher
  * row's guide moved under it, indented; the ones no row of the list shows
- * only counted (`ListRow.further`). A guide's `nested` lists the set-ups at
- * every depth (`nestedSetups`, through each set-up's own lines), so this
- * needs no walk of its own.
+ * only counted (`ListRow.further`). A guide's `nested` holds the set-ups at
+ * every depth, so this needs no walk of its own.
  */
 function nestRows(rows: readonly ListRow[]): ListRow[] {
   const byKey = new Map(rows.map((row) => [row.next, row]));
