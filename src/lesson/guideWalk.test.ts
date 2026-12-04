@@ -4,10 +4,10 @@ import { positionHash } from '@/progress/progress';
 
 import { linePlace, walkClean } from './cleanRun';
 import { guideWalk, countedBranches } from './guideWalk';
-import type { Lesson, SetupNode } from './lesson';
+import type { SetupNode } from './lesson';
 import { keyAfter, readShippedLesson, uci, uciLine } from './lesson.fixture';
 import { guideMarks, steering } from './marks';
-import { BC5 } from './opportunityGuide.fixture';
+import { BC5, storingLines } from './opportunityGuide.fixture';
 import { opportunityGuide } from './opportunityGuide';
 import { bookMoves, candidates } from './select';
 
@@ -63,7 +63,6 @@ describe('guideWalk', () => {
   });
 
   it('goes on past a book move where a stored line does: 6.Be2 h5 7.O-O', () => {
-    const at = keyAfter(...BC5);
     const be2 = [...BC5, 'Be2'];
     const line: SetupNode = {
       moves: [
@@ -78,21 +77,13 @@ describe('guideWalk', () => {
         },
       ],
     };
-    const { setup } = STAFFORD.positions[at];
-    const lesson: Lesson = {
-      ...STAFFORD,
-      positions: {
-        ...STAFFORD.positions,
-        [at]: { ...STAFFORD.positions[at], setup: { ...setup!, lines: line } },
-      },
-    };
+    const lesson = storingLines(STAFFORD, BC5, line);
     const walk = guideWalk(lesson, GUIDE);
     expect(linePlace(walk, keyAfter(...be2, 'h5'))).toBe('inside');
     expect(linePlace(walk, keyAfter(...be2, 'h5', 'O-O'))).toBe('end');
   });
 
   it("takes no counts at a line's end, where another line may go on with its own", () => {
-    const at = keyAfter(...BC5);
     const end = [...BC5, 'h3', 'Nxe4'];
     const line: SetupNode = {
       moves: [
@@ -102,14 +93,7 @@ describe('guideWalk', () => {
         },
       ],
     };
-    const { setup } = STAFFORD.positions[at];
-    const lesson: Lesson = {
-      ...STAFFORD,
-      positions: {
-        ...STAFFORD.positions,
-        [at]: { ...STAFFORD.positions[at], setup: { ...setup!, lines: line } },
-      },
-    };
+    const lesson = storingLines(STAFFORD, BC5, line);
     const ended = guideWalk(lesson, GUIDE).positions[keyAfter(...end)];
     expect(ended).toEqual(expect.objectContaining({ moves: [] }));
     expect(ended.games).toBeUndefined();
