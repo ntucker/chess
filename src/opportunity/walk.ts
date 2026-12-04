@@ -283,6 +283,8 @@ export class Walk implements Iterable<Node> {
   private readonly games = new Map<PositionKey, number>();
   /** Every move taken, each once, by where it goes from and to. */
   private readonly taken = new Map<string, Move>();
+  /** How many moves taken go into each position. */
+  private readonly waysIn = new Map<PositionKey, number>();
   private readonly thinEnds = new Map<PositionKey, Node>();
 
   constructor(
@@ -302,6 +304,8 @@ export class Walk implements Iterable<Node> {
   *[Symbol.iterator](): Iterator<Node> {
     for (let node = this.frontier.pop(); node; node = this.frontier.pop()) {
       if (this.visited.has(node.key) || node.line.length > this.lastPly || resultAt(node)) continue;
+      // Its only way in was forgotten (`forgetMovesFrom`) since it was queued.
+      if (node !== this.opening && !this.waysIn.get(node.key)) continue;
       this.visited.set(node.key, node);
       yield node;
     }
@@ -378,7 +382,9 @@ export class Walk implements Iterable<Node> {
 
   private record(move: Move) {
     const id = `${move.from} ${move.to}`;
-    if (!this.taken.has(id)) this.taken.set(id, move);
+    if (this.taken.has(id)) return;
+    this.taken.set(id, move);
+    this.waysIn.set(move.to, (this.waysIn.get(move.to) ?? 0) + 1);
   }
 
   /** Raises `key`'s games to `games` (`gamesAt`); a position walked while thin is walked again once that lifts it. */
@@ -397,7 +403,9 @@ export class Walk implements Iterable<Node> {
   /** Forgets the moves taken from `key`: walked again by its counts, it takes them again in place of the estimate's. */
   private forgetMovesFrom(key: PositionKey) {
     for (const [id, move] of this.taken) {
-      if (move.from === key) this.taken.delete(id);
+      if (move.from !== key) continue;
+      this.taken.delete(id);
+      this.waysIn.set(move.to, this.waysIn.get(move.to)! - 1);
     }
   }
 }

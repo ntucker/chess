@@ -140,6 +140,29 @@ describe('findSetups', () => {
     expect(setups.map(({ mistakes }) => mistakes)).toEqual([
       [{ uci: sanToUci(setup.pos, 'Bg5'), share: 0.3, cost: 0.55 }],
     ]);
+
+    // Walked under Maia's 3.e3 before the lift, a set-up no game reaches once the counts drop 3.e3.
+    const e3 = 'Nf3 d5 d4 Nf6 e3';
+    lines(e3, [['Bf5', 0.55]]);
+    lines(`${e3} Bf5`, [['Bd3', 0.55]]);
+    lines(`${e3} Bf5 Qd3`, [['Bxd3', '#-3']]);
+    const share = (sans: string, played: Record<string, number>) =>
+      Object.fromEntries(
+        Object.entries(played).map(([san, n]) => [sanToUci(at(sans).pos, san)!, n]),
+      );
+    const maia: Record<string, Record<string, number>> = {
+      [setup.key]: share('Nf3 d5 d4 Nf6', { c4: 0.5, e3: 0.5 }),
+      [at(`${e3} Bf5`).key]: share(`${e3} Bf5`, { Bd3: 0.5, Qd3: 0.5 }),
+    };
+    const dropped = findSetups({
+      start: START,
+      line: [],
+      side: 'black',
+      answers: { ...counted, estimate: ({ key }) => ({ shares: maia[key] ?? {}, thin: false }) },
+    });
+    expect(dropped.setups.map(({ mistakes }) => mistakes[0].uci)).toEqual([
+      sanToUci(setup.pos, 'Bg5'),
+    ]);
   });
 });
 

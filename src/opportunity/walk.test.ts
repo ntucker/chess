@@ -149,6 +149,44 @@ describe('Walk', () => {
     expect(walk.reachOf()(NF6, false)).toBeCloseTo(0.9 * 0.5 + 0.1);
   });
 
+  it("walks nothing on from a reply of Maia's that the counts drop once another way in lifts the position", () => {
+    // Maia, read at 1.Nf3 d5 2.d4 Nf6 while it is thin, has 3.e3 a fifth of the time; the games
+    // brought by 1.d4 d5 2.Nf3 play only 3.c4.
+    const e3 = at('Nf3 d5 d4 Nf6 e3').key;
+    const walk = new Walk(START, [], {
+      side: 'black',
+      answers: {
+        replies: ({ key }) => repliesFrom(key, counts.get(key) ?? {}, MIN_GAMES),
+        estimate: ({ key }) =>
+          maiaReplies(
+            key === NF6
+              ? {
+                  [sanToUci(at('Nf3 d5 d4 Nf6').pos, 'e3')!]: 0.2,
+                  [sanToUci(at('Nf3 d5 d4 Nf6').pos, 'c4')!]: 0.8,
+                }
+              : {},
+          ),
+        analysis: () => undefined,
+      },
+      limits: LIMITS,
+      ask: () => undefined,
+    });
+    const yielded: string[] = [];
+    for (const node of walk) {
+      yielded.push(node.key);
+      if (node.pos.turn === 'black') {
+        const uci = ours.get(node.key);
+        if (uci) walk.play(node, uci, false);
+        continue;
+      }
+      const replies = walk.replies(node);
+      if (replies !== 'thin') for (const reply of replies ?? []) walk.follow(node, reply);
+    }
+    expect(yielded.filter((key) => key === NF6)).toHaveLength(2);
+    expect(yielded).toContain(at('Nf3 d5 d4 Nf6 c4').key);
+    expect(yielded).not.toContain(e3);
+  });
+
   it('ends thin where no other way in shows enough games, and says where', () => {
     counts.set(at('d4 d5').key, {});
     try {
