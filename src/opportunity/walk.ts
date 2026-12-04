@@ -289,9 +289,11 @@ export class Walk implements Iterable<Node> {
   private reachedKeys: Set<PositionKey>;
   private readonly thinEnds = new Map<PositionKey, Node>();
   /** The node walked that each node was reached from, and on which of its walks (`holds`). */
-  private readonly cameFrom = new WeakMap<Node, { from: Node; walk: number }>();
+  private readonly cameFrom = new WeakMap<Node, { from: Node; nth: number }>();
+  /** The nodes that came to a position already walked, walked instead if a lift forgets it. */
+  private readonly others = new Map<PositionKey, Node[]>();
   /** How many times each node was walked: a lift walks it again. */
-  private readonly walks = new WeakMap<Node, number>();
+  private readonly timesWalked = new WeakMap<Node, number>();
 
   constructor(
     start: string,
@@ -310,10 +312,13 @@ export class Walk implements Iterable<Node> {
 
   *[Symbol.iterator](): Iterator<Node> {
     for (let node = this.frontier.pop(); node; node = this.frontier.pop()) {
-      if (this.visited.has(node.key) || node.line.length > this.lastPly || resultAt(node)) continue;
-      if (!this.holds(node)) continue;
+      if (node.line.length > this.lastPly || resultAt(node) || !this.holds(node)) continue;
+      if (this.visited.has(node.key)) {
+        append(this.others, node.key, node);
+        continue;
+      }
       this.visited.set(node.key, node);
-      this.walks.set(node, (this.walks.get(node) ?? 0) + 1);
+      this.timesWalked.set(node, (this.timesWalked.get(node) ?? 0) + 1);
       yield node;
     }
   }
@@ -334,17 +339,18 @@ export class Walk implements Iterable<Node> {
 
   /**
    * Whether the walk still reaches `node` the way it came: from the node
-   * walked before it, on its latest walk, by a move still taken. A lift
-   * forgets the rest (`reached`) and walks the lifted position again by its
-   * counts, though a later way can reach the forgotten positions again.
+   * walked before it, on its latest walk, by a move still taken, and that
+   * node held too. A lift forgets the rest (`reached`) and walks the lifted
+   * position again by its counts.
    */
-  holds(node: Node) {
+  holds(node: Node): boolean {
     if (node === this.opening) return true;
     const came = this.cameFrom.get(node);
     return (
       came !== undefined &&
       this.walkedAt(came.from) &&
-      this.walks.get(came.from) === came.walk &&
+      this.holds(came.from) &&
+      this.timesWalked.get(came.from) === came.nth &&
       this.taken.has(moveId(came.from.key, node.key))
     );
   }
@@ -424,7 +430,7 @@ export class Walk implements Iterable<Node> {
   ) {
     if (!this.walkedAt(node)) return;
     this.record({ from: node.key, to: next.key, ...move });
-    this.cameFrom.set(next, { from: node, walk: this.walks.get(node)! });
+    this.cameFrom.set(next, { from: node, nth: this.timesWalked.get(node)! });
     this.raiseGames(next.key, games);
     if (walkOn) this.frontier.push(next);
   }
@@ -461,9 +467,10 @@ export class Walk implements Iterable<Node> {
 
   /**
    * Forgets the moves taken from `key`, and every position they alone led to
-   * from the opening: the moves taken from such a position, and that it was
-   * walked or ended thin (`visited`, `thinEnds`), so another way that
-   * reaches it walks it again.
+   * from the opening, with the moves taken from it. Every node walked that
+   * the walk no longer holds is forgotten as walked or ended thin
+   * (`visited`, `thinEnds`), and the other nodes that came to its position
+   * are walked instead, if the walk holds them.
    */
   private forgetMovesFrom(key: PositionKey) {
     for (const [id, move] of this.taken) if (move.from === key) this.taken.delete(id);
@@ -471,10 +478,14 @@ export class Walk implements Iterable<Node> {
     for (const move of this.taken.values()) append(children, move.from, move.to);
     this.reachedKeys = reachable(this.opening.key, children);
     for (const [id, move] of this.taken) if (!this.reached(move.from)) this.taken.delete(id);
-    for (const key of [...this.visited.keys(), ...this.thinEnds.keys()]) {
-      if (this.reached(key)) continue;
+    const lapsed = [...this.visited.values()].filter((node) => !this.holds(node));
+    for (const { key } of lapsed) {
       this.visited.delete(key);
       this.thinEnds.delete(key);
+    }
+    for (const { key } of lapsed) {
+      for (const other of this.others.get(key) ?? []) this.frontier.push(other);
+      this.others.delete(key);
     }
   }
 }

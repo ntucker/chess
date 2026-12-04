@@ -706,7 +706,7 @@ function setupsFrom(
    */
   function setupAt(ways: readonly Way[]): Setup | undefined {
     // Only the ways the walk still holds: a lift may have forgotten the rest (`Walk.holds`).
-    // `ways` are in the order the walk took them: the first held one gives the position's node.
+    // The position's node is the first held way's: ways keep the order their positions were first played from.
     const kept = ways.filter(({ to }) => walk.holds(to));
     const node = kept[0]?.to;
     if (!node || walk.endedThin(node.key)) return undefined;

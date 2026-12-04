@@ -155,7 +155,8 @@ describe('Walk', () => {
 
   /**
    * The walk with Maia's estimate at 1.Nf3 d5 2.d4 Nf6, thin there by the counts before: 3.e3
-   * `e3` of the time, else 3.c4; `more` adds Maia's estimates and our moves past it, by position.
+   * `e3` of the time, else 3.c4; `more` adds Maia's estimates and our moves, by position (its
+   * moves in place of the shared ones).
    */
   const walkedWithMaia = (
     e3: number,
@@ -264,8 +265,8 @@ describe('Walk', () => {
   });
 
   it("walks a lifted position's replies by the counts, though Maia's are still queued", () => {
-    // 1.d4 Nf6 2.Nf3 d5 lifts 1.Nf3 d5 2.d4 Nf6 itself, walked by Maia's 3.c4 at 15% when its
-    // 2,000 games play it a tenth of the time: Maia's 3.c4 is still queued and more reached.
+    // 1.d4 Nf6 2.Nf3 d5 lifts 1.Nf3 d5 2.d4 Nf6 itself (reach 0.45), walked by Maia's 3.c4 at 15%
+    // when its 2,000 games play it a tenth of the time: Maia's 3.c4 is still queued and more reached.
     games('d4 Nf6', { Nf3: 2000 });
     games('Nf3 d5 d4 Nf6', { c4: 100, e3: 900 });
     const [d4, nf3] = [at('d4'), at('d4 Nf6 Nf3')];
@@ -277,6 +278,30 @@ describe('Walk', () => {
         ]),
       });
       expect(held.get(at('Nf3 d5 d4 Nf6 c4').key)?.reach).toBeCloseTo(0.45 * 0.1);
+    } finally {
+      games('Nf3 d5 d4 Nf6', { c4: 500 });
+      counts.delete(at('d4 Nf6').key);
+    }
+  });
+
+  it('walks again by another way a position whose way in a lift forgot', () => {
+    // Maia's 3.c4 at 1.Nf3 d5 2.d4 Nf6 is walked first; 1.Nf3 d5 2.c4 Nf6 3.d4 reaches it too.
+    // 1.d4 Nf6 2.Nf3 d5 then lifts 2...Nf6, whose 2,000 games play 3.c4 under the share floor.
+    games('d4 Nf6', { Nf3: 2000 });
+    games('Nf3 d5 d4 Nf6', { c4: 40, e3: 960 });
+    const [d4, nf3, c4, r] = [at('d4'), at('d4 Nf6 Nf3'), at('Nf3 d5 c4'), at('Nf3 d5 c4 Nf6')];
+    const C4 = at('Nf3 d5 d4 Nf6 c4');
+    try {
+      const { walk, held } = walkedWithMaia(0.5, {
+        maia: new Map([[r.key, { [sanToUci(r.pos, 'd4')!]: 0.1, [sanToUci(r.pos, 'e3')!]: 0.9 }]]),
+        ours: new Map([
+          [d4.key, sanToUci(d4.pos, 'Nf6')!],
+          [nf3.key, sanToUci(nf3.pos, 'd5')!],
+          [c4.key, sanToUci(c4.pos, 'Nf6')!],
+        ]),
+      });
+      expect(at('Nf3 d5 c4 Nf6 d4').key).toBe(C4.key);
+      expect(walk.holds(held.get(C4.key)!)).toBe(true);
     } finally {
       games('Nf3 d5 d4 Nf6', { c4: 500 });
       counts.delete(at('d4 Nf6').key);
