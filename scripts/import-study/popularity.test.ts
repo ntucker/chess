@@ -1,4 +1,4 @@
-import { describe, expect, it } from '@jest/globals';
+import { describe, expect, it, jest } from '@jest/globals';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -151,7 +151,7 @@ describe('lichessExplorer', () => {
   const answer = (status: number, body: unknown = {}) =>
     new Response(JSON.stringify(body), { status });
 
-  it('waits a minute after a 429, sends the token, and answers from its cache after', async () => {
+  it('waits a minute after a 429 and says so, sends the token and its name, and answers from its cache after', async () => {
     const cacheFile = join(mkdtempSync(join(tmpdir(), 'explorer-')), 'explorer.jsonl');
     const replies = [
       answer(429),
@@ -164,6 +164,7 @@ describe('lichessExplorer', () => {
       return replies.shift()!;
     }) as typeof globalThis.fetch;
     const sleep = async (ms: number) => void waits.push(ms);
+    const log = jest.spyOn(console, 'log').mockImplementation(() => {});
 
     const explorer = lichessExplorer({
       token: 'secret',
@@ -177,8 +178,13 @@ describe('lichessExplorer', () => {
     const [wait, ...more] = waits.filter((ms) => ms > 0);
     expect(wait).toBeGreaterThan(59_000);
     expect(more).toEqual([]);
+    expect(log).toHaveBeenCalledWith('lichess explorer: 429, waiting a minute');
+    log.mockRestore();
     expect(requests[0][0].searchParams.get('ratings')).toBe('1400');
-    expect(requests[0][1]?.headers).toEqual({ Authorization: 'Bearer secret' });
+    expect(Object.fromEntries(new Headers(requests[0][1]?.headers))).toEqual({
+      authorization: 'Bearer secret',
+      'user-agent': 'opening-lesson-importer',
+    });
 
     const resumed = lichessExplorer({ cacheFile, today: '2026-12-01', fetch, sleep });
     // Before any answer, the counts would be today's.

@@ -17,7 +17,7 @@ import {
   type TheirTurn,
 } from './setups';
 import { answering, BE2, deeper, known, OPENING } from './setups.fixture';
-import { type Answers, type Request, type Spot } from './walk';
+import { type Answers, maiaReplies, type Request, type Spot } from './walk';
 
 /** The ends `lines` sum to, as `SetupEnds`: each line's chance is the product of the replies' weights on it. */
 function endsOfLines(lines: TheirTurn): SetupEnds {
@@ -60,6 +60,9 @@ function settle(
   const has = (kind: Request['kind'], { key }: Spot) => asked.has(`${kind} ${key}`);
   const answers: Answers = {
     replies: (spot) => (has('replies', spot) ? from.replies(spot) : undefined),
+    ...(from.estimate && {
+      estimate: (spot: Spot) => (has('estimate', spot) ? from.estimate!(spot) : undefined),
+    }),
     analysis: (spot) => {
       if (has('full', spot) && fulls.has(spot.key)) return fulls.get(spot.key);
       return has('full', spot) || has('sketch', spot) ? from.analysis(spot) : undefined;
@@ -361,7 +364,7 @@ describe('measureSetup', () => {
     // No game plays 6...h6 after 6.Be2, so the walk asks for the replies after 6...h6
     // but not for those after 7.O-O Bd6, deeper down the same line.
     const line = at(`${OPENING} d3 Bc5`).line;
-    const sans = ['Be2', 'h6', 'O-O', 'Bd6'];
+    const sans = ['Be2', 'h6', 'O-O', 'Bd6', 'c3'];
     const lineTo = (n: number) => [`${OPENING} d3 Bc5`, ...sans.slice(0, n)].join(' ');
     const sketches = new Map(
       sans
@@ -382,6 +385,23 @@ describe('measureSetup', () => {
     };
     expect(settle(walk, from).requests).toEqual([]);
     expect(asked).toContain(at(lineTo(2)).key);
+    expect(asked).not.toContain(at(lineTo(4)).key);
+
+    // With Maia standing in, the line walks on past 6...h6 by her estimate, and asks her alone
+    // about the replies after 7.O-O Bd6, judging their mistakes too: lichess's counts there can't
+    // count, since no game reaches the line.
+    asked.length = 0;
+    const estimated: string[] = [];
+    const maia: Answers = {
+      ...from,
+      estimate: (spot) => {
+        estimated.push(spot.key);
+        const best = from.analysis(spot)?.lines[0]?.uci;
+        return maiaReplies(best ? { [best]: 1 } : {});
+      },
+    };
+    expect(settle(walk, maia).requests).toEqual([]);
+    expect(estimated).toContain(at(lineTo(4)).key);
     expect(asked).not.toContain(at(lineTo(4)).key);
   });
 });

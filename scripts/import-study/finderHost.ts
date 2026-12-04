@@ -109,10 +109,15 @@ export const finderHost = async (lesson: Lesson, band: number): Promise<FinderHo
 
 /**
  * A host per band of `bands` over `lesson`, in their order, as `finderHost`
- * makes one: they share one engine, the answers files and the guide, so a
- * search one host got is known to all, and `stop` (any host's) stops them all.
+ * makes one: they share `engines` engines, the answers files and the guide,
+ * so a search one host got is known to all, and `stop` (any host's) stops
+ * them all.
  */
-export const bandHosts = (lesson: Lesson, bands: readonly number[]): Promise<HostGroup> =>
+export const bandHosts = (
+  lesson: Lesson,
+  bands: readonly number[],
+  engines = 1,
+): Promise<HostGroup> =>
   hosts(
     bands.map((band) => ({ from: 'lichess', band })),
     join(ROOT, `scripts/import-study/answers/${lesson.id}-opportunities-`),
@@ -121,6 +126,7 @@ export const bandHosts = (lesson: Lesson, bands: readonly number[]): Promise<Hos
       const played = guideOrder(lesson, key, lesson.side);
       return played.length ? played.map((move) => move.uci) : undefined;
     },
+    engines,
   );
 
 /**

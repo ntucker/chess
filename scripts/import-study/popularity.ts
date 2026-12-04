@@ -71,6 +71,9 @@ export interface LichessExplorer {
   readonly saveUsed: () => void;
 }
 
+/** What the importer calls itself to lichess. */
+const USER_AGENT = 'opening-lesson-importer';
+
 const ALL_BANDS: readonly boolean[] = RATING_BANDS.map(() => true);
 const NO_BANDS: readonly boolean[] = RATING_BANDS.map(() => false);
 
@@ -93,7 +96,15 @@ export function lichessExplorer({
     () => !fresh,
   );
   let answeredOn: string | undefined;
-  const askLichess = pacedExplorer({ fetch: get, sleep });
+  // Lichess asks API clients to name themselves; a 429 pauses every request for a minute, so say so.
+  const named: typeof fetch = async (url, init) => {
+    const headers = new Headers(init?.headers);
+    headers.set('User-Agent', USER_AGENT);
+    const response = await get(url, { ...init, headers });
+    if (response.status === 429) console.log('lichess explorer: 429, waiting a minute');
+    return response;
+  };
+  const askLichess = pacedExplorer({ fetch: named, sleep });
   const ask: Explorer = async (key, band, { total: needed = false } = {}) => {
     const id = `${band} ${key}`;
     const cached = cache.get(id);
