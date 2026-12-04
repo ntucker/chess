@@ -260,9 +260,10 @@ const OPEN = leaf({ kind: 'open' });
 /** A line whose answers are still missing: no outcome yet. */
 const PENDING: Walked<{ end: LineEnd }> = { turn: { end: { kind: 'pending' } } };
 
-/** A punishing move into a set-up: the position it's played from, and what it gives away beside the best. */
+/** A punishing move into a set-up: the position it's played from and to, and what it gives away beside the best. */
 interface Way {
   readonly from: Node;
+  readonly to: Node;
   readonly uci: Uci;
   readonly cost: number;
 }
@@ -675,8 +676,11 @@ function setupsFrom(
       for (const { uci, cost } of found) {
         const next = walk.play(node, uci, false);
         const known = entered.get(next.key) ?? { node: next, ways: [] };
-        if (!known.ways.some((way) => way.from.key === node.key))
-          known.ways.push({ from: node, uci, cost });
+        // Played again from a position walked again after a lift: the new way replaces the old.
+        const way = { from: node, to: next, uci, cost };
+        const again = known.ways.findIndex(({ from }) => from.key === node.key);
+        if (again < 0) known.ways.push(way);
+        else known.ways[again] = way;
         entered.set(next.key, known);
       }
       continue;
@@ -700,10 +704,11 @@ function setupsFrom(
    * are missing. The row starts at the most reached way in. A full measure
    * also records the lines it walked there in `walked`, measured or not.
    */
-  function setupAt(node: Node, ways: readonly Way[]): Setup | undefined {
-    // Only the ways the walk still takes: a lift may have forgotten the rest (`Walk.took`).
-    const kept = ways.filter((w) => walk.took(w.from.key, node.key));
-    if (walk.endedThin(node.key) || !kept.length) return undefined;
+  function setupAt(first: Node, ways: readonly Way[]): Setup | undefined {
+    // Only the ways the walk still holds: a lift may have forgotten the rest (`Walk.holds`).
+    const kept = ways.filter(({ to }) => walk.holds(to));
+    const node = kept.find(({ to }) => to === first)?.to ?? kept[0]?.to;
+    if (!node || walk.endedThin(node.key)) return undefined;
     const mistakes = mistakesAt(node);
     if (!mistakes?.length) return undefined;
     const way = kept.reduce((most, w) =>

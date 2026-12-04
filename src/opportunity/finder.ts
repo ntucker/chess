@@ -136,7 +136,7 @@ export function findOpportunities({
   const context: Context = { side, answers, limits, ask };
 
   const walk = new Walk(start, line, context);
-  const finds = new Map<PositionKey, { confirmed: Confirmed; from: PositionKey }[]>();
+  const finds = new Map<PositionKey, { confirmed: Confirmed; from: PositionKey; next: Node }[]>();
   for (const node of walk) {
     if (node.pos.turn === side) {
       const { ucis, guided } = punishingMoves(node, context);
@@ -147,7 +147,7 @@ export function findOpportunities({
     if (!replies || replies === 'thin') continue;
     for (const { reply, confirmed } of erringSteps(node, replies, context)) {
       walk.follow(node, reply, !!confirmed);
-      if (confirmed) append(finds, reply.next.key, { confirmed, from: node.key });
+      if (confirmed) append(finds, reply.next.key, { confirmed, from: node.key, next: reply.next });
     }
   }
   // The walk plays from positions up to `maxPlies` past the opening, so a cue can be a move further.
@@ -156,6 +156,11 @@ export function findOpportunities({
   const setUps = new Map<PositionKey, PositionKey[]>();
   for (const { from, to, chosen } of walk.moves) if (!chosen) append(setUps, to, from);
   const sorted = [...finds]
+    // Only the mistakes the walk still holds: a lift may have forgotten the rest (`Walk.holds`).
+    .flatMap(([cue, all]) => {
+      const ways = all.filter(({ next }) => walk.holds(next));
+      return ways.length ? [[cue, ways] as const] : [];
+    })
     .map(([cue, ways]): Find => {
       // On the guide if the guide's moves alone lead to one of its mistakes.
       const onGuide = ways.some(({ from }) => reach(from, true) > 0);

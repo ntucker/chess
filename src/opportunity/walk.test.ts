@@ -236,12 +236,31 @@ describe('Walk', () => {
   it('takes no move from a position a lift forgot, though the finder still holds it', () => {
     const { walk, held } = walkedWithMaia(0.5);
     const [e3, e6] = [held.get(E3)!, held.get(E6)!];
+    expect([walk.holds(e3), walk.holds(e6)]).toEqual([false, false]);
     const played = walk.play(e3, sanToUci(e3.pos, 'e6')!, false);
     const uci = sanToUci(e6.pos, 'Ng1')!;
     const followed = legalChild(e6, uci, e6.reach);
     walk.follow(e6, { uci, share: 1, next: followed });
     expect([played, followed].map(({ key }) => walk.reached(key))).toEqual([false, false]);
-    expect([walk.took(E3, played.key), walk.took(E6, followed.key)]).toEqual([false, false]);
+    expect(walk.moves.filter(({ from }) => from === E3 || from === E6)).toEqual([]);
+  });
+
+  it('walks a position a lift forgot by the way that reaches it again, not the forgotten one', () => {
+    // 1.d4 d5 2.e3 Nf6 3.Nf3 comes to 3.e3's position after the lift, with Maia's 3.e3 (a tenth
+    // of the time, so more often than by 1.d4 d5 2.e3) still queued.
+    games('d4 d5', { Nf3: 2000, e3: 2000 });
+    games('d4 d5 e3 Nf6', { Nf3: 1000, c4: 1000 });
+    const e3 = at('d4 d5 e3');
+    try {
+      const { yielded, held } = walkedWithMaia(0.1, {
+        ours: new Map([[e3.key, sanToUci(e3.pos, 'Nf6')!]]),
+      });
+      expect(yielded.filter((key) => key === E3)).toHaveLength(1);
+      expect(held.get(E3)?.line).toEqual(at('d4 d5 e3 Nf6 Nf3').line);
+    } finally {
+      games('d4 d5', { Nf3: 2000 });
+      counts.delete(at('d4 d5 e3 Nf6').key);
+    }
   });
 
   it('ends thin where no other way in shows enough games, and says where', () => {

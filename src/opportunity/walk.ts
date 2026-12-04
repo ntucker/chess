@@ -286,8 +286,10 @@ export class Walk implements Iterable<Node> {
   /** Every move taken, each once, by where it goes from and to. */
   private readonly taken = new Map<string, Move>();
   /** Every position the moves taken lead to from the opening, the opening too. */
-  private reachable: Set<PositionKey>;
+  private reachedKeys: Set<PositionKey>;
   private readonly thinEnds = new Map<PositionKey, Node>();
+  /** The position walked that each node was reached from (`holds`). */
+  private readonly cameFrom = new WeakMap<Node, Node>();
 
   constructor(
     start: string,
@@ -298,7 +300,7 @@ export class Walk implements Iterable<Node> {
     const opening = walkTo(start, line);
     if (!opening) throw new Error(`The start line isn't legal: ${start} ${line.join(' ')}`);
     this.opening = opening;
-    this.reachable = new Set([opening.key]);
+    this.reachedKeys = new Set([opening.key]);
     this.lastPly = line.length + context.limits.maxPlies;
     this.frontier = new LikeliestFirst(priority);
     this.frontier.push(opening);
@@ -307,7 +309,7 @@ export class Walk implements Iterable<Node> {
   *[Symbol.iterator](): Iterator<Node> {
     for (let node = this.frontier.pop(); node; node = this.frontier.pop()) {
       if (this.visited.has(node.key) || node.line.length > this.lastPly || resultAt(node)) continue;
-      if (!this.reached(node.key)) continue;
+      if (!this.holds(node)) continue;
       this.visited.set(node.key, node);
       yield node;
     }
@@ -320,16 +322,26 @@ export class Walk implements Iterable<Node> {
 
   /**
    * Whether the moves taken lead to `key` from the opening: a lift
-   * (`raiseGames`) forgets the moves Maia's estimate took, and with them
-   * every position only they led to.
+   * (`raiseGames`) forgets the moves taken from the lifted position, and
+   * with them every position only they led to.
    */
   reached(key: PositionKey) {
-    return this.reachable.has(key);
+    return this.reachedKeys.has(key);
   }
 
-  /** Whether the walk took a move from `from` to `to` and still keeps it (`reached`). */
-  took(from: PositionKey, to: PositionKey) {
-    return this.taken.has(moveId(from, to));
+  /**
+   * Whether the walk still reaches `node` the way it came: from the position
+   * walked before it, by a move still taken. A lift forgets the rest
+   * (`reached`), though a later way can reach their positions again.
+   */
+  holds(node: Node) {
+    if (node === this.opening) return true;
+    const from = this.cameFrom.get(node);
+    return (
+      from !== undefined &&
+      this.visited.get(from.key) === from &&
+      this.taken.has(moveId(from.key, node.key))
+    );
   }
 
   /** Whether the walk ended at `key` as thin (`thin`). */
@@ -352,11 +364,14 @@ export class Walk implements Iterable<Node> {
     return reachOf(this.opening.key, this.moves, plies);
   }
 
-  /** Plays the punishing side's `uci` at `node` and walks on from it, `guided` where it is the guide's move (`Move.guided`). */
+  /**
+   * Plays the punishing side's `uci` at `node` and walks on from it, `guided`
+   * where it is the guide's move (`Move.guided`). The position it returns is
+   * walked only while the walk `holds` it.
+   */
   play(node: Node, uci: Uci, guided: boolean): Node {
     const next = legalChild(node, uci, node.reach);
-    const move = { from: node.key, to: next.key, share: 1, guided, chosen: true };
-    this.take(move, next, this.gamesAt(node.key), true);
+    this.take(node, next, { share: 1, guided, chosen: true }, this.gamesAt(node.key), true);
     return next;
   }
 
@@ -385,19 +400,26 @@ export class Walk implements Iterable<Node> {
   /** Takes the erring side's `reply` at `node`, and walks on from it unless it `ends` the line (a find). */
   follow(node: Node, reply: Reply, ends = false) {
     const { next, share, games } = reply;
-    const move = { from: node.key, to: next.key, share, guided: true, chosen: false };
-    this.take(move, next, games, !ends && next.reach >= this.context.limits.reachFloor);
+    const walkOn = !ends && next.reach >= this.context.limits.reachFloor;
+    this.take(node, next, { share, guided: true, chosen: false }, games, walkOn);
   }
 
   /**
-   * Records `move` into `next` with its `games`, and walks on from `next` if
-   * `walkOn`; nothing from a position a lift forgot (`reached`), even while
-   * the finder still holds it, like one of its replies leading back to the
-   * position the lift forgot it under.
+   * Records the move from `node` to `next` with its `games`, and walks on
+   * from `next` if `walkOn`. Does nothing when `node` is no longer the node
+   * walked at its position: an earlier move of the finder's at `node` can
+   * lift a position that `node` was reached through, and forget it.
    */
-  private take(move: Move, next: Node, games: number | undefined, walkOn: boolean) {
-    if (!this.reached(move.from)) return;
-    this.record(move);
+  private take(
+    node: Node,
+    next: Node,
+    move: Pick<Move, 'share' | 'guided' | 'chosen'>,
+    games: number | undefined,
+    walkOn: boolean,
+  ) {
+    if (this.visited.get(node.key) !== node) return;
+    this.record({ from: node.key, to: next.key, ...move });
+    this.cameFrom.set(next, node);
     this.raiseGames(next.key, games);
     if (walkOn) this.frontier.push(next);
   }
@@ -411,7 +433,7 @@ export class Walk implements Iterable<Node> {
     const id = moveId(move.from, move.to);
     if (this.taken.has(id)) return;
     this.taken.set(id, move);
-    this.reachable.add(move.to);
+    this.reachedKeys.add(move.to);
   }
 
   /** Raises `key`'s games to `games` (`gamesAt`); a position walked while thin is walked again once that lifts it. */
@@ -429,14 +451,14 @@ export class Walk implements Iterable<Node> {
 
   /**
    * Forgets the moves taken from `key`, and every position they alone led to
-   * from the opening, with the moves from it: walked again if another way
-   * reaches it.
+   * from the opening: its moves too, and that it was walked or ended thin,
+   * so another way that reaches it walks it again.
    */
   private forgetMovesFrom(key: PositionKey) {
     for (const [id, move] of this.taken) if (move.from === key) this.taken.delete(id);
     const children = new Map<PositionKey, PositionKey[]>();
     for (const move of this.taken.values()) append(children, move.from, move.to);
-    this.reachable = reachable(this.opening.key, children);
+    this.reachedKeys = reachable(this.opening.key, children);
     for (const [id, move] of this.taken) if (!this.reached(move.from)) this.taken.delete(id);
     for (const key of [...this.visited.keys(), ...this.thinEnds.keys()]) {
       if (this.reached(key)) continue;
