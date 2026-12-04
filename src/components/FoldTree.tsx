@@ -50,6 +50,10 @@ export function FoldBranch<N>({
   const children = folding.children(node);
   // Whether the branches under it show; none for a node without any.
   const open = children.length ? (toggled ?? folding.startsOpen(node)) : undefined;
+  // The branches under it mount the first time they show, so a big tree's
+  // folded rows cost nothing until opened (a guide can hold thousands).
+  const [shown, setShown] = useState(false);
+  if (open && !shown) setShown(true);
   // Below the top, the rows under it hang on a rule from this row's chevron.
   const underRule = depth > 0;
   // The rows under it keep a chevron's space when one of them has a chevron,
@@ -74,9 +78,9 @@ export function FoldBranch<N>({
       {open === undefined ? (
         footer
       ) : (
-        // A closed branch stays mounted, only hidden: the branches under it
-        // keep the learner's toggles, and a row that scrolls itself into view
-        // does so once, not each time its branch reopens.
+        // A closed branch that has shown stays mounted, only hidden: the
+        // branches under it keep the learner's toggles, and a row that scrolls
+        // itself into view does so once, not each time its branch reopens.
         <View
           style={[
             styles.rows,
@@ -87,15 +91,16 @@ export function FoldBranch<N>({
             !open && styles.closed,
           ]}
         >
-          {children.map((child) => (
-            <FoldBranch
-              key={folding.key(child)}
-              node={child}
-              depth={depth + 1}
-              gutter={childGutter}
-              folding={folding}
-            />
-          ))}
+          {shown &&
+            children.map((child) => (
+              <FoldBranch
+                key={folding.key(child)}
+                node={child}
+                depth={depth + 1}
+                gutter={childGutter}
+                folding={folding}
+              />
+            ))}
           {footer}
         </View>
       )}

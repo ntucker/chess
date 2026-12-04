@@ -204,7 +204,8 @@ describe('OpportunityGuide, played move by move', () => {
   it("folds every branch until the board plays through it, as the book's lines do", () => {
     render({}, (host) => {
       expect(hidden(rowIn(host, '6.Bg5'))).toBe(false);
-      expect(hidden(rowIn(host, BXD8))).toBe(true);
+      // A branch never opened isn't drawn at all.
+      expect(rowIn(host, BXD8)).toBeUndefined();
     });
     render({ place: placeAfter(...BC5, 'Bg5', 'Nxe4') }, (host) => {
       expect(hidden(rowIn(host, BXD8))).toBe(false);
@@ -221,6 +222,8 @@ describe('OpportunityGuide, played move by move', () => {
     expect(hidden(rowIn(guide.host, BXD8))).toBe(false);
     guide.show({});
     expect(fold.getAttribute('aria-expanded')).toBe('false');
+    // Once drawn, a folded branch's rows stay, only hidden.
+    expect(hidden(rowIn(guide.host, BXD8))).toBe(true);
     guide.unmount();
   });
 
