@@ -73,6 +73,13 @@ export function storedLines(lesson: Lesson, key: PositionKey, plies: number): Se
   };
 }
 
+/** Lines of one line only: `ucis` in turn, the first the erring side's. */
+export const chain = (...ucis: string[]): SetupNode => ({
+  moves: ucis.length
+    ? [{ uci: ucis[0], ...(ucis.length > 1 && { then: chain(...ucis.slice(1)) }) }]
+    : [],
+});
+
 /** `lesson` with `lines` stored under the set-up after `sans`, or none where undefined. */
 export function storingLines(lesson: Lesson, sans: string[], lines: SetupNode | undefined): Lesson {
   const key = keyAfter(...sans);

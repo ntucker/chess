@@ -14,21 +14,22 @@ import { countedReplies } from './cleanRun';
 import type { Lesson, LessonMove, LessonPosition, PositionKey, SetupNode, Uci } from './lesson';
 import type { GuideReply, OpportunityGuide } from './opportunityGuide';
 import { guideMove } from './select';
+import { setupTree } from './setupTree';
 
 /** The part of a guide its walk reads: where its set-up is and the moves that get there. */
 type GuideRoute = Pick<OpportunityGuide, 'key' | 'line'>;
 
 /**
- * `lesson` cut to the walk of its own set-up's `guide`: the moves that get
- * to it, then the lines stored there (`SetupMeasure.lines`), each opponent's
- * reply with its counts and each answer of the learner's the lesson doesn't
- * book a guide move (`LessonMove.guided`), even where the lesson books
- * another (after 5.d3 Bc5 6.Be2 the book plays 6…h5, the guide 6…Ng4). Each
- * line's last position keeps an entry with no moves, so the line ends there.
- * A position keeps the lesson's notes and other fields, and a move the lesson
- * has keeps its own (notes, mistake, counts); a stored mistake the lesson
- * lacks keeps its cost. Worked out once per lesson and set-up: a lesson's
- * route to a set-up (`guide.line`) is the same in every band.
+ * `lesson` cut to the walk of its own set-up's `guide`: the moves that get to it, then
+ * its lines as the guide reads them (`setupTree`), each opponent's reply with
+ * its counts and each answer of the learner's the lesson doesn't book a guide
+ * move (`LessonMove.guided`), even where the lesson books another (after
+ * 5.d3 Bc5 6.Be2 the book plays 6…h5, the guide 6…Ng4). Each line's last
+ * position keeps an entry with no moves, so the line ends there. A position
+ * keeps the lesson's notes and other fields, and a move the lesson has keeps
+ * its own (notes, mistake, counts); a stored mistake the lesson lacks keeps
+ * its cost. Worked out once per lesson and set-up: a lesson's route to a
+ * set-up (`guide.line`) is the same in every band.
  */
 export const guideWalk = (lesson: Lesson, guide: GuideRoute): Lesson =>
   cached(walks, lesson, guide.key, () =>
@@ -43,7 +44,7 @@ export const guideWalk = (lesson: Lesson, guide: GuideRoute): Lesson =>
           walkLines(move.then ?? NO_MOVES, after);
         }
       };
-      const lines = lesson.positions[guide.key].setup?.lines;
+      const lines = setupTree(lesson, guide.key);
       if (lines) walkLines(lines, pos);
     }),
   );

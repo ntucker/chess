@@ -9,7 +9,7 @@ import type { Lesson, SetupNode } from './lesson';
 import { keyAfter, readShippedLesson, uci, uciLine } from './lesson.fixture';
 import { guideMarks, steering } from './marks';
 import { BC5, START } from './opportunityGuide.fixture';
-import { guideOf, opportunityGuide } from './opportunityGuide';
+import { type GuideReply, guideOf, guideRows, opportunityGuide } from './opportunityGuide';
 import { candidates } from './select';
 
 const STAFFORD = readShippedLesson('stafford');
@@ -40,6 +40,16 @@ describe('guideWalk', () => {
   it('keeps only the moves that get to the set-up before it', () => {
     expect(movesAt(BC5.slice(0, -1))).toEqual([uci(...BC5)]);
     expect(movesAt(BC5.slice(0, -2))).toEqual([uci(...BC5.slice(0, -1))]);
+  });
+
+  it("plays every row the guide shows, nested set-ups' own lines too", () => {
+    const shown = guideRows(GUIDE).filter((row): row is GuideReply => row !== undefined);
+    // 6.Be2 Ng4 7.O-O h5 is a set-up with lines of its own, which go on past 5…Bc5's.
+    expect(shown.map(({ next }) => next)).toContain(
+      keyAfter(...BC5, 'Be2', 'Ng4', 'O-O', 'h5', 'h3', 'Qd6'),
+    );
+    for (const { after, answer } of shown.filter(({ answer }) => answer))
+      expect(WALK.positions[after]?.moves.map(({ uci }) => uci)).toContain(answer!.uci);
   });
 
   it('leaves the lesson as it is, and is the same walk asked again', () => {
