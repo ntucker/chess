@@ -65,8 +65,6 @@ export interface TrapMember {
   /** The position after the mistake, where the answer is played. */
   readonly key: PositionKey;
   readonly answer: Uci;
-  /** What the mistake gives away (`SetupMove.cost`). */
-  readonly cost: number;
   /**
    * The share of the band's games at the board that get here, by the
    * erring side's moves alone: the set-up's reach, where known, times its
@@ -93,15 +91,18 @@ export interface SetupLines {
  * first; `band` (an index into the lesson's rating bands) orders them by
  * reach from the lesson's start (`lessonOpportunities`).
  */
-export function trapFamilies(lesson: Lesson, band: number | undefined): TrapFamily[] {
+export const trapFamilies = (lesson: Lesson, band: number | undefined): TrapFamily[] =>
+  familiesOf(lessonSetupLines(lesson, band), band);
+
+/** Each of `lesson`'s set-up trees (`setupTree`), with its reach in `band` where the opportunity list ranks it. */
+export function lessonSetupLines(lesson: Lesson, band: number | undefined): SetupLines[] {
   const reach = new Map(
     lessonOpportunities(lesson, band, []).setups.map(({ key, reach }) => [key, reach]),
   );
-  const trees = Object.keys(lesson.positions).flatMap((setup): SetupLines[] => {
+  return Object.keys(lesson.positions).flatMap((setup): SetupLines[] => {
     const lines = setupTree(lesson, setup);
     return lines ? [{ setup, lines, reach: reach.get(setup) }] : [];
   });
-  return familiesOf(trees, band);
 }
 
 /** The families of the answered mistakes on `trees` (`trapFamilies`). */
@@ -160,7 +161,6 @@ function* mistakesOn(
             moves: line,
             key: positionKey(after),
             answer,
-            cost: move.cost,
             ...(here !== undefined && { reach: here }),
           },
           key: trapKey(after, answer),

@@ -3,6 +3,7 @@ import { Chess } from 'chessops/chess';
 import { parseSquare } from 'chessops/util';
 
 import { parsePosition, playMove, readPositionKey } from '@/game/replay';
+import type { SetupNode } from '@/lesson/lesson';
 import { readShippedLesson, uciLine } from '@/lesson/lesson.fixture';
 
 import { trapFamilies, trapKey, trapName } from './families';
@@ -59,6 +60,29 @@ describe('trapFamilies', () => {
       FAMILIES.find(({ key }) => key.side === 'black' && trapName(key) === name);
     expect(named('Qh2#')?.members.length).toBeGreaterThanOrEqual(2);
     expect(named('BxPf2+')?.members.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("reads only the opponent's moves' counts, never ours", () => {
+    const counted = (node: SetupNode, erring: boolean): SetupNode => ({
+      ...node,
+      moves: node.moves.map((move) => ({
+        ...move,
+        ...(!erring && { games: [9e6, 9e6, 9e6, 9e6, 9e6] }),
+        ...(move.then && { then: counted(move.then, !erring) }),
+      })),
+    });
+    const positions = Object.fromEntries(
+      Object.entries(STAFFORD.positions).map(([key, position]) => [
+        key,
+        position.setup?.lines
+          ? {
+              ...position,
+              setup: { ...position.setup, lines: counted(position.setup.lines, true) },
+            }
+          : position,
+      ]),
+    );
+    expect(trapFamilies({ ...STAFFORD, positions }, 2)).toEqual(FAMILIES);
   });
 
   it("lists each family's members the likeliest reached first", () => {

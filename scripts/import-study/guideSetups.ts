@@ -237,7 +237,7 @@ function fragment(
 }
 
 /** The reply that punishes the mistake leading to `cue` (`punishingReply`), which the walk searched. */
-function reply(answers: Answers, cue: Node): Uci {
+export function reply(answers: Answers, cue: Node): Uci {
   const uci = punishingReply(answers, cue);
   if (!uci) throw new Error(`No search names a reply at the cue ${cue.key}`);
   return uci;

@@ -4,7 +4,8 @@
  * punishes it (`trapFamilies`), with a link to each board in the live app.
  * Two checks the plan asks for come after: whether a pawn capture splits one
  * trap (Qh2# and QxPh2#), and the same mistakes grouped instead by our pieces
- * before the mistake and what the trap wins (`partsKey`). Usage: `USAGE`.
+ * before the mistake and what the trap wins (`partsKey`), an exploratory
+ * key the plan's decision 1 weighs. Usage: `USAGE` below.
  *
  * `--from` reads set-ups as `yarn setups` finds them, sharing its answers in
  * .cache/opportunities/, so run that first: from a warm cache this asks for
@@ -38,17 +39,16 @@ import {
   type SetupNode,
   type Uci,
 } from '@/lesson/lesson';
-import { setupTree } from '@/lesson/setupTree';
 import {
   familiesOf,
   type SetupLines,
   type TrapFamily,
   type TrapKey,
   type TrapMember,
-  trapFamilies,
+  lessonSetupLines,
   trapName,
 } from '@/opportunity/families';
-import { findSetups, punishingReply } from '@/opportunity/setups';
+import { findSetups } from '@/opportunity/setups';
 import { walkTo } from '@/opportunity/walk';
 import { positionHref } from '@/review/address';
 import { exchangeGain } from '@/review/exchange';
@@ -56,7 +56,7 @@ import { exchangeGain } from '@/review/exchange';
 import { args, flag, numberedAfter, write } from './cli';
 import { linesTo, startOf } from './engineCheck';
 import { FIND_BAND, positionHost, settleFind } from './finderHost';
-import { counted } from './guideSetups';
+import { counted, reply } from './guideSetups';
 import { readLessonFile } from './register';
 import { mergeLines, withAnswers } from './setupLines';
 
@@ -102,16 +102,13 @@ function lessonSource(lesson: Lesson, rating: number): Source {
   const band = ratingBandIndex(lesson.popularity?.ratingBands ?? [], rating);
   const start = startOf(lesson);
   const lines = linesTo(lesson);
-  const trees = Object.keys(lesson.positions).flatMap((setup): SetupLines[] => {
-    const tree = setupTree(lesson, setup);
-    return tree ? [{ setup, lines: tree }] : [];
-  });
+  const trees = lessonSetupLines(lesson, band);
   return {
     title: `${lesson.title} (${lesson.side}), lichess ${lesson.popularity?.ratingBands[band] ?? rating} band`,
     side: lesson.side,
     start,
     trees,
-    families: trapFamilies(lesson, band),
+    families: familiesOf(trees, band),
     lineTo: (setup) => lines.get(setup)?.line ?? [],
   };
 }
@@ -134,11 +131,7 @@ async function movesSource(moves: string, side: Color | undefined, band: number)
       const entered = walkTo(fen, into)!;
       const merged = mergeLines([setup.lines], [0]).lines;
       if (!merged) continue;
-      const answered = withAnswers(merged, entered, (cue) => {
-        const reply = punishingReply(host.answers, cue);
-        if (!reply) throw new Error(`No search names a reply at ${cue.key}`);
-        return reply;
-      });
+      const answered = withAnswers(merged, entered, (cue) => reply(host.answers, cue));
       const lines = await counted(answered, entered, [host], () => undefined);
       trees.push({ setup: entered.key, lines, reach: setup.reach });
       lineTo.set(entered.key, into);
@@ -148,6 +141,7 @@ async function movesSource(moves: string, side: Color | undefined, band: number)
       side,
       start,
       trees,
+      // The trees count one band's games (the host's), at index 0.
       families: familiesOf(trees, 0),
       lineTo: (setup: PositionKey) => lineTo.get(setup) ?? [],
     } satisfies Source;
@@ -224,18 +218,20 @@ function familyReport(source: Source, examples: number): FamilyReport {
 const distinctBoards = (examples: readonly Example[]) =>
   examples.filter(({ fen }, at) => examples.findIndex((other) => other.fen === fen) === at);
 
+/** `part` of `whole` as a percentage, none of nothing. */
+const share = (part: number, whole: number) => (whole ? percent(part / whole) : '0%');
+
 const sum = (values: readonly number[]) => values.reduce((total, n) => total + n, 0);
 
 function markdown(report: FamilyReport): string {
   const links = ({ examples }: ReportGroup) =>
     examples.map(({ label, href }) => `[${label}](${href})`).join(', ');
   const { parts } = report;
-  const partsTotal = report.mistakes;
   const pairSize = ([a, b]: readonly [ReportGroup, ReportGroup]) => a.positions + b.positions;
   return [
     `# Trap families: ${report.title}`,
     '',
-    `${report.setups} set-ups. ${report.mistakes} answered mistakes, counted once per position and punishing move. ${report.inFamilies} of them (${percent(report.inFamilies / report.mistakes)}) are in the ${report.families.length} families that span two or more positions.`,
+    `${report.setups} set-ups. ${report.mistakes} answered mistakes, counted once per position and punishing move. ${report.inFamilies} of them (${share(report.inFamilies, report.mistakes)}) are in the ${report.families.length} families that span two or more positions.`,
     '',
     "Key: the punishing piece, what it takes after the `x` (P pawn, N knight, B bishop, R rook, Q queen), its landing square, `+` check, `#` mate. Each link opens the board before the mistake; step forward for the mistake, then the answer. Members are listed the likeliest reached first (by the opponent's moves only).",
     '',
@@ -261,7 +257,7 @@ function markdown(report: FamilyReport): string {
     '',
     `Key: what the trap wins (the king where it mates, else the most valuable piece our moves take on the answer's line, following the opponent's likeliest replies, else the most valuable piece we would win next where the line stops) and our pieces, not pawns, aimed at it before the mistake: attacking its square (for a king, its square or one beside it), through one piece, or attacking a piece of theirs that guards it. Example: "N c6 ← BQ" is a knight on c6 that a bishop and the queen bear on.`,
     '',
-    `${parts.groups.length} groups span two or more positions and hold ${parts.inGroups} of ${partsTotal} mistakes (${percent(parts.inGroups / partsTotal)}); ${parts.groups.filter(({ answers }) => (answers?.length ?? 0) > 1).length} of them mix two or more punishing moves. ${parts.unknown} mistakes have no key: their line wins nothing, or none of our pieces bear on what it wins. A family of two or more positions falls into ${parts.spread.toFixed(1)} groups on average.`,
+    `${parts.groups.length} groups span two or more positions and hold ${parts.inGroups} of ${report.mistakes} mistakes (${share(parts.inGroups, report.mistakes)}); ${parts.groups.filter(({ answers }) => (answers?.length ?? 0) > 1).length} of them mix two or more punishing moves. ${parts.unknown} mistakes have no key: their line wins nothing, or none of our pieces bear on what it wins. A family of two or more positions falls into ${parts.spread.toFixed(1)} groups on average.`,
     '',
     '| Wins ← our pieces | Positions | Punishing moves | Boards |',
     '| --- | --- | --- | --- |',
@@ -410,12 +406,19 @@ function aims(pos: Chess, from: Square, zone: SquareSet, target: Square): boolea
   );
 }
 
+/** A piece of theirs a trap wins, by its square after the mistake. */
+interface Won {
+  readonly role: Role;
+  readonly square: Square;
+}
+
 /**
  * What `member`'s answer line on `tree` wins, following the opponent's
  * likeliest reply each turn: their king where it mates, else the most
- * valuable piece of theirs our moves take, by its square after the mistake.
+ * valuable piece of theirs our moves take, else what we would win next
+ * where the line stops (`threatened`).
  */
-function wins(tree: SetupLines, member: TrapMember): { role: Role; square: Square } | undefined {
+function wins(tree: SetupLines, member: TrapMember): Won | undefined {
   const pos = readPositionKey(tree.setup)!;
   let node: SetupNode | undefined = tree.lines;
   for (const uci of member.moves) {
@@ -423,33 +426,32 @@ function wins(tree: SetupLines, member: TrapMember): { role: Role; square: Squar
     node = node?.moves.find((move) => move.uci === uci)?.then;
   }
   const us = pos.turn;
-  // Their pieces by where each stood after the mistake.
+  const king = (): Won => ({ role: 'king', square: pos.board.kingOf(opposite(us))! });
+  // Where each of their pieces stood after the mistake, by where it stands now, so a piece taken after it moved is named by where the trap found it.
   const origin = new Map<Square, Square>(
     [...pos.board[opposite(us)]].map((square) => [square, square]),
   );
-  let best: { role: Role; square: Square } | undefined;
-  let uci: Uci | undefined = member.answer;
-  while (uci) {
+  let best: Won | undefined;
+  for (let uci: Uci | undefined = member.answer; uci; uci = node?.moves[0]?.uci) {
     const move = parseUci(uci);
     if (!move || !('from' in move)) break;
-    const taken = pos.board.get(move.to);
-    if (
-      pos.turn === us &&
-      taken &&
-      taken.color !== us &&
-      (!best || value(taken.role) > value(best.role))
-    )
-      best = { role: taken.role, square: origin.get(move.to) ?? move.to };
-    if (pos.turn !== us) {
+    const ours = pos.turn === us;
+    const played = playMove(pos, uci);
+    if (!played) break;
+    if (ours && played.captured) {
+      // The taken piece's square: the landing square, or the pawn behind it en passant.
+      const at = origin.has(move.to) ? move.to : move.to + (us === 'white' ? -8 : 8);
+      const role = played.captured;
+      if (!best || value(role) > value(best.role)) best = { role, square: origin.get(at) ?? at };
+      origin.delete(at);
+    } else if (!ours) {
       origin.set(move.to, origin.get(move.from) ?? move.from);
       origin.delete(move.from);
-    } else origin.delete(move.to);
-    if (!playMove(pos, uci)) break;
+    }
     node = node?.moves.find((next) => next.uci === uci)?.then;
-    if (pos.isCheckmate()) return { role: 'king', square: pos.board.kingOf(opposite(us))! };
-    uci = node?.moves[0]?.uci;
+    if (pos.isCheckmate()) return king();
   }
-  if (node?.end === 'mate') return { role: 'king', square: pos.board.kingOf(opposite(us))! };
+  if (node?.end === 'mate') return king();
   return best ?? threatened(pos, us, origin);
 }
 
@@ -458,11 +460,7 @@ function wins(tree: SetupLines, member: TrapMember): { role: Role; square: Squar
  * a line ends with a threat rather than a capture (a pin, a fork), by its
  * square after the mistake (`origin`).
  */
-function threatened(
-  pos: Chess,
-  us: Color,
-  origin: ReadonlyMap<Square, Square>,
-): { role: Role; square: Square } | undefined {
+function threatened(pos: Chess, us: Color, origin: ReadonlyMap<Square, Square>): Won | undefined {
   const ours = withTurn(pos, us);
   const won = [...pos.board[opposite(us)].diff(pos.board.king)]
     .filter((square) => exchangeGain(ours, square) > 0)
