@@ -701,7 +701,7 @@ function setupsFrom(
    * also records the lines it walked there in `walked`, measured or not.
    */
   function setupAt(node: Node, ways: readonly Way[]): Setup | undefined {
-    // Only the ways a lift (`Walk.reached`) left the walk taking.
+    // Only the ways the walk still takes: a lift may have forgotten the rest (`Walk.took`).
     const kept = ways.filter((w) => walk.took(w.from.key, node.key));
     if (walk.endedThin(node.key) || !kept.length) return undefined;
     const mistakes = mistakesAt(node);

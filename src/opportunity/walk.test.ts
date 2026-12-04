@@ -2,13 +2,16 @@ import { describe, expect, it } from '@jest/globals';
 import { INITIAL_FEN } from 'chessops/fen';
 
 import { sanToUci } from '@/game/replay';
+import type { Uci } from '@/lesson/lesson';
 
 import { LIMITS, MIN_GAMES } from './limits';
 import { at, START } from './opportunity.fixture';
 import {
   type Answers,
+  legalChild,
   maiaReplies,
   type MoveCounts,
+  type Node,
   reachOf,
   repliesAt,
   repliesFrom,
@@ -150,10 +153,14 @@ describe('Walk', () => {
     expect(walk.reachOf()(NF6, false)).toBeCloseTo(0.9 * 0.5 + 0.1);
   });
 
-  /** Maia's estimates past 1.Nf3 d5 2.d4 Nf6, by position. */
-  const maia = new Map<string, Record<string, number>>();
-  /** The walk with Maia's estimate at 1.Nf3 d5 2.d4 Nf6, thin there by the counts before: 3.e3 `e3` of the time, else 3.c4. */
-  const walkedWithMaia = (e3: number) => {
+  /**
+   * The walk with Maia's estimate at 1.Nf3 d5 2.d4 Nf6, thin there by the counts before: 3.e3
+   * `e3` of the time, else 3.c4; `more` adds Maia's estimates and our moves past it, by position.
+   */
+  const walkedWithMaia = (
+    e3: number,
+    more: { maia?: Map<string, Record<Uci, number>>; ours?: Map<string, Uci> } = {},
+  ) => {
     const { pos } = at('Nf3 d5 d4 Nf6');
     const walk = new Walk(START, [], {
       side: 'black',
@@ -163,7 +170,7 @@ describe('Walk', () => {
           maiaReplies(
             key === NF6
               ? { [sanToUci(pos, 'e3')!]: e3, [sanToUci(pos, 'c4')!]: 1 - e3 }
-              : (maia.get(key) ?? {}),
+              : (more.maia?.get(key) ?? {}),
           ),
         analysis: () => undefined,
       },
@@ -171,17 +178,19 @@ describe('Walk', () => {
       ask: () => undefined,
     });
     const yielded: string[] = [];
+    const held = new Map<string, Node>();
     for (const node of walk) {
       yielded.push(node.key);
+      held.set(node.key, node);
       if (node.pos.turn === 'black') {
-        const uci = ours.get(node.key);
+        const uci = ours.get(node.key) ?? more.ours?.get(node.key);
         if (uci) walk.play(node, uci, false);
         continue;
       }
       const replies = walk.replies(node);
       if (replies !== 'thin') for (const reply of replies ?? []) walk.follow(node, reply);
     }
-    return { walk, yielded };
+    return { walk, yielded, held };
   };
   const E3 = at('Nf3 d5 d4 Nf6 e3').key;
   const E6 = at('Nf3 d5 d4 Nf6 e3 e6').key;
@@ -205,24 +214,34 @@ describe('Walk', () => {
 
   it('forgets a loop such a reply alone led to, though its moves lead into each other', () => {
     // 4.Ng1 Ng8 5.Nf3 Nf6 comes back to 3...e6: each position in the loop has a move taken into it.
-    const loop = ['Ng1', 'Ng8', 'Nf3', 'Nf6'].map((_, i, sans) =>
-      at(['Nf3 d5 d4 Nf6 e3 e6', ...sans.slice(0, i + 1)].join(' ')),
+    const loop = ['Ng1', 'Ng1 Ng8', 'Ng1 Ng8 Nf3', 'Ng1 Ng8 Nf3 Nf6'].map((sans) =>
+      at(`Nf3 d5 d4 Nf6 e3 e6 ${sans}`),
     );
-    maia.set(E6, { [sanToUci(loop[3].pos, 'Ng1')!]: 1 });
-    maia.set(loop[1].key, { [sanToUci(loop[1].pos, 'Nf3')!]: 1 });
-    ours.set(loop[0].key, sanToUci(loop[0].pos, 'Ng8')!);
-    ours.set(loop[2].key, sanToUci(loop[2].pos, 'Nf6')!);
-    try {
-      const { walk, yielded } = walkedWithMaia(0.5);
-      expect(loop[3].key).toBe(E6);
-      expect(yielded).toEqual(expect.arrayContaining(loop.map(({ key }) => key)));
-      expect(loop.map(({ key }) => walk.reached(key))).toEqual([false, false, false, false]);
-      expect(walk.moves.filter(({ from }) => loop.some(({ key }) => key === from))).toEqual([]);
-    } finally {
-      maia.clear();
-      ours.delete(loop[0].key);
-      ours.delete(loop[2].key);
-    }
+    const { walk, yielded } = walkedWithMaia(0.5, {
+      maia: new Map([
+        [E6, { [sanToUci(loop[3].pos, 'Ng1')!]: 1 }],
+        [loop[1].key, { [sanToUci(loop[1].pos, 'Nf3')!]: 1 }],
+      ]),
+      ours: new Map([
+        [loop[0].key, sanToUci(loop[0].pos, 'Ng8')!],
+        [loop[2].key, sanToUci(loop[2].pos, 'Nf6')!],
+      ]),
+    });
+    expect(loop[3].key).toBe(E6);
+    expect(yielded).toEqual(expect.arrayContaining(loop.map(({ key }) => key)));
+    expect(loop.map(({ key }) => walk.reached(key))).toEqual([false, false, false, false]);
+    expect(walk.moves.filter(({ from }) => loop.some(({ key }) => key === from))).toEqual([]);
+  });
+
+  it('takes no move from a position a lift forgot, though the finder still holds it', () => {
+    const { walk, held } = walkedWithMaia(0.5);
+    const [e3, e6] = [held.get(E3)!, held.get(E6)!];
+    const played = walk.play(e3, sanToUci(e3.pos, 'e6')!, false);
+    const uci = sanToUci(e6.pos, 'Ng1')!;
+    const followed = legalChild(e6, uci, e6.reach);
+    walk.follow(e6, { uci, share: 1, next: followed });
+    expect([played, followed].map(({ key }) => walk.reached(key))).toEqual([false, false]);
+    expect([walk.took(E3, played.key), walk.took(E6, followed.key)]).toEqual([false, false]);
   });
 
   it('ends thin where no other way in shows enough games, and says where', () => {

@@ -80,6 +80,7 @@ import {
   stopSquare,
 } from './pawns';
 import { PlanBoard } from './plan';
+import { reachable } from './reachable';
 
 /** One thing wrong with a lesson, and where: a path into the file. */
 export interface LessonProblem {
@@ -234,21 +235,6 @@ function checkPosition(
     checkNotes(lesson, move.notes, after, `${path}.notes`, report);
   });
   return { learner, next, cues };
-}
-
-/** Every position key reachable from `start` along `children`. */
-function reachable(start: string, children: ReadonlyMap<string, readonly string[]>): Set<string> {
-  const reached = new Set([start]);
-  const stack = [start];
-  for (let key = stack.pop(); key !== undefined; key = stack.pop()) {
-    for (const child of children.get(key) ?? []) {
-      if (!reached.has(child)) {
-        reached.add(child);
-        stack.push(child);
-      }
-    }
-  }
-  return reached;
 }
 
 /** Hosts whose text is CC BY-SA 4.0 (Wikimedia projects): a lesson adapting it must say so. */
