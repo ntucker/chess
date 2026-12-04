@@ -14,12 +14,13 @@ that make it work, then let the learner find it on boards they haven't seen (#28
   groups by our set-up's pieces before the mistake, to see whether that key teaches better.
 - The unit is the mistake row ("?") in an opened set-up's tree, not the list row: 38 of 42 Stafford
   set-ups hold two or more families. The list stays as it is.
-- Marks: one shape per role, only where the arrows say nothing. No mark on the attacker, the landing
-  square or the squares the answer crosses. Red crosshair: what the trap aims at (their king, or a
-  piece of theirs the answer hits away from the arrow's head). Blue plus badge: our pieces that back
-  the answer. Amber corner brackets: their pieces that box the king in; the tooltip says what may
-  stand there. Nothing on pieces the trap doesn't need: faded and see-through already mean other
-  things.
+- Marks: one shape per role, only where the arrows say nothing, in the colors the app already gives
+  those meanings. No mark on the attacker, the landing square or the squares the answer crosses.
+  Orange crosshair (`target`): what the trap aims at, their king or a piece of theirs the answer hits
+  away from the arrow's head. Green plus badge (`main`): our pieces that back the answer; not a
+  shield, which means the best defence. Red corner brackets (`danger`): their pieces that box the king
+  in; the tooltip says what may stand there. Nothing on pieces the trap doesn't need: faded and
+  see-through already mean other things.
 - One owner per row: a set-up row's preview keeps piece 8's idea labels; a "?" row's preview shows
   only the trap's parts.
 - The report comes first. Marks, chips and Practice order are built once it covers the London and two
@@ -33,8 +34,8 @@ that make it work, then let the learner find it on boards they haven't seen (#28
   must hold a bishop, rook or queen), by not being something (g2 may be empty but not a rook or queen),
   or on some boards only. Only "being there" pieces get a mark. Parts extend `BoardIdea`
   (`src/lesson/mistakes.ts`) so `ideaDrawings` draws them. The crosshair and corner brackets are new
-  `Drawing` kinds; the plus badge generalizes the move badge (a glyph and tone, top-left corner). All
-  use existing tones. Material won uses `exchangeGain`.
+  `Drawing` kinds; the plus badge generalizes the move badge (a glyph and tone, top-left corner).
+  Material won uses `exchangeGain`.
 - Members come from the stored set-up trees as `src/lesson/setupTree.ts` reads them, keyed with the
   existing position keys, and answers from `punishingReply`; no second derivation.
 - Members are ordered by the opponent's reach to them; our moves' frequencies are never read.
