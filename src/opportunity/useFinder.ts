@@ -8,11 +8,12 @@ import {
 import { INITIAL_FEN } from 'chessops/fen';
 import { use, useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
 
-import { useNeedsStockfish } from '@/engine/demand';
+import { useNeedsPatricia, useNeedsStockfish } from '@/engine/demand';
 import type { Color } from '@/game/replay';
 import type { Lesson, Uci } from '@/lesson/lesson';
 import { guideOrder } from '@/lesson/mistakes';
 import {
+  type AnalysisSearch,
   analysisError,
   analysisKey,
   getAnalysis,
@@ -21,6 +22,7 @@ import {
 } from '@/resources/analysis';
 import { getExplorerCounts } from '@/resources/explorer';
 import { getMaiaShares } from '@/resources/maia';
+import { widerRanks } from '@/stockfish/engine';
 
 import { LIVE_SETUP_LIMITS, LIVE_SETUP_SKETCHES, MIN_GAMES } from './limits';
 import {
@@ -89,8 +91,8 @@ const REPLIES_AT_ONCE = 4;
  * (the replies from `ask.source`, Stockfish lite's analyses), worked out
  * again as they arrive, so nothing is stored but the answers (`useStoreWalk`).
  * The estimate asks nearest first, so the closest set-ups show within
- * seconds and the rest follow, until it has sketched `LIVE_SETUP_SKETCHES`
- * positions; `more` lets it go on. Pass no `ask` while the screen isn't in
+ * seconds and the rest follow, until it has sketched its budget
+ * (`LIVE_SETUP_SKETCHES`); `more` lets it go on. Pass no `ask` while the screen isn't in
  * front: nothing is worked out or asked for.
  *
  * ```ts
@@ -171,11 +173,12 @@ const nearestFirst = (requests: readonly Request[]) =>
 /**
  * `walk` (a pure walk of the answers so far, like `estimateSetups`) on
  * `ask`, worked out from the answers in the store (the replies from
- * `ask.source`, Stockfish's analyses) again as they arrive, asking for the
- * missing ones: the replies a few at a time, and Stockfish's one at a time
- * behind every search a screen shows (`getAnalysisBehind`), so the board's
- * own searches never wait for it. An answer that failed is not asked again
- * until `retry`. `walk` must keep its identity between renders.
+ * `ask.source`, Stockfish's and Patricia's analyses) again as they arrive,
+ * asking for the missing ones: the replies a few at a time, and each
+ * engine's one at a time behind every search a screen shows
+ * (`getAnalysisBehind`), so the board's own searches never wait for it. An
+ * answer that failed is not asked again until `retry`. `walk` must keep its
+ * identity between renders.
  */
 function useStoreWalk<R extends { readonly requests: readonly Request[] }>(
   ask: FinderAsk | undefined,
@@ -189,9 +192,12 @@ function useStoreWalk<R extends { readonly requests: readonly Request[] }>(
     if (!ask) return undefined;
     const { line, side, source, lesson } = ask;
     const replies = replyStore(ctrl, source);
+    const analysis = (search: AnalysisSearch, spot: Spot) =>
+      ctrl.get(PositionAnalysis, analysisKey(search, spot.line), state);
     const answers: Answers = {
       replies: (spot) => replies.at(spot, state),
-      analysis: (spot) => ctrl.get(PositionAnalysis, analysisKey('stockfish', spot.line), state),
+      analysis: (spot, ranks) => analysis(searchOf('sketch', ranks), spot),
+      patricia: (spot, ranks) => analysis(searchOf('patricia', ranks), spot),
       guideMoves: lesson
         ? ({ key }) => {
             const moves = guideOrder(lesson, key, side);
@@ -201,10 +207,10 @@ function useStoreWalk<R extends { readonly requests: readonly Request[] }>(
     };
     const result = walk({ start: INITIAL_FEN, line, side, answers });
     // An answer that failed is not asked again: the walk goes on where it can.
-    const isFailed = ({ kind, spot }: Request) =>
+    const isFailed = ({ kind, spot, ranks }: Request) =>
       kind === 'replies'
         ? replies.failed(spot, state)
-        : analysisError(ctrl, 'stockfish', spot.line, state) !== undefined;
+        : analysisError(ctrl, searchOf(kind, ranks), spot.line, state) !== undefined;
     return {
       asking: result.requests.filter((request) => !isFailed(request)),
       failed: result.requests.filter(isFailed),
@@ -213,12 +219,12 @@ function useStoreWalk<R extends { readonly requests: readonly Request[] }>(
   }, [ask, ctrl, state, walk]);
 
   const asking = worked?.asking ?? NO_REQUESTS;
-  const search = asking.find(({ kind }) => kind !== 'replies');
-  useNeedsStockfish(search !== undefined);
-  useSubscription(
-    getAnalysisBehind,
-    ...(search ? (['stockfish', search.spot.line] as const) : ([null] as const)),
-  );
+  const stockfish = asking.find(({ kind }) => kind === 'sketch' || kind === 'full');
+  const patricia = asking.find(({ kind }) => kind === 'patricia');
+  useNeedsStockfish(stockfish !== undefined);
+  useNeedsPatricia(patricia !== undefined);
+  useSearchBehind(stockfish);
+  useSearchBehind(patricia);
   // As text, so the effect runs again only when the positions asked about change.
   const wanted = JSON.stringify(
     asking
@@ -243,9 +249,9 @@ function useStoreWalk<R extends { readonly requests: readonly Request[] }>(
       ask && failed.length
         ? () => {
             const replies = replyStore(ctrl, ask.source);
-            for (const { kind, spot } of failed) {
+            for (const { kind, spot, ranks } of failed) {
               if (kind === 'replies') void replies.again(spot);
-              else void ctrl.invalidate(getAnalysis, 'stockfish', spot.line);
+              else void ctrl.invalidate(getAnalysis, searchOf(kind, ranks), spot.line);
             }
           }
         : undefined,
@@ -253,6 +259,27 @@ function useStoreWalk<R extends { readonly requests: readonly Request[] }>(
 }
 
 const NO_REQUESTS: readonly Request[] = [];
+
+/**
+ * The search that answers a request of `kind` for `ranks` moves: Patricia's,
+ * or Stockfish's, which ranks its own only where it needs more moves than
+ * the app's search (`widerRanks`).
+ */
+function searchOf(kind: Request['kind'], ranks: number | undefined): AnalysisSearch {
+  const engine = kind === 'patricia' ? 'patricia' : 'stockfish';
+  const own = engine === 'patricia' ? ranks : widerRanks(ranks);
+  return own ? { engine, ranks: own } : engine;
+}
+
+/** Runs the search `request` asks for, if any, behind every search a screen shows. */
+function useSearchBehind(request: Request | undefined) {
+  useSubscription(
+    getAnalysisBehind,
+    ...(request
+      ? ([searchOf(request.kind, request.ranks), request.spot.line] as const)
+      : ([null] as const)),
+  );
+}
 
 /**
  * The replies from `source` in the store: those at a spot, whether asking for

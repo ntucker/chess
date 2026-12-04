@@ -116,6 +116,32 @@ describe('the engine lifecycle', () => {
     ]);
   });
 
+  it('searches a position again for a watch that ranks its own number of moves, and goes back after', async () => {
+    const { print, depth, sent } = scripted();
+    print('uciok');
+    const wide = watch(['e2e4'], { ranks: 5 });
+    await decided();
+    expect(sent.slice(2)).toEqual([
+      'setoption name MultiPV value 5',
+      'ucinewgame',
+      'position startpos moves e2e4',
+      'go nodes 2000000',
+    ]);
+    const five = ['e7e5', 'c7c5', 'e7e6', 'c7c6', 'd7d5'];
+    // Three lines are not a whole depth of a five-move search.
+    depth(10, 50_000, REPLIES);
+    depth(11, 90_000, five);
+    print('bestmove e7e5');
+    expect(wide.told()).toEqual([
+      [11, five, false],
+      [11, five, true],
+    ]);
+    const usual = watch(['e2e4']);
+    await decided();
+    expect(sent.slice(-4, -2)).toEqual(['setoption name MultiPV value 3', 'ucinewgame']);
+    expect(usual.told()).toEqual([]);
+  });
+
   it('ranks only the legal moves where fewer than three are', async () => {
     const { print, depth } = scripted();
     print('uciok');

@@ -1,9 +1,10 @@
 import { describe, expect, it } from '@jest/globals';
 
 import type { Analysis } from '@/evaluation/evaluation';
+import { keyTurn } from '@/game/replay';
 import type { SetupEnds } from '@/lesson/lesson';
 
-import { at, search, START } from './opportunity.fixture';
+import { at, type Lines, search, START } from './opportunity.fixture';
 import {
   estimateSetups,
   findSetups,
@@ -328,6 +329,35 @@ describe('estimateSetups', () => {
     });
   });
 
+  it("ranks the punishing side's sketches by `ourMoves`, and the board's by `boardMoves` too", () => {
+    const board = at(`${OPENING} d3`);
+    const spot = { line: board.line, key: board.key };
+    const walk = (analysis: Answers['analysis']) =>
+      estimateSetups({
+        start: START,
+        line: board.line,
+        side: 'black',
+        answers: { replies: known.replies, analysis },
+        limits: { boardMoves: 5, ourMoves: 4 },
+      }).requests;
+    expect(walk(() => undefined)).toEqual([
+      { kind: 'sketch', spot, ranks: 4 },
+      { kind: 'sketch', spot, ranks: 5 },
+    ]);
+    // Each position's ranks: the punishing side's (Black's) `ourMoves`, the erring side's as
+    // the host ranks them.
+    const asked = new Map<string, Set<number | undefined>>();
+    walk((at, ranks) => {
+      asked.set(at.key, (asked.get(at.key) ?? new Set()).add(ranks));
+      return known.analysis(at);
+    });
+    expect(asked.get(board.key)).toEqual(new Set([4, 5]));
+    asked.delete(board.key);
+    expect(asked.size).toBeGreaterThan(0);
+    for (const [key, ranks] of asked)
+      expect(ranks).toEqual(new Set([keyTurn(key) === 'black' ? 4 : undefined]));
+  });
+
   it('stops at its sketch budget, asking for nothing past it, and says it was cut short', () => {
     const input = { start: START, line: at(OPENING).line, side: 'black' as const, answers: known };
     expect(estimateSetups(input).cut).toBe(false);
@@ -341,6 +371,29 @@ describe('estimateSetups', () => {
       limits: { sketches: 1 },
     });
     expect(none.requests.filter(({ kind }) => kind === 'sketch')).toHaveLength(1);
+  });
+
+  it("grows its sketch budget with the board's candidates past `ourMoves`", () => {
+    const sketchedWith = (ourMoves: number) => {
+      const asked = new Set<string>();
+      estimateSetups({
+        start: START,
+        line: at(`${OPENING} d3`).line,
+        side: 'black',
+        answers: {
+          replies: known.replies,
+          analysis: (spot) => {
+            asked.add(spot.key);
+            return known.analysis(spot);
+          },
+        },
+        limits: { sketches: 3, ourMoves, boardMoves: 3 },
+      });
+      return asked.size;
+    };
+    expect(sketchedWith(3)).toBe(3);
+    // One move past the board, so the board's candidates each take a budget's share.
+    expect(sketchedWith(1)).toBeGreaterThan(3);
   });
 
   it('asks for nothing past the sketch where it was cut short', () => {
@@ -361,5 +414,80 @@ describe('estimateSetups', () => {
         return result;
       });
     }
+  });
+});
+
+describe("Patricia's candidates at the board", () => {
+  // Black to move after 5.d3, where Stockfish's sketch lists only 5...Be7.
+  const BOARD = `${OPENING} d3`;
+  const board = at(BOARD);
+  const onlyBe7 = search(BOARD, [['Be7', 0.6]]);
+  /** `known`, with Stockfish listing only 5...Be7 at the board and Patricia's `moves` there (none elsewhere). */
+  const answers = (moves?: Lines): Answers => ({
+    replies: known.replies,
+    analysis: (spot) => (spot.key === board.key ? onlyBe7 : known.analysis(spot)),
+    ...(moves && {
+      patricia: (spot, ranks) =>
+        spot.key === board.key ? search(BOARD, moves.slice(0, ranks), true) : undefined,
+    }),
+  });
+  const estimate = (from: Answers, line = board.line, patriciaMoves = 5) =>
+    estimateSetups({ start: START, line, side: 'black', answers: from, limits: { patriciaMoves } });
+
+  it("tries a move Stockfish doesn't list, where a sketch after it keeps it: 5...Bc5 sets up 6.Bg5", () => {
+    expect(estimate(answers()).setups).toEqual([]);
+    const { setups, requests } = estimate(
+      answers([
+        ['Bc5', 0.5],
+        ['Be7', 0.6],
+      ]),
+    );
+    expect(requests).toEqual([]);
+    expect(setups.map(({ line }) => line)).toEqual([at(`${BOARD} Bc5`).line.slice(-1)]);
+  });
+
+  it("tries Stockfish's moves past `ourMoves` at the board the same way, from a search ranking `boardMoves`", () => {
+    const wide = search(BOARD, [
+      ['Be7', 0.6],
+      ['Bc5', 0.5],
+    ]);
+    const from: Answers = {
+      replies: known.replies,
+      analysis: (spot, ranks) =>
+        spot.key !== board.key ? known.analysis(spot) : ranks ? wide : onlyBe7,
+    };
+    const walk = (boardMoves: number) =>
+      estimateSetups({
+        start: START,
+        line: board.line,
+        side: 'black',
+        answers: from,
+        limits: { boardMoves, ourMoves: 1 },
+      });
+    expect(walk(1).setups).toEqual([]);
+    expect(walk(2).setups.map(({ line }) => line)).toEqual([at(`${BOARD} Bc5`).line.slice(-1)]);
+  });
+
+  it('keeps none that gives away too much, nor any where it reads none', () => {
+    // 5...h6 leaves Black 25%, under the gambit floor, and sacrifices nothing.
+    expect(estimate(answers([['h6', 0.5]])).setups).toEqual([]);
+    expect(estimate(answers([['Bc5', 0.5]]), board.line, 0).setups).toEqual([]);
+    // White to move at the board: Patricia would rank the erring side's moves.
+    const offTurn = estimate(answers([['Bc5', 0.5]]), at(OPENING).line);
+    expect(offTurn.requests.filter(({ kind }) => kind === 'patricia')).toEqual([]);
+  });
+
+  it("asks for Patricia's search at the board beside Stockfish's, and waits for it to be final", () => {
+    const missing: Answers = { ...answers(), patricia: () => undefined };
+    expect(estimate(missing).requests).toContainEqual({
+      kind: 'patricia',
+      spot: { line: board.line, key: board.key },
+      ranks: 5,
+    });
+    const deepening: Answers = {
+      ...answers(),
+      patricia: () => search(BOARD, [['Bc5', 0.5]]),
+    };
+    expect(estimate(deepening).setups).toEqual([]);
   });
 });

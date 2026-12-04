@@ -57,8 +57,18 @@ export type ReplySource =
 export interface Answers {
   /** The replies played at the position (one source and band for the whole run). */
   replies(spot: Spot): Replies | undefined;
-  /** Stockfish's analysis of the position: the deepest the host has, final or not. */
-  analysis(spot: Spot): Analysis | undefined;
+  /**
+   * Stockfish's analysis of the position: the deepest the host has, final or
+   * not. With `ranks`, of a search that ranks at least that many moves: one
+   * of its own where the host's usual search ranks fewer.
+   */
+  analysis(spot: Spot, ranks?: number): Analysis | undefined;
+  /**
+   * Patricia's analysis of the position, ranking `ranks` moves: the deepest
+   * the host has. A host without Patricia (Node's) has none, and the walk
+   * then asks for none.
+   */
+  patricia?(spot: Spot, ranks: number): Analysis | undefined;
   /**
    * A lesson's moves here, chosen and ordered by the guide's rule (`guideOrder`
    * in src/lesson/mistakes.ts: the opponent's most played first, the
@@ -70,12 +80,15 @@ export interface Answers {
 }
 
 /**
- * An answer the finder needs: a position's replies, a sketch (a search that
- * reached `SKETCH_DEPTH`, `src/evaluation/evaluation.ts`) or a full search (a final analysis).
+ * An answer the finder needs: a position's replies, Stockfish's sketch (a
+ * search that reached `SKETCH_DEPTH`, `src/evaluation/evaluation.ts`) or full
+ * search (a final analysis), or Patricia's final analysis; a search ranking
+ * at least `ranks` moves where it says (`Answers.analysis`).
  */
 export interface Request {
-  readonly kind: 'replies' | 'sketch' | 'full';
+  readonly kind: 'replies' | 'sketch' | 'full' | 'patricia';
   readonly spot: Spot;
+  readonly ranks?: number;
 }
 
 /** A position the walk reached, and the share of games that reach it by the move order the walk took (finds report `reachOf`). */
@@ -88,14 +101,19 @@ export interface Node extends Spot {
 export function requestLog() {
   const requests: Request[] = [];
   const asked = new Set<string>();
-  const ask = (kind: Request['kind'], spot: Spot) => {
-    const id = `${kind} ${spot.key}`;
+  const ask = (kind: Request['kind'], spot: Spot, ranks?: number) => {
+    const request = { kind, spot: { line: spot.line, key: spot.key }, ...(ranks && { ranks }) };
+    const id = requestId(request);
     if (asked.has(id)) return;
     asked.add(id);
-    requests.push({ kind, spot: { line: spot.line, key: spot.key } });
+    requests.push(request);
   };
   return { requests, ask };
 }
+
+/** What tells one request from another: its kind, position and ranks. */
+export const requestId = ({ kind, spot, ranks }: Request) =>
+  [kind, spot.key, ...(ranks ? [ranks] : [])].join(' ');
 
 /** What every step of the walk reads, and how it asks for a missing answer. */
 export interface Context {
@@ -103,7 +121,7 @@ export interface Context {
   readonly side: Color;
   readonly answers: Answers;
   readonly limits: Limits;
-  readonly ask: (kind: Request['kind'], spot: Spot) => void;
+  readonly ask: (kind: Request['kind'], spot: Spot, ranks?: number) => void;
 }
 
 /**

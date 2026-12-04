@@ -10,8 +10,10 @@
  * at a rating (./maia.ts), whose shares are estimates and never thin, worked
  * out again on each run and kept only in memory.
  * Stockfish's searches come from the app's engine in Node: sketches stop at the
- * first whole depth of `SKETCH_DEPTH`, full searches are the app's
- * (`APP_SEARCH`). Every lichess and Stockfish answer is appended to the run's
+ * first whole depth of `SKETCH_DEPTH` (ranking more moves where a request
+ * needs more than the app's search: `widerRanks`), full searches are the
+ * app's (`APP_SEARCH`). Node has no Patricia, so a walk here tries none of
+ * its moves (`Limits.patriciaMoves`). Every lichess and Stockfish answer is appended to the run's
  * own files, so a rerun asks only about positions none has seen and a stopped
  * run resumes: a lesson's are
  * answers/<lesson>-opportunities-{explorer,sketch,full}.jsonl, which no other
@@ -33,9 +35,10 @@ import {
   type Replies,
   repliesFrom,
   type Request,
+  requestId,
   type Spot,
 } from '@/opportunity/walk';
-import { APP_SEARCH } from '@/stockfish/engine';
+import { APP_SEARCH, widerRanks } from '@/stockfish/engine';
 
 import { answersFile } from './jsonLines';
 import { nodeMaiaShares } from './maia';
@@ -55,23 +58,32 @@ const ROOT = join(__dirname, '../..');
 interface SketchRow extends Pick<Analysis, 'lines' | 'depth'> {
   readonly key: string;
   readonly final?: boolean;
+  /** How many moves it ranks, where more than the app's search (`widerRanks`). */
+  readonly ranks?: number;
 }
 
-/** The first whole depth of at least `SKETCH_DEPTH` on `watch`'s engine, or the final analysis if the search ends sooner. */
-const sketch = (watch: NodeStockfish['watch'], line: readonly Uci[]) =>
+/** How the answers file tells sketches apart: by position, and ranks where a sketch has its own. */
+const sketchId = (key: string, ranks: number | undefined) => (ranks ? `${key} x${ranks}` : key);
+
+/** The first whole depth of at least `SKETCH_DEPTH` on `watch`'s engine, ranking `ranks` moves where set, or the final analysis if the search ends sooner. */
+const sketch = (watch: NodeStockfish['watch'], line: readonly Uci[], ranks: number | undefined) =>
   new Promise<Analysis>((resolve, reject) => {
     let stop: (() => void) | undefined;
     let done = false;
-    stop = watch(line, {
-      update(analysis) {
-        if (done || !sketched(analysis)) return;
-        done = true;
-        resolve(analysis);
-        // The watch may answer before it returns its stop.
-        queueMicrotask(() => stop?.());
+    stop = watch(
+      line,
+      {
+        update(analysis) {
+          if (done || !sketched(analysis)) return;
+          done = true;
+          resolve(analysis);
+          // The watch may answer before it returns its stop.
+          queueMicrotask(() => stop?.());
+        },
+        fail: reject,
       },
-      fail: reject,
-    });
+      { ranks },
+    );
   });
 
 export interface FinderHost {
@@ -140,23 +152,28 @@ async function hosts(
     : undefined;
   const sketches = answersFile<SketchRow>(
     path('sketch'),
-    (row) => row.key,
+    (row) => sketchId(row.key, row.ranks),
     () => true,
   );
   const engine = await nodeStockfish(path('full'), APP_SEARCH, engines);
   const fulls = new Map<string, Analysis>();
-  const analysis: Answers['analysis'] = ({ key }) => {
-    const row = sketches.get(key);
+  const analysis: Answers['analysis'] = ({ key }, asked) => {
+    const ranks = widerRanks(asked);
+    const row = sketches.get(sketchId(key, ranks));
     const final = row && (row.final ?? row.depth < SKETCH_DEPTH);
-    return fulls.get(key) ?? (row && { lines: row.lines, depth: row.depth, final: !!final });
+    const sketched = row && { lines: row.lines, depth: row.depth, final: !!final };
+    // A full search ranks the app's moves, so it stands in only for a sketch that ranks as many.
+    return (!ranks && fulls.get(key)) || sketched;
   };
 
   let searched = 0;
-  const search = async ({ kind, spot }: Request) => {
+  const search = async ({ kind, spot, ranks: asked }: Request) => {
+    const ranks = widerRanks(asked);
+    if (kind === 'patricia') throw new Error('Node has no Patricia');
     if (kind === 'full') fulls.set(spot.key, await engine.evaluate(spot.line, spot.key));
-    else if (!sketches.get(spot.key)) {
-      const { lines, depth, final } = await sketch(engine.watch, spot.line);
-      sketches.add({ key: spot.key, lines, depth, final });
+    else if (!sketches.get(sketchId(spot.key, ranks))) {
+      const { lines, depth, final } = await sketch(engine.watch, spot.line, ranks);
+      sketches.add({ key: spot.key, lines, depth, final, ...(ranks && { ranks }) });
     }
     if (++searched % 50 === 0) console.log(`${searched} searches`);
   };
@@ -233,8 +250,7 @@ export async function settle<T, R extends Request = Request>(
   compute: (ask: (request: R) => void) => T | undefined,
   log?: (round: number, missing: number) => void,
 ): Promise<T> {
-  const id = ({ band, kind, spot }: Request & Partial<BandRequest>) =>
-    [band, kind, spot.key].join(' ');
+  const id = (request: Request & Partial<BandRequest>) => `${request.band} ${requestId(request)}`;
   let answered = new Set<string>();
   for (let round = 1; ; round++) {
     const requests: R[] = [];

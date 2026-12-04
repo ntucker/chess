@@ -15,9 +15,10 @@
  */
 import { parseUci } from 'chessops/util';
 
-import { INACCURACY_LOSS, MISTAKE_LOSS, moveLoss } from '@/analysis/quality';
+import { INACCURACY_LOSS, MISTAKE_LOSS, type MoveLoss, moveLoss } from '@/analysis/quality';
 import {
   type Analysis,
+  finalOnly,
   forSide,
   resultEvaluation,
   scoreFor,
@@ -354,59 +355,139 @@ function setupsFrom(
   // budget (`cut`): from there it asks for nothing, so a cut run ends as soon as what it asked
   // for arrives.
   const sketched = new Set<PositionKey>();
+  // `Limits.sketches`, grown once the board's candidates are known.
+  let budget = limits.sketches;
   let cut = false;
-  const ask: typeof log = (kind, spot) => {
-    if (!cut) log(kind, spot);
+  const ask: typeof log = (...request) => {
+    if (!cut) log(...request);
   };
   const context: Context = { side, answers, limits, ask };
+  /** Whether `node` is the board, where the punishing side moves. */
+  const atBoard = (node: Node) => node.line.length === line.length && node.pos.turn === side;
   /**
    * `node`'s analysis, once it is at least a sketch (`sketchOnly`, which
    * admits a final analysis too): the host's deepest (`Answers.analysis`).
    * Once a 'full' request is answered (a set-up, a mistake confirmed at any
    * depth), its search replaces the sketch, and the walk's moves and ends
-   * read it.
+   * read it. By default the punishing side's positions rank its candidates
+   * (`ourMoves`), the erring side's as the host does; a sketch ranking more
+   * than the host's search is a search of its own, which no full search
+   * replaces.
    */
-  const sketch = (node: Node) => {
+  const sketch = (node: Node, ranks = node.pos.turn === side ? limits.ourMoves : undefined) => {
     if (!sketched.has(node.key)) {
-      if (sketched.size >= limits.sketches) {
+      if (sketched.size >= budget) {
         cut = true;
         return undefined;
       }
       sketched.add(node.key);
     }
-    const analysis = sketchOnly(answers.analysis(node));
-    if (!analysis) ask('sketch', node);
+    const analysis = sketchOnly(answers.analysis(node, ranks));
+    if (!analysis) ask('sketch', node, ranks);
     return analysis;
   };
   const full = (node: Node) => fullAnalysis(node, context);
   /** What a move `analysis` lists gives away beside its best, for the punishing side. */
   const costOf = (analysis: Analysis, uci: Uci) => moveLoss(analysis, undefined, uci, side)!.loss;
   const scoreOf = (analysis: Analysis) => scoreFor(analysis.lines[0].evaluation, side);
+  /** Stockfish's top `ourMoves` lines in `analysis`: the punishing side's own candidates. */
+  const topLines = (analysis: Analysis) => analysis.lines.slice(0, limits.ourMoves);
+  /** The moves `analysis` lists, best first. */
+  const movesOf = (analysis: Analysis | undefined): Uci[] =>
+    (analysis?.lines ?? []).flatMap(({ uci }) => uci ?? []);
+
+  /**
+   * Whether the punishing side's `uci` at `node` is worth trying, by what it
+   * gives away beside the best (`loss`) and the evaluation that judges it: a
+   * good move (under the inaccuracy limit, `INACCURACY_LOSS`), or a sacrifice
+   * (it gives up a piece, `materialGivenUp`) that keeps the score at
+   * `gambitFloor` or more. A worse move that sacrifices nothing sets no trap
+   * worth its cost.
+   */
+  const worthTrying = (node: Node, uci: Uci, { loss, evaluation }: MoveLoss) => {
+    if (loss < INACCURACY_LOSS) return true;
+    const move = parseUci(uci);
+    return (
+      scoreFor(evaluation, side) >= limits.gambitFloor &&
+      !!move &&
+      'from' in move &&
+      materialGivenUp(node.pos, move) > 0
+    );
+  };
+
+  /** `uci` as a candidate where it is judged (`judged`) and is the best (`best`) or worth trying. */
+  const asCandidate = (
+    node: Node,
+    uci: Uci,
+    judged: MoveLoss | undefined,
+    best = false,
+  ): Candidate[] =>
+    judged && (best || worthTrying(node, uci, judged)) ? [{ uci, cost: judged.loss }] : [];
 
   /**
    * The punishing side's candidates at `node`, each with what it gives away
-   * beside the best: of Stockfish's top `ourMoves`, the best, a good move
-   * (under the inaccuracy limit, `INACCURACY_LOSS`), and a sacrifice (it gives up a
-   * piece, `materialGivenUp`) that keeps the score at `gambitFloor` or more. A
-   * worse move that sacrifices nothing sets no trap worth its cost.
+   * beside the best: of Stockfish's top `ourMoves`, the best and those worth
+   * trying (`worthTrying`).
    */
   const candidates = (node: Node, analysis: Analysis) =>
-    analysis.lines.slice(0, limits.ourMoves).flatMap(({ uci, evaluation }, rank) => {
+    topLines(analysis).flatMap(({ uci }, rank) => {
       if (!uci) return [];
-      const cost = costOf(analysis, uci);
-      const move = parseUci(uci);
-      const gambit =
-        scoreFor(evaluation, side) >= limits.gambitFloor &&
-        !!move &&
-        'from' in move &&
-        materialGivenUp(node.pos, move) > 0;
-      return rank === 0 || cost < INACCURACY_LOSS || gambit ? [{ uci, cost }] : [];
+      return asCandidate(node, uci, moveLoss(analysis, undefined, uci, side), rank === 0);
     });
 
-  /** Stockfish's candidates at `node`, once it is sketched (`candidates`). */
-  const sketchedCandidates = (node: Node) => {
+  /**
+   * Patricia's top `patriciaMoves` at the board, where the punishing side
+   * moves, once its search is final; none elsewhere. Asked for beside
+   * Stockfish's search there, since it runs on its own engine.
+   */
+  const patriciaMoves = (node: Node): Uci[] => {
+    if (!limits.patriciaMoves || !answers.patricia || !atBoard(node)) return [];
+    const found = finalOnly(answers.patricia(node, limits.patriciaMoves));
+    if (!found) ask('patricia', node, limits.patriciaMoves);
+    return movesOf(found);
+  };
+
+  /**
+   * Of `moves`, those not in Stockfish's top `ourMoves` at `node`, each a
+   * candidate where it is worth trying (`worthTrying`): judged by `analysis`
+   * where it lists the move, else by a sketch after it.
+   */
+  const otherCandidates = (node: Node, analysis: Analysis, moves: readonly Uci[]) => {
+    const named = movesOf(analysis);
+    const top = topLines(analysis).map(({ uci }) => uci);
+    return moves
+      .filter((uci) => !top.includes(uci))
+      .flatMap((uci) => {
+        if (named.includes(uci))
+          return asCandidate(node, uci, moveLoss(analysis, undefined, uci, side));
+        const after = sketch(legalChild(node, uci, 0));
+        return asCandidate(node, uci, after && moveLoss(analysis, after, uci, side));
+      });
+  };
+
+  /**
+   * The moves to try at the board besides Stockfish's top `ourMoves`: its top
+   * `boardMoves`, from a search ranking that many, and Patricia's
+   * (`patriciaMoves`); none elsewhere. The wider search only names them: each
+   * is judged against the board's own sketch (`otherCandidates`), since
+   * ranking more moves to the same depth moves the best one's evaluation, and
+   * with it every loss (from the Italian board, 4.c3 0.23 pawns with 3 lines,
+   * 0.43 with 5).
+   */
+  const boardOthers = (node: Node): Uci[] => {
+    if (!atBoard(node)) return [];
+    const wide = limits.boardMoves > limits.ourMoves ? sketch(node, limits.boardMoves) : undefined;
+    return [...new Set([...movesOf(wide), ...patriciaMoves(node)])];
+  };
+
+  /** The candidates at `node`, once it is sketched: Stockfish's, then the board's others (`boardOthers`). */
+  const sketchedCandidates = (node: Node): Candidate[] => {
+    // Asked first, so Patricia searches beside Stockfish.
+    const others = boardOthers(node);
     const analysis = sketch(node);
-    return analysis ? candidates(node, analysis) : [];
+    return analysis
+      ? [...candidates(node, analysis), ...otherCandidates(node, analysis, others)]
+      : [];
   };
 
   /** Past the entering move: the moves the walk tries (`triedMoves`), each with what it gives away. */
@@ -588,7 +669,11 @@ function setupsFrom(
   for (const node of walk) {
     if (cut) break;
     if (node.pos.turn === side) {
-      for (const { uci, cost } of candidatesAt ? candidatesAt(node) : sketchedCandidates(node)) {
+      const found = candidatesAt ? candidatesAt(node) : sketchedCandidates(node);
+      // Each first move past `ourMoves` adds a first move's share of the budget (`Limits.sketches`).
+      if (atBoard(node))
+        budget = limits.sketches * Math.max(1, found.length / Math.max(1, limits.ourMoves));
+      for (const { uci, cost } of found) {
         const next = walk.play(node, uci, false);
         const known = entered.get(next.key) ?? { node: next, ways: [] };
         if (!known.ways.some((way) => way.from.key === node.key))

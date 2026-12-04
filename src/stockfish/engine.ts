@@ -14,6 +14,14 @@ import { createUciEngine, type SearchBudget } from '@/engine/uciEngine';
 export const APP_SEARCH: SearchBudget = { ranks: 3, nodes: 2_000_000 };
 
 /**
+ * `ranks` where a search must rank more moves than the app's (`APP_SEARCH`),
+ * as a search of its own (`WatchOptions.ranks`); undefined where the app's
+ * own ranks enough.
+ */
+export const widerRanks = (ranks: number | undefined) =>
+  ranks !== undefined && ranks > APP_SEARCH.ranks ? ranks : undefined;
+
+/**
  * Full Stockfish's search, for the opponent's move alone: one move, and
  * 1,000,000 positions. Its large network visits positions about 1.8 times
  * slower than lite's, so this takes about as long as `APP_SEARCH` (3.4 s
