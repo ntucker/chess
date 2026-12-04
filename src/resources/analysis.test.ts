@@ -203,6 +203,45 @@ describe('AnalysisManager', () => {
     engine.detach();
   });
 
+  it('searches a position ranking its own number of moves into a record of its own, behind, and retries it once it gave up', async () => {
+    const { controller, sent, engine, stored } = setUp();
+    const wide = { engine: 'stockfish', ranks: 5 } as const;
+    controller.subscribe(getAnalysisBehind, wide, ['e2e4']);
+    await waitForSearch(sent, 'e2e4');
+    expect(sent).toContain('setoption name MultiPV value 5');
+    const five = ['c7c5', 'e7e5', 'e7e6', 'c7c6', 'd7d5'];
+    five.forEach((move, i) =>
+      engine.receive(`info depth 9 multipv ${i + 1} score cp ${20 - i} nodes 9000 pv ${move}`),
+    );
+    const ranked = () =>
+      controller.get(
+        PositionAnalysis,
+        { engine: 'stockfish', moves: 'e2e4', ranks: 5 },
+        controller.getState(),
+      );
+    expect(ranked()?.lines.map(({ uci }) => uci)).toEqual(five);
+    expect(stored('e2e4')).toBeUndefined();
+    engine.receive('bestmove c7c5');
+    expect(ranked()?.final).toBe(true);
+    // A search of another position gives up: the error is its own, and retrying searches it again.
+    sent.length = 0;
+    controller.subscribe(getAnalysisBehind, wide, ['e2e4', 'e7e5']);
+    await waitForSearch(sent, 'e2e4 e7e5');
+    engine.receive('bestmove d2d4');
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(analysisError(controller, wide, ['e2e4', 'e7e5'], controller.getState())).toBeDefined();
+    expect(analysisError(controller, 'stockfish', ['e2e4', 'e7e5'], controller.getState())).toBe(
+      undefined,
+    );
+    sent.length = 0;
+    await controller.invalidate(getAnalysis, wide, ['e2e4', 'e7e5']);
+    await waitForSearch(sent, 'e2e4 e7e5');
+    controller.unsubscribe(getAnalysisBehind, wide, ['e2e4']);
+    controller.unsubscribe(getAnalysisBehind, wide, ['e2e4', 'e7e5']);
+    await new Promise((resolve) => setTimeout(resolve));
+    engine.detach();
+  });
+
   it('searches again a background search that gave up, once it is invalidated', async () => {
     const { controller, sent, engine } = setUp();
     controller.subscribe(getAnalysisBehind, 'stockfish', ['e2e4']);

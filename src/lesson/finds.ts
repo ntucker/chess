@@ -45,7 +45,7 @@ export interface FindFragment extends MarkScores {
 
 type Entry = Omit<LessonPosition, 'moves'> & { moves: LessonMove[] };
 
-/** An expected score as the lesson file keeps it: to a thousandth, finer than any screen shows. */
+/** An expected score or share as the lesson file keeps it: to a thousandth, finer than any screen shows. */
 export const thousandths = (score: number) => Math.round(score * 1000) / 1000;
 
 /** `mistake` with `scores` as the lesson file keeps them, replacing any it had. */

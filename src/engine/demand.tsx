@@ -19,14 +19,21 @@ import { useSettings } from '@/settings/SettingsProvider';
  */
 export const KEEP_MS = 60_000;
 
-/** Lets a screen add itself to, or take itself off, the count of screens that need Stockfish. */
-const DemandContext = createContext<Dispatch<SetStateAction<number>> | null>(null);
+/** The engines a screen can say it needs (`useNeedsStockfish`, `useNeedsPatricia`). */
+type Needed = 'stockfish' | 'patricia';
+
+/** How many screens need each engine. */
+type Screens = Readonly<Record<Needed, number>>;
+
+/** Lets a screen add itself to, or take itself off, the count of screens that need an engine. */
+const DemandContext = createContext<Dispatch<SetStateAction<Screens>> | null>(null);
 
 /**
  * Runs each engine while something needs it: Stockfish lite while the
  * evaluation bar or the opponent uses it, or a screen calls
  * `useNeedsStockfish(true)` (a lesson, which always labels moves with it),
- * and full Stockfish or Patricia while it's the opponent. Once
+ * full Stockfish while it's the opponent, and Patricia while it's the
+ * opponent or a screen calls `useNeedsPatricia(true)`. Once
  * nothing needs one, it stops after `KEEP_MS`, which frees its memory. The
  * root layout renders it once around every screen, with `<StockfishHost />`
  * as `liteHost`, `<FullStockfishHost />` as `fullHost` and `<PatriciaHost />` as
@@ -45,10 +52,12 @@ export function EnginesWhileNeeded({
   readonly children: ReactNode;
 }) {
   const { evaluationEngine, opponent } = useSettings();
-  const [screens, setScreens] = useState(0);
-  const lite = useKept(evaluationEngine === 'stockfish' || opponent === 'stockfish' || screens > 0);
+  const [screens, setScreens] = useState<Screens>({ stockfish: 0, patricia: 0 });
+  const lite = useKept(
+    evaluationEngine === 'stockfish' || opponent === 'stockfish' || screens.stockfish > 0,
+  );
   const full = useKept(opponent === 'stockfish-full');
-  const patricia = useKept(isPatricia(opponent));
+  const patricia = useKept(isPatricia(opponent) || screens.patricia > 0);
   return (
     <DemandContext value={setScreens}>
       {children}
@@ -76,11 +85,19 @@ function useKept(needed: boolean): boolean {
  * A screen whose requests need it says so here rather than the root guessing
  * from routes.
  */
-export function useNeedsStockfish(needed: boolean) {
+export const useNeedsStockfish = (needed: boolean) => useNeeds('stockfish', needed);
+
+/** Keeps Patricia running while `needed`, beside what the settings ask for, as `useNeedsStockfish` does Stockfish. */
+export const useNeedsPatricia = (needed: boolean) => useNeeds('patricia', needed);
+
+/** Counts the calling screen among those that need `engine` while `needed`. */
+function useNeeds(engine: Needed, needed: boolean) {
   const setScreens = requireProvider(use(DemandContext), 'EnginesWhileNeeded');
   useEffect(() => {
     if (!needed) return;
-    setScreens((screens) => screens + 1);
-    return () => setScreens((screens) => screens - 1);
-  }, [needed, setScreens]);
+    const add = (by: number) =>
+      setScreens((screens) => ({ ...screens, [engine]: screens[engine] + by }));
+    add(1);
+    return () => add(-1);
+  }, [engine, needed, setScreens]);
 }

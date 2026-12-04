@@ -5,6 +5,12 @@
  */
 import type { LessonMove, LessonPosition, SetupMove, SetupNode } from './lesson';
 
+/** A position fewer of a band's games reach is too thin to judge by them: the finder asks Maia there (`repliesAt`). */
+export const MIN_GAMES = 100;
+
+/** Whether `games` (a position's, or a bound on them) are too few to judge by (`MIN_GAMES`). */
+export const thinBy = (games: number | undefined) => games !== undefined && games < MIN_GAMES;
+
 /** A rating band: an index into `Lesson.popularity.ratingBands`, or every band summed. */
 export type Band = number | 'all';
 
@@ -39,14 +45,23 @@ export function moveShare(
 /**
  * Each of `entry`'s moves' share in `band` (`moveShare`), by move: undefined
  * for a move without counts there, and for every move without a band.
- * `entry` is a lesson position or a node of a set-up's lines (`SetupNode`).
+ * `entry` is a lesson position or a node of a set-up's lines (`SetupNode`);
+ * where fewer than `MIN_GAMES` of the band's games reach a node, its moves'
+ * shares are Maia's (`SetupMove.estimate`).
  */
 export function bandShare<M extends LessonMove | SetupMove>(
   entry: (LessonPosition | SetupNode) & { readonly moves: readonly M[] },
   band: number | undefined,
 ) {
-  const count = (move: M) => (band === undefined ? undefined : moveGames(move, band));
-  const listed = entry.moves.reduce((sum, move) => sum + (count(move) ?? 0), 0);
-  const total = band === undefined ? undefined : positionGames(entry, band);
-  return (move: M) => moveShare(count(move), listed, total);
+  if (band === undefined) return () => undefined;
+  const listed = entry.moves.reduce((sum, move) => sum + (moveGames(move, band) ?? 0), 0);
+  const total = positionGames(entry, band);
+  const estimated = thinBy(total);
+  return (move: M) =>
+    (estimated ? estimateIn(move, band) : undefined) ??
+    moveShare(moveGames(move, band), listed, total);
 }
+
+/** Maia's share of `move` in `band`, where a set-up's tree stores one (`SetupMove.estimate`). */
+const estimateIn = (move: LessonMove | SetupMove, band: number) =>
+  'estimate' in move ? move.estimate?.[band] : undefined;
