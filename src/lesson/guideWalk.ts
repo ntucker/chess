@@ -130,8 +130,9 @@ interface Walker {
 /**
  * `lesson` cut to the moves `route` plays from its start, with the lesson's
  * own counts, then the lines `walkLines` adds from where `route` ends,
- * counted by `countsOf`. A position past the lesson's lines is in the
- * variation of the last position on `route` before it that the lesson has.
+ * counted by `countsOf`. A position on `route` the lesson lacks is in the
+ * variation of the last entry before it; one past `route`, in that of the last
+ * entry on `route`.
  */
 function buildWalk(
   lesson: Lesson,
@@ -141,9 +142,9 @@ function buildWalk(
 ): Lesson {
   const positions: Record<PositionKey, LessonPosition> = {};
   const pos = parsePosition(lesson.start)!;
-  // A position the lesson lacks takes the variation of the last entry played before it, from
-  // entries only: the line ends a file keeps none for (`impliedEnds`) need a whole replay of the
-  // lesson. `checkLesson` requires an entry at the start.
+  // The variation of the last entry played, which `entryAt` gives a position the lesson lacks.
+  // From entries only: the line ends a file keeps none for (`impliedEnds`) need a whole replay of
+  // the lesson. `checkLesson` requires an entry at the start.
   let variation = lesson.positions[positionKey(pos)].variation;
   const entryAt = (at: PositionKey) => {
     const known = lesson.positions[at];
@@ -178,7 +179,6 @@ function buildWalk(
     play(pos, uci, {}, lessonCounts);
     variation = lesson.positions[positionKey(pos)]?.variation ?? variation;
   }
-  // Past the route, every position the lesson lacks takes the last entry's on it.
   walkLines({ play, reach }, pos);
   return { ...lesson, positions };
 }
