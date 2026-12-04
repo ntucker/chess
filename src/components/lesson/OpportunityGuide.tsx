@@ -155,14 +155,11 @@ export function OpportunityGuide({
       <View style={styles.head}>
         <IconActions actions={[{ icon: 'arrow-back', tip: 'Close the guide', onPress: onBack }]} />
         {/* Practice tests the trap, so its name, meters and idea, which give it away, wait for Explore. */}
-        {practice ? (
-          <GuideTitle guide={{ ...guide, name: undefined }} />
-        ) : (
-          <>
-            <GuideTitle guide={guide} spoken={spokenMeters(meters)} />
-            <Meters {...meters} meter={styles.meter} />
-          </>
-        )}
+        <GuideTitle
+          guide={practice ? { ...guide, name: undefined } : guide}
+          spoken={practice ? undefined : spokenMeters(meters)}
+        />
+        {practice ? null : <Meters {...meters} meter={styles.meter} />}
         {measure?.running ? (
           <Tip tip={MEASURING_TIP}>
             <Spinner size="sm" tone="accent" label="Searching its lines" />

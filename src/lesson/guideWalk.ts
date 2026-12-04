@@ -7,7 +7,7 @@
  */
 import type { Chess } from 'chessops/chess';
 
-import { parsePosition, playMove, positionKey } from '@/game/replay';
+import { lastStep, parsePosition, playMove, positionKey } from '@/game/replay';
 
 import { cached } from './cache';
 import { countedReplies } from './cleanRun';
@@ -45,41 +45,31 @@ function buildWalk(lesson: Lesson, { key, line }: GuideRoute): Lesson {
     const known = lesson.positions[at];
     return (positions[at] ??= known ? { ...known, moves: [] } : { variation, moves: [] });
   };
-  /** Adds the move `uci` at `at`, the lesson's own where it has one. */
-  const add = (
-    at: PositionKey,
-    uci: Uci,
-    learner: boolean,
-    stored: Pick<LessonMove, 'games' | 'mistake'> = {},
-  ) => {
+  /** Adds `move` at `at` unless it is there already; says whether it did. */
+  const add = (at: PositionKey, move: LessonMove) => {
     const entry = entryAt(at);
-    if (entry.moves.some((move) => move.uci === uci)) return;
+    if (entry.moves.some(({ uci }) => uci === move.uci)) return false;
+    positions[at] = { ...entry, moves: [...entry.moves, move] };
+    return true;
+  };
+  /**
+   * Adds the move `uci` at `pos`, the lesson's own where it has one, and
+   * plays it. At the learner's turn the lesson's book moves there are added
+   * too, each ending its line unless the walk goes on from where it leads.
+   */
+  const play = (pos: Chess, uci: Uci, stored: Pick<LessonMove, 'games' | 'mistake'> = {}) => {
+    const at = positionKey(pos);
     const own = guideMove(lesson, at, uci);
-    const move: LessonMove = {
+    const learner = pos.turn === lesson.side;
+    add(at, {
       ...stored,
       ...own,
       uci,
       // The guide's move where the book plays another or none: book only in this walk.
       ...(learner && !own?.book && { guided: true }),
-    };
-    positions[at] = { ...entry, moves: [...entry.moves, move] };
-  };
-  /**
-   * Adds the move `uci` at `pos` and plays it. At the learner's turn the
-   * lesson's book moves there are added too, each ending its line unless the
-   * walk goes on from where it leads.
-   */
-  const play = (pos: Chess, uci: Uci, stored?: Pick<LessonMove, 'games' | 'mistake'>) => {
-    const at = positionKey(pos);
-    const learner = pos.turn === lesson.side;
-    add(at, uci, learner, stored);
-    const books = learner ? (lesson.positions[at]?.moves ?? []) : [];
-    for (const { uci: book } of books.filter((move) => move.book && move.uci !== uci)) {
-      add(at, book, learner);
-      const after = pos.clone();
-      playMove(after, book);
-      entryAt(positionKey(after));
-    }
+    });
+    const books = learner ? (lesson.positions[at]?.moves.filter(({ book }) => book) ?? []) : [];
+    for (const book of books) if (add(at, book)) entryAt(lastStep([book.uci], pos.clone()).key);
     playMove(pos, uci);
   };
   /** The stored `node` at `pos`, each line walked to its end. */
