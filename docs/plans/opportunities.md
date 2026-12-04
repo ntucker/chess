@@ -266,11 +266,12 @@ setting.
 - **Minimum games**: a position fewer than 100 games reach (in the band) is too thin to judge by its
   counts: where the lichess host marks it thin (`repliesFrom`), or, without asking, where the counts
   along the way show fewer play into it (the most any way in has shown so far). There Maia's
-  estimate for the band stands in (`repliesAt`, which the walk, Act III and the importer's gain per
-  band at a cue all read); the walk carries the count down, so the positions after it ask Maia
-  alone. A later way in that shows enough lifts it: the walk walks it again by its counts and
-  forgets the moves it took there and the positions only those reached (`Walk.holds`). A Maia run
-  has no thin positions; its walk ends at the reach floor and the ply cap.
+  estimate for the band stands in (`repliesAt`, which every reader of a band's replies goes
+  through: the walk, the finder's cue, Act III and the importer's gain per band at a cue); the walk
+  carries the count down, so the positions after it ask Maia alone. A later way in that shows
+  enough lifts it: the walk walks it again by its counts and forgets the moves it took there and the
+  positions only those reached (`Walk.holds`). A Maia run has no thin positions; its walk ends at
+  the reach floor and the ply cap.
 - **Line to pass**: an opportunity whose mistake `countedReplies` counts (`src/lesson/cleanRun.ts`:
   10% over all bands, or the most played reply). Other finds show in the list and the finder but are
   never required. Piece C adds one exception to `countedReplies`, beside `COUNTED_SHARE`: a marked
@@ -328,13 +329,13 @@ Tests use hand-made fixture answers, including the Stafford 6.Bg5 find.
   the side looking for opportunities, the limits, and lookups for the replies (each move's share of
   the games at the position, and whether the position is too thin to judge; `repliesFrom` turns
   lichess counts into that, dropping moves `recordedMove` rejects but counting their games), Maia's
-  estimate where they are thin, analyses (sketch or final) and the guide's moves (a lesson's moves
-  at a position, by the choice rule `guideOrder`) that the host has so far. It returns the finds so
-  far (kept, dropped as not clearly better, and off the guide; Rules) and the requests still
-  missing, most useful first: a position's replies, a sketch, or a full search, each naming its line
-  and position. It takes no band, since the host's answers belong to one. The script loops over it;
-  the app derives it from the store. No async generator and no queue. The hosts take the guide's
-  moves from `guideOrder`.
+  estimate where the counts are thin, analyses (sketch or final) and the guide's moves (a lesson's
+  moves at a position, by the choice rule `guideOrder`) that the host has so far. It returns the
+  finds so far (kept, dropped as not clearly better, and off the guide; Rules) and the requests
+  still missing, most useful first: a position's replies, a sketch, or a full search, each naming
+  its line and position. It takes no band, since the host's answers belong to one. The script loops
+  over it; the app derives it from the store. No async generator and no queue. The hosts take the
+  guide's moves from `guideOrder`.
 - The walk is best-first by reach from the start (reach 1), on `LikeliestFirst`
   (`src/lesson/likeliestFirst.ts`, made generic over what it holds). At the erring side's turn it
   screens every reply over the share floor with a sketch, confirms each reply at or over the cost
