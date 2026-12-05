@@ -19,6 +19,7 @@ import { type NodeEngine, sendTo, startNodeEngine } from '@/stockfish/node';
 import type { Evaluate } from './engineCheck';
 import { enginePool, type PoolEngine, type PoolWatch } from './enginePool';
 import { answersFile } from './jsonLines';
+import { shareRunning } from './shareRunning';
 
 /**
  * The engine check's search: the best move, from 100,000 positions (about
@@ -54,8 +55,8 @@ export interface NodeStockfish {
  * position asked for while it is being searched waits for that search. An
  * engine that crashes or stops answering is replaced; a position that stops
  * `TRIES` engines (src/engine/uciEngine.ts) rejects its search, and an engine
- * that can't be started, or stops more than `MAX_RESTARTS` times, ends the
- * import.
+ * that can't be started at first, or stops more than `MAX_RESTARTS` times
+ * (a replacement failing to start included), ends the import.
  */
 export async function nodeStockfish(
   cacheFile: string,
@@ -74,7 +75,7 @@ export async function nodeStockfish(
     (row) => row.key,
     (row) => row.search === checkSearch,
   );
-  const searching = new Map<string, Promise<FinalAnalysis>>();
+  const searching = shareRunning<FinalAnalysis>();
   let searched = 0;
   const searchAndKeep = async (line: readonly string[], key: string) => {
     const analysis = await finalAnalysis((watcher) => pool.watch(line, watcher));
@@ -96,12 +97,7 @@ export async function nodeStockfish(
       const { best, ...evaluation } = known.evaluation;
       return settledAnalysis(evaluation, best);
     }
-    let running = searching.get(key);
-    if (!running) {
-      running = searchAndKeep(line, key).finally(() => searching.delete(key));
-      searching.set(key, running);
-    }
-    return running;
+    return searching(key, () => searchAndKeep(line, key));
   };
   return { evaluate, saveUsed: cache.saveUsed, stop: pool.stop, watch: pool.watch };
 }
@@ -115,7 +111,7 @@ async function startEngine(search: SearchBudget): Promise<PoolEngine> {
   // Searches wait for the next engine, so a restart that can't happen would hang the import.
   const restart = () => {
     if (++restarts > MAX_RESTARTS) giveUp(`Stockfish stopped ${restarts} times`);
-    else connect().catch(giveUp);
+    else connect().catch(restart);
   };
   const connect = async () => {
     engine?.terminate?.();

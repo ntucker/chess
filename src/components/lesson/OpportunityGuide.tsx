@@ -53,8 +53,9 @@ interface Props {
   readonly marks: ReadonlyMap<string, Mark>;
   /**
    * In Practice, the replies a run passes (`countedBranches`), listed with
-   * their marks alone: the tree and the learner's answers stay hidden, as the
-   * candidate list does, and the rows neither jump nor preview.
+   * their marks alone: the tree, the learner's answers and the guide's name,
+   * meters and idea stay hidden, as the candidate list does, and the rows
+   * neither jump nor preview.
    */
   readonly practice?: readonly GuideReply[];
   /** The learner picks a row: the game goes to that branch, `path` the moves from the set-up. */
@@ -153,12 +154,12 @@ export function OpportunityGuide({
     <View style={styles.guide}>
       <View style={styles.head}>
         <IconActions actions={[{ icon: 'arrow-back', tip: 'Close the guide', onPress: onBack }]} />
-        {/* Practice tests the trap, so its name and idea, which give it away, wait for Explore. */}
+        {/* Practice tests the trap, so its name, meters and idea, which give it away, wait for Explore. */}
         <GuideTitle
           guide={practice ? { ...guide, name: undefined } : guide}
-          spoken={spokenMeters(meters)}
+          spoken={practice ? undefined : spokenMeters(meters)}
         />
-        <Meters {...meters} meter={styles.meter} />
+        {practice ? null : <Meters {...meters} meter={styles.meter} />}
         {measure?.running ? (
           <Tip tip={MEASURING_TIP}>
             <Spinner size="sm" tone="accent" label="Searching its lines" />

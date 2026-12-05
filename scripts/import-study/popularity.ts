@@ -16,6 +16,7 @@ import {
 import type { MoveCounts } from '@/opportunity/walk';
 
 import { answersFile } from './jsonLines';
+import { shareRunning } from './shareRunning';
 import { played } from './study';
 
 export type { MoveCounts };
@@ -48,6 +49,12 @@ interface ExplorerOptions {
    * appended to as answers arrive, so a stopped crawl resumes where it left off.
    */
   readonly cacheFile: string;
+  /**
+   * Another step's answers file, read (unless `fresh`) when `cacheFile`
+   * lacks an answer and before lichess is asked: an answer there with its
+   * total is copied into `cacheFile`, so a rerun reads it there.
+   */
+  readonly fallbackFile?: string;
   /** Ask lichess again about everything, replacing the file's answers once saved. */
   readonly fresh?: boolean;
   /** The date an answer lichess gives now is stamped with (default: today, UTC). */
@@ -105,17 +112,22 @@ const importerFetch =
 const isNetworkFailure = (error: unknown) =>
   error instanceof TypeError && error.message === 'fetch failed';
 
+/** Whether `row` records the total games reaching its position; rows written before totals were kept lack it. */
+const hasTotal = (row: ExplorerRow) => row[3] !== undefined;
+
 const ALL_BANDS: readonly boolean[] = RATING_BANDS.map(() => true);
 const NO_BANDS: readonly boolean[] = RATING_BANDS.map(() => false);
 
 /**
- * The lichess explorer, answering from `cacheFile` first. The file keeps
- * lichess's own UCI (castling as the king taking its rook, `e1h1`); answers
- * use the lesson's (`e1g1`).
+ * The lichess explorer, answering from `cacheFile` first, then from `fallbackFile`.
+ * The files keep lichess's own UCI (castling as the king taking its rook,
+ * `e1h1`); answers use the lesson's (`e1g1`). A position asked for while
+ * lichess is being asked about it waits for that answer.
  */
 export function lichessExplorer({
   token,
   cacheFile,
+  fallbackFile,
   fresh = false,
   today = new Date().toISOString().slice(0, 10),
   fetch: get = fetch,
@@ -126,21 +138,37 @@ export function lichessExplorer({
     ([id]) => id,
     () => !fresh,
   );
+  const fallback =
+    fallbackFile && !fresh
+      ? answersFile<ExplorerRow>(
+          fallbackFile,
+          ([id]) => id,
+          () => true,
+        )
+      : undefined;
   let answeredOn: string | undefined;
   const askLichess = pacedExplorer({ fetch: importerFetch(get, sleep), sleep });
   const ask: Explorer = async (key, band, { total: needed = false } = {}) => {
     const id = `${band} ${key}`;
     const cached = cache.get(id);
     const [, counts, date, total] =
-      cached && (!needed || cached[3] !== undefined) ? cached : await fetched(id, key, band);
+      cached && (!needed || hasTotal(cached)) ? cached : await fetched(id, key, band);
     if (!answeredOn || date > answeredOn) answeredOn = date;
     return { counts: recordedCounts(key, counts), ...(total !== undefined && { total }) };
   };
-  const fetched = async (id: string, key: PositionKey, band: number): Promise<ExplorerRow> => {
-    const { counts, total } = await askLichess(key, band, token);
-    const row: ExplorerRow = [id, counts, today, total];
-    cache.add(row);
-    return row;
+  const asking = shareRunning<ExplorerRow>();
+  const fetched = (id: string, key: PositionKey, band: number): Promise<ExplorerRow> => {
+    const known = fallback?.get(id);
+    if (known && hasTotal(known)) {
+      cache.add(known);
+      return Promise.resolve(known);
+    }
+    return asking(id, async () => {
+      const { counts, total } = await askLichess(key, band, token);
+      const row: ExplorerRow = [id, counts, today, total];
+      cache.add(row);
+      return row;
+    });
   };
   return {
     ask,

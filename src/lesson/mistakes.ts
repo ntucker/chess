@@ -20,6 +20,7 @@ import type {
   PositionKey,
   Uci,
 } from './lesson';
+import { playsAsBook } from './lesson';
 import { sameLine } from './openings';
 import { guideMove } from './select';
 import { mostPlayedFirst } from './share';
@@ -48,10 +49,10 @@ export type BoardNote = Note<BoardIdea>;
 
 /**
  * The guide's moves at `key` that a line through it may play, in the file's
- * order: where the learner punishes, its book moves, or off the book, where
- * it has none, every move it doesn't mark as a mistake; where the opponent
- * punishes, every move it doesn't mark; where the erring side is to move,
- * every move.
+ * order: where the learner punishes, its book moves and an opened guide's
+ * (`playsAsBook`), or off the book, where it has none, every move it doesn't
+ * mark as a mistake; where the opponent punishes, every move it doesn't mark;
+ * where the erring side is to move, every move.
  */
 export function guideMoves(
   lesson: Lesson,
@@ -60,11 +61,11 @@ export function guideMoves(
 ): readonly LessonMove[] {
   const moves = lesson.positions[key]?.moves ?? [];
   const toMove = keyTurn(key);
-  const book = moves.filter((move) => move.book);
+  const booked = moves.filter(playsAsBook);
   return toMove !== punishing
     ? moves
-    : toMove === lesson.side && book.length > 0
-      ? book
+    : toMove === lesson.side && booked.length > 0
+      ? booked
       : moves.filter((move) => !move.mistake);
 }
 

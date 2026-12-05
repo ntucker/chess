@@ -7,7 +7,7 @@
  */
 import type { Chess } from 'chessops/chess';
 
-import { parsePosition, playMove, positionKey } from '@/game/replay';
+import { lastStep, parsePosition, playMove, positionKey } from '@/game/replay';
 
 import { cached } from './cache';
 import { countedReplies } from './cleanRun';
@@ -16,74 +16,61 @@ import type { GuideReply, OpportunityGuide } from './opportunityGuide';
 import { guideMove } from './select';
 import { setupTree } from './setupTree';
 
-/** The part of a guide its walk reads: where its set-up is and the moves that get there. */
-type GuideRoute = Pick<OpportunityGuide, 'key' | 'line'>;
-
 /**
  * `lesson` cut to the walk of its own set-up's `guide`: the moves that get to it, then
- * its lines as the guide reads them (`setupTree`), each opponent's reply with
- * its counts and each answer of the learner's the lesson doesn't book a guide
- * move (`LessonMove.guided`), even where the lesson books another (after
- * 5.d3 Bc5 6.Be2 the book plays 6…h5, the guide 6…Ng4). Each line's last
- * position keeps an entry with no moves, so the line ends there. A position
- * keeps the lesson's notes and other fields, and a move the lesson has keeps
- * its own (notes, mistake, counts); a stored mistake the lesson lacks keeps
- * its cost. Worked out once per lesson and set-up: a lesson's route to a
- * set-up (`guide.line`) is the same in every band.
+ * the rows the guide shows, each opponent's reply with its counts from the
+ * stored lines (`setupTree`) and each answer of the learner's the lesson
+ * doesn't book a guide move (`LessonMove.guided`). Where the learner moves,
+ * the lesson's book moves stay beside the guide's, so "book" means the same
+ * as in the lesson: after 5.d3 Bc5 6.Be2 the guide plays 6…Ng4 and the book
+ * 6…h5. A book move the guide's rows don't go on from ends its line. Each
+ * line's last position keeps an entry with no moves, so the line ends there.
+ * A position keeps the lesson's notes and other fields, and a move the lesson
+ * has keeps its own (notes, mistake, counts); a stored mistake the lesson
+ * lacks keeps its cost. Worked out once per lesson and set-up: a lesson's
+ * route to a set-up (`guide.line`), the rows its guide shows and their counts
+ * are the same in every band.
  */
-export const guideWalk = (lesson: Lesson, guide: GuideRoute): Lesson =>
+export const guideWalk = (lesson: Lesson, guide: OpportunityGuide): Lesson =>
   cached(walks, lesson, guide.key, () =>
-    buildWalk(lesson, guide.line, lessonCounts, ({ play, reach }, pos) => {
-      /** The stored `node` at `pos`, each line walked to its end. */
-      const walkLines = (node: SetupNode, at: Chess) => {
-        reach(at, node.moves.length ? node.games : undefined);
-        for (const move of node.moves) {
-          const after = at.clone();
-          play(after, move.uci, { games: move.games, cost: move.cost });
-          // A line's last node keeps an entry with no moves, which ends the line.
-          walkLines(move.then ?? NO_MOVES, after);
-        }
-      };
-      const lines = setupTree(lesson, guide.key);
-      if (lines) walkLines(lines, pos);
-    }),
+    buildWalk(lesson, guide, lessonCounts, setupTree(lesson, guide.key)),
   );
 const walks = new WeakMap<Lesson, Map<PositionKey, Lesson>>();
-
-/** A stored line's end: no moves after it. */
-const NO_MOVES: SetupNode = { moves: [] };
 
 /**
  * `lesson` cut to the walk of a saved or found set-up's `guide`
  * (`savedGuide`) as `guideWalk` cuts it to its own set-up's, from the guide's
  * own tree: each reply counted by the share its one source measured
  * (`LessonMove.share`), never by the lesson's games, since sources never
- * mix, and the learner's answers guide moves where the lesson books none. A
- * move the lesson has keeps its notes and mistake. Worked out again only
- * when the lesson or the tree changes.
+ * mix, and the learner's answers guide moves where the lesson books none,
+ * its book moves beside them as in `guideWalk`. A move the lesson has keeps
+ * its notes and mistake. Worked out again only when the lesson or the tree
+ * changes.
  */
 export const sourceWalk = (lesson: Lesson, guide: OpportunityGuide): Lesson =>
   // By what the guide holds: a saved set-up read again from the device is a
   // new object, and a new walk would restart the run. Not by its set-up,
   // which two sources' trees can share.
-  cached(sourceWalks, lesson, treeOf(guide), () =>
-    buildWalk(lesson, guide.line, sourceCounts, ({ play, reach }, pos) => {
-      const walkReplies = (replies: readonly GuideReply[], at: Chess) => {
-        reach(at);
-        for (const { move, share, cost, answer, replies: then } of replies) {
-          const after = at.clone();
-          play(after, move.uci, { share, cost });
-          if (!answer) reach(after);
-          else {
-            play(after, answer.uci, {});
-            walkReplies(then, after);
-          }
-        }
-      };
-      walkReplies(guide.replies, pos);
-    }),
-  );
+  cached(sourceWalks, lesson, treeOf(guide), () => buildWalk(lesson, guide, sourceCounts));
 const sourceWalks = new WeakMap<Lesson, Map<string, Lesson>>();
+
+/**
+ * Adds `rows`, a guide's replies at `at`, each through the learner's answer
+ * to the rows under it, with `node`, the lines a lesson stores there, for
+ * their counts. Plays on clones of `at`.
+ */
+function walkRows(walker: Walker, rows: readonly GuideReply[], at: Chess, node?: SetupNode) {
+  walker.reach(at, rows.length ? node?.games : undefined);
+  for (const { move, share, cost, answer, replies } of rows) {
+    const stored = node?.moves.find(({ uci }) => uci === move.uci);
+    const after = at.clone();
+    walker.play(after, move.uci, { games: stored?.games, share, cost });
+    if (answer) walker.play(after, answer.uci, {});
+    // A line's last position keeps an entry with no moves, which ends the line.
+    const storedAnswer = answer && stored?.then?.moves.find(({ uci }) => uci === answer.uci);
+    walkRows(walker, answer ? replies : [], after, storedAnswer?.then);
+  }
+}
 
 /**
  * `guide`'s route and the parts of its tree its walk reads, as text, worked
@@ -129,17 +116,17 @@ interface Walker {
 }
 
 /**
- * `lesson` cut to the moves `route` plays from its start, with the lesson's
- * own counts, then the lines `walkLines` adds from where `route` ends,
- * counted by `countsOf`. A position on `route` the lesson lacks is in the
- * variation of the last entry before it; one past `route`, in that of the last
- * entry on `route`.
+ * `lesson` cut to the moves `guide.line` plays from its start, with the
+ * lesson's own counts, then the guide's rows from where it ends (`walkRows`,
+ * with `node`, the lines the lesson stores there), counted by `countsOf`. A
+ * position on the route the lesson lacks is in the variation of the last
+ * entry before it; one past the route, in that of the last entry on it.
  */
 function buildWalk(
   lesson: Lesson,
-  route: readonly Uci[],
+  guide: OpportunityGuide,
   countsOf: CountsOf,
-  walkLines: (walker: Walker, pos: Chess) => void,
+  node?: SetupNode,
 ): Lesson {
   const positions: Record<PositionKey, LessonPosition> = {};
   const pos = parsePosition(lesson.start)!;
@@ -151,23 +138,46 @@ function buildWalk(
     const known = lesson.positions[at];
     return (positions[at] ??= known ? { ...known, moves: [] } : { variation, moves: [] });
   };
+  /** Adds `move` at `at` unless it is there already; says whether it did. */
+  const add = (at: PositionKey, move: LessonMove) => {
+    const entry = entryAt(at);
+    if (entry.moves.some(({ uci }) => uci === move.uci)) return false;
+    positions[at] = { ...entry, moves: [...entry.moves, move] };
+    return true;
+  };
+  /** The move `uci` at `at` as the walk keeps it: the lesson's own where it has one, counted by `counts`. */
+  const moveAt = (
+    at: PositionKey,
+    uci: Uci,
+    learner: boolean,
+    line: LineMove,
+    counts: CountsOf,
+  ): LessonMove => {
+    const own = guideMove(lesson, at, uci);
+    const { games: _, ...kept }: Partial<LessonMove> = own ?? {};
+    return {
+      ...kept,
+      uci,
+      ...counts(own, line),
+      ...(!kept.mistake && line.cost !== undefined && { mistake: { cost: line.cost } }),
+      // The guide's move where the book plays another or none: book only in this walk.
+      ...(learner && !own?.book && { guided: true }),
+    };
+  };
+  /**
+   * Adds the move `uci` at `from` and plays it. At the learner's turn the
+   * lesson's book moves there are added too, each ending its line unless the
+   * walk goes on from where it leads.
+   */
   const play = (from: Chess, uci: Uci, line: LineMove, counts = countsOf) => {
     const at = positionKey(from);
-    const entry = entryAt(at);
-    if (!entry.moves.some((move) => move.uci === uci)) {
-      const own = guideMove(lesson, at, uci);
-      const learner = from.turn === lesson.side;
-      const { games: _, ...kept }: Partial<LessonMove> = own ?? {};
-      const move: LessonMove = {
-        ...kept,
-        uci,
-        ...counts(own, line),
-        ...(!kept.mistake && line.cost !== undefined && { mistake: { cost: line.cost } }),
-        // The guide's move where the book plays another or none: book only in this walk.
-        ...(learner && !own?.book && { guided: true }),
-      };
-      positions[at] = { ...entry, moves: [...entry.moves, move] };
-    }
+    const learner = from.turn === lesson.side;
+    add(at, moveAt(at, uci, learner, line, counts));
+    const books = learner ? (lesson.positions[at]?.moves.filter(({ book }) => book) ?? []) : [];
+    // The played move is in already, so only another book move gets an end entry.
+    for (const { uci: book } of books)
+      if (add(at, moveAt(at, book, learner, {}, counts)))
+        entryAt(lastStep([book], from.clone()).key);
     playMove(from, uci);
   };
   const reach: Walker['reach'] = (reached, games) => {
@@ -176,11 +186,11 @@ function buildWalk(
     // A line's end has no replies to count; another line may go on from the same position.
     if (!entry.games && games) positions[at] = { ...entry, games };
   };
-  for (const uci of route) {
+  for (const uci of guide.line) {
     play(pos, uci, {}, lessonCounts);
     variation = lesson.positions[positionKey(pos)]?.variation ?? variation;
   }
-  walkLines({ play, reach }, pos);
+  walkRows({ play, reach }, guide.replies, pos, node);
   return { ...lesson, positions };
 }
 

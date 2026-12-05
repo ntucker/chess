@@ -46,6 +46,7 @@ import {
 import { APP_SEARCH, widerRanks } from '@/stockfish/engine';
 
 import { answersFile } from './jsonLines';
+import { shareRunning } from './shareRunning';
 import { nodeMaiaShares } from './maia';
 import { type ExplorerAnswer, lichessExplorer, type LichessExplorer } from './popularity';
 import { nodeStockfish, type NodeStockfish } from './stockfish';
@@ -113,7 +114,8 @@ export const finderHost = async (lesson: Lesson, band: number): Promise<FinderHo
  * A host per band of `bands` over `lesson`, in their order, as `finderHost`
  * makes one: they share `engines` engines, the answers files and the guide,
  * so a search one host got is known to all, and `stop` (any host's) stops
- * them all.
+ * them all. Lichess is asked about a position only where the lesson's own
+ * explorer answers (./index.ts) don't hold it.
  */
 export const bandHosts = (
   lesson: Lesson,
@@ -129,6 +131,7 @@ export const bandHosts = (
       return played.length ? played.map((move) => move.uci) : undefined;
     },
     engines,
+    join(ROOT, `scripts/import-study/answers/${lesson.id}-explorer.jsonl`),
   );
 
 /**
@@ -142,13 +145,22 @@ export const positionHost = async (source: ReplySource, engines = 1): Promise<Fi
 /** Hosts sharing one engine pool, and what stops it. */
 export interface HostGroup {
   readonly hosts: readonly FinderHost[];
+  /**
+   * Another set of the hosts, knowing only what they get asked for, but
+   * sharing the answers files, the engines and lichess, where a question
+   * one set is waiting on waits for that answer instead of asking again:
+   * to run ahead and fetch the answers a run on `hosts` will read. A set
+   * asks for nothing more once `signal` aborts.
+   */
+  readonly scouts: (signal: AbortSignal) => readonly FinderHost[];
   readonly stop: () => void;
 }
 
 /**
  * A host per reply source of `sources`, keeping their answers in
- * `<prefix>{explorer,sketch,full}.jsonl`, with a lesson's `guideMoves` where
- * it has one, all searching on the same `engines` engines side by side (each
+ * `<prefix>{explorer,sketch,full}.jsonl` (lichess's after the answers in
+ * `explorerFallback`, where given), with a lesson's `guideMoves` where it has
+ * one, all searching on the same `engines` engines side by side (each
  * single-threaded, so up to one per core).
  */
 async function hosts(
@@ -156,10 +168,15 @@ async function hosts(
   prefix: string,
   guideMoves?: Answers['guideMoves'],
   engines = 1,
+  explorerFallback?: string,
 ): Promise<HostGroup> {
   const path = (kind: 'explorer' | 'sketch' | 'full') => `${prefix}${kind}.jsonl`;
   const explorer = sources.some(({ from }) => from === 'lichess')
-    ? lichessExplorer({ token: process.env.LICHESS_TOKEN, cacheFile: path('explorer') })
+    ? lichessExplorer({
+        token: process.env.LICHESS_TOKEN,
+        cacheFile: path('explorer'),
+        fallbackFile: explorerFallback,
+      })
     : undefined;
   const sketches = answersFile<SketchRow>(
     path('sketch'),
@@ -167,62 +184,73 @@ async function hosts(
     () => true,
   );
   const engine = await nodeStockfish(path('full'), APP_SEARCH, engines);
-  const fulls = new Map<string, Analysis>();
-  const analysis: Answers['analysis'] = ({ key }, asked) => {
-    const ranks = widerRanks(asked);
-    const row = sketches.get(sketchId(key, ranks));
-    const final = row && (row.final ?? row.depth < SKETCH_DEPTH);
-    const sketched = row && { lines: row.lines, depth: row.depth, final: !!final };
-    // A full search ranks the app's moves, so it stands in only for a sketch that ranks as many.
-    return (!ranks && fulls.get(key)) || sketched;
-  };
-
+  // The sketches being searched, by `sketchId`: a host asking for one waits for it.
+  const sketching = shareRunning<void>();
   let searched = 0;
-  const search = async ({ kind, spot, ranks: asked }: Request) => {
-    const ranks = widerRanks(asked);
-    if (kind === 'patricia') throw new Error('Node has no Patricia');
-    if (kind === 'full') fulls.set(spot.key, await engine.evaluate(spot.line, spot.key));
-    else if (!sketches.get(sketchId(spot.key, ranks))) {
+  /** Sketches `spot` to `ranks` moves, unless the answers file has it or it is being sketched. */
+  const sketchOnce = async (spot: Spot, ranks: number | undefined) => {
+    const id = sketchId(spot.key, ranks);
+    if (sketches.get(id)) return;
+    await sketching(id, async () => {
       const { lines, depth, final } = await sketch(engine.watch, spot.line, ranks);
       sketches.add({ key: spot.key, lines, depth, final, ...(ranks && { ranks }) });
-    }
-    if (++searched % 50 === 0) console.log(`${searched} searches`);
+    });
   };
 
-  const hosted = sources.map((source): FinderHost => {
-    const repliesAt = replySource(source, explorer);
-    const estimateAt = replySource(estimateSource(source), explorer);
-    // By position. Maia reads the moves before a position too, so a Maia run keeps
-    // the answer from the first move order that reaches it.
-    const replies = new Map<string, SourceReplies>();
-    const estimates = new Map<string, Replies>();
-    const ask = async ({ kind, spot }: Request) => {
-      if (kind === 'replies') replies.set(spot.key, await repliesAt(spot));
-      else estimates.set(spot.key, await estimateAt(spot));
+  /** A set of hosts, each knowing what it was asked for. */
+  const hostSet = (signal?: AbortSignal): FinderHost[] => {
+    const fulls = new Map<string, Analysis>();
+    const analysis: Answers['analysis'] = ({ key }, asked) => {
+      const ranks = widerRanks(asked);
+      const row = sketches.get(sketchId(key, ranks));
+      const final = row && (row.final ?? row.depth < SKETCH_DEPTH);
+      const sketched = row && { lines: row.lines, depth: row.depth, final: !!final };
+      // A full search ranks the app's moves, so it stands in only for a sketch that ranks as many.
+      return (!ranks && fulls.get(key)) || sketched;
     };
-    /** Gets every missing answer: the replies one at a time (the explorer is paced), Stockfish's beside them on the engines. */
-    const answer = async (requests: readonly Request[]) => {
-      const isReplies = ({ kind }: Request) => isRepliesRequest(kind);
-      const asked = async () => {
-        for (const request of requests.filter(isReplies)) await ask(request);
+    const search = async ({ kind, spot, ranks: asked }: Request) => {
+      signal?.throwIfAborted();
+      if (kind === 'patricia') throw new Error('Node has no Patricia');
+      if (kind === 'full') fulls.set(spot.key, await engine.evaluate(spot.line, spot.key));
+      else await sketchOnce(spot, widerRanks(asked));
+      if (++searched % 50 === 0) console.log(`${searched} searches`);
+    };
+    return sources.map((source): FinderHost => {
+      const repliesAt = replySource(source, explorer);
+      const estimateAt = replySource(estimateSource(source), explorer);
+      // By position. Maia reads the moves before a position too, so a Maia run keeps
+      // the answer from the first move order that reaches it.
+      const replies = new Map<string, SourceReplies>();
+      const estimates = new Map<string, Replies>();
+      const ask = async ({ kind, spot }: Request) => {
+        signal?.throwIfAborted();
+        if (kind === 'replies') replies.set(spot.key, await repliesAt(spot));
+        else estimates.set(spot.key, await estimateAt(spot));
       };
-      await Promise.all([
-        asked(),
-        ...requests.filter((request) => !isReplies(request)).map(search),
-      ]);
-    };
-    return {
-      answers: {
-        replies: ({ key }) => replies.get(key),
-        estimate: ({ key }) => estimates.get(key),
-        analysis,
-        guideMoves,
-      },
-      answer,
-      stop: engine.stop,
-    };
-  });
-  return { hosts: hosted, stop: engine.stop };
+      /** Gets every missing answer: the replies one at a time (the explorer is paced), Stockfish's beside them on the engines. */
+      const answer = async (requests: readonly Request[]) => {
+        const isReplies = ({ kind }: Request) => isRepliesRequest(kind);
+        const asked = async () => {
+          for (const request of requests.filter(isReplies)) await ask(request);
+        };
+        await Promise.all([
+          asked(),
+          ...requests.filter((request) => !isReplies(request)).map(search),
+        ]);
+      };
+      return {
+        answers: {
+          replies: ({ key }) => replies.get(key),
+          estimate: ({ key }) => estimates.get(key),
+          analysis,
+          guideMoves,
+        },
+        answer,
+        stop: engine.stop,
+      };
+    });
+  };
+  return { hosts: hostSet(), scouts: hostSet, stop: engine.stop };
 }
 
 /**
@@ -273,7 +301,7 @@ export const allBands = (hosts: readonly FinderHost[]) => ({
 export async function settle<T, R extends Request = Request>(
   host: { readonly answer: (requests: readonly R[]) => Promise<void> },
   compute: (ask: (request: R) => void) => T | undefined,
-  log?: (round: number, missing: number) => void,
+  log?: (round: number, missing: readonly R[]) => void,
 ): Promise<T> {
   const id = (request: Request & Partial<BandRequest>) => `${request.band} ${requestId(request)}`;
   let answered = new Set<string>();
@@ -284,7 +312,7 @@ export async function settle<T, R extends Request = Request>(
     if (!requests.length) throw new Error('The finder is waiting on an answer it never asked for');
     const again = requests.find((request) => answered.has(id(request)));
     if (again) throw new Error(`The finder asks again for an answer it was given: ${id(again)}`);
-    log?.(round, requests.length);
+    log?.(round, requests);
     await host.answer(requests);
     answered = new Set(requests.map(id));
   }
@@ -307,7 +335,7 @@ export const settleFind = <R extends { readonly requests: readonly Request[] }>(
       each?.(result);
       return result;
     },
-    (round, missing) => console.error(`round ${round}: ${missing} answers to get`),
+    (round, missing) => console.error(`round ${round}: ${missing.length} answers to get`),
   );
 
 /** Where a run over `lesson` opens: its start, for its side. */

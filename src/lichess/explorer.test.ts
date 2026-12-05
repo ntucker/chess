@@ -45,6 +45,25 @@ describe('pacedExplorer', () => {
     expect(waits[2]).toBeGreaterThan(2 * REQUEST_INTERVAL_MS - 100);
   });
 
+  it('sends a request only once the one before is answered', async () => {
+    const answers: (() => void)[] = [];
+    const ask = pacedExplorer({
+      fetch: () =>
+        new Promise<Response>((resolve) => answers.push(() => resolve(answer(200, BODY)))),
+      sleep: async () => {},
+    });
+    const first = ask(START, 1400);
+    const second = ask(START, 1600);
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(answers).toHaveLength(1);
+    answers[0]();
+    await first;
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(answers).toHaveLength(2);
+    answers[1]();
+    expect((await second).total).toBe(20);
+  });
+
   it('holds every caller a minute after a 429, those already waiting too, then asks again', async () => {
     jest.useFakeTimers();
     try {
