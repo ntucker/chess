@@ -250,7 +250,7 @@ async function hosts(
       };
     });
   };
-  return { hosts: hostSet(), scouts: (signal) => hostSet(signal), stop: engine.stop };
+  return { hosts: hostSet(), scouts: hostSet, stop: engine.stop };
 }
 
 /**

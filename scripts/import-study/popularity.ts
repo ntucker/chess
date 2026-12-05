@@ -50,9 +50,9 @@ interface ExplorerOptions {
    */
   readonly cacheFile: string;
   /**
-   * Another step's answers file, read when `cacheFile` lacks an answer and
-   * before lichess is asked, unless `fresh`: an answer there with its total is copied into
-   * `cacheFile`, so a rerun reads it there.
+   * Another step's answers file, read (unless `fresh`) when `cacheFile`
+   * lacks an answer and before lichess is asked: an answer there with its
+   * total is copied into `cacheFile`, so a rerun reads it there.
    */
   readonly fallbackFile?: string;
   /** Ask lichess again about everything, replacing the file's answers once saved. */
@@ -138,13 +138,14 @@ export function lichessExplorer({
     ([id]) => id,
     () => !fresh,
   );
-  const fallback = fallbackFile
-    ? answersFile<ExplorerRow>(
-        fallbackFile,
-        ([id]) => id,
-        () => true,
-      )
-    : undefined;
+  const fallback =
+    fallbackFile && !fresh
+      ? answersFile<ExplorerRow>(
+          fallbackFile,
+          ([id]) => id,
+          () => true,
+        )
+      : undefined;
   let answeredOn: string | undefined;
   const askLichess = pacedExplorer({ fetch: importerFetch(get, sleep), sleep });
   const ask: Explorer = async (key, band, { total: needed = false } = {}) => {
@@ -157,7 +158,7 @@ export function lichessExplorer({
   };
   const asking = shareRunning<ExplorerRow>();
   const fetched = (id: string, key: PositionKey, band: number): Promise<ExplorerRow> => {
-    const known = fresh ? undefined : fallback?.get(id);
+    const known = fallback?.get(id);
     if (known && hasTotal(known)) {
       cache.add(known);
       return Promise.resolve(known);

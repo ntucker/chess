@@ -29,7 +29,7 @@ import { measureSetup, punishingReply, type Setup } from '@/opportunity/setups';
 import { type Answers, legalChild, type Node, type Request, walkTo } from '@/opportunity/walk';
 
 import { linesTo } from './engineCheck';
-import { allBands, type BandRequest, type FinderHost, settle } from './finderHost';
+import { allBands, type BandRequest, type FinderHost, type HostGroup, settle } from './finderHost';
 import { choiceOrder, mergeLines, withAnswers, withBestDefence, withGames } from './setupLines';
 
 /**
@@ -84,10 +84,7 @@ export async function guideSetups(
   {
     budget = SETUP_BUDGET,
     scouts,
-  }: {
-    readonly budget?: number;
-    readonly scouts?: (signal: AbortSignal) => readonly FinderHost[];
-  } = {},
+  }: { readonly budget?: number; readonly scouts?: HostGroup['scouts'] } = {},
 ): Promise<GuideSetups> {
   // The bands' hosts share their searches and the guide.
   const [{ answers }] = hosts;
@@ -162,7 +159,7 @@ async function measureBookMove(
 function scoutEach(
   lesson: Lesson,
   lines: readonly (readonly Uci[])[],
-  scouts: (signal: AbortSignal) => readonly FinderHost[],
+  scouts: HostGroup['scouts'],
   order: readonly number[],
 ) {
   let started = 0;
