@@ -190,7 +190,7 @@ describe('CandidateList', () => {
     ).toEqual({ cost: false, label: 'Nf3, Stockfish: Best move' });
   });
 
-  it("tells each row's step in an opened guide's trap, at either density", () => {
+  it("tells each row's step in an opportunity's trap, at either density", () => {
     const nxe4 = { uci: 'f6e4', san: 'Nxe4', ply: 12 };
     /** The row's label, and whether its text shows each of `shown`. */
     const stepped = (step: TrapStep, shown: string[], density: Density = 'comfortable') =>
@@ -205,9 +205,18 @@ describe('CandidateList', () => {
         },
       );
     const MISTAKE = 'An opportunity: this mistake gives away 26% of the winning chances';
+    // A move of the learner's that serves an opportunity but isn't the book's is an opportunity's move.
     expect(stepped({ kind: 'enters' }, ['Sets the trap'], 'compact')).toEqual([
-      'Nf3, Sets the trap',
+      'Nf3, Opportunity move, Sets the trap',
       ['Sets the trap'],
+    ]);
+    expect(stepped({ kind: 'leads', name: 'Pin that backfires' }, ['Leads to Pin'])).toEqual([
+      'Nf3, Opportunity move, Leads to Pin that backfires',
+      ['Leads to Pin'],
+    ]);
+    expect(stepped({ kind: 'leads' }, ['Leads to a trap'])).toEqual([
+      'Nf3, Opportunity move, Leads to a trap',
+      ['Leads to a trap'],
     ]);
     // A mistake shows the guide's cost, one whose answer mates its # instead.
     const mistake = { kind: 'reply', cost: 0.26, best: false, answer: nxe4 } as const;
@@ -223,11 +232,11 @@ describe('CandidateList', () => {
       stepped({ kind: 'reply', mates: false, best: true, answer: nxe4 }, ['Then Nxe4']),
     ).toEqual(['Nf3, The best defence, Then Nxe4', ['Then Nxe4']]);
     expect(stepped({ kind: 'answer', punishes: nxe4, mates: false }, ['Punishes Nxe4'])).toEqual([
-      'Nf3, Punishes Nxe4',
+      'Nf3, Opportunity move, Punishes Nxe4',
       ['Punishes Nxe4'],
     ]);
     expect(stepped({ kind: 'answer', mates: false }, ['Keeps the trap'])).toEqual([
-      'Nf3, Keeps the trap',
+      'Nf3, Opportunity move, Keeps the trap',
       ['Keeps the trap'],
     ]);
   });
@@ -311,6 +320,32 @@ describe('CandidateList', () => {
         'Bb4+, top engine move',
       ],
     ]);
+  });
+
+  it("lists the moves only an opportunity serves after Stockfish's, with hollow dots", () => {
+    const best = {
+      ...candidate('f8b4', 'Bb4+'),
+      engine: { label: '0.0', description: 'No change' },
+    };
+    const added = candidate('c7c5', 'c5');
+    const props = {
+      rare: [],
+      engineBest: best,
+      stepRows: [added],
+      steps: new Map([['c7c5', { kind: 'leads' } as const]]),
+    };
+    expect(rows(props).map(([, label]) => label)).toEqual([
+      'Nf3',
+      'Bb4+, top engine move',
+      'c5, Opportunity move, Leads to a trap',
+    ]);
+    // The board draws no arrow for it at rest, so its dot is hollow, as a rare row's.
+    const dots = render(props, (host) =>
+      [...host.querySelectorAll('[role="button"]')].map(
+        (row) => getComputedStyle(row.firstElementChild!).borderTopWidth,
+      ),
+    );
+    expect(dots).toEqual(['0px', '0px', '2px']);
   });
 
   describe('motion', () => {

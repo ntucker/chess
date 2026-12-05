@@ -5,7 +5,7 @@ import { type MarkedPositions, positionHash } from '@/progress/progress';
 import type { Lesson, LessonMove, Mistake, PositionKey } from './lesson';
 import { keyAfter, readShippedLesson, SAMPLE, uci, uciLine } from './lesson.fixture';
 import { opportunityMarks } from './marks';
-import { lessonOpportunities } from './opportunities';
+import { lessonOpportunities, opportunityRoutes } from './opportunities';
 import { lineKeys } from './select';
 
 /** A move after `sans`, written in SAN, played in `games` games of the one band. */
@@ -66,6 +66,35 @@ const LESSON: Lesson = {
     Object.entries(positions).map(([key, entry]) => [key, { variation, ...entry }]),
   ),
 };
+
+describe('opportunityRoutes', () => {
+  it("steps each learner's guide move that heads for a marked mistake, by position", () => {
+    // Each of Black's book moves here enters a position where White's mistake is played;
+    // 3...Nc6 after 2.Qh5 heads for none.
+    const enters = (...sans: string[]) =>
+      [at(...sans.slice(0, -1)), new Map([[uci(...sans), { kind: 'enters' }]])] as const;
+    expect(opportunityRoutes(LESSON)).toEqual(
+      new Map([enters('e4', 'e5'), enters('e4', 'e5', 'Nf3', 'Nc6'), enters('d4', 'd5')]),
+    );
+  });
+
+  it('names a move on the way by its nearest set-up, worked out once per lesson', () => {
+    const stafford = readShippedLesson('stafford');
+    const routes = opportunityRoutes(stafford);
+    expect(routes.get(at('e4', 'e5', 'Nf3', 'Nf6', 'Nxe5', 'Nc6', 'Nxc6'))).toEqual(
+      new Map([
+        [
+          uci('e4', 'e5', 'Nf3', 'Nf6', 'Nxe5', 'Nc6', 'Nxc6', 'dxc6'),
+          { kind: 'leads', name: 'Queen sacrifice for mate' },
+        ],
+      ]),
+    );
+    const d3 = ['e4', 'e5', 'Nf3', 'Nf6', 'Nxe5', 'Nc6', 'Nxc6', 'dxc6', 'd3'];
+    expect(routes.get(at(...d3))?.get(uci(...d3, 'Bc5'))).toEqual({ kind: 'enters' });
+    // Worked out once per lesson.
+    expect(opportunityRoutes(stafford)).toBe(routes);
+  });
+});
 
 describe('lessonOpportunities', () => {
   const list = lessonOpportunities(LESSON, 0, []).mistakes;

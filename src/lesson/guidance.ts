@@ -80,6 +80,13 @@
  *   them only when asked, and off the board's arrows; Stockfish's best isn't
  *   tagged on one either. Only a preview of one, or dragging its piece,
  *   draws it.
+ * - In Explore, the list says what each move does for the opportunities
+ *   (`shownSteps`): an opened guide's trap steps on either side's turn, and
+ *   on the learner's turn, away from the moves that pick the opening, the way
+ *   to every other (the lesson's, saved and found): leads to a trap, sets it,
+ *   or punishes the mistake. Such a move nothing else lists gets a row of
+ *   its own after them (`stepRows`), judged like the guide's, whose arrow
+ *   shows only when it is previewed or its piece picked up.
  * - An opportunity row previewed, a list row's set-up (`SetupPreview`) or a
  *   guide row's line (`GuideRowPreview`), shows its own position, so the
  *   board draws nothing of the game's: no candidates, ideas or analysis
@@ -96,7 +103,8 @@ import type { Settings } from '@/settings/settings';
 import { drawsOnBoard } from './drawings';
 import type { PositionKey, Uci } from './lesson';
 import type { BoardIdea, BoardNote } from './mistakes';
-import { type Candidate, mainCandidate } from './select';
+import type { TrapStep } from './opportunityGuide';
+import { type Candidate, mainCandidate, moveCandidates } from './select';
 import {
   type LandedTrap,
   type LessonView,
@@ -153,6 +161,10 @@ export interface GuidanceInput {
   readonly refutation?: Uci;
   /** The label of the move into the shown position, once it's judged. */
   readonly quality?: MoveQuality;
+  /** What moves at the position do for the opportunities, where the list shows it (`shownSteps`). */
+  readonly steps?: ReadonlyMap<Uci, TrapStep>;
+  /** The rows of those moves nothing else lists (`stepRows`). */
+  readonly stepRows?: readonly Candidate[];
 }
 
 /** An idea to draw, and the position it is checked in. */
@@ -205,6 +217,13 @@ export interface Guidance {
   readonly best?: Uci;
   /** Stockfish's rows the list shows (`listedEngineMoves`). */
   readonly top: readonly Candidate[];
+  /** What each listed move does for the opportunities (`TrapStep`), where the list shows it (`shownSteps`). */
+  readonly steps?: ReadonlyMap<Uci, TrapStep>;
+  /**
+   * The rows of moves that serve the opportunities which neither the guide nor
+   * Stockfish's rows list (`stepRows`), after them; the board draws none at rest.
+   */
+  readonly stepRows: readonly Candidate[];
   /**
    * Stockfish's verdict on each candidate, by move, where the list shows
    * verdicts: in Explore, away from the moves that pick the opening. A
@@ -264,6 +283,38 @@ export const listsOpportunities = (mode: LessonMode) => mode === 'explore';
 export const opportunitiesShown = (mode: LessonMode, walked: boolean) =>
   listsOpportunities(mode) ? 'all' : walked ? 'branches' : undefined;
 
+/**
+ * Whose steps (`TrapStep`) the candidate list shows: an opened guide's on
+ * either side's turn, and the other opportunities' (`opportunitySteps`) on
+ * the learner's turn, away from the moves that pick the opening, whose rows
+ * are openings; in Explore only, since each names a mistake or an answer
+ * Practice tests the learner on.
+ */
+export function shownSteps(
+  view: LessonView,
+  mode: LessonMode,
+  picking: boolean,
+): { readonly opened: boolean; readonly others: boolean } {
+  const opened = listsOpportunities(mode);
+  return { opened, others: opened && !picking && view.learnerToMove };
+}
+
+/**
+ * Rows for the moves of `steps` at `key` that `listed` (the guide's
+ * candidates, rare ones too, and Stockfish's rows the list shows) lacks, in
+ * `steps`' order, so a move that serves an opportunity is always listed.
+ * Example: past the Stafford's guide, a found set-up's entering move that
+ * isn't among Stockfish's top three.
+ */
+export function stepRows(
+  key: PositionKey,
+  steps: ReadonlyMap<Uci, TrapStep>,
+  listed: readonly Candidate[],
+): Candidate[] {
+  const unlisted = [...steps.keys()].filter((uci) => !listed.some(({ move }) => move.uci === uci));
+  return unlisted.length ? moveCandidates(key, unlisted) : [];
+}
+
 /** Whether Stockfish's top moves are listed: in Explore, past the guide's moves. */
 export const listsTopMoves = (view: LessonView, mode: LessonMode) =>
   mode === 'explore' && view.place !== 'inside';
@@ -289,7 +340,7 @@ export function verdictSearch(
 ): Uci | undefined {
   const { verdicts } = shown;
   if (!ready || !verdicts) return undefined;
-  const waiting = [...shown.candidates, ...(rareShown ? shown.rare : [])]
+  const waiting = [...shown.candidates, ...shown.stepRows, ...(rareShown ? shown.rare : [])]
     .map(({ move }) => move.uci)
     .filter((uci) => !verdicts.has(uci) && searchOf(uci) !== 'final');
   const pointed = previewedCandidate(shown.preview)?.move.uci;
@@ -339,18 +390,24 @@ export function listedEngineMoves(
   return listsBest ? [best] : [];
 }
 
-/** A list's rows, in order: the guide's, Stockfish's best after them, then the rare ones while shown. */
+/**
+ * A list's rows, in order: the guide's (or Stockfish's), Stockfish's best
+ * after them, the opportunities' moves nothing else lists, then the rare ones
+ * while shown.
+ */
 export const shownRows = ({
   candidates,
   engineBest,
+  stepRows = [],
   rare,
   rareShown,
 }: {
   readonly candidates: readonly Candidate[];
   readonly engineBest?: Candidate;
+  readonly stepRows?: readonly Candidate[];
   readonly rare: readonly Candidate[];
   readonly rareShown: boolean;
-}) => [...candidates, ...(engineBest ? [engineBest] : []), ...(rareShown ? rare : [])];
+}) => [...candidates, ...(engineBest ? [engineBest] : []), ...stepRows, ...(rareShown ? rare : [])];
 
 export function guidance(input: GuidanceInput): Guidance {
   const {
@@ -399,9 +456,10 @@ export function guidance(input: GuidanceInput): Guidance {
     .map(({ note }) => note);
   const pointedNote = !playing && pointed && pointable.includes(pointed) ? pointed : undefined;
   const top = listedEngineMoves(view, mode, picking, engine?.top ?? [], engine?.final);
+  const added = input.stepRows ?? [];
   const board = boardShown({
     candidates,
-    liftable: [...withRare, ...top],
+    liftable: [...withRare, ...top, ...added],
     preview,
     lifted,
     ideas,
@@ -447,6 +505,8 @@ export function guidance(input: GuidanceInput): Guidance {
     pointed: pointedNote,
     best: best && tagsBest(view, engine?.final, best) ? best : undefined,
     top,
+    steps: input.steps,
+    stepRows: added,
     verdicts: judged ? (engine?.verdicts ?? NO_VERDICTS) : undefined,
     opportunities:
       judged && !view.learnerToMove
