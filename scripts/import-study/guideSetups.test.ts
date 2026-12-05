@@ -33,18 +33,22 @@ function staffordLesson(): Lesson {
   return testLesson(positions);
 }
 
-/** A host that knows `answers` once asked for them, as the importer's does once it fetched them. */
-function fakeHost(answers: Answers): FinderHost {
+/**
+ * A host that knows `answers` once asked for them, as the importer's does
+ * once it fetched them; each request it gets goes to `heard`.
+ */
+function fakeHost(answers: Answers, heard: Request[] = []): FinderHost {
   const asked = new Set<string>();
   const has = (kind: Request['kind'], { key }: Spot) => asked.has(`${kind} ${key}`);
   return {
     answers: {
       replies: (spot) => (has('replies', spot) ? answers.replies(spot) : undefined),
-      estimate: answers.estimate,
+      estimate: (spot) => (has('estimate', spot) ? answers.estimate(spot) : undefined),
       analysis: (spot) =>
         has('full', spot) || has('sketch', spot) ? answers.analysis(spot) : undefined,
     },
     answer: async (requests) => {
+      heard.push(...requests);
       for (const { kind, spot } of requests) asked.add(`${kind} ${spot.key}`);
     },
     stop: () => {},
@@ -67,8 +71,12 @@ const withBg5 = (bg5: number): Answers => ({
 /** 3% of games play 6.Bg5, under the share floor: no set-up. */
 const rareBg5 = withBg5(30);
 
-/** A host per rating band: the first band's games play 6.Bg5 30% of the time, the rest 3%. */
-const hosts = () => RATING_BANDS.map((_, band) => fakeHost(band ? rareBg5 : known));
+/**
+ * A host per rating band: the first band's games play 6.Bg5 30% of the time,
+ * the rest 3%; every request goes to `heard`.
+ */
+const hosts = (heard: Request[] = []) =>
+  RATING_BANDS.map((_, band) => fakeHost(band ? rareBg5 : known, heard));
 
 describe('guideSetups', () => {
   it('keeps a book move that sets up a mistake in some band, with its ends in every band', async () => {
@@ -132,8 +140,36 @@ describe('guideSetups', () => {
     expect(setups[0].measure.won).toEqual(RATING_BANDS.map(() => 0.06));
   });
 
+  it("counts lichess's replies and full searches toward the budget, not sketches or Maia's estimates", async () => {
+    const heard: Request[] = [];
+    const { asked } = await guideSetups(staffordLesson(), hosts(heard));
+    const kinds = new Set(heard.map(({ kind }) => kind));
+    expect(kinds).toEqual(new Set(['replies', 'estimate', 'sketch', 'full']));
+    expect(asked).toBe(heard.filter(({ kind }) => kind === 'replies' || kind === 'full').length);
+  });
+
+  it('measures the same with scouts, which ask ahead for every book move in every band', async () => {
+    const heard: Request[] = [];
+    const alone = await guideSetups(staffordLesson(), hosts(heard));
+    const scouted: Request[] = [];
+    const signals: AbortSignal[] = [];
+    const withScouts = await guideSetups(staffordLesson(), hosts(), {
+      scouts: (signal) => {
+        signals.push(signal);
+        return hosts(scouted);
+      },
+    });
+    expect(withScouts).toEqual(alone);
+    // Once the step is done, its scouts are told to ask for nothing more.
+    expect(signals.length).toBeGreaterThan(0);
+    expect(signals.every(({ aborted }) => aborted)).toBe(true);
+    // A scout asks what the measure does, so the measure reads what it fetched.
+    const id = ({ kind, spot }: Request) => `${kind} ${spot.key}`;
+    expect(new Set(scouted.map(id))).toEqual(new Set(heard.map(id)));
+  });
+
   it('measures book moves nearest the start first, and skips the rest once the budget is spent', async () => {
-    const { setups, skipped } = await guideSetups(staffordLesson(), hosts(), 1);
+    const { setups, skipped } = await guideSetups(staffordLesson(), hosts(), { budget: 1 });
     expect(setups).toEqual([]);
     // 1...e5 is measured; 2...Nf6, 3...Nc6, 4...dxc6, 5...Bc5 and 5...Be7 are not.
     expect(skipped.map((line) => line.length)).toEqual([4, 6, 8, 10, 10]);
