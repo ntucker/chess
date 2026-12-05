@@ -60,8 +60,8 @@ const samePiece = (a: Piece | undefined, b: Piece | undefined) =>
  * bishop, rook or queen of White's on f1."
  */
 export function mistakeTip(row: GuideRowPreview, answer: GuideMove | undefined): string {
-  // Only a check or mate has boxers: skip the board test for any other answer,
-  // which would otherwise run for every "?" row as the guide renders.
+  // Only a check or mate needs pieces that keep the king in: skip the board
+  // test for any other answer, which would otherwise run for every "?" row.
   if (!answer || !/[+#]$/.test(answer.san)) return 'A mistake';
   const { boxers } = rowTrap(row);
   return boxers.length
