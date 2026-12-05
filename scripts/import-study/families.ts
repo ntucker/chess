@@ -2,8 +2,8 @@
  * The trap family report (piece A1 of docs/plans/trap-families.md): every
  * answered mistake on a lesson's set-up trees, grouped by the move that
  * punishes it (`familiesOf`), with a link to each board in the live app.
- * Two checks the plan asks for come after: whether a pawn capture splits one
- * trap (Qh2# and QxPh2#), and the same mistakes grouped instead by our pieces
+ * Two checks the plan asks for come after: the quiet punishing moves a pawn
+ * capture still splits (Qe5 and QxPe5), and the same mistakes grouped instead by our pieces
  * before the mistake and what the trap wins (`partsKey`), an exploratory
  * key the plan's decision 1 weighs. Usage: `USAGE` below.
  *
@@ -157,7 +157,7 @@ interface FamilyReport {
   /** The families spanning two or more positions, largest first, and how many mistakes they hold. */
   readonly families: readonly ReportGroup[];
   readonly inFamilies: number;
-  /** Pairs of families one pawn capture on the landing square splits (Qh2# and QxPh2#), largest first. */
+  /** Pairs of families one pawn capture on the landing square splits (Qe5 and QxPe5), largest first. */
   readonly pawnPairs: readonly (readonly [ReportGroup, ReportGroup])[];
   readonly parts: PartsReport;
 }
@@ -225,14 +225,14 @@ function markdown(report: FamilyReport): string {
     '## Pawn captures',
     '',
     report.pawnPairs.length
-      ? `${report.pawnPairs.length} punishing moves come both with and without taking a pawn on the landing square, holding ${sum(report.pawnPairs.map(pairSize))} positions between them. Merging each pair, the largest first: ${report.pawnPairs
+      ? `${report.pawnPairs.length} quiet punishing moves come both with and without taking a pawn on the landing square (a check or a mate counts as one family either way), holding ${sum(report.pawnPairs.map(pairSize))} positions between them. Merging each pair, the largest first: ${report.pawnPairs
           .slice(0, 12)
           .map(
             ([quiet, pawn]) =>
               `${quiet.name} (${quiet.positions}) + ${pawn.name} (${pawn.positions})`,
           )
           .join(', ')}.`
-      : 'No punishing move comes both with and without taking a pawn.',
+      : 'No quiet punishing move comes both with and without taking a pawn.',
     '',
     "## By our set-up's pieces",
     '',
@@ -287,7 +287,7 @@ function boards(
 
 /**
  * The families whose keys differ only in taking a pawn on the landing
- * square (Qh2# and QxPh2#), which the plan's risks name, as pairs (without,
+ * square (Qe5 and QxPe5; a check or a mate never does), as pairs (without,
  * with), the most positions first.
  */
 function pawnPairs(families: readonly TrapFamily[]): (readonly [TrapFamily, TrapFamily])[] {

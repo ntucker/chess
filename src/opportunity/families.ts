@@ -19,7 +19,9 @@ import { setupTree } from '@/lesson/setupTree';
  * What makes two punishing moves one trap, by side: the piece that moves, its
  * landing square, what it takes and promotes to, and whether it checks or
  * mates. Squares, not pieces' starting squares, so ...Qh2# from d6 and from
- * h4 are one.
+ * h4 are one. A pawn taken by a check or a mate doesn't count: it was only in
+ * the way, so ...Qxh2# and ...Qh2# are one (Nathaniel, 2026-12-05), while
+ * ...Qxe5 and ...Qe5 stay two, winning the pawn being the point.
  */
 export interface TrapKey {
   /** The punishing side. */
@@ -40,11 +42,12 @@ export function trapKey(position: Chess, answer: Uci): TrapKey {
     throw new Error(`${answer} is no move at ${positionKey(position)}`);
   const { color: side, role } = position.board.get(move.from)!;
   const ends = played.san.endsWith('#') ? 'mate' : played.san.endsWith('+') ? 'check' : undefined;
+  const takes = ends && played.captured === 'pawn' ? undefined : played.captured;
   return {
     side,
     role,
     to: move.to,
-    ...(played.captured && { takes: played.captured }),
+    ...(takes && { takes }),
     ...(move.promotion && { promotes: move.promotion }),
     ...(ends && { ends }),
   };
@@ -53,7 +56,7 @@ export function trapKey(position: Chess, answer: Uci): TrapKey {
 /** A piece's letter in a key or a report: `N` for a knight, `P` for a pawn. */
 export const roleLetter = (role: Role) => roleToChar(role).toUpperCase();
 
-/** `key` written as one move, the piece it takes after the `x`: `Qh2#`, `QxPh2#`, `BxPf2+`. */
+/** `key` written as one move, the piece it takes after the `x`: `Qh2#`, `QxPb2`, `BxNf2+`. */
 export function trapName({ role, to, takes, promotes, ends }: TrapKey): string {
   const mark = ends === 'mate' ? '#' : ends === 'check' ? '+' : '';
   return `${roleLetter(role)}${takes ? `x${roleLetter(takes)}` : ''}${makeSquare(to)}${promotes ? `=${roleLetter(promotes)}` : ''}${mark}`;

@@ -19,21 +19,16 @@ const after = (...sans: string[]) => {
 };
 
 describe('trapKey', () => {
-  it('names the piece, its landing square, what it takes and a mate, by side', () => {
+  it('names the piece, its landing square and a mate, by side, not the pawn a mate takes', () => {
     // The Stafford's queen and knight against White's castled king.
     const pos = parsePosition('r1b1k2r/ppp2pp1/2p5/2b4p/4P1nq/2NP4/PPP1BPPP/R1BQ1RK1 b kq - 0 9')!;
     const key = trapKey(pos, 'h4h2');
-    expect(key).toEqual({
-      side: 'black',
-      role: 'queen',
-      to: parseSquare('h2'),
-      takes: 'pawn',
-      ends: 'mate',
-    });
-    expect(trapName(key)).toBe('QxPh2#');
+    expect(key).toEqual({ side: 'black', role: 'queen', to: parseSquare('h2'), ends: 'mate' });
+    expect(trapName(key)).toBe('Qh2#');
   });
 
-  it('counts an en passant capture as taking a pawn, and a promotion', () => {
+  it('names what a quiet move takes, an en passant capture as a pawn, and a promotion', () => {
+    expect(trapName(trapKey(after('e4', 'd5'), 'e4d5'))).toBe('PxPd5');
     expect(trapKey(after('e4', 'a6', 'e5', 'd5'), 'e5d6')).toMatchObject({ takes: 'pawn' });
     const promoting = parsePosition('4k3/1P6/8/8/8/8/8/4K3 w - - 0 1')!;
     expect(trapName(trapKey(promoting, 'b7b8q'))).toBe('Pb8=Q+');
@@ -55,11 +50,11 @@ describe('trapFamilies', () => {
     }
   });
 
-  it('spans two or more positions with a mate (Qh2#) and with a check that wins material (Bxf2+)', () => {
+  it('spans two or more positions with a mate (Qh2#) and with a check (Bf2+)', () => {
     const named = (name: string) =>
       FAMILIES.find(({ key }) => key.side === 'black' && trapName(key) === name);
     expect(named('Qh2#')?.members.length).toBeGreaterThanOrEqual(2);
-    expect(named('BxPf2+')?.members.length).toBeGreaterThanOrEqual(2);
+    expect(named('Bf2+')?.members.length).toBeGreaterThanOrEqual(2);
   });
 
   it("reads only the opponent's moves' counts, never ours", () => {
