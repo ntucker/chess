@@ -24,6 +24,7 @@ import {
   type OpportunityGuide,
   opportunityGuide,
   guidePlace,
+  mistakeTip,
 } from './opportunityGuide';
 
 const SHIPPED = readShippedLesson('stafford');
@@ -363,6 +364,24 @@ describe('guidePlace', () => {
   });
 });
 
+describe('mistakeTip', () => {
+  const guide = lessonGuide(STAFFORD, BC5, BAND_1400);
+
+  it('says what may stand on the squares that box the king in', () => {
+    // 10.d4? Qxh2#: a knight on f1 would guard h2, an empty f1 would free the king.
+    const d4 = rows(guide.replies).find(
+      ({ path, answer }) => path.at(-2) === 'd3d4' && answer?.san === 'Qxh2#',
+    )!;
+    expect(mistakeTip(d4)).toBe(
+      "A mistake. Qxh2# needs any bishop, rook or queen of White's on f1.",
+    );
+  });
+
+  it('says only that it is a mistake where nothing boxes a king in', () => {
+    expect(mistakeTip(reply(guide, 'Bg5'))).toBe('A mistake');
+  });
+});
+
 describe('guideRowPreview', () => {
   const guide = lessonGuide(STAFFORD, BC5, BAND_1400);
   const bg5 = reply(guide, 'Bg5');
@@ -375,9 +394,14 @@ describe('guideRowPreview', () => {
       reply: uciLine(...BC5, 'Bg5').at(-1),
       mistake: true,
       answer: uciLine(...BC5, 'Bg5', 'Nxe4').at(-1),
-      // The set-up's idea, whose pieces the preview labels (plan, piece 8).
-      ideas: guide.idea!.ideas,
     });
+  });
+
+  it("labels the set-up's idea on a reply to it that is no mistake, never on a mistake's row", () => {
+    // A mistake's preview marks its trap's pieces instead (trap families plan, piece B).
+    expect(guideRowPreview(guide, bg5).ideas).toBeUndefined();
+    const quiet = guide.replies.find(({ cost }) => cost === undefined)!;
+    expect(guideRowPreview(guide, quiet).ideas).toBe(guide.idea!.ideas);
   });
 
   it("keeps each row's preview, since every row asks at each render", () => {

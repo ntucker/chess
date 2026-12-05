@@ -10,6 +10,7 @@
  * demand; nothing stores it.
  */
 import type { Chess } from 'chessops/chess';
+import { makeSquare } from 'chessops/util';
 
 import {
   gameResult,
@@ -17,10 +18,12 @@ import {
   playLine,
   playMove,
   positionKey,
+  readPositionKey,
   shownMove,
 } from '@/game/replay';
 
 import type { OurTurn, TheirTurn } from '@/opportunity/setups';
+import { type NeededPiece, trapParts } from '@/opportunity/trapParts';
 
 import { cached } from './cache';
 import {
@@ -541,10 +544,42 @@ function readRowPreview(guide: OpportunityGuide, row?: GuideReply): GuideRowPrev
     // A reply to the set-up itself (the first move after `guide.line`) is drawn
     // just before the entering move, whose arrow shows its piece's way to the
     // set-up; a deeper row's board has moved on from the pieces the idea names.
+    // A mistake's row shows its trap's pieces instead (docs/plans/trap-families.md).
     ...(row?.move.ply === guide.line.length + 1 &&
+      row.cost === undefined &&
       guide.idea?.ideas && { ideas: guide.idea.ideas }),
   };
 }
+
+/**
+ * A mistake row's tooltip: that it is a mistake, and what may stand on the
+ * squares its preview brackets (`trapParts` boxers). Example: the
+ * Stafford's 8.Qf3? under 7...Qh4 reads "A mistake. Qh2# needs any bishop,
+ * rook or queen of White's on f1." Kept per row, since each tests its board.
+ */
+export function mistakeTip(reply: GuideReply): string {
+  let tip = mistakeTips.get(reply);
+  if (tip === undefined) mistakeTips.set(reply, (tip = readMistakeTip(reply)));
+  return tip;
+}
+
+const mistakeTips = new WeakMap<GuideReply, string>();
+
+function readMistakeTip({ after, answer }: GuideReply): string {
+  const boxers = answer ? trapParts(readPositionKey(after)!, answer.uci).boxers : [];
+  if (!answer || !boxers.length) return 'A mistake';
+  return `A mistake. ${answer.san} needs ${listed(boxers.map(standing))}.`;
+}
+
+/** What may stand on `boxer`'s square: "a rook of White's on f1", "any bishop, rook or queen of White's on f1". */
+function standing({ square, color, roles }: NeededPiece): string {
+  const what = roles.length === 1 ? `a ${roles[0]}` : `any ${listed(roles, 'or')}`;
+  return `${what} of ${color === 'white' ? "White's" : "Black's"} on ${makeSquare(square)}`;
+}
+
+/** `items` in a sentence: "a, b and c". */
+const listed = (items: readonly string[], last = 'and') =>
+  items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} ${last} ${items.at(-1)}`;
 
 /**
  * `guide`'s set-up as the list measures it in `band`: from `board` (the

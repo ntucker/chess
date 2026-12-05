@@ -1,0 +1,161 @@
+/**
+ * The pieces a trap needs (docs/plans/trap-families.md, piece B), found by
+ * testing each square of a board where the trap's answer works: take the
+ * piece away, or put another there, and ask whether the answer still does
+ * what it did. Example: after 10.c3? in the Stafford, ...Qh2# needs White's
+ * rook on f1 (an empty f1 frees the king) and Black's knight on g4 (it
+ * guards h2). Derived from the board, nothing stored.
+ */
+import { attacks } from 'chessops/attacks';
+import { Chess } from 'chessops/chess';
+import type { Color, NormalMove, Role, Square } from 'chessops/types';
+import { opposite, parseUci } from 'chessops/util';
+
+import { withTurn } from '@/game/replay';
+import { exchangeGain, winsMaterial } from '@/review/exchange';
+import type { Uci } from '@/lesson/lesson';
+
+/**
+ * What the answer does, which a changed board must still let it do:
+ * - `mate`: it mates.
+ * - `wins`: it takes a piece and keeps more than it gives back.
+ * - `hits`: it checks (`check`), or leaves `targets`, the pieces of theirs
+ *   it can win next that it couldn't win before, or that the moved piece attacks.
+ */
+type Aim =
+  | { readonly kind: 'mate' }
+  | { readonly kind: 'wins' }
+  | { readonly kind: 'hits'; readonly check: boolean; readonly targets: readonly Square[] };
+
+/** The roles a piece may have on its square: a pawn never stands on a back rank. */
+const ROLES: readonly Role[] = ['pawn', 'knight', 'bishop', 'rook', 'queen'];
+
+/** A piece of theirs a trap needs where it stands: what else may stand there and still let it work. */
+export interface NeededPiece {
+  readonly square: Square;
+  readonly color: Color;
+  /** The roles of `color` that keep the trap working on that square, its own included. */
+  readonly roles: readonly Role[];
+}
+
+/**
+ * The parts of a trap on one board, the board where its answer is played:
+ * - `targets`: what it aims at, other than the answer's landing square:
+ *   the king it checks or mates, or the pieces its `hits` leave to win.
+ * - `backers`: the punishing side's pieces it doesn't work without.
+ * - `boxers`: the other side's pieces a king trap doesn't work without,
+ *   which keep the king in, with what may stand there instead.
+ * Empty where nothing tests the answer (`Aim`): a quiet move that wins nothing next.
+ */
+export interface TrapParts {
+  readonly targets: readonly Square[];
+  readonly backers: readonly Square[];
+  readonly boxers: readonly NeededPiece[];
+}
+
+const NO_PARTS: TrapParts = { targets: [], backers: [], boxers: [] };
+
+/** The parts of the trap `answer`, legal in `position`, sets (`TrapParts`). */
+export function trapParts(position: Chess, answer: Uci): TrapParts {
+  const move = parseUci(answer);
+  if (!move || !('from' in move) || !position.isLegal(move)) return NO_PARTS;
+  const aim = aimOf(position, move);
+  if (!aim) return NO_PARTS;
+  const us = position.turn;
+  const them = opposite(us);
+  const king = position.board.kingOf(them);
+  const kingTrap = aim.kind === 'mate' || (aim.kind === 'hits' && aim.check);
+  const targets = [
+    ...(kingTrap && king !== undefined ? [king] : []),
+    ...(aim.kind === 'hits' ? aim.targets : []),
+  ];
+  const backers: Square[] = [];
+  const boxers: NeededPiece[] = [];
+  for (const square of position.board.occupied) {
+    const piece = position.board.get(square)!;
+    if (piece.role === 'king' || square === move.from || square === move.to) continue;
+    if (targets.includes(square)) continue;
+    if (stillWorks(changed(position, square), move, aim) !== false) continue;
+    if (piece.color === us) backers.push(square);
+    else if (kingTrap)
+      boxers.push({
+        square,
+        color: them,
+        roles: ROLES.filter(
+          (role) =>
+            role === piece.role ||
+            stillWorks(changed(position, square, { role, color: them }), move, aim) === true,
+        ),
+      });
+  }
+  return { targets, backers, boxers };
+}
+
+/** What `move`, legal in `position`, does (`Aim`), where a changed board can test it. */
+function aimOf(position: Chess, move: NormalMove): Aim | undefined {
+  const after = played(position, move);
+  if (after.isCheckmate()) return { kind: 'mate' };
+  if (winsMaterial(position, move)) return { kind: 'wins' };
+  const targets = hitsOf(position, move, after);
+  const check = after.isCheck();
+  return check || targets.length ? { kind: 'hits', check, targets } : undefined;
+}
+
+/**
+ * Whether `move` still does what `aim` says on `position`, a changed board:
+ * undefined where the change leaves no legal position to ask.
+ */
+function stillWorks(position: Chess | undefined, move: NormalMove, aim: Aim): boolean | undefined {
+  if (!position) return undefined;
+  if (!position.isLegal(move)) return false;
+  const after = played(position, move);
+  switch (aim.kind) {
+    case 'mate':
+      return after.isCheckmate();
+    case 'wins':
+      return winsMaterial(position, move);
+    case 'hits': {
+      if (aim.check && !after.isCheck()) return false;
+      const hits = hitsOf(position, move, after);
+      return aim.targets.every((target) => hits.includes(target));
+    }
+  }
+}
+
+/**
+ * The pieces of theirs (never the king) `move` leaves the mover able to
+ * win: those it couldn't win before, or that the moved piece attacks.
+ */
+function hitsOf(position: Chess, move: NormalMove, after: Chess): Square[] {
+  const us = position.turn;
+  const ours = withTurn(after, us);
+  const attacked = attacks(after.board.get(move.to)!, move.to, after.board.occupied);
+  return [...after.board[opposite(us)].diff(after.board.king)].filter(
+    (square) =>
+      exchangeGain(ours, square) > 0 &&
+      (exchangeGain(position, square) === 0 || attacked.has(square)),
+  );
+}
+
+/** `position` with `square` emptied, or holding `piece`: undefined where that isn't a legal position. */
+function changed(
+  position: Chess,
+  square: Square,
+  piece?: { readonly role: Role; readonly color: Color },
+): Chess | undefined {
+  const setup = position.toSetup();
+  const board = setup.board.clone();
+  board.take(square);
+  if (piece) board.set(square, piece);
+  return Chess.fromSetup({ ...setup, board }).unwrap(
+    (pos) => pos,
+    () => undefined,
+  );
+}
+
+/** `position` after `move`, leaving `position` as it was. */
+function played(position: Chess, move: NormalMove): Chess {
+  const after = position.clone();
+  after.play(move);
+  return after;
+}

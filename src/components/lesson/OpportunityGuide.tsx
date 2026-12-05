@@ -20,6 +20,7 @@ import {
   type OpportunityGuide as Guide,
   guideRowPreview,
   guideRows,
+  mistakeTip,
 } from '@/lesson/opportunityGuide';
 import { sameOpportunity } from '@/lesson/peek';
 import type { GuideRowPreview } from '@/lesson/view';
@@ -370,7 +371,7 @@ function ReplyRow({
         best
           ? { ...BEST_DEFENCE, tone: 'accent' }
           : mistake
-            ? { icon: 'close', tip: 'A mistake', tone: 'danger' }
+            ? { icon: 'close', tip: mistakeTip(reply), tone: 'danger' }
             : undefined
       }
       theirs={move}

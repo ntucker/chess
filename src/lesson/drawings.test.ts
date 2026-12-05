@@ -372,6 +372,42 @@ describe('lessonDrawings', () => {
     ]);
   });
 
+  it("marks the pieces a guide row's trap needs where its arrows say nothing (trap families, piece B)", () => {
+    const { view, shown: resting } = explore(ADVANCE);
+    const shown = { ...resting, drawnCandidates: [], drawn: [] };
+    const STAFFORD = ['e4', 'e5', 'Nf3', 'Nf6', 'Nxe5', 'Nc6', 'Nxc6', 'dxc6', 'Nc3'];
+    const marks = (preview: OpportunityPreview) =>
+      lessonDrawings({ ...shown, preview }, view.key, 'black').filter(
+        ({ kind }) => kind === 'crosshair' || kind === 'plus' || kind === 'brackets',
+      );
+    // 8.Qf3? Qh2#, after 7...Qh4: White's king, the g4 knight guarding h2, the f1 rook.
+    const qf3 = {
+      kind: 'guideRow',
+      at: keyAfter(...STAFFORD, 'Bc5', 'Bc4', 'Ng4', 'O-O'),
+      led: 'd8h4',
+      reply: 'd1f3',
+      mistake: true,
+      answer: 'h4h2',
+    } as const;
+    expect(marks(qf3)).toEqual([
+      { kind: 'crosshair', square: 'g1', tone: 'target' },
+      { kind: 'brackets', square: 'f1', tone: 'danger' },
+      { kind: 'plus', square: 'g4', tone: 'main' },
+    ]);
+    // 6.Bc4? Ng4, after 5...Bc5: the bishop's own arrow shows it, so only f2 is marked.
+    const bc4 = {
+      kind: 'guideRow',
+      at: keyAfter(...STAFFORD),
+      led: 'f8c5',
+      reply: 'f1c4',
+      mistake: true,
+      answer: 'f6g4',
+    } as const;
+    expect(marks(bc4)).toEqual([{ kind: 'crosshair', square: 'f2', tone: 'target' }]);
+    // A reply that is no mistake has no trap to mark.
+    expect(marks({ ...bc4, mistake: false })).toEqual([]);
+  });
+
   it("labels the pieces of a previewed set-up's idea: what each aims at, its target, and the bait (plan, piece 8)", () => {
     const STAFFORD = ['e4', 'e5', 'Nf3', 'Nf6', 'Nxe5', 'Nc6', 'Nxc6', 'dxc6', 'd3'];
     // The shipped Stafford's 5.d3 Bc5: the f6 knight on e4, the c5 bishop on f2.
