@@ -757,6 +757,9 @@ export const spokenCause = ({ cause }: Guide) =>
 
 const ROW_PAD = 7;
 
+/** A row's moves, set in the move font, shrinking to an ellipsis. */
+const moveText = { minWidth: 0, fontFamily: fonts.mono };
+
 const styles = StyleSheet.create({
   guide: { gap: 12 },
   head: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 38 },
@@ -781,9 +784,9 @@ const styles = StyleSheet.create({
   },
   compactRow: { minHeight: 36 },
   mark: { width: 18, alignItems: 'center' },
-  moves: { flex: 1, minWidth: 0, fontFamily: fonts.mono },
+  moves: { ...moveText, flex: 1 },
   movesAndChip: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 6 },
-  movesBesideChip: { flexShrink: 1, minWidth: 0, fontFamily: fonts.mono },
+  movesBesideChip: { ...moveText, flexShrink: 1 },
   chip: { borderRadius: 999, flexShrink: 0 },
   chipPointed: { opacity: 0.8 },
   end: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 0 },
