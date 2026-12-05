@@ -1,10 +1,9 @@
 import type { Chess } from 'chessops/chess';
-import { SquareSet } from 'chessops/squareSet';
 import { type NormalMove, ROLES } from 'chessops/types';
 import { makeUci, opposite } from 'chessops/util';
 
 import type { Evaluation } from '@/evaluation/evaluation';
-import { playLine, recordedMove } from '@/game/replay';
+import { legalMoves, playLine, recordedMove } from '@/game/replay';
 import type { Uci } from '@/lesson/lesson';
 
 import type { MaiaRating } from './ratings';
@@ -12,7 +11,6 @@ import { INPUT_PLANES, softmax } from './network';
 import { policySlot } from './policy';
 
 const HISTORY = 8;
-const PROMOTIONS = ['queen', 'rook', 'bishop', 'knight'] as const;
 
 interface Seen {
   readonly pos: Chess;
@@ -41,15 +39,9 @@ interface SlottedMove {
 
 /** Each legal move in `pos` with its policy slot, castling as the king taking its rook (`e1h1`). */
 function* legalSlots(pos: Chess): Generator<SlottedMove> {
-  for (const [from, dests] of pos.allDests()) {
-    for (const to of dests) {
-      const promotes = pos.board.pawn.has(from) && SquareSet.backranks().has(to);
-      for (const promotion of promotes ? PROMOTIONS : [undefined]) {
-        const move = { from, to, promotion };
-        const slot = policySlot(move, pos.turn === 'black');
-        if (slot !== undefined) yield { move, slot };
-      }
-    }
+  for (const move of legalMoves(pos)) {
+    const slot = policySlot(move, pos.turn === 'black');
+    if (slot !== undefined) yield { move, slot };
   }
 }
 

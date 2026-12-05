@@ -262,13 +262,22 @@ export function lastStep(line: readonly string[], pos?: Chess): Pick<Step, 'key'
 /** `legalMoveCount` of the position `fen`, without replaying the moves to it. */
 export const legalMoveCountAt = (fen: string) => countLegalMoves(parsePosition(fen)!);
 
-function countLegalMoves(pos: Chess): number {
-  let count = 0;
-  for (const [from, dests] of pos.allDests()) {
-    const pawn = pos.board.pawn.has(from);
-    for (const to of dests) count += pawn && SquareSet.backranks().has(to) ? 4 : 1;
-  }
-  return count;
+const countLegalMoves = (pos: Chess): number => legalMoves(pos).length;
+
+const PROMOTIONS = ['queen', 'rook', 'bishop', 'knight'] as const;
+
+/**
+ * Every legal move in `pos`, a pawn reaching the last rank once per piece it
+ * may become, castling as the king taking its rook (`e1h1`).
+ */
+export function legalMoves(pos: Chess): NormalMove[] {
+  return [...pos.allDests()].flatMap(([from, dests]) =>
+    [...dests].flatMap((to) =>
+      pos.board.pawn.has(from) && SquareSet.backranks().has(to)
+        ? PROMOTIONS.map((promotion) => ({ from, to, promotion }))
+        : [{ from, to }],
+    ),
+  );
 }
 
 /**

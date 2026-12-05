@@ -8,11 +8,10 @@
  */
 import { attacks } from 'chessops/attacks';
 import { Chess } from 'chessops/chess';
-import { SquareSet } from 'chessops/squareSet';
 import type { Color, NormalMove, Role, Square } from 'chessops/types';
 import { opposite, parseUci } from 'chessops/util';
 
-import { afterMove, withTurn } from '@/game/replay';
+import { afterMove, legalMoves, withTurn } from '@/game/replay';
 import { exchangeGain, winsMaterial } from '@/review/exchange';
 import type { Uci } from '@/lesson/lesson';
 
@@ -121,7 +120,7 @@ function stillWorks(position: Chess | undefined, move: NormalMove, aim: Aim): bo
       const after = afterMove(position, move);
       if (aim.check && !after.isCheck()) return false;
       // `trapParts` never changes a target's square, so each still holds the piece it held.
-      return aim.targets.every(hits(position, move, after));
+      return !aim.targets.length || aim.targets.every(hits(position, move, after));
     }
   }
 }
@@ -134,25 +133,14 @@ function stillWorks(position: Chess | undefined, move: NormalMove, aim: Aim): bo
  * doesn't win a knight on h5 that the g6 pawn guards, though the queen hits it.
  */
 function hits(position: Chess, move: NormalMove, after: Chess): (square: Square) => boolean {
-  const ours = after.isCheck() ? answers(after) : [withTurn(after, position.turn)];
+  // The boards where the mover then plays: after each answer to a check, else as if they passed.
+  const next = after.isCheck()
+    ? legalMoves(after).map((answer) => afterMove(after, answer))
+    : [withTurn(after, position.turn)];
   const attacked = attacks(after.board.get(move.to)!, move.to, after.board.occupied);
   return (square) =>
-    ours.every((next) => exchangeGain(next, square) > 0) &&
+    next.every((board) => exchangeGain(board, square) > 0) &&
     (exchangeGain(position, square) === 0 || attacked.has(square));
-}
-
-/** `position` after each legal move of the side to move, a pawn reaching the last rank queening. */
-function answers(position: Chess): Chess[] {
-  return [...position.allDests()].flatMap(([from, dests]) =>
-    [...dests].map((to) =>
-      afterMove(position, {
-        from,
-        to,
-        ...(position.board.pawn.has(from) &&
-          SquareSet.backranks().has(to) && { promotion: 'queen' as const }),
-      }),
-    ),
-  );
 }
 
 /** `position` with `square` emptied, or holding `piece`: undefined where that isn't a legal position. */
