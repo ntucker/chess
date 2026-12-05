@@ -55,8 +55,8 @@ export interface NodeStockfish {
  * position asked for while it is being searched waits for that search. An
  * engine that crashes or stops answering is replaced; a position that stops
  * `TRIES` engines (src/engine/uciEngine.ts) rejects its search, and an engine
- * that can't be started, or stops more than `MAX_RESTARTS` times, ends the
- * import.
+ * that can't be started at first, or stops more than `MAX_RESTARTS` times
+ * (a replacement failing to start included), ends the import.
  */
 export async function nodeStockfish(
   cacheFile: string,
@@ -111,7 +111,7 @@ async function startEngine(search: SearchBudget): Promise<PoolEngine> {
   // Searches wait for the next engine, so a restart that can't happen would hang the import.
   const restart = () => {
     if (++restarts > MAX_RESTARTS) giveUp(`Stockfish stopped ${restarts} times`);
-    else connect().catch(giveUp);
+    else connect().catch(restart);
   };
   const connect = async () => {
     engine?.terminate?.();
