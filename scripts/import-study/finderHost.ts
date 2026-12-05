@@ -197,7 +197,7 @@ async function hosts(
   };
 
   /** A set of hosts, each knowing what it was asked for. */
-  const set = (): FinderHost[] => {
+  const hostSet = (): FinderHost[] => {
     const fulls = new Map<string, Analysis>();
     const analysis: Answers['analysis'] = ({ key }, asked) => {
       const ranks = widerRanks(asked);
@@ -247,7 +247,7 @@ async function hosts(
       };
     });
   };
-  return { hosts: set(), scouts: set, stop: engine.stop };
+  return { hosts: hostSet(), scouts: hostSet, stop: engine.stop };
 }
 
 /**

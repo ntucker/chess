@@ -69,9 +69,10 @@ const SCOUTED = 2;
 /**
  * The set-ups `lesson`'s book moves enter (see the file's comment), measured
  * on `hosts`, one per rating band of the lesson (`bandHosts`). With `scouts`
- * (`HostGroup.scouts`), each book move is first measured `SCOUTED` ahead in
- * every band at once on a fresh set of hosts, so lichess and the engines are
- * kept busy, and the measure on `hosts` reads what they fetched: it asks for
+ * (`HostGroup.scouts`), each book move is measured first by a scout, up to
+ * `SCOUTED - 1` book moves ahead, in every band at once on a fresh set of
+ * hosts, so lichess and the engines are kept busy; the measure on `hosts`
+ * then reads what the scouts fetched: it asks for
  * the same answers, in the same order, so it keeps the same set-ups and
  * spends the same budget as without them.
  */
