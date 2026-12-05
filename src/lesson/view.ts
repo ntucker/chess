@@ -192,8 +192,8 @@ export interface GuideRowPreview {
   /**
    * The set-up's idea drawings, whose pieces the preview labels: only on a
    * reply to the set-up itself, drawn just before the entering move, since a
-   * deeper row's board has moved on from the pieces they name; never on a
-   * mistake, whose preview marks its trap's pieces instead.
+   * deeper row's board has moved on from the pieces they name; never on an
+   * answered mistake, whose preview marks its trap's pieces instead.
    */
   readonly ideas?: readonly Idea[];
 }

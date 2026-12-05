@@ -24,7 +24,6 @@ import {
   type OpportunityGuide,
   opportunityGuide,
   guidePlace,
-  mistakeTip,
 } from './opportunityGuide';
 
 const SHIPPED = readShippedLesson('stafford');
@@ -361,24 +360,6 @@ describe('guidePlace', () => {
     const twice = { ...guide, replies: [bg5, { ...bg5, id: 'again', cost: undefined }] };
     const steps = guidePlace(twice, lineKeys(uciLine(...BC5))).steps;
     expect(steps.get(bg5.move.uci)).toMatchObject({ kind: 'reply', cost: bg5.cost });
-  });
-});
-
-describe('mistakeTip', () => {
-  const guide = lessonGuide(STAFFORD, BC5, BAND_1400);
-
-  it('says what may stand on the squares that box the king in', () => {
-    // 10.d4? Qxh2#: a knight on f1 would guard h2, an empty f1 would free the king.
-    const d4 = rows(guide.replies).find(
-      ({ path, answer }) => path.at(-2) === 'd3d4' && answer?.san === 'Qxh2#',
-    )!;
-    expect(mistakeTip(d4)).toBe(
-      "A mistake. Qxh2# needs any bishop, rook or queen of White's on f1.",
-    );
-  });
-
-  it('says only that it is a mistake where nothing boxes a king in', () => {
-    expect(mistakeTip(reply(guide, 'Bg5'))).toBe('A mistake');
   });
 });
 

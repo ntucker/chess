@@ -12,7 +12,7 @@ import type { NormalMove, Role, Square } from 'chessops/types';
 import { SquareSet } from 'chessops/squareSet';
 
 import { VALUES } from '@/game/material';
-import { opposite, takenRole, withTurn } from '@/game/replay';
+import { afterMove, opposite, takenRole, withTurn } from '@/game/replay';
 
 /** A piece's value in pawns (`VALUES`); the king is never taken. */
 const value = (role: Role) => (role === 'king' ? 0 : VALUES[role]);
@@ -45,7 +45,7 @@ export function exchangeGain(pos: Chess, square: Square): number {
  * elsewhere.
  */
 export function materialGivenUp(before: Chess, move: NormalMove): number {
-  const after = playing(before, move);
+  const after = afterMove(before, move);
   // The pieces a sacrifice gives up: anything but pawns and the king.
   const pieces = after.board[before.turn].diff(after.board.pawn).diff(after.board.king);
   let given = 0;
@@ -64,7 +64,7 @@ export function materialGivenUp(before: Chess, move: NormalMove): number {
  */
 export const winsMaterial = (before: Chess, move: NormalMove) =>
   !!takenRole(before, move) &&
-  moveGain(before, move) > exchangeGain(playing(before, move), move.to);
+  moveGain(before, move) > exchangeGain(afterMove(before, move), move.to);
 
 /**
  * Whether `move` takes back on the square where `previous`, the opponent's
@@ -86,13 +86,6 @@ export const hanging = (pos: Chess, square: Square) => atStake(pos, square) > 0;
  */
 const atStake = (pos: Chess, square: Square) =>
   pos.isCheck() ? 0 : exchangeGain(withTurn(pos, opposite(pos.turn)), square);
-
-/** `pos` after `move`, leaving `pos` as it was. */
-function playing(pos: Chess, move: NormalMove): Chess {
-  const after = pos.clone();
-  after.play(move);
-  return after;
-}
 
 /** What `move`, legal in `pos`, takes, and what a promotion adds. */
 const moveGain = (pos: Chess, move: NormalMove) => {

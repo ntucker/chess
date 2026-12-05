@@ -13,7 +13,6 @@ import { makeSquare, opposite, parseSquare, parseUci } from 'chessops/util';
 
 import { type Drawing, moveArrow, refutationArrow, type Tone } from '@/board/drawing';
 import { parsePositionKey, pieceAt, playLine, type Position } from '@/game/replay';
-import { trapParts } from '@/opportunity/trapParts';
 
 import type { Guidance, PlayedBack } from './guidance';
 import type {
@@ -29,6 +28,7 @@ import type { BoardIdea } from './mistakes';
 import { relativeRank, spaceSquares } from './pawns';
 import { planBoards } from './plan';
 import { type Candidate, mainCandidate } from './select';
+import { rowTrap } from './trapMarks';
 import {
   type GuideRowPreview,
   type LandedTrap,
@@ -220,48 +220,24 @@ function guideRowDrawings(row: GuideRowPreview): Drawing[] {
 }
 
 /**
- * The pieces a "?" row's trap needs (`trapParts`), on the board its preview
- * shows, only where the arrows say nothing: a crosshair on what the answer
+ * The pieces a "?" row's trap needs where its preview shows them
+ * (`rowTrap`), where the arrows say nothing: a crosshair on what the answer
  * aims at, a plus on the learner's pieces it needs, brackets on the
- * opponent's that keep the king in. A piece the row's arrows move, or one
- * the board shows elsewhere (a castling rook), has no mark. Example: the
- * Stafford's 8.Qf3? Qh2# under 7...Qh4 marks White's king on g1, the g4
- * knight and the f1 rook. Kept per preview, since the board asks as the
- * pointer moves.
+ * opponent's that keep the king in. Example: the Stafford's 8.Qf3? Qh2#
+ * under 7...Qh4 marks White's king on g1, the g4 knight and the f1 rook.
  */
-function partsDrawings(row: GuideRowPreview): readonly Drawing[] {
-  let drawn = rowParts.get(row);
-  if (!drawn) rowParts.set(row, (drawn = readPartsDrawings(row)));
-  return drawn;
-}
-
-const rowParts = new WeakMap<GuideRowPreview, readonly Drawing[]>();
-
-function readPartsDrawings({ at, led, reply, answer }: GuideRowPreview): Drawing[] {
-  if (!reply || !answer) return [];
-  const shown = parsePositionKey(at)!;
-  const line = led ? [led, reply] : [reply];
-  const steps = Array.from(playLine(line, shown.clone()), ({ pos }) => pos);
-  // Short of the whole line, a move wasn't legal.
-  if (steps.length <= line.length) return [];
-  const after = steps.at(-1)!;
-  const moved = new Set(line.map((uci) => uci.slice(2, 4)));
-  const stands = (square: number) => {
-    const there = after.board.get(square);
-    const before = shown.board.get(square);
-    return (
-      !moved.has(makeSquare(square)) &&
-      there?.role === before?.role &&
-      there?.color === before?.color
-    );
-  };
-  const { targets, backers, boxers } = trapParts(after, answer);
-  const mark = (kind: 'crosshair' | 'plus' | 'brackets', tone: Tone) => (square: number) =>
-    stands(square) ? [{ kind, square: makeSquare(square), tone }] : [];
+function partsDrawings(row: GuideRowPreview): Drawing[] {
+  const { targets, backers, boxers } = rowTrap(row);
+  const marks = (kind: 'crosshair' | 'plus' | 'brackets', tone: Tone, squares: readonly number[]) =>
+    squares.map((square) => ({ kind, square: makeSquare(square), tone }));
   return [
-    ...targets.flatMap(mark('crosshair', 'target')),
-    ...boxers.flatMap(({ square }) => mark('brackets', 'danger')(square)),
-    ...backers.flatMap(mark('plus', 'main')),
+    ...marks('crosshair', 'target', targets),
+    ...marks(
+      'brackets',
+      'danger',
+      boxers.map(({ square }) => square),
+    ),
+    ...marks('plus', 'main', backers),
   ];
 }
 

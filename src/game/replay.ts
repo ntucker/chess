@@ -3,7 +3,7 @@ import { chessgroundDests, chessgroundMove } from 'chessops/compat';
 import { makeFen, parseFen } from 'chessops/fen';
 import { makeSanAndPlay, parseSan } from 'chessops/san';
 import { SquareSet } from 'chessops/squareSet';
-import type { Color, NormalMove, Piece, Role, SquareName } from 'chessops/types';
+import type { Color, Move, NormalMove, Piece, Role, SquareName } from 'chessops/types';
 import { kingCastlesTo, makeUci, opposite, parseSquare, parseUci } from 'chessops/util';
 
 export { COLORS, type Color } from 'chessops/types';
@@ -94,6 +94,13 @@ export function positionKey(pos: Chess): string {
 
 /** Whose move it is at `key` (see `positionKey`), read from its turn field alone, without parsing the position. */
 export const keyTurn = (key: string): Color => (key.split(' ', 2)[1] === 'b' ? 'black' : 'white');
+
+/** `pos` after `move`, legal there, leaving `pos` as it was. */
+export function afterMove(pos: Chess, move: Move): Chess {
+  const after = pos.clone();
+  after.play(move);
+  return after;
+}
 
 /** A copy of `pos` with `color` to move, as if the other side passed. */
 export function withTurn(pos: Chess, color: Color): Chess {

@@ -8,7 +8,7 @@ import type { Key } from '@lichess-org/chessground/types';
 import { type Drawing, type Square, squareOffset, TONES, type Tone } from '@/board/drawing';
 import type { Color } from '@/game/replay';
 import { toneColors } from '@/theme/drawingTones';
-import { BADGE_BOX, badgeMarkup, qualityLooks } from '@/theme/moveQuality';
+import { BADGE_BOX, badgeMarkup, discMarkup, qualityLooks } from '@/theme/moveQuality';
 import { pieceColors } from '@/theme/pieceColors';
 
 /** What the board shows for a list of drawings. */
@@ -90,21 +90,11 @@ export function boardMarks(drawings: readonly Drawing[], orientation: Color): Bo
         glows.set(drawing.square, qualityLooks[drawing.quality].color);
         break;
       case 'crosshair':
-        shapes.push({
-          orig: drawing.square,
-          customSvg: { html: crosshairMarkup(toneColors[drawing.tone]) },
-        });
-        break;
       case 'plus':
-        shapes.push({
-          orig: drawing.square,
-          customSvg: { html: cornerBadge(plusMarkup(toneColors[drawing.tone]), 'left') },
-        });
-        break;
       case 'brackets':
         shapes.push({
           orig: drawing.square,
-          customSvg: { html: bracketsMarkup(toneColors[drawing.tone]) },
+          customSvg: { html: TRAP_MARKS[drawing.kind](toneColors[drawing.tone]) },
         });
         break;
       case 'fade':
@@ -163,7 +153,7 @@ function escapeText(text: string): string {
 
 /** The ink that rings a badge on the board, to set it off from the squares. */
 const BADGE_RING = pieceColors.black;
-/** A badge's size and center on its square, in hundredths of the square, in the top right corner. */
+/** A badge's size and center on its square, in hundredths of the square: top right, mirrored for top left. */
 const BADGE = { size: 34, x: 82, y: 18 } as const;
 
 /**
@@ -177,10 +167,8 @@ function cornerBadge(markup: string, corner: 'left' | 'right'): string {
   return `<g transform="translate(${x} ${y}) scale(${scale})">${markup}</g>`;
 }
 
-/** A plus on a disc of `color`, ringed like a move label's badge, in a BADGE_BOX square. */
-const plusMarkup = (color: string) =>
-  `<circle cx="12" cy="12" r="11.25" fill="${color}" stroke="${BADGE_RING}" stroke-width="1.5"/>` +
-  `<path d="M12 6.5v11M6.5 12h11" stroke="${pieceColors.white}" stroke-width="2.6" stroke-linecap="round"/>`;
+/** A plus, drawn as a move label's glyph is. */
+const PLUS = { d: 'M12 6.5v11M6.5 12h11' } as const;
 
 /** A ring with a tick at each of its four points, reaching to the square's edges. */
 const CROSSHAIR = { radius: 37, tick: 20, width: 6.5 } as const;
@@ -212,3 +200,10 @@ function bracketsMarkup(color: string): string {
     `M${b} ${b - l}V${b}H${b - l}M${a + l} ${b}H${a}V${b - l}`;
   return `<path d="${d}" fill="none" stroke="${color}" stroke-width="${width}"/>`;
 }
+
+/** How each of a trap's marks draws on its square, in `color`: a crosshair, a plus badge top left, corner brackets. */
+const TRAP_MARKS: Record<'crosshair' | 'plus' | 'brackets', (color: string) => string> = {
+  crosshair: crosshairMarkup,
+  plus: (color) => cornerBadge(discMarkup(color, PLUS, BADGE_RING), 'left'),
+  brackets: bracketsMarkup,
+};

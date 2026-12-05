@@ -110,7 +110,7 @@ export const drawingExamples: readonly DrawingExample[] = [
   {
     title: "Trap's pieces",
     sentence:
-      'After …Qh4, 9.Qf3? lets …Qh2# mate: your g4 knight guards h2, and the f1 rook boxes the king in.',
+      'After …Qh4, 8.Qf3? lets …Qh2# mate: your g4 knight guards h2, and the f1 rook boxes the king in.',
     line: [
       ...['e2e4', 'e7e5', 'g1f3', 'g8f6', 'f3e5', 'b8c6', 'e5c6', 'd7c6'],
       ...['b1c3', 'f8c5', 'f1c4', 'f6g4', 'e1g1'],

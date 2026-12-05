@@ -20,9 +20,9 @@ import {
   type OpportunityGuide as Guide,
   guideRowPreview,
   guideRows,
-  mistakeTip,
 } from '@/lesson/opportunityGuide';
 import { sameOpportunity } from '@/lesson/peek';
+import { mistakeTip } from '@/lesson/trapMarks';
 import type { GuideRowPreview } from '@/lesson/view';
 import type { SetupMeasureRun } from '@/opportunity/useFinder';
 import type { Mark } from '@/progress/progress';
@@ -112,6 +112,7 @@ export function OpportunityGuide({
   density,
 }: Props) {
   const previewing: Previewing = {
+    row: (reply) => guideRowPreview(guide, reply),
     onPreview: (reply) => onPreview(guideRowPreview(guide, reply)),
     onPreviewEnd,
     previews: (reply) =>
@@ -212,6 +213,8 @@ const RETRY_TIP = `${STOPPED_SHORT} Try again`;
 
 /** What previewing a row does: the board shows `reply`'s row, or "Get there"'s without one. */
 interface Previewing {
+  /** What `reply`'s row previews, or "Get there"'s without one. */
+  readonly row: (reply?: GuideReply) => GuideRowPreview;
   readonly onPreview: (reply?: GuideReply) => void;
   readonly onPreviewEnd: () => void;
   /** Whether the board previews `reply`'s row already, or "Get there"'s without one. */
@@ -371,7 +374,7 @@ function ReplyRow({
         best
           ? { ...BEST_DEFENCE, tone: 'accent' }
           : mistake
-            ? { icon: 'close', tip: mistakeTip(reply), tone: 'danger' }
+            ? { icon: 'close', tip: mistakeTip(previewing.row(reply), answer), tone: 'danger' }
             : undefined
       }
       theirs={move}
