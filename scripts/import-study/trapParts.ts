@@ -28,12 +28,13 @@ export function partsKey(tree: SetupLines, member: TrapMember): string | undefin
   const us = opposite(before.turn);
   const won = wins(tree, member);
   if (!won) return undefined;
-  // A king is named where it is mated: the net is drawn there.
+  // A king is named where the line mates it: our pieces before the mistake are
+  // judged by whether they bear on that net, not on where the king stood then.
   const at = won.role === 'king' ? won.square : squareBefore(before, mistake, won);
   const zone = won.role === 'king' ? kingAttacks(at).with(at) : SquareSet.fromSquare(at);
-  const aimed = [...before.board[us].diff(before.board.pawn).diff(before.board.king)].filter(
-    (from) => aims(before, from, zone, at),
-  );
+  // Not a piece of ours on `at` itself: the king took it on the way to its mate.
+  const ours = before.board[us].diff(before.board.pawn).diff(before.board.king).without(at);
+  const aimed = [...ours].filter((from) => aims(before, from, zone, at));
   if (!aimed.length) return undefined;
   const roles = aimed
     .map((from) => roleLetter(before.board.get(from)!.role))

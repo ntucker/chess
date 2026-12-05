@@ -42,6 +42,14 @@ describe('partsKey', () => {
     expect(partsKey(lines, member)).toBe('N c6 ← BQ');
   });
 
+  it('names a mated king where the line mates it, by our pieces aimed at that net', () => {
+    // After ...h4? Rb7+ Kg8 Ra8#: the knight covers f8; the rooks bear on the king's square before.
+    const { tree: lines, member } = tree('8/5k1N/R7/7p/8/8/8/KR6 b - - 0 1', 'h5h4', 'b1b7', [
+      { uci: 'f7g8', share: 1, answer: 'a6a8' },
+    ]);
+    expect(partsKey(lines, member)).toBe('K g8 ← N');
+  });
+
   it('gives no key where the line wins nothing', () => {
     const { tree: lines, member } = tree('4k3/p7/8/8/8/8/8/1N2K3 b - - 0 1', 'a7a6', 'b1c3');
     expect(partsKey(lines, member)).toBeUndefined();
