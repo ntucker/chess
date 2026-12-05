@@ -12,8 +12,14 @@ import { type Color, playMove, positionKey, readPositionKey, type TakenRole } fr
 import { cached } from '@/lesson/cache';
 import type { Lesson, PositionKey, Uci } from '@/lesson/lesson';
 import { lessonOpportunities } from '@/lesson/opportunities';
-import { bandLines, type GuideLines } from '@/lesson/opportunityGuide';
+import {
+  bandLines,
+  type GuideLines,
+  guideRows,
+  type OpportunityGuide,
+} from '@/lesson/opportunityGuide';
 import { setupTree } from '@/lesson/setupTree';
+import type { GuideRowPreview } from '@/lesson/view';
 
 /**
  * What makes two punishing moves one trap, by side: the piece that moves, its
@@ -58,9 +64,20 @@ export function trapKey(position: Chess, answer: Uci): TrapKey {
 export const roleLetter = (role: Role) => roleToChar(role).toUpperCase();
 
 /** `key` written as one move, the piece it takes after the `x`: `Qh2#`, `QxPb2`, `BxNf2+`. */
-export function trapName({ role, to, takes, promotes, ends }: TrapKey): string {
+export const trapName = (key: TrapKey): string =>
+  keyMove(key, roleLetter(key.role), key.takes && `x${roleLetter(key.takes)}`);
+
+/**
+ * `key` as its chip names it, written as a move is, which the learner's
+ * notation draws: `Qh2#`, `Bxd4`, a pawn's `xd5`.
+ */
+export const trapChipName = (key: TrapKey): string =>
+  keyMove(key, key.role === 'pawn' ? '' : roleLetter(key.role), key.takes && 'x');
+
+/** `key`'s move from its piece's letter and what it writes for a capture. */
+function keyMove({ to, promotes, ends }: TrapKey, piece: string, takes: string | undefined) {
   const mark = ends === 'mate' ? '#' : ends === 'check' ? '+' : '';
-  return `${roleLetter(role)}${takes ? `x${roleLetter(takes)}` : ''}${makeSquare(to)}${promotes ? `=${roleLetter(promotes)}` : ''}${mark}`;
+  return `${piece}${takes ?? ''}${makeSquare(to)}${promotes ? `=${roleLetter(promotes)}` : ''}${mark}`;
 }
 
 /** `key` as one string, equal for equal keys: `black Qh2#`. */
@@ -87,6 +104,63 @@ export interface TrapMember {
 export interface TrapFamily {
   readonly key: TrapKey;
   readonly members: readonly TrapMember[];
+}
+
+/**
+ * A mistake row's family as its chip steps through it (docs/plans/trap-families.md,
+ * piece C): each member's board, the row's own first, then the others, the
+ * likeliest reached first. A board is a guide row's preview of the position the
+ * mistake is played in, with the mistake and its answer drawn.
+ */
+export interface RowFamily {
+  readonly key: TrapKey;
+  readonly boards: readonly GuideRowPreview[];
+}
+
+const rowFamilies = new WeakMap<OpportunityGuide, Map<string, ReadonlyMap<string, RowFamily>>>();
+
+/**
+ * The family of each of `guide`'s answered mistake rows, by the row's id,
+ * where `lesson`'s set-up trees in `band` hold the same trap at another
+ * position (`trapFamilies`); a row whose trap is nowhere else has none.
+ * Works for a saved or found set-up's guide too: its rows join the lesson's
+ * families by their keys. Worked out once per guide and band, `guide` being
+ * one of `lesson`'s.
+ */
+export function guideFamilies(
+  lesson: Lesson,
+  band: number | undefined,
+  guide: OpportunityGuide,
+): ReadonlyMap<string, RowFamily> {
+  return cached(rowFamilies, guide, `${band}`, () => {
+    const byId = new Map(
+      trapFamilies(lesson, band).map((family) => [familyId(family.key), family]),
+    );
+    const found = new Map<string, RowFamily>();
+    for (const row of guideRows(guide)) {
+      if (row?.cost === undefined || !row.answer) continue;
+      const key = trapKey(readPositionKey(row.after)!, row.answer.uci);
+      const others = byId.get(familyId(key))?.members.filter((member) => member.key !== row.after);
+      if (!others?.length) continue;
+      const own = { setup: guide.key, moves: row.path.slice(0, -1), answer: row.answer.uci };
+      const boards = [own, ...others].map((member, index) => ({
+        ...memberBoard(member),
+        step: { row: row.id, index },
+      }));
+      found.set(row.id, { key, boards });
+    }
+    return found;
+  });
+}
+
+/** `member`'s board: the position its mistake is played in, with the mistake and the answer. */
+function memberBoard({
+  setup,
+  moves,
+  answer,
+}: Pick<TrapMember, 'setup' | 'moves' | 'answer'>): GuideRowPreview {
+  const at = moves.slice(0, -1).reduce(played, readPositionKey(setup)!);
+  return { kind: 'guideRow', at: positionKey(at), reply: moves.at(-1), mistake: true, answer };
 }
 
 /** A set-up's lines read in one band (`GuideLines`), the moves into it, and how likely the board reaches it, where known. */

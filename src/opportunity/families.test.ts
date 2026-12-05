@@ -2,11 +2,23 @@ import { describe, expect, it } from '@jest/globals';
 import { Chess } from 'chessops/chess';
 import { parseSquare } from 'chessops/util';
 
-import { parsePosition, playMove, readPositionKey } from '@/game/replay';
+import { parsePosition, playMove, positionKey, readPositionKey } from '@/game/replay';
 import type { SetupNode } from '@/lesson/lesson';
-import { readShippedLesson, uciLine } from '@/lesson/lesson.fixture';
+import { keyAfter, readShippedLesson, uciLine } from '@/lesson/lesson.fixture';
 
-import { trapFamilies, trapKey, trapName } from './families';
+import { guideRows, opportunityGuide } from '@/lesson/opportunityGuide';
+import { BC5 } from '@/lesson/opportunityGuide.fixture';
+import type { GuideRowPreview } from '@/lesson/view';
+
+import {
+  familyId,
+  guideFamilies,
+  type TrapKey,
+  trapChipName,
+  trapFamilies,
+  trapKey,
+  trapName,
+} from './families';
 
 const STAFFORD = readShippedLesson('stafford');
 const FAMILIES = trapFamilies(STAFFORD, 2);
@@ -103,5 +115,59 @@ describe('trapFamilies', () => {
       const reach = members.map(({ reach }) => reach ?? -1);
       expect(reach).toEqual([...reach].sort((a, b) => b - a));
     }
+  });
+});
+
+describe('guideFamilies', () => {
+  const guide = opportunityGuide(STAFFORD, keyAfter(...BC5), 2)!;
+  const families = guideFamilies(STAFFORD, 2, guide);
+  const rows = guideRows(guide).filter((row) => row !== undefined);
+  const rowOf = (id: string) => rows.find((row) => row.id === id)!;
+  const familyOf = (key: TrapKey) =>
+    FAMILIES.find((family) => familyId(family.key) === familyId(key));
+  /** The position after a board's mistake. */
+  const afterMistake = ({ at, reply }: GuideRowPreview) => {
+    const after = readPositionKey(at)!;
+    playMove(after, reply!);
+    return after;
+  };
+
+  it("gives a mistake row its family's boards, its own first, each a mistake answered by the family's key", () => {
+    expect(families.size).toBeGreaterThan(0);
+    for (const [id, { key, boards }] of families) {
+      const row = rowOf(id);
+      expect(row.cost).toBeDefined();
+      expect(boards[0]).toMatchObject({ reply: row.move.uci, answer: row.answer!.uci });
+      expect(boards.length).toBeGreaterThanOrEqual(2);
+      boards.forEach((board, index) => {
+        expect(board.step).toEqual({ row: id, index });
+        expect(trapKey(afterMistake(board), board.answer!)).toEqual(key);
+      });
+    }
+  });
+
+  it('orders the other boards as their family does, the likeliest reached first', () => {
+    for (const [id, { key, boards }] of families) {
+      const others = familyOf(key)!.members.filter((member) => member.key !== rowOf(id).after);
+      expect(boards.slice(1).map((board) => positionKey(afterMistake(board)))).toEqual(
+        others.map((member) => member.key),
+      );
+    }
+  });
+
+  it('gives no family to a mistake whose trap is nowhere else', () => {
+    for (const row of rows) {
+      if (row.cost === undefined || !row.answer || families.has(row.id)) continue;
+      const members = familyOf(trapKey(readPositionKey(row.after)!, row.answer.uci))?.members ?? [];
+      expect(members.filter((member) => member.key !== row.after)).toEqual([]);
+    }
+  });
+});
+
+describe('trapChipName', () => {
+  it("names a piece's move as a move is written, a pawn's without its letter", () => {
+    expect(trapChipName(trapKey(after('e4', 'd5'), 'e4d5'))).toBe('xd5');
+    const pos = parsePosition('r1b1k2r/ppp2pp1/2p5/2b4p/4P1nq/2NP4/PPP1BPPP/R1BQ1RK1 b kq - 0 9')!;
+    expect(trapChipName(trapKey(pos, 'h4h2'))).toBe('Qh2#');
   });
 });

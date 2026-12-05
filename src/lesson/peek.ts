@@ -209,12 +209,13 @@ export const samePointer = (a?: Pointer, b?: Pointer) =>
 
 /**
  * What an opportunity row's preview draws, as a key: a list row's one mistake
- * in one position, punished alike; a guide row's moves in one position.
+ * in one position, punished alike; a guide row's moves in one position, and
+ * the family step it is, if one.
  */
 export const opportunityKey = (row: OpportunityPreview) =>
   row.kind === 'setup'
     ? `setup ${row.at} ${row.mistake} ${row.reply ?? ''} ${row.mates}`
-    : `guideRow ${row.at} ${row.led ?? ''} ${row.reply ?? ''} ${row.mistake} ${row.answer ?? ''}`;
+    : `guideRow ${row.at} ${row.led ?? ''} ${row.reply ?? ''} ${row.mistake} ${row.answer ?? ''} ${row.step ? `${row.step.row} ${row.step.index}` : ''}`;
 
 /** Whether two opportunity rows' previews draw the same (`opportunityKey`). */
 export const sameOpportunity = (a: OpportunityPreview, b: OpportunityPreview) =>

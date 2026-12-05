@@ -243,3 +243,56 @@ describe("a game's ending", () => {
     expect(spot()).toEqual(['43.75%', '6.25%']);
   });
 });
+
+describe('a preview that cuts (trap family boards)', () => {
+  // Two boards of one trap: from the start, a knight on f3 then on c3, a pawn on e4 on both.
+  const E4_NF3 = 'rnbqkbnr/pppppppp/8/8/4P3/5N2/PPPP1PPP/RNBQKB1R b KQkq - 0 1';
+  const E4_NC3 = 'rnbqkbnr/pppppppp/8/8/4P3/2N5/PPPP1PPP/R1BQKBNR b KQkq - 0 1';
+  const previewPieces = () =>
+    [...document.querySelectorAll<HTMLElement>('cg-preview piece')].map(
+      (piece) => `${piece.dataset.square} ${piece.className}`,
+    );
+  const { matchMedia } = window;
+  let reduced = false;
+  beforeEach(() => {
+    jest.useFakeTimers({
+      doNotFake: ['performance', 'requestAnimationFrame', 'cancelAnimationFrame'],
+    });
+    window.matchMedia = (query) =>
+      ({ matches: query.includes('reduce') && reduced, media: query }) as MediaQueryList;
+  });
+  afterEach(() => {
+    jest.useRealTimers();
+    window.matchMedia = matchMedia;
+    reduced = false;
+  });
+  const show = (preview: string, previewCut: boolean) => {
+    act(() => root.render(<Board {...board({ preview, previewCut })} />));
+    frame();
+  };
+
+  it('keeps a piece on the same square, puts the new one straight on its square, and fades out the old', () => {
+    show(E4_NF3, false);
+    const pawn = document.querySelector<HTMLElement>('cg-preview piece[data-square="e4"]');
+    show(E4_NC3, true);
+    expect(document.querySelector('cg-preview piece[data-square="e4"]')).toBe(pawn);
+    expect(document.querySelector('.cg-wrap')!.classList.contains('preview-cut')).toBe(true);
+    const knight = document.querySelector<HTMLElement>('cg-preview piece[data-square="c3"]')!;
+    // On its square at once, not sliding from b1: c3 is the third file, sixth row from the top.
+    expect(knight.style.transform).toBe('translate(200%, 500%)');
+    expect(previewPieces()).toEqual([
+      'e4 white pawn',
+      'f3 white knight leaving',
+      'c3 white knight arriving',
+    ]);
+    act(() => jest.advanceTimersByTime(120));
+    expect(previewPieces()).toEqual(['e4 white pawn', 'c3 white knight arriving']);
+  });
+
+  it('changes its pieces at once with reduced motion', () => {
+    reduced = true;
+    show(E4_NF3, true);
+    show(E4_NC3, true);
+    expect(previewPieces()).toEqual(['e4 white pawn arriving', 'c3 white knight arriving']);
+  });
+});

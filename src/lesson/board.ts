@@ -17,7 +17,13 @@ import { lessonDrawings, type PlaybackFrame } from './drawings';
 import type { Guidance } from './guidance';
 import type { PositionKey } from './lesson';
 import type { Candidate } from './select';
-import { previewedKey, previewedOpportunity, shownKey, slidCandidate } from './view';
+import {
+  previewedGuideRow,
+  previewedKey,
+  previewedOpportunity,
+  shownKey,
+  slidCandidate,
+} from './view';
 
 interface LessonBoardInput {
   /** The learner's side, at the bottom of the board. */
@@ -69,6 +75,8 @@ export function lessonBoard({
     dests: frame ? {} : current.dests,
     lastMove: markedPosition?.move && [markedPosition.move.from, markedPosition.move.to],
     preview: frame ? undefined : previewed,
+    // A trap family's boards cut from one to the next, so what changes stands out.
+    previewCut: !frame && previewedGuideRow(guidance.preview)?.step !== undefined,
     drawings: frame
       ? []
       : [
