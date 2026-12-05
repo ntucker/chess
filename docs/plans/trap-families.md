@@ -53,11 +53,11 @@ Done: #356.
 
 ### Piece A1: Family report
 
-Done: #379 ([report](https://claude.ai/artifact/RvZL68qhQ5M5j2PxMRiSL3)). Stafford: 1,352 of 1,491
-mistakes (91%) in 215 families. Grouping by our pieces aimed at the target joins 65%, but 134 of its
-158 groups mix answers. London 6.Qa4: 546 set-ups, 11,406 mistakes, 98% in 567 families; the largest
-are quiet moves on one weak point (Ne5 on 368 boards, f3 319, Nxe4 309). Still to run: two
-non-gambit lessons once they store set-ups.
+Stafford and London done: #379 ([report](https://claude.ai/artifact/RvZL68qhQ5M5j2PxMRiSL3)).
+Stafford: 1,352 of 1,491 mistakes (91%) in 215 families. Grouping by our pieces aimed at the target
+joins 65%, but 134 of its 158 groups mix answers. London 6.Qa4: 546 set-ups, 11,406 mistakes, 98% in
+567 families; the largest are quiet moves on one weak point (Ne5 on 368 boards, f3 319, Nxe4 309).
+Still to run: two non-gambit lessons, once they store set-ups.
 
 ### Piece B: Trap marks
 
