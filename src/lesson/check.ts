@@ -15,13 +15,12 @@ import {
   FILE_NAMES,
   type NormalMove,
   type Piece,
-  type Role,
   type Square,
 } from 'chessops/types';
 import { makeSquare, opposite, parseSquare, parseUci } from 'chessops/util';
 
 import { MISTAKE_LOSS } from '@/analysis/quality';
-import { balance, points, VALUES } from '@/game/material';
+import { balance, pieceWorth, points, VALUES } from '@/game/material';
 import {
   gameResult,
   parsePosition,
@@ -702,9 +701,6 @@ function emptyThreat(threat: Threat, pos: Chess): string | undefined {
     ? undefined
     : 'takes a defended piece and wins nothing';
 }
-
-/** A role's worth for weighing a capture or a pin: a king's is beyond any trade. */
-const pieceWorth = (role: Role) => (role === 'king' ? Infinity : VALUES[role]);
 
 /**
  * What a generated note (`Note.generated`) may not draw that a guide's may,

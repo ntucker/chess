@@ -5,6 +5,7 @@
  */
 import type { Board } from 'chessops/board';
 import { parseFen } from 'chessops/fen';
+import type { Role } from 'chessops/types';
 
 import { type Color, opposite, type Ply, type TakenRole } from './replay';
 
@@ -19,6 +20,9 @@ export const VALUES: Readonly<Record<TakenRole, number>> = {
   knight: 3,
   pawn: 1,
 };
+
+/** A role's worth for weighing a capture, a pin or what a trap wins: a king's is beyond any trade. */
+export const pieceWorth = (role: Role) => (role === 'king' ? Infinity : VALUES[role]);
 
 /** The total value of `color`'s pieces on `board`, in pawns. */
 export function points(board: Board, color: Color): number {

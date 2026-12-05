@@ -181,7 +181,7 @@ function scoutEach(
  * its best defence, our answer to each mistake (`withAnswers`), and each
  * band's games (`counted`).
  */
-async function setupLines(
+export async function setupLines(
   entered: Node,
   measured: readonly (Setup | undefined)[],
   answers: Answers,
