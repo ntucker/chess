@@ -1,5 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
 import { Chess } from 'chessops/chess';
+import { parseFen } from 'chessops/fen';
 import { makeSquare, parseUci } from 'chessops/util';
 
 import { playMove, readPositionKey } from '@/game/replay';
@@ -53,6 +54,14 @@ describe('trapParts', () => {
     // 6.Bc4? Ng4: the knight and the c5 bishop both hit f2.
     const pos = after(...STAFFORD, 'Nc3', 'Bc5', 'Bc4');
     expect(named(pos, 'f6g4')).toEqual({ targets: ['f2'], backers: ['c5'], boxers: [] });
+  });
+
+  it('aims a check only at what it wins once they answer it', () => {
+    // 1.Bb5+: the queen hits the h5 knight, but the g6 pawn takes back once Black has answered the check.
+    const pos = parseFen('4k3/2p5/6p1/7n/8/8/8/3Q1BK1 w - - 0 1')
+      .chain((setup) => Chess.fromSetup(setup))
+      .unwrap();
+    expect(named(pos, 'f1b5').targets).toEqual(['e8']);
   });
 
   it('marks nothing where nothing tests the answer: a quiet move that wins nothing next', () => {

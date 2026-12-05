@@ -8,6 +8,7 @@
  */
 import { attacks } from 'chessops/attacks';
 import { Chess } from 'chessops/chess';
+import { SquareSet } from 'chessops/squareSet';
 import type { Color, NormalMove, Role, Square } from 'chessops/types';
 import { opposite, parseUci } from 'chessops/util';
 
@@ -127,14 +128,31 @@ function stillWorks(position: Chess | undefined, move: NormalMove, aim: Aim): bo
 
 /**
  * Whether `move` leaves the mover able to win the piece of theirs on a
- * square: one it couldn't win before, or that the moved piece attacks.
+ * square: one it couldn't win before, or that the moved piece attacks. After
+ * a check they answer it first, so it is won only if every answer leaves it
+ * to win: else the check would keep them from taking back. Example: 1.Bb5+
+ * doesn't win a knight on h5 that the g6 pawn guards, though the queen hits it.
  */
 function hits(position: Chess, move: NormalMove, after: Chess): (square: Square) => boolean {
-  const ours = withTurn(after, position.turn);
+  const ours = after.isCheck() ? answers(after) : [withTurn(after, position.turn)];
   const attacked = attacks(after.board.get(move.to)!, move.to, after.board.occupied);
   return (square) =>
-    exchangeGain(ours, square) > 0 &&
+    ours.every((next) => exchangeGain(next, square) > 0) &&
     (exchangeGain(position, square) === 0 || attacked.has(square));
+}
+
+/** `position` after each legal move of the side to move, a pawn reaching the last rank queening. */
+function answers(position: Chess): Chess[] {
+  return [...position.allDests()].flatMap(([from, dests]) =>
+    [...dests].map((to) =>
+      afterMove(position, {
+        from,
+        to,
+        ...(position.board.pawn.has(from) &&
+          SquareSet.backranks().has(to) && { promotion: 'queen' as const }),
+      }),
+    ),
+  );
 }
 
 /** `position` with `square` emptied, or holding `piece`: undefined where that isn't a legal position. */
