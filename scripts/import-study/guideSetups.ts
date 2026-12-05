@@ -8,14 +8,17 @@
  * guide come later.
  *
  * Book moves are measured nearest the start first, until the step has asked
- * for `budget` answers: lichess's replies and Stockfish's full searches,
- * which the step asks for whether or not the answers files (the finder's,
- * `bandHosts` in ./finderHost.ts) hold them, so the count is the same on
- * every run. Sketches don't count, since the files answer those without
- * being asked. A book move started is measured in every band, and the ones
+ * for `budget` answers (`budgeted`): lichess's replies and Stockfish's full
+ * searches, which the step asks for whether or not the answers files (the
+ * finder's, `bandHosts` in ./finderHost.ts) hold them, so the count is the
+ * same on every run. Sketches and Maia's estimates don't count: they take a
+ * moment each, where a reply waits its turn at lichess and a full search
+ * takes seconds. A book move started is measured in every band, and the ones
  * left are reported as skipped. So the budget caps each lesson the same way
  * on every run: a rerun measures the same book moves and writes the same
- * lesson, fetching only the answers the files lack.
+ * lesson, fetching only the answers the files lack. Scouts (see
+ * `guideSetups`) may already have fetched some for the book move after the
+ * last one measured; the files keep them for a run with a larger budget.
  */
 import { MISTAKE_LOSS } from '@/analysis/quality';
 import { isFinal, scoreFor } from '@/evaluation/evaluation';
@@ -23,18 +26,22 @@ import type { SetupFragment } from '@/lesson/finds';
 import type { Lesson, PositionKey, SetupEnds, SetupNode, Uci } from '@/lesson/lesson';
 import { RATING_BANDS } from '@/lichess/explorer';
 import { measureSetup, punishingReply, type Setup } from '@/opportunity/setups';
-import { type Answers, legalChild, type Node, walkTo } from '@/opportunity/walk';
+import { type Answers, legalChild, type Node, type Request, walkTo } from '@/opportunity/walk';
 
 import { linesTo } from './engineCheck';
-import { allBands, type BandRequest, type FinderHost, settle } from './finderHost';
+import { allBands, type BandRequest, type FinderHost, type HostGroup, settle } from './finderHost';
 import { choiceOrder, mergeLines, withAnswers, withBestDefence, withGames } from './setupLines';
 
 /**
- * The most answers one lesson's set-up step asks for. One set-up took about
- * 12 explorer requests and 50 full searches in one band (7.Ba6 in the
- * London); a book move that enters none takes a few.
+ * The most answers one lesson's set-up step asks for (`budgeted`). One set-up
+ * took about 12 explorer requests and 50 full searches in one band (7.Ba6 in
+ * the London); a book move that enters none takes a few.
  */
 export const SETUP_BUDGET = 20_000;
+
+/** How many of `requests` the budget counts: lichess's replies and full searches. */
+const budgeted = (requests: readonly Request[]) =>
+  requests.filter(({ kind }) => kind === 'replies' || kind === 'full').length;
 
 export interface GuideSetups {
   /** The set-ups kept, nearest the start first. */
@@ -56,13 +63,28 @@ export interface GuideSetups {
 }
 
 /**
+ * How many book moves scouts run ahead of the one being measured: its own
+ * and the next, in every band at once.
+ */
+const SCOUTED = 2;
+
+/**
  * The set-ups `lesson`'s book moves enter (see the file's comment), measured
- * on `hosts`, one per rating band of the lesson (`bandHosts`).
+ * on `hosts`, one per rating band of the lesson (`bandHosts`). With `scouts`
+ * (`HostGroup.scouts`), each book move is measured first by a scout, up to
+ * `SCOUTED - 1` book moves ahead, in every band at once on a fresh set of
+ * hosts, so lichess and the engines are kept busy; the measure on `hosts`
+ * then reads what the scouts fetched: it asks for
+ * the same answers, in the same order, so it keeps the same set-ups and
+ * spends the same budget as without them.
  */
 export async function guideSetups(
   lesson: Lesson,
   hosts: readonly FinderHost[],
-  budget = SETUP_BUDGET,
+  {
+    budget = SETUP_BUDGET,
+    scouts,
+  }: { readonly budget?: number; readonly scouts?: HostGroup['scouts'] } = {},
 ): Promise<GuideSetups> {
   // The bands' hosts share their searches and the guide.
   const [{ answers }] = hosts;
@@ -75,23 +97,82 @@ export async function guideSetups(
     asked += missing;
   };
   const order = choiceOrder(lesson.popularity?.ratingBands ?? RATING_BANDS);
-  for (const line of bookMoves(lesson)) {
-    if (asked >= budget) {
-      skipped.push(line);
-      continue;
+  const lines = bookMoves(lesson);
+  const scouting = scouts && scoutEach(lesson, lines, scouts, order);
+  try {
+    for (const [index, line] of lines.entries()) {
+      if (asked >= budget) {
+        skipped.push(line);
+        continue;
+      }
+      scouting?.ahead(index);
+      const { entered, measured, kept } = await measureBookMove(lesson, line, hosts, order, {
+        asking,
+      });
+      for (const node of [walkTo(lesson.start, line.slice(0, -1))!, entered]) {
+        const analysis = answers.analysis(node);
+        if (isFinal(analysis)) bestPlay[node.key] = scoreFor(analysis.lines[0].evaluation, 'white');
+      }
+      if (!kept) continue;
+      differing += kept.differing;
+      setups.push(fragment(answers, entered, measured, kept.lines));
     }
-    const measured = await inBands(lesson, line, hosts, asking);
-    const entered = walkTo(lesson.start, line)!;
-    for (const node of [walkTo(lesson.start, line.slice(0, -1))!, entered]) {
-      const analysis = answers.analysis(node);
-      if (isFinal(analysis)) bestPlay[node.key] = scoreFor(analysis.lines[0].evaluation, 'white');
-    }
-    if (!keptSetup(lesson, entered, measured)) continue;
-    const kept = await setupLines(entered, measured, answers, hosts, order, asking);
-    differing += kept.differing;
-    setups.push(fragment(answers, entered, measured, kept.lines));
+  } finally {
+    scouting?.stop();
   }
   return { setups, bestPlay, skipped, asked, differing };
+}
+
+/**
+ * Book move `line`'s set-up in each band of `hosts` (`inBands`), and its
+ * lines where it is kept (`keptSetup`, `setupLines`); `asking` hears how
+ * many answers each round asks for (`budgeted`). `together` measures the
+ * bands side by side, as scouts do.
+ */
+async function measureBookMove(
+  lesson: Lesson,
+  line: readonly Uci[],
+  hosts: readonly FinderHost[],
+  order: readonly number[],
+  {
+    asking = () => {},
+    together = false,
+  }: { readonly asking?: (missing: number) => void; readonly together?: boolean },
+) {
+  const measured = await inBands(lesson, line, hosts, asking, together);
+  const entered = walkTo(lesson.start, line)!;
+  if (!keptSetup(lesson, entered, measured)) return { entered, measured };
+  const [{ answers }] = hosts;
+  return {
+    entered,
+    measured,
+    kept: await setupLines(entered, measured, answers, hosts, order, asking),
+  };
+}
+
+/**
+ * Scouts for `lines`, each line's measured on its own set of `scouts`, every
+ * band at once: `ahead(index)` starts those for the line at `index` and the
+ * next `SCOUTED - 1` not started yet, and `stop` ends them all. A scout's
+ * own result is dropped, and so is any error, which the measure meets again.
+ */
+function scoutEach(
+  lesson: Lesson,
+  lines: readonly (readonly Uci[])[],
+  scouts: HostGroup['scouts'],
+  order: readonly number[],
+) {
+  let started = 0;
+  const scouting = new AbortController();
+  return {
+    ahead(index: number) {
+      for (; started < Math.min(index + SCOUTED, lines.length); started++)
+        measureBookMove(lesson, lines[started], scouts(scouting.signal), order, {
+          together: true,
+        }).catch(() => {});
+    },
+    stop: () => scouting.abort(),
+  };
 }
 
 /**
@@ -122,7 +203,8 @@ async function setupLines(
 /**
  * `lines` from the set-up `entered` with each band's games (`withGames`),
  * asking each band's host (`hosts`, in the bands' order) for the replies it
- * lacks, a level of the tree a round; `asking` hears how many each round asks for.
+ * lacks, a level of the tree a round; `asking` hears how many replies each
+ * round asks for.
  */
 const counted = (
   lines: SetupNode,
@@ -145,7 +227,7 @@ const counted = (
         estimate: askFor('estimate', (answers, node) => answers.estimate(node)),
       });
     },
-    (_, missing) => asking(missing),
+    (_, missing) => asking(budgeted(missing)),
   );
 
 /**
@@ -158,9 +240,9 @@ async function inBands(
   line: readonly Uci[],
   hosts: readonly FinderHost[],
   asking: (missing: number) => void,
+  together: boolean,
 ): Promise<(Setup | undefined)[]> {
-  const measured: (Setup | undefined)[] = [];
-  for (const host of hosts) {
+  const inBand = async (host: FinderHost) => {
     const { setup } = await settle(host, (ask) => {
       const result = measureSetup({
         start: lesson.start,
@@ -169,11 +251,14 @@ async function inBands(
         answers: host.answers,
       });
       result.requests.forEach(ask);
-      asking(result.requests.filter(({ kind }) => kind !== 'sketch').length);
+      asking(budgeted(result.requests));
       return result.requests.length ? undefined : { setup: result.setup };
     });
-    measured.push(setup);
-  }
+    return setup;
+  };
+  if (together) return Promise.all(hosts.map(inBand));
+  const measured: (Setup | undefined)[] = [];
+  for (const host of hosts) measured.push(await inBand(host));
   return measured;
 }
 

@@ -49,10 +49,11 @@ export class ExplorerRefusal extends Error {
 }
 
 /**
- * The explorer, one request every `REQUEST_INTERVAL_MS` however many ask at
- * once, all waiting a minute after a 429 and then asking again; it throws
- * `ExplorerRefusal` on any other refusal. Make one for every
- * caller that shares a token, so they share its pace.
+ * The explorer, one request at a time however many ask at once: each waits
+ * for the answer to the one before, and goes `REQUEST_INTERVAL_MS` after it
+ * went. After a 429 every request waits a minute, and the refused one is
+ * asked again first. It throws `ExplorerRefusal` on any other refusal. Make
+ * one for every caller that shares a token, so they share its pace.
  *
  * ```ts
  * const ask = pacedExplorer();
@@ -64,36 +65,34 @@ export function pacedExplorer({
   fetch: get = (url, init) => fetch(url, init),
   sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
 }: Options = {}): AskLichess {
-  // When the next request may go: each caller takes the next free slot.
+  // When the next request may go.
   let next = -Infinity;
-  // Until when lichess asked every caller to wait (a 429).
-  let pausedUntil = -Infinity;
-  const paced = async (url: URL, token: string | undefined) => {
-    let slot: number;
-    // A turn that falls in a pause begun since it was taken is taken again, after the pause.
-    do {
-      slot = Math.max(Date.now(), next, pausedUntil);
-      next = slot + REQUEST_INTERVAL_MS;
-      await sleep(slot - Date.now());
-    } while (slot < pausedUntil);
-    return get(url, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+  // The last request's answer, which the next one waits for.
+  let answered: Promise<unknown> = Promise.resolve();
+  const send = (url: URL, token: string | undefined) => {
+    const response = answered.then(async () => {
+      for (;;) {
+        const slot = Math.max(Date.now(), next);
+        next = slot + REQUEST_INTERVAL_MS;
+        await sleep(slot - Date.now());
+        const sent = await get(url, {
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+        });
+        if (sent.status !== 429) return sent;
+        next = Date.now() + RETRY_AFTER_MS;
+      }
+    });
+    answered = response.catch(() => {});
+    return response;
   };
   return async (key, band, token) => {
-    const url = explorerUrl(key, band);
-    for (;;) {
-      const response = await paced(url, token);
-      if (response.status === 429) {
-        // Every caller waits out the minute, those already waiting for a turn too.
-        pausedUntil = Date.now() + RETRY_AFTER_MS;
-        continue;
-      }
-      if (!response.ok) throw new ExplorerRefusal(response.status, `${band} ${key}`);
-      const body = (await response.json()) as Games & { moves: (Games & { uci: string })[] };
-      return {
-        counts: Object.fromEntries(body.moves.map((move) => [move.uci, gameCount(move)])),
-        total: gameCount(body),
-      };
-    }
+    const response = await send(explorerUrl(key, band), token);
+    if (!response.ok) throw new ExplorerRefusal(response.status, `${band} ${key}`);
+    const body = (await response.json()) as Games & { moves: (Games & { uci: string })[] };
+    return {
+      counts: Object.fromEntries(body.moves.map((move) => [move.uci, gameCount(move)])),
+      total: gameCount(body),
+    };
   };
 }
 
