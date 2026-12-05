@@ -32,7 +32,7 @@ export function partsKey(tree: SetupLines, member: TrapMember): string | undefin
   // judged by whether they bear on that net, not on where the king stood then.
   const at = won.role === 'king' ? won.square : squareBefore(before, mistake, won);
   const zone = won.role === 'king' ? kingAttacks(at).with(at) : SquareSet.fromSquare(at);
-  // Not a piece of ours on `at` itself: the king took it on the way to its mate.
+  // Not a piece of ours that stood on `at`: it has left or been taken by the time the king is mated there.
   const ours = before.board[us].diff(before.board.pawn).diff(before.board.king).without(at);
   const aimed = [...ours].filter((from) => aims(before, from, zone, at));
   if (!aimed.length) return undefined;

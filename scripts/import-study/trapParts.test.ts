@@ -43,11 +43,19 @@ describe('partsKey', () => {
   });
 
   it('names a mated king where the line mates it, by our pieces aimed at that net', () => {
-    // After ...h4? Rb7+ Kg8 Ra8#: the knight covers f8; the rooks bear on the king's square before.
+    // After ...h4? Rb7+ Kg8 Ra8#: the knight covers f8 beside g8. The rook on a6 bore only on f7's net.
     const { tree: lines, member } = tree('8/5k1N/R7/7p/8/8/8/KR6 b - - 0 1', 'h5h4', 'b1b7', [
       { uci: 'f7g8', share: 1, answer: 'a6a8' },
     ]);
     expect(partsKey(lines, member)).toBe('K g8 ← N');
+  });
+
+  it('does not count a piece of ours the king takes on its mating square', () => {
+    // After ...h4? Rb7+ Kxg8 Ra8#: the rook on g8 is gone by the mate, and nothing else aims there.
+    const { tree: lines, member } = tree('6R1/5k2/R7/7p/8/8/8/KR6 b - - 0 1', 'h5h4', 'b1b7', [
+      { uci: 'f7g8', share: 1, answer: 'a6a8' },
+    ]);
+    expect(partsKey(lines, member)).toBeUndefined();
   });
 
   it('gives no key where the line wins nothing', () => {
