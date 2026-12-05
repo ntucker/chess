@@ -119,7 +119,7 @@ function stillWorks(position: Chess | undefined, move: NormalMove, aim: Aim): bo
     case 'hits': {
       const after = afterMove(position, move);
       if (aim.check && !after.isCheck()) return false;
-      // The targets stand where they stood: a changed board changes another square.
+      // A target is never the changed square, so it is still theirs (`hits` wins nothing on any other).
       return aim.targets.every(hits(position, move, after));
     }
   }

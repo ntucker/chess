@@ -384,9 +384,8 @@ describe('guideRowPreview', () => {
     const quiet = guide.replies.find(({ cost }) => cost === undefined)!;
     expect(guideRowPreview(guide, quiet).ideas).toBe(guide.idea!.ideas);
     // A mistake without an answer has no trap to show, so it keeps the labels.
-    const be2 = uciLine(...BC5, 'Be2').at(-1)!;
     const unanswered = lessonGuide(
-      storingLines(SHIPPED, BC5, { moves: [{ uci: be2, cost: 0.3 }] }),
+      storingLines(SHIPPED, BC5, { moves: [{ uci: uci(...BC5, 'Be2'), cost: 0.3 }] }),
       BC5,
       BAND_1400,
     );
