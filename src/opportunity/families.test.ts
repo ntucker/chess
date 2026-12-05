@@ -27,6 +27,24 @@ describe('trapKey', () => {
     expect(trapName(key)).toBe('Qh2#');
   });
 
+  it('keeps a piece a check or mate takes, and joins a mate that takes a pawn with one that does not', () => {
+    // ...Bxf2+ takes a knight here, then a pawn.
+    const knight = parsePosition('rnbqk2r/pppp1ppp/8/2b1p3/4P3/8/PPPP1NPP/RNBQKB1R b KQkq - 0 1')!;
+    expect(trapName(trapKey(knight, 'c5f2'))).toBe('BxNf2+');
+    const pawn = parsePosition('rnbqk2r/pppp1ppp/8/2b1p3/4P3/8/PPPP1PPP/RNBQKB1R b KQkq - 0 1')!;
+    expect(trapName(trapKey(pawn, 'c5f2'))).toBe('Bf2+');
+    // ...Qh2# with the h-pawn gone and ...Qxh2# are one key.
+    const empty = parsePosition(
+      'r1b1k2r/ppp2pp1/2p5/2b4p/4P1nq/2NP4/PPP1BPP1/R1BQ1RK1 b kq - 0 9',
+    )!;
+    expect(trapKey(empty, 'h4h2')).toEqual(
+      trapKey(
+        parsePosition('r1b1k2r/ppp2pp1/2p5/2b4p/4P1nq/2NP4/PPP1BPPP/R1BQ1RK1 b kq - 0 9')!,
+        'h4h2',
+      ),
+    );
+  });
+
   it('names what a quiet move takes, an en passant capture as a pawn, and a promotion', () => {
     expect(trapName(trapKey(after('e4', 'd5'), 'e4d5'))).toBe('PxPd5');
     expect(trapKey(after('e4', 'a6', 'e5', 'd5'), 'e5d6')).toMatchObject({ takes: 'pawn' });

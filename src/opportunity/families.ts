@@ -19,9 +19,9 @@ import { setupTree } from '@/lesson/setupTree';
  * What makes two punishing moves one trap, by side: the piece that moves, its
  * landing square, what it takes and promotes to, and whether it checks or
  * mates. Squares, not pieces' starting squares, so ...Qh2# from d6 and from
- * h4 are one. A pawn taken by a check or a mate doesn't count: it was only in
- * the way, so ...Qxh2# and ...Qh2# are one (Nathaniel, 2026-12-05), while
- * ...Qxe5 and ...Qe5 stay two, winning the pawn being the point.
+ * h4 are one. A pawn a check or a mate takes isn't part of the key: the check
+ * or mate is the trap, so ...Qxh2# and ...Qh2# are one. A quiet move keeps
+ * it, since winning the pawn is then the point: ...Qxe5 and ...Qe5 are two.
  */
 export interface TrapKey {
   /** The punishing side. */
@@ -42,6 +42,7 @@ export function trapKey(position: Chess, answer: Uci): TrapKey {
     throw new Error(`${answer} is no move at ${positionKey(position)}`);
   const { color: side, role } = position.board.get(move.from)!;
   const ends = played.san.endsWith('#') ? 'mate' : played.san.endsWith('+') ? 'check' : undefined;
+  // A pawn a check or mate takes stays out of the key (`TrapKey`).
   const takes = ends && played.captured === 'pawn' ? undefined : played.captured;
   return {
     side,
