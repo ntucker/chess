@@ -3,8 +3,9 @@ import { describe, expect, it } from '@jest/globals';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { SquareSet } from 'chessops/squareSet';
 import { makeUci } from 'chessops/util';
+
+import { legalMoves } from '@/game/replay';
 
 import { bestMove, evaluation, JUDGE_RATING, moveShares, prepareInput } from './maia';
 import { forward, type MaiaNetwork, parseNetwork } from './network';
@@ -84,14 +85,10 @@ describe('bestMove', () => {
     want.wdl?.forEach((chance, i) => expect(wdl?.[i]).toBeCloseTo(chance, 3));
     if ('bestPromotion' in want) {
       let best = { uci: '', score: -Infinity };
-      for (const [from, dests] of pos.allDests()) {
-        if (!pos.board.pawn.has(from)) continue;
-        for (const to of dests.intersect(SquareSet.backranks())) {
-          for (const promotion of ['queen', 'rook', 'bishop', 'knight'] as const) {
-            const score = policy[policySlot({ from, to, promotion }, pos.turn === 'black')!];
-            if (score > best.score) best = { uci: makeUci({ from, to, promotion }), score };
-          }
-        }
+      for (const move of legalMoves(pos)) {
+        if (!move.promotion) continue;
+        const score = policy[policySlot(move, pos.turn === 'black')!];
+        if (score > best.score) best = { uci: makeUci(move), score };
       }
       expect(best.uci).toBe(want.bestPromotion);
     }

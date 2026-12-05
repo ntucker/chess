@@ -218,9 +218,11 @@ export function opponentBand(lesson: Lesson, opponent: Opponent): number | undef
   return ratingBandIndex(lesson.popularity.ratingBands, describeOpponent(opponent).rating);
 }
 
-/** `words` read as a list: "blitz, rapid and classical". */
-const listed = (words: readonly string[]): string =>
-  words.length > 1 ? `${words.slice(0, -1).join(', ')} and ${words.at(-1)}` : (words[0] ?? '');
+/** `words` read as a list: "blitz, rapid and classical", or with `conjunction` "a, b or c". */
+export const listed = (words: readonly string[], conjunction = 'and'): string =>
+  words.length > 1
+    ? `${words.slice(0, -1).join(', ')} ${conjunction} ${words.at(-1)}`
+    : (words[0] ?? '');
 
 /**
  * Whose games a candidate's share counts, for `opponent`, in words for a

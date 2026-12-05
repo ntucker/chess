@@ -28,6 +28,7 @@ import type { BoardIdea } from './mistakes';
 import { relativeRank, spaceSquares } from './pawns';
 import { planBoards } from './plan';
 import { type Candidate, mainCandidate } from './select';
+import { rowTrap } from './trapMarks';
 import {
   type GuideRowPreview,
   type LandedTrap,
@@ -206,13 +207,37 @@ function setupDrawings({ at, mistake, reply, mates }: SetupPreview): Drawing[] {
  * Stafford's 6.Bg5? Nxe4! under 5.d3 Bc5 draws 1 Bc5 dashed, 2 Bg5 and a
  * ring on g5, 3 Nxe4.
  */
-function guideRowDrawings({ led, reply, mistake, answer }: GuideRowPreview): Drawing[] {
+function guideRowDrawings(row: GuideRowPreview): Drawing[] {
+  const { led, reply, mistake, answer } = row;
   const theirs = reply ? moveArrow(reply, mistake ? 'danger' : 'other', 2) : undefined;
   return [
     ...(led ? [{ ...moveArrow(led, 'plan', 1), dashed: true }] : []),
     ...(theirs ? [theirs] : []),
     ...(answer ? [moveArrow(answer, 'main', 3)] : []),
     ...(theirs && mistake ? rings([theirs.to], 'danger') : []),
+    ...partsDrawings(row),
+  ];
+}
+
+/**
+ * The pieces a "?" row's trap needs where its preview shows them
+ * (`rowTrap`), where the arrows say nothing: a crosshair on what the answer
+ * aims at, a plus on the learner's pieces it needs, brackets on the
+ * opponent's that keep the king in. Example: the Stafford's 8.Qf3? Qh2#
+ * under 7...Qh4 marks White's king on g1, the g4 knight and the f1 rook.
+ */
+function partsDrawings(row: GuideRowPreview): Drawing[] {
+  const { targets, backers, boxers } = rowTrap(row);
+  const marks = (kind: 'crosshair' | 'plus' | 'brackets', tone: Tone, squares: readonly number[]) =>
+    squares.map((square) => ({ kind, square: makeSquare(square), tone }));
+  return [
+    ...marks('crosshair', 'target', targets),
+    ...marks(
+      'brackets',
+      'danger',
+      boxers.map(({ square }) => square),
+    ),
+    ...marks('plus', 'main', backers),
   ];
 }
 
