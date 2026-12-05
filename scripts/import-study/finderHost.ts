@@ -149,9 +149,10 @@ export interface HostGroup {
    * Another set of the hosts, knowing only what they get asked for, but
    * sharing the answers files, the engines and lichess, where a question
    * one set is waiting on waits for that answer instead of asking again:
-   * to run ahead and fetch the answers a run on `hosts` will read.
+   * to run ahead and fetch the answers a run on `hosts` will read. A set
+   * asks for nothing more once `signal` aborts.
    */
-  readonly scouts: () => readonly FinderHost[];
+  readonly scouts: (signal: AbortSignal) => readonly FinderHost[];
   readonly stop: () => void;
 }
 
@@ -197,7 +198,7 @@ async function hosts(
   };
 
   /** A set of hosts, each knowing what it was asked for. */
-  const hostSet = (): FinderHost[] => {
+  const hostSet = (signal?: AbortSignal): FinderHost[] => {
     const fulls = new Map<string, Analysis>();
     const analysis: Answers['analysis'] = ({ key }, asked) => {
       const ranks = widerRanks(asked);
@@ -208,6 +209,7 @@ async function hosts(
       return (!ranks && fulls.get(key)) || sketched;
     };
     const search = async ({ kind, spot, ranks: asked }: Request) => {
+      signal?.throwIfAborted();
       if (kind === 'patricia') throw new Error('Node has no Patricia');
       if (kind === 'full') fulls.set(spot.key, await engine.evaluate(spot.line, spot.key));
       else await sketchOnce(spot, widerRanks(asked));
@@ -221,6 +223,7 @@ async function hosts(
       const replies = new Map<string, SourceReplies>();
       const estimates = new Map<string, Replies>();
       const ask = async ({ kind, spot }: Request) => {
+        signal?.throwIfAborted();
         if (kind === 'replies') replies.set(spot.key, await repliesAt(spot));
         else estimates.set(spot.key, await estimateAt(spot));
       };
@@ -247,7 +250,7 @@ async function hosts(
       };
     });
   };
-  return { hosts: hostSet(), scouts: hostSet, stop: engine.stop };
+  return { hosts: hostSet(), scouts: (signal) => hostSet(signal), stop: engine.stop };
 }
 
 /**

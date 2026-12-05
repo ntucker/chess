@@ -263,8 +263,8 @@ describe('lichessExplorer', () => {
       requests++;
       return answer(200, { moves: [{ uci: 'e2e4', white: 30, draws: 0, black: 0 }] });
     }) as typeof globalThis.fetch;
-    const open = (from?: string) =>
-      lichessExplorer({ cacheFile, fallbackFile: from, fetch, sleep: async () => {} });
+    const open = (from?: string, fresh = false) =>
+      lichessExplorer({ cacheFile, fallbackFile: from, fresh, fetch, sleep: async () => {} });
 
     const explorer = open(before);
     expect(await explorer.ask(key(), 1400)).toEqual({ counts: { e2e4: 10 }, total: 12 });
@@ -273,6 +273,9 @@ describe('lichessExplorer', () => {
     // Its own file keeps the answer, so a rerun reads it there.
     expect(await open().ask(key(), 1400)).toEqual({ counts: { e2e4: 10 }, total: 12 });
     expect(requests).toBe(1);
+    // Asking afresh asks lichess, not the other file.
+    expect((await open(before, true).ask(key(), 1400)).counts).toEqual({ e2e4: 30 });
+    expect(requests).toBe(2);
   });
 
   it('asks again for a cached answer without the total when asked for one', async () => {

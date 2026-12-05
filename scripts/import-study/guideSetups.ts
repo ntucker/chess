@@ -16,7 +16,9 @@
  * takes seconds. A book move started is measured in every band, and the ones
  * left are reported as skipped. So the budget caps each lesson the same way
  * on every run: a rerun measures the same book moves and writes the same
- * lesson, fetching only the answers the files lack.
+ * lesson, fetching only the answers the files lack. Scouts (see
+ * `guideSetups`) may already have fetched some for the book move after the
+ * last one measured; the files keep them for a run with a larger budget.
  */
 import { MISTAKE_LOSS } from '@/analysis/quality';
 import { isFinal, scoreFor } from '@/evaluation/evaluation';
@@ -82,7 +84,10 @@ export async function guideSetups(
   {
     budget = SETUP_BUDGET,
     scouts,
-  }: { readonly budget?: number; readonly scouts?: () => readonly FinderHost[] } = {},
+  }: {
+    readonly budget?: number;
+    readonly scouts?: (signal: AbortSignal) => readonly FinderHost[];
+  } = {},
 ): Promise<GuideSetups> {
   // The bands' hosts share their searches and the guide.
   const [{ answers }] = hosts;
@@ -104,8 +109,9 @@ export async function guideSetups(
         continue;
       }
       scouting?.ahead(index);
-      const { measured, kept } = await measureBookMove(lesson, line, hosts, order, { asking });
-      const entered = walkTo(lesson.start, line)!;
+      const { entered, measured, kept } = await measureBookMove(lesson, line, hosts, order, {
+        asking,
+      });
       for (const node of [walkTo(lesson.start, line.slice(0, -1))!, entered]) {
         const analysis = answers.analysis(node);
         if (isFinal(analysis)) bestPlay[node.key] = scoreFor(analysis.lines[0].evaluation, 'white');
@@ -138,9 +144,13 @@ async function measureBookMove(
 ) {
   const measured = await inBands(lesson, line, hosts, asking, together);
   const entered = walkTo(lesson.start, line)!;
-  if (!keptSetup(lesson, entered, measured)) return { measured };
+  if (!keptSetup(lesson, entered, measured)) return { entered, measured };
   const [{ answers }] = hosts;
-  return { measured, kept: await setupLines(entered, measured, answers, hosts, order, asking) };
+  return {
+    entered,
+    measured,
+    kept: await setupLines(entered, measured, answers, hosts, order, asking),
+  };
 }
 
 /**
@@ -152,26 +162,19 @@ async function measureBookMove(
 function scoutEach(
   lesson: Lesson,
   lines: readonly (readonly Uci[])[],
-  scouts: () => readonly FinderHost[],
+  scouts: (signal: AbortSignal) => readonly FinderHost[],
   order: readonly number[],
 ) {
   let started = 0;
-  let stopped = false;
-  const stoppable = (host: FinderHost): FinderHost => ({
-    ...host,
-    answer: (requests) =>
-      stopped ? Promise.reject(new Error('Scouting is over')) : host.answer(requests),
-  });
+  const scouting = new AbortController();
   return {
     ahead(index: number) {
       for (; started < Math.min(index + SCOUTED, lines.length); started++)
-        measureBookMove(lesson, lines[started], scouts().map(stoppable), order, {
+        measureBookMove(lesson, lines[started], scouts(scouting.signal), order, {
           together: true,
         }).catch(() => {});
     },
-    stop() {
-      stopped = true;
-    },
+    stop: () => scouting.abort(),
   };
 }
 

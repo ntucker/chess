@@ -51,7 +51,7 @@ interface ExplorerOptions {
   readonly cacheFile: string;
   /**
    * Another step's answers file, read when `cacheFile` lacks an answer and
-   * before lichess is asked: an answer there with its total is copied into
+   * before lichess is asked, unless `fresh`: an answer there with its total is copied into
    * `cacheFile`, so a rerun reads it there.
    */
   readonly fallbackFile?: string;
@@ -112,7 +112,7 @@ const importerFetch =
 const isNetworkFailure = (error: unknown) =>
   error instanceof TypeError && error.message === 'fetch failed';
 
-/** Whether `row` keeps the games reaching its position, which rows from before totals were kept lack. */
+/** Whether `row` records the total games reaching its position; rows written before totals were kept lack it. */
 const hasTotal = (row: ExplorerRow) => row[3] !== undefined;
 
 const ALL_BANDS: readonly boolean[] = RATING_BANDS.map(() => true);
@@ -157,7 +157,7 @@ export function lichessExplorer({
   };
   const asking = shareRunning<ExplorerRow>();
   const fetched = (id: string, key: PositionKey, band: number): Promise<ExplorerRow> => {
-    const known = fallback?.get(id);
+    const known = fresh ? undefined : fallback?.get(id);
     if (known && hasTotal(known)) {
       cache.add(known);
       return Promise.resolve(known);

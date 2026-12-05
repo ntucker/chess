@@ -44,8 +44,9 @@ export function startNodeEngine(loader = 'stockfish-19-lite-single.js'): Promise
     thread.on('message', (line: string | null) =>
       line === null ? resolve(engine) : engine.listener?.(line),
     );
-    // Once started, a thread that fails falls silent, as a crashed engine does, for its watcher to replace.
+    // Once started, a thread that fails or ends falls silent, as a crashed engine does, for its watcher to replace.
     thread.on('error', reject);
+    thread.on('exit', (code) => reject(new Error(`Engine thread ended (${code}) before starting`)));
   });
 }
 
