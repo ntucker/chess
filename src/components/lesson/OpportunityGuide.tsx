@@ -23,7 +23,7 @@ import {
 } from '@/lesson/opportunityGuide';
 import { sameOpportunity } from '@/lesson/peek';
 import type { GuideRowPreview } from '@/lesson/view';
-import { type RowFamily, trapChipName } from '@/opportunity/families';
+import { nextBoard, type RowFamily, trapChipName } from '@/opportunity/families';
 import type { SetupMeasureRun } from '@/opportunity/useFinder';
 import type { Mark } from '@/progress/progress';
 import { type Density, FadingScroll, useKeepInView } from '@/theme/Narrow';
@@ -117,29 +117,24 @@ export function OpportunityGuide({
   measure,
   density,
 }: Props) {
-  // The family board `reply`'s chip shows, if the board shows one.
-  const stepAt = (reply?: GuideReply) =>
+  // The board of `reply`'s trap family the board shows, by its index, if it shows one.
+  const shownStep = (reply?: GuideReply) =>
     reply && previewed?.step?.row === reply.id ? previewed.step.index : undefined;
   const previewing: Previewing = {
     // Pointing at a row whose chip steps the board keeps its step.
     onPreview: (reply) => {
-      if (stepAt(reply) === undefined) onPreview(guideRowPreview(guide, reply));
+      if (shownStep(reply) === undefined) onPreview(guideRowPreview(guide, reply));
     },
     onPreviewEnd,
     previews: (reply) =>
       previewed !== undefined &&
-      (stepAt(reply) !== undefined || sameOpportunity(previewed, guideRowPreview(guide, reply))),
+      (shownStep(reply) !== undefined || sameOpportunity(previewed, guideRowPreview(guide, reply))),
   };
   const stepping = (reply: GuideReply): Stepping | undefined => {
     const family = families?.get(reply.id);
     if (!family) return undefined;
-    const shown = stepAt(reply);
-    const { boards } = family;
-    return {
-      family,
-      shown,
-      onStep: () => onPreview(boards[((shown ?? 0) + 1) % boards.length]),
-    };
+    const shown = shownStep(reply);
+    return { family, shown, onStep: () => onPreview(nextBoard(family, shown)) };
   };
   const folding = guideFolding(place, marks, onJump, previewing, stepping, density);
   // Escape, and Android's Back, close it as they would a dialog.
@@ -431,7 +426,7 @@ function ReplyRow({
       onPress={() => onJump(reply.path)}
       previewing={previewing}
       reply={reply}
-      chip={stepping ? <FamilyChip {...stepping} /> : null}
+      stepping={stepping}
     />
   );
 }
@@ -467,7 +462,7 @@ function GuideRow({
   onPress,
   previewing,
   reply,
-  chip,
+  stepping,
 }: {
   readonly mark?: MarginMark;
   readonly theirs?: GuideMove;
@@ -487,8 +482,8 @@ function GuideRow({
   readonly previewing: Previewing;
   /** The reply the row is, which it previews; none for "Get there". */
   readonly reply?: GuideReply;
-  /** A chip right after the moves: a mistake's trap family (`FamilyChip`). */
-  readonly chip?: ReactNode;
+  /** A mistake's trap family, whose chip follows the moves (`FamilyChip`). */
+  readonly stepping?: Stepping;
 }) {
   const { color } = useTheme().theme.semantic;
   const { accent, danger, neutral } = color.tones;
@@ -513,8 +508,20 @@ function GuideRow({
     <Pressable
       ref={row}
       accessibilityRole="button"
-      accessibilityLabel={rowLabel(label, { share, cost, progress, here })}
+      accessibilityLabel={rowLabel(label, {
+        share,
+        cost,
+        progress,
+        here,
+        boards: stepping?.family.boards.length,
+      })}
       accessibilityHint="Takes the board to this line"
+      // A screen reader reads the row as one control, the chip inside it with it: it steps as an action.
+      accessibilityActions={stepping ? ROW_ACTIONS : undefined}
+      onAccessibilityAction={({ nativeEvent }) => {
+        if (nativeEvent.actionName === NEXT_TRAP_BOARD) stepping?.onStep();
+        else if (nativeEvent.actionName === 'activate') onPress();
+      }}
       onPress={() => {
         keepInView();
         onPress();
@@ -538,7 +545,7 @@ function GuideRow({
         <Text role="bodySm" numberOfLines={1} style={styles.pair} aria-hidden>
           <MovePair theirs={theirs} mistake={mistake} ours={ours} />
         </Text>
-        {chip}
+        {stepping ? <FamilyChip {...stepping} /> : null}
       </View>
       <RowEnd share={share} progress={progress} markSlot={markSlot}>
         {best ? <Chip tone="accent">best</Chip> : null}
@@ -553,14 +560,21 @@ function GuideRow({
   );
 }
 
+const NEXT_TRAP_BOARD = 'nextTrapBoard';
+const ROW_ACTIONS = [
+  { name: 'activate' },
+  { name: NEXT_TRAP_BOARD, label: 'Next board with this trap' },
+] as const;
+
 /**
- * A mistake row's chip for its trap family: the punishing move's piece and
- * square ("♞g4"), the boards it is played on in its tooltip. Pressing it
- * shows the family's next board, the likeliest reached first, and solid while
+ * A mistake row's chip for its trap family: the punishing move as the
+ * learner's notation writes it, its capture and check or mate included
+ * ("♞xe4", "♛h2#"), and in its tooltip how many boards it is played on.
+ * Pressing it shows the family's next board (`nextBoard`); it is solid while
  * the board shows one of them.
  */
 function FamilyChip({ family: { key, boards }, shown, onStep }: Stepping) {
-  const tip = `Same trap on ${boards.length} boards${shown === undefined ? '' : `, board ${shown + 1} shown`}`;
+  const tip = `${sameTrap(boards.length)}${shown === undefined ? '' : `, board ${shown + 1} shown`}`;
   return (
     <Tip tip={tip}>
       <Pressable
@@ -578,6 +592,8 @@ function FamilyChip({ family: { key, boards }, shown, onStep }: Stepping) {
   );
 }
 
+const sameTrap = (boards: number) => `Same trap on ${boards} boards`;
+
 /** A row's label: `parts`, then its share of games, the mistake's cost, its progress mark and whether the board is there. */
 function rowLabel(
   parts: readonly (string | false | undefined)[],
@@ -586,12 +602,14 @@ function rowLabel(
     cost,
     progress,
     here,
-  }: { share?: number; cost?: number; progress?: Mark; here?: boolean },
+    boards,
+  }: { share?: number; cost?: number; progress?: Mark; here?: boolean; boards?: number },
 ) {
   return [
     ...parts,
     share !== undefined && `${shareText(share)} of games`,
     cost !== undefined && `gives away ${percent(cost)}`,
+    boards !== undefined && sameTrap(boards),
     progress && SPOKEN_MARKS[progress],
     here && 'where the board is',
   ]

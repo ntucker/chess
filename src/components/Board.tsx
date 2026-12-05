@@ -62,7 +62,7 @@ export interface BoardProps {
   /**
    * The preview cuts to its position rather than sliding, as when stepping
    * through boards that share a trap: a piece on the same square stays as it
-   * is, and those that differ fade out and in (`CUT_OUT_MS`, Board.css). With
+   * is, and those that differ fade out and in (`CUT_TIMES`). With
    * reduced motion, at once.
    */
   readonly previewCut?: boolean;
@@ -347,7 +347,15 @@ export default function Board({
   return (
     // Square by its width, since the web view's page has no height to fill;
     // positioned, so it paints over the still board under it (`BoardFrame`).
-    <div style={{ position: 'relative', width: '100%', aspectRatio: '1 / 1', touchAction: 'none' }}>
+    <div
+      style={{
+        position: 'relative',
+        width: '100%',
+        aspectRatio: '1 / 1',
+        touchAction: 'none',
+        ...CUT_STYLE,
+      }}
+    >
       <style>{TINT_CSS}</style>
       <div ref={element} style={{ width: '100%', height: '100%' }} />
     </div>
@@ -381,16 +389,20 @@ const TINT_CSS = TONES.map(
 /** The preview's own layer, over chessground's pieces and under its arrows. */
 const PREVIEW_TAG = 'cg-preview';
 
-/** How long a piece a cut takes off fades out (Board.css's `.preview-cut`), before it goes. */
-const CUT_OUT_MS = 120;
+/**
+ * How a cut (`previewCut`) changes the preview's pieces, in milliseconds:
+ * those it drops fade out over `out`, and new ones fade in over `in`,
+ * `inDelay` after the cut. Board.css reads them as `--cut-*`.
+ */
+const CUT_TIMES = { out: 120, in: 180, inDelay: 60 };
+const CUT_STYLE = Object.fromEntries(
+  Object.entries(CUT_TIMES).map(([part, ms]) => [`--cut-${part}`, `${ms}ms`]),
+);
 
 /**
  * Draws the preview's pieces in their own layer, each placed by its square
  * so it follows the board's size without measuring it, and returns the
- * layer. A piece already drawn stays, so redrawing the same preview never
- * restarts its slide. A `cut` keeps every piece already on its square,
- * whatever it slid from, puts new ones straight on theirs to fade in, and
- * fades out those it drops.
+ * layer: sliding from where the game has them, or by a `cut` (`cutTo`).
  */
 function drawPreview(
   board: Api,
@@ -404,45 +416,77 @@ function drawPreview(
     layer = document.createElement(PREVIEW_TAG);
     squares.after(layer);
   }
-  const place = (piece: HTMLElement, square: Square) => {
-    const [x, y] = squareOffset(square, orientation);
-    piece.style.transform = `translate(${x * 100}%, ${y * 100}%)`;
-  };
-  // Where a piece stands, and with what it slid there from.
-  const standing = ({ square, piece }: PreviewPiece) =>
-    `${square}${piece.color}${piece.role}${orientation}`;
-  const sliding = (shown: PreviewPiece) => `${shown.from}${standing(shown)}`;
-  const keyOf = cut ? standing : sliding;
-  const wanted = new Map<string, PreviewPiece>(pieces.map((shown) => [keyOf(shown), shown]));
-  const fades = cut && !reducesMotion(layer);
-  for (const piece of [...layer.children] as HTMLElement[]) {
-    if (piece.classList.contains('leaving')) {
-      if (!fades) piece.remove();
-    } else if (!wanted.delete(cut ? piece.dataset.standing! : piece.dataset.key!)) {
-      if (!fades) piece.remove();
-      else {
-        piece.classList.add('leaving');
-        setTimeout(() => piece.remove(), CUT_OUT_MS);
-      }
-    }
+  const shown = pieces.map((piece) => ({ ...piece, at: standing(piece, orientation) }));
+  if (cut) cutTo(layer, shown, orientation);
+  else slideTo(layer, shown, orientation);
+  return layer;
+}
+
+/** A preview's piece, with where it stands as a key (`standing`). */
+type ShownPiece = PreviewPiece & { readonly at: string };
+
+/** Where a preview's piece stands, as a key: its square, color, role and the board's orientation. */
+const standing = ({ square, piece }: PreviewPiece, orientation: Color) =>
+  `${square}${piece.color}${piece.role}${orientation}`;
+
+/** Where a drawn piece stands (`standing`) and the square it slid from. */
+const sliding = (piece: ShownPiece) => `${piece.from}${piece.at}`;
+
+/**
+ * `pieces` sliding into `layer` from where the game has them. A piece
+ * already drawn stays, so redrawing the same preview never restarts its slide.
+ */
+function slideTo(layer: HTMLElement, pieces: readonly ShownPiece[], orientation: Color) {
+  const wanted = new Map(pieces.map((piece) => [sliding(piece), piece]));
+  for (const piece of drawnPieces(layer)) {
+    if (piece.classList.contains('leaving') || !wanted.delete(piece.dataset.slid!)) piece.remove();
   }
-  const added: { piece: HTMLElement; square: Square }[] = [];
-  for (const [, shown] of wanted) {
-    const { from, square, piece: drawn } = shown;
-    const piece = document.createElement('piece');
-    piece.className = `${drawn.color} ${drawn.role}${cut ? ' arriving' : ''}`;
-    piece.dataset.key = sliding(shown);
-    piece.dataset.standing = standing(shown);
-    piece.dataset.square = square;
-    place(piece, cut ? square : from);
-    layer.appendChild(piece);
-    if (!cut) added.push({ piece, square });
-  }
-  if (!added.length) return layer;
+  const added = [...wanted.values()].map((shown) => ({
+    piece: addPiece(layer, shown, shown.from, orientation),
+    square: shown.square,
+  }));
+  if (!added.length) return;
   // Laid out where they start, once, so the moves to their squares slide (Board.css).
   layer.getBoundingClientRect();
-  for (const { piece, square } of added) place(piece, square);
-  return layer;
+  for (const { piece, square } of added) placePiece(piece, square, orientation);
+}
+
+/**
+ * `pieces` cut into `layer`, as when stepping through boards that share a
+ * trap: a piece already standing where one of them does stays, whatever it
+ * slid from; the others drawn fade out and go, and the new ones fade in on
+ * their squares (Board.css). Reduced motion leaves out the fades.
+ */
+function cutTo(layer: HTMLElement, pieces: readonly ShownPiece[], orientation: Color) {
+  const wanted = new Map(pieces.map((piece) => [piece.at, piece]));
+  for (const piece of drawnPieces(layer)) {
+    if (piece.classList.contains('leaving') || wanted.delete(piece.dataset.at!)) continue;
+    piece.classList.add('leaving');
+    setTimeout(() => piece.remove(), CUT_TIMES.out);
+  }
+  for (const shown of wanted.values()) {
+    addPiece(layer, shown, shown.square, orientation).classList.add('arriving');
+  }
+}
+
+const drawnPieces = (layer: HTMLElement) => [...layer.children] as HTMLElement[];
+
+/** Adds `shown` to `layer`, placed on `on`, and returns it. */
+function addPiece(layer: HTMLElement, shown: ShownPiece, on: Square, orientation: Color) {
+  const piece = document.createElement('piece');
+  piece.className = `${shown.piece.color} ${shown.piece.role}`;
+  piece.dataset.at = shown.at;
+  piece.dataset.slid = sliding(shown);
+  piece.dataset.square = shown.square;
+  placePiece(piece, on, orientation);
+  layer.appendChild(piece);
+  return piece;
+}
+
+/** Places a preview's piece on `square`, by its square so it follows the board's size. */
+function placePiece(piece: HTMLElement, square: Square, orientation: Color) {
+  const [x, y] = squareOffset(square, orientation);
+  piece.style.transform = `translate(${x * 100}%, ${y * 100}%)`;
 }
 
 /**
@@ -476,11 +520,6 @@ function markPieces(
     mark(piece, piece.dataset.square as Key);
   }
 }
-
-/** Whether the board's page asks for reduced motion: a cut then changes its pieces at once. */
-const reducesMotion = (element: Element) =>
-  element.ownerDocument.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)').matches ??
-  false;
 
 /** An ending's own layer, over the pieces: the dark house, and what a win throws. */
 const ENDING_TAG = 'cg-ending';

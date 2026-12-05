@@ -142,6 +142,7 @@ export function guideFamilies(
       const key = trapKey(readPositionKey(row.after)!, row.answer.uci);
       const others = byId.get(familyId(key))?.members.filter((member) => member.key !== row.after);
       if (!others?.length) continue;
+      // A row's path ends with its answer, a member's moves with the mistake.
       const own = { setup: guide.key, moves: row.path.slice(0, -1), answer: row.answer.uci };
       const boards = [own, ...others].map((member, index) => ({
         ...memberBoard(member),
@@ -152,6 +153,14 @@ export function guideFamilies(
     return found;
   });
 }
+
+/**
+ * The board of `family` a press of its chip shows after board `shown`, none
+ * shown counting as the row's own: the first press shows the likeliest of the
+ * others, since the row's own is what pointing at the row previews.
+ */
+export const nextBoard = ({ boards }: RowFamily, shown?: number) =>
+  boards[((shown ?? 0) + 1) % boards.length];
 
 /** `member`'s board: the position its mistake is played in, with the mistake and the answer. */
 function memberBoard({

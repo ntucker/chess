@@ -252,19 +252,13 @@ describe('a preview that cuts (trap family boards)', () => {
     [...document.querySelectorAll<HTMLElement>('cg-preview piece')].map(
       (piece) => `${piece.dataset.square} ${piece.className}`,
     );
-  const { matchMedia } = window;
-  let reduced = false;
   beforeEach(() => {
     jest.useFakeTimers({
       doNotFake: ['performance', 'requestAnimationFrame', 'cancelAnimationFrame'],
     });
-    window.matchMedia = (query) =>
-      ({ matches: query.includes('reduce') && reduced, media: query }) as MediaQueryList;
   });
   afterEach(() => {
     jest.useRealTimers();
-    window.matchMedia = matchMedia;
-    reduced = false;
   });
   const show = (preview: string, previewCut: boolean) => {
     act(() => root.render(<Board {...board({ preview, previewCut })} />));
@@ -289,10 +283,11 @@ describe('a preview that cuts (trap family boards)', () => {
     expect(previewPieces()).toEqual(['e4 white pawn', 'c3 white knight arriving']);
   });
 
-  it('changes its pieces at once with reduced motion', () => {
-    reduced = true;
+  it('slides again once the cut ends, dropping a piece still fading out', () => {
     show(E4_NF3, true);
     show(E4_NC3, true);
-    expect(previewPieces()).toEqual(['e4 white pawn arriving', 'c3 white knight arriving']);
+    show(E4_NF3, false);
+    expect(previewPieces()).toEqual(['e4 white pawn arriving', 'f3 white knight']);
+    expect(document.querySelector('.cg-wrap')!.classList.contains('preview-cut')).toBe(false);
   });
 });

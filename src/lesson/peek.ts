@@ -212,10 +212,11 @@ export const samePointer = (a?: Pointer, b?: Pointer) =>
  * in one position, punished alike; a guide row's moves in one position, and
  * the family step it is, if one.
  */
-export const opportunityKey = (row: OpportunityPreview) =>
-  row.kind === 'setup'
-    ? `setup ${row.at} ${row.mistake} ${row.reply ?? ''} ${row.mates}`
-    : `guideRow ${row.at} ${row.led ?? ''} ${row.reply ?? ''} ${row.mistake} ${row.answer ?? ''} ${row.step ? `${row.step.row} ${row.step.index}` : ''}`;
+export function opportunityKey(row: OpportunityPreview): string {
+  if (row.kind === 'setup') return `setup ${row.at} ${row.mistake} ${row.reply ?? ''} ${row.mates}`;
+  const step = row.step ? `${row.step.row} ${row.step.index}` : '';
+  return `guideRow ${row.at} ${row.led ?? ''} ${row.reply ?? ''} ${row.mistake} ${row.answer ?? ''} ${step}`;
+}
 
 /** Whether two opportunity rows' previews draw the same (`opportunityKey`). */
 export const sameOpportunity = (a: OpportunityPreview, b: OpportunityPreview) =>
