@@ -8,10 +8,14 @@ that make it work, then let the learner find it on boards they haven't seen (#28
 ## Decisions (Nathaniel, 2026-12-04)
 
 - A family is the mistakes one punishing move answers, by side: our piece, its landing square, what
-  it takes, what it promotes to, and check or mate. In the Stafford (42 set-ups), 1,365 of 1,508
+  it takes, what it promotes to, and check or mate. In the Stafford (42 set-ups), 1,352 of 1,491
   mistakes, counted once per position, share their answer with a mistake at another position. The
-  issue's London example splits under this key (Bxb7 after 7.Ba6, Ne5 after 7.Bb5); the report also
-  groups by our set-up's pieces before the mistake, to see whether that key teaches better.
+  issue's London example splits under this key (Bxb7 after 7.Ba6, Ne5 after 7.Bb5). Grouping by our
+  pieces aimed at the target joins them, but most such groups mix answers (piece A1), so this key
+  stays.
+- A pawn taken by a check or mate is not part of the key: Qxh2# and Qh2# are one family, as are
+  Bxf2+ and Bf2+. A quiet move keeps it, since winning the pawn is the point: Qxe5 and Qe5 stay two
+  (Nathaniel, 2026-12-05).
 - The unit is the mistake row ("?") in an opened set-up's tree, not the list row: 38 of 42 Stafford
   set-ups hold two or more families. The list stays as it is.
 - Marks: one shape per role, only where the arrows say nothing, in the colors the app already gives
@@ -49,11 +53,11 @@ Done: #356.
 
 ### Piece A1: Family report
 
-`trapKey` and `trapFamilies` in `src/opportunity/`, and `yarn families <lesson>` printing each family
-with board links, also grouped by our set-up's pieces. Tests assert properties: every member's
-answer is legal and has its family's key; a mate family and a non-mate family each span two or more
-positions. Run it on the Stafford, the London 6.Qa4 (on GLaDOS) and two non-gambit lessons once they
-store set-ups.
+Done: #379 ([report](https://claude.ai/artifact/RvZL68qhQ5M5j2PxMRiSL3)). Stafford: 1,352 of 1,491
+mistakes (91%) in 215 families. Grouping by our pieces aimed at the target joins 65%, but 134 of its
+158 groups mix answers. London 6.Qa4: 546 set-ups, 11,406 mistakes, 98% in 567 families; the largest
+are quiet moves on one weak point (Ne5 on 368 boards, f3 319, Nxe4 309). Still to run: two
+non-gambit lessons once they store set-ups.
 
 ### Piece B: Trap marks
 
@@ -74,5 +78,5 @@ Piece B (opportunity-guide piece 9 is done).
 
 ## Risks
 
-- One opening, one side so far: the Stafford as Black, a gambit that repeats its tactics.
-- Pawn captures split one trap (Qh2# and Qxh2#); the report checks whether to merge them.
+- Two openings so far: the Stafford as Black, a gambit that repeats its tactics, and the London
+  6.Qa4 as White.
