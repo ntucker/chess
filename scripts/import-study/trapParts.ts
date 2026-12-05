@@ -28,8 +28,8 @@ export function partsKey(tree: SetupLines, member: TrapMember): string | undefin
   const us = opposite(before.turn);
   const won = wins(tree, member);
   if (!won) return undefined;
-  const at =
-    won.role === 'king' ? before.board.kingOf(opposite(us))! : squareBefore(before, mistake, won);
+  // A king is named where it is mated: the net is drawn there.
+  const at = won.role === 'king' ? won.square : squareBefore(before, mistake, won);
   const zone = won.role === 'king' ? kingAttacks(at).with(at) : SquareSet.fromSquare(at);
   const aimed = [...before.board[us].diff(before.board.pawn).diff(before.board.king)].filter(
     (from) => aims(before, from, zone, at),
@@ -69,7 +69,7 @@ function aims(pos: Chess, from: Square, zone: SquareSet, target: Square): boolea
   );
 }
 
-/** A piece of theirs a trap wins, by its square after the mistake. */
+/** A piece of theirs a trap wins, by its square after the mistake; their king by where it is mated. */
 export interface Won {
   readonly role: Role;
   readonly square: Square;
