@@ -7,9 +7,11 @@
  * before the mistake and what the trap wins (`partsKey`), an exploratory
  * key the plan's decision 1 weighs. Usage: `USAGE` below.
  *
- * `--from` reads set-ups as `yarn setups` finds them, sharing its answers in
- * .cache/opportunities/, so run that first: from a warm cache this asks for
- * nothing new.
+ * `--from` finds set-ups as `yarn setups` does, sharing its answers in
+ * .cache/opportunities/, then counts each set-up's tree's games as the
+ * importer does (`setupLines`). That count asks lichess about positions the
+ * search never asked about (London 6.Qa4: hundreds), so even after `yarn
+ * setups` it waits on the explorer's rate limit.
  */
 import { join } from 'node:path';
 
