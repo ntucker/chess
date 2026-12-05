@@ -105,6 +105,23 @@ describe('lessonBoard', () => {
     ]);
   });
 
+  it('cuts to a trap family board rather than sliding, and slides to any other preview', () => {
+    const row = {
+      kind: 'guideRow',
+      at: keyAfter(...ADVANCE, 'Bf5'),
+      reply: 'f1d3',
+      mistake: true,
+      answer: 'f5d3',
+    } as const;
+    const step = { row: 'f1d3', index: 1 };
+    expect(board(ADVANCE, { at: 'opportunity', preview: { ...row, step } }).board).toMatchObject({
+      preview: row.at,
+      previewCut: true,
+    });
+    expect(board(ADVANCE, { at: 'opportunity', preview: row }).board.previewCut).toBe(false);
+    expect(board(ADVANCE, SETUP).board.previewCut).toBe(false);
+  });
+
   it("badges the last move's label, but not on a preview", () => {
     expect(board(ADVANCE, undefined, 'best').board.drawings).toContainEqual({
       kind: 'badge',
