@@ -215,7 +215,7 @@ function guideRowDrawings(row: GuideRowPreview): Drawing[] {
     ...(theirs ? [theirs] : []),
     ...(answer ? [moveArrow(answer, 'main', 3)] : []),
     ...(theirs && mistake ? rings([theirs.to], 'danger') : []),
-    ...(mistake ? partsDrawings(row) : []),
+    ...partsDrawings(row),
   ];
 }
 

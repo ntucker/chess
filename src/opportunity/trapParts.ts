@@ -79,7 +79,7 @@ export function trapParts(position: Chess, answer: Uci): TrapParts {
     if (piece.color === them && !kingTrap) continue;
     if (stillWorks(changed(position, square), move, aim) !== false) continue;
     if (piece.color === us) backers.push(square);
-    else if (kingTrap)
+    else
       boxers.push({
         square,
         color: them,
@@ -119,17 +119,15 @@ function stillWorks(position: Chess | undefined, move: NormalMove, aim: Aim): bo
     case 'hits': {
       const after = afterMove(position, move);
       if (aim.check && !after.isCheck()) return false;
-      const them = opposite(position.turn);
-      return aim.targets.every(
-        (target) => after.board.get(target)?.color === them && hits(position, move, after)(target),
-      );
+      // The targets stand where they stood: a changed board changes another square.
+      return aim.targets.every(hits(position, move, after));
     }
   }
 }
 
 /**
- * Whether `move` leaves the mover able to win the piece of theirs (never
- * the king) on a square: one it couldn't win before, or that the moved piece attacks.
+ * Whether `move` leaves the mover able to win the piece of theirs on a
+ * square: one it couldn't win before, or that the moved piece attacks.
  */
 function hits(position: Chess, move: NormalMove, after: Chess): (square: Square) => boolean {
   const ours = withTurn(after, position.turn);

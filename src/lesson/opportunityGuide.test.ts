@@ -378,11 +378,23 @@ describe('guideRowPreview', () => {
     });
   });
 
-  it("labels the set-up's idea on a reply to it that is no mistake, never on a mistake's row", () => {
+  it("labels the set-up's idea on a reply to it, but not on an answered mistake's row", () => {
     // A mistake's preview marks its trap's pieces instead (trap families plan, piece B).
     expect(guideRowPreview(guide, bg5).ideas).toBeUndefined();
     const quiet = guide.replies.find(({ cost }) => cost === undefined)!;
     expect(guideRowPreview(guide, quiet).ideas).toBe(guide.idea!.ideas);
+    // A mistake without an answer has no trap to show, so it keeps the labels.
+    const be2 = uciLine(...BC5, 'Be2').at(-1)!;
+    const unanswered = lessonGuide(
+      storingLines(SHIPPED, BC5, { moves: [{ uci: be2, cost: 0.3 }] }),
+      BC5,
+      BAND_1400,
+    );
+    expect(guideRowPreview(unanswered, unanswered.replies[0])).toMatchObject({
+      mistake: true,
+      answer: undefined,
+      ideas: guide.idea!.ideas,
+    });
   });
 
   it("keeps each row's preview, since every row asks at each render", () => {

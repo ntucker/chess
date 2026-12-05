@@ -60,10 +60,12 @@ const samePiece = (a: Piece | undefined, b: Piece | undefined) =>
  * bishop, rook or queen of White's on f1."
  */
 export function mistakeTip(row: GuideRowPreview, answer: GuideMove | undefined): string {
-  // Only a check or mate boxes a king in, so only then is the trap worth testing here.
-  const boxers = answer && /[+#]$/.test(answer.san) ? rowTrap(row).boxers : [];
+  // Only a check or mate boxes a king in: skip testing the board for any other
+  // answer, since every "?" row asks as the guide renders.
+  if (!answer || !/[+#]$/.test(answer.san)) return 'A mistake';
+  const { boxers } = rowTrap(row);
   return boxers.length
-    ? `A mistake. ${answer!.san} needs ${listed(boxers.map(standing))}.`
+    ? `A mistake. ${answer.san} needs ${listed(boxers.map(standing))}.`
     : 'A mistake';
 }
 

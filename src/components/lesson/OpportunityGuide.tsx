@@ -113,10 +113,10 @@ export function OpportunityGuide({
 }: Props) {
   const previewing: Previewing = {
     row: (reply) => guideRowPreview(guide, reply),
-    onPreview: (reply) => onPreview(guideRowPreview(guide, reply)),
+    onPreview: (reply) => onPreview(previewing.row(reply)),
     onPreviewEnd,
     previews: (reply) =>
-      previewed !== undefined && sameOpportunity(previewed, guideRowPreview(guide, reply)),
+      previewed !== undefined && sameOpportunity(previewed, previewing.row(reply)),
   };
   const folding = guideFolding(place, marks, onJump, previewing, density);
   // Escape, and Android's Back, close it as they would a dialog.
