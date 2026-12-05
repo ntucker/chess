@@ -152,10 +152,17 @@ describe('guideSetups', () => {
     const heard: Request[] = [];
     const alone = await guideSetups(staffordLesson(), hosts(heard));
     const scouted: Request[] = [];
+    const signals: AbortSignal[] = [];
     const withScouts = await guideSetups(staffordLesson(), hosts(), {
-      scouts: () => hosts(scouted),
+      scouts: (signal) => {
+        signals.push(signal);
+        return hosts(scouted);
+      },
     });
     expect(withScouts).toEqual(alone);
+    // Once the step is done, its scouts are told to ask for nothing more.
+    expect(signals.length).toBeGreaterThan(0);
+    expect(signals.every(({ aborted }) => aborted)).toBe(true);
     // A scout asks what the measure does, so the measure reads what it fetched.
     const id = ({ kind, spot }: Request) => `${kind} ${spot.key}`;
     expect(new Set(scouted.map(id))).toEqual(new Set(heard.map(id)));
