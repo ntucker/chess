@@ -543,7 +543,7 @@ function GuideRow({
         ) : null}
       </View>
       <View style={styles.movesAndChip}>
-        <Text role="bodySm" numberOfLines={1} style={[styles.moves, styles.besideChip]} aria-hidden>
+        <Text role="bodySm" numberOfLines={1} style={styles.movesBesideChip} aria-hidden>
           <MovePair theirs={theirs} mistake={mistake} ours={ours} />
         </Text>
         {stepping ? <FamilyChip {...stepping} /> : null}
@@ -783,7 +783,7 @@ const styles = StyleSheet.create({
   mark: { width: 18, alignItems: 'center' },
   moves: { flex: 1, minWidth: 0, fontFamily: fonts.mono },
   movesAndChip: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 6 },
-  besideChip: { flex: 0, flexShrink: 1 },
+  movesBesideChip: { flexShrink: 1, minWidth: 0, fontFamily: fonts.mono },
   chip: { borderRadius: 999, flexShrink: 0 },
   chipPointed: { opacity: 0.8 },
   end: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 0 },

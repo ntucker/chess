@@ -144,8 +144,8 @@ export function guideFamilies(
       if (!others?.length) continue;
       // A row's path ends with its answer, a member's moves with the mistake.
       const own = { setup: guide.key, moves: row.path.slice(0, -1), answer: row.answer.uci };
-      const boards = [own, ...others].map((member, index) => ({
-        ...memberBoard(member),
+      const boards = [memberBoard(own), ...others.map(keptBoard)].map((board, index) => ({
+        ...board,
         step: { row: row.id, index },
       }));
       found.set(row.id, { key, boards });
@@ -162,26 +162,20 @@ export function guideFamilies(
 export const nextBoard = ({ boards }: RowFamily, shown?: number) =>
   boards[((shown ?? 0) + 1) % boards.length];
 
-/**
- * `member`'s board: the position its mistake is played in, with the mistake
- * and the answer. Kept per member, since each mistake row of a family shows them.
- */
-function memberBoard(member: Pick<TrapMember, 'setup' | 'moves' | 'answer'>): GuideRowPreview {
-  const kept = memberBoards.get(member);
-  if (kept) return kept;
-  const { setup, moves, answer } = member;
+/** `member`'s board: the position its mistake is played in, with the mistake and the answer. */
+function memberBoard({
+  setup,
+  moves,
+  answer,
+}: Pick<TrapMember, 'setup' | 'moves' | 'answer'>): GuideRowPreview {
   const at = moves.slice(0, -1).reduce(played, readPositionKey(setup)!);
-  const board = {
-    kind: 'guideRow',
-    at: positionKey(at),
-    reply: moves.at(-1),
-    mistake: true,
-    answer,
-  } as const;
-  memberBoards.set(member, board);
-  return board;
+  return { kind: 'guideRow', at: positionKey(at), reply: moves.at(-1), mistake: true, answer };
 }
-const memberBoards = new WeakMap<Pick<TrapMember, 'setup' | 'moves' | 'answer'>, GuideRowPreview>();
+
+/** A family member's board (`memberBoard`), kept, since each of its family's mistake rows shows it. */
+const memberBoards = new WeakMap<TrapMember, Map<string, GuideRowPreview>>();
+const keptBoard = (member: TrapMember) =>
+  cached(memberBoards, member, '', () => memberBoard(member));
 
 /** A set-up's lines read in one band (`GuideLines`), the moves into it, and how likely the board reaches it, where known. */
 export interface SetupLines {
