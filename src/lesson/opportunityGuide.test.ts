@@ -5,7 +5,7 @@ import { keyTurn } from '@/game/replay';
 import { lineKeys } from './select';
 
 import type { Lesson } from './lesson';
-import { keyAfter, readShippedLesson, uciLine } from './lesson.fixture';
+import { keyAfter, readShippedLesson, uci, uciLine } from './lesson.fixture';
 import { BC5, START, storingLines, withLines } from './opportunityGuide.fixture';
 import { at, START as START_FEN } from '@/opportunity/opportunity.fixture';
 import { measureSetup } from '@/opportunity/setups';
@@ -86,14 +86,19 @@ describe('opportunityGuide', () => {
   });
 
   it('keeps to the stored node where a line comes back to a set-up whose lines it reads', () => {
-    // 6.Nc3 Ng8 7.Nb1 Nf6 is 5…Bc5 again.
+    // 6.Nc3 Ng8 7.Nb1? Nf6 is 5…Bc5 again; 7.Nb1 is a mistake, so the guide shows its line.
     const [nc3, ng8, nb1, nf6] = uciLine(...BC5, 'Nc3', 'Ng8', 'Nb1', 'Nf6').slice(BC5.length);
     const lesson = storingLines(SHIPPED, BC5, {
       moves: [
         {
           uci: nc3,
           then: {
-            moves: [{ uci: ng8, then: { moves: [{ uci: nb1, then: { moves: [{ uci: nf6 }] } }] } }],
+            moves: [
+              {
+                uci: ng8,
+                then: { moves: [{ uci: nb1, cost: 0.2, then: { moves: [{ uci: nf6 }] } }] },
+              },
+            ],
           },
         },
       ],
@@ -244,6 +249,32 @@ describe('guideOf a measure (walkedLines)', () => {
     // 6.Be2 h5 7.O-O?, a set-up further down.
     expect(be2.setsUp).toBe(true);
     expect(guide.nested).toEqual([be2]);
+  });
+
+  it('ends a line where no reply leads to a trap, else shows each reply, and every one at the set-up', () => {
+    const at = (...sans: string[]) => uci(...BC5, ...sans);
+    const guide = guideOf(START_FEN, line, [
+      // 7.a3 shows beside 7.Bg5?, as an alternative on a trap's line.
+      {
+        uci: at('h3'),
+        answer: at('h3', 'h6'),
+        then: [{ uci: at('h3', 'h6', 'Bg5'), cost: 0.2 }, { uci: at('h3', 'h6', 'a3') }],
+      },
+      { uci: at('a3'), answer: at('a3', 'h6'), then: [{ uci: at('a3', 'h6', 'h3') }] },
+      // A line that ends won leads somewhere too.
+      {
+        uci: at('Nc3'),
+        answer: at('Nc3', 'h6'),
+        then: [{ uci: at('Nc3', 'h6', 'Nd5'), end: 'won' }, { uci: at('Nc3', 'h6', 'a3') }],
+      },
+    ]);
+    expect(
+      guide.replies.map(({ move, replies }) => [move.san, replies.map(({ move }) => move.san)]),
+    ).toEqual([
+      ['h3', ['Bg5', 'a3']],
+      ['a3', []],
+      ['Nc3', ['Nd5', 'a3']],
+    ]);
   });
 
   it('adds a best defence the walk never played, without lines', () => {

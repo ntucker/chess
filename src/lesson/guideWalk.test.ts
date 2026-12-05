@@ -12,6 +12,7 @@ import { guideOrder } from './mistakes';
 import { BC5, START, storingLines } from './opportunityGuide.fixture';
 import { type GuideReply, guideOf, guideRows, opportunityGuide } from './opportunityGuide';
 import { bookMoves, candidates } from './select';
+import { setupTree } from './setupTree';
 
 const STAFFORD = readShippedLesson('stafford');
 const BAND_1400 = STAFFORD.popularity!.ratingBands.indexOf(1400);
@@ -68,6 +69,20 @@ describe('guideWalk', () => {
       expect(WALK.positions[after]?.moves.map(({ uci }) => uci)).toContain(answer!.uci);
   });
 
+  it('ends a line where the guide does: no reply after 6.Be2 Ng4 7.Bxg4 Qh4 8.Qf3 Qxg4 leads to a trap', () => {
+    const line = [...BC5, 'Be2', 'Ng4', 'Bxg4', 'Qh4', 'Qf3', 'Qxg4'];
+    // The stored lines go on: 9.Qg3 is stored after 8...Qxg4.
+    const stored = uciLine(...line)
+      .slice(BC5.length)
+      .reduce<SetupNode | undefined>(
+        (node, move) => node?.moves.find(({ uci }) => uci === move)?.then,
+        setupTree(STAFFORD, GUIDE.key),
+      );
+    expect(stored?.moves.map(({ uci }) => uci)).toContain(uci(...line, 'Qg3'));
+    expect(linePlace(WALK, keyAfter(...line))).toBe('end');
+    expect(WALK.positions[keyAfter(...line, 'Qg3')]).toBeUndefined();
+  });
+
   it('leaves the lesson as it is, and is the same walk asked again', () => {
     const at = keyAfter(...BC5, 'Be2');
     expect(STAFFORD.positions[at].moves.map(({ uci }) => uci)).toEqual([uci(...BC5, 'Be2', 'h5')]);
@@ -91,7 +106,8 @@ describe('guideWalk', () => {
       ],
     };
     const lesson = storingLines(STAFFORD, BC5, line);
-    const ended = guideWalk(lesson, GUIDE).positions[keyAfter(...end)];
+    const guide = opportunityGuide(lesson, keyAfter(...BC5), BAND_1400)!;
+    const ended = guideWalk(lesson, guide).positions[keyAfter(...end)];
     expect(ended).toEqual(expect.objectContaining({ moves: [] }));
     expect(ended.games).toBeUndefined();
   });
