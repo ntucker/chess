@@ -504,6 +504,10 @@ function GuideRow({
     previewing.onPreviewEnd,
     previewing.previews(reply),
   );
+  const press = () => {
+    keepInView();
+    onPress();
+  };
   return (
     <Pressable
       ref={row}
@@ -520,12 +524,9 @@ function GuideRow({
       accessibilityActions={stepping ? ROW_ACTIONS : undefined}
       onAccessibilityAction={({ nativeEvent }) => {
         if (nativeEvent.actionName === NEXT_TRAP_BOARD) stepping?.onStep();
-        else if (nativeEvent.actionName === 'activate') onPress();
+        else if (nativeEvent.actionName === 'activate') press();
       }}
-      onPress={() => {
-        keepInView();
-        onPress();
-      }}
+      onPress={press}
       {...previewPress}
       style={({ hovered, pressed }) => [
         styles.row,
@@ -542,7 +543,7 @@ function GuideRow({
         ) : null}
       </View>
       <View style={styles.movesAndChip}>
-        <Text role="bodySm" numberOfLines={1} style={styles.pair} aria-hidden>
+        <Text role="bodySm" numberOfLines={1} style={[styles.moves, styles.besideChip]} aria-hidden>
           <MovePair theirs={theirs} mistake={mistake} ours={ours} />
         </Text>
         {stepping ? <FamilyChip {...stepping} /> : null}
@@ -782,7 +783,7 @@ const styles = StyleSheet.create({
   mark: { width: 18, alignItems: 'center' },
   moves: { flex: 1, minWidth: 0, fontFamily: fonts.mono },
   movesAndChip: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 6 },
-  pair: { flexShrink: 1, minWidth: 0, fontFamily: fonts.mono },
+  besideChip: { flex: 0, flexShrink: 1 },
   chip: { borderRadius: 999, flexShrink: 0 },
   chipPointed: { opacity: 0.8 },
   end: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 0 },

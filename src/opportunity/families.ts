@@ -162,15 +162,26 @@ export function guideFamilies(
 export const nextBoard = ({ boards }: RowFamily, shown?: number) =>
   boards[((shown ?? 0) + 1) % boards.length];
 
-/** `member`'s board: the position its mistake is played in, with the mistake and the answer. */
-function memberBoard({
-  setup,
-  moves,
-  answer,
-}: Pick<TrapMember, 'setup' | 'moves' | 'answer'>): GuideRowPreview {
+/**
+ * `member`'s board: the position its mistake is played in, with the mistake
+ * and the answer. Kept per member, since each mistake row of a family shows them.
+ */
+function memberBoard(member: Pick<TrapMember, 'setup' | 'moves' | 'answer'>): GuideRowPreview {
+  const kept = memberBoards.get(member);
+  if (kept) return kept;
+  const { setup, moves, answer } = member;
   const at = moves.slice(0, -1).reduce(played, readPositionKey(setup)!);
-  return { kind: 'guideRow', at: positionKey(at), reply: moves.at(-1), mistake: true, answer };
+  const board = {
+    kind: 'guideRow',
+    at: positionKey(at),
+    reply: moves.at(-1),
+    mistake: true,
+    answer,
+  } as const;
+  memberBoards.set(member, board);
+  return board;
 }
+const memberBoards = new WeakMap<Pick<TrapMember, 'setup' | 'moves' | 'answer'>, GuideRowPreview>();
 
 /** A set-up's lines read in one band (`GuideLines`), the moves into it, and how likely the board reaches it, where known. */
 export interface SetupLines {

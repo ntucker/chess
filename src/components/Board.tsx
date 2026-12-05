@@ -389,15 +389,19 @@ const TINT_CSS = TONES.map(
 /** The preview's own layer, over chessground's pieces and under its arrows. */
 const PREVIEW_TAG = 'cg-preview';
 
+/** `times` (milliseconds by name) as CSS variables: `--<prefix>-<name>`. */
+const timeVariables = <T extends Record<keyof T, number>>(prefix: string, times: T) =>
+  Object.fromEntries(
+    Object.entries<number>(times).map(([name, ms]) => [`--${prefix}-${name}`, `${ms}ms`]),
+  );
+
 /**
  * How a cut (`previewCut`) changes the preview's pieces, in milliseconds:
  * those it drops fade out over `out`, and new ones fade in over `in`,
  * `inDelay` after the cut. Board.css reads them as `--cut-*`.
  */
 const CUT_TIMES = { out: 120, in: 180, inDelay: 60 };
-const CUT_STYLE = Object.fromEntries(
-  Object.entries(CUT_TIMES).map(([part, ms]) => [`--cut-${part}`, `${ms}ms`]),
-);
+const CUT_STYLE = timeVariables('cut', CUT_TIMES);
 
 /**
  * Draws the preview's pieces in their own layer, each placed by its square
@@ -455,7 +459,8 @@ function slideTo(layer: HTMLElement, pieces: readonly ShownPiece[], orientation:
  * `pieces` cut into `layer`, as when stepping through boards that share a
  * trap: a piece already standing where one of them does stays, whatever it
  * slid from; the others drawn fade out and go, and the new ones fade in on
- * their squares (Board.css). Reduced motion leaves out the fades.
+ * their squares (Board.css). Reduced motion leaves out the fades: a dropped
+ * piece hides at once, and goes when its fade would have ended.
  */
 function cutTo(layer: HTMLElement, pieces: readonly ShownPiece[], orientation: Color) {
   const wanted = new Map(pieces.map((piece) => [piece.at, piece]));
@@ -558,8 +563,8 @@ function startEnding(board: Api, act: EndingAct) {
   // Laid out without the last act's classes, so this one starts from its beginning.
   wrap.getBoundingClientRect();
   wrap.classList.add(`ending-${act.mood}`);
-  for (const [beat, ms] of Object.entries(ACT_TIMES[act.mood]))
-    wrap.style.setProperty(`--act-${beat}`, `${ms}ms`);
+  for (const [name, value] of Object.entries(timeVariables('act', ACT_TIMES[act.mood])))
+    wrap.style.setProperty(name, value);
   const layer = endingLayer(act);
   layer.dataset.act = actKey(act);
   squares.after(layer);
