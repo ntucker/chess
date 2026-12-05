@@ -245,7 +245,7 @@ export function lastPosition(line: readonly string[]): Position {
 export function legalMoveCount(line: readonly string[]): number {
   let last: Chess | undefined;
   for (const { pos } of playLine(line)) last = pos;
-  return countLegalMoves(last!);
+  return legalMoves(last!).length;
 }
 
 /**
@@ -260,9 +260,7 @@ export function lastStep(line: readonly string[], pos?: Chess): Pick<Step, 'key'
 }
 
 /** `legalMoveCount` of the position `fen`, without replaying the moves to it. */
-export const legalMoveCountAt = (fen: string) => countLegalMoves(parsePosition(fen)!);
-
-const countLegalMoves = (pos: Chess): number => legalMoves(pos).length;
+export const legalMoveCountAt = (fen: string) => legalMoves(parsePosition(fen)!).length;
 
 const PROMOTIONS = ['queen', 'rook', 'bishop', 'knight'] as const;
 

@@ -120,6 +120,7 @@ function stillWorks(position: Chess | undefined, move: NormalMove, aim: Aim): bo
       const after = afterMove(position, move);
       if (aim.check && !after.isCheck()) return false;
       // `trapParts` never changes a target's square, so each still holds the piece it held.
+      // With none, skip building `hits`' boards after each answer to the check.
       return !aim.targets.length || aim.targets.every(hits(position, move, after));
     }
   }
@@ -134,12 +135,12 @@ function stillWorks(position: Chess | undefined, move: NormalMove, aim: Aim): bo
  */
 function hits(position: Chess, move: NormalMove, after: Chess): (square: Square) => boolean {
   // The boards where the mover then plays: after each answer to a check, else as if they passed.
-  const next = after.isCheck()
+  const boards = after.isCheck()
     ? legalMoves(after).map((answer) => afterMove(after, answer))
     : [withTurn(after, position.turn)];
   const attacked = attacks(after.board.get(move.to)!, move.to, after.board.occupied);
   return (square) =>
-    next.every((board) => exchangeGain(board, square) > 0) &&
+    boards.every((board) => exchangeGain(board, square) > 0) &&
     (exchangeGain(position, square) === 0 || attacked.has(square));
 }
 

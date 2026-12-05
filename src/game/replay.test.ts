@@ -3,7 +3,7 @@ import { describe, expect, it } from '@jest/globals';
 import { Chess } from 'chessops/chess';
 import { INITIAL_FEN } from 'chessops/fen';
 import type { NormalMove } from 'chessops/types';
-import { parseUci } from 'chessops/util';
+import { makeUci, parseUci } from 'chessops/util';
 
 import {
   shownMove,
@@ -14,6 +14,7 @@ import {
   lastStep,
   legalMoveCount,
   legalMoveCountAt,
+  legalMoves,
   lineMove,
   lineSans,
   NAMED_MOVE,
@@ -160,6 +161,20 @@ describe('legalMoveCount', () => {
     expect(legalMoveCount(['e2e4', 'd7d5', 'e4d5', 'c7c6', 'd5c6', 'g8f6', 'c6b7', 'b8d7'])).toBe(
       41,
     );
+  });
+});
+
+describe('legalMoves', () => {
+  it('lists a promotion once per piece, and castling as the king taking its rook', () => {
+    const pos = parsePosition('4k3/1P6/8/8/8/8/8/4K2R w K - 0 1')!;
+    const ucis = legalMoves(pos).map(makeUci);
+    expect(ucis.filter((uci) => uci.startsWith('b7b8'))).toEqual([
+      'b7b8q',
+      'b7b8r',
+      'b7b8b',
+      'b7b8n',
+    ]);
+    expect(ucis).toContain('e1h1');
   });
 });
 
