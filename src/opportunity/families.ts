@@ -27,6 +27,7 @@ import { type Aim, trapParts } from './trapParts';
  * that box a king in differ by board, so they aren't keyed.
  */
 export interface TrapKey extends TrapAnswer {
+  /** What it does (`Aim`): mates, wins what it takes, or hits what it leaves to win. */
   readonly aim: Aim['kind'];
   /** Whether it checks, short of mate. */
   readonly check: boolean;

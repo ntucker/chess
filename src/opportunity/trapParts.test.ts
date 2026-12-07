@@ -78,6 +78,9 @@ describe('trapParts', () => {
       takes: parseSquare('d5'),
       check: false,
     });
+    // exd6+ wins the pawn with check while the bishop holds d6: the bishop is needed, the pawn taken is no part.
+    const checking = parsePosition('8/2k5/8/3pP3/5B2/8/8/4K3 w - d6 0 1')!;
+    expect(named(checking, 'e5d6')).toEqual({ targets: ['c7'], backers: ['f4'], boxers: [] });
     const ng4 = after(...STAFFORD, 'Nc3', 'Bc5', 'Bc4');
     expect(trapParts(ng4, 'f6g4').aim).toEqual({
       kind: 'hits',

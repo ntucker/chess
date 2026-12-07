@@ -74,9 +74,11 @@ export function trapParts(position: Chess, answer: Uci): TrapParts {
   ];
   const backers: Square[] = [];
   const boxers: NeededPiece[] = [];
+  const taken = takenSquare(position, move);
   for (const square of position.board.occupied) {
     const piece = position.board.get(square)!;
-    if (piece.role === 'king' || square === move.from || square === move.to) continue;
+    // The answer's own piece and the one it takes are the arrow's, never parts.
+    if (piece.role === 'king' || square === move.from || square === taken) continue;
     if (targets.includes(square)) continue;
     // Only a king trap needs a piece of theirs.
     if (piece.color === them && !kingTrap) continue;
