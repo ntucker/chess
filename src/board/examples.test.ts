@@ -26,6 +26,9 @@ describe('drawingExamples', () => {
       ghost: true,
       badge: true,
       fade: true,
+      crosshair: true,
+      plus: true,
+      brackets: true,
     };
     expect([...kinds].sort()).toEqual(Object.keys(all).sort());
   });

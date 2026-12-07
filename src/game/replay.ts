@@ -3,7 +3,7 @@ import { chessgroundDests, chessgroundMove } from 'chessops/compat';
 import { makeFen, parseFen } from 'chessops/fen';
 import { makeSanAndPlay, parseSan } from 'chessops/san';
 import { SquareSet } from 'chessops/squareSet';
-import type { Color, NormalMove, Piece, Role, SquareName } from 'chessops/types';
+import type { Color, Move, NormalMove, Piece, Role, Square, SquareName } from 'chessops/types';
 import { kingCastlesTo, makeUci, opposite, parseSquare, parseUci } from 'chessops/util';
 
 export { COLORS, type Color } from 'chessops/types';
@@ -94,6 +94,13 @@ export function positionKey(pos: Chess): string {
 
 /** Whose move it is at `key` (see `positionKey`), read from its turn field alone, without parsing the position. */
 export const keyTurn = (key: string): Color => (key.split(' ', 2)[1] === 'b' ? 'black' : 'white');
+
+/** `pos` after `move`, legal there, leaving `pos` as it was. */
+export function afterMove(pos: Chess, move: Move): Chess {
+  const after = pos.clone();
+  after.play(move);
+  return after;
+}
 
 /** A copy of `pos` with `color` to move, as if the other side passed. */
 export function withTurn(pos: Chess, color: Color): Chess {
@@ -241,7 +248,7 @@ export function lastPosition(line: readonly string[]): Position {
 export function legalMoveCount(line: readonly string[]): number {
   let last: Chess | undefined;
   for (const { pos } of playLine(line)) last = pos;
-  return countLegalMoves(last!);
+  return legalMoves(last!).length;
 }
 
 /**
@@ -256,15 +263,22 @@ export function lastStep(line: readonly string[], pos?: Chess): Pick<Step, 'key'
 }
 
 /** `legalMoveCount` of the position `fen`, without replaying the moves to it. */
-export const legalMoveCountAt = (fen: string) => countLegalMoves(parsePosition(fen)!);
+export const legalMoveCountAt = (fen: string) => legalMoves(parsePosition(fen)!).length;
 
-function countLegalMoves(pos: Chess): number {
-  let count = 0;
-  for (const [from, dests] of pos.allDests()) {
-    const pawn = pos.board.pawn.has(from);
-    for (const to of dests) count += pawn && SquareSet.backranks().has(to) ? 4 : 1;
-  }
-  return count;
+const PROMOTIONS = ['queen', 'rook', 'bishop', 'knight'] as const;
+
+/**
+ * Every legal move in `pos`, a pawn reaching the last rank once per piece it
+ * may become, castling as the king taking its rook (`e1h1`).
+ */
+export function legalMoves(pos: Chess): NormalMove[] {
+  return [...pos.allDests()].flatMap(([from, dests]) =>
+    [...dests].flatMap((to) =>
+      pos.board.pawn.has(from) && SquareSet.backranks().has(to)
+        ? PROMOTIONS.map((promotion) => ({ from, to, promotion }))
+        : [{ from, to }],
+    ),
+  );
 }
 
 /**
@@ -332,10 +346,21 @@ export type TakenRole = Exclude<Role, 'king'>;
  * The piece `move`, legal in `pos`, takes: on its square, or a pawn en passant.
  * A king taking its own rook, as castling may be written, takes nothing.
  */
-export function takenRole(pos: Chess, { from, to }: NormalMove): TakenRole | undefined {
-  if (pos.board.get(from)?.role === 'pawn' && to === pos.epSquare) return 'pawn';
+export function takenRole(pos: Chess, move: NormalMove): TakenRole | undefined {
+  const square = takenSquare(pos, move);
+  return square === undefined ? undefined : (pos.board.get(square)!.role as TakenRole);
+}
+
+/**
+ * Where the piece `move`, legal in `pos`, takes stands: on its landing square,
+ * or behind it en passant. Always the opponent's piece, never a king; none for
+ * a move that takes nothing.
+ */
+export function takenSquare(pos: Chess, { from, to }: NormalMove): Square | undefined {
+  if (pos.board.get(from)?.role === 'pawn' && to === pos.epSquare)
+    return to + (pos.turn === 'white' ? -8 : 8);
   const piece = pos.board.get(to);
-  return piece?.color === opposite(pos.turn) && piece.role !== 'king' ? piece.role : undefined;
+  return piece?.color === opposite(pos.turn) && piece.role !== 'king' ? to : undefined;
 }
 
 /** The piece on `square` (a name like `e4`) in `fen`, if any. */
