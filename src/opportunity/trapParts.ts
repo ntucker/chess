@@ -99,7 +99,8 @@ export function trapParts(position: Chess, answer: Uci): TrapParts {
 function aimOf(position: Chess, move: NormalMove): Aim | undefined {
   const after = afterMove(position, move);
   if (after.isCheckmate()) return { kind: 'mate' };
-  if (winsMaterial(position, move)) return { kind: 'wins', takes: takenSquare(position, move)! };
+  const takes = takenSquare(position, move);
+  if (takes !== undefined && winsMaterial(position, move)) return { kind: 'wins', takes };
   const theirs = after.board[opposite(position.turn)].diff(after.board.king);
   const targets = [...theirs].filter(hits(position, move, after));
   const check = after.isCheck();

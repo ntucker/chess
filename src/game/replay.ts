@@ -348,7 +348,11 @@ export function takenRole(pos: Chess, move: NormalMove): TakenRole | undefined {
   return square === undefined ? undefined : (pos.board.get(square)!.role as TakenRole);
 }
 
-/** Where the piece `takenRole` names stands: behind the landing square en passant. */
+/**
+ * Where the piece `move`, legal in `pos`, takes stands: on its landing square,
+ * or behind it en passant. Always the opponent's piece, never a king; none for
+ * a move that takes nothing.
+ */
 export function takenSquare(pos: Chess, { from, to }: NormalMove): Square | undefined {
   if (pos.board.get(from)?.role === 'pawn' && to === pos.epSquare)
     return to + (pos.turn === 'white' ? -8 : 8);

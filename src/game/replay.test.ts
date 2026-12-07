@@ -3,7 +3,7 @@ import { describe, expect, it } from '@jest/globals';
 import { Chess } from 'chessops/chess';
 import { INITIAL_FEN } from 'chessops/fen';
 import type { NormalMove } from 'chessops/types';
-import { makeUci, parseUci } from 'chessops/util';
+import { makeUci, parseSquare, parseUci } from 'chessops/util';
 
 import {
   shownMove,
@@ -27,6 +27,7 @@ import {
   positionKey,
   replay,
   takenRole,
+  takenSquare,
   toUci,
 } from './replay';
 
@@ -247,6 +248,9 @@ describe('takenRole', () => {
   it('names a pawn for en passant, onto an empty square', () => {
     const fen = 'rnbqkbnr/ppp1p1pp/8/3pPp2/8/8/PPPP1PPP/RNBQKBNR w KQkq f6 0 3';
     expect(taken(fen, 'e5f6')).toBe('pawn');
+    expect(takenSquare(parsePosition(fen)!, parseUci('e5f6') as NormalMove)).toBe(
+      parseSquare('f5'),
+    );
   });
 });
 

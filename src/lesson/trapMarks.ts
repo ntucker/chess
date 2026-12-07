@@ -19,18 +19,20 @@ import type { GuideRowPreview } from './view';
  * The parts of the trap `row` previews that stand where its board shows
  * them: none on a square one of the row's moves lands on, nor on a piece the
  * board shows elsewhere (a castling rook). None but on an answered mistake.
- * Without `aim`, whose squares may be ones the board does not show.
  * Kept per preview, since the board asks as the pointer moves.
  */
-export function rowTrap(row: GuideRowPreview): TrapParts {
+export function rowTrap(row: GuideRowPreview): RowTrap {
   let parts = rowTraps.get(row);
   if (!parts) rowTraps.set(row, (parts = readRowTrap(row)));
   return parts;
 }
 
-const rowTraps = new WeakMap<GuideRowPreview, TrapParts>();
+/** A trap's parts without its `aim`, whose squares the preview may not show. */
+type RowTrap = Omit<TrapParts, 'aim'>;
 
-function readRowTrap({ at, led, reply, mistake, answer }: GuideRowPreview): TrapParts {
+const rowTraps = new WeakMap<GuideRowPreview, RowTrap>();
+
+function readRowTrap({ at, led, reply, mistake, answer }: GuideRowPreview): RowTrap {
   if (!mistake || !reply || !answer) return NO_PARTS;
   const shown = parsePositionKey(at)!;
   const after = shown.clone();
