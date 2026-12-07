@@ -195,9 +195,9 @@ floor and these two payoff floors, nothing decides a set-up: `cueGain`, the Foun
 `estimateCoverage` and `keepScore` go.
 
 **Opportunity guide.** The set-up's guide, explored like an opening guide, shows each opponent
-reply the payoff follows, as far as a trap still lies ahead (opportunity-guide.md, Shape), and the
-opponent's best reply, walked through to our move limit to show where an advantage would come from
-or that none does. Our moves in it are added to the guide, not the lesson's book.
+reply the payoff follows, as far as an opponent mistake or a win for us still lies ahead
+(opportunity-guide.md, Shape), and the opponent's best reply, walked through to our move limit to
+show where an advantage would come from or that none does. Our moves in it are added to the guide, not the lesson's book.
 
 **Traps.** A trap our side can fall into is the other color's set-up, found the same way for that
 color; it is scored reach × the mistake's cost (it stores only the cost) and never ranked with
