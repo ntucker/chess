@@ -249,10 +249,13 @@ export function useLessonScreen({
     active: focused,
   });
   const walk = openedSetup?.walk;
-  // After the screen shows: a big lesson's routes (`opportunityRoutes`) take a moment the first time.
-  const deferredSources = useDeferredValue(useStepSources(picked, band, saved, finder.found));
+  // After the screen shows, its first render too (so null: React doesn't defer
+  // to an undefined start), since a big lesson's routes (`opportunityRoutes`)
+  // take a moment the first time.
+  const deferredSources = useDeferredValue(useStepSources(picked, band, saved, finder.found), null);
   // Never the last lesson's while the new one's are worked out.
-  const stepSources = deferredSources?.lesson === picked ? deferredSources : undefined;
+  const stepSources =
+    deferredSources && deferredSources.lesson === picked ? deferredSources : undefined;
   const {
     game,
     picking,
@@ -385,13 +388,13 @@ export function useLessonScreen({
     label: 'Every opening',
   } as const;
 
-  // Whose moves a list without Stockfish's names: the learner's, or the rival's.
+  // A list that isn't Stockfish's is the side to move's: the learner's or the rival's.
   const sideHeading = view.learnerToMove
     ? { heading: 'Your candidates', owner: undefined }
     : { heading: rivalMoves, owner: colorName(rival) };
   // The guide's moves, with any of Stockfish's after them, or past the
-  // guide's moves Stockfish's alone; either with the opportunities' moves
-  // nothing else lists.
+  // guide's moves Stockfish's alone. Either ends with the opportunities'
+  // moves nothing else lists, which past the guide can be all it shows.
   const list = guidance.candidates.length
     ? {
         ...rowProps,

@@ -385,6 +385,8 @@ describe('useLessonScreen', () => {
       // Past its set-up, the answer that punishes 4.Nxf7.
       await show(NXF7.slice(0, 7));
       expect(listed()).toContainEqual([NXF7[7], 'answer']);
+      // Off the guide, before Stockfish lists any move, the list is the learner's, not Stockfish's.
+      expect(shown().moves).toMatchObject({ heading: 'Your candidates', owner: undefined });
       await act(async () => shown().settings.onMode('practice'));
       expect(shown().moves?.steps?.size ?? 0).toBe(0);
     });

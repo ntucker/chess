@@ -569,12 +569,9 @@ export function opportunitySteps(
 }
 
 /** The key of each position on `guide`'s line from the start, worked out once per guide. */
-function routeKeys(guide: OpportunityGuide): readonly PositionKey[] {
-  let keys = guideLineKeys.get(guide);
-  if (!keys) guideLineKeys.set(guide, (keys = lineKeys(guide.line)));
-  return keys;
-}
-const guideLineKeys = new WeakMap<OpportunityGuide, readonly PositionKey[]>();
+const routeKeys = (guide: OpportunityGuide): readonly PositionKey[] =>
+  cached(guideLineKeys, guide, '', () => lineKeys(guide.line));
+const guideLineKeys = new WeakMap<OpportunityGuide, Map<string, readonly PositionKey[]>>();
 
 /**
  * The moves from the start to `guide`'s row `path` (moves from the set-up),
