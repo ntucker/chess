@@ -597,12 +597,12 @@ describe('checkLesson', () => {
       },
     });
     /** White's best-play scores on the 2.d4 lesson's positions up to the set-up after 2.d4. */
-    const SCORED: Record<string, number | undefined> = Object.fromEntries(
-      [start, afterE4, afterC6, afterD4].map((pos, ply) => [
-        positionKey(pos),
-        ply < 3 ? 0.5 : 0.45,
-      ]),
-    );
+    const SCORED: Record<string, number | undefined> = {
+      [positionKey(start)]: 0.5,
+      [positionKey(afterE4)]: 0.5,
+      [positionKey(afterC6)]: 0.5,
+      [positionKey(afterD4)]: 0.45,
+    };
     /** `lesson` with `setup` after 2.d4, and `scores` by position (unscored where undefined). */
     const withSetup = (
       lesson: Lesson,

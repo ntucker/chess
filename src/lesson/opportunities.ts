@@ -398,14 +398,14 @@ interface WalkMove {
 /**
  * The moves the list's walk takes at `from`, where the board is `pos` (the
  * learner's guide moves, `guideMoves`, and every one of the opponent's), each
- * with the position it leads to. A shipped lesson's moves are checked
- * (check.ts), so this skips playMove's checks and move names; a move that
- * isn't UCI is skipped, so the checker can walk any lesson.
+ * with the position it leads to. A move that isn't legal there is skipped,
+ * so the checker (check.ts), which reports it, can walk any lesson; move
+ * names (playMove's) are left out.
  */
 function* walkSteps(lesson: Lesson, from: PositionKey, pos: Chess) {
   for (const move of guideMoves(lesson, from, lesson.side)) {
     const uci = parseUci(move.uci);
-    if (!uci) continue;
+    if (!uci || !pos.isLegal(uci)) continue;
     const after = pos.clone();
     after.play(uci);
     yield { move, after, to: positionKey(after) };
@@ -586,7 +586,7 @@ function linesInto(
 /** Whether the punishment ends in checkmate: `line`, a mistake's (`mistakeLine`), played from `key`. */
 export function endsInMate(key: PositionKey, line: readonly Uci[]): boolean {
   const pos = readPositionKey(key)!;
-  // Checked lines (check.ts), so this skips playMove's checks and move names, as `guideLevels` does.
+  // Checked lines (check.ts), so this skips playMove's checks and move names.
   for (const uci of line) pos.play(parseUci(uci)!);
   return pos.isCheckmate();
 }
