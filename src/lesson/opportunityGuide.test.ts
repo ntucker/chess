@@ -473,6 +473,12 @@ describe('opportunitySteps', () => {
     expect(stepsAfter(nxe5, { guides: [later] }).get(uci(...nxe5, 'd6'))).toMatchObject({
       kind: 'leads',
     });
+    // A line that passes the position twice enters from its last pass.
+    const around = ['Nf3', 'Nf6', 'Ng1', 'Ng8', 'e4'];
+    const repeated = guideOf(START_FEN, uciLine(...around), [
+      { uci: uci(...around, 'Nc6'), share: 0.05, cost: 0.3, answer: uci(...around, 'Nc6', 'Nf3') },
+    ]);
+    expect(stepsAfter([], { guides: [repeated] }).get(uci('e4'))).toEqual({ kind: 'enters' });
     // Before it, where the lesson's route goes too, the lesson's names the move.
     const nf3 = NXF7.slice(0, 3);
     expect(stepsAfter(nf3, { guides: [found] }).get(uci(...nf3, 'Nf6'))).toEqual(

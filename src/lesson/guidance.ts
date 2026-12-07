@@ -72,10 +72,11 @@
  *   piece only in Explore with "Arrows" on too. Like the refutation, it
  *   judges the move, and Practice keeps judgments off the board: the
  *   scoresheet and review show them.
- * - In Explore, each guide candidate carries Stockfish's verdict on it
- *   (`Guidance.verdicts`), the book move too, so the learner can tell a
- *   popular move from a good one. Practice keeps it hidden like every
- *   engine hint, and where the moves pick the opening there is none.
+ * - In Explore, each guide candidate and opportunity row (`stepRows`)
+ *   carries Stockfish's verdict on it (`Guidance.verdicts`), the book move
+ *   too, so the learner can tell a popular move from a good one. Practice
+ *   keeps it hidden like every engine hint, and where the moves pick the
+ *   opening there is none.
  * - Rare candidates (`Candidate.rare`) are left off the list, which shows
  *   them only when asked, and off the board's arrows; Stockfish's best isn't
  *   tagged on one either. Only a preview of one, or dragging its piece,

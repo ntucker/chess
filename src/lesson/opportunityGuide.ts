@@ -560,15 +560,17 @@ export function opportunitySteps(
     });
   }
   for (const [uci, step] of opportunityRoutes(lesson).get(here) ?? []) keep(uci, step);
-  // Nearest set-up first, so a move that enters one isn't named for a farther one.
+  // Nearest set-up first, so a move that enters one isn't named for a farther
+  // one; by a line's last pass here, where it repeats a position.
   const ways = guides
-    .map((guide) => ({ guide, at: routeKeys(guide).indexOf(here) }))
-    .filter(({ guide, at }) => at >= 0 && at < guide.line.length)
-    .sort((a, b) => a.guide.line.length - a.at - (b.guide.line.length - b.at));
-  for (const { guide, at } of ways) {
-    const enters = at === guide.line.length - 1;
-    keep(guide.line[at], enters ? { kind: 'enters' } : { kind: 'leads', name: guide.name });
-  }
+    .map((guide) => {
+      const at = routeKeys(guide).lastIndexOf(here);
+      return { guide, at, left: guide.line.length - at };
+    })
+    .filter(({ at, left }) => at >= 0 && left > 0)
+    .sort((a, b) => a.left - b.left);
+  for (const { guide, at, left } of ways)
+    keep(guide.line[at], left === 1 ? { kind: 'enters' } : { kind: 'leads', name: guide.name });
   return steps;
 }
 
