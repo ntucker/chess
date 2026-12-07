@@ -20,7 +20,9 @@ import {
   stepRows,
   verdictSearch,
 } from './guidance';
+import type { Uci } from './lesson';
 import type { BoardIdea } from './mistakes';
+import type { TrapStep } from './opportunityGuide';
 import { type Candidate, engineCandidates } from './select';
 import {
   ADVANCE,
@@ -969,6 +971,24 @@ describe('stepRows', () => {
     ]);
     expect(stepRows(view.key, steps, view.candidates).map(({ san }) => san)).toEqual(['h6', 'a6']);
     expect(stepRows(view.key, new Map(), view.candidates)).toEqual([]);
+  });
+
+  it("puts the opponent's replies with a share first, most played first, with their shares", () => {
+    const view = sampleView(ADVANCE);
+    const reply = (share?: number) =>
+      ({ kind: 'reply', share, mates: false, best: false }) as const;
+    const steps = new Map<Uci, TrapStep>([
+      [uci(...ADVANCE, 'h6'), { kind: 'leads' }],
+      [uci(...ADVANCE, 'a6'), reply(0.05)],
+      [uci(...ADVANCE, 'g6'), reply(0.2)],
+      [uci(...ADVANCE, 'b6'), reply()],
+    ]);
+    expect(stepRows(view.key, steps, []).map(({ san, share }) => [san, share])).toEqual([
+      ['g6', 0.2],
+      ['a6', 0.05],
+      ['h6', undefined],
+      ['b6', undefined],
+    ]);
   });
 
   it("lifts with a dragged piece, and is judged with the guide's", () => {

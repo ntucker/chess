@@ -296,8 +296,10 @@ export const listsOtherSteps = (mode: LessonMode, picking: boolean) =>
 
 /**
  * Rows for the moves of `steps` at `key` that `listed` (the guide's
- * candidates, rare ones too, and Stockfish's rows the list shows) lacks, in
- * `steps`' order, so a move that serves an opportunity is always listed.
+ * candidates, rare ones too, and Stockfish's rows the list shows) lacks, so
+ * a move that serves an opportunity is always listed. A reply of the
+ * opponent's takes its share from the set-up's lines, and those come first,
+ * most played first, as in the opponent's list; the rest keep `steps`' order.
  * Example: past the Stafford's guide, a found set-up's entering move that
  * isn't among Stockfish's top three.
  */
@@ -307,7 +309,13 @@ export function stepRows(
   listed: readonly Candidate[],
 ): Candidate[] {
   const unlisted = [...steps.keys()].filter((uci) => !listed.some(({ move }) => move.uci === uci));
-  return unlisted.length ? moveCandidates(key, unlisted) : [];
+  const shareOf = (uci: Uci) => {
+    const step = steps.get(uci);
+    return step?.kind === 'reply' ? step.share : undefined;
+  };
+  return moveCandidates(key, unlisted)
+    .map((row) => ({ ...row, share: shareOf(row.move.uci) }))
+    .sort((a, b) => (b.share ?? -1) - (a.share ?? -1));
 }
 
 /** Whether Stockfish's top moves are listed: in Explore, past the guide's moves. */

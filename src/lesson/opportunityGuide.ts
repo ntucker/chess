@@ -430,6 +430,8 @@ export type TrapStep =
   | RouteStep
   | {
       readonly kind: 'reply';
+      /** Its share of the games where it is played, where counted (`GuideReply.share`). */
+      readonly share?: number;
       readonly cost?: number;
       readonly mates: boolean;
       readonly best: boolean;
@@ -472,8 +474,8 @@ export function guidePlace(guide: OpportunityGuide, keys: readonly PositionKey[]
     if (!steps.has(uci)) steps.set(uci, value);
   };
   const replyStep = (rows: readonly GuideReply[]) => {
-    for (const { move, cost, end, best, answer } of rows) {
-      keepFirst(move.uci, { kind: 'reply', cost, mates: end === 'mate', best, answer });
+    for (const { move, share, cost, end, best, answer } of rows) {
+      keepFirst(move.uci, { kind: 'reply', share, cost, mates: end === 'mate', best, answer });
     }
   };
   if (here === guide.enteringAt) keepFirst(guide.entering.uci, { kind: 'enters' });
@@ -548,17 +550,23 @@ export function opportunitySteps(
   const lessonTrees = [...new Set(keys)]
     .filter((key) => lesson.positions[key]?.setup)
     .flatMap((key) => opportunityGuide(lesson, key, band) ?? []);
-  // Each guide whose line passes here before its set-up, by its last pass
-  // where it repeats a position, with the moves it has left.
-  const waysIn = (from: readonly OpportunityGuide[]) =>
-    from.flatMap((guide) => {
-      const at = routeKeys(guide).lastIndexOf(here);
-      const left = guide.line.length - at;
-      return at >= 0 && left > 0 ? [{ guide, at, left }] : [];
-    });
-  const keepWay = ({ guide, at, left }: ReturnType<typeof waysIn>[number]) =>
-    keep(guide.line[at], left === 1 ? { kind: 'enters' } : { kind: 'leads', name: guide.name });
-  waysIn(opened ? [opened] : []).forEach(keepWay);
+  // The move here on the way into each of `from`'s set-ups whose line passes
+  // here, by its last pass where it repeats a position, the nearest set-up
+  // first, so a move that enters one isn't named for a farther one.
+  const keepWaysIn = (from: readonly OpportunityGuide[]) =>
+    from
+      .flatMap((guide) => {
+        const at = routeKeys(guide).lastIndexOf(here);
+        const left = guide.line.length - at;
+        return at >= 0 && left > 0 ? [{ guide, at, left }] : [];
+      })
+      .sort((a, b) => a.left - b.left)
+      .forEach(({ guide, at, left }) =>
+        keep(guide.line[at], left === 1 ? { kind: 'enters' } : { kind: 'leads', name: guide.name }),
+      );
+  keepWaysIn(opened ? [opened] : []);
+  // An unopened set-up's tree names only its mistakes and their answers: its
+  // other replies say no more than the guide's own rows.
   for (const guide of [...passed(lessonTrees), ...passed(guides)]) {
     for (const [uci, step] of guidePlace(guide, keys).steps)
       if (step.kind === 'answer' || (step.kind === 'reply' && step.cost !== undefined))
@@ -573,10 +581,7 @@ export function opportunitySteps(
     });
   }
   for (const [uci, step] of opportunityRoutes(lesson).get(here) ?? []) keep(uci, step);
-  // Nearest set-up first, so a move that enters one isn't named for a farther one.
-  waysIn(guides)
-    .sort((a, b) => a.left - b.left)
-    .forEach(keepWay);
+  keepWaysIn(guides);
   return steps;
 }
 
