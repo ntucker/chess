@@ -364,7 +364,7 @@ function Row({
   // A mistake the opened guide's trap counts is one too.
   const opportunity = listed || reply?.cost !== undefined;
   const tone = toneColors[candidateTone(candidate, main, opportunity)];
-  const mates = step !== undefined && 'mates' in step && step.mates;
+  const mates = (step?.kind === 'reply' || step?.kind === 'answer') && step.mates;
   // The row's # says more than any cost.
   const cost = opportunity && !mates ? mistakeCost(reply, verdict) : undefined;
   const stepped = step && stepCaption(step);

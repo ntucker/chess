@@ -250,7 +250,9 @@ export function useLessonScreen({
   });
   const walk = openedSetup?.walk;
   // After the screen shows: a big lesson's routes (`opportunityRoutes`) take a moment the first time.
-  const steps = useDeferredValue(useStepSources(picked, band, saved, finder.found), undefined);
+  const deferredSources = useDeferredValue(useStepSources(picked, band, saved, finder.found));
+  // Never the last lesson's while the new one's are worked out.
+  const stepSources = deferredSources?.lesson === picked ? deferredSources : undefined;
   const {
     game,
     picking,
@@ -280,7 +282,7 @@ export function useLessonScreen({
     playedThrough: !!played,
     walk,
     opened: openedSetup?.guide,
-    steps,
+    stepSources,
   });
   // Not `game`, which changes every move, so the header's restart changes only with `runsGuide`.
   const { newGame } = game;
@@ -383,14 +385,18 @@ export function useLessonScreen({
     label: 'Every opening',
   } as const;
 
+  // Whose moves a list without Stockfish's names: the learner's, or the rival's.
+  const sideHeading = view.learnerToMove
+    ? { heading: 'Your candidates', owner: undefined }
+    : { heading: rivalMoves, owner: colorName(rival) };
   // The guide's moves, with any of Stockfish's after them, or past the
-  // guide's moves Stockfish's alone.
+  // guide's moves Stockfish's alone; either with the opportunities' moves
+  // nothing else lists.
   const list = guidance.candidates.length
     ? {
         ...rowProps,
-        heading: view.learnerToMove ? 'Your candidates' : rivalMoves,
+        ...sideHeading,
         shareTip: shareSource(lesson, opponent),
-        owner: view.learnerToMove ? undefined : colorName(rival),
         // At the start each move's opening is the point; later the idea card names it.
         leadsAlways: picking,
         leadsTo,
@@ -408,8 +414,8 @@ export function useLessonScreen({
     : guidance.top.length || guidance.stepRows.length
       ? {
           ...rowProps,
-          heading: 'top moves',
-          owner: 'Stockfish',
+          // Before Stockfish lists any, the opportunities' moves are the side's own.
+          ...(guidance.top.length ? { heading: 'top moves', owner: 'Stockfish' } : sideHeading),
           // No idea card names where the row pointed at leads.
           leadsAlways: true,
           leadsTo: rejoins,

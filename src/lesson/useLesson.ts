@@ -120,7 +120,7 @@ export function useLesson(
     playedThrough = false,
     walk,
     opened,
-    steps: stepSources,
+    stepSources,
   }: {
     readonly pending: boolean;
     readonly playedThrough?: boolean;
@@ -128,7 +128,7 @@ export function useLesson(
     /** The opened opportunity's guide. */
     readonly opened?: OpportunityGuide;
     /** Where the other opportunities' steps come from, once a lesson is picked. */
-    readonly steps?: StepSources;
+    readonly stepSources?: StepSources;
   },
 ) {
   const [{ mode: modeState, peek, rareKey }, dispatch] = screen;
