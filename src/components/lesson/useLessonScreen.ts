@@ -355,6 +355,8 @@ export function useLessonScreen({
     onTabOut: leave,
     steps: guidance.steps,
     stepRows: guidance.stepRows,
+    // Past the guide too, the opportunities' rows are judged like the guide's.
+    verdicts: guidance.verdicts,
   };
   // Past the guide, a move of Stockfish's can lead back into it.
   const rejoins = (candidate: Candidate) => {
@@ -406,7 +408,6 @@ export function useLessonScreen({
         candidates: guidance.candidates,
         // Inside the guide, Stockfish's rows are at most its best (`listedEngineMoves`).
         engineBest: guidance.top.at(0),
-        verdicts: guidance.verdicts,
         opportunities: guidance.opportunities,
         rare: guidance.rare,
         rareShown,

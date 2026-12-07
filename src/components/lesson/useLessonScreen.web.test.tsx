@@ -387,6 +387,8 @@ describe('useLessonScreen', () => {
       expect(listed()).toContainEqual([NXF7[7], 'answer']);
       // Off the guide, before Stockfish lists any move, the list is the learner's, not Stockfish's.
       expect(shown().moves).toMatchObject({ heading: 'Your candidates', owner: undefined });
+      // Its rows get Stockfish's verdicts, as the guide's do.
+      expect(shown().moves?.verdicts).toBeDefined();
       await act(async () => shown().settings.onMode('practice'));
       expect(shown().moves?.steps?.size ?? 0).toBe(0);
     });

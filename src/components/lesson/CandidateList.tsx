@@ -51,7 +51,7 @@ interface Props {
    */
   readonly engineBest?: Candidate;
   /**
-   * Stockfish's verdict on each guide candidate, by move: a badge after its
+   * Stockfish's verdict on each guide or opportunity row, by move: a badge after its
    * move, whose tooltip says the verdict and the change for the learner.
    */
   readonly verdicts?: ReadonlyMap<Uci, EngineVerdict>;
