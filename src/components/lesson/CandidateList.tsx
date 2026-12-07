@@ -400,7 +400,6 @@ function Row({
   const cost = opportunity && !mates ? mistakeCost(reply, verdict) : undefined;
   // Said in the badge's tooltip, not on the row, whose numbers are pawns and shares.
   const costWords = cost === undefined ? undefined : costTip(cost);
-  const verdictWords = verdict && verdictText(verdict);
   const stepped = step && stepCaption(step);
   // The board marks Stockfish's best, the top move listed beside the guide's.
   const hollow = candidate.rare || added || (engine && !main && !topEngine);
@@ -416,7 +415,7 @@ function Row({
         book && qualityLooks[book].name,
         share !== undefined && `${shareText(share)} of games`,
         topEngine ? TOP_ENGINE_MOVE : engine?.description,
-        verdictWords,
+        verdict && verdictText(verdict),
         costWords,
         reply?.best && BEST_DEFENCE.tip,
         mates && MATES,
@@ -465,11 +464,11 @@ function Row({
           {topEngine ? (
             <TippedBadge quality="best" size={styles.badgeSize} tip={TOP_ENGINE_TIP} />
           ) : null}
-          {verdict && verdictWords ? (
+          {verdict ? (
             <TippedBadge
               quality={verdict.quality}
               size={styles.badgeSize}
-              tip={costWords ? `${verdictWords}. ${costWords}.` : verdictWords}
+              tip={costWords ? `${verdictText(verdict)}. ${costWords}.` : verdictText(verdict)}
             />
           ) : null}
           {mates ? (
@@ -507,29 +506,7 @@ function Row({
         </Text>
       )}
       {share === undefined && !shareSlot ? null : (
-        // A row without a share keeps its room, empty.
-        <View style={styles.share}>
-          {/* A compact row has no room for the bar. */}
-          {styles.compact ? null : (
-            <View
-              style={[
-                styles.track,
-                share !== undefined && { backgroundColor: color.tones.neutral.subtle },
-              ]}
-            >
-              {share === undefined ? null : (
-                <View
-                  style={[styles.fillBar, { width: `${share * 100}%`, backgroundColor: tone }]}
-                />
-              )}
-            </View>
-          )}
-          <ShareTip tip={shareTip}>
-            <Text role="caption" tone="secondary" style={styles.percent}>
-              {share === undefined ? '' : shareText(share)}
-            </Text>
-          </ShareTip>
-        </View>
+        <ShareCell share={share} tip={shareTip} tone={tone} styles={styles} />
       )}
       {markSlot ? <MarkSlot mark={mark} /> : null}
       {loading ? (
@@ -539,6 +516,48 @@ function Row({
         </View>
       ) : null}
     </Pressable>
+  );
+}
+
+/**
+ * A row's share of the games: a bar, unless the row is compact, and the
+ * share in words, with `tip` saying whose games it counts. Without `share`
+ * it is empty, keeping the room a share takes so the list's columns line up.
+ */
+function ShareCell({
+  share,
+  tip,
+  tone,
+  styles,
+}: {
+  readonly share?: number;
+  readonly tip?: string;
+  /** The bar's color, the row's dot's. */
+  readonly tone: string;
+  readonly styles: Styles;
+}) {
+  const { theme } = useTheme();
+  return (
+    <View style={styles.share}>
+      {/* A compact row has no room for the bar. */}
+      {styles.compact ? null : (
+        <View
+          style={[
+            styles.track,
+            share !== undefined && { backgroundColor: theme.semantic.color.tones.neutral.subtle },
+          ]}
+        >
+          {share === undefined ? null : (
+            <View style={[styles.fillBar, { width: `${share * 100}%`, backgroundColor: tone }]} />
+          )}
+        </View>
+      )}
+      <ShareTip tip={tip}>
+        <Text role="caption" tone="secondary" style={styles.percent}>
+          {share === undefined ? '' : shareText(share)}
+        </Text>
+      </ShareTip>
+    </View>
   );
 }
 

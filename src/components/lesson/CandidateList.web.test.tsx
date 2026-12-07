@@ -219,13 +219,14 @@ describe('CandidateList', () => {
       'Nf3, Leads to a trap',
       ['Leads to a trap'],
     ]);
-    // A mistake says the guide's cost, one whose answer mates shows its # instead.
+    // A mistake says the guide's cost, not on the row (whose numbers are pawns and shares);
+    // one whose answer mates shows its # instead.
     const mistake = { kind: 'reply', cost: 0.26, best: false, answer: nxe4 } as const;
-    expect(stepped({ ...mistake, mates: false }, ['%', '#', 'Then Nxe4!'])).toEqual([
+    expect(stepped({ ...mistake, mates: false }, ['26%', '#', 'Then Nxe4!'])).toEqual([
       `Nf3, ${MISTAKE}, Then Nxe4!`,
       ['Then Nxe4!'],
     ]);
-    expect(stepped({ ...mistake, mates: true }, ['%', '#', 'Then Nxe4!'])).toEqual([
+    expect(stepped({ ...mistake, mates: true }, ['26%', '#', 'Then Nxe4!'])).toEqual([
       'Nf3, Your answer mates, Then Nxe4!',
       ['#', 'Then Nxe4!'],
     ]);
