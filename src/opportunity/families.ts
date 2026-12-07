@@ -211,9 +211,10 @@ export function answerGroups(trees: readonly SetupLines[]): AnswerGroup[] {
       const id = answerId(answer);
       const group = groups.get(id) ?? { answer, members: new Map() };
       groups.set(id, group);
-      const at = `${member.key} ${member.answer}`;
-      const kept = group.members.get(at);
-      if (!kept || (member.reach ?? -1) > (kept.reach ?? -1)) group.members.set(at, member);
+      const boardAnswer = `${member.key} ${member.answer}`;
+      const kept = group.members.get(boardAnswer);
+      if (!kept || (member.reach ?? -1) > (kept.reach ?? -1))
+        group.members.set(boardAnswer, member);
     }
   }
   return [...groups.values()].map(({ answer, members }) => ({
@@ -239,7 +240,7 @@ function trapsIn(group: AnswerGroup): ReadonlyMap<string, TrapFamily> {
     const id = familyId(key);
     const trap = found.get(id) ?? { key, members: [] };
     found.set(id, trap);
-    if (!trap.members.some(({ key: at }) => at === member.key)) trap.members.push(member);
+    if (!trap.members.some(({ key }) => key === member.key)) trap.members.push(member);
   }
   trapsByGroup.set(group, found);
   return found;

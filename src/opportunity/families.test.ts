@@ -6,7 +6,15 @@ import { parsePosition, playMove, positionKey, readPositionKey } from '@/game/re
 import type { SetupNode } from '@/lesson/lesson';
 import { readShippedLesson, uciLine } from '@/lesson/lesson.fixture';
 
-import { answerGroups, familyId, trapFamilies, trapFamily, trapKey, trapName } from './families';
+import {
+  answerGroups,
+  familiesOf,
+  familyId,
+  trapFamilies,
+  trapFamily,
+  trapKey,
+  trapName,
+} from './families';
 
 const STAFFORD = readShippedLesson('stafford');
 const FAMILIES = trapFamilies(STAFFORD, 2);
@@ -112,16 +120,23 @@ describe('trapFamilies', () => {
     expect(trapFamilies({ ...STAFFORD, positions }, 2)).toEqual(FAMILIES);
   });
 
-  it('keeps two answers to one square at one position, as trees store them apart', () => {
+  it('keeps two answers to one square at one board, one trap holding the board once', () => {
     const setup = positionKey(parsePosition('4k3/8/8/8/8/8/6K1/R6R b - - 0 1')!);
-    const tree = (answer: string) => ({
+    const tree = (answer: string, reach: number) => ({
       setup,
       line: [],
-      lines: [{ uci: 'e8d8', share: 0.5, cost: 1, answer }],
+      lines: [{ uci: 'e8d8', share: 1, cost: 1, answer }],
+      reach,
     });
-    const [group, ...rest] = answerGroups([tree('a1d1'), tree('h1d1')]);
+    const groups = answerGroups([tree('h1d1', 0.1), tree('a1d1', 0.2)]);
+    expect(groups.map(({ members }) => members.map(({ answer }) => answer))).toEqual([
+      ['a1d1', 'h1d1'],
+    ]);
+    // Either rook's check is one trap, so it keeps the board by the likelier answer.
+    const [trap, ...rest] = familiesOf(groups);
     expect(rest).toEqual([]);
-    expect(group.members.map(({ answer }) => answer)).toEqual(['a1d1', 'h1d1']);
+    expect(familyId(trap.key)).toBe('white Rd1+ Kd8');
+    expect(trap.members.map(({ answer }) => answer)).toEqual(['a1d1']);
   });
 
   it("lists each family's members the likeliest reached first", () => {
