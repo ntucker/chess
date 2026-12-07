@@ -125,6 +125,9 @@ export function parsePositionKey(key: string): Chess | undefined {
  */
 export const readPositionKey = (key: string) => parsePosition(`${key} 0 1`);
 
+/** `uci` written as the scoresheet would, played at `key` (`readPositionKey`): "Nxe4". */
+export const sanAt = (key: string, uci: string) => playMove(readPositionKey(key)!, uci)!.san;
+
 /** A position reached while playing a line (see `playLine`). */
 export interface Step {
   /** The position. Every step shares one object, so read it before the next. */

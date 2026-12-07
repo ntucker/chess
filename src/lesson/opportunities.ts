@@ -10,7 +10,7 @@
 import type { Chess } from 'chessops/chess';
 import { parseUci } from 'chessops/util';
 
-import { keyTurn, playMove, positionKey, readPositionKey } from '@/game/replay';
+import { keyTurn, playMove, positionKey, readPositionKey, sanAt } from '@/game/replay';
 import { findScore, rankBy } from '@/opportunity/finder';
 import { LIMITS } from '@/opportunity/limits';
 import { setupPayoff, setupTrapped, setupWorth } from '@/opportunity/setups';
@@ -250,7 +250,7 @@ function cueAt(lesson: Lesson, band: number | undefined, key: PositionKey, move:
     next: positionKey(after),
     share: bandShare(lesson.positions[key], band)(move),
     reply: punished[1],
-    mates: mates(key, punished),
+    mates: endsInMate(key, punished),
   };
 }
 
@@ -289,7 +289,7 @@ function setupOpportunity(
   return {
     key,
     entering,
-    san: playMove(readPositionKey(before)!, uci)!.san,
+    san: sanAt(before, uci),
     line,
     cues: cues
       .map(({ move }) => cueAt(lesson, band, key, move))
@@ -324,6 +324,68 @@ function setupMeasured(
 
 /** Best first, as the finder ranks (`rankBy`), by each row's line. */
 const byRank = rankBy<SetupOpportunity | MistakeOpportunity>(({ line }) => line);
+
+/**
+ * What a learner's guide move does toward the lesson's nearest opportunity
+ * (a marked mistake of the other side, at a set-up or alone): it enters the
+ * position where the mistake is played (`enters`), or leads on toward it
+ * (`leads`), named by that set-up's name where it has one.
+ */
+export type RouteStep =
+  { readonly kind: 'enters' } | { readonly kind: 'leads'; readonly name?: string };
+
+/**
+ * Each position of `lesson`'s guide where a learner's guide move heads for
+ * one of its opportunities, with what each such move does (`RouteStep`),
+ * by position, so a line that transposes into a route finds it too. A move
+ * leading to several is named for the nearest, in moves. Worked out once
+ * per lesson, whatever the band, from the guide's walk from the start
+ * (`sharedLevels`), which a set-up's guide reads too. Example: in the
+ * Stafford after 5.d3, 5...Bc5 enters the set-up where 6.Bg5 is a mistake,
+ * and after 4.Nxc6, 4...dxc6 leads to its nearest, "Queen sacrifice for mate".
+ */
+export function opportunityRoutes(
+  lesson: Lesson,
+): ReadonlyMap<PositionKey, ReadonlyMap<Uci, RouteStep>> {
+  let found = routes.get(lesson);
+  if (!found) routes.set(lesson, (found = walkRoutes(lesson)));
+  return found;
+}
+const routes = new WeakMap<Lesson, ReadonlyMap<PositionKey, ReadonlyMap<Uci, RouteStep>>>();
+
+/** `opportunityRoutes`, worked out: back from each opportunity along the guide's moves, nearest first. */
+function walkRoutes(lesson: Lesson): Map<PositionKey, Map<Uci, RouteStep>> {
+  const found = new Map<PositionKey, Map<Uci, RouteStep>>();
+  const targets = new Set(markedMistakes(lesson).map(({ key }) => key));
+  if (!targets.size) return found;
+  const into = new Map<PositionKey, WalkMove[]>();
+  for (const level of levelsTo(lesson, targets, walkTo(lesson.start, [])!)) {
+    for (const step of level) {
+      const steps = into.get(step.to);
+      if (steps) steps.push(step);
+      else into.set(step.to, [step]);
+    }
+  }
+  // Each position that heads for an opportunity: the name of the nearest.
+  const nearest = new Map([...targets].map((key) => [key, lesson.positions[key].setup?.name]));
+  const queue = [...targets];
+  for (const to of queue) {
+    const name = nearest.get(to);
+    for (const { from, move, learner } of into.get(to) ?? []) {
+      if (learner) {
+        const step: RouteStep = targets.has(to) ? { kind: 'enters' } : { kind: 'leads', name };
+        const steps = found.get(from);
+        if (steps) steps.set(move.uci, step);
+        else found.set(from, new Map([[move.uci, step]]));
+      }
+      if (!nearest.has(from)) {
+        nearest.set(from, name);
+        queue.push(from);
+      }
+    }
+  }
+  return found;
+}
 
 /** A move of the guide's walk (`guideLevels`): from one position to the next. */
 interface WalkMove {
@@ -491,7 +553,7 @@ function linesInto(
 }
 
 /** Whether the punishment ends in checkmate: `line`, a mistake's (`mistakeLine`), played from `key`. */
-function mates(key: PositionKey, line: readonly Uci[]): boolean {
+export function endsInMate(key: PositionKey, line: readonly Uci[]): boolean {
   const pos = readPositionKey(key)!;
   // Checked lines (check.ts), so this skips playMove's checks and move names, as `guideLevels` does.
   for (const uci of line) pos.play(parseUci(uci)!);
