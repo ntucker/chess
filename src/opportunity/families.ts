@@ -191,23 +191,29 @@ export function lessonSetupLines(lesson: Lesson, band: number | undefined): Setu
  */
 export interface AnswerGroup {
   readonly answer: TrapAnswer;
-  /** One per position, the likeliest reached first. */
+  /** One per position and answer, the likeliest reached first. */
   readonly members: readonly TrapMember[];
 }
 
 const answerId = ({ side, role, to, promotes }: TrapAnswer) =>
   `${side} ${role} ${to} ${promotes ?? ''}`;
 
-/** The answered mistakes on `trees` in `AnswerGroup`s, a mistake reached on several trees once, by its likeliest way there. */
+/**
+ * The answered mistakes on `trees` in `AnswerGroup`s, a mistake reached on
+ * several trees once, by its likeliest way there. Trees store their answers
+ * apart, so one position can hold two moves to the same square: both stay,
+ * since each may be its own trap.
+ */
 export function answerGroups(trees: readonly SetupLines[]): AnswerGroup[] {
-  const groups = new Map<string, { answer: TrapAnswer; members: Map<PositionKey, TrapMember> }>();
+  const groups = new Map<string, { answer: TrapAnswer; members: Map<string, TrapMember> }>();
   for (const tree of trees) {
     for (const { member, answer } of mistakesOn(tree)) {
       const id = answerId(answer);
       const group = groups.get(id) ?? { answer, members: new Map() };
       groups.set(id, group);
-      const kept = group.members.get(member.key);
-      if (!kept || (member.reach ?? -1) > (kept.reach ?? -1)) group.members.set(member.key, member);
+      const at = `${member.key} ${member.answer}`;
+      const kept = group.members.get(at);
+      if (!kept || (member.reach ?? -1) > (kept.reach ?? -1)) group.members.set(at, member);
     }
   }
   return [...groups.values()].map(({ answer, members }) => ({
@@ -218,7 +224,11 @@ export function answerGroups(trees: readonly SetupLines[]): AnswerGroup[] {
 
 const trapsByGroup = new WeakMap<AnswerGroup, ReadonlyMap<string, TrapFamily>>();
 
-/** `group`'s traps by `familyId`, each board tested once; a member whose answer aims at nothing joins none. */
+/**
+ * `group`'s traps by `familyId`, each board tested once; a member whose answer
+ * aims at nothing joins none, and a trap holds each position once, by its
+ * likeliest answer.
+ */
 function trapsIn(group: AnswerGroup): ReadonlyMap<string, TrapFamily> {
   const known = trapsByGroup.get(group);
   if (known) return known;
@@ -229,7 +239,7 @@ function trapsIn(group: AnswerGroup): ReadonlyMap<string, TrapFamily> {
     const id = familyId(key);
     const trap = found.get(id) ?? { key, members: [] };
     found.set(id, trap);
-    trap.members.push(member);
+    if (!trap.members.some(({ key: at }) => at === member.key)) trap.members.push(member);
   }
   trapsByGroup.set(group, found);
   return found;

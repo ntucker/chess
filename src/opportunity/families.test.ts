@@ -2,11 +2,11 @@ import { describe, expect, it } from '@jest/globals';
 import { Chess } from 'chessops/chess';
 import { parseSquare } from 'chessops/util';
 
-import { parsePosition, playMove, readPositionKey } from '@/game/replay';
+import { parsePosition, playMove, positionKey, readPositionKey } from '@/game/replay';
 import type { SetupNode } from '@/lesson/lesson';
 import { readShippedLesson, uciLine } from '@/lesson/lesson.fixture';
 
-import { familyId, trapFamilies, trapFamily, trapKey, trapName } from './families';
+import { answerGroups, familyId, trapFamilies, trapFamily, trapKey, trapName } from './families';
 
 const STAFFORD = readShippedLesson('stafford');
 const FAMILIES = trapFamilies(STAFFORD, 2);
@@ -110,6 +110,18 @@ describe('trapFamilies', () => {
       ]),
     );
     expect(trapFamilies({ ...STAFFORD, positions }, 2)).toEqual(FAMILIES);
+  });
+
+  it('keeps two answers to one square at one position, as trees store them apart', () => {
+    const setup = positionKey(parsePosition('4k3/8/8/8/8/8/6K1/R6R b - - 0 1')!);
+    const tree = (answer: string) => ({
+      setup,
+      line: [],
+      lines: [{ uci: 'e8d8', share: 0.5, cost: 1, answer }],
+    });
+    const [group, ...rest] = answerGroups([tree('a1d1'), tree('h1d1')]);
+    expect(rest).toEqual([]);
+    expect(group.members.map(({ answer }) => answer)).toEqual(['a1d1', 'h1d1']);
   });
 
   it("lists each family's members the likeliest reached first", () => {
