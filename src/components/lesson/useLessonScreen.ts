@@ -12,7 +12,7 @@ import type { ScoresheetOpener } from '@/components/ScoresheetPage';
 import { sideNames } from '@/components/review/reviewView';
 import type { BoardColumn } from '@/components/Stage';
 import { gameLink, type GameLinkTarget } from '@/game/origin';
-import { type Color, colorName, opposite, playMove, readPositionKey } from '@/game/replay';
+import { type Color, colorName, opposite, sanAt } from '@/game/replay';
 import { type GameStore, useShownLine } from '@/game/useGame';
 import {
   listsOpportunities,
@@ -348,6 +348,8 @@ export function useLessonScreen({
     playable: canPlay,
     onPlay: play,
     onTabOut: leave,
+    steps: guidance.steps,
+    stepRows: guidance.stepRows,
   };
   // Past the guide, a move of Stockfish's can lead back into it.
   const rejoins = (candidate: Candidate) => {
@@ -401,8 +403,6 @@ export function useLessonScreen({
         rareShown,
         onShowRare: showRare,
         main: guidance.main,
-        steps: guidance.steps,
-        stepRows: guidance.stepRows,
         onPoint: pointCandidate,
       }
     : guidance.top.length || guidance.stepRows.length
@@ -414,8 +414,6 @@ export function useLessonScreen({
           leadsAlways: true,
           leadsTo: rejoins,
           candidates: guidance.top,
-          steps: guidance.steps,
-          stepRows: guidance.stepRows,
           rare: [],
           rareShown: false,
           onShowRare: showRare,
@@ -707,6 +705,3 @@ function useCueFacts(lesson: Lesson, cue: Cue | undefined, band: number | undefi
     };
   }, [lesson, cue, band]);
 }
-
-/** `uci` written as the scoresheet would, played at `key`: "Nxe4". */
-const sanAt = (key: PositionKey, uci: Uci) => playMove(readPositionKey(key)!, uci)!.san;

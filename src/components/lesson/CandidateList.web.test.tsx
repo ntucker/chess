@@ -205,17 +205,16 @@ describe('CandidateList', () => {
         },
       );
     const MISTAKE = 'An opportunity: this mistake gives away 26% of the winning chances';
-    // A move of the learner's that serves an opportunity but isn't the book's is an opportunity's move.
     expect(stepped({ kind: 'enters' }, ['Sets the trap'], 'compact')).toEqual([
-      'Nf3, Opportunity move, Sets the trap',
+      'Nf3, Sets the trap',
       ['Sets the trap'],
     ]);
     expect(stepped({ kind: 'leads', name: 'Pin that backfires' }, ['Leads to Pin'])).toEqual([
-      'Nf3, Opportunity move, Leads to Pin that backfires',
+      'Nf3, Leads to Pin that backfires',
       ['Leads to Pin'],
     ]);
     expect(stepped({ kind: 'leads' }, ['Leads to a trap'])).toEqual([
-      'Nf3, Opportunity move, Leads to a trap',
+      'Nf3, Leads to a trap',
       ['Leads to a trap'],
     ]);
     // A mistake shows the guide's cost, one whose answer mates its # instead.
@@ -232,11 +231,11 @@ describe('CandidateList', () => {
       stepped({ kind: 'reply', mates: false, best: true, answer: nxe4 }, ['Then Nxe4']),
     ).toEqual(['Nf3, The best defence, Then Nxe4', ['Then Nxe4']]);
     expect(stepped({ kind: 'answer', punishes: nxe4, mates: false }, ['Punishes Nxe4'])).toEqual([
-      'Nf3, Opportunity move, Punishes Nxe4',
+      'Nf3, Punishes Nxe4',
       ['Punishes Nxe4'],
     ]);
     expect(stepped({ kind: 'answer', mates: false }, ['Keeps the trap'])).toEqual([
-      'Nf3, Opportunity move, Keeps the trap',
+      'Nf3, Keeps the trap',
       ['Keeps the trap'],
     ]);
   });
@@ -337,7 +336,7 @@ describe('CandidateList', () => {
     expect(rows(props).map(([, label]) => label)).toEqual([
       'Nf3',
       'Bb4+, top engine move',
-      'c5, Opportunity move, Leads to a trap',
+      'c5, Leads to a trap',
     ]);
     // The board draws no arrow for it at rest, so its dot is hollow, as a rare row's.
     const dots = render(props, (host) =>

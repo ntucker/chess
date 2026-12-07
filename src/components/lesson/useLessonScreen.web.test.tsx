@@ -284,7 +284,7 @@ describe('useLessonScreen', () => {
     // Explore's candidates carry the steps here; Practice tests the answers they name, so its carry none.
     expect(shown().moves!.steps!.size).toBeGreaterThan(0);
     await act(async () => shown().settings.onMode('practice'));
-    expect(shown().moves!.steps).toBeUndefined();
+    expect(shown().moves!.steps).toEqual(new Map());
   });
 
   describe('a saved set-up', () => {
@@ -386,7 +386,7 @@ describe('useLessonScreen', () => {
       await show(NXF7.slice(0, 7));
       expect(listed()).toContainEqual([NXF7[7], 'answer']);
       await act(async () => shown().settings.onMode('practice'));
-      expect(shown().moves?.steps).toBeUndefined();
+      expect(shown().moves?.steps?.size ?? 0).toBe(0);
     });
 
     it("keeps a finder's set-up open once its run no longer lists it", async () => {

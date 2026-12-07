@@ -371,9 +371,8 @@ function Row({
   // The board marks Stockfish's best, the top move listed beside the guide's.
   const hollow = candidate.rare || added || (engine && !main && !topEngine);
   const point = () => onPoint(move.uci);
-  // The guide's book move, or one an opportunity's line adds: a learner's move
-  // on an opportunity's way that the book doesn't play.
-  const book = bookLabel(move) ?? (step && step.kind !== 'reply' ? 'opportunity' : undefined);
+  // The guide's book move, or one an opportunity's line adds.
+  const book = bookLabel(move);
 
   return (
     <Pressable

@@ -80,13 +80,14 @@
  *   them only when asked, and off the board's arrows; Stockfish's best isn't
  *   tagged on one either. Only a preview of one, or dragging its piece,
  *   draws it.
- * - In Explore, the list says what each move does for the opportunities
- *   (`shownSteps`): an opened guide's trap steps on either side's turn, and
- *   on the learner's turn, away from the moves that pick the opening, the way
- *   to every other (the lesson's, saved and found): leads to a trap, sets it,
- *   or punishes the mistake. Such a move nothing else lists gets a row of
- *   its own after them (`stepRows`), judged like the guide's, whose arrow
- *   shows only when it is previewed or its piece picked up.
+ * - In Explore, the list says what each move does for the opportunities:
+ *   an opened guide's trap steps on either side's turn, and on the
+ *   learner's turn, away from the moves that pick the opening
+ *   (`listsOtherSteps`), the way to every other (the lesson's, saved and
+ *   found): leads to a trap, sets it, or punishes the mistake. Such a move
+ *   nothing else lists gets a row of its own after them (`stepRows`), judged
+ *   like the guide's, whose arrow shows only when it is previewed or its
+ *   piece picked up.
  * - An opportunity row previewed, a list row's set-up (`SetupPreview`) or a
  *   guide row's line (`GuideRowPreview`), shows its own position, so the
  *   board draws nothing of the game's: no candidates, ideas or analysis
@@ -161,7 +162,7 @@ export interface GuidanceInput {
   readonly refutation?: Uci;
   /** The label of the move into the shown position, once it's judged. */
   readonly quality?: MoveQuality;
-  /** What moves at the position do for the opportunities, where the list shows it (`shownSteps`). */
+  /** What moves at the position do for the opportunities, where the list shows them. */
   readonly steps?: ReadonlyMap<Uci, TrapStep>;
   /** The rows of those moves nothing else lists (`stepRows`). */
   readonly stepRows?: readonly Candidate[];
@@ -217,7 +218,7 @@ export interface Guidance {
   readonly best?: Uci;
   /** Stockfish's rows the list shows (`listedEngineMoves`). */
   readonly top: readonly Candidate[];
-  /** What each listed move does for the opportunities (`TrapStep`), where the list shows it (`shownSteps`). */
+  /** What each listed move does for the opportunities (`TrapStep`), where the list shows them. */
   readonly steps?: ReadonlyMap<Uci, TrapStep>;
   /**
    * The rows of moves that serve the opportunities which neither the guide nor
@@ -284,20 +285,14 @@ export const opportunitiesShown = (mode: LessonMode, walked: boolean) =>
   listsOpportunities(mode) ? 'all' : walked ? 'branches' : undefined;
 
 /**
- * Whose steps (`TrapStep`) the candidate list shows: an opened guide's on
- * either side's turn, and the other opportunities' (`opportunitySteps`) on
- * the learner's turn, away from the moves that pick the opening, whose rows
- * are openings; in Explore only, since each names a mistake or an answer
- * Practice tests the learner on.
+ * Whether the candidate list shows the steps (`TrapStep`) of the
+ * opportunities besides an opened guide's, which show wherever it lists
+ * opportunities (`listsOpportunities`): on the learner's turn, away from the
+ * moves that pick the opening, whose rows are openings; in Explore only,
+ * since each names a mistake or an answer Practice tests the learner on.
  */
-export function shownSteps(
-  view: LessonView,
-  mode: LessonMode,
-  picking: boolean,
-): { readonly opened: boolean; readonly others: boolean } {
-  const opened = listsOpportunities(mode);
-  return { opened, others: opened && !picking && view.learnerToMove };
-}
+export const listsOtherSteps = (view: LessonView, mode: LessonMode, picking: boolean) =>
+  listsOpportunities(mode) && !picking && view.learnerToMove;
 
 /**
  * Rows for the moves of `steps` at `key` that `listed` (the guide's

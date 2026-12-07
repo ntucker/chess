@@ -37,9 +37,10 @@ import {
   guidance,
   type LessonMode,
   listedEngineMoves,
+  listsOpportunities,
+  listsOtherSteps,
   notePlayback,
   type PlayedBack,
-  shownSteps,
   stepRows,
   verdictSearch,
 } from './guidance';
@@ -64,10 +65,6 @@ import { lessonView, type OpportunityPreview, type Pointer, preview, type ShownN
 
 /** No moves that serve an opportunity, the same each render. */
 const NO_STEPS: ReadonlyMap<Uci, TrapStep> = new Map();
-
-/** `steps` without the moves `keys` has. */
-const withoutKeys = (steps: ReadonlyMap<Uci, TrapStep>, keys: ReadonlyMap<Uci, unknown>) =>
-  [...steps].filter(([uci]) => !keys.has(uci));
 
 /** How long each board of a playback shows before the next. */
 const PLAYBACK_STEP_MS = 1100;
@@ -260,32 +257,28 @@ export function useLesson(
     [lesson, key, lines],
   );
   const final = analysis?.final;
-  const top = listedEngineMoves(view, mode, picking, engineRows, final);
+  // The same rows until one of these changes, as the rows built from them are.
+  const top = useMemo(
+    () => listedEngineMoves(view, mode, picking, engineRows, final),
+    [view, mode, picking, engineRows, final],
+  );
   // Where the board is in the opened guide: its panel's rows, and its steps.
   const boardKeys = useMemo(() => view.keys.slice(0, view.ply + 1), [view]);
   const openedPlace = useMemo(() => opened && guidePlace(opened, boardKeys), [opened, boardKeys]);
-  const showing = shownSteps(view, mode, picking);
+  // The opened guide's steps come first: it is the trap the learner chose.
+  const openedSteps = (listsOpportunities(mode) && openedPlace?.steps) || NO_STEPS;
+  const others = listsOtherSteps(view, mode, picking) ? stepSources : undefined;
   const { cue } = view;
-  const others = useMemo(
-    () =>
-      showing.others && stepSources ? opportunitySteps(stepSources, boardKeys, cue) : NO_STEPS,
-    [showing.others, stepSources, boardKeys, cue],
-  );
-  // The opened guide's steps win: it is the trap the learner chose.
-  const openedSteps = showing.opened ? openedPlace?.steps : undefined;
   const steps = useMemo(
-    () =>
-      openedSteps
-        ? new Map<Uci, TrapStep>([...openedSteps, ...withoutKeys(others, openedSteps)])
-        : others,
-    [openedSteps, others],
+    () => (others ? opportunitySteps(others, boardKeys, cue, openedSteps) : openedSteps),
+    [others, boardKeys, cue, openedSteps],
   );
   const added = useMemo(
     () => stepRows(key, steps, [...view.candidates, ...top]),
     [key, steps, view.candidates, top],
   );
   // The rows Stockfish judges: the guide's, and those of moves that serve an opportunity.
-  const judgedRows = useMemo(() => [...view.candidates, ...added], [view.candidates, added]);
+  const judgedRows = [...view.candidates, ...added];
   // Stockfish's verdict on each guide candidate, from the same final analysis
   // and, for a move it doesn't list, the final analysis of where that leads.
   const state = use(StateContext);
@@ -324,7 +317,7 @@ export function useLesson(
     engine: { best: lines?.[0].uci, top: engineRows, final, verdicts },
     refutation: game.refutation,
     quality: game.quality,
-    steps: steps.size ? steps : undefined,
+    steps,
     stepRows: added,
   });
   // The cue is felt as it lands: when the opponent plays the mistake, not

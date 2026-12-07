@@ -16,7 +16,7 @@ import {
   notePlayback,
   type ShownIdea,
   shownRows,
-  shownSteps,
+  listsOtherSteps,
   stepRows,
   verdictSearch,
 } from './guidance';
@@ -949,23 +949,14 @@ describe('shownRows', () => {
   });
 });
 
-describe('shownSteps', () => {
-  it("shows an opened guide's steps in Explore, the others' on the learner's turn past the pick", () => {
-    expect(shownSteps(sampleView(ADVANCE), 'explore', false)).toEqual({
-      opened: true,
-      others: true,
-    });
-    // The opponent's turn, and the moves that pick the opening: the opened guide's alone.
-    expect(shownSteps(sampleView(MAIN), 'explore', false)).toEqual({ opened: true, others: false });
-    expect(shownSteps(sampleView(ADVANCE), 'explore', true)).toEqual({
-      opened: true,
-      others: false,
-    });
+describe('listsOtherSteps', () => {
+  it("shows the other opportunities' steps in Explore, on the learner's turn past the pick", () => {
+    expect(listsOtherSteps(sampleView(ADVANCE), 'explore', false)).toBe(true);
+    // The opponent's turn, and the moves that pick the opening.
+    expect(listsOtherSteps(sampleView(MAIN), 'explore', false)).toBe(false);
+    expect(listsOtherSteps(sampleView(ADVANCE), 'explore', true)).toBe(false);
     // Practice tests what they would name.
-    expect(shownSteps(sampleView(ADVANCE), 'practice', false)).toEqual({
-      opened: false,
-      others: false,
-    });
+    expect(listsOtherSteps(sampleView(ADVANCE), 'practice', false)).toBe(false);
   });
 });
 

@@ -17,7 +17,7 @@ import {
   playLine,
   playMove,
   positionKey,
-  readPositionKey,
+  sanAt,
   shownMove,
 } from '@/game/replay';
 
@@ -520,7 +520,8 @@ export interface StepSources {
  * What each of the learner's moves at the board's position does for the
  * opportunities the board is on the way to or inside (`TrapStep`), `keys`
  * the line's positions from the start to the board's, the learner to move.
- * A move with several keeps the first of: an answer in the tree of a
+ * A move with several keeps the first of: its step in `first` (an opened
+ * guide's, the trap the learner chose); an answer in the tree of a
  * set-up the line went through, the lesson's own (`opportunityGuide`) before
  * the saved and found, each deepest first; the punishing reply at `cue`, the
  * lesson's marked mistake just played; a route of the lesson's
@@ -532,9 +533,10 @@ export function opportunitySteps(
   { lesson, band, guides }: StepSources,
   keys: readonly PositionKey[],
   cue: Pick<Cue, 'before' | 'key' | 'line' | 'ply'> | undefined,
+  first: ReadonlyMap<Uci, TrapStep> = new Map(),
 ): ReadonlyMap<Uci, TrapStep> {
   const here = keys.at(-1)!;
-  const steps = new Map<Uci, TrapStep>();
+  const steps = new Map(first);
   const keep = (uci: Uci, step: TrapStep) => {
     if (!steps.has(uci)) steps.set(uci, step);
   };
@@ -550,19 +552,18 @@ export function opportunitySteps(
   }
   if (cue?.key === here) {
     const [mistake, reply] = cue.line;
-    const { san } = playMove(readPositionKey(cue.before)!, mistake)!;
     keep(reply, {
       kind: 'answer',
-      punishes: { uci: mistake, san, ply: cue.ply },
+      punishes: { uci: mistake, san: sanAt(cue.before, mistake), ply: cue.ply },
       mates: endsInMate(cue.before, cue.line),
     });
   }
   for (const [uci, step] of opportunityRoutes(lesson).get(here) ?? []) keep(uci, step);
   for (const guide of guides) {
+    if (here === guide.enteringAt) keep(guide.entering.uci, { kind: 'enters' });
     const at = routeKeys(guide).indexOf(here);
-    if (at < 0 || at >= guide.line.length) continue;
-    const last = at === guide.line.length - 1;
-    keep(guide.line[at], last ? { kind: 'enters' } : { kind: 'leads', name: guide.name });
+    if (at >= 0 && at < guide.line.length - 1)
+      keep(guide.line[at], { kind: 'leads', name: guide.name });
   }
   return steps;
 }

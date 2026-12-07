@@ -10,7 +10,7 @@
 import type { Chess } from 'chessops/chess';
 import { parseUci } from 'chessops/util';
 
-import { keyTurn, playMove, positionKey, readPositionKey } from '@/game/replay';
+import { keyTurn, playMove, positionKey, readPositionKey, sanAt } from '@/game/replay';
 import { findScore, rankBy } from '@/opportunity/finder';
 import { LIMITS } from '@/opportunity/limits';
 import { setupPayoff, setupTrapped, setupWorth } from '@/opportunity/setups';
@@ -289,7 +289,7 @@ function setupOpportunity(
   return {
     key,
     entering,
-    san: playMove(readPositionKey(before)!, uci)!.san,
+    san: sanAt(before, uci),
     line,
     cues: cues
       .map(({ move }) => cueAt(lesson, band, key, move))
