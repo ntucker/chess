@@ -1,5 +1,7 @@
 import { describe, expect, it } from '@jest/globals';
+import { parseUci } from 'chessops/util';
 
+import { positionKey, readPositionKey } from '@/game/replay';
 import { type MarkedPositions, positionHash } from '@/progress/progress';
 
 import type { Lesson, LessonMove, Mistake, PositionKey } from './lesson';
@@ -336,6 +338,22 @@ describe('lessonOpportunities with measured set-ups', () => {
   it('names the boards whose list shows a set-up: it and every position its guide moves lead to it from', () => {
     // Past the set-up, and on 1.d4, no set-up lies ahead.
     expect(setupBoards(withSetup())).toEqual(new Set([at('e4', 'e5'), at('e4'), at()]));
+  });
+
+  it("doesn't walk a move that isn't legal, so the checker can take any lesson", () => {
+    // White's 2.e4 on Black's turn, which chessops would play anyway, onto a board set up here.
+    const from = 'rnbqkbnr/pppp1ppp/8/4p3/8/8/PPPPPPPP/RNBQKBNR b KQkq -';
+    const illegal = readPositionKey(from)!;
+    illegal.play(parseUci('e2e4')!);
+    const to = positionKey(illegal);
+    const lesson = withSetup();
+    const { variation } = lesson.positions[at()];
+    const positions = {
+      ...lesson.positions,
+      [from]: { variation, moves: [{ uci: 'e2e4', book: true }] },
+      [to]: { variation, moves: [], setup: { won: [0.4], score: [1], cost: [0] } },
+    };
+    expect(setupBoards({ ...lesson, positions })).not.toContain(from);
   });
 
   it('lists a set-up unscored where a score it counts from is missing, or without a band', () => {
