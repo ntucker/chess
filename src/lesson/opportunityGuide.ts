@@ -430,8 +430,6 @@ export type TrapStep =
   | RouteStep
   | {
       readonly kind: 'reply';
-      /** Its share of the games where it is played, where counted (`GuideReply.share`). */
-      readonly share?: number;
       readonly cost?: number;
       readonly mates: boolean;
       readonly best: boolean;
@@ -474,8 +472,8 @@ export function guidePlace(guide: OpportunityGuide, keys: readonly PositionKey[]
     if (!steps.has(uci)) steps.set(uci, value);
   };
   const replyStep = (rows: readonly GuideReply[]) => {
-    for (const { move, share, cost, end, best, answer } of rows) {
-      keepFirst(move.uci, { kind: 'reply', share, cost, mates: end === 'mate', best, answer });
+    for (const { move, cost, end, best, answer } of rows) {
+      keepFirst(move.uci, { kind: 'reply', cost, mates: end === 'mate', best, answer });
     }
   };
   if (here === guide.enteringAt) keepFirst(guide.entering.uci, { kind: 'enters' });

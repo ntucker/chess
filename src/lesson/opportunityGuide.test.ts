@@ -333,7 +333,6 @@ describe('guidePlace', () => {
     const replies = placeAfter().steps;
     expect(replies.get(bg5.move.uci)).toEqual({
       kind: 'reply',
-      share: bg5.share,
       cost: bg5.cost,
       mates: false,
       best: false,
@@ -479,7 +478,6 @@ describe('opportunitySteps', () => {
     const later = guideOf(START_FEN, uciLine(...farther), [
       {
         uci: uci(...farther, 'Qe2'),
-        share: 0.05,
         cost: 0.3,
         answer: uci(...farther, 'Qe2', 'Qe7'),
       },
@@ -529,7 +527,6 @@ describe('opportunitySteps', () => {
     expect(stepsAfter(NXF7.slice(0, 6), { guides: [found] }).get(uci(...NXF7.slice(0, 7)))).toEqual(
       {
         kind: 'reply',
-        share: 0.05,
         cost: 0.3,
         mates: false,
         best: false,
