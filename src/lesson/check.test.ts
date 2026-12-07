@@ -596,6 +596,24 @@ describe('checkLesson', () => {
         [positionKey(afterD4)]: { variation: 'caro', moves: [move, ...others] },
       },
     });
+    /** White's best-play scores on the 2.d4 lesson's positions up to the set-up after 2.d4. */
+    const SCORED = { first: 0.5, e4: 0.5, c6: 0.5, d4: 0.45 };
+    /** `lesson` with `setup` after 2.d4, and `scores` (unscored where undefined). */
+    const withSetup = (
+      lesson: Lesson,
+      setup: Lesson['positions'][string]['setup'],
+      scores: Partial<typeof SCORED> = SCORED,
+    ): Lesson => {
+      const keys = { first: start, e4: afterE4, c6: afterC6, d4: afterD4 };
+      const positions = { ...lesson.positions };
+      for (const [name, pos] of Object.entries(keys)) {
+        const key = positionKey(pos);
+        positions[key] = { ...positions[key], bestPlay: scores[name as keyof typeof SCORED] };
+      }
+      const d4 = positionKey(afterD4);
+      positions[d4] = { ...positions[d4], setup };
+      return { ...lesson, positions };
+    };
     const at = `positions["${positionKey(afterD4)}"].moves[0].mistake`;
 
     it("still needs a book move where the learner's only moves are marked mistakes", () => {
@@ -675,26 +693,16 @@ describe('checkLesson', () => {
       ]);
     });
 
-    it("holds a set-up to its scores per band, its own and the entering position's best play, and a marked reply", () => {
+    it('holds a set-up to its scores per band, best play on every position it lies ahead of, and a marked reply', () => {
       const POPULARITY = { ratingBands: [1000, 1200], speeds: ['blitz'], date: '2026-11-18' };
       const mark = { uci: 'g7g5', mistake: { verdict: 'whiteWinning' as const } };
-      const [c6, d4] = [positionKey(afterC6), positionKey(afterD4)];
+      const [first, c6, d4] = [start, afterC6, afterD4].map(positionKey);
       /** The 2.d4 lesson with `setup` on the position after 2.d4, and best-play scores where given. */
       const setUp = (
         setup: Lesson['positions'][string]['setup'],
-        scores: { c6?: number; d4?: number } = { c6: 0.5, d4: 0.45 },
+        scores: Partial<typeof SCORED> = SCORED,
         move: Move = mark,
-      ) => {
-        const lesson: Lesson = marking(move, { popularity: POPULARITY });
-        return checkLesson({
-          ...lesson,
-          positions: {
-            ...lesson.positions,
-            [c6]: { ...lesson.positions[c6], bestPlay: scores.c6 },
-            [d4]: { ...lesson.positions[d4], bestPlay: scores.d4, setup },
-          },
-        });
-      };
+      ) => checkLesson(withSetup(marking(move, { popularity: POPULARITY }), setup, scores));
       const good = { won: [0.3, 0.25], score: [0.9, 0.9], cost: [0.02, 0] };
       expect(setUp(good)).toEqual([]);
       const setupAt = `positions["${d4}"].setup`;
@@ -712,19 +720,25 @@ describe('checkLesson', () => {
       expect(setUp({} as typeof good).map(({ path }) => path)).toEqual(
         ['won', 'score', 'cost'].map((field) => `${setupAt}.${field}`),
       );
-      expect(setUp(good, { c6: 0.5, d4: 1.5 }).map(({ path }) => path)).toEqual([
+      expect(setUp(good, { ...SCORED, d4: 1.5 }).map(({ path }) => path)).toEqual([
         `positions["${d4}"].bestPlay`,
       ]);
-      // A stored null is no score, here or as the entering position's.
+      // A stored null is no score.
       expect(
-        setUp(good, { c6: null as unknown as number, d4: 0.45 }).map(({ path }) => path),
-      ).toEqual([`positions["${c6}"].bestPlay`, `positions["${d4}"].setup`]);
-      expect(setUp(good, { c6: 0.5 }).map(({ message }) => message)).toEqual([
-        'needs the best-play score here',
-      ]);
-      expect(setUp(good, { d4: 0.45 }).map(({ message }) => message)).toEqual([
-        'needs the best-play score on a position whose move enters it',
-      ]);
+        setUp(good, { ...SCORED, c6: null as unknown as number }).map(({ path }) => path),
+      ).toEqual([`positions["${c6}"].bestPlay`]);
+      // The set-up, the position its move enters it from, and every board before.
+      for (const [unscored, key] of [
+        ['d4', d4],
+        ['c6', c6],
+        ['first', first],
+      ] as const)
+        expect(setUp(good, { ...SCORED, [unscored]: undefined })).toEqual([
+          {
+            path: `positions["${key}"]`,
+            message: 'needs the best-play score, as a set-up lies ahead',
+          },
+        ]);
       expect(setUp(good, undefined, { uci: 'g7g5' }).map(({ message }) => message)).toEqual([
         'needs a marked mistake among its moves',
       ]);
@@ -732,7 +746,7 @@ describe('checkLesson', () => {
 
     it("holds a set-up's name to a few words and its idea to a generated note's rules, on its board, with lines to show them", () => {
       const POPULARITY = { ratingBands: [1000, 1200], speeds: ['blitz'], date: '2026-11-18' };
-      const [c6, d4] = [positionKey(afterC6), positionKey(afterD4)];
+      const d4 = positionKey(afterD4);
       const named = (name?: string, idea?: Note, guide: SetupNode | null = GOOD_LINES) => {
         const lesson: Lesson = marking(
           { uci: 'g7g5', mistake: { cost: 0.3 } },
@@ -746,14 +760,7 @@ describe('checkLesson', () => {
           name,
           idea,
         };
-        return checkLesson({
-          ...lesson,
-          positions: {
-            ...lesson.positions,
-            [c6]: { ...lesson.positions[c6], bestPlay: 0.5 },
-            [d4]: { ...lesson.positions[d4], bestPlay: 0.45, setup },
-          },
-        });
+        return checkLesson(withSetup(lesson, setup));
       };
       // After 2.d4, White's pawn on d4 controls c5 and e5.
       const idea: Note = {
@@ -797,7 +804,7 @@ describe('checkLesson', () => {
 
     it("holds a set-up's lines to counts on the erring side, one punishing move, and its marks' costs", () => {
       const POPULARITY = { ratingBands: [1000, 1200], speeds: ['blitz'], date: '2026-11-18' };
-      const [c6, d4] = [positionKey(afterC6), positionKey(afterD4)];
+      const d4 = positionKey(afterD4);
       /** The 2.d4 lesson whose 2...g5 is marked at 0.3, a set-up holding `lines`. */
       const withLines = (lines: SetupNode) => {
         const lesson: Lesson = marking(
@@ -805,14 +812,7 @@ describe('checkLesson', () => {
           { popularity: POPULARITY },
         );
         const setup = { won: [0.3, 0.25], score: [0.9, 0.9], cost: [0.02, 0], lines };
-        return checkLesson({
-          ...lesson,
-          positions: {
-            ...lesson.positions,
-            [c6]: { ...lesson.positions[c6], bestPlay: 0.5 },
-            [d4]: { ...lesson.positions[d4], bestPlay: 0.45, setup },
-          },
-        });
+        return checkLesson(withSetup(lesson, setup));
       };
       expect(withLines(GOOD_LINES)).toEqual([]);
       const at = `positions["${d4}"].setup.lines`;

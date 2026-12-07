@@ -35,8 +35,11 @@ const SHIPPED = readShippedLesson('stafford');
 const STAFFORD = withoutStoredLines(SHIPPED);
 /** The 1400 band, which the finder's limits were tuned at. */
 const BAND = 2;
-/** The board at the lesson's start: every row ahead. */
-const START: readonly Uci[] = [];
+/**
+ * The board after 3...Nc6: the pawn it gives is behind the board, so set-ups
+ * rank as they pay from there, and every row is ahead.
+ */
+const BOARD = uciLine('e4', 'e5', 'Nf3', 'Nf6', 'Nxe5', 'Nc6');
 
 type Props = Parameters<typeof OpportunityPanel>[0];
 
@@ -142,7 +145,7 @@ function mount(props: Partial<Props>) {
             <OpportunityPanel
               lesson={STAFFORD}
               band={BAND}
-              line={START}
+              line={BOARD}
               progress={UNTOUCHED}
               players="Lichess players rated 1400–1599"
               onOpen={() => {}}
@@ -197,19 +200,19 @@ const text = (props: Partial<Props>) => render(props, (host) => host.textContent
 
 describe('OpportunityList', () => {
   // Every Stafford mark sits on a measured set-up; those whose set-up pays too little in the band list as mistakes, after.
-  const ranked = lessonOpportunities(STAFFORD, BAND, []).setups;
+  const ranked = lessonOpportunities(STAFFORD, BAND, BOARD).setups;
   /** The rows listed from the board after `line`, both parts. */
   const rowsAfter = (line: readonly Uci[]) => {
     const { setups, mistakes } = lessonOpportunities(STAFFORD, BAND, line);
     return setups.length + mistakes.length;
   };
-  const listed = rowsAfter([]);
+  const listed = rowsAfter(BOARD);
 
   it('lists the ranked opportunities, each saying the moves before it and its meters aloud', () => {
     const said = labels();
     expect(said).toHaveLength(listed);
     expect(said[0]).toMatch(
-      /^5\.\.\.Bc5, after 4\.\.\.dxc6 5\.d3, set up in 3\.9% of games, trapped 24% of the time, knowing it gains 61%, punished with mate$/,
+      /^5\.\.\.Bc5, after 4\.\.\.dxc6 5\.d3, set up in 30% of games, trapped 24% of the time, knowing it gains 61%, punished with mate$/,
     );
   });
 
@@ -254,7 +257,7 @@ describe('OpportunityList', () => {
     const titles = render({}, (host) => rowsIn(host).map((row) => row.textContent ?? ''));
     expect(titles[0]).toMatch(/^5\.\.\.Bc5 #/);
     expect(titles[2]).not.toContain('#');
-    expect(worth({ lesson: unmeasured(readShippedLesson('london')) })).toMatch(/\u2013$/);
+    expect(worth({ lesson: unmeasured(readShippedLesson('london')), line: [] })).toMatch(/\u2013$/);
   });
 
   it("opens a row's opportunity, its line, when it is pressed", () => {
@@ -653,7 +656,7 @@ describe('a set-up with stored lines (plan, piece 6)', () => {
 
   it("sets in, under its row, the listed set-ups its guide reaches through those set-ups' own lines", () => {
     const listed = new Map(
-      lessonOpportunities(GUIDED, BAND, []).setups.map((row) => [row.key, row]),
+      lessonOpportunities(GUIDED, BAND, BOARD).setups.map((row) => [row.key, row]),
     );
     // 9.Bxg4 hxg4, which 5...Bc5's guide reaches only through 8.h3 Qd6's own lines.
     const hxg4 = positionAfter(

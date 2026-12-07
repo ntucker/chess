@@ -154,6 +154,8 @@ describe('writeSetups', () => {
     mistakes: [{ uci: uci('e4', 'c6', 'Qh5'), cost: 0.2, reply: uci('e4', 'c6', 'Qh5', 'd5') }],
   };
   const scores = {
+    // A board 1...c6 lies ahead of.
+    [keyAfter()]: 0.5,
     [keyAfter('e4')]: 0.4404,
     [keyAfter('e4', 'c6')]: 0.45,
     // Not in the tree, so not written.

@@ -1,6 +1,9 @@
 import { describe, expect, it } from '@jest/globals';
 
+import { checkLesson } from '@/lesson/check';
+import { withBestPlay, writeSetups } from '@/lesson/finds';
 import type { Lesson, LessonPosition, PositionKey } from '@/lesson/lesson';
+import { setupBoards } from '@/lesson/opportunities';
 import { RATING_BANDS } from '@/lichess/explorer';
 import { MIN_GAMES } from '@/opportunity/limits';
 import { at as reached } from '@/opportunity/opportunity.fixture';
@@ -9,7 +12,7 @@ import { type Answers, repliesFrom, type Request, type Spot } from '@/opportunit
 
 import { at, testLesson } from './fixture';
 import type { FinderHost } from './finderHost';
-import { guideSetups } from './guideSetups';
+import { boardScores, guideSetups } from './guideSetups';
 
 const uciOf = (sans: string) => reached(sans).line.at(-1)!;
 
@@ -173,5 +176,24 @@ describe('guideSetups', () => {
     expect(setups).toEqual([]);
     // 1...e5 is measured; 2...Nf6, 3...Nc6, 4...dxc6, 5...Bc5 and 5...Be7 are not.
     expect(skipped.map((line) => line.length)).toEqual([4, 6, 8, 10, 10]);
+  });
+});
+
+describe('boardScores', () => {
+  it('searches in full each board a set-up lies ahead of that has no score yet, once', async () => {
+    const found = await guideSetups(staffordLesson(), hosts());
+    const lesson = writeSetups(staffordLesson(), found.setups, found.bestPlay);
+    const heard: Request[] = [];
+    const scores = await boardScores(lesson, fakeHost(known, heard));
+    // The step scored the set-up and the position before 5...Bc5; the boards before it remain.
+    const unscored = [...setupBoards(lesson)].filter((key) => !(key in found.bestPlay));
+    expect(Object.keys(scores).sort()).toEqual(unscored.sort());
+    expect(unscored).toContain(reached('').key);
+    expect(heard.map(({ kind, spot }) => `${kind} ${spot.key}`).sort()).toEqual(
+      unscored.map((key) => `full ${key}`).sort(),
+    );
+    const scored = withBestPlay(lesson, scores);
+    expect(checkLesson(scored).filter(({ message }) => message.includes('best-play'))).toEqual([]);
+    expect(await boardScores(scored, fakeHost(known))).toEqual({});
   });
 });

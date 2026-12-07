@@ -302,9 +302,8 @@ function setupOpportunity(
 /**
  * The payoff and trapped share in `band` of the set-up at `key`, entered from
  * `before`, counted from the higher of `board` (the learner's best-play
- * score at the board, which counts as `before`'s where unsearched) and
- * `before`'s score (Definition). None where the set-up's or `before`'s score
- * is missing.
+ * score at the board) and `before`'s score (Definition). None where any of
+ * the three scores is missing, which the checker refuses (`setupBoards`).
  */
 function setupMeasured(
   lesson: Lesson,
@@ -316,8 +315,8 @@ function setupMeasured(
   const at = lesson.positions[key];
   const setup = bestPlayFor(at, lesson.side);
   const beforeScore = bestPlayFor(lesson.positions[before], lesson.side);
-  if (setup === undefined || beforeScore === undefined) return undefined;
-  const scores = { setup, before: beforeScore, board: board ?? beforeScore };
+  if (setup === undefined || beforeScore === undefined || board === undefined) return undefined;
+  const scores = { setup, before: beforeScore, board };
   const ends = bandEnds(at.setup!, band);
   return { payoff: setupPayoff(ends, scores), trapped: setupTrapped(ends, scores) };
 }
@@ -397,6 +396,40 @@ interface WalkMove {
 }
 
 /**
+ * The moves the list's walk takes at `key` (`guideLevels`): the learner's
+ * guide moves (`guideMoves`) and every one of the opponent's.
+ */
+const walkedMoves = (lesson: Lesson, key: PositionKey) => guideMoves(lesson, key, lesson.side);
+
+/**
+ * The positions of `lesson` whose list shows a set-up (`lessonOpportunities`):
+ * each set-up and each position the walk's moves (`walkedMoves`) lead to one
+ * from. A set-up's payoff counts from the board's best-play score
+ * (`setupMeasured`), so the checker requires `LessonPosition.bestPlay` on
+ * each. Example: in a Stafford lesson, the start, since 5.d3 Bc5 lies ahead.
+ */
+export function setupBoards(lesson: Lesson): Set<PositionKey> {
+  const parents = new Map<PositionKey, PositionKey[]>();
+  for (const from of Object.keys(lesson.positions)) {
+    const pos = readPositionKey(from);
+    if (!pos) continue;
+    for (const { uci } of walkedMoves(lesson, from)) {
+      const after = pos.clone();
+      if (!playMove(after, uci)) continue;
+      const to = positionKey(after);
+      const into = parents.get(to);
+      if (into) into.push(from);
+      else parents.set(to, [from]);
+    }
+  }
+  const boards = new Set(
+    Object.entries(lesson.positions).flatMap(([key, { setup }]) => (setup ? key : [])),
+  );
+  for (const key of boards) for (const from of parents.get(key) ?? []) boards.add(from);
+  return boards;
+}
+
+/**
  * The guide's moves from `start`, level by level (each level the moves one
  * ply deeper): the moves the finder counts as on the guide, the learner's
  * (`guideMoves`) in the file's order, so how often the learner's side plays
@@ -413,7 +446,7 @@ function* guideLevels(lesson: Lesson, start: WalkStart): Generator<readonly Walk
       const entry = lesson.positions[from];
       if (!entry) continue;
       const learner = pos.turn === lesson.side;
-      for (const move of learner ? guideMoves(lesson, from, lesson.side) : entry.moves) {
+      for (const move of walkedMoves(lesson, from)) {
         // A shipped lesson's moves are checked (check.ts), so this skips playMove's checks and move names.
         const after = pos.clone();
         after.play(parseUci(move.uci)!);
