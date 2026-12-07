@@ -5,11 +5,10 @@
 import type { DrawBrush, DrawShape } from '@lichess-org/chessground/draw';
 import type { Key } from '@lichess-org/chessground/types';
 
-import type { ReviewQuality } from '@/analysis/quality';
 import { type Drawing, type Square, squareOffset, TONES, type Tone } from '@/board/drawing';
 import type { Color } from '@/game/replay';
 import { toneColors } from '@/theme/drawingTones';
-import { BADGE_BOX, badgeMarkup, qualityLooks } from '@/theme/moveQuality';
+import { BADGE_BOX, badgeMarkup, discMarkup, qualityLooks } from '@/theme/moveQuality';
 import { pieceColors } from '@/theme/pieceColors';
 
 /** What the board shows for a list of drawings. */
@@ -84,8 +83,19 @@ export function boardMarks(drawings: readonly Drawing[], orientation: Color): Bo
         shapes.push({ orig: drawing.square, piece: drawing.piece });
         break;
       case 'badge':
-        shapes.push({ orig: drawing.square, customSvg: { html: badgeCorner(drawing.quality) } });
+        shapes.push({
+          orig: drawing.square,
+          customSvg: { html: cornerBadge(badgeMarkup(drawing.quality, BADGE_RING), 'right') },
+        });
         glows.set(drawing.square, qualityLooks[drawing.quality].color);
+        break;
+      case 'crosshair':
+      case 'plus':
+      case 'brackets':
+        shapes.push({
+          orig: drawing.square,
+          customSvg: { html: TRAP_MARKS[drawing.kind](toneColors[drawing.tone]) },
+        });
         break;
       case 'fade':
         unfaded ??= new Set();
@@ -143,13 +153,57 @@ function escapeText(text: string): string {
 
 /** The ink that rings a badge on the board, to set it off from the squares. */
 const BADGE_RING = pieceColors.black;
-/** A badge's size and center on its square, in hundredths of the square. */
+/** A badge's size and center on its square, in hundredths of the square: top right, mirrored for top left. */
 const BADGE = { size: 34, x: 82, y: 18 } as const;
 
-/** A label's badge, overlapping the top right corner of its square. */
-function badgeCorner(quality: ReviewQuality): string {
+/**
+ * A badge's `markup`, drawn in a BADGE_BOX square, overlapping its square's
+ * top `corner`: a move label's on the right, a trap's plus on the left.
+ */
+function cornerBadge(markup: string, corner: 'left' | 'right'): string {
   const scale = BADGE.size / BADGE_BOX;
-  const x = BADGE.x - BADGE.size / 2;
+  const x = (corner === 'right' ? BADGE.x : BOX - BADGE.x) - BADGE.size / 2;
   const y = BADGE.y - BADGE.size / 2;
-  return `<g transform="translate(${x} ${y}) scale(${scale})">${badgeMarkup(quality, BADGE_RING)}</g>`;
+  return `<g transform="translate(${x} ${y}) scale(${scale})">${markup}</g>`;
 }
+
+/** A plus, drawn as a move label's glyph is. */
+const PLUS = { d: 'M12 6.5v11M6.5 12h11' } as const;
+
+/** A ring with a tick at each of its four points, reaching to the square's edges. */
+const CROSSHAIR = { radius: 37, tick: 20, width: 6.5 } as const;
+
+function crosshairMarkup(color: string): string {
+  const c = BOX / 2;
+  const { radius, tick, width } = CROSSHAIR;
+  const out = c - 1; // the ticks start just inside the square's edge
+  const ticks = [
+    `M${c} ${c - out}v${tick}`,
+    `M${c} ${c + out}v${-tick}`,
+    `M${c - out} ${c}h${tick}`,
+    `M${c + out} ${c}h${-tick}`,
+  ].join('');
+  return (
+    `<g fill="none" stroke="${color}" stroke-width="${width}" stroke-linecap="round">` +
+    `<circle cx="${c}" cy="${c}" r="${radius}"/><path d="${ticks}"/></g>`
+  );
+}
+
+/** An L in each corner of the square, each arm about a quarter of its side. */
+const BRACKETS = { inset: 6, arm: 24, width: 7.5 } as const;
+
+function bracketsMarkup(color: string): string {
+  const { inset: a, arm: l, width } = BRACKETS;
+  const b = BOX - a;
+  const d =
+    `M${a} ${a + l}V${a}H${a + l}M${b - l} ${a}H${b}V${a + l}` +
+    `M${b} ${b - l}V${b}H${b - l}M${a + l} ${b}H${a}V${b - l}`;
+  return `<path d="${d}" fill="none" stroke="${color}" stroke-width="${width}"/>`;
+}
+
+/** How each of a trap's marks draws on its square, in `color`: a crosshair, a plus badge top left, corner brackets. */
+const TRAP_MARKS: Record<'crosshair' | 'plus' | 'brackets', (color: string) => string> = {
+  crosshair: crosshairMarkup,
+  plus: (color) => cornerBadge(discMarkup(color, PLUS, BADGE_RING), 'left'),
+  brackets: bracketsMarkup,
+};

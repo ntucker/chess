@@ -51,7 +51,7 @@ interface Props {
    */
   readonly engineBest?: Candidate;
   /**
-   * Stockfish's verdict on each guide candidate, by move: a badge after its
+   * Stockfish's verdict on each guide or opportunity row, by move: a badge after its
    * move, whose tooltip says the verdict and the change for the learner.
    */
   readonly verdicts?: ReadonlyMap<Uci, EngineVerdict>;
@@ -61,11 +61,18 @@ interface Props {
    */
   readonly opportunities?: ReadonlySet<Uci>;
   /**
-   * Inside an opened opportunity's guide, what each row's move does in its
-   * trap (`guidePlace`): its cost and the answer after it, the best defence,
-   * the move that sets it up or punishes the mistake.
+   * What each row's move does for an opportunity (`TrapStep`): on the way to
+   * a trap, the move that sets it up, or the answer that punishes the
+   * mistake; inside an opened guide, also each reply's cost and the answer
+   * after it, and the best defence.
    */
   readonly steps?: ReadonlyMap<Uci, TrapStep>;
+  /**
+   * The moves that serve an opportunity that no other row lists
+   * (`Guidance.stepRows`), after them: hollow dots, since the board draws no
+   * arrow for them at rest.
+   */
+  readonly stepRows?: readonly Candidate[];
   /** Rare candidates, listed after the others while `rareShown`. */
   readonly rare: readonly Candidate[];
   readonly rareShown: boolean;
@@ -121,12 +128,17 @@ interface Props {
  * - Past the guide's moves, Stockfish's top moves, best first, each with how
  *   it changes the position for the learner in place of a share.
  *
+ * Either kind lists after its rows the moves that serve an opportunity and
+ * that no row lists (`stepRows`), and every row whose move serves one says
+ * how under it (`steps`): leads to a trap, sets it, or punishes the mistake.
+ *
  * Pointing at a row previews its move on the board; pressing it plays the
  * move when it's the learner's to play. Each row's dot matches its arrow on
  * the board; the dot of a row the board draws no arrow for is hollow: a rare
- * row's, or one of Stockfish's top moves but its best. A row's progress mark
- * ends it, and a comfortable list's key beside the heading names the marks
- * it shows (a compact one's rows still say theirs to screen readers).
+ * row's, an opportunity's added row, or one of Stockfish's top moves but its
+ * best. A row's progress mark ends it, and a comfortable list's key beside
+ * the heading names the marks it shows (a compact one's rows still say
+ * theirs to screen readers).
  */
 export function CandidateList({
   heading,
@@ -138,6 +150,7 @@ export function CandidateList({
   verdicts,
   opportunities,
   steps,
+  stepRows = [],
   rare,
   rareShown,
   onShowRare,
@@ -153,7 +166,7 @@ export function CandidateList({
   leadsAlways,
   density,
 }: Props) {
-  const rows = shownRows({ candidates, engineBest, rare, rareShown });
+  const rows = shownRows({ candidates, engineBest, stepRows, rare, rareShown });
   // The guide's rows shown, whose shares are of the games at the position.
   const guideCount = candidates.length + (rareShown ? rare.length : 0);
   // Shares show only when the guide offers a choice: more than one of its rows.
@@ -177,6 +190,7 @@ export function CandidateList({
             candidate={candidate}
             main={candidate === main}
             topEngine={candidate === engineBest}
+            added={stepRows.includes(candidate)}
             verdict={verdicts?.get(candidate.move.uci)}
             opportunity={opportunities?.has(candidate.move.uci) ?? false}
             step={steps?.get(candidate.move.uci)}
@@ -293,6 +307,8 @@ interface RowProps {
   readonly main: boolean;
   /** One of Stockfish's moves listed after the guide's: marked as its top move. */
   readonly topEngine: boolean;
+  /** A move only an opportunity lists (`stepRows`). */
+  readonly added: boolean;
   /** Stockfish's verdict on a guide's move. */
   readonly verdict?: EngineVerdict;
   /** The row is an opportunity (the list's `opportunities`). */
@@ -324,6 +340,7 @@ function Row({
   candidate,
   main,
   topEngine,
+  added,
   verdict,
   opportunity: listed,
   step,
@@ -347,12 +364,12 @@ function Row({
   // A mistake the opened guide's trap counts is one too.
   const opportunity = listed || reply?.cost !== undefined;
   const tone = toneColors[candidateTone(candidate, main, opportunity)];
-  const mates = step !== undefined && step.kind !== 'enters' && step.mates;
+  const mates = (step?.kind === 'reply' || step?.kind === 'answer') && step.mates;
   // The row's # says more than any cost.
   const cost = opportunity && !mates ? mistakeCost(reply, verdict) : undefined;
   const stepped = step && stepCaption(step);
   // The board marks Stockfish's best, the top move listed beside the guide's.
-  const hollow = candidate.rare || (engine && !main && !topEngine);
+  const hollow = candidate.rare || added || (engine && !main && !topEngine);
   const point = () => onPoint(move.uci);
   // The guide's book move, or one an opportunity's line adds.
   const book = bookLabel(move);
@@ -501,12 +518,15 @@ function mistakeCost(
 }
 
 /**
- * What a move does in an opened guide's trap, under its row: "sets the
+ * What a move does for an opportunity, under its row: "leads to" its trap
+ * (by its set-up's name, where it has one) on the way there; "sets the
  * trap"; after a reply, the learner's answer ("Then Nxe4!" after a mistake);
  * the answer "punishes Bg5", or "keeps the trap" after a move that wasn't one.
  */
 function stepCaption(step: TrapStep): string | undefined {
   switch (step.kind) {
+    case 'leads':
+      return `Leads to ${step.name ?? 'a trap'}`;
     case 'enters':
       return 'Sets the trap';
     case 'reply':

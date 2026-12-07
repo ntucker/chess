@@ -3,6 +3,7 @@ import { describe, expect, it } from '@jest/globals';
 import { toneColors } from '@/theme/drawingTones';
 import { qualityLooks } from '@/theme/moveQuality';
 
+import type { Drawing } from './drawing';
 import { boardMarks, toneBrushes } from './marks';
 
 describe('boardMarks', () => {
@@ -114,5 +115,34 @@ describe('boardMarks', () => {
     expect(label.orig).toBe('d5');
     expect(label.customSvg?.html).toContain('3 v &lt;2&gt;');
     expect(label.customSvg?.html).toContain(toneColors.target);
+  });
+
+  it("draws a trap's marks in their tones, each on its own square, lighting no piece", () => {
+    const { shapes, glows } = boardMarks(
+      [
+        { kind: 'crosshair', square: 'g1', tone: 'target' },
+        { kind: 'plus', square: 'g4', tone: 'main' },
+        { kind: 'brackets', square: 'f1', tone: 'danger' },
+      ],
+      'black',
+    );
+    expect(shapes.map(({ orig }) => orig)).toEqual(['g1', 'g4', 'f1']);
+    const [crosshair, plus, brackets] = shapes.map(({ customSvg }) => customSvg!.html);
+    expect(crosshair).toContain(`<circle cx="50" cy="50" r="37"/>`);
+    expect(crosshair).toContain(toneColors.target);
+    expect(plus).toContain(toneColors.main);
+    expect(brackets).toContain(toneColors.danger);
+    expect(glows.size).toBe(0);
+  });
+
+  it("puts a trap's plus in the top left corner, across from a move badge on the right", () => {
+    const corner = (drawing: Drawing) =>
+      /translate\(([\d.]+) ([\d.]+)\)/.exec(
+        boardMarks([drawing], 'white').shapes[0].customSvg!.html,
+      )!;
+    const [, plusX, plusY] = corner({ kind: 'plus', square: 'e4', tone: 'main' });
+    const [, badgeX, badgeY] = corner({ kind: 'badge', square: 'e4', quality: 'blunder' });
+    expect(Number(plusX)).toBe(100 - Number(badgeX) - 34);
+    expect(plusY).toBe(badgeY);
   });
 });

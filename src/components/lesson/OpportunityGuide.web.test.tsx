@@ -200,10 +200,12 @@ describe('OpportunityGuide (plan, piece 7)', () => {
 
 describe('OpportunityGuide, stepping through a trap family (trap-families, piece C)', () => {
   const FAMILIES = guideFamilies(STAFFORD, BAND, GUIDE);
-  const { boards } = FAMILIES.get(BG5_REPLY.id)!;
-  /** The chip in 6.Bg5's row. */
+  // 6.Nc3 Ng4, a trap two other boards hold as well.
+  const NC3 = GUIDE.replies.find(({ move }) => move.san === 'Nc3')!;
+  const { boards } = FAMILIES.get(NC3.id)!;
+  /** The chip in 6.Nc3's row. */
   const chipIn = (host: HTMLElement) =>
-    rowIn(host, '6.Bg5').querySelector<HTMLElement>('[aria-label^="Same trap on"]')!;
+    rowIn(host, '6.Nc3').querySelector<HTMLElement>('[aria-label^="Same trap on"]')!;
 
   it("steps the board through a mistake's family from its chip, back round to its own, and jumps nowhere", () => {
     const onPreview = jest.fn<Props['onPreview']>();
@@ -233,7 +235,7 @@ describe('OpportunityGuide, stepping through a trap family (trap-families, piece
     const onPreview = jest.fn<Props['onPreview']>();
     const onPreviewEnd = jest.fn<() => void>();
     render({ families: FAMILIES, previewed: boards[1], onPreview, onPreviewEnd }, (host) => {
-      pointer(rowIn(host, '6.Bg5'), 'pointermove', 'mouse');
+      pointer(rowIn(host, '6.Nc3'), 'pointermove', 'mouse');
       expect(onPreview).not.toHaveBeenCalled();
       pointer(rowIn(host, 'Get there'), 'pointermove', 'mouse');
     });

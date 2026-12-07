@@ -22,6 +22,7 @@ import {
   guideRows,
 } from '@/lesson/opportunityGuide';
 import { sameOpportunity } from '@/lesson/peek';
+import { mistakeTip } from '@/lesson/trapMarks';
 import type { GuideRowPreview } from '@/lesson/view';
 import { nextBoard, type RowFamily, trapChipName } from '@/opportunity/families';
 import type { SetupMeasureRun } from '@/opportunity/useFinder';
@@ -117,18 +118,20 @@ export function OpportunityGuide({
   measure,
   density,
 }: Props) {
+  const row = (reply?: GuideReply) => guideRowPreview(guide, reply);
   // The board of `reply`'s trap family the board shows, by its index, if it shows one.
   const shownStep = (reply?: GuideReply) =>
     reply && previewed?.step?.row === reply.id ? previewed.step.index : undefined;
   const previewing: Previewing = {
+    row,
     // Pointing at a row whose chip steps the board keeps its step.
     onPreview: (reply) => {
-      if (shownStep(reply) === undefined) onPreview(guideRowPreview(guide, reply));
+      if (shownStep(reply) === undefined) onPreview(row(reply));
     },
     onPreviewEnd,
     previews: (reply) =>
       previewed !== undefined &&
-      (shownStep(reply) !== undefined || sameOpportunity(previewed, guideRowPreview(guide, reply))),
+      (shownStep(reply) !== undefined || sameOpportunity(previewed, row(reply))),
   };
   const stepping = (reply: GuideReply): Stepping | undefined => {
     const family = families?.get(reply.id);
@@ -239,6 +242,8 @@ interface Stepping {
 
 /** What previewing a row does: the board shows `reply`'s row, or "Get there"'s without one. */
 interface Previewing {
+  /** What `reply`'s row previews, or "Get there"'s without one. */
+  readonly row: (reply?: GuideReply) => GuideRowPreview;
   readonly onPreview: (reply?: GuideReply) => void;
   readonly onPreviewEnd: () => void;
   /** Whether the board previews `reply`'s row already, or "Get there"'s without one. */
@@ -402,7 +407,7 @@ function ReplyRow({
         best
           ? { ...BEST_DEFENCE, tone: 'accent' }
           : mistake
-            ? { icon: 'close', tip: 'A mistake', tone: 'danger' }
+            ? { icon: 'close', tip: mistakeTip(previewing.row(reply), answer), tone: 'danger' }
             : undefined
       }
       theirs={move}

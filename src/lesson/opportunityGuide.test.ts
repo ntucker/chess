@@ -23,6 +23,7 @@ import {
   guideRows,
   type OpportunityGuide,
   opportunityGuide,
+  opportunitySteps,
   guidePlace,
 } from './opportunityGuide';
 
@@ -375,7 +376,23 @@ describe('guideRowPreview', () => {
       reply: uciLine(...BC5, 'Bg5').at(-1),
       mistake: true,
       answer: uciLine(...BC5, 'Bg5', 'Nxe4').at(-1),
-      // The set-up's idea, whose pieces the preview labels (plan, piece 8).
+    });
+  });
+
+  it("labels the set-up's idea on a reply to it, but not on an answered mistake's row", () => {
+    // A mistake's preview marks its trap's pieces instead (trap families plan, piece B).
+    expect(guideRowPreview(guide, bg5).ideas).toBeUndefined();
+    const quiet = guide.replies.find(({ cost }) => cost === undefined)!;
+    expect(guideRowPreview(guide, quiet).ideas).toBe(guide.idea!.ideas);
+    // A mistake without an answer has no trap to show, so it keeps the labels.
+    const unanswered = lessonGuide(
+      storingLines(SHIPPED, BC5, { moves: [{ uci: uci(...BC5, 'Be2'), cost: 0.3 }] }),
+      BC5,
+      BAND_1400,
+    );
+    expect(guideRowPreview(unanswered, unanswered.replies[0])).toMatchObject({
+      mistake: true,
+      answer: undefined,
       ideas: guide.idea!.ideas,
     });
   });
@@ -416,6 +433,101 @@ describe('guideRowPreview', () => {
       reply: line.at(-2),
       mistake: false,
       answer: line.at(-1),
+    });
+  });
+});
+
+describe('opportunitySteps', () => {
+  /** The steps at the end of `sans` in the shipped Stafford, with `guides` saved or found. */
+  const stepsAfter = (
+    sans: string[],
+    {
+      lesson = SHIPPED,
+      guides = [],
+      cue,
+    }: Partial<Parameters<typeof opportunitySteps>[0]> & {
+      cue?: Parameters<typeof opportunitySteps>[2];
+    } = {},
+  ) => opportunitySteps({ lesson, band: BAND_1400, guides }, lineKeys(uciLine(...sans)), cue);
+  /** Off the Stafford's guide: 3...d6, where 4.Nxf7? Kxf7 gives a knight away. */
+  const NXF7 = ['e4', 'e5', 'Nf3', 'Nf6', 'Nxe5', 'd6', 'Nxf7', 'Kxf7'];
+  const found = guideOf(START_FEN, uciLine(...NXF7.slice(0, 6)), [
+    { uci: uci(...NXF7.slice(0, 7)), share: 0.05, cost: 0.3, answer: uci(...NXF7) },
+  ]);
+
+  it("answers from the tree of a lesson's set-up the line went through, with no guide opened", () => {
+    const bg5 = [...BC5, 'Bg5'];
+    expect(stepsAfter(bg5).get(uci(...bg5, 'Nxe4'))).toEqual({
+      kind: 'answer',
+      punishes: { uci: uci(...bg5), san: 'Bg5', ply: bg5.length },
+      mates: false,
+    });
+  });
+
+  it("enters and leads along the lesson's routes, then a saved or found set-up's", () => {
+    const d3 = [...START, 'd3'];
+    expect(stepsAfter(d3).get(uci(...d3, 'Bc5'))).toEqual({ kind: 'enters' });
+    // 3...d6 is no move of the lesson's: the found set-up's way in sets its trap.
+    const nxe5 = NXF7.slice(0, 5);
+    expect(stepsAfter(nxe5, { guides: [found] }).get(uci(...nxe5, 'd6'))).toEqual({
+      kind: 'enters',
+    });
+    expect(stepsAfter(nxe5).has(uci(...nxe5, 'd6'))).toBe(false);
+    // A farther set-up listed first, whose way goes through 3...d6, doesn't hide the nearer.
+    const farther = [...NXF7.slice(0, 6), 'Nf3', 'Nxe4'];
+    const later = guideOf(START_FEN, uciLine(...farther), [
+      {
+        uci: uci(...farther, 'Qe2'),
+        share: 0.05,
+        cost: 0.3,
+        answer: uci(...farther, 'Qe2', 'Qe7'),
+      },
+    ]);
+    expect(stepsAfter(nxe5, { guides: [later, found] }).get(uci(...nxe5, 'd6'))).toEqual({
+      kind: 'enters',
+    });
+    expect(stepsAfter(nxe5, { guides: [later] }).get(uci(...nxe5, 'd6'))).toMatchObject({
+      kind: 'leads',
+    });
+    // A line that passes the position twice enters from its last pass.
+    const around = ['Nf3', 'Nf6', 'Ng1', 'Ng8', 'e4'];
+    const repeated = guideOf(START_FEN, uciLine(...around), [
+      { uci: uci(...around, 'Nc6'), share: 0.05, cost: 0.3, answer: uci(...around, 'Nc6', 'Nf3') },
+    ]);
+    expect(stepsAfter([], { guides: [repeated] }).get(uci('e4'))).toEqual({ kind: 'enters' });
+    // Before it, where the lesson's route goes too, the lesson's names the move.
+    const nf3 = NXF7.slice(0, 3);
+    expect(stepsAfter(nf3, { guides: [found] }).get(uci(...nf3, 'Nf6'))).toEqual(
+      stepsAfter(nf3).get(uci(...nf3, 'Nf6')),
+    );
+    // Past its set-up, the answer in its lines punishes the mistake.
+    expect(stepsAfter(NXF7.slice(0, 7), { guides: [found] }).get(uci(...NXF7))).toMatchObject({
+      kind: 'answer',
+      punishes: { san: 'Nxf7' },
+    });
+  });
+
+  it("answers the cue of a lesson's marked mistake that no set-up's tree holds", () => {
+    // The Stafford without its set-ups: its marks are cues alone.
+    const lesson = {
+      ...SHIPPED,
+      positions: Object.fromEntries(
+        Object.entries(SHIPPED.positions).map(([key, { setup: _, ...entry }]) => [key, entry]),
+      ),
+    };
+    const bg5 = [...BC5, 'Bg5'];
+    const keys = lineKeys(uciLine(...bg5));
+    const cue = {
+      before: keys.at(-2)!,
+      key: keys.at(-1)!,
+      line: [uci(...bg5), uci(...bg5, 'Nxe4')],
+      ply: bg5.length,
+    };
+    // Without the cue it only heads for the next mark.
+    expect(stepsAfter(bg5, { lesson }).get(uci(...bg5, 'Nxe4'))?.kind).not.toBe('answer');
+    expect(stepsAfter(bg5, { lesson, cue }).get(uci(...bg5, 'Nxe4'))).toMatchObject({
+      kind: 'answer',
+      punishes: { san: 'Bg5', ply: bg5.length },
     });
   });
 });

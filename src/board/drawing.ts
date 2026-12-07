@@ -63,6 +63,12 @@ export type Drawing =
   | { readonly kind: 'ghost'; readonly square: Square; readonly piece: BoardPiece }
   /** A move label's badge on the piece on `square`, which also glows in the label's color. */
   | { readonly kind: 'badge'; readonly square: Square; readonly quality: ReviewQuality }
+  /** A sight on `square`: a ring with four ticks, on what a trap aims at. */
+  | { readonly kind: 'crosshair'; readonly square: Square; readonly tone: Tone }
+  /** A plus badge in `square`'s top left corner, clear of a move badge: a piece a trap needs. */
+  | { readonly kind: 'plus'; readonly square: Square; readonly tone: Tone }
+  /** Brackets on `square`'s four corners: where the square matters more than its piece. */
+  | { readonly kind: 'brackets'; readonly square: Square; readonly tone: Tone }
   /** Every piece fades except those on `except`: to show a pawn structure. */
   | { readonly kind: 'fade'; readonly except: readonly Square[] };
 

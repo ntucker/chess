@@ -37,8 +37,11 @@ import {
   guidance,
   type LessonMode,
   listedEngineMoves,
+  listsOpportunities,
+  listsOtherSteps,
   notePlayback,
   type PlayedBack,
+  stepRows,
   verdictSearch,
 } from './guidance';
 import type { Lesson, PositionKey, Uci } from './lesson';
@@ -47,11 +50,21 @@ import { walkImpliedEnds } from './impliedEnds';
 import { earnedMark, openingMarks, rowMarks, steering } from './marks';
 import { isPicking, pickingMoves } from './openings';
 import { lessonOpponent } from './opponent';
+import {
+  guidePlace,
+  type OpportunityGuide,
+  opportunitySteps,
+  type StepSources,
+  type TrapStep,
+} from './opportunityGuide';
 import { samePointer } from './peek';
 import { beforeSideMoves, moveKinds, opponentPlays } from './practice';
 import type { ScreenStore } from './screen';
 import { bookMoves, type Candidate, engineCandidates } from './select';
 import { lessonView, type OpportunityPreview, type Pointer, preview, type ShownNote } from './view';
+
+/** No moves that serve an opportunity, the same each render. */
+const NO_STEPS: ReadonlyMap<Uci, TrapStep> = new Map();
 
 /** How long each board of a playback shows before the next. */
 const PLAYBACK_STEP_MS = 1100;
@@ -92,9 +105,11 @@ export interface Playback {
  * store holds the one shown, so the learner can't move or preview a move.
  * While `playedThrough`, the board holds all of an imported game: nobody
  * replies, so it stays that game, though the learner may play on.
- * With an opportunity's guide open, `walk` is its walk (`guideWalk`): a
- * Practice run plays it in the lesson's place, and Explore marks its
- * positions seen.
+ * With an opportunity's guide open (`opened`), `walk` is its walk
+ * (`guideWalk`): a Practice run plays it in the lesson's place, and Explore
+ * marks its positions seen. In Explore the candidate list tells what each
+ * move does for the opened guide's trap and for the other opportunities
+ * (`steps`), listing those moves nothing else lists.
  */
 export function useLesson(
   explored: Lesson,
@@ -104,7 +119,17 @@ export function useLesson(
     pending,
     playedThrough = false,
     walk,
-  }: { readonly pending: boolean; readonly playedThrough?: boolean; readonly walk?: Lesson },
+    opened,
+    stepSources,
+  }: {
+    readonly pending: boolean;
+    readonly playedThrough?: boolean;
+    readonly walk?: Lesson;
+    /** The opened opportunity's guide. */
+    readonly opened?: OpportunityGuide;
+    /** Where the other opportunities' steps come from, once a lesson is picked. */
+    readonly stepSources?: StepSources;
+  },
 ) {
   const [{ mode: modeState, peek, rareKey }, dispatch] = screen;
   const { mode } = modeState;
@@ -232,6 +257,28 @@ export function useLesson(
     [lesson, key, lines],
   );
   const final = analysis?.final;
+  // The same rows until one of these changes, as the rows built from them are.
+  const top = useMemo(
+    () => listedEngineMoves(view, mode, picking, engineRows, final),
+    [view, mode, picking, engineRows, final],
+  );
+  // Where the board is in the opened guide: its panel's rows, and its steps.
+  const boardKeys = useMemo(() => view.keys.slice(0, view.ply + 1), [view]);
+  const openedPlace = useMemo(() => opened && guidePlace(opened, boardKeys), [opened, boardKeys]);
+  // The opened guide's steps come first: it is the trap the learner chose.
+  const openedSteps = (listsOpportunities(mode) && openedPlace?.steps) || NO_STEPS;
+  const others = listsOtherSteps(view, mode, picking) ? stepSources : undefined;
+  const { cue } = view;
+  const steps = useMemo(
+    () => (others ? opportunitySteps(others, boardKeys, cue, openedSteps) : openedSteps),
+    [others, boardKeys, cue, openedSteps],
+  );
+  const added = useMemo(
+    () => stepRows(key, steps, [...view.candidates, ...top]),
+    [key, steps, view.candidates, top],
+  );
+  // The rows Stockfish judges: the guide's, and those of moves that serve an opportunity.
+  const judgedRows = [...view.candidates, ...added];
   // Stockfish's verdict on each guide candidate, from the same final analysis
   // and, for a move it doesn't list, the final analysis of where that leads.
   const state = use(StateContext);
@@ -241,11 +288,11 @@ export function useLesson(
     ? storedAnalyses(
         ctrl,
         'stockfish',
-        view.candidates.map(({ move }) => lineAfter(move.uci)),
+        judgedRows.map(({ move }) => lineAfter(move.uci)),
         state,
       ).map(finalOnly)
     : [];
-  const judged = view.candidates.flatMap(({ move }, n) => {
+  const judged = judgedRows.flatMap(({ move }, n) => {
     const verdict = before && engineVerdict(before, afters[n], move.uci, current.turn, lesson.side);
     return verdict ? [[move.uci, verdict] as const] : [];
   });
@@ -256,8 +303,7 @@ export function useLesson(
     () => new Map<Uci, EngineVerdict>(JSON.parse(judgedText) as typeof judged),
     [judgedText],
   );
-  const top = listedEngineMoves(view, mode, picking, engineRows, final);
-  const previewOf = (at: Pointer) => preview(lesson, view, at, top);
+  const previewOf = (at: Pointer) => preview(lesson, view, at, [...top, ...added]);
   const shown = guidance({
     view,
     mode,
@@ -271,6 +317,8 @@ export function useLesson(
     engine: { best: lines?.[0].uci, top: engineRows, final, verdicts },
     refutation: game.refutation,
     quality: game.quality,
+    steps,
+    stepRows: added,
   });
   // The cue is felt as it lands: when the opponent plays the mistake, not
   // when the board steps back onto it or the screen opens there. A mistake
@@ -384,6 +432,8 @@ export function useLesson(
     opponent,
     /** The board's position is where the openings are picked. */
     picking,
+    /** Where the board is in the opened guide (`guidePlace`). */
+    place: openedPlace,
     view,
     guidance: shown,
     board,

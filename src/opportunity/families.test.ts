@@ -11,11 +11,14 @@ import { BC5 } from '@/lesson/opportunityGuide.fixture';
 import type { GuideRowPreview } from '@/lesson/view';
 
 import {
+  answerGroups,
+  familiesOf,
   familyId,
   guideFamilies,
   type TrapKey,
   trapChipName,
   trapFamilies,
+  trapFamily,
   trapKey,
   trapName,
 } from './families';
@@ -31,37 +34,46 @@ const after = (...sans: string[]) => {
 };
 
 describe('trapKey', () => {
-  it('names the piece, its landing square and a mate, by side, not the pawn a mate takes', () => {
-    // The Stafford's queen and knight against White's castled king.
-    const pos = parsePosition('r1b1k2r/ppp2pp1/2p5/2b4p/4P1nq/2NP4/PPP1BPPP/R1BQ1RK1 b kq - 0 9')!;
-    const key = trapKey(pos, 'h4h2');
-    expect(key).toEqual({ side: 'black', role: 'queen', to: parseSquare('h2'), ends: 'mate' });
+  // The Stafford's queen and knight against White's castled king.
+  const mate = 'r1b1k2r/ppp2pp1/2p5/2b4p/4P1nq/2NP4/PPP1BPPP/R1BQ1RK1 b kq - 0 9';
+
+  it('names the answer, what it does, its target and our pieces it needs, by side', () => {
+    const key = trapKey(parsePosition(mate)!, 'h4h2')!;
+    expect(key).toEqual({
+      side: 'black',
+      role: 'queen',
+      to: parseSquare('h2'),
+      aim: 'mate',
+      check: false,
+      targets: [{ role: 'king', square: parseSquare('g1') }],
+      backers: [{ role: 'knight', square: parseSquare('g4') }],
+    });
     expect(trapName(key)).toBe('Qh2#');
+    expect(familyId(key)).toBe('black Qh2# Kg1 +Ng4');
   });
 
-  it('keeps a piece a check or mate takes, and joins a mate that takes a pawn with one that does not', () => {
-    // ...Bxf2+ takes a knight here, then a pawn.
-    const knight = parsePosition('rnbqk2r/pppp1ppp/8/2b1p3/4P3/8/PPPP1NPP/RNBQKB1R b KQkq - 0 1')!;
-    expect(trapName(trapKey(knight, 'c5f2'))).toBe('BxNf2+');
-    const pawn = parsePosition('rnbqk2r/pppp1ppp/8/2b1p3/4P3/8/PPPP1PPP/RNBQKB1R b KQkq - 0 1')!;
-    expect(trapName(trapKey(pawn, 'c5f2'))).toBe('Bf2+');
-    // ...Qh2# with the h-pawn gone and ...Qxh2# are one key.
-    const empty = parsePosition(
-      'r1b1k2r/ppp2pp1/2p5/2b4p/4P1nq/2NP4/PPP1BPP1/R1BQ1RK1 b kq - 0 9',
-    )!;
-    expect(trapKey(empty, 'h4h2')).toEqual(
-      trapKey(
-        parsePosition('r1b1k2r/ppp2pp1/2p5/2b4p/4P1nq/2NP4/PPP1BPPP/R1BQ1RK1 b kq - 0 9')!,
-        'h4h2',
-      ),
+  it('ignores pieces the trap does not need: a mate that takes a pawn is one with the square empty', () => {
+    const empty = 'r1b1k2r/ppp2pp1/2p5/2b4p/4P1nq/2NP4/PPP1BPP1/R1BQ1RK1 b kq - 0 9';
+    expect(trapKey(parsePosition(empty)!, 'h4h2')).toEqual(trapKey(parsePosition(mate)!, 'h4h2'));
+  });
+
+  it('targets the piece a winning capture takes and the king it checks, and names a promotion', () => {
+    // White's knight on e5 is loose: ...Qxe5 wins it.
+    const loose = parsePosition('r1b1kbnr/pppp1ppp/8/4N1q1/2BnP3/8/PPPP1PPP/RNBQK2R b KQkq - 3 5')!;
+    expect(familyId(trapKey(loose, 'g5e5')!)).toBe('black Qxe5 Ne5');
+    // The Stafford after 7.Bxd8?: ...Bxf2+ wins the pawn with check, the knight on e4 guarding f2.
+    const stafford = after(
+      ...['e4', 'e5', 'Nf3', 'Nf6', 'Nxe5', 'Nc6', 'Nxc6', 'dxc6', 'd3', 'Bc5', 'Bg5', 'Nxe4'],
+      'Bxd8',
     );
+    expect(familyId(trapKey(stafford, 'c5f2')!)).toBe('black Bxf2+ Ke1 Pf2 +Ne4');
+    const promoting = parsePosition('4k3/1P6/8/8/8/8/8/4K3 w - - 0 1')!;
+    expect(trapName(trapKey(promoting, 'b7b8q')!)).toBe('Pb8=Q+');
   });
 
-  it('names what a quiet move takes, an en passant capture as a pawn, and a promotion', () => {
-    expect(trapName(trapKey(after('e4', 'd5'), 'e4d5'))).toBe('PxPd5');
-    expect(trapKey(after('e4', 'a6', 'e5', 'd5'), 'e5d6')).toMatchObject({ takes: 'pawn' });
-    const promoting = parsePosition('4k3/1P6/8/8/8/8/8/4K3 w - - 0 1')!;
-    expect(trapName(trapKey(promoting, 'b7b8q'))).toBe('Pb8=Q+');
+  it('has none where the answer aims at nothing, and refuses an illegal one', () => {
+    expect(trapKey(after('e4', 'd5'), 'e4d5')).toBeUndefined();
+    expect(() => trapKey(after('e4', 'd5'), 'e4e6')).toThrow('e4e6 is illegal');
   });
 });
 
@@ -80,11 +92,16 @@ describe('trapFamilies', () => {
     }
   });
 
-  it('spans two or more positions with a mate (Qh2#) and with a check (Bf2+)', () => {
-    const named = (name: string) =>
-      FAMILIES.find(({ key }) => key.side === 'black' && trapName(key) === name);
-    expect(named('Qh2#')?.members.length).toBeGreaterThanOrEqual(2);
-    expect(named('Bf2+')?.members.length).toBeGreaterThanOrEqual(2);
+  it('splits one mate into its traps by the piece of ours each needs', () => {
+    const sizes = (id: string) =>
+      FAMILIES.find(({ key }) => familyId(key) === id)?.members.length ?? 0;
+    // A knight on g4 guards h2, or a rook on h8 holds the open h-file.
+    expect(sizes('black Qh2# Kg1 +Ng4')).toBeGreaterThanOrEqual(2);
+    expect(sizes('black Qh2# Kg1 +Rh8')).toBeGreaterThanOrEqual(2);
+  });
+
+  it('finds each family again testing only its answer group (`trapFamily`)', () => {
+    for (const family of FAMILIES) expect(trapFamily(STAFFORD, 2, family.key)).toEqual(family);
   });
 
   it("reads only the opponent's moves' counts, never ours", () => {
@@ -108,6 +125,25 @@ describe('trapFamilies', () => {
       ]),
     );
     expect(trapFamilies({ ...STAFFORD, positions }, 2)).toEqual(FAMILIES);
+  });
+
+  it('keeps two answers to one square at one board, one trap holding the board once', () => {
+    const setup = positionKey(parsePosition('4k3/8/8/8/8/8/6K1/R6R b - - 0 1')!);
+    const tree = (answer: string, reach: number) => ({
+      setup,
+      line: [],
+      lines: [{ uci: 'e8d8', share: 1, cost: 1, answer }],
+      reach,
+    });
+    const groups = answerGroups([tree('h1d1', 0.1), tree('a1d1', 0.2)]);
+    expect(groups.map(({ members }) => members.map(({ answer }) => answer))).toEqual([
+      ['a1d1', 'h1d1'],
+    ]);
+    // Either rook's check is one trap, so it keeps the board by the likelier answer.
+    const [trap, ...rest] = familiesOf(groups);
+    expect(rest).toEqual([]);
+    expect(familyId(trap.key)).toBe('white Rd1+ Kd8');
+    expect(trap.members.map(({ answer }) => answer)).toEqual(['a1d1']);
   });
 
   it("lists each family's members the likeliest reached first", () => {
@@ -158,7 +194,8 @@ describe('guideFamilies', () => {
   it('gives no family to a mistake whose trap is nowhere else', () => {
     for (const row of rows) {
       if (row.cost === undefined || !row.answer || families.has(row.id)) continue;
-      const members = familyOf(trapKey(readPositionKey(row.after)!, row.answer.uci))?.members ?? [];
+      const key = trapKey(readPositionKey(row.after)!, row.answer.uci);
+      const members = (key && familyOf(key)?.members) ?? [];
       expect(members.filter((member) => member.key !== row.after)).toEqual([]);
     }
   });
@@ -166,8 +203,8 @@ describe('guideFamilies', () => {
 
 describe('trapChipName', () => {
   it("names a piece's move as a move is written, a pawn's without its letter", () => {
-    expect(trapChipName(trapKey(after('e4', 'd5'), 'e4d5'))).toBe('xd5');
+    expect(trapChipName(trapKey(after('e4', 'Nf6', 'Nc3', 'Nd5'), 'e4d5')!)).toBe('xd5');
     const pos = parsePosition('r1b1k2r/ppp2pp1/2p5/2b4p/4P1nq/2NP4/PPP1BPPP/R1BQ1RK1 b kq - 0 9')!;
-    expect(trapChipName(trapKey(pos, 'h4h2'))).toBe('Qh2#');
+    expect(trapChipName(trapKey(pos, 'h4h2')!)).toBe('Qh2#');
   });
 });

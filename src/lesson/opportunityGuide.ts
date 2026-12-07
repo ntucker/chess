@@ -17,9 +17,11 @@ import {
   playLine,
   playMove,
   positionKey,
+  sanAt,
   shownMove,
 } from '@/game/replay';
 
+import type { Cue } from '@/opportunity/cue';
 import type { OurTurn, TheirTurn } from '@/opportunity/setups';
 
 import { cached } from './cache';
@@ -32,7 +34,13 @@ import {
   type Uci,
 } from './lesson';
 import { startsWith } from './openings';
-import { lessonOpportunities, type SetupOpportunity } from './opportunities';
+import {
+  endsInMate,
+  lessonOpportunities,
+  opportunityRoutes,
+  type RouteStep,
+  type SetupOpportunity,
+} from './opportunities';
 import { guideMove, lineKeys } from './select';
 import { setupTree } from './setupTree';
 import { bandShare } from './share';
@@ -410,15 +418,16 @@ export function likeliestLine(reply: GuideReply): GuideReply[] {
 const matesAfter = (reply: GuideReply) => likeliestLine(reply).at(-1)!.end === 'mate';
 
 /**
- * What a move at the board's position does in an opened guide's trap, for
- * the candidate list: the learner's entering move sets it up; each of the
+ * What a move at the board's position does in an opportunity's trap, for
+ * the candidate list: the learner's move on the way to a set-up leads there
+ * (`RouteStep`), and the learner's entering move sets it up; each of the
  * opponent's replies has its cost where it is a mistake, mates where the
  * learner's answer does, is the best defence, or none, and the learner's
  * answer after it; the learner's answer after a reply punishes it where it
  * was a mistake, and mates where it does.
  */
 export type TrapStep =
-  | { readonly kind: 'enters' }
+  | RouteStep
   | {
       readonly kind: 'reply';
       readonly cost?: number;
@@ -497,6 +506,79 @@ export function guidePlace(guide: OpportunityGuide, keys: readonly PositionKey[]
   };
 }
 
+/** Where the candidate list's steps come from, besides an opened guide (`opportunitySteps`). */
+export interface StepSources {
+  /** The lesson as shipped, whose set-ups and marked mistakes are its own opportunities. */
+  readonly lesson: Lesson;
+  /** The opponent's band in its counts, which its set-ups' trees are read in. */
+  readonly band: number | undefined;
+  /** The learner's saved set-ups' guides, then the set-up estimate's (`savedGuide`). */
+  readonly guides: readonly OpportunityGuide[];
+}
+
+/**
+ * What each of the learner's moves at the board's position does for the
+ * opportunities the board is on the way to or inside (`TrapStep`), `keys`
+ * the line's positions from the start to the board's, the learner to move.
+ * A move with several keeps the first of: its step in `first` (an opened
+ * guide's, the trap the learner chose); an answer in the tree of a
+ * set-up the line went through, the lesson's own (`opportunityGuide`) before
+ * the saved and found, each deepest first; the punishing reply at `cue`, the
+ * lesson's marked mistake just played; a route of the lesson's
+ * (`opportunityRoutes`); the way into a saved or found set-up, the nearest
+ * first. Example: in
+ * the Stafford after 5.d3, 5...Bc5 sets the trap; after 6.Bg5 there,
+ * 6...Nxe4 punishes it.
+ */
+export function opportunitySteps(
+  { lesson, band, guides }: StepSources,
+  keys: readonly PositionKey[],
+  cue: Pick<Cue, 'before' | 'key' | 'line' | 'ply'> | undefined,
+  first: ReadonlyMap<Uci, TrapStep> = new Map(),
+): ReadonlyMap<Uci, TrapStep> {
+  const here = keys.at(-1)!;
+  const steps = new Map(first);
+  const keep = (uci: Uci, step: TrapStep) => {
+    if (!steps.has(uci)) steps.set(uci, step);
+  };
+  const deepest = (key: PositionKey) => keys.lastIndexOf(key);
+  const passed = (from: readonly OpportunityGuide[]) =>
+    from.filter(({ key }) => deepest(key) >= 0).sort((a, b) => deepest(b.key) - deepest(a.key));
+  const lessonTrees = [...new Set(keys)]
+    .filter((key) => lesson.positions[key]?.setup)
+    .flatMap((key) => opportunityGuide(lesson, key, band) ?? []);
+  for (const guide of [...passed(lessonTrees), ...passed(guides)]) {
+    for (const [uci, step] of guidePlace(guide, keys).steps)
+      if (step.kind === 'answer') keep(uci, step);
+  }
+  if (cue?.key === here) {
+    const [mistake, reply] = cue.line;
+    keep(reply, {
+      kind: 'answer',
+      punishes: { uci: mistake, san: sanAt(cue.before, mistake), ply: cue.ply },
+      mates: endsInMate(cue.before, cue.line),
+    });
+  }
+  for (const [uci, step] of opportunityRoutes(lesson).get(here) ?? []) keep(uci, step);
+  // Nearest set-up first, so a move that enters one isn't named for a farther
+  // one; by a line's last pass here, where it repeats a position.
+  const ways = guides
+    .map((guide) => {
+      const at = routeKeys(guide).lastIndexOf(here);
+      return { guide, at, left: guide.line.length - at };
+    })
+    .filter(({ at, left }) => at >= 0 && left > 0)
+    .sort((a, b) => a.left - b.left);
+  for (const { guide, at, left } of ways)
+    keep(guide.line[at], left === 1 ? { kind: 'enters' } : { kind: 'leads', name: guide.name });
+  return steps;
+}
+
+/** The key of each position on `guide`'s line from the start, worked out once per guide. */
+const routeKeys = (guide: OpportunityGuide): readonly PositionKey[] =>
+  cached(guideLineKeys, guide, '', () => lineKeys(guide.line));
+const guideLineKeys = new WeakMap<OpportunityGuide, Map<string, readonly PositionKey[]>>();
+
 /**
  * The moves from the start to `guide`'s row `path` (moves from the set-up),
  * through the set-up the way `played` (a game's moves) went, where it went
@@ -541,7 +623,9 @@ function readRowPreview(guide: OpportunityGuide, row?: GuideReply): GuideRowPrev
     // A reply to the set-up itself (the first move after `guide.line`) is drawn
     // just before the entering move, whose arrow shows its piece's way to the
     // set-up; a deeper row's board has moved on from the pieces the idea names.
+    // An answered mistake's row shows its trap's pieces instead (docs/plans/trap-families.md).
     ...(row?.move.ply === guide.line.length + 1 &&
+      (row.cost === undefined || !row.answer) &&
       guide.idea?.ideas && { ideas: guide.idea.ideas }),
   };
 }

@@ -108,6 +108,24 @@ export const drawingExamples: readonly DrawingExample[] = [
     ],
   },
   {
+    title: "Trap's pieces",
+    sentence:
+      'After …Qh4, 8.Qf3? lets …Qh2# mate: your g4 knight guards h2, and the f1 rook boxes the king in.',
+    line: [
+      ...['e2e4', 'e7e5', 'g1f3', 'g8f6', 'f3e5', 'b8c6', 'e5c6', 'd7c6'],
+      ...['b1c3', 'f8c5', 'f1c4', 'f6g4', 'e1g1'],
+    ],
+    drawings: [
+      { kind: 'arrow', from: 'd8', to: 'h4', tone: 'plan', step: 1, dashed: true },
+      { kind: 'arrow', from: 'd1', to: 'f3', tone: 'danger', step: 2 },
+      { kind: 'arrow', from: 'h4', to: 'h2', tone: 'main', step: 3 },
+      { kind: 'ring', square: 'f3', tone: 'danger' },
+      { kind: 'crosshair', square: 'g1', tone: 'target' },
+      { kind: 'brackets', square: 'f1', tone: 'danger' },
+      { kind: 'plus', square: 'g4', tone: 'main' },
+    ],
+  },
+  {
     title: 'Line',
     sentence: '…c5 at once hits the chain at its base.',
     line: ADVANCE,
