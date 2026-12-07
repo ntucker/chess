@@ -87,7 +87,7 @@ describe('opportunityRoutes', () => {
       new Map([
         [
           uci('e4', 'e5', 'Nf3', 'Nf6', 'Nxe5', 'Nc6', 'Nxc6', 'dxc6'),
-          { kind: 'leads', name: 'Queen sacrifice for mate' },
+          { kind: 'leads', name: 'Pin that backfires' },
         ],
       ]),
     );
