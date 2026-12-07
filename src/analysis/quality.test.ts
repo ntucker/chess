@@ -180,7 +180,7 @@ describe('lostPercent', () => {
 });
 
 describe('shareText', () => {
-  it('never reads 0% for a move that is played', () => {
+  it('reads a share under half a percent as <1%, never 0%, and only no games as 0%', () => {
     expect([0.004, 0, 0.005, 0.26].map(shareText)).toEqual(['<1%', '0%', '1%', '26%']);
   });
 });
