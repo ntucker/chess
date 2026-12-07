@@ -1,6 +1,6 @@
 /**
  * The trap family report (piece A1 of docs/plans/trap-families.md): every
- * answered mistake on a lesson's set-up trees, grouped by trap (`trapsOf`),
+ * answered mistake on a lesson's set-up trees, grouped by trap (`familiesOf`),
  * with a link to each board in the live app. Usage: `USAGE` below.
  *
  * `--from` finds set-ups as `yarn setups` does, sharing its answers in
@@ -21,11 +21,11 @@ import { type Lesson, type PositionKey, ratingBandIndex, type Uci } from '@/less
 import { bandLines } from '@/lesson/opportunityGuide';
 import {
   answerGroups,
+  familiesOf,
   familyId,
   lessonSetupLines,
   type SetupLines,
   type TrapMember,
-  trapsOf,
 } from '@/opportunity/families';
 import { findSetups } from '@/opportunity/setups';
 import { walkTo } from '@/opportunity/walk';
@@ -153,10 +153,8 @@ function familyReport(source: Source, examples: number): FamilyReport {
   const { trees } = source;
   const lines = new Map(trees.map(({ setup, line }) => [setup, line]));
   const groups = answerGroups(trees);
-  const families = groups.flatMap(trapsOf);
-  const shared = families
-    .filter(({ members }) => members.length > 1)
-    .sort((a, b) => b.members.length - a.members.length);
+  const families = familiesOf(groups);
+  const shared = families.filter(({ members }) => members.length > 1);
   const mistakes = sum(groups.map(({ members }) => members.length));
   return {
     title: source.title,

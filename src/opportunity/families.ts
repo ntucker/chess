@@ -1,10 +1,9 @@
 /**
  * Trap families (docs/plans/trap-families.md): the mistakes in a lesson's
  * set-up trees that are one trap, wherever they stand. Example: in the
- * Stafford, ...Qh2# mates with a knight on g4 guarding h2 after 10.c3 and
- * after 10.Nbd2, so those two mistakes are one family; ...Qh2# with a rook on
- * h8 down the open h-file is another. Derived from the stored trees, nothing
- * stored.
+ * Stafford, ...Qh2# mating with a knight on g4 guarding h2 is one family,
+ * and ...Qh2# mating with a rook on h8 down the open h-file is another.
+ * Derived from the stored trees, nothing stored.
  */
 import type { Chess } from 'chessops/chess';
 import type { NormalMove, Role, Square } from 'chessops/types';
@@ -26,17 +25,26 @@ import { type Aim, trapParts } from './trapParts';
  * irrelevant, so ...Qh2# from d6 and from h4, or taking a pawn on h2 or not,
  * is one trap where the king and our needed pieces stand alike.
  */
-export interface TrapKey {
-  /** The punishing side. */
+export interface TrapKey extends TrapAnswer {
+  readonly aim: TrapAim;
+  /** Their pieces it aims at: the king it checks or mates, the piece it wins by taking, the pieces it leaves to win. */
+  readonly targets: readonly Placed[];
+  /** Our pieces it needs. */
+  readonly backers: readonly Placed[];
+}
+
+/** The part of a `TrapKey` the board alone gives: the punishing side, the piece it moves and its landing square. */
+export interface TrapAnswer {
   readonly side: Color;
   readonly role: Role;
   readonly to: Square;
   readonly promotes?: Role;
-  readonly aim: TrapAim;
-  /** Their pieces it aims at, sorted, like `Kg1`: the king it checks or mates, the piece it wins by taking, the pieces it leaves to win. */
-  readonly targets: readonly string[];
-  /** Our pieces it needs, sorted, like `Ng4`. */
-  readonly backers: readonly string[];
+}
+
+/** A piece on its square, in a `TrapKey`; its color follows from the key's side. */
+export interface Placed {
+  readonly role: Role;
+  readonly square: Square;
 }
 
 /** What a trap does (`Aim`), a check apart from a threat. */
@@ -49,11 +57,13 @@ export type TrapAim = 'mate' | 'check' | 'wins' | 'hits';
 export function trapKey(position: Chess, answer: Uci): TrapKey | undefined {
   const { aim, targets, backers } = trapParts(position, answer);
   if (!aim) return undefined;
-  const move = parseUci(answer) as NormalMove;
+  // Sorted by square, so equal sets are equal keys.
   const placed = (squares: readonly Square[]) =>
-    squares.map((square) => pieceOn(position, square)).sort();
+    [...squares]
+      .sort((a, b) => a - b)
+      .map((square) => ({ role: position.board.getRole(square)!, square }));
   return {
-    ...answerOf(position, move),
+    ...answerOf(position, answer),
     aim: trapAim(aim),
     targets: placed(aim.kind === 'wins' ? [aim.takes] : targets),
     backers: placed(backers),
@@ -63,18 +73,18 @@ export function trapKey(position: Chess, answer: Uci): TrapKey | undefined {
 const trapAim = (aim: Aim): TrapAim =>
   aim.kind === 'hits' ? (aim.check ? 'check' : 'hits') : aim.kind;
 
-/** The answer's side, piece and landing square, the part of its key the board alone gives. */
-function answerOf(position: Chess, move: NormalMove) {
+/** `answer`'s `TrapAnswer`, legal in `position`. */
+function answerOf(position: Chess, answer: Uci): TrapAnswer {
+  const move = parseUci(answer) as NormalMove;
   const { color: side, role } = position.board.get(move.from)!;
   return { side, role, to: move.to, ...(move.promotion && { promotes: move.promotion }) };
 }
 
-/** The piece on `square` of `position`, like `Ng4`. */
-const pieceOn = (position: Chess, square: Square) =>
-  `${roleLetter(position.board.getRole(square)!)}${makeSquare(square)}`;
+/** A piece's letter in a key: `N` for a knight, `P` for a pawn. */
+const roleLetter = (role: Role) => roleToChar(role).toUpperCase();
 
-/** A piece's letter in a key or a report: `N` for a knight, `P` for a pawn. */
-export const roleLetter = (role: Role) => roleToChar(role).toUpperCase();
+/** `piece` written like `Ng4`. */
+const placedName = ({ role, square }: Placed) => `${roleLetter(role)}${makeSquare(square)}`;
 
 /** `key`'s answer written as one move, what it does after it: `Qh2#`, `Qxa8`, `Bf2+`, `Pb8=Q+`. */
 export function trapName({ role, to, promotes, aim }: TrapKey): string {
@@ -84,9 +94,11 @@ export function trapName({ role, to, promotes, aim }: TrapKey): string {
 
 /** `key` as one string, equal for equal keys, our needed pieces after `+`: `black Qh2# Kg1 +Ng4`. */
 export const familyId = (key: TrapKey) =>
-  [`${key.side} ${trapName(key)}`, ...key.targets, ...key.backers.map((piece) => `+${piece}`)].join(
-    ' ',
-  );
+  [
+    `${key.side} ${trapName(key)}`,
+    ...key.targets.map(placedName),
+    ...key.backers.map((piece) => `+${placedName(piece)}`),
+  ].join(' ');
 
 /** A mistake on a set-up's lines and its answer: a "?" row of the opportunity guide's tree. */
 export interface TrapMember {
@@ -123,11 +135,11 @@ export interface SetupLines {
 const groupsByLesson = new WeakMap<Lesson, Map<string, ReadonlyMap<string, AnswerGroup>>>();
 const familiesByLesson = new WeakMap<Lesson, Map<string, TrapFamily[]>>();
 
-/** `lesson`'s answer groups in `band` (`answerGroups`), by `groupId`, worked out once per lesson and band. */
+/** `lesson`'s answer groups in `band` (`answerGroups`), by `answerId`, worked out once per lesson and band. */
 const lessonGroups = (lesson: Lesson, band: number | undefined) =>
   cached(groupsByLesson, lesson, `${band}`, () => {
     const groups = answerGroups(lessonSetupLines(lesson, band));
-    return new Map(groups.map((group) => [groupId(group.answer), group]));
+    return new Map(groups.map((group) => [answerId(group.answer), group]));
   });
 
 /**
@@ -138,7 +150,7 @@ const lessonGroups = (lesson: Lesson, band: number | undefined) =>
  */
 export function trapFamilies(lesson: Lesson, band: number | undefined): TrapFamily[] {
   return cached(familiesByLesson, lesson, `${band}`, () =>
-    sortFamilies([...lessonGroups(lesson, band).values()].flatMap(trapsOf)),
+    familiesOf([...lessonGroups(lesson, band).values()]),
   );
 }
 
@@ -152,8 +164,8 @@ export function trapFamily(
   band: number | undefined,
   key: TrapKey,
 ): TrapFamily | undefined {
-  const group = lessonGroups(lesson, band).get(groupId(key));
-  return group && trapsOf(group).find((family) => familyId(family.key) === familyId(key));
+  const group = lessonGroups(lesson, band).get(answerId(key));
+  return group && trapsIn(group).get(familyId(key));
 }
 
 /**
@@ -177,27 +189,20 @@ export function lessonSetupLines(lesson: Lesson, band: number | undefined): Setu
  * (`TrapKey`).
  */
 export interface AnswerGroup {
-  readonly answer: ReturnType<typeof answerOf>;
+  readonly answer: TrapAnswer;
   /** One per position, the likeliest reached first. */
   readonly members: readonly TrapMember[];
 }
 
-const groupId = ({
-  side,
-  role,
-  to,
-  promotes,
-}: Pick<TrapKey, 'side' | 'role' | 'to' | 'promotes'>) => `${side} ${role} ${to} ${promotes ?? ''}`;
+const answerId = ({ side, role, to, promotes }: TrapAnswer) =>
+  `${side} ${role} ${to} ${promotes ?? ''}`;
 
 /** The answered mistakes on `trees` in `AnswerGroup`s, a mistake reached on several trees once, by its likeliest way there. */
 export function answerGroups(trees: readonly SetupLines[]): AnswerGroup[] {
-  const groups = new Map<
-    string,
-    { answer: AnswerGroup['answer']; members: Map<PositionKey, TrapMember> }
-  >();
+  const groups = new Map<string, { answer: TrapAnswer; members: Map<PositionKey, TrapMember> }>();
   for (const tree of trees) {
     for (const { member, answer } of mistakesOn(tree)) {
-      const id = groupId(answer);
+      const id = answerId(answer);
       const group = groups.get(id) ?? { answer, members: new Map() };
       groups.set(id, group);
       const kept = group.members.get(member.key);
@@ -210,31 +215,32 @@ export function answerGroups(trees: readonly SetupLines[]): AnswerGroup[] {
   }));
 }
 
-const trapsByGroup = new WeakMap<AnswerGroup, Map<string, TrapFamily[]>>();
+const trapsByGroup = new WeakMap<AnswerGroup, ReadonlyMap<string, TrapFamily>>();
 
-/**
- * `group` split into its traps (`TrapKey`), each board tested once; a member
- * whose answer aims at nothing joins none.
- */
-export const trapsOf = (group: AnswerGroup): TrapFamily[] =>
-  cached(trapsByGroup, group, '', () => {
-    const traps = new Map<string, { key: TrapKey; members: TrapMember[] }>();
-    for (const member of group.members) {
-      const key = trapKey(readPositionKey(member.key)!, member.answer);
-      if (!key) continue;
-      const id = familyId(key);
-      const trap = traps.get(id) ?? { key, members: [] };
-      traps.set(id, trap);
-      trap.members.push(member);
-    }
-    return [...traps.values()];
-  });
+/** `group`'s traps by `familyId`, each board tested once; a member whose answer aims at nothing joins none. */
+function trapsIn(group: AnswerGroup): ReadonlyMap<string, TrapFamily> {
+  let traps = trapsByGroup.get(group);
+  if (traps) return traps;
+  const found = new Map<string, { key: TrapKey; members: TrapMember[] }>();
+  for (const member of group.members) {
+    const key = trapKey(readPositionKey(member.key)!, member.answer);
+    if (!key) continue;
+    const id = familyId(key);
+    const trap = found.get(id) ?? { key, members: [] };
+    found.set(id, trap);
+    trap.members.push(member);
+  }
+  trapsByGroup.set(group, (traps = found));
+  return traps;
+}
 
-/** `families` the largest first, then the likeliest reached. */
-const sortFamilies = (families: TrapFamily[]) =>
-  families.sort(
-    (a, b) => b.members.length - a.members.length || reachSum(b.members) - reachSum(a.members),
-  );
+/** `groups` split into their traps (`TrapKey`), the largest first, then the likeliest reached. */
+export const familiesOf = (groups: readonly AnswerGroup[]): TrapFamily[] =>
+  groups
+    .flatMap((group) => [...trapsIn(group).values()])
+    .sort(
+      (a, b) => b.members.length - a.members.length || reachSum(b.members) - reachSum(a.members),
+    );
 
 const byReach = (a: TrapMember, b: TrapMember) => (b.reach ?? -1) - (a.reach ?? -1);
 const reachSum = (members: readonly TrapMember[]) =>
@@ -249,13 +255,13 @@ function* mistakesOn({
   setup,
   lines,
   reach,
-}: SetupLines): Generator<{ member: TrapMember; answer: AnswerGroup['answer'] }> {
+}: SetupLines): Generator<{ member: TrapMember; answer: TrapAnswer }> {
   const visit = function* (
     replies: GuideLines,
     position: Chess,
     moves: readonly Uci[],
     reached: number | undefined,
-  ): Generator<{ member: TrapMember; answer: AnswerGroup['answer'] }> {
+  ): Generator<{ member: TrapMember; answer: TrapAnswer }> {
     for (const { uci, share, cost, answer, then } of replies) {
       const after = played(position, uci);
       const line = [...moves, uci];
@@ -270,7 +276,7 @@ function* mistakesOn({
             answer,
             ...(here !== undefined && { reach: here }),
           },
-          answer: answerOf(after, parseUci(answer) as NormalMove),
+          answer: answerOf(after, answer),
         };
       }
       if (then) yield* visit(then, played(after, answer), [...line, answer], here);

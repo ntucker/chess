@@ -29,8 +29,8 @@ describe('trapKey', () => {
       role: 'queen',
       to: parseSquare('h2'),
       aim: 'mate',
-      targets: ['Kg1'],
-      backers: ['Ng4'],
+      targets: [{ role: 'king', square: parseSquare('g1') }],
+      backers: [{ role: 'knight', square: parseSquare('g4') }],
     });
     expect(trapName(key)).toBe('Qh2#');
     expect(familyId(key)).toBe('black Qh2# Kg1 +Ng4');
