@@ -286,6 +286,9 @@ describe('CandidateList', () => {
     };
     expect(hint({ candidates: [SHARED[0]!], engineBest: best })).toBe(false);
     expect(hint({ candidates: [COMMON, candidate('e2e4', 'e4')] })).toBe(false);
+    // An opened guide's reply shows its share on a lone row too, so the heading says whose games.
+    const reply = { kind: 'reply', share: 0.05, mates: false, best: false } as const;
+    expect(hint({ candidates: [COMMON], steps: new Map([['g1f3', reply]]) })).toBe(true);
   });
 
   it('says whose games the shares count once, on the top share, in a compact list', () => {

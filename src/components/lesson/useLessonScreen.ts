@@ -358,6 +358,8 @@ export function useLessonScreen({
     stepRows: guidance.stepRows,
     // Past the guide too, the opportunities' rows are judged like the guide's.
     verdicts: guidance.verdicts,
+    // An opened guide's replies show their shares in either list.
+    shareTip: shareSource(lesson, opponent),
   };
   // Past the guide, a move of Stockfish's can lead back into it.
   const rejoins = (candidate: Candidate) => {
@@ -402,7 +404,6 @@ export function useLessonScreen({
     ? {
         ...rowProps,
         ...sideHeading,
-        shareTip: shareSource(lesson, opponent),
         // At the start each move's opening is the point; later the idea card names it.
         leadsAlways: picking,
         leadsTo,
