@@ -155,25 +155,26 @@ function familyReport(source: Source, examples: number): FamilyReport {
   const groups = answerGroups(trees);
   const families = familiesOf(groups);
   const shared = families.filter(({ members }) => members.length > 1);
-  const mistakes = sum(groups.map(({ members }) => members.length));
+  // A board can hold two answers, so count boards, not members.
+  const positions = (holders: readonly { members: readonly TrapMember[] }[]) =>
+    new Set(holders.flatMap(({ members }) => members.map(({ key }) => key))).size;
+  const mistakes = positions(groups);
   return {
     title: source.title,
     setups: trees.length,
     mistakes,
-    aimless: mistakes - sum(families.map(({ members }) => members.length)),
+    aimless: mistakes - positions(families),
     families: shared.map(({ key, members }) => ({
       name: familyId(key),
       positions: members.length,
       examples: boards(source, lines, members, examples),
     })),
-    inFamilies: sum(shared.map(({ members }) => members.length)),
+    inFamilies: positions(shared),
   };
 }
 
 /** `part` of `whole` as a percentage, none of nothing. */
 const share = (part: number, whole: number) => (whole ? percent(part / whole) : '0%');
-
-const sum = (values: readonly number[]) => values.reduce((total, n) => total + n, 0);
 
 function markdown(report: FamilyReport): string {
   const links = ({ examples }: ReportGroup) =>
