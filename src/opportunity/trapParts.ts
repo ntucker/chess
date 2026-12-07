@@ -18,13 +18,14 @@ import type { Uci } from '@/lesson/lesson';
 /**
  * What the answer does, which a changed board must still let it do:
  * - `mate`: it mates.
- * - `wins`: it takes the piece on `takes` and keeps more than it gives back.
+ * - `wins`: it takes the piece on `takes` and keeps more than it gives back,
+ *   checking (`check`) or not.
  * - `hits`: it checks (`check`), or leaves `targets`, the pieces of theirs
  *   it can win next that it couldn't win before, or that the moved piece attacks.
  */
 export type Aim =
   | { readonly kind: 'mate' }
-  | { readonly kind: 'wins'; readonly takes: Square }
+  | { readonly kind: 'wins'; readonly takes: Square; readonly check: boolean }
   | { readonly kind: 'hits'; readonly check: boolean; readonly targets: readonly Square[] };
 
 /** The roles a piece may have on its square: a pawn never stands on a back rank. */
@@ -66,7 +67,7 @@ export function trapParts(position: Chess, answer: Uci): TrapParts {
   const us = position.turn;
   const them = opposite(us);
   const king = position.board.kingOf(them);
-  const kingTrap = aim.kind === 'mate' || (aim.kind === 'hits' && aim.check);
+  const kingTrap = aim.kind === 'mate' || aim.check;
   const targets = [
     ...(kingTrap && king !== undefined ? [king] : []),
     ...(aim.kind === 'hits' ? aim.targets : []),
@@ -99,11 +100,11 @@ export function trapParts(position: Chess, answer: Uci): TrapParts {
 function aimOf(position: Chess, move: NormalMove): Aim | undefined {
   const after = afterMove(position, move);
   if (after.isCheckmate()) return { kind: 'mate' };
+  const check = after.isCheck();
   const takes = takenSquare(position, move);
-  if (takes !== undefined && winsMaterial(position, move)) return { kind: 'wins', takes };
+  if (takes !== undefined && winsMaterial(position, move)) return { kind: 'wins', takes, check };
   const theirs = after.board[opposite(position.turn)].diff(after.board.king);
   const targets = [...theirs].filter(hits(position, move, after));
-  const check = after.isCheck();
   return check || targets.length ? { kind: 'hits', check, targets } : undefined;
 }
 
@@ -118,7 +119,7 @@ function stillWorks(position: Chess | undefined, move: NormalMove, aim: Aim): bo
     case 'mate':
       return afterMove(position, move).isCheckmate();
     case 'wins':
-      return winsMaterial(position, move);
+      return winsMaterial(position, move) && (!aim.check || afterMove(position, move).isCheck());
     case 'hits': {
       const after = afterMove(position, move);
       if (aim.check && !after.isCheck()) return false;

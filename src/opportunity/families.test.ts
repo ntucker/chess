@@ -29,6 +29,7 @@ describe('trapKey', () => {
       role: 'queen',
       to: parseSquare('h2'),
       aim: 'mate',
+      check: false,
       targets: [{ role: 'king', square: parseSquare('g1') }],
       backers: [{ role: 'knight', square: parseSquare('g4') }],
     });
