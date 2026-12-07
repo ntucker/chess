@@ -15,8 +15,9 @@ scores are in [opportunities.md](opportunities.md); this plan changes only how t
   does and opens each branch as the board plays through it, so playing moves reveals the trap stage
   by stage. Its rows navigate to other traps; on wide screens it sits below the moves.
 - While a guide is open, the candidate rows carry the trap's steps: "Sets the trap" on the entering
-  move; on an opponent reply its cost, # or best-defence shield, then our answer; on our answer
-  "Punishes …" or "Keeps the trap". Explore only, since Practice tests them.
+  move; on an opponent reply its share (and its pawn change among Stockfish's top moves), # or
+  best-defence shield, then our answer; on our answer "Punishes …" or "Keeps the trap". A
+  mistake's cost is in its "?" badge's tooltip. Explore only, since Practice tests them.
 - Every path where the opponent can go wrong shows, at whatever point. Example: 6.Bg5? and then
   7.Bxd8?; 6.h3 Bxf2+ 7.Kxf2 Nxe4+ and then 8.Kg1?, 8.Ke1? or 8.dxe4?.
 - Every opponent move shows its share for the opponent's band. Our moves never do, and nothing picks
