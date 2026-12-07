@@ -457,6 +457,22 @@ describe('opportunitySteps', () => {
       kind: 'enters',
     });
     expect(stepsAfter(nxe5).has(uci(...nxe5, 'd6'))).toBe(false);
+    // A farther set-up listed first, whose way goes through 3...d6, doesn't hide the nearer.
+    const farther = [...NXF7.slice(0, 6), 'Nf3', 'Nxe4'];
+    const later = guideOf(START_FEN, uciLine(...farther), [
+      {
+        uci: uci(...farther, 'Qe2'),
+        share: 0.05,
+        cost: 0.3,
+        answer: uci(...farther, 'Qe2', 'Qe7'),
+      },
+    ]);
+    expect(stepsAfter(nxe5, { guides: [later, found] }).get(uci(...nxe5, 'd6'))).toEqual({
+      kind: 'enters',
+    });
+    expect(stepsAfter(nxe5, { guides: [later] }).get(uci(...nxe5, 'd6'))).toMatchObject({
+      kind: 'leads',
+    });
     // Before it, where the lesson's route goes too, the lesson's names the move.
     const nf3 = NXF7.slice(0, 3);
     expect(stepsAfter(nf3, { guides: [found] }).get(uci(...nf3, 'Nf6'))).toEqual(

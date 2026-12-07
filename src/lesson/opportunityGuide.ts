@@ -525,7 +525,8 @@ export interface StepSources {
  * set-up the line went through, the lesson's own (`opportunityGuide`) before
  * the saved and found, each deepest first; the punishing reply at `cue`, the
  * lesson's marked mistake just played; a route of the lesson's
- * (`opportunityRoutes`); the way into a saved or found set-up. Example: in
+ * (`opportunityRoutes`); the way into a saved or found set-up, the nearest
+ * first. Example: in
  * the Stafford after 5.d3, 5...Bc5 sets the trap; after 6.Bg5 there,
  * 6...Nxe4 punishes it.
  */
@@ -559,11 +560,14 @@ export function opportunitySteps(
     });
   }
   for (const [uci, step] of opportunityRoutes(lesson).get(here) ?? []) keep(uci, step);
-  for (const guide of guides) {
-    if (here === guide.enteringAt) keep(guide.entering.uci, { kind: 'enters' });
-    const at = routeKeys(guide).indexOf(here);
-    if (at >= 0 && at < guide.line.length - 1)
-      keep(guide.line[at], { kind: 'leads', name: guide.name });
+  // Nearest set-up first, so a move that enters one isn't named for a farther one.
+  const ways = guides
+    .map((guide) => ({ guide, at: routeKeys(guide).indexOf(here) }))
+    .filter(({ guide, at }) => at >= 0 && at < guide.line.length)
+    .sort((a, b) => a.guide.line.length - a.at - (b.guide.line.length - b.at));
+  for (const { guide, at } of ways) {
+    const enters = at === guide.line.length - 1;
+    keep(guide.line[at], enters ? { kind: 'enters' } : { kind: 'leads', name: guide.name });
   }
   return steps;
 }
