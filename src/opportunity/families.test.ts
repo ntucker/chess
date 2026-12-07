@@ -49,8 +49,9 @@ describe('trapKey', () => {
     expect(trapName(trapKey(promoting, 'b7b8q')!)).toBe('Pb8=Q+');
   });
 
-  it('has none where the answer aims at nothing', () => {
+  it('has none where the answer aims at nothing, and refuses an illegal one', () => {
     expect(trapKey(after('e4', 'd5'), 'e4d5')).toBeUndefined();
+    expect(() => trapKey(after('e4', 'd5'), 'e4e6')).toThrow('e4e6 is no move');
   });
 });
 

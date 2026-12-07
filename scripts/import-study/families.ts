@@ -183,7 +183,7 @@ function markdown(report: FamilyReport): string {
     '',
     `${report.setups} set-ups. ${report.mistakes} answered mistakes, counted once per position. ${report.aimless} of them aim at nothing, so are in no family. ${report.inFamilies} (${share(report.inFamilies, report.mistakes)}) are in the ${report.families.length} families that span two or more positions.`,
     '',
-    "Key: the side, the punishing move (`x` wins what it takes, `+` check, `#` mate), its targets, and after `+` our pieces it needs, each a piece on its square (P pawn, N knight, B bishop, R rook, Q queen, K king). Each link opens the board before the mistake; step forward for the mistake, then the answer. Members are listed the likeliest reached first (by the opponent's moves only).",
+    "Key: the side, the punishing move (`x` wins what it takes, check or not; `+` a check that wins nothing by taking; `#` mate), its targets, and after `+` our pieces it needs, each a piece on its square (P pawn, N knight, B bishop, R rook, Q queen, K king). Each link opens the board before the mistake; step forward for the mistake, then the answer. Members are listed the likeliest reached first (by the opponent's moves only).",
     '',
     '| Family | Positions | Boards |',
     '| --- | --- | --- |',

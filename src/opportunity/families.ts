@@ -6,7 +6,7 @@
  * Derived from the stored trees, nothing stored.
  */
 import type { Chess } from 'chessops/chess';
-import type { NormalMove, Role, Square } from 'chessops/types';
+import type { Role, Square } from 'chessops/types';
 import { makeSquare, parseUci, roleToChar } from 'chessops/util';
 
 import { type Color, positionKey, readPositionKey } from '@/game/replay';
@@ -23,7 +23,9 @@ import { type Aim, trapParts } from './trapParts';
  * it does (`aim`), what it aims at and the pieces of ours it can't work
  * without, each a piece on its square (`trapParts`). Every other piece is
  * irrelevant, so ...Qh2# from d6 and from h4, or taking a pawn on h2 or not,
- * is one trap where the king and our needed pieces stand alike.
+ * is one trap where the king and our needed pieces stand alike. Their pieces
+ * that box a king in differ by board, so they aren't keyed. A capture that
+ * wins material is `wins` whether or not it checks.
  */
 export interface TrapKey extends TrapAnswer {
   readonly aim: TrapAim;
@@ -55,6 +57,7 @@ export type TrapAim = 'mate' | 'check' | 'wins' | 'hits';
  * at nothing (`trapParts`): a quiet move that wins nothing next.
  */
 export function trapKey(position: Chess, answer: Uci): TrapKey | undefined {
+  const played = answerOf(position, answer);
   const { aim, targets, backers } = trapParts(position, answer);
   if (!aim) return undefined;
   // Sorted by square, so equal sets are equal keys.
@@ -63,7 +66,7 @@ export function trapKey(position: Chess, answer: Uci): TrapKey | undefined {
       .sort((a, b) => a - b)
       .map((square) => ({ role: position.board.getRole(square)!, square }));
   return {
-    ...answerOf(position, answer),
+    ...played,
     aim: trapAim(aim),
     targets: placed(aim.kind === 'wins' ? [aim.takes] : targets),
     backers: placed(backers),
@@ -73,9 +76,11 @@ export function trapKey(position: Chess, answer: Uci): TrapKey | undefined {
 const trapAim = (aim: Aim): TrapAim =>
   aim.kind === 'hits' ? (aim.check ? 'check' : 'hits') : aim.kind;
 
-/** `answer`'s `TrapAnswer`, legal in `position`. */
+/** `answer`'s `TrapAnswer` in `position`, where it must be legal. */
 function answerOf(position: Chess, answer: Uci): TrapAnswer {
-  const move = parseUci(answer) as NormalMove;
+  const move = parseUci(answer);
+  if (!move || !('from' in move) || !position.isLegal(move))
+    throw new Error(`${answer} is no move at ${positionKey(position)}`);
   const { color: side, role } = position.board.get(move.from)!;
   return { side, role, to: move.to, ...(move.promotion && { promotes: move.promotion }) };
 }
@@ -185,8 +190,8 @@ export function lessonSetupLines(lesson: Lesson, band: number | undefined): Setu
 
 /**
  * Answered mistakes whose answers share a side, piece and landing square:
- * read from the board alone, so cheap, and never two traps' members apart
- * (`TrapKey`).
+ * read from the board alone, so cheap. Every member of a trap is in one group,
+ * since a `TrapKey` holds all three.
  */
 export interface AnswerGroup {
   readonly answer: TrapAnswer;
@@ -230,8 +235,8 @@ function trapsIn(group: AnswerGroup): ReadonlyMap<string, TrapFamily> {
     found.set(id, trap);
     trap.members.push(member);
   }
-  trapsByGroup.set(group, (traps = found));
-  return traps;
+  trapsByGroup.set(group, found);
+  return found;
 }
 
 /** `groups` split into their traps (`TrapKey`), the largest first, then the likeliest reached. */
