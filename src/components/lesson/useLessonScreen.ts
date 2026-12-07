@@ -66,6 +66,7 @@ import {
   type SavedSetup,
   savedGuide,
   savedKey,
+  sourceShares,
   withSavedSetups,
 } from '@/opportunity/saved';
 import { useSetupFinder } from '@/opportunity/useFinder';
@@ -360,6 +361,7 @@ export function useLessonScreen({
     verdicts: guidance.verdicts,
     // An opened guide's replies show their shares in either list.
     shareTip: shareSource(lesson, opponent),
+    replyShareTip: openedSetup?.source && sourceShares(openedSetup.source),
   };
   // Past the guide, a move of Stockfish's can lead back into it.
   const rejoins = (candidate: Candidate) => {

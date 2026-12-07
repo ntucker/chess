@@ -40,6 +40,8 @@ interface Props {
   readonly heading: string;
   /** Whose games the rows' shares count (`shareSource`), said in a tooltip on the heading, or compact on each share. */
   readonly shareTip?: string;
+  /** Whose replies an opened guide's shares count where not the lesson's (a saved or found set-up's), in place of `shareTip` where only those show. */
+  readonly replyShareTip?: string;
   /** Whose moves these are, before `heading`. */
   readonly owner?: string;
   /** The position whose moves these are: another position's moves are another list */
@@ -150,7 +152,8 @@ interface Props {
  */
 export function CandidateList({
   heading,
-  shareTip,
+  shareTip: guideShareTip,
+  replyShareTip,
   owner,
   position,
   candidates,
@@ -185,6 +188,7 @@ export function CandidateList({
     return (guideShares ? share : undefined) ?? (step?.kind === 'reply' ? step.share : undefined);
   });
   const firstShare = rowShares.findIndex((share) => share !== undefined);
+  const shareTip = guideShares ? guideShareTip : (replyShareTip ?? guideShareTip);
   // Stockfish's top moves say in pawns how each changes the position; so does every judged row beside them.
   const showsEvaluations = rows.some((row) => row.engine && row !== engineBest);
   // Empty where Stockfish hasn't judged the move yet, so the column keeps its room.

@@ -291,6 +291,21 @@ describe('CandidateList', () => {
     expect(hint({ candidates: [COMMON], steps: new Map([['g1f3', reply]]) })).toBe(true);
   });
 
+  it("names a saved guide's own source where only its shares show", () => {
+    const counted = 'Percentages: the lesson’s games.';
+    const estimated = 'Estimates: Maia’s guess.';
+    const tipped = (props: Props) =>
+      render({ shareTip: counted, replyShareTip: estimated, rare: [], ...props }, (host) =>
+        [counted, estimated].filter((tip) => host.innerHTML.includes(tip)),
+      );
+    const reply = { kind: 'reply', share: 0.05, mates: false, best: false } as const;
+    expect(tipped({ candidates: [COMMON], steps: new Map([['g1f3', reply]]) })).toEqual([
+      estimated,
+    ]);
+    // The guide's own shares are the lesson's counts.
+    expect(tipped({ candidates: SHARED })).toEqual([counted]);
+  });
+
   it('says whose games the shares count once, on the top share, in a compact list', () => {
     const tip = 'Percentages: who plays each move.';
     const tips = render(
