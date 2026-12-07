@@ -132,22 +132,27 @@ const whiteScore = (analysis: FinalAnalysis) => scoreFor(analysis.lines[0].evalu
  * set-up from (`setupBoards`) that holds none, from a full search on `host`:
  * a board's payoff counts from its own score, and `guideSetups` scores only
  * the positions around the book moves it measures. `lesson` is the one
- * `writeSetups` wrote, since its set-ups decide the boards. Example:
+ * `writeSetups` wrote, since its set-ups decide the boards. Its searches
+ * fall outside `SETUP_BUDGET`: the guide bounds them, and the checker needs
+ * each. A board no line from the start reaches is left out. Example:
  * Stafford's start, where 5.d3 Bc5 lies ahead.
  */
 export async function boardScores(
   lesson: Lesson,
   host: FinderHost,
 ): Promise<Record<PositionKey, number>> {
-  const lines = linesTo(lesson);
-  const unscored = [...setupBoards(lesson)].flatMap((key) =>
-    lesson.positions[key].bestPlay === undefined
-      ? [walkTo(lesson.start, lines.get(key)!.line)!]
-      : [],
+  const unscored = [...setupBoards(lesson)].filter(
+    (key) => lesson.positions[key].bestPlay === undefined,
   );
+  if (!unscored.length) return {};
+  const lines = linesTo(lesson);
+  const nodes = unscored.flatMap((key) => {
+    const to = lines.get(key);
+    return to ? (walkTo(lesson.start, to.line) ?? []) : [];
+  });
   return settle(host, (ask) => {
     const scores: Record<PositionKey, number> = {};
-    for (const node of unscored) {
+    for (const node of nodes) {
       const analysis = host.answers.analysis(node);
       if (isFinal(analysis)) scores[node.key] = whiteScore(analysis);
       else ask({ kind: 'full', spot: node });

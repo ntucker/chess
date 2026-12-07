@@ -267,6 +267,7 @@ async function main() {
       console.log(
         `set-ups: ${found.setups.length} written: ${found.setups.map(({ line }) => sans(lesson, line)).join('; ') || 'none'}; ${found.asked} answers asked, ${found.skipped.length} book moves left unmeasured past the budget of ${SETUP_BUDGET}; ${found.differing} band choices off the stored lines`,
       );
+      // Any band's host will do: the bands share their searches.
       const boards = await boardScores(lesson, hosts[0]);
       lesson = withBestPlay(lesson, boards);
       console.log(`board scores: ${Object.keys(boards).length} positions searched in full`);

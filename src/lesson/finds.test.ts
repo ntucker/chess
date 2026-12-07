@@ -154,7 +154,7 @@ describe('writeSetups', () => {
     mistakes: [{ uci: uci('e4', 'c6', 'Qh5'), cost: 0.2, reply: uci('e4', 'c6', 'Qh5', 'd5') }],
   };
   const scores = {
-    // A board 1...c6 lies ahead of.
+    // The start, a board the set-up after 1...c6 lies ahead of.
     [keyAfter()]: 0.5,
     [keyAfter('e4')]: 0.4404,
     [keyAfter('e4', 'c6')]: 0.45,
@@ -177,6 +177,7 @@ describe('writeSetups', () => {
       setup: { won: [0.3, 0], score: [0.9, 0], cost: [0.02, 0] },
     });
     expect(written.positions[keyAfter('e4')].bestPlay).toBe(0.44);
+    expect(written.positions[keyAfter()].bestPlay).toBe(0.5);
     // The lines' costs and best-play score too.
     expect(written.positions[keyAfter('e4', 'c6')].setup?.lines).toEqual({
       ...setup.measure.lines,

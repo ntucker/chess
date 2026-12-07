@@ -65,8 +65,8 @@ import {
 } from './lesson';
 import { needsBookMove } from './cleanRun';
 import { isGuideLine, mistakeLine } from './mistakes';
-import { guideMove, isMetReply } from './select';
 import { setupBoards } from './opportunities';
+import { guideMove, isMetReply } from './select';
 import { nestsAt } from './setupTree';
 import { thinBy } from './share';
 import {

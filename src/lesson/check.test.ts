@@ -597,19 +597,21 @@ describe('checkLesson', () => {
       },
     });
     /** White's best-play scores on the 2.d4 lesson's positions up to the set-up after 2.d4. */
-    const SCORED = { first: 0.5, e4: 0.5, c6: 0.5, d4: 0.45 };
-    /** `lesson` with `setup` after 2.d4, and `scores` (unscored where undefined). */
+    const SCORED: Record<string, number | undefined> = Object.fromEntries(
+      [start, afterE4, afterC6, afterD4].map((pos, ply) => [
+        positionKey(pos),
+        ply < 3 ? 0.5 : 0.45,
+      ]),
+    );
+    /** `lesson` with `setup` after 2.d4, and `scores` by position (unscored where undefined). */
     const withSetup = (
       lesson: Lesson,
       setup: Lesson['positions'][string]['setup'],
-      scores: Partial<typeof SCORED> = SCORED,
+      scores = SCORED,
     ): Lesson => {
-      const keys = { first: start, e4: afterE4, c6: afterC6, d4: afterD4 };
       const positions = { ...lesson.positions };
-      for (const [name, pos] of Object.entries(keys)) {
-        const key = positionKey(pos);
-        positions[key] = { ...positions[key], bestPlay: scores[name as keyof typeof SCORED] };
-      }
+      for (const [key, bestPlay] of Object.entries(scores))
+        positions[key] = { ...positions[key], bestPlay };
       const d4 = positionKey(afterD4);
       positions[d4] = { ...positions[d4], setup };
       return { ...lesson, positions };
@@ -700,7 +702,7 @@ describe('checkLesson', () => {
       /** The 2.d4 lesson with `setup` on the position after 2.d4, and best-play scores where given. */
       const setUp = (
         setup: Lesson['positions'][string]['setup'],
-        scores: Partial<typeof SCORED> = SCORED,
+        scores = SCORED,
         move: Move = mark,
       ) => checkLesson(withSetup(marking(move, { popularity: POPULARITY }), setup, scores));
       const good = { won: [0.3, 0.25], score: [0.9, 0.9], cost: [0.02, 0] };
@@ -720,20 +722,16 @@ describe('checkLesson', () => {
       expect(setUp({} as typeof good).map(({ path }) => path)).toEqual(
         ['won', 'score', 'cost'].map((field) => `${setupAt}.${field}`),
       );
-      expect(setUp(good, { ...SCORED, d4: 1.5 }).map(({ path }) => path)).toEqual([
+      expect(setUp(good, { ...SCORED, [d4]: 1.5 }).map(({ path }) => path)).toEqual([
         `positions["${d4}"].bestPlay`,
       ]);
       // A stored null is no score.
       expect(
-        setUp(good, { ...SCORED, c6: null as unknown as number }).map(({ path }) => path),
+        setUp(good, { ...SCORED, [c6]: null as unknown as number }).map(({ path }) => path),
       ).toEqual([`positions["${c6}"].bestPlay`]);
       // The set-up, the position its move enters it from, and every board before.
-      for (const [unscored, key] of [
-        ['d4', d4],
-        ['c6', c6],
-        ['first', first],
-      ] as const)
-        expect(setUp(good, { ...SCORED, [unscored]: undefined })).toEqual([
+      for (const key of [d4, c6, first])
+        expect(setUp(good, { ...SCORED, [key]: undefined })).toEqual([
           {
             path: `positions["${key}"]`,
             message: 'needs the best-play score, as a set-up lies ahead',
