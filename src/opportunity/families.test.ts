@@ -41,17 +41,23 @@ describe('trapKey', () => {
     expect(trapKey(parsePosition(empty)!, 'h4h2')).toEqual(trapKey(parsePosition(mate)!, 'h4h2'));
   });
 
-  it('targets the piece a winning capture takes, and names a promotion', () => {
+  it('targets the piece a winning capture takes and the king it checks, and names a promotion', () => {
     // White's knight on e5 is loose: ...Qxe5 wins it.
     const loose = parsePosition('r1b1kbnr/pppp1ppp/8/4N1q1/2BnP3/8/PPPP1PPP/RNBQK2R b KQkq - 3 5')!;
     expect(familyId(trapKey(loose, 'g5e5')!)).toBe('black Qxe5 Ne5');
+    // The Stafford after 7.Bxd8?: ...Bxf2+ wins the pawn with check, the knight on e4 guarding f2.
+    const stafford = after(
+      ...['e4', 'e5', 'Nf3', 'Nf6', 'Nxe5', 'Nc6', 'Nxc6', 'dxc6', 'd3', 'Bc5', 'Bg5', 'Nxe4'],
+      'Bxd8',
+    );
+    expect(familyId(trapKey(stafford, 'c5f2')!)).toBe('black Bxf2+ Ke1 Pf2 +Ne4');
     const promoting = parsePosition('4k3/1P6/8/8/8/8/8/4K3 w - - 0 1')!;
     expect(trapName(trapKey(promoting, 'b7b8q')!)).toBe('Pb8=Q+');
   });
 
   it('has none where the answer aims at nothing, and refuses an illegal one', () => {
     expect(trapKey(after('e4', 'd5'), 'e4d5')).toBeUndefined();
-    expect(() => trapKey(after('e4', 'd5'), 'e4e6')).toThrow('e4e6 is no move');
+    expect(() => trapKey(after('e4', 'd5'), 'e4e6')).toThrow('e4e6 is illegal');
   });
 });
 

@@ -6,8 +6,8 @@
  * Derived from the stored trees, nothing stored.
  */
 import type { Chess } from 'chessops/chess';
-import type { Role, Square } from 'chessops/types';
-import { makeSquare, parseUci, roleToChar } from 'chessops/util';
+import type { NormalMove, Role, Square } from 'chessops/types';
+import { makeSquare, opposite, parseUci, roleToChar } from 'chessops/util';
 
 import { type Color, positionKey, readPositionKey } from '@/game/replay';
 import { cached } from '@/lesson/cache';
@@ -25,7 +25,8 @@ import { type Aim, trapParts } from './trapParts';
  * irrelevant, so ...Qh2# from d6 and from h4, or taking a pawn on h2 or not,
  * is one trap where the king and our needed pieces stand alike. Their pieces
  * that box a king in differ by board, so they aren't keyed. A capture that
- * wins material is `wins` whether or not it checks.
+ * wins material is `wins`, its targets the piece it takes and the king if it
+ * checks; one that mates is `mate`.
  */
 export interface TrapKey extends TrapAnswer {
   readonly aim: TrapAim;
@@ -53,8 +54,9 @@ export interface Placed {
 export type TrapAim = 'mate' | 'check' | 'wins' | 'hits';
 
 /**
- * The key of `answer`, legal in `position` (`TrapKey`); none where it aims
- * at nothing (`trapParts`): a quiet move that wins nothing next.
+ * The key of `answer` in `position` (`TrapKey`); none where it aims at
+ * nothing (`trapParts`): a quiet move that wins nothing next. Throws where
+ * `answer` is illegal there.
  */
 export function trapKey(position: Chess, answer: Uci): TrapKey | undefined {
   const played = answerOf(position, answer);
@@ -68,7 +70,7 @@ export function trapKey(position: Chess, answer: Uci): TrapKey | undefined {
   return {
     ...played,
     aim: trapAim(aim),
-    targets: placed(aim.kind === 'wins' ? [aim.takes] : targets),
+    targets: placed(aim.kind === 'wins' ? [aim.takes, ...checked(position, answer)] : targets),
     backers: placed(backers),
   };
 }
@@ -76,11 +78,13 @@ export function trapKey(position: Chess, answer: Uci): TrapKey | undefined {
 const trapAim = (aim: Aim): TrapAim =>
   aim.kind === 'hits' ? (aim.check ? 'check' : 'hits') : aim.kind;
 
-/** `answer`'s `TrapAnswer` in `position`, where it must be legal. */
+/** The king `answer` checks in `position`, if it checks. */
+const checked = (position: Chess, answer: Uci): Square[] =>
+  played(position, answer).isCheck() ? [position.board.kingOf(opposite(position.turn))!] : [];
+
+/** `answer`'s `TrapAnswer` in `position`. */
 function answerOf(position: Chess, answer: Uci): TrapAnswer {
-  const move = parseUci(answer);
-  if (!move || !('from' in move) || !position.isLegal(move))
-    throw new Error(`${answer} is no move at ${positionKey(position)}`);
+  const move = legalMove(position, answer);
   const { color: side, role } = position.board.get(move.from)!;
   return { side, role, to: move.to, ...(move.promotion && { promotes: move.promotion }) };
 }
@@ -92,8 +96,9 @@ const roleLetter = (role: Role) => roleToChar(role).toUpperCase();
 const placedName = ({ role, square }: Placed) => `${roleLetter(role)}${makeSquare(square)}`;
 
 /** `key`'s answer written as one move, what it does after it: `Qh2#`, `Qxa8`, `Bf2+`, `Pb8=Q+`. */
-export function trapName({ role, to, promotes, aim }: TrapKey): string {
-  const mark = aim === 'mate' ? '#' : aim === 'check' ? '+' : '';
+export function trapName({ role, to, promotes, aim, targets }: TrapKey): string {
+  const checks = aim === 'check' || targets.some((piece) => piece.role === 'king');
+  const mark = aim === 'mate' ? '#' : checks ? '+' : '';
   return `${roleLetter(role)}${aim === 'wins' ? 'x' : ''}${makeSquare(to)}${promotes ? `=${roleLetter(promotes)}` : ''}${mark}`;
 }
 
@@ -224,8 +229,8 @@ const trapsByGroup = new WeakMap<AnswerGroup, ReadonlyMap<string, TrapFamily>>()
 
 /** `group`'s traps by `familyId`, each board tested once; a member whose answer aims at nothing joins none. */
 function trapsIn(group: AnswerGroup): ReadonlyMap<string, TrapFamily> {
-  let traps = trapsByGroup.get(group);
-  if (traps) return traps;
+  const kept = trapsByGroup.get(group);
+  if (kept) return kept;
   const found = new Map<string, { key: TrapKey; members: TrapMember[] }>();
   for (const member of group.members) {
     const key = trapKey(readPositionKey(member.key)!, member.answer);
@@ -292,10 +297,16 @@ function* mistakesOn({
 
 /** The position after `uci` at `position`, without writing its SAN as `playMove` does. */
 function played(position: Chess, uci: Uci): Chess {
-  const move = parseUci(uci);
-  if (!move || !position.isLegal(move))
-    throw new Error(`${uci} is illegal at ${positionKey(position)}`);
+  const move = legalMove(position, uci);
   const after = position.clone();
   after.play(move);
   return after;
+}
+
+/** `uci` as a move legal at `position`; throws where it isn't. */
+function legalMove(position: Chess, uci: Uci): NormalMove {
+  const move = parseUci(uci);
+  if (!move || !('from' in move) || !position.isLegal(move))
+    throw new Error(`${uci} is illegal at ${positionKey(position)}`);
+  return move;
 }
