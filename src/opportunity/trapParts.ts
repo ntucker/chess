@@ -18,13 +18,13 @@ import type { Uci } from '@/lesson/lesson';
 /**
  * What the answer does, which a changed board must still let it do:
  * - `mate`: it mates.
- * - `wins`: it takes a piece and keeps more than it gives back.
+ * - `wins`: it takes the piece on `takes` and keeps more than it gives back.
  * - `hits`: it checks (`check`), or leaves `targets`, the pieces of theirs
  *   it can win next that it couldn't win before, or that the moved piece attacks.
  */
-type Aim =
+export type Aim =
   | { readonly kind: 'mate' }
-  | { readonly kind: 'wins' }
+  | { readonly kind: 'wins'; readonly takes: Square }
   | { readonly kind: 'hits'; readonly check: boolean; readonly targets: readonly Square[] };
 
 /** The roles a piece may have on its square: a pawn never stands on a back rank. */
@@ -48,6 +48,8 @@ export interface NeededPiece {
  * Empty where nothing tests the answer (`Aim`): a quiet move that wins nothing next.
  */
 export interface TrapParts {
+  /** What the answer does; none where nothing tests it. */
+  readonly aim?: Aim;
   readonly targets: readonly Square[];
   readonly backers: readonly Square[];
   readonly boxers: readonly NeededPiece[];
@@ -90,19 +92,23 @@ export function trapParts(position: Chess, answer: Uci): TrapParts {
         ),
       });
   }
-  return { targets, backers, boxers };
+  return { aim, targets, backers, boxers };
 }
 
 /** What `move`, legal in `position`, does (`Aim`), where a changed board can test it. */
 function aimOf(position: Chess, move: NormalMove): Aim | undefined {
   const after = afterMove(position, move);
   if (after.isCheckmate()) return { kind: 'mate' };
-  if (winsMaterial(position, move)) return { kind: 'wins' };
+  if (winsMaterial(position, move)) return { kind: 'wins', takes: takenSquare(position, move) };
   const theirs = after.board[opposite(position.turn)].diff(after.board.king);
   const targets = [...theirs].filter(hits(position, move, after));
   const check = after.isCheck();
   return check || targets.length ? { kind: 'hits', check, targets } : undefined;
 }
+
+/** Where the piece `move`, a capture legal in `position`, takes stands: behind its landing square en passant. */
+const takenSquare = (position: Chess, move: NormalMove): Square =>
+  position.board.occupied.has(move.to) ? move.to : move.to + (position.turn === 'white' ? -8 : 8);
 
 /**
  * Whether `move` still does what `aim` says on `position`, a changed board:
@@ -120,7 +126,7 @@ function stillWorks(position: Chess | undefined, move: NormalMove, aim: Aim): bo
       const after = afterMove(position, move);
       if (aim.check && !after.isCheck()) return false;
       // `trapParts` never changes a target's square, so each still holds the piece it held.
-      // With none, skip building `hits`' boards after each answer to the check.
+      // No targets: skip `hits`, which builds the boards after each answer to a check.
       return !aim.targets.length || aim.targets.every(hits(position, move, after));
     }
   }

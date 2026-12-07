@@ -42,8 +42,9 @@ function readRowTrap({ at, led, reply, mistake, answer }: GuideRowPreview): Trap
   }
   const stands = (square: Square) =>
     !landed.has(square) && samePiece(after.board.get(square), shown.board.get(square));
-  const { targets, backers, boxers } = trapParts(after, answer);
+  const { targets, backers, boxers, ...parts } = trapParts(after, answer);
   return {
+    ...parts,
     targets: targets.filter(stands),
     backers: backers.filter(stands),
     boxers: boxers.filter(({ square }) => stands(square)),
