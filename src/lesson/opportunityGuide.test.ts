@@ -513,7 +513,7 @@ describe('opportunitySteps', () => {
     const nc6 = START.slice(0, -2);
     expect(stepsAfter(nc6).get(uci(...nc6, 'Nxc6'))).toEqual({
       kind: 'leads',
-      name: 'Queen sacrifice for mate',
+      name: 'Pin that backfires',
     });
     // At the lesson's set-up, 6.Bg5 is a mistake 6...Nxe4 answers.
     expect(stepsAfter(BC5).get(uci(...BC5, 'Bg5'))).toMatchObject({

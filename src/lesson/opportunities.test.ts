@@ -93,7 +93,7 @@ describe('opportunityRoutes', () => {
       new Map([
         [
           uci('e4', 'e5', 'Nf3', 'Nf6', 'Nxe5', 'Nc6', 'Nxc6', 'dxc6'),
-          { kind: 'leads', name: 'Queen sacrifice for mate' },
+          { kind: 'leads', name: 'Pin that backfires' },
         ],
       ]),
     );
@@ -101,7 +101,7 @@ describe('opportunityRoutes', () => {
     const nc6 = ['e4', 'e5', 'Nf3', 'Nf6', 'Nxe5', 'Nc6'];
     expect(routes.get(at(...nc6))?.get(uci(...nc6, 'Nxc6'))).toEqual({
       kind: 'leads',
-      name: 'Queen sacrifice for mate',
+      name: 'Pin that backfires',
     });
     const d3 = ['e4', 'e5', 'Nf3', 'Nf6', 'Nxe5', 'Nc6', 'Nxc6', 'dxc6', 'd3'];
     expect(routes.get(at(...d3))?.get(uci(...d3, 'Bc5'))).toEqual({ kind: 'enters' });

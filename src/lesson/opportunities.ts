@@ -341,8 +341,8 @@ export type RouteStep =
  * moves. Worked out once per lesson, whatever the band, from the guide's
  * walk from the start (`sharedLevels`), which a set-up's guide reads too.
  * Example: in the Stafford after 5.d3, 5...Bc5 enters the set-up where 6.Bg5
- * is a mistake; 4.Nxc6, and after it 4...dxc6, lead to its nearest, "Queen
- * sacrifice for mate".
+ * is a mistake; 4.Nxc6, and after it 4...dxc6, lead to its nearest, "Pin
+ * that backfires".
  */
 export function opportunityRoutes(
   lesson: Lesson,

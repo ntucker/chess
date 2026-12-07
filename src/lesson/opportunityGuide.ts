@@ -527,7 +527,7 @@ export interface StepSources {
  * punishing reply at `cue`, the lesson's marked mistake just played; a route
  * of the lesson's (`opportunityRoutes`); the way into a saved or found
  * set-up, the nearest first. Example: in the Stafford after 4.Nxc6, 4...dxc6
- * leads to "Queen sacrifice for mate"; after 5.d3, 5...Bc5 sets the trap;
+ * leads to "Pin that backfires"; after 5.d3, 5...Bc5 sets the trap;
  * there 6.Bg5 is the mistake, and after it 6...Nxe4 punishes it.
  */
 export function opportunitySteps(
