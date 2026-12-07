@@ -38,9 +38,10 @@ scores are in [opportunities.md](opportunities.md); this plan changes only how t
 - The opened opportunity: back button, name, meters, the idea note, then the tree. "Get there" is
   the route to the set-up with its share. Every opponent reply of 5% or more in some band shows at
   the set-up. Past it, a position's replies all show where one leads to a trap (it is a mistake,
-  its line ends won or in mate for us, or a reply after it leads to one), so the alternatives stay
-  in sight; else the line ends. A reply shows their move (red with "?" when a mistake), our answer
-  in green, their share, a cost chip (−53) or # for mate, and a shield on the best defence.
+  its line ends in our mate or `obviouslyWon`, or a reply after it leads to one), so the
+  alternatives stay in sight; else the line ends. A reply shows their move (red with "?" when a
+  mistake), our answer in green, their share, a cost chip (−53) or # for mate, and a shield on the
+  best defence.
 - The best defence is the first line of the set-up's full search, stored even when no game plays it.
 - State: the address holds the opened opportunity, `gameReducer` the game, `peek` the pointed row.
   Everything else is derived. A preview never changes the game. `guidance.ts` alone hides; the mode
