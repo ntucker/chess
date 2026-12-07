@@ -19,6 +19,7 @@ import type { GuideRowPreview } from './view';
  * The parts of the trap `row` previews that stand where its board shows
  * them: none on a square one of the row's moves lands on, nor on a piece the
  * board shows elsewhere (a castling rook). None but on an answered mistake.
+ * Without `aim`, whose squares may be ones the board does not show.
  * Kept per preview, since the board asks as the pointer moves.
  */
 export function rowTrap(row: GuideRowPreview): TrapParts {
@@ -42,9 +43,8 @@ function readRowTrap({ at, led, reply, mistake, answer }: GuideRowPreview): Trap
   }
   const stands = (square: Square) =>
     !landed.has(square) && samePiece(after.board.get(square), shown.board.get(square));
-  const { targets, backers, boxers, ...parts } = trapParts(after, answer);
+  const { targets, backers, boxers } = trapParts(after, answer);
   return {
-    ...parts,
     targets: targets.filter(stands),
     backers: backers.filter(stands),
     boxers: boxers.filter(({ square }) => stands(square)),

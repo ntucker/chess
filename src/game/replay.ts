@@ -3,7 +3,7 @@ import { chessgroundDests, chessgroundMove } from 'chessops/compat';
 import { makeFen, parseFen } from 'chessops/fen';
 import { makeSanAndPlay, parseSan } from 'chessops/san';
 import { SquareSet } from 'chessops/squareSet';
-import type { Color, Move, NormalMove, Piece, Role, SquareName } from 'chessops/types';
+import type { Color, Move, NormalMove, Piece, Role, Square, SquareName } from 'chessops/types';
 import { kingCastlesTo, makeUci, opposite, parseSquare, parseUci } from 'chessops/util';
 
 export { COLORS, type Color } from 'chessops/types';
@@ -343,10 +343,17 @@ export type TakenRole = Exclude<Role, 'king'>;
  * The piece `move`, legal in `pos`, takes: on its square, or a pawn en passant.
  * A king taking its own rook, as castling may be written, takes nothing.
  */
-export function takenRole(pos: Chess, { from, to }: NormalMove): TakenRole | undefined {
-  if (pos.board.get(from)?.role === 'pawn' && to === pos.epSquare) return 'pawn';
+export function takenRole(pos: Chess, move: NormalMove): TakenRole | undefined {
+  const square = takenSquare(pos, move);
+  return square === undefined ? undefined : (pos.board.get(square)!.role as TakenRole);
+}
+
+/** Where the piece `takenRole` names stands: behind the landing square en passant. */
+export function takenSquare(pos: Chess, { from, to }: NormalMove): Square | undefined {
+  if (pos.board.get(from)?.role === 'pawn' && to === pos.epSquare)
+    return to + (pos.turn === 'white' ? -8 : 8);
   const piece = pos.board.get(to);
-  return piece?.color === opposite(pos.turn) && piece.role !== 'king' ? piece.role : undefined;
+  return piece?.color === opposite(pos.turn) && piece.role !== 'king' ? to : undefined;
 }
 
 /** The piece on `square` (a name like `e4`) in `fen`, if any. */

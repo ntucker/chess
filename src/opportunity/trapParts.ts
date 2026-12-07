@@ -11,7 +11,7 @@ import { Chess } from 'chessops/chess';
 import type { Color, NormalMove, Role, Square } from 'chessops/types';
 import { opposite, parseUci } from 'chessops/util';
 
-import { afterMove, legalMoves, withTurn } from '@/game/replay';
+import { afterMove, legalMoves, takenSquare, withTurn } from '@/game/replay';
 import { exchangeGain, winsMaterial } from '@/review/exchange';
 import type { Uci } from '@/lesson/lesson';
 
@@ -99,16 +99,12 @@ export function trapParts(position: Chess, answer: Uci): TrapParts {
 function aimOf(position: Chess, move: NormalMove): Aim | undefined {
   const after = afterMove(position, move);
   if (after.isCheckmate()) return { kind: 'mate' };
-  if (winsMaterial(position, move)) return { kind: 'wins', takes: takenSquare(position, move) };
+  if (winsMaterial(position, move)) return { kind: 'wins', takes: takenSquare(position, move)! };
   const theirs = after.board[opposite(position.turn)].diff(after.board.king);
   const targets = [...theirs].filter(hits(position, move, after));
   const check = after.isCheck();
   return check || targets.length ? { kind: 'hits', check, targets } : undefined;
 }
-
-/** Where the piece `move`, a capture legal in `position`, takes stands: behind its landing square en passant. */
-const takenSquare = (position: Chess, move: NormalMove): Square =>
-  position.board.occupied.has(move.to) ? move.to : move.to + (position.turn === 'white' ? -8 : 8);
 
 /**
  * Whether `move` still does what `aim` says on `position`, a changed board:
