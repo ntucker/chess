@@ -304,6 +304,10 @@ describe('CandidateList', () => {
     ]);
     // The guide's own shares are the lesson's counts.
     expect(tipped({ candidates: SHARED })).toEqual([counted]);
+    // Beside them, the reply's share says its own source.
+    const added = candidate('h2h4', 'h4');
+    const mixed = { candidates: SHARED, stepRows: [added], steps: new Map([['h2h4', reply]]) };
+    expect(tipped(mixed)).toEqual([counted, estimated]);
   });
 
   it('says whose games the shares count once, on the top share, in a compact list', () => {

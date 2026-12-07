@@ -417,11 +417,13 @@ export function bySource(setups: readonly SavedSetup[]): SavedGroup[] {
 export const sourceId = (source: ReplySource) =>
   source.from === 'lichess' ? `lichess ${source.band}` : `maia ${source.rating}`;
 
+/** A lichess band's ratings, in words: "1400–1599". */
+export const bandRated = (band: number) => bandRatings(RATING_BANDS, RATING_BANDS.indexOf(band));
+
 /** Whose replies `source` counts or estimates, in a tooltip's words. */
 export function sourceShares(source: ReplySource) {
   if (source.from === 'lichess') {
-    const rated = bandRatings(RATING_BANDS, RATING_BANDS.indexOf(source.band));
-    return `Counted: how often lichess players rated ${rated} play each move, from lichess's opening explorer with your account.`;
+    return `Counted: how often lichess players rated ${bandRated(source.band)} play each move, from lichess's opening explorer with your account.`;
   }
   return `Estimates: how often players rated about ${source.rating} play each move is Maia ${source.rating}'s guess, not counted games.`;
 }

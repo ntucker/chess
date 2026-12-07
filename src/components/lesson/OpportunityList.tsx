@@ -18,7 +18,7 @@ import { type IconAction, IconActions } from '@/components/IconActions';
 import { Notation } from '@/components/Notation';
 import { HEADING_INFO_SIZE, HeadingTip, InfoMark, Tip } from '@/components/Tip';
 import { lineText, numberedMove } from '@/game/replay';
-import { bandRatings, type Lesson, type PositionKey, type Uci } from '@/lesson/lesson';
+import type { Lesson, PositionKey, Uci } from '@/lesson/lesson';
 import { opportunityMarks } from '@/lesson/marks';
 import { markId } from '@/lesson/mistakes';
 import {
@@ -29,8 +29,8 @@ import {
 import { type OpportunityGuide as Guide, opportunityGuide } from '@/lesson/opportunityGuide';
 import { opportunityKey, sameOpportunity } from '@/lesson/peek';
 import type { SetupPreview } from '@/lesson/view';
-import { RATING_BANDS } from '@/lichess/explorer';
 import {
+  bandRated,
   bySource,
   type SavedSetup,
   savedGuide,
@@ -456,16 +456,11 @@ function SourceChip({ source }: { readonly source: ReplySource }) {
 
 /** A source chip's words: whose replies, and what they are (counted games, or Maia's estimate). */
 function sourceChip(source: ReplySource) {
-  const apart = `${sourceShares(source)} These rows rank apart from the guide's.`;
-  if (source.from === 'lichess') {
-    return {
-      label: `lichess ${bandRatings(RATING_BANDS, RATING_BANDS.indexOf(source.band))}`,
-      tip: apart,
-    };
-  }
+  const tip = `${sourceShares(source)} These rows rank apart from the guide's.`;
+  if (source.from === 'lichess') return { label: `lichess ${bandRated(source.band)}`, tip };
   return {
     label: `Maia ${source.rating}`,
-    tip: `${apart} Sign in with lichess to count real games.`,
+    tip: `${tip} Sign in with lichess to count real games.`,
   };
 }
 

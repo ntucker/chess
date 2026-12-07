@@ -42,6 +42,7 @@ import {
   notePlayback,
   type PlayedBack,
   stepRows,
+  topMistakes,
   verdictSearch,
 } from './guidance';
 import type { Lesson, PositionKey, Uci } from './lesson';
@@ -280,11 +281,7 @@ export function useLesson(
   // The rows Stockfish judges: the guide's, those of moves that serve an
   // opportunity, and its own top moves that are a trap's mistake, whose
   // badge says what the mistake costs.
-  const mistakes = top.filter(({ move }) => {
-    const step = steps.get(move.uci);
-    return step?.kind === 'reply' && step.cost !== undefined;
-  });
-  const judgedRows = [...view.candidates, ...mistakes, ...added];
+  const judgedRows = [...view.candidates, ...topMistakes(view, top, steps), ...added];
   // Stockfish's verdict on each guide candidate, from the same final analysis
   // and, for a move it doesn't list, the final analysis of where that leads.
   const state = use(StateContext);

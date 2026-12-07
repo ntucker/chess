@@ -40,7 +40,7 @@ interface Props {
   readonly heading: string;
   /** Whose games the rows' shares count (`shareSource`), said in a tooltip on the heading, or compact on each share. */
   readonly shareTip?: string;
-  /** Whose replies an opened guide's shares count where not the lesson's (a saved or found set-up's), in place of `shareTip` where only those show. */
+  /** Whose replies an opened guide's shares count where not the lesson's (a saved or found set-up's): its reply rows' tip in place of `shareTip`. */
   readonly replyShareTip?: string;
   /** Whose moves these are, before `heading`. */
   readonly owner?: string;
@@ -152,7 +152,7 @@ interface Props {
  */
 export function CandidateList({
   heading,
-  shareTip: guideShareTip,
+  shareTip,
   replyShareTip,
   owner,
   position,
@@ -183,12 +183,16 @@ export function CandidateList({
   // The guide's shares show only when it offers a choice: more than one of its rows.
   const guideShares = guideCount > 1 && rows.some(({ share }) => share !== undefined);
   // An opened guide's reply shows its share wherever it is listed: how likely the trap is.
+  // Each share's tip names whose games it counts.
   const rowShares = rows.map(({ move, share }) => {
     const step = steps?.get(move.uci);
-    return (guideShares ? share : undefined) ?? (step?.kind === 'reply' ? step.share : undefined);
+    if (guideShares && share !== undefined) return { share, tip: shareTip };
+    const reply = step?.kind === 'reply' ? step.share : undefined;
+    return { share: reply, tip: reply === undefined ? undefined : (replyShareTip ?? shareTip) };
   });
-  const firstShare = rowShares.findIndex((share) => share !== undefined);
-  const shareTip = guideShares ? guideShareTip : (replyShareTip ?? guideShareTip);
+  const firstShare = rowShares.findIndex(({ share }) => share !== undefined);
+  // The heading's tip, else on a compact list's top share; a share from another source says its own once.
+  const headingTip = rowShares[firstShare]?.tip;
   // Stockfish's top moves say in pawns how each changes the position; so does every judged row beside them.
   const showsEvaluations = rows.some((row) => row.engine && row !== engineBest);
   // Empty where Stockfish hasn't judged the move yet, so the column keeps its room.
@@ -198,9 +202,13 @@ export function CandidateList({
     rows.map(({ move }) => marks.get(move.uci)).filter((mark) => mark !== undefined),
   );
   const compact = density === 'compact';
+  const shownTip = (index: number) => {
+    const { tip } = rowShares[index];
+    const first = rowShares.findIndex((row) => row.tip === tip) === index;
+    return first && (compact || tip !== headingTip) ? tip : undefined;
+  };
   const styles = compact ? COMPACT : COMFORTABLE;
   const labelled = useLabelled();
-  const headingTip = firstShare < 0 ? undefined : shareTip;
   // Showing or hiding the rare rows slides the rows below and fades them in or out.
   // Another position's moves are another list, so leaving one with its rare rows shown
   // swaps the rows at once instead of fading them, while rows reordered in one position
@@ -225,11 +233,11 @@ export function CandidateList({
             leadsTo={compact && !leadsAlways ? undefined : leadsTo(candidate)}
             styles={styles}
             evaluation={showsEvaluations ? evaluation(candidate) : undefined}
-            share={rowShares[index]}
+            share={rowShares[index].share}
             // Every row keeps room for a share once one has one, so the columns line up.
             shareSlot={firstShare >= 0}
-            // Once, on the top share: every row's would repeat it to screen readers.
-            shareTip={compact && index === firstShare ? shareTip : undefined}
+            // Once a tip: every row's would repeat it to screen readers.
+            shareTip={shownTip(index)}
             playable={playable}
             onPlay={onPlay}
             onPoint={onPoint}
