@@ -490,11 +490,13 @@ describe('opportunitySteps', () => {
       kind: 'leads',
     });
     // A line that passes the position twice enters from its last pass.
-    const around = ['Nf3', 'Nf6', 'Ng1', 'Ng8', 'e4'];
+    const around = ['e4', 'Nf6', 'Nf3', 'Ng8', 'Ng1', 'Nf6'];
     const repeated = guideOf(START_FEN, uciLine(...around), [
-      { uci: uci(...around, 'Nc6'), share: 0.05, cost: 0.3, answer: uci(...around, 'Nc6', 'Nf3') },
+      { uci: uci(...around, 'Nc3'), share: 0.05, cost: 0.3, answer: uci(...around, 'Nc3', 'e5') },
     ]);
-    expect(stepsAfter([], { guides: [repeated] }).get(uci('e4'))).toEqual({ kind: 'enters' });
+    expect(stepsAfter(['e4'], { guides: [repeated] }).get(uci('e4', 'Nf6'))).toEqual({
+      kind: 'enters',
+    });
     // Before it, where the lesson's route goes too, the lesson's names the move.
     const nf3 = NXF7.slice(0, 3);
     expect(stepsAfter(nf3, { guides: [found] }).get(uci(...nf3, 'Nf6'))).toEqual(
@@ -505,6 +507,47 @@ describe('opportunitySteps', () => {
       kind: 'answer',
       punishes: { san: 'Nxf7' },
     });
+  });
+
+  it("steps the opponent's moves too: the way to a set-up, and its mistakes", () => {
+    // The lesson's route: White's 4.Nxc6 leads to its nearest set-up.
+    const nc6 = START.slice(0, -2);
+    expect(stepsAfter(nc6).get(uci(...nc6, 'Nxc6'))).toEqual({
+      kind: 'leads',
+      name: 'Queen sacrifice for mate',
+    });
+    // At the lesson's set-up, 6.Bg5 is a mistake 6...Nxe4 answers.
+    expect(stepsAfter(BC5).get(uci(...BC5, 'Bg5'))).toMatchObject({
+      kind: 'reply',
+      cost: expect.any(Number),
+      answer: { san: 'Nxe4' },
+    });
+    // At a found set-up, the mistake it waits for.
+    expect(stepsAfter(NXF7.slice(0, 6), { guides: [found] }).get(uci(...NXF7.slice(0, 7)))).toEqual(
+      {
+        kind: 'reply',
+        cost: 0.3,
+        mates: false,
+        best: false,
+        answer: expect.objectContaining({ san: 'Kxf7' }),
+      },
+    );
+  });
+
+  it("names a move on the opened guide's way for it first", () => {
+    // 4.Nxc6 leads to the lesson's nearest set-up, unless a guide opened past it names it.
+    const nc6 = START.slice(0, -2);
+    const opened = { ...found, line: uciLine(...BC5), name: 'Opened' };
+    const keys = lineKeys(uciLine(...nc6));
+    expect(
+      opportunitySteps(
+        { lesson: SHIPPED, band: BAND_1400, guides: [] },
+        keys,
+        undefined,
+        new Map(),
+        opened,
+      ).get(uci(...nc6, 'Nxc6')),
+    ).toEqual({ kind: 'leads', name: 'Opened' });
   });
 
   it("answers the cue of a lesson's marked mistake that no set-up's tree holds", () => {

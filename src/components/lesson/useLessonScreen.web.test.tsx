@@ -362,7 +362,7 @@ describe('useLessonScreen', () => {
       mockUseMeasure.mockReturnValue({ running: false });
     });
 
-    it('lists its moves among the candidates, each saying what it does, in Explore alone', async () => {
+    it("lists its moves among either side's, each saying what it does, in Explore alone", async () => {
       const show = (sans: string[]) =>
         act(async () => {
           mockSaved = { 'caro-kann': [SEED] };
@@ -382,6 +382,10 @@ describe('useLessonScreen', () => {
       // 3...d6, the saved set-up's way in, isn't the guide's.
       await show(NXF7.slice(0, 5));
       expect(listed()).toContainEqual([NXF7[5], 'enters']);
+      // At its set-up, White's mistake, among White's likely replies.
+      await show(NXF7.slice(0, 6));
+      expect(listed()).toContainEqual([NXF7[6], 'reply']);
+      expect(shown().moves).toMatchObject({ owner: 'White' });
       // Past its set-up, the answer that punishes 4.Nxf7.
       await show(NXF7.slice(0, 7));
       expect(listed()).toContainEqual([NXF7[7], 'answer']);

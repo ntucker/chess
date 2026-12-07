@@ -81,14 +81,13 @@
  *   them only when asked, and off the board's arrows; Stockfish's best isn't
  *   tagged on one either. Only a preview of one, or dragging its piece,
  *   draws it.
- * - In Explore, the list says what each move does for the opportunities:
- *   an opened guide's trap steps on either side's turn, and on the
- *   learner's turn, away from the moves that pick the opening
- *   (`listsOtherSteps`), the way to every other (the lesson's, saved and
- *   found): leads to a trap, sets it, or punishes the mistake. Such a move
- *   nothing else lists gets a row of its own after them (`stepRows`), judged
- *   like the guide's, whose arrow shows only when it is previewed or its
- *   piece picked up.
+ * - In Explore, the list says what each move does for the opportunities,
+ *   on either side's turn: an opened guide's trap steps, and away from the
+ *   moves that pick the opening (`listsOtherSteps`), the way to it and to
+ *   every other (the lesson's, saved and found): leads to a trap, sets it,
+ *   is its mistake, or punishes it. Such a move nothing else lists gets a
+ *   row of its own after them (`stepRows`), judged like the guide's, whose
+ *   arrow shows only when it is previewed or its piece picked up.
  * - An opportunity row previewed, a list row's set-up (`SetupPreview`) or a
  *   guide row's line (`GuideRowPreview`), shows its own position, so the
  *   board draws nothing of the game's: no candidates, ideas or analysis
@@ -287,13 +286,13 @@ export const opportunitiesShown = (mode: LessonMode, walked: boolean) =>
 
 /**
  * Whether the candidate list shows the steps (`TrapStep`) of the
- * opportunities besides an opened guide's, which show wherever it lists
- * opportunities (`listsOpportunities`): on the learner's turn, away from the
- * moves that pick the opening, whose rows are openings; in Explore only,
- * since each names a mistake or an answer Practice tests the learner on.
+ * opportunities besides an opened guide's trap, which shows wherever it lists
+ * opportunities (`listsOpportunities`): away from the moves that pick the
+ * opening, whose rows are openings; in Explore only, since each names a
+ * mistake or an answer Practice tests the learner on.
  */
-export const listsOtherSteps = (view: LessonView, mode: LessonMode, picking: boolean) =>
-  listsOpportunities(mode) && !picking && view.learnerToMove;
+export const listsOtherSteps = (mode: LessonMode, picking: boolean) =>
+  listsOpportunities(mode) && !picking;
 
 /**
  * Rows for the moves of `steps` at `key` that `listed` (the guide's

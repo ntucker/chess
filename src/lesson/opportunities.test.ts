@@ -70,13 +70,19 @@ const LESSON: Lesson = {
 };
 
 describe('opportunityRoutes', () => {
-  it("steps each learner's guide move that heads for a marked mistake, by position", () => {
-    // Each of Black's book moves here enters a position where White's mistake is played;
-    // 3...Nc6 after 2.Qh5 heads for none.
-    const enters = (...sans: string[]) =>
-      [at(...sans.slice(0, -1)), new Map([[uci(...sans), { kind: 'enters' }]])] as const;
+  it("steps each guide move, either side's, that heads for a marked mistake, by position", () => {
+    // Each of Black's book moves here enters a position where White's mistake is played,
+    // and White's moves before them lead there; 3...Nc6 after 2.Qh5 heads for none.
+    const step = (kind: 'enters' | 'leads', ...sans: string[]) =>
+      [uci(...sans), kind === 'enters' ? { kind } : { kind, name: undefined }] as const;
     expect(opportunityRoutes(LESSON)).toEqual(
-      new Map([enters('e4', 'e5'), enters('e4', 'e5', 'Nf3', 'Nc6'), enters('d4', 'd5')]),
+      new Map([
+        [at('e4', 'e5', 'Nf3'), new Map([step('enters', 'e4', 'e5', 'Nf3', 'Nc6')])],
+        [at('e4'), new Map([step('enters', 'e4', 'e5')])],
+        [at('d4'), new Map([step('enters', 'd4', 'd5')])],
+        [at('e4', 'e5'), new Map([step('leads', 'e4', 'e5', 'Nf3')])],
+        [at(), new Map([step('leads', 'e4'), step('leads', 'd4')])],
+      ]),
     );
   });
 
@@ -91,6 +97,12 @@ describe('opportunityRoutes', () => {
         ],
       ]),
     );
+    // White's move on the way leads there too.
+    const nc6 = ['e4', 'e5', 'Nf3', 'Nf6', 'Nxe5', 'Nc6'];
+    expect(routes.get(at(...nc6))?.get(uci(...nc6, 'Nxc6'))).toEqual({
+      kind: 'leads',
+      name: 'Queen sacrifice for mate',
+    });
     const d3 = ['e4', 'e5', 'Nf3', 'Nf6', 'Nxe5', 'Nc6', 'Nxc6', 'dxc6', 'd3'];
     expect(routes.get(at(...d3))?.get(uci(...d3, 'Bc5'))).toEqual({ kind: 'enters' });
     // Worked out once per lesson.
