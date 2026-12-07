@@ -57,14 +57,15 @@ interface Props {
   readonly verdicts?: ReadonlyMap<Uci, EngineVerdict>;
   /**
    * The rows to point out as opportunities (`Guidance.opportunities`): a dot
-   * in the danger tone, and the cost once Stockfish has judged the move.
+   * in the danger tone, and the cost in its badge's tooltip once Stockfish
+   * has judged the move.
    */
   readonly opportunities?: ReadonlySet<Uci>;
   /**
    * What each row's move does for an opportunity (`TrapStep`): on the way to
    * a trap, the move that sets it up, or the answer that punishes the
-   * mistake; inside an opened guide, also each reply's cost and the answer
-   * after it, and the best defence.
+   * mistake; inside an opened guide, also each reply's share, its cost and
+   * the answer after it, and the best defence.
    */
   readonly steps?: ReadonlyMap<Uci, TrapStep>;
   /**
@@ -131,6 +132,10 @@ interface Props {
  * Either kind lists after its rows the moves that serve an opportunity and
  * that no row lists (`stepRows`), and every row whose move serves one says
  * how under it (`steps`): leads to a trap, sets it, or punishes the mistake.
+ * An opened guide's replies always show their share, the chance the
+ * opponent plays them. Where any row shows how its move changes the
+ * position, every row Stockfish has judged does, in pawns: example, an
+ * opened guide's mistake among Stockfish's top moves.
  *
  * Pointing at a row previews its move on the board; pressing it plays the
  * move when it's the learner's to play. Each row's dot matches its arrow on
@@ -169,15 +174,25 @@ export function CandidateList({
   const rows = shownRows({ candidates, engineBest, stepRows, rare, rareShown });
   // The guide's rows shown, whose shares are of the games at the position.
   const guideCount = candidates.length + (rareShown ? rare.length : 0);
-  // Shares show only when the guide offers a choice: more than one of its rows.
-  const showsShares = guideCount > 1 && rows.some(({ share }) => share !== undefined);
+  // The guide's shares show only when it offers a choice: more than one of its rows.
+  const guideShares = guideCount > 1 && rows.some(({ share }) => share !== undefined);
+  // An opened guide's reply shows its share wherever it is listed: how likely the trap is.
+  const shares = rows.map(({ move, share }) => {
+    const step = steps?.get(move.uci);
+    return (guideShares ? share : undefined) ?? (step?.kind === 'reply' ? step.share : undefined);
+  });
+  const firstShare = shares.findIndex((share) => share !== undefined);
+  // Stockfish's top moves say in pawns how each changes the position; so does every judged row beside them.
+  const showsEvaluations = rows.some((row) => row.engine && row !== engineBest);
+  const evaluation = ({ move, engine }: Candidate) =>
+    engine?.label ?? verdicts?.get(move.uci)?.change.label;
   const shownMarks = new Set(
     rows.map(({ move }) => marks.get(move.uci)).filter((mark) => mark !== undefined),
   );
   const compact = density === 'compact';
   const styles = compact ? COMPACT : COMFORTABLE;
   const labelled = useLabelled();
-  const shares = showsShares ? shareTip : undefined;
+  const sharesTip = firstShare < 0 ? undefined : shareTip;
   // Showing or hiding the rare rows slides the rows below and fades them in or out.
   // Another position's moves are another list, so leaving one with its rare rows shown
   // swaps the rows at once instead of fading them, while rows reordered in one position
@@ -201,9 +216,13 @@ export function CandidateList({
             markSlot={shownMarks.size > 0}
             leadsTo={compact && !leadsAlways ? undefined : leadsTo(candidate)}
             styles={styles}
-            share={showsShares ? candidate.share : undefined}
+            evaluation={showsEvaluations ? evaluation(candidate) : undefined}
+            evaluationSlot={showsEvaluations}
+            share={shares[index]}
+            // Every row keeps room for a share once one has one, so the columns line up.
+            shareSlot={firstShare >= 0}
             // Once, on the top share: every row's would repeat it to screen readers.
-            shareTip={compact && index === 0 ? shares : undefined}
+            shareTip={compact && index === firstShare ? sharesTip : undefined}
             playable={playable}
             onPlay={onPlay}
             onPoint={onPoint}
@@ -237,8 +256,8 @@ export function CandidateList({
   return (
     <Stack style={labelled}>
       <View style={styles.head}>
-        {shares ? (
-          <HeadingTip tip={shares}>
+        {sharesTip ? (
+          <HeadingTip tip={sharesTip}>
             <Eyebrow>{title}</Eyebrow>
           </HeadingTip>
         ) : (
@@ -324,8 +343,14 @@ interface RowProps {
   readonly leadsTo?: string;
   /** The list's density's styles. */
   readonly styles: Styles;
+  /** How the move changes the position for the learner, in pawns ("+2.9"), when the list shows it. */
+  readonly evaluation?: string;
+  /** Some row of the list shows how its move changes the position, so this one keeps room for it. */
+  readonly evaluationSlot: boolean;
   /** The move's share of the games, when worth showing. */
   readonly share?: number;
+  /** Some row of the list shows a share, so this one keeps room for one. */
+  readonly shareSlot: boolean;
   /** Whose games the share counts, in a tooltip on it. */
   readonly shareTip?: string;
   readonly playable: boolean;
@@ -350,7 +375,10 @@ function Row({
   markSlot,
   leadsTo,
   styles,
+  evaluation,
+  evaluationSlot,
   share,
+  shareSlot,
   shareTip,
   playable,
   onPlay,
@@ -367,6 +395,8 @@ function Row({
   const mates = (step?.kind === 'reply' || step?.kind === 'answer') && step.mates;
   // The row's # says more than any cost.
   const cost = opportunity && !mates ? mistakeCost(reply, verdict) : undefined;
+  // Said in the badge's tooltip, not on the row, whose numbers are pawns and shares.
+  const costWords = cost === undefined ? undefined : costTip(cost);
   const stepped = step && stepCaption(step);
   // The board marks Stockfish's best, the top move listed beside the guide's.
   const hollow = candidate.rare || added || (engine && !main && !topEngine);
@@ -383,7 +413,7 @@ function Row({
         share !== undefined && `${percent(share)} of games`,
         topEngine ? TOP_ENGINE_MOVE : engine?.description,
         verdict && verdictText(verdict),
-        cost !== undefined && costTip(cost),
+        costWords,
         reply?.best && BEST_DEFENCE.tip,
         mates && MATES,
         stepped,
@@ -435,16 +465,9 @@ function Row({
             <TippedBadge
               quality={verdict.quality}
               size={styles.badgeSize}
-              tip={verdictText(verdict)}
+              tip={costWords ? `${verdictText(verdict)}. ${costWords}.` : verdictText(verdict)}
             />
           ) : null}
-          {cost === undefined ? null : (
-            <Tip tip={costTip(cost)}>
-              <Text role="caption" tone="danger" style={styles.cost}>
-                {`\u2212${cost}`}
-              </Text>
-            </Tip>
-          )}
           {mates ? (
             <Tip tip={MATES}>
               <Text role="caption" tone="danger" style={styles.mate}>
@@ -474,12 +497,14 @@ function Row({
           </Text>
         ) : null}
       </View>
-      {engine && !topEngine ? (
+      {evaluationSlot ? (
         <Text role="caption" tone="secondary" style={styles.evaluation}>
-          {engine.label}
+          {evaluation}
         </Text>
       ) : null}
-      {share === undefined ? null : (
+      {share === undefined ? (
+        shareSlot && <View style={styles.shareSlot} />
+      ) : (
         <View style={styles.share}>
           {/* A compact row has no room for the bar. */}
           {styles.compact ? null : (
@@ -568,6 +593,9 @@ const STATIC = StyleSheet.create({
 
 /** A share's least width, which holds 100% in caption text: larger text widens it. */
 const SHARE_WIDTH = 32;
+/** A share's bar's width, and the space between it and the share. */
+const TRACK_WIDTH = 52;
+const SHARE_GAP = 8;
 /** An evaluation's least width, which holds its longest label (as −9.9 or −M12) in caption text. */
 const EVALUATION_WIDTH = 44;
 
@@ -614,6 +642,8 @@ function rowStyles({ inset, gap, dot, san, badge, row }: Metrics, compact: boole
     toggle: { paddingLeft: inset + dot + gap },
     // Off the web, too long a move shrinks to its line (`SHRINK_TO_LINE`) rather than push its badge over the share.
     san: { fontFamily: fonts.mono, fontSize: san, flexShrink: 1 },
+    // A row without a share keeps its room: a compact row's share has no bar.
+    shareSlot: { width: compact ? SHARE_WIDTH : TRACK_WIDTH + SHARE_GAP + SHARE_WIDTH },
   });
   return { ...SAME, ...sheet, badgeSize: badge, compact };
 }
@@ -632,10 +662,9 @@ const SAME = StyleSheet.create({
   move: { flexGrow: 1, flexShrink: 1, gap: 1 },
   title: { flexDirection: 'row', alignItems: 'center', gap: TITLE_GAP },
   risk: { textTransform: 'capitalize' },
-  cost: { fontFamily: fonts.mono },
   mate: { fontFamily: fonts.mono, fontWeight: '600' },
-  share: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  track: { width: 52, height: 4, borderRadius: 2, overflow: 'hidden' },
+  share: { flexDirection: 'row', alignItems: 'center', gap: SHARE_GAP },
+  track: { width: TRACK_WIDTH, height: 4, borderRadius: 2, overflow: 'hidden' },
   fillBar: { height: '100%', borderRadius: 2 },
   percent: { minWidth: SHARE_WIDTH, textAlign: 'right', fontFamily: fonts.mono },
   evaluation: { minWidth: EVALUATION_WIDTH, textAlign: 'right', fontFamily: fonts.mono },

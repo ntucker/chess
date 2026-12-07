@@ -421,7 +421,8 @@ const matesAfter = (reply: GuideReply) => likeliestLine(reply).at(-1)!.end === '
  * What a move at the board's position does in an opportunity's trap, for
  * the candidate list: the learner's move on the way to a set-up leads there
  * (`RouteStep`), and the learner's entering move sets it up; each of the
- * opponent's replies has its cost where it is a mistake, mates where the
+ * opponent's replies has its share of the band's games where counted, its
+ * cost where it is a mistake, mates where the
  * learner's answer does, is the best defence, or none, and the learner's
  * answer after it; the learner's answer after a reply punishes it where it
  * was a mistake, and mates where it does.
@@ -430,6 +431,7 @@ export type TrapStep =
   | RouteStep
   | {
       readonly kind: 'reply';
+      readonly share?: number;
       readonly cost?: number;
       readonly mates: boolean;
       readonly best: boolean;
@@ -472,8 +474,8 @@ export function guidePlace(guide: OpportunityGuide, keys: readonly PositionKey[]
     if (!steps.has(uci)) steps.set(uci, value);
   };
   const replyStep = (rows: readonly GuideReply[]) => {
-    for (const { move, cost, end, best, answer } of rows) {
-      keepFirst(move.uci, { kind: 'reply', cost, mates: end === 'mate', best, answer });
+    for (const { move, share, cost, end, best, answer } of rows) {
+      keepFirst(move.uci, { kind: 'reply', share, cost, mates: end === 'mate', best, answer });
     }
   };
   if (here === guide.enteringAt) keepFirst(guide.entering.uci, { kind: 'enters' });

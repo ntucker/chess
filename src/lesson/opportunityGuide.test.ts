@@ -326,13 +326,15 @@ describe('guidePlace', () => {
     expect(placeAfter('Bg5').route).toBe(false);
   });
 
-  it("names each candidate's step in the trap: set-up, the replies' costs and answers, the punishment", () => {
+  it("names each candidate's step in the trap: set-up, the replies' shares, costs and answers, the punishment", () => {
     const entering = uciLine(...BC5).at(-1)!;
     const before = guidePlace(guide, lineKeys(uciLine(...BC5.slice(0, -1))));
     expect(before.steps.get(entering)).toEqual({ kind: 'enters' });
     const replies = placeAfter().steps;
+    expect(bg5.share).toBeGreaterThan(0);
     expect(replies.get(bg5.move.uci)).toEqual({
       kind: 'reply',
+      share: bg5.share,
       cost: bg5.cost,
       mates: false,
       best: false,
