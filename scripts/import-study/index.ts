@@ -11,7 +11,8 @@
  * the position the lesson reaches (./transpositions) → on a recipe that sets
  * `opportunities`, write the opportunity finder's finds into the tree
  * (./finds) → measure every other mark's cost and gains (./finds) → write
- * the set-ups the book moves enter, on every lesson (./guideSetups) → write
+ * the set-ups the book moves enter, on every lesson, and score each position
+ * a set-up lies ahead of (./guideSetups) → write
  * the idea of each book move nothing explains with AI
  * (./explain) → name and explain each set-up with AI (./explain/setups) → drop variation names no position carries (./emptyVariations)
  * → count where each mark is judged (./finds) → add popularity →
@@ -66,7 +67,7 @@ import type { Color } from 'chessops/types';
 
 import { MISTAKE_LOSS } from '@/analysis/quality';
 import { checkLesson } from '@/lesson/check';
-import { withMeasures, writeSetups } from '@/lesson/finds';
+import { withBestPlay, withMeasures, writeSetups } from '@/lesson/finds';
 import type { Lesson } from '@/lesson/lesson';
 import { keepMistakeLines } from '@/lesson/mistakes';
 import { RATING_BANDS } from '@/lichess/explorer';
@@ -97,7 +98,7 @@ import {
   withFinds,
 } from './finds';
 import { bandHosts } from './finderHost';
-import { guideSetups, SETUP_BUDGET } from './guideSetups';
+import { boardScores, guideSetups, SETUP_BUDGET } from './guideSetups';
 import { addPopularity, lichessExplorer, type LichessExplorer } from './popularity';
 import { indexedWith, readLessonFile, registered, writeIndex } from './register';
 import { report, sourceReport } from './report';
@@ -260,11 +261,19 @@ async function main() {
     // The guide's moves past each set-up are picked by their counts, as the finds' are.
     const counted = await addPopularity(lesson, explorer.ask, explorer.answeredOn);
     const { hosts, scouts, stop } = await bandHosts(counted, RATING_BANDS, ENGINES);
-    const found = await guideSetups(counted, hosts, { scouts }).finally(stop);
-    lesson = writeSetups(lesson, found.setups, found.bestPlay);
-    console.log(
-      `set-ups: ${found.setups.length} written: ${found.setups.map(({ line }) => sans(lesson, line)).join('; ') || 'none'}; ${found.asked} answers asked, ${found.skipped.length} book moves left unmeasured past the budget of ${SETUP_BUDGET}; ${found.differing} band choices off the stored lines`,
-    );
+    try {
+      const found = await guideSetups(counted, hosts, { scouts });
+      lesson = writeSetups(lesson, found.setups, found.bestPlay);
+      console.log(
+        `set-ups: ${found.setups.length} written: ${found.setups.map(({ line }) => sans(lesson, line)).join('; ') || 'none'}; ${found.asked} answers asked, ${found.skipped.length} book moves left unmeasured past the budget of ${SETUP_BUDGET}; ${found.differing} band choices off the stored lines`,
+      );
+      // Any band's host will do: the bands share their searches.
+      const boards = await boardScores(lesson, hosts[0]);
+      lesson = withBestPlay(lesson, boards);
+      console.log(`board scores: ${Object.keys(boards).length} positions searched in full`);
+    } finally {
+      stop();
+    }
   }
   const explainer = explainCli({
     learner: info.side,
