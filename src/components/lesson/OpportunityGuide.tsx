@@ -3,7 +3,7 @@ import { Badge, Pressable, Spinner, Surface, Text, useTheme } from '@reactive/si
 import { type ComponentProps, type ReactNode, useEffect, useEffectEvent } from 'react';
 import { Text as RNText, StyleSheet, View } from 'react-native';
 
-import { percent } from '@/analysis/quality';
+import { percent, shareText } from '@/analysis/quality';
 import { Eyebrow } from '@/components/Eyebrow';
 import { FOLD_TOGGLE, FoldBranch, type Folding } from '@/components/FoldTree';
 import { type IconAction, IconActions } from '@/components/IconActions';
@@ -696,9 +696,6 @@ function Chip({
     </Badge>
   );
 }
-
-/** A share as a whole percent, and under 1% as "<1%", so a counted move never reads 0%. */
-const shareText = (share: number) => (share > 0 && share < 0.005 ? '<1%' : percent(share));
 
 /**
  * The learner's move after the opponent's: White's numbered, Black's bare

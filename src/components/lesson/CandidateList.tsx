@@ -21,7 +21,7 @@ import { bookLabel, type Candidate } from '@/lesson/select';
 import { hovers } from '@/board/pointer';
 import { Eyebrow, useLabelled } from '@/components/Eyebrow';
 import { Notation } from '@/components/Notation';
-import { type EngineVerdict, lostPercent, percent } from '@/analysis/quality';
+import { type EngineVerdict, lostPercent, shareText } from '@/analysis/quality';
 import { qualityTip, TippedBadge, verdictText } from '@/components/QualityBadge';
 import { HeadingTip, Tip } from '@/components/Tip';
 import type { Mark } from '@/progress/progress';
@@ -133,9 +133,12 @@ interface Props {
  * that no row lists (`stepRows`), and every row whose move serves one says
  * how under it (`steps`): leads to a trap, sets it, or punishes the mistake.
  * An opened guide's replies always show their share, the chance the
- * opponent plays them. Where any row shows how its move changes the
- * position, every row Stockfish has judged does, in pawns: example, an
- * opened guide's mistake among Stockfish's top moves.
+ * opponent plays them. In a list of Stockfish's top moves, every row
+ * Stockfish has judged says in pawns how its move changes the position, so
+ * an opened guide's mistake listed after them does too.
+ * A mistake's cost in winning chances is said in its badge's tooltip, so
+ * the row's numbers are only pawns and shares; until Stockfish has judged
+ * the move, only its label says it.
  *
  * Pointing at a row previews its move on the board; pressing it plays the
  * move when it's the learner's to play. Each row's dot matches its arrow on
@@ -177,22 +180,23 @@ export function CandidateList({
   // The guide's shares show only when it offers a choice: more than one of its rows.
   const guideShares = guideCount > 1 && rows.some(({ share }) => share !== undefined);
   // An opened guide's reply shows its share wherever it is listed: how likely the trap is.
-  const shares = rows.map(({ move, share }) => {
+  const rowShares = rows.map(({ move, share }) => {
     const step = steps?.get(move.uci);
     return (guideShares ? share : undefined) ?? (step?.kind === 'reply' ? step.share : undefined);
   });
-  const firstShare = shares.findIndex((share) => share !== undefined);
+  const firstShare = rowShares.findIndex((share) => share !== undefined);
   // Stockfish's top moves say in pawns how each changes the position; so does every judged row beside them.
   const showsEvaluations = rows.some((row) => row.engine && row !== engineBest);
+  // Empty where Stockfish hasn't judged the move yet, so the column keeps its room.
   const evaluation = ({ move, engine }: Candidate) =>
-    engine?.label ?? verdicts?.get(move.uci)?.change.label;
+    engine?.label ?? verdicts?.get(move.uci)?.change.label ?? '';
   const shownMarks = new Set(
     rows.map(({ move }) => marks.get(move.uci)).filter((mark) => mark !== undefined),
   );
   const compact = density === 'compact';
   const styles = compact ? COMPACT : COMFORTABLE;
   const labelled = useLabelled();
-  const sharesTip = firstShare < 0 ? undefined : shareTip;
+  const headingTip = firstShare < 0 ? undefined : shareTip;
   // Showing or hiding the rare rows slides the rows below and fades them in or out.
   // Another position's moves are another list, so leaving one with its rare rows shown
   // swaps the rows at once instead of fading them, while rows reordered in one position
@@ -217,12 +221,11 @@ export function CandidateList({
             leadsTo={compact && !leadsAlways ? undefined : leadsTo(candidate)}
             styles={styles}
             evaluation={showsEvaluations ? evaluation(candidate) : undefined}
-            evaluationSlot={showsEvaluations}
-            share={shares[index]}
+            share={rowShares[index]}
             // Every row keeps room for a share once one has one, so the columns line up.
             shareSlot={firstShare >= 0}
             // Once, on the top share: every row's would repeat it to screen readers.
-            shareTip={compact && index === firstShare ? sharesTip : undefined}
+            shareTip={compact && index === firstShare ? shareTip : undefined}
             playable={playable}
             onPlay={onPlay}
             onPoint={onPoint}
@@ -256,8 +259,8 @@ export function CandidateList({
   return (
     <Stack style={labelled}>
       <View style={styles.head}>
-        {sharesTip ? (
-          <HeadingTip tip={sharesTip}>
+        {headingTip ? (
+          <HeadingTip tip={headingTip}>
             <Eyebrow>{title}</Eyebrow>
           </HeadingTip>
         ) : (
@@ -343,10 +346,11 @@ interface RowProps {
   readonly leadsTo?: string;
   /** The list's density's styles. */
   readonly styles: Styles;
-  /** How the move changes the position for the learner, in pawns ("+2.9"), when the list shows it. */
+  /**
+   * How the move changes the position for the learner, in pawns ("+2.9"),
+   * when the list shows it: empty while Stockfish judges the move.
+   */
   readonly evaluation?: string;
-  /** Some row of the list shows how its move changes the position, so this one keeps room for it. */
-  readonly evaluationSlot: boolean;
   /** The move's share of the games, when worth showing. */
   readonly share?: number;
   /** Some row of the list shows a share, so this one keeps room for one. */
@@ -376,7 +380,6 @@ function Row({
   leadsTo,
   styles,
   evaluation,
-  evaluationSlot,
   share,
   shareSlot,
   shareTip,
@@ -397,6 +400,7 @@ function Row({
   const cost = opportunity && !mates ? mistakeCost(reply, verdict) : undefined;
   // Said in the badge's tooltip, not on the row, whose numbers are pawns and shares.
   const costWords = cost === undefined ? undefined : costTip(cost);
+  const verdictWords = verdict && verdictText(verdict);
   const stepped = step && stepCaption(step);
   // The board marks Stockfish's best, the top move listed beside the guide's.
   const hollow = candidate.rare || added || (engine && !main && !topEngine);
@@ -410,9 +414,9 @@ function Row({
       accessibilityLabel={[
         san,
         book && qualityLooks[book].name,
-        share !== undefined && `${percent(share)} of games`,
+        share !== undefined && `${shareText(share)} of games`,
         topEngine ? TOP_ENGINE_MOVE : engine?.description,
-        verdict && verdictText(verdict),
+        verdictWords,
         costWords,
         reply?.best && BEST_DEFENCE.tip,
         mates && MATES,
@@ -461,11 +465,11 @@ function Row({
           {topEngine ? (
             <TippedBadge quality="best" size={styles.badgeSize} tip={TOP_ENGINE_TIP} />
           ) : null}
-          {verdict ? (
+          {verdict && verdictWords ? (
             <TippedBadge
               quality={verdict.quality}
               size={styles.badgeSize}
-              tip={costWords ? `${verdictText(verdict)}. ${costWords}.` : verdictText(verdict)}
+              tip={costWords ? `${verdictWords}. ${costWords}.` : verdictWords}
             />
           ) : null}
           {mates ? (
@@ -497,24 +501,32 @@ function Row({
           </Text>
         ) : null}
       </View>
-      {evaluationSlot ? (
+      {evaluation === undefined ? null : (
         <Text role="caption" tone="secondary" style={styles.evaluation}>
           {evaluation}
         </Text>
-      ) : null}
-      {share === undefined ? (
-        shareSlot && <View style={styles.shareSlot} />
-      ) : (
+      )}
+      {share === undefined && !shareSlot ? null : (
+        // A row without a share keeps its room, empty.
         <View style={styles.share}>
           {/* A compact row has no room for the bar. */}
           {styles.compact ? null : (
-            <View style={[styles.track, { backgroundColor: color.tones.neutral.subtle }]}>
-              <View style={[styles.fillBar, { width: `${share * 100}%`, backgroundColor: tone }]} />
+            <View
+              style={[
+                styles.track,
+                share !== undefined && { backgroundColor: color.tones.neutral.subtle },
+              ]}
+            >
+              {share === undefined ? null : (
+                <View
+                  style={[styles.fillBar, { width: `${share * 100}%`, backgroundColor: tone }]}
+                />
+              )}
             </View>
           )}
           <ShareTip tip={shareTip}>
             <Text role="caption" tone="secondary" style={styles.percent}>
-              {percent(share)}
+              {share === undefined ? '' : shareText(share)}
             </Text>
           </ShareTip>
         </View>
@@ -593,9 +605,6 @@ const STATIC = StyleSheet.create({
 
 /** A share's least width, which holds 100% in caption text: larger text widens it. */
 const SHARE_WIDTH = 32;
-/** A share's bar's width, and the space between it and the share. */
-const TRACK_WIDTH = 52;
-const SHARE_GAP = 8;
 /** An evaluation's least width, which holds its longest label (as −9.9 or −M12) in caption text. */
 const EVALUATION_WIDTH = 44;
 
@@ -642,8 +651,6 @@ function rowStyles({ inset, gap, dot, san, badge, row }: Metrics, compact: boole
     toggle: { paddingLeft: inset + dot + gap },
     // Off the web, too long a move shrinks to its line (`SHRINK_TO_LINE`) rather than push its badge over the share.
     san: { fontFamily: fonts.mono, fontSize: san, flexShrink: 1 },
-    // A row without a share keeps its room: a compact row's share has no bar.
-    shareSlot: { width: compact ? SHARE_WIDTH : TRACK_WIDTH + SHARE_GAP + SHARE_WIDTH },
   });
   return { ...SAME, ...sheet, badgeSize: badge, compact };
 }
@@ -663,8 +670,8 @@ const SAME = StyleSheet.create({
   title: { flexDirection: 'row', alignItems: 'center', gap: TITLE_GAP },
   risk: { textTransform: 'capitalize' },
   mate: { fontFamily: fonts.mono, fontWeight: '600' },
-  share: { flexDirection: 'row', alignItems: 'center', gap: SHARE_GAP },
-  track: { width: TRACK_WIDTH, height: 4, borderRadius: 2, overflow: 'hidden' },
+  share: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  track: { width: 52, height: 4, borderRadius: 2, overflow: 'hidden' },
   fillBar: { height: '100%', borderRadius: 2 },
   percent: { minWidth: SHARE_WIDTH, textAlign: 'right', fontFamily: fonts.mono },
   evaluation: { minWidth: EVALUATION_WIDTH, textAlign: 'right', fontFamily: fonts.mono },
