@@ -1,11 +1,7 @@
 /**
  * The trap family report (piece A1 of docs/plans/trap-families.md): every
- * answered mistake on a lesson's set-up trees, grouped by the move that
- * punishes it (`familiesOf`), with a link to each board in the live app.
- * Two checks the plan asks for come after: the quiet punishing moves a pawn
- * capture still splits (Qe5 and QxPe5), and the same mistakes grouped instead by our pieces
- * before the mistake and what the trap wins (`partsKey`), an exploratory
- * key the plan's decision 1 weighs. Usage: `USAGE` below.
+ * answered mistake on a lesson's set-up trees, grouped by trap (`familiesOf`),
+ * with a link to each board in the live app. Usage: `USAGE` below.
  *
  * `--from` finds set-ups as `yarn setups` does, sharing its answers in
  * .cache/opportunities/, then counts each set-up's tree's games as the
@@ -24,13 +20,12 @@ import { type Color, COLORS, parseMoves, playMove, readPositionKey } from '@/gam
 import { type Lesson, type PositionKey, ratingBandIndex, type Uci } from '@/lesson/lesson';
 import { bandLines } from '@/lesson/opportunityGuide';
 import {
+  answerGroups,
   familiesOf,
   familyId,
   lessonSetupLines,
   type SetupLines,
-  type TrapFamily,
   type TrapMember,
-  trapName,
 } from '@/opportunity/families';
 import { findSetups } from '@/opportunity/setups';
 import { walkTo } from '@/opportunity/walk';
@@ -41,7 +36,6 @@ import { startOf } from './engineCheck';
 import { FIND_BAND, positionHost, settleFind } from './finderHost';
 import { setupLines } from './guideSetups';
 import { readLessonFile } from './register';
-import { partsKey } from './trapParts';
 
 const USAGE =
   'Usage: yarn families <lesson> [--band 1400] [--examples 3] [--json] [--out report.md]\n' +
@@ -55,7 +49,6 @@ interface Source {
   readonly side: Color;
   readonly start: Chess;
   readonly trees: readonly SetupLines[];
-  readonly families: readonly TrapFamily[];
 }
 
 async function main() {
@@ -88,7 +81,6 @@ function lessonSource(lesson: Lesson, rating: number): Source {
     side: lesson.side,
     start: startOf(lesson),
     trees,
-    families: familiesOf(trees),
   };
 }
 
@@ -122,7 +114,6 @@ async function movesSource(moves: string, side: Color | undefined, band: number)
       side,
       start,
       trees,
-      families: familiesOf(trees),
     } satisfies Source;
   } finally {
     host.stop();
@@ -138,118 +129,69 @@ interface Example {
   readonly answer: Uci;
 }
 
-/** A family, or a group by our set-up's pieces, as the report shows it: its name, how many positions, and a few boards. */
+/** A family as the report shows it: its name, how many positions, and a few boards. */
 interface ReportGroup {
   readonly name: string;
   readonly positions: number;
   readonly examples: readonly Example[];
 }
 
-/** A group by our set-up's pieces: a `ReportGroup` and the punishing moves it holds. */
-interface PartsGroup extends ReportGroup {
-  readonly answers: readonly string[];
-}
-
 /** What the report says (`--json` writes it as it is). */
 interface FamilyReport {
   readonly title: string;
   readonly setups: number;
-  /** Answered mistakes, once per position and punishing move. */
+  /** Answered mistakes, once per position. */
   readonly mistakes: number;
+  /** Mistakes in no family: their answers aim at nothing (`trapKey`). */
+  readonly aimless: number;
   /** The families spanning two or more positions, largest first, and how many mistakes they hold. */
   readonly families: readonly ReportGroup[];
   readonly inFamilies: number;
-  /** Pairs of families one pawn capture on the landing square splits (Qe5 and QxPe5), largest first. */
-  readonly pawnPairs: readonly (readonly [ReportGroup, ReportGroup])[];
-  readonly parts: PartsReport;
-}
-
-/** The mistakes grouped by our set-up's pieces (`partsKey`). */
-interface PartsReport {
-  /** The groups spanning two or more positions, largest first, and how many mistakes they hold. */
-  readonly groups: readonly PartsGroup[];
-  readonly inGroups: number;
-  /** Mistakes without a key: their line wins nothing, or none of our pieces bear on what it wins. */
-  readonly unknown: number;
-  /** How many groups a family of two or more positions falls into, on average. */
-  readonly spread: number;
 }
 
 function familyReport(source: Source, examples: number): FamilyReport {
-  const { families, trees } = source;
+  const { trees } = source;
   const lines = new Map(trees.map(({ setup, line }) => [setup, line]));
-  const group = (name: string, members: readonly TrapMember[]): ReportGroup => ({
-    name,
-    positions: members.length,
-    examples: boards(source, lines, members, examples),
-  });
-  const reports = new Map<TrapFamily, ReportGroup>();
-  const named = (family: TrapFamily) => {
-    const report = reports.get(family) ?? group(familyId(family.key), family.members);
-    reports.set(family, report);
-    return report;
-  };
+  const groups = answerGroups(trees);
+  const families = familiesOf(groups);
   const shared = families.filter(({ members }) => members.length > 1);
+  const mistakes = positions(groups);
   return {
     title: source.title,
     setups: trees.length,
-    mistakes: sum(families.map(({ members }) => members.length)),
-    families: shared.map(named),
-    inFamilies: sum(shared.map(({ members }) => members.length)),
-    pawnPairs: pawnPairs(families).map(([quiet, pawn]) => [named(quiet), named(pawn)] as const),
-    parts: partsReport(source, group),
+    mistakes,
+    aimless: mistakes - positions(families),
+    families: shared.map(({ key, members }) => ({
+      name: familyId(key),
+      positions: members.length,
+      examples: boards(source, lines, members, examples),
+    })),
+    inFamilies: positions(shared),
   };
 }
+
+/** The positions `holders` hold, each once though it holds two answers. */
+const positions = (holders: readonly { members: readonly TrapMember[] }[]) =>
+  new Set(holders.flatMap(({ members }) => members.map(({ key }) => key))).size;
 
 /** `part` of `whole` as a percentage, none of nothing. */
 const share = (part: number, whole: number) => (whole ? percent(part / whole) : '0%');
 
-const sum = (values: readonly number[]) => values.reduce((total, n) => total + n, 0);
-
 function markdown(report: FamilyReport): string {
   const links = ({ examples }: ReportGroup) =>
     examples.map(({ label, href }) => `[${label}](${href})`).join(', ');
-  const { parts } = report;
-  const pairSize = ([a, b]: readonly [ReportGroup, ReportGroup]) => a.positions + b.positions;
   return [
     `# Trap families: ${report.title}`,
     '',
-    `${report.setups} set-ups. ${report.mistakes} answered mistakes, counted once per position and punishing move. ${report.inFamilies} of them (${share(report.inFamilies, report.mistakes)}) are in the ${report.families.length} families that span two or more positions.`,
+    `${report.setups} set-ups. ${report.mistakes} answered mistakes, counted once per position. ${report.aimless} of them aim at nothing, so are in no family. ${report.inFamilies} (${share(report.inFamilies, report.mistakes)}) are in the ${report.families.length} families that span two or more positions.`,
     '',
-    "Key: the punishing piece, what it takes after the `x` (P pawn, N knight, B bishop, R rook, Q queen), its landing square, `+` check, `#` mate. Each link opens the board before the mistake; step forward for the mistake, then the answer. Members are listed the likeliest reached first (by the opponent's moves only).",
+    "Key: the side, the punishing move (`x` wins what it takes, `+` check, `#` mate), its targets, and after `+` our pieces it needs, each a piece on its square (P pawn, N knight, B bishop, R rook, Q queen, K king). Each link opens the board before the mistake; step forward for the mistake, then the answer. Members are listed the likeliest reached first (by the opponent's moves only).",
     '',
     '| Family | Positions | Boards |',
     '| --- | --- | --- |',
     ...report.families.map(
       (family) => `| ${family.name} | ${family.positions} | ${links(family)} |`,
     ),
-    '',
-    '## Pawn captures',
-    '',
-    report.pawnPairs.length
-      ? `${report.pawnPairs.length} quiet punishing moves come both with and without taking a pawn on the landing square (a check or a mate counts as one family either way), holding ${sum(report.pawnPairs.map(pairSize))} positions between them. Merging each pair, the largest first: ${report.pawnPairs
-          .slice(0, 12)
-          .map(
-            ([quiet, pawn]) =>
-              `${quiet.name} (${quiet.positions}) + ${pawn.name} (${pawn.positions})`,
-          )
-          .join(', ')}.`
-      : 'No quiet punishing move comes both with and without taking a pawn.',
-    '',
-    "## By our set-up's pieces",
-    '',
-    `Key: what the trap wins (the king where it mates, else the most valuable piece our moves take on the answer's line, following the opponent's likeliest replies, else the most valuable piece we would win next where the line stops) and our pieces, not pawns, aimed at it before the mistake: attacking its square (for a king, its square or one beside it), through one piece, or attacking a piece of theirs that guards it. Example: "N c6 ← BQ" is a knight on c6 that a bishop and the queen bear on.`,
-    '',
-    `${parts.groups.length} groups span two or more positions and hold ${parts.inGroups} of ${report.mistakes} mistakes (${share(parts.inGroups, report.mistakes)}); ${parts.groups.filter(({ answers }) => answers.length > 1).length} of them mix two or more punishing moves. ${parts.unknown} mistakes have no key: their line wins nothing, or none of our pieces bear on what it wins. A family of two or more positions falls into ${parts.spread.toFixed(1)} groups on average.`,
-    '',
-    '| Wins ← our pieces | Positions | Punishing moves | Boards |',
-    '| --- | --- | --- | --- |',
-    ...parts.groups
-      .slice(0, 40)
-      .map(
-        (group) =>
-          `| ${group.name} | ${group.positions} | ${group.answers.join(' ')} | ${links(group)} |`,
-      ),
     '',
   ].join('\n');
 }
@@ -285,70 +227,6 @@ function boards(
     });
   }
   return examples;
-}
-
-/**
- * The families whose keys differ only in taking a pawn on the landing
- * square (Qe5 and QxPe5; a check or a mate never does), as pairs (without,
- * with), the most positions first.
- */
-function pawnPairs(families: readonly TrapFamily[]): (readonly [TrapFamily, TrapFamily])[] {
-  const quiet = new Map(
-    families.filter(({ key }) => !key.takes).map((family) => [familyId(family.key), family]),
-  );
-  const size = ([a, b]: readonly [TrapFamily, TrapFamily]) => a.members.length + b.members.length;
-  return families
-    .flatMap((family) => {
-      const other =
-        family.key.takes === 'pawn' && quiet.get(familyId({ ...family.key, takes: undefined }));
-      return other ? [[other, family] as const] : [];
-    })
-    .sort((a, b) => size(b) - size(a));
-}
-
-/**
- * The same mistakes grouped by our set-up's pieces instead (decision 1's
- * alternative, `partsKey`), to see whether that key joins what the issue
- * calls one trap (Bxb7 after 7.Ba6 and Ne5 after 7.Bb5 in the London
- * 6.Qa4).
- */
-function partsReport(
-  source: Source,
-  group: (name: string, members: readonly TrapMember[]) => ReportGroup,
-): PartsReport {
-  const trees = new Map(source.trees.map((tree) => [tree.setup, tree]));
-  const groups = new Map<string, { members: TrapMember[]; answers: Set<string> }>();
-  // How many groups each family of two or more positions falls into.
-  const spread: number[] = [];
-  let unknown = 0;
-  for (const family of source.families) {
-    const keys = new Set<string>();
-    for (const member of family.members) {
-      const key = partsKey(trees.get(member.setup)!, member);
-      if (!key) {
-        unknown++;
-        continue;
-      }
-      keys.add(key);
-      const found = groups.get(key) ?? { members: [], answers: new Set() };
-      groups.set(key, found);
-      found.members.push(member);
-      found.answers.add(trapName(family.key));
-    }
-    if (family.members.length > 1) spread.push(keys.size);
-  }
-  const shared = [...groups]
-    .filter(([, { members }]) => members.length > 1)
-    .sort((a, b) => b[1].members.length - a[1].members.length);
-  return {
-    groups: shared.map(([key, { members, answers }]) => ({
-      ...group(key, members),
-      answers: [...answers],
-    })),
-    inGroups: sum(shared.map(([, { members }]) => members.length)),
-    unknown,
-    spread: spread.length ? sum(spread) / spread.length : 0,
-  };
 }
 
 main().catch((error: unknown) => {

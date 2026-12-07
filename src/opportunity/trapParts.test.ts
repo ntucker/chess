@@ -65,15 +65,19 @@ describe('trapParts', () => {
   it('says what the answer does: mates, wins the piece it takes, hits, or nothing', () => {
     const qh2 = after(...STAFFORD, 'Nc3', 'Bc5', 'Bc4', 'Ng4', 'O-O', 'Qh4', 'Qf3');
     expect(trapParts(qh2, 'h4h2').aim).toEqual({ kind: 'mate' });
-    // A hanging rook: the arrow's head names it, so it isn't a target too.
+    // A hanging rook taken with check: the arrow's head names the rook, so only the king is a target.
     const rook = parsePosition('4k3/8/8/8/r7/8/8/3QK3 w - - 0 1')!;
     expect(trapParts(rook, 'd1a4')).toMatchObject({
-      aim: { kind: 'wins', takes: parseSquare('a4') },
-      targets: [],
+      aim: { kind: 'wins', takes: parseSquare('a4'), check: true },
+      targets: [parseSquare('e8')],
     });
     // En passant takes the pawn behind the landing square.
     const passant = parsePosition('4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 1')!;
-    expect(trapParts(passant, 'e5d6').aim).toEqual({ kind: 'wins', takes: parseSquare('d5') });
+    expect(trapParts(passant, 'e5d6').aim).toEqual({
+      kind: 'wins',
+      takes: parseSquare('d5'),
+      check: false,
+    });
     const ng4 = after(...STAFFORD, 'Nc3', 'Bc5', 'Bc4');
     expect(trapParts(ng4, 'f6g4').aim).toEqual({
       kind: 'hits',
@@ -81,6 +85,12 @@ describe('trapParts', () => {
       targets: [parseSquare('f2')],
     });
     expect(trapParts(Chess.default(), 'e2e4').aim).toBeUndefined();
+  });
+
+  it('never marks the piece the answer takes, en passant too', () => {
+    // exd6+ wins the pawn with check while the bishop holds d6.
+    const checking = parsePosition('8/2k5/8/3pP3/5B2/8/8/4K3 w - d6 0 1')!;
+    expect(named(checking, 'e5d6')).toEqual({ targets: ['c7'], backers: ['f4'], boxers: [] });
   });
 
   it('marks nothing where nothing tests the answer: a quiet move that wins nothing next', () => {
