@@ -240,7 +240,7 @@ function trapsIn(group: AnswerGroup): ReadonlyMap<string, TrapFamily> {
     const id = familyId(key);
     const trap = found.get(id) ?? { key, members: [] };
     found.set(id, trap);
-    if (!trap.members.some(({ key }) => key === member.key)) trap.members.push(member);
+    if (!trap.members.some(({ key: board }) => board === member.key)) trap.members.push(member);
   }
   trapsByGroup.set(group, found);
   return found;

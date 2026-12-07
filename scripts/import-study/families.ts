@@ -142,7 +142,7 @@ interface FamilyReport {
   readonly setups: number;
   /** Answered mistakes, once per position. */
   readonly mistakes: number;
-  /** Mistakes whose answer aims at nothing, so in no family (`trapKey`). */
+  /** Mistakes in no family: their answers aim at nothing (`trapKey`). */
   readonly aimless: number;
   /** The families spanning two or more positions, largest first, and how many mistakes they hold. */
   readonly families: readonly ReportGroup[];
@@ -155,9 +155,6 @@ function familyReport(source: Source, examples: number): FamilyReport {
   const groups = answerGroups(trees);
   const families = familiesOf(groups);
   const shared = families.filter(({ members }) => members.length > 1);
-  // A board can hold two answers, so count boards, not members.
-  const positions = (holders: readonly { members: readonly TrapMember[] }[]) =>
-    new Set(holders.flatMap(({ members }) => members.map(({ key }) => key))).size;
   const mistakes = positions(groups);
   return {
     title: source.title,
@@ -172,6 +169,10 @@ function familyReport(source: Source, examples: number): FamilyReport {
     inFamilies: positions(shared),
   };
 }
+
+/** The positions `holders` hold, each once though it holds two answers. */
+const positions = (holders: readonly { members: readonly TrapMember[] }[]) =>
+  new Set(holders.flatMap(({ members }) => members.map(({ key }) => key))).size;
 
 /** `part` of `whole` as a percentage, none of nothing. */
 const share = (part: number, whole: number) => (whole ? percent(part / whole) : '0%');
