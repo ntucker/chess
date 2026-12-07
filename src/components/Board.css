@@ -104,6 +104,38 @@ cg-board piece.taken {
   opacity: 0;
 }
 /*
+ * A cut (the board's `previewCut`): the preview's pieces that differ from the
+ * last board fade out and the new ones fade in, in place; nothing slides. The
+ * times are CUT_TIMES in Board.tsx. Reduced motion cuts at once.
+ */
+cg-preview piece.leaving {
+  opacity: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .preview-cut cg-board piece,
+  .preview-cut cg-preview piece {
+    transition: opacity var(--cut-in) ease-out var(--cut-inDelay);
+  }
+  .preview-cut cg-board piece.away,
+  .preview-cut cg-board piece.taken,
+  .preview-cut cg-preview piece.leaving {
+    transition: opacity var(--cut-out) ease-in;
+  }
+  .preview-cut cg-preview piece.arriving {
+    animation: preview-cut-in var(--cut-in) ease-out var(--cut-inDelay) backwards;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .preview-cut cg-board piece {
+    transition: none;
+  }
+}
+@keyframes preview-cut-in {
+  from {
+    opacity: 0;
+  }
+}
+/*
  * A game's ending (src/board/endingAct.ts), put on the board by stageEnding
  * in Board.tsx. The house goes dark around the learner's king; the winner's
  * king stands in gold and the mated king, greyed, is cut through the crown,

@@ -196,6 +196,12 @@ export interface GuideRowPreview {
    * answered mistake, whose preview marks its trap's pieces instead.
    */
   readonly ideas?: readonly Idea[];
+  /**
+   * A board of a mistake row's trap family, which its chip steps through
+   * (`RowFamily`): the row's id and the board's place among them. The board
+   * cuts to it rather than sliding.
+   */
+  readonly step?: { readonly row: string; readonly index: number };
 }
 
 /** What an opportunity's row previews: a list row its set-up, a guide row its last moves. */

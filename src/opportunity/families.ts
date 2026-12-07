@@ -13,8 +13,14 @@ import { type Color, positionKey, readPositionKey } from '@/game/replay';
 import { cached } from '@/lesson/cache';
 import type { Lesson, PositionKey, Uci } from '@/lesson/lesson';
 import { lessonOpportunities } from '@/lesson/opportunities';
-import { bandLines, type GuideLines } from '@/lesson/opportunityGuide';
+import {
+  bandLines,
+  type GuideLines,
+  guideRows,
+  type OpportunityGuide,
+} from '@/lesson/opportunityGuide';
 import { setupTree } from '@/lesson/setupTree';
+import type { GuideRowPreview } from '@/lesson/view';
 
 import { type Aim, trapParts } from './trapParts';
 
@@ -93,6 +99,13 @@ export function trapName({ role, to, promotes, aim, check }: TrapKey): string {
   return `${roleLetter(role)}${aim === 'wins' ? 'x' : ''}${makeSquare(to)}${promotes ? `=${roleLetter(promotes)}` : ''}${mark}`;
 }
 
+/**
+ * `key` as its chip names it, written as a move is, which the learner's
+ * notation draws: `Qh2#`, `Bxd4`, a pawn's `xd5`.
+ */
+export const trapChipName = (key: TrapKey): string =>
+  key.role === 'pawn' ? trapName(key).slice(1) : trapName(key);
+
 /** `key` as one string, equal for equal keys, our needed pieces after `+`: `black Qh2# Kg1 +Ng4`. */
 export const familyId = (key: TrapKey) =>
   [
@@ -123,6 +136,75 @@ export interface TrapFamily {
   readonly key: TrapKey;
   readonly members: readonly TrapMember[];
 }
+
+/**
+ * A mistake row's family as its chip steps through it (docs/plans/trap-families.md,
+ * piece C): each member's board, the row's own first, then the others, the
+ * likeliest reached first. A board is a guide row's preview of the position the
+ * mistake is played in, with the mistake and its answer drawn.
+ */
+export interface RowFamily {
+  readonly key: TrapKey;
+  readonly boards: readonly GuideRowPreview[];
+}
+
+const rowFamilies = new WeakMap<OpportunityGuide, Map<string, ReadonlyMap<string, RowFamily>>>();
+
+/**
+ * The family of each of `guide`'s answered mistake rows, by the row's id,
+ * where `lesson`'s set-up trees in `band` hold the same trap at another
+ * position (`trapFamily`); a row whose trap is nowhere else has none.
+ * Works for a saved or found set-up's guide too: its rows join the lesson's
+ * families by their keys. Worked out once per guide and band, `guide` being
+ * one of `lesson`'s.
+ */
+export function guideFamilies(
+  lesson: Lesson,
+  band: number | undefined,
+  guide: OpportunityGuide,
+): ReadonlyMap<string, RowFamily> {
+  return cached(rowFamilies, guide, `${band}`, () => {
+    const found = new Map<string, RowFamily>();
+    for (const row of guideRows(guide)) {
+      if (row?.cost === undefined || !row.answer) continue;
+      const key = trapKey(readPositionKey(row.after)!, row.answer.uci);
+      const others =
+        key && trapFamily(lesson, band, key)?.members.filter((member) => member.key !== row.after);
+      if (!key || !others?.length) continue;
+      // A row's path ends with its answer, a member's moves with the mistake.
+      const own = { setup: guide.key, moves: row.path.slice(0, -1), answer: row.answer.uci };
+      const boards = [memberBoard(own), ...others.map(keptBoard)].map((board, index) => ({
+        ...board,
+        step: { row: row.id, index },
+      }));
+      found.set(row.id, { key, boards });
+    }
+    return found;
+  });
+}
+
+/**
+ * The board of `family` a press of its chip shows after board `shown`, none
+ * shown counting as the row's own: the first press shows the likeliest of the
+ * others, since the row's own is what pointing at the row previews.
+ */
+export const nextBoard = ({ boards }: RowFamily, shown?: number) =>
+  boards[((shown ?? 0) + 1) % boards.length];
+
+/** `member`'s board: the position its mistake is played in, with the mistake and the answer. */
+function memberBoard({
+  setup,
+  moves,
+  answer,
+}: Pick<TrapMember, 'setup' | 'moves' | 'answer'>): GuideRowPreview {
+  const at = moves.slice(0, -1).reduce(played, readPositionKey(setup)!);
+  return { kind: 'guideRow', at: positionKey(at), reply: moves.at(-1), mistake: true, answer };
+}
+
+/** A family member's board (`memberBoard`), kept, since each of its family's mistake rows shows it. */
+const memberBoards = new WeakMap<TrapMember, Map<string, GuideRowPreview>>();
+const keptBoard = (member: TrapMember) =>
+  cached(memberBoards, member, '', () => memberBoard(member));
 
 /** A set-up's lines read in one band (`GuideLines`), the moves into it, and how likely the board reaches it, where known. */
 export interface SetupLines {

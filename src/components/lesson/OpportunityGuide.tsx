@@ -24,6 +24,7 @@ import {
 import { sameOpportunity } from '@/lesson/peek';
 import { mistakeTip } from '@/lesson/trapMarks';
 import type { GuideRowPreview } from '@/lesson/view';
+import { nextBoard, type RowFamily, trapChipName } from '@/opportunity/families';
 import type { SetupMeasureRun } from '@/opportunity/useFinder';
 import type { Mark } from '@/progress/progress';
 import { type Density, FadingScroll, useKeepInView } from '@/theme/Narrow';
@@ -59,6 +60,11 @@ interface Props {
    * neither jump nor preview.
    */
   readonly practice?: readonly GuideReply[];
+  /**
+   * Each mistake row's trap family, by the row's id (`guideFamilies`): its
+   * chip steps the board through the family's boards. A row with none has no chip.
+   */
+  readonly families?: ReadonlyMap<string, RowFamily>;
   /** The learner picks a row: the game goes to that branch, `path` the moves from the set-up. */
   readonly onJump: (path: readonly Uci[]) => void;
   /** The guide row the board previews, if any. */
@@ -102,6 +108,7 @@ export function OpportunityGuide({
   place,
   marks,
   practice,
+  families,
   onJump,
   previewed,
   onPreview,
@@ -112,13 +119,27 @@ export function OpportunityGuide({
   density,
 }: Props) {
   const row = (reply?: GuideReply) => guideRowPreview(guide, reply);
+  // The board of `reply`'s trap family the board shows, by its index, if it shows one.
+  const shownStep = (reply?: GuideReply) =>
+    reply && previewed?.step?.row === reply.id ? previewed.step.index : undefined;
   const previewing: Previewing = {
     row,
-    onPreview: (reply) => onPreview(row(reply)),
+    // Pointing at a row whose chip steps the board keeps its step.
+    onPreview: (reply) => {
+      if (shownStep(reply) === undefined) onPreview(row(reply));
+    },
     onPreviewEnd,
-    previews: (reply) => previewed !== undefined && sameOpportunity(previewed, row(reply)),
+    previews: (reply) =>
+      previewed !== undefined &&
+      (shownStep(reply) !== undefined || sameOpportunity(previewed, row(reply))),
   };
-  const folding = guideFolding(place, marks, onJump, previewing, density);
+  const stepping = (reply: GuideReply): Stepping | undefined => {
+    const family = families?.get(reply.id);
+    if (!family) return undefined;
+    const shown = shownStep(reply);
+    return { family, shown, onStep: () => onPreview(nextBoard(family, shown)) };
+  };
+  const folding = guideFolding(place, marks, onJump, previewing, stepping, density);
   // Escape, and Android's Back, close it as they would a dialog.
   useCloseKeys(onBack);
   // Its preview goes with it. Each row ends its own; a measure filling in can change a pointed
@@ -211,6 +232,14 @@ export const STOPPED_SHORT = 'The search stopped short: an engine or lichess fai
 
 const RETRY_TIP = `${STOPPED_SHORT} Try again`;
 
+/** A mistake row's trap family, the board of it shown, if one, and showing the next. */
+interface Stepping {
+  readonly family: RowFamily;
+  /** The board of `family` the board shows, by its index; none while it shows none of them. */
+  readonly shown?: number;
+  readonly onStep: () => void;
+}
+
 /** What previewing a row does: the board shows `reply`'s row, or "Get there"'s without one. */
 interface Previewing {
   /** What `reply`'s row previews, or "Get there"'s without one. */
@@ -256,6 +285,7 @@ function guideFolding(
   marks: ReadonlyMap<string, Mark>,
   onJump: (path: readonly Uci[]) => void,
   previewing: Previewing,
+  stepping: (reply: GuideReply) => Stepping | undefined,
   density: Density,
 ): Folding<GuideReply> {
   return {
@@ -272,6 +302,7 @@ function guideFolding(
         here={place.playing.has(reply.id)}
         onJump={onJump}
         previewing={previewing}
+        stepping={stepping(reply)}
         compact={density === 'compact'}
       />
     ),
@@ -356,6 +387,7 @@ function ReplyRow({
   here,
   onJump,
   previewing,
+  stepping,
   compact,
 }: {
   readonly reply: GuideReply;
@@ -364,6 +396,7 @@ function ReplyRow({
   readonly here: boolean;
   readonly onJump: (path: readonly Uci[]) => void;
   readonly previewing: Previewing;
+  readonly stepping?: Stepping;
   readonly compact: boolean;
 }) {
   const { move, answer, share, cost, best, end } = reply;
@@ -398,6 +431,7 @@ function ReplyRow({
       onPress={() => onJump(reply.path)}
       previewing={previewing}
       reply={reply}
+      stepping={stepping}
     />
   );
 }
@@ -433,6 +467,7 @@ function GuideRow({
   onPress,
   previewing,
   reply,
+  stepping,
 }: {
   readonly mark?: MarginMark;
   readonly theirs?: GuideMove;
@@ -452,6 +487,8 @@ function GuideRow({
   readonly previewing: Previewing;
   /** The reply the row is, which it previews; none for "Get there". */
   readonly reply?: GuideReply;
+  /** A mistake's trap family, whose chip follows the moves (`FamilyChip`). */
+  readonly stepping?: Stepping;
 }) {
   const { color } = useTheme().theme.semantic;
   const { accent, danger, neutral } = color.tones;
@@ -472,16 +509,29 @@ function GuideRow({
     previewing.onPreviewEnd,
     previewing.previews(reply),
   );
+  const press = () => {
+    keepInView();
+    onPress();
+  };
   return (
     <Pressable
       ref={row}
       accessibilityRole="button"
-      accessibilityLabel={rowLabel(label, { share, cost, progress, here })}
+      accessibilityLabel={rowLabel(label, {
+        share,
+        cost,
+        progress,
+        here,
+        boards: stepping?.family.boards.length,
+      })}
       accessibilityHint="Takes the board to this line"
-      onPress={() => {
-        keepInView();
-        onPress();
+      // A screen reader reads the row as one control, the chip inside it with it: it steps as an action.
+      accessibilityActions={stepping ? ROW_ACTIONS : undefined}
+      onAccessibilityAction={({ nativeEvent }) => {
+        if (nativeEvent.actionName === NEXT_TRAP_BOARD) stepping?.onStep();
+        else if (nativeEvent.actionName === 'activate') press();
       }}
+      onPress={press}
       {...previewPress}
       style={({ hovered, pressed }) => [
         styles.row,
@@ -497,9 +547,12 @@ function GuideRow({
           </Tip>
         ) : null}
       </View>
-      <Text role="bodySm" numberOfLines={1} style={styles.moves} aria-hidden>
-        <MovePair theirs={theirs} mistake={mistake} ours={ours} />
-      </Text>
+      <View style={styles.movesAndChip}>
+        <Text role="bodySm" numberOfLines={1} style={styles.movesBesideChip} aria-hidden>
+          <MovePair theirs={theirs} mistake={mistake} ours={ours} />
+        </Text>
+        {stepping ? <FamilyChip {...stepping} /> : null}
+      </View>
       <RowEnd share={share} progress={progress} markSlot={markSlot}>
         {best ? <Chip tone="accent">best</Chip> : null}
         {cost === undefined ? null : <Chip tone="danger">{`−${Math.round(cost * 100)}`}</Chip>}
@@ -513,6 +566,40 @@ function GuideRow({
   );
 }
 
+const NEXT_TRAP_BOARD = 'nextTrapBoard';
+const ROW_ACTIONS = [
+  { name: 'activate' },
+  { name: NEXT_TRAP_BOARD, label: 'Next board with this trap' },
+] as const;
+
+/**
+ * A mistake row's chip for its trap family: the punishing move as the
+ * learner's notation writes it, its capture and check or mate included
+ * ("♞xe4", "♛h2#"), and in its tooltip how many boards it is played on.
+ * Pressing it shows the family's next board (`nextBoard`); it is solid while
+ * the board shows one of them.
+ */
+function FamilyChip({ family: { key, boards }, shown, onStep }: Stepping) {
+  const tip = `${sameTrap(boards.length)}${shown === undefined ? '' : `, board ${shown + 1} shown`}`;
+  return (
+    <Tip tip={tip}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={tip}
+        accessibilityHint="Shows the next board with this trap"
+        onPress={onStep}
+        style={({ hovered, pressed }) => [styles.chip, (hovered || pressed) && styles.chipPointed]}
+      >
+        <Badge variant={shown === undefined ? 'soft' : 'solid'} tone="accent" size="sm">
+          <Notation>{trapChipName(key)}</Notation>
+        </Badge>
+      </Pressable>
+    </Tip>
+  );
+}
+
+const sameTrap = (boards: number) => `Same trap on ${boards} boards`;
+
 /** A row's label: `parts`, then its share of games, the mistake's cost, its progress mark and whether the board is there. */
 function rowLabel(
   parts: readonly (string | false | undefined)[],
@@ -521,12 +608,14 @@ function rowLabel(
     cost,
     progress,
     here,
-  }: { share?: number; cost?: number; progress?: Mark; here?: boolean },
+    boards,
+  }: { share?: number; cost?: number; progress?: Mark; here?: boolean; boards?: number },
 ) {
   return [
     ...parts,
     share !== undefined && `${shareText(share)} of games`,
     cost !== undefined && `gives away ${percent(cost)}`,
+    boards !== undefined && sameTrap(boards),
     progress && SPOKEN_MARKS[progress],
     here && 'where the board is',
   ]
@@ -673,6 +762,9 @@ export const spokenCause = ({ cause }: Guide) =>
 
 const ROW_PAD = 7;
 
+/** A row's moves, set in the move font, shrinking to an ellipsis. */
+const moveText = { minWidth: 0, fontFamily: fonts.mono };
+
 const styles = StyleSheet.create({
   guide: { gap: 12 },
   head: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 38 },
@@ -697,7 +789,11 @@ const styles = StyleSheet.create({
   },
   compactRow: { minHeight: 36 },
   mark: { width: 18, alignItems: 'center' },
-  moves: { flex: 1, minWidth: 0, fontFamily: fonts.mono },
+  moves: { ...moveText, flex: 1 },
+  movesAndChip: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 6 },
+  movesBesideChip: { ...moveText, flexShrink: 1 },
+  chip: { borderRadius: 999, flexShrink: 0 },
+  chipPointed: { opacity: 0.8 },
   end: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 0 },
   share: { fontFamily: fonts.mono },
   mate: { fontWeight: '600' },
