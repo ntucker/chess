@@ -408,6 +408,17 @@ describe('lessonDrawings', () => {
     expect(marks(bc4)).toEqual([{ kind: 'crosshair', square: 'f2', tone: 'target' }]);
     // A reply that is no mistake has no trap to mark.
     expect(marks({ ...bc4, mistake: false })).toEqual([]);
+    // The same mate as a list row's set-up crosshairs the king in place of its ring.
+    const setup = {
+      kind: 'setup',
+      at: keyAfter(...STAFFORD, 'Bc5', 'Bc4', 'Ng4', 'O-O', 'Qh4'),
+      mistake: 'd1f3',
+      reply: 'h4h2',
+      mates: true,
+    } as const;
+    const drawn = lessonDrawings({ ...shown, preview: setup }, view.key, 'black');
+    expect(drawn).toContainEqual({ kind: 'crosshair', square: 'g1', tone: 'target' });
+    expect(drawn).not.toContainEqual(expect.objectContaining({ kind: 'ring' }));
   });
 
   it("labels the pieces of a previewed set-up's idea: what each aims at, its target, and the bait (plan, piece 8)", () => {

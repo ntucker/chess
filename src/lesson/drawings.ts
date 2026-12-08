@@ -82,8 +82,13 @@ function ideasDrawings(ideas: readonly BoardIdea[], shown: PositionKey, learner:
  * and the set-up's pieces labelled where it has an idea.
  */
 function opportunityDrawings(row: OpportunityPreview, learner: Color): Drawing[] {
-  const moves = row.kind === 'setup' ? setupDrawings(row) : guideRowDrawings(row);
-  return [...moves, ...partsMarks(rowTrap(row)), ...setupLabels(row, learner, moves)];
+  const trap = rowTrap(row);
+  // A target's crosshair says what a ring there would: a mated king is the trap's target.
+  const targets = new Set(trap.targets.map(makeSquare));
+  const moves = (row.kind === 'setup' ? setupDrawings(row) : guideRowDrawings(row)).filter(
+    (mark) => mark.kind !== 'ring' || !targets.has(mark.square),
+  );
+  return [...moves, ...partsMarks(trap), ...setupLabels(row, learner, moves)];
 }
 
 /**
@@ -395,7 +400,7 @@ export function ideaTone(idea: BoardIdea, learner: Color): Tone {
 export interface PlaybackFrame extends Pick<Position, 'fen' | 'turn' | 'check'> {
   /** The move that led here; absent on the first frame. */
   readonly move?: Pick<NonNullable<Position['move']>, 'from' | 'to'>;
-  /** The position, where the idea plays moves: a line's or trap's, not a plan's. */
+  /** The position after `move` (the idea's own on the first frame); none on a plan's boards. */
   readonly key?: PositionKey;
 }
 

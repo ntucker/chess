@@ -105,6 +105,11 @@ describe('lessonBoard', () => {
         tone: 'danger',
       })),
     ]);
+    // Before the mistake its pieces stand there too; the g-pawn is none of them.
+    const before = { ...lastPosition(uciLine('f3', 'e5')), key: keyAfter('f3', 'e5') };
+    expect(lessonBoard({ ...playing, frame: before }).drawings).toEqual(
+      lessonBoard(playing).drawings,
+    );
     // A plan's boards have no position to mark, nor has a playback where traps aren't marked.
     expect(lessonBoard({ ...playing, frame: { ...frame, key: undefined } }).drawings).toEqual([]);
     expect(lessonBoard({ ...input, frame }).drawings).toEqual([]);

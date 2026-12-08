@@ -588,7 +588,7 @@ function markedTrap({
     // A trap's moves are its mistake, then the answer that punishes it.
     const [mistake, answer] = playing.idea.type === 'trap' ? playing.idea.moves : [];
     return mistake && answer
-      ? { board: lastStep([mistake], parsePositionKey(playing.at)).key, answer }
+      ? { board: lastStep([mistake], parsePositionKey(playing.at)!).key, answer }
       : undefined;
   }
   const candidate = previewedCandidate(preview);
