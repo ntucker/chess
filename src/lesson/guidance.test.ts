@@ -1,6 +1,7 @@
 import { describe, expect, it } from '@jest/globals';
 
 import type { MoveQuality } from '@/analysis/quality';
+import { sanAt } from '@/game/replay';
 
 import {
   cueActs,
@@ -1022,10 +1023,18 @@ describe('markedTrap', () => {
     expect(shown(TRAP, 'explore', {}, { pointer }).markedTrap).toBeUndefined();
   });
 
-  it('marks nothing in Practice or with "Arrows" off, at rest or on a playback', () => {
-    expect(shown(fallen, 'explore').trapsMarked).toBe(true);
-    expect(shown(fallen, 'practice').trapsMarked).toBe(false);
-    expect(shown(fallen, 'explore', { showMoves: false }).trapsMarked).toBe(false);
+  it('marks a trap playing back: its mistake, answered by its next move', () => {
+    const view = sampleView(TRAP);
+    const [trap] = view.notes;
+    const playing = (switches: LessonSwitches) =>
+      guidance({ picking: false, view, mode: 'explore', switches, playing: trap.note });
+    const { playing: shown, markedTrap } = playing(ALL_ON);
+    const [mistake, answer] = shown!.idea.type === 'trap' ? shown!.idea.moves : [];
+    expect(markedTrap).toEqual({ board: keyAfter(...TRAP, sanAt(shown!.at, mistake!)), answer });
+    expect(playing({ ...ALL_ON, showMoves: false }).markedTrap).toBeUndefined();
+  });
+
+  it('marks nothing in Practice or with "Arrows" off', () => {
     expect(shown(fallen, 'practice', {}, { refutation: 'd1d8' }).markedTrap).toBeUndefined();
     expect(
       shown(fallen, 'explore', { showMoves: false }, { refutation: 'd1d8' }).markedTrap,

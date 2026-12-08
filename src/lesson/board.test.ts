@@ -90,13 +90,14 @@ describe('lessonBoard', () => {
     });
   });
 
-  it("marks a playback's trap pieces right after its mistake, only when traps are marked", () => {
+  it("marks the pieces of the trap playing back that stand on a playback's board", () => {
     const { input } = board(ADVANCE);
     // 1.f3 e5 2.g4? Qh4#: the king and the pieces that box it in.
     const fallen = ['f3', 'e5', 'g4'];
-    const trap = { board: keyAfter(...fallen), answer: 'd8h4' };
-    const frame = { ...lastPosition(uciLine(...fallen)), trap };
-    expect(lessonBoard({ ...input, frame }).drawings).toEqual([
+    const markedTrap = { board: keyAfter(...fallen), answer: 'd8h4' };
+    const frame = { ...lastPosition(uciLine(...fallen)), key: keyAfter(...fallen) };
+    const playing = { ...input, guidance: { ...input.guidance, markedTrap }, frame };
+    expect(lessonBoard(playing).drawings).toEqual([
       { kind: 'crosshair', square: 'e1', tone: 'target' },
       ...['d1', 'f1', 'd2', 'e2', 'h2'].map((square) => ({
         kind: 'brackets',
@@ -104,8 +105,9 @@ describe('lessonBoard', () => {
         tone: 'danger',
       })),
     ]);
-    const off = { ...input.guidance, trapsMarked: false };
-    expect(lessonBoard({ ...input, guidance: off, frame }).drawings).toEqual([]);
+    // A plan's boards have no position to mark, nor has a playback where traps aren't marked.
+    expect(lessonBoard({ ...playing, frame: { ...frame, key: undefined } }).drawings).toEqual([]);
+    expect(lessonBoard({ ...input, frame }).drawings).toEqual([]);
   });
 
   it("draws a set-up's position over the game, with its mistake and reply, and nothing else", () => {

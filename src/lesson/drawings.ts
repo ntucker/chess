@@ -395,14 +395,13 @@ export function ideaTone(idea: BoardIdea, learner: Color): Tone {
 export interface PlaybackFrame extends Pick<Position, 'fen' | 'turn' | 'check'> {
   /** The move that led here; absent on the first frame. */
   readonly move?: Pick<NonNullable<Position['move']>, 'from' | 'to'>;
-  /** A trap's board right after its mistake, whose pieces it marks: the trap, answered by its next move. */
-  readonly trap?: MarkedTrap;
+  /** The position, where the idea plays moves: a line's or trap's, not a plan's. */
+  readonly key?: PositionKey;
 }
 
 /**
  * The boards `idea` steps through from `position`, the position it is
- * checked in: a plan's routes, a line's or trap's moves. A trap's board
- * right after its mistake marks the pieces its answer needs.
+ * checked in: a plan's routes, a line's or trap's moves.
  */
 export function ideaPlayback(idea: PlayedBack, position: Chess): PlaybackFrame[] {
   switch (idea.type) {
@@ -415,17 +414,13 @@ export function ideaPlayback(idea: PlayedBack, position: Chess): PlaybackFrame[]
       }));
     case 'line':
     case 'trap':
-      return Array.from(playLine(idea.moves, position.clone()), ({ pos, key, move }, n) => {
-        // A trap's moves are its mistake, then the answer that punishes it.
-        const answer = idea.type === 'trap' && n === 1 ? idea.moves[1] : undefined;
-        return {
-          fen: makeFen(pos.toSetup()),
-          turn: pos.turn,
-          check: pos.isCheck(),
-          move,
-          ...(answer && { trap: { board: key, answer } }),
-        };
-      });
+      return Array.from(playLine(idea.moves, position.clone()), ({ pos, key, move }) => ({
+        fen: makeFen(pos.toSetup()),
+        turn: pos.turn,
+        check: pos.isCheck(),
+        move,
+        key,
+      }));
   }
 }
 

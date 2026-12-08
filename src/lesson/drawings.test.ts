@@ -259,12 +259,8 @@ describe('ideaPlayback', () => {
     expect(frames[1].move).toMatchObject({ from: 'c6', to: 'e5' });
     expect(frames.map(({ turn }) => turn)).toEqual(frames.map((frame) => fen(frame.fen).turn));
     expect(frames.at(-1)!.turn).toBe('black');
-    // Right after the mistake, the board marks the trap its answer punishes it with.
-    expect(frames.map(({ trap }) => trap)).toEqual([
-      undefined,
-      { board: keyAfter(...TRAP, 'Nxe5'), answer: moves[1] },
-      ...moves.slice(1).map(() => undefined),
-    ]);
+    // Each board's key, on which the trap's pieces are marked where they stand.
+    expect(frames[1].key).toBe(keyAfter(...TRAP, 'Nxe5'));
   });
 
   it('reports check where a move gives it', () => {

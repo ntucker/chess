@@ -4,10 +4,11 @@
  * Example: the Stafford's 8.Qf3? Qh2# under 7...Qh4 needs White's king on g1
  * (the target), Black's g4 knight (a backer) and White's f1 rook (a boxer).
  */
+import type { Chess } from 'chessops/chess';
 import type { Piece, Square } from 'chessops/types';
 import { makeSquare, parseUci } from 'chessops/util';
 
-import { colorName, parsePositionKey, positionKey } from '@/game/replay';
+import { colorName, parsePositionKey } from '@/game/replay';
 import { NO_PARTS, type NeededPiece, type TrapParts, trapParts } from '@/opportunity/trapParts';
 
 import { remember } from './cache';
@@ -31,34 +32,46 @@ export type ShownParts = Omit<TrapParts, 'aim'>;
 
 /**
  * The parts of `trap` that stand where the board `shown` shows them: the
- * same piece on the same square as on the trap's own board, and none on a
- * square in `landed`. Example: holding ...Qxh2 slides the queen to h2, and
- * the king, the g4 knight and the f1 rook still stand. Kept for the boards
- * the pointer moves between, since the board asks as it moves.
+ * same piece on the same square as on the trap's own board. Example:
+ * holding ...Qxh2 slides the queen to h2, and the king, the g4 knight and
+ * the f1 rook still stand.
  */
-export function shownTrap(
-  { board, answer }: MarkedTrap,
-  shown: PositionKey,
-  landed: readonly Square[] = [],
-): ShownParts {
-  return remember(shownTraps, `${board}|${answer}|${shown}|${landed}`, KEPT_TRAPS, () => {
-    const after = parsePositionKey(board);
-    const at = parsePositionKey(shown);
-    if (!after || !at) return NO_PARTS;
-    const stands = (square: Square) =>
-      !landed.includes(square) && samePiece(after.board.get(square), at.board.get(square));
-    const { targets, backers, boxers } = trapParts(after, answer);
-    return {
-      targets: targets.filter(stands),
-      backers: backers.filter(stands),
-      boxers: boxers.filter(({ square }) => stands(square)),
-    };
-  });
+export function shownTrap(trap: MarkedTrap, shown: PositionKey): ShownParts {
+  const { after, parts } = boardTrap(trap);
+  const at = shown === trap.board ? after : parsePositionKey(shown);
+  return after && at ? standing(parts, after, at) : NO_PARTS;
 }
 
-/** How many boards `shownTrap` keeps: plenty for a pointer's sweep across a list. */
+/**
+ * `trap`'s board and the parts its answer needs there, kept for the boards
+ * the pointer moves between, since the board asks as it moves and the parts
+ * test every square.
+ */
+const boardTrap = ({ board, answer }: MarkedTrap) =>
+  remember(boardTraps, `${board}|${answer}`, KEPT_TRAPS, () => {
+    const after = parsePositionKey(board);
+    return { after, parts: after ? trapParts(after, answer) : NO_PARTS };
+  });
+
+/** How many traps `boardTrap` keeps: plenty for a pointer's sweep across a list. */
 const KEPT_TRAPS = 64;
-const shownTraps = new Map<string, ShownParts>();
+const boardTraps = new Map<string, { after?: Chess; parts: TrapParts }>();
+
+/** `parts` of the board `after` that stand on `at` as they do there, and on no square in `landed`. */
+function standing(
+  { targets, backers, boxers }: TrapParts,
+  after: Chess,
+  at: Chess,
+  landed: readonly Square[] = [],
+): ShownParts {
+  const stands = (square: Square) =>
+    !landed.includes(square) && samePiece(after.board.get(square), at.board.get(square));
+  return {
+    targets: targets.filter(stands),
+    backers: backers.filter(stands),
+    boxers: boxers.filter(({ square }) => stands(square)),
+  };
+}
 
 /**
  * The parts of the trap `row` previews that stand where its board shows
@@ -73,13 +86,14 @@ export function rowTrap(row: OpportunityPreview): ShownParts {
   return parts;
 }
 
-/** `rowTrap` per preview object, since the board asks on each render while a row is pointed at, and its tooltip asks too. */
+/** `rowTrap` per preview object: the board asks on each render while a row is pointed at, and its tooltip asks too. */
 const rowTraps = new WeakMap<OpportunityPreview, ShownParts>();
 
 function readRowTrap(row: OpportunityPreview): ShownParts {
   const trap = rowMoves(row);
   if (!trap) return NO_PARTS;
-  const after = parsePositionKey(row.at)!;
+  const at = parsePositionKey(row.at)!;
+  const after = at.clone();
   const landed: Square[] = [];
   for (const uci of trap.moves) {
     const move = parseUci(uci);
@@ -87,7 +101,7 @@ function readRowTrap(row: OpportunityPreview): ShownParts {
     after.play(move);
     landed.push(move.to);
   }
-  return shownTrap({ board: positionKey(after), answer: trap.answer }, row.at, landed);
+  return standing(trapParts(after, trap.answer), after, at, landed);
 }
 
 /** The moves from `row`'s board to its mistake, and the answer that punishes it; none without one. */
