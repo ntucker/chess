@@ -254,8 +254,8 @@ export interface Guidance {
   readonly trap?: LandedTrap;
   /** The trap whose pieces the board marks (`markedTrap`), besides an opportunity row's own. */
   readonly markedTrap?: MarkedTrap;
-  /** Whether a playback marks its trap's pieces, right after its mistake: as `markedTrap` shows. */
-  readonly playbackTraps: boolean;
+  /** Whether trap pieces are marked at all: Explore with "Arrows" on. A playback marks its trap's by this alone. */
+  readonly trapsMarked: boolean;
   /**
    * Where `trap`'s note shows: on its own card, or with the cue that teaches
    * it (`acts` or `opportunity`).
@@ -538,7 +538,7 @@ export function guidance(input: GuidanceInput): Guidance {
     refutation,
     quality: engineMarksShown ? input.quality : undefined,
     trap,
-    playbackTraps: engineMarksShown,
+    trapsMarked: engineMarksShown,
     markedTrap:
       engineMarksShown && !playing && !pointedNote
         ? markedTrap(view.key, preview, lifted, input.steps, input.refutation)

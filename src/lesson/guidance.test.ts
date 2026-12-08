@@ -1022,10 +1022,10 @@ describe('markedTrap', () => {
     expect(shown(TRAP, 'explore', {}, { pointer }).markedTrap).toBeUndefined();
   });
 
-  it('marks nothing in Practice or with "Arrows" off, nor on a playback', () => {
-    expect(shown(fallen, 'explore').playbackTraps).toBe(true);
-    expect(shown(fallen, 'practice').playbackTraps).toBe(false);
-    expect(shown(fallen, 'explore', { showMoves: false }).playbackTraps).toBe(false);
+  it('marks nothing in Practice or with "Arrows" off, at rest or on a playback', () => {
+    expect(shown(fallen, 'explore').trapsMarked).toBe(true);
+    expect(shown(fallen, 'practice').trapsMarked).toBe(false);
+    expect(shown(fallen, 'explore', { showMoves: false }).trapsMarked).toBe(false);
     expect(shown(fallen, 'practice', {}, { refutation: 'd1d8' }).markedTrap).toBeUndefined();
     expect(
       shown(fallen, 'explore', { showMoves: false }, { refutation: 'd1d8' }).markedTrap,

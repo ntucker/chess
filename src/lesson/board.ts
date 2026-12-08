@@ -78,7 +78,7 @@ export function lessonBoard({
     // A trap family's boards cut from one to the next, so what changes stands out.
     previewCut: !frame && previewedGuideRow(guidance.preview)?.step !== undefined,
     drawings: frame
-      ? frameDrawings(frame, guidance.playbackTraps)
+      ? frameDrawings(frame, guidance.trapsMarked)
       : [
           ...lessonDrawings(guidance, shownKey(key, guidance.preview), side),
           ...lastMoveBadge(previewed ? undefined : current.move?.to, guidance.quality),
@@ -87,7 +87,7 @@ export function lessonBoard({
   };
 }
 
-/** A playback's board draws nothing but a trap's pieces, right after its mistake, where `marked`. */
+/** A playback's board draws nothing but a trap's pieces, right after its mistake, when traps are marked. */
 const frameDrawings = ({ trap }: PlaybackFrame, marked: boolean) =>
   trap && marked ? trapDrawings(trap, trap.board) : [];
 
