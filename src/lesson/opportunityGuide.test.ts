@@ -529,6 +529,7 @@ describe('opportunitySteps', () => {
     expect(stepsAfter(NXF7.slice(0, 6), { guides: [found] }).get(uci(...NXF7.slice(0, 7)))).toEqual(
       {
         kind: 'reply',
+        share: 0.05,
         cost: 0.3,
         mates: false,
         best: false,
