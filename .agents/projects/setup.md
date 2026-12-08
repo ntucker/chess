@@ -33,16 +33,17 @@ One file per subject, only what `PROJECTS.md` and the repo don't say:
 - Add a fact to project memory in the turn you learn it. Shared process rules go where
   "Keeping the process current" says; history and "why" stay in memory.
 
-## 4. Check user-kit
+## 4. Check the plugins
 
-Workers rely on user-kit's skills and workflows ("Roles and models") and its `work-queue` mod.
-Confirm they load, for example the `post-push-review` workflow. If they don't, ask the person to add
-these lines to the cloud environment's setup script:
+Workers rely on the factory plugin and the user-kit plugin it depends on ("Roles and models").
+Confirm they load: the `factory:post-push-review` workflow here, and the `queue` tool in a worker thread
+(it never loads in the project chat). If they don't, ask
+the person to add these lines to the cloud environment's setup script, replacing any line there that
+already adds the user-kit marketplace (installing factory installs user-kit too):
 
 ```sh
 claude plugin marketplace add ntucker/user-kit
-claude plugin install user-kit@user-kit --scope user
-claude plugin install work-queue@user-kit --scope user
+claude plugin install factory@user-kit --scope user
 ```
 
 If `PROJECTS.md` gives a PR preview, the environment's network must also reach that site, which the
@@ -52,15 +53,15 @@ autoland review opens.
 
 The `queue` tool reads `work-queue.json` from the current directory unless its `file` option is set,
 and options come only from user settings. Ask the person to add this to the cloud environment's
-setup script (the key is the plugin id: `work-queue@user-kit` from the install above,
-`work-queue@synced` when synced from their account):
+setup script (the key is the plugin id: `factory@user-kit` from the install above,
+`factory@synced` when synced from their account):
 
 ```sh
 mkdir -p ~/.claude && python3 - <<'PY'
 import json, os
 p = os.path.expanduser('~/.claude/settings.json')
 s = json.load(open(p)) if os.path.exists(p) else {}
-for plugin in ('work-queue@user-kit', 'work-queue@synced'):
+for plugin in ('factory@user-kit', 'factory@synced'):
     q = s.setdefault('pluginConfigs', {}).setdefault(plugin, {})
     q.setdefault('options', {})['file'] = '/mnt/project-files/work-queue/work-queue.json'
 json.dump(s, open(p, 'w'), indent=2)
@@ -75,6 +76,6 @@ These process files came from a template that keeps improving. Create a weekly s
 this prompt:
 
 > Compare `.agents/projects/template-version` on `main` of this project's repository with
-> `gh api repos/ntucker/user-kit/git/trees/main:skills/create-factory/templates --jq .sha`. If they
+> `gh api repos/ntucker/user-kit/git/trees/main:factory/skills/create-factory/templates --jq .sha`. If they
 > are equal, or an open PR or queue item already carries the update, end with no message. Otherwise
 > start a worker to update the process with skill "create-factory".
