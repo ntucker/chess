@@ -78,7 +78,7 @@ export function lessonBoard({
     // A trap family's boards cut from one to the next, so what changes stands out.
     previewCut: !frame && previewedGuideRow(guidance.preview)?.step !== undefined,
     drawings: frame
-      ? frameDrawings(frame)
+      ? frameDrawings(frame, guidance.playbackTraps)
       : [
           ...lessonDrawings(guidance, shownKey(key, guidance.preview), side),
           ...lastMoveBadge(previewed ? undefined : current.move?.to, guidance.quality),
@@ -87,8 +87,9 @@ export function lessonBoard({
   };
 }
 
-/** A playback's board draws nothing but a trap's pieces, right after its mistake. */
-const frameDrawings = ({ trap }: PlaybackFrame) => (trap ? trapDrawings(trap, trap.board) : []);
+/** A playback's board draws nothing but a trap's pieces, right after its mistake, where `marked`. */
+const frameDrawings = ({ trap }: PlaybackFrame, marked: boolean) =>
+  trap && marked ? trapDrawings(trap, trap.board) : [];
 
 /**
  * What a press on `square` does to a preview the board shows, while the game

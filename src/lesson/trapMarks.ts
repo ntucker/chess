@@ -68,6 +68,15 @@ const shownTraps = new Map<string, ShownParts>();
  * punishes it. None elsewhere.
  */
 export function rowTrap(row: OpportunityPreview): ShownParts {
+  let parts = rowTraps.get(row);
+  if (!parts) rowTraps.set(row, (parts = readRowTrap(row)));
+  return parts;
+}
+
+/** `rowTrap` per preview, since the board asks as the pointer moves and each "?" row's tooltip asks too. */
+const rowTraps = new WeakMap<OpportunityPreview, ShownParts>();
+
+function readRowTrap(row: OpportunityPreview): ShownParts {
   const trap = rowMoves(row);
   if (!trap) return NO_PARTS;
   const after = parsePositionKey(row.at)!;

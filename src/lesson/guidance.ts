@@ -70,8 +70,9 @@
  *   being a rare reply doesn't hide it: it still punishes.
  * - Wherever the board shows the position right after a mistake whose
  *   punishing move is known, it marks the pieces that trap needs
- *   (`markedTrap`), in Explore with "Arrows" on: at rest, and for a
- *   candidate previewed or dragged. An opportunity row marks its own trap.
+ *   (`markedTrap`), in Explore with "Arrows" on: at rest, for a candidate
+ *   previewed or dragged, and on a trap's playback. An opportunity row
+ *   marks its own trap.
  * - The label of the move just played (best, mistake...) is badged on its
  *   piece only in Explore with "Arrows" on too. Like the refutation, it
  *   judges the move, and Practice keeps judgments off the board: the
@@ -253,6 +254,8 @@ export interface Guidance {
   readonly trap?: LandedTrap;
   /** The trap whose pieces the board marks (`markedTrap`), besides an opportunity row's own. */
   readonly markedTrap?: MarkedTrap;
+  /** Whether a playback marks its trap's pieces, right after its mistake: as `markedTrap` shows. */
+  readonly playbackTraps: boolean;
   /**
    * Where `trap`'s note shows: on its own card, or with the cue that teaches
    * it (`acts` or `opportunity`).
@@ -535,6 +538,7 @@ export function guidance(input: GuidanceInput): Guidance {
     refutation,
     quality: engineMarksShown ? input.quality : undefined,
     trap,
+    playbackTraps: engineMarksShown,
     markedTrap:
       engineMarksShown && !playing && !pointedNote
         ? markedTrap(view.key, preview, lifted, input.steps, input.refutation)
@@ -553,7 +557,9 @@ export function guidance(input: GuidanceInput): Guidance {
  * dragged marks its own: a mistake of theirs the lesson answers (its
  * `TrapStep`), or the learner's answer to the mistake just played. At rest
  * the board marks the mistake just played: the learner's answer to it, else
- * the reply that punishes it (`refutation`), on either side. Example: in the
+ * the reply that punishes it (`refutation`), on either side; on the
+ * learner's turn that is their own next move, which Stockfish's best mark
+ * shows there anyway. Example: in the
  * Stafford after 7...Qh4 8.Qf3?, the board marks ...Qxh2#'s king, knight
  * and rook; so does holding 8.Qf3? in the list before White plays it.
  */
