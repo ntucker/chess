@@ -304,10 +304,21 @@ describe('CandidateList', () => {
     ]);
     // The guide's own shares are the lesson's counts.
     expect(tipped({ candidates: SHARED })).toEqual([counted]);
-    // Beside them, the reply's share says its own source.
+    // Beside them, the reply's share says its own source, on its row, in either density.
     const added = candidate('h2h4', 'h4');
     const mixed = { candidates: SHARED, stepRows: [added], steps: new Map([['h2h4', reply]]) };
-    expect(tipped(mixed)).toEqual([counted, estimated]);
+    for (const density of ['comfortable', 'compact'] as const) {
+      const rowTips = render(
+        { ...mixed, density, rare: [], shareTip: counted, replyShareTip: estimated },
+        (host) =>
+          [...host.querySelectorAll('[role="button"]')].map((row) =>
+            [counted, estimated].filter((tip) => row.innerHTML.includes(tip)),
+          ),
+      );
+      expect(rowTips).toEqual(
+        density === 'compact' ? [[counted], [], [estimated]] : [[], [], [estimated]],
+      );
+    }
   });
 
   it('says whose games the shares count once, on the top share, in a compact list', () => {

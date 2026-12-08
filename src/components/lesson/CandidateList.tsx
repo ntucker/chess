@@ -191,8 +191,8 @@ export function CandidateList({
     return { share: reply, tip: reply === undefined ? undefined : (replyShareTip ?? shareTip) };
   });
   const firstShare = rowShares.findIndex(({ share }) => share !== undefined);
-  // The heading's tip, else on a compact list's top share; a share from another source says its own once.
-  const headingTip = rowShares[firstShare]?.tip;
+  // The heading names the guide's source where its shares show, else the top share's.
+  const headingTip = guideShares ? shareTip : rowShares[firstShare]?.tip;
   // Stockfish's top moves say in pawns how each changes the position; so does every judged row beside them.
   const showsEvaluations = rows.some((row) => row.engine && row !== engineBest);
   // Empty where Stockfish hasn't judged the move yet, so the column keeps its room.
@@ -202,7 +202,9 @@ export function CandidateList({
     rows.map(({ move }) => marks.get(move.uci)).filter((mark) => mark !== undefined),
   );
   const compact = density === 'compact';
-  const shownTip = (index: number) => {
+  // Each source's tip once, on its first share: on every row it would repeat to screen
+  // readers. A comfortable list's heading already says its own (a compact one has none).
+  const rowTip = (index: number) => {
     const { tip } = rowShares[index];
     const first = rowShares.findIndex((row) => row.tip === tip) === index;
     return first && (compact || tip !== headingTip) ? tip : undefined;
@@ -236,8 +238,7 @@ export function CandidateList({
             share={rowShares[index].share}
             // Every row keeps room for a share once one has one, so the columns line up.
             shareSlot={firstShare >= 0}
-            // Once a tip: every row's would repeat it to screen readers.
-            shareTip={shownTip(index)}
+            shareTip={rowTip(index)}
             playable={playable}
             onPlay={onPlay}
             onPoint={onPoint}
