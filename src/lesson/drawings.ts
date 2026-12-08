@@ -8,7 +8,14 @@ import type { Board } from 'chessops/board';
 import type { Chess } from 'chessops/chess';
 import { makeBoardFen, makeFen } from 'chessops/fen';
 import { SquareSet } from 'chessops/squareSet';
-import { type Color, FILE_NAMES, type FileName, type Piece, type SquareName } from 'chessops/types';
+import {
+  type Color,
+  FILE_NAMES,
+  type FileName,
+  type Piece,
+  type Square,
+  type SquareName,
+} from 'chessops/types';
 import { makeSquare, opposite, parseSquare, parseUci } from 'chessops/util';
 
 import { type Drawing, moveArrow, refutationArrow, type Tone } from '@/board/drawing';
@@ -194,7 +201,7 @@ function baitSquare(row: OpportunityPreview): SquareName | undefined {
  */
 function setupDrawings({ at, mistake, reply, mates }: SetupPreview, trap: ShownParts): Drawing[] {
   const king = mates ? kingSquare(at) : undefined;
-  const mated = king && !trap.targets.includes(parseSquare(king)) ? king : undefined;
+  const mated = king !== undefined && !trap.targets.includes(king) ? makeSquare(king) : undefined;
   return [
     moveArrow(mistake, 'danger', 1),
     ...(reply ? [moveArrow(reply, 'main', 2)] : []),
@@ -249,10 +256,9 @@ function partsMarks({ targets, backers, boxers }: ShownParts): Drawing[] {
 }
 
 /** The square of the king of the side to move at `key`. */
-function kingSquare(key: PositionKey): SquareName | undefined {
+function kingSquare(key: PositionKey): Square | undefined {
   const { board, turn } = parsePositionKey(key)!;
-  const square = board.kingOf(turn);
-  return square === undefined ? undefined : makeSquare(square);
+  return board.kingOf(turn);
 }
 
 /**
