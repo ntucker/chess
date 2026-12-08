@@ -83,11 +83,7 @@ function ideasDrawings(ideas: readonly BoardIdea[], shown: PositionKey, learner:
  */
 function opportunityDrawings(row: OpportunityPreview, learner: Color): Drawing[] {
   const trap = rowTrap(row);
-  // A target's crosshair says what a ring there would: a mated king is the trap's target.
-  const targets = new Set(trap.targets.map(makeSquare));
-  const moves = (row.kind === 'setup' ? setupDrawings(row) : guideRowDrawings(row)).filter(
-    (mark) => mark.kind !== 'ring' || !targets.has(mark.square),
-  );
+  const moves = row.kind === 'setup' ? setupDrawings(row, trap) : guideRowDrawings(row);
   return [...moves, ...partsMarks(trap), ...setupLabels(row, learner, moves)];
 }
 
@@ -192,11 +188,13 @@ function baitSquare(row: OpportunityPreview): SquareName | undefined {
  * A previewed set-up on its position, numbered as a trap's moves are: the
  * other side's mistake (1) in the danger tone, the learner's punishing reply
  * (2) in the main tone, and the mistaken side's king ringed as the target
- * where the punishment mates. Example: the Stafford's 5.d3 Bc5 draws 6.Bg5
- * and 6...Nxe4, and rings White's king.
+ * where the punishment mates, unless its `trap` crosshairs it there.
+ * Example: the Stafford's 5.d3 Bc5 draws 6.Bg5 and 6...Nxe4, and rings
+ * White's king.
  */
-function setupDrawings({ at, mistake, reply, mates }: SetupPreview): Drawing[] {
-  const mated = mates ? kingSquare(at) : undefined;
+function setupDrawings({ at, mistake, reply, mates }: SetupPreview, trap: ShownParts): Drawing[] {
+  const king = mates ? kingSquare(at) : undefined;
+  const mated = king && !trap.targets.includes(parseSquare(king)) ? king : undefined;
   return [
     moveArrow(mistake, 'danger', 1),
     ...(reply ? [moveArrow(reply, 'main', 2)] : []),
