@@ -69,6 +69,7 @@ function shown(
     picking = sans.length === 0,
     refutation,
     quality,
+    steps,
   }: {
     pointer?: Pointer;
     lifted?: Candidate['from'];
@@ -76,6 +77,7 @@ function shown(
     picking?: boolean;
     refutation?: string;
     quality?: MoveQuality;
+    steps?: ReadonlyMap<string, TrapStep>;
   } = {},
 ): Guidance {
   const view = sampleView(sans);
@@ -92,6 +94,7 @@ function shown(
     engine: stockfish,
     refutation,
     quality,
+    steps,
   });
 }
 
@@ -977,6 +980,53 @@ describe('topMistakes', () => {
       [bf5.move.uci, reply(0.2)],
     ]);
     expect(topMistakes(view, [bf5, h6, a6, c5], steps)).toEqual([h6]);
+  });
+});
+
+describe('markedTrap', () => {
+  // White's c3 trap: ...Nxe5? is punished by Nxe5.
+  const NXE5 = { uci: 'f3e5', san: 'Nxe5', ply: 17 };
+  const reply = new Map<string, TrapStep>([
+    ['c6e5', { kind: 'reply', cost: 0.2, mates: false, best: false, answer: NXE5 }],
+  ]);
+  const answer = new Map<string, TrapStep>([
+    ['f3e5', { kind: 'answer', mates: false, punishes: { uci: 'c6e5', san: 'Nxe5', ply: 16 } }],
+  ]);
+  const fallen = [...TRAP, 'Nxe5'];
+
+  it('marks the mistake just played: its known answer, else the reply that punishes it', () => {
+    const board = sampleView(fallen).key;
+    expect(shown(fallen, 'explore', {}, { steps: answer }).markedTrap).toEqual({
+      board,
+      answer: 'f3e5',
+    });
+    expect(shown(fallen, 'explore', {}, { refutation: 'd1d8' }).markedTrap).toEqual({
+      board,
+      answer: 'd1d8',
+    });
+    expect(shown(fallen, 'explore').markedTrap).toBeUndefined();
+  });
+
+  it("marks a previewed or dragged candidate's own trap: their mistake, or the learner's answer", () => {
+    const held = shown(TRAP, 'explore', {}, { pointer: { at: 'row', uci: 'c6e5' }, steps: reply });
+    expect(held.markedTrap).toEqual({ board: keyAfter(...fallen), answer: 'f3e5' });
+    const dragged = shown(
+      fallen,
+      'explore',
+      {},
+      { pointer: { at: 'drag', from: 'f3', to: 'e5' }, lifted: 'f3', steps: answer },
+    );
+    expect(dragged.markedTrap).toEqual({ board: sampleView(fallen).key, answer: 'f3e5' });
+    // A candidate that is no trap's step marks none.
+    const pointer: Pointer = { at: 'row', uci: 'c6e5' };
+    expect(shown(TRAP, 'explore', {}, { pointer }).markedTrap).toBeUndefined();
+  });
+
+  it('marks nothing in Practice or with "Arrows" off', () => {
+    expect(shown(fallen, 'practice', {}, { refutation: 'd1d8' }).markedTrap).toBeUndefined();
+    expect(
+      shown(fallen, 'explore', { showMoves: false }, { refutation: 'd1d8' }).markedTrap,
+    ).toBeUndefined();
   });
 });
 

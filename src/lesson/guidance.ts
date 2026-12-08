@@ -68,6 +68,10 @@
  *   drawn in the color of what goes wrong. Where the best move or a candidate
  *   is the same move, the refutation's arrow is drawn instead of theirs. Its
  *   being a rare reply doesn't hide it: it still punishes.
+ * - Wherever the board shows the position right after a mistake whose
+ *   punishing move is known, it marks the pieces that trap needs
+ *   (`markedTrap`), in Explore with "Arrows" on: at rest, and for a
+ *   candidate previewed or dragged. An opportunity row marks its own trap.
  * - The label of the move just played (best, mistake...) is badged on its
  *   piece only in Explore with "Arrows" on too. Like the refutation, it
  *   judges the move, and Practice keeps judgments off the board: the
@@ -106,6 +110,7 @@ import type { PositionKey, Uci } from './lesson';
 import type { BoardIdea, BoardNote } from './mistakes';
 import type { TrapStep } from './opportunityGuide';
 import { type Candidate, mainCandidate, moveCandidates } from './select';
+import type { MarkedTrap } from './trapMarks';
 import {
   type LandedTrap,
   type LessonView,
@@ -246,6 +251,8 @@ export interface Guidance {
   readonly quality?: MoveQuality;
   /** A trap the line fell into, while it shows (see `trapShown`). */
   readonly trap?: LandedTrap;
+  /** The trap whose pieces the board marks (`markedTrap`), besides an opportunity row's own. */
+  readonly markedTrap?: MarkedTrap;
   /**
    * Where `trap`'s note shows: on its own card, or with the cue that teaches
    * it (`acts` or `opportunity`).
@@ -528,11 +535,52 @@ export function guidance(input: GuidanceInput): Guidance {
     refutation,
     quality: engineMarksShown ? input.quality : undefined,
     trap,
+    markedTrap:
+      engineMarksShown && !playing && !pointedNote
+        ? markedTrap(view.key, preview, lifted, input.steps, input.refutation)
+        : undefined,
     trapIn: trap && (withCue ? 'cue' : 'card'),
     acts,
     opportunity,
     lineEnded: view.lineEnd !== undefined && newsShown(view, view.lineEnd),
   };
+}
+
+/**
+ * The trap whose pieces the board marks, in Explore with "Arrows" on: the
+ * one a mistake falls into, wherever the board shows the position right
+ * after it with the move that punishes it known. A candidate previewed or
+ * dragged marks its own: a mistake of theirs the lesson answers (its
+ * `TrapStep`), or the learner's answer to the mistake just played. At rest
+ * the board marks the mistake just played: the learner's answer to it, else
+ * the reply that punishes it (`refutation`), on either side. Example: in the
+ * Stafford after 7...Qh4 8.Qf3?, the board marks ...Qxh2#'s king, knight
+ * and rook; so does holding 8.Qf3? in the list before White plays it.
+ */
+function markedTrap(
+  key: PositionKey,
+  preview: Preview | undefined,
+  lifted: Candidate['from'] | undefined,
+  steps: ReadonlyMap<Uci, TrapStep> | undefined,
+  refutation: Uci | undefined,
+): MarkedTrap | undefined {
+  const candidate = previewedCandidate(preview);
+  if (candidate) {
+    const step = steps?.get(candidate.move.uci);
+    if (step?.kind === 'reply' && step.cost !== undefined && step.answer)
+      return { board: candidate.next, answer: step.answer.uci };
+    if (step?.kind === 'answer' && step.punishes) return { board: key, answer: candidate.move.uci };
+    return undefined;
+  }
+  if (preview || lifted) return undefined;
+  const answer = punishingAnswer(steps) ?? refutation;
+  return answer ? { board: key, answer } : undefined;
+}
+
+/** The learner's move among `steps` that punishes the mistake just played, if any. */
+function punishingAnswer(steps: ReadonlyMap<Uci, TrapStep> | undefined): Uci | undefined {
+  for (const [uci, step] of steps ?? []) if (step.kind === 'answer' && step.punishes) return uci;
+  return undefined;
 }
 
 const isCandidate = (view: LessonView, uci: Uci | undefined) =>

@@ -28,7 +28,7 @@ import type { BoardIdea } from './mistakes';
 import { relativeRank, spaceSquares } from './pawns';
 import { planBoards } from './plan';
 import { type Candidate, mainCandidate } from './select';
-import { rowTrap } from './trapMarks';
+import { type MarkedTrap, rowTrap, type ShownParts, shownTrap } from './trapMarks';
 import {
   type GuideRowPreview,
   type LandedTrap,
@@ -62,6 +62,7 @@ export function lessonDrawings(guidance: Guidance, shown: PositionKey, learner: 
     ...refutationArrow(guidance.refutation),
     // An opportunity row's preview draws only its own moves, even at the trap's landing.
     ...(guidance.trap && !opportunity ? landedTrapDrawings(guidance.trap, shown) : []),
+    ...(guidance.markedTrap ? trapDrawings(guidance.markedTrap, shown) : []),
   ];
 }
 
@@ -77,11 +78,12 @@ function ideasDrawings(ideas: readonly BoardIdea[], shown: PositionKey, learner:
 
 /**
  * A previewed opportunity row's moves on its position, a list row's set-up
- * or a guide row's line, with the set-up's pieces labelled where it has an idea.
+ * or a guide row's line, with the pieces its trap needs marked (`rowTrap`)
+ * and the set-up's pieces labelled where it has an idea.
  */
 function opportunityDrawings(row: OpportunityPreview, learner: Color): Drawing[] {
   const moves = row.kind === 'setup' ? setupDrawings(row) : guideRowDrawings(row);
-  return [...moves, ...setupLabels(row, learner, moves)];
+  return [...moves, ...partsMarks(rowTrap(row)), ...setupLabels(row, learner, moves)];
 }
 
 /**
@@ -215,19 +217,21 @@ function guideRowDrawings(row: GuideRowPreview): Drawing[] {
     ...(theirs ? [theirs] : []),
     ...(answer ? [moveArrow(answer, 'main', 3)] : []),
     ...(theirs && mistake ? rings([theirs.to], 'danger') : []),
-    ...partsDrawings(row),
   ];
 }
 
+/** The marks of `trap`'s pieces that stand on the board `shown` (`shownTrap`, `partsMarks`). */
+export const trapDrawings = (trap: MarkedTrap, shown: PositionKey) =>
+  partsMarks(shownTrap(trap, shown));
+
 /**
- * The pieces a "?" row's trap needs where its preview shows them
- * (`rowTrap`), where the arrows say nothing: a crosshair on what the answer
- * aims at, a plus on the learner's pieces it needs, brackets on the
- * opponent's that keep the king in. Example: the Stafford's 8.Qf3? Qh2#
- * under 7...Qh4 marks White's king on g1, the g4 knight and the f1 rook.
+ * The pieces a trap needs where the board shows them (`ShownParts`), where
+ * the arrows say nothing: a crosshair on what the answer aims at, a plus on
+ * the punishing side's pieces it needs, brackets on the other side's that
+ * keep the king in. Example: the Stafford's 8.Qf3? Qh2# under 7...Qh4 marks
+ * White's king on g1, the g4 knight and the f1 rook.
  */
-function partsDrawings(row: GuideRowPreview): Drawing[] {
-  const { targets, backers, boxers } = rowTrap(row);
+function partsMarks({ targets, backers, boxers }: ShownParts): Drawing[] {
   const marks = (kind: 'crosshair' | 'plus' | 'brackets', tone: Tone, squares: readonly number[]) =>
     squares.map((square) => ({ kind, square: makeSquare(square), tone }));
   return [
@@ -391,11 +395,14 @@ export function ideaTone(idea: BoardIdea, learner: Color): Tone {
 export interface PlaybackFrame extends Pick<Position, 'fen' | 'turn' | 'check'> {
   /** The move that led here; absent on the first frame. */
   readonly move?: Pick<NonNullable<Position['move']>, 'from' | 'to'>;
+  /** A trap's board right after its mistake, whose pieces it marks: the trap, answered by its next move. */
+  readonly trap?: MarkedTrap;
 }
 
 /**
  * The boards `idea` steps through from `position`, the position it is
- * checked in: a plan's routes, a line's or trap's moves.
+ * checked in: a plan's routes, a line's or trap's moves. A trap's board
+ * right after its mistake marks the pieces its answer needs.
  */
 export function ideaPlayback(idea: PlayedBack, position: Chess): PlaybackFrame[] {
   switch (idea.type) {
@@ -408,12 +415,17 @@ export function ideaPlayback(idea: PlayedBack, position: Chess): PlaybackFrame[]
       }));
     case 'line':
     case 'trap':
-      return Array.from(playLine(idea.moves, position.clone()), ({ pos, move }) => ({
-        fen: makeFen(pos.toSetup()),
-        turn: pos.turn,
-        check: pos.isCheck(),
-        move,
-      }));
+      return Array.from(playLine(idea.moves, position.clone()), ({ pos, key, move }, n) => {
+        // A trap's moves are its mistake, then the answer that punishes it.
+        const answer = idea.type === 'trap' && n === 1 ? idea.moves[1] : undefined;
+        return {
+          fen: makeFen(pos.toSetup()),
+          turn: pos.turn,
+          check: pos.isCheck(),
+          move,
+          ...(answer && { trap: { board: key, answer } }),
+        };
+      });
   }
 }
 
