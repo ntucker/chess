@@ -294,31 +294,32 @@ describe('CandidateList', () => {
   it("names a saved guide's own source where only its shares show", () => {
     const counted = 'Percentages: the lesson’s games.';
     const estimated = 'Estimates: Maia’s guess.';
-    const tipped = (props: Props) =>
-      render({ shareTip: counted, replyShareTip: estimated, rare: [], ...props }, (host) =>
-        [counted, estimated].filter((tip) => host.innerHTML.includes(tip)),
-      );
+    const tipsIn = (element: Element) =>
+      [counted, estimated].filter((tip) => element.innerHTML.includes(tip));
+    const read = <T,>(props: Props, at: (host: HTMLElement) => T) =>
+      render({ shareTip: counted, replyShareTip: estimated, rare: [], ...props }, at);
+    const tipped = (props: Props) => read(props, tipsIn);
+    const rowTips = (props: Props) =>
+      read(props, (host) => [...host.querySelectorAll('[role="button"]')].map(tipsIn));
     const reply = { kind: 'reply', share: 0.05, mates: false, best: false } as const;
     expect(tipped({ candidates: [COMMON], steps: new Map([['g1f3', reply]]) })).toEqual([
       estimated,
     ]);
     // The guide's own shares are the lesson's counts.
     expect(tipped({ candidates: SHARED })).toEqual([counted]);
-    // Beside them, the reply's share says its own source, on its row, in either density.
+    // Beside them, the reply's share says its own source, on its row, in either density;
+    // a comfortable list's heading names the guide's.
     const added = candidate('h2h4', 'h4');
     const mixed = { candidates: SHARED, stepRows: [added], steps: new Map([['h2h4', reply]]) };
-    for (const density of ['comfortable', 'compact'] as const) {
-      const rowTips = render(
-        { ...mixed, density, rare: [], shareTip: counted, replyShareTip: estimated },
-        (host) =>
-          [...host.querySelectorAll('[role="button"]')].map((row) =>
-            [counted, estimated].filter((tip) => row.innerHTML.includes(tip)),
-          ),
-      );
-      expect(rowTips).toEqual(
-        density === 'compact' ? [[counted], [], [estimated]] : [[], [], [estimated]],
-      );
-    }
+    expect(tipped(mixed)).toEqual([counted, estimated]);
+    expect(rowTips(mixed)).toEqual([[], [], [estimated]]);
+    expect(rowTips({ ...mixed, density: 'compact' })).toEqual([[counted], [], [estimated]]);
+    // The heading names the guide's source even when a reply's share comes first.
+    const replyFirst = {
+      candidates: [COMMON, { ...candidate('e2e4', 'e4'), share: 0.4 }],
+      steps: new Map([['g1f3', reply]]),
+    };
+    expect(rowTips(replyFirst)).toEqual([[estimated], []]);
   });
 
   it('says whose games the shares count once, on the top share, in a compact list', () => {
