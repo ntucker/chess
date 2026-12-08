@@ -73,7 +73,7 @@ export function rowTrap(row: OpportunityPreview): ShownParts {
   return parts;
 }
 
-/** `rowTrap` per preview object, since the board asks again on each render while a row is pointed at. */
+/** `rowTrap` per preview object, since the board asks on each render while a row is pointed at, and its tooltip asks too. */
 const rowTraps = new WeakMap<OpportunityPreview, ShownParts>();
 
 function readRowTrap(row: OpportunityPreview): ShownParts {

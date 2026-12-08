@@ -254,7 +254,7 @@ export interface Guidance {
   readonly trap?: LandedTrap;
   /** The trap whose pieces the board marks (`markedTrap`), besides an opportunity row's own. */
   readonly markedTrap?: MarkedTrap;
-  /** Whether trap pieces are marked at all: Explore with "Arrows" on. A playback marks its trap's by this alone. */
+  /** Whether a playback marks its trap's pieces: Explore with "Arrows" on, the same gate `markedTrap` passes. */
   readonly trapsMarked: boolean;
   /**
    * Where `trap`'s note shows: on its own card, or with the cue that teaches
