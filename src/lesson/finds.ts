@@ -212,9 +212,7 @@ export function writeSetups(
       })),
     ),
   );
-  const positions = { ...written.positions };
-  for (const [key, score] of Object.entries(bestPlay))
-    if (positions[key]) positions[key] = { ...positions[key], bestPlay: thousandths(score) };
+  const positions = { ...withBestPlay(written, bestPlay).positions };
   const placed = setups.map(({ line, measure }) => ({
     key: walkTo(lesson.start, line)!.key,
     measure,
@@ -239,6 +237,17 @@ export function writeSetups(
     if (lines) cut[key] = { ...cut[key], setup: { ...cut[key].setup!, lines } };
   }
   return { ...written, positions: cut };
+}
+
+/** `lesson` with White's best-play scores (`LessonPosition.bestPlay`) on the positions `bestPlay` names that it holds, to a thousandth. */
+export function withBestPlay(
+  lesson: Lesson,
+  bestPlay: Readonly<Record<PositionKey, number>>,
+): Lesson {
+  const positions = { ...lesson.positions };
+  for (const [key, score] of Object.entries(bestPlay))
+    if (positions[key]) positions[key] = { ...positions[key], bestPlay: thousandths(score) };
+  return { ...lesson, positions };
 }
 
 /** `node` with its costs and best-play score to a thousandth. */

@@ -17,7 +17,7 @@ export const BADGE_BOX = 24;
 const GLYPH_INK = oklch(1, 0, 0);
 
 /** A glyph's path, and whether it's filled (the star) or stroked. */
-interface QualityGlyph {
+export interface QualityGlyph {
   readonly d: string;
   readonly filled?: boolean;
 }
@@ -123,6 +123,11 @@ export const qualityLooks: Readonly<Record<ReviewQuality, QualityLook>> = {
  */
 export function badgeMarkup(quality: ReviewQuality, ring?: string): string {
   const { color, glyph } = qualityLooks[quality];
+  return discMarkup(color, glyph, ring);
+}
+
+/** `glyph` in white on a disc of `color`, as a move label's badge draws it (`badgeMarkup`). */
+export function discMarkup(color: string, glyph: QualityGlyph, ring?: string): string {
   const paint = glyph.filled
     ? `fill="${GLYPH_INK}"`
     : `fill="none" stroke="${GLYPH_INK}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"`;

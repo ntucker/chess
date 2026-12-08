@@ -15,13 +15,12 @@ import {
   FILE_NAMES,
   type NormalMove,
   type Piece,
-  type Role,
   type Square,
 } from 'chessops/types';
 import { makeSquare, opposite, parseSquare, parseUci } from 'chessops/util';
 
 import { MISTAKE_LOSS } from '@/analysis/quality';
-import { balance, points, VALUES } from '@/game/material';
+import { balance, pieceWorth, points, VALUES } from '@/game/material';
 import {
   gameResult,
   parsePosition,
@@ -66,6 +65,7 @@ import {
 } from './lesson';
 import { needsBookMove } from './cleanRun';
 import { isGuideLine, mistakeLine } from './mistakes';
+import { setupBoards } from './opportunities';
 import { guideMove, isMetReply } from './select';
 import { nestsAt } from './setupTree';
 import { thinBy } from './share';
@@ -150,15 +150,12 @@ export function checkLesson(lesson: Lesson): LessonProblem[] {
     );
     if (learner && needsBookMove(entry.moves)) unbooked.add(key);
   }
-  // A set-up's payoff counts from the best-play score before its entering move too.
-  const afterBestPlay = new Set(
-    [...children].flatMap(([from, to]) => (isScore(lesson.positions[from].bestPlay) ? to : [])),
-  );
-  for (const [key, entry] of Object.entries(lesson.positions)) {
-    if (entry.setup && !afterBestPlay.has(key))
+  // A set-up's payoff counts from the best-play scores at it, before its entering move and at the board.
+  for (const key of setupBoards(lesson)) {
+    if (lesson.positions[key].bestPlay === undefined)
       report(
-        `positions[${JSON.stringify(key)}].setup`,
-        'needs the best-play score on a position whose move enters it',
+        `positions[${JSON.stringify(key)}]`,
+        'needs the best-play score, as a set-up lies ahead',
       );
   }
   const reached = reachable(startKey, children);
@@ -406,7 +403,6 @@ function checkScores(
       if (won === 0 && setup.score[i] !== 0)
         report(`${at}.setup.score[${i}]`, 'must be 0 where no line is won');
     });
-  if (bestPlay === undefined) report(`${at}.setup`, 'needs the best-play score here');
   if (!moves.some((move) => move.mistake))
     report(`${at}.setup`, 'needs a marked mistake among its moves');
   if (setup.lines) checkLines(lesson, setup.lines, pos, entry, `${at}.setup.lines`, report);
@@ -702,9 +698,6 @@ function emptyThreat(threat: Threat, pos: Chess): string | undefined {
     ? undefined
     : 'takes a defended piece and wins nothing';
 }
-
-/** A role's worth for weighing a capture or a pin: a king's is beyond any trade. */
-const pieceWorth = (role: Role) => (role === 'king' ? Infinity : VALUES[role]);
 
 /**
  * What a generated note (`Note.generated`) may not draw that a guide's may,

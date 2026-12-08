@@ -15,8 +15,9 @@ scores are in [opportunities.md](opportunities.md); this plan changes only how t
   does and opens each branch as the board plays through it, so playing moves reveals the trap stage
   by stage. Its rows navigate to other traps; on wide screens it sits below the moves.
 - While a guide is open, the candidate rows carry the trap's steps: "Sets the trap" on the entering
-  move; on an opponent reply its cost, # or best-defence shield, then our answer; on our answer
-  "Punishes …" or "Keeps the trap". Explore only, since Practice tests them.
+  move; on an opponent reply its share (and its pawn change among Stockfish's top moves), # or
+  best-defence shield, then our answer; on our answer "Punishes …" or "Keeps the trap". A
+  mistake's cost is in its "?" badge's tooltip. Explore only, since Practice tests them.
 - Every path where the opponent can go wrong shows, at whatever point. Example: 6.Bg5? and then
   7.Bxd8?; 6.h3 Bxf2+ 7.Kxf2 Nxe4+ and then 8.Kg1?, 8.Ke1? or 8.dxe4?.
 - Every opponent move shows its share for the opponent's band. Our moves never do, and nothing picks
@@ -36,9 +37,12 @@ scores are in [opportunities.md](opportunities.md); this plan changes only how t
   set-ups sit under it; the rest collapse into one "n set-ups further down" row. Each set-up is
   listed once: the lesson's row, else Saved, else the finder.
 - The opened opportunity: back button, name, meters, the idea note, then the tree. "Get there" is
-  the route to the set-up with its share. Each opponent reply of 5% or more in some band is walked to
-  its end: their move (red with "?" when a mistake), our answer in green, their share, a cost chip
-  (−53) or # for mate, and a shield on the best defence.
+  the route to the set-up with its share. Every opponent reply of 5% or more in some band shows at
+  the set-up. Past it, a position's replies all show where one leads to a trap (it is a mistake,
+  its line ends in our mate or `obviouslyWon`, or a reply after it leads to one), so the
+  alternatives stay in sight; else the line ends. A reply shows their move (red with "?" when a
+  mistake), our answer in green, their share, a cost chip (−53) or # for mate, and a shield on the
+  best defence.
 - The best defence is the first line of the set-up's full search, stored even when no game plays it.
 - State: the address holds the opened opportunity, `gameReducer` the game, `peek` the pointed row.
   Everything else is derived. A preview never changes the game. `guidance.ts` alone hides; the mode

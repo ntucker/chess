@@ -16,9 +16,13 @@ import {
   notePlayback,
   type ShownIdea,
   shownRows,
+  listsOtherSteps,
+  stepRows,
+  topMistakes,
   verdictSearch,
 } from './guidance';
 import type { BoardIdea } from './mistakes';
+import type { TrapStep } from './opportunityGuide';
 import { type Candidate, engineCandidates } from './select';
 import {
   ADVANCE,
@@ -939,11 +943,76 @@ describe('verdictSearch', () => {
 });
 
 describe('shownRows', () => {
-  it("lists the guide's rows, then Stockfish's best, then the rare ones only while shown", () => {
+  it("lists the guide's rows, Stockfish's best, the opportunities' moves, then the rare ones only while shown", () => {
     const [bf5, c5] = shown(ADVANCE, 'explore').candidates;
-    const rows = { candidates: [bf5], engineBest: c5, rare: [bf5] };
-    expect(shownRows({ ...rows, rareShown: false })).toEqual([bf5, c5]);
-    expect(shownRows({ ...rows, rareShown: true })).toEqual([bf5, c5, bf5]);
+    const rows = { candidates: [bf5], engineBest: c5, stepRows: [c5], rare: [bf5] };
+    expect(shownRows({ ...rows, rareShown: false })).toEqual([bf5, c5, c5]);
+    expect(shownRows({ ...rows, rareShown: true })).toEqual([bf5, c5, c5, bf5]);
+  });
+});
+
+describe('listsOtherSteps', () => {
+  it("shows the other opportunities' steps in Explore, past the moves that pick the opening", () => {
+    expect(listsOtherSteps('explore', false)).toBe(true);
+    expect(listsOtherSteps('explore', true)).toBe(false);
+    // Practice tests what they would name.
+    expect(listsOtherSteps('practice', false)).toBe(false);
+  });
+});
+
+describe('topMistakes', () => {
+  it("keeps Stockfish's rows that are a trap's costly reply and not the guide's", () => {
+    const view = sampleView(ADVANCE);
+    const [bf5] = view.candidates;
+    const [h6, a6, c5] = stepRows(
+      view.key,
+      new Map(['h6', 'a6', 'c5'].map((san) => [uci(...ADVANCE, san), { kind: 'leads' } as const])),
+      [],
+    );
+    const reply = (cost?: number) => ({ kind: 'reply', cost, mates: false, best: false }) as const;
+    const steps = new Map<string, TrapStep>([
+      [h6.move.uci, reply(0.2)],
+      [a6.move.uci, reply()],
+      [c5.move.uci, { kind: 'leads' }],
+      [bf5.move.uci, reply(0.2)],
+    ]);
+    expect(topMistakes(view, [bf5, h6, a6, c5], steps)).toEqual([h6]);
+  });
+});
+
+describe('stepRows', () => {
+  it('makes rows of the moves that serve an opportunity that nothing lists, in their order', () => {
+    const view = sampleView(ADVANCE);
+    const [bf5] = view.candidates;
+    const steps = new Map([
+      [uci(...ADVANCE, 'h6'), { kind: 'leads' } as const],
+      [bf5.move.uci, { kind: 'enters' } as const],
+      [uci(...ADVANCE, 'a6'), { kind: 'enters' } as const],
+    ]);
+    expect(stepRows(view.key, steps, view.candidates).map(({ san }) => san)).toEqual(['h6', 'a6']);
+    expect(stepRows(view.key, new Map(), view.candidates)).toEqual([]);
+  });
+
+  it("lifts with a dragged piece, and is judged with the guide's", () => {
+    const view = sampleView(ADVANCE);
+    const [h6] = stepRows(view.key, new Map([[uci(...ADVANCE, 'h6'), { kind: 'leads' }]]), []);
+    const lifted = guidance({
+      view,
+      mode: 'explore',
+      switches: ALL_ON,
+      picking: false,
+      lifted: h6.from,
+      stepRows: [h6],
+    });
+    expect(lifted.drawnCandidates).toEqual([h6]);
+    expect(lifted.stepRows).toEqual([h6]);
+    const none = () => 'none' as const;
+    expect(verdictSearch({ ...lifted, verdicts: new Map() }, false, true, none)).toBe(
+      view.candidates[0].move.uci,
+    );
+    expect(
+      verdictSearch({ ...lifted, candidates: [], verdicts: new Map() }, false, true, none),
+    ).toBe(h6.move.uci);
   });
 });
 

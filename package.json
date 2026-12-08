@@ -76,7 +76,8 @@
     "index-lessons": "tsx scripts/import-study/reindex.ts",
     "cover-opponent": "NODE_USE_ENV_PROXY=1 tsx scripts/import-study/coverOpponent.ts",
     "opportunities": "NODE_USE_ENV_PROXY=1 tsx scripts/import-study/opportunities.ts",
-    "setups": "NODE_USE_ENV_PROXY=1 tsx scripts/import-study/setups.ts"
+    "setups": "NODE_USE_ENV_PROXY=1 tsx scripts/import-study/setups.ts",
+    "families": "NODE_USE_ENV_PROXY=1 tsx scripts/import-study/families.ts"
   },
   "private": true,
   "packageManager": "yarn@4.18.1",

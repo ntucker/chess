@@ -21,9 +21,10 @@
  * last one measured; the files keep them for a run with a larger budget.
  */
 import { MISTAKE_LOSS } from '@/analysis/quality';
-import { isFinal, scoreFor } from '@/evaluation/evaluation';
+import { type FinalAnalysis, isFinal, scoreFor } from '@/evaluation/evaluation';
 import type { SetupFragment } from '@/lesson/finds';
 import type { Lesson, PositionKey, SetupEnds, SetupNode, Uci } from '@/lesson/lesson';
+import { setupBoards } from '@/lesson/opportunities';
 import { RATING_BANDS } from '@/lichess/explorer';
 import { measureSetup, punishingReply, type Setup } from '@/opportunity/setups';
 import { type Answers, legalChild, type Node, type Request, walkTo } from '@/opportunity/walk';
@@ -111,7 +112,7 @@ export async function guideSetups(
       });
       for (const node of [walkTo(lesson.start, line.slice(0, -1))!, entered]) {
         const analysis = answers.analysis(node);
-        if (isFinal(analysis)) bestPlay[node.key] = scoreFor(analysis.lines[0].evaluation, 'white');
+        if (isFinal(analysis)) bestPlay[node.key] = whiteScore(analysis);
       }
       if (!kept) continue;
       differing += kept.differing;
@@ -121,6 +122,43 @@ export async function guideSetups(
     scouting?.stop();
   }
   return { setups, bestPlay, skipped, asked, differing };
+}
+
+/** White's best-play score in a full search (`LessonPosition.bestPlay`). */
+const whiteScore = (analysis: FinalAnalysis) => scoreFor(analysis.lines[0].evaluation, 'white');
+
+/**
+ * White's best-play score at each position of `lesson` its list shows a
+ * set-up from (`setupBoards`) that holds none, from a full search on `host`:
+ * a board's payoff counts from its own score, and `guideSetups` scores only
+ * the positions around the book moves it measures. `lesson` is the one
+ * `writeSetups` wrote, since its set-ups decide the boards. Its searches
+ * fall outside `SETUP_BUDGET`: the guide bounds them, and the checker needs
+ * each. A board no line from the start reaches is left out. Example:
+ * Stafford's start, where 5.d3 Bc5 lies ahead.
+ */
+export async function boardScores(
+  lesson: Lesson,
+  host: FinderHost,
+): Promise<Record<PositionKey, number>> {
+  const unscored = [...setupBoards(lesson)].filter(
+    (key) => lesson.positions[key].bestPlay === undefined,
+  );
+  if (!unscored.length) return {};
+  const lines = linesTo(lesson);
+  const nodes = unscored.flatMap((key) => {
+    const to = lines.get(key);
+    return to ? (walkTo(lesson.start, to.line) ?? []) : [];
+  });
+  return settle(host, (ask) => {
+    const scores: Record<PositionKey, number> = {};
+    for (const node of nodes) {
+      const analysis = host.answers.analysis(node);
+      if (isFinal(analysis)) scores[node.key] = whiteScore(analysis);
+      else ask({ kind: 'full', spot: node });
+    }
+    return scores;
+  });
 }
 
 /**
@@ -181,7 +219,7 @@ function scoutEach(
  * its best defence, our answer to each mistake (`withAnswers`), and each
  * band's games (`counted`).
  */
-async function setupLines(
+export async function setupLines(
   entered: Node,
   measured: readonly (Setup | undefined)[],
   answers: Answers,

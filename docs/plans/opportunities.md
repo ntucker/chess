@@ -181,9 +181,10 @@ goes from about +8 on the board before 3...Nc6 to +20 on the board at 5.d3).
 **Stored and live.** Each side's moves and counts are stored once, by side, so one record serves
 both colors' lessons. The importer stores per band a set-up's concrete share and its mean score, the
 other lines' share and their mean cost, and the best-play score before the entering move, and stores
-the best-play score on each guide position; from these any board's payoff follows. A set-up's lines
-keep the counts of the opponent's replies and, where some band has fewer than `MIN_GAMES` games at a
-position, Maia's share per band (`SetupMove.estimate`), which `bandShare` reads for the thin bands.
+the best-play score on each set-up and each guide position a set-up lies ahead of; from these any
+board's payoff follows. A set-up's lines keep the counts of the opponent's replies and, where some
+band has fewer than `MIN_GAMES` games at a position, Maia's share per band (`SetupMove.estimate`),
+which `bandShare` reads for the thin bands.
 A band is not asked for counts below a move fewer than `MIN_GAMES` of its games play; it stores no
 games there, and Maia's share stands in. It keeps set-ups whose payoff from the position before the
 entering move is 10 points (`MISTAKE_LOSS`) or more, plus every study trap. The live list ("From
@@ -194,9 +195,10 @@ floor and these two payoff floors, nothing decides a set-up: `cueGain`, the Foun
 `estimateCoverage` and `keepScore` go.
 
 **Opportunity guide.** The set-up's guide, explored like an opening guide, shows each opponent
-reply the payoff follows, walked through to its concrete end, and the opponent's best reply, walked
-through to our move limit to show where an advantage would come from or that none does. Our moves in
-it are added to the guide, not the lesson's book.
+reply the payoff follows, as far as an opponent mistake or a win for us still lies ahead
+(opportunity-guide.md, Shape), and the opponent's best reply, walked through to our move limit to
+show where an advantage would come from or that none does. Our moves in it are added to the guide,
+not the lesson's book.
 
 **Traps.** A trap our side can fall into is the other color's set-up, found the same way for that
 color; it is scored reach × the mistake's cost (it stores only the cost) and never ranked with

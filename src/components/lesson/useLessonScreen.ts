@@ -1,6 +1,6 @@
 import { useController, useDLE } from '@data-client/react';
 import { useIsFocused } from 'expo-router';
-import { type ComponentProps, use, useMemo, useReducer, useState } from 'react';
+import { type ComponentProps, use, useDeferredValue, useMemo, useReducer, useState } from 'react';
 
 import type { HeadlineProps } from '@/components/GameStatus';
 import type { Header } from '@/components/Header';
@@ -12,7 +12,7 @@ import type { ScoresheetOpener } from '@/components/ScoresheetPage';
 import { sideNames } from '@/components/review/reviewView';
 import type { BoardColumn } from '@/components/Stage';
 import { gameLink, type GameLinkTarget } from '@/game/origin';
-import { type Color, colorName, opposite, playMove, readPositionKey } from '@/game/replay';
+import { type Color, colorName, opposite, sanAt } from '@/game/replay';
 import { type GameStore, useShownLine } from '@/game/useGame';
 import {
   listsOpportunities,
@@ -38,7 +38,12 @@ import {
   startsWith,
   withOpenings,
 } from '@/lesson/openings';
-import { cueGuide, guidePlace, rowLine, type OpportunityGuide } from '@/lesson/opportunityGuide';
+import {
+  cueGuide,
+  rowLine,
+  type OpportunityGuide,
+  type StepSources,
+} from '@/lesson/opportunityGuide';
 import {
   bandPlayers,
   type Candidate,
@@ -52,10 +57,18 @@ import {
 import { initialScreen, screenReducer } from '@/lesson/screen';
 import { useLesson } from '@/lesson/useLesson';
 import { previewedCandidate, previewedGuideRow, previewedSetup } from '@/lesson/view';
+import { guideFamilies } from '@/opportunity/families';
 import { RATING_BANDS } from '@/lichess/explorer';
 import { MAIA_RATINGS } from '@/maia/ratings';
 import type { Cue } from '@/opportunity/cue';
-import { estimatedSetup, type SavedSetup, withSavedSetups } from '@/opportunity/saved';
+import {
+  estimatedSetup,
+  type SavedSetup,
+  savedGuide,
+  savedKey,
+  sourceShares,
+  withSavedSetups,
+} from '@/opportunity/saved';
 import { useSetupFinder } from '@/opportunity/useFinder';
 import type { ReplySource } from '@/opportunity/walk';
 import { describeOpponent, isMaia, type Opponent } from '@/opponent/opponent';
@@ -238,9 +251,17 @@ export function useLessonScreen({
     active: focused,
   });
   const walk = openedSetup?.walk;
+  // After the screen shows, its first render too (so null: React doesn't defer
+  // to an undefined start), since a big lesson's routes (`opportunityRoutes`)
+  // take a moment the first time.
+  const deferredSources = useDeferredValue(useStepSources(picked, band, saved, finder.found), null);
+  // Never the last lesson's while the new one's are worked out.
+  const stepSources =
+    deferredSources && deferredSources.lesson === picked ? deferredSources : undefined;
   const {
     game,
     picking,
+    place,
     view,
     guidance,
     board,
@@ -265,6 +286,8 @@ export function useLessonScreen({
     // `played` holds only while the board has all of an imported game: nobody plays on from its end.
     playedThrough: !!played,
     walk,
+    opened: openedSetup?.guide,
+    stepSources,
   });
   // Not `game`, which changes every move, so the header's restart changes only with `runsGuide`.
   const { newGame } = game;
@@ -279,8 +302,6 @@ export function useLessonScreen({
     mode === 'practice' && guideLine
       ? guideLine.slice(0, pickingMoves(index, learner, guideLine))
       : undefined;
-  // Where the board is in it: which rows open, and what each candidate does in its trap.
-  const place = openedSetup && guidePlace(openedSetup.guide, view.keys.slice(0, view.ply + 1));
   const preview = previewedCandidate(guidance.preview);
   const { acts, opportunity } = guidance;
   const trap = guidance.trapIn === 'card' ? guidance.trap : undefined;
@@ -334,6 +355,13 @@ export function useLessonScreen({
     playable: canPlay,
     onPlay: play,
     onTabOut: leave,
+    steps: guidance.steps,
+    stepRows: guidance.stepRows,
+    // Past the guide too, the opportunities' rows are judged like the guide's.
+    verdicts: guidance.verdicts,
+    // An opened guide's replies show their shares in either list.
+    shareTip: shareSource(lesson, opponent),
+    replyShareTip: openedSetup?.source && sourceShares(openedSetup.source),
   };
   // Past the guide, a move of Stockfish's can lead back into it.
   const rejoins = (candidate: Candidate) => {
@@ -367,34 +395,35 @@ export function useLessonScreen({
     label: 'Every opening',
   } as const;
 
+  // A list that isn't Stockfish's is the side to move's: the learner's or the rival's.
+  const sideHeading = view.learnerToMove
+    ? { heading: 'Your candidates', owner: undefined }
+    : { heading: rivalMoves, owner: colorName(rival) };
   // The guide's moves, with any of Stockfish's after them, or past the
-  // guide's moves Stockfish's alone.
+  // guide's moves Stockfish's alone. Either ends with the opportunities'
+  // moves nothing else lists, which past the guide can be all it shows.
   const list = guidance.candidates.length
     ? {
         ...rowProps,
-        heading: view.learnerToMove ? 'Your candidates' : rivalMoves,
-        shareTip: shareSource(lesson, opponent),
-        owner: view.learnerToMove ? undefined : colorName(rival),
+        ...sideHeading,
         // At the start each move's opening is the point; later the idea card names it.
         leadsAlways: picking,
         leadsTo,
         candidates: guidance.candidates,
         // Inside the guide, Stockfish's rows are at most its best (`listedEngineMoves`).
         engineBest: guidance.top.at(0),
-        verdicts: guidance.verdicts,
         opportunities: guidance.opportunities,
         rare: guidance.rare,
         rareShown,
         onShowRare: showRare,
         main: guidance.main,
-        steps: listing ? place?.steps : undefined,
         onPoint: pointCandidate,
       }
-    : guidance.top.length
+    : guidance.top.length || guidance.stepRows.length
       ? {
           ...rowProps,
-          heading: 'top moves',
-          owner: 'Stockfish',
+          // Before Stockfish lists any, the opportunities' moves are the side's own.
+          ...(guidance.top.length ? { heading: 'top moves', owner: 'Stockfish' } : sideHeading),
           // No idea card names where the row pointed at leads.
           leadsAlways: true,
           leadsTo: rejoins,
@@ -546,6 +575,9 @@ export function useLessonScreen({
                   shown === 'branches' && walk
                     ? countedBranches(walk, openedSetup.guide)
                     : undefined,
+                // Practice tests the trap, so its family chips, which give the answer away, wait for Explore.
+                families:
+                  shown === 'all' ? guideFamilies(picked, band, openedSetup.guide) : undefined,
                 onJump: (path) => jumpTo(store, openedSetup.guide, path),
                 previewed: previewedGuideRow(guidance.preview),
                 onPreview: pointOpportunity,
@@ -583,6 +615,27 @@ export function useLessonScreen({
     sources: lesson.sources,
     onLeave: leave,
   };
+}
+
+/**
+ * Where the candidate list's steps come from besides an opened guide
+ * (`opportunitySteps`), once a lesson is picked: the lesson as shipped, in
+ * the opponent's band, and the guides of the learner's saved set-ups, then
+ * of the set-up estimate's not saved, as the opportunity list lists each
+ * set-up once. Worked out again only when one of them changes.
+ */
+function useStepSources(
+  picked: Lesson | undefined,
+  band: number | undefined,
+  saved: readonly SavedSetup[],
+  found: readonly SavedSetup[],
+): StepSources | undefined {
+  return useMemo(() => {
+    if (!picked) return undefined;
+    const savedKeys = new Set(saved.map(savedKey));
+    const unsaved = found.filter((setup) => !savedKeys.has(savedKey(setup)));
+    return { lesson: picked, band, guides: [...saved, ...unsaved].map(savedGuide) };
+  }, [picked, band, saved, found]);
 }
 
 /** No saved set-ups, the same each render. */
@@ -669,6 +722,3 @@ function useCueFacts(lesson: Lesson, cue: Cue | undefined, band: number | undefi
     };
   }, [lesson, cue, band]);
 }
-
-/** `uci` written as the scoresheet would, played at `key`: "Nxe4". */
-const sanAt = (key: PositionKey, uci: Uci) => playMove(readPositionKey(key)!, uci)!.san;

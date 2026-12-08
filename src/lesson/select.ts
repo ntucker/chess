@@ -50,8 +50,8 @@ export interface Candidate {
   readonly next: PositionKey;
   /**
    * The variation a guide move leads into: `next`'s, or where `next` has no
-   * entry (the move ends its line), the variation it is played in. A row of
-   * Stockfish's has none here: `rowVariation` looks it up.
+   * entry (the move ends its line), the variation it is played in. Any other
+   * row has none here: `rowVariation` looks it up.
    */
   readonly variation?: VariationId;
   /**
@@ -155,6 +155,16 @@ export function engineCandidates(
 }
 
 /**
+ * `ucis`, moves at `key` that aren't the guide's there, as rows of their own,
+ * in that order; an illegal one makes none. Which variation a row leads
+ * into is looked up as for Stockfish's (`rowVariation`).
+ */
+export function moveCandidates(key: PositionKey, ucis: readonly Uci[]): Candidate[] {
+  const pos = parsePositionKey(key);
+  return pos ? ucis.flatMap((uci) => candidateRow(pos, { uci }) ?? []) : [];
+}
+
+/**
  * The variation a guide move played at `entry` leads into, at `next`: `next`'s,
  * or where the file keeps no entry for `next` (the move ends its line), the
  * variation it is played in. Exact without `impliedEnds`, which a guide move
@@ -218,9 +228,11 @@ export function opponentBand(lesson: Lesson, opponent: Opponent): number | undef
   return ratingBandIndex(lesson.popularity.ratingBands, describeOpponent(opponent).rating);
 }
 
-/** `words` read as a list: "blitz, rapid and classical". */
-const listed = (words: readonly string[]): string =>
-  words.length > 1 ? `${words.slice(0, -1).join(', ')} and ${words.at(-1)}` : (words[0] ?? '');
+/** `words` read as a list: "blitz, rapid and classical", or with `conjunction` "a, b or c". */
+export const listed = (words: readonly string[], conjunction = 'and'): string =>
+  words.length > 1
+    ? `${words.slice(0, -1).join(', ')} ${conjunction} ${words.at(-1)}`
+    : (words[0] ?? '');
 
 /**
  * Whose games a candidate's share counts, for `opponent`, in words for a
@@ -312,18 +324,19 @@ export function lineVariationId(
 
 /**
  * The variation a list row's move leads into, from a line in `within`: a
- * guide row's `variation`, or for a row of Stockfish's, the one
+ * guide row's `variation`, which every guide row has (`guideMoveVariation`),
+ * or for any other row (Stockfish's, an opportunity's), the one
  * `lineVariationId` gives where the guide knows where it leads; undefined
  * where it leaves the guide. Looked up only for the rows a list shows: a
- * Stockfish move off the guide's entries needs every line end
- * (`impliedEnds`), which a lesson works out in slices once it opens.
+ * move off the guide's entries needs every line end (`impliedEnds`), which a
+ * lesson works out in slices once it opens.
  */
 export function rowVariation(
   lesson: Lesson,
   within: VariationId | undefined,
   row: Candidate,
 ): VariationId | undefined {
-  if (!row.engine) return row.variation;
+  if (row.variation !== undefined) return row.variation;
   return guideKnows(lesson, row.next) ? knownVariation(lesson, row.next, within) : undefined;
 }
 

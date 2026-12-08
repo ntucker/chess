@@ -11,6 +11,7 @@ import {
   lostPercent,
   qualityRule,
   refutation,
+  shareText,
 } from './quality';
 
 /** An evaluation where White's expected score is `score`. */
@@ -175,6 +176,12 @@ describe('lostPercent', () => {
       undefined,
       undefined,
     ]);
+  });
+});
+
+describe('shareText', () => {
+  it('shows a share in (0, 0.5%) as <1%, and 0 as 0%', () => {
+    expect([0.004, 0, 0.005, 0.26].map(shareText)).toEqual(['<1%', '0%', '1%', '26%']);
   });
 });
 

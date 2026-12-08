@@ -9,6 +9,7 @@ import { keyAfter, readShippedLesson, uciLine } from '@/lesson/lesson.fixture';
 import { guidePlace, guideRowPreview, opportunityGuide } from '@/lesson/opportunityGuide';
 import { lineKeys } from '@/lesson/select';
 import { BC5 } from '@/lesson/opportunityGuide.fixture';
+import { guideFamilies } from '@/opportunity/families';
 import type { Mark } from '@/progress/progress';
 import { SettingsProvider } from '@/settings/SettingsProvider';
 import { themes } from '@/theme/theme';
@@ -194,6 +195,57 @@ describe('OpportunityGuide (plan, piece 7)', () => {
       act(() => fold.click());
       expect(fold.getAttribute('aria-expanded')).toBe('true');
     });
+  });
+});
+
+describe('OpportunityGuide, stepping through a trap family (trap-families, piece C)', () => {
+  const FAMILIES = guideFamilies(STAFFORD, BAND, GUIDE);
+  // 6.Nc3 Ng4, a trap two other boards hold as well.
+  const NC3 = GUIDE.replies.find(({ move }) => move.san === 'Nc3')!;
+  const { boards } = FAMILIES.get(NC3.id)!;
+  /** The chip in 6.Nc3's row. */
+  const chipIn = (host: HTMLElement) =>
+    rowIn(host, '6.Nc3').querySelector<HTMLElement>('[aria-label^="Same trap on"]')!;
+
+  it("steps the board through a mistake's family from its chip, back round to its own, and jumps nowhere", () => {
+    const onPreview = jest.fn<Props['onPreview']>();
+    const onJump = jest.fn<Props['onJump']>();
+    const guide = mount();
+    for (const previewed of [undefined, boards[1], boards.at(-1)]) {
+      guide.show({ families: FAMILIES, previewed, onPreview, onJump });
+      act(() => chipIn(guide.host).click());
+    }
+    guide.unmount();
+    expect(onPreview.mock.calls).toEqual([[boards[1]], [boards[2]], [boards[0]]]);
+    expect(onJump).not.toHaveBeenCalled();
+  });
+
+  it('says how many boards share the trap, and which one the board shows', () => {
+    render({ families: FAMILIES }, (host) =>
+      expect(chipIn(host).getAttribute('aria-label')).toBe(`Same trap on ${boards.length} boards`),
+    );
+    render({ families: FAMILIES, previewed: boards[2] }, (host) =>
+      expect(chipIn(host).getAttribute('aria-label')).toBe(
+        `Same trap on ${boards.length} boards, board 3 shown`,
+      ),
+    );
+  });
+
+  it('keeps its step while the mouse moves on its row, and leaves it for another row', () => {
+    const onPreview = jest.fn<Props['onPreview']>();
+    const onPreviewEnd = jest.fn<() => void>();
+    render({ families: FAMILIES, previewed: boards[1], onPreview, onPreviewEnd }, (host) => {
+      pointer(rowIn(host, '6.Nc3'), 'pointermove', 'mouse');
+      expect(onPreview).not.toHaveBeenCalled();
+      pointer(rowIn(host, 'Get there'), 'pointermove', 'mouse');
+    });
+    expect(onPreview.mock.calls).toEqual([[GET_THERE]]);
+    // Its row claims the step, so closing ends it.
+    expect(onPreviewEnd).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows no chip without families, as in Practice', () => {
+    render({}, (host) => expect(chipIn(host)).toBeNull());
   });
 });
 

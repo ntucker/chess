@@ -18,6 +18,8 @@ import {
 } from '@/review/address';
 import { DEFAULT_SETTINGS } from '@/settings/settings';
 
+import { shownRows } from '@/lesson/guidance';
+
 import { type LessonScreenModel, useLessonScreen } from './useLessonScreen';
 import type { SavedSetup, SavedSetups } from '@/opportunity/saved';
 import type { Setup } from '@/opportunity/setups';
@@ -282,7 +284,7 @@ describe('useLessonScreen', () => {
     // Explore's candidates carry the steps here; Practice tests the answers they name, so its carry none.
     expect(shown().moves!.steps!.size).toBeGreaterThan(0);
     await act(async () => shown().settings.onMode('practice'));
-    expect(shown().moves!.steps).toBeUndefined();
+    expect(shown().moves!.steps).toEqual(new Map());
   });
 
   describe('a saved set-up', () => {
@@ -358,6 +360,41 @@ describe('useLessonScreen', () => {
       expect(kept).toBe(keepMeasure);
       expect(args).toMatchObject({ lesson: 'caro-kann', measured: { measured: true, gain: 0.7 } });
       mockUseMeasure.mockReturnValue({ running: false });
+    });
+
+    it("lists its moves among either side's, each saying what it does, in Explore alone", async () => {
+      const show = (sans: string[]) =>
+        act(async () => {
+          mockSaved = { 'caro-kann': [SEED] };
+          // A new game each time: the store starts from `sans` once.
+          root?.unmount();
+          root = createRoot();
+          root.render(
+            <LessonIndexContext value={FIXTURE_INDEX}>
+              <Screen picked={GUIDED} start={sans} />
+            </LessonIndexContext>,
+          );
+        });
+      const listed = () => {
+        const moves = shown().moves!;
+        return shownRows(moves).map(({ move }) => [move.uci, moves.steps?.get(move.uci)?.kind]);
+      };
+      // 3...d6, the saved set-up's way in, isn't the guide's.
+      await show(NXF7.slice(0, 5));
+      expect(listed()).toContainEqual([NXF7[5], 'enters']);
+      // At its set-up, White's mistake, among White's likely replies.
+      await show(NXF7.slice(0, 6));
+      expect(listed()).toContainEqual([NXF7[6], 'reply']);
+      expect(shown().moves).toMatchObject({ owner: 'White' });
+      // Past its set-up, the answer that punishes 4.Nxf7.
+      await show(NXF7.slice(0, 7));
+      expect(listed()).toContainEqual([NXF7[7], 'answer']);
+      // Off the guide, before Stockfish lists any move, the list is the learner's, not Stockfish's.
+      expect(shown().moves).toMatchObject({ heading: 'Your candidates', owner: undefined });
+      // Its rows get Stockfish's verdicts, as the guide's do.
+      expect(shown().moves?.verdicts).toBeDefined();
+      await act(async () => shown().settings.onMode('practice'));
+      expect(shown().moves?.steps?.size ?? 0).toBe(0);
     });
 
     it("keeps a finder's set-up open once its run no longer lists it", async () => {

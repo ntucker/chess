@@ -1,11 +1,13 @@
 import { describe, expect, it } from '@jest/globals';
+import { parseUci } from 'chessops/util';
 
+import { positionKey, readPositionKey } from '@/game/replay';
 import { type MarkedPositions, positionHash } from '@/progress/progress';
 
 import type { Lesson, LessonMove, Mistake, PositionKey } from './lesson';
 import { keyAfter, readShippedLesson, SAMPLE, uci, uciLine } from './lesson.fixture';
 import { opportunityMarks } from './marks';
-import { lessonOpportunities } from './opportunities';
+import { lessonOpportunities, opportunityRoutes, setupBoards } from './opportunities';
 import { lineKeys } from './select';
 
 /** A move after `sans`, written in SAN, played in `games` games of the one band. */
@@ -66,6 +68,47 @@ const LESSON: Lesson = {
     Object.entries(positions).map(([key, entry]) => [key, { variation, ...entry }]),
   ),
 };
+
+describe('opportunityRoutes', () => {
+  it("steps each guide move, either side's, that heads for a marked mistake, by position", () => {
+    // Each of Black's book moves here enters a position where White's mistake is played,
+    // and White's moves before them lead there; 3...Nc6 after 2.Qh5 heads for none.
+    const step = (kind: 'enters' | 'leads', ...sans: string[]) =>
+      [uci(...sans), kind === 'enters' ? { kind } : { kind, name: undefined }] as const;
+    expect(opportunityRoutes(LESSON)).toEqual(
+      new Map([
+        [at('e4', 'e5', 'Nf3'), new Map([step('enters', 'e4', 'e5', 'Nf3', 'Nc6')])],
+        [at('e4'), new Map([step('enters', 'e4', 'e5')])],
+        [at('d4'), new Map([step('enters', 'd4', 'd5')])],
+        [at('e4', 'e5'), new Map([step('leads', 'e4', 'e5', 'Nf3')])],
+        [at(), new Map([step('leads', 'e4'), step('leads', 'd4')])],
+      ]),
+    );
+  });
+
+  it('names a move on the way by its nearest set-up, worked out once per lesson', () => {
+    const stafford = readShippedLesson('stafford');
+    const routes = opportunityRoutes(stafford);
+    expect(routes.get(at('e4', 'e5', 'Nf3', 'Nf6', 'Nxe5', 'Nc6', 'Nxc6'))).toEqual(
+      new Map([
+        [
+          uci('e4', 'e5', 'Nf3', 'Nf6', 'Nxe5', 'Nc6', 'Nxc6', 'dxc6'),
+          { kind: 'leads', name: 'Pin that backfires' },
+        ],
+      ]),
+    );
+    // White's move on the way leads there too.
+    const nc6 = ['e4', 'e5', 'Nf3', 'Nf6', 'Nxe5', 'Nc6'];
+    expect(routes.get(at(...nc6))?.get(uci(...nc6, 'Nxc6'))).toEqual({
+      kind: 'leads',
+      name: 'Pin that backfires',
+    });
+    const d3 = ['e4', 'e5', 'Nf3', 'Nf6', 'Nxe5', 'Nc6', 'Nxc6', 'dxc6', 'd3'];
+    expect(routes.get(at(...d3))?.get(uci(...d3, 'Bc5'))).toEqual({ kind: 'enters' });
+    // Worked out once per lesson.
+    expect(opportunityRoutes(stafford)).toBe(routes);
+  });
+});
 
 describe('lessonOpportunities', () => {
   const list = lessonOpportunities(LESSON, 0, []).mistakes;
@@ -216,17 +259,18 @@ describe('lessonOpportunities', () => {
       uciLine('e4', 'e5', 'Nf3', 'Nf6', 'Nxe5', 'Nc6', 'Nxc6', 'dxc6', ...sans);
     const top = setups.slice(0, 3);
     expect(top.map(({ line }) => line)).toEqual([
-      after('d3', 'Bc5'),
-      after('Nc3', 'Bc5'),
       after('Nc3', 'Bc5', 'Bc4', 'Ng4'),
+      after('Nc3', 'Bc5', 'Bc4', 'Ng4', 'O-O', 'Qh4'),
+      after('d3', 'Bc5', 'h3', 'Bxf2+', 'Kxf2', 'Nxe4+'),
     ]);
-    // By what each pays, not by reach alone: 5...Ne4 after 5.e5 comes more often than 7...Ng4.
-    const ne4 = setups.find(({ line }) => line.join() === after('e5', 'Ne4').join())!;
-    expect(setups.indexOf(ne4)).toBeGreaterThan(2);
-    expect(ne4.reach).toBeGreaterThan(top[2].reach!);
-    expect(top.map(({ cues }) => cues.some(({ mates }) => mates))).toEqual([true, true, false]);
-    // The likeliest cue's punishing reply, from the guide: 6.Bg5? Nxe4 and 6.Bc4? Ng4.
-    expect(top.slice(0, 2).map(({ cues }) => cues[0].reply)).toEqual(['f6e4', 'f6g4']);
+    // By what each pays, not by reach alone: 5...Bc5 after 5.Nc3 comes more often than 6...Ng4,
+    // but from the start it first pays back the pawn 3...Nc6 gives.
+    const bc5 = setups.find(({ line }) => line.join() === after('Nc3', 'Bc5').join())!;
+    expect(setups.indexOf(bc5)).toBeGreaterThan(2);
+    expect(bc5.reach).toBeGreaterThan(top[0].reach!);
+    expect(top.map(({ cues }) => cues.some(({ mates }) => mates))).toEqual([false, true, true]);
+    // The likeliest cue's punishing reply, from the guide: 7.O-O? Qh4 and 8.Kg1? Qd4+.
+    expect([top[0], top[2]].map(({ cues }) => cues[0].reply)).toEqual(['d8h4', 'd8d4']);
   });
 });
 
@@ -234,11 +278,11 @@ describe('lessonOpportunities with measured set-ups', () => {
   /**
    * LESSON with 1...e5 measured as a set-up: 40% of its lines win outright
    * (2.Qh5), the rest stay at the set-up's best-play score. Black stands at
-   * 50% before 1...e5 and 45% after it (White's 0.5 and 0.55), so from the
-   * start 1...e5 pays 0.4 + 0.6 × 0.45 − 0.5.
+   * 50% at the start and before 1...e5 and 45% after it (White's 0.5 and
+   * 0.55), so from the start 1...e5 pays 0.4 + 0.6 × 0.45 − 0.5.
    */
-  const withSetup = (scores: Record<PositionKey, number> = {}): Lesson => {
-    const bestPlay = { [at('e4')]: 0.5, [at('e4', 'e5')]: 0.55, ...scores };
+  const withSetup = (scores: Record<PositionKey, number | undefined> = {}): Lesson => {
+    const bestPlay = { [at()]: 0.5, [at('e4')]: 0.5, [at('e4', 'e5')]: 0.55, ...scores };
     const positions = { ...LESSON.positions };
     for (const [key, white] of Object.entries(bestPlay))
       positions[key] = { ...positions[key], bestPlay: white };
@@ -303,19 +347,35 @@ describe('lessonOpportunities with measured set-ups', () => {
     expect(mistakes.map(({ san }) => san)).toContain('Qh5');
   });
 
-  it('lists a set-up unscored where a score it counts from is missing, or without a band', () => {
+  it('names the boards whose list shows a set-up: it and every position its guide moves lead to it from', () => {
+    // Past the set-up, and on 1.d4, no set-up lies ahead.
+    expect(setupBoards(withSetup())).toEqual(new Set([at('e4', 'e5'), at('e4'), at()]));
+  });
+
+  it("doesn't walk a move that isn't legal, so the checker can take any lesson", () => {
+    // White's 2.e4 on Black's turn, which chessops would play anyway, onto a board set up here.
+    const from = 'rnbqkbnr/pppp1ppp/8/4p3/8/8/PPPPPPPP/RNBQKBNR b KQkq -';
+    const illegal = readPositionKey(from)!;
+    illegal.play(parseUci('e2e4')!);
+    const to = positionKey(illegal);
     const lesson = withSetup();
-    const unsearched = {
-      ...lesson,
-      positions: {
-        ...lesson.positions,
-        [at('e4')]: { ...lesson.positions[at('e4')], bestPlay: undefined },
-      },
+    const { variation } = lesson.positions[at()];
+    const positions = {
+      ...lesson.positions,
+      [from]: { variation, moves: [{ uci: 'e2e4', book: true }] },
+      [to]: { variation, moves: [], setup: { won: [0.4], score: [1], cost: [0] } },
     };
-    const [unscored] = lessonOpportunities(unsearched, 0, []).setups;
-    expect(unscored.reach).toBe(0.5);
-    expect([unscored.payoff, unscored.score]).toEqual([undefined, undefined]);
-    const [unbanded] = lessonOpportunities(lesson, undefined, []).setups;
+    expect(setupBoards({ ...lesson, positions })).not.toContain(from);
+  });
+
+  it('lists a set-up unscored where a score it counts from is missing, or without a band', () => {
+    // The board's, the one before the entering move, or the set-up's.
+    for (const unsearched of [at(), at('e4'), at('e4', 'e5')]) {
+      const [unscored] = lessonOpportunities(withSetup({ [unsearched]: undefined }), 0, []).setups;
+      expect(unscored.reach).toBe(0.5);
+      expect([unscored.payoff, unscored.score]).toEqual([undefined, undefined]);
+    }
+    const [unbanded] = lessonOpportunities(withSetup(), undefined, []).setups;
     expect([unbanded.reach, unbanded.payoff, unbanded.score]).toEqual([
       undefined,
       undefined,

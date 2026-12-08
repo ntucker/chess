@@ -18,7 +18,7 @@ import { type IconAction, IconActions } from '@/components/IconActions';
 import { Notation } from '@/components/Notation';
 import { HEADING_INFO_SIZE, HeadingTip, InfoMark, Tip } from '@/components/Tip';
 import { lineText, numberedMove } from '@/game/replay';
-import { bandRatings, type Lesson, type PositionKey, type Uci } from '@/lesson/lesson';
+import type { Lesson, PositionKey, Uci } from '@/lesson/lesson';
 import { opportunityMarks } from '@/lesson/marks';
 import { markId } from '@/lesson/mistakes';
 import {
@@ -29,8 +29,15 @@ import {
 import { type OpportunityGuide as Guide, opportunityGuide } from '@/lesson/opportunityGuide';
 import { opportunityKey, sameOpportunity } from '@/lesson/peek';
 import type { SetupPreview } from '@/lesson/view';
-import { RATING_BANDS } from '@/lichess/explorer';
-import { bySource, type SavedSetup, savedGuide, savedKey, sourceId } from '@/opportunity/saved';
+import {
+  bandRated,
+  bySource,
+  type SavedSetup,
+  savedGuide,
+  savedKey,
+  sourceId,
+  sourceShares,
+} from '@/opportunity/saved';
 import type { SetupRun } from '@/opportunity/useFinder';
 import type { ReplySource } from '@/opportunity/walk';
 import type { Mark, MarkedPositions } from '@/progress/progress';
@@ -449,16 +456,11 @@ function SourceChip({ source }: { readonly source: ReplySource }) {
 
 /** A source chip's words: whose replies, and what they are (counted games, or Maia's estimate). */
 function sourceChip(source: ReplySource) {
-  if (source.from === 'lichess') {
-    const rated = bandRatings(RATING_BANDS, RATING_BANDS.indexOf(source.band));
-    return {
-      label: `lichess ${rated}`,
-      tip: `Counted: how often lichess players rated ${rated} play each move, from lichess's opening explorer with your account. These rows rank apart from the guide's.`,
-    };
-  }
+  const tip = `${sourceShares(source)} These rows rank apart from the guide's.`;
+  if (source.from === 'lichess') return { label: `lichess ${bandRated(source.band)}`, tip };
   return {
     label: `Maia ${source.rating}`,
-    tip: `Estimates: how often players rated about ${source.rating} play each move is Maia ${source.rating}'s guess, not counted games, so these rows rank apart from the guide's. Sign in with lichess to count real games.`,
+    tip: `${tip} Sign in with lichess to count real games.`,
   };
 }
 

@@ -61,6 +61,9 @@ const LEAST_LOSS: readonly (readonly [number, MoveQuality])[] = [
 /** An expected score (0 to 1) as a percentage of the winning chances: "15%". */
 export const percent = (score: number) => `${Math.round(score * 100)}%`;
 
+/** A share as a whole percent, and under 1% as "<1%", so a counted move never reads 0%. */
+export const shareText = (share: number) => (share > 0 && share < 0.005 ? '<1%' : percent(share));
+
 /** A share as `percent` shows it, but to a tenth under 10% ("3.5%"), so small shares that differ read apart. */
 export function finePercent(share: number): string {
   // Rounded first, so a share just under 10% reads "10%", never "10.0%".

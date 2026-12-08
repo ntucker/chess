@@ -10,11 +10,11 @@
 import type { Chess } from 'chessops/chess';
 import { parseUci } from 'chessops/util';
 
-import { keyTurn, playMove, positionKey, readPositionKey } from '@/game/replay';
+import { keyTurn, playMove, positionKey, readPositionKey, sanAt } from '@/game/replay';
 import { findScore, rankBy } from '@/opportunity/finder';
 import { LIMITS } from '@/opportunity/limits';
 import { setupPayoff, setupTrapped, setupWorth } from '@/opportunity/setups';
-import { type Move, type Node, reachOf, walkTo } from '@/opportunity/walk';
+import { append, type Move, type Node, reachOf, walkTo } from '@/opportunity/walk';
 
 import {
   bandEnds,
@@ -250,7 +250,7 @@ function cueAt(lesson: Lesson, band: number | undefined, key: PositionKey, move:
     next: positionKey(after),
     share: bandShare(lesson.positions[key], band)(move),
     reply: punished[1],
-    mates: mates(key, punished),
+    mates: endsInMate(key, punished),
   };
 }
 
@@ -289,7 +289,7 @@ function setupOpportunity(
   return {
     key,
     entering,
-    san: playMove(readPositionKey(before)!, uci)!.san,
+    san: sanAt(before, uci),
     line,
     cues: cues
       .map(({ move }) => cueAt(lesson, band, key, move))
@@ -302,9 +302,8 @@ function setupOpportunity(
 /**
  * The payoff and trapped share in `band` of the set-up at `key`, entered from
  * `before`, counted from the higher of `board` (the learner's best-play
- * score at the board, which counts as `before`'s where unsearched) and
- * `before`'s score (Definition). None where the set-up's or `before`'s score
- * is missing.
+ * score at the board) and `before`'s score (Definition). None where any of
+ * the three scores is missing, which the checker refuses (`setupBoards`).
  */
 function setupMeasured(
   lesson: Lesson,
@@ -316,14 +315,76 @@ function setupMeasured(
   const at = lesson.positions[key];
   const setup = bestPlayFor(at, lesson.side);
   const beforeScore = bestPlayFor(lesson.positions[before], lesson.side);
-  if (setup === undefined || beforeScore === undefined) return undefined;
-  const scores = { setup, before: beforeScore, board: board ?? beforeScore };
+  if (setup === undefined || beforeScore === undefined || board === undefined) return undefined;
+  const scores = { setup, before: beforeScore, board };
   const ends = bandEnds(at.setup!, band);
   return { payoff: setupPayoff(ends, scores), trapped: setupTrapped(ends, scores) };
 }
 
 /** Best first, as the finder ranks (`rankBy`), by each row's line. */
 const byRank = rankBy<SetupOpportunity | MistakeOpportunity>(({ line }) => line);
+
+/**
+ * What a guide move does toward the lesson's nearest opportunity (a marked
+ * mistake of the other side, at a set-up or alone): the learner's enters the
+ * position where the mistake is played (`enters`); either side's leads on
+ * toward it (`leads`), named by that set-up's name where it has one.
+ */
+export type RouteStep =
+  { readonly kind: 'enters' } | { readonly kind: 'leads'; readonly name?: string };
+
+/**
+ * Each position of `lesson`'s guide where a guide move, the learner's or the
+ * opponent's, heads for one of its opportunities, with what each such move
+ * does (`RouteStep`), by position, so a line that transposes into a route
+ * finds it too. A move leading to several is named for the nearest, in
+ * moves. Worked out once per lesson, whatever the band, from the guide's
+ * walk from the start (`sharedLevels`), which a set-up's guide reads too.
+ * Example: in the Stafford after 5.d3, 5...Bc5 enters the set-up where 6.Bg5
+ * is a mistake; 4.Nxc6, and after it 4...dxc6, lead to its nearest, "Pin
+ * that backfires".
+ */
+export function opportunityRoutes(
+  lesson: Lesson,
+): ReadonlyMap<PositionKey, ReadonlyMap<Uci, RouteStep>> {
+  let found = routes.get(lesson);
+  if (!found) routes.set(lesson, (found = walkRoutes(lesson)));
+  return found;
+}
+const routes = new WeakMap<Lesson, ReadonlyMap<PositionKey, ReadonlyMap<Uci, RouteStep>>>();
+
+/** `opportunityRoutes`, worked out: back from each opportunity along the guide's moves, nearest first. */
+function walkRoutes(lesson: Lesson): Map<PositionKey, Map<Uci, RouteStep>> {
+  const found = new Map<PositionKey, Map<Uci, RouteStep>>();
+  const targets = new Set(markedMistakes(lesson).map(({ key }) => key));
+  if (!targets.size) return found;
+  const into = new Map<PositionKey, WalkMove[]>();
+  for (const level of levelsTo(lesson, targets, walkTo(lesson.start, [])!)) {
+    for (const step of level) {
+      const steps = into.get(step.to);
+      if (steps) steps.push(step);
+      else into.set(step.to, [step]);
+    }
+  }
+  // Each position that heads for an opportunity: the name of the nearest.
+  const nearest = new Map([...targets].map((key) => [key, lesson.positions[key].setup?.name]));
+  const queue = [...targets];
+  for (const to of queue) {
+    const name = nearest.get(to);
+    for (const { from, move } of into.get(to) ?? []) {
+      // Only the learner's move reaches a target, where the opponent is to move.
+      const step: RouteStep = targets.has(to) ? { kind: 'enters' } : { kind: 'leads', name };
+      const steps = found.get(from);
+      if (steps) steps.set(move.uci, step);
+      else found.set(from, new Map([[move.uci, step]]));
+      if (!nearest.has(from)) {
+        nearest.set(from, name);
+        queue.push(from);
+      }
+    }
+  }
+  return found;
+}
 
 /** A move of the guide's walk (`guideLevels`): from one position to the next. */
 interface WalkMove {
@@ -335,11 +396,49 @@ interface WalkMove {
 }
 
 /**
+ * The moves the list's walk takes at `from`, where the board is `pos` (the
+ * learner's guide moves, `guideMoves`, and every one of the opponent's), each
+ * with the position it leads to. A move that isn't legal there is skipped,
+ * so the checker (check.ts), which reports it, can walk any lesson; move
+ * names (playMove's) are left out.
+ */
+function* walkSteps(lesson: Lesson, from: PositionKey, pos: Chess) {
+  for (const move of guideMoves(lesson, from, lesson.side)) {
+    const uci = parseUci(move.uci);
+    if (!uci || !pos.isLegal(uci)) continue;
+    const after = pos.clone();
+    after.play(uci);
+    yield { move, after, to: positionKey(after) };
+  }
+}
+
+/**
+ * The positions of `lesson` whose list shows a set-up (`lessonOpportunities`):
+ * each set-up and each position the walk's moves (`walkSteps`) lead to one
+ * from. A set-up's payoff counts from the board's best-play score
+ * (`setupMeasured`), so the checker requires `LessonPosition.bestPlay` on
+ * each. Example: in a Stafford lesson, the start, since 5.d3 Bc5 lies ahead.
+ */
+export function setupBoards(lesson: Lesson): Set<PositionKey> {
+  const parents = new Map<PositionKey, PositionKey[]>();
+  for (const from of Object.keys(lesson.positions)) {
+    const pos = readPositionKey(from);
+    if (pos) for (const { to } of walkSteps(lesson, from, pos)) append(parents, to, from);
+  }
+  const boards = new Set(
+    Object.entries(lesson.positions).flatMap(([key, { setup }]) => (setup ? key : [])),
+  );
+  // Grows as it goes: each board's parents are boards too.
+  for (const key of boards) for (const from of parents.get(key) ?? []) boards.add(from);
+  return boards;
+}
+
+/**
  * The guide's moves from `start`, level by level (each level the moves one
  * ply deeper): the moves the finder counts as on the guide, the learner's
  * (`guideMoves`) in the file's order, so how often the learner's side plays
- * a move never picks a line, and every one of the opponent's. Each position
- * is walked on from once, at the depth it is first reached.
+ * a move never picks a line, and every one of the opponent's (`walkSteps`).
+ * Each position is walked on from once, at the depth it is first reached.
  */
 function* guideLevels(lesson: Lesson, start: WalkStart): Generator<readonly WalkMove[]> {
   const seen = new Set([start.key]);
@@ -348,14 +447,8 @@ function* guideLevels(lesson: Lesson, start: WalkStart): Generator<readonly Walk
     const steps: WalkMove[] = [];
     const next: (readonly [PositionKey, Chess])[] = [];
     for (const [from, pos] of level) {
-      const entry = lesson.positions[from];
-      if (!entry) continue;
       const learner = pos.turn === lesson.side;
-      for (const move of learner ? guideMoves(lesson, from, lesson.side) : entry.moves) {
-        // A shipped lesson's moves are checked (check.ts), so this skips playMove's checks and move names.
-        const after = pos.clone();
-        after.play(parseUci(move.uci)!);
-        const to = positionKey(after);
+      for (const { move, after, to } of walkSteps(lesson, from, pos)) {
         steps.push({ from, to, move, learner });
         if (!seen.has(to)) {
           seen.add(to);
@@ -491,9 +584,9 @@ function linesInto(
 }
 
 /** Whether the punishment ends in checkmate: `line`, a mistake's (`mistakeLine`), played from `key`. */
-function mates(key: PositionKey, line: readonly Uci[]): boolean {
+export function endsInMate(key: PositionKey, line: readonly Uci[]): boolean {
   const pos = readPositionKey(key)!;
-  // Checked lines (check.ts), so this skips playMove's checks and move names, as `guideLevels` does.
+  // Checked lines (check.ts), so this skips playMove's checks and move names.
   for (const uci of line) pos.play(parseUci(uci)!);
   return pos.isCheckmate();
 }

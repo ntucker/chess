@@ -7,6 +7,7 @@ import type { Lesson, PositionKey, Uci } from '@/lesson/lesson';
 import { guideSetup, type OpportunityGuide, opportunityGuide } from '@/lesson/opportunityGuide';
 import { type SavedSetup, savedGuide, savedKey, withMeasure } from '@/opportunity/saved';
 import { type SetupMeasureRun, useSetupMeasure } from '@/opportunity/useFinder';
+import type { ReplySource } from '@/opportunity/walk';
 import { keepMeasure } from '@/resources/savedSetups';
 
 import { type MeterValues, setupMeters } from './OpportunityMeters';
@@ -42,6 +43,8 @@ export interface OpenedSetup {
   readonly measure?: Pick<SetupMeasureRun, 'running' | 'retry'>;
   /** What a Practice run inside it plays (`guideWalk`, `sourceWalk`): none until its lines are measured. */
   readonly walk?: Lesson;
+  /** Whose replies measured a saved or found one: a lesson's own counts the lesson's games. */
+  readonly source?: ReplySource;
 }
 
 /**
@@ -116,5 +119,6 @@ export function useOpenedSetup({
     measure: measuring ? { running, retry } : undefined,
     // A walk filling in would restart the run at each new line.
     walk: shown.measured ? sourceWalk(picked, guide) : undefined,
+    source: shown.source,
   };
 }
