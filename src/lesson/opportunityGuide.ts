@@ -419,7 +419,7 @@ const matesAfter = (reply: GuideReply) => likeliestLine(reply).at(-1)!.end === '
 
 /**
  * What a move at the board's position does in an opportunity's trap, for
- * the candidate list: the learner's move on the way to a set-up leads there
+ * the candidate list: either side's move on the way to a set-up leads there
  * (`RouteStep`), and the learner's entering move sets it up; each of the
  * opponent's replies has its cost where it is a mistake, mates where the
  * learner's answer does, is the best defence, or none, and the learner's
@@ -517,24 +517,25 @@ export interface StepSources {
 }
 
 /**
- * What each of the learner's moves at the board's position does for the
+ * What each move at the board's position, either side's, does for the
  * opportunities the board is on the way to or inside (`TrapStep`), `keys`
- * the line's positions from the start to the board's, the learner to move.
- * A move with several keeps the first of: its step in `first` (an opened
- * guide's, the trap the learner chose); an answer in the tree of a
- * set-up the line went through, the lesson's own (`opportunityGuide`) before
- * the saved and found, each deepest first; the punishing reply at `cue`, the
- * lesson's marked mistake just played; a route of the lesson's
- * (`opportunityRoutes`); the way into a saved or found set-up, the nearest
- * first. Example: in
- * the Stafford after 5.d3, 5...Bc5 sets the trap; after 6.Bg5 there,
- * 6...Nxe4 punishes it.
+ * the line's positions from the start to the board's. A move with several
+ * keeps the first of: its step in `first` (an opened guide's, the trap the
+ * learner chose); the way into `opened` itself; a mistake or an answer in
+ * the tree of a set-up the line went through, the lesson's own
+ * (`opportunityGuide`) before the saved and found, each deepest first; the
+ * punishing reply at `cue`, the lesson's marked mistake just played; a route
+ * of the lesson's (`opportunityRoutes`); the way into a saved or found
+ * set-up, the nearest first. Example: in the Stafford after 4.Nxc6, 4...dxc6
+ * leads to "Pin that backfires"; after 5.d3, 5...Bc5 sets the trap;
+ * there 6.Bg5 is the mistake, and after it 6...Nxe4 punishes it.
  */
 export function opportunitySteps(
   { lesson, band, guides }: StepSources,
   keys: readonly PositionKey[],
   cue: Pick<Cue, 'before' | 'key' | 'line' | 'ply'> | undefined,
   first: ReadonlyMap<Uci, TrapStep> = new Map(),
+  opened?: OpportunityGuide,
 ): ReadonlyMap<Uci, TrapStep> {
   const here = keys.at(-1)!;
   const steps = new Map(first);
@@ -547,9 +548,27 @@ export function opportunitySteps(
   const lessonTrees = [...new Set(keys)]
     .filter((key) => lesson.positions[key]?.setup)
     .flatMap((key) => opportunityGuide(lesson, key, band) ?? []);
+  // The move here on the way into each of `from`'s set-ups whose line passes
+  // here, by its last pass where it repeats a position, the nearest set-up
+  // first, so a move that enters one isn't named for a farther one.
+  const keepWaysIn = (from: readonly OpportunityGuide[]) =>
+    from
+      .flatMap((guide) => {
+        const at = routeKeys(guide).lastIndexOf(here);
+        const left = guide.line.length - at;
+        return at >= 0 && left > 0 ? [{ guide, at, left }] : [];
+      })
+      .sort((a, b) => a.left - b.left)
+      .forEach(({ guide, at, left }) =>
+        keep(guide.line[at], left === 1 ? { kind: 'enters' } : { kind: 'leads', name: guide.name }),
+      );
+  keepWaysIn(opened ? [opened] : []);
+  // An unopened set-up's tree names only its mistakes and their answers: its
+  // other replies say no more than the guide's own rows.
   for (const guide of [...passed(lessonTrees), ...passed(guides)]) {
     for (const [uci, step] of guidePlace(guide, keys).steps)
-      if (step.kind === 'answer') keep(uci, step);
+      if (step.kind === 'answer' || (step.kind === 'reply' && step.cost !== undefined))
+        keep(uci, step);
   }
   if (cue?.key === here) {
     const [mistake, reply] = cue.line;
@@ -560,17 +579,7 @@ export function opportunitySteps(
     });
   }
   for (const [uci, step] of opportunityRoutes(lesson).get(here) ?? []) keep(uci, step);
-  // Nearest set-up first, so a move that enters one isn't named for a farther
-  // one; by a line's last pass here, where it repeats a position.
-  const ways = guides
-    .map((guide) => {
-      const at = routeKeys(guide).lastIndexOf(here);
-      return { guide, at, left: guide.line.length - at };
-    })
-    .filter(({ at, left }) => at >= 0 && left > 0)
-    .sort((a, b) => a.left - b.left);
-  for (const { guide, at, left } of ways)
-    keep(guide.line[at], left === 1 ? { kind: 'enters' } : { kind: 'leads', name: guide.name });
+  keepWaysIn(guides);
   return steps;
 }
 

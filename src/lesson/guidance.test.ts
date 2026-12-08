@@ -950,13 +950,11 @@ describe('shownRows', () => {
 });
 
 describe('listsOtherSteps', () => {
-  it("shows the other opportunities' steps in Explore, on the learner's turn past the pick", () => {
-    expect(listsOtherSteps(sampleView(ADVANCE), 'explore', false)).toBe(true);
-    // The opponent's turn, and the moves that pick the opening.
-    expect(listsOtherSteps(sampleView(MAIN), 'explore', false)).toBe(false);
-    expect(listsOtherSteps(sampleView(ADVANCE), 'explore', true)).toBe(false);
+  it("shows the other opportunities' steps in Explore, past the moves that pick the opening", () => {
+    expect(listsOtherSteps('explore', false)).toBe(true);
+    expect(listsOtherSteps('explore', true)).toBe(false);
     // Practice tests what they would name.
-    expect(listsOtherSteps(sampleView(ADVANCE), 'practice', false)).toBe(false);
+    expect(listsOtherSteps('practice', false)).toBe(false);
   });
 });
 

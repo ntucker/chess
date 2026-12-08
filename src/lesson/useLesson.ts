@@ -267,11 +267,11 @@ export function useLesson(
   const openedPlace = useMemo(() => opened && guidePlace(opened, boardKeys), [opened, boardKeys]);
   // The opened guide's steps come first: it is the trap the learner chose.
   const openedSteps = (listsOpportunities(mode) && openedPlace?.steps) || NO_STEPS;
-  const others = listsOtherSteps(view, mode, picking) ? stepSources : undefined;
+  const others = listsOtherSteps(mode, picking) ? stepSources : undefined;
   const { cue } = view;
   const steps = useMemo(
-    () => (others ? opportunitySteps(others, boardKeys, cue, openedSteps) : openedSteps),
-    [others, boardKeys, cue, openedSteps],
+    () => (others ? opportunitySteps(others, boardKeys, cue, openedSteps, opened) : openedSteps),
+    [others, boardKeys, cue, openedSteps, opened],
   );
   const added = useMemo(
     () => stepRows(key, steps, [...view.candidates, ...top]),

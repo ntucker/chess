@@ -325,23 +325,24 @@ function setupMeasured(
 const byRank = rankBy<SetupOpportunity | MistakeOpportunity>(({ line }) => line);
 
 /**
- * What a learner's guide move does toward the lesson's nearest opportunity
- * (a marked mistake of the other side, at a set-up or alone): it enters the
- * position where the mistake is played (`enters`), or leads on toward it
- * (`leads`), named by that set-up's name where it has one.
+ * What a guide move does toward the lesson's nearest opportunity (a marked
+ * mistake of the other side, at a set-up or alone): the learner's enters the
+ * position where the mistake is played (`enters`); either side's leads on
+ * toward it (`leads`), named by that set-up's name where it has one.
  */
 export type RouteStep =
   { readonly kind: 'enters' } | { readonly kind: 'leads'; readonly name?: string };
 
 /**
- * Each position of `lesson`'s guide where a learner's guide move heads for
- * one of its opportunities, with what each such move does (`RouteStep`),
- * by position, so a line that transposes into a route finds it too. A move
- * leading to several is named for the nearest, in moves. Worked out once
- * per lesson, whatever the band, from the guide's walk from the start
- * (`sharedLevels`), which a set-up's guide reads too. Example: in the
- * Stafford after 5.d3, 5...Bc5 enters the set-up where 6.Bg5 is a mistake,
- * and after 4.Nxc6, 4...dxc6 leads to its nearest, "Pin that backfires".
+ * Each position of `lesson`'s guide where a guide move, the learner's or the
+ * opponent's, heads for one of its opportunities, with what each such move
+ * does (`RouteStep`), by position, so a line that transposes into a route
+ * finds it too. A move leading to several is named for the nearest, in
+ * moves. Worked out once per lesson, whatever the band, from the guide's
+ * walk from the start (`sharedLevels`), which a set-up's guide reads too.
+ * Example: in the Stafford after 5.d3, 5...Bc5 enters the set-up where 6.Bg5
+ * is a mistake; 4.Nxc6, and after it 4...dxc6, lead to its nearest, "Pin
+ * that backfires".
  */
 export function opportunityRoutes(
   lesson: Lesson,
@@ -370,13 +371,12 @@ function walkRoutes(lesson: Lesson): Map<PositionKey, Map<Uci, RouteStep>> {
   const queue = [...targets];
   for (const to of queue) {
     const name = nearest.get(to);
-    for (const { from, move, learner } of into.get(to) ?? []) {
-      if (learner) {
-        const step: RouteStep = targets.has(to) ? { kind: 'enters' } : { kind: 'leads', name };
-        const steps = found.get(from);
-        if (steps) steps.set(move.uci, step);
-        else found.set(from, new Map([[move.uci, step]]));
-      }
+    for (const { from, move } of into.get(to) ?? []) {
+      // Only the learner's move reaches a target, where the opponent is to move.
+      const step: RouteStep = targets.has(to) ? { kind: 'enters' } : { kind: 'leads', name };
+      const steps = found.get(from);
+      if (steps) steps.set(move.uci, step);
+      else found.set(from, new Map([[move.uci, step]]));
       if (!nearest.has(from)) {
         nearest.set(from, name);
         queue.push(from);
