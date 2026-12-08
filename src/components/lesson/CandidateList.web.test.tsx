@@ -138,7 +138,7 @@ describe('CandidateList', () => {
     expect(render({}, read)).toEqual({ badge: false, row: 'Nf3' });
   });
 
-  it("points out the other side's marked mistake with its cost, once judged, where asked", () => {
+  it("points out the other side's marked mistake with its cost in its badge's tooltip, once judged, where asked", () => {
     const mistake = { ...COMMON, move: { uci: 'g1f3', mistake: {} } } as Candidate;
     const verdicts = new Map([
       [
@@ -153,8 +153,10 @@ describe('CandidateList', () => {
     const read = (props: Props) =>
       render(props, (host) => {
         const row = host.querySelector('[role="button"]')!;
+        // The row's own numbers are pawns and shares: its cost is only in words.
+        expect(row.textContent).not.toContain('\u221226%');
         return {
-          cost: row.textContent!.includes('\u221226%'),
+          cost: row.textContent!.includes('gives away 26% of the winning chances'),
           label: row.getAttribute('aria-label'),
         };
       });
@@ -217,13 +219,14 @@ describe('CandidateList', () => {
       'Nf3, Leads to a trap',
       ['Leads to a trap'],
     ]);
-    // A mistake shows the guide's cost, one whose answer mates its # instead.
+    // A mistake says the guide's cost, not on the row (whose numbers are pawns and shares);
+    // one whose answer mates shows its # instead.
     const mistake = { kind: 'reply', cost: 0.26, best: false, answer: nxe4 } as const;
-    expect(stepped({ ...mistake, mates: false }, ['\u221226%', '#', 'Then Nxe4!'])).toEqual([
+    expect(stepped({ ...mistake, mates: false }, ['26%', '#', 'Then Nxe4!'])).toEqual([
       `Nf3, ${MISTAKE}, Then Nxe4!`,
-      ['\u221226%', 'Then Nxe4!'],
+      ['Then Nxe4!'],
     ]);
-    expect(stepped({ ...mistake, mates: true }, ['\u221226%', '#', 'Then Nxe4!'])).toEqual([
+    expect(stepped({ ...mistake, mates: true }, ['26%', '#', 'Then Nxe4!'])).toEqual([
       'Nf3, Your answer mates, Then Nxe4!',
       ['#', 'Then Nxe4!'],
     ]);
@@ -283,6 +286,40 @@ describe('CandidateList', () => {
     };
     expect(hint({ candidates: [SHARED[0]!], engineBest: best })).toBe(false);
     expect(hint({ candidates: [COMMON, candidate('e2e4', 'e4')] })).toBe(false);
+    // An opened guide's reply shows its share on a lone row too, so the heading says whose games.
+    const reply = { kind: 'reply', share: 0.05, mates: false, best: false } as const;
+    expect(hint({ candidates: [COMMON], steps: new Map([['g1f3', reply]]) })).toBe(true);
+  });
+
+  it("names a saved guide's own source where only its shares show", () => {
+    const counted = 'Percentages: the lesson’s games.';
+    const estimated = 'Estimates: Maia’s guess.';
+    const tipsIn = (element: Element) =>
+      [counted, estimated].filter((tip) => element.innerHTML.includes(tip));
+    const read = <T,>(props: Props, at: (host: HTMLElement) => T) =>
+      render({ shareTip: counted, replyShareTip: estimated, rare: [], ...props }, at);
+    const tipped = (props: Props) => read(props, tipsIn);
+    const rowTips = (props: Props) =>
+      read(props, (host) => [...host.querySelectorAll('[role="button"]')].map(tipsIn));
+    const reply = { kind: 'reply', share: 0.05, mates: false, best: false } as const;
+    expect(tipped({ candidates: [COMMON], steps: new Map([['g1f3', reply]]) })).toEqual([
+      estimated,
+    ]);
+    // The guide's own shares are the lesson's counts.
+    expect(tipped({ candidates: SHARED })).toEqual([counted]);
+    // Beside them, the reply's share says its own source, on its row, in either density;
+    // a comfortable list's heading names the guide's.
+    const added = candidate('h2h4', 'h4');
+    const mixed = { candidates: SHARED, stepRows: [added], steps: new Map([['h2h4', reply]]) };
+    expect(tipped(mixed)).toEqual([counted, estimated]);
+    expect(rowTips(mixed)).toEqual([[], [], [estimated]]);
+    expect(rowTips({ ...mixed, density: 'compact' })).toEqual([[counted], [], [estimated]]);
+    // The heading names the guide's source even when a reply's share comes first.
+    const replyFirst = {
+      candidates: [COMMON, { ...candidate('e2e4', 'e4'), share: 0.4 }],
+      steps: new Map([['g1f3', reply]]),
+    };
+    expect(rowTips(replyFirst)).toEqual([[estimated], []]);
   });
 
   it('says whose games the shares count once, on the top share, in a compact list', () => {
@@ -319,6 +356,39 @@ describe('CandidateList', () => {
         'Bb4+, top engine move',
       ],
     ]);
+  });
+
+  it("shows an opened guide's replies' shares, and in pawns how each judged row changes the position, among Stockfish's top moves", () => {
+    const engineRow = (uci: string, san: string, label: string) => ({
+      ...candidate(uci, san),
+      engine: { label, description: 'Stockfish' },
+    });
+    const answer = { uci: 'c8g4', san: 'Bg4+', ply: 18 };
+    const ke2 = candidate('e1e2', 'Ke2');
+    const texts = rows({
+      candidates: [engineRow('b2c3', 'bxc3', '0.0'), engineRow('e1f2', 'Kf2', '+2.9')],
+      rare: [],
+      stepRows: [ke2],
+      steps: new Map<string, TrapStep>([
+        ['b2c3', { kind: 'reply', share: 0.91, mates: false, best: true }],
+        ['e1e2', { kind: 'reply', share: 0.04, cost: 0.17, mates: false, best: false, answer }],
+      ]),
+      verdicts: new Map([
+        [
+          'e1e2',
+          {
+            quality: 'mistake',
+            change: { label: '+4.6', description: '4.6 pawns better for you' },
+            loss: 0.17,
+          },
+        ] as const,
+      ]),
+      opportunities: new Set(['e1e2']),
+    }).map(([text]) => text);
+    expect(texts[0]).toMatch(/0\.0.*91%$/);
+    // Kf2 is no reply of the guide's: no share.
+    expect(texts[1]).toMatch(/\+2\.9$/);
+    expect(texts[2]).toMatch(/Then Bg4\+!\+4\.64%$/);
   });
 
   it("lists the moves only an opportunity serves after Stockfish's, with hollow dots", () => {

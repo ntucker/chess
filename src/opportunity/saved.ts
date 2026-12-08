@@ -14,7 +14,7 @@ import { INITIAL_FEN } from 'chessops/fen';
 import { isObject, parseStoredObject } from '@/context/storage';
 import { lastStep, playMove } from '@/game/replay';
 import { findPlays, thousandths, writeFinds } from '@/lesson/finds';
-import type { Lesson, PositionKey, Uci } from '@/lesson/lesson';
+import { bandRatings, type Lesson, type PositionKey, type Uci } from '@/lesson/lesson';
 import {
   type GuideLine,
   type GuideLines,
@@ -416,6 +416,17 @@ export function bySource(setups: readonly SavedSetup[]): SavedGroup[] {
 /** One source's id, the same for each of its saves. */
 export const sourceId = (source: ReplySource) =>
   source.from === 'lichess' ? `lichess ${source.band}` : `maia ${source.rating}`;
+
+/** A lichess band's ratings, in words: "1400–1599". */
+export const bandRated = (band: number) => bandRatings(RATING_BANDS, RATING_BANDS.indexOf(band));
+
+/** Whose replies `source` counts or estimates, in a tooltip's words. */
+export function sourceShares(source: ReplySource) {
+  if (source.from === 'lichess') {
+    return `Counted: how often lichess players rated ${bandRated(source.band)} play each move, from lichess's opening explorer with your account.`;
+  }
+  return `Estimates: how often players rated about ${source.rating} play each move is Maia ${source.rating}'s guess, not counted games.`;
+}
 
 /** Lichess's counted games before Maia's estimates, each by rating. */
 const sourceOrder = (source: ReplySource) =>
