@@ -233,16 +233,23 @@ describe('lichessExplorer', () => {
     },
   );
 
-  it("fails at once on a request lichess can't be sent, a bug rather than the network", async () => {
+  it.each([
+    [
+      "a request lichess can't be sent, a bug rather than the network",
+      () => {
+        throw new TypeError('Failed to parse URL');
+      },
+      'Failed to parse URL',
+    ],
+    ['a refusal that is not a server failure', () => answer(501), 'Explorer answered 501'],
+  ])('fails at once on %s', async (_, fail, error) => {
     const cacheFile = join(mkdtempSync(join(tmpdir(), 'explorer-')), 'explorer.jsonl');
-    const refused = (async () => {
-      throw new TypeError('Failed to parse URL');
-    }) as typeof globalThis.fetch;
     const waits: number[] = [];
     const sleep = async (ms: number) => void waits.push(ms);
-    await expect(
-      lichessExplorer({ cacheFile, fetch: refused, sleep }).ask(key(), 1800),
-    ).rejects.toThrow('Failed to parse URL');
+    const fetch = (async () => fail()) as typeof globalThis.fetch;
+    await expect(lichessExplorer({ cacheFile, fetch, sleep }).ask(key(), 1800)).rejects.toThrow(
+      error,
+    );
     expect(waits.filter((ms) => ms > 0)).toEqual([]);
   });
 
