@@ -36,10 +36,10 @@ One file per subject, only what `PROJECTS.md` and the repo don't say:
 ## 4. Check the plugins
 
 Workers rely on the factory plugin and the user-kit plugin it depends on ("Roles and models").
-Confirm they load: the `factory:post-push-review` workflow here, and the `queue` tool in a worker thread
-(it never loads in the project chat). If they don't, ask
-the person to add these lines to the cloud environment's setup script, replacing any line there that
-already adds the user-kit marketplace (installing factory installs user-kit too):
+Confirm they load: the `factory:post-push-review` workflow here, and the `queue` tool in a worker you
+start (it never loads in the project chat). If they don't, ask the person to add these lines to the
+cloud environment's setup script, replacing any line that adds the user-kit marketplace or installs
+`user-kit@user-kit` or `work-queue@user-kit` (installing factory installs user-kit too):
 
 ```sh
 claude plugin marketplace add ntucker/user-kit
@@ -53,8 +53,8 @@ autoland review opens.
 
 The `queue` tool reads `work-queue.json` from the current directory unless its `file` option is set,
 and options come only from user settings. Ask the person to add this to the cloud environment's
-setup script (the key is the plugin id: `factory@user-kit` from the install above,
-`factory@synced` when synced from their account):
+setup script, replacing any block that writes `work-queue@` keys (the key is the plugin id:
+`factory@user-kit` from the install above, `factory@synced` when synced from their account):
 
 ```sh
 mkdir -p ~/.claude && python3 - <<'PY'
@@ -68,6 +68,9 @@ json.dump(s, open(p, 'w'), indent=2)
 PY
 ```
 
+Once a container is built fresh with it, confirm that a worker's `queue` tool description names that
+file.
+
 Save any worker cap or budget the person sets to project memory.
 
 ## 6. Template updates
@@ -75,7 +78,9 @@ Save any worker cap or budget the person sets to project memory.
 These process files came from a template that keeps improving. Create a weekly scheduled task with
 this prompt:
 
-> Compare `.agents/projects/template-version` on `main` of this project's repository with
-> `gh api repos/ntucker/user-kit/git/trees/main:factory/skills/create-factory/templates --jq .sha`. If they
+> Compare `.agents/projects/template-version` on `main` of this project's repository with the
+> template's current version, read with
+> `git clone -q --depth 1 --filter=blob:none --no-checkout --branch main https://github.com/ntucker/user-kit <a new scratch folder>`
+> and then `git -C <that folder> rev-parse HEAD:factory/skills/create-factory/templates`. If they
 > are equal, or an open PR or queue item already carries the update, end with no message. Otherwise
 > start a worker to update the process with skill "create-factory".
