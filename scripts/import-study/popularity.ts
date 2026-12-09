@@ -80,14 +80,16 @@ export interface LichessExplorer {
 
 /** What the importer calls itself to lichess. */
 const USER_AGENT = 'opening-lesson-importer';
-/** The waits before asking again after the network fails a request: about two minutes in all. */
-const NETWORK_RETRY_MS = [5_000, 10_000, 20_000, 40_000, 60_000];
+/** The waits before asking again after the network or lichess's server fails a request: about two minutes in all. */
+const RETRY_MS = [5_000, 10_000, 20_000, 40_000, 60_000];
+/** Statuses that say lichess's server failed, not the request: asked again like a network failure. */
+const SERVER_FAILURES = new Set([500, 502, 503, 504]);
 
 /**
  * `get` as the importer asks lichess with it: naming itself, as lichess asks
  * API clients to; saying so on a 429, which pauses every request
- * (`pacedExplorer`); and asking again after a network failure (`NETWORK_RETRY_MS`),
- * since one would otherwise stop an import hours long.
+ * (`pacedExplorer`); and asking again after the network or lichess's server
+ * fails (`RETRY_MS`), since one failure would otherwise stop an import hours long.
  */
 const importerFetch =
   (get: typeof fetch, sleep: (ms: number) => Promise<void>): typeof fetch =>
@@ -95,16 +97,21 @@ const importerFetch =
     const headers = new Headers(init?.headers);
     headers.set('User-Agent', USER_AGENT);
     for (let failed = 0; ; failed++) {
+      // Undefined once the retries are spent: the failure stands.
+      const wait: number | undefined = RETRY_MS[failed];
+      let failure: string;
       try {
         const response = await get(url, { ...init, headers });
         if (response.status === 429) console.log('lichess explorer: 429, pausing');
-        return response;
+        if (!SERVER_FAILURES.has(response.status) || wait === undefined) return response;
+        await response.body?.cancel();
+        failure = `answered ${response.status}`;
       } catch (error) {
-        const wait = isNetworkFailure(error) ? NETWORK_RETRY_MS[failed] : undefined;
-        if (wait === undefined) throw error;
-        console.log(`lichess explorer: ${String(error)}; asking again in ${wait / 1000} s`);
-        await sleep(wait);
+        if (!isNetworkFailure(error) || wait === undefined) throw error;
+        failure = String(error);
       }
+      console.log(`lichess explorer: ${failure}; asking again in ${wait / 1000} s`);
+      await sleep(wait);
     }
   };
 
