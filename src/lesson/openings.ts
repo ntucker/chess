@@ -32,7 +32,7 @@ import {
   type VariationId,
 } from './lesson';
 import { LikeliestFirst, type Walked } from './likeliestFirst';
-import { lineKeys, type VariationOf } from './select';
+import { lineKeys, type VariationOf, variationPath } from './select';
 import { moveGames, moveShare, positionGames } from './share';
 
 /**
@@ -164,10 +164,12 @@ function branchPlace(
   if (host.side !== lesson.side) throw refuse('a lesson of the other side');
   if (host.branchOf !== undefined) throw refuse('which branches from a lesson itself');
   const shared = beforePicking(picks);
-  let variation = host.positions[lineKeys(shared).at(-1)!]?.variation;
-  if (variation === undefined) throw refuse("whose guide doesn't reach where it starts");
-  // The index keeps the opening itself, so this ends.
-  while (!kept.some(({ id }) => id === variation)) variation = host.variations[variation].parent!;
+  const at = host.positions[lineKeys(shared).at(-1)!]?.variation;
+  if (at === undefined) throw refuse("whose guide doesn't reach where it starts");
+  // The index keeps the opening itself, the path's first.
+  const { id: variation } = variationPath(host, at)
+    .filter(({ id }) => kept.some((variation) => variation.id === id))
+    .at(-1)!;
   return { lesson: host.id, variation, ply: shared.length };
 }
 
