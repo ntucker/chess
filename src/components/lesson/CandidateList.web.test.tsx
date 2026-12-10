@@ -238,8 +238,9 @@ describe('CandidateList', () => {
     expect(
       stepped({ kind: 'leads', to: SET_UP, name: traps[0], traps }, ['Leads to 3 traps', names]),
     ).toEqual(['Nf3, Leads to 3 traps', ['Leads to 3 traps', names]]);
+    // One trap the games get to is named, even where an unplayed line reaches another first.
     expect(
-      stepped({ kind: 'leads', to: SET_UP, name: traps[0], traps: traps.slice(0, 1) }, ['traps']),
+      stepped({ kind: 'leads', to: SET_UP, name: traps[1], traps: traps.slice(0, 1) }, ['traps']),
     ).toEqual(['Nf3, Leads to Pin that backfires', []]);
     // The chance of getting there, rounded as a share is, so it never reads above the row's.
     expect(

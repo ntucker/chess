@@ -619,8 +619,11 @@ function mistakeCost(
 function stepCaption(step: TrapStep): string | undefined {
   switch (step.kind) {
     case 'leads': {
-      const traps = severalTraps(step);
-      return traps ? `Leads to ${traps.length} traps` : `Leads to ${step.name ?? 'a trap'}`;
+      // The traps the games get to, where counted; else the route's nearest.
+      const traps = step.traps ?? [step.name];
+      return traps.length > 1
+        ? `Leads to ${traps.length} traps`
+        : `Leads to ${traps[0] ?? 'a trap'}`;
     }
     case 'enters':
       return 'Sets the trap';
@@ -679,7 +682,7 @@ function MaybeTip({ tip, children }: { readonly tip?: string; readonly children:
 }
 
 const STATIC = StyleSheet.create({
-  // Around a share's or a chance's number alone, as wide as it needs.
+  // Around a share's or a chance's number, or a caption, as wide as it needs.
   tipped: { flexDirection: 'row', alignItems: 'center', flexShrink: 1 },
   chance: { fontFamily: fonts.mono, marginLeft: 2 },
   wraps: { flexWrap: 'wrap', rowGap: 0 },

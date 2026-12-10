@@ -434,7 +434,7 @@ const matesAfter = (reply: GuideReply) => likeliestLine(reply).at(-1)!.end === '
 export type TrapStep =
   | Exclude<RouteStep, LeadsStep>
   // The chance of getting to a trap by the move, and the traps its games get to
-  // (`withChances`), where the band counts it.
+  // (`withChances`), where the band counts it: the caption names these over `name`.
   | (LeadsStep & { readonly chance?: number; readonly traps?: TrapsBy['names'] })
   | {
       readonly kind: 'reply';
