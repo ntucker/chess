@@ -29,6 +29,7 @@ export const LESSONS = {
   stafford: () => import('@/assets/lessons/stafford.json'),
   lucchini: () => import('@/assets/lessons/lucchini.json'),
   berlin: () => import('@/assets/lessons/berlin.json'),
+  'evans-gambit': () => import('@/assets/lessons/evans-gambit.json'),
 };
 
 export type LessonId = keyof typeof LESSONS;

@@ -12,7 +12,8 @@
  * `opportunities`, write the opportunity finder's finds into the tree
  * (./finds) → measure every other mark's cost and gains (./finds) → write
  * the set-ups the book moves enter, on every lesson, and score each position
- * a set-up lies ahead of (./guideSetups) → write
+ * a set-up lies ahead of (./guideSetups) → pick book moves again past the
+ * replies the finds and set-ups booked → write
  * the idea of each book move nothing explains with AI
  * (./explain) → name and explain each set-up with AI (./explain/setups) → drop variation names no position carries (./emptyVariations)
  * → count where each mark is judged (./finds) → add popularity →
@@ -274,6 +275,13 @@ async function main() {
     } finally {
       stop();
     }
+    // A find or set-up books a reply where the guide's line went on unbooked (a study's side line),
+    // so pick book moves past it as before.
+    const refilled = await fillBook(lesson, stockfish.evaluate);
+    lesson = refilled.lesson;
+    console.log(
+      `book filled past the finds: ${refilled.report.filled.length} moves picked, ${refilled.report.ended.length} lines ended`,
+    );
   }
   const explainer = explainCli({
     learner: info.side,
