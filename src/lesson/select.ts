@@ -10,6 +10,7 @@ import type { BookLabel, BookLabels } from '@/analysis/quality';
 import { type AnalysisLine, type MoveChange, moveChange } from '@/evaluation/evaluation';
 import { parsePositionKey, playLine, playMove, positionKey } from '@/game/replay';
 import { describeOpponent, isMaia, type Opponent } from '@/opponent/opponent';
+import { listed } from '@/words';
 
 import {
   type Lesson,
@@ -227,12 +228,6 @@ export function opponentBand(lesson: Lesson, opponent: Opponent): number | undef
   if (!lesson.popularity) return undefined;
   return ratingBandIndex(lesson.popularity.ratingBands, describeOpponent(opponent).rating);
 }
-
-/** `words` read as a list: "blitz, rapid and classical", or with `conjunction` "a, b or c". */
-export const listed = (words: readonly string[], conjunction = 'and'): string =>
-  words.length > 1
-    ? `${words.slice(0, -1).join(', ')} ${conjunction} ${words.at(-1)}`
-    : (words[0] ?? '');
 
 /**
  * Whose games a candidate's share counts, for `opponent`, in words for a

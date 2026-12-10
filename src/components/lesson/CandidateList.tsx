@@ -30,6 +30,7 @@ import type { Density } from '@/theme/Narrow';
 import { fonts } from '@/theme/theme';
 import { toneColors } from '@/theme/drawingTones';
 import { qualityLooks } from '@/theme/moveQuality';
+import { listed } from '@/words';
 
 import { BEST_DEFENCE, MATE_MARK, SET_UP, spokenSetUp } from './OpportunityMeters';
 import { MarkLegend, MarkSlot, SPOKEN_MARKS } from './ProgressMark';
@@ -416,6 +417,7 @@ function Row({
   const costWords = cost === undefined ? undefined : costTip(cost);
   const stepped = step && stepCaption(step);
   const chance = step?.kind === 'leads' ? step.chance : undefined;
+  const namesTip = step && trapsTip(step);
   // The board marks Stockfish's best, the top move listed beside the guide's.
   const hollow = candidate.rare || added || (engine && !main && !topEngine);
   const point = () => onPoint(move.uci);
@@ -509,15 +511,17 @@ function Row({
           // The trap's step says more than where the move leads, at either density;
           // its chance goes under it where the line has no room for both.
           <View style={[styles.title, STATIC.wraps]}>
-            <Text
-              role="caption"
-              numberOfLines={1}
-              style={[styles.step, { color: color.tones.success.text }]}
-            >
-              <Notation>{stepped}</Notation>
-            </Text>
+            <MaybeTip tip={namesTip}>
+              <Text
+                role="caption"
+                numberOfLines={1}
+                style={[styles.step, { color: color.tones.success.text }]}
+              >
+                <Notation>{stepped}</Notation>
+              </Text>
+            </MaybeTip>
             {chance === undefined ? null : (
-              // How often games from the board get to the trap by this move (`withChances`),
+              // How often games from the board get to any trap by this move (`withChances`),
               // rounded as the row's share is, so it never reads above it.
               <Tip tip={SET_UP.byMove} style={STATIC.tipped}>
                 <InfoMark name={SET_UP.icon} size={styles.badgeSize - 2} />
@@ -585,11 +589,11 @@ function ShareCell({
           )}
         </View>
       )}
-      <ShareTip tip={tip}>
+      <MaybeTip tip={tip}>
         <Text role="caption" tone="secondary" style={styles.percent}>
           {share === undefined ? '' : shareText(share)}
         </Text>
-      </ShareTip>
+      </MaybeTip>
     </View>
   );
 }
@@ -614,8 +618,12 @@ function mistakeCost(
  */
 function stepCaption(step: TrapStep): string | undefined {
   switch (step.kind) {
-    case 'leads':
-      return `Leads to ${step.name ?? 'a trap'}`;
+    case 'leads': {
+      const traps = captionTraps(step);
+      return traps.length > 1
+        ? `Leads to ${traps.length} traps`
+        : `Leads to ${traps[0] ?? 'a trap'}`;
+    }
     case 'enters':
       return 'Sets the trap';
     case 'reply':
@@ -623,6 +631,32 @@ function stepCaption(step: TrapStep): string | undefined {
     case 'answer':
       return step.punishes ? `Punishes ${step.punishes.san}` : 'Keeps the trap';
   }
+}
+
+/**
+ * The traps a "leads" step's caption counts, by name: those its games get to
+ * where the band counts them, else the route's nearest.
+ */
+function captionTraps(step: Extract<TrapStep, { kind: 'leads' }>) {
+  return step.traps ?? [step.name];
+}
+
+/** The most traps a caption's tooltip names; the rest it counts. */
+const NAMED_TRAPS = 5;
+
+/**
+ * The traps a step's caption counts, by name, nearest first: "Leads to Pin
+ * that backfires, Bishop check on f2 and Knight and queen raid", the unnamed
+ * and those past `NAMED_TRAPS` counted ("and 3 more"). None where the caption
+ * names its one trap, or none of them has a name.
+ */
+export function trapsTip(step: TrapStep): string | undefined {
+  if (step.kind !== 'leads') return undefined;
+  const traps = captionTraps(step);
+  const named = traps.filter((name) => name !== undefined).slice(0, NAMED_TRAPS);
+  if (traps.length < 2 || !named.length) return undefined;
+  const more = traps.length - named.length;
+  return `Leads to ${listed(more ? [...named, `${more} more`] : named)}`;
 }
 
 const MATES = 'Your answer mates';
@@ -636,11 +670,11 @@ const TOP_ENGINE_MOVE = 'top engine move';
 const TOP_ENGINE_TIP = "Top engine move: Stockfish's best reply here, not one the guide teaches.";
 
 /**
- * `children`, which a tap or a resting mouse makes say whose games the
- * shares count, when they show: the words stay out of the panel until asked
- * for. Screen readers read the words after `children`.
+ * `children` with `tip` in a tooltip where there is one, as wide as they
+ * need: whose games a share counts, or the traps a caption counts. The words
+ * stay out of the panel until asked for; screen readers read them after `children`.
  */
-function ShareTip({ tip, children }: { readonly tip?: string; readonly children: ReactNode }) {
+function MaybeTip({ tip, children }: { readonly tip?: string; readonly children: ReactNode }) {
   return tip ? (
     <Tip tip={tip} style={STATIC.tipped}>
       {children}
@@ -651,7 +685,7 @@ function ShareTip({ tip, children }: { readonly tip?: string; readonly children:
 }
 
 const STATIC = StyleSheet.create({
-  // Around a share's or a chance's number alone, as wide as it needs.
+  // Around a share's or a chance's number, or a caption, as wide as it needs.
   tipped: { flexDirection: 'row', alignItems: 'center', flexShrink: 1 },
   chance: { fontFamily: fonts.mono, marginLeft: 2 },
   wraps: { flexWrap: 'wrap', rowGap: 0 },

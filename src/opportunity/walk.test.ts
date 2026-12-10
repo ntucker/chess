@@ -334,6 +334,25 @@ describe('reachOf', () => {
     expect(reach.by('A', false)).toEqual(new Map([['A', 0.5]]));
   });
 
+  it('adds up the ways to several targets, each game once', () => {
+    // From S the opponent plays A (5%) or B (10%), each a target, or C (23%),
+    // after which 30% play into the target D, and 20% into the target E.
+    const moves = [
+      reply('S', 'A', 0.05),
+      reply('S', 'B', 0.1),
+      reply('S', 'C', 0.23),
+      reply('C', 'D', 0.3),
+      reply('C', 'E', 0.2),
+    ];
+    const reach = reachOf('S', moves, 10);
+    expect(reach(['A', 'B', 'D'], false)).toBeCloseTo(0.05 + 0.1 + 0.23 * 0.3);
+    const by = reach.by(['A', 'B', 'D', 'E'], false);
+    expect(by.get('A')).toBeCloseTo(0.05);
+    expect(by.get('B')).toBeCloseTo(0.1);
+    // Two targets after one move add up.
+    expect(by.get('C')).toBeCloseTo(0.23 * (0.3 + 0.2));
+  });
+
   it('counts two book moves that meet again once, as the punishing side steers', () => {
     // The learner books two moves at P; the opponent's replies to each reach X.
     const moves = [

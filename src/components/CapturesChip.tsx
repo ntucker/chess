@@ -15,7 +15,7 @@ import Animated, { type EntryExitAnimationFunction, withDelay } from 'react-nati
 import { type Captures, pointsOf } from '@/game/material';
 import { type Color, colorName, COLORS, opposite, type TakenRole } from '@/game/replay';
 import { fonts } from '@/theme/theme';
-import { plural } from '@/words';
+import { listed, plural } from '@/words';
 
 import { haptic } from './haptics';
 import { PieceGlyph } from './PieceGlyph';
@@ -224,8 +224,7 @@ function upBy(pieces: readonly TakenRole[], lead: number) {
 
 /** "a rook and 2 pawns". */
 function named(pieces: readonly TakenRole[]) {
-  const parts = groupByRole(pieces).map(([role, n]) => (n === 1 ? `a ${role}` : plural(n, role)));
-  return parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}`;
+  return listed(groupByRole(pieces).map(([role, n]) => (n === 1 ? `a ${role}` : plural(n, role))));
 }
 
 /** Each role in `pieces` with how many times it appears, in their order. */
