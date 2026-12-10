@@ -68,11 +68,12 @@ export interface IndexEntry extends Pick<Lesson, 'title' | 'side' | 'sources'> {
 /**
  * Where a lesson's tree in the opening list holds another: the variation of
  * lesson `lesson` at the position where the other's lines part from the
- * lines of the lessons it shares its first moves with.
+ * lines of the lessons it shares its first moves with, `ply` moves in.
  */
 export interface BranchPlace {
   readonly lesson: string;
   readonly variation: VariationId;
+  readonly ply: number;
 }
 
 /** A lesson's address (`/lesson/<id>`), without a trailing slash (GitHub Pages 404s on one). */
@@ -151,9 +152,10 @@ export function lessonIndex(lessons: readonly Lesson[]): LessonIndex {
 function branchPlace(lesson: Lesson, picks: readonly Uci[][], host: Lesson): BranchPlace {
   const refuse = (why: string) => new Error(`${lesson.id} branches from ${host.id}, ${why}`);
   if (host.side !== lesson.side) throw refuse('a lesson of the other side');
-  const variation = host.positions[lineKeys(beforePicking(picks)).at(-1)!]?.variation;
+  const parted = beforePicking(picks);
+  const variation = host.positions[lineKeys(parted).at(-1)!]?.variation;
   if (variation === undefined) throw refuse("whose guide doesn't reach where it starts");
-  return { lesson: host.id, variation };
+  return { lesson: host.id, variation, ply: parted.length };
 }
 
 /**
@@ -343,7 +345,7 @@ const sharedStart = (a: readonly Uci[], b: readonly Uci[]) => {
  * The moves every line that picks a lesson (`picks`) plays before its last:
  * where they leave the lessons that share them.
  */
-export const beforePicking = (picks: readonly (readonly Uci[])[]) =>
+const beforePicking = (picks: readonly (readonly Uci[])[]) =>
   picks.map((line) => line.slice(0, -1)).reduce(sharedStart);
 
 /** Whether `a` and `b` are the same line. */

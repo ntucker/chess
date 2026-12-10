@@ -7,11 +7,12 @@
  */
 import { type Color, COLORS, lineText } from '@/game/replay';
 
+import { uniqueSources } from './credits';
 import type { LessonSource, VariationId } from './lesson';
 import {
+  type BranchPlace,
   type IndexVariation,
   type LessonIndex,
-  beforePicking,
   startsWith,
   variationLine,
 } from './openings';
@@ -52,67 +53,79 @@ export function openingList<Id extends string>(
   index: LessonIndex<Id>,
 ): Record<Color, ListedOpening<Id>[]> {
   const ids = Object.keys(index) as Id[];
-  /** Lesson `id`'s tree, headed by its title; one that `branches`, past the moves it shares with its host. */
-  const lessonTree = (id: Id, branches = false): ListedVariation<Id> | undefined => {
-    const { title, variations, lines } = index[id];
-    // The index keeps the lesson's one variation without a parent (`variationLines`).
-    const root = variations.find(({ parent }) => parent === undefined);
-    if (!root) return undefined;
-    const tree = listed(root);
-    return {
-      ...tree,
-      // The list heads each opening with its lesson's title, as the board does.
-      name: title,
-      line: branches
-        ? lineText(root.moves, beforePicking(lines.map(({ moves }) => moves)).length)
-        : tree.line,
-    };
-
-    /** `variation` and its variations, in the index's order, then the lessons that branch from it. */
-    function listed(variation: IndexVariation, parent?: IndexVariation): ListedVariation<Id> {
-      const prefix = parent && `${parent.name}: `;
-      const carriesOn = parent && startsWith(variation.moves, parent.moves);
-      return {
-        lesson: id,
-        id: variation.id,
-        name:
-          prefix && variation.name.startsWith(prefix)
-            ? variation.name.slice(prefix.length)
-            : variation.name,
-        line: lineText(variation.moves, carriesOn ? parent.moves.length : 0),
-        children: [
-          ...variations
-            .filter((child) => child.parent === variation.id)
-            .map((child) => listed(child, variation)),
-          ...ids.flatMap((other) => {
-            const at = index[other].branchOf;
-            const branch =
-              at?.lesson === id && at.variation === variation.id && lessonTree(other, true);
-            return branch ? [branch] : [];
-          }),
-        ],
-      };
-    }
-  };
+  const branches = new Map<string, Id[]>();
+  for (const id of ids) {
+    const at = index[id].branchOf;
+    if (at) branches.set(placeKey(at), [...(branches.get(placeKey(at)) ?? []), id]);
+  }
+  const trees = { index, branches };
   return Object.fromEntries(
     COLORS.map((side) => [
       side,
       ids
         .filter((id) => index[id].side === side && !index[id].branchOf)
         .flatMap((id): ListedOpening<Id>[] => {
-          const root = lessonTree(id);
+          const root = lessonTree(trees, id);
           if (!root) return [];
           const sources = lessonsIn(root).flatMap((lesson) => index[lesson].sources);
-          return [
-            {
-              id,
-              sources: [...new Map(sources.map((source) => [source.url, source])).values()],
-              root,
-            },
-          ];
+          return [{ id, sources: uniqueSources(sources), root }];
         }),
     ]),
   ) as Record<Color, ListedOpening<Id>[]>;
+}
+
+/** What the list's trees are built from: the index, and the lessons that branch from each variation (`placeKey`). */
+interface Trees<Id extends string> {
+  readonly index: LessonIndex<Id>;
+  readonly branches: ReadonlyMap<string, readonly Id[]>;
+}
+
+const placeKey = ({ lesson, variation }: Pick<BranchPlace, 'lesson' | 'variation'>) =>
+  `${lesson}/${variation}`;
+
+/**
+ * Lesson `id`'s variations as a tree, headed by its title, its moves from ply
+ * `from` on; none without the opening itself.
+ */
+function lessonTree<Id extends string>(
+  trees: Trees<Id>,
+  id: Id,
+  from = 0,
+): ListedVariation<Id> | undefined {
+  const { title, variations } = trees.index[id];
+  // The index keeps the lesson's one variation without a parent (`variationLines`).
+  const root = variations.find(({ parent }) => parent === undefined);
+  // The list heads each opening with its lesson's title, as the board does.
+  return root && { ...listed(trees, id, root), name: title, line: lineText(root.moves, from) };
+}
+
+/** Variation `variation` of lesson `id`, its own variations under it in the index's order, then the lessons that branch from it. */
+function listed<Id extends string>(
+  trees: Trees<Id>,
+  id: Id,
+  variation: IndexVariation,
+  parent?: IndexVariation,
+): ListedVariation<Id> {
+  const { index, branches } = trees;
+  const prefix = parent && `${parent.name}: `;
+  const carriesOn = parent && startsWith(variation.moves, parent.moves);
+  return {
+    lesson: id,
+    id: variation.id,
+    name:
+      prefix && variation.name.startsWith(prefix)
+        ? variation.name.slice(prefix.length)
+        : variation.name,
+    line: lineText(variation.moves, carriesOn ? parent.moves.length : 0),
+    children: [
+      ...index[id].variations
+        .filter((child) => child.parent === variation.id)
+        .map((child) => listed(trees, id, child, variation)),
+      ...(branches.get(placeKey({ lesson: id, variation: variation.id })) ?? []).flatMap(
+        (branch) => lessonTree(trees, branch, index[branch].branchOf!.ply) ?? [],
+      ),
+    ],
+  };
 }
 
 /** The lessons under `variation`, it included, each once, in the list's order. */
@@ -123,22 +136,16 @@ const lessonsIn = <Id extends string>(variation: ListedVariation<Id>): Id[] => [
 /**
  * The rows from `variation` down to `place`, both included: the branches to
  * open to show it. A place without a variation is where its lesson's tree
- * starts. Empty when `place` isn't under `variation`, or none is given.
+ * starts, its first row. Empty when `place` isn't under `variation`, or none is given.
  */
 export function listedPath<Id extends string>(
   variation: ListedVariation<Id>,
   place?: ListPlace<Id>,
-  parent?: ListedVariation<Id>,
 ): ListedVariation<Id>[] {
-  if (
-    variation.lesson === place?.lesson &&
-    (place.variation === undefined
-      ? variation.lesson !== parent?.lesson
-      : variation.id === place.variation)
-  )
+  if (variation.lesson === place?.lesson && (place.variation ?? variation.id) === variation.id)
     return [variation];
   for (const child of variation.children) {
-    const path = listedPath(child, place, variation);
+    const path = listedPath(child, place);
     if (path.length) return [variation, ...path];
   }
   return [];

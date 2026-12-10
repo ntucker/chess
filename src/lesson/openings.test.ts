@@ -444,6 +444,7 @@ describe('lessonIndex', () => {
       expect(lessonIndex([slav, BOTVINNIK]).botvinnik.branchOf).toEqual({
         lesson: 'slav',
         variation: 'semi-slav',
+        ply: 8,
       });
     });
 
@@ -451,16 +452,17 @@ describe('lessonIndex', () => {
       expect(lessonIndex([BOTVINNIK]).botvinnik.branchOf).toBeUndefined();
     });
 
-    it("refuses a host of the other side, or one whose guide doesn't reach where it starts", () => {
+    it('refuses a host of the other side', () => {
+      const london = FIXTURE_LESSONS.london;
+      expect(() => lessonIndex([slav, london, { ...BOTVINNIK, branchOf: 'london' }])).toThrow(
+        'botvinnik branches from london, a lesson of the other side',
+      );
+    });
+
+    it("refuses a host whose guide doesn't reach where it starts", () => {
+      const antiLondon = FIXTURE_LESSONS['anti-london'];
       expect(() =>
-        lessonIndex([slav, { ...BOTVINNIK, branchOf: 'london' }, FIXTURE_LESSONS.london]),
-      ).toThrow('botvinnik branches from london, a lesson of the other side');
-      expect(() =>
-        lessonIndex([
-          FIXTURE_LESSONS['anti-london'],
-          slav,
-          { ...BOTVINNIK, branchOf: 'anti-london' },
-        ]),
+        lessonIndex([slav, antiLondon, { ...BOTVINNIK, branchOf: 'anti-london' }]),
       ).toThrow("botvinnik branches from anti-london, whose guide doesn't reach where it starts");
     });
   });
