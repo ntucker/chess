@@ -177,8 +177,8 @@ export async function addPopularity(
     /**
      * Per band, the games reaching each position as the crawl judges them:
      * the most any one move into it has shown (the plan's Minimum games
-     * rule, as the finder's walk judges thin), unbounded below a position
-     * the crawl doesn't count.
+     * rule, as the finder's walk judges thin). Unbounded at the start; a
+     * position the crawl doesn't count passes its own on to its moves.
      */
     const reaching = new Map([[start, UNBOUNDED]]);
     for (const [key, next] of order) {
