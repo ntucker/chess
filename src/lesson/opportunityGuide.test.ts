@@ -453,10 +453,10 @@ describe('withChances', () => {
       keys,
       undefined,
     );
-    const { ways } = lessonOpportunities(SHIPPED, BAND_1400, uciLine(...nc6));
+    const { reachNext } = lessonOpportunities(SHIPPED, BAND_1400, uciLine(...nc6));
     const after = SHIPPED.positions[keyAfter(...START)];
     const d3 = after.moves.find(({ uci: move }) => move === uci(...START, 'd3'))!;
-    const chanced = withChances(steps, keys.at(-1)!, ways);
+    const chanced = withChances(steps, keys.at(-1)!, reachNext);
     expect(chanced.get(uci(...nc6, 'Nxc6'))).toEqual({
       ...steps.get(uci(...nc6, 'Nxc6')),
       chance: expect.closeTo(bandShare(after, BAND_1400)(d3)!),
@@ -465,7 +465,7 @@ describe('withChances', () => {
     expect(withChances(steps, keys.at(-1)!, new Map())).toBe(steps);
     // A way to a set-up off the lesson's guide has none.
     const off = new Map([[uci(...nc6, 'Nxc6'), { kind: 'leads', to: 'elsewhere' } as const]]);
-    expect(withChances(off, keys.at(-1)!, ways).get(uci(...nc6, 'Nxc6'))).not.toHaveProperty(
+    expect(withChances(off, keys.at(-1)!, reachNext).get(uci(...nc6, 'Nxc6'))).not.toHaveProperty(
       'chance',
     );
   });

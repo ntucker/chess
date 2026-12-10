@@ -41,7 +41,7 @@ export interface LessonOpportunities {
    * the board's reach of it is its best move's (the learner's turn) or its
    * moves' by share (the opponent's). Empty without a band.
    */
-  readonly ways: ReadonlyMap<PositionKey, ReadonlyMap<PositionKey, number>>;
+  readonly reachNext: ReadonlyMap<PositionKey, ReadonlyMap<PositionKey, number>>;
 }
 
 /**
@@ -180,7 +180,7 @@ export function lessonOpportunities(
 /** Each lesson's lists, by band and the board's line. */
 const listed = new WeakMap<Lesson, Map<string, LessonOpportunities>>();
 
-const NONE: LessonOpportunities = { setups: [], mistakes: [], ways: new Map() };
+const NONE: LessonOpportunities = { setups: [], mistakes: [], reachNext: new Map() };
 
 /** `lessonOpportunities`, worked out. */
 function rankOpportunities(
@@ -243,10 +243,10 @@ function rankOpportunities(
       },
     ];
   });
-  const ways = new Map(
+  const reachNext = new Map(
     band === undefined ? [] : [...walk.lines.keys()].map((key) => [key, reachAt.next(key, true)]),
   );
-  return { setups: setups.sort(byRank), mistakes: mistakes.sort(byRank), ways };
+  return { setups: setups.sort(byRank), mistakes: mistakes.sort(byRank), reachNext };
 }
 
 /** The marked mistake `move` at `key` as a cue, its share in `band` where counted. */

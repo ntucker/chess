@@ -599,9 +599,9 @@ export function opportunitySteps(
 /**
  * `steps` (`opportunitySteps`), the moves' at `from`, with the chance on each
  * that leads to an opportunity: the chance of getting there after the move,
- * from `ways`, the opportunity list's at `from` (`LessonOpportunities.ways`),
- * so only the opponent's moves count and the board's Set up is its best
- * move's. A way no counted games take, or that the lesson's guide doesn't
+ * from `reachNext`, the opportunity list's at `from`
+ * (`LessonOpportunities.reachNext`), so only the opponent's moves count and
+ * the board's Set up is its best move's. A way no counted games take, or that the lesson's guide doesn't
  * walk (to a saved or found set-up off it), gets none. Example: in the
  * Stafford at 1400 after 3...Nc6, 4.Nxc6 leads to "Pin that backfires" in
  * the 36% of games where White then plays 5.d3, since 4...dxc6 and 5...Bc5
@@ -610,15 +610,15 @@ export function opportunitySteps(
 export function withChances(
   steps: ReadonlyMap<Uci, TrapStep>,
   from: PositionKey,
-  ways: LessonOpportunities['ways'],
+  reachNext: LessonOpportunities['reachNext'],
 ): ReadonlyMap<Uci, TrapStep> {
-  const pos = ways.size ? readPositionKey(from) : undefined;
+  const pos = reachNext.size ? readPositionKey(from) : undefined;
   if (!pos) return steps;
   const chanced = new Map(steps);
   for (const [uci, step] of steps) {
     if (step.kind !== 'leads') continue;
     // A step's move is legal at the board.
-    const chance = ways.get(step.to)?.get(positionKey(afterMove(pos, parseUci(uci)!)));
+    const chance = reachNext.get(step.to)?.get(positionKey(afterMove(pos, parseUci(uci)!)));
     if (chance !== undefined) chanced.set(uci, { ...step, chance });
   }
   return chanced;

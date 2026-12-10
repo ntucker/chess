@@ -341,7 +341,7 @@ describe('reachOf', () => {
     expect(reach('X', false)).toBeCloseTo(0.8);
     expect(reach('Y', false)).toBeCloseTo(0.4);
     expect(['P', 'A', 'B', 'X', 'Y'].every((key) => reach(key, false) <= 1)).toBe(true);
-    // One move on, each book move's own: the start's reach is the better.
+    // One move on, each next position's own reach of X: the start's is the best of them.
     expect(reach.next('X', false)).toEqual(
       new Map([
         ['A', 0.6],

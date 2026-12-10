@@ -511,13 +511,14 @@ function useChances(
 ): ReadonlyMap<Uci, TrapStep> {
   const asked = useMemo(() => sources && { sources, line }, [sources, line]);
   const shown = useDeferredValue(asked, undefined);
-  const ways = useMemo(
-    () => shown && lessonOpportunities(shown.sources.lesson, shown.sources.band, shown.line).ways,
+  const reachNext = useMemo(
+    () =>
+      shown && lessonOpportunities(shown.sources.lesson, shown.sources.band, shown.line).reachNext,
     [shown],
   );
-  // Until the list's walk catches up with the board, the ways are another position's.
+  // Until the list's walk catches up with the board, its reach is another position's.
   return useMemo(
-    () => (ways && shown === asked ? withChances(steps, key, ways) : steps),
-    [ways, shown, asked, steps, key],
+    () => (reachNext && shown === asked ? withChances(steps, key, reachNext) : steps),
+    [reachNext, shown, asked, steps, key],
   );
 }

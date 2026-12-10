@@ -127,13 +127,13 @@ describe('lessonOpportunities', () => {
     const cue = at('e4', 'e5', 'Nf3', 'Nc6');
     // After 1.e4 (its own share not counted), Black's 1...e5 and 2...Nc6 are
     // the learner's: only the 60 of 100 games playing 2.Nf3 count.
-    expect(lessonOpportunities(LESSON, 0, []).ways.get(cue)?.get(at('e4'))).toBeCloseTo(0.6);
+    expect(lessonOpportunities(LESSON, 0, []).reachNext.get(cue)?.get(at('e4'))).toBeCloseTo(0.6);
     // Once White has played 2.Nf3, Black gets there.
-    const { ways } = lessonOpportunities(LESSON, 0, uciLine('e4', 'e5'));
-    expect(ways.get(cue)?.get(at('e4', 'e5', 'Nf3'))).toBe(1);
+    const { reachNext } = lessonOpportunities(LESSON, 0, uciLine('e4', 'e5'));
+    expect(reachNext.get(cue)?.get(at('e4', 'e5', 'Nf3'))).toBe(1);
     // A move toward another mistake leads to none of this one.
-    expect(ways.get(cue)?.has(at('e4', 'e5', 'Qh5'))).toBe(false);
-    expect(lessonOpportunities(LESSON, undefined, []).ways.size).toBe(0);
+    expect(reachNext.get(cue)?.has(at('e4', 'e5', 'Qh5'))).toBe(false);
+    expect(lessonOpportunities(LESSON, undefined, []).reachNext.size).toBe(0);
   });
 
   it('ranks by reach × share × gain, the unscored after', () => {
