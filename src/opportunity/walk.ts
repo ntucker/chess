@@ -565,16 +565,18 @@ export function reachOf(start: PositionKey, moves: readonly Move[], plies: numbe
           ),
         ))
       : (all ??= reachOver(start, movesByPly(start, moves, plies)));
-  const read = (keys: PositionKey | readonly PositionKey[], onGuide: boolean) =>
+  const read = (keys: Targets, onGuide: boolean) =>
     over(onGuide)(typeof keys === 'string' ? [keys] : keys);
-  return Object.assign(
-    (keys: PositionKey | readonly PositionKey[], onGuide: boolean) => read(keys, onGuide).reach,
-    {
-      next: (keys: PositionKey | readonly PositionKey[], onGuide: boolean) =>
-        read(keys, onGuide).next,
-    },
-  );
+  return Object.assign((keys: Targets, onGuide: boolean) => read(keys, onGuide).reach, {
+    next: (keys: Targets, onGuide: boolean) => read(keys, onGuide).next,
+  });
 }
+
+/** One position whose reach is asked for, or several, reached when any is. */
+type Targets = PositionKey | readonly PositionKey[];
+
+/** No position one move on reaches the targets. */
+const NOWHERE: ReadonlyMap<PositionKey, number> = new Map();
 
 /** The reach of a set of positions from the start, and from each position one move on (`reachOf`). */
 interface Reach {
@@ -630,7 +632,7 @@ function steeredReach(
     const before = values.get(move.from) ?? 0;
     values.set(move.from, move.chosen ? Math.max(before, through) : before + through);
   }
-  return { reach: at(start, 0), next: byPly[1] ?? new Map() };
+  return { reach: at(start, 0), next: byPly[1] ?? NOWHERE };
 }
 
 /**

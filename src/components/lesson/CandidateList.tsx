@@ -723,7 +723,8 @@ const SAME = StyleSheet.create({
   title: { flexDirection: 'row', alignItems: 'center', gap: TITLE_GAP },
   risk: { textTransform: 'capitalize' },
   mate: { fontFamily: fonts.mono, fontWeight: '600' },
-  // A step's caption gives way to its chance, which stays whole.
+  // A step's caption shrinks only when it alone overflows its line:
+  // its chance wraps under it first.
   step: { flexShrink: 1 },
   share: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   track: { width: 52, height: 4, borderRadius: 2, overflow: 'hidden' },

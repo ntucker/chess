@@ -10,16 +10,13 @@
  * demand; nothing stores it.
  */
 import type { Chess } from 'chessops/chess';
-import { parseUci } from 'chessops/util';
 
 import {
-  afterMove,
   gameResult,
   parsePosition,
   playLine,
   playMove,
   positionKey,
-  readPositionKey,
   sanAt,
   shownMove,
 } from '@/game/replay';
@@ -43,7 +40,6 @@ import {
   opportunityRoutes,
   type LeadsStep,
   type LessonOpportunities,
-  type RouteStep,
   type SetupOpportunity,
 } from './opportunities';
 import { guideMove, lineKeys } from './select';
@@ -434,7 +430,7 @@ const matesAfter = (reply: GuideReply) => likeliestLine(reply).at(-1)!.end === '
  * was a mistake, and mates where it does.
  */
 export type TrapStep =
-  | Exclude<RouteStep, LeadsStep>
+  | { readonly kind: 'enters' }
   // The chance of getting there after the move (`withChances`), where the band counts it.
   | (LeadsStep & { readonly chance?: number })
   | {
@@ -597,28 +593,25 @@ export function opportunitySteps(
 }
 
 /**
- * `steps` (`opportunitySteps`), the moves' at `from`, with the chance on each
- * that leads to an opportunity: the chance of getting there after the move,
- * from `reachNext`, the opportunity list's at `from`
+ * `steps` (`opportunitySteps`), the moves' at the board, with the chance on
+ * each that leads to an opportunity: the chance of getting there after the
+ * move, from `reachNext`, the opportunity list's at the board
  * (`LessonOpportunities.reachNext`), so only the opponent's moves count and
- * the board's Set up is its best move's. A way no counted games take, or that the lesson's guide doesn't
- * walk (to a saved or found set-up off it), gets none. Example: in the
- * Stafford at 1400 after 3...Nc6, 4.Nxc6 leads to "Pin that backfires" in
- * the 36% of games where White then plays 5.d3, since 4...dxc6 and 5...Bc5
- * are the learner's.
+ * the board's Set up is its best move's. A way no counted games take, or
+ * that the lesson's guide doesn't walk (to a saved or found set-up off it),
+ * gets none. Example: in the Stafford at 1400 after 3...Nc6, 4.Nxc6 leads
+ * to "Pin that backfires" in the 36% of games where White then plays 5.d3,
+ * since 4...dxc6 and 5...Bc5 are the learner's.
  */
 export function withChances(
   steps: ReadonlyMap<Uci, TrapStep>,
-  from: PositionKey,
   reachNext: LessonOpportunities['reachNext'],
 ): ReadonlyMap<Uci, TrapStep> {
-  const pos = reachNext.size ? readPositionKey(from) : undefined;
-  if (!pos) return steps;
+  if (!reachNext.size) return steps;
   const chanced = new Map(steps);
   for (const [uci, step] of steps) {
     if (step.kind !== 'leads') continue;
-    // A step's move is legal at the board.
-    const chance = reachNext.get(step.to)?.get(positionKey(afterMove(pos, parseUci(uci)!)));
+    const chance = reachNext.get(step.to)?.get(uci);
     if (chance !== undefined) chanced.set(uci, { ...step, chance });
   }
   return chanced;

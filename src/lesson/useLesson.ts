@@ -59,7 +59,7 @@ import {
   type TrapStep,
   withChances,
 } from './opportunityGuide';
-import { lessonOpportunities } from './opportunities';
+import { keptOpportunities, lessonOpportunities } from './opportunities';
 import { samePointer } from './peek';
 import { beforeSideMoves, moveKinds, opponentPlays } from './practice';
 import type { ScreenStore } from './screen';
@@ -276,7 +276,7 @@ export function useLesson(
     () => (others ? opportunitySteps(others, boardKeys, cue, openedSteps, opened) : openedSteps),
     [others, boardKeys, cue, openedSteps, opened],
   );
-  const shownSteps = useChances(steps, others, shownLine, key);
+  const shownSteps = useChances(steps, others, shownLine);
   const added = useMemo(
     () => stepRows(key, steps, [...view.candidates, ...top]),
     [key, steps, view.candidates, top],
@@ -498,27 +498,30 @@ export function useLesson(
 }
 
 /**
- * `steps`, the moves' at `key` after `line`, with the chance on each that
- * leads to an opportunity (`withChances`), from the opportunity list's walk
- * in `sources`' band, worked out after the board shows, as the list is,
- * since a big lesson's walk takes a moment: no chance until then.
+ * `steps`, the moves' at the board after `line`, with the chance on each that
+ * leads to an opportunity (`withChances`), from the opportunity list in
+ * `sources`' band: at once where the list is already worked out (`keptOpportunities`),
+ * else after the board shows, as the list is, since a big lesson's walk
+ * takes a moment.
  */
 function useChances(
   steps: ReadonlyMap<Uci, TrapStep>,
   sources: StepSources | undefined,
   line: readonly Uci[],
-  key: PositionKey,
 ): ReadonlyMap<Uci, TrapStep> {
-  const asked = useMemo(() => sources && { sources, line }, [sources, line]);
+  const lesson = sources?.lesson;
+  const band = sources?.band;
+  const asked = useMemo(() => lesson && { lesson, band, line }, [lesson, band, line]);
   const shown = useDeferredValue(asked, undefined);
-  const reachNext = useMemo(
+  const kept = asked && keptOpportunities(asked.lesson, asked.band, asked.line);
+  // Until the deferred walk catches up with the board, its list is another position's.
+  const walked = useMemo(
     () =>
-      shown && lessonOpportunities(shown.sources.lesson, shown.sources.band, shown.line).reachNext,
-    [shown],
+      shown && kept === undefined
+        ? lessonOpportunities(shown.lesson, shown.band, shown.line)
+        : undefined,
+    [shown, kept],
   );
-  // Until the list's walk catches up with the board, its reach is another position's.
-  return useMemo(
-    () => (reachNext && shown === asked ? withChances(steps, key, reachNext) : steps),
-    [reachNext, shown, asked, steps, key],
-  );
+  const reachNext = (kept ?? (shown === asked ? walked : undefined))?.reachNext;
+  return useMemo(() => (reachNext ? withChances(steps, reachNext) : steps), [reachNext, steps]);
 }

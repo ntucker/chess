@@ -8,6 +8,7 @@ import type { Lesson, LessonMove, Mistake, PositionKey, Uci } from './lesson';
 import { keyAfter, readShippedLesson, SAMPLE, uci, uciLine } from './lesson.fixture';
 import { opportunityMarks } from './marks';
 import {
+  keptOpportunities,
   lessonOpportunities,
   opportunityRoutes,
   type RouteStep,
@@ -123,16 +124,23 @@ describe('opportunityRoutes', () => {
 describe('lessonOpportunities', () => {
   const list = lessonOpportunities(LESSON, 0, []).mistakes;
 
+  it('keeps each list worked out, which `keptOpportunities` reads without walking', () => {
+    const lesson = { ...LESSON };
+    expect(keptOpportunities(lesson, 0, uciLine('e4'))).toBeUndefined();
+    const listed = lessonOpportunities(lesson, 0, uciLine('e4'));
+    expect(keptOpportunities(lesson, 0, uciLine('e4'))).toBe(listed);
+  });
+
   it("gives the chance of getting to each from each next position, counting only the opponent's moves", () => {
     const cue = at('e4', 'e5', 'Nf3', 'Nc6');
     // After 1.e4 (its own share not counted), Black's 1...e5 and 2...Nc6 are
     // the learner's: only the 60 of 100 games playing 2.Nf3 count.
-    expect(lessonOpportunities(LESSON, 0, []).reachNext.get(cue)?.get(at('e4'))).toBeCloseTo(0.6);
+    expect(lessonOpportunities(LESSON, 0, []).reachNext.get(cue)?.get(uci('e4'))).toBeCloseTo(0.6);
     // Once White has played 2.Nf3, Black gets there.
     const { reachNext } = lessonOpportunities(LESSON, 0, uciLine('e4', 'e5'));
-    expect(reachNext.get(cue)?.get(at('e4', 'e5', 'Nf3'))).toBe(1);
+    expect(reachNext.get(cue)?.get(uci('e4', 'e5', 'Nf3'))).toBe(1);
     // A move toward another mistake leads to none of this one.
-    expect(reachNext.get(cue)?.has(at('e4', 'e5', 'Qh5'))).toBe(false);
+    expect(reachNext.get(cue)?.has(uci('e4', 'e5', 'Qh5'))).toBe(false);
     expect(lessonOpportunities(LESSON, undefined, []).reachNext.size).toBe(0);
   });
 
