@@ -43,8 +43,9 @@ export interface LessonOpportunities {
  * The chance of getting to a trap after each guide move at the board, any of
  * them, so every way counts once: two traps a move leads to add up, but a game
  * counts at the first it gets to (`reachOf`'s `after`). The move's own share
- * is left out, for the learner's and the opponent's moves alike: it answers "if this move is
- * played, what then?", so it can be above the move's share. Empty without a band.
+ * is left out, for the learner's and the opponent's moves alike: it answers
+ * "if this move is played, what then?", so it can be above the move's share.
+ * Empty without a band.
  */
 export interface ReachAfter {
   /** The positions ahead where a marked mistake is played, the board's own left out. */
