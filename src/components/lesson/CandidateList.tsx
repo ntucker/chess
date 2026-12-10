@@ -21,7 +21,7 @@ import { bookLabel, type Candidate } from '@/lesson/select';
 import { hovers } from '@/board/pointer';
 import { Eyebrow, useLabelled } from '@/components/Eyebrow';
 import { Notation } from '@/components/Notation';
-import { type EngineVerdict, finePercent, lostPercent, shareText } from '@/analysis/quality';
+import { type EngineVerdict, lostPercent, shareText } from '@/analysis/quality';
 import { qualityTip, TippedBadge, verdictText } from '@/components/QualityBadge';
 import { HeadingTip, InfoMark, Tip } from '@/components/Tip';
 import type { Mark } from '@/progress/progress';
@@ -31,7 +31,7 @@ import { fonts } from '@/theme/theme';
 import { toneColors } from '@/theme/drawingTones';
 import { qualityLooks } from '@/theme/moveQuality';
 
-import { BEST_DEFENCE, MATE_MARK, SET_UP, spokenMeters } from './OpportunityMeters';
+import { BEST_DEFENCE, MATE_MARK, SET_UP, spokenSetUp } from './OpportunityMeters';
 import { MarkLegend, MarkSlot, SPOKEN_MARKS } from './ProgressMark';
 import { LOADING } from './status';
 
@@ -435,7 +435,7 @@ function Row({
         reply?.best && BEST_DEFENCE.tip,
         mates && MATES,
         stepped,
-        ...spokenMeters({ reach: chance }),
+        chance !== undefined && spokenSetUp(shareText(chance)),
         mark && SPOKEN_MARKS[mark],
       ]
         .filter(Boolean)
@@ -517,11 +517,12 @@ function Row({
               <Notation>{stepped}</Notation>
             </Text>
             {chance === undefined ? null : (
-              // The Set up meter's number from the position the move leads to.
-              <Tip tip={SET_UP.afterMove} style={STATIC.tipped}>
+              // How often games from the board get to the trap by this move (`withChances`),
+              // rounded as the row's share is, so it never reads above it.
+              <Tip tip={SET_UP.byMove} style={STATIC.tipped}>
                 <InfoMark name={SET_UP.icon} size={styles.badgeSize - 2} />
                 <Text role="caption" tone="secondary" style={STATIC.chance}>
-                  {finePercent(chance)}
+                  {shareText(chance)}
                 </Text>
               </Tip>
             )}

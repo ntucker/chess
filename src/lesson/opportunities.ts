@@ -37,11 +37,12 @@ export interface LessonOpportunities {
   readonly mistakes: readonly MistakeOpportunity[];
   /**
    * Each position ahead where a marked mistake is played, with the chance of
-   * getting there after each guide move at the board (`reachOf`'s `next`),
-   * so the board's reach of it is its best move's (the learner's turn) or
-   * its moves' by share (the opponent's). Empty without a band.
+   * getting there by each guide move at the board (`reachOf`'s `by`): an
+   * opponent's move's own share times the reach after it, the learner's move
+   * just the reach after it. So the board's reach of it is its best move's
+   * (the learner's turn) or its moves' sum (the opponent's). Empty without a band.
    */
-  readonly reachNext: ReadonlyMap<PositionKey, ReadonlyMap<Uci, number>>;
+  readonly reachBy: ReadonlyMap<PositionKey, ReadonlyMap<Uci, number>>;
 }
 
 /**
@@ -192,7 +193,7 @@ export const keptOpportunities = (
 
 const listKey = (band: number | undefined, line: readonly Uci[]) => `${band} ${line.join(' ')}`;
 
-const NONE: LessonOpportunities = { setups: [], mistakes: [], reachNext: new Map() };
+const NONE: LessonOpportunities = { setups: [], mistakes: [], reachBy: new Map() };
 
 /** `lessonOpportunities`, worked out. */
 function rankOpportunities(
@@ -209,7 +210,7 @@ function rankOpportunities(
   // Every move the walk takes is on the guide, so reach counts those alone.
   // Without a band there are no counts to reach by.
   const onGuide = (key: PositionKey) => (band === undefined ? undefined : reachAt(key, true));
-  const reachNext = band === undefined ? NONE.reachNext : reachAfterMoves(walk, reachAt);
+  const reachBy = band === undefined ? NONE.reachBy : reachByMoves(walk, reachAt);
   // The marks on each measured set-up, which are its cues.
   const atSetup = new Map<PositionKey, MarkedMove[]>();
   for (const mark of marks) {
@@ -256,26 +257,25 @@ function rankOpportunities(
       },
     ];
   });
-  return { setups: setups.sort(byRank), mistakes: mistakes.sort(byRank), reachNext };
+  return { setups: setups.sort(byRank), mistakes: mistakes.sort(byRank), reachBy };
 }
 
 /**
- * Each of `walk`'s marks with the reach of it after each of the walk's moves
- * at its start (`reachAt`'s `next`), by the move, where any counted games
- * get there.
+ * Each of `walk`'s marks with the reach of it by each of the walk's moves at
+ * its start (`reachAt`'s `by`), by the move, where any counted games get there.
  */
-function reachAfterMoves(
+function reachByMoves(
   walk: ReturnType<typeof guideLines>,
   reachAt: ReturnType<typeof reachOf>,
-): LessonOpportunities['reachNext'] {
+): LessonOpportunities['reachBy'] {
   return new Map(
     [...walk.lines.keys()].flatMap((key) => {
-      const next = reachAt.next(key, true);
-      const after = walk.first.flatMap(({ move, to }) => {
-        const reach = next.get(to);
+      const byPosition = reachAt.by(key, true);
+      const byMove = walk.first.flatMap(({ move, to }) => {
+        const reach = byPosition.get(to);
         return reach === undefined ? [] : [[move.uci, reach] as const];
       });
-      return after.length ? [[key, new Map(after)] as const] : [];
+      return byMove.length ? [[key, new Map(byMove)] as const] : [];
     }),
   );
 }

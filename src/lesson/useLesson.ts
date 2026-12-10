@@ -522,6 +522,6 @@ function useChances(
         : undefined,
     [shown, asked, kept],
   );
-  const reachNext = (kept ?? walked)?.reachNext;
-  return useMemo(() => (reachNext ? withChances(steps, reachNext) : steps), [reachNext, steps]);
+  const reachBy = (kept ?? walked)?.reachBy;
+  return useMemo(() => (reachBy ? withChances(steps, reachBy) : steps), [reachBy, steps]);
 }
