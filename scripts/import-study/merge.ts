@@ -90,7 +90,7 @@ export function mergeChapters(
     id: info.id,
     title: info.title,
     side: info.side,
-    branchOf: info.branchOf,
+    ...(info.branchOf !== undefined && { branchOf: info.branchOf }),
     start: makeFen(start.toSetup()),
     sources: info.sources,
     variations,

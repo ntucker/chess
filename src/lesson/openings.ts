@@ -163,12 +163,12 @@ function branchPlace(
   const refuse = (why: string) => new Error(`${lesson.id} branches from ${host.id}, ${why}`);
   if (host.side !== lesson.side) throw refuse('a lesson of the other side');
   if (host.branchOf !== undefined) throw refuse('which branches from a lesson itself');
-  const parted = beforePicking(picks);
-  let variation = host.positions[lineKeys(parted).at(-1)!]?.variation;
+  const shared = beforePicking(picks);
+  let variation = host.positions[lineKeys(shared).at(-1)!]?.variation;
   if (variation === undefined) throw refuse("whose guide doesn't reach where it starts");
   // The index keeps the opening itself, so this ends.
   while (!kept.some(({ id }) => id === variation)) variation = host.variations[variation].parent!;
-  return { lesson: host.id, variation, ply: parted.length };
+  return { lesson: host.id, variation, ply: shared.length };
 }
 
 /**
@@ -348,18 +348,19 @@ function cleanEndHashes(lesson: Lesson, moves: readonly Uci[]): string[] {
 export const startsWith = (line: readonly Uci[], start: readonly Uci[]) =>
   start.length <= line.length && start.every((uci, i) => line[i] === uci);
 
-/** The moves `a` and `b` both begin with. */
-const sharedStart = (a: readonly Uci[], b: readonly Uci[]) => {
-  const parted = a.findIndex((uci, i) => b[i] !== uci);
-  return a.slice(0, parted === -1 ? a.length : parted);
-};
+/** How many moves `a` and `b` share from the start. */
+export function sharedMoves(a: readonly Uci[], b: readonly Uci[]): number {
+  let n = 0;
+  while (n < a.length && n < b.length && a[n] === b[n]) n++;
+  return n;
+}
 
 /**
  * The moves every line that picks a lesson (`picks`) plays before its last:
  * where they leave the lessons that share them.
  */
 const beforePicking = (picks: readonly (readonly Uci[])[]) =>
-  picks.map((line) => line.slice(0, -1)).reduce(sharedStart);
+  picks.map((line) => line.slice(0, -1)).reduce((a, b) => a.slice(0, sharedMoves(a, b)));
 
 /** Whether `a` and `b` are the same line. */
 export const sameLine = (a: readonly Uci[], b: readonly Uci[]) =>

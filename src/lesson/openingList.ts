@@ -53,10 +53,12 @@ export function openingList<Id extends string>(
   index: LessonIndex<Id>,
 ): Record<Color, ListedOpening<Id>[]> {
   const ids = Object.keys(index) as Id[];
-  const branches = new Map<string, Id[]>();
+  const branches = new Map<string, Branch<Id>[]>();
   for (const id of ids) {
     const at = index[id].branchOf;
-    if (at) branches.set(placeKey(at), [...(branches.get(placeKey(at)) ?? []), id]);
+    if (!at) continue;
+    const key = placeKey(at);
+    branches.set(key, [...(branches.get(key) ?? []), { id, ply: at.ply }]);
   }
   const trees = { index, branches };
   return Object.fromEntries(
@@ -77,7 +79,13 @@ export function openingList<Id extends string>(
 /** What the list's trees are built from: the index, and the lessons that branch from each variation (`placeKey`). */
 interface Trees<Id extends string> {
   readonly index: LessonIndex<Id>;
-  readonly branches: ReadonlyMap<string, readonly Id[]>;
+  readonly branches: ReadonlyMap<string, readonly Branch<Id>[]>;
+}
+
+/** A lesson that branches from a variation, its moves from ply `ply` on (`BranchPlace`). */
+interface Branch<Id extends string> {
+  readonly id: Id;
+  readonly ply: number;
 }
 
 const placeKey = ({ lesson, variation }: Pick<BranchPlace, 'lesson' | 'variation'>) =>
@@ -122,7 +130,7 @@ function listed<Id extends string>(
         .filter((child) => child.parent === variation.id)
         .map((child) => listed(trees, id, child, variation)),
       ...(branches.get(placeKey({ lesson: id, variation: variation.id })) ?? []).flatMap(
-        (branch) => lessonTree(trees, branch, index[branch].branchOf!.ply) ?? [],
+        (branch) => lessonTree(trees, branch.id, branch.ply) ?? [],
       ),
     ],
   };
@@ -142,6 +150,7 @@ export function listedPath<Id extends string>(
   variation: ListedVariation<Id>,
   place?: ListPlace<Id>,
 ): ListedVariation<Id>[] {
+  // A lesson's first row comes first in this walk, so a place without a variation stops there.
   if (variation.lesson === place?.lesson && (place.variation ?? variation.id) === variation.id)
     return [variation];
   for (const child of variation.children) {
