@@ -38,7 +38,9 @@ import {
   endsInMate,
   lessonOpportunities,
   opportunityRoutes,
+  type LeadsStep,
   type RouteStep,
+  type LessonOpportunities,
   type SetupOpportunity,
 } from './opportunities';
 import { guideMove, lineKeys } from './select';
@@ -420,7 +422,8 @@ const matesAfter = (reply: GuideReply) => likeliestLine(reply).at(-1)!.end === '
 /**
  * What a move at the board's position does in an opportunity's trap, for
  * the candidate list: either side's move on the way to a set-up leads there
- * (`RouteStep`), and the learner's entering move sets it up; each of the
+ * (`RouteStep`), with the chance of getting there after it (`withChances`),
+ * and the learner's entering move sets it up; each of the
  * opponent's replies has its share of the band's games (where the band
  * counts it), its cost where it is a mistake, mates where the
  * learner's answer does, is the best defence, or none, and the learner's
@@ -428,7 +431,9 @@ const matesAfter = (reply: GuideReply) => likeliestLine(reply).at(-1)!.end === '
  * was a mistake, and mates where it does.
  */
 export type TrapStep =
-  | RouteStep
+  | Exclude<RouteStep, LeadsStep>
+  // The chance of getting there after the move (`withChances`), where the band counts it.
+  | (LeadsStep & { readonly chance?: number })
   | {
       readonly kind: 'reply';
       readonly share?: number;
@@ -562,7 +567,10 @@ export function opportunitySteps(
       })
       .sort((a, b) => a.left - b.left)
       .forEach(({ guide, at, left }) =>
-        keep(guide.line[at], left === 1 ? { kind: 'enters' } : { kind: 'leads', name: guide.name }),
+        keep(
+          guide.line[at],
+          left === 1 ? { kind: 'enters' } : { kind: 'leads', to: guide.key, name: guide.name },
+        ),
       );
   keepWaysIn(opened ? [opened] : []);
   // An unopened set-up's tree names only its mistakes and their answers: its
@@ -583,6 +591,31 @@ export function opportunitySteps(
   for (const [uci, step] of opportunityRoutes(lesson).get(here) ?? []) keep(uci, step);
   keepWaysIn(guides);
   return steps;
+}
+
+/**
+ * `steps` (`opportunitySteps`), the moves' at the board, with the chance on
+ * each that leads to an opportunity: the chance of getting there after the
+ * move, from `reachNext`, the opportunity list's at the board
+ * (`LessonOpportunities.reachNext`), so only the opponent's moves count and
+ * the board's Set up is its best move's. A way no counted games take, or
+ * that the lesson's guide doesn't walk (to a saved or found set-up off it),
+ * gets none. Example: in the Stafford at 1400 after 3...Nc6, 4.Nxc6 leads
+ * to "Pin that backfires" in the 36% of games where White then plays 5.d3,
+ * since 4...dxc6 and 5...Bc5 are the learner's.
+ */
+export function withChances(
+  steps: ReadonlyMap<Uci, TrapStep>,
+  reachNext: LessonOpportunities['reachNext'],
+): ReadonlyMap<Uci, TrapStep> {
+  if (!reachNext.size) return steps;
+  const chanced = new Map(steps);
+  for (const [uci, step] of steps) {
+    if (step.kind !== 'leads') continue;
+    const chance = reachNext.get(step.to)?.get(uci);
+    if (chance !== undefined) chanced.set(uci, { ...step, chance });
+  }
+  return chanced;
 }
 
 /** The key of each position on `guide`'s line from the start, worked out once per guide. */

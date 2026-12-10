@@ -39,6 +39,8 @@ const candidate = (uci: string, san: string, rare?: boolean) =>
 
 const COMMON = candidate('g1f3', 'Nf3');
 const RARE = candidate('h2h4', 'h4', true);
+/** Where a step that leads on heads: any position, since these tests don't read it. */
+const SET_UP = 'set-up';
 
 type Props = Partial<Parameters<typeof CandidateList>[0]>;
 
@@ -211,14 +213,17 @@ describe('CandidateList', () => {
       'Nf3, Sets the trap',
       ['Sets the trap'],
     ]);
-    expect(stepped({ kind: 'leads', name: 'Pin that backfires' }, ['Leads to Pin'])).toEqual([
-      'Nf3, Leads to Pin that backfires',
-      ['Leads to Pin'],
-    ]);
-    expect(stepped({ kind: 'leads' }, ['Leads to a trap'])).toEqual([
+    expect(
+      stepped({ kind: 'leads', to: SET_UP, name: 'Pin that backfires' }, ['Leads to Pin']),
+    ).toEqual(['Nf3, Leads to Pin that backfires', ['Leads to Pin']]);
+    expect(stepped({ kind: 'leads', to: SET_UP }, ['Leads to a trap'])).toEqual([
       'Nf3, Leads to a trap',
       ['Leads to a trap'],
     ]);
+    // The chance of getting there, as the Set up meter shows it.
+    expect(
+      stepped({ kind: 'leads', to: SET_UP, chance: 0.234 }, ['Leads to a trap', '23%']),
+    ).toEqual(['Nf3, Leads to a trap, set up in 23% of games', ['Leads to a trap', '23%']]);
     // A mistake says the guide's cost, not on the row (whose numbers are pawns and shares);
     // one whose answer mates shows its # instead.
     const mistake = { kind: 'reply', cost: 0.26, best: false, answer: nxe4 } as const;
@@ -401,7 +406,7 @@ describe('CandidateList', () => {
       rare: [],
       engineBest: best,
       stepRows: [added],
-      steps: new Map([['c7c5', { kind: 'leads' } as const]]),
+      steps: new Map([['c7c5', { kind: 'leads', to: SET_UP } as const]]),
     };
     expect(rows(props).map(([, label]) => label)).toEqual([
       'Nf3',

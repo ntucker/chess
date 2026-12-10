@@ -545,8 +545,10 @@ export const maiaReplies = (shares: Readonly<Record<Uci, number>>): SourceReplie
  * again count their games once. A game counts where it first gets there, so
  * the start stays 1 and each game counts once. With `onGuide`, only guided
  * moves count (`Move.guided`). Given several positions, the share of games
- * that get to any of them, steering toward any. Reach stays derived: nothing
- * stores it.
+ * that get to any of them, steering toward any. Its `next` gives the reach
+ * of them from each position one move from the start, the same count one
+ * move on, where above 0 (a target itself left out). Reach stays derived:
+ * nothing stores it.
  */
 export function reachOf(start: PositionKey, moves: readonly Move[], plies: number) {
   // Each laid out by ply the first time it is asked for, since a lesson asks only on the guide.
@@ -563,8 +565,23 @@ export function reachOf(start: PositionKey, moves: readonly Move[], plies: numbe
           ),
         ))
       : (all ??= reachOver(start, movesByPly(start, moves, plies)));
-  return (keys: PositionKey | readonly PositionKey[], onGuide: boolean) =>
+  const read = (keys: Targets, onGuide: boolean) =>
     over(onGuide)(typeof keys === 'string' ? [keys] : keys);
+  return Object.assign((keys: Targets, onGuide: boolean) => read(keys, onGuide).reach, {
+    next: (keys: Targets, onGuide: boolean) => read(keys, onGuide).next,
+  });
+}
+
+/** One position whose reach is asked for, or several, reached when any is. */
+export type Targets = PositionKey | readonly PositionKey[];
+
+/** No position one move on reaches the targets. */
+const NOWHERE: ReadonlyMap<PositionKey, number> = new Map();
+
+/** The reach of a set of positions from the start, and from each position one move on (`reachOf`). */
+interface Reach {
+  readonly reach: number;
+  readonly next: ReadonlyMap<PositionKey, number>;
 }
 
 /** A move a game from the start can play after `ply` moves. */
@@ -575,7 +592,7 @@ interface PlyMove {
 
 /** The reach of each set of positions over `steps` (`movesByPly`), worked out the first time it is asked for. */
 function reachOver(start: PositionKey, steps: readonly PlyMove[]) {
-  const known = new Map<string, number>();
+  const known = new Map<string, Reach>();
   return (targets: readonly PositionKey[]) => {
     const id = targets.join(' ');
     let reach = known.get(id);
@@ -595,13 +612,14 @@ function reachOver(start: PositionKey, steps: readonly PlyMove[]) {
  * value is complete before a move into it reads it. Each step is read once,
  * so the work grows with the moves times the plies each can be played at,
  * not with the move orders. A game that reaches a target is counted there,
- * so moves out of a target are not read.
+ * so moves out of a target are not read. The values one ply in are each next
+ * position's own reach (`Reach.next`).
  */
 function steeredReach(
   start: PositionKey,
   targets: ReadonlySet<PositionKey>,
   steps: readonly PlyMove[],
-): number {
+): Reach {
   const byPly: Map<PositionKey, number>[] = [];
   const at = (key: PositionKey, ply: number) =>
     targets.has(key) ? 1 : (byPly[ply]?.get(key) ?? 0);
@@ -614,7 +632,7 @@ function steeredReach(
     const before = values.get(move.from) ?? 0;
     values.set(move.from, move.chosen ? Math.max(before, through) : before + through);
   }
-  return at(start, 0);
+  return { reach: at(start, 0), next: byPly[1] ?? NOWHERE };
 }
 
 /**
