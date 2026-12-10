@@ -4,10 +4,16 @@ import { parseUci } from 'chessops/util';
 import { positionKey, readPositionKey } from '@/game/replay';
 import { type MarkedPositions, positionHash } from '@/progress/progress';
 
-import type { Lesson, LessonMove, Mistake, PositionKey } from './lesson';
+import type { Lesson, LessonMove, Mistake, PositionKey, Uci } from './lesson';
 import { keyAfter, readShippedLesson, SAMPLE, uci, uciLine } from './lesson.fixture';
 import { opportunityMarks } from './marks';
-import { lessonOpportunities, opportunityRoutes, setupBoards } from './opportunities';
+import {
+  lessonOpportunities,
+  opportunityRoutes,
+  type RouteStep,
+  setupBoards,
+  wayChance,
+} from './opportunities';
 import { lineKeys } from './select';
 
 /** A move after `sans`, written in SAN, played in `games` games of the one band. */
@@ -73,27 +79,32 @@ describe('opportunityRoutes', () => {
   it("steps each guide move, either side's, that heads for a marked mistake, by position", () => {
     // Each of Black's book moves here enters a position where White's mistake is played,
     // and White's moves before them lead there; 3...Nc6 after 2.Qh5 heads for none.
-    const step = (kind: 'enters' | 'leads', ...sans: string[]) =>
-      [uci(...sans), kind === 'enters' ? { kind } : { kind, name: undefined }] as const;
+    const enters = (...sans: string[]): [Uci, RouteStep] => [uci(...sans), { kind: 'enters' }];
+    const leads = (to: PositionKey, ...sans: string[]): [Uci, RouteStep] => [
+      uci(...sans),
+      { kind: 'leads', to, name: undefined },
+    ];
     expect(opportunityRoutes(LESSON)).toEqual(
       new Map([
-        [at('e4', 'e5', 'Nf3'), new Map([step('enters', 'e4', 'e5', 'Nf3', 'Nc6')])],
-        [at('e4'), new Map([step('enters', 'e4', 'e5')])],
-        [at('d4'), new Map([step('enters', 'd4', 'd5')])],
-        [at('e4', 'e5'), new Map([step('leads', 'e4', 'e5', 'Nf3')])],
-        [at(), new Map([step('leads', 'e4'), step('leads', 'd4')])],
+        [at('e4', 'e5', 'Nf3'), new Map([enters('e4', 'e5', 'Nf3', 'Nc6')])],
+        [at('e4'), new Map([enters('e4', 'e5')])],
+        [at('d4'), new Map([enters('d4', 'd5')])],
+        [at('e4', 'e5'), new Map([leads(at('e4', 'e5', 'Nf3', 'Nc6'), 'e4', 'e5', 'Nf3')])],
+        // Each toward its nearest.
+        [at(), new Map([leads(at('e4', 'e5'), 'e4'), leads(at('d4', 'd5'), 'd4')])],
       ]),
     );
   });
 
   it('names a move on the way by its nearest set-up, worked out once per lesson', () => {
     const stafford = readShippedLesson('stafford');
+    const d3 = ['e4', 'e5', 'Nf3', 'Nf6', 'Nxe5', 'Nc6', 'Nxc6', 'dxc6', 'd3'];
     const routes = opportunityRoutes(stafford);
     expect(routes.get(at('e4', 'e5', 'Nf3', 'Nf6', 'Nxe5', 'Nc6', 'Nxc6'))).toEqual(
       new Map([
         [
           uci('e4', 'e5', 'Nf3', 'Nf6', 'Nxe5', 'Nc6', 'Nxc6', 'dxc6'),
-          { kind: 'leads', name: 'Pin that backfires' },
+          { kind: 'leads', to: at(...d3, 'Bc5'), name: 'Pin that backfires' },
         ],
       ]),
     );
@@ -101,12 +112,33 @@ describe('opportunityRoutes', () => {
     const nc6 = ['e4', 'e5', 'Nf3', 'Nf6', 'Nxe5', 'Nc6'];
     expect(routes.get(at(...nc6))?.get(uci(...nc6, 'Nxc6'))).toEqual({
       kind: 'leads',
+      to: at(...d3, 'Bc5'),
       name: 'Pin that backfires',
     });
-    const d3 = ['e4', 'e5', 'Nf3', 'Nf6', 'Nxe5', 'Nc6', 'Nxc6', 'dxc6', 'd3'];
     expect(routes.get(at(...d3))?.get(uci(...d3, 'Bc5'))).toEqual({ kind: 'enters' });
     // Worked out once per lesson.
     expect(opportunityRoutes(stafford)).toBe(routes);
+  });
+});
+
+describe('wayChance', () => {
+  const cue = at('e4', 'e5', 'Nf3', 'Nc6');
+
+  it("counts only the opponent's moves after the move, the learner steering there", () => {
+    // After 1.e4 (its own share not counted), Black's 1...e5 and 2...Nc6 are
+    // the learner's: only 60 of 100 games playing 2.Nf3 count.
+    expect(wayChance(LESSON, 0, at(), uci('e4'), cue)).toBeCloseTo(0.6);
+    expect(wayChance(LESSON, 0, at('e4'), uci('e4', 'e5'), cue)).toBeCloseTo(0.6);
+    // Once White has played 2.Nf3, Black gets there.
+    expect(wayChance(LESSON, 0, at('e4', 'e5'), uci('e4', 'e5', 'Nf3'), cue)).toBe(1);
+  });
+
+  it("is none without a band, or off the guide's walk", () => {
+    expect(wayChance(LESSON, undefined, at(), uci('e4'), cue)).toBeUndefined();
+    // 1.c4 is no move of the lesson's.
+    expect(wayChance(LESSON, 0, at(), uci('c4'), cue)).toBeUndefined();
+    // No marked mistake is played there.
+    expect(wayChance(LESSON, 0, at(), uci('e4'), at('e4', 'e5', 'Nf3'))).toBeUndefined();
   });
 });
 

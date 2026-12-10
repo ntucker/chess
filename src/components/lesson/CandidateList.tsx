@@ -21,7 +21,7 @@ import { bookLabel, type Candidate } from '@/lesson/select';
 import { hovers } from '@/board/pointer';
 import { Eyebrow, useLabelled } from '@/components/Eyebrow';
 import { Notation } from '@/components/Notation';
-import { type EngineVerdict, lostPercent, shareText } from '@/analysis/quality';
+import { type EngineVerdict, finePercent, lostPercent, shareText } from '@/analysis/quality';
 import { qualityTip, TippedBadge, verdictText } from '@/components/QualityBadge';
 import { HeadingTip, Tip } from '@/components/Tip';
 import type { Mark } from '@/progress/progress';
@@ -31,7 +31,7 @@ import { fonts } from '@/theme/theme';
 import { toneColors } from '@/theme/drawingTones';
 import { qualityLooks } from '@/theme/moveQuality';
 
-import { BEST_DEFENCE, MATE_MARK } from './OpportunityMeters';
+import { BEST_DEFENCE, COLUMNS, MATE_MARK } from './OpportunityMeters';
 import { MarkLegend, MarkSlot, SPOKEN_MARKS } from './ProgressMark';
 import { LOADING } from './status';
 
@@ -65,7 +65,7 @@ interface Props {
   readonly opportunities?: ReadonlySet<Uci>;
   /**
    * What each row's move does for an opportunity (`TrapStep`): on the way to
-   * a trap, the move that sets it up, or the answer that punishes the
+   * a trap, with the chance of getting there, the move that sets it up, or the answer that punishes the
    * mistake; inside an opened guide, also each reply's share, its cost and
    * the answer after it, and the best defence.
    */
@@ -133,7 +133,8 @@ interface Props {
  *
  * Either kind lists after its rows the moves that serve an opportunity and
  * that no row lists (`stepRows`), and every row whose move serves one says
- * how under it (`steps`): leads to a trap, sets it, or punishes the mistake.
+ * how under it (`steps`): leads to a trap (with the chance of getting there,
+ * where counted), sets it, or punishes the mistake.
  * An opened guide's replies always show their share, the chance the
  * opponent plays them. In a list of Stockfish's top moves, every row
  * Stockfish has judged says in pawns how its move changes the position, so
@@ -414,6 +415,7 @@ function Row({
   // Said in the badge's tooltip, not on the row, whose numbers are pawns and shares.
   const costWords = cost === undefined ? undefined : costTip(cost);
   const stepped = step && stepCaption(step);
+  const chance = step?.kind === 'leads' ? step.chance : undefined;
   // The board marks Stockfish's best, the top move listed beside the guide's.
   const hollow = candidate.rare || added || (engine && !main && !topEngine);
   const point = () => onPoint(move.uci);
@@ -433,6 +435,7 @@ function Row({
         reply?.best && BEST_DEFENCE.tip,
         mates && MATES,
         stepped,
+        chance !== undefined && spokenChance(chance),
         mark && SPOKEN_MARKS[mark],
       ]
         .filter(Boolean)
@@ -504,9 +507,16 @@ function Row({
         </View>
         {stepped ? (
           // The trap's step says more than where the move leads, at either density.
-          <Text role="caption" numberOfLines={1} style={{ color: color.tones.success.text }}>
-            <Notation>{stepped}</Notation>
-          </Text>
+          <View style={styles.title}>
+            <Text
+              role="caption"
+              numberOfLines={1}
+              style={[styles.step, { color: color.tones.success.text }]}
+            >
+              <Notation>{stepped}</Notation>
+            </Text>
+            {chance === undefined ? null : <WayChance chance={chance} styles={styles} />}
+          </View>
         ) : leadsTo ? (
           <Text role="caption" tone="secondary" numberOfLines={1}>
             {leadsTo}
@@ -607,6 +617,36 @@ function stepCaption(step: TrapStep): string | undefined {
 
 const MATES = 'Your answer mates';
 
+/** The Set up meter's icon (`COLUMNS`): a way's chance is that meter's from the next position. */
+const SET_UP_ICON = COLUMNS.find(({ meter }) => meter === 'setUp')!.icon;
+
+/** What a way's chance means (`TrapStep`'s `chance`), the list's Set up meter's from the next position. */
+const CHANCE_TIP =
+  "Set up: how often your games get from this move to where the trap is set, by any move order, if you keep playing toward it. Only the opponent's moves count.";
+
+/** A way's chance said aloud, for its row's label. */
+const spokenChance = (chance: number) => `set up in ${finePercent(chance)} of games`;
+
+/**
+ * The chance of getting to the trap a move leads to, beside its caption:
+ * the Set up meter's icon and number, which a tap or a resting mouse explains.
+ */
+function WayChance({ chance, styles }: { readonly chance: number; readonly styles: Styles }) {
+  const { theme } = useTheme();
+  return (
+    <Tip tip={CHANCE_TIP} style={STATIC.tipped}>
+      <Ionicons
+        name={SET_UP_ICON}
+        size={styles.badgeSize - 2}
+        color={theme.semantic.color.textSecondary}
+      />
+      <Text role="caption" tone="secondary" style={STATIC.chance}>
+        {finePercent(chance)}
+      </Text>
+    </Tip>
+  );
+}
+
 /** What an opportunity's cost means, in its tooltip and its row's label. */
 const costTip = (cost: string) =>
   `An opportunity: this mistake gives away ${cost} of the winning chances`;
@@ -633,6 +673,7 @@ function ShareTip({ tip, children }: { readonly tip?: string; readonly children:
 const STATIC = StyleSheet.create({
   // Around the share's number alone, as wide as it needs.
   tipped: { flexDirection: 'row', alignItems: 'center', flexShrink: 1 },
+  chance: { fontFamily: fonts.mono, marginLeft: 2 },
 });
 
 /** A share's least width, which holds 100% in caption text: larger text widens it. */
@@ -702,6 +743,8 @@ const SAME = StyleSheet.create({
   title: { flexDirection: 'row', alignItems: 'center', gap: TITLE_GAP },
   risk: { textTransform: 'capitalize' },
   mate: { fontFamily: fonts.mono, fontWeight: '600' },
+  // A step's caption gives way to its chance, which stays whole.
+  step: { flexShrink: 1 },
   share: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   track: { width: 52, height: 4, borderRadius: 2, overflow: 'hidden' },
   fillBar: { height: '100%', borderRadius: 2 },

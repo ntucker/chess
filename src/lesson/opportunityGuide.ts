@@ -39,6 +39,7 @@ import {
   lessonOpportunities,
   opportunityRoutes,
   type RouteStep,
+  wayChance,
   type SetupOpportunity,
 } from './opportunities';
 import { guideMove, lineKeys } from './select';
@@ -420,7 +421,8 @@ const matesAfter = (reply: GuideReply) => likeliestLine(reply).at(-1)!.end === '
 /**
  * What a move at the board's position does in an opportunity's trap, for
  * the candidate list: either side's move on the way to a set-up leads there
- * (`RouteStep`), and the learner's entering move sets it up; each of the
+ * (`RouteStep`), with the chance of getting there after it (`wayChance`),
+ * and the learner's entering move sets it up; each of the
  * opponent's replies has its share of the band's games (where the band
  * counts it), its cost where it is a mistake, mates where the
  * learner's answer does, is the best defence, or none, and the learner's
@@ -528,8 +530,9 @@ export interface StepSources {
  * (`opportunityGuide`) before the saved and found, each deepest first; the
  * punishing reply at `cue`, the lesson's marked mistake just played; a route
  * of the lesson's (`opportunityRoutes`); the way into a saved or found
- * set-up, the nearest first. Example: in the Stafford after 4.Nxc6, 4...dxc6
- * leads to "Pin that backfires"; after 5.d3, 5...Bc5 sets the trap;
+ * set-up, the nearest first. Each move that leads to one carries the chance
+ * of getting there after it, in `band` (`wayChance`). Example: in the
+ * Stafford after 4.Nxc6, 4...dxc6 leads to "Pin that backfires"; after 5.d3, 5...Bc5 sets the trap;
  * there 6.Bg5 is the mistake, and after it 6...Nxe4 punishes it.
  */
 export function opportunitySteps(
@@ -562,7 +565,10 @@ export function opportunitySteps(
       })
       .sort((a, b) => a.left - b.left)
       .forEach(({ guide, at, left }) =>
-        keep(guide.line[at], left === 1 ? { kind: 'enters' } : { kind: 'leads', name: guide.name }),
+        keep(
+          guide.line[at],
+          left === 1 ? { kind: 'enters' } : { kind: 'leads', to: guide.key, name: guide.name },
+        ),
       );
   keepWaysIn(opened ? [opened] : []);
   // An unopened set-up's tree names only its mistakes and their answers: its
@@ -582,6 +588,11 @@ export function opportunitySteps(
   }
   for (const [uci, step] of opportunityRoutes(lesson).get(here) ?? []) keep(uci, step);
   keepWaysIn(guides);
+  for (const [uci, step] of steps) {
+    if (step.kind !== 'leads') continue;
+    const chance = wayChance(lesson, band, here, uci, step.to);
+    if (chance !== undefined) steps.set(uci, { ...step, chance });
+  }
   return steps;
 }
 
