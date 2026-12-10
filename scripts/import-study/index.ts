@@ -100,6 +100,7 @@ import {
 } from './finds';
 import { bandHosts } from './finderHost';
 import { boardScores, guideSetups, SETUP_BUDGET } from './guideSetups';
+import { lichessFetch } from './lichessFetch';
 import { addPopularity, lichessExplorer, type LichessExplorer } from './popularity';
 import { indexedWith, readLessonFile, registered, writeIndex } from './register';
 import { report, sourceReport } from './report';
@@ -423,11 +424,13 @@ async function wikibooksChapters(from: WikibooksSource, side: Color): Promise<Ch
   return parseStudy(await wikibooksPgn(wikibooksPage, { ...options, learner: side }), () => true);
 }
 
+const lichessGet = lichessFetch();
+
 /** The study's PGN, downloaded once into the cache. */
 async function studyPgn(studyId: string): Promise<string> {
   const file = join(CACHE, `${studyId}.pgn`);
   if (!existsSync(file)) {
-    const response = await fetch(`https://lichess.org/api/study/${studyId}.pgn`);
+    const response = await lichessGet(`https://lichess.org/api/study/${studyId}.pgn`);
     if (!response.ok) throw new Error(`lichess answered ${response.status} for study ${studyId}`);
     writeFileSync(file, await response.text());
   }

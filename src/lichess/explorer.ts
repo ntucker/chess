@@ -31,7 +31,8 @@ export type AskLichess = (key: PositionKey, band: number, token?: string) => Pro
 const MAX_MOVES = 100;
 /** Measured: one request every 2.5 s draws no 429s (about 24 a minute); faster ones do. */
 export const REQUEST_INTERVAL_MS = 2_500;
-const RETRY_AFTER_MS = 60_000;
+/** lichess asks for a full minute's pause after a 429. */
+export const RETRY_AFTER_MS = 60_000;
 
 interface Options {
   readonly fetch?: typeof fetch;
