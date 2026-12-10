@@ -132,17 +132,20 @@ describe('lessonOpportunities', () => {
     expect(keptOpportunities(lesson, 0, uciLine('e4'))).toBe(listed);
   });
 
-  it("gives the chance of getting to each from each next position, counting only the opponent's moves", () => {
+  it("gives the chance of getting to each by each move, counting only the opponent's moves", () => {
     const cue = at('e4', 'e5', 'Nf3', 'Nc6');
-    // After 1.e4 (its own share not counted), Black's 1...e5 and 2...Nc6 are
-    // the learner's: only the 60 of 100 games playing 2.Nf3 count.
-    expect(lessonOpportunities(LESSON, 0, []).reachNext.get(cue)?.get(uci('e4'))).toBeCloseTo(0.6);
-    // Once White has played 2.Nf3, Black gets there.
-    const { reachNext } = lessonOpportunities(LESSON, 0, uciLine('e4', 'e5'));
-    expect(reachNext.get(cue)?.get(uci('e4', 'e5', 'Nf3'))).toBe(1);
+    // White's 1.e4 counts its own half of the games, then the 60 of 100
+    // playing 2.Nf3; Black's 1...e5 and 2...Nc6 are the learner's.
+    expect(lessonOpportunities(LESSON, 0, []).reachBy.get(cue)?.get(uci('e4'))).toBeCloseTo(0.3);
+    // The learner's own move counts none of its games: only 2.Nf3's.
+    const afterE4 = lessonOpportunities(LESSON, 0, uciLine('e4')).reachBy.get(cue);
+    expect(afterE4?.get(uci('e4', 'e5'))).toBeCloseTo(0.6);
+    // From the position before 2.Nf3, it is 2.Nf3's share: never more than the move's own.
+    const { reachBy } = lessonOpportunities(LESSON, 0, uciLine('e4', 'e5'));
+    expect(reachBy.get(cue)?.get(uci('e4', 'e5', 'Nf3'))).toBeCloseTo(0.6);
     // A move toward another mistake leads to none of this one.
-    expect(reachNext.get(cue)?.has(uci('e4', 'e5', 'Qh5'))).toBe(false);
-    expect(lessonOpportunities(LESSON, undefined, []).reachNext.size).toBe(0);
+    expect(reachBy.get(cue)?.has(uci('e4', 'e5', 'Qh5'))).toBe(false);
+    expect(lessonOpportunities(LESSON, undefined, []).reachBy.size).toBe(0);
   });
 
   it('ranks by reach × share × gain, the unscored after', () => {

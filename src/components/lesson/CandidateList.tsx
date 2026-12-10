@@ -518,7 +518,7 @@ function Row({
             </Text>
             {chance === undefined ? null : (
               // The Set up meter's number from the position the move leads to.
-              <Tip tip={SET_UP.afterMove} style={STATIC.tipped}>
+              <Tip tip={SET_UP.byMove} style={STATIC.tipped}>
                 <InfoMark name={SET_UP.icon} size={styles.badgeSize - 2} />
                 <Text role="caption" tone="secondary" style={STATIC.chance}>
                   {finePercent(chance)}

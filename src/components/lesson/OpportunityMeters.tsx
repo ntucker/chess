@@ -22,8 +22,8 @@ export const BEST_DEFENCE = { icon: 'shield-half-outline', tip: 'The best defenc
 export const SET_UP = {
   icon: 'footsteps-outline',
   tip: "Set up: how often your games get from the board's position, by any move order, to one where the trap is set, where the opponent can make the mistake. – means no games counted.",
-  afterMove:
-    "Set up: how often your games get from this move, by any move order, to where the trap is set, if you keep playing toward it. Only the opponent's moves count.",
+  byMove:
+    "Set up: how often your games from the board's position go this way, by any move order, to where the trap is set, if you keep playing toward it. Only the opponent's moves count, this one included if it is theirs.",
 } as const;
 
 /** An opportunity's three meters, left to right: each column's icon, and what it shows in its tooltip. */

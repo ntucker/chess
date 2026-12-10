@@ -422,7 +422,7 @@ const matesAfter = (reply: GuideReply) => likeliestLine(reply).at(-1)!.end === '
 /**
  * What a move at the board's position does in an opportunity's trap, for
  * the candidate list: either side's move on the way to a set-up leads there
- * (`RouteStep`), with the chance of getting there after it (`withChances`),
+ * (`RouteStep`), with the chance of getting there by it (`withChances`),
  * and the learner's entering move sets it up; each of the
  * opponent's replies has its share of the band's games (where the band
  * counts it), its cost where it is a mistake, mates where the
@@ -432,7 +432,7 @@ const matesAfter = (reply: GuideReply) => likeliestLine(reply).at(-1)!.end === '
  */
 export type TrapStep =
   | Exclude<RouteStep, LeadsStep>
-  // The chance of getting there after the move (`withChances`), where the band counts it.
+  // The chance of getting there by the move (`withChances`), where the band counts it.
   | (LeadsStep & { readonly chance?: number })
   | {
       readonly kind: 'reply';
@@ -595,24 +595,25 @@ export function opportunitySteps(
 
 /**
  * `steps` (`opportunitySteps`), the moves' at the board, with the chance on
- * each that leads to an opportunity: the chance of getting there after the
- * move, from `reachNext`, the opportunity list's at the board
- * (`LessonOpportunities.reachNext`), so only the opponent's moves count and
- * the board's Set up is its best move's. A way no counted games take, or
- * that the lesson's guide doesn't walk (to a saved or found set-up off it),
- * gets none. Example: in the Stafford at 1400 after 3...Nc6, 4.Nxc6 leads
- * to "Pin that backfires" in the 36% of games where White then plays 5.d3,
- * since 4...dxc6 and 5...Bc5 are the learner's.
+ * each that leads to an opportunity: how often games from the board get there
+ * by that move, from the opportunity list's at the board
+ * (`LessonOpportunities.reachBy`), so only the opponent's moves count, an
+ * opponent's move's own share included. The board's Set up is then the
+ * learner's best move's, or the opponent's moves' sum. A way no counted games
+ * take, or that the lesson's guide doesn't walk (to a saved or found set-up
+ * off it), gets none. Example: in the Stafford at 1400 after 3...Nc6, 4.Nxc6
+ * leads to "Pin that backfires" in the 36% of games where White then plays
+ * 5.d3, since 4...dxc6 and 5...Bc5 are the learner's.
  */
 export function withChances(
   steps: ReadonlyMap<Uci, TrapStep>,
-  reachNext: LessonOpportunities['reachNext'],
+  reachBy: LessonOpportunities['reachBy'],
 ): ReadonlyMap<Uci, TrapStep> {
-  if (!reachNext.size) return steps;
+  if (!reachBy.size) return steps;
   const chanced = new Map(steps);
   for (const [uci, step] of steps) {
     if (step.kind !== 'leads') continue;
-    const chance = reachNext.get(step.to)?.get(uci);
+    const chance = reachBy.get(step.to)?.get(uci);
     if (chance !== undefined) chanced.set(uci, { ...step, chance });
   }
   return chanced;

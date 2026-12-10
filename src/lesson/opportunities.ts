@@ -37,11 +37,12 @@ export interface LessonOpportunities {
   readonly mistakes: readonly MistakeOpportunity[];
   /**
    * Each position ahead where a marked mistake is played, with the chance of
-   * getting there after each guide move at the board (`reachOf`'s `next`),
-   * so the board's reach of it is its best move's (the learner's turn) or
-   * its moves' by share (the opponent's). Empty without a band.
+   * getting there by each guide move at the board: the opponent's move's own
+   * share times the reach after it (`reachOf`'s `next`), the learner's move
+   * just the reach after it. So the board's reach of it is its best move's
+   * (the learner's turn) or its moves' sum (the opponent's). Empty without a band.
    */
-  readonly reachNext: ReadonlyMap<PositionKey, ReadonlyMap<Uci, number>>;
+  readonly reachBy: ReadonlyMap<PositionKey, ReadonlyMap<Uci, number>>;
 }
 
 /**
@@ -192,7 +193,7 @@ export const keptOpportunities = (
 
 const listKey = (band: number | undefined, line: readonly Uci[]) => `${band} ${line.join(' ')}`;
 
-const NONE: LessonOpportunities = { setups: [], mistakes: [], reachNext: new Map() };
+const NONE: LessonOpportunities = { setups: [], mistakes: [], reachBy: new Map() };
 
 /** `lessonOpportunities`, worked out. */
 function rankOpportunities(
@@ -209,7 +210,7 @@ function rankOpportunities(
   // Every move the walk takes is on the guide, so reach counts those alone.
   // Without a band there are no counts to reach by.
   const onGuide = (key: PositionKey) => (band === undefined ? undefined : reachAt(key, true));
-  const reachNext = band === undefined ? NONE.reachNext : reachAfterMoves(walk, reachAt);
+  const reachBy = band === undefined ? NONE.reachBy : reachByMoves(walk, reachAt);
   // The marks on each measured set-up, which are its cues.
   const atSetup = new Map<PositionKey, MarkedMove[]>();
   for (const mark of marks) {
@@ -256,26 +257,26 @@ function rankOpportunities(
       },
     ];
   });
-  return { setups: setups.sort(byRank), mistakes: mistakes.sort(byRank), reachNext };
+  return { setups: setups.sort(byRank), mistakes: mistakes.sort(byRank), reachBy };
 }
 
 /**
- * Each of `walk`'s marks with the reach of it after each of the walk's moves
- * at its start (`reachAt`'s `next`), by the move, where any counted games
- * get there.
+ * Each of `walk`'s marks with the reach of it by each of the walk's moves at
+ * its start: the move's share times the reach after it (`reachAt`'s `next`),
+ * where any counted games get there.
  */
-function reachAfterMoves(
+function reachByMoves(
   walk: ReturnType<typeof guideLines>,
   reachAt: ReturnType<typeof reachOf>,
-): LessonOpportunities['reachNext'] {
+): LessonOpportunities['reachBy'] {
   return new Map(
     [...walk.lines.keys()].flatMap((key) => {
       const next = reachAt.next(key, true);
-      const after = walk.first.flatMap(({ move, to }) => {
+      const by = walk.first.flatMap(({ uci, to, share }) => {
         const reach = next.get(to);
-        return reach === undefined ? [] : [[move.uci, reach] as const];
+        return reach === undefined ? [] : [[uci, share * reach] as const];
       });
-      return after.length ? [[key, new Map(after)] as const] : [];
+      return by.length ? [[key, new Map(by)] as const] : [];
     }),
   );
 }
@@ -582,6 +583,8 @@ function guideLines(
     { depth: number; odds: number; from?: PositionKey; uci?: Uci }
   >([[start, { depth: 0, odds: 1 }]]);
   const moves: Move[] = [];
+  // The walk's moves at its start, each with its share (the learner's: all their games).
+  const first: { uci: Uci; to: PositionKey; share: number }[] = [];
   const shares = new Map<PositionKey, (move: LessonMove) => number>();
   const shareAt = (key: PositionKey) => {
     let share = shares.get(key);
@@ -594,6 +597,7 @@ function guideLines(
     for (const { from, to, move, learner } of level) {
       const share = learner ? 1 : shareAt(from)(move);
       moves.push({ from, to, share, guided: true, chosen: learner });
+      if (!i) first.push({ uci: move.uci, to, share });
       const odds = reached.get(from)!.odds * share;
       const known = reached.get(to);
       if (!known || (known.depth === depth && odds > known.odds)) {
@@ -605,8 +609,7 @@ function guideLines(
     start,
     moves,
     plies: DETOUR * levels.length,
-    /** The walk's moves at its start. */
-    first: levels[0] ?? [],
+    first,
     lines: linesInto(reached, wanted),
     /** Where the line into `key` (`lines`) last moved from: none at the walk's start. */
     before: (key: PositionKey) => reached.get(key)?.from,
