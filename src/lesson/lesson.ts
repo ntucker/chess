@@ -38,6 +38,13 @@ export interface Lesson<I = Idea> {
   readonly title: string;
   /** The side the learner plays: the study's side. */
   readonly side: Color;
+  /**
+   * The lesson of its side whose tree in the opening list holds this one: a
+   * broader lesson whose guide reaches where this one's lines part from the
+   * others (the Italian Game, for the Evans Gambit). Absent for an opening
+   * the list shows on its own.
+   */
+  readonly branchOf?: string;
   /** Where the lesson starts, as a full FEN (usually the initial position). */
   readonly start: string;
   /** Where the content comes from, for credit: at least one, the main source first. */

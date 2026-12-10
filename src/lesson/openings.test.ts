@@ -13,7 +13,7 @@ import {
   withMoves,
 } from './lesson.fixture';
 import { rowMarks } from './marks';
-import { FIXTURE_INDEX, guideLesson } from './openings.fixture';
+import { BOTVINNIK, FIXTURE_INDEX, FIXTURE_LESSONS, guideLesson } from './openings.fixture';
 import {
   type IndexEntry,
   isPicking,
@@ -434,6 +434,34 @@ describe('lessonIndex', () => {
       title: SAMPLE.title,
       side: 'black',
       sources: SAMPLE.sources,
+    });
+  });
+
+  describe('branchOf', () => {
+    const { slav } = FIXTURE_LESSONS;
+
+    it("places a lesson at its host's variation where its lines part from the shared ones", () => {
+      expect(lessonIndex([slav, BOTVINNIK]).botvinnik.branchOf).toEqual({
+        lesson: 'slav',
+        variation: 'semi-slav',
+      });
+    });
+
+    it('leaves it out when its host is not indexed with it', () => {
+      expect(lessonIndex([BOTVINNIK]).botvinnik.branchOf).toBeUndefined();
+    });
+
+    it("refuses a host of the other side, or one whose guide doesn't reach where it starts", () => {
+      expect(() =>
+        lessonIndex([slav, { ...BOTVINNIK, branchOf: 'london' }, FIXTURE_LESSONS.london]),
+      ).toThrow('botvinnik branches from london, a lesson of the other side');
+      expect(() =>
+        lessonIndex([
+          FIXTURE_LESSONS['anti-london'],
+          slav,
+          { ...BOTVINNIK, branchOf: 'anti-london' },
+        ]),
+      ).toThrow("botvinnik branches from anti-london, whose guide doesn't reach where it starts");
     });
   });
 

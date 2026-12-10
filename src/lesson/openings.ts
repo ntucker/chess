@@ -61,6 +61,18 @@ export interface IndexEntry extends Pick<Lesson, 'title' | 'side' | 'sources'> {
   readonly lines: readonly OpeningLine[];
   /** Its named variations, in the file's order, each with the line that opens it. */
   readonly variations: readonly IndexVariation[];
+  /** Where the opening list shows it, for a lesson that names one (`Lesson.branchOf`). */
+  readonly branchOf?: BranchPlace;
+}
+
+/**
+ * Where a lesson's tree in the opening list holds another: the variation of
+ * lesson `lesson` at the position where the other's lines part from the
+ * lines of the lessons it shares its first moves with.
+ */
+export interface BranchPlace {
+  readonly lesson: string;
+  readonly variation: VariationId;
 }
 
 /** A lesson's address (`/lesson/<id>`), without a trailing slash (GitHub Pages 404s on one). */
@@ -115,12 +127,33 @@ export function lessonIndex(lessons: readonly Lesson[]): LessonIndex {
         picked: positionHash(lineKeys(line).at(-1)!),
         lineEnds: cleanEndHashes(lesson, line),
       }));
+      const host = lessons.find((other) => other.id === lesson.branchOf);
       return [
         id,
-        { title, side, sources, lines: picks, variations: variationLines(lesson, picking) },
+        {
+          title,
+          side,
+          sources,
+          lines: picks,
+          variations: variationLines(lesson, picking),
+          ...(host && { branchOf: branchPlace(lesson, picking, host) }),
+        },
       ];
     }),
   );
+}
+
+/**
+ * Where `lesson`, picked by `picks`, branches from `host` (`Lesson.branchOf`):
+ * the variation of `host`'s position where those lines part from the shared ones.
+ * Throws when `host` plays the other side, or its guide doesn't reach there.
+ */
+function branchPlace(lesson: Lesson, picks: readonly Uci[][], host: Lesson): BranchPlace {
+  const refuse = (why: string) => new Error(`${lesson.id} branches from ${host.id}, ${why}`);
+  if (host.side !== lesson.side) throw refuse('a lesson of the other side');
+  const variation = host.positions[lineKeys(beforePicking(picks)).at(-1)!]?.variation;
+  if (variation === undefined) throw refuse("whose guide doesn't reach where it starts");
+  return { lesson: host.id, variation };
 }
 
 /**
@@ -299,6 +332,19 @@ function cleanEndHashes(lesson: Lesson, moves: readonly Uci[]): string[] {
 /** Whether `line` begins with every move of `start`. */
 export const startsWith = (line: readonly Uci[], start: readonly Uci[]) =>
   start.length <= line.length && start.every((uci, i) => line[i] === uci);
+
+/** The moves `a` and `b` both begin with. */
+const sharedStart = (a: readonly Uci[], b: readonly Uci[]) => {
+  const parted = a.findIndex((uci, i) => b[i] !== uci);
+  return a.slice(0, parted === -1 ? a.length : parted);
+};
+
+/**
+ * The moves every line that picks a lesson (`picks`) plays before its last:
+ * where they leave the lessons that share them.
+ */
+export const beforePicking = (picks: readonly (readonly Uci[])[]) =>
+  picks.map((line) => line.slice(0, -1)).reduce(sharedStart);
 
 /** Whether `a` and `b` are the same line. */
 export const sameLine = (a: readonly Uci[], b: readonly Uci[]) =>
