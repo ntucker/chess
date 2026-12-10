@@ -511,7 +511,7 @@ function Row({
           // The trap's step says more than where the move leads, at either density;
           // its chance goes under it where the line has no room for both.
           <View style={[styles.title, STATIC.wraps]}>
-            <NamesTip tip={namesTip}>
+            <MaybeTip tip={namesTip}>
               <Text
                 role="caption"
                 numberOfLines={1}
@@ -519,7 +519,7 @@ function Row({
               >
                 <Notation>{stepped}</Notation>
               </Text>
-            </NamesTip>
+            </MaybeTip>
             {chance === undefined ? null : (
               // How often games from the board get to any trap by this move (`withChances`),
               // rounded as the row's share is, so it never reads above it.
@@ -589,11 +589,11 @@ function ShareCell({
           )}
         </View>
       )}
-      <ShareTip tip={tip}>
+      <MaybeTip tip={tip}>
         <Text role="caption" tone="secondary" style={styles.percent}>
           {share === undefined ? '' : shareText(share)}
         </Text>
-      </ShareTip>
+      </MaybeTip>
     </View>
   );
 }
@@ -632,18 +632,8 @@ function stepCaption(step: TrapStep): string | undefined {
 }
 
 /** The traps a step's move leads to, where it leads to more than one, as its caption counts them. */
-const severalTraps = (step: TrapStep) =>
-  step.kind === 'leads' && step.traps && step.traps.length > 1 ? step.traps : undefined;
-
-/** `children` with `tip`, where there is one. */
-function NamesTip({ tip, children }: { readonly tip?: string; readonly children: ReactNode }) {
-  return tip ? (
-    <Tip tip={tip} style={STATIC.tipped}>
-      {children}
-    </Tip>
-  ) : (
-    children
-  );
+function severalTraps(step: TrapStep) {
+  return step.kind === 'leads' && step.traps && step.traps.length > 1 ? step.traps : undefined;
 }
 
 /** The most traps a caption's tooltip names; the rest it counts. */
@@ -674,11 +664,11 @@ const TOP_ENGINE_MOVE = 'top engine move';
 const TOP_ENGINE_TIP = "Top engine move: Stockfish's best reply here, not one the guide teaches.";
 
 /**
- * `children`, which a tap or a resting mouse makes say whose games the
- * shares count, when they show: the words stay out of the panel until asked
- * for. Screen readers read the words after `children`.
+ * `children` with `tip` in a tooltip where there is one, as wide as they
+ * need: whose games a share counts, or the traps a caption counts. The words
+ * stay out of the panel until asked for; screen readers read them after `children`.
  */
-function ShareTip({ tip, children }: { readonly tip?: string; readonly children: ReactNode }) {
+function MaybeTip({ tip, children }: { readonly tip?: string; readonly children: ReactNode }) {
   return tip ? (
     <Tip tip={tip} style={STATIC.tipped}>
       {children}

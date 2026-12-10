@@ -291,9 +291,9 @@ function reachByMoves(
   walk: ReturnType<typeof guideLines>,
   reachAt: ReturnType<typeof reachOf>,
 ): ReachBy {
-  const keys = [...walk.lines.keys()].filter((key) => key !== walk.start);
-  const traps = new Set(keys);
-  const byPosition = reachAt.by(keys, true);
+  const trapKeys = [...walk.lines.keys()].filter((key) => key !== walk.start);
+  const traps = new Set(trapKeys);
+  const byPosition = reachAt.by(trapKeys, true);
   const trapsFrom = trapsAhead(walk.moves, traps);
   const moves = new Map(
     walk.first.flatMap(({ move, to }): [Uci, TrapsBy][] => {
