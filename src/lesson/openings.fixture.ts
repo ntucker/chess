@@ -103,6 +103,29 @@ export const FIXTURE_LESSONS = {
 } satisfies Partial<Record<LessonId, Lesson>>;
 
 /**
+ * A lesson the Slav's tree holds (`Lesson.branchOf`): the Botvinnik System,
+ * picked by 5.Bg5 past the Slav's Semi-Slav Defence. Kept out of
+ * `FIXTURE_LESSONS`, so it changes no test of the openings page.
+ */
+export const BOTVINNIK: Lesson = {
+  ...guideLesson('botvinnik', 'black', [
+    'd4',
+    'd5',
+    'c4',
+    'c6',
+    'Nf3',
+    'Nf6',
+    'Nc3',
+    'e6',
+    'Bg5',
+    'dxc4',
+  ]),
+  title: 'Botvinnik System',
+  branchOf: 'slav',
+  sources: [{ title: 'Botvinnik', author: 'Someone', url: 'https://example.com/botvinnik' }],
+};
+
+/**
  * The index of `FIXTURE_LESSONS`, for `LessonIndexContext` in tests. It has
  * only their ids, typed as the shipped index for the hooks that read it.
  */

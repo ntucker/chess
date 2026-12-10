@@ -32,7 +32,7 @@ import {
   type VariationId,
 } from './lesson';
 import { LikeliestFirst, type Walked } from './likeliestFirst';
-import { lineKeys, type VariationOf } from './select';
+import { lineKeys, type VariationOf, variationPath } from './select';
 import { moveGames, moveShare, positionGames } from './share';
 
 /**
@@ -61,6 +61,19 @@ export interface IndexEntry extends Pick<Lesson, 'title' | 'side' | 'sources'> {
   readonly lines: readonly OpeningLine[];
   /** Its named variations, in the file's order, each with the line that opens it. */
   readonly variations: readonly IndexVariation[];
+  /** Where the opening list shows it, for a lesson that names one (`Lesson.branchOf`). */
+  readonly branchOf?: BranchPlace;
+}
+
+/**
+ * Where a lesson's tree in the opening list holds another: the variation of
+ * lesson `lesson` at the position where the other's lines part from the
+ * lines of the lessons it shares its first moves with, `ply` moves in.
+ */
+export interface BranchPlace {
+  readonly lesson: string;
+  readonly variation: VariationId;
+  readonly ply: number;
 }
 
 /** A lesson's address (`/lesson/<id>`), without a trailing slash (GitHub Pages 404s on one). */
@@ -106,6 +119,9 @@ export function lessonIndex(lessons: readonly Lesson[]): LessonIndex {
     const ids = unpicked.map(({ id }) => id).join(', ');
     throw new Error(`No moves pick ${ids}: another lesson of its side plays all of them`);
   }
+  const variations = new Map(
+    lessons.map((lesson) => [lesson, variationLines(lesson, lines.get(lesson)!)]),
+  );
   return Object.fromEntries(
     lessons.map((lesson) => {
       const { id, title, side, sources } = lesson;
@@ -115,12 +131,46 @@ export function lessonIndex(lessons: readonly Lesson[]): LessonIndex {
         picked: positionHash(lineKeys(line).at(-1)!),
         lineEnds: cleanEndHashes(lesson, line),
       }));
+      const host = lessons.find((other) => other.id === lesson.branchOf);
       return [
         id,
-        { title, side, sources, lines: picks, variations: variationLines(lesson, picking) },
+        {
+          title,
+          side,
+          sources,
+          lines: picks,
+          variations: variations.get(lesson)!,
+          ...(host && { branchOf: branchPlace(lesson, picking, host, variations.get(host)!) }),
+        },
       ];
     }),
   );
+}
+
+/**
+ * Where `lesson`, picked by `picks`, branches from `host` (`Lesson.branchOf`):
+ * the variation of `host`'s position where those lines part from the shared
+ * ones, or its nearest ancestor among `kept`, those the index keeps of it.
+ * Throws when `host` plays the other side, branches from a lesson itself (so
+ * the list holds every lesson once), or its guide doesn't reach there.
+ */
+function branchPlace(
+  lesson: Lesson,
+  picks: readonly Uci[][],
+  host: Lesson,
+  kept: readonly IndexVariation[],
+): BranchPlace {
+  const refuse = (why: string) => new Error(`${lesson.id} branches from ${host.id}, ${why}`);
+  if (host.side !== lesson.side) throw refuse('a lesson of the other side');
+  if (host.branchOf !== undefined) throw refuse('which branches from a lesson itself');
+  const shared = beforePicking(picks);
+  const at = host.positions[lineKeys(shared).at(-1)!]?.variation;
+  if (at === undefined) throw refuse("whose guide doesn't reach where it starts");
+  // The index keeps the opening itself, the path's first.
+  const { id: variation } = variationPath(host, at)
+    .filter(({ id }) => kept.some((variation) => variation.id === id))
+    .at(-1)!;
+  return { lesson: host.id, variation, ply: shared.length };
 }
 
 /**
@@ -299,6 +349,20 @@ function cleanEndHashes(lesson: Lesson, moves: readonly Uci[]): string[] {
 /** Whether `line` begins with every move of `start`. */
 export const startsWith = (line: readonly Uci[], start: readonly Uci[]) =>
   start.length <= line.length && start.every((uci, i) => line[i] === uci);
+
+/** How many moves `a` and `b` share from the start. */
+export function sharedMoves(a: readonly Uci[], b: readonly Uci[]): number {
+  let n = 0;
+  while (n < a.length && n < b.length && a[n] === b[n]) n++;
+  return n;
+}
+
+/**
+ * The moves every line that picks a lesson (`picks`) plays before its last:
+ * where they leave the lessons that share them.
+ */
+const beforePicking = (picks: readonly (readonly Uci[])[]) =>
+  picks.map((line) => line.slice(0, -1)).reduce((a, b) => a.slice(0, sharedMoves(a, b)));
 
 /** Whether `a` and `b` are the same line. */
 export const sameLine = (a: readonly Uci[], b: readonly Uci[]) =>
