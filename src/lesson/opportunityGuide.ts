@@ -41,7 +41,7 @@ import {
   type LeadsStep,
   type RouteStep,
   type LessonOpportunities,
-  type TrapsBy,
+  type TrapsAfter,
   type SetupOpportunity,
 } from './opportunities';
 import { guideMove, lineKeys } from './select';
@@ -423,7 +423,7 @@ const matesAfter = (reply: GuideReply) => likeliestLine(reply).at(-1)!.end === '
 /**
  * What a move at the board's position does in an opportunity's trap, for
  * the candidate list: either side's move on the way to a set-up leads there
- * (`RouteStep`), with the chance of getting there by it (`withChances`),
+ * (`RouteStep`), with the chance of getting there after it (`withChances`),
  * and the learner's entering move sets it up; each of the
  * opponent's replies has its share of the band's games (where the band
  * counts it), its cost where it is a mistake, mates where the
@@ -433,9 +433,9 @@ const matesAfter = (reply: GuideReply) => likeliestLine(reply).at(-1)!.end === '
  */
 export type TrapStep =
   | Exclude<RouteStep, LeadsStep>
-  // The chance of getting to a trap by the move, and the traps its games get to
+  // The chance of getting to a trap once the move is played, and the traps its games get to
   // (`withChances`), where the band counts it: the caption names these over `name`.
-  | (LeadsStep & { readonly chance?: number; readonly traps?: TrapsBy['names'] })
+  | (LeadsStep & { readonly chance?: number; readonly traps?: TrapsAfter['names'] })
   | {
       readonly kind: 'reply';
       readonly share?: number;
@@ -597,26 +597,25 @@ export function opportunitySteps(
 
 /**
  * `steps`, what each move at the board does in a trap (`opportunitySteps`),
- * with the chance on each move that leads to an opportunity: how often games
- * from the board get to any of the lesson's traps by that move, every way
- * counted once (`LessonOpportunities.reachBy`). A way no counted games take,
- * or that the lesson's guide doesn't walk (to a saved or found set-up off
- * it), gets none.
+ * with the chance on each move that leads to an opportunity: once that move
+ * is played, how often games go on to any of the lesson's traps, every way
+ * counted once (`LessonOpportunities.reachAfter`). A way the lesson's guide
+ * doesn't walk (to a saved or found set-up off it) gets none.
  * Example: in the Stafford at 1400 after 3...Nc6, 4.Nxc6 (83% of games)
  * leads to "Pin that backfires" (5.d3, 36%), but also to "Bishop check on
  * f2" (5.e5, 16%) and "Knight and queen raid" (5.Nc3, 32%) after 4...dxc6,
- * so its chance is 83% × 84% = 70%.
+ * so its chance is 84%, the move's own 83% left out.
  */
 export function withChances(
   steps: ReadonlyMap<Uci, TrapStep>,
-  reachBy: LessonOpportunities['reachBy'],
+  reachAfter: LessonOpportunities['reachAfter'],
 ): ReadonlyMap<Uci, TrapStep> {
-  if (!reachBy.moves.size) return steps;
+  if (!reachAfter.moves.size) return steps;
   const chanced = new Map(steps);
   for (const [uci, step] of steps) {
-    if (step.kind !== 'leads' || !reachBy.traps.has(step.to)) continue;
-    const by = reachBy.moves.get(uci);
-    if (by) chanced.set(uci, { ...step, chance: by.chance, traps: by.names });
+    if (step.kind !== 'leads' || !reachAfter.traps.has(step.to)) continue;
+    const after = reachAfter.moves.get(uci);
+    if (after) chanced.set(uci, { ...step, chance: after.chance, traps: after.names });
   }
   return chanced;
 }

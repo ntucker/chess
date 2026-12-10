@@ -35,28 +35,28 @@ export interface LessonOpportunities {
   readonly setups: readonly SetupOpportunity[];
   /** The marked mistakes ahead that no set-up row holds, best first. */
   readonly mistakes: readonly MistakeOpportunity[];
-  /** How often games from the board get to any trap ahead by each guide move at the board. */
-  readonly reachBy: ReachBy;
+  /** After each guide move at the board, how often games go on to any trap ahead. */
+  readonly reachAfter: ReachAfter;
 }
 
 /**
- * The chance of getting to a trap by each guide move at the board, any of
+ * The chance of getting to a trap after each guide move at the board, any of
  * them, so every way counts once: two traps a move leads to add up, but a game
- * counts at the first it gets to (`reachOf`'s `by`). An opponent's move's own
- * share times the reach after it, the learner's move just the reach after it,
- * so the board's is its best move's (the learner's turn) or its moves' sum
- * (the opponent's). Empty without a band.
+ * counts at the first it gets to (`reachOf`'s `after`). The move's own share
+ * is left out, for the learner's and the opponent's moves alike: it answers
+ * "if this move is played, what then?", so it can be above the move's share.
+ * Empty without a band.
  */
-export interface ReachBy {
+export interface ReachAfter {
   /** The positions ahead where a marked mistake is played, the board's own left out. */
   readonly traps: ReadonlySet<PositionKey>;
-  /** Each guide move's way to `traps`, where any counted games get to one. */
-  readonly moves: ReadonlyMap<Uci, TrapsBy>;
+  /** Each guide move's way to `traps`, where the games after it get to one. */
+  readonly moves: ReadonlyMap<Uci, TrapsAfter>;
 }
 
-/** How a move at the board leads to the lesson's traps (`ReachBy`). */
-export interface TrapsBy {
-  /** How often games from the board get to one of them by the move. */
+/** How a move at the board leads to the lesson's traps (`ReachAfter`). */
+export interface TrapsAfter {
+  /** How often games get to one of them once the move is played. */
   readonly chance: number;
   /**
    * The traps the move leads to, nearest first, each by its set-up's name
@@ -217,7 +217,7 @@ const listKey = (band: number | undefined, line: readonly Uci[]) => `${band} ${l
 const NONE: LessonOpportunities = {
   setups: [],
   mistakes: [],
-  reachBy: { traps: new Set(), moves: new Map() },
+  reachAfter: { traps: new Set(), moves: new Map() },
 };
 
 /** `lessonOpportunities`, worked out. */
@@ -235,7 +235,7 @@ function rankOpportunities(
   // Every move the walk takes is on the guide, so reach counts those alone.
   // Without a band there are no counts to reach by.
   const onGuide = (key: PositionKey) => (band === undefined ? undefined : reachAt(key, true));
-  const reachBy = band === undefined ? NONE.reachBy : reachByMoves(lesson, walk, reachAt);
+  const reachAfter = band === undefined ? NONE.reachAfter : reachAfterMoves(lesson, walk, reachAt);
   // The marks on each measured set-up, which are its cues.
   const atSetup = new Map<PositionKey, MarkedMove[]>();
   for (const mark of marks) {
@@ -282,22 +282,22 @@ function rankOpportunities(
       },
     ];
   });
-  return { setups: setups.sort(byRank), mistakes: mistakes.sort(byRank), reachBy };
+  return { setups: setups.sort(byRank), mistakes: mistakes.sort(byRank), reachAfter };
 }
 
-/** The reach of any of `walk`'s marks ahead by each of the walk's moves at its start (`ReachBy`). */
-function reachByMoves(
+/** The reach of any of `walk`'s marks ahead after each of the walk's moves at its start (`ReachAfter`). */
+function reachAfterMoves(
   lesson: Lesson,
   walk: ReturnType<typeof guideLines>,
   reachAt: ReturnType<typeof reachOf>,
-): ReachBy {
+): ReachAfter {
   const trapKeys = [...walk.lines.keys()].filter((key) => key !== walk.start);
   const traps = new Set(trapKeys);
-  const byPosition = reachAt.by(trapKeys, true);
+  const afterByPosition = reachAt.after(trapKeys, true);
   const trapsFrom = trapsAhead(walk.moves, traps);
   const moves = new Map(
-    walk.first.flatMap(({ move, to }): [Uci, TrapsBy][] => {
-      const chance = byPosition.get(to);
+    walk.first.flatMap(({ move, to }): [Uci, TrapsAfter][] => {
+      const chance = afterByPosition.get(to);
       if (chance === undefined) return [];
       const names = trapsFrom(to).map((key) => lesson.positions[key].setup?.name);
       return [[move.uci, { chance, names }]];

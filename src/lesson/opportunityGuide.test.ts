@@ -443,9 +443,9 @@ describe('guideRowPreview', () => {
 });
 
 describe('withChances', () => {
-  it('puts on each way the chance of getting to any trap by it, from the list at the board', () => {
-    // After 3...Nc6, White's 4.Nxc6 gets to a trap as often as White plays it
-    // and then 5.d3, 5.e5 or 5.Nc3, each into its own trap after 4...dxc6.
+  it('puts on each way the chance of getting to any trap after it, from the list at the board', () => {
+    // After 3...Nc6 4.Nxc6 dxc6, White's 5.d3, 5.e5 and 5.Nc3 each walk into
+    // their own trap; 4.Nxc6's own share is left out.
     // The row names all three, and its chance adds them up.
     const nc6 = START.slice(0, -2);
     const keys = lineKeys(uciLine(...nc6));
@@ -454,19 +454,16 @@ describe('withChances', () => {
       keys,
       undefined,
     );
-    const { reachBy } = lessonOpportunities(SHIPPED, BAND_1400, uciLine(...nc6));
+    const { reachAfter } = lessonOpportunities(SHIPPED, BAND_1400, uciLine(...nc6));
     const shareOf = (sans: readonly string[], san: string) => {
       const entry = SHIPPED.positions[keyAfter(...sans)];
       const played = entry.moves.find(({ uci: move }) => move === uci(...sans, san))!;
       return bandShare(entry, BAND_1400)(played)!;
     };
-    const chanced = withChances(steps, reachBy);
+    const chanced = withChances(steps, reachAfter);
     expect(chanced.get(uci(...nc6, 'Nxc6'))).toEqual({
       ...steps.get(uci(...nc6, 'Nxc6')),
-      chance: expect.closeTo(
-        shareOf(nc6, 'Nxc6') *
-          (shareOf(START, 'd3') + shareOf(START, 'e5') + shareOf(START, 'Nc3')),
-      ),
+      chance: expect.closeTo(shareOf(START, 'd3') + shareOf(START, 'e5') + shareOf(START, 'Nc3')),
       traps: expect.arrayContaining([
         'Pin that backfires',
         'Bishop check on f2',
@@ -478,7 +475,7 @@ describe('withChances', () => {
     expect(withChances(steps, { traps: new Set(), moves: new Map() })).toBe(steps);
     // A way to a set-up off the lesson's guide has none.
     const off = new Map([[uci(...nc6, 'Nxc6'), { kind: 'leads', to: 'elsewhere' } as const]]);
-    expect(withChances(off, reachBy).get(uci(...nc6, 'Nxc6'))).not.toHaveProperty('chance');
+    expect(withChances(off, reachAfter).get(uci(...nc6, 'Nxc6'))).not.toHaveProperty('chance');
   });
 });
 

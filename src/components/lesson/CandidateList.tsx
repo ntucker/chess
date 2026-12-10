@@ -32,7 +32,7 @@ import { toneColors } from '@/theme/drawingTones';
 import { qualityLooks } from '@/theme/moveQuality';
 import { listed } from '@/words';
 
-import { BEST_DEFENCE, MATE_MARK, SET_UP, spokenSetUp } from './OpportunityMeters';
+import { BEST_DEFENCE, MATE_MARK, SET_UP, spokenSetUpAfter } from './OpportunityMeters';
 import { MarkLegend, MarkSlot, SPOKEN_MARKS } from './ProgressMark';
 import { LOADING } from './status';
 
@@ -437,7 +437,7 @@ function Row({
         reply?.best && BEST_DEFENCE.tip,
         mates && MATES,
         stepped,
-        chance !== undefined && spokenSetUp(shareText(chance)),
+        chance !== undefined && spokenSetUpAfter(shareText(chance)),
         mark && SPOKEN_MARKS[mark],
       ]
         .filter(Boolean)
@@ -521,9 +521,9 @@ function Row({
               </Text>
             </MaybeTip>
             {chance === undefined ? null : (
-              // How often games from the board get to any trap by this move (`withChances`),
-              // rounded as the row's share is, so it never reads above it.
-              <Tip tip={SET_UP.byMove} style={STATIC.tipped}>
+              // Once this move is played, how often games go on to any trap (`withChances`),
+              // rounded as the row's share is.
+              <Tip tip={SET_UP.afterMove} style={STATIC.tipped}>
                 <InfoMark name={SET_UP.icon} size={styles.badgeSize - 2} />
                 <Text role="caption" tone="secondary" style={STATIC.chance}>
                   {shareText(chance)}
