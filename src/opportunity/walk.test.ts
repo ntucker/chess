@@ -326,6 +326,10 @@ describe('reachOf', () => {
     const reach = reachOf('S', moves, 10);
     expect(reach('C', false)).toBeCloseTo(0.5 * 0.4 + 0.2 * 0.5);
     expect(reach('C', true)).toBeCloseTo(0.5 * 0.4);
+    // By each of the start's replies, its own share times the reach after it: they add up.
+    const by = reach.by('C', false);
+    expect(by.get('A')).toBeCloseTo(0.5 * 0.4);
+    expect(by.get('B')).toBeCloseTo(0.2 * 0.5);
   });
 
   it('counts two book moves that meet again once, as the punishing side steers', () => {
@@ -341,8 +345,8 @@ describe('reachOf', () => {
     expect(reach('X', false)).toBeCloseTo(0.8);
     expect(reach('Y', false)).toBeCloseTo(0.4);
     expect(['P', 'A', 'B', 'X', 'Y'].every((key) => reach(key, false) <= 1)).toBe(true);
-    // One move on, each next position's own reach of X: the start's is the best of them.
-    expect(reach.next('X', false)).toEqual(
+    // By each book move, the reach after it (all the learner's games): the start's is the best.
+    expect(reach.by('X', false)).toEqual(
       new Map([
         ['A', 0.6],
         ['B', 0.8],
