@@ -393,7 +393,7 @@ async function withPopularity(lesson: Lesson, explorer: LichessExplorer): Promis
   return withEstimates(keepMistakeLines(lesson, counted), maiaBandShares);
 }
 
-/** Each band's Maia network (`maiaForBand`), read the first time a position asks for it. */
+/** Maia's shares at each band's rating (`maiaForBand`). */
 const maiaBandShares: BandShares = (line, band) => nodeMaiaShares(maiaForBand(band))(line);
 
 /** `lesson`, once the checker passes it; throws with its first problems otherwise. */

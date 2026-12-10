@@ -146,9 +146,9 @@ export function lichessExplorer({
  * reply: the opponent's first, nearest the start first, then the learner's.
  * Where it asks, it replaces the counts already in `lesson` and writes the
  * games reaching the position (`LessonPosition.games`); elsewhere it keeps
- * what `lesson` has
- * (`addPathCounts` measures the line each find's mark plays), so a learner's
- * position without a choice has counts only where that step wrote them.
+ * what `lesson` has (`addPathCounts` measures the line each find's mark
+ * plays), so a learner's position without a choice has counts only where
+ * that step wrote them.
  * `date` says when the counts were fetched; it is asked once the crawl is done.
  *
  * A band is not asked about where fewer games than its floor can reach the
@@ -203,7 +203,8 @@ export async function addPopularity(
   };
   const choice = (key: PositionKey) => lesson.positions[key].moves.length > 1;
   const learnerToMove = (key: PositionKey) => parsePositionKey(key)!.turn === lesson.side;
-  await crawl((key) => (learnerToMove(key) ? undefined : choice(key) ? REACHED : MIN_GAMES));
+  const opponentFloor = (key: PositionKey) => (choice(key) ? REACHED : MIN_GAMES);
+  await crawl((key) => (learnerToMove(key) ? undefined : opponentFloor(key)));
   await crawl((key) => (learnerToMove(key) && choice(key) ? REACHED : undefined));
   return {
     ...lesson,
@@ -234,15 +235,16 @@ export function withEstimates(lesson: Lesson, shares: BandShares): Lesson {
   const bands = lesson.popularity?.ratingBands ?? [];
   const lines = linesTo(lesson);
   const estimated = (key: PositionKey, entry: LessonPosition): LessonPosition => {
-    const thin = thinInSomeBand(entry);
-    if (!thin && !entry.moves.some((move) => move.estimate)) return entry;
-    const each = thin ? bands.map((band) => shares(lines.get(key)!.line, band)) : [];
-    return {
-      ...entry,
-      moves: entry.moves.map(({ estimate: _, ...move }) =>
-        thin ? { ...move, estimate: each.map((band) => thousandths(band[move.uci] ?? 0)) } : move,
-      ),
-    };
+    if (thinInSomeBand(entry)) {
+      const each = bands.map((band) => shares(lines.get(key)!.line, band));
+      const estimate = (uci: Uci) => each.map((band) => thousandths(band[uci] ?? 0));
+      return {
+        ...entry,
+        moves: entry.moves.map((move) => ({ ...move, estimate: estimate(move.uci) })),
+      };
+    }
+    if (!entry.moves.some((move) => move.estimate)) return entry;
+    return { ...entry, moves: entry.moves.map(({ estimate: _, ...move }) => move) };
   };
   return {
     ...lesson,
