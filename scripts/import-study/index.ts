@@ -275,12 +275,12 @@ async function main() {
     } finally {
       stop();
     }
-    // A find or set-up can book a reply in a study's side line that the book left unbooked, so pick
-    // book moves past those replies too, as the first book fill does everywhere else.
-    const pastFinds = await fillBook(lesson, stockfish.evaluate);
-    lesson = pastFinds.lesson;
+    // A find or set-up can book a reply in a study's side line where the book has no next move,
+    // so pick book moves past those replies.
+    const pastReplies = await fillBook(lesson, stockfish.evaluate);
+    lesson = pastReplies.lesson;
     console.log(
-      `book filled past the finds and set-ups: ${pastFinds.report.filled.length} moves picked, ${pastFinds.report.ended.length} lines ended`,
+      `book filled past the finds and set-ups: ${pastReplies.report.filled.length} moves picked, ${pastReplies.report.ended.length} lines ended`,
     );
   }
   const explainer = explainCli({
