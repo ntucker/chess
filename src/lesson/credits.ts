@@ -34,17 +34,14 @@ export function sourceNamer(credited: readonly LessonSource[]): (source: LessonS
   };
 }
 
-/** Every source the index's lessons and `more` credit, each once (the same URL is the same source). */
-export const sourcesOf = (
-  index: LessonIndex,
-  more: readonly LessonSource[] = [],
-): LessonSource[] => [
-  ...new Map(
-    [...Object.values(index).flatMap(({ sources }) => sources), ...more].map(
-      (source) => [source.url, source] as const,
-    ),
-  ).values(),
+/** `sources`, each once, in order: the same URL is the same source. */
+export const uniqueSources = (sources: readonly LessonSource[]): LessonSource[] => [
+  ...new Map(sources.map((source) => [source.url, source] as const)).values(),
 ];
+
+/** Every source the index's lessons and `more` credit, each once (`uniqueSources`). */
+export const sourcesOf = (index: LessonIndex, more: readonly LessonSource[] = []) =>
+  uniqueSources([...Object.values(index).flatMap(({ sources }) => sources), ...more]);
 
 /** What comes before item `i` of `count` in an English list: "a", "a and b", "a, b and c". */
 export const listSeparator = (i: number, count: number) =>

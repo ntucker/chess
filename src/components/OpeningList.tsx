@@ -12,7 +12,6 @@ import { PageIntro, textColumn } from '@/components/PageIntro';
 import { SourceCredits } from '@/components/lesson/SourceCredits';
 import { STAGE_MAX } from '@/components/Stage';
 import { type Color, COLORS, colorName } from '@/game/replay';
-import type { VariationId } from '@/lesson/lesson';
 import { variationHref } from '@/lesson/openings';
 import {
   listedPath,
@@ -83,7 +82,7 @@ function SideSection({
             lastOfSide={index === openings.length - 1}
             key={opening.id}
             opening={opening}
-            here={here?.lesson === opening.id ? (here.variation ?? opening.root.id) : undefined}
+            here={here}
           />
         ))}
       </View>
@@ -93,8 +92,8 @@ function SideSection({
 
 /**
  * One opening: its name, then its variations as a tree, each branch closed
- * but those on the way to `here`, the variation the board was in. Its
- * sources' credits show under its variations, while they show.
+ * but those on the way to `here`, where the board was. Its sources' credits
+ * show under its variations, while they show.
  */
 function OpeningEntry({
   opening,
@@ -102,26 +101,27 @@ function OpeningEntry({
   lastOfSide,
 }: {
   readonly opening: ListedOpening<LessonId>;
-  readonly here?: VariationId;
+  readonly here?: ListPlace<LessonId>;
   readonly lastOfSide: boolean;
 }) {
   const { root } = opening;
   const spacing = useNarrowStyles(STYLES);
   const path = listedPath(root, here);
+  // The row the lesson the board was in starts at.
+  const playing = here && listedPath(root, { lesson: here.lesson }).at(-1);
   // Each branch starts closed but those on the way to `here`.
-  const folding: Folding<ListedVariation> = {
+  const folding: Folding<ListedVariation<LessonId>> = {
     children: (variation) => variation.children,
-    key: (variation) => variation.id,
-    startsOpen: (variation) => path.includes(variation.id),
+    key: (variation) => `${variation.lesson}/${variation.id}`,
+    startsOpen: (variation) => path.includes(variation),
     toggleLabel: (variation) => `Variations of ${variation.name}`,
     lineHeight: (depth) => 2 * ROW_PAD + lineHeightOf(nameRole(depth)),
     row: (variation, depth) => (
       <LineLink
-        lesson={opening.id}
         variation={variation}
-        here={variation.id === path.at(-1)}
+        here={variation === path.at(-1)}
         depth={depth}
-        tag={depth === 0 && here !== undefined ? <NowPlaying /> : undefined}
+        tag={variation === playing ? <NowPlaying /> : undefined}
       />
     ),
   };
@@ -153,21 +153,19 @@ function NowPlaying() {
 }
 
 /**
- * A variation as a row of the program: its name, a dotted leader, its moves.
- * On a narrow page the moves drop below, right-aligned. The variation the
- * board was in (`here`) is marked, and goes back to the board as it was;
- * any other opens the board's page at its line. `depth` 0 is the opening's
- * own heading, with `tag` beside its name.
+ * A variation as a row of the program: its name, with `tag` beside it, a
+ * dotted leader, its moves. On a narrow page the moves drop below,
+ * right-aligned. The variation the board was in (`here`) is marked, and goes
+ * back to the board as it was; any other opens its lesson's page at its
+ * line. `depth` 0 is the opening's own heading.
  */
 function LineLink({
-  lesson,
   variation,
   here,
   depth,
   tag,
 }: {
-  readonly lesson: LessonId;
-  readonly variation: ListedVariation;
+  readonly variation: ListedVariation<LessonId>;
   readonly here: boolean;
   readonly depth: number;
   readonly tag?: ReactNode;
@@ -176,7 +174,7 @@ function LineLink({
   const { theme } = useTheme();
   const { color } = theme.semantic;
   const { accent, neutral } = color.tones;
-  const href = variationHref(lesson, variation.id);
+  const href = variationHref(variation.lesson, variation.id);
   // The list opens on where the board was, however far down it is.
   const row = useRef<ComponentRef<typeof View>>(null);
   useEffect(() => {

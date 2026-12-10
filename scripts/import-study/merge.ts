@@ -25,7 +25,7 @@ import { chapterMoves, isDubious, mainLine, played, type Chapter, type StudyMove
 import { withTitleMoves } from './titleMoves';
 
 /** What the lesson says about itself, beside its positions. */
-export type LessonInfo = Pick<Lesson, 'id' | 'title' | 'side' | 'sources'>;
+export type LessonInfo = Pick<Lesson, 'id' | 'title' | 'side' | 'branchOf' | 'sources'>;
 
 interface DraftMove {
   readonly uci: Uci;
@@ -90,6 +90,7 @@ export function mergeChapters(
     id: info.id,
     title: info.title,
     side: info.side,
+    ...(info.branchOf !== undefined && { branchOf: info.branchOf }),
     start: makeFen(start.toSetup()),
     sources: info.sources,
     variations,
