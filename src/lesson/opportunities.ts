@@ -270,12 +270,12 @@ function reachByMoves(
 ): LessonOpportunities['reachBy'] {
   return new Map(
     [...walk.lines.keys()].flatMap((key) => {
-      const reachBy = reachAt.by(key, true);
-      const by = walk.first.flatMap(({ move, to }) => {
-        const reach = reachBy.get(to);
+      const byPosition = reachAt.by(key, true);
+      const byMove = walk.first.flatMap(({ move, to }) => {
+        const reach = byPosition.get(to);
         return reach === undefined ? [] : [[move.uci, reach] as const];
       });
-      return by.length ? [[key, new Map(by)] as const] : [];
+      return byMove.length ? [[key, new Map(byMove)] as const] : [];
     }),
   );
 }
