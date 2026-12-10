@@ -35,14 +35,23 @@ export interface LessonOpportunities {
   readonly setups: readonly SetupOpportunity[];
   /** The marked mistakes ahead that no set-up row holds, best first. */
   readonly mistakes: readonly MistakeOpportunity[];
-  /**
-   * Each position ahead where a marked mistake is played, with the chance of
-   * getting there by each guide move at the board (`reachOf`'s `by`): an
-   * opponent's move's own share times the reach after it, the learner's move
-   * just the reach after it. So the board's reach of it is its best move's
-   * (the learner's turn) or its moves' sum (the opponent's). Empty without a band.
-   */
-  readonly reachBy: ReadonlyMap<PositionKey, ReadonlyMap<Uci, number>>;
+  /** How often games from the board get to any trap ahead by each guide move at the board. */
+  readonly reachBy: ReachBy;
+}
+
+/**
+ * The chance of getting to a trap by each guide move at the board, any of
+ * them, so every way counts once: two traps a move leads to add up, but a game
+ * counts at the first it gets to (`reachOf`'s `by`). An opponent's move's own
+ * share times the reach after it, the learner's move just the reach after it,
+ * so the board's is its best move's (the learner's turn) or its moves' sum
+ * (the opponent's). Empty without a band.
+ */
+export interface ReachBy {
+  /** The positions ahead where a marked mistake is played, the board's own left out. */
+  readonly traps: ReadonlySet<PositionKey>;
+  /** Each guide move's chance, where any counted games get to one of `traps`. */
+  readonly moves: ReadonlyMap<Uci, number>;
 }
 
 /**
@@ -193,7 +202,11 @@ export const keptOpportunities = (
 
 const listKey = (band: number | undefined, line: readonly Uci[]) => `${band} ${line.join(' ')}`;
 
-const NONE: LessonOpportunities = { setups: [], mistakes: [], reachBy: new Map() };
+const NONE: LessonOpportunities = {
+  setups: [],
+  mistakes: [],
+  reachBy: { traps: new Set(), moves: new Map() },
+};
 
 /** `lessonOpportunities`, worked out. */
 function rankOpportunities(
@@ -260,24 +273,20 @@ function rankOpportunities(
   return { setups: setups.sort(byRank), mistakes: mistakes.sort(byRank), reachBy };
 }
 
-/**
- * Each of `walk`'s marks with the reach of it by each of the walk's moves at
- * its start (`reachAt`'s `by`), by the move, where any counted games get there.
- */
+/** The reach of any of `walk`'s marks ahead by each of the walk's moves at its start (`ReachBy`). */
 function reachByMoves(
   walk: ReturnType<typeof guideLines>,
   reachAt: ReturnType<typeof reachOf>,
-): LessonOpportunities['reachBy'] {
-  return new Map(
-    [...walk.lines.keys()].flatMap((key) => {
-      const byPosition = reachAt.by(key, true);
-      const byMove = walk.first.flatMap(({ move, to }) => {
-        const reach = byPosition.get(to);
-        return reach === undefined ? [] : [[move.uci, reach] as const];
-      });
-      return byMove.length ? [[key, new Map(byMove)] as const] : [];
+): ReachBy {
+  const traps = new Set([...walk.lines.keys()].filter((key) => key !== walk.start));
+  const byPosition = reachAt.by([...traps], true);
+  const moves = new Map(
+    walk.first.flatMap(({ move, to }) => {
+      const reach = byPosition.get(to);
+      return reach === undefined ? [] : [[move.uci, reach] as const];
     }),
   );
+  return { traps, moves };
 }
 
 /** The marked mistake `move` at `key` as a cue, its share in `band` where counted. */

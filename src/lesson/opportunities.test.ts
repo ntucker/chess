@@ -132,20 +132,23 @@ describe('lessonOpportunities', () => {
     expect(keptOpportunities(lesson, 0, uciLine('e4'))).toBe(listed);
   });
 
-  it("gives the chance of getting to each by each move, counting only the opponent's moves", () => {
-    const cue = at('e4', 'e5', 'Nf3', 'Nc6');
-    // White's 1.e4 counts its own half of the games, then the 60 of 100
-    // playing 2.Nf3; Black's 1...e5 and 2...Nc6 are the learner's.
-    expect(lessonOpportunities(LESSON, 0, []).reachBy.get(cue)?.get(uci('e4'))).toBeCloseTo(0.3);
-    // The learner's own move counts all its games: only 2.Nf3's share counts.
-    const afterE4 = lessonOpportunities(LESSON, 0, uciLine('e4')).reachBy.get(cue);
-    expect(afterE4?.get(uci('e4', 'e5'))).toBeCloseTo(0.6);
-    // From the position before 2.Nf3, it is 2.Nf3's share: never more than the move's own.
+  it("gives the chance of getting to any trap by each move, counting only the opponent's moves", () => {
+    // White's 1.e4 and 1.d4 each count their own half of the games; Black's
+    // 1...e5 and 1...d5 then get to a trap (2.Qh5, 2.c4), so the two add up to all.
+    const start = lessonOpportunities(LESSON, 0, []).reachBy.moves;
+    expect(start.get(uci('e4'))).toBeCloseTo(0.5);
+    expect(start.get(uci('d4'))).toBeCloseTo(0.5);
+    // The learner's own move counts all its games.
+    expect(lessonOpportunities(LESSON, 0, uciLine('e4')).reachBy.moves.get(uci('e4', 'e5'))).toBe(
+      1,
+    );
+    // At a trap, the next one ahead: the 60 of 100 games playing 2.Nf3 get to 3.Nxe5's.
     const { reachBy } = lessonOpportunities(LESSON, 0, uciLine('e4', 'e5'));
-    expect(reachBy.get(cue)?.get(uci('e4', 'e5', 'Nf3'))).toBeCloseTo(0.6);
-    // A move toward another mistake leads to none of this one.
-    expect(reachBy.get(cue)?.has(uci('e4', 'e5', 'Qh5'))).toBe(false);
-    expect(lessonOpportunities(LESSON, undefined, []).reachBy.size).toBe(0);
+    expect(reachBy.traps).toEqual(new Set([at('e4', 'e5', 'Nf3', 'Nc6')]));
+    expect(reachBy.moves.get(uci('e4', 'e5', 'Nf3'))).toBeCloseTo(0.6);
+    // A move that leads to no trap has none.
+    expect(reachBy.moves.has(uci('e4', 'e5', 'Qh5'))).toBe(false);
+    expect(lessonOpportunities(LESSON, undefined, []).reachBy.moves.size).toBe(0);
   });
 
   it('ranks by reach × share × gain, the unscored after', () => {

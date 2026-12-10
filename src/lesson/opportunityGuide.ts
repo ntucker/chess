@@ -596,22 +596,24 @@ export function opportunitySteps(
 /**
  * `steps`, what each move at the board does in a trap (`opportunitySteps`),
  * with the chance on each move that leads to an opportunity: how often games
- * from the board get there by that move (`LessonOpportunities.reachBy`). A
- * way no counted games take, or that the lesson's guide doesn't walk (to a
- * saved or found set-up off it), gets none.
- * Example: in the Stafford at 1400 after 3...Nc6, 4.Nxc6 leads to "Pin that
- * backfires" in its share of games times the 36% where White then plays
- * 5.d3, since 4...dxc6 and 5...Bc5 are the learner's.
+ * from the board get to any of the lesson's traps by that move, every way
+ * counted once (`LessonOpportunities.reachBy`). A way no counted games take,
+ * or that the lesson's guide doesn't walk (to a saved or found set-up off
+ * it), gets none.
+ * Example: in the Stafford at 1400 after 3...Nc6, 4.Nxc6 (83% of games)
+ * leads to "Pin that backfires" (5.d3, 36%), but also to "Bishop check on
+ * f2" (5.e5, 16%) and "Knight and queen raid" (5.Nc3, 32%) after 4...dxc6,
+ * so its chance is 83% × 84% = 70%.
  */
 export function withChances(
   steps: ReadonlyMap<Uci, TrapStep>,
   reachBy: LessonOpportunities['reachBy'],
 ): ReadonlyMap<Uci, TrapStep> {
-  if (!reachBy.size) return steps;
+  if (!reachBy.moves.size) return steps;
   const chanced = new Map(steps);
   for (const [uci, step] of steps) {
-    if (step.kind !== 'leads') continue;
-    const chance = reachBy.get(step.to)?.get(uci);
+    if (step.kind !== 'leads' || !reachBy.traps.has(step.to)) continue;
+    const chance = reachBy.moves.get(uci);
     if (chance !== undefined) chanced.set(uci, { ...step, chance });
   }
   return chanced;
