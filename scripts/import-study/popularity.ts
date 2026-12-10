@@ -151,14 +151,15 @@ export function lichessExplorer({
  * that step wrote them.
  * `date` says when the counts were fetched; it is asked once the crawl is done.
  *
- * A band is not asked about where fewer games than its floor can reach the
- * position, as far as the counts on the way tell: one where the side to move
- * has a choice, since its counts order the guide's moves, and `MIN_GAMES`
- * at an opponent's position with one reply, whose count serves only that
- * reply's share, which Maia's estimate takes where fewer games reach it
- * (`withEstimates`). Such a band counts 0 games there. (A transposition from
- * outside the guide could in theory reach it with more, and a move into it
- * from a position later in the crawl is not seen in time.)
+ * A band is not asked about where every move into the position, as far as
+ * the counts on the way tell, brings fewer games than its floor: one where
+ * the side to move has a choice, since its counts order the guide's moves,
+ * and `MIN_GAMES` at an opponent's position with one reply, whose count
+ * serves only that reply's share, which Maia's estimate takes where fewer
+ * games reach it (`withEstimates`). Such a band counts 0 games there. (Two move orders
+ * could together bring enough, a transposition from outside the guide could
+ * reach it with more, and a move into it from a position later in the crawl
+ * is not seen in time.)
  */
 export async function addPopularity(
   lesson: Lesson,
@@ -174,10 +175,10 @@ export async function addPopularity(
   /** Asks about each position whose `floor` (the fewest games a band must bring to be asked) is set. */
   const crawl = async (floor: (key: PositionKey) => number | undefined) => {
     /**
-     * Per band, the most games that can reach each position, as far as the
-     * counts so far tell: the most any move into it has shown (the plan's
-     * Minimum games rule, as the finder's walk judges thin), unbounded below
-     * a position the crawl doesn't count.
+     * Per band, the games reaching each position as the crawl judges them:
+     * the most any one move into it has shown (the plan's Minimum games
+     * rule, as the finder's walk judges thin), unbounded below a position
+     * the crawl doesn't count.
      */
     const reaching = new Map([[start, UNBOUNDED]]);
     for (const [key, next] of order) {
