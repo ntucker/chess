@@ -171,10 +171,12 @@ export async function addPopularity(
   /** The explorer's answers at each position asked about, by band: none for a band not asked. */
   const counts = new Map<PositionKey, readonly (ExplorerAnswer | undefined)[]>();
   let asked = 0;
+  /** Asks about each position whose `floor` (the fewest games a band must bring to be asked) is set. */
   const crawl = async (floor: (key: PositionKey) => number | undefined) => {
     /**
      * Per band, the most games that can reach each position, as far as the
-     * counts so far tell: unbounded below a position the crawl doesn't count.
+     * counts so far tell: the games of every move into it, added up, and
+     * unbounded below a position the crawl doesn't count.
      */
     const reaching = new Map([[start, UNBOUNDED]]);
     for (const [key, next] of order) {
@@ -197,15 +199,15 @@ export async function addPopularity(
           return answer ? (answer.counts[moves[m].uci] ?? 0) : most;
         });
         const recorded = reaching.get(after);
-        reaching.set(after, recorded ? recorded.map((was, i) => Math.max(was, via[i])) : via);
+        reaching.set(after, recorded ? recorded.map((was, i) => was + via[i]) : via);
       });
     }
   };
   const choice = (key: PositionKey) => lesson.positions[key].moves.length > 1;
   const learnerToMove = (key: PositionKey) => parsePositionKey(key)!.turn === lesson.side;
-  const opponentFloor = (key: PositionKey) => (choice(key) ? REACHED : MIN_GAMES);
+  const opponentFloor = (key: PositionKey) => (choice(key) ? ONE_GAME : MIN_GAMES);
   await crawl((key) => (learnerToMove(key) ? undefined : opponentFloor(key)));
-  await crawl((key) => (learnerToMove(key) && choice(key) ? REACHED : undefined));
+  await crawl((key) => (learnerToMove(key) && choice(key) ? ONE_GAME : undefined));
   return {
     ...lesson,
     popularity: { ratingBands: RATING_BANDS, speeds: SPEEDS, date: date() },
@@ -218,8 +220,8 @@ export async function addPopularity(
   };
 }
 
-/** A band reaches a position where one of its games can. */
-const REACHED = 1;
+/** The floor where the side to move has a choice: asked wherever any game can get there. */
+const ONE_GAME = 1;
 const UNBOUNDED: readonly number[] = RATING_BANDS.map(() => Infinity);
 
 /** Maia's shares, by move, at a rating band (`maiaForBand`) after a line of moves from the lesson's start. */

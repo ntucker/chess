@@ -150,6 +150,30 @@ describe('addPopularity', () => {
       asked.filter((at) => at === key('e4', 'c6', 'd4', 'd5', 'Nc3', 'dxe4', 'Nxe4')),
     ).toHaveLength(RATING_BANDS.length);
   });
+  it('adds up the games of every move order into a position to judge whether enough reach it', async () => {
+    // 2.d4 and 2.Nc3 meet after 3.Nc3 / 3.d4: 60 games each, so 120 can reach 4.Nxe4.
+    const transposing = parseStudy(
+      `[Event "🔵 01 Classical"]\n\n1. e4 c6 2. d4 d5 3. Nc3 dxe4 4. Nxe4 Bf5 *\n\n` +
+        `[Event "🔵 02 Two Knights"]\n\n1. e4 c6 2. Nc3 d5 3. d4 *\n`,
+      () => true,
+    );
+    const asked: PositionKey[] = [];
+    const explorer = async (at: PositionKey): Promise<ExplorerAnswer> => {
+      asked.push(at);
+      const counts: Record<PositionKey, MoveCounts> = {
+        [key()]: { e2e4: 1000 },
+        [AFTER_C6]: { d2d4: 60, b1c3: 60 },
+      };
+      return { counts: counts[at] ?? { c3e4: 50 }, total: 1000 };
+    };
+    await addPopularity(lessonOf(transposing), explorer, () => '2026-12-10');
+
+    // Neither move order alone brings 100 games to the one-reply positions on the way.
+    expect(asked).not.toContain(key('e4', 'c6', 'd4', 'd5'));
+    expect(asked.filter((at) => at === key('e4', 'c6', 'd4', 'd5', 'Nc3', 'dxe4'))).toHaveLength(
+      RATING_BANDS.length,
+    );
+  });
 });
 
 describe('withEstimates', () => {
