@@ -278,15 +278,15 @@ function reachByMoves(
   walk: ReturnType<typeof guideLines>,
   reachAt: ReturnType<typeof reachOf>,
 ): ReachBy {
-  const traps = new Set([...walk.lines.keys()].filter((key) => key !== walk.start));
-  const byPosition = reachAt.by([...traps], true);
+  const traps = [...walk.lines.keys()].filter((key) => key !== walk.start);
+  const byPosition = reachAt.by(traps, true);
   const moves = new Map(
     walk.first.flatMap(({ move, to }) => {
       const reach = byPosition.get(to);
       return reach === undefined ? [] : [[move.uci, reach] as const];
     }),
   );
-  return { traps, moves };
+  return { traps: new Set(traps), moves };
 }
 
 /** The marked mistake `move` at `key` as a cue, its share in `band` where counted. */
