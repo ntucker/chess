@@ -41,6 +41,7 @@ import {
   type LeadsStep,
   type RouteStep,
   type LessonOpportunities,
+  type TrapsBy,
   type SetupOpportunity,
 } from './opportunities';
 import { guideMove, lineKeys } from './select';
@@ -432,8 +433,9 @@ const matesAfter = (reply: GuideReply) => likeliestLine(reply).at(-1)!.end === '
  */
 export type TrapStep =
   | Exclude<RouteStep, LeadsStep>
-  // The chance of getting there by the move (`withChances`), where the band counts it.
-  | (LeadsStep & { readonly chance?: number })
+  // The chance of getting to a trap by the move, and the traps its games get to
+  // (`withChances`), where the band counts it.
+  | (LeadsStep & { readonly chance?: number; readonly traps?: TrapsBy['names'] })
   | {
       readonly kind: 'reply';
       readonly share?: number;
@@ -613,8 +615,8 @@ export function withChances(
   const chanced = new Map(steps);
   for (const [uci, step] of steps) {
     if (step.kind !== 'leads' || !reachBy.traps.has(step.to)) continue;
-    const chance = reachBy.moves.get(uci);
-    if (chance !== undefined) chanced.set(uci, { ...step, chance });
+    const by = reachBy.moves.get(uci);
+    if (by) chanced.set(uci, { ...step, chance: by.chance, traps: by.names });
   }
   return chanced;
 }

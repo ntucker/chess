@@ -446,7 +446,7 @@ describe('withChances', () => {
   it('puts on each way the chance of getting to any trap by it, from the list at the board', () => {
     // After 3...Nc6, White's 4.Nxc6 gets to a trap as often as White plays it
     // and then 5.d3, 5.e5 or 5.Nc3, each into its own trap after 4...dxc6.
-    // The row names the nearest ("Pin that backfires"); the chance adds up all three.
+    // The row names all three, and its chance adds them up.
     const nc6 = START.slice(0, -2);
     const keys = lineKeys(uciLine(...nc6));
     const steps = opportunitySteps(
@@ -467,7 +467,13 @@ describe('withChances', () => {
         shareOf(nc6, 'Nxc6') *
           (shareOf(START, 'd3') + shareOf(START, 'e5') + shareOf(START, 'Nc3')),
       ),
+      traps: expect.arrayContaining([
+        'Pin that backfires',
+        'Bishop check on f2',
+        'Knight and queen raid',
+      ]),
     });
+    expect(chanced.get(uci(...nc6, 'Nxc6'))).toHaveProperty('traps.length', 3);
     // Without a band's counts, none.
     expect(withChances(steps, { traps: new Set(), moves: new Map() })).toBe(steps);
     // A way to a set-up off the lesson's guide has none.

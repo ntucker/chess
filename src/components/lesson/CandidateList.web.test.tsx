@@ -12,7 +12,7 @@ import { SettingsProvider } from '@/settings/SettingsProvider';
 import type { Density } from '@/theme/Narrow';
 import { themes } from '@/theme/theme';
 
-import { CandidateList } from './CandidateList';
+import { CandidateList, trapsTip } from './CandidateList';
 
 // Its font needs Expo's asset registry too.
 jest.mock('@expo/vector-icons/Ionicons', () => () => null);
@@ -104,6 +104,13 @@ const SHARED = [
   { ...COMMON, share: 0.6 },
   { ...candidate('e2e4', 'e4'), share: 0.4 },
 ];
+
+describe('trapsTip', () => {
+  it('names up to five traps and counts the rest and the unnamed', () => {
+    expect(trapsTip(['A', undefined])).toBe('Leads to A and 1 more');
+    expect(trapsTip(['A', 'B', 'C', 'D', 'E', 'F', 'G'])).toBe('Leads to A, B, C, D, E and 2 more');
+  });
+});
 
 describe('CandidateList', () => {
   it('shows the wait on the row whose move picked the lesson loading, and on no other', () => {
@@ -220,6 +227,15 @@ describe('CandidateList', () => {
       'Nf3, Leads to a trap',
       ['Leads to a trap'],
     ]);
+    // A move toward several traps counts them; its tooltip names them.
+    const traps = ['Pin that backfires', 'Bishop check on f2', 'Knight and queen raid'];
+    const names = 'Leads to Pin that backfires, Bishop check on f2 and Knight and queen raid';
+    expect(
+      stepped({ kind: 'leads', to: SET_UP, name: traps[0], traps }, ['Leads to 3 traps', names]),
+    ).toEqual(['Nf3, Leads to 3 traps', ['Leads to 3 traps', names]]);
+    expect(
+      stepped({ kind: 'leads', to: SET_UP, name: traps[0], traps: traps.slice(0, 1) }, ['traps']),
+    ).toEqual(['Nf3, Leads to Pin that backfires', []]);
     // The chance of getting there, rounded as a share is, so it never reads above the row's.
     expect(
       stepped({ kind: 'leads', to: SET_UP, chance: 0.0249 }, ['Leads to a trap', '2%', '2.5%']),
