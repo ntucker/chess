@@ -26,15 +26,16 @@ interface Options {
  */
 export const lichessFetch =
   ({
-    fetch: get = fetch,
+    // Looked up when it asks, as in `pacedExplorer`, so a fetch set after this module loads is the one used.
+    fetch: get = (url, init) => fetch(url, init),
     sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
     answer429 = false,
   }: Options = {}): typeof fetch =>
   async (url, init) => {
     const headers = new Headers(init?.headers);
     headers.set('User-Agent', USER_AGENT);
-    for (let failed = 0; ; failed++) {
-      const spent = failed === RETRY_MS.length;
+    for (let retries = 0; ; retries++) {
+      const spent = retries === RETRY_MS.length;
       let wait: number;
       let failure: string;
       try {
@@ -46,11 +47,11 @@ export const lichessFetch =
           return response;
         }
         await response.body?.cancel();
-        wait = limited ? RETRY_AFTER_MS : RETRY_MS[failed];
+        wait = limited ? RETRY_AFTER_MS : RETRY_MS[retries];
         failure = `answered ${response.status}`;
       } catch (error) {
         if (spent || !isNetworkFailure(error)) throw error;
-        wait = RETRY_MS[failed];
+        wait = RETRY_MS[retries];
         failure = `failed (${String(error)})`;
       }
       console.log(`lichess ${failure} for ${String(url)}; asking again in ${wait / 1000} s`);
