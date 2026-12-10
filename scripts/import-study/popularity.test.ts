@@ -150,8 +150,8 @@ describe('addPopularity', () => {
       asked.filter((at) => at === key('e4', 'c6', 'd4', 'd5', 'Nc3', 'dxe4', 'Nxe4')),
     ).toHaveLength(RATING_BANDS.length);
   });
-  it('adds up the games of every move order into a position to judge whether enough reach it', async () => {
-    // 2.d4 and 2.Nc3 meet after 3.Nc3 / 3.d4: 60 games each, so 120 can reach 4.Nxe4.
+  it('judges a position thin by the most games any one move order brings it', async () => {
+    // 2.d4 and 2.Nc3 meet after 3.Nc3 / 3.d4, 60 games each: neither brings 100 to 4.Nxe4.
     const transposing = parseStudy(
       `[Event "🔵 01 Classical"]\n\n1. e4 c6 2. d4 d5 3. Nc3 dxe4 4. Nxe4 Bf5 *\n\n` +
         `[Event "🔵 02 Two Knights"]\n\n1. e4 c6 2. Nc3 d5 3. d4 *\n`,
@@ -168,11 +168,7 @@ describe('addPopularity', () => {
     };
     await addPopularity(lessonOf(transposing), explorer, () => '2026-12-10');
 
-    // Neither move order alone brings 100 games to the one-reply positions on the way.
-    expect(asked).not.toContain(key('e4', 'c6', 'd4', 'd5'));
-    expect(asked.filter((at) => at === key('e4', 'c6', 'd4', 'd5', 'Nc3', 'dxe4'))).toHaveLength(
-      RATING_BANDS.length,
-    );
+    expect(asked).toEqual([...RATING_BANDS.map(() => key()), ...RATING_BANDS.map(() => AFTER_C6)]);
   });
 });
 

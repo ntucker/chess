@@ -175,8 +175,9 @@ export async function addPopularity(
   const crawl = async (floor: (key: PositionKey) => number | undefined) => {
     /**
      * Per band, the most games that can reach each position, as far as the
-     * counts so far tell: the games of every move into it, added up, and
-     * unbounded below a position the crawl doesn't count.
+     * counts so far tell: the most any move into it has shown (the plan's
+     * Minimum games rule, as the finder's walk judges thin), unbounded below
+     * a position the crawl doesn't count.
      */
     const reaching = new Map([[start, UNBOUNDED]]);
     for (const [key, next] of order) {
@@ -199,7 +200,7 @@ export async function addPopularity(
           return answer ? (answer.counts[moves[m].uci] ?? 0) : most;
         });
         const recorded = reaching.get(after);
-        reaching.set(after, recorded ? recorded.map((was, i) => was + via[i]) : via);
+        reaching.set(after, recorded ? recorded.map((was, i) => Math.max(was, via[i])) : via);
       });
     }
   };
