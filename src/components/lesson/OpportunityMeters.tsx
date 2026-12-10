@@ -23,7 +23,7 @@ export const SET_UP = {
   icon: 'footsteps-outline',
   tip: "Set up: how often your games get from the board's position, by any move order, to one where the trap is set, where the opponent can make the mistake. – means no games counted.",
   byMove:
-    "Set up after this move: if it is played, how often your games then go on, by any move order, to where any of the lesson's traps is set, if you keep playing toward them. Only the opponent's later moves count, not how often this one is played.",
+    "Set up after this move: if it is played, how often your games then reach, by any move order, a position where one of the lesson's traps is set and the opponent can fall for it (not how often they do), if you keep steering toward them. It counts only how often the opponent plays its later moves, not how often this move is played, so it can be higher than the row's share.",
 } as const;
 
 /** An opportunity's three meters, left to right: each column's icon, and what it shows in its tooltip. */
@@ -95,6 +95,9 @@ export function Meters({ reach, share, gain, meter }: MeterValues & { readonly m
 
 /** The Set up meter said aloud, from its text. */
 export const spokenSetUp = (text: string) => `set up in ${text} of games`;
+
+/** A candidate move's chance (`SET_UP.byMove`), as a screen reader says it: "then set up in 79% of games". */
+export const spokenSetUpAfter = (text: string) => `then ${spokenSetUp(text)}`;
 
 /** The meters said aloud, for a row's or heading's label. */
 export const spokenMeters = ({ reach, share, gain }: MeterValues) =>
