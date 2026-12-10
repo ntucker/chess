@@ -71,6 +71,10 @@ export function finePercent(share: number): string {
   return tenths < 100 ? `${(tenths / 10).toFixed(1)}%` : percent(share);
 }
 
+/** A share of games as `finePercent` shows it, and under 0.05% as "<0.1%", so counted games never read 0.0%. */
+export const fineShare = (share: number) =>
+  share > 0 && share < 0.0005 ? '<0.1%' : finePercent(share);
+
 /**
  * The expected score a move gave away (0 to 1) as `percent` shows it, when
  * that shows any: "26%" for 0.26, nothing for 0.004 or a gain.

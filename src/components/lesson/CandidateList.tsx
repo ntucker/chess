@@ -21,7 +21,7 @@ import { bookLabel, type Candidate } from '@/lesson/select';
 import { hovers } from '@/board/pointer';
 import { Eyebrow, useLabelled } from '@/components/Eyebrow';
 import { Notation } from '@/components/Notation';
-import { type EngineVerdict, finePercent, lostPercent, shareText } from '@/analysis/quality';
+import { type EngineVerdict, fineShare, lostPercent, shareText } from '@/analysis/quality';
 import { qualityTip, TippedBadge, verdictText } from '@/components/QualityBadge';
 import { HeadingTip, InfoMark, Tip } from '@/components/Tip';
 import type { Mark } from '@/progress/progress';
@@ -517,11 +517,11 @@ function Row({
               <Notation>{stepped}</Notation>
             </Text>
             {chance === undefined ? null : (
-              // The Set up meter's number from the position the move leads to.
+              // How often games from the board get to the trap by this move (`withChances`).
               <Tip tip={SET_UP.byMove} style={STATIC.tipped}>
                 <InfoMark name={SET_UP.icon} size={styles.badgeSize - 2} />
                 <Text role="caption" tone="secondary" style={STATIC.chance}>
-                  {finePercent(chance)}
+                  {fineShare(chance)}
                 </Text>
               </Tip>
             )}

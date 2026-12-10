@@ -330,6 +330,8 @@ describe('reachOf', () => {
     const by = reach.by('C', false);
     expect(by.get('A')).toBeCloseTo(0.5 * 0.4);
     expect(by.get('B')).toBeCloseTo(0.2 * 0.5);
+    // A move straight onto a target gets there in its share of games.
+    expect(reach.by('A', false)).toEqual(new Map([['A', 0.5]]));
   });
 
   it('counts two book moves that meet again once, as the punishing side steers', () => {

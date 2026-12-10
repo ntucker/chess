@@ -137,7 +137,7 @@ describe('lessonOpportunities', () => {
     // White's 1.e4 counts its own half of the games, then the 60 of 100
     // playing 2.Nf3; Black's 1...e5 and 2...Nc6 are the learner's.
     expect(lessonOpportunities(LESSON, 0, []).reachBy.get(cue)?.get(uci('e4'))).toBeCloseTo(0.3);
-    // The learner's own move counts none of its games: only 2.Nf3's.
+    // The learner's own move is not weighed by a share: only 2.Nf3's counts.
     const afterE4 = lessonOpportunities(LESSON, 0, uciLine('e4')).reachBy.get(cue);
     expect(afterE4?.get(uci('e4', 'e5'))).toBeCloseTo(0.6);
     // From the position before 2.Nf3, it is 2.Nf3's share: never more than the move's own.

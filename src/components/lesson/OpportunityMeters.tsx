@@ -1,7 +1,7 @@
 import { Progress, Text } from '@reactive/silk-native';
 import { StyleSheet, View, type ViewStyle } from 'react-native';
 
-import { finePercent } from '@/analysis/quality';
+import { finePercent, fineShare } from '@/analysis/quality';
 import type { SetupOpportunity } from '@/lesson/opportunities';
 import { fonts } from '@/theme/theme';
 
@@ -70,8 +70,8 @@ export const setupMeters = (setup: SetupOpportunity | undefined): MeterValues =>
 export function Meters({ reach, share, gain, meter }: MeterValues & { readonly meter: ViewStyle }) {
   // Each meter's number and how full its bar is, in its column (`COLUMNS`).
   const meters: Record<Meter, { label: string; fill: number }> = {
-    setUp: { label: reach === undefined ? '–' : finePercent(reach), fill: reach ?? 0 },
-    trapped: { label: share === undefined ? '–' : finePercent(share), fill: share ?? 0 },
+    setUp: { label: reach === undefined ? '–' : fineShare(reach), fill: reach ?? 0 },
+    trapped: { label: share === undefined ? '–' : fineShare(share), fill: share ?? 0 },
     // Signed, so a gain never reads as a loss. A set-up measured on the device can cost more
     // than it pays (`measureSetup` keeps it whatever its payoff): a minus over an empty bar.
     gain: {
@@ -96,8 +96,8 @@ export function Meters({ reach, share, gain, meter }: MeterValues & { readonly m
 /** The meters said aloud, for a row's or heading's label. */
 export const spokenMeters = ({ reach, share, gain }: MeterValues) =>
   [
-    reach !== undefined && `set up in ${finePercent(reach)} of games`,
-    share !== undefined && `trapped ${finePercent(share)} of the time`,
+    reach !== undefined && `set up in ${fineShare(reach)} of games`,
+    share !== undefined && `trapped ${fineShare(share)} of the time`,
     gain !== undefined &&
       (costs(gain)
         ? `playing for it costs ${finePercent(-gain)}`
