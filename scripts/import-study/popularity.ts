@@ -156,10 +156,10 @@ export function lichessExplorer({
  * the side to move has a choice, since its counts order the guide's moves,
  * and `MIN_GAMES` at an opponent's position with one reply, whose count
  * serves only that reply's share, which Maia's estimate takes where fewer
- * games reach it (`withEstimates`). Such a band counts 0 games there. (Two move orders
- * could together bring enough, a transposition from outside the guide could
- * reach it with more, and a move into it from a position later in the crawl
- * is not seen in time.)
+ * games reach it (`withEstimates`). Such a band counts 0 games there.
+ * (Two move orders could together bring enough, a transposition from outside
+ * the guide could reach it with more, and a move into it from a position
+ * later in the crawl is not seen in time.)
  */
 export async function addPopularity(
   lesson: Lesson,
