@@ -188,7 +188,13 @@ describe('shareText', () => {
 
 describe('fineShare', () => {
   it('shows counted games under 0.05% as <0.1%, never 0.0%', () => {
-    expect([0.0003, 0, 0.035].map(fineShare)).toEqual(['<0.1%', '0.0%', '3.5%']);
+    expect([0.0003, 0.00049, 0.0005, 0, 0.035].map(fineShare)).toEqual([
+      '<0.1%',
+      '<0.1%',
+      '0.1%',
+      '0.0%',
+      '3.5%',
+    ]);
   });
 });
 

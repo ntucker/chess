@@ -93,10 +93,13 @@ export function Meters({ reach, share, gain, meter }: MeterValues & { readonly m
   );
 }
 
+/** The Set up meter said aloud, from its text. */
+export const spokenSetUp = (text: string) => `set up in ${text} of games`;
+
 /** The meters said aloud, for a row's or heading's label. */
 export const spokenMeters = ({ reach, share, gain }: MeterValues) =>
   [
-    reach !== undefined && `set up in ${fineShare(reach)} of games`,
+    reach !== undefined && spokenSetUp(fineShare(reach)),
     share !== undefined && `trapped ${fineShare(share)} of the time`,
     gain !== undefined &&
       (costs(gain)

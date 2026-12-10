@@ -31,7 +31,7 @@ import { fonts } from '@/theme/theme';
 import { toneColors } from '@/theme/drawingTones';
 import { qualityLooks } from '@/theme/moveQuality';
 
-import { BEST_DEFENCE, MATE_MARK, SET_UP, spokenMeters } from './OpportunityMeters';
+import { BEST_DEFENCE, MATE_MARK, SET_UP, spokenSetUp } from './OpportunityMeters';
 import { MarkLegend, MarkSlot, SPOKEN_MARKS } from './ProgressMark';
 import { LOADING } from './status';
 
@@ -435,7 +435,7 @@ function Row({
         reply?.best && BEST_DEFENCE.tip,
         mates && MATES,
         stepped,
-        ...spokenMeters({ reach: chance }),
+        chance !== undefined && spokenSetUp(shareText(chance)),
         mark && SPOKEN_MARKS[mark],
       ]
         .filter(Boolean)

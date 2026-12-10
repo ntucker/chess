@@ -220,10 +220,14 @@ describe('CandidateList', () => {
       'Nf3, Leads to a trap',
       ['Leads to a trap'],
     ]);
-    // The chance of getting there, as the Set up meter shows it.
+    // The chance of getting there, rounded as a share is, so it never reads above the row's.
     expect(
-      stepped({ kind: 'leads', to: SET_UP, chance: 0.234 }, ['Leads to a trap', '23%']),
-    ).toEqual(['Nf3, Leads to a trap, set up in 23% of games', ['Leads to a trap', '23%']]);
+      stepped({ kind: 'leads', to: SET_UP, chance: 0.0249 }, ['Leads to a trap', '2%', '2.5%']),
+    ).toEqual(['Nf3, Leads to a trap, set up in 2% of games', ['Leads to a trap', '2%']]);
+    expect(stepped({ kind: 'leads', to: SET_UP, chance: 0.004 }, ['<1%'])).toEqual([
+      'Nf3, Leads to a trap, set up in <1% of games',
+      ['<1%'],
+    ]);
     // A mistake says the guide's cost, not on the row (whose numbers are pawns and shares);
     // one whose answer mates shows its # instead.
     const mistake = { kind: 'reply', cost: 0.26, best: false, answer: nxe4 } as const;

@@ -61,8 +61,17 @@ const LEAST_LOSS: readonly (readonly [number, MoveQuality])[] = [
 /** An expected score (0 to 1) as a percentage of the winning chances: "15%". */
 export const percent = (score: number) => `${Math.round(score * 100)}%`;
 
+/**
+ * A share as `format` shows it, but one above 0 that it would show as 0 as
+ * "<" and the least it shows, so counted games never read 0%.
+ */
+const counted = (format: (share: number) => string, least: string) => (share: number) => {
+  const text = format(share);
+  return share > 0 && text === format(0) ? `<${least}` : text;
+};
+
 /** A share as a whole percent, and under 1% as "<1%", so a counted move never reads 0%. */
-export const shareText = (share: number) => (share > 0 && share < 0.005 ? '<1%' : percent(share));
+export const shareText = counted(percent, '1%');
 
 /** A share as `percent` shows it, but to a tenth under 10% ("3.5%"), so small shares that differ read apart. */
 export function finePercent(share: number): string {
@@ -72,8 +81,7 @@ export function finePercent(share: number): string {
 }
 
 /** A share of games as `finePercent` shows it, and under 0.05% as "<0.1%", so counted games never read 0.0%. */
-export const fineShare = (share: number) =>
-  share > 0 && share < 0.0005 ? '<0.1%' : finePercent(share);
+export const fineShare = counted(finePercent, '0.1%');
 
 /**
  * The expected score a move gave away (0 to 1) as `percent` shows it, when

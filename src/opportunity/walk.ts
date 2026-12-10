@@ -548,8 +548,9 @@ export const maiaReplies = (shares: Readonly<Record<Uci, number>>): SourceReplie
  * that get to any of them, steering toward any. Its `by` gives the share of
  * games from the start that get there by each of the start's moves, keyed by
  * the position it plays to, where above 0: the move's share times the reach
- * after it (all its share where it plays to a target), so the start's reach is the best of the punishing side's or the
- * sum of the erring side's. Reach stays derived: nothing stores it.
+ * after it (all its share where it plays to a target), so the start's reach
+ * is the best of the punishing side's or the sum of the erring side's.
+ * Reach stays derived: nothing stores it.
  */
 export function reachOf(start: PositionKey, moves: readonly Move[], plies: number) {
   // Each laid out by ply the first time it is asked for, since a lesson asks only on the guide.
