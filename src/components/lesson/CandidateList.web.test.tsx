@@ -242,6 +242,9 @@ describe('CandidateList', () => {
     expect(
       stepped({ kind: 'leads', to: SET_UP, name: traps[1], traps: traps.slice(0, 1) }, ['traps']),
     ).toEqual(['Nf3, Leads to Pin that backfires', []]);
+    expect(
+      stepped({ kind: 'leads', to: SET_UP, name: traps[1], traps: [undefined] }, ['Leads to a']),
+    ).toEqual(['Nf3, Leads to a trap', ['Leads to a']]);
     // The chance of getting there, rounded as a share is, so it never reads above the row's.
     expect(
       stepped({ kind: 'leads', to: SET_UP, chance: 0.0249 }, ['Leads to a trap', '2%', '2.5%']),

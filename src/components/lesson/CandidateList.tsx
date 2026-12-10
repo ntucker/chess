@@ -619,8 +619,7 @@ function mistakeCost(
 function stepCaption(step: TrapStep): string | undefined {
   switch (step.kind) {
     case 'leads': {
-      // The traps the games get to, where counted; else the route's nearest.
-      const traps = step.traps ?? [step.name];
+      const traps = captionTraps(step);
       return traps.length > 1
         ? `Leads to ${traps.length} traps`
         : `Leads to ${traps[0] ?? 'a trap'}`;
@@ -634,9 +633,12 @@ function stepCaption(step: TrapStep): string | undefined {
   }
 }
 
-/** The traps a step's move leads to, where it leads to more than one, as its caption counts them. */
-function severalTraps(step: TrapStep) {
-  return step.kind === 'leads' && step.traps && step.traps.length > 1 ? step.traps : undefined;
+/**
+ * The traps a "leads" step's caption counts, by name: those its games get to
+ * where the band counts them, else the route's nearest.
+ */
+function captionTraps(step: Extract<TrapStep, { kind: 'leads' }>) {
+  return step.traps ?? [step.name];
 }
 
 /** The most traps a caption's tooltip names; the rest it counts. */
@@ -649,9 +651,10 @@ const NAMED_TRAPS = 5;
  * names its one trap, or none of them has a name.
  */
 export function trapsTip(step: TrapStep): string | undefined {
-  const traps = severalTraps(step);
-  const named = traps?.filter((name) => name !== undefined).slice(0, NAMED_TRAPS);
-  if (!traps || !named?.length) return undefined;
+  if (step.kind !== 'leads') return undefined;
+  const traps = captionTraps(step);
+  const named = traps.filter((name) => name !== undefined).slice(0, NAMED_TRAPS);
+  if (traps.length < 2 || !named.length) return undefined;
   const more = traps.length - named.length;
   return `Leads to ${listed(more ? [...named, `${more} more`] : named)}`;
 }
