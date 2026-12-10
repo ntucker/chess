@@ -59,8 +59,9 @@ export interface TrapsBy {
   /** How often games from the board get to one of them by the move. */
   readonly chance: number;
   /**
-   * The traps its counted games get to, nearest first, each by its set-up's
-   * name where it has one: a game stops at the first it gets to.
+   * The traps the move leads to, nearest first, each by its set-up's name
+   * where it has one: a way stops at the first it gets to. Where the learner
+   * has a choice of ways, these are all of them; `chance` steers to the best.
    */
   readonly names: readonly (string | undefined)[];
 }
@@ -290,9 +291,10 @@ function reachByMoves(
   walk: ReturnType<typeof guideLines>,
   reachAt: ReturnType<typeof reachOf>,
 ): ReachBy {
-  const traps = [...walk.lines.keys()].filter((key) => key !== walk.start);
-  const byPosition = reachAt.by(traps, true);
-  const trapsFrom = trapsAhead(walk.moves, new Set(traps));
+  const keys = [...walk.lines.keys()].filter((key) => key !== walk.start);
+  const traps = new Set(keys);
+  const byPosition = reachAt.by(keys, true);
+  const trapsFrom = trapsAhead(walk.moves, traps);
   const moves = new Map(
     walk.first.flatMap(({ move, to }): [Uci, TrapsBy][] => {
       const chance = byPosition.get(to);
@@ -301,12 +303,12 @@ function reachByMoves(
       return [[move.uci, { chance, names }]];
     }),
   );
-  return { traps: new Set(traps), moves };
+  return { traps, moves };
 }
 
 /**
- * The traps each position leads to along `moves` that counted games play,
- * nearest first, stopping at each: a game counts at the first it gets to.
+ * The traps each position leads to along `moves` that games play, nearest
+ * first, each way stopping at the first it gets to, as `steeredReach` counts.
  */
 function trapsAhead(moves: readonly Move[], traps: ReadonlySet<PositionKey>) {
   const out = new Map<PositionKey, PositionKey[]>();

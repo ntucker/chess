@@ -106,9 +106,14 @@ const SHARED = [
 ];
 
 describe('trapsTip', () => {
+  const leads = (traps: (string | undefined)[]) => trapsTip({ kind: 'leads', to: 'x', traps });
   it('names up to five traps and counts the rest and the unnamed', () => {
-    expect(trapsTip(['A', undefined])).toBe('Leads to A and 1 more');
-    expect(trapsTip(['A', 'B', 'C', 'D', 'E', 'F', 'G'])).toBe('Leads to A, B, C, D, E and 2 more');
+    expect(leads(['A', undefined])).toBe('Leads to A and 1 more');
+    expect(leads(['A', 'B', 'C', 'D', 'E', 'F', 'G'])).toBe('Leads to A, B, C, D, E and 2 more');
+  });
+  it('has none for one trap, which the caption names, or for traps without names', () => {
+    expect(leads(['A'])).toBeUndefined();
+    expect(leads([undefined, undefined])).toBeUndefined();
   });
 });
 

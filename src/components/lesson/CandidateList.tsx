@@ -417,8 +417,7 @@ function Row({
   const costWords = cost === undefined ? undefined : costTip(cost);
   const stepped = step && stepCaption(step);
   const chance = step?.kind === 'leads' ? step.chance : undefined;
-  const traps =
-    step?.kind === 'leads' && step.traps && step.traps.length > 1 ? step.traps : undefined;
+  const namesTip = step && trapsTip(step);
   // The board marks Stockfish's best, the top move listed beside the guide's.
   const hollow = candidate.rare || added || (engine && !main && !topEngine);
   const point = () => onPoint(move.uci);
@@ -512,7 +511,7 @@ function Row({
           // The trap's step says more than where the move leads, at either density;
           // its chance goes under it where the line has no room for both.
           <View style={[styles.title, STATIC.wraps]}>
-            <TrapNames traps={traps}>
+            <NamesTip tip={namesTip}>
               <Text
                 role="caption"
                 numberOfLines={1}
@@ -520,7 +519,7 @@ function Row({
               >
                 <Notation>{stepped}</Notation>
               </Text>
-            </TrapNames>
+            </NamesTip>
             {chance === undefined ? null : (
               // How often games from the board get to any trap by this move (`withChances`),
               // rounded as the row's share is, so it never reads above it.
@@ -619,10 +618,10 @@ function mistakeCost(
  */
 function stepCaption(step: TrapStep): string | undefined {
   switch (step.kind) {
-    case 'leads':
-      return step.traps && step.traps.length > 1
-        ? `Leads to ${step.traps.length} traps`
-        : `Leads to ${step.name ?? 'a trap'}`;
+    case 'leads': {
+      const traps = severalTraps(step);
+      return traps ? `Leads to ${traps.length} traps` : `Leads to ${step.name ?? 'a trap'}`;
+    }
     case 'enters':
       return 'Sets the trap';
     case 'reply':
@@ -632,16 +631,14 @@ function stepCaption(step: TrapStep): string | undefined {
   }
 }
 
-/** `children`, a caption that counts the traps its move leads to, with their names in its tooltip. */
-function TrapNames({
-  traps,
-  children,
-}: {
-  readonly traps: readonly (string | undefined)[] | undefined;
-  readonly children: ReactNode;
-}) {
-  return traps ? (
-    <Tip tip={trapsTip(traps)} style={STATIC.tipped}>
+/** The traps a step's move leads to, where it leads to more than one, as its caption counts them. */
+const severalTraps = (step: TrapStep) =>
+  step.kind === 'leads' && step.traps && step.traps.length > 1 ? step.traps : undefined;
+
+/** `children` with `tip`, where there is one. */
+function NamesTip({ tip, children }: { readonly tip?: string; readonly children: ReactNode }) {
+  return tip ? (
+    <Tip tip={tip} style={STATIC.tipped}>
       {children}
     </Tip>
   ) : (
@@ -653,12 +650,15 @@ function TrapNames({
 const NAMED_TRAPS = 5;
 
 /**
- * The traps a move leads to, by name, nearest first: "Leads to Pin that
- * backfires, Bishop check on f2 and Knight and queen raid", the unnamed and
- * those past `NAMED_TRAPS` counted ("and 3 more").
+ * The traps a step's caption counts, by name, nearest first: "Leads to Pin
+ * that backfires, Bishop check on f2 and Knight and queen raid", the unnamed
+ * and those past `NAMED_TRAPS` counted ("and 3 more"). None where the caption
+ * names its one trap, or none of them has a name.
  */
-export function trapsTip(traps: readonly (string | undefined)[]): string {
-  const named = traps.filter((name) => name !== undefined).slice(0, NAMED_TRAPS);
+export function trapsTip(step: TrapStep): string | undefined {
+  const traps = severalTraps(step);
+  const named = traps?.filter((name) => name !== undefined).slice(0, NAMED_TRAPS);
+  if (!traps || !named?.length) return undefined;
   const more = traps.length - named.length;
   return `Leads to ${listed(more ? [...named, `${more} more`] : named)}`;
 }
