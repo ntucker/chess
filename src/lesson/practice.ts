@@ -10,6 +10,7 @@ import type { Color, Ply } from '@/game/replay';
 
 import type { LessonMode } from './guidance';
 import type { Lesson, Uci } from './lesson';
+import { sharedMoves } from './openings';
 
 export type ModeState =
   | { readonly mode: Extract<LessonMode, 'explore'> }
@@ -154,10 +155,3 @@ function cleanAfter(
 
 /** No move is the learner's. */
 const untouched = (kinds: readonly MoveKind[]) => kinds.every((kind) => kind === 'opponent');
-
-/** How many moves `a` and `b` share from the start. */
-function sharedMoves(a: readonly Uci[], b: readonly Uci[]): number {
-  let n = 0;
-  while (n < a.length && n < b.length && a[n] === b[n]) n++;
-  return n;
-}

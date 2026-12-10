@@ -6,7 +6,8 @@ import type { ReactNode } from 'react';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 
-import { FIXTURE_INDEX } from '@/lesson/openings.fixture';
+import { lessonIndex, type LessonIndex } from '@/lesson/openings';
+import { BOTVINNIK, FIXTURE_INDEX, FIXTURE_LESSONS } from '@/lesson/openings.fixture';
 import { type ListPlace, openingList } from '@/lesson/openingList';
 import { LessonIndexContext, type LessonId } from '@/resources/lesson';
 import { SettingsProvider } from '@/settings/SettingsProvider';
@@ -39,7 +40,7 @@ const advance = caro.children.find(({ name }) => name === 'Advance Variation')!;
 const short = advance.children.find(({ name }) => name === 'Short Variation')!;
 let host: HTMLElement;
 let root: Root | undefined;
-function render(here?: ListPlace<LessonId>) {
+function render(here?: ListPlace<LessonId>, index: LessonIndex<LessonId> = FIXTURE_INDEX) {
   host = document.createElement('div');
   // In the document, so React Native Web's style sheet hides closed branches.
   document.body.append(host);
@@ -48,7 +49,7 @@ function render(here?: ListPlace<LessonId>) {
     root!.render(
       <SilkProvider theme={themes.dark}>
         <SettingsProvider>
-          <LessonIndexContext value={FIXTURE_INDEX}>
+          <LessonIndexContext value={index}>
             <OpeningList here={here} />
           </LessonIndexContext>
         </SettingsProvider>
@@ -144,5 +145,24 @@ describe('OpeningList', () => {
   it('credits the opening the board is in, which starts open', () => {
     render({ lesson: 'slav' });
     expect(credits()).toBe(1);
+  });
+
+  it('opens a lesson that branches from another where it branches, playing there', () => {
+    const index = lessonIndex([...Object.values(FIXTURE_LESSONS), BOTVINNIK]);
+    render({ lesson: 'botvinnik' as LessonId }, index as LessonIndex<LessonId>);
+    expect(rows()).toEqual([
+      'London System',
+      'Caro-Kann Defence',
+      'Slav Defence',
+      'Semi-Slav Defence',
+      'Botvinnik System',
+      'Anti-London',
+    ]);
+    const playing = [...host.querySelectorAll('[role=link]')].filter((row) =>
+      row.textContent?.includes('Now playing'),
+    );
+    expect(playing.map((row) => row.getAttribute('aria-label'))).toEqual([
+      'Botvinnik System, 5.Bg5, where you are: back to your game',
+    ]);
   });
 });

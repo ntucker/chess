@@ -1920,7 +1920,7 @@ export const STUDIES: Readonly<Record<string, LessonRecipe>> = {
       },
     ],
     engineCheck: 'gambit',
-    info: { id: 'evans-gambit', title: 'Evans Gambit', side: 'white' },
+    info: { id: 'evans-gambit', title: 'Evans Gambit', side: 'white', branchOf: 'italian' },
   },
   berlin: {
     from: [

@@ -93,6 +93,11 @@ describe('shipped lessons', () => {
     expect(LESSON_INDEX).toEqual(lessonIndex(ids.map(readShippedLesson)));
   });
 
+  it.each(shippedIds)('%s branches from the lesson its file names, if any', (id) => {
+    // lessonIndex leaves out a host it doesn't index, so a misspelled one would go unnoticed.
+    expect(LESSON_INDEX[id as LessonId].branchOf?.lesson).toBe(readShippedLesson(id).branchOf);
+  });
+
   it.each(shippedIds)('%s has a line from the start that picks it', (id) => {
     expect(LESSON_INDEX[id as LessonId].lines.length).toBeGreaterThan(0);
   });
