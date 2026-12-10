@@ -178,7 +178,9 @@ describe('lichessExplorer', () => {
     const [wait, ...more] = waits.filter((ms) => ms > 0);
     expect(wait).toBeGreaterThan(59_000);
     expect(more).toEqual([]);
-    expect(log).toHaveBeenCalledWith('lichess explorer: 429, pausing');
+    expect(log).toHaveBeenCalledWith(
+      expect.stringMatching(/^lichess answered 429 for https:\/\/explorer\.lichess\.ovh\/.*60 s$/),
+    );
     log.mockRestore();
     expect(requests[0][0].searchParams.get('ratings')).toBe('1400');
     expect(Object.fromEntries(new Headers(requests[0][1]?.headers))).toEqual({
