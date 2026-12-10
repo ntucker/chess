@@ -423,7 +423,7 @@ const matesAfter = (reply: GuideReply) => likeliestLine(reply).at(-1)!.end === '
 /**
  * What a move at the board's position does in an opportunity's trap, for
  * the candidate list: either side's move on the way to a set-up leads there
- * (`RouteStep`), with the chance of getting there by it (`withChances`),
+ * (`RouteStep`), with the chance of getting there after it (`withChances`),
  * and the learner's entering move sets it up; each of the
  * opponent's replies has its share of the band's games (where the band
  * counts it), its cost where it is a mistake, mates where the
@@ -599,9 +599,8 @@ export function opportunitySteps(
  * `steps`, what each move at the board does in a trap (`opportunitySteps`),
  * with the chance on each move that leads to an opportunity: once that move
  * is played, how often games go on to any of the lesson's traps, every way
- * counted once (`LessonOpportunities.reachAfter`). A way no counted games
- * take, or that the lesson's guide doesn't walk (to a saved or found set-up
- * off it), gets none.
+ * counted once (`LessonOpportunities.reachAfter`). A way the lesson's guide
+ * doesn't walk (to a saved or found set-up off it) gets none.
  * Example: in the Stafford at 1400 after 3...Nc6, 4.Nxc6 (83% of games)
  * leads to "Pin that backfires" (5.d3, 36%), but also to "Bishop check on
  * f2" (5.e5, 16%) and "Knight and queen raid" (5.Nc3, 32%) after 4...dxc6,

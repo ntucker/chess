@@ -22,8 +22,8 @@ export const BEST_DEFENCE = { icon: 'shield-half-outline', tip: 'The best defenc
 export const SET_UP = {
   icon: 'footsteps-outline',
   tip: "Set up: how often your games get from the board's position, by any move order, to one where the trap is set, where the opponent can make the mistake. – means no games counted.",
-  byMove:
-    "Set up after this move: if it is played, how often your games then reach, by any move order, a position where one of the lesson's traps is set and the opponent can fall for it (not how often they do), if you keep steering toward them. It counts only how often the opponent plays its later moves, not how often this move is played, so it can be higher than the row's share.",
+  afterMove:
+    "After this move: how often the game then reaches a position where one of this lesson's traps is set, if you keep playing for them. Set means the opponent can make the mistake there, not that they do. It counts how often opponents play the moves that follow, not how often this move is played, so it can be higher than this move's own share of games.",
 } as const;
 
 /** An opportunity's three meters, left to right: each column's icon, and what it shows in its tooltip. */
@@ -96,7 +96,7 @@ export function Meters({ reach, share, gain, meter }: MeterValues & { readonly m
 /** The Set up meter said aloud, from its text. */
 export const spokenSetUp = (text: string) => `set up in ${text} of games`;
 
-/** A candidate move's chance (`SET_UP.byMove`), as a screen reader says it: "then set up in 79% of games". */
+/** A candidate move's chance (`SET_UP.afterMove`), as a screen reader says it: "then set up in 79% of games". */
 export const spokenSetUpAfter = (text: string) => `then ${spokenSetUp(text)}`;
 
 /** The meters said aloud, for a row's or heading's label. */

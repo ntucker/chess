@@ -50,7 +50,7 @@ export interface LessonOpportunities {
 export interface ReachAfter {
   /** The positions ahead where a marked mistake is played, the board's own left out. */
   readonly traps: ReadonlySet<PositionKey>;
-  /** Each guide move's way to `traps`, where any counted games get to one. */
+  /** Each guide move's way to `traps`, where the games after it get to one. */
   readonly moves: ReadonlyMap<Uci, TrapsAfter>;
 }
 
@@ -293,11 +293,11 @@ function reachAfterMoves(
 ): ReachAfter {
   const trapKeys = [...walk.lines.keys()].filter((key) => key !== walk.start);
   const traps = new Set(trapKeys);
-  const afterPosition = reachAt.after(trapKeys, true);
+  const afterByPosition = reachAt.after(trapKeys, true);
   const trapsFrom = trapsAhead(walk.moves, traps);
   const moves = new Map(
     walk.first.flatMap(({ move, to }): [Uci, TrapsAfter][] => {
-      const chance = afterPosition.get(to);
+      const chance = afterByPosition.get(to);
       if (chance === undefined) return [];
       const names = trapsFrom(to).map((key) => lesson.positions[key].setup?.name);
       return [[move.uci, { chance, names }]];

@@ -332,10 +332,9 @@ describe('reachOf', () => {
     expect(after.get('B')).toBeCloseTo(0.5);
     // A move straight onto a target gets there in all its games.
     expect(reach.after('A', false)).toEqual(new Map([['A', 1]]));
-    // A reply no counted games play has none.
-    expect(reachOf('S', [reply('S', 'A', 0), reply('A', 'C', 1)], 10).after('C', false).size).toBe(
-      0,
-    );
+    // A reply no counted games play still has the reach after it.
+    const unplayed = reachOf('S', [reply('S', 'A', 0), reply('A', 'C', 1)], 10);
+    expect(unplayed.after('C', false)).toEqual(new Map([['A', 1]]));
   });
 
   it('adds up the ways to several targets, each game once', () => {

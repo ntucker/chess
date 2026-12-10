@@ -523,7 +523,7 @@ function Row({
             {chance === undefined ? null : (
               // Once this move is played, how often games go on to any trap (`withChances`),
               // rounded as the row's share is.
-              <Tip tip={SET_UP.byMove} style={STATIC.tipped}>
+              <Tip tip={SET_UP.afterMove} style={STATIC.tipped}>
                 <InfoMark name={SET_UP.icon} size={styles.badgeSize - 2} />
                 <Text role="caption" tone="secondary" style={STATIC.chance}>
                   {shareText(chance)}

@@ -548,8 +548,8 @@ export const maiaReplies = (shares: Readonly<Record<Uci, number>>): SourceReplie
  * that get to any of them, steering toward any. Its `after` gives each of the
  * start's moves' reach after it: the share of games that get there once the
  * move is played, its own share left out (1 where it plays to a target),
- * keyed by the position it plays to. A move no counted games play, or that
- * gets nowhere, is left out. Reach stays derived: nothing stores it.
+ * keyed by the position it plays to, where it gets anywhere: a move no
+ * counted games play has one too. Reach stays derived: nothing stores it.
  */
 export function reachOf(start: PositionKey, moves: readonly Move[], plies: number) {
   // Each laid out by ply the first time it is asked for, since a lesson asks only on the guide.
@@ -629,10 +629,11 @@ function steeredReach(
     const { move, ply } = steps[i];
     if (targets.has(move.from)) continue;
     const after = at(move.to, ply + 1);
-    const through = after * move.share;
-    // A move no counted games play has no reach after it to show, as it adds none.
-    if (!through) continue;
+    if (!after) continue;
+    // Its reach after it leaves its own share out, so a move no counted games play has one too.
     if (!ply) afterStart.set(move.to, after);
+    const through = after * move.share;
+    if (!through) continue;
     const values = (byPly[ply] ??= new Map());
     const before = values.get(move.from) ?? 0;
     values.set(move.from, move.chosen ? Math.max(before, through) : before + through);
