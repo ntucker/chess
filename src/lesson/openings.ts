@@ -119,6 +119,9 @@ export function lessonIndex(lessons: readonly Lesson[]): LessonIndex {
     const ids = unpicked.map(({ id }) => id).join(', ');
     throw new Error(`No moves pick ${ids}: another lesson of its side plays all of them`);
   }
+  const variations = new Map(
+    lessons.map((lesson) => [lesson, variationLines(lesson, lines.get(lesson)!)]),
+  );
   return Object.fromEntries(
     lessons.map((lesson) => {
       const { id, title, side, sources } = lesson;
@@ -136,8 +139,8 @@ export function lessonIndex(lessons: readonly Lesson[]): LessonIndex {
           side,
           sources,
           lines: picks,
-          variations: variationLines(lesson, picking),
-          ...(host && { branchOf: branchPlace(lesson, picking, host) }),
+          variations: variations.get(lesson)!,
+          ...(host && { branchOf: branchPlace(lesson, picking, host, variations.get(host)!) }),
         },
       ];
     }),
@@ -146,15 +149,25 @@ export function lessonIndex(lessons: readonly Lesson[]): LessonIndex {
 
 /**
  * Where `lesson`, picked by `picks`, branches from `host` (`Lesson.branchOf`):
- * the variation of `host`'s position where those lines part from the shared ones.
- * Throws when `host` plays the other side, or its guide doesn't reach there.
+ * the variation of `host`'s position where those lines part from the shared
+ * ones, or its nearest ancestor among `kept`, those the index keeps of it.
+ * Throws when `host` plays the other side, branches from a lesson itself (so
+ * the list holds every lesson once), or its guide doesn't reach there.
  */
-function branchPlace(lesson: Lesson, picks: readonly Uci[][], host: Lesson): BranchPlace {
+function branchPlace(
+  lesson: Lesson,
+  picks: readonly Uci[][],
+  host: Lesson,
+  kept: readonly IndexVariation[],
+): BranchPlace {
   const refuse = (why: string) => new Error(`${lesson.id} branches from ${host.id}, ${why}`);
   if (host.side !== lesson.side) throw refuse('a lesson of the other side');
+  if (host.branchOf !== undefined) throw refuse('which branches from a lesson itself');
   const parted = beforePicking(picks);
-  const variation = host.positions[lineKeys(parted).at(-1)!]?.variation;
+  let variation = host.positions[lineKeys(parted).at(-1)!]?.variation;
   if (variation === undefined) throw refuse("whose guide doesn't reach where it starts");
+  // The index keeps the opening itself, so this ends.
+  while (!kept.some(({ id }) => id === variation)) variation = host.variations[variation].parent!;
   return { lesson: host.id, variation, ply: parted.length };
 }
 

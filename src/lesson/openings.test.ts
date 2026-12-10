@@ -459,6 +459,35 @@ describe('lessonIndex', () => {
       );
     });
 
+    it('refuses a host that branches from a lesson itself, so none drops out of the list', () => {
+      expect(() => lessonIndex([{ ...slav, branchOf: 'botvinnik' }, BOTVINNIK])).toThrow(
+        'slav branches from botvinnik, which branches from a lesson itself',
+      );
+    });
+
+    it('places it at the nearest variation the index keeps', () => {
+      // A Slav that names the position after 4...e6, before its lines leave the
+      // Botvinnik's, as a variation no line past them reaches; the Semi-Slav goes on.
+      const sans = ['d4', 'd5', 'c4', 'c6', 'Nf3', 'Nf6', 'Nc3', 'e6', 'e3', 'Nbd7'];
+      const guide = guideLesson('slav', 'black', sans);
+      const tagged = (variation: string, n: number) => ({
+        [keyAfter(...sans.slice(0, n))]: {
+          ...guide.positions[keyAfter(...sans.slice(0, n))],
+          variation,
+        },
+      });
+      const host: Lesson = {
+        ...guide,
+        variations: {
+          slav: { name: 'Slav' },
+          'semi-slav': { name: 'Semi-Slav', parent: 'slav' },
+          unopened: { name: 'Unopened', parent: 'semi-slav' },
+        },
+        positions: { ...guide.positions, ...tagged('unopened', 8), ...tagged('semi-slav', 9) },
+      };
+      expect(lessonIndex([host, BOTVINNIK]).botvinnik.branchOf?.variation).toBe('semi-slav');
+    });
+
     it("refuses a host whose guide doesn't reach where it starts", () => {
       const antiLondon = FIXTURE_LESSONS['anti-london'];
       expect(() =>
