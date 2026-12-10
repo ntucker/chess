@@ -46,8 +46,8 @@ export function moveShare(
  * Each of `entry`'s moves' share in `band` (`moveShare`), by move: undefined
  * for a move without counts there, and for every move without a band.
  * `entry` is a lesson position or a node of a set-up's lines (`SetupNode`);
- * where fewer than `MIN_GAMES` of the band's games reach a node, its moves'
- * shares are Maia's (`SetupMove.estimate`).
+ * where fewer than `MIN_GAMES` of the band's games reach it, its moves'
+ * shares are Maia's (`LessonMove.estimate`, `SetupMove.estimate`).
  */
 export function bandShare<M extends LessonMove | SetupMove>(
   entry: (LessonPosition | SetupNode) & { readonly moves: readonly M[] },
@@ -58,10 +58,6 @@ export function bandShare<M extends LessonMove | SetupMove>(
   const total = positionGames(entry, band);
   const estimated = thinBy(total);
   return (move: M) =>
-    (estimated ? estimateIn(move, band) : undefined) ??
+    (estimated ? move.estimate?.[band] : undefined) ??
     moveShare(moveGames(move, band), listed, total);
 }
-
-/** Maia's share of `move` in `band`, where a set-up's tree stores one (`SetupMove.estimate`). */
-const estimateIn = (move: LessonMove | SetupMove, band: number) =>
-  'estimate' in move ? move.estimate?.[band] : undefined;

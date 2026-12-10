@@ -72,6 +72,7 @@ import { withBestPlay, withMeasures, writeSetups } from '@/lesson/finds';
 import type { Lesson } from '@/lesson/lesson';
 import { keepMistakeLines } from '@/lesson/mistakes';
 import { RATING_BANDS } from '@/lichess/explorer';
+import { maiaForBand } from '@/maia/ratings';
 import { lessonIndex } from '@/lesson/openings';
 
 import { convertChapters, convertReport } from './convert';
@@ -101,7 +102,14 @@ import {
 import { bandHosts } from './finderHost';
 import { boardScores, guideSetups, SETUP_BUDGET } from './guideSetups';
 import { lichessFetch } from './lichessFetch';
-import { addPopularity, lichessExplorer, type LichessExplorer } from './popularity';
+import { nodeMaiaShares } from './maia';
+import {
+  addPopularity,
+  type BandShares,
+  lichessExplorer,
+  type LichessExplorer,
+  withEstimates,
+} from './popularity';
 import { indexedWith, readLessonFile, registered, writeIndex } from './register';
 import { report, sourceReport } from './report';
 import { nodeStockfish } from './stockfish';
@@ -373,14 +381,20 @@ const lessonExplorer = (lessonId: string, { fresh = false } = {}) =>
     fresh,
   });
 
-/** `lesson` with its popularity counted by `explorer`, each mark keeping its line. */
+/**
+ * `lesson` with its popularity counted by `explorer`, each mark keeping its
+ * line, and Maia's estimates where too few games reach a position.
+ */
 async function withPopularity(lesson: Lesson, explorer: LichessExplorer): Promise<Lesson> {
   // Dated by when lichess gave the counts, which a rerun reads from the answers file.
   const counted = await addPopularity(lesson, explorer.ask, explorer.answeredOn, (asked) => {
     if (asked % 50 === 0) console.log(`popularity: ${asked} positions`);
   });
-  return keepMistakeLines(lesson, counted);
+  return withEstimates(keepMistakeLines(lesson, counted), maiaBandShares);
 }
+
+/** Each band's Maia network (`maiaForBand`), read the first time a position asks for it. */
+const maiaBandShares: BandShares = (line, band) => nodeMaiaShares(maiaForBand(band))(line);
 
 /** `lesson`, once the checker passes it; throws with its first problems otherwise. */
 function checked(lesson: Lesson): Lesson {

@@ -332,6 +332,13 @@ export interface LessonMove<I = Idea> {
    */
   readonly games?: readonly number[];
   /**
+   * Maia's share of it in each band (`maiaForBand`), on a position fewer than
+   * `MIN_GAMES` of some band's games reach (`LessonPosition.games`): such a
+   * band's share (`bandShare`) reads it, since a share of so few games says
+   * nothing.
+   */
+  readonly estimate?: readonly number[];
+  /**
    * Its share of the games where it is played, by the one source that
    * measured a saved or found set-up (`SavedSetup.source`), in place of
    * `games`, since sources never mix: only that set-up's walk has one
