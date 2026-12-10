@@ -12,7 +12,6 @@ import {
   opportunityRoutes,
   type RouteStep,
   setupBoards,
-  wayChance,
 } from './opportunities';
 import { lineKeys } from './select';
 
@@ -121,29 +120,21 @@ describe('opportunityRoutes', () => {
   });
 });
 
-describe('wayChance', () => {
-  const cue = at('e4', 'e5', 'Nf3', 'Nc6');
-
-  it("counts only the opponent's moves after the move, the learner steering there", () => {
-    // After 1.e4 (its own share not counted), Black's 1...e5 and 2...Nc6 are
-    // the learner's: only 60 of 100 games playing 2.Nf3 count.
-    expect(wayChance(LESSON, 0, at(), uci('e4'), cue)).toBeCloseTo(0.6);
-    expect(wayChance(LESSON, 0, at('e4'), uci('e4', 'e5'), cue)).toBeCloseTo(0.6);
-    // Once White has played 2.Nf3, Black gets there.
-    expect(wayChance(LESSON, 0, at('e4', 'e5'), uci('e4', 'e5', 'Nf3'), cue)).toBe(1);
-  });
-
-  it("is none without a band, or off the guide's walk", () => {
-    expect(wayChance(LESSON, undefined, at(), uci('e4'), cue)).toBeUndefined();
-    // 1.c4 is no move of the lesson's.
-    expect(wayChance(LESSON, 0, at(), uci('c4'), cue)).toBeUndefined();
-    // No marked mistake is played there.
-    expect(wayChance(LESSON, 0, at(), uci('e4'), at('e4', 'e5', 'Nf3'))).toBeUndefined();
-  });
-});
-
 describe('lessonOpportunities', () => {
   const list = lessonOpportunities(LESSON, 0, []).mistakes;
+
+  it("gives the chance of getting to each from each next position, counting only the opponent's moves", () => {
+    const cue = at('e4', 'e5', 'Nf3', 'Nc6');
+    // After 1.e4 (its own share not counted), Black's 1...e5 and 2...Nc6 are
+    // the learner's: only the 60 of 100 games playing 2.Nf3 count.
+    expect(lessonOpportunities(LESSON, 0, []).ways.get(cue)?.get(at('e4'))).toBeCloseTo(0.6);
+    // Once White has played 2.Nf3, Black gets there.
+    const { ways } = lessonOpportunities(LESSON, 0, uciLine('e4', 'e5'));
+    expect(ways.get(cue)?.get(at('e4', 'e5', 'Nf3'))).toBe(1);
+    // A move toward another mistake leads to none of this one.
+    expect(ways.get(cue)?.has(at('e4', 'e5', 'Qh5'))).toBe(false);
+    expect(lessonOpportunities(LESSON, undefined, []).ways.size).toBe(0);
+  });
 
   it('ranks by reach × share × gain, the unscored after', () => {
     expect(list.map(({ san }) => san)).toEqual(['Qh5', 'Nxe5', 'c4']);

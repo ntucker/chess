@@ -10,13 +10,16 @@
  * demand; nothing stores it.
  */
 import type { Chess } from 'chessops/chess';
+import { parseUci } from 'chessops/util';
 
 import {
+  afterMove,
   gameResult,
   parsePosition,
   playLine,
   playMove,
   positionKey,
+  readPositionKey,
   sanAt,
   shownMove,
 } from '@/game/replay';
@@ -38,8 +41,9 @@ import {
   endsInMate,
   lessonOpportunities,
   opportunityRoutes,
+  type LeadsStep,
+  type LessonOpportunities,
   type RouteStep,
-  wayChance,
   type SetupOpportunity,
 } from './opportunities';
 import { guideMove, lineKeys } from './select';
@@ -421,7 +425,7 @@ const matesAfter = (reply: GuideReply) => likeliestLine(reply).at(-1)!.end === '
 /**
  * What a move at the board's position does in an opportunity's trap, for
  * the candidate list: either side's move on the way to a set-up leads there
- * (`RouteStep`), with the chance of getting there after it (`wayChance`),
+ * (`RouteStep`), with the chance of getting there after it (`withChances`),
  * and the learner's entering move sets it up; each of the
  * opponent's replies has its share of the band's games (where the band
  * counts it), its cost where it is a mistake, mates where the
@@ -430,7 +434,9 @@ const matesAfter = (reply: GuideReply) => likeliestLine(reply).at(-1)!.end === '
  * was a mistake, and mates where it does.
  */
 export type TrapStep =
-  | RouteStep
+  | Exclude<RouteStep, LeadsStep>
+  // The chance of getting there after the move (`withChances`), where the band counts it.
+  | (LeadsStep & { readonly chance?: number })
   | {
       readonly kind: 'reply';
       readonly share?: number;
@@ -530,9 +536,8 @@ export interface StepSources {
  * (`opportunityGuide`) before the saved and found, each deepest first; the
  * punishing reply at `cue`, the lesson's marked mistake just played; a route
  * of the lesson's (`opportunityRoutes`); the way into a saved or found
- * set-up, the nearest first. Each move that leads to one carries the chance
- * of getting there after it, in `band` (`wayChance`). Example: in the
- * Stafford after 4.Nxc6, 4...dxc6 leads to "Pin that backfires"; after 5.d3, 5...Bc5 sets the trap;
+ * set-up, the nearest first. Example: in the Stafford after 4.Nxc6, 4...dxc6
+ * leads to "Pin that backfires"; after 5.d3, 5...Bc5 sets the trap;
  * there 6.Bg5 is the mistake, and after it 6...Nxe4 punishes it.
  */
 export function opportunitySteps(
@@ -588,12 +593,35 @@ export function opportunitySteps(
   }
   for (const [uci, step] of opportunityRoutes(lesson).get(here) ?? []) keep(uci, step);
   keepWaysIn(guides);
+  return steps;
+}
+
+/**
+ * `steps` (`opportunitySteps`), the moves' at `from`, with the chance on each
+ * that leads to an opportunity: the chance of getting there after the move,
+ * from `ways`, the opportunity list's at `from` (`LessonOpportunities.ways`),
+ * so only the opponent's moves count and the board's Set up is its best
+ * move's. A way no counted games take, or that the lesson's guide doesn't
+ * walk (to a saved or found set-up off it), gets none. Example: in the
+ * Stafford at 1400 after 3...Nc6, 4.Nxc6 leads to "Pin that backfires" in
+ * the 36% of games where White then plays 5.d3, since 4...dxc6 and 5...Bc5
+ * are the learner's.
+ */
+export function withChances(
+  steps: ReadonlyMap<Uci, TrapStep>,
+  from: PositionKey,
+  ways: LessonOpportunities['ways'],
+): ReadonlyMap<Uci, TrapStep> {
+  const pos = ways.size ? readPositionKey(from) : undefined;
+  if (!pos) return steps;
+  const chanced = new Map(steps);
   for (const [uci, step] of steps) {
     if (step.kind !== 'leads') continue;
-    const chance = wayChance(lesson, band, here, uci, step.to);
-    if (chance !== undefined) steps.set(uci, { ...step, chance });
+    // A step's move is legal at the board.
+    const chance = ways.get(step.to)?.get(positionKey(afterMove(pos, parseUci(uci)!)));
+    if (chance !== undefined) chanced.set(uci, { ...step, chance });
   }
-  return steps;
+  return chanced;
 }
 
 /** The key of each position on `guide`'s line from the start, worked out once per guide. */

@@ -26,7 +26,9 @@ import {
   opportunityGuide,
   opportunitySteps,
   guidePlace,
+  withChances,
 } from './opportunityGuide';
+import { lessonOpportunities } from './opportunities';
 
 const SHIPPED = readShippedLesson('stafford');
 /** The 1400 band, the plan's example. */
@@ -440,6 +442,35 @@ describe('guideRowPreview', () => {
   });
 });
 
+describe('withChances', () => {
+  it('puts on each way the chance of getting there after it, from the list at the board', () => {
+    // After 3...Nc6, White's 4.Nxc6 gets there as often as White then plays
+    // 5.d3, since 4...dxc6 and 5...Bc5 are the learner's.
+    const nc6 = START.slice(0, -2);
+    const keys = lineKeys(uciLine(...nc6));
+    const steps = opportunitySteps(
+      { lesson: SHIPPED, band: BAND_1400, guides: [] },
+      keys,
+      undefined,
+    );
+    const { ways } = lessonOpportunities(SHIPPED, BAND_1400, uciLine(...nc6));
+    const after = SHIPPED.positions[keyAfter(...START)];
+    const d3 = after.moves.find(({ uci: move }) => move === uci(...START, 'd3'))!;
+    const chanced = withChances(steps, keys.at(-1)!, ways);
+    expect(chanced.get(uci(...nc6, 'Nxc6'))).toEqual({
+      ...steps.get(uci(...nc6, 'Nxc6')),
+      chance: expect.closeTo(bandShare(after, BAND_1400)(d3)!),
+    });
+    // Without a band's counts, none.
+    expect(withChances(steps, keys.at(-1)!, new Map())).toBe(steps);
+    // A way to a set-up off the lesson's guide has none.
+    const off = new Map([[uci(...nc6, 'Nxc6'), { kind: 'leads', to: 'elsewhere' } as const]]);
+    expect(withChances(off, keys.at(-1)!, ways).get(uci(...nc6, 'Nxc6'))).not.toHaveProperty(
+      'chance',
+    );
+  });
+});
+
 describe('opportunitySteps', () => {
   /** The steps at the end of `sans` in the shipped Stafford, with `guides` saved or found. */
   const stepsAfter = (
@@ -512,17 +543,12 @@ describe('opportunitySteps', () => {
   });
 
   it("steps the opponent's moves too: the way to a set-up, and its mistakes", () => {
-    // The lesson's route: White's 4.Nxc6 leads to its nearest set-up, as
-    // often as White then plays 5.d3, since Black's moves are the learner's.
+    // The lesson's route: White's 4.Nxc6 leads to its nearest set-up.
     const nc6 = START.slice(0, -2);
-    const d3 = SHIPPED.positions[keyAfter(...START)].moves.find(
-      ({ uci: move }) => move === uci(...START, 'd3'),
-    )!;
     expect(stepsAfter(nc6).get(uci(...nc6, 'Nxc6'))).toEqual({
       kind: 'leads',
       to: keyAfter(...BC5),
       name: 'Pin that backfires',
-      chance: expect.closeTo(bandShare(SHIPPED.positions[keyAfter(...START)], BAND_1400)(d3)!),
     });
     // At the lesson's set-up, 6.Bg5 is a mistake 6...Nxe4 answers.
     expect(stepsAfter(BC5).get(uci(...BC5, 'Bg5'))).toMatchObject({

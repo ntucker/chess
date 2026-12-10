@@ -35,6 +35,13 @@ export interface LessonOpportunities {
   readonly setups: readonly SetupOpportunity[];
   /** The marked mistakes ahead that no set-up row holds, best first. */
   readonly mistakes: readonly MistakeOpportunity[];
+  /**
+   * Each position ahead where a marked mistake is played, with the chance of
+   * getting there from each position one move on (`reachOf`'s `next`), so
+   * the board's reach of it is its best move's (the learner's turn) or its
+   * moves' by share (the opponent's). Empty without a band.
+   */
+  readonly ways: ReadonlyMap<PositionKey, ReadonlyMap<PositionKey, number>>;
 }
 
 /**
@@ -173,7 +180,7 @@ export function lessonOpportunities(
 /** Each lesson's lists, by band and the board's line. */
 const listed = new WeakMap<Lesson, Map<string, LessonOpportunities>>();
 
-const NONE: LessonOpportunities = { setups: [], mistakes: [] };
+const NONE: LessonOpportunities = { setups: [], mistakes: [], ways: new Map() };
 
 /** `lessonOpportunities`, worked out. */
 function rankOpportunities(
@@ -185,10 +192,11 @@ function rankOpportunities(
   if (!marks.length) return NONE;
   // The board's moves are the game's, so they play.
   const from = walkTo(lesson.start, line)!;
-  const walk = boardWalk(lesson, band, from);
+  const walk = guideLines(lesson, band, new Set(marks.map(({ key }) => key)), from);
+  const reachAt = reachOf(walk.start, walk.moves, walk.plies);
   // Every move the walk takes is on the guide, so reach counts those alone.
   // Without a band there are no counts to reach by.
-  const onGuide = (key: PositionKey) => (band === undefined ? undefined : walk.reachAt(key, true));
+  const onGuide = (key: PositionKey) => (band === undefined ? undefined : reachAt(key, true));
   // The marks on each measured set-up, which are its cues.
   const atSetup = new Map<PositionKey, MarkedMove[]>();
   for (const mark of marks) {
@@ -235,54 +243,10 @@ function rankOpportunities(
       },
     ];
   });
-  return { setups: setups.sort(byRank), mistakes: mistakes.sort(byRank) };
-}
-
-/**
- * The guide's walk from `start` toward every marked mistake of `lesson`,
- * weighed in `band` (`guideLines`), with the reach from `start` of what it
- * walks (`reachOf`): worked out once per lesson, band and position, for the
- * list there and the chances of its ways on (`wayChance`).
- */
-function boardWalk(lesson: Lesson, band: number | undefined, start: WalkStart): BoardWalk {
-  let byStart = boardWalks.get(lesson);
-  if (!byStart) boardWalks.set(lesson, (byStart = new Map()));
-  return remember(byStart, `${band} ${start.key}`, () => {
-    const marks = new Set(markedMistakes(lesson).map(({ key }) => key));
-    const walk = guideLines(lesson, band, marks, start);
-    return { ...walk, reachAt: reachOf(walk.start, walk.moves, walk.plies) };
-  });
-}
-type BoardWalk = ReturnType<typeof guideLines> & { readonly reachAt: ReturnType<typeof reachOf> };
-const boardWalks = new WeakMap<Lesson, Map<string, BoardWalk>>();
-
-/**
- * The chance of getting from the board at `from`, once `uci` is played, to
- * the opportunity at `to` (where its mistake is played) in `band`: the share
- * of the band's games the opponent's guide moves take there while the
- * learner steers toward it, by any move order (`reachOf`). Only the
- * opponent's moves count: the learner plays whichever of its guide moves
- * gets there most. None without a band, or where the guide's walk from the
- * board doesn't go through the move or reach `to` (a saved or found set-up
- * off the guide). Example: in the Stafford after 4.Nxc6, 4...dxc6 leads to
- * "Pin that backfires" as often as White plays 5.d3 there, since 5...Bc5
- * sets it.
- */
-export function wayChance(
-  lesson: Lesson,
-  band: number | undefined,
-  from: PositionKey,
-  uci: Uci,
-  to: PositionKey,
-): number | undefined {
-  const pos = band === undefined ? undefined : readPositionKey(from);
-  if (!pos) return undefined;
-  const walk = boardWalk(lesson, band, { key: from, pos: pos.clone() });
-  if (!playMove(pos, uci)) return undefined;
-  const after = positionKey(pos);
-  if (!walk.walked(after) || !walk.lines.has(to)) return undefined;
-  // One move into the walk, so one ply fewer left.
-  return reachOf(after, walk.moves, walk.plies - 1)(to, true);
+  const ways = new Map(
+    band === undefined ? [] : [...walk.lines.keys()].map((key) => [key, reachAt.next(key, true)]),
+  );
+  return { setups: setups.sort(byRank), mistakes: mistakes.sort(byRank), ways };
 }
 
 /** The marked mistake `move` at `key` as a cue, its share in `band` where counted. */
@@ -376,16 +340,15 @@ const byRank = rankBy<SetupOpportunity | MistakeOpportunity>(({ line }) => line)
  * position where the mistake is played (`enters`); either side's leads on
  * toward it (`leads`), named by that set-up's name where it has one.
  */
-export type RouteStep =
-  | { readonly kind: 'enters' }
-  | {
-      readonly kind: 'leads';
-      /** The opportunity it heads for: the position its mistake is played in. */
-      readonly to: PositionKey;
-      readonly name?: string;
-      /** The chance of getting there after the move (`wayChance`), where the guide's walk reaches it in a band. */
-      readonly chance?: number;
-    };
+export type RouteStep = { readonly kind: 'enters' } | LeadsStep;
+
+/** A move that leads on toward an opportunity (`RouteStep`). */
+export interface LeadsStep {
+  readonly kind: 'leads';
+  /** The opportunity it heads for: the position its mistake is played in. */
+  readonly to: PositionKey;
+  readonly name?: string;
+}
 
 /**
  * Each position of `lesson`'s guide where a guide move, the learner's or the
@@ -614,8 +577,6 @@ function guideLines(
     lines: linesInto(reached, wanted),
     /** Where the line into `key` (`lines`) last moved from: none at the walk's start. */
     before: (key: PositionKey) => reached.get(key)?.from,
-    /** Whether the walk goes through `key`. */
-    walked: (key: PositionKey) => reached.has(key),
   };
 }
 

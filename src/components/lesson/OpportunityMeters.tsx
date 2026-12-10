@@ -14,13 +14,21 @@ export const MATE_MARK = '#';
 /** Beside the opponent's best defence, in a guide's row or a candidate's. */
 export const BEST_DEFENCE = { icon: 'shield-half-outline', tip: 'The best defence' } as const;
 
+/**
+ * The Set up meter: its icon, its column's tooltip, and the tooltip of a
+ * candidate move's chance (`TrapStep`'s `chance`), the same measure from the
+ * position the move leads to.
+ */
+export const SET_UP = {
+  icon: 'footsteps-outline',
+  tip: "Set up: how often your games get from the board's position, by any move order, to one where the trap is set, where the opponent can make the mistake. – means no games counted.",
+  afterMove:
+    "Set up: how often your games get from this move, by any move order, to where the trap is set, if you keep playing toward it. Only the opponent's moves count.",
+} as const;
+
 /** An opportunity's three meters, left to right: each column's icon, and what it shows in its tooltip. */
 export const COLUMNS = [
-  {
-    meter: 'setUp',
-    icon: 'footsteps-outline',
-    tip: "Set up: how often your games get from the board's position, by any move order, to one where the trap is set, where the opponent can make the mistake. – means no games counted.",
-  },
+  { meter: 'setUp', icon: SET_UP.icon, tip: SET_UP.tip },
   {
     meter: 'trapped',
     icon: 'fish-outline',

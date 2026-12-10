@@ -23,7 +23,7 @@ import { Eyebrow, useLabelled } from '@/components/Eyebrow';
 import { Notation } from '@/components/Notation';
 import { type EngineVerdict, finePercent, lostPercent, shareText } from '@/analysis/quality';
 import { qualityTip, TippedBadge, verdictText } from '@/components/QualityBadge';
-import { HeadingTip, Tip } from '@/components/Tip';
+import { HeadingTip, InfoMark, Tip } from '@/components/Tip';
 import type { Mark } from '@/progress/progress';
 import { NARROW_CSS_LOADS, spokenOnly } from '@/theme/narrow';
 import type { Density } from '@/theme/Narrow';
@@ -31,7 +31,7 @@ import { fonts } from '@/theme/theme';
 import { toneColors } from '@/theme/drawingTones';
 import { qualityLooks } from '@/theme/moveQuality';
 
-import { BEST_DEFENCE, COLUMNS, MATE_MARK } from './OpportunityMeters';
+import { BEST_DEFENCE, MATE_MARK, SET_UP, spokenMeters } from './OpportunityMeters';
 import { MarkLegend, MarkSlot, SPOKEN_MARKS } from './ProgressMark';
 import { LOADING } from './status';
 
@@ -65,9 +65,9 @@ interface Props {
   readonly opportunities?: ReadonlySet<Uci>;
   /**
    * What each row's move does for an opportunity (`TrapStep`): on the way to
-   * a trap, with the chance of getting there, the move that sets it up, or the answer that punishes the
-   * mistake; inside an opened guide, also each reply's share, its cost and
-   * the answer after it, and the best defence.
+   * a trap, with the chance of getting there; the move that sets it up, or
+   * the answer that punishes the mistake; inside an opened guide, also each
+   * reply's share, its cost and the answer after it, and the best defence.
    */
   readonly steps?: ReadonlyMap<Uci, TrapStep>;
   /**
@@ -435,7 +435,7 @@ function Row({
         reply?.best && BEST_DEFENCE.tip,
         mates && MATES,
         stepped,
-        chance !== undefined && spokenChance(chance),
+        ...spokenMeters({ reach: chance }),
         mark && SPOKEN_MARKS[mark],
       ]
         .filter(Boolean)
@@ -506,8 +506,9 @@ function Row({
           ) : null}
         </View>
         {stepped ? (
-          // The trap's step says more than where the move leads, at either density.
-          <View style={styles.title}>
+          // The trap's step says more than where the move leads, at either density;
+          // its chance goes under it where the line has no room for both.
+          <View style={[styles.title, STATIC.wraps]}>
             <Text
               role="caption"
               numberOfLines={1}
@@ -515,7 +516,15 @@ function Row({
             >
               <Notation>{stepped}</Notation>
             </Text>
-            {chance === undefined ? null : <WayChance chance={chance} styles={styles} />}
+            {chance === undefined ? null : (
+              // The Set up meter's number from the position the move leads to.
+              <Tip tip={SET_UP.afterMove} style={STATIC.tipped}>
+                <InfoMark name={SET_UP.icon} size={styles.badgeSize - 2} />
+                <Text role="caption" tone="secondary" style={STATIC.chance}>
+                  {finePercent(chance)}
+                </Text>
+              </Tip>
+            )}
           </View>
         ) : leadsTo ? (
           <Text role="caption" tone="secondary" numberOfLines={1}>
@@ -617,36 +626,6 @@ function stepCaption(step: TrapStep): string | undefined {
 
 const MATES = 'Your answer mates';
 
-/** The Set up meter's icon (`COLUMNS`): a way's chance is that meter's from the next position. */
-const SET_UP_ICON = COLUMNS.find(({ meter }) => meter === 'setUp')!.icon;
-
-/** What a way's chance means (`TrapStep`'s `chance`), the list's Set up meter's from the next position. */
-const CHANCE_TIP =
-  "Set up: how often your games get from this move to where the trap is set, by any move order, if you keep playing toward it. Only the opponent's moves count.";
-
-/** A way's chance said aloud, for its row's label. */
-const spokenChance = (chance: number) => `set up in ${finePercent(chance)} of games`;
-
-/**
- * The chance of getting to the trap a move leads to, beside its caption:
- * the Set up meter's icon and number, which a tap or a resting mouse explains.
- */
-function WayChance({ chance, styles }: { readonly chance: number; readonly styles: Styles }) {
-  const { theme } = useTheme();
-  return (
-    <Tip tip={CHANCE_TIP} style={STATIC.tipped}>
-      <Ionicons
-        name={SET_UP_ICON}
-        size={styles.badgeSize - 2}
-        color={theme.semantic.color.textSecondary}
-      />
-      <Text role="caption" tone="secondary" style={STATIC.chance}>
-        {finePercent(chance)}
-      </Text>
-    </Tip>
-  );
-}
-
 /** What an opportunity's cost means, in its tooltip and its row's label. */
 const costTip = (cost: string) =>
   `An opportunity: this mistake gives away ${cost} of the winning chances`;
@@ -671,9 +650,10 @@ function ShareTip({ tip, children }: { readonly tip?: string; readonly children:
 }
 
 const STATIC = StyleSheet.create({
-  // Around the share's number alone, as wide as it needs.
+  // Around a share's or a chance's number alone, as wide as it needs.
   tipped: { flexDirection: 'row', alignItems: 'center', flexShrink: 1 },
   chance: { fontFamily: fonts.mono, marginLeft: 2 },
+  wraps: { flexWrap: 'wrap', rowGap: 0 },
 });
 
 /** A share's least width, which holds 100% in caption text: larger text widens it. */
