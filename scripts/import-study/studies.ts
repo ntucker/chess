@@ -184,7 +184,7 @@ const LENIN_ITALIAN = {
   },
 } as const;
 
-/** Kitsune_Cavalry's Evans Gambit for White: the Evans Gambit lesson's own, and the open game's reworded for Black. */
+/** Kitsune_Cavalry's Evans Gambit for White, in the Evans Gambit lesson and (reworded for Black) the open game. */
 const KITSUNE_EVANS = {
   study: 'ZlQ1Gez5',
   credit: {
