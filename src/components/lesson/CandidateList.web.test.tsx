@@ -245,12 +245,12 @@ describe('CandidateList', () => {
     expect(
       stepped({ kind: 'leads', to: SET_UP, name: traps[1], traps: [undefined] }, ['Leads to a']),
     ).toEqual(['Nf3, Leads to a trap', ['Leads to a']]);
-    // The chance of getting there, rounded as a share is, so it never reads above the row's.
+    // The chance of getting there once the move is played, rounded as a share is.
     expect(
       stepped({ kind: 'leads', to: SET_UP, chance: 0.0249 }, ['Leads to a trap', '2%', '2.5%']),
-    ).toEqual(['Nf3, Leads to a trap, set up in 2% of games', ['Leads to a trap', '2%']]);
+    ).toEqual(['Nf3, Leads to a trap, then set up in 2% of games', ['Leads to a trap', '2%']]);
     expect(stepped({ kind: 'leads', to: SET_UP, chance: 0.004 }, ['<1%'])).toEqual([
-      'Nf3, Leads to a trap, set up in <1% of games',
+      'Nf3, Leads to a trap, then set up in <1% of games',
       ['<1%'],
     ]);
     // A mistake says the guide's cost, not on the row (whose numbers are pawns and shares);

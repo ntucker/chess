@@ -326,12 +326,12 @@ describe('reachOf', () => {
     const reach = reachOf('S', moves, 10);
     expect(reach('C', false)).toBeCloseTo(0.5 * 0.4 + 0.2 * 0.5);
     expect(reach('C', true)).toBeCloseTo(0.5 * 0.4);
-    // By each of the start's replies, its own share times the reach after it: they add up.
-    const by = reach.by('C', false);
-    expect(by.get('A')).toBeCloseTo(0.5 * 0.4);
-    expect(by.get('B')).toBeCloseTo(0.2 * 0.5);
-    // A move straight onto a target gets there in its share of games.
-    expect(reach.by('A', false)).toEqual(new Map([['A', 0.5]]));
+    // After each of the start's replies, the reach from where it plays to, its own share left out.
+    const by = reach.after('C', false);
+    expect(by.get('A')).toBeCloseTo(0.4);
+    expect(by.get('B')).toBeCloseTo(0.5);
+    // A move straight onto a target gets there in all its games.
+    expect(reach.after('A', false)).toEqual(new Map([['A', 1]]));
   });
 
   it('adds up the ways to several targets, each game once', () => {
@@ -346,11 +346,11 @@ describe('reachOf', () => {
     ];
     const reach = reachOf('S', moves, 10);
     expect(reach(['A', 'B', 'D'], false)).toBeCloseTo(0.05 + 0.1 + 0.23 * 0.3);
-    const by = reach.by(['A', 'B', 'D', 'E'], false);
-    expect(by.get('A')).toBeCloseTo(0.05);
-    expect(by.get('B')).toBeCloseTo(0.1);
+    const by = reach.after(['A', 'B', 'D', 'E'], false);
+    expect(by.get('A')).toBe(1);
+    expect(by.get('B')).toBe(1);
     // Two targets after one move add up.
-    expect(by.get('C')).toBeCloseTo(0.23 * (0.3 + 0.2));
+    expect(by.get('C')).toBeCloseTo(0.3 + 0.2);
   });
 
   it('counts two book moves that meet again once, as the punishing side steers', () => {
@@ -367,7 +367,7 @@ describe('reachOf', () => {
     expect(reach('Y', false)).toBeCloseTo(0.4);
     expect(['P', 'A', 'B', 'X', 'Y'].every((key) => reach(key, false) <= 1)).toBe(true);
     // By each book move, the reach after it (all the learner's games): the start's is the best.
-    expect(reach.by('X', false)).toEqual(
+    expect(reach.after('X', false)).toEqual(
       new Map([
         ['A', 0.6],
         ['B', 0.8],

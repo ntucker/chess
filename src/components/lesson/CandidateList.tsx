@@ -437,7 +437,7 @@ function Row({
         reply?.best && BEST_DEFENCE.tip,
         mates && MATES,
         stepped,
-        chance !== undefined && spokenSetUp(shareText(chance)),
+        chance !== undefined && `then ${spokenSetUp(shareText(chance))}`,
         mark && SPOKEN_MARKS[mark],
       ]
         .filter(Boolean)
@@ -521,8 +521,8 @@ function Row({
               </Text>
             </MaybeTip>
             {chance === undefined ? null : (
-              // How often games from the board get to any trap by this move (`withChances`),
-              // rounded as the row's share is, so it never reads above it.
+              // Once this move is played, how often games go on to any trap (`withChances`),
+              // rounded as the row's share is.
               <Tip tip={SET_UP.byMove} style={STATIC.tipped}>
                 <InfoMark name={SET_UP.icon} size={styles.badgeSize - 2} />
                 <Text role="caption" tone="secondary" style={STATIC.chance}>
