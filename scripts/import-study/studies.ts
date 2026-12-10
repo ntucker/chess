@@ -1852,8 +1852,8 @@ export const STUDIES: Readonly<Record<string, LessonRecipe>> = {
       {
         ...KITSUNE_EVANS,
         ...onlyChapters(EVANS_CHAPTERS),
-        // Its note on 3...b5, Black's own gambit in place of 3...Bc5: not the Evans, yet booked here it
-        // would make the home page send 3...b5 to this lesson.
+        // Kitsune's note on 3...b5 is Black's own gambit, not the Evans; as a line of this lesson it
+        // would make the home page send 3...b5 here.
         leave: ['e4 e5 Nf3 Nc6 Bc4 b5'],
       },
       {
@@ -1917,7 +1917,6 @@ export const STUDIES: Readonly<Record<string, LessonRecipe>> = {
         // The Wikibooks pages the Italian lesson leaves to this one.
         root: 'Chess_Opening_Theory/1._e4/1...e5/2._Nf3/2...Nc6/3._Bc4/3...Bc5/4._b4',
         topName: 'Evans Gambit',
-        maxPages: 15,
       },
     ],
     engineCheck: 'gambit',
