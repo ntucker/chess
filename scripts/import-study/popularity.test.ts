@@ -179,7 +179,7 @@ describe('lichessExplorer', () => {
     expect(wait).toBeGreaterThan(59_000);
     expect(more).toEqual([]);
     expect(log).toHaveBeenCalledWith(
-      expect.stringMatching(/^lichess answered 429 for https:\/\/explorer\.lichess\.ovh\/.*60 s$/),
+      expect.stringMatching(/^lichess answered 429 for https:\/\/explorer\.lichess\.ovh\//),
     );
     log.mockRestore();
     expect(requests[0][0].searchParams.get('ratings')).toBe('1400');

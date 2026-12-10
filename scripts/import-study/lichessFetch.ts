@@ -1,44 +1,56 @@
 /** How the importer asks lichess (its explorer and its study downloads) for anything. */
 
+import { RETRY_AFTER_MS } from '@/lichess/explorer';
+
 /** What the importer calls itself to lichess. */
 const USER_AGENT = 'opening-lesson-importer';
-/** The waits before asking again after a request fails: about two minutes in all. */
+/** The waits before asking again after the network or lichess's server fails a request: about two minutes in all. */
 const RETRY_MS = [5_000, 10_000, 20_000, 40_000, 60_000];
-/** lichess asks for a full minute's pause after a 429. */
-const RATE_LIMIT_WAIT_MS = 60_000;
 /** Statuses that say lichess's server failed, not the request: asked again like a network failure. */
 const SERVER_FAILURES = new Set([500, 502, 503, 504]);
 
+interface Options {
+  readonly fetch?: typeof fetch;
+  readonly sleep?: (ms: number) => Promise<void>;
+  /** Answer with a 429 rather than ask again: for a caller that pauses every request on one itself (`pacedExplorer`). */
+  readonly answer429?: boolean;
+}
+
 /**
- * `get` as the importer asks lichess with it: naming itself, as lichess asks
+ * `fetch` as the importer asks lichess with it: naming itself, as lichess asks
  * API clients to, and asking again after the network or lichess's server
- * fails (`RETRY_MS`) or lichess answers 429 (at least a minute later), since
- * one failure would otherwise stop an import hours long. Once the retries are
- * spent it answers with the last response, or throws the last network failure.
+ * fails (`RETRY_MS`) or lichess answers 429 (`RETRY_AFTER_MS` later), since one
+ * failure would otherwise stop an import hours long. Once `RETRY_MS.length`
+ * retries are spent it answers with the last response, or throws the last
+ * network failure.
  */
 export const lichessFetch =
-  (
-    get: typeof fetch = fetch,
-    sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)),
-  ): typeof fetch =>
+  ({
+    fetch: get = fetch,
+    sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+    answer429 = false,
+  }: Options = {}): typeof fetch =>
   async (url, init) => {
     const headers = new Headers(init?.headers);
     headers.set('User-Agent', USER_AGENT);
     for (let failed = 0; ; failed++) {
-      // Undefined once the retries are spent: the failure stands.
-      let wait: number | undefined = RETRY_MS[failed];
+      const spent = failed === RETRY_MS.length;
+      let wait: number;
       let failure: string;
       try {
         const response = await get(url, { ...init, headers });
         const limited = response.status === 429;
-        if (!(limited || SERVER_FAILURES.has(response.status)) || wait === undefined) {
+        const retried = limited ? !answer429 : SERVER_FAILURES.has(response.status);
+        if (spent || !retried) {
+          if (limited) console.log(`lichess answered 429 for ${String(url)}`);
           return response;
         }
-        if (limited) wait = Math.max(wait, RATE_LIMIT_WAIT_MS);
         await response.body?.cancel();
+        wait = limited ? RETRY_AFTER_MS : RETRY_MS[failed];
         failure = `answered ${response.status}`;
       } catch (error) {
-        if (!isNetworkFailure(error) || wait === undefined) throw error;
+        if (spent || !isNetworkFailure(error)) throw error;
+        wait = RETRY_MS[failed];
         failure = `failed (${String(error)})`;
       }
       console.log(`lichess ${failure} for ${String(url)}; asking again in ${wait / 1000} s`);

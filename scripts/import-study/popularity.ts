@@ -114,7 +114,10 @@ export function lichessExplorer({
         )
       : undefined;
   let answeredOn: string | undefined;
-  const askLichess = pacedExplorer({ fetch: lichessFetch(get, sleep), sleep });
+  const askLichess = pacedExplorer({
+    fetch: lichessFetch({ fetch: get, sleep, answer429: true }),
+    sleep,
+  });
   const ask: Explorer = async (key, band, { total: needed = false } = {}) => {
     const id = `${band} ${key}`;
     const cached = cache.get(id);
