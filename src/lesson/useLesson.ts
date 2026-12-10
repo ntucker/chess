@@ -514,14 +514,14 @@ function useChances(
   const asked = useMemo(() => lesson && { lesson, band, line }, [lesson, band, line]);
   const shown = useDeferredValue(asked, undefined);
   const kept = asked && keptOpportunities(asked.lesson, asked.band, asked.line);
-  // Until the deferred walk catches up with the board, its list is another position's.
+  // Walk only once the deferred value catches up with the board: until then it is another position's.
   const walked = useMemo(
     () =>
-      shown && kept === undefined
+      shown && shown === asked && kept === undefined
         ? lessonOpportunities(shown.lesson, shown.band, shown.line)
         : undefined,
-    [shown, kept],
+    [shown, asked, kept],
   );
-  const reachNext = (kept ?? (shown === asked ? walked : undefined))?.reachNext;
+  const reachNext = (kept ?? walked)?.reachNext;
   return useMemo(() => (reachNext ? withChances(steps, reachNext) : steps), [reachNext, steps]);
 }

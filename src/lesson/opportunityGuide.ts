@@ -39,6 +39,7 @@ import {
   lessonOpportunities,
   opportunityRoutes,
   type LeadsStep,
+  type RouteStep,
   type LessonOpportunities,
   type SetupOpportunity,
 } from './opportunities';
@@ -430,7 +431,7 @@ const matesAfter = (reply: GuideReply) => likeliestLine(reply).at(-1)!.end === '
  * was a mistake, and mates where it does.
  */
 export type TrapStep =
-  | { readonly kind: 'enters' }
+  | Exclude<RouteStep, LeadsStep>
   // The chance of getting there after the move (`withChances`), where the band counts it.
   | (LeadsStep & { readonly chance?: number })
   | {

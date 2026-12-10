@@ -180,7 +180,10 @@ export function lessonOpportunities(
 /** Each lesson's lists, by band and the board's line. */
 const listed = new WeakMap<Lesson, Map<string, LessonOpportunities>>();
 
-/** `lessonOpportunities`' list, where it is already worked out: none rather than walk. */
+/**
+ * `lessonOpportunities`' list if it is already worked out and still kept, else `undefined`:
+ * it never walks, so a render can read it without waiting.
+ */
 export const keptOpportunities = (
   lesson: Lesson,
   band: number | undefined,

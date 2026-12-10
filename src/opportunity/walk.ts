@@ -573,7 +573,7 @@ export function reachOf(start: PositionKey, moves: readonly Move[], plies: numbe
 }
 
 /** One position whose reach is asked for, or several, reached when any is. */
-type Targets = PositionKey | readonly PositionKey[];
+export type Targets = PositionKey | readonly PositionKey[];
 
 /** No position one move on reaches the targets. */
 const NOWHERE: ReadonlyMap<PositionKey, number> = new Map();

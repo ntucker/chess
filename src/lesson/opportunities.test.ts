@@ -125,6 +125,7 @@ describe('lessonOpportunities', () => {
   const list = lessonOpportunities(LESSON, 0, []).mistakes;
 
   it('keeps each list worked out, which `keptOpportunities` reads without walking', () => {
+    // A copy, so no other test's walk of LESSON is kept for it.
     const lesson = { ...LESSON };
     expect(keptOpportunities(lesson, 0, uciLine('e4'))).toBeUndefined();
     const listed = lessonOpportunities(lesson, 0, uciLine('e4'));
