@@ -126,7 +126,7 @@ export async function gainByBand(
 ): Promise<number[]> {
   const gains: number[] = [];
   for (const band of RATING_BANDS) {
-    const counted = explorerReplies(cue.key, await explorer(cue.key, band, { total: true }));
+    const counted = explorerReplies(cue.key, await explorer(cue.key, band));
     let estimated: Replies | undefined;
     const answers = {
       ...host.answers,
@@ -198,7 +198,7 @@ export function withFinds(lesson: Lesson, finds: readonly LessonFind[]): Lesson 
 /**
  * `lesson` (with `finds` written in) with the lichess counts on the positions
  * each mark is judged by: each move's games and the games reaching the
- * position, per band, from one explorer answer each (asked with its total).
+ * position, per band, from one explorer answer each.
  * A find's mark is counted on every position of the line it plays
  * (`markedPositions`). Any other mark (a trap migrated from a study) is
  * counted on its own position and its cue, where its share and its gains are

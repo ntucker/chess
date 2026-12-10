@@ -62,8 +62,7 @@ describe('addPopularity', () => {
       [AFTER_E5]: { c8f5: 200, c6c5: 10 },
       [AFTER_NF3]: { e7e6: 90 },
     };
-    const explorer: Explorer = async (at, band, options) => {
-      expect(options).toEqual({ total: true });
+    const explorer: Explorer = async (at, band) => {
       asked.push([at, band]);
       return {
         counts: band === 1000 && at === AFTER_BF5 ? { g2g4: 1 } : (counts[at] ?? {}),
@@ -139,8 +138,11 @@ describe('addPopularity', () => {
     const asked: PositionKey[] = [];
     const explorer = async (at: PositionKey): Promise<ExplorerAnswer> => {
       asked.push(at);
-      const counts = { [key()]: { e2e4: 1000 }, [AFTER_C6]: { d2d4: 10 } }[at];
-      return { counts: counts ?? { c8f5: 5, g8f6: 5 } };
+      const counts: Record<PositionKey, MoveCounts> = {
+        [key()]: { e2e4: 1000 },
+        [AFTER_C6]: { d2d4: 10 },
+      };
+      return { counts: counts[at] ?? { c8f5: 5, g8f6: 5 }, total: 1000 };
     };
     await addPopularity(small, explorer, () => '2026-11-19');
 
@@ -186,13 +188,13 @@ describe('withEstimates', () => {
 });
 
 describe('recount', () => {
-  it('measures only the positions asked, from one answer per band with its total', async () => {
+  it('measures only the positions asked, from one answer per band', async () => {
     const asked: string[] = [];
-    const counted = await recount(lesson, [AFTER_E5], async (key, band, options) => {
-      asked.push(`${band} ${options?.total}`);
+    const counted = await recount(lesson, [AFTER_E5], async (key, band) => {
+      asked.push(`${band}`);
       return { counts: { [lesson.positions[key].moves[0].uci]: band }, total: band * 2 };
     });
-    expect(asked).toEqual(RATING_BANDS.map((band) => `${band} true`));
+    expect(asked).toEqual(RATING_BANDS.map(String));
     expect(counted.positions[AFTER_E5].games).toEqual(RATING_BANDS.map((band) => band * 2));
     expect(counted.positions[AFTER_E5].moves[0].games).toEqual(RATING_BANDS);
     expect(counted.positions[AFTER_C6]).toBe(lesson.positions[AFTER_C6]);
@@ -356,7 +358,7 @@ describe('lichessExplorer', () => {
     expect(requests).toBe(2);
   });
 
-  it('asks again for a cached answer without the total when asked for one', async () => {
+  it('asks again for a cached answer without the total', async () => {
     const cacheFile = join(mkdtempSync(join(tmpdir(), 'explorer-')), 'explorer.jsonl');
     writeFileSync(cacheFile, `${JSON.stringify([`1400 ${key()}`, { e2e4: 10 }, '2026-11-20'])}\n`);
     let requests = 0;
@@ -372,16 +374,14 @@ describe('lichessExplorer', () => {
     const open = () =>
       lichessExplorer({ cacheFile, today: '2026-11-25', fetch, sleep: async () => {} });
 
-    expect(await open().ask(key(), 1400)).toEqual({ counts: { e2e4: 10 } });
-    expect(requests).toBe(0);
     const explorer = open();
-    expect(await explorer.ask(key(), 1400, { total: true })).toEqual({
+    expect(await explorer.ask(key(), 1400)).toEqual({
       counts: { e2e4: 11 },
       total: 12,
     });
     expect(explorer.answeredOn()).toBe('2026-11-25');
     // The new answer replaces the old one, also for a rerun.
-    expect(await open().ask(key(), 1400, { total: true })).toEqual({
+    expect(await open().ask(key(), 1400)).toEqual({
       counts: { e2e4: 11 },
       total: 12,
     });
@@ -393,8 +393,8 @@ describe('lichessExplorer', () => {
     writeFileSync(
       cacheFile,
       [
-        [`1400 ${key()}`, { e2e4: 10 }, '2026-11-21'],
-        [`1600 ${key()}`, { e2e4: 20 }, '2026-11-19'],
+        [`1400 ${key()}`, { e2e4: 10 }, '2026-11-21', 10],
+        [`1600 ${key()}`, { e2e4: 20 }, '2026-11-19', 20],
       ]
         .map((row) => `${JSON.stringify(row)}\n`)
         .join(''),
@@ -428,7 +428,7 @@ describe('lichessExplorer', () => {
     const cacheFile = join(mkdtempSync(join(tmpdir(), 'explorer-')), 'explorer.jsonl');
     writeFileSync(
       cacheFile,
-      `${JSON.stringify([`1400 ${key()}`, { e2e4: 10 }, '2026-11-20'])}\n["1600 ${key()}",{"e2`,
+      `${JSON.stringify([`1400 ${key()}`, { e2e4: 10 }, '2026-11-20', 10])}\n["1600 ${key()}",{"e2`,
     );
     let requests = 0;
     const fetch = (async () => {

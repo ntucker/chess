@@ -68,7 +68,7 @@ import { isGuideLine, mistakeLine } from './mistakes';
 import { setupBoards } from './opportunities';
 import { guideMove, isMetReply } from './select';
 import { nestsAt } from './setupTree';
-import { thinBy } from './share';
+import { thinInSomeBand } from './share';
 import {
   filePawnCount,
   isBackward,
@@ -372,12 +372,12 @@ function checkPerBand(
 /** Maia's estimate stands in for a band's share exactly where too few of some band's games reach the position. */
 function checkEstimate(
   lesson: Lesson,
-  { games }: LessonPosition | SetupNode,
+  entry: LessonPosition | SetupNode,
   estimate: readonly number[] | undefined,
   path: string,
   report: Report,
 ) {
-  const thin = games?.some(thinBy) ?? false;
+  const thin = thinInSomeBand(entry);
   checkPerBand(lesson, estimate, SHARE, path, report, thin);
   if (estimate && !thin)
     report(path, "is only where too few of some band's games reach the position");

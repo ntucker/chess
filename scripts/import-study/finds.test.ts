@@ -165,8 +165,8 @@ describe('addPathCounts', () => {
   it("writes one answer's counts and total on each position of a find's path", async () => {
     const lesson = withFinds(lessonWith(), [BA6]);
     const asked: string[] = [];
-    const explorer: Explorer = async (key, band, options) => {
-      asked.push(`${band} ${key} ${options?.total}`);
+    const explorer: Explorer = async (key, band) => {
+      asked.push(`${band} ${key}`);
       return { counts: { [uci('e4', 'e5', 'Ba6', 'bxa6')]: band, e2e4: band }, total: band * 3 };
     };
     const counted = await addPathCounts(lesson, [BA6], explorer);
@@ -179,7 +179,6 @@ describe('addPathCounts', () => {
     ]);
     // Every position a path move is played in: 1.e4's, 1...e5's, 2.Ba6's, 2...bxa6's, 3.Nf3's and 3...Nc6's.
     expect(asked).toHaveLength(6 * RATING_BANDS.length);
-    expect(asked.every((request) => request.endsWith('true'))).toBe(true);
     expect(counted.positions[keyAfter('e4', 'e5', 'Ba6', 'bxa6', 'Nf3', 'Nc6')]).toBeUndefined();
   });
 

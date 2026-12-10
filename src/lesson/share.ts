@@ -11,6 +11,10 @@ export const MIN_GAMES = 100;
 /** Whether `games` (a position's, or a bound on them) are too few to judge by (`MIN_GAMES`). */
 export const thinBy = (games: number | undefined) => games !== undefined && games < MIN_GAMES;
 
+/** Whether too few of some band's games reach `entry` (`thinBy`), so its moves carry Maia's estimate. */
+export const thinInSomeBand = ({ games }: LessonPosition | SetupNode) =>
+  games?.some(thinBy) ?? false;
+
 /** A rating band: an index into `Lesson.popularity.ratingBands`, or every band summed. */
 export type Band = number | 'all';
 

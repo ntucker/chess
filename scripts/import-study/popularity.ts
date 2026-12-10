@@ -7,7 +7,7 @@
 import { parsePosition, parsePositionKey, positionKey } from '@/game/replay';
 import type { Lesson, LessonMove, LessonPosition, PositionKey, Uci } from '@/lesson/lesson';
 import { thousandths } from '@/lesson/finds';
-import { MIN_GAMES, thinBy } from '@/lesson/share';
+import { MIN_GAMES, thinInSomeBand } from '@/lesson/share';
 import {
   type LichessCounts,
   pacedExplorer,
@@ -17,6 +17,7 @@ import {
 } from '@/lichess/explorer';
 import type { MoveCounts } from '@/opportunity/walk';
 
+import { linesTo } from './engineCheck';
 import { answersFile } from './jsonLines';
 import { lichessFetch } from './lichessFetch';
 import { shareRunning } from './shareRunning';
@@ -27,23 +28,12 @@ export type { MoveCounts };
 /** What the explorer answered for a position in one band. */
 export interface ExplorerAnswer {
   readonly counts: MoveCounts;
-  /**
-   * The games reaching the position: the explorer's own count, which also
-   * counts games that ended there. Absent where the cached answer predates
-   * totals: unknown, never 0 or the sum of `counts`.
-   */
-  readonly total?: number;
+  /** The games reaching the position: the explorer's own count, which also counts games that ended there. */
+  readonly total: number;
 }
 
-/**
- * The explorer for one position and band. With `total`, a cached answer
- * without one is asked again, so the answer has it.
- */
-export type Explorer = (
-  key: PositionKey,
-  band: number,
-  options?: { readonly total?: boolean },
-) => Promise<ExplorerAnswer>;
+/** The explorer for one position and band. */
+export type Explorer = (key: PositionKey, band: number) => Promise<ExplorerAnswer>;
 
 interface ExplorerOptions {
   readonly token?: string;
@@ -81,8 +71,11 @@ export interface LichessExplorer {
   readonly saveUsed: () => void;
 }
 
+/** An answers file row with the games reaching its position. */
+type TotalRow = readonly [id: string, counts: LichessCounts, date: string, total: number];
+
 /** Whether `row` records the total games reaching its position; rows written before totals were kept lack it. */
-const hasTotal = (row: ExplorerRow) => row[3] !== undefined;
+const hasTotal = (row: ExplorerRow): row is TotalRow => row[3] !== undefined;
 
 /**
  * The lichess explorer, answering from `cacheFile` first, then from `fallbackFile`.
@@ -117,16 +110,17 @@ export function lichessExplorer({
     fetch: lichessFetch({ fetch: get, sleep, answer429: true }),
     sleep,
   });
-  const ask: Explorer = async (key, band, { total: needed = false } = {}) => {
+  // A cached answer from before totals were kept is asked again, so every answer has its total.
+  const ask: Explorer = async (key, band) => {
     const id = `${band} ${key}`;
     const cached = cache.get(id);
     const [, counts, date, total] =
-      cached && (!needed || hasTotal(cached)) ? cached : await fetched(id, key, band);
+      cached && hasTotal(cached) ? cached : await fetched(id, key, band);
     if (!answeredOn || date > answeredOn) answeredOn = date;
-    return { counts: recordedCounts(key, counts), ...(total !== undefined && { total }) };
+    return { counts: recordedCounts(key, counts), total };
   };
-  const asking = shareRunning<ExplorerRow>();
-  const fetched = (id: string, key: PositionKey, band: number): Promise<ExplorerRow> => {
+  const asking = shareRunning<TotalRow>();
+  const fetched = (id: string, key: PositionKey, band: number): Promise<TotalRow> => {
     const known = fallback?.get(id);
     if (known && hasTotal(known)) {
       cache.add(known);
@@ -134,7 +128,7 @@ export function lichessExplorer({
     }
     return asking(id, async () => {
       const { counts, total } = await askLichess(key, band, token);
-      const row: ExplorerRow = [id, counts, today, total];
+      const row: TotalRow = [id, counts, today, total];
       cache.add(row);
       return row;
     });
@@ -151,8 +145,8 @@ export function lichessExplorer({
  * to move has a choice, and of each of the opponent's positions with one
  * reply: the opponent's first, nearest the start first, then the learner's.
  * Where it asks, it replaces the counts already in `lesson` and writes the
- * games reaching the position (`LessonPosition.games`), asking again where a
- * cached answer predates totals; elsewhere it keeps what `lesson` has
+ * games reaching the position (`LessonPosition.games`); elsewhere it keeps
+ * what `lesson` has
  * (`addPathCounts` measures the line each find's mark plays), so a learner's
  * position without a choice has counts only where that step wrote them.
  * `date` says when the counts were fetched; it is asked once the crawl is done.
@@ -174,7 +168,8 @@ export async function addPopularity(
 ): Promise<Lesson> {
   const start = positionKey(parsePosition(lesson.start)!);
   const order = byDistance(lesson, start);
-  const counts = new Map<PositionKey, Asked>();
+  /** The explorer's answers at each position asked about, by band: none for a band not asked. */
+  const counts = new Map<PositionKey, readonly (ExplorerAnswer | undefined)[]>();
   let asked = 0;
   const crawl = async (floor: (key: PositionKey) => number | undefined) => {
     /**
@@ -182,7 +177,7 @@ export async function addPopularity(
      * counts so far tell: unbounded below a position the crawl doesn't count.
      */
     const reaching = new Map([[start, UNBOUNDED]]);
-    for (const [key, { next }] of order) {
+    for (const [key, next] of order) {
       const moves = lesson.positions[key].moves;
       // The position that first led here comes earlier in `order`, so this one has an entry.
       const here = reaching.get(key)!;
@@ -190,14 +185,17 @@ export async function addPopularity(
       if (least !== undefined && !counts.has(key)) {
         const answers: (ExplorerAnswer | undefined)[] = [];
         for (const [i, band] of RATING_BANDS.entries())
-          answers.push(here[i] >= least ? await explorer(key, band, { total: true }) : undefined);
-        counts.set(key, { ...measured(moves, answers), bands: answers.map(Boolean) });
+          answers.push(here[i] >= least ? await explorer(key, band) : undefined);
+        counts.set(key, answers);
         onProgress?.(++asked);
       }
-      const known = counts.get(key);
+      const answers = counts.get(key);
       // next[m] is the position moves[m] leads to.
       next.forEach((after, m) => {
-        const via = here.map((most, i) => (known?.bands[i] ? known.moves[m][i] : most));
+        const via = here.map((most, i) => {
+          const answer = answers?.[i];
+          return answer ? (answer.counts[moves[m].uci] ?? 0) : most;
+        });
         const recorded = reaching.get(after);
         reaching.set(after, recorded ? recorded.map((was, i) => Math.max(was, via[i])) : via);
       });
@@ -212,8 +210,8 @@ export async function addPopularity(
     popularity: { ratingBands: RATING_BANDS, speeds: SPEEDS, date: date() },
     positions: Object.fromEntries(
       Object.entries(lesson.positions).map(([key, entry]) => {
-        const games = counts.get(key);
-        return [key, games ? withCounts(entry, games) : entry];
+        const answers = counts.get(key);
+        return [key, answers ? withCounts(entry, measured(entry.moves, answers)) : entry];
       }),
     ),
   };
@@ -223,11 +221,6 @@ export async function addPopularity(
 const REACHED = 1;
 const UNBOUNDED: readonly number[] = RATING_BANDS.map(() => Infinity);
 
-/** What `addPopularity` measured at a position, and in which bands it asked. */
-interface Asked extends Measured {
-  readonly bands: readonly boolean[];
-}
-
 /** Maia's shares, by move, at a rating band (`maiaForBand`) after a line of moves from the lesson's start. */
 export type BandShares = (line: readonly Uci[], band: number) => Readonly<Record<Uci, number>>;
 
@@ -235,15 +228,15 @@ export type BandShares = (line: readonly Uci[], band: number) => Readonly<Record
  * `lesson` with Maia's share of each move (`LessonMove.estimate`, from
  * `shares` in every band) exactly at the positions fewer than `MIN_GAMES` of
  * some band's games reach (`LessonPosition.games`), and none elsewhere.
- * Maia reads the line of guide moves into the position with the fewest moves.
+ * Maia reads the line of guide moves into the position that `linesTo` finds.
  */
 export function withEstimates(lesson: Lesson, shares: BandShares): Lesson {
   const bands = lesson.popularity?.ratingBands ?? [];
-  const lines = byDistance(lesson, positionKey(parsePosition(lesson.start)!));
+  const lines = linesTo(lesson);
   const estimated = (key: PositionKey, entry: LessonPosition): LessonPosition => {
-    const thin = entry.games?.some(thinBy) ?? false;
-    const { line } = lines.get(key)!;
-    const each = thin ? bands.map((band) => shares(line, band)) : [];
+    const thin = thinInSomeBand(entry);
+    if (!thin && !entry.moves.some((move) => move.estimate)) return entry;
+    const each = thin ? bands.map((band) => shares(lines.get(key)!.line, band)) : [];
     return {
       ...entry,
       moves: entry.moves.map(({ estimate: _, ...move }) =>
@@ -262,22 +255,20 @@ export function withEstimates(lesson: Lesson, shares: BandShares): Lesson {
 /** What the explorer said about one position: games per move (one count per band, as `moves`), and reaching it. */
 interface Measured {
   readonly moves: readonly (readonly number[])[];
-  readonly total?: readonly number[];
+  readonly total: readonly number[];
 }
 
 /**
  * `moves`' games per band from `answers`, one per band (undefined for a band
- * not asked, which counts 0), and the games reaching the position where every
- * answer asked has its total.
+ * not asked, which counts 0), and the games reaching the position.
  */
 export function measured(
   moves: readonly LessonMove[],
   answers: readonly (ExplorerAnswer | undefined)[],
 ): Measured {
-  const totals = answers.map((answer) => (answer ? answer.total : 0));
   return {
     moves: moves.map((move) => answers.map((answer) => answer?.counts[move.uci] ?? 0)),
-    ...(totals.every((total) => total !== undefined) && { total: totals }),
+    total: answers.map((answer) => answer?.total ?? 0),
   };
 }
 
@@ -285,34 +276,23 @@ export function measured(
 export const isCounted = (entry: LessonPosition): boolean =>
   entry.games !== undefined || entry.moves.some((move) => move.games !== undefined);
 
-/** `entry` with the games `games` measured, replacing any it had: none reaching it where `games` has no total. */
-export function withCounts(entry: LessonPosition, { moves, total }: Measured): LessonPosition {
-  const { games: _, ...rest } = entry;
-  return {
-    ...rest,
-    moves: entry.moves.map((move, m) => ({ ...move, games: moves[m] })),
-    ...(total && { games: total }),
-  };
-}
+/** `entry` with the games `games` measured, replacing any it had. */
+export const withCounts = (entry: LessonPosition, { moves, total }: Measured): LessonPosition => ({
+  ...entry,
+  moves: entry.moves.map((move, m) => ({ ...move, games: moves[m] })),
+  games: total,
+});
 
-/**
- * The guide's positions, nearest `start` first, each with the positions its
- * moves lead to (`next`, in the order of its moves) and a line of guide
- * moves from `start` into it, one of the fewest.
- */
-function byDistance(
-  lesson: Lesson,
-  start: PositionKey,
-): Map<PositionKey, { readonly next: PositionKey[]; readonly line: readonly Uci[] }> {
-  const order = new Map([[start, { next: [] as PositionKey[], line: [] as readonly Uci[] }]]);
+/** The guide's positions, nearest `start` first, each with the positions its moves lead to. */
+function byDistance(lesson: Lesson, start: PositionKey): Map<PositionKey, PositionKey[]> {
+  const order = new Map<PositionKey, PositionKey[]>([[start, []]]);
   // A Map's iteration visits the entries added during it, in order.
-  for (const [key, { next, line }] of order) {
+  for (const [key, next] of order) {
     const pos = parsePositionKey(key)!;
     for (const move of lesson.positions[key].moves) {
       const after = positionKey(played(pos, move.uci));
       next.push(after);
-      if (after in lesson.positions && !order.has(after))
-        order.set(after, { next: [], line: [...line, move.uci] });
+      if (after in lesson.positions && !order.has(after)) order.set(after, []);
     }
   }
   return order;
@@ -321,7 +301,7 @@ function byDistance(
 /**
  * `lesson` with the counts of the positions at `keys` measured afresh: each
  * move's games and the games reaching the position, per band, from one
- * explorer answer each (asked with its total). Example: the positions on a
+ * explorer answer each. Example: the positions on a
  * find's path, which popularity doesn't ask about where the guide offers no
  * choice.
  */
@@ -333,7 +313,7 @@ export async function recount(
   const positions = { ...lesson.positions };
   for (const key of keys) {
     const answers = [];
-    for (const band of RATING_BANDS) answers.push(await explorer(key, band, { total: true }));
+    for (const band of RATING_BANDS) answers.push(await explorer(key, band));
     positions[key] = withCounts(positions[key], measured(positions[key].moves, answers));
   }
   return { ...lesson, positions };
