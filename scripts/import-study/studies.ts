@@ -184,7 +184,7 @@ const LENIN_ITALIAN = {
   },
 } as const;
 
-/** Kitsune_Cavalry's Evans Gambit for White, in the Italian lesson and the open game. */
+/** Kitsune_Cavalry's Evans Gambit for White, in the Evans Gambit lesson and (reworded for Black) the open game. */
 const KITSUNE_EVANS = {
   study: 'ZlQ1Gez5',
   credit: {
@@ -211,31 +211,68 @@ const BOSBURP_KG_CHAPTERS: Readonly<Record<string, string | undefined>> = {
 /**
  * LeninPerez's Italian chapters for White, as variation names. Left out: the chapters set up where
  * no chapter goes (Pianissimo ideas after ...O-O, the Legal Trap after 3...d6, a trap after 3...Nf6
- * 4.d4), the trap that has White fall into the Blackburne Shilling, the example games and the
- * conclusion.
+ * 4.d4), the trap that has White fall into the Blackburne Shilling, the Evans Gambit (its own
+ * lesson), the example games and the conclusion.
  */
 const ITALIAN_CHAPTERS: Readonly<Record<string, string | undefined>> = {
   Introduction: undefined,
   'Giuoco Piano': 'Giuoco Piano',
   'Greco Attack': 'Giuoco Piano: Greco Attack',
   'Giuoco Pianissimo': 'Giuoco Piano: Pianissimo',
-  'Evans Gambit': 'Evans Gambit',
   // 4.Ng5 d5 5.exd5 Na5. Named for the whole Two Knights, whose first moves only it plays here.
   'Fegatello Attack': 'Two Knights Defence',
 };
 
 /** Kitsune_Cavalry's Evans Gambit chapters, as variation names. Not the master game. */
 const EVANS_CHAPTERS: Readonly<Record<string, string | undefined>> = {
-  Introduction: 'Evans Gambit',
-  '4... Nxb4 (not great)': 'Evans Gambit',
-  '4... Bb6 (Evans Gambit Declined)': 'Evans Gambit Declined',
-  '5... Bf8 Mayet Defense': 'Evans Gambit: Mayet Defence',
-  '5... Be7 Anderssen Variation': 'Evans Gambit: Anderssen Variation',
-  '5... Bc5 McDonnel Defense': 'Evans Gambit: McDonnell Defence',
-  '5... Bd6 Stone-Ware Variation': 'Evans Gambit: Stone-Ware Variation',
+  Introduction: undefined,
+  '4... Nxb4 (not great)': '4...Nxb4',
+  '4... Bb6 (Evans Gambit Declined)': 'Declined',
+  '5... Bf8 Mayet Defense': 'Mayet Defence',
+  '5... Be7 Anderssen Variation': 'Anderssen Variation',
+  '5... Bc5 McDonnel Defense': 'McDonnell Defence',
+  '5... Bd6 Stone-Ware Variation': 'Stone-Ware Variation',
   '5... Ba5 6. d4 d6 Main Line, Bronstein Defense (or Lasker Variation later)':
-    'Evans Gambit: Bronstein Defence',
-  '5... Ba5 6. d4 exd4 Main Line, Pierce Defense': 'Evans Gambit: Pierce Defence',
+    'Main Line: Bronstein Defence',
+  '5... Ba5 6. d4 exd4 Main Line, Pierce Defense': 'Main Line: Pierce Defence',
+};
+
+/** Chess16723's Evans Gambit chapters (the study's part 1), as variation names. Not the Evergreen Game. */
+const CHESS16723_EVANS_CHAPTERS: Readonly<Record<string, string | undefined>> = {
+  'Part 1: Evans Gambit (3... Bc5 4. b4)': undefined,
+  '5... Ba5, Pierce Defense, 7... dxc3?!': 'Main Line: Pierce Defence: Compromised Defence',
+  '5... Ba5, Pierce Defense, 7... Nge7': 'Main Line: Pierce Defence: Mieses Defence',
+  '5... Ba5, Pierce Defense, 7... Nf6': 'Main Line: Pierce Defence',
+  '5... Ba5, Pierce Defense, 7th move sidelines': 'Main Line: Pierce Defence',
+  '5... Ba5, Bronstein Defense': 'Main Line: Bronstein Defence',
+  '5... Bc5?!': 'McDonnell Defence',
+  '5... Be7': 'Anderssen Variation',
+  '4th move sidelines': 'Declined',
+};
+
+/** Green_Frog96's Evans Gambit chapters, as variation names. Not the chapters without moves. */
+const GREEN_FROG_EVANS_CHAPTERS: Readonly<Record<string, string | undefined>> = {
+  'Hein Countergambit': 'Hein Countergambit',
+  'Fontaine Countergambit': 'Fontaine Countergambit',
+  Nxb4: '4...Nxb4',
+  'Evans Gambit Declined with Bd6': '4...Bd6',
+  'Evans Gambit Declined with Be7': '4...Be7',
+  'Evans Gambit Declined with Bb6': 'Declined',
+  'Evans Gambit Accepted, 5...Bc5': 'McDonnell Defence',
+  'Evans Gambit Accepted, 5...Bd6': 'Stone-Ware Variation',
+  'Evans Gambit Accepted, 5...Be7': 'Anderssen Variation',
+  'Evans Gambit Accepted, Main Line': 'Main Line: Pierce Defence',
+};
+
+/** ChessMathNerd's Evans Gambit chapters, as variation names. Not the annotated game. */
+const CHESSMATHNERD_EVANS_CHAPTERS: Readonly<Record<string, string | undefined>> = {
+  'The first few moves': undefined,
+  'Pin variation: 5... Ba5': 'Main Line',
+  'Pin variation: Capture: 6. d4, exd4': 'Main Line: Pierce Defence',
+  'Capture variation: Greedy: 7. O-O, dxc3': 'Main Line: Pierce Defence: Compromised Defence',
+  'Capture variation: Linked knights: 7. O-O. Nge7': 'Main Line: Pierce Defence: Mieses Defence',
+  'Capture variation: Brave knight: 7. O-O, Nf6': 'Main Line: Pierce Defence',
+  'Capture variation: Cautious: 7. O-O, d6': 'Main Line: Pierce Defence',
 };
 
 /** Kitsune_Cavalry's Two Knights chapters (4.Ng5), as variation names. */
@@ -1595,10 +1632,6 @@ export const STUDIES: Readonly<Record<string, LessonRecipe>> = {
         ...onlyChapters(ITALIAN_CHAPTERS),
       },
       {
-        ...KITSUNE_EVANS,
-        ...onlyChapters(EVANS_CHAPTERS),
-      },
-      {
         study: 'UmI4upXD',
         credit: {
           title: 'Italian Game; Two Knights Defense, Knight Attack',
@@ -1614,6 +1647,8 @@ export const STUDIES: Readonly<Record<string, LessonRecipe>> = {
       {
         root: 'Chess_Opening_Theory/1._e4/1...e5/2._Nf3/2...Nc6/3._Bc4/3...Bc5',
         topName: 'Giuoco Piano',
+        // 4.b4 is the Evans Gambit lesson's.
+        leave: ['Evans gambit'],
         maxPages: 15,
       },
       {
@@ -1811,6 +1846,81 @@ export const STUDIES: Readonly<Record<string, LessonRecipe>> = {
     ],
     engineCheck: 'gambit',
     info: { id: 'boden-kieseritzky', title: 'Boden-Kieseritzky Gambit', side: 'white' },
+  },
+  'evans-gambit': {
+    from: [
+      {
+        ...KITSUNE_EVANS,
+        ...onlyChapters(EVANS_CHAPTERS),
+        // Kitsune's note on 3...b5 is Black's own gambit, not the Evans; as a line of this lesson it
+        // would make the home page send 3...b5 here.
+        leave: ['e4 e5 Nf3 Nc6 Bc4 b5'],
+      },
+      {
+        study: 'KKjoTFZd',
+        credit: {
+          title: 'The Italian with Evans Gambit and Fried Liver! (1. e4 repertoire)',
+          author: 'Chess16723',
+          url: 'https://lichess.org/study/KKjoTFZd',
+        },
+        ...onlyChapters(CHESS16723_EVANS_CHAPTERS),
+      },
+      {
+        study: 'hDv0rjIh',
+        credit: {
+          title: 'Learn the Evans Gambit',
+          author: 'Green_Frog96',
+          url: 'https://lichess.org/study/hDv0rjIh',
+        },
+        ...onlyChapters(GREEN_FROG_EVANS_CHAPTERS),
+      },
+      {
+        study: 'tHOiVcF4',
+        credit: {
+          title: 'Evans Gambit, an attacking repertoire for white',
+          author: 'ChessMathNerd',
+          url: 'https://lichess.org/study/tHOiVcF4',
+        },
+        ...onlyChapters(CHESSMATHNERD_EVANS_CHAPTERS),
+      },
+      {
+        // Its chapter titles don't match their lines ("McDonnell Defense" plays 4...Nxb4).
+        study: 'mHtDjOQt',
+        credit: {
+          title: "Kota's Evans Gambit Guide",
+          author: 'Kota4095',
+          url: 'https://lichess.org/study/mHtDjOQt',
+        },
+        chapters: (title: string) =>
+          [
+            'The Basics',
+            'Evans Gambit: McDonnell Defense',
+            'Evans Gambit declined',
+            'The Hein Countergambit',
+            'Mainline',
+          ].includes(title),
+        ...NAMES_NO_LINE,
+      },
+      {
+        study: '135Y0eGN',
+        credit: {
+          title: 'Everything you need to ace THE EVANS GAMBIT in one Lichess study!',
+          author: 'Atikinwarhammer',
+          url: 'https://lichess.org/study/135Y0eGN',
+        },
+        // The lines, not the bonus game or the tests.
+        chapters: (title: string) =>
+          ['Intro', '5...Be7', '5...Bc5 Part 1', '5...Bc5 Part 2', '5...Bd6'].includes(title),
+        ...NAMES_NO_LINE,
+      },
+      {
+        // The Wikibooks pages the Italian lesson leaves to this one.
+        root: 'Chess_Opening_Theory/1._e4/1...e5/2._Nf3/2...Nc6/3._Bc4/3...Bc5/4._b4',
+        topName: 'Evans Gambit',
+      },
+    ],
+    engineCheck: 'gambit',
+    info: { id: 'evans-gambit', title: 'Evans Gambit', side: 'white' },
   },
   berlin: {
     from: [
