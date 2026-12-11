@@ -79,6 +79,15 @@ describe('shownTrap', () => {
       named(shownTrap(trap, keyAfter(...STAFFORD_LINE, 'O-O', 'Qh4', 'Qf3', 'Qxh2#'))),
     ).toEqual(all);
   });
+
+  it('leaves out the parts not yet where the trap needs them', () => {
+    // Before 7.O-O the king is on e1 and the rook on h1: only the g4 knight stands.
+    expect(named(shownTrap(trap, keyAfter(...STAFFORD_LINE)))).toEqual({
+      targets: [],
+      backers: ['g4'],
+      boxers: [],
+    });
+  });
 });
 
 describe('rowTrap of a set-up row', () => {

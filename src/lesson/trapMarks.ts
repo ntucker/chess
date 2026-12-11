@@ -8,7 +8,7 @@ import type { Chess } from 'chessops/chess';
 import type { Piece, Square } from 'chessops/types';
 import { makeSquare, parseUci } from 'chessops/util';
 
-import { colorName, parsePositionKey } from '@/game/replay';
+import { colorName, parsePositionKey, positionKey } from '@/game/replay';
 import { NO_PARTS, type NeededPiece, type TrapParts, trapParts } from '@/opportunity/trapParts';
 import { listed } from '@/words';
 
@@ -36,11 +36,12 @@ export type ShownParts = Omit<TrapParts, 'aim'>;
  * holding ...Qxh2 slides the queen to h2, and the king, the g4 knight and
  * the f1 rook still stand.
  */
-export function shownTrap(trap: MarkedTrap, shown: PositionKey): ShownParts {
-  const { after, parts } = boardTrap(trap);
-  const at = shown === trap.board ? after : parsePositionKey(shown);
-  return after && at ? standing(parts, after, at) : NO_PARTS;
-}
+export const shownTrap = (trap: MarkedTrap, shown: PositionKey): ShownParts =>
+  remember(shownTraps, `${trap.board}|${trap.answer}|${shown}`, KEPT_TRAPS, () => {
+    const { after, parts } = boardTrap(trap);
+    const at = shown === trap.board ? after : parsePositionKey(shown);
+    return after && at ? standing(parts, after, at) : NO_PARTS;
+  });
 
 /**
  * `trap`'s board and the parts its answer needs there, kept for the boards
@@ -53,9 +54,10 @@ const boardTrap = ({ board, answer }: MarkedTrap) =>
     return { after, parts: after ? trapParts(after, answer) : NO_PARTS };
   });
 
-/** How many traps `boardTrap` keeps: plenty for a pointer's sweep across a list. */
+/** How many traps `boardTrap` and `shownTrap` keep: plenty for a pointer's sweep across a list. */
 const KEPT_TRAPS = 64;
 const boardTraps = new Map<string, { after?: Chess; parts: TrapParts }>();
+const shownTraps = new Map<string, ShownParts>();
 
 /** `parts` of the board `after` that stand on `at` as they do there, and on no square in `landed`. */
 function standing(
@@ -101,7 +103,8 @@ function readRowTrap(row: OpportunityPreview): ShownParts {
     after.play(move);
     landed.push(move.to);
   }
-  return standing(trapParts(after, trap.answer), after, at, landed);
+  const { parts } = boardTrap({ board: positionKey(after), answer: trap.answer });
+  return standing(parts, after, at, landed);
 }
 
 /** The moves from `row`'s board to its mistake, and the answer that punishes it; none without one. */

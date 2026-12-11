@@ -546,9 +546,6 @@ function measuredRow(
   const [likeliest] = cues;
   // A guided row's likeliest mistake is its guide's, as its caption says.
   const cause = guide?.cause;
-  const { mistake, reply, mates } = cause
-    ? { mistake: cause.reply.move.uci, reply: cause.reply.answer?.uci, mates: cause.mates }
-    : { mistake: likeliest.move.uci, reply: likeliest.reply, mates: likeliest.mates };
   return {
     line,
     plays: line.slice(0, -1),
@@ -557,11 +554,10 @@ function measuredRow(
     setup: {
       kind: 'setup',
       at: key,
-      mistake,
-      reply,
-      mates,
-      // An answered mistake's preview marks its trap's pieces instead (docs/plans/trap-families.md).
-      ...(!reply && guide?.idea?.ideas && { ideas: guide.idea.ideas }),
+      ...(cause
+        ? { mistake: cause.reply.move.uci, reply: cause.reply.answer?.uci, mates: cause.mates }
+        : { mistake: likeliest.move.uci, reply: likeliest.reply, mates: likeliest.mates }),
+      ...(guide?.idea?.ideas && { ideas: guide.idea.ideas }),
     },
     san,
     name: guide?.name ?? cues.find(({ move }) => move.mistake?.name)?.move.mistake?.name,

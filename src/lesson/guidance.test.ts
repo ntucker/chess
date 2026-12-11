@@ -1096,6 +1096,8 @@ describe('markedTrap', () => {
       answer: 'd4c5',
     });
     expect(shown(TRAP, 'explore').markedTrap).toBeUndefined();
+    // With "Warn of traps" off the lesson's trap of the learner's side marks none.
+    expect(shown(fallen, 'explore', { showTraps: false }).markedTrap).toBeUndefined();
     // Holding the move that punishes it, or picking a piece up, keeps them.
     const holding = { refutation: 'f3e5', pointer: { at: 'row', uci: 'f3e5' } as const };
     expect(shown(fallen, 'explore', {}, holding).markedTrap).toEqual({ board, answer: 'f3e5' });
@@ -1208,10 +1210,20 @@ describe('markedTrap', () => {
   });
 
   it('marks nothing in Practice or with "Arrows" off', () => {
-    expect(shown(fallen, 'practice', {}, { refutation: 'd1d8' }).markedTrap).toBeUndefined();
-    expect(
-      shown(fallen, 'explore', { showMoves: false }, { refutation: 'd1d8' }).markedTrap,
-    ).toBeUndefined();
+    // At rest, with an answer known and the lesson's trap, or holding the answer.
+    const inputs = [
+      { refutation: 'd1d8', steps: answer },
+      { pointer: { at: 'row', uci: 'f3e5' } as const },
+    ];
+    for (const input of inputs)
+      for (const off of [
+        shown(fallen, 'practice', {}, input),
+        shown(fallen, 'explore', { showMoves: false }, input),
+      ]) {
+        expect(off.markedTrap).toBeUndefined();
+        expect(off.trapsMarked).toBe(false);
+      }
+    expect(shown(fallen, 'explore').trapsMarked).toBe(true);
   });
 });
 

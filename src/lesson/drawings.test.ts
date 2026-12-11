@@ -38,6 +38,7 @@ const explore = (sans: string[], row?: string, switches = SWITCHES) => {
 };
 
 const after = (...sans: string[]) => parsePositionKey(keyAfter(...sans))!;
+const STAFFORD_BC5 = ['e4', 'e5', 'Nf3', 'Nf6', 'Nxe5', 'Nc6', 'Nxc6', 'dxc6', 'Nc3', 'Bc5'];
 const fen = (text: string) => Chess.fromSetup(parseFen(text).unwrap()).unwrap();
 /** `idea` drawn after `sans` for a learner playing Black, as in the Caro-Kann. */
 const drawn = (idea: BoardIdea, position: Chess) => ideaDrawings(idea, position, 'black');
@@ -316,6 +317,21 @@ describe('lessonDrawings', () => {
     ]);
   });
 
+  it('marks the pieces of the trap guidance names where they stand on the board shown (trap families, piece B)', () => {
+    const { shown } = explore(ADVANCE);
+    // The Stafford's 8.Qf3? Qh2#, at rest after 8.Qf3?.
+    const line = [...STAFFORD_BC5, 'Bc4', 'Ng4', 'O-O', 'Qh4', 'Qf3'];
+    const markedTrap = { board: keyAfter(...line), answer: uciLine(...line, 'Qxh2#').at(-1)! };
+    const drawings = lessonDrawings({ ...shown, markedTrap }, keyAfter(...line), 'black');
+    expect(drawings).toEqual(
+      expect.arrayContaining([
+        { kind: 'crosshair', square: 'g1', tone: 'target' },
+        { kind: 'brackets', square: 'f1', tone: 'danger' },
+        { kind: 'plus', square: 'g4', tone: 'main' },
+      ]),
+    );
+  });
+
   it("leaves a ghost of a trap's tempting move where the punishment lands, and only there", () => {
     const landed = [...TRAP, 'Nxe5', 'Nxe5'];
     const { view, shown } = explore(landed);
@@ -429,8 +445,9 @@ describe('lessonDrawings', () => {
       { type: 'purpose', from: 'c5', relation: 'attacks', targets: ['f2'] },
     ] as const;
     const { view, shown } = explore(ADVANCE);
+    // With "Arrows" off, so no trap's marks stand in for the labels.
     const labels = (preview: OpportunityPreview) =>
-      lessonDrawings({ ...shown, preview }, view.key, 'black').filter(
+      lessonDrawings({ ...shown, trapsMarked: false, preview }, view.key, 'black').filter(
         ({ kind }) => kind === 'label',
       );
     // A reply to the set-up in its guide, 6.Bg5?, drawn before 5...Bc5.
@@ -498,6 +515,29 @@ describe('lessonDrawings', () => {
     expect(labels({ ...bg5, ideas: undefined })).toEqual([]);
   });
 
+  it("marks a set-up's trap in place of its labels, labels it where the trap marks nothing, and marks nothing with Arrows off", () => {
+    const { view, shown } = explore(ADVANCE);
+    const ideas = [{ type: 'purpose', from: 'c5', relation: 'attacks', targets: ['f2'] }] as const;
+    // The Stafford's 8.Qf3? Qh2# under 7...Qh4, with the set-up's idea.
+    const setup = {
+      kind: 'setup',
+      at: keyAfter(...STAFFORD_BC5, 'Bc4', 'Ng4', 'O-O', 'Qh4'),
+      mistake: 'd1f3',
+      reply: 'h4h2',
+      mates: true,
+      ideas,
+    } as const;
+    const kinds = (preview: OpportunityPreview, trapsMarked = true) =>
+      lessonDrawings({ ...shown, trapsMarked, preview }, view.key, 'black')
+        .map(({ kind }) => kind)
+        .filter((kind) => ['crosshair', 'plus', 'brackets', 'ring', 'label'].includes(kind));
+    expect(kinds(setup)).toEqual(['crosshair', 'brackets', 'plus']);
+    // A quiet reply needs no pieces, so the labels show: c5's "→f2" and f2's "target".
+    expect(kinds({ ...setup, reply: 'a7a6', mates: false })).toEqual(['label', 'label']);
+    // With "Arrows" off: the labels, and the mate's ring in place of the crosshair.
+    expect(kinds(setup, false)).toEqual(['ring', 'label', 'label']);
+  });
+
   it("labels every kind of idea's pieces, but never a piece the idea guards as a target", () => {
     const { view, shown } = explore(ADVANCE);
     // The Stafford's list row after 5.d3 Bc5: 6.Bg5 lands on g5, 6...Nxe4 on e4.
@@ -506,6 +546,7 @@ describe('lessonDrawings', () => {
       lessonDrawings(
         {
           ...shown,
+          trapsMarked: false,
           preview: { kind: 'setup', at, mistake: 'c1g5', reply: 'f6e4', mates: true, ideas },
         },
         view.key,

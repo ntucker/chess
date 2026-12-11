@@ -20,6 +20,7 @@ import { makeSquare, opposite, parseSquare, parseUci } from 'chessops/util';
 
 import { type Drawing, moveArrow, refutationArrow, type Tone } from '@/board/drawing';
 import { parsePositionKey, pieceAt, playLine, type Position } from '@/game/replay';
+import { NO_PARTS } from '@/opportunity/trapParts';
 
 import type { Guidance, PlayedBack } from './guidance';
 import type {
@@ -62,7 +63,7 @@ export function lessonDrawings(guidance: Guidance, shown: PositionKey, learner: 
     ...(slid
       ? [glow(slid.to, candidateTone(slid, slid === main, opportunities.has(slid.move.uci)))]
       : []),
-    ...(opportunity ? opportunityDrawings(opportunity, learner) : []),
+    ...(opportunity ? opportunityDrawings(opportunity, learner, guidance.trapsMarked) : []),
     ...candidateDrawings(guidance.drawnCandidates, opportunities, main),
     ...ideasDrawings(ideas, shown, learner),
     ...bestDrawings(guidance.best),
@@ -86,12 +87,18 @@ function ideasDrawings(ideas: readonly BoardIdea[], shown: PositionKey, learner:
 /**
  * A previewed opportunity row's moves on its position, a list row's set-up
  * or a guide row's line, with the pieces its trap needs marked (`rowTrap`)
- * and the set-up's pieces labelled where it has an idea.
+ * where `trapsMarked`, else the set-up's pieces labelled where it has an
+ * idea: one or the other, so no piece carries two (docs/plans/trap-families.md).
  */
-function opportunityDrawings(row: OpportunityPreview, learner: Color): Drawing[] {
-  const trap = rowTrap(row);
+function opportunityDrawings(
+  row: OpportunityPreview,
+  learner: Color,
+  trapsMarked: boolean,
+): Drawing[] {
+  const trap = trapsMarked ? rowTrap(row) : NO_PARTS;
   const moves = row.kind === 'setup' ? setupDrawings(row, trap) : guideRowDrawings(row);
-  return [...moves, ...partsMarks(trap), ...setupLabels(row, learner, moves)];
+  const marks = partsMarks(trap);
+  return [...moves, ...(marks.length ? marks : setupLabels(row, learner, moves))];
 }
 
 /**
@@ -123,8 +130,8 @@ const purposeLabel = ({ relation, targets }: Purpose): string => {
  * learner's piece the opponent's mistake takes is the "bait". One label a
  * square, the bait's first, and none of the idea's where one of `moves`
  * lands, whose number sits there. Only a set-up with an idea is labelled,
- * bait and all. Example: the Stafford's 5.d3 Bc5 labels the c5 bishop "→f2"
- * and f2 "target".
+ * bait and all. Example: with no trap's pieces marked, the Stafford's 5.d3
+ * Bc5 labels the c5 bishop "→f2" and f2 "target".
  */
 function setupLabels(
   row: OpportunityPreview,

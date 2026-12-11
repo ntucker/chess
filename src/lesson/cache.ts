@@ -1,6 +1,7 @@
 /**
  * `kept`'s value for `key`, made once and kept among the `limit` most
  * recently asked for, so the boards the pointer moves back and forth between stay.
+ * An `undefined` made is made again, unlike `cached`'s.
  */
 export function remember<T>(kept: Map<string, T>, key: string, limit: number, make: () => T): T {
   let value = kept.get(key);
