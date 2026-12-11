@@ -932,6 +932,14 @@ describe('a cue', () => {
   });
 });
 
+/** A mistake Stockfish finds punished by Nxe5. */
+const MISTAKE: EngineVerdict = {
+  quality: 'mistake',
+  change: { label: '\u22122.0', description: 'two pawns worse' },
+  loss: 0.2,
+  refutation: 'f3e5',
+};
+
 describe('verdictSearch', () => {
   // Black's candidates after the Advance: Bf5 and c5, neither judged yet.
   const at = (pointer?: Pointer) => shown(ADVANCE, 'explore', {}, { pointer });
@@ -959,20 +967,15 @@ describe('verdictSearch', () => {
   });
 
   it('searches on where a mistake leads until it names the reply that punishes it', () => {
-    const verdict = (refutation?: string): EngineVerdict => ({
-      quality: 'mistake',
-      change: { label: '\u22122.0', description: '' },
-      loss: 0.2,
-      ...(refutation && { refutation }),
-    });
     const judged = (refutation?: string) =>
       shown(
         ADVANCE,
         'explore',
         {},
-        { engine: { verdicts: new Map([['c8f5', verdict(refutation)]]) } },
+        { engine: { verdicts: new Map([['c8f5', { ...MISTAKE, refutation }]]) } },
       );
     expect(verdictSearch(judged(), false, true, none)).toBe('c8f5');
+    // Once it does, the next candidate's turn comes.
     expect(verdictSearch(judged('b2b3'), false, true, none)).toBe('c6c5');
   });
 
@@ -1030,12 +1033,6 @@ describe('markedTrap', () => {
     ['f3e5', { kind: 'answer', mates: false, punishes: { uci: 'c6e5', san: 'Nxe5', ply: 16 } }],
   ]);
   const fallen = [...TRAP, 'Nxe5'];
-  const mistake: EngineVerdict = {
-    quality: 'mistake',
-    change: { label: '\u22122.0', description: 'two pawns worse' },
-    loss: 0.2,
-    refutation: 'f3e5',
-  };
 
   it('marks the mistake just played: its known answer, else the reply that punishes it', () => {
     const board = sampleView(fallen).key;
@@ -1053,7 +1050,7 @@ describe('markedTrap', () => {
   it("marks a previewed or dragged candidate's own trap: the reply that punishes it, or the learner's answer", () => {
     // The learner's own ...Nxe5?, which Stockfish finds punished by Nxe5.
     const pointer: Pointer = { at: 'row', uci: 'c6e5' };
-    const engine = { verdicts: new Map([['c6e5', mistake]]) };
+    const engine = { verdicts: new Map([['c6e5', MISTAKE]]) };
     const held = shown(TRAP, 'explore', {}, { pointer, engine });
     expect(held.markedTrap).toEqual({ board: keyAfter(...fallen), answer: 'f3e5' });
     // The opponent's mistake a lesson's opportunity answers: say White's 10.Nxe5?, which
@@ -1089,7 +1086,7 @@ describe('markedTrap', () => {
         mode: 'explore',
         switches: ALL_ON,
         preview: preview(SAMPLE, view, { at: 'row', uci: 'c8f5' }),
-        engine: { verdicts: new Map([['c8f5', { ...mistake, refutation: 'b2b3' }]]) },
+        engine: { verdicts: new Map([['c8f5', { ...MISTAKE, refutation: 'b2b3' }]]) },
         pointed,
       });
     expect(marked().markedTrap).toEqual({ board: keyAfter(...ADVANCE, 'Bf5'), answer: 'b2b3' });

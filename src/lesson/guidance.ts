@@ -365,13 +365,13 @@ export function verdictSearch(
   if (!ready || !verdicts) return undefined;
   // A mistake judged from the board's own analysis still waits for the one
   // where it leads, which names the reply that punishes it.
-  const judged = (uci: Uci) => {
+  const settled = (uci: Uci) => {
     const verdict = verdicts.get(uci);
     return verdict && (verdict.refutation !== undefined || !isMistake(verdict.quality));
   };
   const waiting = [...shown.candidates, ...shown.stepRows, ...(rareShown ? shown.rare : [])]
     .map(({ move }) => move.uci)
-    .filter((uci) => !judged(uci) && searchOf(uci) !== 'final');
+    .filter((uci) => !settled(uci) && searchOf(uci) !== 'final');
   const pointed = previewedCandidate(shown.preview)?.move.uci;
   return (
     waiting.find((uci) => searchOf(uci) === 'started') ??
@@ -519,11 +519,26 @@ export function guidance(input: GuidanceInput): Guidance {
   // The cue's own mistake: the cue comes right after it.
   const shownCue = acts?.cue ?? opportunity;
   const withCue = trap !== undefined && shownCue?.ply === trap.ply + 1;
-  // A note playing back or pointed at marks its own trap alone.
-  const noteTrap =
+  // A note playing back marks the trap it plays, and one pointed at its own trap; nothing else.
+  const noteIdea =
     playing ??
     (pointedNote &&
-      playable.find(({ idea }) => idea.type === 'trap' && pointedNote.ideas?.includes(idea)));
+      notePlayback(
+        playable.filter(({ idea }) => idea.type === 'trap'),
+        pointedNote,
+      ));
+  const marked = !engineMarksShown
+    ? undefined
+    : playing || pointedNote
+      ? ideaTrap(noteIdea)
+      : markedTrap({
+          key: view.key,
+          preview,
+          resting,
+          steps: input.steps,
+          verdicts: judged ? engine?.verdicts : undefined,
+          refutation: input.refutation,
+        });
   return {
     candidates,
     rare: withRare.filter(({ rare }) => rare),
@@ -549,18 +564,7 @@ export function guidance(input: GuidanceInput): Guidance {
     refutation,
     quality: engineMarksShown ? input.quality : undefined,
     trap,
-    markedTrap: !engineMarksShown
-      ? undefined
-      : playing || pointedNote
-        ? ideaTrap(noteTrap)
-        : markedTrap({
-            key: view.key,
-            preview,
-            resting,
-            steps: input.steps,
-            verdicts: judged ? engine?.verdicts : undefined,
-            refutation: input.refutation,
-          }),
+    markedTrap: marked,
     trapIn: trap && (withCue ? 'cue' : 'card'),
     acts,
     opportunity,
@@ -618,9 +622,10 @@ function markedTrap({
  * its mistake, played where the note is, answered by its next move.
  */
 function ideaTrap(shown: ShownIdea | undefined): MarkedTrap | undefined {
-  const [mistake, answer] = shown?.idea.type === 'trap' ? shown.idea.moves : [];
+  if (shown?.idea.type !== 'trap') return undefined;
+  const [mistake, answer] = shown.idea.moves;
   return mistake && answer
-    ? { board: lastStep([mistake], parsePositionKey(shown!.at)!).key, answer }
+    ? { board: lastStep([mistake], parsePositionKey(shown.at)!).key, answer }
     : undefined;
 }
 
