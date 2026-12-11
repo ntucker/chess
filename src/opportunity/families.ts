@@ -10,6 +10,7 @@ import type { NormalMove, Role, Square } from 'chessops/types';
 import { makeSquare, parseUci, roleToChar } from 'chessops/util';
 
 import { type Color, positionKey, readPositionKey } from '@/game/replay';
+import { groupBy } from '@/group';
 import { cached } from '@/lesson/cache';
 import type { Lesson, PositionKey, Uci } from '@/lesson/lesson';
 import { lessonOpportunities } from '@/lesson/opportunities';
@@ -326,6 +327,35 @@ function trapsIn(group: AnswerGroup): ReadonlyMap<string, TrapFamily> {
   }
   trapsByGroup.set(group, found);
   return found;
+}
+
+/** A board where a mistake was just played, and the answer that punishes it. */
+export interface MistakeBoard {
+  /** The position after the mistake. */
+  readonly key: PositionKey;
+  readonly answer: Uci;
+}
+
+/**
+ * The boards of `boards` that are one trap (`TrapKey`), each trap with two or
+ * more, in `boards`' order. A board is tested only where another's answer
+ * moves the same piece to the same square, so a lone answer costs nothing.
+ * Example: in a Stafford guide, two boards where ...Qh2# mates with a knight
+ * on g4 guarding h2.
+ */
+export function sameTraps(boards: readonly MistakeBoard[]): MistakeBoard[][] {
+  const byAnswer = groupBy(boards, ({ key, answer }) =>
+    answerId(answerOf(readPositionKey(key)!, answer)),
+  );
+  return [...byAnswer.values()].flatMap((group) => {
+    if (group.length < 2) return [];
+    const traps = groupBy(group, ({ key, answer }) => {
+      const trap = trapKey(readPositionKey(key)!, answer);
+      return trap && familyId(trap);
+    });
+    traps.delete(undefined);
+    return [...traps.values()].filter((trap) => trap.length > 1);
+  });
 }
 
 /** `groups` split into their traps (`TrapKey`), the largest first, then the likeliest reached. */

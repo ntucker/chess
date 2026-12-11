@@ -3,8 +3,8 @@ import { INITIAL_FEN } from 'chessops/fen';
 
 import { positionHash } from '@/progress/progress';
 
-import { linePlace, walkClean } from './cleanRun';
-import { countedBranches, guideWalk, sourceWalk } from './guideWalk';
+import { cleanLineEnds, linePlace, walkClean } from './cleanRun';
+import { countedBranches, guideWalk, sourceWalk, type WalkTraps, walkTraps } from './guideWalk';
 import type { Lesson, SetupNode } from './lesson';
 import { keyAfter, readShippedLesson, uci, uciLine } from './lesson.fixture';
 import { guideMarks, steering } from './marks';
@@ -18,6 +18,15 @@ const STAFFORD = readShippedLesson('stafford');
 const BAND_1400 = STAFFORD.popularity!.ratingBands.indexOf(1400);
 const GUIDE = opportunityGuide(STAFFORD, keyAfter(...BC5), BAND_1400)!;
 const WALK = guideWalk(STAFFORD, GUIDE);
+
+// One trap, Black's c8 bishop taking White's queen on g4: 10.Qxg4? under 6.Be2, 14.Qxg4? under 6.Be3.
+const BE2_TO_QXG4 = ['Be2', 'Ng4', 'O-O', 'h5', 'h3', 'Qd6', 'Bxg4', 'hxg4', 'Qxg4'];
+const BE3_TO_QXG4 = [
+  ...['Be3', 'Bxe3', 'fxe3', 'Ng4', 'Qf3', 'Qg5', 'Qf4', 'Qc5', 'Kd2', 'Qe7'],
+  ...['Nc3', 'g5', 'Qg3', 'h5', 'Be2', 'h4', 'Qxg4'],
+];
+/** The line ends a clean run reaches through the board after `sans`. */
+const endsAfter = (sans: string[]) => cleanLineEnds(WALK, keyAfter(...BC5, ...sans));
 
 const movesAt = (sans: string[]) => WALK.positions[keyAfter(...sans)]?.moves.map(({ uci }) => uci);
 
@@ -135,16 +144,46 @@ describe('guideMarks', () => {
   });
 });
 
+describe('walkTraps', () => {
+  it("holds one trap's boards under different replies: Black's c8 bishop takes a queen on g4", () => {
+    const ends = [...endsAfter(BE2_TO_QXG4), ...endsAfter(BE3_TO_QXG4)];
+    expect(walkTraps(WALK, GUIDE)).toContainEqual(new Set(ends));
+    expect(walkTraps(WALK, GUIDE)).toBe(walkTraps(WALK, GUIDE));
+  });
+
+  it('groups only boards a clean run plays: none under 6.Nc3, played 7% of the time', () => {
+    const nc3 = GUIDE.replies.find(({ move }) => move.san === 'Nc3')!;
+    const ends = new Set(walkTraps(WALK, GUIDE).flatMap((trap) => [...trap]));
+    expect(cleanLineEnds(WALK, nc3.after).some((end) => ends.has(end))).toBe(false);
+  });
+});
+
 describe('steering in a guide', () => {
   const run = { mode: 'practice', clean: true, line: [] } as const;
-  const choose = (passed: string[], sans: string[]) =>
-    steering(WALK, { seen: [], passed }, run)!(
+  const choose = (passed: string[], sans: string[], traps?: WalkTraps) =>
+    steering(WALK, { seen: [], passed }, run, traps)!(
       candidates(WALK, keyAfter(...sans), BAND_1400),
       keyAfter(...sans),
     )?.san;
 
   it('plays the move before the entering move, the only one the walk has there', () => {
     expect(choose([], BC5.slice(0, -2))).toBe(BC5.at(-2));
+  });
+
+  it("takes a trap's other boards next: after 10.Qxg4? Bxg4 under 6.Be2, 6.Be3 for 14.Qxg4? Bxg4", () => {
+    const traps = walkTraps(WALK, GUIDE);
+    const passed = endsAfter(BE2_TO_QXG4).map(positionHash);
+    expect(choose(passed, BC5)).toBe('Be2');
+    expect(choose(passed, BC5, traps)).toBe('Be3');
+    // Down 6.Be3's lines too, at each of White's turns on the way to 14.Qxg4.
+    const line = [...BC5, ...BE3_TO_QXG4];
+    for (let n = BC5.length + 2; n < line.length; n += 2)
+      expect(choose(passed, line.slice(0, n), traps)).toBe(line[n]);
+  });
+
+  it('steers as before while no trap has a line passed', () => {
+    const traps = walkTraps(WALK, GUIDE);
+    expect(choose([], BC5, traps)).toBe('Be2');
   });
 
   it('steers past a reply whose lines are all passed', () => {

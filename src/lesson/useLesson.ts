@@ -47,6 +47,7 @@ import {
 } from './guidance';
 import type { Lesson, PositionKey, Uci } from './lesson';
 import type { BoardNote } from './mistakes';
+import { walkTraps } from './guideWalk';
 import { walkImpliedEnds } from './impliedEnds';
 import { earnedMark, openingMarks, rowMarks, steering } from './marks';
 import { isPicking, pickingMoves } from './openings';
@@ -175,13 +176,15 @@ export function useLesson(
   // Through the payoff the opponent plays the line's moves.
   const payoffCue = acts?.payoff === 'playing' ? acts.cue : undefined;
   const payoff = useMemo(() => payoffCue && payoffReplies(payoffCue), [payoffCue]);
+  // A trap's boards come one after another in a guide's Practice runs, whose lesson is its walk.
+  const runTraps = lesson === walk && opened ? walkTraps(walk, opened) : undefined;
   const opponentMoves = !playedThrough && opponentPlays(mode, settings.auto, store[0], picking);
   const rival = opponentMoves
     ? lessonOpponent(
         lesson,
         opponent,
         gameOpponent(ctrl, opponent),
-        steering(lesson, progress, modeState) ?? payoff,
+        steering(lesson, progress, modeState, runTraps) ?? payoff,
       )
     : undefined;
   const book = useMemo(() => bookMoves(lesson, moves), [lesson, moves]);

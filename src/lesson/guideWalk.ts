@@ -8,9 +8,10 @@
 import type { Chess } from 'chessops/chess';
 
 import { lastStep, parsePosition, playMove, positionKey } from '@/game/replay';
+import { type MistakeBoard, sameTraps } from '@/opportunity/families';
 
 import { cached } from './cache';
-import { countedReplies } from './cleanRun';
+import { cleanLineEnds, countedReplies } from './cleanRun';
 import type { Lesson, LessonMove, LessonPosition, PositionKey, SetupNode, Uci } from './lesson';
 import type { GuideReply, OpportunityGuide } from './opportunityGuide';
 import { guideMove } from './select';
@@ -203,4 +204,38 @@ function buildWalk(
 export function countedBranches(walk: Lesson, guide: OpportunityGuide): readonly GuideReply[] {
   const counted = new Set(countedReplies(walk.positions[guide.key]).map(({ uci }) => uci));
   return guide.replies.filter(({ move }) => counted.has(move.uci));
+}
+
+/**
+ * The traps `walk`'s clean runs meet on two boards or more (`sameTraps`), each
+ * as the line ends a clean run reaches through any of its boards: Practice
+ * plays a trap's boards one after another (`steering` in `marks.ts`). Only
+ * the mistakes a clean run can play count, so a trap's boards are this
+ * run's alone, never the lesson's. Worked out once per walk.
+ */
+export const walkTraps = (walk: Lesson, guide: OpportunityGuide): WalkTraps =>
+  cached(trapsOfWalks, walk, '', () =>
+    sameTraps(runMistakes(walk, guide)).map(
+      (boards) => new Set(boards.flatMap(({ key }) => cleanLineEnds(walk, key))),
+    ),
+  );
+const trapsOfWalks = new WeakMap<Lesson, Map<string, WalkTraps>>();
+
+/** Each trap's line ends (`walkTraps`). */
+export type WalkTraps = readonly ReadonlySet<PositionKey>[];
+
+/** `guide`'s answered mistakes a clean run of `walk` can play: each on a line of replies that count. */
+function runMistakes(walk: Lesson, guide: OpportunityGuide): MistakeBoard[] {
+  const found: MistakeBoard[] = [];
+  const visit = (rows: readonly GuideReply[], at: PositionKey) => {
+    const entry = walk.positions[at];
+    const counted = new Set(entry && countedReplies(entry).map(({ uci }) => uci));
+    for (const { move, cost, after, answer, next, replies } of rows) {
+      if (!counted.has(move.uci) || !answer) continue;
+      if (cost !== undefined) found.push({ key: after, answer: answer.uci });
+      visit(replies, next);
+    }
+  };
+  visit(guide.replies, guide.key);
+  return found;
 }
