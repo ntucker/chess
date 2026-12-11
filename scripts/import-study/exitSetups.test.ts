@@ -70,7 +70,7 @@ const hosts = (heard: Request[] = [], first: Answers = known) =>
 const asking = () => {};
 
 /** `side`'s guide from the start, as [the moves before, a move, whether it is a book move]. */
-function guideOf(
+function lessonFrom(
   lines: readonly (readonly [string, string, boolean?])[],
   side: Lesson['side'] = 'white',
 ): Lesson {
@@ -147,7 +147,7 @@ describe('exitsOf', () => {
 
   it("drops a reply of Maia's that the counts play rarely once another way in lifts the position", async () => {
     // Black's guide 1.Nf3 d5 2.d4 Nf6, which 1.d4 d5 2.Nf3 transposes to, where it lists 3.c4.
-    const lesson = guideOf(
+    const lesson = lessonFrom(
       [
         ['', 'Nf3'],
         ['', 'd4'],
@@ -186,7 +186,7 @@ describe('exitsOf', () => {
 
   it('keeps the share a band was asked for, and the first line, when a later move order walks an exit again', async () => {
     // White's guide 1.Nf3 {Nf6, g6} 2.g3 {g6, Nf6} 3.Bg2, after which 3...d5 leaves it.
-    const lesson = guideOf([
+    const lesson = lessonFrom([
       ['', 'Nf3', true],
       ['Nf3', 'Nf6'],
       ['Nf3', 'g6'],
@@ -222,7 +222,7 @@ describe('exitsOf', () => {
 
   it('leaves out a move into a position the guide reaches by another move order', async () => {
     // 2...g6 isn't listed after 1...Nf6 2.g3, but the guide gets there by 1...g6 2.g3 Nf6.
-    const lesson = guideOf([
+    const lesson = lessonFrom([
       ['', 'Nf3', true],
       ['Nf3', 'Nf6'],
       ['Nf3', 'g6'],
@@ -241,7 +241,7 @@ describe('exitsOf', () => {
 
   it('walks on past a move into a position only a guide line nobody plays reaches', async () => {
     // As above, but nobody plays the guide's 2...Nf6, so the walk meets 3.Bg2 only by 2...g6.
-    const lesson = guideOf([
+    const lesson = lessonFrom([
       ['', 'Nf3', true],
       ['Nf3', 'Nf6'],
       ['Nf3', 'g6'],
@@ -267,7 +267,7 @@ describe('exitsOf', () => {
 
   it('measures reach from where the picks part, so a rarely played pick counts little', async () => {
     // Two picks, 2.g3 after 1...Nf6 (99%) or 1...g6 (1%), each with 2...d5 off the guide.
-    const lesson = guideOf([
+    const lesson = lessonFrom([
       ['', 'Nf3', true],
       ['Nf3', 'Nf6'],
       ['Nf3', 'g6'],
@@ -289,7 +289,7 @@ describe('exitsOf', () => {
 
   it('counts our two book moves into one position once, since we play one of them', async () => {
     // 2.g3 and 2.d4 meet again after 2...Nf6 3.d4 or 3.g3, where 3...e6 leaves the guide.
-    const lesson = guideOf([
+    const lesson = lessonFrom([
       ['', 'Nf3', true],
       ['Nf3', 'd5'],
       ['Nf3 d5', 'g3', true],

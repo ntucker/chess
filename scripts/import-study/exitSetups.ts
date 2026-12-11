@@ -160,7 +160,8 @@ const EXIT_WALK_PLIES = 40;
  * lists or that reach a position the book reaches another way (`fromStart`),
  * while `EXIT_REACH` or more of the band's games get there. A reply past a
  * pick (`afterPicks`) that does neither leaves the guide: the walk takes it and
- * stops. Returns the replies leaving the guide, the walk's `reachOf`, and the
+ * stops. Returns the replies leaving the guide that the walk still holds
+ * (`Walk.holds`: a lift may forget some), the walk's `reachOf`, and the
  * answers still missing.
  */
 function exitWalk(
@@ -189,7 +190,6 @@ function exitWalk(
       }
     }
   }
-  // Only the replies the walk still holds: a lift may have forgotten the rest (`Walk.holds`).
   return {
     requests,
     leaving: leaving.filter(({ next }) => walk.holds(next)),
