@@ -67,13 +67,19 @@ describe('cleanLineEnds', () => {
 });
 
 describe('cleanMistakes', () => {
+  const nc3 = { ...reply('Nc3', [30, 2]), mistake: { cost: 0.2 } };
+  const base = lesson([
+    reply('d4', [50, 10]),
+    nc3,
+    { ...reply('f4', [8, 0]), mistake: { cost: 0.3 } },
+  ]);
+  const found = [{ at: keyAfter('e4', 'c6'), move: nc3 }];
+
   it("finds the opponent's marked mistakes a clean run plays, not one too rare to count", () => {
-    const nc3 = { ...reply('Nc3', [30, 2]), mistake: { cost: 0.2 } };
-    const f4 = { ...reply('f4', [8, 0]), mistake: { cost: 0.3 } };
-    const base = lesson([reply('d4', [50, 10]), nc3, f4]);
-    const found = [{ at: keyAfter('e4', 'c6'), move: nc3 }];
     expect(cleanMistakes(base, keyAfter())).toEqual(found);
-    // Not the learner's own: Black's 1...c6, marked too.
+  });
+
+  it("leaves out the learner's own: Black's 1...c6, marked and played", () => {
     const marked = withMoves(base, keyAfter('e4'), ([c6]) => [
       { ...c6, games: [60, 12], mistake: { cost: 0.1 } },
     ]);

@@ -146,8 +146,9 @@ describe('guideMarks', () => {
 
 describe('walkTraps', () => {
   it("holds one trap's boards under different replies: Black's c8 bishop takes a queen on g4", () => {
-    const boards = [new Set(endsAfter(BE2_TO_QXG4)), new Set(endsAfter(BE3_TO_QXG4))];
-    expect(walkTraps(WALK)).toContainEqual(expect.arrayContaining(boards));
+    // In walk order: 6.Be3's board first.
+    const boards = [new Set(endsAfter(BE3_TO_QXG4)), new Set(endsAfter(BE2_TO_QXG4))];
+    expect(walkTraps(WALK)).toContainEqual(boards);
     expect(walkTraps(WALK)).toBe(walkTraps(WALK));
   });
 

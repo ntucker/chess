@@ -18,7 +18,7 @@ import {
 } from '@/progress/progress';
 
 import { countedReplies, inCleanRun, walkClean } from './cleanRun';
-import type { WalkTraps } from './guideWalk';
+import type { BoardEnds, WalkTraps } from './guideWalk';
 import type { Lesson, LessonMove, PositionKey, Uci } from './lesson';
 import { type LessonIndex, linesThrough } from './openings';
 import type { ReplyChoice } from './opponent';
@@ -185,7 +185,7 @@ export function steering(
     const entry = lesson.positions[key];
     const counted = new Set(entry && countedReplies(entry));
     const steerable = replies.filter(({ move }) => counted.has(move));
-    const unmet = traps ? unmetBoards(traps(), passed) : NO_ENDS;
+    const unmet = traps ? unmetEnds(traps(), passed) : NO_ENDS;
     // The first reply below which a clean run reaches a board not yet met: the walk stops there.
     const toUnmet = unmet.size
       ? steerable.find(({ next }) => !walkClean(lesson, next, (end) => !unmet.has(end)))
@@ -203,21 +203,23 @@ export function steering(
  * met: a board is met once a line through it is passed. Kept per `passed`
  * set, since the opponent asks on every move and a set holds hundreds of ends.
  */
-function unmetBoards(traps: WalkTraps, passed: ReadonlySet<string>): ReadonlySet<PositionKey> {
-  let byPassed = unmetFound.get(traps);
-  if (!byPassed) unmetFound.set(traps, (byPassed = new WeakMap()));
+function unmetEnds(traps: WalkTraps, passed: ReadonlySet<string>): ReadonlySet<PositionKey> {
+  let byPassed = unmetEndsFound.get(traps);
+  if (!byPassed) unmetEndsFound.set(traps, (byPassed = new WeakMap()));
   let unmet = byPassed.get(passed);
-  if (!unmet) byPassed.set(passed, (unmet = findUnmet(traps, passed)));
+  if (!unmet) byPassed.set(passed, (unmet = findUnmetEnds(traps, passed)));
   return unmet;
 }
 
-const unmetFound = new WeakMap<WalkTraps, WeakMap<ReadonlySet<string>, ReadonlySet<PositionKey>>>();
+const unmetEndsFound = new WeakMap<
+  WalkTraps,
+  WeakMap<ReadonlySet<string>, ReadonlySet<PositionKey>>
+>();
 const NO_ENDS: ReadonlySet<PositionKey> = new Set();
 
-/** `unmetBoards`, worked out. */
-function findUnmet(traps: WalkTraps, passed: ReadonlySet<string>): ReadonlySet<PositionKey> {
-  const met = (ends: ReadonlySet<PositionKey>) =>
-    [...ends].some((end) => passed.has(positionHash(end)));
+/** `unmetEnds`, worked out. */
+function findUnmetEnds(traps: WalkTraps, passed: ReadonlySet<string>): ReadonlySet<PositionKey> {
+  const met = (ends: BoardEnds) => [...ends].some((end) => passed.has(positionHash(end)));
   return new Set(
     traps.flatMap((boards) => {
       const unmet = boards.filter((ends) => !met(ends));

@@ -223,12 +223,18 @@ export function walkTraps(walk: Lesson): WalkTraps {
       const [, answer] = mistakeLine(walk, at, move);
       return answer ? [{ key: lastStep([move.uci], readPositionKey(at)!).key, answer }] : [];
     });
-    return sameTraps(boards).map((trap) =>
-      trap.map(({ key }) => new Set(cleanLineEnds(walk, key))),
-    );
+    // A board no clean run goes on from can't be met, so it leaves its trap.
+    return sameTraps(boards)
+      .map((trap) =>
+        trap.map(({ key }) => new Set(cleanLineEnds(walk, key))).filter(({ size }) => size),
+      )
+      .filter(({ length }) => length > 1);
   });
 }
 const trapsOfWalks = new WeakMap<Lesson, Map<string, WalkTraps>>();
 
-/** Each trap's boards, each as its line ends (`walkTraps`). */
-export type WalkTraps = readonly (readonly ReadonlySet<PositionKey>[])[];
+/** Each trap's boards (`walkTraps`). */
+export type WalkTraps = readonly (readonly BoardEnds[])[];
+
+/** A trap's board, as the line ends a clean run reaches through it. */
+export type BoardEnds = ReadonlySet<PositionKey>;
