@@ -75,10 +75,10 @@ describe('toneColors', () => {
     expect(close).toEqual([]);
   });
 
-  // White text sits on the tone: a label's (pieceColors.white in
-  // src/board/marks.ts), and an arrow's step number on chessground's disc of
-  // it. 3:1 is the bar moveQuality.ts's badge glyphs hold: a few characters
-  // set large on a mark, read beside its shape.
+  // A label's white text (pieceColors.white in src/board/marks.ts) sits on
+  // the solid tone. (An arrow's step number does too, but chessground fades
+  // its whole layer to 60%, the same for every tone.) 3:1 is the bar
+  // moveQuality.ts's badge glyphs hold: a few characters set large on a mark.
   it.each(Object.entries(toneColors))('holds white text at 3:1 on %s', (_, color) => {
     expect(contrastRatio(color, pieceColors.white) ?? 0).toBeGreaterThanOrEqual(3);
   });
