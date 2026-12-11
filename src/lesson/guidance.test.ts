@@ -943,6 +943,21 @@ describe('a cue', () => {
       expect(at(upTo(9), 'practice').markedTrap).toBeUndefined();
       expect(at(upTo(10), 'practice').markedTrap).toEqual(trap);
       expect(at([...upTo(9), 'a6'], 'practice').markedTrap).toEqual(trap);
+      // Another answer the guide books marks its own trap.
+      const ng6 = uci(...upTo(9), 'Ng6');
+      const booked = withMoves(BERLIN, keyAfter(...upTo(9)), (moves) => [
+        ...moves,
+        { uci: ng6, book: true },
+      ]);
+      const foundNg6 = lessonView({
+        lesson: booked,
+        line: uciLine(...upTo(9), 'Ng6'),
+        ply: 10,
+        opponent: 1500,
+      });
+      expect(
+        guidance({ view: foundNg6, mode: 'practice', switches: ALL_ON, picking: false }).markedTrap,
+      ).toEqual({ ...trap, answer: ng6 });
       // An opponent's reply previewed (auto play off) shows its own board.
       const view = lessonView({
         lesson: BERLIN,

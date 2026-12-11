@@ -260,11 +260,15 @@ export interface Guidance {
   /** A trap the line fell into, while it shows (see `trapShown`). */
   readonly trap?: LandedTrap;
   /**
-   * Whether the board marks the pieces traps need: `markedTrap`'s, and an
-   * opportunity row's own. Only in Explore with "Arrows" on.
+   * Whether Explore marks the pieces traps need: `markedTrap`'s, and an
+   * opportunity row's own. Only in Explore with "Arrows" on; Practice's mark
+   * (`answeredTrap`) doesn't ask it.
    */
   readonly trapsMarked: boolean;
-  /** The trap whose pieces the board marks (`markedTrap`), besides an opportunity row's own. */
+  /**
+   * The trap whose pieces the board marks, besides an opportunity row's own:
+   * Explore's (`markedTrap`), or in Practice the one just answered (`answeredTrap`).
+   */
   readonly markedTrap?: MarkedTrap;
   /**
    * Where `trap`'s note shows: on its own card, or with the cue that teaches
@@ -585,8 +589,7 @@ export function guidance(input: GuidanceInput): Guidance {
     quality: engineMarksShown ? input.quality : undefined,
     trap,
     trapsMarked: engineMarksShown,
-    // Explore's wherever the board shows one; Practice's (`opportunity`) only once answered.
-    markedTrap: marked ?? answeredTrap(opportunity, resting),
+    markedTrap: explore ? marked : answeredTrap(opportunity, resting),
     trapIn: trap && (withCue ? 'cue' : 'card'),
     acts,
     opportunity,
@@ -686,12 +689,15 @@ const ideaTraps = new WeakMap<BoardIdea, Map<PositionKey, MarkedTrap | undefined
 /**
  * In Practice, the trap of the mistake the learner just answered, found or
  * missed (`Guidance.opportunity`), while the board is at rest: its marks
- * confirm a found answer, or hint at the one missed. Example: in the
+ * confirm the answer found (another the guide books counts), or hint at the
+ * line's answer missed. Example: in the
  * Berlin's 4.d3 Ne7 5.Nxe5?, the trap is marked once the learner plays
  * 5...c6, the answer, and also after any other move.
  */
 const answeredTrap = (cue: Cue | undefined, resting: boolean): MarkedTrap | undefined =>
-  cue && resting ? { board: cue.key, answer: cue.line[1] } : undefined;
+  cue && resting
+    ? { board: cue.key, answer: cue.found && cue.tried ? cue.tried : cue.line[1] }
+    : undefined;
 
 /** The learner's move among `steps` that punishes the mistake just played, if any. */
 function punishingAnswer(steps: ReadonlyMap<Uci, TrapStep> | undefined): Uci | undefined {
