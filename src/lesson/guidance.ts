@@ -109,7 +109,7 @@
  */
 import { type EngineVerdict, isMistake, type MoveQuality } from '@/analysis/quality';
 import { lastStep, parsePositionKey } from '@/game/replay';
-import { type Acts, type Cue, payoffAt } from '@/opportunity/cue';
+import { type Acts, type Cue, followedTo, payoffAt } from '@/opportunity/cue';
 import type { Settings } from '@/settings/settings';
 
 import { cached } from './cache';
@@ -710,9 +710,7 @@ const answeredTrap = (
  * Qa5+ 7.Nc3, the learner has 7...Qxe5 to find.
  */
 const payoffToFind = (view: LessonView, cue: Cue): boolean =>
-  view.learnerToMove &&
-  view.ply <= cue.ply - 1 + cue.followed &&
-  payoffAt(cue, view.ply) === 'playing';
+  view.learnerToMove && view.ply <= followedTo(cue) && payoffAt(cue, view.ply) === 'playing';
 
 /** The learner's move among `steps` that punishes the mistake just played, if any. */
 function punishingAnswer(steps: ReadonlyMap<Uci, TrapStep> | undefined): Uci | undefined {
@@ -852,7 +850,7 @@ const alongLine = (view: LessonView, last: number, ends: boolean): boolean =>
 export function cueActs(view: LessonView, mode: LessonMode, picking: boolean): Acts | undefined {
   const { cue } = view;
   if (!cue || mode !== 'explore' || picking || view.ply < cue.ply) return undefined;
-  const shown = alongLine(view, cue.ply - 1 + cue.followed, cue.followed === cue.line.length);
+  const shown = alongLine(view, followedTo(cue), cue.followed === cue.line.length);
   return shown ? { cue, replied: view.ply > cue.ply, payoff: payoffAt(cue, view.ply) } : undefined;
 }
 
@@ -866,7 +864,7 @@ function answerShown(view: LessonView, cue: Cue): boolean {
   if (cue.tried === undefined || view.ply <= cue.ply) return false;
   const last = cue.ply - 1 + Math.max(cue.followed, 2);
   // The game plays a move past the line's moves it follows: off the line.
-  const left = view.keys.length > cue.ply + cue.followed;
+  const left = view.keys.length - 1 > followedTo(cue);
   return alongLine(view, last, left || cue.followed === cue.line.length);
 }
 
