@@ -784,7 +784,6 @@ describe('checkLesson', () => {
       expect(named('Knight trapped on an edge')).toEqual([]);
       expect(named('Clearly winning')).toHaveLength(1);
       expect(named('Winning the queen')).toEqual([]);
-      expect(named('Winning for the bishop pair')).toEqual([]);
       // A generated idea is held to the same rule.
       for (const text of [
         'You are slightly better.',
@@ -796,21 +795,19 @@ describe('checkLesson', () => {
         "You're winning this game.",
         'This leads to a clear edge.',
         'Your knight leaves, and you keep the edge.',
+        // Board talk outside the few wordings models use is refused too: a retry costs less.
+        'Your rook keeps winning pawns.',
+        'Your edge pawn pushes on.',
       ])
         expect(named(undefined, { ...idea, text })).toEqual([
           { path: `${at}.idea.text`, message: 'says who is better' },
         ]);
       for (const text of [
         'Your pawn drives the knight to the edge.',
-        'Your knight leaves the far edge.',
-        'Your rook keeps winning pawns.',
         'Your knight takes instead of losing time.',
         'A queen-winning check follows.',
-        'Your edge pawn pushes on.',
         'Your knight is winning the queen.',
-        'Your rook guards the edge of the board.',
-        'Your knight sits on the top edge.',
-        'The winning move is Nxf7.',
+        'Your queen wins it back, winning the e5 pawn.',
       ])
         expect(named(undefined, { ...idea, text })).toEqual([]);
       expect(named('One two three four five six')).toEqual([

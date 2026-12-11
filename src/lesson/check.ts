@@ -644,25 +644,23 @@ function lengthProblem(text: string, most: number): string | undefined {
   return words > most ? `has ${words} words (most ${most})` : undefined;
 }
 
-/** Words that make an edge a verdict: "a clear edge", "a lasting edge". */
-const VERDICT_SIZE = String.raw`(?:clear|slight|small|big|huge|large|real|lasting|decisive|definite|nagging|tiny|significant|serious|healthy|comfortable|solid|pleasant|winning)\b`;
-/** Where a piece stands or goes, just before "edge": "on the", "to an", "leaves the far". */
-const PLACE = String.raw`\b(?:on|to|onto|from|along|toward|towards|at|off|near|leaves?|leaving|reach(?:es|ing)?)(?: (?:the|an|a|its|their|his|her|your))?(?: (?!${VERDICT_SIZE})\w+)? `;
-/** What a game is won or lost as: "winning the game", "a losing endgame", "this one". */
-const GAME = String.raw`(?:\w+\s+)?(?:game|middlegame|endgame|ending|position|race|one)\b`;
-/** What winning or losing takes when it is board talk: "the queen", "time", "pawns", "it back". */
-const OBJECT = String.raw`\s+(?:(?:the|a|an|this|that|another|your|his|her|its|their|\w+['’]s|one|two|three|both|back)\s+(?!${GAME})|(?:pawns?|pieces?|knights?|bishops?|rooks?|queens?|exchange|material|time|tempo|tempi|space|control|castling|moves?|combination|trick|tactic|shot|it|them)\b|for\s+(?!(?:you|white|black|both)\b))`;
+/** Where a piece stands or goes, just before "edge": "on the", "to an". */
+const PLACE = String.raw`\b(?:on|to|from|along|toward|leaves) (?:the|an) `;
+/** What winning or losing takes in board talk: "the queen", "the e5 pawn", "time", "it back". */
+const TAKEN = String.raw`\s+(?:back|time|your own|(?:(?:the|a)\s+)?(?:[a-h][1-8]\s+)?(?:pawn|piece|knight|bishop|rook|queen|it|one back))\b`;
 
 /**
  * Text that says who is better: "Better endgame", "Black equalizes", "You keep an edge",
- * "You are winning the game", "Clearly winning". Board talk passes: "Knight on the back edge",
- * "Edge pawn push", "Winning the queen", "Winning pawns", "Losing time".
+ * "Clearly winning". It fails closed: an edge is board talk only where a piece stands or goes
+ * ("Knight trapped on an edge"), and winning or losing only when it takes a piece, time or "it"
+ * ("Winning the queen", "losing time"). The few wordings allowed are the ones generated notes
+ * use; any other costs the model a retry, while a verdict let through would ship in a lesson.
  */
 const WHO_IS_BETTER = new RegExp(
   [
     String.raw`\b(?:equal(?:ity|i[sz](?:e|es|ed|ing))?|better|worse|advantage(?:ous)?)\b`,
-    String.raw`(?<!${PLACE})\bedge\b(?!\s+(?:(?:pawn|knight|bishop|rook|piece|square|file)s?\b|of\s+the\s+board\b))`,
-    String.raw`(?<!-)\b(?:winning|losing)\b(?!${OBJECT})`,
+    String.raw`(?<!${PLACE})\bedge\b`,
+    String.raw`(?<!-)\b(?:winning|losing)\b(?!${TAKEN})`,
   ].join('|'),
   'i',
 );
