@@ -17,7 +17,8 @@ export const BEST_DEFENCE = { icon: 'shield-half-outline', tip: 'The best defenc
 /**
  * The Set up meter: its icon, its column's tooltip, and the tooltip of a
  * candidate move's chance (`TrapStep`'s `chance`): once that move is played,
- * how often games go on to any of the lesson's traps.
+ * how often games go on to any of the lesson's traps; or, where the
+ * learner's next move sets one, that the set-up is done.
  */
 export const SET_UP = {
   icon: 'footsteps-outline',
