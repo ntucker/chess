@@ -416,9 +416,9 @@ function Row({
   // Said in the badge's tooltip, not on the row, whose numbers are pawns and shares.
   const costWords = cost === undefined ? undefined : costTip(cost);
   const stepped = step && stepCaption(step);
-  // Where the learner's next move sets a trap, the set-up is done: a check, not a chance.
-  const setsNext = step?.kind === 'leads' && step.next;
-  const chance = step?.kind === 'leads' && !setsNext ? step.chance : undefined;
+  // Once the move is played, the chance of getting to a trap; 'done' where the
+  // learner's next move sets one, which shows a check instead.
+  const afterMove = step?.kind === 'leads' ? (step.next ? 'done' : step.chance) : undefined;
   const namesTip = step && trapsTip(step);
   // The board marks Stockfish's best, the top move listed beside the guide's.
   const hollow = candidate.rare || added || (engine && !main && !topEngine);
@@ -439,7 +439,7 @@ function Row({
         reply?.best && BEST_DEFENCE.tip,
         mates && MATES,
         stepped,
-        chance !== undefined && spokenSetUpAfter(chanceText(chance)),
+        typeof afterMove === 'number' && spokenSetUpAfter(chanceText(afterMove)),
         mark && SPOKEN_MARKS[mark],
       ]
         .filter(Boolean)
@@ -522,24 +522,23 @@ function Row({
                 <Notation>{stepped}</Notation>
               </Text>
             </MaybeTip>
-            {setsNext || chance !== undefined ? (
+            {afterMove === undefined ? null : (
               // Once this move is played, how often games go on to any trap (`withChances`),
               // rounded as the row's share is; a check where the set-up is done.
-              <Tip tip={setsNext ? SET_UP.next : SET_UP.afterMove} style={STATIC.tipped}>
+              <Tip
+                tip={afterMove === 'done' ? SET_UP.next : SET_UP.afterMove}
+                style={STATIC.tipped}
+              >
                 <InfoMark name={SET_UP.icon} size={styles.badgeSize - 2} />
-                {chance === undefined ? (
-                  <InfoMark
-                    name={SET_UP.doneIcon}
-                    size={styles.badgeSize - 2}
-                    style={STATIC.chance}
-                  />
+                {afterMove === 'done' ? (
+                  <InfoMark name={SET_UP.doneIcon} size={styles.badgeSize - 2} style={STATIC.gap} />
                 ) : (
                   <Text role="caption" tone="secondary" style={STATIC.chance}>
-                    {chanceText(chance)}
+                    {chanceText(afterMove)}
                   </Text>
                 )}
               </Tip>
-            ) : null}
+            )}
           </View>
         ) : leadsTo ? (
           <Text role="caption" tone="secondary" numberOfLines={1}>
@@ -701,6 +700,7 @@ const STATIC = StyleSheet.create({
   // Around a share's or a chance's number, or a caption, as wide as it needs.
   tipped: { flexDirection: 'row', alignItems: 'center', flexShrink: 1 },
   chance: { fontFamily: fonts.mono, marginLeft: 2 },
+  gap: { marginLeft: 2 },
   wraps: { flexWrap: 'wrap', rowGap: 0 },
 });
 
