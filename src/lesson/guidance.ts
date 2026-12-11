@@ -77,7 +77,8 @@
  *   its set-up's labels, under the same switches (`trapsMarked`).
  *   Practice marks a trap only once the learner has answered its mistake,
  *   found or missed, at rest (`answeredTrap`): a confirmation, or the hint
- *   after a miss. A trap note the learner plays back is marked as in Explore.
+ *   after a miss. The exception is a trap note the learner plays back,
+ *   marked as in Explore: the playback shows its answer anyway.
  * - The label of the move just played (best, mistake...) is badged on its
  *   piece only in Explore with "Arrows" on too. Like the refutation, it
  *   judges the move, and Practice keeps judgments off the board: the

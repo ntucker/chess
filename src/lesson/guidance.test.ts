@@ -927,7 +927,9 @@ describe('a cue', () => {
       expect(at(offLine, 'practice').opportunity).toMatchObject({ found: true });
       // Off the line, the payoff is no longer the learner's to find: the trap stays marked.
       expect(at(offLine, 'practice').markedTrap).toBeDefined();
-      expect(at([...offLine, 'Qa5'], 'practice').opportunity).toBeUndefined();
+      const next = at([...offLine, 'Qa5'], 'practice');
+      expect(next.opportunity).toBeUndefined();
+      expect(next.markedTrap).toBeUndefined();
     });
 
     it("shows a miss as news of the learner's move, until their next", () => {
