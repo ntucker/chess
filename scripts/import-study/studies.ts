@@ -44,6 +44,11 @@ export interface StudySource {
    */
   readonly file?: string;
   /**
+   * `credit` is a video, and the comments of `file` (taken from it) say where
+   * it explains them: `[%ts 5:12]`. Each such note links to that moment.
+   */
+  readonly video?: true;
+  /**
    * Replies the source names in words where its line stops, read as its own
    * moves (`withReplies`): the line's moves in SAN from the start, then the reply.
    */
@@ -115,6 +120,14 @@ const committedPgn = (file: string, credit: Omit<LessonSource, 'url'>) => ({
     ...credit,
     url: `https://github.com/ntucker/chess/blob/main/scripts/import-study/sources/${file}`,
   },
+});
+
+/** `file`, committed, taken from the video `credit` names, whose notes link to its moments. */
+const videoPgn = (file: string, credit: LessonSource) => ({
+  study: file.replace(/\.pgn$/, ''),
+  file,
+  credit,
+  video: true as const,
 });
 
 /**

@@ -30,6 +30,8 @@ export interface Chapter {
    * when left out): where sources overlap, the earlier one's moves win.
    */
   readonly source?: number;
+  /** The URL of the video its source is, which its moves' `watch` times point into. */
+  readonly video?: string;
   /**
    * The ply of the move into the position the chapter's name starts at: its
    * name covers only the positions from there on. Before it, the chapter's
@@ -73,6 +75,11 @@ export interface StudyMove {
   readonly comment: string;
   /** The study's annotation glyphs as PGN NAG numbers ($14 is 14; ? is 2). */
   readonly nags: readonly number[];
+  /**
+   * Seconds into the source's video (`Chapter.video`) where it explains what
+   * the comment says, from a `[%ts 5:12]` in the comment.
+   */
+  readonly watch?: number;
   /**
    * Its comment is only the introduction of the line it begins, moved there
    * (`withLineIntros`): about the line, not the move, so another guide's note
@@ -394,7 +401,10 @@ function readMoves(
     const uci = sanToUci(before, node.data.san);
     if (!uci) throw new Error(`Illegal move ${node.data.san} at ply ${ply}`);
     const after = played(before, uci);
-    const comments = [...(node.data.startingComments ?? []), ...(node.data.comments ?? [])];
+    const comments = [...(node.data.startingComments ?? []), ...(node.data.comments ?? [])].map(
+      videoMoment,
+    );
+    const watch = comments.find(({ at }) => at !== undefined)?.at;
     const children: StudyMove[] = [];
     const move: StudyMove = {
       uci,
@@ -405,14 +415,25 @@ function readMoves(
       parent,
       children,
       comment: comments
-        .map((raw) => readComment(parseComment(raw).text))
+        .map(({ text }) => readComment(parseComment(text).text))
         .filter(Boolean)
         .join('\n'),
       nags: node.data.nags ?? [],
+      ...(watch !== undefined && { watch }),
     };
     children.push(...readMoves(node.children, after, ply + 1, move));
     return move;
   });
+}
+
+/** A `[%ts 5:12]` (or `[%ts 1:02:05]`) in `comment` as seconds, and the comment without it. */
+export function videoMoment(comment: string): { readonly text: string; readonly at?: number } {
+  let at: number | undefined;
+  const text = comment.replace(/\s?\[%ts\s((?:\d+:)?\d{1,2}:\d{2})\]\s?/, (_, time: string) => {
+    at = time.split(':').reduce((seconds, part) => seconds * 60 + Number(part), 0);
+    return ' ';
+  });
+  return { text: text.trim(), ...(at !== undefined && { at }) };
 }
 
 /** A copy of `pos` after the legal move `uci`. */

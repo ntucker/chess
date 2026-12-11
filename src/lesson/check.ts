@@ -729,6 +729,13 @@ function checkNote(lesson: Lesson, note: Note, pos: Chess, path: string, report:
     ? notOneOf(Object.keys(AI_MODELS), note.model)
     : note.generated && 'is missing on a generated note, so the app could not credit it';
   if (modelProblem) report(`${path}.model`, modelProblem);
+  if (note.watch) {
+    const { video, at } = note.watch;
+    if (!lesson.sources.some(({ url }) => url === video))
+      report(`${path}.watch.video`, `${video} is not one of the lesson's sources`);
+    if (!Number.isInteger(at) || at < 0)
+      report(`${path}.watch.at`, `${at} is not a whole number of seconds`);
+  }
   note.ideas?.forEach((idea, j) => {
     const problem =
       checkIdea(idea, pos) ??

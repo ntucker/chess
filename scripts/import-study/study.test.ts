@@ -10,6 +10,7 @@ import {
   parseStudy,
   withoutLeadComments,
   trapPosition,
+  videoMoment,
   withoutLines,
   withReplies,
   withTrapStarts,
@@ -27,7 +28,25 @@ const chapter = (title: string, moves: string, fen?: string) =>
     '',
   ].join('\n');
 
+describe('videoMoment', () => {
+  it.each([
+    ['[%ts 5:12] The bishop eyes f7.', 312],
+    ['The bishop eyes f7. [%ts 1:02:05]', 3725],
+  ])('reads the time out of %s', (comment, at) => {
+    expect(videoMoment(comment)).toEqual({ text: 'The bishop eyes f7.', at });
+  });
+
+  it('leaves a comment without one as it is', () => {
+    expect(videoMoment('The bishop eyes f7.')).toEqual({ text: 'The bishop eyes f7.' });
+  });
+});
+
 describe('parseStudy', () => {
+  it("keeps a comment's video time apart from its words", () => {
+    const [{ moves }] = parseStudy('1. e4 { [%ts 0:38] White takes the centre. } *', () => true);
+    expect(moves[0]).toMatchObject({ comment: 'White takes the centre.', watch: 38 });
+  });
+
   it('writes castling in a comment with letters', () => {
     const [{ moves }] = parseStudy(
       '1. e4 { Later 5.0-0 and 6.0-0-0 are both fine. } *',

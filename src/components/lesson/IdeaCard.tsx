@@ -6,6 +6,7 @@ import { StyleSheet, View } from 'react-native';
 import type { Tone } from '@/board/drawing';
 import { hovers, keyboardFocused } from '@/board/pointer';
 import { Eyebrow, useLabelled } from '@/components/Eyebrow';
+import { opensUrl } from '@/components/ExternalLink';
 import { Notation } from '@/components/Notation';
 import { verdictText, type VerdictWords } from '@/components/QualityBadge';
 import { Tip } from '@/components/Tip';
@@ -13,7 +14,15 @@ import { Transport } from '@/components/Transport';
 import type { Color } from '@/game/replay';
 import { ideaTone } from '@/lesson/drawings';
 import type { PlayedBack } from '@/lesson/guidance';
-import { AI_MODELS, type AiModel, type Evaluation, type Lesson } from '@/lesson/lesson';
+import {
+  AI_MODELS,
+  type AiModel,
+  clockTime,
+  type Evaluation,
+  type Lesson,
+  momentUrl,
+  type VideoMoment,
+} from '@/lesson/lesson';
 import type { BoardIdea, BoardNote } from '@/lesson/mistakes';
 import type { Playback, Playing } from '@/lesson/useLesson';
 import type { ShownNote } from '@/lesson/view';
@@ -286,7 +295,7 @@ export function NoteView({
           </Text>
         ) : null}
       </Stack>
-      {original || playable || creditedModel ? (
+      {original || playable || creditedModel || note.watch ? (
         <View style={styles.actions}>
           {playing ? (
             <PlayingControls playing={playing} goto={playback.goto} stop={playback.stop} />
@@ -324,6 +333,7 @@ export function NoteView({
               )}
             </Pressable>
           ) : null}
+          {note.watch ? <WatchLink moment={note.watch} /> : null}
           {creditedModel ? <ModelMark model={creditedModel} /> : null}
         </View>
       ) : null}
@@ -345,6 +355,23 @@ export function ModelMark({
     <Tip tip={tip} style={styles.model}>
       <Ionicons name="sparkles" size={14} color={theme.semantic.color.textSecondary} />
     </Tip>
+  );
+}
+
+/** Opens the video the note comes from where it explains the note, showing that moment's time. */
+function WatchLink({ moment }: { readonly moment: VideoMoment }) {
+  const time = clockTime(moment.at);
+  return (
+    <Button
+      {...opensUrl(momentUrl(moment))}
+      size="sm"
+      variant="ghost"
+      accessibilityRole="link"
+      accessibilityLabel={`Watch the video from ${time}`}
+    >
+      <Ionicons name="videocam-outline" size={14} />
+      {` ${time}`}
+    </Button>
   );
 }
 

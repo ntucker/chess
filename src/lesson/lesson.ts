@@ -407,9 +407,33 @@ export interface Note<I = Idea> {
   readonly model?: AiModel;
   /** What the board draws; none means the note is text only. */
   readonly ideas?: readonly I[];
+  /** Where a video among the lesson's sources explains what the note says. */
+  readonly watch?: VideoMoment;
 }
 
 export const MAX_NOTE_WORDS = 20;
+
+/** A moment in a video the lesson credits. */
+export interface VideoMoment {
+  /** The video: the `url` of one of `Lesson.sources`. */
+  readonly video: string;
+  /** Seconds from its start. */
+  readonly at: number;
+}
+
+/** A link that starts `video` at `at`: YouTube's `t` parameter, which other players ignore. */
+export function momentUrl({ video, at }: VideoMoment): string {
+  const url = new URL(video);
+  url.searchParams.set('t', `${at}s`);
+  return url.toString();
+}
+
+/** `seconds` as a video player shows it: 312 is "5:12", 3725 is "1:02:05". */
+export function clockTime(seconds: number): string {
+  const [h, m, s] = [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60];
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return h > 0 ? `${h}:${pad(m)}:${pad(s)}` : `${m}:${pad(s)}`;
+}
 
 /**
  * The AI models the importer asks (scripts/import-study/convert/claude.ts),

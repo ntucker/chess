@@ -166,6 +166,7 @@ async function main() {
       ...read.map((chapter) => ({
         ...chapter,
         source,
+        ...(lichess?.video && { video: lichess.credit.url }),
         ...(writtenFor && { writtenFor }),
         ...(recommends && { recommends }),
         ...(namedFrom && { namedFrom, cut: true }),

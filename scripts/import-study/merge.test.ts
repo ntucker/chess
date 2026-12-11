@@ -1,7 +1,7 @@
 import { describe, expect, it } from '@jest/globals';
 import { settledAnalysis } from '@/evaluation/evaluation';
 import { checkLesson } from '@/lesson/check';
-import { keyAfter, SAMPLE } from '@/lesson/lesson.fixture';
+import { keyAfter, SAMPLE, uciLine } from '@/lesson/lesson.fixture';
 
 import { fillBook } from './engineCheck';
 import { extractChapter } from './extract';
@@ -227,6 +227,27 @@ describe('mergeChapters with several sources', () => {
     expect(book('d4')).toEqual(['d7d5']);
     expect(book('d4', 'd5', 'c4')).toEqual(['c7c6']);
     expect(book('c4')).toEqual(['e7e5']);
+  });
+
+  it('links the notes of a video to where it explains them', () => {
+    const video = 'https://www.youtube.com/watch?v=test';
+    const watched = parseStudy(
+      '[ChapterName "Video"]\n\n1. d4 d5 { [%ts 1:05] Black holds the centre. } 2. c4 { White strikes at it. } *\n',
+      () => true,
+    ).map((chapter) => ({ ...chapter, source: 0, video }));
+    const lesson = mergeChapters(
+      { id: 'test', title: 'Test', side: 'black', sources: SAMPLE.sources },
+      watched,
+      watched.map((chapter) => extractChapter(chapter, 'black')),
+    );
+    const notes = (...sans: string[]) => {
+      const pos = lesson.positions[keyAfter(...sans.slice(0, -1))];
+      return pos.moves.find(({ uci }) => uci === uciLine(...sans).at(-1))?.notes;
+    };
+    expect(notes('d4', 'd5')).toEqual([
+      { text: 'Black holds the centre.', watch: { video, at: 65 } },
+    ]);
+    expect(notes('d4', 'd5', 'c4')).toEqual([{ text: 'White strikes at it.' }]);
   });
 
   it("follows a later guide's side line under a move the main guide recommends", () => {

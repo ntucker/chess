@@ -176,9 +176,15 @@ function addChapter(
     tree.move(move.before, move.uci);
     if (book.has(move)) recommend(move);
   }
+  // A note from a video links to where it explains it.
+  const watched = (text: StudyNote, from: StudyMove): StudyNote =>
+    chapter.video && from.watch !== undefined
+      ? { ...text, watch: { video: chapter.video, at: from.watch } }
+      : text;
   for (const { move, note: text, source: from } of moveNotes)
-    note(tree.move(move.before, move.uci), text, from.intro);
-  for (const { pos, note: text } of positionNotes) note(tree.entry(positionKey(pos)), text);
+    note(tree.move(move.before, move.uci), watched(text, from), from.intro);
+  for (const { pos, note: text, source: from } of positionNotes)
+    note(tree.entry(positionKey(pos)), watched(text, from));
   for (const choice of choices) {
     if (say(choice.move) === 'closed') {
       block(choice.move);
