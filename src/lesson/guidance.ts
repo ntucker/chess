@@ -345,8 +345,9 @@ export const listsTopMoves = (view: LessonView, mode: LessonMode) =>
 export type Searched = 'none' | 'started' | 'final' | 'failed';
 
 /**
- * The candidate to search where it leads next, for its verdict: listed, or
- * a rare one pointed at or dragged where the list hides it; one the board's
+ * The row to search where it leads next, for its verdict: one the list
+ * shows and Stockfish judges, or one judged off the list and pointed at or
+ * dragged; one the board's
  * analysis doesn't judge (`Guidance.verdicts`), or judges a mistake without
  * the reply that punishes it (its `refutation`), once the board's own
  * searches are done (`ready`: its analysis final, its move labelled or that
@@ -370,12 +371,23 @@ export function verdictSearch(
     const verdict = verdicts.get(uci);
     return verdict && (verdict.refutation !== undefined || !isMistake(verdict.quality));
   };
+  // Stockfish's own rows are judged only where they are a trap's mistake.
+  const judgedTop = shown.top.filter(({ move }) => verdicts.has(move.uci));
+  const listed = [
+    ...shown.candidates,
+    ...shown.stepRows,
+    ...judgedTop,
+    ...(rareShown ? shown.rare : []),
+  ];
+  // Pointed at or dragged, a move judged off the list searches too: a rare
+  // one the list hides, or Stockfish's own row that is a trap's mistake.
   const pointed = previewedCandidate(shown.preview)?.move.uci;
-  // A rare move the list hides still searches while pointed at or dragged.
-  const rare = shown.rare.filter(({ move }) => rareShown || move.uci === pointed);
-  const waiting = [...shown.candidates, ...shown.stepRows, ...rare]
-    .map(({ move }) => move.uci)
-    .filter((uci) => !settled(uci) && searchOf(uci) !== 'final');
+  const judged =
+    pointed !== undefined &&
+    (verdicts.has(pointed) || shown.rare.some(({ move }) => move.uci === pointed));
+  const waiting = [...listed.map(({ move }) => move.uci), ...(judged ? [pointed] : [])].filter(
+    (uci) => !settled(uci) && searchOf(uci) !== 'final',
+  );
   return (
     waiting.find((uci) => searchOf(uci) === 'started') ??
     waiting.find((uci) => uci === pointed) ??
@@ -475,8 +487,8 @@ export function guidance(input: GuidanceInput): Guidance {
   const withRare = choices ? view.candidates : [];
   const candidates = withRare.filter(({ rare }) => !rare);
   const trap = view.trap && trapShown(view, view.trap) ? view.trap : undefined;
-  const landed = trap ? [{ idea: trap.trap, at: trap.note.after }] : [];
-  const playable = [...ideas.filter(playsBack), ...landed];
+  const landedIdea = trap ? [{ idea: trap.trap, at: trap.note.after }] : [];
+  const playable = [...ideas.filter(playsBack), ...landedIdea];
   const playing = playingNote && notePlayback(playable, playingNote);
   // A note with nothing to draw on the board's position leaves the board as it
   // is: a text note, or one about another position (the one a move was played in).
@@ -531,7 +543,7 @@ export function guidance(input: GuidanceInput): Guidance {
         playing,
         pointed: pointedNote,
         playable,
-        lessonTraps: lessonTraps(view, allowed, landed),
+        lessonTraps: lessonTraps(view, allowed, landedIdea),
       })
     : undefined;
   return {
@@ -751,8 +763,8 @@ const hasTrap = (note: BoardNote) => note.ideas?.some(isLearnerTrap) ?? false;
  * the position, not the position's own notes, which would hint at the move;
  * a trap's warning only with traps shown.
  */
-const beforeMove = ({ note, before }: ShownNote, showTraps: boolean) =>
-  hasTrap(note) ? showTraps : before !== undefined;
+const beforeMove = (shown: ShownNote, showTraps: boolean) =>
+  hasTrap(shown.note) ? showTraps : !isPositionNote(shown);
 
 /**
  * Whether news that comes with the line's move `ply` (a trap's last move, a

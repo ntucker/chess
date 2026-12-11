@@ -1000,7 +1000,7 @@ describe('verdictSearch', () => {
     expect(verdictSearch(dragged, false, true, searched)).toBe('h2h3');
   });
 
-  it("doesn't search Stockfish's own row pointed at, which gets no verdict", () => {
+  it("searches Stockfish's own row only where it is judged", () => {
     // White's turn after 3...c5, where the list adds Stockfish's best.
     const engine = { best: 'g1e2', top: ['g1e2'], final: true, verdicts: new Map() };
     const pointer = { at: 'row', uci: 'g1e2' } as const;
@@ -1008,6 +1008,10 @@ describe('verdictSearch', () => {
     expect(previewedCandidate(pointing.preview)?.move.uci).toBe('g1e2');
     const searched = (uci: string) => (uci === 'g1e2' ? 'none' : 'final');
     expect(verdictSearch(pointing, false, true, searched)).toBeUndefined();
+    // One that is a trap's mistake is judged, so it searches for the reply that punishes it.
+    const judged = { ...engine, verdicts: new Map([['g1e2', MISTAKE]]) };
+    const listing = shown([...ADVANCE, 'c5'], 'explore', {}, { engine: judged });
+    expect(verdictSearch(listing, false, true, searched)).toBe('g1e2');
   });
 
   it('searches nothing where the list shows no verdicts', () => {
