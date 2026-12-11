@@ -2,6 +2,8 @@
  * How the app credits the sources lessons are made from: the names it gives
  * them, which it credits, and how it groups them.
  */
+import { groupBy } from '@/group';
+
 import { type License, onDomain, type LessonSource } from './lesson';
 import type { LessonIndex } from './openings';
 
@@ -113,18 +115,6 @@ const groupKey = (source: LessonSource) =>
     isLichessStudy(source) ? 'lichess study' : `${new URL(source.url).hostname}\n${source.author}`,
     source.license?.name ?? '',
   ].join('\n');
-
-/** `items` by `keyOf`, each key's items in order, the keys in the order first seen. */
-function groupBy<T>(items: readonly T[], keyOf: (item: T) => string): Map<string, T[]> {
-  const groups = new Map<string, T[]>();
-  for (const item of items) {
-    const key = keyOf(item);
-    const group = groups.get(key) ?? [];
-    groups.set(key, group);
-    group.push(item);
-  }
-  return groups;
-}
 
 /** What a page's title puts between its book's title and its own ("Chess Opening Theory, 1.e4 c6"). */
 const TITLE_SEPARATOR = ', ';
