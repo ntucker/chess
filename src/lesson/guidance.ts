@@ -75,6 +75,11 @@
  *   wherever its pieces stand, on the learner's turn too (unlike the
  *   refutation's arrow). An opportunity row marks its own trap in place of
  *   its set-up's labels, under the same switches (`trapsMarked`).
+ *   Practice marks a trap only once the learner has answered its mistake,
+ *   found or missed, at rest (`answeredTrap`): a confirmation, or the hint
+ *   after a miss. The exception is a trap note the learner plays back: the
+ *   playback shows its answer anyway, so its pieces are marked as in
+ *   Explore, with no "Arrows" switch to turn them off.
  * - The label of the move just played (best, mistake...) is badged on its
  *   piece only in Explore with "Arrows" on too. Like the refutation, it
  *   judges the move, and Practice keeps judgments off the board: the
@@ -106,7 +111,7 @@
  */
 import { type EngineVerdict, isMistake, type MoveQuality } from '@/analysis/quality';
 import { lastStep, parsePositionKey } from '@/game/replay';
-import { type Acts, type Cue, payoffAt } from '@/opportunity/cue';
+import { type Acts, type Cue, followedTo, payoffAt } from '@/opportunity/cue';
 import type { Settings } from '@/settings/settings';
 
 import { cached } from './cache';
@@ -257,11 +262,16 @@ export interface Guidance {
   /** A trap the line fell into, while it shows (see `trapShown`). */
   readonly trap?: LandedTrap;
   /**
-   * Whether the board marks the pieces traps need: `markedTrap`'s, and an
-   * opportunity row's own. Only in Explore with "Arrows" on.
+   * Whether Explore marks the pieces traps need: `markedTrap`'s, and an
+   * opportunity row's own. Only in Explore with "Arrows" on; Practice's mark
+   * (`answeredTrap`) doesn't ask it.
    */
   readonly trapsMarked: boolean;
-  /** The trap whose pieces the board marks (`markedTrap`), besides an opportunity row's own. */
+  /**
+   * The trap whose pieces the board marks, besides an opportunity row's own:
+   * Explore's (`markedTrap`); in Practice the one just answered (`answeredTrap`),
+   * or a trap note's playing back, as Explore marks it.
+   */
   readonly markedTrap?: MarkedTrap;
   /**
    * Where `trap`'s note shows: on its own card, or with the cue that teaches
@@ -582,7 +592,11 @@ export function guidance(input: GuidanceInput): Guidance {
     quality: engineMarksShown ? input.quality : undefined,
     trap,
     trapsMarked: engineMarksShown,
-    markedTrap: marked,
+    markedTrap: explore
+      ? marked
+      : playing
+        ? ideaTrap(playing)
+        : answeredTrap(view, opportunity, resting),
     trapIn: trap && (withCue ? 'cue' : 'card'),
     acts,
     opportunity,
@@ -678,6 +692,32 @@ function ideaTrap(shown: ShownIdea | undefined): MarkedTrap | undefined {
 
 /** `ideaTrap` per trap idea and board, since the board asks again on every pointer move. */
 const ideaTraps = new WeakMap<BoardIdea, Map<PositionKey, MarkedTrap | undefined>>();
+
+/**
+ * In Practice, the trap of the mistake the learner just answered, found or
+ * missed (`Guidance.opportunity`), while the board is at rest: its marks
+ * confirm the answer found, the line's or another the guide books, or hint
+ * at the line's answer missed. Example: in the Berlin's 4.d3 Ne7 5.Nxe5?,
+ * the trap is marked once the learner plays 5...c6, the answer, and also
+ * after any other move. They stay off while the learner has a payoff move to
+ * find (`payoffToFind`), since they would point at it.
+ */
+const answeredTrap = (
+  view: LessonView,
+  cue: Cue | undefined,
+  resting: boolean,
+): MarkedTrap | undefined =>
+  cue && resting && !payoffToFind(view, cue)
+    ? { board: cue.key, answer: cue.found && cue.tried ? cue.tried : cue.line[1] }
+    : undefined;
+
+/**
+ * The learner is to play the next of `cue`'s payoff moves, the game still
+ * on its line: Practice tests that move. Example: after the Berlin's 6.Bc4?
+ * Qa5+ 7.Nc3, the learner has 7...Qxe5 to find.
+ */
+const payoffToFind = (view: LessonView, cue: Cue): boolean =>
+  view.learnerToMove && view.ply <= followedTo(cue) && payoffAt(cue, view.ply) === 'playing';
 
 /** The learner's move among `steps` that punishes the mistake just played, if any. */
 function punishingAnswer(steps: ReadonlyMap<Uci, TrapStep> | undefined): Uci | undefined {
@@ -817,7 +857,7 @@ const alongLine = (view: LessonView, last: number, ends: boolean): boolean =>
 export function cueActs(view: LessonView, mode: LessonMode, picking: boolean): Acts | undefined {
   const { cue } = view;
   if (!cue || mode !== 'explore' || picking || view.ply < cue.ply) return undefined;
-  const shown = alongLine(view, cue.ply - 1 + cue.followed, cue.followed === cue.line.length);
+  const shown = alongLine(view, followedTo(cue), cue.followed === cue.line.length);
   return shown ? { cue, replied: view.ply > cue.ply, payoff: payoffAt(cue, view.ply) } : undefined;
 }
 
@@ -831,7 +871,7 @@ function answerShown(view: LessonView, cue: Cue): boolean {
   if (cue.tried === undefined || view.ply <= cue.ply) return false;
   const last = cue.ply - 1 + Math.max(cue.followed, 2);
   // The game plays a move past the line's moves it follows: off the line.
-  const left = view.keys.length > cue.ply + cue.followed;
+  const left = view.keys.length - 1 > followedTo(cue);
   return alongLine(view, last, left || cue.followed === cue.line.length);
 }
 
