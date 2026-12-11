@@ -69,15 +69,18 @@ const hosts = (heard: Request[] = [], first: Answers = known) =>
 
 const asking = () => {};
 
-/** White's guide from the start, as [the moves before, a move, whether it is a book move]. */
-function whiteGuide(lines: readonly (readonly [string, string, boolean?])[]): Lesson {
+/** `side`'s guide from the start, as [the moves before, a move, whether it is a book move]. */
+function guideOf(
+  lines: readonly (readonly [string, string, boolean?])[],
+  side: Lesson['side'] = 'white',
+): Lesson {
   const positions: Record<PositionKey, LessonPosition> = {};
   for (const [before, san, book] of lines) {
     const key = reached(before).key;
     const move = { uci: uciOf(`${before} ${san}`), ...(book && { book: true }) };
     positions[key] = at([...(positions[key]?.moves ?? []), move]);
   }
-  return { ...testLesson(positions), side: 'white' };
+  return { ...testLesson(positions), side };
 }
 
 /** The fixture's answers with these games played after each line, and none elsewhere. */
@@ -142,9 +145,48 @@ describe('exitsOf', () => {
     ]);
   });
 
+  it("drops a reply of Maia's that the counts play rarely once another way in lifts the position", async () => {
+    // Black's guide 1.Nf3 d5 2.d4 Nf6, which 1.d4 d5 2.Nf3 transposes to, where it lists 3.c4.
+    const lesson = guideOf(
+      [
+        ['', 'Nf3'],
+        ['', 'd4'],
+        ['Nf3', 'd5', true],
+        ['d4', 'd5', true],
+        ['Nf3 d5', 'd4'],
+        ['Nf3 d5', 'c4'],
+        ['d4 d5', 'Nf3'],
+        ['Nf3 d5 d4', 'Nf6', true],
+        ['Nf3 d5 d4 Nf6', 'c4'],
+      ],
+      'black',
+    );
+    // 60 games play 2.d4 after 1.Nf3 d5, too few to read the counts after 2...Nf6, so Maia's
+    // 3.e3, half the time, is walked first; then 2,000 games of 1.d4 d5 2.Nf3 lift it, where
+    // 3% play 3.e3, under the share an exit needs.
+    const games = counted({
+      '': { Nf3: 900, d4: 100 },
+      'Nf3 d5': { d4: 60, c4: 60 },
+      'd4 d5': { Nf3: 2000 },
+      'Nf3 d5 d4 Nf6': { c4: 970, e3: 30 },
+    });
+    const nf6 = reached('Nf3 d5 d4 Nf6');
+    const answers: Answers = {
+      ...games,
+      estimate: ({ key }) =>
+        maiaReplies(
+          key === nf6.key
+            ? { [uciOf('Nf3 d5 d4 Nf6 e3')]: 0.5, [uciOf('Nf3 d5 d4 Nf6 c4')]: 0.5 }
+            : {},
+        ),
+    };
+    const picks = [reached('Nf3').line, reached('d4').line];
+    expect(await exitsOf(lesson, [fakeHost(answers)], picks, asking)).toEqual([]);
+  });
+
   it('keeps the share a band was asked for, and the first line, when a later move order walks an exit again', async () => {
     // White's guide 1.Nf3 {Nf6, g6} 2.g3 {g6, Nf6} 3.Bg2, after which 3...d5 leaves it.
-    const lesson = whiteGuide([
+    const lesson = guideOf([
       ['', 'Nf3', true],
       ['Nf3', 'Nf6'],
       ['Nf3', 'g6'],
@@ -180,7 +222,7 @@ describe('exitsOf', () => {
 
   it('leaves out a move into a position the guide reaches by another move order', async () => {
     // 2...g6 isn't listed after 1...Nf6 2.g3, but the guide gets there by 1...g6 2.g3 Nf6.
-    const lesson = whiteGuide([
+    const lesson = guideOf([
       ['', 'Nf3', true],
       ['Nf3', 'Nf6'],
       ['Nf3', 'g6'],
@@ -199,7 +241,7 @@ describe('exitsOf', () => {
 
   it('walks on past a move into a position only a guide line nobody plays reaches', async () => {
     // As above, but nobody plays the guide's 2...Nf6, so the walk meets 3.Bg2 only by 2...g6.
-    const lesson = whiteGuide([
+    const lesson = guideOf([
       ['', 'Nf3', true],
       ['Nf3', 'Nf6'],
       ['Nf3', 'g6'],
@@ -225,7 +267,7 @@ describe('exitsOf', () => {
 
   it('measures reach from where the picks part, so a rarely played pick counts little', async () => {
     // Two picks, 2.g3 after 1...Nf6 (99%) or 1...g6 (1%), each with 2...d5 off the guide.
-    const lesson = whiteGuide([
+    const lesson = guideOf([
       ['', 'Nf3', true],
       ['Nf3', 'Nf6'],
       ['Nf3', 'g6'],
@@ -247,7 +289,7 @@ describe('exitsOf', () => {
 
   it('counts our two book moves into one position once, since we play one of them', async () => {
     // 2.g3 and 2.d4 meet again after 2...Nf6 3.d4 or 3.g3, where 3...e6 leaves the guide.
-    const lesson = whiteGuide([
+    const lesson = guideOf([
       ['', 'Nf3', true],
       ['Nf3', 'd5'],
       ['Nf3 d5', 'g3', true],

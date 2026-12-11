@@ -189,7 +189,12 @@ function exitWalk(
       }
     }
   }
-  return { requests, leaving, reach: walk.reachOf() };
+  // Only the replies the walk still holds: a lift may have forgotten the rest (`Walk.holds`).
+  return {
+    requests,
+    leaving: leaving.filter(({ next }) => walk.holds(next)),
+    reach: walk.reachOf(),
+  };
 }
 
 /**
