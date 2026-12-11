@@ -380,6 +380,23 @@ describe('CandidateList', () => {
     expect(tips).toBe(1);
   });
 
+  it('describes a row with what its tooltips explain, and what a press does', () => {
+    const tip = 'Percentages: who plays each move.';
+    const described = render(
+      { candidates: SHARED, rare: [], shareTip: tip, density: 'compact', playable: true },
+      (host) =>
+        [...host.querySelectorAll('[role="button"]')].map((row) => {
+          const id = row.getAttribute('aria-describedby');
+          return id && host.querySelector(`[id="${id}"]`)?.textContent;
+        }),
+    );
+    // A compact list says whose games the shares count on the top share only.
+    expect(described).toEqual([
+      `Plays this move. Percentages: who plays each move`,
+      'Plays this move',
+    ]);
+  });
+
   it("shows a Stockfish row's change label, and says its description", () => {
     const engine = {
       ...COMMON,
@@ -401,7 +418,9 @@ describe('CandidateList', () => {
     expect(rows({ rare: [], engineBest: best })).toEqual([
       ['Nf3the Nf3 line', 'Nf3'],
       [
-        "Bb4+Top engine move: Stockfish's best reply here, not one the guide teaches.the Bb4+ line",
+        // Its tip, and the same words hidden as the row's description.
+        "Bb4+Top engine move: Stockfish's best reply here, not one the guide teaches.the Bb4+ line" +
+          "Top engine move: Stockfish's best reply here, not one the guide teaches",
         'Bb4+, top engine move',
       ],
     ]);

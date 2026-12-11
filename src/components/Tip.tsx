@@ -26,7 +26,9 @@ interface Props {
  * `children` with `tip` beside them while asked for: a mouse resting on
  * them, keyboard focus landing inside them, or a tap. Screen readers read
  * the tip after `children`, so the words reach everyone without taking room
- * on the screen.
+ * on the screen; inside a control with its own label (a list row), which
+ * screen readers read in place of its content, the control says the tip as
+ * its hint (`useSpokenHint`).
  *
  * ```tsx
  * <Tip tip="Blunder: gave away 20% or more of your winning chances.">

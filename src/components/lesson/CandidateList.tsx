@@ -23,6 +23,7 @@ import { Eyebrow, useLabelled } from '@/components/Eyebrow';
 import { Notation } from '@/components/Notation';
 import { chanceText, type EngineVerdict, lostPercent, shareText } from '@/analysis/quality';
 import { qualityTip, TippedBadge, verdictText } from '@/components/QualityBadge';
+import { useSpokenHint } from '@/components/SpokenHint';
 import { HeadingTip, InfoMark, Tip } from '@/components/Tip';
 import type { Mark } from '@/progress/progress';
 import { NARROW_CSS_LOADS, spokenOnly } from '@/theme/narrow';
@@ -425,6 +426,17 @@ function Row({
   const point = () => onPoint(move.uci);
   // The guide's book move, or one an opportunity's line adds.
   const book = bookLabel(move);
+  // What the row's tooltips explain, which its label only names, then what a press does.
+  const [hinted, hintText] = useSpokenHint(
+    sentences([
+      playable && 'Plays this move',
+      book && qualityTip(book),
+      topEngine && TOP_ENGINE_TIP,
+      namesTip,
+      afterMove !== undefined && (afterMove === 'done' ? SET_UP.next : SET_UP.afterMove),
+      shareTip,
+    ]),
+  );
 
   return (
     <Pressable
@@ -444,7 +456,7 @@ function Row({
       ]
         .filter(Boolean)
         .join(', ')}
-      accessibilityHint={playable ? 'Plays this move' : undefined}
+      {...hinted}
       // Not disabled: the opponent's rows still preview while not playable.
       accessibilityState={{ disabled: !playable }}
       onPress={playable ? () => onPlay(candidate) : point}
@@ -561,6 +573,7 @@ function Row({
           <Progress size="sm" tone="accent" label={LOADING.detail} />
         </View>
       ) : null}
+      {hintText}
     </Pressable>
   );
 }
@@ -673,6 +686,13 @@ export function trapsTip(step: TrapStep): string | undefined {
 
 const MATES = 'Your answer mates';
 
+/** `parts` that are there, as one run of sentences: "Plays this move. Leads to …". */
+const sentences = (parts: readonly (string | false | undefined)[]) =>
+  parts
+    .filter((part): part is string => !!part)
+    .map((part) => part.replace(/\.$/, ''))
+    .join('. ') || undefined;
+
 /** What an opportunity's cost means, in its tooltip and its row's label. */
 const costTip = (cost: string) =>
   `An opportunity: this mistake gives away ${cost} of the winning chances`;
@@ -684,7 +704,7 @@ const TOP_ENGINE_TIP = "Top engine move: Stockfish's best reply here, not one th
 /**
  * `children` with `tip` in a tooltip where there is one, as wide as they
  * need: whose games a share counts, or the traps a caption counts. The words
- * stay out of the panel until asked for; screen readers read them after `children`.
+ * stay out of the panel until asked for; screen readers hear them in the row's hint.
  */
 function MaybeTip({ tip, children }: { readonly tip?: string; readonly children: ReactNode }) {
   return tip ? (
