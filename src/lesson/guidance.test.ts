@@ -359,11 +359,12 @@ describe('guidance', () => {
       ).toBeUndefined();
     });
 
-    it("draws it in place of the guide's arrow for the same move, which stays listed", () => {
+    it("leaves it to the guide's arrow for the same move, which matches its list row", () => {
       // After MAIN the guide gives White e5, exd5, Nc3 and Nd2.
-      const marked = shown(MAIN, 'explore', {}, { refutation: 'e4e5' });
-      expect(marked.candidates.map(({ san }) => san)).toEqual(['e5', 'exd5', 'Nc3', 'Nd2']);
-      expect(marked.drawnCandidates.map(({ san }) => san)).toEqual(['exd5', 'Nc3', 'Nd2']);
+      const engine = { best: 'e4e5', top: [], final: true };
+      const marked = shown(MAIN, 'explore', {}, { engine, refutation: 'e4e5' });
+      expect(marked).toMatchObject({ refutation: undefined, best: undefined });
+      expect(marked.drawnCandidates.map(({ san }) => san)).toEqual(['e5', 'exd5', 'Nc3', 'Nd2']);
     });
   });
 

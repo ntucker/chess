@@ -18,7 +18,7 @@ import {
 } from 'chessops/types';
 import { makeSquare, opposite, parseSquare, parseUci } from 'chessops/util';
 
-import { type Drawing, moveArrow, refutationArrow, type Tone } from '@/board/drawing';
+import { type Drawing, engineArrow, moveArrow, type Tone } from '@/board/drawing';
 import { parsePositionKey, pieceAt, playLine, type Position } from '@/game/replay';
 import { NO_PARTS } from '@/opportunity/trapParts';
 
@@ -66,8 +66,8 @@ export function lessonDrawings(guidance: Guidance, shown: PositionKey, learner: 
     ...(opportunity ? opportunityDrawings(opportunity, learner, guidance.trapsMarked) : []),
     ...candidateDrawings(guidance.drawnCandidates, opportunities, main),
     ...ideasDrawings(ideas, shown, learner),
-    ...bestDrawings(guidance.best),
-    ...refutationArrow(guidance.refutation),
+    ...engineArrow(guidance.best),
+    ...engineArrow(guidance.refutation),
     // An opportunity row's preview draws only its own moves, even at the trap's landing.
     ...(guidance.trap && !opportunity ? landedTrapDrawings(guidance.trap, shown) : []),
     ...(guidance.markedTrap ? trapDrawings(guidance.markedTrap, shown) : []),
@@ -210,12 +210,18 @@ function baitSquare(row: OpportunityPreview): SquareName | undefined {
 function setupDrawings({ at, mistake, reply, mates }: SetupPreview, trap: ShownParts): Drawing[] {
   const king = mates ? kingSquare(at) : undefined;
   const mated = king !== undefined && !trap.targets.includes(king) ? makeSquare(king) : undefined;
-  return [
-    moveArrow(mistake, 'danger', 1),
-    ...(reply ? [moveArrow(reply, 'main', 2)] : []),
-    ...(mated ? rings([mated], 'target') : []),
-  ];
+  return [...punishedMistake(mistake, reply, 'main'), ...(mated ? rings([mated], 'target') : [])];
 }
+
+/**
+ * A mistake (1) in the danger tone and the reply that punishes it (2) in the
+ * `replier` tone, its side's (`toneOf`), not the danger one: on the replier's
+ * move red would read as their own mistake.
+ */
+const punishedMistake = (mistake: Uci, reply: Uci | undefined, replier: Tone): Drawing[] => [
+  moveArrow(mistake, 'danger', 1),
+  ...(reply === undefined ? [] : [moveArrow(reply, replier, 2)]),
+];
 
 /**
  * A previewed guide row's last moves on the position before them, at once,
@@ -369,7 +375,11 @@ export function ideaDrawings(idea: BoardIdea, position: Chess, learner: Color): 
       ];
     case 'trap':
       // The tempting move and the reply that punishes it; the rest plays back.
-      return idea.moves.slice(0, 2).map((uci, n) => moveArrow(uci, tone, n + 1));
+      return punishedMistake(
+        idea.moves[0],
+        idea.moves[1],
+        toneOf(idea.learnerFalls ? opposite(learner) : learner, learner),
+      );
     case 'line':
       return [moveArrow(idea.moves[0], tone)];
     case 'structure':
@@ -533,10 +543,6 @@ const fileSquares = (files: readonly FileName[]) =>
 /** `side`'s pawns on `files`. */
 const filePawns = (board: Board, side: Color, files: readonly FileName[]) =>
   squaresOf(board.pieces(side, 'pawn').intersect(fileSquares(files)));
-
-/** Stockfish's best move, where guidance marks it (see `Guidance.best`). */
-const bestDrawings = (best: Uci | undefined): Drawing[] =>
-  best ? [moveArrow(best, 'engine')] : [];
 
 /**
  * A trap the line fell into, while the board shows where it landed: the
