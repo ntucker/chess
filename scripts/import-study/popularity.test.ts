@@ -170,6 +170,23 @@ describe('addPopularity', () => {
 
     expect(asked).toEqual([...RATING_BANDS.map(() => key()), ...RATING_BANDS.map(() => AFTER_C6)]);
   });
+  it("doesn't ask about an opponent's position kept only where the line ends", async () => {
+    const ended = lessonOf(
+      parseStudy(`[Event "🔵 01 Classical"]\n\n1. e4 c6 2. d4 d5 *\n`, () => true),
+    );
+    const ending: Lesson = {
+      ...ended,
+      positions: { ...ended.positions, [AFTER_D5]: { ...ended.positions[AFTER_C6], moves: [] } },
+    };
+    const asked = new Set<PositionKey>();
+    const explorer = async (at: PositionKey): Promise<ExplorerAnswer> => {
+      asked.add(at);
+      return { counts: { e2e4: 1000, d2d4: 1000 }, total: 1000 };
+    };
+    await addPopularity(ending, explorer, () => '2026-12-11');
+
+    expect([...asked]).toEqual([key(), AFTER_C6]);
+  });
 });
 
 describe('withEstimates', () => {

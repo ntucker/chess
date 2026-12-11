@@ -37,7 +37,7 @@ import {
   runFinder,
   settle,
 } from './finderHost';
-import { type Explorer, isCounted, recount } from './popularity';
+import { countedByPopularity, type Explorer, isCounted, recount } from './popularity';
 import { played } from './study';
 
 /** A find to write into a lesson, and what knowing it is worth in each of `RATING_BANDS`. */
@@ -209,7 +209,8 @@ export function withFinds(lesson: Lesson, finds: readonly LessonFind[]): Lesson 
  *
  * The counts can change the guide's choices, so each mark keeps the line it
  * had (`keepMistakeLines`): the line counted is the line played. Popularity,
- * which runs after, keeps the counts where it doesn't ask.
+ * which runs after, keeps them only where it doesn't count afresh
+ * (`countedByPopularity`): the learner's positions without a choice.
  */
 export async function addPathCounts(
   lesson: Lesson,
@@ -228,15 +229,17 @@ export async function addPathCounts(
 }
 
 /**
- * `lesson` with every position that carries counts counted afresh, for a
- * popularity rerun: popularity keeps the counts where it doesn't ask (a find's
- * path where the guide offers no choice), and the rerun's save keeps only the
- * answers asked, so no count outlives its answer.
+ * `lesson` with every position that carries counts popularity won't count
+ * afresh (`countedByPopularity`: a find's path where the learner has no
+ * choice) counted afresh, for a popularity rerun: the rerun's save keeps only
+ * the answers asked, so no count outlives its answer.
  */
 export const recountCounted = (lesson: Lesson, explorer: Explorer): Promise<Lesson> =>
   recountKeepingLines(
     lesson,
-    Object.keys(lesson.positions).filter((key) => isCounted(lesson.positions[key])),
+    Object.keys(lesson.positions).filter(
+      (key) => isCounted(lesson.positions[key]) && !countedByPopularity(lesson, key),
+    ),
     explorer,
   );
 

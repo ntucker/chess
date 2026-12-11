@@ -15,6 +15,9 @@ export const thinBy = (games: number | undefined) => games !== undefined && game
 export const thinInSomeBand = ({ games }: LessonPosition | SetupNode) =>
   games?.some(thinBy) ?? false;
 
+/** `move` without counts of its own: neither its games nor the Maia estimate that stands in for them. */
+export const uncounted = <M extends LessonMove>({ games: _, estimate: __, ...move }: M) => move;
+
 /** A rating band: an index into `Lesson.popularity.ratingBands`, or every band summed. */
 export type Band = number | 'all';
 

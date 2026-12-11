@@ -280,7 +280,7 @@ describe('addPathCounts', () => {
 });
 
 describe('recountCounted', () => {
-  it("asks again about every counted position, a find's path included, and no other", async () => {
+  it("asks again about the counted positions popularity won't count afresh: the learner's without a choice", async () => {
     const explorer: Explorer = async () => ({ counts: { e2e4: 1 }, total: 1 });
     const counted = await addPathCounts(withFinds(lessonWith(), [BA6]), [BA6], explorer);
     const asked = new Set<string>();
@@ -288,10 +288,10 @@ describe('recountCounted', () => {
       asked.add(key);
       return { counts: { e2e4: 2 }, total: 2 };
     });
-    const path = [keyAfter(), keyAfter('e4'), keyAfter('e4', 'e5'), keyAfter('e4', 'e5', 'Ba6')];
-    const rest = [keyAfter('e4', 'e5', 'Ba6', 'bxa6'), keyAfter('e4', 'e5', 'Ba6', 'bxa6', 'Nf3')];
-    expect([...asked].sort()).toEqual([...path, ...rest].sort());
-    expect(recounted.positions[keyAfter()].games).toEqual(RATING_BANDS.map(() => 2));
+    // 2.Ba6 is answered by 2...bxa6 or 2...Nxa6, a choice popularity counts; the White moves are all counted by it too.
+    const noChoice = [keyAfter('e4'), keyAfter('e4', 'e5', 'Ba6', 'bxa6', 'Nf3')];
+    expect([...asked].sort()).toEqual(noChoice.sort());
+    expect(recounted.positions[keyAfter('e4')].games).toEqual(RATING_BANDS.map(() => 2));
   });
 });
 
