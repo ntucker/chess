@@ -7,7 +7,7 @@ import { RATING_BANDS } from '@/lichess/explorer';
 import { MIN_GAMES } from '@/opportunity/limits';
 import { at as reached } from '@/opportunity/opportunity.fixture';
 import { known, OPENING } from '@/opportunity/setups.fixture';
-import { type Answers, repliesFrom, type Request } from '@/opportunity/walk';
+import { type Answers, maiaReplies, repliesFrom, type Request } from '@/opportunity/walk';
 
 import { exitSetups, exitsOf } from './exitSetups';
 import { at, testLesson } from './fixture';
@@ -76,9 +76,35 @@ describe('exitsOf', () => {
     expect(await exitsOf(exitLesson(), rare, [PICK], asking)).toEqual([]);
   });
 
-  it('goes no further than a position too few games reach to judge by its counts', async () => {
+  it("reads Maia's estimate where too few games reach a position to judge by its counts", async () => {
     // Picked two plies earlier, the walk meets 4.Nxc6, whose replies no game counts.
-    expect(await exitsOf(exitLesson(), hosts(), [PICK.slice(0, -2)], asking)).toEqual([]);
+    const before = PICK.slice(0, -2);
+    expect(await exitsOf(exitLesson(), hosts(), [before], asking)).toEqual([]);
+    // Maia plays it every time.
+    const maia: Answers = {
+      ...known,
+      estimate: (spot) =>
+        spot.key === reached(OPENING.split(' ').slice(0, -2).join(' ')).key
+          ? maiaReplies({ [PICK.at(-2)!]: 1 })
+          : known.estimate(spot),
+    };
+    expect(await exitsOf(exitLesson(), hosts([], maia), [before], asking)).toEqual([
+      { line: reached(`${OPENING} d3`).line, reach: 0.6 },
+    ]);
+  });
+
+  it('leaves out an exit too few games reach, however often it is played there', async () => {
+    // 5.d3 is played in 60% of games there, but only 1% get there by the guide's 4.Nxc6: 4.d4 leaves first.
+    const few: Answers = {
+      ...known,
+      estimate: (spot) =>
+        spot.key === reached(OPENING.split(' ').slice(0, -2).join(' ')).key
+          ? maiaReplies({ [PICK.at(-2)!]: 0.01, [uciOf('e4 e5 Nf3 Nf6 Nxe5 Nc6 d4')]: 0.99 })
+          : known.estimate(spot),
+    };
+    expect(await exitsOf(exitLesson(), hosts([], few), [PICK.slice(0, -2)], asking)).toEqual([
+      { line: reached('e4 e5 Nf3 Nf6 Nxe5 Nc6 d4').line, reach: 0.99 },
+    ]);
   });
 
   it('asks nothing before where the lesson is picked', async () => {

@@ -28,7 +28,7 @@ import { args, flag, numberedAfter, write } from './cli';
 import { FIND_BAND, positionHost, settleFind } from './finderHost';
 
 const USAGE =
-  'Usage: yarn setups --from "<moves>" --side white|black [--band 1400] [--engines 4] [--setup-moves 10] [--our-moves 3] [--board-moves 3] [--plies 24] [--line-floor 0.02] [--sketches 300] [--top 30] [--estimate] [--out report.md]';
+  'Usage: yarn setups --from "<moves>" --side white|black [--band 1400] [--engines 4] [--setup-moves 10] [--our-moves 3] [--board-moves 3] [--plies 24] [--line-floor 0.02] [--sketches N] [--top 30] [--estimate] [--out report.md]';
 
 type ReportLimits = Pick<
   Limits,

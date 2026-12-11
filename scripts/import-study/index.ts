@@ -273,7 +273,7 @@ async function main() {
         ({ moves }) => moves,
       );
       const known = new Set(found.setups.map(({ line }) => walkTo(lesson.start, line)!.key));
-      const past = await exitSetups(counted, hosts, { picks, known });
+      const past = await exitSetups(counted, hosts, { picks, known, scouts });
       // In one call, so each set-up is judged against the lesson as given.
       lesson = writeSetups(lesson, [...found.setups, ...past.setups], {
         ...found.bestPlay,

@@ -7,36 +7,50 @@
  * past it the app keeps the lesson whatever the moves). The Italian's
  * 7.Nc3 lists only 7...d6, where 66% of lichess 1800 games play 7...Nxe4.
  *
- * Exits are found by walking the guide from where the lesson is picked, each
- * band's reach the product of its opponent moves' shares (ours count 1), and
- * kept where some band's reach of the exit is `EXIT_REACH` or more. From
- * each, most reached first, the live list's estimate (`estimateSetups`, with
- * `EXIT_LIMITS`) names the set-ups ahead in every band, and the best
- * `EXIT_CANDIDATES` of each band are measured in full and kept as the guide
- * step keeps a book move's (`measureEntering`, ./guideSetups.ts). Only the
- * trap lines are written (Nathaniel, 2026-12-11): `writeSetups` adds the
+ * Exits are found by walking the guide from where the lesson is picked, and
+ * kept where some band plays the move `RARE_SHARE` or more of the time and
+ * `EXIT_REACH` or more of its games get to it (`reachOf`: every move order
+ * the walk met counts). From each, most reached first, the live list's
+ * estimate (`estimateSetups`, with `EXIT_LIMITS`) names the set-ups ahead in
+ * every band, and the best `EXIT_CANDIDATES` of each band are measured and
+ * kept as the guide step keeps a book move's (`measureSources`,
+ * ./guideSetups.ts). Only the trap lines are written: `writeSetups` adds the
  * exit and the moves to the set-up, ours booked as found where the guide has
  * none, so the repertoire stays the study's.
  *
- * The exits share no budget with the book moves: they stop once the step has
- * asked for `budget` answers, counted as the guide step counts them, and the
- * exits left are reported as skipped, so a rerun cuts the same place.
+ * The exits share no budget with the book moves: the walk's answers count
+ * toward `budget`, and once the step has asked for that many the exits left
+ * are reported as skipped, so a rerun cuts the same place.
  */
 import type { Lesson, PositionKey, Uci } from '@/lesson/lesson';
 import { RARE_SHARE } from '@/lesson/select';
-import { RATING_BANDS } from '@/lichess/explorer';
+import { rankBy } from '@/opportunity/finder';
 import { type Limits, LIVE_SETUP_LIMITS } from '@/opportunity/limits';
 import { estimateSetups } from '@/opportunity/setups';
-import { legalChild, walkTo } from '@/opportunity/walk';
+import {
+  legalChild,
+  type Move,
+  type Node,
+  reachOf,
+  type Replies,
+  repliesAt,
+  walkTo,
+} from '@/opportunity/walk';
 
-import { allBands, type BandRequest, type FinderHost, settle } from './finderHost';
-import { budgeted, type GuideSetups, measureEntering } from './guideSetups';
-import { choiceOrder } from './setupLines';
+import { allBands, type BandRequest, type FinderHost, type HostGroup, settle } from './finderHost';
+import {
+  budgeted,
+  type GuideSetups,
+  inEach,
+  measureSources,
+  type SetupSource,
+  settleCounted,
+} from './guideSetups';
 
 /**
  * The least share of the games reaching where the lesson is picked that must
- * play an exit, in some band, for the step to look past it. In the Italian at
- * 1800, after 3.Bc4, 15 exits reach 1.2% or more and the largest 12.6%.
+ * get to an exit, in some band, for the step to look past it. In the Italian
+ * at 1800, after 3.Bc4, 15 exits reach 1.2% or more and the largest 12.6%.
  */
 export const EXIT_REACH = 0.01;
 
@@ -50,9 +64,9 @@ export const EXIT_CANDIDATES = 3;
  * How far the estimate looks past an exit, and how many positions it sketches
  * there, in the order it walks them (nearest first). Deeper and wider than the
  * live list (`LIVE_SETUP_LIMITS`, 6 plies and `LIVE_SETUP_SKETCHES`), since a
- * lesson ships what it finds once: from the Italian's 7...Nxe4 at 1800, 10
- * plies and 1,000 sketches find 8.O-O Nxc3 9.bxc3 Bxc3 10.Ng5 and 9.Re1+,
- * which 6 plies miss.
+ * lesson ships what it finds once. From the Italian's 7...Nxe4 at 1800 they
+ * find 8.O-O Nxc3 9.bxc3 Bxc3 10.Ng5 and 9.Re1+, though not 11...Na5 12.d6,
+ * nine plies on, which the live list finds from 11.d5.
  */
 export const EXIT_LIMITS: Partial<Limits> = { ...LIVE_SETUP_LIMITS, maxPlies: 10, sketches: 1_000 };
 
@@ -69,59 +83,50 @@ export interface ExitSetups extends GuideSetups {
 
 /**
  * The set-ups past `lesson`'s exits (see the file's comment), measured on
- * `hosts`, one per rating band of the lesson (`bandHosts`). `picks` are the
- * lines that pick the lesson (`IndexEntry.lines`); `known` are the set-up
- * positions already measured (the guide step's), which are skipped.
+ * `hosts`, one per rating band of the lesson (`bandHosts`), with `scouts` as
+ * `measureSources` uses them. `picks` are the lines that pick the lesson
+ * (`IndexEntry.lines`); `known` are the set-up positions kept already (the
+ * guide step's), which are skipped.
  */
 export async function exitSetups(
   lesson: Lesson,
   hosts: readonly FinderHost[],
   {
     picks,
-    known = new Set(),
+    known,
     budget = EXIT_BUDGET,
+    scouts,
   }: {
     readonly picks: readonly (readonly Uci[])[];
     readonly known?: ReadonlySet<PositionKey>;
     readonly budget?: number;
+    readonly scouts?: HostGroup['scouts'];
   },
 ): Promise<ExitSetups> {
-  let asked = 0;
-  const asking = (missing: number) => {
-    asked += missing;
-  };
-  const exits = await exitsOf(lesson, hosts, picks, asking);
-  const order = choiceOrder(lesson.popularity?.ratingBands ?? RATING_BANDS);
-  const measured = new Set(known);
-  const setups: ExitSetups['setups'][number][] = [];
-  const bestPlay: Record<PositionKey, number> = {};
-  const skipped: Uci[][] = [];
-  let differing = 0;
-  for (const exit of exits) {
-    if (asked >= budget) {
-      skipped.push([...exit.line]);
-      continue;
-    }
-    for (const line of await candidates(lesson, exit, hosts, asking)) {
-      const key = walkTo(lesson.start, line)!.key;
-      if (measured.has(key)) continue;
-      measured.add(key);
-      const at = await measureEntering(lesson, line, hosts, order, asking);
-      Object.assign(bestPlay, at.bestPlay);
-      if (!at.kept) continue;
-      differing += at.kept.differing;
-      setups.push(at.kept.setup);
-    }
-  }
-  return { setups, bestPlay, skipped, asked, differing, exits };
+  let walked = 0;
+  const exits = await exitsOf(lesson, hosts, picks, (missing) => {
+    walked += missing;
+  });
+  const sources: SetupSource[] = exits.map((exit) => ({
+    line: exit.line,
+    entering: (on, asking, together) => candidates(lesson, exit, on, asking, together),
+  }));
+  const found = await measureSources(lesson, sources, hosts, {
+    budget: budget - walked,
+    scouts,
+    known,
+  });
+  return { ...found, asked: found.asked + walked, exits };
 }
 
 /**
- * `lesson`'s exits, most reached first (ties: the shorter line, then the
- * line), each band's replies asked of `hosts` at every opponent position the
- * walk reaches; `asking` hears how many each round asks for. A position is
- * walked once, by the first line that reaches it, and a band goes no further
- * than a position too few of its games reach to judge by its counts (`thin`).
+ * `lesson`'s exits, most reached first (ties: by line), each band's replies
+ * asked of `hosts` at the opponent positions the walk reaches; `asking`
+ * hears how many each round asks for. A thin position is read by Maia's
+ * estimate (`repliesAt`). The walk goes on from a position while some band's
+ * games get there `EXIT_REACH` or more by one move order, and asks only
+ * those bands; an exit's reach then counts every move order the walk met
+ * (`reachOf`).
  */
 export async function exitsOf(
   lesson: Lesson,
@@ -129,94 +134,149 @@ export async function exitsOf(
   picks: readonly (readonly Uci[])[],
   asking: (missing: number) => void,
 ): Promise<Exit[]> {
-  const exits = await settle(
+  const starts = picks.flatMap((line) => walkTo(lesson.start, line) ?? []);
+  const walk = await settle(
     allBands(hosts),
-    (ask: (request: BandRequest) => void) => {
-      let waiting = false;
-      const found = new Map<string, Exit>();
-      const seen = new Set<PositionKey>();
-      const queue = picks.flatMap((line) => {
-        const node = walkTo(lesson.start, line);
-        return node ? [{ node, reach: hosts.map(() => 1) }] : [];
-      });
-      for (let next = queue.shift(); next; next = queue.shift()) {
-        const { node, reach } = next;
-        if (seen.has(node.key)) continue;
-        seen.add(node.key);
-        const moves = lesson.positions[node.key]?.moves ?? [];
-        if (node.pos.turn === lesson.side) {
-          for (const { uci, book } of moves)
-            if (book) queue.push({ node: legalChild(node, uci, 0), reach });
-          continue;
-        }
-        const replies = hosts.map((host, band) => {
-          const answer = host.answers.replies(node);
-          if (!answer) ask({ kind: 'replies', spot: node, band });
-          return answer;
-        });
-        if (replies.some((answer) => !answer)) {
-          waiting = true;
-          continue;
-        }
-        const guide = new Set(moves.map(({ uci }) => uci));
-        const ucis = new Set(replies.flatMap((answer) => Object.keys(answer!.shares)));
-        for (const uci of [...ucis].sort()) {
-          // A band too few of whose games reach here to judge by its counts goes no further.
-          const shares = replies.map((answer) => (answer!.thin ? 0 : (answer!.shares[uci] ?? 0)));
-          const after = reach.map((r, band) => r * shares[band]);
-          if (guide.has(uci)) {
-            if (Math.max(...after) >= EXIT_REACH)
-              queue.push({ node: legalChild(node, uci, 0), reach: after });
-            continue;
-          }
-          const exiting = after.filter((r, band) => r >= EXIT_REACH && shares[band] >= RARE_SHARE);
-          if (!exiting.length) continue;
-          const line = [...node.line, uci];
-          found.set(line.join(' '), { line, reach: Math.max(...exiting) });
-        }
-      }
-      return waiting ? undefined : [...found.values()];
-    },
+    (ask: (request: BandRequest) => void) => guideWalk(lesson, hosts, starts, ask),
     (_, missing) => asking(budgeted(missing)),
   );
-  return exits.sort(
-    (a, b) =>
-      b.reach - a.reach ||
-      a.line.length - b.line.length ||
-      a.line.join(' ').localeCompare(b.line.join(' ')),
-  );
+  const reaches = walk.moves.map((band) => starts.map(({ key }) => reachOf(key, band, walk.plies)));
+  const exits = new Map<PositionKey, Exit>();
+  for (const { node, uci, shares } of walk.offGuide) {
+    const to = legalChild(node, uci, 0).key;
+    if (exits.has(to)) continue;
+    const reach = Math.max(
+      ...shares.map((share, band) =>
+        share >= RARE_SHARE ? Math.max(...reaches[band].map((of) => of(to, false))) : 0,
+      ),
+    );
+    if (reach >= EXIT_REACH) exits.set(to, { line: [...node.line, uci], reach });
+  }
+  return [...exits.values()].sort(rankBy<Exit>(({ line }) => line));
+}
+
+/** An opponent's move at `node` the guide doesn't list, and each band's share of it. */
+interface OffGuide {
+  readonly node: Node;
+  readonly uci: Uci;
+  readonly shares: readonly number[];
+}
+
+/**
+ * The guide past `starts`, walked once all its answers are in (undefined
+ * while `ask` asks for some): each band's moves (`Move`, ours chosen), the
+ * opponent's moves off it, and how many plies past a start the walk goes.
+ * A position is walked again when some band's games get there more by a
+ * later move order than by any before.
+ */
+function guideWalk(
+  lesson: Lesson,
+  hosts: readonly FinderHost[],
+  starts: readonly Node[],
+  ask: (request: BandRequest) => void,
+) {
+  let waiting = false;
+  let plies = 0;
+  const moves = hosts.map(() => new Map<string, Move>());
+  const offGuide = new Map<string, OffGuide>();
+  const best = new Map<PositionKey, readonly number[]>();
+  const queue = starts.map((node) => ({ node, depth: 0, reach: hosts.map(() => 1) }));
+  const take = (band: number, from: Node, to: Node, share: number, chosen: boolean) =>
+    moves[band].set(`${from.key} ${to.key}`, {
+      from: from.key,
+      to: to.key,
+      share,
+      guided: true,
+      chosen,
+    });
+  for (let next = queue.shift(); next; next = queue.shift()) {
+    const { node, depth, reach } = next;
+    const before = best.get(node.key);
+    if (before && reach.every((r, band) => r <= before[band])) continue;
+    best.set(
+      node.key,
+      reach.map((r, band) => Math.max(r, before?.[band] ?? 0)),
+    );
+    plies = Math.max(plies, depth + 1);
+    const guide = lesson.positions[node.key]?.moves ?? [];
+    if (node.pos.turn === lesson.side) {
+      for (const { uci, book } of guide) {
+        if (!book) continue;
+        const to = legalChild(node, uci, 0);
+        hosts.forEach((_, band) => take(band, node, to, 1, true));
+        queue.push({ node: to, depth: depth + 1, reach });
+      }
+      continue;
+    }
+    const replies = hosts.map((host, band): Replies | undefined =>
+      reach[band] < EXIT_REACH
+        ? { shares: {} }
+        : repliesAt(node, undefined, {
+            answers: host.answers,
+            ask: (kind, spot) => ask({ kind, spot, band }),
+          }),
+    );
+    if (replies.some((answer) => !answer)) {
+      waiting = true;
+      continue;
+    }
+    const listed = new Set(guide.map(({ uci }) => uci));
+    const ucis = new Set(replies.flatMap((answer) => Object.keys(answer!.shares)));
+    for (const uci of [...ucis].sort()) {
+      const shares = replies.map((answer) => answer!.shares[uci] ?? 0);
+      const to = legalChild(node, uci, 0);
+      shares.forEach((share, band) => share && take(band, node, to, share, false));
+      if (!listed.has(uci)) offGuide.set(`${node.key} ${uci}`, { node, uci, shares });
+      else
+        queue.push({
+          node: to,
+          depth: depth + 1,
+          reach: reach.map((r, band) => r * shares[band]),
+        });
+    }
+  }
+  return waiting
+    ? undefined
+    : {
+        moves: moves.map((band) => [...band.values()]),
+        offGuide: [...offGuide.values()],
+        plies,
+      };
 }
 
 /**
  * The set-ups the live list's estimate names past `exit` in each band of
  * `hosts`, the best `EXIT_CANDIDATES` of each by score, each as the line
- * from the start through its entering move, in the bands' order, once each.
+ * from the start through its entering move, in the bands' order, once each
+ * (`SetupSource.entering`).
  */
 async function candidates(
   lesson: Lesson,
   exit: Exit,
   hosts: readonly FinderHost[],
   asking: (missing: number) => void,
+  together: boolean,
 ): Promise<Uci[][]> {
+  const estimates = await inEach(hosts, together, (host) =>
+    settleCounted(
+      host,
+      () =>
+        estimateSetups({
+          start: lesson.start,
+          line: exit.line,
+          side: lesson.side,
+          answers: host.answers,
+          limits: EXIT_LIMITS,
+        }),
+      asking,
+    ),
+  );
   const lines = new Map<string, Uci[]>();
-  for (const host of hosts) {
-    const { setups } = await settle(host, (ask) => {
-      const result = estimateSetups({
-        start: lesson.start,
-        line: exit.line,
-        side: lesson.side,
-        answers: host.answers,
-        limits: EXIT_LIMITS,
-      });
-      result.requests.forEach(ask);
-      asking(budgeted(result.requests));
-      return result.requests.length ? undefined : result;
-    });
-    // The estimate lists its set-ups best first.
+  // The estimate lists its set-ups best first.
+  for (const { setups } of estimates)
     for (const { line } of setups.slice(0, EXIT_CANDIDATES)) {
       const whole = [...exit.line, ...line];
       lines.set(whole.join(' '), whole);
     }
-  }
   return [...lines.values()];
 }
