@@ -193,10 +193,12 @@ describe('steering in a guide', () => {
 
   it('takes the trap met last first', () => {
     // 11.d4? (the h-pawn trap's board under 8.h3), and 10.Qxg4? under 6.Be2.
-    const d4 = positionHash(endsAfter(BE2_TO_D4)[0]);
+    const [d4, d4Again] = endsAfter(BE2_TO_D4).map(positionHash);
     const qxg4 = positionHash(endsAfter(BE2_TO_QXG4)[0]);
     // The queen trap last: its 6.Be3 board.
     expect(choose([d4, qxg4], BC5, true)).toBe('Be3');
+    // Still, after another line through the h-pawn trap's board, met before.
+    expect(choose([d4, qxg4, d4Again], BC5, true)).toBe('Be3');
     // The h-pawn trap last: its 8.c3 board, under 6.Be2.
     expect(choose([qxg4, d4], BC5, true)).toBe('Be2');
   });
