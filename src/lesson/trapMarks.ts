@@ -103,6 +103,7 @@ function readRowTrap(row: OpportunityPreview): ShownParts {
     after.play(move);
     landed.push(move.to);
   }
+  // Through `boardTrap`'s cache, which the same trap's board marks share.
   const { parts } = boardTrap({ board: positionKey(after), answer: trap.answer });
   return standing(parts, after, at, landed);
 }

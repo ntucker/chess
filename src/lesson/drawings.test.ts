@@ -19,6 +19,7 @@ import {
   TRAP_PUNISHED,
   uciLine,
 } from './lesson.fixture';
+import { START } from './opportunityGuide.fixture';
 import { engineCandidates, mainCandidate } from './select';
 import { type OpportunityPreview, preview, previewedCandidate } from './view';
 
@@ -38,7 +39,7 @@ const explore = (sans: string[], row?: string, switches = SWITCHES) => {
 };
 
 const after = (...sans: string[]) => parsePositionKey(keyAfter(...sans))!;
-const STAFFORD_BC5 = ['e4', 'e5', 'Nf3', 'Nf6', 'Nxe5', 'Nc6', 'Nxc6', 'dxc6', 'Nc3', 'Bc5'];
+const STAFFORD_BC5 = [...START, 'Nc3', 'Bc5'];
 const fen = (text: string) => Chess.fromSetup(parseFen(text).unwrap()).unwrap();
 /** `idea` drawn after `sans` for a learner playing Black, as in the Caro-Kann. */
 const drawn = (idea: BoardIdea, position: Chess) => ideaDrawings(idea, position, 'black');

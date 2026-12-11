@@ -86,9 +86,10 @@ function ideasDrawings(ideas: readonly BoardIdea[], shown: PositionKey, learner:
 
 /**
  * A previewed opportunity row's moves on its position, a list row's set-up
- * or a guide row's line, with the pieces its trap needs marked (`rowTrap`)
- * where `trapsMarked`, else the set-up's pieces labelled where it has an
- * idea: one or the other, so no piece carries two (docs/plans/trap-families.md).
+ * or a guide row's line, with either the pieces its trap needs marked
+ * (`rowTrap`, where `trapsMarked`) or, where that marks none, the set-up's
+ * pieces labelled where it has an idea: the marks replace every label of the
+ * row (Nathaniel, 2026-12-11).
  */
 function opportunityDrawings(
   row: OpportunityPreview,
