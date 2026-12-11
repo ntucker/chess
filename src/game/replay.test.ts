@@ -41,12 +41,11 @@ describe('NAMED_MOVE', () => {
       san,
     ]);
 
-  it('reads ... right after a move, but no bare move glued to a word or a dot', () => {
-    expect(read('Qxd4...Qxd4 and 12...Nf6, not Qxd4Nf6 or x5.e4')).toEqual([
+  it('reads ... right after a move, but no bare move glued to a word, a dot or a hyphen', () => {
+    expect(read('Qxd4...Qxd4 and 12...Nf6, not Qxd4Nf6, x5.e4 or the Nf3-file')).toEqual([
       ['', '', '', 'Qxd4'],
       ['', '', '...', 'Qxd4'],
       ['12', '..', '', 'Nf6'],
-      ['', '', '', 'Qxd4'],
     ]);
   });
 });

@@ -23,6 +23,8 @@ import { MISTAKE_LOSS } from '@/analysis/quality';
 import { balance, pieceWorth, points, VALUES } from '@/game/material';
 import {
   gameResult,
+  MOVE_END,
+  MOVE_START,
   parsePosition,
   parsePositionKey,
   playMove,
@@ -586,10 +588,10 @@ export function offGuide(lesson: Lesson, pos: Chess, moves: readonly Uci[]): num
   return undefined;
 }
 
-const MOVE = new RegExp(String.raw`(?<![\w.])${WRITTEN_MOVE}(?![\w-])`, 'g');
+const MOVE = new RegExp(`${MOVE_START}${WRITTEN_MOVE}${MOVE_END}`, 'g');
 /** Four moves with only whitespace between them: a line in notation, like `7.Nxd4 Nc5 8.Bc4 Nbd7`. */
 const NOTATION_LINE = new RegExp(
-  String.raw`(?<![\w.])${WRITTEN_MOVE}(?:\s+${WRITTEN_MOVE}){3}(?![\w-])`,
+  String.raw`${MOVE_START}${WRITTEN_MOVE}(?:\s+${WRITTEN_MOVE}){3}${MOVE_END}`,
 );
 /** Words that only join moves in a list, like `...Bf5, then play ...e6 and ...c5`. */
 const LIST_WORDS = /\b(?:and|then|or|play)\b/gi;

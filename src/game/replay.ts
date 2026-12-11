@@ -18,12 +18,17 @@ export const MOVE_NUMBER = String.raw`\d+\s?\.(?:\.\.)?\s?`;
 /** A move as text writes it, numbered or not, with any glyph: `6...Nd7`, `...Nd7`, `Nd7?`. */
 export const WRITTEN_MOVE = String.raw`(?:${MOVE_NUMBER}|\.\.\.)?${SAN}[!?]*`;
 
+/** Where a move in text may start: not inside a word or right after a dot (`Qxd4Nf6`, `x5.e4`). */
+export const MOVE_START = String.raw`(?<![\w.])`;
+/** Where a move in text may end: not inside a word or a hyphenated one (`Qxd4Nf6`, `Nf3-file`). */
+export const MOVE_END = String.raw`(?![\w-])`;
+
 /**
- * A move a variation name writes (`4.g4`, `...Bf5`, `5...Nh5`, `e5`), as a regular expression
- * source. Its groups: the number, `..` for a numbered Black move, `...` for an unnumbered one, and the SAN.
+ * A move as text names it (`4.g4`, `...Bf5`, `5...Nh5`, `e5`), as a regular expression source.
+ * Its groups: the number, `..` for a numbered Black move, `...` for an unnumbered one, and the SAN.
  * `...` may follow a word (`Qxd4...Qxd4`); a number or bare SAN may not.
  */
-export const NAMED_MOVE = String.raw`(?:(?<![\w.])(\d+)\s?\.(\.\.)?\s?|(\.\.\.)|(?<![\w.]))(${SAN})`;
+export const NAMED_MOVE = String.raw`(?:${MOVE_START}(\d+)\s?\.(\.\.)?\s?|(\.\.\.)|${MOVE_START})(${SAN})${MOVE_END}`;
 
 export const colorName = (color: Color) => (color === 'white' ? 'White' : 'Black');
 
