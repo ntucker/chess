@@ -639,7 +639,8 @@ function markedTrap({
 
 /**
  * The lesson's traps on the board's position and the one before (`MarkedTrap`),
- * whatever notes the card shows, and the trap the line landed in.
+ * whichever notes the card shows, and the trap the line landed in; a hidden
+ * trap (`allowed`) none.
  */
 function lessonTrapsOf(
   view: LessonView,
@@ -740,6 +741,8 @@ function restingNotes(
   // With traps hidden, no note holding a trap shows, on any position or
   // move, so the learner can still fall in; a trap fallen into shows through
   // `trap` instead, on its own card.
+  // From the position the move was played in, only its own notes: the move
+  // into it was news a move ago.
   const played = view.notes.filter((shown) => !isPositionNote(shown));
   const own = view.notes.filter(isPositionNote);
   return [...played, ...view.playedFrom.filter(isPositionNote), ...own].filter(
