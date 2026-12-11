@@ -922,7 +922,7 @@ describe('a cue', () => {
       expect(at(upTo(12), 'practice').opportunity).toMatchObject({ found: true });
     });
 
-    it("keeps a find as news through the opponent's move off the line, until the learner's next", () => {
+    it("keeps a find as news, and its trap marked, through the opponent's move off the line", () => {
       const offLine = [...upTo(10), 'Ba4'];
       expect(at(offLine, 'practice').opportunity).toMatchObject({ found: true });
       // Off the line, the payoff is no longer the learner's to find: the trap stays marked.
