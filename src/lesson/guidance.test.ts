@@ -1077,7 +1077,7 @@ describe('markedTrap', () => {
     expect(shown(TRAP, 'explore', {}, { pointer }).markedTrap).toBeUndefined();
   });
 
-  it("marks only a pointed note's own trap, over a candidate's", () => {
+  it("a pointed note without a trap hides a candidate's trap", () => {
     const view = sampleView(ADVANCE);
     const marked = (pointed?: BoardNote) =>
       guidance({

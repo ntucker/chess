@@ -190,7 +190,7 @@ export interface EngineVerdict {
   readonly quality: MoveQuality;
   readonly change: MoveChange;
   readonly loss: number;
-  /** The reply that punishes the move (`refutation`), once the position it leads to is analysed. */
+  /** The only reply that punishes the move (`refutation`), when the final analysis after it shows one. */
   readonly refutation?: string;
 }
 
