@@ -20,7 +20,7 @@ export const WRITTEN_MOVE = String.raw`(?:${MOVE_NUMBER}|\.\.\.)?${SAN}[!?]*`;
 
 /**
  * Where a move in text may start: not in a word or a route, nor after a dot (`Nb1-d2`, `x5.e4`).
- * A double hyphen is a dash (`it--c4`).
+ * A single hyphen joins a route's squares; a double one is a dash (`it--c4`).
  */
 export const MOVE_START = String.raw`(?<![\w.])(?<!(?:^|[^-])-)`;
 /**

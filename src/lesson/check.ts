@@ -645,23 +645,22 @@ function lengthProblem(text: string, most: number): string | undefined {
 }
 
 /** Where a piece stands or goes, just before "edge": "on the", "to an", "leaves the far". */
-const PLACE = String.raw`\b(?:on|to|onto|from|along|toward|towards|at|off|near|leaves?|leaving|reach(?:es|ing)?)(?: (?:the|an|a))?(?: \w+)? `;
+const PLACE = String.raw`\b(?:on|to|onto|from|along|toward|towards|at|off|near|leaves?|leaving|reach(?:es|ing)?)(?: (?:the|an|a|its|their|his|her|your))?(?: (?:back|far|near|other|same|left|right|very|queenside|kingside))? `;
+/** What a game is won or lost as: "winning the game", "a losing endgame". */
+const GAME = String.raw`(?:game|endgame|ending|position|race)\b`;
+/** What winning or losing takes when it is board talk: "the queen", "time", "pawns", "it back". */
+const OBJECT = String.raw`\s+(?:(?:the|a|an|your|his|her|its|their|\w+['’]s|one|two|three|both|back)\s+(?!${GAME})|(?:it|them|material|time|tempo|tempi|space|control|castling)\b|(?!chances\b)\w+s\b|for\s+(?!(?:you|white|black)\b))`;
 
 /**
- * Text that says who is better: "Better endgame", "You keep an edge", "Black equalizes",
+ * Text that says who is better: "Better endgame", "Black equalizes", "You keep an edge",
  * "You are winning the game", "Clearly winning". Board talk passes: "Knight on the back edge",
  * "Edge pawn push", "Winning the queen", "Winning pawns", "Losing time".
  */
 const WHO_IS_BETTER = new RegExp(
   [
     String.raw`\b(?:equal(?:ity|i[sz](?:e|es|ed|ing))?|better|worse|advantage(?:ous)?)\b`,
-    // An edge pawn, knight or square is the board's too.
-    String.raw`(?<!${PLACE})\bedge\b(?!\s+(?:pawn|knight|bishop|rook|piece|square|file)s?\b)`,
-    String.raw`\b(?:is|are|stands?|['’]re) (?:(?!not\b)\w+ ){0,2}(?:winning|losing)\b`,
-    // Otherwise "winning" takes something ("winning the queen") unless it names a game or a side.
-    String.raw`(?<!-)\b(?:winning|losing)(?: the)? (?:position|endgame|ending|game|side|chances|attack)\b`,
-    String.raw`\b(?:winning|losing) for (?:you|white|black)\b`,
-    String.raw`(?<!-)\b(?:winning|losing)(?=\s*(?:[.,;:!?)]|$))`,
+    String.raw`(?<!${PLACE})\bedge\b(?!\s+(?:(?:pawn|knight|bishop|rook|piece|square|file)s?\b|of\s+the\s+board\b))`,
+    String.raw`(?<!-)\b(?:winning|losing)\b(?!${OBJECT})`,
   ].join('|'),
   'i',
 );

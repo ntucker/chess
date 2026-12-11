@@ -50,7 +50,7 @@ describe('NAMED_MOVE', () => {
   });
 
   it('reads a move beside an evaluation sign or a dash', () => {
-    expect(read('10.Kxf3-+ or it--c4')).toEqual([
+    expect(read('10.Kxf3-+ or it--c4--now')).toEqual([
       ['10', '', '', 'Kxf3'],
       ['', '', '', 'c4'],
     ]);

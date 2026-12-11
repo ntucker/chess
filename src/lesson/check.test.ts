@@ -792,6 +792,8 @@ describe('checkLesson', () => {
         "You're clearly winning.",
         'You are winning the game.',
         'Black equalizes.',
+        'Black is winning comfortably.',
+        'This leads to a clear edge.',
         'Your knight leaves, and you keep the edge.',
       ])
         expect(named(undefined, { ...idea, text })).toEqual([
@@ -804,6 +806,8 @@ describe('checkLesson', () => {
         'Your knight takes instead of losing time.',
         'A queen-winning check follows.',
         'Your edge pawn pushes on.',
+        'Your knight is winning the queen.',
+        'Your rook guards the edge of the board.',
       ])
         expect(named(undefined, { ...idea, text })).toEqual([]);
       expect(named('One two three four five six')).toEqual([
