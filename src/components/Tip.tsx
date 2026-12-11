@@ -54,6 +54,18 @@ export function Tip({ tip, children, style, focusable, open, onOpenChange }: Pro
 }
 
 /**
+ * Words that open a tip, marked as a term with more behind it: dotted
+ * underneath (solid on Android, which draws no dotted line). Put the words
+ * in a span (React Native's `Text`) inside the styled text: Android drops a
+ * paragraph's underline when the paragraph moves if text sits straight in
+ * it (facebook/react-native#58579), and list rows move.
+ */
+export const TIPPED_TEXT = {
+  textDecorationLine: 'underline',
+  textDecorationStyle: 'dotted',
+} as const satisfies TextStyle;
+
+/**
  * The mark that something has a tip to show, `size` to suit the text beside
  * it: an info mark, or `name`, an icon that names what the tip explains.
  */

@@ -11,7 +11,7 @@ import {
   useTheme,
 } from '@reactive/silk-native';
 import type { KeyboardEvent as ReactKeyboardEvent, ReactNode } from 'react';
-import { StyleSheet, View, type ViewStyle } from 'react-native';
+import { Text as Span, StyleSheet, View, type ViewStyle } from 'react-native';
 
 import { candidateTone } from '@/lesson/drawings';
 import { shownRows } from '@/lesson/guidance';
@@ -24,7 +24,7 @@ import { Notation } from '@/components/Notation';
 import { chanceText, type EngineVerdict, lostPercent, shareText } from '@/analysis/quality';
 import { qualityTip, TippedBadge, verdictText } from '@/components/QualityBadge';
 import { useSpokenHint } from '@/components/SpokenHint';
-import { HeadingTip, InfoMark, Tip } from '@/components/Tip';
+import { HeadingTip, InfoMark, Tip, TIPPED_TEXT } from '@/components/Tip';
 import type { Mark } from '@/progress/progress';
 import { NARROW_CSS_LOADS, spokenOnly } from '@/theme/narrow';
 import type { Density } from '@/theme/Narrow';
@@ -529,9 +529,11 @@ function Row({
               <Text
                 role="caption"
                 numberOfLines={1}
-                style={[styles.step, { color: color.tones.success.text }]}
+                style={[styles.step, { color: color.tones.success.text }, namesTip && TIPPED_TEXT]}
               >
-                <Notation>{stepped}</Notation>
+                <Span>
+                  <Notation>{stepped}</Notation>
+                </Span>
               </Text>
             </MaybeTip>
             {afterMove === undefined ? null : (
@@ -545,8 +547,8 @@ function Row({
                 {afterMove === 'done' ? (
                   <InfoMark name={SET_UP.doneIcon} size={styles.badgeSize - 2} style={STATIC.gap} />
                 ) : (
-                  <Text role="caption" tone="secondary" style={STATIC.chance}>
-                    {chanceText(afterMove)}
+                  <Text role="caption" tone="secondary" style={[STATIC.chance, TIPPED_TEXT]}>
+                    <Span>{chanceText(afterMove)}</Span>
                   </Text>
                 )}
               </Tip>
@@ -612,8 +614,9 @@ function ShareCell({
         </View>
       )}
       <MaybeTip tip={tip}>
-        <Text role="caption" tone="secondary" style={styles.percent}>
-          {share === undefined ? '' : shareText(share)}
+        {/* Marked where a tap explains it; in a span, as TIPPED_TEXT asks. */}
+        <Text role="caption" tone="secondary" style={[styles.percent, tip && TIPPED_TEXT]}>
+          <Span>{share === undefined ? '' : shareText(share)}</Span>
         </Text>
       </MaybeTip>
     </View>
