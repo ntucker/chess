@@ -588,7 +588,7 @@ export function offGuide(lesson: Lesson, pos: Chess, moves: readonly Uci[]): num
   return undefined;
 }
 
-const MOVE = new RegExp(`${MOVE_START}${WRITTEN_MOVE}${MOVE_END}`, 'g');
+const MOVE = new RegExp(String.raw`${MOVE_START}${WRITTEN_MOVE}${MOVE_END}`, 'g');
 /** Four moves with only whitespace between them: a line in notation, like `7.Nxd4 Nc5 8.Bc4 Nbd7`. */
 const NOTATION_LINE = new RegExp(
   String.raw`${MOVE_START}${WRITTEN_MOVE}(?:\s+${WRITTEN_MOVE}){3}${MOVE_END}`,
@@ -645,19 +645,30 @@ function lengthProblem(text: string, most: number): string | undefined {
 }
 
 /**
- * Text that says who is better: "Better endgame", "You are winning", "A slight edge for you".
- * Board talk passes: "Winning the queen", "Knight trapped on an edge", "Leaves the edge for f5".
+ * Text that says who is better: "Better endgame", "You keep an edge", "Black is clearly winning".
+ * Board talk passes: "Winning the queen", "Knight trapped on an edge", "Drives it to the edge".
  */
-const WHO_IS_BETTER =
-  /\b(?:equal(?:ity)?|better|worse|advantage|(?:slight|small|clear|big) edge|edge for (?:you|white|black))\b|\b(?:is|are|stands?) (?:winning|losing)\b|\b(?:winning|losing) (?:position|endgame|ending|game|chances|for)\b/i;
+const WHO_IS_BETTER = new RegExp(
+  [
+    String.raw`\b(?:equal(?:ity)?|better|worse|advantage)\b`,
+    // An edge a piece stands on, goes to or leaves is the board's.
+    String.raw`(?<!\b(?:on|to|from|along|toward|towards|at|off|near|leaves?) (?:the|an|a) )\bedge\b(?!\s+of\b)`,
+    // "Winning" with an object is taking material: "winning the queen".
+    String.raw`\b(?:is|are|stands?|['’]re) (?:(?!not\b)\w+ ){0,2}(?:winning|losing)\b`,
+    String.raw`\b(?:winning|losing) (?:position|endgame|ending|game|chances|attack|for)\b`,
+  ].join('|'),
+  'i',
+);
 
 /**
  * What is wrong with a generated note's text (`Note.generated`), or undefined: what is wrong
  * with any note's (`noteTextProblem`), or saying who is better, which no guide stands behind.
  */
-export function generatedTextProblem(text: string): string | undefined {
-  return noteTextProblem(text) ?? (WHO_IS_BETTER.test(text) ? 'says who is better' : undefined);
-}
+export const generatedTextProblem = (text: string) => noteTextProblem(text) ?? verdictWords(text);
+
+/** Why `text` says who is better, or undefined. */
+const verdictWords = (text: string) =>
+  WHO_IS_BETTER.test(text) ? 'says who is better' : undefined;
 
 /**
  * What is wrong with a set-up's name (`SetupMeasure.name`), or undefined:
@@ -670,8 +681,7 @@ export function setupNameProblem(name: string): string | undefined {
   if ([...name.matchAll(MOVE)].some(([move]) => !/^[a-h][1-8]$/.test(move)))
     return 'names a move in notation';
   if (pointsToStudy(name)) return 'points to the study it came from';
-  if (WHO_IS_BETTER.test(name)) return 'says who is better';
-  return undefined;
+  return verdictWords(name);
 }
 
 /**

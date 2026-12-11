@@ -10,12 +10,11 @@ const MOVE_IN_TEXT = new RegExp(NAMED_MOVE, 'g');
 export function splitPieceLetters(text: string): string[] {
   const parts: string[] = [];
   let from = 0;
-  for (const { 0: named, 4: san, index } of text.matchAll(MOVE_IN_TEXT)) {
-    // A move holds at most one: castling and pawn moves have none.
-    const piece = san.search(/[KQRBN]/);
+  for (const { 0: move, index } of text.matchAll(MOVE_IN_TEXT)) {
+    // A move holds at most one (its number none): castling and pawn moves have none.
+    const piece = move.search(/[KQRBN]/);
     if (piece < 0) continue;
-    // The SAN ends the match, after any move number.
-    const at = index + named.length - san.length + piece;
+    const at = index + piece;
     parts.push(text.slice(from, at), text[at]);
     from = at + 1;
   }

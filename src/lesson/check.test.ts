@@ -784,9 +784,14 @@ describe('checkLesson', () => {
       expect(named('Knight trapped on an edge')).toEqual([]);
       expect(named('Winning the queen')).toEqual([]);
       // A generated idea is held to the same rule.
-      expect(named(undefined, { ...idea, text: 'You are slightly better.' })).toEqual([
-        { path: `${at}.idea.text`, message: 'says who is better' },
-      ]);
+      for (const text of [
+        'You are slightly better.',
+        'You keep an edge.',
+        "You're clearly winning.",
+      ])
+        expect(named(undefined, { ...idea, text })).toEqual([
+          { path: `${at}.idea.text`, message: 'says who is better' },
+        ]);
       expect(
         named(undefined, { ...idea, text: 'Your pawn drives the knight to the edge.' }),
       ).toEqual([]);
