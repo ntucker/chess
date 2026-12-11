@@ -806,6 +806,7 @@ describe('checkLesson', () => {
         'Your knight forks, winning the rook with check.',
         'This starts a game-winning attack.',
         'Your knight move leaves an edge for you.',
+        'This leads to an edge for you.',
         'This is a rook-winning endgame.',
         'Black is queen-winning.',
         'Your knight leaves, and you keep the edge.',
@@ -819,6 +820,7 @@ describe('checkLesson', () => {
       for (const text of [
         'Your pawn drives the knight to the edge.',
         'Your knight leaves the edge for f5.',
+        'Your fork ends up winning the exchange.',
         'Your knight takes instead of losing time.',
         'A queen-winning check follows.',
         'Your knight is winning the queen.',

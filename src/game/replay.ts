@@ -18,16 +18,20 @@ export const MOVE_NUMBER = String.raw`\d+\s?\.(?:\.\.)?\s?`;
 /** A move as text writes it, numbered or not, with any glyph: `6...Nd7`, `...Nd7`, `Nd7?`. */
 export const WRITTEN_MOVE = String.raw`(?:${MOVE_NUMBER}|\.\.\.)?${SAN}[!?]*`;
 
+/** What a hyphen may join to a move in a sequence (`Ne5-Nxf7`, `Bc4-O-O`): a piece or castling. */
+const SEQUENCE_NEXT = String.raw`(?:[KQRBN]|O-O)`;
 /**
  * Where a move in text may start: not in a word or a route, nor after a dot (`Nb1-d2`, `x5.e4`).
- * A single hyphen joins a route's squares; a double one is a dash (`it--c4`).
+ * A single hyphen joins a route's squares, or a sequence's moves when a piece or castling follows
+ * it (`Ne5-Nxf7`); a double one is a dash (`it--c4`).
  */
-export const MOVE_START = String.raw`(?<![\w.])(?<!(?:^|[^-])-)`;
+export const MOVE_START = String.raw`(?<![\w.])(?:(?<!(?:^|[^-])-)|(?=${SEQUENCE_NEXT}))`;
 /**
  * Where a move in text may end: not inside a word or a route (`Qxd4Nf6`, `Nb1-d2`, `Nf3-file`).
- * An evaluation sign (`Kxf3-+`, `-/+`) or a dash (`c5--leave`) may follow.
+ * The next move of a sequence (`Ne5-Nxf7`), an evaluation sign (`Kxf3-+`, `-/+`) or a dash
+ * (`c5--leave`) may follow.
  */
-export const MOVE_END = String.raw`(?!\w|-(?![-+/]))`;
+export const MOVE_END = String.raw`(?!\w|-(?![-+/]|${SEQUENCE_NEXT}))`;
 
 /**
  * A move as text names it (`4.g4`, `...Bf5`, `5...Nh5`, `e5`), as a regular expression source.

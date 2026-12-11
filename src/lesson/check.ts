@@ -644,15 +644,18 @@ function lengthProblem(text: string, most: number): string | undefined {
   return words > most ? `has ${words} words (most ${most})` : undefined;
 }
 
-/** Where a piece stands or goes, just before "edge": "on the", "to an", "leaves the". */
-const PLACE = String.raw`\b(?:(?:on|to|from|along|toward) (?:the|an)|leaves the) `;
+/**
+ * Where a piece stands or goes, just before "edge": "on the", "to the", "leaves the". Not "to an"
+ * ("This leads to an edge").
+ */
+const PLACE = String.raw`\b(?:(?:on|to|from|along|toward) the|on an|leaves the) `;
 /** The pieces board talk names. */
 const PIECE = String.raw`(?:pawn|piece|knight|bishop|rook|queen)`;
 /**
- * What winning or losing takes in board talk: "the e5 pawn", "time", "your own", "it", "back the
- * piece". A bare "one" is no piece ("winning one"), so only "one back" is.
+ * What winning or losing takes in board talk: "the e5 pawn", "time", "material", "the exchange",
+ * "your own", "it", "back the piece". A bare "one" is no piece ("winning one"), but "one back" is.
  */
-const TAKEN = String.raw`(?:back\s+)?(?:time|your own|it|one back|(?:(?:the|a)\s+)?(?:[a-h][1-8]\s+)?${PIECE})`;
+const TAKEN = String.raw`(?:back\s+)?(?:time|material|the exchange|your own|it|one back|(?:(?:the|a)\s+)?(?:[a-h][1-8]\s+)?${PIECE})`;
 /**
  * The word that may follow what is taken: none (the clause ends), or one generated notes go on
  * with: back, for, on, in, you, White, Black, retreating ("for a bishop", "you gave up"). Any

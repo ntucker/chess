@@ -7,6 +7,7 @@ describe('splitPieceLetters', () => {
     expect(splitPieceLetters('Qb6')).toEqual(['', 'Q', 'b6']);
     expect(splitPieceLetters('23…Qb6')).toEqual(['23…', 'Q', 'b6']);
     expect(splitPieceLetters('12...Nf6')).toEqual(['12...', 'N', 'f6']);
+    expect(splitPieceLetters('Ra3-Rg3')).toEqual(['', 'R', 'a3-', 'R', 'g3']);
     expect(splitPieceLetters('Nbd7')).toEqual(['', 'N', 'bd7']);
     expect(splitPieceLetters('R1e2')).toEqual(['', 'R', '1e2']);
     expect(splitPieceLetters('Qh4xe1+')).toEqual(['', 'Q', 'h4xe1+']);
