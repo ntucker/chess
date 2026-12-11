@@ -50,7 +50,9 @@ describe('NAMED_MOVE', () => {
   });
 
   it('reads each move of a sequence joined by hyphens, but no square of a route', () => {
-    expect(read('Ne5-Nxf7-Qf5, Bc4-O-O, but not g2-g4, Na6-c7 or the e5-pawn')).toEqual([
+    expect(
+      read('Ne5-Nxf7-Qf5, Bc4-O-O, but not g2-g4, Na6-c7, the e5-pawn or a d4-Queen trade'),
+    ).toEqual([
       ['', '', '', 'Ne5'],
       ['', '', '', 'Nxf7'],
       ['', '', '', 'Qf5'],

@@ -9,8 +9,10 @@ import { kingCastlesTo, makeUci, opposite, parseSquare, parseUci } from 'chessop
 export { COLORS, type Color } from 'chessops/types';
 export { opposite } from 'chessops/util';
 
+/** A castling or piece move in SAN, without check or glyphs: `O-O`, `Nbxd2`. */
+const PIECE_SAN = String.raw`O-O-O|O-O|[KQRBN][a-h]?[1-8]?x?[a-h][1-8]`;
 /** One move in SAN, without annotation glyphs, as a regular expression source. */
-export const SAN = String.raw`(?:O-O-O|O-O|[KQRBN][a-h]?[1-8]?x?[a-h][1-8]|[a-h](?:x[a-h])?[1-8](?:=[QRBN])?)[+#]?`;
+export const SAN = String.raw`(?:${PIECE_SAN}|[a-h](?:x[a-h])?[1-8](?:=[QRBN])?)[+#]?`;
 
 /** A move's number as text writes it: `9.`, `9...`, `9. `. */
 export const MOVE_NUMBER = String.raw`\d+\s?\.(?:\.\.)?\s?`;
@@ -18,12 +20,15 @@ export const MOVE_NUMBER = String.raw`\d+\s?\.(?:\.\.)?\s?`;
 /** A move as text writes it, numbered or not, with any glyph: `6...Nd7`, `...Nd7`, `Nd7?`. */
 export const WRITTEN_MOVE = String.raw`(?:${MOVE_NUMBER}|\.\.\.)?${SAN}[!?]*`;
 
-/** What a hyphen may join to a move in a sequence (`Ne5-Nxf7`, `Bc4-O-O`): a piece or castling. */
-const SEQUENCE_NEXT = String.raw`(?:[KQRBN]|O-O)`;
+/**
+ * What a hyphen may join to a move in a sequence (`Ne5-Nxf7`, `Bc4-O-O`): a piece move or castling.
+ * A square after it is a route's (`Nb1-d2`), and so is a word (`d4-Queen`).
+ */
+const SEQUENCE_NEXT = String.raw`(?:${PIECE_SAN})(?!\w)`;
 /**
  * Where a move in text may start: not in a word or a route, nor after a dot (`Nb1-d2`, `x5.e4`).
- * A single hyphen joins a route's squares, or a sequence's moves when a piece or castling follows
- * it (`Ne5-Nxf7`); a double one is a dash (`it--c4`).
+ * A single hyphen joins a route's squares, or a sequence's moves when `SEQUENCE_NEXT` follows it
+ * (`Ne5-Nxf7`); a double one is a dash (`it--c4`).
  */
 export const MOVE_START = String.raw`(?<![\w.])(?:(?<!(?:^|[^-])-)|(?=${SEQUENCE_NEXT}))`;
 /**

@@ -821,6 +821,7 @@ describe('checkLesson', () => {
         'Your pawn drives the knight to the edge.',
         'Your knight leaves the edge for f5.',
         'Your fork ends up winning the exchange.',
+        'Your knight takes, winning material.',
         'Your knight takes instead of losing time.',
         'A queen-winning check follows.',
         'Your knight is winning the queen.',

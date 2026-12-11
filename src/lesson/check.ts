@@ -645,8 +645,8 @@ function lengthProblem(text: string, most: number): string | undefined {
 }
 
 /**
- * Where a piece stands or goes, just before "edge": "on the", "to the", "leaves the". Not "to an"
- * ("This leads to an edge").
+ * Where a piece stands or goes, just before "edge": "on the", "to the", "leaves the", and of "an"
+ * only "on an" ("trapped on an edge"), since "This leads to an edge" is a verdict.
  */
 const PLACE = String.raw`\b(?:(?:on|to|from|along|toward) the|on an|leaves the) `;
 /** The pieces board talk names. */
