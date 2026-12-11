@@ -151,7 +151,7 @@ export async function measureSources(
     asked += missing;
   };
   const order = choiceOrder(lesson.popularity?.ratingBands ?? RATING_BANDS);
-  const scouting = scouts && scoutEach(lesson, sources, scouts, order, known);
+  const scouting = scouts && scoutEach(lesson, sources, scouts, order, kept);
   try {
     for (const [index, source] of sources.entries()) {
       if (asked >= budget) {
@@ -273,8 +273,8 @@ async function measureEntering(
 }
 
 /**
- * Scouts for `sources`, each source's set-ups but those `known` measured on
- * its own set of `scouts`, every band at once: `ahead(index)` starts those for the source at
+ * Scouts for `sources`, each source's set-ups but those `kept` already
+ * measured on its own set of `scouts`, every band at once: `ahead(index)` starts those for the source at
  * `index` and the next `SCOUTED - 1` not started yet, and `stop` ends them
  * all. A scout's own result is dropped, and so is any error, which the
  * measure meets again.
@@ -284,14 +284,14 @@ function scoutEach(
   sources: readonly SetupSource[],
   scouts: HostGroup['scouts'],
   order: readonly number[],
-  known: ReadonlySet<PositionKey>,
+  kept: ReadonlySet<PositionKey>,
 ) {
   let started = 0;
   const scouting = new AbortController();
   const scout = async (source: SetupSource) => {
     const hosts = scouts(scouting.signal);
     for (const line of await source.entering(hosts, () => {}, true))
-      if (!known.has(walkTo(lesson.start, line)!.key))
+      if (!kept.has(walkTo(lesson.start, line)!.key))
         await measureBookMove(lesson, line, hosts, order, { together: true });
   };
   return {

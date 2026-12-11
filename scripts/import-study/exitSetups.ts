@@ -147,7 +147,7 @@ export async function exitsOf(
     (_, missing) => asking(budgeted(missing)),
   );
   const reaches = walk.moves.map((band) => starts.map(({ key }) => reachOf(key, band, walk.plies)));
-  // One exit per position: the line the walk met first leads there, since the set-ups past it are the same.
+  // One exit per position, by the first line into it that qualifies: the set-ups past it start there whatever the line.
   const exits = new Map<PositionKey, Exit>();
   for (const { node, uci, shares } of walk.offGuide) {
     const to = legalChild(node, uci, 0).key;
@@ -239,11 +239,11 @@ function guideWalk(
       if (!listed.has(uci)) {
         // A band a later walk leaves unasked keeps the share an earlier walk asked it for.
         const id = `${node.key} ${uci}`;
-        const before = offGuide.get(id);
+        const earlier = offGuide.get(id)?.shares;
         offGuide.set(id, {
-          node: before?.node ?? node,
+          node,
           uci,
-          shares: shares.map((share, band) => Math.max(share, before?.shares[band] ?? 0)),
+          shares: shares.map((share, band) => Math.max(share, earlier?.[band] ?? 0)),
         });
       } else
         queue.push({

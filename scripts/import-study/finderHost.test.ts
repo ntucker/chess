@@ -34,6 +34,16 @@ describe('settle', () => {
     expect(rounds).toEqual([['a'], ['b']]);
   });
 
+  it('asks once for an answer the value asks for twice in a round', async () => {
+    const { host, known, rounds } = fakeHost();
+    await settle(host, (ask) => {
+      if (known.has('a')) return 'done';
+      ask(request('a'));
+      ask(request('a'));
+    });
+    expect(rounds).toEqual([['a']]);
+  });
+
   it('throws when the value waits on an answer it never asked for', async () => {
     const { host } = fakeHost();
     await expect(settle(host, () => undefined)).rejects.toThrow('never asked for');
