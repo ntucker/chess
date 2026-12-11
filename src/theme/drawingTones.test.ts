@@ -35,7 +35,7 @@ const MIN_APART = 0.1;
  * Pairs that may look alike, since they never share a shape (Tone's rule in
  * src/board/drawing.ts, where a label's text counts as shape): `plan` draws
  * dashed, numbered arrows and route labels ("→c5"); `target` draws rings,
- * crosshairs, tints and labels that name a target ("target", "3 v 3"). Both
+ * crosshairs, tints and labels on a target ("target", "3 v 3"). Both
  * mark what a side aims at, and keeping them apart by tone would turn one of
  * them red or pale.
  */
@@ -75,9 +75,10 @@ describe('toneColors', () => {
     expect(close).toEqual([]);
   });
 
-  // A label's text (pieceColors.white in src/board/marks.ts) and an arrow's
-  // step number sit on the tone. 3:1 is the bar moveQuality.ts's badge glyphs
-  // hold: a few characters set large on a mark, read beside its shape.
+  // White text sits on the tone: a label's (pieceColors.white in
+  // src/board/marks.ts), and an arrow's step number on chessground's disc of
+  // it. 3:1 is the bar moveQuality.ts's badge glyphs hold: a few characters
+  // set large on a mark, read beside its shape.
   it.each(Object.entries(toneColors))('holds white text at 3:1 on %s', (_, color) => {
     expect(contrastRatio(color, pieceColors.white) ?? 0).toBeGreaterThanOrEqual(3);
   });
