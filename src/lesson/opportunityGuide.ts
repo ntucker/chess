@@ -571,7 +571,10 @@ export function opportunitySteps(
       .forEach(({ guide, at, left }) =>
         keep(
           guide.line[at],
-          left === 1 ? { kind: 'enters' } : { kind: 'leads', to: guide.key, name: guide.name },
+          left === 1
+            ? { kind: 'enters' }
+            : // Two left: the opponent's move, then the learner's that enters.
+              { kind: 'leads', to: guide.key, name: guide.name, ...(left === 2 && { next: true }) },
         ),
       );
   keepWaysIn(opened ? [opened] : []);

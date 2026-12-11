@@ -594,6 +594,17 @@ describe('opportunitySteps', () => {
         opened,
       ).get(uci(...nc6, 'Nxc6')),
     ).toEqual({ kind: 'leads', to: found.key, name: 'Opened' });
+    // 5.d3 leaves Black the move that enters it.
+    const dxc6 = BC5.slice(0, -2);
+    expect(
+      opportunitySteps(
+        { lesson: SHIPPED, band: BAND_1400, guides: [] },
+        lineKeys(uciLine(...dxc6)),
+        undefined,
+        new Map(),
+        opened,
+      ).get(uci(...dxc6, 'd3')),
+    ).toEqual({ kind: 'leads', to: found.key, name: 'Opened', next: true });
   });
 
   it("answers the cue of a lesson's marked mistake that no set-up's tree holds", () => {

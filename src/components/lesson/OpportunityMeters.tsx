@@ -24,6 +24,7 @@ export const SET_UP = {
   tip: "Set up: how often your games get from the board's position, by any move order, to one where the trap is set, where the opponent can make the mistake. – means no games counted.",
   afterMove:
     "After this move: how often the game then reaches a position where one of this lesson's traps is set, if you keep playing for them. Set means the opponent can make the mistake there, not that they do. It counts how often opponents play the moves that follow, not how often this move is played, so it can be higher than this move's own share of games.",
+  next: 'The set-up is done: after this move, one of yours sets the trap.',
 } as const;
 
 /** An opportunity's three meters, left to right: each column's icon, and what it shows in its tooltip. */

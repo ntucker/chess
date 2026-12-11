@@ -21,7 +21,7 @@ import { bookLabel, type Candidate } from '@/lesson/select';
 import { hovers } from '@/board/pointer';
 import { Eyebrow, useLabelled } from '@/components/Eyebrow';
 import { Notation } from '@/components/Notation';
-import { type EngineVerdict, lostPercent, shareText } from '@/analysis/quality';
+import { chanceText, type EngineVerdict, lostPercent, shareText } from '@/analysis/quality';
 import { qualityTip, TippedBadge, verdictText } from '@/components/QualityBadge';
 import { HeadingTip, InfoMark, Tip } from '@/components/Tip';
 import type { Mark } from '@/progress/progress';
@@ -613,8 +613,8 @@ function mistakeCost(
 
 /**
  * What a move does for an opportunity, under its row: "leads to" its trap
- * (by its set-up's name, where it has one) on the way there, or "you set"
- * it next where the learner's next move does; "sets the
+ * (by its set-up's name, where it has one) on the way there, or "You set X
+ * next" where the learner's next move sets it; "sets the
  * trap"; after a reply, the learner's answer ("Then Nxe4!" after a mistake);
  * the answer "punishes Bg5", or "keeps the trap" after a move that wasn't one.
  */
@@ -644,14 +644,6 @@ function captionTraps(step: Extract<TrapStep, { kind: 'leads' }>) {
   return step.traps ?? [step.name];
 }
 
-const NEXT_TIP = 'The set-up is done: after this move, one of yours sets the trap.';
-
-/**
- * A chance as a share reads, but short of certain never "100%": that means
- * every game gets there.
- */
-const chanceText = (chance: number) => shareText(chance < 1 ? Math.min(chance, 0.99) : chance);
-
 /** The most traps a caption's tooltip names; the rest it counts. */
 const NAMED_TRAPS = 5;
 
@@ -663,7 +655,7 @@ const NAMED_TRAPS = 5;
  */
 export function trapsTip(step: TrapStep): string | undefined {
   if (step.kind !== 'leads') return undefined;
-  if (step.next) return NEXT_TIP;
+  if (step.next) return SET_UP.next;
   const traps = captionTraps(step);
   const named = traps.filter((name) => name !== undefined).slice(0, NAMED_TRAPS);
   if (traps.length < 2 || !named.length) return undefined;
