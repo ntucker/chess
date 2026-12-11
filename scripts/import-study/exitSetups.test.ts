@@ -187,6 +187,32 @@ describe('exitsOf', () => {
     expect(await exitsOf(lesson, [fakeHost(answers)], [[]], asking)).toEqual([]);
   });
 
+  it('walks on past a move into a position only a guide line nobody plays reaches', async () => {
+    // As above, but nobody plays the guide's 2...Nf6, so the walk meets 3.Bg2 only by 2...g6.
+    const lesson = whiteGuide([
+      ['', 'Nf3', true],
+      ['Nf3', 'Nf6'],
+      ['Nf3', 'g6'],
+      ['Nf3 Nf6', 'g3', true],
+      ['Nf3 g6', 'g3', true],
+      ['Nf3 Nf6 g3', 'd6'],
+      ['Nf3 g6 g3', 'Nf6'],
+      ['Nf3 Nf6 g3 g6', 'Bg2', true],
+      ['Nf3 Nf6 g3 g6 Bg2', 'Bg7'],
+    ]);
+    const answers = counted({
+      Nf3: { Nf6: 500, g6: 500 },
+      'Nf3 Nf6 g3': { g6: 500, d6: 500 },
+      'Nf3 g6 g3': { Bg7: 1000 },
+      'Nf3 Nf6 g3 g6 Bg2': { Bg7: 500, d5: 500 },
+    });
+    const exits = await exitsOf(lesson, [fakeHost(answers)], [[]], asking);
+    expect(exits.map(({ line }) => line)).toEqual([
+      reached('Nf3 g6 g3 Bg7').line,
+      reached('Nf3 Nf6 g3 g6 Bg2 d5').line,
+    ]);
+  });
+
   it('asks nothing before where the lesson is picked', async () => {
     const heard: Request[] = [];
     await exitsOf(exitLesson(), hosts(heard), [PICK], asking);

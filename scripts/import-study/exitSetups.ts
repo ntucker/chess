@@ -134,7 +134,8 @@ export async function exitSetups(
  * `EXIT_REACH` or more of its games get there by one move order, so the walk
  * ends where none are; an exit's reach then counts every move order the walk
  * met (`reachOf`). A move into a position the learner's book moves reach
- * another way (`bookReach`) is no exit: the guide goes on there.
+ * another way (`bookReach`) is no exit: the walk goes on there as on the
+ * guide.
  */
 export async function exitsOf(
   lesson: Lesson,
@@ -143,19 +144,18 @@ export async function exitsOf(
   asking: (missing: number) => void,
 ): Promise<Exit[]> {
   const starts = picks.flatMap((line) => walkTo(lesson.start, line) ?? []);
+  const onGuide = bookReach(lesson);
   const walk = await settle(
     allBands(hosts),
-    (ask: (request: BandRequest) => void) => guideWalk(lesson, hosts, starts, ask),
+    (ask: (request: BandRequest) => void) => guideWalk(lesson, onGuide, hosts, starts, ask),
     (_, missing) => asking(budgeted(missing)),
   );
-  const guide = bookReach(lesson);
   const reaches = walk.moves.map((band) => starts.map(({ key }) => reachOf(key, band, walk.plies)));
   // One exit per position, by the first line into it that qualifies: the set-ups past it start there whatever the line.
   const exits = new Map<PositionKey, Exit>();
   for (const { node, uci, shares } of walk.offGuide) {
     const to = legalChild(node, uci, 0).key;
-    // A move into a position the guide reaches by another move order stays on it.
-    if (exits.has(to) || guide.has(to)) continue;
+    if (exits.has(to)) continue;
     const reach = Math.max(
       ...shares.map((share, band) =>
         share >= RARE_SHARE ? Math.max(...reaches[band].map((of) => of(to, false))) : 0,
@@ -181,10 +181,12 @@ interface OffGuide {
  * while `ask` asks for some): each band's moves (`Move`, ours chosen), the
  * opponent's moves off it, and how many plies past a start the walk goes.
  * A position is walked again when some band's games get there more by a
- * later move order than by any before.
+ * later move order than by any before. A reply into a position `onGuide`
+ * (`bookReach`) is walked as one the guide lists.
  */
 function guideWalk(
   lesson: Lesson,
+  onGuide: ReadonlySet<PositionKey>,
   hosts: readonly FinderHost[],
   starts: readonly Node[],
   ask: (request: BandRequest) => void,
@@ -240,7 +242,7 @@ function guideWalk(
       const shares = replies.map((answer) => answer!.shares[uci] ?? 0);
       const to = legalChild(node, uci, 0);
       shares.forEach((share, band) => share && take(band, node, to, share, false));
-      if (!listed.has(uci)) {
+      if (!listed.has(uci) && !onGuide.has(to.key)) {
         const id = `${node.key} ${uci}`;
         const earlier = offGuide.get(id);
         offGuide.set(id, {
