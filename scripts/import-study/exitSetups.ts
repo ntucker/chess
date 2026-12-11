@@ -3,15 +3,16 @@
  * guide, so the traps the live list finds there ship in the lesson
  * (docs/plans/opportunities.md, piece M). An exit is an opponent's move the
  * guide doesn't list, into a position the book doesn't reach either, at a
- * position the learner reaches by book moves once the lesson is picked (`OpeningLine`, src/lesson/openings.ts:
- * past it the app keeps the lesson whatever the moves). The Italian's
+ * position the learner reaches by book moves once the lesson is picked
+ * (`OpeningLine`, src/lesson/openings.ts: past it the app keeps the lesson
+ * whatever the moves). The Italian's
  * 7.Nc3 lists only 7...d6, where 66% of lichess 1800 games play 7...Nxe4.
  *
  * Exits are found by walking the guide in each band (`Walk`) from where the
  * lesson's picks part, and kept where some band plays the move `RARE_SHARE`
  * or more of the time and `EXIT_REACH` or more of its games there get to it
- * (`reachOf`: every move order the walk met counts). From each, most reached first, the live list's
- * estimate (`estimateSetups`, with `EXIT_LIMITS`) names the set-ups ahead in
+ * (`reachOf`: every move order the walk met counts). From each, most reached
+ * first, the live list's estimate (`estimateSetups`, with `EXIT_LIMITS`) names the set-ups ahead in
  * every band, and the best `EXIT_CANDIDATES` of each band are measured and
  * kept as the guide step keeps a book move's (`measureSources`,
  * ./guideSetups.ts). Only the trap lines are written: `writeSetups` adds the
@@ -25,6 +26,7 @@
 import type { Lesson, PositionKey, Uci } from '@/lesson/lesson';
 import { beforePicking } from '@/lesson/openings';
 import { RARE_SHARE } from '@/lesson/select';
+import { rankBy } from '@/opportunity/finder';
 import { type Limits, LIMITS, LIVE_SETUP_LIMITS } from '@/opportunity/limits';
 import { estimateSetups } from '@/opportunity/setups';
 import { type Answers, type Reply, requestLog, Walk, walkTo } from '@/opportunity/walk';
@@ -119,15 +121,15 @@ export async function exitsOf(
   asking: (missing: number) => void,
 ): Promise<Exit[]> {
   const root = beforePicking(picks);
-  const picked = bookReach(
+  const afterPicks = bookReach(
     lesson,
     picks.map((line) => walkTo(lesson.start, line)!.pos),
   );
-  const booked = bookReach(lesson);
+  const fromStart = bookReach(lesson);
   const walks = await inEach(hosts, true, (host) =>
-    settleCounted(host, () => exitWalk(lesson, root, picked, booked, host.answers), asking),
+    settleCounted(host, () => exitWalk(lesson, root, afterPicks, fromStart, host.answers), asking),
   );
-  // One exit per position, the first band's line into it: the set-ups past it start there whatever the line.
+  // One exit per position, with the line of the first band it counts in: the set-ups past it start there whatever the line.
   const exits = new Map<PositionKey, Exit>();
   for (const { leaving, reach } of walks)
     for (const reply of leaving) {
@@ -138,31 +140,31 @@ export async function exitsOf(
       const line = exits.get(to)?.line ?? reply.next.line;
       exits.set(to, { line, reach: Math.max(share, exits.get(to)?.reach ?? 0) });
     }
-  return [...exits.values()].sort(
-    (a, b) => b.reach - a.reach || a.line.join(' ').localeCompare(b.line.join(' ')),
-  );
+  return [...exits.values()].sort(rankBy<Exit>(({ line }) => line));
 }
 
 /**
- * How far past where the picks part the exit walk goes, in plies: past every
- * shipped guide's longest line from there.
+ * How far past where the picks part the exit walk goes, in plies: a backstop,
+ * since the guide's ends and `EXIT_REACH` stop it first. For 1% of a band's
+ * games to get 20 opponent moves past the picks, each of those moves must be
+ * played about 80% of the time on average (0.8^20 is about 1%).
  */
 const EXIT_WALK_PLIES = 40;
 
 /**
  * One band's walk (`Walk`, with `answers`) along `lesson`'s guide from `root`,
  * where its picks part: our book moves, and the opponent's replies the guide
- * lists or that reach a position the book reaches another way (`booked`),
+ * lists or that reach a position the book reaches another way (`fromStart`),
  * while `EXIT_REACH` or more of the band's games get there. A reply past a
- * pick (`picked`) that does neither leaves the guide: the walk takes it and
+ * pick (`afterPicks`) that does neither leaves the guide: the walk takes it and
  * stops. Returns the replies leaving the guide, the walk's `reachOf`, and the
  * answers still missing.
  */
 function exitWalk(
   lesson: Lesson,
   root: readonly Uci[],
-  picked: ReadonlySet<PositionKey>,
-  booked: ReadonlySet<PositionKey>,
+  afterPicks: ReadonlySet<PositionKey>,
+  fromStart: ReadonlySet<PositionKey>,
   answers: Answers,
 ) {
   const { requests, ask } = requestLog();
@@ -177,8 +179,8 @@ function exitWalk(
     }
     const listed = new Set(guide.map(({ uci }) => uci));
     for (const reply of walk.replies(node) ?? []) {
-      if (listed.has(reply.uci) || booked.has(reply.next.key)) walk.follow(node, reply);
-      else if (picked.has(node.key)) {
+      if (listed.has(reply.uci) || fromStart.has(reply.next.key)) walk.follow(node, reply);
+      else if (afterPicks.has(node.key)) {
         walk.follow(node, reply, true);
         leaving.push(reply);
       }

@@ -578,7 +578,11 @@ export function linesTo(lesson: Lesson): Map<PositionKey, { line: Uci[]; pos: Ch
   return found;
 }
 
-/** The positions a learner reaches playing only book moves, against any opponent move the guide lists, from `from` (the lesson's start). */
+/**
+ * The positions a learner reaches playing only book moves, against any
+ * opponent move the guide lists, from each of `from`: the lesson's start
+ * unless given.
+ */
 export function bookReach(
   lesson: Lesson,
   from: readonly Chess[] = [startOf(lesson)],
