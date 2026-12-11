@@ -302,7 +302,6 @@ const styles = StyleSheet.create({
     marginLeft: 15,
     marginRight: 19,
   },
-  // Out of sight and out of layout, but still readable as a description.
   engine: { position: 'absolute', top: 0, fontSize: 10, lineHeight: 13 },
   // Out to where the first rating starts.
   first: { left: -5 },

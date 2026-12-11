@@ -9,7 +9,8 @@ const WEB = process.env.EXPO_OS === 'web';
  * A control's hint for screen readers, read after its label: what pressing
  * it does, or what its numbers mean. React Native Web ignores
  * `accessibilityHint`, so on the web the control is described by hidden text
- * instead, which `text` renders (anywhere, inside the control or beside it).
+ * instead: render the element it returns second (`hintText`) anywhere, inside
+ * the control or beside it, or the description points at nothing.
  *
  * ```tsx
  * const [hinted, hintText] = useSpokenHint('Plays this move');
