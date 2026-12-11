@@ -68,11 +68,11 @@
  *   drawn in the color of what goes wrong. Where the best move or a candidate
  *   is the same move, the refutation's arrow is drawn instead of theirs. Its
  *   being a rare reply doesn't hide it: it still punishes.
- * - Wherever the board shows the position right after a mistake whose
- *   punishing move is known, it marks the pieces that trap needs
- *   (`markedTrap`), in Explore with "Arrows" on: at rest, for a candidate
- *   previewed or dragged, and on a trap's playback, wherever its pieces
- *   stand. An opportunity row marks its own trap.
+ * - Wherever the board shows a mistake whose punishing move is known, it
+ *   marks the pieces that trap needs (`markedTrap`), in Explore with
+ *   "Arrows" on: at rest, for a candidate previewed or dragged (the lesson's
+ *   or Stockfish's answer), and for a trap note pointed at or playing back,
+ *   wherever its pieces stand. An opportunity row marks its own trap.
  * - The label of the move just played (best, mistake...) is badged on its
  *   piece only in Explore with "Arrows" on too. Like the refutation, it
  *   judges the move, and Practice keeps judgments off the board: the
@@ -537,17 +537,19 @@ export function guidance(input: GuidanceInput): Guidance {
     refutation,
     quality: engineMarksShown ? input.quality : undefined,
     trap,
-    markedTrap:
-      engineMarksShown && !pointedNote
-        ? markedTrap({
-            key: view.key,
-            preview,
-            resting,
-            playing,
-            steps: input.steps,
-            refutation: input.refutation,
-          })
-        : undefined,
+    markedTrap: engineMarksShown
+      ? markedTrap({
+          key: view.key,
+          preview,
+          resting,
+          // A trap playing back or pointed at marks its own.
+          trapIdea:
+            playing ?? (pointedNote && board.drawn.find(({ idea }) => idea.type === 'trap')),
+          steps: input.steps,
+          verdicts: judged ? engine?.verdicts : undefined,
+          refutation: input.refutation,
+        })
+      : undefined,
     trapIn: trap && (withCue ? 'cue' : 'card'),
     acts,
     opportunity,
@@ -557,47 +559,53 @@ export function guidance(input: GuidanceInput): Guidance {
 
 /**
  * The trap whose pieces the board marks, in Explore with "Arrows" on: the
- * one a mistake falls into, wherever the board shows the position right
- * after it with the move that punishes it known. A candidate previewed or
- * dragged marks its own: a mistake of theirs the lesson answers (its
- * `TrapStep`), or the learner's answer to the mistake just played. A trap
- * playing back marks its own, on its boards. At rest the board marks the
- * mistake just played: the learner's answer to it, else the reply that
- * punishes it (`refutation`), on either side; on the learner's turn that is
- * their own next move, which Stockfish's best mark shows there anyway.
- * Example: in the Stafford after 7...Qh4 8.Qf3?, the board marks ...Qxh2#'s
- * king, knight and rook; so does holding 8.Qf3? in the list before White
- * plays it.
+ * one a mistake falls into, wherever the board shows it with the move that
+ * punishes it known. A trap idea playing back or pointed at marks its own,
+ * on each board where its pieces stand. A candidate previewed or dragged
+ * marks its own: a mistake of theirs the lesson answers (its `TrapStep`),
+ * the learner's answer to the mistake just played, or else a move Stockfish
+ * finds a mistake with one reply that punishes it (its verdict's
+ * `refutation`), on either side. At rest the board marks the mistake just
+ * played: the learner's answer to it, else the reply that punishes it
+ * (`refutation`); on the learner's turn that is their own next move, which
+ * Stockfish's best mark shows there anyway. Example: in the Stafford after
+ * 7...Qh4 8.Qf3?, the board marks ...Qxh2#'s king, knight and rook; so does
+ * holding 8.Qf3? in the list before White plays it.
  */
 function markedTrap({
   key,
   preview,
   resting,
-  playing,
+  trapIdea,
   steps,
+  verdicts,
   refutation,
 }: {
   readonly key: PositionKey;
   readonly preview?: Preview;
   readonly resting: boolean;
-  readonly playing?: ShownPlayback;
+  readonly trapIdea?: ShownIdea;
   readonly steps?: ReadonlyMap<Uci, TrapStep>;
+  readonly verdicts?: ReadonlyMap<Uci, EngineVerdict>;
   readonly refutation?: Uci;
 }): MarkedTrap | undefined {
-  if (playing) {
+  if (trapIdea) {
+    const { idea, at } = trapIdea;
     // A trap's moves are its mistake, then the answer that punishes it.
-    const [mistake, answer] = playing.idea.type === 'trap' ? playing.idea.moves : [];
+    const [mistake, answer] = idea.type === 'trap' ? idea.moves : [];
     return mistake && answer
-      ? { board: lastStep([mistake], parsePositionKey(playing.at)!).key, answer }
+      ? { board: lastStep([mistake], parsePositionKey(at)!).key, answer }
       : undefined;
   }
   const candidate = previewedCandidate(preview);
   if (candidate) {
-    const step = steps?.get(candidate.move.uci);
-    if (step?.kind === 'reply' && step.cost !== undefined && step.answer)
-      return { board: candidate.next, answer: step.answer.uci };
-    if (step && punishes(step)) return { board: key, answer: candidate.move.uci };
-    return undefined;
+    const { uci } = candidate.move;
+    const step = steps?.get(uci);
+    if (step && punishes(step)) return { board: key, answer: uci };
+    const answer =
+      (step?.kind === 'reply' && step.cost !== undefined && step.answer?.uci) ||
+      verdicts?.get(uci)?.refutation;
+    return answer ? { board: candidate.next, answer } : undefined;
   }
   if (!resting) return undefined;
   const answer = punishingAnswer(steps) ?? refutation;
