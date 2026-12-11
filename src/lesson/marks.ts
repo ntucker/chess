@@ -164,42 +164,66 @@ const seenMark = (seen: ReadonlySet<string>, next: PositionKey) =>
  * passed. The opponent's own replies never spoil a run, so steering may pick
  * any that counts, marked mistakes included. Where none counts (only marked
  * mistakes without counts are left, so the line ends) it picks none, and the
- * opponent plays on past the guide. Inside a guide, once a run has passed a
- * line through one board of a trap (`walkTraps`), it steers first to that
- * trap's lines still open, so the learner meets one trap on board after
- * board. Example: in the Stafford's 5.d3 Bc5 guide, once a run passes 6.Be2
- * Ng4 ... 10.Qxg4? Bxg4, the next goes 6.Be3 for 14.Qxg4? Bxg4, before 6.Be2's
- * other lines.
+ * opponent plays on past the guide. Inside a guide, once a run has met one
+ * board of a trap (`walkTraps`: passed a line through it), it steers first to
+ * the trap's boards not yet met, so the learner meets one trap on board after
+ * board; once each is met, it steers as before. Example: in the Stafford's
+ * 5.d3 Bc5 guide, once a run passes 6.Be2 Ng4 ... 10.Qxg4? Bxg4, the next goes
+ * 6.Be3 for 14.Qxg4? Bxg4, before 6.Be2's other lines. `traps` is asked only
+ * when the opponent picks, since working them out takes a while.
  */
 export function steering(
   lesson: Lesson,
   progress: MarkedPositions,
   mode: ModeState,
-  traps: WalkTraps = [],
+  traps?: () => WalkTraps,
 ): ReplyChoice | undefined {
   if (mode.mode !== 'practice' || !mode.clean) return undefined;
   const { passed } = markSets(progress, lesson);
-  // The line ends still open of each trap a run has passed a line of.
-  const begunEnds = new Set(
-    traps.flatMap((ends) => {
-      const open = [...ends].filter((end) => !passed.has(positionHash(end)));
-      return open.length < ends.size ? open : [];
-    }),
-  );
-  /** Whether a clean run from `next` can reach one of `begunEnds`: the walk stops at the first. */
-  const reachesBegun = ({ next }: Candidate) =>
-    !walkClean(lesson, next, (end) => !begunEnds.has(end));
   return (replies, key) => {
     // A rare reply's lines don't count toward passing, so nothing steers there.
     const entry = lesson.positions[key];
     const counted = new Set(entry && countedReplies(entry));
     const steerable = replies.filter(({ move }) => counted.has(move));
+    const unmet = traps ? unmetBoards(traps(), passed) : NO_ENDS;
+    // The first reply below which a clean run reaches a board not yet met: the walk stops there.
+    const toUnmet = unmet.size
+      ? steerable.find(({ next }) => !walkClean(lesson, next, (end) => !unmet.has(end)))
+      : undefined;
     return (
-      (begunEnds.size ? steerable.find(reachesBegun) : undefined) ??
+      toUnmet ??
       steerable.find(({ next }) => cleanEnds(lesson, passed, next) === 'open') ??
       steerable[0]
     );
   };
+}
+
+/**
+ * The line ends of each trap's boards not yet met, in each trap with a board
+ * met: a board is met once a line through it is passed. Kept per `passed`
+ * set, since the opponent asks on every move and a set holds hundreds of ends.
+ */
+function unmetBoards(traps: WalkTraps, passed: ReadonlySet<string>): ReadonlySet<PositionKey> {
+  let byPassed = unmetFound.get(traps);
+  if (!byPassed) unmetFound.set(traps, (byPassed = new WeakMap()));
+  let unmet = byPassed.get(passed);
+  if (!unmet) byPassed.set(passed, (unmet = findUnmet(traps, passed)));
+  return unmet;
+}
+
+const unmetFound = new WeakMap<WalkTraps, WeakMap<ReadonlySet<string>, ReadonlySet<PositionKey>>>();
+const NO_ENDS: ReadonlySet<PositionKey> = new Set();
+
+/** `unmetBoards`, worked out. */
+function findUnmet(traps: WalkTraps, passed: ReadonlySet<string>): ReadonlySet<PositionKey> {
+  const met = (ends: ReadonlySet<PositionKey>) =>
+    [...ends].some((end) => passed.has(positionHash(end)));
+  return new Set(
+    traps.flatMap((boards) => {
+      const unmet = boards.filter((ends) => !met(ends));
+      return unmet.length < boards.length ? unmet.flatMap((ends) => [...ends]) : [];
+    }),
+  );
 }
 
 /** A progress's marks as sets of `positionHash`es. */

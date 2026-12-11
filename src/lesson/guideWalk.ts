@@ -209,11 +209,12 @@ export function countedBranches(walk: Lesson, guide: OpportunityGuide): readonly
 
 /**
  * The traps `walk`'s clean runs meet on two boards or more (`sameTraps`), each
- * as the line ends a clean run reaches through any of its boards: Practice
- * plays a trap's boards one after another (`steering` in `marks.ts`). Only
- * the mistakes a clean run can play count (`cleanMistakes`), each answered as
- * the cue answers it (`mistakeLine`), so a trap's boards are this run's
- * alone, never the lesson's. Worked out once per walk.
+ * as its boards, each board as the line ends a clean run reaches through it:
+ * Practice plays a trap's boards one after another (`steering` in
+ * `marks.ts`). Only the mistakes a clean run can play count
+ * (`cleanMistakes`), each answered as the cue answers it (`mistakeLine`), so
+ * a trap's boards are this run's alone, never the lesson's. Worked out once
+ * per walk.
  */
 export function walkTraps(walk: Lesson): WalkTraps {
   return cached(trapsOfWalks, walk, '', () => {
@@ -222,12 +223,12 @@ export function walkTraps(walk: Lesson): WalkTraps {
       const [, answer] = mistakeLine(walk, at, move);
       return answer ? [{ key: lastStep([move.uci], readPositionKey(at)!).key, answer }] : [];
     });
-    return sameTraps(boards).map(
-      (trap) => new Set(trap.flatMap(({ key }) => cleanLineEnds(walk, key))),
+    return sameTraps(boards).map((trap) =>
+      trap.map(({ key }) => new Set(cleanLineEnds(walk, key))),
     );
   });
 }
 const trapsOfWalks = new WeakMap<Lesson, Map<string, WalkTraps>>();
 
-/** Each trap's line ends (`walkTraps`). */
-export type WalkTraps = readonly ReadonlySet<PositionKey>[];
+/** Each trap's boards, each as its line ends (`walkTraps`). */
+export type WalkTraps = readonly (readonly ReadonlySet<PositionKey>[])[];

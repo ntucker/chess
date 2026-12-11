@@ -183,8 +183,12 @@ export function useLesson(
         opponent,
         gameOpponent(ctrl, opponent),
         // A guide's runs, which play its walk, take a trap's boards one after another.
-        steering(lesson, progress, modeState, lesson === walk ? walkTraps(walk) : undefined) ??
-          payoff,
+        steering(
+          lesson,
+          progress,
+          modeState,
+          lesson === walk ? () => walkTraps(walk) : undefined,
+        ) ?? payoff,
       )
     : undefined;
   const book = useMemo(() => bookMoves(lesson, moves), [lesson, moves]);
