@@ -158,6 +158,8 @@ describe('exitsOf', () => {
     });
     const exits = await exitsOf(lesson, [fakeHost(first), fakeHost(second)], [[]], asking);
     const d5 = exits.find(({ line }) => line.at(-1) === uciOf(`${exit} d5`));
+    // By the first move order the walk met, 1...g6.
+    expect(d5?.line).toEqual(reached('Nf3 g6 g3 Nf6 Bg2 d5').line);
     // 50.5% of the second band's games get to 3.Bg2, by either move order.
     expect(d5?.reach).toBeCloseTo(0.505 * 0.5);
   });

@@ -239,11 +239,11 @@ function guideWalk(
       if (!listed.has(uci)) {
         // A band a later walk leaves unasked keeps the share an earlier walk asked it for.
         const id = `${node.key} ${uci}`;
-        const earlier = offGuide.get(id)?.shares;
+        const earlier = offGuide.get(id);
         offGuide.set(id, {
-          node,
+          node: earlier?.node ?? node,
           uci,
-          shares: shares.map((share, band) => Math.max(share, earlier?.[band] ?? 0)),
+          shares: shares.map((share, band) => Math.max(share, earlier?.shares[band] ?? 0)),
         });
       } else
         queue.push({
