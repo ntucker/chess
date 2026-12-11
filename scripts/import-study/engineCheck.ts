@@ -578,11 +578,13 @@ export function linesTo(lesson: Lesson): Map<PositionKey, { line: Uci[]; pos: Ch
   return found;
 }
 
-/** The positions a learner reaches playing only book moves, against any opponent move. */
-export function bookReach(lesson: Lesson): Set<PositionKey> {
-  const start = startOf(lesson);
-  const reached = new Set([positionKey(start)]);
-  const queue = [start];
+/** The positions a learner reaches playing only book moves, against any opponent move the guide lists, from `from` (the lesson's start). */
+export function bookReach(
+  lesson: Lesson,
+  from: readonly Chess[] = [startOf(lesson)],
+): Set<PositionKey> {
+  const reached = new Set(from.map(positionKey));
+  const queue = [...from];
   for (let pos = queue.shift(); pos; pos = queue.shift()) {
     for (const { uci, book } of lesson.positions[positionKey(pos)]?.moves ?? []) {
       if (pos.turn === lesson.side && !book) continue;

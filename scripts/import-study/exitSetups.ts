@@ -1,16 +1,16 @@
 /**
  * The importer's exit step: the set-ups past the places where games leave the
  * guide, so the traps the live list finds there ship in the lesson
- * (docs/plans/opportunities.md, piece M, Off the guide). An exit is an
- * opponent's move the guide doesn't list, at a position the learner reaches
- * by book moves once the lesson is picked (`OpeningLine`, src/lesson/openings.ts:
+ * (docs/plans/opportunities.md, piece M). An exit is an opponent's move the
+ * guide doesn't list, into a position the book doesn't reach either, at a
+ * position the learner reaches by book moves once the lesson is picked (`OpeningLine`, src/lesson/openings.ts:
  * past it the app keeps the lesson whatever the moves). The Italian's
  * 7.Nc3 lists only 7...d6, where 66% of lichess 1800 games play 7...Nxe4.
  *
- * Exits are found by walking the guide from where the lesson is picked, and
- * kept where some band plays the move `RARE_SHARE` or more of the time and
- * `EXIT_REACH` or more of its games get to it (`reachOf`: every move order
- * the walk met counts). From each, most reached first, the live list's
+ * Exits are found by walking the guide in each band (`Walk`) from where the
+ * lesson's picks part, and kept where some band plays the move `RARE_SHARE`
+ * or more of the time and `EXIT_REACH` or more of its games there get to it
+ * (`reachOf`: every move order the walk met counts). From each, most reached first, the live list's
  * estimate (`estimateSetups`, with `EXIT_LIMITS`) names the set-ups ahead in
  * every band, and the best `EXIT_CANDIDATES` of each band are measured and
  * kept as the guide step keeps a book move's (`measureSources`,
@@ -23,41 +23,20 @@
  * are reported as skipped, so a rerun cuts the same place.
  */
 import type { Lesson, PositionKey, Uci } from '@/lesson/lesson';
+import { beforePicking } from '@/lesson/openings';
 import { RARE_SHARE } from '@/lesson/select';
-import { rankBy } from '@/opportunity/finder';
-import { type Limits, LIVE_SETUP_LIMITS } from '@/opportunity/limits';
+import { type Limits, LIMITS, LIVE_SETUP_LIMITS } from '@/opportunity/limits';
 import { estimateSetups } from '@/opportunity/setups';
-import {
-  legalChild,
-  type Move,
-  type Node,
-  reachOf,
-  type Replies,
-  repliesAt,
-  walkTo,
-} from '@/opportunity/walk';
+import { type Answers, type Reply, requestLog, Walk, walkTo } from '@/opportunity/walk';
 
 import { bookReach } from './engineCheck';
-import {
-  allBands,
-  type BandRequest,
-  type FinderHost,
-  type HostGroup,
-  inEach,
-  settle,
-} from './finderHost';
-import {
-  budgeted,
-  type GuideSetups,
-  measureSources,
-  type SetupSource,
-  settleCounted,
-} from './guideSetups';
+import { type FinderHost, type HostGroup, inEach } from './finderHost';
+import { type GuideSetups, measureSources, type SetupSource, settleCounted } from './guideSetups';
 
 /**
- * The least share of the games reaching where the lesson is picked that must
- * get to an exit, in some band, for the step to look past it. In the Italian
- * at 1800, after 3.Bc4, 15 exits reach 1.2% or more and the largest 12.6%.
+ * The least share of a band's games where the lesson's picks part that must
+ * get to an exit for the step to look past it. In the Italian at 1800, from
+ * 3.Bc4, the most reached exit is 7.Nc3 Nxe4, at 12.6%.
  */
 export const EXIT_REACH = 0.01;
 
@@ -127,15 +106,11 @@ export async function exitSetups(
 }
 
 /**
- * `lesson`'s exits, most reached first (ties: by line), each band's replies
- * asked of `hosts` at the opponent positions the walk reaches; `asking`
- * hears how many each round asks for. A thin position is read by Maia's
- * estimate (`repliesAt`). A band is asked at a position only while
- * `EXIT_REACH` or more of its games get there by one move order, so the walk
- * ends where none are; an exit's reach then counts every move order the walk
- * met (`reachOf`). A move into a position the learner's book moves reach
- * another way (`bookReach`) is no exit: the walk goes on there as on the
- * guide.
+ * `lesson`'s exits, most reached first (ties: by line), each band's walk
+ * (`exitWalk`) on its own host of `hosts`, side by side; `asking` hears how
+ * many answers each round asks for. An exit's reach is the share of the
+ * band's games where the picks part (`beforePicking`) that get to it, every
+ * move order the walk met counted (`reachOf`).
  */
 export async function exitsOf(
   lesson: Lesson,
@@ -143,131 +118,73 @@ export async function exitsOf(
   picks: readonly (readonly Uci[])[],
   asking: (missing: number) => void,
 ): Promise<Exit[]> {
-  const starts = picks.flatMap((line) => walkTo(lesson.start, line) ?? []);
-  const booked = bookReach(lesson);
-  const walk = await settle(
-    allBands(hosts),
-    (ask: (request: BandRequest) => void) => guideWalk(lesson, booked, hosts, starts, ask),
-    (_, missing) => asking(budgeted(missing)),
+  const root = beforePicking(picks);
+  const picked = bookReach(
+    lesson,
+    picks.map((line) => walkTo(lesson.start, line)!.pos),
   );
-  const reaches = walk.moves.map((band) => starts.map(({ key }) => reachOf(key, band, walk.plies)));
-  // One exit per position, by the first line into it that qualifies: the set-ups past it start there whatever the line.
+  const booked = bookReach(lesson);
+  const walks = await inEach(hosts, true, (host) =>
+    settleCounted(host, () => exitWalk(lesson, root, picked, booked, host.answers), asking),
+  );
+  // One exit per position, the first band's line into it: the set-ups past it start there whatever the line.
   const exits = new Map<PositionKey, Exit>();
-  for (const { node, uci, shares } of walk.offGuide) {
-    const to = legalChild(node, uci, 0).key;
-    if (exits.has(to)) continue;
-    const reach = Math.max(
-      ...shares.map((share, band) =>
-        share >= RARE_SHARE ? Math.max(...reaches[band].map((of) => of(to, false))) : 0,
-      ),
-    );
-    if (reach >= EXIT_REACH) exits.set(to, { line: [...node.line, uci], reach });
-  }
-  return [...exits.values()].sort(rankBy<Exit>(({ line }) => line));
-}
-
-/** A band's replies where too few of its games get to ask: none, so its walk ends there. */
-const UNASKED: Replies = { shares: {} };
-
-/** An opponent's move at `node` the guide doesn't list, into a position the book doesn't reach, and each band's share of it. */
-interface OffGuide {
-  readonly node: Node;
-  readonly uci: Uci;
-  readonly shares: readonly number[];
+  for (const { leaving, reach } of walks)
+    for (const reply of leaving) {
+      if (reply.share < RARE_SHARE) continue;
+      const to = reply.next.key;
+      const share = reach(to, false);
+      if (share < EXIT_REACH) continue;
+      const line = exits.get(to)?.line ?? reply.next.line;
+      exits.set(to, { line, reach: Math.max(share, exits.get(to)?.reach ?? 0) });
+    }
+  return [...exits.values()].sort(
+    (a, b) => b.reach - a.reach || a.line.join(' ').localeCompare(b.line.join(' ')),
+  );
 }
 
 /**
- * The guide past `starts`, walked once all its answers are in (undefined
- * while `ask` asks for some): each band's moves (`Move`, ours chosen), the
- * opponent's moves off it, and how many plies past a start the walk goes.
- * A position is walked again when some band's games get there more by a
- * later move order than by any before. A reply into a position `booked`
- * (`bookReach`) is walked as one the guide lists.
+ * How far past where the picks part the exit walk goes, in plies: past every
+ * shipped guide's longest line from there.
  */
-function guideWalk(
+const EXIT_WALK_PLIES = 40;
+
+/**
+ * One band's walk (`Walk`, with `answers`) along `lesson`'s guide from `root`,
+ * where its picks part: our book moves, and the opponent's replies the guide
+ * lists or that reach a position the book reaches another way (`booked`),
+ * while `EXIT_REACH` or more of the band's games get there. A reply past a
+ * pick (`picked`) that does neither leaves the guide: the walk takes it and
+ * stops. Returns the replies leaving the guide, the walk's `reachOf`, and the
+ * answers still missing.
+ */
+function exitWalk(
   lesson: Lesson,
+  root: readonly Uci[],
+  picked: ReadonlySet<PositionKey>,
   booked: ReadonlySet<PositionKey>,
-  hosts: readonly FinderHost[],
-  starts: readonly Node[],
-  ask: (request: BandRequest) => void,
+  answers: Answers,
 ) {
-  let waiting = false;
-  let plies = 0;
-  const moves = hosts.map(() => new Map<string, Move>());
-  const offGuide = new Map<string, OffGuide>();
-  const best = new Map<PositionKey, readonly number[]>();
-  const queue = starts.map((node) => ({ node, depth: 0, reach: hosts.map(() => 1) }));
-  const take = (band: number, from: Node, to: Node, share: number, chosen: boolean) =>
-    moves[band].set(`${from.key} ${to.key}`, {
-      from: from.key,
-      to: to.key,
-      share,
-      guided: true,
-      chosen,
-    });
-  for (let next = queue.shift(); next; next = queue.shift()) {
-    const { node, depth, reach } = next;
-    const before = best.get(node.key);
-    if (before && reach.every((r, band) => r <= before[band])) continue;
-    best.set(
-      node.key,
-      reach.map((r, band) => Math.max(r, before?.[band] ?? 0)),
-    );
-    plies = Math.max(plies, depth + 1);
+  const { requests, ask } = requestLog();
+  const limits = { ...LIMITS, shareFloor: 0, reachFloor: EXIT_REACH, maxPlies: EXIT_WALK_PLIES };
+  const walk = new Walk(lesson.start, root, { side: lesson.side, answers, limits, ask });
+  const leaving: Reply[] = [];
+  for (const node of walk) {
     const guide = lesson.positions[node.key]?.moves ?? [];
     if (node.pos.turn === lesson.side) {
-      for (const { uci, book } of guide) {
-        if (!book) continue;
-        const to = legalChild(node, uci, 0);
-        hosts.forEach((_, band) => take(band, node, to, 1, true));
-        queue.push({ node: to, depth: depth + 1, reach });
-      }
-      continue;
-    }
-    const replies = hosts.map((host, band): Replies | undefined =>
-      reach[band] < EXIT_REACH
-        ? UNASKED
-        : repliesAt(node, undefined, {
-            answers: host.answers,
-            ask: (kind, spot) => ask({ kind, spot, band }),
-          }),
-    );
-    if (replies.some((answer) => !answer)) {
-      waiting = true;
+      for (const { uci, book } of guide) if (book) walk.play(node, uci, true);
       continue;
     }
     const listed = new Set(guide.map(({ uci }) => uci));
-    const ucis = new Set(replies.flatMap((answer) => Object.keys(answer!.shares)));
-    for (const uci of [...ucis].sort()) {
-      const shares = replies.map((answer) => answer!.shares[uci] ?? 0);
-      const to = legalChild(node, uci, 0);
-      shares.forEach((share, band) => share && take(band, node, to, share, false));
-      const exit = !listed.has(uci) && !booked.has(to.key);
-      if (exit) {
-        const id = `${node.key} ${uci}`;
-        const earlier = offGuide.get(id);
-        offGuide.set(id, {
-          // The exit keeps the first line into it.
-          node: earlier?.node ?? node,
-          uci,
-          // A band a later walk leaves unasked keeps the share an earlier walk asked it for.
-          shares: shares.map((share, band) => Math.max(share, earlier?.shares[band] ?? 0)),
-        });
-      } else
-        queue.push({
-          node: to,
-          depth: depth + 1,
-          reach: reach.map((r, band) => r * shares[band]),
-        });
+    for (const reply of walk.replies(node) ?? []) {
+      if (listed.has(reply.uci) || booked.has(reply.next.key)) walk.follow(node, reply);
+      else if (picked.has(node.key)) {
+        walk.follow(node, reply, true);
+        leaving.push(reply);
+      }
     }
   }
-  return waiting
-    ? undefined
-    : {
-        moves: moves.map((band) => [...band.values()]),
-        offGuide: [...offGuide.values()],
-        plies,
-      };
+  return { requests, leaving, reach: walk.reachOf() };
 }
 
 /**

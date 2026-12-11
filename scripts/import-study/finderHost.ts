@@ -321,10 +321,8 @@ export async function settle<T, R extends Request = Request>(
   const id = (request: Request & Partial<BandRequest>) => `${request.band} ${requestId(request)}`;
   let answered = new Set<string>();
   for (let round = 1; ; round++) {
-    // A position `compute` reaches twice in one round asks once.
-    const asked = new Map<string, R>();
-    const value = compute((request) => asked.set(id(request), request));
-    const requests = [...asked.values()];
+    const requests: R[] = [];
+    const value = compute((request) => requests.push(request));
     if (!requests.length && value !== undefined) return value;
     if (!requests.length) throw new Error('The finder is waiting on an answer it never asked for');
     const again = requests.find((request) => answered.has(id(request)));

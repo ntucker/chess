@@ -268,11 +268,11 @@ async function main() {
     const counted = await addPopularity(lesson, explorer.ask, explorer.answeredOn);
     const { hosts, scouts, stop } = await bandHosts(counted, RATING_BANDS, ENGINES);
     try {
-      const found = await guideSetups(counted, hosts, { scouts });
       // Past the exits, the moves that pick the lesson, after which the app keeps it off the guide.
       const picks = lessonIndex(indexedWith(INDEX_FILE, counted))[lesson.id].lines.map(
         ({ moves }) => moves,
       );
+      const found = await guideSetups(counted, hosts, { scouts });
       const known = new Set(found.setups.map(({ line }) => walkTo(lesson.start, line)!.key));
       const past = await exitSetups(counted, hosts, { picks, known, scouts });
       // In one call, so each set-up is judged against the lesson as given.

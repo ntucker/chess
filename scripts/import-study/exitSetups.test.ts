@@ -105,13 +105,15 @@ describe('exitsOf', () => {
     // Picked two plies earlier, the walk meets 4.Nxc6, whose replies no game counts.
     const before = PICK.slice(0, -2);
     expect(await exitsOf(exitLesson(), hosts(), [before], asking)).toEqual([]);
-    // Maia plays it every time.
+    // Maia plays it every time, and past it, where the games along the way are too few too, 5.d3 60% of the time.
     const maia: Answers = {
       ...known,
       estimate: (spot) =>
         spot.key === reached(OPENING.split(' ').slice(0, -2).join(' ')).key
           ? maiaReplies({ [PICK.at(-2)!]: 1 })
-          : known.estimate(spot),
+          : spot.key === reached(OPENING).key
+            ? maiaReplies({ [uciOf(`${OPENING} d3`)]: 0.6, [uciOf(`${OPENING} Nc3`)]: 0.4 })
+            : known.estimate(spot),
     };
     expect(await exitsOf(exitLesson(), hosts([], maia), [before], asking)).toEqual([
       { line: reached(`${OPENING} d3`).line, reach: 0.6 },
@@ -213,6 +215,51 @@ describe('exitsOf', () => {
     ]);
   });
 
+  it('measures reach from where the picks part, so a rarely played pick counts little', async () => {
+    // Two picks, 2.g3 after 1...Nf6 (99%) or 1...g6 (1%), each with 2...d5 off the guide.
+    const lesson = whiteGuide([
+      ['', 'Nf3', true],
+      ['Nf3', 'Nf6'],
+      ['Nf3', 'g6'],
+      ['Nf3 Nf6', 'g3', true],
+      ['Nf3 g6', 'g3', true],
+      ['Nf3 Nf6 g3', 'g6'],
+      ['Nf3 g6 g3', 'Bg7'],
+    ]);
+    const answers = counted({
+      Nf3: { Nf6: 990, g6: 10 },
+      'Nf3 Nf6 g3': { g6: 800, d5: 200 },
+      'Nf3 g6 g3': { Bg7: 500, d5: 500 },
+    });
+    const picks = [reached('Nf3 Nf6 g3').line, reached('Nf3 g6 g3').line];
+    const exits = await exitsOf(lesson, [fakeHost(answers)], picks, asking);
+    expect(exits.map(({ line }) => line)).toEqual([reached('Nf3 Nf6 g3 d5').line]);
+    expect(exits[0].reach).toBeCloseTo(0.99 * 0.2);
+  });
+
+  it('counts our two book moves into one position once, since we play one of them', async () => {
+    // 2.g3 and 2.d4 meet again after 2...Nf6 3.d4 or 3.g3, where 3...e6 leaves the guide.
+    const lesson = whiteGuide([
+      ['', 'Nf3', true],
+      ['Nf3', 'd5'],
+      ['Nf3 d5', 'g3', true],
+      ['Nf3 d5', 'd4', true],
+      ['Nf3 d5 g3', 'Nf6'],
+      ['Nf3 d5 d4', 'Nf6'],
+      ['Nf3 d5 g3 Nf6', 'd4', true],
+      ['Nf3 d5 d4 Nf6', 'g3', true],
+      ['Nf3 d5 g3 Nf6 d4', 'Bg4'],
+    ]);
+    const answers = counted({
+      Nf3: { d5: 1000 },
+      'Nf3 d5 g3': { Nf6: 1000 },
+      'Nf3 d5 d4': { Nf6: 1000 },
+      'Nf3 d5 g3 Nf6 d4': { Bg4: 500, e6: 500 },
+    });
+    const exits = await exitsOf(lesson, [fakeHost(answers)], [[]], asking);
+    expect(exits.map(({ reach }) => reach)).toEqual([0.5]);
+  });
+
   it('asks nothing before where the lesson is picked', async () => {
     const heard: Request[] = [];
     await exitsOf(exitLesson(), hosts(heard), [PICK], asking);
@@ -273,6 +320,12 @@ describe('exitSetups', () => {
     expect(withScouts).toEqual(alone);
     // The scouts asked for the estimate past the exit before the measure did.
     expect(scouted.some(({ kind }) => kind === 'sketch')).toBe(true);
+  });
+
+  it('counts every lichess reply and full search it asks for, the walk to the exits too', async () => {
+    const heard: Request[] = [];
+    const { asked } = await exitSetups(exitLesson(), hosts(heard), { picks: [PICK] });
+    expect(asked).toBe(heard.filter(({ kind }) => kind === 'replies' || kind === 'full').length);
   });
 
   it('skips a set-up already measured, and the exits past its budget', async () => {

@@ -55,11 +55,11 @@ export interface GuideSetups {
   /** The set-ups kept, nearest the start first. */
   readonly setups: readonly SetupFragment[];
   /**
-   * White's best-play score before each book move measured and at the
-   * position it enters, where the step searched them in full.
+   * White's best-play score before the last move of each line measured and
+   * at the position it enters, where the step searched them in full.
    */
   readonly bestPlay: Readonly<Record<PositionKey, number>>;
-  /** The book moves the budget left unmeasured, each as the line from the start through it. */
+  /** The sources the budget left unmeasured, each as its line from the start (`SetupSource.line`). */
   readonly skipped: readonly (readonly Uci[])[];
   /** How many answers the step asked for, as the budget counts them. */
   readonly asked: number;
@@ -214,12 +214,12 @@ export async function boardScores(
 }
 
 /**
- * Book move `line`'s set-up in each band of `hosts` (`inBands`), and its
+ * The set-up `line`'s last move enters in each band of `hosts` (`inBands`), and its
  * lines where it is kept (`keptSetup`, `setupLines`); `asking` hears how
  * many answers each round asks for (`budgeted`). `together` measures the
  * bands side by side, as scouts do.
  */
-async function measureBookMove(
+async function measureLine(
   lesson: Lesson,
   line: readonly Uci[],
   hosts: readonly FinderHost[],
@@ -242,7 +242,7 @@ async function measureBookMove(
 
 /**
  * The set-up `line`'s last move enters, measured in every band of `hosts`
- * (`measureBookMove`), as the step keeps it: White's best-play scores before
+ * (`measureLine`), as the step keeps it: White's best-play scores before
  * and after that move where searched in full, and its fragment where kept
  * (`keptSetup`), with how many band choices its lines left out.
  */
@@ -256,7 +256,7 @@ async function measureEntering(
   readonly bestPlay: Record<PositionKey, number>;
   readonly kept?: { readonly setup: SetupFragment; readonly differing: number };
 }> {
-  const { entered, measured, kept } = await measureBookMove(lesson, line, hosts, order, { asking });
+  const { entered, measured, kept } = await measureLine(lesson, line, hosts, order, { asking });
   // The bands' hosts share their searches.
   const [{ answers }] = hosts;
   const bestPlay: Record<PositionKey, number> = {};
@@ -274,9 +274,9 @@ async function measureEntering(
 
 /**
  * Scouts for `sources`, each source's set-ups but those `kept` already
- * measured on its own set of `scouts`, every band at once: `ahead(index)` starts those for the source at
- * `index` and the next `SCOUTED - 1` not started yet, and `stop` ends them
- * all. A scout's own result is dropped, and so is any error, which the
+ * measured on its own set of `scouts`, every band at once: `ahead(index)`
+ * starts those for the source at `index` and the next `SCOUTED - 1` not
+ * started yet, and `stop` ends them all. A scout's own result is dropped, and so is any error, which the
  * measure meets again.
  */
 function scoutEach(
@@ -292,7 +292,7 @@ function scoutEach(
     const hosts = scouts(scouting.signal);
     for (const line of await source.entering(hosts, () => {}, true))
       if (!kept.has(walkTo(lesson.start, line)!.key))
-        await measureBookMove(lesson, line, hosts, order, { together: true });
+        await measureLine(lesson, line, hosts, order, { together: true });
   };
   return {
     ahead(index: number) {
