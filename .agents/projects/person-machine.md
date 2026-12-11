@@ -16,7 +16,7 @@ Build Android from Windows, not WSL (no Android SDK or Java there).
 
 Android checks run a development build on GLADOS's one emulator: ask the other threads in your
 project before using it. A debug build loads its JavaScript and its DOM web views from whichever
-Metro holds port 8081, so before checking one, make sure that Metro runs from your worktree.
+Metro holds port 8081, so before checking one, make sure that Metro runs from your worktree (if another thread's does, ask it to stop it).
 `expo prebuild --clean` drops `cmake.dir` from `android/local.properties`; put
 `cmake.dir=C:/Program Files/CMake` back (forward slashes: the file drops single backslashes), or Gradle fails on Windows' path-length limit.
 
