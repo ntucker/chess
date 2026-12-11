@@ -646,12 +646,16 @@ function lengthProblem(text: string, most: number): string | undefined {
 
 /** Where a piece stands or goes, just before "edge": "on the", "to an". */
 const PLACE = String.raw`\b(?:on|to|from|along|toward|leaves) (?:the|an) `;
-/** What winning or losing takes in board talk: "the e5 pawn", "time", "back the piece", "it". */
+/**
+ * What winning or losing takes in board talk: "the e5 pawn", "time", "back the piece", "it back".
+ * A bare "one" is no piece ("winning one"), so only "one back" is.
+ */
 const TAKEN = String.raw`(?:back\s+)?(?:time|your own|it|one back|(?:(?:the|a)\s+)?(?:[a-h][1-8]\s+)?(?:pawn|piece|knight|bishop|rook|queen))`;
 /**
- * What may follow what is taken: the clause's end, or the next phrases generated notes write
- * ("for a bishop", "back", "you gave up", "retreating"). Any other word fails closed, since it
- * may name a game ("the rook endgame", "the pawn races").
+ * What may follow what is taken: the clause's end, or a word generated notes go on with ("back",
+ * "for a bishop", "on h8", "in the corner", "you gave up", "White just took", "retreating"; Black
+ * as White). Any other word fails closed, since it may name a game ("the rook endgame"). A game
+ * named further on ("in the rook endgame") still passes: the prompt keeps models from verdicts.
  */
 const AFTER_TAKEN = String.raw`(?=\s*(?:[.,;:!?)]|$)|\s+(?:back|for|on|in|you|white|black|retreating)\b)`;
 

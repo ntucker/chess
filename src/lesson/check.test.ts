@@ -803,6 +803,7 @@ describe('checkLesson', () => {
         'You are winning for the bishop pair.',
         'You are winning the rook or pawn endgame.',
         'You are winning one.',
+        'Your knight forks, winning the rook with check.',
         'Your knight leaves, and you keep the edge.',
         // Board talk outside the few wordings models use is refused too: a retry costs less.
         'Your rook keeps winning pawns.',
@@ -818,6 +819,8 @@ describe('checkLesson', () => {
         'Your knight is winning the queen.',
         'Your queen wins it back, winning the e5 pawn.',
         'Your knight forks, winning a rook for a bishop.',
+        'You trade instead of losing time retreating.',
+        'You make White spend a move winning one back.',
       ])
         expect(named(undefined, { ...idea, text })).toEqual([]);
       expect(named('One two three four five six')).toEqual([
