@@ -48,6 +48,13 @@ describe('NAMED_MOVE', () => {
       ['12', '..', '', 'Nf6'],
     ]);
   });
+
+  it('reads a move beside an evaluation sign or a dash', () => {
+    expect(read('10.Kxf3-+ or it--c4')).toEqual([
+      ['10', '', '', 'Kxf3'],
+      ['', '', '', 'c4'],
+    ]);
+  });
 });
 
 describe('numberedMove', () => {
