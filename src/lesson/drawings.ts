@@ -214,9 +214,9 @@ function setupDrawings({ at, mistake, reply, mates }: SetupPreview, trap: ShownP
 }
 
 /**
- * A mistake (1) in the danger tone and the reply that punishes it (2) in its
- * side's `replier` tone, not the danger one: on the replier's move red would
- * read as their own mistake.
+ * A mistake (1) in the danger tone and the reply that punishes it (2) in the
+ * `replier` tone, its side's (`toneOf`), not the danger one: on the replier's
+ * move red would read as their own mistake.
  */
 const punishedMistake = (mistake: Uci, reply: Uci | undefined, replier: Tone): Drawing[] => [
   moveArrow(mistake, 'danger', 1),
@@ -375,7 +375,11 @@ export function ideaDrawings(idea: BoardIdea, position: Chess, learner: Color): 
       ];
     case 'trap':
       // The tempting move and the reply that punishes it; the rest plays back.
-      return punishedMistake(idea.moves[0], idea.moves[1], idea.learnerFalls ? 'other' : 'main');
+      return punishedMistake(
+        idea.moves[0],
+        idea.moves[1],
+        toneOf(idea.learnerFalls ? opposite(learner) : learner, learner),
+      );
     case 'line':
       return [moveArrow(idea.moves[0], tone)];
     case 'structure':
