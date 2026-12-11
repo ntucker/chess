@@ -16,6 +16,7 @@ import { StyleSheet, View, type ViewStyle } from 'react-native';
 import { Eyebrow, useLabelled } from '@/components/Eyebrow';
 import { type IconAction, IconActions } from '@/components/IconActions';
 import { Notation } from '@/components/Notation';
+import { useSpokenHint } from '@/components/SpokenHint';
 import { HEADING_INFO_SIZE, HeadingTip, InfoMark, Tip } from '@/components/Tip';
 import { lineText, numberedMove } from '@/game/replay';
 import type { Lesson, PositionKey, Uci } from '@/lesson/lesson';
@@ -705,6 +706,7 @@ function Row({
   const mistake = numberedMove(san, line.length);
   // Without a name, the two moves before it tell apart one mistake played after several.
   const caption = name ? mistake : leadIn(line);
+  const [hinted, hintText] = useSpokenHint(opens ? OPENS_GUIDE : row.hint);
   return (
     <View style={STATIC.line}>
       <Pressable
@@ -719,7 +721,7 @@ function Row({
         ]
           .filter(Boolean)
           .join(', ')}
-        accessibilityHint={opens ? OPENS_GUIDE : row.hint}
+        {...hinted}
         onPress={() => (opens ? onGuide(opens) : onOpen(row.plays, row.next))}
         {...previewPress}
         style={({ pressed }) => [
@@ -755,6 +757,7 @@ function Row({
         </View>
         <Meters reach={reach} share={share} gain={gain} meter={styles.meter} />
       </Pressable>
+      {hintText}
       <View style={styles.bookmark}>{bookmark ? <Bookmark action={bookmark} /> : null}</View>
     </View>
   );
@@ -776,12 +779,13 @@ function FurtherRow({
 }) {
   const { color } = useTheme().theme.semantic;
   const words = `${plural(further, 'set-up')} further down`;
+  const [hinted, hintText] = useSpokenHint(OPENS_GUIDE);
   return (
     <View style={STATIC.line}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={words}
-        accessibilityHint={OPENS_GUIDE}
+        {...hinted}
         onPress={() => onGuide(row.next)}
         style={({ pressed, hovered }) => [
           styles.frame,
@@ -796,6 +800,7 @@ function FurtherRow({
           {words}
         </Text>
       </Pressable>
+      {hintText}
       <View style={styles.bookmark} />
     </View>
   );

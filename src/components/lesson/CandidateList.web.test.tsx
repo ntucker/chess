@@ -380,6 +380,72 @@ describe('CandidateList', () => {
     expect(tips).toBe(1);
   });
 
+  it('describes a row with what its tooltips explain, and what a press does', () => {
+    const tip = 'Percentages: who plays each move.';
+    const described = render(
+      { candidates: SHARED, rare: [], shareTip: tip, density: 'compact', playable: true },
+      (host) =>
+        [...host.querySelectorAll('[role="button"]')].map((row) => {
+          const id = row.getAttribute('aria-describedby');
+          return id && host.querySelector(`[id="${id}"]`)?.textContent;
+        }),
+    );
+    // A compact list says whose games the shares count on the top share only.
+    expect(described).toEqual([
+      `Plays this move. Percentages: who plays each move`,
+      'Plays this move',
+    ]);
+  });
+
+  it('shows a row its explanations as keyboard focus lands on it, and not as a click focuses it', () => {
+    const list = mount();
+    document.body.append(list.host);
+    list.show({
+      candidates: SHARED,
+      rare: [],
+      shareTip: 'Percentages: who plays each move.',
+      density: 'compact',
+      verdicts: new Map([
+        [
+          'g1f3',
+          {
+            quality: 'inaccuracy',
+            change: { label: '\u22120.4', description: '0.4 pawns worse for you' },
+            loss: 0.06,
+          },
+        ] as const,
+      ]),
+    });
+    const [top] = list.host.querySelectorAll<HTMLElement>('[role="button"]');
+    const tooltip = () => document.querySelector('[role="tooltip"]')?.textContent;
+    // As a click focuses, and as the keyboard does: only then the browser matches :focus-visible.
+    const focusVisible = (visible: boolean) =>
+      Object.defineProperty(top, 'matches', {
+        configurable: true,
+        value: (selector: string) =>
+          selector === ':focus-visible' ? visible : Element.prototype.matches.call(top, selector),
+      });
+    focusVisible(false);
+    act(() => top!.focus());
+    expect(tooltip()).toBeUndefined();
+    act(() => top!.blur());
+    focusVisible(true);
+    act(() => top!.focus());
+    // Each under what it explains, in the row's order: the verdict's badge, then the share.
+    expect(tooltip()).toBe(
+      'Stockfish: Inaccuracy, 0.4 pawns worse for you60%Percentages: who plays each move.',
+    );
+    const parts = document.querySelector('[role="tooltip"]')!.firstElementChild!.children;
+    expect([...parts].map((part) => part.textContent)).toEqual([
+      'Stockfish: Inaccuracy, 0.4 pawns worse for you',
+      '60%Percentages: who plays each move.',
+    ]);
+    act(() => top!.blur());
+    expect(tooltip()).toBeUndefined();
+    list.unmount();
+    list.host.remove();
+  });
+
   it("shows a Stockfish row's change label, and says its description", () => {
     const engine = {
       ...COMMON,
@@ -401,7 +467,9 @@ describe('CandidateList', () => {
     expect(rows({ rare: [], engineBest: best })).toEqual([
       ['Nf3the Nf3 line', 'Nf3'],
       [
-        "Bb4+Top engine move: Stockfish's best reply here, not one the guide teaches.the Bb4+ line",
+        // Its tip, and the same words hidden as the row's description.
+        "Bb4+Top engine move: Stockfish's best reply here, not one the guide teaches.the Bb4+ line" +
+          "Top engine move: Stockfish's best reply here, not one the guide teaches",
         'Bb4+, top engine move',
       ],
     ]);

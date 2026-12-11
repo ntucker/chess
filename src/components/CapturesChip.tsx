@@ -19,6 +19,7 @@ import { listed, plural } from '@/words';
 
 import { haptic } from './haptics';
 import { PieceGlyph } from './PieceGlyph';
+import { useSpokenHint } from './SpokenHint';
 
 const WEB = process.env.EXPO_OS === 'web';
 
@@ -66,13 +67,14 @@ function Chip({ captures, color, even }: Props & { readonly even: boolean }) {
   // A hold takes over from a hover, so the pointer leaving mid-hold doesn't end it.
   const peek = (by: Peek) => setCard((was) => (was === 'pin' || was === 'hold' ? was : by));
   const unpeek = (by: Peek) => setCard((was) => (was === by ? undefined : was));
+  const [hinted, hintText] = useSpokenHint('Shows the pieces each side has taken');
   return (
     <>
       <Pressable
         ref={anchor}
         accessibilityRole="button"
         accessibilityLabel={even ? 'Even material' : upBy(pieces, lead)}
-        accessibilityHint="Shows the pieces each side has taken"
+        {...hinted}
         aria-expanded={card !== undefined}
         hitSlop={6}
         onPress={() => {
@@ -109,6 +111,7 @@ function Chip({ captures, color, even }: Props & { readonly even: boolean }) {
           </View>
         </Surface>
       </Pressable>
+      {hintText}
       <Popover.Root
         open={card !== undefined}
         onOpenChange={(open) => {
