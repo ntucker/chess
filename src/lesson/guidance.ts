@@ -228,7 +228,8 @@ export interface Guidance {
   /**
    * Stockfish's best move to mark, in Explore with "Arrows" on, while nothing
    * is previewed, pointed at or playing back, when `tagsBest` says so, and
-   * not where a refutation shows: it is that move. Past the guide's moves it is the first of `top`: both come from one analysis.
+   * not where a refutation shows: it is that move. Past the guide's moves it
+   * is the first of `top`: both come from one analysis.
    */
   readonly best?: Uci;
   /** Stockfish's rows the list shows (`listedEngineMoves`). */
@@ -540,21 +541,16 @@ export function guidance(input: GuidanceInput): Guidance {
   // position's final analysis), so it is marked once: by a candidate's arrow
   // where one draws it (`tagsBest` hides the best there; not `isCandidate`, as
   // a rare candidate draws none), else by its own.
+  const marking = engineMarksShown && resting;
   const refutation =
-    engineMarksShown &&
-    resting &&
+    marking &&
     !view.learnerToMove &&
     !board.candidates.some(({ move }) => move.uci === input.refutation)
       ? input.refutation
       : undefined;
-  const engineBest = engine?.best;
   const best =
-    engineMarksShown &&
-    resting &&
-    !refutation &&
-    engineBest &&
-    tagsBest(view, engine.final, engineBest)
-      ? engineBest
+    marking && !refutation && engine?.best && tagsBest(view, engine.final, engine.best)
+      ? engine.best
       : undefined;
   // Where the list judges its moves: Stockfish's verdicts, and the opportunities.
   const judged = explore && !picking;

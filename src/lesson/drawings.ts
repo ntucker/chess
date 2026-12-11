@@ -210,12 +210,18 @@ function baitSquare(row: OpportunityPreview): SquareName | undefined {
 function setupDrawings({ at, mistake, reply, mates }: SetupPreview, trap: ShownParts): Drawing[] {
   const king = mates ? kingSquare(at) : undefined;
   const mated = king !== undefined && !trap.targets.includes(king) ? makeSquare(king) : undefined;
-  return [
-    moveArrow(mistake, 'danger', 1),
-    ...(reply ? [moveArrow(reply, 'main', 2)] : []),
-    ...(mated ? rings([mated], 'target') : []),
-  ];
+  return [...punishedMistake(mistake, reply, 'main'), ...(mated ? rings([mated], 'target') : [])];
 }
+
+/**
+ * A mistake (1) in the danger tone and the reply that punishes it (2) in its
+ * side's `replier` tone, not the danger one: on the replier's move red would
+ * read as their own mistake.
+ */
+const punishedMistake = (mistake: Uci, reply: Uci | undefined, replier: Tone): Drawing[] => [
+  moveArrow(mistake, 'danger', 1),
+  ...(reply === undefined ? [] : [moveArrow(reply, replier, 2)]),
+];
 
 /**
  * A previewed guide row's last moves on the position before them, at once,
@@ -367,17 +373,9 @@ export function ideaDrawings(idea: BoardIdea, position: Chess, learner: Color): 
         moveArrow(idea.move, tone),
         ...(idea.answer === undefined ? [] : [moveArrow(idea.answer, 'main')]),
       ];
-    case 'trap': {
-      // The tempting move, and the reply that punishes it in its side's tone,
-      // not the danger one: on the replier's move it would read as their
-      // mistake. The rest plays back.
-      const [mistake, reply] = idea.moves;
-      const replier = toneOf(idea.learnerFalls ? opposite(learner) : learner, learner);
-      return [
-        moveArrow(mistake, tone, 1),
-        ...(reply === undefined ? [] : [moveArrow(reply, replier, 2)]),
-      ];
-    }
+    case 'trap':
+      // The tempting move and the reply that punishes it; the rest plays back.
+      return punishedMistake(idea.moves[0], idea.moves[1], idea.learnerFalls ? 'other' : 'main');
     case 'line':
       return [moveArrow(idea.moves[0], tone)];
     case 'structure':
