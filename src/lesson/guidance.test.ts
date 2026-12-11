@@ -922,7 +922,7 @@ describe('a cue', () => {
       expect(at(upTo(12), 'practice').opportunity).toMatchObject({ found: true });
     });
 
-    it("keeps a find as news, and its trap marked, through the opponent's move off the line", () => {
+    it("keeps a find as news, its trap marked, past the opponent's move off the line, until the learner's next", () => {
       const offLine = [...upTo(10), 'Ba4'];
       expect(at(offLine, 'practice').opportunity).toMatchObject({ found: true });
       // Off the line, the payoff is no longer the learner's to find: the trap stays marked.
@@ -969,6 +969,26 @@ describe('a cue', () => {
         guidance({ view, mode: 'practice', switches, picking: false, preview: previewed })
           .markedTrap,
       ).toBeUndefined();
+    });
+
+    it('marks a trap note playing back, as in Explore', () => {
+      const line = uciLine(...upTo(10));
+      const view = lessonView({ lesson: BERLIN, line, ply: line.length, opponent: 1500 });
+      const found = guidance({ view, mode: 'practice', switches: ALL_ON, picking: false });
+      const trap = found.notes.find(({ note }) => note.ideas?.some(({ type }) => type === 'trap'));
+      const playing = guidance({
+        view,
+        mode: 'practice',
+        switches: ALL_ON,
+        picking: false,
+        playing: trap!.note,
+      });
+      expect(playing.playing).toBeDefined();
+      // The note's own trap, 6.Bc4? Qa5+, not the one just answered.
+      expect(playing.markedTrap).toEqual({
+        board: keyAfter(...upTo(11)),
+        answer: uci(...upTo(12)),
+      });
     });
 
     it('keeps the marks off while the learner has a payoff move to find', () => {

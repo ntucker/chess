@@ -77,7 +77,7 @@
  *   its set-up's labels, under the same switches (`trapsMarked`).
  *   Practice marks a trap only once the learner has answered its mistake,
  *   found or missed, at rest (`answeredTrap`): a confirmation, or the hint
- *   after a miss.
+ *   after a miss. A trap note the learner plays back is marked as in Explore.
  * - The label of the move just played (best, mistake...) is badged on its
  *   piece only in Explore with "Arrows" on too. Like the refutation, it
  *   judges the move, and Practice keeps judgments off the board: the
@@ -267,7 +267,8 @@ export interface Guidance {
   readonly trapsMarked: boolean;
   /**
    * The trap whose pieces the board marks, besides an opportunity row's own:
-   * Explore's (`markedTrap`), or in Practice the one just answered (`answeredTrap`).
+   * Explore's (`markedTrap`); in Practice the one just answered (`answeredTrap`),
+   * or a trap note's playing back, as in Explore.
    */
   readonly markedTrap?: MarkedTrap;
   /**
@@ -589,7 +590,11 @@ export function guidance(input: GuidanceInput): Guidance {
     quality: engineMarksShown ? input.quality : undefined,
     trap,
     trapsMarked: engineMarksShown,
-    markedTrap: explore ? marked : answeredTrap(view, opportunity, resting),
+    markedTrap: explore
+      ? marked
+      : playing
+        ? ideaTrap(playing)
+        : answeredTrap(view, opportunity, resting),
     trapIn: trap && (withCue ? 'cue' : 'card'),
     acts,
     opportunity,
