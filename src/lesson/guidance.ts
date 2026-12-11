@@ -589,7 +589,7 @@ export function guidance(input: GuidanceInput): Guidance {
     quality: engineMarksShown ? input.quality : undefined,
     trap,
     trapsMarked: engineMarksShown,
-    markedTrap: explore ? marked : answeredTrap(opportunity, resting),
+    markedTrap: explore ? marked : answeredTrap(view, opportunity, resting),
     trapIn: trap && (withCue ? 'cue' : 'card'),
     acts,
     opportunity,
@@ -689,15 +689,30 @@ const ideaTraps = new WeakMap<BoardIdea, Map<PositionKey, MarkedTrap | undefined
 /**
  * In Practice, the trap of the mistake the learner just answered, found or
  * missed (`Guidance.opportunity`), while the board is at rest: its marks
- * confirm the answer found (another the guide books counts), or hint at the
- * line's answer missed. Example: in the
- * Berlin's 4.d3 Ne7 5.Nxe5?, the trap is marked once the learner plays
- * 5...c6, the answer, and also after any other move.
+ * confirm the answer found, the line's or another the guide books, or hint
+ * at the line's answer missed. Example: in the Berlin's 4.d3 Ne7 5.Nxe5?,
+ * the trap is marked once the learner plays 5...c6, the answer, and also
+ * after any other move. They stay off while the learner has a payoff move to
+ * find (`payoffToFind`), since they would point at it.
  */
-const answeredTrap = (cue: Cue | undefined, resting: boolean): MarkedTrap | undefined =>
-  cue && resting
+const answeredTrap = (
+  view: LessonView,
+  cue: Cue | undefined,
+  resting: boolean,
+): MarkedTrap | undefined =>
+  cue && resting && !payoffToFind(view, cue)
     ? { board: cue.key, answer: cue.found && cue.tried ? cue.tried : cue.line[1] }
     : undefined;
+
+/**
+ * The learner is to play the next of `cue`'s payoff moves, the game still
+ * on its line: Practice tests that move. Example: after the Berlin's 6.Bc4?
+ * Qa5+ 7.Nc3, the learner has 7...Qxe5 to find.
+ */
+const payoffToFind = (view: LessonView, cue: Cue): boolean =>
+  view.learnerToMove &&
+  view.ply <= cue.ply - 1 + cue.followed &&
+  payoffAt(cue, view.ply) === 'playing';
 
 /** The learner's move among `steps` that punishes the mistake just played, if any. */
 function punishingAnswer(steps: ReadonlyMap<Uci, TrapStep> | undefined): Uci | undefined {

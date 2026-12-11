@@ -938,7 +938,7 @@ describe('a cue', () => {
       expect(at(missed, 'practice', 9).opportunity).toBeUndefined();
     });
 
-    it("marks 5.Nxe5?'s trap only once answered: 5...c6 found, or a miss", () => {
+    it("marks 5.Nxe5?'s trap once answered: 5...c6 found, another booked answer, or a miss", () => {
       const trap = { board: keyAfter(...upTo(9)), answer: uci(...upTo(10)) };
       expect(at(upTo(9), 'practice').markedTrap).toBeUndefined();
       expect(at(upTo(10), 'practice').markedTrap).toEqual(trap);
@@ -949,12 +949,7 @@ describe('a cue', () => {
         ...moves,
         { uci: ng6, book: true },
       ]);
-      const foundNg6 = lessonView({
-        lesson: booked,
-        line: uciLine(...upTo(9), 'Ng6'),
-        ply: 10,
-        opponent: 1500,
-      });
+      const foundNg6 = viewAfter(booked, [...upTo(9), 'Ng6']);
       expect(
         guidance({ view: foundNg6, mode: 'practice', switches: ALL_ON, picking: false }).markedTrap,
       ).toEqual({ ...trap, answer: ng6 });
@@ -972,6 +967,16 @@ describe('a cue', () => {
         guidance({ view, mode: 'practice', switches, picking: false, preview: previewed })
           .markedTrap,
       ).toBeUndefined();
+    });
+
+    it('keeps the marks off while the learner has a payoff move to find', () => {
+      // 6.Bc4?'s trap, answered by 6...Qa5+: marked on White's turn.
+      const trap = { board: keyAfter(...upTo(11)), answer: uci(...upTo(12)) };
+      expect(at(upTo(12), 'practice').markedTrap).toEqual(trap);
+      // After 7.Nc3 the learner has 7...Qxe5 to find: the marks would point at e5.
+      expect(at(PAST_BC4.slice(0, 13), 'practice').markedTrap).toBeUndefined();
+      // Played, the payoff is done: the marks are back as its news.
+      expect(at(PAST_BC4, 'practice').markedTrap).toEqual(trap);
     });
   });
 });
