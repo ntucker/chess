@@ -19,6 +19,9 @@ export type BoardPiece = Readonly<Pick<Piece, 'role' | 'color'>>;
 /**
  * How much a drawing stands out and what it means to the eye, not its color
  * and not a lesson word. src/theme/drawingTones.ts maps each tone to a color.
+ * A meaning lives in shape (the drawing's kind, an arrow's step number or
+ * dash, a badge's glyph, the piece's own color); the tone only reinforces it,
+ * so two drawings that mean opposite things never differ by tone alone.
  * - `main`: the move or piece to look at first, like the guide's main move.
  * - `other`: the alternatives beside it, like the other candidate moves.
  * - `engine`: the engine's view, like Stockfish's best move where it differs.
