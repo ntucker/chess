@@ -973,6 +973,10 @@ describe('verdictSearch', () => {
     expect(verdictSearch(judged({ ...MISTAKE, refutation: 'b2b3' }), false, true, none)).toBe(
       'c6c5',
     );
+    // A final search with no single punishing reply ends the wait too.
+    expect(
+      verdictSearch(judged(MISTAKE), false, true, (uci) => (uci === 'c8f5' ? 'final' : 'none')),
+    ).toBe('c6c5');
   });
 
   it('searches nothing where the list shows no verdicts', () => {

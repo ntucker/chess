@@ -569,8 +569,8 @@ export function guidance(input: GuidanceInput): Guidance {
 /**
  * The trap whose pieces the board marks, in Explore with "Arrows" on. A note
  * playing back marks the trap it plays, and one pointed at its own trap
- * (`ideaTrap`), and nothing else. Otherwise it is the one a mistake falls into, wherever the board shows it with the move that
- * punishes it known. A candidate previewed or dragged marks its own: a
+ * (`ideaTrap`), and nothing else. Otherwise it is the one a mistake falls
+ * into, wherever the board shows it with the move that punishes it known. A candidate previewed or dragged marks its own: a
  * mistake of theirs the lesson answers (its `TrapStep`), the learner's
  * answer to the mistake just played, or else a move Stockfish finds a
  * mistake with one reply that punishes it (its verdict's `refutation`), on
@@ -605,7 +605,10 @@ function markedTrap({
   if (playing) return ideaTrap(playing);
   if (pointed)
     return ideaTrap(
-      playable.find(({ idea }) => idea.type === 'trap' && pointed.ideas?.includes(idea)),
+      notePlayback(
+        playable.filter(({ idea }) => idea.type === 'trap'),
+        pointed,
+      ),
     );
   const candidate = previewedCandidate(preview);
   if (candidate) {
