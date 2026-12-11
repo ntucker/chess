@@ -160,9 +160,6 @@ describe('guideSetups', () => {
       (await measureSources(lesson, twice, hosts(), { budget: Infinity })).setups,
     ).toHaveLength(1);
   });
-    expect(setups).toEqual([]);
-    expect(asked).toBeGreaterThan(0);
-  });
 
   it('measures book moves nearest the start first, and skips the rest once the budget is spent', async () => {
     const { setups, skipped } = await guideSetups(staffordLesson(), hosts(), { budget: 1 });
