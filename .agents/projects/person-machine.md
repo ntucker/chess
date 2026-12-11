@@ -18,6 +18,8 @@ Android checks run a development build on GLADOS's one emulator: ask the other t
 project before using it. `expo prebuild --clean` drops `cmake.dir` from `android/local.properties`; put
 `cmake.dir=C:/Program Files/CMake` back (forward slashes: the file drops single backslashes), or Gradle fails on Windows' path-length limit.
 
+The debug build loads its JavaScript and its DOM web views from `10.0.2.2:8081` (the PC's port 8081), whatever deep link opens it, so with another thread's Metro on 8081 a check tests that thread's code. Before you trust a check, confirm the app is connected to your Metro (`netstat -ano | findstr :<port>`) and that the UI shown matches your branch. To use another port, set `debug_http_host` (`10.0.2.2:<port>`) in the app's shared preferences, and delete it afterwards.
+
 A release build (`gradlew assembleRelease` or `bundleRelease`) runs out of memory with the
 defaults. Cap Metro's workers in `android/app/build.gradle` (`extraPackagerArgs = ["--max-workers",
 "2"]` in the `react` block) and run Gradle with `--max-workers=1 -Dorg.gradle.parallel=false`.
