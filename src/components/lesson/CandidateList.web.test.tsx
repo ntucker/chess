@@ -111,6 +111,11 @@ describe('trapsTip', () => {
     expect(leads(['A', undefined])).toBe('Leads to A and 1 more');
     expect(leads(['A', 'B', 'C', 'D', 'E', 'F', 'G'])).toBe('Leads to A, B, C, D, E and 2 more');
   });
+  it("says the set-up is done where the learner's next move sets the trap", () => {
+    expect(trapsTip({ kind: 'leads', to: 'x', next: true, traps: ['A', 'B'] })).toBe(
+      'The set-up is done: after this move, one of yours sets the trap.',
+    );
+  });
   it('has none for one trap, which the caption names, or for traps without names', () => {
     expect(leads(['A'])).toBeUndefined();
     expect(leads([undefined, undefined])).toBeUndefined();
@@ -252,6 +257,18 @@ describe('CandidateList', () => {
     expect(stepped({ kind: 'leads', to: SET_UP, chance: 0.004 }, ['<1%'])).toEqual([
       'Nf3, Leads to a trap, then set up in <1% of games',
       ['<1%'],
+    ]);
+    // Short of certain never reads 100%, which says every game gets there.
+    expect(stepped({ kind: 'leads', to: SET_UP, chance: 0.996 }, ['99%'])).toEqual([
+      'Nf3, Leads to a trap, then set up in 99% of games',
+      ['99%'],
+    ]);
+    expect(stepped({ kind: 'leads', to: SET_UP, chance: 1 }, ['100%'])[1]).toEqual(['100%']);
+    // Where the learner's next move sets the trap, the set-up is done: no chance.
+    const next = { kind: 'leads', to: SET_UP, name: traps[0], next: true, chance: 1 } as const;
+    expect(stepped(next, ['You set Pin that backfires next', '100%'])).toEqual([
+      'Nf3, You set Pin that backfires next',
+      ['You set Pin that backfires next'],
     ]);
     // A mistake says the guide's cost, not on the row (whose numbers are pawns and shares);
     // one whose answer mates shows its # instead.

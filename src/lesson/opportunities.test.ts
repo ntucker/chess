@@ -80,9 +80,10 @@ describe('opportunityRoutes', () => {
     // Each of Black's book moves here enters a position where White's mistake is played,
     // and White's moves before them lead there; 3...Nc6 after 2.Qh5 heads for none.
     const enters = (...sans: string[]): [Uci, RouteStep] => [uci(...sans), { kind: 'enters' }];
+    // Each of White's here leaves Black a move that enters one.
     const leads = (to: PositionKey, ...sans: string[]): [Uci, RouteStep] => [
       uci(...sans),
-      { kind: 'leads', to, name: undefined },
+      { kind: 'leads', to, name: undefined, next: true },
     ];
     expect(opportunityRoutes(LESSON)).toEqual(
       new Map([
@@ -116,6 +117,11 @@ describe('opportunityRoutes', () => {
       name: 'Pin that backfires',
     });
     expect(routes.get(at(...d3))?.get(uci(...d3, 'Bc5'))).toEqual({ kind: 'enters' });
+    // After 6.Be2, Black's 6...h5 sets the next trap.
+    expect(routes.get(at(...d3, 'Bc5'))?.get(uci(...d3, 'Bc5', 'Be2'))).toMatchObject({
+      kind: 'leads',
+      next: true,
+    });
     // Worked out once per lesson.
     expect(opportunityRoutes(stafford)).toBe(routes);
   });

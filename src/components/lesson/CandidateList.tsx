@@ -416,7 +416,8 @@ function Row({
   // Said in the badge's tooltip, not on the row, whose numbers are pawns and shares.
   const costWords = cost === undefined ? undefined : costTip(cost);
   const stepped = step && stepCaption(step);
-  const chance = step?.kind === 'leads' ? step.chance : undefined;
+  // Where the learner's next move sets a trap, the set-up is done: no chance to show.
+  const chance = step?.kind === 'leads' && !step.next ? step.chance : undefined;
   const namesTip = step && trapsTip(step);
   // The board marks Stockfish's best, the top move listed beside the guide's.
   const hollow = candidate.rare || added || (engine && !main && !topEngine);
@@ -437,7 +438,7 @@ function Row({
         reply?.best && BEST_DEFENCE.tip,
         mates && MATES,
         stepped,
-        chance !== undefined && spokenSetUpAfter(shareText(chance)),
+        chance !== undefined && spokenSetUpAfter(chanceText(chance)),
         mark && SPOKEN_MARKS[mark],
       ]
         .filter(Boolean)
@@ -526,7 +527,7 @@ function Row({
               <Tip tip={SET_UP.afterMove} style={STATIC.tipped}>
                 <InfoMark name={SET_UP.icon} size={styles.badgeSize - 2} />
                 <Text role="caption" tone="secondary" style={STATIC.chance}>
-                  {shareText(chance)}
+                  {chanceText(chance)}
                 </Text>
               </Tip>
             )}
@@ -612,13 +613,15 @@ function mistakeCost(
 
 /**
  * What a move does for an opportunity, under its row: "leads to" its trap
- * (by its set-up's name, where it has one) on the way there; "sets the
+ * (by its set-up's name, where it has one) on the way there, or "you set"
+ * it next where the learner's next move does; "sets the
  * trap"; after a reply, the learner's answer ("Then Nxe4!" after a mistake);
  * the answer "punishes Bg5", or "keeps the trap" after a move that wasn't one.
  */
 function stepCaption(step: TrapStep): string | undefined {
   switch (step.kind) {
     case 'leads': {
+      if (step.next) return `You set ${step.name ?? 'a trap'} next`;
       const traps = captionTraps(step);
       return traps.length > 1
         ? `Leads to ${traps.length} traps`
@@ -641,6 +644,14 @@ function captionTraps(step: Extract<TrapStep, { kind: 'leads' }>) {
   return step.traps ?? [step.name];
 }
 
+const NEXT_TIP = 'The set-up is done: after this move, one of yours sets the trap.';
+
+/**
+ * A chance as a share reads, but short of certain never "100%": that means
+ * every game gets there.
+ */
+const chanceText = (chance: number) => shareText(chance < 1 ? Math.min(chance, 0.99) : chance);
+
 /** The most traps a caption's tooltip names; the rest it counts. */
 const NAMED_TRAPS = 5;
 
@@ -652,6 +663,7 @@ const NAMED_TRAPS = 5;
  */
 export function trapsTip(step: TrapStep): string | undefined {
   if (step.kind !== 'leads') return undefined;
+  if (step.next) return NEXT_TIP;
   const traps = captionTraps(step);
   const named = traps.filter((name) => name !== undefined).slice(0, NAMED_TRAPS);
   if (traps.length < 2 || !named.length) return undefined;
