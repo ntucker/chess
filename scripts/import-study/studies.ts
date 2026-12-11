@@ -107,10 +107,10 @@ const wikibooksCredit = (root: string): LessonSource => ({
   license: { name: 'CC BY-SA 4.0', url: 'https://creativecommons.org/licenses/by-sa/4.0/' },
 });
 
-/** A PGN committed under scripts/import-study/sources/ (`StudySource.file`), credited by its link on GitHub. */
 /**
- * `file`, committed, credited to itself unless `credit` names the source it was taken from: a
- * `video`, whose times in the comments (`[%ts 5:12]`) link each note to its moment.
+ * A PGN committed under scripts/import-study/sources/ (`StudySource.file`), credited by its link on
+ * GitHub unless `credit.url` names where it was taken from, such as a `video`, whose times in the
+ * comments (`[%ts 5:12]`) link each note to its moment.
  */
 const committedPgn = (file: string, credit: Omit<LessonSource, 'url'> & { url?: string }) => ({
   study: file.replace(/\.pgn$/, ''),
