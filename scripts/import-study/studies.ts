@@ -44,11 +44,6 @@ export interface StudySource {
    */
   readonly file?: string;
   /**
-   * `credit` is a video, and the comments of `file` (taken from it) say where
-   * it explains them: `[%ts 5:12]`. Each such note links to that moment.
-   */
-  readonly video?: true;
-  /**
    * Replies the source names in words where its line stops, read as its own
    * moves (`withReplies`): the line's moves in SAN from the start, then the reply.
    */
@@ -113,21 +108,17 @@ const wikibooksCredit = (root: string): LessonSource => ({
 });
 
 /** A PGN committed under scripts/import-study/sources/ (`StudySource.file`), credited by its link on GitHub. */
-const committedPgn = (file: string, credit: Omit<LessonSource, 'url'>) => ({
+/**
+ * `file`, committed, credited to itself unless `credit` names the source it was taken from: a
+ * `video`, whose times in the comments (`[%ts 5:12]`) link each note to its moment.
+ */
+const committedPgn = (file: string, credit: Omit<LessonSource, 'url'> & { url?: string }) => ({
   study: file.replace(/\.pgn$/, ''),
   file,
   credit: {
-    ...credit,
     url: `https://github.com/ntucker/chess/blob/main/scripts/import-study/sources/${file}`,
+    ...credit,
   },
-});
-
-/** `file`, committed, taken from the video `credit` names, whose notes link to its moments. */
-const videoPgn = (file: string, credit: LessonSource) => ({
-  study: file.replace(/\.pgn$/, ''),
-  file,
-  credit,
-  video: true as const,
 });
 
 /**
@@ -1642,10 +1633,11 @@ export const STUDIES: Readonly<Record<string, LessonRecipe>> = {
     from: [
       // First, so its lines and words win where guides differ.
       {
-        ...videoPgn('italian-smirnov.pgn', {
+        ...committedPgn('italian-smirnov.pgn', {
           title: 'Italian Game Chess Opening Explained in 20 Minutes',
           author: 'GM Igor Smirnov',
           url: 'https://www.youtube.com/watch?v=qUews8fEGkc',
+          video: true,
         }),
         chapters: () => true,
         chapterName: (title: string) => title,

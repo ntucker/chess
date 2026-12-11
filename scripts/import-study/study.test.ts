@@ -37,7 +37,10 @@ describe('videoMoment', () => {
   });
 
   it('leaves a comment without one as it is', () => {
-    expect(videoMoment('The bishop eyes f7.')).toEqual({ text: 'The bishop eyes f7.' });
+    expect(videoMoment('The bishop eyes f7.')).toEqual({
+      text: 'The bishop eyes f7.',
+      at: undefined,
+    });
   });
 });
 

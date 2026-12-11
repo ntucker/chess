@@ -1176,21 +1176,32 @@ describe('checkLesson', () => {
     ]);
   });
 
-  it("refuses a video moment that isn't in a source the lesson credits", () => {
+  it("refuses a video moment that isn't in a video the lesson credits", () => {
     const key = positionKey(afterC6);
-    const video = lesson.sources[0].url;
+    const video = 'https://www.youtube.com/watch?v=test';
+    const study = lesson.sources[0].url;
     const notes: Note[] = [
       { text: 'Your pawn holds d5.', watch: { video, at: 38 } },
       { text: 'Your pawn holds d5.', watch: { video: 'https://youtu.be/elsewhere', at: 38 } },
+      { text: 'Your pawn holds d5.', watch: { video: study, at: 38 } },
       { text: 'Your pawn holds d5.', watch: { video, at: 3.5 } },
     ];
-    expect(checkLesson(withPosition(key, { variation: 'caro', moves: [], notes }))).toEqual([
+    const withVideo = withPosition(key, { variation: 'caro', moves: [], notes });
+    const sources = [
+      ...withVideo.sources,
+      { title: 'Test video', author: 'Someone', url: video, video: true as const },
+    ];
+    expect(checkLesson({ ...withVideo, sources })).toEqual([
       {
         path: `positions["${key}"].notes[1].watch.video`,
-        message: "https://youtu.be/elsewhere is not one of the lesson's sources",
+        message: "https://youtu.be/elsewhere is not one of the lesson's videos",
       },
       {
-        path: `positions["${key}"].notes[2].watch.at`,
+        path: `positions["${key}"].notes[2].watch.video`,
+        message: `${study} is not one of the lesson's videos`,
+      },
+      {
+        path: `positions["${key}"].notes[3].watch.at`,
         message: '3.5 is not a whole number of seconds',
       },
     ]);

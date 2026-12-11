@@ -30,7 +30,7 @@ export interface Chapter {
    * when left out): where sources overlap, the earlier one's moves win.
    */
   readonly source?: number;
-  /** The URL of the video its source is, which its moves' `watch` times point into. */
+  /** Its source's URL when that is a video (`LessonSource.video`), which its moves' `watch` times point into. */
   readonly video?: string;
   /**
    * The ply of the move into the position the chapter's name starts at: its
@@ -433,7 +433,7 @@ export function videoMoment(comment: string): { readonly text: string; readonly 
     at = time.split(':').reduce((seconds, part) => seconds * 60 + Number(part), 0);
     return ' ';
   });
-  return { text: text.trim(), ...(at !== undefined && { at }) };
+  return { text: text.trim(), at };
 }
 
 /** A copy of `pos` after the legal move `uci`. */

@@ -467,14 +467,26 @@ function chapterVariations(
   return { variations, chapterVariation };
 }
 
+/** Latin letters NFD doesn't split into a base letter and a mark, in plain letters. */
+const UNMARKED: Readonly<Record<string, string>> = {
+  ø: 'o',
+  æ: 'ae',
+  œ: 'oe',
+  ß: 'ss',
+  ł: 'l',
+  đ: 'd',
+  ð: 'd',
+  þ: 'th',
+  ı: 'i',
+};
+
 /** `name` as an id: "Sämisch Variation" becomes "samisch-variation", "Møller Attack" "moller-attack". */
 const slug = (name: string) =>
   name
     .normalize('NFD')
     .replace(/\p{M}/gu, '')
     .toLowerCase()
-    // Letters NFD doesn't split into a base letter and a mark.
-    .replace(/ø/g, 'o')
+    .replace(/[øæœßłđðþı]/g, (letter) => UNMARKED[letter])
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '');
 
