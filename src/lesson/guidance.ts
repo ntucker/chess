@@ -346,7 +346,7 @@ export type Searched = 'none' | 'started' | 'final' | 'failed';
 
 /**
  * The candidate to search where it leads next, for its verdict: listed, or
- * pointed at or dragged even where the list hides it; one the board's
+ * a rare one pointed at or dragged where the list hides it; one the board's
  * analysis doesn't judge (`Guidance.verdicts`), or judges a mistake without
  * the reply that punishes it (its `refutation`), once the board's own
  * searches are done (`ready`: its analysis final, its move labelled or that
@@ -470,7 +470,7 @@ export function guidance(input: GuidanceInput): Guidance {
   const allowed = (idea: BoardIdea) => !isLearnerTrap(idea) || switches.showTraps;
   const ideas = notes.flatMap((shown) => noteIdeas(shown, allowed));
   const moveIdeas = new Set(
-    notes.flatMap(({ note, before }) => (before === undefined ? [] : (note.ideas ?? []))),
+    notes.filter((shown) => !isPositionNote(shown)).flatMap(({ note }) => note.ideas ?? []),
   );
   const withRare = choices ? view.candidates : [];
   const candidates = withRare.filter(({ rare }) => !rare);
@@ -531,12 +531,7 @@ export function guidance(input: GuidanceInput): Guidance {
         playing,
         pointed: pointedNote,
         playable,
-        // The traps of this position and the one before, whatever notes the card shows.
-        lessonTraps: [...view.notesBefore, ...view.notes]
-          .flatMap((shown) => noteIdeas(shown, allowed))
-          .concat(landed)
-          .map(ideaTrap)
-          .filter((marked) => marked !== undefined),
+        lessonTraps: lessonTraps(view, allowed, landed),
       })
     : undefined;
   return {
@@ -609,7 +604,7 @@ function markedTrap({
   readonly playing?: ShownPlayback;
   readonly pointed?: BoardNote;
   readonly playable: readonly ShownPlayback[];
-  /** The lesson's traps on this position, each on the board its mistake leads to. */
+  /** The lesson's traps here and on the position before, each on the board its mistake leads to. */
   readonly lessonTraps: readonly MarkedTrap[];
 }): MarkedTrap | undefined {
   if (playing) return ideaTrap(playing);
@@ -629,6 +624,22 @@ function markedTrap({
     return { board: next, answer: step.answer.uci };
   const punisher = verdicts?.get(uci)?.refutation;
   return lessonTrap(next) ?? (punisher ? { board: next, answer: punisher } : undefined);
+}
+
+/**
+ * The lesson's traps on the board's position and the one before (`MarkedTrap`),
+ * whatever notes the card shows, and the trap the line landed in.
+ */
+function lessonTraps(
+  view: LessonView,
+  allowed: (idea: BoardIdea) => boolean,
+  landed: readonly ShownIdea[],
+): MarkedTrap[] {
+  return [...view.playedFrom, ...view.notes]
+    .flatMap((shown) => noteIdeas(shown, allowed))
+    .concat(landed)
+    .map(ideaTrap)
+    .filter((marked) => marked !== undefined);
 }
 
 /**
@@ -718,9 +729,16 @@ function restingNotes(
   // With traps hidden, no note holding a trap shows, on any position or
   // move, so the learner can still fall in; a trap fallen into shows through
   // `trap` instead, on its own card.
-  const played = view.notes.filter(({ before }) => before !== undefined);
-  const own = view.notes.filter(({ before }) => before === undefined);
-  return [...played, ...view.playedFrom, ...own].filter(({ note }) => showTraps || !hasTrap(note));
+  const played = view.notes.filter((shown) => !isPositionNote(shown));
+  const own = view.notes.filter(isPositionNote);
+  return [...played, ...view.playedFrom.filter(isPositionNote), ...own].filter(
+    ({ note }) => showTraps || !hasTrap(note),
+  );
+}
+
+/** Whether `shown` is about its position, not the move into it. */
+function isPositionNote({ before }: ShownNote): boolean {
+  return before === undefined;
 }
 
 /** A trap the learner's side can fall into: what "show traps" off hides (an opportunity stays shown). */

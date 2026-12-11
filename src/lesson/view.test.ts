@@ -74,10 +74,10 @@ describe('lessonView', () => {
     expect(view([...ADVANCE, 'a6']).notes).toEqual([]);
   });
 
-  it('keeps the notes of the position the last move was played in', () => {
+  it('keeps the card of the position the last move was played in', () => {
     const played = view([...ADVANCE, 'Bf5']).playedFrom;
-    expect(played.map(({ after }) => after)).toEqual([keyAfter(...ADVANCE)]);
-    expect(played.every(({ before }) => before === undefined)).toBe(true);
+    expect(played).toEqual(view(ADVANCE).notes);
+    expect(played.some(({ after }) => after === keyAfter(...ADVANCE))).toBe(true);
     expect(view([]).playedFrom).toEqual([]);
   });
 

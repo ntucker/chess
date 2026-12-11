@@ -1064,8 +1064,9 @@ describe('markedTrap', () => {
     ['f3e5', { kind: 'answer', mates: false, punishes: { uci: 'c6e5', san: 'Nxe5', ply: 16 } }],
   ]);
   const fallen = [...TRAP, 'Nxe5'];
+  const c5 = [...ADVANCE, 'c5'];
 
-  it('marks the mistake just played: its known answer, else the reply that punishes it', () => {
+  it("marks the mistake just played: its known answer, else the lesson's trap, else the reply that punishes it", () => {
     const board = sampleView(fallen).key;
     expect(shown(fallen, 'explore', {}, { steps: answer }).markedTrap).toEqual({
       board,
@@ -1078,7 +1079,6 @@ describe('markedTrap', () => {
       answer: 'f3e5',
     });
     // Where the lesson marks none, Stockfish's reply does; a position no mistake led to marks none.
-    const c5 = [...ADVANCE, 'c5'];
     expect(shown(c5, 'explore', {}, { refutation: 'd4c5' }).markedTrap).toEqual({
       board: sampleView(c5).key,
       answer: 'd4c5',
@@ -1105,7 +1105,6 @@ describe('markedTrap', () => {
     const reply = new Map<string, TrapStep>([
       ['d4c5', { kind: 'reply', cost: 0.2, mates: false, best: false, answer: QA5 }],
     ]);
-    const c5 = [...ADVANCE, 'c5'];
     const replied = shown(c5, 'explore', {}, { pointer: { at: 'row', uci: 'd4c5' }, steps: reply });
     expect(replied.markedTrap).toEqual({ board: keyAfter(...c5, 'dxc5'), answer: 'd8a5' });
     const dragged = shown(
@@ -1156,7 +1155,7 @@ describe('markedTrap', () => {
     expect(pointed.markedTrap).toEqual({ board: keyAfter(...fallen), answer: 'f3e5' });
   });
 
-  it("marks nothing beside an opportunity row's own trap, even with a note pointed at, but plays a note's back", () => {
+  describe('beside an opportunity row', () => {
     const view = sampleView(TRAP);
     const note = view.notes.find(({ note }) => note.ideas?.some(({ type }) => type === 'trap'))!;
     const row = { kind: 'setup', at: view.key, mistake: 'c6e5', mates: false } as const;
@@ -1170,13 +1169,18 @@ describe('markedTrap', () => {
         refutation: 'f3e5',
         ...input,
       });
-    const pointing = held({ pointed: note.note });
-    expect(pointing.preview).toBe(row);
-    expect(pointing.markedTrap).toBeUndefined();
-    // Playing the note back over the row marks its trap on the playback's frames.
-    expect(held({ playing: note.note }).markedTrap).toEqual({
-      board: keyAfter(...TRAP, 'Nxe5'),
-      answer: 'f3e5',
+
+    it("marks nothing beside the row's own trap, even with a note pointed at", () => {
+      const pointing = held({ pointed: note.note });
+      expect(pointing.preview).toBe(row);
+      expect(pointing.markedTrap).toBeUndefined();
+    });
+
+    it("marks a note's trap playing back over the row, on the playback's frames", () => {
+      expect(held({ playing: note.note }).markedTrap).toEqual({
+        board: keyAfter(...TRAP, 'Nxe5'),
+        answer: 'f3e5',
+      });
     });
   });
 
