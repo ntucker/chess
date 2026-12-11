@@ -84,13 +84,11 @@ export const lastMoveBadge = (
 ): Drawing[] => (square && quality ? [{ kind: 'badge', square, quality }] : []);
 
 /**
- * The reply that punishes the move just played (`refutation` in
- * src/analysis/quality.ts), written in UCI: Stockfish's best reply, so an
- * arrow in the engine tone. Not the danger tone: red on the replier's move
- * reads as the replier's own mistake (Nathaniel, 2026-12-11); the mistake's
- * badge and its trap marks say whose danger it is.
+ * Stockfish's move, written in UCI, as an arrow in the engine tone: its best
+ * move, or the reply that punishes the move just played (`refutation` in
+ * src/analysis/quality.ts). Never red: red on a move reads as its own mistake.
  */
-export const refutationArrow = (uci: string | undefined): Drawing[] =>
+export const engineArrow = (uci: string | undefined): Drawing[] =>
   uci ? [moveArrow(uci, 'engine')] : [];
 
 /** An arrow for a move written in UCI, numbered `step` in a sequence. */

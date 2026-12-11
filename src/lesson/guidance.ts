@@ -64,10 +64,10 @@
  *   it (`refutation` in src/analysis/quality.ts) is marked while nothing is
  *   previewed, pointed at, picked up or playing back, in Explore with
  *   "Arrows" on (`engineMarksShown`).
- *   Never on the learner's turn: there it would be their own next move,
- *   drawn in the color of what goes wrong. Where the best move or a candidate
- *   is the same move, the refutation's arrow is drawn instead of theirs. Its
- *   being a rare reply doesn't hide it: it still punishes.
+ *   Never on the learner's turn: there it would be their own best move,
+ *   which `best` marks. It is drawn in place of a candidate's arrow for the
+ *   same move, and Stockfish's best isn't marked beside it. Its being a rare
+ *   reply doesn't hide it: it still punishes.
  * - Wherever the board shows a mistake whose punishing move is known, it
  *   marks the pieces that trap needs (`markedTrap`), in Explore with
  *   "Arrows" on: at rest, for a candidate previewed or dragged (the lesson's
@@ -535,12 +535,12 @@ export function guidance(input: GuidanceInput): Guidance {
   // that punishes the move just played, and that move's label.
   const engineMarksShown = explore && movesShown;
   // Only after a move of the learner's side: on their turn it would be their
-  // own next move, drawn in the color of what goes wrong (the trap's marks
-  // still show it, `markedTrap`).
+  // own best move, which `best` marks (the trap's marks still show it,
+  // `markedTrap`).
   const refutation =
     engineMarksShown && resting && !view.learnerToMove ? input.refutation : undefined;
-  const best =
-    engineMarksShown && resting && engine?.best !== refutation ? engine?.best : undefined;
+  // Both are Stockfish's moves, drawn alike: the refutation alone where it shows.
+  const best = engineMarksShown && resting && !refutation ? engine?.best : undefined;
   // Where the list judges its moves: Stockfish's verdicts, and the opportunities.
   const judged = explore && !picking;
 

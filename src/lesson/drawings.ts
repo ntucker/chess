@@ -18,7 +18,7 @@ import {
 } from 'chessops/types';
 import { makeSquare, opposite, parseSquare, parseUci } from 'chessops/util';
 
-import { type Drawing, moveArrow, refutationArrow, type Tone } from '@/board/drawing';
+import { type Drawing, engineArrow, moveArrow, type Tone } from '@/board/drawing';
 import { parsePositionKey, pieceAt, playLine, type Position } from '@/game/replay';
 import { NO_PARTS } from '@/opportunity/trapParts';
 
@@ -66,8 +66,8 @@ export function lessonDrawings(guidance: Guidance, shown: PositionKey, learner: 
     ...(opportunity ? opportunityDrawings(opportunity, learner, guidance.trapsMarked) : []),
     ...candidateDrawings(guidance.drawnCandidates, opportunities, main),
     ...ideasDrawings(ideas, shown, learner),
-    ...bestDrawings(guidance.best),
-    ...refutationArrow(guidance.refutation),
+    ...engineArrow(guidance.best),
+    ...engineArrow(guidance.refutation),
     // An opportunity row's preview draws only its own moves, even at the trap's landing.
     ...(guidance.trap && !opportunity ? landedTrapDrawings(guidance.trap, shown) : []),
     ...(guidance.markedTrap ? trapDrawings(guidance.markedTrap, shown) : []),
@@ -533,10 +533,6 @@ const fileSquares = (files: readonly FileName[]) =>
 /** `side`'s pawns on `files`. */
 const filePawns = (board: Board, side: Color, files: readonly FileName[]) =>
   squaresOf(board.pieces(side, 'pawn').intersect(fileSquares(files)));
-
-/** Stockfish's best move, where guidance marks it (see `Guidance.best`). */
-const bestDrawings = (best: Uci | undefined): Drawing[] =>
-  best ? [moveArrow(best, 'engine')] : [];
 
 /**
  * A trap the line fell into, while the board shows where it landed: the

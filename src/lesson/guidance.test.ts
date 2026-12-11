@@ -343,6 +343,12 @@ describe('guidance', () => {
       expect(shown(beyond, 'explore', {}, { engine, refutation }).top).toHaveLength(3);
     });
 
+    it("marks no other best move beside it, since both draw as Stockfish's", () => {
+      // The game's analysis and the live search can disagree.
+      const marked = shown(beyond, 'explore', {}, { engine, refutation: 'c2c3' });
+      expect(marked).toMatchObject({ refutation: 'c2c3', best: undefined });
+    });
+
     it("never marks the reply to the opponent's mistake: on the learner's turn it would be their move", () => {
       // After ADVANCE it is the learner's turn: say White's e5 was a mistake that ...c5 punishes.
       expect(shown(ADVANCE, 'explore', {}, { refutation: 'c7c5' }).refutation).toBeUndefined();
