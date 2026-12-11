@@ -1,8 +1,8 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { cleanLineEnds, inCleanRun } from './cleanRun';
+import { cleanLineEnds, cleanMistakes, inCleanRun } from './cleanRun';
 import type { Lesson, LessonMove, PositionKey } from './lesson';
-import { keyAfter, SAMPLE, uci } from './lesson.fixture';
+import { keyAfter, SAMPLE, uci, withMoves } from './lesson.fixture';
 
 /** A move after `sans`, with its lichess game counts in two rating bands. */
 const move = (sans: string[], san: string, games?: number[], book = false): LessonMove => ({
@@ -63,6 +63,27 @@ describe('cleanLineEnds', () => {
     expect(ends([reply('d4', [95, 0]), reply('Nc3', [5, 0]), reply('f4')])).toEqual(
       [after('d4'), after('f4')].sort(),
     );
+  });
+});
+
+describe('cleanMistakes', () => {
+  const nc3 = { ...reply('Nc3', [30, 2]), mistake: { cost: 0.2 } };
+  const base = lesson([
+    reply('d4', [50, 10]),
+    nc3,
+    { ...reply('f4', [8, 0]), mistake: { cost: 0.3 } },
+  ]);
+  const found = [{ at: keyAfter('e4', 'c6'), move: nc3 }];
+
+  it("finds the opponent's marked mistakes a clean run plays, not one too rare to count", () => {
+    expect(cleanMistakes(base, keyAfter())).toEqual(found);
+  });
+
+  it("leaves out the learner's own: Black's 1...c6, marked and played", () => {
+    const marked = withMoves(base, keyAfter('e4'), ([c6]) => [
+      { ...c6, games: [60, 12], mistake: { cost: 0.1 } },
+    ]);
+    expect(cleanMistakes(marked, keyAfter())).toEqual(found);
   });
 });
 
