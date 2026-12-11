@@ -416,8 +416,9 @@ function Row({
   // Said in the badge's tooltip, not on the row, whose numbers are pawns and shares.
   const costWords = cost === undefined ? undefined : costTip(cost);
   const stepped = step && stepCaption(step);
-  // Where the learner's next move sets a trap, the set-up is done: no chance to show.
-  const chance = step?.kind === 'leads' && !step.next ? step.chance : undefined;
+  // Where the learner's next move sets a trap, the set-up is done: a check, not a chance.
+  const next = step?.kind === 'leads' && step.next;
+  const chance = step?.kind === 'leads' && !next ? step.chance : undefined;
   const namesTip = step && trapsTip(step);
   // The board marks Stockfish's best, the top move listed beside the guide's.
   const hollow = candidate.rare || added || (engine && !main && !topEngine);
@@ -521,7 +522,12 @@ function Row({
                 <Notation>{stepped}</Notation>
               </Text>
             </MaybeTip>
-            {chance === undefined ? null : (
+            {next ? (
+              <Tip tip={SET_UP.next} style={STATIC.tipped}>
+                <InfoMark name={SET_UP.icon} size={styles.badgeSize - 2} />
+                <InfoMark name={SET_UP.doneIcon} size={styles.badgeSize - 2} />
+              </Tip>
+            ) : chance === undefined ? null : (
               // Once this move is played, how often games go on to any trap (`withChances`),
               // rounded as the row's share is.
               <Tip tip={SET_UP.afterMove} style={STATIC.tipped}>
@@ -651,11 +657,11 @@ const NAMED_TRAPS = 5;
  * The traps a step's caption counts, by name, nearest first: "Leads to Pin
  * that backfires, Bishop check on f2 and Knight and queen raid", the unnamed
  * and those past `NAMED_TRAPS` counted ("and 3 more"). None where the caption
- * names its one trap, or none of them has a name.
+ * names its one trap (as "You set X next" does), or none of them has a name.
  */
 export function trapsTip(step: TrapStep): string | undefined {
   if (step.kind !== 'leads') return undefined;
-  if (step.next) return SET_UP.next;
+  if (step.next) return undefined;
   const traps = captionTraps(step);
   const named = traps.filter((name) => name !== undefined).slice(0, NAMED_TRAPS);
   if (traps.length < 2 || !named.length) return undefined;
