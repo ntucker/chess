@@ -780,7 +780,16 @@ describe('checkLesson', () => {
         { path: `${at}.name`, message: 'says who is better' },
       ]);
       expect(named('An edge for you')).toHaveLength(1);
+      expect(named('Winning endgame')).toHaveLength(1);
       expect(named('Knight trapped on an edge')).toEqual([]);
+      expect(named('Winning the queen')).toEqual([]);
+      // A generated idea is held to the same rule.
+      expect(named(undefined, { ...idea, text: 'You are slightly better.' })).toEqual([
+        { path: `${at}.idea.text`, message: 'says who is better' },
+      ]);
+      expect(
+        named(undefined, { ...idea, text: 'Your pawn drives the knight to the edge.' }),
+      ).toEqual([]);
       expect(named('One two three four five six')).toEqual([
         { path: `${at}.name`, message: 'has 6 words (most 5)' },
       ]);

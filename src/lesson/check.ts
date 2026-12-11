@@ -643,12 +643,19 @@ function lengthProblem(text: string, most: number): string | undefined {
 }
 
 /**
- * A name that says who is better: "Winning endgame", "Better pawns", "An edge
- * for you". "Edge" alone is board talk ("Knight on an edge"), so only its
- * verdict phrasings count.
+ * Text that says who is better: "Better endgame", "You are winning", "A slight edge for you".
+ * Board talk passes: "Winning the queen", "Knight trapped on an edge", "Leaves the edge for f5".
  */
-const NAME_VERDICT =
-  /\b(?:equal(?:ity)?|better|worse|advantage|winning|losing|(?:slight|small|clear|big) edge|edge for)\b/i;
+const WHO_IS_BETTER =
+  /\b(?:equal(?:ity)?|better|worse|advantage|(?:slight|small|clear|big) edge|edge for (?:you|white|black))\b|\b(?:is|are|stands?) (?:winning|losing)\b|\b(?:winning|losing) (?:position|endgame|ending|game|chances|for)\b/i;
+
+/**
+ * What is wrong with a generated note's text (`Note.generated`), or undefined: what is wrong
+ * with any note's (`noteTextProblem`), or saying who is better, which no guide stands behind.
+ */
+export function generatedTextProblem(text: string): string | undefined {
+  return noteTextProblem(text) ?? (WHO_IS_BETTER.test(text) ? 'says who is better' : undefined);
+}
 
 /**
  * What is wrong with a set-up's name (`SetupMeasure.name`), or undefined:
@@ -661,7 +668,7 @@ export function setupNameProblem(name: string): string | undefined {
   if ([...name.matchAll(MOVE)].some(([move]) => !/^[a-h][1-8]$/.test(move)))
     return 'names a move in notation';
   if (pointsToStudy(name)) return 'points to the study it came from';
-  if (NAME_VERDICT.test(name)) return 'says who is better';
+  if (WHO_IS_BETTER.test(name)) return 'says who is better';
   return undefined;
 }
 
@@ -720,7 +727,7 @@ function checkNotes(
 }
 
 function checkNote(lesson: Lesson, note: Note, pos: Chess, path: string, report: Report) {
-  const wording = noteTextProblem(note.text);
+  const wording = (note.generated ? generatedTextProblem : noteTextProblem)(note.text);
   if (wording) report(`${path}.text`, wording);
   if (note.generated && note.original !== undefined)
     report(`${path}.original`, 'is on a generated note, which no guide wrote');
