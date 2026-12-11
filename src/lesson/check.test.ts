@@ -801,6 +801,8 @@ describe('checkLesson', () => {
         'You are winning the rook and pawn endgame.',
         'Black is winning your own game.',
         'You are winning for the bishop pair.',
+        'You are winning the rook or pawn endgame.',
+        'You are winning one.',
         'Your knight leaves, and you keep the edge.',
         // Board talk outside the few wordings models use is refused too: a retry costs less.
         'Your rook keeps winning pawns.',

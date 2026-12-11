@@ -646,25 +646,28 @@ function lengthProblem(text: string, most: number): string | undefined {
 
 /** Where a piece stands or goes, just before "edge": "on the", "to an". */
 const PLACE = String.raw`\b(?:on|to|from|along|toward|leaves) (?:the|an) `;
+/** What winning or losing takes in board talk: "the e5 pawn", "time", "back the piece", "it". */
+const TAKEN = String.raw`(?:back\s+)?(?:time|your own|it|one back|(?:(?:the|a)\s+)?(?:[a-h][1-8]\s+)?(?:pawn|piece|knight|bishop|rook|queen))`;
 /**
- * What winning or losing takes in board talk, and where the clause goes next: "the queen.",
- * "a rook for a bishop", "time retreating", "back the piece you gave up", "it back". It fails
- * closed: any other word after the piece names a game ("the rook endgame", "the pawn races").
+ * What may follow what is taken: the clause's end, or the next phrases generated notes write
+ * ("for a bishop", "back", "you gave up", "retreating"). Any other word fails closed, since it
+ * may name a game ("the rook endgame", "the pawn races").
  */
-const TAKEN = String.raw`\s+(?:back\s+)?(?:time|your own|it|one|(?:(?:the|a)\s+)?(?:[a-h][1-8]\s+)?(?:pawn|piece|knight|bishop|rook|queen))(?=\s*(?:[.,;:!?)]|$)|\s+(?:back|for|on|in|with|or|you|yours|white|black|retreating)\b)`;
+const AFTER_TAKEN = String.raw`(?=\s*(?:[.,;:!?)]|$)|\s+(?:back|for|on|in|you|white|black|retreating)\b)`;
 
 /**
  * Text that says who is better: "Better endgame", "Black equalizes", "You keep an edge",
  * "Clearly winning". It fails closed: an edge is board talk only where a piece stands or goes
- * ("Knight trapped on an edge"), and winning or losing only when it takes a piece, time, "it" or
- * "your own" ("Winning the queen", "losing time"). The few wordings allowed are the ones generated notes
- * use; any other costs the model a retry, while a verdict let through would ship in a lesson.
+ * ("Knight trapped on an edge"), and winning or losing only when it takes something and nothing
+ * but `AFTER_TAKEN` follows ("Winning the queen", "losing time retreating"). The few wordings
+ * allowed are the ones generated notes use; any other costs the model a retry, while a verdict
+ * let through would ship in a lesson.
  */
 const WHO_IS_BETTER = new RegExp(
   [
     String.raw`\b(?:equal(?:ity|i[sz](?:e|es|ed|ing))?|better|worse|advantage(?:ous)?)\b`,
     String.raw`(?<!${PLACE})\bedge\b`,
-    String.raw`(?<!-)\b(?:winning|losing)\b(?!${TAKEN})`,
+    String.raw`(?<!-)\b(?:winning|losing)\b(?!\s+${TAKEN}${AFTER_TAKEN})`,
   ].join('|'),
   'i',
 );
