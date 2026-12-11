@@ -429,6 +429,8 @@ export interface LeadsStep {
   /** The opportunity it heads for: the position its mistake is played in. */
   readonly to: PositionKey;
   readonly name?: string;
+  /** The opponent's move leaves the learner a move that sets a trap. */
+  readonly next?: true;
 }
 
 /**
@@ -466,6 +468,9 @@ function walkRoutes(lesson: Lesson): Map<PositionKey, Map<Uci, RouteStep>> {
   }
   // Each position that heads for an opportunity: the nearest.
   const nearest = new Map([...targets].map((key) => [key, key]));
+  // Where the learner's next move enters one. Complete before any other position
+  // is walked, as the targets come first in the queue.
+  const oneFromTarget = new Set<PositionKey>();
   const queue = [...targets];
   for (const to of queue) {
     const target = nearest.get(to)!;
@@ -474,7 +479,8 @@ function walkRoutes(lesson: Lesson): Map<PositionKey, Map<Uci, RouteStep>> {
       // Only the learner's move reaches a target, where the opponent is to move.
       const step: RouteStep = targets.has(to)
         ? { kind: 'enters' }
-        : { kind: 'leads', to: target, name };
+        : { kind: 'leads', to: target, name, ...(oneFromTarget.has(to) && { next: true }) };
+      if (targets.has(to)) oneFromTarget.add(from);
       const steps = found.get(from);
       if (steps) steps.set(move.uci, step);
       else found.set(from, new Map([[move.uci, step]]));

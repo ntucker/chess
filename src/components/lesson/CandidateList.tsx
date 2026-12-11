@@ -21,7 +21,7 @@ import { bookLabel, type Candidate } from '@/lesson/select';
 import { hovers } from '@/board/pointer';
 import { Eyebrow, useLabelled } from '@/components/Eyebrow';
 import { Notation } from '@/components/Notation';
-import { type EngineVerdict, lostPercent, shareText } from '@/analysis/quality';
+import { chanceText, type EngineVerdict, lostPercent, shareText } from '@/analysis/quality';
 import { qualityTip, TippedBadge, verdictText } from '@/components/QualityBadge';
 import { HeadingTip, InfoMark, Tip } from '@/components/Tip';
 import type { Mark } from '@/progress/progress';
@@ -416,7 +416,9 @@ function Row({
   // Said in the badge's tooltip, not on the row, whose numbers are pawns and shares.
   const costWords = cost === undefined ? undefined : costTip(cost);
   const stepped = step && stepCaption(step);
-  const chance = step?.kind === 'leads' ? step.chance : undefined;
+  // Once the move is played, the chance of getting to a trap; 'done' where the
+  // learner's next move sets one, which shows a check instead.
+  const afterMove = step?.kind === 'leads' ? (step.next ? 'done' : step.chance) : undefined;
   const namesTip = step && trapsTip(step);
   // The board marks Stockfish's best, the top move listed beside the guide's.
   const hollow = candidate.rare || added || (engine && !main && !topEngine);
@@ -437,7 +439,7 @@ function Row({
         reply?.best && BEST_DEFENCE.tip,
         mates && MATES,
         stepped,
-        chance !== undefined && spokenSetUpAfter(shareText(chance)),
+        typeof afterMove === 'number' && spokenSetUpAfter(chanceText(afterMove)),
         mark && SPOKEN_MARKS[mark],
       ]
         .filter(Boolean)
@@ -520,14 +522,21 @@ function Row({
                 <Notation>{stepped}</Notation>
               </Text>
             </MaybeTip>
-            {chance === undefined ? null : (
+            {afterMove === undefined ? null : (
               // Once this move is played, how often games go on to any trap (`withChances`),
-              // rounded as the row's share is.
-              <Tip tip={SET_UP.afterMove} style={STATIC.tipped}>
+              // rounded as the row's share is; a check where the set-up is done.
+              <Tip
+                tip={afterMove === 'done' ? SET_UP.next : SET_UP.afterMove}
+                style={STATIC.tipped}
+              >
                 <InfoMark name={SET_UP.icon} size={styles.badgeSize - 2} />
-                <Text role="caption" tone="secondary" style={STATIC.chance}>
-                  {shareText(chance)}
-                </Text>
+                {afterMove === 'done' ? (
+                  <InfoMark name={SET_UP.doneIcon} size={styles.badgeSize - 2} style={STATIC.gap} />
+                ) : (
+                  <Text role="caption" tone="secondary" style={STATIC.chance}>
+                    {chanceText(afterMove)}
+                  </Text>
+                )}
               </Tip>
             )}
           </View>
@@ -612,13 +621,15 @@ function mistakeCost(
 
 /**
  * What a move does for an opportunity, under its row: "leads to" its trap
- * (by its set-up's name, where it has one) on the way there; "sets the
+ * (by its set-up's name, where it has one) on the way there, or "You set X
+ * next" where the learner's next move sets it; "sets the
  * trap"; after a reply, the learner's answer ("Then Nxe4!" after a mistake);
  * the answer "punishes Bg5", or "keeps the trap" after a move that wasn't one.
  */
 function stepCaption(step: TrapStep): string | undefined {
   switch (step.kind) {
     case 'leads': {
+      if (step.next) return `You set ${step.name ?? 'a trap'} next`;
       const traps = captionTraps(step);
       return traps.length > 1
         ? `Leads to ${traps.length} traps`
@@ -648,10 +659,11 @@ const NAMED_TRAPS = 5;
  * The traps a step's caption counts, by name, nearest first: "Leads to Pin
  * that backfires, Bishop check on f2 and Knight and queen raid", the unnamed
  * and those past `NAMED_TRAPS` counted ("and 3 more"). None where the caption
- * names its one trap, or none of them has a name.
+ * names its one trap (as "You set X next" does), or none of them has a name.
  */
 export function trapsTip(step: TrapStep): string | undefined {
   if (step.kind !== 'leads') return undefined;
+  if (step.next) return undefined;
   const traps = captionTraps(step);
   const named = traps.filter((name) => name !== undefined).slice(0, NAMED_TRAPS);
   if (traps.length < 2 || !named.length) return undefined;
@@ -688,6 +700,7 @@ const STATIC = StyleSheet.create({
   // Around a share's or a chance's number, or a caption, as wide as it needs.
   tipped: { flexDirection: 'row', alignItems: 'center', flexShrink: 1 },
   chance: { fontFamily: fonts.mono, marginLeft: 2 },
+  gap: { marginLeft: 2 },
   wraps: { flexWrap: 'wrap', rowGap: 0 },
 });
 
