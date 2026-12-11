@@ -7,8 +7,7 @@
  * past it the app keeps the lesson whatever the moves). The Italian's
  * 7.Nc3 lists only 7...d6, where 66% of lichess 1800 games play 7...Nxe4.
  *
- * Exits are found by walking the guide from where the lesson is picked (a
- * move into a position the guide reaches by another move order is none), and
+ * Exits are found by walking the guide from where the lesson is picked, and
  * kept where some band plays the move `RARE_SHARE` or more of the time and
  * `EXIT_REACH` or more of its games get to it (`reachOf`: every move order
  * the walk met counts). From each, most reached first, the live list's
@@ -38,6 +37,7 @@ import {
   walkTo,
 } from '@/opportunity/walk';
 
+import { bookReach } from './engineCheck';
 import {
   allBands,
   type BandRequest,
@@ -133,7 +133,8 @@ export async function exitSetups(
  * estimate (`repliesAt`). A band is asked at a position only while
  * `EXIT_REACH` or more of its games get there by one move order, so the walk
  * ends where none are; an exit's reach then counts every move order the walk
- * met (`reachOf`).
+ * met (`reachOf`). A move into a position the learner's book moves reach
+ * another way (`bookReach`) is no exit: the guide goes on there.
  */
 export async function exitsOf(
   lesson: Lesson,
@@ -147,13 +148,14 @@ export async function exitsOf(
     (ask: (request: BandRequest) => void) => guideWalk(lesson, hosts, starts, ask),
     (_, missing) => asking(budgeted(missing)),
   );
+  const guide = bookReach(lesson);
   const reaches = walk.moves.map((band) => starts.map(({ key }) => reachOf(key, band, walk.plies)));
   // One exit per position, by the first line into it that qualifies: the set-ups past it start there whatever the line.
   const exits = new Map<PositionKey, Exit>();
   for (const { node, uci, shares } of walk.offGuide) {
     const to = legalChild(node, uci, 0).key;
-    // A move into a position the guide reaches by another move order leaves nothing.
-    if (exits.has(to) || walk.walked.has(to)) continue;
+    // A move into a position the guide reaches by another move order stays on it.
+    if (exits.has(to) || guide.has(to)) continue;
     const reach = Math.max(
       ...shares.map((share, band) =>
         share >= RARE_SHARE ? Math.max(...reaches[band].map((of) => of(to, false))) : 0,
@@ -177,8 +179,7 @@ interface OffGuide {
 /**
  * The guide past `starts`, walked once all its answers are in (undefined
  * while `ask` asks for some): each band's moves (`Move`, ours chosen), the
- * opponent's moves off it, the positions walked, and how many plies past a
- * start the walk goes.
+ * opponent's moves off it, and how many plies past a start the walk goes.
  * A position is walked again when some band's games get there more by a
  * later move order than by any before.
  */
@@ -240,13 +241,13 @@ function guideWalk(
       const to = legalChild(node, uci, 0);
       shares.forEach((share, band) => share && take(band, node, to, share, false));
       if (!listed.has(uci)) {
-        // The exit keeps the first line into it, and a band a later walk leaves unasked the
-        // share an earlier walk asked it for.
         const id = `${node.key} ${uci}`;
         const earlier = offGuide.get(id);
         offGuide.set(id, {
+          // The exit keeps the first line into it.
           node: earlier?.node ?? node,
           uci,
+          // A band a later walk leaves unasked keeps the share an earlier walk asked it for.
           shares: shares.map((share, band) => Math.max(share, earlier?.shares[band] ?? 0)),
         });
       } else
@@ -262,7 +263,6 @@ function guideWalk(
     : {
         moves: moves.map((band) => [...band.values()]),
         offGuide: [...offGuide.values()],
-        walked: new Set(best.keys()),
         plies,
       };
 }
