@@ -4,8 +4,8 @@
  * moves enters (`measureSetup`) in every rating band, and keeps
  * those whose payoff from the position before the move is `MISTAKE_LOSS` or
  * more in some band, and every one where the lesson already marks a mistake
- * (`keptSetup`), for `writeSetups` (src/lesson/finds.ts). Set-ups off the
- * guide come later.
+ * (`keptSetup`), for `writeSetups` (src/lesson/finds.ts). Set-ups past the
+ * places where games leave the guide are ./exitSetups.ts's.
  *
  * Book moves are measured nearest the start first, until the step has asked
  * for `budget` answers (`budgeted`): lichess's replies and Stockfish's full
@@ -41,7 +41,7 @@ import { choiceOrder, mergeLines, withAnswers, withBestDefence, withGames } from
 export const SETUP_BUDGET = 20_000;
 
 /** How many of `requests` the budget counts: lichess's replies and full searches. */
-const budgeted = (requests: readonly Request[]) =>
+export const budgeted = (requests: readonly Request[]) =>
   requests.filter(({ kind }) => kind === 'replies' || kind === 'full').length;
 
 export interface GuideSetups {
@@ -87,8 +87,6 @@ export async function guideSetups(
     scouts,
   }: { readonly budget?: number; readonly scouts?: HostGroup['scouts'] } = {},
 ): Promise<GuideSetups> {
-  // The bands' hosts share their searches and the guide.
-  const [{ answers }] = hosts;
   const setups: SetupFragment[] = [];
   const bestPlay: Record<PositionKey, number> = {};
   const skipped: Uci[][] = [];
@@ -107,16 +105,11 @@ export async function guideSetups(
         continue;
       }
       scouting?.ahead(index);
-      const { entered, measured, kept } = await measureBookMove(lesson, line, hosts, order, {
-        asking,
-      });
-      for (const node of [walkTo(lesson.start, line.slice(0, -1))!, entered]) {
-        const analysis = answers.analysis(node);
-        if (isFinal(analysis)) bestPlay[node.key] = whiteScore(analysis);
-      }
-      if (!kept) continue;
-      differing += kept.differing;
-      setups.push(fragment(answers, entered, measured, kept.lines));
+      const at = await measureEntering(lesson, line, hosts, order, asking);
+      Object.assign(bestPlay, at.bestPlay);
+      if (!at.kept) continue;
+      differing += at.kept.differing;
+      setups.push(at.kept.setup);
     }
   } finally {
     scouting?.stop();
@@ -185,6 +178,38 @@ async function measureBookMove(
     entered,
     measured,
     kept: await setupLines(entered, measured, answers, hosts, order, asking),
+  };
+}
+
+/**
+ * The set-up `line`'s last move enters, measured in every band of `hosts`
+ * (`measureBookMove`), as the step keeps it: White's best-play scores before
+ * and after that move where searched in full, and its fragment where kept
+ * (`keptSetup`), with how many band choices its lines left out.
+ */
+export async function measureEntering(
+  lesson: Lesson,
+  line: readonly Uci[],
+  hosts: readonly FinderHost[],
+  order: readonly number[],
+  asking: (missing: number) => void,
+): Promise<{
+  readonly bestPlay: Record<PositionKey, number>;
+  readonly kept?: { readonly setup: SetupFragment; readonly differing: number };
+}> {
+  const { entered, measured, kept } = await measureBookMove(lesson, line, hosts, order, { asking });
+  // The bands' hosts share their searches.
+  const [{ answers }] = hosts;
+  const bestPlay: Record<PositionKey, number> = {};
+  for (const node of [walkTo(lesson.start, line.slice(0, -1))!, entered]) {
+    const analysis = answers.analysis(node);
+    if (isFinal(analysis)) bestPlay[node.key] = whiteScore(analysis);
+  }
+  return {
+    bestPlay,
+    ...(kept && {
+      kept: { setup: fragment(answers, entered, measured, kept.lines), differing: kept.differing },
+    }),
   };
 }
 

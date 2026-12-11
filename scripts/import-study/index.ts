@@ -73,6 +73,7 @@ import type { Lesson } from '@/lesson/lesson';
 import { keepMistakeLines } from '@/lesson/mistakes';
 import { RATING_BANDS } from '@/lichess/explorer';
 import { lessonIndex } from '@/lesson/openings';
+import { walkTo } from '@/opportunity/walk';
 
 import { convertChapters, convertReport } from './convert';
 import { claudeCli } from './convert/claude';
@@ -99,6 +100,7 @@ import {
   withFinds,
 } from './finds';
 import { bandHosts } from './finderHost';
+import { EXIT_BUDGET, exitSetups } from './exitSetups';
 import { boardScores, guideSetups, SETUP_BUDGET } from './guideSetups';
 import { lichessFetch } from './lichessFetch';
 import { addPopularity, lichessExplorer, type LichessExplorer } from './popularity';
@@ -125,6 +127,7 @@ import { noteTranspositions } from './transpositions';
 import { wikibooksPgn } from './wikibooks';
 
 const ROOT = join(__dirname, '../..');
+const INDEX_FILE = join(ROOT, 'assets/lessons/index.json');
 
 const CACHE = process.env.IMPORT_STUDY_CACHE ?? join(ROOT, '.cache/import-study');
 const STUDY_FLAGS = ['--no-model', '--no-popularity'];
@@ -265,9 +268,22 @@ async function main() {
     const { hosts, scouts, stop } = await bandHosts(counted, RATING_BANDS, ENGINES);
     try {
       const found = await guideSetups(counted, hosts, { scouts });
-      lesson = writeSetups(lesson, found.setups, found.bestPlay);
+      // Past the exits, the moves that pick the lesson, after which the app keeps it off the guide.
+      const picks = lessonIndex(indexedWith(INDEX_FILE, counted))[lesson.id].lines.map(
+        ({ moves }) => moves,
+      );
+      const known = new Set(found.setups.map(({ line }) => walkTo(lesson.start, line)!.key));
+      const past = await exitSetups(counted, hosts, { picks, known });
+      // In one call, so each set-up is judged against the lesson as given.
+      lesson = writeSetups(lesson, [...found.setups, ...past.setups], {
+        ...found.bestPlay,
+        ...past.bestPlay,
+      });
       console.log(
         `set-ups: ${found.setups.length} written: ${found.setups.map(({ line }) => sans(lesson, line)).join('; ') || 'none'}; ${found.asked} answers asked, ${found.skipped.length} book moves left unmeasured past the budget of ${SETUP_BUDGET}; ${found.differing} band choices off the stored lines`,
+      );
+      console.log(
+        `set-ups past the exits: ${past.setups.length} written from ${past.exits.length} exits: ${past.setups.map(({ line }) => sans(lesson, line)).join('; ') || 'none'}; ${past.asked} answers asked, ${past.skipped.length} exits left unmeasured past the budget of ${EXIT_BUDGET}; ${past.differing} band choices off the stored lines`,
       );
       // Any band's host will do: the bands share their searches.
       const boards = await boardScores(lesson, hosts[0]);
@@ -315,13 +331,12 @@ async function main() {
   // The checker, the index and the registry each refuse a lesson by throwing, so all come before any
   // write: a lesson file written without its registry entry or index line fails lesson.test.ts.
   checked(lesson);
-  const indexFile = join(ROOT, 'assets/lessons/index.json');
-  const index = lessonIndex(indexedWith(indexFile, lesson));
+  const index = lessonIndex(indexedWith(INDEX_FILE, lesson));
   const registryFile = join(ROOT, 'src/resources/lesson.ts');
   const registry = registered(readFileSync(registryFile, 'utf8'), lesson.id);
   writeLesson(join(ROOT, `assets/lessons/${lesson.id}.json`), lesson);
   writeFileSync(registryFile, registry);
-  writeIndex(indexFile, index);
+  writeIndex(INDEX_FILE, index);
   console.log(report(lesson, chapters, extracted));
 }
 
