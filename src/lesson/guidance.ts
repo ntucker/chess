@@ -77,8 +77,9 @@
  *   its set-up's labels, under the same switches (`trapsMarked`).
  *   Practice marks a trap only once the learner has answered its mistake,
  *   found or missed, at rest (`answeredTrap`): a confirmation, or the hint
- *   after a miss. The exception is a trap note the learner plays back,
- *   marked as in Explore: the playback shows its answer anyway.
+ *   after a miss. The exception is a trap note the learner plays back: the
+ *   playback shows its answer anyway, so its pieces are marked as in
+ *   Explore, with no "Arrows" switch to turn them off.
  * - The label of the move just played (best, mistake...) is badged on its
  *   piece only in Explore with "Arrows" on too. Like the refutation, it
  *   judges the move, and Practice keeps judgments off the board: the
@@ -269,7 +270,7 @@ export interface Guidance {
   /**
    * The trap whose pieces the board marks, besides an opportunity row's own:
    * Explore's (`markedTrap`); in Practice the one just answered (`answeredTrap`),
-   * or a trap note's playing back, as in Explore.
+   * or a trap note's playing back, as Explore marks it.
    */
   readonly markedTrap?: MarkedTrap;
   /**
