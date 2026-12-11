@@ -18,14 +18,14 @@ export const BEST_DEFENCE = { icon: 'shield-half-outline', tip: 'The best defenc
  * The Set up meter: its icon, its column's tooltip, and the tooltip of a
  * candidate move's chance (`TrapStep`'s `chance`): once that move is played,
  * how often games go on to any of the lesson's traps; or, where the
- * learner's next move sets one, that the set-up is done.
+ * learner's next move sets one, its check (`doneIcon`) and the tooltip
+ * saying the set-up is done.
  */
 export const SET_UP = {
   icon: 'footsteps-outline',
   tip: "Set up: how often your games get from the board's position, by any move order, to one where the trap is set, where the opponent can make the mistake. – means no games counted.",
   afterMove:
     "After this move: how often the game then reaches a position where one of this lesson's traps is set, if you keep playing for them. Set means the opponent can make the mistake there, not that they do. It counts how often opponents play the moves that follow, not how often this move is played, so it can be higher than this move's own share of games.",
-  // In place of the chance where the learner's next move sets one.
   doneIcon: 'checkmark',
   next: 'The set-up is done: after this move, one of yours sets the trap.',
 } as const;

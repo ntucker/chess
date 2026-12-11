@@ -417,8 +417,8 @@ function Row({
   const costWords = cost === undefined ? undefined : costTip(cost);
   const stepped = step && stepCaption(step);
   // Where the learner's next move sets a trap, the set-up is done: a check, not a chance.
-  const next = step?.kind === 'leads' && step.next;
-  const chance = step?.kind === 'leads' && !next ? step.chance : undefined;
+  const setsNext = step?.kind === 'leads' && step.next;
+  const chance = step?.kind === 'leads' && !setsNext ? step.chance : undefined;
   const namesTip = step && trapsTip(step);
   // The board marks Stockfish's best, the top move listed beside the guide's.
   const hollow = candidate.rare || added || (engine && !main && !topEngine);
@@ -522,21 +522,24 @@ function Row({
                 <Notation>{stepped}</Notation>
               </Text>
             </MaybeTip>
-            {next ? (
-              <Tip tip={SET_UP.next} style={STATIC.tipped}>
-                <InfoMark name={SET_UP.icon} size={styles.badgeSize - 2} />
-                <InfoMark name={SET_UP.doneIcon} size={styles.badgeSize - 2} />
-              </Tip>
-            ) : chance === undefined ? null : (
+            {setsNext || chance !== undefined ? (
               // Once this move is played, how often games go on to any trap (`withChances`),
-              // rounded as the row's share is.
-              <Tip tip={SET_UP.afterMove} style={STATIC.tipped}>
+              // rounded as the row's share is; a check where the set-up is done.
+              <Tip tip={setsNext ? SET_UP.next : SET_UP.afterMove} style={STATIC.tipped}>
                 <InfoMark name={SET_UP.icon} size={styles.badgeSize - 2} />
-                <Text role="caption" tone="secondary" style={STATIC.chance}>
-                  {chanceText(chance)}
-                </Text>
+                {chance === undefined ? (
+                  <InfoMark
+                    name={SET_UP.doneIcon}
+                    size={styles.badgeSize - 2}
+                    style={STATIC.chance}
+                  />
+                ) : (
+                  <Text role="caption" tone="secondary" style={STATIC.chance}>
+                    {chanceText(chance)}
+                  </Text>
+                )}
               </Tip>
-            )}
+            ) : null}
           </View>
         ) : leadsTo ? (
           <Text role="caption" tone="secondary" numberOfLines={1}>
