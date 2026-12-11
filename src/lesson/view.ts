@@ -86,6 +86,8 @@ export interface LessonView {
   readonly notes: readonly ShownNote[];
   /** The notes of the position the move that led here was played in. */
   readonly playedFrom: readonly ShownNote[];
+  /** The idea card's `notes` on that position: a trap's mistake played here is among them. */
+  readonly notesBefore: readonly ShownNote[];
   /**
    * Each move of `line` as the guide stores it where it was played, or
    * undefined where it wasn't a guide move. A book move's has `book: true`.
@@ -115,6 +117,7 @@ export function lessonView({ lesson, line, ply, opponent }: LessonViewInput): Le
     candidates: candidates(lesson, key, opponentBand(lesson, opponent)),
     notes: arrivalNotes(lesson, keys, guideMoves, ply),
     playedFrom: ply === 0 ? [] : positionNotes(lesson, keys[ply - 1]),
+    notesBefore: ply === 0 ? [] : arrivalNotes(lesson, keys, guideMoves, ply - 1),
     guideMoves,
     trap: landedTrap(lesson, line, ply, keys, guideMoves),
     cue: lineCue(lesson, line, keys, guideMoves, ply),

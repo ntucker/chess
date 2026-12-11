@@ -370,11 +370,11 @@ export function verdictSearch(
     const verdict = verdicts.get(uci);
     return verdict && (verdict.refutation !== undefined || !isMistake(verdict.quality));
   };
-  // The row pointed at, or a move dragged, even a rare one the list hides.
   const pointed = previewedCandidate(shown.preview)?.move.uci;
-  const waiting = [...shown.candidates, ...shown.stepRows, ...(rareShown ? shown.rare : [])]
+  // A rare move the list hides still searches while pointed at or dragged.
+  const rare = shown.rare.filter(({ move }) => rareShown || move.uci === pointed);
+  const waiting = [...shown.candidates, ...shown.stepRows, ...rare]
     .map(({ move }) => move.uci)
-    .concat(pointed ?? [])
     .filter((uci) => !settled(uci) && searchOf(uci) !== 'final');
   return (
     waiting.find((uci) => searchOf(uci) === 'started') ??
@@ -531,8 +531,10 @@ export function guidance(input: GuidanceInput): Guidance {
         playing,
         pointed: pointedNote,
         playable,
-        // The position's own traps, whatever notes a previewed move shows.
-        lessonTraps: [...view.notes.flatMap((shown) => noteIdeas(shown, allowed)), ...landed]
+        // The traps of this position and the one before, whatever notes the card shows.
+        lessonTraps: [...view.notesBefore, ...view.notes]
+          .flatMap((shown) => noteIdeas(shown, allowed))
+          .concat(landed)
           .map(ideaTrap)
           .filter((marked) => marked !== undefined),
       })
@@ -572,9 +574,9 @@ export function guidance(input: GuidanceInput): Guidance {
 
 /**
  * The trap whose pieces the board marks, in Explore with "Arrows" on, if any.
- * None while an opportunity row is previewed: the board draws the row's own
- * (`rowTrap`). A note playing back marks the trap it plays, and one pointed
- * at its own trap (`ideaTrap`), and nothing else.
+ * A note playing back marks the trap it plays (`ideaTrap`). Otherwise none
+ * while an opportunity row is previewed: the board draws the row's own
+ * (`rowTrap`). A note pointed at marks its own trap, and nothing else.
  *
  * At rest, with a piece picked up, or holding the move that punishes it, the
  * board marks the mistake just played: the learner's answer to it, else the
@@ -610,8 +612,8 @@ function markedTrap({
   /** The lesson's traps on this position, each on the board its mistake leads to. */
   readonly lessonTraps: readonly MarkedTrap[];
 }): MarkedTrap | undefined {
-  if (previewedOpportunity(preview)) return undefined;
   if (playing) return ideaTrap(playing);
+  if (previewedOpportunity(preview)) return undefined;
   if (pointed) return ideaTrap(notePlayback(playable.filter(isTrap), pointed));
   const lessonTrap = (board: PositionKey) => lessonTraps.find((trap) => trap.board === board);
   const answerHere = punishingAnswer(steps) ?? lessonTrap(key)?.answer ?? refutation;

@@ -1000,6 +1000,16 @@ describe('verdictSearch', () => {
     expect(verdictSearch(dragged, false, true, searched)).toBe('h2h3');
   });
 
+  it("doesn't search Stockfish's own row pointed at, which gets no verdict", () => {
+    // White's turn after 3...c5, where the list adds Stockfish's best.
+    const engine = { best: 'g1e2', top: ['g1e2'], final: true, verdicts: new Map() };
+    const pointer = { at: 'row', uci: 'g1e2' } as const;
+    const pointing = shown([...ADVANCE, 'c5'], 'explore', {}, { engine, pointer });
+    expect(previewedCandidate(pointing.preview)?.move.uci).toBe('g1e2');
+    const searched = (uci: string) => (uci === 'g1e2' ? 'none' : 'final');
+    expect(verdictSearch(pointing, false, true, searched)).toBeUndefined();
+  });
+
   it('searches nothing where the list shows no verdicts', () => {
     expect(verdictSearch(shown(ADVANCE, 'practice'), false, true, none)).toBeUndefined();
   });
@@ -1061,11 +1071,19 @@ describe('markedTrap', () => {
       board,
       answer: 'f3e5',
     });
+    // The lesson's own trap marks without Stockfish's reply, and before it.
+    expect(shown(fallen, 'explore').markedTrap).toEqual({ board, answer: 'f3e5' });
     expect(shown(fallen, 'explore', {}, { refutation: 'd1d2' }).markedTrap).toEqual({
       board,
-      answer: 'd1d2',
+      answer: 'f3e5',
     });
-    expect(shown(fallen, 'explore').markedTrap).toBeUndefined();
+    // Where the lesson marks none, Stockfish's reply does; a position no mistake led to marks none.
+    const c5 = [...ADVANCE, 'c5'];
+    expect(shown(c5, 'explore', {}, { refutation: 'd4c5' }).markedTrap).toEqual({
+      board: sampleView(c5).key,
+      answer: 'd4c5',
+    });
+    expect(shown(TRAP, 'explore').markedTrap).toBeUndefined();
     // Holding the move that punishes it, or picking a piece up, keeps them.
     const holding = { refutation: 'f3e5', pointer: { at: 'row', uci: 'f3e5' } as const };
     expect(shown(fallen, 'explore', {}, holding).markedTrap).toEqual({ board, answer: 'f3e5' });
@@ -1081,19 +1099,15 @@ describe('markedTrap', () => {
     const engine = { verdicts: new Map([['c6e5', { ...MISTAKE, refutation: 'f3e5' }]]) };
     const held = shown(TRAP, 'explore', {}, { pointer, engine });
     expect(held.markedTrap).toEqual({ board: keyAfter(...fallen), answer: 'f3e5' });
-    // The opponent's mistake a lesson's opportunity answers: say White's 10.Nxe5?, which
-    // ...Bxd1 punishes (a step made up for the test, as an opportunity tree would hold it).
-    const BXD1 = { uci: 'g4d1', san: 'Bxd1', ply: 19 };
+    // The opponent's mistake a lesson's opportunity answers: say White's 4.dxc5?, which
+    // ...Qa5+ punishes (a step made up for the test, as an opportunity tree would hold it).
+    const QA5 = { uci: 'd8a5', san: 'Qa5+', ply: 7 };
     const reply = new Map<string, TrapStep>([
-      ['f3e5', { kind: 'reply', cost: 0.2, mates: false, best: false, answer: BXD1 }],
+      ['d4c5', { kind: 'reply', cost: 0.2, mates: false, best: false, answer: QA5 }],
     ]);
-    const replied = shown(
-      fallen,
-      'explore',
-      {},
-      { pointer: { at: 'row', uci: 'f3e5' }, steps: reply },
-    );
-    expect(replied.markedTrap).toEqual({ board: keyAfter(...fallen, 'Nxe5'), answer: 'g4d1' });
+    const c5 = [...ADVANCE, 'c5'];
+    const replied = shown(c5, 'explore', {}, { pointer: { at: 'row', uci: 'd4c5' }, steps: reply });
+    expect(replied.markedTrap).toEqual({ board: keyAfter(...c5, 'dxc5'), answer: 'd8a5' });
     const dragged = shown(
       fallen,
       'explore',
@@ -1142,21 +1156,28 @@ describe('markedTrap', () => {
     expect(pointed.markedTrap).toEqual({ board: keyAfter(...fallen), answer: 'f3e5' });
   });
 
-  it("marks nothing beside an opportunity row's own trap, even with a note pointed at", () => {
+  it("marks nothing beside an opportunity row's own trap, even with a note pointed at, but plays a note's back", () => {
     const view = sampleView(TRAP);
     const note = view.notes.find(({ note }) => note.ideas?.some(({ type }) => type === 'trap'))!;
     const row = { kind: 'setup', at: view.key, mistake: 'c6e5', mates: false } as const;
-    const held = guidance({
-      picking: false,
-      view,
-      mode: 'explore',
-      switches: ALL_ON,
-      preview: preview(SAMPLE, view, { at: 'opportunity', preview: row }),
-      pointed: note.note,
-      refutation: 'f3e5',
+    const held = (input: Pick<GuidanceInput, 'pointed' | 'playing'>) =>
+      guidance({
+        picking: false,
+        view,
+        mode: 'explore',
+        switches: ALL_ON,
+        preview: preview(SAMPLE, view, { at: 'opportunity', preview: row }),
+        refutation: 'f3e5',
+        ...input,
+      });
+    const pointing = held({ pointed: note.note });
+    expect(pointing.preview).toBe(row);
+    expect(pointing.markedTrap).toBeUndefined();
+    // Playing the note back over the row marks its trap on the playback's frames.
+    expect(held({ playing: note.note }).markedTrap).toEqual({
+      board: keyAfter(...TRAP, 'Nxe5'),
+      answer: 'f3e5',
     });
-    expect(held.preview).toBe(row);
-    expect(held.markedTrap).toBeUndefined();
   });
 
   it('marks a trap playing back: its mistake, answered by its next move', () => {
