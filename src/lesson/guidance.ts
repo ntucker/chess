@@ -741,13 +741,12 @@ function restingNotes(
   // With traps hidden, no note holding a trap shows, on any position or
   // move, so the learner can still fall in; a trap fallen into shows through
   // `trap` instead, on its own card.
-  // From the position the move was played in, only its own notes: the move
-  // into it was news a move ago.
   const played = view.notes.filter((shown) => !isPositionNote(shown));
   const own = view.notes.filter(isPositionNote);
-  return [...played, ...view.playedFrom.filter(isPositionNote), ...own].filter(
-    ({ note }) => showTraps || !hasTrap(note),
-  );
+  // Of the position the move was played in, only its own notes: the move into
+  // it was news a move ago.
+  const playedIn = view.playedFrom.filter(isPositionNote);
+  return [...played, ...playedIn, ...own].filter(({ note }) => showTraps || !hasTrap(note));
 }
 
 /** Whether `shown` is about its position, not the move into it. */

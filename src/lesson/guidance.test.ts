@@ -456,11 +456,14 @@ describe('guidance', () => {
           .notes;
       expect(practice(true).map(({ note }) => note)).toContain(trap.note);
       expect(practice(false).map(({ note }) => note)).not.toContain(trap.note);
-      // Where the note is on the move into that position, it was news a move ago.
-      const played = sampleView([...TRAP, 'Nxe5']);
-      expect(played.playedFrom.map(({ note }) => note)).toContain(trap.note);
-      const card = guidance({ picking: false, view: played, mode: 'practice', switches: ALL_ON });
-      expect(card.notes.map(({ note }) => note)).not.toContain(trap.note);
+    });
+
+    it("leaves the note on the move into the position the learner's move was played in off the card", () => {
+      // The trap's note is on 6.c3, the move into the position of 6...Nxe5?.
+      const [trap] = sampleView(TRAP).notes;
+      expect(sampleView([...TRAP, 'Nxe5']).playedFrom.map(({ note }) => note)).toContain(trap.note);
+      const card = shown([...TRAP, 'Nxe5'], 'practice').notes;
+      expect(card.map(({ note }) => note)).not.toContain(trap.note);
     });
 
     it("keeps a hidden trap's note off the card after the learner's move, on the position or the move", () => {
