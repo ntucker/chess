@@ -144,10 +144,10 @@ export async function exitsOf(
   asking: (missing: number) => void,
 ): Promise<Exit[]> {
   const starts = picks.flatMap((line) => walkTo(lesson.start, line) ?? []);
-  const onGuide = bookReach(lesson);
+  const booked = bookReach(lesson);
   const walk = await settle(
     allBands(hosts),
-    (ask: (request: BandRequest) => void) => guideWalk(lesson, onGuide, hosts, starts, ask),
+    (ask: (request: BandRequest) => void) => guideWalk(lesson, booked, hosts, starts, ask),
     (_, missing) => asking(budgeted(missing)),
   );
   const reaches = walk.moves.map((band) => starts.map(({ key }) => reachOf(key, band, walk.plies)));
@@ -169,7 +169,7 @@ export async function exitsOf(
 /** A band's replies where too few of its games get to ask: none, so its walk ends there. */
 const UNASKED: Replies = { shares: {} };
 
-/** An opponent's move at `node` the guide doesn't list, and each band's share of it. */
+/** An opponent's move at `node` the guide doesn't list, into a position the book doesn't reach, and each band's share of it. */
 interface OffGuide {
   readonly node: Node;
   readonly uci: Uci;
@@ -181,12 +181,12 @@ interface OffGuide {
  * while `ask` asks for some): each band's moves (`Move`, ours chosen), the
  * opponent's moves off it, and how many plies past a start the walk goes.
  * A position is walked again when some band's games get there more by a
- * later move order than by any before. A reply into a position `onGuide`
+ * later move order than by any before. A reply into a position `booked`
  * (`bookReach`) is walked as one the guide lists.
  */
 function guideWalk(
   lesson: Lesson,
-  onGuide: ReadonlySet<PositionKey>,
+  booked: ReadonlySet<PositionKey>,
   hosts: readonly FinderHost[],
   starts: readonly Node[],
   ask: (request: BandRequest) => void,
@@ -242,7 +242,8 @@ function guideWalk(
       const shares = replies.map((answer) => answer!.shares[uci] ?? 0);
       const to = legalChild(node, uci, 0);
       shares.forEach((share, band) => share && take(band, node, to, share, false));
-      if (!listed.has(uci) && !onGuide.has(to.key)) {
+      const exit = !listed.has(uci) && !booked.has(to.key);
+      if (exit) {
         const id = `${node.key} ${uci}`;
         const earlier = offGuide.get(id);
         offGuide.set(id, {
