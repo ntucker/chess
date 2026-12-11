@@ -174,6 +174,22 @@ describe('sourceWalk', () => {
     expect(countedBranches(walk, saved).map(({ move }) => move.san)).toEqual(['Be2', 'h3', 'a3']);
   });
 
+  it("drops the lesson's Maia estimates with its games, so sources never mix", () => {
+    const at = keyAfter(...BC5);
+    const estimated: Lesson = {
+      ...STAFFORD,
+      positions: {
+        ...STAFFORD.positions,
+        [at]: {
+          ...STAFFORD.positions[at],
+          moves: STAFFORD.positions[at].moves.map((move) => ({ ...move, estimate: [500] })),
+        },
+      },
+    };
+    const moves = sourceWalk(estimated, saved).positions[at].moves;
+    expect(moves.every(({ estimate }) => estimate === undefined)).toBe(true);
+  });
+
   it("keeps the route's own counts, its answers guide moves beside the book's and its mistakes' costs", () => {
     const route = keyAfter(...BC5.slice(0, -1));
     expect(walk.positions[route].moves).toEqual([

@@ -626,6 +626,19 @@ describe('withOpenings', () => {
     // Without its count, it lists in the index's order, as from any other lesson.
     expect(own(SAMPLE).games).toBeDefined();
     expect(own(lesson).games).toBeUndefined();
+    // Nor by Maia's estimate, which stands in for its count where few games reach it.
+    const start = SAMPLE.positions[keyAfter()];
+    const estimated = {
+      ...SAMPLE,
+      positions: {
+        ...SAMPLE.positions,
+        [keyAfter()]: {
+          ...start,
+          moves: start.moves.map((move) => ({ ...move, estimate: [500] })),
+        },
+      },
+    };
+    expect(own(withOpenings(estimated, INDEX)).estimate).toBeUndefined();
     expect(lesson.positions[keyAfter('e4')]).toBe(SAMPLE.positions[keyAfter('e4')]);
     expect(checkLesson(lesson)).toEqual([]);
   });

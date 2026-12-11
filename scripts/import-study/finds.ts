@@ -210,7 +210,8 @@ export function withFinds(lesson: Lesson, finds: readonly LessonFind[]): Lesson 
  * The counts can change the guide's choices, so each mark keeps the line it
  * had (`keepMistakeLines`): the line counted is the line played. Popularity,
  * which runs after, keeps them only where it doesn't count afresh
- * (`countedByPopularity`): the learner's positions without a choice.
+ * (`countedByPopularity`): the learner's positions without a choice, and
+ * line ends.
  */
 export async function addPathCounts(
   lesson: Lesson,
@@ -231,7 +232,7 @@ export async function addPathCounts(
 /**
  * `lesson` with every position that carries counts popularity won't count
  * afresh (`countedByPopularity`: a find's path where the learner has no
- * choice) counted afresh, for a popularity rerun: the rerun's save keeps only
+ * choice, or where it ends) counted afresh, for a popularity rerun: the rerun's save keeps only
  * the answers asked, so no count outlives its answer.
  */
 export const recountCounted = (lesson: Lesson, explorer: Explorer): Promise<Lesson> =>

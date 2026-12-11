@@ -205,15 +205,13 @@ export async function addPopularity(
       });
     }
   };
-  const floor = (key: PositionKey) =>
-    !countedByPopularity(lesson, key)
-      ? undefined
-      : lesson.positions[key].moves.length > 1
-        ? ONE_GAME
-        : MIN_GAMES;
-  const learnerToMove = (key: PositionKey) => parsePositionKey(key)!.turn === lesson.side;
-  await crawl((key) => (learnerToMove(key) ? undefined : floor(key)));
-  await crawl((key) => (learnerToMove(key) ? floor(key) : undefined));
+  const floor = (key: PositionKey) => {
+    if (!countedByPopularity(lesson, key)) return undefined;
+    return hasChoice(lesson.positions[key]) ? ONE_GAME : MIN_GAMES;
+  };
+  const learners = (key: PositionKey) => learnerToMove(lesson, key);
+  await crawl((key) => (learners(key) ? undefined : floor(key)));
+  await crawl((key) => (learners(key) ? floor(key) : undefined));
   return {
     ...lesson,
     popularity: { ratingBands: RATING_BANDS, speeds: SPEEDS, date: date() },
@@ -232,9 +230,15 @@ export async function addPopularity(
  * each of the learner's with a choice.
  */
 export function countedByPopularity(lesson: Lesson, key: PositionKey): boolean {
-  const { moves } = lesson.positions[key];
-  return parsePositionKey(key)!.turn === lesson.side ? moves.length > 1 : moves.length > 0;
+  const entry = lesson.positions[key];
+  return learnerToMove(lesson, key) ? hasChoice(entry) : entry.moves.length > 0;
 }
+
+const learnerToMove = (lesson: Lesson, key: PositionKey) =>
+  parsePositionKey(key)!.turn === lesson.side;
+
+/** Whether the side to move at `entry` has a choice of the guide's moves. */
+const hasChoice = (entry: LessonPosition) => entry.moves.length > 1;
 
 /** The floor where the side to move has a choice: asked wherever any game can get there. */
 const ONE_GAME = 1;
