@@ -784,6 +784,9 @@ describe('checkLesson', () => {
       expect(named('Knight trapped on an edge')).toEqual([]);
       expect(named('Clearly winning')).toHaveLength(1);
       expect(named('Winning the queen')).toEqual([]);
+      // A game named by a piece is still a verdict.
+      expect(named('Winning the rook endgame')).toHaveLength(1);
+      expect(named('Winning for the bishop pair')).toHaveLength(1);
       // A generated idea is held to the same rule.
       for (const text of [
         'You are slightly better.',
@@ -794,6 +797,9 @@ describe('checkLesson', () => {
         'Black is winning comfortably.',
         "You're winning this game.",
         'This leads to a clear edge.',
+        'You are losing the pawn ending.',
+        'You are winning the pawn race.',
+        'Black is winning your own game.',
         'Your knight leaves, and you keep the edge.',
         // Board talk outside the few wordings models use is refused too: a retry costs less.
         'Your rook keeps winning pawns.',

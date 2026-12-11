@@ -646,14 +646,17 @@ function lengthProblem(text: string, most: number): string | undefined {
 
 /** Where a piece stands or goes, just before "edge": "on the", "to an". */
 const PLACE = String.raw`\b(?:on|to|from|along|toward|leaves) (?:the|an) `;
-/** What winning or losing takes in board talk: "the queen", "the e5 pawn", "time", "it back". */
-const TAKEN = String.raw`\s+(?:back|time|your own|(?:(?:the|a)\s+)?(?:[a-h][1-8]\s+)?(?:pawn|piece|knight|bishop|rook|queen|it|one back))\b`;
+/**
+ * What winning or losing takes in board talk: "the queen", "the e5 pawn", "time", "it back",
+ * "your own". Not a game named by a piece: "the rook endgame", "the pawn race".
+ */
+const TAKEN = String.raw`\s+(?:back|time|your own|(?:(?:the|a)\s+)?(?:[a-h][1-8]\s+)?(?:pawn|piece|knight|bishop|rook|queen|it|one back))\b(?!\s+(?:game|endgame|ending|position|race)\b)`;
 
 /**
  * Text that says who is better: "Better endgame", "Black equalizes", "You keep an edge",
  * "Clearly winning". It fails closed: an edge is board talk only where a piece stands or goes
- * ("Knight trapped on an edge"), and winning or losing only when it takes a piece, time or "it"
- * ("Winning the queen", "losing time"). The few wordings allowed are the ones generated notes
+ * ("Knight trapped on an edge"), and winning or losing only when it takes a piece, time, "it" or
+ * "your own" ("Winning the queen", "losing time"). The few wordings allowed are the ones generated notes
  * use; any other costs the model a retry, while a verdict let through would ship in a lesson.
  */
 const WHO_IS_BETTER = new RegExp(
