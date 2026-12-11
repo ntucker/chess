@@ -16,10 +16,8 @@ scores are in [opportunities.md](opportunities.md); this plan changes only how t
   by stage. Its rows navigate to other traps; on wide screens it sits below the moves.
 - While a guide is open, the candidate rows carry the trap's steps: "Sets the trap" on the entering
   move; on an opponent reply its share (and its pawn change among Stockfish's top moves), # or
-  best-defence shield, then our answer; on our answer "Punishes …" or "Keeps the trap". A move
-  that leads to a trap shows the chance of getting there after it, counting only the opponent's
-  moves (#404). A mistake's cost is in its "?" badge's tooltip. Explore only, since Practice tests
-  them.
+  best-defence shield, then our answer; on our answer "Punishes …" or "Keeps the trap". A
+  mistake's cost is in its "?" badge's tooltip. Explore only, since Practice tests them.
 - Every path where the opponent can go wrong shows, at whatever point. Example: 6.Bg5? and then
   7.Bxd8?; 6.h3 Bxf2+ 7.Kxf2 Nxe4+ and then 8.Kg1?, 8.Ke1? or 8.dxe4?.
 - Every opponent move shows its share for the opponent's band. Our moves never do, and nothing picks
@@ -45,6 +43,9 @@ scores are in [opportunities.md](opportunities.md); this plan changes only how t
   alternatives stay in sight; else the line ends. A reply shows their move (red with "?" when a
   mistake), our answer in green, their share, a cost chip (−53) or # for mate, and a shield on the
   best defence.
+- In Explore, a candidate move on the way to any of the lesson's traps, ours or theirs, shows the
+  chance games reach one once it is played, counting only the opponent's moves; where our next move
+  sets one it reads "You set X next" instead (Nathaniel, 2026-12-10; #404–#407, #409).
 - The best defence is the first line of the set-up's full search, stored even when no game plays it.
 - State: the address holds the opened opportunity, `gameReducer` the game, `peek` the pointed row.
   Everything else is derived. A preview never changes the game. `guidance.ts` alone hides; the mode
