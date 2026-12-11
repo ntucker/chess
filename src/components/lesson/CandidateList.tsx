@@ -8,9 +8,16 @@ import {
   Stack,
   Surface,
   Text,
+  Tooltip,
   useTheme,
 } from '@reactive/silk-native';
-import type { KeyboardEvent as ReactKeyboardEvent, ReactNode } from 'react';
+import {
+  type ComponentRef,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type ReactNode,
+  useRef,
+  useState,
+} from 'react';
 import { Text as Span, StyleSheet, View, type ViewStyle } from 'react-native';
 
 import { candidateTone } from '@/lesson/drawings';
@@ -18,11 +25,11 @@ import { shownRows } from '@/lesson/guidance';
 import type { PositionKey, Uci } from '@/lesson/lesson';
 import type { TrapStep } from '@/lesson/opportunityGuide';
 import { bookLabel, type Candidate } from '@/lesson/select';
-import { hovers } from '@/board/pointer';
+import { hovers, keyboardFocused } from '@/board/pointer';
 import { Eyebrow, useLabelled } from '@/components/Eyebrow';
 import { Notation } from '@/components/Notation';
 import { chanceText, type EngineVerdict, lostPercent, shareText } from '@/analysis/quality';
-import { qualityTip, TippedBadge, verdictText } from '@/components/QualityBadge';
+import { QualityBadge, qualityTip, TippedBadge, verdictText } from '@/components/QualityBadge';
 import { useSpokenHint } from '@/components/SpokenHint';
 import { HeadingTip, InfoMark, Tip, TIPPED_TEXT } from '@/components/Tip';
 import type { Mark } from '@/progress/progress';
@@ -426,157 +433,234 @@ function Row({
   const point = () => onPoint(move.uci);
   // The guide's book move, or one an opportunity's line adds.
   const book = bookLabel(move);
-  // What the row's tooltips explain, which its label only names, then what a press does.
+  // What the row's tooltips explain, which its label only names, each beside what it explains.
+  const explanations = [
+    book && {
+      about: <QualityBadge quality={book} size={styles.badgeSize} />,
+      says: qualityTip(book),
+    },
+    topEngine && {
+      about: <QualityBadge quality="best" size={styles.badgeSize} />,
+      says: TOP_ENGINE_TIP,
+    },
+    namesTip && stepped && { about: <Notation>{stepped}</Notation>, says: namesTip },
+    afterMove !== undefined && {
+      about: (
+        <>
+          <InfoMark name={SET_UP.icon} size={styles.badgeSize - 2} />
+          {afterMove === 'done' ? (
+            <InfoMark name={SET_UP.doneIcon} size={styles.badgeSize - 2} />
+          ) : (
+            chanceText(afterMove)
+          )}
+        </>
+      ),
+      says: afterMove === 'done' ? SET_UP.next : SET_UP.afterMove,
+    },
+    shareTip && share !== undefined && { about: shareText(share), says: shareTip },
+  ].filter((part) => !!part);
+  // Read after the label, with what a press does first.
   const [hinted, hintText] = useSpokenHint(
-    sentences([
-      playable && 'Plays this move',
-      book && qualityTip(book),
-      topEngine && TOP_ENGINE_TIP,
-      namesTip,
-      afterMove !== undefined && (afterMove === 'done' ? SET_UP.next : SET_UP.afterMove),
-      shareTip,
-    ]),
+    sentences([playable && 'Plays this move', ...explanations.map(({ says }) => says)]),
   );
+  // Keyboard focus shows the same explanations beside the row, as its
+  // tooltips only open on a pointer (they take no focus inside the row's button).
+  const box = useRef<ComponentRef<typeof View>>(null);
+  const [explaining, setExplaining] = useState(false);
 
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={[
-        san,
-        book && qualityLooks[book].name,
-        share !== undefined && `${shareText(share)} of games`,
-        topEngine ? TOP_ENGINE_MOVE : engine?.description,
-        verdict && verdictText(verdict),
-        costWords,
-        reply?.best && BEST_DEFENCE.tip,
-        mates && MATES,
-        stepped,
-        typeof afterMove === 'number' && spokenSetUpAfter(chanceText(afterMove)),
-        mark && SPOKEN_MARKS[mark],
-      ]
-        .filter(Boolean)
-        .join(', ')}
-      {...hinted}
-      // Not disabled: the opponent's rows still preview while not playable.
-      accessibilityState={{ disabled: !playable }}
-      onPress={playable ? () => onPlay(candidate) : point}
-      onLongPress={point}
-      // On the first move, replacing the preview before mid-slide. A move, not
-      // an enter: a list that changes under a still mouse previews nothing
-      // until the mouse moves. Leaving keeps the preview (the screen ends it),
-      // so the learner can go on to its notes; a row crossed on the way there,
-      // for less than `HOLD_MS`, gives the card back to the row held before.
-      onPointerMove={({ nativeEvent, timeStamp }) => {
-        if (!pointed && hovers(nativeEvent.pointerType)) onPoint(move.uci, timeStamp);
-      }}
-      onKeyDown={tabOut(onTabOut)}
-      onFocus={point}
-      style={({ pressed }) => [
-        styles.row,
-        (pointed || (pressed && playable)) && {
-          backgroundColor: color.tones.neutral.subtle,
-        },
-      ]}
-    >
-      <View
-        style={[
-          styles.dot,
-          hollow ? { borderWidth: 2, borderColor: tone } : { backgroundColor: tone },
+    <>
+      <Pressable
+        ref={box}
+        accessibilityRole="button"
+        accessibilityLabel={[
+          san,
+          book && qualityLooks[book].name,
+          share !== undefined && `${shareText(share)} of games`,
+          topEngine ? TOP_ENGINE_MOVE : engine?.description,
+          verdict && verdictText(verdict),
+          costWords,
+          reply?.best && BEST_DEFENCE.tip,
+          mates && MATES,
+          stepped,
+          typeof afterMove === 'number' && spokenSetUpAfter(chanceText(afterMove)),
+          mark && SPOKEN_MARKS[mark],
+        ]
+          .filter(Boolean)
+          .join(', ')}
+        {...hinted}
+        // Not disabled: the opponent's rows still preview while not playable.
+        accessibilityState={{ disabled: !playable }}
+        onPress={playable ? () => onPlay(candidate) : point}
+        onLongPress={point}
+        // On the first move, replacing the preview before mid-slide. A move, not
+        // an enter: a list that changes under a still mouse previews nothing
+        // until the mouse moves. Leaving keeps the preview (the screen ends it),
+        // so the learner can go on to its notes; a row crossed on the way there,
+        // for less than `HOLD_MS`, gives the card back to the row held before.
+        onPointerMove={({ nativeEvent, timeStamp }) => {
+          if (!pointed && hovers(nativeEvent.pointerType)) onPoint(move.uci, timeStamp);
+        }}
+        onKeyDown={tabOut(onTabOut)}
+        onFocus={(event) => {
+          point();
+          if (keyboardFocused(event)) setExplaining(true);
+        }}
+        onBlur={() => setExplaining(false)}
+        style={({ pressed }) => [
+          styles.row,
+          (pointed || (pressed && playable)) && {
+            backgroundColor: color.tones.neutral.subtle,
+          },
         ]}
-      />
-      <View style={styles.move}>
-        <View style={styles.title}>
-          <Text role="body" style={styles.san} {...SHRINK_TO_LINE}>
-            <Notation>{san}</Notation>
-          </Text>
-          {book ? (
-            <TippedBadge quality={book} size={styles.badgeSize} tip={qualityTip(book)} />
-          ) : null}
-          {/* Each badge says what it means on a resting mouse or a tap; the row's label says it aloud. */}
-          {topEngine ? (
-            <TippedBadge quality="best" size={styles.badgeSize} tip={TOP_ENGINE_TIP} />
-          ) : null}
-          {verdict ? (
-            <TippedBadge
-              quality={verdict.quality}
-              size={styles.badgeSize}
-              tip={costWords ? `${verdictText(verdict)}. ${costWords}.` : verdictText(verdict)}
-            />
-          ) : null}
-          {mates ? (
-            <Tip tip={MATES}>
-              <Text role="caption" tone="danger" style={styles.mate}>
-                {MATE_MARK}
+      >
+        <View
+          style={[
+            styles.dot,
+            hollow ? { borderWidth: 2, borderColor: tone } : { backgroundColor: tone },
+          ]}
+        />
+        <View style={styles.move}>
+          <View style={styles.title}>
+            <Text role="body" style={styles.san} {...SHRINK_TO_LINE}>
+              <Notation>{san}</Notation>
+            </Text>
+            {book ? (
+              <TippedBadge quality={book} size={styles.badgeSize} tip={qualityTip(book)} />
+            ) : null}
+            {/* Each badge says what it means on a resting mouse or a tap; the row's label says it aloud. */}
+            {topEngine ? (
+              <TippedBadge quality="best" size={styles.badgeSize} tip={TOP_ENGINE_TIP} />
+            ) : null}
+            {verdict ? (
+              <TippedBadge
+                quality={verdict.quality}
+                size={styles.badgeSize}
+                tip={costWords ? `${verdictText(verdict)}. ${costWords}.` : verdictText(verdict)}
+              />
+            ) : null}
+            {mates ? (
+              <Tip tip={MATES}>
+                <Text role="caption" tone="danger" style={styles.mate}>
+                  {MATE_MARK}
+                </Text>
+              </Tip>
+            ) : null}
+            {reply?.best ? (
+              <Tip tip={BEST_DEFENCE.tip}>
+                <Ionicons name={BEST_DEFENCE.icon} size={14} color={color.tones.accent.text} />
+              </Tip>
+            ) : null}
+            {move.risk ? (
+              <Text role="caption" tone="secondary" style={styles.risk}>
+                {move.risk}
               </Text>
-            </Tip>
-          ) : null}
-          {reply?.best ? (
-            <Tip tip={BEST_DEFENCE.tip}>
-              <Ionicons name={BEST_DEFENCE.icon} size={14} color={color.tones.accent.text} />
-            </Tip>
-          ) : null}
-          {move.risk ? (
-            <Text role="caption" tone="secondary" style={styles.risk}>
-              {move.risk}
+            ) : null}
+          </View>
+          {stepped ? (
+            // The trap's step says more than where the move leads, at either density;
+            // its chance goes under it where the line has no room for both.
+            <View style={[styles.title, STATIC.wraps]}>
+              <MaybeTip tip={namesTip}>
+                <Text
+                  role="caption"
+                  numberOfLines={1}
+                  style={[
+                    styles.step,
+                    { color: color.tones.success.text },
+                    namesTip && TIPPED_TEXT,
+                  ]}
+                >
+                  <Span>
+                    <Notation>{stepped}</Notation>
+                  </Span>
+                </Text>
+              </MaybeTip>
+              {afterMove === undefined ? null : (
+                // Once this move is played, how often games go on to any trap (`withChances`),
+                // rounded as the row's share is; a check where the set-up is done.
+                <Tip
+                  tip={afterMove === 'done' ? SET_UP.next : SET_UP.afterMove}
+                  style={STATIC.tipped}
+                >
+                  <InfoMark name={SET_UP.icon} size={styles.badgeSize - 2} />
+                  {afterMove === 'done' ? (
+                    <InfoMark
+                      name={SET_UP.doneIcon}
+                      size={styles.badgeSize - 2}
+                      style={STATIC.gap}
+                    />
+                  ) : (
+                    <Text role="caption" tone="secondary" style={[STATIC.chance, TIPPED_TEXT]}>
+                      <Span>{chanceText(afterMove)}</Span>
+                    </Text>
+                  )}
+                </Tip>
+              )}
+            </View>
+          ) : leadsTo ? (
+            <Text role="caption" tone="secondary" numberOfLines={1}>
+              {leadsTo}
             </Text>
           ) : null}
         </View>
-        {stepped ? (
-          // The trap's step says more than where the move leads, at either density;
-          // its chance goes under it where the line has no room for both.
-          <View style={[styles.title, STATIC.wraps]}>
-            <MaybeTip tip={namesTip}>
-              <Text
-                role="caption"
-                numberOfLines={1}
-                style={[styles.step, { color: color.tones.success.text }, namesTip && TIPPED_TEXT]}
-              >
-                <Span>
-                  <Notation>{stepped}</Notation>
-                </Span>
-              </Text>
-            </MaybeTip>
-            {afterMove === undefined ? null : (
-              // Once this move is played, how often games go on to any trap (`withChances`),
-              // rounded as the row's share is; a check where the set-up is done.
-              <Tip
-                tip={afterMove === 'done' ? SET_UP.next : SET_UP.afterMove}
-                style={STATIC.tipped}
-              >
-                <InfoMark name={SET_UP.icon} size={styles.badgeSize - 2} />
-                {afterMove === 'done' ? (
-                  <InfoMark name={SET_UP.doneIcon} size={styles.badgeSize - 2} style={STATIC.gap} />
-                ) : (
-                  <Text role="caption" tone="secondary" style={[STATIC.chance, TIPPED_TEXT]}>
-                    <Span>{chanceText(afterMove)}</Span>
-                  </Text>
-                )}
-              </Tip>
-            )}
-          </View>
-        ) : leadsTo ? (
-          <Text role="caption" tone="secondary" numberOfLines={1}>
-            {leadsTo}
+        {evaluation === undefined ? null : (
+          <Text role="caption" tone="secondary" style={styles.evaluation}>
+            {evaluation}
           </Text>
+        )}
+        {share === undefined && !shareSlot ? null : (
+          <ShareCell share={share} tip={shareTip} tone={tone} styles={styles} />
+        )}
+        {markSlot ? <MarkSlot mark={mark} /> : null}
+        {loading ? (
+          // Silk's track is full width, so the insets go on a view around it.
+          <View style={styles.sweep}>
+            <Progress size="sm" tone="accent" label={LOADING.detail} />
+          </View>
         ) : null}
-      </View>
-      {evaluation === undefined ? null : (
-        <Text role="caption" tone="secondary" style={styles.evaluation}>
-          {evaluation}
-        </Text>
-      )}
-      {share === undefined && !shareSlot ? null : (
-        <ShareCell share={share} tip={shareTip} tone={tone} styles={styles} />
-      )}
-      {markSlot ? <MarkSlot mark={mark} /> : null}
-      {loading ? (
-        // Silk's track is full width, so the insets go on a view around it.
-        <View style={styles.sweep}>
-          <Progress size="sm" tone="accent" label={LOADING.detail} />
-        </View>
+        {hintText}
+      </Pressable>
+      {explanations.length ? (
+        <Tooltip.Root open={explaining} onOpenChange={setExplaining} anchor={box}>
+          <Tooltip.Content side="bottom">
+            <Explanations parts={explanations} />
+          </Tooltip.Content>
+        </Tooltip.Root>
       ) : null}
-      {hintText}
-    </Pressable>
+    </>
+  );
+}
+
+/** One of a row's explanations: the part of the row it explains, and what it says. */
+interface Explanation {
+  readonly about: ReactNode;
+  readonly says: string;
+}
+
+/**
+ * A row's explanations in one tooltip, for keyboard focus: each under the
+ * part of the row it explains, set apart by a rule.
+ */
+function Explanations({ parts }: { readonly parts: readonly Explanation[] }) {
+  const { theme } = useTheme();
+  return (
+    <View style={STATIC.explanations}>
+      {parts.map(({ about, says }, index) => (
+        <View
+          key={says}
+          style={[
+            STATIC.explanation,
+            index > 0 && [STATIC.ruled, { borderTopColor: theme.semantic.color.borderSubtle }],
+          ]}
+        >
+          <View style={STATIC.about}>
+            <Text role="label">{about}</Text>
+          </View>
+          <Text role="caption">{says}</Text>
+        </View>
+      ))}
+    </View>
   );
 }
 
@@ -725,6 +809,11 @@ const STATIC = StyleSheet.create({
   chance: { fontFamily: fonts.mono, marginLeft: 2 },
   gap: { marginLeft: 2 },
   wraps: { flexWrap: 'wrap', rowGap: 0 },
+  explanations: { gap: 6 },
+  explanation: { gap: 2 },
+  ruled: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 6 },
+  // What a part explains, as the row shows it: an icon beside its number.
+  about: { flexDirection: 'row', alignItems: 'center', gap: 2 },
 });
 
 /** A share's least width, which holds 100% in caption text: larger text widens it. */

@@ -397,6 +397,38 @@ describe('CandidateList', () => {
     ]);
   });
 
+  it('shows a row its explanations as keyboard focus lands on it, and not as a click focuses it', () => {
+    const list = mount();
+    document.body.append(list.host);
+    list.show({
+      candidates: SHARED,
+      rare: [],
+      shareTip: 'Percentages: who plays each move.',
+      density: 'compact',
+    });
+    const [top] = list.host.querySelectorAll<HTMLElement>('[role="button"]');
+    const tooltip = () => document.querySelector('[role="tooltip"]')?.textContent;
+    // As a click focuses, and as the keyboard does: only then the browser matches :focus-visible.
+    const focusVisible = (visible: boolean) =>
+      Object.defineProperty(top, 'matches', {
+        configurable: true,
+        value: (selector: string) =>
+          selector === ':focus-visible' ? visible : Element.prototype.matches.call(top, selector),
+      });
+    focusVisible(false);
+    act(() => top!.focus());
+    expect(tooltip()).toBeUndefined();
+    act(() => top!.blur());
+    focusVisible(true);
+    act(() => top!.focus());
+    // Under the share it explains.
+    expect(tooltip()).toBe('60%Percentages: who plays each move.');
+    act(() => top!.blur());
+    expect(tooltip()).toBeUndefined();
+    list.unmount();
+    list.host.remove();
+  });
+
   it("shows a Stockfish row's change label, and says its description", () => {
     const engine = {
       ...COMMON,
