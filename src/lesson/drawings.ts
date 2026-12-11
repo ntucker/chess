@@ -367,9 +367,17 @@ export function ideaDrawings(idea: BoardIdea, position: Chess, learner: Color): 
         moveArrow(idea.move, tone),
         ...(idea.answer === undefined ? [] : [moveArrow(idea.answer, 'main')]),
       ];
-    case 'trap':
-      // The tempting move and the reply that punishes it; the rest plays back.
-      return idea.moves.slice(0, 2).map((uci, n) => moveArrow(uci, tone, n + 1));
+    case 'trap': {
+      // The tempting move, and the reply that punishes it in its side's tone,
+      // not the danger one: on the replier's move it would read as their
+      // mistake. The rest plays back.
+      const [mistake, reply] = idea.moves;
+      const replier = toneOf(idea.learnerFalls ? opposite(learner) : learner, learner);
+      return [
+        moveArrow(mistake, tone, 1),
+        ...(reply === undefined ? [] : [moveArrow(reply, replier, 2)]),
+      ];
+    }
     case 'line':
       return [moveArrow(idea.moves[0], tone)];
     case 'structure':

@@ -82,7 +82,7 @@ export const drawingExamples: readonly DrawingExample[] = [
     line: SMOTHERED,
     drawings: [
       { kind: 'arrow', from: 'g8', to: 'f6', tone: 'danger', step: 1 },
-      { kind: 'arrow', from: 'e4', to: 'd6', tone: 'danger', step: 2 },
+      { kind: 'arrow', from: 'e4', to: 'd6', tone: 'other', step: 2 },
       { kind: 'ring', square: 'e8', tone: 'target' },
     ],
   },

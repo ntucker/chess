@@ -227,8 +227,8 @@ export interface Guidance {
   readonly pointed?: BoardNote;
   /**
    * Stockfish's best move to mark, in Explore with "Arrows" on, while nothing
-   * is previewed, pointed at or playing back, when `tagsBest` says so.
-   * Past the guide's moves it is the first of `top`: both come from one analysis.
+   * is previewed, pointed at or playing back, when `tagsBest` says so, and
+   * not where a refutation shows: it is that move. Past the guide's moves it is the first of `top`: both come from one analysis.
    */
   readonly best?: Uci;
   /** Stockfish's rows the list shows (`listedEngineMoves`). */
@@ -536,16 +536,26 @@ export function guidance(input: GuidanceInput): Guidance {
   const engineMarksShown = explore && movesShown;
   // Only after a move of the learner's side: on their turn it would be their
   // own best move, which `best` marks (the trap's marks still show it,
-  // `markedTrap`).
-  const punishing =
-    engineMarksShown && resting && !view.learnerToMove ? input.refutation : undefined;
-  // It is Stockfish's best there (both read the shown position's final
-  // analysis), so it is marked once: by a candidate's arrow where one draws it
-  // (a rare candidate draws none, so not `isCandidate`), else by its own.
-  const refutation = board.candidates.some(({ move }) => move.uci === punishing)
-    ? undefined
-    : punishing;
-  const best = engineMarksShown && resting && !punishing ? engine?.best : undefined;
+  // `markedTrap`). It is Stockfish's best there (both read the shown
+  // position's final analysis), so it is marked once: by a candidate's arrow
+  // where one draws it (`tagsBest` hides the best there; not `isCandidate`, as
+  // a rare candidate draws none), else by its own.
+  const refutation =
+    engineMarksShown &&
+    resting &&
+    !view.learnerToMove &&
+    !board.candidates.some(({ move }) => move.uci === input.refutation)
+      ? input.refutation
+      : undefined;
+  const engineBest = engine?.best;
+  const best =
+    engineMarksShown &&
+    resting &&
+    !refutation &&
+    engineBest &&
+    tagsBest(view, engine.final, engineBest)
+      ? engineBest
+      : undefined;
   // Where the list judges its moves: Stockfish's verdicts, and the opportunities.
   const judged = explore && !picking;
 
@@ -584,7 +594,7 @@ export function guidance(input: GuidanceInput): Guidance {
     playable,
     playing,
     pointed: pointedNote,
-    best: best && tagsBest(view, engine?.final, best) ? best : undefined,
+    best,
     top,
     steps: input.steps,
     stepRows: added,

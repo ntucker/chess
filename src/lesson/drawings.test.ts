@@ -146,14 +146,16 @@ describe('ideaDrawings', () => {
     ]);
   });
 
-  it('draws a Trap’s tempting move and the reply that punishes it, numbered', () => {
+  it('draws a Trap’s tempting move and the reply that punishes it in its side’s tone, numbered', () => {
     const moves = uciLine(...TRAP_PUNISHED).slice(TRAP.length);
-    expect(
-      drawn({ type: 'trap', moves, verdict: 'losesMaterial', learnerFalls: true }, after(...TRAP)),
-    ).toEqual([
+    const trap = (learnerFalls: boolean) =>
+      drawn({ type: 'trap', moves, verdict: 'losesMaterial', learnerFalls }, after(...TRAP));
+    expect(trap(true)).toEqual([
       { kind: 'arrow', from: 'c6', to: 'e5', tone: 'danger', step: 1 },
-      { kind: 'arrow', from: 'f3', to: 'e5', tone: 'danger', step: 2 },
+      { kind: 'arrow', from: 'f3', to: 'e5', tone: 'other', step: 2 },
     ]);
+    // The learner's own punishing reply.
+    expect(trap(false)[1]).toMatchObject({ tone: 'main', step: 2 });
   });
 
   it('draws a Line’s first move', () => {
@@ -314,7 +316,7 @@ describe('lessonDrawings', () => {
     expect(drawings.slice(0, -2)).toEqual(candidateDrawings(shown.candidates, new Set()));
     expect(drawings.slice(-2)).toEqual([
       { kind: 'arrow', from: 'c6', to: 'e5', tone: 'danger', step: 1 },
-      { kind: 'arrow', from: 'f3', to: 'e5', tone: 'danger', step: 2 },
+      { kind: 'arrow', from: 'f3', to: 'e5', tone: 'other', step: 2 },
     ]);
   });
 
