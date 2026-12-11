@@ -932,12 +932,11 @@ describe('a cue', () => {
   });
 });
 
-/** A mistake Stockfish finds punished by Nxe5. */
+/** A move Stockfish judges a mistake, before it names the reply that punishes it. */
 const MISTAKE: EngineVerdict = {
   quality: 'mistake',
   change: { label: '\u22122.0', description: 'two pawns worse' },
   loss: 0.2,
-  refutation: 'f3e5',
 };
 
 describe('verdictSearch', () => {
@@ -967,16 +966,13 @@ describe('verdictSearch', () => {
   });
 
   it('searches on where a mistake leads until it names the reply that punishes it', () => {
-    const judged = (refutation?: string) =>
-      shown(
-        ADVANCE,
-        'explore',
-        {},
-        { engine: { verdicts: new Map([['c8f5', { ...MISTAKE, refutation }]]) } },
-      );
-    expect(verdictSearch(judged(), false, true, none)).toBe('c8f5');
+    const judged = (verdict: EngineVerdict) =>
+      shown(ADVANCE, 'explore', {}, { engine: { verdicts: new Map([['c8f5', verdict]]) } });
+    expect(verdictSearch(judged(MISTAKE), false, true, none)).toBe('c8f5');
     // Once it does, the next candidate's turn comes.
-    expect(verdictSearch(judged('b2b3'), false, true, none)).toBe('c6c5');
+    expect(verdictSearch(judged({ ...MISTAKE, refutation: 'b2b3' }), false, true, none)).toBe(
+      'c6c5',
+    );
   });
 
   it('searches nothing where the list shows no verdicts', () => {
@@ -1050,7 +1046,7 @@ describe('markedTrap', () => {
   it("marks a previewed or dragged candidate's own trap: the reply that punishes it, or the learner's answer", () => {
     // The learner's own ...Nxe5?, which Stockfish finds punished by Nxe5.
     const pointer: Pointer = { at: 'row', uci: 'c6e5' };
-    const engine = { verdicts: new Map([['c6e5', MISTAKE]]) };
+    const engine = { verdicts: new Map([['c6e5', { ...MISTAKE, refutation: 'f3e5' }]]) };
     const held = shown(TRAP, 'explore', {}, { pointer, engine });
     expect(held.markedTrap).toEqual({ board: keyAfter(...fallen), answer: 'f3e5' });
     // The opponent's mistake a lesson's opportunity answers: say White's 10.Nxe5?, which
