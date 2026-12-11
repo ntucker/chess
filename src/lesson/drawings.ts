@@ -8,11 +8,19 @@ import type { Board } from 'chessops/board';
 import type { Chess } from 'chessops/chess';
 import { makeBoardFen, makeFen } from 'chessops/fen';
 import { SquareSet } from 'chessops/squareSet';
-import { type Color, FILE_NAMES, type FileName, type Piece, type SquareName } from 'chessops/types';
+import {
+  type Color,
+  FILE_NAMES,
+  type FileName,
+  type Piece,
+  type Square,
+  type SquareName,
+} from 'chessops/types';
 import { makeSquare, opposite, parseSquare, parseUci } from 'chessops/util';
 
 import { type Drawing, moveArrow, refutationArrow, type Tone } from '@/board/drawing';
 import { parsePositionKey, pieceAt, playLine, type Position } from '@/game/replay';
+import { NO_PARTS } from '@/opportunity/trapParts';
 
 import type { Guidance, PlayedBack } from './guidance';
 import type {
@@ -28,7 +36,7 @@ import type { BoardIdea } from './mistakes';
 import { relativeRank, spaceSquares } from './pawns';
 import { planBoards } from './plan';
 import { type Candidate, mainCandidate } from './select';
-import { rowTrap } from './trapMarks';
+import { type MarkedTrap, rowTrap, type ShownParts, shownTrap } from './trapMarks';
 import {
   type GuideRowPreview,
   type LandedTrap,
@@ -55,13 +63,14 @@ export function lessonDrawings(guidance: Guidance, shown: PositionKey, learner: 
     ...(slid
       ? [glow(slid.to, candidateTone(slid, slid === main, opportunities.has(slid.move.uci)))]
       : []),
-    ...(opportunity ? opportunityDrawings(opportunity, learner) : []),
+    ...(opportunity ? opportunityDrawings(opportunity, learner, guidance.trapsMarked) : []),
     ...candidateDrawings(guidance.drawnCandidates, opportunities, main),
     ...ideasDrawings(ideas, shown, learner),
     ...bestDrawings(guidance.best),
     ...refutationArrow(guidance.refutation),
     // An opportunity row's preview draws only its own moves, even at the trap's landing.
     ...(guidance.trap && !opportunity ? landedTrapDrawings(guidance.trap, shown) : []),
+    ...(guidance.markedTrap ? trapDrawings(guidance.markedTrap, shown) : []),
   ];
 }
 
@@ -77,11 +86,20 @@ function ideasDrawings(ideas: readonly BoardIdea[], shown: PositionKey, learner:
 
 /**
  * A previewed opportunity row's moves on its position, a list row's set-up
- * or a guide row's line, with the set-up's pieces labelled where it has an idea.
+ * or a guide row's line, with either the pieces its trap needs marked
+ * (`rowTrap`, where `trapsMarked`) or, where that marks none, the set-up's
+ * pieces labelled where it has an idea: the marks replace every label of the
+ * row (Nathaniel, 2026-12-11).
  */
-function opportunityDrawings(row: OpportunityPreview, learner: Color): Drawing[] {
-  const moves = row.kind === 'setup' ? setupDrawings(row) : guideRowDrawings(row);
-  return [...moves, ...setupLabels(row, learner, moves)];
+function opportunityDrawings(
+  row: OpportunityPreview,
+  learner: Color,
+  trapsMarked: boolean,
+): Drawing[] {
+  const trap = trapsMarked ? rowTrap(row) : NO_PARTS;
+  const moves = row.kind === 'setup' ? setupDrawings(row, trap) : guideRowDrawings(row);
+  const marks = partsMarks(trap);
+  return [...moves, ...(marks.length ? marks : setupLabels(row, learner, moves))];
 }
 
 /**
@@ -113,8 +131,8 @@ const purposeLabel = ({ relation, targets }: Purpose): string => {
  * learner's piece the opponent's mistake takes is the "bait". One label a
  * square, the bait's first, and none of the idea's where one of `moves`
  * lands, whose number sits there. Only a set-up with an idea is labelled,
- * bait and all. Example: the Stafford's 5.d3 Bc5 labels the c5 bishop "→f2"
- * and f2 "target".
+ * bait and all. Example: with no trap's pieces marked, the Stafford's 5.d3
+ * Bc5 labels the c5 bishop "→f2" and f2 "target".
  */
 function setupLabels(
   row: OpportunityPreview,
@@ -185,11 +203,13 @@ function baitSquare(row: OpportunityPreview): SquareName | undefined {
  * A previewed set-up on its position, numbered as a trap's moves are: the
  * other side's mistake (1) in the danger tone, the learner's punishing reply
  * (2) in the main tone, and the mistaken side's king ringed as the target
- * where the punishment mates. Example: the Stafford's 5.d3 Bc5 draws 6.Bg5
- * and 6...Nxe4, and rings White's king.
+ * where the punishment mates, unless its `trap` crosshairs it there.
+ * Example: the Stafford's 5.d3 Bc5 draws 6.Bg5 and 6...Nxe4, and rings
+ * White's king.
  */
-function setupDrawings({ at, mistake, reply, mates }: SetupPreview): Drawing[] {
-  const mated = mates ? kingSquare(at) : undefined;
+function setupDrawings({ at, mistake, reply, mates }: SetupPreview, trap: ShownParts): Drawing[] {
+  const king = mates ? kingSquare(at) : undefined;
+  const mated = king !== undefined && !trap.targets.includes(king) ? makeSquare(king) : undefined;
   return [
     moveArrow(mistake, 'danger', 1),
     ...(reply ? [moveArrow(reply, 'main', 2)] : []),
@@ -215,19 +235,21 @@ function guideRowDrawings(row: GuideRowPreview): Drawing[] {
     ...(theirs ? [theirs] : []),
     ...(answer ? [moveArrow(answer, 'main', 3)] : []),
     ...(theirs && mistake ? rings([theirs.to], 'danger') : []),
-    ...partsDrawings(row),
   ];
 }
 
+/** The marks of `trap`'s pieces that stand on the board `shown` (`shownTrap`, `partsMarks`). */
+export const trapDrawings = (trap: MarkedTrap, shown: PositionKey) =>
+  partsMarks(shownTrap(trap, shown));
+
 /**
- * The pieces a "?" row's trap needs where its preview shows them
- * (`rowTrap`), where the arrows say nothing: a crosshair on what the answer
- * aims at, a plus on the learner's pieces it needs, brackets on the
- * opponent's that keep the king in. Example: the Stafford's 8.Qf3? Qh2#
- * under 7...Qh4 marks White's king on g1, the g4 knight and the f1 rook.
+ * The pieces a trap needs where the board shows them (`ShownParts`), where
+ * the arrows say nothing: a crosshair on what the answer aims at, a plus on
+ * the punishing side's pieces it needs, brackets on the other side's that
+ * keep the king in. Example: the Stafford's 8.Qf3? Qh2# under 7...Qh4 marks
+ * White's king on g1, the g4 knight and the f1 rook.
  */
-function partsDrawings(row: GuideRowPreview): Drawing[] {
-  const { targets, backers, boxers } = rowTrap(row);
+function partsMarks({ targets, backers, boxers }: ShownParts): Drawing[] {
   const marks = (kind: 'crosshair' | 'plus' | 'brackets', tone: Tone, squares: readonly number[]) =>
     squares.map((square) => ({ kind, square: makeSquare(square), tone }));
   return [
@@ -242,10 +264,9 @@ function partsDrawings(row: GuideRowPreview): Drawing[] {
 }
 
 /** The square of the king of the side to move at `key`. */
-function kingSquare(key: PositionKey): SquareName | undefined {
+function kingSquare(key: PositionKey): Square | undefined {
   const { board, turn } = parsePositionKey(key)!;
-  const square = board.kingOf(turn);
-  return square === undefined ? undefined : makeSquare(square);
+  return board.kingOf(turn);
 }
 
 /**
@@ -391,6 +412,8 @@ export function ideaTone(idea: BoardIdea, learner: Color): Tone {
 export interface PlaybackFrame extends Pick<Position, 'fen' | 'turn' | 'check'> {
   /** The move that led here; absent on the first frame. */
   readonly move?: Pick<NonNullable<Position['move']>, 'from' | 'to'>;
+  /** The position after `move` (the idea's own on the first frame); none on a plan's boards. */
+  readonly key?: PositionKey;
 }
 
 /**
@@ -408,11 +431,12 @@ export function ideaPlayback(idea: PlayedBack, position: Chess): PlaybackFrame[]
       }));
     case 'line':
     case 'trap':
-      return Array.from(playLine(idea.moves, position.clone()), ({ pos, move }) => ({
+      return Array.from(playLine(idea.moves, position.clone()), ({ pos, key, move }) => ({
         fen: makeFen(pos.toSetup()),
         turn: pos.turn,
         check: pos.isCheck(),
         move,
+        key,
       }));
   }
 }

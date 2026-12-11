@@ -25,6 +25,7 @@ import {
   type PositionKey,
   type Uci,
 } from './lesson';
+import { remember } from './cache';
 import { guideMoves, type MarkedMove, markedMoves, mistakeLine } from './mistakes';
 import { guideMove } from './select';
 import { bandShare } from './share';
@@ -162,20 +163,6 @@ type WalkStart = Pick<Node, 'key' | 'pos'>;
 const KEPT = 16;
 
 /**
- * `kept`'s value for `key`, made once and kept among the `KEPT` most recently
- * asked for, so the positions the board steps back and forth between stay.
- */
-function remember<T>(kept: Map<string, T>, key: string, make: () => T): T {
-  let value = kept.get(key);
-  // Asked for again: moved to the newest end, which a Map keeps in order of setting.
-  if (value !== undefined) kept.delete(key);
-  else value = make();
-  kept.set(key, value);
-  if (kept.size > KEPT) kept.delete(kept.keys().next().value!);
-  return value;
-}
-
-/**
  * The opportunities of `lesson` in `band` (an index into its rating bands,
  * none where it has no counts) still ahead of the board after `line`, the
  * moves from the lesson's start, in two parts (`LessonOpportunities`), each
@@ -197,7 +184,7 @@ export function lessonOpportunities(
 ): LessonOpportunities {
   let byLine = listed.get(lesson);
   if (!byLine) listed.set(lesson, (byLine = new Map()));
-  return remember(byLine, listKey(band, line), () => rankOpportunities(lesson, band, line));
+  return remember(byLine, listKey(band, line), KEPT, () => rankOpportunities(lesson, band, line));
 }
 /** Each lesson's lists, by band and the board's line. */
 const listed = new WeakMap<Lesson, Map<string, LessonOpportunities>>();
@@ -576,7 +563,7 @@ function* guideLevels(lesson: Lesson, start: WalkStart): Generator<readonly Walk
 function* sharedLevels(lesson: Lesson, start: WalkStart): Generator<readonly WalkMove[]> {
   let byStart = walks.get(lesson);
   if (!byStart) walks.set(lesson, (byStart = new Map()));
-  const walk = remember(byStart, start.key, () => ({
+  const walk = remember(byStart, start.key, KEPT, () => ({
     levels: [],
     rest: guideLevels(lesson, start),
   }));

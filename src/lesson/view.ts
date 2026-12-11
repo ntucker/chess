@@ -39,6 +39,7 @@ import {
 export interface ShownNote {
   readonly note: BoardNote;
   readonly after: PositionKey;
+  /** Where the move this note is on was played from; none on a note about its position. */
   readonly before?: PositionKey;
 }
 
@@ -84,7 +85,10 @@ export interface LessonView {
   readonly candidates: readonly Candidate[];
   /** The idea card's notes: the move that led here, then the position. */
   readonly notes: readonly ShownNote[];
-  /** The notes of the position the move that led here was played in. */
+  /**
+   * The idea card's `notes` of the position the move that led here was played
+   * in: the move into it, then its own. A trap whose mistake led here is among them.
+   */
   readonly playedFrom: readonly ShownNote[];
   /**
    * Each move of `line` as the guide stores it where it was played, or
@@ -114,7 +118,7 @@ export function lessonView({ lesson, line, ply, opponent }: LessonViewInput): Le
     variation: lineVariation(lesson, keys.slice(0, ply + 1)),
     candidates: candidates(lesson, key, opponentBand(lesson, opponent)),
     notes: arrivalNotes(lesson, keys, guideMoves, ply),
-    playedFrom: ply === 0 ? [] : positionNotes(lesson, keys[ply - 1]),
+    playedFrom: ply === 0 ? [] : arrivalNotes(lesson, keys, guideMoves, ply - 1),
     guideMoves,
     trap: landedTrap(lesson, line, ply, keys, guideMoves),
     cue: lineCue(lesson, line, keys, guideMoves, ply),
