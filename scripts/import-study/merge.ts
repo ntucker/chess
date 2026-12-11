@@ -467,12 +467,14 @@ function chapterVariations(
   return { variations, chapterVariation };
 }
 
-/** `name` as an id: "Sämisch Variation" becomes "samisch-variation". */
+/** `name` as an id: "Sämisch Variation" becomes "samisch-variation", "Møller Attack" "moller-attack". */
 const slug = (name: string) =>
   name
     .normalize('NFD')
     .replace(/\p{M}/gu, '')
     .toLowerCase()
+    // Letters NFD doesn't split into a base letter and a mark.
+    .replace(/ø/g, 'o')
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '');
 

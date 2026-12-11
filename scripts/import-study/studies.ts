@@ -1640,6 +1640,18 @@ export const STUDIES: Readonly<Record<string, LessonRecipe>> = {
   },
   italian: {
     from: [
+      // First, so its lines and words win where guides differ.
+      {
+        ...videoPgn('italian-smirnov.pgn', {
+          title: 'Italian Game Chess Opening Explained in 20 Minutes',
+          author: 'GM Igor Smirnov',
+          url: 'https://www.youtube.com/watch?v=qUews8fEGkc',
+        }),
+        chapters: () => true,
+        chapterName: (title: string) => title,
+        // Its chapters name the lines from 3...Bc5 on; the moves before are the opening's.
+        namedFrom: 6,
+      },
       {
         ...LENIN_ITALIAN,
         ...onlyChapters(ITALIAN_CHAPTERS),
