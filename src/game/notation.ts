@@ -11,7 +11,7 @@ export function splitPieceLetters(text: string): string[] {
   const parts: string[] = [];
   let from = 0;
   for (const { 0: move, index } of text.matchAll(MOVE_IN_TEXT)) {
-    // A move holds at most one (its number none): castling and pawn moves have none.
+    // A move holds at most one, never in its number: castling and pawn moves have none.
     const piece = move.search(/[KQRBN]/);
     if (piece < 0) continue;
     const at = index + piece;

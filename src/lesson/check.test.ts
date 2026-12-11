@@ -790,13 +790,18 @@ describe('checkLesson', () => {
         'You are slightly better.',
         'You keep an edge.',
         "You're clearly winning.",
+        'You are winning the game.',
+        'Your knight leaves, and you keep the edge.',
       ])
         expect(named(undefined, { ...idea, text })).toEqual([
           { path: `${at}.idea.text`, message: 'says who is better' },
         ]);
-      expect(
-        named(undefined, { ...idea, text: 'Your pawn drives the knight to the edge.' }),
-      ).toEqual([]);
+      for (const text of [
+        'Your pawn drives the knight to the edge.',
+        'Your knight leaves the far edge.',
+        'Your rook keeps winning pawns.',
+      ])
+        expect(named(undefined, { ...idea, text })).toEqual([]);
       expect(named('One two three four five six')).toEqual([
         { path: `${at}.name`, message: 'has 6 words (most 5)' },
       ]);
