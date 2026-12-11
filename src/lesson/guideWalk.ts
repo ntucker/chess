@@ -223,12 +223,9 @@ export function walkTraps(walk: Lesson): WalkTraps {
       const [, answer] = mistakeLine(walk, at, move);
       return answer ? [{ key: lastStep([move.uci], readPositionKey(at)!).key, answer }] : [];
     });
-    // A board no clean run goes on from can't be met, so it leaves its trap.
-    return sameTraps(boards)
-      .map((trap) =>
-        trap.map(({ key }) => new Set(cleanLineEnds(walk, key))).filter(({ size }) => size),
-      )
-      .filter(({ length }) => length > 1);
+    return sameTraps(boards).map((trap) =>
+      trap.map(({ key }) => new Set(cleanLineEnds(walk, key))),
+    );
   });
 }
 const trapsOfWalks = new WeakMap<Lesson, Map<string, WalkTraps>>();
