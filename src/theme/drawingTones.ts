@@ -14,13 +14,14 @@ import type { Tone } from '@/board/drawing';
 // hue, as lichess's arrows do.
 // Red-green color blindness takes most of that hue away, so the tones also
 // stand apart by lightness: the green main tone is lighter than the red
-// danger tone it is drawn beside. drawingTones.test.ts keeps them apart.
+// danger tone it is drawn beside. Each stays dark enough for the white text
+// of a label or an arrow's step number. drawingTones.test.ts checks both.
 
 export const toneColors: Readonly<Record<Tone, string>> = {
-  main: oklch(0.72, 0.13, 168),
-  other: oklch(0.569, 0.134, 255.2),
-  engine: oklch(0.628, 0.1056, 206.4),
-  plan: oklch(0.645, 0.137, 69.5),
-  danger: oklch(0.54, 0.188, 20),
+  main: oklch(0.627, 0.125, 167),
+  other: oklch(0.555, 0.147, 257),
+  engine: oklch(0.635, 0.12, 223),
+  plan: oklch(0.641, 0.145, 63),
+  danger: oklch(0.533, 0.197, 25),
   target: oklch(0.653, 0.173, 46),
 };

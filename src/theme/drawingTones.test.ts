@@ -1,8 +1,10 @@
 import { describe, expect, it } from '@jest/globals';
+import { contrastRatio } from '@reactive/silk-core';
 
 import { TONES, type Tone } from '@/board/drawing';
 
 import { toneColors } from './drawingTones';
+import { pieceColors } from './pieceColors';
 
 type Matrix = readonly (readonly [number, number, number])[];
 
@@ -32,7 +34,8 @@ const MIN_APART = 0.1;
 /**
  * Pairs that may look alike, since they never share a shape (Tone's rule in
  * src/board/drawing.ts): `plan` draws dashed, numbered arrows and route
- * labels ("→c5"); `target` draws rings, crosshairs and "target" labels.
+ * labels ("→c5"); `target` draws rings, crosshairs, tints and labels that
+ * name a target ("target", "3 v 3").
  * Both mark what a side aims at, and keeping them apart by tone would turn
  * one of them red or pale.
  */
@@ -70,5 +73,10 @@ describe('toneColors', () => {
       })
       .filter(({ apart }) => apart < MIN_APART);
     expect(close).toEqual([]);
+  });
+
+  // A label's text and an arrow's step number are white on the tone.
+  it.each(Object.entries(toneColors))('holds white text at 3:1 on %s', (_, color) => {
+    expect(contrastRatio(color, pieceColors.white) ?? 0).toBeGreaterThanOrEqual(3);
   });
 });
