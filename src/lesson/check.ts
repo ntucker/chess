@@ -647,10 +647,11 @@ function lengthProblem(text: string, most: number): string | undefined {
 /** Where a piece stands or goes, just before "edge": "on the", "to an". */
 const PLACE = String.raw`\b(?:on|to|from|along|toward|leaves) (?:the|an) `;
 /**
- * What winning or losing takes in board talk: "the queen", "the e5 pawn", "time", "it back",
- * "your own". Not a game named by a piece: "the rook endgame", "the pawn race".
+ * What winning or losing takes in board talk, and where the clause goes next: "the queen.",
+ * "a rook for a bishop", "time retreating", "back the piece you gave up", "it back". It fails
+ * closed: any other word after the piece names a game ("the rook endgame", "the pawn races").
  */
-const TAKEN = String.raw`\s+(?:back|time|your own|(?:(?:the|a)\s+)?(?:[a-h][1-8]\s+)?(?:pawn|piece|knight|bishop|rook|queen|it|one back))\b(?!\s+(?:game|endgame|ending|position|race)\b)`;
+const TAKEN = String.raw`\s+(?:back\s+)?(?:time|your own|it|one|(?:(?:the|a)\s+)?(?:[a-h][1-8]\s+)?(?:pawn|piece|knight|bishop|rook|queen))(?=\s*(?:[.,;:!?)]|$)|\s+(?:back|for|on|in|with|or|you|yours|white|black|retreating)\b)`;
 
 /**
  * Text that says who is better: "Better endgame", "Black equalizes", "You keep an edge",

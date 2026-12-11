@@ -784,9 +784,6 @@ describe('checkLesson', () => {
       expect(named('Knight trapped on an edge')).toEqual([]);
       expect(named('Clearly winning')).toHaveLength(1);
       expect(named('Winning the queen')).toEqual([]);
-      // A game named by a piece is still a verdict.
-      expect(named('Winning the rook endgame')).toHaveLength(1);
-      expect(named('Winning for the bishop pair')).toHaveLength(1);
       // A generated idea is held to the same rule.
       for (const text of [
         'You are slightly better.',
@@ -797,9 +794,13 @@ describe('checkLesson', () => {
         'Black is winning comfortably.',
         "You're winning this game.",
         'This leads to a clear edge.',
+        // A game named by a piece: only the clause's end or its next phrase may follow one.
         'You are losing the pawn ending.',
-        'You are winning the pawn race.',
+        'You are winning the rook endgames.',
+        "You are winning the queen's endgame.",
+        'You are winning the rook and pawn endgame.',
         'Black is winning your own game.',
+        'You are winning for the bishop pair.',
         'Your knight leaves, and you keep the edge.',
         // Board talk outside the few wordings models use is refused too: a retry costs less.
         'Your rook keeps winning pawns.',
@@ -814,6 +815,7 @@ describe('checkLesson', () => {
         'A queen-winning check follows.',
         'Your knight is winning the queen.',
         'Your queen wins it back, winning the e5 pawn.',
+        'Your knight forks, winning a rook for a bishop.',
       ])
         expect(named(undefined, { ...idea, text })).toEqual([]);
       expect(named('One two three four five six')).toEqual([
