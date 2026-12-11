@@ -432,9 +432,14 @@ describe('CandidateList', () => {
     focusVisible(true);
     act(() => top!.focus());
     // Each under what it explains, in the row's order: the verdict's badge, then the share.
-    expect(tooltip()).toMatch(
-      /Stockfish: Inaccuracy, 0\.4 pawns worse for you60%Percentages: who plays each move\.$/,
+    expect(tooltip()).toBe(
+      'Stockfish: Inaccuracy, 0.4 pawns worse for you60%Percentages: who plays each move.',
     );
+    const parts = document.querySelector('[role="tooltip"]')!.firstElementChild!.children;
+    expect([...parts].map((part) => part.textContent)).toEqual([
+      'Stockfish: Inaccuracy, 0.4 pawns worse for you',
+      '60%Percentages: who plays each move.',
+    ]);
     act(() => top!.blur());
     expect(tooltip()).toBeUndefined();
     list.unmount();

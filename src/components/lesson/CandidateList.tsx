@@ -434,7 +434,7 @@ function Row({
   // The guide's book move, or one an opportunity's line adds.
   const book = bookLabel(move);
   // Stockfish's verdict on the move, with any cost, said in its badge's tooltip.
-  const judged = verdict && {
+  const judgement = verdict && {
     quality: verdict.quality,
     tip: costWords ? `${verdictText(verdict)}. ${costWords}.` : verdictText(verdict),
   };
@@ -457,31 +457,19 @@ function Row({
       about: <QualityBadge quality="best" size={styles.badgeSize} />,
       says: TOP_ENGINE_TIP,
     },
-    judged && {
-      about: <QualityBadge quality={judged.quality} size={styles.badgeSize} />,
-      says: judged.tip,
+    judgement && {
+      about: <QualityBadge quality={judgement.quality} size={styles.badgeSize} />,
+      says: judgement.tip,
       named: true,
     },
     mates && { about: mateMark, says: MATES, named: true },
     reply?.best && { about: defenceMark, says: BEST_DEFENCE.tip, named: true },
-    namesTip &&
-      stepped && {
-        about: (
-          <Text role="label">
-            <Notation>{stepped}</Notation>
-          </Text>
-        ),
-        says: namesTip,
-      },
+    namesTip && stepped && { about: stepped, says: namesTip },
     afterMove !== undefined && {
       about: <SetUpMark afterMove={afterMove} size={styles.badgeSize - 2} />,
       says: setUpTip,
     },
-    shareTip &&
-      share !== undefined && {
-        about: <Text role="label">{shareText(share)}</Text>,
-        says: shareTip,
-      },
+    shareTip && share !== undefined && { about: shareText(share), says: shareTip },
   ].filter((part) => !!part);
   // Read after the label, with what a press does first.
   const [hinted, hintText] = useSpokenHint(
@@ -559,8 +547,12 @@ function Row({
             {topEngine ? (
               <TippedBadge quality="best" size={styles.badgeSize} tip={TOP_ENGINE_TIP} />
             ) : null}
-            {judged ? (
-              <TippedBadge quality={judged.quality} size={styles.badgeSize} tip={judged.tip} />
+            {judgement ? (
+              <TippedBadge
+                quality={judgement.quality}
+                size={styles.badgeSize}
+                tip={judgement.tip}
+              />
             ) : null}
             {mates ? <Tip tip={MATES}>{mateMark}</Tip> : null}
             {reply?.best ? <Tip tip={BEST_DEFENCE.tip}>{defenceMark}</Tip> : null}
@@ -633,7 +625,7 @@ function Row({
 
 /** One of a row's explanations: the part of the row it explains, and what it says. */
 interface Explanation {
-  /** The mark itself, as the row shows it; words in a `Text`. */
+  /** The mark, as the row shows it: a badge or icon, or its words as a string. */
   readonly about: ReactNode;
   readonly says: string;
   /** The row's label already says it, so its spoken hint leaves it out. */
@@ -684,8 +676,16 @@ function Explanations({ parts }: { readonly parts: readonly Explanation[] }) {
             index > 0 && [STATIC.ruled, { borderTopColor: theme.semantic.color.borderSubtle }],
           ]}
         >
-          {/* Badges and icons are views, so the part is laid out as a row, not in a line of text. */}
-          <View style={STATIC.about}>{about}</View>
+          {/* A badge or icon is a view, laid out in a row; only words go in a line of text. */}
+          <View style={STATIC.about}>
+            {typeof about === 'string' ? (
+              <Text role="label">
+                <Notation>{about}</Notation>
+              </Text>
+            ) : (
+              about
+            )}
+          </View>
           <Text role="caption">
             <Notation>{says}</Notation>
           </Text>
