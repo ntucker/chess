@@ -65,9 +65,9 @@
  *   previewed, pointed at, picked up or playing back, in Explore with
  *   "Arrows" on (`engineMarksShown`).
  *   Never on the learner's turn: there it would be their own best move,
- *   which `best` marks. It is drawn in place of a candidate's arrow for the
- *   same move, and Stockfish's best isn't marked beside it. Its being a rare
- *   reply doesn't hide it: it still punishes.
+ *   which `best` marks. Where a candidate's arrow already draws the same
+ *   move, that arrow stays and matches its list row. Its being a rare reply
+ *   doesn't hide it: it still punishes.
  * - Wherever the board shows a mistake whose punishing move is known, it
  *   marks the pieces that trap needs (`markedTrap`), in Explore with
  *   "Arrows" on: at rest, for a candidate previewed or dragged (the lesson's
@@ -538,8 +538,13 @@ export function guidance(input: GuidanceInput): Guidance {
   // own best move, which `best` marks (the trap's marks still show it,
   // `markedTrap`).
   const refutation =
-    engineMarksShown && resting && !view.learnerToMove ? input.refutation : undefined;
-  // Both are Stockfish's moves, drawn alike: the refutation alone where it shows.
+    engineMarksShown &&
+    resting &&
+    !view.learnerToMove &&
+    !board.candidates.some(({ move }) => move.uci === input.refutation)
+      ? input.refutation
+      : undefined;
+  // The refutation is Stockfish's best there, so it is marked once.
   const best = engineMarksShown && resting && !refutation ? engine?.best : undefined;
   // Where the list judges its moves: Stockfish's verdicts, and the opportunities.
   const judged = explore && !picking;
@@ -575,7 +580,7 @@ export function guidance(input: GuidanceInput): Guidance {
     pointable,
     ideas,
     drawn: firstPlanOnly(board.drawn),
-    drawnCandidates: board.candidates.filter(({ move }) => move.uci !== refutation),
+    drawnCandidates: board.candidates,
     playable,
     playing,
     pointed: pointedNote,

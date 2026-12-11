@@ -86,7 +86,8 @@ export const lastMoveBadge = (
 /**
  * Stockfish's move, written in UCI, as an arrow in the engine tone: its best
  * move, or the reply that punishes the move just played (`refutation` in
- * src/analysis/quality.ts). Never red: red on a move reads as its own mistake.
+ * src/analysis/quality.ts). Not the danger tone: on the replier's move it read
+ * as the replier's own mistake.
  */
 export const engineArrow = (uci: string | undefined): Drawing[] =>
   uci ? [moveArrow(uci, 'engine')] : [];
