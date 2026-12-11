@@ -5,6 +5,7 @@ import type { AnalysisLine, Evaluation, FinalAnalysis } from '@/evaluation/evalu
 import {
   engineVerdict,
   finePercent,
+  fineShare,
   judgeMove,
   judgement,
   labelMove,
@@ -182,6 +183,18 @@ describe('lostPercent', () => {
 describe('shareText', () => {
   it('shows a share in (0, 0.5%) as <1%, and 0 as 0%', () => {
     expect([0.004, 0, 0.005, 0.26].map(shareText)).toEqual(['<1%', '0%', '1%', '26%']);
+  });
+});
+
+describe('fineShare', () => {
+  it('shows counted games under 0.05% as <0.1%, never 0.0%', () => {
+    expect([0.0003, 0.00049, 0.0005, 0, 0.035].map(fineShare)).toEqual([
+      '<0.1%',
+      '<0.1%',
+      '0.1%',
+      '0.0%',
+      '3.5%',
+    ]);
   });
 });
 

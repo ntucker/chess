@@ -545,8 +545,11 @@ export const maiaReplies = (shares: Readonly<Record<Uci, number>>): SourceReplie
  * again count their games once. A game counts where it first gets there, so
  * the start stays 1 and each game counts once. With `onGuide`, only guided
  * moves count (`Move.guided`). Given several positions, the share of games
- * that get to any of them, steering toward any. Reach stays derived: nothing
- * stores it.
+ * that get to any of them, steering toward any. Its `after` gives each of the
+ * start's moves' reach after it: the share of games that get there once the
+ * move is played, its own share left out (1 where it plays to a target),
+ * keyed by the position it plays to, where it gets anywhere: a move no
+ * counted games play has one too. Reach stays derived: nothing stores it.
  */
 export function reachOf(start: PositionKey, moves: readonly Move[], plies: number) {
   // Each laid out by ply the first time it is asked for, since a lesson asks only on the guide.
@@ -563,8 +566,23 @@ export function reachOf(start: PositionKey, moves: readonly Move[], plies: numbe
           ),
         ))
       : (all ??= reachOver(start, movesByPly(start, moves, plies)));
-  return (keys: PositionKey | readonly PositionKey[], onGuide: boolean) =>
+  const read = (keys: Targets, onGuide: boolean) =>
     over(onGuide)(typeof keys === 'string' ? [keys] : keys);
+  return Object.assign((keys: Targets, onGuide: boolean) => read(keys, onGuide).reach, {
+    after: (keys: Targets, onGuide: boolean) => read(keys, onGuide).after,
+  });
+}
+
+/** One position whose reach is asked for, or several, reached when any is. */
+export type Targets = PositionKey | readonly PositionKey[];
+
+/** None of the start's moves reaches the targets. */
+const NOWHERE: ReadonlyMap<PositionKey, number> = new Map();
+
+/** The reach of a set of positions from the start, and after each of the start's moves (`reachOf`). */
+interface Reach {
+  readonly reach: number;
+  readonly after: ReadonlyMap<PositionKey, number>;
 }
 
 /** A move a game from the start can play after `ply` moves. */
@@ -575,7 +593,7 @@ interface PlyMove {
 
 /** The reach of each set of positions over `steps` (`movesByPly`), worked out the first time it is asked for. */
 function reachOver(start: PositionKey, steps: readonly PlyMove[]) {
-  const known = new Map<string, number>();
+  const known = new Map<string, Reach>();
   return (targets: readonly PositionKey[]) => {
     const id = targets.join(' ');
     let reach = known.get(id);
@@ -595,26 +613,32 @@ function reachOver(start: PositionKey, steps: readonly PlyMove[]) {
  * value is complete before a move into it reads it. Each step is read once,
  * so the work grows with the moves times the plies each can be played at,
  * not with the move orders. A game that reaches a target is counted there,
- * so moves out of a target are not read.
+ * so moves out of a target are not read. Each of the start's moves' reach
+ * after it is its position's value one ply in (`Reach.after`).
  */
 function steeredReach(
   start: PositionKey,
   targets: ReadonlySet<PositionKey>,
   steps: readonly PlyMove[],
-): number {
+): Reach {
   const byPly: Map<PositionKey, number>[] = [];
+  const afterStart = new Map<PositionKey, number>();
   const at = (key: PositionKey, ply: number) =>
     targets.has(key) ? 1 : (byPly[ply]?.get(key) ?? 0);
   for (let i = steps.length - 1; i >= 0; i--) {
     const { move, ply } = steps[i];
     if (targets.has(move.from)) continue;
-    const through = at(move.to, ply + 1) * move.share;
+    const after = at(move.to, ply + 1);
+    if (!after) continue;
+    // Its reach after it leaves its own share out, so a move no counted games play has one too.
+    if (!ply) afterStart.set(move.to, after);
+    const through = after * move.share;
     if (!through) continue;
     const values = (byPly[ply] ??= new Map());
     const before = values.get(move.from) ?? 0;
     values.set(move.from, move.chosen ? Math.max(before, through) : before + through);
   }
-  return at(start, 0);
+  return { reach: at(start, 0), after: afterStart.size ? afterStart : NOWHERE };
 }
 
 /**

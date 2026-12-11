@@ -1,7 +1,7 @@
 import { Progress, Text } from '@reactive/silk-native';
 import { StyleSheet, View, type ViewStyle } from 'react-native';
 
-import { finePercent } from '@/analysis/quality';
+import { finePercent, fineShare } from '@/analysis/quality';
 import type { SetupOpportunity } from '@/lesson/opportunities';
 import { fonts } from '@/theme/theme';
 
@@ -14,13 +14,25 @@ export const MATE_MARK = '#';
 /** Beside the opponent's best defence, in a guide's row or a candidate's. */
 export const BEST_DEFENCE = { icon: 'shield-half-outline', tip: 'The best defence' } as const;
 
+/**
+ * The Set up meter: its icon, its column's tooltip, and the tooltip of a
+ * candidate move's chance (`TrapStep`'s `chance`): once that move is played,
+ * how often games go on to any of the lesson's traps; or, where the
+ * learner's next move sets one, its check (`doneIcon`) and the tooltip
+ * saying the set-up is done.
+ */
+export const SET_UP = {
+  icon: 'footsteps-outline',
+  tip: "Set up: how often your games get from the board's position, by any move order, to one where the trap is set, where the opponent can make the mistake. – means no games counted.",
+  afterMove:
+    "After this move: how often the game then reaches a position where one of this lesson's traps is set, if you keep playing for them. Set means the opponent can make the mistake there, not that they do. It counts how often opponents play the moves that follow, not how often this move is played, so it can be higher than this move's own share of games.",
+  doneIcon: 'checkmark',
+  next: 'The set-up is done: after this move, one of yours sets the trap.',
+} as const;
+
 /** An opportunity's three meters, left to right: each column's icon, and what it shows in its tooltip. */
 export const COLUMNS = [
-  {
-    meter: 'setUp',
-    icon: 'footsteps-outline',
-    tip: "Set up: how often your games get from the board's position, by any move order, to one where the trap is set, where the opponent can make the mistake. – means no games counted.",
-  },
+  { meter: 'setUp', icon: SET_UP.icon, tip: SET_UP.tip },
   {
     meter: 'trapped',
     icon: 'fish-outline',
@@ -62,8 +74,8 @@ export const setupMeters = (setup: SetupOpportunity | undefined): MeterValues =>
 export function Meters({ reach, share, gain, meter }: MeterValues & { readonly meter: ViewStyle }) {
   // Each meter's number and how full its bar is, in its column (`COLUMNS`).
   const meters: Record<Meter, { label: string; fill: number }> = {
-    setUp: { label: reach === undefined ? '–' : finePercent(reach), fill: reach ?? 0 },
-    trapped: { label: share === undefined ? '–' : finePercent(share), fill: share ?? 0 },
+    setUp: { label: reach === undefined ? '–' : fineShare(reach), fill: reach ?? 0 },
+    trapped: { label: share === undefined ? '–' : fineShare(share), fill: share ?? 0 },
     // Signed, so a gain never reads as a loss. A set-up measured on the device can cost more
     // than it pays (`measureSetup` keeps it whatever its payoff): a minus over an empty bar.
     gain: {
@@ -85,11 +97,17 @@ export function Meters({ reach, share, gain, meter }: MeterValues & { readonly m
   );
 }
 
+/** The Set up meter said aloud, from its text. */
+export const spokenSetUp = (text: string) => `set up in ${text} of games`;
+
+/** A candidate move's chance (`SET_UP.afterMove`), as a screen reader says it: "then set up in 79% of games". */
+export const spokenSetUpAfter = (text: string) => `then ${spokenSetUp(text)}`;
+
 /** The meters said aloud, for a row's or heading's label. */
 export const spokenMeters = ({ reach, share, gain }: MeterValues) =>
   [
-    reach !== undefined && `set up in ${finePercent(reach)} of games`,
-    share !== undefined && `trapped ${finePercent(share)} of the time`,
+    reach !== undefined && spokenSetUp(fineShare(reach)),
+    share !== undefined && `trapped ${fineShare(share)} of the time`,
     gain !== undefined &&
       (costs(gain)
         ? `playing for it costs ${finePercent(-gain)}`

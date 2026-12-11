@@ -47,6 +47,8 @@ const LANDED = [...TRAP, 'Nxe5', 'Nxe5'];
 const ALL_ON: LessonSwitches = { auto: true, showMoves: true, showTraps: true };
 const ENGINE = { best: 'g8f6', final: true };
 const EVEN = { score: 0.5, pawns: 0 };
+/** Where a step that leads on heads: any position, since these tests don't read it. */
+const SET_UP = 'set-up';
 
 /** Stockfish's view after `sans`: `best`, and `top` as its top moves' rows there. */
 function engineView(
@@ -966,14 +968,19 @@ describe('topMistakes', () => {
     const [bf5] = view.candidates;
     const [h6, a6, c5] = stepRows(
       view.key,
-      new Map(['h6', 'a6', 'c5'].map((san) => [uci(...ADVANCE, san), { kind: 'leads' } as const])),
+      new Map(
+        ['h6', 'a6', 'c5'].map((san) => [
+          uci(...ADVANCE, san),
+          { kind: 'leads', to: SET_UP } as const,
+        ]),
+      ),
       [],
     );
     const reply = (cost?: number) => ({ kind: 'reply', cost, mates: false, best: false }) as const;
     const steps = new Map<string, TrapStep>([
       [h6.move.uci, reply(0.2)],
       [a6.move.uci, reply()],
-      [c5.move.uci, { kind: 'leads' }],
+      [c5.move.uci, { kind: 'leads', to: SET_UP }],
       [bf5.move.uci, reply(0.2)],
     ]);
     expect(topMistakes(view, [bf5, h6, a6, c5], steps)).toEqual([h6]);
@@ -985,7 +992,7 @@ describe('stepRows', () => {
     const view = sampleView(ADVANCE);
     const [bf5] = view.candidates;
     const steps = new Map([
-      [uci(...ADVANCE, 'h6'), { kind: 'leads' } as const],
+      [uci(...ADVANCE, 'h6'), { kind: 'leads', to: SET_UP } as const],
       [bf5.move.uci, { kind: 'enters' } as const],
       [uci(...ADVANCE, 'a6'), { kind: 'enters' } as const],
     ]);
@@ -995,7 +1002,11 @@ describe('stepRows', () => {
 
   it("lifts with a dragged piece, and is judged with the guide's", () => {
     const view = sampleView(ADVANCE);
-    const [h6] = stepRows(view.key, new Map([[uci(...ADVANCE, 'h6'), { kind: 'leads' }]]), []);
+    const [h6] = stepRows(
+      view.key,
+      new Map([[uci(...ADVANCE, 'h6'), { kind: 'leads', to: SET_UP }]]),
+      [],
+    );
     const lifted = guidance({
       view,
       mode: 'explore',

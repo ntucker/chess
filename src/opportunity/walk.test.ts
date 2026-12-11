@@ -326,6 +326,34 @@ describe('reachOf', () => {
     const reach = reachOf('S', moves, 10);
     expect(reach('C', false)).toBeCloseTo(0.5 * 0.4 + 0.2 * 0.5);
     expect(reach('C', true)).toBeCloseTo(0.5 * 0.4);
+    // After each of the start's replies, the reach from where it plays to, its own share left out.
+    const after = reach.after('C', false);
+    expect(after.get('A')).toBeCloseTo(0.4);
+    expect(after.get('B')).toBeCloseTo(0.5);
+    // A move straight onto a target gets there in all its games.
+    expect(reach.after('A', false)).toEqual(new Map([['A', 1]]));
+    // A reply no counted games play still has the reach after it.
+    const unplayed = reachOf('S', [reply('S', 'A', 0), reply('A', 'C', 1)], 10);
+    expect(unplayed.after('C', false)).toEqual(new Map([['A', 1]]));
+  });
+
+  it('adds up the ways to several targets, each game once', () => {
+    // From S the opponent plays A (5%) or B (10%), each a target, or C (23%),
+    // after which 30% play into the target D, and 20% into the target E.
+    const moves = [
+      reply('S', 'A', 0.05),
+      reply('S', 'B', 0.1),
+      reply('S', 'C', 0.23),
+      reply('C', 'D', 0.3),
+      reply('C', 'E', 0.2),
+    ];
+    const reach = reachOf('S', moves, 10);
+    expect(reach(['A', 'B', 'D'], false)).toBeCloseTo(0.05 + 0.1 + 0.23 * 0.3);
+    const after = reach.after(['A', 'B', 'D', 'E'], false);
+    expect(after.get('A')).toBe(1);
+    expect(after.get('B')).toBe(1);
+    // Two targets after one move add up.
+    expect(after.get('C')).toBeCloseTo(0.3 + 0.2);
   });
 
   it('counts two book moves that meet again once, as the punishing side steers', () => {
@@ -341,6 +369,13 @@ describe('reachOf', () => {
     expect(reach('X', false)).toBeCloseTo(0.8);
     expect(reach('Y', false)).toBeCloseTo(0.4);
     expect(['P', 'A', 'B', 'X', 'Y'].every((key) => reach(key, false) <= 1)).toBe(true);
+    // After each book move, the reach from where it plays to: the start's is the best.
+    expect(reach.after('X', false)).toEqual(
+      new Map([
+        ['A', 0.6],
+        ['B', 0.8],
+      ]),
+    );
   });
 
   it('counts move orders of every length, and with `guided`, only those the guide plays', () => {
