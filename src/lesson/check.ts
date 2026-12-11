@@ -645,7 +645,7 @@ function lengthProblem(text: string, most: number): string | undefined {
 }
 
 /**
- * Text that says who is better: "Better endgame", "You keep an edge", "Black is clearly winning".
+ * Text that says who is better: "Better endgame", "You keep an edge", "Clearly winning".
  * Board talk passes: "Winning the queen", "Knight trapped on an edge", "Drives it to the edge".
  */
 const WHO_IS_BETTER = new RegExp(
@@ -653,9 +653,9 @@ const WHO_IS_BETTER = new RegExp(
     String.raw`\b(?:equal(?:ity)?|better|worse|advantage)\b`,
     // An edge a piece stands on, goes to or leaves is the board's.
     String.raw`(?<!\b(?:on|to|from|along|toward|towards|at|off|near|leaves?) (?:the|an|a) )\bedge\b(?!\s+of\b)`,
-    // "Winning" with an object is taking material: "winning the queen".
-    String.raw`\b(?:is|are|stands?|['’]re) (?:(?!not\b)\w+ ){0,2}(?:winning|losing)\b`,
-    String.raw`\b(?:winning|losing) (?:position|endgame|ending|game|chances|attack|for)\b`,
+    // Winning or losing something is taking or giving it: "winning the queen", "losing time",
+    // "winning for the bishop pair", "a queen-winning check".
+    String.raw`(?<!-)\b(?:winning|losing)\b(?!\s+(?:the|a|an|back|it|them|one|two|both|material|your|his|her|its|their|time|tempo|tempi|\w+['’]s|for\s+(?!(?:you|white|black)\b)\w+)\b)`,
   ].join('|'),
   'i',
 );

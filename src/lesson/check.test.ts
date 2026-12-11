@@ -782,7 +782,9 @@ describe('checkLesson', () => {
       expect(named('An edge for you')).toHaveLength(1);
       expect(named('Winning endgame')).toHaveLength(1);
       expect(named('Knight trapped on an edge')).toEqual([]);
+      expect(named('Clearly winning')).toHaveLength(1);
       expect(named('Winning the queen')).toEqual([]);
+      expect(named('Winning for the bishop pair')).toEqual([]);
       // A generated idea is held to the same rule.
       for (const text of [
         'You are slightly better.',

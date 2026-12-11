@@ -26,7 +26,7 @@ export const MOVE_END = String.raw`(?![\w-])`;
 /**
  * A move as text names it (`4.g4`, `...Bf5`, `5...Nh5`, `e5`), as a regular expression source.
  * Its groups: the number, `..` for a numbered Black move, `...` for an unnumbered one, and the SAN.
- * `...` may follow a word (`Qxd4...Qxd4`); a number or bare SAN may not.
+ * It starts at `MOVE_START` and ends at `MOVE_END`, but `...` may follow a word (`Qxd4...Qxd4`).
  */
 export const NAMED_MOVE = String.raw`(?:${MOVE_START}(?:(\d+)\s?\.(\.\.)?\s?)?|(\.\.\.))(${SAN})${MOVE_END}`;
 
