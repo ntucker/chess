@@ -662,20 +662,24 @@ const TAKEN = String.raw`(?:back\s+)?(?:time|your own|it|one back|(?:(?:the|a)\s
  */
 const AFTER_TAKEN = String.raw`(?=\s*(?:[.,;:!?)]|$)|\s+(?:back|for|on|in|you|white|black|retreating)\b)`;
 
+/** What a piece-winning compound may describe: "a queen-winning check". */
+const TACTIC = String.raw`(?:check|fork|move|threat|trick)\b`;
+
 /**
  * Text that says who is better: "Better endgame", "Black equalizes", "You keep an edge",
  * "Clearly winning". It fails closed: an edge is board talk only where a piece stands or goes
  * ("Knight trapped on an edge"), and winning or losing only when it takes something and the
- * next word is one `AFTER_TAKEN` allows ("Winning the queen", "losing time retreating"), or a
- * hyphen joins it to the piece it takes ("queen-winning"). The few wordings allowed are the ones
- * generated notes use; any other costs the model a retry, while a verdict let through would ship
- * in a lesson.
+ * next word is one `AFTER_TAKEN` allows ("Winning the queen", "losing time retreating"), or when
+ * it joins the piece it takes to a `TACTIC` ("a queen-winning check"). The few wordings allowed
+ * are the ones generated notes use; any other costs the model a retry, while a verdict let
+ * through would ship in a lesson.
  */
 const WHO_IS_BETTER = new RegExp(
   [
     String.raw`\b(?:equal(?:ity|i[sz](?:e|es|ed|ing))?|better|worse|advantage(?:ous)?)\b`,
     String.raw`(?<!${PLACE})\bedge\b`,
-    String.raw`(?<!${PIECE}-)\b(?:winning|losing)\b(?!\s+${TAKEN}${AFTER_TAKEN})`,
+    String.raw`(?<!\b${PIECE}-)\b(?:winning|losing)\b(?!\s+${TAKEN}${AFTER_TAKEN})`,
+    String.raw`\b${PIECE}-(?:winning|losing)\b(?!\s+${TACTIC})`,
   ].join('|'),
   'i',
 );
