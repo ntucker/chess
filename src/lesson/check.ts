@@ -647,25 +647,27 @@ function lengthProblem(text: string, most: number): string | undefined {
 /** Where a piece stands or goes, just before "edge": "on the", "to an". */
 const PLACE = String.raw`\b(?:on|to|from|along|toward|leaves) (?:the|an) `;
 /**
- * What winning or losing takes in board talk: "the e5 pawn", "time", "back the piece", "it back".
- * A bare "one" is no piece ("winning one"), so only "one back" is.
+ * What winning or losing takes in board talk: "the e5 pawn", "time", "your own", "it", "back the
+ * piece". A bare "one" is no piece ("winning one"), so only "one back" is.
  */
 const TAKEN = String.raw`(?:back\s+)?(?:time|your own|it|one back|(?:(?:the|a)\s+)?(?:[a-h][1-8]\s+)?(?:pawn|piece|knight|bishop|rook|queen))`;
 /**
- * What may follow what is taken: the clause's end, or a word generated notes go on with ("back",
- * "for a bishop", "on h8", "in the corner", "you gave up", "White just took", "retreating"; Black
- * as White). Any other word fails closed, since it may name a game ("the rook endgame"). A game
- * named further on ("in the rook endgame") still passes: the prompt keeps models from verdicts.
+ * The word that may follow what is taken: none (the clause ends), or one generated notes go on
+ * with: back, for, on, in, you, White, Black, retreating ("for a bishop", "you gave up"). Any
+ * other word fails closed, since it may name a game ("the rook endgame"). Only that one word is
+ * checked, so a game named further on ("in the rook endgame") passes: the prompt keeps models
+ * from verdicts, and this rule only backs it up.
  */
 const AFTER_TAKEN = String.raw`(?=\s*(?:[.,;:!?)]|$)|\s+(?:back|for|on|in|you|white|black|retreating)\b)`;
 
 /**
  * Text that says who is better: "Better endgame", "Black equalizes", "You keep an edge",
  * "Clearly winning". It fails closed: an edge is board talk only where a piece stands or goes
- * ("Knight trapped on an edge"), and winning or losing only when it takes something and nothing
- * but `AFTER_TAKEN` follows ("Winning the queen", "losing time retreating"). The few wordings
- * allowed are the ones generated notes use; any other costs the model a retry, while a verdict
- * let through would ship in a lesson.
+ * ("Knight trapped on an edge"), and winning or losing only when it takes something and the
+ * next word is one `AFTER_TAKEN` allows ("Winning the queen", "losing time retreating"), or a
+ * hyphen joins it to what it takes ("queen-winning"). The few wordings allowed are the ones
+ * generated notes use; any other costs the model a retry, while a verdict let through would ship
+ * in a lesson.
  */
 const WHO_IS_BETTER = new RegExp(
   [
