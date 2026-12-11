@@ -433,7 +433,7 @@ describe('CandidateList', () => {
     act(() => top!.focus());
     // Each under what it explains, in the row's order: the verdict's badge, then the share.
     expect(tooltip()).toMatch(
-      /^.*Stockfish: Inaccuracy, 0\.4 pawns worse for you60%Percentages: who plays each move\.$/,
+      /Stockfish: Inaccuracy, 0\.4 pawns worse for you60%Percentages: who plays each move\.$/,
     );
     act(() => top!.blur());
     expect(tooltip()).toBeUndefined();

@@ -433,8 +433,11 @@ function Row({
   const point = () => onPoint(move.uci);
   // The guide's book move, or one an opportunity's line adds.
   const book = bookLabel(move);
-  const verdictTip =
-    verdict && (costWords ? `${verdictText(verdict)}. ${costWords}.` : verdictText(verdict));
+  // Stockfish's verdict on the move, with any cost, said in its badge's tooltip.
+  const judged = verdict && {
+    quality: verdict.quality,
+    tip: costWords ? `${verdictText(verdict)}. ${costWords}.` : verdictText(verdict),
+  };
   const setUpTip = afterMove === 'done' ? SET_UP.next : SET_UP.afterMove;
   const mateMark = (
     <Text role="caption" tone="danger" style={styles.mate}>
@@ -454,12 +457,11 @@ function Row({
       about: <QualityBadge quality="best" size={styles.badgeSize} />,
       says: TOP_ENGINE_TIP,
     },
-    verdict &&
-      verdictTip && {
-        about: <QualityBadge quality={verdict.quality} size={styles.badgeSize} />,
-        says: verdictTip,
-        named: true,
-      },
+    judged && {
+      about: <QualityBadge quality={judged.quality} size={styles.badgeSize} />,
+      says: judged.tip,
+      named: true,
+    },
     mates && { about: mateMark, says: MATES, named: true },
     reply?.best && { about: defenceMark, says: BEST_DEFENCE.tip, named: true },
     namesTip && stepped && { about: <Notation>{stepped}</Notation>, says: namesTip },
@@ -545,8 +547,8 @@ function Row({
             {topEngine ? (
               <TippedBadge quality="best" size={styles.badgeSize} tip={TOP_ENGINE_TIP} />
             ) : null}
-            {verdict && verdictTip ? (
-              <TippedBadge quality={verdict.quality} size={styles.badgeSize} tip={verdictTip} />
+            {judged ? (
+              <TippedBadge quality={judged.quality} size={styles.badgeSize} tip={judged.tip} />
             ) : null}
             {mates ? <Tip tip={MATES}>{mateMark}</Tip> : null}
             {reply?.best ? <Tip tip={BEST_DEFENCE.tip}>{defenceMark}</Tip> : null}
