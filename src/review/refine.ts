@@ -120,7 +120,7 @@ function great({ ply, mover }: JudgedMove, { plies, analyses }: Game): boolean {
 
 /**
  * Miss: after the opponent's mistake or blunder that one reply punishes
- * (`refutation`, the board's red arrow), a mistake or blunder that leaves the
+ * (`refutation`, the board's arrow to the punishing reply), a mistake or blunder that leaves the
  * mover no worse off than before the opponent's error: it let the chance go
  * without giving back more.
  */

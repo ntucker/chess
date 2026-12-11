@@ -599,7 +599,7 @@ describe('lessonDrawings', () => {
     ]);
   });
 
-  it("draws the reply that punishes the learner's mistake in the danger tone, in the best move's place", () => {
+  it("draws the reply that punishes the learner's mistake in the engine tone, in the best move's place", () => {
     const view = sampleView([...ADVANCE, 'a6']);
     const top = engineCandidates(SAMPLE, view.key, [
       { uci: 'g1f3', evaluation: { score: 0.6, pawns: 0.7 } },
@@ -613,7 +613,7 @@ describe('lessonDrawings', () => {
       refutation: 'g1f3',
     });
     expect(lessonDrawings(shown, view.key, 'black')).toEqual([
-      { kind: 'arrow', from: 'g1', to: 'f3', tone: 'danger', step: undefined },
+      { kind: 'arrow', from: 'g1', to: 'f3', tone: 'engine', step: undefined },
     ]);
   });
 
