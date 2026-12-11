@@ -11,6 +11,17 @@ export const MIN_GAMES = 100;
 /** Whether `games` (a position's, or a bound on them) are too few to judge by (`MIN_GAMES`). */
 export const thinBy = (games: number | undefined) => games !== undefined && games < MIN_GAMES;
 
+/** Whether too few of some band's games reach `entry` (`thinBy`), so its moves carry Maia's estimate. */
+export const thinInSomeBand = ({ games }: LessonPosition | SetupNode) =>
+  games?.some(thinBy) ?? false;
+
+/** `move` without counts of its own: neither its games nor the Maia estimate that stands in for them. */
+export const uncounted = <M extends LessonMove>({
+  games: _games,
+  estimate: _estimate,
+  ...move
+}: M) => move;
+
 /** A rating band: an index into `Lesson.popularity.ratingBands`, or every band summed. */
 export type Band = number | 'all';
 
@@ -46,8 +57,8 @@ export function moveShare(
  * Each of `entry`'s moves' share in `band` (`moveShare`), by move: undefined
  * for a move without counts there, and for every move without a band.
  * `entry` is a lesson position or a node of a set-up's lines (`SetupNode`);
- * where fewer than `MIN_GAMES` of the band's games reach a node, its moves'
- * shares are Maia's (`SetupMove.estimate`).
+ * where fewer than `MIN_GAMES` of the band's games reach it, its moves'
+ * shares are Maia's (`LessonMove.estimate`, `SetupMove.estimate`).
  */
 export function bandShare<M extends LessonMove | SetupMove>(
   entry: (LessonPosition | SetupNode) & { readonly moves: readonly M[] },
@@ -58,10 +69,6 @@ export function bandShare<M extends LessonMove | SetupMove>(
   const total = positionGames(entry, band);
   const estimated = thinBy(total);
   return (move: M) =>
-    (estimated ? estimateIn(move, band) : undefined) ??
+    (estimated ? move.estimate?.[band] : undefined) ??
     moveShare(moveGames(move, band), listed, total);
 }
-
-/** Maia's share of `move` in `band`, where a set-up's tree stores one (`SetupMove.estimate`). */
-const estimateIn = (move: LessonMove | SetupMove, band: number) =>
-  'estimate' in move ? move.estimate?.[band] : undefined;

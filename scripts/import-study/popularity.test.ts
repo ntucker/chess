@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { checkLesson } from '@/lesson/check';
-import type { PositionKey } from '@/lesson/lesson';
+import type { Lesson, PositionKey, Uci } from '@/lesson/lesson';
 import { keyAfter as key, SAMPLE } from '@/lesson/lesson.fixture';
 import { RATING_BANDS } from '@/lichess/explorer';
 
@@ -14,10 +14,12 @@ import { mergeChapters } from './merge';
 import { markMistakes } from './mistakes';
 import {
   addPopularity,
+  type Explorer,
   type ExplorerAnswer,
   lichessExplorer,
   recount,
   type MoveCounts,
+  withEstimates,
 } from './popularity';
 import { type Chapter, parseStudy } from './study';
 
@@ -44,49 +46,64 @@ const AFTER_E5 = key('e4', 'c6', 'd4', 'd5', 'e5'); // Black: Bf5 or c5
 const AFTER_BF5 = key('e4', 'c6', 'd4', 'd5', 'e5', 'Bf5'); // White: Nf3 or g4
 const AFTER_NF3 = key('e4', 'c6', 'd4', 'd5', 'e5', 'Bf5', 'Nf3'); // Black: e6 or Qb6
 
+const AFTER_NC3 = key('e4', 'c6', 'Nc3', 'd5'); // White's one reply: d4
+const AFTER_E6 = key('e4', 'c6', 'd4', 'd5', 'e5', 'Bf5', 'Nf3', 'e6'); // White's one reply: Be2
+const AFTER_QB6 = key('e4', 'c6', 'd4', 'd5', 'e5', 'Bf5', 'Nf3', 'Qb6'); // White's one reply: Nc3
+
 describe('addPopularity', () => {
-  it("asks about positions with a choice, the opponent's first, and skips bands no game reaches", async () => {
+  it("asks about the opponent's positions, then the learner's with a choice, and skips bands too few games reach", async () => {
     const asked: [PositionKey, number][] = [];
-    // No 1000-rated game plays 4.Nf3 in this fake explorer.
+    // The same counts in every band, but no 1000-rated game plays 4.Nf3 in this fake explorer.
     const counts: Record<PositionKey, MoveCounts> = {
-      [AFTER_C6]: { d2d4: 50, b1c3: 5 },
-      [AFTER_D5]: { e4e5: 40, b1c3: 30 },
-      [AFTER_BF5]: { g1f3: 30, g2g4: 1 },
-      [AFTER_E5]: { c8f5: 20, c6c5: 10 },
-      [AFTER_NF3]: { e7e6: 9 },
+      [key()]: { e2e4: 1000 },
+      [AFTER_C6]: { d2d4: 500, b1c3: 50 },
+      [AFTER_D5]: { e4e5: 400, b1c3: 30 },
+      [AFTER_BF5]: { g1f3: 300, g2g4: 1 },
+      [AFTER_E5]: { c8f5: 200, c6c5: 10 },
+      [AFTER_NF3]: { e7e6: 90 },
     };
-    const explorer = async (at: PositionKey, band: number) => {
+    const explorer: Explorer = async (at, band) => {
       asked.push([at, band]);
-      return { counts: band === 1000 && at === AFTER_BF5 ? { g2g4: 1 } : counts[at] };
+      return {
+        counts: band === 1000 && at === AFTER_BF5 ? { g2g4: 1 } : (counts[at] ?? {}),
+        total: 1000,
+      };
     };
     const result = await addPopularity(lesson, explorer, () => '2026-11-19');
 
     expect([...new Set(asked.map(([at]) => at))]).toEqual([
+      key(),
       AFTER_C6,
       AFTER_D5,
       AFTER_BF5,
+      AFTER_E6,
+      AFTER_QB6,
       AFTER_E5,
       AFTER_NF3,
     ]);
-    expect(asked.filter(([at]) => at === AFTER_NF3).map(([, band]) => band)).toEqual(
-      RATING_BANDS.slice(1),
-    );
+    const bandsAt = (at: PositionKey) => asked.filter(([it]) => it === at).map(([, band]) => band);
+    expect(bandsAt(AFTER_NF3)).toEqual(RATING_BANDS.slice(1));
+    // A position with one reply is asked about only where enough games can reach it to count.
+    expect(bandsAt(AFTER_E6)).toEqual(RATING_BANDS.slice(1));
+    expect(result.positions[AFTER_NC3]).toMatchObject({
+      games: [0, 0, 0, 0, 0],
+      moves: [{ uci: 'd2d4', games: [0, 0, 0, 0, 0] }],
+    });
     expect(result.popularity).toEqual({
       ratingBands: RATING_BANDS,
       speeds: ['blitz', 'rapid', 'classical'],
       date: '2026-11-19',
     });
     expect(result.positions[AFTER_NF3].moves.map((move) => [move.uci, move.games])).toEqual([
-      ['e7e6', [0, 9, 9, 9, 9]],
+      ['e7e6', [0, 90, 90, 90, 90]],
       ['d8b6', [0, 0, 0, 0, 0]],
     ]);
-    // A position without a choice is not measured.
+    // The learner's position without a choice is not measured.
     expect(result.positions[key('e4')].moves[0].games).toBeUndefined();
-    expect(checkLesson(result)).toEqual(checkLesson(lesson));
   });
 
   it("keeps counts where it doesn't ask, and writes the games reaching each position it asks about", async () => {
-    // Counts a find's path left on a position without a choice, and on one popularity asks about.
+    // Counts a find's path left on a position without a choice.
     const measured = {
       ...lesson,
       positions: {
@@ -96,20 +113,18 @@ describe('addPopularity', () => {
           moves: [{ ...lesson.positions[key('e4')].moves[0], games: [1, 2, 3, 4, 5] }],
           games: [2, 3, 4, 5, 6],
         },
-        [AFTER_D5]: { ...lesson.positions[AFTER_D5], games: [9, 9, 9, 9, 9] },
       },
     };
-    const explorer = async (at: PositionKey): Promise<ExplorerAnswer> =>
-      at === AFTER_D5
-        ? { counts: { e4e5: 40, b1c3: 30 } }
-        : { counts: { d2d4: 50, b1c3: 5, c8f5: 20, c6c5: 10, g1f3: 30, e7e6: 9 }, total: 100 };
+    const explorer = async (): Promise<ExplorerAnswer> => ({
+      counts: { e2e4: 900, d2d4: 500, b1c3: 5, c8f5: 20, c6c5: 10, g1f3: 30, e7e6: 9 },
+      total: 1000,
+    });
     const result = await addPopularity(measured, explorer, () => '2026-11-25');
 
     expect(result.positions[key('e4')]).toEqual(measured.positions[key('e4')]);
-    expect(result.positions[AFTER_C6].games).toEqual([100, 100, 100, 100, 100]);
-    // Its answer predates totals: the games reaching it are unknown, not the old ones.
-    expect(result.positions[AFTER_D5].games).toBeUndefined();
-    expect(checkLesson(result)).toEqual(checkLesson(lesson));
+    expect(result.positions[AFTER_C6].games).toEqual([1000, 1000, 1000, 1000, 1000]);
+    // Too few games reach 1.e4 to count: Maia's estimate stands in.
+    expect(checkLesson(withEstimates(result, () => ({})))).toEqual(checkLesson(lesson));
   });
 
   it('asks about a position one move order reaches, though another counted 0 games', async () => {
@@ -123,7 +138,11 @@ describe('addPopularity', () => {
     const asked: PositionKey[] = [];
     const explorer = async (at: PositionKey): Promise<ExplorerAnswer> => {
       asked.push(at);
-      return { counts: at === AFTER_C6 ? { d2d4: 10 } : { c8f5: 5, g8f6: 5 } };
+      const counts: Record<PositionKey, MoveCounts> = {
+        [key()]: { e2e4: 1000 },
+        [AFTER_C6]: { d2d4: 10 },
+      };
+      return { counts: counts[at] ?? { c8f5: 5, g8f6: 5 }, total: 1000 };
     };
     await addPopularity(small, explorer, () => '2026-11-19');
 
@@ -131,16 +150,88 @@ describe('addPopularity', () => {
       asked.filter((at) => at === key('e4', 'c6', 'd4', 'd5', 'Nc3', 'dxe4', 'Nxe4')),
     ).toHaveLength(RATING_BANDS.length);
   });
+  it('judges a position thin by the most games any one move order brings it', async () => {
+    // 2.d4 and 2.Nc3 meet after 3.Nc3 / 3.d4, 60 games each: neither brings 100 to 4.Nxe4.
+    const transposing = parseStudy(
+      `[Event "🔵 01 Classical"]\n\n1. e4 c6 2. d4 d5 3. Nc3 dxe4 4. Nxe4 Bf5 *\n\n` +
+        `[Event "🔵 02 Two Knights"]\n\n1. e4 c6 2. Nc3 d5 3. d4 *\n`,
+      () => true,
+    );
+    const asked: PositionKey[] = [];
+    const explorer = async (at: PositionKey): Promise<ExplorerAnswer> => {
+      asked.push(at);
+      const counts: Record<PositionKey, MoveCounts> = {
+        [key()]: { e2e4: 1000 },
+        [AFTER_C6]: { d2d4: 60, b1c3: 60 },
+      };
+      return { counts: counts[at] ?? { c3e4: 50 }, total: 1000 };
+    };
+    await addPopularity(lessonOf(transposing), explorer, () => '2026-12-10');
+
+    expect(asked).toEqual([...RATING_BANDS.map(() => key()), ...RATING_BANDS.map(() => AFTER_C6)]);
+  });
+  it("doesn't ask about an opponent's position kept only where the line ends", async () => {
+    const ended = lessonOf(
+      parseStudy(`[Event "🔵 01 Classical"]\n\n1. e4 c6 2. d4 d5 *\n`, () => true),
+    );
+    const ending: Lesson = {
+      ...ended,
+      positions: { ...ended.positions, [AFTER_D5]: { ...ended.positions[AFTER_C6], moves: [] } },
+    };
+    const asked = new Set<PositionKey>();
+    const explorer = async (at: PositionKey): Promise<ExplorerAnswer> => {
+      asked.add(at);
+      return { counts: { e2e4: 1000, d2d4: 1000 }, total: 1000 };
+    };
+    await addPopularity(ending, explorer, () => '2026-12-11');
+
+    expect([...asked]).toEqual([key(), AFTER_C6]);
+  });
+});
+
+describe('withEstimates', () => {
+  it("writes Maia's share of each move exactly where too few of some band's games reach it", () => {
+    const popular: Lesson = {
+      ...lesson,
+      popularity: { ratingBands: RATING_BANDS, speeds: ['blitz'], date: '2026-12-10' },
+      positions: {
+        ...lesson.positions,
+        // Fewer than 100 games of the 1200 band reach 1.e4 c6.
+        [AFTER_C6]: { ...lesson.positions[AFTER_C6], games: [500, 50, 500, 500, 500] },
+        // An estimate left from when too few reached it.
+        [AFTER_D5]: {
+          ...lesson.positions[AFTER_D5],
+          games: [500, 500, 500, 500, 500],
+          moves: lesson.positions[AFTER_D5].moves.map((move) => ({
+            ...move,
+            estimate: [0.5, 0.5, 0.5, 0.5, 0.5],
+          })),
+        },
+      },
+    };
+    const asked: [readonly Uci[], number][] = [];
+    const result = withEstimates(popular, (line, band) => {
+      asked.push([line, band]);
+      return { d2d4: 0.6234, b1c3: band / 10_000 };
+    });
+
+    expect(asked).toEqual(RATING_BANDS.map((band) => [['e2e4', 'c7c6'], band]));
+    expect(result.positions[AFTER_C6].moves.map(({ uci, estimate }) => [uci, estimate])).toEqual([
+      ['d2d4', [0.623, 0.623, 0.623, 0.623, 0.623]],
+      ['b1c3', [0.1, 0.12, 0.14, 0.16, 0.18]],
+    ]);
+    expect(result.positions[AFTER_D5].moves.every(({ estimate }) => !estimate)).toBe(true);
+  });
 });
 
 describe('recount', () => {
-  it('measures only the positions asked, from one answer per band with its total', async () => {
+  it('measures only the positions asked, from one answer per band', async () => {
     const asked: string[] = [];
-    const counted = await recount(lesson, [AFTER_E5], async (key, band, options) => {
-      asked.push(`${band} ${options?.total}`);
+    const counted = await recount(lesson, [AFTER_E5], async (key, band) => {
+      asked.push(`${band}`);
       return { counts: { [lesson.positions[key].moves[0].uci]: band }, total: band * 2 };
     });
-    expect(asked).toEqual(RATING_BANDS.map((band) => `${band} true`));
+    expect(asked).toEqual(RATING_BANDS.map(String));
     expect(counted.positions[AFTER_E5].games).toEqual(RATING_BANDS.map((band) => band * 2));
     expect(counted.positions[AFTER_E5].moves[0].games).toEqual(RATING_BANDS);
     expect(counted.positions[AFTER_C6]).toBe(lesson.positions[AFTER_C6]);
@@ -304,7 +395,7 @@ describe('lichessExplorer', () => {
     expect(requests).toBe(2);
   });
 
-  it('asks again for a cached answer without the total when asked for one', async () => {
+  it('asks again for a cached answer without the total', async () => {
     const cacheFile = join(mkdtempSync(join(tmpdir(), 'explorer-')), 'explorer.jsonl');
     writeFileSync(cacheFile, `${JSON.stringify([`1400 ${key()}`, { e2e4: 10 }, '2026-11-20'])}\n`);
     let requests = 0;
@@ -320,16 +411,14 @@ describe('lichessExplorer', () => {
     const open = () =>
       lichessExplorer({ cacheFile, today: '2026-11-25', fetch, sleep: async () => {} });
 
-    expect(await open().ask(key(), 1400)).toEqual({ counts: { e2e4: 10 } });
-    expect(requests).toBe(0);
     const explorer = open();
-    expect(await explorer.ask(key(), 1400, { total: true })).toEqual({
+    expect(await explorer.ask(key(), 1400)).toEqual({
       counts: { e2e4: 11 },
       total: 12,
     });
     expect(explorer.answeredOn()).toBe('2026-11-25');
     // The new answer replaces the old one, also for a rerun.
-    expect(await open().ask(key(), 1400, { total: true })).toEqual({
+    expect(await open().ask(key(), 1400)).toEqual({
       counts: { e2e4: 11 },
       total: 12,
     });
@@ -341,8 +430,8 @@ describe('lichessExplorer', () => {
     writeFileSync(
       cacheFile,
       [
-        [`1400 ${key()}`, { e2e4: 10 }, '2026-11-21'],
-        [`1600 ${key()}`, { e2e4: 20 }, '2026-11-19'],
+        [`1400 ${key()}`, { e2e4: 10 }, '2026-11-21', 10],
+        [`1600 ${key()}`, { e2e4: 20 }, '2026-11-19', 20],
       ]
         .map((row) => `${JSON.stringify(row)}\n`)
         .join(''),
@@ -376,7 +465,7 @@ describe('lichessExplorer', () => {
     const cacheFile = join(mkdtempSync(join(tmpdir(), 'explorer-')), 'explorer.jsonl');
     writeFileSync(
       cacheFile,
-      `${JSON.stringify([`1400 ${key()}`, { e2e4: 10 }, '2026-11-20'])}\n["1600 ${key()}",{"e2`,
+      `${JSON.stringify([`1400 ${key()}`, { e2e4: 10 }, '2026-11-20', 10])}\n["1600 ${key()}",{"e2`,
     );
     let requests = 0;
     const fetch = (async () => {

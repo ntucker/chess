@@ -539,7 +539,7 @@ describe('checkLesson', () => {
     const problems = checkLesson(
       withPosition(key, {
         variation: 'caro',
-        games: [5, 2.5],
+        games: [500, 250.5],
         moves: [
           {
             uci: 'c7c6',
@@ -556,6 +556,25 @@ describe('checkLesson', () => {
       `positions["${key}"].moves[0].games`,
       `positions["${key}"].moves[0].notes[0].ideas[0]`,
       `positions["${key}"].moves[1].uci`,
+    ]);
+  });
+
+  it("takes Maia's estimate of a move exactly where too few of some band's games reach it", () => {
+    const key = positionKey(start);
+    const at = (games: number[], estimate?: number[]) =>
+      checkLesson(
+        withPosition(key, {
+          variation: 'caro',
+          games,
+          moves: [{ uci: 'e2e4', games: [10, 20], ...(estimate && { estimate }) }],
+        }),
+      ).map((p) => [p.path, p.message]);
+    const path = `positions["${key}"].moves[0].estimate`;
+
+    expect(at([500, 50], [0.4, 0.5])).toEqual([]);
+    expect(at([500, 50])).toEqual([[path, 'needs one share from 0 to 1 per rating band']]);
+    expect(at([500, 500], [0.4, 0.5])).toEqual([
+      [path, "is only where too few of some band's games reach the position"],
     ]);
   });
 

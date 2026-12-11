@@ -37,7 +37,7 @@ import {
   runFinder,
   settle,
 } from './finderHost';
-import { type Explorer, isCounted, recount } from './popularity';
+import { countedByPopularity, type Explorer, isCounted, recount } from './popularity';
 import { played } from './study';
 
 /** A find to write into a lesson, and what knowing it is worth in each of `RATING_BANDS`. */
@@ -126,7 +126,7 @@ export async function gainByBand(
 ): Promise<number[]> {
   const gains: number[] = [];
   for (const band of RATING_BANDS) {
-    const counted = explorerReplies(cue.key, await explorer(cue.key, band, { total: true }));
+    const counted = explorerReplies(cue.key, await explorer(cue.key, band));
     let estimated: Replies | undefined;
     const answers = {
       ...host.answers,
@@ -198,7 +198,7 @@ export function withFinds(lesson: Lesson, finds: readonly LessonFind[]): Lesson 
 /**
  * `lesson` (with `finds` written in) with the lichess counts on the positions
  * each mark is judged by: each move's games and the games reaching the
- * position, per band, from one explorer answer each (asked with its total).
+ * position, per band, from one explorer answer each.
  * A find's mark is counted on every position of the line it plays
  * (`markedPositions`). Any other mark (a trap migrated from a study) is
  * counted on its own position and its cue, where its share and its gains are
@@ -209,7 +209,9 @@ export function withFinds(lesson: Lesson, finds: readonly LessonFind[]): Lesson 
  *
  * The counts can change the guide's choices, so each mark keeps the line it
  * had (`keepMistakeLines`): the line counted is the line played. Popularity,
- * which runs after, keeps the counts where it doesn't ask.
+ * which runs after, keeps them only where it doesn't count afresh
+ * (`countedByPopularity`): the learner's positions without a choice, and
+ * line ends.
  */
 export async function addPathCounts(
   lesson: Lesson,
@@ -228,15 +230,17 @@ export async function addPathCounts(
 }
 
 /**
- * `lesson` with every position that carries counts counted afresh, for a
- * popularity rerun: popularity keeps the counts where it doesn't ask (a find's
- * path where the guide offers no choice), and the rerun's save keeps only the
- * answers asked, so no count outlives its answer.
+ * `lesson` with every position that carries counts popularity won't count
+ * afresh (`countedByPopularity`: a find's path where the learner has no
+ * choice, or a line's end) counted afresh, for a popularity rerun: the
+ * rerun's save keeps only the answers asked, so no count outlives its answer.
  */
 export const recountCounted = (lesson: Lesson, explorer: Explorer): Promise<Lesson> =>
   recountKeepingLines(
     lesson,
-    Object.keys(lesson.positions).filter((key) => isCounted(lesson.positions[key])),
+    Object.keys(lesson.positions).filter(
+      (key) => isCounted(lesson.positions[key]) && !countedByPopularity(lesson, key),
+    ),
     explorer,
   );
 

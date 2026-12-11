@@ -33,7 +33,7 @@ import {
 } from './lesson';
 import { LikeliestFirst, type Walked } from './likeliestFirst';
 import { lineKeys, type VariationOf, variationPath } from './select';
-import { moveGames, moveShare, positionGames } from './share';
+import { moveGames, moveShare, positionGames, uncounted } from './share';
 
 /**
  * Moves from the start that pick a lesson: they follow its guide, and the
@@ -525,13 +525,11 @@ export function withOpenings(lesson: Lesson, index: LessonIndex): Lesson {
     const own = new Map(here.moves.map((move) => [move.uci, move]));
     const moves = openings.map((move) => {
       const file = own.get(move.uci);
-      return file
-        ? { ...file, games: undefined, notes: [...move.notes, ...(file.notes ?? [])] }
-        : move;
+      return file ? { ...uncounted(file), notes: [...move.notes, ...(file.notes ?? [])] } : move;
     });
     const rest = here.moves
       .filter(({ uci }) => !openings.some((move) => move.uci === uci))
-      .map((move) => ({ ...move, games: undefined }));
+      .map(uncounted);
     positions[key] = { ...here, moves: [...moves, ...rest] };
   }
   return { ...lesson, positions };
