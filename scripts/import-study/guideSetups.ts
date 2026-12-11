@@ -30,7 +30,14 @@ import { measureSetup, punishingReply, type Setup } from '@/opportunity/setups';
 import { type Answers, legalChild, type Node, type Request, walkTo } from '@/opportunity/walk';
 
 import { linesTo } from './engineCheck';
-import { allBands, type BandRequest, type FinderHost, type HostGroup, settle } from './finderHost';
+import {
+  allBands,
+  type BandRequest,
+  type FinderHost,
+  type HostGroup,
+  inEach,
+  settle,
+} from './finderHost';
 import { choiceOrder, mergeLines, withAnswers, withBestDefence, withGames } from './setupLines';
 
 /**
@@ -142,7 +149,7 @@ export async function measureSources(
     asked += missing;
   };
   const order = choiceOrder(lesson.popularity?.ratingBands ?? RATING_BANDS);
-  const scouting = scouts && scoutEach(lesson, sources, scouts, order);
+  const scouting = scouts && scoutEach(lesson, sources, scouts, order, known);
   try {
     for (const [index, source] of sources.entries()) {
       if (asked >= budget) {
@@ -264,8 +271,8 @@ async function measureEntering(
 }
 
 /**
- * Scouts for `sources`, each source's set-ups measured on its own set of
- * `scouts`, every band at once: `ahead(index)` starts those for the source at
+ * Scouts for `sources`, each source's set-ups but those `known` measured on
+ * its own set of `scouts`, every band at once: `ahead(index)` starts those for the source at
  * `index` and the next `SCOUTED - 1` not started yet, and `stop` ends them
  * all. A scout's own result is dropped, and so is any error, which the
  * measure meets again.
@@ -275,13 +282,15 @@ function scoutEach(
   sources: readonly SetupSource[],
   scouts: HostGroup['scouts'],
   order: readonly number[],
+  known: ReadonlySet<PositionKey>,
 ) {
   let started = 0;
   const scouting = new AbortController();
   const scout = async (source: SetupSource) => {
     const hosts = scouts(scouting.signal);
     for (const line of await source.entering(hosts, () => {}, true))
-      await measureBookMove(lesson, line, hosts, order, { together: true });
+      if (!known.has(walkTo(lesson.start, line)!.key))
+        await measureBookMove(lesson, line, hosts, order, { together: true });
   };
   return {
     ahead(index: number) {
@@ -367,21 +376,6 @@ async function inBands(
     ),
   );
   return measured.map(({ setup }) => setup);
-}
-
-/**
- * `measure` run on each of `hosts`, in their order: one after another, or with
- * `together` side by side.
- */
-export async function inEach<T>(
-  hosts: readonly FinderHost[],
-  together: boolean,
-  measure: (host: FinderHost) => Promise<T>,
-): Promise<T[]> {
-  if (together) return Promise.all(hosts.map(measure));
-  const results: T[] = [];
-  for (const host of hosts) results.push(await measure(host));
-  return results;
 }
 
 /**

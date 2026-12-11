@@ -37,11 +37,17 @@ import {
   walkTo,
 } from '@/opportunity/walk';
 
-import { allBands, type BandRequest, type FinderHost, type HostGroup, settle } from './finderHost';
+import {
+  allBands,
+  type BandRequest,
+  type FinderHost,
+  type HostGroup,
+  inEach,
+  settle,
+} from './finderHost';
 import {
   budgeted,
   type GuideSetups,
-  inEach,
   measureSources,
   type SetupSource,
   settleCounted,
@@ -123,10 +129,10 @@ export async function exitSetups(
  * `lesson`'s exits, most reached first (ties: by line), each band's replies
  * asked of `hosts` at the opponent positions the walk reaches; `asking`
  * hears how many each round asks for. A thin position is read by Maia's
- * estimate (`repliesAt`). The walk goes on from a position while some band's
- * games get there `EXIT_REACH` or more by one move order, and asks only
- * those bands; an exit's reach then counts every move order the walk met
- * (`reachOf`).
+ * estimate (`repliesAt`). A band is asked at a position only while
+ * `EXIT_REACH` or more of its games get there by one move order, so the walk
+ * ends where none are; an exit's reach then counts every move order the walk
+ * met (`reachOf`).
  */
 export async function exitsOf(
   lesson: Lesson,
@@ -141,6 +147,7 @@ export async function exitsOf(
     (_, missing) => asking(budgeted(missing)),
   );
   const reaches = walk.moves.map((band) => starts.map(({ key }) => reachOf(key, band, walk.plies)));
+  // One exit per position: the line the walk met first leads there, since the set-ups past it are the same.
   const exits = new Map<PositionKey, Exit>();
   for (const { node, uci, shares } of walk.offGuide) {
     const to = legalChild(node, uci, 0).key;
@@ -154,6 +161,9 @@ export async function exitsOf(
   }
   return [...exits.values()].sort(rankBy<Exit>(({ line }) => line));
 }
+
+/** A band's replies where too few of its games get to ask: none, so its walk ends there. */
+const UNASKED: Replies = { shares: {} };
 
 /** An opponent's move at `node` the guide doesn't list, and each band's share of it. */
 interface OffGuide {
@@ -210,7 +220,7 @@ function guideWalk(
     }
     const replies = hosts.map((host, band): Replies | undefined =>
       reach[band] < EXIT_REACH
-        ? { shares: {} }
+        ? UNASKED
         : repliesAt(node, undefined, {
             answers: host.answers,
             ask: (kind, spot) => ask({ kind, spot, band }),

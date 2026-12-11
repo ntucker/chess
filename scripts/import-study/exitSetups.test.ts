@@ -157,6 +157,18 @@ describe('exitSetups', () => {
     expect(problems).toEqual([]);
   });
 
+  it('measures the same with scouts, which ask ahead in every band', async () => {
+    const alone = await exitSetups(exitLesson(), hosts(), { picks: [PICK] });
+    const scouted: Request[] = [];
+    const withScouts = await exitSetups(exitLesson(), hosts(), {
+      picks: [PICK],
+      scouts: () => hosts(scouted),
+    });
+    expect(withScouts).toEqual(alone);
+    // The scouts asked for the estimate past the exit before the measure did.
+    expect(scouted.some(({ kind }) => kind === 'sketch')).toBe(true);
+  });
+
   it('skips a set-up already measured, and the exits past its budget', async () => {
     const lesson = exitLesson();
     const known = new Set([reached(`${OPENING} d3 Bc5`).key]);

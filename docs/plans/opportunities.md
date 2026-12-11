@@ -577,10 +577,11 @@ how many opponent moves it looks ahead is set after timing it on a phone.
 Off the guide (queue item 111, Nathaniel 2026-12-11): where games leave the guide, the importer
 writes the trap lines past it too (`scripts/import-study/exitSetups.ts`). An exit is an opponent
 move the guide doesn't list, past where the lesson is picked (`OpeningLine`), played by `RARE_SHARE`
-of some band's games and by `EXIT_REACH` of all games reaching that pick. The Italian's 7.Nc3 lists
-only 7...d6; 66% of 1800 games play 7...Nxe4. From each exit, most reached first, the live list's
-estimate names candidate set-ups, which are measured and kept as a book move's are, under their own
-budget (`EXIT_BUDGET`). Only the trap lines are written: the exit as an ordinary move and our moves to
+of some band's games and by `EXIT_REACH` of all games reaching that pick (`reachOf`, every move
+order counted; Maia's estimate where a band is thin). The Italian's 7.Nc3 lists only 7...d6; 66% of
+1800 games play 7...Nxe4. From each exit, most reached first, the live list's estimate names
+candidate set-ups, which are measured and kept as a book move's are, under their own budget
+(`EXIT_BUDGET`, which the walk to the exits counts toward too). Only the trap lines are written: the exit as an ordinary move and our moves to
 the set-up booked `found` where the guide has none; no full answer to the exit (his ruling).
 
 ### Piece G: List page
