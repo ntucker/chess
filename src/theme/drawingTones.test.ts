@@ -57,16 +57,16 @@ function oklab(hex: string, eye: Matrix): readonly number[] {
   ];
 }
 
-const pairs = TONES.flatMap((a, i) => TONES.slice(i + 1).map((b) => `${a}/${b}` as const)).filter(
-  (pair) => !SHAPE_APART.has(pair),
+const pairs = TONES.flatMap((a, i) => TONES.slice(i + 1).map((b) => [a, b] as const)).filter(
+  ([a, b]) => !SHAPE_APART.has(`${a}/${b}`) && !SHAPE_APART.has(`${b}/${a}`),
 );
 
 describe('toneColors', () => {
   it.each(Object.entries(EYES))('keeps every pair of tones apart in %s', (_, eye) => {
     const close = pairs
-      .map((pair) => {
-        const [x, y] = pair.split('/').map((tone) => oklab(toneColors[tone as Tone], eye));
-        return { pair, apart: Math.hypot(...x.map((value, at) => value - y[at])) };
+      .map(([a, b]) => {
+        const [x, y] = [oklab(toneColors[a], eye), oklab(toneColors[b], eye)];
+        return { pair: `${a}/${b}`, apart: Math.hypot(...x.map((value, at) => value - y[at])) };
       })
       .filter(({ apart }) => apart < MIN_APART);
     expect(close).toEqual([]);
