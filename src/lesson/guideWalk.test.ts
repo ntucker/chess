@@ -3,8 +3,8 @@ import { INITIAL_FEN } from 'chessops/fen';
 
 import { positionHash } from '@/progress/progress';
 
-import { linePlace, walkClean } from './cleanRun';
-import { countedBranches, guideWalk, sourceWalk } from './guideWalk';
+import { cleanLineEnds, linePlace, walkClean } from './cleanRun';
+import { countedBranches, guideWalk, sourceWalk, walkTraps } from './guideWalk';
 import type { Lesson, SetupNode } from './lesson';
 import { keyAfter, readShippedLesson, uci, uciLine } from './lesson.fixture';
 import { guideMarks, steering } from './marks';
@@ -18,6 +18,17 @@ const STAFFORD = readShippedLesson('stafford');
 const BAND_1400 = STAFFORD.popularity!.ratingBands.indexOf(1400);
 const GUIDE = opportunityGuide(STAFFORD, keyAfter(...BC5), BAND_1400)!;
 const WALK = guideWalk(STAFFORD, GUIDE);
+
+// One trap, Black's c8 bishop taking White's queen on g4: 10.Qxg4? under 6.Be2, 14.Qxg4? under 6.Be3.
+const BE2_TO_QXG4 = ['Be2', 'Ng4', 'O-O', 'h5', 'h3', 'Qd6', 'Bxg4', 'hxg4', 'Qxg4'];
+/** 11.d4?, where Black's h-pawn takes on h3, under 8.h3. */
+const BE2_TO_D4 = ['Be2', 'Ng4', 'O-O', 'h5', 'h3', 'Qd6', 'Bxg4', 'hxg4', 'e5', 'Qg6', 'd4'];
+const BE3_TO_QXG4 = [
+  ...['Be3', 'Bxe3', 'fxe3', 'Ng4', 'Qf3', 'Qg5', 'Qf4', 'Qc5', 'Kd2', 'Qe7'],
+  ...['Nc3', 'g5', 'Qg3', 'h5', 'Be2', 'h4', 'Qxg4'],
+];
+/** The line ends a clean run reaches through the board after `sans`. */
+const endsAfter = (sans: string[]) => cleanLineEnds(WALK, keyAfter(...BC5, ...sans));
 
 const movesAt = (sans: string[]) => WALK.positions[keyAfter(...sans)]?.moves.map(({ uci }) => uci);
 
@@ -135,16 +146,70 @@ describe('guideMarks', () => {
   });
 });
 
+describe('walkTraps', () => {
+  it("holds one trap's boards under different replies: Black's c8 bishop takes a queen on g4", () => {
+    // In walk order: 6.Be3's board first.
+    const boards = [new Set(endsAfter(BE3_TO_QXG4)), new Set(endsAfter(BE2_TO_QXG4))];
+    expect(walkTraps(WALK)).toContainEqual(boards);
+    expect(walkTraps(WALK)).toBe(walkTraps(WALK));
+  });
+
+  it('groups only boards a clean run plays: none under 6.Nc3, played 7% of the time', () => {
+    const nc3 = GUIDE.replies.find(({ move }) => move.san === 'Nc3')!;
+    const ends = new Set(walkTraps(WALK).flatMap((trap) => trap.flatMap((board) => [...board])));
+    expect(cleanLineEnds(WALK, nc3.after).some((end) => ends.has(end))).toBe(false);
+  });
+});
+
 describe('steering in a guide', () => {
   const run = { mode: 'practice', clean: true, line: [] } as const;
-  const choose = (passed: string[], sans: string[]) =>
-    steering(WALK, { seen: [], passed }, run)!(
+  const choose = (passed: string[], sans: string[], byTraps = false) =>
+    steering(WALK, { seen: [], passed }, run, byTraps ? () => walkTraps(WALK) : undefined)!(
       candidates(WALK, keyAfter(...sans), BAND_1400),
       keyAfter(...sans),
     )?.san;
 
   it('plays the move before the entering move, the only one the walk has there', () => {
     expect(choose([], BC5.slice(0, -2))).toBe(BC5.at(-2));
+  });
+
+  it("takes a trap's other boards next: after 10.Qxg4? Bxg4 under 6.Be2, 6.Be3 for 14.Qxg4? Bxg4", () => {
+    const passed = endsAfter(BE2_TO_QXG4).map(positionHash);
+    expect(choose(passed, BC5)).toBe('Be2');
+    expect(choose(passed, BC5, true)).toBe('Be3');
+    // Down 6.Be3's lines too, at each of White's turns on the way to 14.Qxg4.
+    const line = [...BC5, ...BE3_TO_QXG4];
+    for (let n = BC5.length + 2; n < line.length; n += 2)
+      expect(choose(passed, line.slice(0, n), true)).toBe(line[n]);
+  });
+
+  it("takes a trap's board not yet met before another line of a board met", () => {
+    // Black's h-pawn takes on h3: after 8.c3 Qh4 9.Bxg4 hxg4 10.h3?, or 8.h3 Qd6 9.Bxg4 hxg4 10.e5 Qg6 11.d4?.
+    const castled = [...BC5, 'Be2', 'Ng4', 'O-O', 'h5'];
+    const passed = [positionHash(endsAfter(BE2_TO_D4)[0])];
+    expect(choose(passed, castled)).toBe('h3');
+    expect(choose(passed, castled, true)).toBe('c3');
+  });
+
+  it('takes the trap met last first', () => {
+    // 11.d4? (the h-pawn trap's board under 8.h3), and 10.Qxg4? under 6.Be2.
+    const [d4, d4Again] = endsAfter(BE2_TO_D4).map(positionHash);
+    const qxg4 = positionHash(endsAfter(BE2_TO_QXG4)[0]);
+    // The queen trap last: its 6.Be3 board.
+    expect(choose([d4, qxg4], BC5, true)).toBe('Be3');
+    // Still, after another line through the h-pawn trap's board, met before.
+    expect(choose([d4, qxg4, d4Again], BC5, true)).toBe('Be3');
+    // The h-pawn trap last: its 8.c3 board, under 6.Be2.
+    expect(choose([qxg4, d4], BC5, true)).toBe('Be2');
+  });
+
+  it('steers as before once each board of a trap is met', () => {
+    const passed = [endsAfter(BE2_TO_QXG4)[0], endsAfter(BE3_TO_QXG4)[0]].map(positionHash);
+    expect(choose(passed, BC5, true)).toBe(choose(passed, BC5));
+  });
+
+  it('steers as before while no trap has a line passed', () => {
+    expect(choose([], BC5, true)).toBe('Be2');
   });
 
   it('steers past a reply whose lines are all passed', () => {
