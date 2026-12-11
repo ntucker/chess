@@ -8,8 +8,12 @@ type Matrix = readonly (readonly [number, number, number])[];
 
 // How each eye sees linear sRGB: Machado, Oliveira and Fernandes (2009),
 // severity 1, for the two common red-green color blindnesses.
-const EYES: Readonly<Record<string, Matrix | undefined>> = {
-  'normal vision': undefined,
+const EYES: Readonly<Record<string, Matrix>> = {
+  'normal vision': [
+    [1, 0, 0],
+    [0, 1, 0],
+    [0, 0, 1],
+  ],
   deuteranopia: [
     [0.367322, 0.860646, -0.227968],
     [0.280085, 0.672501, 0.047413],
@@ -22,26 +26,27 @@ const EYES: Readonly<Record<string, Matrix | undefined>> = {
   ],
 };
 
-/** The smallest OKLab distance at which two tones still tell apart at a glance. */
+/** The smallest OKLab distance at which two tones are still told apart at a glance. */
 const MIN_APART = 0.1;
 
 /**
  * Pairs that may look alike, since they never share a shape (Tone's rule in
  * src/board/drawing.ts): `plan` draws dashed, numbered arrows and route
- * labels; `target` draws rings, crosshairs and "target" labels.
+ * labels ("→c5"); `target` draws rings, crosshairs and "target" labels.
+ * Both mark what a side aims at, and keeping them apart by tone would turn
+ * one of them red or pale.
  */
-const SHAPE_APART: readonly (readonly [Tone, Tone])[] = [['plan', 'target']];
+const SHAPE_APART = new Set<`${Tone}/${Tone}`>(['plan/target']);
 
 const linear = (channel: number) =>
   channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
 
-function oklab(hex: string, eye: Matrix | undefined): readonly number[] {
+/** `hex` in OKLab as `eye` sees it. */
+function oklab(hex: string, eye: Matrix): readonly number[] {
   const rgb = [1, 3, 5].map((at) => linear(parseInt(hex.slice(at, at + 2), 16) / 255));
-  const [r, g, b] = eye
-    ? eye.map((row) =>
-        Math.min(1, Math.max(0, row[0] * rgb[0] + row[1] * rgb[1] + row[2] * rgb[2])),
-      )
-    : rgb;
+  const [r, g, b] = eye.map((row) =>
+    Math.min(1, Math.max(0, row[0] * rgb[0] + row[1] * rgb[1] + row[2] * rgb[2])),
+  );
   const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
   const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
   const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
@@ -52,16 +57,16 @@ function oklab(hex: string, eye: Matrix | undefined): readonly number[] {
   ];
 }
 
-const pairs = TONES.flatMap((a, i) => TONES.slice(i + 1).map((b) => [a, b] as const)).filter(
-  ([a, b]) => !SHAPE_APART.some(([x, y]) => (x === a && y === b) || (x === b && y === a)),
+const pairs = TONES.flatMap((a, i) => TONES.slice(i + 1).map((b) => `${a}/${b}` as const)).filter(
+  (pair) => !SHAPE_APART.has(pair),
 );
 
 describe('toneColors', () => {
   it.each(Object.entries(EYES))('keeps every pair of tones apart in %s', (_, eye) => {
     const close = pairs
-      .map(([a, b]) => {
-        const [x, y] = [oklab(toneColors[a], eye), oklab(toneColors[b], eye)];
-        return { pair: `${a}/${b}`, apart: Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2]) };
+      .map((pair) => {
+        const [x, y] = pair.split('/').map((tone) => oklab(toneColors[tone as Tone], eye));
+        return { pair, apart: Math.hypot(...x.map((value, at) => value - y[at])) };
       })
       .filter(({ apart }) => apart < MIN_APART);
     expect(close).toEqual([]);

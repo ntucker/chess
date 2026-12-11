@@ -14,8 +14,7 @@ import type { Tone } from '@/board/drawing';
 // hue, as lichess's arrows do.
 // Red-green color blindness takes most of that hue away, so the tones also
 // stand apart by lightness: the green main tone is lighter than the red
-// danger tone it is drawn beside. drawingTones.test.ts keeps every pair apart
-// as color-blind eyes see them, except where the two never share a shape.
+// danger tone it is drawn beside. drawingTones.test.ts checks every pair.
 
 export const toneColors: Readonly<Record<Tone, string>> = {
   main: oklch(0.72, 0.13, 168),
