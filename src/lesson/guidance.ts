@@ -345,17 +345,15 @@ export const listsTopMoves = (view: LessonView, mode: LessonMode) =>
 export type Searched = 'none' | 'started' | 'final' | 'failed';
 
 /**
- * The row to search where it leads next, for its verdict: one the list
- * shows and Stockfish judges, or one judged off the list and pointed at or
- * dragged; one the board's
- * analysis doesn't judge (`Guidance.verdicts`), or judges a mistake without
- * the reply that punishes it (its `refutation`), once the board's own
- * searches are done (`ready`: its analysis final, its move labelled or that
- * label's search given up), since the engine runs the newest search asked
- * for. One search at a time: a search already started runs on, so pointing
- * at row after row doesn't keep restarting them; then the row pointed at,
- * even one whose search gave up (pointing tries it again); then the first
- * not searched.
+ * The row to search where it leads next, for its verdict: one Stockfish
+ * rates, listed or pointed at or dragged, whose verdict is missing or is a
+ * mistake without the reply that punishes it (its `refutation`). It waits
+ * until the board's own searches are done (`ready`: its analysis final, its
+ * move labelled or that label's search given up), since the engine runs the
+ * newest search asked for. One search at a time: a search already started
+ * runs on, so pointing at row after row doesn't keep restarting them; then
+ * the row pointed at, even one whose search gave up (pointing tries it
+ * again); then the first not searched.
  */
 export function verdictSearch(
   shown: Guidance,
@@ -365,28 +363,29 @@ export function verdictSearch(
 ): Uci | undefined {
   const { verdicts } = shown;
   if (!ready || !verdicts) return undefined;
+  // Stockfish rates the guide's rows and the opportunities', whose verdict
+  // may still be coming, and its own rows only where useLesson rates them
+  // (`topMistakes`), which gives them a verdict from the board's analysis.
+  const guideRows = new Set(
+    [...shown.candidates, ...shown.stepRows, ...shown.rare].map(({ move }) => move.uci),
+  );
+  const rated = (uci: Uci) => guideRows.has(uci) || verdicts.has(uci);
   // A mistake judged from the board's own analysis keeps searching where it
   // leads until that analysis is final, for the reply that punishes it.
   const settled = (uci: Uci) => {
     const verdict = verdicts.get(uci);
     return verdict && (verdict.refutation !== undefined || !isMistake(verdict.quality));
   };
-  // Stockfish's own rows are judged only where they are a trap's mistake.
-  const judgedTop = shown.top.filter(({ move }) => verdicts.has(move.uci));
   const listed = [
     ...shown.candidates,
     ...shown.stepRows,
-    ...judgedTop,
+    ...shown.top,
     ...(rareShown ? shown.rare : []),
   ];
-  // Pointed at or dragged, a move judged off the list searches too: a rare
-  // one the list hides, or Stockfish's own row that is a trap's mistake.
+  // A move pointed at or dragged searches even off the list, as a rare one the list hides.
   const pointed = previewedCandidate(shown.preview)?.move.uci;
-  const judged =
-    pointed !== undefined &&
-    (verdicts.has(pointed) || shown.rare.some(({ move }) => move.uci === pointed));
-  const waiting = [...listed.map(({ move }) => move.uci), ...(judged ? [pointed] : [])].filter(
-    (uci) => !settled(uci) && searchOf(uci) !== 'final',
+  const waiting = [...listed.map(({ move }) => move.uci), ...(pointed ? [pointed] : [])].filter(
+    (uci) => rated(uci) && !settled(uci) && searchOf(uci) !== 'final',
   );
   return (
     waiting.find((uci) => searchOf(uci) === 'started') ??
@@ -487,8 +486,8 @@ export function guidance(input: GuidanceInput): Guidance {
   const withRare = choices ? view.candidates : [];
   const candidates = withRare.filter(({ rare }) => !rare);
   const trap = view.trap && trapShown(view, view.trap) ? view.trap : undefined;
-  const landedIdea = trap ? [{ idea: trap.trap, at: trap.note.after }] : [];
-  const playable = [...ideas.filter(playsBack), ...landedIdea];
+  const landedIdeas = trap ? [{ idea: trap.trap, at: trap.note.after }] : [];
+  const playable = [...ideas.filter(playsBack), ...landedIdeas];
   const playing = playingNote && notePlayback(playable, playingNote);
   // A note with nothing to draw on the board's position leaves the board as it
   // is: a text note, or one about another position (the one a move was played in).
@@ -543,7 +542,7 @@ export function guidance(input: GuidanceInput): Guidance {
         playing,
         pointed: pointedNote,
         playable,
-        lessonTraps: lessonTraps(view, allowed, landedIdea),
+        lessonTraps: lessonTrapsOf(view, allowed, landedIdeas),
       })
     : undefined;
   return {
@@ -642,14 +641,14 @@ function markedTrap({
  * The lesson's traps on the board's position and the one before (`MarkedTrap`),
  * whatever notes the card shows, and the trap the line landed in.
  */
-function lessonTraps(
+function lessonTrapsOf(
   view: LessonView,
   allowed: (idea: BoardIdea) => boolean,
-  landed: readonly ShownIdea[],
+  landedIdeas: readonly ShownIdea[],
 ): MarkedTrap[] {
   return [...view.playedFrom, ...view.notes]
     .flatMap((shown) => noteIdeas(shown, allowed))
-    .concat(landed)
+    .concat(landedIdeas)
     .map(ideaTrap)
     .filter((marked) => marked !== undefined);
 }

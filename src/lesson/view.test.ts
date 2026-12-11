@@ -77,6 +77,7 @@ describe('lessonView', () => {
   it('keeps the card of the position the last move was played in', () => {
     const played = view([...ADVANCE, 'Bf5']).playedFrom;
     expect(played).toEqual(view(ADVANCE).notes);
+    // Not an empty card: the position's own notes are there.
     expect(played.some(({ after }) => after === keyAfter(...ADVANCE))).toBe(true);
     expect(view([]).playedFrom).toEqual([]);
   });

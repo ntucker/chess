@@ -39,6 +39,7 @@ import {
 export interface ShownNote {
   readonly note: BoardNote;
   readonly after: PositionKey;
+  /** Where the move this note is on was played from; none on a note about its position. */
   readonly before?: PositionKey;
 }
 
