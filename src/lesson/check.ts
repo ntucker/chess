@@ -644,13 +644,15 @@ function lengthProblem(text: string, most: number): string | undefined {
   return words > most ? `has ${words} words (most ${most})` : undefined;
 }
 
-/** Where a piece stands or goes, just before "edge": "on the", "to an". */
-const PLACE = String.raw`\b(?:on|to|from|along|toward|leaves) (?:the|an) `;
+/** Where a piece stands or goes, just before "edge": "on the", "to an", "leaves the". */
+const PLACE = String.raw`\b(?:(?:on|to|from|along|toward) (?:the|an)|leaves the) `;
+/** The pieces board talk names. */
+const PIECE = String.raw`(?:pawn|piece|knight|bishop|rook|queen)`;
 /**
  * What winning or losing takes in board talk: "the e5 pawn", "time", "your own", "it", "back the
  * piece". A bare "one" is no piece ("winning one"), so only "one back" is.
  */
-const TAKEN = String.raw`(?:back\s+)?(?:time|your own|it|one back|(?:(?:the|a)\s+)?(?:[a-h][1-8]\s+)?(?:pawn|piece|knight|bishop|rook|queen))`;
+const TAKEN = String.raw`(?:back\s+)?(?:time|your own|it|one back|(?:(?:the|a)\s+)?(?:[a-h][1-8]\s+)?${PIECE})`;
 /**
  * The word that may follow what is taken: none (the clause ends), or one generated notes go on
  * with: back, for, on, in, you, White, Black, retreating ("for a bishop", "you gave up"). Any
@@ -665,7 +667,7 @@ const AFTER_TAKEN = String.raw`(?=\s*(?:[.,;:!?)]|$)|\s+(?:back|for|on|in|you|wh
  * "Clearly winning". It fails closed: an edge is board talk only where a piece stands or goes
  * ("Knight trapped on an edge"), and winning or losing only when it takes something and the
  * next word is one `AFTER_TAKEN` allows ("Winning the queen", "losing time retreating"), or a
- * hyphen joins it to what it takes ("queen-winning"). The few wordings allowed are the ones
+ * hyphen joins it to the piece it takes ("queen-winning"). The few wordings allowed are the ones
  * generated notes use; any other costs the model a retry, while a verdict let through would ship
  * in a lesson.
  */
@@ -673,7 +675,7 @@ const WHO_IS_BETTER = new RegExp(
   [
     String.raw`\b(?:equal(?:ity|i[sz](?:e|es|ed|ing))?|better|worse|advantage(?:ous)?)\b`,
     String.raw`(?<!${PLACE})\bedge\b`,
-    String.raw`(?<!-)\b(?:winning|losing)\b(?!\s+${TAKEN}${AFTER_TAKEN})`,
+    String.raw`(?<!${PIECE}-)\b(?:winning|losing)\b(?!\s+${TAKEN}${AFTER_TAKEN})`,
   ].join('|'),
   'i',
 );

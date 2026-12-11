@@ -804,6 +804,8 @@ describe('checkLesson', () => {
         'You are winning the rook or pawn endgame.',
         'You are winning one.',
         'Your knight forks, winning the rook with check.',
+        'This starts a game-winning attack.',
+        'Your knight move leaves an edge for you.',
         'Your knight leaves, and you keep the edge.',
         // Board talk outside the few wordings models use is refused too: a retry costs less.
         'Your rook keeps winning pawns.',
