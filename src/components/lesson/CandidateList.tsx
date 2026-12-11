@@ -21,17 +21,18 @@ import { bookLabel, type Candidate } from '@/lesson/select';
 import { hovers } from '@/board/pointer';
 import { Eyebrow, useLabelled } from '@/components/Eyebrow';
 import { Notation } from '@/components/Notation';
-import { type EngineVerdict, lostPercent, shareText } from '@/analysis/quality';
+import { chanceText, type EngineVerdict, lostPercent, shareText } from '@/analysis/quality';
 import { qualityTip, TippedBadge, verdictText } from '@/components/QualityBadge';
-import { HeadingTip, Tip } from '@/components/Tip';
+import { HeadingTip, InfoMark, Tip } from '@/components/Tip';
 import type { Mark } from '@/progress/progress';
 import { NARROW_CSS_LOADS, spokenOnly } from '@/theme/narrow';
 import type { Density } from '@/theme/Narrow';
 import { fonts } from '@/theme/theme';
 import { toneColors } from '@/theme/drawingTones';
 import { qualityLooks } from '@/theme/moveQuality';
+import { listed } from '@/words';
 
-import { BEST_DEFENCE, MATE_MARK } from './OpportunityMeters';
+import { BEST_DEFENCE, MATE_MARK, SET_UP, spokenSetUpAfter } from './OpportunityMeters';
 import { MarkLegend, MarkSlot, SPOKEN_MARKS } from './ProgressMark';
 import { LOADING } from './status';
 
@@ -65,9 +66,9 @@ interface Props {
   readonly opportunities?: ReadonlySet<Uci>;
   /**
    * What each row's move does for an opportunity (`TrapStep`): on the way to
-   * a trap, the move that sets it up, or the answer that punishes the
-   * mistake; inside an opened guide, also each reply's share, its cost and
-   * the answer after it, and the best defence.
+   * a trap, with the chance of getting there; the move that sets it up, or
+   * the answer that punishes the mistake; inside an opened guide, also each
+   * reply's share, its cost and the answer after it, and the best defence.
    */
   readonly steps?: ReadonlyMap<Uci, TrapStep>;
   /**
@@ -133,7 +134,8 @@ interface Props {
  *
  * Either kind lists after its rows the moves that serve an opportunity and
  * that no row lists (`stepRows`), and every row whose move serves one says
- * how under it (`steps`): leads to a trap, sets it, or punishes the mistake.
+ * how under it (`steps`): leads to a trap (with the chance of getting there,
+ * where counted), sets it, or punishes the mistake.
  * An opened guide's replies always show their share, the chance the
  * opponent plays them. In a list of Stockfish's top moves, every row
  * Stockfish has judged says in pawns how its move changes the position, so
@@ -414,6 +416,10 @@ function Row({
   // Said in the badge's tooltip, not on the row, whose numbers are pawns and shares.
   const costWords = cost === undefined ? undefined : costTip(cost);
   const stepped = step && stepCaption(step);
+  // Once the move is played, the chance of getting to a trap; 'done' where the
+  // learner's next move sets one, which shows a check instead.
+  const afterMove = step?.kind === 'leads' ? (step.next ? 'done' : step.chance) : undefined;
+  const namesTip = step && trapsTip(step);
   // The board marks Stockfish's best, the top move listed beside the guide's.
   const hollow = candidate.rare || added || (engine && !main && !topEngine);
   const point = () => onPoint(move.uci);
@@ -433,6 +439,7 @@ function Row({
         reply?.best && BEST_DEFENCE.tip,
         mates && MATES,
         stepped,
+        typeof afterMove === 'number' && spokenSetUpAfter(chanceText(afterMove)),
         mark && SPOKEN_MARKS[mark],
       ]
         .filter(Boolean)
@@ -503,10 +510,36 @@ function Row({
           ) : null}
         </View>
         {stepped ? (
-          // The trap's step says more than where the move leads, at either density.
-          <Text role="caption" numberOfLines={1} style={{ color: color.tones.success.text }}>
-            <Notation>{stepped}</Notation>
-          </Text>
+          // The trap's step says more than where the move leads, at either density;
+          // its chance goes under it where the line has no room for both.
+          <View style={[styles.title, STATIC.wraps]}>
+            <MaybeTip tip={namesTip}>
+              <Text
+                role="caption"
+                numberOfLines={1}
+                style={[styles.step, { color: color.tones.success.text }]}
+              >
+                <Notation>{stepped}</Notation>
+              </Text>
+            </MaybeTip>
+            {afterMove === undefined ? null : (
+              // Once this move is played, how often games go on to any trap (`withChances`),
+              // rounded as the row's share is; a check where the set-up is done.
+              <Tip
+                tip={afterMove === 'done' ? SET_UP.next : SET_UP.afterMove}
+                style={STATIC.tipped}
+              >
+                <InfoMark name={SET_UP.icon} size={styles.badgeSize - 2} />
+                {afterMove === 'done' ? (
+                  <InfoMark name={SET_UP.doneIcon} size={styles.badgeSize - 2} style={STATIC.gap} />
+                ) : (
+                  <Text role="caption" tone="secondary" style={STATIC.chance}>
+                    {chanceText(afterMove)}
+                  </Text>
+                )}
+              </Tip>
+            )}
+          </View>
         ) : leadsTo ? (
           <Text role="caption" tone="secondary" numberOfLines={1}>
             {leadsTo}
@@ -565,11 +598,11 @@ function ShareCell({
           )}
         </View>
       )}
-      <ShareTip tip={tip}>
+      <MaybeTip tip={tip}>
         <Text role="caption" tone="secondary" style={styles.percent}>
           {share === undefined ? '' : shareText(share)}
         </Text>
-      </ShareTip>
+      </MaybeTip>
     </View>
   );
 }
@@ -588,14 +621,20 @@ function mistakeCost(
 
 /**
  * What a move does for an opportunity, under its row: "leads to" its trap
- * (by its set-up's name, where it has one) on the way there; "sets the
+ * (by its set-up's name, where it has one) on the way there, or "You set X
+ * next" where the learner's next move sets it; "sets the
  * trap"; after a reply, the learner's answer ("Then Nxe4!" after a mistake);
  * the answer "punishes Bg5", or "keeps the trap" after a move that wasn't one.
  */
 function stepCaption(step: TrapStep): string | undefined {
   switch (step.kind) {
-    case 'leads':
-      return `Leads to ${step.name ?? 'a trap'}`;
+    case 'leads': {
+      if (step.next) return `You set ${step.name ?? 'a trap'} next`;
+      const traps = captionTraps(step);
+      return traps.length > 1
+        ? `Leads to ${traps.length} traps`
+        : `Leads to ${traps[0] ?? 'a trap'}`;
+    }
     case 'enters':
       return 'Sets the trap';
     case 'reply':
@@ -603,6 +642,33 @@ function stepCaption(step: TrapStep): string | undefined {
     case 'answer':
       return step.punishes ? `Punishes ${step.punishes.san}` : 'Keeps the trap';
   }
+}
+
+/**
+ * The traps a "leads" step's caption counts, by name: those its games get to
+ * where the band counts them, else the route's nearest.
+ */
+function captionTraps(step: Extract<TrapStep, { kind: 'leads' }>) {
+  return step.traps ?? [step.name];
+}
+
+/** The most traps a caption's tooltip names; the rest it counts. */
+const NAMED_TRAPS = 5;
+
+/**
+ * The traps a step's caption counts, by name, nearest first: "Leads to Pin
+ * that backfires, Bishop check on f2 and Knight and queen raid", the unnamed
+ * and those past `NAMED_TRAPS` counted ("and 3 more"). None where the caption
+ * names its one trap (as "You set X next" does), or none of them has a name.
+ */
+export function trapsTip(step: TrapStep): string | undefined {
+  if (step.kind !== 'leads') return undefined;
+  if (step.next) return undefined;
+  const traps = captionTraps(step);
+  const named = traps.filter((name) => name !== undefined).slice(0, NAMED_TRAPS);
+  if (traps.length < 2 || !named.length) return undefined;
+  const more = traps.length - named.length;
+  return `Leads to ${listed(more ? [...named, `${more} more`] : named)}`;
 }
 
 const MATES = 'Your answer mates';
@@ -616,11 +682,11 @@ const TOP_ENGINE_MOVE = 'top engine move';
 const TOP_ENGINE_TIP = "Top engine move: Stockfish's best reply here, not one the guide teaches.";
 
 /**
- * `children`, which a tap or a resting mouse makes say whose games the
- * shares count, when they show: the words stay out of the panel until asked
- * for. Screen readers read the words after `children`.
+ * `children` with `tip` in a tooltip where there is one, as wide as they
+ * need: whose games a share counts, or the traps a caption counts. The words
+ * stay out of the panel until asked for; screen readers read them after `children`.
  */
-function ShareTip({ tip, children }: { readonly tip?: string; readonly children: ReactNode }) {
+function MaybeTip({ tip, children }: { readonly tip?: string; readonly children: ReactNode }) {
   return tip ? (
     <Tip tip={tip} style={STATIC.tipped}>
       {children}
@@ -631,8 +697,11 @@ function ShareTip({ tip, children }: { readonly tip?: string; readonly children:
 }
 
 const STATIC = StyleSheet.create({
-  // Around the share's number alone, as wide as it needs.
+  // Around a share's or a chance's number, or a caption, as wide as it needs.
   tipped: { flexDirection: 'row', alignItems: 'center', flexShrink: 1 },
+  chance: { fontFamily: fonts.mono, marginLeft: 2 },
+  gap: { marginLeft: 2 },
+  wraps: { flexWrap: 'wrap', rowGap: 0 },
 });
 
 /** A share's least width, which holds 100% in caption text: larger text widens it. */
@@ -702,6 +771,9 @@ const SAME = StyleSheet.create({
   title: { flexDirection: 'row', alignItems: 'center', gap: TITLE_GAP },
   risk: { textTransform: 'capitalize' },
   mate: { fontFamily: fonts.mono, fontWeight: '600' },
+  // A step's caption shrinks only when it alone overflows its line:
+  // its chance wraps under it first.
+  step: { flexShrink: 1 },
   share: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   track: { width: 52, height: 4, borderRadius: 2, overflow: 'hidden' },
   fillBar: { height: '100%', borderRadius: 2 },

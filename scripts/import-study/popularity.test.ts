@@ -178,7 +178,9 @@ describe('lichessExplorer', () => {
     const [wait, ...more] = waits.filter((ms) => ms > 0);
     expect(wait).toBeGreaterThan(59_000);
     expect(more).toEqual([]);
-    expect(log).toHaveBeenCalledWith('lichess explorer: 429, pausing');
+    expect(log).toHaveBeenCalledWith(
+      expect.stringMatching(/^lichess answered 429 for https:\/\/explorer\.lichess\.ovh\//),
+    );
     log.mockRestore();
     expect(requests[0][0].searchParams.get('ratings')).toBe('1400');
     expect(Object.fromEntries(new Headers(requests[0][1]?.headers))).toEqual({
@@ -195,37 +197,61 @@ describe('lichessExplorer', () => {
     expect(resumed.answeredOn()).toBe('2026-11-21');
   });
 
-  it('asks again after the network fails, waiting longer each time, and gives up after about two minutes', async () => {
+  it.each([
+    [
+      'the network',
+      () => {
+        throw new TypeError('fetch failed');
+      },
+      'fetch failed',
+    ],
+    ["lichess's server", () => answer(502), 'Explorer answered 502'],
+  ])(
+    'asks again when %s fails, waiting longer each time, and gives up after about two minutes',
+    async (_, fail, error) => {
+      const cacheFile = join(mkdtempSync(join(tmpdir(), 'explorer-')), 'explorer.jsonl');
+      const log = jest.spyOn(console, 'log').mockImplementation(() => {});
+      let failures = 2;
+      const fetch = (async () =>
+        failures-- > 0
+          ? fail()
+          : answer(200, {
+              moves: [{ uci: 'e2e4', white: 5, draws: 1, black: 4 }],
+            })) as typeof globalThis.fetch;
+      const waits: number[] = [];
+      const sleep = async (ms: number) => void waits.push(ms);
+      const open = () => lichessExplorer({ cacheFile, today: '2026-12-04', fetch, sleep });
+
+      expect((await open().ask(key(), 1400)).counts).toEqual({ e2e4: 10 });
+      expect(waits.filter((ms) => ms > 0)).toEqual([5_000, 10_000]);
+
+      failures = Infinity;
+      waits.length = 0;
+      await expect(open().ask(key(), 1600)).rejects.toThrow(error);
+      const retries = waits.filter((ms) => ms > 0);
+      expect(retries).toHaveLength(5);
+      expect(retries.reduce((sum, ms) => sum + ms, 0)).toBeGreaterThan(120_000);
+      log.mockRestore();
+    },
+  );
+
+  it.each([
+    [
+      "a request lichess can't be sent, a bug rather than the network",
+      () => {
+        throw new TypeError('Failed to parse URL');
+      },
+      'Failed to parse URL',
+    ],
+    ['a refusal that is not a server failure', () => answer(501), 'Explorer answered 501'],
+  ])('fails at once on %s', async (_, fail, error) => {
     const cacheFile = join(mkdtempSync(join(tmpdir(), 'explorer-')), 'explorer.jsonl');
-    const log = jest.spyOn(console, 'log').mockImplementation(() => {});
-    let failures = 2;
-    const fetch = (async () => {
-      if (failures-- > 0) throw new TypeError('fetch failed');
-      return answer(200, { moves: [{ uci: 'e2e4', white: 5, draws: 1, black: 4 }] });
-    }) as typeof globalThis.fetch;
     const waits: number[] = [];
     const sleep = async (ms: number) => void waits.push(ms);
-    const open = () => lichessExplorer({ cacheFile, today: '2026-12-04', fetch, sleep });
-
-    expect((await open().ask(key(), 1400)).counts).toEqual({ e2e4: 10 });
-    expect(waits.filter((ms) => ms > 0)).toEqual([5_000, 10_000]);
-
-    failures = Infinity;
-    waits.length = 0;
-    await expect(open().ask(key(), 1600)).rejects.toThrow('fetch failed');
-    const retries = waits.filter((ms) => ms > 0);
-    expect(retries).toHaveLength(5);
-    expect(retries.reduce((sum, ms) => sum + ms, 0)).toBeGreaterThan(120_000);
-    log.mockRestore();
-
-    // A request lichess can't be sent is a bug, not the network: it fails at once.
-    const refused = (async () => {
-      throw new TypeError('Failed to parse URL');
-    }) as typeof globalThis.fetch;
-    waits.length = 0;
-    await expect(
-      lichessExplorer({ cacheFile, fetch: refused, sleep }).ask(key(), 1800),
-    ).rejects.toThrow('Failed to parse URL');
+    const fetch = (async () => fail()) as typeof globalThis.fetch;
+    await expect(lichessExplorer({ cacheFile, fetch, sleep }).ask(key(), 1800)).rejects.toThrow(
+      error,
+    );
     expect(waits.filter((ms) => ms > 0)).toEqual([]);
   });
 

@@ -4,10 +4,16 @@ import { parseUci } from 'chessops/util';
 import { positionKey, readPositionKey } from '@/game/replay';
 import { type MarkedPositions, positionHash } from '@/progress/progress';
 
-import type { Lesson, LessonMove, Mistake, PositionKey } from './lesson';
+import type { Lesson, LessonMove, Mistake, PositionKey, Uci } from './lesson';
 import { keyAfter, readShippedLesson, SAMPLE, uci, uciLine } from './lesson.fixture';
 import { opportunityMarks } from './marks';
-import { lessonOpportunities, opportunityRoutes, setupBoards } from './opportunities';
+import {
+  keptOpportunities,
+  lessonOpportunities,
+  opportunityRoutes,
+  type RouteStep,
+  setupBoards,
+} from './opportunities';
 import { lineKeys } from './select';
 
 /** A move after `sans`, written in SAN, played in `games` games of the one band. */
@@ -73,27 +79,33 @@ describe('opportunityRoutes', () => {
   it("steps each guide move, either side's, that heads for a marked mistake, by position", () => {
     // Each of Black's book moves here enters a position where White's mistake is played,
     // and White's moves before them lead there; 3...Nc6 after 2.Qh5 heads for none.
-    const step = (kind: 'enters' | 'leads', ...sans: string[]) =>
-      [uci(...sans), kind === 'enters' ? { kind } : { kind, name: undefined }] as const;
+    const enters = (...sans: string[]): [Uci, RouteStep] => [uci(...sans), { kind: 'enters' }];
+    // Each of White's here leaves Black a move that enters one.
+    const leads = (to: PositionKey, ...sans: string[]): [Uci, RouteStep] => [
+      uci(...sans),
+      { kind: 'leads', to, name: undefined, next: true },
+    ];
     expect(opportunityRoutes(LESSON)).toEqual(
       new Map([
-        [at('e4', 'e5', 'Nf3'), new Map([step('enters', 'e4', 'e5', 'Nf3', 'Nc6')])],
-        [at('e4'), new Map([step('enters', 'e4', 'e5')])],
-        [at('d4'), new Map([step('enters', 'd4', 'd5')])],
-        [at('e4', 'e5'), new Map([step('leads', 'e4', 'e5', 'Nf3')])],
-        [at(), new Map([step('leads', 'e4'), step('leads', 'd4')])],
+        [at('e4', 'e5', 'Nf3'), new Map([enters('e4', 'e5', 'Nf3', 'Nc6')])],
+        [at('e4'), new Map([enters('e4', 'e5')])],
+        [at('d4'), new Map([enters('d4', 'd5')])],
+        [at('e4', 'e5'), new Map([leads(at('e4', 'e5', 'Nf3', 'Nc6'), 'e4', 'e5', 'Nf3')])],
+        // Each toward its nearest.
+        [at(), new Map([leads(at('e4', 'e5'), 'e4'), leads(at('d4', 'd5'), 'd4')])],
       ]),
     );
   });
 
   it('names a move on the way by its nearest set-up, worked out once per lesson', () => {
     const stafford = readShippedLesson('stafford');
+    const d3 = ['e4', 'e5', 'Nf3', 'Nf6', 'Nxe5', 'Nc6', 'Nxc6', 'dxc6', 'd3'];
     const routes = opportunityRoutes(stafford);
     expect(routes.get(at('e4', 'e5', 'Nf3', 'Nf6', 'Nxe5', 'Nc6', 'Nxc6'))).toEqual(
       new Map([
         [
           uci('e4', 'e5', 'Nf3', 'Nf6', 'Nxe5', 'Nc6', 'Nxc6', 'dxc6'),
-          { kind: 'leads', name: 'Pin that backfires' },
+          { kind: 'leads', to: at(...d3, 'Bc5'), name: 'Pin that backfires' },
         ],
       ]),
     );
@@ -101,10 +113,15 @@ describe('opportunityRoutes', () => {
     const nc6 = ['e4', 'e5', 'Nf3', 'Nf6', 'Nxe5', 'Nc6'];
     expect(routes.get(at(...nc6))?.get(uci(...nc6, 'Nxc6'))).toEqual({
       kind: 'leads',
+      to: at(...d3, 'Bc5'),
       name: 'Pin that backfires',
     });
-    const d3 = ['e4', 'e5', 'Nf3', 'Nf6', 'Nxe5', 'Nc6', 'Nxc6', 'dxc6', 'd3'];
     expect(routes.get(at(...d3))?.get(uci(...d3, 'Bc5'))).toEqual({ kind: 'enters' });
+    // After 6.Be2, Black's 6...h5 sets the next trap.
+    expect(routes.get(at(...d3, 'Bc5'))?.get(uci(...d3, 'Bc5', 'Be2'))).toMatchObject({
+      kind: 'leads',
+      next: true,
+    });
     // Worked out once per lesson.
     expect(opportunityRoutes(stafford)).toBe(routes);
   });
@@ -112,6 +129,31 @@ describe('opportunityRoutes', () => {
 
 describe('lessonOpportunities', () => {
   const list = lessonOpportunities(LESSON, 0, []).mistakes;
+
+  it('keeps each list worked out, which `keptOpportunities` reads without walking', () => {
+    // A copy, so no other test's walk of LESSON is kept for it.
+    const lesson = { ...LESSON };
+    expect(keptOpportunities(lesson, 0, uciLine('e4'))).toBeUndefined();
+    const listed = lessonOpportunities(lesson, 0, uciLine('e4'));
+    expect(keptOpportunities(lesson, 0, uciLine('e4'))).toBe(listed);
+  });
+
+  it('gives the chance of getting to any trap after each move, its own share left out', () => {
+    // After White's 1.e4 or 1.d4 (half the games each), Black's 1...e5 or 1...d5 gets to
+    // a trap (2.Qh5, 2.c4) in all of them.
+    const start = lessonOpportunities(LESSON, 0, []).reachAfter.moves;
+    expect(start.get(uci('e4'))?.chance).toBe(1);
+    expect(start.get(uci('d4'))?.chance).toBe(1);
+    const afterE4 = lessonOpportunities(LESSON, 0, uciLine('e4')).reachAfter.moves;
+    expect(afterE4.get(uci('e4', 'e5'))?.chance).toBe(1);
+    // At a trap, the next one ahead: after 2.Nf3 (60 of 100 games), 2...Nc6 sets 3.Nxe5's.
+    const { reachAfter } = lessonOpportunities(LESSON, 0, uciLine('e4', 'e5'));
+    expect(reachAfter.traps).toEqual(new Set([at('e4', 'e5', 'Nf3', 'Nc6')]));
+    expect(reachAfter.moves.get(uci('e4', 'e5', 'Nf3'))?.chance).toBe(1);
+    // A move that leads to no trap has none.
+    expect(reachAfter.moves.has(uci('e4', 'e5', 'Qh5'))).toBe(false);
+    expect(lessonOpportunities(LESSON, undefined, []).reachAfter.moves.size).toBe(0);
+  });
 
   it('ranks by reach × share × gain, the unscored after', () => {
     expect(list.map(({ san }) => san)).toEqual(['Qh5', 'Nxe5', 'c4']);

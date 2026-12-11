@@ -3,6 +3,7 @@ import { describe, expect, it } from '@jest/globals';
 import { keyTurn } from '@/game/replay';
 
 import { lineKeys } from './select';
+import { bandShare } from './share';
 
 import type { Lesson } from './lesson';
 import { keyAfter, readShippedLesson, uci, uciLine } from './lesson.fixture';
@@ -25,7 +26,9 @@ import {
   opportunityGuide,
   opportunitySteps,
   guidePlace,
+  withChances,
 } from './opportunityGuide';
+import { lessonOpportunities } from './opportunities';
 
 const SHIPPED = readShippedLesson('stafford');
 /** The 1400 band, the plan's example. */
@@ -439,6 +442,43 @@ describe('guideRowPreview', () => {
   });
 });
 
+describe('withChances', () => {
+  it('puts on each way the chance of getting to any trap after it, from the list at the board', () => {
+    // After 3...Nc6 4.Nxc6 dxc6, White's 5.d3, 5.e5 and 5.Nc3 each walk into
+    // their own trap; 4.Nxc6's own share is left out.
+    // The row names all three, and its chance adds them up.
+    const nc6 = START.slice(0, -2);
+    const keys = lineKeys(uciLine(...nc6));
+    const steps = opportunitySteps(
+      { lesson: SHIPPED, band: BAND_1400, guides: [] },
+      keys,
+      undefined,
+    );
+    const { reachAfter } = lessonOpportunities(SHIPPED, BAND_1400, uciLine(...nc6));
+    const shareOf = (sans: readonly string[], san: string) => {
+      const entry = SHIPPED.positions[keyAfter(...sans)];
+      const played = entry.moves.find(({ uci: move }) => move === uci(...sans, san))!;
+      return bandShare(entry, BAND_1400)(played)!;
+    };
+    const chanced = withChances(steps, reachAfter);
+    expect(chanced.get(uci(...nc6, 'Nxc6'))).toEqual({
+      ...steps.get(uci(...nc6, 'Nxc6')),
+      chance: expect.closeTo(shareOf(START, 'd3') + shareOf(START, 'e5') + shareOf(START, 'Nc3')),
+      traps: expect.arrayContaining([
+        'Pin that backfires',
+        'Bishop check on f2',
+        'Knight and queen raid',
+      ]),
+    });
+    expect(chanced.get(uci(...nc6, 'Nxc6'))).toHaveProperty('traps.length', 3);
+    // Without a band's counts, none.
+    expect(withChances(steps, { traps: new Set(), moves: new Map() })).toBe(steps);
+    // A way to a set-up off the lesson's guide has none.
+    const off = new Map([[uci(...nc6, 'Nxc6'), { kind: 'leads', to: 'elsewhere' } as const]]);
+    expect(withChances(off, reachAfter).get(uci(...nc6, 'Nxc6'))).not.toHaveProperty('chance');
+  });
+});
+
 describe('opportunitySteps', () => {
   /** The steps at the end of `sans` in the shipped Stafford, with `guides` saved or found. */
   const stepsAfter = (
@@ -515,6 +555,7 @@ describe('opportunitySteps', () => {
     const nc6 = START.slice(0, -2);
     expect(stepsAfter(nc6).get(uci(...nc6, 'Nxc6'))).toEqual({
       kind: 'leads',
+      to: keyAfter(...BC5),
       name: 'Pin that backfires',
     });
     // At the lesson's set-up, 6.Bg5 is a mistake 6...Nxe4 answers.
@@ -539,7 +580,8 @@ describe('opportunitySteps', () => {
   });
 
   it("names a move on the opened guide's way for it first", () => {
-    // 4.Nxc6 leads to the lesson's nearest set-up, unless a guide opened past it names it.
+    // 4.Nxc6 leads to the lesson's nearest set-up, unless a guide opened past it names it;
+    // its set-up is off the lesson's guide, so no chance is counted.
     const nc6 = START.slice(0, -2);
     const opened = { ...found, line: uciLine(...BC5), name: 'Opened' };
     const keys = lineKeys(uciLine(...nc6));
@@ -551,7 +593,18 @@ describe('opportunitySteps', () => {
         new Map(),
         opened,
       ).get(uci(...nc6, 'Nxc6')),
-    ).toEqual({ kind: 'leads', name: 'Opened' });
+    ).toEqual({ kind: 'leads', to: found.key, name: 'Opened' });
+    // 5.d3 leaves Black the move that enters it.
+    const dxc6 = BC5.slice(0, -2);
+    expect(
+      opportunitySteps(
+        { lesson: SHIPPED, band: BAND_1400, guides: [] },
+        lineKeys(uciLine(...dxc6)),
+        undefined,
+        new Map(),
+        opened,
+      ).get(uci(...dxc6, 'd3')),
+    ).toEqual({ kind: 'leads', to: found.key, name: 'Opened', next: true });
   });
 
   it("answers the cue of a lesson's marked mistake that no set-up's tree holds", () => {

@@ -10,7 +10,7 @@
  */
 import { StateContext, useController, useSubscription, useSuspense } from '@data-client/react';
 import { useIsFocused } from 'expo-router';
-import { use, useEffect, useMemo, useRef } from 'react';
+import { use, useDeferredValue, useEffect, useMemo, useRef } from 'react';
 
 import { type EngineVerdict, engineVerdict } from '@/analysis/quality';
 import type { Square } from '@/board/drawing';
@@ -57,7 +57,9 @@ import {
   opportunitySteps,
   type StepSources,
   type TrapStep,
+  withChances,
 } from './opportunityGuide';
+import { keptOpportunities, lessonOpportunities } from './opportunities';
 import { samePointer } from './peek';
 import { beforeSideMoves, moveKinds, opponentPlays } from './practice';
 import type { ScreenStore } from './screen';
@@ -274,6 +276,7 @@ export function useLesson(
     () => (others ? opportunitySteps(others, boardKeys, cue, openedSteps, opened) : openedSteps),
     [others, boardKeys, cue, openedSteps, opened],
   );
+  const shownSteps = useChances(steps, others, shownLine);
   const added = useMemo(
     () => stepRows(key, steps, [...view.candidates, ...top]),
     [key, steps, view.candidates, top],
@@ -320,7 +323,7 @@ export function useLesson(
     engine: { best: lines?.[0].uci, top: engineRows, final, verdicts },
     refutation: game.refutation,
     quality: game.quality,
-    steps,
+    steps: shownSteps,
     stepRows: added,
   });
   // The cue is felt as it lands: when the opponent plays the mistake, not
@@ -492,4 +495,33 @@ export function useLesson(
     /** The learner leaves the candidates and the idea card, or the opportunities: previews end. */
     leave: () => dispatch({ type: 'leave' }),
   };
+}
+
+/**
+ * `steps`, the moves' at the board after `line`, with the chance on each that
+ * leads to an opportunity (`withChances`), from the opportunity list in
+ * `sources`' band: at once where the list is already worked out (`keptOpportunities`),
+ * else after the board shows, as the list is, since a big lesson's walk
+ * takes a moment.
+ */
+function useChances(
+  steps: ReadonlyMap<Uci, TrapStep>,
+  sources: StepSources | undefined,
+  line: readonly Uci[],
+): ReadonlyMap<Uci, TrapStep> {
+  const lesson = sources?.lesson;
+  const band = sources?.band;
+  const asked = useMemo(() => lesson && { lesson, band, line }, [lesson, band, line]);
+  const shown = useDeferredValue(asked, undefined);
+  const kept = asked && keptOpportunities(asked.lesson, asked.band, asked.line);
+  // Walk only once the deferred value catches up with the board: until then it is another position's.
+  const walked = useMemo(
+    () =>
+      shown && shown === asked && kept === undefined
+        ? lessonOpportunities(shown.lesson, shown.band, shown.line)
+        : undefined,
+    [shown, asked, kept],
+  );
+  const reachAfter = (kept ?? walked)?.reachAfter;
+  return useMemo(() => (reachAfter ? withChances(steps, reachAfter) : steps), [reachAfter, steps]);
 }

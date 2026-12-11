@@ -12,7 +12,7 @@ import { SettingsProvider } from '@/settings/SettingsProvider';
 import type { Density } from '@/theme/Narrow';
 import { themes } from '@/theme/theme';
 
-import { CandidateList } from './CandidateList';
+import { CandidateList, trapsTip } from './CandidateList';
 
 // Its font needs Expo's asset registry too.
 jest.mock('@expo/vector-icons/Ionicons', () => () => null);
@@ -39,6 +39,8 @@ const candidate = (uci: string, san: string, rare?: boolean) =>
 
 const COMMON = candidate('g1f3', 'Nf3');
 const RARE = candidate('h2h4', 'h4', true);
+/** Where a step that leads on heads: any position, since these tests don't read it. */
+const SET_UP = 'set-up';
 
 type Props = Partial<Parameters<typeof CandidateList>[0]>;
 
@@ -102,6 +104,21 @@ const SHARED = [
   { ...COMMON, share: 0.6 },
   { ...candidate('e2e4', 'e4'), share: 0.4 },
 ];
+
+describe('trapsTip', () => {
+  const leads = (traps: (string | undefined)[]) => trapsTip({ kind: 'leads', to: 'x', traps });
+  it('names up to five traps and counts the rest and the unnamed', () => {
+    expect(leads(['A', undefined])).toBe('Leads to A and 1 more');
+    expect(leads(['A', 'B', 'C', 'D', 'E', 'F', 'G'])).toBe('Leads to A, B, C, D, E and 2 more');
+  });
+  it("has none where the learner's next move sets the trap, which the caption names", () => {
+    expect(trapsTip({ kind: 'leads', to: 'x', next: true, traps: ['A', 'B'] })).toBeUndefined();
+  });
+  it('has none for one trap, which the caption names, or for traps without names', () => {
+    expect(leads(['A'])).toBeUndefined();
+    expect(leads([undefined, undefined])).toBeUndefined();
+  });
+});
 
 describe('CandidateList', () => {
   it('shows the wait on the row whose move picked the lesson loading, and on no other', () => {
@@ -211,13 +228,45 @@ describe('CandidateList', () => {
       'Nf3, Sets the trap',
       ['Sets the trap'],
     ]);
-    expect(stepped({ kind: 'leads', name: 'Pin that backfires' }, ['Leads to Pin'])).toEqual([
-      'Nf3, Leads to Pin that backfires',
-      ['Leads to Pin'],
-    ]);
-    expect(stepped({ kind: 'leads' }, ['Leads to a trap'])).toEqual([
+    expect(
+      stepped({ kind: 'leads', to: SET_UP, name: 'Pin that backfires' }, ['Leads to Pin']),
+    ).toEqual(['Nf3, Leads to Pin that backfires', ['Leads to Pin']]);
+    expect(stepped({ kind: 'leads', to: SET_UP }, ['Leads to a trap'])).toEqual([
       'Nf3, Leads to a trap',
       ['Leads to a trap'],
+    ]);
+    // A move toward several traps counts them; its tooltip names them.
+    const traps = ['Pin that backfires', 'Bishop check on f2', 'Knight and queen raid'];
+    const names = 'Leads to Pin that backfires, Bishop check on f2 and Knight and queen raid';
+    expect(
+      stepped({ kind: 'leads', to: SET_UP, name: traps[0], traps }, ['Leads to 3 traps', names]),
+    ).toEqual(['Nf3, Leads to 3 traps', ['Leads to 3 traps', names]]);
+    // One trap the games get to is named, even where an unplayed line reaches another first.
+    expect(
+      stepped({ kind: 'leads', to: SET_UP, name: traps[1], traps: traps.slice(0, 1) }, ['traps']),
+    ).toEqual(['Nf3, Leads to Pin that backfires', []]);
+    expect(
+      stepped({ kind: 'leads', to: SET_UP, name: traps[1], traps: [undefined] }, ['Leads to a']),
+    ).toEqual(['Nf3, Leads to a trap', ['Leads to a']]);
+    // The chance of getting there once the move is played, rounded as a share is.
+    expect(
+      stepped({ kind: 'leads', to: SET_UP, chance: 0.0249 }, ['Leads to a trap', '2%', '2.5%']),
+    ).toEqual(['Nf3, Leads to a trap, then set up in 2% of games', ['Leads to a trap', '2%']]);
+    expect(stepped({ kind: 'leads', to: SET_UP, chance: 0.004 }, ['<1%'])).toEqual([
+      'Nf3, Leads to a trap, then set up in <1% of games',
+      ['<1%'],
+    ]);
+    // Short of certain never reads 100%, which says every game gets there.
+    expect(stepped({ kind: 'leads', to: SET_UP, chance: 0.996 }, ['99%'])).toEqual([
+      'Nf3, Leads to a trap, then set up in 99% of games',
+      ['99%'],
+    ]);
+    expect(stepped({ kind: 'leads', to: SET_UP, chance: 1 }, ['100%'])[1]).toEqual(['100%']);
+    // Where the learner's next move sets the trap, the set-up is done: a check, no chance.
+    const next = { kind: 'leads', to: SET_UP, name: traps[0], next: true, chance: 1 } as const;
+    expect(stepped(next, ['You set Pin that backfires next', '100%', 'set-up is done'])).toEqual([
+      'Nf3, You set Pin that backfires next',
+      ['You set Pin that backfires next', 'set-up is done'],
     ]);
     // A mistake says the guide's cost, not on the row (whose numbers are pawns and shares);
     // one whose answer mates shows its # instead.
@@ -401,7 +450,7 @@ describe('CandidateList', () => {
       rare: [],
       engineBest: best,
       stepRows: [added],
-      steps: new Map([['c7c5', { kind: 'leads' } as const]]),
+      steps: new Map([['c7c5', { kind: 'leads', to: SET_UP } as const]]),
     };
     expect(rows(props).map(([, label]) => label)).toEqual([
       'Nf3',

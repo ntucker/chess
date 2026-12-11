@@ -10,11 +10,11 @@ import { makeSquare, parseUci } from 'chessops/util';
 
 import { colorName, parsePositionKey } from '@/game/replay';
 import { NO_PARTS, type NeededPiece, type TrapParts, trapParts } from '@/opportunity/trapParts';
+import { listed } from '@/words';
 
 import { remember } from './cache';
 import type { PositionKey, Uci } from './lesson';
 import type { GuideMove } from './opportunityGuide';
-import { listed } from './select';
 import type { OpportunityPreview } from './view';
 
 /**

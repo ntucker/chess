@@ -12,7 +12,8 @@
  * `opportunities`, write the opportunity finder's finds into the tree
  * (./finds) → measure every other mark's cost and gains (./finds) → write
  * the set-ups the book moves enter, on every lesson, and score each position
- * a set-up lies ahead of (./guideSetups) → write
+ * a set-up lies ahead of (./guideSetups) → pick book moves again past the
+ * replies the finds and set-ups booked → write
  * the idea of each book move nothing explains with AI
  * (./explain) → name and explain each set-up with AI (./explain/setups) → drop variation names no position carries (./emptyVariations)
  * → count where each mark is judged (./finds) → add popularity →
@@ -99,6 +100,7 @@ import {
 } from './finds';
 import { bandHosts } from './finderHost';
 import { boardScores, guideSetups, SETUP_BUDGET } from './guideSetups';
+import { lichessFetch } from './lichessFetch';
 import { addPopularity, lichessExplorer, type LichessExplorer } from './popularity';
 import { indexedWith, readLessonFile, registered, writeIndex } from './register';
 import { report, sourceReport } from './report';
@@ -274,6 +276,13 @@ async function main() {
     } finally {
       stop();
     }
+    // A find or set-up can book a reply in a study's side line where the book has no next move,
+    // so pick book moves past those replies.
+    const pastReplies = await fillBook(lesson, stockfish.evaluate);
+    lesson = pastReplies.lesson;
+    console.log(
+      `book filled past the finds and set-ups: ${pastReplies.report.filled.length} moves picked, ${pastReplies.report.ended.length} lines ended`,
+    );
   }
   const explainer = explainCli({
     learner: info.side,
@@ -415,11 +424,13 @@ async function wikibooksChapters(from: WikibooksSource, side: Color): Promise<Ch
   return parseStudy(await wikibooksPgn(wikibooksPage, { ...options, learner: side }), () => true);
 }
 
+const lichessGet = lichessFetch();
+
 /** The study's PGN, downloaded once into the cache. */
 async function studyPgn(studyId: string): Promise<string> {
   const file = join(CACHE, `${studyId}.pgn`);
   if (!existsSync(file)) {
-    const response = await fetch(`https://lichess.org/api/study/${studyId}.pgn`);
+    const response = await lichessGet(`https://lichess.org/api/study/${studyId}.pgn`);
     if (!response.ok) throw new Error(`lichess answered ${response.status} for study ${studyId}`);
     writeFileSync(file, await response.text());
   }

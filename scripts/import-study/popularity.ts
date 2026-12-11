@@ -16,6 +16,7 @@ import {
 import type { MoveCounts } from '@/opportunity/walk';
 
 import { answersFile } from './jsonLines';
+import { lichessFetch } from './lichessFetch';
 import { shareRunning } from './shareRunning';
 import { played } from './study';
 
@@ -78,40 +79,6 @@ export interface LichessExplorer {
   readonly saveUsed: () => void;
 }
 
-/** What the importer calls itself to lichess. */
-const USER_AGENT = 'opening-lesson-importer';
-/** The waits before asking again after the network fails a request: about two minutes in all. */
-const NETWORK_RETRY_MS = [5_000, 10_000, 20_000, 40_000, 60_000];
-
-/**
- * `get` as the importer asks lichess with it: naming itself, as lichess asks
- * API clients to; saying so on a 429, which pauses every request
- * (`pacedExplorer`); and asking again after a network failure (`NETWORK_RETRY_MS`),
- * since one would otherwise stop an import hours long.
- */
-const importerFetch =
-  (get: typeof fetch, sleep: (ms: number) => Promise<void>): typeof fetch =>
-  async (url, init) => {
-    const headers = new Headers(init?.headers);
-    headers.set('User-Agent', USER_AGENT);
-    for (let failed = 0; ; failed++) {
-      try {
-        const response = await get(url, { ...init, headers });
-        if (response.status === 429) console.log('lichess explorer: 429, pausing');
-        return response;
-      } catch (error) {
-        const wait = isNetworkFailure(error) ? NETWORK_RETRY_MS[failed] : undefined;
-        if (wait === undefined) throw error;
-        console.log(`lichess explorer: ${String(error)}; asking again in ${wait / 1000} s`);
-        await sleep(wait);
-      }
-    }
-  };
-
-/** Whether `error` is how Node's fetch fails when the network does (its cause names why), not a bad request. */
-const isNetworkFailure = (error: unknown) =>
-  error instanceof TypeError && error.message === 'fetch failed';
-
 /** Whether `row` records the total games reaching its position; rows written before totals were kept lack it. */
 const hasTotal = (row: ExplorerRow) => row[3] !== undefined;
 
@@ -147,7 +114,10 @@ export function lichessExplorer({
         )
       : undefined;
   let answeredOn: string | undefined;
-  const askLichess = pacedExplorer({ fetch: importerFetch(get, sleep), sleep });
+  const askLichess = pacedExplorer({
+    fetch: lichessFetch({ fetch: get, sleep, answer429: true }),
+    sleep,
+  });
   const ask: Explorer = async (key, band, { total: needed = false } = {}) => {
     const id = `${band} ${key}`;
     const cached = cache.get(id);

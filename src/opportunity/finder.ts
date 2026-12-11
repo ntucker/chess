@@ -37,6 +37,7 @@ import {
   type Reply,
   type Request,
   requestLog,
+  type Targets,
   Walk,
 } from './walk';
 
@@ -160,7 +161,7 @@ export function findOpportunities({
     .map(([cue, ways]): Find => {
       // On the guide if the guide's moves alone lead to one of its mistakes.
       const onGuide = ways.some(({ from }) => reach(from, true) > 0);
-      const games = (keys: PositionKey | readonly PositionKey[]) => reach(keys, onGuide);
+      const games = (keys: Targets) => reach(keys, onGuide);
       // A cue several mistakes lead to is one find, shown by the one most games play.
       const played = ({ confirmed, from }: (typeof ways)[number]) => games(from) * confirmed.share;
       const { confirmed } = ways.reduce((most, way) => (played(way) > played(most) ? way : most));

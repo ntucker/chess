@@ -13,7 +13,7 @@ import {
   withMoves,
 } from './lesson.fixture';
 import { rowMarks } from './marks';
-import { FIXTURE_INDEX, guideLesson } from './openings.fixture';
+import { BOTVINNIK, FIXTURE_INDEX, FIXTURE_LESSONS, guideLesson } from './openings.fixture';
 import {
   type IndexEntry,
   isPicking,
@@ -434,6 +434,65 @@ describe('lessonIndex', () => {
       title: SAMPLE.title,
       side: 'black',
       sources: SAMPLE.sources,
+    });
+  });
+
+  describe('branchOf', () => {
+    const { slav } = FIXTURE_LESSONS;
+
+    it("places a lesson at its host's variation where its lines part from the shared ones", () => {
+      expect(lessonIndex([slav, BOTVINNIK]).botvinnik.branchOf).toEqual({
+        lesson: 'slav',
+        variation: 'semi-slav',
+        ply: 8,
+      });
+    });
+
+    it('leaves it out when its host is not indexed with it', () => {
+      expect(lessonIndex([BOTVINNIK]).botvinnik.branchOf).toBeUndefined();
+    });
+
+    it('refuses a host of the other side', () => {
+      const london = FIXTURE_LESSONS.london;
+      expect(() => lessonIndex([slav, london, { ...BOTVINNIK, branchOf: 'london' }])).toThrow(
+        'botvinnik branches from london, a lesson of the other side',
+      );
+    });
+
+    it('refuses a host that branches from a lesson itself, so none drops out of the list', () => {
+      expect(() => lessonIndex([{ ...slav, branchOf: 'botvinnik' }, BOTVINNIK])).toThrow(
+        'slav branches from botvinnik, which branches from a lesson itself',
+      );
+    });
+
+    it('places it at the nearest variation the index keeps', () => {
+      // A Slav that names the position after 4...e6, before its lines leave the
+      // Botvinnik's, as a variation no line past them reaches; the Semi-Slav goes on.
+      const sans = ['d4', 'd5', 'c4', 'c6', 'Nf3', 'Nf6', 'Nc3', 'e6', 'e3', 'Nbd7'];
+      const guide = guideLesson('slav', 'black', sans);
+      const tagged = (variation: string, n: number) => ({
+        [keyAfter(...sans.slice(0, n))]: {
+          ...guide.positions[keyAfter(...sans.slice(0, n))],
+          variation,
+        },
+      });
+      const host: Lesson = {
+        ...guide,
+        variations: {
+          slav: { name: 'Slav' },
+          'semi-slav': { name: 'Semi-Slav', parent: 'slav' },
+          unopened: { name: 'Unopened', parent: 'semi-slav' },
+        },
+        positions: { ...guide.positions, ...tagged('unopened', 8), ...tagged('semi-slav', 9) },
+      };
+      expect(lessonIndex([host, BOTVINNIK]).botvinnik.branchOf?.variation).toBe('semi-slav');
+    });
+
+    it("refuses a host whose guide doesn't reach where it starts", () => {
+      const antiLondon = FIXTURE_LESSONS['anti-london'];
+      expect(() =>
+        lessonIndex([slav, antiLondon, { ...BOTVINNIK, branchOf: 'anti-london' }]),
+      ).toThrow("botvinnik branches from anti-london, whose guide doesn't reach where it starts");
     });
   });
 

@@ -36,6 +36,35 @@ export interface LessonOpportunities {
   readonly setups: readonly SetupOpportunity[];
   /** The marked mistakes ahead that no set-up row holds, best first. */
   readonly mistakes: readonly MistakeOpportunity[];
+  /** After each guide move at the board, how often games go on to any trap ahead. */
+  readonly reachAfter: ReachAfter;
+}
+
+/**
+ * The chance of getting to a trap after each guide move at the board, any of
+ * them, so every way counts once: two traps a move leads to add up, but a game
+ * counts at the first it gets to (`reachOf`'s `after`). The move's own share
+ * is left out, for the learner's and the opponent's moves alike: it answers
+ * "if this move is played, what then?", so it can be above the move's share.
+ * Empty without a band.
+ */
+export interface ReachAfter {
+  /** The positions ahead where a marked mistake is played, the board's own left out. */
+  readonly traps: ReadonlySet<PositionKey>;
+  /** Each guide move's way to `traps`, where the games after it get to one. */
+  readonly moves: ReadonlyMap<Uci, TrapsAfter>;
+}
+
+/** How a move at the board leads to the lesson's traps (`ReachAfter`). */
+export interface TrapsAfter {
+  /** How often games get to one of them once the move is played. */
+  readonly chance: number;
+  /**
+   * The traps the move leads to, nearest first, each by its set-up's name
+   * where it has one: a way stops at the first it gets to. Where the learner
+   * has a choice of ways, these are all of them; `chance` steers to the best.
+   */
+  readonly names: readonly (string | undefined)[];
 }
 
 /**
@@ -155,14 +184,28 @@ export function lessonOpportunities(
 ): LessonOpportunities {
   let byLine = listed.get(lesson);
   if (!byLine) listed.set(lesson, (byLine = new Map()));
-  return remember(byLine, `${band} ${line.join(' ')}`, KEPT, () =>
-    rankOpportunities(lesson, band, line),
-  );
+  return remember(byLine, listKey(band, line), KEPT, () => rankOpportunities(lesson, band, line));
 }
 /** Each lesson's lists, by band and the board's line. */
 const listed = new WeakMap<Lesson, Map<string, LessonOpportunities>>();
 
-const NONE: LessonOpportunities = { setups: [], mistakes: [] };
+/**
+ * `lessonOpportunities`' list if it is already worked out and still kept, else `undefined`:
+ * it never walks, so a render can read it without waiting.
+ */
+export const keptOpportunities = (
+  lesson: Lesson,
+  band: number | undefined,
+  line: readonly Uci[],
+): LessonOpportunities | undefined => listed.get(lesson)?.get(listKey(band, line));
+
+const listKey = (band: number | undefined, line: readonly Uci[]) => `${band} ${line.join(' ')}`;
+
+const NONE: LessonOpportunities = {
+  setups: [],
+  mistakes: [],
+  reachAfter: { traps: new Set(), moves: new Map() },
+};
 
 /** `lessonOpportunities`, worked out. */
 function rankOpportunities(
@@ -179,6 +222,7 @@ function rankOpportunities(
   // Every move the walk takes is on the guide, so reach counts those alone.
   // Without a band there are no counts to reach by.
   const onGuide = (key: PositionKey) => (band === undefined ? undefined : reachAt(key, true));
+  const reachAfter = band === undefined ? NONE.reachAfter : reachAfterMoves(lesson, walk, reachAt);
   // The marks on each measured set-up, which are its cues.
   const atSetup = new Map<PositionKey, MarkedMove[]>();
   for (const mark of marks) {
@@ -225,7 +269,52 @@ function rankOpportunities(
       },
     ];
   });
-  return { setups: setups.sort(byRank), mistakes: mistakes.sort(byRank) };
+  return { setups: setups.sort(byRank), mistakes: mistakes.sort(byRank), reachAfter };
+}
+
+/** The reach of any of `walk`'s marks ahead after each of the walk's moves at its start (`ReachAfter`). */
+function reachAfterMoves(
+  lesson: Lesson,
+  walk: ReturnType<typeof guideLines>,
+  reachAt: ReturnType<typeof reachOf>,
+): ReachAfter {
+  const trapKeys = [...walk.lines.keys()].filter((key) => key !== walk.start);
+  const traps = new Set(trapKeys);
+  const afterByPosition = reachAt.after(trapKeys, true);
+  const trapsFrom = trapsAhead(walk.moves, traps);
+  const moves = new Map(
+    walk.first.flatMap(({ move, to }): [Uci, TrapsAfter][] => {
+      const chance = afterByPosition.get(to);
+      if (chance === undefined) return [];
+      const names = trapsFrom(to).map((key) => lesson.positions[key].setup?.name);
+      return [[move.uci, { chance, names }]];
+    }),
+  );
+  return { traps, moves };
+}
+
+/**
+ * The traps each position leads to along `moves` that games play, nearest
+ * first, each way stopping at the first it gets to, as `steeredReach` counts.
+ */
+function trapsAhead(moves: readonly Move[], traps: ReadonlySet<PositionKey>) {
+  const out = new Map<PositionKey, PositionKey[]>();
+  for (const move of moves) if (move.share > 0) append(out, move.from, move.to);
+  return (from: PositionKey): PositionKey[] => {
+    if (traps.has(from)) return [from];
+    const queue = [from];
+    const seen = new Set(queue);
+    const found: PositionKey[] = [];
+    for (const key of queue) {
+      for (const to of out.get(key) ?? []) {
+        if (seen.has(to)) continue;
+        seen.add(to);
+        if (traps.has(to)) found.push(to);
+        else queue.push(to);
+      }
+    }
+    return found;
+  };
 }
 
 /** The marked mistake `move` at `key` as a cue, its share in `band` where counted. */
@@ -319,8 +408,17 @@ const byRank = rankBy<SetupOpportunity | MistakeOpportunity>(({ line }) => line)
  * position where the mistake is played (`enters`); either side's leads on
  * toward it (`leads`), named by that set-up's name where it has one.
  */
-export type RouteStep =
-  { readonly kind: 'enters' } | { readonly kind: 'leads'; readonly name?: string };
+export type RouteStep = { readonly kind: 'enters' } | LeadsStep;
+
+/** A move that leads on toward an opportunity (`RouteStep`). */
+export interface LeadsStep {
+  readonly kind: 'leads';
+  /** The opportunity it heads for: the position its mistake is played in. */
+  readonly to: PositionKey;
+  readonly name?: string;
+  /** The opponent's move leaves the learner a move that sets a trap. */
+  readonly next?: true;
+}
 
 /**
  * Each position of `lesson`'s guide where a guide move, the learner's or the
@@ -355,19 +453,26 @@ function walkRoutes(lesson: Lesson): Map<PositionKey, Map<Uci, RouteStep>> {
       else into.set(step.to, [step]);
     }
   }
-  // Each position that heads for an opportunity: the name of the nearest.
-  const nearest = new Map([...targets].map((key) => [key, lesson.positions[key].setup?.name]));
+  // Each position that heads for an opportunity: the nearest.
+  const nearest = new Map([...targets].map((key) => [key, key]));
+  // Where the learner's next move enters one. Complete before any other position
+  // is walked, as the targets come first in the queue.
+  const oneFromTarget = new Set<PositionKey>();
   const queue = [...targets];
   for (const to of queue) {
-    const name = nearest.get(to);
+    const target = nearest.get(to)!;
+    const name = lesson.positions[target].setup?.name;
     for (const { from, move } of into.get(to) ?? []) {
       // Only the learner's move reaches a target, where the opponent is to move.
-      const step: RouteStep = targets.has(to) ? { kind: 'enters' } : { kind: 'leads', name };
+      const step: RouteStep = targets.has(to)
+        ? { kind: 'enters' }
+        : { kind: 'leads', to: target, name, ...(oneFromTarget.has(to) && { next: true }) };
+      if (targets.has(to)) oneFromTarget.add(from);
       const steps = found.get(from);
       if (steps) steps.set(move.uci, step);
       else found.set(from, new Map([[move.uci, step]]));
       if (!nearest.has(from)) {
-        nearest.set(from, name);
+        nearest.set(from, target);
         queue.push(from);
       }
     }
@@ -543,6 +648,8 @@ function guideLines(
     start,
     moves,
     plies: DETOUR * levels.length,
+    /** The walk's moves at its start. */
+    first: levels[0] ?? [],
     lines: linesInto(reached, wanted),
     /** Where the line into `key` (`lines`) last moved from: none at the walk's start. */
     before: (key: PositionKey) => reached.get(key)?.from,
