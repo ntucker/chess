@@ -33,11 +33,11 @@ const MIN_APART = 0.1;
 
 /**
  * Pairs that may look alike, since they never share a shape (Tone's rule in
- * src/board/drawing.ts, where a label's text counts as shape): `plan` draws dashed, numbered arrows and route
- * labels ("→c5"); `target` draws rings, crosshairs, tints and labels that
- * name a target ("target", "3 v 3").
- * Both mark what a side aims at, and keeping them apart by tone would turn
- * one of them red or pale.
+ * src/board/drawing.ts, where a label's text counts as shape): `plan` draws
+ * dashed, numbered arrows and route labels ("→c5"); `target` draws rings,
+ * crosshairs, tints and labels that name a target ("target", "3 v 3"). Both
+ * mark what a side aims at, and keeping them apart by tone would turn one of
+ * them red or pale.
  */
 const SHAPE_APART = new Set<`${Tone}/${Tone}`>(['plan/target']);
 
