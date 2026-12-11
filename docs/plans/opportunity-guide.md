@@ -43,6 +43,9 @@ scores are in [opportunities.md](opportunities.md); this plan changes only how t
   alternatives stay in sight; else the line ends. A reply shows their move (red with "?" when a
   mistake), our answer in green, their share, a cost chip (−53) or # for mate, and a shield on the
   best defence.
+- In Explore, a candidate move on the way to any of the lesson's traps, ours or theirs, shows the
+  chance games reach one once it is played, counting only the opponent's moves; where our next move
+  sets one it reads "You set X next" instead (Nathaniel, 2026-12-10; #404–#407, #409).
 - The best defence is the first line of the set-up's full search, stored even when no game plays it.
 - State: the address holds the opened opportunity, `gameReducer` the game, `peek` the pointed row.
   Everything else is derived. A preview never changes the game. `guidance.ts` alone hides; the mode
@@ -95,9 +98,11 @@ number. Done: #350. Practice hides both, since they give the trap away.
 ### Piece 9: Practice inside a guide
 
 Done: #364. In Practice an open guide lists only the replies a run passes (`countedReplies`), each
-with its mark, and no answers or tree. The opponent steers to before the entering move. Done also
-in #371 for saved and found guides. Not as planned: there a reply counts by its one source's share
-(10%+ or most played), since that guide has no games over every band and sources never mix.
+with its mark, and no answers, tree or meters. Its walk keeps the lesson's book moves beside the
+guide's; one the guide's lines don't go on from ends its line (#369). The opponent steers to before
+the entering move. Done also in #371 for saved and found guides. Not as planned: there a reply
+counts by its one source's share (10%+ or most played), since that guide has no games over every
+band and sources never mix.
 
 ### Piece 10: Saved and live set-ups
 
