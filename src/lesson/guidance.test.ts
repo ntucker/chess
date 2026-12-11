@@ -22,7 +22,7 @@ import {
   topMistakes,
   verdictSearch,
 } from './guidance';
-import type { BoardIdea } from './mistakes';
+import type { BoardIdea, BoardNote } from './mistakes';
 import type { TrapStep } from './opportunityGuide';
 import { type Candidate, engineCandidates } from './select';
 import {
@@ -958,6 +958,24 @@ describe('verdictSearch', () => {
     expect(verdictSearch(at(), false, true, () => 'final')).toBeUndefined();
   });
 
+  it('searches on where a mistake leads until it names the reply that punishes it', () => {
+    const verdict = (refutation?: string): EngineVerdict => ({
+      quality: 'mistake',
+      change: { label: '\u22122.0', description: '' },
+      loss: 0.2,
+      ...(refutation && { refutation }),
+    });
+    const judged = (refutation?: string) =>
+      shown(
+        ADVANCE,
+        'explore',
+        {},
+        { engine: { verdicts: new Map([['c8f5', verdict(refutation)]]) } },
+      );
+    expect(verdictSearch(judged(), false, true, none)).toBe('c8f5');
+    expect(verdictSearch(judged('b2b3'), false, true, none)).toBe('c6c5');
+  });
+
   it('searches nothing where the list shows no verdicts', () => {
     expect(verdictSearch(shown(ADVANCE, 'practice'), false, true, none)).toBeUndefined();
   });
@@ -1008,7 +1026,6 @@ describe('topMistakes', () => {
 
 describe('markedTrap', () => {
   // White's c3 trap: ...Nxe5? is punished by Nxe5. The sample's learner plays Black.
-  const NXE5 = { uci: 'f3e5', san: 'Nxe5', ply: 17 };
   const answer = new Map<string, TrapStep>([
     ['f3e5', { kind: 'answer', mates: false, punishes: { uci: 'c6e5', san: 'Nxe5', ply: 16 } }],
   ]);
@@ -1026,9 +1043,9 @@ describe('markedTrap', () => {
       board,
       answer: 'f3e5',
     });
-    expect(shown(fallen, 'explore', {}, { refutation: 'f3e5' }).markedTrap).toEqual({
+    expect(shown(fallen, 'explore', {}, { refutation: 'd1d2' }).markedTrap).toEqual({
       board,
-      answer: 'f3e5',
+      answer: 'd1d2',
     });
     expect(shown(fallen, 'explore').markedTrap).toBeUndefined();
   });
@@ -1039,13 +1056,11 @@ describe('markedTrap', () => {
     const engine = { verdicts: new Map([['c6e5', mistake]]) };
     const held = shown(TRAP, 'explore', {}, { pointer, engine });
     expect(held.markedTrap).toEqual({ board: keyAfter(...fallen), answer: 'f3e5' });
-    // The opponent's mistake a lesson's opportunity answers: White's 10.Nxe5? after ...Nxe5,
-    // answered by ...Bxd1 (made up for the test).
+    // The opponent's mistake a lesson's opportunity answers: say White's 10.Nxe5?, which
+    // ...Bxd1 punishes (a step made up for the test, as an opportunity tree would hold it).
+    const BXD1 = { uci: 'g4d1', san: 'Bxd1', ply: 19 };
     const reply = new Map<string, TrapStep>([
-      [
-        'f3e5',
-        { kind: 'reply', cost: 0.2, mates: false, best: false, answer: { ...NXE5, uci: 'g4d1' } },
-      ],
+      ['f3e5', { kind: 'reply', cost: 0.2, mates: false, best: false, answer: BXD1 }],
     ]);
     const replied = shown(
       fallen,
@@ -1063,6 +1078,26 @@ describe('markedTrap', () => {
     expect(dragged.markedTrap).toEqual({ board: sampleView(fallen).key, answer: 'f3e5' });
     // A candidate no one answers marks none.
     expect(shown(TRAP, 'explore', {}, { pointer }).markedTrap).toBeUndefined();
+  });
+
+  it("marks only a pointed note's own trap, over a candidate's", () => {
+    const view = sampleView(ADVANCE);
+    const marked = (pointed?: BoardNote) =>
+      guidance({
+        picking: false,
+        view,
+        mode: 'explore',
+        switches: ALL_ON,
+        preview: preview(SAMPLE, view, { at: 'row', uci: 'c8f5' }),
+        engine: { verdicts: new Map([['c8f5', { ...mistake, refutation: 'b2b3' }]]) },
+        pointed,
+      });
+    expect(marked().markedTrap).toEqual({ board: keyAfter(...ADVANCE, 'Bf5'), answer: 'b2b3' });
+    // After 3...Bf5 the idea card's note is a plan, which has no trap.
+    const [plan] = marked().notes;
+    const pointing = marked(plan.note);
+    expect(pointing.pointed).toBe(plan.note);
+    expect(pointing.markedTrap).toBeUndefined();
   });
 
   it('marks a trap note pointed at: its mistake, answered by its next move', () => {
