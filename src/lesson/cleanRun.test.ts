@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { cleanLineEnds, inCleanRun } from './cleanRun';
+import { cleanLineEnds, cleanMistakes, inCleanRun } from './cleanRun';
 import type { Lesson, LessonMove, PositionKey } from './lesson';
 import { keyAfter, SAMPLE, uci } from './lesson.fixture';
 
@@ -63,6 +63,16 @@ describe('cleanLineEnds', () => {
     expect(ends([reply('d4', [95, 0]), reply('Nc3', [5, 0]), reply('f4')])).toEqual(
       [after('d4'), after('f4')].sort(),
     );
+  });
+});
+
+describe('cleanMistakes', () => {
+  it("finds the opponent's marked mistakes a clean run plays, not one too rare to count", () => {
+    const nc3 = { ...reply('Nc3', [30, 2]), mistake: { cost: 0.2 } };
+    const f4 = { ...reply('f4', [8, 0]), mistake: { cost: 0.3 } };
+    expect(cleanMistakes(lesson([reply('d4', [50, 10]), nc3, f4]), keyAfter())).toEqual([
+      { at: keyAfter('e4', 'c6'), move: nc3 },
+    ]);
   });
 });
 

@@ -13,8 +13,8 @@ import { sameTraps } from '@/opportunity/families';
 import { cached } from './cache';
 import { cleanLineEnds, cleanMistakes, countedReplies } from './cleanRun';
 import type { Lesson, LessonMove, LessonPosition, PositionKey, SetupNode, Uci } from './lesson';
-import type { GuideReply, OpportunityGuide } from './opportunityGuide';
 import { mistakeLine } from './mistakes';
+import type { GuideReply, OpportunityGuide } from './opportunityGuide';
 import { guideMove } from './select';
 import { setupTree } from './setupTree';
 
@@ -216,20 +216,18 @@ export function countedBranches(walk: Lesson, guide: OpportunityGuide): readonly
  * alone, never the lesson's. Worked out once per walk.
  */
 export function walkTraps(walk: Lesson): WalkTraps {
-  let traps = trapsOfWalks.get(walk);
-  if (traps) return traps;
-  const start = positionKey(parsePosition(walk.start)!);
-  const boards = cleanMistakes(walk, start).flatMap(({ at, move }) => {
-    const [, answer] = mistakeLine(walk, at, move);
-    return answer ? [{ key: lastStep([move.uci], readPositionKey(at)!).key, answer }] : [];
+  return cached(trapsOfWalks, walk, '', () => {
+    const start = positionKey(parsePosition(walk.start)!);
+    const boards = cleanMistakes(walk, start).flatMap(({ at, move }) => {
+      const [, answer] = mistakeLine(walk, at, move);
+      return answer ? [{ key: lastStep([move.uci], readPositionKey(at)!).key, answer }] : [];
+    });
+    return sameTraps(boards).map(
+      (trap) => new Set(trap.flatMap(({ key }) => cleanLineEnds(walk, key))),
+    );
   });
-  traps = sameTraps(boards).map(
-    (trap) => new Set(trap.flatMap(({ key }) => cleanLineEnds(walk, key))),
-  );
-  trapsOfWalks.set(walk, traps);
-  return traps;
 }
-const trapsOfWalks = new WeakMap<Lesson, WalkTraps>();
+const trapsOfWalks = new WeakMap<Lesson, Map<string, WalkTraps>>();
 
 /** Each trap's line ends (`walkTraps`). */
 export type WalkTraps = readonly ReadonlySet<PositionKey>[];
