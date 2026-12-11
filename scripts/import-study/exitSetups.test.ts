@@ -63,6 +63,31 @@ const hosts = (heard: Request[] = [], first: Answers = known) =>
 
 const asking = () => {};
 
+/** White's guide from the start, as [the moves before, a move, whether it is a book move]. */
+function whiteGuide(lines: readonly (readonly [string, string, boolean?])[]): Lesson {
+  const positions: Record<PositionKey, LessonPosition> = {};
+  for (const [before, san, book] of lines) {
+    const key = reached(before).key;
+    const move = { uci: uciOf(`${before} ${san}`), ...(book && { book: true }) };
+    positions[key] = at([...(positions[key]?.moves ?? []), move]);
+  }
+  return { ...testLesson(positions), side: 'white' };
+}
+
+/** The fixture's answers with these games played after each line, and none elsewhere. */
+const counted = (counts: Record<string, Record<string, number>>): Answers => ({
+  ...known,
+  replies: (spot) => {
+    const before = Object.keys(counts).find((sans) => reached(sans).key === spot.key);
+    const played = before === undefined ? {} : counts[before];
+    return repliesFrom(
+      spot.key,
+      Object.fromEntries(Object.entries(played).map(([san, n]) => [uciOf(`${before} ${san}`), n])),
+      MIN_GAMES,
+    );
+  },
+});
+
 describe('exitsOf', () => {
   it('finds the opponent moves off the guide that some band plays often, past where the lesson is picked', async () => {
     const exits = await exitsOf(exitLesson(), hosts(), [PICK], asking);
@@ -109,7 +134,7 @@ describe('exitsOf', () => {
 
   it('keeps the first line into an exit, and the share a band was asked for when a later move order leaves it unasked', async () => {
     // White's guide 1.Nf3 {Nf6, g6} 2.g3 {g6, Nf6} 3.Bg2, after which 3...d5 leaves it.
-    const lines = [
+    const lesson = whiteGuide([
       ['', 'Nf3', true],
       ['Nf3', 'Nf6'],
       ['Nf3', 'g6'],
@@ -119,38 +144,17 @@ describe('exitsOf', () => {
       ['Nf3 g6 g3', 'Nf6'],
       ['Nf3 Nf6 g3 g6', 'Bg2', true],
       ['Nf3 Nf6 g3 g6 Bg2', 'Bg7'],
-    ] as const;
-    const positions: Record<PositionKey, LessonPosition> = {};
-    for (const [before, san, book] of lines) {
-      const key = reached(before).key;
-      const move = { uci: uciOf(`${before} ${san}`), ...(book && { book: true }) };
-      positions[key] = at([...(positions[key]?.moves ?? []), move]);
-    }
-    const lesson = { ...testLesson(positions), side: 'white' as const };
-    const band = (counts: Record<string, Record<string, number>>): Answers => ({
-      ...known,
-      replies: (spot) => {
-        const before = Object.keys(counts).find((sans) => reached(sans).key === spot.key);
-        const played = before === undefined ? {} : counts[before];
-        return repliesFrom(
-          spot.key,
-          Object.fromEntries(
-            Object.entries(played).map(([san, n]) => [uciOf(`${before} ${san}`), n]),
-          ),
-          MIN_GAMES,
-        );
-      },
-    });
+    ]);
     const exit = 'Nf3 Nf6 g3 g6 Bg2';
     // The first band gets to 3.Bg2 most by 1...Nf6, the second by 1...g6, which it
     // reaches by 1...Nf6 too rarely to be asked there: half its games play 3...d5.
-    const first = band({
+    const first = counted({
       Nf3: { Nf6: 500, g6: 500 },
       'Nf3 Nf6 g3': { g6: 1000 },
       'Nf3 g6 g3': { Nf6: 500, d6: 500 },
       [exit]: { Bg7: 990, d5: 10 },
     });
-    const second = band({
+    const second = counted({
       Nf3: { Nf6: 500, g6: 500 },
       'Nf3 Nf6 g3': { g6: 10, d6: 990 },
       'Nf3 g6 g3': { Nf6: 1000 },
@@ -162,6 +166,25 @@ describe('exitsOf', () => {
     expect(d5?.line).toEqual(reached('Nf3 g6 g3 Nf6 Bg2 d5').line);
     // 50.5% of the second band's games get to 3.Bg2, by either move order.
     expect(d5?.reach).toBeCloseTo(0.505 * 0.5);
+  });
+
+  it('leaves out a move into a position the guide reaches by another move order', async () => {
+    // 2...g6 isn't listed after 1...Nf6 2.g3, but the guide gets there by 1...g6 2.g3 Nf6.
+    const lesson = whiteGuide([
+      ['', 'Nf3', true],
+      ['Nf3', 'Nf6'],
+      ['Nf3', 'g6'],
+      ['Nf3 Nf6', 'g3', true],
+      ['Nf3 g6', 'g3', true],
+      ['Nf3 Nf6 g3', 'd6'],
+      ['Nf3 g6 g3', 'Nf6'],
+    ]);
+    const answers = counted({
+      Nf3: { Nf6: 500, g6: 500 },
+      'Nf3 Nf6 g3': { g6: 500, d6: 500 },
+      'Nf3 g6 g3': { Nf6: 1000 },
+    });
+    expect(await exitsOf(lesson, [fakeHost(answers)], [[]], asking)).toEqual([]);
   });
 
   it('asks nothing before where the lesson is picked', async () => {
