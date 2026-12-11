@@ -17,7 +17,7 @@ project on this repo. Plain agent sessions follow `AGENTS.md` alone.
   comment that starts with `**Staff Reviewer:**`, not counting those that go on `superseded by` or
   `adversarial`. It approves when it reads `LGTM <head>` or `LGTM+FOLLOW_UP <head>` (`at <head>`
   also counts; `<head>` is 7 or more characters of the head SHA). `reviewing` means wait, and so
-  does an `adversarial` comment that reads `CHANGE_THIS_PR`. Lead's end-to-end comments don't gate autoland.
+  does an `adversarial` comment that reads `CHANGE_THIS_PR`.
 
 - PR preview: `https://ntucker.github.io/chess/pr-preview/pr-<N>/`. It serves the head when the
   `github-actions[bot]` preview comment names the head and the latest Pages build
