@@ -107,7 +107,7 @@ describe('exitsOf', () => {
     ]);
   });
 
-  it('keeps the share a band was asked for when a later move order leaves it unasked', async () => {
+  it('keeps the first line into an exit, and the share a band was asked for when a later move order leaves it unasked', async () => {
     // White's guide 1.Nf3 {Nf6, g6} 2.g3 {g6, Nf6} 3.Bg2, after which 3...d5 leaves it.
     const lines = [
       ['', 'Nf3', true],

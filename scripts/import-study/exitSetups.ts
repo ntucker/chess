@@ -237,7 +237,8 @@ function guideWalk(
       const to = legalChild(node, uci, 0);
       shares.forEach((share, band) => share && take(band, node, to, share, false));
       if (!listed.has(uci)) {
-        // A band a later walk leaves unasked keeps the share an earlier walk asked it for.
+        // The exit keeps the first line into it, and a band a later walk leaves unasked the
+        // share an earlier walk asked it for.
         const id = `${node.key} ${uci}`;
         const earlier = offGuide.get(id);
         offGuide.set(id, {
