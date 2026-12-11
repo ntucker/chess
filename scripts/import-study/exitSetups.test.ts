@@ -107,6 +107,61 @@ describe('exitsOf', () => {
     ]);
   });
 
+  it('keeps the share a band was asked for when a later move order leaves it unasked', async () => {
+    // White's guide 1.Nf3 {Nf6, g6} 2.g3 {g6, Nf6} 3.Bg2, after which 3...d5 leaves it.
+    const lines = [
+      ['', 'Nf3', true],
+      ['Nf3', 'Nf6'],
+      ['Nf3', 'g6'],
+      ['Nf3 Nf6', 'g3', true],
+      ['Nf3 g6', 'g3', true],
+      ['Nf3 Nf6 g3', 'g6'],
+      ['Nf3 g6 g3', 'Nf6'],
+      ['Nf3 Nf6 g3 g6', 'Bg2', true],
+      ['Nf3 Nf6 g3 g6 Bg2', 'Bg7'],
+    ] as const;
+    const positions: Record<PositionKey, LessonPosition> = {};
+    for (const [before, san, book] of lines) {
+      const key = reached(before).key;
+      const move = { uci: uciOf(`${before} ${san}`), ...(book && { book: true }) };
+      positions[key] = at([...(positions[key]?.moves ?? []), move]);
+    }
+    const lesson = { ...testLesson(positions), side: 'white' as const };
+    const band = (counts: Record<string, Record<string, number>>): Answers => ({
+      ...known,
+      replies: (spot) => {
+        const before = Object.keys(counts).find((sans) => reached(sans).key === spot.key);
+        const played = before === undefined ? {} : counts[before];
+        return repliesFrom(
+          spot.key,
+          Object.fromEntries(
+            Object.entries(played).map(([san, n]) => [uciOf(`${before} ${san}`), n]),
+          ),
+          MIN_GAMES,
+        );
+      },
+    });
+    const exit = 'Nf3 Nf6 g3 g6 Bg2';
+    // The first band gets to 3.Bg2 most by 1...Nf6, the second by 1...g6, which it
+    // reaches by 1...Nf6 too rarely to be asked there: half its games play 3...d5.
+    const first = band({
+      Nf3: { Nf6: 500, g6: 500 },
+      'Nf3 Nf6 g3': { g6: 1000 },
+      'Nf3 g6 g3': { Nf6: 500, d6: 500 },
+      [exit]: { Bg7: 990, d5: 10 },
+    });
+    const second = band({
+      Nf3: { Nf6: 500, g6: 500 },
+      'Nf3 Nf6 g3': { g6: 10, d6: 990 },
+      'Nf3 g6 g3': { Nf6: 1000 },
+      [exit]: { Bg7: 500, d5: 500 },
+    });
+    const exits = await exitsOf(lesson, [fakeHost(first), fakeHost(second)], [[]], asking);
+    const d5 = exits.find(({ line }) => line.at(-1) === uciOf(`${exit} d5`));
+    // 50.5% of the second band's games get to 3.Bg2, by either move order.
+    expect(d5?.reach).toBeCloseTo(0.505 * 0.5);
+  });
+
   it('asks nothing before where the lesson is picked', async () => {
     const heard: Request[] = [];
     await exitsOf(exitLesson(), hosts(heard), [PICK], asking);

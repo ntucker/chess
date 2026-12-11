@@ -116,7 +116,9 @@ export interface SetupSource {
 /**
  * The set-ups `sources` enter, in their order, measured on `hosts` and kept
  * as `measureEntering` keeps them, each set-up position once: none `known`
- * already, and the first line into one measures it. Sources stop once the
+ * already, and the first line into one that keeps it. A line into a position
+ * that isn't kept leaves it to the next, since the move before decides the
+ * payoff and the cost (`measureSetup`). Sources stop once the
  * step has asked for `budget` answers (`budgeted`), and the rest are
  * reported as skipped. With `scouts` (`HostGroup.scouts`), each source is
  * measured first by a scout, up to `SCOUTED - 1` sources ahead, in every
@@ -142,7 +144,7 @@ export async function measureSources(
   const setups: SetupFragment[] = [];
   const bestPlay: Record<PositionKey, number> = {};
   const skipped: Uci[][] = [];
-  const measured = new Set(known);
+  const kept = new Set(known);
   let asked = 0;
   let differing = 0;
   const asking = (missing: number) => {
@@ -159,11 +161,11 @@ export async function measureSources(
       scouting?.ahead(index);
       for (const line of await source.entering(hosts, asking, false)) {
         const key = walkTo(lesson.start, line)!.key;
-        if (measured.has(key)) continue;
-        measured.add(key);
+        if (kept.has(key)) continue;
         const at = await measureEntering(lesson, line, hosts, order, asking);
         Object.assign(bestPlay, at.bestPlay);
         if (!at.kept) continue;
+        kept.add(key);
         differing += at.kept.differing;
         setups.push(at.kept.setup);
       }

@@ -11,8 +11,9 @@
  * the position the lesson reaches (./transpositions) → on a recipe that sets
  * `opportunities`, write the opportunity finder's finds into the tree
  * (./finds) → measure every other mark's cost and gains (./finds) → write
- * the set-ups the book moves enter, on every lesson, and score each position
- * a set-up lies ahead of (./guideSetups) → pick book moves again past the
+ * the set-ups the book moves enter (./guideSetups) and those past where games
+ * leave the guide (./exitSetups), on every lesson, and score each position
+ * a set-up lies ahead of → pick book moves again past the
  * replies the finds and set-ups booked → write
  * the idea of each book move nothing explains with AI
  * (./explain) → name and explain each set-up with AI (./explain/setups) → drop variation names no position carries (./emptyVariations)

@@ -236,8 +236,16 @@ function guideWalk(
       const shares = replies.map((answer) => answer!.shares[uci] ?? 0);
       const to = legalChild(node, uci, 0);
       shares.forEach((share, band) => share && take(band, node, to, share, false));
-      if (!listed.has(uci)) offGuide.set(`${node.key} ${uci}`, { node, uci, shares });
-      else
+      if (!listed.has(uci)) {
+        // A band a later walk leaves unasked keeps the share an earlier walk asked it for.
+        const id = `${node.key} ${uci}`;
+        const before = offGuide.get(id);
+        offGuide.set(id, {
+          node: before?.node ?? node,
+          uci,
+          shares: shares.map((share, band) => Math.max(share, before?.shares[band] ?? 0)),
+        });
+      } else
         queue.push({
           node: to,
           depth: depth + 1,

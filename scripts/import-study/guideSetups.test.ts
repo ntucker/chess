@@ -12,7 +12,7 @@ import { type Answers, repliesFrom, type Request } from '@/opportunity/walk';
 
 import { at, testLesson } from './fixture';
 import { fakeHost } from './finderHost.fixture';
-import { boardScores, guideSetups } from './guideSetups';
+import { boardScores, guideSetups, measureSources } from './guideSetups';
 
 const uciOf = (sans: string) => reached(sans).line.at(-1)!;
 
@@ -147,6 +147,21 @@ describe('guideSetups', () => {
     // A scout asks what the measure does, so the measure reads what it fetched.
     const id = ({ kind, spot }: Request) => `${kind} ${spot.key}`;
     expect(new Set(scouted.map(id))).toEqual(new Set(heard.map(id)));
+  });
+
+  it('keeps each set-up position once', async () => {
+    const lesson = staffordLesson();
+    const into = (sans: string) => {
+      const { line } = reached(sans);
+      return { line, entering: async () => [line] };
+    };
+    const twice = [into(`${OPENING} d3 Bc5`), into(`${OPENING} d3 Bc5`)];
+    expect(
+      (await measureSources(lesson, twice, hosts(), { budget: Infinity })).setups,
+    ).toHaveLength(1);
+  });
+    expect(setups).toEqual([]);
+    expect(asked).toBeGreaterThan(0);
   });
 
   it('measures book moves nearest the start first, and skips the rest once the budget is spent', async () => {
