@@ -3237,7 +3237,7 @@ __metadata:
 
 "@reactive/silk-native@file:./vendor/reactive-silk-native.tgz::locator=opening-night%40workspace%3A.":
   version: 0.0.0
-  resolution: "@reactive/silk-native@file:./vendor/reactive-silk-native.tgz#./vendor/reactive-silk-native.tgz::hash=ef1a3e&locator=opening-night%40workspace%3A."
+  resolution: "@reactive/silk-native@file:./vendor/reactive-silk-native.tgz#./vendor/reactive-silk-native.tgz::hash=e29eaf&locator=opening-night%40workspace%3A."
   dependencies:
     "@radix-ui/react-dismissable-layer": "npm:^1.1.18"
     "@radix-ui/react-focus-scope": "npm:^1.3.1"
@@ -3252,7 +3252,7 @@ __metadata:
   peerDependenciesMeta:
     react-dom:
       optional: true
-  checksum: 10c0/a2e28f887b54efe3c59a1a365ba9a35b8ad93169948d1888d940c16edbf4347cdbe00f2bf1a95a3d5de572e9f436271a918c0d4105feee9d25a925757f6c9c3f
+  checksum: 10c0/8c2a9ad50cd7cf3b0eae5a3e9e54b1a411b8914cad7ce650ca2ebd09a753e7d415c86cf24494391ecefab6ea5de9afb6a0591d0c3c51f65dae8e0386cc6509a1
   languageName: node
   linkType: hard
 
