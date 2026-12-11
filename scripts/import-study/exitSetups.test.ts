@@ -7,7 +7,13 @@ import { RATING_BANDS } from '@/lichess/explorer';
 import { MIN_GAMES } from '@/opportunity/limits';
 import { at as reached } from '@/opportunity/opportunity.fixture';
 import { known, OPENING } from '@/opportunity/setups.fixture';
-import { type Answers, maiaReplies, repliesFrom, type Request } from '@/opportunity/walk';
+import {
+  type Answers,
+  maiaReplies,
+  type Replies,
+  repliesFrom,
+  type Request,
+} from '@/opportunity/walk';
 
 import { exitSetups, exitsOf } from './exitSetups';
 import { at, testLesson } from './fixture';
@@ -106,14 +112,16 @@ describe('exitsOf', () => {
     const before = PICK.slice(0, -2);
     expect(await exitsOf(exitLesson(), hosts(), [before], asking)).toEqual([]);
     // Maia plays it every time, and past it, where the games along the way are too few too, 5.d3 60% of the time.
+    const estimates: Record<string, Replies> = {
+      [reached(OPENING.split(' ').slice(0, -2).join(' ')).key]: maiaReplies({ [PICK.at(-2)!]: 1 }),
+      [reached(OPENING).key]: maiaReplies({
+        [uciOf(`${OPENING} d3`)]: 0.6,
+        [uciOf(`${OPENING} Nc3`)]: 0.4,
+      }),
+    };
     const maia: Answers = {
       ...known,
-      estimate: (spot) =>
-        spot.key === reached(OPENING.split(' ').slice(0, -2).join(' ')).key
-          ? maiaReplies({ [PICK.at(-2)!]: 1 })
-          : spot.key === reached(OPENING).key
-            ? maiaReplies({ [uciOf(`${OPENING} d3`)]: 0.6, [uciOf(`${OPENING} Nc3`)]: 0.4 })
-            : known.estimate(spot),
+      estimate: (spot) => estimates[spot.key] ?? known.estimate(spot),
     };
     expect(await exitsOf(exitLesson(), hosts([], maia), [before], asking)).toEqual([
       { line: reached(`${OPENING} d3`).line, reach: 0.6 },

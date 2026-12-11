@@ -137,8 +137,11 @@ export async function exitsOf(
       const to = reply.next.key;
       const share = reach(to, false);
       if (share < EXIT_REACH) continue;
-      const line = exits.get(to)?.line ?? reply.next.line;
-      exits.set(to, { line, reach: Math.max(share, exits.get(to)?.reach ?? 0) });
+      const earlier = exits.get(to);
+      exits.set(to, {
+        line: earlier?.line ?? reply.next.line,
+        reach: Math.max(share, earlier?.reach ?? 0),
+      });
     }
   return [...exits.values()].sort(rankBy<Exit>(({ line }) => line));
 }

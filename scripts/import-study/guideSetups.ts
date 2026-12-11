@@ -48,7 +48,7 @@ import { choiceOrder, mergeLines, withAnswers, withBestDefence, withGames } from
 export const SETUP_BUDGET = 20_000;
 
 /** How many of `requests` the budget counts: lichess's replies and full searches. */
-export const budgeted = (requests: readonly Request[]) =>
+const budgeted = (requests: readonly Request[]) =>
   requests.filter(({ kind }) => kind === 'replies' || kind === 'full').length;
 
 export interface GuideSetups {
