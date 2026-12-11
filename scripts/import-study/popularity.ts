@@ -209,9 +209,8 @@ export async function addPopularity(
     if (!countedByPopularity(lesson, key)) return undefined;
     return hasChoice(lesson.positions[key]) ? ONE_GAME : MIN_GAMES;
   };
-  const learners = (key: PositionKey) => learnerToMove(lesson, key);
-  await crawl((key) => (learners(key) ? undefined : floor(key)));
-  await crawl((key) => (learners(key) ? floor(key) : undefined));
+  await crawl((key) => (learnerToMove(lesson, key) ? undefined : floor(key)));
+  await crawl((key) => (learnerToMove(lesson, key) ? floor(key) : undefined));
   return {
     ...lesson,
     popularity: { ratingBands: RATING_BANDS, speeds: SPEEDS, date: date() },

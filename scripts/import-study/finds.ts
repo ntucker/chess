@@ -232,8 +232,8 @@ export async function addPathCounts(
 /**
  * `lesson` with every position that carries counts popularity won't count
  * afresh (`countedByPopularity`: a find's path where the learner has no
- * choice, or where it ends) counted afresh, for a popularity rerun: the rerun's save keeps only
- * the answers asked, so no count outlives its answer.
+ * choice, or a line's end) counted afresh, for a popularity rerun: the
+ * rerun's save keeps only the answers asked, so no count outlives its answer.
  */
 export const recountCounted = (lesson: Lesson, explorer: Explorer): Promise<Lesson> =>
   recountKeepingLines(

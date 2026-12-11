@@ -6,7 +6,7 @@ import { positionHash } from '@/progress/progress';
 import { linePlace, walkClean } from './cleanRun';
 import { countedBranches, guideWalk, sourceWalk } from './guideWalk';
 import type { Lesson, SetupNode } from './lesson';
-import { keyAfter, readShippedLesson, uci, uciLine } from './lesson.fixture';
+import { keyAfter, readShippedLesson, uci, uciLine, withMoves } from './lesson.fixture';
 import { guideMarks, steering } from './marks';
 import { guideOrder } from './mistakes';
 import { BC5, START, storingLines } from './opportunityGuide.fixture';
@@ -176,16 +176,9 @@ describe('sourceWalk', () => {
 
   it("drops the lesson's Maia estimates with its games, so sources never mix", () => {
     const at = keyAfter(...BC5);
-    const estimated: Lesson = {
-      ...STAFFORD,
-      positions: {
-        ...STAFFORD.positions,
-        [at]: {
-          ...STAFFORD.positions[at],
-          moves: STAFFORD.positions[at].moves.map((move) => ({ ...move, estimate: [500] })),
-        },
-      },
-    };
+    const estimated = withMoves(STAFFORD, at, (moves) =>
+      moves.map((move) => ({ ...move, estimate: [500] })),
+    );
     const moves = sourceWalk(estimated, saved).positions[at].moves;
     expect(moves.every(({ estimate }) => estimate === undefined)).toBe(true);
   });
