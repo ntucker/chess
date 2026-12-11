@@ -345,15 +345,16 @@ export const listsTopMoves = (view: LessonView, mode: LessonMode) =>
 export type Searched = 'none' | 'started' | 'final' | 'failed';
 
 /**
- * The listed candidate to search where it leads next, for its verdict: one
- * the board's analysis doesn't judge (`Guidance.verdicts`), or judges a
- * mistake without the reply that punishes it (its `refutation`), once the
- * board's own searches are done (`ready`: its analysis final, its move
- * labelled or that label's search given up), since the engine runs the
- * newest search asked for. One search at a time: a search already started
- * runs on, so pointing at row after row
- * doesn't keep restarting them; then the row pointed at, even one whose
- * search gave up (pointing tries it again); then the first not searched.
+ * The candidate to search where it leads next, for its verdict: listed, or
+ * pointed at or dragged even where the list hides it; one the board's
+ * analysis doesn't judge (`Guidance.verdicts`), or judges a mistake without
+ * the reply that punishes it (its `refutation`), once the board's own
+ * searches are done (`ready`: its analysis final, its move labelled or that
+ * label's search given up), since the engine runs the newest search asked
+ * for. One search at a time: a search already started runs on, so pointing
+ * at row after row doesn't keep restarting them; then the row pointed at,
+ * even one whose search gave up (pointing tries it again); then the first
+ * not searched.
  */
 export function verdictSearch(
   shown: Guidance,
@@ -474,8 +475,8 @@ export function guidance(input: GuidanceInput): Guidance {
   const withRare = choices ? view.candidates : [];
   const candidates = withRare.filter(({ rare }) => !rare);
   const trap = view.trap && trapShown(view, view.trap) ? view.trap : undefined;
-  const trapCard = trap ? [{ idea: trap.trap, at: trap.note.after }] : [];
-  const playable = [...ideas.filter(playsBack), ...trapCard];
+  const landed = trap ? [{ idea: trap.trap, at: trap.note.after }] : [];
+  const playable = [...ideas.filter(playsBack), ...landed];
   const playing = playingNote && notePlayback(playable, playingNote);
   // A note with nothing to draw on the board's position leaves the board as it
   // is: a text note, or one about another position (the one a move was played in).
@@ -531,10 +532,9 @@ export function guidance(input: GuidanceInput): Guidance {
         pointed: pointedNote,
         playable,
         // The position's own traps, whatever notes a previewed move shows.
-        traps: [
-          ...view.notes.flatMap((shown) => noteIdeas(shown, allowed)).filter(playsBack),
-          ...trapCard,
-        ],
+        lessonTraps: [...view.notes.flatMap((shown) => noteIdeas(shown, allowed)), ...landed]
+          .map(ideaTrap)
+          .filter((marked) => marked !== undefined),
       })
     : undefined;
   return {
@@ -571,20 +571,22 @@ export function guidance(input: GuidanceInput): Guidance {
 }
 
 /**
- * The trap whose pieces the board marks, in Explore with "Arrows" on. An
- * opportunity row marks its own (`rowTrap`), and nothing else; so does a note
- * playing back the trap it plays, and one pointed at its own trap (`ideaTrap`). Otherwise it is the one a mistake falls into, wherever the
- * board shows it with the move that punishes it known, the lesson's before
- * Stockfish's. At rest, with a piece picked up, or holding the move that
- * punishes it, the board marks the mistake just played: the learner's answer
- * to it, else the lesson's trap, else the reply that punishes it
- * (`refutation`); on the learner's turn that is their own next move. Another
- * candidate previewed or dragged marks its own: a mistake of theirs the
- * lesson answers (its `TrapStep`), a trap the lesson marks, or else a move
- * Stockfish finds a mistake with one reply that punishes it (its verdict's
- * `refutation`), on either side. Example: in the Stafford after 7...Qh4
- * 8.Qf3?, the board marks ...Qxh2#'s king, knight and rook; so does holding
- * 8.Qf3? in the list before White plays it, or ...Qxh2# after it.
+ * The trap whose pieces the board marks, in Explore with "Arrows" on, if any.
+ * None while an opportunity row is previewed: the board draws the row's own
+ * (`rowTrap`). A note playing back marks the trap it plays, and one pointed
+ * at its own trap (`ideaTrap`), and nothing else.
+ *
+ * At rest, with a piece picked up, or holding the move that punishes it, the
+ * board marks the mistake just played: the learner's answer to it, else the
+ * lesson's trap, else Stockfish's reply that punishes it (`refutation`); on
+ * the learner's turn that is their own next move.
+ *
+ * Another candidate previewed or dragged marks its own mistake's trap: the
+ * answer the lesson's opportunities give it (its `TrapStep`), else the
+ * lesson's trap, else the one reply Stockfish finds punishes it (its
+ * verdict's `refutation`), on either side. Example: in the Stafford after
+ * 7...Qh4 8.Qf3?, the board marks ...Qxh2#'s king, knight and rook; so does
+ * holding 8.Qf3? in the list before White plays it, or ...Qxh2# after it.
  */
 function markedTrap({
   key,
@@ -595,7 +597,7 @@ function markedTrap({
   playing,
   pointed,
   playable,
-  traps,
+  lessonTraps,
 }: {
   readonly key: PositionKey;
   readonly preview?: Preview;
@@ -605,27 +607,26 @@ function markedTrap({
   readonly playing?: ShownPlayback;
   readonly pointed?: BoardNote;
   readonly playable: readonly ShownPlayback[];
-  readonly traps: readonly ShownPlayback[];
+  /** The lesson's traps on this position, each on the board its mistake leads to. */
+  readonly lessonTraps: readonly MarkedTrap[];
 }): MarkedTrap | undefined {
   if (previewedOpportunity(preview)) return undefined;
   if (playing) return ideaTrap(playing);
   if (pointed) return ideaTrap(notePlayback(playable.filter(isTrap), pointed));
-  // The lesson's trap whose mistake leads to `board`.
-  const lessonTrap = (board: PositionKey) =>
-    traps.map(ideaTrap).find((trap) => trap?.board === board);
-  const here = punishingAnswer(steps) ?? lessonTrap(key)?.answer ?? refutation;
+  const lessonTrap = (board: PositionKey) => lessonTraps.find((trap) => trap.board === board);
+  const answerHere = punishingAnswer(steps) ?? lessonTrap(key)?.answer ?? refutation;
   const candidate = previewedCandidate(preview);
-  const uci = candidate?.move.uci;
-  const step = uci === undefined ? undefined : steps?.get(uci);
-  if (!candidate || uci === here || (step && punishes(step))) {
-    const answer = uci ?? here;
-    return answer ? { board: key, answer } : undefined;
-  }
-  const { next } = candidate;
+  if (!candidate) return answerHere ? { board: key, answer: answerHere } : undefined;
+  const {
+    move: { uci },
+    next,
+  } = candidate;
+  const step = steps?.get(uci);
+  if (uci === answerHere || (step && punishes(step))) return { board: key, answer: uci };
   if (step?.kind === 'reply' && step.cost !== undefined && step.answer)
     return { board: next, answer: step.answer.uci };
-  const refuted = verdicts?.get(candidate.move.uci)?.refutation;
-  return lessonTrap(next) ?? (refuted ? { board: next, answer: refuted } : undefined);
+  const punisher = verdicts?.get(uci)?.refutation;
+  return lessonTrap(next) ?? (punisher ? { board: next, answer: punisher } : undefined);
 }
 
 /**
@@ -649,7 +650,8 @@ function punishingAnswer(steps: ReadonlyMap<Uci, TrapStep> | undefined): Uci | u
 /** Whether `step` is the learner's answer to a mistake. */
 const punishes = (step: TrapStep) => step.kind === 'answer' && !!step.punishes;
 
-const isTrap = ({ idea }: ShownPlayback) => idea.type === 'trap';
+/** Whether `shown` is a marked mistake's trap. */
+const isTrap = ({ idea }: ShownIdea) => idea.type === 'trap';
 
 const isCandidate = (view: LessonView, uci: Uci | undefined) =>
   view.candidates.some(({ move }) => move.uci === uci);
@@ -693,10 +695,10 @@ function boardShown({
   if (slidCandidate(preview)) return { candidates: [], drawn: ideas };
   if (lifted) return { candidates: liftable.filter(({ from }) => from === lifted), drawn: [] };
   if (!candidates.length) return { candidates, drawn: ideas };
-  if (showMoves) return { candidates, drawn: ideas.filter(({ idea }) => idea.type === 'trap') };
+  if (showMoves) return { candidates, drawn: ideas.filter(isTrap) };
   return {
     candidates: [],
-    drawn: ideas.filter(({ idea }) => idea.type === 'trap' || moveIdeas.has(idea)),
+    drawn: ideas.filter((shown) => isTrap(shown) || moveIdeas.has(shown.idea)),
   };
 }
 
