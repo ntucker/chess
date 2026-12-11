@@ -464,12 +464,24 @@ function Row({
     },
     mates && { about: mateMark, says: MATES, named: true },
     reply?.best && { about: defenceMark, says: BEST_DEFENCE.tip, named: true },
-    namesTip && stepped && { about: <Notation>{stepped}</Notation>, says: namesTip },
+    namesTip &&
+      stepped && {
+        about: (
+          <Text role="label">
+            <Notation>{stepped}</Notation>
+          </Text>
+        ),
+        says: namesTip,
+      },
     afterMove !== undefined && {
       about: <SetUpMark afterMove={afterMove} size={styles.badgeSize - 2} />,
       says: setUpTip,
     },
-    shareTip && share !== undefined && { about: shareText(share), says: shareTip },
+    shareTip &&
+      share !== undefined && {
+        about: <Text role="label">{shareText(share)}</Text>,
+        says: shareTip,
+      },
   ].filter((part) => !!part);
   // Read after the label, with what a press does first.
   const [hinted, hintText] = useSpokenHint(
@@ -621,6 +633,7 @@ function Row({
 
 /** One of a row's explanations: the part of the row it explains, and what it says. */
 interface Explanation {
+  /** The mark itself, as the row shows it; words in a `Text`. */
   readonly about: ReactNode;
   readonly says: string;
   /** The row's label already says it, so its spoken hint leaves it out. */
@@ -671,9 +684,8 @@ function Explanations({ parts }: { readonly parts: readonly Explanation[] }) {
             index > 0 && [STATIC.ruled, { borderTopColor: theme.semantic.color.borderSubtle }],
           ]}
         >
-          <View style={STATIC.about}>
-            <Text role="label">{about}</Text>
-          </View>
+          {/* Badges and icons are views, so the part is laid out as a row, not in a line of text. */}
+          <View style={STATIC.about}>{about}</View>
           <Text role="caption">
             <Notation>{says}</Notation>
           </Text>
