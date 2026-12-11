@@ -176,15 +176,15 @@ export function useLesson(
   // Through the payoff the opponent plays the line's moves.
   const payoffCue = acts?.payoff === 'playing' ? acts.cue : undefined;
   const payoff = useMemo(() => payoffCue && payoffReplies(payoffCue), [payoffCue]);
-  // A trap's boards come one after another in a guide's Practice runs, whose lesson is its walk.
-  const runTraps = lesson === walk && opened ? walkTraps(walk, opened) : undefined;
   const opponentMoves = !playedThrough && opponentPlays(mode, settings.auto, store[0], picking);
   const rival = opponentMoves
     ? lessonOpponent(
         lesson,
         opponent,
         gameOpponent(ctrl, opponent),
-        steering(lesson, progress, modeState, runTraps) ?? payoff,
+        // A guide's runs, which play its walk, take a trap's boards one after another.
+        steering(lesson, progress, modeState, lesson === walk ? walkTraps(walk) : undefined) ??
+          payoff,
       )
     : undefined;
   const book = useMemo(() => bookMoves(lesson, moves), [lesson, moves]);

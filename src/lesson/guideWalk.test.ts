@@ -147,13 +147,13 @@ describe('guideMarks', () => {
 describe('walkTraps', () => {
   it("holds one trap's boards under different replies: Black's c8 bishop takes a queen on g4", () => {
     const ends = [...endsAfter(BE2_TO_QXG4), ...endsAfter(BE3_TO_QXG4)];
-    expect(walkTraps(WALK, GUIDE)).toContainEqual(new Set(ends));
-    expect(walkTraps(WALK, GUIDE)).toBe(walkTraps(WALK, GUIDE));
+    expect(walkTraps(WALK)).toContainEqual(new Set(ends));
+    expect(walkTraps(WALK)).toBe(walkTraps(WALK));
   });
 
   it('groups only boards a clean run plays: none under 6.Nc3, played 7% of the time', () => {
     const nc3 = GUIDE.replies.find(({ move }) => move.san === 'Nc3')!;
-    const ends = new Set(walkTraps(WALK, GUIDE).flatMap((trap) => [...trap]));
+    const ends = new Set(walkTraps(WALK).flatMap((trap) => [...trap]));
     expect(cleanLineEnds(WALK, nc3.after).some((end) => ends.has(end))).toBe(false);
   });
 });
@@ -171,7 +171,7 @@ describe('steering in a guide', () => {
   });
 
   it("takes a trap's other boards next: after 10.Qxg4? Bxg4 under 6.Be2, 6.Be3 for 14.Qxg4? Bxg4", () => {
-    const traps = walkTraps(WALK, GUIDE);
+    const traps = walkTraps(WALK);
     const passed = endsAfter(BE2_TO_QXG4).map(positionHash);
     expect(choose(passed, BC5)).toBe('Be2');
     expect(choose(passed, BC5, traps)).toBe('Be3');
@@ -182,7 +182,7 @@ describe('steering in a guide', () => {
   });
 
   it('steers as before while no trap has a line passed', () => {
-    const traps = walkTraps(WALK, GUIDE);
+    const traps = walkTraps(WALK);
     expect(choose([], BC5, traps)).toBe('Be2');
   });
 

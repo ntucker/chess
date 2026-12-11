@@ -179,41 +179,28 @@ export function steering(
 ): ReplyChoice | undefined {
   if (mode.mode !== 'practice' || !mode.clean) return undefined;
   const { passed } = markSets(progress, lesson);
-  const begun = begunTraps(traps, passed);
+  // The line ends still open of each trap a run has passed a line of.
+  const begunEnds = new Set(
+    traps.flatMap((ends) => {
+      const open = [...ends].filter((end) => !passed.has(positionHash(end)));
+      return open.length < ends.size ? open : [];
+    }),
+  );
+  /** Whether a clean run from `next` can reach one of `begunEnds`: the walk stops at the first. */
+  const reachesBegun = ({ next }: Candidate) =>
+    !walkClean(lesson, next, (end) => !begunEnds.has(end));
   return (replies, key) => {
     // A rare reply's lines don't count toward passing, so nothing steers there.
     const entry = lesson.positions[key];
     const counted = new Set(entry && countedReplies(entry));
     const steerable = replies.filter(({ move }) => counted.has(move));
-    const open = steerable.filter(({ next }) => cleanEnds(lesson, passed, next) === 'open');
-    const toTrap = begun.size
-      ? open.find(({ next }) => !walkClean(lesson, next, (end) => !begun.has(end)))
-      : undefined;
-    return toTrap ?? open[0] ?? steerable[0];
+    return (
+      (begunEnds.size ? steerable.find(reachesBegun) : undefined) ??
+      steerable.find(({ next }) => cleanEnds(lesson, passed, next) === 'open') ??
+      steerable[0]
+    );
   };
 }
-
-/**
- * The line ends not yet `passed` of each of `traps` a clean run has passed a
- * line of. Kept per set of passed marks, which `passedSet` keeps while they
- * are the same, since steering asks on every render.
- */
-function begunTraps(traps: WalkTraps, passed: ReadonlySet<string>): ReadonlySet<PositionKey> {
-  if (!traps.length) return NO_ENDS;
-  let byPassed = begunFound.get(traps);
-  if (!byPassed) begunFound.set(traps, (byPassed = new WeakMap()));
-  let begun = byPassed.get(passed);
-  if (begun) return begun;
-  const open = new Set<PositionKey>();
-  for (const ends of traps) {
-    const left = [...ends].filter((end) => !passed.has(positionHash(end)));
-    if (left.length < ends.size) for (const end of left) open.add(end);
-  }
-  byPassed.set(passed, (begun = open));
-  return begun;
-}
-const begunFound = new WeakMap<WalkTraps, WeakMap<ReadonlySet<string>, ReadonlySet<PositionKey>>>();
-const NO_ENDS: ReadonlySet<PositionKey> = new Set();
 
 /** A progress's marks as sets of `positionHash`es. */
 type MarkSets = Readonly<Record<Mark, ReadonlySet<string>>>;

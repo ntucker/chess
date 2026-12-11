@@ -7,13 +7,14 @@
  */
 import type { Chess } from 'chessops/chess';
 
-import { lastStep, parsePosition, playMove, positionKey } from '@/game/replay';
-import { type MistakeBoard, sameTraps } from '@/opportunity/families';
+import { lastStep, parsePosition, playMove, positionKey, readPositionKey } from '@/game/replay';
+import { sameTraps } from '@/opportunity/families';
 
 import { cached } from './cache';
-import { cleanLineEnds, countedReplies } from './cleanRun';
+import { cleanLineEnds, cleanMistakes, countedReplies } from './cleanRun';
 import type { Lesson, LessonMove, LessonPosition, PositionKey, SetupNode, Uci } from './lesson';
 import type { GuideReply, OpportunityGuide } from './opportunityGuide';
+import { mistakeLine } from './mistakes';
 import { guideMove } from './select';
 import { setupTree } from './setupTree';
 
@@ -210,32 +211,25 @@ export function countedBranches(walk: Lesson, guide: OpportunityGuide): readonly
  * The traps `walk`'s clean runs meet on two boards or more (`sameTraps`), each
  * as the line ends a clean run reaches through any of its boards: Practice
  * plays a trap's boards one after another (`steering` in `marks.ts`). Only
- * the mistakes a clean run can play count, so a trap's boards are this
- * run's alone, never the lesson's. Worked out once per walk.
+ * the mistakes a clean run can play count (`cleanMistakes`), each answered as
+ * the cue answers it (`mistakeLine`), so a trap's boards are this run's
+ * alone, never the lesson's. Worked out once per walk.
  */
-export const walkTraps = (walk: Lesson, guide: OpportunityGuide): WalkTraps =>
-  cached(trapsOfWalks, walk, '', () =>
-    sameTraps(runMistakes(walk, guide)).map(
-      (boards) => new Set(boards.flatMap(({ key }) => cleanLineEnds(walk, key))),
-    ),
+export function walkTraps(walk: Lesson): WalkTraps {
+  let traps = trapsOfWalks.get(walk);
+  if (traps) return traps;
+  const start = positionKey(parsePosition(walk.start)!);
+  const boards = cleanMistakes(walk, start).flatMap(({ at, move }) => {
+    const [, answer] = mistakeLine(walk, at, move);
+    return answer ? [{ key: lastStep([move.uci], readPositionKey(at)!).key, answer }] : [];
+  });
+  traps = sameTraps(boards).map(
+    (trap) => new Set(trap.flatMap(({ key }) => cleanLineEnds(walk, key))),
   );
-const trapsOfWalks = new WeakMap<Lesson, Map<string, WalkTraps>>();
+  trapsOfWalks.set(walk, traps);
+  return traps;
+}
+const trapsOfWalks = new WeakMap<Lesson, WalkTraps>();
 
 /** Each trap's line ends (`walkTraps`). */
 export type WalkTraps = readonly ReadonlySet<PositionKey>[];
-
-/** `guide`'s answered mistakes a clean run of `walk` can play: each on a line of replies that count. */
-function runMistakes(walk: Lesson, guide: OpportunityGuide): MistakeBoard[] {
-  const found: MistakeBoard[] = [];
-  const visit = (rows: readonly GuideReply[], at: PositionKey) => {
-    const entry = walk.positions[at];
-    const counted = new Set(entry && countedReplies(entry).map(({ uci }) => uci));
-    for (const { move, cost, after, answer, next, replies } of rows) {
-      if (!counted.has(move.uci) || !answer) continue;
-      if (cost !== undefined) found.push({ key: after, answer: answer.uci });
-      visit(replies, next);
-    }
-  };
-  visit(guide.replies, guide.key);
-  return found;
-}

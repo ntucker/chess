@@ -8,7 +8,7 @@
 import type { Chess } from 'chessops/chess';
 import { parseUci } from 'chessops/util';
 
-import { positionKey, readPositionKey } from '@/game/replay';
+import { keyTurn, positionKey, readPositionKey } from '@/game/replay';
 
 import {
   type Lesson,
@@ -124,14 +124,38 @@ export function cleanLineEnds(lesson: Lesson, start: PositionKey): PositionKey[]
 }
 
 /**
+ * The opponent's marked mistakes a clean run from `start` can play (those
+ * that count, `countedReplies`), each with the position it is played in,
+ * each once.
+ */
+export function cleanMistakes(
+  lesson: Lesson,
+  start: PositionKey,
+): { readonly at: PositionKey; readonly move: LessonMove }[] {
+  const found: { at: PositionKey; move: LessonMove }[] = [];
+  walkClean(
+    lesson,
+    start,
+    () => true,
+    (at) => {
+      if (keyTurn(at) === lesson.side) return;
+      for (const move of countedReplies(lesson.positions[at]))
+        if (move.mistake) found.push({ at, move });
+    },
+  );
+  return found;
+}
+
+/**
  * Walks the clean runs from `start`, each position once, handing each line
- * end to `end`; stops as soon as `end` answers false. Says whether it went
- * all the way.
+ * end to `end` and each position the line goes on from to `inside`; stops as
+ * soon as `end` answers false. Says whether it went all the way.
  */
 export function walkClean(
   lesson: Lesson,
   start: PositionKey,
   end: (key: PositionKey) => boolean,
+  inside?: (key: PositionKey) => void,
 ): boolean {
   const visited = new Set<PositionKey>();
   const toVisit: WalkStep[] = [[start, undefined]];
@@ -140,8 +164,10 @@ export function walkClean(
     if (visited.has(key)) continue;
     visited.add(key);
     // Reached by a guide move, a position where the line stops ends it.
-    if (lineGoesOn(lesson, key)) toVisit.push(...cleanNext(lesson, key, pos));
-    else if (!end(key)) return false;
+    if (lineGoesOn(lesson, key)) {
+      inside?.(key);
+      toVisit.push(...cleanNext(lesson, key, pos));
+    } else if (!end(key)) return false;
   }
   return true;
 }
