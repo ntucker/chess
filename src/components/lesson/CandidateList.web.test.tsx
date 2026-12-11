@@ -405,6 +405,16 @@ describe('CandidateList', () => {
       rare: [],
       shareTip: 'Percentages: who plays each move.',
       density: 'compact',
+      verdicts: new Map([
+        [
+          'g1f3',
+          {
+            quality: 'inaccuracy',
+            change: { label: '\u22120.4', description: '0.4 pawns worse for you' },
+            loss: 0.06,
+          },
+        ] as const,
+      ]),
     });
     const [top] = list.host.querySelectorAll<HTMLElement>('[role="button"]');
     const tooltip = () => document.querySelector('[role="tooltip"]')?.textContent;
@@ -421,8 +431,10 @@ describe('CandidateList', () => {
     act(() => top!.blur());
     focusVisible(true);
     act(() => top!.focus());
-    // Under the share it explains.
-    expect(tooltip()).toBe('60%Percentages: who plays each move.');
+    // Each under what it explains, in the row's order: the verdict's badge, then the share.
+    expect(tooltip()).toMatch(
+      /^.*Stockfish: Inaccuracy, 0\.4 pawns worse for you60%Percentages: who plays each move\.$/,
+    );
     act(() => top!.blur());
     expect(tooltip()).toBeUndefined();
     list.unmount();

@@ -433,8 +433,19 @@ function Row({
   const point = () => onPoint(move.uci);
   // The guide's book move, or one an opportunity's line adds.
   const book = bookLabel(move);
-  // What the row's tooltips explain, which its label only names, each beside what it explains.
-  const explanations = [
+  const verdictTip =
+    verdict && (costWords ? `${verdictText(verdict)}. ${costWords}.` : verdictText(verdict));
+  const setUpTip = afterMove === 'done' ? SET_UP.next : SET_UP.afterMove;
+  const mateMark = (
+    <Text role="caption" tone="danger" style={styles.mate}>
+      {MATE_MARK}
+    </Text>
+  );
+  const defenceMark = (
+    <Ionicons name={BEST_DEFENCE.icon} size={14} color={color.tones.accent.text} />
+  );
+  // What the row's tooltips explain, in the row's order, each with what it explains.
+  const explanations: Explanation[] = [
     book && {
       about: <QualityBadge quality={book} size={styles.badgeSize} />,
       says: qualityTip(book),
@@ -443,35 +454,37 @@ function Row({
       about: <QualityBadge quality="best" size={styles.badgeSize} />,
       says: TOP_ENGINE_TIP,
     },
+    verdict &&
+      verdictTip && {
+        about: <QualityBadge quality={verdict.quality} size={styles.badgeSize} />,
+        says: verdictTip,
+        named: true,
+      },
+    mates && { about: mateMark, says: MATES, named: true },
+    reply?.best && { about: defenceMark, says: BEST_DEFENCE.tip, named: true },
     namesTip && stepped && { about: <Notation>{stepped}</Notation>, says: namesTip },
     afterMove !== undefined && {
-      about: (
-        <>
-          <InfoMark name={SET_UP.icon} size={styles.badgeSize - 2} />
-          {afterMove === 'done' ? (
-            <InfoMark name={SET_UP.doneIcon} size={styles.badgeSize - 2} />
-          ) : (
-            chanceText(afterMove)
-          )}
-        </>
-      ),
-      says: afterMove === 'done' ? SET_UP.next : SET_UP.afterMove,
+      about: <SetUpMark afterMove={afterMove} size={styles.badgeSize - 2} />,
+      says: setUpTip,
     },
     shareTip && share !== undefined && { about: shareText(share), says: shareTip },
   ].filter((part) => !!part);
   // Read after the label, with what a press does first.
   const [hinted, hintText] = useSpokenHint(
-    sentences([playable && 'Plays this move', ...explanations.map(({ says }) => says)]),
+    sentences([
+      playable && 'Plays this move',
+      ...explanations.filter(({ named }) => !named).map(({ says }) => says),
+    ]),
   );
   // Keyboard focus shows the same explanations beside the row, as its
   // tooltips only open on a pointer (they take no focus inside the row's button).
-  const box = useRef<ComponentRef<typeof View>>(null);
+  const row = useRef<ComponentRef<typeof View>>(null);
   const [explaining, setExplaining] = useState(false);
 
   return (
     <>
       <Pressable
-        ref={box}
+        ref={row}
         accessibilityRole="button"
         accessibilityLabel={[
           san,
@@ -532,25 +545,11 @@ function Row({
             {topEngine ? (
               <TippedBadge quality="best" size={styles.badgeSize} tip={TOP_ENGINE_TIP} />
             ) : null}
-            {verdict ? (
-              <TippedBadge
-                quality={verdict.quality}
-                size={styles.badgeSize}
-                tip={costWords ? `${verdictText(verdict)}. ${costWords}.` : verdictText(verdict)}
-              />
+            {verdict && verdictTip ? (
+              <TippedBadge quality={verdict.quality} size={styles.badgeSize} tip={verdictTip} />
             ) : null}
-            {mates ? (
-              <Tip tip={MATES}>
-                <Text role="caption" tone="danger" style={styles.mate}>
-                  {MATE_MARK}
-                </Text>
-              </Tip>
-            ) : null}
-            {reply?.best ? (
-              <Tip tip={BEST_DEFENCE.tip}>
-                <Ionicons name={BEST_DEFENCE.icon} size={14} color={color.tones.accent.text} />
-              </Tip>
-            ) : null}
+            {mates ? <Tip tip={MATES}>{mateMark}</Tip> : null}
+            {reply?.best ? <Tip tip={BEST_DEFENCE.tip}>{defenceMark}</Tip> : null}
             {move.risk ? (
               <Text role="caption" tone="secondary" style={styles.risk}>
                 {move.risk}
@@ -579,22 +578,8 @@ function Row({
               {afterMove === undefined ? null : (
                 // Once this move is played, how often games go on to any trap (`withChances`),
                 // rounded as the row's share is; a check where the set-up is done.
-                <Tip
-                  tip={afterMove === 'done' ? SET_UP.next : SET_UP.afterMove}
-                  style={STATIC.tipped}
-                >
-                  <InfoMark name={SET_UP.icon} size={styles.badgeSize - 2} />
-                  {afterMove === 'done' ? (
-                    <InfoMark
-                      name={SET_UP.doneIcon}
-                      size={styles.badgeSize - 2}
-                      style={STATIC.gap}
-                    />
-                  ) : (
-                    <Text role="caption" tone="secondary" style={[STATIC.chance, TIPPED_TEXT]}>
-                      <Span>{chanceText(afterMove)}</Span>
-                    </Text>
-                  )}
+                <Tip tip={setUpTip} style={STATIC.tipped}>
+                  <SetUpMark afterMove={afterMove} size={styles.badgeSize - 2} tipped />
                 </Tip>
               )}
             </View>
@@ -622,7 +607,7 @@ function Row({
         {hintText}
       </Pressable>
       {explanations.length ? (
-        <Tooltip.Root open={explaining} onOpenChange={setExplaining} anchor={box}>
+        <Tooltip.Root open={explaining} onOpenChange={setExplaining} anchor={row}>
           <Tooltip.Content side="bottom">
             <Explanations parts={explanations} />
           </Tooltip.Content>
@@ -636,6 +621,36 @@ function Row({
 interface Explanation {
   readonly about: ReactNode;
   readonly says: string;
+  /** The row's label already says it, so its spoken hint leaves it out. */
+  readonly named?: boolean;
+}
+
+/**
+ * Where a move's set-up stands once it is played: how often games go on to a
+ * trap, or a check where the learner's next move sets one. `tipped` marks
+ * the chance as words that open a tip, as it is in the row.
+ */
+function SetUpMark({
+  afterMove,
+  size,
+  tipped = false,
+}: {
+  readonly afterMove: number | 'done';
+  readonly size: number;
+  readonly tipped?: boolean;
+}) {
+  return (
+    <>
+      <InfoMark name={SET_UP.icon} size={size} />
+      {afterMove === 'done' ? (
+        <InfoMark name={SET_UP.doneIcon} size={size} style={STATIC.gap} />
+      ) : (
+        <Text role="caption" tone="secondary" style={[STATIC.chance, tipped && TIPPED_TEXT]}>
+          <Span>{chanceText(afterMove)}</Span>
+        </Text>
+      )}
+    </>
+  );
 }
 
 /**
@@ -648,7 +663,7 @@ function Explanations({ parts }: { readonly parts: readonly Explanation[] }) {
     <View style={STATIC.explanations}>
       {parts.map(({ about, says }, index) => (
         <View
-          key={says}
+          key={index}
           style={[
             STATIC.explanation,
             index > 0 && [STATIC.ruled, { borderTopColor: theme.semantic.color.borderSubtle }],
@@ -657,7 +672,9 @@ function Explanations({ parts }: { readonly parts: readonly Explanation[] }) {
           <View style={STATIC.about}>
             <Text role="label">{about}</Text>
           </View>
-          <Text role="caption">{says}</Text>
+          <Text role="caption">
+            <Notation>{says}</Notation>
+          </Text>
         </View>
       ))}
     </View>
