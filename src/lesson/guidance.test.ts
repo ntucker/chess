@@ -966,17 +966,38 @@ describe('verdictSearch', () => {
   });
 
   it('searches on where a mistake leads until it names the reply that punishes it', () => {
-    const judged = (verdict: EngineVerdict) =>
-      shown(ADVANCE, 'explore', {}, { engine: { verdicts: new Map([['c8f5', verdict]]) } });
+    const judged = (verdict: EngineVerdict, pointer?: Pointer) =>
+      shown(
+        ADVANCE,
+        'explore',
+        {},
+        { pointer, engine: { verdicts: new Map([['c8f5', verdict]]) } },
+      );
     expect(verdictSearch(judged(MISTAKE), false, true, none)).toBe('c8f5');
     // Once it does, the next candidate's turn comes.
     expect(verdictSearch(judged({ ...MISTAKE, refutation: 'b2b3' }), false, true, none)).toBe(
       'c6c5',
     );
-    // A final search with no single punishing reply ends the wait too.
+    // A final search with no single punishing reply ends the wait too, even pointed at.
+    const pointedFinal = judged(MISTAKE, { at: 'row', uci: 'c8f5' });
     expect(
-      verdictSearch(judged(MISTAKE), false, true, (uci) => (uci === 'c8f5' ? 'final' : 'none')),
+      verdictSearch(pointedFinal, false, true, (uci) => (uci === 'c8f5' ? 'final' : 'none')),
     ).toBe('c6c5');
+  });
+
+  it('searches a rare move dragged while the list hides the rare ones', () => {
+    const view = sampleView(MAIN, { lesson: WITH_RARE });
+    const dragged = guidance({
+      picking: false,
+      view,
+      mode: 'explore',
+      switches: ALL_ON,
+      preview: preview(WITH_RARE, view, { at: 'drag', from: 'h2', to: 'h3' }),
+      lifted: 'h2',
+      engine: { verdicts: new Map() },
+    });
+    const searched = (uci: string) => (uci === 'h2h3' ? 'none' : 'final');
+    expect(verdictSearch(dragged, false, true, searched)).toBe('h2h3');
   });
 
   it('searches nothing where the list shows no verdicts', () => {
@@ -1045,6 +1066,13 @@ describe('markedTrap', () => {
       answer: 'd1d2',
     });
     expect(shown(fallen, 'explore').markedTrap).toBeUndefined();
+    // Holding the move that punishes it, or picking a piece up, keeps them.
+    const holding = { refutation: 'f3e5', pointer: { at: 'row', uci: 'f3e5' } as const };
+    expect(shown(fallen, 'explore', {}, holding).markedTrap).toEqual({ board, answer: 'f3e5' });
+    expect(shown(fallen, 'explore', {}, { steps: answer, lifted: 'd1' }).markedTrap).toEqual({
+      board,
+      answer: 'f3e5',
+    });
   });
 
   it("marks a previewed or dragged candidate's own trap: the reply that punishes it, or the learner's answer", () => {
@@ -1073,8 +1101,11 @@ describe('markedTrap', () => {
       { pointer: { at: 'drag', from: 'f3', to: 'e5' }, lifted: 'f3', steps: answer },
     );
     expect(dragged.markedTrap).toEqual({ board: sampleView(fallen).key, answer: 'f3e5' });
+    // The lesson's own trap marks before Stockfish judges the move.
+    expect(shown(TRAP, 'explore', {}, { pointer }).markedTrap).toEqual(held.markedTrap);
     // A candidate no one answers marks none.
-    expect(shown(TRAP, 'explore', {}, { pointer }).markedTrap).toBeUndefined();
+    const unanswered = shown(ADVANCE, 'explore', {}, { pointer: { at: 'row', uci: 'c8f5' } });
+    expect(unanswered.markedTrap).toBeUndefined();
   });
 
   it("a pointed note without a trap hides a candidate's trap", () => {
@@ -1109,6 +1140,23 @@ describe('markedTrap', () => {
     });
     expect(pointed.pointed).toBe(note);
     expect(pointed.markedTrap).toEqual({ board: keyAfter(...fallen), answer: 'f3e5' });
+  });
+
+  it("marks nothing beside an opportunity row's own trap, even with a note pointed at", () => {
+    const view = sampleView(TRAP);
+    const note = view.notes.find(({ note }) => note.ideas?.some(({ type }) => type === 'trap'))!;
+    const row = { kind: 'setup', at: view.key, mistake: 'c6e5', mates: false } as const;
+    const held = guidance({
+      picking: false,
+      view,
+      mode: 'explore',
+      switches: ALL_ON,
+      preview: preview(SAMPLE, view, { at: 'opportunity', preview: row }),
+      pointed: note.note,
+      refutation: 'f3e5',
+    });
+    expect(held.preview).toBe(row);
+    expect(held.markedTrap).toBeUndefined();
   });
 
   it('marks a trap playing back: its mistake, answered by its next move', () => {
