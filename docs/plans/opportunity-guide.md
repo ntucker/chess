@@ -16,8 +16,10 @@ scores are in [opportunities.md](opportunities.md); this plan changes only how t
   by stage. Its rows navigate to other traps; on wide screens it sits below the moves.
 - While a guide is open, the candidate rows carry the trap's steps: "Sets the trap" on the entering
   move; on an opponent reply its share (and its pawn change among Stockfish's top moves), # or
-  best-defence shield, then our answer; on our answer "Punishes …" or "Keeps the trap". A
-  mistake's cost is in its "?" badge's tooltip. Explore only, since Practice tests them.
+  best-defence shield, then our answer; on our answer "Punishes …" or "Keeps the trap". A move
+  that leads to a trap shows the chance of getting there after it, counting only the opponent's
+  moves (#404). A mistake's cost is in its "?" badge's tooltip. Explore only, since Practice tests
+  them.
 - Every path where the opponent can go wrong shows, at whatever point. Example: 6.Bg5? and then
   7.Bxd8?; 6.h3 Bxf2+ 7.Kxf2 Nxe4+ and then 8.Kg1?, 8.Ke1? or 8.dxe4?.
 - Every opponent move shows its share for the opponent's band. Our moves never do, and nothing picks
@@ -95,9 +97,11 @@ number. Done: #350. Practice hides both, since they give the trap away.
 ### Piece 9: Practice inside a guide
 
 Done: #364. In Practice an open guide lists only the replies a run passes (`countedReplies`), each
-with its mark, and no answers or tree. The opponent steers to before the entering move. Done also
-in #371 for saved and found guides. Not as planned: there a reply counts by its one source's share
-(10%+ or most played), since that guide has no games over every band and sources never mix.
+with its mark, and no answers, tree or meters. Its walk keeps the lesson's book moves beside the
+guide's; one the guide's lines don't go on from ends its line (#369). The opponent steers to before
+the entering move. Done also in #371 for saved and found guides. Not as planned: there a reply
+counts by its one source's share (10%+ or most played), since that guide has no games over every
+band and sources never mix.
 
 ### Piece 10: Saved and live set-ups
 
