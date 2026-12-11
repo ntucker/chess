@@ -254,7 +254,7 @@ export interface Guidance {
   readonly opportunities: ReadonlySet<Uci>;
   /**
    * The reply that punishes the move just played, where the board marks it:
-   * in Explore with "Arrows" on.
+   * in Explore with "Arrows" on, where no candidate's arrow draws it already.
    */
   readonly refutation?: Uci;
   /** The label of the move just played, where the board badges it: in Explore with "Arrows" on. */
@@ -537,15 +537,15 @@ export function guidance(input: GuidanceInput): Guidance {
   // Only after a move of the learner's side: on their turn it would be their
   // own best move, which `best` marks (the trap's marks still show it,
   // `markedTrap`).
-  const refutation =
-    engineMarksShown &&
-    resting &&
-    !view.learnerToMove &&
-    !board.candidates.some(({ move }) => move.uci === input.refutation)
-      ? input.refutation
-      : undefined;
-  // The refutation is Stockfish's best there, so it is marked once.
-  const best = engineMarksShown && resting && !refutation ? engine?.best : undefined;
+  const punishing =
+    engineMarksShown && resting && !view.learnerToMove ? input.refutation : undefined;
+  // It is Stockfish's best there (both read the shown position's final
+  // analysis), so it is marked once: by a candidate's arrow where one draws it
+  // (a rare candidate draws none, so not `isCandidate`), else by its own.
+  const refutation = board.candidates.some(({ move }) => move.uci === punishing)
+    ? undefined
+    : punishing;
+  const best = engineMarksShown && resting && !punishing ? engine?.best : undefined;
   // Where the list judges its moves: Stockfish's verdicts, and the opportunities.
   const judged = explore && !picking;
 
