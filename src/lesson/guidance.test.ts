@@ -937,6 +937,27 @@ describe('a cue', () => {
       // Stepped back onto the cue, nothing names it again.
       expect(at(missed, 'practice', 9).opportunity).toBeUndefined();
     });
+
+    it("marks 5.Nxe5?'s trap only once answered: 5...c6 found, or a miss", () => {
+      const trap = { board: keyAfter(...upTo(9)), answer: uci(...upTo(10)) };
+      expect(at(upTo(9), 'practice').markedTrap).toBeUndefined();
+      expect(at(upTo(10), 'practice').markedTrap).toEqual(trap);
+      expect(at([...upTo(9), 'a6'], 'practice').markedTrap).toEqual(trap);
+      // An opponent's reply previewed (auto play off) shows its own board.
+      const view = lessonView({
+        lesson: BERLIN,
+        line: uciLine(...upTo(10)),
+        ply: 10,
+        opponent: 1500,
+      });
+      const previewed = preview(BERLIN, view, { at: 'row', uci: uci(...upTo(11)) }, []);
+      expect(previewed).toBeDefined();
+      const switches = { ...ALL_ON, auto: false };
+      expect(
+        guidance({ view, mode: 'practice', switches, picking: false, preview: previewed })
+          .markedTrap,
+      ).toBeUndefined();
+    });
   });
 });
 
@@ -1209,7 +1230,7 @@ describe('markedTrap', () => {
     expect(playing({ ...ALL_ON, showMoves: false }).markedTrap).toBeUndefined();
   });
 
-  it('marks nothing in Practice or with "Arrows" off', () => {
+  it('marks no unanswered mistake in Practice, nor any with "Arrows" off', () => {
     // At rest, with an answer known and the lesson's trap, or holding the answer.
     const inputs = [
       { refutation: 'd1d8', steps: answer },

@@ -75,6 +75,9 @@
  *   wherever its pieces stand, on the learner's turn too (unlike the
  *   refutation's arrow). An opportunity row marks its own trap in place of
  *   its set-up's labels, under the same switches (`trapsMarked`).
+ *   Practice marks a trap only once the learner has answered its mistake,
+ *   found or missed, at rest (`answeredTrap`): a confirmation, or the hint
+ *   after a miss.
  * - The label of the move just played (best, mistake...) is badged on its
  *   piece only in Explore with "Arrows" on too. Like the refutation, it
  *   judges the move, and Practice keeps judgments off the board: the
@@ -582,7 +585,8 @@ export function guidance(input: GuidanceInput): Guidance {
     quality: engineMarksShown ? input.quality : undefined,
     trap,
     trapsMarked: engineMarksShown,
-    markedTrap: marked,
+    // Explore's wherever the board shows one; Practice's (`opportunity`) only once answered.
+    markedTrap: marked ?? answeredTrap(opportunity, resting),
     trapIn: trap && (withCue ? 'cue' : 'card'),
     acts,
     opportunity,
@@ -678,6 +682,16 @@ function ideaTrap(shown: ShownIdea | undefined): MarkedTrap | undefined {
 
 /** `ideaTrap` per trap idea and board, since the board asks again on every pointer move. */
 const ideaTraps = new WeakMap<BoardIdea, Map<PositionKey, MarkedTrap | undefined>>();
+
+/**
+ * In Practice, the trap of the mistake the learner just answered, found or
+ * missed (`Guidance.opportunity`), while the board is at rest: its marks
+ * confirm a found answer, or hint at the one missed. Example: in the
+ * Berlin's 4.d3 Ne7 5.Nxe5?, the trap is marked once the learner plays
+ * 5...c6, the answer, and also after any other move.
+ */
+const answeredTrap = (cue: Cue | undefined, resting: boolean): MarkedTrap | undefined =>
+  cue && resting ? { board: cue.key, answer: cue.line[1] } : undefined;
 
 /** The learner's move among `steps` that punishes the mistake just played, if any. */
 function punishingAnswer(steps: ReadonlyMap<Uci, TrapStep> | undefined): Uci | undefined {
