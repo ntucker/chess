@@ -21,6 +21,8 @@ const WALK = guideWalk(STAFFORD, GUIDE);
 
 // One trap, Black's c8 bishop taking White's queen on g4: 10.Qxg4? under 6.Be2, 14.Qxg4? under 6.Be3.
 const BE2_TO_QXG4 = ['Be2', 'Ng4', 'O-O', 'h5', 'h3', 'Qd6', 'Bxg4', 'hxg4', 'Qxg4'];
+/** 11.d4?, where Black's h-pawn takes on h3, under 8.h3. */
+const BE2_TO_D4 = ['Be2', 'Ng4', 'O-O', 'h5', 'h3', 'Qd6', 'Bxg4', 'hxg4', 'e5', 'Qg6', 'd4'];
 const BE3_TO_QXG4 = [
   ...['Be3', 'Bxe3', 'fxe3', 'Ng4', 'Qf3', 'Qg5', 'Qf4', 'Qc5', 'Kd2', 'Qe7'],
   ...['Nc3', 'g5', 'Qg3', 'h5', 'Be2', 'h4', 'Qxg4'],
@@ -184,10 +186,19 @@ describe('steering in a guide', () => {
   it("takes a trap's board not yet met before another line of a board met", () => {
     // Black's h-pawn takes on h3: after 8.c3 Qh4 9.Bxg4 hxg4 10.h3?, or 8.h3 Qd6 9.Bxg4 hxg4 10.e5 Qg6 11.d4?.
     const castled = [...BC5, 'Be2', 'Ng4', 'O-O', 'h5'];
-    const toD4 = ['Be2', 'Ng4', 'O-O', 'h5', 'h3', 'Qd6', 'Bxg4', 'hxg4', 'e5', 'Qg6', 'd4'];
-    const passed = [positionHash(endsAfter(toD4)[0])];
+    const passed = [positionHash(endsAfter(BE2_TO_D4)[0])];
     expect(choose(passed, castled)).toBe('h3');
     expect(choose(passed, castled, true)).toBe('c3');
+  });
+
+  it('takes the trap met last first', () => {
+    // 11.d4? (the h-pawn trap's board under 8.h3), and 10.Qxg4? under 6.Be2.
+    const d4 = positionHash(endsAfter(BE2_TO_D4)[0]);
+    const qxg4 = positionHash(endsAfter(BE2_TO_QXG4)[0]);
+    // The queen trap last: its 6.Be3 board.
+    expect(choose([d4, qxg4], BC5, true)).toBe('Be3');
+    // The h-pawn trap last: its 8.c3 board, under 6.Be2.
+    expect(choose([qxg4, d4], BC5, true)).toBe('Be2');
   });
 
   it('steers as before once each board of a trap is met', () => {
