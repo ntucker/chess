@@ -1,5 +1,6 @@
-import { COLORS, ROLES, type Role } from 'chessops/types';
-import { type JsxAST, parse, SvgAst } from 'react-native-svg';
+import type { Role } from 'chessops/types';
+import { useId } from 'react';
+import { SvgXml } from 'react-native-svg';
 
 import { pieceSvg } from '@/board/pieceArt';
 import { type Color, opposite } from '@/game/replay';
@@ -19,15 +20,7 @@ interface Props {
  * the dark stage, a white one on the light paper, and stacked pieces stay apart.
  */
 export function PieceGlyph({ role, color, size }: Props) {
-  return <SvgAst ast={GLYPHS[color][role]} override={{ width: size, height: size }} />;
+  const gradientId = `piece${useId().replace(/[^\w-]/g, '')}`;
+  const xml = pieceSvg(role, color, { ink: pieceColors[opposite(color)], gradientId });
+  return <SvgXml xml={xml} width={size} height={size} />;
 }
-
-/** Each glyph's SVG, parsed once for every glyph on screen. */
-const GLYPHS = Object.fromEntries(
-  COLORS.map((color) => [
-    color,
-    Object.fromEntries(
-      ROLES.map((role) => [role, parse(pieceSvg(role, color, pieceColors[opposite(color)]))]),
-    ),
-  ]),
-) as Record<Color, Record<Role, JsxAST | null>>;

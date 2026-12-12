@@ -29,6 +29,7 @@ from fontTools.pens.ttGlyphPen import TTGlyphPen
 from fontTools.svgLib.path import parse_path
 
 ROOT = FilePath(__file__).resolve().parent.parent
+# The pieces' art (src/board/pieceArt.ts draws the same).
 ART = json.loads((ROOT / 'assets/pieces/celtic.json').read_text())
 OUT = ROOT / 'assets/fonts/Figurines.ttf'
 THEME = ROOT / 'src/theme/theme.ts'
@@ -85,7 +86,7 @@ def silhouette(piece):
 
 
 def glyph(path, baseline):
-    """The piece as a TrueType glyph, the art's `baseline` on the font's, and its advance."""
+    """The piece as a TrueType glyph and its advance; the art's y `baseline` sits on the font's."""
     left, _, right, _ = path.bounds
     pen = TTGlyphPen(None)
     # Flip the art's downward y and scale it to font units, a side bearing in.
