@@ -100,7 +100,9 @@ describe('engineCheck', () => {
         ? scored({ score: 0.3, pawns: -1.2 })
         : evaluate(line, key);
     const quick = await engineCheck(LESSON, evaluate);
-    expect(quick.report.dropped.map(({ text }) => text)).toContain('mistake c4');
+    expect(quick.report.marks).toEqual([
+      { mark: `${keyAfter('d4', 'd5')} c2c4`, reason: 'is best' },
+    ]);
     const deep = await engineCheck(LESSON, evaluate, { deeper });
     expect(deep.report.dropped.map(({ text }) => text)).not.toContain('mistake c4');
     expect(deep.lesson.positions[keyAfter('d4', 'd5')].moves[0].mistake).toBeDefined();
@@ -291,6 +293,7 @@ describe('engineCheck', () => {
       unreachable: [],
       cut: [],
       dropped: [],
+      marks: [],
       refilled: { filled: [], ended: [] },
     });
   });

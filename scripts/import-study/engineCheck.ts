@@ -86,6 +86,8 @@ export interface EngineReport {
   readonly cut: readonly CutLine[];
   /** Notes dropped, where they were and why. */
   readonly dropped: readonly { line: string; text: string; reason: string }[];
+  /** The marks it overruled (`markId`), and why. */
+  readonly marks: readonly { mark: string; reason: string }[];
   /** What `fillBook` picked, or ended, again where the engine overruled one of several guide moves. */
   readonly refilled: FillReport;
 }
@@ -120,7 +122,7 @@ export async function engineCheck(
     deeper && cachedEvaluation(deeper),
     report.dropped,
   );
-  const { lesson, dropped } = withoutMarks(marked, overruledMarks);
+  const { lesson, dropped } = withoutMarks(marked, new Set(overruledMarks.keys()));
   for (const { at, text } of dropped) {
     const line = sans(lesson, lines.get(at)?.line ?? []);
     report.dropped.push({ line, text, reason: 'names a mistake whose mark went' });
@@ -219,7 +221,11 @@ export async function engineCheck(
   }
   return {
     lesson: { ...refilled.lesson, positions: positionsLeft },
-    report: { ...report, refilled: refilled.report },
+    report: {
+      ...report,
+      marks: [...overruledMarks].map(([mark, reason]) => ({ mark, reason })),
+      refilled: refilled.report,
+    },
   };
 }
 
@@ -449,8 +455,8 @@ async function overruledMistakes(
   evaluation: CachedEvaluation,
   deeper: CachedEvaluation | undefined,
   dropped: { line: string; text: string; reason: string }[],
-): Promise<Set<string>> {
-  const overruled = new Set<string>();
+): Promise<Map<string, string>> {
+  const overruled = new Map<string, string>();
   for (const [key, position] of Object.entries(lesson.positions)) {
     const at = lines.get(key);
     if (!at) continue;
@@ -477,7 +483,7 @@ async function overruledMistakes(
           ? await lineOverruled(at.pos, at.line, moves, verdict, search)
           : undefined;
       if (!reason) continue;
-      overruled.add(markId(key, move.uci));
+      overruled.set(markId(key, move.uci), reason);
       dropped.push({
         line: sans(lesson, at.line),
         text: `mistake ${san(at.pos, move.uci)}`,

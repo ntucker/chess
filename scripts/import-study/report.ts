@@ -66,9 +66,9 @@ export function sourceReport(
   return sources
     .map(({ title }, i) => {
       const tally = tallies[i];
-      if (!tally || tally.booked + tally.notes === 0)
+      if (!tally || tally.booked + tally.notes.size === 0)
         return `WARNING: ${title} gave no book moves and no notes`;
-      return `${title}: ${tally.booked} book moves, ${tally.notes} notes; left out ${tally.blocked.size} moves an earlier source recommends against and ${tally.notesSkipped} notes where an earlier source explained the spot`;
+      return `${title}: ${tally.booked} book moves, ${tally.notes.size} notes; left out ${tally.blocked.size} moves an earlier source recommends against and ${tally.notesSkipped} notes where an earlier source explained the spot`;
     })
     .join('\n');
 }

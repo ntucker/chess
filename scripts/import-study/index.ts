@@ -70,7 +70,7 @@ import { MISTAKE_LOSS } from '@/analysis/quality';
 import { checkLesson } from '@/lesson/check';
 import { withBestPlay, withMeasures, writeSetups } from '@/lesson/finds';
 import type { Lesson } from '@/lesson/lesson';
-import { keepMistakeLines } from '@/lesson/mistakes';
+import { keepMistakeLines, markId } from '@/lesson/mistakes';
 import { APP_SEARCH } from '@/stockfish/engine';
 import { RATING_BANDS } from '@/lichess/explorer';
 import { lessonIndex } from '@/lesson/openings';
@@ -207,7 +207,11 @@ async function main() {
   const reasons = new Map<string, string>();
   const built = await buildKeepingMarks(async (keep) => {
     const checked = await checkTraps(merged, keep, stockfish, deeper, study.engineCheck);
-    for (const { mark, reason } of checked.settled.unmarked) if (reason) reasons.set(mark, reason);
+    for (const { mark, reason } of [
+      ...(checked.engineReport?.marks ?? []),
+      ...checked.settled.unmarked,
+    ])
+      if (reason) reasons.set(mark, reason);
     return checked;
   });
   let { lesson } = built;
@@ -224,10 +228,21 @@ async function main() {
     );
   }
   const { changed } = settled;
+  // Each trap that lost its mark, with the guide that draws it, for a person to reconsider.
+  const guideOf = (mark: string) => {
+    const trap = traps.find(({ at, moves }) => markId(at, moves[0]) === mark);
+    const source = trap ? tally.findIndex((given) => given?.notes.has(trap.note)) : -1;
+    return source < 0 ? undefined : credit(study.from[source]).title;
+  };
   const unmarked = settled.unmarked.map((trap) => {
     const reason = trap.reason ?? reasons.get(trap.mark);
-    return reason ? { ...trap, reason } : trap;
+    const guide = guideOf(trap.mark);
+    return { ...trap, ...(guide && { guide }), ...(reason && { reason }) };
   });
+  for (const { line, study, guide, words, reason } of unmarked)
+    console.log(
+      `  reconsider ${line} ${study}: ${reason ?? 'no reason kept'}; ${guide ?? 'a guide'} says "${words}"`,
+    );
   console.log(
     `mistakes: ${traps.length} traps in the notes, ${built.tried.size} marked, ${changed.length} with the guide's line in place of the study's, ${unmarked.length} whose mark went (${engineFile})`,
   );

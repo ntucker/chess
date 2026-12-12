@@ -466,7 +466,7 @@ describe('mergeChapters with several sources', () => {
   });
 
   it('counts what each guide gave, and what the main guide kept out', () => {
-    expect(tally).toEqual([
+    expect(tally.map(({ notes, ...counts }) => ({ ...counts, notes: notes.size }))).toEqual([
       { booked: 2, blocked: new Set(), notes: 2, notesSkipped: 0 },
       { booked: 1, blocked: new Set([`${keyAfter('c4')} g8f6`]), notes: 0, notesSkipped: 1 },
     ]);

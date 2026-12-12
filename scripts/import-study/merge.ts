@@ -50,7 +50,8 @@ export interface SourceTally {
   booked: number;
   /** Learner's moves it recommends where an earlier source recommends another, as `fen uci`. */
   readonly blocked: Set<string>;
-  notes: number;
+  /** The notes it gave the lesson. */
+  readonly notes: Set<StudyNote>;
   /** Notes left out because an earlier source explained the same move or position. */
   notesSkipped: number;
 }
@@ -74,7 +75,7 @@ export function mergeChapters(
   const tree = new DraftTree(start);
   chapters.forEach((chapter, i) => {
     const source = chapter.source ?? 0;
-    tally[source] ??= { booked: 0, blocked: new Set(), notes: 0, notesSkipped: 0 };
+    tally[source] ??= { booked: 0, blocked: new Set(), notes: new Set(), notesSkipped: 0 };
     addChapter(tree, chapter, extracted[i], info.side, tally[source]);
   });
   const { variations, chapterVariation } = chapterVariations(info, chapters, chapterName);
@@ -169,7 +170,7 @@ function addChapter(
   ) => {
     // A line's introduction leaves the spot to whichever guide explains the move itself.
     if (!intro) spot.noteSource ??= source;
-    if (addNote(spot, note, source)) tally.notes++;
+    if (addNote(spot, note, source)) tally.notes.add(note);
     else if (spot.noteSource !== undefined && spot.noteSource !== source) tally.notesSkipped++;
   };
   for (const move of chapterMoves(chapter)) {
