@@ -125,11 +125,23 @@ describe("useLesson's Stockfish best move", () => {
     expect(lesson().guidance.best).toBe('g8f6');
   });
 
-  it('keeps showing the best move it has behind another screen', async () => {
+  it('keeps showing the best move it had behind another screen', async () => {
     const line = uciLine(...ADVANCE);
     await render(line);
     await store(line, [['g8f6', 0.5]]);
     await render(line, false);
+    expect(lesson().guidance.best).toBe('g8f6');
+  });
+
+  it('shows the store as it was when another screen came on top, and the newest once back', async () => {
+    const line = uciLine(...ADVANCE);
+    await render(line);
+    await store(line, [['g8f6', 0.5]], false);
+    await render(line, false);
+    // Another screen's search of the same position finishes.
+    await store(line, [['g8f6', 0.5]]);
+    expect(lesson().guidance.best).toBeUndefined();
+    await render(line);
     expect(lesson().guidance.best).toBe('g8f6');
   });
 
