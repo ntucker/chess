@@ -138,7 +138,14 @@ describe('engineCheck', () => {
     });
     expect(report.marks).toEqual([]);
     expect(report.verdicts).toEqual([
-      { mark: `${keyAfter('d4', 'd5')} c2c4`, said: 'equal', engine: 'blackClearly' },
+      {
+        mark: `${keyAfter('d4', 'd5')} c2c4`,
+        line: '1.d4 d5',
+        move: 'c4',
+        moves: ['d2d4', 'd7d5', 'c2c4'],
+        said: 'equal',
+        engine: 'blackClearly',
+      },
     ]);
   });
 
@@ -163,6 +170,26 @@ describe('engineCheck', () => {
     );
     expect(report.marks).toEqual([
       { mark: `${keyAfter('d4', 'd5')} c2c4`, reason: 'ends blackClearly, engine +1.50' },
+    ]);
+    expect(report.verdicts).toEqual([]);
+  });
+
+  it("drops a trap's mark where the engine calls its move only an inaccuracy", async () => {
+    // 2.c4 gives away a little, and the guide's "equal" is far from Black's edge at the end.
+    const level = testLesson({
+      ...LESSON.positions,
+      [keyAfter('d4', 'd5')]: at([{ uci: uci('d4', 'd5', 'c4'), mistake: { verdict: 'equal' } }]),
+    });
+    const scores: Partial<Record<string, FinalAnalysis>> = {
+      [keyAfter('d4', 'd5')]: scored({ score: 0.48, pawns: -1.5 }),
+      [keyAfter('d4', 'd5', 'c4')]: scored({ score: 0.42, pawns: -1.5 }),
+    };
+    const { report } = await engineCheck(
+      level,
+      async (line, key) => scores[key] ?? evaluate(line, key),
+    );
+    expect(report.marks).toEqual([
+      { mark: `${keyAfter('d4', 'd5')} c2c4`, reason: 'ends equal, engine -1.50' },
     ]);
     expect(report.verdicts).toEqual([]);
   });

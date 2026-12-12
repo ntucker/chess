@@ -234,9 +234,9 @@ async function main() {
     `book filled: ${booked.length} moves picked where the guide recommended none (${enginesOwn} the engine's own, no guide's), ${ended.length} lines ended where the engine overruled every move and named none (${engineFile})`,
   );
   if (engineReport) {
-    const { gambits, unbooked, unreachable, cut, dropped, refilled } = engineReport;
+    const { gambits, unbooked, unreachable, cut, dropped, refilled, verdicts } = engineReport;
     console.log(
-      `engine check: ${gambits.length} mistakes kept for attack and traps, ${unbooked.length} book moves overruled (${cut.length} cut, the guide's only move; ${refilled.filled.length} picked again among the guide's others, ${refilled.ended.length} ended where it overruled them all and named none), ${unreachable.length} more left unreachable, ${dropped.length} notes dropped`,
+      `engine check: ${verdicts.length} trap verdicts corrected, ${gambits.length} mistakes kept for attack and traps, ${unbooked.length} book moves overruled (${cut.length} cut, the guide's only move; ${refilled.filled.length} picked again among the guide's others, ${refilled.ended.length} ended where it overruled them all and named none), ${unreachable.length} more left unreachable, ${dropped.length} notes dropped`,
     );
   }
   const { changed } = settled;
@@ -252,12 +252,8 @@ async function main() {
     const words = note.original ?? note.text;
     return { ...trap, words, ...(guide && { guide }), ...(reason && { reason }) };
   });
-  const reconsiderFile = join(RECONSIDER, `${lesson.id}.md`);
-  if (unmarked.length > 0) {
-    console.log(reconsiderReport(unmarked));
-    mkdirSync(RECONSIDER, { recursive: true });
-    writeFileSync(reconsiderFile, reconsiderPage(lesson, unmarked));
-  } else rmSync(reconsiderFile, { force: true });
+  if (unmarked.length > 0) console.log(reconsiderReport(unmarked));
+  const reconsider = reconsiderPage(lesson, unmarked, engineReport?.verdicts ?? []);
   console.log(
     `mistakes: ${traps.length} traps in the notes, ${built.tried.size} marked, ${changed.length} with the guide's line in place of the study's, ${unmarked.length} whose mark went (${engineFile})`,
   );
@@ -369,6 +365,7 @@ async function main() {
   const registryFile = join(ROOT, 'src/resources/lesson.ts');
   const registry = registered(readFileSync(registryFile, 'utf8'), lesson.id);
   writeLesson(join(ROOT, `assets/lessons/${lesson.id}.json`), lesson);
+  writeReconsider(lesson.id, reconsider);
   writeFileSync(registryFile, registry);
   writeIndex(INDEX_FILE, index);
   console.log(report(lesson, chapters, extracted));
@@ -443,6 +440,17 @@ function checked(lesson: Lesson): Lesson {
     throw new Error(`${problems.length} problems: the importer made a lesson the checker refuses`);
   }
   return lesson;
+}
+
+/** Writes lesson `id`'s reconsider page (`reconsiderPage`), or removes it where there is none. */
+function writeReconsider(id: string, page: string | undefined) {
+  const file = join(RECONSIDER, `${id}.md`);
+  if (page === undefined) {
+    rmSync(file, { force: true });
+  } else {
+    mkdirSync(RECONSIDER, { recursive: true });
+    writeFileSync(file, page);
+  }
 }
 
 /** Writes `lesson`, which `checked` has passed, to `file`. */

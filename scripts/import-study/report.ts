@@ -1,10 +1,11 @@
 /** What an import produced, for the person running it to judge. */
-import { LIVE_SITE } from '@/files/basePath';
+import { siteUrl } from '@/files/basePath';
 import { positionKey } from '@/game/replay';
-import type { Lesson, LessonSource } from '@/lesson/lesson';
+import type { Lesson, LessonSource, Uci } from '@/lesson/lesson';
 import type { LessonId } from '@/resources/lesson';
 import { positionHref } from '@/review/address';
 
+import type { CorrectedVerdict } from './engineCheck';
 import type { ChapterNotes } from './extract';
 import type { SourceTally } from './merge';
 import type { UnmarkedTrap } from './mistakes';
@@ -112,29 +113,57 @@ export const reconsiderReport = (unmarked: readonly Reconsider[]) =>
     .join('\n');
 
 /**
- * The traps that lost their mark in `lesson`, as a page a person reads: each
- * one's line, linked to the live lesson at its mistake, why the mark went,
- * and the guide's words that draw it.
+ * What a person should judge in `lesson`'s traps, as a page: each trap that
+ * lost its mark (`unmarked`), linked to the live lesson at its mistake where
+ * a line still reaches it, with why and the guide's words; and each mark
+ * whose verdict Stockfish corrected (`corrected`). Undefined when there are none.
  */
-export function reconsiderPage(lesson: Lesson, unmarked: readonly Reconsider[]): string {
-  const entries = unmarked.map(({ line, study, moves, ply, guide, words, reason }) => {
-    const { pathname, params } = positionHref(moves, ply, lesson.side, lesson.id as LessonId);
-    // Spaces as %20, as the app's own links write them, not URLSearchParams' +.
-    const query = new URLSearchParams(params).toString().replaceAll('+', '%20');
-    const quote = words.split('\n').map((text) => `> ${text}`.trimEnd());
+export function reconsiderPage(
+  lesson: Lesson,
+  unmarked: readonly Reconsider[],
+  corrected: readonly CorrectedVerdict[],
+): string | undefined {
+  if (unmarked.length === 0 && corrected.length === 0) return undefined;
+  const link = (text: string, moves: readonly Uci[], ply: number) =>
+    `[${text}](${siteUrl(positionHref(moves, ply, lesson.side, lesson.id as LessonId))})`;
+  const traps = unmarked.map(({ line, study, board, guide, words, reason }) => {
+    const title = `${line} ${study}`;
     return [
-      `## [${line} ${study}](${LIVE_SITE}${pathname}?${query})`,
+      `### ${board ? link(title, board.moves, board.ply) : title}`,
       '',
-      `Stockfish: ${reason ?? 'no reason kept'}. ${guide ?? 'A guide'} says:`,
+      `Why its mark went: ${reason ?? 'no reason kept'}. ${guide ?? 'A guide'} says:`,
       '',
-      ...quote,
+      ...words.split('\n').map((text) => `> ${text}`.trimEnd()),
     ].join('\n');
   });
+  const verdicts = corrected.map(
+    ({ line, move, moves, said, engine }) =>
+      `- ${link(`${line} ${move}`, moves, moves.length)}: the guide said ${said}, Stockfish ${engine}.`,
+  );
   return [
     `# ${lesson.title}: traps to reconsider`,
     '',
-    "Traps a guide draws whose mark the importer took off, with the guide's words, for a person to judge. Each import of the lesson writes this page again.",
+    'What the importer changed in the traps the guides draw, for a person to judge. Each import of the lesson writes this page again.',
+    ...(traps.length > 0
+      ? [
+          '',
+          '## Marks that went',
+          '',
+          "With the guide's words that draw each.",
+          '',
+          traps.join('\n\n'),
+        ]
+      : []),
+    ...(verdicts.length > 0
+      ? [
+          '',
+          '## Verdicts Stockfish corrected',
+          '',
+          'The trap holds; only how far ahead it leaves the punishing side was wrong.',
+          '',
+          ...verdicts,
+        ]
+      : []),
     '',
-    ...entries.flatMap((entry) => [entry, '']),
   ].join('\n');
 }

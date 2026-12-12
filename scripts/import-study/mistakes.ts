@@ -199,9 +199,11 @@ export interface UnmarkedTrap {
   readonly mark: string;
   readonly line: string;
   readonly study: string;
-  /** The moves from the lesson's start through the trap, and how many of them reach its mistake. */
-  readonly moves: readonly Uci[];
-  readonly ply: number;
+  /**
+   * Where a line of the lesson still reaches it: the moves from the lesson's
+   * start through the trap, and how many of them reach its mistake.
+   */
+  readonly board?: { readonly moves: readonly Uci[]; readonly ply: number };
   /** The guide's note that draws it, for a person to weigh against `reason`. */
   readonly note: StudyNote;
   readonly reason?: string;
@@ -261,7 +263,8 @@ export function settleMistakes(
   const changed: ChangedTrap[] = [];
   const unmarked: UnmarkedTrap[] = [];
   for (const { at, moves, note } of traps) {
-    const route = lines.get(at)?.line ?? [];
+    const reached = lines.get(at);
+    const route = reached?.line ?? [];
     const pos = parsePositionKey(at)!;
     const firstPly = startPly(settled) + route.length;
     const line = sans(settled, route);
@@ -274,8 +277,9 @@ export function settleMistakes(
         mark,
         line,
         study,
-        moves: [...route, ...moves],
-        ply: route.length + 1,
+        ...(reached && {
+          board: { moves: [...reached.line, ...moves], ply: reached.line.length + 1 },
+        }),
         note,
         ...(reason && { reason }),
       });
