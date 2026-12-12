@@ -290,6 +290,40 @@ describe('engineCheck', () => {
     expect(report.gambits).toEqual([]);
   });
 
+  it('unbooks a side move whose trap lies behind a repeated position, once the move there goes', async () => {
+    // 2...Ng8 3.Ng1 repeats the position after 1.d4, whose 1...Nf6 leads to the marked 2.Nf3.
+    // 1...Nf6 loses, so 2...Ng8 no longer leads to a trap.
+    const repeating = testLesson({
+      [keyAfter()]: at([{ uci: uci('d4') }]),
+      [keyAfter('d4')]: at([
+        { uci: uci('d4', 'd5'), book: true },
+        { uci: uci('d4', 'Nf6'), book: true },
+      ]),
+      [keyAfter('d4', 'Nf6')]: at([
+        { uci: uci('d4', 'Nf6', 'Nf3'), mistake: { verdict: 'blackClearly', line: [] } },
+      ]),
+      [keyAfter('d4', 'Nf6', 'Nf3')]: at([
+        { uci: uci('d4', 'Nf6', 'Nf3', 'e6'), book: true },
+        { uci: uci('d4', 'Nf6', 'Nf3', 'Ng8'), book: true },
+      ]),
+      [keyAfter('d4', 'Nf6', 'Nf3', 'Ng8')]: at([{ uci: uci('d4', 'Nf6', 'Nf3', 'Ng8', 'Ng1') }]),
+    });
+    const scores: Partial<Record<string, FinalAnalysis>> = {
+      [keyAfter('d4', 'Nf6')]: scored({ score: 0.8, pawns: 3 }),
+      [keyAfter('d4', 'Nf6', 'Nf3')]: scored({ score: 0.36, pawns: -1.5 }),
+      [keyAfter('d4', 'Nf6', 'Nf3', 'e6')]: scored({ score: 0.36, pawns: -1.5 }),
+    };
+    const { report } = await engineCheck(
+      repeating,
+      async (line, key) => scores[key] ?? scored({ score: 0.52, pawns: 0.2 }),
+    );
+    expect(report.unbooked).toEqual([
+      { line: '1.d4', move: 'Nf6', quality: 'blunder' },
+      { line: '1.d4 Nf6 2.Nf3', move: 'Ng8', quality: 'mistake' },
+    ]);
+    expect(report.gambits).toEqual([]);
+  });
+
   describe('in a gambit lesson', () => {
     it('keeps a mistake that leaves a playable position, saying what the engine thinks', async () => {
       const { lesson, report } = await engineCheck(LESSON, evaluate, { gambit: true });
