@@ -1,10 +1,16 @@
 import { describe, expect, it } from '@jest/globals';
 
 import type { LessonMove } from '@/lesson/lesson';
-import { keyAfter, uci } from '@/lesson/lesson.fixture';
+import { keyAfter, uci, uciLine } from '@/lesson/lesson.fixture';
 
 import { at, testLesson } from './fixture';
-import { buildKeepingMarks, markIds, markMistakes, type StudyIdea } from './mistakes';
+import {
+  buildKeepingMarks,
+  markIds,
+  markMistakes,
+  settleMistakes,
+  type StudyIdea,
+} from './mistakes';
 
 /**
  * Black's lesson 1.e4 e5 2.Nf3, whose note on 1...e5 draws the trap 2.Ba6? bxa6,
@@ -114,6 +120,27 @@ describe('markMistakes', () => {
       { type: 'mistake', move: uci('e4', 'e5', 'Ba6') },
     ]);
     expect(traps).toHaveLength(2);
+  });
+});
+
+describe('settleMistakes', () => {
+  it("lists a trap whose mark went with the board of its mistake, from the lesson's start", () => {
+    const { lesson, traps } = markMistakes(withTrap(), new Set());
+    const [trap] = settleMistakes(lesson, traps).unmarked;
+    expect(trap).toMatchObject({ line: '1.e4 e5', study: '2.Ba6 bxa6' });
+    expect(trap.board).toEqual({ moves: [...uciLine('e4', 'e5', 'Ba6', 'bxa6')], ply: 3 });
+  });
+
+  it('lists a trap no line of the lesson reaches without a board', () => {
+    const { lesson, traps } = markMistakes(withTrap(), new Set());
+    const elsewhere = {
+      ...traps[0],
+      at: keyAfter('d4', 'd5'),
+      moves: [uci('d4', 'd5', 'Bf4')],
+    };
+    const [trap] = settleMistakes(lesson, [elsewhere]).unmarked;
+    expect(trap.line).toBe('');
+    expect(trap.board).toBeUndefined();
   });
 });
 

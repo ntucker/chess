@@ -370,8 +370,10 @@ export interface Mistake {
   /** A short title for the list of opportunities. */
   readonly name?: string;
   /**
-   * The guide's verdict on the line's last position. `losesMaterial`: the
-   * side that errs ends at least two points worse off, or mated.
+   * The guide's verdict on the line's last position, or Stockfish's where the
+   * guide's was two steps off and Stockfish still finds the trap
+   * (scripts/import-study/engineCheck.ts). `losesMaterial`: the side that
+   * errs ends at least two points worse off, or mated.
    */
   readonly verdict?: Evaluation | 'losesMaterial';
   /**
