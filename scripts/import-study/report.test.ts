@@ -21,7 +21,11 @@ describe('reconsiderPage', () => {
       ideas: [{ type: 'mistake' as const, move: 'c2c4' }],
     };
     const page = reconsiderPage(
-      testLesson({ [keyAfter('d4', 'd5')]: at([{ uci: 'c2c4' }], [kept]) }),
+      // The kept note sits on 1...d5, the move into the trap's position.
+      testLesson({
+        [keyAfter('d4')]: at([{ uci: 'd7d5', notes: [kept] }]),
+        [keyAfter('d4', 'd5')]: at([{ uci: 'c2c4' }]),
+      }),
       [{ ...trap, board: { moves: ['d2d4', 'e7e5', 'd4e5'], ply: 2 } }],
       [
         {

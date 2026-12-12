@@ -69,6 +69,7 @@ import type {
 } from '@/lesson/lesson';
 
 import { direction, plyOf, textVerdicts } from './text';
+import { allMoves } from './transpositions';
 
 /**
  * The engine's final analysis of the position after `line` from the lesson's
@@ -147,7 +148,7 @@ export async function engineCheck(
     report.dropped,
   );
   // A note naming a corrected mark goes where its words repeat the guide's
-  // side and not the engine's, as it went with the mark before.
+  // side and not the engine's: it states the verdict the engine overruled.
   const { lesson, dropped } = withoutMarks(
     withVerdicts(marked, verdicts),
     new Set(overruledMarks.keys()),
@@ -156,9 +157,11 @@ export async function engineCheck(
       return !corrected || !repeatsGuide(note.text, corrected, marked.side);
     },
   );
-  for (const { at, text, mark } of dropped) {
+  for (const { at, text, marks: goesFor } of dropped) {
     const line = sans(lesson, lines.get(at)?.line ?? []);
-    const corrected = verdicts.get(mark);
+    const corrected = goesFor.some((mark) => overruledMarks.has(mark))
+      ? undefined
+      : verdicts.get(goesFor[0]);
     report.dropped.push({
       line,
       text,
@@ -169,7 +172,9 @@ export async function engineCheck(
   }
   const corrections = [...verdicts.values()].map((corrected) => ({
     ...corrected,
-    droppedNotes: dropped.filter(({ mark }) => mark === corrected.mark).map(({ text }) => text),
+    droppedNotes: dropped
+      .filter(({ marks: goesFor }) => goesFor.includes(corrected.mark))
+      .map(({ text }) => text),
   }));
   const marks = markedMistakes(lesson);
   const traps = new Set(marks.map(({ key }) => key));
@@ -629,7 +634,8 @@ function repeatsGuide(
 function leader(engine: Evaluation, erring: Color): 'erring' | 'punisher' | 'neither' {
   const step = engineStep(engine);
   if (step === 0) return 'neither';
-  return step > 0 === (erring === 'white') ? 'erring' : 'punisher';
+  const whiteAhead = step > 0;
+  return whiteAhead === (erring === 'white') ? 'erring' : 'punisher';
 }
 
 /**
@@ -738,12 +744,9 @@ const namedMarks = (note: Note, at: PositionKey) =>
 function* placedNotes(lesson: Lesson): Generator<{ at: PositionKey; note: Note }> {
   for (const [key, entry] of Object.entries(lesson.positions)) {
     for (const note of entry.notes ?? []) yield { at: key, note };
-    const pos = parsePositionKey(key)!;
-    for (const move of entry.moves) {
-      if (!move.notes) continue;
-      const at = positionKey(played(pos, move.uci));
-      for (const note of move.notes) yield { at, note };
-    }
+  }
+  for (const { move, after } of allMoves(lesson)) {
+    for (const note of move.notes ?? []) yield { at: after, note };
   }
 }
 
@@ -759,22 +762,24 @@ export function notesNaming(lesson: Lesson): Map<string, string[]> {
 
 /**
  * `lesson` without the marks in `gone` (by `markId`), nor the notes that name
- * one, and those notes, each at the position its ideas hold in, with the mark
- * it named. `keep(mark, note)` returning false also drops a note naming a mark
- * that stays.
+ * one, and those notes, each at the position its ideas hold in, with the marks
+ * it goes for. `keep(mark, note)` returning false also drops a note naming a
+ * mark that stays.
  */
 export function withoutMarks(
   lesson: Lesson,
   gone: ReadonlySet<string>,
   keep?: (mark: string, note: Note) => boolean,
-): { lesson: Lesson; dropped: { at: PositionKey; text: string; mark: string }[] } {
-  const dropped: { at: PositionKey; text: string; mark: string }[] = [];
+): { lesson: Lesson; dropped: { at: PositionKey; text: string; marks: string[] }[] } {
+  const dropped: { at: PositionKey; text: string; marks: string[] }[] = [];
   if (gone.size === 0 && !keep) return { lesson, dropped };
   const notesOf = <T extends { readonly notes?: readonly Note[] }>(item: T, at: PositionKey): T => {
     const notes = item.notes?.filter((note) => {
-      const mark = namedMarks(note, at).find((one) => gone.has(one) || (keep && !keep(one, note)));
-      if (mark) dropped.push({ at, text: note.text, mark });
-      return !mark;
+      const marks = namedMarks(note, at).filter(
+        (one) => gone.has(one) || (keep && !keep(one, note)),
+      );
+      if (marks.length > 0) dropped.push({ at, text: note.text, marks });
+      return marks.length === 0;
     });
     const { notes: _notes, ...rest } = item;
     return (notes?.length ? { ...rest, notes } : rest) as T;

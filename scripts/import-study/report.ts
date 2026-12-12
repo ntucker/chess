@@ -135,7 +135,9 @@ const section = (heading: string, intro: string, body: string) =>
  * What a person should judge in `lesson`'s traps, as a page: each trap that
  * lost its mark (`unmarked`), linked to the live lesson at its mistake where
  * a line still reaches it, with why and the guide's words; and each mark
- * whose verdict Stockfish corrected (`corrected`). Undefined when there are none.
+ * whose verdict Stockfish corrected (`corrected`), with the notes naming it
+ * that `lesson` keeps, so `lesson` is the lesson as written. Undefined when
+ * there are none.
  */
 export function reconsiderPage(
   lesson: Lesson,
