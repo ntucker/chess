@@ -15,8 +15,7 @@ const HeldState = createContext<State<unknown> | undefined>(undefined);
 export const useInFront = () => use(InFrontContext);
 
 /**
- * The store, for the app's own work worked out from it during render (the
- * finder's walk, the lesson's verdicts, the move labels, the review): behind
+ * The store, for the app's own work worked out from it during render: behind
  * another screen, the store as it was when the screen went behind, so that
  * work stays as the learner left it. Data Client's own hooks read the live
  * store, since a `useSuspense` that fetches must see its answer arrive.
@@ -28,8 +27,9 @@ export function useHeldState() {
 
 /**
  * Tells a screen whether it is in front (`useInFront`), and holds the store
- * for `useHeldState` while it is behind. `ScreenStack` gives one to every
- * screen; a navigator nested in a screen needs the same screen layout.
+ * for `useHeldState` while it is behind; in front, it passes on the hold of
+ * a screen it is nested in. `ScreenStack` gives one to every screen; a
+ * navigator nested in a screen needs the same screen layout.
  */
 export function InFront({
   value,
@@ -39,7 +39,7 @@ export function InFront({
   readonly children: ReactNode;
 }) {
   const held = use(HeldState);
-  const state = useHeldState();
+  const state = held ?? use(StateContext);
   const [kept, setKept] = useState<typeof state>();
   if (!value && !kept) setKept(state);
   if (value && kept) setKept(undefined);
