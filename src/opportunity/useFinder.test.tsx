@@ -164,9 +164,8 @@ describe('useSetupFinder', () => {
 
   it('asks for nothing behind another screen, and starts once its screen is in front', async () => {
     await render(ASK, false);
-    expect(runs.at(-1)!.running).toBe(false);
     expect(mockWatched).toEqual([]);
-    expect(mockNeeds.at(-1)).toBe(false);
+    expect(mockShares).not.toHaveBeenCalled();
     await render(ASK);
     expect(mockWatched).toEqual([watched(STAFFORD, { behind: true })]);
   });
@@ -181,7 +180,6 @@ describe('useSetupFinder', () => {
     await analyse(STAFFORD, 'g1f3', 5);
     expect(walks.mock.calls.length).toBe(walked);
     expect(runs.at(-1)!.setups).toEqual(before.setups);
-    expect(runs.at(-1)!.running).toBe(false);
   });
 
   it('stops asking once the ask is gone', async () => {

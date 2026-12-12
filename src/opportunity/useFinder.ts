@@ -1,8 +1,8 @@
-import { type Controller, type State, StateContext, useController } from '@data-client/react';
+import { type Controller, type State, useController } from '@data-client/react';
 import { INITIAL_FEN } from 'chessops/fen';
-import { use, useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
+import { useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
 
-import { useInFront } from '@/context/inFront';
+import { useHeldState, useInFront } from '@/context/inFront';
 import { useNeedsPatricia, useNeedsStockfish } from '@/engine/demand';
 import type { Color } from '@/game/replay';
 import type { Lesson, Uci } from '@/lesson/lesson';
@@ -175,7 +175,8 @@ const nearestFirst = (requests: readonly Request[]) =>
  * engine's one at a time behind every search a screen shows
  * (`getAnalysisBehind`), so the board's own searches never wait for it. An
  * answer that failed is not asked again until `retry`. Behind another screen
- * it asks for nothing, and keeps its walk of the store as `InFront` holds it.
+ * it asks for nothing (its searches and engines wait on `useInFront`), and
+ * keeps its walk of the store as it was (`useHeldState`).
  * `walk` must keep its identity between renders.
  */
 function useStoreWalk<R extends { readonly requests: readonly Request[] }>(
@@ -186,7 +187,7 @@ function useStoreWalk<R extends { readonly requests: readonly Request[] }>(
   const ctrl = useController();
   // Worked out behind the screen's own renders: a walk takes 5 to 12 ms in Node
   // (more on a phone), and the store changes at every depth of every search.
-  const state = useDeferredValue(use(StateContext));
+  const state = useDeferredValue(useHeldState());
   const worked = useMemo(() => {
     if (!ask) return undefined;
     const { line, side, source, lesson } = ask;
@@ -220,9 +221,7 @@ function useStoreWalk<R extends { readonly requests: readonly Request[] }>(
     };
   }, [ask, ctrl, state, walk]);
 
-  // Behind another screen it keeps its walk but asks for nothing.
-  const live = inFront ? worked : undefined;
-  const asking = live?.asking ?? NO_REQUESTS;
+  const asking = worked?.asking ?? NO_REQUESTS;
   const stockfish = asking.find(({ kind }) => kind === 'sketch' || kind === 'full');
   const patricia = asking.find(({ kind }) => kind === 'patricia');
   useNeedsStockfish(stockfish !== undefined);
@@ -237,14 +236,14 @@ function useStoreWalk<R extends { readonly requests: readonly Request[] }>(
       .map(({ kind, spot }) => ({ kind, spot })),
   );
   useEffect(() => {
-    if (!ask) return;
+    if (!ask || !inFront) return;
     const stores = replyStores(ctrl, ask.source);
     // A failure is stored as the answer's error, which ends asking for it.
     for (const { kind, spot } of JSON.parse(wanted) as Request[])
       void storeFor(stores, kind)?.ask(spot);
-  }, [ask, ctrl, wanted]);
+  }, [ask, ctrl, inFront, wanted]);
 
-  const failed = live?.failed ?? NO_REQUESTS;
+  const failed = worked?.failed ?? NO_REQUESTS;
   return {
     result: worked?.result,
     running: asking.length > 0,

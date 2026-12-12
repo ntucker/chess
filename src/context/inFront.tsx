@@ -1,7 +1,8 @@
-import { StateContext } from '@data-client/react';
+import { type State, StateContext } from '@data-client/react';
 import { createContext, type ReactNode, use, useState } from 'react';
 
 const InFrontContext = createContext(true);
+const HeldState = createContext<State<unknown> | undefined>(undefined);
 
 /**
  * Whether the screen around a component is the one in front. The root Stack
@@ -14,11 +15,21 @@ const InFrontContext = createContext(true);
 export const useInFront = () => use(InFrontContext);
 
 /**
- * Tells a screen whether it is in front (`useInFront`). Behind another, it
- * also holds the store as it was when the screen went behind, so the screen
- * shows what the learner left and works nothing out from what other screens
- * change. `ScreenStack` gives one to every screen; a navigator nested in a
- * screen needs its `screenLayout` too.
+ * The store, for work worked out from it during render: behind another
+ * screen, the store as it was when the screen went behind, so that work
+ * stays as the learner left it and isn't done again on every change other
+ * screens make. Data Client's own hooks read the live store, since a
+ * `useSuspense` that fetches must see its answer arrive.
+ */
+export function useHeldState() {
+  const live = use(StateContext);
+  return use(HeldState) ?? live;
+}
+
+/**
+ * Tells a screen whether it is in front (`useInFront`), and holds the store
+ * for `useHeldState` while it is behind. `ScreenStack` gives one to every
+ * screen; a navigator nested in a screen needs the same screen layout.
  */
 export function InFront({
   value,
@@ -33,7 +44,7 @@ export function InFront({
   if (value && kept) setKept(undefined);
   return (
     <InFrontContext value={value}>
-      <StateContext value={(!value && kept) || state}>{children}</StateContext>
+      <HeldState value={value ? undefined : kept}>{children}</HeldState>
     </InFrontContext>
   );
 }
