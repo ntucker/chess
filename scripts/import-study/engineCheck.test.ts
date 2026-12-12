@@ -93,6 +93,27 @@ describe('engineCheck', () => {
     });
   });
 
+  it('keeps a side move on the way to a trap, beside a book move the engine keeps', async () => {
+    // White's 2.dxe5, marked a mistake, makes 1...e5 a trappy side move beside 1...d5.
+    const trappy = testLesson({
+      ...LESSON.positions,
+      [keyAfter('d4', 'e5')]: at([
+        { uci: uci('d4', 'e5', 'dxe5'), mistake: { verdict: 'blackClearly' } },
+      ]),
+    });
+    // 2.dxe5 gives Black a pawn and a half back: a mistake, so its mark stays.
+    const punished = async (line: readonly string[], key: string): Promise<FinalAnalysis> =>
+      key === keyAfter('d4', 'e5', 'dxe5') || key === keyAfter('d4', 'e5', 'dxe5', 'Nc6')
+        ? scored({ score: 0.36, pawns: -1.5 })
+        : evaluate(line, key);
+    const { lesson, report } = await engineCheck(trappy, punished);
+    const e5 = lesson.positions[keyAfter('d4')].moves[1];
+    expect(e5.book).toBe(true);
+    expect(e5.notes?.[0].text).toMatch(/^Stockfish calls this a mistake/);
+    expect(report.gambits).toEqual([{ line: '1.d4', move: 'e5', evaluation: '+1.50' }]);
+    expect(report.unbooked).toEqual([]);
+  });
+
   describe('in a gambit lesson', () => {
     it('keeps a mistake that leaves a playable position, saying what the engine thinks', async () => {
       const { lesson, report } = await engineCheck(LESSON, evaluate, { gambit: true });
