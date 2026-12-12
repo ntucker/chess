@@ -18,7 +18,10 @@
  *   (`listedEngineMoves`).
  * - Practice hides every hint while it is the learner's turn: no candidates,
  *   previews, best move or top moves, and of the notes only those of the move
- *   just played, and a trap's warning while traps are shown. Right after the
+ *   just played, and a trap's warning while traps are shown. A note on the
+ *   other side's marked mistake names its answer, so it waits until the
+ *   learner has answered (`beforeMove`); so does a card of the other side's
+ *   trap whose next move is the learner's (`trapMoveToFind`). Right after the
  *   learner's move the card shows what it was for: the move's notes, then
  *   those of the position it was played in, which can't be pointed at. On
  *   the opponent's turn it shows the opponent's candidates, and their
@@ -495,7 +498,15 @@ export function guidance(input: GuidanceInput): Guidance {
   // are kept as on the learner's turn. Explore shows every note.
   const notes =
     preview?.kind === 'candidate'
-      ? preview.notes.filter((shown) => explore || beforeMove(shown, switches.showTraps))
+      ? preview.notes.filter(
+          (shown) =>
+            explore ||
+            beforeMove(
+              shown,
+              switches.showTraps,
+              !view.learnerToMove && !!preview.candidate.move.mistake,
+            ),
+        )
       : restingNotes(view, explore, switches.showTraps);
   const allowed = (idea: BoardIdea) => !isLearnerTrap(idea) || switches.showTraps;
   const ideas = notes.flatMap((shown) => noteIdeas(shown, allowed));
@@ -504,7 +515,10 @@ export function guidance(input: GuidanceInput): Guidance {
   );
   const withRare = choices ? view.candidates : [];
   const candidates = withRare.filter(({ rare }) => !rare);
-  const trap = view.trap && trapShown(view, view.trap) ? view.trap : undefined;
+  const trap =
+    view.trap && trapShown(view, view.trap) && (explore || !trapMoveToFind(view, view.trap))
+      ? view.trap
+      : undefined;
   const playable = [
     ...ideas.filter(playsBack),
     ...(trap ? [{ idea: trap.trap, at: trap.note.after }] : []),
@@ -800,7 +814,9 @@ function restingNotes(
   if (explore) return view.notes;
   // The position's own notes would hint at the move. A trap's warning, on
   // the position or on the move into it, shows only with traps shown.
-  if (view.learnerToMove) return view.notes.filter((shown) => beforeMove(shown, showTraps));
+  if (view.learnerToMove) {
+    return view.notes.filter((shown) => beforeMove(shown, showTraps, atCue(view)));
+  }
   // Right after the learner's move: what it was for, now that it's played.
   // With traps hidden, no note holding a trap shows, on any position or
   // move, so the learner can still fall in; a trap fallen into shows through
@@ -808,10 +824,23 @@ function restingNotes(
   const played = view.notes.filter((shown) => !isPositionNote(shown));
   const own = view.notes.filter(isPositionNote);
   // Of the position the move was played in, only its own notes: the move into
-  // it was news a move ago.
-  const playedIn = view.playedFrom.filter(isPositionNote);
+  // it was news a move ago, unless it was a mistake the learner just
+  // answered, whose notes waited for the answer.
+  const answered = view.cue?.ply === view.ply - 1;
+  const playedIn = view.playedFrom.filter((shown) => answered || isPositionNote(shown));
   return [...played, ...playedIn, ...own].filter(({ note }) => showTraps || !hasTrap(note));
 }
+
+/** Whether the board is at a cue (src/opportunity/cue.ts): the learner is to answer the mistake. */
+const atCue = (view: LessonView) => view.cue?.ply === view.ply;
+
+/**
+ * Whether the next of `landed`'s moves is the learner's, in the other side's
+ * trap: in Practice its card would show the move to find. Example: the
+ * Berlin's Mortimer trap, 5.Nxe5? c6 6.Bc4 Qa5+, after 6.Bc4.
+ */
+const trapMoveToFind = (view: LessonView, { trap, ply }: LandedTrap) =>
+  !trap.learnerFalls && view.learnerToMove && view.ply < ply + trap.moves.length;
 
 /** Whether `shown` is about its position, not the move into it. */
 function isPositionNote({ before }: ShownNote): boolean {
@@ -826,10 +855,14 @@ const hasTrap = (note: BoardNote) => note.ideas?.some(isLearnerTrap) ?? false;
 /**
  * Whether a note shows in Practice before the learner moves: the move into
  * the position, not the position's own notes, which would hint at the move;
- * a trap's warning only with traps shown.
+ * a trap's warning only with traps shown. Where that move is the other side's
+ * marked mistake (`mistake`), its notes name the answer, so they wait until
+ * the learner has answered it. Example: the Berlin's note on 5.Nxe5?, "kick
+ * the bishop with c6", shows once the learner has played 5...c6, or missed it.
  */
-const beforeMove = (shown: ShownNote, showTraps: boolean) =>
-  hasTrap(shown.note) ? showTraps : !isPositionNote(shown);
+const beforeMove = (shown: ShownNote, showTraps: boolean, mistake: boolean) =>
+  !(mistake && !isPositionNote(shown)) &&
+  (hasTrap(shown.note) ? showTraps : !isPositionNote(shown));
 
 /**
  * Whether news that comes with the line's move `ply` (a trap's last move, a

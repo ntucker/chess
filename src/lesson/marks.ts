@@ -161,8 +161,13 @@ const seenMark = (seen: ReadonlySet<string>, next: PositionKey) =>
  * otherwise, so it plays its most played): the first of the replies that
  * count (most played first, `countedReplies`) below which the run can still
  * reach a line end not passed, or the first that counts when every one is
- * passed. The opponent's own replies never spoil a run, so steering may pick
- * any that counts, marked mistakes included. Where none counts (only marked
+ * passed. A line end counts as reachable only without coming back to a
+ * position the game has passed, so the run never repeats moves toward one.
+ * Example: in the Evans Gambit's guide from 12.Nb5 d5 13.exd5, after
+ * 13...Bxa1 14.Ba3 Qe4 15.Rxa1 Qe5 16.Bb2 Qe7 17.Ba3 it plays 17...Qd7, not
+ * 17...Qe5, which comes back to the position after 15...Qe5. The opponent's
+ * own replies never spoil a run, so steering may pick any that counts,
+ * marked mistakes included. Where none counts (only marked
  * mistakes without counts are left, so the line ends) it picks none, and the
  * opponent plays on past the guide. Inside a guide, once a run has met one
  * board of a trap (`walkTraps`: passed a line through it), it steers first to
@@ -181,14 +186,15 @@ export function steering(
 ): ReplyChoice | undefined {
   if (mode.mode !== 'practice' || !mode.clean) return undefined;
   const { passed } = markSets(progress, lesson);
-  return (replies, key) => {
+  return (replies, key, keys) => {
     // A rare reply's lines don't count toward passing, so nothing steers there.
     const entry = lesson.positions[key];
     const counted = new Set(entry && countedReplies(entry));
     const steerable = replies.filter(({ move }) => counted.has(move));
+    const behind = new Set(keys);
     return (
-      towardTrap(lesson, steerable, traps ? unmetEnds(traps(), passed) : []) ??
-      steerable.find(({ next }) => cleanEnds(lesson, passed, next) === 'open') ??
+      towardTrap(lesson, steerable, traps ? unmetEnds(traps(), passed) : [], behind) ??
+      steerable.find(({ next }) => walkCleanEnds(lesson, passed, next, behind) === 'open') ??
       steerable[0]
     );
   };
@@ -197,16 +203,20 @@ export function steering(
 /**
  * The first of `replies` below which a clean run reaches a board not yet met
  * of a trap begun (`unmetEnds`), trying the trap met last first, so a trap
- * begun earlier doesn't cut in on the one just met.
+ * begun earlier doesn't cut in on the one just met; never through a position
+ * `behind` the game.
  */
 function towardTrap(
   lesson: Lesson,
   replies: readonly Candidate[],
   unmet: readonly BoardEnds[],
+  behind: ReadonlySet<PositionKey>,
 ): Candidate | undefined {
   for (const ends of unmet) {
     // A clean run from `next` reaches one of `ends`: the walk stops at the first.
-    const toward = replies.find(({ next }) => !walkClean(lesson, next, (end) => !ends.has(end)));
+    const toward = replies.find(
+      ({ next }) => !walkClean(lesson, next, (end) => !ends.has(end), { behind }),
+    );
     if (toward) return toward;
   }
   return undefined;
@@ -313,13 +323,26 @@ type Ends = 'none' | 'open' | 'passed';
 /** `cleanEnds` answers, by lesson and by the passed marks they were worked out with. */
 const endsFound = new WeakMap<Lesson, WeakMap<ReadonlySet<string>, Map<PositionKey, Ends>>>();
 
-/** `cleanEnds`, worked out: the walk stops at the first open end. */
-function walkCleanEnds(lesson: Lesson, passed: ReadonlySet<string>, start: PositionKey): Ends {
+/**
+ * `cleanEnds`, worked out, not counting the ends reached only through a
+ * position `behind` (`walkClean`): the walk stops at the first open end.
+ */
+function walkCleanEnds(
+  lesson: Lesson,
+  passed: ReadonlySet<string>,
+  start: PositionKey,
+  behind?: ReadonlySet<PositionKey>,
+): Ends {
   let any = false;
-  const allPassed = walkClean(lesson, start, (key) => {
-    any = true;
-    return passed.has(positionHash(key));
-  });
+  const allPassed = walkClean(
+    lesson,
+    start,
+    (key) => {
+      any = true;
+      return passed.has(positionHash(key));
+    },
+    { behind },
+  );
   if (!allPassed) return 'open';
   return any ? 'passed' : 'none';
 }

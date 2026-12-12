@@ -916,6 +916,46 @@ describe('a cue', () => {
       expect(cue.candidates).toEqual([]);
     });
 
+    it('holds the note on the mistake until the learner answers it, since it names the answer', () => {
+      const onMistake = (shown: ReturnType<typeof at>) =>
+        shown.notes.filter(({ before }) => before === keyAfter(...upTo(8)));
+      // "White has fallen into the Mortimer trap; kick the bishop with c6".
+      expect(onMistake(at(upTo(9), 'explore'))).toHaveLength(1);
+      const cue = at(upTo(9), 'practice');
+      expect(onMistake(cue)).toEqual([]);
+      expect(cue.drawn).toEqual([]);
+      // Answered, found or missed, it shows after the learner's move.
+      expect(onMistake(at(upTo(10), 'practice'))).toHaveLength(1);
+      expect(onMistake(at([...upTo(9), 'a6'], 'practice'))).toHaveLength(1);
+      // Not as news of an older move: past the opponent's next move it is gone.
+      expect(onMistake(at(upTo(11), 'practice'))).toEqual([]);
+    });
+
+    it("holds it too on the mistake previewed as the opponent's reply, with auto play off", () => {
+      const line = uciLine(...upTo(8));
+      const view = lessonView({ lesson: BERLIN, line, ply: line.length, opponent: 1500 });
+      const pointer = { at: 'row', uci: uci(...upTo(9)) } as const;
+      const previewed = preview(BERLIN, view, pointer, []);
+      const shown = (mode: LessonMode) =>
+        guidance({
+          view,
+          mode,
+          switches: { ...ALL_ON, auto: false },
+          picking: false,
+          preview: previewed,
+        }).notes.filter(({ before }) => before === view.key);
+      expect(shown('explore')).toHaveLength(1);
+      expect(shown('practice')).toEqual([]);
+    });
+
+    it("holds the other side's trap while its next move is the learner's", () => {
+      // After 6.Bc4 the Mortimer trap's card would say "...Qa5+ comes next".
+      expect(at(upTo(11), 'explore').trap).toBeDefined();
+      expect(at(upTo(11), 'practice').trap).toBeUndefined();
+      // Played, it shows with the cue that 6...Qa5+ answers.
+      expect(at(upTo(12), 'practice').trapIn).toBe('cue');
+    });
+
     it("shows the answer found after the learner's move, with the mistake's note, through the payoff", () => {
       const found = at(upTo(10), 'practice');
       expect(found.opportunity).toMatchObject({ ply: 9, found: true });
