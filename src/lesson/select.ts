@@ -371,7 +371,7 @@ export function lineVariation(lesson: Lesson, keys: readonly PositionKey[]): Var
   return id ? variationPath(lesson, id) : [];
 }
 
-/** The key of each position in `line`: index `n` is the position after `n` moves. */
-export function lineKeys(line: readonly Uci[]): PositionKey[] {
-  return Array.from(playLine(line), ({ key }) => key);
+/** The key of each position in `line` from `start`: index `n` is the position after `n` moves. */
+export function lineKeys(line: readonly Uci[], start?: Chess): PositionKey[] {
+  return Array.from(playLine(line, start), ({ key }) => key);
 }

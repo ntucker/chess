@@ -10,8 +10,12 @@
  *   In a gambit lesson (`gambit`) a mistake stays too while the learner's
  *   expected score after it is still `GAMBIT_FLOOR` or more, and gets a note
  *   saying what Stockfish thinks of it: the Stafford's 3...Nc6 gives away
- *   0.12 for its traps. The floor is the board's, not the move's, so a line
- *   of such mistakes can't slide toward a lost position.
+ *   0.12 for its traps. In any lesson, so does a trappy side move: one
+ *   beside a book move the engine keeps (a guide's recommendation, the safe
+ *   route), whose line leads to a trap the lesson marks that the kept move's
+ *   doesn't (`bookReach`): the Italian's 14.Bb5+, beside 14.Qe2, gives away
+ *   0.13 for the 14...c6 trap. The floor is the board's, not the move's, so a
+ *   line of such mistakes can't slide toward a lost position.
  * - A note goes when its verdict is two or more steps from the engine's on
  *   the scale = ⩲ ± +- (an evaluation badge, or where a line ends), unless
  *   it only understates the same side's edge.
@@ -19,6 +23,11 @@
  *   from the engine's where its line ends (`mistakeLine`, the line the app
  *   shows), or when its move is no error at all; so does every note that
  *   names it.
+ *
+ * Given a deeper search (`deeper`, the app's own), it judges the marks and
+ * the positions on their lines, since the app shows the learner its verdict
+ * there and a quick search can miss the punishment: 14...c6 in the Italian's
+ * Møller Attack loses to 15.Nxf7, which the quick search doesn't see.
  *
  * Each change is reported, so a person can read what the engine overruled.
  *
@@ -34,7 +43,7 @@ import {
   type Evaluation,
   type FinalAnalysis,
 } from '@/evaluation/evaluation';
-import { judgeMove, judgement } from '@/analysis/quality';
+import { isMistake, judgeMove, judgement } from '@/analysis/quality';
 import {
   lineSans,
   numberedLine,
@@ -43,8 +52,10 @@ import {
   playMove,
   positionKey,
 } from '@/game/replay';
+import { lineKeys } from '@/lesson/select';
 import { needsBookMove } from '@/lesson/cleanRun';
 import { markId, mistakeLine } from '@/lesson/mistakes';
+import { markedMistakes } from '@/lesson/opportunities';
 import { GAMBIT_FLOOR } from '@/opportunity/limits';
 import type {
   Evaluation as Verdict,
@@ -69,7 +80,7 @@ export type Evaluate = (line: readonly Uci[], key: PositionKey) => Promise<Final
 type CutLine = { line: string; moves: readonly string[]; positions: number };
 
 export interface EngineReport {
-  /** A gambit lesson's mistakes kept as book moves, with how the engine scores the position after. */
+  /** Mistakes kept as book moves (a gambit lesson's, a guide's sharp choice), with how the engine scores the position after. */
   readonly gambits: readonly { line: string; move: string; evaluation: string }[];
   /** Book moves the engine overruled, with the line before each, in SAN. */
   readonly unbooked: readonly { line: string; move: string; quality: string }[];
@@ -82,6 +93,8 @@ export interface EngineReport {
   readonly cut: readonly CutLine[];
   /** Notes dropped, where they were and why. */
   readonly dropped: readonly { line: string; text: string; reason: string }[];
+  /** The marks it overruled (`markId`), and why. */
+  readonly marks: readonly { mark: string; reason: string }[];
   /** What `fillBook` picked, or ended, again where the engine overruled one of several guide moves. */
   readonly refilled: FillReport;
 }
@@ -90,10 +103,18 @@ export interface EngineReport {
 export async function engineCheck(
   marked: Lesson,
   evaluate: Evaluate,
-  { gambit = false }: { readonly gambit?: boolean } = {},
+  {
+    gambit = false,
+    deeper,
+  }: {
+    readonly gambit?: boolean;
+    /** A deeper search, which judges the marks and the positions on their lines. */
+    readonly deeper?: Evaluate;
+  } = {},
 ): Promise<{ lesson: Lesson; report: EngineReport }> {
   const lines = linesTo(marked);
   const evaluation = cachedEvaluation(evaluate);
+  const deepEvaluation = deeper ? cachedEvaluation(deeper) : evaluation;
   const report = {
     unbooked: [] as { line: string; move: string; quality: string }[],
     gambits: [] as { line: string; move: string; evaluation: string }[],
@@ -102,57 +123,80 @@ export async function engineCheck(
     dropped: [] as { line: string; text: string; reason: string }[],
   };
 
-  const overruledMarks = await overruledMistakes(marked, lines, evaluation, report.dropped);
-  const { lesson, dropped } = withoutMarks(marked, overruledMarks);
+  const overruledMarks = await overruledMistakes(marked, lines, deepEvaluation, report.dropped);
+  const { lesson, dropped } = withoutMarks(marked, new Set(overruledMarks.keys()));
   for (const { at, text } of dropped) {
     const line = sans(lesson, lines.get(at)?.line ?? []);
     report.dropped.push({ line, text, reason: 'names a mistake whose mark went' });
   }
+  const marks = markedMistakes(lesson);
+  const traps = new Set(marks.map(({ key }) => key));
+  const onTrapLines = new Set(
+    marks.flatMap(({ key, move }) => {
+      const pos = parsePositionKey(key);
+      return pos ? lineKeys(mistakeLine(lesson, key, move), pos) : [];
+    }),
+  );
+  // One depth per position: a move is judged by its origin's search (before
+  // and after alike), a note by the search of the position it describes.
+  const searchAt = (key: PositionKey) => (onTrapLines.has(key) ? deepEvaluation : evaluation);
+
+  // The engine's judgement of each learner's book move, by position.
+  const judged = new Map<PositionKey, Judged>();
+  for (const [key, position] of Object.entries(lesson.positions)) {
+    const at = lines.get(key);
+    const bookMoves = position.moves.filter(({ book }) => book);
+    if (!at || at.pos.turn !== lesson.side || bookMoves.length === 0) continue;
+    const search = searchAt(key);
+    const before = await search(at.line, at.pos);
+    const judgements = new Map<Uci, Judgement>();
+    for (const { uci } of bookMoves) {
+      const after = await search([...at.line, uci], played(at.pos, uci));
+      judgements.set(uci, judgement(before, after, uci, lesson.side));
+    }
+    judged.set(key, { pos: at.pos, judgements });
+  }
+
+  const decided = decideBookMoves(lesson, judged, traps, gambit);
   const positions: Record<PositionKey, LessonPosition> = {};
   /** Where the engine overruled a book move. */
   const overruledAt = new Set<PositionKey>();
+  const keepNote = (pos: Chess, line: readonly Uci[]) => async (note: Note) => {
+    const reason = await overruled(note, pos, line, searchAt(positionKey(pos)));
+    if (reason) report.dropped.push({ line: sans(lesson, line), text: note.text, reason });
+    return !reason;
+  };
   for (const [key, position] of Object.entries(lesson.positions)) {
     const at = lines.get(key);
     if (!at) {
       positions[key] = position;
       continue;
     }
-    const keepNote = (pos: Chess, line: readonly Uci[]) => async (note: Note) => {
-      const reason = await overruled(note, pos, line, evaluation);
-      if (reason) report.dropped.push({ line: sans(lesson, line), text: note.text, reason });
-      return !reason;
-    };
     const moves: LessonMove[] = [];
-    for (const move of position.moves) {
+    for (const move of decided.positions[key].moves) {
       const after = played(at.pos, move.uci);
       const line = [...at.line, move.uci];
-      let book = move.book;
       let gambitNote: Note | undefined;
-      if (book && at.pos.turn === lesson.side) {
-        const before = await evaluation(at.line, at.pos);
-        const afterAnalysis = await evaluation(line, after);
-        const judged = judgement(before, afterAnalysis, move.uci, lesson.side);
-        if (gambit && judged?.quality === 'mistake' && playable(judged.evaluation, lesson.side)) {
-          gambitNote = gambitNoteFor(judged.evaluation, lesson.side);
-          report.gambits.push({
-            line: sans(lesson, at.line),
-            move: san(at.pos, move.uci),
-            evaluation: describe(judged.evaluation),
-          });
-        } else if (judged?.quality === 'mistake' || judged?.quality === 'blunder') {
-          book = undefined;
-          overruledAt.add(key);
-          report.unbooked.push({
-            line: sans(lesson, at.line),
-            move: san(at.pos, move.uci),
-            quality: judged.quality,
-          });
-        }
+      const judgedMove = judged.get(key)?.judgements.get(move.uci);
+      if (judgedMove && decided.gambits.get(key)?.has(move.uci)) {
+        gambitNote = gambitNoteFor(judgedMove.evaluation, lesson.side);
+        report.gambits.push({
+          line: sans(lesson, at.line),
+          move: san(at.pos, move.uci),
+          evaluation: describe(judgedMove.evaluation),
+        });
+      } else if (judgedMove && !move.book) {
+        overruledAt.add(key);
+        report.unbooked.push({
+          line: sans(lesson, at.line),
+          move: san(at.pos, move.uci),
+          quality: judgedMove.quality,
+        });
       }
       const kept = await filter(move.notes ?? [], keepNote(after, line));
       const notes = gambitNote ? [...kept, gambitNote] : kept;
-      // An opportunity's mark (`found`) goes with the book flag it qualifies.
-      const { book: _book, found, notes: _notes, ...rest } = move;
+      // The book flag and its mark after the move's other fields, where lessons keep them.
+      const { book, found, notes: _notes, ...rest } = move;
       moves.push({
         ...rest,
         ...(book && { book, ...(found && { found }) }),
@@ -167,7 +211,7 @@ export async function engineCheck(
   cutLines(lesson, positions, overruledAt, lines, report.cut);
   // Where it overruled one of several guide moves, pick again among them before
   // judging what book moves still reach: the line goes on through the guide's own.
-  const refilled = await fillBookWith({ ...lesson, positions }, evaluation);
+  const refilled = await fillBookWith({ ...lesson, positions }, searchAt);
   const reached = bookReach(refilled.lesson);
   const positionsLeft: Record<PositionKey, LessonPosition> = { ...refilled.lesson.positions };
   for (const [key, position] of Object.entries(positionsLeft)) {
@@ -185,8 +229,118 @@ export async function engineCheck(
   }
   return {
     lesson: { ...refilled.lesson, positions: positionsLeft },
-    report: { ...report, refilled: refilled.report },
+    report: {
+      ...report,
+      marks: [...overruledMarks].map(([mark, reason]) => ({ mark, reason })),
+      refilled: refilled.report,
+    },
   };
+}
+
+type Judgement = ReturnType<typeof judgement>;
+
+/** A learner's position and the engine's judgement of each of its book moves. */
+type Judged = { readonly pos: Chess; readonly judgements: ReadonlyMap<Uci, Judgement> };
+
+/**
+ * `lesson`'s positions with each book move `judged` an error unbooked, unless
+ * it stays (`gambits`) as a gambit (`gambit`) or a trappy side move: a mistake, still
+ * playable, beside a kept book move, whose taught lines reach one of `traps`
+ * that no kept sibling's lines reach. Each position is decided after every
+ * position its moves lead to (`descendantsFirst`), and again until nothing
+ * changes, so a move's lines count only the book moves kept past it.
+ */
+function decideBookMoves(
+  lesson: Lesson,
+  judged: ReadonlyMap<PositionKey, Judged>,
+  traps: ReadonlySet<PositionKey>,
+  gambit: boolean,
+): {
+  positions: Record<PositionKey, LessonPosition>;
+  gambits: ReadonlyMap<PositionKey, ReadonlySet<Uci>>;
+} {
+  const positions = { ...lesson.positions };
+  // Shares `positions`, so the moves past a position read as already decided.
+  const decided = { ...lesson, positions };
+  const order = descendantsFirst(lesson).filter((key) => judged.has(key));
+  const isBook = (key: PositionKey, uci: Uci) =>
+    positions[key].moves.some((move) => move.uci === uci && move.book);
+  // Again until nothing changes: where a line repeats a position, a pass can
+  // decide a position before one past it.
+  for (let changed = true; changed;) {
+    changed = false;
+    for (const key of order) {
+      const { pos, judgements } = judged.get(key)!;
+      const isError = (uci: Uci) => isMistake(judgements.get(uci)?.quality);
+      const reached = new Map<Uci, PositionKey[]>();
+      const trapsAfter = (uci: Uci) => {
+        let found = reached.get(uci);
+        if (!found) {
+          found = [...bookReach(decided, [played(pos, uci)])].filter((trap) => traps.has(trap));
+          reached.set(uci, found);
+        }
+        return found;
+      };
+      const isTrappySideMove = (uci: Uci) => {
+        const kept = [...judgements.keys()].filter((other) => other !== uci && !isError(other));
+        return (
+          kept.length > 0 &&
+          trapsAfter(uci).some((trap) => kept.every((other) => !trapsAfter(other).includes(trap)))
+        );
+      };
+      const staysBook = (uci: Uci) => {
+        const { quality, evaluation } = judgements.get(uci)!;
+        return (
+          !isError(uci) ||
+          (quality === 'mistake' &&
+            playable(evaluation, lesson.side) &&
+            (gambit || isTrappySideMove(uci)))
+        );
+      };
+      const unbooked = new Set(
+        [...judgements.keys()].filter((uci) => isBook(key, uci) && !staysBook(uci)),
+      );
+      if (unbooked.size === 0) continue;
+      changed = true;
+      positions[key] = {
+        ...positions[key],
+        moves: positions[key].moves.map((move) => {
+          if (!unbooked.has(move.uci)) return move;
+          // An opportunity's mark (`found`) goes with the book flag it qualifies.
+          const { book: _book, found: _found, ...rest } = move;
+          return rest;
+        }),
+      };
+    }
+  }
+  const gambits = new Map(
+    order.map((key) => {
+      const { judgements } = judged.get(key)!;
+      const kept = [...judgements].filter(
+        ([uci, verdict]) => isMistake(verdict?.quality) && isBook(key, uci),
+      );
+      return [key, new Set(kept.map(([uci]) => uci))];
+    }),
+  );
+  return { positions, gambits };
+}
+
+/**
+ * `lesson`'s positions, each after every position its moves lead to, but
+ * where a line repeats a position: a depth-first walk's postorder.
+ */
+function descendantsFirst(lesson: Lesson): PositionKey[] {
+  const order: PositionKey[] = [];
+  const seen = new Set<PositionKey>();
+  const visit = (pos: Chess) => {
+    const key = positionKey(pos);
+    if (seen.has(key)) return;
+    seen.add(key);
+    for (const { uci } of lesson.positions[key]?.moves ?? []) visit(played(pos, uci));
+    order.push(key);
+  };
+  visit(startOf(lesson));
+  return order;
 }
 
 /**
@@ -267,13 +421,14 @@ export function fillBook(
   lesson: Lesson,
   evaluate: Evaluate,
 ): Promise<{ lesson: Lesson; report: FillReport }> {
-  return fillBookWith(lesson, cachedEvaluation(evaluate));
+  const evaluation = cachedEvaluation(evaluate);
+  return fillBookWith(lesson, () => evaluation);
 }
 
-/** `fillBook`, asking `evaluation`, which may already know positions. */
+/** `fillBook`, asking each position's search (`searchAt`), which may already know positions. */
 async function fillBookWith(
   lesson: Lesson,
-  evaluation: CachedEvaluation,
+  searchAt: (key: PositionKey) => CachedEvaluation,
 ): Promise<{ lesson: Lesson; report: FillReport }> {
   const lines = linesTo(lesson);
   const positions = { ...lesson.positions };
@@ -291,7 +446,7 @@ async function fillBookWith(
     const learner = at.pos.turn === lesson.side;
     if (learner && needsBookMove(position.moves)) {
       const unmarked = position.moves.filter(({ mistake }) => !mistake);
-      const pick = await pickBookMove(unmarked, at, evaluation, lesson.side);
+      const pick = await pickBookMove(unmarked, at, searchAt(key), lesson.side);
       if (!pick) {
         const moves = position.moves.map(({ uci }) => san(at.pos, uci));
         const gone = endLine(lesson, positions, key, lines);
@@ -341,7 +496,7 @@ async function pickBookMove(
     moves.map(async ({ uci, notes }) => {
       const after = await evaluation([...at.line, uci], played(at.pos, uci));
       const quality = judgeMove(before, after, uci, side);
-      const sound = quality !== 'mistake' && quality !== 'blunder';
+      const sound = !isMistake(quality);
       const main = !!notes?.some(({ text }) => MAIN.test(text));
       return { uci, sound, main, score: scoreFor(after.lines[0].evaluation, side) };
     }),
@@ -405,17 +560,17 @@ async function lineOverruled(
 }
 
 /**
- * The marks the engine overrules (by `markId`), each reported in `dropped`:
- * its move is best or good where it is played, or its verdict is apart from
- * the engine's where its line ends.
+ * The marks `search` (`engineCheck`'s deeper search, else its quick one) overrules, by
+ * `markId`, each reported in `dropped`: its move is best or good where it is
+ * played, or its verdict is apart from the engine's where its line ends.
  */
 async function overruledMistakes(
   lesson: Lesson,
   lines: ReadonlyMap<PositionKey, { line: Uci[]; pos: Chess }>,
-  evaluation: CachedEvaluation,
+  search: CachedEvaluation,
   dropped: { line: string; text: string; reason: string }[],
-): Promise<Set<string>> {
-  const overruled = new Set<string>();
+): Promise<Map<string, string>> {
+  const overruled = new Map<string, string>();
   for (const [key, position] of Object.entries(lesson.positions)) {
     const at = lines.get(key);
     if (!at) continue;
@@ -423,8 +578,8 @@ async function overruledMistakes(
       if (!move.mistake) continue;
       const { verdict } = move.mistake;
       const quality = judgeMove(
-        await evaluation(at.line, at.pos),
-        await evaluation([...at.line, move.uci], played(at.pos, move.uci)),
+        await search(at.line, at.pos),
+        await search([...at.line, move.uci], played(at.pos, move.uci)),
         move.uci,
         at.pos.turn,
       );
@@ -433,10 +588,10 @@ async function overruledMistakes(
         quality === 'best' || quality === 'good'
           ? `is ${quality}`
           : verdict && verdict !== 'losesMaterial'
-            ? await lineOverruled(at.pos, at.line, moves, verdict, evaluation)
+            ? await lineOverruled(at.pos, at.line, moves, verdict, search)
             : undefined;
       if (!reason) continue;
-      overruled.add(markId(key, move.uci));
+      overruled.set(markId(key, move.uci), reason);
       dropped.push({
         line: sans(lesson, at.line),
         text: `mistake ${san(at.pos, move.uci)}`,
@@ -516,7 +671,7 @@ function apart(verdict: Verdict, engine: Evaluation): boolean {
   return Math.abs(said - seen) >= 2 && !understated;
 }
 
-/** Whether a gambit lesson's mistake that leaves `engine` is still playable for `side`. */
+/** Whether a kept mistake (a gambit lesson's, a trappy side move) that leaves `engine` is still playable for `side`. */
 const playable = (engine: Evaluation, side: Color) =>
   engine.mate === undefined && scoreFor(engine, side) >= GAMBIT_FLOOR;
 

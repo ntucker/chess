@@ -241,9 +241,21 @@ function checkPosition(
 /** Hosts whose text is CC BY-SA 4.0 (Wikimedia projects): a lesson adapting it must say so. */
 const SHARE_ALIKE_HOSTS = ['wikibooks.org', 'wikipedia.org'];
 
+/**
+ * Whether `momentUrl` can start the video at `url` at a moment: one YouTube
+ * video (`youtube.com/watch?v=` or `youtu.be/<id>`) with no start or
+ * fragment of its own.
+ */
+const isMomentable = (url: URL) =>
+  url.protocol === 'https:' &&
+  ((onDomain(url, 'youtube.com') && url.pathname === '/watch' && url.searchParams.has('v')) ||
+    (onDomain(url, 'youtu.be') && /^\/[\w-]+$/.test(url.pathname))) &&
+  !url.hash &&
+  !['t', 'start'].some((key) => url.searchParams.has(key));
+
 function checkSources({ sources }: Lesson, report: Report) {
   if (sources.length === 0) report('sources', 'needs at least one source');
-  sources.forEach(({ title, author, url, license }, i) => {
+  sources.forEach(({ title, author, url, license, video }, i) => {
     const at = `sources[${i}]`;
     if (!title.trim() || !author.trim()) report(at, 'needs a title and an author');
     if (sources.findIndex((other) => other.url === url) < i)
@@ -256,6 +268,12 @@ function checkSources({ sources }: Lesson, report: Report) {
     }
     if (license && (!license.name.trim() || !URL.canParse(license.url))) {
       report(`${at}.license`, 'needs a name and a URL');
+    }
+    if (video && !isMomentable(parsed)) {
+      report(
+        `${at}.url`,
+        `${url} is not a YouTube video without a start time, which notes can link into`,
+      );
     }
   });
 }
@@ -776,6 +794,12 @@ function checkNote(lesson: Lesson, note: Note, pos: Chess, path: string, report:
     ? notOneOf(Object.keys(AI_MODELS), note.model)
     : note.generated && 'is missing on a generated note, so the app could not credit it';
   if (modelProblem) report(`${path}.model`, modelProblem);
+  if (note.watch) {
+    const { video, at } = note.watch;
+    if (!lesson.sources.some((source) => source.video && source.url === video))
+      report(`${path}.watch.video`, `${video} is not one of the lesson's videos`);
+    if (!isCount(at)) report(`${path}.watch.at`, `${at} is not a whole number of seconds`);
+  }
   note.ideas?.forEach((idea, j) => {
     const problem =
       checkIdea(idea, pos) ??

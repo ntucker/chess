@@ -60,7 +60,8 @@ export const checkStudyIdea = (idea: StudyIdea, pos: Chess): string | undefined 
 export interface WrittenTrap {
   readonly at: PositionKey;
   readonly moves: readonly Uci[];
-  readonly text: string;
+  /** The note that draws it. */
+  readonly note: StudyNote;
 }
 
 type Entry = { variation: VariationId; moves: LessonMove<StudyIdea>[]; notes?: StudyNote[] };
@@ -83,7 +84,7 @@ export function markMistakes(
   const marked = new Set<string>();
   const skipped = new Set<string>();
   for (const { at, variation, trap, note } of studyTraps(lesson)) {
-    traps.push({ at, moves: trap.moves, text: note.text });
+    traps.push({ at, moves: trap.moves, note });
     const id = markId(at, trap.moves[0]);
     if (keep && !keep.has(id)) {
       skipped.add(id);
@@ -198,6 +199,8 @@ export interface UnmarkedTrap {
   readonly mark: string;
   readonly line: string;
   readonly study: string;
+  /** The guide's note that draws it, for a person to weigh against `reason`. */
+  readonly note: StudyNote;
   readonly reason?: string;
 }
 
@@ -254,7 +257,7 @@ export function settleMistakes(
   const lines = linesTo(settled);
   const changed: ChangedTrap[] = [];
   const unmarked: UnmarkedTrap[] = [];
-  for (const { at, moves, text } of traps) {
+  for (const { at, moves, note } of traps) {
     const route = lines.get(at)?.line ?? [];
     const pos = parsePositionKey(at)!;
     const firstPly = startPly(settled) + route.length;
@@ -264,14 +267,14 @@ export function settleMistakes(
     if (!move?.mistake) {
       const mark = markId(at, moves[0]);
       const reason = refused.get(mark);
-      unmarked.push({ mark, line, study, ...(reason && { reason }) });
+      unmarked.push({ mark, line, study, note, ...(reason && { reason }) });
       continue;
     }
     const shownMoves = mistakeLine(settled, at, move);
     if (sameLine(shownMoves, moves)) continue;
     const shownSans = lineSans(shownMoves, pos).map(plainSan);
     const studySans = lineSans(moves, pos).map(plainSan);
-    const offLine = namedMoves(text)
+    const offLine = namedMoves(note.text)
       .map(({ san }) => san)
       .filter((san) => studySans.includes(san) && !shownSans.includes(san));
     changed.push({

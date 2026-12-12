@@ -72,6 +72,7 @@ import { checkLesson } from '@/lesson/check';
 import { withBestPlay, withMeasures, writeSetups } from '@/lesson/finds';
 import type { Lesson } from '@/lesson/lesson';
 import { keepMistakeLines } from '@/lesson/mistakes';
+import { APP_SEARCH } from '@/stockfish/engine';
 import { RATING_BANDS } from '@/lichess/explorer';
 import { lessonIndex } from '@/lesson/openings';
 import { walkTo } from '@/opportunity/walk';
@@ -79,7 +80,7 @@ import { walkTo } from '@/opportunity/walk';
 import { convertChapters, convertReport } from './convert';
 import { claudeCli } from './convert/claude';
 import { withoutEmptyVariations } from './emptyVariations';
-import { engineCheck, ENGINES_OWN, type Evaluate, fillBook, sans } from './engineCheck';
+import { engineCheck, ENGINES_OWN, fillBook, sans, type Evaluate } from './engineCheck';
 import { explainBookMoves, explainCli, explainReport } from './explain';
 import { explainSetups, setupCli, setupsReport } from './explain/setups';
 import { extractChapter } from './extract';
@@ -91,6 +92,7 @@ import {
   markMistakes,
   settleMistakes,
   type StudyLesson,
+  type StudyNote,
 } from './mistakes';
 import {
   addPathCounts,
@@ -106,10 +108,11 @@ import { boardScores, guideSetups, SETUP_BUDGET } from './guideSetups';
 import { lichessFetch } from './lichessFetch';
 import { addPopularity, lichessExplorer, type LichessExplorer } from './popularity';
 import { indexedWith, readLessonFile, registered, writeIndex } from './register';
-import { report, sourceReport } from './report';
+import { type Reconsider, reconsiderReport, report, sourceReport } from './report';
 import { nodeStockfish } from './stockfish';
 import {
   parseStudy,
+  withNamedFrom,
   withoutLeadComments,
   withoutLines,
   withReplies,
@@ -162,17 +165,16 @@ async function main() {
   for (const [source, from] of study.from.entries()) {
     const read = await sourceChapters(from, info.side);
     const lichess = 'study' in from ? from : undefined;
+    const credited = credit(from);
     const writtenFor = lichess?.writtenFor !== info.side ? lichess?.writtenFor : undefined;
     const recommends = writtenFor && lichess?.recommends;
-    // A study named only from a ply on leaves the moves before to other sources' chapters (`cut`).
-    const namedFrom = lichess?.namedFrom;
     chapters.push(
       ...read.map((chapter) => ({
         ...chapter,
         source,
+        ...(credited.video && { video: credited.url }),
         ...(writtenFor && { writtenFor }),
         ...(recommends && { recommends }),
-        ...(namedFrom && { namedFrom, cut: true }),
       })),
     );
   }
@@ -201,12 +203,25 @@ async function main() {
   if (merged.start !== INITIAL_FEN)
     throw new Error('The engine plays lines from the standard start');
   const stockfish = await nodeStockfish(answersPath(info.id, '-stockfish'));
+  // The app's own search judges the traps and their lines, where the app tells the learner its verdict.
+  const deeper = study.engineCheck
+    ? await nodeStockfish(answersPath(info.id, '-traps'), APP_SEARCH)
+    : undefined;
   const engineFile = join(CACHE, `${merged.id}-engine.json`);
   // Why each trap lost its mark, from the build that took it off.
   const reasons = new Map<string, string>();
   const built = await buildKeepingMarks(async (keep) => {
-    const checked = await checkTraps(merged, keep, stockfish.evaluate, study.engineCheck);
-    for (const { mark, reason } of checked.settled.unmarked) if (reason) reasons.set(mark, reason);
+    const checked = await checkTraps(
+      merged,
+      keep,
+      { quick: stockfish.evaluate, deeper: deeper?.evaluate },
+      study.engineCheck,
+    );
+    for (const { mark, reason } of [
+      ...(checked.engineReport?.marks ?? []),
+      ...checked.settled.unmarked,
+    ])
+      if (reason) reasons.set(mark, reason);
     return checked;
   });
   let { lesson } = built;
@@ -219,14 +234,23 @@ async function main() {
   if (engineReport) {
     const { gambits, unbooked, unreachable, cut, dropped, refilled } = engineReport;
     console.log(
-      `engine check: ${gambits.length} gambit mistakes kept, ${unbooked.length} book moves overruled (${cut.length} cut, the guide's only move; ${refilled.filled.length} picked again among the guide's others, ${refilled.ended.length} ended where it overruled them all and named none), ${unreachable.length} more left unreachable, ${dropped.length} notes dropped`,
+      `engine check: ${gambits.length} mistakes kept for attack and traps, ${unbooked.length} book moves overruled (${cut.length} cut, the guide's only move; ${refilled.filled.length} picked again among the guide's others, ${refilled.ended.length} ended where it overruled them all and named none), ${unreachable.length} more left unreachable, ${dropped.length} notes dropped`,
     );
   }
   const { changed } = settled;
-  const unmarked = settled.unmarked.map((trap) => {
+  // Each trap that lost its mark, with the guide that draws it, for a person to reconsider. The
+  // tallies hold the very notes each source gave, which the traps carry on.
+  const guideOf = (note: StudyNote) => {
+    const source = tally.findIndex((given) => given?.notes.has(note));
+    return source < 0 ? undefined : credit(study.from[source]).title;
+  };
+  const unmarked = settled.unmarked.map(({ note, ...trap }): Reconsider => {
     const reason = trap.reason ?? reasons.get(trap.mark);
-    return reason ? { ...trap, reason } : trap;
+    const guide = guideOf(note);
+    const words = note.original ?? note.text;
+    return { ...trap, words, ...(guide && { guide }), ...(reason && { reason }) };
   });
+  if (unmarked.length > 0) console.log(reconsiderReport(unmarked));
   console.log(
     `mistakes: ${traps.length} traps in the notes, ${built.tried.size} marked, ${changed.length} with the guide's line in place of the study's, ${unmarked.length} whose mark went (${engineFile})`,
   );
@@ -322,8 +346,10 @@ async function main() {
   lesson = named.lesson;
   console.log(`variations dropped for naming no position: ${named.dropped.join(', ') || 'none'}`);
   stockfish.stop();
+  deeper?.stop();
   // A run without the model can miss answers a run with it used, so it must not drop them.
-  if (callModel) for (const answers of [cli, explainer, setupNamer, stockfish]) answers.saveUsed();
+  if (callModel)
+    for (const answers of [cli, explainer, setupNamer, stockfish, deeper]) answers?.saveUsed();
   if (counting) {
     lesson = await addPathCounts(lesson, finds, explorer.ask);
     lesson = await withPopularity(lesson, explorer);
@@ -348,13 +374,16 @@ async function main() {
 async function checkTraps(
   merged: StudyLesson,
   keep: ReadonlySet<string> | undefined,
-  evaluate: Evaluate,
+  { quick: evaluate, deeper }: { readonly quick: Evaluate; readonly deeper?: Evaluate },
   engine: (typeof STUDIES)[string]['engineCheck'],
 ) {
   const marked = markMistakes(merged, keep);
   const filled = await fillBook(marked.lesson, evaluate);
   const checked = engine
-    ? await engineCheck(filled.lesson, evaluate, { gambit: engine === 'gambit' })
+    ? await engineCheck(filled.lesson, evaluate, {
+        gambit: engine === 'gambit',
+        deeper,
+      })
     : undefined;
   const settled = settleMistakes(checked?.lesson ?? filled.lesson, marked.traps);
   return {
@@ -369,12 +398,13 @@ async function checkTraps(
 
 /**
  * A lesson's committed answers file for one step: `''` holds the model's
- * conversions, and `-explain`, `-setups`, `-stockfish` and `-explorer` the other steps'
+ * conversions, and `-explain`, `-setups`, `-stockfish`, `-traps` (the app's search of
+ * marked traps) and `-explorer` the other steps'
  * answers, so a rerun rebuilds the same lesson file.
  */
 const answersPath = (
   lessonId: string,
-  step: '' | '-explain' | '-setups' | '-stockfish' | '-explorer' = '',
+  step: '' | '-explain' | '-setups' | '-stockfish' | '-traps' | '-explorer' = '',
 ) => join(ROOT, `scripts/import-study/answers/${lessonId}${step}.jsonl`);
 
 /**
@@ -432,7 +462,9 @@ async function studyChapters(from: StudySource): Promise<Chapter[]> {
     : await studyPgn(from.study);
   const read = parseStudy(pgn, from.chapters);
   const kept = from.leave ? withoutLines(read, from.leave) : read;
-  return from.namedFrom ? withoutLeadComments(kept, from.namedFrom) : kept;
+  return from.namedFrom
+    ? withoutLeadComments(withNamedFrom(kept, from.namedFrom), from.namedFrom)
+    : kept;
 }
 
 async function wikibooksChapters(from: WikibooksSource, side: Color): Promise<Chapter[]> {
