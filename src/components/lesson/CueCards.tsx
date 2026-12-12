@@ -74,8 +74,9 @@ export function OpportunityCard({ found, mistake, reply, tried, notes }: Opportu
           : `${mistake} was a mistake: ${reply} punishes it.`,
       }}
     >
-      {notes.map((note) => (
-        <PastNote key={JSON.stringify(note.shown.note) + (note.shown.before ?? '')} {...note} />
+      {notes.map((note, index) => (
+        // Stateless notes: a place in the list is enough of a key.
+        <PastNote key={index} {...note} />
       ))}
     </ToneCard>
   );
