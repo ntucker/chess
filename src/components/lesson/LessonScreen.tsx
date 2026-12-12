@@ -10,6 +10,8 @@ import { OpponentPicker, useOpponentDownload } from '@/components/OpponentPicker
 import type { PhonePage } from '@/components/PhonePages';
 import { ScoresheetOpener } from '@/components/ScoresheetPage';
 import { resetListener } from '@/components/resetListener';
+import { Footnote } from '@/components/Footnote';
+import { LicensesLink } from '@/components/LicensesLink';
 import { LoadingProgram } from '@/components/LoadingProgram';
 import { BoardColumn, BoardColumnPlaceholder, Stage } from '@/components/Stage';
 import type { StillGame } from '@/components/StillBoard';
@@ -180,8 +182,17 @@ function LessonScreen({ id, onPlayAs, ...input }: Omit<LessonScreenInput, 'picke
           holdsHeaderChoices: true,
         },
       }}
-      // A wide page credits the lesson's sources at its foot, a phone in its settings sheet.
-      footer={phone ? undefined : <SourceCredits sources={model.sources} />}
+      // A wide page credits the lesson's sources and links the app's licenses at its foot, a phone in its settings sheet.
+      footer={
+        phone ? undefined : (
+          <>
+            <SourceCredits sources={model.sources} />
+            <Footnote>
+              <LicensesLink />
+            </Footnote>
+          </>
+        )
+      }
       board={
         <BoardColumn
           {...model.board}
