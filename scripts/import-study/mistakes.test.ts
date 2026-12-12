@@ -136,7 +136,7 @@ describe('settleMistakes', () => {
     const elsewhere = {
       ...traps[0],
       at: keyAfter('d4', 'd5'),
-      moves: uciLine('d4', 'd5', 'Bf4').slice(2),
+      moves: [uci('d4', 'd5', 'Bf4')],
     };
     const [trap] = settleMistakes(lesson, [elsewhere]).unmarked;
     expect(trap.line).toBe('');

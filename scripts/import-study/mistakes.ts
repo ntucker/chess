@@ -197,6 +197,7 @@ export interface ChangedTrap {
 export interface UnmarkedTrap {
   /** The mark it would have had (`markId`), the same in every build. */
   readonly mark: string;
+  /** The lesson's moves to where it starts, numbered; empty when it starts at the lesson's start or no line reaches it. */
   readonly line: string;
   readonly study: string;
   /**
