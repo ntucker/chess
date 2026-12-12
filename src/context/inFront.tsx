@@ -19,11 +19,10 @@ export const useInFront = () => use(InFrontContext);
  * another screen, the store as it was when the screen went behind, so that
  * work stays as the learner left it. Data Client's own hooks read the live
  * store, since a `useSuspense` that fetches must see its answer arrive.
+ * While held, it doesn't read the live store, so changes to it don't render
+ * the reader again.
  */
-export function useHeldState() {
-  const live = use(StateContext);
-  return use(HeldState) ?? live;
-}
+export const useHeldState = () => use(HeldState) ?? use(StateContext);
 
 /**
  * Tells a screen whether it is in front (`useInFront`), and holds the store
@@ -39,7 +38,7 @@ export function InFront({
   readonly children: ReactNode;
 }) {
   const held = use(HeldState);
-  const state = held ?? use(StateContext);
+  const state = useHeldState();
   const [kept, setKept] = useState<typeof state>();
   if (!value && !kept) setKept(state);
   if (value && kept) setKept(undefined);
