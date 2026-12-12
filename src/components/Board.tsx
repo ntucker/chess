@@ -15,7 +15,7 @@ import type { DrawBrushes } from '@lichess-org/chessground/draw';
 import { read } from '@lichess-org/chessground/fen';
 import type { Key, PieceNode } from '@lichess-org/chessground/types';
 import type { DOMProps } from 'expo/dom';
-import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef } from 'react';
+import { useEffect, useEffectEvent, useId, useLayoutEffect, useMemo, useRef } from 'react';
 
 import { type Drawing, type Square, squareOffset, TONES } from '@/board/drawing';
 import type { Ending, Mood } from '@/game/ending';
@@ -127,6 +127,8 @@ export default function Board({
 }: BoardProps) {
   const element = useRef<HTMLDivElement>(null);
   const api = useRef<Api>(null);
+  // Names this board's arrowheads apart (`toneBrushes`), kept to characters an id takes as is.
+  const brushId = useId().replace(/[^\w-]/g, '');
   // Chessground and the pointer listeners keep the callbacks they were given.
   const handleMove = useEffectEvent((from: string, to: string) => onMove(from, to));
   const squareAt = (x: number, y: number) =>
@@ -255,7 +257,7 @@ export default function Board({
       },
       movable: { ...position.movable, events: { after: (from, to) => handleMove(from, to) } },
       // Added to chessground's own brushes, which it keeps.
-      drawable: { brushes: toneBrushes as DrawBrushes },
+      drawable: { brushes: toneBrushes(brushId) as DrawBrushes },
     });
     api.current = board;
     // The first paint is reported once, after the board has painted at a

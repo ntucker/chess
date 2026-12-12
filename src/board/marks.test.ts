@@ -28,8 +28,14 @@ describe('boardMarks', () => {
       { orig: 'g1', dest: 'f3', brush: 'main', label: undefined },
       { orig: 'c8', dest: 'f5', brush: 'plan-dashed', label: { text: '2' } },
     ]);
-    expect(toneBrushes['plan-dashed'].color).toBe(toneColors.plan);
-    expect(toneBrushes.plan.color).toBe(toneColors.plan);
+    const brushes = toneBrushes('r1');
+    expect(brushes['plan-dashed'].color).toBe(toneColors.plan);
+    expect(brushes.plan.color).toBe(toneColors.plan);
+  });
+
+  it("keys each board's brushes apart, so a hidden board's arrowheads never stand in", () => {
+    expect(toneBrushes('r1').engine.key).toBe('r1-engine');
+    expect(toneBrushes('r2')['plan-dashed'].key).toBe('r2-plan-dashed');
   });
 
   it('gives each tone a #rrggbb color, so the board tint can append an alpha', () => {
