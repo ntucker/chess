@@ -6,9 +6,6 @@ node_modules/
 # Full Stockfish, copied from node_modules by `yarn install` (scripts/copy-stockfish.mjs)
 public/stockfish/
 
-# License texts, copied by `yarn install` (scripts/make-licenses.ts)
-assets/licenses/
-
 # Expo
 .expo/
 dist/

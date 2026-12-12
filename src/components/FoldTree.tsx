@@ -139,33 +139,15 @@ function FoldToggle({
             (hovered || pressed) && { backgroundColor: color.tones.neutral.subtle },
           ]}
         >
-          <FoldChevron open={open} active={hovered || pressed} />
+          <Ionicons
+            name="chevron-forward"
+            size={CHEVRON}
+            color={hovered || pressed ? color.textPrimary : color.textSecondary}
+            style={open && styles.chevronOpen}
+          />
         </View>
       )}
     </Pressable>
-  );
-}
-
-/**
- * The chevron that says whether what it toggles shows: down when open, and
- * in the primary ink while `active` (pointed at or pressed).
- */
-export function FoldChevron({
-  open,
-  active,
-}: {
-  readonly open: boolean;
-  readonly active: boolean;
-}) {
-  const { theme } = useTheme();
-  const { color } = theme.semantic;
-  return (
-    <Ionicons
-      name="chevron-forward"
-      size={CHEVRON}
-      color={active ? color.textPrimary : color.textSecondary}
-      style={open && styles.chevronOpen}
-    />
   );
 }
 

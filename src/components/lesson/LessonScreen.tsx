@@ -10,8 +10,7 @@ import { OpponentPicker, useOpponentDownload } from '@/components/OpponentPicker
 import type { PhonePage } from '@/components/PhonePages';
 import { ScoresheetOpener } from '@/components/ScoresheetPage';
 import { resetListener } from '@/components/resetListener';
-import { Footnote } from '@/components/Footnote';
-import { LicensesLink } from '@/components/LicensesLink';
+import { FootnoteLink } from '@/components/FootnoteLink';
 import { LoadingProgram } from '@/components/LoadingProgram';
 import { BoardColumn, BoardColumnPlaceholder, Stage } from '@/components/Stage';
 import type { StillGame } from '@/components/StillBoard';
@@ -188,9 +187,7 @@ function LessonScreen({ id, onPlayAs, ...input }: Omit<LessonScreenInput, 'picke
         phone ? undefined : (
           <>
             <SourceCredits sources={model.sources} />
-            <Footnote>
-              <LicensesLink />
-            </Footnote>
+            <FootnoteLink href="/licenses">Licenses</FootnoteLink>
           </>
         )
       }

@@ -13,6 +13,8 @@ import { NoticeRow } from './NoticeRow';
 
 // Its font needs Expo's asset registry, which the web preset doesn't resolve.
 jest.mock('@expo/vector-icons/Ionicons', () => () => null);
+// The sheet's screen is in front.
+jest.mock('expo-router', () => ({ useIsFocused: () => true }));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -21,11 +23,11 @@ const patricia = NOTICE_GROUPS.flatMap(({ notices }) => notices).find(
 )!;
 
 describe('NoticeRow', () => {
-  it('opens to its project’s link and its license, and closes again', async () => {
+  it('names its license and author, and opens a sheet with its project and license', async () => {
     jest
       .spyOn(patricia, 'text')
       .mockResolvedValue({ default: 'MIT License\n\nCopyright (c) 2024\nAdam Kulju' });
-    const host = document.createElement('div');
+    const host = document.body.appendChild(document.createElement('div'));
     const root = createRoot(host);
     act(() =>
       root.render(
@@ -36,17 +38,15 @@ describe('NoticeRow', () => {
         </SilkProvider>,
       ),
     );
-    const toggle = host.querySelector<HTMLElement>('[aria-expanded]')!;
-    expect(toggle.getAttribute('aria-label')).toBe('Patricia, MIT');
-    expect(host.textContent).not.toContain('MIT License');
+    const row = host.querySelector<HTMLElement>('[role="button"]')!;
+    expect(row.textContent).toBe('PatriciaMITPlays the aggressive opponents · Adam Kulju');
+    expect(document.querySelector('[aria-modal="true"]')).toBeNull();
 
-    await act(async () => toggle.click());
-    expect(toggle.getAttribute('aria-expanded')).toBe('true');
-    expect(host.textContent).toContain('github.com/Adam-Kulju/Patricia');
-    expect(host.textContent).toContain('MIT LicenseCopyright (c) 2024 Adam Kulju');
-
-    act(() => toggle.click());
-    expect(host.textContent).not.toContain('MIT License');
+    await act(async () => row.click());
+    const sheet = document.querySelector('[aria-modal="true"]')!;
+    expect(sheet.textContent).toContain('github.com/Adam-Kulju/Patricia');
+    expect(sheet.textContent).toContain('MIT LicenseCopyright (c) 2024 Adam Kulju');
     act(() => root.unmount());
+    host.remove();
   });
 });

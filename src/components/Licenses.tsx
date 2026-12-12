@@ -10,8 +10,8 @@ import { NOTICE_GROUPS } from '@/licenses/notices';
 
 /**
  * The Licenses page (/licenses): the engines, pieces, board code and fonts
- * the app ships, as a printed program credits its company, each opening to
- * its license in full (src/licenses/notices.ts).
+ * the app ships, as a printed program credits its company, each opening its
+ * license in full (src/licenses/notices.ts).
  */
 export function Licenses() {
   const labelled = useLabelled();
@@ -23,8 +23,7 @@ export function Licenses() {
     >
       <View style={styles.content}>
         <PageIntro eyebrow="Credits" title="Licenses">
-          Opening Night is built with the work of others, each shared under its own license. Open
-          one to read its license in full.
+          Opening Night is built with the work of others, each shared under its own license.
         </PageIntro>
         {NOTICE_GROUPS.map(({ title, notices }) => (
           <Stack key={title} style={labelled}>

@@ -4,8 +4,8 @@ import { type ComponentRef, type ReactNode, use, useEffect, useMemo, useRef } fr
 import { Text as RNText, StyleSheet, View } from 'react-native';
 
 import { Eyebrow } from '@/components/Eyebrow';
-import { Leader } from '@/components/Leader';
 import { FoldBranch, type Folding } from '@/components/FoldTree';
+import { Leader } from '@/components/Leader';
 import { goBack, onPlainPress } from '@/components/navigation';
 import { Notation } from '@/components/Notation';
 import { Page } from '@/components/Page';

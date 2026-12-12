@@ -3,9 +3,9 @@
  * Every one here is in every copy of the app; a component the app stops
  * shipping leaves this list, and one it starts shipping joins it.
  *
- * Each license's text is its own `file`, which every `yarn install` copies
- * into `assets/licenses/<id>.json` (scripts/make-licenses.ts), so the app can
- * load it when asked for.
+ * Each license's text is its own `files`, which `yarn licenses` copies into
+ * `assets/licenses/<id>.json` (scripts/make-licenses.ts), so the app can load
+ * it when asked for; `notices.test.ts` fails until the copies match.
  */
 
 export interface Notice {
@@ -20,8 +20,8 @@ export interface Notice {
   readonly url: string;
   /** Its license's short name. */
   readonly license: string;
-  /** Its license file, from the repository's root: the text the app shows. */
-  readonly file: string;
+  /** Its license files, from the repository's root: the text the app shows, one after another. */
+  readonly files: readonly string[];
   /** Loads its copied text. Metro needs a literal path in each `import()`. */
   readonly text: () => Promise<{ default: string }>;
 }
@@ -41,9 +41,9 @@ export const NOTICE_GROUPS: readonly NoticeGroup[] = [
         name: 'Stockfish',
         role: 'Judges each position and plays the strongest opponents',
         by: 'The Stockfish developers; stockfish.js by Nathan Rugg',
-        url: 'https://stockfishchess.org',
+        url: 'https://github.com/nmrugg/stockfish.js',
         license: 'GPL-3.0',
-        file: 'assets/stockfish/LICENSE',
+        files: ['assets/stockfish/LICENSE'],
         text: () => import('@/assets/licenses/stockfish.json'),
       },
       {
@@ -53,7 +53,7 @@ export const NOTICE_GROUPS: readonly NoticeGroup[] = [
         by: 'Adam Kulju',
         url: 'https://github.com/Adam-Kulju/Patricia',
         license: 'MIT',
-        file: 'assets/patricia/LICENSE',
+        files: ['assets/patricia/LICENSE'],
         text: () => import('@/assets/licenses/patricia.json'),
       },
       {
@@ -63,7 +63,7 @@ export const NOTICE_GROUPS: readonly NoticeGroup[] = [
         by: 'The CSSLab at the University of Toronto',
         url: 'https://github.com/CSSLab/maia-chess',
         license: 'GPL-3.0',
-        file: 'assets/maia/LICENSE',
+        files: ['assets/maia/LICENSE'],
         text: () => import('@/assets/licenses/maia.json'),
       },
     ],
@@ -78,7 +78,7 @@ export const NOTICE_GROUPS: readonly NoticeGroup[] = [
         by: 'Maurizio Monge',
         url: 'https://github.com/lichess-org/lila/tree/master/public/piece/celtic',
         license: 'MIT',
-        file: 'assets/pieces/LICENSE',
+        files: ['assets/pieces/LICENSE'],
         text: () => import('@/assets/licenses/celtic.json'),
       },
       {
@@ -88,7 +88,7 @@ export const NOTICE_GROUPS: readonly NoticeGroup[] = [
         by: 'The Lichess team',
         url: 'https://github.com/lichess-org/chessground',
         license: 'GPL-3.0',
-        file: 'node_modules/@lichess-org/chessground/LICENSE',
+        files: ['node_modules/@lichess-org/chessground/LICENSE'],
         text: () => import('@/assets/licenses/chessground.json'),
       },
       {
@@ -98,7 +98,7 @@ export const NOTICE_GROUPS: readonly NoticeGroup[] = [
         by: 'Niklas Fiekas',
         url: 'https://github.com/niklasf/chessops',
         license: 'GPL-3.0',
-        file: 'node_modules/chessops/LICENSE.txt',
+        files: ['node_modules/chessops/LICENSE.txt'],
         text: () => import('@/assets/licenses/chessops.json'),
       },
     ],
@@ -113,7 +113,7 @@ export const NOTICE_GROUPS: readonly NoticeGroup[] = [
         by: 'Colophon Foundry, from Source Serif by Adobe',
         url: 'https://fonts.google.com/specimen/DM+Serif+Display',
         license: 'OFL-1.1',
-        file: 'node_modules/@expo-google-fonts/dm-serif-display/LICENSE_FONT',
+        files: ['node_modules/@expo-google-fonts/dm-serif-display/LICENSE_FONT'],
         text: () => import('@/assets/licenses/dm-serif-display.json'),
       },
       {
@@ -123,7 +123,7 @@ export const NOTICE_GROUPS: readonly NoticeGroup[] = [
         by: 'The Instrument Sans Project Authors',
         url: 'https://fonts.google.com/specimen/Instrument+Sans',
         license: 'OFL-1.1',
-        file: 'node_modules/@expo-google-fonts/instrument-sans/LICENSE_FONT',
+        files: ['node_modules/@expo-google-fonts/instrument-sans/LICENSE_FONT'],
         text: () => import('@/assets/licenses/instrument-sans.json'),
       },
       {
@@ -133,7 +133,7 @@ export const NOTICE_GROUPS: readonly NoticeGroup[] = [
         by: 'The DM Mono Project Authors',
         url: 'https://fonts.google.com/specimen/DM+Mono',
         license: 'OFL-1.1',
-        file: 'node_modules/@expo-google-fonts/dm-mono/LICENSE_FONT',
+        files: ['node_modules/@expo-google-fonts/dm-mono/LICENSE_FONT'],
         text: () => import('@/assets/licenses/dm-mono.json'),
       },
       {
@@ -143,7 +143,7 @@ export const NOTICE_GROUPS: readonly NoticeGroup[] = [
         by: 'Ionic; packaged by Joel Arvidsson and 650 Industries',
         url: 'https://ionic.io/ionicons',
         license: 'MIT',
-        file: 'node_modules/@expo/vector-icons/LICENSE',
+        files: ['assets/fonts/Ionicons.LICENSE', 'node_modules/@expo/vector-icons/LICENSE'],
         text: () => import('@/assets/licenses/ionicons.json'),
       },
     ],

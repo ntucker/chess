@@ -1,7 +1,7 @@
+import { Text } from '@reactive/silk-native';
+
 import { HeaderButton } from '@/components/HeaderButton';
 import { ExternalLink, opensUrl } from '@/components/ExternalLink';
-import { Footnote } from '@/components/Footnote';
-import { LicensesLink } from '@/components/LicensesLink';
 
 /** Where Opening Night's source code lives. */
 export const SOURCE_URL = 'https://github.com/ntucker/chess';
@@ -19,16 +19,11 @@ export function SourceLink() {
   );
 }
 
-/**
- * A footnote linking to the source, where the header has no room for its
- * button, and to the licenses of the work the app ships.
- */
+/** A footnote linking to the source, where the header has no room for its button. */
 export function SourceFootnote() {
   return (
-    <Footnote>
+    <Text role="caption" tone="secondary">
       <ExternalLink url={SOURCE_URL}>Source code on GitHub</ExternalLink>
-      {' · '}
-      <LicensesLink />
-    </Footnote>
+    </Text>
   );
 }

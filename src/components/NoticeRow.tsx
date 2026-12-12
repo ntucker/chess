@@ -1,31 +1,30 @@
 import { AsyncBoundary, useSuspense } from '@data-client/react';
-import { a11yState, Button, Pressable, Stack, Text, useTheme } from '@reactive/silk-native';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { Button, Pressable, Stack, Text, useTheme } from '@reactive/silk-native';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { ExternalLink } from '@/components/ExternalLink';
-import { FoldChevron } from '@/components/FoldTree';
 import { Footnote } from '@/components/Footnote';
 import { Leader } from '@/components/Leader';
+import { Sheet } from '@/components/Sheet';
 import { NewVersionError, reload } from '@/files/newVersion';
 import type { Notice } from '@/licenses/notices';
 import { getLicense } from '@/resources/licenses';
 import { fonts } from '@/theme/theme';
 
-/** A notice's name, license and author, opening to its project's link and its license's text. */
+/**
+ * A notice's name, license, role and author, opening a sheet with its
+ * project's link and its license in full, which scrolls on its own so the
+ * list stays where it was.
+ */
 export function NoticeRow({ notice }: { readonly notice: Notice }) {
   const { theme } = useTheme();
   const { color } = theme.semantic;
   const [open, setOpen] = useState(false);
   return (
     <View style={[styles.notice, { borderBottomColor: color.tones.neutral.border }]}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`${notice.name}, ${notice.license}`}
-        {...a11yState({ expanded: open })}
-        onPress={() => setOpen(!open)}
-        style={styles.toggle}
-      >
+      <Pressable accessibilityRole="button" onPress={() => setOpen(true)} style={styles.toggle}>
         {({ hovered, pressed }) => {
           const active = hovered || pressed;
           return (
@@ -38,7 +37,11 @@ export function NoticeRow({ notice }: { readonly notice: Notice }) {
                 <Text role="caption" tone="secondary" style={styles.license}>
                   {notice.license}
                 </Text>
-                <FoldChevron open={open} active={active} />
+                <Ionicons
+                  name="chevron-forward"
+                  size={14}
+                  color={active ? color.textPrimary : color.textSecondary}
+                />
               </View>
               <Text role="caption" tone="secondary">
                 {notice.role} · {notice.by}
@@ -47,23 +50,25 @@ export function NoticeRow({ notice }: { readonly notice: Notice }) {
           );
         }}
       </Pressable>
-      {open ? (
-        <View style={styles.body}>
-          <Footnote>
-            <ExternalLink url={notice.url}>{siteName(notice.url)}</ExternalLink>
-          </Footnote>
-          <AsyncBoundary
-            fallback={
-              <Text role="caption" tone="secondary">
-                Loading…
-              </Text>
-            }
-            errorComponent={LicenseFailure}
-          >
-            <LicenseText notice={notice} />
-          </AsyncBoundary>
-        </View>
-      ) : null}
+      <Sheet open={open} title={notice.name} onClose={() => setOpen(false)}>
+        {open ? (
+          <Stack gap="4">
+            <Footnote>
+              <ExternalLink url={notice.url}>{siteName(notice.url)}</ExternalLink>
+            </Footnote>
+            <AsyncBoundary
+              fallback={
+                <Text role="caption" tone="secondary">
+                  Loading…
+                </Text>
+              }
+              errorComponent={LicenseFailure}
+            >
+              <LicenseText notice={notice} />
+            </AsyncBoundary>
+          </Stack>
+        ) : null}
+      </Sheet>
     </View>
   );
 }
@@ -103,5 +108,4 @@ const styles = StyleSheet.create({
   heading: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   name: { fontFamily: fonts.display, fontSize: 19, flexShrink: 1 },
   license: { fontFamily: fonts.mono },
-  body: { gap: 12, paddingHorizontal: 10, paddingBottom: 20 },
 });

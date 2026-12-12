@@ -17,11 +17,11 @@ const NOTICES = new Map(NOTICE_GROUPS.flatMap(({ notices }) => notices).map((n) 
  */
 export const getLicense = new Endpoint(
   async (id: string) => {
-    const file = await NOTICES.get(id)!
-      .text()
-      .catch(async (error: unknown) => {
-        throw await explainLoadFailure(error);
-      });
+    const notice = NOTICES.get(id);
+    if (!notice) throw new Error(`No license notice "${id}"`);
+    const file = await notice.text().catch(async (error: unknown) => {
+      throw await explainLoadFailure(error);
+    });
     return licenseParagraphs(file.default);
   },
   { name: 'getLicense', dataExpiryLength: Infinity },
@@ -46,7 +46,8 @@ export const licenseParagraphs = (text: string): string[] =>
         .split('\n')
         .map((line) => line.trim())
         .filter((line) => line && !/^[-=_*]{3,}$/.test(line));
-      // "PREAMBLE", not a sentence in capitals ("IN NO EVENT UNLESS REQUIRED BY …").
+      // Up to four words: "PREAMBLE" or "GNU GENERAL PUBLIC LICENSE", not a sentence
+      // in capitals ("IN NO EVENT UNLESS REQUIRED BY …").
       const heading = lines.length > 1 && /^[A-Z]+(?: [A-Z&]+){0,3}$/.test(lines[0]);
       return heading ? [lines[0], lines.slice(1).join(' ')] : [lines.join(' ')];
     })
