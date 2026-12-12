@@ -19,10 +19,11 @@
  * - A note goes when its verdict is two or more steps from the engine's on
  *   the scale = ⩲ ± +- (an evaluation badge, or where a line ends), unless
  *   it only understates the same side's edge.
- * - A mistake's mark (`LessonMove.mistake`) goes when its verdict is that far
- *   from the engine's where its line ends (`mistakeLine`, the line the app
- *   shows), or when its move is no error at all; so does every note that
- *   names it.
+ * - A mistake's mark (`LessonMove.mistake`) goes when its move is no error
+ *   at all, or when its verdict is that far from the engine's where its line
+ *   ends (`mistakeLine`, the line the app shows); so does every note that
+ *   names it. Where the engine still calls the move a mistake or blunder and
+ *   the punishing side is ahead there, the mark stays with the engine's verdict.
  *
  * Given a deeper search (`deeper`, the app's own), it judges the marks and
  * the positions on their lines, since the app shows the learner its verdict
@@ -67,7 +68,7 @@ import type {
   Uci,
 } from '@/lesson/lesson';
 
-import { plyOf } from './text';
+import { direction, plyOf, textVerdicts } from './text';
 
 /**
  * The engine's final analysis of the position after `line` from the lesson's
@@ -80,17 +81,16 @@ export type Evaluate = (line: readonly Uci[], key: PositionKey) => Promise<Final
 type CutLine = { line: string; moves: readonly string[]; positions: number };
 
 /**
- * A mark (`markId`) whose verdict the engine corrected. `line` is the SAN line
- * up to the marked move and `move` that move's SAN; `moves` runs from the
- * lesson's start through the marked move, for a board link.
+ * A mark (`markId`) whose verdict the engine corrected: the moves from the
+ * lesson's start through the marked move, the guide's verdict and the
+ * engine's, and the notes naming it that went for stating the guide's side.
  */
 export interface CorrectedVerdict {
   readonly mark: string;
-  readonly line: string;
-  readonly move: string;
   readonly moves: readonly Uci[];
   readonly said: Verdict;
   readonly engine: Verdict;
+  readonly droppedNotes: readonly string[];
 }
 
 export interface EngineReport {
@@ -139,20 +139,37 @@ export async function engineCheck(
     dropped: [] as { line: string; text: string; reason: string }[],
   };
 
-  const { overruled: overruledMarks, verdicts } = await overruledMistakes(
+  const { overruled: overruledMarks, verdicts } = await judgeMarks(
     marked,
     lines,
     deepEvaluation,
     report.dropped,
   );
+  // A note naming a corrected mark goes where its words state another side
+  // than the engine's verdict, as it went with the mark before.
   const { lesson, dropped } = withoutMarks(
     withVerdicts(marked, verdicts),
     new Set(overruledMarks.keys()),
+    (mark, note) => {
+      const corrected = verdicts.get(mark);
+      return !corrected || !statesOtherSide(note.text, corrected.engine, marked.side);
+    },
   );
-  for (const { at, text } of dropped) {
+  for (const { at, text, mark } of dropped) {
     const line = sans(lesson, lines.get(at)?.line ?? []);
-    report.dropped.push({ line, text, reason: 'names a mistake whose mark went' });
+    const corrected = verdicts.get(mark);
+    report.dropped.push({
+      line,
+      text,
+      reason: corrected
+        ? `states another side than the engine's ${corrected.engine}`
+        : 'names a mistake whose mark went',
+    });
   }
+  const corrections = [...verdicts.values()].map((corrected) => ({
+    ...corrected,
+    droppedNotes: dropped.filter(({ mark }) => mark === corrected.mark).map(({ text }) => text),
+  }));
   const marks = markedMistakes(lesson);
   const traps = new Set(marks.map(({ key }) => key));
   const onTrapLines = new Set(
@@ -256,7 +273,7 @@ export async function engineCheck(
     report: {
       ...report,
       marks: [...overruledMarks].map(([mark, reason]) => ({ mark, reason })),
-      verdicts: [...verdicts.values()],
+      verdicts: corrections,
       refilled: refilled.report,
     },
   };
@@ -587,41 +604,53 @@ async function lineEnd(
     : { engine };
 }
 
+/** Whether `text` (whose "you" is `learner`) states verdicts and none on `verdict`'s side. */
+function statesOtherSide(text: string, verdict: Verdict, learner: Color): boolean {
+  const stated = textVerdicts(text, learner);
+  return stated.size > 0 && !stated.has(direction(verdict));
+}
+
 /** Whether `engine` has the side that didn't err, `erring`'s opponent, ahead. */
 const punisherAhead = (engine: Evaluation, erring: Color) =>
   Math.sign(engineStep(engine)) === (erring === 'white' ? -1 : 1);
 
 /**
- * The marks `search` (`engineCheck`'s deeper search, else its quick one) overrules, by
- * `markId`, each reported in `dropped`: its move is best or good where it is
- * played, or its verdict is apart from the engine's where its line ends. Where
+ * How `search` (`engineCheck`'s deeper search, else its quick one) judges each
+ * mark, by `markId`. It overrules a mark, reported in `dropped`, whose move is
+ * best or good where it is played, or whose verdict is apart from the engine's
+ * where its line ends. Where
  * the engine still calls the move an error and the punishing side ahead there,
  * the trap holds and only its verdict was wrong: the mark stays with the
  * engine's (`verdicts`). The Italian's 5.Nxe4? d5, written as "equal", leaves
  * Black 1.3 pawns up.
  */
-async function overruledMistakes(
+async function judgeMarks(
   lesson: Lesson,
   lines: ReadonlyMap<PositionKey, { line: Uci[]; pos: Chess }>,
   search: CachedEvaluation,
   dropped: { line: string; text: string; reason: string }[],
-): Promise<{ overruled: Map<string, string>; verdicts: Map<string, CorrectedVerdict> }> {
+): Promise<{
+  overruled: Map<string, string>;
+  verdicts: Map<string, Omit<CorrectedVerdict, 'droppedNotes'>>;
+}> {
   const overruled = new Map<string, string>();
-  const verdicts = new Map<string, CorrectedVerdict>();
+  const verdicts = new Map<string, Omit<CorrectedVerdict, 'droppedNotes'>>();
   for (const [key, position] of Object.entries(lesson.positions)) {
     const at = lines.get(key);
     if (!at) continue;
     for (const move of position.moves) {
       if (!move.mistake) continue;
       const mark = markId(key, move.uci);
-      const line = sans(lesson, at.line);
       const judged = await judgeMark(lesson, key, at, move, search);
       if (judged && 'engine' in judged) {
-        const moves = [...at.line, move.uci];
-        verdicts.set(mark, { mark, line, move: san(at.pos, move.uci), moves, ...judged });
+        verdicts.set(mark, { mark, moves: [...at.line, move.uci], ...judged });
       } else if (judged) {
         overruled.set(mark, judged.reason);
-        dropped.push({ line, text: `mistake ${san(at.pos, move.uci)}`, reason: judged.reason });
+        dropped.push({
+          line: sans(lesson, at.line),
+          text: `mistake ${san(at.pos, move.uci)}`,
+          reason: judged.reason,
+        });
       }
     }
   }
@@ -629,7 +658,7 @@ async function overruledMistakes(
 }
 
 /**
- * What `search` makes of the mark on `move` at `key` (`overruledMistakes`):
+ * What `search` makes of the mark on `move` at `key` (`judgeMarks`):
  * why it goes, the verdict it takes instead of the guide's, or nothing.
  */
 async function judgeMark(
@@ -650,9 +679,11 @@ async function judgeMark(
   if (!said || said === 'losesMaterial') return undefined;
   const end = await lineEnd(at.pos, at.line, mistakeLine(lesson, key, move), said, search);
   if (!end.reason) return undefined;
-  return isMistake(quality) && punisherAhead(end.engine, at.pos.turn)
-    ? { said, engine: VERDICTS[engineStep(end.engine)] }
-    : { reason: end.reason };
+  if (!isMistake(quality)) return { reason: `is only ${quality}, ${end.reason}` };
+  if (!punisherAhead(end.engine, at.pos.turn)) {
+    return { reason: `${end.reason}, the side that erred ahead` };
+  }
+  return { said, engine: VERDICTS[engineStep(end.engine)] };
 }
 
 /** `lesson` with each mark in `verdicts` (by `markId`) given the engine's verdict. */
@@ -677,21 +708,23 @@ function withVerdicts(lesson: Lesson, verdicts: ReadonlyMap<string, { engine: Ve
 
 /**
  * `lesson` without the marks in `gone` (by `markId`), nor the notes that name
- * one, and those notes, each at the position its ideas hold in.
+ * one or that `keep` refuses for a mark they name, and those notes, each at the
+ * position its ideas hold in, with the mark it named.
  */
 export function withoutMarks(
   lesson: Lesson,
   gone: ReadonlySet<string>,
-): { lesson: Lesson; dropped: { at: PositionKey; text: string }[] } {
-  const dropped: { at: PositionKey; text: string }[] = [];
-  if (gone.size === 0) return { lesson, dropped };
+  keep?: (mark: string, note: Note) => boolean,
+): { lesson: Lesson; dropped: { at: PositionKey; text: string; mark: string }[] } {
+  const dropped: { at: PositionKey; text: string; mark: string }[] = [];
+  if (gone.size === 0 && !keep) return { lesson, dropped };
   const notesOf = <T extends { readonly notes?: readonly Note[] }>(item: T, at: PositionKey): T => {
     const notes = item.notes?.filter((note) => {
-      const names = note.ideas?.some(
-        (idea) => idea.type === 'mistake' && gone.has(markId(at, idea.move)),
-      );
-      if (names) dropped.push({ at, text: note.text });
-      return !names;
+      const mark = note.ideas
+        ?.flatMap((idea) => (idea.type === 'mistake' ? [markId(at, idea.move)] : []))
+        .find((named) => gone.has(named) || (keep && !keep(named, note)));
+      if (mark) dropped.push({ at, text: note.text, mark });
+      return !mark;
     });
     const { notes: _notes, ...rest } = item;
     return (notes?.length ? { ...rest, notes } : rest) as T;

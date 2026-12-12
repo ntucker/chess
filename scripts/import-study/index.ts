@@ -133,7 +133,7 @@ import { wikibooksPgn } from './wikibooks';
 const ROOT = join(__dirname, '../..');
 const INDEX_FILE = join(ROOT, 'assets/lessons/index.json');
 
-/** Each lesson's traps that lost their mark, as a page for a person (`reconsiderPage`). */
+/** Each lesson's traps that lost their mark or had their verdict corrected, as a page for a person (`reconsiderPage`). */
 const RECONSIDER = join(ROOT, 'scripts/import-study/reconsider');
 const CACHE = process.env.IMPORT_STUDY_CACHE ?? join(ROOT, '.cache/import-study');
 const STUDY_FLAGS = ['--no-model', '--no-popularity'];
@@ -253,7 +253,6 @@ async function main() {
     return { ...trap, words, ...(guide && { guide }), ...(reason && { reason }) };
   });
   if (unmarked.length > 0) console.log(reconsiderReport(unmarked));
-  const reconsider = reconsiderPage(lesson, unmarked, engineReport?.verdicts ?? []);
   console.log(
     `mistakes: ${traps.length} traps in the notes, ${built.tried.size} marked, ${changed.length} with the guide's line in place of the study's, ${unmarked.length} whose mark went (${engineFile})`,
   );
@@ -364,6 +363,13 @@ async function main() {
   const index = lessonIndex(indexedWith(INDEX_FILE, lesson));
   const registryFile = join(ROOT, 'src/resources/lesson.ts');
   const registry = registered(readFileSync(registryFile, 'utf8'), lesson.id);
+  // From the lesson as written, since a find can mark again a move whose study mark went.
+  const marks = markIds(lesson);
+  const reconsider = reconsiderPage(
+    lesson,
+    unmarked.filter(({ mark }) => !marks.has(mark)),
+    engineReport?.verdicts ?? [],
+  );
   writeLesson(join(ROOT, `assets/lessons/${lesson.id}.json`), lesson);
   writeReconsider(lesson.id, reconsider);
   writeFileSync(registryFile, registry);

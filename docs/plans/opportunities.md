@@ -407,7 +407,9 @@ limits it ran with. Set 2026-11-24 (Decisions).
   trap idea becomes a `{ type: 'mistake', move }` idea naming the marked move, from which the app
   derives the trap card's line. The engine judges each marker on its study line; the importer
   reports each trap whose line comes out other than the study wrote it, and each whose mark the
-  engine overruled or whose verdict its line contradicts (that mark goes with the notes naming it).
+  engine overruled or whose verdict its line contradicts (that mark goes with the notes naming it,
+  unless the engine still calls the move a mistake or blunder with the punishing side ahead: then
+  the mark stays with the engine's verdict, and only a note stating the other side goes).
   A marked move of the learner's side is not a book move, so the checker's traversal (book moves for
   the learner, every opponent move) does not follow it; a position a book line also reaches still
   needs a book move, and there is no exemption for positions after a marked move. A marked move

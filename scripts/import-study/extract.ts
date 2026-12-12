@@ -86,10 +86,10 @@ export function evaluationText(value: Evaluation, learner: Color): string {
   return `You are ${favors === learner ? better : worse}.`;
 }
 
-type Edge = 'Slightly' | 'Clearly' | 'Winning';
+export type Edge = 'Slightly' | 'Clearly' | 'Winning';
 
 /** How an edge of each size reads for the side that has it, and for the other. */
-const EDGE_WORDS: Readonly<Record<Edge, readonly [string, string]>> = {
+export const EDGE_WORDS: Readonly<Record<Edge, readonly [string, string]>> = {
   Slightly: ['slightly better', 'slightly worse'],
   Clearly: ['clearly better', 'clearly worse'],
   Winning: ['winning', 'losing'],

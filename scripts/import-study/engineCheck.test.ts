@@ -140,13 +140,64 @@ describe('engineCheck', () => {
     expect(report.verdicts).toEqual([
       {
         mark: `${keyAfter('d4', 'd5')} c2c4`,
-        line: '1.d4 d5',
-        move: 'c4',
         moves: ['d2d4', 'd7d5', 'c2c4'],
         said: 'equal',
         engine: 'blackClearly',
+        droppedNotes: [],
       },
     ]);
+  });
+
+  it("keeps a trap on the learner's own error with the engine's verdict", async () => {
+    // 1...e5? is written as level; the engine has White a pawn and a half up after 2.dxe5.
+    const level = testLesson({
+      ...LESSON.positions,
+      [keyAfter('d4')]: at([
+        { uci: uci('d4', 'd5'), book: true },
+        {
+          uci: uci('d4', 'e5'),
+          mistake: { verdict: 'equal', line: [uci('d4', 'e5', 'dxe5')] },
+        },
+      ]),
+    });
+    const { lesson, report } = await engineCheck(level, async (line, key) =>
+      key === keyAfter('d4') ? scored({ score: 0.48, pawns: 0 }) : evaluate(line, key),
+    );
+    expect(lesson.positions[keyAfter('d4')].moves[1].mistake).toEqual({
+      verdict: 'whiteClearly',
+      line: [uci('d4', 'e5', 'dxe5')],
+    });
+    expect(report.verdicts.map(({ said, engine }) => [said, engine])).toEqual([
+      ['equal', 'whiteClearly'],
+    ]);
+  });
+
+  it("drops a note naming a corrected trap whose words state the guide's side, keeping one on the engine's", async () => {
+    const names = (text: string) => ({
+      text,
+      ideas: [{ type: 'mistake' as const, move: uci('d4', 'd5', 'c4') }],
+    });
+    const level = testLesson({
+      ...LESSON.positions,
+      [keyAfter('d4', 'd5')]: at(
+        [{ uci: uci('d4', 'd5', 'c4'), mistake: { verdict: 'equal' } }],
+        [names('After 2.c4? the position is equal.'), names('2.c4? and Black is clearly better.')],
+      ),
+    });
+    const { lesson, report } = await engineCheck(level, async (line, key) =>
+      key === keyAfter('d4', 'd5', 'c4')
+        ? scored({ score: 0.36, pawns: -1.5 })
+        : evaluate(line, key),
+    );
+    expect(lesson.positions[keyAfter('d4', 'd5')].notes?.map(({ text }) => text)).toEqual([
+      '2.c4? and Black is clearly better.',
+    ]);
+    expect(report.verdicts[0].droppedNotes).toEqual(['After 2.c4? the position is equal.']);
+    expect(report.dropped).toContainEqual({
+      line: '1.d4 d5',
+      text: 'After 2.c4? the position is equal.',
+      reason: "states another side than the engine's blackClearly",
+    });
   });
 
   it("drops a trap's mark where the engine has the side that erred ahead at its end", async () => {
@@ -169,7 +220,10 @@ describe('engineCheck', () => {
       async (line, key) => scores[key] ?? evaluate(line, key),
     );
     expect(report.marks).toEqual([
-      { mark: `${keyAfter('d4', 'd5')} c2c4`, reason: 'ends blackClearly, engine +1.50' },
+      {
+        mark: `${keyAfter('d4', 'd5')} c2c4`,
+        reason: 'ends blackClearly, engine +1.50, the side that erred ahead',
+      },
     ]);
     expect(report.verdicts).toEqual([]);
   });
@@ -189,7 +243,10 @@ describe('engineCheck', () => {
       async (line, key) => scores[key] ?? evaluate(line, key),
     );
     expect(report.marks).toEqual([
-      { mark: `${keyAfter('d4', 'd5')} c2c4`, reason: 'ends equal, engine -1.50' },
+      {
+        mark: `${keyAfter('d4', 'd5')} c2c4`,
+        reason: 'is only inaccuracy, ends equal, engine -1.50',
+      },
     ]);
     expect(report.verdicts).toEqual([]);
   });

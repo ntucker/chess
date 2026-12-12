@@ -1,14 +1,15 @@
 /** What an import produced, for the person running it to judge. */
 import { siteUrl } from '@/files/basePath';
 import { positionKey } from '@/game/replay';
-import type { Lesson, LessonSource, Uci } from '@/lesson/lesson';
+import type { Evaluation, Lesson, LessonSource, Uci } from '@/lesson/lesson';
 import type { LessonId } from '@/resources/lesson';
 import { positionHref } from '@/review/address';
 
-import type { CorrectedVerdict } from './engineCheck';
-import type { ChapterNotes } from './extract';
+import { type CorrectedVerdict, sans } from './engineCheck';
+import { EDGE_WORDS, type Edge, type ChapterNotes } from './extract';
 import type { SourceTally } from './merge';
 import type { UnmarkedTrap } from './mistakes';
+import { direction } from './text';
 import { chapterMoves, type Chapter } from './study';
 
 /** A trap that lost its mark, for a person to reconsider: the guide that draws it (`LessonSource.title`) and its words. */
@@ -115,6 +116,17 @@ export const reconsiderReport = (unmarked: readonly Reconsider[]) =>
     )
     .join('\n');
 
+/** `text` as a Markdown quotation. */
+const quoted = (text: string) => text.split('\n').map((row) => `> ${row}`.trimEnd());
+
+/** `verdict` in words for a person: "Black clearly better". */
+function verdictWords(verdict: Evaluation): string {
+  const favors = direction(verdict);
+  if (favors === 'equal') return 'equal';
+  const [edge] = EDGE_WORDS[verdict.replace(favors, '') as Edge];
+  return `${favors === 'white' ? 'White' : 'Black'} ${edge}`;
+}
+
 /** A page section's lines under `heading`: its `intro`, then `body`; none when `body` is empty. */
 const section = (heading: string, intro: string, body: string) =>
   body ? ['', `## ${heading}`, '', intro, '', body] : [];
@@ -134,18 +146,27 @@ export function reconsiderPage(
   const link = (text: string, moves: readonly Uci[], ply: number) =>
     `[${text}](${siteUrl(positionHref(moves, ply, lesson.side, lesson.id as LessonId))})`;
   const traps = unmarked.map(({ line, study, board, guide, words, reason }) => {
-    const title = titled(line, study);
+    const heading = board
+      ? link(sans(lesson, board.moves), board.moves, board.ply)
+      : `${titled(line, study)} (no line of the lesson reaches it)`;
     return [
-      `### ${board ? link(title, board.moves, board.ply) : title}`,
+      `### ${heading}`,
       '',
       `Why its mark went: ${reason ?? 'no reason kept'}. ${guide ?? 'A guide'} says:`,
       '',
-      ...words.split('\n').map((text) => `> ${text}`.trimEnd()),
+      ...quoted(words),
     ].join('\n');
   });
-  const verdicts = corrected.map(
-    ({ line, move, moves, said, engine }) =>
-      `- ${link(titled(line, move), moves, moves.length)}: the guide said ${said}, Stockfish ${engine}.`,
+  const verdicts = corrected.map(({ moves, said, engine, droppedNotes }) =>
+    [
+      `- ${link(sans(lesson, moves), moves, moves.length)}: the guide said ${verdictWords(said)}, Stockfish ${verdictWords(engine)}.`,
+      ...droppedNotes.flatMap((text) => [
+        '',
+        '  Its note went for stating the other side:',
+        '',
+        ...quoted(text).map((row) => `  ${row}`),
+      ]),
+    ].join('\n'),
   );
   return [
     `# ${lesson.title}: traps to reconsider`,
@@ -154,7 +175,7 @@ export function reconsiderPage(
     ...section('Marks that went', "With the guide's words that draw each.", traps.join('\n\n')),
     ...section(
       'Verdicts Stockfish corrected',
-      'The trap holds; only how far ahead it leaves the punishing side was wrong.',
+      "The trap holds; only the verdict written for where its line ends was wrong, so it takes Stockfish's.",
       verdicts.join('\n'),
     ),
     '',
