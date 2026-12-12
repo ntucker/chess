@@ -96,21 +96,13 @@ Every push to `main` that changes more than Markdown also builds the Android app
 
 Builds are signed with the key in Expo's template, like local release builds, so each one installs over the last and keeps the app's data. A Google Play build is signed with another key: switching to it takes one uninstall.
 
+<!-- factory: Contributing with Claude (process updates merge here; keep both markers) -->
 ## Contributing with Claude
 
-To work on this repo through a Claude project on claude.ai:
+Agents in a Claude project on claude.ai can take a change to this repository from idea to merged pull request: you ask for it in the project chat, and a worker opens the pull request, reviews it, and merges it once the checks and reviews pass.
 
-1. Create a project and attach `ntucker/chess` (or your fork) and `reactive/silk`.
-2. Install the [factory plugin](https://github.com/ntucker/user-kit/tree/main/factory).
-3. Send this in the project chat, then paste the text the coordinator replies with into the project's instructions:
-
-   ```text
-   Set up this project: read .agents/projects/setup.md from main in ntucker/chess and follow it.
-   ```
-
-4. For Android checks, link your computer to the project.
-
-Use the Staff Reviewer bot template [to run your own fork with autoland](https://x.ai/bot/qxiHkZRVsbD_Xo7-Faxxi).
+[Contributing with Claude](docs/contributing-with-claude.md) shows how to set up a project and work in it.
+<!-- /factory: Contributing with Claude -->
 
 ## License
 
