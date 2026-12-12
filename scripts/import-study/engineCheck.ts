@@ -69,7 +69,6 @@ import type {
 } from '@/lesson/lesson';
 
 import { direction, plyOf, textVerdicts } from './text';
-import { allMoves } from './transpositions';
 
 /**
  * The engine's final analysis of the position after `line` from the lesson's
@@ -159,15 +158,15 @@ export async function engineCheck(
   );
   for (const { at, text, marks: goesFor } of dropped) {
     const line = sans(lesson, lines.get(at)?.line ?? []);
-    const corrected = goesFor.some((mark) => overruledMarks.has(mark))
-      ? undefined
-      : verdicts.get(goesFor[0]);
+    const repeated = goesFor.flatMap((mark) => verdicts.get(mark) ?? []);
     report.dropped.push({
       line,
       text,
-      reason: corrected
-        ? `repeats the guide's ${corrected.said}, engine ${corrected.engine}`
-        : 'names a mistake whose mark went',
+      reason: goesFor.some((mark) => overruledMarks.has(mark))
+        ? 'names a mistake whose mark went'
+        : repeated
+            .map(({ said, engine }) => `repeats the guide's ${said}, engine ${engine}`)
+            .join('; '),
     });
   }
   const corrections = [...verdicts.values()].map((corrected) => ({
@@ -745,8 +744,11 @@ function* placedNotes(lesson: Lesson): Generator<{ at: PositionKey; note: Note }
   for (const [key, entry] of Object.entries(lesson.positions)) {
     for (const note of entry.notes ?? []) yield { at: key, note };
   }
-  for (const { move, after } of allMoves(lesson)) {
-    for (const note of move.notes ?? []) yield { at: after, note };
+  for (const [key, entry] of Object.entries(lesson.positions)) {
+    const pos = parsePositionKey(key)!;
+    for (const move of entry.moves) {
+      for (const note of move.notes ?? []) yield { at: positionKey(played(pos, move.uci)), note };
+    }
   }
 }
 

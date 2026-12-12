@@ -21,10 +21,10 @@ describe('reconsiderPage', () => {
       ideas: [{ type: 'mistake' as const, move: 'c2c4' }],
     };
     const page = reconsiderPage(
-      // The kept note sits on 1...d5, the move into the trap's position.
+      // One kept note sits on 1...d5, the move into the trap's position, the other on that position.
       testLesson({
         [keyAfter('d4')]: at([{ uci: 'd7d5', notes: [kept] }]),
-        [keyAfter('d4', 'd5')]: at([{ uci: 'c2c4' }]),
+        [keyAfter('d4', 'd5')]: at([{ uci: 'c2c4' }], [{ ...kept, text: '2.c4 loses.' }]),
       }),
       [{ ...trap, board: { moves: ['d2d4', 'e7e5', 'd4e5'], ply: 2 } }],
       [
@@ -60,6 +60,10 @@ describe('reconsiderPage', () => {
         "The trap holds; only the verdict written for where its line ends was wrong, so it takes Stockfish's.",
         '',
         '- [1.d4 d5 2.c4](https://ntucker.github.io/chess/lesson/test?moves=d2d4+d7d5+c2c4): the guide said equal, Stockfish Black clearly better.',
+        '',
+        '  A note the lesson keeps:',
+        '',
+        '  > 2.c4 loses.',
         '',
         '  A note the lesson keeps:',
         '',
