@@ -26,7 +26,7 @@ project on this repo. Plain agent sessions follow `AGENTS.md` alone.
 
 - Waits for the person, besides the paths [Autoland](.agents/projects/autoland.md) lists: `scripts/replace-site.mjs`.
 
-- Device checks: on Android, what a change could break there that the web check would miss.
+- Device checks: changes that could break on Android in a way the web check would miss; check only that there.
 
 ## Roles and models
 
