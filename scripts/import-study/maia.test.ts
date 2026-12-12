@@ -2,7 +2,7 @@ import { describe, expect, it } from '@jest/globals';
 
 import { maiaReplies } from '@/opportunity/walk';
 
-import { nodeMaiaShares } from './maia';
+import { maiaThreads, nodeMaiaShares } from './maia';
 
 describe('nodeMaiaShares', () => {
   const shares = nodeMaiaShares(1500);
@@ -22,5 +22,20 @@ describe('nodeMaiaShares', () => {
     const after = shares(['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4', 'f8c5']);
     expect(after.e1g1).toBeGreaterThan(0);
     expect(after).not.toHaveProperty('e1h1');
+  });
+});
+
+describe('maiaThreads', () => {
+  it('gives the shares this thread works out, each line once', async () => {
+    const threads = maiaThreads(2);
+    try {
+      const lines = [['e2e4'], ['d2d4', 'd7d5'], ['e2e4']];
+      const first = threads.shares(1500, lines[0]);
+      const answers = await Promise.all(lines.map((line) => threads.shares(1500, line)));
+      expect(answers).toEqual(lines.map(nodeMaiaShares(1500)));
+      expect(threads.shares(1500, ['e2e4'])).toBe(first);
+    } finally {
+      threads.stop();
+    }
   });
 });
