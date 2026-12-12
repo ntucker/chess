@@ -247,8 +247,8 @@ type Judged = { readonly pos: Chess; readonly judgements: ReadonlyMap<Uci, Judge
  * it stays (`gambits`) as a gambit (`gambit`) or a trappy side move: a mistake, still
  * playable, beside a kept book move, whose taught lines reach one of `traps`
  * that no kept sibling's lines reach. Each position is decided after every
- * position its moves lead to (`descendantsFirst`), so a move's lines count
- * only the book moves kept past it.
+ * position its moves lead to (`descendantsFirst`), and again until nothing
+ * changes, so a move's lines count only the book moves kept past it.
  */
 function decideBookMoves(
   lesson: Lesson,
@@ -262,53 +262,66 @@ function decideBookMoves(
   const positions = { ...lesson.positions };
   // Shares `positions`, so the moves past a position read as already decided.
   const decided = { ...lesson, positions };
-  const gambits = new Map<PositionKey, Set<Uci>>();
-  for (const key of descendantsFirst(lesson)) {
-    const at = judged.get(key);
-    if (!at) continue;
-    const { pos, judgements } = at;
-    const isError = (uci: Uci) => isMistake(judgements.get(uci)?.quality);
-    const reached = new Map<Uci, PositionKey[]>();
-    const trapsAfter = (uci: Uci) => {
-      let found = reached.get(uci);
-      if (!found) {
-        found = [...bookReach(decided, [played(pos, uci)])].filter((trap) => traps.has(trap));
-        reached.set(uci, found);
-      }
-      return found;
-    };
-    const isTrappySideMove = (uci: Uci) => {
-      const kept = [...judgements.keys()].filter((other) => other !== uci && !isError(other));
-      return (
-        kept.length > 0 &&
-        trapsAfter(uci).some((trap) => kept.every((other) => !trapsAfter(other).includes(trap)))
+  const order = descendantsFirst(lesson).filter((key) => judged.has(key));
+  const isBook = (key: PositionKey, uci: Uci) =>
+    positions[key].moves.some((move) => move.uci === uci && move.book);
+  // Again until nothing changes: where a line repeats a position, a pass can
+  // decide a position before one past it.
+  for (let changed = true; changed;) {
+    changed = false;
+    for (const key of order) {
+      const { pos, judgements } = judged.get(key)!;
+      const isError = (uci: Uci) => isMistake(judgements.get(uci)?.quality);
+      const reached = new Map<Uci, PositionKey[]>();
+      const trapsAfter = (uci: Uci) => {
+        let found = reached.get(uci);
+        if (!found) {
+          found = [...bookReach(decided, [played(pos, uci)])].filter((trap) => traps.has(trap));
+          reached.set(uci, found);
+        }
+        return found;
+      };
+      const isTrappySideMove = (uci: Uci) => {
+        const kept = [...judgements.keys()].filter((other) => other !== uci && !isError(other));
+        return (
+          kept.length > 0 &&
+          trapsAfter(uci).some((trap) => kept.every((other) => !trapsAfter(other).includes(trap)))
+        );
+      };
+      const staysBook = (uci: Uci) => {
+        const { quality, evaluation } = judgements.get(uci)!;
+        return (
+          !isError(uci) ||
+          (quality === 'mistake' &&
+            playable(evaluation, lesson.side) &&
+            (gambit || isTrappySideMove(uci)))
+        );
+      };
+      const unbooked = new Set(
+        [...judgements.keys()].filter((uci) => isBook(key, uci) && !staysBook(uci)),
       );
-    };
-    const staysBook = (uci: Uci) => {
-      const { quality, evaluation } = judgements.get(uci)!;
-      return (
-        !isError(uci) ||
-        (quality === 'mistake' &&
-          playable(evaluation, lesson.side) &&
-          (gambit || isTrappySideMove(uci)))
-      );
-    };
-    const unbooked = new Set([...judgements.keys()].filter((uci) => !staysBook(uci)));
-    gambits.set(
-      key,
-      new Set([...judgements.keys()].filter((uci) => isError(uci) && !unbooked.has(uci))),
-    );
-    if (unbooked.size === 0) continue;
-    positions[key] = {
-      ...positions[key],
-      moves: positions[key].moves.map((move) => {
-        if (!unbooked.has(move.uci)) return move;
-        // An opportunity's mark (`found`) goes with the book flag it qualifies.
-        const { book: _book, found: _found, ...rest } = move;
-        return rest;
-      }),
-    };
+      if (unbooked.size === 0) continue;
+      changed = true;
+      positions[key] = {
+        ...positions[key],
+        moves: positions[key].moves.map((move) => {
+          if (!unbooked.has(move.uci)) return move;
+          // An opportunity's mark (`found`) goes with the book flag it qualifies.
+          const { book: _book, found: _found, ...rest } = move;
+          return rest;
+        }),
+      };
+    }
   }
+  const gambits = new Map(
+    order.map((key) => {
+      const { judgements } = judged.get(key)!;
+      const kept = [...judgements].filter(
+        ([uci, verdict]) => isMistake(verdict?.quality) && isBook(key, uci),
+      );
+      return [key, new Set(kept.map(([uci]) => uci))];
+    }),
+  );
   return { positions, gambits };
 }
 
