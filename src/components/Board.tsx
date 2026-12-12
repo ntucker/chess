@@ -26,7 +26,7 @@ import {
   type KingPart,
   MOVE_MS,
 } from '@/board/endingAct';
-import { boardBrushes, type BoardMarks, boardMarks, toneBrushes } from '@/board/marks';
+import { boardBrushes, type BoardMarks, boardMarks } from '@/board/marks';
 import { type BoardPointer, type Drag, watchBoardPointer, watchDrag } from '@/board/pointer';
 import {
   NO_PREVIEW,
@@ -255,13 +255,8 @@ export default function Board({
       },
       movable: { ...position.movable, events: { after: (from, to) => handleMove(from, to) } },
     });
-    // Chessground's own brushes and the tones', copied and keyed for this
-    // board: chessground keeps a brush it is given by reference.
-    board.set({
-      drawable: {
-        brushes: boardBrushes({ ...board.state.drawable.brushes, ...toneBrushes }, boardId),
-      },
-    });
+    // Set once chessground is made, as its own brushes are keyed too.
+    board.set({ drawable: { brushes: boardBrushes(board.state.drawable.brushes, boardId) } });
     api.current = board;
     // The first paint is reported once, after the board has painted at a
     // size (a frame's callbacks run before it paints, so the second frame's

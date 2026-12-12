@@ -212,8 +212,12 @@ describe('a board covered while chessground has a redraw queued', () => {
 });
 
 describe('two boards on one page', () => {
-  it("draw each arrow with its own board's head, as a screen left underneath keeps its board", () => {
-    const drawings: Drawing[] = [{ kind: 'arrow', from: 'e2', to: 'e4', tone: 'engine' }];
+  // As when a screen left underneath keeps its board, hidden.
+  it("draw each arrow with its own board's head", () => {
+    const drawings: Drawing[] = [
+      { kind: 'arrow', from: 'e2', to: 'e4', tone: 'engine' },
+      { kind: 'arrow', from: 'g1', to: 'f3', tone: 'plan', dashed: true },
+    ];
     act(() =>
       root.render(
         <>
@@ -228,9 +232,11 @@ describe('two boards on one page', () => {
     expect(boards).toHaveLength(2);
     for (const container of boards) {
       const lines = [...container.querySelectorAll('svg.cg-shapes line')];
-      expect(lines).toHaveLength(1);
-      const head = lines[0].getAttribute('marker-end')!.slice('url(#'.length, -1);
-      expect(container.contains(document.getElementById(head))).toBe(true);
+      expect(lines).toHaveLength(2);
+      for (const line of lines) {
+        const head = line.getAttribute('marker-end')!.slice('url(#'.length, -1);
+        expect(container.contains(document.getElementById(head))).toBe(true);
+      }
     }
   });
 });
