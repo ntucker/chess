@@ -29,7 +29,7 @@ from fontTools.pens.ttGlyphPen import TTGlyphPen
 from fontTools.svgLib.path import parse_path
 
 ROOT = FilePath(__file__).resolve().parent.parent
-ART = ROOT / 'assets/pieces/celtic.json'
+ART = json.loads((ROOT / 'assets/pieces/celtic.json').read_text())
 OUT = ROOT / 'assets/fonts/Figurines.ttf'
 THEME = ROOT / 'src/theme/theme.ts'
 
@@ -41,16 +41,11 @@ UNITS_PER_EM = 1000
 # each other, a little taller than a capital, since a piece fills less of its
 # height than a letter.
 SCALE = 0.92
-# The pieces' feet, with their outline, on the baseline (in the art's units).
-BASELINE = 900
 # Space on either side of a piece, about a letter's.
 SIDE_BEARING = 45
 # Inside DM Mono's (992, -310), Instrument Sans's (970, -250) and DM Serif Display's.
 ASCENT = 900
 DESCENT = -250
-# The art's stroke widths: its outline's, and its inner lines'.
-OUTLINE_WIDTH = 35
-LINE_WIDTH = 20
 # The inner lines' width on the board, multiplied so they stay open at text sizes.
 LINE_GROWTH = 1.9
 # How far inside its outline a piece's inner lines stop.
@@ -79,32 +74,34 @@ def silhouette(piece):
     body = path_of(piece['shape'])
     body.fillType = pathops.FillType.EVEN_ODD
     body.simplify()
-    glyph = pathops.op(body, stroked(piece['shape'], OUTLINE_WIDTH), pathops.PathOp.UNION)
+    solid = pathops.op(body, stroked(piece['shape'], ART['outlineWidth']), pathops.PathOp.UNION)
     # Shading that runs along the edge would cut a halo inside the outline, so
     # the lines cut only the body kept clear of its edge.
     inside = pathops.op(body, stroked(piece['shape'], 2 * EDGE_CLEARANCE), pathops.PathOp.DIFFERENCE)
     for d in piece['lines'] + piece['shading']:
-        cut = pathops.op(stroked(d, LINE_WIDTH * LINE_GROWTH), inside, pathops.PathOp.INTERSECTION)
-        glyph = pathops.op(glyph, cut, pathops.PathOp.DIFFERENCE)
-    return glyph
+        cut = pathops.op(stroked(d, ART['lineWidth'] * LINE_GROWTH), inside, pathops.PathOp.INTERSECTION)
+        solid = pathops.op(solid, cut, pathops.PathOp.DIFFERENCE)
+    return solid
 
 
-def glyph(path):
-    """The piece as a TrueType glyph standing on the baseline, and its advance."""
+def glyph(path, baseline):
+    """The piece as a TrueType glyph, the art's `baseline` on the font's, and its advance."""
     left, _, right, _ = path.bounds
     pen = TTGlyphPen(None)
     # Flip the art's downward y and scale it to font units, a side bearing in.
-    transform = (SCALE, 0, 0, -SCALE, SIDE_BEARING - left * SCALE, BASELINE * SCALE)
+    transform = (SCALE, 0, 0, -SCALE, SIDE_BEARING - left * SCALE, baseline * SCALE)
     path.draw(TransformPen(Cu2QuPen(pen, max_err=1, reverse_direction=True), transform))
     return pen.glyph(), round((right - left) * SCALE + 2 * SIDE_BEARING)
 
 
 def main():
-    pieces = json.loads(ART.read_text())['pieces']
+    shapes = {letter: silhouette(ART['pieces'][role]) for letter, role in LETTERS.items()}
+    # Every piece stands where the lowest foot does (the art's y grows downward).
+    baseline = max(shape.bounds[3] for shape in shapes.values())
     glyphs = {'.notdef': TTGlyphPen(None).glyph(), 'space': TTGlyphPen(None).glyph()}
     advances = {'.notdef': 500, 'space': 250}
-    for letter, role in LETTERS.items():
-        glyphs[letter], advances[letter] = glyph(silhouette(pieces[role]))
+    for letter, shape in shapes.items():
+        glyphs[letter], advances[letter] = glyph(shape, baseline)
 
     builder = FontBuilder(UNITS_PER_EM, isTTF=True)
     builder.setupGlyphOrder(list(glyphs))

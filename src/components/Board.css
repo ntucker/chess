@@ -148,7 +148,8 @@ cg-preview piece.leaving {
   /*
    * The cut through a beaten king's crown, traced on this piece set's
    * king (src/board/pieceArt.ts): from --cut-left down its left edge up to
-   * --cut-right down its right, across the cup under its cross. --cut-angle is its slope, atan((right - left) / 100%).
+   * --cut-right down its right, across the cup under its cross. --cut-angle
+   * is its slope, atan((right - left) / 100%).
    */
   --cut-left: 50%;
   --cut-right: 32%;
