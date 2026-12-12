@@ -2,7 +2,7 @@ import { type Dispatch, useEffect, useEffectEvent, useMemo } from 'react';
 
 import type { BookLabels } from '@/analysis/quality';
 import { useMoveQualities } from '@/analysis/useMoveQualities';
-import { useInFront } from '@/components/inFront';
+import { useInFront } from '@/context/inFront';
 import type { EvaluationEngine } from '@/evaluation/evaluation';
 
 import { failure, type GameAction, type GameOpponent, type GameState } from './game';
@@ -81,15 +81,15 @@ export function useGame(
   // Behind another screen (`useInFront`) it asks nothing. Coming back to the
   // front while a request is out asks again; Data Client shares the request
   // still running, so the engine searches once.
-  const active = useInFront();
+  const inFront = useInFront();
   useEffect(() => {
-    if (!active || !thinking) return;
+    if (!inFront || !thinking) return;
     let ignore = false;
     ask(moves, () => !ignore);
     return () => {
       ignore = true;
     };
-  }, [active, thinking, moves, opponent?.id]);
+  }, [inFront, thinking, moves, opponent?.id]);
 
   /**
    * Starts again from the starting position, or with `moves` played; the caller picks the side.

@@ -4,7 +4,7 @@ import { act } from 'react';
 import { createRoot, type Root } from 'test-renderer';
 
 import type { BookLabels } from '@/analysis/quality';
-import { InFront } from '@/components/inFront';
+import { InFront } from '@/context/inFront';
 import { evaluationFromScore } from '@/engine/uci';
 import type { Analysis } from '@/evaluation/evaluation';
 import { replay } from '@/game/replay';

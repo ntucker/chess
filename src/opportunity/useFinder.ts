@@ -2,7 +2,7 @@ import { type Controller, type State, StateContext, useController } from '@data-
 import { INITIAL_FEN } from 'chessops/fen';
 import { use, useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
 
-import { useInFront } from '@/components/inFront';
+import { useInFront } from '@/context/inFront';
 import { useNeedsPatricia, useNeedsStockfish } from '@/engine/demand';
 import type { Color } from '@/game/replay';
 import type { Lesson, Uci } from '@/lesson/lesson';
@@ -292,9 +292,9 @@ function searchOf(kind: Request['kind'], ranks: number | undefined): AnalysisSea
 
 /** Runs the search `request` asks for, if any, behind every search a screen shows. */
 function useSearchBehind(request: Request | undefined) {
-  // With no request the line is null, which asks for nothing, whatever the search.
-  const search = request ? searchOf(request.kind, request.ranks) : 'stockfish';
-  useSearch(search, request?.spot.line ?? null, { behind: true });
+  useSearch(request && searchOf(request.kind, request.ranks), request?.spot.line ?? null, {
+    behind: true,
+  });
 }
 
 /**

@@ -9,7 +9,7 @@ import {
   useState,
 } from 'react';
 
-import { useInFront } from '@/components/inFront';
+import { useInFront } from '@/context/inFront';
 import { requireProvider } from '@/context/requireProvider';
 import { isPatricia } from '@/opponent/opponent';
 import { useSettings } from '@/settings/SettingsProvider';

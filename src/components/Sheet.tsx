@@ -3,10 +3,10 @@ import { type ReactNode, useEffect, useEffectEvent } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { HEADER_BUTTON_SIZE, HeaderButton } from '@/components/HeaderButton';
+import { useInFront } from '@/context/inFront';
 import { narrowStyles } from '@/theme/narrow';
 import { useNarrowStyles } from '@/theme/Narrow';
 import { themes } from '@/theme/theme';
-import { useInFront } from '@/components/inFront';
 
 interface Props {
   /** Whether it shows: it slides up as this turns on and down as it turns off. */

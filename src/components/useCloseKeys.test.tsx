@@ -5,15 +5,15 @@ import { createRoot, type Root } from 'test-renderer';
 
 import { useCloseKeys } from './useCloseKeys';
 
-let mockFocused = true;
-jest.mock('@/components/inFront', () => ({ useInFront: () => mockFocused }));
+let mockInFront = true;
+jest.mock('@/context/inFront', () => ({ useInFront: () => mockInFront }));
 
 let root: Root | undefined;
 afterEach(() => {
   jest.restoreAllMocks();
   act(() => root?.unmount());
   root = undefined;
-  mockFocused = true;
+  mockInFront = true;
 });
 
 /** Renders a panel that closes with `useCloseKeys`; returns what Android's back does. */
@@ -47,7 +47,7 @@ it("closes on Android's back, which then stays on the screen", () => {
 it('leaves back alone while another screen is in front', () => {
   const onClose = jest.fn();
   const { back, rerender } = panel(onClose);
-  mockFocused = false;
+  mockInFront = false;
   act(rerender);
   expect(back()).toEqual([]);
   expect(onClose).not.toHaveBeenCalled();

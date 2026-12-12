@@ -2,7 +2,7 @@ import { useEffect, useEffectEvent } from 'react';
 import { BackHandler } from 'react-native';
 
 import { useScreenKeys } from '@/components/useScreenKeys';
-import { useInFront } from '@/components/inFront';
+import { useInFront } from '@/context/inFront';
 
 /**
  * Closes a panel open in the page the way a dialog closes, while this screen

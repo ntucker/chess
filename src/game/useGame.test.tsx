@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals
 import { act, useReducer } from 'react';
 import { createRoot, type Root } from 'test-renderer';
 
-import { InFront } from '@/components/inFront';
+import { InFront } from '@/context/inFront';
 
 import { type GameOpponent, gameReducer, initialGame } from './game';
 import type { Color } from './replay';

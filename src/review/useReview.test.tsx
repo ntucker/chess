@@ -3,7 +3,7 @@ import { Controller, DataProvider, getDefaultManagers, useController } from '@da
 import { act } from 'react';
 import { createRoot, type Root } from 'test-renderer';
 
-import { InFront } from '@/components/inFront';
+import { InFront } from '@/context/inFront';
 import { AnalysisManager, getAnalysis, PositionAnalysis } from '@/resources/analysis';
 
 import { listing, partial } from './review.fixture';

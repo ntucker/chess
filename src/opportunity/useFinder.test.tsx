@@ -3,7 +3,7 @@ import { Controller, DataProvider, getDefaultManagers, useController } from '@da
 import { act } from 'react';
 import { createRoot, type Root } from 'test-renderer';
 
-import { InFront } from '@/components/inFront';
+import { InFront } from '@/context/inFront';
 import type { Uci } from '@/lesson/lesson';
 import {
   type AnalysisEngine,

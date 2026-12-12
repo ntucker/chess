@@ -3,7 +3,7 @@ import { DataProvider } from '@data-client/react';
 import { act } from 'react';
 import { createRoot, type Root } from 'test-renderer';
 
-import { InFront } from '@/components/inFront';
+import { InFront } from '@/context/inFront';
 import { NO_RESTARTS } from '@/engine/testing';
 import { maiaMove } from '@/maia/engine';
 import type { Opponent } from '@/opponent/opponent';

@@ -12,8 +12,8 @@ import { Sheet } from './Sheet';
 // Its font needs Expo's asset registry, which the web preset doesn't resolve.
 jest.mock('@expo/vector-icons/Ionicons', () => () => null);
 // Stands in for the navigator: whether the sheet's screen is in front.
-let mockFocused = true;
-jest.mock('@/components/inFront', () => ({ useInFront: () => mockFocused }));
+let mockInFront = true;
+jest.mock('@/context/inFront', () => ({ useInFront: () => mockInFront }));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -51,7 +51,7 @@ function renderSheet(onClose: () => void) {
 
 describe('Sheet', () => {
   it('closes on Escape', () => {
-    mockFocused = true;
+    mockInFront = true;
     const onClose = jest.fn();
     renderSheet(onClose);
     act(() => {
@@ -63,7 +63,7 @@ describe('Sheet', () => {
   });
 
   it('closes on a press beside it, not on one inside it', () => {
-    mockFocused = true;
+    mockInFront = true;
     const onClose = jest.fn();
     renderSheet(onClose);
     const title = document.getElementById(
@@ -104,10 +104,10 @@ describe('Sheet', () => {
   it('closes once another screen comes on top of its own', () => {
     const onClose = jest.fn();
     const sheet = renderFocusable(true, onClose);
-    mockFocused = true;
+    mockInFront = true;
     sheet.render();
     expect(onClose).not.toHaveBeenCalled();
-    mockFocused = false;
+    mockInFront = false;
     sheet.render();
     expect(onClose).toHaveBeenCalledTimes(1);
     sheet.unmount();
@@ -116,10 +116,10 @@ describe('Sheet', () => {
   it('closed, shows nothing and leaves its screen going behind another alone', () => {
     const onClose = jest.fn();
     const sheet = renderFocusable(false, onClose);
-    mockFocused = true;
+    mockInFront = true;
     sheet.render();
     expect(document.querySelector('[aria-modal="true"]')).toBeNull();
-    mockFocused = false;
+    mockInFront = false;
     sheet.render();
     expect(onClose).not.toHaveBeenCalled();
     sheet.unmount();

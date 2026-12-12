@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals
 import { act, useEffect } from 'react';
 import { createRoot, type Root } from 'test-renderer';
 
-import { InFront } from '@/components/inFront';
+import { InFront } from '@/context/inFront';
 
 import { KEEP_MS, EnginesWhileNeeded, useNeedsPatricia, useNeedsStockfish } from './demand';
 

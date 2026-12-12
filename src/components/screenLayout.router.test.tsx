@@ -3,7 +3,7 @@ import { router, Slot } from 'expo-router';
 import { act, type ReactElement, useLayoutEffect } from 'react';
 import { createRoot, type Root } from 'test-renderer';
 
-import { useInFront } from '@/components/inFront';
+import { useInFront } from '@/context/inFront';
 import { RootStack } from '@/components/testing';
 
 // The real router, so the root stack's routes are what the page gets in the app.

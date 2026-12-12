@@ -14,8 +14,8 @@ import { usePages } from './usePages';
 // Its font needs Expo's asset registry, which the web preset doesn't resolve.
 jest.mock('@expo/vector-icons/Ionicons', () => () => null);
 // Stands in for the navigator: whether the pages' screen is in front.
-let mockFocused = true;
-jest.mock('@/components/inFront', () => ({ useInFront: () => mockFocused }));
+let mockInFront = true;
+jest.mock('@/context/inFront', () => ({ useInFront: () => mockInFront }));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -23,7 +23,7 @@ type Page = 'lesson' | 'scoresheet';
 
 let unmount: (() => void) | undefined;
 beforeEach(() => {
-  mockFocused = true;
+  mockInFront = true;
 });
 afterEach(() => {
   unmount?.();
@@ -82,7 +82,7 @@ describe('usePages on the web', () => {
   });
 
   it('leaves Escape alone while another screen is on top', () => {
-    mockFocused = false;
+    mockInFront = false;
     const { page } = scoresheetShown();
     escape();
     expect(page()).toBe('scoresheet');

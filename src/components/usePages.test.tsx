@@ -6,8 +6,8 @@ import { createRoot, type Root } from 'test-renderer';
 import { haptic } from './haptics';
 import { usePages } from './usePages';
 
-let mockFocused = true;
-jest.mock('@/components/inFront', () => ({ useInFront: () => mockFocused }));
+let mockInFront = true;
+jest.mock('@/context/inFront', () => ({ useInFront: () => mockInFront }));
 jest.mock('./haptics', () => ({ haptic: jest.fn() }));
 
 let root: Root | undefined;
@@ -15,7 +15,7 @@ afterEach(() => {
   jest.restoreAllMocks();
   act(() => root?.unmount());
   root = undefined;
-  mockFocused = true;
+  mockInFront = true;
   jest.mocked(haptic).mockClear();
 });
 
@@ -81,7 +81,7 @@ it('ticks as a page is picked, but not on Back, which the system answers', () =>
 it('leaves back to the screen pushed over it, as /openings is over a lesson', () => {
   const { page, show, render, back } = pages();
   show('scoresheet');
-  mockFocused = false;
+  mockInFront = false;
   render(true);
   expect(back()).toEqual([]);
   expect(page()).toBe('scoresheet');

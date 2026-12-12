@@ -1,7 +1,7 @@
 import { useIsFocused } from 'expo-router';
 import type { ReactNode } from 'react';
 
-import { InFront } from '@/components/inFront';
+import { InFront } from '@/context/inFront';
 
 /**
  * The root Stack's `screenLayout`: tells each screen whether it is in front

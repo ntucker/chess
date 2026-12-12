@@ -8,7 +8,7 @@
  * mistake, and the board. Where the opponent plays its own moves
  * (`opponentPlays`) the learner moves their own side; elsewhere, either.
  */
-import { StateContext, useController, useSubscription, useSuspense } from '@data-client/react';
+import { StateContext, useController, useSuspense } from '@data-client/react';
 import { use, useDeferredValue, useEffect, useMemo, useRef } from 'react';
 
 import { type EngineVerdict, engineVerdict } from '@/analysis/quality';
@@ -20,7 +20,7 @@ import { useNeedsStockfish } from '@/engine/demand';
 import { dropMove, parsePositionKey } from '@/game/replay';
 import { type GameStore, useGame, useShownLine } from '@/game/useGame';
 import { finalOnly, isFinal } from '@/evaluation/evaluation';
-import { analysisError, getAnalysis, storedAnalyses, useAnalysis } from '@/resources/analysis';
+import { analysisError, storedAnalyses, useAnalysis, useSearch } from '@/resources/analysis';
 import { payoffReplies } from '@/opportunity/cue';
 import { gameOpponent, useWarmOpponent } from '@/resources/opponent';
 import { hasMark, UNTOUCHED } from '@/progress/progress';
@@ -351,10 +351,7 @@ export function useLesson(
     if (analysisError(ctrl, 'stockfish', line, state)) return 'failed';
     return after ? 'started' : 'none';
   });
-  useSubscription(
-    getAnalysis,
-    ...(judging ? (['stockfish', lineAfter(judging)] as const) : ([null] as const)),
-  );
+  useSearch('stockfish', judging ? lineAfter(judging) : null);
   const frames = shown.playing
     ? ideaPlayback(shown.playing.idea, parsePositionKey(shown.playing.at)!)
     : [];

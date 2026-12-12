@@ -1,5 +1,6 @@
 import { useEffect, useEffectEvent } from 'react';
-import { useInFront } from '@/components/inFront';
+
+import { useInFront } from '@/context/inFront';
 
 /**
  * On the web, `onKey` hears every key pressed while this screen is in front:
