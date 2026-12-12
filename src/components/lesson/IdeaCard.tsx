@@ -25,7 +25,7 @@ import {
 } from '@/lesson/lesson';
 import type { BoardIdea, BoardNote } from '@/lesson/mistakes';
 import type { Playback, Playing } from '@/lesson/useLesson';
-import { type ShownNote, shownNoteKey } from '@/lesson/view';
+import type { ShownNote } from '@/lesson/view';
 import { toneColors } from '@/theme/drawingTones';
 import type { Density } from '@/theme/Narrow';
 import { fonts } from '@/theme/theme';
@@ -109,7 +109,6 @@ export function IdeaCard({
         <View>
           {notes.map((shown, index) => (
             <NoteView
-              // merge.ts drops exact repeats, so the whole note tells notes apart.
               key={shownNoteKey(shown)}
               lesson={lesson}
               shown={shown}
@@ -171,6 +170,13 @@ export function IdeaAside({ title, detail }: { readonly title: string; readonly 
  * ideas are about the position before the mistake, so pointing draws
  * nothing, and it keeps its rule on a phone too.
  */
+/**
+ * A React key for `shown` in a list of notes, which follows the note (`NoteView` keeps whether it
+ * is expanded): its whole content, since two notes may share a text, and where it stands.
+ */
+export const shownNoteKey = ({ note, before, after }: ShownNote) =>
+  `${JSON.stringify(note)}|${before ?? ''}|${after}`;
+
 export function PastNote(
   props: Pick<ComponentProps<typeof NoteView>, 'lesson' | 'shown' | 'learner' | 'playback'>,
 ) {

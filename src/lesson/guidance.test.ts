@@ -936,41 +936,28 @@ describe('a cue', () => {
       expect(at(missed, 'explore').mistakeNotes).toEqual([]);
     });
 
-    it("shows a trap's warning on the mistake before the learner moves, as traps are shown", () => {
+    it("shows a trap's warning on the mistake as traps are shown, before the learner moves and after", () => {
       // The Italian's 4...Nxe4? is marked; its note warns that 5.Nxf7 falls into a trap.
       const italian = readShippedLesson('italian');
-      const line = uciLine('e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Nf6', 'Ng5', 'Nxe4');
-      const view = lessonView({ lesson: italian, line, ply: line.length, opponent: 1500 });
-      const warnings = (showTraps: boolean) =>
-        guidance({
+      const nxe4 = ['e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Nf6', 'Ng5', 'Nxe4'];
+      const warnings = (sans: string[], showTraps: boolean) => {
+        const line = uciLine(...sans);
+        const view = lessonView({ lesson: italian, line, ply: line.length, opponent: 1500 });
+        const shown = guidance({
           view,
           mode: 'practice',
           switches: { ...ALL_ON, showTraps },
           picking: false,
-        }).notes.filter(({ note }) =>
+        });
+        return [...shown.notes, ...shown.mistakeNotes].filter(({ note }) =>
           note.ideas?.some((idea) => idea.type === 'trap' && idea.learnerFalls),
         );
-      expect(warnings(true)).not.toEqual([]);
-      expect(warnings(false)).toEqual([]);
+      };
+      expect(warnings(nxe4, true)).not.toEqual([]);
+      expect(warnings(nxe4, false)).toEqual([]);
       // Missed, the result card shows it the same way.
-      const missed = uciLine('e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Nf6', 'Ng5', 'Nxe4', 'd3');
-      const after = lessonView({
-        lesson: italian,
-        line: missed,
-        ply: missed.length,
-        opponent: 1500,
-      });
-      const onCard = (showTraps: boolean) =>
-        guidance({
-          view: after,
-          mode: 'practice',
-          switches: { ...ALL_ON, showTraps },
-          picking: false,
-        }).mistakeNotes.filter(({ note }) =>
-          note.ideas?.some((idea) => idea.type === 'trap' && idea.learnerFalls),
-        );
-      expect(onCard(true)).not.toEqual([]);
-      expect(onCard(false)).toEqual([]);
+      expect(warnings([...nxe4, 'd3'], true)).not.toEqual([]);
+      expect(warnings([...nxe4, 'd3'], false)).toEqual([]);
     });
 
     it("holds it too on the mistake previewed as the opponent's reply, with auto play off", () => {

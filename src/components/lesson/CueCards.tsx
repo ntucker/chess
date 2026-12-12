@@ -3,9 +3,8 @@ import { StyleSheet, View } from 'react-native';
 
 import { IconActions } from '@/components/IconActions';
 import type { OpportunityGuide } from '@/lesson/opportunityGuide';
-import { shownNoteKey } from '@/lesson/view';
 
-import { PastNote } from './IdeaCard';
+import { PastNote, shownNoteKey } from './IdeaCard';
 import { GuideTitle } from './OpportunityGuide';
 import { ToneCard } from './ToneCard';
 

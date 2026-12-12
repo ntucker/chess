@@ -43,9 +43,6 @@ export interface ShownNote {
   readonly before?: PositionKey;
 }
 
-/** A key for `shown` in a list of notes: a position's notes differ as a whole, not always in text. */
-export const shownNoteKey = (shown: ShownNote) => JSON.stringify(shown.note) + (shown.before ?? '');
-
 /**
  * A trap the line fell into: its tempting move and the punishing reply are
  * played. The rest of its sequence is only played back.
