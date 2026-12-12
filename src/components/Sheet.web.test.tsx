@@ -12,8 +12,6 @@ import { Sheet } from './Sheet';
 
 // Its font needs Expo's asset registry, which the web preset doesn't resolve.
 jest.mock('@expo/vector-icons/Ionicons', () => () => null);
-// Whether the sheet's screen is in front, as the root layout tells it.
-let inFront = true;
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -35,11 +33,9 @@ function renderSheet(onClose: () => void) {
   act(() =>
     root.render(
       <SilkProvider theme={themes.dark}>
-        <InFront value={inFront}>
-          <Sheet open title="Settings" onClose={onClose}>
-            {null}
-          </Sheet>
-        </InFront>
+        <Sheet open title="Settings" onClose={onClose}>
+          {null}
+        </Sheet>
       </SilkProvider>,
     ),
   );
@@ -53,7 +49,6 @@ function renderSheet(onClose: () => void) {
 
 describe('Sheet', () => {
   it('closes on Escape', () => {
-    inFront = true;
     const onClose = jest.fn();
     renderSheet(onClose);
     act(() => {
@@ -65,7 +60,6 @@ describe('Sheet', () => {
   });
 
   it('closes on a press beside it, not on one inside it', () => {
-    inFront = true;
     const onClose = jest.fn();
     renderSheet(onClose);
     const title = document.getElementById(
@@ -87,10 +81,10 @@ describe('Sheet', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  /** Renders the sheet into a detached root; call again to re-render with the current focus. */
+  /** Renders the sheet into a detached root; `render` again on a screen in front or not. */
   function renderFocusable(open: boolean, onClose: () => void) {
     const root = createRoot(document.createElement('div'));
-    const render = () =>
+    const render = (inFront = true) =>
       act(() =>
         root.render(
           <SilkProvider theme={themes.dark}>
@@ -108,11 +102,9 @@ describe('Sheet', () => {
   it('closes once another screen comes on top of its own', () => {
     const onClose = jest.fn();
     const sheet = renderFocusable(true, onClose);
-    inFront = true;
     sheet.render();
     expect(onClose).not.toHaveBeenCalled();
-    inFront = false;
-    sheet.render();
+    sheet.render(false);
     expect(onClose).toHaveBeenCalledTimes(1);
     sheet.unmount();
   });
@@ -120,11 +112,9 @@ describe('Sheet', () => {
   it('closed, shows nothing and leaves its screen going behind another alone', () => {
     const onClose = jest.fn();
     const sheet = renderFocusable(false, onClose);
-    inFront = true;
     sheet.render();
     expect(document.querySelector('[aria-modal="true"]')).toBeNull();
-    inFront = false;
-    sheet.render();
+    sheet.render(false);
     expect(onClose).not.toHaveBeenCalled();
     sheet.unmount();
   });

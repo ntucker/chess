@@ -40,7 +40,10 @@ function pages(opened?: Page) {
     current = usePages<Page>('lesson', shown, missing, entry);
     return null;
   }
-  const render = (shown: boolean, missing?: Page[], entry?: Page, inFront = true) =>
+  const render = (
+    shown: boolean,
+    { missing, entry, inFront = true }: { missing?: Page[]; entry?: Page; inFront?: boolean } = {},
+  ) =>
     act(() =>
       root!.render(
         <InFront value={inFront}>
@@ -49,7 +52,7 @@ function pages(opened?: Page) {
       ),
     );
   root = createRoot();
-  render(true, undefined, opened);
+  render(true, { entry: opened });
   return {
     page: () => current!.page,
     show: (page: Page) => act(() => current!.show(page)),
@@ -86,7 +89,7 @@ it('ticks as a page is picked, but not on Back, which the system answers', () =>
 it('leaves back to the screen pushed over it, as /openings is over a lesson', () => {
   const { page, show, render, back } = pages();
   show('scoresheet');
-  render(true, undefined, undefined, false);
+  render(true, { inFront: false });
   expect(back()).toEqual([]);
   expect(page()).toBe('scoresheet');
 });
@@ -105,7 +108,7 @@ it('reads as home while the pages are not shown, leaving back to the screen', ()
 it('drops a page picked that the screen has nothing for, leaving back to the screen', () => {
   const { page, show, render, back } = pages();
   show('scoresheet');
-  render(true, ['scoresheet']);
+  render(true, { missing: ['scoresheet'] });
   expect(page()).toBe('lesson');
   expect(back()).toEqual([]);
   // It doesn't come back on its own with the page.
@@ -116,7 +119,7 @@ it('drops a page picked that the screen has nothing for, leaving back to the scr
 it("leaves Back to the router while the screen's own entry is open, as an opened opportunity", () => {
   const { page, show, render, back } = pages();
   show('scoresheet');
-  render(true, undefined, 'scoresheet');
+  render(true, { entry: 'scoresheet' });
   expect(back()).toEqual([]);
   expect(page()).toBe('scoresheet');
   render(true);
@@ -126,7 +129,7 @@ it("leaves Back to the router while the screen's own entry is open, as an opened
 
 it("returns to the page an entry of its own was opened from, as a cue's card opens a guide", () => {
   const { page, render } = pages();
-  render(true, undefined, 'scoresheet');
+  render(true, { entry: 'scoresheet' });
   expect(page()).toBe('scoresheet');
   render(true);
   expect(page()).toBe('lesson');
@@ -141,9 +144,9 @@ it('opens on the page an entry of its own shows on, as after a reload there', ()
 it('shows the page of an entry of its own that comes back, as Forward to an opened guide', () => {
   const { page, show, render } = pages();
   show('scoresheet');
-  render(true, undefined, 'scoresheet');
+  render(true, { entry: 'scoresheet' });
   render(true);
   show('lesson');
-  render(true, undefined, 'scoresheet');
+  render(true, { entry: 'scoresheet' });
   expect(page()).toBe('scoresheet');
 });

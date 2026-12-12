@@ -38,7 +38,6 @@ jest.mock('@/settings/SettingsProvider', () => {
   const settings = { ...DEFAULT_SETTINGS, auto: false };
   return { useSettings: () => settings };
 });
-let inFront = true;
 
 // After Black's book move, so the move labels search neither position.
 const LINE = uciLine('e4', 'c6');
@@ -63,7 +62,7 @@ function Lesson({ moves }: { readonly moves: readonly string[] }) {
   return null;
 }
 
-const render = (moves: readonly string[]) =>
+const render = (moves: readonly string[], inFront = true) =>
   act(async () => {
     root ??= createRoot();
     root.render(
@@ -99,7 +98,6 @@ afterEach(async () => {
   mockSearched.length = 0;
   controllers.length = 0;
   renders.length = 0;
-  inFront = true;
 });
 
 describe("useLesson's Stockfish best move", () => {
@@ -109,11 +107,9 @@ describe("useLesson's Stockfish best move", () => {
   });
 
   it('asks nothing while another screen is in front, nor in Practice', async () => {
-    inFront = false;
-    await render(LINE);
+    await render(LINE, false);
     expect(mockSearched).toEqual([]);
     await act(async () => lesson().chooseMode('practice'));
-    inFront = true;
     await render(LINE);
     expect(mockSearched).toEqual([]);
   });

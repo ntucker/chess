@@ -179,10 +179,10 @@ const nearestFirst = (requests: readonly Request[]) =>
  * `walk` must keep its identity between renders.
  */
 function useStoreWalk<R extends { readonly requests: readonly Request[] }>(
-  given: FinderAsk | undefined,
+  requested: FinderAsk | undefined,
   walk: (input: SetupInput) => R,
 ): { readonly result?: R; readonly running: boolean; readonly retry?: () => void } {
-  const ask = useInFront() ? given : undefined;
+  const ask = useInFront() ? requested : undefined;
   const ctrl = useController();
   // Worked out behind the screen's own renders: a walk takes 5 to 12 ms in Node
   // (more on a phone), and the store changes at every depth of every search.

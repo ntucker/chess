@@ -7,17 +7,17 @@ import { InFront } from '@/context/inFront';
 
 import { useCloseKeys } from './useCloseKeys';
 
-let inFront = true;
-
 let root: Root | undefined;
 afterEach(() => {
   jest.restoreAllMocks();
   act(() => root?.unmount());
   root = undefined;
-  inFront = true;
 });
 
-/** Renders a panel that closes with `useCloseKeys`; returns what Android's back does. */
+/**
+ * Renders a panel that closes with `useCloseKeys`; returns what Android's back does, and a
+ * rerender on a screen in front or not.
+ */
 function panel(onClose: () => void) {
   const handlers: Parameters<typeof BackHandler.addEventListener>[1][] = [];
   jest.spyOn(BackHandler, 'addEventListener').mockImplementation((_, handler) => {
@@ -28,7 +28,7 @@ function panel(onClose: () => void) {
     useCloseKeys(onClose);
     return null;
   }
-  const shown = () => (
+  const shown = (inFront = true) => (
     <InFront value={inFront}>
       <Panel />
     </InFront>
@@ -39,7 +39,7 @@ function panel(onClose: () => void) {
   });
   return {
     back: () => handlers.map((handler) => handler({} as never)),
-    rerender: () => root!.render(shown()),
+    rerender: (inFront: boolean) => act(() => root!.render(shown(inFront))),
   };
 }
 
@@ -53,8 +53,7 @@ it("closes on Android's back, which then stays on the screen", () => {
 it('leaves back alone while another screen is in front', () => {
   const onClose = jest.fn();
   const { back, rerender } = panel(onClose);
-  inFront = false;
-  act(rerender);
+  rerender(false);
   expect(back()).toEqual([]);
   expect(onClose).not.toHaveBeenCalled();
 });
