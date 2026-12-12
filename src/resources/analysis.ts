@@ -206,10 +206,9 @@ export function useSearch(
  * How `engine` judges the position after `line`, as far as it has got: for
  * Stockfish, the deepest depth its search has finished, which updates as it
  * goes deeper until it's `final`. Undefined until the first depth arrives,
- * while `line` is null, and behind another screen (`useInFront`), so a screen
- * left underneath works nothing out from it. It searches (`useSearch`)
- * unless `searches` is false: then it only reads what the store has, for a
- * screen that runs its own searches (the review).
+ * and while `line` is null. It searches (`useSearch`, only while its screen
+ * is in front) unless `searches` is false: then it only reads what the store
+ * has, for a screen that runs its own searches (the review).
  *
  * ```ts
  * const analysis = useAnalysis('stockfish', line);
@@ -221,9 +220,8 @@ export function useAnalysis(
   line: readonly string[] | null,
   searches = true,
 ): Analysis | undefined {
-  const shown = useInFront() ? line : null;
-  useSearch(engine, searches ? shown : null);
-  return useQuery(PositionAnalysis, ...(shown ? [analysisKey(engine, shown)] : [null]));
+  useSearch(engine, searches ? line : null);
+  return useQuery(PositionAnalysis, ...(line ? [analysisKey(engine, line)] : [null]));
 }
 
 /** `engine`'s analysis of the position after each of `lines`, as far as the store has it. */

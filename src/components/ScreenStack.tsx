@@ -1,10 +1,15 @@
-import { useIsFocused } from 'expo-router';
+import { Stack, useIsFocused } from 'expo-router';
 import type { ReactNode } from 'react';
 
 import { InFront } from '@/context/inFront';
 
+/** The app's root Stack, which tells each screen whether it is in front (`screenLayout`). */
+export const ScreenStack = () => (
+  <Stack screenLayout={screenLayout} screenOptions={{ headerShown: false }} />
+);
+
 /**
- * The root Stack's `screenLayout`: tells each screen whether it is in front
+ * A Stack's `screenLayout` that tells each screen whether it is in front
  * (`useInFront`). The navigator calls it as a function, outside the screen,
  * so it hands the screen to a component, which reads that screen's focus.
  */

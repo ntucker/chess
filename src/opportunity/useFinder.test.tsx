@@ -171,6 +171,19 @@ describe('useSetupFinder', () => {
     expect(mockWatched).toEqual([watched(STAFFORD, { behind: true })]);
   });
 
+  it('keeps its walk as it was behind another screen, while other screens change the store', async () => {
+    const walks = jest.spyOn(setups, 'estimateSetups');
+    await render(ASK);
+    await analyse(STAFFORD, 'd2d3');
+    const before = runs.at(-1)!;
+    await render(ASK, false);
+    const walked = walks.mock.calls.length;
+    await analyse(STAFFORD, 'g1f3', 5);
+    expect(walks.mock.calls.length).toBe(walked);
+    expect(runs.at(-1)!.setups).toEqual(before.setups);
+    expect(runs.at(-1)!.running).toBe(false);
+  });
+
   it('stops asking once the ask is gone', async () => {
     await render(ASK);
     await render(undefined);

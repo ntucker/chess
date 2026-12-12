@@ -46,7 +46,7 @@ afterEach(() => {
   root = undefined;
 });
 
-describe('screenLayout', () => {
+describe('ScreenStack', () => {
   it('tells a page left underneath another that it is behind, and in front again once back', async () => {
     await open('/lesson/caro-kann');
     expect(inFront).toEqual({ lesson: true });

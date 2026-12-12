@@ -4,12 +4,12 @@ import 'expo-sqlite/localStorage/install';
 
 import { DataProvider, getDefaultManagers } from '@data-client/react';
 import { useFonts } from 'expo-font';
-import { type ErrorBoundaryProps, Stack } from 'expo-router';
+import type { ErrorBoundaryProps } from 'expo-router';
 import { StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { ScreenFailure } from '@/components/NewVersion';
-import { screenLayout } from '@/components/screenLayout';
+import { ScreenStack } from '@/components/ScreenStack';
 import { EnginesWhileNeeded } from '@/engine/demand';
 import { PatriciaHost } from '@/patricia/PatriciaHost';
 import { AccountsSync } from '@/resources/accounts';
@@ -53,8 +53,8 @@ export default function RootLayout() {
                   Expo Router's asyncRoutes): a screen whose file loads on its
                   first visit opens empty for a moment, even in a transition,
                   since its Suspense boundary is new. A screen left
-                  underneath stays mounted: screenLayout tells it so. */}
-              <Stack screenLayout={screenLayout} screenOptions={{ headerShown: false }} />
+                  underneath stays mounted: ScreenStack tells it so. */}
+              <ScreenStack />
             </EnginesWhileNeeded>
           </AppTheme>
         </SettingsProvider>

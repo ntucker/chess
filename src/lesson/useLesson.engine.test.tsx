@@ -125,6 +125,14 @@ describe("useLesson's Stockfish best move", () => {
     expect(lesson().guidance.best).toBe('g8f6');
   });
 
+  it('keeps showing the best move it has behind another screen', async () => {
+    const line = uciLine(...ADVANCE);
+    await render(line);
+    await store(line, [['g8f6', 0.5]]);
+    await render(line, false);
+    expect(lesson().guidance.best).toBe('g8f6');
+  });
+
   it('lists the top three only past the guide, from the same analysis', async () => {
     const line = uciLine(...ADVANCE, 'a6');
     await render(line);

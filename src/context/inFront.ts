@@ -1,4 +1,4 @@
-import { createContext, use } from 'react';
+import { createContext, use, useState } from 'react';
 
 /**
  * Whether the screen around a component is the one in front. The root Stack
@@ -13,3 +13,16 @@ import { createContext, use } from 'react';
 export const InFront = createContext(true);
 
 export const useInFront = () => use(InFront);
+
+/**
+ * `value` while its screen is in front; behind another, `value` as it was
+ * when the screen went behind, so what a screen works out from a store that
+ * other screens keep changing stays as the learner left it.
+ */
+export function useKeptBehind<T>(value: T): T {
+  const inFront = useInFront();
+  const [kept, setKept] = useState<{ readonly value: T }>();
+  if (!inFront && !kept) setKept({ value });
+  if (inFront && kept) setKept(undefined);
+  return !inFront && kept ? kept.value : value;
+}
