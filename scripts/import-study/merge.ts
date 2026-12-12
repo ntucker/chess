@@ -50,7 +50,7 @@ export interface SourceTally {
   booked: number;
   /** Learner's moves it recommends where an earlier source recommends another, as `fen uci`. */
   readonly blocked: Set<string>;
-  /** The notes it gave the lesson, as its chapters gave them (before a video note gets its link). */
+  /** The notes it gave the lesson, the very objects the lesson holds. */
   readonly notes: Set<StudyNote>;
   /** Notes left out because an earlier source explained the same move or position. */
   notesSkipped: number;
@@ -172,7 +172,7 @@ function addChapter(
       ? rest
       : { ...rest, watch: { video: chapter.video, at: from.watch } };
   };
-  // The tally holds the note as the chapter gave it, which the traps drawn from it share.
+  // The tally holds the very note the lesson gets, which the traps read from it share.
   const note = (
     spot: { notes: StudyNote[]; noteSource?: number },
     text: StudyNote,
@@ -181,7 +181,8 @@ function addChapter(
   ) => {
     // A line's introduction leaves the spot to whichever guide explains the move itself.
     if (!intro) spot.noteSource ??= source;
-    if (addNote(spot, shown(text, from), source)) tally.notes.add(text);
+    const given = shown(text, from);
+    if (addNote(spot, given, source)) tally.notes.add(given);
     else if (spot.noteSource !== undefined && spot.noteSource !== source) tally.notesSkipped++;
   };
   for (const move of chapterMoves(chapter)) {

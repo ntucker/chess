@@ -469,7 +469,7 @@ async function lineOverruled(
 }
 
 /**
- * The marks `search` (the deeper search, where given) overrules, by
+ * The marks `search` (`engineCheck`'s deeper search, else its quick one) overrules, by
  * `markId`, each reported in `dropped`: its move is best or good where it is
  * played, or its verdict is apart from the engine's where its line ends.
  */

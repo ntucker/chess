@@ -309,9 +309,11 @@ export function withNamedFrom(chapters: readonly Chapter[], namedFrom: number): 
 }
 
 /**
- * `chapters` without the comments on moves before the ply its names start at
- * (`Chapter.namedFrom`): a King's Gambit study's note on 1...e5 says White is
- * about to play f4, wrong in a lesson where 1.e4 e5 leads to other openings too.
+ * `chapters` without the comments on moves before `namedFrom`, the ply the
+ * source's names start at, whatever ply a chapter's own name starts at: a
+ * King's Gambit study's note on 1...e5 says White is about to play f4, wrong
+ * in a lesson where 1.e4 e5 leads to other openings too, while a video's
+ * Greco Attack chapter explains 4...Nf6 and 5.d4 before its name starts.
  */
 export function withoutLeadComments(chapters: readonly Chapter[], namedFrom: number): Chapter[] {
   return chapters.map((chapter) => {

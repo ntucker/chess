@@ -247,10 +247,13 @@ describe('mergeChapters with several sources', () => {
       }));
       return { ...rest, moveNotes: notes };
     });
+    const tally: SourceTally[] = [];
     const lesson = mergeChapters(
       { id: 'test', title: 'Test', side: 'black', sources: SAMPLE.sources },
       watched,
       retold,
+      undefined,
+      tally,
     );
     const notes = (...sans: string[]) => {
       const pos = lesson.positions[keyAfter(...sans.slice(0, -1))];
@@ -260,6 +263,8 @@ describe('mergeChapters with several sources', () => {
       { text: 'Black holds the centre.', watch: { video, at: 65 } },
     ]);
     expect(notes('d4', 'd5', 'c4')).toEqual([{ text: 'White strikes at it.' }]);
+    // The tally holds the notes the lesson got, so a trap read from the lesson finds its guide.
+    expect(tally[0].notes.has(notes('d4', 'd5')![0])).toBe(true);
   });
 
   it("follows a later guide's side line under a move the main guide recommends", () => {
