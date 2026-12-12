@@ -5,7 +5,7 @@ import type { Evaluation, Lesson, LessonSource, Uci } from '@/lesson/lesson';
 import type { LessonId } from '@/resources/lesson';
 import { positionHref } from '@/review/address';
 
-import { type CorrectedVerdict, sans } from './engineCheck';
+import { type CorrectedVerdict, notesNaming, sans } from './engineCheck';
 import { EDGE_WORDS, edgeOf, type ChapterNotes } from './extract';
 import type { SourceTally } from './merge';
 import type { UnmarkedTrap } from './mistakes';
@@ -157,15 +157,14 @@ export function reconsiderPage(
       ...quoted(words),
     ].join('\n');
   });
-  const verdicts = corrected.map(({ moves, said, engine, notes }) =>
+  const naming = notesNaming(lesson);
+  const notesUnder = (label: string, texts: readonly string[]) =>
+    texts.flatMap((text) => ['', `  ${label}:`, '', ...quoted(text).map((row) => `  ${row}`)]);
+  const verdicts = corrected.map(({ mark, moves, said, engine, droppedNotes }) =>
     [
       `- ${link(sans(lesson, moves), moves, moves.length)}: the guide said ${verdictWords(said)}, Stockfish ${verdictWords(engine)}.`,
-      ...notes.flatMap(({ text, went }) => [
-        '',
-        went ? "  A note that went for repeating the guide's side:" : '  A note that names it:',
-        '',
-        ...quoted(text).map((row) => `  ${row}`),
-      ]),
+      ...notesUnder('A note the lesson keeps', naming.get(mark) ?? []),
+      ...notesUnder("A note that went for repeating the guide's side", droppedNotes),
     ].join('\n'),
   );
   return [

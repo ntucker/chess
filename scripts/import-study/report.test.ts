@@ -1,6 +1,8 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { testLesson } from './fixture';
+import { keyAfter } from '@/lesson/lesson.fixture';
+
+import { at, testLesson } from './fixture';
 import { reconsiderPage } from './report';
 
 describe('reconsiderPage', () => {
@@ -14,19 +16,20 @@ describe('reconsiderPage', () => {
   };
 
   it("links each trap to the live lesson at its mistake, with why it went and the guide's words, and each corrected verdict", () => {
+    const kept = {
+      text: '2.c4 drops a pawn.',
+      ideas: [{ type: 'mistake' as const, move: 'c2c4' }],
+    };
     const page = reconsiderPage(
-      testLesson({}),
+      testLesson({ [keyAfter('d4', 'd5')]: at([{ uci: 'c2c4' }], [kept]) }),
       [{ ...trap, board: { moves: ['d2d4', 'e7e5', 'd4e5'], ply: 2 } }],
       [
         {
-          mark: 'unused',
+          mark: `${keyAfter('d4', 'd5')} c2c4`,
           moves: ['d2d4', 'd7d5', 'c2c4'],
           said: 'equal',
           engine: 'blackClearly',
-          notes: [
-            { text: '2.c4 is level.', went: true },
-            { text: '2.c4 drops a pawn.', went: false },
-          ],
+          droppedNotes: ['2.c4 is level.'],
         },
       ],
     );
@@ -54,13 +57,13 @@ describe('reconsiderPage', () => {
         '',
         '- [1.d4 d5 2.c4](https://ntucker.github.io/chess/lesson/test?moves=d2d4+d7d5+c2c4): the guide said equal, Stockfish Black clearly better.',
         '',
+        '  A note the lesson keeps:',
+        '',
+        '  > 2.c4 drops a pawn.',
+        '',
         "  A note that went for repeating the guide's side:",
         '',
         '  > 2.c4 is level.',
-        '',
-        '  A note that names it:',
-        '',
-        '  > 2.c4 drops a pawn.',
         '',
       ].join('\n'),
     );
@@ -83,7 +86,7 @@ describe('reconsiderPage', () => {
           moves: ['d2d4', 'e7e5'],
           said: 'equal',
           engine: 'whiteWinning',
-          notes: [],
+          droppedNotes: [],
         },
       ],
     );

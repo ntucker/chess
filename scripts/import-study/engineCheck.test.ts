@@ -143,7 +143,7 @@ describe('engineCheck', () => {
         moves: ['d2d4', 'd7d5', 'c2c4'],
         said: 'equal',
         engine: 'blackClearly',
-        notes: [],
+        droppedNotes: [],
       },
     ]);
   });
@@ -198,11 +198,7 @@ describe('engineCheck', () => {
       '2.c4? and Black is clearly better.',
       'White is slightly better, but 2.c4? hands it back.',
     ]);
-    expect(report.verdicts[0].notes).toEqual([
-      { text: '2.c4? and Black is clearly better.', went: false },
-      { text: 'White is slightly better, but 2.c4? hands it back.', went: false },
-      { text: 'After 2.c4? the position is equal.', went: true },
-    ]);
+    expect(report.verdicts[0].droppedNotes).toEqual(['After 2.c4? the position is equal.']);
     expect(report.dropped).toContainEqual({
       line: '1.d4 d5',
       text: 'After 2.c4? the position is equal.',
