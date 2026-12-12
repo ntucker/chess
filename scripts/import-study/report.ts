@@ -97,7 +97,7 @@ function tally(values: readonly string[]): Record<string, number> {
 export const reconsiderReport = (unmarked: readonly UnmarkedTrap[]) =>
   unmarked
     .map(
-      ({ line, study: moves, guide, words, reason }) =>
-        `  reconsider ${line} ${moves}: ${reason ?? 'no reason kept'}; ${guide ?? 'a guide'} says "${words}"`,
+      ({ line, study, guide, note, reason }) =>
+        `  reconsider ${line} ${study}: ${reason ?? 'no reason kept'}; ${guide ?? 'a guide'} says "${note.original ?? note.text}"`,
     )
     .join('\n');

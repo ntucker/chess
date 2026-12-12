@@ -199,8 +199,8 @@ export interface UnmarkedTrap {
   readonly mark: string;
   readonly line: string;
   readonly study: string;
-  /** The guide's words that draw it, for a person to weigh against `reason`. */
-  readonly words: string;
+  /** The guide's note that draws it, for a person to weigh against `reason`. */
+  readonly note: StudyNote;
   /** The guide that draws it (`LessonSource.title`), where the importer knows it. */
   readonly guide?: string;
   readonly reason?: string;
@@ -269,8 +269,7 @@ export function settleMistakes(
     if (!move?.mistake) {
       const mark = markId(at, moves[0]);
       const reason = refused.get(mark);
-      const words = note.original ?? note.text;
-      unmarked.push({ mark, line, study, words, ...(reason && { reason }) });
+      unmarked.push({ mark, line, study, note, ...(reason && { reason }) });
       continue;
     }
     const shownMoves = mistakeLine(settled, at, move);

@@ -210,15 +210,16 @@ function withLineIntros(moves: readonly StudyMove[], known: ReadonlySet<string>)
         (!ply || Math.abs(ply - nextPly(target.before)) <= NUMBER_SLACK),
     );
     if (!named) continue;
-    edits.set(move, { comment: '' });
+    edits.set(move, { comment: '', watch: undefined });
     // Joined to the move's own comment, the whole note explains the move. No two intros share a
     // target: one on a move inside another's single-move chain would be its parent's only child.
-    edits.set(
-      target,
-      target.comment
+    const watch = target.watch ?? move.watch;
+    edits.set(target, {
+      ...(target.comment
         ? { comment: `${move.comment}\n${target.comment}` }
-        : { comment: move.comment, intro: true },
-    );
+        : { comment: move.comment, intro: true }),
+      ...(watch !== undefined && { watch }),
+    });
   }
   return edits.size > 0 ? rebuilt(moves, edits) : [...moves];
 }
@@ -322,7 +323,7 @@ function lineEnds(chapters: readonly Chapter[], line: string): StudyMove[] {
 }
 
 /** What `rebuilt` changes on a move. */
-type Edit = Partial<Pick<StudyMove, 'comment' | 'intro' | 'trapStart'>>;
+type Edit = Partial<Pick<StudyMove, 'comment' | 'intro' | 'trapStart' | 'watch'>>;
 
 /**
  * Copies of `moves` and the moves after them, each with its `edits` applied,
@@ -426,13 +427,18 @@ function readMoves(
   });
 }
 
-/** A `[%ts 5:12]` (or `[%ts 1:02:05]`) in `comment` as seconds, and the comment without it. */
+/**
+ * A `[%ts 5:12]` (or `[%ts 1:02:05]`) in `comment` as seconds, and the comment
+ * without it. Throws on a `[%ts` it cannot read, or a second one, which would
+ * reach the learner as text.
+ */
 export function videoMoment(comment: string): { readonly text: string; readonly at?: number } {
   let at: number | undefined;
-  const text = comment.replace(/\s?\[%ts\s((?:\d+:)?\d{1,2}:\d{2})\]\s?/, (_, time: string) => {
+  const text = comment.replace(/\s*\[%ts ((?:\d+:)?[0-5]?\d:[0-5]\d)\]\s*/, (_, time: string) => {
     at = time.split(':').reduce((seconds, part) => seconds * 60 + Number(part), 0);
     return ' ';
   });
+  if (text.includes('[%ts')) throw new Error(`Cannot read the video time in: ${comment}`);
   return { text: text.trim(), at };
 }
 

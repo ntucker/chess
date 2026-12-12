@@ -36,6 +36,13 @@ describe('videoMoment', () => {
     expect(videoMoment(comment)).toEqual({ text: 'The bishop eyes f7.', at });
   });
 
+  it.each(['[%ts 312] Too short.', '[%ts 5:72] No such second.', '[%ts 1:00] [%ts 2:00] Two.'])(
+    'refuses a time it cannot read in %s, which the learner would see',
+    (comment) => {
+      expect(() => videoMoment(comment)).toThrow(/Cannot read the video time/);
+    },
+  );
+
   it('leaves a comment without one as it is', () => {
     expect(videoMoment('The bishop eyes f7.')).toEqual({
       text: 'The bishop eyes f7.',

@@ -1184,12 +1184,20 @@ describe('checkLesson', () => {
       'https://vimeo.com/1',
       'https://www.youtube.com/watch?v=test&t=5s',
       'https://www.youtube.com/watch?v=other#chapter',
+      'https://www.youtube.com/embed/test',
+      'https://www.youtube.com/watch?v=test&start=30',
+      'https://www.youtube.com/@channel',
+      'http://youtu.be/test',
     ];
     const sources = [...lesson.sources, ...urls.map((url) => ({ ...video, url }))];
     expect(checkLesson({ ...lesson, sources }).map(({ path }) => path)).toEqual([
       'sources[3].url',
       'sources[4].url',
       'sources[5].url',
+      'sources[6].url',
+      'sources[7].url',
+      'sources[8].url',
+      'sources[9].url',
     ]);
   });
 

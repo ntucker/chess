@@ -218,7 +218,9 @@ export function NoteView({
   const drawn = note.ideas?.find((idea) => idea.type !== 'evaluation');
   const verdict = note.ideas?.find((idea) => idea.type === 'evaluation')?.value;
   const playing = playback.playing?.note === note ? playback.playing : undefined;
-  const original = note.original && note.original !== note.text ? note.original : undefined;
+  // A video's own words are in the video, which the note links to: its `original` is only a retelling.
+  const original =
+    !note.watch && note.original && note.original !== note.text ? note.original : undefined;
   const playable = playback.playable(shown);
   // Only a note the AI wrote from nothing is credited: a rewritten study
   // comment is the study's analysis, so its model stays in the data only.
@@ -367,7 +369,7 @@ function WatchLink({ moment }: { readonly moment: VideoMoment }) {
       size="sm"
       variant="ghost"
       accessibilityRole="link"
-      accessibilityLabel={`Watch the video from ${time}`}
+      accessibilityLabel={`Watch on YouTube from ${time}`}
     >
       <Ionicons name="videocam-outline" size={14} />
       {` ${time}`}

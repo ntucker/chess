@@ -423,9 +423,12 @@ export interface VideoMoment {
   readonly at: number;
 }
 
-/** A link that starts `video` at `at`, by YouTube's `t` parameter (check.ts holds video sources to YouTube addresses with no time of their own). */
-export const momentUrl = ({ video, at }: VideoMoment) =>
-  `${video}${video.includes('?') ? '&' : '?'}t=${at}s`;
+/** A link that starts `video` at `at`, by YouTube's `t` parameter (check.ts holds video sources to one YouTube video with no start of its own). */
+export function momentUrl({ video, at }: VideoMoment): string {
+  const url = new URL(video);
+  url.searchParams.set('t', `${at}s`);
+  return url.href;
+}
 
 /** `seconds` as a video player shows it: 312 is "5:12", 3725 is "1:02:05". */
 export function clockTime(seconds: number): string {

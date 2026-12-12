@@ -239,11 +239,17 @@ function checkPosition(
 /** Hosts whose text is CC BY-SA 4.0 (Wikimedia projects): a lesson adapting it must say so. */
 const SHARE_ALIKE_HOSTS = ['wikibooks.org', 'wikipedia.org'];
 
-/** Whether `momentUrl` can start the video at `url` at a moment: a YouTube address with no time or fragment of its own. */
+/**
+ * Whether `momentUrl` can start the video at `url` at a moment: one YouTube
+ * video (`youtube.com/watch?v=` or `youtu.be/<id>`) with no start or
+ * fragment of its own.
+ */
 const isMomentable = (url: URL) =>
-  ['youtube.com', 'youtu.be'].some((domain) => onDomain(url, domain)) &&
+  url.protocol === 'https:' &&
+  ((onDomain(url, 'youtube.com') && url.pathname === '/watch' && url.searchParams.has('v')) ||
+    (onDomain(url, 'youtu.be') && /^\/[\w-]+$/.test(url.pathname))) &&
   !url.hash &&
-  !url.searchParams.has('t');
+  !['t', 'start'].some((key) => url.searchParams.has(key));
 
 function checkSources({ sources }: Lesson, report: Report) {
   if (sources.length === 0) report('sources', 'needs at least one source');

@@ -80,13 +80,19 @@ describe('NoteView', () => {
     const video = SAMPLE.sources[0].url;
     const { host, unmount } = renderNote({
       shown: {
-        note: { text: 'Your knight eyes e4.', watch: { video, at: 312 } },
+        note: {
+          text: 'Your knight eyes e4.',
+          original: 'Our retelling of the video',
+          watch: { video, at: 312 },
+        },
         after: 'after' as PositionKey,
       },
     });
-    const link = host.querySelector('a[aria-label="Watch the video from 5:12"]');
+    const link = host.querySelector('a[aria-label="Watch on YouTube from 5:12"]');
     expect(link?.getAttribute('href')).toBe(`${video}?t=312s`);
     expect(link?.textContent).toContain('5:12');
+    // The video holds the source's own words, so the card offers no retelling as them.
+    expect(host.textContent).not.toContain('The study’s words');
     unmount();
   });
 

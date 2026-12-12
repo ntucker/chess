@@ -70,7 +70,7 @@ import { MISTAKE_LOSS } from '@/analysis/quality';
 import { checkLesson } from '@/lesson/check';
 import { withBestPlay, withMeasures, writeSetups } from '@/lesson/finds';
 import type { Lesson } from '@/lesson/lesson';
-import { keepMistakeLines, markId } from '@/lesson/mistakes';
+import { keepMistakeLines } from '@/lesson/mistakes';
 import { APP_SEARCH } from '@/stockfish/engine';
 import { RATING_BANDS } from '@/lichess/explorer';
 import { lessonIndex } from '@/lesson/openings';
@@ -90,6 +90,7 @@ import {
   markMistakes,
   settleMistakes,
   type StudyLesson,
+  type StudyNote,
 } from './mistakes';
 import {
   addPathCounts,
@@ -200,7 +201,7 @@ async function main() {
   if (merged.start !== INITIAL_FEN)
     throw new Error('The engine plays lines from the standard start');
   const stockfish = await nodeStockfish(answersPath(info.id, '-stockfish'));
-  // The app's own search, for a trap the quick search calls no error: the app tells the learner its verdict.
+  // The app's own search judges the traps and their lines, where the app tells the learner its verdict.
   const deeper = study.engineCheck
     ? await nodeStockfish(answersPath(info.id, '-traps'), APP_SEARCH)
     : undefined;
@@ -211,8 +212,7 @@ async function main() {
     const checked = await checkTraps(
       merged,
       keep,
-      stockfish.evaluate,
-      deeper?.evaluate,
+      { quick: stockfish.evaluate, deeper: deeper?.evaluate },
       study.engineCheck,
     );
     for (const { mark, reason } of [
@@ -232,19 +232,19 @@ async function main() {
   if (engineReport) {
     const { gambits, unbooked, unreachable, cut, dropped, refilled } = engineReport;
     console.log(
-      `engine check: ${gambits.length} gambit mistakes kept, ${unbooked.length} book moves overruled (${cut.length} cut, the guide's only move; ${refilled.filled.length} picked again among the guide's others, ${refilled.ended.length} ended where it overruled them all and named none), ${unreachable.length} more left unreachable, ${dropped.length} notes dropped`,
+      `engine check: ${gambits.length} mistakes kept for attack and traps, ${unbooked.length} book moves overruled (${cut.length} cut, the guide's only move; ${refilled.filled.length} picked again among the guide's others, ${refilled.ended.length} ended where it overruled them all and named none), ${unreachable.length} more left unreachable, ${dropped.length} notes dropped`,
     );
   }
   const { changed } = settled;
-  // Each trap that lost its mark, with the guide that draws it, for a person to reconsider.
-  const guideOf = (mark: string) => {
-    const trap = traps.find(({ at, moves }) => markId(at, moves[0]) === mark);
-    const source = trap ? tally.findIndex((given) => given?.notes.has(trap.note)) : -1;
+  // Each trap that lost its mark, with the guide that draws it, for a person to reconsider. The
+  // tallies hold the very notes each source gave, which the traps carry on.
+  const guideOf = (note: StudyNote) => {
+    const source = tally.findIndex((given) => given?.notes.has(note));
     return source < 0 ? undefined : credit(study.from[source]).title;
   };
   const unmarked = settled.unmarked.map((trap) => {
     const reason = trap.reason ?? reasons.get(trap.mark);
-    const guide = guideOf(trap.mark);
+    const guide = guideOf(trap.note);
     return { ...trap, ...(guide && { guide }), ...(reason && { reason }) };
   });
   if (unmarked.length > 0) console.log(reconsiderReport(unmarked));
@@ -359,8 +359,7 @@ async function main() {
 async function checkTraps(
   merged: StudyLesson,
   keep: ReadonlySet<string> | undefined,
-  evaluate: Evaluate,
-  deeper: Evaluate | undefined,
+  { quick: evaluate, deeper }: { readonly quick: Evaluate; readonly deeper?: Evaluate },
   engine: (typeof STUDIES)[string]['engineCheck'],
 ) {
   const marked = markMistakes(merged, keep);
