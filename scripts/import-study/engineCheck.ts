@@ -158,16 +158,18 @@ export async function engineCheck(
   );
   for (const { at, text, marks: goesFor } of dropped) {
     const line = sans(lesson, lines.get(at)?.line ?? []);
-    const repeated = goesFor.flatMap((mark) => verdicts.get(mark) ?? []);
-    report.dropped.push({
-      line,
-      text,
-      reason: goesFor.some((mark) => overruledMarks.has(mark))
-        ? 'names a mistake whose mark went'
-        : repeated
-            .map(({ said, engine }) => `repeats the guide's ${said}, engine ${engine}`)
-            .join('; '),
-    });
+    const reasons = [
+      ...(goesFor.some((mark) => overruledMarks.has(mark))
+        ? ['names a mistake whose mark went']
+        : []),
+      ...goesFor.flatMap((mark) => {
+        const corrected = verdicts.get(mark);
+        return corrected
+          ? [`repeats the guide's ${corrected.said}, engine ${corrected.engine}`]
+          : [];
+      }),
+    ];
+    report.dropped.push({ line, text, reason: reasons.join('; ') });
   }
   const corrections = [...verdicts.values()].map((corrected) => ({
     ...corrected,
@@ -741,6 +743,8 @@ const namedMarks = (note: Note, at: PositionKey) =>
  * own, and a move's at the position it leads to.
  */
 function* placedNotes(lesson: Lesson): Generator<{ at: PositionKey; note: Note }> {
+  // The walk `allMoves` (transpositions.ts) does, which can't be imported
+  // here: transpositions.ts imports this module.
   for (const [key, entry] of Object.entries(lesson.positions)) {
     for (const note of entry.notes ?? []) yield { at: key, note };
   }
