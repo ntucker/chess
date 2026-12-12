@@ -25,9 +25,9 @@ that make it work, then let the learner find it on boards they haven't seen (#28
   shield, which means the best defence. Red corner brackets (`danger`): their pieces that box the king
   in; the tooltip says what may stand there. Nothing on pieces the trap doesn't need: faded and
   see-through already mean other things.
-- One owner per row: a set-up or "?" row's preview marks its trap's parts in place of piece 8's
-  idea labels; a row whose trap marks no piece (no answer, a quiet reply, a plain capture) keeps the
-  labels (Nathaniel, 2026-12-11).
+- One owner per row: with Arrows on, a set-up or "?" row's preview marks its trap's parts in place
+  of piece 8's idea labels; a row whose trap marks no piece (no answer, a quiet reply, a plain
+  capture) keeps the labels (Nathaniel, 2026-12-11).
 - Marks, chips and Practice order build on the Stafford and London reports (Nathaniel, 2026-12-07).
 
 ## Shape
@@ -55,17 +55,17 @@ Done: #356.
 Stafford and London done: #379 ([report](https://claude.ai/artifact/RvZL68qhQ5M5j2PxMRiSL3)).
 Its key, the answer alone, mixed traps; the trap key replaces it in the app and the report
 ([study](https://claude.ai/artifact/HYDr2SZf6nMZbbW8R7DrFK)). Non-gambit lessons, on the every-lesson
-re-import: Ruy Lopez 62% and Slav 60% of answered mistakes share a trap with another board, against
+re-import: Ruy Lopez 62% and Slav 60% of answered mistakes share a trap with another board, like
 Stafford 59% and London 65% ([report](https://claude.ai/artifact/QNcxW4gEgNL3xZFAAGJ8xE)).
 
 ### Piece B: Trap marks
 
-Done: #384. The shapes above on a "?" row's preview, from the parts its own board's test finds
-(Nathaniel chose this board's parts over a family's, 2026-12-07). Not as planned: what may stand in
-the brackets is in the row's tooltip, not on the brackets, since the preview ends when the pointer
-leaves the row. #396 marks a trap at every Explore step that shows its mistake: at rest after it, a
-candidate hovered, held, dragged or picked up, a trap note pointed at or playing back; only with
-Arrows on.
+Done: #384. The shapes above on a set-up or "?" row's preview, from the parts its own board's test
+finds (Nathaniel chose this board's parts over a family's, 2026-12-07). Not as planned: what may
+stand in the brackets is in the row's tooltip, not on the brackets, since the preview ends when the
+pointer leaves the row. #396 marks a trap at every Explore step that shows its mistake: at rest
+after it or with a piece picked up, a candidate previewed or dragged, a trap note pointed at or
+playing back.
 
 ### Piece C: Family chip
 
@@ -77,12 +77,13 @@ shows the likeliest other board, the row's own last.
 ### Piece D: Families in Practice
 
 No new drill. Practice (opportunity-guide piece 9) orders its branches so a family's members come
-together, and shows the marks only after the learner plays the answer.
+together, and shows the marks only after the learner plays the answer. Done: #413, #415. Not as
+planned: a begun trap pulls to its boards not yet met, not a fixed branch order; marks also show
+after a missed answer and while a trap note plays back.
 
 ## Risks
 
-- Each lesson puts only 49-65% of its answered mistakes in a trap of two or more boards; the rest
-  get no chip.
+- 49-65% of a lesson's answered mistakes get a chip; the rest are alone in their trap.
 - Fewer rows get a family than under the answer key, and quiet set-up moves split into many small
   traps or none (London's Ne5).
 - Nothing tests why a target can't escape: a threat is tested as if they passed. So f3 against a
