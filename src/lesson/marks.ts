@@ -21,7 +21,7 @@ import { countedReplies, inCleanRun, walkClean } from './cleanRun';
 import type { BoardEnds, WalkTraps } from './guideWalk';
 import type { Lesson, LessonMove, PositionKey, Uci } from './lesson';
 import { type LessonIndex, linesThrough } from './openings';
-import type { ReplyChoice } from './opponent';
+import { freshReply, type ReplyChoice } from './opponent';
 import type { LessonOpportunities } from './opportunities';
 import { guideRows, type OpportunityGuide } from './opportunityGuide';
 import type { ModeState } from './practice';
@@ -160,10 +160,10 @@ const seenMark = (seen: ReadonlySet<string>, next: PositionKey) =>
  * How the opponent picks its reply during a clean Practice run (undefined
  * otherwise, so it plays its most played): the first of the replies that
  * count (most played first, `countedReplies`) below which the run can still
- * reach a line end not passed, or when every one is passed the first that
- * counts and doesn't come back to a position the game has been in (else the
- * first). A line end counts as reachable only without coming back to such a
- * position, so the run never repeats moves toward one.
+ * reach a line end not passed, else the first that counts that doesn't come
+ * back to a position the game has been in (`freshReply`). A
+ * line end counts as reachable only without coming back to such a position,
+ * so the run never repeats moves toward one.
  * Example: in the Evans Gambit's guide from 12.Nb5 d5 13.exd5, after
  * 13...Bxa1 14.Ba3 Qe4 15.Rxa1 Qe5 16.Bb2 Qe7 17.Ba3 it plays 17...Qd7, not
  * 17...Qe5, which comes back to the position after 15...Qe5. The opponent's
@@ -199,8 +199,7 @@ export function steering(
     return (
       towardTrap(lesson, steerable, traps ? unmetEnds(traps(), passed) : [], keys) ??
       steerable.find(open) ??
-      steerable.find(({ next }) => !keys.includes(next)) ??
-      steerable[0]
+      freshReply(steerable, keys)
     );
   };
 }

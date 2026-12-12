@@ -19,11 +19,19 @@ export type ReplyChoice = (
 ) => Candidate | undefined;
 
 /**
+ * The first of `replies` that doesn't come back to a position of `keys`, the
+ * game's so far, else the first: a guide's moves can go round in a circle,
+ * and a game that follows it repeats until it ends in a draw.
+ */
+export const freshReply = (replies: readonly Candidate[], keys: readonly PositionKey[]) =>
+  replies.find(({ next }) => !keys.includes(next)) ?? replies[0];
+
+/**
  * The opponent in a lesson against `opponent`. Inside the guide it plays the
  * guide's most common move in `opponent`'s rating band: the first candidate,
  * since candidates list the most played first, with ties and moves without
  * counts in the file's order (the main line first), even a marked mistake
- * at a line's end. From the first position beyond the guide, or where the
+ * at a line's end, that doesn't repeat a position (`freshReply`). From the first position beyond the guide, or where the
  * guide has no move, `beyond` plays. `choose`, when given, picks among the
  * guide's moves instead, and `beyond` plays where it picks none (a clean
  * Practice run steers to lines not yet passed: `steering` in `marks.ts`).
@@ -51,7 +59,7 @@ export function lessonOpponent(
     reply: async (line) => {
       const keys = lineKeys(line);
       const replies = candidates(lesson, keys.at(-1)!, band);
-      const guide = choose ? choose(replies, keys) : replies[0];
+      const guide = choose ? choose(replies, keys) : freshReply(replies, keys);
       return guide?.move.uci ?? beyond.reply(line);
     },
   };

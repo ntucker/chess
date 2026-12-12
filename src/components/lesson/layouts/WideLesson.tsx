@@ -25,12 +25,13 @@ import { LessonHeadline } from './LessonHeadline';
 export function WideLesson({ model }: { readonly model: LessonScreenModel }) {
   const labelled = useLabelled();
   const sections = useSections();
-  // Practice on the learner's turn often shows nothing between the headline and the scoresheet's rule.
-  const cards = model.trap || model.cue || model.opportunity || model.moves || model.idea;
+  // Practice on the learner's turn often shows nothing between the headline and the scoresheet's
+  // rule. The opportunities bring a rule of their own.
+  const carded = !!(model.trap || model.cue || model.opportunity || model.moves || model.idea);
   return (
     <Stack style={sections}>
       <LessonHeadline model={model} />
-      {cards ? <Separator /> : null}
+      {carded ? <Separator /> : null}
       {model.trap ? <TrapCard {...model.trap} /> : null}
       {model.cue ? <CueCard {...model.cue} /> : null}
       {model.opportunity ? <OpportunityCard {...model.opportunity} /> : null}

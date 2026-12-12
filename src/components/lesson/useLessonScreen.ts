@@ -548,7 +548,10 @@ export function useLessonScreen({
             mistake: cueFacts.mistake,
             reply: cueFacts.reply,
             tried: sanAt(opportunity.key, opportunity.tried),
-            note: mistakeNote,
+            notes: [
+              ...guidance.mistakeNotes.map((shown) => ({ lesson, shown, learner, playback })),
+              ...(mistakeNote ? [mistakeNote] : []),
+            ],
           }
         : null,
     // In Practice, only an open guide shows: its branches and their marks.

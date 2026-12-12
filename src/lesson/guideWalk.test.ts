@@ -9,6 +9,7 @@ import type { Lesson, SetupNode } from './lesson';
 import { keyAfter, readShippedLesson, uci, uciLine } from './lesson.fixture';
 import { guideMarks, steering } from './marks';
 import { guideOrder } from './mistakes';
+import { lessonOpponent } from './opponent';
 import { BC5, START, storingLines } from './opportunityGuide.fixture';
 import { type GuideReply, guideOf, guideRows, opportunityGuide } from './opportunityGuide';
 import { bookMoves, candidates, lineKeys } from './select';
@@ -220,7 +221,7 @@ describe('steering in a guide', () => {
     expect(choose(ends, BC5)).toBe('h3');
   });
 
-  it('never steers back to a position the game has passed', () => {
+  it('never steers back to a position the game has passed', async () => {
     const evans = readShippedLesson('evans-gambit');
     const band = evans.popularity!.ratingBands.indexOf(1400);
     const nb5 = [
@@ -243,6 +244,11 @@ describe('steering in a guide', () => {
     // With every line passed, it still keeps out of a repetition.
     const done = cleanLineEnds(walk, keys[0]).map(positionHash);
     expect(steering(walk, { seen: [], passed: done }, run)!(replies, keys)?.san).toBe('Qd7');
+    // Outside a clean run, the opponent keeps out of it too.
+    const opponent = lessonOpponent(walk, 1400, { id: 'engine', name: '', reply: async () => '' });
+    expect(await opponent.reply(uciLine(...line))).toBe(
+      replies.find(({ san }) => san === 'Qd7')!.move.uci,
+    );
   });
 });
 
