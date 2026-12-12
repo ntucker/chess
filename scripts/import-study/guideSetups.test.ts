@@ -8,11 +8,11 @@ import { RATING_BANDS } from '@/lichess/explorer';
 import { MIN_GAMES } from '@/opportunity/limits';
 import { at as reached } from '@/opportunity/opportunity.fixture';
 import { known, OPENING } from '@/opportunity/setups.fixture';
-import { type Answers, repliesFrom, type Request, type Spot } from '@/opportunity/walk';
+import { type Answers, repliesFrom, type Request } from '@/opportunity/walk';
 
 import { at, testLesson } from './fixture';
-import type { FinderHost } from './finderHost';
-import { boardScores, guideSetups } from './guideSetups';
+import { fakeHost } from './finderHost.fixture';
+import { boardScores, guideSetups, measureSources } from './guideSetups';
 
 const uciOf = (sans: string) => reached(sans).line.at(-1)!;
 
@@ -34,28 +34,6 @@ function staffordLesson(): Lesson {
     ['Bc5', 'Be7'].map((san) => ({ uci: uciOf(`${OPENING} d3 ${san}`), book: true })),
   );
   return testLesson(positions);
-}
-
-/**
- * A host that knows `answers` once asked for them, as the importer's does
- * once it fetched them; each request it gets goes to `heard`.
- */
-function fakeHost(answers: Answers, heard: Request[] = []): FinderHost {
-  const asked = new Set<string>();
-  const has = (kind: Request['kind'], { key }: Spot) => asked.has(`${kind} ${key}`);
-  return {
-    answers: {
-      replies: (spot) => (has('replies', spot) ? answers.replies(spot) : undefined),
-      estimate: (spot) => (has('estimate', spot) ? answers.estimate(spot) : undefined),
-      analysis: (spot) =>
-        has('full', spot) || has('sketch', spot) ? answers.analysis(spot) : undefined,
-    },
-    answer: async (requests) => {
-      heard.push(...requests);
-      for (const { kind, spot } of requests) asked.add(`${kind} ${spot.key}`);
-    },
-    stop: () => {},
-  };
 }
 
 /** The fixture's answers where `bg5` of 1000 games play 6.Bg5. */
@@ -169,6 +147,18 @@ describe('guideSetups', () => {
     // A scout asks what the measure does, so the measure reads what it fetched.
     const id = ({ kind, spot }: Request) => `${kind} ${spot.key}`;
     expect(new Set(scouted.map(id))).toEqual(new Set(heard.map(id)));
+  });
+
+  it('keeps each set-up position once', async () => {
+    const lesson = staffordLesson();
+    const into = (sans: string) => {
+      const { line } = reached(sans);
+      return { line, entering: async () => [line] };
+    };
+    const twice = [into(`${OPENING} d3 Bc5`), into(`${OPENING} d3 Bc5`)];
+    expect(
+      (await measureSources(lesson, twice, hosts(), { budget: Infinity })).setups,
+    ).toHaveLength(1);
   });
 
   it('measures book moves nearest the start first, and skips the rest once the budget is spent', async () => {

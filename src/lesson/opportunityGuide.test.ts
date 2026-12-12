@@ -381,15 +381,16 @@ describe('guideRowPreview', () => {
       reply: uciLine(...BC5, 'Bg5').at(-1),
       mistake: true,
       answer: uciLine(...BC5, 'Bg5', 'Nxe4').at(-1),
+      ideas: guide.idea!.ideas,
     });
   });
 
-  it("labels the set-up's idea on a reply to it, but not on an answered mistake's row", () => {
-    // A mistake's preview marks its trap's pieces instead (trap families plan, piece B).
-    expect(guideRowPreview(guide, bg5).ideas).toBeUndefined();
+  it("carries the set-up's idea on a reply to it, answered or not", () => {
+    // The board marks an answered mistake's trap instead where it can (`lessonDrawings`).
+    expect(guideRowPreview(guide, bg5).ideas).toBe(guide.idea!.ideas);
     const quiet = guide.replies.find(({ cost }) => cost === undefined)!;
     expect(guideRowPreview(guide, quiet).ideas).toBe(guide.idea!.ideas);
-    // A mistake without an answer has no trap to show, so it keeps the labels.
+    // A mistake without an answer has no trap to mark.
     const unanswered = lessonGuide(
       storingLines(SHIPPED, BC5, { moves: [{ uci: uci(...BC5, 'Be2'), cost: 0.3 }] }),
       BC5,

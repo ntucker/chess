@@ -41,12 +41,30 @@ describe('NAMED_MOVE', () => {
       san,
     ]);
 
-  it('reads ... right after a move, but no bare move glued to a word or a dot', () => {
-    expect(read('Qxd4...Qxd4 and 12...Nf6, not Qxd4Nf6 or x5.e4')).toEqual([
+  it('reads ... right after a move, but no bare move glued to a word, a dot or a route', () => {
+    expect(read('Qxd4...Qxd4 and 12...Nf6, not Qxd4Nf6, x5.e4, Nb1-d2 or the Nf3-file')).toEqual([
       ['', '', '', 'Qxd4'],
       ['', '', '...', 'Qxd4'],
       ['12', '..', '', 'Nf6'],
-      ['', '', '', 'Qxd4'],
+    ]);
+  });
+
+  it('reads each move of a sequence joined by hyphens, but no square of a route', () => {
+    expect(
+      read('Ne5-Nxf7-Qf5, Bc4-O-O, but not g2-g4, Na6-c7, the e5-pawn or a d4-Queen trade'),
+    ).toEqual([
+      ['', '', '', 'Ne5'],
+      ['', '', '', 'Nxf7'],
+      ['', '', '', 'Qf5'],
+      ['', '', '', 'Bc4'],
+      ['', '', '', 'O-O'],
+    ]);
+  });
+
+  it('reads a move beside an evaluation sign or a dash', () => {
+    expect(read('10.Kxf3-+ or it--c4--now')).toEqual([
+      ['10', '', '', 'Kxf3'],
+      ['', '', '', 'c4'],
     ]);
   });
 });

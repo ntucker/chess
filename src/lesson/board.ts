@@ -13,10 +13,11 @@ import { lastMoveBadge } from '@/board/drawing';
 import type { BoardProps } from '@/components/Board';
 import { type Color, pieceAt, type Position } from '@/game/replay';
 
-import { lessonDrawings, type PlaybackFrame } from './drawings';
+import { lessonDrawings, type PlaybackFrame, trapDrawings } from './drawings';
 import type { Guidance } from './guidance';
 import type { PositionKey } from './lesson';
 import type { Candidate } from './select';
+import type { MarkedTrap } from './trapMarks';
 import {
   previewedGuideRow,
   previewedKey,
@@ -46,8 +47,8 @@ export type LessonBoard = Omit<BoardProps, 'dom' | 'onMove' | 'onDrag' | 'onPres
  * The board for a lesson. A sliding preview draws the position after its
  * move over the game's, and an opportunity row's preview its position, while the
  * game's stays movable underneath, so every press and drag plays on the
- * game. A playback's boards aren't games: nothing moves on them and nothing
- * is drawn.
+ * game. A playback's boards aren't games: nothing moves on them, and nothing
+ * is drawn but a trap's pieces.
  */
 export function lessonBoard({
   side,
@@ -78,7 +79,7 @@ export function lessonBoard({
     // A trap family's boards cut from one to the next, so what changes stands out.
     previewCut: !frame && previewedGuideRow(guidance.preview)?.step !== undefined,
     drawings: frame
-      ? []
+      ? frameDrawings(frame, guidance.markedTrap)
       : [
           ...lessonDrawings(guidance, shownKey(key, guidance.preview), side),
           ...lastMoveBadge(previewed ? undefined : current.move?.to, guidance.quality),
@@ -86,6 +87,10 @@ export function lessonBoard({
     check: markedPosition?.check ?? false,
   };
 }
+
+/** A playback's board draws nothing but the pieces of the trap playing back that stand on it. */
+const frameDrawings = ({ key }: PlaybackFrame, trap: MarkedTrap | undefined) =>
+  key && trap ? trapDrawings(trap, key) : [];
 
 /**
  * What a press on `square` does to a preview the board shows, while the game

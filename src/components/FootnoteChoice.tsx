@@ -1,11 +1,8 @@
 import { a11yState, Inline, Pressable, Text, useTheme } from '@reactive/silk-native';
-import { useId } from 'react';
 import { StyleSheet } from 'react-native';
 
-import { spokenOnly } from '@/theme/narrow';
+import { useSpokenHint } from '@/components/SpokenHint';
 import { negated, touchPadding, touchTarget } from '@/theme/touch';
-
-const WEB = process.env.EXPO_OS === 'web';
 
 /** One option of a FootnoteChoice. */
 export interface FootnoteOption<T extends string | number> {
@@ -43,7 +40,6 @@ export function FootnoteChoice<T extends string | number>({
   value,
   onChange,
 }: Props<T>) {
-  const id = useId();
   return (
     <Inline
       gap="0"
@@ -61,7 +57,6 @@ export function FootnoteChoice<T extends string | number>({
             key={option.value}
             option={option}
             selected={option.value === value}
-            hintId={`${id}-${option.value}`}
             dotted={index < options.length - 1}
             onPress={() => onChange(option.value)}
           />
@@ -75,18 +70,16 @@ export function FootnoteChoice<T extends string | number>({
 function Option<T extends string | number>({
   option,
   selected,
-  hintId,
   dotted,
   onPress,
 }: {
   readonly option: FootnoteOption<T>;
   readonly selected: boolean;
-  /** The id of its hint's hidden text on the web. */
-  readonly hintId: string;
   readonly dotted: boolean;
   readonly onPress: () => void;
 }) {
   const { color } = useTheme().theme.semantic;
+  const [hinted, hintText] = useSpokenHint(option.hint);
   return (
     // The dot follows its option in one group, so a wrapped line starts with
     // an option, never a dot.
@@ -94,10 +87,7 @@ function Option<T extends string | number>({
       <Pressable
         accessibilityRole="radio"
         accessibilityLabel={option.label}
-        accessibilityHint={option.hint}
-        // React Native Web ignores accessibilityHint, so the web reads
-        // the hint from the hidden text below.
-        {...(WEB ? { 'aria-describedby': hintId } : {})}
+        {...hinted}
         {...a11yState({ checked: selected })}
         onPress={onPress}
         style={styles.option}
@@ -115,13 +105,7 @@ function Option<T extends string | number>({
           </Text>
         )}
       </Pressable>
-      {WEB ? (
-        // aria-hidden keeps it out of the reading order; the radio's
-        // aria-describedby still reads it as the description.
-        <Text nativeID={hintId} aria-hidden style={styles.hint}>
-          {option.hint}
-        </Text>
-      ) : null}
+      {hintText}
       {dotted ? (
         <Text role="caption" tone="secondary" aria-hidden>
           ·
@@ -156,6 +140,4 @@ const styles = StyleSheet.create({
     paddingHorizontal: OPTION_PADDING,
     paddingVertical: 2,
   },
-  // Out of sight and out of layout, but still readable as a description.
-  hint: spokenOnly,
 });

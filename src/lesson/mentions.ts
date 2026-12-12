@@ -21,7 +21,9 @@ import type { Color, NormalMove, SquareName } from 'chessops/types';
 import { opposite, parseSquare, parseUci } from 'chessops/util';
 
 import {
+  MOVE_END,
   MOVE_NUMBER,
+  MOVE_START,
   playLine,
   playMove,
   positionKey,
@@ -61,7 +63,7 @@ const REACH = 4;
  * a word, a file's name (`c-file`) or a longer route.
  */
 const MENTION = new RegExp(
-  String.raw`(?<![\w.-])(${MOVE_NUMBER}|\.\.\.)?(?:([a-h][1-8])-([a-h][1-8])|(${SAN}))[!?]*(?![\w-])`,
+  String.raw`${MOVE_START}(${MOVE_NUMBER}|\.\.\.)?(?:([a-h][1-8])-([a-h][1-8])|(${SAN}))[!?]*${MOVE_END}`,
   'g',
 );
 

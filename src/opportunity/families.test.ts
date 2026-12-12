@@ -15,6 +15,7 @@ import {
   familiesOf,
   familyId,
   guideFamilies,
+  sameTraps,
   type TrapKey,
   trapChipName,
   trapFamilies,
@@ -151,6 +152,23 @@ describe('trapFamilies', () => {
       const reach = members.map(({ reach }) => reach ?? -1);
       expect(reach).toEqual([...reach].sort((a, b) => b - a));
     }
+  });
+});
+
+describe('sameTraps', () => {
+  const board = ({ key, answer }: { key: string; answer: string }) => ({ key, answer });
+  const mate = FAMILIES.find(({ key }) => familyId(key) === 'black Qh2# Kg1 +Rh8')!.members;
+
+  it('holds the boards that are one trap, each board once, and no trap of one board', () => {
+    const [first, second] = mate.map(board);
+    expect(sameTraps([first, first])).toEqual([]);
+    expect(sameTraps([first, second, first])).toEqual([[first, second]]);
+  });
+
+  it('splits boards whose answers land alike into their traps: ...Qh2# beside a knight on g4 or a rook on h8', () => {
+    const knight = FAMILIES.find(({ key }) => familyId(key) === 'black Qh2# Kg1 +Ng4')!.members;
+    const boards = [...mate.slice(0, 2), ...knight.slice(0, 2)].map(board);
+    expect(sameTraps(boards)).toEqual([boards.slice(0, 2), boards.slice(2)]);
   });
 });
 

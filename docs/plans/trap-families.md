@@ -27,8 +27,8 @@ that make it work, then let the learner find it on boards they haven't seen (#28
   see-through already mean other things.
 - One owner per row: a set-up row's preview keeps piece 8's idea labels; a "?" row's preview shows
   only the trap's parts.
-- The report comes first. Marks, chips and Practice order are built once it covers the London and two
-  non-gambit lessons.
+- Marks, chips and Practice order build on the Stafford and London reports (Nathaniel, 2026-12-07);
+  the A1 report on two non-gambit lessons checks them once they store set-ups.
 
 ## Shape
 
@@ -59,20 +59,23 @@ once they store set-ups.
 
 ### Piece B: Trap marks
 
-The shapes above on a "?" row's preview, from the parts its own board's test finds. Waits on A1's
-report.
+Done: #384. The shapes above on a "?" row's preview, from the parts its own board's test finds
+(Nathaniel chose this board's parts over a family's, 2026-12-07). Not as planned: what may stand in
+the brackets is in the row's tooltip, not on the brackets, since the preview ends when the pointer
+leaves the row; a "?"
+row with no answer has no trap, so its preview keeps piece 8's idea labels.
 
 ### Piece C: Family chip
 
 A chip on each "?" row that has a family (its icon, e.g. ♛h2#; the count in its tooltip). Tapping
-steps through the members: a cut, never a slide; pieces that differ fade in; no auto-play. Waits on
-A1's report.
+steps through the members: a cut, never a slide; pieces that differ fade in; no auto-play. Done:
+#383. Not as planned: Explore only, since in Practice a chip gives the answer away; the first tap
+shows the likeliest other board, the row's own last.
 
 ### Piece D: Families in Practice
 
 No new drill. Practice (opportunity-guide piece 9) orders its branches so a family's members come
-together, and shows the marks only after the learner plays the answer. Waits on A1's report and
-Piece B (opportunity-guide piece 9 is done).
+together, and shows the marks only after the learner plays the answer.
 
 ## Risks
 

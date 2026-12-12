@@ -7,15 +7,15 @@ import {
   useSliderMarkStyle,
   useTheme,
 } from '@reactive/silk-native';
-import { useId, useState } from 'react';
+import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { describeOpponent, type Opponent, OPPONENT_PRESETS, OPPONENTS } from '@/opponent/opponent';
 import { useSettings, useSettingsDispatch } from '@/settings/SettingsProvider';
-import { spokenOnly } from '@/theme/narrow';
 import { fonts } from '@/theme/theme';
 
 import { Eyebrow } from './Eyebrow';
+import { useSpokenHint } from './SpokenHint';
 import { InfoMark } from './Tip';
 
 const WEB = process.env.EXPO_OS === 'web';
@@ -95,9 +95,7 @@ function StrengthSlider({ value, onChoose }: StrengthProps) {
   const shownAt = steps.indexOf(shown);
   const { level, preset } = describeOpponent(shown);
   const tip = aboutOf(shown);
-  const tipId = useId();
-  // React Native Web ignores accessibilityHint, so the web reads the tip from the hidden text below.
-  const described = WEB ? { 'aria-describedby': tipId } : {};
+  const [hinted, hintText] = useSpokenHint(tip);
   const heading = (
     <View style={styles.heading}>
       <Eyebrow>Opponent strength</Eyebrow>
@@ -121,8 +119,7 @@ function StrengthSlider({ value, onChoose }: StrengthProps) {
       // A rating scale runs left to right in every language.
       dir="ltr"
       accessibilityLabel="Opponent strength"
-      accessibilityHint={tip}
-      {...described}
+      {...hinted}
       min={0}
       max={steps.length - 1}
       step={1}
@@ -144,10 +141,7 @@ function StrengthSlider({ value, onChoose }: StrengthProps) {
         <Tooltip.Trigger>
           {heading}
           {slider}
-          {/* aria-hidden keeps it out of the reading order; aria-describedby still reads it. */}
-          <Text nativeID={tipId} aria-hidden style={styles.tip}>
-            {tip}
-          </Text>
+          {hintText}
         </Tooltip.Trigger>
       ) : (
         <>
@@ -308,8 +302,6 @@ const styles = StyleSheet.create({
     marginLeft: 15,
     marginRight: 19,
   },
-  // Out of sight and out of layout, but still readable as a description.
-  tip: spokenOnly,
   engine: { position: 'absolute', top: 0, fontSize: 10, lineHeight: 13 },
   // Out to where the first rating starts.
   first: { left: -5 },

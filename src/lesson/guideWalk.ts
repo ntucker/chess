@@ -7,11 +7,13 @@
  */
 import type { Chess } from 'chessops/chess';
 
-import { lastStep, parsePosition, playMove, positionKey } from '@/game/replay';
+import { lastStep, parsePosition, playMove, positionKey, readPositionKey } from '@/game/replay';
+import { sameTraps } from '@/opportunity/families';
 
 import { cached } from './cache';
-import { countedReplies } from './cleanRun';
+import { cleanLineEnds, cleanMistakes, countedReplies } from './cleanRun';
 import type { Lesson, LessonMove, LessonPosition, PositionKey, SetupNode, Uci } from './lesson';
+import { mistakeLine } from './mistakes';
 import type { GuideReply, OpportunityGuide } from './opportunityGuide';
 import { guideMove } from './select';
 import { setupTree } from './setupTree';
@@ -204,3 +206,32 @@ export function countedBranches(walk: Lesson, guide: OpportunityGuide): readonly
   const counted = new Set(countedReplies(walk.positions[guide.key]).map(({ uci }) => uci));
   return guide.replies.filter(({ move }) => counted.has(move.uci));
 }
+
+/**
+ * The traps `walk`'s clean runs meet on two boards or more (`sameTraps`), each
+ * as its boards, each board as the line ends a clean run reaches through it:
+ * Practice plays a trap's boards one after another (`steering` in
+ * `marks.ts`). Only the mistakes a clean run can play count
+ * (`cleanMistakes`), each answered as the cue answers it (`mistakeLine`), so
+ * a trap's boards are this run's alone, never the lesson's. Worked out once
+ * per walk.
+ */
+export function walkTraps(walk: Lesson): WalkTraps {
+  return cached(trapsOfWalks, walk, '', () => {
+    const start = positionKey(parsePosition(walk.start)!);
+    const boards = cleanMistakes(walk, start).flatMap(({ at, move }) => {
+      const [, answer] = mistakeLine(walk, at, move);
+      return answer ? [{ key: lastStep([move.uci], readPositionKey(at)!).key, answer }] : [];
+    });
+    return sameTraps(boards).map((trap) =>
+      trap.map(({ key }) => new Set(cleanLineEnds(walk, key))),
+    );
+  });
+}
+const trapsOfWalks = new WeakMap<Lesson, Map<string, WalkTraps>>();
+
+/** Each trap's boards (`walkTraps`). */
+export type WalkTraps = readonly (readonly BoardEnds[])[];
+
+/** A trap's board, as the line ends a clean run reaches through it. */
+export type BoardEnds = ReadonlySet<PositionKey>;

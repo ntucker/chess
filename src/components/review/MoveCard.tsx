@@ -11,6 +11,7 @@ import { PointingArea } from '@/components/lesson/PointingArea';
 import { onPlainPress, usePushUnlessNavigating } from '@/components/navigation';
 import { Notation } from '@/components/Notation';
 import { qualityTip, TippedBadge } from '@/components/QualityBadge';
+import { useSpokenHint } from '@/components/SpokenHint';
 import { Tip } from '@/components/Tip';
 import type { Uci } from '@/lesson/lesson';
 import type { ComparedMove, Comparison } from '@/review/comparison';
@@ -224,11 +225,12 @@ function Row({ move, badge, spoken, pointed, onPoint }: RowProps) {
   const { theme } = useTheme();
   const { uci, san, change } = move;
   const point = () => onPoint(uci);
+  const [hinted, hintText] = useSpokenHint('Shows this move on the board');
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={[san, spoken, change?.description].filter(Boolean).join(', ')}
-      accessibilityHint="Shows this move on the board"
+      {...hinted}
       onPress={point}
       onFocus={point}
       onPointerMove={({ nativeEvent }) => {
@@ -252,6 +254,7 @@ function Row({ move, badge, spoken, pointed, onPoint }: RowProps) {
           </Text>
         </Tip>
       ) : null}
+      {hintText}
     </Pressable>
   );
 }

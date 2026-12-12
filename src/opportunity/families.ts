@@ -10,6 +10,7 @@ import type { NormalMove, Role, Square } from 'chessops/types';
 import { makeSquare, parseUci, roleToChar } from 'chessops/util';
 
 import { type Color, positionKey, readPositionKey } from '@/game/replay';
+import { groupBy } from '@/group';
 import { cached } from '@/lesson/cache';
 import type { Lesson, PositionKey, Uci } from '@/lesson/lesson';
 import { lessonOpportunities } from '@/lesson/opportunities';
@@ -114,15 +115,19 @@ export const familyId = (key: TrapKey) =>
     ...key.backers.map((piece) => `+${placedName(piece)}`),
   ].join(' ');
 
+/** A board where a mistake was just played, and the answer that punishes it. */
+export interface MistakeBoard {
+  /** The position after the mistake. */
+  readonly key: PositionKey;
+  readonly answer: Uci;
+}
+
 /** A mistake on a set-up's lines and its answer: a "?" row of the opportunity guide's tree. */
-export interface TrapMember {
+export interface TrapMember extends MistakeBoard {
   /** The set-up whose lines hold it. */
   readonly setup: PositionKey;
   /** The moves from the set-up through the mistake. */
   readonly moves: readonly Uci[];
-  /** The position after the mistake, where the answer is played. */
-  readonly key: PositionKey;
-  readonly answer: Uci;
   /**
    * The share of the band's games at the board that get here, by the
    * erring side's moves alone: the set-up's reach, where known, times its
@@ -307,25 +312,48 @@ export function answerGroups(trees: readonly SetupLines[]): AnswerGroup[] {
 
 const trapsByGroup = new WeakMap<AnswerGroup, ReadonlyMap<string, TrapFamily>>();
 
-/**
- * `group`'s traps by `familyId`, each board tested once; a member whose answer
- * aims at nothing joins none, and a trap holds each position once, by its
- * likeliest answer.
- */
+/** `group`'s traps by `familyId` (`trapsAmong`), worked out once per group. */
 function trapsIn(group: AnswerGroup): ReadonlyMap<string, TrapFamily> {
-  const known = trapsByGroup.get(group);
-  if (known) return known;
-  const found = new Map<string, { key: TrapKey; members: TrapMember[] }>();
-  for (const member of group.members) {
-    const key = trapKey(readPositionKey(member.key)!, member.answer);
+  let traps = trapsByGroup.get(group);
+  if (!traps) trapsByGroup.set(group, (traps = trapsAmong(group.members)));
+  return traps;
+}
+
+/**
+ * `boards`' traps by `familyId`, each board tested once; a board whose answer
+ * aims at nothing joins none, and a trap holds each position once, by the
+ * first of `boards` there.
+ */
+function trapsAmong<M extends MistakeBoard>(
+  boards: readonly M[],
+): Map<string, { key: TrapKey; members: M[] }> {
+  const found = new Map<string, { key: TrapKey; members: M[] }>();
+  for (const board of boards) {
+    const key = trapKey(readPositionKey(board.key)!, board.answer);
     if (!key) continue;
     const id = familyId(key);
     const trap = found.get(id) ?? { key, members: [] };
     found.set(id, trap);
-    if (!trap.members.some(({ key: board }) => board === member.key)) trap.members.push(member);
+    if (!trap.members.some(({ key: at }) => at === board.key)) trap.members.push(board);
   }
-  trapsByGroup.set(group, found);
   return found;
+}
+
+/**
+ * The boards of `boards` that are one trap (`TrapKey`), each trap with two or
+ * more, each board once. A board is tested only where another's answer
+ * moves the same piece to the same square, so a lone answer costs nothing.
+ * Example: in the Stafford's 5.d3 Bc5 guide, ...Bxg4 taking a queen on g4
+ * after 10.Qxg4? and after 14.Qxg4?.
+ */
+export function sameTraps(boards: readonly MistakeBoard[]): MistakeBoard[][] {
+  const byAnswer = groupBy(boards, ({ key, answer }) =>
+    answerId(answerOf(readPositionKey(key)!, answer)),
+  );
+  return [...byAnswer.values()]
+    .filter((group) => group.length > 1)
+    .flatMap((group) => [...trapsAmong(group).values()].map(({ members }) => members))
+    .filter((members) => members.length > 1);
 }
 
 /** `groups` split into their traps (`TrapKey`), the largest first, then the likeliest reached. */

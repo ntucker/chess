@@ -25,8 +25,8 @@ export interface UnexplainedMove {
  * A short note that only says who stands better: "The position is equal.",
  * "White keeps a small edge here.", "You are comfortable here." Wider than
  * text.ts's verdicts, which the importer reads as evaluations: here a vague
- * "fine" or "comfortable" also leaves a move unexplained. ./notes.ts's VERDICT
- * refuses any such word in a generated note.
+ * "fine" or "comfortable" also leaves a move unexplained. A generated note
+ * may not say who is better at all (`generatedTextProblem` in src/lesson/check.ts).
  */
 const VERDICT =
   /^(?:the position is|everything is|it is|you are|you're|you stand|you keep|you get|you have|your position is|white is|black is|white keeps|black keeps|white has|black has|white stands|black stands)\b.*\b(?:equal|balanced|level|better|worse|winning|losing|fine|okay|ok|comfortable|edge|advantage|good|pleasant|dominant)\b/i;

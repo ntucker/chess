@@ -4,8 +4,8 @@
  * moves enters (`measureSetup`) in every rating band, and keeps
  * those whose payoff from the position before the move is `MISTAKE_LOSS` or
  * more in some band, and every one where the lesson already marks a mistake
- * (`keptSetup`), for `writeSetups` (src/lesson/finds.ts). Set-ups off the
- * guide come later.
+ * (`keptSetup`), for `writeSetups` (src/lesson/finds.ts). Set-ups past the
+ * places where games leave the guide are ./exitSetups.ts's.
  *
  * Book moves are measured nearest the start first, until the step has asked
  * for `budget` answers (`budgeted`): lichess's replies and Stockfish's full
@@ -30,7 +30,14 @@ import { measureSetup, punishingReply, type Setup } from '@/opportunity/setups';
 import { type Answers, legalChild, type Node, type Request, walkTo } from '@/opportunity/walk';
 
 import { linesTo } from './engineCheck';
-import { allBands, type BandRequest, type FinderHost, type HostGroup, settle } from './finderHost';
+import {
+  allBands,
+  type BandRequest,
+  type FinderHost,
+  type HostGroup,
+  inEach,
+  settle,
+} from './finderHost';
 import { choiceOrder, mergeLines, withAnswers, withBestDefence, withGames } from './setupLines';
 
 /**
@@ -48,11 +55,11 @@ export interface GuideSetups {
   /** The set-ups kept, nearest the start first. */
   readonly setups: readonly SetupFragment[];
   /**
-   * White's best-play score before each book move measured and at the
-   * position it enters, where the step searched them in full.
+   * White's best-play score before the last move of each line measured and
+   * at the position it enters, where the step searched them in full.
    */
   readonly bestPlay: Readonly<Record<PositionKey, number>>;
-  /** The book moves the budget left unmeasured, each as the line from the start through it. */
+  /** The sources the budget left unmeasured, each as its line from the start (`SetupSource.line`). */
   readonly skipped: readonly (readonly Uci[])[];
   /** How many answers the step asked for, as the budget counts them. */
   readonly asked: number;
@@ -64,59 +71,104 @@ export interface GuideSetups {
 }
 
 /**
- * How many book moves scouts run ahead of the one being measured: its own
- * and the next, in every band at once.
+ * How many sources scouts run ahead of the one being measured: its own and
+ * the next, in every band at once.
  */
 const SCOUTED = 2;
 
 /**
  * The set-ups `lesson`'s book moves enter (see the file's comment), measured
- * on `hosts`, one per rating band of the lesson (`bandHosts`). With `scouts`
- * (`HostGroup.scouts`), each book move is measured first by a scout, up to
- * `SCOUTED - 1` book moves ahead, in every band at once on a fresh set of
- * hosts, so lichess and the engines are kept busy; the measure on `hosts`
- * then reads what the scouts fetched: it asks for
- * the same answers, in the same order, so it keeps the same set-ups and
- * spends the same budget as without them.
+ * on `hosts`, one per rating band of the lesson (`bandHosts`), with `scouts`
+ * as `measureSources` uses them.
  */
-export async function guideSetups(
+export const guideSetups = (
   lesson: Lesson,
   hosts: readonly FinderHost[],
   {
     budget = SETUP_BUDGET,
     scouts,
   }: { readonly budget?: number; readonly scouts?: HostGroup['scouts'] } = {},
+): Promise<GuideSetups> =>
+  measureSources(
+    lesson,
+    bookMoves(lesson).map((line) => ({ line, entering: async () => [line] })),
+    hosts,
+    { budget, scouts },
+  );
+
+/**
+ * Where the step measures set-ups from: its `line` from the start, reported
+ * when the budget skips it, and the lines whose last move enters a set-up,
+ * found on the `hosts` given (`asking` hears how many answers each round asks
+ * for; `together` asks every band at once, as scouts do). A book move's is
+ * its own line; an exit's, the set-ups the live list's estimate names past it
+ * (./exitSetups.ts).
+ */
+export interface SetupSource {
+  readonly line: readonly Uci[];
+  readonly entering: (
+    hosts: readonly FinderHost[],
+    asking: (missing: number) => void,
+    together: boolean,
+  ) => Promise<readonly (readonly Uci[])[]>;
+}
+
+/**
+ * The set-ups `sources` enter, in their order, measured on `hosts` and kept
+ * as `measureEntering` keeps them, each set-up position once: none `known`
+ * already, and the first line into one that keeps it. A line into a position
+ * that isn't kept leaves it to the next, since the move before decides the
+ * payoff and the cost (`measureSetup`). Sources stop once the
+ * step has asked for `budget` answers (`budgeted`), and the rest are
+ * reported as skipped. With `scouts` (`HostGroup.scouts`), each source is
+ * measured first by a scout, up to `SCOUTED - 1` sources ahead, in every
+ * band at once on a fresh set of hosts, so lichess and the engines are kept
+ * busy; the measure on `hosts` then reads what the scouts fetched: it asks
+ * for the same answers, in the same order, so it keeps the same set-ups and
+ * spends the same budget as without them.
+ */
+export async function measureSources(
+  lesson: Lesson,
+  sources: readonly SetupSource[],
+  hosts: readonly FinderHost[],
+  {
+    budget,
+    scouts,
+    known = new Set(),
+  }: {
+    readonly budget: number;
+    readonly scouts?: HostGroup['scouts'];
+    readonly known?: ReadonlySet<PositionKey>;
+  },
 ): Promise<GuideSetups> {
-  // The bands' hosts share their searches and the guide.
-  const [{ answers }] = hosts;
   const setups: SetupFragment[] = [];
   const bestPlay: Record<PositionKey, number> = {};
   const skipped: Uci[][] = [];
+  const kept = new Set(known);
   let asked = 0;
   let differing = 0;
   const asking = (missing: number) => {
     asked += missing;
   };
   const order = choiceOrder(lesson.popularity?.ratingBands ?? RATING_BANDS);
-  const lines = bookMoves(lesson);
-  const scouting = scouts && scoutEach(lesson, lines, scouts, order);
+  const scouting = scouts && scoutEach(lesson, sources, scouts, order, kept);
   try {
-    for (const [index, line] of lines.entries()) {
+    for (const [index, source] of sources.entries()) {
       if (asked >= budget) {
-        skipped.push(line);
+        skipped.push([...source.line]);
         continue;
       }
       scouting?.ahead(index);
-      const { entered, measured, kept } = await measureBookMove(lesson, line, hosts, order, {
-        asking,
-      });
-      for (const node of [walkTo(lesson.start, line.slice(0, -1))!, entered]) {
-        const analysis = answers.analysis(node);
-        if (isFinal(analysis)) bestPlay[node.key] = whiteScore(analysis);
+      for (const line of await source.entering(hosts, asking, false)) {
+        const key = walkTo(lesson.start, line)!.key;
+        if (kept.has(key)) continue;
+        const at = await measureEntering(lesson, line, hosts, order, asking);
+        Object.assign(bestPlay, at.bestPlay);
+        if (!at.kept) continue;
+        kept.add(key);
+        differing += at.kept.differing;
+        setups.push(at.kept.setup);
       }
-      if (!kept) continue;
-      differing += kept.differing;
-      setups.push(fragment(answers, entered, measured, kept.lines));
     }
   } finally {
     scouting?.stop();
@@ -162,12 +214,12 @@ export async function boardScores(
 }
 
 /**
- * Book move `line`'s set-up in each band of `hosts` (`inBands`), and its
+ * The set-up `line`'s last move enters in each band of `hosts` (`inBands`), and its
  * lines where it is kept (`keptSetup`, `setupLines`); `asking` hears how
  * many answers each round asks for (`budgeted`). `together` measures the
  * bands side by side, as scouts do.
  */
-async function measureBookMove(
+async function measureLine(
   lesson: Lesson,
   line: readonly Uci[],
   hosts: readonly FinderHost[],
@@ -189,25 +241,63 @@ async function measureBookMove(
 }
 
 /**
- * Scouts for `lines`, each line's measured on its own set of `scouts`, every
- * band at once: `ahead(index)` starts those for the line at `index` and the
- * next `SCOUTED - 1` not started yet, and `stop` ends them all. A scout's
- * own result is dropped, and so is any error, which the measure meets again.
+ * The set-up `line`'s last move enters, measured in every band of `hosts`
+ * (`measureLine`), as the step keeps it: White's best-play scores before
+ * and after that move where searched in full, and its fragment where kept
+ * (`keptSetup`), with how many band choices its lines left out.
+ */
+async function measureEntering(
+  lesson: Lesson,
+  line: readonly Uci[],
+  hosts: readonly FinderHost[],
+  order: readonly number[],
+  asking: (missing: number) => void,
+): Promise<{
+  readonly bestPlay: Record<PositionKey, number>;
+  readonly kept?: { readonly setup: SetupFragment; readonly differing: number };
+}> {
+  const { entered, measured, kept } = await measureLine(lesson, line, hosts, order, { asking });
+  // The bands' hosts share their searches.
+  const [{ answers }] = hosts;
+  const bestPlay: Record<PositionKey, number> = {};
+  for (const node of [walkTo(lesson.start, line.slice(0, -1))!, entered]) {
+    const analysis = answers.analysis(node);
+    if (isFinal(analysis)) bestPlay[node.key] = whiteScore(analysis);
+  }
+  return {
+    bestPlay,
+    ...(kept && {
+      kept: { setup: fragment(answers, entered, measured, kept.lines), differing: kept.differing },
+    }),
+  };
+}
+
+/**
+ * Scouts for `sources`, each source's set-ups but those `kept` already
+ * measured on its own set of `scouts`, every band at once: `ahead(index)`
+ * starts those for the source at `index` and the next `SCOUTED - 1` not
+ * started yet, and `stop` ends them all. A scout's own result is dropped, and so is any error, which the
+ * measure meets again.
  */
 function scoutEach(
   lesson: Lesson,
-  lines: readonly (readonly Uci[])[],
+  sources: readonly SetupSource[],
   scouts: HostGroup['scouts'],
   order: readonly number[],
+  kept: ReadonlySet<PositionKey>,
 ) {
   let started = 0;
   const scouting = new AbortController();
+  const scout = async (source: SetupSource) => {
+    const hosts = scouts(scouting.signal);
+    for (const line of await source.entering(hosts, () => {}, true))
+      if (!kept.has(walkTo(lesson.start, line)!.key))
+        await measureLine(lesson, line, hosts, order, { together: true });
+  };
   return {
     ahead(index: number) {
-      for (; started < Math.min(index + SCOUTED, lines.length); started++)
-        measureBookMove(lesson, lines[started], scouts(scouting.signal), order, {
-          together: true,
-        }).catch(() => {});
+      for (; started < Math.min(index + SCOUTED, sources.length); started++)
+        scout(sources[started]).catch(() => {});
     },
     stop: () => scouting.abort(),
   };
@@ -280,25 +370,35 @@ async function inBands(
   asking: (missing: number) => void,
   together: boolean,
 ): Promise<(Setup | undefined)[]> {
-  const inBand = async (host: FinderHost) => {
-    const { setup } = await settle(host, (ask) => {
-      const result = measureSetup({
-        start: lesson.start,
-        line,
-        side: lesson.side,
-        answers: host.answers,
-      });
-      result.requests.forEach(ask);
-      asking(budgeted(result.requests));
-      return result.requests.length ? undefined : { setup: result.setup };
-    });
-    return setup;
-  };
-  if (together) return Promise.all(hosts.map(inBand));
-  const measured: (Setup | undefined)[] = [];
-  for (const host of hosts) measured.push(await inBand(host));
-  return measured;
+  const measured = await inEach(hosts, together, (host) =>
+    settleCounted(
+      host,
+      () => measureSetup({ start: lesson.start, line, side: lesson.side, answers: host.answers }),
+      asking,
+    ),
+  );
+  return measured.map(({ setup }) => setup);
 }
+
+/**
+ * `find`'s result once `host` has every answer its requests ask for, as
+ * `settleFind` gives it; `asking` hears how many of each round's are
+ * budgeted (`budgeted`).
+ */
+export const settleCounted = <R extends { readonly requests: readonly Request[] }>(
+  host: FinderHost,
+  find: () => R,
+  asking: (missing: number) => void,
+): Promise<R> =>
+  settle(
+    host,
+    (ask) => {
+      const result = find();
+      result.requests.forEach(ask);
+      return result.requests.length ? undefined : result;
+    },
+    (_, missing) => asking(budgeted(missing)),
+  );
 
 /**
  * Whether the set-up `entered` is kept, from its measure in each band: where

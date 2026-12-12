@@ -6,7 +6,7 @@ import type { TrapParts } from '@/opportunity/trapParts';
 import { keyAfter, readShippedLesson, uciLine } from './lesson.fixture';
 import { type GuideReply, guideRowPreview, opportunityGuide } from './opportunityGuide';
 import { BC5, withLines } from './opportunityGuide.fixture';
-import { mistakeTip, rowTrap } from './trapMarks';
+import { mistakeTip, rowTrap, shownTrap } from './trapMarks';
 
 const SHIPPED = readShippedLesson('stafford');
 const STAFFORD = withLines(SHIPPED, BC5);
@@ -61,6 +61,46 @@ describe('rowTrap', () => {
       answer: line.at(-1),
     } as const;
     expect(named(rowTrap(castles))).toEqual({ targets: [], backers: ['g4'], boxers: [] });
+  });
+});
+
+describe('shownTrap', () => {
+  // 7.O-O Qh4 8.Qf3? Qxh2#: the king, the g4 knight and the f1 rook.
+  const fallen = keyAfter(...STAFFORD_LINE, 'O-O', 'Qh4', 'Qf3');
+  const trap = {
+    board: fallen,
+    answer: uciLine(...STAFFORD_LINE, 'O-O', 'Qh4', 'Qf3', 'Qxh2#').at(-1)!,
+  };
+  const all = { targets: ['g1'], backers: ['g4'], boxers: ['f1'] };
+
+  it("marks the trap's parts on its own board, and those still standing once the answer is played", () => {
+    expect(named(shownTrap(trap, fallen))).toEqual(all);
+    expect(
+      named(shownTrap(trap, keyAfter(...STAFFORD_LINE, 'O-O', 'Qh4', 'Qf3', 'Qxh2#'))),
+    ).toEqual(all);
+  });
+
+  it('leaves out the parts not yet where the trap needs them', () => {
+    // Before 7.O-O the king is on e1 and the rook on h1: only the g4 knight stands.
+    expect(named(shownTrap(trap, keyAfter(...STAFFORD_LINE)))).toEqual({
+      targets: [],
+      backers: ['g4'],
+      boxers: [],
+    });
+  });
+});
+
+describe('rowTrap of a set-up row', () => {
+  it('marks its mistake and reply, like a "?" row', () => {
+    const line = uciLine(...STAFFORD_LINE, 'O-O', 'Qh4', 'Qf3', 'Qxh2#');
+    const setup = {
+      kind: 'setup',
+      at: keyAfter(...STAFFORD_LINE, 'O-O', 'Qh4'),
+      mistake: line.at(-2)!,
+      reply: line.at(-1),
+      mates: true,
+    } as const;
+    expect(named(rowTrap(setup))).toEqual({ targets: ['g1'], backers: ['g4'], boxers: ['f1'] });
   });
 });
 

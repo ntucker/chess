@@ -293,6 +293,21 @@ export const allBands = (hosts: readonly FinderHost[]) => ({
 });
 
 /**
+ * `measure` run on each of `hosts`, in their order: one after another, or with
+ * `together` side by side.
+ */
+export async function inEach<T>(
+  hosts: readonly FinderHost[],
+  together: boolean,
+  measure: (host: FinderHost) => Promise<T>,
+): Promise<T[]> {
+  if (together) return Promise.all(hosts.map(measure));
+  const results: T[] = [];
+  for (const host of hosts) results.push(await measure(host));
+  return results;
+}
+
+/**
  * The value `compute` gives once the host has every answer it asks for:
  * `compute` asks for the missing ones through `ask` and returns undefined
  * until then. Example: the finder's whole run, or a cue's gain in another band.
@@ -306,8 +321,10 @@ export async function settle<T, R extends Request = Request>(
   const id = (request: Request & Partial<BandRequest>) => `${request.band} ${requestId(request)}`;
   let answered = new Set<string>();
   for (let round = 1; ; round++) {
-    const requests: R[] = [];
-    const value = compute((request) => requests.push(request));
+    // A position `compute` reaches twice in one round asks once.
+    const asked = new Map<string, R>();
+    const value = compute((request) => asked.set(id(request), request));
+    const requests = [...asked.values()];
     if (!requests.length && value !== undefined) return value;
     if (!requests.length) throw new Error('The finder is waiting on an answer it never asked for');
     const again = requests.find((request) => answered.has(id(request)));

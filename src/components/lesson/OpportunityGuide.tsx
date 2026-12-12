@@ -8,6 +8,7 @@ import { Eyebrow } from '@/components/Eyebrow';
 import { FOLD_TOGGLE, FoldBranch, type Folding } from '@/components/FoldTree';
 import { type IconAction, IconActions } from '@/components/IconActions';
 import { Notation } from '@/components/Notation';
+import { useSpokenHint } from '@/components/SpokenHint';
 import { Tip } from '@/components/Tip';
 import { useCloseKeys } from '@/components/useCloseKeys';
 import { type Color, colorName, shownMove } from '@/game/replay';
@@ -513,6 +514,7 @@ function GuideRow({
     keepInView();
     onPress();
   };
+  const [rowHinted, rowHintText] = useSpokenHint('Takes the board to this line');
   return (
     <Pressable
       ref={row}
@@ -524,7 +526,7 @@ function GuideRow({
         here,
         boards: stepping?.family.boards.length,
       })}
-      accessibilityHint="Takes the board to this line"
+      {...rowHinted}
       // A screen reader reads the row as one control, the chip inside it with it: it steps as an action.
       accessibilityActions={stepping ? ROW_ACTIONS : undefined}
       onAccessibilityAction={({ nativeEvent }) => {
@@ -562,6 +564,7 @@ function GuideRow({
           </Text>
         ) : null}
       </RowEnd>
+      {rowHintText}
     </Pressable>
   );
 }
@@ -581,18 +584,20 @@ const ROW_ACTIONS = [
  */
 function FamilyChip({ family: { key, boards }, shown, onStep }: Stepping) {
   const tip = `${sameTrap(boards.length)}${shown === undefined ? '' : `, board ${shown + 1} shown`}`;
+  const [hinted, hintText] = useSpokenHint('Shows the next board with this trap');
   return (
     <Tip tip={tip}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={tip}
-        accessibilityHint="Shows the next board with this trap"
+        {...hinted}
         onPress={onStep}
         style={({ hovered, pressed }) => [styles.chip, (hovered || pressed) && styles.chipPointed]}
       >
         <Badge variant={shown === undefined ? 'soft' : 'solid'} tone="accent" size="sm">
           <Notation>{trapChipName(key)}</Notation>
         </Badge>
+        {hintText}
       </Pressable>
     </Tip>
   );

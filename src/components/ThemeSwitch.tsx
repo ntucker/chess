@@ -7,6 +7,7 @@ import Animated from 'react-native-reanimated';
 import { hoversControl } from '@/board/pointer';
 import { HEADER_BUTTON_SIZE, HeaderButton } from '@/components/HeaderButton';
 import { PillChoice } from '@/components/PillChoice';
+import { useSpokenHint } from '@/components/SpokenHint';
 import { type Point, usePressingFinger } from '@/components/usePressingFinger';
 import { useSettings, useSettingsDispatch } from '@/settings/SettingsProvider';
 import { type Theme, THEMES } from '@/settings/settings';
@@ -90,6 +91,7 @@ export function ThemeSwitch({ wideOnly }: { readonly wideOnly?: boolean }) {
   const { theme } = useSettings();
   const dispatch = useSettingsDispatch();
   const { color, shadow } = useTheme().theme.semantic;
+  const [hinted, hintText] = useSpokenHint('Switches to the next theme');
   const snappy = useMotion('snappy');
   const transition = {
     transitionDuration: snappy.durationMs,
@@ -181,7 +183,7 @@ export function ThemeSwitch({ wideOnly }: { readonly wideOnly?: boolean }) {
         iconSize={ICON_SIZE}
         accessibilityRole="button"
         accessibilityLabel={`Theme: ${label}`}
-        accessibilityHint="Switches to the next theme"
+        {...hinted}
         onPress={() => choose(THEMES[(THEMES.indexOf(theme) + 1) % THEMES.length])}
         // A mouse or pen already opened them by resting on the button.
         onLongPress={() => {
@@ -189,6 +191,7 @@ export function ThemeSwitch({ wideOnly }: { readonly wideOnly?: boolean }) {
         }}
         delayLongPress={HOLD_MS}
       />
+      {hintText}
       <Animated.View
         aria-hidden={!menu}
         pointerEvents={menu ? 'auto' : 'none'}

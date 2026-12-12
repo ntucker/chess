@@ -5,14 +5,14 @@
  */
 import type { Color, SquareName } from 'chessops/types';
 
-import { colorName, SAN, sanToUci, withTurn } from '@/game/replay';
+import { colorName, MOVE_END, MOVE_START, SAN, sanToUci, withTurn } from '@/game/replay';
 import type { Route } from '@/lesson/lesson';
 
 import { findOnLine, playedBy, type Found, type Spot } from './line';
 import { played, type StudyMove } from './study';
 import { namedMoves, plainSan, sentenceStart } from './text';
 
-const LISTED = new RegExp(String.raw`(?<![\w.\d])\.\.\.(${SAN})(?![\w-])`, 'g');
+const LISTED = new RegExp(String.raw`${MOVE_START}\.\.\.(${SAN})${MOVE_END}`, 'g');
 /** What may stand between two moves of one list. */
 const SEPARATOR =
   /^\s*[,;]?\s*(?:and\s+then\s+|and\s+|then\s+|followed\s+by\s+)?(?:plays?\s+)?(?:(?:break|play|follow\s+up)\s+with\s+)?(?:the\s+)?$/;

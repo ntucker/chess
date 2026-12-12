@@ -672,9 +672,7 @@ function readRowPreview(guide: OpportunityGuide, row?: GuideReply): GuideRowPrev
     // A reply to the set-up itself (the first move after `guide.line`) is drawn
     // just before the entering move, whose arrow shows its piece's way to the
     // set-up; a deeper row's board has moved on from the pieces the idea names.
-    // An answered mistake's row shows its trap's pieces instead (docs/plans/trap-families.md).
     ...(row?.move.ply === guide.line.length + 1 &&
-      (row.cost === undefined || !row.answer) &&
       guide.idea?.ideas && { ideas: guide.idea.ideas }),
   };
 }
