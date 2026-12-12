@@ -50,8 +50,8 @@ export function NoticeRow({ notice }: { readonly notice: Notice }) {
           );
         }}
       </Pressable>
-      {/* Not gated on `open`: Sheet mounts its content only while open, and this keeps the
-          text on screen while the sheet slides away. */}
+      {/* Not gated on `open`: Sheet mounts its content only while it shows, sliding out
+          included, and a gate here would blank the text as the sheet slides away. */}
       <Sheet open={open} title={notice.name} onClose={() => setOpen(false)}>
         <Stack gap="4">
           <Footnote>
