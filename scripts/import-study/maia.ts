@@ -64,8 +64,8 @@ parentPort.on('message', ({ file, planes }) => {
  * Maia on `threads` worker threads, each working out one position at a
  * time, first asked first served. Each line is worked out once a run: a line
  * asked again (by another band at the same rating, or by a scout) gets its
- * first answer. The answers are the same as on this thread: the same code, on the
- * same input.
+ * first answer. The answers are the same as on this thread: the same code, on
+ * the same input.
  */
 export function maiaThreads(threads: number): MaiaThreads {
   const workers = Array.from(
@@ -85,16 +85,15 @@ export function maiaThreads(threads: number): MaiaThreads {
   };
   const policyOf = async (file: string, planes: Float32Array): Promise<Float32Array> => {
     const worker = free.pop() ?? (await new Promise<Worker>((resolve) => waiting.push(resolve)));
-    try {
-      return await new Promise<Float32Array>((resolve, reject) => {
-        worker.once('message', resolve);
-        worker.once('error', reject);
-        worker.postMessage({ file, planes });
-      });
-    } finally {
-      worker.removeAllListeners('message').removeAllListeners('error');
-      release(worker);
-    }
+    // A thread that fails ends the run, so it never goes back to the pool.
+    const policy = await new Promise<Float32Array>((resolve, reject) => {
+      worker.once('message', resolve);
+      worker.once('error', reject);
+      worker.postMessage({ file, planes });
+    });
+    worker.removeAllListeners('error');
+    release(worker);
+    return policy;
   };
   const asked = new Map<string, Promise<Record<Uci, number>>>();
   return {
