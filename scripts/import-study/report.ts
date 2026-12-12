@@ -115,6 +115,10 @@ export const reconsiderReport = (unmarked: readonly Reconsider[]) =>
     )
     .join('\n');
 
+/** A page section's lines under `heading`: its `intro`, then `body`; none when `body` is empty. */
+const section = (heading: string, intro: string, body: string) =>
+  body ? ['', `## ${heading}`, '', intro, '', body] : [];
+
 /**
  * What a person should judge in `lesson`'s traps, as a page: each trap that
  * lost its mark (`unmarked`), linked to the live lesson at its mistake where
@@ -147,26 +151,12 @@ export function reconsiderPage(
     `# ${lesson.title}: traps to reconsider`,
     '',
     'What the importer changed in the traps the guides draw, for a person to judge. Each import of the lesson writes this page again.',
-    ...(traps.length > 0
-      ? [
-          '',
-          '## Marks that went',
-          '',
-          "With the guide's words that draw each.",
-          '',
-          traps.join('\n\n'),
-        ]
-      : []),
-    ...(verdicts.length > 0
-      ? [
-          '',
-          '## Verdicts Stockfish corrected',
-          '',
-          'The trap holds; only how far ahead it leaves the punishing side was wrong.',
-          '',
-          ...verdicts,
-        ]
-      : []),
+    ...section('Marks that went', "With the guide's words that draw each.", traps.join('\n\n')),
+    ...section(
+      'Verdicts Stockfish corrected',
+      'The trap holds; only how far ahead it leaves the punishing side was wrong.',
+      verdicts.join('\n'),
+    ),
     '',
   ].join('\n');
 }
