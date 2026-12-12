@@ -80,9 +80,9 @@ export type Evaluate = (line: readonly Uci[], key: PositionKey) => Promise<Final
 type CutLine = { line: string; moves: readonly string[]; positions: number };
 
 /**
- * A mark whose verdict the engine corrected (`markId`), where it is: its line
- * before the move and the move, in SAN, and the moves from the lesson's start
- * through it.
+ * A mark (`markId`) whose verdict the engine corrected. `line` is the SAN line
+ * up to the marked move and `move` that move's SAN; `moves` runs from the
+ * lesson's start through the marked move, for a board link.
  */
 export interface CorrectedVerdict {
   readonly mark: string;

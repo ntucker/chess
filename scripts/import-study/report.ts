@@ -103,12 +103,15 @@ function tally(values: readonly string[]): Record<string, number> {
   return Object.fromEntries(Object.entries(counts).sort(([, a], [, b]) => b - a));
 }
 
+/** A line's moves before a trap and the trap's own, where the first can be empty (the lesson's start). */
+const titled = (line: string, trap: string) => (line ? `${line} ${trap}` : trap);
+
 /** Each trap that lost its mark, with why and the guide's words that draw it, for a person to reconsider. */
 export const reconsiderReport = (unmarked: readonly Reconsider[]) =>
   unmarked
     .map(
       ({ line, study, guide, words, reason }) =>
-        `  reconsider ${line} ${study}: ${reason ?? 'no reason kept'}; ${guide ?? 'a guide'} says "${words}"`,
+        `  reconsider ${titled(line, study)}: ${reason ?? 'no reason kept'}; ${guide ?? 'a guide'} says "${words}"`,
     )
     .join('\n');
 
@@ -127,7 +130,7 @@ export function reconsiderPage(
   const link = (text: string, moves: readonly Uci[], ply: number) =>
     `[${text}](${siteUrl(positionHref(moves, ply, lesson.side, lesson.id as LessonId))})`;
   const traps = unmarked.map(({ line, study, board, guide, words, reason }) => {
-    const title = `${line} ${study}`;
+    const title = titled(line, study);
     return [
       `### ${board ? link(title, board.moves, board.ply) : title}`,
       '',
@@ -138,7 +141,7 @@ export function reconsiderPage(
   });
   const verdicts = corrected.map(
     ({ line, move, moves, said, engine }) =>
-      `- ${link(`${line} ${move}`, moves, moves.length)}: the guide said ${said}, Stockfish ${engine}.`,
+      `- ${link(titled(line, move), moves, moves.length)}: the guide said ${said}, Stockfish ${engine}.`,
   );
   return [
     `# ${lesson.title}: traps to reconsider`,

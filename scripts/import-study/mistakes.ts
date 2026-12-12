@@ -263,11 +263,10 @@ export function settleMistakes(
   const changed: ChangedTrap[] = [];
   const unmarked: UnmarkedTrap[] = [];
   for (const { at, moves, note } of traps) {
-    const reached = lines.get(at);
-    const route = reached?.line ?? [];
+    const route = lines.get(at)?.line;
     const pos = parsePositionKey(at)!;
-    const firstPly = startPly(settled) + route.length;
-    const line = sans(settled, route);
+    const firstPly = startPly(settled) + (route?.length ?? 0);
+    const line = sans(settled, route ?? []);
     const study = numberedLine(lineSans(moves, pos), firstPly);
     const move = guideMove(settled, at, moves[0]);
     if (!move?.mistake) {
@@ -277,9 +276,7 @@ export function settleMistakes(
         mark,
         line,
         study,
-        ...(reached && {
-          board: { moves: [...reached.line, ...moves], ply: reached.line.length + 1 },
-        }),
+        ...(route && { board: { moves: [...route, ...moves], ply: route.length + 1 } }),
         note,
         ...(reason && { reason }),
       });

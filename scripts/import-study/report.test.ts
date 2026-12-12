@@ -57,7 +57,10 @@ describe('reconsiderPage', () => {
   });
 
   it('names a trap no line of the lesson reaches without a link', () => {
-    expect(reconsiderPage(testLesson({}), [trap], [])).toContain('### 1.d4 1...e5 2.dxe5\n');
+    // Unreached, the trap has no line before it (settleMistakes writes '').
+    expect(reconsiderPage(testLesson({}), [{ ...trap, line: '' }], [])).toContain(
+      '### 1...e5 2.dxe5\n',
+    );
   });
 
   it('is no page when nothing changed', () => {
