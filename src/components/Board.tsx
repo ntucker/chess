@@ -388,11 +388,15 @@ const TINT_CSS = TONES.map(
   (tone) => `cg-board square.tint-${tone} { background-color: ${toneColors[tone]}66; }`,
 ).join('\n');
 
-/** Chessground's pieces (src/board/pieceArt.ts), each drawn as its piece element's background. */
+/**
+ * Chessground's pieces (src/board/pieceArt.ts), each drawn as its piece
+ * element's background: a data URL is a document of its own, so they can
+ * share one gradient id.
+ */
 const PIECE_CSS = COLORS.flatMap((color) =>
   ROLES.map(
     (role) =>
-      `.cg-wrap piece.${role}.${color} { background-image: url("data:image/svg+xml,${encodeURIComponent(pieceSvg(role, color))}"); }`,
+      `.cg-wrap piece.${role}.${color} { background-image: url("data:image/svg+xml,${encodeURIComponent(pieceSvg(role, color, { gradientId: 'body' }))}"); }`,
   ),
 ).join('\n');
 

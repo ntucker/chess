@@ -147,7 +147,8 @@ cg-preview piece.leaving {
 .cg-wrap {
   /*
    * The cut through a beaten king's crown, traced on this piece set's
-   * king (src/board/pieceArt.ts): from --cut-left down its left edge up to
+   * king where src/board/pieceArt.ts places it in its square (its MARGIN):
+   * from --cut-left down its left edge up to
    * --cut-right down its right, across the cup under its cross. --cut-angle
    * is its slope, atan((right - left) / 100%).
    */
@@ -292,7 +293,7 @@ cg-board piece.ending-king::before {
   inset: 0;
   background-image: inherit;
   background-size: cover;
-  /* Its foot, which it stands on and grows from. */
+  /* Its foot, which it stands on and grows from (traced like --cut-left). */
   transform-origin: 50% 90%;
 }
 cg-board piece.ending-king::after {

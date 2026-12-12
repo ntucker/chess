@@ -24,7 +24,11 @@ describe('PieceGlyph', () => {
     const ids = [...host.querySelectorAll('linearGradient')].map((gradient) => gradient.id);
     expect(ids).toHaveLength(2);
     expect(new Set(ids).size).toBe(2);
-    for (const id of ids) expect(host.querySelector(`[fill="url(#${id})"]`)).not.toBeNull();
+    for (const id of ids) {
+      // Only characters a url() can hold.
+      expect(id).toMatch(/^[\w-]+$/);
+      expect(host.querySelector(`[fill="url(#${id})"]`)).not.toBeNull();
+    }
     act(() => root.unmount());
     host.remove();
   });

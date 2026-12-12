@@ -18,7 +18,7 @@ describe('pieceSvg', () => {
   });
 
   it('outlines the piece in its ink', () => {
-    expect(pieceSvg('king', 'black', { ink: pieceColors.white })).toContain(
+    expect(pieceSvg('king', 'black', { ink: pieceColors.white, gradientId: 'g1' })).toContain(
       `stroke="${pieceColors.white}"`,
     );
   });

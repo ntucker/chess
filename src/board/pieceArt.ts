@@ -44,14 +44,14 @@ interface PieceSvgOptions {
    * inline shares the page's ids, even with screens hidden underneath, so
    * each inline piece needs one of its own.
    */
-  readonly gradientId?: string;
+  readonly gradientId: string;
 }
 
 /** `role` in `color`'s tones as an SVG document. */
 export function pieceSvg(
   role: Role,
   color: Color,
-  { ink = pieceColors.black, gradientId: id = 'body' }: PieceSvgOptions = {},
+  { ink = pieceColors.black, gradientId: id }: PieceSvgOptions,
 ): string {
   const { shape, gradient, lines, shading } = PIECE_ART[role];
   const { lit, shade } = pieceTones[color];
