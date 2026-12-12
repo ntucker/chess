@@ -45,6 +45,7 @@ describe('maiaThreads', () => {
     try {
       // No such network: the thread fails reading it.
       await expect(threads.shares(1 as MaiaRating, ['e2e4'])).rejects.toThrow(/ENOENT/);
+      // 1500's network is there, but the first failure fails every request after it.
       await expect(threads.shares(1500, ['d2d4'])).rejects.toThrow(/ENOENT/);
     } finally {
       threads.stop();

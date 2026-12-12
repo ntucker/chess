@@ -233,15 +233,22 @@ async function hosts(
         else estimates.set(spot.key, await estimateAt(spot));
       };
       /**
-       * Gets every missing answer side by side: lichess takes its requests one at
-       * a time in the order asked (`pacedExplorer`), Maia and Stockfish on their threads.
+       * Gets every missing answer: lichess's replies one at a time, so a scout that
+       * stops sends no more (the explorer is paced), Maia's and Stockfish's beside
+       * them on their threads.
        */
       const answer = async (requests: readonly Request[]) => {
-        await Promise.all(
-          requests.map((request) =>
-            isRepliesRequest(request.kind) ? ask(request) : search(request),
-          ),
-        );
+        const lichess = source.from === 'lichess';
+        const paced = requests.filter(({ kind }) => lichess && kind === 'replies');
+        const asked = async () => {
+          for (const request of paced) await ask(request);
+        };
+        await Promise.all([
+          asked(),
+          ...requests
+            .filter((request) => !paced.includes(request))
+            .map((request) => (isRepliesRequest(request.kind) ? ask(request) : search(request))),
+        ]);
       };
       return {
         answers: {

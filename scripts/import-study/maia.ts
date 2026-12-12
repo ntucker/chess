@@ -15,7 +15,7 @@ import { forward, parseNetwork } from '@/maia/network';
 import type { MaiaRating } from '@/maia/ratings';
 import { maiaReplies, type SourceReplies } from '@/opportunity/walk';
 
-import { takeTurns } from './enginePool';
+import { takeTurns } from './takeTurns';
 
 const ROOT = join(__dirname, '../..');
 
@@ -83,7 +83,10 @@ export function maiaThreads(threads: number): MaiaThreads {
   // drops it (a scout) still ends the run, instead of leaving later requests waiting for that thread.
   let broken: Error | undefined;
   const failing = new Map<Worker, (error: Error) => void>();
-  const turns = once(() => {
+  let turns: ReturnType<typeof takeTurns<Worker>> | undefined;
+  /** The threads' turns, starting the threads the first time. */
+  const started = () => (turns ??= startThreads());
+  const startThreads = () => {
     for (let i = 0; i < threads; i++) {
       const worker = new Worker(MAIA_THREAD, {
         eval: true,
@@ -96,23 +99,24 @@ export function maiaThreads(threads: number): MaiaThreads {
       workers.push(worker);
     }
     return takeTurns(workers);
-  });
+  };
   const policyOf = async (file: string, planes: Float32Array): Promise<Float32Array> => {
-    const worker = await new Promise<Worker>((resolve) => turns().take(resolve));
+    const worker = await new Promise<Worker>((resolve) => started().take(resolve));
     try {
       if (broken) throw broken;
       return await new Promise<Float32Array>((resolve, reject) => {
         failing.set(worker, reject);
         worker.once('message', resolve);
+        // Handed over, not copied: `prepareInput` made the planes for this request alone.
         worker.postMessage({ file, planes }, [planes.buffer as ArrayBuffer]);
       });
     } finally {
       failing.delete(worker);
-      turns().give(worker);
+      started().give(worker);
     }
   };
   // Keyed by the rating and the moves, space-separated (no UCI move holds a space).
-  const shares = loadOnce((id: string) => {
+  const sharesById = loadOnce((id: string) => {
     const [rating, ...line] = id.split(' ');
     const { pos, planes } = prepareInput(line);
     return policyOf(networkFile(Number(rating) as MaiaRating), planes).then((policy) =>
@@ -120,15 +124,9 @@ export function maiaThreads(threads: number): MaiaThreads {
     );
   });
   return {
-    shares: (rating, line) => shares([rating, ...line].join(' ')),
+    shares: (rating, line) => sharesById([rating, ...line].join(' ')),
     stop() {
       for (const worker of workers) void worker.terminate();
     },
   };
-}
-
-/** `make`'s value, made the first time it is asked for. */
-function once<T>(make: () => T): () => T {
-  let made: { value: T } | undefined;
-  return () => (made ??= { value: make() }).value;
 }
