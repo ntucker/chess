@@ -211,6 +211,30 @@ describe('a board covered while chessground has a redraw queued', () => {
   });
 });
 
+describe('two boards on one page', () => {
+  it("draw each arrow with its own board's head, as a screen left underneath keeps its board", () => {
+    const drawings: Drawing[] = [{ kind: 'arrow', from: 'e2', to: 'e4', tone: 'engine' }];
+    act(() =>
+      root.render(
+        <>
+          <Board {...board({ drawings })} />
+          <Board {...board({ drawings })} />
+        </>,
+      ),
+    );
+    frame();
+    frame();
+    const boards = [...document.querySelectorAll<HTMLElement>('cg-container')];
+    expect(boards).toHaveLength(2);
+    for (const container of boards) {
+      const lines = [...container.querySelectorAll('svg.cg-shapes line')];
+      expect(lines).toHaveLength(1);
+      const head = lines[0].getAttribute('marker-end')!.slice('url(#'.length, -1);
+      expect(container.contains(document.getElementById(head))).toBe(true);
+    }
+  });
+});
+
 describe("a game's ending", () => {
   const { line, learner } = endingExamples.find(({ title }) => title === 'Loss')!;
   const mated = lastPosition(line);
