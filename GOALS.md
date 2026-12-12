@@ -18,6 +18,5 @@ lesson, not just a giant book to read.
 ## Platforms
 
 - Web first: build, test and polish every feature there.
-- Android: supported. Every feature works there too. Check on Android only what a change could break
-  there that the web check would miss.
+- Android: supported. Every feature works there too.
 - No iOS.
