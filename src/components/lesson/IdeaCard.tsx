@@ -165,18 +165,18 @@ export function IdeaAside({ title, detail }: { readonly title: string; readonly 
 }
 
 /**
- * The guide's note on a mistake whose punishment landed, with its
- * play-through, for a card of its own (a trap's, or a cue's): its
- * ideas are about the position before the mistake, so pointing draws
- * nothing, and it keeps its rule on a phone too.
- */
-/**
  * A React key for `shown` in a list of notes, which follows the note (`NoteView` keeps whether it
  * is expanded): its whole content, since two notes may share a text, and where it stands.
  */
 export const shownNoteKey = ({ note, before, after }: ShownNote) =>
   `${JSON.stringify(note)}|${before ?? ''}|${after}`;
 
+/**
+ * The guide's note on a mistake whose punishment landed, with its
+ * play-through, for a card of its own (a trap's, or a cue's): its
+ * ideas are about the position before the mistake, so pointing draws
+ * nothing, and it keeps its rule on a phone too.
+ */
 export function PastNote(
   props: Pick<ComponentProps<typeof NoteView>, 'lesson' | 'shown' | 'learner' | 'playback'>,
 ) {

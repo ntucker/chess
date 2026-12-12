@@ -940,7 +940,7 @@ describe('a cue', () => {
       // The Italian's 4...Nxe4? is marked; its note warns that 5.Nxf7 falls into a trap.
       const italian = readShippedLesson('italian');
       const nxe4 = ['e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Nf6', 'Ng5', 'Nxe4'];
-      const warnings = (sans: string[], showTraps: boolean) => {
+      const warnings = (sans: string[], showTraps: boolean, on: 'notes' | 'mistakeNotes') => {
         const line = uciLine(...sans);
         const view = lessonView({ lesson: italian, line, ply: line.length, opponent: 1500 });
         const shown = guidance({
@@ -949,15 +949,15 @@ describe('a cue', () => {
           switches: { ...ALL_ON, showTraps },
           picking: false,
         });
-        return [...shown.notes, ...shown.mistakeNotes].filter(({ note }) =>
+        return shown[on].filter(({ note }) =>
           note.ideas?.some((idea) => idea.type === 'trap' && idea.learnerFalls),
         );
       };
-      expect(warnings(nxe4, true)).not.toEqual([]);
-      expect(warnings(nxe4, false)).toEqual([]);
+      expect(warnings(nxe4, true, 'notes')).not.toEqual([]);
+      expect(warnings(nxe4, false, 'notes')).toEqual([]);
       // Missed, the result card shows it the same way.
-      expect(warnings([...nxe4, 'd3'], true)).not.toEqual([]);
-      expect(warnings([...nxe4, 'd3'], false)).toEqual([]);
+      expect(warnings([...nxe4, 'd3'], true, 'mistakeNotes')).not.toEqual([]);
+      expect(warnings([...nxe4, 'd3'], false, 'mistakeNotes')).toEqual([]);
     });
 
     it("holds it too on the mistake previewed as the opponent's reply, with auto play off", () => {
