@@ -479,6 +479,7 @@ const UNMARKED: Readonly<Record<string, string>> = {
   þ: 'th',
   ı: 'i',
 };
+const UNMARKED_LETTER = new RegExp(`[${Object.keys(UNMARKED).join('')}]`, 'g');
 
 /** `name` as an id: "Sämisch Variation" becomes "samisch-variation", "Møller Attack" "moller-attack". */
 const slug = (name: string) =>
@@ -486,7 +487,7 @@ const slug = (name: string) =>
     .normalize('NFD')
     .replace(/\p{M}/gu, '')
     .toLowerCase()
-    .replace(/[øæœßłđðþı]/g, (letter) => UNMARKED[letter])
+    .replace(UNMARKED_LETTER, (letter) => UNMARKED[letter])
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '');
 

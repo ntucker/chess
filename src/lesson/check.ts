@@ -239,9 +239,15 @@ function checkPosition(
 /** Hosts whose text is CC BY-SA 4.0 (Wikimedia projects): a lesson adapting it must say so. */
 const SHARE_ALIKE_HOSTS = ['wikibooks.org', 'wikipedia.org'];
 
+/** Whether `momentUrl` can start the video at `url` at a moment: a YouTube address with no time or fragment of its own. */
+const isMomentable = (url: URL) =>
+  ['youtube.com', 'youtu.be'].some((domain) => onDomain(url, domain)) &&
+  !url.hash &&
+  !url.searchParams.has('t');
+
 function checkSources({ sources }: Lesson, report: Report) {
   if (sources.length === 0) report('sources', 'needs at least one source');
-  sources.forEach(({ title, author, url, license }, i) => {
+  sources.forEach(({ title, author, url, license, video }, i) => {
     const at = `sources[${i}]`;
     if (!title.trim() || !author.trim()) report(at, 'needs a title and an author');
     if (sources.findIndex((other) => other.url === url) < i)
@@ -254,6 +260,12 @@ function checkSources({ sources }: Lesson, report: Report) {
     }
     if (license && (!license.name.trim() || !URL.canParse(license.url))) {
       report(`${at}.license`, 'needs a name and a URL');
+    }
+    if (video && !isMomentable(parsed)) {
+      report(
+        `${at}.url`,
+        `${url} is not a YouTube video without a start time, which notes can link into`,
+      );
     }
   });
 }

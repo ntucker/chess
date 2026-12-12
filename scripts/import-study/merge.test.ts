@@ -33,6 +33,7 @@ describe('mergeChapters', () => {
     ['Nürnberg Variation', 'nurnberg-variation'],
     ['Møller Attack', 'moller-attack'],
     ['Łódź Gambit', 'lodz-gambit'],
+    ['Straße Œuvre Þór Ærø', 'strasse-oeuvre-thor-aero'],
   ])('drops accents from variation ids, keeping them in names: %s', (name, id) => {
     const named = mergeChapters(
       lesson,

@@ -1176,6 +1176,23 @@ describe('checkLesson', () => {
     ]);
   });
 
+  it('holds video sources to addresses a note can link into at a moment', () => {
+    const video = { title: 'Test video', author: 'Someone', video: true as const };
+    const urls = [
+      'https://www.youtube.com/watch?v=test',
+      'https://youtu.be/test',
+      'https://vimeo.com/1',
+      'https://www.youtube.com/watch?v=test&t=5s',
+      'https://www.youtube.com/watch?v=other#chapter',
+    ];
+    const sources = [...lesson.sources, ...urls.map((url) => ({ ...video, url }))];
+    expect(checkLesson({ ...lesson, sources }).map(({ path }) => path)).toEqual([
+      'sources[3].url',
+      'sources[4].url',
+      'sources[5].url',
+    ]);
+  });
+
   it("refuses a video moment that isn't in a video the lesson credits", () => {
     const key = positionKey(afterC6);
     const video = 'https://www.youtube.com/watch?v=test';

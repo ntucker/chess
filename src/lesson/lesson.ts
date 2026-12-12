@@ -423,7 +423,7 @@ export interface VideoMoment {
   readonly at: number;
 }
 
-/** A link that starts `video` at `at`, by YouTube's `t` parameter: Vimeo would need `#t=` instead. */
+/** A link that starts `video` at `at`, by YouTube's `t` parameter (check.ts holds video sources to YouTube addresses with no time of their own). */
 export const momentUrl = ({ video, at }: VideoMoment) =>
   `${video}${video.includes('?') ? '&' : '?'}t=${at}s`;
 

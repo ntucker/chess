@@ -158,7 +158,7 @@ async function main() {
   for (const [source, from] of study.from.entries()) {
     const read = await sourceChapters(from, info.side);
     const lichess = 'study' in from ? from : undefined;
-    const { url, video } = credit(from);
+    const credited = credit(from);
     const writtenFor = lichess?.writtenFor !== info.side ? lichess?.writtenFor : undefined;
     const recommends = writtenFor && lichess?.recommends;
     // A study named only from a ply on leaves the moves before to other sources' chapters (`cut`).
@@ -167,7 +167,7 @@ async function main() {
       ...read.map((chapter) => ({
         ...chapter,
         source,
-        ...(video && { video: url }),
+        ...(credited.video && { video: credited.url }),
         ...(writtenFor && { writtenFor }),
         ...(recommends && { recommends }),
         ...(namedFrom && { namedFrom, cut: true }),
