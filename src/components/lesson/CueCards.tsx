@@ -75,7 +75,7 @@ export function OpportunityCard({ found, mistake, reply, tried, notes }: Opportu
       }}
     >
       {notes.map((note) => (
-        <PastNote key={note.shown.note.text} {...note} />
+        <PastNote key={JSON.stringify(note.shown.note) + (note.shown.before ?? '')} {...note} />
       ))}
     </ToneCard>
   );

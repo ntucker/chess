@@ -31,9 +31,10 @@ export const freshReply = (replies: readonly Candidate[], keys: readonly Positio
  * guide's most common move in `opponent`'s rating band: the first candidate,
  * since candidates list the most played first, with ties and moves without
  * counts in the file's order (the main line first), even a marked mistake
- * at a line's end, that doesn't repeat a position (`freshReply`). From the first position beyond the guide, or where the
- * guide has no move, `beyond` plays. `choose`, when given, picks among the
- * guide's moves instead, and `beyond` plays where it picks none (a clean
+ * at a line's end, passing over one that comes back to a position the game
+ * has been in (`freshReply`). From the first position beyond the guide, or
+ * where the guide has no move, `beyond` plays. `choose`, when given, picks
+ * among the guide's moves instead, and `beyond` plays where it picks none (a clean
  * Practice run steers to lines not yet passed: `steering` in `marks.ts`).
  *
  * ```ts

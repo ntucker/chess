@@ -22,12 +22,12 @@
  *   learner's answer to the other side's mistake, or the moves after it,
  *   waits while they still have one to play (`learnerMoveAhead`): the notes
  *   on that mistake (`heldNote`), which then show with the answer
- *   (`mistakeNotes`), and the card of the other side's trap (`trapWaits`). Right after the
- *   learner's move the card shows what it was for: the move's notes, then
- *   those of the position it was played in, which can't be pointed at. On
- *   the opponent's turn it shows the opponent's candidates, and their
- *   previews, only with auto play off, since the learner has to pick one;
- *   with auto play the opponent just plays. Stockfish's moves stay hidden,
+ *   (`mistakeNotes`), and the card of the other side's trap (`trapWaits`).
+ *   Right after the learner's move the card shows what it was for: the
+ *   move's notes, then those of the position it was played in, which can't
+ *   be pointed at. On the opponent's turn it shows the opponent's
+ *   candidates, and their previews, only with auto play off, since the
+ *   learner has to pick one; with auto play the opponent just plays. Stockfish's moves stay hidden,
  *   and so do an opened guide's trap steps (`listsOpportunities`).
  *   Where the moves pick the opening (`picking`: the start, and the moves
  *   lessons share), nobody replies, so their candidates and previews show
@@ -291,8 +291,9 @@ export interface Guidance {
    */
   readonly opportunity?: Cue;
   /**
-   * The notes on `opportunity`'s mistake that waited for the answer
-   * (`heldNote`), once the learner has no move of its line left to play.
+   * The notes on `opportunity`'s mistake, once the learner has no move of its
+   * line left to play: some waited for the answer (`heldNote`). A trap's
+   * warning among them shows only with traps shown.
    */
   readonly mistakeNotes: readonly ShownNote[];
   /** The line has reached a guide line's end, and the headline tells it (see `newsShown`). */
@@ -578,7 +579,9 @@ export function guidance(input: GuidanceInput): Guidance {
       ? view.cue
       : undefined;
   const mistakeNotes =
-    opportunity && !cueMoveAhead(view, opportunity) ? view.cueNotes.filter(heldNote) : [];
+    opportunity && !cueMoveAhead(view, opportunity)
+      ? view.cueNotes.filter(({ note }) => switches.showTraps || !hasTrap(note))
+      : [];
   // The cue's own mistake: the cue comes right after it.
   const shownCue = acts?.cue ?? opportunity;
   const withCue = trap !== undefined && shownCue?.ply === trap.ply + 1;
@@ -840,9 +843,11 @@ function restingNotes(
 }
 
 /**
- * Whether `shown`, a note on the other side's marked mistake, waits in
- * Practice for the learner's answer, since it names it: any but a trap's
- * warning, which follows "show traps" (`beforeMove`). Example: the Berlin's
+ * Whether `shown`, a note on the other side's mistake, waits in Practice for
+ * the learner's answer, since it names it: any but a trap's warning, which
+ * follows "show traps" (`beforeMove`). It waits on a cue's mistake, which has
+ * an answer to find; previewed, where guidance can't tell, on any marked
+ * one. Example: the Berlin's
  * note on 5.Nxe5?, "kick the bishop with c6 and ...Qa5+ comes next", shows
  * once the learner has played 5...c6 and 6...Qa5+, or missed one.
  */

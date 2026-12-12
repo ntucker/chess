@@ -56,7 +56,12 @@ import {
 } from '@/lesson/select';
 import { initialScreen, screenReducer } from '@/lesson/screen';
 import { useLesson } from '@/lesson/useLesson';
-import { previewedCandidate, previewedGuideRow, previewedSetup } from '@/lesson/view';
+import {
+  previewedCandidate,
+  previewedGuideRow,
+  previewedSetup,
+  type ShownNote,
+} from '@/lesson/view';
 import { guideFamilies } from '@/opportunity/families';
 import { RATING_BANDS } from '@/lichess/explorer';
 import { MAIA_RATINGS } from '@/maia/ratings';
@@ -305,11 +310,10 @@ export function useLessonScreen({
   const preview = previewedCandidate(guidance.preview);
   const { acts, opportunity } = guidance;
   const trap = guidance.trapIn === 'card' ? guidance.trap : undefined;
+  const pastNote = (shown: ShownNote) => ({ lesson, shown, learner, playback });
   // The guide's note on the cue's mistake, once its punishment lands.
   const mistakeNote =
-    guidance.trapIn === 'cue' && guidance.trap
-      ? { lesson, shown: guidance.trap.note, learner, playback }
-      : undefined;
+    guidance.trapIn === 'cue' && guidance.trap ? pastNote(guidance.trap.note) : undefined;
   const cueFacts = useCueFacts(lesson, acts?.cue ?? opportunity, opponentBand(lesson, opponent));
   const cueStatus = acts && cueFacts && { replied: acts.replied, payoff: acts.payoff, ...cueFacts };
   // A guide opens with the whole game where it is.
@@ -548,10 +552,7 @@ export function useLessonScreen({
             mistake: cueFacts.mistake,
             reply: cueFacts.reply,
             tried: sanAt(opportunity.key, opportunity.tried),
-            notes: [
-              ...guidance.mistakeNotes.map((shown) => ({ lesson, shown, learner, playback })),
-              ...(mistakeNote ? [mistakeNote] : []),
-            ],
+            notes: [...guidance.mistakeNotes.map(pastNote), ...(mistakeNote ? [mistakeNote] : [])],
           }
         : null,
     // In Practice, only an open guide shows: its branches and their marks.

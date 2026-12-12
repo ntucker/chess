@@ -26,7 +26,7 @@ export function WideLesson({ model }: { readonly model: LessonScreenModel }) {
   const labelled = useLabelled();
   const sections = useSections();
   // Practice on the learner's turn often shows nothing between the headline and the scoresheet's
-  // rule. The opportunities bring a rule of their own.
+  // rule, so the headline's rule shows only above a card. The opportunities panel brings its own.
   const carded = !!(model.trap || model.cue || model.opportunity || model.moves || model.idea);
   return (
     <Stack style={sections}>
