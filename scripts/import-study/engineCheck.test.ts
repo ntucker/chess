@@ -122,6 +122,51 @@ describe('engineCheck', () => {
     expect(deep.lesson.positions[keyAfter('d4', 'd5')].moves[0].mistake).toBeDefined();
   });
 
+  it("keeps a trap the engine confirms with the engine's verdict, where the guide's was wrong", async () => {
+    // The guide calls the position after 2.c4? level; the engine sees Black a pawn and a half up.
+    const level = testLesson({
+      ...LESSON.positions,
+      [keyAfter('d4', 'd5')]: at([{ uci: uci('d4', 'd5', 'c4'), mistake: { verdict: 'equal' } }]),
+    });
+    const c4Loses = async (line: readonly string[], key: string) =>
+      key === keyAfter('d4', 'd5', 'c4')
+        ? scored({ score: 0.36, pawns: -1.5 })
+        : evaluate(line, key);
+    const { lesson, report } = await engineCheck(level, c4Loses);
+    expect(lesson.positions[keyAfter('d4', 'd5')].moves[0].mistake).toEqual({
+      verdict: 'blackClearly',
+    });
+    expect(report.marks).toEqual([]);
+    expect(report.verdicts).toEqual([
+      { mark: `${keyAfter('d4', 'd5')} c2c4`, said: 'equal', engine: 'blackClearly' },
+    ]);
+  });
+
+  it("drops a trap's mark where the engine has the side that erred ahead at its end", async () => {
+    // 2.c4 costs White, but the guide's line ends with White a pawn and a half up.
+    const level = testLesson({
+      ...LESSON.positions,
+      [keyAfter('d4', 'd5')]: at([
+        {
+          uci: uci('d4', 'd5', 'c4'),
+          mistake: { verdict: 'blackClearly', line: [uci('d4', 'd5', 'c4', 'e6')] },
+        },
+      ]),
+    });
+    const scores: Partial<Record<string, FinalAnalysis>> = {
+      [keyAfter('d4', 'd5', 'c4')]: scored({ score: 0.36, pawns: -1.5 }),
+      [keyAfter('d4', 'd5', 'c4', 'e6')]: scored({ score: 0.64, pawns: 1.5 }),
+    };
+    const { report } = await engineCheck(
+      level,
+      async (line, key) => scores[key] ?? evaluate(line, key),
+    );
+    expect(report.marks).toEqual([
+      { mark: `${keyAfter('d4', 'd5')} c2c4`, reason: 'ends blackClearly, engine +1.50' },
+    ]);
+    expect(report.verdicts).toEqual([]);
+  });
+
   it('keeps a side move on the way to a trap, beside a book move the engine keeps', async () => {
     const { lesson, report } = await engineCheck(TRAPPY, punished);
     const e5 = lesson.positions[keyAfter('d4')].moves[1];
@@ -489,6 +534,7 @@ describe('engineCheck', () => {
       cut: [],
       dropped: [],
       marks: [],
+      verdicts: [],
       refilled: { filled: [], ended: [] },
     });
   });

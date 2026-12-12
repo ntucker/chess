@@ -1,6 +1,9 @@
 /** What an import produced, for the person running it to judge. */
+import { LIVE_SITE } from '@/files/basePath';
 import { positionKey } from '@/game/replay';
 import type { Lesson, LessonSource } from '@/lesson/lesson';
+import type { LessonId } from '@/resources/lesson';
+import { positionHref } from '@/review/address';
 
 import type { ChapterNotes } from './extract';
 import type { SourceTally } from './merge';
@@ -107,3 +110,31 @@ export const reconsiderReport = (unmarked: readonly Reconsider[]) =>
         `  reconsider ${line} ${study}: ${reason ?? 'no reason kept'}; ${guide ?? 'a guide'} says "${words}"`,
     )
     .join('\n');
+
+/**
+ * The traps that lost their mark in `lesson`, as a page a person reads: each
+ * one's line, linked to the live lesson at its mistake, why the mark went,
+ * and the guide's words that draw it.
+ */
+export function reconsiderPage(lesson: Lesson, unmarked: readonly Reconsider[]): string {
+  const entries = unmarked.map(({ line, study, moves, ply, guide, words, reason }) => {
+    const { pathname, params } = positionHref(moves, ply, lesson.side, lesson.id as LessonId);
+    // Spaces as %20, as the app's own links write them, not URLSearchParams' +.
+    const query = new URLSearchParams(params).toString().replaceAll('+', '%20');
+    const quote = words.split('\n').map((text) => `> ${text}`.trimEnd());
+    return [
+      `## [${line} ${study}](${LIVE_SITE}${pathname}?${query})`,
+      '',
+      `Stockfish: ${reason ?? 'no reason kept'}. ${guide ?? 'A guide'} says:`,
+      '',
+      ...quote,
+    ].join('\n');
+  });
+  return [
+    `# ${lesson.title}: traps to reconsider`,
+    '',
+    "Traps a guide draws whose mark the importer took off, with the guide's words, for a person to judge. Each import of the lesson writes this page again.",
+    '',
+    ...entries.flatMap((entry) => [entry, '']),
+  ].join('\n');
+}

@@ -199,6 +199,9 @@ export interface UnmarkedTrap {
   readonly mark: string;
   readonly line: string;
   readonly study: string;
+  /** The moves from the lesson's start through the trap, and how many of them reach its mistake. */
+  readonly moves: readonly Uci[];
+  readonly ply: number;
   /** The guide's note that draws it, for a person to weigh against `reason`. */
   readonly note: StudyNote;
   readonly reason?: string;
@@ -267,7 +270,15 @@ export function settleMistakes(
     if (!move?.mistake) {
       const mark = markId(at, moves[0]);
       const reason = refused.get(mark);
-      unmarked.push({ mark, line, study, note, ...(reason && { reason }) });
+      unmarked.push({
+        mark,
+        line,
+        study,
+        moves: [...route, ...moves],
+        ply: route.length + 1,
+        note,
+        ...(reason && { reason }),
+      });
       continue;
     }
     const shownMoves = mistakeLine(settled, at, move);

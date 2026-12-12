@@ -61,7 +61,7 @@
  * as many threads; the lesson is the same for any number.
  */
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { INITIAL_FEN } from 'chessops/fen';
@@ -108,7 +108,7 @@ import { boardScores, guideSetups, SETUP_BUDGET } from './guideSetups';
 import { lichessFetch } from './lichessFetch';
 import { addPopularity, lichessExplorer, type LichessExplorer } from './popularity';
 import { indexedWith, readLessonFile, registered, writeIndex } from './register';
-import { type Reconsider, reconsiderReport, report, sourceReport } from './report';
+import { type Reconsider, reconsiderPage, reconsiderReport, report, sourceReport } from './report';
 import { nodeStockfish } from './stockfish';
 import {
   parseStudy,
@@ -133,6 +133,8 @@ import { wikibooksPgn } from './wikibooks';
 const ROOT = join(__dirname, '../..');
 const INDEX_FILE = join(ROOT, 'assets/lessons/index.json');
 
+/** Each lesson's traps that lost their mark, as a page for a person (`reconsiderPage`). */
+const RECONSIDER = join(ROOT, 'scripts/import-study/reconsider');
 const CACHE = process.env.IMPORT_STUDY_CACHE ?? join(ROOT, '.cache/import-study');
 const STUDY_FLAGS = ['--no-model', '--no-popularity'];
 /** The engines the set-up step searches on; checked here so a bad value stops the run before any request. */
@@ -250,7 +252,12 @@ async function main() {
     const words = note.original ?? note.text;
     return { ...trap, words, ...(guide && { guide }), ...(reason && { reason }) };
   });
-  if (unmarked.length > 0) console.log(reconsiderReport(unmarked));
+  const reconsiderFile = join(RECONSIDER, `${lesson.id}.md`);
+  if (unmarked.length > 0) {
+    console.log(reconsiderReport(unmarked));
+    mkdirSync(RECONSIDER, { recursive: true });
+    writeFileSync(reconsiderFile, reconsiderPage(lesson, unmarked));
+  } else rmSync(reconsiderFile, { force: true });
   console.log(
     `mistakes: ${traps.length} traps in the notes, ${built.tried.size} marked, ${changed.length} with the guide's line in place of the study's, ${unmarked.length} whose mark went (${engineFile})`,
   );

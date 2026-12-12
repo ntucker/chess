@@ -95,6 +95,8 @@ export interface EngineReport {
   readonly dropped: readonly { line: string; text: string; reason: string }[];
   /** The marks it overruled (`markId`), and why. */
   readonly marks: readonly { mark: string; reason: string }[];
+  /** The marks whose verdict the engine corrected (`markId`): what the guide said, and the engine's. */
+  readonly verdicts: readonly { mark: string; said: Verdict; engine: Verdict }[];
   /** What `fillBook` picked, or ended, again where the engine overruled one of several guide moves. */
   readonly refilled: FillReport;
 }
@@ -123,8 +125,16 @@ export async function engineCheck(
     dropped: [] as { line: string; text: string; reason: string }[],
   };
 
-  const overruledMarks = await overruledMistakes(marked, lines, deepEvaluation, report.dropped);
-  const { lesson, dropped } = withoutMarks(marked, new Set(overruledMarks.keys()));
+  const { overruled: overruledMarks, verdicts } = await overruledMistakes(
+    marked,
+    lines,
+    deepEvaluation,
+    report.dropped,
+  );
+  const { lesson, dropped } = withoutMarks(
+    withVerdicts(marked, verdicts),
+    new Set(overruledMarks.keys()),
+  );
   for (const { at, text } of dropped) {
     const line = sans(lesson, lines.get(at)?.line ?? []);
     report.dropped.push({ line, text, reason: 'names a mistake whose mark went' });
@@ -232,6 +242,7 @@ export async function engineCheck(
     report: {
       ...report,
       marks: [...overruledMarks].map(([mark, reason]) => ({ mark, reason })),
+      verdicts: [...verdicts].map(([mark, { said, engine }]) => ({ mark, said, engine })),
       refilled: refilled.report,
     },
   };
@@ -536,7 +547,7 @@ async function overruled(
       if (apart(idea.value, engine)) return `says ${idea.value}, engine ${describe(engine)}`;
     }
     if (idea.type === 'line') {
-      const reason = await lineOverruled(pos, line, idea.moves, idea.verdict, evaluation);
+      const { reason } = await lineEnd(pos, line, idea.moves, idea.verdict, evaluation);
       if (reason) return `line ${reason}`;
     }
   }
@@ -544,54 +555,73 @@ async function overruled(
 }
 
 /**
- * Why the engine overrules `verdict` where `moves` from `pos`, after `line`,
- * end ("ends whiteWinning, engine 0.3"), or undefined when it doesn't.
+ * How the engine scores the position where `moves` from `pos`, after `line`,
+ * end, and why it overrules `verdict` there ("ends whiteWinning, engine 0.3"),
+ * where it does.
  */
-async function lineOverruled(
+async function lineEnd(
   pos: Chess,
   line: readonly Uci[],
   moves: readonly Uci[],
   verdict: Verdict,
   evaluation: CachedEvaluation,
-): Promise<string | undefined> {
+): Promise<{ engine: Evaluation; reason?: string }> {
   const end = moves.reduce(played, pos);
   const engine = (await evaluation([...line, ...moves], end)).lines[0].evaluation;
-  return apart(verdict, engine) ? `ends ${verdict}, engine ${describe(engine)}` : undefined;
+  return apart(verdict, engine)
+    ? { engine, reason: `ends ${verdict}, engine ${describe(engine)}` }
+    : { engine };
 }
+
+/** Whether `engine` has the side that didn't err, `erring`'s opponent, ahead. */
+const punisherAhead = (engine: Evaluation, erring: Color) =>
+  Math.sign(engineStep(engine)) === (erring === 'white' ? -1 : 1);
 
 /**
  * The marks `search` (`engineCheck`'s deeper search, else its quick one) overrules, by
  * `markId`, each reported in `dropped`: its move is best or good where it is
- * played, or its verdict is apart from the engine's where its line ends.
+ * played, or its verdict is apart from the engine's where its line ends. Where
+ * the engine still calls the move an error and the punishing side ahead there,
+ * the trap holds and only its verdict was wrong: the mark stays with the
+ * engine's (`verdicts`). The Italian's 5.Nxe4? d5, written as "equal", leaves
+ * Black 1.3 pawns up.
  */
 async function overruledMistakes(
   lesson: Lesson,
   lines: ReadonlyMap<PositionKey, { line: Uci[]; pos: Chess }>,
   search: CachedEvaluation,
   dropped: { line: string; text: string; reason: string }[],
-): Promise<Map<string, string>> {
+): Promise<{
+  overruled: Map<string, string>;
+  verdicts: Map<string, { said: Verdict; engine: Verdict }>;
+}> {
   const overruled = new Map<string, string>();
+  const verdicts = new Map<string, { said: Verdict; engine: Verdict }>();
   for (const [key, position] of Object.entries(lesson.positions)) {
     const at = lines.get(key);
     if (!at) continue;
     for (const move of position.moves) {
       if (!move.mistake) continue;
       const { verdict } = move.mistake;
+      const mark = markId(key, move.uci);
       const quality = judgeMove(
         await search(at.line, at.pos),
         await search([...at.line, move.uci], played(at.pos, move.uci)),
         move.uci,
         at.pos.turn,
       );
-      const moves = mistakeLine(lesson, key, move);
-      const reason =
-        quality === 'best' || quality === 'good'
-          ? `is ${quality}`
-          : verdict && verdict !== 'losesMaterial'
-            ? await lineOverruled(at.pos, at.line, moves, verdict, search)
-            : undefined;
+      let reason = quality === 'best' || quality === 'good' ? `is ${quality}` : undefined;
+      if (!reason && verdict && verdict !== 'losesMaterial') {
+        const moves = mistakeLine(lesson, key, move);
+        const end = await lineEnd(at.pos, at.line, moves, verdict, search);
+        if (end.reason && isMistake(quality) && punisherAhead(end.engine, at.pos.turn)) {
+          verdicts.set(mark, { said: verdict, engine: VERDICTS[engineStep(end.engine)] });
+          continue;
+        }
+        reason = end.reason;
+      }
       if (!reason) continue;
-      overruled.set(markId(key, move.uci), reason);
+      overruled.set(mark, reason);
       dropped.push({
         line: sans(lesson, at.line),
         text: `mistake ${san(at.pos, move.uci)}`,
@@ -599,7 +629,27 @@ async function overruledMistakes(
       });
     }
   }
-  return overruled;
+  return { overruled, verdicts };
+}
+
+/** `lesson` with each mark in `verdicts` (by `markId`) given the engine's verdict. */
+function withVerdicts(lesson: Lesson, verdicts: ReadonlyMap<string, { engine: Verdict }>): Lesson {
+  if (verdicts.size === 0) return lesson;
+  const positions = Object.fromEntries(
+    Object.entries(lesson.positions).map(([key, position]) => [
+      key,
+      {
+        ...position,
+        moves: position.moves.map((move) => {
+          const corrected = move.mistake && verdicts.get(markId(key, move.uci));
+          return corrected
+            ? { ...move, mistake: { ...move.mistake, verdict: corrected.engine } }
+            : move;
+        }),
+      },
+    ]),
+  );
+  return { ...lesson, positions };
 }
 
 /**
