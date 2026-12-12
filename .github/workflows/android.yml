@@ -15,7 +15,8 @@ permissions:
 
 env:
   # The release that always holds main's newest build. Its tag stays at the
-  # first build's commit; the release notes name each build's.
+  # first build's commit, so GitHub keeps showing the first build's date; the
+  # title names each build's date and commit instead.
   TAG: android
   # README.md links to this file on that release.
   APK: opening-night.apk
@@ -116,8 +117,9 @@ jobs:
       - name: Publish to the release
         if: steps.newest.outputs.newest
         run: |
+          title="Android app · $(date -u '+%Y-%m-%d %H:%M UTC') · ${GITHUB_SHA::7}"
           gh release view "$TAG" > /dev/null 2>&1 \
-            || gh release create "$TAG" --target "$GITHUB_SHA" --title 'Android app (newest main)' --notes ''
+            || gh release create "$TAG" --target "$GITHUB_SHA" --title "$title" --notes ''
           # The new file goes up under another name, then takes the fixed one,
           # so the link is missing only between the delete and the rename.
           mv "$APK" "next-$APK"
@@ -129,4 +131,4 @@ jobs:
           [ -n "$next" ]
           [ -z "$old" ] || gh api -X DELETE "repos/$GH_REPO/releases/assets/$old"
           gh api -X PATCH "repos/$GH_REPO/releases/assets/$next" -f name="$APK" > /dev/null
-          gh release edit "$TAG" --notes "Built from $GITHUB_SHA on $(date -u '+%Y-%m-%d %H:%M UTC')."
+          gh release edit "$TAG" --title "$title" --notes "Built from $GITHUB_SHA."
