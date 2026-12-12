@@ -94,7 +94,14 @@ export interface EngineReport {
 export async function engineCheck(
   marked: Lesson,
   evaluate: Evaluate,
-  { gambit = false }: { readonly gambit?: boolean } = {},
+  {
+    gambit = false,
+    deeper,
+  }: {
+    readonly gambit?: boolean;
+    /** A deeper search, which judges a marked mistake the quick one calls no error. */
+    readonly deeper?: Evaluate;
+  } = {},
 ): Promise<{ lesson: Lesson; report: EngineReport }> {
   const lines = linesTo(marked);
   const evaluation = cachedEvaluation(evaluate);
@@ -106,7 +113,13 @@ export async function engineCheck(
     dropped: [] as { line: string; text: string; reason: string }[],
   };
 
-  const overruledMarks = await overruledMistakes(marked, lines, evaluation, report.dropped);
+  const overruledMarks = await overruledMistakes(
+    marked,
+    lines,
+    evaluation,
+    deeper && cachedEvaluation(deeper),
+    report.dropped,
+  );
   const { lesson, dropped } = withoutMarks(marked, overruledMarks);
   for (const { at, text } of dropped) {
     const line = sans(lesson, lines.get(at)?.line ?? []);
@@ -434,6 +447,7 @@ async function overruledMistakes(
   lesson: Lesson,
   lines: ReadonlyMap<PositionKey, { line: Uci[]; pos: Chess }>,
   evaluation: CachedEvaluation,
+  deeper: CachedEvaluation | undefined,
   dropped: { line: string; text: string; reason: string }[],
 ): Promise<Set<string>> {
   const overruled = new Set<string>();
@@ -443,19 +457,25 @@ async function overruledMistakes(
     for (const move of position.moves) {
       if (!move.mistake) continue;
       const { verdict } = move.mistake;
-      const quality = judgeMove(
-        await evaluation(at.line, at.pos),
-        await evaluation([...at.line, move.uci], played(at.pos, move.uci)),
-        move.uci,
-        at.pos.turn,
-      );
+      const judge = async (search: CachedEvaluation) =>
+        judgeMove(
+          await search(at.line, at.pos),
+          await search([...at.line, move.uci], played(at.pos, move.uci)),
+          move.uci,
+          at.pos.turn,
+        );
+      const noError = (quality: string | undefined) => quality === 'best' || quality === 'good';
+      // A quick search can miss the punishment, so the deeper one judges the mark and its
+      // line then: 14...c6 in the Italian's Møller Attack loses to 15.Nxf7.
+      const quick = await judge(evaluation);
+      const search = deeper && noError(quick) ? deeper : evaluation;
+      const quality = search === evaluation ? quick : await judge(search);
       const moves = mistakeLine(lesson, key, move);
-      const reason =
-        quality === 'best' || quality === 'good'
-          ? `is ${quality}`
-          : verdict && verdict !== 'losesMaterial'
-            ? await lineOverruled(at.pos, at.line, moves, verdict, evaluation)
-            : undefined;
+      const reason = noError(quality)
+        ? `is ${quality}`
+        : verdict && verdict !== 'losesMaterial'
+          ? await lineOverruled(at.pos, at.line, moves, verdict, search)
+          : undefined;
       if (!reason) continue;
       overruled.add(markId(key, move.uci));
       dropped.push({

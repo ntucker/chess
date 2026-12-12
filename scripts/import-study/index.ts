@@ -71,13 +71,14 @@ import { checkLesson } from '@/lesson/check';
 import { withBestPlay, withMeasures, writeSetups } from '@/lesson/finds';
 import type { Lesson } from '@/lesson/lesson';
 import { keepMistakeLines } from '@/lesson/mistakes';
+import { APP_SEARCH } from '@/stockfish/engine';
 import { RATING_BANDS } from '@/lichess/explorer';
 import { lessonIndex } from '@/lesson/openings';
 
 import { convertChapters, convertReport } from './convert';
 import { claudeCli } from './convert/claude';
 import { withoutEmptyVariations } from './emptyVariations';
-import { engineCheck, ENGINES_OWN, type Evaluate, fillBook, sans } from './engineCheck';
+import { engineCheck, ENGINES_OWN, fillBook, sans } from './engineCheck';
 import { explainBookMoves, explainCli, explainReport } from './explain';
 import { explainSetups, setupCli, setupsReport } from './explain/setups';
 import { extractChapter } from './extract';
@@ -104,7 +105,7 @@ import { lichessFetch } from './lichessFetch';
 import { addPopularity, lichessExplorer, type LichessExplorer } from './popularity';
 import { indexedWith, readLessonFile, registered, writeIndex } from './register';
 import { report, sourceReport } from './report';
-import { nodeStockfish } from './stockfish';
+import { nodeStockfish, type NodeStockfish } from './stockfish';
 import {
   parseStudy,
   withoutLeadComments,
@@ -199,11 +200,13 @@ async function main() {
   if (merged.start !== INITIAL_FEN)
     throw new Error('The engine plays lines from the standard start');
   const stockfish = await nodeStockfish(answersPath(info.id, '-stockfish'));
+  // The app's own search, for a trap the quick search calls no error: the app tells the learner its verdict.
+  const deeper = await nodeStockfish(answersPath(info.id, '-traps'), APP_SEARCH);
   const engineFile = join(CACHE, `${merged.id}-engine.json`);
   // Why each trap lost its mark, from the build that took it off.
   const reasons = new Map<string, string>();
   const built = await buildKeepingMarks(async (keep) => {
-    const checked = await checkTraps(merged, keep, stockfish.evaluate, study.engineCheck);
+    const checked = await checkTraps(merged, keep, stockfish, deeper, study.engineCheck);
     for (const { mark, reason } of checked.settled.unmarked) if (reason) reasons.set(mark, reason);
     return checked;
   });
@@ -307,8 +310,10 @@ async function main() {
   lesson = named.lesson;
   console.log(`variations dropped for naming no position: ${named.dropped.join(', ') || 'none'}`);
   stockfish.stop();
+  deeper.stop();
   // A run without the model can miss answers a run with it used, so it must not drop them.
-  if (callModel) for (const answers of [cli, explainer, setupNamer, stockfish]) answers.saveUsed();
+  if (callModel)
+    for (const answers of [cli, explainer, setupNamer, stockfish, deeper]) answers.saveUsed();
   if (counting) {
     lesson = await addPathCounts(lesson, finds, explorer.ask);
     lesson = await withPopularity(lesson, explorer);
@@ -334,13 +339,17 @@ async function main() {
 async function checkTraps(
   merged: StudyLesson,
   keep: ReadonlySet<string> | undefined,
-  evaluate: Evaluate,
+  { evaluate }: Pick<NodeStockfish, 'evaluate'>,
+  deeper: Pick<NodeStockfish, 'evaluate'>,
   engine: (typeof STUDIES)[string]['engineCheck'],
 ) {
   const marked = markMistakes(merged, keep);
   const filled = await fillBook(marked.lesson, evaluate);
   const checked = engine
-    ? await engineCheck(filled.lesson, evaluate, { gambit: engine === 'gambit' })
+    ? await engineCheck(filled.lesson, evaluate, {
+        gambit: engine === 'gambit',
+        deeper: deeper.evaluate,
+      })
     : undefined;
   const settled = settleMistakes(checked?.lesson ?? filled.lesson, marked.traps);
   return {
@@ -355,12 +364,13 @@ async function checkTraps(
 
 /**
  * A lesson's committed answers file for one step: `''` holds the model's
- * conversions, and `-explain`, `-setups`, `-stockfish` and `-explorer` the other steps'
+ * conversions, and `-explain`, `-setups`, `-stockfish`, `-traps` (the app's search of
+ * marked traps) and `-explorer` the other steps'
  * answers, so a rerun rebuilds the same lesson file.
  */
 const answersPath = (
   lessonId: string,
-  step: '' | '-explain' | '-setups' | '-stockfish' | '-explorer' = '',
+  step: '' | '-explain' | '-setups' | '-stockfish' | '-traps' | '-explorer' = '',
 ) => join(ROOT, `scripts/import-study/answers/${lessonId}${step}.jsonl`);
 
 /**

@@ -93,6 +93,19 @@ describe('engineCheck', () => {
     });
   });
 
+  it('judges a trap the quick search calls no error by the deeper one', async () => {
+    // The quick search calls 2.c4 best; the deeper one sees Black take over.
+    const deeper = async (line: readonly string[], key: string): Promise<FinalAnalysis> =>
+      key === keyAfter('d4', 'd5', 'c4')
+        ? scored({ score: 0.3, pawns: -1.2 })
+        : evaluate(line, key);
+    const quick = await engineCheck(LESSON, evaluate);
+    expect(quick.report.dropped.map(({ text }) => text)).toContain('mistake c4');
+    const deep = await engineCheck(LESSON, evaluate, { deeper });
+    expect(deep.report.dropped.map(({ text }) => text)).not.toContain('mistake c4');
+    expect(deep.lesson.positions[keyAfter('d4', 'd5')].moves[0].mistake).toBeDefined();
+  });
+
   it('keeps a side move on the way to a trap, beside a book move the engine keeps', async () => {
     // White's 2.dxe5, marked a mistake, makes 1...e5 a trappy side move beside 1...d5.
     const trappy = testLesson({
