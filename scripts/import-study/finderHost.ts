@@ -9,7 +9,8 @@
  * band's Maia network (`maiaForBand`) estimating where too few games reach a
  * position (`Answers.estimate`), or, for a run from a position, Maia at a
  * rating (./maia.ts), whose shares are estimates and never thin. Maia's are
- * worked out again on each run and kept only in memory.
+ * worked out again on each run, on as many threads as the run has engines,
+ * and kept only in memory.
  * Stockfish's searches come from the app's engine in Node: sketches stop at the
  * first whole depth of `SKETCH_DEPTH` (ranking more moves where a request
  * needs more than the app's search: `widerRanks`), full searches are the
@@ -28,7 +29,6 @@ import { type Analysis, SKETCH_DEPTH, sketched } from '@/evaluation/evaluation';
 import type { Lesson, PositionKey, Uci } from '@/lesson/lesson';
 import { guideOrder } from '@/lesson/mistakes';
 import { findOpportunities, type FinderInput, type FinderResult } from '@/opportunity/finder';
-import type { MaiaRating } from '@/maia/ratings';
 import { MIN_GAMES } from '@/opportunity/limits';
 import {
   type Answers,
@@ -47,7 +47,7 @@ import { APP_SEARCH, widerRanks } from '@/stockfish/engine';
 
 import { answersFile } from './jsonLines';
 import { shareRunning } from './shareRunning';
-import { nodeMaiaShares } from './maia';
+import { type MaiaThreads, maiaThreads } from './maia';
 import { type ExplorerAnswer, lichessExplorer, type LichessExplorer } from './popularity';
 import { nodeStockfish, type NodeStockfish } from './stockfish';
 
@@ -184,6 +184,11 @@ async function hosts(
     () => true,
   );
   const engine = await nodeStockfish(path('full'), APP_SEARCH, engines);
+  const maia = maiaThreads(engines);
+  const stop = () => {
+    engine.stop();
+    maia.stop();
+  };
   // The sketches being searched, by `sketchId`: a host asking for one waits for it.
   const sketching = shareRunning<void>();
   let searched = 0;
@@ -216,8 +221,8 @@ async function hosts(
       if (++searched % 50 === 0) console.log(`${searched} searches`);
     };
     return sources.map((source): FinderHost => {
-      const repliesAt = replySource(source, explorer);
-      const estimateAt = replySource(estimateSource(source), explorer);
+      const repliesAt = replySource(source, explorer, maia);
+      const estimateAt = replySource(estimateSource(source), explorer, maia);
       // By position. Maia reads the moves before a position too, so a Maia run keeps
       // the answer from the first move order that reaches it.
       const replies = new Map<string, SourceReplies>();
@@ -227,15 +232,23 @@ async function hosts(
         if (kind === 'replies') replies.set(spot.key, await repliesAt(spot));
         else estimates.set(spot.key, await estimateAt(spot));
       };
-      /** Gets every missing answer: the replies one at a time (the explorer is paced), Stockfish's beside them on the engines. */
+      /**
+       * Gets every missing answer: lichess's replies one at a time, so a scout that
+       * stops sends no more (the explorer is paced), Maia's and Stockfish's beside
+       * them on their threads. They may arrive in any order: `settle` asks for each
+       * position once a round, so no two answers here go to one position.
+       */
       const answer = async (requests: readonly Request[]) => {
-        const isReplies = ({ kind }: Request) => isRepliesRequest(kind);
-        const asked = async () => {
-          for (const request of requests.filter(isReplies)) await ask(request);
+        const isPaced = ({ kind }: Request) => source.from === 'lichess' && kind === 'replies';
+        const paced = requests.filter(isPaced);
+        const askPaced = async () => {
+          for (const request of paced) await ask(request);
         };
         await Promise.all([
-          asked(),
-          ...requests.filter((request) => !isReplies(request)).map(search),
+          askPaced(),
+          ...requests
+            .filter((request) => !isPaced(request))
+            .map((request) => (isRepliesRequest(request.kind) ? ask(request) : search(request))),
         ]);
       };
       return {
@@ -246,33 +259,28 @@ async function hosts(
           guideMoves,
         },
         answer,
-        stop: engine.stop,
+        stop,
       };
     });
   };
-  return { hosts: hostSet(), scouts: hostSet, stop: engine.stop };
+  return { hosts: hostSet(), scouts: hostSet, stop };
 }
 
 /**
  * The replies at a position from `source`; lichess's come from `explorer`,
- * one for every band, so its pacing holds across them.
+ * one for every band, so its pacing holds across them, and Maia's from `maia`.
  */
 function replySource(
   source: ReplySource,
   explorer: LichessExplorer | undefined,
+  maia: MaiaThreads,
 ): (spot: Spot) => Promise<SourceReplies> {
   if (source.from === 'maia') {
-    const replies = maiaRepliesAt(source.rating);
-    return async ({ line }) => replies(line);
+    const { rating } = source;
+    return async ({ line }) => maiaReplies(await maia.shares(rating, line));
   }
   if (!explorer) throw new Error('A lichess source needs the explorer');
   return async ({ key }) => explorerReplies(key, await explorer.ask(key, source.band));
-}
-
-/** Maia `rating`'s replies after a line from the start (`nodeMaiaShares`), as the finder's. */
-export function maiaRepliesAt(rating: MaiaRating): (line: readonly Uci[]) => SourceReplies {
-  const shares = nodeMaiaShares(rating);
-  return (line) => maiaReplies(shares(line));
 }
 
 /** The explorer's answer at `key` as the finder's replies (`repliesFrom`, thin under `MIN_GAMES`). */

@@ -57,8 +57,8 @@
  * the first crawl of the Caro-Kann takes about four hours; a stopped crawl
  * resumes from the explorer's answers file. The set-up step searches on
  * IMPORT_ENGINES Stockfish engines side by side (default 1; each
- * single-threaded, so up to one per core); the lesson is the same for any
- * number.
+ * single-threaded, so up to one per core), and works out Maia's estimates on
+ * as many threads; the lesson is the same for any number.
  */
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
