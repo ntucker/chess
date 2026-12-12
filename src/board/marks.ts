@@ -27,24 +27,35 @@ export interface BoardMarks {
 const dashedBrush = (tone: Tone) => `${tone}-dashed`;
 
 /**
- * Chessground's brushes for `board`, by name: each tone, solid and dashed.
- * Chessground can't dash an arrow, so a dashed brush is the same color under
- * another name, and Board.css dashes the arrows that use it.
- *
- * Chessground gives an arrow's head the id `arrowhead-<brush key>`, and the
- * page draws an arrow with the first element of that id. A board on a screen
- * left underneath stays mounted but hidden, and a hidden arrowhead draws
- * nothing, so each board keys its brushes by its own `board` id.
+ * Chessground's brush for each tone, solid and dashed. Chessground can't dash
+ * an arrow, so a dashed brush is the same color under another name, and
+ * Board.css dashes the arrows that use it.
  */
-export const toneBrushes = (board: string): Record<string, DrawBrush> =>
+export const toneBrushes: Record<string, DrawBrush> = Object.fromEntries(
+  TONES.flatMap((tone) =>
+    [tone, dashedBrush(tone)].map((key): [string, DrawBrush] => [
+      key,
+      { key, color: toneColors[tone], opacity: 1, lineWidth: 10 },
+    ]),
+  ),
+);
+
+/**
+ * `brushes` keyed apart for the board `boardId`. Chessground ids each
+ * arrowhead `arrowhead-<key>`, and ids are page-wide: a board on a screen left
+ * underneath stays mounted but hidden, and its hidden arrowheads would stand
+ * in for the shown board's.
+ */
+export const boardBrushes = <Brushes extends Record<string, DrawBrush>>(
+  brushes: Brushes,
+  boardId: string,
+): Brushes =>
   Object.fromEntries(
-    TONES.flatMap((tone) =>
-      [tone, dashedBrush(tone)].map((name): [string, DrawBrush] => [
-        name,
-        { key: `${board}-${name}`, color: toneColors[tone], opacity: 1, lineWidth: 10 },
-      ]),
-    ),
-  );
+    Object.entries(brushes).map(([name, brush]) => [
+      name,
+      { ...brush, key: `${boardId}-${brush.key}` },
+    ]),
+  ) as Brushes;
 
 /** How `drawings` look on a board seen from `orientation`'s side. */
 export function boardMarks(drawings: readonly Drawing[], orientation: Color): BoardMarks {

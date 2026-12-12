@@ -27,7 +27,7 @@ import {
   type KingPart,
   MOVE_MS,
 } from '@/board/endingAct';
-import { type BoardMarks, boardMarks, toneBrushes } from '@/board/marks';
+import { boardBrushes, type BoardMarks, boardMarks, toneBrushes } from '@/board/marks';
 import { type BoardPointer, type Drag, watchBoardPointer, watchDrag } from '@/board/pointer';
 import {
   NO_PREVIEW,
@@ -127,8 +127,7 @@ export default function Board({
 }: BoardProps) {
   const element = useRef<HTMLDivElement>(null);
   const api = useRef<Api>(null);
-  // Names this board's arrowheads apart (`toneBrushes`), kept to characters an id takes as is.
-  const brushId = useId().replace(/[^\w-]/g, '');
+  const boardId = useId();
   // Chessground and the pointer listeners keep the callbacks they were given.
   const handleMove = useEffectEvent((from: string, to: string) => onMove(from, to));
   const squareAt = (x: number, y: number) =>
@@ -257,8 +256,10 @@ export default function Board({
       },
       movable: { ...position.movable, events: { after: (from, to) => handleMove(from, to) } },
       // Added to chessground's own brushes, which it keeps.
-      drawable: { brushes: toneBrushes(brushId) as DrawBrushes },
+      drawable: { brushes: toneBrushes as DrawBrushes },
     });
+    // Every brush, chessground's own included, so arrows drawn by hand keep their heads too.
+    board.set({ drawable: { brushes: boardBrushes(board.state.drawable.brushes, boardId) } });
     api.current = board;
     // The first paint is reported once, after the board has painted at a
     // size (a frame's callbacks run before it paints, so the second frame's

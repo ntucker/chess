@@ -4,7 +4,7 @@ import { toneColors } from '@/theme/drawingTones';
 import { qualityLooks } from '@/theme/moveQuality';
 
 import type { Drawing } from './drawing';
-import { boardMarks, toneBrushes } from './marks';
+import { boardBrushes, boardMarks, toneBrushes } from './marks';
 
 describe('boardMarks', () => {
   it('draws nothing for no drawings', () => {
@@ -28,14 +28,17 @@ describe('boardMarks', () => {
       { orig: 'g1', dest: 'f3', brush: 'main', label: undefined },
       { orig: 'c8', dest: 'f5', brush: 'plan-dashed', label: { text: '2' } },
     ]);
-    const brushes = toneBrushes('r1');
-    expect(brushes['plan-dashed'].color).toBe(toneColors.plan);
-    expect(brushes.plan.color).toBe(toneColors.plan);
+    expect(toneBrushes['plan-dashed'].color).toBe(toneColors.plan);
+    expect(toneBrushes.plan.color).toBe(toneColors.plan);
   });
 
   it("keys each board's brushes apart, so a hidden board's arrowheads never stand in", () => {
-    expect(toneBrushes('r1').engine.key).toBe('r1-engine');
-    expect(toneBrushes('r2')['plan-dashed'].key).toBe('r2-plan-dashed');
+    const green = { key: 'g', color: '#15781B', opacity: 1, lineWidth: 10 };
+    expect(boardBrushes({ ...toneBrushes, green }, '_r_1_')).toMatchObject({
+      engine: { key: '_r_1_-engine', color: toneColors.engine },
+      'plan-dashed': { key: '_r_1_-plan-dashed' },
+      green: { key: '_r_1_-g', color: green.color },
+    });
   });
 
   it('gives each tone a #rrggbb color, so the board tint can append an alpha', () => {
