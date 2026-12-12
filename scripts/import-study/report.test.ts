@@ -54,7 +54,7 @@ describe('reconsiderPage', () => {
         '',
         '- [1.d4 d5 2.c4](https://ntucker.github.io/chess/lesson/test?moves=d2d4+d7d5+c2c4): the guide said equal, Stockfish Black clearly better.',
         '',
-        '  A note that went for stating the other side:',
+        "  A note that went for repeating the guide's side:",
         '',
         '  > 2.c4 is level.',
         '',

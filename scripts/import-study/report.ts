@@ -162,7 +162,7 @@ export function reconsiderPage(
       `- ${link(sans(lesson, moves), moves, moves.length)}: the guide said ${verdictWords(said)}, Stockfish ${verdictWords(engine)}.`,
       ...notes.flatMap(({ text, went }) => [
         '',
-        went ? '  A note that went for stating the other side:' : '  A note that names it:',
+        went ? "  A note that went for repeating the guide's side:" : '  A note that names it:',
         '',
         ...quoted(text).map((row) => `  ${row}`),
       ]),

@@ -83,8 +83,8 @@ type CutLine = { line: string; moves: readonly string[]; positions: number };
 /**
  * A mark (`markId`) whose verdict the engine corrected: the moves from the
  * lesson's start through the marked move, the guide's verdict and the
- * engine's, and the notes naming it, each `went` where it stated another side
- * than the engine's.
+ * engine's, and the notes naming it, each `went` where it repeated the
+ * guide's side and not the engine's.
  */
 export interface CorrectedVerdict {
   readonly mark: string;
@@ -146,14 +146,14 @@ export async function engineCheck(
     deepEvaluation,
     report.dropped,
   );
-  // A note naming a corrected mark goes where its words state another side
-  // than the engine's verdict, as it went with the mark before.
+  // A note naming a corrected mark goes where its words repeat the guide's
+  // side and not the engine's, as it went with the mark before.
   const { lesson, dropped, kept } = withoutMarks(
     withVerdicts(marked, verdicts),
     new Set(overruledMarks.keys()),
     (mark, note) => {
       const corrected = verdicts.get(mark);
-      return !corrected || !statesOtherSide(note.text, corrected.engine, marked.side);
+      return !corrected || !repeatsGuide(note.text, corrected, marked.side);
     },
   );
   for (const { at, text, mark } of dropped) {
@@ -163,7 +163,7 @@ export async function engineCheck(
       line,
       text,
       reason: corrected
-        ? `states another side than the engine's ${corrected.engine}`
+        ? `repeats the guide's ${corrected.said}, engine ${corrected.engine}`
         : 'names a mistake whose mark went',
     });
   }
@@ -609,15 +609,30 @@ async function lineEnd(
     : { engine };
 }
 
-/** Whether `text` (whose "you" is `learner`) states verdicts and none on `verdict`'s side. */
-function statesOtherSide(text: string, verdict: Verdict, learner: Color): boolean {
+/**
+ * Whether `text` (whose "you" is `learner`) states the guide's side (`said`)
+ * of a corrected verdict and not the engine's. Other verdicts it states may
+ * be about another position, such as the one before the mistake.
+ */
+function repeatsGuide(
+  text: string,
+  { said, engine }: { said: Verdict; engine: Verdict },
+  learner: Color,
+): boolean {
   const stated = textVerdicts(text, learner);
-  return stated.size > 0 && !stated.has(direction(verdict));
+  return (
+    direction(said) !== direction(engine) &&
+    stated.has(direction(said)) &&
+    !stated.has(direction(engine))
+  );
 }
 
-/** Whether `engine` has the side that didn't err, `erring`'s opponent, ahead. */
-const punisherAhead = (engine: Evaluation, erring: Color) =>
-  Math.sign(engineStep(engine)) === (erring === 'white' ? -1 : 1);
+/** Who `engine` has ahead: the side that erred (`erring`), the other, or neither. */
+function leader(engine: Evaluation, erring: Color): 'erring' | 'punisher' | 'neither' {
+  const step = engineStep(engine);
+  if (step === 0) return 'neither';
+  return step > 0 === (erring === 'white') ? 'erring' : 'punisher';
+}
 
 /**
  * How `search` (`engineCheck`'s deeper search, else its quick one) judges each
@@ -685,8 +700,11 @@ async function judgeMark(
   const end = await lineEnd(at.pos, at.line, mistakeLine(lesson, key, move), said, search);
   if (!end.reason) return undefined;
   if (!isMistake(quality)) return { reason: `is only ${quality}, ${end.reason}` };
-  if (!punisherAhead(end.engine, at.pos.turn)) {
-    return { reason: `${end.reason}, the side that erred ahead` };
+  const lead = leader(end.engine, at.pos.turn);
+  if (lead !== 'punisher') {
+    return {
+      reason: `${end.reason}, ${lead === 'erring' ? 'the side that erred ahead' : 'neither side ahead'}`,
+    };
   }
   return { said, engine: VERDICTS[engineStep(end.engine)] };
 }
