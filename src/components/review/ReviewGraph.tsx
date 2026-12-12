@@ -7,7 +7,7 @@ import {
   useReducedMotion,
   useTheme,
 } from '@reactive/silk-native';
-import { memo, useEffect, useId, useMemo } from 'react';
+import { memo, useEffect, useMemo } from 'react';
 import { type LayoutChangeEvent, StyleSheet, View } from 'react-native';
 import {
   GestureDetector,
@@ -29,6 +29,7 @@ import { scheduleOnRN, scheduleOnUI } from 'react-native-worklets';
 import type { ReviewQuality } from '@/analysis/quality';
 import { Notation } from '@/components/Notation';
 import { QualityBadge } from '@/components/QualityBadge';
+import { useSvgId } from '@/components/useSvgId';
 import type { Analysis } from '@/evaluation/evaluation';
 import { type Color, opposite, shownMove } from '@/game/replay';
 import {
@@ -93,7 +94,7 @@ export function ReviewGraph({ review, learner, height }: Props) {
     transitionDuration: snappy.durationMs,
     transitionTimingFunction: snappy.easing,
   };
-  const hatch = `hatch${useId().replace(/[^\w-]/g, '')}`;
+  const hatch = useSvgId('hatch');
   const guide = guideEnd(book, learner);
   return (
     // On the web, an up-and-down drag that starts on it still scrolls the page.
