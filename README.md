@@ -16,7 +16,7 @@ yarn install
 yarn web        # or: yarn android
 ```
 
-`yarn start` opens the Expo dev server, where you can pick a platform. On Android the app needs a development build (`npx expo run:android` builds and installs one), since [Expo Go](https://expo.dev/go) lacks its native code.
+`yarn start` opens the Expo dev server, where you can pick a platform. Android needs a development build (`npx expo run:android`): [Expo Go](https://expo.dev/go) lacks the app's native code.
 
 | Script | What it does |
 | --- | --- |

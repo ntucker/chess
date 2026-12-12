@@ -2,7 +2,7 @@ This is Opening Night, an Expo app for learning chess openings by playing them. 
 
 ## Project
 
-Some folders have their own `AGENTS.md`, for work in that folder or below it; read it before you plan work there.
+A folder's own `AGENTS.md` covers work in it and below: read it before planning work there.
 
 - `src/app/` Expo Router screens: every file there is a route (except `+html.tsx`, the web page's document, and `+native-intent.tsx`, which rewrites the addresses the phone opens the app with) and `_layout.tsx` files define navigators, so components, hooks and helpers live outside it.
 - `src/lichess/` signing in with lichess, asking its explorer and fetching games.
@@ -16,7 +16,7 @@ Some folders have their own `AGENTS.md`, for work in that folder or below it; re
 - `src/review/` the post-game review at `/review?moves=…&side=…&lesson=…`.
 - `/import` reads a pasted game, a game's link or a username (`src/import/`).
 - `src/opportunity/` the opportunity finder (`docs/plans/opportunities.md`).
-- `src/components/Page.tsx` every screen's background, header (`Header.tsx`, with a back button for a page on top of another) and scrolling; `src/components/Stage.tsx` the page every board screen shares: header, board column (`BoardColumn`: name bars, evaluation bar, framed board, move stepper and arrow keys for a `useGame` game) and the panel beside it. A screen in a stack stays mounted underneath the next, so its key listeners (`useScreenKeys.ts`) its game's opponent and label requests (`useGame`'s `active`) and the position it watches through `useAnalysis` (pass null) wait for `useIsFocused()`.
+- `src/components/Page.tsx` every screen's background, header (`Header.tsx`, with a back button for a page on top of another) and scrolling; `src/components/Stage.tsx` the page every board screen shares: header, board column (`BoardColumn`: name bars, evaluation bar, framed board, move stepper and arrow keys for a `useGame` game) and the panel beside it. A screen in a stack stays mounted underneath the next, so its key listeners (`useScreenKeys.ts`), its game's opponent and label requests (`useGame`'s `active`) and the position it watches through `useAnalysis` (pass null) wait for `useIsFocused()`.
 - `scripts/import-study/` turns lichess studies and Wikibooks pages into a lesson file (`yarn import-study <name>`). Build time only: nothing in the app imports it.
 - `src/components/Board.tsx` the board: `@lichess-org/chessground` in an Expo DOM component (`'use dom'`), so it runs in a web view on native. Its props must be JSON; function props become async messages.
 - Motion: animate a list with Silk's `MotionList` and `MotionView`, keying the `MotionList` by what the list shows (the position, say) so a new position's rows fade in instead of gliding from the old one's. Other motion is a spring, not a timed duration: one of Silk's theme springs (`snappy`, `brisk`, `smooth`) where it fits, through `useMotion(name)` for a Reanimated CSS transition or `springTo` for a UI-thread animation; else a `Spring` of its own played with Silk's `springMotion` or `springTo`. On Android, never animate from JavaScript after a commit (the new layout shows for a frame first) or use `exiting` (it leaves ghost rows).
@@ -64,11 +64,11 @@ Run format, lint, typecheck and tests before declaring any task done. Tests sit 
 
 - Platforms: see `GOALS.md`. No iOS-only code or config, and no library without Android support.
 - `android/` (and `ios/`) are generated (Continuous Native Generation) and ignored by git. Configure native behavior in `app.json`, `app.config.ts` and config plugins rather than creating or editing those directories.
-- Expo Go only includes its bundled native modules, and the app builds native code of its own (see the patches below), so running it on Android needs a development build: `npx expo run:android` locally, or an EAS build. A debug build loads its JavaScript from port 8081 whatever link opens it: see `.agents/projects/person-machine.md`.
+- Android needs a development build (`npx expo run:android` locally, or an EAS build): Expo Go lacks the app's own native code (see the patches below). A debug build loads its JavaScript from port 8081 whatever link opens it: see `.agents/projects/person-machine.md`.
 - `.yarn/patches/` apply through `resolutions`; `src/components/expoPatch.test.ts` says what each is for and fails when an upgrade drops one. A Kotlin patch to an Expo module applies only if `expo.autolinking.android.buildFromSource` in `package.json` lists the module.
 - Google Play releases build and upload with EAS (`eas.json`: `production` builds a signed app bundle, its version code counted by EAS; `submit` uploads a draft to the internal track). Run its CLI as `npx eas-cli@latest <command>` rather than a bare `eas`. What goes into Play Console is in `store/listing.md`; its icon and feature graphic come from `yarn brand`. Keep `/privacy` (`src/components/PrivacyPolicy.tsx`) and the listing's Data safety answers true when the app gains a network request or stored value.
 - Prefer Expo's own modules over third-party libraries, and check your available skills before adding a dependency.
 
 ## Keeping this file useful
 
-When you work out a non-obvious procedure or trap during a task (a command that fails in some environment, a test that must be read a certain way), write it down briefly in that same task, where its topic lives: the script's header comment, the skill that owns it, the `AGENTS.md` of the folder it applies to, or this file if it applies across folders.
+When a task turns up a non-obvious procedure or trap, write it down briefly in that task where its topic lives: a header comment, the skill that owns it, the folder's `AGENTS.md`, or this file if it spans folders.
