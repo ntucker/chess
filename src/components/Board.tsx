@@ -4,7 +4,6 @@
 // a web view (an Expo DOM component); on the web it renders inline.
 // Props cross that boundary as JSON, and function props become async messages.
 import '@lichess-org/chessground/assets/chessground.base.css';
-import '@lichess-org/chessground/assets/chessground.cburnett.css';
 // Last: its rules match chessground's own selectors and win by coming after them.
 import './Board.css';
 
@@ -13,6 +12,7 @@ import type { Api } from '@lichess-org/chessground/api';
 import type { Config } from '@lichess-org/chessground/config';
 import { read } from '@lichess-org/chessground/fen';
 import type { Key, PieceNode } from '@lichess-org/chessground/types';
+import { COLORS, ROLES } from 'chessops/types';
 import type { DOMProps } from 'expo/dom';
 import { useEffect, useEffectEvent, useId, useLayoutEffect, useMemo, useRef } from 'react';
 
@@ -27,6 +27,7 @@ import {
   MOVE_MS,
 } from '@/board/endingAct';
 import { boardBrushes, type BoardMarks, boardMarks } from '@/board/marks';
+import { pieceSvg } from '@/board/pieceArt';
 import { type BoardPointer, type Drag, watchBoardPointer, watchDrag } from '@/board/pointer';
 import {
   NO_PREVIEW,
@@ -356,6 +357,7 @@ export default function Board({
         ...CUT_STYLE,
       }}
     >
+      <style>{PIECE_CSS}</style>
       <style>{TINT_CSS}</style>
       <div ref={element} style={{ width: '100%', height: '100%' }} />
     </div>
@@ -384,6 +386,18 @@ const marksConfig = (marks: BoardMarks): Config => ({
  */
 const TINT_CSS = TONES.map(
   (tone) => `cg-board square.tint-${tone} { background-color: ${toneColors[tone]}66; }`,
+).join('\n');
+
+/**
+ * Chessground's pieces (src/board/pieceArt.ts), each drawn as its piece
+ * element's background: a data URL is a document of its own, so they can
+ * share one gradient id.
+ */
+const PIECE_CSS = COLORS.flatMap((color) =>
+  ROLES.map(
+    (role) =>
+      `.cg-wrap piece.${role}.${color} { background-image: url("data:image/svg+xml,${encodeURIComponent(pieceSvg(role, color, { gradientId: 'body' }))}"); }`,
+  ),
 ).join('\n');
 
 /** The preview's own layer, over chessground's pieces and under its arrows. */

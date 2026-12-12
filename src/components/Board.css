@@ -147,11 +147,13 @@ cg-preview piece.leaving {
 .cg-wrap {
   /*
    * The cut through a beaten king's crown, traced on this piece set's
-   * (cburnett) king: from --cut-left down its left edge up to --cut-right
-   * down its right. --cut-angle is its slope, atan((right - left) / 100%).
+   * king where src/board/pieceArt.ts places it in its square (its MARGIN):
+   * from --cut-left down its left edge up to
+   * --cut-right down its right, across the cup under its cross. --cut-angle
+   * is its slope, atan((right - left) / 100%).
    */
-  --cut-left: 47%;
-  --cut-right: 29%;
+  --cut-left: 51.3%;
+  --cut-right: 33.3%;
   --cut-angle: -10.2deg;
   /* What stacks over what: the dark house and its sparks, the kings lit in it, and the sword stroke across them. */
   --z-under-kings: 3;
@@ -291,8 +293,8 @@ cg-board piece.ending-king::before {
   inset: 0;
   background-image: inherit;
   background-size: cover;
-  /* Its foot, which it stands on and grows from. */
-  transform-origin: 50% 82%;
+  /* Its foot, which it stands on and grows from (traced like --cut-left). */
+  transform-origin: 50% 90%;
 }
 cg-board piece.ending-king::after {
   z-index: -1;
