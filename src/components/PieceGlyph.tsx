@@ -1,10 +1,11 @@
 import type { Role } from 'chessops/types';
-import { useId } from 'react';
 import { SvgXml } from 'react-native-svg';
 
 import { pieceSvg } from '@/board/pieceArt';
 import { type Color, opposite } from '@/game/replay';
 import { pieceColors } from '@/theme/pieceColors';
+
+import { useSvgId } from './useSvgId';
 
 interface Props {
   readonly role: Role;
@@ -20,7 +21,7 @@ interface Props {
  * the dark stage, a white one on the light paper, and stacked pieces stay apart.
  */
 export function PieceGlyph({ role, color, size }: Props) {
-  const gradientId = `piece${useId().replace(/[^\w-]/g, '')}`;
+  const gradientId = useSvgId('piece');
   const xml = pieceSvg(role, color, { ink: pieceColors[opposite(color)], gradientId });
   return <SvgXml xml={xml} width={size} height={size} />;
 }
