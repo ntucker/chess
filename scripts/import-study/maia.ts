@@ -78,29 +78,40 @@ parentPort.on('message', ({ file, planes }) => {
  * thread: the same code, on the same input.
  */
 export function maiaThreads(threads: number): MaiaThreads {
-  let workers: Worker[] | undefined;
-  let turns: ReturnType<typeof takeTurns<Worker>> | undefined;
+  const workers: Worker[] = [];
+  // The first error a thread met. It fails every request after it, so a failure whose caller
+  // drops it (a scout) still ends the run, instead of leaving later requests waiting for that thread.
+  let broken: Error | undefined;
+  const failing = new Map<Worker, (error: Error) => void>();
+  const turns = once(() => {
+    for (let i = 0; i < threads; i++) {
+      const worker = new Worker(MAIA_THREAD, {
+        eval: true,
+        workerData: { network: join(ROOT, 'src/maia/network.ts') },
+      });
+      worker.on('error', (error: Error) => {
+        broken ??= error;
+        failing.get(worker)?.(error);
+      });
+      workers.push(worker);
+    }
+    return takeTurns(workers);
+  });
   const policyOf = async (file: string, planes: Float32Array): Promise<Float32Array> => {
-    workers ??= Array.from(
-      { length: threads },
-      () =>
-        new Worker(MAIA_THREAD, {
-          eval: true,
-          workerData: { network: join(ROOT, 'src/maia/network.ts') },
-        }),
-    );
-    turns ??= takeTurns(workers);
-    const worker = await new Promise<Worker>((resolve) => turns!.take(resolve));
-    // A thread that fails ends the run, so it never goes back to the pool.
-    const policy = await new Promise<Float32Array>((resolve, reject) => {
-      worker.once('message', resolve);
-      worker.once('error', reject);
-      worker.postMessage({ file, planes }, [planes.buffer as ArrayBuffer]);
-    });
-    worker.removeAllListeners('error');
-    turns.give(worker);
-    return policy;
+    const worker = await new Promise<Worker>((resolve) => turns().take(resolve));
+    try {
+      if (broken) throw broken;
+      return await new Promise<Float32Array>((resolve, reject) => {
+        failing.set(worker, reject);
+        worker.once('message', resolve);
+        worker.postMessage({ file, planes }, [planes.buffer as ArrayBuffer]);
+      });
+    } finally {
+      failing.delete(worker);
+      turns().give(worker);
+    }
   };
+  // Keyed by the rating and the moves, space-separated (no UCI move holds a space).
   const shares = loadOnce((id: string) => {
     const [rating, ...line] = id.split(' ');
     const { pos, planes } = prepareInput(line);
@@ -111,7 +122,13 @@ export function maiaThreads(threads: number): MaiaThreads {
   return {
     shares: (rating, line) => shares([rating, ...line].join(' ')),
     stop() {
-      for (const worker of workers ?? []) void worker.terminate();
+      for (const worker of workers) void worker.terminate();
     },
   };
+}
+
+/** `make`'s value, made the first time it is asked for. */
+function once<T>(make: () => T): () => T {
+  let made: { value: T } | undefined;
+  return () => (made ??= { value: make() }).value;
 }

@@ -1,5 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
 
+import type { MaiaRating } from '@/maia/ratings';
 import { maiaReplies } from '@/opportunity/walk';
 
 import { maiaThreads, nodeMaiaShares } from './maia';
@@ -34,6 +35,17 @@ describe('maiaThreads', () => {
       const answers = await Promise.all(lines.map((line) => threads.shares(1500, line)));
       expect(answers).toEqual(lines.map(nodeMaiaShares(1500)));
       expect(threads.shares(1500, ['e2e4'])).toBe(first);
+    } finally {
+      threads.stop();
+    }
+  });
+
+  it('fails every request after a thread fails, rather than leaving them waiting', async () => {
+    const threads = maiaThreads(1);
+    try {
+      // No such network: the thread fails reading it.
+      await expect(threads.shares(1 as MaiaRating, ['e2e4'])).rejects.toThrow(/ENOENT/);
+      await expect(threads.shares(1500, ['d2d4'])).rejects.toThrow(/ENOENT/);
     } finally {
       threads.stop();
     }
