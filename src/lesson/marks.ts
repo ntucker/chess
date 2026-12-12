@@ -160,9 +160,10 @@ const seenMark = (seen: ReadonlySet<string>, next: PositionKey) =>
  * How the opponent picks its reply during a clean Practice run (undefined
  * otherwise, so it plays its most played): the first of the replies that
  * count (most played first, `countedReplies`) below which the run can still
- * reach a line end not passed, or the first that counts when every one is
- * passed. A line end counts as reachable only without coming back to a
- * position the game has passed, so the run never repeats moves toward one.
+ * reach a line end not passed, or when every one is passed the first that
+ * counts and doesn't come back to a position the game has been in (else the
+ * first). A line end counts as reachable only without coming back to such a
+ * position, so the run never repeats moves toward one.
  * Example: in the Evans Gambit's guide from 12.Nb5 d5 13.exd5, after
  * 13...Bxa1 14.Ba3 Qe4 15.Rxa1 Qe5 16.Bb2 Qe7 17.Ba3 it plays 17...Qd7, not
  * 17...Qe5, which comes back to the position after 15...Qe5. The opponent's
@@ -186,15 +187,19 @@ export function steering(
 ): ReplyChoice | undefined {
   if (mode.mode !== 'practice' || !mode.clean) return undefined;
   const { passed } = markSets(progress, lesson);
-  return (replies, key, keys) => {
+  return (replies, keys) => {
     // A rare reply's lines don't count toward passing, so nothing steers there.
-    const entry = lesson.positions[key];
+    const entry = lesson.positions[keys.at(-1)!];
     const counted = new Set(entry && countedReplies(entry));
     const steerable = replies.filter(({ move }) => counted.has(move));
-    const behind = new Set(keys);
+    // Coming back to a position can only take ends away, so only an open answer walks again.
+    const open = ({ next }: Candidate) =>
+      cleanEnds(lesson, passed, next) === 'open' &&
+      !walkClean(lesson, next, (end) => passed.has(positionHash(end)), { behind: keys });
     return (
-      towardTrap(lesson, steerable, traps ? unmetEnds(traps(), passed) : [], behind) ??
-      steerable.find(({ next }) => walkCleanEnds(lesson, passed, next, behind) === 'open') ??
+      towardTrap(lesson, steerable, traps ? unmetEnds(traps(), passed) : [], keys) ??
+      steerable.find(open) ??
+      steerable.find(({ next }) => !keys.includes(next)) ??
       steerable[0]
     );
   };
@@ -210,7 +215,7 @@ function towardTrap(
   lesson: Lesson,
   replies: readonly Candidate[],
   unmet: readonly BoardEnds[],
-  behind: ReadonlySet<PositionKey>,
+  behind: readonly PositionKey[],
 ): Candidate | undefined {
   for (const ends of unmet) {
     // A clean run from `next` reaches one of `ends`: the walk stops at the first.
@@ -323,26 +328,13 @@ type Ends = 'none' | 'open' | 'passed';
 /** `cleanEnds` answers, by lesson and by the passed marks they were worked out with. */
 const endsFound = new WeakMap<Lesson, WeakMap<ReadonlySet<string>, Map<PositionKey, Ends>>>();
 
-/**
- * `cleanEnds`, worked out, not counting the ends reached only through a
- * position `behind` (`walkClean`): the walk stops at the first open end.
- */
-function walkCleanEnds(
-  lesson: Lesson,
-  passed: ReadonlySet<string>,
-  start: PositionKey,
-  behind?: ReadonlySet<PositionKey>,
-): Ends {
+/** `cleanEnds`, worked out: the walk stops at the first open end. */
+function walkCleanEnds(lesson: Lesson, passed: ReadonlySet<string>, start: PositionKey): Ends {
   let any = false;
-  const allPassed = walkClean(
-    lesson,
-    start,
-    (key) => {
-      any = true;
-      return passed.has(positionHash(key));
-    },
-    { behind },
-  );
+  const allPassed = walkClean(lesson, start, (key) => {
+    any = true;
+    return passed.has(positionHash(key));
+  });
   if (!allPassed) return 'open';
   return any ? 'passed' : 'none';
 }

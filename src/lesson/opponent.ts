@@ -10,12 +10,11 @@ import type { Lesson, PositionKey } from './lesson';
 import { type Candidate, candidates, lineKeys, opponentBand } from './select';
 
 /**
- * Picks the guide's reply at `key` from its moves, most played first;
- * undefined hands over to the engine. `keys`: the game's positions, `key` last.
+ * Picks the guide's reply from its moves, most played first, at the last of
+ * `keys`, the game's positions; undefined hands over to the engine.
  */
 export type ReplyChoice = (
   replies: readonly Candidate[],
-  key: PositionKey,
   keys: readonly PositionKey[],
 ) => Candidate | undefined;
 
@@ -51,9 +50,8 @@ export function lessonOpponent(
     name: colorName(opposite(lesson.side)),
     reply: async (line) => {
       const keys = lineKeys(line);
-      const key = keys.at(-1)!;
-      const replies = candidates(lesson, key, band);
-      const guide = choose ? choose(replies, key, keys) : replies[0];
+      const replies = candidates(lesson, keys.at(-1)!, band);
+      const guide = choose ? choose(replies, keys) : replies[0];
       return guide?.move.uci ?? beyond.reply(line);
     },
   };

@@ -166,7 +166,6 @@ describe('steering in a guide', () => {
   const choose = (passed: string[], sans: string[], byTraps = false) =>
     steering(WALK, { seen: [], passed }, run, byTraps ? () => walkTraps(WALK) : undefined)!(
       candidates(WALK, keyAfter(...sans), BAND_1400),
-      keyAfter(...sans),
       lineKeys(uciLine(...sans)),
     )?.san;
 
@@ -238,9 +237,12 @@ describe('steering in a guide', () => {
     expect(replies[0].san).toBe('Qe5');
     expect(keys).toContain(replies[0].next);
     const steer = steering(walk, { seen: [], passed: [] }, run)!;
-    expect(steer(replies, key, keys)?.san).toBe('Qd7');
+    expect(steer(replies, keys)?.san).toBe('Qd7');
     // A game that hadn't been there would take 17...Qe5's lines first.
-    expect(steer(replies, key, [key])?.san).toBe('Qe5');
+    expect(steer(replies, [key])?.san).toBe('Qe5');
+    // With every line passed, it still keeps out of a repetition.
+    const done = cleanLineEnds(walk, keys[0]).map(positionHash);
+    expect(steering(walk, { seen: [], passed: done }, run)!(replies, keys)?.san).toBe('Qd7');
   });
 });
 
