@@ -210,6 +210,86 @@ describe('engineCheck', () => {
     expect(deep.report.gambits).toEqual([{ line: '1.d4', move: 'e5', evaluation: '+1.50' }]);
   });
 
+  it("judges the notes on a move into a trap's line by the deeper search", async () => {
+    // The quick search agrees White is clearly better after 1...e5; the deeper one calls it level.
+    const noted = testLesson({
+      ...TRAPPY.positions,
+      [keyAfter('d4')]: at([
+        LESSON.positions[keyAfter('d4')].moves[0],
+        {
+          uci: uci('d4', 'e5'),
+          book: true,
+          notes: [
+            {
+              text: 'White is clearly better.',
+              ideas: [{ type: 'evaluation', value: 'whiteClearly' }],
+            },
+          ],
+        },
+      ]),
+    });
+    const level = async (line: readonly string[], key: string) =>
+      key === keyAfter('d4', 'e5') ? scored({ score: 0.52, pawns: 0.2 }) : punished(line, key);
+    const texts = (lesson: Lesson) =>
+      lesson.positions[keyAfter('d4')].moves[1].notes?.map(({ text }) => text);
+    const quick = await engineCheck(noted, punished);
+    expect(texts(quick.lesson)).toContain('White is clearly better.');
+    const deep = await engineCheck(noted, punished, { deeper: level });
+    expect(texts(deep.lesson)).not.toContain('White is clearly better.');
+  });
+
+  it("picks again by the deeper search where it overrules a book move on a trap's line", async () => {
+    // The trap's line goes 2.dxe5 Qe7. The quick search likes 2...Nc6 best; the deeper one sees it lose.
+    const twoMoves = testLesson({
+      ...TRAPPY.positions,
+      [keyAfter('d4', 'e5')]: at([
+        {
+          uci: uci('d4', 'e5', 'dxe5'),
+          mistake: { verdict: 'blackClearly', line: [uci('d4', 'e5', 'dxe5', 'Qe7')] },
+        },
+      ]),
+      [keyAfter('d4', 'e5', 'dxe5')]: at([
+        { uci: uci('d4', 'e5', 'dxe5', 'Nc6'), book: true },
+        { uci: uci('d4', 'e5', 'dxe5', 'Qe7') },
+      ]),
+    });
+    const nc6Scores =
+      (nc6: FinalAnalysis) =>
+      async (line: readonly string[], key: string): Promise<FinalAnalysis> =>
+        ({
+          [keyAfter('d4', 'e5', 'dxe5', 'Nc6')]: nc6,
+          [keyAfter('d4', 'e5', 'dxe5', 'Qe7')]: scored({ score: 0.36, pawns: -1.5 }),
+        })[key] ?? punished(line, key);
+    const quick = nc6Scores(scored({ score: 0.3, pawns: -2 }));
+    const deeper = nc6Scores(scored({ score: 0.8, pawns: 3 }));
+    const { lesson, report } = await engineCheck(twoMoves, quick, { deeper });
+    const after = lesson.positions[keyAfter('d4', 'e5', 'dxe5')].moves;
+    expect(after.filter(({ book }) => book).map(({ uci }) => uci)).toEqual(['d8e7']);
+    expect(report.refilled.filled.map(({ move }) => move)).toEqual(['Qe7']);
+  });
+
+  it('unbooks a side move whose only trap lies behind a book move the engine unbooks', async () => {
+    // 3.Nf3 is marked, but 2...Nc6 before it loses, so 1...e5 no longer leads to a trap.
+    const behindBlunder = testLesson({
+      ...LESSON.positions,
+      [keyAfter('d4', 'e5', 'dxe5', 'Nc6')]: at([
+        { uci: uci('d4', 'e5', 'dxe5', 'Nc6', 'Nf3'), mistake: { verdict: 'blackClearly' } },
+      ]),
+    });
+    const scores: Partial<Record<string, FinalAnalysis>> = {
+      [keyAfter('d4', 'e5', 'dxe5', 'Nc6')]: scored({ score: 0.85, pawns: 4 }),
+      [keyAfter('d4', 'e5', 'dxe5', 'Nc6', 'Nf3')]: scored({ score: 0.36, pawns: -1.5 }),
+    };
+    const nc6Loses = async (line: readonly string[], key: string) =>
+      scores[key] ?? evaluate(line, key);
+    const { report } = await engineCheck(behindBlunder, nc6Loses);
+    expect(report.unbooked).toEqual([
+      { line: '1.d4', move: 'e5', quality: 'mistake' },
+      { line: '1.d4 e5 2.dxe5', move: 'Nc6', quality: 'blunder' },
+    ]);
+    expect(report.gambits).toEqual([]);
+  });
+
   describe('in a gambit lesson', () => {
     it('keeps a mistake that leaves a playable position, saying what the engine thinks', async () => {
       const { lesson, report } = await engineCheck(LESSON, evaluate, { gambit: true });

@@ -137,82 +137,65 @@ export async function engineCheck(
       return pos ? lineKeys(mistakeLine(lesson, key, move), pos) : [];
     }),
   );
+  // One depth per position, so a move is judged against the position it leaves.
+  const searchAt = (key: PositionKey) => (onTrapLines.has(key) ? deepEvaluation : evaluation);
+
+  // The engine's judgement of each learner's book move, by position.
+  const judged = new Map<PositionKey, Judged>();
+  for (const [key, position] of Object.entries(lesson.positions)) {
+    const at = lines.get(key);
+    const bookMoves = position.moves.filter(({ book }) => book);
+    if (!at || at.pos.turn !== lesson.side || bookMoves.length === 0) continue;
+    const search = searchAt(key);
+    const before = await search(at.line, at.pos);
+    const judgements = new Map<Uci, Judgement>();
+    for (const { uci } of bookMoves) {
+      const after = await search([...at.line, uci], played(at.pos, uci));
+      judgements.set(uci, judgement(before, after, uci, lesson.side));
+    }
+    judged.set(key, { pos: at.pos, judgements });
+  }
+
+  const booked = keptBookMoves(lesson, judged, traps, gambit);
   const positions: Record<PositionKey, LessonPosition> = {};
   /** Where the engine overruled a book move. */
   const overruledAt = new Set<PositionKey>();
+  const keepNote = (pos: Chess, line: readonly Uci[]) => async (note: Note) => {
+    const reason = await overruled(note, pos, line, searchAt(positionKey(pos)));
+    if (reason) report.dropped.push({ line: sans(lesson, line), text: note.text, reason });
+    return !reason;
+  };
   for (const [key, position] of Object.entries(lesson.positions)) {
     const at = lines.get(key);
     if (!at) {
       positions[key] = position;
       continue;
     }
-    const search = onTrapLines.has(key) ? deepEvaluation : evaluation;
-    const keepNote = (pos: Chess, line: readonly Uci[]) => async (note: Note) => {
-      const reason = await overruled(note, pos, line, search);
-      if (reason) report.dropped.push({ line: sans(lesson, line), text: note.text, reason });
-      return !reason;
-    };
-    const judgements = new Map<Uci, ReturnType<typeof judgement>>();
-    const bookMoves = at.pos.turn === lesson.side ? position.moves.filter(({ book }) => book) : [];
-    if (bookMoves.length > 0) {
-      const before = await search(at.line, at.pos);
-      for (const { uci } of bookMoves) {
-        const after = await search([...at.line, uci], played(at.pos, uci));
-        judgements.set(uci, judgement(before, after, uci, lesson.side));
-      }
-    }
-    const isError = (uci: Uci) => isMistake(judgements.get(uci)?.quality);
-    // The traps each move's taught lines reach (`bookReach`).
-    const reached = new Map<Uci, PositionKey[]>();
-    const trapsAfter = (uci: Uci) => {
-      let found = reached.get(uci);
-      if (!found) {
-        found = [...bookReach(lesson, [played(at.pos, uci)])].filter((key) => traps.has(key));
-        reached.set(uci, found);
-      }
-      return found;
-    };
-    // A side move on the way to a trap that no book move the engine keeps beside it leads to.
-    const isTrappySideMove = (uci: Uci) => {
-      const kept = [...judgements.keys()].filter((other) => other !== uci && !isError(other));
-      return (
-        kept.length > 0 &&
-        trapsAfter(uci).some((trap) => kept.every((other) => !trapsAfter(other).includes(trap)))
-      );
-    };
     const moves: LessonMove[] = [];
-    for (const move of position.moves) {
+    for (const move of booked[key].moves) {
       const after = played(at.pos, move.uci);
       const line = [...at.line, move.uci];
-      let book = move.book;
       let gambitNote: Note | undefined;
-      const judged = judgements.get(move.uci);
-      if (judged) {
-        if (
-          judged.quality === 'mistake' &&
-          playable(judged.evaluation, lesson.side) &&
-          (gambit || isTrappySideMove(move.uci))
-        ) {
-          gambitNote = gambitNoteFor(judged.evaluation, lesson.side);
-          report.gambits.push({
-            line: sans(lesson, at.line),
-            move: san(at.pos, move.uci),
-            evaluation: describe(judged.evaluation),
-          });
-        } else if (isError(move.uci)) {
-          book = undefined;
-          overruledAt.add(key);
-          report.unbooked.push({
-            line: sans(lesson, at.line),
-            move: san(at.pos, move.uci),
-            quality: judged.quality,
-          });
-        }
+      const judgedMove = judged.get(key)?.judgements.get(move.uci);
+      if (judgedMove && move.book && isMistake(judgedMove.quality)) {
+        gambitNote = gambitNoteFor(judgedMove.evaluation, lesson.side);
+        report.gambits.push({
+          line: sans(lesson, at.line),
+          move: san(at.pos, move.uci),
+          evaluation: describe(judgedMove.evaluation),
+        });
+      } else if (judgedMove && !move.book) {
+        overruledAt.add(key);
+        report.unbooked.push({
+          line: sans(lesson, at.line),
+          move: san(at.pos, move.uci),
+          quality: judgedMove.quality,
+        });
       }
       const kept = await filter(move.notes ?? [], keepNote(after, line));
       const notes = gambitNote ? [...kept, gambitNote] : kept;
-      // An opportunity's mark (`found`) goes with the book flag it qualifies.
-      const { book: _book, found, notes: _notes, ...rest } = move;
+      // The book flag and its mark after the move's other fields, where lessons keep them.
+      const { book, found, notes: _notes, ...rest } = move;
       moves.push({
         ...rest,
         ...(book && { book, ...(found && { found }) }),
@@ -227,7 +210,7 @@ export async function engineCheck(
   cutLines(lesson, positions, overruledAt, lines, report.cut);
   // Where it overruled one of several guide moves, pick again among them before
   // judging what book moves still reach: the line goes on through the guide's own.
-  const refilled = await fillBookWith({ ...lesson, positions }, evaluation);
+  const refilled = await fillBookWith({ ...lesson, positions }, searchAt);
   const reached = bookReach(refilled.lesson);
   const positionsLeft: Record<PositionKey, LessonPosition> = { ...refilled.lesson.positions };
   for (const [key, position] of Object.entries(positionsLeft)) {
@@ -251,6 +234,90 @@ export async function engineCheck(
       refilled: refilled.report,
     },
   };
+}
+
+type Judgement = ReturnType<typeof judgement>;
+
+/** A learner's position and the engine's judgement of each of its book moves. */
+type Judged = { readonly pos: Chess; readonly judgements: ReadonlyMap<Uci, Judgement> };
+
+/**
+ * `lesson`'s positions with each book move `judged` an error unbooked, unless
+ * it stays as a gambit (`gambit`) or a trappy side move: a mistake, still
+ * playable, beside a kept book move, whose taught lines reach one of `traps`
+ * that no kept sibling's lines reach. Each position is decided after every
+ * position its moves lead to (`descendantsFirst`), so a move's lines count
+ * only the book moves kept past it.
+ */
+function keptBookMoves(
+  lesson: Lesson,
+  judged: ReadonlyMap<PositionKey, Judged>,
+  traps: ReadonlySet<PositionKey>,
+  gambit: boolean,
+): Record<PositionKey, LessonPosition> {
+  const positions = { ...lesson.positions };
+  const decided = { ...lesson, positions };
+  for (const key of descendantsFirst(lesson)) {
+    const at = judged.get(key);
+    if (!at) continue;
+    const { pos, judgements } = at;
+    const isError = (uci: Uci) => isMistake(judgements.get(uci)?.quality);
+    const reached = new Map<Uci, PositionKey[]>();
+    const trapsAfter = (uci: Uci) => {
+      let found = reached.get(uci);
+      if (!found) {
+        found = [...bookReach(decided, [played(pos, uci)])].filter((trap) => traps.has(trap));
+        reached.set(uci, found);
+      }
+      return found;
+    };
+    const isTrappySideMove = (uci: Uci) => {
+      const kept = [...judgements.keys()].filter((other) => other !== uci && !isError(other));
+      return (
+        kept.length > 0 &&
+        trapsAfter(uci).some((trap) => kept.every((other) => !trapsAfter(other).includes(trap)))
+      );
+    };
+    const staysBook = (uci: Uci) => {
+      const { quality, evaluation } = judgements.get(uci)!;
+      return (
+        !isError(uci) ||
+        (quality === 'mistake' &&
+          playable(evaluation, lesson.side) &&
+          (gambit || isTrappySideMove(uci)))
+      );
+    };
+    const unbooked = new Set([...judgements.keys()].filter((uci) => !staysBook(uci)));
+    if (unbooked.size === 0) continue;
+    positions[key] = {
+      ...positions[key],
+      moves: positions[key].moves.map((move) => {
+        if (!unbooked.has(move.uci)) return move;
+        // An opportunity's mark (`found`) goes with the book flag it qualifies.
+        const { book: _book, found: _found, ...rest } = move;
+        return rest;
+      }),
+    };
+  }
+  return positions;
+}
+
+/**
+ * `lesson`'s positions, each after every position its moves lead to, but
+ * where a line repeats a position: a depth-first walk's postorder.
+ */
+function descendantsFirst(lesson: Lesson): PositionKey[] {
+  const order: PositionKey[] = [];
+  const seen = new Set<PositionKey>();
+  const visit = (pos: Chess) => {
+    const key = positionKey(pos);
+    if (seen.has(key)) return;
+    seen.add(key);
+    for (const { uci } of lesson.positions[key]?.moves ?? []) visit(played(pos, uci));
+    order.push(key);
+  };
+  visit(startOf(lesson));
+  return order;
 }
 
 /**
@@ -331,13 +398,14 @@ export function fillBook(
   lesson: Lesson,
   evaluate: Evaluate,
 ): Promise<{ lesson: Lesson; report: FillReport }> {
-  return fillBookWith(lesson, cachedEvaluation(evaluate));
+  const evaluation = cachedEvaluation(evaluate);
+  return fillBookWith(lesson, () => evaluation);
 }
 
-/** `fillBook`, asking `evaluation`, which may already know positions. */
+/** `fillBook`, asking each position's search (`searchAt`), which may already know positions. */
 async function fillBookWith(
   lesson: Lesson,
-  evaluation: CachedEvaluation,
+  searchAt: (key: PositionKey) => CachedEvaluation,
 ): Promise<{ lesson: Lesson; report: FillReport }> {
   const lines = linesTo(lesson);
   const positions = { ...lesson.positions };
@@ -355,7 +423,7 @@ async function fillBookWith(
     const learner = at.pos.turn === lesson.side;
     if (learner && needsBookMove(position.moves)) {
       const unmarked = position.moves.filter(({ mistake }) => !mistake);
-      const pick = await pickBookMove(unmarked, at, evaluation, lesson.side);
+      const pick = await pickBookMove(unmarked, at, searchAt(key), lesson.side);
       if (!pick) {
         const moves = position.moves.map(({ uci }) => san(at.pos, uci));
         const gone = endLine(lesson, positions, key, lines);
