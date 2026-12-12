@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals
 import { act, useReducer } from 'react';
 import { createRoot, type Root } from 'test-renderer';
 
+import { InFront } from '@/components/inFront';
+
 import { type GameOpponent, gameReducer, initialGame } from './game';
 import type { Color } from './replay';
 import { useGame } from './useGame';
@@ -31,17 +33,22 @@ let root: Root | undefined;
 const renders: ReturnType<typeof useGame>[] = [];
 const game = () => renders[renders.length - 1];
 
-function Game(props: { opponent?: GameOpponent; side: Color; active: boolean }) {
+function Game(props: { opponent?: GameOpponent; side: Color }) {
   renders.push(
     useGame(useReducer(gameReducer, initialGame), props.opponent, { ...props, judge: 'stockfish' }),
   );
   return null;
 }
 
-const render = (props: Parameters<typeof Game>[0]) =>
+/** Renders the game, its screen in front while `active`. */
+const render = ({ active, ...props }: Parameters<typeof Game>[0] & { active: boolean }) =>
   act(async () => {
     root ??= createRoot();
-    root.render(<Game {...props} />);
+    root.render(
+      <InFront value={active}>
+        <Game {...props} />
+      </InFront>,
+    );
   });
 
 /** Lets the opponent's least thinking time pass and its answers arrive. */

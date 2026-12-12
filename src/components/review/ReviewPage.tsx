@@ -1,5 +1,4 @@
 import { AsyncBoundary, useSuspense } from '@data-client/react';
-import { useIsFocused } from 'expo-router';
 import { use } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -119,14 +118,7 @@ function ReviewScreen({
   const index = use(LessonIndexContext);
   // The lesson as the game played it: with the other openings' first moves (`withOpenings`).
   const played = picked ? withOpenings(picked, index) : undefined;
-  const review = useReview({
-    moves,
-    learner,
-    lesson: played,
-    opensAt,
-    ended,
-    active: useIsFocused(),
-  });
+  const review = useReview({ moves, learner, lesson: played, opensAt, ended });
   const { plies, ply, current, pointed, moment, goto } = review;
   const preview = pointed && ply > 0 ? fenAfter(plies[ply - 1].fen, pointed) : undefined;
   const retrying = moment.board === 'retry';

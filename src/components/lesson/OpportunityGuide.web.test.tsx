@@ -20,8 +20,6 @@ import { pointer, press } from './pointing.fixture';
 
 // Its font needs Expo's asset registry too.
 jest.mock('@expo/vector-icons/Ionicons', () => () => null);
-// It closes with Escape while the screen is in front.
-jest.mock('expo-router', () => ({ useIsFocused: () => true }));
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 type Props = Parameters<typeof OpportunityGuide>[0];

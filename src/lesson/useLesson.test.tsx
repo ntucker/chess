@@ -26,7 +26,6 @@ function mockStandIns() {
 jest.mock('@/analysis/useMoveQualities', () => mockStandIns().moveQualities);
 jest.mock('@/resources/analysis', () => mockStandIns().analysis);
 jest.mock('@/resources/opponent', () => mockStandIns().opponent);
-jest.mock('expo-router', () => mockStandIns().router);
 jest.mock('@/engine/demand', () => mockStandIns().demand);
 const mockFetch = jest.fn(async (..._args: unknown[]) => {});
 jest.mock('@data-client/react', () => mockStandIns().dataClient(() => ({ fetch: mockFetch })));

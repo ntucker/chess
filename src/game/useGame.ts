@@ -2,6 +2,7 @@ import { type Dispatch, useEffect, useEffectEvent, useMemo } from 'react';
 
 import type { BookLabels } from '@/analysis/quality';
 import { useMoveQualities } from '@/analysis/useMoveQualities';
+import { useInFront } from '@/components/inFront';
 import type { EvaluationEngine } from '@/evaluation/evaluation';
 
 import { failure, type GameAction, type GameOpponent, type GameState } from './game';
@@ -14,11 +15,6 @@ const THINKING_MS = 400;
 interface Options {
   /** The player's side; the opponent plays the other. */
   readonly side: Color;
-  /**
-   * Whether the screen is in front. Behind another screen the game asks the
-   * opponent nothing, and asks once it's in front again.
-   */
-  readonly active: boolean;
   /** The engine that judges each move for its label. */
   readonly judge: EvaluationEngine;
   /** Each of the game's book moves' label in a lesson (`bookMoves`), never judged. */
@@ -53,14 +49,14 @@ export function useShownLine([{ moves, ply }]: GameStore) {
 export function useGame(
   [state, dispatch]: GameStore,
   opponent: GameOpponent | undefined,
-  { side, active, judge, book }: Options,
+  { side, judge, book }: Options,
 ) {
   const { moves, ply } = state;
   const plies = replay(moves);
   const latest = analyze(plies[plies.length - 1]);
   const atLatest = ply === moves.length;
   const current = atLatest ? latest : analyze(plies[ply]);
-  const { qualities, refutations } = useMoveQualities(plies, active ? ply : null, judge, book);
+  const { qualities, refutations } = useMoveQualities(plies, ply, judge, book);
   const error = failure(state, opponent?.id);
   const thinking = !!opponent && !latest.result && latest.turn !== side && !error;
   const replying = atLatest && thinking;
@@ -82,8 +78,10 @@ export function useGame(
     }
     if (wanted()) dispatch(action);
   });
-  // Coming back to the front while a request is out asks again; Data Client
-  // shares the request still running, so the engine searches once.
+  // Behind another screen (`useInFront`) it asks nothing. Coming back to the
+  // front while a request is out asks again; Data Client shares the request
+  // still running, so the engine searches once.
+  const active = useInFront();
   useEffect(() => {
     if (!active || !thinking) return;
     let ignore = false;

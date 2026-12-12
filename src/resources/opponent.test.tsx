@@ -3,6 +3,7 @@ import { DataProvider } from '@data-client/react';
 import { act } from 'react';
 import { createRoot, type Root } from 'test-renderer';
 
+import { InFront } from '@/components/inFront';
 import { NO_RESTARTS } from '@/engine/testing';
 import { maiaMove } from '@/maia/engine';
 import type { Opponent } from '@/opponent/opponent';
@@ -125,8 +126,8 @@ describe('useWarmOpponent', () => {
     root = undefined;
   });
 
-  function Warm({ opponent, active }: { readonly opponent: Opponent; readonly active: boolean }) {
-    useWarmOpponent(opponent, active);
+  function Warm({ opponent }: { readonly opponent: Opponent }) {
+    useWarmOpponent(opponent);
     return null;
   }
   const render = (opponent: Opponent, active: boolean) =>
@@ -134,7 +135,9 @@ describe('useWarmOpponent', () => {
       root ??= createRoot();
       root.render(
         <DataProvider>
-          <Warm opponent={opponent} active={active} />
+          <InFront value={active}>
+            <Warm opponent={opponent} />
+          </InFront>
         </DataProvider>,
       );
     });

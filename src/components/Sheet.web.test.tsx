@@ -13,7 +13,7 @@ import { Sheet } from './Sheet';
 jest.mock('@expo/vector-icons/Ionicons', () => () => null);
 // Stands in for the navigator: whether the sheet's screen is in front.
 let mockFocused = true;
-jest.mock('expo-router', () => ({ useIsFocused: () => mockFocused }));
+jest.mock('@/components/inFront', () => ({ useInFront: () => mockFocused }));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 

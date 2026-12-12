@@ -9,7 +9,6 @@
  * (`opponentPlays`) the learner moves their own side; elsewhere, either.
  */
 import { StateContext, useController, useSubscription, useSuspense } from '@data-client/react';
-import { useIsFocused } from 'expo-router';
 import { use, useDeferredValue, useEffect, useMemo, useRef } from 'react';
 
 import { type EngineVerdict, engineVerdict } from '@/analysis/quality';
@@ -141,12 +140,11 @@ export function useLesson(
   const ctrl = useController();
   const settings = useSettings();
   const { opponent } = settings;
-  const focused = useIsFocused();
   // Moves are labelled by Stockfish whatever judges the bar: Maia's judgement
   // could call a book move a mistake. So Stockfish runs while this is in front.
-  useNeedsStockfish(focused);
+  useNeedsStockfish();
   // Ready before the guide runs out, even with auto play off for now.
-  useWarmOpponent(opponent, focused);
+  useWarmOpponent(opponent);
   // Where the lesson's lines end (`impliedEnds`), worked out a slice at a
   // time between frames, so the board finds it done when it gets there.
   useEffect(() => {
@@ -194,7 +192,6 @@ export function useLesson(
   const book = useMemo(() => bookMoves(lesson, moves), [lesson, moves]);
   const game = useGame(store, rival, {
     side: lesson.side,
-    active: focused,
     judge: 'stockfish',
     book,
   });
@@ -259,8 +256,7 @@ export function useLesson(
   // the bar, and the rows of its moves the list shows, both from the
   // analysis the move labels read, deepening while it runs. Only Explore
   // shows them, so Practice asks for nothing here.
-  const explore = focused && mode === 'explore';
-  const analysis = useAnalysis('stockfish', explore ? shownLine : null);
+  const analysis = useAnalysis('stockfish', mode === 'explore' ? shownLine : null);
   const lines = analysis?.lines;
   const engineRows = useMemo(
     () => (lines ? engineCandidates(lesson, key, lines) : []),

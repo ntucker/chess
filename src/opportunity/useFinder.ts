@@ -1,13 +1,8 @@
-import {
-  type Controller,
-  type State,
-  StateContext,
-  useController,
-  useSubscription,
-} from '@data-client/react';
+import { type Controller, type State, StateContext, useController } from '@data-client/react';
 import { INITIAL_FEN } from 'chessops/fen';
 import { use, useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
 
+import { useInFront } from '@/components/inFront';
 import { useNeedsPatricia, useNeedsStockfish } from '@/engine/demand';
 import type { Color } from '@/game/replay';
 import type { Lesson, Uci } from '@/lesson/lesson';
@@ -17,8 +12,8 @@ import {
   analysisError,
   analysisKey,
   getAnalysis,
-  getAnalysisBehind,
   PositionAnalysis,
+  useSearch,
 } from '@/resources/analysis';
 import { getExplorerCounts } from '@/resources/explorer';
 import { getMaiaShares } from '@/resources/maia';
@@ -94,12 +89,12 @@ const REPLIES_AT_ONCE = 4;
  * again as they arrive, so nothing is stored but the answers (`useStoreWalk`).
  * The estimate asks nearest first, so the closest set-ups show within
  * seconds and the rest follow, until it has sketched its budget
- * (`LIVE_SETUP_SKETCHES`); `more` lets it go on. Pass no `ask` while the screen isn't in
- * front: nothing is worked out or asked for.
+ * (`LIVE_SETUP_SKETCHES`); `more` lets it go on. With no `ask`, nothing is
+ * worked out or asked for.
  *
  * ```ts
  * const source = { from: 'maia', rating: 1500 } as const;
- * const run = useSetupFinder(focused ? { line, side: 'white', source } : undefined);
+ * const run = useSetupFinder(listing ? { line, side: 'white', source } : undefined);
  * run.setups[0]?.line;
  * ```
  */
@@ -141,8 +136,8 @@ export interface SetupMeasureRun {
  * (`useStoreWalk`): Stockfish's full searches behind the board's, the
  * shallowest first, so its first level of lines shows first and deeper ones
  * fill in (`walked`). On a phone a whole guide is about 50 searches and 12
- * explorer requests, some minutes. Pass no `ask` while the screen isn't in
- * front, or once the set-up's lines are kept: nothing is asked for.
+ * explorer requests, some minutes. Pass no `ask` once the set-up's lines are
+ * kept: nothing is asked for.
  *
  * ```ts
  * const run = useSetupMeasure(open ? { line, side: 'black', source } : undefined);
@@ -179,13 +174,15 @@ const nearestFirst = (requests: readonly Request[]) =>
  * asking for the missing ones: the replies a few at a time, and each
  * engine's one at a time behind every search a screen shows
  * (`getAnalysisBehind`), so the board's own searches never wait for it. An
- * answer that failed is not asked again until `retry`. `walk` must keep its
- * identity between renders.
+ * answer that failed is not asked again until `retry`. Only while its screen
+ * is in front (`useInFront`): behind another, it walks and asks for nothing.
+ * `walk` must keep its identity between renders.
  */
 function useStoreWalk<R extends { readonly requests: readonly Request[] }>(
-  ask: FinderAsk | undefined,
+  asked: FinderAsk | undefined,
   walk: (input: SetupInput) => R,
 ): { readonly result?: R; readonly running: boolean; readonly retry?: () => void } {
+  const ask = useInFront() ? asked : undefined;
   const ctrl = useController();
   // Worked out behind the screen's own renders: a walk takes 5 to 12 ms in Node
   // (more on a phone), and the store changes at every depth of every search.
@@ -295,12 +292,9 @@ function searchOf(kind: Request['kind'], ranks: number | undefined): AnalysisSea
 
 /** Runs the search `request` asks for, if any, behind every search a screen shows. */
 function useSearchBehind(request: Request | undefined) {
-  useSubscription(
-    getAnalysisBehind,
-    ...(request
-      ? ([searchOf(request.kind, request.ranks), request.spot.line] as const)
-      : ([null] as const)),
-  );
+  // With no request the line is null, which asks for nothing, whatever the search.
+  const search = request ? searchOf(request.kind, request.ranks) : 'stockfish';
+  useSearch(search, request?.spot.line ?? null, { behind: true });
 }
 
 /**

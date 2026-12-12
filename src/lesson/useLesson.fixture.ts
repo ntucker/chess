@@ -26,8 +26,6 @@ export const opponent = {
   useWarmOpponent: () => {},
 };
 
-export const router = { useIsFocused: () => true };
-
 export const demand = { useNeedsStockfish: () => {} };
 
 /**

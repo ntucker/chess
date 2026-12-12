@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals
 import { act, useEffect } from 'react';
 import { createRoot, type Root } from 'test-renderer';
 
+import { InFront } from '@/components/inFront';
+
 import { KEEP_MS, EnginesWhileNeeded, useNeedsPatricia, useNeedsStockfish } from './demand';
 
 // The settings pick Maia for both, so only screens ask for Stockfish.
@@ -59,8 +61,11 @@ function Screen({ needed }: { readonly needed: boolean | 'patricia' }) {
 }
 
 let root: Root | undefined;
-/** Renders one screen per entry, each needing Stockfish (true), Patricia, or neither. */
-const render = (screens: readonly (boolean | 'patricia')[]) =>
+/**
+ * Renders one screen per entry, each needing Stockfish (true), Patricia, or
+ * neither, or needing Stockfish from behind another screen ('behind').
+ */
+const render = (screens: readonly (boolean | 'patricia' | 'behind')[]) =>
   act(async () => {
     root ??= createRoot();
     root.render(
@@ -70,7 +75,9 @@ const render = (screens: readonly (boolean | 'patricia')[]) =>
         patriciaHost={<PatriciaHost />}
       >
         {screens.map((needed, n) => (
-          <Screen key={n} needed={needed} />
+          <InFront key={n} value={needed !== 'behind'}>
+            <Screen needed={needed === 'behind' || needed} />
+          </InFront>
         ))}
       </EnginesWhileNeeded>,
     );
@@ -113,6 +120,16 @@ describe('EnginesWhileNeeded', () => {
     await render([true]);
     await wait(KEEP_MS);
     expect(starts).toBe(1);
+  });
+
+  it('counts a screen that needs it only while that screen is in front', async () => {
+    await render(['behind']);
+    expect(hosts).toBe(0);
+    await render([true]);
+    expect(hosts).toBe(1);
+    await render(['behind']);
+    await wait(KEEP_MS);
+    expect(hosts).toBe(0);
   });
 
   it('keeps it running until the last screen that needs it lets go', async () => {

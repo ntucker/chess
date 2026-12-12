@@ -9,6 +9,7 @@ import {
 } from '@data-client/react';
 import { Endpoint, Entity } from '@data-client/rest';
 
+import { useInFront } from '@/components/inFront';
 import type { WatchOptions } from '@/engine/uciEngine';
 import {
   type Analysis,
@@ -178,17 +179,39 @@ function searchedTo(options?: WatchOptions) {
 }
 
 /**
+ * Searches the position after `line` with `search` while its screen is in
+ * front (`useInFront`): each depth goes into the store as it arrives
+ * (`AnalysisManager`), and the search stops once no screen shows the position.
+ * Null asks for nothing. With `behind`, it waits behind every search a
+ * screen shows (`getAnalysisBehind`). It asks only after rendering, so the
+ * web export, which pre-renders, never starts an engine.
+ *
+ * ```ts
+ * useSearch('stockfish', judged ? line : null);
+ * ```
+ */
+export function useSearch(
+  search: AnalysisSearch,
+  line: readonly string[] | null,
+  { behind = false } = {},
+) {
+  const asked = useInFront() ? line : null;
+  useSubscription(
+    behind ? getAnalysisBehind : getAnalysis,
+    ...(asked ? ([search, asked] as const) : ([null] as const)),
+  );
+}
+
+/**
  * How `engine` judges the position after `line`, as far as it has got: for
  * Stockfish, the deepest depth its search has finished, which updates as it
  * goes deeper until it's `final`. Undefined until the first depth arrives,
- * and while `line` is null, which asks for nothing (a screen that isn't
- * focused, or the first render, which the web export pre-renders and so
- * must not start an engine; asking starts only after rendering). With
- * `searches` false it only reads what the store has, for a screen that runs
- * its own searches (the review).
+ * and while `line` is null. It searches (`useSearch`) unless `searches` is
+ * false: then it only reads what the store has, for a screen that runs its
+ * own searches (the review).
  *
  * ```ts
- * const analysis = useAnalysis('stockfish', focused ? line : null);
+ * const analysis = useAnalysis('stockfish', line);
  * const best = analysis?.lines[0].uci;
  * ```
  */
@@ -197,8 +220,7 @@ export function useAnalysis(
   line: readonly string[] | null,
   searches = true,
 ): Analysis | undefined {
-  const asked = searches ? line : null;
-  useSubscription(getAnalysis, ...(asked ? ([engine, asked] as const) : ([null] as const)));
+  useSearch(engine, searches ? line : null);
   return useQuery(PositionAnalysis, ...(line ? [analysisKey(engine, line)] : [null]));
 }
 

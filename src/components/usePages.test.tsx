@@ -7,7 +7,7 @@ import { haptic } from './haptics';
 import { usePages } from './usePages';
 
 let mockFocused = true;
-jest.mock('expo-router', () => ({ useIsFocused: () => mockFocused }));
+jest.mock('@/components/inFront', () => ({ useInFront: () => mockFocused }));
 jest.mock('./haptics', () => ({ haptic: jest.fn() }));
 
 let root: Root | undefined;

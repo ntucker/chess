@@ -28,7 +28,6 @@ export type ReplyChoice = (
  * ```ts
  * useGame(store, lessonOpponent(lesson, opponent, gameOpponent(ctrl, opponent)), {
  *   side: lesson.side,
- *   active: useIsFocused(),
  *   judge: 'stockfish',
  * });
  * ```

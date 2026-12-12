@@ -28,7 +28,6 @@ jest.mock('@expo/vector-icons/Ionicons', () => () => null);
 // A sheet (the tally's) listens only on the focused screen, as this one is.
 // A link draws its text, names where it goes, and hands a click to its press.
 jest.mock('expo-router', () => ({
-  useIsFocused: () => true,
   Link: ({
     children,
     href,

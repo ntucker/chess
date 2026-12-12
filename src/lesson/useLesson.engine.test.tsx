@@ -38,7 +38,7 @@ jest.mock('@/settings/SettingsProvider', () => {
   return { useSettings: () => settings };
 });
 let mockFocused = true;
-jest.mock('expo-router', () => ({ useIsFocused: () => mockFocused }));
+jest.mock('@/components/inFront', () => ({ useInFront: () => mockFocused }));
 
 // After Black's book move, so the move labels search neither position.
 const LINE = uciLine('e4', 'c6');

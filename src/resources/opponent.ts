@@ -2,6 +2,7 @@ import { type Controller, useController } from '@data-client/react';
 import { Endpoint } from '@data-client/rest';
 import { useEffect } from 'react';
 
+import { useInFront } from '@/components/inFront';
 import type { Analysis } from '@/evaluation/evaluation';
 import type { GameOpponent } from '@/game/game';
 import {
@@ -90,12 +91,13 @@ export function gameOpponent(ctrl: Controller, opponent: Opponent): GameOpponent
 }
 
 /**
- * Starts `opponent`'s engine while `active`, so it's ready before its first
+ * Starts `opponent`'s engine while the screen is in front (`useInFront`), so it's ready before its first
  * move: Maia loads its worker and network by answering the starting position.
  * The other engines start with their hosts (`EnginesWhileNeeded`).
  */
-export function useWarmOpponent(opponent: Opponent, active: boolean) {
+export function useWarmOpponent(opponent: Opponent) {
   const ctrl = useController();
+  const active = useInFront();
   // An effect, not useFetch, which fetches during render: the web export
   // pre-renders screens and must not start an engine.
   useEffect(() => {

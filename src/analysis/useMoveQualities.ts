@@ -1,9 +1,9 @@
-import { StateContext, useController, useSubscription } from '@data-client/react';
+import { StateContext, useController } from '@data-client/react';
 import { use } from 'react';
 
 import { type EvaluationEngine, finalOnly } from '@/evaluation/evaluation';
 import type { Ply } from '@/game/replay';
-import { getAnalysis, storedAnalyses } from '@/resources/analysis';
+import { storedAnalyses, useSearch } from '@/resources/analysis';
 
 import { type BookLabels, labelMove, type MoveQuality, refutation } from './quality';
 
@@ -32,8 +32,7 @@ export interface MoveJudgements {
  * Only the move leading to `plies[shown]` (the board's) asks for its
  * analyses: a search takes seconds on a phone, and the engine runs the
  * newest request first. The other labels fill in as the board shows each
- * move. A `shown` of null asks for nothing, as for a screen behind another,
- * whose positions would otherwise keep the engine busy.
+ * move. Behind another screen it asks for nothing (`useSearch`).
  *
  * ```ts
  * const { qualities } = useMoveQualities(plies, ply, 'stockfish', bookMoves(lesson, moves));
@@ -41,7 +40,7 @@ export interface MoveJudgements {
  */
 export function useMoveQualities(
   plies: readonly Ply[],
-  shown: number | null,
+  shown: number,
   engine: EvaluationEngine,
   book: BookLabels = [],
 ): MoveJudgements {
@@ -51,13 +50,12 @@ export function useMoveQualities(
   // The moves before each position: `lines[n]` leads to `plies[n]`.
   const lines = plies.map((_, n) => moves.slice(0, n));
   // The board's ply, when its move is one to judge.
-  const judgedPly = shown !== null && shown > 0 && !book[shown - 1] ? shown : undefined;
+  const judgedPly = shown > 0 && !book[shown - 1] ? shown : undefined;
   /** Asks for the position `offset` plies from the board's, if its move is judged. */
-  const args = (offset: number) =>
-    judgedPly === undefined ? ([null] as const) : ([engine, lines[judgedPly + offset]] as const);
+  const asked = (offset: number) => (judgedPly === undefined ? null : lines[judgedPly + offset]);
   // The position before first: the engine searches the newest asked for, the board's.
-  useSubscription(getAnalysis, ...args(-1));
-  useSubscription(getAnalysis, ...args(0));
+  useSearch(engine, asked(-1));
+  useSearch(engine, asked(0));
   const analyses = storedAnalyses(ctrl, engine, lines, state).map(finalOnly);
   // No legal-move counts here, so a forced move waits for its own search,
   // which labels it best; the review counts them and labels it at once.

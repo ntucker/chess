@@ -6,7 +6,7 @@ import { createRoot, type Root } from 'test-renderer';
 import { useCloseKeys } from './useCloseKeys';
 
 let mockFocused = true;
-jest.mock('expo-router', () => ({ useIsFocused: () => mockFocused }));
+jest.mock('@/components/inFront', () => ({ useInFront: () => mockFocused }));
 
 let root: Root | undefined;
 afterEach(() => {

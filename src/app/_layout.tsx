@@ -9,6 +9,7 @@ import { StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { ScreenFailure } from '@/components/NewVersion';
+import { screenLayout } from '@/components/screenLayout';
 import { EnginesWhileNeeded } from '@/engine/demand';
 import { PatriciaHost } from '@/patricia/PatriciaHost';
 import { AccountsSync } from '@/resources/accounts';
@@ -51,8 +52,9 @@ export default function RootLayout() {
               {/* Every screen ships in the app's first file (app.json turns off
                   Expo Router's asyncRoutes): a screen whose file loads on its
                   first visit opens empty for a moment, even in a transition,
-                  since its Suspense boundary is new. */}
-              <Stack screenOptions={{ headerShown: false }} />
+                  since its Suspense boundary is new. A screen left
+                  underneath stays mounted: screenLayout tells it so. */}
+              <Stack screenLayout={screenLayout} screenOptions={{ headerShown: false }} />
             </EnginesWhileNeeded>
           </AppTheme>
         </SettingsProvider>
