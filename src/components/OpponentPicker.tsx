@@ -17,6 +17,7 @@ import { OUTDATED_NEEDS } from '@/stockfish/fullFiles';
 
 import type { DiscDownload } from './PlayerBar';
 import { OpponentStrength } from './StrengthSlider';
+import { TIPPED_TEXT } from './Tip';
 
 const WEB = process.env.EXPO_OS === 'web';
 
@@ -236,11 +237,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 2,
     marginHorizontal: 1,
   },
-  // Dotted underneath, like a term with more behind it.
-  level: {
-    textDecorationLine: 'underline',
-    textDecorationStyle: 'dotted',
-  },
+  level: TIPPED_TEXT,
   chevronOpen: { transform: [{ rotate: '180deg' }] },
   // Gives way before the strength and its chevron beside it.
   failure: { flexShrink: 1, minWidth: 0 },

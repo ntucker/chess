@@ -10,7 +10,7 @@
 import type { Chess } from 'chessops/chess';
 import type { Color } from 'chessops/types';
 
-import { MOVE_NUMBER, SAN } from '@/game/replay';
+import { MOVE_END, MOVE_NUMBER, MOVE_START, SAN } from '@/game/replay';
 import type { Evaluation, Uci } from '@/lesson/lesson';
 
 import { choiceGuide, type Choice } from './choices';
@@ -99,7 +99,7 @@ const EDGE_WORDS: Readonly<Record<Edge, readonly [string, string]>> = {
 const sequence = (join: string) => {
   const move = String.raw`${SAN}[!?]*`;
   return new RegExp(
-    String.raw`(?<![\w.])${MOVE_NUMBER}${move}(?:${join}(?:${MOVE_NUMBER})?${move}(?![\w-]))+`,
+    String.raw`${MOVE_START}${MOVE_NUMBER}${move}(?:${join}(?:${MOVE_NUMBER})?${move}${MOVE_END})+`,
     'g',
   );
 };

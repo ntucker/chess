@@ -3,7 +3,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { Button, Inline, Separator, Stack } from '@reactive/silk-native';
 import { useIsFocused } from 'expo-router';
 
-import { lastMoveBadge, refutationArrow } from '@/board/drawing';
+import { engineArrow, lastMoveBadge } from '@/board/drawing';
 import { EvaluationEngineChoice } from '@/components/EvaluationEngineChoice';
 import { useLabelled } from '@/components/Eyebrow';
 import { FootnoteLink } from '@/components/FootnoteLink';
@@ -75,7 +75,7 @@ export default function PlayScreen() {
             drawings: [
               ...lastMoveBadge(current.move?.to, game.quality),
               // Only the player's mistakes: after the opponent's it would give the move away.
-              ...refutationArrow(current.turn === playerColor ? undefined : game.refutation),
+              ...engineArrow(current.turn === playerColor ? undefined : game.refutation),
             ],
             check: current.check,
             onMove: game.move,

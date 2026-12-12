@@ -31,7 +31,7 @@ const dashedBrush = (tone: Tone) => `${tone}-dashed`;
  * an arrow, so a dashed brush is the same color under another name, and
  * Board.css dashes the arrows that use it.
  */
-export const toneBrushes: Record<string, DrawBrush> = Object.fromEntries(
+const toneBrushes: Record<string, DrawBrush> = Object.fromEntries(
   TONES.flatMap((tone) =>
     [tone, dashedBrush(tone)].map((key): [string, DrawBrush] => [
       key,
@@ -39,6 +39,25 @@ export const toneBrushes: Record<string, DrawBrush> = Object.fromEntries(
     ]),
   ),
 );
+
+/**
+ * The brushes for the board `boardId`: chessground's own (`defaults`) and
+ * each tone's, as new objects whose keys name the board. Chessground ids each
+ * arrowhead `arrowhead-<key>`, and ids are page-wide: a board on a screen left
+ * underneath stays mounted but hidden, and its hidden arrowheads would stand
+ * in for the shown board's. New objects, since chessground keeps a brush by
+ * reference, and a shared one would take each board's key in turn.
+ */
+export const boardBrushes = <Defaults extends Record<string, DrawBrush>>(
+  defaults: Defaults,
+  boardId: string,
+): Defaults & Record<string, DrawBrush> =>
+  Object.fromEntries(
+    Object.entries({ ...defaults, ...toneBrushes }).map(([name, brush]) => [
+      name,
+      { ...brush, key: `${boardId}-${brush.key}` },
+    ]),
+  ) as Defaults & Record<string, DrawBrush>;
 
 /** How `drawings` look on a board seen from `orientation`'s side. */
 export function boardMarks(drawings: readonly Drawing[], orientation: Color): BoardMarks {

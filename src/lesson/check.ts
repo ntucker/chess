@@ -23,6 +23,8 @@ import { MISTAKE_LOSS } from '@/analysis/quality';
 import { balance, pieceWorth, points, VALUES } from '@/game/material';
 import {
   gameResult,
+  MOVE_END,
+  MOVE_START,
   parsePosition,
   parsePositionKey,
   playMove,
@@ -604,10 +606,10 @@ export function offGuide(lesson: Lesson, pos: Chess, moves: readonly Uci[]): num
   return undefined;
 }
 
-const MOVE = new RegExp(String.raw`(?<![\w.])${WRITTEN_MOVE}(?![\w-])`, 'g');
+const MOVE = new RegExp(String.raw`${MOVE_START}${WRITTEN_MOVE}${MOVE_END}`, 'g');
 /** Four moves with only whitespace between them: a line in notation, like `7.Nxd4 Nc5 8.Bc4 Nbd7`. */
 const NOTATION_LINE = new RegExp(
-  String.raw`(?<![\w.])${WRITTEN_MOVE}(?:\s+${WRITTEN_MOVE}){3}(?![\w-])`,
+  String.raw`${MOVE_START}${WRITTEN_MOVE}(?:\s+${WRITTEN_MOVE}){3}${MOVE_END}`,
 );
 /** Words that only join moves in a list, like `...Bf5, then play ...e6 and ...c5`. */
 const LIST_WORDS = /\b(?:and|then|or|play)\b/gi;
@@ -661,12 +663,58 @@ function lengthProblem(text: string, most: number): string | undefined {
 }
 
 /**
- * A name that says who is better: "Winning endgame", "Better pawns", "An edge
- * for you". "Edge" alone is board talk ("Knight on an edge"), so only its
- * verdict phrasings count.
+ * Where a piece stands or goes, just before "edge": "on the", "to the", "leaves the", and of "an"
+ * only "on an" ("trapped on an edge"), since "This leads to an edge" is a verdict.
  */
-const NAME_VERDICT =
-  /\b(?:equal(?:ity)?|better|worse|advantage|winning|losing|(?:slight|small|clear|big) edge|edge for)\b/i;
+const PLACE = String.raw`\b(?:(?:on|to|from|along|toward) the|on an|leaves the) `;
+/** The pieces board talk names. */
+const PIECE = String.raw`(?:pawn|piece|knight|bishop|rook|queen)`;
+/**
+ * What winning or losing takes in board talk: "the e5 pawn", "time", "material", "the exchange",
+ * "your own", "it", "back the piece". A bare "one" is no piece ("winning one"), but "one back" is.
+ */
+const TAKEN = String.raw`(?:back\s+)?(?:time|material|the exchange|your own|it|one back|(?:(?:the|a)\s+)?(?:[a-h][1-8]\s+)?${PIECE})`;
+/**
+ * The word that may follow what is taken: none (the clause ends), or one generated notes go on
+ * with: back, for, on, in, you, White, Black, retreating ("for a bishop", "you gave up"). Any
+ * other word fails closed, since it may name a game ("the rook endgame"). Only that one word is
+ * checked, so a game named further on ("in the rook endgame") passes: the prompt keeps models
+ * from verdicts, and this rule only backs it up.
+ */
+const AFTER_TAKEN = String.raw`(?=\s*(?:[.,;:!?)]|$)|\s+(?:back|for|on|in|you|white|black|retreating)\b)`;
+
+/** What a piece-winning compound may describe: "a queen-winning check". */
+const TACTIC = String.raw`(?:check|fork|move|threat|trick)\b`;
+
+/**
+ * Text that says who is better: "Better endgame", "Black equalizes", "You keep an edge",
+ * "Clearly winning". It fails closed: an edge is board talk only where a piece stands or goes
+ * ("Knight trapped on an edge"), and winning or losing only when it takes something and the
+ * next word is one `AFTER_TAKEN` allows ("Winning the queen", "losing time retreating"), or when
+ * it joins the piece it takes to a `TACTIC` ("a queen-winning check"). The few wordings allowed
+ * are the ones generated notes use; any other costs the model a retry, while a verdict let
+ * through would ship in a lesson.
+ */
+const WHO_IS_BETTER = new RegExp(
+  [
+    String.raw`\b(?:equal(?:ity|i[sz](?:e|es|ed|ing))?|better|worse|advantage(?:ous)?)\b`,
+    String.raw`(?<!${PLACE})\bedge\b`,
+    String.raw`(?<!\b${PIECE}-)\b(?:winning|losing)\b(?!\s+${TAKEN}${AFTER_TAKEN})`,
+    String.raw`\b${PIECE}-(?:winning|losing)\b(?!\s+${TACTIC})`,
+  ].join('|'),
+  'i',
+);
+
+/**
+ * What is wrong with a generated note's text (`Note.generated`), or undefined: what is wrong
+ * with any note's (`noteTextProblem`), or saying who is better, which no guide stands behind.
+ */
+export const generatedTextProblem = (text: string) =>
+  noteTextProblem(text) ?? whoIsBetterProblem(text);
+
+/** Why `text` says who is better, or undefined. */
+const whoIsBetterProblem = (text: string) =>
+  WHO_IS_BETTER.test(text) ? 'says who is better' : undefined;
 
 /**
  * What is wrong with a set-up's name (`SetupMeasure.name`), or undefined:
@@ -679,8 +727,7 @@ export function setupNameProblem(name: string): string | undefined {
   if ([...name.matchAll(MOVE)].some(([move]) => !/^[a-h][1-8]$/.test(move)))
     return 'names a move in notation';
   if (pointsToStudy(name)) return 'points to the study it came from';
-  if (NAME_VERDICT.test(name)) return 'says who is better';
-  return undefined;
+  return whoIsBetterProblem(name);
 }
 
 /**
@@ -738,7 +785,7 @@ function checkNotes(
 }
 
 function checkNote(lesson: Lesson, note: Note, pos: Chess, path: string, report: Report) {
-  const wording = noteTextProblem(note.text);
+  const wording = (note.generated ? generatedTextProblem : noteTextProblem)(note.text);
   if (wording) report(`${path}.text`, wording);
   if (note.generated && note.original !== undefined)
     report(`${path}.original`, 'is on a generated note, which no guide wrote');

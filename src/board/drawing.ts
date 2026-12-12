@@ -84,12 +84,13 @@ export const lastMoveBadge = (
 ): Drawing[] => (square && quality ? [{ kind: 'badge', square, quality }] : []);
 
 /**
- * The reply that punishes the move just played (`refutation` in
- * src/analysis/quality.ts), written in UCI: an arrow in the danger tone, the
- * way chess.com's game review marks it.
+ * Stockfish's move, written in UCI, as an arrow in the engine tone: its best
+ * move, or the reply that punishes the move just played (`refutation` in
+ * src/analysis/quality.ts). Not the danger tone: on the replier's move it
+ * would read as the replier's own mistake.
  */
-export const refutationArrow = (uci: string | undefined): Drawing[] =>
-  uci ? [moveArrow(uci, 'danger')] : [];
+export const engineArrow = (uci: string | undefined): Drawing[] =>
+  uci ? [moveArrow(uci, 'engine')] : [];
 
 /** An arrow for a move written in UCI, numbered `step` in a sequence. */
 export const moveArrow = (

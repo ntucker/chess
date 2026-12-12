@@ -1,7 +1,6 @@
-import { SAN } from './replay';
+import { NAMED_MOVE } from './replay';
 
-/** A move (`SAN`) in a sentence: never inside a word, though a move number may lead it (`9.Ne1`, `23…Qb6`). */
-const MOVE_IN_TEXT = new RegExp(String.raw`(?<![A-Za-z])${SAN}(?![\w-])`, 'g');
+const MOVE_IN_TEXT = new RegExp(NAMED_MOVE, 'g');
 
 /**
  * `text` cut around the piece letters of the moves it names, which are its
@@ -11,9 +10,9 @@ const MOVE_IN_TEXT = new RegExp(String.raw`(?<![A-Za-z])${SAN}(?![\w-])`, 'g');
 export function splitPieceLetters(text: string): string[] {
   const parts: string[] = [];
   let from = 0;
-  for (const { 0: san, index } of text.matchAll(MOVE_IN_TEXT)) {
-    // A move holds at most one: castling and pawn moves have none.
-    const piece = san.search(/[KQRBN]/);
+  for (const { 0: move, index } of text.matchAll(MOVE_IN_TEXT)) {
+    // A move holds at most one, never in its number: castling and pawn moves have none.
+    const piece = move.search(/[KQRBN]/);
     if (piece < 0) continue;
     const at = index + piece;
     parts.push(text.slice(from, at), text[at]);
