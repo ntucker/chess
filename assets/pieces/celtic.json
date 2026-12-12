@@ -1,7 +1,7 @@
 {
   "source": "https://github.com/lichess-org/lila/tree/master/public/piece/celtic",
   "author": "Maurizio Monge",
-  "license": "MIT (celtic.LICENSE)",
+  "license": "MIT (LICENSE)",
   "size": 933,
   "outlineWidth": 35,
   "lineWidth": 20,

@@ -7,8 +7,8 @@ import { pieceColors, pieceTones } from '@/theme/pieceColors';
 
 /**
  * One piece of the set: Maurizio Monge's Celtic pieces (MIT,
- * assets/pieces/celtic.LICENSE), in a square `size` units wide. The same art
- * draws both sides; only its tones change.
+ * assets/pieces/LICENSE), in a square `size` units wide. The same art draws
+ * both sides; only its tones change.
  */
 interface PieceArt {
   /** Its outline, filled with the body's gradient. */
@@ -31,20 +31,20 @@ const { size, outlineWidth, lineWidth, shadingOpacity } = CELTIC;
 const PIECE_ART: Readonly<Record<Role, PieceArt>> = CELTIC.pieces;
 
 /**
- * `role` in `color`'s tones as an SVG document, every line in `line`. Its
+ * `role` in `color`'s tones as an SVG document, outlined in `ink`. Its
  * gradient's id names the piece, so pieces drawn inline on one page share a
  * gradient only with their twins.
  */
-export function pieceSvg(role: Role, color: Color, line: string = pieceColors.black): string {
+export function pieceSvg(role: Role, color: Color, ink = pieceColors.black): string {
   const { shape, gradient, lines, shading } = PIECE_ART[role];
   const { lit, shade } = pieceTones[color];
-  const id = `piece-${color}-${role}-${line.replace('#', '')}`;
+  const id = `piece-${color}-${role}-${ink.replace('#', '')}`;
   const path = (d: string) => `<path d="${d}"/>`;
   return (
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}">` +
     `<defs><linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="${gradient.x1}" y1="${gradient.y1}" x2="${gradient.x2}" y2="${gradient.y2}" gradientTransform="${gradient.transform}">` +
     `<stop offset="0" stop-color="${lit}"/><stop offset="1" stop-color="${shade}"/></linearGradient></defs>` +
-    `<g fill="none" fill-rule="evenodd" stroke="${line}" stroke-width="${lineWidth}" stroke-linecap="round" stroke-linejoin="round">` +
+    `<g fill="none" fill-rule="evenodd" stroke="${ink}" stroke-width="${lineWidth}" stroke-linecap="round" stroke-linejoin="round">` +
     // The outline twice: wide under the body, so it shows outside it, and narrow on its edge.
     `<path d="${shape}" stroke-width="${outlineWidth}"/>` +
     `<path d="${shape}" fill="url(#${id})"/>` +

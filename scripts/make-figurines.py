@@ -15,7 +15,7 @@ the script fails until FIGURINE_ADVANCE in src/theme/theme.ts matches the
 widest's advance. The font's ascent and descent sit inside the
 app's text fonts', so a piece never makes a line taller.
 
-The pieces are Maurizio Monge's Celtic set, MIT (assets/pieces/celtic.LICENSE).
+The pieces are Maurizio Monge's Celtic set, MIT (assets/pieces/LICENSE).
 """
 
 import json
