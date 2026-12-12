@@ -137,7 +137,8 @@ export async function engineCheck(
       return pos ? lineKeys(mistakeLine(lesson, key, move), pos) : [];
     }),
   );
-  // One depth per position, so a move is judged against the position it leaves.
+  // One depth per position: a move is judged by its origin's search (before
+  // and after alike), a note by the search of the position it describes.
   const searchAt = (key: PositionKey) => (onTrapLines.has(key) ? deepEvaluation : evaluation);
 
   // The engine's judgement of each learner's book move, by position.
@@ -156,7 +157,7 @@ export async function engineCheck(
     judged.set(key, { pos: at.pos, judgements });
   }
 
-  const booked = keptBookMoves(lesson, judged, traps, gambit);
+  const decided = decideBookMoves(lesson, judged, traps, gambit);
   const positions: Record<PositionKey, LessonPosition> = {};
   /** Where the engine overruled a book move. */
   const overruledAt = new Set<PositionKey>();
@@ -172,12 +173,12 @@ export async function engineCheck(
       continue;
     }
     const moves: LessonMove[] = [];
-    for (const move of booked[key].moves) {
+    for (const move of decided.positions[key].moves) {
       const after = played(at.pos, move.uci);
       const line = [...at.line, move.uci];
       let gambitNote: Note | undefined;
       const judgedMove = judged.get(key)?.judgements.get(move.uci);
-      if (judgedMove && move.book && isMistake(judgedMove.quality)) {
+      if (judgedMove && decided.gambits.get(key)?.has(move.uci)) {
         gambitNote = gambitNoteFor(judgedMove.evaluation, lesson.side);
         report.gambits.push({
           line: sans(lesson, at.line),
@@ -243,20 +244,25 @@ type Judged = { readonly pos: Chess; readonly judgements: ReadonlyMap<Uci, Judge
 
 /**
  * `lesson`'s positions with each book move `judged` an error unbooked, unless
- * it stays as a gambit (`gambit`) or a trappy side move: a mistake, still
+ * it stays (`gambits`) as a gambit (`gambit`) or a trappy side move: a mistake, still
  * playable, beside a kept book move, whose taught lines reach one of `traps`
  * that no kept sibling's lines reach. Each position is decided after every
  * position its moves lead to (`descendantsFirst`), so a move's lines count
  * only the book moves kept past it.
  */
-function keptBookMoves(
+function decideBookMoves(
   lesson: Lesson,
   judged: ReadonlyMap<PositionKey, Judged>,
   traps: ReadonlySet<PositionKey>,
   gambit: boolean,
-): Record<PositionKey, LessonPosition> {
+): {
+  positions: Record<PositionKey, LessonPosition>;
+  gambits: ReadonlyMap<PositionKey, ReadonlySet<Uci>>;
+} {
   const positions = { ...lesson.positions };
+  // Shares `positions`, so the moves past a position read as already decided.
   const decided = { ...lesson, positions };
+  const gambits = new Map<PositionKey, Set<Uci>>();
   for (const key of descendantsFirst(lesson)) {
     const at = judged.get(key);
     if (!at) continue;
@@ -288,6 +294,10 @@ function keptBookMoves(
       );
     };
     const unbooked = new Set([...judgements.keys()].filter((uci) => !staysBook(uci)));
+    gambits.set(
+      key,
+      new Set([...judgements.keys()].filter((uci) => isError(uci) && !unbooked.has(uci))),
+    );
     if (unbooked.size === 0) continue;
     positions[key] = {
       ...positions[key],
@@ -299,7 +309,7 @@ function keptBookMoves(
       }),
     };
   }
-  return positions;
+  return { positions, gambits };
 }
 
 /**
