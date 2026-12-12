@@ -56,6 +56,8 @@ export interface MaiaThreads {
 /**
  * A thread's code: it reads each rating's network the first time it is
  * asked, and answers input planes with the policy, as `forward` gives it.
+ * It loads network.ts as it is: under tsx through tsx's loader, which threads
+ * inherit; under jest through Node's own type stripping (Node 22.18 or later).
  */
 const MAIA_THREAD = `
 const { readFileSync } = require('node:fs');
@@ -84,24 +86,29 @@ export function maiaThreads(threads: number): MaiaThreads {
   let broken: Error | undefined;
   const failing = new Map<Worker, (error: Error) => void>();
   let turns: ReturnType<typeof takeTurns<Worker>> | undefined;
-  /** The threads' turns, starting the threads the first time. */
-  const started = () => (turns ??= startThreads());
+  /** Fails every request in hand and every request after it. */
+  const fail = (error: Error) => {
+    broken ??= error;
+    for (const reject of failing.values()) reject(broken);
+  };
   const startThreads = () => {
     for (let i = 0; i < threads; i++) {
       const worker = new Worker(MAIA_THREAD, {
         eval: true,
         workerData: { network: join(ROOT, 'src/maia/network.ts') },
       });
-      worker.on('error', (error: Error) => {
-        broken ??= error;
-        failing.get(worker)?.(error);
-      });
+      worker.on('error', fail);
+      // After an error, or when stopped, `broken` is already set and this changes nothing.
+      worker.on('exit', () => fail(new Error('A Maia thread exited')));
       workers.push(worker);
     }
     return takeTurns(workers);
   };
+  /** The threads' turns, starting the threads the first time. */
+  const threadTurns = () => (turns ??= startThreads());
   const policyOf = async (file: string, planes: Float32Array): Promise<Float32Array> => {
-    const worker = await new Promise<Worker>((resolve) => started().take(resolve));
+    if (broken) throw broken;
+    const worker = await new Promise<Worker>((resolve) => threadTurns().take(resolve));
     try {
       if (broken) throw broken;
       return await new Promise<Float32Array>((resolve, reject) => {
@@ -112,7 +119,7 @@ export function maiaThreads(threads: number): MaiaThreads {
       });
     } finally {
       failing.delete(worker);
-      started().give(worker);
+      threadTurns().give(worker);
     }
   };
   // Keyed by the rating and the moves, space-separated (no UCI move holds a space).
@@ -126,6 +133,7 @@ export function maiaThreads(threads: number): MaiaThreads {
   return {
     shares: (rating, line) => sharesById([rating, ...line].join(' ')),
     stop() {
+      fail(new Error('Maia was stopped'));
       for (const worker of workers) void worker.terminate();
     },
   };

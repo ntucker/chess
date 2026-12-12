@@ -51,4 +51,14 @@ describe('maiaThreads', () => {
       threads.stop();
     }
   });
+
+  it('fails the requests in hand and after when stopped, rather than leaving them waiting', async () => {
+    const threads = maiaThreads(1);
+    const inHand = threads.shares(1500, ['e2e4']);
+    const waiting = threads.shares(1500, ['d2d4']);
+    threads.stop();
+    await expect(inHand).rejects.toThrow('Maia was stopped');
+    await expect(waiting).rejects.toThrow('Maia was stopped');
+    await expect(threads.shares(1500, ['c2c4'])).rejects.toThrow('Maia was stopped');
+  });
 });

@@ -238,15 +238,15 @@ async function hosts(
        * them on their threads.
        */
       const answer = async (requests: readonly Request[]) => {
-        const lichess = source.from === 'lichess';
-        const paced = requests.filter(({ kind }) => lichess && kind === 'replies');
-        const asked = async () => {
+        const isPaced = ({ kind }: Request) => source.from === 'lichess' && kind === 'replies';
+        const paced = requests.filter(isPaced);
+        const askPaced = async () => {
           for (const request of paced) await ask(request);
         };
         await Promise.all([
-          asked(),
+          askPaced(),
           ...requests
-            .filter((request) => !paced.includes(request))
+            .filter((request) => !isPaced(request))
             .map((request) => (isRepliesRequest(request.kind) ? ask(request) : search(request))),
         ]);
       };
