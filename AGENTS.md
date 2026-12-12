@@ -12,7 +12,7 @@ Some folders have their own `AGENTS.md`, for work in that folder or below it; re
 - Lay out with flexbox rather than `useWindowDimensions`. A component that can pre-render (the page frame) takes its narrow look from CSS; how narrow pages and the phone layouts are built is in `src/components/AGENTS.md`.
 - `src/game/` chess rules and game state, built on `chessops`. `game.ts` (the reducer) and `replay.ts` (the rules) are pure functions with no React or React Native imports; `useGame.ts` connects them to React and to the opponent's engine. The game state (`GameState`) holds only what nothing else can derive; derive the rest.
 - `src/analysis/quality.ts` labels each move by the expected score it gives away.
-- `src/lesson/` lessons, pure functions like `src/game/`. Free play against the engine is `src/app/play.tsx`.
+- `src/lesson/` lessons, pure functions like `src/game/`; the lesson screen's parts are in `src/components/lesson/`, and `guidance.ts` alone decides what a mode or switch hides. Free play against the engine is `src/app/play.tsx`.
 - `src/review/` the post-game review at `/review?moves=…&side=…&lesson=…`.
 - `/import` reads a pasted game, a game's link or a username (`src/import/`).
 - `src/opportunity/` the opportunity finder (`docs/plans/opportunities.md`).
@@ -71,4 +71,4 @@ Run format, lint, typecheck and tests before declaring any task done. Tests sit 
 
 ## Keeping this file useful
 
-When you work out a non-obvious procedure or trap during a task (a command that fails in some environment, a test that must be read a certain way), write it down briefly in that same task, where its topic lives: the script's header comment, the skill that owns it, the `AGENTS.md` of the folder it applies to (which lands with your PR), or this file if it applies across folders.
+When you work out a non-obvious procedure or trap during a task (a command that fails in some environment, a test that must be read a certain way), write it down briefly in that same task, where its topic lives: the script's header comment, the skill that owns it, the `AGENTS.md` of the folder it applies to, or this file if it applies across folders.

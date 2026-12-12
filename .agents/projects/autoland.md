@@ -16,7 +16,8 @@ copies.
   person once and wait for their yes.
 - It changes none of these, which wait for the person so a PR can't change the rules it lands by:
   `GOALS.md`, `docs/plans/`, `.github/`, `.claude/`, `.cursor/`, `.mcp.json`, `CLAUDE.md` at any
-  depth, the root `AGENTS.md` (a folder's own may land), `.agents/`, `PROJECTS.md`, and any path
+  depth, `AGENTS.md` (except one in a folder below `src/` or `scripts/` that holds only notes on
+  that folder's code), `.agents/`, `PROJECTS.md`, and any path
   `PROJECTS.md` says waits for the person.
 - On the head commit:
   - Steps 3-7 are done (so the PR is ready for review and mergeable), and its base is `main`.

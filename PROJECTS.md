@@ -3,7 +3,7 @@
 Read this only when your instructions tell you to: you are an agent in a long-running, multi-agent
 project on this repo. Plain agent sessions follow `AGENTS.md` alone.
 
-- Order when they differ: your project's instructions, then `AGENTS.md`, then this file. Tell the coordinator so one gets fixed.
+- Order when they differ: your project's instructions, then the root `AGENTS.md`, then this file. Tell the coordinator so one gets fixed.
 - Re-read this file when the coordinator says it changed.
 - A value missing below: ask the coordinator. Never guess one autoland gates on; those come only from this file on `main`.
 
