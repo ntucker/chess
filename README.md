@@ -16,7 +16,7 @@ yarn install
 yarn web        # or: yarn android
 ```
 
-`yarn start` opens the Expo dev server, where you can pick a platform or scan the QR code with [Expo Go](https://expo.dev/go).
+`yarn start` opens the Expo dev server, where you can pick a platform. On Android the app needs a development build (`npx expo run:android` builds and installs one), since [Expo Go](https://expo.dev/go) lacks its native code.
 
 | Script | What it does |
 | --- | --- |
