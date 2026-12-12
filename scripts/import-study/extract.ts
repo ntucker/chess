@@ -82,11 +82,14 @@ const NAG_EVALUATIONS: Readonly<Record<number, Evaluation>> = {
 export function evaluationText(value: Evaluation, learner: Color): string {
   const favors = direction(value);
   if (favors === 'equal') return 'The position is equal.';
-  const [better, worse] = EDGE_WORDS[value.replace(/^(?:white|black)/, '') as Edge];
+  const [better, worse] = EDGE_WORDS[edgeOf(value)];
   return `You are ${favors === learner ? better : worse}.`;
 }
 
-export type Edge = 'Slightly' | 'Clearly' | 'Winning';
+type Edge = 'Slightly' | 'Clearly' | 'Winning';
+
+/** How big an edge `value`, which favors a side, gives it. */
+export const edgeOf = (value: Evaluation) => value.replace(/^(?:white|black)/, '') as Edge;
 
 /** How an edge of each size reads for the side that has it, and for the other. */
 export const EDGE_WORDS: Readonly<Record<Edge, readonly [string, string]>> = {

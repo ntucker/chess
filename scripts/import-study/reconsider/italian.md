@@ -25,3 +25,7 @@ Why its mark went: is good. Chess Opening Theory, 1.e4 e5 2.Nf3 Nc6 3.Bc4 Bc5 sa
 The trap holds; only the verdict written for where its line ends was wrong, so it takes Stockfish's.
 
 - [1.e4 e5 2.Nf3 Nc6 3.Bc4 Nf6 4.Ng5 Nxe4 5.Nxe4](https://ntucker.github.io/chess/lesson/italian?moves=e2e4+e7e5+g1f3+b8c6+f1c4+g8f6+f3g5+f6e4+g5e4): the guide said equal, Stockfish Black clearly better.
+
+  A note that names it:
+
+  > Don't take the knight: Black's d-pawn push forks your knight and bishop.

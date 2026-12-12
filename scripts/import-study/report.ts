@@ -6,7 +6,7 @@ import type { LessonId } from '@/resources/lesson';
 import { positionHref } from '@/review/address';
 
 import { type CorrectedVerdict, sans } from './engineCheck';
-import { EDGE_WORDS, type Edge, type ChapterNotes } from './extract';
+import { EDGE_WORDS, edgeOf, type ChapterNotes } from './extract';
 import type { SourceTally } from './merge';
 import type { UnmarkedTrap } from './mistakes';
 import { direction } from './text';
@@ -123,7 +123,7 @@ const quoted = (text: string) => text.split('\n').map((row) => `> ${row}`.trimEn
 function verdictWords(verdict: Evaluation): string {
   const favors = direction(verdict);
   if (favors === 'equal') return 'equal';
-  const [edge] = EDGE_WORDS[verdict.replace(favors, '') as Edge];
+  const [edge] = EDGE_WORDS[edgeOf(verdict)];
   return `${favors === 'white' ? 'White' : 'Black'} ${edge}`;
 }
 
@@ -157,12 +157,12 @@ export function reconsiderPage(
       ...quoted(words),
     ].join('\n');
   });
-  const verdicts = corrected.map(({ moves, said, engine, droppedNotes }) =>
+  const verdicts = corrected.map(({ moves, said, engine, notes }) =>
     [
       `- ${link(sans(lesson, moves), moves, moves.length)}: the guide said ${verdictWords(said)}, Stockfish ${verdictWords(engine)}.`,
-      ...droppedNotes.flatMap((text) => [
+      ...notes.flatMap(({ text, went }) => [
         '',
-        '  Its note went for stating the other side:',
+        went ? '  A note that went for stating the other side:' : '  A note that names it:',
         '',
         ...quoted(text).map((row) => `  ${row}`),
       ]),

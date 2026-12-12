@@ -23,7 +23,10 @@ describe('reconsiderPage', () => {
           moves: ['d2d4', 'd7d5', 'c2c4'],
           said: 'equal',
           engine: 'blackClearly',
-          droppedNotes: ['2.c4 is level.'],
+          notes: [
+            { text: '2.c4 is level.', went: true },
+            { text: '2.c4 drops a pawn.', went: false },
+          ],
         },
       ],
     );
@@ -51,9 +54,13 @@ describe('reconsiderPage', () => {
         '',
         '- [1.d4 d5 2.c4](https://ntucker.github.io/chess/lesson/test?moves=d2d4+d7d5+c2c4): the guide said equal, Stockfish Black clearly better.',
         '',
-        '  Its note went for stating the other side:',
+        '  A note that went for stating the other side:',
         '',
         '  > 2.c4 is level.',
+        '',
+        '  A note that names it:',
+        '',
+        '  > 2.c4 drops a pawn.',
         '',
       ].join('\n'),
     );
@@ -76,7 +83,7 @@ describe('reconsiderPage', () => {
           moves: ['d2d4', 'e7e5'],
           said: 'equal',
           engine: 'whiteWinning',
-          droppedNotes: [],
+          notes: [],
         },
       ],
     );

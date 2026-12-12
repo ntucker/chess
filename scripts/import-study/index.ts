@@ -252,7 +252,6 @@ async function main() {
     const words = note.original ?? note.text;
     return { ...trap, words, ...(guide && { guide }), ...(reason && { reason }) };
   });
-  if (unmarked.length > 0) console.log(reconsiderReport(unmarked));
   console.log(
     `mistakes: ${traps.length} traps in the notes, ${built.tried.size} marked, ${changed.length} with the guide's line in place of the study's, ${unmarked.length} whose mark went (${engineFile})`,
   );
@@ -364,12 +363,10 @@ async function main() {
   const registryFile = join(ROOT, 'src/resources/lesson.ts');
   const registry = registered(readFileSync(registryFile, 'utf8'), lesson.id);
   // From the lesson as written, since a find can mark again a move whose study mark went.
-  const marks = markIds(lesson);
-  const reconsider = reconsiderPage(
-    lesson,
-    unmarked.filter(({ mark }) => !marks.has(mark)),
-    engineReport?.verdicts ?? [],
-  );
+  const markedIds = markIds(lesson);
+  const unmarkedNow = unmarked.filter(({ mark }) => !markedIds.has(mark));
+  if (unmarkedNow.length > 0) console.log(reconsiderReport(unmarkedNow));
+  const reconsider = reconsiderPage(lesson, unmarkedNow, engineReport?.verdicts ?? []);
   writeLesson(join(ROOT, `assets/lessons/${lesson.id}.json`), lesson);
   writeReconsider(lesson.id, reconsider);
   writeFileSync(registryFile, registry);
