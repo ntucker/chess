@@ -4,6 +4,7 @@ import type { Lesson, LessonSource } from '@/lesson/lesson';
 
 import type { ChapterNotes } from './extract';
 import type { SourceTally } from './merge';
+import type { UnmarkedTrap } from './mistakes';
 import { chapterMoves, type Chapter } from './study';
 
 export function report(
@@ -91,3 +92,12 @@ function tally(values: readonly string[]): Record<string, number> {
   for (const value of values) counts[value] = (counts[value] ?? 0) + 1;
   return Object.fromEntries(Object.entries(counts).sort(([, a], [, b]) => b - a));
 }
+
+/** Each trap that lost its mark, with why and the guide's words that draw it, for a person to reconsider. */
+export const reconsiderReport = (unmarked: readonly UnmarkedTrap[]) =>
+  unmarked
+    .map(
+      ({ line, study: moves, guide, words, reason }) =>
+        `  reconsider ${line} ${moves}: ${reason ?? 'no reason kept'}; ${guide ?? 'a guide'} says "${words}"`,
+    )
+    .join('\n');

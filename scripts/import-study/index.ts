@@ -78,7 +78,7 @@ import { lessonIndex } from '@/lesson/openings';
 import { convertChapters, convertReport } from './convert';
 import { claudeCli } from './convert/claude';
 import { withoutEmptyVariations } from './emptyVariations';
-import { engineCheck, ENGINES_OWN, fillBook, sans } from './engineCheck';
+import { engineCheck, ENGINES_OWN, fillBook, sans, type Evaluate } from './engineCheck';
 import { explainBookMoves, explainCli, explainReport } from './explain';
 import { explainSetups, setupCli, setupsReport } from './explain/setups';
 import { extractChapter } from './extract';
@@ -104,8 +104,8 @@ import { boardScores, guideSetups, SETUP_BUDGET } from './guideSetups';
 import { lichessFetch } from './lichessFetch';
 import { addPopularity, lichessExplorer, type LichessExplorer } from './popularity';
 import { indexedWith, readLessonFile, registered, writeIndex } from './register';
-import { report, sourceReport } from './report';
-import { nodeStockfish, type NodeStockfish } from './stockfish';
+import { reconsiderReport, report, sourceReport } from './report';
+import { nodeStockfish } from './stockfish';
 import {
   parseStudy,
   withoutLeadComments,
@@ -201,12 +201,20 @@ async function main() {
     throw new Error('The engine plays lines from the standard start');
   const stockfish = await nodeStockfish(answersPath(info.id, '-stockfish'));
   // The app's own search, for a trap the quick search calls no error: the app tells the learner its verdict.
-  const deeper = await nodeStockfish(answersPath(info.id, '-traps'), APP_SEARCH);
+  const deeper = study.engineCheck
+    ? await nodeStockfish(answersPath(info.id, '-traps'), APP_SEARCH)
+    : undefined;
   const engineFile = join(CACHE, `${merged.id}-engine.json`);
   // Why each trap lost its mark, from the build that took it off.
   const reasons = new Map<string, string>();
   const built = await buildKeepingMarks(async (keep) => {
-    const checked = await checkTraps(merged, keep, stockfish, deeper, study.engineCheck);
+    const checked = await checkTraps(
+      merged,
+      keep,
+      stockfish.evaluate,
+      deeper?.evaluate,
+      study.engineCheck,
+    );
     for (const { mark, reason } of [
       ...(checked.engineReport?.marks ?? []),
       ...checked.settled.unmarked,
@@ -239,10 +247,7 @@ async function main() {
     const guide = guideOf(trap.mark);
     return { ...trap, ...(guide && { guide }), ...(reason && { reason }) };
   });
-  for (const { line, study, guide, words, reason } of unmarked)
-    console.log(
-      `  reconsider ${line} ${study}: ${reason ?? 'no reason kept'}; ${guide ?? 'a guide'} says "${words}"`,
-    );
+  if (unmarked.length > 0) console.log(reconsiderReport(unmarked));
   console.log(
     `mistakes: ${traps.length} traps in the notes, ${built.tried.size} marked, ${changed.length} with the guide's line in place of the study's, ${unmarked.length} whose mark went (${engineFile})`,
   );
@@ -325,10 +330,10 @@ async function main() {
   lesson = named.lesson;
   console.log(`variations dropped for naming no position: ${named.dropped.join(', ') || 'none'}`);
   stockfish.stop();
-  deeper.stop();
+  deeper?.stop();
   // A run without the model can miss answers a run with it used, so it must not drop them.
   if (callModel)
-    for (const answers of [cli, explainer, setupNamer, stockfish, deeper]) answers.saveUsed();
+    for (const answers of [cli, explainer, setupNamer, stockfish, deeper]) answers?.saveUsed();
   if (counting) {
     lesson = await addPathCounts(lesson, finds, explorer.ask);
     lesson = await withPopularity(lesson, explorer);
@@ -354,8 +359,8 @@ async function main() {
 async function checkTraps(
   merged: StudyLesson,
   keep: ReadonlySet<string> | undefined,
-  { evaluate }: Pick<NodeStockfish, 'evaluate'>,
-  deeper: Pick<NodeStockfish, 'evaluate'>,
+  evaluate: Evaluate,
+  deeper: Evaluate | undefined,
   engine: (typeof STUDIES)[string]['engineCheck'],
 ) {
   const marked = markMistakes(merged, keep);
@@ -363,7 +368,7 @@ async function checkTraps(
   const checked = engine
     ? await engineCheck(filled.lesson, evaluate, {
         gambit: engine === 'gambit',
-        deeper: deeper.evaluate,
+        deeper,
       })
     : undefined;
   const settled = settleMistakes(checked?.lesson ?? filled.lesson, marked.traps);

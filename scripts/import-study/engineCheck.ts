@@ -37,18 +37,18 @@ import {
   type Evaluation,
   type FinalAnalysis,
 } from '@/evaluation/evaluation';
-import { judgeMove, judgement } from '@/analysis/quality';
+import { isMistake, judgeMove, judgement } from '@/analysis/quality';
 import {
   lineSans,
   numberedLine,
   parsePosition,
-  keyTurn,
   parsePositionKey,
   playMove,
   positionKey,
 } from '@/game/replay';
 import { needsBookMove } from '@/lesson/cleanRun';
-import { markedMoves, markId, mistakeLine } from '@/lesson/mistakes';
+import { markId, mistakeLine } from '@/lesson/mistakes';
+import { markedMistakes } from '@/lesson/opportunities';
 import { GAMBIT_FLOOR } from '@/opportunity/limits';
 import type {
   Evaluation as Verdict,
@@ -127,7 +127,7 @@ export async function engineCheck(
     const line = sans(lesson, lines.get(at)?.line ?? []);
     report.dropped.push({ line, text, reason: 'names a mistake whose mark went' });
   }
-  const traps = trapKeys(lesson);
+  const traps = new Set(markedMistakes(lesson).map(({ key }) => key));
   const positions: Record<PositionKey, LessonPosition> = {};
   /** Where the engine overruled a book move. */
   const overruledAt = new Set<PositionKey>();
@@ -143,17 +143,16 @@ export async function engineCheck(
       return !reason;
     };
     const judgements = new Map<Uci, ReturnType<typeof judgement>>();
-    if (at.pos.turn === lesson.side) {
+    const bookMoves = at.pos.turn === lesson.side ? position.moves.filter(({ book }) => book) : [];
+    if (bookMoves.length > 0) {
       const before = await evaluation(at.line, at.pos);
-      for (const { uci, book } of position.moves) {
-        if (!book) continue;
+      for (const { uci } of bookMoves) {
         const after = await evaluation([...at.line, uci], played(at.pos, uci));
         judgements.set(uci, judgement(before, after, uci, lesson.side));
       }
     }
-    const isError = (uci: Uci) => /^(mistake|blunder)$/.test(judgements.get(uci)?.quality ?? '');
-    // A side move beside a book move the engine keeps, on the way to a trap.
-    const trappy = (uci: Uci) =>
+    const isError = (uci: Uci) => isMistake(judgements.get(uci)?.quality);
+    const isTrappySideMove = (uci: Uci) =>
       [...judgements.keys()].some((other) => other !== uci && !isError(other)) &&
       trapsAhead(lesson, positionKey(played(at.pos, uci)), traps);
     const moves: LessonMove[] = [];
@@ -167,7 +166,7 @@ export async function engineCheck(
         if (
           judged.quality === 'mistake' &&
           playable(judged.evaluation, lesson.side) &&
-          (gambit || trappy(move.uci))
+          (gambit || isTrappySideMove(move.uci))
         ) {
           gambitNote = gambitNoteFor(judged.evaluation, lesson.side);
           report.gambits.push({
@@ -474,13 +473,13 @@ async function overruledMistakes(
       // A quick search can miss the punishment, so the deeper one judges the mark and its
       // line then: 14...c6 in the Italian's Møller Attack loses to 15.Nxf7.
       const quick = await judge(evaluation);
-      const search = deeper && noError(quick) ? deeper : evaluation;
-      const quality = search === evaluation ? quick : await judge(search);
+      const deep = deeper && noError(quick) ? deeper : undefined;
+      const quality = deep ? await judge(deep) : quick;
       const moves = mistakeLine(lesson, key, move);
       const reason = noError(quality)
         ? `is ${quality}`
         : verdict && verdict !== 'losesMaterial'
-          ? await lineOverruled(at.pos, at.line, moves, verdict, search)
+          ? await lineOverruled(at.pos, at.line, moves, verdict, deep ?? evaluation)
           : undefined;
       if (!reason) continue;
       overruled.set(markId(key, move.uci), reason);
@@ -563,17 +562,10 @@ function apart(verdict: Verdict, engine: Evaluation): boolean {
   return Math.abs(said - seen) >= 2 && !understated;
 }
 
-/** Where the opponent plays a mistake `lesson` marks: its traps. */
-const trapKeys = (lesson: Lesson): ReadonlySet<PositionKey> =>
-  new Set(
-    markedMoves(lesson)
-      .filter(({ key }) => keyTurn(key) !== lesson.side)
-      .map(({ key }) => key),
-  );
-
 /** Whether a line through `lesson`'s moves from `key` comes to one of `traps`. */
 function trapsAhead(lesson: Lesson, key: PositionKey, traps: ReadonlySet<PositionKey>): boolean {
   const seen = new Set([key]);
+  // A Set's for-of also visits what is added during it: a breadth-first walk.
   for (const at of seen) {
     if (traps.has(at)) return true;
     const pos = parsePositionKey(at);

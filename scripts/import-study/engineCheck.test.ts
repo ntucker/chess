@@ -127,6 +127,13 @@ describe('engineCheck', () => {
     expect(e5.notes?.[0].text).toMatch(/^Stockfish calls this a mistake/);
     expect(report.gambits).toEqual([{ line: '1.d4', move: 'e5', evaluation: '+1.50' }]);
     expect(report.unbooked).toEqual([]);
+
+    // With 1...d5 a mistake too, no book move beside 1...e5 stays, so it goes.
+    const bothLose = async (line: readonly string[], key: string) =>
+      key === keyAfter('d4', 'd5') ? scored({ score: 0.64, pawns: 1.5 }) : punished(line, key);
+    const alone = await engineCheck(trappy, bothLose);
+    expect(alone.report.unbooked).toContainEqual({ line: '1.d4', move: 'e5', quality: 'mistake' });
+    expect(alone.report.gambits).toEqual([]);
   });
 
   describe('in a gambit lesson', () => {

@@ -137,7 +137,7 @@ export interface MistakeOpportunity extends Cue {
  * played in, in the file's order. Read once per lesson, since a big lesson
  * has many positions and the screen asks on every render.
  */
-function markedMistakes(lesson: Lesson): readonly MarkedMove[] {
+export function markedMistakes(lesson: Lesson): readonly MarkedMove[] {
   let found = marked.get(lesson);
   if (!found) {
     found = markedMoves(lesson).filter(({ key }) => keyTurn(key) !== lesson.side);
