@@ -182,7 +182,8 @@ function LessonScreen({ id, onPlayAs, ...input }: Omit<LessonScreenInput, 'picke
           holdsHeaderChoices: true,
         },
       }}
-      // A wide page credits the lesson's sources and links the app's licenses at its foot, a phone in its settings sheet.
+      // A wide page credits the lesson's sources and links the licenses at its foot; a phone, in its
+      // settings sheet.
       footer={
         phone ? undefined : (
           <>

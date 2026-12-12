@@ -4,6 +4,7 @@ import { type ComponentRef, type ReactNode, use, useEffect, useMemo, useRef } fr
 import { Text as RNText, StyleSheet, View } from 'react-native';
 
 import { Eyebrow } from '@/components/Eyebrow';
+import { Leader } from '@/components/Leader';
 import { FoldBranch, type Folding } from '@/components/FoldTree';
 import { goBack, onPlainPress } from '@/components/navigation';
 import { Notation } from '@/components/Notation';
@@ -215,7 +216,7 @@ function LineLink({
                 </Text>
                 {tag}
               </View>
-              <View style={[styles.leader, { borderBottomColor: neutral.border }]} />
+              <Leader />
               <Text role="caption" tone="secondary" style={styles.line}>
                 <Notation>{variation.line}</Notation>
               </Text>
@@ -274,14 +275,5 @@ const styles = StyleSheet.create({
   },
   dot: { width: DOT, height: DOT, borderRadius: DOT / 2, alignSelf: 'center' },
   name: { flexShrink: 1, flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 12 },
-  // Dots from the name to the moves, as a printed program sets its pages.
-  leader: {
-    flexGrow: 1,
-    minWidth: 24,
-    borderBottomWidth: 1,
-    borderStyle: 'dotted',
-    alignSelf: 'center',
-    marginTop: 6,
-  },
   line: { fontFamily: fonts.mono, fontSize: 13, marginLeft: 'auto', textAlign: 'right' },
 });

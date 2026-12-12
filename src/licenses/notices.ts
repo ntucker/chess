@@ -3,14 +3,14 @@
  * Every one here is in every copy of the app; a component the app stops
  * shipping leaves this list, and one it starts shipping joins it.
  *
- * Each license's text is its own file, copied into `assets/licenses/<id>.json`
- * by `yarn licenses` (scripts/make-licenses.ts); `notices.test.ts` fails until
- * the copies match their files.
+ * Each license's text is its own `file`, which every `yarn install` copies
+ * into `assets/licenses/<id>.json` (scripts/make-licenses.ts), so the app can
+ * load it when asked for.
  */
 
-export interface Notice<Id extends string = NoticeId> {
+export interface Notice {
   /** Names its copied text, `assets/licenses/<id>.json`. */
-  readonly id: Id;
+  readonly id: string;
   readonly name: string;
   /** What it does in the app, as a learner sees it. */
   readonly role: string;
@@ -22,9 +22,17 @@ export interface Notice<Id extends string = NoticeId> {
   readonly license: string;
   /** Its license file, from the repository's root: the text the app shows. */
   readonly file: string;
+  /** Loads its copied text. Metro needs a literal path in each `import()`. */
+  readonly text: () => Promise<{ default: string }>;
 }
 
-const GROUPS = [
+export interface NoticeGroup {
+  readonly title: string;
+  readonly notices: readonly Notice[];
+}
+
+/** The notices under their headings, in the order the page lists them. */
+export const NOTICE_GROUPS: readonly NoticeGroup[] = [
   {
     title: 'Engines',
     notices: [
@@ -36,6 +44,7 @@ const GROUPS = [
         url: 'https://stockfishchess.org',
         license: 'GPL-3.0',
         file: 'assets/stockfish/LICENSE',
+        text: () => import('@/assets/licenses/stockfish.json'),
       },
       {
         id: 'patricia',
@@ -45,6 +54,7 @@ const GROUPS = [
         url: 'https://github.com/Adam-Kulju/Patricia',
         license: 'MIT',
         file: 'assets/patricia/LICENSE',
+        text: () => import('@/assets/licenses/patricia.json'),
       },
       {
         id: 'maia',
@@ -54,6 +64,7 @@ const GROUPS = [
         url: 'https://github.com/CSSLab/maia-chess',
         license: 'GPL-3.0',
         file: 'assets/maia/LICENSE',
+        text: () => import('@/assets/licenses/maia.json'),
       },
     ],
   },
@@ -68,6 +79,7 @@ const GROUPS = [
         url: 'https://github.com/lichess-org/lila/tree/master/public/piece/celtic',
         license: 'MIT',
         file: 'assets/pieces/LICENSE',
+        text: () => import('@/assets/licenses/celtic.json'),
       },
       {
         id: 'chessground',
@@ -77,6 +89,7 @@ const GROUPS = [
         url: 'https://github.com/lichess-org/chessground',
         license: 'GPL-3.0',
         file: 'node_modules/@lichess-org/chessground/LICENSE',
+        text: () => import('@/assets/licenses/chessground.json'),
       },
       {
         id: 'chessops',
@@ -86,6 +99,7 @@ const GROUPS = [
         url: 'https://github.com/niklasf/chessops',
         license: 'GPL-3.0',
         file: 'node_modules/chessops/LICENSE.txt',
+        text: () => import('@/assets/licenses/chessops.json'),
       },
     ],
   },
@@ -100,6 +114,7 @@ const GROUPS = [
         url: 'https://fonts.google.com/specimen/DM+Serif+Display',
         license: 'OFL-1.1',
         file: 'node_modules/@expo-google-fonts/dm-serif-display/LICENSE_FONT',
+        text: () => import('@/assets/licenses/dm-serif-display.json'),
       },
       {
         id: 'instrument-sans',
@@ -109,6 +124,7 @@ const GROUPS = [
         url: 'https://fonts.google.com/specimen/Instrument+Sans',
         license: 'OFL-1.1',
         file: 'node_modules/@expo-google-fonts/instrument-sans/LICENSE_FONT',
+        text: () => import('@/assets/licenses/instrument-sans.json'),
       },
       {
         id: 'dm-mono',
@@ -118,6 +134,7 @@ const GROUPS = [
         url: 'https://fonts.google.com/specimen/DM+Mono',
         license: 'OFL-1.1',
         file: 'node_modules/@expo-google-fonts/dm-mono/LICENSE_FONT',
+        text: () => import('@/assets/licenses/dm-mono.json'),
       },
       {
         id: 'ionicons',
@@ -127,42 +144,8 @@ const GROUPS = [
         url: 'https://ionic.io/ionicons',
         license: 'MIT',
         file: 'node_modules/@expo/vector-icons/LICENSE',
+        text: () => import('@/assets/licenses/ionicons.json'),
       },
     ],
   },
-] as const satisfies readonly NoticeGroup<string>[];
-
-export type NoticeId = (typeof GROUPS)[number]['notices'][number]['id'];
-
-export interface NoticeGroup<Id extends string = NoticeId> {
-  readonly title: string;
-  readonly notices: readonly Notice<Id>[];
-}
-
-/** The notices under their headings, in the order the page lists them. */
-export const NOTICE_GROUPS: readonly NoticeGroup[] = GROUPS;
-
-/**
- * A license's text as paragraphs to show on any width: its hard line breaks
- * joined, its blank lines kept as paragraph breaks, a heading in capitals
- * that starts a paragraph set apart, and its rules of dashes or equals signs
- * dropped.
- *
- * ```ts
- * licenseParagraphs('MIT License\n\nPermission is hereby granted,\nfree of charge')
- * // ['MIT License', 'Permission is hereby granted, free of charge']
- * ```
- */
-export const licenseParagraphs = (text: string): string[] =>
-  text
-    .split(/\n\s*\n/)
-    .flatMap((block) => {
-      const lines = block
-        .split('\n')
-        .map((line) => line.trim())
-        .filter((line) => line && !/^[-=_*]{3,}$/.test(line));
-      const heading = lines.length > 1 && /^[A-Z][A-Z &]+$/.test(lines[0]);
-      return heading ? [lines[0], lines.slice(1).join(' ')] : [lines.join(' ')];
-    })
-    .map((paragraph) => paragraph.replace(/\s+/g, ' '))
-    .filter(Boolean);
+];
