@@ -1,9 +1,10 @@
-import { StateContext, useController } from '@data-client/react';
+import { useController } from '@data-client/react';
 import { useNeedsStockfish } from '@/engine/demand';
 import type { PgnResult } from '@/game/origin';
-import { use, useEffect, useMemo, useReducer } from 'react';
+import { useEffect, useMemo, useReducer } from 'react';
 
 import type { BookLabel } from '@/analysis/quality';
+import { useHeldState } from '@/context/inFront';
 import { finalOnly } from '@/evaluation/evaluation';
 import { clampPly } from '@/game/game';
 import { captures } from '@/game/material';
@@ -66,7 +67,7 @@ interface ReviewOf {
  */
 export function useReview({ moves, learner, lesson, opensAt, ended }: ReviewOf) {
   const ctrl = useController();
-  const state = use(StateContext);
+  const state = useHeldState();
   useNeedsStockfish();
   const game = reviewedGame(learner, moves);
   const startPly = clampPly(opensAt ?? 0, moves);

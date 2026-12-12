@@ -176,7 +176,8 @@ const nearestFirst = (requests: readonly Request[]) =>
  * (`getAnalysisBehind`), so the board's own searches never wait for it. An
  * answer that failed is not asked again until `retry`. Behind another screen
  * it asks for nothing (its searches and engines wait on `useInFront`), and
- * keeps its walk of the store as it was (`useHeldState`).
+ * keeps its walk of the store as it was (`useHeldState`), still `running`
+ * while that walk has answers to ask for.
  * `walk` must keep its identity between renders.
  */
 function useStoreWalk<R extends { readonly requests: readonly Request[] }>(

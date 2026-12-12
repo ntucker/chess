@@ -8,13 +8,14 @@
  * mistake, and the board. Where the opponent plays its own moves
  * (`opponentPlays`) the learner moves their own side; elsewhere, either.
  */
-import { StateContext, useController, useSuspense } from '@data-client/react';
+import { useController, useSuspense } from '@data-client/react';
 import { use, useDeferredValue, useEffect, useMemo, useRef } from 'react';
 
 import { type EngineVerdict, engineVerdict } from '@/analysis/quality';
 import type { Square } from '@/board/drawing';
 import type { Drag } from '@/board/pointer';
 import type { BoardProps } from '@/components/Board';
+import { useHeldState } from '@/context/inFront';
 import { haptic } from '@/components/haptics';
 import { useNeedsStockfish } from '@/engine/demand';
 import { dropMove, parsePositionKey } from '@/game/replay';
@@ -290,7 +291,7 @@ export function useLesson(
   const judgedRows = [...view.candidates, ...topMistakes(view, top, steps), ...added];
   // Stockfish's verdict on each guide candidate, from the same final analysis
   // and, for a move it doesn't list, the final analysis of where that leads.
-  const state = use(StateContext);
+  const state = useHeldState();
   const before = finalOnly(analysis);
   const lineAfter = (uci: Uci) => [...shownLine, uci];
   const afters = before

@@ -164,6 +164,8 @@ describe('useSetupFinder', () => {
 
   it('asks for nothing behind another screen, and starts once its screen is in front', async () => {
     await render(ASK, false);
+    // Still running: its walk has answers to ask for once it is in front.
+    expect(runs.at(-1)!.running).toBe(true);
     expect(mockWatched).toEqual([]);
     expect(mockShares).not.toHaveBeenCalled();
     await render(ASK);

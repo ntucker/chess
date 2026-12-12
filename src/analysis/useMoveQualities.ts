@@ -1,6 +1,6 @@
-import { StateContext, useController } from '@data-client/react';
-import { use } from 'react';
+import { useController } from '@data-client/react';
 
+import { useHeldState } from '@/context/inFront';
 import { type EvaluationEngine, finalOnly } from '@/evaluation/evaluation';
 import type { Ply } from '@/game/replay';
 import { storedAnalyses, useSearch } from '@/resources/analysis';
@@ -44,7 +44,7 @@ export function useMoveQualities(
   engine: EvaluationEngine,
   book: BookLabels = [],
 ): MoveJudgements {
-  const state = use(StateContext);
+  const state = useHeldState();
   const ctrl = useController();
   const moves = plies.slice(1).map(({ move }) => move!.uci);
   // The moves before each position: `lines[n]` leads to `plies[n]`.

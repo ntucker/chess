@@ -15,11 +15,11 @@ const HeldState = createContext<State<unknown> | undefined>(undefined);
 export const useInFront = () => use(InFrontContext);
 
 /**
- * The store, for work worked out from it during render: behind another
- * screen, the store as it was when the screen went behind, so that work
- * stays as the learner left it and isn't done again on every change other
- * screens make. Data Client's own hooks read the live store, since a
- * `useSuspense` that fetches must see its answer arrive.
+ * The store, for the app's own work worked out from it during render (the
+ * finder's walk, the lesson's verdicts, the move labels, the review): behind
+ * another screen, the store as it was when the screen went behind, so that
+ * work stays as the learner left it. Data Client's own hooks read the live
+ * store, since a `useSuspense` that fetches must see its answer arrive.
  */
 export function useHeldState() {
   const live = use(StateContext);
@@ -38,13 +38,14 @@ export function InFront({
   readonly value: boolean;
   readonly children: ReactNode;
 }) {
-  const state = use(StateContext);
+  const held = use(HeldState);
+  const state = useHeldState();
   const [kept, setKept] = useState<typeof state>();
   if (!value && !kept) setKept(state);
   if (value && kept) setKept(undefined);
   return (
     <InFrontContext value={value}>
-      <HeldState value={value ? undefined : kept}>{children}</HeldState>
+      <HeldState value={value ? held : kept}>{children}</HeldState>
     </InFrontContext>
   );
 }
