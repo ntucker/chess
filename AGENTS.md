@@ -71,4 +71,4 @@ Run format, lint, typecheck and tests before declaring any task done. Tests sit 
 
 ## Keeping this file useful
 
-When you work out a non-obvious procedure or trap during a task (a command that fails in some environment, a test that must be read a certain way), write it down briefly in that same task, where its topic lives: the script's header comment, the skill that owns it, the `AGENTS.md` of the folder it applies to, or this file if it applies across folders.
+When you work out a non-obvious procedure or trap during a task (a command that fails in some environment, a test that must be read a certain way), write it down briefly in that same task, where its topic lives: the script's header comment, the skill that owns it, the `AGENTS.md` of the folder it applies to (which lands with your PR), or this file if it applies across folders.
