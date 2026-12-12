@@ -13,7 +13,7 @@
  *   0.12 for its traps. In any lesson, so does a trappy side move: one
  *   beside a book move the engine keeps (a guide's recommendation, the safe
  *   route), whose line leads to a trap the lesson marks that the kept move's
- *   doesn't (`trapsFrom`): the Italian's 14.Bb5+, beside 14.Qe2, gives away
+ *   doesn't (`bookReach`): the Italian's 14.Bb5+, beside 14.Qe2, gives away
  *   0.13 for the 14...c6 trap. The floor is the board's, not the move's, so a
  *   line of such mistakes can't slide toward a lost position.
  * - A note goes when its verdict is two or more steps from the engine's on
@@ -50,9 +50,9 @@ import {
   parsePosition,
   parsePositionKey,
   playMove,
-  playLine,
   positionKey,
 } from '@/game/replay';
+import { lineKeys } from '@/lesson/select';
 import { needsBookMove } from '@/lesson/cleanRun';
 import { markId, mistakeLine } from '@/lesson/mistakes';
 import { markedMistakes } from '@/lesson/opportunities';
@@ -134,9 +134,7 @@ export async function engineCheck(
   const onTrapLines = new Set(
     marks.flatMap(({ key, move }) => {
       const pos = parsePositionKey(key);
-      return pos
-        ? Array.from(playLine(mistakeLine(lesson, key, move), pos), (step) => step.key)
-        : [];
+      return pos ? lineKeys(mistakeLine(lesson, key, move), pos) : [];
     }),
   );
   const positions: Record<PositionKey, LessonPosition> = {};
@@ -164,12 +162,23 @@ export async function engineCheck(
       }
     }
     const isError = (uci: Uci) => isMistake(judgements.get(uci)?.quality);
-    const trapsAfter = (uci: Uci) => trapsFrom(lesson, positionKey(played(at.pos, uci)), traps);
+    // The traps each move's taught lines reach (`bookReach`).
+    const reached = new Map<Uci, PositionKey[]>();
+    const trapsAfter = (uci: Uci) => {
+      let found = reached.get(uci);
+      if (!found) {
+        found = [...bookReach(lesson, played(at.pos, uci))].filter((key) => traps.has(key));
+        reached.set(uci, found);
+      }
+      return found;
+    };
     // A side move on the way to a trap that no book move the engine keeps beside it leads to.
     const isTrappySideMove = (uci: Uci) => {
       const kept = [...judgements.keys()].filter((other) => other !== uci && !isError(other));
-      const besides = new Set(kept.flatMap((other) => [...trapsAfter(other)]));
-      return kept.length > 0 && [...trapsAfter(uci)].some((trap) => !besides.has(trap));
+      return (
+        kept.length > 0 &&
+        trapsAfter(uci).some((trap) => kept.every((other) => !trapsAfter(other).includes(trap)))
+      );
     };
     const moves: LessonMove[] = [];
     for (const move of position.moves) {
@@ -460,14 +469,14 @@ async function lineOverruled(
 }
 
 /**
- * The marks the engine overrules (by `markId`), each reported in `dropped`:
- * its move is best or good where it is played, or its verdict is apart from
- * the engine's where its line ends.
+ * The marks `search` (the deeper search, where given) overrules, by
+ * `markId`, each reported in `dropped`: its move is best or good where it is
+ * played, or its verdict is apart from the engine's where its line ends.
  */
 async function overruledMistakes(
   lesson: Lesson,
   lines: ReadonlyMap<PositionKey, { line: Uci[]; pos: Chess }>,
-  evaluation: CachedEvaluation,
+  search: CachedEvaluation,
   dropped: { line: string; text: string; reason: string }[],
 ): Promise<Map<string, string>> {
   const overruled = new Map<string, string>();
@@ -478,8 +487,8 @@ async function overruledMistakes(
       if (!move.mistake) continue;
       const { verdict } = move.mistake;
       const quality = judgeMove(
-        await evaluation(at.line, at.pos),
-        await evaluation([...at.line, move.uci], played(at.pos, move.uci)),
+        await search(at.line, at.pos),
+        await search([...at.line, move.uci], played(at.pos, move.uci)),
         move.uci,
         at.pos.turn,
       );
@@ -488,7 +497,7 @@ async function overruledMistakes(
         quality === 'best' || quality === 'good'
           ? `is ${quality}`
           : verdict && verdict !== 'losesMaterial'
-            ? await lineOverruled(at.pos, at.line, moves, verdict, evaluation)
+            ? await lineOverruled(at.pos, at.line, moves, verdict, search)
             : undefined;
       if (!reason) continue;
       overruled.set(markId(key, move.uci), reason);
@@ -571,29 +580,6 @@ function apart(verdict: Verdict, engine: Evaluation): boolean {
   return Math.abs(said - seen) >= 2 && !understated;
 }
 
-/**
- * The `traps` that `lesson`'s lines from `key` come to, following every move
- * of the opponent's and only the learner's book moves: the lines the learner
- * is taught to play.
- */
-function trapsFrom(
-  lesson: Lesson,
-  key: PositionKey,
-  traps: ReadonlySet<PositionKey>,
-): Set<PositionKey> {
-  const found = new Set<PositionKey>();
-  const seen = new Set([key]);
-  // A Set's for-of also visits what is added during it: a breadth-first walk.
-  for (const at of seen) {
-    if (traps.has(at)) found.add(at);
-    const pos = parsePositionKey(at);
-    if (!pos) continue;
-    for (const { uci, book } of lesson.positions[at]?.moves ?? [])
-      if (book || pos.turn !== lesson.side) seen.add(positionKey(played(pos, uci)));
-  }
-  return found;
-}
-
 /** Whether a kept mistake (a gambit lesson's, a trappy side move) that leaves `engine` is still playable for `side`. */
 const playable = (engine: Evaluation, side: Color) =>
   engine.mate === undefined && scoreFor(engine, side) >= GAMBIT_FLOOR;
@@ -656,9 +642,8 @@ export function linesTo(lesson: Lesson): Map<PositionKey, { line: Uci[]; pos: Ch
   return found;
 }
 
-/** The positions a learner reaches playing only book moves, against any opponent move. */
-export function bookReach(lesson: Lesson): Set<PositionKey> {
-  const start = startOf(lesson);
+/** The positions a learner reaches from `start` playing only book moves, against any opponent move. */
+export function bookReach(lesson: Lesson, start = startOf(lesson)): Set<PositionKey> {
   const reached = new Set([positionKey(start)]);
   const queue = [start];
   for (let pos = queue.shift(); pos; pos = queue.shift()) {

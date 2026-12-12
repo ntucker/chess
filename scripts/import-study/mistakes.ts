@@ -201,8 +201,6 @@ export interface UnmarkedTrap {
   readonly study: string;
   /** The guide's note that draws it, for a person to weigh against `reason`. */
   readonly note: StudyNote;
-  /** The guide that draws it (`LessonSource.title`), where the importer knows it. */
-  readonly guide?: string;
   readonly reason?: string;
 }
 

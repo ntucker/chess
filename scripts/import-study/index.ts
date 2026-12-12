@@ -105,10 +105,11 @@ import { boardScores, guideSetups, SETUP_BUDGET } from './guideSetups';
 import { lichessFetch } from './lichessFetch';
 import { addPopularity, lichessExplorer, type LichessExplorer } from './popularity';
 import { indexedWith, readLessonFile, registered, writeIndex } from './register';
-import { reconsiderReport, report, sourceReport } from './report';
+import { type Reconsider, reconsiderReport, report, sourceReport } from './report';
 import { nodeStockfish } from './stockfish';
 import {
   parseStudy,
+  withNamedFrom,
   withoutLeadComments,
   withoutLines,
   withReplies,
@@ -163,8 +164,6 @@ async function main() {
     const credited = credit(from);
     const writtenFor = lichess?.writtenFor !== info.side ? lichess?.writtenFor : undefined;
     const recommends = writtenFor && lichess?.recommends;
-    // A study named only from a ply on leaves the moves before to other sources' chapters (`cut`).
-    const namedFrom = lichess?.namedFrom;
     chapters.push(
       ...read.map((chapter) => ({
         ...chapter,
@@ -172,7 +171,6 @@ async function main() {
         ...(credited.video && { video: credited.url }),
         ...(writtenFor && { writtenFor }),
         ...(recommends && { recommends }),
-        ...(namedFrom && { namedFrom, cut: true }),
       })),
     );
   }
@@ -242,10 +240,11 @@ async function main() {
     const source = tally.findIndex((given) => given?.notes.has(note));
     return source < 0 ? undefined : credit(study.from[source]).title;
   };
-  const unmarked = settled.unmarked.map((trap) => {
+  const unmarked = settled.unmarked.map(({ note, ...trap }): Reconsider => {
     const reason = trap.reason ?? reasons.get(trap.mark);
-    const guide = guideOf(trap.note);
-    return { ...trap, ...(guide && { guide }), ...(reason && { reason }) };
+    const guide = guideOf(note);
+    const words = note.original ?? note.text;
+    return { ...trap, words, ...(guide && { guide }), ...(reason && { reason }) };
   });
   if (unmarked.length > 0) console.log(reconsiderReport(unmarked));
   console.log(
@@ -447,7 +446,9 @@ async function studyChapters(from: StudySource): Promise<Chapter[]> {
     : await studyPgn(from.study);
   const read = parseStudy(pgn, from.chapters);
   const kept = from.leave ? withoutLines(read, from.leave) : read;
-  return from.namedFrom ? withoutLeadComments(kept, from.namedFrom) : kept;
+  return from.namedFrom
+    ? withoutLeadComments(withNamedFrom(kept, from.namedFrom), from.namedFrom)
+    : kept;
 }
 
 async function wikibooksChapters(from: WikibooksSource, side: Color): Promise<Chapter[]> {

@@ -8,6 +8,7 @@ import {
   isDubious,
   mainLine,
   parseStudy,
+  withNamedFrom,
   withoutLeadComments,
   trapPosition,
   videoMoment,
@@ -167,6 +168,24 @@ describe('side-line introductions', () => {
     ]);
   });
 
+  it("moves a side line's video time with its comment", () => {
+    const pgn = [
+      chapter('Main line', '1. d4 d5 2. Bf4 e6 *'),
+      chapter(
+        'c5',
+        '1. d4 Nf6 (1... d5 { [%ts 1:05] Before Nf6 c5, its little brother. } 2. Bf4 c5 3. e3) 2. Bf4 *',
+      ),
+    ].join('\n');
+    const chapters = parseStudy(pgn, () => true);
+    const moves = [...chapterMoves(chapters.at(-1)!)].filter(({ san }) =>
+      ['d5', 'c5'].includes(san),
+    );
+    expect(moves.map(({ san, watch }) => [san, watch])).toEqual([
+      ['d5', undefined],
+      ['c5', 65],
+    ]);
+  });
+
   it('reads a named move numbered up to two off, as studies often are, but not three', () => {
     const intro = (number: string) =>
       [
@@ -292,6 +311,23 @@ describe('withoutLines', () => {
         ['e4'],
       ),
     ).toThrow('No chapter plays e4');
+  });
+});
+
+describe('withNamedFrom', () => {
+  it("names each chapter from the source's ply, unless its own header names a later one", () => {
+    const pgn = [
+      chapter('Giuoco Piano', '1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 4. c3 h6 *'),
+      '[ChapterName "Greco Attack"]\n[NamedFrom "13"]\n\n1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 4. c3 Nf6 *\n',
+    ].join('\n');
+    const named = withNamedFrom(
+      parseStudy(pgn, () => true),
+      6,
+    );
+    expect(named.map(({ title, namedFrom, cut }) => [title, namedFrom, cut])).toEqual([
+      ['Giuoco Piano', 6, true],
+      ['Greco Attack', 13, true],
+    ]);
   });
 });
 

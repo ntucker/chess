@@ -162,6 +162,37 @@ describe('engineCheck', () => {
     expect(report.gambits).toEqual([]);
   });
 
+  it('unbooks a side move whose trap the kept book move beside it reaches too', async () => {
+    // 1...Nf6 2.c4 e6 and 1...e6 2.c4 Nf6 meet where 3.Nc3 is marked a mistake.
+    const meet = keyAfter('d4', 'Nf6', 'c4', 'e6');
+    const transposing = testLesson({
+      [keyAfter()]: at([{ uci: uci('d4') }]),
+      [keyAfter('d4')]: at([
+        { uci: uci('d4', 'Nf6'), book: true },
+        { uci: uci('d4', 'e6'), book: true },
+      ]),
+      [keyAfter('d4', 'Nf6')]: at([{ uci: uci('d4', 'Nf6', 'c4') }]),
+      [keyAfter('d4', 'Nf6', 'c4')]: at([{ uci: uci('d4', 'Nf6', 'c4', 'e6'), book: true }]),
+      [keyAfter('d4', 'e6')]: at([{ uci: uci('d4', 'e6', 'c4') }]),
+      [keyAfter('d4', 'e6', 'c4')]: at([{ uci: uci('d4', 'e6', 'c4', 'Nf6'), book: true }]),
+      [meet]: at([
+        { uci: uci('d4', 'Nf6', 'c4', 'e6', 'Nc3'), mistake: { verdict: 'blackClearly' } },
+      ]),
+    });
+    const scores: Partial<Record<string, FinalAnalysis>> = {
+      [keyAfter('d4', 'e6')]: scored({ score: 0.64, pawns: 1.5 }),
+      [keyAfter('d4', 'e6', 'c4')]: scored({ score: 0.64, pawns: 1.5 }),
+      [keyAfter('d4', 'Nf6', 'c4', 'e6', 'Nc3')]: scored({ score: 0.36, pawns: -1.5 }),
+    };
+    const { report } = await engineCheck(
+      transposing,
+      async (line, key) => scores[key] ?? scored({ score: 0.52, pawns: 0.2 }),
+    );
+    expect(report.marks).toEqual([]);
+    expect(report.unbooked).toContainEqual({ line: '1.d4', move: 'e6', quality: 'mistake' });
+    expect(report.gambits).toEqual([]);
+  });
+
   it("judges the moves on a trap's line by the deeper search", async () => {
     // The quick search misses why 2...Nc6 is fine; the deeper one sees Black a pawn and a half up.
     const missesIt = async (line: readonly string[], key: string) =>

@@ -210,15 +210,15 @@ function withLineIntros(moves: readonly StudyMove[], known: ReadonlySet<string>)
         (!ply || Math.abs(ply - nextPly(target.before)) <= NUMBER_SLACK),
     );
     if (!named) continue;
-    edits.set(move, { comment: '', watch: undefined });
+    edits.set(move, { comment: '' });
     // Joined to the move's own comment, the whole note explains the move. No two intros share a
     // target: one on a move inside another's single-move chain would be its parent's only child.
-    const watch = target.watch ?? move.watch;
+    // One note gets one link: the target's own time, which its words explain, else the intro's.
     edits.set(target, {
       ...(target.comment
         ? { comment: `${move.comment}\n${target.comment}` }
         : { comment: move.comment, intro: true }),
-      ...(watch !== undefined && { watch }),
+      watch: target.watch ?? move.watch,
     });
   }
   return edits.size > 0 ? rebuilt(moves, edits) : [...moves];
@@ -297,6 +297,18 @@ export function withoutLines(chapters: readonly Chapter[], lines: readonly strin
 }
 
 /**
+ * `chapters`, each named from the ply `namedFrom` and cut out of the longer
+ * line there (`Chapter.cut`), unless its own `NamedFrom` header names it
+ * from further on: a video's Greco Attack chapter starts at 7.Nc3, not at
+ * 3...Bc5 with its Giuoco Piano chapter.
+ */
+export function withNamedFrom(chapters: readonly Chapter[], namedFrom: number): Chapter[] {
+  return chapters.map((chapter) =>
+    chapter.namedFrom ? chapter : { ...chapter, namedFrom, cut: true },
+  );
+}
+
+/**
  * `chapters` without the comments on moves before the ply its names start at
  * (`Chapter.namedFrom`): a King's Gambit study's note on 1...e5 says White is
  * about to play f4, wrong in a lesson where 1.e4 e5 leads to other openings too.
@@ -340,7 +352,15 @@ function rebuilt(
   return moves.flatMap((move) => {
     if (left.has(move)) return [];
     const children: StudyMove[] = [];
-    const copy: StudyMove = { ...move, ...edits.get(move), parent, children };
+    const edit = edits.get(move);
+    // A comment's video time goes with it: emptied, the comment leaves no time behind.
+    const copy: StudyMove = {
+      ...move,
+      ...edit,
+      ...(edit?.comment === '' && { watch: undefined }),
+      parent,
+      children,
+    };
     children.push(...rebuilt(move.children, edits, replies, copy, left));
     const reply = replies.get(move);
     const uci = reply && sanToUci(move.after, reply);

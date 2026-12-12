@@ -50,7 +50,7 @@ export interface SourceTally {
   booked: number;
   /** Learner's moves it recommends where an earlier source recommends another, as `fen uci`. */
   readonly blocked: Set<string>;
-  /** The notes it gave the lesson. */
+  /** The notes it gave the lesson, as its chapters gave them (before a video note gets its link). */
   readonly notes: Set<StudyNote>;
   /** Notes left out because an earlier source explained the same move or position. */
   notesSkipped: number;
@@ -163,29 +163,35 @@ function addChapter(
     draft.book = true;
     tree.entry(positionKey(move.before)).bookSource ??= source;
   };
+  // A note from a video links to where it explains it. Its original is only the PGN's
+  // retelling of the video, not the source's words, so it goes.
+  const shown = (text: StudyNote, from: StudyMove): StudyNote => {
+    if (!chapter.video) return text;
+    const { original: _original, ...rest } = text;
+    return from.watch === undefined
+      ? rest
+      : { ...rest, watch: { video: chapter.video, at: from.watch } };
+  };
+  // The tally holds the note as the chapter gave it, which the traps drawn from it share.
   const note = (
     spot: { notes: StudyNote[]; noteSource?: number },
-    note: StudyNote,
+    text: StudyNote,
+    from: StudyMove,
     intro?: true,
   ) => {
     // A line's introduction leaves the spot to whichever guide explains the move itself.
     if (!intro) spot.noteSource ??= source;
-    if (addNote(spot, note, source)) tally.notes.add(note);
+    if (addNote(spot, shown(text, from), source)) tally.notes.add(text);
     else if (spot.noteSource !== undefined && spot.noteSource !== source) tally.notesSkipped++;
   };
   for (const move of chapterMoves(chapter)) {
     tree.move(move.before, move.uci);
     if (book.has(move)) recommend(move);
   }
-  // A note from a video links to where it explains it.
-  const watched = (text: StudyNote, from: StudyMove): StudyNote =>
-    chapter.video && from.watch !== undefined
-      ? { ...text, watch: { video: chapter.video, at: from.watch } }
-      : text;
   for (const { move, note: text, source: from } of moveNotes)
-    note(tree.move(move.before, move.uci), watched(text, from), from.intro);
+    note(tree.move(move.before, move.uci), text, from, from.intro);
   for (const { pos, note: text, source: from } of positionNotes)
-    note(tree.entry(positionKey(pos)), watched(text, from));
+    note(tree.entry(positionKey(pos)), text, from);
   for (const choice of choices) {
     if (say(choice.move) === 'closed') {
       block(choice.move);
