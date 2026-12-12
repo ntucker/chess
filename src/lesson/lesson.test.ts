@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { noteShows, ratingBandIndex, readLesson } from './lesson';
+import { clockTime, momentUrl, noteShows, ratingBandIndex, readLesson } from './lesson';
 
 describe('noteShows', () => {
   it('tells drawn ideas from a badge and from text alone', () => {
@@ -39,5 +39,23 @@ describe('readLesson', () => {
   it('refuses a file in another format', () => {
     expect(() => readLesson({ format: 2 })).toThrow('Lesson format 2 is not 4');
     expect(() => readLesson(null)).toThrow('Lesson format undefined is not 4');
+  });
+});
+
+describe('momentUrl', () => {
+  it('starts the video at the moment', () => {
+    expect(momentUrl({ video: 'https://www.youtube.com/watch?v=qUews8fEGkc', at: 312 })).toBe(
+      'https://www.youtube.com/watch?v=qUews8fEGkc&t=312s',
+    );
+  });
+});
+
+describe('clockTime', () => {
+  it.each([
+    [38, '0:38'],
+    [312, '5:12'],
+    [3725, '1:02:05'],
+  ])('shows %i seconds as %s', (seconds, time) => {
+    expect(clockTime(seconds)).toBe(time);
   });
 });

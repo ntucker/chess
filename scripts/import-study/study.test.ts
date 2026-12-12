@@ -8,8 +8,10 @@ import {
   isDubious,
   mainLine,
   parseStudy,
+  withNamedFrom,
   withoutLeadComments,
   trapPosition,
+  videoMoment,
   withoutLines,
   withReplies,
   withTrapStarts,
@@ -27,7 +29,35 @@ const chapter = (title: string, moves: string, fen?: string) =>
     '',
   ].join('\n');
 
+describe('videoMoment', () => {
+  it.each([
+    ['[%ts 5:12] The bishop eyes f7.', 312],
+    ['The bishop eyes f7. [%ts 1:02:05]', 3725],
+  ])('reads the time out of %s', (comment, at) => {
+    expect(videoMoment(comment)).toEqual({ text: 'The bishop eyes f7.', at });
+  });
+
+  it.each(['[%ts 312] Too short.', '[%ts 5:72] No such second.', '[%ts 1:00] [%ts 2:00] Two.'])(
+    'refuses a time it cannot read in %s, which the learner would see',
+    (comment) => {
+      expect(() => videoMoment(comment)).toThrow(/Cannot read the video time/);
+    },
+  );
+
+  it('leaves a comment without one as it is', () => {
+    expect(videoMoment('The bishop eyes f7.')).toEqual({
+      text: 'The bishop eyes f7.',
+      at: undefined,
+    });
+  });
+});
+
 describe('parseStudy', () => {
+  it("keeps a comment's video time apart from its words", () => {
+    const [{ moves }] = parseStudy('1. e4 { [%ts 0:38] White takes the centre. } *', () => true);
+    expect(moves[0]).toMatchObject({ comment: 'White takes the centre.', watch: 38 });
+  });
+
   it('writes castling in a comment with letters', () => {
     const [{ moves }] = parseStudy(
       '1. e4 { Later 5.0-0 and 6.0-0-0 are both fine. } *',
@@ -135,6 +165,24 @@ describe('side-line introductions', () => {
     expect(commentOn(pgn, ['d5', 'c5'])).toEqual([
       ['d5', ''],
       ['c5', 'Before Nf6 c5, its little brother.'],
+    ]);
+  });
+
+  it("moves a side line's video time with its comment", () => {
+    const pgn = [
+      chapter('Main line', '1. d4 d5 2. Bf4 e6 *'),
+      chapter(
+        'c5',
+        '1. d4 Nf6 (1... d5 { [%ts 1:05] Before Nf6 c5, its little brother. } 2. Bf4 c5 3. e3) 2. Bf4 *',
+      ),
+    ].join('\n');
+    const chapters = parseStudy(pgn, () => true);
+    const moves = [...chapterMoves(chapters.at(-1)!)].filter(({ san }) =>
+      ['d5', 'c5'].includes(san),
+    );
+    expect(moves.map(({ san, watch }) => [san, watch])).toEqual([
+      ['d5', undefined],
+      ['c5', 65],
     ]);
   });
 
@@ -263,6 +311,23 @@ describe('withoutLines', () => {
         ['e4'],
       ),
     ).toThrow('No chapter plays e4');
+  });
+});
+
+describe('withNamedFrom', () => {
+  it("names each chapter from the source's ply, unless its own header names a later one", () => {
+    const pgn = [
+      chapter('Giuoco Piano', '1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 4. c3 h6 *'),
+      '[ChapterName "Greco Attack"]\n[NamedFrom "13"]\n\n1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 4. c3 Nf6 *\n',
+    ].join('\n');
+    const named = withNamedFrom(
+      parseStudy(pgn, () => true),
+      6,
+    );
+    expect(named.map(({ title, namedFrom, cut }) => [title, namedFrom, cut])).toEqual([
+      ['Giuoco Piano', 6, true],
+      ['Greco Attack', 13, true],
+    ]);
   });
 });
 

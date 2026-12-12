@@ -1226,6 +1226,62 @@ describe('checkLesson', () => {
     ]);
   });
 
+  it('holds video sources to addresses a note can link into at a moment', () => {
+    const video = { title: 'Test video', author: 'Someone', video: true as const };
+    const urls = [
+      'https://www.youtube.com/watch?v=test',
+      'https://youtu.be/test',
+      'https://vimeo.com/1',
+      'https://www.youtube.com/watch?v=test&t=5s',
+      'https://www.youtube.com/watch?v=other#chapter',
+      'https://www.youtube.com/embed/test',
+      'https://www.youtube.com/watch?v=test&start=30',
+      'https://www.youtube.com/@channel',
+      'http://youtu.be/test',
+    ];
+    const sources = [...lesson.sources, ...urls.map((url) => ({ ...video, url }))];
+    expect(checkLesson({ ...lesson, sources }).map(({ path }) => path)).toEqual([
+      'sources[3].url',
+      'sources[4].url',
+      'sources[5].url',
+      'sources[6].url',
+      'sources[7].url',
+      'sources[8].url',
+      'sources[9].url',
+    ]);
+  });
+
+  it("refuses a video moment that isn't in a video the lesson credits", () => {
+    const key = positionKey(afterC6);
+    const video = 'https://www.youtube.com/watch?v=test';
+    const study = lesson.sources[0].url;
+    const notes: Note[] = [
+      { text: 'Your pawn holds d5.', watch: { video, at: 38 } },
+      { text: 'Your pawn holds d5.', watch: { video: 'https://youtu.be/elsewhere', at: 38 } },
+      { text: 'Your pawn holds d5.', watch: { video: study, at: 38 } },
+      { text: 'Your pawn holds d5.', watch: { video, at: 3.5 } },
+    ];
+    const withVideo = withPosition(key, { variation: 'caro', moves: [], notes });
+    const sources = [
+      ...withVideo.sources,
+      { title: 'Test video', author: 'Someone', url: video, video: true as const },
+    ];
+    expect(checkLesson({ ...withVideo, sources })).toEqual([
+      {
+        path: `positions["${key}"].notes[1].watch.video`,
+        message: "https://youtu.be/elsewhere is not one of the lesson's videos",
+      },
+      {
+        path: `positions["${key}"].notes[2].watch.video`,
+        message: `${study} is not one of the lesson's videos`,
+      },
+      {
+        path: `positions["${key}"].notes[3].watch.at`,
+        message: '3.5 is not a whole number of seconds',
+      },
+    ]);
+  });
+
   it('holds a generated note to the ideas a guide stands behind', () => {
     const lesson = withPosition(positionKey(afterC6), {
       variation: 'caro',

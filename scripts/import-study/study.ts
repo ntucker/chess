@@ -30,6 +30,8 @@ export interface Chapter {
    * when left out): where sources overlap, the earlier one's moves win.
    */
   readonly source?: number;
+  /** Its source's URL when that is a video (`LessonSource.video`), which its moves' `watch` times point into. */
+  readonly video?: string;
   /**
    * The ply of the move into the position the chapter's name starts at: its
    * name covers only the positions from there on. Before it, the chapter's
@@ -73,6 +75,11 @@ export interface StudyMove {
   readonly comment: string;
   /** The study's annotation glyphs as PGN NAG numbers ($14 is 14; ? is 2). */
   readonly nags: readonly number[];
+  /**
+   * Seconds into the source's video (`Chapter.video`) where it explains what
+   * the comment says, from a `[%ts 5:12]` in the comment.
+   */
+  readonly watch?: number;
   /**
    * Its comment is only the introduction of the line it begins, moved there
    * (`withLineIntros`): about the line, not the move, so another guide's note
@@ -206,12 +213,13 @@ function withLineIntros(moves: readonly StudyMove[], known: ReadonlySet<string>)
     edits.set(move, { comment: '' });
     // Joined to the move's own comment, the whole note explains the move. No two intros share a
     // target: one on a move inside another's single-move chain would be its parent's only child.
-    edits.set(
-      target,
-      target.comment
+    // One note gets one link: the target's own time, which its words explain, else the intro's.
+    edits.set(target, {
+      ...(target.comment
         ? { comment: `${move.comment}\n${target.comment}` }
-        : { comment: move.comment, intro: true },
-    );
+        : { comment: move.comment, intro: true }),
+      watch: target.watch ?? move.watch,
+    });
   }
   return edits.size > 0 ? rebuilt(moves, edits) : [...moves];
 }
@@ -289,9 +297,23 @@ export function withoutLines(chapters: readonly Chapter[], lines: readonly strin
 }
 
 /**
- * `chapters` without the comments on moves before the ply its names start at
- * (`Chapter.namedFrom`): a King's Gambit study's note on 1...e5 says White is
- * about to play f4, wrong in a lesson where 1.e4 e5 leads to other openings too.
+ * `chapters`, each named from the ply `namedFrom` and cut out of the longer
+ * line there (`Chapter.cut`), unless its own `NamedFrom` header names it
+ * from further on: a video's Greco Attack chapter starts at 7.Nc3, not at
+ * 3...Bc5 with its Giuoco Piano chapter.
+ */
+export function withNamedFrom(chapters: readonly Chapter[], namedFrom: number): Chapter[] {
+  return chapters.map((chapter) =>
+    chapter.namedFrom ? chapter : { ...chapter, namedFrom, cut: true },
+  );
+}
+
+/**
+ * `chapters` without the comments on moves before `namedFrom`, the ply the
+ * source's names start at, whatever ply a chapter's own name starts at: a
+ * King's Gambit study's note on 1...e5 says White is about to play f4, wrong
+ * in a lesson where 1.e4 e5 leads to other openings too, while a video's
+ * Greco Attack chapter explains 4...Nf6 and 5.d4 before its name starts.
  */
 export function withoutLeadComments(chapters: readonly Chapter[], namedFrom: number): Chapter[] {
   return chapters.map((chapter) => {
@@ -315,7 +337,7 @@ function lineEnds(chapters: readonly Chapter[], line: string): StudyMove[] {
 }
 
 /** What `rebuilt` changes on a move. */
-type Edit = Partial<Pick<StudyMove, 'comment' | 'intro' | 'trapStart'>>;
+type Edit = Partial<Pick<StudyMove, 'comment' | 'intro' | 'trapStart' | 'watch'>>;
 
 /**
  * Copies of `moves` and the moves after them, each with its `edits` applied,
@@ -332,7 +354,15 @@ function rebuilt(
   return moves.flatMap((move) => {
     if (left.has(move)) return [];
     const children: StudyMove[] = [];
-    const copy: StudyMove = { ...move, ...edits.get(move), parent, children };
+    const edit = edits.get(move);
+    // A comment's video time goes with it: emptied, the comment leaves no time behind.
+    const copy: StudyMove = {
+      ...move,
+      ...edit,
+      ...(edit?.comment === '' && { watch: undefined }),
+      parent,
+      children,
+    };
     children.push(...rebuilt(move.children, edits, replies, copy, left));
     const reply = replies.get(move);
     const uci = reply && sanToUci(move.after, reply);
@@ -394,7 +424,10 @@ function readMoves(
     const uci = sanToUci(before, node.data.san);
     if (!uci) throw new Error(`Illegal move ${node.data.san} at ply ${ply}`);
     const after = played(before, uci);
-    const comments = [...(node.data.startingComments ?? []), ...(node.data.comments ?? [])];
+    const comments = [...(node.data.startingComments ?? []), ...(node.data.comments ?? [])].map(
+      videoMoment,
+    );
+    const watch = comments.find(({ at }) => at !== undefined)?.at;
     const children: StudyMove[] = [];
     const move: StudyMove = {
       uci,
@@ -405,14 +438,30 @@ function readMoves(
       parent,
       children,
       comment: comments
-        .map((raw) => readComment(parseComment(raw).text))
+        .map(({ text }) => readComment(parseComment(text).text))
         .filter(Boolean)
         .join('\n'),
       nags: node.data.nags ?? [],
+      ...(watch !== undefined && { watch }),
     };
     children.push(...readMoves(node.children, after, ply + 1, move));
     return move;
   });
+}
+
+/**
+ * A `[%ts 5:12]` (or `[%ts 1:02:05]`) in `comment` as seconds, and the comment
+ * without it. Throws on a `[%ts` it cannot read, or a second one, which would
+ * reach the learner as text.
+ */
+export function videoMoment(comment: string): { readonly text: string; readonly at?: number } {
+  let at: number | undefined;
+  const text = comment.replace(/\s*\[%ts ((?:\d+:)?[0-5]?\d:[0-5]\d)\]\s*/, (_, time: string) => {
+    at = time.split(':').reduce((seconds, part) => seconds * 60 + Number(part), 0);
+    return ' ';
+  });
+  if (text.includes('[%ts')) throw new Error(`Cannot read the video time in: ${comment}`);
+  return { text: text.trim(), at };
 }
 
 /** A copy of `pos` after the legal move `uci`. */

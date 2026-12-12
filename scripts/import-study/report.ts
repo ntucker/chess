@@ -4,7 +4,14 @@ import type { Lesson, LessonSource } from '@/lesson/lesson';
 
 import type { ChapterNotes } from './extract';
 import type { SourceTally } from './merge';
+import type { UnmarkedTrap } from './mistakes';
 import { chapterMoves, type Chapter } from './study';
+
+/** A trap that lost its mark, for a person to reconsider: the guide that draws it (`LessonSource.title`) and its words. */
+export type Reconsider = Omit<UnmarkedTrap, 'note'> & {
+  readonly words: string;
+  readonly guide?: string;
+};
 
 export function report(
   lesson: Lesson,
@@ -66,9 +73,9 @@ export function sourceReport(
   return sources
     .map(({ title }, i) => {
       const tally = tallies[i];
-      if (!tally || tally.booked + tally.notes === 0)
+      if (!tally || tally.booked + tally.notes.size === 0)
         return `WARNING: ${title} gave no book moves and no notes`;
-      return `${title}: ${tally.booked} book moves, ${tally.notes} notes; left out ${tally.blocked.size} moves an earlier source recommends against and ${tally.notesSkipped} notes where an earlier source explained the spot`;
+      return `${title}: ${tally.booked} book moves, ${tally.notes.size} notes; left out ${tally.blocked.size} moves an earlier source recommends against and ${tally.notesSkipped} notes where an earlier source explained the spot`;
     })
     .join('\n');
 }
@@ -91,3 +98,12 @@ function tally(values: readonly string[]): Record<string, number> {
   for (const value of values) counts[value] = (counts[value] ?? 0) + 1;
   return Object.fromEntries(Object.entries(counts).sort(([, a], [, b]) => b - a));
 }
+
+/** Each trap that lost its mark, with why and the guide's words that draw it, for a person to reconsider. */
+export const reconsiderReport = (unmarked: readonly Reconsider[]) =>
+  unmarked
+    .map(
+      ({ line, study, guide, words, reason }) =>
+        `  reconsider ${line} ${study}: ${reason ?? 'no reason kept'}; ${guide ?? 'a guide'} says "${words}"`,
+    )
+    .join('\n');

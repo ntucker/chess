@@ -3,7 +3,7 @@
 Read this only when your instructions tell you to: you are an agent in a long-running, multi-agent
 project on this repo. Plain agent sessions follow `AGENTS.md` alone.
 
-- Order when they differ: your project's instructions, then `AGENTS.md`, then this file. Tell the coordinator so one gets fixed.
+- Order when they differ: your project's instructions, then the root `AGENTS.md`, then this file. Tell the coordinator so one gets fixed.
 - Re-read this file when the coordinator says it changed.
 - A value missing below: ask the coordinator. Never guess one autoland gates on; those come only from this file on `main`.
 
@@ -17,7 +17,7 @@ project on this repo. Plain agent sessions follow `AGENTS.md` alone.
   comment that starts with `**Staff Reviewer:**`, not counting those that go on `superseded by` or
   `adversarial`. It approves when it reads `LGTM <head>` or `LGTM+FOLLOW_UP <head>` (`at <head>`
   also counts; `<head>` is 7 or more characters of the head SHA). `reviewing` means wait, and so
-  does an `adversarial` comment that reads `CHANGE_THIS_PR`. Lead's end-to-end comments don't gate autoland.
+  does an `adversarial` comment that reads `CHANGE_THIS_PR`.
 
 - PR preview: `https://ntucker.github.io/chess/pr-preview/pr-<N>/`. It serves the head when the
   `github-actions[bot]` preview comment names the head and the latest Pages build

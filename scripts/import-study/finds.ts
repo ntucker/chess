@@ -33,10 +33,10 @@ import {
   finderHost,
   type FinderHost,
   lessonStart,
-  maiaRepliesAt,
   runFinder,
   settle,
 } from './finderHost';
+import { maiaRepliesAt } from './maia';
 import { type Explorer, isCounted, recount } from './popularity';
 import { played } from './study';
 
