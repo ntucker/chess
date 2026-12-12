@@ -181,8 +181,8 @@ function addChapter(
   ) => {
     // A line's introduction leaves the spot to whichever guide explains the move itself.
     if (!intro) spot.noteSource ??= source;
-    const given = shown(text, from);
-    if (addNote(spot, given, source)) tally.notes.add(given);
+    const lessonNote = shown(text, from);
+    if (addNote(spot, lessonNote, source)) tally.notes.add(lessonNote);
     else if (spot.noteSource !== undefined && spot.noteSource !== source) tally.notesSkipped++;
   };
   for (const move of chapterMoves(chapter)) {

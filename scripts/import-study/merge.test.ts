@@ -6,7 +6,7 @@ import { keyAfter, SAMPLE, uciLine } from '@/lesson/lesson.fixture';
 import { fillBook } from './engineCheck';
 import { extractChapter } from './extract';
 import { STUDY_PGN } from './fixture';
-import { mergeChapters, type SourceTally } from './merge';
+import { mergeChapters, numberedChapterName, type SourceTally } from './merge';
 import { markMistakes, settleMistakes } from './mistakes';
 import { parseStudy } from './study';
 
@@ -252,7 +252,7 @@ describe('mergeChapters with several sources', () => {
       { id: 'test', title: 'Test', side: 'black', sources: SAMPLE.sources },
       watched,
       retold,
-      undefined,
+      numberedChapterName,
       tally,
     );
     const notes = (...sans: string[]) => {
