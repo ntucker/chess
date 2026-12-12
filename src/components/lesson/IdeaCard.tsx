@@ -25,7 +25,7 @@ import {
 } from '@/lesson/lesson';
 import type { BoardIdea, BoardNote } from '@/lesson/mistakes';
 import type { Playback, Playing } from '@/lesson/useLesson';
-import type { ShownNote } from '@/lesson/view';
+import { type ShownNote, shownNoteKey } from '@/lesson/view';
 import { toneColors } from '@/theme/drawingTones';
 import type { Density } from '@/theme/Narrow';
 import { fonts } from '@/theme/theme';
@@ -109,8 +109,8 @@ export function IdeaCard({
         <View>
           {notes.map((shown, index) => (
             <NoteView
-              // A position's notes differ as a whole (merge.ts drops exact repeats), not always in text.
-              key={JSON.stringify(shown.note) + (shown.before ?? '')}
+              // merge.ts drops exact repeats, so the whole note tells notes apart.
+              key={shownNoteKey(shown)}
               lesson={lesson}
               shown={shown}
               learner={learner}

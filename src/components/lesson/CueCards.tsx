@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { IconActions } from '@/components/IconActions';
 import type { OpportunityGuide } from '@/lesson/opportunityGuide';
+import { shownNoteKey } from '@/lesson/view';
 
 import { PastNote } from './IdeaCard';
 import { GuideTitle } from './OpportunityGuide';
@@ -74,9 +75,8 @@ export function OpportunityCard({ found, mistake, reply, tried, notes }: Opportu
           : `${mistake} was a mistake: ${reply} punishes it.`,
       }}
     >
-      {notes.map((note, index) => (
-        // Stateless notes: a place in the list is enough of a key.
-        <PastNote key={index} {...note} />
+      {notes.map((note) => (
+        <PastNote key={shownNoteKey(note.shown)} {...note} />
       ))}
     </ToneCard>
   );

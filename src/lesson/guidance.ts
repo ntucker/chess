@@ -580,7 +580,7 @@ export function guidance(input: GuidanceInput): Guidance {
       : undefined;
   const mistakeNotes =
     opportunity && !cueMoveAhead(view, opportunity)
-      ? view.cueNotes.filter(({ note }) => switches.showTraps || !hasTrap(note))
+      ? view.cueNotes.filter(trapsAllow(switches.showTraps))
       : [];
   // The cue's own mistake: the cue comes right after it.
   const shownCue = acts?.cue ?? opportunity;
@@ -839,17 +839,17 @@ function restingNotes(
   // it was news a move ago, or a cue's mistake, whose notes show with the
   // answer (`mistakeNotes`).
   const playedIn = view.playedFrom.filter(isPositionNote);
-  return [...played, ...playedIn, ...own].filter(({ note }) => showTraps || !hasTrap(note));
+  return [...played, ...playedIn, ...own].filter(trapsAllow(showTraps));
 }
 
 /**
- * Whether `shown`, a note on the other side's mistake, waits in Practice for
- * the learner's answer, since it names it: any but a trap's warning, which
- * follows "show traps" (`beforeMove`). It waits on a cue's mistake, which has
- * an answer to find; previewed, where guidance can't tell, on any marked
- * one. Example: the Berlin's
- * note on 5.Nxe5?, "kick the bishop with c6 and ...Qa5+ comes next", shows
- * once the learner has played 5...c6 and 6...Qa5+, or missed one.
+ * Whether `shown`, a note on the other side's mistake, would name the
+ * learner's answer: any note on the move but a trap's warning, which follows
+ * "show traps" (`beforeMove`). Callers hold such notes on a cue's mistake,
+ * which has an answer to find, and on any marked mistake previewed, where
+ * guidance can't tell. Example: the Berlin's note on 5.Nxe5?, "kick the
+ * bishop with c6 and ...Qa5+ comes next", shows once the learner has played
+ * 5...c6 and 6...Qa5+, or missed one.
  */
 const heldNote = (shown: ShownNote) => !isPositionNote(shown) && !hasTrap(shown.note);
 
@@ -879,6 +879,12 @@ function isPositionNote({ before }: ShownNote): boolean {
 const isLearnerTrap = (idea: BoardIdea) => idea.type === 'trap' && idea.learnerFalls;
 
 const hasTrap = (note: BoardNote) => note.ideas?.some(isLearnerTrap) ?? false;
+
+/** Whether a note may show with "show traps" as set: a trap's warning only with traps shown. */
+const trapsAllow =
+  (showTraps: boolean) =>
+  ({ note }: ShownNote) =>
+    showTraps || !hasTrap(note);
 
 /**
  * Whether a note shows in Practice before the learner moves: the move into

@@ -952,6 +952,25 @@ describe('a cue', () => {
         );
       expect(warnings(true)).not.toEqual([]);
       expect(warnings(false)).toEqual([]);
+      // Missed, the result card shows it the same way.
+      const missed = uciLine('e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Nf6', 'Ng5', 'Nxe4', 'd3');
+      const after = lessonView({
+        lesson: italian,
+        line: missed,
+        ply: missed.length,
+        opponent: 1500,
+      });
+      const onCard = (showTraps: boolean) =>
+        guidance({
+          view: after,
+          mode: 'practice',
+          switches: { ...ALL_ON, showTraps },
+          picking: false,
+        }).mistakeNotes.filter(({ note }) =>
+          note.ideas?.some((idea) => idea.type === 'trap' && idea.learnerFalls),
+        );
+      expect(onCard(true)).not.toEqual([]);
+      expect(onCard(false)).toEqual([]);
     });
 
     it("holds it too on the mistake previewed as the opponent's reply, with auto play off", () => {
