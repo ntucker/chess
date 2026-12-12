@@ -114,4 +114,4 @@ Use the Staff Reviewer bot template [to run your own fork with autoland](https:/
 
 ## License
 
-The source code is licensed under the Apache-2.0 license (`LICENSE`). The app as built includes GPL-3.0 code (Chessground and chessops in its JavaScript, beside Stockfish and the Maia models), so the built app, on the web and on Android, is distributed under the GPL-3.0. Every third-party component and its license is listed on the app's Licenses page (`/licenses`, `src/licenses/notices.ts`).
+The source code is licensed under the Apache-2.0 license (`LICENSE`). The app as built includes GPL-3.0 code (Chessground and chessops in its JavaScript, beside Stockfish and the Maia models), so the built app, on the web and on Android, is distributed under the GPL-3.0. The engines, board libraries, piece set and fonts it bundles are listed with their licenses on the app's Licenses page (`/licenses`, `src/licenses/notices.ts`).
