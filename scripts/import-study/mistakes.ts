@@ -197,8 +197,14 @@ export interface ChangedTrap {
 export interface UnmarkedTrap {
   /** The mark it would have had (`markId`), the same in every build. */
   readonly mark: string;
+  /** The lesson's moves to where it starts, numbered; empty when it starts at the lesson's start or no line reaches it. */
   readonly line: string;
   readonly study: string;
+  /**
+   * Where a line of the lesson still reaches it: the moves from the lesson's
+   * start through the trap, and how many of them reach its mistake.
+   */
+  readonly board?: { readonly moves: readonly Uci[]; readonly ply: number };
   /** The guide's note that draws it, for a person to weigh against `reason`. */
   readonly note: StudyNote;
   readonly reason?: string;
@@ -258,16 +264,23 @@ export function settleMistakes(
   const changed: ChangedTrap[] = [];
   const unmarked: UnmarkedTrap[] = [];
   for (const { at, moves, note } of traps) {
-    const route = lines.get(at)?.line ?? [];
+    const route = lines.get(at)?.line;
     const pos = parsePositionKey(at)!;
-    const firstPly = startPly(settled) + route.length;
-    const line = sans(settled, route);
+    const firstPly = startPly(settled) + (route?.length ?? 0);
+    const line = sans(settled, route ?? []);
     const study = numberedLine(lineSans(moves, pos), firstPly);
     const move = guideMove(settled, at, moves[0]);
     if (!move?.mistake) {
       const mark = markId(at, moves[0]);
       const reason = refused.get(mark);
-      unmarked.push({ mark, line, study, note, ...(reason && { reason }) });
+      unmarked.push({
+        mark,
+        line,
+        study,
+        ...(route && { board: { moves: [...route, ...moves], ply: route.length + 1 } }),
+        note,
+        ...(reason && { reason }),
+      });
       continue;
     }
     const shownMoves = mistakeLine(settled, at, move);

@@ -61,7 +61,7 @@
  * as many threads; the lesson is the same for any number.
  */
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { INITIAL_FEN } from 'chessops/fen';
@@ -108,7 +108,7 @@ import { boardScores, guideSetups, SETUP_BUDGET } from './guideSetups';
 import { lichessFetch } from './lichessFetch';
 import { addPopularity, lichessExplorer, type LichessExplorer } from './popularity';
 import { indexedWith, readLessonFile, registered, writeIndex } from './register';
-import { type Reconsider, reconsiderReport, report, sourceReport } from './report';
+import { type Reconsider, reconsiderPage, reconsiderReport, report, sourceReport } from './report';
 import { nodeStockfish } from './stockfish';
 import {
   parseStudy,
@@ -133,6 +133,8 @@ import { wikibooksPgn } from './wikibooks';
 const ROOT = join(__dirname, '../..');
 const INDEX_FILE = join(ROOT, 'assets/lessons/index.json');
 
+/** Each lesson's traps that lost their mark or had their verdict corrected, as a page for a person (`reconsiderPage`). */
+const RECONSIDER = join(ROOT, 'scripts/import-study/reconsider');
 const CACHE = process.env.IMPORT_STUDY_CACHE ?? join(ROOT, '.cache/import-study');
 const STUDY_FLAGS = ['--no-model', '--no-popularity'];
 /** The engines the set-up step searches on; checked here so a bad value stops the run before any request. */
@@ -232,9 +234,9 @@ async function main() {
     `book filled: ${booked.length} moves picked where the guide recommended none (${enginesOwn} the engine's own, no guide's), ${ended.length} lines ended where the engine overruled every move and named none (${engineFile})`,
   );
   if (engineReport) {
-    const { gambits, unbooked, unreachable, cut, dropped, refilled } = engineReport;
+    const { gambits, unbooked, unreachable, cut, dropped, refilled, verdicts } = engineReport;
     console.log(
-      `engine check: ${gambits.length} mistakes kept for attack and traps, ${unbooked.length} book moves overruled (${cut.length} cut, the guide's only move; ${refilled.filled.length} picked again among the guide's others, ${refilled.ended.length} ended where it overruled them all and named none), ${unreachable.length} more left unreachable, ${dropped.length} notes dropped`,
+      `engine check: ${verdicts.length} trap verdicts corrected, ${gambits.length} mistakes kept for attack and traps, ${unbooked.length} book moves overruled (${cut.length} cut, the guide's only move; ${refilled.filled.length} picked again among the guide's others, ${refilled.ended.length} ended where it overruled them all and named none), ${unreachable.length} more left unreachable, ${dropped.length} notes dropped`,
     );
   }
   const { changed } = settled;
@@ -250,7 +252,6 @@ async function main() {
     const words = note.original ?? note.text;
     return { ...trap, words, ...(guide && { guide }), ...(reason && { reason }) };
   });
-  if (unmarked.length > 0) console.log(reconsiderReport(unmarked));
   console.log(
     `mistakes: ${traps.length} traps in the notes, ${built.tried.size} marked, ${changed.length} with the guide's line in place of the study's, ${unmarked.length} whose mark went (${engineFile})`,
   );
@@ -361,7 +362,13 @@ async function main() {
   const index = lessonIndex(indexedWith(INDEX_FILE, lesson));
   const registryFile = join(ROOT, 'src/resources/lesson.ts');
   const registry = registered(readFileSync(registryFile, 'utf8'), lesson.id);
+  // From the lesson as written, since a find can mark again a move whose study mark went.
+  const markedIds = markIds(lesson);
+  const unmarkedNow = unmarked.filter(({ mark }) => !markedIds.has(mark));
+  if (unmarkedNow.length > 0) console.log(reconsiderReport(unmarkedNow));
+  const reconsider = reconsiderPage(lesson, unmarkedNow, engineReport?.verdicts ?? []);
   writeLesson(join(ROOT, `assets/lessons/${lesson.id}.json`), lesson);
+  writeReconsider(lesson.id, reconsider);
   writeFileSync(registryFile, registry);
   writeIndex(INDEX_FILE, index);
   console.log(report(lesson, chapters, extracted));
@@ -436,6 +443,17 @@ function checked(lesson: Lesson): Lesson {
     throw new Error(`${problems.length} problems: the importer made a lesson the checker refuses`);
   }
   return lesson;
+}
+
+/** Writes lesson `id`'s reconsider page (`reconsiderPage`), or removes it where there is none. */
+function writeReconsider(id: string, page: string | undefined) {
+  const file = join(RECONSIDER, `${id}.md`);
+  if (page === undefined) {
+    rmSync(file, { force: true });
+  } else {
+    mkdirSync(RECONSIDER, { recursive: true });
+    writeFileSync(file, page);
+  }
 }
 
 /** Writes `lesson`, which `checked` has passed, to `file`. */
