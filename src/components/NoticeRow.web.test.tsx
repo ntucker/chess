@@ -40,7 +40,9 @@ describe('NoticeRow', () => {
     );
     const row = host.querySelector<HTMLElement>('[role="button"]')!;
     expect(row.textContent).toBe('PatriciaMITPlays the aggressive opponents · Adam Kulju');
+    // Its text loads only once the sheet opens.
     expect(document.querySelector('[aria-modal="true"]')).toBeNull();
+    expect(patricia.text).not.toHaveBeenCalled();
 
     await act(async () => row.click());
     const sheet = document.querySelector('[aria-modal="true"]')!;

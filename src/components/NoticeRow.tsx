@@ -51,23 +51,21 @@ export function NoticeRow({ notice }: { readonly notice: Notice }) {
         }}
       </Pressable>
       <Sheet open={open} title={notice.name} onClose={() => setOpen(false)}>
-        {open ? (
-          <Stack gap="4">
-            <Footnote>
-              <ExternalLink url={notice.url}>{siteName(notice.url)}</ExternalLink>
-            </Footnote>
-            <AsyncBoundary
-              fallback={
-                <Text role="caption" tone="secondary">
-                  Loading…
-                </Text>
-              }
-              errorComponent={LicenseFailure}
-            >
-              <LicenseText notice={notice} />
-            </AsyncBoundary>
-          </Stack>
-        ) : null}
+        <Stack gap="4">
+          <Footnote>
+            <ExternalLink url={notice.url}>{siteName(notice.url)}</ExternalLink>
+          </Footnote>
+          <AsyncBoundary
+            fallback={
+              <Text role="caption" tone="secondary">
+                Loading…
+              </Text>
+            }
+            errorComponent={LicenseFailure}
+          >
+            <LicenseText notice={notice} />
+          </AsyncBoundary>
+        </Stack>
       </Sheet>
     </View>
   );

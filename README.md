@@ -111,3 +111,7 @@ To work on this repo through a Claude project on claude.ai:
 4. For Android checks, link your computer to the project.
 
 Use the Staff Reviewer bot template [to run your own fork with autoland](https://x.ai/bot/qxiHkZRVsbD_Xo7-Faxxi).
+
+## License
+
+The source code is licensed under the Apache-2.0 license (`LICENSE`). The app as built includes GPL-3.0 code (Chessground and chessops in its JavaScript, beside Stockfish and the Maia models), so the built app, on the web and on Android, is distributed under the GPL-3.0. Every third-party component and its license is listed on the app's Licenses page (`/licenses`, `src/licenses/notices.ts`).

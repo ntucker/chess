@@ -19,6 +19,13 @@ describe('licenseParagraphs', () => {
     ).toEqual(['SIL OPEN FONT LICENSE Version 1.1', 'PREAMBLE', 'The goals']);
   });
 
+  it('sets a heading of up to four words in capitals apart', () => {
+    expect(licenseParagraphs('GNU GENERAL PUBLIC LICENSE\nVersion 3, 29 June 2007')).toEqual([
+      'GNU GENERAL PUBLIC LICENSE',
+      'Version 3, 29 June 2007',
+    ]);
+  });
+
   it('keeps a sentence in capitals in its paragraph', () => {
     const sentence = 'IN NO EVENT UNLESS REQUIRED BY APPLICABLE LAW\r\nWILL ANY COPYRIGHT HOLDER';
     expect(licenseParagraphs(sentence)).toEqual([
