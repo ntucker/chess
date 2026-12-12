@@ -29,7 +29,6 @@ import { type Analysis, SKETCH_DEPTH, sketched } from '@/evaluation/evaluation';
 import type { Lesson, PositionKey, Uci } from '@/lesson/lesson';
 import { guideOrder } from '@/lesson/mistakes';
 import { findOpportunities, type FinderInput, type FinderResult } from '@/opportunity/finder';
-import type { MaiaRating } from '@/maia/ratings';
 import { MIN_GAMES } from '@/opportunity/limits';
 import {
   type Answers,
@@ -48,7 +47,7 @@ import { APP_SEARCH, widerRanks } from '@/stockfish/engine';
 
 import { answersFile } from './jsonLines';
 import { shareRunning } from './shareRunning';
-import { type MaiaThreads, maiaThreads, nodeMaiaShares } from './maia';
+import { type MaiaThreads, maiaThreads } from './maia';
 import { type ExplorerAnswer, lichessExplorer, type LichessExplorer } from './popularity';
 import { nodeStockfish, type NodeStockfish } from './stockfish';
 
@@ -234,20 +233,15 @@ async function hosts(
         else estimates.set(spot.key, await estimateAt(spot));
       };
       /**
-       * Gets every missing answer: lichess's replies one at a time (the explorer
-       * is paced), Maia's and Stockfish's beside them on their threads.
+       * Gets every missing answer side by side: lichess takes its requests one at
+       * a time in the order asked (`pacedExplorer`), Maia and Stockfish on their threads.
        */
       const answer = async (requests: readonly Request[]) => {
-        const paced = ({ kind }: Request) => kind === 'replies' && source.from === 'lichess';
-        const asked = async () => {
-          for (const request of requests.filter(paced)) await ask(request);
-        };
-        await Promise.all([
-          asked(),
-          ...requests
-            .filter((request) => !paced(request))
-            .map((request) => (isRepliesRequest(request.kind) ? ask(request) : search(request))),
-        ]);
+        await Promise.all(
+          requests.map((request) =>
+            isRepliesRequest(request.kind) ? ask(request) : search(request),
+          ),
+        );
       };
       return {
         answers: {
@@ -279,12 +273,6 @@ function replySource(
   }
   if (!explorer) throw new Error('A lichess source needs the explorer');
   return async ({ key }) => explorerReplies(key, await explorer.ask(key, source.band));
-}
-
-/** Maia `rating`'s replies after a line from the start (`nodeMaiaShares`), as the finder's. */
-export function maiaRepliesAt(rating: MaiaRating): (line: readonly Uci[]) => SourceReplies {
-  const shares = nodeMaiaShares(rating);
-  return (line) => maiaReplies(shares(line));
 }
 
 /** The explorer's answer at `key` as the finder's replies (`repliesFrom`, thin under `MIN_GAMES`). */

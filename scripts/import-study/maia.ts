@@ -9,9 +9,13 @@ import { join } from 'node:path';
 import { Worker } from 'node:worker_threads';
 
 import type { Uci } from '@/lesson/lesson';
+import { loadOnce } from '@/maia/loadOnce';
 import { moveShares, prepareInput } from '@/maia/maia';
 import { forward, parseNetwork } from '@/maia/network';
 import type { MaiaRating } from '@/maia/ratings';
+import { maiaReplies, type SourceReplies } from '@/opportunity/walk';
+
+import { takeTurns } from './enginePool';
 
 const ROOT = join(__dirname, '../..');
 
@@ -23,6 +27,12 @@ export function nodeMaiaShares(rating: MaiaRating): (line: readonly Uci[]) => Re
     const { pos, planes } = prepareInput(line);
     return moveShares(pos, forward(network(rating), planes).policy);
   };
+}
+
+/** Maia `rating`'s replies after a line from the start (`nodeMaiaShares`), as the finder's. */
+export function maiaRepliesAt(rating: MaiaRating): (line: readonly Uci[]) => SourceReplies {
+  const shares = nodeMaiaShares(rating);
+  return (line) => maiaReplies(shares(line));
 }
 
 /** Each rating's network, read the first time a position asks for it. */
@@ -61,54 +71,47 @@ parentPort.on('message', ({ file, planes }) => {
 `;
 
 /**
- * Maia on `threads` worker threads, each working out one position at a
- * time, first asked first served. Each line is worked out once a run: a line
- * asked again (by another band at the same rating, or by a scout) gets its
- * first answer. The answers are the same as on this thread: the same code, on
- * the same input.
+ * Maia on `threads` worker threads, started when first asked, each working
+ * out one position at a time, first asked first served. Each line is worked
+ * out once a run: a line asked again (by another band at the same rating, or
+ * by a scout) gets its first answer. The answers are the same as on this
+ * thread: the same code, on the same input.
  */
 export function maiaThreads(threads: number): MaiaThreads {
-  const workers = Array.from(
-    { length: threads },
-    () =>
-      new Worker(MAIA_THREAD, {
-        eval: true,
-        workerData: { network: join(ROOT, 'src/maia/network.ts') },
-      }),
-  );
-  const free = [...workers];
-  const waiting: ((worker: Worker) => void)[] = [];
-  const release = (worker: Worker) => {
-    const next = waiting.shift();
-    if (next) next(worker);
-    else free.push(worker);
-  };
+  let workers: Worker[] | undefined;
+  let turns: ReturnType<typeof takeTurns<Worker>> | undefined;
   const policyOf = async (file: string, planes: Float32Array): Promise<Float32Array> => {
-    const worker = free.pop() ?? (await new Promise<Worker>((resolve) => waiting.push(resolve)));
+    workers ??= Array.from(
+      { length: threads },
+      () =>
+        new Worker(MAIA_THREAD, {
+          eval: true,
+          workerData: { network: join(ROOT, 'src/maia/network.ts') },
+        }),
+    );
+    turns ??= takeTurns(workers);
+    const worker = await new Promise<Worker>((resolve) => turns!.take(resolve));
     // A thread that fails ends the run, so it never goes back to the pool.
     const policy = await new Promise<Float32Array>((resolve, reject) => {
       worker.once('message', resolve);
       worker.once('error', reject);
-      worker.postMessage({ file, planes });
+      worker.postMessage({ file, planes }, [planes.buffer as ArrayBuffer]);
     });
     worker.removeAllListeners('error');
-    release(worker);
+    turns.give(worker);
     return policy;
   };
-  const asked = new Map<string, Promise<Record<Uci, number>>>();
+  const shares = loadOnce((id: string) => {
+    const [rating, ...line] = id.split(' ');
+    const { pos, planes } = prepareInput(line);
+    return policyOf(networkFile(Number(rating) as MaiaRating), planes).then((policy) =>
+      moveShares(pos, policy),
+    );
+  });
   return {
-    shares(rating, line) {
-      const id = `${rating} ${line.join(' ')}`;
-      let shares = asked.get(id);
-      if (!shares) {
-        const { pos, planes } = prepareInput(line);
-        shares = policyOf(networkFile(rating), planes).then((policy) => moveShares(pos, policy));
-        asked.set(id, shares);
-      }
-      return shares;
-    },
+    shares: (rating, line) => shares([rating, ...line].join(' ')),
     stop() {
-      for (const worker of workers) void worker.terminate();
+      for (const worker of workers ?? []) void worker.terminate();
     },
   };
 }

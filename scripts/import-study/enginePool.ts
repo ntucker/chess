@@ -22,23 +22,43 @@ export interface PoolEngine {
 }
 
 /**
+ * `items` handed out first come first served: `take` gives `start` the next
+ * free one, at once or when one is given back, and returns what takes it out
+ * of the line; `give` hands an item back. Example: an engine per search.
+ */
+export function takeTurns<T>(items: readonly T[]) {
+  const free = [...items];
+  const waiting: ((item: T) => void)[] = [];
+  return {
+    take(start: (item: T) => void): () => void {
+      const item = free.shift();
+      if (item !== undefined) start(item);
+      else waiting.push(start);
+      return () => {
+        const queued = waiting.indexOf(start);
+        if (queued >= 0) waiting.splice(queued, 1);
+      };
+    },
+    give(item: T) {
+      const next = waiting.shift();
+      if (next) next(item);
+      else free.push(item);
+    },
+  };
+}
+
+/**
  * `engines` as one: each watch waits for the next free engine, first come
  * first served, and holds it until its analysis is final, it fails, or it is
  * stopped.
  */
 export function enginePool(engines: readonly PoolEngine[]) {
-  const free = [...engines];
-  const waiting: ((engine: PoolEngine) => void)[] = [];
-  const release = (engine: PoolEngine) => {
-    const next = waiting.shift();
-    if (next) next(engine);
-    else free.push(engine);
-  };
+  const turns = takeTurns(engines);
   const watch: PoolWatch = (line, watcher, options) => {
     let held: PoolEngine | undefined;
     let unwatch: (() => void) | undefined;
     const done = () => {
-      if (held) release(held);
+      if (held) turns.give(held);
       held = undefined;
     };
     const start = (engine: PoolEngine) => {
@@ -58,13 +78,10 @@ export function enginePool(engines: readonly PoolEngine[]) {
         options,
       );
     };
-    const engine = free.shift();
-    if (engine) start(engine);
-    else waiting.push(start);
+    // Stopped before an engine was free: it leaves the line.
+    const leave = turns.take(start);
     return () => {
-      // Stopped before an engine was free: it leaves the queue.
-      const queued = waiting.indexOf(start);
-      if (queued >= 0) waiting.splice(queued, 1);
+      leave();
       unwatch?.();
       done();
     };
