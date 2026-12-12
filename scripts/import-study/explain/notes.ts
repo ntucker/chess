@@ -11,7 +11,7 @@ import type { Color } from 'chessops/types';
 
 import { balance } from '@/game/material';
 import { parsePosition } from '@/game/replay';
-import { generatedIdeaProblem, noteTextProblem } from '@/lesson/check';
+import { generatedIdeaProblem, generatedTextProblem } from '@/lesson/check';
 import type { AiModel, Idea, Note } from '@/lesson/lesson';
 
 import type { Answer } from '../convert/answer';
@@ -19,13 +19,6 @@ import { lessonIdea } from '../convert/notes';
 import type { BookMove } from './items';
 import type { Refusal } from './judged';
 
-/**
- * A note text saying who is better, which a generated note never does: any
- * such word, stricter than ./unexplained.ts's VERDICT, which finds a guide's
- * note that says nothing else.
- */
-const VERDICT =
-  /\b(?:equal(?:ity)?|better|worse|advantage|edge)\b|\b(?:is|are|stands?) (?:winning|losing)\b/i;
 /**
  * Winning material: "wins the pawn back", "winning a rook for a bishop",
  * "win it back". Not "win a tempo back", which names no material.
@@ -107,9 +100,8 @@ export function explainedNote(answer: Answer, move: Played, model: AiModel): Exp
   const text = written.text.trim();
   const refuse = (why: string): Explained => ({ refused: { text, why } });
   if (!text) return { none: true };
-  const wording = noteTextProblem(text);
+  const wording = generatedTextProblem(text);
   if (wording) return refuse(`it ${wording}`);
-  if (VERDICT.test(text)) return refuse('it says who is better');
   const { gain, lead } = material(move);
   // The reply's SAN stays out of why: the refusal is part of a retry's stored
   // key, and the best reply can differ between machines.

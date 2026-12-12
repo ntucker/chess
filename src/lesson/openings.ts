@@ -361,7 +361,7 @@ export function sharedMoves(a: readonly Uci[], b: readonly Uci[]): number {
  * The moves every line that picks a lesson (`picks`) plays before its last:
  * where they leave the lessons that share them.
  */
-const beforePicking = (picks: readonly (readonly Uci[])[]) =>
+export const beforePicking = (picks: readonly (readonly Uci[])[]) =>
   picks.map((line) => line.slice(0, -1)).reduce((a, b) => a.slice(0, sharedMoves(a, b)));
 
 /** Whether `a` and `b` are the same line. */

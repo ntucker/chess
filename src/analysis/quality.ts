@@ -73,6 +73,10 @@ const floored = (format: (share: number) => string, least: string) => (share: nu
 /** A share as a whole percent, and under 1% as "<1%", so a counted move never reads 0%. */
 export const shareText = floored(percent, '1%');
 
+/** A chance of getting somewhere as `shareText` shows it, but short of certain never "100%". */
+export const chanceText = (chance: number) =>
+  shareText(chance < 1 ? Math.min(chance, 0.99) : chance);
+
 /** A share as `percent` shows it, but to a tenth under 10% ("3.5%"), so small shares that differ read apart. */
 export function finePercent(share: number): string {
   // Rounded first, so a share just under 10% reads "10%", never "10.0%".
@@ -186,15 +190,21 @@ export interface EngineVerdict {
   readonly quality: MoveQuality;
   readonly change: MoveChange;
   readonly loss: number;
+  /**
+   * The only reply that punishes the move (`refutation`), when the final
+   * analysis after it shows one.
+   */
+  readonly refutation?: string;
 }
 
 /**
  * Stockfish's verdict on `uci`, played by `mover` in the position `before`
  * analyses: its label (`judgement`), the pawns it gains or loses for
  * `learner` beside the best (`moveChange`), so the best reads "0.0", and the
- * expected score it gives away for `mover` (`moveLoss`). A move
- * `before` doesn't list needs `after`, the final analysis of the position it
- * leads to; undefined while that is missing.
+ * expected score it gives away for `mover` (`moveLoss`), and the reply
+ * that punishes it where `after` names one. A move `before` doesn't list
+ * needs `after`, the final analysis of the position it leads to; undefined
+ * while that is missing.
  */
 export function engineVerdict(
   before: FinalAnalysis,
@@ -204,13 +214,14 @@ export function engineVerdict(
   learner: Color,
 ): EngineVerdict | undefined {
   const judged = judgement(before, after, uci, mover);
-  return (
-    judged && {
-      quality: judged.quality,
-      change: moveChange(before.lines[0].evaluation, judged.evaluation, learner),
-      loss: judged.loss,
-    }
-  );
+  if (!judged) return undefined;
+  const punished = refutation(judged.quality, after, mover);
+  return {
+    quality: judged.quality,
+    change: moveChange(before.lines[0].evaluation, judged.evaluation, learner),
+    loss: judged.loss,
+    ...(punished && { refutation: punished }),
+  };
 }
 
 /**

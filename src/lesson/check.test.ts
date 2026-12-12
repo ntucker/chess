@@ -799,7 +799,57 @@ describe('checkLesson', () => {
         { path: `${at}.name`, message: 'says who is better' },
       ]);
       expect(named('An edge for you')).toHaveLength(1);
+      expect(named('Winning endgame')).toHaveLength(1);
       expect(named('Knight trapped on an edge')).toEqual([]);
+      expect(named('Clearly winning')).toHaveLength(1);
+      expect(named('Winning the queen')).toEqual([]);
+      // A generated idea is held to the same rule.
+      for (const text of [
+        'You are slightly better.',
+        'You keep an edge.',
+        "You're clearly winning.",
+        'You are winning the game.',
+        'Black equalizes.',
+        'Black is winning comfortably.',
+        "You're winning this game.",
+        'This leads to a clear edge.',
+        // A game named by a piece: only the clause's end or its next phrase may follow one.
+        'You are losing the pawn ending.',
+        'You are winning the rook endgames.',
+        "You are winning the queen's endgame.",
+        'You are winning the rook and pawn endgame.',
+        'Black is winning your own game.',
+        'You are winning for the bishop pair.',
+        'You are winning the rook or pawn endgame.',
+        'You are winning one.',
+        'Your knight forks, winning the rook with check.',
+        'This starts a game-winning attack.',
+        'Your knight move leaves an edge for you.',
+        'This leads to an edge for you.',
+        'This is a rook-winning endgame.',
+        'Black is queen-winning.',
+        'Your knight leaves, and you keep the edge.',
+        // Board talk outside the few wordings models use is refused too: a retry costs less.
+        'Your rook keeps winning pawns.',
+        'Your edge pawn pushes on.',
+      ])
+        expect(named(undefined, { ...idea, text })).toEqual([
+          { path: `${at}.idea.text`, message: 'says who is better' },
+        ]);
+      for (const text of [
+        'Your pawn drives the knight to the edge.',
+        'Your knight leaves the edge for f5.',
+        'Your fork ends up winning the exchange.',
+        'Your knight takes, winning material.',
+        'Your knight takes instead of losing time.',
+        'A queen-winning check follows.',
+        'Your knight is winning the queen.',
+        'Your queen wins it back, winning the e5 pawn.',
+        'Your knight forks, winning a rook for a bishop.',
+        'You trade instead of losing time retreating.',
+        'You make White spend a move winning one back.',
+      ])
+        expect(named(undefined, { ...idea, text })).toEqual([]);
       expect(named('One two three four five six')).toEqual([
         { path: `${at}.name`, message: 'has 6 words (most 5)' },
       ]);
@@ -1191,6 +1241,62 @@ describe('checkLesson', () => {
       {
         path: `positions["${key}"].notes[3].model`,
         message: 'is missing on a generated note, so the app could not credit it',
+      },
+    ]);
+  });
+
+  it('holds video sources to addresses a note can link into at a moment', () => {
+    const video = { title: 'Test video', author: 'Someone', video: true as const };
+    const urls = [
+      'https://www.youtube.com/watch?v=test',
+      'https://youtu.be/test',
+      'https://vimeo.com/1',
+      'https://www.youtube.com/watch?v=test&t=5s',
+      'https://www.youtube.com/watch?v=other#chapter',
+      'https://www.youtube.com/embed/test',
+      'https://www.youtube.com/watch?v=test&start=30',
+      'https://www.youtube.com/@channel',
+      'http://youtu.be/test',
+    ];
+    const sources = [...lesson.sources, ...urls.map((url) => ({ ...video, url }))];
+    expect(checkLesson({ ...lesson, sources }).map(({ path }) => path)).toEqual([
+      'sources[3].url',
+      'sources[4].url',
+      'sources[5].url',
+      'sources[6].url',
+      'sources[7].url',
+      'sources[8].url',
+      'sources[9].url',
+    ]);
+  });
+
+  it("refuses a video moment that isn't in a video the lesson credits", () => {
+    const key = positionKey(afterC6);
+    const video = 'https://www.youtube.com/watch?v=test';
+    const study = lesson.sources[0].url;
+    const notes: Note[] = [
+      { text: 'Your pawn holds d5.', watch: { video, at: 38 } },
+      { text: 'Your pawn holds d5.', watch: { video: 'https://youtu.be/elsewhere', at: 38 } },
+      { text: 'Your pawn holds d5.', watch: { video: study, at: 38 } },
+      { text: 'Your pawn holds d5.', watch: { video, at: 3.5 } },
+    ];
+    const withVideo = withPosition(key, { variation: 'caro', moves: [], notes });
+    const sources = [
+      ...withVideo.sources,
+      { title: 'Test video', author: 'Someone', url: video, video: true as const },
+    ];
+    expect(checkLesson({ ...withVideo, sources })).toEqual([
+      {
+        path: `positions["${key}"].notes[1].watch.video`,
+        message: "https://youtu.be/elsewhere is not one of the lesson's videos",
+      },
+      {
+        path: `positions["${key}"].notes[2].watch.video`,
+        message: `${study} is not one of the lesson's videos`,
+      },
+      {
+        path: `positions["${key}"].notes[3].watch.at`,
+        message: '3.5 is not a whole number of seconds',
       },
     ]);
   });

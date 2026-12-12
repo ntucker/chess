@@ -4,8 +4,8 @@
  * docs/plans/opportunities.md scores them. Usage: `USAGE` below.
  *
  * `--engines` searches on that many engines side by side (one per core);
- * `--setup-moves`, `--our-moves`, `--board-moves`, `--plies` (`maxPlies`) and `--line-floor`
- * override those limits. It shares the opportunities report's answers in
+ * `--setup-moves`, `--our-moves`, `--board-moves`, `--plies` (`maxPlies`), `--line-floor` and
+ * `--sketches` override those limits. It shares the opportunities report's answers in
  * .cache/opportunities/. Each row links to its set-up in the live app.
  * `--estimate` measures set-ups as the live list does (`estimateSetups`), with
  * its limits (`LIVE_SETUP_LIMITS`) unless `--plies` overrides them, but
@@ -28,11 +28,11 @@ import { args, flag, numberedAfter, write } from './cli';
 import { FIND_BAND, positionHost, settleFind } from './finderHost';
 
 const USAGE =
-  'Usage: yarn setups --from "<moves>" --side white|black [--band 1400] [--engines 4] [--setup-moves 10] [--our-moves 3] [--board-moves 3] [--plies 24] [--line-floor 0.02] [--top 30] [--estimate] [--out report.md]';
+  'Usage: yarn setups --from "<moves>" --side white|black [--band 1400] [--engines 4] [--setup-moves 10] [--our-moves 3] [--board-moves 3] [--plies 24] [--line-floor 0.02] [--sketches N] [--top 30] [--estimate] [--out report.md]';
 
 type ReportLimits = Pick<
   Limits,
-  'setupMoves' | 'ourMoves' | 'boardMoves' | 'maxPlies' | 'lineFloor'
+  'setupMoves' | 'ourMoves' | 'boardMoves' | 'maxPlies' | 'lineFloor' | 'sketches'
 >;
 
 const points = (score: number) => (score * 100).toFixed(1);
@@ -53,6 +53,7 @@ async function main() {
     boardMoves: Number(flag('board-moves') ?? defaults.boardMoves),
     maxPlies: Number(flag('plies') ?? defaults.maxPlies),
     lineFloor: Number(flag('line-floor') ?? defaults.lineFloor),
+    sketches: Number(flag('sketches') ?? defaults.sketches),
   };
   const top = Number(flag('top') ?? 30);
   const out = flag('out');

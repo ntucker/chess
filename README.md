@@ -16,7 +16,7 @@ yarn install
 yarn web        # or: yarn android
 ```
 
-`yarn start` opens the Expo dev server, where you can pick a platform or scan the QR code with [Expo Go](https://expo.dev/go).
+`yarn start` opens the Expo dev server, where you can pick a platform. Android needs a development build (`npx expo run:android`): [Expo Go](https://expo.dev/go) lacks the app's native code.
 
 | Script | What it does |
 | --- | --- |
@@ -111,3 +111,7 @@ To work on this repo through a Claude project on claude.ai:
 4. For Android checks, link your computer to the project.
 
 Use the Staff Reviewer bot template [to run your own fork with autoland](https://x.ai/bot/qxiHkZRVsbD_Xo7-Faxxi).
+
+## License
+
+The source code is licensed under the Apache-2.0 license (`LICENSE`). The app as built includes GPL-3.0 code (Chessground and chessops in its JavaScript, beside Stockfish and the Maia models), so the built app, on the web and on Android, is distributed under the GPL-3.0. The engines, board libraries, piece set and fonts it bundles are listed with their licenses on the app's Licenses page (`/licenses`, `src/licenses/notices.ts`).

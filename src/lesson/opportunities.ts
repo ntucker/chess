@@ -25,6 +25,7 @@ import {
   type PositionKey,
   type Uci,
 } from './lesson';
+import { remember } from './cache';
 import { guideMoves, type MarkedMove, markedMoves, mistakeLine } from './mistakes';
 import { guideMove } from './select';
 import { bandShare } from './share';
@@ -35,28 +36,28 @@ export interface LessonOpportunities {
   readonly setups: readonly SetupOpportunity[];
   /** The marked mistakes ahead that no set-up row holds, best first. */
   readonly mistakes: readonly MistakeOpportunity[];
-  /** How often games from the board get to any trap ahead by each guide move at the board. */
-  readonly reachBy: ReachBy;
+  /** After each guide move at the board, how often games go on to any trap ahead. */
+  readonly reachAfter: ReachAfter;
 }
 
 /**
- * The chance of getting to a trap by each guide move at the board, any of
+ * The chance of getting to a trap after each guide move at the board, any of
  * them, so every way counts once: two traps a move leads to add up, but a game
- * counts at the first it gets to (`reachOf`'s `by`). An opponent's move's own
- * share times the reach after it, the learner's move just the reach after it,
- * so the board's is its best move's (the learner's turn) or its moves' sum
- * (the opponent's). Empty without a band.
+ * counts at the first it gets to (`reachOf`'s `after`). The move's own share
+ * is left out, for the learner's and the opponent's moves alike: it answers
+ * "if this move is played, what then?", so it can be above the move's share.
+ * Empty without a band.
  */
-export interface ReachBy {
+export interface ReachAfter {
   /** The positions ahead where a marked mistake is played, the board's own left out. */
   readonly traps: ReadonlySet<PositionKey>;
-  /** Each guide move's way to `traps`, where any counted games get to one. */
-  readonly moves: ReadonlyMap<Uci, TrapsBy>;
+  /** Each guide move's way to `traps`, where the games after it get to one. */
+  readonly moves: ReadonlyMap<Uci, TrapsAfter>;
 }
 
-/** How a move at the board leads to the lesson's traps (`ReachBy`). */
-export interface TrapsBy {
-  /** How often games from the board get to one of them by the move. */
+/** How a move at the board leads to the lesson's traps (`ReachAfter`). */
+export interface TrapsAfter {
+  /** How often games get to one of them once the move is played. */
   readonly chance: number;
   /**
    * The traps the move leads to, nearest first, each by its set-up's name
@@ -137,7 +138,7 @@ export interface MistakeOpportunity extends Cue {
  * played in, in the file's order. Read once per lesson, since a big lesson
  * has many positions and the screen asks on every render.
  */
-function markedMistakes(lesson: Lesson): readonly MarkedMove[] {
+export function markedMistakes(lesson: Lesson): readonly MarkedMove[] {
   let found = marked.get(lesson);
   if (!found) {
     found = markedMoves(lesson).filter(({ key }) => keyTurn(key) !== lesson.side);
@@ -162,20 +163,6 @@ type WalkStart = Pick<Node, 'key' | 'pos'>;
 const KEPT = 16;
 
 /**
- * `kept`'s value for `key`, made once and kept among the `KEPT` most recently
- * asked for, so the positions the board steps back and forth between stay.
- */
-function remember<T>(kept: Map<string, T>, key: string, make: () => T): T {
-  let value = kept.get(key);
-  // Asked for again: moved to the newest end, which a Map keeps in order of setting.
-  if (value !== undefined) kept.delete(key);
-  else value = make();
-  kept.set(key, value);
-  if (kept.size > KEPT) kept.delete(kept.keys().next().value!);
-  return value;
-}
-
-/**
  * The opportunities of `lesson` in `band` (an index into its rating bands,
  * none where it has no counts) still ahead of the board after `line`, the
  * moves from the lesson's start, in two parts (`LessonOpportunities`), each
@@ -197,7 +184,7 @@ export function lessonOpportunities(
 ): LessonOpportunities {
   let byLine = listed.get(lesson);
   if (!byLine) listed.set(lesson, (byLine = new Map()));
-  return remember(byLine, listKey(band, line), () => rankOpportunities(lesson, band, line));
+  return remember(byLine, listKey(band, line), KEPT, () => rankOpportunities(lesson, band, line));
 }
 /** Each lesson's lists, by band and the board's line. */
 const listed = new WeakMap<Lesson, Map<string, LessonOpportunities>>();
@@ -217,7 +204,7 @@ const listKey = (band: number | undefined, line: readonly Uci[]) => `${band} ${l
 const NONE: LessonOpportunities = {
   setups: [],
   mistakes: [],
-  reachBy: { traps: new Set(), moves: new Map() },
+  reachAfter: { traps: new Set(), moves: new Map() },
 };
 
 /** `lessonOpportunities`, worked out. */
@@ -235,7 +222,7 @@ function rankOpportunities(
   // Every move the walk takes is on the guide, so reach counts those alone.
   // Without a band there are no counts to reach by.
   const onGuide = (key: PositionKey) => (band === undefined ? undefined : reachAt(key, true));
-  const reachBy = band === undefined ? NONE.reachBy : reachByMoves(lesson, walk, reachAt);
+  const reachAfter = band === undefined ? NONE.reachAfter : reachAfterMoves(lesson, walk, reachAt);
   // The marks on each measured set-up, which are its cues.
   const atSetup = new Map<PositionKey, MarkedMove[]>();
   for (const mark of marks) {
@@ -282,22 +269,22 @@ function rankOpportunities(
       },
     ];
   });
-  return { setups: setups.sort(byRank), mistakes: mistakes.sort(byRank), reachBy };
+  return { setups: setups.sort(byRank), mistakes: mistakes.sort(byRank), reachAfter };
 }
 
-/** The reach of any of `walk`'s marks ahead by each of the walk's moves at its start (`ReachBy`). */
-function reachByMoves(
+/** The reach of any of `walk`'s marks ahead after each of the walk's moves at its start (`ReachAfter`). */
+function reachAfterMoves(
   lesson: Lesson,
   walk: ReturnType<typeof guideLines>,
   reachAt: ReturnType<typeof reachOf>,
-): ReachBy {
+): ReachAfter {
   const trapKeys = [...walk.lines.keys()].filter((key) => key !== walk.start);
   const traps = new Set(trapKeys);
-  const byPosition = reachAt.by(trapKeys, true);
+  const afterByPosition = reachAt.after(trapKeys, true);
   const trapsFrom = trapsAhead(walk.moves, traps);
   const moves = new Map(
-    walk.first.flatMap(({ move, to }): [Uci, TrapsBy][] => {
-      const chance = byPosition.get(to);
+    walk.first.flatMap(({ move, to }): [Uci, TrapsAfter][] => {
+      const chance = afterByPosition.get(to);
       if (chance === undefined) return [];
       const names = trapsFrom(to).map((key) => lesson.positions[key].setup?.name);
       return [[move.uci, { chance, names }]];
@@ -429,6 +416,8 @@ export interface LeadsStep {
   /** The opportunity it heads for: the position its mistake is played in. */
   readonly to: PositionKey;
   readonly name?: string;
+  /** The opponent's move leaves the learner a move that sets a trap. */
+  readonly next?: true;
 }
 
 /**
@@ -466,6 +455,9 @@ function walkRoutes(lesson: Lesson): Map<PositionKey, Map<Uci, RouteStep>> {
   }
   // Each position that heads for an opportunity: the nearest.
   const nearest = new Map([...targets].map((key) => [key, key]));
+  // Where the learner's next move enters one. Complete before any other position
+  // is walked, as the targets come first in the queue.
+  const oneFromTarget = new Set<PositionKey>();
   const queue = [...targets];
   for (const to of queue) {
     const target = nearest.get(to)!;
@@ -474,7 +466,8 @@ function walkRoutes(lesson: Lesson): Map<PositionKey, Map<Uci, RouteStep>> {
       // Only the learner's move reaches a target, where the opponent is to move.
       const step: RouteStep = targets.has(to)
         ? { kind: 'enters' }
-        : { kind: 'leads', to: target, name };
+        : { kind: 'leads', to: target, name, ...(oneFromTarget.has(to) && { next: true }) };
+      if (targets.has(to)) oneFromTarget.add(from);
       const steps = found.get(from);
       if (steps) steps.set(move.uci, step);
       else found.set(from, new Map([[move.uci, step]]));
@@ -570,7 +563,7 @@ function* guideLevels(lesson: Lesson, start: WalkStart): Generator<readonly Walk
 function* sharedLevels(lesson: Lesson, start: WalkStart): Generator<readonly WalkMove[]> {
   let byStart = walks.get(lesson);
   if (!byStart) walks.set(lesson, (byStart = new Map()));
-  const walk = remember(byStart, start.key, () => ({
+  const walk = remember(byStart, start.key, KEPT, () => ({
     levels: [],
     rest: guideLevels(lesson, start),
   }));

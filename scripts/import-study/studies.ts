@@ -107,13 +107,17 @@ const wikibooksCredit = (root: string): LessonSource => ({
   license: { name: 'CC BY-SA 4.0', url: 'https://creativecommons.org/licenses/by-sa/4.0/' },
 });
 
-/** A PGN committed under scripts/import-study/sources/ (`StudySource.file`), credited by its link on GitHub. */
-const committedPgn = (file: string, credit: Omit<LessonSource, 'url'>) => ({
+/**
+ * A PGN committed under scripts/import-study/sources/ (`StudySource.file`), credited by its link on
+ * GitHub unless `credit.url` names where it was taken from, such as a `video`, whose times in the
+ * comments (`[%ts 5:12]`) link each note to its moment.
+ */
+const committedPgn = (file: string, credit: Omit<LessonSource, 'url'> & { url?: string }) => ({
   study: file.replace(/\.pgn$/, ''),
   file,
   credit: {
-    ...credit,
     url: `https://github.com/ntucker/chess/blob/main/scripts/import-study/sources/${file}`,
+    ...credit,
   },
 });
 
@@ -1627,6 +1631,19 @@ export const STUDIES: Readonly<Record<string, LessonRecipe>> = {
   },
   italian: {
     from: [
+      // First, so its lines and words win where guides differ.
+      {
+        ...committedPgn('italian-smirnov.pgn', {
+          title: 'Italian Game Chess Opening Explained in 20 Minutes',
+          author: 'GM Igor Smirnov',
+          url: 'https://www.youtube.com/watch?v=qUews8fEGkc',
+          video: true,
+        }),
+        chapters: () => true,
+        chapterName: (title: string) => title,
+        // Its chapters name the lines from 3...Bc5 on; the moves before are the opening's.
+        namedFrom: 6,
+      },
       {
         ...LENIN_ITALIAN,
         ...onlyChapters(ITALIAN_CHAPTERS),

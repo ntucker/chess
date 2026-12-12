@@ -50,7 +50,8 @@ export interface SourceTally {
   booked: number;
   /** Learner's moves it recommends where an earlier source recommends another, as `fen uci`. */
   readonly blocked: Set<string>;
-  notes: number;
+  /** The notes it gave the lesson, the very objects the lesson holds. */
+  readonly notes: Set<StudyNote>;
   /** Notes left out because an earlier source explained the same move or position. */
   notesSkipped: number;
 }
@@ -74,7 +75,7 @@ export function mergeChapters(
   const tree = new DraftTree(start);
   chapters.forEach((chapter, i) => {
     const source = chapter.source ?? 0;
-    tally[source] ??= { booked: 0, blocked: new Set(), notes: 0, notesSkipped: 0 };
+    tally[source] ??= { booked: 0, blocked: new Set(), notes: new Set(), notesSkipped: 0 };
     addChapter(tree, chapter, extracted[i], info.side, tally[source]);
   });
   const { variations, chapterVariation } = chapterVariations(info, chapters, chapterName);
@@ -162,14 +163,26 @@ function addChapter(
     draft.book = true;
     tree.entry(positionKey(move.before)).bookSource ??= source;
   };
+  // A note from a video links to where it explains it. Its original is only the PGN's
+  // retelling of the video, not the source's words, so it goes.
+  const shown = (text: StudyNote, from: StudyMove): StudyNote => {
+    if (!chapter.video) return text;
+    const { original: _original, ...rest } = text;
+    return from.watch === undefined
+      ? rest
+      : { ...rest, watch: { video: chapter.video, at: from.watch } };
+  };
+  // The tally holds the very note the lesson gets, which the traps read from it share.
   const note = (
     spot: { notes: StudyNote[]; noteSource?: number },
-    note: StudyNote,
+    text: StudyNote,
+    from: StudyMove,
     intro?: true,
   ) => {
     // A line's introduction leaves the spot to whichever guide explains the move itself.
     if (!intro) spot.noteSource ??= source;
-    if (addNote(spot, note, source)) tally.notes++;
+    const lessonNote = shown(text, from);
+    if (addNote(spot, lessonNote, source)) tally.notes.add(lessonNote);
     else if (spot.noteSource !== undefined && spot.noteSource !== source) tally.notesSkipped++;
   };
   for (const move of chapterMoves(chapter)) {
@@ -177,8 +190,9 @@ function addChapter(
     if (book.has(move)) recommend(move);
   }
   for (const { move, note: text, source: from } of moveNotes)
-    note(tree.move(move.before, move.uci), text, from.intro);
-  for (const { pos, note: text } of positionNotes) note(tree.entry(positionKey(pos)), text);
+    note(tree.move(move.before, move.uci), text, from, from.intro);
+  for (const { pos, note: text, source: from } of positionNotes)
+    note(tree.entry(positionKey(pos)), text, from);
   for (const choice of choices) {
     if (say(choice.move) === 'closed') {
       block(choice.move);
@@ -461,12 +475,27 @@ function chapterVariations(
   return { variations, chapterVariation };
 }
 
-/** `name` as an id: "Sämisch Variation" becomes "samisch-variation". */
+/** Latin letters NFD doesn't split into a base letter and a mark, in plain letters. */
+const UNMARKED: Readonly<Record<string, string>> = {
+  ø: 'o',
+  æ: 'ae',
+  œ: 'oe',
+  ß: 'ss',
+  ł: 'l',
+  đ: 'd',
+  ð: 'd',
+  þ: 'th',
+  ı: 'i',
+};
+const UNMARKED_LETTER = new RegExp(`[${Object.keys(UNMARKED).join('')}]`, 'g');
+
+/** `name` as an id: "Sämisch Variation" becomes "samisch-variation", "Møller Attack" "moller-attack". */
 const slug = (name: string) =>
   name
     .normalize('NFD')
     .replace(/\p{M}/gu, '')
     .toLowerCase()
+    .replace(UNMARKED_LETTER, (letter) => UNMARKED[letter])
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '');
 

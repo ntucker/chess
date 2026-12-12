@@ -71,6 +71,7 @@
     "maia": "node ./scripts/convert-maia.mjs",
     "stockfish": "node ./scripts/copy-stockfish.mjs",
     "patricia": "node ./scripts/build-patricia.mjs",
+    "licenses": "tsx scripts/make-licenses.ts",
     "postinstall": "node ./scripts/copy-stockfish.mjs",
     "import-study": "NODE_USE_ENV_PROXY=1 tsx scripts/import-study/index.ts",
     "index-lessons": "tsx scripts/import-study/reindex.ts",

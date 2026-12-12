@@ -18,6 +18,7 @@ import {
 } from '@/progress/progress';
 
 import { countedReplies, inCleanRun, walkClean } from './cleanRun';
+import type { BoardEnds, WalkTraps } from './guideWalk';
 import type { Lesson, LessonMove, PositionKey, Uci } from './lesson';
 import { type LessonIndex, linesThrough } from './openings';
 import type { ReplyChoice } from './opponent';
@@ -163,12 +164,20 @@ const seenMark = (seen: ReadonlySet<string>, next: PositionKey) =>
  * passed. The opponent's own replies never spoil a run, so steering may pick
  * any that counts, marked mistakes included. Where none counts (only marked
  * mistakes without counts are left, so the line ends) it picks none, and the
- * opponent plays on past the guide.
+ * opponent plays on past the guide. Inside a guide, once a run has met one
+ * board of a trap (`walkTraps`: passed a line through it), it steers first to
+ * the trap's boards not yet met, so the learner meets one trap on board after
+ * board; once each is met, it steers as before. Where several traps have
+ * boards left, the one whose board was met last goes first. Example: in the
+ * Stafford's 5.d3 Bc5 guide, once a run passes 6.Be2 Ng4 ... 10.Qxg4? Bxg4,
+ * the next goes 6.Be3 for 14.Qxg4? Bxg4, before 6.Be2's other lines. `traps`
+ * is asked only when the opponent picks, since working them out takes a while.
  */
 export function steering(
   lesson: Lesson,
   progress: MarkedPositions,
   mode: ModeState,
+  traps?: () => WalkTraps,
 ): ReplyChoice | undefined {
   if (mode.mode !== 'practice' || !mode.clean) return undefined;
   const { passed } = markSets(progress, lesson);
@@ -177,8 +186,66 @@ export function steering(
     const entry = lesson.positions[key];
     const counted = new Set(entry && countedReplies(entry));
     const steerable = replies.filter(({ move }) => counted.has(move));
-    return steerable.find(({ next }) => cleanEnds(lesson, passed, next) === 'open') ?? steerable[0];
+    return (
+      towardTrap(lesson, steerable, traps ? unmetEnds(traps(), passed) : []) ??
+      steerable.find(({ next }) => cleanEnds(lesson, passed, next) === 'open') ??
+      steerable[0]
+    );
   };
+}
+
+/**
+ * The first of `replies` below which a clean run reaches a board not yet met
+ * of a trap begun (`unmetEnds`), trying the trap met last first, so a trap
+ * begun earlier doesn't cut in on the one just met.
+ */
+function towardTrap(
+  lesson: Lesson,
+  replies: readonly Candidate[],
+  unmet: readonly BoardEnds[],
+): Candidate | undefined {
+  for (const ends of unmet) {
+    // A clean run from `next` reaches one of `ends`: the walk stops at the first.
+    const toward = replies.find(({ next }) => !walkClean(lesson, next, (end) => !ends.has(end)));
+    if (toward) return toward;
+  }
+  return undefined;
+}
+
+/**
+ * For each trap with a board met but not all, one set: the line ends of its
+ * boards not yet met. A board is met once a line through it is passed. The
+ * trap whose board was met last comes first, by the order of `passed`, which
+ * keeps the order the ends were passed in. Kept per `passed` set, since the
+ * opponent asks on every move and a set holds hundreds of ends.
+ */
+function unmetEnds(traps: WalkTraps, passed: ReadonlySet<string>): readonly BoardEnds[] {
+  let byPassed = unmetEndsFound.get(traps);
+  if (!byPassed) unmetEndsFound.set(traps, (byPassed = new WeakMap()));
+  let unmet = byPassed.get(passed);
+  if (!unmet) byPassed.set(passed, (unmet = findUnmetEnds(traps, passed)));
+  return unmet;
+}
+
+const unmetEndsFound = new WeakMap<WalkTraps, WeakMap<ReadonlySet<string>, readonly BoardEnds[]>>();
+
+/** `unmetEnds`, worked out. */
+function findUnmetEnds(traps: WalkTraps, passed: ReadonlySet<string>): readonly BoardEnds[] {
+  const order = new Map([...passed].map((hash, i) => [hash, i]));
+  // When `board` was met, as the place in `passed` of the first of its ends passed; -1 if none is.
+  const metAt = (board: BoardEnds) => {
+    const at = [...board].flatMap((end) => order.get(positionHash(end)) ?? []);
+    return at.length ? Math.min(...at) : -1;
+  };
+  return traps
+    .map((boards) => {
+      const met = boards.map(metAt);
+      const unmet = boards.filter((_, i) => met[i] < 0);
+      return { lastMet: Math.max(...met), ends: new Set(unmet.flatMap((ends) => [...ends])) };
+    })
+    .filter(({ lastMet, ends }) => lastMet >= 0 && ends.size)
+    .sort((a, b) => b.lastMet - a.lastMet)
+    .map(({ ends }) => ends);
 }
 
 /** A progress's marks as sets of `positionHash`es. */

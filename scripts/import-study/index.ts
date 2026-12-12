@@ -11,8 +11,9 @@
  * the position the lesson reaches (./transpositions) → on a recipe that sets
  * `opportunities`, write the opportunity finder's finds into the tree
  * (./finds) → measure every other mark's cost and gains (./finds) → write
- * the set-ups the book moves enter, on every lesson, and score each position
- * a set-up lies ahead of (./guideSetups) → pick book moves again past the
+ * the set-ups the book moves enter (./guideSetups) and those past where games
+ * leave the guide (./exitSetups), on every lesson, and score each position
+ * a set-up lies ahead of → pick book moves again past the
  * replies the finds and set-ups booked → write
  * the idea of each book move nothing explains with AI
  * (./explain) → name and explain each set-up with AI (./explain/setups) → drop variation names no position carries (./emptyVariations)
@@ -56,11 +57,11 @@
  * the first crawl of the Caro-Kann takes about four hours; a stopped crawl
  * resumes from the explorer's answers file. The set-up step searches on
  * IMPORT_ENGINES Stockfish engines side by side (default 1; each
- * single-threaded, so up to one per core); the lesson is the same for any
- * number.
+ * single-threaded, so up to one per core), and works out Maia's estimates on
+ * as many threads; the lesson is the same for any number.
  */
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { INITIAL_FEN } from 'chessops/fen';
@@ -74,11 +75,13 @@ import { keepMistakeLines } from '@/lesson/mistakes';
 import { lessonIndex } from '@/lesson/openings';
 import { RATING_BANDS } from '@/lichess/explorer';
 import { maiaForBand } from '@/maia/ratings';
+import { walkTo } from '@/opportunity/walk';
+import { APP_SEARCH } from '@/stockfish/engine';
 
 import { convertChapters, convertReport } from './convert';
 import { claudeCli } from './convert/claude';
 import { withoutEmptyVariations } from './emptyVariations';
-import { engineCheck, ENGINES_OWN, type Evaluate, fillBook, sans } from './engineCheck';
+import { engineCheck, ENGINES_OWN, fillBook, sans, type Evaluate } from './engineCheck';
 import { explainBookMoves, explainCli, explainReport } from './explain';
 import { explainSetups, setupCli, setupsReport } from './explain/setups';
 import { extractChapter } from './extract';
@@ -90,6 +93,7 @@ import {
   markMistakes,
   settleMistakes,
   type StudyLesson,
+  type StudyNote,
 } from './mistakes';
 import {
   addPathCounts,
@@ -100,6 +104,7 @@ import {
   withFinds,
 } from './finds';
 import { bandHosts } from './finderHost';
+import { EXIT_BUDGET, exitSetups } from './exitSetups';
 import { boardScores, guideSetups, SETUP_BUDGET } from './guideSetups';
 import { lichessFetch } from './lichessFetch';
 import { nodeMaiaShares } from './maia';
@@ -111,10 +116,11 @@ import {
   withEstimates,
 } from './popularity';
 import { indexedWith, readLessonFile, registered, writeIndex } from './register';
-import { report, sourceReport } from './report';
+import { type Reconsider, reconsiderPage, reconsiderReport, report, sourceReport } from './report';
 import { nodeStockfish } from './stockfish';
 import {
   parseStudy,
+  withNamedFrom,
   withoutLeadComments,
   withoutLines,
   withReplies,
@@ -133,7 +139,10 @@ import { noteTranspositions } from './transpositions';
 import { wikibooksPgn } from './wikibooks';
 
 const ROOT = join(__dirname, '../..');
+const INDEX_FILE = join(ROOT, 'assets/lessons/index.json');
 
+/** Each lesson's traps that lost their mark or had their verdict corrected, as a page for a person (`reconsiderPage`). */
+const RECONSIDER = join(ROOT, 'scripts/import-study/reconsider');
 const CACHE = process.env.IMPORT_STUDY_CACHE ?? join(ROOT, '.cache/import-study');
 const STUDY_FLAGS = ['--no-model', '--no-popularity'];
 /** The engines the set-up step searches on; checked here so a bad value stops the run before any request. */
@@ -166,17 +175,16 @@ async function main() {
   for (const [source, from] of study.from.entries()) {
     const read = await sourceChapters(from, info.side);
     const lichess = 'study' in from ? from : undefined;
+    const credited = credit(from);
     const writtenFor = lichess?.writtenFor !== info.side ? lichess?.writtenFor : undefined;
     const recommends = writtenFor && lichess?.recommends;
-    // A study named only from a ply on leaves the moves before to other sources' chapters (`cut`).
-    const namedFrom = lichess?.namedFrom;
     chapters.push(
       ...read.map((chapter) => ({
         ...chapter,
         source,
+        ...(credited.video && { video: credited.url }),
         ...(writtenFor && { writtenFor }),
         ...(recommends && { recommends }),
-        ...(namedFrom && { namedFrom, cut: true }),
       })),
     );
   }
@@ -205,12 +213,25 @@ async function main() {
   if (merged.start !== INITIAL_FEN)
     throw new Error('The engine plays lines from the standard start');
   const stockfish = await nodeStockfish(answersPath(info.id, '-stockfish'));
+  // The app's own search judges the traps and their lines, where the app tells the learner its verdict.
+  const deeper = study.engineCheck
+    ? await nodeStockfish(answersPath(info.id, '-traps'), APP_SEARCH)
+    : undefined;
   const engineFile = join(CACHE, `${merged.id}-engine.json`);
   // Why each trap lost its mark, from the build that took it off.
   const reasons = new Map<string, string>();
   const built = await buildKeepingMarks(async (keep) => {
-    const checked = await checkTraps(merged, keep, stockfish.evaluate, study.engineCheck);
-    for (const { mark, reason } of checked.settled.unmarked) if (reason) reasons.set(mark, reason);
+    const checked = await checkTraps(
+      merged,
+      keep,
+      { quick: stockfish.evaluate, deeper: deeper?.evaluate },
+      study.engineCheck,
+    );
+    for (const { mark, reason } of [
+      ...(checked.engineReport?.marks ?? []),
+      ...checked.settled.unmarked,
+    ])
+      if (reason) reasons.set(mark, reason);
     return checked;
   });
   let { lesson } = built;
@@ -221,15 +242,23 @@ async function main() {
     `book filled: ${booked.length} moves picked where the guide recommended none (${enginesOwn} the engine's own, no guide's), ${ended.length} lines ended where the engine overruled every move and named none (${engineFile})`,
   );
   if (engineReport) {
-    const { gambits, unbooked, unreachable, cut, dropped, refilled } = engineReport;
+    const { gambits, unbooked, unreachable, cut, dropped, refilled, verdicts } = engineReport;
     console.log(
-      `engine check: ${gambits.length} gambit mistakes kept, ${unbooked.length} book moves overruled (${cut.length} cut, the guide's only move; ${refilled.filled.length} picked again among the guide's others, ${refilled.ended.length} ended where it overruled them all and named none), ${unreachable.length} more left unreachable, ${dropped.length} notes dropped`,
+      `engine check: ${verdicts.length} trap verdicts corrected, ${gambits.length} mistakes kept for attack and traps, ${unbooked.length} book moves overruled (${cut.length} cut, the guide's only move; ${refilled.filled.length} picked again among the guide's others, ${refilled.ended.length} ended where it overruled them all and named none), ${unreachable.length} more left unreachable, ${dropped.length} notes dropped`,
     );
   }
   const { changed } = settled;
-  const unmarked = settled.unmarked.map((trap) => {
+  // Each trap that lost its mark, with the guide that draws it, for a person to reconsider. The
+  // tallies hold the very notes each source gave, which the traps carry on.
+  const guideOf = (note: StudyNote) => {
+    const source = tally.findIndex((given) => given?.notes.has(note));
+    return source < 0 ? undefined : credit(study.from[source]).title;
+  };
+  const unmarked = settled.unmarked.map(({ note, ...trap }): Reconsider => {
     const reason = trap.reason ?? reasons.get(trap.mark);
-    return reason ? { ...trap, reason } : trap;
+    const guide = guideOf(note);
+    const words = note.original ?? note.text;
+    return { ...trap, words, ...(guide && { guide }), ...(reason && { reason }) };
   });
   console.log(
     `mistakes: ${traps.length} traps in the notes, ${built.tried.size} marked, ${changed.length} with the guide's line in place of the study's, ${unmarked.length} whose mark went (${engineFile})`,
@@ -272,10 +301,23 @@ async function main() {
     const counted = await addPopularity(lesson, explorer.ask, explorer.answeredOn);
     const { hosts, scouts, stop } = await bandHosts(counted, RATING_BANDS, ENGINES);
     try {
+      // Past the exits, the moves that pick the lesson, after which the app keeps it off the guide.
+      const picks = lessonIndex(indexedWith(INDEX_FILE, counted))[lesson.id].lines.map(
+        ({ moves }) => moves,
+      );
       const found = await guideSetups(counted, hosts, { scouts });
-      lesson = writeSetups(lesson, found.setups, found.bestPlay);
+      const known = new Set(found.setups.map(({ line }) => walkTo(lesson.start, line)!.key));
+      const past = await exitSetups(counted, hosts, { picks, known, scouts });
+      // In one call, so each set-up is judged against the lesson as given.
+      lesson = writeSetups(lesson, [...found.setups, ...past.setups], {
+        ...found.bestPlay,
+        ...past.bestPlay,
+      });
       console.log(
         `set-ups: ${found.setups.length} written: ${found.setups.map(({ line }) => sans(lesson, line)).join('; ') || 'none'}; ${found.asked} answers asked, ${found.skipped.length} book moves left unmeasured past the budget of ${SETUP_BUDGET}; ${found.differing} band choices off the stored lines`,
+      );
+      console.log(
+        `set-ups past the exits: ${past.setups.length} written from ${past.exits.length} exits: ${past.setups.map(({ line }) => sans(lesson, line)).join('; ') || 'none'}; ${past.asked} answers asked, ${past.skipped.length} exits left unmeasured past the budget of ${EXIT_BUDGET}; ${past.differing} band choices off the stored lines`,
       );
       // Any band's host will do: the bands share their searches.
       const boards = await boardScores(lesson, hosts[0]);
@@ -313,8 +355,10 @@ async function main() {
   lesson = named.lesson;
   console.log(`variations dropped for naming no position: ${named.dropped.join(', ') || 'none'}`);
   stockfish.stop();
+  deeper?.stop();
   // A run without the model can miss answers a run with it used, so it must not drop them.
-  if (callModel) for (const answers of [cli, explainer, setupNamer, stockfish]) answers.saveUsed();
+  if (callModel)
+    for (const answers of [cli, explainer, setupNamer, stockfish, deeper]) answers?.saveUsed();
   if (counting) {
     lesson = await addPathCounts(lesson, finds, explorer.ask);
     lesson = await withPopularity(lesson, explorer);
@@ -323,13 +367,18 @@ async function main() {
   // The checker, the index and the registry each refuse a lesson by throwing, so all come before any
   // write: a lesson file written without its registry entry or index line fails lesson.test.ts.
   checked(lesson);
-  const indexFile = join(ROOT, 'assets/lessons/index.json');
-  const index = lessonIndex(indexedWith(indexFile, lesson));
+  const index = lessonIndex(indexedWith(INDEX_FILE, lesson));
   const registryFile = join(ROOT, 'src/resources/lesson.ts');
   const registry = registered(readFileSync(registryFile, 'utf8'), lesson.id);
+  // From the lesson as written, since a find can mark again a move whose study mark went.
+  const markedIds = markIds(lesson);
+  const unmarkedNow = unmarked.filter(({ mark }) => !markedIds.has(mark));
+  if (unmarkedNow.length > 0) console.log(reconsiderReport(unmarkedNow));
+  const reconsider = reconsiderPage(lesson, unmarkedNow, engineReport?.verdicts ?? []);
   writeLesson(join(ROOT, `assets/lessons/${lesson.id}.json`), lesson);
+  writeReconsider(lesson.id, reconsider);
   writeFileSync(registryFile, registry);
-  writeIndex(indexFile, index);
+  writeIndex(INDEX_FILE, index);
   console.log(report(lesson, chapters, extracted));
 }
 
@@ -340,13 +389,16 @@ async function main() {
 async function checkTraps(
   merged: StudyLesson,
   keep: ReadonlySet<string> | undefined,
-  evaluate: Evaluate,
+  { quick: evaluate, deeper }: { readonly quick: Evaluate; readonly deeper?: Evaluate },
   engine: (typeof STUDIES)[string]['engineCheck'],
 ) {
   const marked = markMistakes(merged, keep);
   const filled = await fillBook(marked.lesson, evaluate);
   const checked = engine
-    ? await engineCheck(filled.lesson, evaluate, { gambit: engine === 'gambit' })
+    ? await engineCheck(filled.lesson, evaluate, {
+        gambit: engine === 'gambit',
+        deeper,
+      })
     : undefined;
   const settled = settleMistakes(checked?.lesson ?? filled.lesson, marked.traps);
   return {
@@ -361,12 +413,13 @@ async function checkTraps(
 
 /**
  * A lesson's committed answers file for one step: `''` holds the model's
- * conversions, and `-explain`, `-setups`, `-stockfish` and `-explorer` the other steps'
+ * conversions, and `-explain`, `-setups`, `-stockfish`, `-traps` (the app's search of
+ * marked traps) and `-explorer` the other steps'
  * answers, so a rerun rebuilds the same lesson file.
  */
 const answersPath = (
   lessonId: string,
-  step: '' | '-explain' | '-setups' | '-stockfish' | '-explorer' = '',
+  step: '' | '-explain' | '-setups' | '-stockfish' | '-traps' | '-explorer' = '',
 ) => join(ROOT, `scripts/import-study/answers/${lessonId}${step}.jsonl`);
 
 /**
@@ -406,6 +459,17 @@ function checked(lesson: Lesson): Lesson {
   return lesson;
 }
 
+/** Writes lesson `id`'s reconsider page (`reconsiderPage`), or removes it where there is none. */
+function writeReconsider(id: string, page: string | undefined) {
+  const file = join(RECONSIDER, `${id}.md`);
+  if (page === undefined) {
+    rmSync(file, { force: true });
+  } else {
+    mkdirSync(RECONSIDER, { recursive: true });
+    writeFileSync(file, page);
+  }
+}
+
 /** Writes `lesson`, which `checked` has passed, to `file`. */
 function writeLesson(file: string, lesson: Lesson) {
   const json = lessonJson(lesson);
@@ -430,7 +494,9 @@ async function studyChapters(from: StudySource): Promise<Chapter[]> {
     : await studyPgn(from.study);
   const read = parseStudy(pgn, from.chapters);
   const kept = from.leave ? withoutLines(read, from.leave) : read;
-  return from.namedFrom ? withoutLeadComments(kept, from.namedFrom) : kept;
+  return from.namedFrom
+    ? withoutLeadComments(withNamedFrom(kept, from.namedFrom), from.namedFrom)
+    : kept;
 }
 
 async function wikibooksChapters(from: WikibooksSource, side: Color): Promise<Chapter[]> {

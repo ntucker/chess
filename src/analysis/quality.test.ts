@@ -255,4 +255,12 @@ describe('engineVerdict', () => {
       loss: expect.closeTo(0.15),
     });
   });
+
+  it('names the reply that punishes a mistake, where the position after it has one', () => {
+    const punished = analysis(['e2e4', 0.68, 2.4], ['d2d4', 0.5, 0.4]);
+    expect(engineVerdict(before, punished, 'a7a6', 'black', 'black')).toMatchObject({
+      quality: 'mistake',
+      refutation: 'e2e4',
+    });
+  });
 });

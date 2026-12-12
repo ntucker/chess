@@ -111,6 +111,9 @@ describe('trapsTip', () => {
     expect(leads(['A', undefined])).toBe('Leads to A and 1 more');
     expect(leads(['A', 'B', 'C', 'D', 'E', 'F', 'G'])).toBe('Leads to A, B, C, D, E and 2 more');
   });
+  it("has none where the learner's next move sets the trap, which the caption names", () => {
+    expect(trapsTip({ kind: 'leads', to: 'x', next: true, traps: ['A', 'B'] })).toBeUndefined();
+  });
   it('has none for one trap, which the caption names, or for traps without names', () => {
     expect(leads(['A'])).toBeUndefined();
     expect(leads([undefined, undefined])).toBeUndefined();
@@ -245,13 +248,25 @@ describe('CandidateList', () => {
     expect(
       stepped({ kind: 'leads', to: SET_UP, name: traps[1], traps: [undefined] }, ['Leads to a']),
     ).toEqual(['Nf3, Leads to a trap', ['Leads to a']]);
-    // The chance of getting there, rounded as a share is, so it never reads above the row's.
+    // The chance of getting there once the move is played, rounded as a share is.
     expect(
       stepped({ kind: 'leads', to: SET_UP, chance: 0.0249 }, ['Leads to a trap', '2%', '2.5%']),
-    ).toEqual(['Nf3, Leads to a trap, set up in 2% of games', ['Leads to a trap', '2%']]);
+    ).toEqual(['Nf3, Leads to a trap, then set up in 2% of games', ['Leads to a trap', '2%']]);
     expect(stepped({ kind: 'leads', to: SET_UP, chance: 0.004 }, ['<1%'])).toEqual([
-      'Nf3, Leads to a trap, set up in <1% of games',
+      'Nf3, Leads to a trap, then set up in <1% of games',
       ['<1%'],
+    ]);
+    // Short of certain never reads 100%, which says every game gets there.
+    expect(stepped({ kind: 'leads', to: SET_UP, chance: 0.996 }, ['99%'])).toEqual([
+      'Nf3, Leads to a trap, then set up in 99% of games',
+      ['99%'],
+    ]);
+    expect(stepped({ kind: 'leads', to: SET_UP, chance: 1 }, ['100%'])[1]).toEqual(['100%']);
+    // Where the learner's next move sets the trap, the set-up is done: a check, no chance.
+    const next = { kind: 'leads', to: SET_UP, name: traps[0], next: true, chance: 1 } as const;
+    expect(stepped(next, ['You set Pin that backfires next', '100%', 'set-up is done'])).toEqual([
+      'Nf3, You set Pin that backfires next',
+      ['You set Pin that backfires next', 'set-up is done'],
     ]);
     // A mistake says the guide's cost, not on the row (whose numbers are pawns and shares);
     // one whose answer mates shows its # instead.
@@ -365,6 +380,72 @@ describe('CandidateList', () => {
     expect(tips).toBe(1);
   });
 
+  it('describes a row with what its tooltips explain, and what a press does', () => {
+    const tip = 'Percentages: who plays each move.';
+    const described = render(
+      { candidates: SHARED, rare: [], shareTip: tip, density: 'compact', playable: true },
+      (host) =>
+        [...host.querySelectorAll('[role="button"]')].map((row) => {
+          const id = row.getAttribute('aria-describedby');
+          return id && host.querySelector(`[id="${id}"]`)?.textContent;
+        }),
+    );
+    // A compact list says whose games the shares count on the top share only.
+    expect(described).toEqual([
+      `Plays this move. Percentages: who plays each move`,
+      'Plays this move',
+    ]);
+  });
+
+  it('shows a row its explanations as keyboard focus lands on it, and not as a click focuses it', () => {
+    const list = mount();
+    document.body.append(list.host);
+    list.show({
+      candidates: SHARED,
+      rare: [],
+      shareTip: 'Percentages: who plays each move.',
+      density: 'compact',
+      verdicts: new Map([
+        [
+          'g1f3',
+          {
+            quality: 'inaccuracy',
+            change: { label: '\u22120.4', description: '0.4 pawns worse for you' },
+            loss: 0.06,
+          },
+        ] as const,
+      ]),
+    });
+    const [top] = list.host.querySelectorAll<HTMLElement>('[role="button"]');
+    const tooltip = () => document.querySelector('[role="tooltip"]')?.textContent;
+    // As a click focuses, and as the keyboard does: only then the browser matches :focus-visible.
+    const focusVisible = (visible: boolean) =>
+      Object.defineProperty(top, 'matches', {
+        configurable: true,
+        value: (selector: string) =>
+          selector === ':focus-visible' ? visible : Element.prototype.matches.call(top, selector),
+      });
+    focusVisible(false);
+    act(() => top!.focus());
+    expect(tooltip()).toBeUndefined();
+    act(() => top!.blur());
+    focusVisible(true);
+    act(() => top!.focus());
+    // Each under what it explains, in the row's order: the verdict's badge, then the share.
+    expect(tooltip()).toBe(
+      'Stockfish: Inaccuracy, 0.4 pawns worse for you60%Percentages: who plays each move.',
+    );
+    const parts = document.querySelector('[role="tooltip"]')!.firstElementChild!.children;
+    expect([...parts].map((part) => part.textContent)).toEqual([
+      'Stockfish: Inaccuracy, 0.4 pawns worse for you',
+      '60%Percentages: who plays each move.',
+    ]);
+    act(() => top!.blur());
+    expect(tooltip()).toBeUndefined();
+    list.unmount();
+    list.host.remove();
+  });
+
   it("shows a Stockfish row's change label, and says its description", () => {
     const engine = {
       ...COMMON,
@@ -386,7 +467,9 @@ describe('CandidateList', () => {
     expect(rows({ rare: [], engineBest: best })).toEqual([
       ['Nf3the Nf3 line', 'Nf3'],
       [
-        "Bb4+Top engine move: Stockfish's best reply here, not one the guide teaches.the Bb4+ line",
+        // Its tip, and the same words hidden as the row's description.
+        "Bb4+Top engine move: Stockfish's best reply here, not one the guide teaches.the Bb4+ line" +
+          "Top engine move: Stockfish's best reply here, not one the guide teaches",
         'Bb4+, top engine move',
       ],
     ]);

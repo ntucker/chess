@@ -10,7 +10,7 @@
 import type { Chess } from 'chessops/chess';
 import type { Color } from 'chessops/types';
 
-import { MOVE_NUMBER, SAN } from '@/game/replay';
+import { MOVE_END, MOVE_NUMBER, MOVE_START, SAN } from '@/game/replay';
 import type { Evaluation, Uci } from '@/lesson/lesson';
 
 import { choiceGuide, type Choice } from './choices';
@@ -82,14 +82,17 @@ const NAG_EVALUATIONS: Readonly<Record<number, Evaluation>> = {
 export function evaluationText(value: Evaluation, learner: Color): string {
   const favors = direction(value);
   if (favors === 'equal') return 'The position is equal.';
-  const [better, worse] = EDGE_WORDS[value.replace(/^(?:white|black)/, '') as Edge];
+  const [better, worse] = EDGE_WORDS[edgeOf(value)];
   return `You are ${favors === learner ? better : worse}.`;
 }
 
 type Edge = 'Slightly' | 'Clearly' | 'Winning';
 
+/** How big an edge `value`, which favors a side, gives it. */
+export const edgeOf = (value: Evaluation) => value.replace(/^(?:white|black)/, '') as Edge;
+
 /** How an edge of each size reads for the side that has it, and for the other. */
-const EDGE_WORDS: Readonly<Record<Edge, readonly [string, string]>> = {
+export const EDGE_WORDS: Readonly<Record<Edge, readonly [string, string]>> = {
   Slightly: ['slightly better', 'slightly worse'],
   Clearly: ['clearly better', 'clearly worse'],
   Winning: ['winning', 'losing'],
@@ -99,7 +102,7 @@ const EDGE_WORDS: Readonly<Record<Edge, readonly [string, string]>> = {
 const sequence = (join: string) => {
   const move = String.raw`${SAN}[!?]*`;
   return new RegExp(
-    String.raw`(?<![\w.])${MOVE_NUMBER}${move}(?:${join}(?:${MOVE_NUMBER})?${move}(?![\w-]))+`,
+    String.raw`${MOVE_START}${MOVE_NUMBER}${move}(?:${join}(?:${MOVE_NUMBER})?${move}${MOVE_END})+`,
     'g',
   );
 };

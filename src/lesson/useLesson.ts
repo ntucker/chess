@@ -47,6 +47,7 @@ import {
 } from './guidance';
 import type { Lesson, PositionKey, Uci } from './lesson';
 import type { BoardNote } from './mistakes';
+import { walkTraps } from './guideWalk';
 import { walkImpliedEnds } from './impliedEnds';
 import { earnedMark, openingMarks, rowMarks, steering } from './marks';
 import { isPicking, pickingMoves } from './openings';
@@ -181,7 +182,13 @@ export function useLesson(
         lesson,
         opponent,
         gameOpponent(ctrl, opponent),
-        steering(lesson, progress, modeState) ?? payoff,
+        // A guide's runs, which play its walk, take a trap's boards one after another.
+        steering(
+          lesson,
+          progress,
+          modeState,
+          lesson === walk ? () => walkTraps(walk) : undefined,
+        ) ?? payoff,
       )
     : undefined;
   const book = useMemo(() => bookMoves(lesson, moves), [lesson, moves]);
@@ -522,6 +529,6 @@ function useChances(
         : undefined,
     [shown, asked, kept],
   );
-  const reachBy = (kept ?? walked)?.reachBy;
-  return useMemo(() => (reachBy ? withChances(steps, reachBy) : steps), [reachBy, steps]);
+  const reachAfter = (kept ?? walked)?.reachAfter;
+  return useMemo(() => (reachAfter ? withChances(steps, reachAfter) : steps), [reachAfter, steps]);
 }

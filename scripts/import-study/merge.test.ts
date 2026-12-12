@@ -1,12 +1,12 @@
 import { describe, expect, it } from '@jest/globals';
 import { settledAnalysis } from '@/evaluation/evaluation';
 import { checkLesson } from '@/lesson/check';
-import { keyAfter, SAMPLE } from '@/lesson/lesson.fixture';
+import { keyAfter, SAMPLE, uciLine } from '@/lesson/lesson.fixture';
 
 import { fillBook } from './engineCheck';
 import { extractChapter } from './extract';
 import { STUDY_PGN } from './fixture';
-import { mergeChapters, type SourceTally } from './merge';
+import { mergeChapters, numberedChapterName, type SourceTally } from './merge';
 import { markMistakes, settleMistakes } from './mistakes';
 import { parseStudy } from './study';
 
@@ -31,6 +31,9 @@ describe('mergeChapters', () => {
     ['Sämisch Variation', 'samisch-variation'],
     ['Grünfeld', 'grunfeld'],
     ['Nürnberg Variation', 'nurnberg-variation'],
+    ['Møller Attack', 'moller-attack'],
+    ['Łódź Gambit', 'lodz-gambit'],
+    ['Straße Œuvre Þór Ærø', 'strasse-oeuvre-thor-aero'],
   ])('drops accents from variation ids, keeping them in names: %s', (name, id) => {
     const named = mergeChapters(
       lesson,
@@ -229,6 +232,41 @@ describe('mergeChapters with several sources', () => {
     expect(book('c4')).toEqual(['e7e5']);
   });
 
+  it('links the notes of a video to where it explains them, without the retelling as its words', () => {
+    const video = 'https://www.youtube.com/watch?v=test';
+    const watched = parseStudy(
+      '[ChapterName "Video"]\n\n1. d4 d5 { [%ts 1:05] Black holds the centre. } 2. c4 { White strikes at it. } *\n',
+      () => true,
+    ).map((chapter) => ({ ...chapter, source: 0, video }));
+    // The converter keeps a reworded comment as the note's original: here only the PGN's retelling.
+    const retold = watched.map((chapter) => {
+      const { moveNotes, ...rest } = extractChapter(chapter, 'black');
+      const notes = moveNotes.map((entry) => ({
+        ...entry,
+        note: { ...entry.note, original: 'The retelling' },
+      }));
+      return { ...rest, moveNotes: notes };
+    });
+    const tally: SourceTally[] = [];
+    const lesson = mergeChapters(
+      { id: 'test', title: 'Test', side: 'black', sources: SAMPLE.sources },
+      watched,
+      retold,
+      numberedChapterName,
+      tally,
+    );
+    const notes = (...sans: string[]) => {
+      const pos = lesson.positions[keyAfter(...sans.slice(0, -1))];
+      return pos.moves.find(({ uci }) => uci === uciLine(...sans).at(-1))?.notes;
+    };
+    expect(notes('d4', 'd5')).toEqual([
+      { text: 'Black holds the centre.', watch: { video, at: 65 } },
+    ]);
+    expect(notes('d4', 'd5', 'c4')).toEqual([{ text: 'White strikes at it.' }]);
+    // The tally holds the notes the lesson got, so a trap read from the lesson finds its guide.
+    expect(tally[0].notes.has(notes('d4', 'd5')![0])).toBe(true);
+  });
+
   it("follows a later guide's side line under a move the main guide recommends", () => {
     // The later guide prefers 1...Nf6 but also covers 1...d5, which the main guide recommends.
     const later = parseStudy(
@@ -321,6 +359,33 @@ describe('mergeChapters with several sources', () => {
     expect(variation('d4', 'd5', 'c4', 'c6')).toBe('pure-alapin-dutch');
     expect(variation('d4', 'd5', 'c4', 'c6', 'Nf3', 'Nf6')).toBe('pure-alapin-dutch');
     expect(variation('d4', 'd5', 'c4', 'c6', 'Nf3', 'Nf6', 'Nc3')).toBe('pure-alapin-dutch');
+  });
+
+  it('names nested chapters each from its own start, so the outer name keeps the moves they share', () => {
+    // As a video's chapters: Giuoco Piano from 3...Bc5, Greco Attack from 5.d4, Møller Attack from 6.d5.
+    const chapters = parseStudy(
+      [
+        '[ChapterName "Giuoco Piano"]\n[NamedFrom "6"]\n\n1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 4. c3 h6 *\n',
+        '[ChapterName "Giuoco Piano: Greco Attack"]\n[NamedFrom "9"]\n\n1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 4. c3 Nf6 5. d4 exd4 *\n',
+        '[ChapterName "Giuoco Piano: Greco Attack: Møller Attack"]\n[NamedFrom "11"]\n\n1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 4. c3 Nf6 5. d4 Bb6 6. d5 Ne7 *\n',
+      ].join('\n'),
+      () => true,
+    );
+    const lesson = mergeChapters(
+      { id: 'test', title: 'Test', side: 'white', sources: SAMPLE.sources },
+      chapters,
+      chapters.map((chapter) => extractChapter(chapter, 'white')),
+      (title) => title,
+    );
+    const variation = (...sans: string[]) => lesson.positions[keyAfter(...sans)].variation;
+    const opening = ['e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Bc5'];
+    expect(variation(...opening)).toBe('giuoco-piano');
+    expect(variation(...opening, 'c3')).toBe('giuoco-piano');
+    expect(variation(...opening, 'c3', 'Nf6')).toBe('giuoco-piano');
+    expect(variation(...opening, 'c3', 'Nf6', 'd4')).toBe('giuoco-piano-greco-attack');
+    expect(variation(...opening, 'c3', 'Nf6', 'd4', 'Bb6', 'd5')).toBe(
+      'giuoco-piano-greco-attack-moller-attack',
+    );
   });
 
   /** A lesson merged from `pgns`, the second and later from later guides, each chapter named by `names`. */
@@ -442,7 +507,7 @@ describe('mergeChapters with several sources', () => {
   });
 
   it('counts what each guide gave, and what the main guide kept out', () => {
-    expect(tally).toEqual([
+    expect(tally.map(({ notes, ...counts }) => ({ ...counts, notes: notes.size }))).toEqual([
       { booked: 2, blocked: new Set(), notes: 2, notesSkipped: 0 },
       { booked: 1, blocked: new Set([`${keyAfter('c4')} g8f6`]), notes: 0, notesSkipped: 1 },
     ]);

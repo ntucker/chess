@@ -3,7 +3,7 @@ import { useIsFocused } from 'expo-router';
 import { use } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { lastMoveBadge, refutationArrow } from '@/board/drawing';
+import { lastMoveBadge, moveArrow } from '@/board/drawing';
 import { BrowserOnly } from '@/components/BrowserOnly';
 import { StatusHeadline } from '@/components/GameStatus';
 import { NewVersionPage } from '@/components/NewVersion';
@@ -187,7 +187,7 @@ function ReviewScreen({
             lastMove: current.move ? [current.move.from, current.move.to] : undefined,
             drawings: [
               ...lastMoveBadge(current.move?.to, moment.badge),
-              ...refutationArrow(moment.arrow),
+              ...(moment.arrow ? [moveArrow(moment.arrow, 'danger')] : []),
             ],
             check: current.check,
             onMove: (from, to) => {

@@ -5,6 +5,8 @@
 import type { WatchOptions } from '@/engine/uciEngine';
 import { isFinal, type Watcher } from '@/evaluation/evaluation';
 
+import { takeTurns } from './takeTurns';
+
 /**
  * Watches the position after `line` as `UciEngine.watch` does, with only its
  * `ranks` option: which position goes first is the pool's queue, not the engine's.
@@ -27,18 +29,12 @@ export interface PoolEngine {
  * stopped.
  */
 export function enginePool(engines: readonly PoolEngine[]) {
-  const free = [...engines];
-  const waiting: ((engine: PoolEngine) => void)[] = [];
-  const release = (engine: PoolEngine) => {
-    const next = waiting.shift();
-    if (next) next(engine);
-    else free.push(engine);
-  };
+  const turns = takeTurns(engines);
   const watch: PoolWatch = (line, watcher, options) => {
     let held: PoolEngine | undefined;
     let unwatch: (() => void) | undefined;
     const done = () => {
-      if (held) release(held);
+      if (held) turns.give(held);
       held = undefined;
     };
     const start = (engine: PoolEngine) => {
@@ -58,13 +54,10 @@ export function enginePool(engines: readonly PoolEngine[]) {
         options,
       );
     };
-    const engine = free.shift();
-    if (engine) start(engine);
-    else waiting.push(start);
+    // Stopped before an engine was free: it leaves the line.
+    const leave = turns.take(start);
     return () => {
-      // Stopped before an engine was free: it leaves the queue.
-      const queued = waiting.indexOf(start);
-      if (queued >= 0) waiting.splice(queued, 1);
+      leave();
       unwatch?.();
       done();
     };
