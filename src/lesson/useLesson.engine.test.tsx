@@ -4,6 +4,7 @@ import { Controller, DataProvider, getDefaultManagers, useController } from '@da
 import { act, useReducer } from 'react';
 import { createRoot, type Root } from 'test-renderer';
 
+import { InFront } from '@/context/inFront';
 import type { Analysis } from '@/evaluation/evaluation';
 import { gameReducer, startGame } from '@/game/game';
 import { AnalysisManager, getAnalysis, PositionAnalysis } from '@/resources/analysis';
@@ -37,8 +38,7 @@ jest.mock('@/settings/SettingsProvider', () => {
   const settings = { ...DEFAULT_SETTINGS, auto: false };
   return { useSettings: () => settings };
 });
-let mockInFront = true;
-jest.mock('@/context/inFront', () => ({ useInFront: () => mockInFront }));
+let inFront = true;
 
 // After Black's book move, so the move labels search neither position.
 const LINE = uciLine('e4', 'c6');
@@ -69,7 +69,9 @@ const render = (moves: readonly string[]) =>
     root.render(
       <DataProvider managers={managers}>
         <LessonIndexContext value={FIXTURE_INDEX}>
-          <Lesson moves={moves} />
+          <InFront value={inFront}>
+            <Lesson moves={moves} />
+          </InFront>
         </LessonIndexContext>
       </DataProvider>,
     );
@@ -97,7 +99,7 @@ afterEach(async () => {
   mockSearched.length = 0;
   controllers.length = 0;
   renders.length = 0;
-  mockInFront = true;
+  inFront = true;
 });
 
 describe("useLesson's Stockfish best move", () => {
@@ -107,11 +109,11 @@ describe("useLesson's Stockfish best move", () => {
   });
 
   it('asks nothing while another screen is in front, nor in Practice', async () => {
-    mockInFront = false;
+    inFront = false;
     await render(LINE);
     expect(mockSearched).toEqual([]);
     await act(async () => lesson().chooseMode('practice'));
-    mockInFront = true;
+    inFront = true;
     await render(LINE);
     expect(mockSearched).toEqual([]);
   });

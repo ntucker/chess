@@ -51,11 +51,12 @@ export function useMoveQualities(
   const lines = plies.map((_, n) => moves.slice(0, n));
   // The board's ply, when its move is one to judge.
   const judgedPly = shown > 0 && !book[shown - 1] ? shown : undefined;
-  /** Asks for the position `offset` plies from the board's, if its move is judged. */
-  const asked = (offset: number) => (judgedPly === undefined ? null : lines[judgedPly + offset]);
+  /** The line to the position `offset` plies from the board's, if its move is judged. */
+  const judgedLine = (offset: number) =>
+    judgedPly === undefined ? null : lines[judgedPly + offset];
   // The position before first: the engine searches the newest asked for, the board's.
-  useSearch(engine, asked(-1));
-  useSearch(engine, asked(0));
+  useSearch(engine, judgedLine(-1));
+  useSearch(engine, judgedLine(0));
   const analyses = storedAnalyses(ctrl, engine, lines, state).map(finalOnly);
   // No legal-move counts here, so a forced move waits for its own search,
   // which labels it best; the review counts them and labels it at once.

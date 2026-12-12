@@ -1,11 +1,12 @@
 // Renders Silk, which ships ES modules: the web project's transformIgnorePatterns
 // (package.json) lets @reactive through Babel for it.
-import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { afterEach, describe, expect, it, jest } from '@jest/globals';
 import { SilkProvider } from '@reactive/silk-native';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 
 import { OpponentPicker } from '@/components/OpponentPicker';
+import { InFront } from '@/context/inFront';
 import { SettingsProvider } from '@/settings/SettingsProvider';
 import { themes } from '@/theme/theme';
 
@@ -13,28 +14,22 @@ import { usePages } from './usePages';
 
 // Its font needs Expo's asset registry, which the web preset doesn't resolve.
 jest.mock('@expo/vector-icons/Ionicons', () => () => null);
-// Stands in for the navigator: whether the pages' screen is in front.
-let mockInFront = true;
-jest.mock('@/context/inFront', () => ({ useInFront: () => mockInFront }));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 type Page = 'lesson' | 'scoresheet';
 
 let unmount: (() => void) | undefined;
-beforeEach(() => {
-  mockInFront = true;
-});
 afterEach(() => {
   unmount?.();
   unmount = undefined;
 });
 
 /**
- * Renders pages from `usePages`, beside the opponent slider when `withSlider`,
- * showing the scoresheet; returns which page shows.
+ * Renders pages from `usePages`, beside the opponent slider when `withSlider`, on a screen
+ * in front unless `inFront` is false, showing the scoresheet; returns which page shows.
  */
-function scoresheetShown({ withSlider = false } = {}) {
+function scoresheetShown({ withSlider = false, inFront = true } = {}) {
   let current: ReturnType<typeof usePages<Page>> | undefined;
   function Pages() {
     current = usePages<Page>('lesson', true);
@@ -46,8 +41,10 @@ function scoresheetShown({ withSlider = false } = {}) {
     root.render(
       <SilkProvider theme={themes.dark}>
         <SettingsProvider>
-          {withSlider ? <OpponentPicker /> : null}
-          <Pages />
+          <InFront value={inFront}>
+            {withSlider ? <OpponentPicker /> : null}
+            <Pages />
+          </InFront>
         </SettingsProvider>
       </SilkProvider>,
     ),
@@ -82,8 +79,7 @@ describe('usePages on the web', () => {
   });
 
   it('leaves Escape alone while another screen is on top', () => {
-    mockInFront = false;
-    const { page } = scoresheetShown();
+    const { page } = scoresheetShown({ inFront: false });
     escape();
     expect(page()).toBe('scoresheet');
   });

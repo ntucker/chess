@@ -5,15 +5,15 @@ import { SilkProvider } from '@reactive/silk-native';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 
+import { InFront } from '@/context/inFront';
 import { themes } from '@/theme/theme';
 
 import { Sheet } from './Sheet';
 
 // Its font needs Expo's asset registry, which the web preset doesn't resolve.
 jest.mock('@expo/vector-icons/Ionicons', () => () => null);
-// Stands in for the navigator: whether the sheet's screen is in front.
-let mockInFront = true;
-jest.mock('@/context/inFront', () => ({ useInFront: () => mockInFront }));
+// Whether the sheet's screen is in front, as the root layout tells it.
+let inFront = true;
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -35,9 +35,11 @@ function renderSheet(onClose: () => void) {
   act(() =>
     root.render(
       <SilkProvider theme={themes.dark}>
-        <Sheet open title="Settings" onClose={onClose}>
-          {null}
-        </Sheet>
+        <InFront value={inFront}>
+          <Sheet open title="Settings" onClose={onClose}>
+            {null}
+          </Sheet>
+        </InFront>
       </SilkProvider>,
     ),
   );
@@ -51,7 +53,7 @@ function renderSheet(onClose: () => void) {
 
 describe('Sheet', () => {
   it('closes on Escape', () => {
-    mockInFront = true;
+    inFront = true;
     const onClose = jest.fn();
     renderSheet(onClose);
     act(() => {
@@ -63,7 +65,7 @@ describe('Sheet', () => {
   });
 
   it('closes on a press beside it, not on one inside it', () => {
-    mockInFront = true;
+    inFront = true;
     const onClose = jest.fn();
     renderSheet(onClose);
     const title = document.getElementById(
@@ -92,9 +94,11 @@ describe('Sheet', () => {
       act(() =>
         root.render(
           <SilkProvider theme={themes.dark}>
-            <Sheet open={open} title="Settings" onClose={onClose}>
-              {null}
-            </Sheet>
+            <InFront value={inFront}>
+              <Sheet open={open} title="Settings" onClose={onClose}>
+                {null}
+              </Sheet>
+            </InFront>
           </SilkProvider>,
         ),
       );
@@ -104,10 +108,10 @@ describe('Sheet', () => {
   it('closes once another screen comes on top of its own', () => {
     const onClose = jest.fn();
     const sheet = renderFocusable(true, onClose);
-    mockInFront = true;
+    inFront = true;
     sheet.render();
     expect(onClose).not.toHaveBeenCalled();
-    mockInFront = false;
+    inFront = false;
     sheet.render();
     expect(onClose).toHaveBeenCalledTimes(1);
     sheet.unmount();
@@ -116,10 +120,10 @@ describe('Sheet', () => {
   it('closed, shows nothing and leaves its screen going behind another alone', () => {
     const onClose = jest.fn();
     const sheet = renderFocusable(false, onClose);
-    mockInFront = true;
+    inFront = true;
     sheet.render();
     expect(document.querySelector('[aria-modal="true"]')).toBeNull();
-    mockInFront = false;
+    inFront = false;
     sheet.render();
     expect(onClose).not.toHaveBeenCalled();
     sheet.unmount();

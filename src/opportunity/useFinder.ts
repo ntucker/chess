@@ -175,14 +175,14 @@ const nearestFirst = (requests: readonly Request[]) =>
  * engine's one at a time behind every search a screen shows
  * (`getAnalysisBehind`), so the board's own searches never wait for it. An
  * answer that failed is not asked again until `retry`. Only while its screen
- * is in front (`useInFront`): behind another, it walks and asks for nothing.
+ * is in front (`useInFront`): behind another, it neither walks nor asks.
  * `walk` must keep its identity between renders.
  */
 function useStoreWalk<R extends { readonly requests: readonly Request[] }>(
-  asked: FinderAsk | undefined,
+  given: FinderAsk | undefined,
   walk: (input: SetupInput) => R,
 ): { readonly result?: R; readonly running: boolean; readonly retry?: () => void } {
-  const ask = useInFront() ? asked : undefined;
+  const ask = useInFront() ? given : undefined;
   const ctrl = useController();
   // Worked out behind the screen's own renders: a walk takes 5 to 12 ms in Node
   // (more on a phone), and the store changes at every depth of every search.
