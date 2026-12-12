@@ -50,6 +50,7 @@ function network(rating: MaiaRating) {
 export interface MaiaThreads {
   /** Maia `rating`'s shares after `line`, as `nodeMaiaShares` gives them. */
   readonly shares: (rating: MaiaRating, line: readonly Uci[]) => Promise<Record<Uci, number>>;
+  /** Ends the threads, failing every request in hand and after. */
   readonly stop: () => void;
 }
 
@@ -81,8 +82,9 @@ parentPort.on('message', ({ file, planes }) => {
  */
 export function maiaThreads(threads: number): MaiaThreads {
   const workers: Worker[] = [];
-  // The first error a thread met. It fails every request after it, so a failure whose caller
-  // drops it (a scout) still ends the run, instead of leaving later requests waiting for that thread.
+  // Why Maia stopped working: the first error a thread met, a thread exiting, or `stop`. It fails
+  // every request after it, so a failure whose caller drops it (a scout) still ends the run,
+  // instead of leaving later requests waiting for that thread.
   let broken: Error | undefined;
   const failing = new Map<Worker, (error: Error) => void>();
   let turns: ReturnType<typeof takeTurns<Worker>> | undefined;

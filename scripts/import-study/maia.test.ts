@@ -56,6 +56,8 @@ describe('maiaThreads', () => {
     const threads = maiaThreads(1);
     const inHand = threads.shares(1500, ['e2e4']);
     const waiting = threads.shares(1500, ['d2d4']);
+    // Lets the first request reach its thread before stopping.
+    await new Promise((resolve) => setImmediate(resolve));
     threads.stop();
     await expect(inHand).rejects.toThrow('Maia was stopped');
     await expect(waiting).rejects.toThrow('Maia was stopped');

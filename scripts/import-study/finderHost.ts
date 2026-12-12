@@ -235,7 +235,8 @@ async function hosts(
       /**
        * Gets every missing answer: lichess's replies one at a time, so a scout that
        * stops sends no more (the explorer is paced), Maia's and Stockfish's beside
-       * them on their threads.
+       * them on their threads. They may arrive in any order: `settle` asks for each
+       * position once a round, so no two answers here go to one position.
        */
       const answer = async (requests: readonly Request[]) => {
         const isPaced = ({ kind }: Request) => source.from === 'lichess' && kind === 'replies';
