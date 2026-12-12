@@ -1,0 +1,55 @@
+// Imports only JSON and colors that import nothing, so the board's web view
+// can draw with it (pieceColors.ts).
+import type { Color, Role } from 'chessops/types';
+
+import CELTIC from '@/assets/pieces/celtic.json';
+import { pieceColors, pieceTones } from '@/theme/pieceColors';
+
+/**
+ * One piece of the set: Maurizio Monge's Celtic pieces (MIT,
+ * assets/pieces/celtic.LICENSE), in a square `PIECE_SIZE` units wide. The
+ * same art draws both sides; only its tones change.
+ */
+interface PieceArt {
+  /** Its outline, filled with the body's gradient. */
+  readonly shape: string;
+  /** The body's gradient, from `lit` at (x1, y1) to `shade` at (x2, y2). */
+  readonly gradient: {
+    readonly x1: number;
+    readonly y1: number;
+    readonly x2: number;
+    readonly y2: number;
+    readonly transform: string;
+  };
+  /** Features drawn at full strength, such as the knight's eye. */
+  readonly lines: readonly string[];
+  /** Fainter lines that model its form. */
+  readonly shading: readonly string[];
+}
+
+const PIECE_SIZE = CELTIC.size;
+const PIECE_ART: Readonly<Record<Role, PieceArt>> = CELTIC.pieces;
+
+/**
+ * `role` in `color`'s tones as an SVG document, every line in `line`. Its
+ * gradient's id names the piece, so pieces drawn inline on one page share a
+ * gradient only with their twins.
+ */
+export function pieceSvg(role: Role, color: Color, line: string = pieceColors.black): string {
+  const { shape, gradient, lines, shading } = PIECE_ART[role];
+  const { lit, shade } = pieceTones[color];
+  const id = `piece-${color}-${role}-${line.replace('#', '')}`;
+  const stroke = (d: string) => `<path d="${d}" stroke-width="20"/>`;
+  return (
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${PIECE_SIZE} ${PIECE_SIZE}">` +
+    `<defs><linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="${gradient.x1}" y1="${gradient.y1}" x2="${gradient.x2}" y2="${gradient.y2}" gradientTransform="${gradient.transform}">` +
+    `<stop offset="0" stop-color="${lit}"/><stop offset="1" stop-color="${shade}"/></linearGradient></defs>` +
+    `<g fill="none" fill-rule="evenodd" stroke="${line}" stroke-linecap="round" stroke-linejoin="round">` +
+    // The outline twice: wide under the body, so it shows outside it, and narrow on its edge.
+    `<path d="${shape}" stroke-width="35"/>` +
+    `<path d="${shape}" fill="url(#${id})" stroke-width="20"/>` +
+    lines.map(stroke).join('') +
+    `<g opacity="0.5">${shading.map(stroke).join('')}</g>` +
+    `</g></svg>`
+  );
+}
