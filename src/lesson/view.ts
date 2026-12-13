@@ -64,11 +64,11 @@ export interface GiveawayNote extends ShownNote {
   /** The move that led to that card, numbered, which leads the note's words: "4.Bxc6"; none at the start. */
   readonly onMove?: string;
   /**
-   * Each ply since then, up to the board, where it stopped naming the
-   * learner's next moves, having named them the ply before. Example: the
-   * Berlin's note on 4.Bxc6, "retake with dxc6", stops at 4...dxc6.
+   * Whether it names the learner's next moves at each ply from its card
+   * (index 0, true) to the board. Example: the Berlin's note on 4.Bxc6,
+   * "retake with dxc6", names them until 4...dxc6: `[true, false]` there.
    */
-  readonly freed: readonly number[];
+  readonly holds: readonly boolean[];
 }
 
 /**
@@ -388,19 +388,9 @@ function giveawayNotes(
         ...shown,
         ply: at,
         ...(at > 0 && { onMove: shownMove(sanAt(keys[at - 1], line[at - 1]), at) }),
-        freed: freedAt(shown.names, nexts, at),
+        holds: nexts.slice(at).map((next, n) => n === 0 || namesAny(shown.names, next)),
       })),
   );
-}
-
-/**
- * The indexes of `nexts` after `held`, where `names` was held, at which it
- * stopped naming them, having named them the index before
- * (`GiveawayNote.freed`).
- */
-export function freedAt(names: Names, nexts: readonly NextMoves[], held: number): number[] {
-  const holds = (n: number) => n === held || namesAny(names, nexts[n]);
-  return nexts.flatMap((_, n) => (n > held && !holds(n) && holds(n - 1) ? [n] : []));
 }
 
 function arrivalPlaces(

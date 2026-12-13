@@ -904,7 +904,7 @@ describe("in Practice, a note naming the learner's next move", () => {
     expect(next.notes).toContainEqual(
       expect.objectContaining({
         ply: 7,
-        freed: [8],
+        holds: [true, false, false],
         onMove: '4.Bxc6',
         note: expect.objectContaining({ text: expect.stringMatching(RETAKE) }),
       }),
@@ -912,6 +912,31 @@ describe("in Practice, a note naming the learner's next move", () => {
     expect(texts(at(BERLIN, [...BB5, 'Bxc6', 'dxc6', 'd3', 'Bd6'], 'practice'))).not.toContainEqual(
       expect.stringMatching(RETAKE),
     );
+  });
+
+  it('comes back once, within three plies of its card, or two more if it went unread', () => {
+    // On the Advance after 3.e5, Black to move: a note of an earlier card, by the plies it named
+    // the learner's next moves.
+    const view = sampleView(ADVANCE);
+    const back = (ply: number, holds: boolean[]) => {
+      const note = { text: `Card ${ply}.` };
+      const waited = { ...quietNote({ note, after: view.keys[ply] }), givesAway: true, ply, holds };
+      const shown = guidance({
+        view: { ...view, notes: [], gaveAway: [waited] },
+        mode: 'practice',
+        switches: ALL_ON,
+        picking: false,
+      });
+      return shown.notes.some((one) => one.note === note);
+    };
+    // Freed after 2...d5: news through Black's turn after 3.e5.
+    expect(back(2, [true, true, false, false])).toBe(true);
+    // Freed after 1...c6 and still at 2.d4, Black's turn: read then, so not again.
+    expect(back(0, [true, true, false, false, true, false])).toBe(false);
+    // Freed after 1...c6, White's turn, and named again at 2.d4: unread, so back now.
+    expect(back(0, [true, true, false, true, true, false])).toBe(true);
+    // First freed five plies after its card: too late to read as news.
+    expect(back(0, [true, true, true, true, true, false])).toBe(false);
   });
 
   it("keeps a trap's warning with traps shown, even one naming the learner's next move", () => {

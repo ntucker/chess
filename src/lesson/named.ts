@@ -41,13 +41,16 @@ export interface NextMoves {
 export const namedMoves = (lesson: Lesson, shown: NotePlace): Names =>
   cached(named, shown.note, `${shown.after}|${shown.before ?? ''}`, () => {
     const parts = noteParts(lesson, shown);
-    const squares = parts.flatMap((part, n) => {
+    // A square in a list ("h6 and g5") is a move where the list's first is.
+    const squares: SquareName[] = [];
+    let listed = false;
+    parts.forEach((part, n) => {
+      if (typeof part === 'string') return;
       const words = parts[n - 1];
-      return typeof part !== 'string' && part.kind === 'square' && typeof words === 'string'
-        ? MOVE_WORDS.test(words)
-          ? part.lit
-          : []
-        : [];
+      const before = typeof words === 'string' ? words : '';
+      listed =
+        part.kind === 'square' && (MOVE_WORDS.test(before) || (listed && LISTED.test(before)));
+      if (listed) squares.push(...part.lit);
     });
     return {
       moves: new Set([
@@ -62,7 +65,10 @@ export const namedMoves = (lesson: Lesson, shown: NotePlace): Names =>
 
 /** Words just before a square that make it a pawn move's: "keep playing d5", "strike with c5". */
 const MOVE_WORDS =
-  /\b(?:play|plays|playing|push|pushing|prepare|prepares|preparing|with|then|next|break|answer|meet)\s*$/i;
+  /\b(?:play|plays|playing|push|pushing|prepare|prepares|preparing|try|tries|advance|advances|with|then|next|break|answer|meet|after)\s*$/i;
+
+/** The words between two squares of one list: "h6 and g5", "d5 or g6", "a4, b4". */
+const LISTED = /^\s*(?:,\s*)?(?:and|or)?\s*$/i;
 
 const named = new WeakMap<BoardNote, Map<string, Names>>();
 
@@ -88,7 +94,9 @@ export function ideaMoves(idea: BoardIdea): readonly Uci[] {
       return idea.features.flatMap((feature) =>
         feature.kind === 'pawnBreak' ? [feature.move] : [],
       );
-    default:
+    case 'pressure':
+    case 'imbalance':
+    case 'evaluation':
       return [];
   }
 }

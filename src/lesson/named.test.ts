@@ -21,6 +21,7 @@ describe('namedMoves', () => {
   it('takes the squares its text names as a move, which name a pawn move there', () => {
     expect(squares({ text: 'Strike with c5 now.' })).toEqual(['c5']);
     expect(squares({ text: 'Just keep playing c5.' })).toEqual(['c5']);
+    expect(squares({ text: 'Kick it with h6 and g5, or a6.' })).toEqual(['h6', 'g5', 'a6']);
     // A place, not a move.
     expect(squares({ text: "White's knight eyes c5." })).toEqual([]);
     const named = namedMoves(SAMPLE, { note: { text: 'Strike with c5 now.' }, after });
@@ -86,6 +87,8 @@ describe('ideaMoves', () => {
       { type: 'purpose', from: 'd5', relation: 'attacks', targets: ['e4', 'c4'] },
       { type: 'trap', moves: ['c8g4', 'd1b3', 'b7b6'], learnerFalls: true },
       { type: 'pressure', side: 'black', target: 'e5', attackers: ['f6'], defenders: [] },
+      { type: 'imbalance', side: 'black', kind: 'space' },
+      { type: 'evaluation', value: 'equal' },
     ];
     for (const idea of ideas) {
       const arrows = ideaDrawings(idea, position, 'black').flatMap((drawing) =>

@@ -217,9 +217,10 @@ export interface Guidance {
   readonly preview?: Preview;
   /**
    * The idea card's notes: the preview's while a move is previewed. In
-   * Practice the last may be from earlier cards (`freedNotes`).
+   * Practice the last may be from earlier cards (`freedNotes`), each naming
+   * the move it was on.
    */
-  readonly notes: readonly (ShownNote | GiveawayNote)[];
+  readonly notes: readonly (ShownNote & Pick<GiveawayNote, 'onMove'>)[];
   /**
    * Of those notes, the ones the learner can point at: those about the
    * position on the board (`shownKey`) whose ideas draw.
@@ -890,26 +891,43 @@ const FREED_WITHIN = 3;
 
 /**
  * In Practice, the notes an earlier card held (`waits`, `LessonView.gaveAway`),
- * once none of their moves is next: as news of the move that freed them
- * (`newsShown`), so an opponent's reply with auto play on doesn't take them
- * away, if they were first freed within `FREED_WITHIN` plies. One freed and
- * held again comes back when freed again. A cue's mistake's notes show on
- * its card (`mistakeNotes`), and a trap fallen into's on the trap's. Example:
- * the Berlin's note on 4.Bxc6, "retake with dxc6", after 4...dxc6 and 5.d3.
+ * as news of the move that freed them (`freedAt`), so an opponent's reply
+ * with auto play on doesn't take them away, unless they name the next move
+ * again. A cue's mistake's notes show on its card (`mistakeNotes`), and a
+ * trap fallen into's on the trap's. Example: the Berlin's note on 4.Bxc6,
+ * "retake with dxc6", after 4...dxc6 and 5.d3.
  */
 const freedNotes = (view: LessonView, showTraps: boolean): readonly GiveawayNote[] =>
-  view.gaveAway.filter(
-    (shown) =>
+  view.gaveAway.filter((shown) => {
+    const freed = freedAt(view, shown);
+    return (
       waits(shown) &&
-      shown.freed.length > 0 &&
-      shown.freed[0] - shown.ply <= FREED_WITHIN &&
-      newsShown(view, shown.freed.at(-1)!) &&
-      // Freed a move ago, it may name the next one again.
+      freed !== undefined &&
+      newsShown(view, freed) &&
       !namesAny(shown.names, view.next) &&
       !(shown.ply === view.cue?.ply && heldNote(shown)) &&
       shown.note !== view.trap?.note.note &&
-      trapsAllow(showTraps)(shown),
-  );
+      trapsAllow(showTraps)(shown)
+    );
+  });
+
+/**
+ * The ply whose news a note an earlier card held comes back as: the first
+ * where it names none of the learner's next moves, within `FREED_WITHIN`
+ * plies of its card. Freed on the other side's turn and named again at
+ * once, it went unread with auto play on, so it comes back where it is
+ * freed next instead, within two plies more. It comes back once.
+ */
+function freedAt(view: LessonView, { ply, holds }: GiveawayNote): number | undefined {
+  const freedFrom = (from: number) => holds.findIndex((held, n) => n >= from && !held);
+  const first = freedFrom(1);
+  if (first === -1 || first > FREED_WITHIN) return undefined;
+  const learnerTurn =
+    (view.ply - (ply + first)) % 2 === 0 ? view.learnerToMove : !view.learnerToMove;
+  if (learnerTurn || !holds[first + 1]) return ply + first;
+  const next = freedFrom(first + 2);
+  return next !== -1 && next <= FREED_WITHIN + 2 ? ply + next : undefined;
+}
 
 /**
  * Whether `shown`, a note on the other side's mistake, would name the

@@ -17,7 +17,7 @@ import {
   withMistakeLine,
 } from './lesson.fixture';
 import { guideMove, lineKeys } from './select';
-import { freedAt, lessonView, type Pointer, preview } from './view';
+import { lessonView, type Pointer, preview } from './view';
 
 describe('lessonView', () => {
   it('places the position in the guide, and says whether the learner is to move', () => {
@@ -89,23 +89,13 @@ describe('lessonView', () => {
       expect.objectContaining({
         ply: 2,
         onMove: '1…c6',
-        freed: [5],
+        holds: [true, true, true, false],
         note: expect.objectContaining({ text: expect.stringMatching(/You prepare d5/) }),
       }),
-      expect.objectContaining({ ply: 4, freed: [5] }),
+      expect.objectContaining({ ply: 4, holds: [true, false] }),
     ]);
-    // Still named next: not freed.
-    expect(view(MAIN).gaveAway.map(({ freed }) => freed)).toEqual([[]]);
-  });
-
-  it('frees a note at each move it stopped naming the next one', () => {
-    const names = { moves: new Set(['e7e6']), squares: new Set<never>() };
-    const next = (...moves: string[]) => ({ moves: new Set(moves), pawnsTo: new Set<never>() });
-    const held = next('e7e6');
-    expect(freedAt(names, [held, held], 0)).toEqual([]);
-    expect(freedAt(names, [held, next(), next()], 0)).toEqual([1]);
-    // Named again, then freed again.
-    expect(freedAt(names, [held, next(), held, next()], 0)).toEqual([1, 3]);
+    // Still named next.
+    expect(view(MAIN).gaveAway.map(({ holds }) => holds)).toEqual([[true, true, true]]);
   });
 
   it('keeps the card of the position the last move was played in', () => {
