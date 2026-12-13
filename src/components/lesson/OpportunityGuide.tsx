@@ -14,6 +14,7 @@ import { type Color, colorName, shownMove } from '@/game/replay';
 import type { Note, Uci } from '@/lesson/lesson';
 import {
   type GuideMove,
+  type GuideOutline,
   type GuidePlace,
   type GuideReply,
   guideName,
@@ -724,7 +725,7 @@ export function GuideCaption({
   guide: { before, entering, cause },
   compact,
 }: {
-  readonly guide: Guide;
+  readonly guide: GuideOutline;
   readonly compact: boolean;
 }) {
   const { danger } = useTheme().theme.semantic.color.tones;
@@ -759,7 +760,7 @@ export function GuideCaption({
 }
 
 /** The likeliest mistake of `guide`'s set-up, said aloud. */
-export const spokenCause = ({ cause }: Guide) =>
+export const spokenCause = ({ cause }: GuideOutline) =>
   cause && `likeliest mistake ${movePhrase(cause.reply.move)}`;
 
 const ROW_PAD = 7;

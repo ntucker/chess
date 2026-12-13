@@ -10,7 +10,7 @@
  */
 import type { Chess } from 'chessops/chess';
 
-import { lastStep, readPositionKey } from '@/game/replay';
+import { playUnchecked, positionKey, readPositionKey } from '@/game/replay';
 
 import { cached } from './cache';
 import type { Lesson, PositionKey, SetupMove, SetupNode } from './lesson';
@@ -58,8 +58,8 @@ function replaceAtSetups(
       const ours = move.then;
       const [answer] = ours?.moves ?? [];
       if (!ours || !answer) return move;
-      const after = here.clone();
-      const at = lastStep([move.uci, answer.uci], after).key;
+      const after = playUnchecked(here.clone(), move.uci, answer.uci);
+      const at = positionKey(after);
       const then = nestsAt(lesson, key, at) ? next(at) : answer.then && visit(answer.then, after);
       const { then: _, ...rest } = answer;
       return { ...move, then: { ...ours, moves: [{ ...rest, ...(then && { then }) }] } };
