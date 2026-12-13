@@ -7,6 +7,7 @@
  */
 import type { Chess } from 'chessops/chess';
 import type { NormalMove, Role, Square } from 'chessops/types';
+import { parseBoardFen } from 'chessops/fen';
 import { makeSquare, parseUci, roleToChar } from 'chessops/util';
 
 import { type Color, playUnchecked, positionKey, readPositionKey } from '@/game/replay';
@@ -172,14 +173,15 @@ export function rowFamily(
   guide: OpportunityGuide,
   row: GuideReply,
 ): RowFamily | undefined {
+  const { cost, answer } = row;
+  if (cost === undefined || !answer) return undefined;
   return cached(rowFamilies, guide, `${band} ${row.id}`, () => {
-    if (row.cost === undefined || !row.answer) return undefined;
-    const key = trapKey(readPositionKey(row.after)!, row.answer.uci);
+    const key = trapKey(readPositionKey(row.after)!, answer.uci);
     const others =
       key && trapFamily(lesson, band, key)?.members.filter((member) => member.key !== row.after);
     if (!key || !others?.length) return undefined;
     // A row's path ends with its answer, a member's moves with the mistake.
-    const own = { setup: guide.key, moves: row.path.slice(0, -1), answer: row.answer.uci };
+    const own = { setup: guide.key, moves: row.path.slice(0, -1), answer: answer.uci };
     const boards = [memberBoard(own), ...others.map(keptBoard)].map((board, index) => ({
       ...board,
       step: { row: row.id, index },
@@ -202,7 +204,7 @@ function memberBoard({
   moves,
   answer,
 }: Pick<TrapMember, 'setup' | 'moves' | 'answer'>): GuideRowPreview {
-  const at = moves.slice(0, -1).reduce(played, readPositionKey(setup)!);
+  const at = playUnchecked(readPositionKey(setup)!, ...moves.slice(0, -1));
   return { kind: 'guideRow', at: positionKey(at), reply: moves.at(-1), mistake: true, answer };
 }
 
@@ -220,19 +222,17 @@ export interface SetupLines {
   readonly reach?: number;
 }
 
-const groupsByLesson = new WeakMap<Lesson, Map<string, ReadonlyMap<string, UnkeyedGroup>>>();
+const unkeyedByLesson = new WeakMap<Lesson, Map<string, ReadonlyMap<string, UnkeyedGroup>>>();
 const keyedGroups = new WeakMap<UnkeyedGroup, Map<string, AnswerGroup>>();
 const familiesByLesson = new WeakMap<Lesson, Map<string, TrapFamily[]>>();
+const familiesByGroup = new WeakMap<AnswerGroup, Map<string, TrapFamily | undefined>>();
 
 /** `lesson`'s answer groups in `band`, unkeyed, by `answerId`: worked out once per lesson and band. */
-const lessonGroups = (lesson: Lesson, band: number | undefined) =>
-  cached(groupsByLesson, lesson, `${band}`, () => unkeyedGroups(lessonSetupLines(lesson, band)));
+const unkeyedGroupsOf = (lesson: Lesson, band: number | undefined) =>
+  cached(unkeyedByLesson, lesson, `${band}`, () => unkeyedGroups(lessonSetupLines(lesson, band)));
 
-/** `lesson`'s answer group with answer `id` in `band`, if any, keyed the first time it is asked for. */
-function lessonGroup(lesson: Lesson, band: number | undefined, id: string) {
-  const group = lessonGroups(lesson, band).get(id);
-  return group && cached(keyedGroups, group, '', () => keyedGroup(group));
-}
+/** `group` keyed (`keyedGroup`), the first time it is asked for. */
+const keyedOnce = (group: UnkeyedGroup) => cached(keyedGroups, group, '', () => keyedGroup(group));
 
 /**
  * Every answered mistake on `lesson`'s set-up trees in families, the largest
@@ -242,7 +242,7 @@ function lessonGroup(lesson: Lesson, band: number | undefined, id: string) {
  */
 export function trapFamilies(lesson: Lesson, band: number | undefined): TrapFamily[] {
   return cached(familiesByLesson, lesson, `${band}`, () =>
-    familiesOf([...lessonGroups(lesson, band).keys()].map((id) => lessonGroup(lesson, band, id)!)),
+    familiesOf([...unkeyedGroupsOf(lesson, band).values()].map(keyedOnce)),
   );
 }
 
@@ -256,7 +256,8 @@ export function trapFamily(
   band: number | undefined,
   key: TrapKey,
 ): TrapFamily | undefined {
-  const group = lessonGroup(lesson, band, answerId(key));
+  const unkeyed = unkeyedGroupsOf(lesson, band).get(answerId(key));
+  const group = unkeyed && keyedOnce(unkeyed);
   const id = familyId(key);
   // A board without the key's pieces can't share it: a cheap test before `trapKey`'s.
   return (
@@ -266,11 +267,11 @@ export function trapFamily(
     )
   );
 }
-const familiesByGroup = new WeakMap<AnswerGroup, Map<string, TrapFamily | undefined>>();
 
 /** Whether the position at `at` holds each of `key`'s targets and backers on its square. */
 function holdsPieces(at: PositionKey, { targets, backers }: TrapKey): boolean {
-  const { board } = readPositionKey(at)!;
+  // The board alone: a whole position's parse costs most of the test without a JIT.
+  const board = parseBoardFen(at.slice(0, at.indexOf(' '))).unwrap();
   return [...targets, ...backers].every(({ role, square }) => board.getRole(square) === role);
 }
 
@@ -445,14 +446,6 @@ function* mistakesOn({
     }
   };
   yield* visit(lines, readPositionKey(setup)!, [], reach);
-}
-
-/** The position after `uci` at `position`, without writing its SAN as `playMove` does. */
-function played(position: Chess, uci: Uci): Chess {
-  const move = legalMove(position, uci);
-  const after = position.clone();
-  after.play(move);
-  return after;
 }
 
 /** `uci` as a move legal at `position`; throws where it isn't. */
