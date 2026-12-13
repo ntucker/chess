@@ -303,10 +303,10 @@ describe('guideOutline', () => {
   });
 
   it('walks no replies under a reply the learner does not answer', () => {
-    // The lines after 3.g4 d6 4.a3, which sets up 4...a6?, hung under 3.g4 alone.
-    const [d6, a3, a6] = ['d6', 'a3', 'a6'].map((_, n, all) =>
-      uci('f3', 'e5', 'g4', ...all.slice(0, n + 1)),
-    );
+    // 2.g4 d6 3.a3, which sets up 3...a6?, hung under 2.g4 with no answer to it.
+    const d6 = uci('f3', 'e5', 'g4', 'd6');
+    const a3 = uci('f3', 'e5', 'g4', 'd6', 'a3');
+    const a6 = uci('f3', 'e5', 'g4', 'd6', 'a3', 'a6');
     const lines: GuideLines = [
       {
         uci: uci('f3', 'e5', 'g4'),

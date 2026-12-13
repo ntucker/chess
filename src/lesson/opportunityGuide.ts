@@ -376,7 +376,7 @@ function wayIn(start: string, line: readonly Uci[], before: number | undefined) 
     way: {
       key: steps[shown.length].key,
       line,
-      before: shown.length === 2 ? { ...moveAt(0), share: before } : undefined,
+      before: line.length >= 2 ? { ...moveAt(0), share: before } : undefined,
       entering: moveAt(shown.length - 1),
     },
   };
@@ -418,9 +418,9 @@ function replyRows(lines: GuideLines, at: () => Chess): ReplyRow[] {
       );
       const end = once(() => {
         if (line.end) return line.end;
-        const board = boardEnd(answered());
+        const ended = boardEnd(answered());
         // The learner to move: a board that ended in mate ended against the learner, no end of the guide's.
-        return line.answer === undefined && board === 'mate' ? undefined : board;
+        return line.answer === undefined && ended === 'mate' ? undefined : ended;
       });
       const replies = once(() =>
         line.answer !== undefined && line.then ? replyRows(line.then, answered) : [],
@@ -447,15 +447,16 @@ function readRows(
   rows: readonly ReplyRow[],
   show: (at: number) => CauseReply,
 ): Pick<GuideOutline, 'cause' | 'nested'> {
-  const likeliest = rows.findIndex(({ line }) => line.cost !== undefined);
+  const mistakes = rows.flatMap((row, at) => (row.line.cost === undefined ? [] : [at]));
+  const [likeliest] = mistakes;
   return {
     cause:
-      likeliest < 0
+      likeliest === undefined
         ? undefined
         : {
             reply: show(likeliest),
             mates: matesAfter(rows[likeliest]),
-            more: rows.filter(({ line }) => line.cost !== undefined).length - 1,
+            more: mistakes.length - 1,
           },
     nested: nestedSetups(rows),
   };
@@ -497,8 +498,8 @@ function once<T>(make: () => T): () => T {
 }
 
 /**
- * `line`'s reply played at `pos`, `ply` moves into the game, the position
- * after it, and the learner's answer, if any. Plays on `pos`.
+ * `line`'s reply played at `pos`, `ply` moves into the game, the key of the
+ * position after it, and the learner's answer, if any. Plays on `pos`.
  */
 function rowMoves(line: GuideLine, pos: Chess, ply: number) {
   const played = (uci: Uci, at: number): GuideMove => ({

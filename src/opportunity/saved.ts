@@ -19,6 +19,8 @@ import {
   type GuideLine,
   type GuideLines,
   guideOf,
+  type GuideOutline,
+  outlineOf,
   holdsMistake,
   type OpportunityGuide,
   walkedLines,
@@ -71,6 +73,14 @@ export function savedGuide(setup: SavedSetup): OpportunityGuide {
   return guide;
 }
 const guides = new WeakMap<SavedSetup, OpportunityGuide>();
+
+/** `setup`'s guide's outline (`outlineOf`), what its list row shows. Worked out once per set-up. */
+export function savedOutline(setup: SavedSetup): GuideOutline {
+  let outline = outlines.get(setup);
+  if (!outline) outlines.set(setup, (outline = outlineOf(INITIAL_FEN, setup.line, setup.lines)));
+  return outline;
+}
+const outlines = new WeakMap<SavedSetup, GuideOutline>();
 
 /**
  * The set-up estimate's `setup` (`estimateSetups`, run from `from`, the moves

@@ -33,8 +33,8 @@ import {
   bandRated,
   bySource,
   type SavedSetup,
-  savedGuide,
   savedKey,
+  savedOutline,
   sourceId,
   sourceShares,
 } from '@/opportunity/saved';
@@ -623,22 +623,22 @@ const lessonRow = (
  */
 function setupRow(setup: SavedSetup): SetupRow {
   const { line, reach, trapped, gain } = setup;
-  const guide = savedGuide(setup);
+  const outline = savedOutline(setup);
   // Every saved or found set-up holds a mistake (`parseSavedSetups`, the estimate's rule).
-  const { reply, mates } = guide.cause!;
+  const { reply, mates } = outline.cause!;
   const row: ListRow = {
     line,
     plays: line.slice(0, -1),
-    outline: guide,
-    next: guide.key,
+    outline,
+    next: outline.key,
     setup: {
       kind: 'setup',
-      at: guide.key,
+      at: outline.key,
       mistake: reply.move.uci,
       reply: reply.answer?.uci,
       mates,
     },
-    san: guide.entering.san,
+    san: outline.entering.san,
     reach,
     share: trapped,
     gain,
