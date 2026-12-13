@@ -107,7 +107,13 @@ import { EXIT_BUDGET, exitSetups } from './exitSetups';
 import { boardScores, guideSetups, SETUP_BUDGET } from './guideSetups';
 import { lichessFetch } from './lichessFetch';
 import { addPopularity, lichessExplorer, type LichessExplorer } from './popularity';
-import { indexedWith, readLessonFile, registered, writeIndex } from './register';
+import {
+  indexedWith,
+  LESSON_DECLARATION,
+  readLessonFile,
+  registered,
+  writeIndex,
+} from './register';
 import { type Reconsider, reconsiderPage, reconsiderReport, report, sourceReport } from './report';
 import { nodeStockfish } from './stockfish';
 import {
@@ -368,6 +374,7 @@ async function main() {
   if (unmarkedNow.length > 0) console.log(reconsiderReport(unmarkedNow));
   const reconsider = reconsiderPage(lesson, unmarkedNow, engineReport?.verdicts ?? []);
   writeLesson(join(ROOT, `assets/lessons/${lesson.id}.json`), lesson);
+  writeFileSync(join(ROOT, `assets/lessons/${lesson.id}.d.json.ts`), LESSON_DECLARATION);
   writeReconsider(lesson.id, reconsider);
   writeFileSync(registryFile, registry);
   writeIndex(INDEX_FILE, index);
