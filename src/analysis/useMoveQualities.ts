@@ -14,6 +14,8 @@ export interface MoveJudgements {
   readonly refutations: readonly (string | undefined)[];
 }
 
+const NO_BOOK: BookLabels = [];
+
 /**
  * Each move's label, from `engine`'s final analyses of the positions before
  * and after it (`labelMove`, the rule the review shares): `qualities[n]`
@@ -76,5 +78,3 @@ export function useMoveQualities(
     return { qualities, refutations };
   }, [moves, plies, book, analyses]);
 }
-
-const NO_BOOK: BookLabels = [];

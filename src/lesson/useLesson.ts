@@ -9,7 +9,7 @@
  * (`opponentPlays`) the learner moves their own side; elsewhere, either.
  */
 import { useController, useSuspense } from '@data-client/react';
-import { use, useDeferredValue, useEffect, useMemo, useRef } from 'react';
+import { use, useCallback, useDeferredValue, useEffect, useMemo, useRef } from 'react';
 
 import { type EngineVerdict, engineVerdict } from '@/analysis/quality';
 import type { Square } from '@/board/drawing';
@@ -319,13 +319,15 @@ export function useLesson(
     () => new Map<Uci, EngineVerdict>(JSON.parse(judgedText) as typeof judged),
     [judgedText],
   );
-  const previewOf = (at: Pointer) => preview(lesson, view, at, [...top, ...added]);
-  const previewed = useMemo(
-    () => pointer && preview(lesson, view, pointer, [...top, ...added]),
-    [pointer, lesson, view, top, added],
+  const previewOf = useCallback(
+    (at: Pointer) => preview(lesson, view, at, [...top, ...added]),
+    [lesson, view, top, added],
   );
+  const previewed = useMemo(() => pointer && previewOf(pointer), [pointer, previewOf]);
   // A dragged piece, or else one a click selected.
   const lifted = pointer?.at === 'drag' ? pointer.from : here?.selected;
+  const pointed = here?.note;
+  const played = playing?.played;
   const best = lines?.[0].uci;
   const { refutation, quality } = game;
   // Memoized by hand, since the hooks below end the React Compiler's scopes:
@@ -340,8 +342,8 @@ export function useLesson(
         picking,
         preview: previewed,
         lifted,
-        pointed: here?.note,
-        playing: playing?.played,
+        pointed,
+        playing: played,
         engine: { best, top, final, verdicts },
         refutation,
         quality,
@@ -355,8 +357,8 @@ export function useLesson(
       picking,
       previewed,
       lifted,
-      here?.note,
-      playing?.played,
+      pointed,
+      played,
       best,
       top,
       final,
