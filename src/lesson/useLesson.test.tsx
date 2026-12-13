@@ -130,7 +130,8 @@ describe('useLesson opponent warm-up', () => {
       act(async () => render(<Lesson start={uciLine(...sans)} of={FIXTURE_LESSONS.slav} />));
     root = createRoot();
     await renderSlav('d4', 'd5');
-    expect(mockWarmed.at(-1)).toBeUndefined();
+    expect(mockWarmed.length).toBeGreaterThan(0);
+    expect(mockWarmed.every((opponent) => opponent === undefined)).toBe(true);
     await act(async () => root?.unmount());
     root = createRoot();
     await renderSlav('d4', 'd5', 'c4');
