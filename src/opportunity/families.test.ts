@@ -14,7 +14,7 @@ import {
   answerGroups,
   familiesOf,
   familyId,
-  guideFamilies,
+  rowFamily,
   sameTraps,
   type TrapKey,
   trapChipName,
@@ -172,10 +172,15 @@ describe('sameTraps', () => {
   });
 });
 
-describe('guideFamilies', () => {
+describe('rowFamily', () => {
   const guide = opportunityGuide(STAFFORD, keyAfter(...BC5), 2)!;
-  const families = guideFamilies(STAFFORD, 2, guide);
   const rows = guideRows(guide).filter((row) => row !== undefined);
+  const families = new Map(
+    rows.flatMap((row) => {
+      const family = rowFamily(STAFFORD, 2, guide, row);
+      return family ? [[row.id, family] as const] : [];
+    }),
+  );
   const rowOf = (id: string) => rows.find((row) => row.id === id)!;
   const familyOf = (key: TrapKey) =>
     FAMILIES.find((family) => familyId(family.key) === familyId(key));

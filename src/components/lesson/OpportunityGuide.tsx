@@ -63,10 +63,10 @@ interface Props {
    */
   readonly practice?: readonly GuideReply[];
   /**
-   * Each mistake row's trap family, by the row's id (`guideFamilies`): its
+   * A row's trap family (`rowFamily`), asked as the row shows: a mistake row's
    * chip steps the board through the family's boards. A row with none has no chip.
    */
-  readonly families?: ReadonlyMap<string, RowFamily>;
+  readonly familyOf?: (reply: GuideReply) => RowFamily | undefined;
   /** The learner picks a row: the game goes to that branch, `path` the moves from the set-up. */
   readonly onJump: (path: readonly Uci[]) => void;
   /** The guide row the board previews, if any. */
@@ -110,7 +110,7 @@ export function OpportunityGuide({
   place,
   marks,
   practice,
-  families,
+  familyOf,
   onJump,
   previewed,
   onPreview,
@@ -136,7 +136,7 @@ export function OpportunityGuide({
       (shownStep(reply) !== undefined || sameOpportunity(previewed, row(reply))),
   };
   const stepping = (reply: GuideReply): Stepping | undefined => {
-    const family = families?.get(reply.id);
+    const family = familyOf?.(reply);
     if (!family) return undefined;
     const shown = shownStep(reply);
     return { family, shown, onStep: () => onPreview(nextBoard(family, shown)) };
