@@ -146,9 +146,9 @@ export interface EngineView {
   /** Its first line's move: the best. */
   readonly best?: Uci;
   /**
-   * The rows of its top three moves that the list shows: `listedEngineMoves`
-   * of them, which the caller needs first for previews. One array while the
-   * listing holds, so guidance kept on it holds through a deepening search.
+   * The rows the list shows: `listedEngineMoves` of its top three. The
+   * caller lists them, as it builds `stepRows`, because its previews and
+   * step rows need them before guidance runs.
    */
   readonly top?: readonly Candidate[];
   /** Its search has finished, so `best` won't change. */
