@@ -39,7 +39,7 @@ export interface NextMoves {
  * sacrifice" that draws Bxh7+ names Bxh7+.
  */
 export const namedMoves = (lesson: Lesson, shown: NotePlace): Names =>
-  cached(named, shown.note, `${shown.after}|${shown.before ?? ''}`, () => {
+  cached(namedIn(lesson), shown.note, `${shown.after}|${shown.before ?? ''}`, () => {
     const parts = noteParts(lesson, shown);
     // A square in a list ("h6 and g5", "Nc3 and e4") is a move where the list's first is.
     const squares: SquareName[] = [];
@@ -71,7 +71,18 @@ const MOVE_WORDS =
 /** The words between two squares of one list: "h6 and g5", "d5 or g6", "a4, b4". */
 const LISTED = /^\s*(?:,\s*)?(?:and|or)?\s*$/i;
 
-const named = new WeakMap<BoardNote, Map<string, Names>>();
+/**
+ * `namedMoves`'s values for `lesson`'s notes. Keyed by the lesson too: a
+ * mention is placed by its guide (`noteParts`), and saved set-ups make a new
+ * lesson on the same notes.
+ */
+function namedIn(lesson: Lesson): WeakMap<BoardNote, Map<string, Names>> {
+  let byNote = named.get(lesson);
+  if (!byNote) named.set(lesson, (byNote = new WeakMap()));
+  return byNote;
+}
+
+const named = new WeakMap<Lesson, WeakMap<BoardNote, Map<string, Names>>>();
 
 /**
  * The moves `idea` draws as arrows, as `ideaDrawings` (src/lesson/drawings.ts)

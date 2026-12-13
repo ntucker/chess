@@ -12,6 +12,14 @@ describe('namedMoves', () => {
   const names = (note: BoardNote) => [...namedMoves(SAMPLE, { note, after }).moves].sort();
   const squares = (note: BoardNote) => [...namedMoves(SAMPLE, { note, after }).squares];
 
+  it('places a move by the lesson it is asked for, even on the same note', () => {
+    // ...Bg6 is legal only once the guide has played ...Bf5.
+    const note = { text: 'Later, ...Bg6 keeps the bishop.' };
+    const bg6 = uci(...ADVANCE, 'Bf5', 'Nf3', 'Bg6');
+    expect(namedMoves(SAMPLE, { note, after }).moves).toContain(bg6);
+    expect(namedMoves({ ...SAMPLE, positions: {} }, { note, after }).moves).not.toContain(bg6);
+  });
+
   it('takes the moves its text names, as the idea card places them', () => {
     expect(names({ text: 'Strike with ...c5 now.' })).toEqual([uci(...ADVANCE, 'c5')]);
     // A square is no move.
