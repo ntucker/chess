@@ -168,7 +168,8 @@ export function useLesson(
   // Warm once a line picks the opening, so it's ready before the guide runs
   // out, even with auto play off for now. Not while the openings are picked,
   // where nobody replies: the start page doesn't download Maia's network
-  // (1 MB). A first move that leaves every lesson waits on that load once.
+  // (1 MB). So a first move that leaves every lesson starts that load, and
+  // the opponent's first reply waits on it.
   useWarmOpponent(picking ? undefined : opponent);
   const view = useMemo(
     () => lessonView({ lesson, line: moves, ply: shownPly, opponent }),

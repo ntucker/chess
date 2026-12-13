@@ -125,7 +125,7 @@ describe('useLesson replies', () => {
 });
 
 describe('useLesson opponent warm-up', () => {
-  it('warms the opponent once a line picks the opening, not while the openings are picked', async () => {
+  it('warms no opponent while the openings are picked, and the opponent after', async () => {
     const renderSlav = (...sans: string[]) =>
       act(async () => render(<Lesson start={uciLine(...sans)} of={FIXTURE_LESSONS.slav} />));
     root = createRoot();

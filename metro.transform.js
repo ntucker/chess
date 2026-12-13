@@ -10,10 +10,6 @@ const expo = require(require('expo/metro-config').unstable_transformerPath);
 // Below about this size, V8 finds the object as quick (its own advice).
 const MIN_BYTES = 10 * 1024;
 
-// The rest (the cache key, minifying) stays Expo's, which Metro reads from
-// this module when Expo's CLI doesn't supply its own.
-module.exports = { ...expo, transform };
-
 function transform(config, projectRoot, filename, data, options) {
   if (options.platform === 'web' && filename.endsWith('.json') && data.length >= MIN_BYTES) {
     const json = JSON.stringify(JSON.parse(data.toString('utf8')));
@@ -22,3 +18,7 @@ function transform(config, projectRoot, filename, data, options) {
   }
   return expo.transform(config, projectRoot, filename, data, options);
 }
+
+// The rest (the cache key, minifying) stays Expo's, which Metro reads from
+// this module when Expo's CLI doesn't supply its own.
+module.exports = { ...expo, transform };
