@@ -128,6 +128,19 @@ describe('useMoveQualities', () => {
     expect(labels()).toEqual(['best', 'blunder', 'best']);
   });
 
+  it('keeps the same labels through every depth of a search that finishes none', async () => {
+    await render(3);
+    await store([], analysis(0, [['e2e4', 30]]));
+    const labelled = renders.at(-1);
+    const rendered = renders.length;
+    await store(['e2e4', 'e7e5'], analysis(2, [['g1f3', 40]], false));
+    await store(['e2e4', 'e7e5'], analysis(2, [['g1f3', 45]], false));
+    expect(renders.length).toBeGreaterThan(rendered);
+    expect(renders.at(-1)).toBe(labelled);
+    await store(['e2e4', 'e7e5'], analysis(2, [['g1f3', 45]]));
+    expect(renders.at(-1)).not.toBe(labelled);
+  });
+
   it('labels book moves by their book label without asking the engine', async () => {
     await render(2, [undefined, 'book', 'opportunity']);
     expect(mockSearched).toEqual([]);

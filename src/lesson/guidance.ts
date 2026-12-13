@@ -145,7 +145,10 @@ export type LessonSwitches = Pick<Settings, 'auto' | 'showMoves' | 'showTraps'>;
 export interface EngineView {
   /** Its first line's move: the best. */
   readonly best?: Uci;
-  /** Its top three moves, best first, as rows (`engineCandidates`). */
+  /**
+   * Its rows the list shows (`listedEngineMoves` of its top three), which an
+   * analysis that only deepens leaves the same array.
+   */
   readonly top?: readonly Candidate[];
   /** Its search has finished, so `best` won't change. */
   readonly final?: boolean;
@@ -302,6 +305,7 @@ export interface Guidance {
 
 const NO_VERDICTS: ReadonlyMap<Uci, EngineVerdict> = new Map();
 const NO_OPPORTUNITIES: ReadonlySet<Uci> = new Set();
+const NO_ROWS: readonly Candidate[] = [];
 
 /** Whether "Arrows" changes anything in `mode`: only in Explore. */
 export const movesSwitchApplies = (mode: LessonMode) => mode === 'explore';
@@ -459,7 +463,7 @@ export function listedEngineMoves(
     !view.learnerToMove &&
     best !== undefined &&
     tagsBest(view, final, best.move.uci);
-  return listsBest ? [best] : [];
+  return listsBest ? [best] : NO_ROWS;
 }
 
 /**
@@ -535,7 +539,7 @@ export function guidance(input: GuidanceInput): Guidance {
     .filter(({ note }) => note.ideas?.some((idea) => drawsOnBoard(idea) && allowed(idea)))
     .map(({ note }) => note);
   const pointedNote = !playing && pointed && pointable.includes(pointed) ? pointed : undefined;
-  const top = listedEngineMoves(view, mode, picking, engine?.top ?? [], engine?.final);
+  const top = engine?.top ?? NO_ROWS;
   const added = input.stepRows ?? [];
   const board = boardShown({
     candidates,

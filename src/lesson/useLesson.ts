@@ -318,22 +318,53 @@ export function useLesson(
     [judgedText],
   );
   const previewOf = (at: Pointer) => preview(lesson, view, at, [...top, ...added]);
-  const shown = guidance({
-    view,
-    mode,
-    switches: settings,
-    picking,
-    preview: pointer && previewOf(pointer),
-    // A dragged piece, or else one a click selected.
-    lifted: pointer?.at === 'drag' ? pointer.from : here?.selected,
-    pointed: here?.note,
-    playing: playing?.played,
-    engine: { best: lines?.[0].uci, top: engineRows, final, verdicts },
-    refutation: game.refutation,
-    quality: game.quality,
-    steps: shownSteps,
-    stepRows: added,
-  });
+  const previewed = useMemo(
+    () => pointer && preview(lesson, view, pointer, [...top, ...added]),
+    [pointer, lesson, view, top, added],
+  );
+  // A dragged piece, or else one a click selected.
+  const lifted = pointer?.at === 'drag' ? pointer.from : here?.selected;
+  const best = lines?.[0].uci;
+  const { refutation, quality } = game;
+  // Memoized by hand, since the hooks below end the React Compiler's scopes:
+  // the same guidance through every depth of a search that changes none of
+  // this, so the screen built from it redraws nothing.
+  const shown = useMemo(
+    () =>
+      guidance({
+        view,
+        mode,
+        switches: settings,
+        picking,
+        preview: previewed,
+        lifted,
+        pointed: here?.note,
+        playing: playing?.played,
+        engine: { best, top, final, verdicts },
+        refutation,
+        quality,
+        steps: shownSteps,
+        stepRows: added,
+      }),
+    [
+      view,
+      mode,
+      settings,
+      picking,
+      previewed,
+      lifted,
+      here?.note,
+      playing?.played,
+      best,
+      top,
+      final,
+      verdicts,
+      refutation,
+      quality,
+      shownSteps,
+      added,
+    ],
+  );
   // The cue is felt as it lands: when the opponent plays the mistake, not
   // when the board steps back onto it or the screen opens there. A mistake
   // the learner plays for the other side already ticks as their move.
@@ -357,9 +388,11 @@ export function useLesson(
     return after ? 'started' : 'none';
   });
   useSearch('stockfish', judging ? lineAfter(judging) : null);
-  const frames = shown.playing
-    ? ideaPlayback(shown.playing.idea, parsePositionKey(shown.playing.at)!)
-    : [];
+  const frames = useMemo(
+    () =>
+      shown.playing ? ideaPlayback(shown.playing.idea, parsePositionKey(shown.playing.at)!) : [],
+    [shown.playing],
+  );
   // An idea the guidance no longer shows (the mode or a switch changed) stops,
   // or its peek would hold the board with no controls to end it.
   if (playing && !shown.playing) dispatch({ type: 'stop' });
@@ -387,15 +420,13 @@ export function useLesson(
     if (canMove) game.play(uci);
   };
   const play = (candidate: Candidate) => playMove(candidate.move.uci);
+  // By hand like `shown`, so the board redraws only when what it shows changes.
+  const drawn = useMemo(
+    () => lessonBoard({ side: lesson.side, key, guidance: shown, current, canMove, frame }),
+    [lesson.side, key, shown, current, canMove, frame],
+  );
   const board: Omit<BoardProps, 'dom'> = {
-    ...lessonBoard({
-      side: lesson.side,
-      key,
-      guidance: shown,
-      current,
-      canMove,
-      frame,
-    }),
+    ...drawn,
     // As the game records it, so a king dropped on its rook is the book castle.
     onMove: (from, to) => {
       const uci = dropMove(current.fen, from, to);

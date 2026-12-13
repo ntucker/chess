@@ -155,7 +155,7 @@ interface BoardColumnProps {
 export function BoardColumn({
   game,
   rival,
-  lastMover = rival.name,
+  lastMover,
   player,
   board,
   onSwap,
@@ -242,7 +242,7 @@ export function BoardColumn({
           {ending ? (
             <EndingCard
               ending={ending}
-              rival={lastMover}
+              rival={lastMover ?? rival.name}
               orientation={side}
               aside={aside !== undefined}
             />
