@@ -14,7 +14,11 @@ describe('namedMoves', () => {
     expect(names({ text: 'The d4 pawn is the base.' })).toEqual([]);
   });
 
-  it('takes the moves its ideas play, threaten, plan or break with', () => {
+  it("takes a square as the learner's next pawn move there", () => {
+    expect(names({ text: 'Strike with c5 now.' })).toEqual(['c6c5']);
+  });
+
+  it('takes the moves its ideas draw as arrows', () => {
     const note: BoardNote = {
       text: 'Ideas.',
       ideas: [
@@ -29,9 +33,22 @@ describe('namedMoves', () => {
           ],
         },
         { type: 'structure', side: 'black', features: [{ kind: 'pawnBreak', move: 'c6c5' }] },
+        { type: 'purpose', from: 'd5', relation: 'attacks', targets: ['e4'] },
+        { type: 'trap', moves: ['c8g4', 'd1b3', 'b7b6', 'f3e5'], learnerFalls: true },
       ],
     };
-    expect(names(note)).toEqual(['b8f5', 'c6c5', 'c8f5', 'c8g6', 'e7e6', 'f1d3', 'g1f3']);
+    // A line draws only its first move, and a trap its first two: the rest plays back.
+    expect(names(note)).toEqual([
+      'b8f5',
+      'c6c5',
+      'c8f5',
+      'c8g4',
+      'c8g6',
+      'd1b3',
+      'd5e4',
+      'e7e6',
+      'f1d3',
+    ]);
   });
 });
 

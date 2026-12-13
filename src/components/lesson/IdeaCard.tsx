@@ -39,6 +39,12 @@ interface Props {
   /** Where the move previewed leads, which a compact card's lead names after `title`. */
   readonly leadsTo?: string;
   readonly notes: readonly NotePlace[];
+  /**
+   * The move each of `notes` from an earlier card was on, which leads its
+   * words: Practice shows a note that named the learner's next move once it's
+   * played, after the board's own (`Guidance.waited`). Example: "4.Bxc6".
+   */
+  readonly movesOf?: ReadonlyMap<NotePlace, string>;
   /** What the card says when it has no notes, in place of a hint to point at a move. */
   readonly empty?: string;
   /** The learner's side: a note's kind takes its color from the board's drawings. */
@@ -77,6 +83,7 @@ export function IdeaCard({
   title,
   leadsTo,
   notes,
+  movesOf,
   empty = 'No notes here. Point at a move to see what it aims for.',
   learner,
   playback,
@@ -118,7 +125,7 @@ export function IdeaCard({
               pointed={shown.note === pointed}
               onPoint={onPoint}
               onLeave={onLeave}
-              lead={index === 0 ? lead : undefined}
+              lead={noteLead(movesOf?.get(shown)) ?? (index === 0 ? lead : undefined)}
               density={density}
             />
           ))}
@@ -132,6 +139,9 @@ export function IdeaCard({
     </Stack>
   );
 }
+
+/** "On 4.Bxc6:", leading the words of a note from an earlier card, the move it was on. */
+const noteLead = (move: string | undefined) => (move ? <Lead>{`On ${move}: `}</Lead> : undefined);
 
 /** A compact card's title, leading a note's words: the accent's italic, a little larger than them. */
 function Lead({ children }: { readonly children: string }) {

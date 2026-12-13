@@ -11,7 +11,7 @@ import type { ScoresheetOpener } from '@/components/ScoresheetPage';
 import { sideNames } from '@/components/review/reviewView';
 import type { BoardColumn } from '@/components/Stage';
 import { gameLink, type GameLinkTarget } from '@/game/origin';
-import { type Color, colorName, opposite, sanAt } from '@/game/replay';
+import { type Color, colorName, opposite, sanAt, shownMove } from '@/game/replay';
 import { type GameStore, useShownLine } from '@/game/useGame';
 import {
   listsOpportunities,
@@ -526,6 +526,9 @@ export function useLessonScreen({
           leadsTo: preview && leadsTo(preview),
           empty: preview && noNotesText(preview.san, guidance.verdicts?.get(preview.move.uci)),
           notes: guidance.notes,
+          movesOf: new Map(
+            guidance.waited.map((shown) => [shown, moveOf(view.keys, game.moves, shown.ply)]),
+          ),
           learner,
           playback,
           pointable: guidance.pointable,
@@ -725,3 +728,7 @@ function useCueFacts(lesson: Lesson, cue: Cue | undefined, band: number | undefi
     };
   }, [lesson, cue, band]);
 }
+
+/** The move that led to the line's `ply`th position, numbered: "4.Bxc6" ("Start" before any). */
+const moveOf = (keys: readonly PositionKey[], moves: readonly string[], ply: number) =>
+  shownMove(ply ? sanAt(keys[ply - 1], moves[ply - 1]) : undefined, ply);

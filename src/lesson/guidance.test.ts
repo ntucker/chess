@@ -126,7 +126,7 @@ const quietView = (view: LessonView): LessonView => ({
   ...view,
   notes: view.notes.map(quietNote),
   playedFrom: view.playedFrom.map(quietNote),
-  earlier: view.earlier.map(quietNote),
+  waited: [],
 });
 
 /** What a guidance shows, in words: candidates by SAN, notes by kind, ideas by type. */
@@ -392,7 +392,12 @@ describe('guidance', () => {
 
   describe('Practice', () => {
     it("hides every hint on the learner's turn, keeping only the move just played", () => {
-      const learner = shown(ADVANCE, 'practice', {}, { pointer: { at: 'row', uci: 'c8f5' } });
+      const learner = shown(
+        ADVANCE,
+        'practice',
+        {},
+        { pointer: { at: 'row', uci: 'c8f5' }, quiet: true },
+      );
       expect(summary(learner)).toEqual({
         candidates: [],
         preview: undefined,
@@ -532,7 +537,7 @@ describe('guidance', () => {
         }).notes;
       expect(practice(true)).toHaveLength(1);
       expect(practice(false)).toEqual([]);
-      expect(summary(shown(ADVANCE, 'practice')).notes).toEqual(['move']);
+      expect(summary(shown(ADVANCE, 'practice', {}, { quiet: true })).notes).toEqual(['move']);
     });
 
     it("keeps a previewed reply's next position notes off the card with auto play off, as on the learner's turn", () => {
@@ -893,6 +898,25 @@ describe("in Practice, a note naming the learner's next move", () => {
     );
   });
 
+  it("stays through the learner's next turn, as the move it was on, then goes", () => {
+    // With auto play on, White's 5.d3 comes at once: the note stays.
+    const next = at(BERLIN, [...BB5, 'Bxc6', 'dxc6', 'd3'], 'practice');
+    expect(next.waited).toContainEqual(expect.objectContaining({ ply: 7, freed: 8 }));
+    expect(texts(next)).toContainEqual(expect.stringMatching(RETAKE));
+    expect(texts(at(BERLIN, [...BB5, 'Bxc6', 'dxc6', 'd3', 'Bd6'], 'practice'))).not.toContainEqual(
+      expect.stringMatching(RETAKE),
+    );
+  });
+
+  it("keeps a trap's warning that names no move of the learner's", () => {
+    // White's Ruy Lopez: the warning on 3...Nb4 draws Nxe5 Qg5; its line plays back O-O later.
+    const lesson = readShippedLesson('ruy-lopez');
+    const warning = /Don't grab e5 yet/;
+    expect(texts(at(lesson, ['e4', 'e5', 'Nf3', 'Nc6', 'Bb5', 'Nb4'], 'practice'))).toContainEqual(
+      expect.stringMatching(warning),
+    );
+  });
+
   it('waits on a reply previewed with auto play off too', () => {
     const view = viewAfter(BERLIN, BB5);
     const previewed = preview(BERLIN, view, { at: 'row', uci: uci(...BB5, 'Bxc6') }, []);
@@ -934,6 +958,10 @@ describe("in Practice, a note naming the learner's next move", () => {
     // 3...Bf5's names 4...e6 and 5...c5: after 4...e6, c5 is still to play.
     const bishop = /Your light bishop gets out/;
     expect(texts(shown([...ADVANCE, 'Bf5', 'Nf3', 'e6'], 'practice'))).not.toContainEqual(
+      expect.stringMatching(bishop),
+    );
+    // Once none of its moves is next, it shows, however long it waited.
+    expect(texts(shown([...ADVANCE, 'Bf5', 'Nf3', 'e6', 'Be2', 'c5'], 'practice'))).toContainEqual(
       expect.stringMatching(bishop),
     );
   });

@@ -41,6 +41,6 @@ describe('OpportunityCard', () => {
   });
 
   it('says which payoff move the learner missed after punishing it', () => {
-    expect(cardText({ payoff: 'Qxe5' })).toContain('You punished Bc4 with Qa5+, then missed Qxe5.');
+    expect(cardText({ payoff: 'Qxe5' })).toContain('You punished Bc4 with Qa5+, but missed Qxe5.');
   });
 });

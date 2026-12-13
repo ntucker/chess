@@ -68,10 +68,7 @@ interface OpportunityProps {
  */
 export function OpportunityCard({ found, mistake, reply, tried, payoff, notes }: OpportunityProps) {
   return (
-    <ToneCard
-      tone={found && !payoff ? 'success' : 'danger'}
-      heading={opportunityHeading({ found, mistake, reply, tried, payoff })}
-    >
+    <ToneCard {...opportunityTone({ found, mistake, reply, tried, payoff })}>
       {notes.map((note) => (
         <PastNote key={shownNoteKey(note.shown)} {...note} />
       ))}
@@ -79,21 +76,31 @@ export function OpportunityCard({ found, mistake, reply, tried, payoff, notes }:
   );
 }
 
-function opportunityHeading({
+/** The card's tone and heading: green only when the learner played the whole line. */
+function opportunityTone({
   found,
   mistake,
   reply,
   tried,
   payoff,
-}: Omit<OpportunityProps, 'notes'>): ComponentProps<typeof ToneCard>['heading'] {
+}: Omit<OpportunityProps, 'notes'>): Pick<ComponentProps<typeof ToneCard>, 'tone' | 'heading'> {
   if (!found)
-    return { icon: 'close-circle', title: `${mistake} was a mistake: ${reply} punishes it.` };
+    return {
+      tone: 'danger',
+      heading: { icon: 'close-circle', title: `${mistake} was a mistake: ${reply} punishes it.` },
+    };
   if (payoff)
     return {
-      icon: 'close-circle',
-      title: `You punished ${mistake} with ${tried}, then missed ${payoff}.`,
+      tone: 'danger',
+      heading: {
+        icon: 'close-circle',
+        title: `You punished ${mistake} with ${tried}, but missed ${payoff}.`,
+      },
     };
-  return { icon: 'checkmark-circle', title: `You punished ${mistake} with ${tried}.` };
+  return {
+    tone: 'success',
+    heading: { icon: 'checkmark-circle', title: `You punished ${mistake} with ${tried}.` },
+  };
 }
 
 const styles = StyleSheet.create({

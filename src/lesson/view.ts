@@ -57,6 +57,18 @@ export interface ShownNote extends NotePlace {
   readonly givesAway: boolean;
 }
 
+/** A note Practice held on its card (`ShownNote.givesAway`), and when it stopped giving a move away. */
+export interface WaitedNote extends ShownNote {
+  /** The card it was on: the position after `ply` moves. */
+  readonly ply: number;
+  /**
+   * The first ply since then where it names none of the learner's next moves,
+   * up to the board; none while it still names one. Example: the Berlin's note
+   * on 4.Bxc6, "retake with dxc6", stops at 4...dxc6.
+   */
+  readonly freed?: number;
+}
+
 /**
  * A trap the line fell into: its tempting move and the punishing reply are
  * played. The rest of its sequence is only played back.
@@ -104,8 +116,8 @@ export interface LessonView {
    * in: the move into it, then its own. A trap whose mistake led here is among them.
    */
   readonly playedFrom: readonly ShownNote[];
-  /** The idea card's `notes` a move before `playedFrom`'s: two moves back. */
-  readonly earlier: readonly ShownNote[];
+  /** The notes of the line's cards before the board's that gave a move away there. */
+  readonly waited: readonly WaitedNote[];
   /** The moves the learner's side plays next from the board (`nextMoves`). */
   readonly next: ReadonlySet<Uci>;
   /**
@@ -140,7 +152,7 @@ export function lessonView({ lesson, line, ply, opponent }: LessonViewInput): Le
     candidates: candidates(lesson, key, opponentBand(lesson, opponent)),
     notes: arrivalNotes(lesson, keys, guideMoves, ply),
     playedFrom: ply === 0 ? [] : arrivalNotes(lesson, keys, guideMoves, ply - 1),
-    earlier: ply < 2 ? [] : arrivalNotes(lesson, keys, guideMoves, ply - 2),
+    waited: waitedNotes(lesson, keys, guideMoves, ply),
     next: nextMoves(lesson, key),
     guideMoves,
     trap: landedTrap(lesson, line, ply, keys, guideMoves),
@@ -345,7 +357,7 @@ function shownNote(lesson: Lesson, place: NotePlace): ShownNote {
   return {
     ...place,
     names,
-    givesAway: names.size > 0 && namesAny(names, nextMoves(lesson, place.after)),
+    givesAway: namesAny(names, nextMoves(lesson, place.after)),
   };
 }
 
@@ -357,6 +369,24 @@ const arrivalNotes = (
   ply: number,
 ): ShownNote[] =>
   arrivalPlaces(lesson, keys, guideMoves, ply).map((place) => shownNote(lesson, place));
+
+/** `LessonView.waited`: each card's notes before `ply` that gave a move away, and when that stopped. */
+function waitedNotes(
+  lesson: Lesson,
+  keys: readonly PositionKey[],
+  guideMoves: readonly (LessonMove | undefined)[],
+  ply: number,
+): WaitedNote[] {
+  const nexts = keys.slice(0, ply + 1).map((key) => nextMoves(lesson, key));
+  return nexts.slice(0, -1).flatMap((_, at) =>
+    arrivalNotes(lesson, keys, guideMoves, at)
+      .filter(({ givesAway }) => givesAway)
+      .map((shown) => {
+        const freed = nexts.findIndex((next, n) => n > at && !namesAny(shown.names, next));
+        return { ...shown, ply: at, ...(freed !== -1 && { freed }) };
+      }),
+  );
+}
 
 function arrivalPlaces(
   lesson: Lesson,
