@@ -4,7 +4,7 @@ import icons from '@/assets/fonts/Icons.json';
 
 /**
  * The app's icons: Ionicons' glyphs that `ICONS` in scripts/make-icon-font.py
- * names, from a font of only those (11 KB, where all of Ionicons is 390 KB).
+ * names, from a font of only those (14 KB, where all of Ionicons is 390 KB).
  * Takes Ionicons' props; a name the font lacks is a type error.
  *
  * ```tsx
