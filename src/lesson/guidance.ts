@@ -145,7 +145,11 @@ export type LessonSwitches = Pick<Settings, 'auto' | 'showMoves' | 'showTraps'>;
 export interface EngineView {
   /** Its first line's move: the best. */
   readonly best?: Uci;
-  /** Its top three moves, best first, as rows (`engineCandidates`). */
+  /**
+   * The rows the list shows: `listedEngineMoves` of its top three. The
+   * caller lists them, as it builds `stepRows`, because its previews and
+   * step rows need them before guidance runs.
+   */
   readonly top?: readonly Candidate[];
   /** Its search has finished, so `best` won't change. */
   readonly final?: boolean;
@@ -302,6 +306,7 @@ export interface Guidance {
 
 const NO_VERDICTS: ReadonlyMap<Uci, EngineVerdict> = new Map();
 const NO_OPPORTUNITIES: ReadonlySet<Uci> = new Set();
+const NO_ROWS: readonly Candidate[] = [];
 
 /** Whether "Arrows" changes anything in `mode`: only in Explore. */
 export const movesSwitchApplies = (mode: LessonMode) => mode === 'explore';
@@ -434,7 +439,7 @@ const tagsBest = (view: LessonView, final: boolean | undefined, uci: Uci) =>
   view.place !== 'inside' || (final === true && !isCandidate(view, uci));
 
 /**
- * Stockfish's rows the list shows, from its top three (`EngineView.top`), in
+ * Stockfish's rows the list shows (`EngineView.top`), from its top three, in
  * Explore: past the guide's moves all three, in the
  * candidates' place (`listsTopMoves`); inside, on the opponent's turn, its
  * best after the candidates, when the board tags it (`tagsBest`). The
@@ -459,7 +464,7 @@ export function listedEngineMoves(
     !view.learnerToMove &&
     best !== undefined &&
     tagsBest(view, final, best.move.uci);
-  return listsBest ? [best] : [];
+  return listsBest ? [best] : NO_ROWS;
 }
 
 /**
@@ -535,7 +540,7 @@ export function guidance(input: GuidanceInput): Guidance {
     .filter(({ note }) => note.ideas?.some((idea) => drawsOnBoard(idea) && allowed(idea)))
     .map(({ note }) => note);
   const pointedNote = !playing && pointed && pointable.includes(pointed) ? pointed : undefined;
-  const top = listedEngineMoves(view, mode, picking, engine?.top ?? [], engine?.final);
+  const top = engine?.top ?? NO_ROWS;
   const added = input.stepRows ?? [];
   const board = boardShown({
     candidates,

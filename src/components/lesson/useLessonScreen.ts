@@ -291,6 +291,10 @@ export function useLessonScreen({
     opened: openedSetup?.guide,
     stepSources,
   });
+  const { acts, opportunity } = guidance;
+  // The screen's last hook: what follows is worked out from these, and the
+  // React Compiler memoizes none of what a hook call splits.
+  const cueFacts = useCueFacts(lesson, acts?.cue ?? opportunity, opponentBand(lesson, opponent));
   // Not `game`, which changes every move, so the header's restart changes only with `runsGuide`.
   const { newGame } = game;
   const learner = lesson.side;
@@ -305,13 +309,11 @@ export function useLessonScreen({
       ? guideLine.slice(0, pickingMoves(index, learner, guideLine))
       : undefined;
   const preview = previewedCandidate(guidance.preview);
-  const { acts, opportunity } = guidance;
   const trap = guidance.trapIn === 'card' ? guidance.trap : undefined;
   const pastNote = (shown: ShownNote) => ({ lesson, shown, learner, playback });
   // The guide's note on the cue's mistake, once its punishment lands.
   const mistakeNote =
     guidance.trapIn === 'cue' && guidance.trap ? pastNote(guidance.trap.note) : undefined;
-  const cueFacts = useCueFacts(lesson, acts?.cue ?? opportunity, opponentBand(lesson, opponent));
   const cueStatus = acts && cueFacts && { replied: acts.replied, payoff: acts.payoff, ...cueFacts };
   // A guide opens with the whole game where it is.
   const openGuide = (key: PositionKey) => {

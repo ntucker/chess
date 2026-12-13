@@ -4,18 +4,22 @@ import {
   type Manager,
   type Middleware,
   type State,
+  useController,
   useQuery,
   useSubscription,
 } from '@data-client/react';
+import { useState } from 'react';
 import { Endpoint, Entity } from '@data-client/rest';
 
-import { useInFront } from '@/context/inFront';
+import { useHeldState, useInFront } from '@/context/inFront';
 import type { WatchOptions } from '@/engine/uciEngine';
 import {
   type Analysis,
   type AnalysisLine,
   type EvaluationEngine,
   finalAnalysis,
+  type FinalAnalysis,
+  finalOnly,
   isFinal,
   resultEvaluation,
   settledAnalysis,
@@ -231,6 +235,34 @@ export const storedAnalyses = (
   lines: readonly (readonly string[])[],
   state: State<unknown>,
 ) => lines.map((line) => ctrl.get(PositionAnalysis, analysisKey(engine, line), state));
+
+/**
+ * `engine`'s final analysis of the position after each of `lines`
+ * (`finalOnly`), as far as the screen's store has them (`useHeldState`): the
+ * same array until one of them changes. Every depth of every search writes
+ * the store, so what is worked out from it holds through those that finish
+ * none of these.
+ *
+ * ```ts
+ * const analyses = useFinalAnalyses('stockfish', lines);
+ * const labels = useMemo(() => analyses.map(label), [analyses]);
+ * ```
+ */
+export function useFinalAnalyses(
+  engine: EvaluationEngine,
+  lines: readonly (readonly string[])[],
+): readonly (FinalAnalysis | undefined)[] {
+  const ctrl = useController();
+  const state = useHeldState();
+  const finals = storedAnalyses(ctrl, engine, lines, state).map(finalOnly);
+  const [kept, setKept] = useState(finals);
+  if (sameItems(kept, finals)) return kept;
+  setKept(finals);
+  return finals;
+}
+
+const sameItems = <T>(a: readonly T[], b: readonly T[]) =>
+  a.length === b.length && a.every((item, n) => Object.is(item, b[n]));
 
 /**
  * Why `search` of the position after `line` gave up (the engine stopped on
