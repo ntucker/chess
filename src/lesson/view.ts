@@ -68,9 +68,9 @@ export interface GiveawayNote extends ShownNote, NoteFrom {
   /** The card it was on: the position after `ply` moves. */
   readonly ply: number;
   /**
-   * Whether it names the learner's next moves at each ply from its card
-   * (index 0, true) to the board. Example: the Berlin's note on 4.Bxc6,
-   * "retake with dxc6", names them until 4...dxc6: `[true, false]` there.
+   * Whether it names the learner's next moves at each ply from its card to
+   * the board. Example: the Berlin's note on 4.Bxc6, "retake with dxc6",
+   * names them until 4...dxc6: `[true, false]` there.
    */
   readonly holds: readonly boolean[];
 }

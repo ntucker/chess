@@ -890,6 +890,13 @@ const waits = (shown: ShownNote) => shown.givesAway && !hasTrap(shown.note);
  */
 const FREED_WITHIN = 3;
 
+/** How many plies more a note freed unread (`freedAt`) may take to come back: the learner's next turn. */
+const UNREAD_GRACE = 2;
+
+/** Whether the learner was to move after `ply` moves of the board's line. */
+const learnerTurnAt = (view: LessonView, ply: number) =>
+  (view.ply - ply) % 2 === 0 ? view.learnerToMove : !view.learnerToMove;
+
 /**
  * In Practice, the notes an earlier card held (`waits`, `LessonView.gaveAway`),
  * as news of the move that freed them (`freedAt`), so an opponent's reply
@@ -927,13 +934,6 @@ function freedAt(view: LessonView, { ply, holds }: GiveawayNote): number | undef
   const next = freedFrom(first + 2);
   return next !== -1 && next <= FREED_WITHIN + UNREAD_GRACE ? ply + next : undefined;
 }
-
-/** How many plies more a note freed unread (`freedAt`) may take to come back: the learner's next turn. */
-const UNREAD_GRACE = 2;
-
-/** Whether the learner was to move after `ply` moves of the board's line. */
-const learnerTurnAt = (view: LessonView, ply: number) =>
-  (view.ply - ply) % 2 === 0 ? view.learnerToMove : !view.learnerToMove;
 
 /**
  * Whether `shown`, a note on the other side's mistake, would name the

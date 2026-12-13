@@ -48,10 +48,10 @@ export const namedMoves = (lesson: Lesson, shown: NotePlace): Names =>
       if (typeof part === 'string') return;
       const words = parts[n - 1];
       const before = typeof words === 'string' ? words : '';
-      const square =
+      const movedTo =
         part.kind === 'square' && (MOVE_WORDS.test(before) || (listed && LISTED.test(before)));
-      if (square) squares.push(...part.lit);
-      listed = square || part.kind === 'move';
+      if (movedTo) squares.push(...part.lit);
+      listed = movedTo || part.kind === 'move';
     });
     return {
       moves: new Set([
