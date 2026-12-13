@@ -13,7 +13,7 @@
 import type { SquareName } from 'chessops/types';
 
 import type { Drag } from '@/board/pointer';
-import { dropMove, parsePositionKey, sanAt, shownMove } from '@/game/replay';
+import { dropMove, keyTurn, parsePositionKey, sanAt, shownMove } from '@/game/replay';
 import { type Cue, lineCue } from '@/opportunity/cue';
 import type { Opponent } from '@/opponent/opponent';
 
@@ -390,7 +390,7 @@ function giveawayNotes(
 ): GiveawayNote[] {
   const nexts = keys.slice(0, ply + 1).map((key) => nextMoves(lesson, key));
   const cards = keys.slice(0, ply).map((_, at) => arrivalNotes(lesson, keys, guideMoves, at));
-  const learnerAt = (at: number) => parsePositionKey(keys[at])!.turn === lesson.side;
+  const learnerAt = (at: number) => keyTurn(keys[at]) === lesson.side;
   return nexts.slice(0, -1).flatMap((next, at) => {
     // The learner's position's own notes are news of the learner's move, on the next card.
     const own = cards[at].filter(

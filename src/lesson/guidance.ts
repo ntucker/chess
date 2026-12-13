@@ -128,7 +128,7 @@ import { cached } from './cache';
 import { drawsOnBoard } from './drawings';
 import type { PositionKey, Uci } from './lesson';
 import type { BoardIdea, BoardNote } from './mistakes';
-import { namesAny } from './named';
+import { namesAny, type NextMoves } from './named';
 import type { TrapStep } from './opportunityGuide';
 import { type Candidate, mainCandidate, moveCandidates } from './select';
 import type { MarkedTrap } from './trapMarks';
@@ -865,9 +865,9 @@ function practiceNotes(view: LessonView, showTraps: boolean): readonly ShownNote
   const kept = view.notes.filter((shown) => !waits(shown));
   // Of the position the move was played in, its own notes, which would have
   // hinted at it: the rest were news a move ago. They are this card's, so
-  // any naming the learner's next move waits (`gaveAway`, `freedNotes`).
+  // they wait as its own do; `LessonView.gaveAway` keeps those that wait.
   const playedIn = view.playedFrom.filter(
-    (shown) => isPositionNote(shown) && !(namesAny(shown.names, view.next) && !hasTrap(shown.note)),
+    (shown) => isPositionNote(shown) && !waitsFor(shown, view.next),
   );
   return [
     ...kept.filter((shown) => !isPositionNote(shown)),
@@ -882,6 +882,10 @@ function practiceNotes(view: LessonView, showTraps: boolean): readonly ShownNote
  * follows "show traps" (`beforeMove`).
  */
 const waits = (shown: ShownNote) => shown.givesAway && !hasTrap(shown.note);
+
+/** `waits`, for a note of another card, against the board's next moves `next`. */
+const waitsFor = (shown: ShownNote, next: NextMoves) =>
+  namesAny(shown.names, next) && !hasTrap(shown.note);
 
 /**
  * How many plies after its card a note that waited may come back: past that
@@ -898,7 +902,7 @@ const learnerTurnAt = (view: LessonView, ply: number) =>
   (view.ply - ply) % 2 === 0 ? view.learnerToMove : !view.learnerToMove;
 
 /**
- * In Practice, the notes an earlier card held (`waits`, `LessonView.gaveAway`),
+ * In Practice, the notes an earlier card held (`LessonView.gaveAway`),
  * as news of the move that freed them (`freedAt`), so an opponent's reply
  * with auto play on doesn't take them away, unless they name the next move
  * again. A cue's mistake's notes show on its card (`mistakeNotes`), and a
@@ -912,7 +916,7 @@ const freedNotes = (view: LessonView, switches: LessonSwitches): readonly Giveaw
       !hasTrap(shown.note) &&
       freed !== undefined &&
       newsShown(view, freed) &&
-      !namesAny(shown.names, view.next) &&
+      !waitsFor(shown, view.next) &&
       !(shown.ply === view.cue?.ply && heldNote(shown)) &&
       shown.note !== view.trap?.note.note &&
       trapsAllow(switches.showTraps)(shown)
@@ -1030,15 +1034,15 @@ export function cueActs(view: LessonView, mode: LessonMode, picking: boolean): A
 /**
  * Whether the learner's answer to `cue` still shows: from that move along
  * the line's moves the game plays, and as news of the last of them where it
- * ends the answer's story: the whole line played, or a move off it by either
- * side, so a find reads as long as a miss.
+ * ends the answer's story: the whole line played, or a move off it before
+ * then by either side, so a find reads as long as a miss.
  */
 function answerShown(view: LessonView, cue: Cue): boolean {
   if (cue.tried === undefined || view.ply <= cue.ply) return false;
   // The game plays a move past the line's moves it follows before its end:
   // off the line, and that move ends the story, a miss or a find off it.
   const left = cue.followed < cue.line.length && view.keys.length - 1 > followedTo(cue);
-  const last = left ? followedTo(cue) + 1 : cue.ply - 1 + Math.max(cue.followed, 2);
+  const last = followedTo(cue) + (left ? 1 : 0);
   return alongLine(view, last, left || cue.followed === cue.line.length);
 }
 
