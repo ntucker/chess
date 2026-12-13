@@ -209,7 +209,7 @@ function memberBoard({
   moves,
   answer,
 }: Pick<TrapMember, 'setup' | 'moves' | 'answer'>): GuideRowPreview {
-  // A guide row's path or a tree's line: the checker's or the app's walk's, so legal.
+  // `moves` come from a guide row or a set-up tree: lines the lesson checker passed or the app's own walk played.
   const at = playUnchecked(readPositionKey(setup)!, ...moves.slice(0, -1));
   return { kind: 'guideRow', at: positionKey(at), reply: moves.at(-1), mistake: true, answer };
 }
@@ -269,10 +269,7 @@ export function trapFamily(
   return (
     group &&
     cached(familiesByGroup, group, id, () =>
-      trapsAmong(
-        group.members.filter((member) => holdsPieces(member.key, key)),
-        memberKey,
-      ).get(id),
+      trapsAmong(group.members.filter((member) => holdsPieces(member.key, key))).get(id),
     )
   );
 }
@@ -367,16 +364,14 @@ function keyedGroup({ answer, mistakes }: UnkeyedGroup): AnswerGroup {
 
 const trapsByGroup = new WeakMap<AnswerGroup, Map<string, ReadonlyMap<string, TrapFamily>>>();
 
-/** `board`'s `TrapKey`. */
-const boardKey = ({ key, answer }: MistakeBoard) => trapKey(readPositionKey(key)!, answer);
-
-/** `member`'s `TrapKey`, kept: each family asked for in its group reads it. */
-const memberKey = (member: TrapMember) => cached(memberKeys, member, '', () => boardKey(member));
-const memberKeys = new WeakMap<TrapMember, Map<string, TrapKey | undefined>>();
+/** `board`'s `TrapKey`, kept: each family asked for in a board's group reads it. */
+const boardTrapKey = (board: MistakeBoard) =>
+  cached(boardTrapKeys, board, '', () => trapKey(readPositionKey(board.key)!, board.answer));
+const boardTrapKeys = new WeakMap<MistakeBoard, Map<string, TrapKey | undefined>>();
 
 /** `group`'s traps by `familyId` (`trapsAmong`), worked out once per group. */
 const trapsIn = (group: AnswerGroup): ReadonlyMap<string, TrapFamily> =>
-  cached(trapsByGroup, group, '', () => trapsAmong(group.members, memberKey));
+  cached(trapsByGroup, group, '', () => trapsAmong(group.members));
 
 /**
  * `boards`' traps by `familyId`, each board tested once; a board whose answer
@@ -385,11 +380,10 @@ const trapsIn = (group: AnswerGroup): ReadonlyMap<string, TrapFamily> =>
  */
 function trapsAmong<M extends MistakeBoard>(
   boards: readonly M[],
-  keyOf: (board: M) => TrapKey | undefined = boardKey,
 ): Map<string, { key: TrapKey; members: M[] }> {
   const found = new Map<string, { key: TrapKey; members: M[] }>();
   for (const board of boards) {
-    const key = keyOf(board);
+    const key = boardTrapKey(board);
     if (!key) continue;
     const id = familyId(key);
     const trap = found.get(id) ?? { key, members: [] };
