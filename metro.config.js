@@ -10,8 +10,11 @@ const config = getDefaultConfig(__dirname);
 config.resolver.assetExts.push('bin', 'wasm', 'txt');
 config.transformerPath = require.resolve('./metro.transform.js');
 // Expo's cache key leaves a custom transformer out, so its edits change the cache's version.
-const transformerHash = createHash('sha256').update(readFileSync(config.transformerPath));
-config.cacheVersion += `-${transformerHash.digest('hex').slice(0, 8)}`;
+const transformerHash = createHash('sha256')
+  .update(readFileSync(config.transformerPath))
+  .digest('hex')
+  .slice(0, 8);
+config.cacheVersion += `-${transformerHash}`;
 
 // An app's build (`expo export:embed`, which Gradle runs) copies public/ into
 // the app beside its DOM components' pages. public/ holds only full Stockfish

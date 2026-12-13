@@ -101,6 +101,19 @@ describe('playMove', () => {
 });
 
 describe('replay', () => {
+  it('writes the FENs chessops writes, move counters clamped as toSetup clamps them', () => {
+    // A halfmove clock past toSetup's 150 and a full move count past 9999.
+    const start = parsePosition('4k3/8/8/8/8/8/8/R3K2R w KQ - 170 9999')!;
+    const line = ['e1g1', 'e8d7', 'a1a7', 'd7c6'];
+    const pos = start.clone();
+    const fens = [makeFen(pos.toSetup())];
+    for (const uci of line) {
+      pos.play(parseUci(uci)!);
+      fens.push(makeFen(pos.toSetup()));
+    }
+    expect(replay(line, start).map((ply) => ply.fen)).toEqual(fens);
+  });
+
   it('returns a position per move, with SAN', () => {
     const plies = replay(['e2e4', 'e7e5', 'g1f3']);
     expect(plies.map((p) => p.move?.san)).toEqual([undefined, 'e4', 'e5', 'Nf3']);

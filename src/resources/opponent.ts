@@ -93,7 +93,7 @@ export function gameOpponent(ctrl: Controller, opponent: Opponent): GameOpponent
 /**
  * Starts `opponent`'s engine while the screen is in front (`useInFront`), so
  * it's ready before its first move: Maia loads its worker and network by
- * answering the starting position. None starts nothing.
+ * answering the starting position. No opponent (`undefined`) starts nothing.
  * The other engines start with their hosts (`EnginesWhileNeeded`).
  */
 export function useWarmOpponent(opponent: Opponent | undefined) {
