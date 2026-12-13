@@ -64,11 +64,11 @@ describe('lessonView', () => {
   it('shows the notes of the move that led here, then those of the position', () => {
     const keys = lineKeys(uciLine(...ADVANCE));
     const e5 = guideMove(SAMPLE, keys[4], 'e4e5')!;
-    expect(view(ADVANCE).notes).toEqual([
+    expect(view(ADVANCE).notes).toMatchObject([
       ...e5.notes!.map((note) => ({ note, before: keys[4], after: keys[5] })),
       ...SAMPLE.positions[keys[5]].notes!.map((note) => ({ note, after: keys[5] })),
     ]);
-    expect(view([]).notes).toEqual(
+    expect(view([]).notes).toMatchObject(
       SAMPLE.positions[keys[0]].notes!.map((note) => ({ note, after: keys[0] })),
     );
     expect(view([...ADVANCE, 'a6']).notes).toEqual([]);

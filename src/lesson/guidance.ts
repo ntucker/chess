@@ -23,6 +23,8 @@
  *   waits while they still have one to play (`learnerMoveAhead`): the notes
  *   on that mistake (`heldNote`), which then show with the answer
  *   (`mistakeNotes`), and the card of the other side's trap (`trapWaits`).
+ *   Any note that names or draws a move the learner plays next waits too,
+ *   on either turn, and shows as news of that move (`givesAway`).
  *   Right after the learner's move the card shows what it was for: the
  *   move's notes, then those of the position it was played in, which can't
  *   be pointed at. On the opponent's turn it shows the opponent's
@@ -53,8 +55,9 @@
  *   game plays (`cueActs`). In Practice the cue is an ordinary learner
  *   turn, named by nothing before the move; after it, the cue shows found
  *   or missed (`Guidance.opportunity`), as a trap fallen into shows its
- *   card. Where either shows, the mistake's trap shows its note with it
- *   rather than on its own card (`trapIn`). In Explore the cue's card opens
+ *   card, and once found, a payoff move missed (`missedPayoff`). Where
+ *   either shows, the mistake's trap shows its note with it rather than on
+ *   its own card (`trapIn`). In Explore the cue's card opens
  *   its set-up's guide, unless an opened guide's tree already holds it
  *   (`cueGuide` in ./opportunityGuide.ts).
  * - While a note's idea plays back, the board is the playback's: nothing else
@@ -120,8 +123,9 @@ import type { Settings } from '@/settings/settings';
 
 import { cached } from './cache';
 import { drawsOnBoard } from './drawings';
-import type { PositionKey, Uci } from './lesson';
+import { playsAsBook, type PositionKey, type Uci } from './lesson';
 import type { BoardIdea, BoardNote } from './mistakes';
+import { namesAny } from './named';
 import type { TrapStep } from './opportunityGuide';
 import { type Candidate, mainCandidate, moveCandidates } from './select';
 import type { MarkedTrap } from './trapMarks';
@@ -290,6 +294,12 @@ export interface Guidance {
    * (`Cue.found`), while it shows as news of that move (`answerShown`).
    */
   readonly opportunity?: Cue;
+  /**
+   * The payoff move of `opportunity`'s line that the learner, having found
+   * the answer, played another move in place of (`missedPayoff`), and the
+   * position it was to be played in.
+   */
+  readonly missedPayoff?: { readonly key: PositionKey; readonly uci: Uci };
   /**
    * The notes on `opportunity`'s mistake, once the learner has no move of its
    * line left to play: some waited for the answer (`heldNote`). A trap's
@@ -509,7 +519,10 @@ export function guidance(input: GuidanceInput): Guidance {
     preview?.kind === 'candidate'
       ? preview.notes.filter(
           (shown) =>
-            explore || (beforeMove(shown, switches.showTraps) && !(heldMistake && heldNote(shown))),
+            explore ||
+            (beforeMove(shown, switches.showTraps) &&
+              !givesAway(shown) &&
+              !(heldMistake && heldNote(shown))),
         )
       : restingNotes(view, explore, switches.showTraps);
   const allowed = (idea: BoardIdea) => !isLearnerTrap(idea) || switches.showTraps;
@@ -633,6 +646,7 @@ export function guidance(input: GuidanceInput): Guidance {
     trapIn: trap && (withCue ? 'cue' : 'card'),
     acts,
     opportunity,
+    missedPayoff: opportunity && missedPayoff(view, opportunity),
     mistakeNotes,
     lineEnded: view.lineEnd !== undefined && newsShown(view, view.lineEnd),
   };
@@ -826,7 +840,7 @@ function restingNotes(
   if (view.learnerToMove) {
     const atCue = view.cue?.ply === view.ply;
     return view.notes.filter(
-      (shown) => beforeMove(shown, showTraps) && !(atCue && heldNote(shown)),
+      (shown) => beforeMove(shown, showTraps) && !givesAway(shown) && !(atCue && heldNote(shown)),
     );
   }
   // Right after the learner's move: what it was for, now that it's played.
@@ -835,12 +849,34 @@ function restingNotes(
   // `trap` instead, on its own card.
   const played = view.notes.filter((shown) => !isPositionNote(shown));
   const own = view.notes.filter(isPositionNote);
-  // Of the position the move was played in, only its own notes: the move into
-  // it was news a move ago, or a cue's mistake, whose notes show with the
-  // answer (`mistakeNotes`).
-  const playedIn = view.playedFrom.filter(isPositionNote);
-  return [...played, ...playedIn, ...own].filter(trapsAllow(showTraps));
+  // Of the position the move was played in, its own notes, and those on the
+  // move into it that waited for this move (`givesAway`): the rest were news
+  // a move ago. A cue's mistake's notes wait for its line (`mistakeNotes`).
+  const atCue = view.cue?.ply === view.ply - 1;
+  const playedIn = view.playedFrom.filter(
+    (shown) => isPositionNote(shown) || (!atCue && givesAway(shown)),
+  );
+  // What waited on the board before, the other side's turn, for this move.
+  // A trap's note shows on its card (`trap`), not here.
+  const waited = view.earlier.filter((shown) => givesAway(shown) && !holdsTrap(shown.note));
+  // Whatever names the learner's move after this one waits again.
+  return [...played, ...playedIn, ...waited, ...own].filter(
+    (shown) => trapsAllow(showTraps)(shown) && !namesAny(shown.names, view.next),
+  );
 }
+
+/**
+ * Whether `shown` names or draws a move the learner's side plays next from
+ * where it shows (`ShownNote.next`), which Practice tests: it waits until
+ * the learner has played it, then shows as that move's news. Example: the
+ * Berlin's note on 4.Bxc6, "retake with dxc6", shows once the learner has
+ * played 4...dxc6; after 1.e4 c5 2.Nf3 d6 3.Bc4, the note warning that
+ * 3...Bg4 loses to Bxf7+ waits on Black's turn too.
+ */
+const givesAway = (shown: ShownNote) => namesAny(shown.names, shown.next);
+
+/** Whether `note` holds a trap, either side's. */
+const holdsTrap = (note: BoardNote) => note.ideas?.some(({ type }) => type === 'trap') ?? false;
 
 /**
  * Whether `shown`, a note on the other side's mistake, would name the
@@ -943,10 +979,32 @@ export function cueActs(view: LessonView, mode: LessonMode, picking: boolean): A
  */
 function answerShown(view: LessonView, cue: Cue): boolean {
   if (cue.tried === undefined || view.ply <= cue.ply) return false;
-  const last = cue.ply - 1 + Math.max(cue.followed, 2);
-  // The game plays a move past the line's moves it follows: off the line.
+  // The game plays a move past the line's moves it follows: off the line,
+  // and that move ends the story, a miss or a find off the line.
   const left = view.keys.length - 1 > followedTo(cue);
+  const last = followedTo(cue) + (left ? 1 : 0);
   return alongLine(view, last, left || cue.followed === cue.line.length);
+}
+
+/**
+ * The payoff move of `cue`'s line that the learner played another move in
+ * place of, once the board shows that move: the answer found on the line,
+ * the line then left on the learner's own move, by a move the guide doesn't
+ * book there. Example: after the Berlin's 6.Bc4? Qa5+ 7.Nc3, any move but
+ * 7...Qxe5 misses it.
+ */
+function missedPayoff(
+  view: LessonView,
+  cue: Cue,
+): { readonly key: PositionKey; readonly uci: Uci } | undefined {
+  const at = followedTo(cue);
+  // From the mistake on, the line's odd moves are the learner's; its first, the answer.
+  const learnerLeft = cue.followed >= 3 && cue.followed % 2 === 1;
+  if (!learnerLeft || cue.followed === cue.line.length || view.ply <= at) return undefined;
+  const played = view.guideMoves[at];
+  return played && playsAsBook(played)
+    ? undefined
+    : { key: view.keys[at], uci: cue.line[cue.followed] };
 }
 
 /** `shown`'s ideas that `allowed` lets through, each with the position it is checked in. */

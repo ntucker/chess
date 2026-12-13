@@ -549,6 +549,8 @@ export function useLessonScreen({
             mistake: cueFacts.mistake,
             reply: cueFacts.reply,
             tried: sanAt(opportunity.key, opportunity.tried),
+            payoff:
+              guidance.missedPayoff && sanAt(guidance.missedPayoff.key, guidance.missedPayoff.uci),
             notes: [...guidance.mistakeNotes.map(pastNote), ...(mistakeNote ? [mistakeNote] : [])],
           }
         : null,

@@ -53,25 +53,31 @@ interface OpportunityProps {
   readonly reply: string;
   /** The learner's move at the cue: "c6", or a miss such as "a6". */
   readonly tried: string;
+  /** The line's payoff move the learner missed after punishing it (`missedPayoff`): "Qxe5". */
+  readonly payoff?: string;
   /** The guide's notes on the mistake, once the learner has none of its moves left to play. */
   readonly notes: readonly MistakeNote[];
 }
 
 /**
  * In Practice, after the learner's move at a cue: whether it punished the
- * other side's mistake, and if not, the move that does, with the guide's
- * notes on the mistake once the learner has played its line. Practice's
- * take-back gives the cue another try.
+ * other side's mistake, and if not, the move that does; once punished, the
+ * payoff move the learner missed, if any. The guide's notes on the mistake
+ * show once the learner has played its line. Practice's take-back gives the
+ * cue another try.
  */
-export function OpportunityCard({ found, mistake, reply, tried, notes }: OpportunityProps) {
+export function OpportunityCard({ found, mistake, reply, tried, payoff, notes }: OpportunityProps) {
+  const done = found && !payoff;
   return (
     <ToneCard
-      tone={found ? 'success' : 'danger'}
+      tone={done ? 'success' : 'danger'}
       heading={{
-        icon: found ? 'checkmark-circle' : 'close-circle',
-        title: found
-          ? `You punished ${mistake} with ${tried}.`
-          : `${mistake} was a mistake: ${reply} punishes it.`,
+        icon: done ? 'checkmark-circle' : 'close-circle',
+        title: !found
+          ? `${mistake} was a mistake: ${reply} punishes it.`
+          : payoff
+            ? `You punished ${mistake} with ${tried}, then missed ${payoff}.`
+            : `You punished ${mistake} with ${tried}.`,
       }}
     >
       {notes.map((note) => (

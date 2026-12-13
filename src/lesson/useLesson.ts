@@ -65,7 +65,7 @@ import { samePointer } from './peek';
 import { beforeSideMoves, moveKinds, opponentPlays } from './practice';
 import type { ScreenStore } from './screen';
 import { bookMoves, type Candidate, engineCandidates } from './select';
-import { lessonView, type OpportunityPreview, type Pointer, preview, type ShownNote } from './view';
+import { lessonView, type OpportunityPreview, type Pointer, preview, type NotePlace } from './view';
 
 /** No moves that serve an opportunity, the same each render. */
 const NO_STEPS: ReadonlyMap<Uci, TrapStep> = new Map();
@@ -91,9 +91,9 @@ export interface Playing {
 export interface Playback {
   readonly playing?: Playing;
   /** Which kind of idea of `note` can play back now, if any. */
-  readonly playable: (note: ShownNote) => PlayedBack['type'] | undefined;
+  readonly playable: (note: NotePlace) => PlayedBack['type'] | undefined;
   /** Plays `note`'s idea from its start, one board after another; nothing unless `playable`. */
-  readonly play: (note: ShownNote) => void;
+  readonly play: (note: NotePlace) => void;
   /** Shows the playing idea's board `step`, and stops stepping by itself. */
   readonly goto: (step: number) => void;
   readonly stop: () => void;
@@ -414,7 +414,7 @@ export function useLesson(
   // The opponent's reply would move the board on and end a playback at once,
   // so none starts while one is on its way to the position shown, nor while
   // a lesson loads (like canMove).
-  const playable = (note: ShownNote) =>
+  const playable = (note: NotePlace) =>
     game.replying || pending ? undefined : notePlayback(shown.playable, note.note)?.idea.type;
   const playback: Playback = {
     playing: shown.playing &&

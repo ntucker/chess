@@ -18,8 +18,9 @@ import { type Cue, lineCue } from '@/opportunity/cue';
 import type { Opponent } from '@/opponent/opponent';
 
 import { type LinePlace, linePlace } from './cleanRun';
-import type { Idea, Lesson, LessonMove, PositionKey, Uci } from './lesson';
+import type { Idea, Lesson, LessonMove, Note, PositionKey, Uci } from './lesson';
 import { type BoardNote, boardNote, followedMoves, type Trap } from './mistakes';
+import { namedMoves, nextMoves } from './named';
 import {
   type Candidate,
   candidates,
@@ -31,16 +32,24 @@ import {
 } from './select';
 
 /**
- * A note to show, as the board shows it (`boardNote`): `after` is the note's
- * position, or the position after the note's move, where its ideas hold;
- * `before` is the position the move was played in, absent for a position's
- * own note.
+ * A note where it stands, as the board shows it (`boardNote`): `after` is
+ * the note's position, or the position after the note's move, where its
+ * ideas hold; `before` is the position the move was played in, absent for a
+ * position's own note.
  */
-export interface ShownNote {
+export interface NotePlace {
   readonly note: BoardNote;
   readonly after: PositionKey;
   /** Where the move this note is on was played from; none on a note about its position. */
   readonly before?: PositionKey;
+}
+
+/** A note to show, and what it gives away. */
+export interface ShownNote extends NotePlace {
+  /** The moves it names or draws, either side's (`namedMoves`). */
+  readonly names: ReadonlySet<Uci>;
+  /** The moves the learner's side plays next from `after` (`nextMoves`). */
+  readonly next: ReadonlySet<Uci>;
 }
 
 /**
@@ -90,6 +99,10 @@ export interface LessonView {
    * in: the move into it, then its own. A trap whose mistake led here is among them.
    */
   readonly playedFrom: readonly ShownNote[];
+  /** The idea card's `notes` a move before `playedFrom`'s: two moves back. */
+  readonly earlier: readonly ShownNote[];
+  /** The moves the learner's side plays next from the board (`nextMoves`). */
+  readonly next: ReadonlySet<Uci>;
   /**
    * Each move of `line` as the guide stores it where it was played, or
    * undefined where it wasn't a guide move. A book move's has `book: true`.
@@ -122,6 +135,8 @@ export function lessonView({ lesson, line, ply, opponent }: LessonViewInput): Le
     candidates: candidates(lesson, key, opponentBand(lesson, opponent)),
     notes: arrivalNotes(lesson, keys, guideMoves, ply),
     playedFrom: ply === 0 ? [] : arrivalNotes(lesson, keys, guideMoves, ply - 1),
+    earlier: ply < 2 ? [] : arrivalNotes(lesson, keys, guideMoves, ply - 2),
+    next: nextMoves(lesson, key),
     guideMoves,
     trap: landedTrap(lesson, line, ply, keys, guideMoves),
     cue,
@@ -301,14 +316,20 @@ const moveNotes = (
   move: LessonMove | undefined,
   before: PositionKey,
   after: PositionKey,
-): ShownNote[] =>
-  (move?.notes ?? []).map((note) => ({ note: boardNote(lesson, note, after), before, after }));
+): ShownNote[] => (move?.notes ?? []).map((note) => shownNote(lesson, note, after, before));
 
 const positionNotes = (lesson: Lesson, key: PositionKey): ShownNote[] =>
-  (lesson.positions[key]?.notes ?? []).map((note) => ({
-    note: boardNote(lesson, note, key),
-    after: key,
-  }));
+  (lesson.positions[key]?.notes ?? []).map((note) => shownNote(lesson, note, key));
+
+function shownNote(
+  lesson: Lesson,
+  note: Note,
+  after: PositionKey,
+  before?: PositionKey,
+): ShownNote {
+  const place = { note: boardNote(lesson, note, after), after, ...(before && { before }) };
+  return { ...place, names: namedMoves(lesson, place), next: nextMoves(lesson, after) };
+}
 
 /** The idea card at `keys[ply]`: the notes of the move played into it, then its own. */
 function arrivalNotes(
