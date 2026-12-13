@@ -146,8 +146,9 @@ export interface EngineView {
   /** Its first line's move: the best. */
   readonly best?: Uci;
   /**
-   * Its rows the list shows (`listedEngineMoves` of its top three), which an
-   * analysis that only deepens leaves the same array.
+   * Its top three moves, best first, as rows (`engineCandidates`), or the
+   * rows the list shows of them (`listedEngineMoves`), which it lists the
+   * same again: the same array, so guidance kept by them holds.
    */
   readonly top?: readonly Candidate[];
   /** Its search has finished, so `best` won't change. */
@@ -463,7 +464,9 @@ export function listedEngineMoves(
     !view.learnerToMove &&
     best !== undefined &&
     tagsBest(view, final, best.move.uci);
-  return listsBest ? [best] : NO_ROWS;
+  // `top` already listed lists as itself: the same array.
+  if (!listsBest) return NO_ROWS;
+  return top.length === 1 ? top : [best];
 }
 
 /**
@@ -539,7 +542,7 @@ export function guidance(input: GuidanceInput): Guidance {
     .filter(({ note }) => note.ideas?.some((idea) => drawsOnBoard(idea) && allowed(idea)))
     .map(({ note }) => note);
   const pointedNote = !playing && pointed && pointable.includes(pointed) ? pointed : undefined;
-  const top = engine?.top ?? NO_ROWS;
+  const top = listedEngineMoves(view, mode, picking, engine?.top ?? NO_ROWS, engine?.final);
   const added = input.stepRows ?? [];
   const board = boardShown({
     candidates,

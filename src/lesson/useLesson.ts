@@ -21,7 +21,13 @@ import { useNeedsStockfish } from '@/engine/demand';
 import { dropMove, parsePositionKey } from '@/game/replay';
 import { type GameStore, useGame, useShownLine } from '@/game/useGame';
 import { finalOnly, isFinal } from '@/evaluation/evaluation';
-import { analysisError, storedAnalyses, useAnalysis, useSearch } from '@/resources/analysis';
+import {
+  analysisError,
+  storedAnalyses,
+  useAnalysis,
+  useFinalAnalyses,
+  useSearch,
+} from '@/resources/analysis';
 import { payoffReplies } from '@/opportunity/cue';
 import { gameOpponent, useWarmOpponent } from '@/resources/opponent';
 import { hasMark, UNTOUCHED } from '@/progress/progress';
@@ -298,14 +304,10 @@ export function useLesson(
   const state = useHeldState();
   const before = finalOnly(analysis);
   const lineAfter = (uci: Uci) => [...shownLine, uci];
-  const afters = before
-    ? storedAnalyses(
-        ctrl,
-        'stockfish',
-        judgedRows.map(({ move }) => lineAfter(move.uci)),
-        state,
-      ).map(finalOnly)
-    : [];
+  const afters = useFinalAnalyses(
+    'stockfish',
+    before ? judgedRows.map(({ move }) => lineAfter(move.uci)) : [],
+  );
   const judged = judgedRows.flatMap(({ move }, n) => {
     const verdict = before && engineVerdict(before, afters[n], move.uci, current.turn, lesson.side);
     return verdict ? [[move.uci, verdict] as const] : [];

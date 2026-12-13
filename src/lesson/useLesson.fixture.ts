@@ -18,6 +18,7 @@ export const analysis = {
   storedAnalyses: (_ctrl: unknown, _engine: unknown, lines: readonly unknown[]) =>
     lines.map(() => undefined),
   useAnalysis: () => undefined,
+  useFinalAnalyses: (_engine: unknown, lines: readonly unknown[]) => lines.map(() => undefined),
   useSearch: () => {},
 };
 
