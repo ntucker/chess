@@ -7,10 +7,15 @@
  */
 import type { Chess } from 'chessops/chess';
 import type { NormalMove, Role, Square } from 'chessops/types';
-import { parseBoardFen } from 'chessops/fen';
 import { makeSquare, parseUci, roleToChar } from 'chessops/util';
 
-import { type Color, playUnchecked, positionKey, readPositionKey } from '@/game/replay';
+import {
+  type Color,
+  playUnchecked,
+  positionKey,
+  readBoardKey,
+  readPositionKey,
+} from '@/game/replay';
 import { groupBy } from '@/group';
 import { cached } from '@/lesson/cache';
 import type { Lesson, PositionKey, Uci } from '@/lesson/lesson';
@@ -204,6 +209,7 @@ function memberBoard({
   moves,
   answer,
 }: Pick<TrapMember, 'setup' | 'moves' | 'answer'>): GuideRowPreview {
+  // A guide row's path or a tree's line: the checker's or the app's walk's, so legal.
   const at = playUnchecked(readPositionKey(setup)!, ...moves.slice(0, -1));
   return { kind: 'guideRow', at: positionKey(at), reply: moves.at(-1), mistake: true, answer };
 }
@@ -263,7 +269,10 @@ export function trapFamily(
   return (
     group &&
     cached(familiesByGroup, group, id, () =>
-      trapsAmong(group.members.filter((member) => holdsPieces(member.key, key))).get(id),
+      trapsAmong(
+        group.members.filter((member) => holdsPieces(member.key, key)),
+        memberKey,
+      ).get(id),
     )
   );
 }
@@ -271,7 +280,7 @@ export function trapFamily(
 /** Whether the position at `at` holds each of `key`'s targets and backers on its square. */
 function holdsPieces(at: PositionKey, { targets, backers }: TrapKey): boolean {
   // The board alone: a whole position's parse costs most of the test without a JIT.
-  const board = parseBoardFen(at.slice(0, at.indexOf(' '))).unwrap();
+  const board = readBoardKey(at);
   return [...targets, ...backers].every(({ role, square }) => board.getRole(square) === role);
 }
 
@@ -356,14 +365,18 @@ function keyedGroup({ answer, mistakes }: UnkeyedGroup): AnswerGroup {
   return { answer, members: [...members.values()].sort(byReach) };
 }
 
-const trapsByGroup = new WeakMap<AnswerGroup, ReadonlyMap<string, TrapFamily>>();
+const trapsByGroup = new WeakMap<AnswerGroup, Map<string, ReadonlyMap<string, TrapFamily>>>();
+
+/** `board`'s `TrapKey`. */
+const boardKey = ({ key, answer }: MistakeBoard) => trapKey(readPositionKey(key)!, answer);
+
+/** `member`'s `TrapKey`, kept: each family asked for in its group reads it. */
+const memberKey = (member: TrapMember) => cached(memberKeys, member, '', () => boardKey(member));
+const memberKeys = new WeakMap<TrapMember, Map<string, TrapKey | undefined>>();
 
 /** `group`'s traps by `familyId` (`trapsAmong`), worked out once per group. */
-function trapsIn(group: AnswerGroup): ReadonlyMap<string, TrapFamily> {
-  let traps = trapsByGroup.get(group);
-  if (!traps) trapsByGroup.set(group, (traps = trapsAmong(group.members)));
-  return traps;
-}
+const trapsIn = (group: AnswerGroup): ReadonlyMap<string, TrapFamily> =>
+  cached(trapsByGroup, group, '', () => trapsAmong(group.members, memberKey));
 
 /**
  * `boards`' traps by `familyId`, each board tested once; a board whose answer
@@ -372,10 +385,11 @@ function trapsIn(group: AnswerGroup): ReadonlyMap<string, TrapFamily> {
  */
 function trapsAmong<M extends MistakeBoard>(
   boards: readonly M[],
+  keyOf: (board: M) => TrapKey | undefined = boardKey,
 ): Map<string, { key: TrapKey; members: M[] }> {
   const found = new Map<string, { key: TrapKey; members: M[] }>();
   for (const board of boards) {
-    const key = trapKey(readPositionKey(board.key)!, board.answer);
+    const key = keyOf(board);
     if (!key) continue;
     const id = familyId(key);
     const trap = found.get(id) ?? { key, members: [] };
