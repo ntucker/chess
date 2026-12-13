@@ -51,8 +51,9 @@
  *
  *   yarn import-study --compact
  *
- * folds the stores' run files into their shards (`compactStore`), the
- * committed ones (on main only) and those runs with no lesson keep.
+ * folds the stores' run files into their shards (`compactStore`): the
+ * committed stores and the local ones runs with no lesson keep. Run it on
+ * main only, since two branches' compactions conflict.
  *
  * Popularity comes from the lichess opening explorer, which needs a lichess
  * token (a personal token with no scopes is enough): set LICHESS_TOKEN, or
@@ -112,7 +113,7 @@ import { bandHosts } from './finderHost';
 import { EXIT_BUDGET, exitSetups } from './exitSetups';
 import { boardScores, guideSetups, SETUP_BUDGET } from './guideSetups';
 import { lichessFetch } from './lichessFetch';
-import { addPopularity, isCounted, lichessExplorer, type LichessExplorer } from './popularity';
+import { addPopularity, countedKeys, lichessExplorer, type LichessExplorer } from './popularity';
 import { indexedLessons, indexedWith, readLessonFile, registered, writeIndex } from './register';
 import { type Reconsider, reconsiderPage, reconsiderReport, report, sourceReport } from './report';
 import { nodeStockfish } from './stockfish';
@@ -433,12 +434,10 @@ const lessonExplorer = ({ refresh = false } = {}) =>
 
 /** The other shipped lessons that count a position `lesson` counts, so read its explorer answers. */
 function lessonsCounting(lesson: Lesson): string[] {
-  const counted = (entries: Lesson['positions']) =>
-    Object.keys(entries).filter((key) => isCounted(entries[key]));
-  const ours = new Set(counted(lesson.positions));
+  const ours = new Set(countedKeys(lesson.positions));
   return indexedLessons(INDEX_FILE)
     .filter(({ id }) => id !== lesson.id)
-    .filter(({ positions }) => counted(positions).some((key) => ours.has(key)))
+    .filter(({ positions }) => countedKeys(positions).some((key) => ours.has(key)))
     .map(({ id }) => id);
 }
 

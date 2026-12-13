@@ -37,7 +37,7 @@ import {
   settle,
 } from './finderHost';
 import { maiaRepliesAt } from './maia';
-import { type Explorer, isCounted, recount } from './popularity';
+import { countedKeys, type Explorer, recount } from './popularity';
 import { played } from './study';
 
 /** A find to write into a lesson, and what knowing it is worth in each of `RATING_BANDS`. */
@@ -234,11 +234,7 @@ export async function addPathCounts(
  * answers asked, so no count outlives its answer.
  */
 export const recountCounted = (lesson: Lesson, explorer: Explorer): Promise<Lesson> =>
-  recountKeepingLines(
-    lesson,
-    Object.keys(lesson.positions).filter((key) => isCounted(lesson.positions[key])),
-    explorer,
-  );
+  recountKeepingLines(lesson, countedKeys(lesson.positions), explorer);
 
 /** `lesson` with the positions at `keys` counted afresh (`recount`), each mark keeping the line it had. */
 const recountKeepingLines = async (

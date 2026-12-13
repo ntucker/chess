@@ -47,8 +47,7 @@ export type Explorer = (
  * What the explorer answered for one band and position, as the store keeps
  * it: lichess's answer, without the total on answers from before totals were kept.
  */
-export type StoredLichessAnswer = Omit<LichessAnswer, 'total'> &
-  Partial<Pick<LichessAnswer, 'total'>>;
+export type StoredLichessAnswer = Omit<LichessAnswer, 'total'> & { readonly total?: number };
 
 /** The settings an explorer answer was asked under: the speeds the app counts. */
 export const EXPLORER_SETTINGS = SPEEDS.join('-');
@@ -217,6 +216,10 @@ export function measured(
 /** Whether `entry` carries lichess counts (`withCounts` writes them): on the position or on a move. */
 export const isCounted = (entry: LessonPosition): boolean =>
   entry.games !== undefined || entry.moves.some((move) => move.games !== undefined);
+
+/** The keys of the positions in `positions` that carry lichess counts (`isCounted`). */
+export const countedKeys = (positions: Lesson['positions']): string[] =>
+  Object.keys(positions).filter((key) => isCounted(positions[key]));
 
 /** `entry` with the games `games` measured, replacing any it had: none reaching it where `games` has no total. */
 export function withCounts(entry: LessonPosition, { moves, total }: Measured): LessonPosition {

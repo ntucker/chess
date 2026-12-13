@@ -78,10 +78,18 @@ describe('openAnswerStore', () => {
 
   it('leaves out a half-written last line, and reads the rest', () => {
     const dir = storeDir();
-    writeFileSync(join(dir, 'run-x.jsonl'), '["a","2026-12-01",1]\n["b","2026-12-0');
+    const text = '["a","2026-12-01",1]\n["b","2026-12-0';
+    writeFileSync(join(dir, 'run-x.jsonl'), text);
     const store = openAnswerStore<number>(dir, 'first');
     expect(store.get('a')?.value).toBe(1);
     expect(store.get('b')).toBeUndefined();
+    // Another process may still be writing that line.
+    expect(readFileSync(join(dir, 'run-x.jsonl'), 'utf8')).toBe(text);
+  });
+
+  it('refuses a time its text would not order', () => {
+    for (const at of ['2026-12-13T10:00:00+01:00', '2026-12-13T10:00:00Z', 'Dec 13'])
+      expect(() => openAnswerStore<number>(storeDir(), 'first').add('a', 1, at)).toThrow('UTC');
   });
 
   it('refuses a key JSON would escape, which the store reads lines by', () => {
@@ -131,6 +139,15 @@ describe('compactStore', () => {
     compactStore(dir, 'newest');
     expect(readdirSync(dir)).toEqual(shards);
     expect(shards.map((shard) => readFileSync(join(dir, shard), 'utf8'))).toEqual(before);
+  });
+
+  it("keeps a stopped compaction's run file when the import restarts it under its old name", () => {
+    const dir = storeDir();
+    write(dir, 'run-x.jsonl.folding', [['a', '2026-12-01', 1]]);
+    write(dir, 'run-x.jsonl', [['b', '2026-12-01', 2]]);
+    expect(compactStore(dir, 'first')).toEqual({ answers: 2, runFiles: 2 });
+    const compacted = openAnswerStore<number>(dir, 'first');
+    expect([compacted.get('a')?.value, compacted.get('b')?.value]).toEqual([1, 2]);
   });
 
   it('compacts every store under a root by its kind', () => {

@@ -19,7 +19,6 @@ import { dirname } from 'node:path';
  * as it is, since another process may be writing that line.
  */
 export function readLines(file: string): string[] {
-  if (!existsSync(file)) return [];
   const data = readFileSync(file);
   return wholeLines(data, data.lastIndexOf('\n') + 1);
 }

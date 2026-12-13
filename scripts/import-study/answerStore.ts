@@ -72,16 +72,26 @@ function keyOf(line: string): string {
 const standsOver = (keep: Keep, line: string, held: string) =>
   keep === 'newest' ? line > held : line < held;
 
+/** An answer's time as `standsOver` can order it: a UTC date, or a time as `toISOString` writes it. */
+const AT = /^\d{4}-\d\d-\d\d(T\d\d:\d\d:\d\d\.\d{3}Z)?$/;
+
 /** The lines standing in `dir`'s files, by key. */
 function standingLines(dir: string, keep: Keep): Map<string, string> {
-  const lines = new Map<string, string>();
-  for (const file of storeFiles(dir))
-    for (const line of readLines(join(dir, file))) {
-      const key = keyOf(line);
-      const held = lines.get(key);
-      if (held === undefined || standsOver(keep, line, held)) lines.set(key, line);
+  for (;;) {
+    const lines = new Map<string, string>();
+    try {
+      for (const file of storeFiles(dir))
+        for (const line of readLines(join(dir, file))) {
+          const key = keyOf(line);
+          const held = lines.get(key);
+          if (held === undefined || standsOver(keep, line, held)) lines.set(key, line);
+        }
+      return lines;
+    } catch (error) {
+      // A compaction moved a file listed here: its lines are in another file now.
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
     }
-  return lines;
+  }
 }
 
 /** A run file `compactStore` is folding in: still read, in case a compaction stopped. */
@@ -127,6 +137,7 @@ export function openAnswerStore<V>(dir: string, keep: Keep): AnswerStore<V> {
     add(key, value, at = new Date().toISOString()) {
       if (JSON.stringify(key) !== `"${key}"`)
         throw new Error(`An answer store key holds nothing JSON escapes: ${key}`);
+      if (!AT.test(at)) throw new Error(`An answer's time is a UTC ISO date or time: ${at}`);
       const held = lines.get(key);
       const line = storeLine(key, at, value);
       // A cache keeps what this run already used, whatever the clocks say.
@@ -173,6 +184,7 @@ export function answerStore<V>(
   settings: string,
   root = STORE_ROOT,
 ): AnswerStore<V> {
+  // Resolved, so two spellings of one root share one store.
   const dir = resolve(storeDir(kind, settings, root));
   let store = opened.get(dir);
   if (!store) {
@@ -184,16 +196,20 @@ export function answerStore<V>(
 
 /**
  * Folds `dir`'s run files into its shards: every standing answer, sorted by
- * key, and nothing else. An import may run meanwhile: each run file is
+ * key, and nothing else. Every shard is rewritten, which also sorts out
+ * shards a union merge joined. An import may run meanwhile: each run file is
  * renamed before it is read, so the import's next answer starts a new run
  * file, and one that grew while it was read stays for the next compaction.
+ * Only one compaction may run on a store at a time.
  */
 export function compactStore(dir: string, keep: Keep): { answers: number; runFiles: number } {
+  // The import may restart a run file under its old name, so each compaction folds under names of its own.
+  const tag = randomBytes(3).toString('hex');
   const folded = new Map<string, number>();
   for (const run of storeFiles(dir).filter(isRunFile)) {
     let file = run;
     if (!run.endsWith(FOLDING)) {
-      file = `${run}${FOLDING}`;
+      file = `${run}.${tag}${FOLDING}`;
       renameSync(join(dir, run), join(dir, file));
     }
     folded.set(file, statSync(join(dir, file)).size);
