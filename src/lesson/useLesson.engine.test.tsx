@@ -4,6 +4,7 @@ import { Controller, DataProvider, getDefaultManagers, useController } from '@da
 import { act, useReducer } from 'react';
 import { createRoot, type Root } from 'test-renderer';
 
+import { InFront } from '@/context/inFront';
 import type { Analysis } from '@/evaluation/evaluation';
 import { gameReducer, startGame } from '@/game/game';
 import { AnalysisManager, getAnalysis, PositionAnalysis } from '@/resources/analysis';
@@ -37,8 +38,6 @@ jest.mock('@/settings/SettingsProvider', () => {
   const settings = { ...DEFAULT_SETTINGS, auto: false };
   return { useSettings: () => settings };
 });
-let mockFocused = true;
-jest.mock('expo-router', () => ({ useIsFocused: () => mockFocused }));
 
 // After Black's book move, so the move labels search neither position.
 const LINE = uciLine('e4', 'c6');
@@ -63,13 +62,15 @@ function Lesson({ moves }: { readonly moves: readonly string[] }) {
   return null;
 }
 
-const render = (moves: readonly string[]) =>
+const render = (moves: readonly string[], inFront = true) =>
   act(async () => {
     root ??= createRoot();
     root.render(
       <DataProvider managers={managers}>
         <LessonIndexContext value={FIXTURE_INDEX}>
-          <Lesson moves={moves} />
+          <InFront value={inFront}>
+            <Lesson moves={moves} />
+          </InFront>
         </LessonIndexContext>
       </DataProvider>,
     );
@@ -97,7 +98,6 @@ afterEach(async () => {
   mockSearched.length = 0;
   controllers.length = 0;
   renders.length = 0;
-  mockFocused = true;
 });
 
 describe("useLesson's Stockfish best move", () => {
@@ -107,11 +107,9 @@ describe("useLesson's Stockfish best move", () => {
   });
 
   it('asks nothing while another screen is in front, nor in Practice', async () => {
-    mockFocused = false;
-    await render(LINE);
+    await render(LINE, false);
     expect(mockSearched).toEqual([]);
     await act(async () => lesson().chooseMode('practice'));
-    mockFocused = true;
     await render(LINE);
     expect(mockSearched).toEqual([]);
   });
@@ -124,6 +122,14 @@ describe("useLesson's Stockfish best move", () => {
     await store(line, [['g8f6', 0.5]], false);
     expect(lesson().guidance.best).toBeUndefined();
     await store(line, [['g8f6', 0.5]]);
+    expect(lesson().guidance.best).toBe('g8f6');
+  });
+
+  it('keeps showing the best move it had behind another screen', async () => {
+    const line = uciLine(...ADVANCE);
+    await render(line);
+    await store(line, [['g8f6', 0.5]]);
+    await render(line, false);
     expect(lesson().guidance.best).toBe('g8f6');
   });
 

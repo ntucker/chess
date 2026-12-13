@@ -3,6 +3,7 @@ import { Controller, DataProvider, getDefaultManagers, useController } from '@da
 import { act } from 'react';
 import { createRoot, type Root } from 'test-renderer';
 
+import { InFront } from '@/context/inFront';
 import { AnalysisManager, getAnalysis, PositionAnalysis } from '@/resources/analysis';
 
 import { listing, partial } from './review.fixture';
@@ -28,9 +29,9 @@ const controllers: Controller[] = [];
 const reviews: Review[] = [];
 const managers = () => [new AnalysisManager(), ...getDefaultManagers()];
 
-function Reviewed({ active, moves }: { readonly active: boolean; readonly moves: string[] }) {
+function Reviewed({ moves }: { readonly moves: string[] }) {
   controllers.push(useController());
-  reviews.push(useReview({ moves, learner: 'black', active }));
+  reviews.push(useReview({ moves, learner: 'black' }));
   return null;
 }
 
@@ -39,7 +40,9 @@ const render = (active = true, moves = MOVES) =>
     root ??= createRoot();
     root.render(
       <DataProvider managers={managers}>
-        <Reviewed active={active} moves={moves} />
+        <InFront value={active}>
+          <Reviewed moves={moves} />
+        </InFront>
       </DataProvider>,
     );
   });

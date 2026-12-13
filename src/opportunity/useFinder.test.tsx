@@ -3,6 +3,7 @@ import { Controller, DataProvider, getDefaultManagers, useController } from '@da
 import { act } from 'react';
 import { createRoot, type Root } from 'test-renderer';
 
+import { InFront } from '@/context/inFront';
 import type { Uci } from '@/lesson/lesson';
 import {
   type AnalysisEngine,
@@ -91,12 +92,14 @@ function Finder({ ask }: { readonly ask: FinderAsk | undefined }) {
   return null;
 }
 
-const render = (ask: FinderAsk | undefined) =>
+const render = (ask: FinderAsk | undefined, inFront = true) =>
   act(async () => {
     root ??= createRoot();
     root.render(
       <DataProvider managers={managers}>
-        <Finder ask={ask} />
+        <InFront value={inFront}>
+          <Finder ask={ask} />
+        </InFront>
       </DataProvider>,
     );
   });
@@ -157,6 +160,28 @@ describe('useSetupFinder', () => {
     expect(mockPatricia).toEqual([watched(STAFFORD, { behind: true, ranks: 5 })]);
     await analyse(STAFFORD, 'd2d3', 5, 'patricia');
     expect(mockNeedsPatricia.at(-1)).toBe(false);
+  });
+
+  it('asks for nothing behind another screen, and starts once its screen is in front', async () => {
+    await render(ASK, false);
+    // Still running: its walk has answers to ask for once it is in front.
+    expect(runs.at(-1)!.running).toBe(true);
+    expect(mockWatched).toEqual([]);
+    expect(mockShares).not.toHaveBeenCalled();
+    await render(ASK);
+    expect(mockWatched).toEqual([watched(STAFFORD, { behind: true })]);
+  });
+
+  it('keeps its walk as it was behind another screen, while other screens change the store', async () => {
+    const walks = jest.spyOn(setups, 'estimateSetups');
+    await render(ASK);
+    await analyse(STAFFORD, 'd2d3');
+    const before = runs.at(-1)!;
+    await render(ASK, false);
+    const walked = walks.mock.calls.length;
+    await analyse(STAFFORD, 'g1f3', 5);
+    expect(walks.mock.calls.length).toBe(walked);
+    expect(runs.at(-1)!.setups).toEqual(before.setups);
   });
 
   it('stops asking once the ask is gone', async () => {

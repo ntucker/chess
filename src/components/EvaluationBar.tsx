@@ -1,6 +1,5 @@
 import { useQuery } from '@data-client/react';
 import { a11yValue, Text, useMotion, useReducedMotion, useTheme } from '@reactive/silk-native';
-import { useIsFocused } from 'expo-router';
 import { useMemo } from 'react';
 import { type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native';
 import Animated from 'react-native-reanimated';
@@ -48,13 +47,11 @@ interface Props {
 export function EvaluationBar({ line, orientation, style, reads }: Props) {
   const chosen = useSettings().evaluationEngine;
   const engine = reads ?? chosen;
-  // Asks only while its screen is in front, never while the web export pre-renders.
-  const focused = useIsFocused();
   const position = line.join(' ');
   const moves = useMemo(() => (position ? position.split(' ') : []), [position]);
   // A finished game reads as its result (1-0, ½) rather than an advantage.
   const result = useMemo(() => lastPosition(moves).result, [moves]);
-  const analysis = useAnalysis(engine, result ? null : moves, focused && !reads);
+  const analysis = useAnalysis(engine, result ? null : moves, !reads);
   const before = useQuery(
     PositionAnalysis,
     ...(moves.length && !analysis ? [analysisKey(engine, moves.slice(0, -1))] : [null]),

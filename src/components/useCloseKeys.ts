@@ -1,8 +1,8 @@
-import { useIsFocused } from 'expo-router';
 import { useEffect, useEffectEvent } from 'react';
 import { BackHandler } from 'react-native';
 
 import { useScreenKeys } from '@/components/useScreenKeys';
+import { useInFront } from '@/context/inFront';
 
 /**
  * Closes a panel open in the page the way a dialog closes, while this screen
@@ -18,15 +18,15 @@ export function useCloseKeys(onClose: (() => void) | undefined) {
         if (event.key === 'Escape') onClose();
       }),
   );
-  const focused = useIsFocused();
+  const inFront = useInFront();
   const open = onClose !== undefined;
   const close = useEffectEvent(() => onClose?.());
   useEffect(() => {
-    if (!focused || !open) return;
+    if (!inFront || !open) return;
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
       close();
       return true;
     });
     return () => subscription.remove();
-  }, [focused, open]);
+  }, [inFront, open]);
 }

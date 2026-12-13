@@ -40,7 +40,6 @@ export const freshReply = (replies: readonly Candidate[], keys: readonly Positio
  * ```ts
  * useGame(store, lessonOpponent(lesson, opponent, gameOpponent(ctrl, opponent)), {
  *   side: lesson.side,
- *   active: useIsFocused(),
  *   judge: 'stockfish',
  * });
  * ```
