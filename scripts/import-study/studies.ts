@@ -1455,6 +1455,8 @@ export const STUDIES: Readonly<Record<string, LessonRecipe>> = {
           'Open Sicilian with 2...e6': '',
           'French Sicilian': '',
           'Smith-Morra gambit accepted': '',
+          // The 2.d4 page: the main study's Smith-Morra Gambit chapter names that move, and 3.Nf3 stays the Morphy Gambit.
+          'Smith-Morra': '',
           '3...d6': '',
           'Classical Sicilian': 'Classical Variation',
           'Hyperaccelerated Dragon': 'Hyper-Accelerated Dragon',
