@@ -77,21 +77,24 @@ const AT = /^\d{4}-\d\d-\d\d(T\d\d:\d\d:\d\d\.\d{3}Z)?$/;
 
 /** The lines standing in `dir`'s files, by key. */
 function standingLines(dir: string, keep: Keep): Map<string, string> {
-  for (;;) {
-    const lines = new Map<string, string>();
+  for (;;)
     try {
-      for (const file of storeFiles(dir))
-        for (const line of readLines(join(dir, file))) {
-          const key = keyOf(line);
-          const held = lines.get(key);
-          if (held === undefined || standsOver(keep, line, held)) lines.set(key, line);
-        }
-      return lines;
+      return readStanding(dir, keep);
     } catch (error) {
       // A compaction moved a file listed here: its lines are in another file now.
       if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
     }
-  }
+}
+
+function readStanding(dir: string, keep: Keep): Map<string, string> {
+  const lines = new Map<string, string>();
+  for (const file of storeFiles(dir))
+    for (const line of readLines(join(dir, file))) {
+      const key = keyOf(line);
+      const held = lines.get(key);
+      if (held === undefined || standsOver(keep, line, held)) lines.set(key, line);
+    }
+  return lines;
 }
 
 /** A run file `compactStore` is folding in: still read, in case a compaction stopped. */
