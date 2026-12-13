@@ -17,7 +17,7 @@ import {
   withMistakeLine,
 } from './lesson.fixture';
 import { guideMove, lineKeys } from './select';
-import { lessonView, type Pointer, preview } from './view';
+import { lastFreed, lessonView, type Pointer, preview } from './view';
 
 describe('lessonView', () => {
   it('places the position in the guide, and says whether the learner is to move', () => {
@@ -77,9 +77,9 @@ describe('lessonView', () => {
   it("says which notes name a move the learner's side plays next", () => {
     // The position's note on the Advance names ...c5, a book move there.
     const [move, position] = view(ADVANCE).notes;
-    expect(move).toMatchObject({ names: new Set(['e5d6', 'e5f6']), givesAway: false });
-    expect(position).toMatchObject({ names: new Set(['c6c5']), givesAway: true });
-    expect(view(ADVANCE).next).toEqual(new Set(['c8f5', 'c6c5']));
+    expect(move).toMatchObject({ names: { moves: new Set(['e5d6', 'e5f6']) }, givesAway: false });
+    expect(position).toMatchObject({ names: { moves: new Set(['c6c5']) }, givesAway: true });
+    expect(view(ADVANCE).next.moves).toEqual(new Set(['c8f5', 'c6c5']));
   });
 
   it('keeps the earlier notes that gave a move away, with where that stopped', () => {
@@ -95,6 +95,16 @@ describe('lessonView', () => {
     ]);
     // Still named next: no `freed`.
     expect(view(MAIN).waited.map(({ freed }) => freed)).toEqual([undefined]);
+  });
+
+  it('frees a note at the latest move it stopped naming the next one', () => {
+    const names = { moves: new Set(['e7e6']), squares: new Set<never>() };
+    const next = (...moves: string[]) => ({ moves: new Set(moves), pawnsTo: new Set<never>() });
+    const held = next('e7e6');
+    expect(lastFreed(names, [held, held], 0)).toBeUndefined();
+    expect(lastFreed(names, [held, next(), next()], 0)).toBe(1);
+    // Named again, then freed again: the second time counts.
+    expect(lastFreed(names, [held, next(), held, next()], 0)).toBe(3);
   });
 
   it('keeps the card of the position the last move was played in', () => {

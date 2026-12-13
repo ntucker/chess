@@ -148,7 +148,7 @@ describe('IdeaCard', () => {
     leads = true,
     movedOn?: string,
   ) => {
-    const shown = note && { note, after: 'after' as PositionKey };
+    const shown = note && { note, after: 'after' as PositionKey, onMove: movedOn };
     const host = document.createElement('div');
     const root = createRoot(host);
     act(() =>
@@ -160,7 +160,6 @@ describe('IdeaCard', () => {
               title="If Nf6"
               leadsTo={leads ? 'Masi Variation' : undefined}
               notes={shown ? [shown] : []}
-              movesOf={shown && movedOn ? new Map([[shown, movedOn]]) : undefined}
               empty="No notes on Nf6."
               learner="black"
               playback={PLAYBACK}

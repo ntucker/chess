@@ -78,9 +78,9 @@ export function lineCue(
     // From the mistake on, the line's odd moves are the learner's: the answer, then the payoff's.
     // A payoff is missed when, past the answer, the learner played a move of their own in its
     // place (the game goes on there) that the guide doesn't book as just as good.
-    const learnerLeft = followed >= 3 && followed % 2 === 1 && followed < moves.length;
-    const instead = guideMoves[n + followed];
-    const missed = learnerLeft && n + followed < line.length && !(instead && playsAsBook(instead));
+    const payoffTurn = followed >= 3 && followed % 2 === 1 && followed < moves.length;
+    const played = guideMoves[n + followed];
+    const missed = payoffTurn && n + followed < line.length && !(played && playsAsBook(played));
     return {
       ply: n + 1,
       before: keys[n],

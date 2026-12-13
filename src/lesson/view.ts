@@ -13,14 +13,14 @@
 import type { SquareName } from 'chessops/types';
 
 import type { Drag } from '@/board/pointer';
-import { dropMove, parsePositionKey } from '@/game/replay';
+import { dropMove, numberedMove, parsePositionKey, sanAt } from '@/game/replay';
 import { type Cue, lineCue } from '@/opportunity/cue';
 import type { Opponent } from '@/opponent/opponent';
 
 import { type LinePlace, linePlace } from './cleanRun';
 import type { Idea, Lesson, LessonMove, PositionKey, Uci } from './lesson';
 import { type BoardNote, boardNote, followedMoves, type Trap } from './mistakes';
-import { namedMoves, namesAny, nextMoves } from './named';
+import { namedMoves, type Names, namesAny, type NextMoves, nextMoves } from './named';
 import {
   type Candidate,
   candidates,
@@ -46,8 +46,8 @@ export interface NotePlace {
 
 /** A note to show, and what it gives away. */
 export interface ShownNote extends NotePlace {
-  /** The moves it names or draws, either side's (`namedMoves`). */
-  readonly names: ReadonlySet<Uci>;
+  /** The moves it names or draws, either side's, and the squares it names (`namedMoves`). */
+  readonly names: Names;
   /**
    * It names a move the learner's side plays next from `after`
    * (`nextMoves`), which Practice tests, so Practice holds it until that move
@@ -61,10 +61,12 @@ export interface ShownNote extends NotePlace {
 export interface WaitedNote extends ShownNote {
   /** The card it was on: the position after `ply` moves. */
   readonly ply: number;
+  /** The move that led to that card, numbered, which leads the note's words: "4.Bxc6"; none at the start. */
+  readonly onMove?: string;
   /**
-   * The first ply since then where it names none of the learner's next moves,
-   * up to the board; none while it still names one. Example: the Berlin's note
-   * on 4.Bxc6, "retake with dxc6", stops at 4...dxc6.
+   * The latest ply since then, up to the board, where it stopped naming the
+   * learner's next moves; none while it still names one. Example: the
+   * Berlin's note on 4.Bxc6, "retake with dxc6", stops at 4...dxc6.
    */
   readonly freed?: number;
 }
@@ -119,7 +121,7 @@ export interface LessonView {
   /** The notes of the line's cards before the board's that gave a move away there. */
   readonly waited: readonly WaitedNote[];
   /** The moves the learner's side plays next from the board (`nextMoves`). */
-  readonly next: ReadonlySet<Uci>;
+  readonly next: NextMoves;
   /**
    * Each move of `line` as the guide stores it where it was played, or
    * undefined where it wasn't a guide move. A book move's has `book: true`.
@@ -152,7 +154,7 @@ export function lessonView({ lesson, line, ply, opponent }: LessonViewInput): Le
     candidates: candidates(lesson, key, opponentBand(lesson, opponent)),
     notes: arrivalNotes(lesson, keys, guideMoves, ply),
     playedFrom: ply === 0 ? [] : arrivalNotes(lesson, keys, guideMoves, ply - 1),
-    waited: waitedNotes(lesson, keys, guideMoves, ply),
+    waited: waitedNotes(lesson, line, keys, guideMoves, ply),
     next: nextMoves(lesson, key),
     guideMoves,
     trap: landedTrap(lesson, line, ply, keys, guideMoves),
@@ -373,6 +375,7 @@ const arrivalNotes = (
 /** `LessonView.waited`: each card's notes before `ply` that gave a move away, and when that stopped. */
 function waitedNotes(
   lesson: Lesson,
+  line: readonly Uci[],
   keys: readonly PositionKey[],
   guideMoves: readonly (LessonMove | undefined)[],
   ply: number,
@@ -382,10 +385,25 @@ function waitedNotes(
     arrivalNotes(lesson, keys, guideMoves, at)
       .filter(({ givesAway }) => givesAway)
       .map((shown) => {
-        const freed = nexts.findIndex((next, n) => n > at && !namesAny(shown.names, next));
-        return { ...shown, ply: at, ...(freed !== -1 && { freed }) };
+        const freed = lastFreed(shown.names, nexts, at);
+        return {
+          ...shown,
+          ply: at,
+          ...(at > 0 && { onMove: numberedMove(sanAt(keys[at - 1], line[at - 1]), at, '…') }),
+          ...(freed !== undefined && { freed }),
+        };
       }),
   );
+}
+
+/**
+ * The latest index of `nexts` after `held`, where `names` was held, at which
+ * it stopped naming them (`WaitedNote.freed`).
+ */
+export function lastFreed(names: Names, nexts: readonly NextMoves[], held: number): number | undefined {
+  const holds = (n: number) => n === held || namesAny(names, nexts[n]);
+  for (let n = nexts.length - 1; n > held; n--) if (!holds(n) && holds(n - 1)) return n;
+  return undefined;
 }
 
 function arrivalPlaces(

@@ -1,61 +1,67 @@
 /**
  * Which moves a note gives away: those it names in its text or draws, and
  * those the learner's side plays next, which Practice tests. Practice holds
- * a note naming one of them until no longer (src/lesson/guidance.ts).
+ * a note naming one of them until it no longer does (src/lesson/guidance.ts).
  * Moves are compared by UCI alone: a note that names the move from another
  * position, deeper in a line, still names it.
  */
 import type { SquareName } from 'chessops/types';
-import { parseSquare } from 'chessops/util';
+import { makeSquare, parseUci } from 'chessops/util';
 
 import { keyTurn, lastStep, readPositionKey } from '@/game/replay';
 
 import { cached } from './cache';
+import { ideaDrawings } from './drawings';
 import { type Lesson, playsAsBook, type PositionKey, type Uci } from './lesson';
 import { noteParts } from './mentions';
-import type { BoardIdea, BoardNote } from './mistakes';
+import type { BoardNote } from './mistakes';
 import type { NotePlace } from './view';
 
+/** What a note names, which Practice compares with the learner's next moves (`NextMoves`). */
+export interface Names {
+  /** The moves it names or draws, either side's. */
+  readonly moves: ReadonlySet<Uci>;
+  /** The squares its text names, which name a pawn move there ("just keep playing d5"). */
+  readonly squares: ReadonlySet<SquareName>;
+}
+
+/** What the learner's side plays next, which Practice tests. */
+export interface NextMoves {
+  readonly moves: ReadonlySet<Uci>;
+  /** The squares those of them that move a pawn go to. */
+  readonly pawnsTo: ReadonlySet<SquareName>;
+}
+
 /**
- * The moves `shown` names or draws, either side's: a move its text names
- * where the idea card shows it as one (`noteParts`), a pawn move the learner
- * plays next to a square it names ("just keep playing d5"), and every move
- * its ideas draw as an arrow. Example: the Anti-Sicilian's note "you win on
- * the spot with a bishop sacrifice" that draws Bxh7+ names Bxh7+.
+ * What `shown` names: a move its text names where the idea card shows it as
+ * one (`noteParts`), every move its ideas draw as an arrow (where a line or
+ * trap draws only its first moves), and the squares its text names.
+ * Example: the Anti-Sicilian's note "you win on the spot with a bishop
+ * sacrifice" that draws Bxh7+ names Bxh7+.
  */
-export const namedMoves = (lesson: Lesson, shown: NotePlace): ReadonlySet<Uci> =>
+export const namedMoves = (lesson: Lesson, shown: NotePlace): Names =>
   cached(named, shown.note, `${shown.after}|${shown.before ?? ''}`, () => {
-    const pawnMoves = nextPawnMoves(lesson, shown.after);
-    const text = noteParts(lesson, shown).flatMap((part) => {
-      if (typeof part === 'string') return [];
-      return part.kind === 'move' ? [part.uci] : (pawnMoves.get(part.lit[0]) ?? []);
-    });
-    return new Set([...text, ...(shown.note.ideas ?? []).flatMap(ideaMoves)]);
+    const mentions = noteParts(lesson, shown).filter((part) => typeof part !== 'string');
+    return {
+      moves: new Set([
+        ...mentions.flatMap((part) => (part.kind === 'move' ? [part.uci] : [])),
+        ...drawnMoves(lesson, shown),
+      ]),
+      squares: new Set(mentions.flatMap((part) => (part.kind === 'square' ? part.lit : []))),
+    };
   });
 
-const named = new WeakMap<BoardNote, Map<string, ReadonlySet<Uci>>>();
+const named = new WeakMap<BoardNote, Map<string, Names>>();
 
-/** The moves `idea` draws as arrows (src/lesson/drawings.ts); what only plays back isn't drawn. */
-function ideaMoves(idea: BoardIdea): readonly Uci[] {
-  switch (idea.type) {
-    case 'line':
-      return idea.moves.slice(0, 1);
-    case 'trap':
-      // The tempting move and the reply that punishes it.
-      return idea.moves.slice(0, 2);
-    case 'threat':
-      return idea.answer ? [idea.move, idea.answer] : [idea.move];
-    case 'plan':
-      return idea.routes.map(({ from, to }) => from + to);
-    case 'purpose':
-      return idea.targets.map((target) => idea.from + target);
-    case 'structure':
-      return idea.features.flatMap((feature) =>
-        feature.kind === 'pawnBreak' ? [feature.move] : [],
-      );
-    default:
-      return [];
-  }
+/** The moves `shown`'s ideas draw as arrows on its position (`ideaDrawings`). */
+function drawnMoves(lesson: Lesson, shown: NotePlace): Uci[] {
+  const position = readPositionKey(shown.after);
+  if (!position) return [];
+  return (shown.note.ideas ?? []).flatMap((idea) =>
+    ideaDrawings(idea, position, lesson.side).flatMap((drawing) =>
+      drawing.kind === 'arrow' ? [drawing.from + drawing.to] : [],
+    ),
+  );
 }
 
 /**
@@ -64,25 +70,20 @@ function ideaMoves(idea: BoardIdea): readonly Uci[] {
  * move, after each of its guide moves. Example: after the Anti-Sicilian's
  * 1.e4 c5 2.Nf3 d6 3.Bc4, Bxf7+ is among them, the answer to 3...Bg4.
  */
-export const nextMoves = (lesson: Lesson, key: PositionKey): ReadonlySet<Uci> =>
-  cached(nexts, lesson, key, () => new Set(nextPlays(lesson, key).flatMap(({ moves }) => moves)));
-
-/**
- * The learner's next moves (`nextMoves`) that move a pawn, by the square it
- * moves to. Example: after the Advance's 3.e5, c5 is c6c5.
- */
-const nextPawnMoves = (lesson: Lesson, key: PositionKey): ReadonlyMap<SquareName, Uci[]> =>
-  cached(pawnNexts, lesson, key, () => {
-    const byTarget = new Map<SquareName, Uci[]>();
-    for (const { at, moves } of nextPlays(lesson, key)) {
+export const nextMoves = (lesson: Lesson, key: PositionKey): NextMoves =>
+  cached(nexts, lesson, key, () => {
+    const moves = new Set<Uci>();
+    const pawnsTo = new Set<SquareName>();
+    for (const { at, moves: booked } of nextPlays(lesson, key)) {
       const board = readPositionKey(at)?.board;
-      for (const uci of moves) {
-        if (board?.get(parseSquare(uci.slice(0, 2) as SquareName))?.role !== 'pawn') continue;
-        const target = uci.slice(2, 4) as SquareName;
-        byTarget.set(target, [...(byTarget.get(target) ?? []), uci]);
+      for (const uci of booked) {
+        moves.add(uci);
+        const move = parseUci(uci);
+        if (move && 'from' in move && board?.get(move.from)?.role === 'pawn')
+          pawnsTo.add(makeSquare(move.to));
       }
     }
-    return byTarget;
+    return { moves, pawnsTo };
   });
 
 /** Each position the learner's side plays next in from `key`, with its book moves there. */
@@ -98,11 +99,9 @@ function nextPlays(lesson: Lesson, key: PositionKey): { at: PositionKey; moves: 
   return replies.map(({ uci }) => booked(lastStep([uci], pos.clone()).key));
 }
 
-const nexts = new WeakMap<Lesson, Map<PositionKey, ReadonlySet<Uci>>>();
-const pawnNexts = new WeakMap<Lesson, Map<PositionKey, ReadonlyMap<SquareName, Uci[]>>>();
+const nexts = new WeakMap<Lesson, Map<PositionKey, NextMoves>>();
 
-/** Whether `names` holds one of `next`. */
-export function namesAny(names: ReadonlySet<Uci>, next: ReadonlySet<Uci>): boolean {
-  for (const uci of names) if (next.has(uci)) return true;
-  return false;
-}
+/** Whether `names` names one of `next`: one of its moves, or a pawn move to one of its squares. */
+export const namesAny = (names: Names, next: NextMoves): boolean =>
+  [...names.moves].some((uci) => next.moves.has(uci)) ||
+  [...names.squares].some((square) => next.pawnsTo.has(square));

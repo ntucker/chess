@@ -15,7 +15,7 @@ import { lessonView, type LessonViewInput, type NotePlace, type ShownNote } from
 /** A note shown at `place` that gives nothing away: it names no move, and none is next. */
 export const quietNote = (place: NotePlace): ShownNote => ({
   ...place,
-  names: new Set(),
+  names: { moves: new Set(), squares: new Set() },
   givesAway: false,
 });
 

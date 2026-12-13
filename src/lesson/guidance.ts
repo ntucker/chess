@@ -23,10 +23,11 @@
  *   waits while they still have one to play (`learnerMoveAhead`): the notes
  *   on that mistake (`heldNote`), which then show with the answer
  *   (`mistakeNotes`), and the card of the other side's trap (`trapWaits`).
- *   Any note that names or draws a move the learner plays next waits too,
- *   on either turn (`ShownNote.givesAway`), until none of its moves is next;
- *   then it shows after the card's own notes, led by the move it was on,
- *   through the learner's next turn (`waitedNotes`).
+ *   Any other note that names or draws a move the learner plays next waits
+ *   too, on either turn (`waits`), until none of its moves is next; then it
+ *   shows after the card's own notes, led by the move it was on, through the
+ *   learner's next turn, if that is soon enough to read as news
+ *   (`freedNotes`). Off the guide nothing is next, so all show.
  *   Right after the learner's move the card shows what it was for: the
  *   move's notes, then those of the position it was played in, which can't
  *   be pointed at. On the opponent's turn it shows the opponent's
@@ -216,12 +217,6 @@ export interface Guidance {
   readonly preview?: Preview;
   /** The idea card's notes: the preview's while a move is previewed. */
   readonly notes: readonly ShownNote[];
-  /**
-   * Of those notes, the last ones, in Practice: those an earlier card held
-   * for naming the learner's next move, shown now that it's played
-   * (`waitedNotes`). The card names the move each was on.
-   */
-  readonly waited: readonly WaitedNote[];
   /**
    * Of those notes, the ones the learner can point at: those about the
    * position on the board (`shownKey`) whose ideas draw.
@@ -523,18 +518,16 @@ export function guidance(input: GuidanceInput): Guidance {
   // are kept as on the learner's turn, a marked mistake's held too
   // (`heldNote`). Explore shows every note.
   const heldMistake = !view.learnerToMove && !!previewedCandidate(preview)?.move.mistake;
-  const waited =
-    explore || preview?.kind === 'candidate' ? [] : waitedNotes(view, switches.showTraps);
   const notes =
     preview?.kind === 'candidate'
       ? preview.notes.filter(
           (shown) =>
             explore ||
             (beforeMove(shown, switches.showTraps) &&
-              !shown.givesAway &&
+              !waits(shown) &&
               !(heldMistake && heldNote(shown))),
         )
-      : [...restingNotes(view, explore, switches.showTraps), ...waited];
+      : restingNotes(view, explore, switches.showTraps);
   const allowed = (idea: BoardIdea) => !isLearnerTrap(idea) || switches.showTraps;
   const ideas = notes.flatMap((shown) => noteIdeas(shown, allowed));
   const moveIdeas = new Set(
@@ -628,7 +621,6 @@ export function guidance(input: GuidanceInput): Guidance {
     main: mainCandidate(candidates),
     preview,
     notes,
-    waited,
     pointable,
     ideas,
     drawn: firstPlanOnly(board.drawn),
@@ -846,25 +838,31 @@ function restingNotes(
   showTraps: boolean,
 ): readonly ShownNote[] {
   if (explore) return view.notes;
+  return [...practiceNotes(view, showTraps), ...freedNotes(view, showTraps)];
+}
+
+/** The board's own card in Practice: what it may show of its notes and the last move's. */
+function practiceNotes(view: LessonView, showTraps: boolean): readonly ShownNote[] {
   // The position's own notes would hint at the move. A trap's warning, on
   // the position or on the move into it, shows only with traps shown.
   if (view.learnerToMove) {
     const atCue = view.cue?.ply === view.ply;
     return view.notes.filter(
-      (shown) => beforeMove(shown, showTraps) && !shown.givesAway && !(atCue && heldNote(shown)),
+      (shown) => beforeMove(shown, showTraps) && !waits(shown) && !(atCue && heldNote(shown)),
     );
   }
   // Right after the learner's move: what it was for, now that it's played.
   // With traps hidden, no note holding a trap shows, on any position or
   // move, so the learner can still fall in; a trap fallen into shows through
   // `trap` instead, on its own card.
-  // Whatever names the learner's move after this one waits (`givesAway`).
-  const kept = view.notes.filter((shown) => !shown.givesAway);
+  // Whatever names the learner's move after this one waits.
+  const kept = view.notes.filter((shown) => !waits(shown));
   // Of the position the move was played in, its own notes, which would have
   // hinted at it: the rest were news a move ago, and any naming it waited
-  // (`waitedNotes`).
+  // (`freedNotes`). Theirs is another card, so they are tested again
+  // against the board's next moves.
   const playedIn = view.playedFrom.filter(
-    (shown) => isPositionNote(shown) && !shown.givesAway && !namesAny(shown.names, view.next),
+    (shown) => isPositionNote(shown) && !waits(shown) && !namesAny(shown.names, view.next),
   );
   return [
     ...kept.filter((shown) => !isPositionNote(shown)),
@@ -874,24 +872,40 @@ function restingNotes(
 }
 
 /**
- * In Practice, the notes an earlier card held for naming the learner's next
- * move (`LessonView.waited`), once none of their moves is next: as news of
+ * Whether Practice holds `shown` for naming a move the learner plays next
+ * (`ShownNote.givesAway`): any such note but a trap's warning, which
+ * follows "show traps" (`beforeMove`).
+ */
+const waits = (shown: ShownNote) => shown.givesAway && !hasTrap(shown.note);
+
+/**
+ * How many moves after its card a note that waited may still come back: past
+ * that it no longer reads as news of a move just played, as a plan named
+ * several moves ahead wouldn't once they are all played.
+ */
+const FREED_WITHIN = 3;
+
+/**
+ * In Practice, the notes an earlier card held (`waits`, `LessonView.waited`),
+ * once none of their moves is next, within `FREED_WITHIN` moves: as news of
  * the move that freed them (`newsShown`), so an opponent's reply with auto
  * play on doesn't take them away. A cue's mistake's notes show on its card
  * (`mistakeNotes`), and a trap fallen into's on the trap's. Example: the
- * Berlin's note on 4.Bxc6, "retake with dxc6", after 4...dxc6 and 5.O-O.
+ * Berlin's note on 4.Bxc6, "retake with dxc6", after 4...dxc6 and 5.d3.
  */
-const waitedNotes = (view: LessonView, showTraps: boolean): readonly WaitedNote[] =>
-  view.waited
-    .filter(
-      (shown) =>
-        shown.freed !== undefined &&
-        newsShown(view, shown.freed) &&
-        !namesAny(shown.names, view.next) &&
-        !(shown.ply === view.cue?.ply && heldNote(shown)) &&
-        shown.note !== view.trap?.note.note,
-    )
-    .filter(trapsAllow(showTraps));
+const freedNotes = (view: LessonView, showTraps: boolean): readonly WaitedNote[] =>
+  view.waited.filter(
+    (shown) =>
+      waits(shown) &&
+      shown.freed !== undefined &&
+      shown.freed - shown.ply <= FREED_WITHIN &&
+      newsShown(view, shown.freed) &&
+      // Freed a move ago, it may name the next one again.
+      !namesAny(shown.names, view.next) &&
+      !(shown.ply === view.cue?.ply && heldNote(shown)) &&
+      shown.note !== view.trap?.note.note &&
+      trapsAllow(showTraps)(shown),
+  );
 
 /**
  * Whether `shown`, a note on the other side's mistake, would name the

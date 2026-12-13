@@ -2,11 +2,12 @@ import { describe, expect, it } from '@jest/globals';
 
 import { ADVANCE, keyAfter, SAMPLE, uci } from './lesson.fixture';
 import type { BoardNote } from './mistakes';
-import { namedMoves, nextMoves } from './named';
+import { namedMoves, namesAny, nextMoves } from './named';
 
 describe('namedMoves', () => {
   const after = keyAfter(...ADVANCE);
-  const names = (note: BoardNote) => [...namedMoves(SAMPLE, { note, after })].sort();
+  const names = (note: BoardNote) => [...namedMoves(SAMPLE, { note, after }).moves].sort();
+  const squares = (note: BoardNote) => [...namedMoves(SAMPLE, { note, after }).squares];
 
   it('takes the moves its text names, as the idea card places them', () => {
     expect(names({ text: 'Strike with ...c5 now.' })).toEqual([uci(...ADVANCE, 'c5')]);
@@ -14,8 +15,12 @@ describe('namedMoves', () => {
     expect(names({ text: 'The d4 pawn is the base.' })).toEqual([]);
   });
 
-  it("takes a square as the learner's next pawn move there", () => {
-    expect(names({ text: 'Strike with c5 now.' })).toEqual(['c6c5']);
+  it('takes the squares its text names, which name a pawn move there', () => {
+    expect(squares({ text: 'Strike with c5 now.' })).toEqual(['c5']);
+    const named = namedMoves(SAMPLE, { note: { text: 'Strike with c5 now.' }, after });
+    expect(namesAny(named, nextMoves(SAMPLE, after))).toBe(true);
+    // Once c5 is no pawn move of the learner's, it names nothing next.
+    expect(namesAny(named, nextMoves(SAMPLE, keyAfter(...ADVANCE, 'Bf5')))).toBe(false);
   });
 
   it('takes the moves its ideas draw as arrows', () => {
@@ -54,10 +59,12 @@ describe('namedMoves', () => {
 
 describe('nextMoves', () => {
   it("is the learner's book moves on their turn", () => {
-    expect([...nextMoves(SAMPLE, keyAfter(...ADVANCE))].sort()).toEqual(['c6c5', 'c8f5']);
+    const next = nextMoves(SAMPLE, keyAfter(...ADVANCE));
+    expect([...next.moves].sort()).toEqual(['c6c5', 'c8f5']);
+    expect([...next.pawnsTo]).toEqual(['c5']);
   });
 
   it("is the learner's book moves after each of the other side's guide moves on its turn", () => {
-    expect([...nextMoves(SAMPLE, keyAfter(...ADVANCE, 'Bf5'))]).toEqual(['e7e6']);
+    expect([...nextMoves(SAMPLE, keyAfter(...ADVANCE, 'Bf5')).moves]).toEqual(['e7e6']);
   });
 });

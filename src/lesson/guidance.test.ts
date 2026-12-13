@@ -901,8 +901,14 @@ describe("in Practice, a note naming the learner's next move", () => {
   it("stays through the learner's next turn, as the move it was on, then goes", () => {
     // With auto play on, White's 5.d3 comes at once: the note stays.
     const next = at(BERLIN, [...BB5, 'Bxc6', 'dxc6', 'd3'], 'practice');
-    expect(next.waited).toContainEqual(expect.objectContaining({ ply: 7, freed: 8 }));
-    expect(texts(next)).toContainEqual(expect.stringMatching(RETAKE));
+    expect(next.notes).toContainEqual(
+      expect.objectContaining({
+        ply: 7,
+        freed: 8,
+        onMove: '4.Bxc6',
+        note: expect.objectContaining({ text: expect.stringMatching(RETAKE) }),
+      }),
+    );
     expect(texts(at(BERLIN, [...BB5, 'Bxc6', 'dxc6', 'd3', 'Bd6'], 'practice'))).not.toContainEqual(
       expect.stringMatching(RETAKE),
     );
@@ -960,10 +966,10 @@ describe("in Practice, a note naming the learner's next move", () => {
     expect(texts(shown([...ADVANCE, 'Bf5', 'Nf3', 'e6'], 'practice'))).not.toContainEqual(
       expect.stringMatching(bishop),
     );
-    // Once none of its moves is next, it shows, however long it waited.
-    expect(texts(shown([...ADVANCE, 'Bf5', 'Nf3', 'e6', 'Be2', 'c5'], 'practice'))).toContainEqual(
-      expect.stringMatching(bishop),
-    );
+    // Four moves after its card, once both are played, it would no longer read as news.
+    expect(
+      texts(shown([...ADVANCE, 'Bf5', 'Nf3', 'e6', 'Be2', 'c5'], 'practice')),
+    ).not.toContainEqual(expect.stringMatching(bishop));
   });
 });
 
