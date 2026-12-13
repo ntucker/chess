@@ -28,7 +28,9 @@ describe('registered', () => {
   it('refuses a file without the registry', () => {
     expect(() => registered('export const OTHER = {};\n', 'b')).toThrow('Could not find LESSONS');
   });
+});
 
+describe('LESSON_DECLARATION', () => {
   it.each(shippedIds)('declares %s for tsc, which would otherwise type its JSON', (id) => {
     const declaration = readFileSync(join(LESSON_FOLDER, `${id}.d.json.ts`), 'utf8');
     expect(declaration).toBe(LESSON_DECLARATION);
