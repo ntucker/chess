@@ -42,7 +42,9 @@ const ENGINE_BUILD = engineBuild();
 interface BestAnswer {
   /**
    * The moves the search was given to reach the position (UCI, space-separated),
-   * since another move order can answer otherwise; absent on answers from before it was kept.
+   * to trace an answer to its move order, since another can answer otherwise
+   * (lookups go by the position, the first answer standing); absent on
+   * answers from before it was kept.
    */
   readonly line?: string;
   readonly evaluation: Evaluation & { readonly best?: string };
@@ -56,7 +58,7 @@ interface RankedAnswer extends BestAnswer {
 
 export type SearchAnswer = BestAnswer | RankedAnswer;
 
-/** The settings a search's answer was found under: the build and the budget, as `stockfish-19.0.1-lite-3x2000000`. */
+/** The settings a search's answer was found under: the build and the budget, as `stockfish-19.0.1-lite-single-3x2000000`. */
 export const searchSettings = ({ ranks, nodes }: SearchBudget) =>
   `${ENGINE_BUILD}-${ranks}x${nodes}`;
 
@@ -67,7 +69,7 @@ const searchStore = (search: SearchBudget, root?: string) =>
 /**
  * A sketch as its store keeps it: the analysis at the first whole depth of
  * `SKETCH_DEPTH` (final where the search ended sooner, a mate), and the moves
- * it was given, as `SearchAnswer.line` has them.
+ * it was given, as a search's `line` has them.
  */
 export type SketchAnswer = Analysis & { readonly line?: string };
 

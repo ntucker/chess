@@ -13,18 +13,30 @@ import {
 } from 'node:fs';
 import { dirname } from 'node:path';
 
-/** Every line of `file`, unparsed. A last line a stopped run left half-written is cut off. */
+/**
+ * Every whole line of `file`, unparsed, leaving out a last line a stopped run
+ * left half-written (or the NUL bytes a hard reset leaves). The file is left
+ * as it is, since another process may be writing that line.
+ */
 export function readLines(file: string): string[] {
+  if (!existsSync(file)) return [];
+  const data = readFileSync(file);
+  return wholeLines(data, data.lastIndexOf('\n') + 1);
+}
+
+const wholeLines = (data: Buffer, whole: number) =>
+  data.subarray(0, whole).toString('utf8').split('\n').filter(Boolean);
+
+/**
+ * Every value in `file`, cutting off a half-written last line so the next
+ * append starts a fresh one: for a file only this process appends to.
+ */
+export function readJsonLines(file: string): unknown[] {
   if (!existsSync(file)) return [];
   const data = readFileSync(file);
   const whole = data.lastIndexOf('\n') + 1;
   if (whole < data.length) truncateSync(file, whole);
-  return data.subarray(0, whole).toString('utf8').split('\n').filter(Boolean);
-}
-
-/** Every value in `file`, as `readLines` reads it. */
-export function readJsonLines(file: string): unknown[] {
-  return readLines(file).map((line) => JSON.parse(line) as unknown);
+  return wholeLines(data, whole).map((line) => JSON.parse(line) as unknown);
 }
 
 export function appendLine(file: string, line: string): void {

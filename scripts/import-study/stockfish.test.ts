@@ -21,7 +21,12 @@ describe('the Node engine', () => {
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'pipe'],
     });
-    expect(output.trim().split('\n')).toEqual(['lines: 3', 'same: true', 'line: e2e4']);
+    expect(output.trim().split('\n')).toEqual([
+      'lines: 3',
+      'same: true',
+      'line: e2e4',
+      'final: true',
+    ]);
   }, 60_000);
 
   // The finder's host searches on several engines with one store.

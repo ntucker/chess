@@ -7,7 +7,7 @@
 import { parsePosition, parsePositionKey, positionKey } from '@/game/replay';
 import type { Lesson, LessonMove, LessonPosition, PositionKey } from '@/lesson/lesson';
 import {
-  type LichessCounts,
+  type LichessAnswer,
   pacedExplorer,
   RATING_BANDS,
   recordedCounts,
@@ -43,12 +43,12 @@ export type Explorer = (
   options?: { readonly total?: boolean },
 ) => Promise<ExplorerAnswer>;
 
-/** What the explorer answered for one band and position, as the store keeps it (lichess's own UCI). */
-export interface LichessAnswer {
-  readonly counts: LichessCounts;
-  /** The games reaching the position; absent on answers from before totals were kept. */
-  readonly total?: number;
-}
+/**
+ * What the explorer answered for one band and position, as the store keeps
+ * it: lichess's answer, without the total on answers from before totals were kept.
+ */
+export type StoredLichessAnswer = Omit<LichessAnswer, 'total'> &
+  Partial<Pick<LichessAnswer, 'total'>>;
 
 /** The settings an explorer answer was asked under: the speeds the app counts. */
 export const EXPLORER_SETTINGS = SPEEDS.join('-');
@@ -92,7 +92,7 @@ export function lichessExplorer({
   fetch: get = fetch,
   sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
 }: ExplorerOptions): LichessExplorer {
-  const store = answerStore<LichessAnswer>('explorer', EXPLORER_SETTINGS, root);
+  const store = answerStore<StoredLichessAnswer>('explorer', EXPLORER_SETTINGS, root);
   let answeredOn: string | undefined;
   const askLichess = pacedExplorer({
     fetch: lichessFetch({ fetch: get, sleep, answer429: true }),
@@ -100,7 +100,7 @@ export function lichessExplorer({
   });
   // A refresh asks each question once, then reads what it got.
   const refreshed = new Set<string>();
-  const asking = shareRunning<Stored<LichessAnswer>>();
+  const asking = shareRunning<Stored<StoredLichessAnswer>>();
   const fetched = (id: string, key: PositionKey, band: number) =>
     asking(id, async () => {
       const answer = await askLichess(key, band, token);

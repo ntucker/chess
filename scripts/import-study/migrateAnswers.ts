@@ -9,6 +9,8 @@
  * Two files answering one question keep the answer the store's kind keeps:
  * the newest lichess count, by the date it was fetched, and the first
  * search, by when its file was last committed (searches never kept a time).
+ * Searches are filed under the engine build pinned now, since their files
+ * never named one: run it before any Stockfish upgrade.
  * So a lesson whose own file lost an answer may rebuild otherwise: the run
  * lists, per file, how many of its answers lost to another file's that says
  * something else (and, with --report, writes them as JSON). Running it again
@@ -30,7 +32,7 @@ import {
   type StoreKind,
 } from './answerStore';
 import { readJsonLines, writeLines } from './jsonLines';
-import { EXPLORER_SETTINGS, type LichessAnswer } from './popularity';
+import { EXPLORER_SETTINGS, type StoredLichessAnswer } from './popularity';
 import { searchSettings, SKETCH_SETTINGS, sketchId } from './stockfish';
 
 const ANSWERS = join(STORE_ROOT, '..');
@@ -46,7 +48,7 @@ interface Moved {
 
 type ExplorerRow = readonly [
   id: string,
-  counts: LichessAnswer['counts'],
+  counts: StoredLichessAnswer['counts'],
   date: string,
   total?: number,
 ];
@@ -102,7 +104,7 @@ const LEGACY: readonly [ending: string, answer: (row: never, committed: string) 
   ['-opportunities-full.jsonl', searchAnswer],
 ];
 
-const legacyAnswer = (file: string) => LEGACY.find(([ending]) => file.endsWith(ending))?.[1];
+export const legacyAnswer = (file: string) => LEGACY.find(([ending]) => file.endsWith(ending))?.[1];
 
 /** The legacy answers files left in answers/, sorted. */
 const legacyFiles = () =>
@@ -119,6 +121,8 @@ export function refuseLegacyFiles(): void {
     );
 }
 
+const dirOf = ({ kind, settings }: Moved) => storeDir(kind, settings);
+
 /** When `file` was last committed (or, uncommitted, written), as an ISO time. */
 function committedAt(file: string): string {
   const committed = execFileSync('git', ['log', '-1', '--format=%cI', '--', file], {
@@ -133,15 +137,14 @@ function moved(file: string): Moved[] {
   const answer = legacyAnswer(file)!;
   const path = join(ANSWERS, file);
   const committed = committedAt(path);
+  // By store and key: one file can hold a position's answers under two budgets.
   const answers = new Map<string, Moved>();
   for (const row of readJsonLines(path)) {
     const one = answer(row as never, committed);
-    answers.set(one.key, one);
+    answers.set(`${dirOf(one)} ${one.key}`, one);
   }
   return [...answers.values()];
 }
-
-const dirOf = ({ kind, settings }: Moved) => storeDir(kind, settings);
 
 function main() {
   const args = process.argv.slice(2);

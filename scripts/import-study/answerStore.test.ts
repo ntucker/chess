@@ -70,7 +70,13 @@ describe('openAnswerStore', () => {
     },
   );
 
-  it('cuts off a half-written last line, and reads the rest', () => {
+  it('keeps the answer a run already used under `first`, even one given later by the clock', () => {
+    const store = openAnswerStore<number>(storeDir(), 'first');
+    store.add('a', 1, '2026-12-02T00:00:00.000Z');
+    expect(store.add('a', 2, '2026-12-01T00:00:00.000Z').value).toBe(1);
+  });
+
+  it('leaves out a half-written last line, and reads the rest', () => {
     const dir = storeDir();
     writeFileSync(join(dir, 'run-x.jsonl'), '["a","2026-12-01",1]\n["b","2026-12-0');
     const store = openAnswerStore<number>(dir, 'first');
@@ -78,8 +84,9 @@ describe('openAnswerStore', () => {
     expect(store.get('b')).toBeUndefined();
   });
 
-  it('refuses a key with a quote, which the store reads lines by', () => {
-    expect(() => openAnswerStore<number>(storeDir(), 'first').add('a"b', 1)).toThrow('no quote');
+  it('refuses a key JSON would escape, which the store reads lines by', () => {
+    for (const key of ['a"b', 'a\\b', 'a\nb'])
+      expect(() => openAnswerStore<number>(storeDir(), 'first').add(key, 1)).toThrow('escapes');
   });
 });
 
@@ -101,10 +108,13 @@ describe('compactStore', () => {
     for (const key of keys) store.add(key, 1, '2026-12-01');
     store.add('key 3', 2, '2026-12-02');
     write(dir, 'run-other.jsonl', [['key 3', '2026-11-30', 0]]);
+    // Left by a compaction that stopped.
+    write(dir, 'run-stopped.jsonl.folding', [['key 4', '2026-11-30', 0]]);
 
-    expect(compactStore(dir, 'newest')).toEqual({ answers: 40, runFiles: 2 });
+    expect(compactStore(dir, 'newest')).toEqual({ answers: 40, runFiles: 3 });
     expect(runFiles(dir)).toEqual([]);
     const shards = readdirSync(dir);
+    expect(shards.every((file) => /^[0-9a-f]\.jsonl$/.test(file))).toBe(true);
     expect(shards.length).toBeGreaterThan(1);
     for (const shard of shards) {
       const lines = readFileSync(join(dir, shard), 'utf8').trim().split('\n');

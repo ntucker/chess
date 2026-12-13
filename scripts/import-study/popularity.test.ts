@@ -12,7 +12,7 @@ import { extractChapter } from './extract';
 import { STUDY_PGN } from './fixture';
 import { mergeChapters } from './merge';
 import { markMistakes } from './mistakes';
-import { storeDir as storeDirOf } from './answerStore';
+import { storeDir } from './answerStore';
 import {
   addPopularity,
   type ExplorerAnswer,
@@ -153,10 +153,10 @@ describe('lichessExplorer', () => {
   const answer = (status: number, body: unknown = {}) =>
     new Response(JSON.stringify(body), { status });
   /** A root of stores of its own. */
-  const storeDir = () => mkdtempSync(join(tmpdir(), 'explorer-'));
+  const newRoot = () => mkdtempSync(join(tmpdir(), 'explorer-'));
   /** `root`'s explorer store holding `lines` (`[key, at, value]`), as a compacted store does. */
   const seeded = (root: string, lines: readonly unknown[], tail = '') => {
-    const dir = storeDirOf('explorer', EXPLORER_SETTINGS, root);
+    const dir = storeDir('explorer', EXPLORER_SETTINGS, root);
     mkdirSync(dir, { recursive: true });
     writeFileSync(
       join(dir, '0.jsonl'),
@@ -167,7 +167,7 @@ describe('lichessExplorer', () => {
   const at = (date: string) => () => `${date}T12:00:00.000Z`;
 
   it('waits a minute after a 429 and says so, sends the token and its name, and answers from its cache after', async () => {
-    const dir = storeDir();
+    const dir = newRoot();
     const replies = [
       answer(429),
       answer(200, { moves: [{ uci: 'e2e4', white: 5, draws: 1, black: 4 }] }),
@@ -224,7 +224,7 @@ describe('lichessExplorer', () => {
   ])(
     'asks again when %s fails, waiting longer each time, and gives up after about two minutes',
     async (_, fail, error) => {
-      const dir = storeDir();
+      const dir = newRoot();
       const log = jest.spyOn(console, 'log').mockImplementation(() => {});
       let failures = 2;
       const fetch = (async () =>
@@ -264,7 +264,7 @@ describe('lichessExplorer', () => {
     const sleep = async (ms: number) => void waits.push(ms);
     const fetch = (async () => fail()) as typeof globalThis.fetch;
     await expect(
-      lichessExplorer({ root: storeDir(), fetch, sleep }).ask(key(), 1800),
+      lichessExplorer({ root: newRoot(), fetch, sleep }).ask(key(), 1800),
     ).rejects.toThrow(error);
     expect(waits.filter((ms) => ms > 0)).toEqual([]);
   });
@@ -276,7 +276,7 @@ describe('lichessExplorer', () => {
       return answer(200, { moves: [{ uci: 'e2e4', white: 5, draws: 1, black: 4 }] });
     }) as typeof globalThis.fetch;
     const explorer = lichessExplorer({
-      root: storeDir(),
+      root: newRoot(),
       fetch,
       sleep: async () => {},
     });
@@ -289,7 +289,7 @@ describe('lichessExplorer', () => {
   });
 
   it('asks again for a cached answer without the total when asked for one', async () => {
-    const dir = seeded(storeDir(), [[`1400 ${key()}`, '2026-11-20', { counts: { e2e4: 10 } }]]);
+    const dir = seeded(newRoot(), [[`1400 ${key()}`, '2026-11-20', { counts: { e2e4: 10 } }]]);
     let requests = 0;
     const fetch = (async () => {
       requests++;
@@ -320,7 +320,7 @@ describe('lichessExplorer', () => {
   });
 
   it('dates the counts by the latest answer asked for', async () => {
-    const dir = seeded(storeDir(), [
+    const dir = seeded(newRoot(), [
       [`1400 ${key()}`, '2026-11-21', { counts: { e2e4: 10 } }],
       [`1600 ${key()}`, '2026-11-19T08:00:00.000Z', { counts: { e2e4: 20 } }],
     ]);
@@ -337,7 +337,7 @@ describe('lichessExplorer', () => {
   });
 
   it('asks again about everything on a refresh, once each, and its answers stand after', async () => {
-    const dir = seeded(storeDir(), [[`1400 ${key()}`, '2026-11-20', { counts: { e2e4: 10 } }]]);
+    const dir = seeded(newRoot(), [[`1400 ${key()}`, '2026-11-20', { counts: { e2e4: 10 } }]]);
     let requests = 0;
     const fetch = (async () => {
       requests++;
@@ -362,7 +362,7 @@ describe('lichessExplorer', () => {
 
   it('asks again for an answer whose cache line a stopped crawl cut short, and resumes after', async () => {
     const dir = seeded(
-      storeDir(),
+      newRoot(),
       [[`1400 ${key()}`, '2026-11-20', { counts: { e2e4: 10 } }]],
       `["1600 ${key()}","2026-11-20",{"co`,
     );
@@ -382,7 +382,7 @@ describe('lichessExplorer', () => {
   });
 
   it("answers castling as the king's two-square move (e1g1), also from its cache", async () => {
-    const dir = storeDir();
+    const dir = newRoot();
     let requests = 0;
     const fetch = (async () => {
       requests++;

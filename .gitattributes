@@ -1,4 +1,4 @@
 assets/lessons/caro-kann.json linguist-generated=true
 scripts/import-study/answers/*.jsonl linguist-generated=true
-scripts/import-study/answers/store/**/*.jsonl linguist-generated=true
+scripts/import-study/answers/store/**/*.jsonl linguist-generated=true merge=union
 scripts/patricia/browser.patch -text

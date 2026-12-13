@@ -46,12 +46,13 @@
  *
  * only recounts popularity in an existing lesson file, asking lichess again
  * about every position it counts (and every position already counted, such
- * as a find's path); the new counts replace the store's for every lesson.
+ * as a find's path); the new counts replace the store's for every lesson,
+ * and it names the other lessons that count one of those positions.
  *
  *   yarn import-study --compact
  *
- * folds the stores' run files into their shards (`compactStore`), while no
- * import runs.
+ * folds the stores' run files into their shards (`compactStore`), the
+ * committed ones (on main only) and those runs with no lesson keep.
  *
  * Popularity comes from the lichess opening explorer, which needs a lichess
  * token (a personal token with no scopes is enough): set LICHESS_TOKEN, or
@@ -66,7 +67,7 @@
  * as many threads; the lesson is the same for any number.
  */
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { INITIAL_FEN } from 'chessops/fen';
@@ -111,11 +112,11 @@ import { bandHosts } from './finderHost';
 import { EXIT_BUDGET, exitSetups } from './exitSetups';
 import { boardScores, guideSetups, SETUP_BUDGET } from './guideSetups';
 import { lichessFetch } from './lichessFetch';
-import { addPopularity, lichessExplorer, type LichessExplorer } from './popularity';
+import { addPopularity, isCounted, lichessExplorer, type LichessExplorer } from './popularity';
 import { indexedWith, readLessonFile, registered, writeIndex } from './register';
 import { type Reconsider, reconsiderPage, reconsiderReport, report, sourceReport } from './report';
 import { nodeStockfish } from './stockfish';
-import { compactStores } from './answerStore';
+import { compactStores, LOCAL_STORE_ROOT } from './answerStore';
 import { refuseLegacyFiles } from './migrateAnswers';
 import {
   parseStudy,
@@ -162,12 +163,19 @@ async function main() {
     const lesson = readLessonFile(file);
     const explorer = lessonExplorer({ refresh: true });
     const recounted = await recountCounted(lesson, explorer.ask);
-    writeLesson(file, checked(await withPopularity(recounted, explorer)));
+    const written = checked(await withPopularity(recounted, explorer));
+    writeLesson(file, written);
+    const stale = lessonsCounting(written);
+    if (stale.length)
+      console.log(
+        `The new counts replace the store's for these lessons too, which rebuild with them: ${stale.join(', ')}`,
+      );
     return;
   }
   if (first === '--compact') {
     if (rest.length) throw new Error(USAGE);
     compactStores();
+    compactStores(LOCAL_STORE_ROOT);
     return;
   }
   const study = Object.hasOwn(STUDIES, first) ? STUDIES[first] : undefined;
@@ -422,6 +430,21 @@ const answersPath = (lessonId: string, step: '' | '-explain' | '-setups' = '') =
 /** The lichess explorer on the shared store; `refresh` asks lichess about every position again. */
 const lessonExplorer = ({ refresh = false } = {}) =>
   lichessExplorer({ token: process.env.LICHESS_TOKEN, refresh });
+
+/** The other shipped lessons that count a position `lesson` counts, so read its explorer answers. */
+function lessonsCounting(lesson: Lesson): string[] {
+  const counted = (entries: Lesson['positions']) =>
+    Object.keys(entries).filter((key) => isCounted(entries[key]));
+  const ours = new Set(counted(lesson.positions));
+  const folder = join(ROOT, 'assets/lessons');
+  return readdirSync(folder)
+    .filter(
+      (file) => file.endsWith('.json') && file !== 'index.json' && file !== `${lesson.id}.json`,
+    )
+    .map((file) => readLessonFile(join(folder, file)))
+    .filter(({ positions }) => counted(positions).some((key) => ours.has(key)))
+    .map(({ id }) => id);
+}
 
 /** `lesson` with its popularity counted by `explorer`, each mark keeping its line. */
 async function withPopularity(lesson: Lesson, explorer: LichessExplorer): Promise<Lesson> {

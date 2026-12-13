@@ -19,6 +19,7 @@ async function main() {
   const key = positionKey(pos);
   const stockfish = await nodeStockfish(search, 1, root);
   const searched = await stockfish.evaluate(['e2e4'], key);
+  const again = await stockfish.evaluate(['e2e4'], key);
   stockfish.stop();
   // Read afresh from its files, as the next run reads it.
   const stored = openAnswerStore<SearchAnswer>(
@@ -29,6 +30,7 @@ async function main() {
   console.log(`lines: ${lines.length}`);
   console.log(`same: ${JSON.stringify(lines) === JSON.stringify(searched.lines)}`);
   console.log(`line: ${stored?.line}`);
+  console.log(`final: ${again.final}`);
   process.exit(0);
 }
 

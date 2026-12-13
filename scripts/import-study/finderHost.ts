@@ -45,6 +45,7 @@ import {
 import { APP_SEARCH, widerRanks } from '@/stockfish/engine';
 
 import { shareRunning } from './shareRunning';
+import { LOCAL_STORE_ROOT } from './answerStore';
 import { type MaiaThreads, maiaThreads } from './maia';
 import { type ExplorerAnswer, lichessExplorer, type LichessExplorer } from './popularity';
 import { nodeStockfish, type NodeStockfish, sketchId, sketchStore } from './stockfish';
@@ -120,7 +121,7 @@ export const bandHosts = (
  * answers are shared by every such run, since each is keyed by its question.
  */
 export const positionHost = async (source: ReplySource, engines = 1): Promise<FinderHost> =>
-  (await hosts([source], undefined, engines, join(ROOT, '.cache/answers'))).hosts[0];
+  (await hosts([source], undefined, engines, LOCAL_STORE_ROOT)).hosts[0];
 
 /** Hosts sharing one engine pool, and what stops it. */
 export interface HostGroup {

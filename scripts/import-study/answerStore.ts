@@ -19,8 +19,8 @@
  * files are read in.
  */
 import { createHash, randomBytes } from 'node:crypto';
-import { existsSync, readdirSync, rmSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, readdirSync, renameSync, rmSync, statSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 
 import { appendLine, readLines, writeLines } from './jsonLines';
 
@@ -55,41 +55,42 @@ const RUN_FILE_BYTES = 50_000_000;
 /** The shard a compacted store keeps `key` in: one of 16, by the first hex digit of its hash. */
 const shardOf = (key: string) => createHash('sha1').update(key).digest('hex')[0];
 
-/** A line's key and time, read without parsing the value (keys and times hold no quote). */
-function head(line: string): { key: string; at: string } {
+/** A line's key, read without parsing the rest (keys hold nothing JSON escapes). */
+function keyOf(line: string): string {
   const keyEnd = line.indexOf('","', 2);
-  const atEnd = line.indexOf('",', keyEnd + 3);
-  if (!line.startsWith('["') || keyEnd < 0 || atEnd < 0)
+  if (!line.startsWith('["') || keyEnd < 0 || !line.endsWith(']'))
     throw new Error(`Not an answer store line: ${line.slice(0, 80)}`);
-  return { key: line.slice(2, keyEnd), at: line.slice(keyEnd + 3, atEnd) };
+  return line.slice(2, keyEnd);
 }
 
 /**
- * Whether `line` stands over `held`, two answers to one question. Ties in
- * time go by the line's text, so the same answer stands whichever is read first.
+ * Whether `line` stands over `held`, two answers to one question. Their text
+ * orders them by time, since both start with the key and then `at` (a bare
+ * date's closing quote sorts before a time's `T`), and ties in time by the
+ * answer, so the same one stands whichever is read first.
  */
-function standsOver(keep: Keep, line: string, held: string): boolean {
-  const [at, heldAt] = [head(line).at, head(held).at];
-  if (at !== heldAt) return keep === 'newest' ? at > heldAt : at < heldAt;
-  return keep === 'newest' ? line > held : line < held;
-}
+const standsOver = (keep: Keep, line: string, held: string) =>
+  keep === 'newest' ? line > held : line < held;
 
 /** The lines standing in `dir`'s files, by key. */
 function standingLines(dir: string, keep: Keep): Map<string, string> {
   const lines = new Map<string, string>();
   for (const file of storeFiles(dir))
     for (const line of readLines(join(dir, file))) {
-      const { key } = head(line);
+      const key = keyOf(line);
       const held = lines.get(key);
       if (held === undefined || standsOver(keep, line, held)) lines.set(key, line);
     }
   return lines;
 }
 
+/** A run file `compactStore` is folding in: still read, in case a compaction stopped. */
+const FOLDING = '.folding';
+
 const storeFiles = (dir: string) =>
   existsSync(dir)
     ? readdirSync(dir)
-        .filter((file) => file.endsWith('.jsonl'))
+        .filter((file) => file.endsWith('.jsonl') || file.endsWith(FOLDING))
         .sort()
     : [];
 
@@ -124,10 +125,13 @@ export function openAnswerStore<V>(dir: string, keep: Keep): AnswerStore<V> {
   return {
     get,
     add(key, value, at = new Date().toISOString()) {
-      if (/["\\]/.test(key)) throw new Error(`An answer store key holds no quote: ${key}`);
+      if (JSON.stringify(key) !== `"${key}"`)
+        throw new Error(`An answer store key holds nothing JSON escapes: ${key}`);
       const held = lines.get(key);
       const line = storeLine(key, at, value);
-      if (held !== undefined && !standsOver(keep, line, held)) return get(key)!;
+      // A cache keeps what this run already used, whatever the clocks say.
+      if (held !== undefined && (keep === 'first' || !standsOver(keep, line, held)))
+        return get(key)!;
       lines.set(key, line);
       parsed.set(key, { at, value });
       append(line);
@@ -144,8 +148,11 @@ export function openAnswerStore<V>(dir: string, keep: Keep): AnswerStore<V> {
 export const STORE_KINDS = { explorer: 'newest', search: 'first', sketch: 'first' } as const;
 export type StoreKind = keyof typeof STORE_KINDS;
 
-/** Where the committed stores live. A run with no lesson to rebuild keeps its own under .cache (git ignores it). */
+/** Where the committed stores live. */
 export const STORE_ROOT = join(__dirname, 'answers/store');
+
+/** Where a run with no lesson to rebuild keeps its stores: under .cache, which git ignores. */
+export const LOCAL_STORE_ROOT = join(__dirname, '../../.cache/answers');
 
 /** The directory of the store of `kind` asked under `settings`. */
 export const storeDir = (kind: StoreKind, settings: string, root = STORE_ROOT) =>
@@ -166,7 +173,7 @@ export function answerStore<V>(
   settings: string,
   root = STORE_ROOT,
 ): AnswerStore<V> {
-  const dir = storeDir(kind, settings, root);
+  const dir = resolve(storeDir(kind, settings, root));
   let store = opened.get(dir);
   if (!store) {
     store = openAnswerStore<unknown>(dir, STORE_KINDS[kind]);
@@ -177,13 +184,19 @@ export function answerStore<V>(
 
 /**
  * Folds `dir`'s run files into its shards: every standing answer, sorted by
- * key, and nothing else (a store without run files is left as it is). Run it while no import runs: an import that opened
- * the store before would go on appending to a run file this deletes.
+ * key, and nothing else. An import may run meanwhile: each run file is
+ * renamed before it is read, so its next answer starts a new run file, and
+ * one that grew while it was read is kept for the next compaction.
  */
 export function compactStore(dir: string, keep: Keep): { answers: number; runFiles: number } {
+  const folding = storeFiles(dir)
+    .filter(isRunFile)
+    .map((file) => {
+      const to = file.endsWith(FOLDING) ? file : `${file}${FOLDING}`;
+      if (to !== file) renameSync(join(dir, file), join(dir, to));
+      return { file: to, bytes: statSync(join(dir, to)).size };
+    });
   const files = storeFiles(dir);
-  const runFiles = files.filter(isRunFile).length;
-  if (!runFiles) return { answers: 0, runFiles };
   // Key-sorted, so a compaction after a run changes only the lines it added.
   const standing = [...standingLines(dir, keep)].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
   const shards = Map.groupBy(standing, ([key]) => `${shardOf(key)}.jsonl`);
@@ -192,8 +205,17 @@ export function compactStore(dir: string, keep: Keep): { answers: number; runFil
       join(dir, shard),
       held.map(([, line]) => line),
     );
-  for (const file of files) if (!shards.has(file)) rmSync(join(dir, file));
-  return { answers: standing.length, runFiles };
+  const grew = new Set(
+    folding
+      .filter(({ file, bytes }) => statSync(join(dir, file)).size !== bytes)
+      .map(({ file }) => file),
+  );
+  for (const file of files)
+    if (grew.has(file))
+      // A new name, since the import may have started its next run file under the old one.
+      renameSync(join(dir, file), join(dir, file.replace(/\.jsonl\.folding$/, '-kept.jsonl')));
+    else if (!shards.has(file)) rmSync(join(dir, file));
+  return { answers: standing.length, runFiles: folding.length };
 }
 
 /** Compacts every store under `root` (`compactStore`), logging each. */
