@@ -15,7 +15,7 @@ import { themes } from '@/theme/theme';
 import { CandidateList, trapsTip } from './CandidateList';
 
 // Its font needs Expo's asset registry too.
-jest.mock('@expo/vector-icons/Ionicons', () => () => null);
+jest.mock('@/components/Icon', () => ({ Icon: () => null }));
 
 // Silk's own tests cover how the list moves; these check what the list is told: one
 // object per mount of it (a new key mounts a new one), and its layoutDependency.

@@ -1,5 +1,4 @@
 import { AsyncBoundary, useController, useSuspense } from '@data-client/react';
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { useTheme } from '@reactive/silk-native';
 import { StyleSheet, Text, View } from 'react-native';
 
@@ -9,6 +8,7 @@ import { Tip } from '@/components/Tip';
 import { useLichessSignIn } from '@/lichess/useLichessSignIn';
 import { getAccounts, signOutLichess } from '@/resources/accounts';
 import { fonts } from '@/theme/theme';
+import { Icon } from '@/components/Icon';
 
 const SIGN_IN_TIP =
   'Sign in with lichess: the opportunity finder then counts real games at your opponent’s rating, instead of Maia’s estimates.';
@@ -63,7 +63,7 @@ function SignInButton() {
     <Tip tip={failed ? FAILED_TIP : SIGN_IN_TIP}>
       <HeaderButton
         face={(ink) => (
-          <Ionicons
+          <Icon
             name={failed ? 'alert-circle-outline' : 'person-add-outline'}
             size={21}
             color={failed ? danger.text : ink}

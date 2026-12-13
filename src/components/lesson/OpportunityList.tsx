@@ -1,4 +1,3 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import {
   Badge,
   Button,
@@ -61,6 +60,7 @@ import { forgetAction, saveAction } from './bookmark';
 import { PointingArea } from './PointingArea';
 import { MARK_SIZE, MarkSlot, SPOKEN_MARKS } from './ProgressMark';
 import { usePreviewPress } from './usePreviewPress';
+import { Icon } from '@/components/Icon';
 
 interface Props {
   readonly lesson: Lesson;
@@ -795,7 +795,7 @@ function FurtherRow({
           (pressed || hovered) && { backgroundColor: color.tones.neutral.subtle },
         ]}
       >
-        <Ionicons name="chevron-forward" size={14} color={color.textSecondary} />
+        <Icon name="chevron-forward" size={14} color={color.textSecondary} />
         <Text role="caption" tone="secondary">
           {words}
         </Text>
@@ -817,7 +817,7 @@ function Bookmark({ action: { icon, tip, onPress } }: { readonly action: IconAct
         accessibilityLabel={tip}
         style={STATIC.bookmarkButton}
       >
-        <Ionicons name={icon} size={17} />
+        <Icon name={icon} size={17} />
       </Button>
     </Tip>
   );

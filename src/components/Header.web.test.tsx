@@ -14,7 +14,7 @@ import { themes } from '@/theme/theme';
 import { Header, PLACE_TYPE } from './Header';
 
 // Their font and the logo need Expo's asset registry, which the web preset doesn't resolve.
-jest.mock('@expo/vector-icons/Ionicons', () => () => null);
+jest.mock('@/components/Icon', () => ({ Icon: () => null }));
 jest.mock('@/assets/images/logo-mark.png', () => 'logo-mark.png');
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;

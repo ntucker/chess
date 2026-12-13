@@ -188,9 +188,14 @@ function useStoreWalk<R extends { readonly requests: readonly Request[] }>(
   const ctrl = useController();
   // Worked out behind the screen's own renders: a walk takes 5 to 12 ms in Node
   // (more on a phone), and the store changes at every depth of every search.
-  const state = useDeferredValue(useHeldState());
+  // Only with something to walk: a deferred store renders the screen again
+  // after each of those changes. An ask with no deferred store yet walks the
+  // current one, or its list would show nothing found until one came.
+  const held = useHeldState();
+  const asked = ask ? held : undefined;
+  const state = useDeferredValue(asked) ?? asked;
   const worked = useMemo(() => {
-    if (!ask) return undefined;
+    if (!ask || !state) return undefined;
     const { line, side, source, lesson } = ask;
     const stores = replyStores(ctrl, source);
     const analysis = (search: AnalysisSearch, spot: Spot) =>

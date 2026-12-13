@@ -37,19 +37,17 @@ import {
 
 import type { Lesson, PositionKey, Uci } from './lesson';
 import type { BoardIdea } from './mistakes';
-import type { ShownNote } from './view';
+import type { NotePlace } from './view';
 
 /** A move or square a note names, and the board that shows it. */
-export interface Mention {
+export type Mention = {
   /** The words as the note writes them: `Bf5`, `...e5`, `d4`. */
   readonly text: string;
   /** The position the board shows: the note's for a square, the one after it for a move. */
   readonly key: PositionKey;
   /** The squares lit: a move's from and to (castling's king), or the one square. */
   readonly lit: readonly SquareName[];
-  /** Whether it names a move or a square. */
-  readonly kind: 'move' | 'square';
-}
+} & ({ readonly kind: 'square' } | { readonly kind: 'move'; readonly uci: Uci });
 
 /** A note's text in order: plain words, and the mentions between them. */
 export type NotePart = string | Mention;
@@ -71,7 +69,7 @@ const MENTION = new RegExp(
  * `shown`'s text split into words and mentions, each mention with its
  * board, from `lesson`'s guide. A move it can't place stays in the words.
  */
-export function noteParts(lesson: Lesson, shown: ShownNote): NotePart[] {
+export function noteParts(lesson: Lesson, shown: NotePlace): NotePart[] {
   const { text } = shown.note;
   const places = notePlaces(lesson, shown);
   const parts: NotePart[] = [];
@@ -143,7 +141,7 @@ function placed(
 function mentionOf(text: string, before: Chess, uci: Uci): Mention {
   const after = before.clone();
   const { from, to } = playMove(after, uci)!;
-  return { text, key: positionKey(after), lit: [from, to] as SquareName[], kind: 'move' };
+  return { text, key: positionKey(after), lit: [from, to] as SquareName[], kind: 'move', uci };
 }
 
 /** One step outward of where a mentioned move is looked for. */
@@ -166,7 +164,7 @@ interface Places {
   readonly tiers: () => Iterable<Tier>;
 }
 
-function notePlaces(lesson: Lesson, { note, after, before }: ShownNote): Places {
+function notePlaces(lesson: Lesson, { note, after, before }: NotePlace): Places {
   const built: Tier[] = [];
   const generator = tiers(lesson, note.ideas ?? [], after, before);
   return {

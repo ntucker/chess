@@ -1,6 +1,5 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { Badge, Pressable, Spinner, Surface, Text, useTheme } from '@reactive/silk-native';
-import { type ComponentProps, type ReactNode, useEffect, useEffectEvent } from 'react';
+import { type ReactNode, useEffect, useEffectEvent } from 'react';
 import { Text as RNText, StyleSheet, View } from 'react-native';
 
 import { percent, shareText } from '@/analysis/quality';
@@ -43,6 +42,7 @@ import {
 import { PointingArea } from './PointingArea';
 import { MarkSlot, SPOKEN_MARKS } from './ProgressMark';
 import { usePreviewPress } from './usePreviewPress';
+import { Icon, type IconName } from '@/components/Icon';
 
 interface Props {
   readonly guide: Guide;
@@ -438,7 +438,7 @@ function ReplyRow({
 }
 
 type MarginMark = {
-  readonly icon: ComponentProps<typeof Ionicons>['name'];
+  readonly icon: IconName;
   readonly tip: string;
   readonly tone: 'secondary' | 'accent' | 'danger';
 };
@@ -545,7 +545,7 @@ function GuideRow({
       <View style={styles.mark} aria-hidden>
         {mark ? (
           <Tip tip={mark.tip}>
-            <Ionicons name={mark.icon} size={14} color={markColor[mark.tone]} />
+            <Icon name={mark.icon} size={14} color={markColor[mark.tone]} />
           </Tip>
         ) : null}
       </View>

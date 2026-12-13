@@ -12,7 +12,7 @@ import { themes } from '@/theme/theme';
 import { ReviewGameButton, ScoresheetReview } from './ReviewLinks';
 
 // Its font needs Expo's asset registry, which the web preset doesn't resolve.
-jest.mock('@expo/vector-icons/Ionicons', () => () => null);
+jest.mock('@/components/Icon', () => ({ Icon: () => null }));
 const mockPush = jest.fn();
 jest.mock('@/components/navigation', () => ({ usePushUnlessNavigating: () => mockPush }));
 

@@ -1,6 +1,5 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { a11yState, Pressable, useMotion, useTheme } from '@reactive/silk-native';
-import { type ComponentProps, type ComponentRef, useRef, useState } from 'react';
+import { type ComponentRef, useRef, useState } from 'react';
 import { Dimensions, type PointerEvent, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
@@ -13,8 +12,9 @@ import { useSettings, useSettingsDispatch } from '@/settings/SettingsProvider';
 import { type Theme, THEMES } from '@/settings/settings';
 import { narrowStyles } from '@/theme/narrow';
 import { useNarrowPart, useNarrowStyles } from '@/theme/Narrow';
+import { Icon, type IconName } from '@/components/Icon';
 
-const CHOICES: Record<Theme, { label: string; icon: ComponentProps<typeof Ionicons>['name'] }> = {
+const CHOICES: Record<Theme, { label: string; icon: IconName }> = {
   system: { label: "Device's theme", icon: 'contrast-outline' },
   light: { label: 'Light', icon: 'sunny-outline' },
   dark: { label: 'Dark', icon: 'moon-outline' },
@@ -235,7 +235,7 @@ export function ThemeSwitch({ wideOnly }: { readonly wideOnly?: boolean }) {
                 choice === lit && { backgroundColor: color.tones.neutral.subtle },
               ]}
             >
-              <Ionicons
+              <Icon
                 name={CHOICES[choice].icon}
                 size={ICON_SIZE}
                 color={choice === theme ? color.textPrimary : color.textSecondary}
@@ -260,7 +260,7 @@ export function ThemeChoice() {
     value: choice,
     label: CHOICES[choice].label,
     icon: (
-      <Ionicons
+      <Icon
         name={CHOICES[choice].icon}
         size={ICON_SIZE}
         color={choice === theme ? color.textPrimary : color.textSecondary}

@@ -7,7 +7,7 @@ import { Transport } from './Transport';
 
 // The native project doesn't transform Silk's ES modules, or load stylesheets and fonts.
 jest.mock('@/theme/narrow.css', () => ({}));
-jest.mock('@expo/vector-icons/Ionicons', () => () => null);
+jest.mock('@/components/Icon', () => ({ Icon: () => null }));
 jest.mock('@reactive/silk-native', () => {
   const { View: MockView } = jest.requireActual<typeof import('react-native')>('react-native');
   const color = { tones: { neutral: {} } };

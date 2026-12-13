@@ -1,10 +1,10 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { Text, Tooltip, useTheme } from '@reactive/silk-native';
-import type { ComponentProps, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import type { StyleProp, TextStyle, ViewStyle } from 'react-native';
 
 import { Notation } from '@/components/Notation';
 import { spokenOnly } from '@/theme/narrow';
+import { Icon, type IconName } from '@/components/Icon';
 
 interface Props {
   /** What `children` mean, in a line: "Blunder: gave away 20% or more of your winning chances." */
@@ -75,13 +75,11 @@ export function InfoMark({
   style,
 }: {
   readonly size: number;
-  readonly name?: ComponentProps<typeof Ionicons>['name'];
+  readonly name?: IconName;
   readonly style?: StyleProp<TextStyle>;
 }) {
   const { theme } = useTheme();
-  return (
-    <Ionicons name={name} size={size} color={theme.semantic.color.textSecondary} style={style} />
-  );
+  return <Icon name={name} size={size} color={theme.semantic.color.textSecondary} style={style} />;
 }
 
 /**

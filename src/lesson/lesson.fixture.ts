@@ -10,7 +10,14 @@ import { playMove, positionKey, readPositionKey, sanToUci } from '@/game/replay'
 
 import { type Lesson, type LessonMove, type PositionKey, readLesson, type Uci } from './lesson';
 import { lineKeys } from './select';
-import { lessonView, type LessonViewInput } from './view';
+import { lessonView, type LessonViewInput, type NotePlace, type ShownNote } from './view';
+
+/** A note shown at `place` that gives nothing away: it names no move, and none is next. */
+export const quietNote = (place: NotePlace): ShownNote => ({
+  ...place,
+  names: { moves: new Set(), squares: new Set() },
+  givesAway: false,
+});
 
 export const LESSON_FOLDER = join(__dirname, '../../assets/lessons');
 

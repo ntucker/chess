@@ -1,5 +1,4 @@
 import { useController } from '@data-client/react';
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { Button, Inline, Separator, Stack } from '@reactive/silk-native';
 
 import { engineArrow, lastMoveBadge } from '@/board/drawing';
@@ -20,6 +19,7 @@ import { describeOpponent } from '@/opponent/opponent';
 import { gameOpponent, useWarmOpponent } from '@/resources/opponent';
 import { reviewHref } from '@/review/address';
 import { useSettings } from '@/settings/SettingsProvider';
+import { Icon } from '@/components/Icon';
 
 /**
  * A free game against the opponent of the settings, from its address
@@ -99,7 +99,7 @@ export default function PlayScreen() {
           <Separator />
           <Inline>
             <Button onPress={() => newGame(playerColor)}>
-              <Ionicons name="refresh" size={15} /> New game
+              <Icon name="refresh" size={15} /> New game
             </Button>
           </Inline>
           <Separator />

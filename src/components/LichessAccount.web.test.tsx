@@ -16,10 +16,9 @@ const mockIcon = ({ name, color }: { name: string; color: string }) => (
   <i data-icon={name} data-color={color} />
 );
 // Looked up at render: the mock factory runs before this module's consts are set.
-jest.mock(
-  '@expo/vector-icons/Ionicons',
-  () => (props: Parameters<typeof mockIcon>[0]) => mockIcon(props),
-);
+jest.mock('@/components/Icon', () => ({
+  Icon: (props: Parameters<typeof mockIcon>[0]) => mockIcon(props),
+}));
 // lichess's sign-in page answers with a code, or the learner closes it.
 const mockBuilding = { on: false, built: '' };
 const mockPrompt = jest.fn(async () => ({ type: 'success', params: { code: 'code' } }));

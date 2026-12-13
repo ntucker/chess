@@ -154,6 +154,13 @@ describe('useSetupFinder', () => {
     expect(mockShares).toHaveBeenCalledWith(1500, [...STAFFORD, 'd2d3']);
   });
 
+  it('runs from the first render of an ask, so its list never shows nothing found', async () => {
+    await render(undefined);
+    const before = runs.length;
+    await render(ASK);
+    expect(runs.slice(before).map(({ running }) => running)).not.toContain(false);
+  });
+
   it("asks Patricia for its top 5 where it opens, beside Stockfish's search", async () => {
     await render(ASK);
     expect(mockNeedsPatricia.at(-1)).toBe(true);

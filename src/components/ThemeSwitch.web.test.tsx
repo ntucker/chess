@@ -11,7 +11,7 @@ import { themes } from '@/theme/theme';
 
 import { ThemeChoice, ThemeSwitch } from './ThemeSwitch';
 
-jest.mock('@expo/vector-icons/Ionicons', () => () => null);
+jest.mock('@/components/Icon', () => ({ Icon: () => null }));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
