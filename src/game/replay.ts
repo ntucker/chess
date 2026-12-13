@@ -349,6 +349,16 @@ export function legalMoveCount(line: readonly string[]): number {
 }
 
 /**
+ * `pos` after `line`, played on in place without checking each move's
+ * legality or writing its SAN: for stored lines the checker has passed,
+ * where those cost most of a big lesson's walk without a JIT (Hermes).
+ */
+export function playUnchecked(pos: Chess, ...line: readonly string[]): Chess {
+  for (const uci of line) pos.play(parseUci(uci)!);
+  return pos;
+}
+
+/**
  * The key of the position after `line` and the move that reached it, without
  * the rest of the line's steps; from `pos`, played on in place, as `playLine`.
  */

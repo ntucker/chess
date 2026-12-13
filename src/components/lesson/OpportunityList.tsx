@@ -26,7 +26,7 @@ import {
   type MistakeOpportunity,
   type SetupOpportunity,
 } from '@/lesson/opportunities';
-import { type GuideOutline as Guide, guideOutline } from '@/lesson/opportunityGuide';
+import { type GuideOutline, guideOutline } from '@/lesson/opportunityGuide';
 import { opportunityKey, sameOpportunity } from '@/lesson/peek';
 import type { SetupPreview } from '@/lesson/view';
 import {
@@ -75,7 +75,7 @@ interface Props {
   /** The learner picks a row: the game opens it. */
   readonly onOpen: OpenOpportunity;
   /**
-   * The learner picks a set-up with a guide (`ListRow.guide`, or a saved or
+   * The learner picks a set-up with a guide (`ListRow.outline`, or a saved or
    * found one a lesson row lists), or the set-ups further down its guide: its
    * guide opens in the list's place, as a history entry of its own, with the
    * game where it is.
@@ -219,7 +219,7 @@ export function OpportunityList({
         key={row.next}
         row={row}
         actions={actions}
-        guideAt={!row.guide && (isSaved || foundSetup) ? at : undefined}
+        guideAt={!row.outline && (isSaved || foundSetup) ? at : undefined}
         bookmark={
           isSaved
             ? forgetAction(() => saved.onUnsave(at))
@@ -505,7 +505,7 @@ interface ListRow {
   readonly line: readonly Uci[];
   /**
    * What a press plays: `line`, or for a set-up, up to the learner's entering
-   * move. A set-up with a guide opens it instead (`guide`, or the guide of a
+   * move. A set-up with a guide opens it instead (`outline`, or the guide of a
    * saved or found set-up at a lesson row the lesson stores no lines for).
    */
   readonly plays: readonly Uci[];
@@ -524,7 +524,7 @@ interface ListRow {
   /** What a press plays, for screen readers. */
   readonly hint: string;
   /** A set-up the lesson guides: its guide's outline, whose line the row reads as cause and effect; the guide opens in the list's place. */
-  readonly guide?: Guide;
+  readonly outline?: GuideOutline;
   /** The listed set-ups further down its guide's tree, indented under it (`nestRows`). */
   readonly nested?: readonly ListRow[];
   /** How many set-ups further down its tree aren't rows of their own under it. */
@@ -541,16 +541,16 @@ interface ListRow {
 function measuredRow(
   setup: SetupOpportunity,
   mark: Mark | undefined,
-  guide: Guide | undefined,
+  outline: GuideOutline | undefined,
 ): ListRow {
   const { key, san, line, cues } = setup;
   const [likeliest] = cues;
   // A guided row's likeliest mistake is its guide's, as its caption says.
-  const cause = guide?.cause;
+  const cause = outline?.cause;
   return {
     line,
     plays: line.slice(0, -1),
-    guide,
+    outline,
     next: key,
     setup: {
       kind: 'setup',
@@ -558,13 +558,13 @@ function measuredRow(
       ...(cause
         ? { mistake: cause.reply.move.uci, reply: cause.reply.answer?.uci, mates: cause.mates }
         : { mistake: likeliest.move.uci, reply: likeliest.reply, mates: likeliest.mates }),
-      ...(guide?.idea?.ideas && { ideas: guide.idea.ideas }),
+      ...(outline?.idea?.ideas && { ideas: outline.idea.ideas }),
     },
     san,
-    name: guide?.name ?? cues.find(({ move }) => move.mistake?.name)?.move.mistake?.name,
+    name: outline?.name ?? cues.find(({ move }) => move.mistake?.name)?.move.mistake?.name,
     ...setupMeters(setup),
     mark,
-    hint: guide ? OPENS_GUIDE : 'Plays the line up to your set-up move',
+    hint: outline ? OPENS_GUIDE : 'Plays the line up to your set-up move',
   };
 }
 
@@ -584,7 +584,7 @@ function nestRows(rows: readonly ListRow[]): ListRow[] {
     const nested: ListRow[] = [];
     // The set-ups further down that no row of the list shows.
     let further = 0;
-    for (const { next } of row.guide?.nested ?? []) {
+    for (const next of row.outline?.nested ?? []) {
       const child = byKey.get(next);
       if (!child) further++;
       else if (!placed.has(next)) {
@@ -629,7 +629,7 @@ function setupRow(setup: SavedSetup): SetupRow {
   const row: ListRow = {
     line,
     plays: line.slice(0, -1),
-    guide,
+    outline: guide,
     next: guide.key,
     setup: {
       kind: 'setup',
@@ -683,9 +683,9 @@ function Row({
   readonly indented?: boolean;
 }) {
   const { color } = useTheme().theme.semantic;
-  const { san, line, name, reach, share, gain, mark, setup, guide } = row;
+  const { san, line, name, reach, share, gain, mark, setup, outline } = row;
   const { mates } = setup;
-  const opens = guideAt ?? (guide && row.next);
+  const opens = guideAt ?? (outline && row.next);
   const pointed = previewed !== undefined && sameOpportunity(previewed, setup);
   const preview = () => onPreview(setup);
   const previewPress = usePreviewPress(preview, onPreviewEnd, pointed);
@@ -714,7 +714,7 @@ function Row({
         accessibilityLabel={[
           name,
           mistake,
-          guide ? spokenCause(guide) : !name && caption,
+          outline ? spokenCause(outline) : !name && caption,
           ...spokenMeters({ reach, share, gain }),
           mates && 'punished with mate',
           mark && SPOKEN_MARKS[mark],
@@ -741,14 +741,14 @@ function Row({
               {name ?? <Notation>{mistake}</Notation>}
             </Text>
             {/* A guided row's caption marks its mate. */}
-            {mates && !guide ? (
+            {mates && !outline ? (
               <Text role="body" tone="danger">
                 {` ${MATE_MARK}`}
               </Text>
             ) : null}
           </View>
-          {guide ? (
-            <GuideCaption guide={guide} compact={density === 'compact'} />
+          {outline ? (
+            <GuideCaption guide={outline} compact={density === 'compact'} />
           ) : caption ? (
             <Text role="caption" tone="secondary" style={STATIC.mono} numberOfLines={1}>
               <Notation>{caption}</Notation>

@@ -73,7 +73,7 @@ describe('opportunityGuide', () => {
     const bg5 = reply(guide, 'Bg5');
     expect(bg5.answer?.san).toBe('Nxe4');
     expect(bg5.setsUp).toBe(true);
-    expect(guide.nested.map(({ next }) => next)).toContain(keyAfter(...NXE4));
+    expect(guide.nested).toContain(keyAfter(...NXE4));
   });
 
   it("reads a set-up's own lines under a row that reaches it, so its answers match its own guide", () => {
@@ -240,15 +240,17 @@ describe('opportunityGuide', () => {
   });
 });
 
+/** 1.f3 e5, where 2.g4 lets Black mate. */
+const FOOLS = uciLine('f3', 'e5');
+
 describe('guideOutline', () => {
   /** What a list row reads of `guide`, as an outline holds it. */
-  const outline = ({ replies: _, enteringAt: __, cause, nested, ...rest }: OpportunityGuide) => ({
+  const outline = ({ replies: _, enteringAt: __, cause, ...rest }: OpportunityGuide) => ({
     ...rest,
     cause: cause && {
       ...cause,
       reply: { move: cause.reply.move, share: cause.reply.share, answer: cause.reply.answer },
     },
-    nested: nested.map(({ next }) => ({ next })),
   });
   /** Each set-up's outline in `bands` beside its guide's. */
   const both = (lesson: Lesson, bands: readonly (number | undefined)[]) =>
@@ -278,7 +280,7 @@ describe('guideOutline', () => {
   // Lines that end on the board in every way, from a start with a quick mate, a queen
   // ending that mates or stalemates, and the opening: shares tie and go missing.
   it.each([
-    ['the start', START_FEN, ['f2f3', 'e7e5']],
+    ['the start', START_FEN, FOOLS],
     ['a queen ending', 'k7/8/2K5/8/8/8/8/1Q6 b - - 0 1', ['a8a7', 'b1b2']],
     ['an Italian', START_FEN, uciLine('e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Bc5')],
   ])('reads random lines after %s as their guide does', (_, start, line) => {
@@ -294,22 +296,31 @@ describe('guideOutline', () => {
   });
 
   it('reads a stored win as no mate, though the answer mates on the board', () => {
-    const lines: GuideLines = [{ uci: 'g2g4', cost: 1, end: 'won', answer: 'd8h4' }];
-    expect(outlineOf(START_FEN, ['f2f3', 'e7e5'], lines).cause?.mates).toBe(false);
+    const lines: GuideLines = [
+      { uci: uci('f3', 'e5', 'g4'), cost: 1, end: 'won', answer: uci('f3', 'e5', 'g4', 'Qh4#') },
+    ];
+    expect(outlineOf(START_FEN, FOOLS, lines).cause?.mates).toBe(false);
   });
 
   it('walks no replies under a reply the learner does not answer', () => {
-    const lines: GuideLines = [{ uci: 'g2g4', cost: 1, then: [storingAMistake] }];
-    expect(outlineOf(START_FEN, ['f2f3', 'e7e5'], lines).nested).toEqual([]);
-    expect(guideOf(START_FEN, ['f2f3', 'e7e5'], lines).nested).toEqual([]);
+    // The lines after 3.g4 d6 4.a3, which sets up 4...a6?, hung under 3.g4 alone.
+    const [d6, a3, a6] = ['d6', 'a3', 'a6'].map((_, n, all) =>
+      uci('f3', 'e5', 'g4', ...all.slice(0, n + 1)),
+    );
+    const lines: GuideLines = [
+      {
+        uci: uci('f3', 'e5', 'g4'),
+        cost: 1,
+        then: [{ uci: d6, cost: 1, answer: a3, then: [{ uci: a6, cost: 2 }] }],
+      },
+    ];
+    expect(outlineOf(START_FEN, FOOLS, lines).nested).toEqual([]);
+    expect(guideOf(START_FEN, FOOLS, lines).nested).toEqual([]);
   });
 });
 
 /** The Berlin's middle band. */
 const BERLIN_BAND = 2;
-
-/** A reply whose answer sets up another trap. */
-const storingAMistake = { uci: 'd8h4', cost: 1, answer: 'a2a3', then: [{ uci: 'a7a6', cost: 2 }] };
 
 /** Numbers from 0 to 1, the same each run for one `seed` (mulberry32). */
 function seeded(seed: number) {
@@ -366,7 +377,7 @@ describe('guideOf a measure (walkedLines)', () => {
     expect(guide.cause).toMatchObject({ reply: bg5, mates: true, more: 0 });
     // 6.Be2 h5 7.O-O?, a set-up further down.
     expect(be2.setsUp).toBe(true);
-    expect(guide.nested).toEqual([{ next: be2.next }]);
+    expect(guide.nested).toEqual([be2.next]);
   });
 
   it('ends a line where no reply leads to a trap, else shows each reply, and every one at the set-up', () => {

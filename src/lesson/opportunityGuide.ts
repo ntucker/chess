@@ -11,13 +11,13 @@
  * Derived on demand; nothing stores it.
  */
 import type { Chess } from 'chessops/chess';
-import { parseUci } from 'chessops/util';
 
 import {
   gameResult,
   parsePosition,
   playLine,
   playMove,
+  playUnchecked,
   positionKey,
   sanAt,
   shownMove,
@@ -108,13 +108,13 @@ export interface GuideOutline {
   readonly name?: string;
   readonly idea?: Note;
   /** The list row's cause and effect: the likeliest mistake at the set-up, where there is one. */
-  readonly cause?: GuideCause<CauseReply>;
+  readonly cause?: GuideCause;
   /**
    * Every set-up further down the tree (nested set-ups), at any depth, in the
-   * tree's order: the rows whose answer sets up another trap. The same
-   * position reached by two lines is listed once.
+   * tree's order: the positions after each answer that sets up another trap,
+   * each once.
    */
-  readonly nested: readonly Pick<GuideReply, 'next'>[];
+  readonly nested: readonly PositionKey[];
 }
 
 /** A set-up's guide: how the lesson gets there, then the opponent's replies there. */
@@ -123,15 +123,14 @@ export interface OpportunityGuide extends GuideOutline {
   readonly enteringAt: PositionKey;
   /** The opponent's replies at the set-up, most played in the band first. */
   readonly replies: readonly GuideReply[];
-  readonly cause?: GuideCause;
 }
 
 /** What an outline's likeliest mistake shows of its row. */
 type CauseReply = Pick<GuideReply, 'move' | 'share' | 'answer'>;
 
 /** The likeliest mistake at a set-up, whether its likeliest line mates, and how many other mistakes there are. */
-export interface GuideCause<Reply extends CauseReply = GuideReply> {
-  readonly reply: Reply;
+export interface GuideCause {
+  readonly reply: CauseReply;
   readonly mates: boolean;
   readonly more: number;
 }
@@ -181,8 +180,7 @@ export function cueGuide(
   band: number | undefined,
   opened: OpportunityGuide | undefined,
 ): OpportunityGuide | undefined {
-  const held =
-    opened && (opened.key === before || opened.nested.some(({ next }) => next === before));
+  const held = opened && (opened.key === before || opened.nested.includes(before));
   return held ? undefined : opportunityGuide(lesson, before, band);
 }
 
@@ -198,10 +196,7 @@ export function opportunityGuide(
   key: PositionKey,
   band: number | undefined,
 ): OpportunityGuide | undefined {
-  return cached(guides, lesson, `${key} ${band}`, () => {
-    const set = setupLines(lesson, key, band);
-    return set && { ...guideOf(lesson.start, set.line, set.lines, set.before), ...set.names };
-  });
+  return cached(guides, lesson, `${key} ${band}`, () => fromSetup(lesson, key, band, guideOf));
 }
 
 /**
@@ -214,18 +209,23 @@ export function guideOutline(
   key: PositionKey,
   band: number | undefined,
 ): GuideOutline | undefined {
-  return cached(outlines, lesson, `${key} ${band}`, () => {
-    const set = setupLines(lesson, key, band);
-    return set && { ...outlineOf(lesson.start, set.line, set.lines, set.before), ...set.names };
-  });
+  return cached(outlines, lesson, `${key} ${band}`, () => fromSetup(lesson, key, band, outlineOf));
 }
 
 const guides = new WeakMap<Lesson, Map<string, OpportunityGuide | undefined>>();
 const outlines = new WeakMap<Lesson, Map<string, GuideOutline | undefined>>();
 const rowPreviews = new WeakMap<OpportunityGuide, Map<string, GuideRowPreview>>();
 
-/** What `guideOf` and `outlineOf` build `lesson`'s set-up's guide from (see `opportunityGuide`). */
-function setupLines(lesson: Lesson, key: PositionKey, band: number | undefined) {
+/**
+ * `build` (`guideOf` or `outlineOf`) run on `lesson`'s set-up at `key`, read
+ * in `band`, with the set-up's name and idea (see `opportunityGuide`).
+ */
+function fromSetup<Built extends GuideOutline>(
+  lesson: Lesson,
+  key: PositionKey,
+  band: number | undefined,
+  build: (start: string, line: readonly Uci[], lines: GuideLines, before?: number) => Built,
+): Built | undefined {
   const setup = lesson.positions[key]?.setup;
   const lines = setupTree(lesson, key);
   if (!setup || !lines) return undefined;
@@ -235,10 +235,14 @@ function setupLines(lesson: Lesson, key: PositionKey, band: number | undefined) 
   const { line } = row;
   const defence = lines.moves.find(isBestDefence)?.uci;
   return {
-    line,
-    lines: withDefence(bandLines(lines, band), defence),
-    before: beforeShare(lesson, line, band),
-    names: { name: setup.name, idea: setup.idea },
+    ...build(
+      lesson.start,
+      line,
+      withDefence(bandLines(lines, band), defence),
+      beforeShare(lesson, line, band),
+    ),
+    name: setup.name,
+    idea: setup.idea,
   };
 }
 
@@ -322,10 +326,10 @@ export function guideOf(
   lines: GuideLines,
   before?: number,
 ): OpportunityGuide {
-  const { pos, ...way } = wayIn(start, line, before);
+  const { pos, enteringAt, way } = wayIn(start, line, before);
   const rows = replyRows(lines, () => pos);
   const replies = rows.map((row) => replyOf(row, pos.clone(), line.length, []));
-  return { ...way, replies, ...readRows(rows, (row) => replies[rows.indexOf(row)]) };
+  return { ...way, enteringAt, replies, ...readRows(rows, (at) => replies[at]) };
 }
 
 /**
@@ -340,35 +344,41 @@ export function outlineOf(
   lines: GuideLines,
   before?: number,
 ): GuideOutline {
-  const { pos, enteringAt: _, ...way } = wayIn(start, line, before);
+  const { pos, way } = wayIn(start, line, before);
   const rows = replyRows(lines, () => pos);
   return {
     ...way,
-    ...readRows(rows, ({ line: reply }): CauseReply => {
-      const at = pos.clone();
-      const move = playedMove(at, reply.uci, line.length + 1);
-      const answer =
-        reply.answer === undefined ? undefined : playedMove(at, reply.answer, line.length + 2);
+    ...readRows(rows, (at) => {
+      const reply = rows[at].line;
+      const { move, answer } = rowMoves(reply, pos.clone(), line.length);
       return { move, share: reply.share, answer };
     }),
   };
 }
 
-/** The way into the set-up `line` enters from `start`, and the set-up's position (`pos`). */
+/** The way into the set-up `line` enters from `start`, the position the entering move is played in, and the set-up's (`pos`). */
 function wayIn(start: string, line: readonly Uci[], before: number | undefined) {
-  const pos = parsePosition(start)!;
-  // The key before each move and the move's SAN; `pos` ends at the set-up.
-  const steps = [...playLine(line, pos)].map(({ key, move }) => ({ key, san: move?.san }));
-  const moveAt = (n: number): GuideMove => ({ uci: line[n], san: steps[n + 1].san!, ply: n + 1 });
-  // The entering move is the learner's, so the move before it is the opponent's.
-  const beforeAt = line.length - 2;
+  // The entering move is the learner's, so the move before it is the opponent's: only
+  // those two show, so the moves before them are played unchecked.
+  const shown = line.slice(-2);
+  const played = line.length - shown.length;
+  const pos = playUnchecked(parsePosition(start)!, ...line.slice(0, played));
+  // The key before each shown move and the move's SAN; `pos` ends at the set-up.
+  const steps = [...playLine(shown, pos)].map(({ key, move }) => ({ key, san: move?.san }));
+  const moveAt = (n: number): GuideMove => ({
+    uci: shown[n],
+    san: steps[n + 1].san!,
+    ply: played + n + 1,
+  });
   return {
     pos,
-    key: steps[line.length].key,
-    line,
-    before: beforeAt >= 0 ? { ...moveAt(beforeAt), share: before } : undefined,
-    entering: moveAt(line.length - 1),
-    enteringAt: steps[line.length - 1].key,
+    enteringAt: steps[shown.length - 1].key,
+    way: {
+      key: steps[shown.length].key,
+      line,
+      before: shown.length === 2 ? { ...moveAt(0), share: before } : undefined,
+      entering: moveAt(shown.length - 1),
+    },
   };
 }
 
@@ -403,17 +413,14 @@ function replyRows(lines: GuideLines, at: () => Chess): ReplyRow[] {
     .map((line, order) => ({ order, line }))
     .sort((a, b) => (b.line.share ?? -1) - (a.line.share ?? -1) || a.order - b.order)
     .map(({ line }) => {
-      const answered = once(() => {
-        const pos = at().clone();
-        pos.play(parseUci(line.uci)!);
-        if (line.answer !== undefined) pos.play(parseUci(line.answer)!);
-        return pos;
-      });
+      const answered = once(() =>
+        playUnchecked(at().clone(), line.uci, ...(line.answer === undefined ? [] : [line.answer])),
+      );
       const end = once(() => {
         if (line.end) return line.end;
-        const pos = answered();
+        const board = boardEnd(answered());
         // The learner to move: a board that ended in mate ended against the learner, no end of the guide's.
-        return line.answer === undefined && pos.isCheckmate() ? undefined : boardEnd(pos);
+        return line.answer === undefined && board === 'mate' ? undefined : board;
       });
       const replies = once(() =>
         line.answer !== undefined && line.then ? replyRows(line.then, answered) : [],
@@ -432,21 +439,24 @@ function replyRows(lines: GuideLines, at: () => Chess): ReplyRow[] {
 }
 
 /**
- * A set-up's likeliest mistake among its `rows`, shown as `show` makes its
- * row, and the set-ups further down: what a guide and its outline share.
+ * A set-up's likeliest mistake among its `rows`, shown as `show` makes the
+ * row at its index, and the set-ups further down: what a guide and its
+ * outline share.
  */
-function readRows<Reply extends CauseReply>(
+function readRows(
   rows: readonly ReplyRow[],
-  show: (row: ReplyRow) => Reply,
-): Pick<GuideOutline, 'nested'> & { cause?: GuideCause<Reply> } {
-  const mistakes = rows.filter(({ line }) => line.cost !== undefined);
-  const [likeliest] = mistakes;
+  show: (at: number) => CauseReply,
+): Pick<GuideOutline, 'cause' | 'nested'> {
+  const likeliest = rows.findIndex(({ line }) => line.cost !== undefined);
   return {
-    cause: likeliest && {
-      reply: show(likeliest),
-      mates: matesAfter(likeliest),
-      more: mistakes.length - 1,
-    },
+    cause:
+      likeliest < 0
+        ? undefined
+        : {
+            reply: show(likeliest),
+            mates: matesAfter(rows[likeliest]),
+            more: rows.filter(({ line }) => line.cost !== undefined).length - 1,
+          },
     nested: nestedSetups(rows),
   };
 }
@@ -473,7 +483,7 @@ function nestedSetups(rows: readonly ReplyRow[]): GuideOutline['nested'] {
     }
   };
   visit(rows);
-  return [...found].map((next) => ({ next }));
+  return [...found];
 }
 
 /** Whether the learner's answer in `line` sets up another trap: a reply after it is a mistake. */
@@ -486,19 +496,26 @@ function once<T>(make: () => T): () => T {
   return () => (made ??= { value: make() }).value;
 }
 
-/** `uci` played at `pos` as the guide's `ply`th move. Plays on `pos`. */
-const playedMove = (pos: Chess, uci: Uci, ply: number): GuideMove => ({
-  uci,
-  san: playMove(pos, uci)!.san,
-  ply,
-});
+/**
+ * `line`'s reply played at `pos`, `ply` moves into the game, the position
+ * after it, and the learner's answer, if any. Plays on `pos`.
+ */
+function rowMoves(line: GuideLine, pos: Chess, ply: number) {
+  const played = (uci: Uci, at: number): GuideMove => ({
+    uci,
+    san: playMove(pos, uci)!.san,
+    ply: at,
+  });
+  const move = played(line.uci, ply + 1);
+  const after = positionKey(pos);
+  const answer = line.answer === undefined ? undefined : played(line.answer, ply + 2);
+  return { move, after, answer };
+}
 
 /** `row`, a reply played at `pos` (`ply` moves into the game), as a row of the tree. Plays on `pos`. */
 function replyOf(row: ReplyRow, pos: Chess, ply: number, path: readonly Uci[]): GuideReply {
   const { line } = row;
-  const move = playedMove(pos, line.uci, ply + 1);
-  const after = positionKey(pos);
-  const answer = line.answer === undefined ? undefined : playedMove(pos, line.answer, ply + 2);
+  const { move, after, answer } = rowMoves(line, pos, ply);
   const through = [...path, line.uci, ...(answer ? [answer.uci] : [])];
   return {
     id: [...path, line.uci].join(' '),

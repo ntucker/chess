@@ -660,9 +660,7 @@ describe('a set-up with stored lines (plan, piece 6)', () => {
     const hxg4 = positionAfter(
       uciLine(...BC5, 'Be2', 'Ng4', 'O-O', 'h5', 'h3', 'Qd6', 'Bxg4', 'hxg4'),
     );
-    const reached = opportunityGuide(GUIDED, key, BAND)!
-      .nested.map(({ next }) => next)
-      .filter((next) => listed.has(next));
+    const reached = opportunityGuide(GUIDED, key, BAND)!.nested.filter((next) => listed.has(next));
     expect(reached).toContain(hxg4);
     const labels = render({ lesson: GUIDED }, (host) =>
       [...host.querySelectorAll<HTMLElement>('[role="button"]')].map(
