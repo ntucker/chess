@@ -105,9 +105,10 @@ const chessopsFen = (pos: Chess, opts?: FenOpts) => makeFen(pos.toSetup(), opts)
 
 describe('replay', () => {
   it('writes the FENs chessops writes, move counters clamped as toSetup clamps them', () => {
-    // A halfmove clock past toSetup's 150 and a full move count past 9999.
-    const start = parsePosition('4k3/8/8/8/8/8/8/R3K2R w KQ - 170 9999')!;
-    const line = ['e1g1', 'e8d7', 'a1a7', 'd7c6'];
+    // A halfmove clock past toSetup's 150, a legal en passant capture not
+    // taken, castling, and a full move count past 9999.
+    const start = parsePosition('4k3/3p4/8/4P3/8/8/8/R3K2R b KQ - 170 9998')!;
+    const line = ['d7d5', 'e1g1', 'e8d7', 'a1a7'];
     const pos = start.clone();
     const fens = [chessopsFen(pos)];
     for (const uci of line) {
