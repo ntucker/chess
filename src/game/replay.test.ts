@@ -1,7 +1,7 @@
 import { describe, expect, it } from '@jest/globals';
 
 import { Chess } from 'chessops/chess';
-import { INITIAL_FEN, makeFen } from 'chessops/fen';
+import { type FenOpts, INITIAL_FEN, makeFen } from 'chessops/fen';
 import type { NormalMove } from 'chessops/types';
 import { makeUci, parseSquare, parseUci } from 'chessops/util';
 
@@ -100,16 +100,19 @@ describe('playMove', () => {
   });
 });
 
+// What chessops writes for `pos`, which replay's FENs and positionKey match.
+const chessopsFen = (pos: Chess, opts?: FenOpts) => makeFen(pos.toSetup(), opts);
+
 describe('replay', () => {
   it('writes the FENs chessops writes, move counters clamped as toSetup clamps them', () => {
     // A halfmove clock past toSetup's 150 and a full move count past 9999.
     const start = parsePosition('4k3/8/8/8/8/8/8/R3K2R w KQ - 170 9999')!;
     const line = ['e1g1', 'e8d7', 'a1a7', 'd7c6'];
     const pos = start.clone();
-    const fens = [makeFen(pos.toSetup())];
+    const fens = [chessopsFen(pos)];
     for (const uci of line) {
       pos.play(parseUci(uci)!);
-      fens.push(makeFen(pos.toSetup()));
+      fens.push(chessopsFen(pos));
     }
     expect(replay(line, start).map((ply) => ply.fen)).toEqual(fens);
   });
@@ -143,8 +146,6 @@ describe('replay', () => {
 });
 
 describe('positionKey', () => {
-  const chessopsKey = (pos: Chess) => makeFen(pos.toSetup(), { epd: true });
-
   it('writes what chessops writes, en passant only where a capture there is legal', () => {
     const lines: [fen: string, line: string[]][] = [
       [INITIAL_FEN, []],
@@ -158,10 +159,10 @@ describe('positionKey', () => {
     ];
     for (const [fen, line] of lines) {
       const pos = parsePosition(fen)!;
-      expect(positionKey(pos)).toBe(chessopsKey(pos));
+      expect(positionKey(pos)).toBe(chessopsFen(pos, { epd: true }));
       for (const uci of line) {
         pos.play(parseUci(uci)!);
-        expect(positionKey(pos)).toBe(chessopsKey(pos));
+        expect(positionKey(pos)).toBe(chessopsFen(pos, { epd: true }));
       }
     }
   });
