@@ -1,4 +1,3 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import {
   a11yState,
   MotionList,
@@ -43,6 +42,7 @@ import { listed } from '@/words';
 import { BEST_DEFENCE, MATE_MARK, SET_UP, spokenSetUpAfter } from './OpportunityMeters';
 import { MarkLegend, MarkSlot, SPOKEN_MARKS } from './ProgressMark';
 import { LOADING } from './status';
+import { Icon } from '@/components/Icon';
 
 interface Props {
   /** The list's heading: what moves these are, and whose unless `owner` says. */
@@ -444,9 +444,7 @@ function Row({
       {MATE_MARK}
     </Text>
   );
-  const defenceMark = (
-    <Ionicons name={BEST_DEFENCE.icon} size={14} color={color.tones.accent.text} />
-  );
+  const defenceMark = <Icon name={BEST_DEFENCE.icon} size={14} color={color.tones.accent.text} />;
   // What the row's tooltips explain, in the row's order, each with what it explains.
   const explanations: Explanation[] = [
     book && {

@@ -1,6 +1,4 @@
-import type Ionicons from '@expo/vector-icons/Ionicons';
 import { Inline, Pressable, Separator, Text } from '@reactive/silk-native';
-import type { ComponentProps } from 'react';
 import { Image, View } from 'react-native';
 
 import { BackButton, type BackStep } from '@/components/BackButton';
@@ -16,6 +14,7 @@ import { NARROW_CSS_LOADS, narrowCalc, narrowLength, narrowStyles } from '@/them
 import { NarrowOnly, useNarrowPart, useNarrowStyles } from '@/theme/Narrow';
 import { HEADER_HEIGHT } from '@/theme/sideBySide';
 import { fonts } from '@/theme/theme';
+import { type IconName } from '@/components/Icon';
 
 /** Where the page is: a name, such as the lesson's line, and its parent, such as the line it branches from. */
 export interface Place {
@@ -49,7 +48,7 @@ export interface HeaderProps {
 
 /** A narrow header's button: an icon, named for screen readers, that opens something. */
 export interface NarrowButton {
-  readonly icon: ComponentProps<typeof Ionicons>['name'];
+  readonly icon: IconName;
   readonly label: string;
   readonly onPress: () => void;
   /** What it opens holds the theme choice and the lichess account, so the narrow header leaves out their buttons. */

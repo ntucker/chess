@@ -1,9 +1,9 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { Pressable, useTheme } from '@reactive/silk-native';
-import { type ComponentProps, type ReactNode, useEffect, useEffectEvent, useState } from 'react';
+import { type ReactNode, useEffect, useEffectEvent, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { NarrowOnly, useNarrowPart } from '@/theme/Narrow';
+import { Icon, type IconName } from '@/components/Icon';
 
 interface Props {
   readonly ply: number;
@@ -32,7 +32,7 @@ export function Transport({ ply, total, onGoto, middle }: Props) {
   };
   const buttons: {
     label: string;
-    icon: ComponentProps<typeof Ionicons>['name'];
+    icon: IconName;
     /** The skip icons are drawn smaller so the step arrows lead. */
     size: number;
     target: number;
@@ -74,7 +74,7 @@ export function Transport({ ply, total, onGoto, middle }: Props) {
         (pressed || hovered) && !disabled && { backgroundColor: color.tones.neutral.subtle },
       ]}
     >
-      <Ionicons
+      <Icon
         name={icon}
         size={size}
         color={disabled ? color.tones.neutral.disabledFg : color.textPrimary}

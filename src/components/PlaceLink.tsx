@@ -1,8 +1,8 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { Pressable, useTheme } from '@reactive/silk-native';
 import { type Href, Link } from 'expo-router';
 import type { ReactNode } from 'react';
 import { StyleSheet } from 'react-native';
+import { Icon } from '@/components/Icon';
 
 /** A link's screen, and what a screen reader says it opens. */
 export interface Destination {
@@ -41,7 +41,7 @@ export function PlaceLink({ to, children }: Props) {
           return (
             <>
               {children(active)}
-              <Ionicons
+              <Icon
                 name="chevron-forward"
                 size={CHEVRON_SIZE}
                 color={active ? color.textPrimary : color.textSecondary}

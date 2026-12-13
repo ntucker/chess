@@ -1,4 +1,3 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { a11yState, Inline, Pressable, Text, useMotion, useTheme } from '@reactive/silk-native';
 import type { ComponentProps, ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -10,6 +9,7 @@ import { Scoresheet, ScoresheetTitle } from '@/components/Scoresheet';
 import { stepButton } from '@/components/Transport';
 import { shownMove } from '@/game/replay';
 import { FIGURINE_ADVANCE, fonts, MONO_ADVANCE } from '@/theme/theme';
+import { Icon } from '@/components/Icon';
 
 interface PageProps extends Omit<ComponentProps<typeof Scoresheet>, 'fill'> {
   /** The page's own buttons, first in its head: Share, and the lesson's Review. */
@@ -95,7 +95,7 @@ export function ScoresheetOpener({
           transitionTimingFunction: turn.easing,
         }}
       >
-        <Ionicons name="chevron-up" size={CHEVRON_SIZE} color={ink ?? color.textSecondary} />
+        <Icon name="chevron-up" size={CHEVRON_SIZE} color={ink ?? color.textSecondary} />
       </Animated.View>
     </Pressable>
   );

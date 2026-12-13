@@ -14,7 +14,7 @@ import { themes } from '@/theme/theme';
 import { Importer } from './ImportPage';
 
 // Its font needs Expo's asset registry, which the web preset doesn't resolve.
-jest.mock('@expo/vector-icons/Ionicons', () => () => null);
+jest.mock('@/components/Icon', () => ({ Icon: () => null }));
 // The row's link, as asChild hands it on, and the king's push: each follows its href.
 const mockFollow = jest.fn();
 jest.mock('expo-router', () => ({
