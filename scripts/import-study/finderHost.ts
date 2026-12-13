@@ -22,7 +22,6 @@
  * its own under .cache/answers, which git ignores, since no lesson is rebuilt
  * from it.
  */
-import { join } from 'node:path';
 
 import { type Analysis, SKETCH_DEPTH, sketched } from '@/evaluation/evaluation';
 import type { Lesson, PositionKey, Uci } from '@/lesson/lesson';
@@ -52,8 +51,6 @@ import { nodeStockfish, type NodeStockfish, sketchId, sketchStore } from './stoc
 
 /** The rating band the finder's limits (`LIMITS`) were tuned at: the report's default, and the band the importer's finds come from. */
 export const FIND_BAND = 1400;
-
-const ROOT = join(__dirname, '../..');
 
 /** The first whole depth of at least `SKETCH_DEPTH` on `watch`'s engine, ranking `ranks` moves where set, or the final analysis if the search ends sooner. */
 const sketch = (watch: NodeStockfish['watch'], line: readonly Uci[], ranks: number | undefined) =>

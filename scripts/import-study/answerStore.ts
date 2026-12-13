@@ -185,18 +185,19 @@ export function answerStore<V>(
 /**
  * Folds `dir`'s run files into its shards: every standing answer, sorted by
  * key, and nothing else. An import may run meanwhile: each run file is
- * renamed before it is read, so its next answer starts a new run file, and
- * one that grew while it was read is kept for the next compaction.
+ * renamed before it is read, so the import's next answer starts a new run
+ * file, and one that grew while it was read stays for the next compaction.
  */
 export function compactStore(dir: string, keep: Keep): { answers: number; runFiles: number } {
-  const folding = storeFiles(dir)
-    .filter(isRunFile)
-    .map((file) => {
-      const to = file.endsWith(FOLDING) ? file : `${file}${FOLDING}`;
-      if (to !== file) renameSync(join(dir, file), join(dir, to));
-      return { file: to, bytes: statSync(join(dir, to)).size };
-    });
-  const files = storeFiles(dir);
+  const folded = new Map<string, number>();
+  for (const run of storeFiles(dir).filter(isRunFile)) {
+    let file = run;
+    if (!run.endsWith(FOLDING)) {
+      file = `${run}${FOLDING}`;
+      renameSync(join(dir, run), join(dir, file));
+    }
+    folded.set(file, statSync(join(dir, file)).size);
+  }
   // Key-sorted, so a compaction after a run changes only the lines it added.
   const standing = [...standingLines(dir, keep)].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
   const shards = Map.groupBy(standing, ([key]) => `${shardOf(key)}.jsonl`);
@@ -205,17 +206,9 @@ export function compactStore(dir: string, keep: Keep): { answers: number; runFil
       join(dir, shard),
       held.map(([, line]) => line),
     );
-  const grew = new Set(
-    folding
-      .filter(({ file, bytes }) => statSync(join(dir, file)).size !== bytes)
-      .map(({ file }) => file),
-  );
-  for (const file of files)
-    if (grew.has(file))
-      // A new name, since the import may have started its next run file under the old one.
-      renameSync(join(dir, file), join(dir, file.replace(/\.jsonl\.folding$/, '-kept.jsonl')));
-    else if (!shards.has(file)) rmSync(join(dir, file));
-  return { answers: standing.length, runFiles: folding.length };
+  for (const [file, bytes] of folded)
+    if (statSync(join(dir, file)).size === bytes) rmSync(join(dir, file));
+  return { answers: standing.length, runFiles: folded.size };
 }
 
 /** Compacts every store under `root` (`compactStore`), logging each. */

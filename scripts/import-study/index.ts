@@ -67,7 +67,7 @@
  * as many threads; the lesson is the same for any number.
  */
 import { createHash } from 'node:crypto';
-import { existsSync, readdirSync, readFileSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { INITIAL_FEN } from 'chessops/fen';
@@ -113,7 +113,7 @@ import { EXIT_BUDGET, exitSetups } from './exitSetups';
 import { boardScores, guideSetups, SETUP_BUDGET } from './guideSetups';
 import { lichessFetch } from './lichessFetch';
 import { addPopularity, isCounted, lichessExplorer, type LichessExplorer } from './popularity';
-import { indexedWith, readLessonFile, registered, writeIndex } from './register';
+import { indexedLessons, indexedWith, readLessonFile, registered, writeIndex } from './register';
 import { type Reconsider, reconsiderPage, reconsiderReport, report, sourceReport } from './report';
 import { nodeStockfish } from './stockfish';
 import { compactStores, LOCAL_STORE_ROOT } from './answerStore';
@@ -436,12 +436,8 @@ function lessonsCounting(lesson: Lesson): string[] {
   const counted = (entries: Lesson['positions']) =>
     Object.keys(entries).filter((key) => isCounted(entries[key]));
   const ours = new Set(counted(lesson.positions));
-  const folder = join(ROOT, 'assets/lessons');
-  return readdirSync(folder)
-    .filter(
-      (file) => file.endsWith('.json') && file !== 'index.json' && file !== `${lesson.id}.json`,
-    )
-    .map((file) => readLessonFile(join(folder, file)))
+  return indexedLessons(INDEX_FILE)
+    .filter(({ id }) => id !== lesson.id)
     .filter(({ positions }) => counted(positions).some((key) => ours.has(key)))
     .map(({ id }) => id);
 }
