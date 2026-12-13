@@ -16,7 +16,7 @@ import type { NotePlace } from './view';
 /**
  * The moves `shown` names or draws, either side's: a move its text names
  * where the idea card shows it as one (`noteParts`), and every move its
- * ideas play, threaten, plan in one move or break with. Example: the
+ * ideas play, threaten, plan (a route's arrow) or break with. Example: the
  * Anti-Sicilian's note "you win on the spot with a bishop sacrifice" that
  * draws Bxh7+ names Bxh7+.
  */
@@ -38,7 +38,8 @@ function ideaMoves(idea: BoardIdea): readonly Uci[] {
     case 'threat':
       return idea.answer ? [idea.move, idea.answer] : [idea.move];
     case 'plan':
-      return idea.routes.filter(({ moves = 1 }) => moves === 1).map(({ from, to }) => from + to);
+      // Every route draws as an arrow from its start to its end.
+      return idea.routes.map(({ from, to }) => from + to);
     case 'structure':
       return idea.features.flatMap((feature) =>
         feature.kind === 'pawnBreak' ? [feature.move] : [],

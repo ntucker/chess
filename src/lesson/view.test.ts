@@ -74,6 +74,14 @@ describe('lessonView', () => {
     expect(view([...ADVANCE, 'a6']).notes).toEqual([]);
   });
 
+  it("says which notes name a move the learner's side plays next", () => {
+    // The position's note on the Advance names ...c5, a book move there.
+    const [move, position] = view(ADVANCE).notes;
+    expect(move).toMatchObject({ names: new Set(), givesAway: false });
+    expect(position).toMatchObject({ names: new Set(['c6c5']), givesAway: true });
+    expect(view(ADVANCE).next).toEqual(new Set(['c8f5', 'c6c5']));
+  });
+
   it('keeps the card of the position the last move was played in', () => {
     const played = view([...ADVANCE, 'Bf5']).playedFrom;
     expect(played).toEqual(view(ADVANCE).notes);

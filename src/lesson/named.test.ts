@@ -14,7 +14,7 @@ describe('namedMoves', () => {
     expect(names({ text: 'The d4 pawn is the base.' })).toEqual([]);
   });
 
-  it('takes the moves its ideas play, threaten, plan in one move or break with', () => {
+  it('takes the moves its ideas play, threaten, plan or break with', () => {
     const note: BoardNote = {
       text: 'Ideas.',
       ideas: [
@@ -31,7 +31,7 @@ describe('namedMoves', () => {
         { type: 'structure', side: 'black', features: [{ kind: 'pawnBreak', move: 'c6c5' }] },
       ],
     };
-    expect(names(note)).toEqual(['c6c5', 'c8f5', 'c8g6', 'e7e6', 'f1d3', 'g1f3']);
+    expect(names(note)).toEqual(['b8f5', 'c6c5', 'c8f5', 'c8g6', 'e7e6', 'f1d3', 'g1f3']);
   });
 });
 

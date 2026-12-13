@@ -65,7 +65,7 @@ import { samePointer } from './peek';
 import { beforeSideMoves, moveKinds, opponentPlays } from './practice';
 import type { ScreenStore } from './screen';
 import { bookMoves, type Candidate, engineCandidates } from './select';
-import { lessonView, type OpportunityPreview, type Pointer, preview, type NotePlace } from './view';
+import { lessonView, type NotePlace, type OpportunityPreview, type Pointer, preview } from './view';
 
 /** No moves that serve an opportunity, the same each render. */
 const NO_STEPS: ReadonlyMap<Uci, TrapStep> = new Map();
