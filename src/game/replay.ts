@@ -2,7 +2,7 @@ import { pawnAttacks } from 'chessops/attacks';
 import type { Board } from 'chessops/board';
 import { castlingSide, Chess } from 'chessops/chess';
 import { chessgroundDests, chessgroundMove } from 'chessops/compat';
-import { makeCastlingFen, makeFen, parseFen } from 'chessops/fen';
+import { makeCastlingFen, makeFen, parseBoardFen, parseFen } from 'chessops/fen';
 import { makeSanAndPlay, parseSan } from 'chessops/san';
 import { SquareSet } from 'chessops/squareSet';
 import {
@@ -228,6 +228,9 @@ export function parsePositionKey(key: string): Chess | undefined {
  * it back the same: for keys already checked, such as a shipped lesson's.
  */
 export const readPositionKey = (key: string) => parsePosition(`${key} 0 1`);
+
+/** The board of the position a key stands for: cheaper than `readPositionKey`, which also sets up the rest. */
+export const readBoardKey = (key: string): Board => parseBoardFen(key.split(' ', 1)[0]).unwrap();
 
 /** `uci` written as the scoresheet would, played at `key` (`readPositionKey`): "Nxe4". */
 export const sanAt = (key: string, uci: string) => playMove(readPositionKey(key)!, uci)!.san;

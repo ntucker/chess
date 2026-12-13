@@ -61,7 +61,7 @@ import {
   previewedSetup,
   type NotePlace,
 } from '@/lesson/view';
-import { guideFamilies } from '@/opportunity/families';
+import { rowFamily } from '@/opportunity/families';
 import { RATING_BANDS } from '@/lichess/explorer';
 import { MAIA_RATINGS } from '@/maia/ratings';
 import type { Cue } from '@/opportunity/cue';
@@ -581,8 +581,10 @@ export function useLessonScreen({
                     ? countedBranches(walk, openedSetup.guide)
                     : undefined,
                 // Practice tests the trap, so its family chips, which give the answer away, wait for Explore.
-                families:
-                  shown === 'all' ? guideFamilies(picked, band, openedSetup.guide) : undefined,
+                familyOf:
+                  shown === 'all'
+                    ? (reply) => rowFamily(picked, band, openedSetup.guide, reply)
+                    : undefined,
                 onJump: (path) => jumpTo(store, openedSetup.guide, path),
                 previewed: previewedGuideRow(guidance.preview),
                 onPreview: pointOpportunity,
