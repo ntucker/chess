@@ -25,7 +25,12 @@ function mockStandIns() {
 }
 jest.mock('@/analysis/useMoveQualities', () => mockStandIns().moveQualities);
 jest.mock('@/resources/analysis', () => mockStandIns().analysis);
-jest.mock('@/resources/opponent', () => mockStandIns().opponent);
+/** The opponent useLesson warmed on each render; the latest last. */
+const mockWarmed: unknown[] = [];
+jest.mock('@/resources/opponent', () => ({
+  ...mockStandIns().opponent,
+  useWarmOpponent: (opponent: unknown) => mockWarmed.push(opponent),
+}));
 jest.mock('@/engine/demand', () => mockStandIns().demand);
 const mockFetch = jest.fn(async (..._args: unknown[]) => {});
 jest.mock('@data-client/react', () => mockStandIns().dataClient(() => ({ fetch: mockFetch })));
@@ -97,6 +102,7 @@ afterEach(async () => {
   await act(async () => root?.unmount());
   root = undefined;
   renders.length = 0;
+  mockWarmed.length = 0;
   mockFetch.mockClear();
 });
 
@@ -115,6 +121,21 @@ describe('useLesson replies', () => {
       render(<Lesson start={uciLine('e4', 'c6', 'd4', 'd5')} playedThrough />);
     });
     expect(lesson().game.replying).toBe(false);
+  });
+});
+
+describe('useLesson opponent warm-up', () => {
+  it('warms the opponent once a line picks the opening, not while the openings are picked', async () => {
+    const renderSlav = (...sans: string[]) =>
+      act(async () => render(<Lesson start={uciLine(...sans)} of={FIXTURE_LESSONS.slav} />));
+    root = createRoot();
+    await renderSlav('d4', 'd5');
+    expect(mockWarmed.at(-1)).toBeUndefined();
+    await act(async () => root?.unmount());
+    root = createRoot();
+    await renderSlav('d4', 'd5', 'c4');
+    expect(lesson().opponent).toBeDefined();
+    expect(mockWarmed.at(-1)).toBe(lesson().opponent);
   });
 });
 
