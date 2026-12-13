@@ -13,6 +13,7 @@ import { INITIAL_FEN } from 'chessops/fen';
 
 import { isObject, parseStoredObject } from '@/context/storage';
 import { lastStep, playMove } from '@/game/replay';
+import { cached } from '@/lesson/cache';
 import { findPlays, thousandths, writeFinds } from '@/lesson/finds';
 import { bandRatings, type Lesson, type PositionKey, type Uci } from '@/lesson/lesson';
 import {
@@ -20,9 +21,9 @@ import {
   type GuideLines,
   guideOf,
   type GuideOutline,
-  outlineOf,
   holdsMistake,
   type OpportunityGuide,
+  outlineOf,
   walkedLines,
 } from '@/lesson/opportunityGuide';
 import { guideMove } from '@/lesson/select';
@@ -67,20 +68,14 @@ export function savedKey(setup: Pick<SavedSetup, 'line'>): PositionKey {
 const keys = new WeakMap<Pick<SavedSetup, 'line'>, PositionKey>();
 
 /** `setup`'s guide, from its own lines, played from the initial position. Worked out once per set-up. */
-export function savedGuide(setup: SavedSetup): OpportunityGuide {
-  let guide = guides.get(setup);
-  if (!guide) guides.set(setup, (guide = guideOf(INITIAL_FEN, setup.line, setup.lines)));
-  return guide;
-}
-const guides = new WeakMap<SavedSetup, OpportunityGuide>();
+export const savedGuide = (setup: SavedSetup): OpportunityGuide =>
+  cached(guides, setup, '', () => guideOf(INITIAL_FEN, setup.line, setup.lines));
+const guides = new WeakMap<SavedSetup, Map<string, OpportunityGuide>>();
 
 /** `setup`'s guide's outline (`outlineOf`), what its list row shows. Worked out once per set-up. */
-export function savedOutline(setup: SavedSetup): GuideOutline {
-  let outline = outlines.get(setup);
-  if (!outline) outlines.set(setup, (outline = outlineOf(INITIAL_FEN, setup.line, setup.lines)));
-  return outline;
-}
-const outlines = new WeakMap<SavedSetup, GuideOutline>();
+export const savedOutline = (setup: SavedSetup): GuideOutline =>
+  cached(outlines, setup, '', () => outlineOf(INITIAL_FEN, setup.line, setup.lines));
+const outlines = new WeakMap<SavedSetup, Map<string, GuideOutline>>();
 
 /**
  * The set-up estimate's `setup` (`estimateSetups`, run from `from`, the moves
