@@ -16,7 +16,8 @@ import { dirname } from 'node:path';
 /**
  * Every whole line of `file`, unparsed, leaving out a last line a stopped run
  * left half-written (or the NUL bytes a hard reset leaves). The file is left
- * as it is, since another process may be writing that line.
+ * as it is, since another process may be writing that line. A missing file
+ * throws (ENOENT), since a reader of a listing must notice a file that moved.
  */
 export function readLines(file: string): string[] {
   const data = readFileSync(file);

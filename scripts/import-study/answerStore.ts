@@ -42,7 +42,7 @@ export interface Stored<V> {
 export interface AnswerStore<V> {
   get(key: string): Stored<V> | undefined;
   /**
-   * Keeps `value`, given `at` (default: now), appending it to this run's file
+   * Keeps `value`, given `at` (a UTC date or `toISOString` time; default: now), appending it to this run's file
    * at once so a stopped run keeps it. Under `first` a known question keeps
    * its answer and nothing is written. Returns the answer that stands.
    */
@@ -77,18 +77,23 @@ const AT = /^\d{4}-\d\d-\d\d(T\d\d:\d\d:\d\d\.\d{3}Z)?$/;
 
 /** The lines standing in `dir`'s files, by key. */
 function standingLines(dir: string, keep: Keep): Map<string, string> {
-  for (;;)
+  let listed: string | undefined;
+  for (;;) {
+    const files = storeFiles(dir);
     try {
-      return readStanding(dir, keep);
+      return readStanding(dir, files, keep);
     } catch (error) {
-      // A compaction moved a file listed here: its lines are in another file now.
-      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+      // A compaction moved a file listed here, so the listing changes: read it again.
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT' || files.join() === listed)
+        throw error;
+      listed = files.join();
     }
+  }
 }
 
-function readStanding(dir: string, keep: Keep): Map<string, string> {
+function readStanding(dir: string, files: readonly string[], keep: Keep): Map<string, string> {
   const lines = new Map<string, string>();
-  for (const file of storeFiles(dir))
+  for (const file of files)
     for (const line of readLines(join(dir, file))) {
       const key = keyOf(line);
       const held = lines.get(key);
@@ -96,6 +101,9 @@ function readStanding(dir: string, keep: Keep): Map<string, string> {
     }
   return lines;
 }
+
+/** Tells apart files two processes name at once. */
+const randomTag = () => randomBytes(3).toString('hex');
 
 /** A run file `compactStore` is folding in: still read, in case a compaction stopped. */
 const FOLDING = '.folding';
@@ -119,7 +127,7 @@ export function openAnswerStore<V>(dir: string, keep: Keep): AnswerStore<V> {
   const append = (line: string) => {
     if (!runFile || runBytes > RUN_FILE_BYTES) {
       const time = new Date().toISOString().replace(/[-:]|\.\d+/g, '');
-      runFile = join(dir, `run-${time}-${randomBytes(3).toString('hex')}.jsonl`);
+      runFile = join(dir, `run-${time}-${randomTag()}.jsonl`);
       runBytes = 0;
     }
     appendLine(runFile, line);
@@ -207,7 +215,7 @@ export function answerStore<V>(
  */
 export function compactStore(dir: string, keep: Keep): { answers: number; runFiles: number } {
   // The import may restart a run file under its old name, so each compaction folds under names of its own.
-  const tag = randomBytes(3).toString('hex');
+  const tag = randomTag();
   const folded = new Map<string, number>();
   for (const run of storeFiles(dir).filter(isRunFile)) {
     let file = run;

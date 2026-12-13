@@ -1,5 +1,12 @@
 import { describe, expect, it, jest } from '@jest/globals';
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -85,6 +92,12 @@ describe('openAnswerStore', () => {
     expect(store.get('b')).toBeUndefined();
     // Another process may still be writing that line.
     expect(readFileSync(join(dir, 'run-x.jsonl'), 'utf8')).toBe(text);
+  });
+
+  it('fails on a listed file it can never read, rather than reading again forever', () => {
+    const dir = storeDir();
+    symlinkSync(join(dir, 'gone.jsonl'), join(dir, 'run-dangling.jsonl'));
+    expect(() => openAnswerStore<number>(dir, 'first')).toThrow('ENOENT');
   });
 
   it('refuses a time its text would not order', () => {

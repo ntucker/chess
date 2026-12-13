@@ -47,7 +47,7 @@ export type Explorer = (
  * What the explorer answered for one band and position, as the store keeps
  * it: lichess's answer, without the total on answers from before totals were kept.
  */
-export type StoredLichessAnswer = Omit<LichessAnswer, 'total'> & { readonly total?: number };
+export type StoredLichessAnswer = Pick<LichessAnswer, 'counts'> & Partial<LichessAnswer>;
 
 /** The settings an explorer answer was asked under: the speeds the app counts. */
 export const EXPLORER_SETTINGS = SPEEDS.join('-');
