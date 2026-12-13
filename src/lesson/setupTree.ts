@@ -9,8 +9,9 @@
  * lines stop at 7…h5 and read its lines below.
  */
 import type { Chess } from 'chessops/chess';
+import { parseUci } from 'chessops/util';
 
-import { lastStep, readPositionKey } from '@/game/replay';
+import { positionKey, readPositionKey } from '@/game/replay';
 
 import { cached } from './cache';
 import type { Lesson, PositionKey, SetupMove, SetupNode } from './lesson';
@@ -58,8 +59,12 @@ function replaceAtSetups(
       const ours = move.then;
       const [answer] = ours?.moves ?? [];
       if (!ours || !answer) return move;
+      // Played unchecked, the checker having passed the stored moves: legality and SAN cost
+      // most of a big lesson's walk without a JIT (Hermes).
       const after = here.clone();
-      const at = lastStep([move.uci, answer.uci], after).key;
+      after.play(parseUci(move.uci)!);
+      after.play(parseUci(answer.uci)!);
+      const at = positionKey(after);
       const then = nestsAt(lesson, key, at) ? next(at) : answer.then && visit(answer.then, after);
       const { then: _, ...rest } = answer;
       return { ...move, then: { ...ours, moves: [{ ...rest, ...(then && { then }) }] } };

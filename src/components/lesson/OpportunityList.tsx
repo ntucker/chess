@@ -26,7 +26,7 @@ import {
   type MistakeOpportunity,
   type SetupOpportunity,
 } from '@/lesson/opportunities';
-import { type OpportunityGuide as Guide, opportunityGuide } from '@/lesson/opportunityGuide';
+import { type GuideOutline as Guide, guideOutline } from '@/lesson/opportunityGuide';
 import { opportunityKey, sameOpportunity } from '@/lesson/peek';
 import type { SetupPreview } from '@/lesson/view';
 import {
@@ -195,7 +195,7 @@ export function OpportunityList({
     const ranked = lessonOpportunities(shown.lesson, shown.band, shown.line);
     const marks = opportunityMarks(shown.lesson, shown.progress, ranked);
     const setups = ranked.setups.map((row, i) =>
-      measuredRow(row, marks.setups[i], opportunityGuide(shown.lesson, row.key, shown.band)),
+      measuredRow(row, marks.setups[i], guideOutline(shown.lesson, row.key, shown.band)),
     );
     // The measured set-ups lead, then the mistakes no set-up holds, each part ranked apart.
     return [
@@ -523,7 +523,7 @@ interface ListRow {
   readonly mark?: Mark;
   /** What a press plays, for screen readers. */
   readonly hint: string;
-  /** A set-up the lesson guides: its guide, whose line the row reads as cause and effect, opens in the list's place. */
+  /** A set-up the lesson guides: its guide's outline, whose line the row reads as cause and effect; the guide opens in the list's place. */
   readonly guide?: Guide;
   /** The listed set-ups further down its guide's tree, indented under it (`nestRows`). */
   readonly nested?: readonly ListRow[];

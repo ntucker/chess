@@ -1,6 +1,9 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { keyTurn } from '@/game/replay';
+import type { Chess } from 'chessops/chess';
+import { makeUci, parseUci } from 'chessops/util';
+
+import { keyTurn, legalMoves, parsePosition } from '@/game/replay';
 
 import { lineKeys } from './select';
 import { bandShare } from './share';
@@ -16,6 +19,10 @@ import {
   cueGuide,
   guideName,
   guideOf,
+  type GuideLines,
+  type GuideOutline,
+  guideOutline,
+  outlineOf,
   walkedLines,
   rowLine,
   guideSetup,
@@ -233,6 +240,113 @@ describe('opportunityGuide', () => {
   });
 });
 
+describe('guideOutline', () => {
+  /** What a list row reads of `guide`, as an outline holds it. */
+  const outline = ({ replies: _, enteringAt: __, cause, nested, ...rest }: OpportunityGuide) => ({
+    ...rest,
+    cause: cause && {
+      ...cause,
+      reply: { move: cause.reply.move, share: cause.reply.share, answer: cause.reply.answer },
+    },
+    nested: nested.map(({ next }) => ({ next })),
+  });
+  /** Each set-up's outline in `bands` beside its guide's. */
+  const both = (lesson: Lesson, bands: readonly (number | undefined)[]) =>
+    bands.flatMap((band) =>
+      lessonOpportunities(lesson, undefined, []).setups.map(({ key }) => {
+        const guide = opportunityGuide(lesson, key, band);
+        return [guideOutline(lesson, key, band), guide && outline(guide)] as const;
+      }),
+    );
+  const expectAgree = (pairs: ReturnType<typeof both>) => {
+    for (const [own, read] of pairs) expect<GuideOutline | undefined>(own).toEqual(read);
+  };
+
+  // The lesson with the most set-ups, in one band: a lesson's guides take a while to build.
+  it("reads each of the Berlin's set-ups as its guide does", () => {
+    const pairs = both(readShippedLesson('berlin'), [BERLIN_BAND]);
+    expect(pairs.length).toBeGreaterThan(50);
+    expectAgree(pairs);
+  });
+
+  it("reads a mate the board shows, past the importer's stop, as its guide does", () => {
+    const pairs = both(STAFFORD, [undefined, BAND_1400]);
+    expect(pairs.some(([own]) => own?.cause?.mates)).toBe(true);
+    expectAgree(pairs);
+  });
+
+  // Lines that end on the board in every way, from a start with a quick mate, a queen
+  // ending that mates or stalemates, and the opening: shares tie and go missing.
+  it.each([
+    ['the start', START_FEN, ['f2f3', 'e7e5']],
+    ['a queen ending', 'k7/8/2K5/8/8/8/8/1Q6 b - - 0 1', ['a8a7', 'b1b2']],
+    ['an Italian', START_FEN, uciLine('e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Bc5')],
+  ])('reads random lines after %s as their guide does', (_, start, line) => {
+    const random = seeded(line.length);
+    const pos = parsePosition(start)!;
+    for (const move of line) pos.play(parseUci(move)!);
+    for (let tree = 0; tree < 100; tree++) {
+      const lines = randomLines(pos, 3, random);
+      expect<GuideOutline>(outlineOf(start, line, lines)).toEqual(
+        outline(guideOf(start, line, lines)),
+      );
+    }
+  });
+
+  it('reads a stored win as no mate, though the answer mates on the board', () => {
+    const lines: GuideLines = [{ uci: 'g2g4', cost: 1, end: 'won', answer: 'd8h4' }];
+    expect(outlineOf(START_FEN, ['f2f3', 'e7e5'], lines).cause?.mates).toBe(false);
+  });
+
+  it('walks no replies under a reply the learner does not answer', () => {
+    const lines: GuideLines = [{ uci: 'g2g4', cost: 1, then: [storingAMistake] }];
+    expect(outlineOf(START_FEN, ['f2f3', 'e7e5'], lines).nested).toEqual([]);
+    expect(guideOf(START_FEN, ['f2f3', 'e7e5'], lines).nested).toEqual([]);
+  });
+});
+
+/** The Berlin's middle band. */
+const BERLIN_BAND = 2;
+
+/** A reply whose answer sets up another trap. */
+const storingAMistake = { uci: 'd8h4', cost: 1, answer: 'a2a3', then: [{ uci: 'a7a6', cost: 2 }] };
+
+/** Numbers from 0 to 1, the same each run for one `seed` (mulberry32). */
+function seeded(seed: number) {
+  return () => {
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** Up to three of the replies at `pos`, each with random numbers, an answer and lines after it, `depth` deep. */
+function randomLines(pos: Chess, depth: number, random: () => number): GuideLines {
+  const pick = <T>(from: readonly T[]) => from[Math.floor(random() * from.length)];
+  const moves = legalMoves(pos);
+  return Array.from({ length: moves.length && Math.floor(random() * 4) }, () => {
+    const uci = makeUci(pick(moves));
+    const after = pos.clone();
+    after.play(parseUci(uci)!);
+    const answers = legalMoves(after);
+    const answer = answers.length && random() < 0.75 ? makeUci(pick(answers)) : undefined;
+    const answered = after.clone();
+    if (answer) answered.play(parseUci(answer)!);
+    return {
+      uci,
+      share: pick([undefined, 0.1, 0.3, 0.3, 0.5]),
+      cost: random() < 0.4 ? pick([1, 2, 3]) : undefined,
+      end: random() < 0.15 ? pick(['mate', 'won'] as const) : undefined,
+      answer,
+      then:
+        answer && depth > 0 && random() < 0.6
+          ? randomLines(answered, depth - 1, random)
+          : undefined,
+    };
+  }).filter((line, i, all) => all.findIndex(({ uci }) => uci === line.uci) === i);
+}
+
 describe('guideOf a measure (walkedLines)', () => {
   const sans = `${OPENING} d3 Bc5`;
   const line = at(sans).line;
@@ -252,7 +366,7 @@ describe('guideOf a measure (walkedLines)', () => {
     expect(guide.cause).toMatchObject({ reply: bg5, mates: true, more: 0 });
     // 6.Be2 h5 7.O-O?, a set-up further down.
     expect(be2.setsUp).toBe(true);
-    expect(guide.nested).toEqual([be2]);
+    expect(guide.nested).toEqual([{ next: be2.next }]);
   });
 
   it('ends a line where no reply leads to a trap, else shows each reply, and every one at the set-up', () => {
