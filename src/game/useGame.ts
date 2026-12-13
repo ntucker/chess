@@ -52,10 +52,15 @@ export function useGame(
   { side, judge, book }: Options,
 ) {
   const { moves, ply } = state;
-  const plies = replay(moves);
-  const latest = analyze(plies[plies.length - 1]);
+  // Memoized by hand: the React Compiler leaves these to run on every render,
+  // so each engine update replayed the whole game and made new captures.
+  const plies = useMemo(() => replay(moves), [moves]);
+  const latest = useMemo(() => analyze(plies[plies.length - 1]), [plies]);
   const atLatest = ply === moves.length;
-  const current = atLatest ? latest : analyze(plies[ply]);
+  const current = useMemo(
+    () => (atLatest ? latest : analyze(plies[ply])),
+    [atLatest, latest, plies, ply],
+  );
   const { qualities, refutations } = useMoveQualities(plies, ply, judge, book);
   const error = failure(state, opponent?.id);
   const thinking = !!opponent && !latest.result && latest.turn !== side && !error;
