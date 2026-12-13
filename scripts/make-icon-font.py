@@ -7,9 +7,9 @@
 The font is Ionicons (from @expo/vector-icons) with only the glyphs ICONS
 names: the whole font is 390 KB, which a web page downloads before its first
 icon shows. Icons.json holds each name's code point, which src/components/Icon.ts
-draws and whose names TypeScript checks, and the source TTF's SHA-256:
-src/components/Icon.test.ts fails once the package's font changes until this
-runs again. To use another icon, add its name here and run this.
+draws and whose names TypeScript checks, and the source TTF's path, glyph map
+and SHA-256: src/components/Icon.test.ts fails once the package's font changes
+until this runs again. To use another icon, add its name here and run this.
 """
 
 import hashlib

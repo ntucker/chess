@@ -34,7 +34,9 @@ describe('the icon font (scripts/make-icon-font.py)', () => {
 /**
  * The code points a TrueType font maps to a glyph other than the missing one,
  * from its format 4 `cmap` subtable (the one every font for the Basic
- * Multilingual Plane has).
+ * Multilingual Plane has), laid out as
+ * https://learn.microsoft.com/typography/opentype/spec/cmap#format-4-segment-mapping-to-delta-values
+ * says. fontTools reads it too, but the test runs without Python.
  */
 function fontCodePoints(font: Buffer): Set<number> {
   const tables = font.readUInt16BE(4);
