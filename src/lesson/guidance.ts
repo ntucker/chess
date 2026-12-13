@@ -146,9 +146,9 @@ export interface EngineView {
   /** Its first line's move: the best. */
   readonly best?: Uci;
   /**
-   * Its top three moves, best first, as rows (`engineCandidates`), or the
-   * rows the list shows of them (`listedEngineMoves`), which it lists the
-   * same again: the same array, so guidance kept by them holds.
+   * The rows of its top three moves that the list shows: `listedEngineMoves`
+   * of them, which the caller needs first for previews. One array while the
+   * listing holds, so guidance kept on it holds through a deepening search.
    */
   readonly top?: readonly Candidate[];
   /** Its search has finished, so `best` won't change. */
@@ -439,7 +439,7 @@ const tagsBest = (view: LessonView, final: boolean | undefined, uci: Uci) =>
   view.place !== 'inside' || (final === true && !isCandidate(view, uci));
 
 /**
- * Stockfish's rows the list shows, from its top three (`EngineView.top`), in
+ * Stockfish's rows the list shows (`EngineView.top`), from its top three, in
  * Explore: past the guide's moves all three, in the
  * candidates' place (`listsTopMoves`); inside, on the opponent's turn, its
  * best after the candidates, when the board tags it (`tagsBest`). The
@@ -464,9 +464,7 @@ export function listedEngineMoves(
     !view.learnerToMove &&
     best !== undefined &&
     tagsBest(view, final, best.move.uci);
-  // `top` already listed lists as itself: the same array.
-  if (!listsBest) return NO_ROWS;
-  return top.length === 1 ? top : [best];
+  return listsBest ? [best] : NO_ROWS;
 }
 
 /**
@@ -542,7 +540,7 @@ export function guidance(input: GuidanceInput): Guidance {
     .filter(({ note }) => note.ideas?.some((idea) => drawsOnBoard(idea) && allowed(idea)))
     .map(({ note }) => note);
   const pointedNote = !playing && pointed && pointable.includes(pointed) ? pointed : undefined;
-  const top = listedEngineMoves(view, mode, picking, engine?.top ?? NO_ROWS, engine?.final);
+  const top = engine?.top ?? NO_ROWS;
   const added = input.stepRows ?? [];
   const board = boardShown({
     candidates,

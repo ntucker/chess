@@ -109,7 +109,7 @@ function shown(
     picking,
     preview: pointer && preview(SAMPLE, view, pointer, listed),
     lifted,
-    engine: stockfish,
+    engine: { ...stockfish, top: listed },
     refutation,
     quality,
     steps,
