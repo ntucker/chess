@@ -1,9 +1,11 @@
 // Expo's transformer, except that on the web a large JSON module (a lesson
 // is up to 5 MB) becomes `JSON.parse('…')`: browsers parse JSON several times
-// faster than the same data as a JavaScript object (the Caro-Kann's module ran
-// in 600 ms instead of 120 ms on a phone-speed CPU). Hermes compiles the app's
+// faster than the same data as a JavaScript object (the Caro-Kann's module:
+// 120 ms instead of 600 ms on a phone-speed CPU). Hermes compiles the app's
 // modules ahead of time, so native builds keep the object.
-const expo = require('@expo/metro-config/build/transform-worker/transform-worker.js');
+const { Buffer } = require('node:buffer');
+
+const expo = require(require('expo/metro-config').unstable_transformerPath);
 
 // Below about this size, V8 finds the object as quick (its own advice).
 const MIN_BYTES = 10 * 1024;

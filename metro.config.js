@@ -1,4 +1,7 @@
 // https://docs.expo.dev/guides/customizing-metro
+const { createHash } = require('node:crypto');
+const { readFileSync } = require('node:fs');
+
 const { getDefaultConfig } = require('expo/metro-config');
 
 const config = getDefaultConfig(__dirname);
@@ -6,6 +9,9 @@ const config = getDefaultConfig(__dirname);
 // engine's .wasm and its loader as .txt) ship with the app as assets.
 config.resolver.assetExts.push('bin', 'wasm', 'txt');
 config.transformerPath = require.resolve('./metro.transform.js');
+// Expo's cache key leaves a custom transformer out, so its edits change the cache's version.
+const transformerHash = createHash('sha256').update(readFileSync(config.transformerPath));
+config.cacheVersion += `-${transformerHash.digest('hex').slice(0, 8)}`;
 
 // An app's build (`expo export:embed`, which Gradle runs) copies public/ into
 // the app beside its DOM components' pages. public/ holds only full Stockfish

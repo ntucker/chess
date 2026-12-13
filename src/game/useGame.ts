@@ -52,15 +52,14 @@ export function useGame(
   { side, judge, book }: Options,
 ) {
   const { moves, ply } = state;
-  // Memoized by hand: the React Compiler leaves these to run on every render,
-  // so each engine update replayed the whole game and made new captures.
+  // By the moves alone, so stepping through them doesn't replay the game.
   const plies = useMemo(() => replay(moves), [moves]);
-  const latest = useMemo(() => analyze(plies[plies.length - 1]), [plies]);
+  const latest = analyze(plies[plies.length - 1]);
+  // Read before the hooks below: a call on `latest` after a hook stops the
+  // React Compiler memoizing it, and an engine update then made new positions.
+  const lastColor = colorName(opposite(latest.turn));
   const atLatest = ply === moves.length;
-  const current = useMemo(
-    () => (atLatest ? latest : analyze(plies[ply])),
-    [atLatest, latest, plies, ply],
-  );
+  const current = atLatest ? latest : analyze(plies[ply]);
   const { qualities, refutations } = useMoveQualities(plies, ply, judge, book);
   const error = failure(state, opponent?.id);
   const thinking = !!opponent && !latest.result && latest.turn !== side && !error;
@@ -111,7 +110,7 @@ export function useGame(
      * since; else its side, "Black", for a move the player made or the game
      * started with.
      */
-    lastMover: state.playedBy.at(-1) ?? colorName(opposite(latest.turn)),
+    lastMover: state.playedBy.at(-1) ?? lastColor,
     ply,
     plies,
     current,

@@ -120,9 +120,10 @@ export type GameResult =
  * however it was reached, so it counts repetitions and keys lessons.
  */
 export function positionKey(pos: Chess): string {
-  // makeFen(pos.toSetup()) copies the board and searches the en passant
-  // capture's legality, and walking a big lesson keys every guide move. Only
-  // a position where a pawn attacks the square needs that search.
+  // Walking a big lesson keys every guide move, and without a JIT (Hermes)
+  // makeFen(pos.toSetup()) took 3.5x as long as this: its board FEN asks each
+  // square for its piece, toSetup copies the board, and it searches the en
+  // passant capture's legality, which only a pawn attacking the square needs.
   const ep = pos.epSquare;
   if (
     ep !== undefined &&
@@ -286,8 +287,9 @@ export function playMove(pos: Chess, uci: string): Ply['move'] {
  * the first move that isn't legal.
  */
 export function replay(line: readonly string[], start?: Chess): Ply[] {
-  return Array.from(playLine(line, start?.clone()), ({ pos, repetitions, move }) => ({
-    fen: makeFen(pos.toSetup()),
+  return Array.from(playLine(line, start?.clone()), ({ pos, key, repetitions, move }) => ({
+    // makeFen(pos.toSetup()), from the key the step already wrote, with its move counters.
+    fen: `${key} ${Math.min(pos.halfmoves, 150)} ${Math.max(1, Math.min(pos.fullmoves, 9999))}`,
     turn: pos.turn,
     move,
     repetitions,
