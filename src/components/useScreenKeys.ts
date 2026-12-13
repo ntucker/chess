@@ -1,5 +1,6 @@
-import { useIsFocused } from 'expo-router';
 import { useEffect, useEffectEvent } from 'react';
+
+import { useInFront } from '@/context/inFront';
 
 /**
  * On the web, `onKey` hears every key pressed while this screen is in front:
@@ -10,11 +11,11 @@ import { useEffect, useEffectEvent } from 'react';
  * With no `onKey`, it doesn't listen.
  */
 export function useScreenKeys(onKey: ((event: KeyboardEvent) => void) | undefined) {
-  const focused = useIsFocused();
+  const inFront = useInFront();
   const listening = onKey !== undefined;
   const handle = useEffectEvent((event: KeyboardEvent) => onKey?.(event));
   useEffect(() => {
-    if (process.env.EXPO_OS !== 'web' || !focused || !listening) return;
+    if (process.env.EXPO_OS !== 'web' || !inFront || !listening) return;
     const listener = (event: KeyboardEvent) => {
       if (event.defaultPrevented) return;
       if (event.target instanceof Element && event.target.closest('[aria-modal="true"]')) return;
@@ -22,5 +23,5 @@ export function useScreenKeys(onKey: ((event: KeyboardEvent) => void) | undefine
     };
     window.addEventListener('keydown', listener);
     return () => window.removeEventListener('keydown', listener);
-  }, [focused, listening]);
+  }, [inFront, listening]);
 }

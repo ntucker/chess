@@ -1,5 +1,4 @@
 import { useController, useDLE } from '@data-client/react';
-import { useIsFocused } from 'expo-router';
 import { type ComponentProps, use, useDeferredValue, useMemo, useReducer, useState } from 'react';
 
 import type { HeadlineProps } from '@/components/GameStatus';
@@ -56,7 +55,12 @@ import {
 } from '@/lesson/select';
 import { initialScreen, screenReducer } from '@/lesson/screen';
 import { useLesson } from '@/lesson/useLesson';
-import { previewedCandidate, previewedGuideRow, previewedSetup } from '@/lesson/view';
+import {
+  previewedCandidate,
+  previewedGuideRow,
+  previewedSetup,
+  type ShownNote,
+} from '@/lesson/view';
 import { guideFamilies } from '@/opportunity/families';
 import { RATING_BANDS } from '@/lichess/explorer';
 import { MAIA_RATINGS } from '@/maia/ratings';
@@ -228,10 +232,9 @@ export function useLessonScreen({
   // Explore, or Practice with whether the run is clean.
   const [{ mode: modeState }] = screen;
   const { mode } = modeState;
-  const focused = useIsFocused();
   const listing = !!picked && listsOpportunities(mode);
   const shownLine = useShownLine(store);
-  const finder = useLessonFinder(id, picked, opponent, shownLine, listing && focused);
+  const finder = useLessonFinder(id, picked, opponent, shownLine, listing);
   const savedSetups: SavedProps = {
     setups: saved,
     onUnsave: (key) => {
@@ -248,7 +251,6 @@ export function useLessonScreen({
     board: shownLine,
     saved: savedSetups,
     finder,
-    active: focused,
   });
   const walk = openedSetup?.walk;
   // After the screen shows, its first render too (so null: React doesn't defer
@@ -305,11 +307,10 @@ export function useLessonScreen({
   const preview = previewedCandidate(guidance.preview);
   const { acts, opportunity } = guidance;
   const trap = guidance.trapIn === 'card' ? guidance.trap : undefined;
+  const pastNote = (shown: ShownNote) => ({ lesson, shown, learner, playback });
   // The guide's note on the cue's mistake, once its punishment lands.
   const mistakeNote =
-    guidance.trapIn === 'cue' && guidance.trap
-      ? { lesson, shown: guidance.trap.note, learner, playback }
-      : undefined;
+    guidance.trapIn === 'cue' && guidance.trap ? pastNote(guidance.trap.note) : undefined;
   const cueFacts = useCueFacts(lesson, acts?.cue ?? opportunity, opponentBand(lesson, opponent));
   const cueStatus = acts && cueFacts && { replied: acts.replied, payoff: acts.payoff, ...cueFacts };
   // A guide opens with the whole game where it is.
@@ -548,7 +549,7 @@ export function useLessonScreen({
             mistake: cueFacts.mistake,
             reply: cueFacts.reply,
             tried: sanAt(opportunity.key, opportunity.tried),
-            note: mistakeNote,
+            notes: [...guidance.mistakeNotes.map(pastNote), ...(mistakeNote ? [mistakeNote] : [])],
           }
         : null,
     // In Practice, only an open guide shows: its branches and their marks.
@@ -660,9 +661,9 @@ function jumpTo([game, dispatch]: GameStore, guide: OpportunityGuide, path: read
 
 /**
  * The set-up estimate (`useSetupFinder`) on the lesson `picked`, for its list: run from the
- * position the board showed when the learner last asked, while `active`
- * (Explore, in front). The replies it reads are lichess's games in the
- * opponent's band when the learner signed in with lichess, else Maia's at the
+ * position the board showed when the learner last asked, while `listing`.
+ * The replies it reads are lichess's games in the opponent's band when the
+ * learner signed in with lichess, else Maia's at the
  * opponent's rating; against an engine, the band at its estimate, or Maia's top network. Another
  * lesson starts with none.
  */
@@ -671,7 +672,7 @@ function useLessonFinder(
   picked: Lesson | undefined,
   opponent: Opponent,
   shownLine: readonly Uci[],
-  active: boolean,
+  listing: boolean,
 ): FinderProps {
   const ctrl = useController();
   const [from, setFrom] = useState<{ readonly lesson: Lesson; readonly line: readonly Uci[] }>();
@@ -689,7 +690,7 @@ function useLessonFinder(
     () => picked && line && { line, side: picked.side, source, lesson: picked },
     [picked, line, source],
   );
-  const run = useSetupFinder(active ? ask : undefined);
+  const run = useSetupFinder(listing ? ask : undefined);
   const found = useMemo(
     () => run.setups.map((setup) => estimatedSetup(run.line, setup, source)),
     [run.line, run.setups, source],

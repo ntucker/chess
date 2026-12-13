@@ -23,7 +23,6 @@ jest.mock('@/components/HeaderButton', () => {
 jest.mock('@/theme/theme', () => ({
   themes: { dark: { semantic: { space: [0, 4, 8, 12, 16, 20] } } },
 }));
-jest.mock('expo-router', () => ({ useIsFocused: () => true }));
 
 let root: Root | undefined;
 afterEach(() => {

@@ -8,8 +8,7 @@
  * mistake, and the board. Where the opponent plays its own moves
  * (`opponentPlays`) the learner moves their own side; elsewhere, either.
  */
-import { StateContext, useController, useSubscription, useSuspense } from '@data-client/react';
-import { useIsFocused } from 'expo-router';
+import { useController, useSuspense } from '@data-client/react';
 import { use, useDeferredValue, useEffect, useMemo, useRef } from 'react';
 
 import { type EngineVerdict, engineVerdict } from '@/analysis/quality';
@@ -17,11 +16,12 @@ import type { Square } from '@/board/drawing';
 import type { Drag } from '@/board/pointer';
 import type { BoardProps } from '@/components/Board';
 import { haptic } from '@/components/haptics';
+import { useHeldState } from '@/context/inFront';
 import { useNeedsStockfish } from '@/engine/demand';
 import { dropMove, parsePositionKey } from '@/game/replay';
 import { type GameStore, useGame, useShownLine } from '@/game/useGame';
 import { finalOnly, isFinal } from '@/evaluation/evaluation';
-import { analysisError, getAnalysis, storedAnalyses, useAnalysis } from '@/resources/analysis';
+import { analysisError, storedAnalyses, useAnalysis, useSearch } from '@/resources/analysis';
 import { payoffReplies } from '@/opportunity/cue';
 import { gameOpponent, useWarmOpponent } from '@/resources/opponent';
 import { hasMark, UNTOUCHED } from '@/progress/progress';
@@ -141,12 +141,11 @@ export function useLesson(
   const ctrl = useController();
   const settings = useSettings();
   const { opponent } = settings;
-  const focused = useIsFocused();
   // Moves are labelled by Stockfish whatever judges the bar: Maia's judgement
   // could call a book move a mistake. So Stockfish runs while this is in front.
-  useNeedsStockfish(focused);
+  useNeedsStockfish();
   // Ready before the guide runs out, even with auto play off for now.
-  useWarmOpponent(opponent, focused);
+  useWarmOpponent(opponent);
   // Where the lesson's lines end (`impliedEnds`), worked out a slice at a
   // time between frames, so the board finds it done when it gets there.
   useEffect(() => {
@@ -194,7 +193,6 @@ export function useLesson(
   const book = useMemo(() => bookMoves(lesson, moves), [lesson, moves]);
   const game = useGame(store, rival, {
     side: lesson.side,
-    active: focused,
     judge: 'stockfish',
     book,
   });
@@ -259,8 +257,7 @@ export function useLesson(
   // the bar, and the rows of its moves the list shows, both from the
   // analysis the move labels read, deepening while it runs. Only Explore
   // shows them, so Practice asks for nothing here.
-  const explore = focused && mode === 'explore';
-  const analysis = useAnalysis('stockfish', explore ? shownLine : null);
+  const analysis = useAnalysis('stockfish', mode === 'explore' ? shownLine : null);
   const lines = analysis?.lines;
   const engineRows = useMemo(
     () => (lines ? engineCandidates(lesson, key, lines) : []),
@@ -294,7 +291,7 @@ export function useLesson(
   const judgedRows = [...view.candidates, ...topMistakes(view, top, steps), ...added];
   // Stockfish's verdict on each guide candidate, from the same final analysis
   // and, for a move it doesn't list, the final analysis of where that leads.
-  const state = use(StateContext);
+  const state = useHeldState();
   const before = finalOnly(analysis);
   const lineAfter = (uci: Uci) => [...shownLine, uci];
   const afters = before
@@ -355,10 +352,7 @@ export function useLesson(
     if (analysisError(ctrl, 'stockfish', line, state)) return 'failed';
     return after ? 'started' : 'none';
   });
-  useSubscription(
-    getAnalysis,
-    ...(judging ? (['stockfish', lineAfter(judging)] as const) : ([null] as const)),
-  );
+  useSearch('stockfish', judging ? lineAfter(judging) : null);
   const frames = shown.playing
     ? ideaPlayback(shown.playing.idea, parsePositionKey(shown.playing.at)!)
     : [];

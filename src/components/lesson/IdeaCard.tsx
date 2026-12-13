@@ -109,8 +109,7 @@ export function IdeaCard({
         <View>
           {notes.map((shown, index) => (
             <NoteView
-              // A position's notes differ as a whole (merge.ts drops exact repeats), not always in text.
-              key={JSON.stringify(shown.note) + (shown.before ?? '')}
+              key={shownNoteKey(shown)}
               lesson={lesson}
               shown={shown}
               learner={learner}
@@ -164,6 +163,13 @@ export function IdeaAside({ title, detail }: { readonly title: string; readonly 
     </Stack>
   );
 }
+
+/**
+ * A React key for `shown` in a list of notes, which follows the note (`NoteView` keeps whether it
+ * is expanded): its whole content, since two notes may share a text, and where it stands.
+ */
+export const shownNoteKey = ({ note, before, after }: ShownNote) =>
+  `${JSON.stringify(note)}|${before ?? ''}|${after}`;
 
 /**
  * The guide's note on a mistake whose punishment landed, with its

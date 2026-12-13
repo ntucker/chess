@@ -29,8 +29,6 @@ interface Input {
   readonly saved: SavedProps;
   /** The set-up estimate's set-ups on this lesson, which open too, and saving one. */
   readonly finder: Pick<FinderProps, 'found' | 'onSave'>;
-  /** The screen is in front: a set-up's measure may ask for answers, in Explore or Practice. */
-  readonly active: boolean;
 }
 
 /** An opened set-up's guide, what its header shows, and how its measure is going. */
@@ -65,7 +63,6 @@ export function useOpenedSetup({
   board,
   saved,
   finder,
-  active,
 }: Input): OpenedSetup | undefined {
   const ctrl = useController();
   const lessonGuide =
@@ -88,7 +85,7 @@ export function useOpenedSetup({
   const foundOne = finderOne ?? remembered;
   const seed = lessonGuide ? undefined : (savedOne ?? foundOne);
   const side = picked?.side;
-  const measuring = !!seed && !seed.measured && !!side && active;
+  const measuring = !!seed && !seed.measured && !!side;
   const { setup, walked, running, retry } = useSetupMeasure(
     measuring ? { line: seed.line, side, source: seed.source, lesson: picked } : undefined,
   );

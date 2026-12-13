@@ -133,31 +133,36 @@ export function cleanMistakes(
   start: PositionKey,
 ): { readonly at: PositionKey; readonly move: LessonMove }[] {
   const found: { at: PositionKey; move: LessonMove }[] = [];
-  walkClean(
-    lesson,
-    start,
-    () => true,
-    (at) => {
+  walkClean(lesson, start, () => true, {
+    inside: (at) => {
       if (keyTurn(at) === lesson.side) return;
       for (const move of countedReplies(lesson.positions[at]))
         if (move.mistake) found.push({ at, move });
     },
-  );
+  });
   return found;
 }
 
 /**
  * Walks the clean runs from `start`, each position once, handing each line
  * end to `end` and each position the line goes on from to `inside`; stops as
- * soon as `end` answers false. Says whether it went all the way.
+ * soon as `end` answers false. Says whether it went all the way. The positions
+ * `behind` (a game's so far) count as visited: a run that comes back to one
+ * repeats itself, so nothing past it counts as reached from `start`.
  */
 export function walkClean(
   lesson: Lesson,
   start: PositionKey,
   end: (key: PositionKey) => boolean,
-  inside?: (key: PositionKey) => void,
+  {
+    inside,
+    behind = [],
+  }: {
+    readonly inside?: (key: PositionKey) => void;
+    readonly behind?: Iterable<PositionKey>;
+  } = {},
 ): boolean {
-  const visited = new Set<PositionKey>();
+  const visited = new Set<PositionKey>(behind);
   const toVisit: WalkStep[] = [[start, undefined]];
   for (let step = toVisit.pop(); step !== undefined; step = toVisit.pop()) {
     const [key, pos] = step;

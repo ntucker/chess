@@ -21,7 +21,7 @@ import { countedReplies, inCleanRun, walkClean } from './cleanRun';
 import type { BoardEnds, WalkTraps } from './guideWalk';
 import type { Lesson, LessonMove, PositionKey, Uci } from './lesson';
 import { type LessonIndex, linesThrough } from './openings';
-import type { ReplyChoice } from './opponent';
+import { freshReply, type ReplyChoice } from './opponent';
 import type { LessonOpportunities } from './opportunities';
 import { guideRows, type OpportunityGuide } from './opportunityGuide';
 import type { ModeState } from './practice';
@@ -160,9 +160,15 @@ const seenMark = (seen: ReadonlySet<string>, next: PositionKey) =>
  * How the opponent picks its reply during a clean Practice run (undefined
  * otherwise, so it plays its most played): the first of the replies that
  * count (most played first, `countedReplies`) below which the run can still
- * reach a line end not passed, or the first that counts when every one is
- * passed. The opponent's own replies never spoil a run, so steering may pick
- * any that counts, marked mistakes included. Where none counts (only marked
+ * reach a line end not passed, else the first that counts that doesn't come
+ * back to a position the game has been in (`freshReply`). A line end counts
+ * as reachable only without coming back to such a position, so the run never
+ * repeats moves toward one.
+ * Example: in the Evans Gambit's guide from 12.Nb5 d5 13.exd5, after
+ * 13...Bxa1 14.Ba3 Qe4 15.Rxa1 Qe5 16.Bb2 Qe7 17.Ba3 it plays 17...Qd7, not
+ * 17...Qe5, which comes back to the position after 15...Qe5. The opponent's
+ * own replies never spoil a run, so steering may pick any that counts,
+ * marked mistakes included. Where none counts (only marked
  * mistakes without counts are left, so the line ends) it picks none, and the
  * opponent plays on past the guide. Inside a guide, once a run has met one
  * board of a trap (`walkTraps`: passed a line through it), it steers first to
@@ -181,15 +187,19 @@ export function steering(
 ): ReplyChoice | undefined {
   if (mode.mode !== 'practice' || !mode.clean) return undefined;
   const { passed } = markSets(progress, lesson);
-  return (replies, key) => {
+  return (replies, keys) => {
     // A rare reply's lines don't count toward passing, so nothing steers there.
-    const entry = lesson.positions[key];
+    const entry = lesson.positions[keys.at(-1)!];
     const counted = new Set(entry && countedReplies(entry));
     const steerable = replies.filter(({ move }) => counted.has(move));
+    // Coming back to a position can only take ends away, so only an open answer walks again.
+    const open = ({ next }: Candidate) =>
+      cleanEnds(lesson, passed, next) === 'open' &&
+      !walkClean(lesson, next, (end) => passed.has(positionHash(end)), { behind: keys });
     return (
-      towardTrap(lesson, steerable, traps ? unmetEnds(traps(), passed) : []) ??
-      steerable.find(({ next }) => cleanEnds(lesson, passed, next) === 'open') ??
-      steerable[0]
+      towardTrap(lesson, steerable, traps ? unmetEnds(traps(), passed) : [], keys) ??
+      steerable.find(open) ??
+      freshReply(steerable, keys)
     );
   };
 }
@@ -197,16 +207,20 @@ export function steering(
 /**
  * The first of `replies` below which a clean run reaches a board not yet met
  * of a trap begun (`unmetEnds`), trying the trap met last first, so a trap
- * begun earlier doesn't cut in on the one just met.
+ * begun earlier doesn't cut in on the one just met; never through a position
+ * `behind` the game.
  */
 function towardTrap(
   lesson: Lesson,
   replies: readonly Candidate[],
   unmet: readonly BoardEnds[],
+  behind: readonly PositionKey[],
 ): Candidate | undefined {
   for (const ends of unmet) {
     // A clean run from `next` reaches one of `ends`: the walk stops at the first.
-    const toward = replies.find(({ next }) => !walkClean(lesson, next, (end) => !ends.has(end)));
+    const toward = replies.find(
+      ({ next }) => !walkClean(lesson, next, (end) => !ends.has(end), { behind }),
+    );
     if (toward) return toward;
   }
   return undefined;

@@ -1,7 +1,6 @@
 import { useController } from '@data-client/react';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Button, Inline, Separator, Stack } from '@reactive/silk-native';
-import { useIsFocused } from 'expo-router';
 
 import { engineArrow, lastMoveBadge } from '@/board/drawing';
 import { EvaluationEngineChoice } from '@/components/EvaluationEngineChoice';
@@ -33,12 +32,10 @@ export default function PlayScreen() {
   const opponentDownload = useOpponentDownload();
   const labelled = useLabelled();
   const { store, side: playerColor, setSide: setPlayerColor } = usePlayAddress();
-  const active = useIsFocused();
   const back = useBackToReview();
-  useWarmOpponent(opponent, active);
+  useWarmOpponent(opponent);
   const game = useGame(store, gameOpponent(ctrl, opponent), {
     side: playerColor,
-    active,
     judge: evaluationEngine,
   });
   const { moves, ply, current, thinking, goto } = game;

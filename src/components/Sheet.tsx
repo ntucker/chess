@@ -1,9 +1,9 @@
 import { Dialog, Inline } from '@reactive/silk-native';
-import { useIsFocused } from 'expo-router';
 import { type ReactNode, useEffect, useEffectEvent } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { HEADER_BUTTON_SIZE, HeaderButton } from '@/components/HeaderButton';
+import { useInFront } from '@/context/inFront';
 import { narrowStyles } from '@/theme/narrow';
 import { useNarrowStyles } from '@/theme/Narrow';
 import { themes } from '@/theme/theme';
@@ -34,13 +34,13 @@ interface Props {
  */
 export function Sheet({ open, title, aside, onClose, children }: Props) {
   // A screen left underneath stays mounted, and the dialog would cover the one on top.
-  const focused = useIsFocused();
+  const inFront = useInFront();
   const close = useEffectEvent(onClose);
   const styles = useNarrowStyles(STYLES);
   const bottom = useBottomInset();
   useEffect(() => {
-    if (open && !focused) close();
-  }, [open, focused]);
+    if (open && !inFront) close();
+  }, [open, inFront]);
   return (
     <Dialog.Root open={open} onOpenChange={onClose}>
       <Dialog.Content
