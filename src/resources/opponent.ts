@@ -93,16 +93,16 @@ export function gameOpponent(ctrl: Controller, opponent: Opponent): GameOpponent
 /**
  * Starts `opponent`'s engine while the screen is in front (`useInFront`), so
  * it's ready before its first move: Maia loads its worker and network by
- * answering the starting position.
+ * answering the starting position. None starts nothing.
  * The other engines start with their hosts (`EnginesWhileNeeded`).
  */
-export function useWarmOpponent(opponent: Opponent) {
+export function useWarmOpponent(opponent: Opponent | undefined) {
   const ctrl = useController();
   const inFront = useInFront();
   // An effect, not useFetch, which fetches during render: the web export
   // pre-renders screens and must not start an engine.
   useEffect(() => {
-    if (!inFront || !isMaia(opponent)) return;
+    if (!inFront || opponent === undefined || !isMaia(opponent)) return;
     // Unawaited, a failure is only stored, and Maia's move asks again
     // (getMaiaMove's failures go stale at once).
     ctrl.fetchIfStale(getMaiaMove, opponent, []);

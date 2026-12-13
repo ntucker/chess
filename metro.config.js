@@ -5,6 +5,7 @@ const config = getDefaultConfig(__dirname);
 // Maia's networks (assets/maia/*.bin) and Stockfish (assets/stockfish: the
 // engine's .wasm and its loader as .txt) ship with the app as assets.
 config.resolver.assetExts.push('bin', 'wasm', 'txt');
+config.transformerPath = require.resolve('./metro.transform.js');
 
 // An app's build (`expo export:embed`, which Gradle runs) copies public/ into
 // the app beside its DOM components' pages. public/ holds only full Stockfish

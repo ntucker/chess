@@ -1,10 +1,21 @@
+import { pawnAttacks } from 'chessops/attacks';
+import type { Board } from 'chessops/board';
 import { castlingSide, Chess } from 'chessops/chess';
 import { chessgroundDests, chessgroundMove } from 'chessops/compat';
-import { makeFen, parseFen } from 'chessops/fen';
+import { makeCastlingFen, makeFen, parseFen } from 'chessops/fen';
 import { makeSanAndPlay, parseSan } from 'chessops/san';
 import { SquareSet } from 'chessops/squareSet';
-import type { Color, Move, NormalMove, Piece, Role, Square, SquareName } from 'chessops/types';
-import { kingCastlesTo, makeUci, opposite, parseSquare, parseUci } from 'chessops/util';
+import {
+  type Color,
+  type Move,
+  type NormalMove,
+  type Piece,
+  type Role,
+  ROLES,
+  type Square,
+  type SquareName,
+} from 'chessops/types';
+import { kingCastlesTo, makeUci, opposite, parseSquare, parseUci, roleToChar } from 'chessops/util';
 
 export { COLORS, type Color } from 'chessops/types';
 export { opposite } from 'chessops/util';
@@ -109,7 +120,63 @@ export type GameResult =
  * however it was reached, so it counts repetitions and keys lessons.
  */
 export function positionKey(pos: Chess): string {
-  return makeFen(pos.toSetup(), { epd: true });
+  // makeFen(pos.toSetup()) copies the board and searches the en passant
+  // capture's legality, and walking a big lesson keys every guide move. Only
+  // a position where a pawn attacks the square needs that search.
+  const ep = pos.epSquare;
+  if (
+    ep !== undefined &&
+    pawnAttacks(opposite(pos.turn), ep).intersects(pos.board.pieces(pos.turn, 'pawn'))
+  ) {
+    return makeFen(pos.toSetup(), { epd: true });
+  }
+  return `${boardFen(pos.board)} ${pos.turn[0]} ${makeCastlingFen(pos.board, pos.castles.castlingRights)} -`;
+}
+
+/** Each role with its FEN letter, Black's then White's. */
+const LETTERS = ROLES.map(
+  (role) => [role, roleToChar(role), roleToChar(role).toUpperCase()] as const,
+);
+
+/** `makeBoardFen(board)`, read from each role's squares rather than every square's piece. */
+function boardFen(board: Board): string {
+  const letters = new Array<string>(64).fill('');
+  // A SquareSet holds squares 0–31 in `lo` and 32–63 in `hi`.
+  for (const [role, black, white] of LETTERS) {
+    placeLetters(letters, 0, board[role].lo, board.white.lo, black, white);
+    placeLetters(letters, 32, board[role].hi, board.white.hi, black, white);
+  }
+  let fen = '';
+  for (let rank = 7; rank >= 0; rank--) {
+    let empty = 0;
+    for (let square = rank * 8; square < rank * 8 + 8; square++) {
+      const letter = letters[square];
+      if (!letter) empty++;
+      else {
+        if (empty) fen += empty;
+        empty = 0;
+        fen += letter;
+      }
+    }
+    if (empty) fen += empty;
+    if (rank) fen += '/';
+  }
+  return fen;
+}
+
+/** Writes a role's letter on each of the 32 squares from `first` that `bits` holds, White's where `whites` does. */
+function placeLetters(
+  letters: string[],
+  first: number,
+  bits: number,
+  whites: number,
+  black: string,
+  white: string,
+) {
+  for (let left = bits; left !== 0; left &= left - 1) {
+    const bit = 31 - Math.clz32(left & -left);
+    letters[first + bit] = (whites >>> bit) & 1 ? white : black;
+  }
 }
 
 /** Whose move it is at `key` (see `positionKey`), read from its turn field alone, without parsing the position. */

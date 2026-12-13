@@ -1,7 +1,7 @@
 import { describe, expect, it } from '@jest/globals';
 
 import { Chess } from 'chessops/chess';
-import { INITIAL_FEN } from 'chessops/fen';
+import { INITIAL_FEN, makeFen } from 'chessops/fen';
 import type { NormalMove } from 'chessops/types';
 import { makeUci, parseSquare, parseUci } from 'chessops/util';
 
@@ -126,6 +126,31 @@ describe('replay', () => {
     expect(replay(['a1a8'], start)[1].move?.san).toBe('Ra8+');
     expect(lineSans(['a1a8'], start)).toEqual(['Ra8+']);
     expect(positionKey(start)).toBe(key);
+  });
+});
+
+describe('positionKey', () => {
+  const chessopsKey = (pos: Chess) => makeFen(pos.toSetup(), { epd: true });
+
+  it('writes what chessops writes, en passant only where a capture there is legal', () => {
+    const lines: [fen: string, line: string[]][] = [
+      [INITIAL_FEN, []],
+      // An en passant capture is legal and not taken; a double step no pawn attacks.
+      [INITIAL_FEN, ['e2e4', 'g8f6', 'e4e5', 'd7d5', 'a2a3', 'h7h5']],
+      // The pawn that attacks the square can't take: the rook would check its king.
+      ['8/2p5/8/KP5r/8/8/8/7k b - - 0 1', ['c7c5']],
+      // Castling rights lost one rook at a time; a promotion that takes the queen.
+      [INITIAL_FEN, ['h2h4', 'a7a5', 'h1h3', 'a8a6', 'g1f3', 'g8f6', 'e2e3', 'e7e6', 'f1e2']],
+      [INITIAL_FEN, ['b2b4', 'h7h5', 'b4b5', 'h5h4', 'b5b6', 'h4h3', 'b6c7', 'h3g2', 'c7d8q']],
+    ];
+    for (const [fen, line] of lines) {
+      const pos = parsePosition(fen)!;
+      expect(positionKey(pos)).toBe(chessopsKey(pos));
+      for (const uci of line) {
+        pos.play(parseUci(uci)!);
+        expect(positionKey(pos)).toBe(chessopsKey(pos));
+      }
+    }
   });
 });
 
