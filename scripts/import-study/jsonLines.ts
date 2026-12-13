@@ -13,29 +13,32 @@ import {
 } from 'node:fs';
 import { dirname } from 'node:path';
 
-/** Every value in `file`. A last line a stopped run left half-written is cut off. */
-export function readJsonLines(file: string): unknown[] {
+/** Every line of `file`, unparsed. A last line a stopped run left half-written is cut off. */
+export function readLines(file: string): string[] {
   if (!existsSync(file)) return [];
   const data = readFileSync(file);
   const whole = data.lastIndexOf('\n') + 1;
   if (whole < data.length) truncateSync(file, whole);
-  return data
-    .subarray(0, whole)
-    .toString('utf8')
-    .split('\n')
-    .filter(Boolean)
-    .map((line) => JSON.parse(line) as unknown);
+  return data.subarray(0, whole).toString('utf8').split('\n').filter(Boolean);
 }
 
-export function appendJsonLine(file: string, value: unknown): void {
-  mkdirSync(dirname(file), { recursive: true });
-  appendFileSync(file, `${JSON.stringify(value)}\n`);
+/** Every value in `file`, as `readLines` reads it. */
+export function readJsonLines(file: string): unknown[] {
+  return readLines(file).map((line) => JSON.parse(line) as unknown);
 }
 
-/** Replaces `file` with `values`, all at once, so a stopped run never leaves it half-written. */
-function writeJsonLines(file: string, values: readonly unknown[]): void {
+export function appendLine(file: string, line: string): void {
   mkdirSync(dirname(file), { recursive: true });
-  writeFileSync(`${file}.tmp`, values.map((value) => `${JSON.stringify(value)}\n`).join(''));
+  appendFileSync(file, `${line}\n`);
+}
+
+export const appendJsonLine = (file: string, value: unknown): void =>
+  appendLine(file, JSON.stringify(value));
+
+/** Replaces `file` with `lines`, all at once, so a stopped run never leaves it half-written. */
+export function writeLines(file: string, lines: readonly string[]): void {
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(`${file}.tmp`, lines.length ? `${lines.join('\n')}\n` : '');
   renameSync(`${file}.tmp`, file);
 }
 
@@ -74,9 +77,9 @@ export function answersFile<Row>(
       appendJsonLine(file, row);
     },
     saveUsed() {
-      writeJsonLines(
+      writeLines(
         file,
-        [...used].sort().map((key) => rows.get(key)),
+        [...used].sort().map((key) => JSON.stringify(rows.get(key))),
       );
     },
   };

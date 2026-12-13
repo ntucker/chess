@@ -46,6 +46,7 @@ import type { ReplySource } from '@/opportunity/walk';
 
 import { args, flag, numberedAfter, write } from './cli';
 import { FIND_BAND, finderHost, lessonStart, positionHost, runFinder } from './finderHost';
+import { refuseLegacyFiles } from './migrateAnswers';
 import { readLessonFile } from './register';
 
 const ROOT = join(__dirname, '../..');
@@ -57,6 +58,7 @@ interface Options {
 }
 
 async function reportLesson(id: string, { band, top, out }: Options) {
+  refuseLegacyFiles();
   const lesson = readLessonFile(join(ROOT, `assets/lessons/${id}.json`));
   const host = await finderHost(lesson, band);
   try {

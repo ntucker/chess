@@ -1,0 +1,141 @@
+import { describe, expect, it, jest } from '@jest/globals';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import {
+  answerStore,
+  compactStore,
+  compactStores,
+  type Keep,
+  openAnswerStore,
+} from './answerStore';
+
+const storeDir = () => mkdtempSync(join(tmpdir(), 'answer-store-'));
+const write = (dir: string, file: string, lines: readonly unknown[]) =>
+  writeFileSync(join(dir, file), lines.map((line) => `${JSON.stringify(line)}\n`).join(''));
+const runFiles = (dir: string) => readdirSync(dir).filter((file) => file.startsWith('run-'));
+
+describe('openAnswerStore', () => {
+  it('keeps each answer in a run file at once, so the next run reads it', () => {
+    const dir = storeDir();
+    const store = openAnswerStore<number>(dir, 'first');
+    expect(store.get('a')).toBeUndefined();
+    expect(store.add('a', 1, '2026-12-13T10:00:00.000Z')).toEqual({
+      at: '2026-12-13T10:00:00.000Z',
+      value: 1,
+    });
+    expect(store.get('a')?.value).toBe(1);
+    expect(runFiles(dir)).toHaveLength(1);
+    expect(openAnswerStore<number>(dir, 'first').get('a')).toEqual({
+      at: '2026-12-13T10:00:00.000Z',
+      value: 1,
+    });
+  });
+
+  it.each<[Keep, number]>([
+    ['first', 1],
+    ['newest', 2],
+  ])('keeps the %s answer to a question asked twice', (keep, standing) => {
+    const dir = storeDir();
+    const store = openAnswerStore<number>(dir, keep);
+    store.add('a', 1, '2026-12-01T00:00:00.000Z');
+    expect(store.add('a', 2, '2026-12-02T00:00:00.000Z').value).toBe(standing);
+    expect(store.get('a')?.value).toBe(standing);
+    expect(openAnswerStore<number>(dir, keep).get('a')?.value).toBe(standing);
+  });
+
+  it.each<[Keep, number]>([
+    ['first', 1],
+    ['newest', 3],
+  ])(
+    'keeps the %s of answers in two files, whichever is read first, ties going by the line',
+    (keep, standing) => {
+      for (const [early, late] of [
+        ['0.jsonl', 'run-x.jsonl'],
+        ['run-x.jsonl', '0.jsonl'],
+      ]) {
+        const dir = storeDir();
+        write(dir, early, [['a', '2026-12-02', 2]]);
+        write(dir, late, [
+          ['a', '2026-12-01', 1],
+          ['a', '2026-12-03', 3],
+          ['b', '2026-12-01', 1],
+        ]);
+        write(dir, 'run-y.jsonl', [['b', '2026-12-01', 2]]);
+        const store = openAnswerStore<number>(dir, keep);
+        expect(store.get('a')?.value).toBe(standing);
+        expect(store.get('b')?.value).toBe(keep === 'first' ? 1 : 2);
+      }
+    },
+  );
+
+  it('cuts off a half-written last line, and reads the rest', () => {
+    const dir = storeDir();
+    writeFileSync(join(dir, 'run-x.jsonl'), '["a","2026-12-01",1]\n["b","2026-12-0');
+    const store = openAnswerStore<number>(dir, 'first');
+    expect(store.get('a')?.value).toBe(1);
+    expect(store.get('b')).toBeUndefined();
+  });
+
+  it('refuses a key with a quote, which the store reads lines by', () => {
+    expect(() => openAnswerStore<number>(storeDir(), 'first').add('a"b', 1)).toThrow('no quote');
+  });
+});
+
+describe('answerStore', () => {
+  it('opens one store per directory in a process, sharing its answers', () => {
+    const root = join(storeDir(), 'answers/store');
+    const store = answerStore<number>('search', 'build-1x1', root);
+    store.add('a', 1);
+    expect(answerStore<number>('search', 'build-1x1', root)).toBe(store);
+    expect(answerStore<number>('search', 'build-1x2', root).get('a')).toBeUndefined();
+  });
+});
+
+describe('compactStore', () => {
+  it('folds the run files into key-sorted shards holding every standing answer once', () => {
+    const dir = storeDir();
+    const store = openAnswerStore<number>(dir, 'newest');
+    const keys = Array.from({ length: 40 }, (_, i) => `key ${i}`);
+    for (const key of keys) store.add(key, 1, '2026-12-01');
+    store.add('key 3', 2, '2026-12-02');
+    write(dir, 'run-other.jsonl', [['key 3', '2026-11-30', 0]]);
+
+    expect(compactStore(dir, 'newest')).toEqual({ answers: 40, runFiles: 2 });
+    expect(runFiles(dir)).toEqual([]);
+    const shards = readdirSync(dir);
+    expect(shards.length).toBeGreaterThan(1);
+    for (const shard of shards) {
+      const lines = readFileSync(join(dir, shard), 'utf8').trim().split('\n');
+      const shardKeys = lines.map((line) => (JSON.parse(line) as [string])[0]);
+      expect(shardKeys).toEqual([...shardKeys].sort());
+    }
+    const compacted = openAnswerStore<number>(dir, 'newest');
+    expect(keys.map((key) => compacted.get(key)?.value)).toEqual(
+      keys.map((key) => (key === 'key 3' ? 2 : 1)),
+    );
+
+    // Compacting again changes nothing.
+    const before = shards.map((shard) => readFileSync(join(dir, shard), 'utf8'));
+    compactStore(dir, 'newest');
+    expect(readdirSync(dir)).toEqual(shards);
+    expect(shards.map((shard) => readFileSync(join(dir, shard), 'utf8'))).toEqual(before);
+  });
+
+  it('compacts every store under a root by its kind', () => {
+    const root = storeDir();
+    for (const kind of ['explorer', 'search']) {
+      mkdirSync(join(root, kind, 'settings'), { recursive: true });
+      write(join(root, kind, 'settings'), 'run-a.jsonl', [
+        ['a', '2026-12-01', 1],
+        ['a', '2026-12-02', 2],
+      ]);
+    }
+    const log = jest.spyOn(console, 'log').mockImplementation(() => {});
+    compactStores(root);
+    log.mockRestore();
+    expect(openAnswerStore(join(root, 'explorer', 'settings'), 'first').get('a')?.value).toBe(2);
+    expect(openAnswerStore(join(root, 'search', 'settings'), 'newest').get('a')?.value).toBe(1);
+  });
+});

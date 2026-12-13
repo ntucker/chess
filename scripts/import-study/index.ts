@@ -34,11 +34,11 @@
  * scripts/import-study/answers/<name>-explain.jsonl, and the set-ups' names
  * and ideas in <name>-setups.jsonl. --no-model takes answers
  * from the files only and calls no model; comments missing there keep the
- * importer's notes, and book moves missing there stay unexplained.
- * Stockfish's evaluations and the explorer's counts are kept the same way
- * (<name>-stockfish.jsonl, <name>-explorer.jsonl), so a rerun on any machine
- * books the same moves and writes the same counts. Only a run with the model
- * rewrites these files with what it used; one without it adds what it asked.
+ * importer's notes, and book moves missing there stay unexplained. Only a run
+ * with the model rewrites these files with what it used; one without it adds
+ * what it asked. Stockfish's evaluations and the explorer's counts go into
+ * the stores every lesson shares (./answerStore.ts, committed), so a rerun on
+ * any machine books the same moves and writes the same counts.
  * The study and the Wikibooks pages are downloaded again on a new machine, so
  * a rebuild there is exact only while their authors haven't changed them.
  *
@@ -46,7 +46,12 @@
  *
  * only recounts popularity in an existing lesson file, asking lichess again
  * about every position it counts (and every position already counted, such
- * as a find's path) and replacing <name>-explorer.jsonl.
+ * as a find's path); the new counts replace the store's for every lesson.
+ *
+ *   yarn import-study --compact
+ *
+ * folds the stores' run files into their shards (`compactStore`), while no
+ * import runs.
  *
  * Popularity comes from the lichess opening explorer, which needs a lichess
  * token (a personal token with no scopes is enough): set LICHESS_TOKEN, or
@@ -55,7 +60,7 @@
  * The study and the Wikibooks pages are cached in IMPORT_STUDY_CACHE
  * (default .cache/import-study). Lichess allows about 24 requests a minute, so
  * the first crawl of the Caro-Kann takes about four hours; a stopped crawl
- * resumes from the explorer's answers file. The set-up step searches on
+ * resumes from the store. The set-up step searches on
  * IMPORT_ENGINES Stockfish engines side by side (default 1; each
  * single-threaded, so up to one per core), and works out Maia's estimates on
  * as many threads; the lesson is the same for any number.
@@ -110,6 +115,8 @@ import { addPopularity, lichessExplorer, type LichessExplorer } from './populari
 import { indexedWith, readLessonFile, registered, writeIndex } from './register';
 import { type Reconsider, reconsiderPage, reconsiderReport, report, sourceReport } from './report';
 import { nodeStockfish } from './stockfish';
+import { compactStores } from './answerStore';
+import { refuseLegacyFiles } from './migrateAnswers';
 import {
   parseStudy,
   withNamedFrom,
@@ -143,19 +150,24 @@ if (!Number.isInteger(ENGINES) || ENGINES < 1)
   throw new Error(
     `IMPORT_ENGINES must be a whole number of 1 or more, not ${process.env.IMPORT_ENGINES}`,
   );
-const USAGE = `Usage: yarn import-study <${Object.keys(STUDIES).join('|')}> ${STUDY_FLAGS.map((flag) => `[${flag}]`).join(' ')} | --popularity <lesson file>`;
+const USAGE = `Usage: yarn import-study <${Object.keys(STUDIES).join('|')}> ${STUDY_FLAGS.map((flag) => `[${flag}]`).join(' ')} | --popularity <lesson file> | --compact`;
 
 async function main() {
+  refuseLegacyFiles();
   mkdirSync(CACHE, { recursive: true });
   const [first, ...rest] = process.argv.slice(2);
   if (first === '--popularity') {
     if (rest.length !== 1) throw new Error(USAGE);
     const file = rest[0];
     const lesson = readLessonFile(file);
-    const explorer = lessonExplorer(lesson.id, { fresh: true });
+    const explorer = lessonExplorer({ refresh: true });
     const recounted = await recountCounted(lesson, explorer.ask);
     writeLesson(file, checked(await withPopularity(recounted, explorer)));
-    explorer.saveUsed();
+    return;
+  }
+  if (first === '--compact') {
+    if (rest.length) throw new Error(USAGE);
+    compactStores();
     return;
   }
   const study = Object.hasOwn(STUDIES, first) ? STUDIES[first] : undefined;
@@ -204,11 +216,9 @@ async function main() {
   console.log(sourceReport(study.from.map(credit), tally));
   if (merged.start !== INITIAL_FEN)
     throw new Error('The engine plays lines from the standard start');
-  const stockfish = await nodeStockfish(answersPath(info.id, '-stockfish'));
+  const stockfish = await nodeStockfish();
   // The app's own search judges the traps and their lines, where the app tells the learner its verdict.
-  const deeper = study.engineCheck
-    ? await nodeStockfish(answersPath(info.id, '-traps'), APP_SEARCH)
-    : undefined;
+  const deeper = study.engineCheck ? await nodeStockfish(APP_SEARCH) : undefined;
   const engineFile = join(CACHE, `${merged.id}-engine.json`);
   // Why each trap lost its mark, from the build that took it off.
   const reasons = new Map<string, string>();
@@ -265,7 +275,7 @@ async function main() {
     `transpositions: ${transposed.moved} positions took the notes of a move order the lesson doesn't play`,
   );
   // One explorer for the finds' counts and popularity, so both read one answer per position.
-  const explorer = lessonExplorer(lesson.id);
+  const explorer = lessonExplorer();
   let finds: LessonFind[] = [];
   const counting = !rest.includes('--no-popularity');
   // Finds come from lichess's counts, and their gains are per rating band, so they need popularity.
@@ -349,12 +359,10 @@ async function main() {
   stockfish.stop();
   deeper?.stop();
   // A run without the model can miss answers a run with it used, so it must not drop them.
-  if (callModel)
-    for (const answers of [cli, explainer, setupNamer, stockfish, deeper]) answers?.saveUsed();
+  if (callModel) for (const answers of [cli, explainer, setupNamer]) answers.saveUsed();
   if (counting) {
     lesson = await addPathCounts(lesson, finds, explorer.ask);
     lesson = await withPopularity(lesson, explorer);
-    if (callModel) explorer.saveUsed();
   }
   // The checker, the index and the registry each refuse a lesson by throwing, so all come before any
   // write: a lesson file written without its registry entry or index line fails lesson.test.ts.
@@ -404,31 +412,20 @@ async function checkTraps(
 }
 
 /**
- * A lesson's committed answers file for one step: `''` holds the model's
- * conversions, and `-explain`, `-setups`, `-stockfish`, `-traps` (the app's search of
- * marked traps) and `-explorer` the other steps'
- * answers, so a rerun rebuilds the same lesson file.
+ * A lesson's committed answers file for one model step: `''` holds the
+ * model's conversions, `-explain` and `-setups` the other steps' answers, so
+ * a rerun rebuilds the same lesson file.
  */
-const answersPath = (
-  lessonId: string,
-  step: '' | '-explain' | '-setups' | '-stockfish' | '-traps' | '-explorer' = '',
-) => join(ROOT, `scripts/import-study/answers/${lessonId}${step}.jsonl`);
+const answersPath = (lessonId: string, step: '' | '-explain' | '-setups' = '') =>
+  join(ROOT, `scripts/import-study/answers/${lessonId}${step}.jsonl`);
 
-/**
- * The lichess explorer answering from the lesson's committed answers file;
- * `fresh` asks lichess about every position again, replacing the file's
- * answers once saved.
- */
-const lessonExplorer = (lessonId: string, { fresh = false } = {}) =>
-  lichessExplorer({
-    token: process.env.LICHESS_TOKEN,
-    cacheFile: answersPath(lessonId, '-explorer'),
-    fresh,
-  });
+/** The lichess explorer on the shared store; `refresh` asks lichess about every position again. */
+const lessonExplorer = ({ refresh = false } = {}) =>
+  lichessExplorer({ token: process.env.LICHESS_TOKEN, refresh });
 
 /** `lesson` with its popularity counted by `explorer`, each mark keeping its line. */
 async function withPopularity(lesson: Lesson, explorer: LichessExplorer): Promise<Lesson> {
-  // Dated by when lichess gave the counts, which a rerun reads from the answers file.
+  // Dated by when lichess gave the counts, which a rerun reads from the store.
   const counted = await addPopularity(lesson, explorer.ask, explorer.answeredOn, (asked) => {
     if (asked % 50 === 0) console.log(`popularity: ${asked} positions`);
   });
