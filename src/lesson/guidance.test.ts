@@ -931,8 +931,10 @@ describe("in Practice, a note naming the learner's next move", () => {
     };
     // Freed after 2...d5: news through Black's turn after 3.e5.
     expect(back(2, [true, true, false, false])).toBe(true);
-    // Freed after 1...c6 and still at 2.d4, Black's turn: read then, so not again.
+    // Freed after 1...c6 and still free at 2.d4: news through Black's turn then, not now.
     expect(back(0, [true, true, false, false, true, false])).toBe(false);
+    // Freed after 2.d4, Black's turn, then named again: read then, so not back now.
+    expect(back(1, [true, true, false, true, false])).toBe(false);
     // Freed after 1...c6, White's turn, and named again at 2.d4: unread, so back now.
     expect(back(0, [true, true, false, true, true, false])).toBe(true);
     // First freed five plies after its card: too late to read as news.

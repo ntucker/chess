@@ -25,7 +25,7 @@ import {
 } from '@/lesson/lesson';
 import type { BoardIdea, BoardNote } from '@/lesson/mistakes';
 import type { Playback, Playing } from '@/lesson/useLesson';
-import type { NotePlace } from '@/lesson/view';
+import type { NoteFrom, NotePlace } from '@/lesson/view';
 import { toneColors } from '@/theme/drawingTones';
 import type { Density } from '@/theme/Narrow';
 import { fonts } from '@/theme/theme';
@@ -43,7 +43,7 @@ interface Props {
    * leads its words: Practice shows a note that named the learner's next
    * move once it's played (`GiveawayNote`).
    */
-  readonly notes: readonly (NotePlace & { readonly onMove?: string })[];
+  readonly notes: readonly (NotePlace & NoteFrom)[];
   /** What the card says when it has no notes, in place of a hint to point at a move. */
   readonly empty?: string;
   /** The learner's side: a note's kind takes its color from the board's drawings. */

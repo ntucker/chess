@@ -27,7 +27,7 @@
  *   too, on either turn (`waits`), until none of its moves is next; then it
  *   shows after the card's own notes, led by the move it was on, through the
  *   learner's next turn, if that is soon enough to read as news
- *   (`freedNotes`). Off the guide nothing is next, so all show.
+ *   (`freedNotes`, `freedAt`). Off the guide nothing is next, so all show.
  *   Right after the learner's move the card shows what it was for: the
  *   move's notes, then those of the position it was played in, which can't
  *   be pointed at. On the opponent's turn it shows the opponent's
@@ -133,15 +133,16 @@ import type { TrapStep } from './opportunityGuide';
 import { type Candidate, mainCandidate, moveCandidates } from './select';
 import type { MarkedTrap } from './trapMarks';
 import {
+  type GiveawayNote,
   type LandedTrap,
   type LessonView,
+  type NoteFrom,
   type Preview,
   previewedCandidate,
   previewedOpportunity,
   type ShownNote,
   shownKey,
   slidCandidate,
-  type GiveawayNote,
 } from './view';
 
 export type LessonMode = 'explore' | 'practice';
@@ -217,10 +218,10 @@ export interface Guidance {
   readonly preview?: Preview;
   /**
    * The idea card's notes: the preview's while a move is previewed. In
-   * Practice the last may be from earlier cards (`freedNotes`), each naming
-   * the move it was on.
+   * Practice the last may be from earlier cards (`freedNotes`), with the move
+   * each was on (`onMove`).
    */
-  readonly notes: readonly (ShownNote & Pick<GiveawayNote, 'onMove'>)[];
+  readonly notes: readonly (ShownNote & NoteFrom)[];
   /**
    * Of those notes, the ones the learner can point at: those about the
    * position on the board (`shownKey`) whose ideas draw.
@@ -916,18 +917,23 @@ const freedNotes = (view: LessonView, showTraps: boolean): readonly GiveawayNote
  * where it names none of the learner's next moves, within `FREED_WITHIN`
  * plies of its card. Freed on the other side's turn and named again at
  * once, it went unread with auto play on, so it comes back where it is
- * freed next instead, within two plies more. It comes back once.
+ * freed next instead, within `UNREAD_GRACE` plies more. It comes back once.
  */
 function freedAt(view: LessonView, { ply, holds }: GiveawayNote): number | undefined {
   const freedFrom = (from: number) => holds.findIndex((held, n) => n >= from && !held);
   const first = freedFrom(1);
   if (first === -1 || first > FREED_WITHIN) return undefined;
-  const learnerTurn =
-    (view.ply - (ply + first)) % 2 === 0 ? view.learnerToMove : !view.learnerToMove;
-  if (learnerTurn || !holds[first + 1]) return ply + first;
+  if (learnerTurnAt(view, ply + first) || !holds[first + 1]) return ply + first;
   const next = freedFrom(first + 2);
-  return next !== -1 && next <= FREED_WITHIN + 2 ? ply + next : undefined;
+  return next !== -1 && next <= FREED_WITHIN + UNREAD_GRACE ? ply + next : undefined;
 }
+
+/** How many plies more a note freed unread (`freedAt`) may take to come back: the learner's next turn. */
+const UNREAD_GRACE = 2;
+
+/** Whether the learner was to move after `ply` moves of the board's line. */
+const learnerTurnAt = (view: LessonView, ply: number) =>
+  (view.ply - ply) % 2 === 0 ? view.learnerToMove : !view.learnerToMove;
 
 /**
  * Whether `shown`, a note on the other side's mistake, would name the

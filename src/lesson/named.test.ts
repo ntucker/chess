@@ -22,6 +22,10 @@ describe('namedMoves', () => {
     expect(squares({ text: 'Strike with c5 now.' })).toEqual(['c5']);
     expect(squares({ text: 'Just keep playing c5.' })).toEqual(['c5']);
     expect(squares({ text: 'Kick it with h6 and g5, or a6.' })).toEqual(['h6', 'g5', 'a6']);
+    expect(squares({ text: 'Develop with Bf5 and c5.' })).toEqual(['c5']);
+    expect(squares({ text: 'Try c5 soon.' })).toEqual(['c5']);
+    expect(squares({ text: 'Advance d5 when ready.' })).toEqual(['d5']);
+    expect(squares({ text: 'After e4 the knight jumps in.' })).toEqual(['e4']);
     // A place, not a move.
     expect(squares({ text: "White's knight eyes c5." })).toEqual([]);
     const named = namedMoves(SAMPLE, { note: { text: 'Strike with c5 now.' }, after });

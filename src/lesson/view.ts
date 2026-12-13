@@ -57,12 +57,16 @@ export interface ShownNote extends NotePlace {
   readonly givesAway: boolean;
 }
 
+/** A note on the idea card, which may be from an earlier card. */
+export interface NoteFrom {
+  /** The move that led to its earlier card, numbered, which leads its words: "4.Bxc6"; none at the start. */
+  readonly onMove?: string;
+}
+
 /** A note of an earlier card that gave a move away there (`ShownNote.givesAway`). */
-export interface GiveawayNote extends ShownNote {
+export interface GiveawayNote extends ShownNote, NoteFrom {
   /** The card it was on: the position after `ply` moves. */
   readonly ply: number;
-  /** The move that led to that card, numbered, which leads the note's words: "4.Bxc6"; none at the start. */
-  readonly onMove?: string;
   /**
    * Whether it names the learner's next moves at each ply from its card
    * (index 0, true) to the board. Example: the Berlin's note on 4.Bxc6,
@@ -388,7 +392,7 @@ function giveawayNotes(
         ...shown,
         ply: at,
         ...(at > 0 && { onMove: shownMove(sanAt(keys[at - 1], line[at - 1]), at) }),
-        holds: nexts.slice(at).map((next, n) => n === 0 || namesAny(shown.names, next)),
+        holds: nexts.slice(at).map((next) => namesAny(shown.names, next)),
       })),
   );
 }

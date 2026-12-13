@@ -41,16 +41,17 @@ export interface NextMoves {
 export const namedMoves = (lesson: Lesson, shown: NotePlace): Names =>
   cached(named, shown.note, `${shown.after}|${shown.before ?? ''}`, () => {
     const parts = noteParts(lesson, shown);
-    // A square in a list ("h6 and g5") is a move where the list's first is.
+    // A square in a list ("h6 and g5", "Nc3 and e4") is a move where the list's first is.
     const squares: SquareName[] = [];
     let listed = false;
     parts.forEach((part, n) => {
       if (typeof part === 'string') return;
       const words = parts[n - 1];
       const before = typeof words === 'string' ? words : '';
-      listed =
+      const square =
         part.kind === 'square' && (MOVE_WORDS.test(before) || (listed && LISTED.test(before)));
-      if (listed) squares.push(...part.lit);
+      if (square) squares.push(...part.lit);
+      listed = square || part.kind === 'move';
     });
     return {
       moves: new Set([
