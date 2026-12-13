@@ -902,6 +902,7 @@ const freedNotes = (view: LessonView, auto: boolean): readonly GiveawayNote[] =>
       !hasTrap(shown.note) &&
       freed !== undefined &&
       newsShown(view, freed) &&
+      // Not named again at the board, `holds`' last ply.
       !shown.holds.at(-1) &&
       !(shown.ply === view.cue?.ply && heldNote(shown)) &&
       shown.note !== view.trap?.note.note
