@@ -79,7 +79,15 @@ describe('lessonView', () => {
     const [move, position] = view(ADVANCE).notes;
     expect(move).toMatchObject({ names: { moves: new Set(['e5d6', 'e5f6']) }, givesAway: false });
     expect(position).toMatchObject({ names: { moves: new Set(['c6c5']) }, givesAway: true });
-    expect(view(ADVANCE).next.moves).toEqual(new Set(['c8f5', 'c6c5']));
+  });
+
+  it("holds Practice's card: after the learner's move, the position it was played in too", () => {
+    const [move, position] = view(ADVANCE).notes;
+    // On the learner's turn the position's notes are the next card's.
+    expect(view(ADVANCE).card).toEqual([move]);
+    // After 3...Bf5 the Advance's note on ...c5 shows, tested against Black's next move, ...e6.
+    const played = view([...ADVANCE, 'Bf5']).card.filter(({ after }) => after === position.after);
+    expect(played).toEqual([{ ...position, givesAway: false }]);
   });
 
   it('keeps the earlier notes that gave a move away, with where that stopped', () => {

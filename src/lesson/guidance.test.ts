@@ -126,6 +126,7 @@ const quietView = (view: LessonView): LessonView => ({
   ...view,
   notes: view.notes.map(quietNote),
   playedFrom: view.playedFrom.map(quietNote),
+  card: view.card.map(quietNote),
   gaveAway: [],
 });
 
@@ -468,7 +469,7 @@ describe('guidance', () => {
       const [trap] = sampleView(TRAP).notes;
       const view = {
         ...sampleView([...TRAP, 'Nxe5']),
-        playedFrom: [quietNote({ note: trap.note, after: trap.after })],
+        card: [quietNote({ note: trap.note, after: trap.after })],
       };
       const practice = (showTraps: boolean) =>
         guidance({ picking: false, view, mode: 'practice', switches: { ...ALL_ON, showTraps } })
@@ -492,7 +493,7 @@ describe('guidance', () => {
         const practice = (showTraps: boolean) =>
           guidance({
             picking: false,
-            view: { ...after, notes },
+            view: { ...after, card: notes },
             mode: 'practice',
             switches: { ...ALL_ON, showTraps },
           }).notes;

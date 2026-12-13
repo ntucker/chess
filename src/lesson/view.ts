@@ -20,7 +20,7 @@ import type { Opponent } from '@/opponent/opponent';
 import { type LinePlace, linePlace } from './cleanRun';
 import type { Idea, Lesson, LessonMove, PositionKey, Uci } from './lesson';
 import { type BoardNote, boardNote, followedMoves, type Trap } from './mistakes';
-import { namedMoves, type Names, namesAny, type NextMoves, nextMoves } from './named';
+import { namedMoves, type Names, namesAny, nextMoves } from './named';
 import {
   type Candidate,
   candidates,
@@ -49,9 +49,9 @@ export interface ShownNote extends NotePlace {
   /** The moves it names or draws, either side's, and the squares it names (`namedMoves`). */
   readonly names: Names;
   /**
-   * It names a move the learner's side plays next from `after`
-   * (`nextMoves`), which Practice tests, so Practice holds it until that move
-   * is played. Example: the Berlin's note on 4.Bxc6, "retake with dxc6"; after
+   * It names a move the learner's side plays next from its card's position
+   * (`nextMoves`; `after`, but for `practiceCard`'s), which Practice tests, so
+   * Practice holds it until that move is played. Example: the Berlin's note on 4.Bxc6, "retake with dxc6"; after
    * 1.e4 c5 2.Nf3 d6 3.Bc4, the note warning that 3...Bg4 loses to Bxf7+.
    */
   readonly givesAway: boolean;
@@ -63,11 +63,7 @@ export interface NoteFrom {
   readonly onMove?: string;
 }
 
-/**
- * A note of an earlier card that gave a move away there: one it held
- * (`ShownNote.givesAway`), or a learner's position's own note naming the
- * learner's next move once the learner's move into the card is played.
- */
+/** A note of an earlier Practice card (`practiceCard`) that gave a move away there (`ShownNote.givesAway`). */
 export interface GiveawayNote extends ShownNote, NoteFrom {
   /** The card it was on: the position after `ply` moves. */
   readonly ply: number;
@@ -126,10 +122,13 @@ export interface LessonView {
    * in: the move into it, then its own. A trap whose mistake led here is among them.
    */
   readonly playedFrom: readonly ShownNote[];
-  /** The notes of the line's cards before the board's that gave a move away there. */
+  /**
+   * Practice's idea card after the learner's move (`practiceCard`); on the
+   * learner's turn only the move's notes, as the position's are the next card's.
+   */
+  readonly card: readonly ShownNote[];
+  /** The notes of Practice's cards before the board's that gave a move away there. */
   readonly gaveAway: readonly GiveawayNote[];
-  /** The moves the learner's side plays next from the board (`nextMoves`). */
-  readonly next: NextMoves;
   /**
    * Each move of `line` as the guide stores it where it was played, or
    * undefined where it wasn't a guide move. A book move's has `book: true`.
@@ -162,8 +161,8 @@ export function lessonView({ lesson, line, ply, opponent }: LessonViewInput): Le
     candidates: candidates(lesson, key, opponentBand(lesson, opponent)),
     notes: arrivalNotes(lesson, keys, guideMoves, ply),
     playedFrom: ply === 0 ? [] : arrivalNotes(lesson, keys, guideMoves, ply - 1),
+    card: practiceCard(lesson, keys, guideMoves, ply),
     gaveAway: giveawayNotes(lesson, line, keys, guideMoves, ply),
-    next: nextMoves(lesson, key),
     guideMoves,
     trap: landedTrap(lesson, line, ply, keys, guideMoves),
     cue,
@@ -380,7 +379,29 @@ const arrivalNotes = (
 ): ShownNote[] =>
   arrivalPlaces(lesson, keys, guideMoves, ply).map((place) => shownNote(lesson, place));
 
-/** `LessonView.gaveAway`: each card's notes before `ply` that gave a move away, and when that stopped. */
+/**
+ * The notes of Practice's idea card at `keys[at]`, each `givesAway` tested
+ * there: the move into it, then, with the other side to move, the learner's
+ * position's own notes, as news of the learner's move, then its own. On the
+ * learner's turn its own notes are the next card's.
+ */
+function practiceCard(
+  lesson: Lesson,
+  keys: readonly PositionKey[],
+  guideMoves: readonly (LessonMove | undefined)[],
+  at: number,
+): ShownNote[] {
+  const arrived = arrivalNotes(lesson, keys, guideMoves, at);
+  const moveNotes = arrived.filter((shown) => !isPositionNote(shown));
+  if (keyTurn(keys[at]) === lesson.side) return moveNotes;
+  const next = nextMoves(lesson, keys[at]);
+  const playedIn = (at === 0 ? [] : arrivalNotes(lesson, keys, guideMoves, at - 1))
+    .filter(isPositionNote)
+    .map((shown) => ({ ...shown, givesAway: namesAny(shown.names, next) }));
+  return [...moveNotes, ...playedIn, ...arrived.filter(isPositionNote)];
+}
+
+/** `LessonView.gaveAway`: each Practice card's notes before `ply` that gave a move away, and when that stopped. */
 function giveawayNotes(
   lesson: Lesson,
   line: readonly Uci[],
@@ -389,24 +410,16 @@ function giveawayNotes(
   ply: number,
 ): GiveawayNote[] {
   const nexts = keys.slice(0, ply + 1).map((key) => nextMoves(lesson, key));
-  const cards = keys.slice(0, ply).map((_, at) => arrivalNotes(lesson, keys, guideMoves, at));
-  const learnerAt = (at: number) => keyTurn(keys[at]) === lesson.side;
-  return nexts.slice(0, -1).flatMap((next, at) => {
-    // The learner's position's own notes are news of the learner's move, on the next card.
-    const own = cards[at].filter(
-      (shown) => shown.givesAway && !(learnerAt(at) && isPositionNote(shown)),
-    );
-    const playedIn =
-      at > 0 && learnerAt(at - 1)
-        ? cards[at - 1].filter((shown) => isPositionNote(shown) && namesAny(shown.names, next))
-        : [];
-    return [...own, ...playedIn].map((shown) => ({
-      ...shown,
-      ply: at,
-      ...(at > 0 && { onMove: shownMove(sanAt(keys[at - 1], line[at - 1]), at) }),
-      holds: nexts.slice(at).map((later) => namesAny(shown.names, later)),
-    }));
-  });
+  return nexts.slice(0, -1).flatMap((_, at) =>
+    practiceCard(lesson, keys, guideMoves, at)
+      .filter(({ givesAway }) => givesAway)
+      .map((shown) => ({
+        ...shown,
+        ply: at,
+        ...(at > 0 && { onMove: shownMove(sanAt(keys[at - 1], line[at - 1]), at) }),
+        holds: nexts.slice(at).map((later) => namesAny(shown.names, later)),
+      })),
+  );
 }
 
 /** Whether `shown` is about its position, not the move into it. */
