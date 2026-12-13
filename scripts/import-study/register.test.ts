@@ -3,11 +3,11 @@ import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 
-import { SAMPLE } from '@/lesson/lesson.fixture';
+import { LESSON_FOLDER, SAMPLE, shippedIds } from '@/lesson/lesson.fixture';
 import { lessonIndex } from '@/lesson/openings';
 import { LESSONS } from '@/resources/lesson';
 
-import { indexedWith, registered, writeIndex } from './register';
+import { indexedWith, LESSON_DECLARATION, registered, writeIndex } from './register';
 
 const tempFile = (name: string) => join(mkdtempSync(join(tmpdir(), 'register-')), name);
 
@@ -27,6 +27,11 @@ describe('registered', () => {
 
   it('refuses a file without the registry', () => {
     expect(() => registered('export const OTHER = {};\n', 'b')).toThrow('Could not find LESSONS');
+  });
+
+  it.each(shippedIds)('declares %s for tsc, which would otherwise type its JSON', (id) => {
+    const declaration = readFileSync(join(LESSON_FOLDER, `${id}.d.json.ts`), 'utf8');
+    expect(declaration).toBe(LESSON_DECLARATION);
   });
 });
 

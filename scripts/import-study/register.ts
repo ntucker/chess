@@ -21,8 +21,7 @@ export function registered(source: string, id: string): string {
 
 /**
  * What tsc reads in place of a lesson file, from `<id>.d.json.ts` beside it
- * (tsconfig `allowArbitraryExtensions`): typed from its JSON, the lessons'
- * set-up trees run tsc out of memory, and `readLesson` checks the data anyway.
+ * (tsconfig `allowArbitraryExtensions`; why: assets/lessons/README.md).
  */
 export const LESSON_DECLARATION = 'declare const lesson: unknown;\nexport default lesson;\n';
 
