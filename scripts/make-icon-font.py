@@ -98,6 +98,7 @@ def main() -> None:
     record = {
         'source': {
             'ttf': SOURCE.relative_to(ROOT).as_posix(),
+            'glyphMap': GLYPHS.relative_to(ROOT).as_posix(),
             'sha256': hashlib.sha256(SOURCE.read_bytes()).hexdigest(),
         },
         'glyphs': glyphs,
