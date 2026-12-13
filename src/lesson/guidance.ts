@@ -141,7 +141,7 @@ import {
   type ShownNote,
   shownKey,
   slidCandidate,
-  type WaitedNote,
+  type GiveawayNote,
 } from './view';
 
 export type LessonMode = 'explore' | 'practice';
@@ -215,8 +215,11 @@ export interface Guidance {
   /** The candidate to look at first (`mainCandidate`), drawn and listed as the main one. */
   readonly main?: Candidate;
   readonly preview?: Preview;
-  /** The idea card's notes: the preview's while a move is previewed. */
-  readonly notes: readonly ShownNote[];
+  /**
+   * The idea card's notes: the preview's while a move is previewed. In
+   * Practice the last may be from earlier cards (`freedNotes`).
+   */
+  readonly notes: readonly (ShownNote | GiveawayNote)[];
   /**
    * Of those notes, the ones the learner can point at: those about the
    * position on the board (`shownKey`) whose ideas draw.
@@ -879,27 +882,28 @@ function practiceNotes(view: LessonView, showTraps: boolean): readonly ShownNote
 const waits = (shown: ShownNote) => shown.givesAway && !hasTrap(shown.note);
 
 /**
- * How many moves after its card a note that waited may still come back: past
- * that it no longer reads as news of a move just played, as a plan named
- * several moves ahead wouldn't once they are all played.
+ * How many plies after its card a note that waited may come back: past that
+ * it no longer reads as news of a move just played, as a plan named several
+ * moves ahead wouldn't once they are all played.
  */
 const FREED_WITHIN = 3;
 
 /**
- * In Practice, the notes an earlier card held (`waits`, `LessonView.waited`),
- * once none of their moves is next, within `FREED_WITHIN` moves: as news of
- * the move that freed them (`newsShown`), so an opponent's reply with auto
- * play on doesn't take them away. A cue's mistake's notes show on its card
- * (`mistakeNotes`), and a trap fallen into's on the trap's. Example: the
- * Berlin's note on 4.Bxc6, "retake with dxc6", after 4...dxc6 and 5.d3.
+ * In Practice, the notes an earlier card held (`waits`, `LessonView.gaveAway`),
+ * once none of their moves is next: as news of the move that freed them
+ * (`newsShown`), so an opponent's reply with auto play on doesn't take them
+ * away, if they were first freed within `FREED_WITHIN` plies. One freed and
+ * held again comes back when freed again. A cue's mistake's notes show on
+ * its card (`mistakeNotes`), and a trap fallen into's on the trap's. Example:
+ * the Berlin's note on 4.Bxc6, "retake with dxc6", after 4...dxc6 and 5.d3.
  */
-const freedNotes = (view: LessonView, showTraps: boolean): readonly WaitedNote[] =>
-  view.waited.filter(
+const freedNotes = (view: LessonView, showTraps: boolean): readonly GiveawayNote[] =>
+  view.gaveAway.filter(
     (shown) =>
       waits(shown) &&
-      shown.freed !== undefined &&
-      shown.freed - shown.ply <= FREED_WITHIN &&
-      newsShown(view, shown.freed) &&
+      shown.freed.length > 0 &&
+      shown.freed[0] - shown.ply <= FREED_WITHIN &&
+      newsShown(view, shown.freed.at(-1)!) &&
       // Freed a move ago, it may name the next one again.
       !namesAny(shown.names, view.next) &&
       !(shown.ply === view.cue?.ply && heldNote(shown)) &&

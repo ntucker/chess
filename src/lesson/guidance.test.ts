@@ -126,7 +126,7 @@ const quietView = (view: LessonView): LessonView => ({
   ...view,
   notes: view.notes.map(quietNote),
   playedFrom: view.playedFrom.map(quietNote),
-  waited: [],
+  gaveAway: [],
 });
 
 /** What a guidance shows, in words: candidates by SAN, notes by kind, ideas by type. */
@@ -904,7 +904,7 @@ describe("in Practice, a note naming the learner's next move", () => {
     expect(next.notes).toContainEqual(
       expect.objectContaining({
         ply: 7,
-        freed: 8,
+        freed: [8],
         onMove: '4.Bxc6',
         note: expect.objectContaining({ text: expect.stringMatching(RETAKE) }),
       }),
@@ -912,6 +912,25 @@ describe("in Practice, a note naming the learner's next move", () => {
     expect(texts(at(BERLIN, [...BB5, 'Bxc6', 'dxc6', 'd3', 'Bd6'], 'practice'))).not.toContainEqual(
       expect.stringMatching(RETAKE),
     );
+  });
+
+  it("keeps a trap's warning with traps shown, even one naming the learner's next move", () => {
+    const view = sampleView(ADVANCE);
+    const warning = quietNote({
+      note: {
+        text: 'Not ...Bg4: White wins with Qb3. Play ...c5 instead.',
+        ideas: [{ type: 'trap', moves: ['c8g4', 'd1b3'], learnerFalls: true }],
+      },
+      after: view.key,
+      before: keyAfter(...MAIN),
+    });
+    const notes = guidance({
+      view: { ...view, notes: [{ ...warning, givesAway: true }] },
+      mode: 'practice',
+      switches: ALL_ON,
+      picking: false,
+    }).notes;
+    expect(notes.map(({ note }) => note)).toContain(warning.note);
   });
 
   it("keeps a trap's warning that names no move of the learner's", () => {
@@ -966,7 +985,7 @@ describe("in Practice, a note naming the learner's next move", () => {
     expect(texts(shown([...ADVANCE, 'Bf5', 'Nf3', 'e6'], 'practice'))).not.toContainEqual(
       expect.stringMatching(bishop),
     );
-    // Four moves after its card, once both are played, it would no longer read as news.
+    // Four plies after its card, once both are played, it would no longer read as news.
     expect(
       texts(shown([...ADVANCE, 'Bf5', 'Nf3', 'e6', 'Be2', 'c5'], 'practice')),
     ).not.toContainEqual(expect.stringMatching(bishop));

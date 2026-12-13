@@ -11,10 +11,9 @@ import { makeSquare, parseUci } from 'chessops/util';
 import { keyTurn, lastStep, readPositionKey } from '@/game/replay';
 
 import { cached } from './cache';
-import { ideaDrawings } from './drawings';
 import { type Lesson, playsAsBook, type PositionKey, type Uci } from './lesson';
 import { noteParts } from './mentions';
-import type { BoardNote } from './mistakes';
+import type { BoardIdea, BoardNote } from './mistakes';
 import type { NotePlace } from './view';
 
 /** What a note names, which Practice compares with the learner's next moves (`NextMoves`). */
@@ -34,34 +33,64 @@ export interface NextMoves {
 
 /**
  * What `shown` names: a move its text names where the idea card shows it as
- * one (`noteParts`), every move its ideas draw as an arrow (where a line or
- * trap draws only its first moves), and the squares its text names.
+ * one (`noteParts`), every move its ideas draw as an arrow, and the squares
+ * its text names as a move's ("just keep playing d5", not "the d5 pawn").
  * Example: the Anti-Sicilian's note "you win on the spot with a bishop
  * sacrifice" that draws Bxh7+ names Bxh7+.
  */
 export const namedMoves = (lesson: Lesson, shown: NotePlace): Names =>
   cached(named, shown.note, `${shown.after}|${shown.before ?? ''}`, () => {
-    const mentions = noteParts(lesson, shown).filter((part) => typeof part !== 'string');
+    const parts = noteParts(lesson, shown);
+    const squares = parts.flatMap((part, n) => {
+      const words = parts[n - 1];
+      return typeof part !== 'string' && part.kind === 'square' && typeof words === 'string'
+        ? MOVE_WORDS.test(words)
+          ? part.lit
+          : []
+        : [];
+    });
     return {
       moves: new Set([
-        ...mentions.flatMap((part) => (part.kind === 'move' ? [part.uci] : [])),
-        ...drawnMoves(lesson, shown),
+        ...parts.flatMap((part) =>
+          typeof part !== 'string' && part.kind === 'move' ? [part.uci] : [],
+        ),
+        ...(shown.note.ideas ?? []).flatMap(ideaMoves),
       ]),
-      squares: new Set(mentions.flatMap((part) => (part.kind === 'square' ? part.lit : []))),
+      squares: new Set(squares),
     };
   });
 
+/** Words just before a square that make it a pawn move's: "keep playing d5", "strike with c5". */
+const MOVE_WORDS =
+  /\b(?:play|plays|playing|push|pushing|prepare|prepares|preparing|with|then|next|break|answer|meet)\s*$/i;
+
 const named = new WeakMap<BoardNote, Map<string, Names>>();
 
-/** The moves `shown`'s ideas draw as arrows on its position (`ideaDrawings`). */
-function drawnMoves(lesson: Lesson, shown: NotePlace): Uci[] {
-  const position = readPositionKey(shown.after);
-  if (!position) return [];
-  return (shown.note.ideas ?? []).flatMap((idea) =>
-    ideaDrawings(idea, position, lesson.side).flatMap((drawing) =>
-      drawing.kind === 'arrow' ? [drawing.from + drawing.to] : [],
-    ),
-  );
+/**
+ * The moves `idea` draws as arrows, as `ideaDrawings` (src/lesson/drawings.ts)
+ * draws them; what only plays back isn't drawn. named.test.ts holds the two
+ * together.
+ */
+export function ideaMoves(idea: BoardIdea): readonly Uci[] {
+  switch (idea.type) {
+    case 'line':
+      return idea.moves.slice(0, 1);
+    case 'trap':
+      // The tempting move and the reply that punishes it.
+      return idea.moves.slice(0, 2);
+    case 'threat':
+      return idea.answer ? [idea.move, idea.answer] : [idea.move];
+    case 'plan':
+      return idea.routes.map(({ from, to }) => from + to);
+    case 'purpose':
+      return idea.targets.map((target) => idea.from + target);
+    case 'structure':
+      return idea.features.flatMap((feature) =>
+        feature.kind === 'pawnBreak' ? [feature.move] : [],
+      );
+    default:
+      return [];
+  }
 }
 
 /**
@@ -102,6 +131,8 @@ function nextPlays(lesson: Lesson, key: PositionKey): { at: PositionKey; moves: 
 const nexts = new WeakMap<Lesson, Map<PositionKey, NextMoves>>();
 
 /** Whether `names` names one of `next`: one of its moves, or a pawn move to one of its squares. */
-export const namesAny = (names: Names, next: NextMoves): boolean =>
-  [...names.moves].some((uci) => next.moves.has(uci)) ||
-  [...names.squares].some((square) => next.pawnsTo.has(square));
+export function namesAny(names: Names, next: NextMoves): boolean {
+  for (const uci of names.moves) if (next.moves.has(uci)) return true;
+  for (const square of names.squares) if (next.pawnsTo.has(square)) return true;
+  return false;
+}

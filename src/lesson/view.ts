@@ -13,7 +13,7 @@
 import type { SquareName } from 'chessops/types';
 
 import type { Drag } from '@/board/pointer';
-import { dropMove, numberedMove, parsePositionKey, sanAt } from '@/game/replay';
+import { dropMove, parsePositionKey, sanAt, shownMove } from '@/game/replay';
 import { type Cue, lineCue } from '@/opportunity/cue';
 import type { Opponent } from '@/opponent/opponent';
 
@@ -57,18 +57,18 @@ export interface ShownNote extends NotePlace {
   readonly givesAway: boolean;
 }
 
-/** A note Practice held on its card (`ShownNote.givesAway`), and when it stopped giving a move away. */
-export interface WaitedNote extends ShownNote {
+/** A note of an earlier card that gave a move away there (`ShownNote.givesAway`). */
+export interface GiveawayNote extends ShownNote {
   /** The card it was on: the position after `ply` moves. */
   readonly ply: number;
   /** The move that led to that card, numbered, which leads the note's words: "4.Bxc6"; none at the start. */
   readonly onMove?: string;
   /**
-   * The latest ply since then, up to the board, where it stopped naming the
-   * learner's next moves; none while it still names one. Example: the
+   * Each ply since then, up to the board, where it stopped naming the
+   * learner's next moves, having named them the ply before. Example: the
    * Berlin's note on 4.Bxc6, "retake with dxc6", stops at 4...dxc6.
    */
-  readonly freed?: number;
+  readonly freed: readonly number[];
 }
 
 /**
@@ -119,7 +119,7 @@ export interface LessonView {
    */
   readonly playedFrom: readonly ShownNote[];
   /** The notes of the line's cards before the board's that gave a move away there. */
-  readonly waited: readonly WaitedNote[];
+  readonly gaveAway: readonly GiveawayNote[];
   /** The moves the learner's side plays next from the board (`nextMoves`). */
   readonly next: NextMoves;
   /**
@@ -154,7 +154,7 @@ export function lessonView({ lesson, line, ply, opponent }: LessonViewInput): Le
     candidates: candidates(lesson, key, opponentBand(lesson, opponent)),
     notes: arrivalNotes(lesson, keys, guideMoves, ply),
     playedFrom: ply === 0 ? [] : arrivalNotes(lesson, keys, guideMoves, ply - 1),
-    waited: waitedNotes(lesson, line, keys, guideMoves, ply),
+    gaveAway: giveawayNotes(lesson, line, keys, guideMoves, ply),
     next: nextMoves(lesson, key),
     guideMoves,
     trap: landedTrap(lesson, line, ply, keys, guideMoves),
@@ -372,38 +372,35 @@ const arrivalNotes = (
 ): ShownNote[] =>
   arrivalPlaces(lesson, keys, guideMoves, ply).map((place) => shownNote(lesson, place));
 
-/** `LessonView.waited`: each card's notes before `ply` that gave a move away, and when that stopped. */
-function waitedNotes(
+/** `LessonView.gaveAway`: each card's notes before `ply` that gave a move away, and when that stopped. */
+function giveawayNotes(
   lesson: Lesson,
   line: readonly Uci[],
   keys: readonly PositionKey[],
   guideMoves: readonly (LessonMove | undefined)[],
   ply: number,
-): WaitedNote[] {
+): GiveawayNote[] {
   const nexts = keys.slice(0, ply + 1).map((key) => nextMoves(lesson, key));
   return nexts.slice(0, -1).flatMap((_, at) =>
     arrivalNotes(lesson, keys, guideMoves, at)
       .filter(({ givesAway }) => givesAway)
-      .map((shown) => {
-        const freed = lastFreed(shown.names, nexts, at);
-        return {
-          ...shown,
-          ply: at,
-          ...(at > 0 && { onMove: numberedMove(sanAt(keys[at - 1], line[at - 1]), at, '…') }),
-          ...(freed !== undefined && { freed }),
-        };
-      }),
+      .map((shown) => ({
+        ...shown,
+        ply: at,
+        ...(at > 0 && { onMove: shownMove(sanAt(keys[at - 1], line[at - 1]), at) }),
+        freed: freedAt(shown.names, nexts, at),
+      })),
   );
 }
 
 /**
- * The latest index of `nexts` after `held`, where `names` was held, at which
- * it stopped naming them (`WaitedNote.freed`).
+ * The indexes of `nexts` after `held`, where `names` was held, at which it
+ * stopped naming them, having named them the index before
+ * (`GiveawayNote.freed`).
  */
-export function lastFreed(names: Names, nexts: readonly NextMoves[], held: number): number | undefined {
+export function freedAt(names: Names, nexts: readonly NextMoves[], held: number): number[] {
   const holds = (n: number) => n === held || namesAny(names, nexts[n]);
-  for (let n = nexts.length - 1; n > held; n--) if (!holds(n) && holds(n - 1)) return n;
-  return undefined;
+  return nexts.flatMap((_, n) => (n > held && !holds(n) && holds(n - 1) ? [n] : []));
 }
 
 function arrivalPlaces(

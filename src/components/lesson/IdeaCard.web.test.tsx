@@ -144,11 +144,15 @@ describe('IdeaCard', () => {
    */
   const renderCard = (
     density: 'comfortable' | 'compact',
-    note: BoardNote | undefined,
+    note: BoardNote | readonly BoardNote[] | undefined,
     leads = true,
     movedOn?: string,
   ) => {
-    const shown = note && { note, after: 'after' as PositionKey, onMove: movedOn };
+    const shown = (note === undefined ? [] : [note].flat()).map((one) => ({
+      note: one,
+      after: 'after' as PositionKey,
+      onMove: movedOn,
+    }));
     const host = document.createElement('div');
     const root = createRoot(host);
     act(() =>
@@ -159,7 +163,7 @@ describe('IdeaCard', () => {
               lesson={SAMPLE}
               title="If Nf6"
               leadsTo={leads ? 'Masi Variation' : undefined}
-              notes={shown ? [shown] : []}
+              notes={shown}
               empty="No notes on Nf6."
               learner="black"
               playback={PLAYBACK}
@@ -200,6 +204,18 @@ describe('IdeaCard', () => {
       expect(renderCard(density, { text: 'Retake with dxc6.' }, true, '4.Bxc6').text).toMatch(
         /On 4\.Bxc6: Retake with dxc6\./,
       );
+    // A compact card's title still leads.
+    expect(renderCard('compact', { text: 'Retake.' }, true, '4.Bxc6').text).toMatch(
+      /^If Nf6 \(Masi Variation\): On 4\.Bxc6: Retake\./,
+    );
+    // Two from one card: one lead.
+    const two = renderCard(
+      'comfortable',
+      [{ text: 'Retake.' }, { text: 'Open the d-file.' }],
+      true,
+      '4.Bxc6',
+    );
+    expect(two.text.match(/On 4\.Bxc6/g)).toHaveLength(1);
   });
 
   it('says where a move with no notes leads on a compact card', () => {

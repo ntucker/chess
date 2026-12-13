@@ -1,8 +1,11 @@
 import { describe, expect, it } from '@jest/globals';
 
+import { readPositionKey } from '@/game/replay';
+
 import { ADVANCE, keyAfter, SAMPLE, uci } from './lesson.fixture';
-import type { BoardNote } from './mistakes';
-import { namedMoves, namesAny, nextMoves } from './named';
+import type { BoardIdea, BoardNote } from './mistakes';
+import { ideaDrawings } from './drawings';
+import { ideaMoves, namedMoves, namesAny, nextMoves } from './named';
 
 describe('namedMoves', () => {
   const after = keyAfter(...ADVANCE);
@@ -15,8 +18,11 @@ describe('namedMoves', () => {
     expect(names({ text: 'The d4 pawn is the base.' })).toEqual([]);
   });
 
-  it('takes the squares its text names, which name a pawn move there', () => {
+  it('takes the squares its text names as a move, which name a pawn move there', () => {
     expect(squares({ text: 'Strike with c5 now.' })).toEqual(['c5']);
+    expect(squares({ text: 'Just keep playing c5.' })).toEqual(['c5']);
+    // A place, not a move.
+    expect(squares({ text: "White's knight eyes c5." })).toEqual([]);
     const named = namedMoves(SAMPLE, { note: { text: 'Strike with c5 now.' }, after });
     expect(namesAny(named, nextMoves(SAMPLE, after))).toBe(true);
     // Once c5 is no pawn move of the learner's, it names nothing next.
@@ -66,5 +72,26 @@ describe('nextMoves', () => {
 
   it("is the learner's book moves after each of the other side's guide moves on its turn", () => {
     expect([...nextMoves(SAMPLE, keyAfter(...ADVANCE, 'Bf5')).moves]).toEqual(['e7e6']);
+  });
+});
+
+describe('ideaMoves', () => {
+  it('is what each idea draws as an arrow', () => {
+    const position = readPositionKey(keyAfter(...ADVANCE))!;
+    const ideas: BoardIdea[] = [
+      { type: 'line', moves: ['c8f5', 'g1f3'], verdict: 'equal' },
+      { type: 'threat', side: 'white', move: 'f1d3', answer: 'c8g6' },
+      { type: 'plan', side: 'black', routes: [{ from: 'b8', to: 'f5', moves: 3 }] },
+      { type: 'structure', side: 'black', features: [{ kind: 'pawnBreak', move: 'c6c5' }] },
+      { type: 'purpose', from: 'd5', relation: 'attacks', targets: ['e4', 'c4'] },
+      { type: 'trap', moves: ['c8g4', 'd1b3', 'b7b6'], learnerFalls: true },
+      { type: 'pressure', side: 'black', target: 'e5', attackers: ['f6'], defenders: [] },
+    ];
+    for (const idea of ideas) {
+      const arrows = ideaDrawings(idea, position, 'black').flatMap((drawing) =>
+        drawing.kind === 'arrow' ? [drawing.from + drawing.to] : [],
+      );
+      expect([...ideaMoves(idea)].sort()).toEqual(arrows.sort());
+    }
   });
 });

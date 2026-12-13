@@ -17,7 +17,7 @@ import {
   withMistakeLine,
 } from './lesson.fixture';
 import { guideMove, lineKeys } from './select';
-import { lastFreed, lessonView, type Pointer, preview } from './view';
+import { freedAt, lessonView, type Pointer, preview } from './view';
 
 describe('lessonView', () => {
   it('places the position in the guide, and says whether the learner is to move', () => {
@@ -85,26 +85,27 @@ describe('lessonView', () => {
   it('keeps the earlier notes that gave a move away, with where that stopped', () => {
     // 1...c6's note names ...d5, and its arrow cxd5 (the Exchange's recapture): next until 3.e5.
     // 2...d5's arrow is ...dxe4, Black's next move after 3.Nc3: until 3.e5 too.
-    expect(view(ADVANCE).waited).toEqual([
+    expect(view(ADVANCE).gaveAway).toEqual([
       expect.objectContaining({
         ply: 2,
-        freed: 5,
+        onMove: '1…c6',
+        freed: [5],
         note: expect.objectContaining({ text: expect.stringMatching(/You prepare d5/) }),
       }),
-      expect.objectContaining({ ply: 4, freed: 5 }),
+      expect.objectContaining({ ply: 4, freed: [5] }),
     ]);
-    // Still named next: no `freed`.
-    expect(view(MAIN).waited.map(({ freed }) => freed)).toEqual([undefined]);
+    // Still named next: not freed.
+    expect(view(MAIN).gaveAway.map(({ freed }) => freed)).toEqual([[]]);
   });
 
-  it('frees a note at the latest move it stopped naming the next one', () => {
+  it('frees a note at each move it stopped naming the next one', () => {
     const names = { moves: new Set(['e7e6']), squares: new Set<never>() };
     const next = (...moves: string[]) => ({ moves: new Set(moves), pawnsTo: new Set<never>() });
     const held = next('e7e6');
-    expect(lastFreed(names, [held, held], 0)).toBeUndefined();
-    expect(lastFreed(names, [held, next(), next()], 0)).toBe(1);
-    // Named again, then freed again: the second time counts.
-    expect(lastFreed(names, [held, next(), held, next()], 0)).toBe(3);
+    expect(freedAt(names, [held, held], 0)).toEqual([]);
+    expect(freedAt(names, [held, next(), next()], 0)).toEqual([1]);
+    // Named again, then freed again.
+    expect(freedAt(names, [held, next(), held, next()], 0)).toEqual([1, 3]);
   });
 
   it('keeps the card of the position the last move was played in', () => {

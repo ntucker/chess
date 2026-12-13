@@ -41,7 +41,7 @@ interface Props {
   /**
    * A note from an earlier card names the move it was on (`onMove`), which
    * leads its words: Practice shows a note that named the learner's next
-   * move once it's played (`WaitedNote`).
+   * move once it's played (`GiveawayNote`).
    */
   readonly notes: readonly (NotePlace & { readonly onMove?: string })[];
   /** What the card says when it has no notes, in place of a hint to point at a move. */
@@ -124,10 +124,10 @@ export function IdeaCard({
               onPoint={onPoint}
               onLeave={onLeave}
               lead={
-                // A compact card's title, then the move a note from an earlier card was on.
+                // A compact card's title, then the move notes from an earlier card were on, once.
                 <>
                   {index === 0 ? lead : null}
-                  {noteLead(shown.onMove)}
+                  {shown.onMove !== notes[index - 1]?.onMove ? noteLead(shown.onMove) : null}
                 </>
               }
               density={density}
