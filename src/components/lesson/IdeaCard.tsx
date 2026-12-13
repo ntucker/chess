@@ -24,7 +24,7 @@ import {
 } from '@/lesson/lesson';
 import type { BoardIdea, BoardNote } from '@/lesson/mistakes';
 import type { Playback, Playing } from '@/lesson/useLesson';
-import type { ShownNote } from '@/lesson/view';
+import type { NoteFrom, NotePlace } from '@/lesson/view';
 import { toneColors } from '@/theme/drawingTones';
 import type { Density } from '@/theme/Narrow';
 import { fonts } from '@/theme/theme';
@@ -38,7 +38,12 @@ interface Props {
   readonly title: string;
   /** Where the move previewed leads, which a compact card's lead names after `title`. */
   readonly leadsTo?: string;
-  readonly notes: readonly ShownNote[];
+  /**
+   * A note from an earlier card names the move it was on (`onMove`), which
+   * leads its words: Practice shows a note that named the learner's next
+   * move once it's played (`GiveawayNote`).
+   */
+  readonly notes: readonly (NotePlace & NoteFrom)[];
   /** What the card says when it has no notes, in place of a hint to point at a move. */
   readonly empty?: string;
   /** The learner's side: a note's kind takes its color from the board's drawings. */
@@ -118,7 +123,13 @@ export function IdeaCard({
               pointed={shown.note === pointed}
               onPoint={onPoint}
               onLeave={onLeave}
-              lead={index === 0 ? lead : undefined}
+              lead={
+                // A compact card's title, then the move notes from an earlier card were on, once.
+                <>
+                  {index === 0 ? lead : null}
+                  {shown.onMove !== notes[index - 1]?.onMove ? noteLead(shown.onMove) : null}
+                </>
+              }
               density={density}
             />
           ))}
@@ -132,6 +143,9 @@ export function IdeaCard({
     </Stack>
   );
 }
+
+/** "On 4.Bxc6:", leading the words of a note from an earlier card, the move it was on. */
+const noteLead = (move: string | undefined) => (move ? <Lead>{`On ${move}: `}</Lead> : undefined);
 
 /** A compact card's title, leading a note's words: the accent's italic, a little larger than them. */
 function Lead({ children }: { readonly children: string }) {
@@ -168,7 +182,7 @@ export function IdeaAside({ title, detail }: { readonly title: string; readonly 
  * A React key for `shown` in a list of notes, which follows the note (`NoteView` keeps whether it
  * is expanded): its whole content, since two notes may share a text, and where it stands.
  */
-export const shownNoteKey = ({ note, before, after }: ShownNote) =>
+export const shownNoteKey = ({ note, before, after }: NotePlace) =>
   `${JSON.stringify(note)}|${before ?? ''}|${after}`;
 
 /**
@@ -205,7 +219,7 @@ export function NoteView({
   density,
 }: {
   readonly lesson: Lesson;
-  readonly shown: ShownNote;
+  readonly shown: NotePlace;
   readonly learner: Color;
   readonly playback: Playback;
   readonly pointable: boolean;

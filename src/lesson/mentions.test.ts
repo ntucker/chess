@@ -50,6 +50,7 @@ describe('noteParts', () => {
       key: keyAfter('e4', 'c6', 'd4', 'd5', 'Nc3'),
       lit: ['b1', 'c3'],
       kind: 'move',
+      uci: 'b1c3',
     });
   });
 
@@ -63,6 +64,7 @@ describe('noteParts', () => {
         key: keyAfter('e4', 'c6', 'd4', 'd5', 'e5', 'Bf5', 'Nc3'),
         lit: ['b1', 'c3'],
         kind: 'move',
+        uci: 'b1c3',
       },
       ', then ',
       // After 4.Nf3 and after 4.Nc3 alike: the same move, shown after the guide's first.
@@ -71,6 +73,7 @@ describe('noteParts', () => {
         key: keyAfter('e4', 'c6', 'd4', 'd5', 'e5', 'Bf5', 'Nf3', 'e6'),
         lit: ['e7', 'e6'],
         kind: 'move',
+        uci: 'e7e6',
       },
       '.',
     ]);
@@ -95,6 +98,7 @@ describe('noteParts', () => {
       key: 'r1bqkb1r/pp1npppp/2pN1n2/8/3P4/8/PPP1QPPP/R1B1KBNR b KQkq -',
       lit: ['e4', 'd6'],
       kind: 'move',
+      uci: 'e4d6',
     });
   });
 
@@ -131,6 +135,7 @@ describe('noteParts', () => {
       key: keyAfter('e4', 'c6', 'd4', 'd5', 'e5', 'c5'),
       lit: ['c6', 'c5'],
       kind: 'move',
+      uci: 'c6c5',
     });
   });
 
@@ -193,7 +198,13 @@ describe('noteParts', () => {
     playMove(pos, 'd8b6');
     const after = positionKey(pos);
     const parts = noteParts(bare, { note: note('Qb6 is the usual move.'), after, before });
-    expect(parts[0]).toEqual({ text: 'Qb6', key: after, lit: ['d8', 'b6'], kind: 'move' });
+    expect(parts[0]).toEqual({
+      text: 'Qb6',
+      key: after,
+      lit: ['d8', 'b6'],
+      kind: 'move',
+      uci: 'd8b6',
+    });
   });
 
   it('keeps a diagonal’s name as words, and a numbered move’s number in its mention', () => {
@@ -201,7 +212,7 @@ describe('noteParts', () => {
     const parts = noteParts(SAMPLE, { note: note('The b1-h7 diagonal; 1...c6 next.'), after });
     expect(parts).toEqual([
       'The b1-h7 diagonal; ',
-      { text: '1...c6', key: keyAfter('e4', 'c6'), lit: ['c7', 'c6'], kind: 'move' },
+      { text: '1...c6', key: keyAfter('e4', 'c6'), lit: ['c7', 'c6'], kind: 'move', uci: 'c7c6' },
       ' next.',
     ]);
   });
