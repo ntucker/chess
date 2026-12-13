@@ -63,7 +63,11 @@ export interface NoteFrom {
   readonly onMove?: string;
 }
 
-/** A note of an earlier card that gave a move away there (`ShownNote.givesAway`). */
+/**
+ * A note of an earlier card that gave a move away there: one it held
+ * (`ShownNote.givesAway`), or a learner's position's own note naming the
+ * learner's next move once the learner's move into the card is played.
+ */
 export interface GiveawayNote extends ShownNote, NoteFrom {
   /** The card it was on: the position after `ply` moves. */
   readonly ply: number;
@@ -385,16 +389,29 @@ function giveawayNotes(
   ply: number,
 ): GiveawayNote[] {
   const nexts = keys.slice(0, ply + 1).map((key) => nextMoves(lesson, key));
-  return nexts.slice(0, -1).flatMap((_, at) =>
-    arrivalNotes(lesson, keys, guideMoves, at)
-      .filter(({ givesAway }) => givesAway)
-      .map((shown) => ({
-        ...shown,
-        ply: at,
-        ...(at > 0 && { onMove: shownMove(sanAt(keys[at - 1], line[at - 1]), at) }),
-        holds: nexts.slice(at).map((next) => namesAny(shown.names, next)),
-      })),
-  );
+  const cards = keys.slice(0, ply).map((_, at) => arrivalNotes(lesson, keys, guideMoves, at));
+  const learnerAt = (at: number) => parsePositionKey(keys[at])!.turn === lesson.side;
+  return nexts.slice(0, -1).flatMap((next, at) => {
+    // The learner's position's own notes are news of the learner's move, on the next card.
+    const own = cards[at].filter(
+      (shown) => shown.givesAway && !(learnerAt(at) && isPositionNote(shown)),
+    );
+    const playedIn =
+      at > 0 && learnerAt(at - 1)
+        ? cards[at - 1].filter((shown) => isPositionNote(shown) && namesAny(shown.names, next))
+        : [];
+    return [...own, ...playedIn].map((shown) => ({
+      ...shown,
+      ply: at,
+      ...(at > 0 && { onMove: shownMove(sanAt(keys[at - 1], line[at - 1]), at) }),
+      holds: nexts.slice(at).map((later) => namesAny(shown.names, later)),
+    }));
+  });
+}
+
+/** Whether `shown` is about its position, not the move into it. */
+export function isPositionNote({ before }: NotePlace): boolean {
+  return before === undefined;
 }
 
 function arrivalPlaces(

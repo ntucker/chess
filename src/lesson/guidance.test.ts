@@ -918,13 +918,13 @@ describe("in Practice, a note naming the learner's next move", () => {
     // On the Advance after 3.e5, Black to move: a note of an earlier card, by the plies it named
     // the learner's next moves.
     const view = sampleView(ADVANCE);
-    const back = (ply: number, holds: boolean[]) => {
+    const back = (ply: number, holds: boolean[], switches = ALL_ON) => {
       const note = { text: `Card ${ply}.` };
       const waited = { ...quietNote({ note, after: view.keys[ply] }), givesAway: true, ply, holds };
       const shown = guidance({
         view: { ...view, notes: [], gaveAway: [waited] },
         mode: 'practice',
-        switches: ALL_ON,
+        switches,
         picking: false,
       });
       return shown.notes.some((one) => one.note === note);
@@ -937,8 +937,30 @@ describe("in Practice, a note naming the learner's next move", () => {
     expect(back(1, [true, true, false, true, false])).toBe(false);
     // Freed after 1...c6, White's turn, and named again at 2.d4: unread, so back now.
     expect(back(0, [true, true, false, true, true, false])).toBe(true);
+    // With auto play off, that White's turn waited for the learner: read then.
+    expect(back(0, [true, true, false, true, true, false], { ...ALL_ON, auto: false })).toBe(false);
     // First freed five plies after its card: too late to read as news.
     expect(back(0, [true, true, true, true, true, false])).toBe(false);
+  });
+
+  it("holds a note of the learner's position that names the learner's move after this one", () => {
+    // After 3.e5: develop the bishop with ...Bf5 first, and play ...e6 after White's reply.
+    const note = { text: 'Bishop out first, then play e6.' };
+    const key = keyAfter(...ADVANCE);
+    const position = SAMPLE.positions[key]!;
+    const lesson = {
+      ...SAMPLE,
+      positions: {
+        ...SAMPLE.positions,
+        [key]: { ...position, notes: [...(position.notes ?? []), note] },
+      },
+    };
+    const shown = (sans: string[]) => at(lesson, [...ADVANCE, ...sans], 'practice').notes;
+    expect(shown(['Bf5']).map((one) => one.note)).not.toContain(note);
+    expect(shown(['Bf5', 'Nf3']).map((one) => one.note)).not.toContain(note);
+    expect(shown(['Bf5', 'Nf3', 'e6'])).toContainEqual(
+      expect.objectContaining({ note, onMove: '3…Bf5' }),
+    );
   });
 
   it("keeps a trap's warning with traps shown, even one naming the learner's next move", () => {

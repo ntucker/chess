@@ -134,6 +134,7 @@ import { type Candidate, mainCandidate, moveCandidates } from './select';
 import type { MarkedTrap } from './trapMarks';
 import {
   type GiveawayNote,
+  isPositionNote,
   type LandedTrap,
   type LessonView,
   type NoteFrom,
@@ -532,7 +533,7 @@ export function guidance(input: GuidanceInput): Guidance {
               !waits(shown) &&
               !(heldMistake && heldNote(shown))),
         )
-      : restingNotes(view, explore, switches.showTraps);
+      : restingNotes(view, explore, switches);
   const allowed = (idea: BoardIdea) => !isLearnerTrap(idea) || switches.showTraps;
   const ideas = notes.flatMap((shown) => noteIdeas(shown, allowed));
   const moveIdeas = new Set(
@@ -840,10 +841,10 @@ function boardShown({
 function restingNotes(
   view: LessonView,
   explore: boolean,
-  showTraps: boolean,
+  switches: LessonSwitches,
 ): readonly ShownNote[] {
   if (explore) return view.notes;
-  return [...practiceNotes(view, showTraps), ...freedNotes(view, showTraps)];
+  return [...practiceNotes(view, switches.showTraps), ...freedNotes(view, switches)];
 }
 
 /** The board's own card in Practice: what it may show of its notes and the last move's. */
@@ -863,11 +864,10 @@ function practiceNotes(view: LessonView, showTraps: boolean): readonly ShownNote
   // Whatever names the learner's move after this one waits.
   const kept = view.notes.filter((shown) => !waits(shown));
   // Of the position the move was played in, its own notes, which would have
-  // hinted at it: the rest were news a move ago, and any naming it waited
-  // (`freedNotes`). Theirs is another card, so they are tested again
-  // against the board's next moves.
+  // hinted at it: the rest were news a move ago. They are this card's, so
+  // any naming the learner's next move waits (`gaveAway`, `freedNotes`).
   const playedIn = view.playedFrom.filter(
-    (shown) => isPositionNote(shown) && !waits(shown) && !namesAny(shown.names, view.next),
+    (shown) => isPositionNote(shown) && !(namesAny(shown.names, view.next) && !hasTrap(shown.note)),
   );
   return [
     ...kept.filter((shown) => !isPositionNote(shown)),
@@ -905,17 +905,17 @@ const learnerTurnAt = (view: LessonView, ply: number) =>
  * trap fallen into's on the trap's. Example: the Berlin's note on 4.Bxc6,
  * "retake with dxc6", after 4...dxc6 and 5.d3.
  */
-const freedNotes = (view: LessonView, showTraps: boolean): readonly GiveawayNote[] =>
+const freedNotes = (view: LessonView, switches: LessonSwitches): readonly GiveawayNote[] =>
   view.gaveAway.filter((shown) => {
-    const freed = freedAt(view, shown);
+    const freed = freedAt(view, shown, switches.auto);
     return (
-      waits(shown) &&
+      !hasTrap(shown.note) &&
       freed !== undefined &&
       newsShown(view, freed) &&
       !namesAny(shown.names, view.next) &&
       !(shown.ply === view.cue?.ply && heldNote(shown)) &&
       shown.note !== view.trap?.note.note &&
-      trapsAllow(showTraps)(shown)
+      trapsAllow(switches.showTraps)(shown)
     );
   });
 
@@ -926,11 +926,15 @@ const freedNotes = (view: LessonView, showTraps: boolean): readonly GiveawayNote
  * once, it went unread with auto play on, so it comes back where it is
  * freed next instead, within `UNREAD_GRACE` plies more. It comes back once.
  */
-function freedAt(view: LessonView, { ply, holds }: GiveawayNote): number | undefined {
+function freedAt(
+  view: LessonView,
+  { ply, holds }: GiveawayNote,
+  auto: boolean,
+): number | undefined {
   const freedFrom = (from: number) => holds.findIndex((held, n) => n >= from && !held);
   const first = freedFrom(1);
   if (first === -1 || first > FREED_WITHIN) return undefined;
-  if (learnerTurnAt(view, ply + first) || !holds[first + 1]) return ply + first;
+  if (!auto || learnerTurnAt(view, ply + first) || !holds[first + 1]) return ply + first;
   const next = freedFrom(first + 2);
   return next !== -1 && next <= FREED_WITHIN + UNREAD_GRACE ? ply + next : undefined;
 }
@@ -962,11 +966,6 @@ const trapWaits = (view: LessonView, { trap, ply }: LandedTrap) =>
 /** `learnerMoveAhead` in `cue`'s line, while the game plays it. */
 const cueMoveAhead = (view: LessonView, cue: Cue) =>
   view.ply <= followedTo(cue) && learnerMoveAhead(view, cue.ply - 1, cue.line.length);
-
-/** Whether `shown` is about its position, not the move into it. */
-function isPositionNote({ before }: ShownNote): boolean {
-  return before === undefined;
-}
 
 /** A trap the learner's side can fall into: what "show traps" off hides (an opportunity stays shown). */
 const isLearnerTrap = (idea: BoardIdea) => idea.type === 'trap' && idea.learnerFalls;
@@ -1036,10 +1035,10 @@ export function cueActs(view: LessonView, mode: LessonMode, picking: boolean): A
  */
 function answerShown(view: LessonView, cue: Cue): boolean {
   if (cue.tried === undefined || view.ply <= cue.ply) return false;
-  // The game plays a move past the line's moves it follows: off the line,
-  // and that move ends the story, a miss or a find off the line.
-  const left = view.keys.length - 1 > followedTo(cue);
-  const last = followedTo(cue) + (left ? 1 : 0);
+  // The game plays a move past the line's moves it follows before its end:
+  // off the line, and that move ends the story, a miss or a find off it.
+  const left = cue.followed < cue.line.length && view.keys.length - 1 > followedTo(cue);
+  const last = left ? followedTo(cue) + 1 : cue.ply - 1 + Math.max(cue.followed, 2);
   return alongLine(view, last, left || cue.followed === cue.line.length);
 }
 
