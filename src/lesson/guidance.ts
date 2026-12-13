@@ -864,8 +864,9 @@ function practiceNotes(view: LessonView, showTraps: boolean): readonly ShownNote
   // Whatever names the learner's move after this one waits.
   const kept = view.notes.filter((shown) => !waits(shown));
   // Of the position the move was played in, its own notes, which would have
-  // hinted at it: the rest were news a move ago. They are this card's, so
-  // they wait as its own do; `LessonView.gaveAway` keeps those that wait.
+  // hinted at it: the rest were news a move ago. They now belong to this
+  // card, so any naming the learner's next move waits (`waitsFor`), kept
+  // for later in `LessonView.gaveAway` (`freedNotes`).
   const playedIn = view.playedFrom.filter(
     (shown) => isPositionNote(shown) && !waitsFor(shown, view.next),
   );
@@ -883,7 +884,11 @@ function practiceNotes(view: LessonView, showTraps: boolean): readonly ShownNote
  */
 const waits = (shown: ShownNote) => shown.givesAway && !hasTrap(shown.note);
 
-/** `waits`, for a note of another card, against the board's next moves `next`. */
+/**
+ * `waits` for a note shown on a card not its own, whose `givesAway` was
+ * tested on its own card: whether it names one of the board's next moves
+ * `next`, unless it is a trap's warning.
+ */
 const waitsFor = (shown: ShownNote, next: NextMoves) =>
   namesAny(shown.names, next) && !hasTrap(shown.note);
 
@@ -916,7 +921,7 @@ const freedNotes = (view: LessonView, switches: LessonSwitches): readonly Giveaw
       !hasTrap(shown.note) &&
       freed !== undefined &&
       newsShown(view, freed) &&
-      !waitsFor(shown, view.next) &&
+      !namesAny(shown.names, view.next) &&
       !(shown.ply === view.cue?.ply && heldNote(shown)) &&
       shown.note !== view.trap?.note.note &&
       trapsAllow(switches.showTraps)(shown)
