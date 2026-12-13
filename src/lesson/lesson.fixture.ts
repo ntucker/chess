@@ -16,7 +16,7 @@ import { lessonView, type LessonViewInput, type NotePlace, type ShownNote } from
 export const quietNote = (place: NotePlace): ShownNote => ({
   ...place,
   names: new Set(),
-  next: new Set(),
+  givesAway: false,
 });
 
 export const LESSON_FOLDER = join(__dirname, '../../assets/lessons');

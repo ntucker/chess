@@ -59,7 +59,7 @@ import {
   previewedCandidate,
   previewedGuideRow,
   previewedSetup,
-  type ShownNote,
+  type NotePlace,
 } from '@/lesson/view';
 import { guideFamilies } from '@/opportunity/families';
 import { RATING_BANDS } from '@/lichess/explorer';
@@ -307,7 +307,7 @@ export function useLessonScreen({
   const preview = previewedCandidate(guidance.preview);
   const { acts, opportunity } = guidance;
   const trap = guidance.trapIn === 'card' ? guidance.trap : undefined;
-  const pastNote = (shown: ShownNote) => ({ lesson, shown, learner, playback });
+  const pastNote = (shown: NotePlace) => ({ lesson, shown, learner, playback });
   // The guide's note on the cue's mistake, once its punishment lands.
   const mistakeNote =
     guidance.trapIn === 'cue' && guidance.trap ? pastNote(guidance.trap.note) : undefined;

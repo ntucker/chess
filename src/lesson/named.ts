@@ -60,12 +60,15 @@ export const nextMoves = (lesson: Lesson, key: PositionKey): ReadonlySet<Uci> =>
       (lesson.positions[at]?.moves ?? []).filter(playsAsBook).map(({ uci }) => uci);
     if (keyTurn(key) === lesson.side) return new Set(booked(key));
     const pos = readPositionKey(key);
-    const replies = pos ? (lesson.positions[key]?.moves ?? []) : [];
-    return new Set(replies.flatMap(({ uci }) => booked(lastStep([uci], pos!.clone()).key)));
+    if (!pos) return new Set();
+    const replies = lesson.positions[key]?.moves ?? [];
+    return new Set(replies.flatMap(({ uci }) => booked(lastStep([uci], pos.clone()).key)));
   });
 
 const nexts = new WeakMap<Lesson, Map<PositionKey, ReadonlySet<Uci>>>();
 
-/** Whether `shown`'s named moves include one of `next`. */
-export const namesAny = (names: ReadonlySet<Uci>, next: ReadonlySet<Uci>): boolean =>
-  [...names].some((uci) => next.has(uci));
+/** Whether `names` holds one of `next`. */
+export function namesAny(names: ReadonlySet<Uci>, next: ReadonlySet<Uci>): boolean {
+  for (const uci of names) if (next.has(uci)) return true;
+  return false;
+}
