@@ -916,10 +916,79 @@ describe('a cue', () => {
       expect(cue.candidates).toEqual([]);
     });
 
-    it("shows the answer found after the learner's move, with the mistake's note, through the payoff", () => {
-      const found = at(upTo(10), 'practice');
-      expect(found.opportunity).toMatchObject({ ply: 9, found: true });
-      expect(found.trapIn).toBe('cue');
+    it('holds the note on the mistake while the learner has a move of its line to play', () => {
+      const onMistake = (shown: ReturnType<typeof at>) =>
+        shown.notes.filter(({ before }) => before === keyAfter(...upTo(8)));
+      // "White has fallen into the Mortimer trap; kick the bishop with c6".
+      expect(onMistake(at(upTo(9), 'explore'))).toHaveLength(1);
+      const cue = at(upTo(9), 'practice');
+      expect(onMistake(cue)).toEqual([]);
+      expect(cue.drawn).toEqual([]);
+      // Found, 6...Qa5+ is still to play: nothing names it, on either turn.
+      expect(onMistake(at(upTo(10), 'practice'))).toEqual([]);
+      expect(at(upTo(10), 'practice').mistakeNotes).toEqual([]);
+      // Missed, or the opponent off the line, it shows with the answer, through the learner's next turn.
+      const missed = [...upTo(9), 'a6'];
+      expect(at(missed, 'practice').mistakeNotes).toHaveLength(1);
+      expect(at([...missed, 'Nf3'], 'practice').mistakeNotes).toHaveLength(1);
+      expect(at([...upTo(10), 'Ba4'], 'practice').mistakeNotes).toHaveLength(1);
+      // Explore shows it on the idea card instead.
+      expect(at(missed, 'explore').mistakeNotes).toEqual([]);
+    });
+
+    it("shows a trap's warning on the mistake as traps are shown, before the learner moves and after", () => {
+      // The Italian's 4...Nxe4? is marked; its note warns that 5.Nxf7 falls into a trap.
+      const italian = readShippedLesson('italian');
+      const nxe4 = ['e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Nf6', 'Ng5', 'Nxe4'];
+      const warnings = (sans: string[], showTraps: boolean, on: 'notes' | 'mistakeNotes') => {
+        const line = uciLine(...sans);
+        const view = lessonView({ lesson: italian, line, ply: line.length, opponent: 1500 });
+        const shown = guidance({
+          view,
+          mode: 'practice',
+          switches: { ...ALL_ON, showTraps },
+          picking: false,
+        });
+        return shown[on].filter(({ note }) =>
+          note.ideas?.some((idea) => idea.type === 'trap' && idea.learnerFalls),
+        );
+      };
+      expect(warnings(nxe4, true, 'notes')).not.toEqual([]);
+      expect(warnings(nxe4, false, 'notes')).toEqual([]);
+      // Missed, the result card shows it the same way.
+      expect(warnings([...nxe4, 'd3'], true, 'mistakeNotes')).not.toEqual([]);
+      expect(warnings([...nxe4, 'd3'], false, 'mistakeNotes')).toEqual([]);
+    });
+
+    it("holds it too on the mistake previewed as the opponent's reply, with auto play off", () => {
+      const line = uciLine(...upTo(8));
+      const view = lessonView({ lesson: BERLIN, line, ply: line.length, opponent: 1500 });
+      const pointer = { at: 'row', uci: uci(...upTo(9)) } as const;
+      const previewed = preview(BERLIN, view, pointer, []);
+      const shown = (mode: LessonMode) =>
+        guidance({
+          view,
+          mode,
+          switches: { ...ALL_ON, auto: false },
+          picking: false,
+          preview: previewed,
+        }).notes.filter(({ before }) => before === view.key);
+      expect(shown('explore')).toHaveLength(1);
+      expect(shown('practice')).toEqual([]);
+    });
+
+    it("holds the other side's trap while the learner has one of its moves to play", () => {
+      // After 5...c6, and after 6.Bc4, the Mortimer trap's card would say "...Qa5+ comes next".
+      expect(at(upTo(11), 'explore').trap).toBeDefined();
+      expect(at(upTo(10), 'practice').trap).toBeUndefined();
+      expect(at(upTo(11), 'practice').trap).toBeUndefined();
+      // 6.Bc4's own trap waits for 7...Qxe5, then shows with the cue that 6...Qa5+ answers.
+      expect(at(upTo(12), 'practice').trap).toBeUndefined();
+      expect(at(PAST_BC4, 'practice').trapIn).toBe('cue');
+    });
+
+    it("shows the answer found after the learner's move, through the payoff", () => {
+      expect(at(upTo(10), 'practice').opportunity).toMatchObject({ ply: 9, found: true });
       expect(at(upTo(12), 'practice').opportunity).toMatchObject({ found: true });
     });
 

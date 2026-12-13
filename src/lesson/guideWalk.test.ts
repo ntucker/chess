@@ -9,9 +9,10 @@ import type { Lesson, SetupNode } from './lesson';
 import { keyAfter, readShippedLesson, uci, uciLine } from './lesson.fixture';
 import { guideMarks, steering } from './marks';
 import { guideOrder } from './mistakes';
+import { lessonOpponent } from './opponent';
 import { BC5, START, storingLines } from './opportunityGuide.fixture';
 import { type GuideReply, guideOf, guideRows, opportunityGuide } from './opportunityGuide';
-import { bookMoves, candidates } from './select';
+import { bookMoves, candidates, lineKeys } from './select';
 import { setupTree } from './setupTree';
 
 const STAFFORD = readShippedLesson('stafford');
@@ -166,7 +167,7 @@ describe('steering in a guide', () => {
   const choose = (passed: string[], sans: string[], byTraps = false) =>
     steering(WALK, { seen: [], passed }, run, byTraps ? () => walkTraps(WALK) : undefined)!(
       candidates(WALK, keyAfter(...sans), BAND_1400),
-      keyAfter(...sans),
+      lineKeys(uciLine(...sans)),
     )?.san;
 
   it('plays the move before the entering move, the only one the walk has there', () => {
@@ -218,6 +219,36 @@ describe('steering in a guide', () => {
     walkClean(WALK, be2.after, (key) => (ends.push(positionHash(key)), true));
     expect(choose([], BC5)).toBe('Be2');
     expect(choose(ends, BC5)).toBe('h3');
+  });
+
+  it('never steers back to a position the game has passed', async () => {
+    const evans = readShippedLesson('evans-gambit');
+    const band = evans.popularity!.ratingBands.indexOf(1400);
+    const nb5 = [
+      ...['e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Bc5', 'b4', 'Bxb4', 'c3', 'Ba5', 'd4', 'exd4'],
+      ...['Qb3', 'Qe7', 'O-O', 'Bb6', 'cxd4', 'Nxd4', 'Nxd4', 'Bxd4', 'Nc3', 'Nf6', 'Nb5'],
+      ...['d5', 'exd5'],
+    ];
+    const walk = guideWalk(evans, opportunityGuide(evans, keyAfter(...nb5), band)!);
+    // After 17.Ba3, 17...Qe5 would come back to the position after 15...Qe5.
+    const line = [...nb5, 'Bxa1', 'Ba3', 'Qe4', 'Rxa1', 'Qe5', 'Bb2', 'Qe7', 'Ba3'];
+    const keys = lineKeys(uciLine(...line));
+    const key = keys.at(-1)!;
+    const replies = candidates(walk, key, band);
+    expect(replies[0].san).toBe('Qe5');
+    expect(keys).toContain(replies[0].next);
+    const steer = steering(walk, { seen: [], passed: [] }, run)!;
+    expect(steer(replies, keys)?.san).toBe('Qd7');
+    // A game that hadn't been there would take 17...Qe5's lines first.
+    expect(steer(replies, [key])?.san).toBe('Qe5');
+    // With every line passed, it still keeps out of a repetition.
+    const done = cleanLineEnds(walk, keys[0]).map(positionHash);
+    expect(steering(walk, { seen: [], passed: done }, run)!(replies, keys)?.san).toBe('Qd7');
+    // Outside a clean run, the opponent keeps out of it too.
+    const opponent = lessonOpponent(walk, 1400, { id: 'engine', name: '', reply: async () => '' });
+    expect(await opponent.reply(uciLine(...line))).toBe(
+      replies.find(({ san }) => san === 'Qd7')!.move.uci,
+    );
   });
 });
 

@@ -90,8 +90,8 @@ export function lineCue(
 export function payoffReplies(cue: Cue): ReplyChoice {
   const steps = Array.from(playLine(cue.line, readPositionKey(cue.before)!));
   const next = new Map(cue.line.map((uci, n) => [steps[n].key, uci]));
-  return (replies, key) => {
-    const uci = next.get(key);
+  return (replies, keys) => {
+    const uci = next.get(keys.at(-1)!);
     return replies.find(({ move }) => move.uci === uci) ?? replies[0];
   };
 }

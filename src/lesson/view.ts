@@ -99,6 +99,8 @@ export interface LessonView {
   readonly trap?: LandedTrap;
   /** The latest cue the line reached, up to the board (see `lineCue`). */
   readonly cue?: Cue;
+  /** The notes on `cue`'s mistake, which Practice holds while they would name the answer. */
+  readonly cueNotes: readonly ShownNote[];
   /** The key of each position of the line: index `n` is the position after `n` moves. */
   readonly keys: readonly PositionKey[];
 }
@@ -109,6 +111,7 @@ export function lessonView({ lesson, line, ply, opponent }: LessonViewInput): Le
   const guideMoves = line.map((uci, n) => guideMove(lesson, keys[n], uci));
   const places = keys.slice(0, ply + 1).map((at) => linePlace(lesson, at));
   const lineEnd = places.lastIndexOf('end');
+  const cue = lineCue(lesson, line, keys, guideMoves, ply);
   return {
     key,
     ply,
@@ -121,7 +124,8 @@ export function lessonView({ lesson, line, ply, opponent }: LessonViewInput): Le
     playedFrom: ply === 0 ? [] : arrivalNotes(lesson, keys, guideMoves, ply - 1),
     guideMoves,
     trap: landedTrap(lesson, line, ply, keys, guideMoves),
-    cue: lineCue(lesson, line, keys, guideMoves, ply),
+    cue,
+    cueNotes: cue ? moveNotes(lesson, guideMoves[cue.ply - 1], cue.before, cue.key) : [],
     keys,
   };
 }

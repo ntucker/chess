@@ -3,7 +3,8 @@ import { describe, expect, it, jest } from '@jest/globals';
 import type { GameOpponent } from '@/game/game';
 
 import { MAIN, SAMPLE, uciLine } from './lesson.fixture';
-import { lessonOpponent } from './opponent';
+import { freshReply, lessonOpponent } from './opponent';
+import type { Candidate } from './select';
 
 /** An engine that always answers `uci`, recording what it was asked. */
 function engine(uci: string) {
@@ -63,6 +64,21 @@ describe('lessonOpponent', () => {
     const one = lessonOpponent(SAMPLE, 1500, engine('a2a3'));
     expect(one.id).toBe('caro-kann-sample:engine');
     expect(lessonOpponent(SAMPLE, 1500, { ...engine('a2a3'), id: '1900' }).id).not.toBe(one.id);
+  });
+});
+
+describe('freshReply', () => {
+  const reply = (next: string) => ({ next }) as Candidate;
+  const [a, b] = [reply('a'), reply('b')];
+
+  it("plays the first reply that doesn't come back to a position of the game", () => {
+    expect(freshReply([a, b], ['start'])).toBe(a);
+    expect(freshReply([a, b], ['start', 'a', 'x'])).toBe(b);
+  });
+
+  it('plays the first where every reply comes back', () => {
+    expect(freshReply([a, b], ['a', 'b', 'x'])).toBe(a);
+    expect(freshReply([], ['x'])).toBeUndefined();
   });
 });
 
