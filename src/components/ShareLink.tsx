@@ -1,10 +1,10 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { Button } from '@reactive/silk-native';
 import { useEffect, useState } from 'react';
 import { Share } from 'react-native';
 
 import { Tip } from '@/components/Tip';
 import { type PageHref, siteUrl } from '@/files/basePath';
+import { Icon } from '@/components/Icon';
 
 const WEB = process.env.EXPO_OS === 'web';
 /** How long the button says the link was copied. */
@@ -37,10 +37,7 @@ export function ShareLink({ href }: { readonly href?: PageHref }) {
     // Disabled, the button takes no focus, so the tip takes it to open from the keyboard.
     <Tip tip={tip} focusable={!url}>
       <Button size="sm" variant="outline" disabled={!url} accessibilityLabel={tip} onPress={share}>
-        <Ionicons
-          name={done ? 'checkmark' : WEB ? 'link-outline' : 'share-social-outline'}
-          size={16}
-        />
+        <Icon name={done ? 'checkmark' : WEB ? 'link-outline' : 'share-social-outline'} size={16} />
       </Button>
     </Tip>
   );

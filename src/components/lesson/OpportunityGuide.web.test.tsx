@@ -19,7 +19,7 @@ import { OpportunityGuide } from './OpportunityGuide';
 import { pointer, press } from './pointing.fixture';
 
 // Its font needs Expo's asset registry too.
-jest.mock('@expo/vector-icons/Ionicons', () => () => null);
+jest.mock('@/components/Icon', () => ({ Icon: () => null }));
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 type Props = Parameters<typeof OpportunityGuide>[0];

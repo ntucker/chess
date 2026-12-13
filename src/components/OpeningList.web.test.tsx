@@ -17,7 +17,7 @@ import { hidden } from './hidden.fixture';
 import { OpeningList } from './OpeningList';
 
 // Only the list itself: the page around it, the router and the icon font are others' tests.
-jest.mock('@expo/vector-icons/Ionicons', () => () => null);
+jest.mock('@/components/Icon', () => ({ Icon: () => null }));
 jest.mock('@/components/Page', () => ({
   Page: ({ children }: { children: ReactNode }) => children,
 }));

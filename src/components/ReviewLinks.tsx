@@ -1,10 +1,10 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { Button, Inline } from '@reactive/silk-native';
 import type { Href } from 'expo-router';
 
 import { usePushUnlessNavigating } from '@/components/navigation';
 import { Tip } from '@/components/Tip';
 import { type Color, colorName } from '@/game/replay';
+import { Icon } from '@/components/Icon';
 
 /** The review's mark: a line graph, as the review charts the game. */
 const ICON = 'analytics-outline';
@@ -16,7 +16,7 @@ export function ReviewGameButton({ href }: { readonly href: Href }) {
   return (
     <Inline>
       <Button onPress={() => push(href)}>
-        <Ionicons name={ICON} size={15} /> {LABEL}
+        <Icon name={ICON} size={15} /> {LABEL}
       </Button>
     </Inline>
   );
@@ -50,7 +50,7 @@ export function ScoresheetReview({
       accessibilityLabel={LABEL}
       onPress={() => push(href)}
     >
-      <Ionicons name={ICON} size={16} />
+      <Icon name={ICON} size={16} />
       {compact ? null : ' Review'}
     </Button>
   );

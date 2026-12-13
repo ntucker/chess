@@ -1,7 +1,7 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { a11yState, Pressable, useTheme } from '@reactive/silk-native';
 import { type ReactNode, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { Icon } from '@/components/Icon';
 
 /**
  * How a tree folds and draws its rows (`FoldBranch`): the opening list's
@@ -139,7 +139,7 @@ function FoldToggle({
             (hovered || pressed) && { backgroundColor: color.tones.neutral.subtle },
           ]}
         >
-          <Ionicons
+          <Icon
             name="chevron-forward"
             size={CHEVRON}
             color={hovered || pressed ? color.textPrimary : color.textSecondary}

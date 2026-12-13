@@ -11,7 +11,7 @@ import { themes } from '@/theme/theme';
 import { Sheet } from './Sheet';
 
 // Its font needs Expo's asset registry, which the web preset doesn't resolve.
-jest.mock('@expo/vector-icons/Ionicons', () => () => null);
+jest.mock('@/components/Icon', () => ({ Icon: () => null }));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 

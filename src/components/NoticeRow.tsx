@@ -1,5 +1,4 @@
 import { AsyncBoundary, useSuspense } from '@data-client/react';
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { Button, Pressable, Stack, Text, useTheme } from '@reactive/silk-native';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -12,6 +11,7 @@ import { NewVersionError, reload } from '@/files/newVersion';
 import type { Notice } from '@/licenses/notices';
 import { getLicense } from '@/resources/licenses';
 import { fonts } from '@/theme/theme';
+import { Icon } from '@/components/Icon';
 
 /**
  * A notice's name, license, role and author, opening a sheet with its
@@ -37,7 +37,7 @@ export function NoticeRow({ notice }: { readonly notice: Notice }) {
                 <Text role="caption" tone="secondary" style={styles.license}>
                   {notice.license}
                 </Text>
-                <Ionicons
+                <Icon
                   name="chevron-forward"
                   size={14}
                   color={active ? color.textPrimary : color.textSecondary}
