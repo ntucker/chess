@@ -52,8 +52,9 @@ export interface ShownNote extends NotePlace {
    * It names a move the learner's side plays next from `after` (`nextMoves`),
    * which Practice tests, so Practice holds it until that move is played. On
    * `LessonView.card`, where a note of the position before shows as news of
-   * the learner's move, it is tested at the card's position instead. Example: the Berlin's note on 4.Bxc6, "retake with dxc6"; after
-   * 1.e4 c5 2.Nf3 d6 3.Bc4, the note warning that 3...Bg4 loses to Bxf7+.
+   * the learner's move, it is tested at the card's position instead.
+   * Example: the Berlin's note on 4.Bxc6, "retake with dxc6"; after 1.e4 c5
+   * 2.Nf3 d6 3.Bc4, the note warning that 3...Bg4 loses to Bxf7+.
    */
   readonly givesAway: boolean;
 }
