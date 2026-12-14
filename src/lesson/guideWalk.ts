@@ -230,7 +230,7 @@ export function walkTraps(walk: Lesson): WalkTraps {
     const start = positionKey(parsePosition(walk.start)!);
     const boards = cleanMistakes(walk, start).flatMap(({ at, move }) => {
       const [, answer] = mistakeLine(walk, at, move);
-      return answer ? [{ key: lastStep([move.uci], readPositionKey(at)!).key, answer }] : [];
+      return answer ? [{ key: lastStep([move.uci], readPositionKey(at)).key, answer }] : [];
     });
     return sameTraps(boards).map((trap) =>
       trap.map(({ key }) => new Set(cleanLineEnds(walk, key))),

@@ -66,7 +66,7 @@ export function planBoards(pos: Chess, plan: Plan): Board[] {
   return [
     played.board.clone(),
     ...plan.routes.map(({ from, to }) => {
-      played.play(parseSquare(from)!, parseSquare(to)!);
+      played.play(parseSquare(from), parseSquare(to));
       return played.board.clone();
     }),
   ];

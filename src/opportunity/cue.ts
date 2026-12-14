@@ -103,7 +103,7 @@ export function lineCue(
  * the band's most played reply to 16.Ng5 is 16...Qxg5, it plays 16...Qf6.
  */
 export function payoffReplies(cue: Cue): ReplyChoice {
-  const steps = Array.from(playLine(cue.line, readPositionKey(cue.before)!));
+  const steps = Array.from(playLine(cue.line, readPositionKey(cue.before)));
   const next = new Map(cue.line.map((uci, n) => [steps[n].key, uci]));
   return (replies, keys) => {
     const uci = next.get(keys.at(-1)!);

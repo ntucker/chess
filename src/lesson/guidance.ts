@@ -767,7 +767,7 @@ function ideaTrap(shown: ShownIdea | undefined): MarkedTrap | undefined {
   return cached(ideaTraps, idea, at, () => {
     const [mistake, answer] = idea.moves;
     return mistake && answer
-      ? { board: lastStep([mistake], parsePositionKey(at)!).key, answer }
+      ? { board: lastStep([mistake], parsePositionKey(at)).key, answer }
       : undefined;
   });
 }
