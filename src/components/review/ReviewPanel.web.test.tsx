@@ -126,6 +126,7 @@ function review(
     showAnswer: () => {},
     side: undefined,
     toSide: () => {},
+    instead: () => {},
     showRare: () => {},
     shownLine: [],
     tryFailure: undefined,
@@ -237,11 +238,16 @@ describe('ReviewPanel', () => {
     });
   });
 
-  it('previews a row on the board when pointed at', () => {
+  it("previews a row on the board when pointed at, and plays Stockfish's in place of the move", () => {
     const point = jest.fn();
-    render(review(3, [0, 1, 2, 3], { point }), (host) => {
+    const instead = jest.fn();
+    render(review(3, [0, 1, 2, 3], { point, instead }), (host) => {
+      act(() => button(host, /^Qh5/)!.click());
+      expect(point).toHaveBeenCalledWith('d1h5');
+      act(() => button(host, /^Nf3/)!.focus());
+      expect(point).toHaveBeenLastCalledWith('g1f3');
       act(() => button(host, /^Nf3/)!.click());
-      expect(point).toHaveBeenCalledWith('g1f3');
+      expect(instead).toHaveBeenCalledWith('g1f3');
     });
   });
 

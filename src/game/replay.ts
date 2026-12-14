@@ -483,6 +483,25 @@ export function takenSquare(pos: Chess, { from, to }: NormalMove): Square | unde
   return piece?.color === opposite(pos.turn) && piece.role !== 'king' ? to : undefined;
 }
 
+/**
+ * The legal moves in `before` (as `analyze` gives `dests`) of the pieces that stand on the same
+ * square in `after`, a position one move on: the moves a drag on the board showing `after` can
+ * play in place of that move. Example: after 9.O-O, the queen's from d1; none for the king, which
+ * left e1.
+ */
+export function stillDests(before: string, after: string): Record<string, string[]> {
+  const pos = parsePosition(before)!;
+  const now = readBoardKey(after);
+  return Object.fromEntries(
+    [...chessgroundDests(pos)].filter(([from]) => {
+      const square = parseSquare(from);
+      const was = pos.board.get(square);
+      const is = now.get(square);
+      return is?.role === was?.role && is?.color === was?.color;
+    }),
+  );
+}
+
 /** The piece on `square` (a name like `e4`) in `fen`, if any. */
 export function pieceAt(fen: string, square: string): Piece | undefined {
   const index = parseSquare(square);

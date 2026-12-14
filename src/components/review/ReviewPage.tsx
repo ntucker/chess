@@ -201,9 +201,10 @@ function ReviewScreen({
             preview: preview === current.fen ? undefined : preview,
             orientation: learner,
             turnColor: current.turn,
-            // Off a retry, either side's move plays on: the game's own steps on, any other plays a side line.
-            movableColor: retrying ? learner : current.turn,
-            dests: current.dests,
+            // Off a retry, the side to move plays on (the game's own move steps on, any other plays a
+            // side line), and the side that played the board's move plays another in its place.
+            movableColor: retrying ? learner : review.insteadDests ? 'both' : current.turn,
+            dests: { ...current.dests, ...review.insteadDests },
             lastMove: current.move ? [current.move.from, current.move.to] : undefined,
             drawings: [
               ...lastMoveBadge(current.move?.to, sideShown ? sideShown.move.quality : moment.badge),
@@ -211,8 +212,10 @@ function ReviewScreen({
             ],
             check: current.check,
             onMove: (from, to) => {
-              const uci = dropMove(current.fen, from, to);
-              if (uci) (retrying ? review.play : review.explore)(uci);
+              // A piece of the side not to move plays in place of the board's move.
+              const instead = !(from in current.dests);
+              const uci = dropMove(instead ? pointedFrom! : current.fen, from, to);
+              if (uci) (retrying ? review.play : instead ? review.instead : review.explore)(uci);
             },
           }}
           evaluationReads={REVIEW_ENGINE}

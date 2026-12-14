@@ -26,6 +26,7 @@ import {
   playMove,
   positionKey,
   replay,
+  stillDests,
   takenRole,
   takenSquare,
   toUci,
@@ -260,6 +261,19 @@ describe('pieceAt', () => {
     expect(pieceAt(fen, 'e4')).toMatchObject({ role: 'pawn', color: 'white' });
     expect(pieceAt(fen, 'e2')).toBeUndefined();
     expect(pieceAt(fen, 'z9')).toBeUndefined();
+  });
+});
+
+describe('stillDests', () => {
+  it('gives the moves before a move of the pieces still where they stood', () => {
+    const [before, after] = replay(['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4', 'f8c5', 'e1g1']).slice(
+      -2,
+    );
+    const dests = stillDests(before.fen, after.fen);
+    expect(dests.d1).toEqual(['e2']);
+    // The king and rook moved; a knight's moves are still there.
+    expect([dests.e1, dests.h1, dests.f1]).toEqual([undefined, undefined, undefined]);
+    expect(dests.f3).toContain('g5');
   });
 });
 

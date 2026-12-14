@@ -89,6 +89,12 @@ export type ReviewAction =
       readonly shown?: Uci;
       readonly hiddenNext?: boolean;
     }
+  /**
+   * The learner plays `uci` in place of the move the board shows, as `explore` plays it from one
+   * move back: the game's, a try's or the answer's, or the side line's. Example: at 9.O-O, the
+   * queen dragged to b3 plays 9.Qb3 as a side line. On a retry it's a try.
+   */
+  | { readonly type: 'instead'; readonly uci: Uci; readonly hiddenNext?: boolean }
   /** Shows the `at`th move of the side line from `ply`; `goto` `ply` goes back to the game. */
   | { readonly type: 'side'; readonly at: number };
 
@@ -123,14 +129,10 @@ export function reviewReducer(state: ReviewScreen, action: ReviewAction): Review
       const ply = clampPly(action.ply, gameMoves(state.game));
       // From a side line, its own ply is the game's position it left.
       if (ply === state.ply && sideAt(state) === undefined) return state;
-      const { game, visited, tries, shown, lines } = state;
+      const { visited } = state;
       return {
-        game,
-        ply,
+        ...inGame(state, ply),
         visited: visited.has(ply) ? visited : new Set(visited).add(ply),
-        tries,
-        shown,
-        lines,
       };
     }
     case 'point':
@@ -164,6 +166,11 @@ export function reviewReducer(state: ReviewScreen, action: ReviewAction): Review
       };
     case 'explore':
       return explore(state, action);
+    case 'instead': {
+      if (state.board === 'retry') return reviewReducer(state, { type: 'try', uci: action.uci });
+      const back = oneBack(state);
+      return back ? explore(back, action) : state;
+    }
     case 'side': {
       const line = state.lines.get(state.ply);
       if (!line) return state;
@@ -171,6 +178,30 @@ export function reviewReducer(state: ReviewScreen, action: ReviewAction): Review
       return sideAt(state) === at ? state : onSide(state, state.ply, at);
     }
   }
+}
+
+/** The game's position at `ply`, with nothing in its place, keeping what the learner has played. */
+const inGame = (
+  { game, visited, tries, shown, lines }: ReviewScreen,
+  ply: number,
+): ReviewScreen => ({
+  game,
+  ply,
+  visited,
+  tries,
+  shown,
+  lines,
+});
+
+/**
+ * The board one move back from the move it shows, where `explore` plays the move in its place:
+ * the side line's move before, or the game's position it left; else the game's position before
+ * `ply`. None before the game's first move.
+ */
+function oneBack(state: ReviewScreen) {
+  const at = sideAt(state);
+  if (at !== undefined) return at > 1 ? onSide(state, state.ply, at - 1) : inGame(state, state.ply);
+  return state.ply > 0 ? inGame(state, state.ply - 1) : undefined;
 }
 
 /** The board on the `at`th move of the side line from `from`; the row pointed at stops previewing over it. */
@@ -191,7 +222,7 @@ const onSide = (state: ReviewScreen, from: number, at: number): ReviewScreen => 
  */
 function explore(
   state: ReviewScreen,
-  { uci, shown, hiddenNext }: Extract<ReviewAction, { type: 'explore' }>,
+  { uci, shown, hiddenNext }: Omit<Extract<ReviewAction, { type: 'explore' }>, 'type'>,
 ): ReviewScreen {
   const { board, ply, lines } = state;
   const at = sideAt(state);

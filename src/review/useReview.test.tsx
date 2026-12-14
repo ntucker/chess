@@ -288,6 +288,30 @@ describe('useReview', () => {
     expect(tried.shownLine).toEqual(['e2e4', 'e7e5', 'g1f3', 'a7a6']);
   });
 
+  it("plays a move in place of a moment's, dragged on its board, as a try while still hidden", async () => {
+    await render();
+    // 2...Nc6 is a blunder, as above.
+    await final(3, ['g8f6', 0.45], ['d7d6', 0.5]);
+    await final(4, ['f1b5', 0.7]);
+    await act(async () => reviews.at(-1)!.goto(4));
+    // Black's pieces still where they stood before 2...Nc6 move as they could there; the knight left b8.
+    const { insteadDests } = reviews.at(-1)!;
+    expect([insteadDests?.a7, insteadDests?.b8]).toEqual([['a5', 'a6'], undefined]);
+    await act(async () => reviews.at(-1)!.instead('a7a6'));
+    const tried = reviews.at(-1)!;
+    expect([tried.ply, tried.side, tried.current.move?.san]).toEqual([4, undefined, 'a6']);
+  });
+
+  it("plays Stockfish's move in place of a moment's in a side line once its answer shows", async () => {
+    await render(true, MOVES, { practice: false });
+    await final(3, ['g8f6', 0.45], ['d7d6', 0.5]);
+    await final(4, ['f1b5', 0.7]);
+    await act(async () => reviews.at(-1)!.goto(4));
+    await act(async () => reviews.at(-1)!.instead('g8f6'));
+    expect(reviews.at(-1)!.side).toMatchObject({ from: 3, at: 1 });
+    expect(reviews.at(-1)!.current.move?.san).toBe('Nf6');
+  });
+
   it('shows every answer of a game not played in Practice, where a move off the game plays a side line', async () => {
     await render(true, MOVES, { practice: false });
     // 2...Nc6 is a blunder, as above.
