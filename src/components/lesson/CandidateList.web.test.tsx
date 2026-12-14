@@ -434,6 +434,12 @@ describe('CandidateList', () => {
       density: 'comfortable',
     } as const;
     expect(rowTips(replyFirst)).toEqual(['lesson', '']);
+    const headingOf = (host: HTMLElement) => {
+      const outside = host.cloneNode(true) as HTMLElement;
+      outside.querySelectorAll('[role="button"]').forEach((row) => row.remove());
+      return tipsIn(outside);
+    };
+    expect(render({ shareTip: counted, rare: [], ...replyFirst }, headingOf)).toEqual('live');
   });
 
   it('says whose games the shares count once, on the top share, in a compact list', () => {

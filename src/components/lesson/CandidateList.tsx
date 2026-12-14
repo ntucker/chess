@@ -212,8 +212,8 @@ export function CandidateList({
     return { share: reply, tip, own: false };
   });
   const firstShare = rowShares.findIndex(({ share }) => share !== undefined);
-  // The heading names the source of the first row's own share where those show (a reply's
-  // says its own), else the top share's.
+  // The heading names the source of the first row's own share where those show, passing over
+  // a trap reply's share, whose row says its own; else the top share's.
   const headingTip = (rowShares.find(({ own }) => own) ?? rowShares[firstShare])?.tip;
   // Stockfish's top moves say in pawns how each changes the position; so does every judged row beside them.
   const showsEvaluations = rows.some((row) => row.engine && row !== engineBest);
