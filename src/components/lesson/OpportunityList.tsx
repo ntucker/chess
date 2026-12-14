@@ -30,7 +30,6 @@ import { type GuideOutline, guideOutline } from '@/lesson/opportunityGuide';
 import { opportunityKey, sameOpportunity } from '@/lesson/peek';
 import type { SetupPreview } from '@/lesson/view';
 import {
-  bandRated,
   bySource,
   type SavedSetup,
   savedKey,
@@ -38,6 +37,7 @@ import {
   sourceId,
   sourceShares,
 } from '@/opportunity/saved';
+import { bandRatings } from '@/lichess/explorer';
 import type { SetupRun } from '@/opportunity/useFinder';
 import type { ReplySource } from '@/opportunity/walk';
 import type { Mark, MarkedPositions } from '@/progress/progress';
@@ -458,7 +458,7 @@ function SourceChip({ source }: { readonly source: ReplySource }) {
 /** A source chip's words: whose replies, and what they are (counted games, or Maia's estimate). */
 function sourceChip(source: ReplySource) {
   const tip = `${sourceShares(source)} These rows rank apart from the guide's.`;
-  if (source.from === 'lichess') return { label: `lichess ${bandRated(source.band)}`, tip };
+  if (source.from === 'lichess') return { label: `lichess ${bandRatings(source.band)}`, tip };
   return {
     label: `Maia ${source.rating}`,
     tip: `${tip} Sign in with lichess to count real games.`,

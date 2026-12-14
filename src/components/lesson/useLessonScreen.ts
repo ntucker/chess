@@ -21,7 +21,7 @@ import {
 } from '@/lesson/guidance';
 import { candidateWords } from '@/lesson/candidateWords';
 import { countedBranches } from '@/lesson/guideWalk';
-import { type Lesson, type PositionKey, ratingBandIndex, type Uci } from '@/lesson/lesson';
+import { type Lesson, type PositionKey, type Uci } from '@/lesson/lesson';
 import { guideMarks } from '@/lesson/marks';
 import { lessonsFrom, openingsLesson, pickingMoves, sameLine, startsWith } from '@/lesson/openings';
 import {
@@ -30,7 +30,15 @@ import {
   type OpportunityGuide,
   type StepSources,
 } from '@/lesson/opportunityGuide';
-import { bandPlayers, candidates, opponentBand, pathNames, shareSource } from '@/lesson/select';
+import {
+  asksShares,
+  bandPlayers,
+  candidates,
+  explorerBand,
+  opponentBand,
+  pathNames,
+  shareSource,
+} from '@/lesson/select';
 import { initialScreen, screenReducer } from '@/lesson/screen';
 import { useLesson } from '@/lesson/useLesson';
 import {
@@ -40,7 +48,7 @@ import {
   type NotePlace,
 } from '@/lesson/view';
 import { rowFamily } from '@/opportunity/families';
-import { RATING_BANDS } from '@/lichess/explorer';
+import { useLichessShares } from '@/lichess/useLichessShares';
 import { MAIA_RATINGS } from '@/maia/ratings';
 import type { Cue } from '@/opportunity/cue';
 import {
@@ -55,7 +63,7 @@ import { useSetupFinder } from '@/opportunity/useFinder';
 import type { ReplySource } from '@/opportunity/walk';
 import { describeOpponent, isMaia, type Opponent } from '@/opponent/opponent';
 import type { Mark } from '@/progress/progress';
-import { getAccounts } from '@/resources/accounts';
+import { getLichessSignedIn } from '@/resources/accounts';
 import { getLesson, LessonIndexContext, type LessonId } from '@/resources/lesson';
 import { saveSetup, unsaveSetup, useSavedSetups } from '@/resources/savedSetups';
 import { opportunityHref, type PlayedGame, positionHref, reviewHref } from '@/review/address';
@@ -405,11 +413,22 @@ export function useLessonScreen({
       : null;
   // A pick's wait shows on its row, so the headline and the list stay put; a
   // wait with no row shown for it (Back or Forward, a hidden rare move) is the headline's.
+  const listed = list ? shownRows(list) : [];
   const loadingMove =
-    loading && list && shownRows(list).some(({ move }) => move.uci === pendingMove)
-      ? pendingMove
-      : undefined;
-  const moves: LessonScreenModel['moves'] = list && { ...list, loadingMove };
+    loading && listed.some(({ move }) => move.uci === pendingMove) ? pendingMove : undefined;
+  // With a lichess account, the shares of rows the lesson counts no games for
+  // (Stockfish's, the opportunities', a lone guide move's), asked at the board's
+  // position where the list would show them. The openings being picked list
+  // without counts, in the index's order (`withOpenings`), so none is asked there;
+  // nor, in a picked lesson, before the deferred `stepSources` say which rows are
+  // traps' counted replies.
+  const stepsIn = !picked || stepSources !== undefined;
+  const live = useLichessShares(
+    shownLine,
+    explorerBand(opponent),
+    !picking && stepsIn && asksShares(listed, guidance.steps),
+  );
+  const moves: LessonScreenModel['moves'] = list && { ...list, loadingMove, live };
 
   const { pastGuide, news, ...headline } = describeStatus(view, {
     picking,
@@ -647,13 +666,12 @@ function useLessonFinder(
   const [from, setFrom] = useState<{ readonly lesson: Lesson; readonly line: readonly Uci[] }>();
   const line = picked && from?.lesson === picked ? from.line : undefined;
   // Until the device answers, Maia's: a run starts only once the learner asks.
-  const signedIn = !!useDLE(getAccounts).data?.lichess;
+  const signedIn = !!useDLE(getLichessSignedIn).data;
   const source = useMemo((): ReplySource => {
     if (!signedIn) {
       return { from: 'maia', rating: isMaia(opponent) ? opponent : MAIA_RATINGS.at(-1)! };
     }
-    const band = ratingBandIndex(RATING_BANDS, describeOpponent(opponent).rating);
-    return { from: 'lichess', band: RATING_BANDS[band] };
+    return { from: 'lichess', band: explorerBand(opponent) };
   }, [signedIn, opponent]);
   const ask = useMemo(
     () => picked && line && { line, side: picked.side, source, lesson: picked },

@@ -23,7 +23,8 @@ import { candidateTone } from '@/lesson/drawings';
 import { shownRows } from '@/lesson/guidance';
 import type { PositionKey, Uci } from '@/lesson/lesson';
 import type { TrapStep } from '@/lesson/opportunityGuide';
-import { bookLabel, type Candidate } from '@/lesson/select';
+import { bookLabel, type Candidate, type LiveShares, replyShare, rowShare } from '@/lesson/select';
+import { sourceShares } from '@/opportunity/saved';
 import { hovers, keyboardFocused } from '@/board/pointer';
 import { Eyebrow, useLabelled } from '@/components/Eyebrow';
 import { Notation } from '@/components/Notation';
@@ -87,6 +88,8 @@ interface Props {
   readonly stepRows?: readonly Candidate[];
   /** Rare candidates, listed after the others while `rareShown`. */
   readonly rare: readonly Candidate[];
+  /** The shares asked for at the position for rows the guide doesn't count (`rowShare`). */
+  readonly live?: LiveShares;
   readonly rareShown: boolean;
   /** The learner shows or hides the rare rows. */
   readonly onShowRare: (shown: boolean) => void;
@@ -176,6 +179,7 @@ export function CandidateList({
   stepRows = [],
   rare,
   rareShown,
+  live,
   onShowRare,
   main,
   pointed,
@@ -193,19 +197,26 @@ export function CandidateList({
   const rows = shownRows({ candidates, engineBest, stepRows, rare, rareShown });
   // The guide's rows shown, whose shares are of the games at the position.
   const guideCount = candidates.length + (rareShown ? rare.length : 0);
-  // The guide's shares show only when it offers a choice: more than one of its rows.
-  const guideShares = guideCount > 1 && rows.some(({ share }) => share !== undefined);
-  // An opened guide's reply shows its share wherever it is listed: how likely the trap is.
-  // Each share's tip names whose games it counts.
-  const rowShares = rows.map(({ move, share }) => {
-    const step = steps?.get(move.uci);
-    if (guideShares && share !== undefined) return { share, tip: shareTip };
-    const reply = step?.kind === 'reply' ? step.share : undefined;
-    return { share: reply, tip: reply === undefined ? undefined : (replyShareTip ?? shareTip) };
+  const shares = rows.map((row) => rowShare(row, live));
+  const sharedRows = shares.filter(({ share }) => share !== undefined).length;
+  // Rows' shares show where they offer a choice: the guide's more than one row, or more than one row with a share.
+  const listShares = (guideCount > 1 && sharedRows > 0) || sharedRows > 1;
+  // An opened guide's reply shows its share wherever it is listed (how likely the trap is), over a
+  // share asked for live, as the guide says it. Each share's tip names whose games it counts.
+  const rowShares = rows.map(({ move }, n) => {
+    const { share, from } = shares[n];
+    const reply = replyShare(steps?.get(move.uci));
+    const replyFirst = from !== undefined && reply !== undefined;
+    if (listShares && share !== undefined && !replyFirst) {
+      return { share, tip: from ? sourceShares(from) : shareTip, own: true };
+    }
+    const tip = reply === undefined ? undefined : (replyShareTip ?? shareTip);
+    return { share: reply, tip, own: false };
   });
   const firstShare = rowShares.findIndex(({ share }) => share !== undefined);
-  // The heading names the guide's source where its shares show, else the top share's.
-  const headingTip = guideShares ? shareTip : rowShares[firstShare]?.tip;
+  // The heading names the source of the first row's own share where those show, passing over
+  // a trap reply's share, whose row says its own; else the top share's.
+  const headingTip = (rowShares.find(({ own }) => own) ?? rowShares[firstShare])?.tip;
   // Stockfish's top moves say in pawns how each changes the position; so does every judged row beside them.
   const showsEvaluations = rows.some((row) => row.engine && row !== engineBest);
   // Empty where Stockfish hasn't judged the move yet, so the column keeps its room.

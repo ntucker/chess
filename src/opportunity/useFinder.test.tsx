@@ -276,7 +276,7 @@ describe('useSetupFinder', () => {
     const asked: [number, string][] = [];
     jest.spyOn(explorer.getExplorerCounts, 'fetch').mockImplementation(async (band, key) => {
       asked.push([band, key]);
-      return counted;
+      return { band, position: key, ...counted };
     });
     await render({ ...ASK, source: { from: 'lichess', band: 1400 } });
     await analyse(STAFFORD, 'd2d3');
@@ -285,9 +285,12 @@ describe('useSetupFinder', () => {
   });
 
   it("asks the band's Maia network where too few of lichess's games reach a position", async () => {
-    jest
-      .spyOn(explorer.getExplorerCounts, 'fetch')
-      .mockImplementation(async () => ({ counts: { a7a6: 30 }, total: 40 }));
+    jest.spyOn(explorer.getExplorerCounts, 'fetch').mockImplementation(async (band, key) => ({
+      band,
+      position: key,
+      counts: { a7a6: 30 },
+      total: 40,
+    }));
     await render({ ...ASK, source: { from: 'lichess', band: 1400 } });
     await analyse(STAFFORD, 'd2d3');
     // 40 games are too few to judge: the 1400–1599 band's network, Maia 1500, stands in.

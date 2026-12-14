@@ -2,7 +2,13 @@ import { describe, expect, it, jest } from '@jest/globals';
 
 import { lineKeys } from '@/lesson/select';
 
-import { pacedExplorer, recordedCounts, REQUEST_INTERVAL_MS } from './explorer';
+import {
+  LANE_SETTLE_MS,
+  pacedExplorer,
+  recordedCounts,
+  REQUEST_INTERVAL_MS,
+  Superseded,
+} from './explorer';
 
 const [START] = lineKeys([]);
 /** After 1.e4 e5 2.Nf3 Nc6 3.Bc4 Nf6, where White may castle. */
@@ -82,6 +88,91 @@ describe('pacedExplorer', () => {
       await jest.advanceTimersByTimeAsync(70_000);
       expect([(await first).total, (await second).total]).toEqual([20, 20]);
       expect(sent).toEqual([0, 60_000, 60_000 + REQUEST_INTERVAL_MS]);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it("drops a lane's waiting question for a newer one, which takes its turn", async () => {
+    const answers: (() => void)[] = [];
+    const sent: string[] = [];
+    const waits: number[] = [];
+    const ask = pacedExplorer({
+      fetch: (url) =>
+        new Promise<Response>((resolve) => {
+          sent.push(new URL(String(url)).searchParams.get('ratings')!);
+          answers.push(() => resolve(answer(200, BODY)));
+        }),
+      sleep: async (ms) => void waits.push(ms),
+    });
+    const first = ask(START, 1400, undefined, 'board');
+    await new Promise((resolve) => setTimeout(resolve));
+    // Asked while the first waits for its answer: the board stepped on twice.
+    const skipped = ask(START, 1600, undefined, 'board');
+    const last = ask(START, 1800, undefined, 'board');
+    // Another lane's question, or one in none, is never dropped.
+    const other = ask(START, 1200);
+    answers[0]();
+    await first;
+    await expect(skipped).rejects.toBeInstanceOf(Superseded);
+    await new Promise((resolve) => setTimeout(resolve));
+    answers[1]();
+    await last;
+    await new Promise((resolve) => setTimeout(resolve));
+    answers[2]();
+    await other;
+    expect(sent).toEqual(['1400', '1800', '1200']);
+    // The first waits for the board to settle; the dropped question took no turn, so the
+    // newer one goes one interval after the first.
+    expect(waits[0]).toBeGreaterThan(LANE_SETTLE_MS - 100);
+    // (waits[1] is the dropped one's, which found at its turn that it was replaced.)
+    expect(waits[2] - waits[0]).toBeGreaterThan(REQUEST_INTERVAL_MS - 100);
+    expect(waits[2] - waits[0]).toBeLessThanOrEqual(REQUEST_INTERVAL_MS);
+  });
+
+  it("sends only where a lane's questions settle, when nothing else is out", async () => {
+    jest.useFakeTimers();
+    try {
+      const sent: string[] = [];
+      const ask = pacedExplorer({
+        fetch: async (url) => {
+          sent.push(new URL(String(url)).searchParams.get('ratings')!);
+          return answer(200, BODY);
+        },
+      });
+      // A move, and the reply to it half a second later.
+      const moved = expect(ask(START, 1400, undefined, 'board')).rejects.toBeInstanceOf(Superseded);
+      await jest.advanceTimersByTimeAsync(500);
+      const replied = ask(START, 1800, undefined, 'board');
+      await jest.advanceTimersByTimeAsync(LANE_SETTLE_MS);
+      await moved;
+      expect((await replied).total).toBe(20);
+      expect(sent).toEqual(['1800']);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it("drops a lane's question that a newer one replaced while it waited out a 429", async () => {
+    jest.useFakeTimers();
+    try {
+      const statuses = [429, 200];
+      const sent: string[] = [];
+      const ask = pacedExplorer({
+        fetch: async (url) => {
+          sent.push(new URL(String(url)).searchParams.get('ratings')!);
+          return answer(statuses.shift()!, BODY);
+        },
+      });
+      const refused = ask(START, 1400, undefined, 'board');
+      const dropped = expect(refused).rejects.toBeInstanceOf(Superseded);
+      await jest.advanceTimersByTimeAsync(1_000);
+      // The board moves on during the minute's pause.
+      const newer = ask(START, 1800, undefined, 'board');
+      await jest.advanceTimersByTimeAsync(70_000);
+      await dropped;
+      expect((await newer).total).toBe(20);
+      expect(sent).toEqual(['1400', '1800']);
     } finally {
       jest.useRealTimers();
     }
