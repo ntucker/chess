@@ -487,15 +487,15 @@ export function takenSquare(pos: Chess, { from, to }: NormalMove): Square | unde
  * The moves the side that played `move`, from `before` to `after`, had in its place, for a board
  * showing `after`: keyed by where each piece stands there, the one that moved by its new square
  * (`move.to`). Each piece's targets are where it could have gone from `before` instead, not moves
- * from where it stands now: after 2.Nf3, the knight on f3 has h3 (2.Nh3). A piece that moved
- * along with it (a castling rook) has none, and none goes onto a square the side's own pieces
- * hold in `after`, which the board couldn't show: after 2.Nf3, the queen has no f3.
- * `placeDrop` plays a drop on them.
+ * from where it stands now: after 2.Nf3, the knight on f3 has e2 and h3 (2.Ne2, 2.Nh3). A piece
+ * that moved along with it (a castling rook) has none; none goes onto a square the side's own
+ * pieces hold in `after`, which the board couldn't show (after 2.Nf3, the queen has no f3), nor
+ * plays `move` itself (after O-O, the king has no h1). `placeDrop` plays a drop on them.
  */
 export function placeDests(
   before: string,
   after: string,
-  move: { readonly from: string; readonly to: string },
+  move: { readonly uci: string; readonly from: string; readonly to: string },
 ): Record<string, string[]> {
   const pos = parsePosition(before)!;
   const now = readBoardKey(after);
@@ -505,7 +505,9 @@ export function placeDests(
       const was = pos.board.get(parseSquare(from));
       const is = now.get(parseSquare(from));
       const stands = from === move.from || (is?.role === was?.role && is?.color === was?.color);
-      const to = dests.filter(notOwn);
+      const to = dests.filter(
+        (dest) => notOwn(dest) && (from !== move.from || dropMove(before, from, dest) !== move.uci),
+      );
       return stands && to.length ? [[from === move.from ? move.to : from, to]] : [];
     }),
   );
