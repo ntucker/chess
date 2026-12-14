@@ -376,5 +376,5 @@ export const rankBy =
 export const byScore = rankBy<Find>(({ line, mistake }) => [...line, mistake]);
 
 /** Whether `find` leaves the punishing side clearly better where Act III ends: a find worth keeping. */
-export const keeps = (find: Find, limits: Pick<Limits, 'keepScore'> = LIMITS) =>
+const keeps = (find: Find, limits: Pick<Limits, 'keepScore'> = LIMITS) =>
   find.end >= limits.keepScore;

@@ -21,7 +21,7 @@ export interface Answer {
   readonly notes: readonly AnswerNote[];
 }
 
-export const NOTE_ABOUT = ['move', 'before', 'trap'] as const;
+const NOTE_ABOUT = ['move', 'before', 'trap'] as const;
 export type NoteAbout = (typeof NOTE_ABOUT)[number];
 
 export interface AnswerNote {
