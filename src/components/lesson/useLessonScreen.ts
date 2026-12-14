@@ -419,11 +419,12 @@ export function useLessonScreen({
   // With a lichess account, the shares of rows the lesson counts no games for
   // (Stockfish's, the opportunities', a lone guide move's), asked at the board's
   // position where the list would show them. The openings being picked list
-  // without counts, in the index's order (`withOpenings`), so none is asked there.
+  // without counts, in the index's order (`withOpenings`), so none is asked there;
+  // nor before the deferred `stepSources` say which rows are traps' counted replies.
   const live = useLichessShares(
     shownLine,
     explorerBand(opponent),
-    !picking && asksShares(listed, guidance.steps),
+    !picking && stepSources !== undefined && asksShares(listed, guidance.steps),
   );
   const moves: LessonScreenModel['moves'] = list && { ...list, loadingMove, live };
 
