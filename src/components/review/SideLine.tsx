@@ -37,7 +37,7 @@ export function SideLine({
             actions={[
               {
                 icon: 'arrow-undo',
-                tip: 'Back to the game: the arrows follow its moves again',
+                tip: 'Return to the game: the arrows follow its moves again',
                 onPress: () => goto(side.from),
               },
             ]}

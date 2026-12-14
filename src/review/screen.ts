@@ -36,23 +36,21 @@ export interface ReviewScreen {
    */
   readonly board?: 'retry' | 'try' | 'answer' | 'side';
   /**
-   * The moves the learner played on the board off the game. Kept when the
-   * board goes back to the game, whose moves the arrows then follow, until
-   * a move off the game starts another.
+   * The learner's side lines: the moves played on the board off the game,
+   * by the game's ply each leaves from. Example: at 3.Bb5, 3.Bc4 Bc5 is
+   * `4 => ['f1c4', 'f8c5']`. Each is kept when the board goes back to the
+   * game, whose moves the arrows then follow, until another line from the
+   * same position replaces it.
    */
-  readonly side?: SideLine;
+  readonly lines: ReadonlyMap<number, readonly Uci[]>;
+  /** The side line the board shows (`board` is `side`). */
+  readonly side?: SideAt;
 }
 
-/**
- * A line off the game: from the game's position at `from`, `moves` in
- * place of the game's. Example: at 3.Bb5 a learner playing 3.Bc4 Bc5
- * makes `{ from: 4, moves: ['f1c4', 'f8c5'], at: 2 }`.
- */
-export interface SideLine {
-  /** The game's ply it leaves from: `ReviewScreen.ply` while the board shows it. */
+/** A move of a side line (`ReviewScreen.lines`): its `at`th, from 1, of the line leaving from `from`. */
+export interface SideAt {
+  /** The game's ply the line leaves from: `ReviewScreen.ply` while the board shows it. */
   readonly from: number;
-  readonly moves: readonly Uci[];
-  /** How many of its moves the board shows while on it, from 1. */
   readonly at: number;
 }
 
@@ -78,8 +76,8 @@ export type ReviewAction =
    * side line starts with that move.
    */
   | { readonly type: 'explore'; readonly uci: Uci; readonly shown?: Uci }
-  /** Shows the side line's `at`th move, from 1; `goto` its `from` goes back to the game. */
-  | { readonly type: 'side'; readonly at: number };
+  /** Shows the `at`th move of the side line from `from`; `goto` its `from` goes back to the game. */
+  | ({ readonly type: 'side' } & SideAt);
 
 /** How long the board rests on a move before its positions go next. */
 export const DWELL_MS = 1000;
@@ -101,6 +99,7 @@ export const startReview = (game: string, ply = 0): ReviewScreen => ({
   visited: new Set(ply ? [ply] : []),
   tries: new Map(),
   shown: new Set(),
+  lines: new Map(),
 });
 
 export function reviewReducer(state: ReviewScreen, action: ReviewAction): ReviewScreen {
@@ -109,16 +108,16 @@ export function reviewReducer(state: ReviewScreen, action: ReviewAction): Review
       return action.game === state.game ? state : startReview(action.game, action.ply);
     case 'goto': {
       const ply = Math.max(0, Math.min(action.ply, gameMoves(state.game).length));
-      // From the side line, its own ply is the game's position it left.
-      if (ply === state.ply && state.board !== 'side') return state;
-      const { game, visited, tries, shown, side } = state;
+      // From a side line, its own ply is the game's position it left.
+      if (ply === state.ply && !state.side) return state;
+      const { game, visited, tries, shown, lines } = state;
       return {
         game,
         ply,
         visited: visited.has(ply) ? visited : new Set(visited).add(ply),
         tries,
         shown,
-        side,
+        lines,
       };
     }
     case 'point':
@@ -151,16 +150,19 @@ export function reviewReducer(state: ReviewScreen, action: ReviewAction): Review
     case 'explore':
       return explore(state, action.uci, action.shown);
     case 'side': {
-      const { side } = state;
-      if (!side) return state;
-      const at = Math.max(1, Math.min(action.at, side.moves.length));
-      return state.board === 'side' && at === side.at ? state : onSide(state, { ...side, at });
+      const { from } = action;
+      const line = state.lines.get(from);
+      if (!line) return state;
+      const at = Math.max(1, Math.min(action.at, line.length));
+      return state.side?.from === from && state.side.at === at
+        ? state
+        : onSide(state, { from, at });
     }
   }
 }
 
 /** The board on `side`, at its ply; the row pointed at stops previewing over it. */
-const onSide = (state: ReviewScreen, side: SideLine): ReviewScreen => ({
+const onSide = (state: ReviewScreen, side: SideAt): ReviewScreen => ({
   ...state,
   ply: side.from,
   board: 'side',
@@ -170,24 +172,30 @@ const onSide = (state: ReviewScreen, side: SideLine): ReviewScreen => ({
 });
 
 /**
- * Plays `uci` where the board is: on the side line, its next move goes on
- * along it, and any other cuts it there and plays on; on a try or the
- * answer, a side line starts with the move shown; in the game, the game's
- * move steps on, the side line's first move (where it left) goes back onto
- * it, and any other starts a new one.
+ * Plays `uci` where the board is: on a side line, after its move shown; on
+ * a try or the answer, after the move shown there in place of the game's;
+ * in the game, the game's own move steps on, and any other plays a side
+ * line from there. Nothing on a retry, where the move is a try.
  */
 function explore(state: ReviewScreen, uci: Uci, shown?: Uci): ReviewScreen {
-  const { side, board, ply } = state;
-  if (board === 'side' && side) {
-    const moves = side.moves[side.at] === uci ? side.moves : [...side.moves.slice(0, side.at), uci];
-    return onSide(state, { ...side, moves, at: side.at + 1 });
-  }
+  const { side, board, ply, lines } = state;
   if (board === 'retry') return state;
-  if ((board === 'try' || board === 'answer') && shown) {
-    return onSide(state, { from: ply - 1, moves: [shown, uci], at: 2 });
-  }
+  if (side) return playOn(state, side.from, lines.get(side.from)!.slice(0, side.at), uci);
+  if ((board === 'try' || board === 'answer') && shown) return playOn(state, ply - 1, [shown], uci);
   if (gameMoves(state.game)[ply] === uci)
     return reviewReducer(state, { type: 'goto', ply: ply + 1 });
-  if (side?.from === ply && side.moves[0] === uci) return onSide(state, { ...side, at: 1 });
-  return onSide(state, { from: ply, moves: [uci], at: 1 });
+  return playOn(state, ply, [], uci);
+}
+
+/**
+ * Shows `uci` after `before` in the side line from `from`: the line there
+ * goes on as it was where it already plays them, and is cut and played on
+ * where it doesn't.
+ */
+function playOn(state: ReviewScreen, from: number, before: readonly Uci[], uci: Uci) {
+  const played = [...before, uci];
+  const kept = state.lines.get(from);
+  const line = kept && played.every((move, n) => kept[n] === move) ? kept : played;
+  const lines = line === kept ? state.lines : new Map(state.lines).set(from, line);
+  return onSide({ ...state, lines }, { from, at: played.length });
 }

@@ -205,12 +205,12 @@ describe('ReviewPanel', () => {
         move: nf3,
         san: 'Nf3',
         comparison: compareMove(replay([...LINE.slice(0, 2), 'g1f3']), SEARCHED, 3, 'black'),
-        hidden: false,
+        hidden: undefined,
         failure: undefined,
         tryAgain: () => {},
       },
     };
-    const toSide = jest.fn();
+    const toSide = jest.fn<(at: number) => void>();
     const goto = jest.fn();
     render(review(2, [0, 1, 2], { side, toSide, goto }), (host) => {
       expect(heading(host)).toBe('Best move.');
@@ -220,14 +220,14 @@ describe('ReviewPanel', () => {
       // The waiting move is ringed, as on the scoresheet.
       act(() => button(host, /^Nc6, not judged yet$/)!.click());
       expect(toSide).toHaveBeenCalledWith(2);
-      act(() => button(host, /^Back to the game/)!.click());
+      act(() => button(host, /^Return to the game/)!.click());
       expect(goto).toHaveBeenCalledWith(2);
     });
     // Back at the position it left, the game's move shows, and the line waits to go back onto.
     render(review(2, [0, 1, 2], { side: { ...side, at: undefined, shown: undefined } }), (host) => {
       expect(host.textContent).not.toContain('Your line:');
       expect(button(host, /^2\.Nf3/)?.getAttribute('aria-selected')).not.toBe('true');
-      expect(button(host, /^Back to the game/)).toBeUndefined();
+      expect(button(host, /^Return to the game/)).toBeUndefined();
     });
   });
 

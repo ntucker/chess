@@ -27,14 +27,7 @@ import {
   reviewMoves,
   tally,
 } from './review';
-import {
-  DWELL_MS,
-  type ReviewScreen,
-  reviewedGame,
-  reviewReducer,
-  type SideLine,
-  startReview,
-} from './screen';
+import { DWELL_MS, type ReviewScreen, reviewedGame, reviewReducer, startReview } from './screen';
 
 /** The review judges with Stockfish lite whatever the settings say, as lessons do. */
 export const REVIEW_ENGINE = 'stockfish';
@@ -88,17 +81,24 @@ export function useReview({ moves, learner, lesson, opensAt, ended }: ReviewOf) 
   if (stored.game !== game) dispatch({ type: 'review', game, ply: startPly });
   const screen = stored.game === game ? stored : startReview(game, startPly);
   const { ply, dwelt } = screen;
+  // Leaving a side line rests on its ply afresh, as stepping onto it cleared the rest.
+  const onLine = screen.board === 'side';
   useEffect(() => {
     const timer = setTimeout(() => dispatch({ type: 'dwell', ply }), DWELL_MS);
     return () => clearTimeout(timer);
-  }, [ply]);
+  }, [ply, onLine]);
 
   // Kept by hand: the compiler doesn't keep `plies` past `useSearch`, and what each move
   // gives up (a search of every capture) should be worked out once a game, not each render.
   const plies = useMemo(() => replay(moves), [moves]);
   const givenUp = useMemo(() => movesGivenUp(plies), [plies]);
-  const { side } = screen;
-  const sideGame = useSideGame(moves, side);
+  // The side line offered: the one the board shows, or the one from the game's position shown.
+  const sideFrom = screen.side?.from ?? (!screen.board && screen.lines.has(ply) ? ply : undefined);
+  const sideGame = useSideGame(
+    moves,
+    sideFrom,
+    sideFrom === undefined ? undefined : screen.lines.get(sideFrom),
+  );
 
   const store = { ctrl, state };
   const played = judgeLine(store, lesson, { line: moves, plies, givenUp });
@@ -106,6 +106,13 @@ export function useReview({ moves, learner, lesson, opensAt, ended }: ReviewOf) 
   const leftAt = lesson && leftGuide(lesson, moves, learner, book);
   // The board's ply after each moment's move.
   const shownMoments = moments(judged, learner, leftAt).map((move) => move + 1);
+
+  /** Until when the moment at `at` hides Stockfish's moves, from the game's position before it. */
+  function hiddenAt(at: number) {
+    const { hidden, answer } = momentOf({ ...screen, ply: at, board: undefined }).moment;
+    if (!hidden) return undefined;
+    return answer ? ('until found' as const) : ('until judged' as const);
+  }
 
   // The moment shown: its tries, judged on the analyses after each.
   const { moment, tryLines, tryErrors } = momentOf(screen);
@@ -140,13 +147,13 @@ export function useReview({ moves, learner, lesson, opensAt, ended }: ReviewOf) 
   // The side line, judged as the game is, while the board shows it or the game's position it
   // left, where the learner can go back onto it.
   const offered =
-    side && sideGame && (screen.board === 'side' || (ply === side.from && !screen.board))
-      ? { ...side, ...sideGame, ...judgeLine(store, lesson, sideGame) }
+    sideGame && sideFrom !== undefined
+      ? { from: sideFrom, ...sideGame, ...judgeLine(store, lesson, sideGame) }
       : undefined;
-  // While the board shows it: the side line, with the ply it shows counted from the start.
+  // While the board shows it: the side line, with its move shown and that move's ply from the start.
   const onSide =
-    offered && screen.board === 'side'
-      ? { ...offered, shown: offered.from + offered.at }
+    offered && screen.side
+      ? { ...offered, at: screen.side.at, shown: offered.from + screen.side.at }
       : undefined;
 
   // The line the board shows and the positions along it: the side line's, at a moment the one
@@ -164,18 +171,31 @@ export function useReview({ moves, learner, lesson, opensAt, ended }: ReviewOf) 
   useSearch(REVIEW_ENGINE, searchedLine() ?? null);
   /**
    * The position Stockfish searches: a try waiting for its search, then the
-   * side line's move shown, as the learner waits for them; else the review's
-   * own next (`nextSearch`).
+   * side line's move shown and the rest of its moves still waiting, as the
+   * learner waits for them; else the review's own next (`nextSearch`).
    */
   function searchedLine() {
     if (moment.searching !== undefined) return tryLines[moment.searching];
-    const forSide = onSide && boardSearch({ ...onSide, moves: onSide.judged }, onSide.shown);
-    if (onSide && forSide !== undefined) return onSide.lines[forSide];
+    const forSide = offered && sideSearch(offered);
+    if (offered && forSide !== undefined) return offered.lines[forSide];
     const next = nextSearch({ moves: judged, book, analyses, learner, dwelt, failed });
     return next === undefined ? undefined : lines[next];
   }
 
+  /** The next position a side line's labels need: its move shown's first, then its first move still waiting's. */
+  function sideSearch(line: NonNullable<typeof offered>) {
+    const { judged: moves, book, analyses, failed } = line;
+    const input = { moves, book, analyses, failed };
+    const waiting = moves.slice(line.from).find(({ status }) => status === 'waiting');
+    return (
+      (onSide && boardSearch(input, onSide.shown)) ??
+      (waiting && boardSearch(input, waiting.ply + 1))
+    );
+  }
+
   const goto = (target: number) => dispatch({ type: 'goto', ply: target });
+  /** Shows the `at`th move of the side line offered. */
+  const toSide = (at: number) => offered && dispatch({ type: 'side', from: offered.from, at });
   const accuracy = (color: Color) => gameAccuracy(judged, final, book, color, failed);
   return {
     plies,
@@ -194,9 +214,7 @@ export function useReview({ moves, learner, lesson, opensAt, ended }: ReviewOf) 
           moves: onSide.line,
           ply: onSide.shown,
           goto: (target: number) =>
-            target > onSide.from
-              ? dispatch({ type: 'side', at: target - onSide.from })
-              : goto(target),
+            target > onSide.from ? toSide(target - onSide.from) : goto(target),
         }
       : { moves, ply, goto },
     /**
@@ -223,13 +241,12 @@ export function useReview({ moves, learner, lesson, opensAt, ended }: ReviewOf) 
           learner,
         ),
         /**
-         * Whether Stockfish's other moves stay hidden: at the side line's first
-         * move, standing in for the learner's move at a moment still hidden
-         * (`Moment.hidden`), as a try there would.
+         * Until when Stockfish's other moves stay hidden: at the side line's
+         * first move, in place of the learner's move at a moment still hidden
+         * (`Moment.hidden`), until a better move is found there or Show best,
+         * or until the game's move is judged.
          */
-        hidden:
-          onSide.at === 1 &&
-          momentOf({ ...screen, ply: onSide.from + 1, board: undefined }).moment.hidden,
+        hidden: onSide.at === 1 ? hiddenAt(onSide.from + 1) : undefined,
         /** Why a search its label needs gave up, when one did. */
         failure: onSide.failure(onSide.shown),
         /** Searches again the positions its label needs whose search gave up. */
@@ -269,12 +286,23 @@ export function useReview({ moves, learner, lesson, opensAt, ended }: ReviewOf) 
     /** Show best: shows the moment's answer. */
     showAnswer: () => dispatch({ type: 'show answer' }),
     /**
-     * Plays `uci` on the board anywhere but on a retry (`play` there): the game's own move steps on,
-     * any other plays on in the side line (`explore`, screen.ts).
+     * Plays `uci` on the board, but for a retry's try (`play`): the game's own move steps on, any
+     * other plays on in a side line (`explore`, screen.ts) or, before a moment still hidden, tries it.
      */
-    explore: (uci: Uci) => dispatch({ type: 'explore', uci, shown: moment.shownMove }),
+    explore(uci: Uci) {
+      // At the move before a moment still hidden, another move is a try at it, as after Retry.
+      const next =
+        !screen.board &&
+        plies[ply + 1]?.move?.uci !== uci &&
+        momentOf({ ...screen, ply: ply + 1 }).moment;
+      if (next && next.canRetry && next.hidden) {
+        dispatch({ type: 'goto', ply: ply + 1 });
+        dispatch({ type: 'retry' });
+        dispatch({ type: 'try', uci });
+      } else dispatch({ type: 'explore', uci, shown: moment.shownMove });
+    },
     /** Shows the side line's `at`th move, from 1. */
-    toSide: (at: number) => dispatch({ type: 'side', at }),
+    toSide,
     /** Why the search after the latest try at the moment shown gave up, when it did. */
     tryFailure: tryErrors.at(-1),
     /** Searches again the positions after the moment's tries whose search gave up. */
@@ -351,15 +379,19 @@ function judgeLine(
 /**
  * The side line from the start: its moves, the positions along them, and
  * what each move gives up. Kept by hand like the game's, since it changes
- * only as the learner steps or plays on it, not as analyses land.
+ * only as the learner plays on it, not as analyses land or the board steps.
  */
-function useSideGame(moves: readonly Uci[], side: SideLine | undefined): Line | undefined {
+function useSideGame(
+  moves: readonly Uci[],
+  from: number | undefined,
+  played: readonly Uci[] | undefined,
+): Line | undefined {
   return useMemo(() => {
-    if (!side) return undefined;
-    const line = [...moves.slice(0, side.from), ...side.moves];
+    if (from === undefined || !played) return undefined;
+    const line = [...moves.slice(0, from), ...played];
     const plies = replay(line);
     return { line, plies, givenUp: movesGivenUp(plies) };
-  }, [moves, side]);
+  }, [moves, from, played]);
 }
 
 /** A review on a page: what `useReview` returns. */

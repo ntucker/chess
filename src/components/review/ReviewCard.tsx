@@ -60,7 +60,7 @@ function SideMoveCard({
       comparison={shown.comparison}
       quality={move.quality}
       qualityDetail={lossDetail(move)}
-      hidden={shown.hidden ? 'until retry' : undefined}
+      hidden={shown.hidden}
       playOn={playOnHref(review.shownLine, learner, lesson)}
       pointed={review.pointed}
       onPoint={review.point}

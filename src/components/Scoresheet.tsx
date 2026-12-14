@@ -320,8 +320,6 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
   },
   number: { width: 36, textAlign: 'right', paddingRight: 10, fontFamily: fonts.mono },
-  // Overrides the theme's 2px focus-ring offset: 1px out, the 2px ring fits
-  // in the 4px between cells.
   rowCell: { flex: 1 },
   cell: {
     flexDirection: 'row',
@@ -332,6 +330,8 @@ const styles = StyleSheet.create({
     borderColor: 'transparent',
     paddingHorizontal: 9,
     paddingVertical: 4,
+    // Overrides the theme's 2px focus-ring offset: 1px out, the 2px ring fits
+    // in the 4px between cells.
     outlineOffset: 1,
   },
   san: { fontFamily: fonts.mono, fontSize: 15 },
