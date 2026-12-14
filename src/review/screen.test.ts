@@ -97,6 +97,12 @@ describe('reviewReducer', () => {
     expect(played.lines.get(2)).toEqual(['f1c4', 'f8c5']);
   });
 
+  it("follows the game's underpromotion when the board's queen lands on its square", () => {
+    const promoted = startReview('white e2e4 d7d5 e4d5 c7c6 d5c6 g8f6 c6b7 b8d7 b7a8n');
+    const before = reviewReducer(promoted, { type: 'goto', ply: 8 });
+    expect(reviewReducer(before, { type: 'explore', uci: 'b7a8q' }).ply).toBe(9);
+  });
+
   it('steps along the side line, and back to the game, whose moves the arrows follow again', () => {
     const played = [
       { type: 'goto', ply: 2 },

@@ -187,7 +187,8 @@ function explore(
   if (at !== undefined) return playOn(state, ply, lines.get(ply)!.slice(0, at), uci);
   if ((board === 'try' || board === 'answer') && shown) return playOn(state, ply - 1, [shown], uci);
   const next = reviewReducer(state, { type: 'goto', ply: ply + 1 });
-  if (gameMoves(state.game)[ply] === uci) return next;
+  // The board promotes to a queen: a move between the game's squares is the game's, whatever it became.
+  if (gameMoves(state.game)[ply]?.slice(0, 4) === uci.slice(0, 4)) return next;
   // The first move of the line kept from here goes back onto it; any other is a try.
   if (hiddenNext && lines.get(ply)?.[0] !== uci) {
     const retrying = reviewReducer(next, { type: 'retry' });
