@@ -400,7 +400,8 @@ export const listsTopMoves = (view: LessonView, mode: LessonMode) =>
   mode === 'explore' && view.place !== 'inside';
 
 /**
- * The row to search where it leads next, for its verdict: one Stockfish
+ * The row of a list (the lesson's, or the review's guide list, which has
+ * only the guide's rows) to search where it leads next, for its verdict: one Stockfish
  * rates, listed or pointed at or dragged, whose verdict is missing or is a
  * mistake without the reply that punishes it (its `refutation`). It waits
  * until the board's own searches are done (`ready`: its analysis final, its
@@ -411,7 +412,8 @@ export const listsTopMoves = (view: LessonView, mode: LessonMode) =>
  * again); then the first not searched.
  */
 export function verdictSearch(
-  shown: Guidance,
+  shown: Pick<Guidance, 'candidates' | 'rare' | 'verdicts'> &
+    Partial<Pick<Guidance, 'stepRows' | 'top' | 'preview'>>,
   rareShown: boolean,
   ready: boolean | undefined,
   searchOf: (uci: Uci) => SearchState,
@@ -422,7 +424,7 @@ export function verdictSearch(
   // may still be coming, and its own rows only where useLesson rates them
   // (`topMistakes`), which gives them a verdict from the board's analysis.
   const guideRows = new Set(
-    [...shown.candidates, ...shown.stepRows, ...shown.rare].map(({ move }) => move.uci),
+    [...shown.candidates, ...(shown.stepRows ?? []), ...shown.rare].map(({ move }) => move.uci),
   );
   const rated = (uci: Uci) => guideRows.has(uci) || verdicts.has(uci);
   // A mistake judged from the board's own analysis keeps searching where it
@@ -433,8 +435,8 @@ export function verdictSearch(
   };
   const listed = [
     ...shown.candidates,
-    ...shown.stepRows,
-    ...shown.top,
+    ...(shown.stepRows ?? []),
+    ...(shown.top ?? []),
     ...(rareShown ? shown.rare : []),
   ];
   // A move pointed at or dragged searches even off the list, as a rare one the list hides.

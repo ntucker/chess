@@ -17,7 +17,11 @@ export interface ReviewScreen {
   readonly ply: number;
   /** The move of the Stockfish row pointed at, previewed on the board. */
   readonly pointed?: Uci;
-  /** The position whose guide list shows its rare rows (`Guidance.rare`), as the lesson's list does. */
+  /**
+   * The position whose guide list shows its rare rows (`Guidance.rare`).
+   * Going to any ply ends it, so each move's list starts with them hidden,
+   * as the lesson's does.
+   */
   readonly rareAt?: PositionKey;
   /** Every ply the board has shown, so Next moment skips the moments seen. */
   readonly visited: ReadonlySet<number>;
