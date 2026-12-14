@@ -27,16 +27,11 @@ an adversarial review: [design doc](https://claude.ai/artifact/NuWRdeFy8bWp91bsu
 - It opens on "The reviews are coming in…" with the graph and a count; "First moment" lights up as
   soon as one is confirmed; the verdict and accuracies arrive when the game is checked.
 - Nothing stored but the page's reducer (move shown, pointed-at row, tries and answers shown per
-  moment, moments visited, failed positions, side lines); labels, moments, tally, accuracy and search order are
+  moment, moments visited, failed positions); labels, moments, tally, accuracy and search order are
   pure functions of those, the moves and the analyses in the store, in `src/review/`. `useReview.ts`
   is its only React.
 - Retry first: on the learner's mistake the best move stays hidden until they retry or press Show
   best. Three fixed actions (Retry, Show best, Next moment), disabled when they do nothing.
-- Side lines (added 2026-12-14, PR #446): a move dragged on the board other than the game's starts
-  the learner's line off the game, judged as the game's moves are; one line is kept per position it
-  leaves. Stepping back past its first move returns to the game, and forward then follows the game.
-  Before a moment whose answer is still hidden, another move is a try at it instead. Retry and Show
-  best do nothing on a side line.
 - Explanations live in tooltips, icons over text.
 
 ## Pieces
