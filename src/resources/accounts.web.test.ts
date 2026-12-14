@@ -12,6 +12,7 @@ import {
   signInLichess,
   signOutLichess,
 } from './accounts';
+import { getBandShares } from './bandShares';
 import { getExplorerCounts } from './explorer';
 import { LichessTokens } from './lichessTokens';
 
@@ -22,8 +23,11 @@ jest.mock('@/lichess/explorer', () => {
   return { ...actual, pacedExplorer: () => actual.pacedExplorer({ sleep: async () => {} }) };
 });
 
-/** After 1.e4 e5 2.Nf3 Nc6 3.Bc4 Nf6, where White may castle. */
-const CASTLES = lineKeys(['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4', 'g8f6']).at(-1)!;
+jest.mock('@/maia/engine', () => ({}));
+
+/** 1.e4 e5 2.Nf3 Nc6 3.Bc4 Nf6, after which White may castle. */
+const CASTLING_LINE = ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4', 'g8f6'];
+const CASTLES = lineKeys(CASTLING_LINE).at(-1)!;
 const GRANT = {
   code: 'code',
   codeVerifier: 'verifier',
@@ -166,6 +170,18 @@ describe('lichess account on the device', () => {
     await controller.fetch(signInLichess, GRANT);
     await shown();
     expect(failed()).toBeUndefined();
+  });
+
+  it("signs out when the explorer refuses the lesson list's question too", async () => {
+    localStorage.setItem(
+      'accounts',
+      JSON.stringify({ version: 1, lichess: { username: 'learner', token: 'lip_token' } }),
+    );
+    answers = [async () => ({ ok: false, status: 401 }) as Response, json({})];
+    const { controller, shown } = newStore();
+    await controller.fetch(getAccounts);
+    await expect(controller.fetch(getBandShares, 1400, CASTLING_LINE)).rejects.toThrow('401');
+    expect((await shown())?.lichess).toBeUndefined();
   });
 
   it('asks again with the new token when one from before signing in again is refused', async () => {

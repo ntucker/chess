@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
-import { DataProvider } from '@data-client/react';
+import { DataProvider, getDefaultManagers } from '@data-client/react';
 import { act } from 'react';
 import { createRoot, type Root } from 'test-renderer';
 
@@ -8,7 +8,9 @@ import type { Uci } from '@/lesson/lesson';
 import type { LiveShares } from '@/lesson/select';
 import { lineKeys } from '@/lesson/select';
 import * as accounts from '@/resources/accounts';
+import { Superseded } from '@/lichess/explorer';
 import { getBandShares } from '@/resources/bandShares';
+import { LichessTokens } from '@/resources/lichessTokens';
 
 import { useLichessShares } from './useLichessShares';
 
@@ -41,7 +43,7 @@ const render = (wanted = true, inFront = true) =>
   act(async () => {
     root ??= createRoot();
     root.render(
-      <DataProvider>
+      <DataProvider managers={() => [new LichessTokens(), ...getDefaultManagers()]}>
         <InFront value={inFront}>
           <Shares wanted={wanted} />
         </InFront>
@@ -94,6 +96,32 @@ describe('useLichessShares', () => {
       shares: { a7a6: 0.7, h7h6: 0.3 },
       source: { from: 'maia', rating: 1500 },
     });
+  });
+
+  it('keeps the shares it has while the screen is behind another, asking nothing', async () => {
+    signIn(ACCOUNT);
+    await render();
+    await render(true, false);
+    expect(asked).toHaveLength(1);
+    expect(shown.at(-1)?.source).toEqual({ from: 'lichess', band: 1400 });
+  });
+
+  it('asks again where the board is when its question was dropped', async () => {
+    signIn(ACCOUNT);
+    // Dropped while it waited: the board left and came back, sharing the request.
+    const fetched = jest.mocked(getBandShares.fetch);
+    const answer = fetched.getMockImplementation()!;
+    fetched.mockImplementationOnce(async (band, line) => {
+      asked.push([band, line]);
+      throw new Superseded(`${band}`);
+    });
+    fetched.mockImplementation(answer);
+    await render();
+    expect(asked).toEqual([
+      [1400, LINE],
+      [1400, LINE],
+    ]);
+    expect(shown.at(-1)?.source).toEqual({ from: 'lichess', band: 1400 });
   });
 
   it.each([

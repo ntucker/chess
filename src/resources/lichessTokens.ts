@@ -2,7 +2,7 @@ import { actionTypes, type Manager, type Middleware } from '@data-client/react';
 
 import type { Accounts } from '@/accounts/accounts';
 import type { PositionKey } from '@/lesson/lesson';
-import { ExplorerRefusal } from '@/lichess/explorer';
+import { ExplorerRefusal, Superseded } from '@/lichess/explorer';
 
 import { getAccounts, signInLichess, signOutLichess } from './accounts';
 import { getExplorerCounts } from './explorer';
@@ -12,10 +12,13 @@ import { getExplorerCounts } from './explorer';
  * when the explorer refuses the account's token (401: the learner revoked it
  * on lichess, or it expired), so the finder goes back to Maia's estimates
  * and the lesson list stops asking, rather than failing at every position;
- * only a refusal of the token saved now arrives as one (`askCounts`). And when an account is signed in,
- * here or in another tab, it forgets the answers that failed: the finder
- * doesn't ask again for a failed answer by itself, so this lets it ask with
- * the new token.
+ * only a refusal of the token saved now arrives as one (`askCounts`). And
+ * when an account is signed in, here or in another tab, it forgets the
+ * finder's failed answers (`getExplorerCounts`): the finder doesn't ask again
+ * for a failed answer by itself, so this lets it ask with the new token. The
+ * lesson list's reads (`getBandShares`) ask again once a failure expires,
+ * and at once for a question the explorer dropped for a newer one
+ * (`Superseded`).
  */
 export class LichessTokens implements Manager {
   /** The explorer's failed answers by key, with what they asked. */
@@ -42,6 +45,11 @@ export class LichessTokens implements Manager {
         void controller.invalidate(getExplorerCounts, ...args);
       this.failed.clear();
     }
+    // The board may have come back to a question it left, sharing its request:
+    // once the drop is in the store and its request settled (`NetworkManager`,
+    // after this), whatever still reads it asks again.
+    if (action.error && action.response instanceof Superseded)
+      return next(action).then(() => controller.invalidate(action.endpoint, ...action.args));
     return next(action);
   };
 
