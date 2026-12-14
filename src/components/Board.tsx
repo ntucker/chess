@@ -45,7 +45,10 @@ export interface BoardProps {
   readonly fen: string;
   readonly orientation: Color;
   readonly turnColor: Color;
-  /** Whose pieces can be moved, `both` sides' by their `dests`; none while it's not the player's turn. */
+  /**
+   * Whose pieces can be moved: one side's, none while it's not the player's turn, or `both`
+   * sides' by their `dests`.
+   */
   readonly movableColor?: Color | 'both';
   /** Legal destinations by origin square. */
   readonly dests: Record<string, string[]>;

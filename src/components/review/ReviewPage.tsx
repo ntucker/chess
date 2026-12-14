@@ -212,10 +212,13 @@ function ReviewScreen({
             ],
             check: current.check,
             onMove: (from, to) => {
-              // A piece of the side not to move plays in place of the board's move.
-              const instead = !(from in current.dests);
-              const uci = dropMove(instead ? pointedFrom! : current.fen, from, to);
-              if (uci) (retrying ? review.play : instead ? review.instead : review.explore)(uci);
+              // The side to move plays on (a try on a retry); the other plays in place of the board's move.
+              const [fen, play] =
+                from in current.dests
+                  ? [current.fen, retrying ? review.play : review.explore]
+                  : [pointedFrom, review.instead];
+              const uci = fen && dropMove(fen, from, to);
+              if (uci) play(uci);
             },
           }}
           evaluationReads={REVIEW_ENGINE}

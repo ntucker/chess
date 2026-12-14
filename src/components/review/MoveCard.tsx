@@ -4,9 +4,9 @@ import { Fragment, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import type { ReviewQuality } from '@/analysis/quality';
-import { hovers } from '@/board/pointer';
 import { Eyebrow, useLabelled } from '@/components/Eyebrow';
 import { PointingArea } from '@/components/lesson/PointingArea';
+import { usePreviewPress } from '@/components/lesson/usePreviewPress';
 import { onPlainPress, usePushUnlessNavigating } from '@/components/navigation';
 import { Notation } from '@/components/Notation';
 import { qualityTip, TippedBadge } from '@/components/QualityBadge';
@@ -369,6 +369,7 @@ function Row({ move, badge, spoken, pointed, onPoint, onPlay }: RowProps) {
   const { theme } = useTheme();
   const { uci, san, change } = move;
   const point = () => onPoint(uci);
+  const previewPress = usePreviewPress(point, () => onPoint(undefined), pointed);
   const [hinted, hintText] = useSpokenHint(
     onPlay ? 'Plays this move' : 'Shows this move on the board',
   );
@@ -377,12 +378,8 @@ function Row({ move, badge, spoken, pointed, onPoint, onPlay }: RowProps) {
       accessibilityRole="button"
       accessibilityLabel={[san, spoken, change?.description].filter(Boolean).join(', ')}
       {...hinted}
+      {...previewPress}
       onPress={onPlay ? () => onPlay(uci) : point}
-      onLongPress={point}
-      onFocus={point}
-      onPointerMove={({ nativeEvent }) => {
-        if (!pointed && hovers(nativeEvent.pointerType)) point();
-      }}
       style={[
         styles.row,
         pointed && { backgroundColor: theme.semantic.color.tones.neutral.subtle },

@@ -200,8 +200,19 @@ const inGame = (
  */
 function oneBack(state: ReviewScreen) {
   const at = sideAt(state);
-  if (at !== undefined) return at > 1 ? onSide(state, state.ply, at - 1) : inGame(state, state.ply);
-  return state.ply > 0 ? inGame(state, state.ply - 1) : undefined;
+  if (at !== undefined && at > 1) return onSide(state, state.ply, at - 1);
+  const ply = gameBack(state);
+  return ply === undefined ? undefined : inGame(state, ply);
+}
+
+/**
+ * The game's position one move back from the board's move (`oneBack`), unless that is on the
+ * side line: the one an `instead` plays from, whose next move may be a moment still hidden.
+ */
+export function gameBack(state: Pick<ReviewScreen, 'ply' | 'board'>) {
+  const at = sideAt(state);
+  if (at !== undefined) return at === 1 ? state.ply : undefined;
+  return state.ply > 0 ? state.ply - 1 : undefined;
 }
 
 /** The board on the `at`th move of the side line from `from`; the row pointed at stops previewing over it. */

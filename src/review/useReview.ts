@@ -37,6 +37,7 @@ import { guideAt, momentAt } from './retry';
 import { labelPositions, lostPosition, moments, nextMoment, reviewMoves, tally } from './review';
 import {
   DWELL_MS,
+  gameBack,
   type ReviewScreen,
   reviewedGame,
   reviewReducer,
@@ -247,6 +248,9 @@ export function useReview({ moves, learner, lesson, guessed, opensAt, practice, 
   const current = analyze(shownPlies[shownAt]);
   // The position the move card's moves are played from: before the board's move.
   const pointedFrom = onSide ? onSide.plies[onSide.shown - 1].fen : plies[ply - 1]?.fen;
+  const retrying = moment.board === 'retry';
+  const insteadDests =
+    retrying || pointedFrom === undefined ? undefined : stillDests(pointedFrom, current.fen);
 
   useSearch(REVIEW_ENGINE, searchedLine() ?? null);
   /**
@@ -312,10 +316,7 @@ export function useReview({ moves, learner, lesson, guessed, opensAt, practice, 
      * played it, from `pointedFrom`, for its pieces still where they stood (`stillDests`). None on
      * a retry, whose board is already back before the move, or before the game's first move.
      */
-    insteadDests:
-      moment.board === 'retry' || pointedFrom === undefined
-        ? undefined
-        : stillDests(pointedFrom, current.fen),
+    insteadDests,
     /** What each side is up and has taken by the position the board shows (`captures`). */
     captures: captures(shownPlies, shownAt),
     /** The moves to the position the board shows: the game's to `ply`, at a moment its retry's, or the side line's. */
@@ -426,13 +427,8 @@ export function useReview({ moves, learner, lesson, guessed, opensAt, practice, 
      * before it, as `explore` plays there, or as a try on a retry.
      */
     instead(uci: Uci) {
-      // The game's position the board goes back to, unless that is on the side line.
-      const back = lineAt === undefined ? ply - 1 : lineAt === 1 ? ply : undefined;
-      dispatch({
-        type: 'instead',
-        uci,
-        hiddenNext: back !== undefined && back >= 0 && hiddenNextAt(back),
-      });
+      const back = gameBack(screen);
+      dispatch({ type: 'instead', uci, hiddenNext: back !== undefined && hiddenNextAt(back) });
     },
     /** Shows the side line's `at`th move, from 1. */
     toSide,
