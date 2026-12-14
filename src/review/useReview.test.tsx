@@ -167,4 +167,42 @@ describe('useReview', () => {
     expect(captures.material.white).toEqual({ pieces: ['pawn'], lead: 1 });
     expect(captures.taken).toEqual({ white: ['pawn'], black: [] });
   });
+
+  it("tries a move other than the game's at the position before a moment still hidden", async () => {
+    await render();
+    // 2...Nc6 is a blunder, as above; its better moves show only once found.
+    await final(3, ['g8f6', 0.45], ['d7d6', 0.5]);
+    await final(4, ['f1b5', 0.7]);
+    await act(async () => reviews.at(-1)!.goto(3));
+    await act(async () => reviews.at(-1)!.explore('a7a6'));
+    const tried = reviews.at(-1)!;
+    expect([tried.ply, tried.side]).toEqual([4, undefined]);
+    expect(tried.current.move?.san).toBe('a6');
+    expect(tried.shownLine).toEqual(['e2e4', 'e7e5', 'g1f3', 'a7a6']);
+  });
+
+  it('plays a side line on the board, searches and judges its move shown, and steps back to the game', async () => {
+    await render();
+    // 1...e5 2.Nf3: White's expected score 0.45 at either.
+    await final(2, ['g1f3', 0.45], ['f1c4', 0.47]);
+    await act(async () => reviews.at(-1)!.goto(2));
+    await act(async () => reviews.at(-1)!.explore('b1c3'));
+    const onSide = reviews.at(-1)!;
+    expect(onSide.current.move?.san).toBe('Nc3');
+    expect(onSide.shownLine).toEqual(['e2e4', 'e7e5', 'b1c3']);
+    expect(onSide.steps).toMatchObject({ moves: ['e2e4', 'e7e5', 'b1c3'], ply: 3 });
+    // Stockfish didn't list 2.Nc3: the position after it goes first, as the learner waits for its label.
+    expect(onSide.side?.shown?.move.status).toBe('waiting');
+    expect(mockSearched.at(-1)).toBe('e2e4 e7e5 b1c3');
+    await finalOf(['e2e4', 'e7e5', 'b1c3'], 3, ['g8f6', 0.47]);
+    expect(reviews.at(-1)!.side?.shown?.move).toMatchObject({ mover: 'white', status: 'judged' });
+    expect(reviews.at(-1)!.side?.moves.map(({ san }) => san)).toEqual(['Nc3']);
+    // The stepper's back goes to the game's position it left; forward then follows the game.
+    await act(async () => reviews.at(-1)!.steps.goto(2));
+    expect(reviews.at(-1)!.side).toMatchObject({ from: 2, at: undefined });
+    expect(reviews.at(-1)!.steps.moves).toEqual(MOVES);
+    await act(async () => reviews.at(-1)!.steps.goto(3));
+    expect(reviews.at(-1)!.current.move?.san).toBe('Nf3');
+    expect(reviews.at(-1)!.side).toBeUndefined();
+  });
 });
