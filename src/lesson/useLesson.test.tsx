@@ -32,6 +32,7 @@ jest.mock('@/resources/opponent', () => ({
   useWarmOpponent: (opponent: unknown) => mockWarmed.push(opponent),
 }));
 jest.mock('@/engine/demand', () => mockStandIns().demand);
+jest.mock('@/lichess/useLichessShares', () => mockStandIns().lichessShares);
 const mockFetch = jest.fn(async (..._args: unknown[]) => {});
 jest.mock('@data-client/react', () => mockStandIns().dataClient(() => ({ fetch: mockFetch })));
 const mockSettings = { ...DEFAULT_SETTINGS, auto: false };

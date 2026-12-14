@@ -9,7 +9,9 @@ import type { SquareName } from 'chessops/types';
 import type { BookLabel, BookLabels } from '@/analysis/quality';
 import { type AnalysisLine, type MoveChange, moveChange } from '@/evaluation/evaluation';
 import { parsePositionKey, playLine, playMove, positionKey } from '@/game/replay';
+import { RATING_BANDS } from '@/lichess/explorer';
 import { describeOpponent, isMaia, type Opponent } from '@/opponent/opponent';
+import type { ReplySource } from '@/opportunity/walk';
 import { listed } from '@/words';
 
 import {
@@ -60,6 +62,12 @@ export interface Candidate {
    * undefined when the band has no games for this move or for any of them.
    */
   readonly share?: number;
+  /**
+   * Where `share` comes from when the lesson doesn't count the move and the
+   * board's position was asked about since (`withLiveShares`): lichess's
+   * explorer, or Maia's estimate where too few games reach the position.
+   */
+  readonly shareFrom?: ReplySource;
   /**
    * An opponent's move played under `RARE_SHARE` of the time, in a long list
    * (see `rareLast`): the list shows it only when asked, and the board's
@@ -218,6 +226,37 @@ export function bookMoves(lesson: Lesson, line: readonly Uci[]): BookLabels {
   const keys = lineKeys(line);
   return line.map((uci, n) => bookLabel(guideMove(lesson, keys[n], uci)));
 }
+
+/** Each move's share of the games at a position, asked for live (a move missing was not played), and where they come from. */
+export interface LiveShares {
+  readonly shares: Readonly<Record<Uci, number>>;
+  readonly source: ReplySource;
+}
+
+/**
+ * `rows` with a share where they lack one, from `live`, the shares asked for
+ * at their position: a move `live` lacks wasn't played (0). Example: past the
+ * guide, Stockfish's rows take lichess's counts for the opponent's band.
+ */
+export function withLiveShares(
+  rows: readonly Candidate[],
+  live: LiveShares | undefined,
+): readonly Candidate[] {
+  if (!live || !lacksShare(rows)) return rows;
+  return rows.map((row) =>
+    row.share === undefined
+      ? { ...row, share: live.shares[row.move.uci] ?? 0, shareFrom: live.source }
+      : row,
+  );
+}
+
+/** Whether some of `rows` has no share. */
+export const lacksShare = (rows: readonly Candidate[]) =>
+  rows.some(({ share }) => share === undefined);
+
+/** The lichess explorer's band (`RATING_BANDS`) for `opponent`, as `opponentBand` picks a lesson's. */
+export const explorerBand = (opponent: Opponent) =>
+  RATING_BANDS[ratingBandIndex(RATING_BANDS, describeOpponent(opponent).rating)];
 
 /**
  * Which popularity band "most common" reads for `opponent`: the highest band

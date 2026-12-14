@@ -359,8 +359,9 @@ export const listsOtherSteps = (mode: LessonMode, picking: boolean) =>
  * Rows for the moves of `steps` at `key` that `listed` (the guide's
  * candidates, rare ones too, and Stockfish's rows the list shows) lacks, so
  * a move that serves an opportunity is always listed, in `steps`' order.
- * They show no share: a saved or found set-up's is one source's, which never
- * ranks beside the band's counts.
+ * They show no share of a saved or found set-up's (one source's, which never
+ * ranks beside the band's counts), only the band's own, asked for live with a
+ * lichess account (`useLichessShares`).
  * Example: past the Stafford's guide, a found set-up's entering move that
  * isn't among Stockfish's top three.
  */

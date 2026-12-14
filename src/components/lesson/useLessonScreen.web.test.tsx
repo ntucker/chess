@@ -39,6 +39,7 @@ jest.mock('@/resources/opponent', () => mockStandIns().opponent);
 const mockPush = jest.fn();
 jest.mock('@/components/navigation', () => ({ usePushUnlessNavigating: () => mockPush }));
 jest.mock('@/engine/demand', () => mockStandIns().demand);
+jest.mock('@/lichess/useLichessShares', () => mockStandIns().lichessShares);
 const mockClose = jest.fn();
 jest.mock('./useOpeningsAddress', () => ({ useCloseOpportunity: () => mockClose }));
 // The set-up estimate finds nothing; what it is asked is recorded.

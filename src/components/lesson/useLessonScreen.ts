@@ -20,13 +20,7 @@ import {
   shownRows,
 } from '@/lesson/guidance';
 import { countedBranches } from '@/lesson/guideWalk';
-import {
-  type Lesson,
-  type PositionKey,
-  ratingBandIndex,
-  type Uci,
-  type VariationId,
-} from '@/lesson/lesson';
+import { type Lesson, type PositionKey, type Uci, type VariationId } from '@/lesson/lesson';
 import { guideMarks } from '@/lesson/marks';
 import {
   lessonsAfter,
@@ -48,6 +42,7 @@ import {
   type Candidate,
   candidates,
   captionName,
+  explorerBand,
   opponentBand,
   pathNames,
   rowVariation,
@@ -62,7 +57,6 @@ import {
   type NotePlace,
 } from '@/lesson/view';
 import { rowFamily } from '@/opportunity/families';
-import { RATING_BANDS } from '@/lichess/explorer';
 import { MAIA_RATINGS } from '@/maia/ratings';
 import type { Cue } from '@/opportunity/cue';
 import {
@@ -689,8 +683,7 @@ function useLessonFinder(
     if (!signedIn) {
       return { from: 'maia', rating: isMaia(opponent) ? opponent : MAIA_RATINGS.at(-1)! };
     }
-    const band = ratingBandIndex(RATING_BANDS, describeOpponent(opponent).rating);
-    return { from: 'lichess', band: RATING_BANDS[band] };
+    return { from: 'lichess', band: explorerBand(opponent) };
   }, [signedIn, opponent]);
   const ask = useMemo(
     () => picked && line && { line, side: picked.side, source, lesson: picked },

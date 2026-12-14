@@ -31,6 +31,7 @@ jest.mock('@/resources/opponent', () => ({
   }),
 }));
 jest.mock('@/engine/demand', () => mockStandIns().demand);
+jest.mock('@/lichess/useLichessShares', () => mockStandIns().lichessShares);
 jest.mock('@/components/haptics', () => ({ haptic: jest.fn() }));
 jest.mock('@data-client/react', () => mockStandIns().dataClient(() => ({ fetch: async () => {} })));
 jest.mock('@/settings/SettingsProvider', () => mockStandIns().settingsProvider(() => mockSettings));

@@ -24,6 +24,7 @@ import { shownRows } from '@/lesson/guidance';
 import type { PositionKey, Uci } from '@/lesson/lesson';
 import type { TrapStep } from '@/lesson/opportunityGuide';
 import { bookLabel, type Candidate } from '@/lesson/select';
+import { sourceShares } from '@/opportunity/saved';
 import { hovers, keyboardFocused } from '@/board/pointer';
 import { Eyebrow, useLabelled } from '@/components/Eyebrow';
 import { Notation } from '@/components/Notation';
@@ -194,15 +195,18 @@ export function CandidateList({
   const guideShares = guideCount > 1 && rows.some(({ share }) => share !== undefined);
   // An opened guide's reply shows its share wherever it is listed: how likely the trap is.
   // Each share's tip names whose games it counts.
-  const rowShares = rows.map(({ move, share }) => {
+  const rowShares = rows.map(({ move, share, shareFrom }) => {
     const step = steps?.get(move.uci);
-    if (guideShares && share !== undefined) return { share, tip: shareTip };
+    if (guideShares && share !== undefined) {
+      return { share, tip: shareFrom ? sourceShares(shareFrom) : shareTip };
+    }
     const reply = step?.kind === 'reply' ? step.share : undefined;
     return { share: reply, tip: reply === undefined ? undefined : (replyShareTip ?? shareTip) };
   });
   const firstShare = rowShares.findIndex(({ share }) => share !== undefined);
   // The heading names the guide's source where its shares show, else the top share's.
-  const headingTip = guideShares ? shareTip : rowShares[firstShare]?.tip;
+  const headingTip =
+    rowShares[guideShares ? rows.findIndex(({ share }) => share !== undefined) : firstShare]?.tip;
   // Stockfish's top moves say in pawns how each changes the position; so does every judged row beside them.
   const showsEvaluations = rows.some((row) => row.engine && row !== engineBest);
   // Empty where Stockfish hasn't judged the move yet, so the column keeps its room.

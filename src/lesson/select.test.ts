@@ -23,6 +23,7 @@ import {
   candidates,
   captionName,
   engineCandidates,
+  explorerBand,
   FEWEST_RARE,
   RARE_SHARE,
   ALWAYS_LISTED,
@@ -37,6 +38,7 @@ import {
   pathNames,
   rowVariation,
   variationPath,
+  withLiveShares,
 } from './select';
 
 const ucis = (lesson: Lesson, key: string, band: number | undefined) =>
@@ -235,6 +237,42 @@ describe('engineCandidates', () => {
         ['h5f3', -2],
       ]),
     ).toEqual(['Qe2 0.0', 'Qf3 +0.5']);
+  });
+});
+
+describe('withLiveShares', () => {
+  const key = keyAfter('e4', 'c6', 'Qh5');
+  const rows = engineCandidates(SAMPLE, key, [
+    { uci: 'g8f6', evaluation: { score: 0.5, pawns: 0 } },
+    { uci: 'd7d5', evaluation: { score: 0.5, pawns: 0 } },
+  ]);
+  const live = { shares: { g8f6: 0.3 }, source: { from: 'lichess', band: 1400 } } as const;
+
+  it('gives each row without a share its live one, and 0 to a move nobody played', () => {
+    expect(
+      withLiveShares(rows, live).map(({ san, share, shareFrom }) => [san, share, shareFrom]),
+    ).toEqual([
+      ['Nf6', 0.3, live.source],
+      ['d5', 0, live.source],
+    ]);
+  });
+
+  it("keeps a row's own share, and the rows themselves until shares arrive", () => {
+    const counted = [{ ...rows[0], share: 0.6 }, rows[1]];
+    expect(withLiveShares(counted, live).map(({ share }) => share)).toEqual([0.6, 0]);
+    expect(withLiveShares(counted, live)[0]).toBe(counted[0]);
+    expect(withLiveShares(rows, undefined)).toBe(rows);
+  });
+});
+
+describe('explorerBand', () => {
+  it.each([
+    [1100, 1000],
+    [1500, 1400],
+    [1900, 1800],
+    ['stockfish', 1800],
+  ] as const)("reads %s from lichess's %i band", (opponent, band) => {
+    expect(explorerBand(opponent)).toBe(band);
   });
 });
 
