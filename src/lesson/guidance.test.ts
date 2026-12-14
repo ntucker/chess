@@ -20,6 +20,7 @@ import {
   listsOtherSteps,
   stepRows,
   topMistakes,
+  judgedList,
   verdictSearch,
 } from './guidance';
 import type { Lesson } from './lesson';
@@ -1297,30 +1298,34 @@ const MISTAKE: EngineVerdict = {
   loss: 0.2,
 };
 
+/** `verdictSearch` on the lesson's list, the move pointed at its preview's (`judgedList`). */
+const search = (
+  list: Parameters<typeof judgedList>[0],
+  ...rest: Parameters<typeof verdictSearch> extends [unknown, ...infer R] ? R : never
+) => verdictSearch(judgedList(list), ...rest);
+
 describe('verdictSearch', () => {
   // Black's candidates after the Advance: Bf5 and c5, neither judged yet.
   const at = (pointer?: Pointer) => shown(ADVANCE, 'explore', {}, { pointer });
   const none = () => 'none' as const;
 
   it('waits until the board is ready, and searches the first candidate first', () => {
-    expect(verdictSearch(at(), false, false, none)).toBeUndefined();
-    expect(verdictSearch(at(), false, true, none)).toBe('c8f5');
+    expect(search(at(), false, false, none)).toBeUndefined();
+    expect(search(at(), false, true, none)).toBe('c8f5');
   });
 
   it('takes a search already started, then the row pointed at, even one that gave up', () => {
     const pointed = at({ at: 'row', uci: 'c6c5' });
-    expect(verdictSearch(pointed, false, true, none)).toBe('c6c5');
-    expect(
-      verdictSearch(pointed, false, true, (uci) => (uci === 'c8f5' ? 'started' : 'none')),
-    ).toBe('c8f5');
-    expect(verdictSearch(pointed, false, true, (uci) => (uci === 'c6c5' ? 'failed' : 'none'))).toBe(
+    expect(search(pointed, false, true, none)).toBe('c6c5');
+    expect(search(pointed, false, true, (uci) => (uci === 'c8f5' ? 'started' : 'none'))).toBe(
+      'c8f5',
+    );
+    expect(search(pointed, false, true, (uci) => (uci === 'c6c5' ? 'failed' : 'none'))).toBe(
       'c6c5',
     );
     // Unpointed, one that gave up waits, and a finished one is done.
-    expect(verdictSearch(at(), false, true, (uci) => (uci === 'c8f5' ? 'failed' : 'none'))).toBe(
-      'c6c5',
-    );
-    expect(verdictSearch(at(), false, true, () => 'final')).toBeUndefined();
+    expect(search(at(), false, true, (uci) => (uci === 'c8f5' ? 'failed' : 'none'))).toBe('c6c5');
+    expect(search(at(), false, true, () => 'final')).toBeUndefined();
   });
 
   it('searches on where a mistake leads until it names the reply that punishes it', () => {
@@ -1331,16 +1336,14 @@ describe('verdictSearch', () => {
         {},
         { pointer, engine: { verdicts: new Map([['c8f5', verdict]]) } },
       );
-    expect(verdictSearch(judged(MISTAKE), false, true, none)).toBe('c8f5');
+    expect(search(judged(MISTAKE), false, true, none)).toBe('c8f5');
     // Once it does, the next candidate's turn comes.
-    expect(verdictSearch(judged({ ...MISTAKE, refutation: 'b2b3' }), false, true, none)).toBe(
-      'c6c5',
-    );
+    expect(search(judged({ ...MISTAKE, refutation: 'b2b3' }), false, true, none)).toBe('c6c5');
     // A final search with no single punishing reply ends the wait too, even pointed at.
     const pointedFinal = judged(MISTAKE, { at: 'row', uci: 'c8f5' });
-    expect(
-      verdictSearch(pointedFinal, false, true, (uci) => (uci === 'c8f5' ? 'final' : 'none')),
-    ).toBe('c6c5');
+    expect(search(pointedFinal, false, true, (uci) => (uci === 'c8f5' ? 'final' : 'none'))).toBe(
+      'c6c5',
+    );
   });
 
   it('searches a rare move dragged while the list hides the rare ones', () => {
@@ -1355,7 +1358,7 @@ describe('verdictSearch', () => {
       engine: { verdicts: new Map() },
     });
     const searched = (uci: string) => (uci === 'h2h3' ? 'none' : 'final');
-    expect(verdictSearch(dragged, false, true, searched)).toBe('h2h3');
+    expect(search(dragged, false, true, searched)).toBe('h2h3');
   });
 
   it("searches Stockfish's own row only where it is judged", () => {
@@ -1365,15 +1368,15 @@ describe('verdictSearch', () => {
     const pointing = shown([...ADVANCE, 'c5'], 'explore', {}, { engine, pointer });
     expect(previewedCandidate(pointing.preview)?.move.uci).toBe('g1e2');
     const searched = (uci: string) => (uci === 'g1e2' ? 'none' : 'final');
-    expect(verdictSearch(pointing, false, true, searched)).toBeUndefined();
+    expect(search(pointing, false, true, searched)).toBeUndefined();
     // One that is a trap's mistake is judged, so it searches for the reply that punishes it.
     const judged = { ...engine, verdicts: new Map([['g1e2', MISTAKE]]) };
     const listing = shown([...ADVANCE, 'c5'], 'explore', {}, { engine: judged });
-    expect(verdictSearch(listing, false, true, searched)).toBe('g1e2');
+    expect(search(listing, false, true, searched)).toBe('g1e2');
   });
 
   it('searches nothing where the list shows no verdicts', () => {
-    expect(verdictSearch(shown(ADVANCE, 'practice'), false, true, none)).toBeUndefined();
+    expect(search(shown(ADVANCE, 'practice'), false, true, none)).toBeUndefined();
   });
 });
 
@@ -1608,12 +1611,12 @@ describe('stepRows', () => {
     expect(lifted.drawnCandidates).toEqual([h6]);
     expect(lifted.stepRows).toEqual([h6]);
     const none = () => 'none' as const;
-    expect(verdictSearch({ ...lifted, verdicts: new Map() }, false, true, none)).toBe(
+    expect(search({ ...lifted, verdicts: new Map() }, false, true, none)).toBe(
       view.candidates[0].move.uci,
     );
-    expect(
-      verdictSearch({ ...lifted, candidates: [], verdicts: new Map() }, false, true, none),
-    ).toBe(h6.move.uci);
+    expect(search({ ...lifted, candidates: [], verdicts: new Map() }, false, true, none)).toBe(
+      h6.move.uci,
+    );
   });
 });
 

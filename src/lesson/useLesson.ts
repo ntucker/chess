@@ -42,6 +42,7 @@ import {
   type PlayedBack,
   stepRows,
   topMistakes,
+  judgedList,
   verdictSearch,
 } from './guidance';
 import type { Lesson, PositionKey, Uci } from './lesson';
@@ -364,7 +365,7 @@ export function useLesson(
     ply === 0 ||
     game.quality !== undefined ||
     analysisError(ctrl, 'stockfish', shownLine.slice(0, -1), state) !== undefined;
-  const judging = verdictSearch(shown, rareShown, final && labelled, (uci) =>
+  const judging = verdictSearch(judgedList(shown), rareShown, final && labelled, (uci) =>
     searchState(ctrl, 'stockfish', lineAfter(uci), state),
   );
   useSearch('stockfish', judging ? lineAfter(judging) : null);

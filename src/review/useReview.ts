@@ -54,8 +54,6 @@ const NO_BOOK: ReadonlyMap<Uci, BookLabel> = new Map();
 /** No rows to judge, the same each render. */
 const NO_ROWS: readonly Candidate[] = [];
 
-/** No rows to search, the same each render. */
-
 /** What the review is of. */
 interface ReviewOf {
   /** The game's moves, from the starting position. */
@@ -274,7 +272,13 @@ export function useReview({ moves, learner, lesson, guessed, opensAt, ended }: R
     const from = lines[ply - 1];
     const searchOf = (line: readonly Uci[]) => searchState(ctrl, REVIEW_ENGINE, line, state);
     if (!final[ply - 1]) return searchOf(from) === 'failed' ? undefined : from;
-    const row = verdictSearch(list, shownTheory.rareShown, true, (uci) => searchOf([...from, uci]));
+    // Ready: the review's own searches are done (`nextSearch`), and the position's is final.
+    const row = verdictSearch(
+      { ...list, pointedMove: screen.pointed },
+      shownTheory.rareShown,
+      true,
+      (uci) => searchOf([...from, uci]),
+    );
     return row === undefined ? undefined : [...from, row];
   }
 

@@ -236,6 +236,15 @@ describe('useReview', () => {
     expect(mockSearched.at(-1)).toBe([...moves.slice(0, 6), second].join(' '));
   });
 
+  it('searches where a row pointed at leads first, as the lesson does', async () => {
+    const moves = uciLine(...ADVANCE, 'Bf5', 'h4', 'h5');
+    await render(true, moves, { lesson: SAMPLE, opensAt: 7 });
+    for (const [n, uci] of [...moves, 'a2a3'].entries()) await finalOf(moves, n, [uci, 0.5]);
+    const [, second] = reviews.at(-1)!.theory!.list!.candidates.map(({ move }) => move.uci);
+    await act(async () => reviews.at(-1)!.point(second));
+    expect(mockSearched.at(-1)).toBe([...moves.slice(0, 6), second].join(' '));
+  });
+
   it("searches where the guide's rare rows lead once the list shows them", async () => {
     // At 3.e5, where White has rare replies to 2...d5.
     const moves = uciLine(...ADVANCE);

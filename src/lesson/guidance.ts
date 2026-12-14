@@ -400,8 +400,21 @@ export const listsTopMoves = (view: LessonView, mode: LessonMode) =>
   mode === 'explore' && view.place !== 'inside';
 
 /**
- * The row of a list (the lesson's, or the review's guide list, which has
- * only the guide's rows) to search where it leads next, for its verdict: one Stockfish
+ * The rows of a list that Stockfish judges, and the move pointed at or
+ * dragged. The lesson's list has opportunity and Stockfish rows too; the
+ * review's guide list has only the guide's.
+ */
+export type JudgedList = Pick<Guidance, 'candidates' | 'rare' | 'verdicts'> &
+  Partial<Pick<Guidance, 'stepRows' | 'top'>> & { readonly pointedMove?: Uci };
+
+/** The lesson's list as `verdictSearch` judges it: the move pointed at is its preview's. */
+export const judgedList = (shown: Guidance): JudgedList => ({
+  ...shown,
+  pointedMove: previewedCandidate(shown.preview)?.move.uci,
+});
+
+/**
+ * The row of `shown` to search where it leads next, for its verdict: one Stockfish
  * rates, listed or pointed at or dragged, whose verdict is missing or is a
  * mistake without the reply that punishes it (its `refutation`). It waits
  * until the board's own searches are done (`ready`: its analysis final, its
@@ -412,8 +425,7 @@ export const listsTopMoves = (view: LessonView, mode: LessonMode) =>
  * again); then the first not searched.
  */
 export function verdictSearch(
-  shown: Pick<Guidance, 'candidates' | 'rare' | 'verdicts'> &
-    Partial<Pick<Guidance, 'stepRows' | 'top' | 'preview'>>,
+  shown: JudgedList,
   rareShown: boolean,
   ready: boolean | undefined,
   searchOf: (uci: Uci) => SearchState,
@@ -440,7 +452,7 @@ export function verdictSearch(
     ...(rareShown ? shown.rare : []),
   ];
   // A move pointed at or dragged searches even off the list, as a rare one the list hides.
-  const pointed = previewedCandidate(shown.preview)?.move.uci;
+  const pointed = shown.pointedMove;
   const waiting = [...listed.map(({ move }) => move.uci), ...(pointed ? [pointed] : [])].filter(
     (uci) => rated(uci) && !settled(uci) && searchOf(uci) !== 'final',
   );
