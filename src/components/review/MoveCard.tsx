@@ -239,7 +239,7 @@ function marked(marks: readonly (Mark | false | undefined | '')[]) {
   };
 }
 
-/** The guide's list where the move was played, as the lesson lists it there, with a check on the move played. */
+/** The guide's list where the move was played, as the lesson lists it there, the move played marked. */
 function GuideCard({
   list,
   pointed,

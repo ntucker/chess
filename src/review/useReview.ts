@@ -5,7 +5,7 @@ import { use, useEffect, useMemo, useReducer } from 'react';
 
 import type { BookLabel } from '@/analysis/quality';
 import { useHeldState } from '@/context/inFront';
-import { type FinalAnalysis, finalOnly } from '@/evaluation/evaluation';
+import { type FinalAnalysis, finalOnly, isFinal } from '@/evaluation/evaluation';
 import { clampPly } from '@/game/game';
 import { captures } from '@/game/material';
 import { analyze, type Color, legalMoveCountAt, type Ply, replay } from '@/game/replay';
@@ -16,13 +16,7 @@ import { useRowVerdicts } from '@/lesson/useRowVerdicts';
 import { lessonView } from '@/lesson/view';
 import { playedLesson } from '@/opportunity/saved';
 import type { SavedProgress } from '@/progress/progress';
-import {
-  analysisError,
-  getAnalysis,
-  storedAnalyses,
-  useFinalAnalyses,
-  useSearch,
-} from '@/resources/analysis';
+import { analysisError, getAnalysis, storedAnalyses, useSearch } from '@/resources/analysis';
 import { LessonIndexContext } from '@/resources/lesson';
 import { getProgress } from '@/resources/progress';
 import { useSavedSetups } from '@/resources/savedSetups';
@@ -140,7 +134,7 @@ export function useReview({ moves, learner, lesson, guessed, opensAt, ended }: R
   const progress = useSuspense(getProgress);
   const studied = lesson && (!guessed || !!progress[lesson.id]);
   const leftAt = theory && studied ? learnerLeft(theory, learner, book) : undefined;
-  const { shown: shownTheory, rowSearch } = useShownTheory({
+  const { shown: shownTheory, unjudged } = useShownTheory({
     lesson: asPlayed,
     theory,
     moves,
@@ -187,7 +181,13 @@ export function useReview({ moves, learner, lesson, guessed, opensAt, ended }: R
 
   // A try waiting for its search goes first: the learner is waiting for it.
   const next = nextSearch({ moves: judged, book, analyses, learner, dwelt, failed });
-  // Once every move is judged, the guide's rows where the board is, as the lesson judges them.
+  // Once every move is judged, where the guide's rows lead, as the lesson judges them:
+  // each not yet final whose search didn't give up.
+  const rowSearch = unjudged.find(
+    (line) =>
+      !isFinal(storedAnalyses(ctrl, REVIEW_ENGINE, [line], state)[0]) &&
+      !analysisError(ctrl, REVIEW_ENGINE, line, state),
+  );
   const searched =
     moment.searching !== undefined
       ? tryLines[moment.searching]
@@ -279,9 +279,9 @@ export type Review = ReturnType<typeof useReview>;
  * (`guideList`), as the lesson lists it there: its rows judged by Stockfish
  * (`useRowVerdicts`, from `before`, that position's final analysis) and
  * marked by the learner's `progress`; none without a `theory`. `lesson` is
- * as the lesson screen plays it (`playedLesson`). With it, `rowSearch`: the
- * next of the list's rows Stockfish doesn't list there, to search where it
- * leads for its verdict, as the lesson searches them.
+ * as the lesson screen plays it (`playedLesson`). With it, `unjudged`: the
+ * lines to where the list's rows without a verdict lead, whose search judges
+ * them.
  */
 function useShownTheory({
   lesson,
@@ -340,7 +340,7 @@ function useShownTheory({
         : undefined,
     [lesson, view, index, line, learner, opponent, settings, progress, verdicts, moves, at],
   );
-  // The rows Stockfish doesn't list there are judged where they lead, once searched.
+  // The rows Stockfish doesn't list there, judged where they lead once that is searched.
   const unjudged = useMemo(
     () =>
       before && list
@@ -350,7 +350,6 @@ function useShownTheory({
         : NO_LINES,
     [before, list, verdicts, line],
   );
-  const afters = useFinalAnalyses(REVIEW_ENGINE, unjudged);
   const shown = useMemo(
     () =>
       theory && {
@@ -360,5 +359,5 @@ function useShownTheory({
       },
     [theory, ply, list],
   );
-  return { shown, rowSearch: unjudged.find((_, n) => !afters[n]) };
+  return { shown, unjudged };
 }

@@ -90,7 +90,6 @@ function render<T>(props: Props, read: (host: HTMLElement) => T) {
   return result;
 }
 
-/** Each row's text, and its label. */
 /** Each row's shown text, without the hint it says only to screen readers, and its label. */
 function rows(props: Props) {
   return render(props, (host) =>

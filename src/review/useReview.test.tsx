@@ -211,8 +211,18 @@ describe('useReview', () => {
     await render(true, moves, { lesson: SAMPLE, opensAt: 7 });
     // Every position searched, each listing only the move the game played there.
     for (const [n, uci] of [...moves, 'a2a3'].entries()) await finalOf(moves, n, [uci, 0.5]);
-    const [first] = reviews.at(-1)!.theory!.list!.candidates.map(({ move }) => move.uci);
+    const [first, second] = reviews.at(-1)!.theory!.list!.candidates.map(({ move }) => move.uci);
     expect(mockSearched.at(-1)).toBe([...moves.slice(0, 6), first].join(' '));
+    // A row whose search gave up is passed over for the next.
+    await act(async () => {
+      void controllers[0].setError(
+        getAnalysis,
+        'stockfish',
+        [...moves.slice(0, 6), first!],
+        new Error('gave up'),
+      );
+    });
+    expect(mockSearched.at(-1)).toBe([...moves.slice(0, 6), second].join(' '));
   });
 
   it("judges the guide's rows once the search before the move is final", async () => {

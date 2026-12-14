@@ -24,8 +24,7 @@ import type { LessonView } from './view';
  * Stockfish's `verdicts` on its rows (`useRowVerdicts`). `lesson` is as the
  * lesson screen plays it, with the other openings' first moves
  * (`withOpenings`). `played`, the move a reviewed game played there, is
- * checked; a rare row of it lists with the common ones, so its check shows
- * while the rarer rows stay hidden.
+ * marked, and listed with the common rows even where rare (`guidance`).
  */
 export function guideList({
   lesson,
@@ -51,15 +50,21 @@ export function guideList({
   readonly played?: Uci;
 }) {
   const picking = isPicking(index, lesson.side, line);
-  const shown = guidance({ view, mode: 'explore', switches, picking, engine: { verdicts } });
+  const shown = guidance({
+    view,
+    mode: 'explore',
+    switches,
+    picking,
+    engine: { verdicts },
+    played,
+  });
   const { heading, leadsTo } = candidateWords({ lesson, index, view, line, learner, picking });
-  const rarePlayed = shown.rare.find(({ move }) => move.uci === played);
   return {
     ...heading,
     position: view.key,
     played,
-    candidates: rarePlayed ? [...shown.candidates, rarePlayed] : shown.candidates,
-    rare: rarePlayed ? shown.rare.filter((row) => row !== rarePlayed) : shown.rare,
+    candidates: shown.candidates,
+    rare: shown.rare,
     main: shown.main,
     verdicts: shown.verdicts,
     opportunities: shown.opportunities,

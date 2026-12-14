@@ -198,6 +198,11 @@ export interface GuidanceInput {
   readonly steps?: ReadonlyMap<Uci, TrapStep>;
   /** The rows of those moves nothing else lists (`stepRows`). */
   readonly stepRows?: readonly Candidate[];
+  /**
+   * The move a reviewed game played at the position: its row lists with the
+   * common ones even where rare, so it shows while the rarer rows stay hidden.
+   */
+  readonly played?: Uci;
 }
 
 /** An idea to draw, and the position it is checked in. */
@@ -544,7 +549,8 @@ export function guidance(input: GuidanceInput): Guidance {
     notes.filter((shown) => !isPositionNote(shown)).flatMap(({ note }) => note.ideas ?? []),
   );
   const withRare = choices ? view.candidates : [];
-  const candidates = withRare.filter(({ rare }) => !rare);
+  const listed = ({ rare, move }: Candidate) => !rare || move.uci === input.played;
+  const candidates = withRare.filter(listed);
   const trap =
     view.trap && trapShown(view, view.trap) && (explore || !trapWaits(view, view.trap))
       ? view.trap
@@ -627,7 +633,7 @@ export function guidance(input: GuidanceInput): Guidance {
     : undefined;
   return {
     candidates,
-    rare: withRare.filter(({ rare }) => rare),
+    rare: withRare.filter((row) => !listed(row)),
     main: mainCandidate(candidates),
     preview,
     notes,
