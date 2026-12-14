@@ -86,6 +86,14 @@ describe('openAnswerStore', () => {
     expect(store.get('a')?.value).toBe(1);
   });
 
+  it('keeps the answer in a shard not yet read when one is added under `first`', () => {
+    const dir = storeDir();
+    write(dir, '8.jsonl', [['a', '2026-12-01', 1]]);
+    const store = openAnswerStore<number>(dir, 'first');
+    expect(store.add('a', 2).value).toBe(1);
+    expect(runFiles(dir)).toEqual([]);
+  });
+
   it('keeps the answer a run already used under `first`, even one given later by the clock', () => {
     const store = openAnswerStore<number>(storeDir(), 'first');
     store.add('a', 1, '2026-12-02T00:00:00.000Z');
@@ -170,6 +178,14 @@ describe('compactStore', () => {
     expect(compactStore(dir, 'first')).toEqual({ answers: 2, runFiles: 2 });
     const compacted = openAnswerStore<number>(dir, 'first');
     expect([compacted.get('a')?.value, compacted.get('b')?.value]).toEqual([1, 2]);
+  });
+
+  it('refuses a shard past 50 MB, writing nothing and folding no run file away', () => {
+    const dir = storeDir();
+    write(dir, 'run-x.jsonl', [['a', '2026-12-01', 'x'.repeat(50_000_000)]]);
+    expect(() => compactStore(dir, 'first')).toThrow('would hold');
+    expect(readdirSync(dir).filter((file) => /^[0-9a-f]\.jsonl$/.test(file))).toEqual([]);
+    expect(openAnswerStore<string>(dir, 'first').get('a')?.value).toHaveLength(50_000_000);
   });
 
   it('compacts every store under a root by its kind', () => {

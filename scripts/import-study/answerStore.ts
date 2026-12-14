@@ -52,8 +52,10 @@ export interface AnswerStore<V> {
 /** A run file grows only to this size before the run starts another, and a shard may not pass it (GitHub warns at 50 MB and refuses files over 100 MB). */
 const FILE_BYTES = 50_000_000;
 
-/** The shard a compacted store keeps `key` in: one of 16, by the first hex digit of its hash. */
-const shardOf = (key: string) => createHash('sha1').update(key).digest('hex')[0];
+/** The shard file a compacted store keeps `key` in: one of 16, by the first hex digit of its hash. */
+const shardOf = (key: string) => `${createHash('sha1').update(key).digest('hex')[0]}.jsonl`;
+
+const isShard = (file: string) => /^[0-9a-f]\.jsonl$/.test(file);
 
 /** A line's key, read without parsing the rest (keys hold nothing JSON escapes). */
 function keyOf(line: string): string {
@@ -133,8 +135,6 @@ const storeFiles = (dir: string) =>
 
 const isRunFile = (file: string) => file.startsWith('run-');
 
-const isShard = (file: string) => /^[0-9a-f]\.jsonl$/.test(file);
-
 /** The store in `dir`, read afresh from its files; an import wants the process's own (`answerStore`). */
 export function openAnswerStore<V>(dir: string, keep: Keep): AnswerStore<V> {
   // Run files are read whole, a shard once a key in it is asked about, and a
@@ -143,10 +143,12 @@ export function openAnswerStore<V>(dir: string, keep: Keep): AnswerStore<V> {
   const lines = standingLines(dir, keep, (file) => !isShard(file));
   const shardsRead = new Set<string>();
   const readShardOf = (key: string) => {
-    const shard = `${shardOf(key)}.jsonl`;
+    const shard = shardOf(key);
     if (shardsRead.has(shard)) return;
     shardsRead.add(shard);
-    // A compaction replaces a shard whole (`writeLines`) and never removes one.
+    // A compaction replaces a shard whole (`writeLines`) and never removes one;
+    // one it writes after this read holds only lines of run files read at open,
+    // or of runs newer than this one, which a store never sees.
     if (existsSync(join(dir, shard))) fold(lines, readLines(join(dir, shard)), keep);
   };
   const parsed = new Map<string, Stored<V>>();
@@ -257,11 +259,13 @@ export function compactStore(dir: string, keep: Keep): { answers: number; runFil
   }
   // Key-sorted, so a compaction after a run changes only the lines it added.
   const standing = [...standingLines(dir, keep)].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
-  const shards = Map.groupBy(standing, ([key]) => `${shardOf(key)}.jsonl`);
+  const shards = Map.groupBy(standing, ([key]) => shardOf(key));
   for (const [shard, held] of shards) {
-    const bytes = held.reduce((sum, [, line]) => sum + line.length + 1, 0);
+    const bytes = held.reduce((sum, [, line]) => sum + Buffer.byteLength(line) + 1, 0);
     if (bytes > FILE_BYTES)
-      throw new Error(`${join(dir, shard)} would hold ${bytes} bytes: shard the stores finer`);
+      throw new Error(
+        `${join(dir, shard)} would hold ${bytes} bytes: give \`shardOf\` more shards`,
+      );
   }
   for (const [shard, held] of shards)
     writeLines(
