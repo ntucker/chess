@@ -1,6 +1,12 @@
 import { describe, expect, it } from '@jest/globals';
+import { existsSync } from 'node:fs';
 
+import { APP_SEARCH } from '@/stockfish/engine';
+
+import { storeDir } from './answerStore';
 import { legacyAnswer } from './migrateAnswers';
+import { EXPLORER_SETTINGS } from './popularity';
+import { CHECK_SEARCH, searchSettings, SKETCH_SETTINGS } from './stockfish';
 
 const AT = '2026-12-01T00:00:00.000Z';
 /** How the migration moves `row` of a legacy file named `file`. */
@@ -57,5 +63,17 @@ describe('legacyAnswer', () => {
   it('leaves the model answers files alone', () => {
     for (const file of ['italian.jsonl', 'italian-explain.jsonl', 'opponent-x-picks.jsonl'])
       expect(legacyAnswer(file)).toBeUndefined();
+  });
+});
+
+describe('the committed stores', () => {
+  it('hold every store an import reads, so a new engine or budget is migrated, not started empty', () => {
+    const dirs = [
+      storeDir('explorer', EXPLORER_SETTINGS),
+      storeDir('search', searchSettings(CHECK_SEARCH)),
+      storeDir('search', searchSettings(APP_SEARCH)),
+      storeDir('sketch', SKETCH_SETTINGS),
+    ];
+    expect(dirs.filter((dir) => !existsSync(dir))).toEqual([]);
   });
 });

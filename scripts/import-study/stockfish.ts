@@ -30,7 +30,7 @@ import { shareRunning } from './shareRunning';
  * about 14 hours at the app's search (`APP_SEARCH`); the check only needs to
  * tell a mistake from a sound move.
  */
-const CHECK_SEARCH: SearchBudget = { ranks: 1, nodes: 100_000 };
+export const CHECK_SEARCH: SearchBudget = { ranks: 1, nodes: 100_000 };
 
 /**
  * The build every search here runs (`startNodeEngine`'s default): its stores
