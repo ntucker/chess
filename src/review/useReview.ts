@@ -259,7 +259,7 @@ export function useReview({ moves, learner, lesson, guessed, opensAt, ended }: R
     if (next !== undefined) return lines[next];
     return unjudged.find((line) => {
       const searched = searchState(ctrl, REVIEW_ENGINE, line, state);
-      return searched === 'none' || searched === 'started';
+      return searched !== 'final' && searched !== 'failed';
     });
   }
 

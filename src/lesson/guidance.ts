@@ -632,8 +632,7 @@ export function guidance(input: GuidanceInput): Guidance {
   return {
     candidates,
     rare: withRare.filter((row) => !listed(row)),
-    // The main row is a common one, never a rare one listed as played.
-    main: mainCandidate(candidates.filter(({ rare }) => !rare)),
+    main: mainCandidate(candidates),
     preview,
     notes,
     pointable,
