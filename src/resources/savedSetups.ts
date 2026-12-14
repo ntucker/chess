@@ -1,3 +1,4 @@
+import { useDLE } from '@data-client/react';
 import { Endpoint, Entity } from '@data-client/rest';
 
 import { readStorage, storageKey, writeStorage } from '@/context/storage';
@@ -50,6 +51,23 @@ export const getSavedSetups = new Endpoint(async () => ({ lessons: saved() }), {
   name: 'getSavedSetups',
   dataExpiryLength: Infinity,
 });
+
+/** No saved set-ups, the same each render. */
+const NO_SETUPS: readonly SavedSetup[] = [];
+
+/**
+ * The set-ups the learner saved for the lesson `id` (`getSavedSetups`): none
+ * until the device answers, so a screen plays the lesson's own marks alone
+ * meanwhile, and the same array while they stay.
+ *
+ * ```ts
+ * const saved = useSavedSetups(lesson?.id);
+ * ```
+ */
+export function useSavedSetups(id: string | undefined): readonly SavedSetup[] {
+  const lessons = useDLE(getSavedSetups).data?.lessons;
+  return (id && lessons?.[id]) || NO_SETUPS;
+}
 
 /**
  * Saves `setup` among the lesson `lesson`'s, in place of one at its set-up.

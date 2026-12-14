@@ -1,3 +1,8 @@
+/**
+ * Stockfish's verdict on each row of a candidate list, from the stored final
+ * analyses: the lesson's list and the review's guide list judge their rows
+ * with it.
+ */
 import { useMemo } from 'react';
 
 import { type EngineVerdict, engineVerdict } from '@/analysis/quality';

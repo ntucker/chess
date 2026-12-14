@@ -188,4 +188,16 @@ describe('useReview', () => {
     expect(theory?.list?.candidates.length).toBeGreaterThan(0);
     expect(theory?.list?.candidates.map(({ san }) => san)).not.toContain('h4');
   });
+
+  it("judges the guide's rows once the search before the move is final", async () => {
+    const moves = uciLine(...ADVANCE, 'Bf5', 'h4', 'h5');
+    await render(true, moves, { lesson: SAMPLE, opensAt: 7 });
+    const listed = () => reviews.at(-1)!.theory?.list;
+    const [first, second] = listed()!.candidates.map(({ move }) => move.uci);
+    expect(listed()?.verdicts?.size).toBe(0);
+    // Stockfish lists the guide's first two replies to 3...Bf5, the second 0.2 worse for White.
+    await finalOf(moves, 6, [first!, 0.5], [second!, 0.3]);
+    expect(listed()?.verdicts?.get(first!)?.quality).toBe('best');
+    expect(listed()?.verdicts?.get(second!)?.quality).toBeDefined();
+  });
 });

@@ -1,20 +1,25 @@
-import { useController, useDLE } from '@data-client/react';
+import { useController, useSuspense } from '@data-client/react';
 import { useNeedsStockfish } from '@/engine/demand';
 import type { PgnResult } from '@/game/origin';
 import { use, useEffect, useMemo, useReducer } from 'react';
 
 import type { BookLabel } from '@/analysis/quality';
 import { useHeldState } from '@/context/inFront';
-import { finalOnly } from '@/evaluation/evaluation';
+import { type FinalAnalysis, finalOnly } from '@/evaluation/evaluation';
 import { clampPly } from '@/game/game';
 import { captures } from '@/game/material';
-import { analyze, type Color, legalMoveCountAt, replay } from '@/game/replay';
+import { analyze, type Color, legalMoveCountAt, type Ply, replay } from '@/game/replay';
+import { guideList } from '@/lesson/guideList';
 import type { Lesson, Uci } from '@/lesson/lesson';
-import { bookMoves, lineKeys } from '@/lesson/select';
-import { playedLesson, type SavedSetup } from '@/opportunity/saved';
+import { bookMoves, type Candidate, lineKeys } from '@/lesson/select';
+import { useRowVerdicts } from '@/lesson/useRowVerdicts';
+import { lessonView } from '@/lesson/view';
+import { playedLesson } from '@/opportunity/saved';
 import { analysisError, getAnalysis, storedAnalyses, useSearch } from '@/resources/analysis';
 import { LessonIndexContext } from '@/resources/lesson';
-import { getSavedSetups } from '@/resources/savedSetups';
+import { getProgress } from '@/resources/progress';
+import { useSavedSetups } from '@/resources/savedSetups';
+import { useSettings } from '@/settings/SettingsProvider';
 
 import { gameAccuracy } from './accuracy';
 import { nextSearch } from './order';
@@ -22,8 +27,7 @@ import { movesGivenUp } from './refine';
 import { guideAt, momentAt } from './retry';
 import { labelPositions, lostPosition, moments, nextMoment, reviewMoves, tally } from './review';
 import { DWELL_MS, reviewedGame, reviewReducer, startReview } from './screen';
-import { gameTheory, learnerLeft } from './theory';
-import { useShownTheory } from './useShownTheory';
+import { gameTheory, learnerLeft, type Theory } from './theory';
 
 /** The review judges with Stockfish lite whatever the settings say, as lessons do. */
 export const REVIEW_ENGINE = 'stockfish';
@@ -31,8 +35,8 @@ export const REVIEW_ENGINE = 'stockfish';
 /** No guide moves to judge tries by, the same each render, like `NO_VERDICTS` in src/lesson/guidance.ts. */
 const NO_BOOK: ReadonlyMap<Uci, BookLabel> = new Map();
 
-/** No saved set-ups, the same each render. */
-const NO_SETUPS: readonly SavedSetup[] = [];
+/** No rows to judge, the same each render. */
+const NO_ROWS: readonly Candidate[] = [];
 
 /** What the review is of. */
 interface ReviewOf {
@@ -41,9 +45,10 @@ interface ReviewOf {
   /** The learner's side: their moves are the moments, and the board shows it at the bottom. */
   readonly learner: Color;
   /**
-   * The lesson whose guide the game is compared with (`theory`). Its guide's
-   * moves, and the first moves of the other openings it was picked among
-   * (`withOpenings`), are book, never searched.
+   * The lesson whose guide the game is compared with (`theory`). Its moves as
+   * the lesson screen plays it (`playedLesson`: with the learner's saved
+   * set-ups and the first moves of the other openings it was picked among)
+   * are book, never searched.
    */
   readonly lesson?: Lesson;
   /** The move the review opens at, as a shared link names it; the start without one. */
@@ -95,9 +100,7 @@ export function useReview({ moves, learner, lesson, opensAt, ended }: ReviewOf) 
   const givenUp = useMemo(() => movesGivenUp(plies), [plies]);
   const keys = useMemo(() => lineKeys(moves), [moves]);
   const index = use(LessonIndexContext);
-  // Until the device answers, none: the lesson plays its own marks alone, as on its screen.
-  const everySaved = useDLE(getSavedSetups).data?.lessons;
-  const saved = (lesson && everySaved?.[lesson.id]) || NO_SETUPS;
+  const saved = useSavedSetups(lesson?.id);
   // The lesson as the game played it, as its screen plays it (`playedLesson`).
   const asPlayed = useMemo(
     () => lesson && playedLesson(lesson, saved, index),
@@ -247,3 +250,69 @@ export function useReview({ moves, learner, lesson, opensAt, ended }: ReviewOf) 
 
 /** A review on a page: what `useReview` returns. */
 export type Review = ReturnType<typeof useReview>;
+
+/**
+ * The game against the guide at the move the review shows, `plies[ply]`
+ * (from 1): where the game stopped following the guide, the move's
+ * `GuideStep` (none at the start), and the guide's list where it was played
+ * (`guideList`), as the lesson lists it there: its rows judged by Stockfish
+ * (`useRowVerdicts`, from `before`, that position's final analysis) and
+ * marked by the learner's progress, once read. None without a `theory`.
+ * `lesson` is as the lesson screen plays it (`playedLesson`).
+ */
+function useShownTheory({
+  lesson,
+  theory,
+  moves,
+  plies,
+  ply,
+  learner,
+  before,
+}: {
+  readonly lesson?: Lesson;
+  readonly theory?: Theory;
+  readonly moves: readonly Uci[];
+  readonly plies: readonly Ply[];
+  readonly ply: number;
+  readonly learner: Color;
+  readonly before?: FinalAnalysis;
+}) {
+  const index = use(LessonIndexContext);
+  const settings = useSettings();
+  const { opponent } = settings;
+  // Read from the device, as the lesson's list reads it.
+  const progress = useSuspense(getProgress);
+  // The position the move was played in, `plies[at]`, and the moves to it.
+  const at = Math.max(ply - 1, 0);
+  const line = useMemo(() => moves.slice(0, at), [moves, at]);
+  const view = useMemo(
+    () =>
+      lesson && theory && ply > 0
+        ? lessonView({ lesson, line, ply: line.length, opponent })
+        : undefined,
+    [lesson, theory, ply, line, opponent],
+  );
+  const verdicts = useRowVerdicts(
+    line,
+    view?.candidates ?? NO_ROWS,
+    before,
+    plies[at].turn,
+    learner,
+  );
+  const list = useMemo(
+    () =>
+      lesson && view
+        ? guideList({ lesson, index, view, line, opponent, switches: settings, progress, verdicts })
+        : undefined,
+    [lesson, view, index, line, opponent, settings, progress, verdicts],
+  );
+  return useMemo(
+    () =>
+      theory && {
+        departure: theory.departure,
+        step: ply > 0 ? theory.steps[ply - 1] : undefined,
+        list,
+      },
+    [theory, ply, list],
+  );
+}

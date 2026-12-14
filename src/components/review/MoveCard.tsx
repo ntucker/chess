@@ -203,9 +203,6 @@ function HiddenRow({ until }: { readonly until: NonNullable<Props['hidden']> }) 
   );
 }
 
-/** A list that previews only plays nothing. */
-const PLAYS_NOTHING = () => {};
-
 /** The mark of leaving the guide: a turn off the line. */
 const LEFT_ICON = 'return-down-forward';
 
@@ -277,7 +274,7 @@ function TheoryCard({
         onShowRare={(next) => setRareShown({ at: list.position, shown: next })}
         // The review only previews: its moves are played on the game's page.
         playable={false}
-        onPlay={PLAYS_NOTHING}
+        onPlay={() => {}}
         onPoint={onPoint}
         onTabOut={() => onPoint(undefined)}
         density="comfortable"

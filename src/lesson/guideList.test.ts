@@ -12,11 +12,15 @@ import { lessonView } from './view';
 
 const SWITCHES = { auto: false, showMoves: true, showTraps: true } as const;
 const index = lessonIndex([SAMPLE]);
+/** After 3.e5, where the learner picks Black's move. */
+const ADVANCED = uciLine(...ADVANCE);
+const viewAt = (line: string[]) =>
+  lessonView({ lesson: SAMPLE, line, ply: line.length, opponent: 1500 });
 const listAt = (line: string[], progress = {}) =>
   guideList({
     lesson: SAMPLE,
     index,
-    view: lessonView({ lesson: SAMPLE, line, ply: line.length, opponent: 1500 }),
+    view: viewAt(line),
     line,
     opponent: 1500,
     switches: SWITCHES,
@@ -26,8 +30,7 @@ const listAt = (line: string[], progress = {}) =>
 
 describe('guideList', () => {
   it("lists what Explore lists at the position: the learner's candidates", () => {
-    const line = uciLine(...ADVANCE);
-    const view = lessonView({ lesson: SAMPLE, line, ply: line.length, opponent: 1500 });
+    const view = viewAt(ADVANCED);
     const shown = guidance({
       view,
       mode: 'explore',
@@ -35,7 +38,7 @@ describe('guideList', () => {
       picking: false,
       engine: { verdicts: new Map() },
     });
-    const list = listAt(line);
+    const list = listAt(ADVANCED);
     expect(list.candidates).toEqual(shown.candidates);
     expect(list.rare).toEqual(shown.rare);
     expect(list).toMatchObject({ heading: 'Your candidates', position: view.key });
@@ -49,19 +52,17 @@ describe('guideList', () => {
   });
 
   it("marks its rows by the learner's progress in the lesson, as the lesson's list does", () => {
-    const line = uciLine(...ADVANCE);
-    const view = lessonView({ lesson: SAMPLE, line, ply: line.length, opponent: 1500 });
+    const view = viewAt(ADVANCED);
     const seen = { seen: view.candidates.map(({ next }) => positionHash(next)), passed: [] };
-    const { marks } = listAt(line, { [SAMPLE.id]: seen });
+    const { marks } = listAt(ADVANCED, { [SAMPLE.id]: seen });
     expect(marks).toEqual(rowMarks(SAMPLE, seen, view));
     expect(marks.size).toBeGreaterThan(0);
   });
 
   it('says where each row leads, as the lesson says it', () => {
-    const line = uciLine(...ADVANCE);
-    const view = lessonView({ lesson: SAMPLE, line, ply: line.length, opponent: 1500 });
-    const words = candidateWords({ lesson: SAMPLE, index, view, line, picking: false });
-    const list = listAt(line);
+    const view = viewAt(ADVANCED);
+    const words = candidateWords({ lesson: SAMPLE, index, view, line: ADVANCED, picking: false });
+    const list = listAt(ADVANCED);
     expect(list.candidates.map(list.leadsTo)).toEqual(list.candidates.map(words.leadsTo));
   });
 });

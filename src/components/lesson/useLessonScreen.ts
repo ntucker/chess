@@ -57,7 +57,7 @@ import { describeOpponent, isMaia, type Opponent } from '@/opponent/opponent';
 import type { Mark } from '@/progress/progress';
 import { getAccounts } from '@/resources/accounts';
 import { getLesson, LessonIndexContext, type LessonId } from '@/resources/lesson';
-import { getSavedSetups, saveSetup, unsaveSetup } from '@/resources/savedSetups';
+import { saveSetup, unsaveSetup, useSavedSetups } from '@/resources/savedSetups';
 import { opportunityHref, type PlayedGame, positionHref, reviewHref } from '@/review/address';
 import { useSettings } from '@/settings/SettingsProvider';
 
@@ -193,9 +193,7 @@ export function useLessonScreen({
   const push = usePushUnlessNavigating();
   const closeOpportunity = useCloseOpportunity();
   const index = use(LessonIndexContext);
-  // Until the device answers, none: the lesson plays its own marks alone.
-  const everySaved = useDLE(getSavedSetups).data?.lessons;
-  const saved = (id && everySaved?.[id]) || NO_SETUPS;
+  const saved = useSavedSetups(id);
   // The mistakes the learner's saved set-ups measured play as the lesson's own marks
   // (`playedLesson`). Before one is picked, the openings of `side` alone.
   const lesson = useMemo(
@@ -611,8 +609,6 @@ function useStepSources(
   }, [picked, band, saved, found]);
 }
 
-/** No saved set-ups, the same each render. */
-const NO_SETUPS: readonly SavedSetup[] = [];
 /** An opened guide's marks where the lesson doesn't guide it: none. */
 const NO_MARKS: ReadonlyMap<string, Mark> = new Map();
 
