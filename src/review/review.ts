@@ -8,8 +8,6 @@
 import { type BookLabel, type BookLabels, labelMove, type ReviewQuality } from '@/analysis/quality';
 import { type Analysis, type FinalAnalysis, isFinal, scoreFor } from '@/evaluation/evaluation';
 import type { Color, Ply } from '@/game/replay';
-import type { Lesson, Uci } from '@/lesson/lesson';
-import { lineKeys } from '@/lesson/select';
 
 import { refine } from './refine';
 
@@ -134,28 +132,6 @@ export const labelPositions = (ply: number) => (ply > 0 ? [ply, ply + 1, ply - 1
 export const judgedPosition = (book: BookLabels, ply: number, moves: number) =>
   (ply > 0 && !book[ply - 1]) || (ply < moves && !book[ply]);
 
-/**
- * The ply of the move where `learner` left `lesson`'s guide: their first
- * move, in a position where the guide recommends one, that isn't one it
- * recommends. Undefined while every such move is the guide's, and when the
- * opponent left it first, since no guide move is left to compare with.
- */
-export function leftGuide(
-  lesson: Lesson,
-  line: readonly Uci[],
-  learner: Color,
-  book: BookLabels,
-): number | undefined {
-  const keys = lineKeys(line);
-  const ply = line.findIndex((_, n) => {
-    const turn = n % 2 === 0 ? 'white' : 'black';
-    return (
-      turn === learner && !book[n] && !!lesson.positions[keys[n]]?.moves.some((move) => move.book)
-    );
-  });
-  return ply === -1 ? undefined : ply;
-}
-
 /** The labels whose moves are worth stopping at: the review's own three, and the worst two. */
 const MOMENTS: ReadonlySet<ReviewQuality | undefined> = new Set([
   'brilliant',
@@ -168,7 +144,7 @@ const MOMENTS: ReadonlySet<ReviewQuality | undefined> = new Set([
 /**
  * The learner's moves worth stopping at, in game order (their plies): their
  * brilliant, great and missed moves, mistakes and blunders, and
- * `leftGuidePly`, the move where they left the lesson's guide (`leftGuide`),
+ * `leftGuidePly`, the move where they left the lesson's guide (`learnerLeft`),
  * if any.
  */
 export function moments(

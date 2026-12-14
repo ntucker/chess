@@ -90,13 +90,15 @@ function render<T>(props: Props, read: (host: HTMLElement) => T) {
   return result;
 }
 
-/** Each row's text, and its label. */
+/** Each row's shown text, without the hint it says only to screen readers, and its label. */
 function rows(props: Props) {
   return render(props, (host) =>
-    [...host.querySelectorAll('[role="button"]')].map((button) => [
-      button.textContent,
-      button.getAttribute('aria-label'),
-    ]),
+    [...host.querySelectorAll('[role="button"]')].map((button) => {
+      const hint = button.getAttribute('aria-describedby');
+      const spoken = hint ? host.querySelector(`[id="${hint}"]`)?.textContent : undefined;
+      const text = button.textContent ?? '';
+      return [spoken ? text.replace(spoken, '') : text, button.getAttribute('aria-label')];
+    }),
   );
 }
 
@@ -130,6 +132,19 @@ describe('CandidateList', () => {
       );
     expect(waits('e2e4')).toEqual([null, 'Loading the lesson.']);
     expect(waits()).toEqual([null, null]);
+  });
+
+  it('checks the row of the move a reviewed game played, and says so in its label', () => {
+    const labels = (played?: string) =>
+      rows({ candidates: SHARED, rare: [], played }).map(([, label]) => label);
+    expect(labels('e2e4')).toEqual([
+      expect.not.stringContaining('Played'),
+      expect.stringMatching(/^e4, Played in the game/),
+    ]);
+    expect(labels()).toEqual([
+      expect.not.stringContaining('Played'),
+      expect.not.stringContaining('Played'),
+    ]);
   });
 
   it("says Stockfish's verdict on a row in its badge and its label", () => {
@@ -451,6 +466,16 @@ describe('CandidateList', () => {
     expect(tips).toBe(1);
   });
 
+  it('says a row that only previews shows its move, and never calls it unavailable', () => {
+    const [row] = render({ candidates: SHARED, rare: [] }, (host) =>
+      [...host.querySelectorAll('[role="button"]')].map((button) => ({
+        disabled: button.getAttribute('aria-disabled'),
+        hint: host.querySelector(`[id="${button.getAttribute('aria-describedby')}"]`)?.textContent,
+      })),
+    );
+    expect(row).toEqual({ disabled: null, hint: 'Shows this move on the board' });
+  });
+
   it('describes a row with what its tooltips explain, and what a press does', () => {
     const tip = 'Percentages: who plays each move.';
     const described = render(
@@ -522,10 +547,7 @@ describe('CandidateList', () => {
       ...COMMON,
       engine: { label: '\u22120.4', description: '0.4 pawns worse for you' },
     };
-    const row = render({ candidates: [engine], rare: [] }, (host) => {
-      const button = host.querySelector('[role="button"]');
-      return [button?.textContent, button?.getAttribute('aria-label')];
-    });
+    const [row] = rows({ candidates: [engine], rare: [] });
     expect(row).toEqual(['Nf3the Nf3 line\u22120.4', 'Nf3, 0.4 pawns worse for you']);
   });
 
@@ -538,9 +560,8 @@ describe('CandidateList', () => {
     expect(rows({ rare: [], engineBest: best })).toEqual([
       ['Nf3the Nf3 line', 'Nf3'],
       [
-        // Its tip, and the same words hidden as the row's description.
-        "Bb4+Top engine move: Stockfish's best reply here, not one the guide teaches.the Bb4+ line" +
-          "Top engine move: Stockfish's best reply here, not one the guide teaches",
+        // Its tip (its hint says the same words to screen readers).
+        "Bb4+Top engine move: Stockfish's best reply here, not one the guide teaches.the Bb4+ line",
         'Bb4+, top engine move',
       ],
     ]);

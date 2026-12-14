@@ -66,19 +66,50 @@ export function nextSearch({
 }: OrderInput): number | undefined {
   const count = moves.length;
   const lost = (ply: number) => lostPosition(failed, analyses, ply);
-  const unfinished = (ply: number) =>
-    !lost(ply) && judgedPosition(book, ply, count) && !isFinal(analyses[ply]);
-  const board =
-    dwelt !== undefined && moves[dwelt - 1]?.status === 'waiting' ? labelPositions(dwelt - 1) : [];
+  const unfinished = unfinishedIn({ moves, book, analyses, failed });
   const positions = Array.from({ length: count + 1 }, (_, ply) => ply);
   return (
-    board.find(unfinished) ??
+    (dwelt === undefined ? undefined : boardSearch({ moves, book, analyses, failed }, dwelt)) ??
     positions.find((ply) => unfinished(ply) && (analyses[ply]?.depth ?? 0) >= RUNNING_DEPTH) ??
     positions.find((ply) => !lost(ply) && !sketched(analyses[ply])) ??
     worstFirst(moves, analyses, learner).flatMap(labelPositions).find(unfinished) ??
     positions.find(unfinished)
   );
 }
+
+/** What `boardSearch` decides from: `nextSearch`'s game, of any line. */
+type LineInput = Pick<OrderInput, 'moves' | 'book' | 'analyses' | 'failed'>;
+
+/**
+ * The next position a side line's labels need, its moves from `from` on
+ * being the learner's: first the move the board shows (`shown`, the ply
+ * after it), then the first of them still waiting.
+ */
+export function sideSearch(line: LineInput, from: number, shown?: number) {
+  const waiting = line.moves.findIndex((move, n) => n >= from && move.status === 'waiting');
+  return (
+    (shown === undefined ? undefined : boardSearch(line, shown)) ??
+    (waiting < 0 ? undefined : boardSearch(line, waiting + 1))
+  );
+}
+
+/**
+ * The first position the label of the move leading to `plies[ply]` needs
+ * that isn't searched in full yet, while that move waits for it: the board's
+ * move, which goes before the rest. Undefined once the move needs none.
+ */
+export const boardSearch = (line: LineInput, ply: number) =>
+  line.moves[ply - 1]?.status === 'waiting'
+    ? labelPositions(ply - 1).find(unfinishedIn(line))
+    : undefined;
+
+/** Whether the review still searches position `ply` of `line` in full. */
+const unfinishedIn =
+  ({ moves, book, analyses, failed }: LineInput) =>
+  (ply: number) =>
+    !lostPosition(failed, analyses, ply) &&
+    judgedPosition(book, ply, moves.length) &&
+    !isFinal(analyses[ply]);
 
 /**
  * The plies of the learner's moves that drop at least `LEAST_DROP` by the

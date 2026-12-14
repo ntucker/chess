@@ -19,18 +19,11 @@ import {
   opportunitiesShown,
   shownRows,
 } from '@/lesson/guidance';
+import { candidateWords } from '@/lesson/candidateWords';
 import { countedBranches } from '@/lesson/guideWalk';
-import { type Lesson, type PositionKey, type Uci, type VariationId } from '@/lesson/lesson';
+import { type Lesson, type PositionKey, type Uci } from '@/lesson/lesson';
 import { guideMarks } from '@/lesson/marks';
-import {
-  lessonsAfter,
-  lessonsFrom,
-  openingsLesson,
-  pickingMoves,
-  sameLine,
-  startsWith,
-  withOpenings,
-} from '@/lesson/openings';
+import { lessonsFrom, openingsLesson, pickingMoves, sameLine, startsWith } from '@/lesson/openings';
 import {
   cueGuide,
   rowLine,
@@ -40,13 +33,10 @@ import {
 import {
   asksShares,
   bandPlayers,
-  type Candidate,
   candidates,
-  captionName,
   explorerBand,
   opponentBand,
   pathNames,
-  rowVariation,
   shareSource,
 } from '@/lesson/select';
 import { initialScreen, screenReducer } from '@/lesson/screen';
@@ -67,7 +57,7 @@ import {
   savedGuide,
   savedKey,
   sourceShares,
-  withSavedSetups,
+  playedLesson,
 } from '@/opportunity/saved';
 import { useSetupFinder } from '@/opportunity/useFinder';
 import type { ReplySource } from '@/opportunity/walk';
@@ -75,7 +65,7 @@ import { describeOpponent, isMaia, type Opponent } from '@/opponent/opponent';
 import type { Mark } from '@/progress/progress';
 import { getLichessSignedIn } from '@/resources/accounts';
 import { getLesson, LessonIndexContext, type LessonId } from '@/resources/lesson';
-import { getSavedSetups, saveSetup, unsaveSetup } from '@/resources/savedSetups';
+import { saveSetup, unsaveSetup, useSavedSetups } from '@/resources/savedSetups';
 import { opportunityHref, type PlayedGame, positionHref, reviewHref } from '@/review/address';
 import { useSettings } from '@/settings/SettingsProvider';
 
@@ -211,15 +201,12 @@ export function useLessonScreen({
   const push = usePushUnlessNavigating();
   const closeOpportunity = useCloseOpportunity();
   const index = use(LessonIndexContext);
-  // Until the device answers, none: the lesson plays its own marks alone.
-  const everySaved = useDLE(getSavedSetups).data?.lessons;
-  const saved = (id && everySaved?.[id]) || NO_SETUPS;
-  // The mistakes the learner's saved set-ups measured play as the lesson's own marks.
-  const withSaved = useMemo(() => picked && withSavedSetups(picked, saved), [picked, saved]);
-  // Before one is picked, the openings of `side` alone.
+  const saved = useSavedSetups(id);
+  // The mistakes the learner's saved set-ups measured play as the lesson's own marks
+  // (`playedLesson`). Before one is picked, the openings of `side` alone.
   const lesson = useMemo(
-    () => (withSaved ? withOpenings(withSaved, index) : openingsLesson(index, side)),
-    [withSaved, index, side],
+    () => (picked ? playedLesson(picked, saved, index) : openingsLesson(index, side)),
+    [picked, saved, index, side],
   );
   const { auto, opponent } = useSettings();
   // The opponent's band in the file's own counts, which `withOpenings` drops where the openings are picked.
@@ -330,22 +317,21 @@ export function useLessonScreen({
     { result, atLatest: game.atLatest, playing: !!playback.playing },
     learner,
   );
-  // What the list of the rival's moves holds.
-  const rivalMoves = !picking ? 'likely replies' : view.ply ? 'next move' : 'first move';
-  /** Where the openings are picked, the lessons a move leads to. */
-  const openings = (uci: Uci) => (picking ? lessonsAfter(index, learner, [...shownLine, uci]) : []);
   const line = view.variation.at(-1);
-  // While picking, the header names no line, so a caption keeps its groups.
-  const shortName = (variation: VariationId) =>
-    captionName(lesson.variations[variation].name, picking ? [] : view.variation);
-  const variationOf = (candidate: Candidate) => rowVariation(lesson, line?.id, candidate);
-  const leadsTo = (candidate: Candidate) => {
-    const into = openings(candidate.move.uci);
-    if (into.length) return into.map((lessonId) => index[lessonId].title).join(' or ');
-    const variation = variationOf(candidate);
-    if (variation === undefined) return 'Leaves the guide';
-    return variation === line?.id ? undefined : shortName(variation);
-  };
+  // The list's heading and where its rows lead, as the review's list says them too.
+  const {
+    heading: sideHeading,
+    openings,
+    leadsTo,
+    rejoins,
+  } = candidateWords({
+    lesson,
+    index,
+    view,
+    line: shownLine,
+    learner,
+    picking,
+  });
   // What the guide's candidate rows and Stockfish's top moves' rows share.
   const rowProps = {
     position: view.key,
@@ -361,11 +347,6 @@ export function useLessonScreen({
     // An opened guide's replies show their shares in either list.
     shareTip: shareSource(lesson, opponent),
     replyShareTip: openedSetup?.source && sourceShares(openedSetup.source),
-  };
-  // Past the guide, a move of Stockfish's can lead back into it.
-  const rejoins = (candidate: Candidate) => {
-    const variation = variationOf(candidate);
-    return variation === undefined ? undefined : `Rejoins ${shortName(variation)}`;
   };
   // Pointing at an opening, or picking up a piece that plays one, starts
   // loading its lesson, so playing it needn't wait. A failure shows once the
@@ -394,10 +375,6 @@ export function useLessonScreen({
     label: 'Every opening',
   } as const;
 
-  // A list that isn't Stockfish's is the side to move's: the learner's or the rival's.
-  const sideHeading = view.learnerToMove
-    ? { heading: 'Your candidates', owner: undefined }
-    : { heading: rivalMoves, owner: colorName(rival) };
   // The guide's moves, with any of Stockfish's after them, or past the
   // guide's moves Stockfish's alone. Either ends with the opportunities'
   // moves nothing else lists, which past the guide can be all it shows.
@@ -644,8 +621,6 @@ function useStepSources(
   }, [picked, band, saved, found]);
 }
 
-/** No saved set-ups, the same each render. */
-const NO_SETUPS: readonly SavedSetup[] = [];
 /** An opened guide's marks where the lesson doesn't guide it: none. */
 const NO_MARKS: ReadonlyMap<string, Mark> = new Map();
 

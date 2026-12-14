@@ -2,7 +2,7 @@ import { describe, expect, it } from '@jest/globals';
 
 import { type Analysis, SKETCH_DEPTH } from '@/evaluation/evaluation';
 
-import { nextSearch, type OrderInput } from './order';
+import { nextSearch, type OrderInput, sideSearch } from './order';
 import { bookMove, listing, partial, waitingMove } from './review.fixture';
 
 /** Six moves, the first two from the guide, the rest not judged yet; the learner plays White. */
@@ -61,5 +61,19 @@ describe('nextSearch', () => {
   it('keeps a search running in full until it is final', () => {
     const running = [...sketched.slice(0, 6), partial(SKETCH_DEPTH + 3, ['a', 0.1])];
     expect(order(running)).toBe(6);
+  });
+});
+
+describe('sideSearch', () => {
+  const line = { moves, book, analyses: [], failed: new Set<number>() };
+
+  it("searches for the side line's move shown first, then its first move still waiting", () => {
+    // The line leaves the game at ply 3: the position before 4.?, as for a move rested on.
+    expect(sideSearch(line, 3)).toBe(3);
+    expect(sideSearch(line, 3, 5)).toBe(4);
+  });
+
+  it('asks for nothing once its moves wait for none', () => {
+    expect(sideSearch({ ...line, moves: moves.slice(0, 2) }, 0)).toBeUndefined();
   });
 });

@@ -1,8 +1,7 @@
 import { describe, expect, it } from '@jest/globals';
 
 import { replay } from '@/game/replay';
-import { ADVANCE, SAMPLE, uciLine } from '@/lesson/lesson.fixture';
-import { bookMoves } from '@/lesson/select';
+import { uciLine } from '@/lesson/lesson.fixture';
 
 import { judgeMove, type ReviewQuality } from '@/analysis/quality';
 import { qualityLooks } from '@/theme/moveQuality';
@@ -12,7 +11,6 @@ import {
   isFine,
   judgedPosition,
   LABELS_BEST_FIRST,
-  leftGuide,
   moments,
   nextMoment,
   reviewMoves,
@@ -150,22 +148,6 @@ describe('judgedPosition', () => {
     ]);
     // The final position, after a move off the guide.
     expect(judgedPosition(['book', undefined], 2, 2)).toBe(true);
-  });
-});
-
-describe('leftGuide', () => {
-  it("finds the learner's first move off the guide where the guide recommends one", () => {
-    const left = uciLine(...ADVANCE, 'a6');
-    expect(leftGuide(SAMPLE, left, 'black', bookMoves(SAMPLE, left))).toBe(5);
-  });
-
-  it('is undefined while the learner follows the guide, or when the opponent leaves it first', () => {
-    const followed = uciLine(...ADVANCE);
-    expect(leftGuide(SAMPLE, followed, 'black', bookMoves(SAMPLE, followed))).toBeUndefined();
-    const opponentLeft = uciLine('e4', 'c6', 'a3', 'a6');
-    expect(
-      leftGuide(SAMPLE, opponentLeft, 'black', bookMoves(SAMPLE, opponentLeft)),
-    ).toBeUndefined();
   });
 });
 

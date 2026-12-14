@@ -102,7 +102,7 @@
  * - Rare candidates (`Candidate.rare`) are left off the list, which shows
  *   them only when asked, and off the board's arrows; Stockfish's best isn't
  *   tagged on one either. Only a preview of one, or dragging its piece,
- *   draws it.
+ *   draws it. A reviewed game's move (`played`) is listed even where rare.
  * - In Explore, the list says what each move does for the opportunities,
  *   on either side's turn: an opened guide's trap steps, and away from the
  *   moves that pick the opening (`listsOtherSteps`), the way to it and to
@@ -122,6 +122,7 @@
 import { type EngineVerdict, isMistake, type MoveQuality } from '@/analysis/quality';
 import { lastStep, parsePositionKey } from '@/game/replay';
 import { type Acts, type Cue, followedTo, payoffAt } from '@/opportunity/cue';
+import type { SearchState } from '@/resources/analysis';
 import type { Settings } from '@/settings/settings';
 
 import { cached } from './cache';
@@ -198,6 +199,11 @@ export interface GuidanceInput {
   readonly steps?: ReadonlyMap<Uci, TrapStep>;
   /** The rows of those moves nothing else lists (`stepRows`). */
   readonly stepRows?: readonly Candidate[];
+  /**
+   * The move a reviewed game played at the position: its row lists with the
+   * common ones even where rare, so it shows while the rarer rows stay hidden.
+   */
+  readonly played?: Uci;
 }
 
 /** An idea to draw, and the position it is checked in. */
@@ -215,7 +221,7 @@ export type ShownPlayback = ShownIdea & { readonly idea: PlayedBack };
 export interface Guidance {
   /** The candidate list. */
   readonly candidates: readonly Candidate[];
-  /** The rare candidates, which the list shows only when asked. */
+  /** The rare candidates the list shows only when asked: all but the move `played`. */
   readonly rare: readonly Candidate[];
   /** The candidate to look at first (`mainCandidate`), drawn and listed as the main one. */
   readonly main?: Candidate;
@@ -394,11 +400,22 @@ export const topMistakes = (
 export const listsTopMoves = (view: LessonView, mode: LessonMode) =>
   mode === 'explore' && view.place !== 'inside';
 
-/** How far Stockfish has got with where a candidate leads, for `verdictSearch`. */
-export type Searched = 'none' | 'started' | 'final' | 'failed';
+/**
+ * The rows of a list that Stockfish judges, and the move pointed at or
+ * dragged. The lesson's list has opportunity and Stockfish rows too; the
+ * review's guide list has only the guide's.
+ */
+export type JudgedList = Pick<Guidance, 'candidates' | 'rare' | 'verdicts'> &
+  Partial<Pick<Guidance, 'stepRows' | 'top'>> & { readonly pointedMove?: Uci };
+
+/** The lesson's list as `verdictSearch` judges it: the move pointed at is its preview's. */
+export const judgedList = (shown: Guidance): JudgedList => ({
+  ...shown,
+  pointedMove: previewedCandidate(shown.preview)?.move.uci,
+});
 
 /**
- * The row to search where it leads next, for its verdict: one Stockfish
+ * The row of `shown` to search where it leads next, for its verdict: one Stockfish
  * rates, listed or pointed at or dragged, whose verdict is missing or is a
  * mistake without the reply that punishes it (its `refutation`). It waits
  * until the board's own searches are done (`ready`: its analysis final, its
@@ -409,10 +426,10 @@ export type Searched = 'none' | 'started' | 'final' | 'failed';
  * again); then the first not searched.
  */
 export function verdictSearch(
-  shown: Guidance,
+  shown: JudgedList,
   rareShown: boolean,
   ready: boolean | undefined,
-  searchOf: (uci: Uci) => Searched,
+  searchOf: (uci: Uci) => SearchState,
 ): Uci | undefined {
   const { verdicts } = shown;
   if (!ready || !verdicts) return undefined;
@@ -420,7 +437,7 @@ export function verdictSearch(
   // may still be coming, and its own rows only where useLesson rates them
   // (`topMistakes`), which gives them a verdict from the board's analysis.
   const guideRows = new Set(
-    [...shown.candidates, ...shown.stepRows, ...shown.rare].map(({ move }) => move.uci),
+    [...shown.candidates, ...(shown.stepRows ?? []), ...shown.rare].map(({ move }) => move.uci),
   );
   const rated = (uci: Uci) => guideRows.has(uci) || verdicts.has(uci);
   // A mistake judged from the board's own analysis keeps searching where it
@@ -431,12 +448,12 @@ export function verdictSearch(
   };
   const listed = [
     ...shown.candidates,
-    ...shown.stepRows,
-    ...shown.top,
+    ...(shown.stepRows ?? []),
+    ...(shown.top ?? []),
     ...(rareShown ? shown.rare : []),
   ];
   // A move pointed at or dragged searches even off the list, as a rare one the list hides.
-  const pointed = previewedCandidate(shown.preview)?.move.uci;
+  const pointed = shown.pointedMove;
   const waiting = [...listed.map(({ move }) => move.uci), ...(pointed ? [pointed] : [])].filter(
     (uci) => rated(uci) && !settled(uci) && searchOf(uci) !== 'final',
   );
@@ -545,7 +562,8 @@ export function guidance(input: GuidanceInput): Guidance {
     notes.filter((shown) => !isPositionNote(shown)).flatMap(({ note }) => note.ideas ?? []),
   );
   const withRare = choices ? view.candidates : [];
-  const candidates = withRare.filter(({ rare }) => !rare);
+  const listed = ({ rare, move }: Candidate) => !rare || move.uci === input.played;
+  const candidates = withRare.filter(listed);
   const trap =
     view.trap && trapShown(view, view.trap) && (explore || !trapWaits(view, view.trap))
       ? view.trap
@@ -628,7 +646,7 @@ export function guidance(input: GuidanceInput): Guidance {
     : undefined;
   return {
     candidates,
-    rare: withRare.filter(({ rare }) => rare),
+    rare: withRare.filter((row) => !listed(row)),
     main: mainCandidate(candidates),
     preview,
     notes,

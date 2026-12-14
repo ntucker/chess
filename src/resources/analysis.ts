@@ -279,6 +279,29 @@ export const analysisError = (
   state: State<unknown>,
 ) => ctrl.getError(getAnalysis, search, line, state);
 
+/** How far `engine` has got with the position after `line`, as the screen's store has it. */
+export type SearchState = 'none' | 'started' | 'final' | 'failed';
+
+/**
+ * How far `engine` has got with the position after `line`: not asked
+ * (`none`), deepening (`started`), done (`final`), or given up (`failed`).
+ *
+ * ```ts
+ * const waiting = lines.find((line) => searchState(ctrl, 'stockfish', line, state) !== 'final');
+ * ```
+ */
+export function searchState(
+  ctrl: Controller,
+  engine: EvaluationEngine,
+  line: readonly string[],
+  state: State<unknown>,
+): SearchState {
+  const [stored] = storedAnalyses(ctrl, engine, [line], state);
+  if (isFinal(stored)) return 'final';
+  if (analysisError(ctrl, engine, line, state)) return 'failed';
+  return stored ? 'started' : 'none';
+}
+
 /** A position some screen shows (`useAnalysis`), and its search's watch, while it runs. */
 interface Shown {
   readonly search: AnalysisSearch;
