@@ -42,7 +42,7 @@ export interface ReviewScreen {
    * same position replaces it.
    */
   readonly lines: ReadonlyMap<number, readonly Uci[]>;
-  /** The side line the board shows in place of the game's; going to its `from` ends it. */
+  /** The side line the board shows in place of the game's; going to any ply, its `from` too, ends it. */
   readonly side?: SideAt;
 }
 
@@ -182,9 +182,9 @@ const onSide = (state: ReviewScreen, side: SideAt): ReviewScreen => ({
 /**
  * Plays `uci` where the board is: on a side line, after its move shown; on
  * a try or the answer, after the move shown there in place of the game's;
- * in the game, the game's own move steps on, before a moment still hidden
- * any other is a try at it, and elsewhere any other plays a side line from
- * there. Nothing on a retry, where the move is a try.
+ * in the game, the game's own move steps on; any other is a try at the
+ * next moment while its answer is still hidden, and otherwise plays a side
+ * line from there. Nothing on a retry, where the move is a try.
  */
 function explore(
   state: ReviewScreen,
