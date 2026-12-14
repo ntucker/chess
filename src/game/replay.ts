@@ -2,7 +2,7 @@ import { pawnAttacks } from 'chessops/attacks';
 import type { Board } from 'chessops/board';
 import { castlingSide, Chess } from 'chessops/chess';
 import { chessgroundDests, chessgroundMove } from 'chessops/compat';
-import { makeCastlingFen, makeFen, parseFen } from 'chessops/fen';
+import { makeCastlingFen, makeFen, parseBoardFen, parseFen } from 'chessops/fen';
 import { makeSanAndPlay, parseSan } from 'chessops/san';
 import { SquareSet } from 'chessops/squareSet';
 import {
@@ -229,6 +229,9 @@ export function parsePositionKey(key: string): Chess | undefined {
  */
 export const readPositionKey = (key: string) => parsePosition(`${key} 0 1`);
 
+/** The board of the position a key stands for: cheaper than `readPositionKey`, which also sets up the rest. */
+export const readBoardKey = (key: string): Board => parseBoardFen(key.split(' ', 1)[0]).unwrap();
+
 /** `uci` written as the scoresheet would, played at `key` (`readPositionKey`): "Nxe4". */
 export const sanAt = (key: string, uci: string) => playMove(readPositionKey(key)!, uci)!.san;
 
@@ -346,6 +349,16 @@ export function legalMoveCount(line: readonly string[]): number {
   let last: Chess | undefined;
   for (const { pos } of playLine(line)) last = pos;
   return legalMoves(last!).length;
+}
+
+/**
+ * `pos` after `line`, played on in place without checking each move's
+ * legality or writing its SAN: for lines the checker passed or the app's own
+ * walk played, where those cost most of a big lesson's walk without a JIT (Hermes).
+ */
+export function playUnchecked(pos: Chess, ...line: readonly string[]): Chess {
+  for (const uci of line) pos.play(parseUci(uci)!);
+  return pos;
 }
 
 /**
