@@ -10,6 +10,7 @@ import type { FinalAnalysis } from '@/evaluation/evaluation';
 import { type Color, legalMoveCountAt, replay } from '@/game/replay';
 import type { GuideList } from '@/lesson/guideList';
 import type { Candidate } from '@/lesson/select';
+import { compareMove } from '@/review/comparison';
 import { movesGivenUp } from '@/review/refine';
 import { type GuideAnswer, momentAt } from '@/review/retry';
 import { reviewMoves, tally } from '@/review/review';
@@ -120,6 +121,9 @@ function review(
     failure: () => undefined,
     retry: () => {},
     showAnswer: () => {},
+    side: undefined,
+    toSide: () => {},
+    shownLine: [],
     tryFailure: undefined,
     searchTriesAgain: () => {},
     tally: { white: tally(moves, 'white'), black: tally(moves, 'black') },
@@ -179,6 +183,53 @@ describe('ReviewPanel', () => {
       expect(host.textContent).toContain('2.Qh5');
       expect(button(host, /^Nf3/)).toBeDefined();
       expect(button(host, /^Nc3/)).toBeDefined();
+    });
+  });
+
+  it("shows the side line's move judged, and its strip goes along it or back to the game", () => {
+    // Off 2.Qh5, the learner's own 2.Nf3 Nc6: 2.Nf3 judged best, 2...Nc6 still waiting.
+    const nf3 = {
+      ply: 2,
+      mover: 'white',
+      status: 'judged',
+      quality: 'best',
+      before: 0.55,
+      after: 0.55,
+    } as const;
+    const side = {
+      from: 2,
+      at: 1,
+      moves: [
+        { ...nf3, san: 'Nf3' },
+        { ply: 3, mover: 'black', status: 'waiting', san: 'Nc6' } as const,
+      ],
+      shown: {
+        move: nf3,
+        san: 'Nf3',
+        comparison: compareMove(replay([...LINE.slice(0, 2), 'g1f3']), SEARCHED, 3, 'black'),
+        hidden: undefined,
+        failure: undefined,
+        tryAgain: () => {},
+      },
+    };
+    const toSide = jest.fn<(at: number) => void>();
+    const goto = jest.fn();
+    render(review(2, [0, 1, 2], { side, toSide, goto }), (host) => {
+      expect(heading(host)).toBe('Best move.');
+      expect(host.textContent).toContain('Your line: 2.Nf3.');
+      // Stockfish's other move from the same position.
+      expect(button(host, /^Nc3/)).toBeDefined();
+      // The waiting move is ringed, as on the scoresheet.
+      act(() => button(host, /^Nc6, not judged yet$/)!.click());
+      expect(toSide).toHaveBeenCalledWith(2);
+      act(() => button(host, /^Return to the game/)!.click());
+      expect(goto).toHaveBeenCalledWith(2);
+    });
+    // Back at the position it left, the game's move shows, and the line waits to go back onto.
+    render(review(2, [0, 1, 2], { side: { ...side, at: undefined, shown: undefined } }), (host) => {
+      expect(host.textContent).not.toContain('Your line:');
+      expect(button(host, /^2\.Nf3/)?.getAttribute('aria-selected')).not.toBe('true');
+      expect(button(host, /^Return to the game/)).toBeUndefined();
     });
   });
 

@@ -21,6 +21,9 @@ export type ReviewView = GraphView &
     | 'searchTriesAgain'
     | 'tally'
     | 'accuracy'
+    | 'side'
+    | 'toSide'
+    | 'shownLine'
   > &
   /**
    * How a game played elsewhere ended, and the game against the guide

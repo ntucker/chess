@@ -30,9 +30,10 @@ interface Props {
   readonly qualityDetail?: string;
   /**
    * Whether Stockfish's moves stay hidden (`Moment.hidden`): until a retry
-   * passes or Show best, or until the move is judged.
+   * passes or Show best, or until the move is judged; on a side line's
+   * first move in place of a moment's, until a retry of the game's move passes.
    */
-  readonly hidden?: 'until retry' | 'until judged';
+  readonly hidden?: 'until retry' | 'until found' | 'until judged';
   /** The learner's tries at this move, oldest first. */
   readonly tries?: readonly Try[];
   /** The answer, once revealed: the guide's move gets a line naming it, with "Practice this line". */
@@ -183,18 +184,20 @@ function TryRow({
   );
 }
 
-/** Stands in for Stockfish's moves until a retry passes or Show best is pressed, or the move is judged. */
+/** What the hidden row's tooltip says shows Stockfish's moves. */
+const HIDDEN_TIPS: Readonly<Record<NonNullable<Props['hidden']>, string>> = {
+  'until retry': "Retry, or press Show best, to see Stockfish's moves",
+  'until found':
+    "Stockfish's moves show once you retry the game's move here and find a good move that beats it, or press Show best there",
+  'until judged': "Stockfish's moves show once this move is judged",
+};
+
+/** Stands in for Stockfish's moves until a try at the moment passes or Show best is pressed, or the move is judged. */
 function HiddenRow({ until }: { readonly until: NonNullable<Props['hidden']> }) {
   const { theme } = useTheme();
   const muted = theme.semantic.color.textSecondary;
   return (
-    <Tip
-      tip={
-        until === 'until retry'
-          ? "Retry, or press Show best, to see Stockfish's moves"
-          : "Stockfish's moves show once this move is judged"
-      }
-    >
+    <Tip tip={HIDDEN_TIPS[until]}>
       <View style={[styles.row, styles.hidden]}>
         <Icon name="eye-off-outline" size={16} color={muted} />
         <Text role="caption" tone="secondary">

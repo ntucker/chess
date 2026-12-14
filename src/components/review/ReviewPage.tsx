@@ -138,9 +138,11 @@ function ReviewScreen({
     opensAt,
     ended,
   });
-  const { plies, ply, current, pointed, moment, goto } = review;
-  const preview = pointed && ply > 0 ? fenAfter(plies[ply - 1].fen, pointed) : undefined;
+  const { plies, ply, current, pointed, pointedFrom, moment, side, steps } = review;
+  const preview = pointed && pointedFrom ? fenAfter(pointedFrom, pointed) : undefined;
   const retrying = moment.board === 'retry';
+  // The side line's move the board shows, while on it.
+  const sideShown = side?.shown;
   const phone = useLayout() === 'phone';
   const { page, show } = usePages<PhonePage<'review'>>('review', phone);
   const scoresheetShown = page === 'scoresheet';
@@ -161,9 +163,7 @@ function ReviewScreen({
       board={
         <BoardColumn
           game={{
-            moves,
-            ply,
-            goto,
+            ...steps,
             current,
             toMove: retrying ? learner : undefined,
             thinking: false,
@@ -193,25 +193,26 @@ function ReviewScreen({
             preview: preview === current.fen ? undefined : preview,
             orientation: learner,
             turnColor: current.turn,
-            movableColor: retrying ? learner : undefined,
-            dests: retrying ? current.dests : {},
+            // Off a retry, either side's move plays on: the game's own steps on, any other plays a side line.
+            movableColor: retrying ? learner : current.turn,
+            dests: current.dests,
             lastMove: current.move ? [current.move.from, current.move.to] : undefined,
             drawings: [
-              ...lastMoveBadge(current.move?.to, moment.badge),
+              ...lastMoveBadge(current.move?.to, sideShown ? sideShown.move.quality : moment.badge),
               ...(moment.arrow ? [moveArrow(moment.arrow, 'danger')] : []),
             ],
             check: current.check,
             onMove: (from, to) => {
-              const uci = retrying ? dropMove(current.fen, from, to) : undefined;
-              if (uci) review.play(uci);
+              const uci = dropMove(current.fen, from, to);
+              if (uci) (retrying ? review.play : review.explore)(uci);
             },
           }}
           evaluationReads={REVIEW_ENGINE}
           evaluationLine={review.shownLine}
           stepperMiddle={
             <ScoresheetOpener
-              san={plies[ply].move?.san}
-              ply={ply}
+              san={sideShown ? sideShown.san : plies[ply].move?.san}
+              ply={steps.ply}
               open={scoresheetShown}
               onToggle={() => show(scoresheetShown ? 'review' : 'scoresheet')}
             />
