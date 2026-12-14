@@ -624,6 +624,8 @@ describe('ReviewActionBar', () => {
         );
         expect(button(host, /^Retry/)?.getAttribute('aria-disabled')).toBe('true');
         expect(button(host, /^Show best/)?.getAttribute('aria-disabled')).toBe('true');
+        // Beside Retry and Show best, it fits its share of the bar in one word.
+        expect(button(host, /^Next moment$/)?.textContent).not.toContain('Next moment');
         act(() => button(host, /^Next moment$/)!.click());
         expect(goto).toHaveBeenCalledWith(2);
       },
