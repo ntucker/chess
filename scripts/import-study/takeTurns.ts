@@ -2,7 +2,8 @@
  * `items` handed out first come first served: `take` gives `start` the next
  * free one, at once or when one is given back, and returns what takes it out
  * of the line; `give` hands an item back. The importer's Stockfish engines
- * (./enginePool.ts) and Maia's threads (./maia.ts) take turns this way.
+ * (./enginePool.ts) and Maia's threads (./maia.ts) take turns this way,
+ * under the process's CPU limit (`cpuTurns`, ./cpuGate.ts).
  */
 export function takeTurns<T>(items: readonly T[]) {
   const free = [...items];

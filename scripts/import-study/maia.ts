@@ -15,7 +15,7 @@ import { forward, parseNetwork } from '@/maia/network';
 import type { MaiaRating } from '@/maia/ratings';
 import { maiaReplies, type SourceReplies } from '@/opportunity/walk';
 
-import { takeTurns } from './takeTurns';
+import { cpuTurns } from './cpuGate';
 
 const ROOT = join(__dirname, '../..');
 
@@ -87,7 +87,7 @@ export function maiaThreads(threads: number): MaiaThreads {
   // instead of leaving later requests waiting for that thread.
   let broken: Error | undefined;
   const failing = new Map<Worker, (error: Error) => void>();
-  let turns: ReturnType<typeof takeTurns<Worker>> | undefined;
+  let turns: ReturnType<typeof cpuTurns<Worker>> | undefined;
   /** Fails every request in hand and every request after it. */
   const fail = (error: Error) => {
     broken ??= error;
@@ -104,7 +104,7 @@ export function maiaThreads(threads: number): MaiaThreads {
       worker.on('exit', () => fail(new Error('A Maia thread exited')));
       workers.push(worker);
     }
-    return takeTurns(workers);
+    return cpuTurns(workers);
   };
   /** The threads' turns, starting the threads the first time. */
   const threadTurns = () => (turns ??= startThreads());

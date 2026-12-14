@@ -50,7 +50,11 @@
  * runs the imports of these lessons (default: every one) without the model,
  * asking lichess what the store lacks and writing no lesson, so it can run in
  * the background while other work goes on; a stopped run resumes from the
- * store. Import again afterwards to use the answers. With --refresh it asks
+ * store. It builds STATS_LESSONS lessons side by side (default 4), so lichess
+ * is asked at its full rate while some wait on their searches; their
+ * searches share the cores (./cpuGate.ts), and under WSL they wait while the
+ * Windows machine is in use (./idleGate.ts), lichess going on. Import again
+ * afterwards to use the answers. With --refresh it asks
  * again what lichess answered before the run started (or before <time>, to
  * resume a stopped refresh), the new answers replacing the store's for every
  * lesson, and names the other lessons that read one of them.
@@ -85,6 +89,7 @@
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
+import { availableParallelism } from 'node:os';
 
 import { INITIAL_FEN } from 'chessops/fen';
 import type { Color } from 'chessops/types';
@@ -125,9 +130,11 @@ import {
   recountCounted,
   withFinds,
 } from './finds';
+import { cpuGate, limitCpu } from './cpuGate';
 import { bandHosts } from './finderHost';
 import { EXIT_BUDGET, exitSetups } from './exitSetups';
 import { boardScores, guideSetups, SETUP_BUDGET } from './guideSetups';
+import { closeWhileBusy, onWsl } from './idleGate';
 import { lichessFetch } from './lichessFetch';
 import { nodeMaiaShares } from './maia';
 import {
@@ -182,6 +189,12 @@ const ENGINES = Number(process.env.IMPORT_ENGINES ?? 1);
 if (!Number.isInteger(ENGINES) || ENGINES < 1)
   throw new Error(
     `IMPORT_ENGINES must be a whole number of 1 or more, not ${process.env.IMPORT_ENGINES}`,
+  );
+/** How many lessons `yarn stats` builds side by side. */
+const STATS_LESSONS = Number(process.env.STATS_LESSONS ?? 4);
+if (!Number.isInteger(STATS_LESSONS) || STATS_LESSONS < 1)
+  throw new Error(
+    `STATS_LESSONS must be a whole number of 1 or more, not ${process.env.STATS_LESSONS}`,
   );
 const USAGE = `Usage: yarn import-study <${Object.keys(STUDIES).join('|')}> ${STUDY_FLAGS.map((flag) => `[${flag}]`).join(' ')} | --popularity <lesson file> | --compact; yarn stats [<lesson>...] [--refresh[=<time>]]`;
 
@@ -255,7 +268,7 @@ async function askStats(args: readonly string[]) {
   /** The positions the lessons asked about count, for naming the other lessons a refresh changes. */
   const counted = new Set<string>();
   const failed: string[] = [];
-  for (const id of asked) {
+  const statsFor = async (id: string) => {
     console.log(`stats: ${id}`);
     // A lesson that fails to build must not keep the rest from their answers.
     try {
@@ -265,10 +278,26 @@ async function askStats(args: readonly string[]) {
         explorer,
       });
       if (refresh) for (const key of countedKeys(lesson.positions)) counted.add(key);
+      console.log(`stats: ${id} done`);
     } catch (error) {
       console.error(`stats: ${id} failed`, error);
       failed.push(id);
     }
+  };
+  // Lessons side by side, so while one waits on its searches another has lichess questions ready.
+  // Their searches share the cores, and stop while the machine is in use.
+  const gate = cpuGate(availableParallelism());
+  limitCpu(gate);
+  const watching = onWsl() ? closeWhileBusy(gate) : undefined;
+  const waiting = [...asked];
+  try {
+    await Promise.all(
+      Array.from({ length: Math.min(STATS_LESSONS, waiting.length) }, async () => {
+        for (let id = waiting.shift(); id; id = waiting.shift()) await statsFor(id);
+      }),
+    );
+  } finally {
+    watching?.();
   }
   if (failed.length) process.exitCode = 1;
   const others = refresh ? lessonsCounting(counted).filter((id) => !asked.includes(id)) : [];

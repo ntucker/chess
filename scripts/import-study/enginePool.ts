@@ -5,7 +5,7 @@
 import type { WatchOptions } from '@/engine/uciEngine';
 import { isFinal, type Watcher } from '@/evaluation/evaluation';
 
-import { takeTurns } from './takeTurns';
+import { cpuTurns } from './cpuGate';
 
 /**
  * Watches the position after `line` as `UciEngine.watch` does, with only its
@@ -29,7 +29,7 @@ export interface PoolEngine {
  * stopped.
  */
 export function enginePool(engines: readonly PoolEngine[]) {
-  const turns = takeTurns(engines);
+  const turns = cpuTurns(engines);
   const watch: PoolWatch = (line, watcher, options) => {
     let held: PoolEngine | undefined;
     let unwatch: (() => void) | undefined;
