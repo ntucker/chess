@@ -1,8 +1,11 @@
 import { describe, expect, it } from '@jest/globals';
 
+import { parsePosition, positionKey } from '@/game/replay';
 import type { Answers, Request } from '@/opportunity/walk';
 
-import { type FinderHost, settle } from './finderHost';
+import { bandHosts, type FinderHost, settle } from './finderHost';
+import { testLesson } from './fixture';
+import type { Explorer } from './popularity';
 
 /** A host whose answers are the positions it was asked about, and which records each round of requests. */
 function fakeHost() {
@@ -52,5 +55,29 @@ describe('settle', () => {
   it('throws when the value asks again for an answer the host just gave', async () => {
     const host: FinderHost = { answers: {} as Answers, answer: async () => {}, stop: () => {} };
     await expect(settle(host, (ask) => ask(request('a')))).rejects.toThrow('asks again');
+  });
+});
+
+describe('bandHosts', () => {
+  it('asks the explorer it is given: hosts by `ask`, scouts by `prefetch`', async () => {
+    const asked: string[] = [];
+    const recording =
+      (name: string): Explorer =>
+      async (key, band) => {
+        asked.push(`${name} ${band}`);
+        return { counts: { e2e4: 200 }, total: 200 };
+      };
+    const { hosts, scouts, stop } = await bandHosts(testLesson({}), [1400], {
+      ask: recording('ask'),
+      prefetch: recording('prefetch'),
+    });
+    try {
+      const spot = { line: [], key: positionKey(parsePosition(testLesson({}).start)!) };
+      await hosts[0].answer([{ kind: 'replies', spot }]);
+      await scouts(new AbortController().signal)[0].answer([{ kind: 'replies', spot }]);
+      expect(asked).toEqual(['ask 1400', 'prefetch 1400']);
+    } finally {
+      stop();
+    }
   });
 });

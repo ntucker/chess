@@ -118,7 +118,7 @@ export function checkLesson(lesson: Lesson): LessonProblem[] {
 
   if (!COLORS.includes(lesson.side)) report('side', `${lesson.side} is not a color`);
   if (lesson.walkOf) report('walkOf', "only an opportunity guide's walk names its lesson");
-  if (lesson.popularity) checkPopularity(lesson.popularity, report);
+  if (lesson.popularity) checkPopularity(lesson, lesson.popularity, report);
   checkSources(lesson, report);
   checkVariations(lesson, report);
 
@@ -351,20 +351,31 @@ function checkMove(
   return legalAfter(pos, move.uci, path, report);
 }
 
-/** Checks the query and the sources `popularity` names, as a lesson file may give them. */
-function checkPopularity(popularity: Popularity, report: Report) {
+/** Checks the query and the sources `lesson`'s `popularity` names, as a lesson file may give them. */
+function checkPopularity(lesson: Lesson, popularity: Popularity, report: Report) {
   const { ratingBands: bands, answered, unanswered, maia } = popularity;
   if (!bands.every((band, i) => isCount(band) && (i === 0 || band > bands[i - 1])))
     report('popularity.ratingBands', 'must be whole numbers in ascending order');
   if (answered && !(isDate(answered.from) && isDate(answered.to) && answered.from <= answered.to))
     report('popularity.answered', 'must be two ISO dates, the earlier first');
+  if (!answered && hasGames(lesson))
+    report('popularity.answered', 'must date the answers that gave the moves their games');
   if (!isCount(unanswered)) report('popularity.unanswered', 'must be a whole count');
   if (maia?.length !== bands.length || !maia.every(isMaiaRating))
     report('popularity.maia', 'needs one Maia network per rating band');
 }
 
 /** Whether `text` is a date as ISO 8601 writes it, like `2026-12-14`. */
-const isDate = (text: string) => /^\d{4}-\d\d-\d\d$/.test(text);
+const isDate = (text: string) =>
+  /^\d{4}-\d\d-\d\d$/.test(text) &&
+  !Number.isNaN(Date.parse(text)) &&
+  new Date(text).toISOString().startsWith(text);
+
+/** Whether any move of `lesson` counts a game. */
+const hasGames = (lesson: Lesson) =>
+  Object.values(lesson.positions).some(({ moves }) =>
+    moves.some(({ games }) => games?.some((n) => n > 0)),
+  );
 
 /** The position after `uci`, or undefined after reporting why it is no legal move in `pos`. */
 function legalAfter(pos: Chess, uci: Uci, path: string, report: Report): Chess | undefined {

@@ -64,7 +64,7 @@ async function reportLesson(id: string, { band, top, out }: Options) {
   const host = await finderHost(
     lesson,
     band,
-    lichessExplorer({ token: process.env.LICHESS_TOKEN }).ask,
+    lichessExplorer({ token: process.env.LICHESS_TOKEN, asks: 'missing' }).ask,
   );
   try {
     const result = await runFinder(host, lessonStart(lesson));

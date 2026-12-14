@@ -53,8 +53,14 @@ interface ExplorerOptions {
    * answers arrive (default: the committed one).
    */
   readonly root?: string;
-  /** Which questions go to lichess (default `missing`). */
-  readonly asks?: LichessAsks;
+  /** Which questions go to lichess. */
+  readonly asks: LichessAsks;
+  /**
+   * Under `asks: 'missing'`, an ISO 8601 time: a stored answer lichess gave
+   * before it counts as missing, so a refresh stopped partway resumes where it
+   * stopped when given the same time.
+   */
+  readonly askAgainBefore?: string;
   /** The time now, ISO 8601 (default: the clock's). */
   readonly now?: () => string;
   readonly fetch?: typeof fetch;
@@ -64,12 +70,17 @@ interface ExplorerOptions {
 /**
  * Which questions an explorer takes to lichess: `none` answers from the store
  * alone, a question it lacks counting no games; `missing` asks what the store
- * lacks; `all` asks everything again, the new answers replacing the store's.
+ * lacks.
  */
-export type LichessAsks = 'none' | 'missing' | 'all';
+export type LichessAsks = 'none' | 'missing';
 
 export interface LichessExplorer {
   readonly ask: Explorer;
+  /**
+   * `ask` for a scout fetching ahead of a run: its questions are left out of
+   * `sources`, since the run may never read their answers.
+   */
+  readonly prefetch: Explorer;
   /** Where the answers given so far came from: the dates lichess gave them, and how many questions had none. */
   readonly sources: () => Omit<PopularitySources, 'maia'>;
 }
@@ -86,11 +97,12 @@ const UNANSWERED: LichessAnswer = { counts: {}, total: 0 };
 export function lichessExplorer({
   token,
   root,
-  asks = 'missing',
+  asks,
+  askAgainBefore,
   now = () => new Date().toISOString(),
   fetch: get = fetch,
   sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
-}: ExplorerOptions = {}): LichessExplorer {
+}: ExplorerOptions): LichessExplorer {
   const store = answerStore<LichessAnswer>('explorer', EXPLORER_SETTINGS, root);
   /** The dates of the earliest and the latest answer given. */
   let from: string | undefined;
@@ -100,30 +112,35 @@ export function lichessExplorer({
     fetch: lichessFetch({ fetch: get, sleep, answer429: true }),
     sleep,
   });
-  // A refresh asks each question once, then reads what it got.
-  const refreshed = new Set<string>();
   const asking = shareRunning<Stored<LichessAnswer>>();
   const fetched = (id: string, key: PositionKey, band: number) =>
-    asking(id, async () => {
-      const answer = await askLichess(key, band, token);
-      refreshed.add(id);
-      return store.add(id, answer, now());
-    });
-  const ask: Explorer = async (key, band) => {
+    asking(id, async () => store.add(id, await askLichess(key, band, token), now()));
+  /** The stored answer to `id`, unless a refresh asks it again. */
+  const storedAnswer = (id: string) => {
+    const stored = store.get(id);
+    return stored && !(askAgainBefore && asks === 'missing' && stored.at < askAgainBefore)
+      ? stored
+      : undefined;
+  };
+  /** The answer, kept in `sources` where `recorded`. */
+  const answer = async (key: PositionKey, band: number, recorded: boolean) => {
     const id = `${band} ${key}`;
-    const stored = asks === 'all' && !refreshed.has(id) ? undefined : store.get(id);
+    const stored = storedAnswer(id);
     if (!stored && asks === 'none') {
-      unanswered.add(id);
+      if (recorded) unanswered.add(id);
       return UNANSWERED;
     }
     const { at, value } = stored ?? (await fetched(id, key, band));
-    const date = at.slice(0, 10);
-    if (!from || date < from) from = date;
-    if (!to || date > to) to = date;
+    if (recorded) {
+      const date = at.slice(0, 10);
+      if (!from || date < from) from = date;
+      if (!to || date > to) to = date;
+    }
     return { counts: recordedCounts(key, value.counts), total: value.total };
   };
   return {
-    ask,
+    ask: (key, band) => answer(key, band, true),
+    prefetch: (key, band) => answer(key, band, false),
     sources: () => ({
       ...(from && to && { answered: { from, to } }),
       unanswered: unanswered.size,

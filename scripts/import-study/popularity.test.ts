@@ -19,7 +19,6 @@ import {
   type ExplorerAnswer,
   EXPLORER_SETTINGS,
   lichessExplorer,
-  type LichessAsks,
   recount,
   type MoveCounts,
   withEstimates,
@@ -27,7 +26,11 @@ import {
 import { type Chapter, parseStudy } from './study';
 
 const chapters = parseStudy(STUDY_PGN, () => true);
-const SOURCES = () => ({ unanswered: 0, maia: [1100, 1300, 1500, 1700, 1900] });
+const SOURCES = () => ({
+  answered: { from: '2026-11-21', to: '2026-11-21' },
+  unanswered: 0,
+  maia: [1100, 1300, 1500, 1700, 1900],
+});
 /** Black's lesson from `chapters`, as the importer has it when popularity runs. */
 const lessonOf = (chapters: readonly Chapter[]) =>
   markMistakes(
@@ -282,6 +285,7 @@ describe('lichessExplorer', () => {
     const log = jest.spyOn(console, 'log').mockImplementation(() => {});
 
     const explorer = lichessExplorer({
+      asks: 'missing',
       token: 'secret',
       root: dir,
       now: at('2026-11-21'),
@@ -303,7 +307,13 @@ describe('lichessExplorer', () => {
       'user-agent': 'opening-lesson-importer',
     });
 
-    const resumed = lichessExplorer({ root: dir, now: at('2026-12-01'), fetch, sleep });
+    const resumed = lichessExplorer({
+      asks: 'missing',
+      root: dir,
+      now: at('2026-12-01'),
+      fetch,
+      sleep,
+    });
     // Before any answer, no date.
     expect(resumed.sources()).toEqual({ unanswered: 0 });
     expect((await resumed.ask(key(), 1400)).counts).toEqual({ e2e4: 10 });
@@ -335,7 +345,7 @@ describe('lichessExplorer', () => {
             })) as typeof globalThis.fetch;
       const waits: number[] = [];
       const sleep = async (ms: number) => void waits.push(ms);
-      const open = () => lichessExplorer({ root: dir, fetch, sleep });
+      const open = () => lichessExplorer({ asks: 'missing', root: dir, fetch, sleep });
 
       expect((await open().ask(key(), 1400)).counts).toEqual({ e2e4: 10 });
       expect(waits.filter((ms) => ms > 0)).toEqual([5_000, 10_000]);
@@ -364,7 +374,7 @@ describe('lichessExplorer', () => {
     const sleep = async (ms: number) => void waits.push(ms);
     const fetch = (async () => fail()) as typeof globalThis.fetch;
     await expect(
-      lichessExplorer({ root: newRoot(), fetch, sleep }).ask(key(), 1800),
+      lichessExplorer({ asks: 'missing', root: newRoot(), fetch, sleep }).ask(key(), 1800),
     ).rejects.toThrow(error);
     expect(waits.filter((ms) => ms > 0)).toEqual([]);
   });
@@ -376,6 +386,7 @@ describe('lichessExplorer', () => {
       return answer(200, { moves: [{ uci: 'e2e4', white: 5, draws: 1, black: 4 }] });
     }) as typeof globalThis.fetch;
     const explorer = lichessExplorer({
+      asks: 'missing',
       root: newRoot(),
       fetch,
       sleep: async () => {},
@@ -394,6 +405,7 @@ describe('lichessExplorer', () => {
       [`1600 ${key()}`, '2026-11-19T08:00:00.000Z', { counts: { e2e4: 20 }, total: 20 }],
     ]);
     const explorer = lichessExplorer({
+      asks: 'missing',
       root: dir,
       now: at('2026-12-01'),
       sleep: async () => {},
@@ -419,28 +431,47 @@ describe('lichessExplorer', () => {
     expect(explorer.sources()).toEqual({ ...dated('2026-11-21', '2026-11-21'), unanswered: 1 });
   });
 
-  it("asks again about everything under asks: 'all', once each, and its answers stand after", async () => {
-    const dir = seeded(newRoot(), [[`1400 ${key()}`, '2026-11-20', { counts: { e2e4: 10 } }]]);
+  it('asks again what lichess answered before askAgainBefore, once each, and resumes with the same time', async () => {
+    const dir = seeded(newRoot(), [
+      [`1400 ${key()}`, '2026-11-20', { counts: { e2e4: 10 }, total: 10 }],
+      [`1600 ${key()}`, '2026-11-20', { counts: { e2e4: 20 }, total: 20 }],
+    ]);
     let requests = 0;
     const fetch = (async () => {
       requests++;
       return answer(200, { moves: [{ uci: 'e2e4', white: 30, draws: 0, black: 0 }] });
     }) as typeof globalThis.fetch;
-    const open = (asks: LichessAsks) =>
+    const open = () =>
       lichessExplorer({
         root: dir,
-        asks,
+        asks: 'missing',
+        askAgainBefore: '2026-11-30T00:00:00.000Z',
         now: at('2026-12-01'),
         fetch,
         sleep: async () => {},
       });
-    const recount = open('all');
+    const recount = open();
     expect((await recount.ask(key(), 1400)).counts).toEqual({ e2e4: 30 });
     expect((await recount.ask(key(), 1400)).counts).toEqual({ e2e4: 30 });
     expect(requests).toBe(1);
-    const after = open('missing');
+    // A refresh that stopped here resumes: what it already asked stands.
+    const resumed = open();
+    expect((await resumed.ask(key(), 1400)).counts).toEqual({ e2e4: 30 });
+    expect((await resumed.ask(key(), 1600)).counts).toEqual({ e2e4: 30 });
+    expect(requests).toBe(2);
+    const after = lichessExplorer({ root: dir, asks: 'none' });
     expect((await after.ask(key(), 1400)).counts).toEqual({ e2e4: 30 });
     expect(after.sources()).toEqual(dated('2026-12-01', '2026-12-01'));
+  });
+
+  it("leaves a scout's prefetched questions out of the sources", async () => {
+    const dir = seeded(newRoot(), [
+      [`1400 ${key()}`, '2026-11-21', { counts: { e2e4: 10 }, total: 10 }],
+    ]);
+    const explorer = lichessExplorer({ root: dir, asks: 'none' });
+    expect(await explorer.prefetch(key(), 1400)).toEqual({ counts: { e2e4: 10 }, total: 10 });
+    expect(await explorer.prefetch(key(), 1600)).toEqual({ counts: {}, total: 0 });
+    expect(explorer.sources()).toEqual({ unanswered: 0 });
   });
 
   it('asks again for an answer whose cache line a stopped crawl cut short, and resumes after', async () => {
@@ -454,7 +485,8 @@ describe('lichessExplorer', () => {
       requests++;
       return answer(200, { moves: [{ uci: 'e2e4', white: 20, draws: 0, black: 0 }] });
     }) as typeof globalThis.fetch;
-    const openExplorer = () => lichessExplorer({ root: dir, fetch, sleep: async () => {} });
+    const openExplorer = () =>
+      lichessExplorer({ asks: 'missing', root: dir, fetch, sleep: async () => {} });
     const explorer = openExplorer();
     expect((await explorer.ask(key(), 1400)).counts).toEqual({ e2e4: 10 });
     expect((await explorer.ask(key(), 1600)).counts).toEqual({ e2e4: 20 });
@@ -471,7 +503,8 @@ describe('lichessExplorer', () => {
       requests++;
       return answer(200, { moves: [{ uci: 'e1h1', white: 3, draws: 0, black: 2 }] });
     }) as typeof globalThis.fetch;
-    const openExplorer = () => lichessExplorer({ root: dir, fetch, sleep: async () => {} });
+    const openExplorer = () =>
+      lichessExplorer({ asks: 'missing', root: dir, fetch, sleep: async () => {} });
     const castles = key('e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Bc5');
     expect((await openExplorer().ask(castles, 1400)).counts).toEqual({ e1g1: 5 });
     expect((await openExplorer().ask(castles, 1400)).counts).toEqual({ e1g1: 5 });

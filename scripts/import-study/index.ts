@@ -45,14 +45,15 @@
  * there (`withEstimates`) and the lesson says how many it lacked
  * (`Popularity.unanswered`). The stats step asks them:
  *
- *   yarn stats [<lesson>...] [--refresh]
+ *   yarn stats [<lesson>...] [--refresh[=<time>]]
  *
  * runs the imports of these lessons (default: every one) without the model,
  * asking lichess what the store lacks and writing no lesson, so it can run in
  * the background while other work goes on; a stopped run resumes from the
  * store. Import again afterwards to use the answers. With --refresh it asks
- * everything again, the new answers replacing the store's for every lesson,
- * and names the other lessons that read one of them.
+ * again what lichess answered before the run started (or before <time>, to
+ * resume a stopped refresh), the new answers replacing the store's for every
+ * lesson, and names the other lessons that read one of them.
  * The study and the Wikibooks pages are downloaded again on a new machine, so
  * a rebuild there is exact only while their authors haven't changed them.
  *
@@ -60,7 +61,8 @@
  *
  * only recounts popularity in an existing lesson file from the store: every
  * position it counts, and every position already counted, such as a find's
- * path.
+ * path. It refuses a lesson built without some answers, whose finds and
+ * set-ups need a full import.
  *
  *   yarn import-study --compact
  *
@@ -181,7 +183,7 @@ if (!Number.isInteger(ENGINES) || ENGINES < 1)
   throw new Error(
     `IMPORT_ENGINES must be a whole number of 1 or more, not ${process.env.IMPORT_ENGINES}`,
   );
-const USAGE = `Usage: yarn import-study <${Object.keys(STUDIES).join('|')}> ${STUDY_FLAGS.map((flag) => `[${flag}]`).join(' ')} | --popularity <lesson file> | --compact; yarn stats [<lesson>...] [--refresh]`;
+const USAGE = `Usage: yarn import-study <${Object.keys(STUDIES).join('|')}> ${STUDY_FLAGS.map((flag) => `[${flag}]`).join(' ')} | --popularity <lesson file> | --compact; yarn stats [<lesson>...] [--refresh[=<time>]]`;
 
 async function main() {
   refuseLegacyFiles();
@@ -190,8 +192,12 @@ async function main() {
   if (first === '--popularity') {
     if (rest.length !== 1) throw new Error(USAGE);
     const file = rest[0];
+    const read = readLessonFile(file);
+    // Its finds and set-ups were measured on the missing answers as no games, which a recount keeps.
+    if (read.popularity?.unanswered)
+      throw new Error(`${file} was built without some answers: import it again instead`);
     const explorer = lichessExplorer({ asks: 'none' });
-    const lesson = await recountCounted(readLessonFile(file), explorer.ask);
+    const lesson = await recountCounted(read, explorer.ask);
     writeLesson(file, checked(await withPopularity(lesson, explorer)));
     reportUnanswered(lesson.id, explorer);
     return;
@@ -218,31 +224,50 @@ async function main() {
 }
 
 /**
- * `yarn stats [<lesson>...] [--refresh]`: asks lichess what the imports of
- * these lessons (default: every one) read and the store lacks, by running
- * them without the model and writing no lesson; `--refresh` asks it all again.
+ * `yarn stats [<lesson>...] [--refresh[=<time>]]`: asks lichess what the
+ * imports of these lessons (default: every one) read and the store lacks, by
+ * running them without the model and writing no lesson. `--refresh` asks
+ * again what lichess answered before the run started, or before `<time>`
+ * (ISO 8601), which resumes a refresh that stopped.
  */
 async function askStats(args: readonly string[]) {
-  const refresh = args.includes('--refresh');
-  const ids = args.filter((arg) => arg !== '--refresh');
-  if (ids.some((id) => !Object.hasOwn(STUDIES, id))) throw new Error(USAGE);
+  const refresh = args.find((arg) => /^--refresh(=|$)/.test(arg));
+  const ids = args.filter((arg) => arg !== refresh);
+  const given = refresh?.split('=')[1];
+  if (ids.some((id) => !Object.hasOwn(STUDIES, id)) || (given && Number.isNaN(Date.parse(given))))
+    throw new Error(USAGE);
+  // As the store writes times, so they compare as text.
+  const askAgainBefore = refresh && (given ? new Date(given) : new Date()).toISOString();
+  if (askAgainBefore)
+    console.log(
+      `refreshing answers from before ${askAgainBefore}; to resume: --refresh=${askAgainBefore}`,
+    );
   // One explorer for every lesson, so a question two lessons read is asked once.
   const explorer = lichessExplorer({
     token: process.env.LICHESS_TOKEN,
-    asks: refresh ? 'all' : 'missing',
+    asks: 'missing',
+    askAgainBefore,
   });
   const asked = ids.length ? ids : Object.keys(STUDIES);
   /** The positions the lessons asked about count, for naming the other lessons a refresh changes. */
   const counted = new Set<string>();
+  const failed: string[] = [];
   for (const id of asked) {
     console.log(`stats: ${id}`);
-    const { lesson } = await buildLesson(STUDIES[id], {
-      callModel: false,
-      counting: true,
-      explorer,
-    });
-    if (refresh) for (const key of countedKeys(lesson.positions)) counted.add(key);
+    // A lesson that fails to build must not keep the rest from their answers.
+    try {
+      const { lesson } = await buildLesson(STUDIES[id], {
+        callModel: false,
+        counting: true,
+        explorer,
+      });
+      if (refresh) for (const key of countedKeys(lesson.positions)) counted.add(key);
+    } catch (error) {
+      console.error(`stats: ${id} failed`, error);
+      failed.push(id);
+    }
   }
+  if (failed.length) process.exitCode = 1;
   const others = refresh ? lessonsCounting(counted).filter((id) => !asked.includes(id)) : [];
   if (others.length)
     console.log(
@@ -268,7 +293,11 @@ interface BuildOptions {
   readonly explorer: LichessExplorer;
 }
 
-/** The lesson `study` imports, with what its reports need; writes nothing but the engine report in the cache. */
+/**
+ * The lesson `study` imports, with what its reports need. It writes no lesson
+ * file: only the answers it gets, to the stores and answers files, and the
+ * engine report in the cache.
+ */
 async function buildLesson(
   study: (typeof STUDIES)[string],
   { callModel, counting, explorer }: BuildOptions,
@@ -397,7 +426,7 @@ async function buildLesson(
   if (counting) {
     // The guide's moves past each set-up are picked by their counts, as the finds' are.
     const counted = await addPopularity(lesson, explorer.ask, sourcesOf(explorer));
-    const { hosts, scouts, stop } = await bandHosts(counted, RATING_BANDS, explorer.ask, ENGINES);
+    const { hosts, scouts, stop } = await bandHosts(counted, RATING_BANDS, explorer, ENGINES);
     try {
       // Past the exits, the moves that pick the lesson, after which the app keeps it off the guide.
       const picks = lessonIndex(indexedWith(INDEX_FILE, counted))[lesson.id].lines.map(

@@ -46,7 +46,12 @@ import { APP_SEARCH, widerRanks } from '@/stockfish/engine';
 import { LOCAL_STORE_ROOT } from './answerStore';
 import { shareRunning } from './shareRunning';
 import { type MaiaThreads, maiaThreads } from './maia';
-import { type Explorer, type ExplorerAnswer, lichessExplorer } from './popularity';
+import {
+  type Explorer,
+  type ExplorerAnswer,
+  type LichessExplorer,
+  lichessExplorer,
+} from './popularity';
 import { nodeStockfish, type NodeStockfish, sketchId, sketchStore } from './stockfish';
 
 /** The rating band the finder's limits (`LIMITS`) were tuned at: the report's default, and the band the importer's finds come from. */
@@ -92,7 +97,8 @@ export const finderHost = async (
   lesson: Lesson,
   band: number,
   explorer: Explorer,
-): Promise<FinderHost> => (await bandHosts(lesson, [band], explorer)).hosts[0];
+): Promise<FinderHost> =>
+  (await bandHosts(lesson, [band], { ask: explorer, prefetch: explorer })).hosts[0];
 
 /**
  * A host per band of `bands` over `lesson`, in their order, as `finderHost`
@@ -103,7 +109,7 @@ export const finderHost = async (
 export const bandHosts = (
   lesson: Lesson,
   bands: readonly number[],
-  explorer: Explorer,
+  explorer: HostExplorer,
   engines = 1,
 ): Promise<HostGroup> =>
   hosts(
@@ -126,12 +132,19 @@ export const positionHost = async (source: ReplySource, engines = 1): Promise<Fi
   (
     await hosts(
       [source],
-      lichessExplorer({ token: process.env.LICHESS_TOKEN, root: LOCAL_STORE_ROOT }).ask,
+      lichessExplorer({
+        token: process.env.LICHESS_TOKEN,
+        root: LOCAL_STORE_ROOT,
+        asks: 'missing',
+      }),
       undefined,
       engines,
       LOCAL_STORE_ROOT,
     )
   ).hosts[0];
+
+/** The explorer hosts ask (`ask`) and their scouts fetch ahead with (`prefetch`). */
+export type HostExplorer = Pick<LichessExplorer, 'ask' | 'prefetch'>;
 
 /** Hosts sharing one engine pool, and what stops it. */
 export interface HostGroup {
@@ -156,7 +169,7 @@ export interface HostGroup {
  */
 async function hosts(
   sources: readonly ReplySource[],
-  explorer: Explorer,
+  explorer: HostExplorer,
   guideMoves: Answers['guideMoves'] | undefined,
   engines: number,
   root?: string,
@@ -182,7 +195,7 @@ async function hosts(
   };
 
   /** A set of hosts, each knowing what it was asked for. */
-  const hostSet = (signal?: AbortSignal): FinderHost[] => {
+  const hostSet = (lichess: Explorer, signal?: AbortSignal): FinderHost[] => {
     const fulls = new Map<string, Analysis>();
     const analysis: Answers['analysis'] = ({ key }, asked) => {
       const ranks = widerRanks(asked);
@@ -197,8 +210,8 @@ async function hosts(
       if (++searched % 50 === 0) console.log(`${searched} searches`);
     };
     return sources.map((source): FinderHost => {
-      const repliesAt = replySource(source, explorer, maia);
-      const estimateAt = replySource(estimateSource(source), explorer, maia);
+      const repliesAt = replySource(source, lichess, maia);
+      const estimateAt = replySource(estimateSource(source), lichess, maia);
       // By position. Maia reads the moves before a position too, so a Maia run keeps
       // the answer from the first move order that reaches it.
       const replies = new Map<string, SourceReplies>();
@@ -239,7 +252,11 @@ async function hosts(
       };
     });
   };
-  return { hosts: hostSet(), scouts: hostSet, stop };
+  return {
+    hosts: hostSet(explorer.ask),
+    scouts: (signal) => hostSet(explorer.prefetch, signal),
+    stop,
+  };
 }
 
 /**
