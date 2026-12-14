@@ -37,6 +37,7 @@ import {
   shareSource,
   pathNames,
   rowVariation,
+  sharesShown,
   variationPath,
   withLiveShares,
 } from './select';
@@ -262,6 +263,26 @@ describe('withLiveShares', () => {
     expect(withLiveShares(counted, live).map(({ share }) => share)).toEqual([0.6, 0]);
     expect(withLiveShares(counted, live)[0]).toBe(counted[0]);
     expect(withLiveShares(rows, undefined)).toBe(rows);
+  });
+});
+
+describe('sharesShown', () => {
+  const [nf6, d5] = engineCandidates(SAMPLE, keyAfter('e4', 'c6', 'Qh5'), [
+    { uci: 'g8f6', evaluation: { score: 0.5, pawns: 0 } },
+    { uci: 'd7d5', evaluation: { score: 0.5, pawns: 0 } },
+  ]);
+  const counted = { ...nf6, share: 0.6 };
+
+  it('asks where more than one row would show a share', () => {
+    expect(sharesShown([], [nf6, d5])).toBe(true);
+    expect(sharesShown([counted], [d5])).toBe(true);
+  });
+
+  it('asks nothing for a lone row, beside uncounted or rare guide rows, or with nothing to fill', () => {
+    expect(sharesShown([], [nf6])).toBe(false);
+    expect(sharesShown([nf6], [d5])).toBe(false);
+    expect(sharesShown([{ ...counted, rare: true }], [d5])).toBe(false);
+    expect(sharesShown([counted], [])).toBe(false);
   });
 });
 

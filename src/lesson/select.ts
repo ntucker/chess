@@ -11,7 +11,7 @@ import { type AnalysisLine, type MoveChange, moveChange } from '@/evaluation/eva
 import { parsePositionKey, playLine, playMove, positionKey } from '@/game/replay';
 import { RATING_BANDS } from '@/lichess/explorer';
 import { describeOpponent, isMaia, type Opponent } from '@/opponent/opponent';
-import type { ReplySource } from '@/opportunity/walk';
+import type { Replies, ReplySource } from '@/opportunity/walk';
 import { listed } from '@/words';
 
 import {
@@ -227,9 +227,8 @@ export function bookMoves(lesson: Lesson, line: readonly Uci[]): BookLabels {
   return line.map((uci, n) => bookLabel(guideMove(lesson, keys[n], uci)));
 }
 
-/** Each move's share of the games at a position, asked for live (a move missing was not played), and where they come from. */
-export interface LiveShares {
-  readonly shares: Readonly<Record<Uci, number>>;
+/** A position's replies asked for live (`Replies.shares`: a move missing was not played), and where they come from. */
+export interface LiveShares extends Pick<Replies, 'shares'> {
   readonly source: ReplySource;
 }
 
@@ -251,8 +250,17 @@ export function withLiveShares(
 }
 
 /** Whether some of `rows` has no share. */
-export const lacksShare = (rows: readonly Candidate[]) =>
-  rows.some(({ share }) => share === undefined);
+const lacksShare = (rows: readonly Candidate[]) => rows.some(({ share }) => share === undefined);
+
+/**
+ * Whether live shares (`withLiveShares`) would fill some of `added`, the rows
+ * listed after the guide's `candidates`, and the list would show them: more
+ * than one of its rows would have a share. Example: beside a guide's lone,
+ * uncounted move, Stockfish's best alone would get one, so there is nothing to ask.
+ */
+export const sharesShown = (candidates: readonly Candidate[], added: readonly Candidate[]) =>
+  lacksShare(added) &&
+  added.length + candidates.filter(({ share, rare }) => share !== undefined && !rare).length > 1;
 
 /** The lichess explorer's band (`RATING_BANDS`) for `opponent`, as `opponentBand` picks a lesson's. */
 export const explorerBand = (opponent: Opponent) =>

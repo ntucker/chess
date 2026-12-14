@@ -191,22 +191,25 @@ export function CandidateList({
   const rows = shownRows({ candidates, engineBest, stepRows, rare, rareShown });
   // The guide's rows shown, whose shares are of the games at the position.
   const guideCount = candidates.length + (rareShown ? rare.length : 0);
-  // The guide's shares show only when it offers a choice: more than one of its rows.
-  const guideShares = guideCount > 1 && rows.some(({ share }) => share !== undefined);
+  const sharedRows = rows.filter(({ share }) => share !== undefined).length;
+  const firstRowShare = rows.findIndex(({ share }) => share !== undefined);
+  // Rows' shares show where they offer a choice: the guide's more than one row, or more
+  // than one row with a share (rows past the guide's counts take lichess's: `withLiveShares`).
+  const listShares = (guideCount > 1 && sharedRows > 0) || sharedRows > 1;
   // An opened guide's reply shows its share wherever it is listed: how likely the trap is.
   // Each share's tip names whose games it counts.
   const rowShares = rows.map(({ move, share, shareFrom }) => {
     const step = steps?.get(move.uci);
-    if (guideShares && share !== undefined) {
+    if (listShares && share !== undefined) {
       return { share, tip: shareFrom ? sourceShares(shareFrom) : shareTip };
     }
     const reply = step?.kind === 'reply' ? step.share : undefined;
     return { share: reply, tip: reply === undefined ? undefined : (replyShareTip ?? shareTip) };
   });
   const firstShare = rowShares.findIndex(({ share }) => share !== undefined);
-  // The heading names the guide's source where its shares show, else the top share's.
-  const headingTip =
-    rowShares[guideShares ? rows.findIndex(({ share }) => share !== undefined) : firstShare]?.tip;
+  // The heading names the source of the first row's own share where those show (a reply's
+  // listed before it says its own), else the top share's.
+  const headingTip = rowShares[listShares ? firstRowShare : firstShare]?.tip;
   // Stockfish's top moves say in pawns how each changes the position; so does every judged row beside them.
   const showsEvaluations = rows.some((row) => row.engine && row !== engineBest);
   // Empty where Stockfish hasn't judged the move yet, so the column keeps its room.

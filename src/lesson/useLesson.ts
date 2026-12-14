@@ -76,7 +76,7 @@ import {
   type Candidate,
   engineCandidates,
   explorerBand,
-  lacksShare,
+  sharesShown,
   withLiveShares,
 } from './select';
 import { lessonView, type NotePlace, type OpportunityPreview, type Pointer, preview } from './view';
@@ -304,12 +304,13 @@ export function useLesson(
     [key, steps, view.candidates, top],
   );
   // Rows the lesson counts no games for (Stockfish's, the opportunities'):
-  // with a lichess account, their shares at the board's position, asked live.
+  // with a lichess account, their shares at the board's position, asked live
+  // where the list would show them (`CandidateList`: more than one row's).
   const live = useLichessShares(
     shownLine,
     key,
     explorerBand(opponent),
-    lacksShare(top) || lacksShare(added),
+    sharesShown(view.candidates, [...top, ...added]),
   );
   const sharedTop = useMemo(() => withLiveShares(top, live), [top, live]);
   const sharedAdded = useMemo(() => withLiveShares(added, live), [added, live]);

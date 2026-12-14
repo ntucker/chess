@@ -32,25 +32,25 @@ const LINE: readonly Uci[] = [
   'd7c6',
   'd2d3',
 ];
-const KEY = lineKeys(LINE).at(-1)!;
+const KEY = lineKeys(LINE).at(-1);
 const ACCOUNT = { username: 'player', token: 'token' };
 
 let root: Root | undefined;
 const shown: (LiveShares | undefined)[] = [];
 const asked: [number, string][] = [];
 
-function Shares({ wanted }: { readonly wanted: boolean }) {
-  shown.push(useLichessShares(LINE, KEY, 1400, wanted));
+function Shares({ line, wanted }: { readonly line: readonly Uci[]; readonly wanted: boolean }) {
+  shown.push(useLichessShares(line, lineKeys(line).at(-1)!, 1400, wanted));
   return null;
 }
 
-const render = (wanted = true, inFront = true) =>
+const render = (wanted = true, inFront = true, line = LINE) =>
   act(async () => {
     root ??= createRoot();
     root.render(
       <DataProvider>
         <InFront value={inFront}>
-          <Shares wanted={wanted} />
+          <Shares line={line} wanted={wanted} />
         </InFront>
       </DataProvider>,
     );
@@ -71,7 +71,7 @@ const signIn = (lichess: typeof ACCOUNT | undefined) =>
 const counted = (counts: Record<string, number>, total: number) =>
   jest.spyOn(explorer.getExplorerCounts, 'fetch').mockImplementation(async (band, key) => {
     asked.push([band, key]);
-    return { counts, total };
+    return { band, position: key, counts, total };
   });
 
 beforeEach(() => {
@@ -90,14 +90,18 @@ afterEach(async () => {
 });
 
 describe('useLichessShares', () => {
-  it("asks lichess's explorer in the band once the board rests on the position", async () => {
+  it("asks lichess's explorer in the band at once, then where the board rests", async () => {
     signIn(ACCOUNT);
     counted({ a7a6: 600, h7h6: 300 }, 1000);
+    await render(true, true, LINE.slice(0, -1));
+    await settle();
+    expect(asked).toEqual([[1400, lineKeys(LINE).at(-2)]]);
+    // Stepped on: the new position waits until the board has stayed there.
     await render();
     await act(async () => jest.advanceTimersByTimeAsync(SETTLE_MS - 1));
-    expect(asked).toEqual([]);
+    expect(asked).toHaveLength(1);
     await settle();
-    expect(asked).toEqual([[1400, KEY]]);
+    expect(asked.at(-1)).toEqual([1400, KEY]);
     expect(shown.at(-1)).toEqual({
       shares: { a7a6: 0.6, h7h6: 0.3 },
       source: { from: 'lichess', band: 1400 },

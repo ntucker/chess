@@ -1,14 +1,13 @@
-import { useCache, useController, useDLE } from '@data-client/react';
-import { useEffect } from 'react';
+import { useCache, useController, useDLE, useQuery } from '@data-client/react';
+import { useEffect, useMemo } from 'react';
 
+import { useSettled } from '@/components/useSettled';
 import { useInFront } from '@/context/inFront';
 import type { PositionKey, Uci } from '@/lesson/lesson';
 import type { LiveShares } from '@/lesson/select';
-import { MIN_GAMES } from '@/lesson/share';
 import { maiaForBand } from '@/maia/ratings';
-import { repliesFrom } from '@/opportunity/walk';
 import { getAccounts } from '@/resources/accounts';
-import { getExplorerCounts } from '@/resources/explorer';
+import { explorerReplies, getExplorerCounts } from '@/resources/explorer';
 import { getMaiaShares } from '@/resources/maia';
 
 /** How long the board stays on a position before lichess is asked about it, so stepping through a line asks only where it stops. */
@@ -18,10 +17,11 @@ export const SETTLE_MS = 600;
  * How often lichess players in `band` (`RATING_BANDS`) play each move at
  * `key`, the position `line` reaches, from lichess's explorer with the
  * signed-in account: undefined until it answers, while signed out, and
- * unless `wanted`. Where fewer than `MIN_GAMES` of the band's games reach
- * the position, Maia's estimate for the band (`maiaForBand`) stands in.
- * It asks only while its screen is in front and once the board has stayed
- * on the position `SETTLE_MS`, since lichess answers one request at a time.
+ * unless `wanted`. Where too few of the band's games reach the position,
+ * Maia's estimate for the band stands in, as in the finder
+ * (`estimateSource`). It asks only while its screen is in front, and about a
+ * position the board moved to only once it has stayed there `SETTLE_MS`,
+ * since lichess answers one request at a time.
  */
 export function useLichessShares(
   line: readonly Uci[],
@@ -31,28 +31,23 @@ export function useLichessShares(
 ): LiveShares | undefined {
   const ctrl = useController();
   const inFront = useInFront();
+  const settled = useSettled(key, SETTLE_MS) === key;
   const signedIn = !!useDLE(getAccounts).data?.lichess;
   const reads = wanted && signedIn;
-  const counted = useCache(getExplorerCounts, ...(reads ? ([band, key] as const) : [null]));
-  const replies = counted && repliesFrom(key, counted.counts, MIN_GAMES, counted.total);
-  const rating = maiaForBand(band);
-  const estimated = useCache(
-    getMaiaShares,
-    ...(replies?.thin ? ([rating, line] as const) : [null]),
-  );
-  const asks = reads && inFront;
+  const replies = useQuery(explorerReplies, ...(reads ? [{ band, position: key }] : [null]));
   const thin = replies?.thin === true;
+  const rating = maiaForBand(band);
+  const estimated = useCache(getMaiaShares, ...(thin ? ([rating, line] as const) : [null]));
   // An effect, not useFetch, which fetches during render: the web export pre-renders screens.
   useEffect(() => {
-    if (!asks) return;
-    if (thin) {
-      void ctrl.fetchIfStale(getMaiaShares, rating, line);
-      return;
-    }
-    const timer = setTimeout(() => void ctrl.fetchIfStale(getExplorerCounts, band, key), SETTLE_MS);
-    return () => clearTimeout(timer);
-  }, [ctrl, asks, thin, band, key, rating, line]);
-  if (!replies) return undefined;
-  if (!replies.thin) return { shares: replies.shares, source: { from: 'lichess', band } };
-  return estimated && { shares: estimated, source: { from: 'maia', rating } };
+    if (!reads || !inFront || !settled) return;
+    if (thin) void ctrl.fetchIfStale(getMaiaShares, rating, line);
+    else void ctrl.fetchIfStale(getExplorerCounts, band, key);
+  }, [ctrl, reads, inFront, settled, thin, band, key, rating, line]);
+  // The same shares while the answers are, so the rows built from them hold through re-renders.
+  return useMemo((): LiveShares | undefined => {
+    if (!replies) return undefined;
+    if (!thin) return { shares: replies.shares, source: { from: 'lichess', band } };
+    return estimated && { shares: estimated, source: { from: 'maia', rating } };
+  }, [replies, thin, estimated, band, rating]);
 }

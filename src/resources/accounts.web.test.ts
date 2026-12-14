@@ -137,7 +137,9 @@ describe('lichess account on the device', () => {
         moves: [{ uci: 'e1h1', white: 6, draws: 2, black: 2 }],
       }),
     ];
-    expect(await controller.fetch(getExplorerCounts, 1400, CASTLES)).toEqual({
+    expect(await controller.fetch(getExplorerCounts, 1400, CASTLES)).toMatchObject({
+      band: 1400,
+      position: CASTLES,
       counts: { e1g1: 10 },
       total: 10,
     });
