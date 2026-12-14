@@ -28,7 +28,7 @@ import {
 import { remember } from './cache';
 import { guideMoves, type MarkedMove, markedMoves, mistakeLine } from './mistakes';
 import { guideMove } from './select';
-import { bandShare } from './share';
+import { bandShare, measuredIn } from './share';
 
 /** The lesson's list from the board's position (`lessonOpportunities`): two parts, ranked apart. */
 export interface LessonOpportunities {
@@ -607,10 +607,7 @@ function levelsTo(
 /**
  * The guide's levels (`levelsTo`) weighed in `band`: the moves `reachOf`
  * reads, each with the opponent's share, and the line into each of `wanted`:
- * of the lines with fewest moves, the one games play most often. Where the
- * band has no counts at a position (often deep in a line, past what the
- * explorer was asked), its guide moves take its games equally, so reach is
- * of the games that come that far.
+ * of the lines with fewest moves, the one games play most often.
  */
 function guideLines(
   lesson: Lesson,
@@ -657,14 +654,18 @@ function guideLines(
 }
 
 /**
- * Each of `entry`'s moves' share of its games in `band` for the walk: as
- * counted (none for a move without counts), or, where the band counts no
- * move here, an equal part each.
+ * Each of `entry`'s moves' share of its games in `band` for the walk
+ * (`bandShare`): none for a move the band doesn't count, since the games
+ * that leave the guide don't reach what lies past it. Where the band
+ * measured nothing here (no band, or a position lichess wasn't asked about
+ * yet), an equal part each.
  */
 function walkShare(entry: LessonPosition, band: number | undefined) {
+  const equal = () => 1 / entry.moves.length;
+  if (band === undefined) return equal;
+  if (!measuredIn(entry, band)) return equal;
   const share = bandShare(entry, band);
-  const counted = entry.moves.some((move) => share(move) !== undefined);
-  return (move: LessonMove) => (counted ? (share(move) ?? 0) : 1 / entry.moves.length);
+  return (move: LessonMove) => share(move) ?? 0;
 }
 
 /** The line into each of `wanted` the walk reached, back along each position's last step. */

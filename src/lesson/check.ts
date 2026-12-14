@@ -70,7 +70,7 @@ import { isGuideLine, mistakeLine } from './mistakes';
 import { setupBoards } from './opportunities';
 import { guideMove, isMetReply } from './select';
 import { nestsAt } from './setupTree';
-import { thinBy } from './share';
+import { thinInSomeBand } from './share';
 import {
   filePawnCount,
   isBackward,
@@ -221,7 +221,7 @@ function checkPosition(
     const path = `${at}.moves[${i}]`;
     if (seen.has(move.uci)) report(path, `${move.uci} is listed twice`);
     seen.add(move.uci);
-    const after = checkMove(lesson, pos, move, path, report);
+    const after = checkMove(lesson, pos, entry, move, path, report);
     if (!after) return;
     const afterKey = positionKey(after);
     next.push({ key: afterKey, book: !!move.book });
@@ -333,11 +333,12 @@ export function namedVariations({ variations, positions }: Lesson): Set<Variatio
 function checkMove(
   lesson: Lesson,
   pos: Chess,
+  entry: LessonPosition,
   move: LessonMove,
   path: string,
   report: Report,
 ): Chess | undefined {
-  const { games, risk } = move;
+  const { games, estimate, risk } = move;
   if (move.book && pos.turn !== lesson.side)
     report(`${path}.book`, `only ${lesson.side}'s moves are book moves`);
   if (move.found && !move.book) report(`${path}.found`, 'only book moves come from an opportunity');
@@ -345,6 +346,7 @@ function checkMove(
   if (move.share !== undefined)
     report(`${path}.share`, "only a saved set-up's walk counts by share");
   checkPerBand(lesson, games, COUNT, `${path}.games`, report);
+  checkEstimate(lesson, entry, estimate, `${path}.estimate`, report, { required: false });
   const riskProblem = risk === undefined ? undefined : notOneOf(RISKS, risk);
   if (riskProblem) report(`${path}.risk`, riskProblem);
   return legalAfter(pos, move.uci, path, report);
@@ -386,6 +388,25 @@ function checkPerBand(
   if (!bands) report(path, 'needs popularity in the lesson');
   else if (values.length !== bands.length || !values.every(valid))
     report(path, `needs ${what} per rating band`);
+}
+
+/**
+ * Maia's estimate stands in for a band's share only where too few of some
+ * band's games reach the position; there it is `required`, except on a
+ * lesson's own moves, whose estimates the stats step fills in later.
+ */
+function checkEstimate(
+  lesson: Lesson,
+  entry: LessonPosition | SetupNode,
+  estimate: readonly number[] | undefined,
+  path: string,
+  report: Report,
+  { required = true } = {},
+) {
+  const thin = thinInSomeBand(entry);
+  checkPerBand(lesson, estimate, SHARE, path, report, required && thin);
+  if (estimate && !thin)
+    report(path, "is only where too few of some band's games reach the position");
 }
 
 const COUNT = [isCount, 'one whole count'] as const;
@@ -544,11 +565,7 @@ function checkLineMove(
     return;
   }
   checkPerBand(lesson, games, COUNT, `${path}.games`, report, true);
-  // Maia's estimate stands in for a band's share exactly where too few of its games reach the position.
-  const thin = node.games?.some(thinBy) ?? false;
-  checkPerBand(lesson, estimate, SHARE, `${path}.estimate`, report, thin);
-  if (estimate && !thin)
-    report(`${path}.estimate`, "is only where too few of some band's games reach the position");
+  checkEstimate(lesson, node, estimate, `${path}.estimate`, report);
   if (games && !isMetReply(node, move) && !isBestDefence(move))
     report(`${path}.games`, 'is rare or thin in every band, which only the best defence may be');
   const [isCost, range] = MISTAKE_COST;
