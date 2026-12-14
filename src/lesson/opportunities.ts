@@ -28,7 +28,7 @@ import {
 import { remember } from './cache';
 import { guideMoves, type MarkedMove, markedMoves, mistakeLine } from './mistakes';
 import { guideMove } from './select';
-import { bandShare } from './share';
+import { bandShare, positionGames } from './share';
 
 /** The lesson's list from the board's position (`lessonOpportunities`): two parts, ranked apart. */
 export interface LessonOpportunities {
@@ -656,13 +656,17 @@ function guideLines(
 /**
  * Each of `entry`'s moves' share of its games in `band` for the walk
  * (`bandShare`): none for a move the band doesn't count, since the games
- * that leave the guide don't reach what lies past it. Without a band (a
- * lesson without counts), an equal part each.
+ * that leave the guide don't reach what lies past it. Where the band
+ * measured nothing here (no band, or a position lichess wasn't asked about
+ * yet), an equal part each.
  */
 function walkShare(entry: LessonPosition, band: number | undefined) {
-  if (band === undefined) return () => 1 / entry.moves.length;
+  const equal = () => 1 / entry.moves.length;
+  if (band === undefined) return equal;
   const share = bandShare(entry, band);
-  return (move: LessonMove) => share(move) ?? 0;
+  const measured =
+    positionGames(entry, band) !== undefined || entry.moves.some((move) => share(move) !== undefined);
+  return measured ? (move: LessonMove) => share(move) ?? 0 : equal;
 }
 
 /** The line into each of `wanted` the walk reached, back along each position's last step. */

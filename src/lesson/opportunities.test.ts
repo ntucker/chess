@@ -275,8 +275,10 @@ describe('lessonOpportunities', () => {
     const reach = (lesson: Lesson) =>
       lessonOpportunities(lesson, 0, []).mistakes.find(({ san }) => san === 'Qh5')?.reach ?? 0;
 
-    expect(reach(only({}))).toBe(0);
+    expect(reach(only({}, [200]))).toBe(0);
     expect(reach(only({ games: [100] }, [200]))).toBe(0.5);
+    // Not measured yet: the guide's only move takes every game.
+    expect(reach(only({}))).toBe(1);
     // Fewer than 100 games reach the start: Maia's share stands in for theirs.
     expect(reach(only({ games: [10], estimate: [0.3] }, [20]))).toBeCloseTo(0.3);
   });
