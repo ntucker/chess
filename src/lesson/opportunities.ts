@@ -28,7 +28,7 @@ import {
 import { remember } from './cache';
 import { guideMoves, type MarkedMove, markedMoves, mistakeLine } from './mistakes';
 import { guideMove } from './select';
-import { bandShare, positionGames } from './share';
+import { bandShare, measuredIn } from './share';
 
 /** The lesson's list from the board's position (`lessonOpportunities`): two parts, ranked apart. */
 export interface LessonOpportunities {
@@ -663,10 +663,9 @@ function guideLines(
 function walkShare(entry: LessonPosition, band: number | undefined) {
   const equal = () => 1 / entry.moves.length;
   if (band === undefined) return equal;
+  if (!measuredIn(entry, band)) return equal;
   const share = bandShare(entry, band);
-  const measured =
-    positionGames(entry, band) !== undefined || entry.moves.some((move) => share(move) !== undefined);
-  return measured ? (move: LessonMove) => share(move) ?? 0 : equal;
+  return (move: LessonMove) => share(move) ?? 0;
 }
 
 /** The line into each of `wanted` the walk reached, back along each position's last step. */

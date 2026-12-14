@@ -346,7 +346,7 @@ function checkMove(
   if (move.share !== undefined)
     report(`${path}.share`, "only a saved set-up's walk counts by share");
   checkPerBand(lesson, games, COUNT, `${path}.games`, report);
-  checkEstimate(lesson, entry, estimate, `${path}.estimate`, report, false);
+  checkEstimate(lesson, entry, estimate, `${path}.estimate`, report, { required: false });
   const riskProblem = risk === undefined ? undefined : notOneOf(RISKS, risk);
   if (riskProblem) report(`${path}.risk`, riskProblem);
   return legalAfter(pos, move.uci, path, report);
@@ -401,7 +401,7 @@ function checkEstimate(
   estimate: readonly number[] | undefined,
   path: string,
   report: Report,
-  required = true,
+  { required = true } = {},
 ) {
   const thin = thinInSomeBand(entry);
   checkPerBand(lesson, estimate, SHARE, path, report, required && thin);
