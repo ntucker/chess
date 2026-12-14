@@ -145,8 +145,14 @@ export const markedMoves = (lesson: Lesson): MarkedMove[] =>
 
 const isMarked = (move: LessonMove): move is MarkedMove['move'] => move.mistake !== undefined;
 
-/** The trap a note's reference names: `uci`, the guide's move at `key`, and its line. */
-function trapAt(lesson: Lesson, key: PositionKey, uci: Uci): Trap {
+/**
+ * The trap a note's reference names: `uci`, the guide's move at `key`, and its
+ * line. A walk's note naming a mark the walk drops reads it from the walk's
+ * lesson (`Lesson.walkOf`); a mark the walk plays keeps the walk's line, the
+ * one its run plays and holds the note for.
+ */
+function trapAt(shown: Lesson, key: PositionKey, uci: Uci): Trap {
+  const lesson = guideMove(shown, key, uci)?.mistake ? shown : (shown.walkOf ?? shown);
   let byKey = traps.get(lesson);
   if (!byKey) traps.set(lesson, (byKey = new Map()));
   const id = markId(key, uci);
@@ -177,24 +183,19 @@ const traps = new WeakMap<Lesson, Map<string, Trap>>();
  */
 export function boardNote(lesson: Lesson, note: Note, at: PositionKey): BoardNote {
   if (!note.ideas?.some(({ type }) => type === 'mistake')) return note as BoardNote;
-  // A walk keeps its lesson's notes, not every move they name (`Lesson.walkOf`).
-  const source = lesson.walkOf ?? lesson;
-  let byNote = boardNotes.get(source);
-  if (!byNote) boardNotes.set(source, (byNote = new WeakMap()));
+  let byNote = boardNotes.get(lesson);
+  if (!byNote) boardNotes.set(lesson, (byNote = new WeakMap()));
   let shown = byNote.get(note);
   if (!shown) {
     const ideas = note.ideas.map((idea) =>
-      idea.type === 'mistake' ? trapAt(source, at, idea.move) : idea,
+      idea.type === 'mistake' ? trapAt(lesson, at, idea.move) : idea,
     );
     byNote.set(note, (shown = { ...note, ideas }));
   }
   return shown;
 }
 
-/**
- * `boardNote` answers by the notes' lesson (a walk's lesson for a walk) and
- * note: a note sits in one place, so it has one `at`.
- */
+/** `boardNote` answers by lesson and note: a note sits in one place, so it has one `at`. */
 const boardNotes = new WeakMap<Lesson, WeakMap<Note, BoardNote>>();
 
 /**

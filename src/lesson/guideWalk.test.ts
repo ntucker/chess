@@ -156,6 +156,23 @@ describe("a walk's notes", () => {
       expect.objectContaining({ type: 'trap', moves: expect.arrayContaining([a6]) }),
     );
   });
+
+  it("draw the walk's line where the walk plays the mark: 6.dxe5? Qxd1+, as the run plays it", () => {
+    const caroKann = readShippedLesson('caro-kann');
+    const e5 = ['e4', 'c6', 'd4', 'd5', 'Nd2', 'dxe4', 'Nxe4', 'Bf5', 'Nc5', 'e5'];
+    const caroWalk = guideWalk(caroKann, opportunityGuide(caroKann, keyAfter(...e5), 0)!);
+    const dxe5 = uciLine(...e5, 'dxe5', 'Qxd1+').slice(e5.length);
+    // The lesson's line goes on (7.Kxd1 Bc5 …); the walk's, which the run plays, stops there.
+    expect(notesAfter(caroKann, e5).flatMap(({ ideas = [] }) => ideas)).toContainEqual(
+      expect.objectContaining({
+        type: 'trap',
+        moves: expect.arrayContaining([...dxe5, uci(...e5, 'dxe5', 'Qxd1+', 'Kxd1')]),
+      }),
+    );
+    expect(notesAfter(caroWalk, e5).flatMap(({ ideas = [] }) => ideas)).toContainEqual(
+      expect.objectContaining({ type: 'trap', moves: dxe5 }),
+    );
+  });
 });
 
 describe('guideMarks', () => {

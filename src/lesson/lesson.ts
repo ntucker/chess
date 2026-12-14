@@ -57,8 +57,8 @@ export interface Lesson<I = Idea> {
   /**
    * The lesson this one is an opened guide's walk of (`guideWalk`,
    * `sourceWalk`): the walk keeps a position's notes but only the moves on
-   * its lines, so the `MistakeIdea`s of its notes name this lesson's tree.
-   * Only a walk has one, never a lesson file.
+   * its lines, so a `MistakeIdea` of its notes may name a mark only this
+   * lesson's tree holds. Only a walk has one, never a lesson file.
    */
   readonly walkOf?: Lesson;
 }
