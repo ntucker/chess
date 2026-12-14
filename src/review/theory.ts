@@ -5,9 +5,15 @@
  * book move, 4.a3 isn't among its replies, so it leaves the guide there.
  * Pure, like the rest of the review.
  */
-import type { BookLabel } from '@/analysis/quality';
+import type { BookLabel, BookLabels } from '@/analysis/quality';
 import type { Color } from '@/game/replay';
-import type { Lesson, LessonMove, PositionKey, Uci } from '@/lesson/lesson';
+import {
+  type Lesson,
+  type LessonMove,
+  playsAsBook,
+  type PositionKey,
+  type Uci,
+} from '@/lesson/lesson';
 import { ALWAYS_LISTED, bookLabel, candidates, entryWithMoves, guideMove } from '@/lesson/select';
 
 /**
@@ -31,6 +37,8 @@ export type Departure =
 export interface Theory {
   /** `steps[n]` for the move from `plies[n]`. */
   readonly steps: readonly GuideStep[];
+  /** `recommends[n]`: whether the guide recommends a move for the side to play at `plies[n]`. */
+  readonly recommends: readonly boolean[];
   readonly departure: Departure;
 }
 
@@ -45,43 +53,47 @@ export function gameTheory(
   moves: readonly Uci[],
   keys: readonly PositionKey[],
 ): Theory | undefined {
-  const steps = moves.map((uci, n) => guideStep(lesson, keys[n], uci, moverAt(n)));
+  const recommends = keys
+    .slice(0, moves.length)
+    .map((key, n) => recommended(lesson, key, moverAt(n)));
+  const steps = moves.map((uci, n) => guideStep(lesson, keys[n], uci, recommends[n]));
   if (steps[0] === 'out') return undefined;
   const first = steps.findIndex((step) => step !== 'in');
   const departure: Departure =
     first === -1
       ? { kind: 'followed' }
       : { kind: steps[first] === 'left' ? 'left' : 'ended', ply: first };
-  return { steps, departure };
+  return { steps, recommends, departure };
 }
 
 /** The side that plays the move from `plies[ply]` of a game from the starting position. */
 const moverAt = (ply: number): Color => (ply % 2 === 0 ? 'white' : 'black');
 
-function guideStep(lesson: Lesson, key: PositionKey, uci: Uci, mover: Color): GuideStep {
+/** Whether the guide recommends a move for `mover` at `key`: the lesson's side, with a book move there. */
+const recommended = (lesson: Lesson, key: PositionKey, mover: Color) =>
+  mover === lesson.side && !!entryWithMoves(lesson, key)?.moves.some(playsAsBook);
+
+/** Where `uci`, played at `key`, stands: where the guide `recommends` a move, it must be one. */
+function guideStep(lesson: Lesson, key: PositionKey, uci: Uci, recommends: boolean): GuideStep {
   if (!entryWithMoves(lesson, key)) return 'out';
   const move = guideMove(lesson, key, uci);
-  return (booked(lesson, key, mover) ? bookLabel(move) : move) ? 'in' : 'left';
+  return move && (!recommends || playsAsBook(move)) ? 'in' : 'left';
 }
-
-/** Whether the guide recommends a move for `mover` at `key`: the lesson's side, with a book move there. */
-const booked = (lesson: Lesson, key: PositionKey, mover: Color) =>
-  mover === lesson.side && !!entryWithMoves(lesson, key)?.moves.some((move) => bookLabel(move));
 
 /**
  * The ply of `learner`'s first move that left the guide where it recommends
  * a move, the moment to retry with the guide's move; undefined while they
  * follow it, or where the guide is the other side's lesson, which
- * recommends no move of theirs. `keys` are the game's (`gameTheory`).
+ * recommends no move of theirs. A move the review counts as book (`book`,
+ * another opening's first move) picks that opening rather than leaving.
  */
 export function learnerLeft(
-  lesson: Lesson,
-  keys: readonly PositionKey[],
-  { steps }: Theory,
+  { steps, recommends }: Theory,
   learner: Color,
+  book: BookLabels,
 ): number | undefined {
   const ply = steps.findIndex(
-    (step, n) => step === 'left' && moverAt(n) === learner && booked(lesson, keys[n], learner),
+    (step, n) => step === 'left' && moverAt(n) === learner && recommends[n] && !book[n],
   );
   return ply === -1 ? undefined : ply;
 }
@@ -113,10 +125,12 @@ export function guideMoves(
   band: number | undefined,
   played?: Uci,
 ): GuideMove[] {
-  const listed = booked(lesson, key, mover)
-    ? ({ move }: { readonly move: LessonMove }) => !!bookLabel(move) || !!move.mistake
-    : ({ move }: { readonly move: LessonMove }, n: number) =>
-        n < ALWAYS_LISTED || !!move.mistake || move.uci === played;
+  // Where it recommends moves, those and its mistakes; elsewhere the first few, its mistakes and the move played.
+  const recommends = recommended(lesson, key, mover);
+  const listed = ({ move }: { readonly move: LessonMove }, n: number) =>
+    recommends
+      ? playsAsBook(move) || !!move.mistake
+      : n < ALWAYS_LISTED || !!move.mistake || move.uci === played;
   return candidates(lesson, key, band)
     .filter(listed)
     .map(({ move, san }) => {

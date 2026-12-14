@@ -91,9 +91,11 @@ export function useReview({ moves, learner, lesson, opensAt, ended }: ReviewOf) 
   const givenUp = useMemo(() => movesGivenUp(plies), [plies]);
   const keys = useMemo(() => lineKeys(moves), [moves]);
   const index = use(LessonIndexContext);
-  // The lesson as the game played it: with the openings it was picked among.
-  const played = useMemo(() => lesson && withOpenings(lesson, index), [lesson, index]);
-  const book = useMemo(() => (played ? bookMoves(played, moves) : []), [played, moves]);
+  // Book as the game played it: the lesson's book, and the first moves of the openings it was picked among.
+  const book = useMemo(
+    () => (lesson ? bookMoves(withOpenings(lesson, index), moves) : []),
+    [lesson, index, moves],
+  );
   const theory = useMemo(
     () => (lesson ? gameTheory(lesson, moves, keys) : undefined),
     [lesson, moves, keys],
@@ -124,9 +126,7 @@ export function useReview({ moves, learner, lesson, opensAt, ended }: ReviewOf) 
   const errors = lines.map((line) => analysisError(ctrl, REVIEW_ENGINE, line, state));
   const failed = new Set(errors.flatMap((error, n) => (error ? [n] : [])));
   const judged = reviewMoves({ plies, book, legal, analyses: final, failed, givenUp });
-  const left = lesson && theory && learnerLeft(lesson, keys, theory, learner);
-  // Picking another opening at the start leaves the guide, but is no mistake to retry.
-  const leftAt = left !== undefined && !book[left] ? left : undefined;
+  const leftAt = theory && learnerLeft(theory, learner, book);
   // The board's ply after each moment's move.
   const shownMoments = moments(judged, learner, leftAt).map((move) => move + 1);
 
@@ -136,8 +136,8 @@ export function useReview({ moves, learner, lesson, opensAt, ended }: ReviewOf) 
   const tryErrors = tryLines.map((line) => analysisError(ctrl, REVIEW_ENGINE, line, state));
   // The guide's moves there matter only to judge tries, or as the answer where the learner left it.
   const guide =
-    played && ply > 0 && (tryLines.length || ply - 1 === leftAt)
-      ? guideAt(played, base)
+    lesson && ply > 0 && (tryLines.length || ply - 1 === leftAt)
+      ? guideAt(lesson, base)
       : undefined;
   const moment = momentAt({
     plies,

@@ -1,5 +1,8 @@
 import { describe, expect, it } from '@jest/globals';
 
+import type { BookLabels } from '@/analysis/quality';
+import type { Color } from '@/game/replay';
+
 import { ADVANCE, keyAfter, SAMPLE, TRAP, uciLine, withMoves } from '@/lesson/lesson.fixture';
 import { lineKeys } from '@/lesson/select';
 
@@ -103,10 +106,9 @@ describe('guideMoves, listing a few', () => {
 });
 
 describe('learnerLeft', () => {
-  const left = (sans: string[], learner: 'white' | 'black' = 'black') => {
+  const left = (sans: string[], learner: Color = 'black', book: BookLabels = []) => {
     const moves = uciLine(...sans);
-    const keys = lineKeys(moves);
-    return learnerLeft(SAMPLE, keys, gameTheory(SAMPLE, moves, keys)!, learner);
+    return learnerLeft(gameTheory(SAMPLE, moves, lineKeys(moves))!, learner, book);
   };
 
   it("finds the learner's first move off the guide where the guide recommends one", () => {
@@ -126,5 +128,11 @@ describe('learnerLeft', () => {
   it("is undefined where the guide is the other side's lesson, which recommends no move of theirs", () => {
     // The Caro-Kann guide doesn't list White's 4.h4, but recommends no White move to retry with.
     expect(left([...ADVANCE, 'Bf5', 'h4'], 'white')).toBeUndefined();
+  });
+
+  it('skips a move the review counts as book: a pick of another opening', () => {
+    // 3...a6 isn't the guide's, but the review counts it as book, as it would another opening's first move.
+    const book = [undefined, undefined, undefined, undefined, undefined, 'book' as const];
+    expect(left([...ADVANCE, 'a6'], 'black', book)).toBeUndefined();
   });
 });
