@@ -8,7 +8,8 @@ import { createRoot } from 'react-dom/client';
 
 import { accountsText, parseAccounts } from '@/accounts/accounts';
 import { storageKey } from '@/context/storage';
-import { reviewHref } from '@/review/address';
+import { FIXTURE_INDEX } from '@/lesson/openings.fixture';
+import { LessonIndexContext } from '@/resources/lesson';
 import { themes } from '@/theme/theme';
 
 import { Importer } from './ImportPage';
@@ -41,9 +42,19 @@ const ORIGIN = {
   from: 'https://lichess.org/q7ZvsdUF',
   result: '0-1',
 } as const;
-// The game's review, in the lesson it plays into as each side.
-const LESSONS = { white: 'queens-gambit', black: 'slav' } as const;
-const opened = (side: 'white' | 'black') => reviewHref(MOVES, side, LESSONS[side], ORIGIN);
+/** The game's review, at its first move, in the lesson it plays into as each side (`FIXTURE_INDEX`). */
+const opened = (side: 'white' | 'black') => ({
+  pathname: '/review',
+  params: {
+    moves: MOVES.join(' '),
+    side,
+    lesson: { white: 'london', black: 'slav' }[side],
+    white: ORIGIN.players.white,
+    black: ORIGIN.players.black,
+    from: ORIGIN.from,
+    result: ORIGIN.result,
+  },
+});
 
 /**
  * The sites, as the page asks them: lichess answers every request with one
@@ -100,9 +111,11 @@ async function render(initial: string) {
   await act(async () =>
     root.render(
       <DataProvider>
-        <SilkProvider theme={themes.dark}>
-          <Importer initial={initial} />
-        </SilkProvider>
+        <LessonIndexContext value={FIXTURE_INDEX}>
+          <SilkProvider theme={themes.dark}>
+            <Importer initial={initial} />
+          </SilkProvider>
+        </LessonIndexContext>
       </DataProvider>,
     ),
   );
@@ -142,7 +155,7 @@ function type(host: HTMLElement, text: string, field: 'textarea' | 'input' = 'te
 }
 
 describe('Importer', () => {
-  it('reads a pasted game into a row, with ratings, that opens it on the board as White, and its king as Black', async () => {
+  it('reads a pasted game into a row, with ratings, that opens its review as White, and its king as Black', async () => {
     const { host, unmount } = await render(PGN);
     expect(host.textContent).toContain('Lance5500 1612 – TryingHard87 1580');
     expect(byLabel(host, 'Lost')).not.toBeNull();
@@ -186,7 +199,12 @@ describe('Importer', () => {
     expect(askedOf('lichess.org')).toEqual(['/api/games/user/TryingHard87']);
     expect(byLabel(host, 'lichess')).not.toBeNull();
     expect(byLabel(host, 'Review Lance5500 – TryingHard87 as Black')).not.toBeNull();
-    expect(byLabel(host, 'Review TryingHard87 – erik as White')).not.toBeNull();
+    // A game no lesson of the side plays reviews without one.
+    act(() => byLabel(host, 'Review TryingHard87 – erik as White')!.click());
+    expect(mockFollow).toHaveBeenLastCalledWith({
+      pathname: '/review',
+      params: { moves: 'e2e4 e7e5', side: 'white', white: 'TryingHard87', black: 'erik' },
+    });
     expect(byLabel(host, 'chess.com')).not.toBeNull();
     expect(byLabel(host, 'Review TryingHard87 – ana as White')).not.toBeNull();
     unmount();

@@ -517,9 +517,9 @@ function ImportBox({
 
 /**
  * A game, a row: the learner's score, their colour, the players, the opening
- * and its length, its pace and its day. It opens the game's review as
- * `side`, in the lesson the game plays into; the king at its end reviews it
- * as the other side.
+ * and its length, its pace and its day. It opens the game's review, at its
+ * first move, as `side`, in the lesson the game plays into; the king at its
+ * end reviews it as the other side.
  */
 function GameRow({ game, side }: { readonly game: ImportedGame; readonly side: Color }) {
   const push = usePushUnlessNavigating();
