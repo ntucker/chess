@@ -106,14 +106,14 @@ export function pacedExplorer({
   const newest = new Map<string, URL>();
   const send = (url: URL, token: string | undefined, lane: string | undefined, asked: string) => {
     // When it may go at the earliest.
-    let settled = -Infinity;
+    let earliest = -Infinity;
     if (lane !== undefined) {
       newest.set(lane, url);
-      settled = Date.now() + LANE_SETTLE_MS;
+      earliest = Date.now() + LANE_SETTLE_MS;
     }
     const response = answered.then(async () => {
       for (;;) {
-        const slot = Math.max(Date.now(), next, settled);
+        const slot = Math.max(Date.now(), next, earliest);
         await sleep(slot - Date.now());
         // Checked once its turn has come, after any wait (a 429's minute too).
         if (lane !== undefined && newest.get(lane) !== url) throw new Superseded(asked);

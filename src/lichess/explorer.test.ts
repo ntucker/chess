@@ -125,8 +125,9 @@ describe('pacedExplorer', () => {
     // The first waits for the board to settle; the dropped question took no turn, so the
     // newer one goes one interval after the first.
     expect(waits[0]).toBeGreaterThan(LANE_SETTLE_MS - 100);
-    expect(waits[1] - waits[0]).toBeGreaterThan(REQUEST_INTERVAL_MS - 100);
-    expect(waits[1] - waits[0]).toBeLessThanOrEqual(REQUEST_INTERVAL_MS);
+    // (waits[1] is the dropped one's, which found at its turn that it was replaced.)
+    expect(waits[2] - waits[0]).toBeGreaterThan(REQUEST_INTERVAL_MS - 100);
+    expect(waits[2] - waits[0]).toBeLessThanOrEqual(REQUEST_INTERVAL_MS);
   });
 
   it("sends only where a lane's questions settle, when nothing else is out", async () => {
