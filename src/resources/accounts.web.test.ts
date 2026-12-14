@@ -36,6 +36,12 @@ const GRANT = {
   redirectUri: 'io.github.ntucker.openingnight://lichess',
 };
 const saved = () => JSON.parse(localStorage.getItem('accounts') ?? 'null');
+/** The device as the learner left it, signed in to lichess with `token`. */
+const signedIn = (token = 'lip_token') =>
+  localStorage.setItem(
+    'accounts',
+    JSON.stringify({ version: 1, lichess: { username: 'learner', token } }),
+  );
 
 const server = scriptedFetch();
 
@@ -55,6 +61,15 @@ function newStore() {
     return controller.getResponse(getAccounts, controller.getState()).data;
   };
   return { controller, shown };
+}
+
+/** A store on a device signed in to lichess, whose next request lichess refuses. */
+async function refusedStore() {
+  signedIn();
+  server.answers = [async () => ({ ok: false, status: 401 }) as Response, json({})];
+  const store = newStore();
+  await store.controller.fetch(getAccounts);
+  return store;
 }
 
 beforeEach(server.install);
@@ -85,10 +100,7 @@ describe('lichess account on the device', () => {
   });
 
   it('forgets the account on signing out, revoking its token, offline too', async () => {
-    localStorage.setItem(
-      'accounts',
-      JSON.stringify({ version: 1, lichess: { username: 'learner', token: 'lip_token' } }),
-    );
+    signedIn();
     server.answers = [async () => Promise.reject(new Error('offline'))];
     const { controller, shown } = newStore();
     expect((await controller.fetch(getAccounts)).lichess?.username).toBe('learner');
@@ -118,10 +130,7 @@ describe('lichess account on the device', () => {
     );
     expect(server.calls).toEqual([]);
 
-    localStorage.setItem(
-      'accounts',
-      JSON.stringify({ version: 1, lichess: { username: 'learner', token: 'lip_token' } }),
-    );
+    signedIn();
     server.answers = [
       json({
         white: 6,
@@ -140,13 +149,7 @@ describe('lichess account on the device', () => {
   });
 
   it('signs out when the explorer refuses the token, so the finder goes back to Maia', async () => {
-    localStorage.setItem(
-      'accounts',
-      JSON.stringify({ version: 1, lichess: { username: 'learner', token: 'lip_token' } }),
-    );
-    server.answers = [async () => ({ ok: false, status: 401 }) as Response, json({})];
-    const { controller, shown } = newStore();
-    await controller.fetch(getAccounts);
+    const { controller, shown } = await refusedStore();
     await expect(controller.fetch(getExplorerCounts, 1400, CASTLES)).rejects.toThrow('401');
     expect((await shown())?.lichess).toBeUndefined();
     expect(server.calls.at(-1)?.init?.method).toBe('DELETE');
@@ -162,23 +165,12 @@ describe('lichess account on the device', () => {
   });
 
   it("signs out when the explorer refuses the lesson list's question too", async () => {
-    localStorage.setItem(
-      'accounts',
-      JSON.stringify({ version: 1, lichess: { username: 'learner', token: 'lip_token' } }),
-    );
-    server.answers = [async () => ({ ok: false, status: 401 }) as Response, json({})];
-    const { controller, shown } = newStore();
-    await controller.fetch(getAccounts);
+    const { controller, shown } = await refusedStore();
     await expect(controller.fetch(getBandShares, 1400, CASTLING_LINE)).rejects.toThrow('401');
     expect((await shown())?.lichess).toBeUndefined();
   });
 
   it('asks again with the new token when one from before signing in again is refused', async () => {
-    const signedIn = (token: string) =>
-      localStorage.setItem(
-        'accounts',
-        JSON.stringify({ version: 1, lichess: { username: 'learner', token } }),
-      );
     signedIn('lip_old');
     server.answers = [
       async () => {
