@@ -89,9 +89,12 @@ function standingLines(
     try {
       const before = identities(dir, files);
       const lines = readStanding(dir, files, keep);
-      // A compaction may have folded a file read here and an import started it
-      // again under its name: then its lines are in a shard, and the read is redone.
-      if (identities(dir, files) === before) return lines;
+      // A compaction may have folded a file listed here and an import started it
+      // again under its name, before or during the read. Until the compaction
+      // writes the shard the folded file is listed under another name, so the
+      // read is redone if the files or their identities changed.
+      const now = storeFiles(dir).filter(which);
+      if (now.join() === files.join() && identities(dir, now) === before) return lines;
     } catch (error) {
       // A compaction moved a file listed here, so the listing changes: read it again.
       if ((error as NodeJS.ErrnoException).code !== 'ENOENT' || files.join() === failed)

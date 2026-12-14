@@ -8,6 +8,7 @@ import {
   symlinkSync,
   writeFileSync,
 } from 'node:fs';
+import fs from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -128,6 +129,28 @@ describe('openAnswerStore', () => {
       }
       return read(file);
     });
+    try {
+      const store = openAnswerStore<number>(dir, 'first');
+      expect([store.get('a')?.value, store.get('b')?.value]).toEqual([1, 2]);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('reads again when a run file was folded away and started again right after it was listed', () => {
+    const dir = storeDir();
+    write(dir, 'run-x.jsonl', [['a', '2026-12-01', 1]]);
+    const list = fs.readdirSync;
+    let swapped = false;
+    const spy = jest.spyOn(fs, 'readdirSync').mockImplementation(((path: string) => {
+      const files = list(path);
+      if (!swapped) {
+        swapped = true;
+        renameSync(join(dir, 'run-x.jsonl'), join(dir, 'run-x.jsonl.t.folding'));
+        write(dir, 'run-x.jsonl', [['b', '2026-12-01', 2]]);
+      }
+      return files;
+    }) as typeof fs.readdirSync);
     try {
       const store = openAnswerStore<number>(dir, 'first');
       expect([store.get('a')?.value, store.get('b')?.value]).toEqual([1, 2]);
