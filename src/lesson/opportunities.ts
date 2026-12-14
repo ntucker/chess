@@ -94,7 +94,7 @@ export interface SetupOpportunity {
 }
 
 /** One of a set-up's marked mistakes. */
-export interface Cue {
+interface Cue {
   /** The marked mistake: its name, cost and gains. */
   readonly move: LessonMove;
   readonly san: string;

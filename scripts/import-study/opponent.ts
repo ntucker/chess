@@ -17,7 +17,7 @@ export interface Step {
   readonly node: Node<PgnNodeData>;
 }
 
-export interface Players {
+interface Players {
   readonly learner: Lesson;
   /** The learner is answered through this move of theirs. */
   readonly moves: number;
@@ -30,7 +30,7 @@ export interface Players {
   readonly answer: (steps: readonly Step[]) => Promise<readonly (Uci | undefined)[]>;
 }
 
-export interface Walk {
+interface Walk {
   readonly tree: Node<PgnNodeData>;
   /** How many positions on the learner's turn the walk reached. */
   readonly learnerTurns: number;

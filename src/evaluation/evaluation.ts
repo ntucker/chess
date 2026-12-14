@@ -1,3 +1,4 @@
+import { plural } from '@/words';
 import { type Color, colorName, type GameResult } from '@/game/replay';
 
 /** How a position stands, from White's side. */
@@ -228,10 +229,7 @@ const withSign = (label: string, plus: boolean) => `${plus ? '+' : '\u2212'}${la
 const mateLabel = (mate: number) => `M${Math.abs(mate)}`;
 
 /** How many moves until `mate`, in words: "3 moves". */
-const moveCount = (mate: number) => {
-  const moves = Math.abs(mate);
-  return `${moves} ${moves === 1 ? 'move' : 'moves'}`;
-};
+const moveCount = (mate: number) => plural(Math.abs(mate), 'move');
 
 /** How a finished game stands: the winner scores 1, a draw 0.5 each. */
 export function resultEvaluation({ winner }: GameResult): Evaluation {

@@ -116,7 +116,7 @@ export function payoffReplies(cue: Cue): ReplyChoice {
  * cue, being played, played to the line's end, or none (the line ends at
  * the reply).
  */
-export type PayoffStage = 'ahead' | 'playing' | 'done' | 'none';
+type PayoffStage = 'ahead' | 'playing' | 'done' | 'none';
 
 /** The ply the game reaches along `cue`'s line: that of the last of its moves the game plays. */
 export const followedTo = (cue: Cue): number => cue.ply - 1 + cue.followed;

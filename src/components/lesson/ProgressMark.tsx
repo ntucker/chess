@@ -25,7 +25,7 @@ export const MARK_SIZE = 15;
  * Practice has passed every line through it. Drawn only: the row's label
  * says the same in words.
  */
-export function ProgressMark({ mark }: { readonly mark: Mark }) {
+function ProgressMark({ mark }: { readonly mark: Mark }) {
   const { color } = useTheme().theme.semantic;
   return mark === 'seen' ? (
     <Icon name="eye-outline" size={MARK_SIZE} color={color.textSecondary} aria-hidden />

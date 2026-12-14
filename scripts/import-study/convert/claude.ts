@@ -49,10 +49,10 @@ const BATCH = 20;
 /** Requests at once. */
 export const PARALLEL = 4;
 
-export type Effort = 'low' | 'medium' | 'high' | 'xhigh' | 'max';
+type Effort = 'low' | 'medium' | 'high' | 'xhigh' | 'max';
 
 /** What the model answers with: a JSON Schema, and a reader that refuses anything else. */
-export interface AnswerShape<A extends Answer> {
+interface AnswerShape<A extends Answer> {
   readonly schema: object;
   readonly read: (value: unknown) => A | undefined;
 }

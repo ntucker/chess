@@ -51,7 +51,7 @@ export interface TrapKey extends TrapAnswer {
 }
 
 /** The part of a `TrapKey` the board alone gives: the punishing side, the piece it moves and its landing square. */
-export interface TrapAnswer {
+interface TrapAnswer {
   readonly side: Color;
   readonly role: Role;
   readonly to: Square;
@@ -59,7 +59,7 @@ export interface TrapAnswer {
 }
 
 /** A piece on its square, in a `TrapKey`; its color follows from the key's side. */
-export interface Placed {
+interface Placed {
   readonly role: Role;
   readonly square: Square;
 }
@@ -125,7 +125,7 @@ export const familyId = (key: TrapKey) =>
   ].join(' ');
 
 /** A board where a mistake was just played, and the answer that punishes it. */
-export interface MistakeBoard {
+interface MistakeBoard {
   /** The position after the mistake. */
   readonly key: PositionKey;
   readonly answer: Uci;

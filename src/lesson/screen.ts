@@ -8,7 +8,7 @@ import type { PositionKey, Uci } from './lesson';
 import { type Peek, type PeekAction, peekReducer } from './peek';
 import { initialMode, type ModeAction, modeReducer, type ModeState } from './practice';
 
-export interface ScreenState {
+interface ScreenState {
   readonly mode: ModeState;
   readonly peek?: Peek;
   /**

@@ -4,7 +4,7 @@
  */
 import type { Uci } from '@/lesson/lesson';
 
-export interface Gain {
+interface Gain {
   /** Expected score (0 to 1) per game at the cue, over the replies measured. */
   readonly gain: number;
   /** The share of the cue's games the measured replies cover. */

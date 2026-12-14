@@ -23,8 +23,6 @@ import { lichessFetch } from './lichessFetch';
 import { shareRunning } from './shareRunning';
 import { played } from './study';
 
-export type { MoveCounts };
-
 /** What the explorer answered for a position in one band. */
 export interface ExplorerAnswer {
   readonly counts: MoveCounts;
@@ -285,7 +283,7 @@ interface Measured {
  * `moves`' games per band from `answers`, one per band (undefined for a band
  * not asked, which counts 0), and the games reaching the position.
  */
-export function measured(
+function measured(
   moves: readonly LessonMove[],
   answers: readonly (ExplorerAnswer | undefined)[],
 ): Measured {
@@ -300,7 +298,7 @@ export const isCounted = (entry: LessonPosition): boolean =>
   entry.games !== undefined || entry.moves.some((move) => move.games !== undefined);
 
 /** `entry` with the games `games` measured, replacing any it had. */
-export const withCounts = (entry: LessonPosition, { moves, total }: Measured): LessonPosition => ({
+const withCounts = (entry: LessonPosition, { moves, total }: Measured): LessonPosition => ({
   ...entry,
   moves: entry.moves.map((move, m) => ({ ...move, games: moves[m] })),
   games: total,

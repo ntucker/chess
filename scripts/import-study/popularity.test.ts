@@ -18,9 +18,9 @@ import {
   type ExplorerAnswer,
   lichessExplorer,
   recount,
-  type MoveCounts,
   withEstimates,
 } from './popularity';
+import type { MoveCounts } from '@/opportunity/walk';
 import { type Chapter, parseStudy } from './study';
 
 const chapters = parseStudy(STUDY_PGN, () => true);
