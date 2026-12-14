@@ -8,7 +8,15 @@ import { useHeldState } from '@/context/inFront';
 import { type FinalAnalysis, finalOnly } from '@/evaluation/evaluation';
 import { clampPly } from '@/game/game';
 import { captures } from '@/game/material';
-import { analyze, type Color, legalMoveCounts, type Ply, replay, stillDests } from '@/game/replay';
+import {
+  analyze,
+  type Color,
+  dropMove,
+  legalMoveCounts,
+  placeDests,
+  type Ply,
+  replay,
+} from '@/game/replay';
 import { guideList } from '@/lesson/guideList';
 import { verdictSearch } from '@/lesson/guidance';
 import type { Lesson, PositionKey, Uci } from '@/lesson/lesson';
@@ -249,8 +257,13 @@ export function useReview({ moves, learner, lesson, guessed, opensAt, practice, 
   // The position the move card's moves are played from: before the board's move.
   const pointedFrom = onSide ? onSide.plies[onSide.shown - 1].fen : plies[ply - 1]?.fen;
   const retrying = moment.board === 'retry';
-  const insteadDests =
-    retrying || pointedFrom === undefined ? undefined : stillDests(pointedFrom, current.fen);
+  // What the side that played the board's move may play in its place; none on a retry, whose
+  // board is already back before the move, or before the game's first move.
+  const inPlace =
+    retrying || pointedFrom === undefined || !current.move
+      ? undefined
+      : { from: pointedFrom, move: current.move };
+  const placed = inPlace && placeDests(inPlace.from, current.fen, inPlace.move);
 
   useSearch(REVIEW_ENGINE, searchedLine() ?? null);
   /**
@@ -303,6 +316,19 @@ export function useReview({ moves, learner, lesson, guessed, opensAt, practice, 
   }
 
   const goto = (target: number) => dispatch({ type: 'goto', ply: target });
+  const play = (uci: Uci) => dispatch({ type: 'try', uci });
+  function explore(uci: Uci) {
+    dispatch({
+      type: 'explore',
+      uci,
+      shown: moment.shownMove,
+      hiddenNext: !screen.board && hiddenNextAt(ply),
+    });
+  }
+  function instead(uci: Uci) {
+    const back = gameBack(screen);
+    dispatch({ type: 'instead', uci, hiddenNext: back !== undefined && hiddenNextAt(back) });
+  }
   /** Shows the `at`th move of the side line offered. */
   const toSide = (at: number) => dispatch({ type: 'side', at });
   const accuracy = (color: Color) => gameAccuracy(judged, final, book, color, failed);
@@ -312,11 +338,24 @@ export function useReview({ moves, learner, lesson, guessed, opensAt, practice, 
     /** The position the board shows (`shownLine`), with what the board needs (`analyze`). */
     current,
     /**
-     * The moves a drag can play in place of the board's move (`instead`): those of the side that
-     * played it, from `pointedFrom`, for its pieces still where they stood (`stillDests`). None on
-     * a retry, whose board is already back before the move, or before the game's first move.
+     * Who may drag on the board, where, and what a drop plays: on a retry, the learner's try
+     * (`play`); else the side to move plays on (`explore`), and the side that played the board's
+     * move plays another in its place (`instead`), from the position before it (`placeDests`).
      */
-    insteadDests,
+    board: {
+      movableColor: retrying ? learner : placed ? ('both' as const) : current.turn,
+      dests: { ...current.dests, ...placed },
+      drop(from: string, to: string) {
+        if (from in current.dests) {
+          const uci = dropMove(current.fen, from, to);
+          if (uci) (retrying ? play : explore)(uci);
+        } else if (inPlace) {
+          const { move } = inPlace;
+          const uci = dropMove(inPlace.from, from === move.to ? move.from : from, to);
+          if (uci) instead(uci);
+        }
+      },
+    },
     /** What each side is up and has taken by the position the board shows (`captures`). */
     captures: captures(shownPlies, shownAt),
     /** The moves to the position the board shows: the game's to `ply`, at a moment its retry's, or the side line's. */
@@ -407,29 +446,19 @@ export function useReview({ moves, learner, lesson, guessed, opensAt, practice, 
     /** Retry: the board goes back one move for a try. */
     retry: () => dispatch({ type: 'retry' }),
     /** Tries `uci` at the moment shown. */
-    play: (uci: Uci) => dispatch({ type: 'try', uci }),
+    play,
     /** Show best: shows the moment's answer. */
     showAnswer: () => dispatch({ type: 'show answer' }),
     /**
      * Plays `uci` on the board, but for a retry's try (`play`): the game's own move steps on, any
      * other plays on in a side line (`explore`, screen.ts) or, before a moment still hidden, tries it.
      */
-    explore(uci: Uci) {
-      dispatch({
-        type: 'explore',
-        uci,
-        shown: moment.shownMove,
-        hiddenNext: !screen.board && hiddenNextAt(ply),
-      });
-    },
+    explore,
     /**
      * Plays `uci` in place of the move the board shows (`instead`, screen.ts): from the position
      * before it, as `explore` plays there, or as a try on a retry.
      */
-    instead(uci: Uci) {
-      const back = gameBack(screen);
-      dispatch({ type: 'instead', uci, hiddenNext: back !== undefined && hiddenNextAt(back) });
-    },
+    instead,
     /** Shows the side line's `at`th move, from 1. */
     toSide,
     /** Why the search after the latest try at the moment shown gave up, when it did. */

@@ -168,6 +168,8 @@ export function reviewReducer(state: ReviewScreen, action: ReviewAction): Review
       return explore(state, action);
     case 'instead': {
       if (state.board === 'retry') return reviewReducer(state, { type: 'try', uci: action.uci });
+      // The game's own move, in place of itself, leaves the board where it is.
+      if (!state.board && dropPlays(action.uci, gameMoves(state.game)[state.ply - 1])) return state;
       const back = oneBack(state);
       return back ? explore(back, action) : state;
     }
@@ -206,8 +208,10 @@ function oneBack(state: ReviewScreen) {
 }
 
 /**
- * The game's position one move back from the board's move (`oneBack`), unless that is on the
- * side line: the one an `instead` plays from, whose next move may be a moment still hidden.
+ * The game's ply one move back from the board's move, where an `instead` plays from and whose next
+ * move may be a moment still hidden: `ply - 1` in the game, or on a try or answer; `ply`, the
+ * position the side line left, on its first move; none further along a side line (`oneBack`
+ * steps back along it) or before the game's first move.
  */
 export function gameBack(state: Pick<ReviewScreen, 'ply' | 'board'>) {
   const at = sideAt(state);

@@ -484,20 +484,27 @@ export function takenSquare(pos: Chess, { from, to }: NormalMove): Square | unde
 }
 
 /**
- * The legal moves in `before` (as `analyze` gives `dests`) of the pieces that stand on the same
- * square in `after`, a position one move on: the moves a drag on the board showing `after` can
- * play in place of that move. Example: after 9.O-O, the queen's from d1; none for the king, which
- * left e1.
+ * The moves the side that played `move`, from `before` to `after`, had in its place, for a board
+ * showing `after`: keyed by where each piece stands there, the one that moved by its new square
+ * (`move.to`). A piece that moved along with it (a castling rook) has none, and none goes onto a
+ * square the side's own pieces hold in `after`, which the board couldn't show. Example: after
+ * 5.Bc4, the bishop on c4 has b5 (5.Bb5); after 2.Nf3, the queen has no f3.
  */
-export function stillDests(before: string, after: string): Record<string, string[]> {
+export function placeDests(
+  before: string,
+  after: string,
+  move: { readonly from: string; readonly to: string },
+): Record<string, string[]> {
   const pos = parsePosition(before)!;
   const now = readBoardKey(after);
+  const open = (square: string) => now.get(parseSquare(square)!)?.color !== pos.turn;
   return Object.fromEntries(
-    [...chessgroundDests(pos)].filter(([from]) => {
-      const square = parseSquare(from);
-      const was = pos.board.get(square);
-      const is = now.get(square);
-      return is?.role === was?.role && is?.color === was?.color;
+    [...chessgroundDests(pos)].flatMap(([from, dests]) => {
+      const was = pos.board.get(parseSquare(from));
+      const is = now.get(parseSquare(from));
+      const stands = from === move.from || (is?.role === was?.role && is?.color === was?.color);
+      const to = dests.filter(open);
+      return stands && to.length ? [[from === move.from ? move.to : from, to]] : [];
     }),
   );
 }

@@ -46,8 +46,8 @@ export interface BoardProps {
   readonly orientation: Color;
   readonly turnColor: Color;
   /**
-   * Whose pieces can be moved: one side's, none while it's not the player's turn, or `both`
-   * sides' by their `dests`.
+   * Whose pieces can be moved: one side's, or `both` sides' by their `dests`; none (undefined)
+   * while it's not the player's turn.
    */
   readonly movableColor?: Color | 'both';
   /** Legal destinations by origin square. */

@@ -294,10 +294,12 @@ describe('useReview', () => {
     await final(3, ['g8f6', 0.45], ['d7d6', 0.5]);
     await final(4, ['f1b5', 0.7]);
     await act(async () => reviews.at(-1)!.goto(4));
-    // Black's pawn on a7 may move as it could before 2...Nc6; the knight that left b8 may not.
-    const { insteadDests } = reviews.at(-1)!;
-    expect([insteadDests?.a7, insteadDests?.b8]).toEqual([['a5', 'a6'], undefined]);
-    await act(async () => reviews.at(-1)!.instead('a7a6'));
+    // Black may drag as before 2...Nc6, the knight from where it stands now.
+    const { board } = reviews.at(-1)!;
+    expect(board.movableColor).toBe('both');
+    expect([board.dests.a7, board.dests.b8]).toEqual([['a5', 'a6'], undefined]);
+    expect(board.dests.c6).toEqual(['a6']);
+    await act(async () => reviews.at(-1)!.board.drop('a7', 'a6'));
     const tried = reviews.at(-1)!;
     expect([tried.ply, tried.side, tried.current.move?.san]).toEqual([4, undefined, 'a6']);
   });
@@ -310,6 +312,9 @@ describe('useReview', () => {
     await act(async () => reviews.at(-1)!.instead('g8f6'));
     expect(reviews.at(-1)!.side).toMatchObject({ from: 3, at: 1 });
     expect(reviews.at(-1)!.current.move?.san).toBe('Nf6');
+    // The knight that played it, dragged on, plays in its place on the line too.
+    await act(async () => reviews.at(-1)!.board.drop('f6', 'h6'));
+    expect(reviews.at(-1)!.side?.moves.map(({ san }) => san)).toEqual(['Nh6']);
   });
 
   it('shows every answer of a game not played in Practice, where a move off the game plays a side line', async () => {

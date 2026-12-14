@@ -4,9 +4,9 @@ import { Fragment, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import type { ReviewQuality } from '@/analysis/quality';
+import { hovers } from '@/board/pointer';
 import { Eyebrow, useLabelled } from '@/components/Eyebrow';
 import { PointingArea } from '@/components/lesson/PointingArea';
-import { usePreviewPress } from '@/components/lesson/usePreviewPress';
 import { onPlainPress, usePushUnlessNavigating } from '@/components/navigation';
 import { Notation } from '@/components/Notation';
 import { qualityTip, TippedBadge } from '@/components/QualityBadge';
@@ -361,7 +361,7 @@ interface RowProps {
   readonly spoken?: string;
   readonly pointed: boolean;
   readonly onPoint: (uci?: Uci) => void;
-  /** Plays the row's move: a press does, and a hold previews it. Without, a press previews it. */
+  /** Plays the row's move: a press does, and a hold previews it, as the lesson's playable rows do. Without, a press previews it. */
   readonly onPlay?: (uci: Uci) => void;
 }
 
@@ -369,7 +369,6 @@ function Row({ move, badge, spoken, pointed, onPoint, onPlay }: RowProps) {
   const { theme } = useTheme();
   const { uci, san, change } = move;
   const point = () => onPoint(uci);
-  const previewPress = usePreviewPress(point, () => onPoint(undefined), pointed);
   const [hinted, hintText] = useSpokenHint(
     onPlay ? 'Plays this move' : 'Shows this move on the board',
   );
@@ -378,8 +377,12 @@ function Row({ move, badge, spoken, pointed, onPoint, onPlay }: RowProps) {
       accessibilityRole="button"
       accessibilityLabel={[san, spoken, change?.description].filter(Boolean).join(', ')}
       {...hinted}
-      {...previewPress}
       onPress={onPlay ? () => onPlay(uci) : point}
+      onLongPress={point}
+      onFocus={point}
+      onPointerMove={({ nativeEvent }) => {
+        if (!pointed && hovers(nativeEvent.pointerType)) point();
+      }}
       style={[
         styles.row,
         pointed && { backgroundColor: theme.semantic.color.tones.neutral.subtle },

@@ -201,6 +201,7 @@ describe('reviewReducer', () => {
     const back = reviewReducer(instead, { type: 'instead', uci: 'f1b5' });
     expect([back.ply, back.board]).toEqual([5, undefined]);
     expect(reviewReducer(initialReview, { type: 'instead', uci: 'd2d4' })).toBe(initialReview);
+    expect(reviewReducer(atBishop, { type: 'instead', uci: 'f1b5' })).toBe(atBishop);
   });
 
   it('tries a move in place of a moment still hidden, or on its retry or try', () => {

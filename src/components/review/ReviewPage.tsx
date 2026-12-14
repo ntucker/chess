@@ -13,7 +13,7 @@ import { BoardColumn, BoardColumnPlaceholder, Stage } from '@/components/Stage';
 import type { StillGame } from '@/components/StillBoard';
 import { usePages } from '@/components/usePages';
 import { NewVersionError } from '@/files/newVersion';
-import { type Color, colorName, dropMove, fenAfter, opposite } from '@/game/replay';
+import { type Color, colorName, fenAfter, opposite } from '@/game/replay';
 import type { GameLinkTarget, PgnResult, Players } from '@/game/origin';
 import type { LessonMode } from '@/lesson/guidance';
 import type { Uci } from '@/lesson/lesson';
@@ -201,25 +201,15 @@ function ReviewScreen({
             preview: preview === current.fen ? undefined : preview,
             orientation: learner,
             turnColor: current.turn,
-            // Off a retry, the side to move plays on (the game's own move steps on, any other plays a
-            // side line), and the side that played the board's move plays another in its place.
-            movableColor: retrying ? learner : review.insteadDests ? 'both' : current.turn,
-            dests: { ...current.dests, ...review.insteadDests },
+            movableColor: review.board.movableColor,
+            dests: review.board.dests,
             lastMove: current.move ? [current.move.from, current.move.to] : undefined,
             drawings: [
               ...lastMoveBadge(current.move?.to, sideShown ? sideShown.move.quality : moment.badge),
               ...(moment.arrow ? [moveArrow(moment.arrow, 'danger')] : []),
             ],
             check: current.check,
-            onMove: (from, to) => {
-              // The side to move plays on (a try on a retry); the other plays in place of the board's move.
-              const [fen, play] =
-                from in current.dests
-                  ? [current.fen, retrying ? review.play : review.explore]
-                  : [pointedFrom, review.instead];
-              const uci = fen && dropMove(fen, from, to);
-              if (uci) play(uci);
-            },
+            onMove: review.board.drop,
           }}
           evaluationReads={REVIEW_ENGINE}
           evaluationLine={review.shownLine}
