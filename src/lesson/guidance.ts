@@ -146,7 +146,9 @@ import {
   slidCandidate,
 } from './view';
 
-export type LessonMode = 'explore' | 'practice';
+/** The lesson's modes: Explore shows the guide, Practice tests it. */
+export const LESSON_MODES = ['explore', 'practice'] as const;
+export type LessonMode = (typeof LESSON_MODES)[number];
 
 /** The learner's switches on the lesson screen. */
 export type LessonSwitches = Pick<Settings, 'auto' | 'showMoves' | 'showTraps'>;

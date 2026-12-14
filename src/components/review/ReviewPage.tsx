@@ -15,6 +15,7 @@ import { usePages } from '@/components/usePages';
 import { NewVersionError } from '@/files/newVersion';
 import { type Color, colorName, dropMove, fenAfter, opposite } from '@/game/replay';
 import type { GameLinkTarget, PgnResult, Players } from '@/game/origin';
+import type { LessonMode } from '@/lesson/guidance';
 import type { Uci } from '@/lesson/lesson';
 import { type LessonIndex, lessonHref, lessonOf } from '@/lesson/openings';
 import { getLesson, isLessonId, LessonIndexContext, type LessonId } from '@/resources/lesson';
@@ -22,6 +23,7 @@ import {
   addressMoves,
   addressOrigin,
   addressPly,
+  addressMode,
   type ReviewAddress,
   reviewHref,
 } from '@/review/address';
@@ -90,6 +92,7 @@ function AddressedReview(address: ReviewAddress) {
         lesson={lesson}
         guide={guide}
         opensAt={addressPly(ply)}
+        mode={addressMode(address)}
         {...addressOrigin(address)}
       />
     </AsyncBoundary>
@@ -111,6 +114,7 @@ function ReviewScreen({
   lesson,
   guide,
   opensAt,
+  mode,
   players,
   link,
   ended,
@@ -122,6 +126,8 @@ function ReviewScreen({
   readonly guide?: LessonId;
   /** The move the review opens at (`?ply=`, a shared link's); the start without one. */
   readonly opensAt?: number;
+  /** The lesson's mode the game was played in (`?mode=`): only Practice's review hides each mistake's answer for a retry. */
+  readonly mode?: LessonMode;
   /** Who played each side, for a game played elsewhere: the name bars and the tally name them. */
   readonly players: Players;
   /** The game's own page on lichess or chess.com: the review links to it and keeps it in its Share link. */
@@ -136,6 +142,7 @@ function ReviewScreen({
     lesson: picked,
     guessed: lesson === undefined,
     opensAt,
+    practice: mode === 'practice',
     ended,
   });
   const { plies, ply, current, pointed, pointedFrom, moment, side, steps } = review;
@@ -149,6 +156,7 @@ function ReviewScreen({
   const { place, eyebrow } = reviewNames(picked?.title);
   const share = reviewHref(moves, learner, lesson, {
     ply,
+    mode,
     players,
     from: link?.url,
     result: ended,

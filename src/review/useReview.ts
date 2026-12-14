@@ -76,6 +76,11 @@ interface ReviewOf {
   /** The move the review opens at, as a shared link names it; the start without one. */
   readonly opensAt?: number;
   /**
+   * The game was played in Practice: each mistake hides Stockfish's moves
+   * until a retry finds a better move or Show best. Any other game shows them at once.
+   */
+  readonly practice: boolean;
+  /**
    * How a game played elsewhere ended, when its board doesn't show it. The
    * review hands it back as is, so the headline (`summaryHeadline`) reads it
    * with the rest of the game.
@@ -93,10 +98,10 @@ interface ReviewOf {
  * screen it asks for nothing, and goes on from the store once back.
  *
  * ```ts
- * const review = useReview({ moves, learner: 'black', lesson });
+ * const review = useReview({ moves, learner: 'black', lesson, practice: true });
  * ```
  */
-export function useReview({ moves, learner, lesson, guessed, opensAt, ended }: ReviewOf) {
+export function useReview({ moves, learner, lesson, guessed, opensAt, practice, ended }: ReviewOf) {
   const ctrl = useController();
   const state = useHeldState();
   useNeedsStockfish();
@@ -196,6 +201,7 @@ export function useReview({ moves, learner, lesson, guessed, opensAt, ended }: R
         analyses: final,
         legal,
         learner,
+        practice,
         leftAt,
         book: guide?.book ?? NO_BOOK,
         guide: at - 1 === leftAt ? guide?.answer : undefined,
