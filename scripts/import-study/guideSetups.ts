@@ -9,7 +9,7 @@
  *
  * Book moves are measured nearest the start first, until the step has asked
  * for `budget` answers (`budgeted`): lichess's replies and Stockfish's full
- * searches, which the step asks for whether or not the answers files (the
+ * searches, which the step asks for whether or not the answer stores (the
  * finder's, `bandHosts` in ./finderHost.ts) hold them, so the count is the
  * same on every run. Sketches and Maia's estimates don't count: they take a
  * moment each, where a reply waits its turn at lichess and a full search

@@ -5,8 +5,8 @@
  *
  * `--engines` searches on that many engines side by side (one per core);
  * `--setup-moves`, `--our-moves`, `--board-moves`, `--plies` (`maxPlies`), `--line-floor` and
- * `--sketches` override those limits. It shares the opportunities report's answers in
- * .cache/opportunities/. Each row links to its set-up in the live app.
+ * `--sketches` override those limits. It shares the opportunities report's answer
+ * stores under .cache/answers/. Each row links to its set-up in the live app.
  * `--estimate` measures set-ups as the live list does (`estimateSetups`), with
  * its limits (`LIVE_SETUP_LIMITS`) unless `--plies` overrides them, but
  * without Patricia's moves, since Node has no Patricia.

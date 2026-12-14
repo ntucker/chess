@@ -1,7 +1,7 @@
 /**
  * The opportunity finder's host in Node (src/opportunity): it answers the
- * finder's requests from a lesson's own answers files and asks lichess and
- * Stockfish for the missing ones. The opportunities report (./opportunities.ts)
+ * finder's requests from the answer stores (./answerStore.ts) and asks
+ * lichess and Stockfish for the missing ones. The opportunities report (./opportunities.ts)
  * and the importer's opportunities step (./finds.ts) both run the finder on it.
  *
  * The opponent's replies come from one source for a whole run (`ReplySource`):
@@ -15,17 +15,15 @@
  * first whole depth of `SKETCH_DEPTH` (ranking more moves where a request
  * needs more than the app's search: `widerRanks`), full searches are the
  * app's (`APP_SEARCH`). Node has no Patricia, so a walk here tries none of
- * its moves (`Limits.patriciaMoves`). Every lichess and Stockfish answer is appended to the run's
- * own files, so a rerun asks only about positions none has seen and a stopped
- * run resumes: a lesson's are
- * answers/<lesson>-opportunities-{explorer,sketch,full}.jsonl, which no other
- * step reads or prunes (commit them); a run from a position with no lesson
- * (`positionHost`) shares .cache/opportunities/, which git ignores, since no
- * lesson is rebuilt from it.
+ * its moves (`Limits.patriciaMoves`). Every lichess and Stockfish answer goes
+ * into the stores at once, so a rerun asks only about positions none has seen
+ * and a stopped run resumes: a lesson's run uses the committed stores every
+ * lesson shares; a run from a position with no lesson (`positionHost`) keeps
+ * its own under .cache/answers, which git ignores, since no lesson is rebuilt
+ * from it.
  */
-import { join } from 'node:path';
 
-import { type Analysis, SKETCH_DEPTH, sketched } from '@/evaluation/evaluation';
+import { type Analysis, sketched } from '@/evaluation/evaluation';
 import type { Lesson, PositionKey, Uci } from '@/lesson/lesson';
 import { guideOrder } from '@/lesson/mistakes';
 import { findOpportunities, type FinderInput, type FinderResult } from '@/opportunity/finder';
@@ -45,31 +43,14 @@ import {
 } from '@/opportunity/walk';
 import { APP_SEARCH, widerRanks } from '@/stockfish/engine';
 
-import { answersFile } from './jsonLines';
+import { LOCAL_STORE_ROOT } from './answerStore';
 import { shareRunning } from './shareRunning';
 import { type MaiaThreads, maiaThreads } from './maia';
 import { type ExplorerAnswer, lichessExplorer, type LichessExplorer } from './popularity';
-import { nodeStockfish, type NodeStockfish } from './stockfish';
+import { nodeStockfish, type NodeStockfish, sketchId, sketchStore } from './stockfish';
 
 /** The rating band the finder's limits (`LIMITS`) were tuned at: the report's default, and the band the importer's finds come from. */
 export const FIND_BAND = 1400;
-
-const ROOT = join(__dirname, '../..');
-
-/**
- * A sketch as its answers file keeps it, with whether its search ended before
- * `SKETCH_DEPTH` (a mate): rows written before `final` was kept are final when
- * they stop short of it.
- */
-interface SketchRow extends Pick<Analysis, 'lines' | 'depth'> {
-  readonly key: string;
-  readonly final?: boolean;
-  /** How many moves it ranks, where more than the app's search (`widerRanks`). */
-  readonly ranks?: number;
-}
-
-/** How the answers file tells sketches apart: by position, and ranks where a sketch has its own. */
-const sketchId = (key: string, ranks: number | undefined) => (ranks ? `${key} x${ranks}` : key);
 
 /** The first whole depth of at least `SKETCH_DEPTH` on `watch`'s engine, ranking `ranks` moves where set, or the final analysis if the search ends sooner. */
 const sketch = (watch: NodeStockfish['watch'], line: readonly Uci[], ranks: number | undefined) =>
@@ -103,7 +84,7 @@ export interface FinderHost {
 
 /**
  * The host for a run over `lesson` in the explorer's `band`: the replies and
- * searches from the lesson's answers files, and its guide moves by
+ * searches from the stores, and its guide moves by
  * `guideOrder` for `lesson.side` (so `lesson` must hold the counts the order
  * reads).
  */
@@ -112,10 +93,9 @@ export const finderHost = async (lesson: Lesson, band: number): Promise<FinderHo
 
 /**
  * A host per band of `bands` over `lesson`, in their order, as `finderHost`
- * makes one: they share `engines` engines, the answers files and the guide,
+ * makes one: they share `engines` engines, the answer stores and the guide,
  * so a search one host got is known to all, and `stop` (any host's) stops
- * them all. Lichess is asked about a position only where the lesson's own
- * explorer answers (./index.ts) don't hold it.
+ * them all.
  */
 export const bandHosts = (
   lesson: Lesson,
@@ -124,30 +104,28 @@ export const bandHosts = (
 ): Promise<HostGroup> =>
   hosts(
     bands.map((band) => ({ from: 'lichess', band })),
-    join(ROOT, `scripts/import-study/answers/${lesson.id}-opportunities-`),
     // The run is for `lesson.side`: its book moves (off the book, its unmarked moves), and every move of the erring side.
     ({ key }) => {
       const played = guideOrder(lesson, key, lesson.side);
       return played.length ? played.map((move) => move.uci) : undefined;
     },
     engines,
-    join(ROOT, `scripts/import-study/answers/${lesson.id}-explorer.jsonl`),
   );
 
 /**
  * The host for a run from any position with replies from `source`, with no
  * lesson: no guide moves, so its punishing side plays Stockfish's best. Its
- * answers are shared by every such run, since each is keyed by its position.
+ * answers are shared by every such run, since each is keyed by its question.
  */
 export const positionHost = async (source: ReplySource, engines = 1): Promise<FinderHost> =>
-  (await hosts([source], join(ROOT, '.cache/opportunities/'), undefined, engines)).hosts[0];
+  (await hosts([source], undefined, engines, LOCAL_STORE_ROOT)).hosts[0];
 
 /** Hosts sharing one engine pool, and what stops it. */
 export interface HostGroup {
   readonly hosts: readonly FinderHost[];
   /**
    * Another set of the hosts, knowing only what they get asked for, but
-   * sharing the answers files, the engines and lichess, where a question
+   * sharing the stores, the engines and lichess, where a question
    * one set is waiting on waits for that answer instead of asking again:
    * to run ahead and fetch the answers a run on `hosts` will read. A set
    * asks for nothing more once `signal` aborts.
@@ -157,33 +135,22 @@ export interface HostGroup {
 }
 
 /**
- * A host per reply source of `sources`, keeping their answers in
- * `<prefix>{explorer,sketch,full}.jsonl` (lichess's after the answers in
- * `explorerFallback`, where given), with a lesson's `guideMoves` where it has
- * one, all searching on the same `engines` engines side by side (each
- * single-threaded, so up to one per core).
+ * A host per reply source of `sources`, keeping their answers in the stores
+ * under `root` (default: the committed ones), with a lesson's `guideMoves`
+ * where it has one, all searching on the same `engines` engines side by side
+ * (each single-threaded, so up to one per core).
  */
 async function hosts(
   sources: readonly ReplySource[],
-  prefix: string,
-  guideMoves?: Answers['guideMoves'],
-  engines = 1,
-  explorerFallback?: string,
+  guideMoves: Answers['guideMoves'] | undefined,
+  engines: number,
+  root?: string,
 ): Promise<HostGroup> {
-  const path = (kind: 'explorer' | 'sketch' | 'full') => `${prefix}${kind}.jsonl`;
   const explorer = sources.some(({ from }) => from === 'lichess')
-    ? lichessExplorer({
-        token: process.env.LICHESS_TOKEN,
-        cacheFile: path('explorer'),
-        fallbackFile: explorerFallback,
-      })
+    ? lichessExplorer({ token: process.env.LICHESS_TOKEN, root })
     : undefined;
-  const sketches = answersFile<SketchRow>(
-    path('sketch'),
-    (row) => sketchId(row.key, row.ranks),
-    () => true,
-  );
-  const engine = await nodeStockfish(path('full'), APP_SEARCH, engines);
+  const sketches = sketchStore(root);
+  const engine = await nodeStockfish(APP_SEARCH, engines, root);
   const maia = maiaThreads(engines);
   const stop = () => {
     engine.stop();
@@ -192,13 +159,13 @@ async function hosts(
   // The sketches being searched, by `sketchId`: a host asking for one waits for it.
   const sketching = shareRunning<void>();
   let searched = 0;
-  /** Sketches `spot` to `ranks` moves, unless the answers file has it or it is being sketched. */
+  /** Sketches `spot` to `ranks` moves, unless the store has it or it is being sketched. */
   const sketchOnce = async (spot: Spot, ranks: number | undefined) => {
     const id = sketchId(spot.key, ranks);
     if (sketches.get(id)) return;
     await sketching(id, async () => {
       const { lines, depth, final } = await sketch(engine.watch, spot.line, ranks);
-      sketches.add({ key: spot.key, lines, depth, final, ...(ranks && { ranks }) });
+      sketches.add(id, { line: spot.line.join(' '), lines, depth, final });
     });
   };
 
@@ -207,11 +174,8 @@ async function hosts(
     const fulls = new Map<string, Analysis>();
     const analysis: Answers['analysis'] = ({ key }, asked) => {
       const ranks = widerRanks(asked);
-      const row = sketches.get(sketchId(key, ranks));
-      const final = row && (row.final ?? row.depth < SKETCH_DEPTH);
-      const sketched = row && { lines: row.lines, depth: row.depth, final: !!final };
       // A full search ranks the app's moves, so it stands in only for a sketch that ranks as many.
-      return (!ranks && fulls.get(key)) || sketched;
+      return (!ranks && fulls.get(key)) || sketches.get(sketchId(key, ranks))?.value;
     };
     const search = async ({ kind, spot, ranks: asked }: Request) => {
       signal?.throwIfAborted();

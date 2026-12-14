@@ -24,13 +24,23 @@ Promise.resolve(require(workerData.path)()).then((engine) => {
 });
 `;
 
+/** The loader of the engine the app judges positions with: Stockfish lite. */
+const LITE_LOADER = 'stockfish-19-lite-single.js';
+
+/**
+ * The build `startNodeEngine` runs from `loader`, as `stockfish-19.0.1-lite-single`:
+ * the package's version and the loader's build.
+ */
+export const engineBuild = (loader = LITE_LOADER) =>
+  `stockfish-${(require('stockfish/package.json') as { version: string }).version}-${loader.replace(/^stockfish-\d+-|\.js$/g, '')}`;
+
 /**
  * Starts the Node build of the same single-threaded WebAssembly the app runs,
  * from the package's `loader` (lite's, or full Stockfish's: `FULL_LOADER`),
  * on a thread of its own, as the app runs it in a Web Worker: engines search
  * side by side, one per core.
  */
-export function startNodeEngine(loader = 'stockfish-19-lite-single.js'): Promise<NodeEngine> {
+export function startNodeEngine(loader = LITE_LOADER): Promise<NodeEngine> {
   const thread = new Worker(ENGINE_THREAD, {
     eval: true,
     workerData: { path: require.resolve(`stockfish/bin/${loader}`) },

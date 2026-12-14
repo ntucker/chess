@@ -1,5 +1,5 @@
 import { describe, expect, it, jest } from '@jest/globals';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -12,10 +12,12 @@ import { extractChapter } from './extract';
 import { STUDY_PGN } from './fixture';
 import { mergeChapters } from './merge';
 import { markMistakes } from './mistakes';
+import { storeDir } from './answerStore';
 import {
   addPopularity,
   type Explorer,
   type ExplorerAnswer,
+  EXPLORER_SETTINGS,
   lichessExplorer,
   recount,
   type MoveCounts,
@@ -241,9 +243,23 @@ describe('recount', () => {
 describe('lichessExplorer', () => {
   const answer = (status: number, body: unknown = {}) =>
     new Response(JSON.stringify(body), { status });
+  /** A root of stores of its own. */
+  const newRoot = () => mkdtempSync(join(tmpdir(), 'explorer-'));
+  /** `root`'s explorer store holding `lines` (`[key, at, value]`), as a compacted store does. */
+  const seeded = (root: string, lines: readonly unknown[], tail = '') => {
+    const dir = storeDir('explorer', EXPLORER_SETTINGS, root);
+    mkdirSync(dir, { recursive: true });
+    // A run file, which a store reads whole; a shard is read by the keys it holds.
+    writeFileSync(
+      join(dir, 'run-seeded.jsonl'),
+      lines.map((line) => `${JSON.stringify(line)}\n`).join('') + tail,
+    );
+    return root;
+  };
+  const at = (date: string) => () => `${date}T12:00:00.000Z`;
 
   it('waits a minute after a 429 and says so, sends the token and its name, and answers from its cache after', async () => {
-    const cacheFile = join(mkdtempSync(join(tmpdir(), 'explorer-')), 'explorer.jsonl');
+    const dir = newRoot();
     const replies = [
       answer(429),
       answer(200, { moves: [{ uci: 'e2e4', white: 5, draws: 1, black: 4 }] }),
@@ -259,8 +275,8 @@ describe('lichessExplorer', () => {
 
     const explorer = lichessExplorer({
       token: 'secret',
-      cacheFile,
-      today: '2026-11-21',
+      root: dir,
+      now: at('2026-11-21'),
       fetch,
       sleep,
     });
@@ -279,7 +295,7 @@ describe('lichessExplorer', () => {
       'user-agent': 'opening-lesson-importer',
     });
 
-    const resumed = lichessExplorer({ cacheFile, today: '2026-12-01', fetch, sleep });
+    const resumed = lichessExplorer({ root: dir, now: at('2026-12-01'), fetch, sleep });
     // Before any answer, the counts would be today's.
     expect(resumed.answeredOn()).toBe('2026-12-01');
     expect((await resumed.ask(key(), 1400)).counts).toEqual({ e2e4: 10 });
@@ -300,7 +316,7 @@ describe('lichessExplorer', () => {
   ])(
     'asks again when %s fails, waiting longer each time, and gives up after about two minutes',
     async (_, fail, error) => {
-      const cacheFile = join(mkdtempSync(join(tmpdir(), 'explorer-')), 'explorer.jsonl');
+      const dir = newRoot();
       const log = jest.spyOn(console, 'log').mockImplementation(() => {});
       let failures = 2;
       const fetch = (async () =>
@@ -311,7 +327,7 @@ describe('lichessExplorer', () => {
             })) as typeof globalThis.fetch;
       const waits: number[] = [];
       const sleep = async (ms: number) => void waits.push(ms);
-      const open = () => lichessExplorer({ cacheFile, today: '2026-12-04', fetch, sleep });
+      const open = () => lichessExplorer({ root: dir, fetch, sleep });
 
       expect((await open().ask(key(), 1400)).counts).toEqual({ e2e4: 10 });
       expect(waits.filter((ms) => ms > 0)).toEqual([5_000, 10_000]);
@@ -336,24 +352,26 @@ describe('lichessExplorer', () => {
     ],
     ['a refusal that is not a server failure', () => answer(501), 'Explorer answered 501'],
   ])('fails at once on %s', async (_, fail, error) => {
-    const cacheFile = join(mkdtempSync(join(tmpdir(), 'explorer-')), 'explorer.jsonl');
     const waits: number[] = [];
     const sleep = async (ms: number) => void waits.push(ms);
     const fetch = (async () => fail()) as typeof globalThis.fetch;
-    await expect(lichessExplorer({ cacheFile, fetch, sleep }).ask(key(), 1800)).rejects.toThrow(
-      error,
-    );
+    await expect(
+      lichessExplorer({ root: newRoot(), fetch, sleep }).ask(key(), 1800),
+    ).rejects.toThrow(error);
     expect(waits.filter((ms) => ms > 0)).toEqual([]);
   });
 
   it('asks lichess once about a position asked for again while it waits', async () => {
-    const cacheFile = join(mkdtempSync(join(tmpdir(), 'explorer-')), 'explorer.jsonl');
     let requests = 0;
     const fetch = (async () => {
       requests++;
       return answer(200, { moves: [{ uci: 'e2e4', white: 5, draws: 1, black: 4 }] });
     }) as typeof globalThis.fetch;
-    const explorer = lichessExplorer({ cacheFile, fetch, sleep: async () => {} });
+    const explorer = lichessExplorer({
+      root: newRoot(),
+      fetch,
+      sleep: async () => {},
+    });
     const [first, again] = await Promise.all([
       explorer.ask(key(), 1400),
       explorer.ask(key(), 1400),
@@ -362,81 +380,16 @@ describe('lichessExplorer', () => {
     expect(requests).toBe(1);
   });
 
-  it("answers from another step's file before asking lichess, keeping only answers with their total", async () => {
-    const folder = mkdtempSync(join(tmpdir(), 'explorer-'));
-    const before = join(folder, 'lesson-explorer.jsonl');
-    writeFileSync(
-      before,
-      [
-        [`1400 ${key()}`, { e2e4: 10 }, '2026-11-20', 12],
-        [`1600 ${key()}`, { e2e4: 20 }, '2026-11-20'],
-      ]
-        .map((row) => `${JSON.stringify(row)}\n`)
-        .join(''),
-    );
-    const cacheFile = join(folder, 'opportunities-explorer.jsonl');
-    let requests = 0;
-    const fetch = (async () => {
-      requests++;
-      return answer(200, { moves: [{ uci: 'e2e4', white: 30, draws: 0, black: 0 }] });
-    }) as typeof globalThis.fetch;
-    const open = (from?: string, fresh = false) =>
-      lichessExplorer({ cacheFile, fallbackFile: from, fresh, fetch, sleep: async () => {} });
-
-    const explorer = open(before);
-    expect(await explorer.ask(key(), 1400)).toEqual({ counts: { e2e4: 10 }, total: 12 });
-    expect((await explorer.ask(key(), 1600)).counts).toEqual({ e2e4: 30 });
-    expect(requests).toBe(1);
-    // Its own file keeps the answer, so a rerun reads it there.
-    expect(await open().ask(key(), 1400)).toEqual({ counts: { e2e4: 10 }, total: 12 });
-    expect(requests).toBe(1);
-    // Asking afresh asks lichess, not the other file.
-    expect((await open(before, true).ask(key(), 1400)).counts).toEqual({ e2e4: 30 });
-    expect(requests).toBe(2);
-  });
-
-  it('asks again for a cached answer without the total', async () => {
-    const cacheFile = join(mkdtempSync(join(tmpdir(), 'explorer-')), 'explorer.jsonl');
-    writeFileSync(cacheFile, `${JSON.stringify([`1400 ${key()}`, { e2e4: 10 }, '2026-11-20'])}\n`);
-    let requests = 0;
-    const fetch = (async () => {
-      requests++;
-      return answer(200, {
-        white: 6,
-        draws: 1,
-        black: 5,
-        moves: [{ uci: 'e2e4', white: 5, draws: 1, black: 5 }],
-      });
-    }) as typeof globalThis.fetch;
-    const open = () =>
-      lichessExplorer({ cacheFile, today: '2026-11-25', fetch, sleep: async () => {} });
-
-    const explorer = open();
-    expect(await explorer.ask(key(), 1400)).toEqual({
-      counts: { e2e4: 11 },
-      total: 12,
-    });
-    expect(explorer.answeredOn()).toBe('2026-11-25');
-    // The new answer replaces the old one, also for a rerun.
-    expect(await open().ask(key(), 1400)).toEqual({
-      counts: { e2e4: 11 },
-      total: 12,
-    });
-    expect(requests).toBe(1);
-  });
-
   it('dates the counts by the latest answer asked for', async () => {
-    const cacheFile = join(mkdtempSync(join(tmpdir(), 'explorer-')), 'explorer.jsonl');
-    writeFileSync(
-      cacheFile,
-      [
-        [`1400 ${key()}`, { e2e4: 10 }, '2026-11-21', 10],
-        [`1600 ${key()}`, { e2e4: 20 }, '2026-11-19', 20],
-      ]
-        .map((row) => `${JSON.stringify(row)}\n`)
-        .join(''),
-    );
-    const explorer = lichessExplorer({ cacheFile, today: '2026-12-01', sleep: async () => {} });
+    const dir = seeded(newRoot(), [
+      [`1400 ${key()}`, '2026-11-21', { counts: { e2e4: 10 }, total: 10 }],
+      [`1600 ${key()}`, '2026-11-19T08:00:00.000Z', { counts: { e2e4: 20 }, total: 20 }],
+    ]);
+    const explorer = lichessExplorer({
+      root: dir,
+      now: at('2026-12-01'),
+      sleep: async () => {},
+    });
     await explorer.ask(key(), 1600);
     expect(explorer.answeredOn()).toBe('2026-11-19');
     await explorer.ask(key(), 1400);
@@ -444,35 +397,42 @@ describe('lichessExplorer', () => {
     expect(explorer.answeredOn()).toBe('2026-11-21');
   });
 
-  it('asks again about everything when fresh, and replaces the file once saved', async () => {
-    const cacheFile = join(mkdtempSync(join(tmpdir(), 'explorer-')), 'explorer.jsonl');
-    writeFileSync(cacheFile, `${JSON.stringify([`1400 ${key()}`, { e2e4: 10 }, '2026-11-20'])}\n`);
-    const fetch = (async () =>
-      answer(200, {
-        moves: [{ uci: 'e2e4', white: 30, draws: 0, black: 0 }],
-      })) as typeof globalThis.fetch;
-    const open = (fresh: boolean) =>
-      lichessExplorer({ cacheFile, fresh, today: '2026-12-01', fetch, sleep: async () => {} });
+  it('asks again about everything on a refresh, once each, and its answers stand after', async () => {
+    const dir = seeded(newRoot(), [[`1400 ${key()}`, '2026-11-20', { counts: { e2e4: 10 } }]]);
+    let requests = 0;
+    const fetch = (async () => {
+      requests++;
+      return answer(200, { moves: [{ uci: 'e2e4', white: 30, draws: 0, black: 0 }] });
+    }) as typeof globalThis.fetch;
+    const open = (refresh: boolean) =>
+      lichessExplorer({
+        root: dir,
+        refresh,
+        now: at('2026-12-01'),
+        fetch,
+        sleep: async () => {},
+      });
     const recount = open(true);
     expect((await recount.ask(key(), 1400)).counts).toEqual({ e2e4: 30 });
-    recount.saveUsed();
+    expect((await recount.ask(key(), 1400)).counts).toEqual({ e2e4: 30 });
+    expect(requests).toBe(1);
     const after = open(false);
     expect((await after.ask(key(), 1400)).counts).toEqual({ e2e4: 30 });
     expect(after.answeredOn()).toBe('2026-12-01');
   });
 
   it('asks again for an answer whose cache line a stopped crawl cut short, and resumes after', async () => {
-    const cacheFile = join(mkdtempSync(join(tmpdir(), 'explorer-')), 'explorer.jsonl');
-    writeFileSync(
-      cacheFile,
-      `${JSON.stringify([`1400 ${key()}`, { e2e4: 10 }, '2026-11-20', 10])}\n["1600 ${key()}",{"e2`,
+    const dir = seeded(
+      newRoot(),
+      [[`1400 ${key()}`, '2026-11-20', { counts: { e2e4: 10 }, total: 10 }]],
+      `["1600 ${key()}","2026-11-20",{"co`,
     );
     let requests = 0;
     const fetch = (async () => {
       requests++;
       return answer(200, { moves: [{ uci: 'e2e4', white: 20, draws: 0, black: 0 }] });
     }) as typeof globalThis.fetch;
-    const openExplorer = () => lichessExplorer({ cacheFile, fetch, sleep: async () => {} });
+    const openExplorer = () => lichessExplorer({ root: dir, fetch, sleep: async () => {} });
     const explorer = openExplorer();
     expect((await explorer.ask(key(), 1400)).counts).toEqual({ e2e4: 10 });
     expect((await explorer.ask(key(), 1600)).counts).toEqual({ e2e4: 20 });
@@ -483,13 +443,13 @@ describe('lichessExplorer', () => {
   });
 
   it("answers castling as the king's two-square move (e1g1), also from its cache", async () => {
-    const cacheFile = join(mkdtempSync(join(tmpdir(), 'explorer-')), 'explorer.jsonl');
+    const dir = newRoot();
     let requests = 0;
     const fetch = (async () => {
       requests++;
       return answer(200, { moves: [{ uci: 'e1h1', white: 3, draws: 0, black: 2 }] });
     }) as typeof globalThis.fetch;
-    const openExplorer = () => lichessExplorer({ cacheFile, fetch, sleep: async () => {} });
+    const openExplorer = () => lichessExplorer({ root: dir, fetch, sleep: async () => {} });
     const castles = key('e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Bc5');
     expect((await openExplorer().ask(castles, 1400)).counts).toEqual({ e1g1: 5 });
     expect((await openExplorer().ask(castles, 1400)).counts).toEqual({ e1g1: 5 });

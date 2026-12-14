@@ -18,8 +18,9 @@
  * opponent no longer reaches (their lesson or the explorer changed), since
  * the lesson may teach it. It goes last in the learner's recipe in studies.ts (with
  * `committedPgn`), where the importer books its moves and the explain step
- * writes their ideas. Engine, explorer and Fable answers are appended to
- * answers/opponent-<source>-*.jsonl and never pruned, so a rerun asks only
+ * writes their ideas. Engine and explorer answers go into the stores every
+ * lesson shares (./answerStore.ts), and Fable's picks are appended to
+ * answers/opponent-<source>-picks.jsonl and never pruned, so a rerun asks only
  * about positions none has seen.
  */
 import { join } from 'node:path';
@@ -38,6 +39,7 @@ import { APP_SEARCH } from '@/stockfish/engine';
 
 import { chunks, claudeJson, MODELS, PARALLEL, pool } from './convert/claude';
 import { answersFile } from './jsonLines';
+import { refuseLegacyFiles } from './migrateAnswers';
 import { mergeTrees, pgnOf, type Step, walk } from './opponent';
 import { lichessExplorer } from './popularity';
 import { readLessonFile } from './register';
@@ -95,12 +97,12 @@ const OPPONENT_SOURCES: Readonly<Record<string, OpponentSource>> = {
 
 const ROOT = join(__dirname, '../..');
 const lessonAt = (id: string) => readLessonFile(join(ROOT, `assets/lessons/${id}.json`));
-const answers = (source: string, kind: string) =>
-  join(ROOT, `scripts/import-study/answers/opponent-${source}-${kind}.jsonl`);
+const picksFile = (source: string) =>
+  join(ROOT, `scripts/import-study/answers/opponent-${source}-picks.jsonl`);
 
 /** The opponent's moves: their lesson's, else club players' common ones, else Stockfish's. */
-function opponentModel(theirs: Lesson, engine: NodeStockfish, source: string) {
-  const explorer = lichessExplorer({ cacheFile: answers(source, 'explorer') });
+function opponentModel(theirs: Lesson, engine: NodeStockfish) {
+  const explorer = lichessExplorer();
   return async ({ pos, ucis }: Step): Promise<readonly Uci[]> => {
     const key = positionKey(pos);
     const listed = theirs.positions[key]?.moves.map((move) => move.uci) ?? [];
@@ -131,7 +133,7 @@ const toCandidate = ({ san, evaluation }: { san: string; evaluation: Evaluation 
 /** Fills gaps with Stockfish's moves, Fable picking among near-best ones; counts what it did. */
 function gapFiller(source: string, mine: Lesson, style: string, engine: NodeStockfish) {
   const picks = answersFile<{ key: string; move: string }>(
-    answers(source, 'picks'),
+    picksFile(source),
     (row) => row.key,
     () => true,
   );
@@ -202,16 +204,17 @@ function gapFiller(source: string, mine: Lesson, style: string, engine: NodeStoc
 }
 
 async function run(name: string, measure: boolean) {
+  refuseLegacyFiles();
   const source = OPPONENT_SOURCES[name];
   if (!source) throw new Error(`No source ${name}: ${Object.keys(OPPONENT_SOURCES).join(', ')}`);
   const mine = lessonAt(source.mine);
   const theirs = lessonAt(source.theirs);
-  const engine = await nodeStockfish(answers(name, 'stockfish'), APP_SEARCH);
+  const engine = await nodeStockfish(APP_SEARCH);
   const filler = measure ? undefined : gapFiller(name, mine, source.style, engine);
   const { tree, learnerTurns, open } = await walk(source.start, {
     learner: mine,
     moves: SETTINGS.moves,
-    opponent: opponentModel(theirs, engine, name),
+    opponent: opponentModel(theirs, engine),
     answer: filler?.fill ?? (async (steps) => steps.map(() => undefined)),
   });
   engine.stop();

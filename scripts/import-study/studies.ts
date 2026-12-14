@@ -84,8 +84,8 @@ interface LessonRecipe {
   readonly engineCheck?: boolean | 'gambit';
   /**
    * Write the opportunity finder's kept finds into the lesson (./finds.ts,
-   * piece D1 of docs/plans/opportunities.md), from its committed
-   * answers/<id>-opportunities-*.jsonl.
+   * piece D1 of docs/plans/opportunities.md), from the answer stores
+   * (answerStore.ts).
    */
   readonly opportunities?: true;
   readonly info: Omit<LessonInfo, 'sources'>;

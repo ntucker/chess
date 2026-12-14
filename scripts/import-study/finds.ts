@@ -37,7 +37,7 @@ import {
   settle,
 } from './finderHost';
 import { maiaRepliesAt } from './maia';
-import { countedByPopularity, type Explorer, isCounted, recount } from './popularity';
+import { countedByPopularity, countedKeys, type Explorer, recount } from './popularity';
 import { played } from './study';
 
 /** A find to write into a lesson, and what knowing it is worth in each of `RATING_BANDS`. */
@@ -232,15 +232,13 @@ export async function addPathCounts(
 /**
  * `lesson` with every position that carries counts popularity won't count
  * afresh (`countedByPopularity`: a find's path where the learner has no
- * choice, or a line's end) counted afresh, for a popularity rerun: the
- * rerun's save keeps only the answers asked, so no count outlives its answer.
+ * choice, or a line's end) counted afresh, for a popularity rerun: its
+ * answers are the newest, so they stand over the ones the counts came from.
  */
 export const recountCounted = (lesson: Lesson, explorer: Explorer): Promise<Lesson> =>
   recountKeepingLines(
     lesson,
-    Object.keys(lesson.positions).filter(
-      (key) => isCounted(lesson.positions[key]) && !countedByPopularity(lesson, key),
-    ),
+    countedKeys(lesson.positions).filter((key) => !countedByPopularity(lesson, key)),
     explorer,
   );
 

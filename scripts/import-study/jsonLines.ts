@@ -13,29 +13,44 @@ import {
 } from 'node:fs';
 import { dirname } from 'node:path';
 
-/** Every value in `file`. A last line a stopped run left half-written is cut off. */
+/**
+ * Every whole line of `file`, unparsed, leaving out a last line a stopped run
+ * left half-written (or the NUL bytes a hard reset leaves). The file is left
+ * as it is, since another process may be writing that line. A missing file
+ * throws (ENOENT), since a reader of a listing must notice a file that moved.
+ */
+export function readLines(file: string): string[] {
+  const data = readFileSync(file);
+  return wholeLines(data, data.lastIndexOf('\n') + 1);
+}
+
+const wholeLines = (data: Buffer, whole: number) =>
+  data.subarray(0, whole).toString('utf8').split('\n').filter(Boolean);
+
+/**
+ * Every value in `file`, cutting off a half-written last line so the next
+ * append starts a fresh one: for a file only this process appends to.
+ */
 export function readJsonLines(file: string): unknown[] {
   if (!existsSync(file)) return [];
   const data = readFileSync(file);
   const whole = data.lastIndexOf('\n') + 1;
   if (whole < data.length) truncateSync(file, whole);
-  return data
-    .subarray(0, whole)
-    .toString('utf8')
-    .split('\n')
-    .filter(Boolean)
-    .map((line) => JSON.parse(line) as unknown);
+  return wholeLines(data, whole).map((line) => JSON.parse(line) as unknown);
 }
 
-export function appendJsonLine(file: string, value: unknown): void {
+export function appendLine(file: string, line: string): void {
   mkdirSync(dirname(file), { recursive: true });
-  appendFileSync(file, `${JSON.stringify(value)}\n`);
+  appendFileSync(file, `${line}\n`);
 }
 
-/** Replaces `file` with `values`, all at once, so a stopped run never leaves it half-written. */
-function writeJsonLines(file: string, values: readonly unknown[]): void {
+export const appendJsonLine = (file: string, value: unknown): void =>
+  appendLine(file, JSON.stringify(value));
+
+/** Replaces `file` with `lines`, all at once, so a stopped run never leaves it half-written. */
+export function writeLines(file: string, lines: readonly string[]): void {
   mkdirSync(dirname(file), { recursive: true });
-  writeFileSync(`${file}.tmp`, values.map((value) => `${JSON.stringify(value)}\n`).join(''));
+  writeFileSync(`${file}.tmp`, lines.length ? `${lines.join('\n')}\n` : '');
   renameSync(`${file}.tmp`, file);
 }
 
@@ -74,9 +89,9 @@ export function answersFile<Row>(
       appendJsonLine(file, row);
     },
     saveUsed() {
-      writeJsonLines(
+      writeLines(
         file,
-        [...used].sort().map((key) => rows.get(key)),
+        [...used].sort().map((key) => JSON.stringify(rows.get(key))),
       );
     },
   };

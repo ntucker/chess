@@ -28,10 +28,10 @@ describe('lessonInfo', () => {
 });
 
 describe('STUDIES', () => {
-  // Without them a rerun on another machine asks again, and can book other moves or count other games.
+  // Without them a rerun on another machine asks the model again, and can write other notes.
   it("commits every recipe's answers files, so its import rebuilds the same lesson", () => {
     const missing = Object.values(STUDIES).flatMap(({ info: { id } }) =>
-      ['', '-explain', '-stockfish', '-explorer']
+      ['', '-explain']
         .map((step) => `answers/${id}${step}.jsonl`)
         .filter((file) => !existsSync(join(__dirname, file))),
     );

@@ -3,8 +3,8 @@
  * answered mistake on a lesson's set-up trees, grouped by trap (`familiesOf`),
  * with a link to each board in the live app. Usage: `USAGE` below.
  *
- * `--from` finds set-ups as `yarn setups` does, sharing its answers in
- * .cache/opportunities/, then counts each set-up's tree's games as the
+ * `--from` finds set-ups as `yarn setups` does, sharing its answer stores
+ * under .cache/answers/, then counts each set-up's tree's games as the
  * importer does (`setupLines`). That count asks lichess about positions the
  * search never asked about (London 6.Qa4: hundreds), so even after `yarn
  * setups` it waits on the explorer's rate limit.
