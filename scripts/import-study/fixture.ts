@@ -6,8 +6,10 @@ import {
   type Lesson,
   type LessonMove,
   type LessonPosition,
+  type PositionKey,
 } from '@/lesson/lesson';
 import { SAMPLE } from '@/lesson/lesson.fixture';
+import { at as reached } from '@/opportunity/opportunity.fixture';
 
 /** Black's lesson from the start position, all in the variation 'test', with `positions`. */
 export const testLesson = <I = Idea>(positions: Lesson<I>['positions']): Lesson<I> => ({
@@ -30,6 +32,18 @@ export const at = <I = Idea>(
   moves,
   ...(notes && { notes }),
 });
+
+/** Each position of `sans` (moves in SAN from the start) with the next move of it, Black's booked. */
+export function blackLine(sans: string): Record<PositionKey, LessonPosition> {
+  const moves = sans.split(' ');
+  return Object.fromEntries(
+    moves.map((san, n) => {
+      const before = moves.slice(0, n).join(' ');
+      const uci = reached(`${before} ${san}`).line.at(-1)!;
+      return [reached(before).key, at([{ uci, ...(n % 2 === 1 && { book: true }) }])];
+    }),
+  );
+}
 
 /** A two-chapter study in the Caro-Kann study's formats (a core chapter, then an extra one), for the importer's tests. */
 export const STUDY_PGN = `[Event "🔵 01 Advance Variation: Short Variation (I)"]

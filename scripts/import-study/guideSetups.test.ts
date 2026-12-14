@@ -2,7 +2,7 @@ import { describe, expect, it } from '@jest/globals';
 
 import { checkLesson } from '@/lesson/check';
 import { withBestPlay, writeSetups } from '@/lesson/finds';
-import type { Lesson, LessonPosition, PositionKey } from '@/lesson/lesson';
+import type { Lesson } from '@/lesson/lesson';
 import { setupBoards } from '@/lesson/opportunities';
 import { RATING_BANDS } from '@/lichess/explorer';
 import { MIN_GAMES } from '@/opportunity/limits';
@@ -10,7 +10,7 @@ import { at as reached } from '@/opportunity/opportunity.fixture';
 import { known, OPENING } from '@/opportunity/setups.fixture';
 import { type Answers, repliesFrom, type Request } from '@/opportunity/walk';
 
-import { at, testLesson } from './fixture';
+import { at, blackLine, testLesson } from './fixture';
 import { fakeHost } from './finderHost.fixture';
 import { boardScores, guideSetups, measureSources } from './guideSetups';
 
@@ -18,14 +18,7 @@ const uciOf = (sans: string) => reached(sans).line.at(-1)!;
 
 /** Black's guide to `${OPENING} d3`, booking 5...Bc5 and 5...Be7 there; 5.Nc3 ends it. */
 function staffordLesson(): Lesson {
-  const sans = `${OPENING} d3`.split(' ');
-  const positions: Record<PositionKey, LessonPosition> = {};
-  sans.forEach((san, n) => {
-    const before = sans.slice(0, n).join(' ');
-    positions[reached(before).key] = at([
-      { uci: uciOf(`${before} ${san}`), ...(n % 2 === 1 && { book: true }) },
-    ]);
-  });
+  const positions = blackLine(`${OPENING} d3`);
   // 5.Nc3 leads past the guide's end.
   positions[reached(OPENING).key] = at(
     ['d3', 'Nc3'].map((san) => ({ uci: uciOf(`${OPENING} ${san}`) })),
