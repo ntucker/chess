@@ -313,8 +313,8 @@ function replyStore(ctrl: Controller, source: ReplySource) {
     const { rating } = source;
     return {
       at: (spot: Spot, state: State<unknown>): SourceReplies | undefined => {
-        const shares = ctrl.getResponse(getMaiaShares, rating, spot.line, state).data;
-        return shares && maiaReplies(shares);
+        const estimate = ctrl.getResponse(getMaiaShares, rating, spot.line, state).data;
+        return estimate && maiaReplies(estimate.shares);
       },
       failed: (spot: Spot, state: State<unknown>) =>
         ctrl.getError(getMaiaShares, rating, spot.line, state) !== undefined,

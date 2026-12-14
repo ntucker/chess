@@ -70,10 +70,10 @@ every image in `screenshots/`, in name order.
   sends nothing about the user; importing a game from lichess or chess.com, which sends the site
   the game id or player name the user typed, with no account or token, and saves nothing it gets
   back (it stays in memory while the app runs); and, only for a user who signs in with lichess, the
-  sign-in itself, then the opening explorer's counts for the positions the finder asks about, sent with the token
-  the sign-in gave. The username and token stay on the device, and go only to lichess, the service
-  the user chose to sign in to, which Play's form treats as a user-initiated transfer rather than
-  sharing. The opportunities a user saves (their moves and the numbers the finder measured) and the
-  chess.com name a user keeps on Import stay on the device, like settings and progress, and are sent
-  only as the player name of an import.
+  sign-in itself, then the opening explorer's counts for the positions the finder and the lesson's
+  move list ask about, sent with the token the sign-in gave. The username and token stay on the
+  device, and go only to lichess, the service the user chose to sign in to, which Play's form treats
+  as a user-initiated transfer rather than sharing. The opportunities a user saves (their moves and
+  the numbers the finder measured) and the chess.com name a user keeps on Import stay on the device,
+  like settings and progress, and are sent only as the player name of an import.
 - **Government apps**, **Financial features**, **Health**, **News**: not applicable (No).

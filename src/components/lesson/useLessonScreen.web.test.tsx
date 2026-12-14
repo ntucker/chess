@@ -19,6 +19,7 @@ import {
 import { DEFAULT_SETTINGS } from '@/settings/settings';
 
 import { shownRows } from '@/lesson/guidance';
+import type { useLichessShares } from '@/lichess/useLichessShares';
 
 import { type LessonScreenModel, useLessonScreen } from './useLessonScreen';
 import type { SavedSetup, SavedSetups } from '@/opportunity/saved';
@@ -39,6 +40,11 @@ jest.mock('@/resources/opponent', () => mockStandIns().opponent);
 const mockPush = jest.fn();
 jest.mock('@/components/navigation', () => ({ usePushUnlessNavigating: () => mockPush }));
 jest.mock('@/engine/demand', () => mockStandIns().demand);
+// No lichess account unless a test answers: asking would load Maia's networks.
+const mockLichessShares = jest.fn<typeof useLichessShares>(() => undefined);
+jest.mock('@/lichess/useLichessShares', () => ({
+  useLichessShares: (...args: Parameters<typeof useLichessShares>) => mockLichessShares(...args),
+}));
 const mockClose = jest.fn();
 jest.mock('./useOpeningsAddress', () => ({ useCloseOpportunity: () => mockClose }));
 // The set-up estimate finds nothing; what it is asked is recorded.
@@ -55,13 +61,13 @@ jest.mock('@/opportunity/useFinder', () => ({
 }));
 const mockFetchIfStale = jest.fn((..._args: unknown[]) => {});
 const mockFetch = jest.fn(async (..._args: unknown[]) => {});
-// The device's accounts (`getAccounts`) and saved set-ups: none unless a test signs in or saves.
-let mockAccounts: object | undefined;
+// Whether lichess is signed in (`getLichessSignedIn`), and the saved set-ups: neither unless a test signs in or saves.
+let mockSignedIn = false;
 let mockSaved: SavedSetups | undefined;
 jest.mock('@data-client/react', () => ({
   ...mockStandIns().dataClient(() => ({ fetch: mockFetch, fetchIfStale: mockFetchIfStale })),
   useDLE: (endpoint: { name: string }) => ({
-    data: endpoint.name === 'getSavedSetups' ? { lessons: mockSaved } : mockAccounts,
+    data: endpoint.name === 'getSavedSetups' ? { lessons: mockSaved } : mockSignedIn,
   }),
 }));
 const mockSettings = { ...DEFAULT_SETTINGS, auto: false };
@@ -141,7 +147,8 @@ afterEach(async () => {
   mockFetchIfStale.mockClear();
   mockUseFinder.mockClear();
   mockPush.mockClear();
-  mockAccounts = undefined;
+  mockSignedIn = false;
+  mockLichessShares.mockReset();
 });
 
 describe('useLessonScreen', () => {
@@ -153,6 +160,8 @@ describe('useLessonScreen', () => {
     expect(title).toBe('Openings · Opening Night');
     expect(moves).toMatchObject({ heading: 'first move', owner: 'White', leadsAlways: true });
     expect(moves!.candidates.map((row) => moves!.leadsTo(row))).toContain('Caro-Kann Defence');
+    // The openings list without counts, so none are asked of lichess.
+    expect(mockLichessShares.mock.lastCall?.[2]).toBe(false);
     expect(stepper).toEqual({ san: undefined, ply: 0, started: false });
     expect(review.offered).toBe(false);
     // Until a line picks a lesson, the name bars' discs swap the side.
@@ -499,10 +508,21 @@ describe('useLessonScreen', () => {
   });
 
   it("reads lichess's games in the opponent's band once the learner signed in", async () => {
-    mockAccounts = { lichess: { username: 'learner', token: 'token' } };
+    mockSignedIn = true;
     await showAfter(CARO_KANN, 'e4', 'c6', 'd4');
     expect(shown().opportunities!.finder.source).toEqual({ from: 'lichess', band: 1400 });
   });
+  it("asks lichess's shares only where a listed row lacks one, and lists what it has", async () => {
+    const live = { shares: { g1f3: 0.5 }, source: { from: 'lichess', band: 1400 } } as const;
+    mockLichessShares.mockReturnValue(live);
+    await showAfter(CARO_KANN, 'e4', 'c6', 'd4');
+    const line = uciLine('e4', 'c6', 'd4');
+    const moves = shown().moves!;
+    // Every row the guide lists here has its count: nothing to ask, but the list still takes what's known.
+    expect(mockLichessShares).toHaveBeenLastCalledWith(line, 1400, false);
+    expect(moves.live).toBe(live);
+  });
+
   it('names the players of a game played elsewhere, and keeps them in its review, shared link and a guide opened over it', async () => {
     const played = {
       moves: uciLine('e4', 'c6', 'd4'),

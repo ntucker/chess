@@ -23,6 +23,7 @@ import {
   candidates,
   captionName,
   engineCandidates,
+  explorerBand,
   FEWEST_RARE,
   RARE_SHARE,
   ALWAYS_LISTED,
@@ -35,7 +36,9 @@ import {
   opponentBand,
   shareSource,
   pathNames,
+  rowShare,
   rowVariation,
+  asksShares,
   variationPath,
 } from './select';
 
@@ -238,6 +241,67 @@ describe('engineCandidates', () => {
   });
 });
 
+describe('rowShare', () => {
+  const [nf6, d5] = engineCandidates(SAMPLE, keyAfter('e4', 'c6', 'Qh5'), [
+    { uci: 'g8f6', evaluation: { score: 0.5, pawns: 0 } },
+    { uci: 'd7d5', evaluation: { score: 0.5, pawns: 0 } },
+  ]);
+  const counted = { ...nf6, share: 0.6 };
+  const lichess = { shares: { g8f6: 0.3 }, source: { from: 'lichess', band: 1400 } } as const;
+  const maia = { shares: { g8f6: 0.2 }, source: { from: 'maia', rating: 1500 } } as const;
+
+  it('gives a row without a share its live one, and 0 to a move nobody played', () => {
+    expect(rowShare(nf6, lichess)).toEqual({ share: 0.3, from: lichess.source });
+    expect(rowShare(d5, lichess)).toEqual({ share: 0, from: lichess.source });
+  });
+
+  it("keeps the guide's count beside lichess's, and its own share until shares arrive", () => {
+    expect(rowShare(counted, lichess)).toEqual({ share: 0.6 });
+    expect(rowShare(d5, undefined)).toEqual({ share: undefined });
+  });
+
+  it("gives every row Maia's estimate where too few games reach the position", () => {
+    expect(rowShare(counted, maia)).toEqual({ share: 0.2, from: maia.source });
+  });
+});
+
+describe('asksShares', () => {
+  const [nf6, d5] = engineCandidates(SAMPLE, keyAfter('e4', 'c6', 'Qh5'), [
+    { uci: 'g8f6', evaluation: { score: 0.5, pawns: 0 } },
+    { uci: 'd7d5', evaluation: { score: 0.5, pawns: 0 } },
+  ]);
+  const counted = { ...nf6, share: 0.6 };
+
+  it('asks where more than one row is listed and some has no share', () => {
+    expect(asksShares([nf6, d5])).toBe(true);
+    expect(asksShares([counted, d5])).toBe(true);
+  });
+
+  it('asks nothing for a lone row, or where every row has a share', () => {
+    expect(asksShares([nf6])).toBe(false);
+    expect(asksShares([counted, { ...d5, share: 0.4 }])).toBe(false);
+  });
+
+  it("asks nothing for a trap's reply, which shows the share its guide counts", () => {
+    const reply = { kind: 'reply', share: 0.3, mates: false, best: false } as const;
+    expect(asksShares([counted, d5], new Map([['d7d5', reply]]))).toBe(false);
+    expect(asksShares([counted, d5], new Map([['d7d5', { ...reply, share: undefined }]]))).toBe(
+      true,
+    );
+  });
+});
+
+describe('explorerBand', () => {
+  it.each([
+    [1100, 1000],
+    [1500, 1400],
+    [1900, 1800],
+    ['stockfish', 1800],
+  ] as const)("reads %s from lichess's %i band", (opponent, band) => {
+    expect(explorerBand(opponent)).toBe(band);
+  });
+});
+
 describe('rowVariation', () => {
   /** The variation Stockfish's `uci` leads into after `line`, in `lesson`. */
   const engineRow = (lesson: Lesson, line: string[], uci: string) => {
@@ -302,7 +366,7 @@ describe('shareSource', () => {
 
   it('names the top band open-ended for Stockfish', () => {
     expect(shareSource(SAMPLE, 'stockfish')).toMatch(
-      /rated 1800 and up .+ at or below Stockfish's estimated 3200\.$/,
+      /rated 1800–1999 .+ at or below Stockfish's estimated 3200\.$/,
     );
   });
 

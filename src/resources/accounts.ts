@@ -1,4 +1,4 @@
-import { Endpoint, Entity } from '@data-client/rest';
+import { Endpoint, Entity, Query } from '@data-client/rest';
 
 import {
   type Accounts,
@@ -53,6 +53,19 @@ export const getAccounts = new Endpoint(async () => record(saved()), {
   schema: SavedAccounts,
   name: 'getAccounts',
   dataExpiryLength: Infinity,
+});
+
+/**
+ * Whether a lichess account is signed in on the device: `getAccounts`, read
+ * down to that.
+ *
+ * ```ts
+ * const signedIn = useDLE(getLichessSignedIn).data;
+ * ```
+ */
+export const getLichessSignedIn = getAccounts.extend({
+  name: 'getLichessSignedIn',
+  schema: new Query(SavedAccounts, ({ lichess }) => !!lichess),
 });
 
 /** What lichess's sign-in page answered: the code to trade for a token, and the PKCE proof. */
