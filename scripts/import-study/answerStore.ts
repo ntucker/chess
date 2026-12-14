@@ -81,19 +81,27 @@ function standingLines(
   keep: Keep,
   which: (file: string) => boolean = () => true,
 ): Map<string, string> {
-  let listed: string | undefined;
+  let failed: string | undefined;
   for (;;) {
     const files = storeFiles(dir).filter(which);
     try {
-      return readStanding(dir, files, keep);
+      const before = identities(dir, files);
+      const lines = readStanding(dir, files, keep);
+      // A compaction may have folded a file read here and an import started it
+      // again under its name: then its lines are in a shard, and the read is redone.
+      if (identities(dir, files) === before) return lines;
     } catch (error) {
       // A compaction moved a file listed here, so the listing changes: read it again.
-      if ((error as NodeJS.ErrnoException).code !== 'ENOENT' || files.join() === listed)
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT' || files.join() === failed)
         throw error;
-      listed = files.join();
+      failed = files.join();
     }
   }
 }
+
+/** Which files `files` name now: a file replaced under its name reads as another. */
+const identities = (dir: string, files: readonly string[]) =>
+  files.map((file) => statSync(join(dir, file)).ino).join();
 
 function readStanding(dir: string, files: readonly string[], keep: Keep): Map<string, string> {
   const lines = new Map<string, string>();
