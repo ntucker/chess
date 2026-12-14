@@ -6,11 +6,11 @@ import type { Uci } from '@/lesson/lesson';
 
 import { LIMITS, MIN_GAMES } from './limits';
 import { at, emptyEstimate, START } from './opportunity.fixture';
+import { answering } from './setups.fixture';
 import {
   type Answers,
   legalChild,
   maiaReplies,
-  type MoveCounts,
   type Node,
   reachOf,
   repliesAt,
@@ -75,14 +75,7 @@ describe('Walk', () => {
   // Black punishes, playing 1...d5 and 2...Nf6. 1.Nf3 d5 2.d4 and 1.d4 d5 2.Nf3 meet. The counts
   // after 1.Nf3 d5 say at most 60 games play 2.d4, so 1.Nf3 d5 2.d4 Nf6 is thin by them; the
   // counts after 1.d4 d5 say 2,000 games play 2.Nf3 (the other move orders), which lift it.
-  const counts = new Map<string, MoveCounts>();
-  const games = (sans: string, played: Record<string, number>) => {
-    const { pos, key } = at(sans);
-    counts.set(
-      key,
-      Object.fromEntries(Object.entries(played).map(([san, n]) => [sanToUci(pos, san)!, n])),
-    );
-  };
+  const { counts, games } = answering();
   games('', { Nf3: 900, d4: 100 });
   games('Nf3 d5', { d4: 60, c4: 60 });
   games('d4 d5', { Nf3: 2000 });
