@@ -2,8 +2,9 @@
  * Retrying a moment. In a game played in Practice, at the learner's move
  * worth another go, the review hides Stockfish's moves until a try beats
  * the move or Show best shows the answer; any other game's review shows
- * everything at once. Example: after 7...Qxb2, a blunder, Retry puts the board back one
- * move; the try 7...Nc6 is Stockfish's best, so it passes and the moves show.
+ * everything at once. Example: after 7...Qxb2, a blunder, Retry puts the
+ * board back one move; the try 7...Nc6 is Stockfish's best, so it passes and
+ * the moves show.
  * Pure, like the rest of the review: worked out from the page's state
  * (`screen.ts`), the moves and the final analyses in the store.
  */
@@ -100,9 +101,11 @@ export const ANSWER_OWNERS = {
 
 /** What a moment shows: everything the panel, the board and the actions need to retry it. */
 export interface Moment {
+  /** Whether the game was played in Practice: the only review with Retry and Show best, where a moment hides its answer. */
+  readonly practice: boolean;
   /** Whether Retry does something: at a move to retry in Practice, while the board isn't already waiting for a try. */
   readonly canRetry: boolean;
-  /** Show best's answer at a move to retry, once the position before it is searched. */
+  /** The answer at a move to retry, once the position before it is searched: Show best's in Practice, shown at once elsewhere. */
   readonly answer?: Answer;
   /** Whether a try has passed, Show best was pressed or the game wasn't Practice: the comparison shows, and Show best is disabled. */
   readonly revealed: boolean;
@@ -181,8 +184,10 @@ export function momentAt({
   const before = ply > 0 ? analyses[ply - 1] : undefined;
   const board = screen.board ?? 'game';
   // The side line has nothing to retry: its moves are the learner's own.
-  if (typeof board === 'object') return { ...NOTHING, board: 'side' };
-  if (!move || move.mover !== learner) return { ...NOTHING, board, badge: move?.quality };
+  if (typeof board === 'object') return { ...NOTHING, practice, board: 'side' };
+  if (!move || move.mover !== learner) {
+    return { ...NOTHING, practice, board, badge: move?.quality };
+  }
   const pos = parsePosition(plies[ply - 1].fen)!;
   const sanOf = (uci: Uci) => playMove(pos.clone(), uci)?.san ?? uci;
   const tries = (screen.tries.get(ply) ?? []).map((uci, n): Try => {
@@ -239,6 +244,7 @@ export function momentAt({
       : (passed.at(-1)?.uci ?? answer?.uci)
     : undefined;
   return {
+    practice,
     canRetry: practice && !!answer && board !== 'retry',
     answer,
     revealed,

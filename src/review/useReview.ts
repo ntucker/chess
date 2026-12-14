@@ -79,7 +79,7 @@ interface ReviewOf {
    * The game was played in Practice: each mistake hides Stockfish's moves
    * until a retry finds a better move or Show best. Any other game shows them at once.
    */
-  readonly practice?: boolean;
+  readonly practice: boolean;
   /**
    * How a game played elsewhere ended, when its board doesn't show it. The
    * review hands it back as is, so the headline (`summaryHeadline`) reads it
@@ -98,18 +98,10 @@ interface ReviewOf {
  * screen it asks for nothing, and goes on from the store once back.
  *
  * ```ts
- * const review = useReview({ moves, learner: 'black', lesson });
+ * const review = useReview({ moves, learner: 'black', lesson, practice: true });
  * ```
  */
-export function useReview({
-  moves,
-  learner,
-  lesson,
-  guessed,
-  opensAt,
-  practice = false,
-  ended,
-}: ReviewOf) {
+export function useReview({ moves, learner, lesson, guessed, opensAt, practice, ended }: ReviewOf) {
   const ctrl = useController();
   const state = useHeldState();
   useNeedsStockfish();
@@ -303,8 +295,6 @@ export function useReview({
   return {
     plies,
     ended,
-    /** Whether the game was played in Practice, where Retry and Show best hide each mistake's answer. */
-    practice,
     /** The position the board shows (`shownLine`), with what the board needs (`analyze`). */
     current: analyze(shownPlies[shownAt]),
     /** What each side is up and has taken by the position the board shows (`captures`). */

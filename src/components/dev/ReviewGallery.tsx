@@ -30,7 +30,7 @@ export function ReviewGallery() {
       title="Game review"
       intro="The review's panel in each state it can be in, for one Caro-Kann game where Black blunders with 7...Qxb2. Step through each with its scoresheet; point at a move card's rows."
     >
-      <Link href={reviewHref(LINE, 'black', 'caro-kann', { practice: true })}>
+      <Link href={reviewHref(LINE, 'black', 'caro-kann', { mode: 'practice' })}>
         <Text role="body" tone="accent">
           {"Open this game's review, searched for real"}
         </Text>
@@ -223,7 +223,6 @@ function StateCard({
     pointed: screen.pointed,
     nextMoment: undefined,
     moment,
-    practice,
     goto: (target) => dispatch({ type: 'goto', ply: target }),
     point: (uci) => dispatch({ type: 'point', uci }),
     retry: () => dispatch({ type: 'retry' }),

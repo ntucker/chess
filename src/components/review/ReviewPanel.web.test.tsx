@@ -73,6 +73,8 @@ interface Shown {
   /** Where the learner left the guide, and the guide's move there. */
   readonly leftAt?: number;
   readonly guide?: GuideAnswer;
+  /** Whether the game was played in Practice: it was, unless said. */
+  readonly practice?: boolean;
 }
 
 /** The review of LINE with the analyses of `searched` plies, at `ply`. */
@@ -80,7 +82,7 @@ function review(
   ply: number,
   searched: readonly number[],
   overrides: Partial<ReviewView> = {},
-  { learner = 'black', screen = {}, tryAnalyses = [], leftAt, guide }: Shown = {},
+  { learner = 'black', screen = {}, tryAnalyses = [], leftAt, guide, practice = true }: Shown = {},
 ) {
   const analyses = PLIES.map((_, n) => (searched.includes(n) ? SEARCHED[n] : undefined));
   const failed = new Set(overrides.failure ? [ply] : []);
@@ -98,7 +100,7 @@ function review(
     analyses,
     legal: LEGAL,
     learner,
-    practice: overrides.practice ?? true,
+    practice,
     leftAt,
     book: new Map(guide ? [[guide.uci, guide.quality]] : []),
     guide,
@@ -116,7 +118,6 @@ function review(
     pointed: undefined,
     nextMoment: undefined,
     moment,
-    practice: true,
     goto: () => {},
     point: () => {},
     tryAgain: () => {},
@@ -342,7 +343,7 @@ describe('ReviewPanel', () => {
   });
 
   it("shows Stockfish's moves at once at a mistake in a game not played in Practice, with no Retry or Show best", () => {
-    const view = review(3, [0, 1, 2, 3], { practice: false }, { learner: 'white' });
+    const view = review(3, [0, 1, 2, 3], {}, { learner: 'white', practice: false });
     render(
       view,
       (host) => {
@@ -631,7 +632,7 @@ describe('ReviewActionBar', () => {
   });
 
   it('has Next moment alone in a game not played in Practice', () => {
-    const view = review(1, [0, 1, 2, 3], { nextMoment: 2, practice: false });
+    const view = review(1, [0, 1, 2, 3], { nextMoment: 2 }, { practice: false });
     render(
       view,
       (host) => {

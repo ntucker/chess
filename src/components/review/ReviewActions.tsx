@@ -10,10 +10,7 @@ import { TOUCH_TARGET } from '@/theme/touch';
 import type { ReviewView } from './reviewView';
 import { Icon } from '@/components/Icon';
 
-type Props = Pick<
-  ReviewView,
-  'ply' | 'nextMoment' | 'goto' | 'moment' | 'practice' | 'retry' | 'showAnswer'
->;
+type Props = Pick<ReviewView, 'ply' | 'nextMoment' | 'goto' | 'moment' | 'retry' | 'showAnswer'>;
 
 interface Action extends IconAction {
   readonly name: string;
@@ -22,10 +19,11 @@ interface Action extends IconAction {
 /**
  * Retry and Show best at the move shown, in a game played in Practice; any
  * other game's review shows every answer, so it has neither. Retry works at
- * a move to retry (`Moment.canRetry`); Show best there too, until the answer is revealed.
+ * a move to retry (`Moment.canRetry`); Show best there too, until the answer
+ * is revealed.
  */
-function retryActions({ moment, practice, retry, showAnswer }: Props): readonly Action[] {
-  if (!practice) return [];
+function retryActions({ moment, retry, showAnswer }: Props): readonly Action[] {
+  if (!moment.practice) return [];
   const { answer } = moment;
   const best = answer?.guide
     ? `${ANSWER_OWNERS[answer.quality].within} move`
@@ -48,8 +46,9 @@ function retryActions({ moment, practice, retry, showAnswer }: Props): readonly 
 
 /**
  * The review's actions in the panel beside the board: in Practice, Retry and
- * Show best as icons named by their tooltips (`retryActions`); and Next moment (First moment at
- * the start), which goes to the earliest moment not visited yet.
+ * Show best as icons named by their tooltips (`retryActions`); and Next
+ * moment (First moment at the start), which goes to the earliest moment not
+ * visited yet.
  */
 export function ReviewActions(props: Props) {
   const { ply, nextMoment, goto } = props;

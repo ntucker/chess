@@ -16,7 +16,6 @@ export type ReviewView = GraphView &
     | 'tryAgain'
     | 'failure'
     | 'moment'
-    | 'practice'
     | 'retry'
     | 'showAnswer'
     | 'tryFailure'

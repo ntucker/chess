@@ -494,7 +494,7 @@ export function useLessonScreen({
     status: { news, pastGuide },
     review: {
       button: {
-        href: reviewHref(game.moves, learner, id, { ...played, practice: mode === 'practice' }),
+        href: reviewHref(game.moves, learner, id, { ...played, mode }),
         started,
         // An imported game's review ends it as its result says, not by a resignation.
         resigns: played?.result ? undefined : game.toMove,

@@ -278,8 +278,8 @@ describe('useLessonScreen', () => {
     expect(mockClose).toHaveBeenCalled();
     // Explore's candidates carry the steps here; Practice tests the answers they name, so its carry none.
     expect(shown().moves!.steps!.size).toBeGreaterThan(0);
-    // Only a game played in Practice is reviewed retry first.
-    expect(shown().review.button.href).not.toHaveProperty('params.mode');
+    // The review knows the mode the game was played in: only Practice's is retry first.
+    expect(shown().review.button.href).toHaveProperty('params.mode', 'explore');
     await act(async () => shown().settings.onMode('practice'));
     expect(shown().moves!.steps).toEqual(new Map());
     expect(shown().review.button.href).toHaveProperty('params.mode', 'practice');
@@ -544,7 +544,9 @@ describe('useLessonScreen', () => {
     const { board, review, share, link } = shown();
     expect([board.rival.name, board.player?.name]).toEqual(['Lance5500', 'TryingHard87']);
     expect(board.rival.detail).toBe('White');
-    expect(review.button.href).toEqual(reviewHref(played.moves, 'black', 'caro-kann', played));
+    expect(review.button.href).toEqual(
+      reviewHref(played.moves, 'black', 'caro-kann', { ...played, mode: 'explore' }),
+    );
     expect(review.button.resigns).toBeUndefined();
     expect(share.href).toEqual(positionHref(played.moves, 3, 'black', 'caro-kann', played));
     expect(link).toEqual({ url: 'https://lichess.org/q7ZvsdUF', site: 'lichess' });

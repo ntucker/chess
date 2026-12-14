@@ -1,5 +1,6 @@
 import { type Color, COLORS, replay } from '@/game/replay';
 import { gameLink, type PgnResult, pgnResult, type Players } from '@/game/origin';
+import { LESSON_MODES, type LessonMode } from '@/lesson/guidance';
 import type { PositionKey, Uci } from '@/lesson/lesson';
 import { lessonHref } from '@/lesson/openings';
 import type { LessonId } from '@/resources/lesson';
@@ -18,7 +19,7 @@ export interface ReviewAddress {
   readonly lesson?: string;
   /** The move the review opens at (`addressPly`); at the start without one. */
   readonly ply?: string;
-  /** `practice` for a game played in Practice, whose review hides each mistake's answer for a retry. */
+  /** The lesson's mode the game was played in (`LessonMode`): only Practice's review hides each mistake's answer for a retry. */
   readonly mode?: string;
   /** Who played White and Black, for a game played elsewhere (`addressOrigin`). */
   readonly white?: string;
@@ -43,8 +44,8 @@ export interface GameOrigin {
 /**
  * The review of a game: its moves from the start, the learner's side, and
  * its lesson, if any; opened at `ply` past the start, as a shared link does.
- * A game played in Practice says so (`practice`). A game played elsewhere
- * names its players and its page there (`GameOrigin`).
+ * A lesson's game names its `mode`. A game played elsewhere names its
+ * players and its page there (`GameOrigin`).
  */
 export const reviewHref = (
   moves: readonly Uci[],
@@ -52,11 +53,11 @@ export const reviewHref = (
   lesson?: LessonId,
   {
     ply,
-    practice,
+    mode,
     players,
     from,
     result,
-  }: { readonly ply?: number; readonly practice?: boolean } & GameOrigin = {},
+  }: { readonly ply?: number; readonly mode?: LessonMode } & GameOrigin = {},
 ) =>
   ({
     pathname: '/review',
@@ -65,15 +66,14 @@ export const reviewHref = (
       side,
       ...(lesson && { lesson }),
       ...(ply ? { ply: String(ply) } : {}),
-      ...(practice && { mode: PRACTICE }),
+      ...(mode && { mode }),
       ...originParams({ players, from, result }),
     },
   }) as const;
 
-const PRACTICE = 'practice';
-
-/** Whether an address names a game played in Practice (`?mode=practice`). */
-export const addressPractice = ({ mode }: Pick<ReviewAddress, 'mode'>) => mode === PRACTICE;
+/** The lesson's mode an address names (`?mode=practice`), if it names one. */
+export const addressMode = ({ mode }: Pick<ReviewAddress, 'mode'>) =>
+  LESSON_MODES.find((named) => named === mode);
 
 /** The params a game played elsewhere adds to an address (`readOrigin` reads them back). */
 const originParams = ({ players, from, result }: GameOrigin = {}): OriginParams => ({
