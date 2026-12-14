@@ -140,7 +140,7 @@ export interface MomentOf {
   /** How many moves are legal in each position (`legalMoveCountAt`). */
   readonly legal: readonly number[];
   readonly learner: Color;
-  /** The ply of the move where the learner left the guide (`leftGuide`). */
+  /** The ply of the move where the learner left the guide (`learnerLeft`). */
   readonly leftAt?: number;
   /** The guide's book moves in the position before the move shown, with their labels: a try among them passes. */
   readonly book: ReadonlyMap<Uci, BookLabel>;
