@@ -18,8 +18,27 @@ import { lineTo } from '../line';
 import type { StudyIdea } from '../mistakes';
 import { trapPosition, type StudyMove } from '../study';
 
+/** The board before and after a move, as the model reads it. */
+export interface BoardFields {
+  readonly fenBefore: string;
+  readonly fenAfter: string;
+  readonly piecesAfter: Readonly<Record<Color, string>>;
+  /** Every legal move after the move, in SAN. */
+  readonly legalAfter: readonly string[];
+}
+
+/** `BoardFields` for the move from `before` to `after`. */
+export function boardFields(before: Chess, after: Chess): BoardFields {
+  return {
+    fenBefore: makeFen(before.toSetup()),
+    fenAfter: makeFen(after.toSetup()),
+    piecesAfter: pieces(after),
+    legalAfter: legalMoves(after),
+  };
+}
+
 /** One comment as the model reads it. */
-export interface Comment {
+export interface Comment extends BoardFields {
   /** Stable across imports and chapters: the same comment on the same move is converted once. */
   readonly id: string;
   readonly line: string;
@@ -27,10 +46,6 @@ export interface Comment {
   readonly moved: Color;
   readonly toMove: Color;
   readonly check: boolean;
-  readonly fenBefore: string;
-  readonly fenAfter: string;
-  readonly piecesAfter: Readonly<Record<Color, string>>;
-  readonly legalAfter: readonly string[];
   readonly next: readonly string[];
   /** The study's words, with a fragment that starts with "..." joined to the comment before it. */
   readonly comment: string;
@@ -73,19 +88,16 @@ export function noteComment(moveNote: MoveNote, chapter: ChapterNotes): Comment 
       .filter((other) => other.source === source)
       .flatMap((other) => other.note.ideas ?? []),
   ];
-  const fenBefore = makeFen(move.before.toSetup());
+  const board = boardFields(move.before, move.after);
   const trapStart = summary ? undefined : trapStartOf(source);
   return {
-    id: hash(`${fenBefore} ${move.uci} ${summary} ${comment}`),
+    id: hash(`${board.fenBefore} ${move.uci} ${summary} ${comment}`),
     line: numberedLineTo(move),
     move: move.san,
     moved: move.before.turn,
     toMove: move.after.turn,
     check: move.after.isCheck(),
-    fenBefore,
-    fenAfter: makeFen(move.after.toSetup()),
-    piecesAfter: pieces(move.after),
-    legalAfter: legalMoves(move.after),
+    ...board,
     next: move.children.map((child) => child.san),
     comment,
     previousComment: fragment ? '' : previous,
@@ -121,7 +133,7 @@ function numberedLineTo(move: StudyMove): string {
 }
 
 /** Each side's pieces by square, like `Ke1 Qd1 Pe4`. */
-export function pieces(pos: Chess): Record<Color, string> {
+function pieces(pos: Chess): Record<Color, string> {
   const list = (color: Color) =>
     ROLES.toReversed()
       .flatMap((role) =>
@@ -134,7 +146,7 @@ export function pieces(pos: Chess): Record<Color, string> {
 }
 
 /** Every legal move in `pos`, in SAN. */
-export function legalMoves(pos: Chess): string[] {
+function legalMoves(pos: Chess): string[] {
   const sans = new Set<string>();
   for (const [from, dests] of pos.allDests()) {
     for (const to of dests) {

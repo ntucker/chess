@@ -4,31 +4,25 @@
  * the model writes holds on the board and agrees with the guide.
  */
 import type { Chess } from 'chessops/chess';
-import { makeFen } from 'chessops/fen';
 import type { Color } from 'chessops/types';
 
 import type { Evaluation } from '@/evaluation/evaluation';
 import { playLine, positionKey } from '@/game/replay';
 import type { Lesson, Note, Uci } from '@/lesson/lesson';
 
-import { hash, legalMoves, pieces } from '../convert/comments';
+import { boardFields, hash, type BoardFields } from '../convert/comments';
 import { linesTo, san, sans, startOf, type Evaluate } from '../engineCheck';
 import { played } from '../study';
 import type { Refusal } from './judged';
 import type { UnexplainedMove } from './unexplained';
 
 /** One unexplained book move as the model reads it. */
-export interface BookMove {
+export interface BookMove extends BoardFields {
   /** Stable across imports: the position and the move. */
   readonly id: string;
   /** Every move from the start, ending with this one, like `1.e4 c6 2.d4 d5 3.e5 Bf5`. */
   readonly line: string;
   readonly move: string;
-  readonly fenBefore: string;
-  readonly fenAfter: string;
-  readonly piecesAfter: Readonly<Record<Color, string>>;
-  /** Every legal move for the opponent after the move, in SAN. */
-  readonly legalAfter: readonly string[];
   /** The variation the move's position belongs to. */
   readonly variation: string;
   /** The guide's other moves for the learner here; `book: false` ones it warns against. */
@@ -97,20 +91,17 @@ async function bookMoveItem(
   const after = played(before, uci);
   const afterKey = positionKey(after);
   const next = lesson.positions[afterKey];
-  const fenBefore = makeFen(before.toSetup());
+  const board = boardFields(before, after);
   const [now] = (await evaluate(line, key)).lines;
   const [then] = (await evaluate([...line, uci], afterKey)).lines;
   const own = position.moves.find((move) => move.uci === uci);
   const notesHere = [...(own?.notes ?? []), ...(next?.notes ?? [])].map(({ text }) => text);
   const previousNote = earlierNote(lesson, line);
   return {
-    id: hash(`${fenBefore} ${uci}`),
+    id: hash(`${board.fenBefore} ${uci}`),
     line: sans(lesson, [...line, uci]),
     move: san(before, uci),
-    fenBefore,
-    fenAfter: makeFen(after.toSetup()),
-    piecesAfter: pieces(after),
-    legalAfter: legalMoves(after),
+    ...board,
     variation: lesson.variations[position.variation].name,
     alternatives: position.moves
       .filter((move) => move.uci !== uci)
