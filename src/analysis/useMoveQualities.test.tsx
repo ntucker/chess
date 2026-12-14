@@ -15,12 +15,7 @@ import { searched } from '@/stockfish/engine.fixture';
 import { type MoveJudgements, useMoveQualities } from './useMoveQualities';
 
 // Every position the hook has Stockfish search, by the moves before it; none answers.
-jest.mock(
-  '@/stockfish/engine',
-  () =>
-    jest.requireActual<typeof import('@/stockfish/engine.fixture')>('@/stockfish/engine.fixture')
-      .silentStockfish,
-);
+jest.mock('@/stockfish/engine', () => jest.requireActual('@/stockfish/engine.fixture'));
 
 // Maia's engine needs a native worklet runtime; these tests judge with Stockfish.
 jest.mock('@/maia/engine', () => ({ maiaEvaluation: jest.fn() }));

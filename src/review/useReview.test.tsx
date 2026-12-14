@@ -16,12 +16,7 @@ import { listing, partial } from './review.fixture';
 import { type Review, useReview } from './useReview';
 
 // Every position the review has Stockfish search, by the moves before it; none answers.
-jest.mock(
-  '@/stockfish/engine',
-  () =>
-    jest.requireActual<typeof import('@/stockfish/engine.fixture')>('@/stockfish/engine.fixture')
-      .silentStockfish,
-);
+jest.mock('@/stockfish/engine', () => jest.requireActual('@/stockfish/engine.fixture'));
 jest.mock('@/maia/engine', () => ({ maiaEvaluation: jest.fn() }));
 jest.mock('@/engine/demand', () => ({ useNeedsStockfish: () => {} }));
 

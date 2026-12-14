@@ -19,12 +19,7 @@ import { useLesson } from './useLesson';
 import { previewedCandidate } from './view';
 
 // Every position Stockfish is asked to search, by the moves before it; none answers.
-jest.mock(
-  '@/stockfish/engine',
-  () =>
-    jest.requireActual<typeof import('@/stockfish/engine.fixture')>('@/stockfish/engine.fixture')
-      .silentStockfish,
-);
+jest.mock('@/stockfish/engine', () => jest.requireActual('@/stockfish/engine.fixture'));
 // Patricia's engine is made at import from the engine module, mocked above without its factory.
 jest.mock('@/patricia/engine', () => ({ patricia: {} }));
 // Maia's engine needs a native worklet runtime; it's only warmed up here, since
