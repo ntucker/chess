@@ -4,7 +4,6 @@ import { makeFen } from 'chessops/fen';
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import Board from '@/components/Board';
 import { BrowserOnly } from '@/components/BrowserOnly';
 import { Eyebrow } from '@/components/Eyebrow';
 import type { Color } from '@/game/replay';
@@ -13,7 +12,7 @@ import type { NoteShows } from '@/lesson/lesson';
 import type { BoardIdea } from '@/lesson/mistakes';
 import { getLesson, type LessonId } from '@/resources/lesson';
 
-import { DevPage, devStyles, FramedBoard } from './DevPage';
+import { DevPage, devStyles, FramedBoard, StillBoard } from './DevPage';
 import { reviewItems, type ReviewItem } from './review';
 
 const PAGE = 12;
@@ -174,16 +173,13 @@ function ReviewCard({ item, learner }: { readonly item: ReviewItem; readonly lea
         </Text>
       </Stack>
       <FramedBoard>
-        <Board
+        <StillBoard
           fen={makeFen(position.toSetup())}
           orientation={learner}
           turnColor={position.turn}
-          dests={{}}
           lastMove={move ? [move.slice(0, 2), move.slice(2, 4)] : undefined}
           check={position.isCheck()}
           drawings={drawings}
-          onMove={() => {}}
-          dom={{ style: devStyles.fill, scrollEnabled: false }}
         />
       </FramedBoard>
     </Stack>
