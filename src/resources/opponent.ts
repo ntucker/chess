@@ -65,7 +65,7 @@ function bestMove({ lines }: Analysis): string {
  * (`FULL_SEARCH`). Like Maia's, a position's answer never changes, and a
  * failure goes stale at once so the next ask tries again.
  */
-export const getFullStockfishMove = new Endpoint(
+const getFullStockfishMove = new Endpoint(
   async (line: readonly string[]) => bestMove(await fullStockfish.analysis(line)),
   { name: 'getFullStockfishMove', dataExpiryLength: Infinity, errorExpiryLength: 0 },
 );
@@ -75,7 +75,7 @@ export const getFullStockfishMove = new Endpoint(
  * positions. Like Maia's, a position's answer never changes, and a failure
  * goes stale at once so the next ask tries again.
  */
-export const getPatriciaMove = new Endpoint(
+const getPatriciaMove = new Endpoint(
   async (nodes: number, line: readonly string[]) =>
     bestMove(await patricia.analysis(line, { nodes })),
   { name: 'getPatriciaMove', dataExpiryLength: Infinity, errorExpiryLength: 0 },
