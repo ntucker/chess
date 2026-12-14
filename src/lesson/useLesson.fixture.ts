@@ -1,11 +1,10 @@
 // Stand-ins for what `useLesson` reads besides the lesson and the game, for
 // tests of it and of the screen built on it (useLesson.test.tsx,
 // useLessonScreen.web.test.tsx). Labels, Stockfish's moves and progress read
-// through Data Client, the opponent runs an engine, focus and Stockfish's
-// demand come from the app's providers, and live shares need a lichess
-// account. Each test passes these to `jest.mock` through
-// `jest.requireActual`, so it stands in for the same modules the same way.
-// Metro bundles only what the app imports, so this never ships.
+// through Data Client, the opponent runs an engine, and focus and Stockfish's
+// demand come from the app's providers. Each test passes these to `jest.mock`
+// through `jest.requireActual`, so it stands in for the same modules the same
+// way. Metro bundles only what the app imports, so this never ships.
 import { createContext } from 'react';
 
 import type { Settings } from '@/settings/settings';
@@ -30,9 +29,6 @@ export const opponent = {
 };
 
 export const demand = { useNeedsStockfish: () => {} };
-
-/** No lichess account: no shares asked for live (it would load Maia's networks). */
-export const lichessShares = { useLichessShares: () => undefined };
 
 /**
  * Data Client, whose controller `controller` returns; nothing loads.

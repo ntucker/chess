@@ -232,11 +232,12 @@ export interface RowShare {
 }
 
 /**
- * `row`'s share at its position: the guide's count, else `live`'s, the shares
- * asked for there, where a move missing wasn't played (0). Where too few games
- * reach the position (`MIN_GAMES`), `live` is Maia's estimate and every row
- * takes it, so one source ranks them. Example: past the guide, Stockfish's
- * rows take lichess's counts for the opponent's band.
+ * `row`'s share at its position: where the guide counts none, `live`'s, the
+ * shares asked for there (a move missing wasn't played: 0). Where too few
+ * games reach the position (`MIN_GAMES`), `live` is Maia's estimate and every
+ * row takes it, the guide's counted ones too, so one source ranks them.
+ * Example: past the guide, Stockfish's rows take lichess's counts for the
+ * opponent's band.
  */
 export function rowShare({ move, share }: Candidate, live: LiveShares | undefined): RowShare {
   if (!live || (share !== undefined && live.source.from === 'lichess')) return { share };

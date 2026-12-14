@@ -19,6 +19,8 @@ import {
 import { DEFAULT_SETTINGS } from '@/settings/settings';
 
 import { shownRows } from '@/lesson/guidance';
+import { asksShares, lineKeys } from '@/lesson/select';
+import type { useLichessShares } from '@/lichess/useLichessShares';
 
 import { type LessonScreenModel, useLessonScreen } from './useLessonScreen';
 import type { SavedSetup, SavedSetups } from '@/opportunity/saved';
@@ -39,7 +41,11 @@ jest.mock('@/resources/opponent', () => mockStandIns().opponent);
 const mockPush = jest.fn();
 jest.mock('@/components/navigation', () => ({ usePushUnlessNavigating: () => mockPush }));
 jest.mock('@/engine/demand', () => mockStandIns().demand);
-jest.mock('@/lichess/useLichessShares', () => mockStandIns().lichessShares);
+// No lichess account unless a test answers: asking would load Maia's networks.
+const mockLichessShares = jest.fn<typeof useLichessShares>(() => undefined);
+jest.mock('@/lichess/useLichessShares', () => ({
+  useLichessShares: (...args: Parameters<typeof useLichessShares>) => mockLichessShares(...args),
+}));
 const mockClose = jest.fn();
 jest.mock('./useOpeningsAddress', () => ({ useCloseOpportunity: () => mockClose }));
 // The set-up estimate finds nothing; what it is asked is recorded.
@@ -143,6 +149,7 @@ afterEach(async () => {
   mockUseFinder.mockClear();
   mockPush.mockClear();
   mockAccounts = undefined;
+  mockLichessShares.mockReset();
 });
 
 describe('useLessonScreen', () => {
@@ -504,6 +511,21 @@ describe('useLessonScreen', () => {
     await showAfter(CARO_KANN, 'e4', 'c6', 'd4');
     expect(shown().opportunities!.finder.source).toEqual({ from: 'lichess', band: 1400 });
   });
+  it("asks lichess's shares for the list's rows in the opponent's band, and lists them", async () => {
+    const live = { shares: { g1f3: 0.5 }, source: { from: 'lichess', band: 1400 } } as const;
+    mockLichessShares.mockReturnValue(live);
+    await showAfter(CARO_KANN, 'e4', 'c6', 'd4');
+    const line = uciLine('e4', 'c6', 'd4');
+    const moves = shown().moves!;
+    expect(mockLichessShares).toHaveBeenLastCalledWith(
+      line,
+      lineKeys(line).at(-1)!,
+      1400,
+      asksShares(shownRows(moves)),
+    );
+    expect(moves.live).toBe(live);
+  });
+
   it('names the players of a game played elsewhere, and keeps them in its review, shared link and a guide opened over it', async () => {
     const played = {
       moves: uciLine('e4', 'c6', 'd4'),
