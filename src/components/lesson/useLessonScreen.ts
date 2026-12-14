@@ -418,8 +418,13 @@ export function useLessonScreen({
     loading && listed.some(({ move }) => move.uci === pendingMove) ? pendingMove : undefined;
   // With a lichess account, the shares of rows the lesson counts no games for
   // (Stockfish's, the opportunities', a lone guide move's), asked at the board's
-  // position where the list would show them.
-  const live = useLichessShares(shownLine, explorerBand(opponent), asksShares(listed));
+  // position where the list would show them. The openings being picked list
+  // without counts, in the index's order (`withOpenings`), so none is asked there.
+  const live = useLichessShares(
+    shownLine,
+    explorerBand(opponent),
+    !picking && asksShares(listed, guidance.steps),
+  );
   const moves: LessonScreenModel['moves'] = list && { ...list, loadingMove, live };
 
   const { pastGuide, news, ...headline } = describeStatus(view, {

@@ -281,6 +281,14 @@ describe('asksShares', () => {
     expect(asksShares([nf6])).toBe(false);
     expect(asksShares([counted, { ...d5, share: 0.4 }])).toBe(false);
   });
+
+  it("asks nothing for a trap's reply, which shows the share its guide counts", () => {
+    const reply = { kind: 'reply', share: 0.3, mates: false, best: false } as const;
+    expect(asksShares([counted, d5], new Map([['d7d5', reply]]))).toBe(false);
+    expect(asksShares([counted, d5], new Map([['d7d5', { ...reply, share: undefined }]]))).toBe(
+      true,
+    );
+  });
 });
 
 describe('explorerBand', () => {

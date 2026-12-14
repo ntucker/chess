@@ -27,6 +27,7 @@ import {
   type VariationId,
 } from './lesson';
 import { guideKnows, impliedEnds } from './impliedEnds';
+import type { TrapStep } from './opportunityGuide';
 import { bandShare } from './share';
 
 /**
@@ -246,11 +247,16 @@ export function rowShare({ move, share }: Candidate, live: LiveShares | undefine
 
 /**
  * Whether to ask for live shares (`rowShare`) for `rows`, the list's: some
- * has none, and more than one is listed, so the list would show every row's.
+ * shows none, and more than one is listed, so the list would show every row's.
+ * A trap's reply shows the share its guide counts (`steps`), so it needs none.
  * Example: a guide's lone, uncounted move beside Stockfish's best.
  */
-export const asksShares = (rows: readonly Candidate[]) =>
-  rows.length > 1 && rows.some(({ share }) => share === undefined);
+export const asksShares = (rows: readonly Candidate[], steps?: ReadonlyMap<Uci, TrapStep>) =>
+  rows.length > 1 &&
+  rows.some(({ move, share }) => {
+    const step = steps?.get(move.uci);
+    return share === undefined && (step?.kind !== 'reply' || step.share === undefined);
+  });
 
 /** The lichess explorer's band (`RATING_BANDS`) for `opponent`, as `opponentBand` picks a lesson's. */
 export const explorerBand = (opponent: Opponent) =>

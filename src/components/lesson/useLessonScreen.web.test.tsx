@@ -160,6 +160,8 @@ describe('useLessonScreen', () => {
     expect(title).toBe('Openings · Opening Night');
     expect(moves).toMatchObject({ heading: 'first move', owner: 'White', leadsAlways: true });
     expect(moves!.candidates.map((row) => moves!.leadsTo(row))).toContain('Caro-Kann Defence');
+    // The openings list without counts, so none are asked of lichess.
+    expect(mockLichessShares.mock.lastCall?.[2]).toBe(false);
     expect(stepper).toEqual({ san: undefined, ply: 0, started: false });
     expect(review.offered).toBe(false);
     // Until a line picks a lesson, the name bars' discs swap the side.
