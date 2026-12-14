@@ -155,6 +155,8 @@ describe('reviewReducer', () => {
     expect(reviewReducer(back, { type: 'explore', uci: 'f1c4', hiddenNext: true }).board).toEqual(
       onSide.board,
     );
+    // Retry there leaves the line for the game's moment at its ply.
+    expect(reviewReducer(onSide, { type: 'retry' })).toMatchObject({ ply: 2, board: 'retry' });
   });
 
   it('starts a side line with the try or answer the board shows, and not on a retry', () => {

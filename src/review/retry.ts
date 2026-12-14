@@ -112,7 +112,7 @@ export interface Moment {
   /** The first try waiting for its search, which goes before the review's own. */
   readonly searching?: number;
   /** What the board shows (`ReviewScreen.board`): `game` for the game's move, `side` for a side line. */
-  readonly board: 'game' | 'retry' | 'try' | 'answer' | 'side';
+  readonly board: Exclude<NonNullable<ReviewScreen['board']>, object> | 'game' | 'side';
   /** The move the board shows played in place of the game's: the latest try, or the answer. */
   readonly shownMove?: Uci;
   /** The label badged on the board's last move: the game's move's, the try's or the answer's; none during a retry. */
@@ -175,9 +175,9 @@ export function momentAt({
   const { ply } = screen;
   const move = ply > 0 ? moves[ply - 1] : undefined;
   const before = ply > 0 ? analyses[ply - 1] : undefined;
-  // The side line has nothing to retry: its moves are the learner's own.
-  if (typeof screen.board === 'object') return { ...NOTHING, board: 'side' };
   const board = screen.board ?? 'game';
+  // The side line has nothing to retry: its moves are the learner's own.
+  if (typeof board === 'object') return { ...NOTHING, board: 'side' };
   if (!move || move.mover !== learner) return { ...NOTHING, board, badge: move?.quality };
   const pos = parsePosition(plies[ply - 1].fen)!;
   const sanOf = (uci: Uci) => playMove(pos.clone(), uci)?.san ?? uci;

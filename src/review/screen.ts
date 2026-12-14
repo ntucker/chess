@@ -59,7 +59,7 @@ export type ReviewAction =
   | { readonly type: 'point'; readonly uci?: Uci }
   /** The board has shown `ply` for `DWELL_MS`. */
   | { readonly type: 'dwell'; readonly ply: number }
-  /** Retry: the board goes back one move for a try at the moment shown. */
+  /** Retry: the board goes back one move for a try at the moment shown; from a side line, the game's moment at `ply`. */
   | { readonly type: 'retry' }
   /** The learner tries `uci` at the moment shown, and the board shows it. */
   | { readonly type: 'try'; readonly uci: Uci }
