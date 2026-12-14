@@ -4,6 +4,7 @@ import {
   mkdtempSync,
   readFileSync,
   readdirSync,
+  renameSync,
   symlinkSync,
   writeFileSync,
 } from 'node:fs';
@@ -17,6 +18,7 @@ import {
   type Keep,
   openAnswerStore,
 } from './answerStore';
+import * as jsonLines from './jsonLines';
 
 const storeDir = () => mkdtempSync(join(tmpdir(), 'answer-store-'));
 const write = (dir: string, file: string, lines: readonly unknown[]) =>
@@ -111,6 +113,29 @@ describe('openAnswerStore', () => {
     expect(readFileSync(join(dir, 'run-x.jsonl'), 'utf8')).toBe(text);
   });
 
+  it('reads again when a run file it read was folded away and started again under its name', () => {
+    const dir = storeDir();
+    write(dir, 'run-x.jsonl', [['a', '2026-12-01', 1]]);
+    const read = jsonLines.readLines;
+    let swapped = false;
+    const spy = jest.spyOn(jsonLines, 'readLines').mockImplementation((file) => {
+      if (!swapped && file.endsWith('run-x.jsonl')) {
+        // A compaction folds the file in, and before it writes the shard the
+        // import that owns the file appends to it again.
+        swapped = true;
+        renameSync(file, `${file}.t.folding`);
+        write(dir, 'run-x.jsonl', [['b', '2026-12-01', 2]]);
+      }
+      return read(file);
+    });
+    try {
+      const store = openAnswerStore<number>(dir, 'first');
+      expect([store.get('a')?.value, store.get('b')?.value]).toEqual([1, 2]);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
   it('fails on a listed file it can never read, rather than reading again forever', () => {
     const dir = storeDir();
     symlinkSync(join(dir, 'gone.jsonl'), join(dir, 'run-dangling.jsonl'));
@@ -180,12 +205,13 @@ describe('compactStore', () => {
     expect([compacted.get('a')?.value, compacted.get('b')?.value]).toEqual([1, 2]);
   });
 
-  it('refuses a shard past 50 MB, writing nothing and folding no run file away', () => {
+  it('refuses a shard past 50 MB, counted in UTF-8 bytes, writing nothing and folding no run file away', () => {
     const dir = storeDir();
-    write(dir, 'run-x.jsonl', [['a', '2026-12-01', 'x'.repeat(50_000_000)]]);
+    // 25 million characters, 50 million bytes.
+    write(dir, 'run-x.jsonl', [['a', '2026-12-01', 'é'.repeat(25_000_000)]]);
     expect(() => compactStore(dir, 'first')).toThrow('would hold');
     expect(readdirSync(dir).filter((file) => /^[0-9a-f]\.jsonl$/.test(file))).toEqual([]);
-    expect(openAnswerStore<string>(dir, 'first').get('a')?.value).toHaveLength(50_000_000);
+    expect(openAnswerStore<string>(dir, 'first').get('a')?.value).toHaveLength(25_000_000);
   });
 
   it('compacts every store under a root by its kind', () => {

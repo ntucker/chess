@@ -146,9 +146,10 @@ export function openAnswerStore<V>(dir: string, keep: Keep): AnswerStore<V> {
     const shard = shardOf(key);
     if (shardsRead.has(shard)) return;
     shardsRead.add(shard);
-    // A compaction replaces a shard whole (`writeLines`) and never removes one;
-    // one it writes after this read holds only lines of run files read at open,
-    // or of runs newer than this one, which a store never sees.
+    // Read once: a compaction replaces a shard whole (`writeLines`) and never
+    // removes one, and folds into it only run files, whose lines this store read
+    // at open (`standingLines` reads again if one was folded meanwhile) or that
+    // runs beside this one wrote, which a store never waits for.
     if (existsSync(join(dir, shard))) fold(lines, readLines(join(dir, shard)), keep);
   };
   const parsed = new Map<string, Stored<V>>();
@@ -161,7 +162,7 @@ export function openAnswerStore<V>(dir: string, keep: Keep): AnswerStore<V> {
       runBytes = 0;
     }
     appendLine(runFile, line);
-    runBytes += line.length + 1;
+    runBytes += Buffer.byteLength(line) + 1;
   };
   const get = (key: string): Stored<V> | undefined => {
     const known = parsed.get(key);
