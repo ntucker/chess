@@ -184,18 +184,17 @@ const INDEX_FILE = join(ROOT, 'assets/lessons/index.json');
 const RECONSIDER = join(ROOT, 'scripts/import-study/reconsider');
 const CACHE = process.env.IMPORT_STUDY_CACHE ?? join(ROOT, '.cache/import-study');
 const STUDY_FLAGS = ['--no-model', '--no-popularity'];
-/** The engines the set-up step searches on; checked here so a bad value stops the run before any request. */
-const ENGINES = Number(process.env.IMPORT_ENGINES ?? 1);
-if (!Number.isInteger(ENGINES) || ENGINES < 1)
-  throw new Error(
-    `IMPORT_ENGINES must be a whole number of 1 or more, not ${process.env.IMPORT_ENGINES}`,
-  );
+/** The whole number of 1 or more the environment variable `name` sets, else `fallback`; checked at start, so a bad value stops the run before any request. */
+function countSetting(name: string, fallback: number): number {
+  const count = Number(process.env[name] ?? fallback);
+  if (!Number.isInteger(count) || count < 1)
+    throw new Error(`${name} must be a whole number of 1 or more, not ${process.env[name]}`);
+  return count;
+}
+/** The engines the set-up step searches on. */
+const ENGINES = countSetting('IMPORT_ENGINES', 1);
 /** How many lessons `yarn stats` builds side by side. */
-const STATS_LESSONS = Number(process.env.STATS_LESSONS ?? 4);
-if (!Number.isInteger(STATS_LESSONS) || STATS_LESSONS < 1)
-  throw new Error(
-    `STATS_LESSONS must be a whole number of 1 or more, not ${process.env.STATS_LESSONS}`,
-  );
+const STATS_LESSONS = countSetting('STATS_LESSONS', 4);
 const USAGE = `Usage: yarn import-study <${Object.keys(STUDIES).join('|')}> ${STUDY_FLAGS.map((flag) => `[${flag}]`).join(' ')} | --popularity <lesson file> | --compact; yarn stats [<lesson>...] [--refresh[=<time>]]`;
 
 async function main() {

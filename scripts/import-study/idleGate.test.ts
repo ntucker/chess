@@ -12,28 +12,24 @@ describe('isIdle', () => {
 });
 
 describe('closeWhileBusy', () => {
-  it('closes the gate until a check finds the machine idle, then follows each check', async () => {
+  it('closes the gate until Windows says it is idle, then follows what it says', async () => {
     jest.spyOn(console, 'log').mockImplementation(() => {});
     const gate = cpuGate(1);
-    const uses: MachineUse[] = [
-      { idleSeconds: 5, cpuPercent: 0 },
-      { idleSeconds: IDLE_SECONDS, cpuPercent: 0 },
-    ];
-    let checked: () => void = () => {};
-    const ask = async () => {
-      const use = uses.shift()!;
-      setTimeout(() => checked());
-      return use;
-    };
     const started: string[] = [];
-    const next = () => new Promise<void>((resolve) => (checked = resolve));
-    let waited = next();
-    const stop = closeWhileBusy(gate, { ask, every: 10 });
+    let said: (use: MachineUse) => void = () => {};
+    const uses = async function* (): AsyncGenerator<MachineUse> {
+      while (true) yield await new Promise<MachineUse>((resolve) => (said = resolve));
+    };
+    const stop = closeWhileBusy(gate, uses);
     gate.take(() => started.push('search'));
-    await waited;
+    const say = async (use: MachineUse) => {
+      await new Promise((resolve) => setTimeout(resolve));
+      said(use);
+      await new Promise((resolve) => setTimeout(resolve));
+    };
+    await say({ idleSeconds: 5, cpuPercent: 0 });
     expect(started).toEqual([]);
-    waited = next();
-    await waited;
+    await say({ idleSeconds: IDLE_SECONDS, cpuPercent: 0 });
     expect(started).toEqual(['search']);
     stop();
     jest.restoreAllMocks();

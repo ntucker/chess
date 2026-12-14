@@ -1,12 +1,14 @@
 /**
  * Keeps CPU work off a Windows machine while someone uses it: run under WSL,
- * `closeWhileBusy` asks Windows every minute how long since the last key
+ * `closeWhileBusy` hears from Windows every minute how long since the last key
  * press or mouse move and how busy its CPU is, and closes a `CpuGate`
  * (./cpuGate.ts) unless the machine has sat idle long enough with little CPU
  * use beside this run's. Searches already running finish; lichess asks go on.
  */
-import { execFile } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { availableParallelism, release } from 'node:os';
+import { createInterface } from 'node:readline';
+import { setTimeout as sleep } from 'node:timers/promises';
 
 import type { CpuGate } from './cpuGate';
 
@@ -32,32 +34,42 @@ export const onWsl = () => /microsoft/i.test(release());
 export const isIdle = ({ idleSeconds, cpuPercent }: MachineUse, ownPercent: number) =>
   idleSeconds >= IDLE_SECONDS && cpuPercent - ownPercent < OTHERS_BELOW;
 
-// GetLastInputInfo counts in the user's session, which WSL's interop runs Windows programs in.
-const WINDOWS_USE = `
+/** How often Windows says how it is used, in seconds. */
+const EVERY_SECONDS = 60;
+
+// One PowerShell for the whole run, so its C# compiles once. GetLastInputInfo counts input in
+// the user's session, which WSL's interop runs Windows programs in.
+const WINDOWS_USES = `
 Add-Type 'using System; using System.Runtime.InteropServices;
 public static class LastInput {
   [StructLayout(LayoutKind.Sequential)] struct Info { public uint size; public uint time; }
   [DllImport("user32.dll")] static extern bool GetLastInputInfo(ref Info info);
   public static uint Ms() { var info = new Info(); info.size = 8; GetLastInputInfo(ref info); return (uint)Environment.TickCount - info.time; }
 }'
-$cpu = (Get-CimInstance Win32_Processor | Measure-Object -Property LoadPercentage -Average).Average
-"$([LastInput]::Ms()) $cpu"`;
+while ($true) {
+  $cpu = (Get-CimInstance Win32_Processor | Measure-Object -Property LoadPercentage -Average).Average
+  [Console]::Out.WriteLine("$([LastInput]::Ms()) $cpu")
+  [Console]::Out.Flush()
+  Start-Sleep -Seconds ${EVERY_SECONDS}
+}`;
 
-/** Asks Windows, from WSL, for its use. */
-export function windowsUse(): Promise<MachineUse> {
-  return new Promise((resolve, reject) =>
-    execFile(
-      'powershell.exe',
-      ['-NoProfile', '-NonInteractive', '-Command', WINDOWS_USE],
-      (error, stdout) => {
-        if (error) return reject(error);
-        const [ms, cpu] = stdout.trim().split(/\s+/).map(Number);
-        if (!Number.isFinite(ms) || !Number.isFinite(cpu))
-          return reject(new Error(`Windows answered ${JSON.stringify(stdout)}`));
-        resolve({ idleSeconds: ms / 1000, cpuPercent: cpu });
-      },
-    ),
+/** Windows's use, from WSL, every `EVERY_SECONDS` until `signal` aborts. */
+export async function* windowsUses(signal: AbortSignal): AsyncGenerator<MachineUse> {
+  const powershell = spawn(
+    'powershell.exe',
+    ['-NoProfile', '-NonInteractive', '-Command', WINDOWS_USES],
+    {
+      signal,
+      stdio: ['ignore', 'pipe', 'inherit'],
+    },
   );
+  powershell.on('error', () => {}); // An abort kills it; readline ends with its output.
+  for await (const line of createInterface({ input: powershell.stdout })) {
+    const [ms, cpu] = line.trim().split(/\s+/).map(Number);
+    if (!Number.isFinite(ms) || !Number.isFinite(cpu))
+      throw new Error(`Windows answered ${JSON.stringify(line)}`);
+    yield { idleSeconds: ms / 1000, cpuPercent: cpu };
+  }
 }
 
 /** This process's CPU time so far (its engine and Maia threads too) and the time, both in µs. */
@@ -67,27 +79,22 @@ const cpuTimes = () => {
 };
 
 /**
- * Closes `gate` while the machine is in use (`isIdle`), checking every
- * `every` ms, and opens it when idle again; returns what stops checking.
- * A check that fails leaves the gate as it is.
+ * Closes `gate` while the machine is in use (`isIdle`) and opens it when
+ * idle again, as each of `uses` says; returns what stops watching. The gate
+ * starts closed, so a run started at the keyboard waits. Where `uses` fails
+ * or ends, the gate stays as it is and the watch starts again a minute on.
  */
 export function closeWhileBusy(
   gate: CpuGate,
-  { ask = windowsUse, every = 60_000 }: { ask?: () => Promise<MachineUse>; every?: number } = {},
+  uses: (signal: AbortSignal) => AsyncIterable<MachineUse> = windowsUses,
 ): () => void {
+  const stopped = new AbortController();
   let last = cpuTimes();
   let idle: boolean | undefined;
-  const check = async () => {
+  const follow = (machine: MachineUse) => {
     const now = cpuTimes();
     const ownPercent = (100 * (now.busy - last.busy)) / Math.max(1, now.total - last.total);
     last = now;
-    let machine: MachineUse;
-    try {
-      machine = await ask();
-    } catch (error) {
-      console.error('Could not ask Windows whether it is idle:', error);
-      return;
-    }
     const nowIdle = isIdle(machine, ownPercent);
     if (nowIdle === idle) return;
     idle = nowIdle;
@@ -97,10 +104,19 @@ export function closeWhileBusy(
       `${new Date().toISOString()} ${idle ? 'idle: searching' : 'in use: searches paused, lichess goes on'} (no input for ${Math.round(machine.idleSeconds)} s, CPU ${machine.cpuPercent}%, this run ${Math.round(ownPercent)}%)`,
     );
   };
-  // Closed until the first check says idle, so a run started at the keyboard waits.
   gate.close();
-  void check();
-  const timer = setInterval(() => void check(), every);
-  timer.unref();
-  return () => clearInterval(timer);
+  void (async () => {
+    while (!stopped.signal.aborted) {
+      try {
+        for await (const machine of uses(stopped.signal)) follow(machine);
+      } catch (error) {
+        if (!stopped.signal.aborted)
+          console.error('Could not ask Windows whether it is idle:', error);
+      }
+      await sleep(EVERY_SECONDS * 1000, undefined, { signal: stopped.signal, ref: false }).catch(
+        () => {},
+      );
+    }
+  })();
+  return () => stopped.abort();
 }

@@ -54,50 +54,48 @@ export function cpuGate(slots: number): CpuGate {
 
 let current: CpuGate | undefined;
 
-/** Puts this process's CPU work under `gate` (none: no limit), from the next turn taken on. */
+/** Puts this process's CPU work under `gate` (none: no limit): the engines and threads made after. */
 export function limitCpu(gate: CpuGate | undefined): void {
   current = gate;
 }
 
 /**
  * `items` (engines, threads) taken in turns as `takeTurns` hands them out,
- * each running only with a slot of the process's gate: an item is taken
- * first and the slot after, so work waiting on a busy engine holds no slot
- * another pool could use. `give` hands back the item and its slot.
+ * each running only with a slot of the process's gate as it was when the
+ * turns were made: an item is taken first and the slot after, so work
+ * waiting on a busy engine holds no slot another pool could use. `give`
+ * hands back the item and its slot.
  */
 export function cpuTurns<T>(items: readonly T[]) {
   const turns = takeTurns(items);
-  /** The gate each started item holds a slot of. */
-  const slots = new Map<T, CpuGate>();
+  const gate = current;
+  if (!gate) return turns;
   return {
     take(start: (item: T) => void): () => void {
-      const gate = current;
-      if (!gate) return turns.take(start);
-      let held: { item: T } | undefined;
-      let leaveSlot: (() => void) | undefined;
-      let started = false;
-      const leaveItem = turns.take((item) => {
-        held = { item };
+      let state: 'item' | 'slot' | 'running' | 'left' = 'item';
+      let item: T;
+      let leaveSlot = () => {};
+      const leaveItem = turns.take((taken) => {
+        item = taken;
+        state = 'slot';
         leaveSlot = gate.take(() => {
-          started = true;
-          slots.set(item, gate);
-          start(item);
+          state = 'running';
+          start(taken);
         });
       });
       return () => {
-        if (started) return;
-        leaveItem();
-        leaveSlot?.();
+        if (state === 'item') leaveItem();
         // Left while waiting for its slot: the item goes back.
-        if (held) turns.give(held.item);
-        held = undefined;
+        if (state === 'slot') {
+          leaveSlot();
+          turns.give(item);
+        }
+        if (state !== 'running') state = 'left';
       };
     },
     give(item: T) {
-      const gate = slots.get(item);
-      slots.delete(item);
       turns.give(item);
-      gate?.give();
+      gate.give();
     },
   };
 }
