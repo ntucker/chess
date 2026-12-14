@@ -10,6 +10,7 @@ import { accountsText, parseAccounts } from '@/accounts/accounts';
 import { storageKey } from '@/context/storage';
 import { FIXTURE_INDEX } from '@/lesson/openings.fixture';
 import { LessonIndexContext } from '@/resources/lesson';
+import { reviewHref } from '@/review/address';
 import { themes } from '@/theme/theme';
 
 import { Importer } from './ImportPage';
@@ -42,19 +43,10 @@ const ORIGIN = {
   from: 'https://lichess.org/q7ZvsdUF',
   result: '0-1',
 } as const;
-/** The game's review, at its first move, in the lesson it plays into as each side (`FIXTURE_INDEX`). */
-const opened = (side: 'white' | 'black') => ({
-  pathname: '/review',
-  params: {
-    moves: MOVES.join(' '),
-    side,
-    lesson: { white: 'london', black: 'slav' }[side],
-    white: ORIGIN.players.white,
-    black: ORIGIN.players.black,
-    from: ORIGIN.from,
-    result: ORIGIN.result,
-  },
-});
+/** The lesson the game plays into as each side, in `FIXTURE_INDEX`. */
+const LESSONS = { white: 'london', black: 'slav' } as const;
+/** The game's review, at its start (no ply), in that lesson. */
+const opened = (side: 'white' | 'black') => reviewHref(MOVES, side, LESSONS[side], ORIGIN);
 
 /**
  * The sites, as the page asks them: lichess answers every request with one
@@ -201,10 +193,11 @@ describe('Importer', () => {
     expect(byLabel(host, 'Review Lance5500 – TryingHard87 as Black')).not.toBeNull();
     // A game no lesson of the side plays reviews without one.
     act(() => byLabel(host, 'Review TryingHard87 – erik as White')!.click());
-    expect(mockFollow).toHaveBeenLastCalledWith({
-      pathname: '/review',
-      params: { moves: 'e2e4 e7e5', side: 'white', white: 'TryingHard87', black: 'erik' },
-    });
+    expect(mockFollow).toHaveBeenLastCalledWith(
+      reviewHref(['e2e4', 'e7e5'], 'white', undefined, {
+        players: { white: 'TryingHard87', black: 'erik' },
+      }),
+    );
     expect(byLabel(host, 'chess.com')).not.toBeNull();
     expect(byLabel(host, 'Review TryingHard87 – ana as White')).not.toBeNull();
     unmount();
