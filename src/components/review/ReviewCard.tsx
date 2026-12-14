@@ -1,11 +1,11 @@
+import { Stack } from '@reactive/silk-native';
+
 import { lostPercent } from '@/analysis/quality';
 import type { Color } from '@/game/replay';
 import type { LessonId } from '@/resources/lesson';
 import { playOnHref } from '@/review/address';
 import { compareMove } from '@/review/comparison';
 import type { ReviewMove } from '@/review/review';
-
-import { Stack } from '@reactive/silk-native';
 
 import { DepartureRow, MoveCard, type MoveTheory } from './MoveCard';
 import { departureWords, type ReviewView, type SideNames } from './reviewView';
@@ -28,11 +28,7 @@ export function ReviewCard({
   const { plies, ply, moves, analyses, pointed, moment, point, theory, goto } = review;
   const move = ply > 0 ? moves[ply - 1] : undefined;
   // Where the game stopped following the guide, as a row that goes there.
-  const departure = theory && departureWords(theory.departure, plies, names);
-  const goesTo = departure && {
-    text: departure.text,
-    onGo: departure.ply === undefined ? undefined : () => goto(departure.ply!),
-  };
+  const goesTo = theory && goesToDeparture(departureWords(theory.departure, plies, names), goto);
   if (!move) {
     const tally = <ReviewTally tally={review.tally} learner={learner} names={names} />;
     if (!goesTo) return tally;
@@ -43,13 +39,11 @@ export function ReviewCard({
       </Stack>
     );
   }
-  const step = theory?.steps[move.ply];
-  const moveTheory: MoveTheory | undefined = theory &&
-    step && {
-      step,
-      moves: theory.here,
-      departure: step === 'out' ? goesTo : undefined,
-    };
+  const moveTheory: MoveTheory | undefined = theory && {
+    left: theory.step === 'left',
+    moves: theory.here,
+    departure: theory.step === 'out' ? goesTo : undefined,
+  };
   return (
     <MoveCard
       whose={move.mover === learner ? 'yours' : 'theirs'}
@@ -67,6 +61,12 @@ export function ReviewCard({
     />
   );
 }
+
+/** A departure's words (`departureWords`) as a row's: its text, and going to its move, where it names one. */
+const goesToDeparture = (
+  { text, ply }: ReturnType<typeof departureWords>,
+  goto: (ply: number) => void,
+) => ({ text, onGo: ply === undefined ? undefined : () => goto(ply) });
 
 /** How much of the mover's winning chances a judged move gave away, when it gave any: "Here: 26%." */
 function lossDetail(move: ReviewMove) {

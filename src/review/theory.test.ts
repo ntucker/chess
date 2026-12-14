@@ -3,7 +3,7 @@ import { describe, expect, it } from '@jest/globals';
 import { ADVANCE, keyAfter, SAMPLE, TRAP, uciLine, withMoves } from '@/lesson/lesson.fixture';
 import { lineKeys } from '@/lesson/select';
 
-import { gameTheory, guideMoves } from './theory';
+import { gameTheory, guideMoves, learnerLeft } from './theory';
 
 const theoryOf = (...sans: string[]) => {
   const moves = uciLine(...sans);
@@ -39,7 +39,7 @@ describe('gameTheory', () => {
 
 describe('guideMoves', () => {
   it("lists the guide's moves in its order, with book labels and notes", () => {
-    const moves = guideMoves(SAMPLE, keyAfter(...ADVANCE));
+    const moves = guideMoves(SAMPLE, keyAfter(...ADVANCE), undefined);
     expect(moves.map(({ san, label }) => [san, label])).toEqual([
       ['Bf5', 'book'],
       ['c5', 'book'],
@@ -48,7 +48,7 @@ describe('guideMoves', () => {
   });
 
   it("marks the mistakes the guide knows, on either side's moves", () => {
-    const moves = guideMoves(SAMPLE, keyAfter(...TRAP));
+    const moves = guideMoves(SAMPLE, keyAfter(...TRAP), undefined);
     expect(moves.map(({ san, mistake }) => [san, mistake])).toEqual([
       ['e6', undefined],
       ['Nxe5', true],
@@ -56,7 +56,7 @@ describe('guideMoves', () => {
   });
 
   it('lists nothing where the guide has no moves', () => {
-    expect(guideMoves(SAMPLE, keyAfter(...ADVANCE, 'Bf5', 'h4'))).toEqual([]);
+    expect(guideMoves(SAMPLE, keyAfter(...ADVANCE, 'Bf5', 'h4'), undefined)).toEqual([]);
   });
 });
 
@@ -70,10 +70,16 @@ describe('guideMoves, listing a few', () => {
     })),
   ]);
 
-  it('lists the most played first, the first few of them, and the move played', () => {
+  it('lists the most played in the band first, the first few of them, and the move played', () => {
     // The sample's 2.d4 has the most games.
-    expect(guideMoves(many, key).map(({ san }) => san)).toEqual(['d4', 'c4', 'Nc3', 'Nf3', 'd3']);
-    expect(guideMoves(many, key, 'g2g3').map(({ san }) => san)).toEqual([
+    expect(guideMoves(many, key, 0).map(({ san }) => san)).toEqual([
+      'd4',
+      'c4',
+      'Nc3',
+      'Nf3',
+      'd3',
+    ]);
+    expect(guideMoves(many, key, 0, 'g2g3').map(({ san }) => san)).toEqual([
       'd4',
       'c4',
       'Nc3',
@@ -81,5 +87,26 @@ describe('guideMoves, listing a few', () => {
       'd3',
       'g3',
     ]);
+  });
+});
+
+describe('learnerLeft', () => {
+  const left = (sans: string[]) => {
+    const moves = uciLine(...sans);
+    return learnerLeft(gameTheory(SAMPLE, moves, lineKeys(moves))!, 'black');
+  };
+
+  it("finds the learner's first move off the guide where the guide recommends one", () => {
+    expect(left([...ADVANCE, 'a6'])).toBe(5);
+  });
+
+  it("counts a move the guide lists but doesn't recommend as leaving it", () => {
+    // 7...Nxe5 is a mistake the guide marks, not its book move.
+    expect(left([...TRAP, 'Nxe5'])).toBe(TRAP.length);
+  });
+
+  it('is undefined while the learner follows the guide, or when the opponent leaves it first', () => {
+    expect(left(ADVANCE)).toBeUndefined();
+    expect(left(['e4', 'c6', 'a3', 'a6'])).toBeUndefined();
   });
 });

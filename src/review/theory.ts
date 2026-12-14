@@ -1,19 +1,20 @@
 /**
  * A game beside the lesson's guide: whether each move is one the guide
  * plays, where the game first stopped following it, and what the guide plays
- * in a position. Example: in a Caro-Kann Advance game, 6.Be3 is the guide's
- * move, 6...Qb6 is one of its listed replies, and 7.h3 leaves it where the
- * guide plays 7.Nbd2. Pure, like the rest of the review.
+ * in a position. Example: in a Caro-Kann Advance game, 3...Bf5 is the guide's
+ * book move, 4.a3 isn't among its replies, so it leaves the guide there.
+ * Pure, like the rest of the review.
  */
 import type { BookLabel } from '@/analysis/quality';
-import { playMove, readPositionKey } from '@/game/replay';
-import type { Lesson, LessonMove, PositionKey, Uci } from '@/lesson/lesson';
-import { bookLabel } from '@/lesson/select';
+import type { Color } from '@/game/replay';
+import type { Lesson, PositionKey, Uci } from '@/lesson/lesson';
+import { ALWAYS_LISTED, bookLabel, candidates, entryWithMoves, guideMove } from '@/lesson/select';
 
 /**
  * Where a move stands against the guide: one of the guide's moves (`in`),
  * not one of them in a position the guide covers (`left`), or played where
- * the guide has no moves (`out`).
+ * the guide has no moves (`out`). Where the guide recommends a move for the
+ * lesson's side, its moves are the book moves; elsewhere, the moves it lists.
  */
 export type GuideStep = 'in' | 'left' | 'out';
 
@@ -34,18 +35,19 @@ export interface Theory {
 }
 
 /**
- * The game `moves` against `lesson`'s guide, or undefined where the guide
- * has no moves at the game's start, so there is nothing to compare with.
- * `keys` are the game's positions' keys (`lineKeys`).
+ * The game `moves`, played from the starting position, against `lesson`'s
+ * guide, or undefined where the guide has no moves at the game's start, so
+ * there is nothing to compare with. `keys` are the game's positions' keys
+ * (`lineKeys`).
  */
 export function gameTheory(
   lesson: Lesson,
   moves: readonly Uci[],
   keys: readonly PositionKey[],
 ): Theory | undefined {
-  const steps = moves.map((uci, n) => guideStep(lesson, keys[n], uci));
+  const steps = moves.map((uci, n) => guideStep(lesson, keys[n], uci, moverAt(n)));
+  if (steps[0] === 'out') return undefined;
   const first = steps.findIndex((step) => step !== 'in');
-  if (first === 0 && steps[0] === 'out') return undefined;
   const departure: Departure =
     first === -1
       ? { kind: 'followed' }
@@ -53,10 +55,25 @@ export function gameTheory(
   return { steps, departure };
 }
 
-function guideStep(lesson: Lesson, key: PositionKey, uci: Uci): GuideStep {
-  const moves = lesson.positions[key]?.moves ?? [];
-  if (!moves.length) return 'out';
-  return moves.some((move) => move.uci === uci) ? 'in' : 'left';
+/** The side that plays the move from `plies[ply]` of a game from the starting position. */
+const moverAt = (ply: number): Color => (ply % 2 === 0 ? 'white' : 'black');
+
+function guideStep(lesson: Lesson, key: PositionKey, uci: Uci, mover: Color): GuideStep {
+  const entry = entryWithMoves(lesson, key);
+  if (!entry) return 'out';
+  const move = guideMove(lesson, key, uci);
+  const booked = mover === lesson.side && entry.moves.some((listed) => bookLabel(listed));
+  return (booked ? bookLabel(move) : move) ? 'in' : 'left';
+}
+
+/**
+ * The ply of `learner`'s first move that left the guide (`left`), the
+ * moment to retry with the guide's move; undefined while they follow it,
+ * or once it has no moves to compare with.
+ */
+export function learnerLeft({ steps }: Theory, learner: Color): number | undefined {
+  const ply = steps.findIndex((step, n) => step === 'left' && moverAt(n) === learner);
+  return ply === -1 ? undefined : ply;
 }
 
 /** One of the guide's moves in a position, as the review lists it. */
@@ -71,33 +88,26 @@ export interface GuideMove {
   readonly note?: string;
 }
 
-/** How many lichess games played `move` over all rating bands; -1 where not counted, so it sorts last. */
-const gamesOf = (move: LessonMove) => move.games?.reduce((sum, games) => sum + games, 0) ?? -1;
-
-/** How many of the guide's moves a position lists, besides its book moves, marked mistakes and the move played. */
-export const GUIDE_LISTED = 5;
-
 /**
- * The guide's moves in the position `key`: its book moves, then the most
- * played in lichess games over all the lesson's rating bands (ties, and moves
- * without counts, keep the file's order). Past the first `GUIDE_LISTED`, only
- * book moves, marked mistakes and `played` are listed. Example: after 1.e4 c6
- * a Caro-Kann guide lists 2.d4, 2.Nc3, 2.c4, 2.Nf3 and 2.d3 of its 24 replies.
+ * The guide's moves in the position `key`, in the order the lesson lists
+ * them for an opponent in rating band `band` (`candidates`): past the first
+ * `ALWAYS_LISTED`, only book moves, marked mistakes and `played`. Example:
+ * after 1.e4 c6 a Caro-Kann guide lists 5 of its 24 replies.
  */
-export function guideMoves(lesson: Lesson, key: PositionKey, played?: Uci): GuideMove[] {
-  const moves = lesson.positions[key]?.moves ?? [];
-  if (!moves.length) return [];
-  const pos = readPositionKey(key)!;
-  return [...moves]
-    .sort((a, b) => Number(!!b.book) - Number(!!a.book) || gamesOf(b) - gamesOf(a))
-    .filter((move, n) => n < GUIDE_LISTED || move.book || move.mistake || move.uci === played)
-    .map((move) => {
+export function guideMoves(
+  lesson: Lesson,
+  key: PositionKey,
+  band: number | undefined,
+  played?: Uci,
+): GuideMove[] {
+  return candidates(lesson, key, band)
+    .filter(({ move }, n) => n < ALWAYS_LISTED || move.book || move.mistake || move.uci === played)
+    .map(({ move, san }) => {
       const label = bookLabel(move);
       const note = move.notes?.[0]?.text;
       return {
         uci: move.uci,
-        // checkLesson proves every guide move legal.
-        san: playMove(pos.clone(), move.uci)!.san,
+        san,
         ...(label && { label }),
         ...(move.mistake && { mistake: true as const }),
         ...(note && { note }),

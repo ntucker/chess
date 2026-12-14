@@ -10,24 +10,17 @@ import { clampPly } from '@/game/game';
 import { captures } from '@/game/material';
 import { analyze, type Color, legalMoveCountAt, replay } from '@/game/replay';
 import type { Lesson, Uci } from '@/lesson/lesson';
-import { bookMoves, lineKeys } from '@/lesson/select';
+import { bookMoves, lineKeys, opponentBand } from '@/lesson/select';
 import { analysisError, getAnalysis, storedAnalyses, useSearch } from '@/resources/analysis';
+import { useSettings } from '@/settings/SettingsProvider';
 
 import { gameAccuracy } from './accuracy';
 import { nextSearch } from './order';
 import { movesGivenUp } from './refine';
 import { guideAt, momentAt } from './retry';
-import {
-  labelPositions,
-  leftGuide,
-  lostPosition,
-  moments,
-  nextMoment,
-  reviewMoves,
-  tally,
-} from './review';
+import { labelPositions, lostPosition, moments, nextMoment, reviewMoves, tally } from './review';
 import { DWELL_MS, reviewedGame, reviewReducer, startReview } from './screen';
-import { gameTheory, guideMoves } from './theory';
+import { gameTheory, guideMoves, learnerLeft } from './theory';
 
 /** The review judges with Stockfish lite whatever the settings say, as lessons do. */
 export const REVIEW_ENGINE = 'stockfish';
@@ -91,13 +84,27 @@ export function useReview({ moves, learner, lesson, opensAt, ended }: ReviewOf) 
   const plies = useMemo(() => replay(moves), [moves]);
   const givenUp = useMemo(() => movesGivenUp(plies), [plies]);
   const keys = useMemo(() => lineKeys(moves), [moves]);
+  const book = useMemo(() => (lesson ? bookMoves(lesson, moves) : []), [lesson, moves]);
   const theory = useMemo(
     () => (lesson ? gameTheory(lesson, moves, keys) : undefined),
     [lesson, moves, keys],
   );
+  const { opponent } = useSettings();
+  // The guide's moves listed as the lesson lists them for the learner's opponent.
+  const band = lesson && opponentBand(lesson, opponent);
+  // At the move shown: where it stands against the guide, and the guide's moves where it was played.
+  const shownTheory = useMemo(
+    () =>
+      lesson &&
+      theory && {
+        departure: theory.departure,
+        step: ply > 0 ? theory.steps[ply - 1] : undefined,
+        here: ply > 0 ? guideMoves(lesson, keys[ply - 1], band, moves[ply - 1]) : [],
+      },
+    [lesson, theory, keys, band, moves, ply],
+  );
   // The moves before each position: `lines[n]` leads to `plies[n]`.
   const lines = plies.map((_, n) => moves.slice(0, n));
-  const book = lesson ? bookMoves(lesson, moves) : [];
   const legal = plies.map(({ fen }) => legalMoveCountAt(fen));
   const analyses = storedAnalyses(ctrl, REVIEW_ENGINE, lines, state);
   const final = analyses.map(finalOnly);
@@ -105,7 +112,7 @@ export function useReview({ moves, learner, lesson, opensAt, ended }: ReviewOf) 
   const errors = lines.map((line) => analysisError(ctrl, REVIEW_ENGINE, line, state));
   const failed = new Set(errors.flatMap((error, n) => (error ? [n] : [])));
   const judged = reviewMoves({ plies, book, legal, analyses: final, failed, givenUp });
-  const leftAt = lesson && leftGuide(lesson, moves, learner, book);
+  const leftAt = theory && learnerLeft(theory, learner);
   // The board's ply after each moment's move.
   const shownMoments = moments(judged, learner, leftAt).map((move) => move + 1);
 
@@ -189,14 +196,12 @@ export function useReview({ moves, learner, lesson, opensAt, ended }: ReviewOf) 
     /** The moment shown: what retrying it shows (`momentAt`). */
     moment,
     /**
-     * The game against the lesson's guide (`gameTheory`), with the guide's
-     * moves in the position before the move shown (`here`); none without a
-     * guide to compare with.
+     * The game against the lesson's guide: where it stopped following it
+     * (`gameTheory`), the move shown's `GuideStep` (none at the start), and
+     * the guide's moves where that move was played (`guideMoves`). None
+     * without a guide to compare with.
      */
-    theory: theory && {
-      ...theory,
-      here: lesson && ply > 0 ? guideMoves(lesson, keys[ply - 1], moves[ply - 1]) : [],
-    },
+    theory: shownTheory,
     /** Each side's accuracy (`gameAccuracy`). */
     accuracy: { white: accuracy('white'), black: accuracy('black') },
     goto: (target: number) => dispatch({ type: 'goto', ply: target }),

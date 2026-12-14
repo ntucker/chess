@@ -1,6 +1,6 @@
 import { Pressable, Stack, Surface, Text, useTheme } from '@reactive/silk-native';
 import { type Href, Link } from 'expo-router';
-import type { ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import type { ReviewQuality } from '@/analysis/quality';
@@ -11,13 +11,13 @@ import { onPlainPress, usePushUnlessNavigating } from '@/components/navigation';
 import { Notation } from '@/components/Notation';
 import { qualityTip, TippedBadge } from '@/components/QualityBadge';
 import { useSpokenHint } from '@/components/SpokenHint';
-import { InfoMark, Tip } from '@/components/Tip';
+import { Tip } from '@/components/Tip';
 import type { Uci } from '@/lesson/lesson';
 import type { ComparedMove, Comparison } from '@/review/comparison';
 import { type Answer, ANSWER_OWNERS, type GuideAnswer, type Try } from '@/review/retry';
-import type { GuideMove, GuideStep } from '@/review/theory';
+import type { GuideMove } from '@/review/theory';
 import { fonts } from '@/theme/theme';
-import { Icon } from '@/components/Icon';
+import { Icon, type IconName } from '@/components/Icon';
 
 interface Props {
   /** Whose move it is: the learner's, or the opponent's. */
@@ -48,11 +48,11 @@ interface Props {
 
 /** A move against the lesson's guide (`gameTheory`). */
 export interface MoveTheory {
-  /** Whether it is one of the guide's moves, left the guide, or came after the guide. */
-  readonly step: GuideStep;
+  /** Whether it left the guide: the guide has moves where it was played, and it isn't one. */
+  readonly left: boolean;
   /** The guide's moves in the position it was played in. */
   readonly moves: readonly GuideMove[];
-  /** Past the guide (`out`): where the game stopped following it (`departureWords`), and going there. */
+  /** Past the guide: where the game stopped following it (`departureWords`), and going there. */
   readonly departure?: { readonly text: string; readonly onGo?: () => void };
 }
 
@@ -83,7 +83,8 @@ export function MoveCard({
   const { played, others } = comparison;
   const tip = quality && qualityTip(quality, qualityDetail);
   const guideMove = guide?.guide;
-  const left = theory?.step === 'left';
+  const { theme } = useTheme();
+  const muted = theme.semantic.color.textSecondary;
   return (
     <PointingArea onLeave={() => onPoint(undefined)}>
       <Stack gap="4">
@@ -92,15 +93,10 @@ export function MoveCard({
           <Surface elevation="sunken" border="subtle" radius="md" style={styles.card}>
             <Row
               move={played}
-              badge={
-                <>
-                  {quality && tip ? (
-                    <TippedBadge quality={quality} size={BADGE_SIZE} tip={tip} />
-                  ) : null}
-                  {left ? <LeftMark /> : null}
-                </>
-              }
-              spoken={[tip, left && LEFT_TIP].filter(Boolean).join(' ')}
+              {...marked([
+                quality && tip && badgeMark(quality, tip),
+                theory?.left && iconMark(LEFT_ICON, 'Left the guide here.', muted),
+              ])}
               pointed={pointed === played.uci}
               onPoint={onPoint}
             />
@@ -208,25 +204,45 @@ function HiddenRow({ until }: { readonly until: NonNullable<Props['hidden']> }) 
   );
 }
 
-const LEFT_TIP = 'Left the guide here.';
-
-/** Marks the move played as the one that left the guide. */
-function LeftMark() {
-  return (
-    <Tip tip={LEFT_TIP}>
-      <InfoMark name={LEFT_ICON} size={BADGE_SIZE} />
-    </Tip>
-  );
-}
-
 /** The mark of leaving the guide: a turn off the line. */
 const LEFT_ICON = 'return-down-forward';
 
+/** A mark beside a row's move, and its tip. */
+interface Mark {
+  readonly tip: string;
+  readonly node: ReactNode;
+}
+
+/** A label's badge as a mark. */
+const badgeMark = (quality: ReviewQuality, tip: string): Mark => ({
+  tip,
+  node: <TippedBadge quality={quality} size={BADGE_SIZE} tip={tip} />,
+});
+
+/** An icon as a mark. */
+const iconMark = (name: IconName, tip: string, color: string): Mark => ({
+  tip,
+  node: (
+    <Tip tip={tip}>
+      <Icon name={name} size={BADGE_SIZE} color={color} />
+    </Tip>
+  ),
+});
+
+/** A row's marks, those given, as its badge and what screen readers hear of them. */
+function marked(marks: readonly (Mark | false | undefined | '')[]) {
+  const shown = marks.filter((mark): mark is Mark => !!mark);
+  return {
+    badge: shown.map(({ tip, node }) => <Fragment key={tip}>{node}</Fragment>),
+    spoken: shown.map(({ tip }) => tip).join(' '),
+  };
+}
+
 /**
- * The guide's moves where the move was played, the one played checked, each
- * with its book label, a mark on the mistakes the guide knows, and its note
- * as a tooltip; past the guide, a row naming where the game left it, which
- * goes there.
+ * The guide's moves where the move was played, each with its book label, a
+ * mark on the mistakes the guide knows, its note as a tooltip, and a check
+ * on the one played; past the guide, a row naming where the game left it,
+ * which goes there.
  */
 function GuideMoves({
   theory: { moves, departure },
@@ -240,6 +256,8 @@ function GuideMoves({
   readonly onPoint: (uci?: Uci) => void;
 }) {
   const labelled = useLabelled();
+  const { theme } = useTheme();
+  const { textSecondary, tones } = theme.semantic.color;
   if (!moves.length && !departure) return null;
   return (
     <Stack style={labelled}>
@@ -249,54 +267,23 @@ function GuideMoves({
           <Row
             key={move.uci}
             move={move}
-            badge={<GuideMarks move={move} played={move.uci === played} />}
-            spoken={guideSpoken(move, move.uci === played)}
+            {...marked([
+              move.label && badgeMark(move.label, qualityTip(move.label)),
+              move.mistake &&
+                badgeMark('mistake', 'A mistake the guide marks: it shows how to punish it.'),
+              move.note && iconMark('reader-outline', move.note, textSecondary),
+              move.uci === played &&
+                iconMark('checkmark', 'Played in the game.', tones.accent.text),
+            ])}
             pointed={pointed === move.uci}
             onPoint={onPoint}
           />
         ))}
-        {!moves.length && departure ? <DepartureRow {...departure} /> : null}
+        {departure ? <DepartureRow {...departure} /> : null}
       </Surface>
     </Stack>
   );
 }
-
-const PLAYED_TIP = 'Played in the game.';
-const MISTAKE_TIP = 'A mistake the guide marks: it shows how to punish it.';
-
-/** A guide move's marks: its book label, a mistake's, its note, and a check where it was played. */
-function GuideMarks({ move, played }: { readonly move: GuideMove; readonly played: boolean }) {
-  const { theme } = useTheme();
-  return (
-    <>
-      {move.label ? (
-        <TippedBadge quality={move.label} size={BADGE_SIZE} tip={qualityTip(move.label)} />
-      ) : null}
-      {move.mistake ? <TippedBadge quality="mistake" size={BADGE_SIZE} tip={MISTAKE_TIP} /> : null}
-      {move.note ? (
-        <Tip tip={move.note}>
-          <InfoMark name="reader-outline" size={BADGE_SIZE} />
-        </Tip>
-      ) : null}
-      {played ? (
-        <Tip tip={PLAYED_TIP}>
-          <Icon name="checkmark" size={BADGE_SIZE} color={theme.semantic.color.tones.accent.text} />
-        </Tip>
-      ) : null}
-    </>
-  );
-}
-
-/** What a guide move's row says to screen readers beside its move: its marks' tips. */
-const guideSpoken = (move: GuideMove, played: boolean) =>
-  [
-    move.label && qualityTip(move.label),
-    move.mistake && MISTAKE_TIP,
-    move.note,
-    played && PLAYED_TIP,
-  ]
-    .filter(Boolean)
-    .join(' ');
 
 /** Past the guide: where the game stopped following it, as a row that goes there. */
 export function DepartureRow({ text, onGo }: NonNullable<MoveTheory['departure']>) {

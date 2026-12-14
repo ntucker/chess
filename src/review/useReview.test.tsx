@@ -5,6 +5,7 @@ import { createRoot, type Root } from 'test-renderer';
 
 import { InFront } from '@/context/inFront';
 import { AnalysisManager, getAnalysis, PositionAnalysis } from '@/resources/analysis';
+import { SettingsProvider } from '@/settings/SettingsProvider';
 
 import { listing, partial } from './review.fixture';
 import { type Review, useReview } from './useReview';
@@ -40,9 +41,11 @@ const render = (active = true, moves = MOVES) =>
     root ??= createRoot();
     root.render(
       <DataProvider managers={managers}>
-        <InFront value={active}>
-          <Reviewed moves={moves} />
-        </InFront>
+        <SettingsProvider>
+          <InFront value={active}>
+            <Reviewed moves={moves} />
+          </InFront>
+        </SettingsProvider>
       </DataProvider>,
     );
   });

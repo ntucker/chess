@@ -64,10 +64,15 @@ export function departureWords(
 ): { readonly text: string; readonly ply?: number } {
   if (departure.kind === 'followed') return { text: 'The game followed the guide to its end.' };
   const { kind, ply } = departure;
-  // The move that left the guide, or the guide's last move.
-  const move = kind === 'left' ? ply + 1 : ply;
-  const named = numberedMove(plies[move].move!.san, move);
-  return kind === 'left'
-    ? { text: `${names[plies[ply].turn]} left the guide with ${named}.`, ply: move }
-    : { text: `The guide ends after ${named}.`, ply: move };
+  if (kind === 'ended') {
+    // The guide's last move.
+    return { text: `The guide ends after ${movedAt(plies, ply)}.`, ply };
+  }
+  return {
+    text: `${names[plies[ply].turn]} left the guide with ${movedAt(plies, ply + 1)}.`,
+    ply: ply + 1,
+  };
 }
+
+/** The move that led to `plies[ply]`, numbered: "7.h3". */
+const movedAt = (plies: readonly Ply[], ply: number) => numberedMove(plies[ply].move!.san, ply);

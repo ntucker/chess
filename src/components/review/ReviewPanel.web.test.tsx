@@ -405,21 +405,19 @@ describe('ReviewPanel', () => {
 });
 
 describe('ReviewPanel against the guide', () => {
-  /** The guide plays 2.Nf3 or 2.Nc3 after 1.e4 e5, so 2.Qh5 leaves it. */
-  const theory = (here: Theory['here'] = GUIDE_HERE) =>
-    ({
-      steps: ['in', 'in', 'left'],
-      departure: { kind: 'left', ply: 2 },
-      here,
-    }) as const;
   type Theory = NonNullable<ReviewView['theory']>;
-  const GUIDE_HERE: Theory['here'] = [
-    { uci: 'g1f3', san: 'Nf3', label: 'book', note: 'Develops and hits e5.' },
-    { uci: 'b1c3', san: 'Nc3' },
-  ];
+  /** The guide plays 2.Nf3 or 2.Nc3 after 1.e4 e5, so 2.Qh5 leaves it. */
+  const LEFT_AT_QH5: Theory = {
+    departure: { kind: 'left', ply: 2 },
+    step: 'left',
+    here: [
+      { uci: 'g1f3', san: 'Nf3', label: 'book', note: 'Develops and hits e5.' },
+      { uci: 'b1c3', san: 'Nc3' },
+    ],
+  };
 
   it("lists the guide's moves beside the move, and marks the move that left it", () => {
-    render(review(3, [0, 1, 2, 3], { theory: theory() }), (host) => {
+    render(review(3, [0, 1, 2, 3], { theory: LEFT_AT_QH5 }), (host) => {
       expect(host.textContent).toContain("The guide's moves");
       expect(button(host, /^Nf3, Book move:.*Develops and hits e5\.$/)).toBeDefined();
       expect(button(host, /^Nc3$/)).toBeDefined();
@@ -428,16 +426,14 @@ describe('ReviewPanel against the guide', () => {
   });
 
   it('checks the guide move played', () => {
-    render(
-      review(2, [0, 1, 2, 3], { theory: { ...theory(), here: [{ uci: 'e7e5', san: 'e5' }] } }),
-      (host) => {
-        expect(button(host, /^e5, Played in the game\.$/)).toBeDefined();
-      },
-    );
+    const theory: Theory = { ...LEFT_AT_QH5, step: 'in', here: [{ uci: 'e7e5', san: 'e5' }] };
+    render(review(2, [0, 1, 2, 3], { theory }), (host) => {
+      expect(button(host, /^e5, Played in the game\.$/)).toBeDefined();
+    });
   });
 
   it("hides the guide's moves with Stockfish's at the learner's mistake", () => {
-    const view = review(3, [0, 1, 2, 3], { theory: theory() }, { learner: 'white' });
+    const view = review(3, [0, 1, 2, 3], { theory: LEFT_AT_QH5 }, { learner: 'white' });
     render(
       view,
       (host) => {
@@ -450,7 +446,8 @@ describe('ReviewPanel against the guide', () => {
 
   it('says at the start who left the guide, and goes to that move', () => {
     const goto = jest.fn();
-    render(review(0, [0, 1, 2, 3], { theory: theory(), goto }), (host) => {
+    const theory: Theory = { ...LEFT_AT_QH5, step: undefined, here: [] };
+    render(review(0, [0, 1, 2, 3], { theory, goto }), (host) => {
       act(() => button(host, /^Opponent left the guide with 2\.Qh5\.$/)!.click());
       expect(goto).toHaveBeenCalledWith(3);
     });
@@ -458,12 +455,8 @@ describe('ReviewPanel against the guide', () => {
 
   it('names where the game left the guide at a move past it, and goes there', () => {
     const goto = jest.fn();
-    const past = {
-      ...theory([]),
-      steps: ['in', 'left', 'out'],
-      departure: { kind: 'left', ply: 1 },
-    } as const;
-    render(review(3, [0, 1, 2, 3], { theory: past, goto }), (host) => {
+    const theory: Theory = { departure: { kind: 'left', ply: 1 }, step: 'out', here: [] };
+    render(review(3, [0, 1, 2, 3], { theory, goto }), (host) => {
       act(() => button(host, /^You left the guide with 1\.\.\.e5\.$/)!.click());
       expect(goto).toHaveBeenCalledWith(2);
     });
