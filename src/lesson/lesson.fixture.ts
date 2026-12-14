@@ -50,6 +50,13 @@ export function uciLine(...sans: string[]): string[] {
   });
 }
 
+/** The position after `sans` from the start. */
+export const positionAfter = (...sans: string[]) => {
+  const pos = Chess.default();
+  for (const uci of uciLine(...sans)) playMove(pos, uci);
+  return pos;
+};
+
 /** Each guide move of `lesson`: the entry it is played at, its key, and the position it leads to. */
 export function* guideMoves(lesson: Lesson) {
   for (const [key, entry] of Object.entries(lesson.positions)) {

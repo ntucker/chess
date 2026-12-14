@@ -10,7 +10,14 @@
 import type { Chess } from 'chessops/chess';
 import { parseUci } from 'chessops/util';
 
-import { keyTurn, playMove, positionKey, readPositionKey, sanAt } from '@/game/replay';
+import {
+  keyTurn,
+  playMove,
+  playUnchecked,
+  positionKey,
+  readPositionKey,
+  sanAt,
+} from '@/game/replay';
 import { findScore, rankBy } from '@/opportunity/finder';
 import { LIMITS } from '@/opportunity/limits';
 import { setupPayoff, setupTrapped, setupWorth } from '@/opportunity/setups';
@@ -682,8 +689,5 @@ function linesInto(
 
 /** Whether the punishment ends in checkmate: `line`, a mistake's (`mistakeLine`), played from `key`. */
 export function endsInMate(key: PositionKey, line: readonly Uci[]): boolean {
-  const pos = readPositionKey(key)!;
-  // Checked lines (check.ts), so this skips playMove's checks and move names.
-  for (const uci of line) pos.play(parseUci(uci)!);
-  return pos.isCheckmate();
+  return playUnchecked(readPositionKey(key)!, ...line).isCheckmate();
 }

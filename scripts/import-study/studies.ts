@@ -140,6 +140,26 @@ const WUB_C6 = {
   },
 } as const;
 
+/** davidharoldchess's London System repertoire, which several London lessons draw on. */
+const DAVID_LONDON = {
+  study: '2EaSmZtz',
+  credit: {
+    title: 'London System Repertoire',
+    author: 'davidharoldchess',
+    url: 'https://lichess.org/study/2EaSmZtz',
+  },
+} as const;
+
+/** AverageLondonEnjoyer's London System study, which several London lessons draw on. */
+const AVERAGE_LONDON = {
+  study: '0jynK1KI',
+  credit: {
+    title: 'The London System',
+    author: 'AverageLondonEnjoyer',
+    url: 'https://lichess.org/study/0jynK1KI',
+  },
+} as const;
+
 /** loloriv's Sicilian course, Black's side except where White picks the line. */
 const LOLORIV_SICILIAN = {
   study: 'lUPzQLo3',
@@ -1043,22 +1063,12 @@ export const STUDIES: Readonly<Record<string, LessonRecipe>> = {
   london: {
     from: [
       {
-        study: '0jynK1KI',
-        credit: {
-          title: 'The London System',
-          author: 'AverageLondonEnjoyer',
-          url: 'https://lichess.org/study/0jynK1KI',
-        },
+        ...AVERAGE_LONDON,
         chapters: () => true,
         chapterName: (title: string) => chapterNamed(LONDON_CHAPTERS, 'London', title),
       },
       {
-        study: '2EaSmZtz',
-        credit: {
-          title: 'London System Repertoire',
-          author: 'davidharoldchess',
-          url: 'https://lichess.org/study/2EaSmZtz',
-        },
+        ...DAVID_LONDON,
         // The introduction is a picture of the setup and the Stonewall chapter is empty.
         ...onlyChapters(DAVID_LONDON_CHAPTERS),
       },
@@ -1175,12 +1185,7 @@ export const STUDIES: Readonly<Record<string, LessonRecipe>> = {
       {
         // White's view of ...c5: what White plans against it, reworded for Black. It books
         // none of Black's moves; where only it shows them, Stockfish picks one.
-        study: '2EaSmZtz',
-        credit: {
-          title: 'London System Repertoire',
-          author: 'davidharoldchess',
-          url: 'https://lichess.org/study/2EaSmZtz',
-        },
+        ...DAVID_LONDON,
         writtenFor: 'white',
         // Its ...c5 chapters reached by 1...d5; "vs Ne4" starts 1...Nf6 and "Part 5" is empty.
         ...onlyChapters(DAVID_ANTI_LONDON_CHAPTERS),
@@ -1309,12 +1314,7 @@ export const STUDIES: Readonly<Record<string, LessonRecipe>> = {
       {
         // The London mirror: White's London against ...Bf5, whose main line plays Black's
         // mirror (2...Bf5 3.e3 e6 4.Bd3 Bxd3): booked, its comments reworded for Black.
-        study: '2EaSmZtz',
-        credit: {
-          title: 'London System Repertoire',
-          author: 'davidharoldchess',
-          url: 'https://lichess.org/study/2EaSmZtz',
-        },
+        ...DAVID_LONDON,
         writtenFor: 'white',
         recommends: true,
         chapters: (title: string) => title === 'London System vs Bf5',
@@ -1323,12 +1323,7 @@ export const STUDIES: Readonly<Record<string, LessonRecipe>> = {
       },
       {
         // More of what White plans against an early ...Bf5, reworded for Black; books none.
-        study: '0jynK1KI',
-        credit: {
-          title: 'The London System',
-          author: 'AverageLondonEnjoyer',
-          url: 'https://lichess.org/study/0jynK1KI',
-        },
+        ...AVERAGE_LONDON,
         writtenFor: 'white',
         chapters: (title: string) => title === 'London vs. Early Bf5',
         chapterName: () => 'London Mirror',

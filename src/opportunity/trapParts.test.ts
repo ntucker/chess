@@ -2,18 +2,11 @@ import { describe, expect, it } from '@jest/globals';
 import { Chess } from 'chessops/chess';
 import { makeSquare, parseSquare, parseUci } from 'chessops/util';
 
-import { parsePosition, playMove, readPositionKey } from '@/game/replay';
-import { readShippedLesson, uciLine } from '@/lesson/lesson.fixture';
+import { parsePosition, readPositionKey } from '@/game/replay';
+import { positionAfter as after, readShippedLesson } from '@/lesson/lesson.fixture';
 
 import { trapFamilies } from './families';
 import { trapParts } from './trapParts';
-
-/** The position after `sans` from the start. */
-const after = (...sans: string[]) => {
-  const pos = Chess.default();
-  for (const uci of uciLine(...sans)) playMove(pos, uci);
-  return pos;
-};
 
 /** `trapParts`, its squares named. */
 const named = (pos: Chess, answer: string) => {
