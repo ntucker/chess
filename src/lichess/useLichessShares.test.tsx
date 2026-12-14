@@ -145,6 +145,7 @@ describe('useLichessShares', () => {
     const answers = answerLater();
     await render(true, true, LINE.slice(0, -1));
     await settle();
+    // Rests on the next position while the first waits: its question waits too.
     await render();
     await settle();
     await render(true, false);

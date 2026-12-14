@@ -53,9 +53,9 @@ export function useLichessShares(
         : ctrl.fetchIfStale(getExplorerCounts, band, key);
     const answered = () => {
       waiting.current = false;
-      const next = queued.current;
+      const question = queued.current;
       queued.current = undefined;
-      if (next) send(next);
+      if (question) send(question);
     };
     const send = (question: () => Promise<unknown>) => {
       waiting.current = true;

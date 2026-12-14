@@ -511,7 +511,7 @@ describe('useLessonScreen', () => {
     await showAfter(CARO_KANN, 'e4', 'c6', 'd4');
     expect(shown().opportunities!.finder.source).toEqual({ from: 'lichess', band: 1400 });
   });
-  it("asks lichess's shares for the list's rows in the opponent's band, and lists them", async () => {
+  it("asks lichess's shares only where a listed row lacks one, and lists what it has", async () => {
     const live = { shares: { g1f3: 0.5 }, source: { from: 'lichess', band: 1400 } } as const;
     mockLichessShares.mockReturnValue(live);
     await showAfter(CARO_KANN, 'e4', 'c6', 'd4');
