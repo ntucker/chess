@@ -205,7 +205,8 @@ export function CandidateList({
     const { share, from } = shares[n];
     const step = steps?.get(move.uci);
     const reply = step?.kind === 'reply' ? step.share : undefined;
-    if (listShares && share !== undefined && !(from && reply !== undefined)) {
+    const replyFirst = from !== undefined && reply !== undefined;
+    if (listShares && share !== undefined && !replyFirst) {
       return { share, tip: from ? sourceShares(from) : shareTip };
     }
     return { share: reply, tip: reply === undefined ? undefined : (replyShareTip ?? shareTip) };

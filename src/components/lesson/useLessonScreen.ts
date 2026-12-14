@@ -436,19 +436,13 @@ export function useLessonScreen({
       : null;
   // A pick's wait shows on its row, so the headline and the list stay put; a
   // wait with no row shown for it (Back or Forward, a hidden rare move) is the headline's.
+  const listed = list ? shownRows(list) : [];
   const loadingMove =
-    loading && list && shownRows(list).some(({ move }) => move.uci === pendingMove)
-      ? pendingMove
-      : undefined;
+    loading && listed.some(({ move }) => move.uci === pendingMove) ? pendingMove : undefined;
   // With a lichess account, the shares of rows the lesson counts no games for
   // (Stockfish's, the opportunities', a lone guide move's), asked at the board's
   // position where the list would show them.
-  const live = useLichessShares(
-    shownLine,
-    view.key,
-    explorerBand(opponent),
-    !!list && asksShares(shownRows(list)),
-  );
+  const live = useLichessShares(shownLine, view.key, explorerBand(opponent), asksShares(listed));
   const moves: LessonScreenModel['moves'] = list && { ...list, loadingMove, live };
 
   const { pastGuide, news, ...headline } = describeStatus(view, {

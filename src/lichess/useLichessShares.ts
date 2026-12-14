@@ -1,5 +1,5 @@
 import { useCache, useController, useDLE, useQuery } from '@data-client/react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 
 import { useSettled } from '@/components/useSettled';
 import { useInFront } from '@/context/inFront';
@@ -40,29 +40,34 @@ export function useLichessShares(
   const thin = replies?.thin === true;
   const rating = maiaForBand(band);
   const estimated = useCache(getMaiaShares, ...(thin ? ([rating, line] as const) : [null]));
-  // Whether a question waits, and whether the board rested on a position meanwhile,
-  // which `retries` asks about once the answer comes.
+  // Whether a question waits for its answer, and the question to ask once it comes:
+  // the latest the board rested on meanwhile.
   const waiting = useRef(false);
-  const passed = useRef(false);
-  const [retries, retry] = useState(0);
+  const next = useRef<(() => Promise<unknown>) | undefined>(undefined);
   // An effect, not useFetch, which fetches during render: the web export pre-renders screens.
   useEffect(() => {
     if (!reads || !inFront || !settled) return;
-    if (waiting.current) {
-      passed.current = true;
-      return;
-    }
-    waiting.current = true;
+    const ask = () =>
+      thin
+        ? ctrl.fetchIfStale(getMaiaShares, rating, line)
+        : ctrl.fetchIfStale(getExplorerCounts, band, key);
+    const send = (question: () => Promise<unknown>) => {
+      waiting.current = true;
+      question().then(answered, answered);
+    };
     const answered = () => {
       waiting.current = false;
-      if (passed.current) retry((n) => n + 1);
-      passed.current = false;
+      const queued = next.current;
+      next.current = undefined;
+      if (queued) send(queued);
     };
-    const asked = thin
-      ? ctrl.fetchIfStale(getMaiaShares, rating, line)
-      : ctrl.fetchIfStale(getExplorerCounts, band, key);
-    asked.then(answered, answered);
-  }, [ctrl, reads, inFront, settled, thin, band, key, rating, line, retries]);
+    if (waiting.current) next.current = ask;
+    else send(ask);
+    // Left, or moved on: nothing more to ask here until the effect runs again.
+    return () => {
+      next.current = undefined;
+    };
+  }, [ctrl, reads, inFront, settled, thin, band, key, rating, line]);
   // The same shares while the answers are, so the rows built from them hold through re-renders.
   return useMemo((): LiveShares | undefined => {
     if (!replies) return undefined;

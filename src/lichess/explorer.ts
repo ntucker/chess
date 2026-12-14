@@ -16,7 +16,7 @@ const RATING_GROUPS = [0, 1000, 1200, 1400, 1600, 1800, 2000, 2200, 2500];
 
 /** The ratings the explorer's band `band` counts, in words: "1400–1599", "1800–1999", or "2500 and up". */
 export function bandRatings(band: number): string {
-  const next = RATING_GROUPS[RATING_GROUPS.indexOf(band) + 1];
+  const next = RATING_GROUPS.find((group) => group > band);
   return next === undefined ? `${band} and up` : `${band}–${next - 1}`;
 }
 
