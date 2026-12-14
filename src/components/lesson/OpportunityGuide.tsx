@@ -1,6 +1,5 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { Badge, Pressable, Spinner, Surface, Text, useTheme } from '@reactive/silk-native';
-import { type ComponentProps, type ReactNode, useEffect, useEffectEvent } from 'react';
+import { type ReactNode, useEffect, useEffectEvent } from 'react';
 import { Text as RNText, StyleSheet, View } from 'react-native';
 
 import { percent, shareText } from '@/analysis/quality';
@@ -15,6 +14,7 @@ import { type Color, colorName, shownMove } from '@/game/replay';
 import type { Note, Uci } from '@/lesson/lesson';
 import {
   type GuideMove,
+  type GuideOutline,
   type GuidePlace,
   type GuideReply,
   guideName,
@@ -43,6 +43,7 @@ import {
 import { PointingArea } from './PointingArea';
 import { MarkSlot, SPOKEN_MARKS } from './ProgressMark';
 import { usePreviewPress } from './usePreviewPress';
+import { Icon, type IconName } from '@/components/Icon';
 
 interface Props {
   readonly guide: Guide;
@@ -62,10 +63,10 @@ interface Props {
    */
   readonly practice?: readonly GuideReply[];
   /**
-   * Each mistake row's trap family, by the row's id (`guideFamilies`): its
+   * A row's trap family (`rowFamily`), asked as the row shows: a mistake row's
    * chip steps the board through the family's boards. A row with none has no chip.
    */
-  readonly families?: ReadonlyMap<string, RowFamily>;
+  readonly familyOf?: (reply: GuideReply) => RowFamily | undefined;
   /** The learner picks a row: the game goes to that branch, `path` the moves from the set-up. */
   readonly onJump: (path: readonly Uci[]) => void;
   /** The guide row the board previews, if any. */
@@ -109,7 +110,7 @@ export function OpportunityGuide({
   place,
   marks,
   practice,
-  families,
+  familyOf,
   onJump,
   previewed,
   onPreview,
@@ -135,7 +136,7 @@ export function OpportunityGuide({
       (shownStep(reply) !== undefined || sameOpportunity(previewed, row(reply))),
   };
   const stepping = (reply: GuideReply): Stepping | undefined => {
-    const family = families?.get(reply.id);
+    const family = familyOf?.(reply);
     if (!family) return undefined;
     const shown = shownStep(reply);
     return { family, shown, onStep: () => onPreview(nextBoard(family, shown)) };
@@ -438,7 +439,7 @@ function ReplyRow({
 }
 
 type MarginMark = {
-  readonly icon: ComponentProps<typeof Ionicons>['name'];
+  readonly icon: IconName;
   readonly tip: string;
   readonly tone: 'secondary' | 'accent' | 'danger';
 };
@@ -545,7 +546,7 @@ function GuideRow({
       <View style={styles.mark} aria-hidden>
         {mark ? (
           <Tip tip={mark.tip}>
-            <Ionicons name={mark.icon} size={14} color={markColor[mark.tone]} />
+            <Icon name={mark.icon} size={14} color={markColor[mark.tone]} />
           </Tip>
         ) : null}
       </View>
@@ -724,7 +725,7 @@ export function GuideCaption({
   guide: { before, entering, cause },
   compact,
 }: {
-  readonly guide: Guide;
+  readonly guide: GuideOutline;
   readonly compact: boolean;
 }) {
   const { danger } = useTheme().theme.semantic.color.tones;
@@ -759,7 +760,7 @@ export function GuideCaption({
 }
 
 /** The likeliest mistake of `guide`'s set-up, said aloud. */
-export const spokenCause = ({ cause }: Guide) =>
+export const spokenCause = ({ cause }: GuideOutline) =>
   cause && `likeliest mistake ${movePhrase(cause.reply.move)}`;
 
 const ROW_PAD = 7;

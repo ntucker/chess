@@ -18,6 +18,8 @@ export const analysis = {
   storedAnalyses: (_ctrl: unknown, _engine: unknown, lines: readonly unknown[]) =>
     lines.map(() => undefined),
   useAnalysis: () => undefined,
+  useFinalAnalyses: (_engine: unknown, lines: readonly unknown[]) => lines.map(() => undefined),
+  useSearch: () => {},
 };
 
 /** An engine that thinks for ever: with auto play on, the opponent is always replying. */
@@ -25,8 +27,6 @@ export const opponent = {
   gameOpponent: () => ({ id: 'stand-in', reply: () => new Promise<never>(() => {}) }),
   useWarmOpponent: () => {},
 };
-
-export const router = { useIsFocused: () => true };
 
 export const demand = { useNeedsStockfish: () => {} };
 
@@ -39,7 +39,6 @@ export const demand = { useNeedsStockfish: () => {} };
 export const dataClient = (controller: () => object) => ({
   StateContext: createContext({}),
   useController: controller,
-  useSubscription: () => {},
   useSuspense: () => ({}),
   // Nothing loaded: no lichess account, so the finder reads Maia.
   useDLE: () => ({ data: undefined, loading: false, error: undefined }),

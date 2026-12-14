@@ -43,6 +43,13 @@ export interface Cue {
    * is tried; read it with `tried`.
    */
   readonly found: boolean;
+  /**
+   * Where `line`'s payoff was missed, once the answer is found: the index in
+   * `line` of the learner's move that the game replaced by one the guide
+   * doesn't book. Example: after the Berlin's 6.Bc4? Qa5+ 7.Nc3, 7...Qd8
+   * misses 7...Qxe5, `line[3]`.
+   */
+  readonly missedPayoff?: number;
 }
 
 /**
@@ -67,14 +74,22 @@ export function lineCue(
     if (moves.length < 2) continue;
     const tried = line.at(n + 1);
     const answer = guideMoves[n + 1];
+    const followed = followedMoves(moves, line, n);
+    // From the mistake on, the line's odd moves are the learner's: the answer, then the payoff's.
+    // A payoff is missed when, past the answer, the learner played a move of their own in its
+    // place (the game goes on there) that the guide doesn't book as just as good.
+    const payoffTurn = followed >= 3 && followed % 2 === 1 && followed < moves.length;
+    const played = guideMoves[n + followed];
+    const missed = payoffTurn && n + followed < line.length && !(played && playsAsBook(played));
     return {
       ply: n + 1,
       before: keys[n],
       key: keys[n + 1],
       line: moves,
-      followed: followedMoves(moves, line, n),
+      followed,
       tried,
       found: tried !== undefined && (tried === moves[1] || (!!answer && playsAsBook(answer))),
+      ...(missed && { missedPayoff: followed }),
     };
   }
   return undefined;
@@ -90,8 +105,8 @@ export function lineCue(
 export function payoffReplies(cue: Cue): ReplyChoice {
   const steps = Array.from(playLine(cue.line, readPositionKey(cue.before)!));
   const next = new Map(cue.line.map((uci, n) => [steps[n].key, uci]));
-  return (replies, key) => {
-    const uci = next.get(key);
+  return (replies, keys) => {
+    const uci = next.get(keys.at(-1)!);
     return replies.find(({ move }) => move.uci === uci) ?? replies[0];
   };
 }

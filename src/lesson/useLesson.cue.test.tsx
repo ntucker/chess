@@ -30,7 +30,6 @@ jest.mock('@/resources/opponent', () => ({
     reply: () => Promise.reject(new Error('No engine in tests')),
   }),
 }));
-jest.mock('expo-router', () => mockStandIns().router);
 jest.mock('@/engine/demand', () => mockStandIns().demand);
 jest.mock('@/components/haptics', () => ({ haptic: jest.fn() }));
 jest.mock('@data-client/react', () => mockStandIns().dataClient(() => ({ fetch: async () => {} })));

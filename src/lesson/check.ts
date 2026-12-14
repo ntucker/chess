@@ -115,6 +115,7 @@ export function checkLesson(lesson: Lesson): LessonProblem[] {
   const report: Report = (path, message) => problems.push({ path, message });
 
   if (!COLORS.includes(lesson.side)) report('side', `${lesson.side} is not a color`);
+  if (lesson.walkOf) report('walkOf', "only an opportunity guide's walk names its lesson");
   const bands = lesson.popularity?.ratingBands ?? [];
   if (!bands.every((band, i) => isCount(band) && (i === 0 || band > bands[i - 1]))) {
     report('popularity.ratingBands', 'must be whole numbers in ascending order');

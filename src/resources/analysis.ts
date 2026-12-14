@@ -4,17 +4,22 @@ import {
   type Manager,
   type Middleware,
   type State,
+  useController,
   useQuery,
   useSubscription,
 } from '@data-client/react';
+import { useState } from 'react';
 import { Endpoint, Entity } from '@data-client/rest';
 
+import { useHeldState, useInFront } from '@/context/inFront';
 import type { WatchOptions } from '@/engine/uciEngine';
 import {
   type Analysis,
   type AnalysisLine,
   type EvaluationEngine,
   finalAnalysis,
+  type FinalAnalysis,
+  finalOnly,
   isFinal,
   resultEvaluation,
   settledAnalysis,
@@ -161,7 +166,7 @@ export const getAnalysis = new Endpoint(searchedTo(), {
  * work in the background, like the opportunity finder's searches.
  *
  * ```ts
- * useSubscription(getAnalysisBehind, ...(next ? (['stockfish', next] as const) : [null]));
+ * useSearch('stockfish', next ?? null, { behind: true });
  * ```
  */
 export const getAnalysisBehind = getAnalysis.extend({
@@ -178,17 +183,39 @@ function searchedTo(options?: WatchOptions) {
 }
 
 /**
+ * Searches the position after `line` with `search` while its screen is in
+ * front (`useInFront`): each depth goes into the store as it arrives
+ * (`AnalysisManager`), and the search stops once no screen shows the position.
+ * No search or a null line asks for nothing. With `behind`, it waits behind
+ * every search a screen shows (`getAnalysisBehind`). It asks only after
+ * rendering, so the web export, which pre-renders, never starts an engine.
+ *
+ * ```ts
+ * useSearch('stockfish', judged ? line : null);
+ * ```
+ */
+export function useSearch(
+  search: AnalysisSearch | undefined,
+  line: readonly string[] | null,
+  { behind = false } = {},
+) {
+  const asks = useInFront() && search !== undefined && line !== null;
+  useSubscription(
+    behind ? getAnalysisBehind : getAnalysis,
+    ...(asks ? ([search, line] as const) : ([null] as const)),
+  );
+}
+
+/**
  * How `engine` judges the position after `line`, as far as it has got: for
  * Stockfish, the deepest depth its search has finished, which updates as it
  * goes deeper until it's `final`. Undefined until the first depth arrives,
- * and while `line` is null, which asks for nothing (a screen that isn't
- * focused, or the first render, which the web export pre-renders and so
- * must not start an engine; asking starts only after rendering). With
- * `searches` false it only reads what the store has, for a screen that runs
- * its own searches (the review).
+ * and while `line` is null. It searches (`useSearch`, only while its screen
+ * is in front) unless `searches` is false: then it only reads what the store
+ * has, for a screen that runs its own searches (the review).
  *
  * ```ts
- * const analysis = useAnalysis('stockfish', focused ? line : null);
+ * const analysis = useAnalysis('stockfish', line);
  * const best = analysis?.lines[0].uci;
  * ```
  */
@@ -197,8 +224,7 @@ export function useAnalysis(
   line: readonly string[] | null,
   searches = true,
 ): Analysis | undefined {
-  const asked = searches ? line : null;
-  useSubscription(getAnalysis, ...(asked ? ([engine, asked] as const) : ([null] as const)));
+  useSearch(engine, searches ? line : null);
   return useQuery(PositionAnalysis, ...(line ? [analysisKey(engine, line)] : [null]));
 }
 
@@ -209,6 +235,34 @@ export const storedAnalyses = (
   lines: readonly (readonly string[])[],
   state: State<unknown>,
 ) => lines.map((line) => ctrl.get(PositionAnalysis, analysisKey(engine, line), state));
+
+/**
+ * `engine`'s final analysis of the position after each of `lines`
+ * (`finalOnly`), as far as the screen's store has them (`useHeldState`): the
+ * same array until one of them changes. Every depth of every search writes
+ * the store, so what is worked out from it holds through those that finish
+ * none of these.
+ *
+ * ```ts
+ * const analyses = useFinalAnalyses('stockfish', lines);
+ * const labels = useMemo(() => analyses.map(label), [analyses]);
+ * ```
+ */
+export function useFinalAnalyses(
+  engine: EvaluationEngine,
+  lines: readonly (readonly string[])[],
+): readonly (FinalAnalysis | undefined)[] {
+  const ctrl = useController();
+  const state = useHeldState();
+  const finals = storedAnalyses(ctrl, engine, lines, state).map(finalOnly);
+  const [kept, setKept] = useState(finals);
+  if (sameItems(kept, finals)) return kept;
+  setKept(finals);
+  return finals;
+}
+
+const sameItems = <T>(a: readonly T[], b: readonly T[]) =>
+  a.length === b.length && a.every((item, n) => Object.is(item, b[n]));
 
 /**
  * Why `search` of the position after `line` gave up (the engine stopped on

@@ -22,6 +22,7 @@ import {
   topMistakes,
   verdictSearch,
 } from './guidance';
+import type { Lesson } from './lesson';
 import type { BoardIdea, BoardNote } from './mistakes';
 import type { TrapStep } from './opportunityGuide';
 import { type Candidate, engineCandidates } from './select';
@@ -39,9 +40,10 @@ import {
   WITH_RARE,
   withMistakeLine,
   withMoves,
+  quietNote,
   readShippedLesson,
 } from './lesson.fixture';
-import { lessonView, type Pointer, preview, previewedCandidate } from './view';
+import { type LessonView, lessonView, type Pointer, preview, previewedCandidate } from './view';
 
 /** The trap the sample sets, fallen into: the tempting move and the punishing reply. */
 const LANDED = [...TRAP, 'Nxe5', 'Nxe5'];
@@ -83,6 +85,7 @@ function shown(
     refutation,
     quality,
     steps,
+    quiet = false,
   }: {
     pointer?: Pointer;
     lifted?: Candidate['from'];
@@ -96,9 +99,11 @@ function shown(
     refutation?: string;
     quality?: MoveQuality;
     steps?: ReadonlyMap<string, TrapStep>;
+    /** The card's notes name no move (`quietNote`), as most don't: the sample's often name the next. */
+    quiet?: boolean;
   } = {},
 ): Guidance {
-  const view = sampleView(sans);
+  const view = quiet ? quietView(sampleView(sans)) : sampleView(sans);
   const stockfish = engineView(sans, engine);
   // As useLesson does: a pointer previews only the rows the list shows.
   const listed = listedEngineMoves(view, mode, picking, stockfish.top, stockfish.final);
@@ -109,12 +114,21 @@ function shown(
     picking,
     preview: pointer && preview(SAMPLE, view, pointer, listed),
     lifted,
-    engine: stockfish,
+    engine: { ...stockfish, top: listed },
     refutation,
     quality,
     steps,
   });
 }
+
+/** `view` with notes that name no move (`quietNote`). */
+const quietView = (view: LessonView): LessonView => ({
+  ...view,
+  notes: view.notes.map(quietNote),
+  playedFrom: view.playedFrom.map(quietNote),
+  card: view.card.map(quietNote),
+  gaveAway: [],
+});
 
 /** What a guidance shows, in words: candidates by SAN, notes by kind, ideas by type. */
 const summary = (shown: Guidance) => ({
@@ -379,7 +393,12 @@ describe('guidance', () => {
 
   describe('Practice', () => {
     it("hides every hint on the learner's turn, keeping only the move just played", () => {
-      const learner = shown(ADVANCE, 'practice', {}, { pointer: { at: 'row', uci: 'c8f5' } });
+      const learner = shown(
+        ADVANCE,
+        'practice',
+        {},
+        { pointer: { at: 'row', uci: 'c8f5' }, quiet: true },
+      );
       expect(summary(learner)).toEqual({
         candidates: [],
         preview: undefined,
@@ -416,7 +435,7 @@ describe('guidance', () => {
         [...ADVANCE, 'Bf5'],
         'practice',
         { auto: true },
-        { pointer: { at: 'row', uci: 'g1f3' } },
+        { pointer: { at: 'row', uci: 'g1f3' }, quiet: true },
       );
       expect(summary(auto)).toMatchObject({
         candidates: [],
@@ -438,7 +457,7 @@ describe('guidance', () => {
     });
 
     it("shows, right after the learner's move, its notes and then those of the position it was played in", () => {
-      const notes = shown([...ADVANCE, 'Bf5'], 'practice').notes;
+      const notes = shown([...ADVANCE, 'Bf5'], 'practice', {}, { quiet: true }).notes;
       expect(notes.map(({ note, after }) => [note.ideas?.map(({ type }) => type), after])).toEqual([
         [['plan'], keyAfter(...ADVANCE, 'Bf5')],
         [['structure', 'structure'], keyAfter(...ADVANCE)],
@@ -450,7 +469,7 @@ describe('guidance', () => {
       const [trap] = sampleView(TRAP).notes;
       const view = {
         ...sampleView([...TRAP, 'Nxe5']),
-        playedFrom: [{ note: trap.note, after: trap.after }],
+        card: [quietNote({ note: trap.note, after: trap.after })],
       };
       const practice = (showTraps: boolean) =>
         guidance({ picking: false, view, mode: 'practice', switches: { ...ALL_ON, showTraps } })
@@ -470,11 +489,11 @@ describe('guidance', () => {
     it("keeps a hidden trap's note off the card after the learner's move, on the position or the move", () => {
       const [trap] = sampleView(TRAP).notes;
       const after = sampleView([...TRAP, 'Nxe5']);
-      for (const notes of [[{ note: trap.note, after: after.key }], [trap]]) {
+      for (const notes of [[quietNote({ note: trap.note, after: after.key })], [trap]]) {
         const practice = (showTraps: boolean) =>
           guidance({
             picking: false,
-            view: { ...after, notes },
+            view: { ...after, card: notes },
             mode: 'practice',
             switches: { ...ALL_ON, showTraps },
           }).notes;
@@ -485,7 +504,7 @@ describe('guidance', () => {
 
     it('lets only the notes about the position on the board be pointed at', () => {
       // The second note is about the position the move was played in.
-      const practice = shown([...ADVANCE, 'Bf5'], 'practice');
+      const practice = shown([...ADVANCE, 'Bf5'], 'practice', {}, { quiet: true });
       expect(practice.pointable).toEqual([practice.notes[0].note]);
       // Pointing at the other leaves the board as it is.
       const view = sampleView(ADVANCE);
@@ -506,7 +525,10 @@ describe('guidance', () => {
     it("hides the position's own notes on the learner's turn, but not a trap's warning with traps shown", () => {
       // The trap's note as a note about the position, where the importer now puts such notes.
       const view = sampleView(TRAP);
-      const own = { ...view, notes: view.notes.map(({ note, after }) => ({ note, after })) };
+      const own = {
+        ...view,
+        notes: view.notes.map(({ note, after }) => quietNote({ note, after })),
+      };
       const practice = (showTraps: boolean) =>
         guidance({
           picking: false,
@@ -516,7 +538,7 @@ describe('guidance', () => {
         }).notes;
       expect(practice(true)).toHaveLength(1);
       expect(practice(false)).toEqual([]);
-      expect(summary(shown(ADVANCE, 'practice')).notes).toEqual(['move']);
+      expect(summary(shown(ADVANCE, 'practice', {}, { quiet: true })).notes).toEqual(['move']);
     });
 
     it("keeps a previewed reply's next position notes off the card with auto play off, as on the learner's turn", () => {
@@ -643,7 +665,7 @@ describe('guidance', () => {
       ],
     ] as const)('leaves the board as it is for %s, which draws nothing', (_, note) => {
       const view = sampleView(ADVANCE);
-      const withNote = { ...view, notes: [...view.notes, { note, after: view.key }] };
+      const withNote = { ...view, notes: [...view.notes, quietNote({ note, after: view.key })] };
       const pointing = guidance({
         picking: false,
         view: withNote,
@@ -730,7 +752,7 @@ describe('guidance', () => {
       });
       const view = sampleView([...ADVANCE, 'a6']);
       const note = { text: 'Two plans.', ideas: [plan('a7'), plan('b7')] };
-      const two = { ...view, notes: [{ note, after: view.key }] };
+      const two = { ...view, notes: [quietNote({ note, after: view.key })] };
       const drawn = guidance({
         picking: false,
         view: two,
@@ -749,8 +771,8 @@ describe('guidance', () => {
       const view = sampleView([...ADVANCE, 'a6']);
       const before = keyAfter(...ADVANCE);
       const notes = [
-        { note: { text: 'Earlier.', ideas: [plan('b7')] }, after: before },
-        { note: { text: 'Here.', ideas: [plan('a7')] }, after: view.key },
+        quietNote({ note: { text: 'Earlier.', ideas: [plan('b7')] }, after: before }),
+        quietNote({ note: { text: 'Here.', ideas: [plan('a7')] }, after: view.key }),
       ];
       const drawn = guidance({
         picking: false,
@@ -856,6 +878,170 @@ describe('guidance', () => {
   });
 });
 
+describe("in Practice, a note naming the learner's next move", () => {
+  const BERLIN = readShippedLesson('berlin');
+  const BB5 = ['e4', 'e5', 'Nf3', 'Nc6', 'Bb5', 'Nf6'];
+  const RETAKE = /retake with dxc6/;
+  const texts = (shown: Guidance) => shown.notes.map(({ note }) => note.text);
+  const at = (lesson: Lesson, sans: readonly string[], mode: LessonMode, switches = ALL_ON) =>
+    guidance({ view: viewAfter(lesson, [...sans]), mode, switches, picking: false });
+
+  it("waits until the learner has played it, then shows as that move's news", () => {
+    // White's 4.Bxc6 is no marked mistake, but its note names Black's reply.
+    expect(texts(at(BERLIN, [...BB5, 'Bxc6'], 'explore'))).toContainEqual(
+      expect.stringMatching(RETAKE),
+    );
+    expect(texts(at(BERLIN, [...BB5, 'Bxc6'], 'practice'))).not.toContainEqual(
+      expect.stringMatching(RETAKE),
+    );
+    expect(texts(at(BERLIN, [...BB5, 'Bxc6', 'dxc6'], 'practice'))).toContainEqual(
+      expect.stringMatching(RETAKE),
+    );
+  });
+
+  it("stays through the learner's next turn, as the move it was on, then goes", () => {
+    // With auto play on, White's 5.d3 comes at once: the note stays.
+    const next = at(BERLIN, [...BB5, 'Bxc6', 'dxc6', 'd3'], 'practice');
+    expect(next.notes).toContainEqual(
+      expect.objectContaining({
+        ply: 7,
+        holds: [true, false, false],
+        onMove: '4.Bxc6',
+        note: expect.objectContaining({ text: expect.stringMatching(RETAKE) }),
+      }),
+    );
+    expect(texts(at(BERLIN, [...BB5, 'Bxc6', 'dxc6', 'd3', 'Bd6'], 'practice'))).not.toContainEqual(
+      expect.stringMatching(RETAKE),
+    );
+  });
+
+  it('comes back once, within three plies of its card, or two more if it went unread', () => {
+    // On the Advance after 3.e5, Black to move: a note of an earlier card, by the plies it named
+    // the learner's next moves.
+    const view = sampleView(ADVANCE);
+    const back = (ply: number, holds: boolean[], switches = ALL_ON) => {
+      const note = { text: `Card ${ply}.` };
+      const waited = { ...quietNote({ note, after: view.keys[ply] }), givesAway: true, ply, holds };
+      const shown = guidance({
+        view: { ...view, notes: [], gaveAway: [waited] },
+        mode: 'practice',
+        switches,
+        picking: false,
+      });
+      return shown.notes.some((one) => one.note === note);
+    };
+    // Freed after 2...d5: news through Black's turn after 3.e5.
+    expect(back(2, [true, true, false, false])).toBe(true);
+    // Freed after 1...c6 and still free at 2.d4: news through Black's turn then, not now.
+    expect(back(0, [true, true, false, false, true, false])).toBe(false);
+    // Freed after 2.d4, Black's turn, then named again: read then, so not back now.
+    expect(back(1, [true, true, false, true, false])).toBe(false);
+    // Freed after 1...c6, White's turn, and named again at 2.d4: unread, so back now.
+    expect(back(0, [true, true, false, true, true, false])).toBe(true);
+    // With auto play off, that White's turn waited for the learner: read then.
+    expect(back(0, [true, true, false, true, true, false], { ...ALL_ON, auto: false })).toBe(false);
+    // First freed five plies after its card: too late to read as news.
+    expect(back(0, [true, true, true, true, true, false])).toBe(false);
+  });
+
+  it("holds a note of the learner's position that names the learner's move after this one", () => {
+    // After 3.e5: develop the bishop with ...Bf5 first, and play ...e6 after White's reply.
+    const note = { text: 'Bishop out first, then play e6.' };
+    const key = keyAfter(...ADVANCE);
+    const position = SAMPLE.positions[key]!;
+    const lesson = {
+      ...SAMPLE,
+      positions: {
+        ...SAMPLE.positions,
+        [key]: { ...position, notes: [...(position.notes ?? []), note] },
+      },
+    };
+    const shown = (sans: string[]) => at(lesson, [...ADVANCE, ...sans], 'practice').notes;
+    expect(shown(['Bf5']).map((one) => one.note)).not.toContain(note);
+    expect(shown(['Bf5', 'Nf3']).map((one) => one.note)).not.toContain(note);
+    expect(shown(['Bf5', 'Nf3', 'e6'])).toContainEqual(
+      expect.objectContaining({ note, onMove: '3…Bf5' }),
+    );
+  });
+
+  it("keeps a trap's warning with traps shown, even one naming the learner's next move", () => {
+    const view = sampleView(ADVANCE);
+    const warning = quietNote({
+      note: {
+        text: 'Not ...Bg4: White wins with Qb3. Play ...c5 instead.',
+        ideas: [{ type: 'trap', moves: ['c8g4', 'd1b3'], learnerFalls: true }],
+      },
+      after: view.key,
+      before: keyAfter(...MAIN),
+    });
+    const notes = guidance({
+      view: { ...view, notes: [{ ...warning, givesAway: true }] },
+      mode: 'practice',
+      switches: ALL_ON,
+      picking: false,
+    }).notes;
+    expect(notes.map(({ note }) => note)).toContain(warning.note);
+  });
+
+  it("keeps a trap's warning that names no move of the learner's", () => {
+    // White's Ruy Lopez: the warning on 3...Nb4 draws Nxe5 Qg5; its line plays back O-O later.
+    const lesson = readShippedLesson('ruy-lopez');
+    const warning = /Don't grab e5 yet/;
+    expect(texts(at(lesson, ['e4', 'e5', 'Nf3', 'Nc6', 'Bb5', 'Nb4'], 'practice'))).toContainEqual(
+      expect.stringMatching(warning),
+    );
+  });
+
+  it('waits on a reply previewed with auto play off too', () => {
+    const view = viewAfter(BERLIN, BB5);
+    const previewed = preview(BERLIN, view, { at: 'row', uci: uci(...BB5, 'Bxc6') }, []);
+    const shown = (mode: LessonMode) =>
+      texts(
+        guidance({
+          view,
+          mode,
+          switches: { ...ALL_ON, auto: false },
+          picking: false,
+          preview: previewed,
+        }),
+      );
+    expect(shown('explore')).toContainEqual(expect.stringMatching(RETAKE));
+    expect(shown('practice')).not.toContainEqual(expect.stringMatching(RETAKE));
+  });
+
+  it("waits on the other side's turn for the learner's answer to its reply", () => {
+    // White's Anti-Sicilian: after 3.Bc4 the guide warns that 3...Bg4 loses to Bxf7+.
+    const lesson = readShippedLesson('anti-sicilian');
+    const bc4 = ['e4', 'c5', 'Nf3', 'd6', 'Bc4'];
+    const warning = /Bg4 is a common beginner blunder/;
+    const off = { ...ALL_ON, auto: false };
+    expect(texts(at(lesson, bc4, 'explore', off))).toContainEqual(expect.stringMatching(warning));
+    expect(texts(at(lesson, bc4, 'practice', off))).not.toContainEqual(
+      expect.stringMatching(warning),
+    );
+  });
+
+  it("shows on the learner's move after the other side's, unless it names the next one too", () => {
+    // 3...c5's note names 4...Nc6: shown once Black has played it.
+    const strike = /You strike the base/;
+    expect(texts(shown([...ADVANCE, 'c5'], 'practice'))).not.toContainEqual(
+      expect.stringMatching(strike),
+    );
+    expect(texts(shown([...ADVANCE, 'c5', 'dxc5', 'Nc6'], 'practice'))).toContainEqual(
+      expect.stringMatching(strike),
+    );
+    // 3...Bf5's names 4...e6 and 5...c5: after 4...e6, c5 is still to play.
+    const bishop = /Your light bishop gets out/;
+    expect(texts(shown([...ADVANCE, 'Bf5', 'Nf3', 'e6'], 'practice'))).not.toContainEqual(
+      expect.stringMatching(bishop),
+    );
+    // Four plies after its card, once both are played, it would no longer read as news.
+    expect(
+      texts(shown([...ADVANCE, 'Bf5', 'Nf3', 'e6', 'Be2', 'c5'], 'practice')),
+    ).not.toContainEqual(expect.stringMatching(bishop));
+  });
+});
+
 // Black's Berlin: White's 5.Nxe5? is marked, punished by 5...c6 6.Bc4 Qa5+,
 // and the guide's note on it names the trap. 6.Bc4? is marked too, punished by
 // 6...Qa5+ 7.Nc3 Qxe5.
@@ -916,10 +1102,79 @@ describe('a cue', () => {
       expect(cue.candidates).toEqual([]);
     });
 
-    it("shows the answer found after the learner's move, with the mistake's note, through the payoff", () => {
-      const found = at(upTo(10), 'practice');
-      expect(found.opportunity).toMatchObject({ ply: 9, found: true });
-      expect(found.trapIn).toBe('cue');
+    it('holds the note on the mistake while the learner has a move of its line to play', () => {
+      const onMistake = (shown: ReturnType<typeof at>) =>
+        shown.notes.filter(({ before }) => before === keyAfter(...upTo(8)));
+      // "White has fallen into the Mortimer trap; kick the bishop with c6".
+      expect(onMistake(at(upTo(9), 'explore'))).toHaveLength(1);
+      const cue = at(upTo(9), 'practice');
+      expect(onMistake(cue)).toEqual([]);
+      expect(cue.drawn).toEqual([]);
+      // Found, 6...Qa5+ is still to play: nothing names it, on either turn.
+      expect(onMistake(at(upTo(10), 'practice'))).toEqual([]);
+      expect(at(upTo(10), 'practice').mistakeNotes).toEqual([]);
+      // Missed, or the opponent off the line, it shows with the answer, through the learner's next turn.
+      const missed = [...upTo(9), 'a6'];
+      expect(at(missed, 'practice').mistakeNotes).toHaveLength(1);
+      expect(at([...missed, 'Nf3'], 'practice').mistakeNotes).toHaveLength(1);
+      expect(at([...upTo(10), 'Ba4'], 'practice').mistakeNotes).toHaveLength(1);
+      // Explore shows it on the idea card instead.
+      expect(at(missed, 'explore').mistakeNotes).toEqual([]);
+    });
+
+    it("shows a trap's warning on the mistake as traps are shown, before the learner moves and after", () => {
+      // The Italian's 4...Nxe4? is marked; its note warns that 5.Nxf7 falls into a trap.
+      const italian = readShippedLesson('italian');
+      const nxe4 = ['e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Nf6', 'Ng5', 'Nxe4'];
+      const warnings = (sans: string[], showTraps: boolean, on: 'notes' | 'mistakeNotes') => {
+        const line = uciLine(...sans);
+        const view = lessonView({ lesson: italian, line, ply: line.length, opponent: 1500 });
+        const shown = guidance({
+          view,
+          mode: 'practice',
+          switches: { ...ALL_ON, showTraps },
+          picking: false,
+        });
+        return shown[on].filter(({ note }) =>
+          note.ideas?.some((idea) => idea.type === 'trap' && idea.learnerFalls),
+        );
+      };
+      expect(warnings(nxe4, true, 'notes')).not.toEqual([]);
+      expect(warnings(nxe4, false, 'notes')).toEqual([]);
+      // Missed, the result card shows it the same way.
+      expect(warnings([...nxe4, 'd3'], true, 'mistakeNotes')).not.toEqual([]);
+      expect(warnings([...nxe4, 'd3'], false, 'mistakeNotes')).toEqual([]);
+    });
+
+    it("holds it too on the mistake previewed as the opponent's reply, with auto play off", () => {
+      const line = uciLine(...upTo(8));
+      const view = lessonView({ lesson: BERLIN, line, ply: line.length, opponent: 1500 });
+      const pointer = { at: 'row', uci: uci(...upTo(9)) } as const;
+      const previewed = preview(BERLIN, view, pointer, []);
+      const shown = (mode: LessonMode) =>
+        guidance({
+          view,
+          mode,
+          switches: { ...ALL_ON, auto: false },
+          picking: false,
+          preview: previewed,
+        }).notes.filter(({ before }) => before === view.key);
+      expect(shown('explore')).toHaveLength(1);
+      expect(shown('practice')).toEqual([]);
+    });
+
+    it("holds the other side's trap while the learner has one of its moves to play", () => {
+      // After 5...c6, and after 6.Bc4, the Mortimer trap's card would say "...Qa5+ comes next".
+      expect(at(upTo(11), 'explore').trap).toBeDefined();
+      expect(at(upTo(10), 'practice').trap).toBeUndefined();
+      expect(at(upTo(11), 'practice').trap).toBeUndefined();
+      // 6.Bc4's own trap waits for 7...Qxe5, then shows with the cue that 6...Qa5+ answers.
+      expect(at(upTo(12), 'practice').trap).toBeUndefined();
+      expect(at(PAST_BC4, 'practice').trapIn).toBe('cue');
+    });
+
+    it("shows the answer found after the learner's move, through the payoff", () => {
+      expect(at(upTo(10), 'practice').opportunity).toMatchObject({ ply: 9, found: true });
       expect(at(upTo(12), 'practice').opportunity).toMatchObject({ found: true });
     });
 
@@ -992,6 +1247,35 @@ describe('a cue', () => {
         board: keyAfter(...upTo(11)),
         answer: uci(...upTo(12)),
       });
+    });
+
+    it("tells a payoff move missed after the answer, as news of the miss until the learner's next turn", () => {
+      const nc3 = PAST_BC4.slice(0, 13);
+      const missed = [...nc3, 'Qd8'];
+      expect(at(missed, 'practice')).toMatchObject({
+        opportunity: { found: true },
+        missedPayoff: { key: keyAfter(...nc3), uci: uci(...PAST_BC4) },
+      });
+      expect(at([...missed, 'Nf3'], 'practice').missedPayoff).toBeDefined();
+      expect(at([...missed, 'Nf3', 'h6'], 'practice').opportunity).toBeUndefined();
+      // Stepped back before the miss, or the payoff played, there is none.
+      expect(at(missed, 'practice', 13).missedPayoff).toBeUndefined();
+      expect(at(PAST_BC4, 'practice').missedPayoff).toBeUndefined();
+      // Explore tells the line in its acts instead.
+      expect(at(missed, 'explore').missedPayoff).toBeUndefined();
+    });
+
+    it('takes a move the guide books in place of the payoff as no miss', () => {
+      const nc3 = PAST_BC4.slice(0, 13);
+      const qd8 = uci(...nc3, 'Qd8');
+      const booked = withMoves(BERLIN, keyAfter(...nc3), (moves) => [
+        ...moves,
+        { uci: qd8, book: true },
+      ]);
+      const view = viewAfter(booked, [...nc3, 'Qd8']);
+      const shown = guidance({ view, mode: 'practice', switches: ALL_ON, picking: false });
+      expect(shown.opportunity).toMatchObject({ found: true });
+      expect(shown.missedPayoff).toBeUndefined();
     });
 
     it('keeps the marks off while the learner has a payoff move to find', () => {

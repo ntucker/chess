@@ -12,9 +12,7 @@ import { themes } from '@/theme/theme';
 import { NoticeRow } from './NoticeRow';
 
 // Its font needs Expo's asset registry, which the web preset doesn't resolve.
-jest.mock('@expo/vector-icons/Ionicons', () => () => null);
-// The sheet's screen is in front.
-jest.mock('expo-router', () => ({ useIsFocused: () => true }));
+jest.mock('@/components/Icon', () => ({ Icon: () => null }));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 

@@ -1,4 +1,3 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import {
   a11yValue,
   Pressable,
@@ -20,6 +19,7 @@ import { pieceColors } from '@/theme/pieceColors';
 
 import { CapturesChip } from './CapturesChip';
 import { Tip } from './Tip';
+import { Icon } from '@/components/Icon';
 
 interface Props {
   readonly name: string;
@@ -196,11 +196,7 @@ function Disc({
           {pointed(state) ? (
             // A narrow page's dot has no room for it, and no pointer to hover.
             <View {...part('wide-only')}>
-              <Ionicons
-                name="swap-vertical"
-                size={SWAP_ICON}
-                color={pieceColors[opposite(color)]}
-              />
+              <Icon name="swap-vertical" size={SWAP_ICON} color={pieceColors[opposite(color)]} />
             </View>
           ) : null}
         </>

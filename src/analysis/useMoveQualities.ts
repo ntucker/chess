@@ -1,9 +1,8 @@
-import { StateContext, useController, useSubscription } from '@data-client/react';
-import { use } from 'react';
+import { useMemo } from 'react';
 
-import { type EvaluationEngine, finalOnly } from '@/evaluation/evaluation';
+import type { EvaluationEngine } from '@/evaluation/evaluation';
 import type { Ply } from '@/game/replay';
-import { getAnalysis, storedAnalyses } from '@/resources/analysis';
+import { useFinalAnalyses, useSearch } from '@/resources/analysis';
 
 import { type BookLabels, labelMove, type MoveQuality, refutation } from './quality';
 
@@ -14,6 +13,8 @@ export interface MoveJudgements {
   /** `refutations[n]` punishes that move (`refutation`), from the same analyses. */
   readonly refutations: readonly (string | undefined)[];
 }
+
+const NO_BOOK: BookLabels = [];
 
 /**
  * Each move's label, from `engine`'s final analyses of the positions before
@@ -32,8 +33,7 @@ export interface MoveJudgements {
  * Only the move leading to `plies[shown]` (the board's) asks for its
  * analyses: a search takes seconds on a phone, and the engine runs the
  * newest request first. The other labels fill in as the board shows each
- * move. A `shown` of null asks for nothing, as for a screen behind another,
- * whose positions would otherwise keep the engine busy.
+ * move. Behind another screen it asks for nothing (`useSearch`).
  *
  * ```ts
  * const { qualities } = useMoveQualities(plies, ply, 'stockfish', bookMoves(lesson, moves));
@@ -41,38 +41,40 @@ export interface MoveJudgements {
  */
 export function useMoveQualities(
   plies: readonly Ply[],
-  shown: number | null,
+  shown: number,
   engine: EvaluationEngine,
-  book: BookLabels = [],
+  book: BookLabels = NO_BOOK,
 ): MoveJudgements {
-  const state = use(StateContext);
-  const ctrl = useController();
-  const moves = plies.slice(1).map(({ move }) => move!.uci);
+  const moves = useMemo(() => plies.slice(1).map(({ move }) => move!.uci), [plies]);
   // The moves before each position: `lines[n]` leads to `plies[n]`.
-  const lines = plies.map((_, n) => moves.slice(0, n));
+  const lines = useMemo(() => plies.map((_, n) => moves.slice(0, n)), [plies, moves]);
   // The board's ply, when its move is one to judge.
-  const judgedPly = shown !== null && shown > 0 && !book[shown - 1] ? shown : undefined;
-  /** Asks for the position `offset` plies from the board's, if its move is judged. */
-  const args = (offset: number) =>
-    judgedPly === undefined ? ([null] as const) : ([engine, lines[judgedPly + offset]] as const);
+  const judgedPly = shown > 0 && !book[shown - 1] ? shown : undefined;
+  /** The line to the position `offset` plies from the board's, if its move is judged. */
+  const judgedLine = (offset: number) =>
+    judgedPly === undefined ? null : lines[judgedPly + offset];
   // The position before first: the engine searches the newest asked for, the board's.
-  useSubscription(getAnalysis, ...args(-1));
-  useSubscription(getAnalysis, ...args(0));
-  const analyses = storedAnalyses(ctrl, engine, lines, state).map(finalOnly);
-  // No legal-move counts here, so a forced move waits for its own search,
-  // which labels it best; the review counts them and labels it at once.
-  const qualities = moves.map(
-    (uci, n) =>
-      labelMove({
-        uci,
-        mover: plies[n].turn,
-        book: book[n],
-        before: analyses[n],
-        after: analyses[n + 1],
-      })?.quality,
-  );
-  const refutations = qualities.map((quality, n) =>
-    refutation(quality, analyses[n + 1], plies[n].turn),
-  );
-  return { qualities, refutations };
+  useSearch(engine, judgedLine(-1));
+  useSearch(engine, judgedLine(0));
+  const analyses = useFinalAnalyses(engine, lines);
+  // The same arrays through every depth of a search, so a screen given them
+  // redraws only when a label arrives.
+  return useMemo(() => {
+    // No legal-move counts here, so a forced move waits for its own search,
+    // which labels it best; the review counts them and labels it at once.
+    const qualities = moves.map(
+      (uci, n) =>
+        labelMove({
+          uci,
+          mover: plies[n].turn,
+          book: book[n],
+          before: analyses[n],
+          after: analyses[n + 1],
+        })?.quality,
+    );
+    const refutations = qualities.map((quality, n) =>
+      refutation(quality, analyses[n + 1], plies[n].turn),
+    );
+    return { qualities, refutations };
+  }, [moves, plies, book, analyses]);
 }

@@ -6,7 +6,6 @@ import {
   useLoading,
   useSuspense,
 } from '@data-client/react';
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { oklch } from '@reactive/silk-core/color';
 import {
   Input,
@@ -19,15 +18,7 @@ import {
   useTheme,
 } from '@reactive/silk-native';
 import { Link } from 'expo-router';
-import {
-  type ComponentProps,
-  type ReactNode,
-  useCallback,
-  useEffect,
-  useEffectEvent,
-  useMemo,
-  useState,
-} from 'react';
+import { type ReactNode, useCallback, useEffect, useEffectEvent, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { BrowserOnly } from '@/components/BrowserOnly';
@@ -56,6 +47,7 @@ import { positionHref } from '@/review/address';
 import { pieceColors } from '@/theme/pieceColors';
 import { fonts } from '@/theme/theme';
 import { plural } from '@/words';
+import { Icon, type IconName } from '@/components/Icon';
 
 /**
  * Whether a button can read the clipboard: only a browser lets it (a phone
@@ -581,7 +573,7 @@ function GameRow({ game, side }: { readonly game: ImportedGame; readonly side: C
           </View>
           <View style={styles.end}>
             {game.speed ? (
-              <Ionicons
+              <Icon
                 name={SPEED_ICON[game.speed]}
                 size={16}
                 color={color.textSecondary}
@@ -644,7 +636,7 @@ const BADGES: Record<Mood, { text: string; name: string; tone: (color: SemanticC
     lost: { text: '0', name: 'Lost', tone: (color) => color.tones.neutral.subtle },
   };
 
-const SPEED_ICON: Record<Speed, ComponentProps<typeof Ionicons>['name']> = {
+const SPEED_ICON: Record<Speed, IconName> = {
   bullet: 'rocket-outline',
   blitz: 'flash-outline',
   rapid: 'timer-outline',

@@ -36,9 +36,7 @@ function mockStandIns() {
 jest.mock('@/analysis/useMoveQualities', () => mockStandIns().moveQualities);
 jest.mock('@/resources/analysis', () => mockStandIns().analysis);
 jest.mock('@/resources/opponent', () => mockStandIns().opponent);
-let mockFocused = true;
 const mockPush = jest.fn();
-jest.mock('expo-router', () => ({ useIsFocused: () => mockFocused }));
 jest.mock('@/components/navigation', () => ({ usePushUnlessNavigating: () => mockPush }));
 jest.mock('@/engine/demand', () => mockStandIns().demand);
 const mockClose = jest.fn();
@@ -143,7 +141,6 @@ afterEach(async () => {
   mockFetchIfStale.mockClear();
   mockUseFinder.mockClear();
   mockPush.mockClear();
-  mockFocused = true;
   mockAccounts = undefined;
 });
 
@@ -219,17 +216,6 @@ describe('useLessonScreen', () => {
       source: { from: 'maia', rating: 1500 },
       lesson: CARO_KANN,
     });
-    // A screen pushed on top: the finder asks for nothing until it is in front again.
-    mockFocused = false;
-    await act(async () =>
-      root!.render(
-        <LessonIndexContext value={FIXTURE_INDEX}>
-          <Screen picked={CARO_KANN} start={uciLine('e4', 'c6', 'd4')} />
-        </LessonIndexContext>,
-      ),
-    );
-    expect(mockUseFinder).toHaveBeenLastCalledWith(undefined);
-    expect(shown().opportunities!.finder.from).toBe('here');
   });
 
   it('opens an opportunity at its own address, so Back returns to the game', async () => {

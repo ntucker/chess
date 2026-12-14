@@ -1,4 +1,3 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { Inline, Pressable, Surface, Text, useTheme } from '@reactive/silk-native';
 import { useEffect, useEffectEvent, useRef } from 'react';
 import {
@@ -21,6 +20,7 @@ import { Eyebrow } from './Eyebrow';
 import { Notation } from './Notation';
 import { NotationSwitch } from './NotationSwitch';
 import { QualityBadge } from './QualityBadge';
+import { Icon } from '@/components/Icon';
 
 interface Props {
   /** Every position of the game; `plies[n]` follows the nth move. */
@@ -177,14 +177,14 @@ function Row({
           { backgroundColor: pressed || hovered ? hoverFill : fill },
         ]}
       >
-        {trap && <Ionicons name="warning" size={BADGE_SIZE - 2} color={ink} />}
+        {trap && <Icon name="warning" size={BADGE_SIZE - 2} color={ink} />}
         <Text role="body" style={[styles.san, { color: ink }]}>
           <Notation>{san}</Notation>
         </Text>
         {quality && <QualityBadge quality={quality} size={BADGE_SIZE} />}
         {unjudged === 'waiting' && <View style={[styles.ring, { borderColor: markInk }]} />}
         {unjudged === 'failed' && (
-          <Ionicons name="alert-circle-outline" size={BADGE_SIZE} color={markInk} />
+          <Icon name="alert-circle-outline" size={BADGE_SIZE} color={markInk} />
         )}
       </Pressable>
     );

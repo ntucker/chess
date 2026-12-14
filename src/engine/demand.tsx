@@ -9,6 +9,7 @@ import {
   useState,
 } from 'react';
 
+import { useInFront } from '@/context/inFront';
 import { requireProvider } from '@/context/requireProvider';
 import { isPatricia } from '@/opponent/opponent';
 import { useSettings } from '@/settings/SettingsProvider';
@@ -31,9 +32,9 @@ const DemandContext = createContext<Dispatch<SetStateAction<Screens>> | null>(nu
 /**
  * Runs each engine while something needs it: Stockfish lite while the
  * evaluation bar or the opponent uses it, or a screen calls
- * `useNeedsStockfish(true)` (a lesson, which always labels moves with it),
+ * `useNeedsStockfish()` (a lesson, which always labels moves with it),
  * full Stockfish while it's the opponent, and Patricia while it's the
- * opponent or a screen calls `useNeedsPatricia(true)`. Once
+ * opponent or a screen calls `useNeedsPatricia()`. Once
  * nothing needs one, it stops after `KEEP_MS`, which frees its memory. The
  * root layout renders it once around every screen, with `<StockfishHost />`
  * as `liteHost`, `<FullStockfishHost />` as `fullHost` and `<PatriciaHost />` as
@@ -81,23 +82,25 @@ function useKept(needed: boolean): boolean {
 }
 
 /**
- * Keeps Stockfish running while `needed`, beside what the settings ask for.
- * A screen whose requests need it says so here rather than the root guessing
- * from routes.
+ * Keeps Stockfish running while `needed` and the screen is in front
+ * (`useInFront`), beside what the settings ask for. A screen whose requests
+ * need it says so here rather than the root guessing from routes.
  */
-export const useNeedsStockfish = (needed: boolean) => useNeeds('stockfish', needed);
+export const useNeedsStockfish = (needed = true) => useNeeds('stockfish', needed);
 
 /** Keeps Patricia running while `needed`, beside what the settings ask for, as `useNeedsStockfish` does Stockfish. */
-export const useNeedsPatricia = (needed: boolean) => useNeeds('patricia', needed);
+export const useNeedsPatricia = (needed = true) => useNeeds('patricia', needed);
 
-/** Counts the calling screen among those that need `engine` while `needed`. */
+/** Counts the calling screen among those that need `engine` while `needed` and in front. */
 function useNeeds(engine: Needed, needed: boolean) {
   const setScreens = requireProvider(use(DemandContext), 'EnginesWhileNeeded');
+  const inFront = useInFront();
+  const counts = needed && inFront;
   useEffect(() => {
-    if (!needed) return;
+    if (!counts) return;
     const add = (by: number) =>
       setScreens((screens) => ({ ...screens, [engine]: screens[engine] + by }));
     add(1);
     return () => add(-1);
-  }, [engine, needed, setScreens]);
+  }, [engine, counts, setScreens]);
 }

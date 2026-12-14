@@ -1,4 +1,3 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { Pressable, Stack, Surface, Text, useTheme } from '@reactive/silk-native';
 import { type Href, Link } from 'expo-router';
 import type { ReactNode } from 'react';
@@ -17,6 +16,7 @@ import type { Uci } from '@/lesson/lesson';
 import type { ComparedMove, Comparison } from '@/review/comparison';
 import { type Answer, ANSWER_OWNERS, type GuideAnswer, type Try } from '@/review/retry';
 import { fonts } from '@/theme/theme';
+import { Icon } from '@/components/Icon';
 
 interface Props {
   /** Whose move it is: the learner's, or the opponent's. */
@@ -174,7 +174,7 @@ function HiddenRow({ until }: { readonly until: NonNullable<Props['hidden']> }) 
       }
     >
       <View style={[styles.row, styles.hidden]}>
-        <Ionicons name="eye-off-outline" size={16} color={muted} />
+        <Icon name="eye-off-outline" size={16} color={muted} />
         <Text role="caption" tone="secondary">
           Other moves hidden
         </Text>
@@ -271,7 +271,7 @@ function PlayOn({ href }: { readonly href: Href }) {
     <Tip tip="A new game from the corrected position, against the same opponent. Back returns to the review.">
       <Link href={href} onPress={onPlainPress(() => push(href))}>
         <View style={styles.playOn}>
-          <Ionicons name="play-outline" size={16} color={theme.semantic.color.tones.accent.text} />
+          <Icon name="play-outline" size={16} color={theme.semantic.color.tones.accent.text} />
           <Text role="body" tone="accent" style={styles.link}>
             Play on from here
           </Text>

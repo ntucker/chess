@@ -6,12 +6,13 @@ import { positionHash } from '@/progress/progress';
 import { cleanLineEnds, linePlace, walkClean } from './cleanRun';
 import { countedBranches, guideWalk, sourceWalk, walkTraps } from './guideWalk';
 import type { Lesson, SetupNode } from './lesson';
-import { keyAfter, readShippedLesson, uci, uciLine, withMoves } from './lesson.fixture';
+import { keyAfter, readShippedLesson, uci, uciLine, viewAfter, withMoves } from './lesson.fixture';
 import { guideMarks, steering } from './marks';
 import { guideOrder } from './mistakes';
+import { lessonOpponent } from './opponent';
 import { BC5, START, storingLines } from './opportunityGuide.fixture';
 import { type GuideReply, guideOf, guideRows, opportunityGuide } from './opportunityGuide';
-import { bookMoves, candidates } from './select';
+import { bookMoves, candidates, lineKeys } from './select';
 import { setupTree } from './setupTree';
 
 const STAFFORD = readShippedLesson('stafford');
@@ -30,7 +31,8 @@ const BE3_TO_QXG4 = [
 /** The line ends a clean run reaches through the board after `sans`. */
 const endsAfter = (sans: string[]) => cleanLineEnds(WALK, keyAfter(...BC5, ...sans));
 
-const movesAt = (sans: string[]) => WALK.positions[keyAfter(...sans)]?.moves.map(({ uci }) => uci);
+const movesAt = (sans: string[], walk = WALK) =>
+  walk.positions[keyAfter(...sans)]?.moves.map(({ uci }) => uci);
 
 describe('guideWalk', () => {
   it("keeps the lesson's book move beside the guide's: 6.Be2 Ng4 is guided, 6…h5 book", () => {
@@ -133,6 +135,46 @@ describe('guideWalk', () => {
   });
 });
 
+describe("a walk's notes", () => {
+  const BERLIN = readShippedLesson('berlin');
+  const CASTLED = ['e4', 'e5', 'Nf3', 'Nc6', 'Bb5', 'Nf6', 'O-O'];
+  /** The route to the "Bishop pin on d5" set-up. */
+  const PIN = [
+    ...[...CASTLED, 'Nxe4', 'Bxc6', 'dxc6', 'Re1', 'Nd6', 'Nxe5', 'Be7', 'd4', 'O-O'],
+    ...['Bf4', 'Re8', 'Nd2', 'Bf8', 'Qf3', 'Be6'],
+  ];
+  const walk = guideWalk(BERLIN, opportunityGuide(BERLIN, keyAfter(...PIN), 0)!);
+  const notesAfter = (lesson: Lesson, sans: string[]) =>
+    viewAfter(lesson, sans).notes.map(({ note }) => note);
+
+  it("draw the lesson's traps, moves the walk doesn't play too: 4.O-O names 4…a6?", () => {
+    const a6 = uci(...CASTLED, 'a6');
+    expect(movesAt(CASTLED, walk)).not.toContain(a6);
+    const notes = notesAfter(walk, CASTLED);
+    expect(notes).toEqual(notesAfter(BERLIN, CASTLED));
+    expect(notes.flatMap(({ ideas = [] }) => ideas)).toContainEqual(
+      expect.objectContaining({ type: 'trap', moves: expect.arrayContaining([a6]) }),
+    );
+  });
+
+  it("draw the walk's line where the walk plays the mark: 6.dxe5? Qxd1+, as the run plays it", () => {
+    const caroKann = readShippedLesson('caro-kann');
+    const e5 = ['e4', 'c6', 'd4', 'd5', 'Nd2', 'dxe4', 'Nxe4', 'Bf5', 'Nc5', 'e5'];
+    const caroWalk = guideWalk(caroKann, opportunityGuide(caroKann, keyAfter(...e5), 0)!);
+    const dxe5 = uciLine(...e5, 'dxe5', 'Qxd1+').slice(e5.length);
+    // The lesson's line goes on (7.Kxd1 Bc5 …); the walk's, which the run plays, stops there.
+    expect(notesAfter(caroKann, e5).flatMap(({ ideas = [] }) => ideas)).toContainEqual(
+      expect.objectContaining({
+        type: 'trap',
+        moves: expect.arrayContaining([...dxe5, uci(...e5, 'dxe5', 'Qxd1+', 'Kxd1')]),
+      }),
+    );
+    expect(notesAfter(caroWalk, e5).flatMap(({ ideas = [] }) => ideas)).toContainEqual(
+      expect.objectContaining({ type: 'trap', moves: dxe5 }),
+    );
+  });
+});
+
 describe('guideMarks', () => {
   it('passes a branch once every line end that counts below it is passed', () => {
     const bg5 = GUIDE.replies.find(({ move }) => move.san === 'Bg5')!;
@@ -166,7 +208,7 @@ describe('steering in a guide', () => {
   const choose = (passed: string[], sans: string[], byTraps = false) =>
     steering(WALK, { seen: [], passed }, run, byTraps ? () => walkTraps(WALK) : undefined)!(
       candidates(WALK, keyAfter(...sans), BAND_1400),
-      keyAfter(...sans),
+      lineKeys(uciLine(...sans)),
     )?.san;
 
   it('plays the move before the entering move, the only one the walk has there', () => {
@@ -218,6 +260,36 @@ describe('steering in a guide', () => {
     walkClean(WALK, be2.after, (key) => (ends.push(positionHash(key)), true));
     expect(choose([], BC5)).toBe('Be2');
     expect(choose(ends, BC5)).toBe('h3');
+  });
+
+  it('never steers back to a position the game has passed', async () => {
+    const evans = readShippedLesson('evans-gambit');
+    const band = evans.popularity!.ratingBands.indexOf(1400);
+    const nb5 = [
+      ...['e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Bc5', 'b4', 'Bxb4', 'c3', 'Ba5', 'd4', 'exd4'],
+      ...['Qb3', 'Qe7', 'O-O', 'Bb6', 'cxd4', 'Nxd4', 'Nxd4', 'Bxd4', 'Nc3', 'Nf6', 'Nb5'],
+      ...['d5', 'exd5'],
+    ];
+    const walk = guideWalk(evans, opportunityGuide(evans, keyAfter(...nb5), band)!);
+    // After 17.Ba3, 17...Qe5 would come back to the position after 15...Qe5.
+    const line = [...nb5, 'Bxa1', 'Ba3', 'Qe4', 'Rxa1', 'Qe5', 'Bb2', 'Qe7', 'Ba3'];
+    const keys = lineKeys(uciLine(...line));
+    const key = keys.at(-1)!;
+    const replies = candidates(walk, key, band);
+    expect(replies[0].san).toBe('Qe5');
+    expect(keys).toContain(replies[0].next);
+    const steer = steering(walk, { seen: [], passed: [] }, run)!;
+    expect(steer(replies, keys)?.san).toBe('Qd7');
+    // A game that hadn't been there would take 17...Qe5's lines first.
+    expect(steer(replies, [key])?.san).toBe('Qe5');
+    // With every line passed, it still keeps out of a repetition.
+    const done = cleanLineEnds(walk, keys[0]).map(positionHash);
+    expect(steering(walk, { seen: [], passed: done }, run)!(replies, keys)?.san).toBe('Qd7');
+    // Outside a clean run, the opponent keeps out of it too.
+    const opponent = lessonOpponent(walk, 1400, { id: 'engine', name: '', reply: async () => '' });
+    expect(await opponent.reply(uciLine(...line))).toBe(
+      replies.find(({ san }) => san === 'Qd7')!.move.uci,
+    );
   });
 });
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from '@jest/globals';
 
 import { Chess } from 'chessops/chess';
-import { INITIAL_FEN } from 'chessops/fen';
+import { type FenOpts, INITIAL_FEN, makeFen } from 'chessops/fen';
 import type { NormalMove } from 'chessops/types';
 import { makeUci, parseSquare, parseUci } from 'chessops/util';
 
@@ -100,7 +100,24 @@ describe('playMove', () => {
   });
 });
 
+// What chessops writes for `pos`, which replay's FENs and positionKey match.
+const chessopsFen = (pos: Chess, opts?: FenOpts) => makeFen(pos.toSetup(), opts);
+
 describe('replay', () => {
+  it('writes the FENs chessops writes, move counters clamped as toSetup clamps them', () => {
+    // A halfmove clock past toSetup's 150, a legal en passant capture not
+    // taken, castling, and a full move count past 9999.
+    const start = parsePosition('4k3/3p4/8/4P3/8/8/8/R3K2R b KQ - 170 9998')!;
+    const line = ['d7d5', 'e1g1', 'e8d7', 'a1a7'];
+    const pos = start.clone();
+    const fens = [chessopsFen(pos)];
+    for (const uci of line) {
+      pos.play(parseUci(uci)!);
+      fens.push(chessopsFen(pos));
+    }
+    expect(replay(line, start).map((ply) => ply.fen)).toEqual(fens);
+  });
+
   it('returns a position per move, with SAN', () => {
     const plies = replay(['e2e4', 'e7e5', 'g1f3']);
     expect(plies.map((p) => p.move?.san)).toEqual([undefined, 'e4', 'e5', 'Nf3']);
@@ -126,6 +143,29 @@ describe('replay', () => {
     expect(replay(['a1a8'], start)[1].move?.san).toBe('Ra8+');
     expect(lineSans(['a1a8'], start)).toEqual(['Ra8+']);
     expect(positionKey(start)).toBe(key);
+  });
+});
+
+describe('positionKey', () => {
+  it('writes what chessops writes, en passant only where a capture there is legal', () => {
+    const lines: [fen: string, line: string[]][] = [
+      [INITIAL_FEN, []],
+      // An en passant capture is legal and not taken; a double step no pawn attacks.
+      [INITIAL_FEN, ['e2e4', 'g8f6', 'e4e5', 'd7d5', 'a2a3', 'h7h5']],
+      // The pawn that attacks the square can't take: the rook would check its king.
+      ['8/2p5/8/KP5r/8/8/8/7k b - - 0 1', ['c7c5']],
+      // Castling rights lost one rook at a time; a promotion that takes the queen.
+      [INITIAL_FEN, ['h2h4', 'a7a5', 'h1h3', 'a8a6', 'g1f3', 'g8f6', 'e2e3', 'e7e6', 'f1e2']],
+      [INITIAL_FEN, ['b2b4', 'h7h5', 'b4b5', 'h5h4', 'b5b6', 'h4h3', 'b6c7', 'h3g2', 'c7d8q']],
+    ];
+    for (const [fen, line] of lines) {
+      const pos = parsePosition(fen)!;
+      expect(positionKey(pos)).toBe(chessopsFen(pos, { epd: true }));
+      for (const uci of line) {
+        pos.play(parseUci(uci)!);
+        expect(positionKey(pos)).toBe(chessopsFen(pos, { epd: true }));
+      }
+    }
   });
 });
 

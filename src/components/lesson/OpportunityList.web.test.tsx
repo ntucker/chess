@@ -25,9 +25,7 @@ import { type OpenedOpportunity, OpportunityPanel } from './OpportunityPanel';
 import { pointer, press } from './pointing.fixture';
 
 // Its font needs Expo's asset registry too.
-jest.mock('@expo/vector-icons/Ionicons', () => () => null);
-// An opened guide closes with Escape while the screen is in front.
-jest.mock('expo-router', () => ({ useIsFocused: () => true }));
+jest.mock('@/components/Icon', () => ({ Icon: () => null }));
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const SHIPPED = readShippedLesson('stafford');
@@ -662,9 +660,7 @@ describe('a set-up with stored lines (plan, piece 6)', () => {
     const hxg4 = positionAfter(
       uciLine(...BC5, 'Be2', 'Ng4', 'O-O', 'h5', 'h3', 'Qd6', 'Bxg4', 'hxg4'),
     );
-    const reached = opportunityGuide(GUIDED, key, BAND)!
-      .nested.map(({ next }) => next)
-      .filter((next) => listed.has(next));
+    const reached = opportunityGuide(GUIDED, key, BAND)!.nested.filter((next) => listed.has(next));
     expect(reached).toContain(hxg4);
     const labels = render({ lesson: GUIDED }, (host) =>
       [...host.querySelectorAll<HTMLElement>('[role="button"]')].map(

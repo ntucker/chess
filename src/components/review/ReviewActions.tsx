@@ -1,4 +1,3 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { Button } from '@reactive/silk-native';
 import type { ComponentProps } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -9,6 +8,7 @@ import { ANSWER_OWNERS } from '@/review/retry';
 import { TOUCH_TARGET } from '@/theme/touch';
 
 import type { ReviewView } from './reviewView';
+import { Icon } from '@/components/Icon';
 
 type Props = Pick<ReviewView, 'ply' | 'nextMoment' | 'goto' | 'moment' | 'retry' | 'showAnswer'>;
 
@@ -75,7 +75,7 @@ export function ReviewActionBar(props: Props) {
             accessibilityLabel={tip}
             style={styles.barButton}
           >
-            <Ionicons name={icon} size={16} />
+            <Icon name={icon} size={16} />
             {` ${name}`}
           </Button>
         </Tip>
@@ -111,7 +111,7 @@ function NextMoment({
       style={style}
     >
       {`${short ? word : name} `}
-      <Ionicons name="arrow-forward" size={15} />
+      <Icon name="arrow-forward" size={15} />
     </Button>
   );
 }

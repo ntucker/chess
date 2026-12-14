@@ -11,8 +11,7 @@ import { Sheet } from './Sheet';
 import { useScreenKeys } from './useScreenKeys';
 
 // Its font needs Expo's asset registry, which the web preset doesn't resolve.
-jest.mock('@expo/vector-icons/Ionicons', () => () => null);
-jest.mock('expo-router', () => ({ useIsFocused: () => true }));
+jest.mock('@/components/Icon', () => ({ Icon: () => null }));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 

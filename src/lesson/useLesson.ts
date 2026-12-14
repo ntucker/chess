@@ -8,20 +8,26 @@
  * mistake, and the board. Where the opponent plays its own moves
  * (`opponentPlays`) the learner moves their own side; elsewhere, either.
  */
-import { StateContext, useController, useSubscription, useSuspense } from '@data-client/react';
-import { useIsFocused } from 'expo-router';
-import { use, useDeferredValue, useEffect, useMemo, useRef } from 'react';
+import { useController, useSuspense } from '@data-client/react';
+import { use, useCallback, useDeferredValue, useEffect, useMemo, useRef } from 'react';
 
 import { type EngineVerdict, engineVerdict } from '@/analysis/quality';
 import type { Square } from '@/board/drawing';
 import type { Drag } from '@/board/pointer';
 import type { BoardProps } from '@/components/Board';
 import { haptic } from '@/components/haptics';
+import { useHeldState } from '@/context/inFront';
 import { useNeedsStockfish } from '@/engine/demand';
 import { dropMove, parsePositionKey } from '@/game/replay';
 import { type GameStore, useGame, useShownLine } from '@/game/useGame';
 import { finalOnly, isFinal } from '@/evaluation/evaluation';
-import { analysisError, getAnalysis, storedAnalyses, useAnalysis } from '@/resources/analysis';
+import {
+  analysisError,
+  storedAnalyses,
+  useAnalysis,
+  useFinalAnalyses,
+  useSearch,
+} from '@/resources/analysis';
 import { payoffReplies } from '@/opportunity/cue';
 import { gameOpponent, useWarmOpponent } from '@/resources/opponent';
 import { hasMark, UNTOUCHED } from '@/progress/progress';
@@ -65,7 +71,7 @@ import { samePointer } from './peek';
 import { beforeSideMoves, moveKinds, opponentPlays } from './practice';
 import type { ScreenStore } from './screen';
 import { bookMoves, type Candidate, engineCandidates } from './select';
-import { lessonView, type OpportunityPreview, type Pointer, preview, type ShownNote } from './view';
+import { lessonView, type NotePlace, type OpportunityPreview, type Pointer, preview } from './view';
 
 /** No moves that serve an opportunity, the same each render. */
 const NO_STEPS: ReadonlyMap<Uci, TrapStep> = new Map();
@@ -91,9 +97,9 @@ export interface Playing {
 export interface Playback {
   readonly playing?: Playing;
   /** Which kind of idea of `note` can play back now, if any. */
-  readonly playable: (note: ShownNote) => PlayedBack['type'] | undefined;
+  readonly playable: (note: NotePlace) => PlayedBack['type'] | undefined;
   /** Plays `note`'s idea from its start, one board after another; nothing unless `playable`. */
-  readonly play: (note: ShownNote) => void;
+  readonly play: (note: NotePlace) => void;
   /** Shows the playing idea's board `step`, and stops stepping by itself. */
   readonly goto: (step: number) => void;
   readonly stop: () => void;
@@ -141,12 +147,9 @@ export function useLesson(
   const ctrl = useController();
   const settings = useSettings();
   const { opponent } = settings;
-  const focused = useIsFocused();
   // Moves are labelled by Stockfish whatever judges the bar: Maia's judgement
   // could call a book move a mistake. So Stockfish runs while this is in front.
-  useNeedsStockfish(focused);
-  // Ready before the guide runs out, even with auto play off for now.
-  useWarmOpponent(opponent, focused);
+  useNeedsStockfish();
   // Where the lesson's lines end (`impliedEnds`), worked out a slice at a
   // time between frames, so the board finds it done when it gets there.
   useEffect(() => {
@@ -168,6 +171,12 @@ export function useLesson(
   // Where the openings are picked, nobody replies: the learner plays both sides.
   const index = use(LessonIndexContext);
   const picking = isPicking(index, lesson.side, shownLine);
+  // Warm once a line picks the opening, so it's ready before the guide runs
+  // out, even with auto play off for now. Not while the openings are picked,
+  // where nobody replies: the start page doesn't download Maia's network
+  // (1 MB). So a first move that leaves every lesson starts that load, and
+  // the opponent's first reply waits on it.
+  useWarmOpponent(picking ? undefined : opponent);
   const view = useMemo(
     () => lessonView({ lesson, line: moves, ply: shownPly, opponent }),
     [lesson, moves, shownPly, opponent],
@@ -194,7 +203,6 @@ export function useLesson(
   const book = useMemo(() => bookMoves(lesson, moves), [lesson, moves]);
   const game = useGame(store, rival, {
     side: lesson.side,
-    active: focused,
     judge: 'stockfish',
     book,
   });
@@ -259,8 +267,7 @@ export function useLesson(
   // the bar, and the rows of its moves the list shows, both from the
   // analysis the move labels read, deepening while it runs. Only Explore
   // shows them, so Practice asks for nothing here.
-  const explore = focused && mode === 'explore';
-  const analysis = useAnalysis('stockfish', explore ? shownLine : null);
+  const analysis = useAnalysis('stockfish', mode === 'explore' ? shownLine : null);
   const lines = analysis?.lines;
   const engineRows = useMemo(
     () => (lines ? engineCandidates(lesson, key, lines) : []),
@@ -294,17 +301,13 @@ export function useLesson(
   const judgedRows = [...view.candidates, ...topMistakes(view, top, steps), ...added];
   // Stockfish's verdict on each guide candidate, from the same final analysis
   // and, for a move it doesn't list, the final analysis of where that leads.
-  const state = use(StateContext);
+  const state = useHeldState();
   const before = finalOnly(analysis);
   const lineAfter = (uci: Uci) => [...shownLine, uci];
-  const afters = before
-    ? storedAnalyses(
-        ctrl,
-        'stockfish',
-        judgedRows.map(({ move }) => lineAfter(move.uci)),
-        state,
-      ).map(finalOnly)
-    : [];
+  const afters = useFinalAnalyses(
+    'stockfish',
+    before ? judgedRows.map(({ move }) => lineAfter(move.uci)) : [],
+  );
   const judged = judgedRows.flatMap(({ move }, n) => {
     const verdict = before && engineVerdict(before, afters[n], move.uci, current.turn, lesson.side);
     return verdict ? [[move.uci, verdict] as const] : [];
@@ -316,23 +319,56 @@ export function useLesson(
     () => new Map<Uci, EngineVerdict>(JSON.parse(judgedText) as typeof judged),
     [judgedText],
   );
-  const previewOf = (at: Pointer) => preview(lesson, view, at, [...top, ...added]);
-  const shown = guidance({
-    view,
-    mode,
-    switches: settings,
-    picking,
-    preview: pointer && previewOf(pointer),
-    // A dragged piece, or else one a click selected.
-    lifted: pointer?.at === 'drag' ? pointer.from : here?.selected,
-    pointed: here?.note,
-    playing: playing?.played,
-    engine: { best: lines?.[0].uci, top: engineRows, final, verdicts },
-    refutation: game.refutation,
-    quality: game.quality,
-    steps: shownSteps,
-    stepRows: added,
-  });
+  const previewOf = useCallback(
+    (at: Pointer) => preview(lesson, view, at, [...top, ...added]),
+    [lesson, view, top, added],
+  );
+  const previewed = useMemo(() => pointer && previewOf(pointer), [pointer, previewOf]);
+  // A dragged piece, or else one a click selected.
+  const lifted = pointer?.at === 'drag' ? pointer.from : here?.selected;
+  const pointed = here?.note;
+  const played = playing?.played;
+  const best = lines?.[0].uci;
+  const { refutation, quality } = game;
+  // Memoized by hand, since the hooks below end the React Compiler's scopes:
+  // the same guidance through every depth of a search that changes none of
+  // this, so the screen built from it redraws nothing.
+  const shown = useMemo(
+    () =>
+      guidance({
+        view,
+        mode,
+        switches: settings,
+        picking,
+        preview: previewed,
+        lifted,
+        pointed,
+        playing: played,
+        engine: { best, top, final, verdicts },
+        refutation,
+        quality,
+        steps: shownSteps,
+        stepRows: added,
+      }),
+    [
+      view,
+      mode,
+      settings,
+      picking,
+      previewed,
+      lifted,
+      pointed,
+      played,
+      best,
+      top,
+      final,
+      verdicts,
+      refutation,
+      quality,
+      shownSteps,
+      added,
+    ],
+  );
   // The cue is felt as it lands: when the opponent plays the mistake, not
   // when the board steps back onto it or the screen opens there. A mistake
   // the learner plays for the other side already ticks as their move.
@@ -355,13 +391,12 @@ export function useLesson(
     if (analysisError(ctrl, 'stockfish', line, state)) return 'failed';
     return after ? 'started' : 'none';
   });
-  useSubscription(
-    getAnalysis,
-    ...(judging ? (['stockfish', lineAfter(judging)] as const) : ([null] as const)),
+  useSearch('stockfish', judging ? lineAfter(judging) : null);
+  const frames = useMemo(
+    () =>
+      shown.playing ? ideaPlayback(shown.playing.idea, parsePositionKey(shown.playing.at)!) : [],
+    [shown.playing],
   );
-  const frames = shown.playing
-    ? ideaPlayback(shown.playing.idea, parsePositionKey(shown.playing.at)!)
-    : [];
   // An idea the guidance no longer shows (the mode or a switch changed) stops,
   // or its peek would hold the board with no controls to end it.
   if (playing && !shown.playing) dispatch({ type: 'stop' });
@@ -389,15 +424,13 @@ export function useLesson(
     if (canMove) game.play(uci);
   };
   const play = (candidate: Candidate) => playMove(candidate.move.uci);
+  // By hand like `shown`, so the board redraws only when what it shows changes.
+  const drawn = useMemo(
+    () => lessonBoard({ side: lesson.side, key, guidance: shown, current, canMove, frame }),
+    [lesson.side, key, shown, current, canMove, frame],
+  );
   const board: Omit<BoardProps, 'dom'> = {
-    ...lessonBoard({
-      side: lesson.side,
-      key,
-      guidance: shown,
-      current,
-      canMove,
-      frame,
-    }),
+    ...drawn,
     // As the game records it, so a king dropped on its rook is the book castle.
     onMove: (from, to) => {
       const uci = dropMove(current.fen, from, to);
@@ -420,7 +453,7 @@ export function useLesson(
   // The opponent's reply would move the board on and end a playback at once,
   // so none starts while one is on its way to the position shown, nor while
   // a lesson loads (like canMove).
-  const playable = (note: ShownNote) =>
+  const playable = (note: NotePlace) =>
     game.replying || pending ? undefined : notePlayback(shown.playable, note.note)?.idea.type;
   const playback: Playback = {
     playing: shown.playing &&

@@ -1,16 +1,17 @@
-import { StateContext, useController, useSubscription } from '@data-client/react';
+import { useController } from '@data-client/react';
 import { useNeedsStockfish } from '@/engine/demand';
 import type { PgnResult } from '@/game/origin';
-import { use, useEffect, useMemo, useReducer } from 'react';
+import { useEffect, useMemo, useReducer } from 'react';
 
 import type { BookLabel } from '@/analysis/quality';
+import { useHeldState } from '@/context/inFront';
 import { finalOnly } from '@/evaluation/evaluation';
 import { clampPly } from '@/game/game';
 import { captures } from '@/game/material';
 import { analyze, type Color, legalMoveCountAt, replay } from '@/game/replay';
 import type { Lesson, Uci } from '@/lesson/lesson';
 import { bookMoves } from '@/lesson/select';
-import { analysisError, getAnalysis, storedAnalyses } from '@/resources/analysis';
+import { analysisError, getAnalysis, storedAnalyses, useSearch } from '@/resources/analysis';
 
 import { gameAccuracy } from './accuracy';
 import { nextSearch } from './order';
@@ -49,11 +50,6 @@ interface ReviewOf {
    * with the rest of the game.
    */
   readonly ended?: PgnResult;
-  /**
-   * Whether the page is in front. Behind another screen it asks Stockfish
-   * for nothing, and goes on from what the store has once it's back.
-   */
-  readonly active: boolean;
 }
 
 /**
@@ -62,16 +58,17 @@ interface ReviewOf {
  * page's own state (`screen.ts`). It asks Stockfish lite for one position at
  * a time, the one `nextSearch` picks; as each analysis lands the pick moves
  * on by itself. Stepping through the moves leaves the search alone, unless
- * the board rests about a second on a move not judged yet.
+ * the board rests about a second on a move not judged yet. Behind another
+ * screen it asks for nothing, and goes on from the store once back.
  *
  * ```ts
- * const review = useReview({ moves, learner: 'black', lesson, active: useIsFocused() });
+ * const review = useReview({ moves, learner: 'black', lesson });
  * ```
  */
-export function useReview({ moves, learner, lesson, opensAt, ended, active }: ReviewOf) {
+export function useReview({ moves, learner, lesson, opensAt, ended }: ReviewOf) {
   const ctrl = useController();
-  const state = use(StateContext);
-  useNeedsStockfish(active);
+  const state = useHeldState();
+  useNeedsStockfish();
   const game = reviewedGame(learner, moves);
   const startPly = clampPly(opensAt ?? 0, moves);
   const [stored, dispatch] = useReducer(reviewReducer, game, (first) =>
@@ -88,7 +85,7 @@ export function useReview({ moves, learner, lesson, opensAt, ended, active }: Re
     return () => clearTimeout(timer);
   }, [ply]);
 
-  // Kept by hand: the compiler doesn't keep `plies` past `useSubscription`, and what each move
+  // Kept by hand: the compiler doesn't keep `plies` past `useSearch`, and what each move
   // gives up (a search of every capture) should be worked out once a game, not each render.
   const plies = useMemo(() => replay(moves), [moves]);
   const givenUp = useMemo(() => movesGivenUp(plies), [plies]);
@@ -146,12 +143,7 @@ export function useReview({ moves, learner, lesson, opensAt, ended, active }: Re
       : next === undefined
         ? undefined
         : lines[next];
-  useSubscription(
-    getAnalysis,
-    ...(active && searched !== undefined
-      ? ([REVIEW_ENGINE, searched] as const)
-      : ([null] as const)),
-  );
+  useSearch(REVIEW_ENGINE, searched ?? null);
   // The positions the label of the move leading to `plies[target]` needs whose search gave up.
   const lostFor = (target: number) =>
     labelPositions(target - 1).filter((n) => lostPosition(failed, analyses, n));

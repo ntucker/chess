@@ -1,13 +1,8 @@
-import {
-  type Controller,
-  type State,
-  StateContext,
-  useController,
-  useSubscription,
-} from '@data-client/react';
+import { type Controller, type State, useController } from '@data-client/react';
 import { INITIAL_FEN } from 'chessops/fen';
-import { use, useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
+import { useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
 
+import { useHeldState, useInFront } from '@/context/inFront';
 import { useNeedsPatricia, useNeedsStockfish } from '@/engine/demand';
 import type { Color } from '@/game/replay';
 import type { Lesson, Uci } from '@/lesson/lesson';
@@ -17,8 +12,8 @@ import {
   analysisError,
   analysisKey,
   getAnalysis,
-  getAnalysisBehind,
   PositionAnalysis,
+  useSearch,
 } from '@/resources/analysis';
 import { getExplorerCounts } from '@/resources/explorer';
 import { getMaiaShares } from '@/resources/maia';
@@ -94,12 +89,12 @@ const REPLIES_AT_ONCE = 4;
  * again as they arrive, so nothing is stored but the answers (`useStoreWalk`).
  * The estimate asks nearest first, so the closest set-ups show within
  * seconds and the rest follow, until it has sketched its budget
- * (`LIVE_SETUP_SKETCHES`); `more` lets it go on. Pass no `ask` while the screen isn't in
- * front: nothing is worked out or asked for.
+ * (`LIVE_SETUP_SKETCHES`); `more` lets it go on. With no `ask`, nothing is
+ * worked out or asked for.
  *
  * ```ts
  * const source = { from: 'maia', rating: 1500 } as const;
- * const run = useSetupFinder(focused ? { line, side: 'white', source } : undefined);
+ * const run = useSetupFinder(listing ? { line, side: 'white', source } : undefined);
  * run.setups[0]?.line;
  * ```
  */
@@ -141,8 +136,8 @@ export interface SetupMeasureRun {
  * (`useStoreWalk`): Stockfish's full searches behind the board's, the
  * shallowest first, so its first level of lines shows first and deeper ones
  * fill in (`walked`). On a phone a whole guide is about 50 searches and 12
- * explorer requests, some minutes. Pass no `ask` while the screen isn't in
- * front, or once the set-up's lines are kept: nothing is asked for.
+ * explorer requests, some minutes. Pass no `ask` once the set-up's lines are
+ * kept: nothing is asked for.
  *
  * ```ts
  * const run = useSetupMeasure(open ? { line, side: 'black', source } : undefined);
@@ -179,19 +174,28 @@ const nearestFirst = (requests: readonly Request[]) =>
  * asking for the missing ones: the replies a few at a time, and each
  * engine's one at a time behind every search a screen shows
  * (`getAnalysisBehind`), so the board's own searches never wait for it. An
- * answer that failed is not asked again until `retry`. `walk` must keep its
- * identity between renders.
+ * answer that failed is not asked again until `retry`. Behind another screen
+ * it asks for nothing (its searches and engines wait on `useInFront`), and
+ * keeps its walk of the store as it was (`useHeldState`), still `running`
+ * while that walk has answers to ask for.
+ * `walk` must keep its identity between renders.
  */
 function useStoreWalk<R extends { readonly requests: readonly Request[] }>(
   ask: FinderAsk | undefined,
   walk: (input: SetupInput) => R,
 ): { readonly result?: R; readonly running: boolean; readonly retry?: () => void } {
+  const inFront = useInFront();
   const ctrl = useController();
   // Worked out behind the screen's own renders: a walk takes 5 to 12 ms in Node
   // (more on a phone), and the store changes at every depth of every search.
-  const state = useDeferredValue(use(StateContext));
+  // Only with something to walk: a deferred store renders the screen again
+  // after each of those changes. An ask with no deferred store yet walks the
+  // current one, or its list would show nothing found until one came.
+  const held = useHeldState();
+  const asked = ask ? held : undefined;
+  const state = useDeferredValue(asked) ?? asked;
   const worked = useMemo(() => {
-    if (!ask) return undefined;
+    if (!ask || !state) return undefined;
     const { line, side, source, lesson } = ask;
     const stores = replyStores(ctrl, source);
     const analysis = (search: AnalysisSearch, spot: Spot) =>
@@ -238,12 +242,12 @@ function useStoreWalk<R extends { readonly requests: readonly Request[] }>(
       .map(({ kind, spot }) => ({ kind, spot })),
   );
   useEffect(() => {
-    if (!ask) return;
+    if (!ask || !inFront) return;
     const stores = replyStores(ctrl, ask.source);
     // A failure is stored as the answer's error, which ends asking for it.
     for (const { kind, spot } of JSON.parse(wanted) as Request[])
       void storeFor(stores, kind)?.ask(spot);
-  }, [ask, ctrl, wanted]);
+  }, [ask, ctrl, inFront, wanted]);
 
   const failed = worked?.failed ?? NO_REQUESTS;
   return {
@@ -295,12 +299,9 @@ function searchOf(kind: Request['kind'], ranks: number | undefined): AnalysisSea
 
 /** Runs the search `request` asks for, if any, behind every search a screen shows. */
 function useSearchBehind(request: Request | undefined) {
-  useSubscription(
-    getAnalysisBehind,
-    ...(request
-      ? ([searchOf(request.kind, request.ranks), request.spot.line] as const)
-      : ([null] as const)),
-  );
+  useSearch(request && searchOf(request.kind, request.ranks), request?.spot.line ?? null, {
+    behind: true,
+  });
 }
 
 /**

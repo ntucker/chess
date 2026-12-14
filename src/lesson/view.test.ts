@@ -64,14 +64,46 @@ describe('lessonView', () => {
   it('shows the notes of the move that led here, then those of the position', () => {
     const keys = lineKeys(uciLine(...ADVANCE));
     const e5 = guideMove(SAMPLE, keys[4], 'e4e5')!;
-    expect(view(ADVANCE).notes).toEqual([
+    expect(view(ADVANCE).notes).toMatchObject([
       ...e5.notes!.map((note) => ({ note, before: keys[4], after: keys[5] })),
       ...SAMPLE.positions[keys[5]].notes!.map((note) => ({ note, after: keys[5] })),
     ]);
-    expect(view([]).notes).toEqual(
+    expect(view([]).notes).toMatchObject(
       SAMPLE.positions[keys[0]].notes!.map((note) => ({ note, after: keys[0] })),
     );
     expect(view([...ADVANCE, 'a6']).notes).toEqual([]);
+  });
+
+  it("says which notes name a move the learner's side plays next", () => {
+    // The position's note on the Advance names ...c5, a book move there.
+    const [move, position] = view(ADVANCE).notes;
+    expect(move).toMatchObject({ names: { moves: new Set(['e5d6', 'e5f6']) }, givesAway: false });
+    expect(position).toMatchObject({ names: { moves: new Set(['c6c5']) }, givesAway: true });
+  });
+
+  it("holds Practice's card: after the learner's move, the position it was played in too", () => {
+    const [move, position] = view(ADVANCE).notes;
+    // On the learner's turn the position's notes are the next card's.
+    expect(view(ADVANCE).card).toEqual([move]);
+    // After 3...Bf5 the Advance's note on ...c5 shows, tested against Black's next move, ...e6.
+    const played = view([...ADVANCE, 'Bf5']).card.filter(({ after }) => after === position.after);
+    expect(played).toEqual([{ ...position, givesAway: false }]);
+  });
+
+  it('keeps the earlier notes that gave a move away, with where that stopped', () => {
+    // 1...c6's note names ...d5, and its arrow cxd5 (the Exchange's recapture): next until 3.e5.
+    // 2...d5's arrow is ...dxe4, Black's next move after 3.Nc3: until 3.e5 too.
+    expect(view(ADVANCE).gaveAway).toEqual([
+      expect.objectContaining({
+        ply: 2,
+        onMove: '1…c6',
+        holds: [true, true, true, false],
+        note: expect.objectContaining({ text: expect.stringMatching(/You prepare d5/) }),
+      }),
+      expect.objectContaining({ ply: 4, holds: [true, false] }),
+    ]);
+    // Still named next.
+    expect(view(MAIN).gaveAway.map(({ holds }) => holds)).toEqual([[true, true, true]]);
   });
 
   it('keeps the card of the position the last move was played in', () => {

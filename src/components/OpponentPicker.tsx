@@ -1,4 +1,3 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { Popover, Pressable, Text, useTheme } from '@reactive/silk-native';
 import { type ComponentRef, useEffect, useId, useRef, useState } from 'react';
 import {
@@ -18,6 +17,7 @@ import { OUTDATED_NEEDS } from '@/stockfish/fullFiles';
 import type { DiscDownload } from './PlayerBar';
 import { OpponentStrength } from './StrengthSlider';
 import { TIPPED_TEXT } from './Tip';
+import { Icon } from '@/components/Icon';
 
 const WEB = process.env.EXPO_OS === 'web';
 
@@ -139,7 +139,7 @@ export function OpponentPicker() {
               >
                 {level}
               </Text>
-              <Ionicons
+              <Icon
                 name="chevron-down"
                 size={11}
                 color={ink}

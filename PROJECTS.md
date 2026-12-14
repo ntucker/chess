@@ -26,12 +26,15 @@ project on this repo. Plain agent sessions follow `AGENTS.md` alone.
 
 - Waits for the person, besides the paths [Autoland](.agents/projects/autoland.md) lists: `scripts/replace-site.mjs`.
 
+- Device checks: changes that could break on Android in a way the web check would miss; check only that there.
+
 ## Roles and models
 
 - Coordinator: the project chat session. Worker: a thread, which implements on Opus. Tell the coordinator: `message_coordinator`.
 - Default for advisors and subagents: the strongest model (latest Fable). Exceptions:
   - Haiku: post-push reviews.
-  - Sonnet: simple merge conflicts, the autoland review, and every check (test and lint runs, browser checks, device checks); judge its results yourself.
+  - Sonnet: simple merge conflicts, the autoland review, and every check (test and lint runs, browser checks, device checks); judge what its results mean for the change. For a browser or device check, send Sonnet the change (the PR's head and description), not steps: it picks the steps to try, decides whether each passed, and reports each with what it saw; report its verdicts unchanged. A device check's Sonnet is a Remote Control session (`start_remote_control` with `model: "sonnet"`), since a subagent can't reach the device.
+- Brainstorming with the person (a name, a look): its own thread, on the strongest model at low effort unless the person says otherwise. Nothing goes into code until the person approves a choice in their own words; then the same thread implements it.
 - The coordinator keeps a worker on all ready work ("Follow-ups"), unless the person set a cap or token budget in project memory, for the window they named.
 - Workers rely on the skills (Skill tool) and workflows (Workflow tool) of the factory and user-kit plugins, named `factory:<name>` and `user-kit:<name>`. Claude Code disables a plugin whose dependency is missing without saying so in the session, so at the start of every session, coordinator included, confirm both plugins' skills are listed. If either is missing, run `claude plugin list` for the reason and tell the person in your first reply, naming the fix: [Project setup](.agents/projects/setup.md), step 4. Then use the fallback the step gives, or pause that step when there is none.
 
@@ -39,7 +42,7 @@ project on this repo. Plain agent sessions follow `AGENTS.md` alone.
 
 Every push restarts CI, step 6 and, once the PR is ready, Bugbot and the sign-off review, so push each finished round of changes together, not each fix.
 
-1. Branch from `main`. Stack a PR on another only when it needs that PR's unmerged code; then rebase your own branches (`--force-with-lease`) and say "merge #N first". Rebasing applies only to your own stacked branches; update any other PR from its base with a merge commit, because force-pushing a shared branch drops others' commits.
+1. Branch from a freshly fetched `origin/main`. Stack a PR on another only when it needs that PR's unmerged code; then rebase your own branches (`--force-with-lease`) and say "merge #N first". Rebasing applies only to your own stacked branches; update any other PR from its base with a merge commit, because force-pushing a shared branch drops others' commits.
 2. Never push throwaway branches (workers cannot delete remote branches).
 3. Open the PR as a draft and watch it right away (`subscribe_pr_activity`). Mark it ready for review once step 7 and the step 6 of its last push are done, so Bugbot (which skips drafts) and the sign-off reviewer review the code you mean to land.
 4. Address every Bugbot comment and every comment from the sign-off reviewer ("This repository"). Verify each claim against the code first; push back on the PR when it is wrong. Reply on each Bugbot thread with the fix or the answer, then resolve it.
@@ -55,7 +58,7 @@ Every push restarts CI, step 6 and, once the PR is ready, Bugbot and the sign-of
 
 - A description states what landing the PR does. Its numbers (test counts, timings, match rates) come from one measurement of the PR's final head against its base. Never report or pool runs made while iterating. Say plainly when a case shows no difference.
 - Visible UI changes include screenshots of it built and served locally as the repository's README describes. Add light and dark versions only when the change looks different between the two (colors, theme tokens, images).
-- PRs that `GOALS.md` says to check on a device are checked there and say what was checked. Other PRs say they did not need it.
+- PRs the "Device checks" value covers are checked on a device and say what was checked. Other PRs say they did not need it.
 
 ## Follow-ups
 

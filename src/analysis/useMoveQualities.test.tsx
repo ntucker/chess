@@ -4,6 +4,7 @@ import { act } from 'react';
 import { createRoot, type Root } from 'test-renderer';
 
 import type { BookLabels } from '@/analysis/quality';
+import { InFront } from '@/context/inFront';
 import { evaluationFromScore } from '@/engine/uci';
 import type { Analysis } from '@/evaluation/evaluation';
 import { replay } from '@/game/replay';
@@ -44,18 +45,20 @@ const renders: MoveJudgements[] = [];
 const labels = () => renders.at(-1)?.qualities;
 const managers = () => [new AnalysisManager(), ...getDefaultManagers()];
 
-function Labels({ shown, book }: { readonly shown: number | null; readonly book?: BookLabels }) {
+function Labels({ shown, book }: { readonly shown: number; readonly book?: BookLabels }) {
   controllers.push(useController());
   renders.push(useMoveQualities(PLIES, shown, 'stockfish', book));
   return null;
 }
 
-const render = (shown: number | null, book?: BookLabels) =>
+const render = (shown: number, book?: BookLabels, inFront = true) =>
   act(async () => {
     root ??= createRoot();
     root.render(
       <DataProvider managers={managers}>
-        <Labels shown={shown} book={book} />
+        <InFront value={inFront}>
+          <Labels shown={shown} book={book} />
+        </InFront>
       </DataProvider>,
     );
   });
@@ -92,7 +95,7 @@ describe('useMoveQualities', () => {
   });
 
   it('asks for nothing behind another screen, then for the positions around the shown move', async () => {
-    await render(null);
+    await render(3, undefined, false);
     expect(mockSearched).toEqual([]);
     await render(3);
     expect(mockSearched).toEqual(['e2e4 e7e5', 'e2e4 e7e5 g1f3']);
@@ -123,6 +126,19 @@ describe('useMoveQualities', () => {
     // Once it's final, it judges e5, and lists Nf3 first: the best.
     await store(['e2e4', 'e7e5'], analysis(2, [['g1f3', 250]]));
     expect(labels()).toEqual(['best', 'blunder', 'best']);
+  });
+
+  it('keeps the same labels through every depth of a search that finishes none', async () => {
+    await render(3);
+    await store([], analysis(0, [['e2e4', 30]]));
+    const labelled = renders.at(-1);
+    const rendered = renders.length;
+    await store(['e2e4', 'e7e5'], analysis(2, [['g1f3', 40]], false));
+    await store(['e2e4', 'e7e5'], analysis(2, [['g1f3', 45]], false));
+    expect(renders.length).toBeGreaterThan(rendered);
+    expect(renders.at(-1)).toBe(labelled);
+    await store(['e2e4', 'e7e5'], analysis(2, [['g1f3', 45]]));
+    expect(renders.at(-1)).not.toBe(labelled);
   });
 
   it('labels book moves by their book label without asking the engine', async () => {

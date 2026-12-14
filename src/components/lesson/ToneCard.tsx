@@ -1,16 +1,16 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { Stack, Surface, Text, useTheme } from '@reactive/silk-native';
-import type { ComponentProps, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { Notation } from '@/components/Notation';
+import { Icon, type IconName } from '@/components/Icon';
 
 interface Props {
   /** The tone that inks the card's border, background and heading icon. */
   readonly tone: 'danger' | 'success' | 'accent';
   /** The heading, an icon and a line of notation; a card without one starts with its body. */
   readonly heading?: {
-    readonly icon: ComponentProps<typeof Ionicons>['name'];
+    readonly icon: IconName;
     readonly title: string;
   };
   readonly children: ReactNode;
@@ -31,7 +31,7 @@ export function ToneCard({ tone, heading, children }: Props) {
       <Stack gap="3">
         {heading ? (
           <View style={styles.heading}>
-            <Ionicons name={heading.icon} size={18} color={ink.text} />
+            <Icon name={heading.icon} size={18} color={ink.text} />
             <Text role="headingSm" style={styles.title}>
               <Notation>{heading.title}</Notation>
             </Text>

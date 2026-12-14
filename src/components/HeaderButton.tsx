@@ -1,15 +1,15 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { a11yState, Pressable, type PressableProps, useTheme } from '@reactive/silk-native';
-import type { ComponentProps, ComponentRef, ReactNode, Ref } from 'react';
+import type { ComponentRef, ReactNode, Ref } from 'react';
 import { StyleSheet, type View } from 'react-native';
 
 import { narrowLength, narrowStyles } from '@/theme/narrow';
 import { useNarrowStyles } from '@/theme/Narrow';
+import { Icon, type IconName } from '@/components/Icon';
 
 type Props = Base &
   (
     | {
-        readonly icon: ComponentProps<typeof Ionicons>['name'];
+        readonly icon: IconName;
         readonly iconSize: number;
         readonly face?: never;
       }
@@ -61,7 +61,7 @@ export function HeaderButton({ icon, iconSize, face, checked, ...pressable }: Pr
     >
       {({ pressed, hovered }) => {
         const ink = pressed || hovered ? color.textPrimary : color.textSecondary;
-        return face ? face(ink) : <Ionicons name={icon} size={iconSize} color={ink} />;
+        return face ? face(ink) : <Icon name={icon} size={iconSize} color={ink} />;
       }}
     </Pressable>
   );

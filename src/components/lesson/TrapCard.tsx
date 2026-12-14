@@ -1,4 +1,3 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { Button } from '@reactive/silk-native';
 import { StyleSheet, View } from 'react-native';
 
@@ -9,6 +8,7 @@ import type { LandedTrap } from '@/lesson/view';
 
 import { PastNote } from './IdeaCard';
 import { ToneCard } from './ToneCard';
+import { Icon } from '@/components/Icon';
 
 interface Props {
   readonly lesson: Lesson;
@@ -45,7 +45,7 @@ export function TrapCard({ lesson, trap, mistake, fell, learner, playback, onBac
       {yours ? (
         <View style={styles.back}>
           <Button size="sm" variant="ghost" tone="danger" onPress={onBack}>
-            <Ionicons name="arrow-undo" size={13} />
+            <Icon name="arrow-undo" size={13} />
             {' Back to before the mistake'}
           </Button>
         </View>

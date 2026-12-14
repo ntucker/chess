@@ -126,7 +126,7 @@ describe('every shipped cue', () => {
       line.forEach((uci, n) => {
         if (n === 0 || readPositionKey(keys[n])!.turn === lesson.side) return;
         const replies = candidates(lesson, keys[n], undefined);
-        expect([id, n, choose(replies, keys[n])?.move.uci]).toEqual([id, n, uci]);
+        expect([id, n, choose(replies, keys.slice(0, n + 1))?.move.uci]).toEqual([id, n, uci]);
       });
     }
   });

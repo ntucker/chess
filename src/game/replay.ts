@@ -1,10 +1,21 @@
+import { pawnAttacks } from 'chessops/attacks';
+import type { Board } from 'chessops/board';
 import { castlingSide, Chess } from 'chessops/chess';
 import { chessgroundDests, chessgroundMove } from 'chessops/compat';
-import { makeFen, parseFen } from 'chessops/fen';
+import { makeCastlingFen, makeFen, parseBoardFen, parseFen } from 'chessops/fen';
 import { makeSanAndPlay, parseSan } from 'chessops/san';
 import { SquareSet } from 'chessops/squareSet';
-import type { Color, Move, NormalMove, Piece, Role, Square, SquareName } from 'chessops/types';
-import { kingCastlesTo, makeUci, opposite, parseSquare, parseUci } from 'chessops/util';
+import {
+  type Color,
+  type Move,
+  type NormalMove,
+  type Piece,
+  type Role,
+  ROLES,
+  type Square,
+  type SquareName,
+} from 'chessops/types';
+import { kingCastlesTo, makeUci, opposite, parseSquare, parseUci, roleToChar } from 'chessops/util';
 
 export { COLORS, type Color } from 'chessops/types';
 export { opposite } from 'chessops/util';
@@ -109,7 +120,73 @@ export type GameResult =
  * however it was reached, so it counts repetitions and keys lessons.
  */
 export function positionKey(pos: Chess): string {
-  return makeFen(pos.toSetup(), { epd: true });
+  // Walking a big lesson keys every guide move, and without a JIT (Hermes)
+  // makeFen(pos.toSetup()) took 3.5x as long as this for those moves: its
+  // board FEN asks each square for its piece, toSetup copies the board, and it
+  // searches the en passant capture's legality, which only a pawn attacking
+  // the square needs.
+  const ep = pos.epSquare;
+  if (
+    ep !== undefined &&
+    pawnAttacks(opposite(pos.turn), ep).intersects(pos.board.pieces(pos.turn, 'pawn'))
+  ) {
+    return makeFen(pos.toSetup(), { epd: true });
+  }
+  return `${boardFen(pos.board)} ${pos.turn[0]} ${makeCastlingFen(pos.board, pos.castles.castlingRights)} -`;
+}
+
+/**
+ * `makeFen(pos.toSetup())` from `pos`'s `positionKey`: the key with the move
+ * counters, clamped as toSetup clamps them.
+ */
+function fenFromKey(key: string, pos: Chess): string {
+  return `${key} ${Math.min(pos.halfmoves, 150)} ${Math.max(1, Math.min(pos.fullmoves, 9999))}`;
+}
+
+/** Each role with its FEN letter, Black's then White's. */
+const LETTERS = ROLES.map(
+  (role) => [role, roleToChar(role), roleToChar(role).toUpperCase()] as const,
+);
+
+/** `makeBoardFen(board)`, read from each role's squares rather than every square's piece. */
+function boardFen(board: Board): string {
+  const letters = new Array<string>(64).fill('');
+  // A SquareSet holds squares 0–31 in `lo` and 32–63 in `hi`.
+  for (const [role, black, white] of LETTERS) {
+    placeLetters(letters, 0, board[role].lo, board.white.lo, black, white);
+    placeLetters(letters, 32, board[role].hi, board.white.hi, black, white);
+  }
+  let fen = '';
+  for (let rank = 7; rank >= 0; rank--) {
+    let empty = 0;
+    for (let square = rank * 8; square < rank * 8 + 8; square++) {
+      const letter = letters[square];
+      if (!letter) empty++;
+      else {
+        if (empty) fen += empty;
+        empty = 0;
+        fen += letter;
+      }
+    }
+    if (empty) fen += empty;
+    if (rank) fen += '/';
+  }
+  return fen;
+}
+
+/** Writes a role's letter on each of the 32 squares from `first` that `bits` holds, White's where `whites` does. */
+function placeLetters(
+  letters: string[],
+  first: number,
+  bits: number,
+  whites: number,
+  black: string,
+  white: string,
+) {
+  for (let left = bits; left !== 0; left &= left - 1) {
+    const bit = 31 - Math.clz32(left & -left);
+    letters[first + bit] = (whites >>> bit) & 1 ? white : black;
+  }
 }
 
 /** Whose move it is at `key` (see `positionKey`), read from its turn field alone, without parsing the position. */
@@ -151,6 +228,9 @@ export function parsePositionKey(key: string): Chess | undefined {
  * it back the same: for keys already checked, such as a shipped lesson's.
  */
 export const readPositionKey = (key: string) => parsePosition(`${key} 0 1`);
+
+/** The board of the position a key stands for: cheaper than `readPositionKey`, which also sets up the rest. */
+export const readBoardKey = (key: string): Board => parseBoardFen(key.split(' ', 1)[0]).unwrap();
 
 /** `uci` written as the scoresheet would, played at `key` (`readPositionKey`): "Nxe4". */
 export const sanAt = (key: string, uci: string) => playMove(readPositionKey(key)!, uci)!.san;
@@ -219,8 +299,8 @@ export function playMove(pos: Chess, uci: string): Ply['move'] {
  * the first move that isn't legal.
  */
 export function replay(line: readonly string[], start?: Chess): Ply[] {
-  return Array.from(playLine(line, start?.clone()), ({ pos, repetitions, move }) => ({
-    fen: makeFen(pos.toSetup()),
+  return Array.from(playLine(line, start?.clone()), ({ pos, key, repetitions, move }) => ({
+    fen: fenFromKey(key, pos),
     turn: pos.turn,
     move,
     repetitions,
@@ -269,6 +349,16 @@ export function legalMoveCount(line: readonly string[]): number {
   let last: Chess | undefined;
   for (const { pos } of playLine(line)) last = pos;
   return legalMoves(last!).length;
+}
+
+/**
+ * `pos` after `line`, played on in place without checking each move's
+ * legality or writing its SAN: for lines the checker passed or the app's own
+ * walk played, where those cost most of a big lesson's walk without a JIT (Hermes).
+ */
+export function playUnchecked(pos: Chess, ...line: readonly string[]): Chess {
+  for (const uci of line) pos.play(parseUci(uci)!);
+  return pos;
 }
 
 /**

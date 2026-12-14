@@ -24,11 +24,9 @@ import { type ReviewView, sideNames } from './reviewView';
 // The graph draws with react-native-svg, and its gestures need gesture handler's root.
 jest.mock('./ReviewGraph', () => ({ ReviewGraph: () => <span data-testid="graph" /> }));
 // Its font needs Expo's asset registry too.
-jest.mock('@expo/vector-icons/Ionicons', () => () => null);
-// A sheet (the tally's) listens only on the focused screen, as this one is.
+jest.mock('@/components/Icon', () => ({ Icon: () => null }));
 // A link draws its text, names where it goes, and hands a click to its press.
 jest.mock('expo-router', () => ({
-  useIsFocused: () => true,
   Link: ({
     children,
     href,

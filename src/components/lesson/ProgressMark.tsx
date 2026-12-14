@@ -1,8 +1,8 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { Text, useTheme } from '@reactive/silk-native';
 import { StyleSheet, View } from 'react-native';
 
 import type { Mark } from '@/progress/progress';
+import { Icon } from '@/components/Icon';
 
 /** Each mark's name in the key above the list. */
 const MARK_NAMES: Readonly<Record<Mark, string>> = {
@@ -28,14 +28,9 @@ export const MARK_SIZE = 15;
 export function ProgressMark({ mark }: { readonly mark: Mark }) {
   const { color } = useTheme().theme.semantic;
   return mark === 'seen' ? (
-    <Ionicons name="eye-outline" size={MARK_SIZE} color={color.textSecondary} aria-hidden />
+    <Icon name="eye-outline" size={MARK_SIZE} color={color.textSecondary} aria-hidden />
   ) : (
-    <Ionicons
-      name="checkmark-circle"
-      size={MARK_SIZE}
-      color={color.tones.accent.solid}
-      aria-hidden
-    />
+    <Icon name="checkmark-circle" size={MARK_SIZE} color={color.tones.accent.solid} aria-hidden />
   );
 }
 

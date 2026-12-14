@@ -30,9 +30,10 @@ import { setupTree } from './setupTree';
  * line's last position keeps an entry with no moves, so the line ends there.
  * A position keeps the lesson's notes and other fields, and a move the lesson
  * has keeps its own (notes, mistake, counts); a stored mistake the lesson
- * lacks keeps its cost. Worked out once per lesson and set-up: a lesson's
- * route to a set-up (`guide.line`), the rows its guide shows and their counts
- * are the same in every band.
+ * lacks keeps its cost. A note naming a mark the walk drops draws its trap
+ * from the lesson's tree (`Lesson.walkOf`). Worked out once per lesson and
+ * set-up: a lesson's route to a set-up (`guide.line`), the rows its guide
+ * shows and their counts are the same in every band.
  */
 export const guideWalk = (lesson: Lesson, guide: OpportunityGuide): Lesson =>
   cached(walks, lesson, guide.key, () =>
@@ -201,7 +202,7 @@ function buildWalk(
     variation = lesson.positions[positionKey(pos)]?.variation ?? variation;
   }
   walkRows({ play, reach }, guide.replies, pos, node);
-  return { ...lesson, positions };
+  return { ...lesson, positions, walkOf: lesson };
 }
 
 /**

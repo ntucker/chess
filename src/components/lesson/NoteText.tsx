@@ -7,7 +7,7 @@ import { Notation } from '@/components/Notation';
 import type { Color } from '@/game/replay';
 import type { Lesson } from '@/lesson/lesson';
 import { type Mention, noteParts } from '@/lesson/mentions';
-import type { ShownNote } from '@/lesson/view';
+import type { NotePlace } from '@/lesson/view';
 import type { Density } from '@/theme/Narrow';
 import { fonts } from '@/theme/theme';
 
@@ -18,7 +18,7 @@ const DELAY_MS = 250;
 
 interface Props {
   readonly lesson: Lesson;
-  readonly shown: ShownNote;
+  readonly shown: NotePlace;
   /** The side at the bottom of each mention's board. */
   readonly learner: Color;
   /** What runs in before the sentence, such as a compact card's title. */
