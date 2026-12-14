@@ -137,8 +137,9 @@ const isShard = (file: string) => /^[0-9a-f]\.jsonl$/.test(file);
 
 /** The store in `dir`, read afresh from its files; an import wants the process's own (`answerStore`). */
 export function openAnswerStore<V>(dir: string, keep: Keep): AnswerStore<V> {
-  // A lesson asks about a small part of the store: other files are read whole,
-  // a shard once a key in it is asked about, and a line is parsed once asked for.
+  // Run files are read whole, a shard once a key in it is asked about, and a
+  // line is parsed once asked for. A lesson's keys still reach every shard, so
+  // its import reads the whole store; a run asking a few questions reads little.
   const lines = standingLines(dir, keep, (file) => !isShard(file));
   const shardsRead = new Set<string>();
   const readShardOf = (key: string) => {
