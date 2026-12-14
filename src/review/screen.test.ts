@@ -106,6 +106,14 @@ describe('reviewReducer', () => {
     const onLine = { ...promoted, ply: 6, lines, board: { side: 2 } };
     const along = reviewReducer(onLine, { type: 'explore', uci: 'c7d8q' });
     expect([along.board, along.lines]).toEqual([{ side: 3 }, lines]);
+    // Its first move, too, before a moment still hidden.
+    const atFrom = { ...promoted, ply: 6, lines: new Map([[6, ['c6c7n']]]) };
+    const back = reviewReducer(atFrom, { type: 'explore', uci: 'c6c7q', hiddenNext: true });
+    expect(back.board).toEqual({ side: 1 });
+    // From a try, another line's move on the same squares is not taken.
+    const tried = { ...promoted, ply: 7, board: 'try', lines } as const;
+    const fromTry = reviewReducer(tried, { type: 'explore', uci: 'b8d7q', shown: 'a7a6' });
+    expect(fromTry.lines.get(6)).toEqual(['a7a6', 'b8d7q']);
   });
 
   it('steps along the side line, and back to the game, whose moves the arrows follow again', () => {
