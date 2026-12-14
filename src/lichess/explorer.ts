@@ -49,6 +49,8 @@ export type AskLichess = (
 const MAX_MOVES = 100;
 /** Measured: one request every 2.5 s draws no 429s (about 24 a minute); faster ones do. */
 export const REQUEST_INTERVAL_MS = 2_500;
+/** How long a lane's question waits before it may go: a move and the reply to it ask only where the board rests. */
+export const LANE_SETTLE_MS = 600;
 /** lichess asks for a full minute's pause after a 429. */
 export const RETRY_AFTER_MS = 60_000;
 
@@ -79,9 +81,10 @@ export class Superseded extends Error {
  * for the answer to the one before, and goes `REQUEST_INTERVAL_MS` after it
  * went. After a 429 every request waits a minute, and the refused one is
  * asked again first. It throws `ExplorerRefusal` on any other refusal. A
- * question that a newer one in its lane replaced while it waited is never
- * sent, and takes no turn (`Superseded`): a board that steps through a line
- * asks only where it is when its turn comes. Make one for every caller that
+ * question in a lane waits at least `LANE_SETTLE_MS`, and one that a newer
+ * one in its lane replaced meanwhile is never sent and takes no turn
+ * (`Superseded`): a board that steps through a line asks only where it is
+ * when its turn comes. Make one for every caller that
  * shares a token, so they share its pace.
  *
  * ```ts
@@ -102,10 +105,15 @@ export function pacedExplorer({
   // The newest question in each lane.
   const newest = new Map<string, URL>();
   const send = (url: URL, token: string | undefined, lane: string | undefined, asked: string) => {
-    if (lane !== undefined) newest.set(lane, url);
+    // When it may go at the earliest.
+    let settled = -Infinity;
+    if (lane !== undefined) {
+      newest.set(lane, url);
+      settled = Date.now() + LANE_SETTLE_MS;
+    }
     const response = answered.then(async () => {
       for (;;) {
-        const slot = Math.max(Date.now(), next);
+        const slot = Math.max(Date.now(), next, settled);
         await sleep(slot - Date.now());
         // Checked once its turn has come, after any wait (a 429's minute too).
         if (lane !== undefined && newest.get(lane) !== url) throw new Superseded(asked);

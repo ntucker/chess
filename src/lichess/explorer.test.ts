@@ -2,7 +2,13 @@ import { describe, expect, it, jest } from '@jest/globals';
 
 import { lineKeys } from '@/lesson/select';
 
-import { pacedExplorer, recordedCounts, REQUEST_INTERVAL_MS, Superseded } from './explorer';
+import {
+  LANE_SETTLE_MS,
+  pacedExplorer,
+  recordedCounts,
+  REQUEST_INTERVAL_MS,
+  Superseded,
+} from './explorer';
 
 const [START] = lineKeys([]);
 /** After 1.e4 e5 2.Nf3 Nc6 3.Bc4 Nf6, where White may castle. */
@@ -116,9 +122,34 @@ describe('pacedExplorer', () => {
     answers[2]();
     await other;
     expect(sent).toEqual(['1400', '1800', '1200']);
-    // The dropped question took no turn: the newer one goes one interval after the first.
-    expect(waits[1]).toBeGreaterThan(REQUEST_INTERVAL_MS - 100);
-    expect(waits[1]).toBeLessThanOrEqual(REQUEST_INTERVAL_MS);
+    // The first waits for the board to settle; the dropped question took no turn, so the
+    // newer one goes one interval after the first.
+    expect(waits[0]).toBeGreaterThan(LANE_SETTLE_MS - 100);
+    expect(waits[1] - waits[0]).toBeGreaterThan(REQUEST_INTERVAL_MS - 100);
+    expect(waits[1] - waits[0]).toBeLessThanOrEqual(REQUEST_INTERVAL_MS);
+  });
+
+  it("sends only where a lane's questions settle, when nothing else is out", async () => {
+    jest.useFakeTimers();
+    try {
+      const sent: string[] = [];
+      const ask = pacedExplorer({
+        fetch: async (url) => {
+          sent.push(new URL(String(url)).searchParams.get('ratings')!);
+          return answer(200, BODY);
+        },
+      });
+      // A move, and the reply to it half a second later.
+      const moved = expect(ask(START, 1400, undefined, 'board')).rejects.toBeInstanceOf(Superseded);
+      await jest.advanceTimersByTimeAsync(500);
+      const replied = ask(START, 1800, undefined, 'board');
+      await jest.advanceTimersByTimeAsync(LANE_SETTLE_MS);
+      await moved;
+      expect((await replied).total).toBe(20);
+      expect(sent).toEqual(['1800']);
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it("drops a lane's question that a newer one replaced while it waited out a 429", async () => {
