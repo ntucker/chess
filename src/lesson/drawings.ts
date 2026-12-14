@@ -196,7 +196,7 @@ function baitSquare(row: OpportunityPreview): SquareName | undefined {
   const steps = Array.from(playLine(line, parsePositionKey(row.at)!));
   // Short of the whole line, a move wasn't legal.
   const taken = steps.length > line.length ? steps.at(-1)!.move : undefined;
-  return taken?.captured ? (taken.to as SquareName) : undefined;
+  return taken?.captured ? taken.to : undefined;
 }
 
 /**

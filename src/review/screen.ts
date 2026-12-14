@@ -7,6 +7,7 @@
  * the page shows is worked out from these, the moves and the analyses in
  * the store (`review.ts`, `order.ts`, `accuracy.ts`).
  */
+import { clampPly } from '@/game/game';
 import type { PositionKey, Uci } from '@/lesson/lesson';
 import { startsWith } from '@/lesson/openings';
 
@@ -119,7 +120,7 @@ export function reviewReducer(state: ReviewScreen, action: ReviewAction): Review
     case 'review':
       return action.game === state.game ? state : startReview(action.game, action.ply);
     case 'goto': {
-      const ply = Math.max(0, Math.min(action.ply, gameMoves(state.game).length));
+      const ply = clampPly(action.ply, gameMoves(state.game));
       // From a side line, its own ply is the game's position it left.
       if (ply === state.ply && sideAt(state) === undefined) return state;
       const { game, visited, tries, shown, lines } = state;

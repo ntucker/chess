@@ -29,7 +29,7 @@ function after(key: PositionKey, uci: string): PositionKey {
  * mistake, and the best defence (the reply after which the learner's score is
  * lowest), with its `bestPlay`; at the learner's, the first book move.
  */
-export function storedLines(lesson: Lesson, key: PositionKey, plies: number): SetupNode {
+function storedLines(lesson: Lesson, key: PositionKey, plies: number): SetupNode {
   const entry = lesson.positions[key];
   if (!entry || plies <= 0) return { moves: [] };
   if (keyTurn(key) === lesson.side) {
