@@ -58,17 +58,18 @@ describe('openAnswerStore', () => {
   ])(
     'keeps the %s of answers in two files, whichever is read first, ties going by the line',
     (keep, standing) => {
+      // 'a' hashes to shard 8, which is read once 'a' is asked about.
       for (const [early, late] of [
-        ['0.jsonl', 'run-x.jsonl'],
-        ['run-x.jsonl', '0.jsonl'],
+        ['8.jsonl', 'run-x.jsonl'],
+        ['run-x.jsonl', '8.jsonl'],
       ]) {
         const dir = storeDir();
         write(dir, early, [['a', '2026-12-02', 2]]);
         write(dir, late, [
           ['a', '2026-12-01', 1],
           ['a', '2026-12-03', 3],
-          ['b', '2026-12-01', 1],
         ]);
+        write(dir, 'run-w.jsonl', [['b', '2026-12-01', 1]]);
         write(dir, 'run-y.jsonl', [['b', '2026-12-01', 2]]);
         const store = openAnswerStore<number>(dir, keep);
         expect(store.get('a')?.value).toBe(standing);
@@ -76,6 +77,14 @@ describe('openAnswerStore', () => {
       }
     },
   );
+
+  it('reads a shard only once a key in it is asked about', () => {
+    const dir = storeDir();
+    const store = openAnswerStore<number>(dir, 'first');
+    // Written after the store opened: 'a' hashes to shard 8.
+    write(dir, '8.jsonl', [['a', '2026-12-01', 1]]);
+    expect(store.get('a')?.value).toBe(1);
+  });
 
   it('keeps the answer a run already used under `first`, even one given later by the clock', () => {
     const store = openAnswerStore<number>(storeDir(), 'first');

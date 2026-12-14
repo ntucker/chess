@@ -49,8 +49,8 @@ export interface AnswerStore<V> {
   add(key: string, value: V, at?: string): Stored<V>;
 }
 
-/** A run file grows only to this size before the run starts another (GitHub refuses files over 100 MB). */
-const RUN_FILE_BYTES = 50_000_000;
+/** A run file grows only to this size before the run starts another, and a shard may not pass it (GitHub warns at 50 MB and refuses files over 100 MB). */
+const FILE_BYTES = 50_000_000;
 
 /** The shard a compacted store keeps `key` in: one of 16, by the first hex digit of its hash. */
 const shardOf = (key: string) => createHash('sha1').update(key).digest('hex')[0];
@@ -75,11 +75,15 @@ const standsOver = (keep: Keep, line: string, held: string) =>
 /** An answer's time as `standsOver` can order it: a UTC date, or a time as `toISOString` writes it. */
 const AT = /^\d{4}-\d\d-\d\d(T\d\d:\d\d:\d\d\.\d{3}Z)?$/;
 
-/** The lines standing in `dir`'s files, by key. */
-function standingLines(dir: string, keep: Keep): Map<string, string> {
+/** The lines standing in `dir`'s files (those `which` takes), by key. */
+function standingLines(
+  dir: string,
+  keep: Keep,
+  which: (file: string) => boolean = () => true,
+): Map<string, string> {
   let listed: string | undefined;
   for (;;) {
-    const files = storeFiles(dir);
+    const files = storeFiles(dir).filter(which);
     try {
       return readStanding(dir, files, keep);
     } catch (error) {
@@ -93,13 +97,17 @@ function standingLines(dir: string, keep: Keep): Map<string, string> {
 
 function readStanding(dir: string, files: readonly string[], keep: Keep): Map<string, string> {
   const lines = new Map<string, string>();
-  for (const file of files)
-    for (const line of readLines(join(dir, file))) {
-      const key = keyOf(line);
-      const held = lines.get(key);
-      if (held === undefined || standsOver(keep, line, held)) lines.set(key, line);
-    }
+  for (const file of files) fold(lines, readLines(join(dir, file)), keep);
   return lines;
+}
+
+/** Folds `read` into `lines`, by key, each key keeping the line that stands. */
+function fold(lines: Map<string, string>, read: readonly string[], keep: Keep): void {
+  for (const line of read) {
+    const key = keyOf(line);
+    const held = lines.get(key);
+    if (held === undefined || standsOver(keep, line, held)) lines.set(key, line);
+  }
 }
 
 /** Tells apart files two processes name at once. */
@@ -117,15 +125,26 @@ const storeFiles = (dir: string) =>
 
 const isRunFile = (file: string) => file.startsWith('run-');
 
+const isShard = (file: string) => /^[0-9a-f]\.jsonl$/.test(file);
+
 /** The store in `dir`, read afresh from its files; an import wants the process's own (`answerStore`). */
 export function openAnswerStore<V>(dir: string, keep: Keep): AnswerStore<V> {
-  // Lines stay unparsed until asked for: a lesson reads a small part of the store.
-  const lines = standingLines(dir, keep);
+  // A lesson asks about a small part of the store: other files are read whole,
+  // a shard once a key in it is asked about, and a line is parsed once asked for.
+  const lines = standingLines(dir, keep, (file) => !isShard(file));
+  const shardsRead = new Set<string>();
+  const readShardOf = (key: string) => {
+    const shard = `${shardOf(key)}.jsonl`;
+    if (shardsRead.has(shard)) return;
+    shardsRead.add(shard);
+    // A compaction replaces a shard whole (`writeLines`) and never removes one.
+    if (existsSync(join(dir, shard))) fold(lines, readLines(join(dir, shard)), keep);
+  };
   const parsed = new Map<string, Stored<V>>();
   let runFile: string | undefined;
   let runBytes = 0;
   const append = (line: string) => {
-    if (!runFile || runBytes > RUN_FILE_BYTES) {
+    if (!runFile || runBytes > FILE_BYTES) {
       const time = new Date().toISOString().replace(/[-:]|\.\d+/g, '');
       runFile = join(dir, `run-${time}-${randomTag()}.jsonl`);
       runBytes = 0;
@@ -136,6 +155,7 @@ export function openAnswerStore<V>(dir: string, keep: Keep): AnswerStore<V> {
   const get = (key: string): Stored<V> | undefined => {
     const known = parsed.get(key);
     if (known) return known;
+    readShardOf(key);
     const line = lines.get(key);
     if (line === undefined) return undefined;
     const [, at, value] = JSON.parse(line) as [string, string, V];
@@ -149,6 +169,7 @@ export function openAnswerStore<V>(dir: string, keep: Keep): AnswerStore<V> {
       if (JSON.stringify(key) !== `"${key}"`)
         throw new Error(`An answer store key holds nothing JSON escapes: ${key}`);
       if (!AT.test(at)) throw new Error(`An answer's time is a UTC ISO date or time: ${at}`);
+      readShardOf(key);
       const held = lines.get(key);
       const line = storeLine(key, at, value);
       // A cache keeps what this run already used, whatever the clocks say.
@@ -228,6 +249,11 @@ export function compactStore(dir: string, keep: Keep): { answers: number; runFil
   // Key-sorted, so a compaction after a run changes only the lines it added.
   const standing = [...standingLines(dir, keep)].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
   const shards = Map.groupBy(standing, ([key]) => `${shardOf(key)}.jsonl`);
+  for (const [shard, held] of shards) {
+    const bytes = held.reduce((sum, [, line]) => sum + line.length + 1, 0);
+    if (bytes > FILE_BYTES)
+      throw new Error(`${join(dir, shard)} would hold ${bytes} bytes: shard the stores finer`);
+  }
   for (const [shard, held] of shards)
     writeLines(
       join(dir, shard),

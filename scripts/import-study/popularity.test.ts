@@ -250,7 +250,7 @@ describe('lichessExplorer', () => {
     const dir = storeDir('explorer', EXPLORER_SETTINGS, root);
     mkdirSync(dir, { recursive: true });
     writeFileSync(
-      join(dir, '0.jsonl'),
+      join(dir, 'run-seeded.jsonl'),
       lines.map((line) => `${JSON.stringify(line)}\n`).join('') + tail,
     );
     return root;
