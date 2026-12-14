@@ -425,6 +425,15 @@ describe('CandidateList', () => {
     );
     expect(replies).toContain('5%');
     expect(replies).not.toContain('50%');
+    // The heading still names lichess, whose shares the other rows show, though the reply comes
+    // first: in a comfortable list, the reply's row says its own source and Stockfish's says none.
+    const replyFirst = {
+      candidates: [candidate('d7d5', 'd5'), best],
+      live: lichess,
+      steps: new Map([['d7d5', reply]]),
+      density: 'comfortable',
+    } as const;
+    expect(rowTips(replyFirst)).toEqual(['lesson', '']);
   });
 
   it('says whose games the shares count once, on the top share, in a compact list', () => {

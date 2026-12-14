@@ -196,7 +196,6 @@ export function CandidateList({
   const guideCount = candidates.length + (rareShown ? rare.length : 0);
   const shares = rows.map((row) => rowShare(row, live));
   const sharedRows = shares.filter(({ share }) => share !== undefined).length;
-  const firstRowShare = shares.findIndex(({ share }) => share !== undefined);
   // Rows' shares show where they offer a choice: the guide's more than one row, or more than one row with a share.
   const listShares = (guideCount > 1 && sharedRows > 0) || sharedRows > 1;
   // An opened guide's reply shows its share wherever it is listed (how likely the trap is), over a
@@ -207,14 +206,15 @@ export function CandidateList({
     const reply = step?.kind === 'reply' ? step.share : undefined;
     const replyFirst = from !== undefined && reply !== undefined;
     if (listShares && share !== undefined && !replyFirst) {
-      return { share, tip: from ? sourceShares(from) : shareTip };
+      return { share, tip: from ? sourceShares(from) : shareTip, own: true };
     }
-    return { share: reply, tip: reply === undefined ? undefined : (replyShareTip ?? shareTip) };
+    const tip = reply === undefined ? undefined : (replyShareTip ?? shareTip);
+    return { share: reply, tip, own: false };
   });
   const firstShare = rowShares.findIndex(({ share }) => share !== undefined);
   // The heading names the source of the first row's own share where those show (a reply's
-  // listed before it says its own), else the top share's.
-  const headingTip = rowShares[listShares ? firstRowShare : firstShare]?.tip;
+  // says its own), else the top share's.
+  const headingTip = (rowShares.find(({ own }) => own) ?? rowShares[firstShare])?.tip;
   // Stockfish's top moves say in pawns how each changes the position; so does every judged row beside them.
   const showsEvaluations = rows.some((row) => row.engine && row !== engineBest);
   // Empty where Stockfish hasn't judged the move yet, so the column keeps its room.
