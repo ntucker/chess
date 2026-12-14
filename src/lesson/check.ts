@@ -118,7 +118,7 @@ export function checkLesson(lesson: Lesson): LessonProblem[] {
 
   if (!COLORS.includes(lesson.side)) report('side', `${lesson.side} is not a color`);
   if (lesson.walkOf) report('walkOf', "only an opportunity guide's walk names its lesson");
-  if (lesson.popularity) checkPopularity(lesson, lesson.popularity, report);
+  checkPopularity(lesson, report);
   checkSources(lesson, report);
   checkVariations(lesson, report);
 
@@ -352,8 +352,9 @@ function checkMove(
 }
 
 /** Checks the query and the sources `lesson`'s `popularity` names, as a lesson file may give them. */
-function checkPopularity(lesson: Lesson, popularity: Popularity, report: Report) {
-  const { ratingBands: bands, answered, unanswered, maia } = popularity;
+function checkPopularity(lesson: Lesson, report: Report) {
+  if (!lesson.popularity) return;
+  const { ratingBands: bands, answered, unanswered, maia } = lesson.popularity;
   if (!bands.every((band, i) => isCount(band) && (i === 0 || band > bands[i - 1])))
     report('popularity.ratingBands', 'must be whole numbers in ascending order');
   if (answered && !(isDate(answered.from) && isDate(answered.to) && answered.from <= answered.to))
@@ -371,11 +372,13 @@ const isDate = (text: string) =>
   !Number.isNaN(Date.parse(text)) &&
   new Date(text).toISOString().startsWith(text);
 
-/** Whether any move of `lesson` counts a game. */
-const hasGames = (lesson: Lesson) =>
-  Object.values(lesson.positions).some(({ moves }) =>
-    moves.some(({ games }) => games?.some((n) => n > 0)),
+/** Whether any position or move of `lesson` counts a game. */
+const hasGames = (lesson: Lesson) => {
+  const counts = (games?: readonly number[]) => games?.some((n) => n > 0);
+  return Object.values(lesson.positions).some(
+    ({ games, moves }) => counts(games) || moves.some((move) => counts(move.games)),
   );
+};
 
 /** The position after `uci`, or undefined after reporting why it is no legal move in `pos`. */
 function legalAfter(pos: Chess, uci: Uci, path: string, report: Report): Chess | undefined {

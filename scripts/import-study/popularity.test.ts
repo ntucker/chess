@@ -474,6 +474,24 @@ describe('lichessExplorer', () => {
     expect(explorer.sources()).toEqual({ unanswered: 0 });
   });
 
+  it('stores what a scout fetches, dating it only once the run asks for it', async () => {
+    const fetch = (async () =>
+      answer(200, {
+        moves: [{ uci: 'e2e4', white: 5, draws: 0, black: 0 }],
+      })) as typeof globalThis.fetch;
+    const explorer = lichessExplorer({
+      root: newRoot(),
+      asks: 'missing',
+      now: at('2026-12-01'),
+      fetch,
+      sleep: async () => {},
+    });
+    expect((await explorer.prefetch(key(), 1400)).counts).toEqual({ e2e4: 5 });
+    expect(explorer.sources()).toEqual({ unanswered: 0 });
+    expect((await explorer.ask(key(), 1400)).counts).toEqual({ e2e4: 5 });
+    expect(explorer.sources()).toEqual(dated('2026-12-01', '2026-12-01'));
+  });
+
   it('asks again for an answer whose cache line a stopped crawl cut short, and resumes after', async () => {
     const dir = seeded(
       newRoot(),

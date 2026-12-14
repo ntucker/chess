@@ -193,7 +193,7 @@ async function main() {
     if (rest.length !== 1) throw new Error(USAGE);
     const file = rest[0];
     const read = readLessonFile(file);
-    // Its finds and set-ups were measured on the missing answers as no games, which a recount keeps.
+    // A recount updates the counts only: the finds and set-ups measured on the missing answers as no games would stay.
     if (read.popularity?.unanswered)
       throw new Error(`${file} was built without some answers: import it again instead`);
     const explorer = lichessExplorer({ asks: 'none' });
@@ -233,11 +233,14 @@ async function main() {
 async function askStats(args: readonly string[]) {
   const refresh = args.find((arg) => /^--refresh(=|$)/.test(arg));
   const ids = args.filter((arg) => arg !== refresh);
-  const given = refresh?.split('=')[1];
-  if (ids.some((id) => !Object.hasOwn(STUDIES, id)) || (given && Number.isNaN(Date.parse(given))))
+  const time = refresh?.split('=')[1];
+  if (
+    ids.some((id) => !Object.hasOwn(STUDIES, id)) ||
+    (time !== undefined && Number.isNaN(Date.parse(time)))
+  )
     throw new Error(USAGE);
   // As the store writes times, so they compare as text.
-  const askAgainBefore = refresh && (given ? new Date(given) : new Date()).toISOString();
+  const askAgainBefore = refresh && (time ? new Date(time) : new Date()).toISOString();
   if (askAgainBefore)
     console.log(
       `refreshing answers from before ${askAgainBefore}; to resume: --refresh=${askAgainBefore}`,
@@ -298,9 +301,21 @@ interface BuildOptions {
  * file: only the answers it gets, to the stores and answers files, and the
  * engine report in the cache.
  */
-async function buildLesson(
+async function buildLesson(study: (typeof STUDIES)[string], options: BuildOptions) {
+  const engines: { stop(): void }[] = [];
+  try {
+    return await buildWithEngines(study, options, engines);
+  } finally {
+    // Also when the build fails, so the stats step can go on to the next lesson.
+    for (const engine of engines) engine.stop();
+  }
+}
+
+/** `buildLesson`, adding each engine it starts to `engines` for the caller to stop. */
+async function buildWithEngines(
   study: (typeof STUDIES)[string],
   { callModel, counting, explorer }: BuildOptions,
+  engines: { stop(): void }[],
 ) {
   const info = lessonInfo(study);
   const chapters: Chapter[] = [];
@@ -345,8 +360,10 @@ async function buildLesson(
   if (merged.start !== INITIAL_FEN)
     throw new Error('The engine plays lines from the standard start');
   const stockfish = await nodeStockfish();
+  engines.push(stockfish);
   // The app's own search judges the traps and their lines, where the app tells the learner its verdict.
   const deeper = study.engineCheck ? await nodeStockfish(APP_SEARCH) : undefined;
+  if (deeper) engines.push(deeper);
   const engineFile = join(CACHE, `${merged.id}-engine.json`);
   // Why each trap lost its mark, from the build that took it off.
   const reasons = new Map<string, string>();
@@ -481,8 +498,6 @@ async function buildLesson(
   const named = withoutEmptyVariations(lesson);
   lesson = named.lesson;
   console.log(`variations dropped for naming no position: ${named.dropped.join(', ') || 'none'}`);
-  stockfish.stop();
-  deeper?.stop();
   // A run without the model can miss answers a run with it used, so it must not drop them.
   if (callModel) for (const answers of [cli, explainer, setupNamer]) answers.saveUsed();
   if (counting) {

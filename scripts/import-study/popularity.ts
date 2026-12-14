@@ -45,7 +45,26 @@ export type Explorer = (key: PositionKey, band: number) => Promise<ExplorerAnswe
 /** The settings an explorer answer was asked under: the speeds the app counts. */
 export const EXPLORER_SETTINGS = SPEEDS.join('-');
 
-interface ExplorerOptions {
+/**
+ * Which questions an explorer takes to lichess: `none` answers from the store
+ * alone, a question it lacks counting no games; `missing` asks what the store
+ * lacks.
+ */
+type ExplorerOptions = ExplorerSettings &
+  (
+    | { readonly asks: 'none' }
+    | {
+        readonly asks: 'missing';
+        /**
+         * An ISO 8601 time: a stored answer lichess gave before it counts as
+         * missing, so a refresh stopped partway resumes where it stopped when
+         * given the same time.
+         */
+        readonly askAgainBefore?: string;
+      }
+  );
+
+interface ExplorerSettings {
   readonly token?: string;
   /**
    * Where the store of explorer answers (./answerStore.ts, keyed
@@ -53,26 +72,11 @@ interface ExplorerOptions {
    * answers arrive (default: the committed one).
    */
   readonly root?: string;
-  /** Which questions go to lichess. */
-  readonly asks: LichessAsks;
-  /**
-   * Under `asks: 'missing'`, an ISO 8601 time: a stored answer lichess gave
-   * before it counts as missing, so a refresh stopped partway resumes where it
-   * stopped when given the same time.
-   */
-  readonly askAgainBefore?: string;
   /** The time now, ISO 8601 (default: the clock's). */
   readonly now?: () => string;
   readonly fetch?: typeof fetch;
   readonly sleep?: (ms: number) => Promise<void>;
 }
-
-/**
- * Which questions an explorer takes to lichess: `none` answers from the store
- * alone, a question it lacks counting no games; `missing` asks what the store
- * lacks.
- */
-export type LichessAsks = 'none' | 'missing';
 
 export interface LichessExplorer {
   readonly ask: Explorer;
@@ -94,15 +98,16 @@ const UNANSWERED: LichessAnswer = { counts: {}, total: 0 };
  * use the lesson's (`e1g1`). A position asked for while lichess is being
  * asked about it waits for that answer.
  */
-export function lichessExplorer({
-  token,
-  root,
-  asks,
-  askAgainBefore,
-  now = () => new Date().toISOString(),
-  fetch: get = fetch,
-  sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
-}: ExplorerOptions): LichessExplorer {
+export function lichessExplorer(options: ExplorerOptions): LichessExplorer {
+  const {
+    token,
+    root,
+    now = () => new Date().toISOString(),
+    fetch: get = fetch,
+    sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+  } = options;
+  const offline = options.asks === 'none';
+  const askAgainBefore = options.asks === 'missing' ? options.askAgainBefore : undefined;
   const store = answerStore<LichessAnswer>('explorer', EXPLORER_SETTINGS, root);
   /** The dates of the earliest and the latest answer given. */
   let from: string | undefined;
@@ -118,15 +123,13 @@ export function lichessExplorer({
   /** The stored answer to `id`, unless a refresh asks it again. */
   const storedAnswer = (id: string) => {
     const stored = store.get(id);
-    return stored && !(askAgainBefore && asks === 'missing' && stored.at < askAgainBefore)
-      ? stored
-      : undefined;
+    return stored && !(askAgainBefore && stored.at < askAgainBefore) ? stored : undefined;
   };
-  /** The answer, kept in `sources` where `recorded`. */
+  /** The answer; where `recorded`, it counts in `sources` (unanswered, or its date). */
   const answer = async (key: PositionKey, band: number, recorded: boolean) => {
     const id = `${band} ${key}`;
     const stored = storedAnswer(id);
-    if (!stored && asks === 'none') {
+    if (!stored && offline) {
       if (recorded) unanswered.add(id);
       return UNANSWERED;
     }
