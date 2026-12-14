@@ -21,8 +21,8 @@ export type GuideStep = 'in' | 'left' | 'out';
 /**
  * Where the game first stopped following the guide: the move that `left`
  * it, by its ply; or the move after which the guide `ended`, its line
- * having no moves further; or nowhere, as the game `followed` the guide to
- * its last move.
+ * having no moves further; or nowhere, as every move of the game `followed`
+ * the guide.
  */
 export type Departure =
   { readonly kind: 'left' | 'ended'; readonly ply: number } | { readonly kind: 'followed' };

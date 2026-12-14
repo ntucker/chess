@@ -43,7 +43,7 @@ describe('departureWords', () => {
 
   it('goes nowhere when the game followed the guide', () => {
     expect(departureWords({ kind: 'followed' }, plies, names)).toEqual({
-      text: 'The game followed the guide to its end.',
+      text: 'Every move of the game is in the guide.',
     });
   });
 });

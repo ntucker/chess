@@ -418,7 +418,7 @@ describe('ReviewPanel against the guide', () => {
 
   it("lists the guide's moves beside the move, and marks the move that left it", () => {
     render(review(3, [0, 1, 2, 3], { theory: LEFT_AT_QH5 }), (host) => {
-      expect(host.textContent).toContain("The guide's moves");
+      expect(host.textContent).toContain('The guide');
       expect(button(host, /^Nf3, Book move:.*Develops and hits e5\.$/)).toBeDefined();
       expect(button(host, /^Nc3$/)).toBeDefined();
       expect(button(host, /^Qh5, .*Left the guide here\./)).toBeDefined();
@@ -438,7 +438,7 @@ describe('ReviewPanel against the guide', () => {
       view,
       (host) => {
         expect(host.textContent).toContain('Other moves hidden');
-        expect(host.textContent).not.toContain("The guide's moves");
+        expect(host.textContent).not.toContain('The guide');
       },
       <ReviewPanel eyebrow="Review" learner="white" names={sideNames('white')} review={view} />,
     );

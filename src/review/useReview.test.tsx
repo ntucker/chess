@@ -4,6 +4,8 @@ import { act } from 'react';
 import { createRoot, type Root } from 'test-renderer';
 
 import { InFront } from '@/context/inFront';
+import type { Lesson } from '@/lesson/lesson';
+import { ADVANCE, SAMPLE, uciLine } from '@/lesson/lesson.fixture';
 import { AnalysisManager, getAnalysis, PositionAnalysis } from '@/resources/analysis';
 import { SettingsProvider } from '@/settings/SettingsProvider';
 
@@ -30,20 +32,24 @@ const controllers: Controller[] = [];
 const reviews: Review[] = [];
 const managers = () => [new AnalysisManager(), ...getDefaultManagers()];
 
-function Reviewed({ moves }: { readonly moves: string[] }) {
+function Reviewed(props: {
+  readonly moves: string[];
+  readonly lesson?: Lesson;
+  readonly opensAt?: number;
+}) {
   controllers.push(useController());
-  reviews.push(useReview({ moves, learner: 'black' }));
+  reviews.push(useReview({ ...props, learner: 'black' }));
   return null;
 }
 
-const render = (active = true, moves = MOVES) =>
+const render = (active = true, moves = MOVES, guide?: { lesson: Lesson; opensAt: number }) =>
   act(async () => {
     root ??= createRoot();
     root.render(
       <DataProvider managers={managers}>
         <SettingsProvider>
           <InFront value={active}>
-            <Reviewed moves={moves} />
+            <Reviewed moves={moves} {...guide} />
           </InFront>
         </SettingsProvider>
       </DataProvider>,
@@ -169,5 +175,16 @@ describe('useReview', () => {
     const { captures } = reviews.at(-1)!;
     expect(captures.material.white).toEqual({ pieces: ['pawn'], lead: 1 });
     expect(captures.taken).toEqual({ white: ['pawn'], black: [] });
+  });
+
+  it("shows the guide's moves where the game left the guide", async () => {
+    // White's 5.h4 isn't among the guide's replies to 4...Bf5.
+    const moves = uciLine(...ADVANCE, 'Bf5', 'h4', 'h5');
+    await render(true, moves, { lesson: SAMPLE, opensAt: 7 });
+    const { theory } = reviews.at(-1)!;
+    expect(theory?.departure).toEqual({ kind: 'left', ply: 6 });
+    expect(theory?.step).toBe('left');
+    expect(theory?.here.length).toBeGreaterThan(0);
+    expect(theory?.here.map(({ san }) => san)).not.toContain('h4');
   });
 });

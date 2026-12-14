@@ -261,7 +261,7 @@ function GuideMoves({
   if (!moves.length && !departure) return null;
   return (
     <Stack style={labelled}>
-      <Eyebrow>{"The guide's moves"}</Eyebrow>
+      <Eyebrow>The guide</Eyebrow>
       <Surface elevation="sunken" border="subtle" radius="md" style={styles.card}>
         {moves.map((move) => (
           <Row

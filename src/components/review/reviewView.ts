@@ -54,15 +54,15 @@ export function sideNames(learner: Color, players: Players = {}): SideNames {
 /**
  * Where the game stopped following the guide, in words, and the board's ply
  * to go to it: "You left the guide with 7.h3." (after that move), "The guide
- * ends after 12.O-O." (after its last move), or "The game followed the guide
- * to its end.", with nowhere to go.
+ * ends after 12.O-O." (after its last move), or "Every move of the game is in
+ * the guide.", with nowhere to go.
  */
 export function departureWords(
   departure: Departure,
   plies: readonly Ply[],
   names: SideNames,
 ): { readonly text: string; readonly ply?: number } {
-  if (departure.kind === 'followed') return { text: 'The game followed the guide to its end.' };
+  if (departure.kind === 'followed') return { text: 'Every move of the game is in the guide.' };
   const { kind, ply } = departure;
   if (kind === 'ended') {
     // The guide's last move.
