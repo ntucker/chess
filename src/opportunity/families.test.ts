@@ -1,10 +1,9 @@
 import { describe, expect, it } from '@jest/globals';
-import { Chess } from 'chessops/chess';
 import { parseSquare } from 'chessops/util';
 
 import { parsePosition, playMove, positionKey, readPositionKey } from '@/game/replay';
 import type { SetupNode } from '@/lesson/lesson';
-import { keyAfter, readShippedLesson, uciLine } from '@/lesson/lesson.fixture';
+import { keyAfter, positionAfter as after, readShippedLesson } from '@/lesson/lesson.fixture';
 
 import { guideRows, opportunityGuide } from '@/lesson/opportunityGuide';
 import { BC5 } from '@/lesson/opportunityGuide.fixture';
@@ -26,13 +25,6 @@ import {
 
 const STAFFORD = readShippedLesson('stafford');
 const FAMILIES = trapFamilies(STAFFORD, 2);
-
-/** The position after `sans` from the start. */
-const after = (...sans: string[]) => {
-  const pos = Chess.default();
-  for (const uci of uciLine(...sans)) playMove(pos, uci);
-  return pos;
-};
 
 describe('trapKey', () => {
   // The Stafford's queen and knight against White's castled king.

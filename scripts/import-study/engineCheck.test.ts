@@ -1,7 +1,7 @@
 import { describe, expect, it } from '@jest/globals';
 
 import { type FinalAnalysis, settledAnalysis as scored } from '@/evaluation/evaluation';
-import type { Lesson } from '@/lesson/lesson';
+import type { Lesson, LessonMove } from '@/lesson/lesson';
 import { keyAfter, uci } from '@/lesson/lesson.fixture';
 
 import { at, testLesson } from './fixture';
@@ -66,6 +66,9 @@ const punished = async (line: readonly string[], key: string): Promise<FinalAnal
     : evaluate(line, key);
 
 describe('engineCheck', () => {
+  const c4Loses = async (line: readonly string[], key: string) =>
+    key === keyAfter('d4', 'd5', 'c4') ? scored({ score: 0.36, pawns: -1.5 }) : evaluate(line, key);
+
   it('unbooks a move the engine calls a mistake, and the book moves only it reached', async () => {
     const { lesson, report } = await engineCheck(LESSON, evaluate);
     const moves = lesson.positions[keyAfter('d4')].moves;
@@ -128,10 +131,6 @@ describe('engineCheck', () => {
       ...LESSON.positions,
       [keyAfter('d4', 'd5')]: at([{ uci: uci('d4', 'd5', 'c4'), mistake: { verdict: 'equal' } }]),
     });
-    const c4Loses = async (line: readonly string[], key: string) =>
-      key === keyAfter('d4', 'd5', 'c4')
-        ? scored({ score: 0.36, pawns: -1.5 })
-        : evaluate(line, key);
     const { lesson, report } = await engineCheck(level, c4Loses);
     expect(lesson.positions[keyAfter('d4', 'd5')].moves[0].mistake).toEqual({
       verdict: 'blackClearly',
@@ -188,11 +187,7 @@ describe('engineCheck', () => {
         ],
       ),
     });
-    const { lesson, report } = await engineCheck(level, async (line, key) =>
-      key === keyAfter('d4', 'd5', 'c4')
-        ? scored({ score: 0.36, pawns: -1.5 })
-        : evaluate(line, key),
-    );
+    const { lesson, report } = await engineCheck(level, c4Loses);
     // The third states White's edge before the mistake, not the guide's side of the trap.
     expect(lesson.positions[keyAfter('d4', 'd5')].notes?.map(({ text }) => text)).toEqual([
       '2.c4? and Black is clearly better.',
@@ -244,11 +239,7 @@ describe('engineCheck', () => {
         },
       ]),
     });
-    const { report } = await engineCheck(level, async (line, key) =>
-      key === keyAfter('d4', 'd5', 'c4')
-        ? scored({ score: 0.36, pawns: -1.5 })
-        : evaluate(line, key),
-    );
+    const { report } = await engineCheck(level, c4Loses);
     expect(report.marks).toEqual([
       {
         mark: `${keyAfter('d4', 'd5')} c2c4`,
@@ -344,7 +335,7 @@ describe('engineCheck', () => {
     };
     const { report } = await engineCheck(
       transposing,
-      async (line, key) => scores[key] ?? scored({ score: 0.52, pawns: 0.2 }),
+      async (_, key) => scores[key] ?? scored({ score: 0.52, pawns: 0.2 }),
     );
     expect(report.marks).toEqual([]);
     expect(report.unbooked).toContainEqual({ line: '1.d4', move: 'e6', quality: 'mistake' });
@@ -473,7 +464,7 @@ describe('engineCheck', () => {
     };
     const { report } = await engineCheck(
       repeating,
-      async (line, key) => scores[key] ?? scored({ score: 0.52, pawns: 0.2 }),
+      async (_, key) => scores[key] ?? scored({ score: 0.52, pawns: 0.2 }),
     );
     expect(report.unbooked).toEqual([
       { line: '1.d4', move: 'Nf6', quality: 'blunder' },
@@ -703,16 +694,21 @@ describe('fillBook', () => {
     ]);
   });
 
-  it("books Stockfish's own move where it overrules every move the guide shows, keeping them", async () => {
-    const warned = { uci: uci('d4', 'e5'), notes: [{ text: 'e5 just loses a pawn.' }] };
+  function onlyReply(move: LessonMove): Lesson {
     const lesson = {
       ...unbooked,
-      positions: { ...unbooked.positions, [keyAfter('d4')]: at([warned]) },
+      positions: { ...unbooked.positions, [keyAfter('d4')]: at([move]) },
     };
     delete lesson.positions[keyAfter('d4', 'd5')];
-    const naming = async (line: readonly string[], key: string) =>
-      scored((await evaluate(line, key)).lines[0].evaluation, uci('d4', 'd5'));
-    const filled = await fillBook(lesson, naming);
+    return lesson;
+  }
+
+  const recommendsD5 = async (line: readonly string[], key: string) =>
+    scored((await evaluate(line, key)).lines[0].evaluation, uci('d4', 'd5'));
+
+  it("books Stockfish's own move where it overrules every move the guide shows, keeping them", async () => {
+    const warned = { uci: uci('d4', 'e5'), notes: [{ text: 'e5 just loses a pawn.' }] };
+    const filled = await fillBook(onlyReply(warned), recommendsD5);
     expect(filled.lesson.positions[keyAfter('d4')].moves).toEqual([
       { uci: uci('d4', 'd5'), book: true },
       warned,
@@ -731,14 +727,7 @@ describe('fillBook', () => {
 
   it("books Stockfish's own move beside a marked mistake that is the learner's only move", async () => {
     const marked = { uci: uci('d4', 'e5'), mistake: { verdict: 'whiteClearly' as const } };
-    const lesson = {
-      ...unbooked,
-      positions: { ...unbooked.positions, [keyAfter('d4')]: at([marked]) },
-    };
-    delete lesson.positions[keyAfter('d4', 'd5')];
-    const naming = async (line: readonly string[], key: string) =>
-      scored((await evaluate(line, key)).lines[0].evaluation, uci('d4', 'd5'));
-    const filled = await fillBook(lesson, naming);
+    const filled = await fillBook(onlyReply(marked), recommendsD5);
     expect(filled.lesson.positions[keyAfter('d4')].moves).toEqual([
       { uci: uci('d4', 'd5'), book: true },
       marked,
@@ -746,11 +735,7 @@ describe('fillBook', () => {
   });
 
   it('ends the line where the engine overrules every move the guide shows and names none', async () => {
-    const lesson = {
-      ...unbooked,
-      positions: { ...unbooked.positions, [keyAfter('d4')]: at([{ uci: uci('d4', 'e5') }]) },
-    };
-    delete lesson.positions[keyAfter('d4', 'd5')];
+    const lesson = onlyReply({ uci: uci('d4', 'e5') });
     const filled = await fillBook(lesson, evaluate);
     expect(Object.keys(filled.lesson.positions)).toEqual([keyAfter()]);
     expect(filled.report).toEqual({
