@@ -118,8 +118,8 @@ export function MoveCard({
             </Surface>
           </Stack>
         ) : null}
-        {theory && !hidden ? (
-          <TheoryCard theory={theory} played={played.uci} pointed={pointed} onPoint={onPoint} />
+        {theory?.list?.candidates.length && !hidden ? (
+          <GuideCard list={theory.list} pointed={pointed} onPoint={onPoint} />
         ) : null}
         {!hidden && others.length ? (
           <Stack style={labelled}>
@@ -131,6 +131,8 @@ export function MoveCard({
             </Surface>
           </Stack>
         ) : null}
+        {/* Past the guide, after the moves: the same on every move there. */}
+        {theory?.departure && !hidden ? <DepartureCard {...theory.departure} /> : null}
         {guideMove ? (
           <GuideLine
             san={guide.san}
@@ -237,51 +239,37 @@ function marked(marks: readonly (Mark | false | undefined | '')[]) {
   };
 }
 
-/**
- * The guide's list where the move was played, as the lesson lists it there,
- * with a check on the move played; past the guide, a row naming where the
- * game left it, which goes there.
- */
-function TheoryCard({
-  theory: { list, departure },
-  played,
+/** The guide's list where the move was played, as the lesson lists it there, with a check on the move played. */
+function GuideCard({
+  list,
   pointed,
   onPoint,
 }: {
-  readonly theory: MoveTheory;
-  readonly played: Uci;
+  readonly list: GuideList;
   readonly pointed?: Uci;
   readonly onPoint: (uci?: Uci) => void;
 }) {
+  // The position whose rare rows the learner showed.
+  const [rareAt, setRareAt] = useState<PositionKey>();
+  return (
+    <CandidateList
+      {...list}
+      pointed={pointed}
+      rareShown={rareAt === list.position}
+      onShowRare={(shown) => setRareAt(shown ? list.position : undefined)}
+      // The review only previews: its moves are played on the game's page.
+      playable={false}
+      onPlay={() => {}}
+      onPoint={onPoint}
+      onTabOut={() => onPoint(undefined)}
+      density="comfortable"
+    />
+  );
+}
+
+/** Past the guide: a card naming where the game left it, which goes there. */
+function DepartureCard(departure: NonNullable<MoveTheory['departure']>) {
   const labelled = useLabelled();
-  // Whether the rare rows show, by position the learner chose it at: elsewhere they show
-  // only where the move played is one of them, so its check is always in sight.
-  const [rareShown, setRareShown] = useState<{
-    readonly at: PositionKey;
-    readonly shown: boolean;
-  }>();
-  if (list?.candidates.length) {
-    const shown =
-      rareShown?.at === list.position
-        ? rareShown.shown
-        : list.rare.some(({ move }) => move.uci === played);
-    return (
-      <CandidateList
-        {...list}
-        played={played}
-        pointed={pointed}
-        rareShown={shown}
-        onShowRare={(next) => setRareShown({ at: list.position, shown: next })}
-        // The review only previews: its moves are played on the game's page.
-        playable={false}
-        onPlay={() => {}}
-        onPoint={onPoint}
-        onTabOut={() => onPoint(undefined)}
-        density="comfortable"
-      />
-    );
-  }
-  if (!departure) return null;
   return (
     <Stack style={labelled}>
       <Eyebrow>The guide</Eyebrow>

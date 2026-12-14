@@ -321,6 +321,7 @@ export function useLessonScreen({
     index,
     view,
     line: shownLine,
+    learner,
     picking,
   });
   // What the guide's candidate rows and Stockfish's top moves' rows share.

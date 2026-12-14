@@ -53,6 +53,7 @@ ICONS = [
     'hourglass-outline',
     'information-circle-outline',
     'link-outline',
+    'location-outline',
     'logo-github',
     'moon-outline',
     'open-outline',

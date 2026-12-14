@@ -452,7 +452,8 @@ function Row({
     </Text>
   );
   const defenceMark = <Icon name={BEST_DEFENCE.icon} size={14} color={color.tones.accent.text} />;
-  const playedMark = <Icon name="checkmark" size={14} color={color.tones.accent.text} />;
+  // Muted, not a check: the move played may be any move, the guide's or not.
+  const playedMark = <InfoMark name="location-outline" size={14} />;
   // What the row's tooltips explain, in the row's order, each with what it explains.
   const explanations: Explanation[] = [
     book && {
@@ -481,7 +482,7 @@ function Row({
   // Read after the label, with what a press does first.
   const [hinted, hintText] = useSpokenHint(
     sentences([
-      playable && 'Plays this move',
+      playable ? 'Plays this move' : 'Shows this move on the board',
       ...explanations.filter(({ named }) => !named).map(({ says }) => says),
     ]),
   );
@@ -511,9 +512,8 @@ function Row({
         ]
           .filter(Boolean)
           .join(', ')}
+        // Never disabled: a row that doesn't play still previews its move.
         {...hinted}
-        // Not disabled: the opponent's rows still preview while not playable.
-        accessibilityState={{ disabled: !playable }}
         onPress={playable ? () => onPlay(candidate) : point}
         onLongPress={point}
         // On the first move, replacing the preview before mid-slide. A move, not

@@ -15,7 +15,14 @@ import { bookMoves, type Candidate, lineKeys } from '@/lesson/select';
 import { useRowVerdicts } from '@/lesson/useRowVerdicts';
 import { lessonView } from '@/lesson/view';
 import { playedLesson } from '@/opportunity/saved';
-import { analysisError, getAnalysis, storedAnalyses, useSearch } from '@/resources/analysis';
+import type { SavedProgress } from '@/progress/progress';
+import {
+  analysisError,
+  getAnalysis,
+  storedAnalyses,
+  useFinalAnalyses,
+  useSearch,
+} from '@/resources/analysis';
 import { LessonIndexContext } from '@/resources/lesson';
 import { getProgress } from '@/resources/progress';
 import { useSavedSetups } from '@/resources/savedSetups';
@@ -38,6 +45,9 @@ const NO_BOOK: ReadonlyMap<Uci, BookLabel> = new Map();
 /** No rows to judge, the same each render. */
 const NO_ROWS: readonly Candidate[] = [];
 
+/** No rows to search, the same each render. */
+const NO_LINES: readonly (readonly Uci[])[] = [];
+
 /** What the review is of. */
 interface ReviewOf {
   /** The game's moves, from the starting position. */
@@ -51,6 +61,12 @@ interface ReviewOf {
    * are book, never searched.
    */
   readonly lesson?: Lesson;
+  /**
+   * `lesson` was guessed from the game's moves, not named by the address.
+   * Where the learner left a guessed guide is a moment to retry only once
+   * they've studied its lesson (have progress in it).
+   */
+  readonly guessed?: boolean;
   /** The move the review opens at, as a shared link names it; the start without one. */
   readonly opensAt?: number;
   /**
@@ -74,7 +90,7 @@ interface ReviewOf {
  * const review = useReview({ moves, learner: 'black', lesson });
  * ```
  */
-export function useReview({ moves, learner, lesson, opensAt, ended }: ReviewOf) {
+export function useReview({ moves, learner, lesson, guessed, opensAt, ended }: ReviewOf) {
   const ctrl = useController();
   const state = useHeldState();
   useNeedsStockfish();
@@ -120,8 +136,11 @@ export function useReview({ moves, learner, lesson, opensAt, ended }: ReviewOf) 
   const errors = lines.map((line) => analysisError(ctrl, REVIEW_ENGINE, line, state));
   const failed = new Set(errors.flatMap((error, n) => (error ? [n] : [])));
   const judged = reviewMoves({ plies, book, legal, analyses: final, failed, givenUp });
-  const leftAt = theory && learnerLeft(theory, learner, book);
-  const shownTheory = useShownTheory({
+  // Read from the device, as the lesson's list reads it.
+  const progress = useSuspense(getProgress);
+  const studied = lesson && (!guessed || !!progress[lesson.id]);
+  const leftAt = theory && studied ? learnerLeft(theory, learner, book) : undefined;
+  const { shown: shownTheory, rowSearch } = useShownTheory({
     lesson: asPlayed,
     theory,
     moves,
@@ -129,6 +148,7 @@ export function useReview({ moves, learner, lesson, opensAt, ended }: ReviewOf) 
     ply,
     learner,
     before: final[ply - 1],
+    progress,
   });
   // The board's ply after each moment's move.
   const shownMoments = moments(judged, learner, leftAt).map((move) => move + 1);
@@ -167,11 +187,12 @@ export function useReview({ moves, learner, lesson, opensAt, ended }: ReviewOf) 
 
   // A try waiting for its search goes first: the learner is waiting for it.
   const next = nextSearch({ moves: judged, book, analyses, learner, dwelt, failed });
+  // Once every move is judged, the guide's rows where the board is, as the lesson judges them.
   const searched =
     moment.searching !== undefined
       ? tryLines[moment.searching]
       : next === undefined
-        ? undefined
+        ? rowSearch
         : lines[next];
   useSearch(REVIEW_ENGINE, searched ?? null);
   // The positions the label of the move leading to `plies[target]` needs whose search gave up.
@@ -257,8 +278,10 @@ export type Review = ReturnType<typeof useReview>;
  * `GuideStep` (none at the start), and the guide's list where it was played
  * (`guideList`), as the lesson lists it there: its rows judged by Stockfish
  * (`useRowVerdicts`, from `before`, that position's final analysis) and
- * marked by the learner's progress, once read. None without a `theory`.
- * `lesson` is as the lesson screen plays it (`playedLesson`).
+ * marked by the learner's `progress`; none without a `theory`. `lesson` is
+ * as the lesson screen plays it (`playedLesson`). With it, `rowSearch`: the
+ * next of the list's rows Stockfish doesn't list there, to search where it
+ * leads for its verdict, as the lesson searches them.
  */
 function useShownTheory({
   lesson,
@@ -268,6 +291,7 @@ function useShownTheory({
   ply,
   learner,
   before,
+  progress,
 }: {
   readonly lesson?: Lesson;
   readonly theory?: Theory;
@@ -276,12 +300,11 @@ function useShownTheory({
   readonly ply: number;
   readonly learner: Color;
   readonly before?: FinalAnalysis;
+  readonly progress: SavedProgress;
 }) {
   const index = use(LessonIndexContext);
   const settings = useSettings();
   const { opponent } = settings;
-  // Read from the device, as the lesson's list reads it.
-  const progress = useSuspense(getProgress);
   // The position the move was played in, `plies[at]`, and the moves to it.
   const at = Math.max(ply - 1, 0);
   const line = useMemo(() => moves.slice(0, at), [moves, at]);
@@ -302,11 +325,33 @@ function useShownTheory({
   const list = useMemo(
     () =>
       lesson && view
-        ? guideList({ lesson, index, view, line, opponent, switches: settings, progress, verdicts })
+        ? guideList({
+            lesson,
+            index,
+            view,
+            line,
+            learner,
+            opponent,
+            switches: settings,
+            progress,
+            verdicts,
+            played: moves[at],
+          })
         : undefined,
-    [lesson, view, index, line, opponent, settings, progress, verdicts],
+    [lesson, view, index, line, learner, opponent, settings, progress, verdicts, moves, at],
   );
-  return useMemo(
+  // The rows Stockfish doesn't list there are judged where they lead, once searched.
+  const unjudged = useMemo(
+    () =>
+      before && list
+        ? list.candidates
+            .filter(({ move }) => !verdicts.has(move.uci))
+            .map(({ move }) => [...line, move.uci])
+        : NO_LINES,
+    [before, list, verdicts, line],
+  );
+  const afters = useFinalAnalyses(REVIEW_ENGINE, unjudged);
+  const shown = useMemo(
     () =>
       theory && {
         departure: theory.departure,
@@ -315,4 +360,5 @@ function useShownTheory({
       },
     [theory, ply, list],
   );
+  return { shown, rowSearch: unjudged.find((_, n) => !afters[n]) };
 }

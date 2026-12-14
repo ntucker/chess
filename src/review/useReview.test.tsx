@@ -35,6 +35,7 @@ const managers = () => [new AnalysisManager(), ...getDefaultManagers()];
 function Reviewed(props: {
   readonly moves: string[];
   readonly lesson?: Lesson;
+  readonly guessed?: boolean;
   readonly opensAt?: number;
 }) {
   controllers.push(useController());
@@ -42,7 +43,11 @@ function Reviewed(props: {
   return null;
 }
 
-const render = (active = true, moves = MOVES, guide?: { lesson: Lesson; opensAt: number }) =>
+const render = (
+  active = true,
+  moves = MOVES,
+  guide?: { lesson: Lesson; opensAt: number; guessed?: boolean },
+) =>
   act(async () => {
     root ??= createRoot();
     root.render(
@@ -189,15 +194,37 @@ describe('useReview', () => {
     expect(theory?.list?.candidates.map(({ san }) => san)).not.toContain('h4');
   });
 
+  it('retries where the learner left a guide only once they chose or studied its lesson', async () => {
+    // Black's 3...h6 isn't among the guide's moves after 3.e5.
+    const moves = uciLine(...ADVANCE, 'h6');
+    await render(true, moves, { lesson: SAMPLE, opensAt: 0 });
+    expect(reviews.at(-1)!.moments).toContain(6);
+    await act(async () => root?.unmount());
+    root = undefined;
+    await render(true, moves, { lesson: SAMPLE, opensAt: 0, guessed: true });
+    expect(reviews.at(-1)!.theory?.departure).toEqual({ kind: 'left', ply: 5 });
+    expect(reviews.at(-1)!.moments).not.toContain(6);
+  });
+
+  it("searches where the guide's rows lead once every move is judged", async () => {
+    const moves = uciLine(...ADVANCE, 'Bf5', 'h4', 'h5');
+    await render(true, moves, { lesson: SAMPLE, opensAt: 7 });
+    // Every position searched, each listing only the move the game played there.
+    for (const [n, uci] of [...moves, 'a2a3'].entries()) await finalOf(moves, n, [uci, 0.5]);
+    const [first] = reviews.at(-1)!.theory!.list!.candidates.map(({ move }) => move.uci);
+    expect(mockSearched.at(-1)).toBe([...moves.slice(0, 6), first].join(' '));
+  });
+
   it("judges the guide's rows once the search before the move is final", async () => {
     const moves = uciLine(...ADVANCE, 'Bf5', 'h4', 'h5');
     await render(true, moves, { lesson: SAMPLE, opensAt: 7 });
     const listed = () => reviews.at(-1)!.theory?.list;
     const [first, second] = listed()!.candidates.map(({ move }) => move.uci);
     expect(listed()?.verdicts?.size).toBe(0);
-    // Stockfish lists the guide's first two replies to 3...Bf5, the second 0.2 worse for White.
+    // Stockfish lists the guide's first two replies to 3...Bf5; the second loses White a fifth
+    // of its expected score, a blunder.
     await finalOf(moves, 6, [first!, 0.5], [second!, 0.3]);
     expect(listed()?.verdicts?.get(first!)?.quality).toBe('best');
-    expect(listed()?.verdicts?.get(second!)?.quality).toBeDefined();
+    expect(listed()?.verdicts?.get(second!)?.quality).toBe('blunder');
   });
 });

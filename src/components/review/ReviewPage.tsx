@@ -130,7 +130,14 @@ function ReviewScreen({
   readonly ended?: PgnResult;
 }) {
   const picked = useSuspense(getLesson, guide ?? null);
-  const review = useReview({ moves, learner, lesson: picked, opensAt, ended });
+  const review = useReview({
+    moves,
+    learner,
+    lesson: picked,
+    guessed: lesson === undefined,
+    opensAt,
+    ended,
+  });
   const { plies, ply, current, pointed, moment, goto } = review;
   const preview = pointed && ply > 0 ? fenAfter(plies[ply - 1].fen, pointed) : undefined;
   const retrying = moment.board === 'retry';

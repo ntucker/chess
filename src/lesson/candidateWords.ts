@@ -4,7 +4,7 @@
  * the guide's moves alike. Example: after 1.e4 c6 in the Caro-Kann the list
  * is "White's likely replies", and 2.Nc3's row leads to "Two Knights".
  */
-import { colorName, opposite } from '@/game/replay';
+import { type Color, colorName, opposite } from '@/game/replay';
 
 import type { Lesson, Uci, VariationId } from './lesson';
 import { type LessonIndex, lessonsAfter } from './openings';
@@ -24,19 +24,23 @@ export interface CandidateWords<Id extends string = string> {
 
 /**
  * `lesson`'s words for its list at `view`'s position, which `line` (its
- * moves) reaches. `picking`: the moves there pick the opening (`isPicking`).
+ * moves) reaches, for the `learner`: "Your" means theirs, so a review judged
+ * by the other side's lesson names its candidates by colour. `picking`: the
+ * moves there pick the opening (`isPicking`).
  */
 export function candidateWords<Id extends string>({
   lesson,
   index,
   view,
   line,
+  learner,
   picking,
 }: {
   readonly lesson: Lesson;
   readonly index: LessonIndex<Id>;
   readonly view: LessonView;
   readonly line: readonly Uci[];
+  readonly learner: Color;
   readonly picking: boolean;
 }): CandidateWords<Id> {
   const rivalMoves = !picking ? 'likely replies' : view.ply ? 'next move' : 'first move';
@@ -48,9 +52,11 @@ export function candidateWords<Id extends string>({
     captionName(lesson.variations[variation].name, picking ? [] : view.variation);
   const variationOf = (candidate: Candidate) => rowVariation(lesson, within?.id, candidate);
   return {
-    heading: view.learnerToMove
-      ? { heading: 'Your candidates', owner: undefined }
-      : { heading: rivalMoves, owner: colorName(opposite(lesson.side)) },
+    heading: !view.learnerToMove
+      ? { heading: rivalMoves, owner: colorName(opposite(lesson.side)) }
+      : learner === lesson.side
+        ? { heading: 'Your candidates', owner: undefined }
+        : { heading: 'candidates', owner: colorName(lesson.side) },
     openings,
     leadsTo: (candidate) => {
       const into = openings(candidate.move.uci);

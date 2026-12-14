@@ -415,6 +415,7 @@ describe('ReviewPanel against the guide', () => {
     heading: owner ? 'likely replies' : 'Your candidates',
     owner,
     position: 'here',
+    played: undefined,
     candidates,
     rare: [],
     main: candidates[0],
@@ -441,23 +442,27 @@ describe('ReviewPanel against the guide', () => {
     });
   });
 
-  it('checks the guide move played', () => {
+  it('marks the guide move played', () => {
     const theory: Theory = {
       ...LEFT_AT_QH5,
       step: 'in',
-      list: listOf(undefined, candidate('e7e5', 'e5')),
+      list: { ...listOf(undefined, candidate('e7e5', 'e5')), played: 'e7e5' },
     };
     render(review(2, [0, 1, 2, 3], { theory }), (host) => {
       expect(button(host, /^e5, Played in the game/)).toBeDefined();
     });
   });
 
-  it('shows the rare rows where the move played is one of them', () => {
-    const rare = { ...candidate('d1h5', 'Qh5'), rare: true };
-    const list = { ...listOf('White', candidate('g1f3', 'Nf3', true)), rare: [rare] };
+  it('lists a rare move played with the common rows, the rarer ones still hidden', () => {
+    const rare = (uci: string, san: string) => ({ ...candidate(uci, san), rare: true });
+    const list = {
+      ...listOf('White', candidate('g1f3', 'Nf3', true), rare('d1h5', 'Qh5')),
+      played: 'd1h5',
+      rare: [rare('a2a3', 'a3'), rare('h2h3', 'h3')],
+    };
     render(review(3, [0, 1, 2, 3], { theory: { ...LEFT_AT_QH5, step: 'in', list } }), (host) => {
       expect(button(host, /^Qh5, Played in the game/)).toBeDefined();
-      expect(button(host, /^Hide rarer replies$/)).toBeDefined();
+      expect(button(host, /^Show 2 rarer replies$/)).toBeDefined();
     });
   });
 

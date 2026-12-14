@@ -6,6 +6,7 @@
  * is the one the lesson shows there.
  */
 import type { EngineVerdict } from '@/analysis/quality';
+import type { Color } from '@/game/replay';
 import type { Opponent } from '@/opponent/opponent';
 import type { SavedProgress } from '@/progress/progress';
 
@@ -18,38 +19,47 @@ import { shareSource } from './select';
 import type { LessonView } from './view';
 
 /**
- * `lesson`'s list at `view`'s position, which `line` reaches, for
- * `opponent`, with Stockfish's `verdicts` on its rows (`useRowVerdicts`).
- * `lesson` is as the lesson screen plays it, with the other openings' first
- * moves (`withOpenings`).
+ * `lesson`'s list at `view`'s position, which `line` reaches, for the
+ * `learner` (whose moves it calls "Your") against `opponent`, with
+ * Stockfish's `verdicts` on its rows (`useRowVerdicts`). `lesson` is as the
+ * lesson screen plays it, with the other openings' first moves
+ * (`withOpenings`). `played`, the move a reviewed game played there, is
+ * checked; a rare row of it lists with the common ones, so its check shows
+ * while the rarer rows stay hidden.
  */
 export function guideList({
   lesson,
   index,
   view,
   line,
+  learner,
   opponent,
   switches,
   progress,
   verdicts,
+  played,
 }: {
   readonly lesson: Lesson;
   readonly index: LessonIndex;
   readonly view: LessonView;
   readonly line: readonly Uci[];
+  readonly learner: Color;
   readonly opponent: Opponent;
   readonly switches: LessonSwitches;
   readonly progress: SavedProgress;
   readonly verdicts: ReadonlyMap<Uci, EngineVerdict>;
+  readonly played?: Uci;
 }) {
   const picking = isPicking(index, lesson.side, line);
   const shown = guidance({ view, mode: 'explore', switches, picking, engine: { verdicts } });
-  const { heading, leadsTo } = candidateWords({ lesson, index, view, line, picking });
+  const { heading, leadsTo } = candidateWords({ lesson, index, view, line, learner, picking });
+  const rarePlayed = shown.rare.find(({ move }) => move.uci === played);
   return {
     ...heading,
     position: view.key,
-    candidates: shown.candidates,
-    rare: shown.rare,
+    played,
+    candidates: rarePlayed ? [...shown.candidates, rarePlayed] : shown.candidates,
+    rare: rarePlayed ? shown.rare.filter((row) => row !== rarePlayed) : shown.rare,
     main: shown.main,
     verdicts: shown.verdicts,
     opportunities: shown.opportunities,
