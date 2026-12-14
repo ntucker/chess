@@ -245,6 +245,10 @@ export function rowShare({ move, share }: Candidate, live: LiveShares | undefine
   return { share: live.shares[move.uci] ?? 0, from: live.source };
 }
 
+/** The share a trap's reply shows, as its guide counts it (`TrapStep`); undefined for other steps. */
+export const replyShare = (step: TrapStep | undefined) =>
+  step?.kind === 'reply' ? step.share : undefined;
+
 /**
  * Whether to ask for live shares (`rowShare`) for `rows`, the list's: some
  * shows none, and more than one is listed, so the list would show every row's.
@@ -253,10 +257,9 @@ export function rowShare({ move, share }: Candidate, live: LiveShares | undefine
  */
 export const asksShares = (rows: readonly Candidate[], steps?: ReadonlyMap<Uci, TrapStep>) =>
   rows.length > 1 &&
-  rows.some(({ move, share }) => {
-    const step = steps?.get(move.uci);
-    return share === undefined && (step?.kind !== 'reply' || step.share === undefined);
-  });
+  rows.some(
+    ({ move, share }) => share === undefined && replyShare(steps?.get(move.uci)) === undefined,
+  );
 
 /** The lichess explorer's band (`RATING_BANDS`) for `opponent`, as `opponentBand` picks a lesson's. */
 export const explorerBand = (opponent: Opponent) =>

@@ -23,7 +23,7 @@ import { candidateTone } from '@/lesson/drawings';
 import { shownRows } from '@/lesson/guidance';
 import type { PositionKey, Uci } from '@/lesson/lesson';
 import type { TrapStep } from '@/lesson/opportunityGuide';
-import { bookLabel, type Candidate, type LiveShares, rowShare } from '@/lesson/select';
+import { bookLabel, type Candidate, type LiveShares, replyShare, rowShare } from '@/lesson/select';
 import { sourceShares } from '@/opportunity/saved';
 import { hovers, keyboardFocused } from '@/board/pointer';
 import { Eyebrow, useLabelled } from '@/components/Eyebrow';
@@ -205,8 +205,7 @@ export function CandidateList({
   // share asked for live, as the guide says it. Each share's tip names whose games it counts.
   const rowShares = rows.map(({ move }, n) => {
     const { share, from } = shares[n];
-    const step = steps?.get(move.uci);
-    const reply = step?.kind === 'reply' ? step.share : undefined;
+    const reply = replyShare(steps?.get(move.uci));
     const replyFirst = from !== undefined && reply !== undefined;
     if (listShares && share !== undefined && !replyFirst) {
       return { share, tip: from ? sourceShares(from) : shareTip, own: true };
