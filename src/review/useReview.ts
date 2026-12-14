@@ -8,7 +8,7 @@ import { useHeldState } from '@/context/inFront';
 import { finalOnly } from '@/evaluation/evaluation';
 import { clampPly } from '@/game/game';
 import { captures } from '@/game/material';
-import { analyze, type Color, legalMoveCountAt, type Ply, replay } from '@/game/replay';
+import { analyze, type Color, legalMoveCounts, type Ply, replay } from '@/game/replay';
 import type { Lesson, Uci } from '@/lesson/lesson';
 import { bookMoves } from '@/lesson/select';
 import { analysisError, getAnalysis, storedAnalyses, useSearch } from '@/resources/analysis';
@@ -93,7 +93,7 @@ export function useReview({ moves, learner, lesson, opensAt, ended }: ReviewOf) 
   // game, not each render.
   const plies = useMemo(() => replay(moves), [moves]);
   const givenUp = useMemo(() => movesGivenUp(plies), [plies]);
-  const legal = useMemo(() => legalCounts(plies), [plies]);
+  const legal = useMemo(() => legalMoveCounts(plies), [plies]);
   // The side line offered: the one the board shows, or the one from the game's position shown.
   const sideFrom = screen.side?.from ?? (!screen.board && screen.lines.has(ply) ? ply : undefined);
   const sideGame = useSideGame(
@@ -248,8 +248,8 @@ export function useReview({ moves, learner, lesson, opensAt, ended }: ReviewOf) 
         /**
          * Until when Stockfish's other moves stay hidden: at the side line's
          * first move, in place of the learner's move at a moment still hidden
-         * (`Moment.hidden`), until a retry of the game's move finds a good one
-         * or Show best there, or until the game's move is judged.
+         * (`Moment.hidden`), until a retry of the game's move passes or Show
+         * best there, or until the game's move is judged.
          */
         hidden: onSide.at === 1 ? hiddenAt(onSide.from + 1) : undefined,
         /** Why a search its label needs gave up, when one did. */
@@ -388,12 +388,9 @@ function useSideGame(
     if (from === undefined || !played) return undefined;
     const line = [...moves.slice(0, from), ...played];
     const plies = replay(line);
-    return { line, plies, givenUp: movesGivenUp(plies), legal: legalCounts(plies) };
+    return { line, plies, givenUp: movesGivenUp(plies), legal: legalMoveCounts(plies) };
   }, [moves, from, played]);
 }
-
-/** How many moves are legal in each of `plies`' positions (`legalMoveCountAt`). */
-const legalCounts = (plies: readonly Ply[]) => plies.map(({ fen }) => legalMoveCountAt(fen));
 
 /** A review on a page: what `useReview` returns. */
 export type Review = ReturnType<typeof useReview>;

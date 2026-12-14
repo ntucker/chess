@@ -381,6 +381,10 @@ export function lastStep(line: readonly string[], pos?: Chess): Pick<Step, 'key'
 /** `legalMoveCount` of the position `fen`, without replaying the moves to it. */
 export const legalMoveCountAt = (fen: string) => legalMoves(parsePosition(fen)!).length;
 
+/** `legalMoveCountAt` of each of `plies`' positions. */
+export const legalMoveCounts = (plies: readonly Ply[]) =>
+  plies.map(({ fen }) => legalMoveCountAt(fen));
+
 const PROMOTIONS = ['queen', 'rook', 'bishop', 'knight'] as const;
 
 /**

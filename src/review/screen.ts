@@ -42,7 +42,7 @@ export interface ReviewScreen {
    * same position replaces it.
    */
   readonly lines: ReadonlyMap<number, readonly Uci[]>;
-  /** The side line the board shows in place of the game's; going to any ply, its `from` too, ends it. */
+  /** The side line the board shows in place of the game's; going to any ply, including its `from`, ends it. */
   readonly side?: SideAt;
 }
 
@@ -72,7 +72,8 @@ export type ReviewAction =
    * The learner plays `uci` on the board anywhere but on a retry (where it's a `try`): the game's own move
    * steps on in the game; any other plays on in a side line, or tries it at the
    * game's next move when that is a moment to retry whose answer is still
-   * hidden (`hiddenNext`), as after Retry. On a try or the answer (`shown`, the
+   * hidden (`hiddenNext`), as after Retry, unless it's the first move of the
+   * line kept from there, which goes back onto it. On a try or the answer (`shown`, the
    * move the board shows in place of the game's), the side line starts with that move.
    */
   | {

@@ -29,7 +29,7 @@ interface Props {
   /**
    * Whether Stockfish's moves stay hidden (`Moment.hidden`): until a retry
    * passes or Show best, or until the move is judged; on a side line's
-   * first move in place of a moment's, until a retry of the game's move finds a good one.
+   * first move in place of a moment's, until a retry of the game's move passes.
    */
   readonly hidden?: 'until retry' | 'until found' | 'until judged';
   /** The learner's tries at this move, oldest first. */
@@ -166,11 +166,11 @@ function TryRow({
 const HIDDEN_TIPS: Readonly<Record<NonNullable<Props['hidden']>, string>> = {
   'until retry': "Retry, or press Show best, to see Stockfish's moves",
   'until found':
-    "Stockfish's moves show once you retry the game's move here and find a good one, or press Show best there",
+    "Stockfish's moves show once you retry the game's move here and find a better one, or press Show best there",
   'until judged': "Stockfish's moves show once this move is judged",
 };
 
-/** Stands in for Stockfish's moves until a try at the moment finds a good move or Show best is pressed, or the move is judged. */
+/** Stands in for Stockfish's moves until a try at the moment passes or Show best is pressed, or the move is judged. */
 function HiddenRow({ until }: { readonly until: NonNullable<Props['hidden']> }) {
   const { theme } = useTheme();
   const muted = theme.semantic.color.textSecondary;
