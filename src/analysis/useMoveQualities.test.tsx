@@ -8,20 +8,19 @@ import { InFront } from '@/context/inFront';
 import { evaluationFromScore } from '@/engine/uci';
 import type { Analysis } from '@/evaluation/evaluation';
 import { replay } from '@/game/replay';
-import { AnalysisManager, PositionAnalysis } from '@/resources/analysis';
+import { AnalysisManager } from '@/resources/analysis';
+import { storeAnalysis } from '@/resources/analysis.fixture';
+import { searched } from '@/stockfish/engine.fixture';
 
 import { type MoveJudgements, useMoveQualities } from './useMoveQualities';
 
 // Every position the hook has Stockfish search, by the moves before it; none answers.
-const mockSearched: string[] = [];
-jest.mock('@/stockfish/engine', () => ({
-  liteStockfish: {
-    watch: (line: readonly string[]) => {
-      mockSearched.push(line.join(' '));
-      return () => {};
-    },
-  },
-}));
+jest.mock(
+  '@/stockfish/engine',
+  () =>
+    jest.requireActual<typeof import('@/stockfish/engine.fixture')>('@/stockfish/engine.fixture')
+      .silentStockfish,
+);
 
 // Maia's engine needs a native worklet runtime; these tests judge with Stockfish.
 jest.mock('@/maia/engine', () => ({ maiaEvaluation: jest.fn() }));
@@ -64,11 +63,7 @@ const render = (shown: number, book?: BookLabels, inFront = true) =>
   });
 
 /** Stores Stockfish's analysis of the position after `moves`. */
-const store = (moves: string[], value: Analysis) =>
-  act(async () => {
-    const args = { engine: 'stockfish', moves: moves.join(' ') } as const;
-    controllers[0].set(PositionAnalysis, args, { ...args, ...value });
-  });
+const store = (moves: string[], value: Analysis) => storeAnalysis(controllers[0], moves, value);
 
 beforeEach(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -79,26 +74,26 @@ afterEach(async () => {
   root = undefined;
   renders.length = 0;
   controllers.length = 0;
-  mockSearched.length = 0;
+  searched.length = 0;
 });
 
 describe('useMoveQualities', () => {
   it('asks only for the positions around the shown move, the shown one last', async () => {
     await render(2);
-    expect(mockSearched).toEqual(['e2e4', 'e2e4 e7e5']);
+    expect(searched).toEqual(['e2e4', 'e2e4 e7e5']);
   });
 
   it('asks for nothing at the starting position', async () => {
     await render(0);
-    expect(mockSearched).toEqual([]);
+    expect(searched).toEqual([]);
     expect(labels()).toEqual([undefined, undefined, undefined]);
   });
 
   it('asks for nothing behind another screen, then for the positions around the shown move', async () => {
     await render(3, undefined, false);
-    expect(mockSearched).toEqual([]);
+    expect(searched).toEqual([]);
     await render(3);
-    expect(mockSearched).toEqual(['e2e4 e7e5', 'e2e4 e7e5 g1f3']);
+    expect(searched).toEqual(['e2e4 e7e5', 'e2e4 e7e5 g1f3']);
   });
 
   it('labels each move once its analyses are final, not only the shown one', async () => {
@@ -143,7 +138,7 @@ describe('useMoveQualities', () => {
 
   it('labels book moves by their book label without asking the engine', async () => {
     await render(2, [undefined, 'book', 'opportunity']);
-    expect(mockSearched).toEqual([]);
+    expect(searched).toEqual([]);
     expect(labels()).toEqual([undefined, 'book', 'opportunity']);
   });
 

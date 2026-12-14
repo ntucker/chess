@@ -7,8 +7,10 @@ import { createRoot, type Root } from 'test-renderer';
 import { InFront } from '@/context/inFront';
 import type { Analysis } from '@/evaluation/evaluation';
 import { gameReducer, startGame } from '@/game/game';
-import { AnalysisManager, getAnalysis, PositionAnalysis } from '@/resources/analysis';
+import { AnalysisManager, getAnalysis } from '@/resources/analysis';
 import { LessonIndexContext } from '@/resources/lesson';
+import { storeAnalysis } from '@/resources/analysis.fixture';
+import { searched } from '@/stockfish/engine.fixture';
 
 import { ADVANCE, SAMPLE, uciLine } from './lesson.fixture';
 import { FIXTURE_INDEX } from './openings.fixture';
@@ -17,15 +19,12 @@ import { useLesson } from './useLesson';
 import { previewedCandidate } from './view';
 
 // Every position Stockfish is asked to search, by the moves before it; none answers.
-const mockSearched: string[] = [];
-jest.mock('@/stockfish/engine', () => ({
-  liteStockfish: {
-    watch: (line: readonly string[]) => {
-      mockSearched.push(line.join(' '));
-      return () => {};
-    },
-  },
-}));
+jest.mock(
+  '@/stockfish/engine',
+  () =>
+    jest.requireActual<typeof import('@/stockfish/engine.fixture')>('@/stockfish/engine.fixture')
+      .silentStockfish,
+);
 // Patricia's engine is made at import from the engine module, mocked above without its factory.
 jest.mock('@/patricia/engine', () => ({ patricia: {} }));
 // Maia's engine needs a native worklet runtime; it's only warmed up here, since
@@ -78,15 +77,11 @@ const render = (moves: readonly string[], inFront = true) =>
 
 /** Stores Stockfish's analysis of the position after `line`: its moves and White's expected score after each. */
 const store = (line: readonly string[], lines: [string, number][], final = true) =>
-  act(async () => {
-    const args = { engine: 'stockfish', moves: line.join(' ') } as const;
-    const analysis: Analysis = {
-      lines: lines.map(([uci, score]) => ({ uci, evaluation: { score, pawns: 0 } })),
-      depth: 18,
-      final,
-    };
-    controllers[0].set(PositionAnalysis, args, { ...args, ...analysis });
-  });
+  storeAnalysis(controllers[0], line, {
+    lines: lines.map(([uci, score]) => ({ uci, evaluation: { score, pawns: 0 } })),
+    depth: 18,
+    final,
+  } satisfies Analysis);
 
 beforeEach(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -95,7 +90,7 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root?.unmount());
   root = undefined;
-  mockSearched.length = 0;
+  searched.length = 0;
   controllers.length = 0;
   renders.length = 0;
 });
@@ -103,15 +98,15 @@ afterEach(async () => {
 describe("useLesson's Stockfish best move", () => {
   it("asks Stockfish about the board's position in Explore", async () => {
     await render(LINE);
-    expect(mockSearched).toEqual([POSITION]);
+    expect(searched).toEqual([POSITION]);
   });
 
   it('asks nothing while another screen is in front, nor in Practice', async () => {
     await render(LINE, false);
-    expect(mockSearched).toEqual([]);
+    expect(searched).toEqual([]);
     await act(async () => lesson().chooseMode('practice'));
     await render(LINE);
-    expect(mockSearched).toEqual([]);
+    expect(searched).toEqual([]);
   });
 
   it("hands Stockfish's best move to the guidance", async () => {
@@ -137,7 +132,7 @@ describe("useLesson's Stockfish best move", () => {
     const line = uciLine(...ADVANCE, 'a6');
     await render(line);
     // One search of the board's position, beside the one before for a6's label.
-    expect(mockSearched).toEqual([uciLine(...ADVANCE).join(' '), line.join(' ')]);
+    expect(searched).toEqual([uciLine(...ADVANCE).join(' '), line.join(' ')]);
     await store(line, [
       ['c2c3', 0.6],
       ['g1f3', 0.58],
@@ -202,7 +197,7 @@ describe("useLesson's verdicts on the candidates", () => {
   // White's e5, which the board shows, is labelled from the position before it.
   const labelE5 = () => store(line.slice(0, -1), [['e4e5', 0.5]]);
   // The searches of where a candidate leads, past the move labels' own.
-  const judging = () => mockSearched.filter((moves) => moves.startsWith(`${line.join(' ')} `));
+  const judging = () => searched.filter((moves) => moves.startsWith(`${line.join(' ')} `));
   const verdicts = () =>
     Object.fromEntries(
       [...(lesson().guidance.verdicts ?? [])].map(([uci, { quality }]) => [uci, quality]),
@@ -220,7 +215,7 @@ describe("useLesson's verdicts on the candidates", () => {
       ['g8f6', 0.46],
     ]);
     expect(verdicts()).toEqual({ c8f5: 'best' });
-    expect(mockSearched.at(-1)).toBe(after('c6c5'));
+    expect(searched.at(-1)).toBe(after('c6c5'));
     // Black's c5 judged from the search of where it leads: White's best reply there.
     await store([...line, 'c6c5'], [['d4c5', 0.62]]);
     expect(verdicts()).toEqual({ c8f5: 'best', c6c5: 'mistake' });
@@ -231,7 +226,7 @@ describe("useLesson's verdicts on the candidates", () => {
     await store(line, [['g8f6', 0.45]]);
     expect(judging()).toEqual([]);
     await labelE5();
-    expect(mockSearched.at(-1)).toBe(after('c8f5'));
+    expect(searched.at(-1)).toBe(after('c8f5'));
   });
 
   it('judges the candidates when the search before the shown move gave up', async () => {
@@ -245,27 +240,27 @@ describe("useLesson's verdicts on the candidates", () => {
         new Error('gave up'),
       );
     });
-    expect(mockSearched.at(-1)).toBe(after('c8f5'));
+    expect(searched.at(-1)).toBe(after('c8f5'));
   });
 
   it('searches the candidate pointed at first, unless one has started', async () => {
     await render(line);
     await labelE5();
     await store(line, [['g8f6', 0.45]]);
-    expect(mockSearched.at(-1)).toBe(after('c8f5'));
+    expect(searched.at(-1)).toBe(after('c8f5'));
     await act(async () => lesson().pointRow('c6c5'));
-    expect(mockSearched.at(-1)).toBe(after('c6c5'));
+    expect(searched.at(-1)).toBe(after('c6c5'));
     // A search with a depth in runs on while the learner points elsewhere.
     await store([...line, 'c6c5'], [['d4c5', 0.6]], false);
     await act(async () => lesson().pointRow('c8f5'));
-    expect(mockSearched.at(-1)).toBe(after('c6c5'));
+    expect(searched.at(-1)).toBe(after('c6c5'));
   });
 
   it('passes over a candidate whose search gave up, to judge the rest', async () => {
     await render(line);
     await labelE5();
     await store(line, [['g8f6', 0.45]]);
-    expect(mockSearched.at(-1)).toBe(after('c8f5'));
+    expect(searched.at(-1)).toBe(after('c8f5'));
     await act(async () => {
       void controllers[0].setError(
         getAnalysis,
@@ -274,7 +269,7 @@ describe("useLesson's verdicts on the candidates", () => {
         new Error('gave up'),
       );
     });
-    expect(mockSearched.at(-1)).toBe(after('c6c5'));
+    expect(searched.at(-1)).toBe(after('c6c5'));
   });
 
   it('judges nothing in Practice', async () => {

@@ -6,23 +6,22 @@ import { createRoot, type Root } from 'test-renderer';
 import { InFront } from '@/context/inFront';
 import type { Lesson } from '@/lesson/lesson';
 import { ADVANCE, SAMPLE, uciLine, WITH_RARE } from '@/lesson/lesson.fixture';
-import { AnalysisManager, getAnalysis, PositionAnalysis } from '@/resources/analysis';
+import { AnalysisManager, getAnalysis } from '@/resources/analysis';
 import { getProgress } from '@/resources/progress';
+import { storeAnalysis } from '@/resources/analysis.fixture';
 import { SettingsProvider } from '@/settings/SettingsProvider';
+import { searched } from '@/stockfish/engine.fixture';
 
 import { listing, partial } from './review.fixture';
 import { type Review, useReview } from './useReview';
 
 // Every position the review has Stockfish search, by the moves before it; none answers.
-const mockSearched: string[] = [];
-jest.mock('@/stockfish/engine', () => ({
-  liteStockfish: {
-    watch: (line: readonly string[]) => {
-      mockSearched.push(line.join(' '));
-      return () => {};
-    },
-  },
-}));
+jest.mock(
+  '@/stockfish/engine',
+  () =>
+    jest.requireActual<typeof import('@/stockfish/engine.fixture')>('@/stockfish/engine.fixture')
+      .silentStockfish,
+);
 jest.mock('@/maia/engine', () => ({ maiaEvaluation: jest.fn() }));
 jest.mock('@/engine/demand', () => ({ useNeedsStockfish: () => {} }));
 
@@ -65,10 +64,7 @@ const render = (
 
 /** Stores `value` as Stockfish's analysis of the position after the first `plies` moves of `moves`. */
 const store = (moves: readonly string[], plies: number, value: object) =>
-  act(async () => {
-    const args = { engine: 'stockfish', moves: moves.slice(0, plies).join(' ') } as const;
-    controllers[0].set(PositionAnalysis, args, { ...args, ...value });
-  });
+  storeAnalysis(controllers[0], moves.slice(0, plies), value);
 
 /** Stores a sketch of the position after the first `plies` moves. */
 const sketch = (plies: number) => store(MOVES, plies, partial(12, ['a2a3', 0.5]));
@@ -88,7 +84,7 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root?.unmount());
   root = undefined;
-  mockSearched.length = 0;
+  searched.length = 0;
   controllers.length = 0;
   reviews.length = 0;
   jest.useRealTimers();
@@ -97,17 +93,17 @@ afterEach(async () => {
 describe('useReview', () => {
   it('asks for one position at a time, moving on as each sketch lands', async () => {
     await render();
-    expect(mockSearched).toEqual(['']);
+    expect(searched).toEqual(['']);
     await sketch(0);
-    expect(mockSearched).toEqual(['', 'e2e4']);
+    expect(searched).toEqual(['', 'e2e4']);
     expect(reviews.at(-1)!.moves.map(({ status }) => status)).toEqual(Array(4).fill('waiting'));
   });
 
   it('asks for nothing behind another screen', async () => {
     await render(false);
-    expect(mockSearched).toEqual([]);
+    expect(searched).toEqual([]);
     await render(true);
-    expect(mockSearched).toEqual(['']);
+    expect(searched).toEqual(['']);
   });
 
   it('skips a position whose search gave up, and searches it again on Try again', async () => {
@@ -116,7 +112,7 @@ describe('useReview', () => {
     await act(async () => {
       void controllers[0].setError(getAnalysis, 'stockfish', [], error);
     });
-    expect(mockSearched).toEqual(['', 'e2e4']);
+    expect(searched).toEqual(['', 'e2e4']);
     expect(reviews.at(-1)!.moves[0].status).toBe('failed');
     // 1.e4's label needs the start; 2.Nf3's needs none of the positions that gave up.
     expect(reviews.at(-1)!.failure(1)).toBe(error);
@@ -124,7 +120,7 @@ describe('useReview', () => {
     await act(async () => reviews.at(-1)!.tryAgain(1));
     expect(reviews.at(-1)!.moves[0].status).toBe('waiting');
     expect(reviews.at(-1)!.failure(1)).toBeUndefined();
-    expect(mockSearched.at(-1)).toBe('');
+    expect(searched.at(-1)).toBe('');
   });
 
   it('searches the move the board rests on, once it has rested about a second', async () => {
@@ -141,7 +137,7 @@ describe('useReview', () => {
     jest.useRealTimers();
     await act(() => new Promise((resolve) => setTimeout(resolve)));
     // The position before 2.Nf3 first: its label needs it, then the one after.
-    expect(mockSearched).toEqual(['', 'e2e4 e7e5']);
+    expect(searched).toEqual(['', 'e2e4 e7e5']);
     expect(reviews.at(-1)!.visited).toEqual(new Set([3]));
   });
 
@@ -163,7 +159,7 @@ describe('useReview', () => {
     // Back one move, Black to play.
     expect(reviews.at(-1)!.current.turn).toBe('black');
     await act(async () => reviews.at(-1)!.play('a7a6'));
-    expect(mockSearched.at(-1)).toBe('e2e4 e7e5 g1f3 a7a6');
+    expect(searched.at(-1)).toBe('e2e4 e7e5 g1f3 a7a6');
     expect(reviews.at(-1)!.current.move?.san).toBe('a6');
     expect(reviews.at(-1)!.shownLine).toEqual(['e2e4', 'e7e5', 'g1f3', 'a7a6']);
   });
@@ -224,7 +220,7 @@ describe('useReview', () => {
     // Every position searched, each listing only the move the game played there.
     for (const [n, uci] of [...moves, 'a2a3'].entries()) await finalOf(moves, n, [uci, 0.5]);
     const [first, second] = reviews.at(-1)!.theory!.list!.candidates.map(({ move }) => move.uci);
-    expect(mockSearched.at(-1)).toBe([...moves.slice(0, 6), first].join(' '));
+    expect(searched.at(-1)).toBe([...moves.slice(0, 6), first].join(' '));
     // A row whose search gave up is passed over for the next.
     await act(async () => {
       void controllers[0].setError(
@@ -234,7 +230,7 @@ describe('useReview', () => {
         new Error('gave up'),
       );
     });
-    expect(mockSearched.at(-1)).toBe([...moves.slice(0, 6), second].join(' '));
+    expect(searched.at(-1)).toBe([...moves.slice(0, 6), second].join(' '));
   });
 
   it('searches where a row pointed at leads first, as the lesson does', async () => {
@@ -243,7 +239,7 @@ describe('useReview', () => {
     for (const [n, uci] of [...moves, 'a2a3'].entries()) await finalOf(moves, n, [uci, 0.5]);
     const [, second] = reviews.at(-1)!.theory!.list!.candidates.map(({ move }) => move.uci);
     await act(async () => reviews.at(-1)!.point(second));
-    expect(mockSearched.at(-1)).toBe([...moves.slice(0, 6), second].join(' '));
+    expect(searched.at(-1)).toBe([...moves.slice(0, 6), second].join(' '));
   });
 
   it("searches where the guide's rare rows lead once the list shows them", async () => {
@@ -256,10 +252,10 @@ describe('useReview', () => {
     // Every common row judged where it leads.
     for (const { move } of list.candidates) await finalOf([...before, move.uci], 5, ['c7c5', 0.5]);
     const rare = list.rare[0]!.move.uci;
-    expect(mockSearched).not.toContain([...before, rare].join(' '));
+    expect(searched).not.toContain([...before, rare].join(' '));
     await act(async () => reviews.at(-1)!.showRare(true));
     expect(reviews.at(-1)!.theory?.rareShown).toBe(true);
-    expect(mockSearched.at(-1)).toBe([...before, rare].join(' '));
+    expect(searched.at(-1)).toBe([...before, rare].join(' '));
   });
 
   it("judges the guide's rows once the search before the move is final", async () => {
@@ -317,7 +313,7 @@ describe('useReview', () => {
     expect(onSide.steps).toMatchObject({ moves: ['e2e4', 'e7e5', 'b1c3'], ply: 3 });
     // Stockfish didn't list 2.Nc3: the position after it goes first, as the learner waits for its label.
     expect(onSide.side?.shown?.move.status).toBe('waiting');
-    expect(mockSearched.at(-1)).toBe('e2e4 e7e5 b1c3');
+    expect(searched.at(-1)).toBe('e2e4 e7e5 b1c3');
     await finalOf(['e2e4', 'e7e5', 'b1c3'], 3, ['g8f6', 0.47]);
     expect(reviews.at(-1)!.side?.shown?.move).toMatchObject({ mover: 'white', status: 'judged' });
     expect(reviews.at(-1)!.side?.moves.map(({ san }) => san)).toEqual(['Nc3']);
