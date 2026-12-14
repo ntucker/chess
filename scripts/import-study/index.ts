@@ -184,7 +184,7 @@ const INDEX_FILE = join(ROOT, 'assets/lessons/index.json');
 const RECONSIDER = join(ROOT, 'scripts/import-study/reconsider');
 const CACHE = process.env.IMPORT_STUDY_CACHE ?? join(ROOT, '.cache/import-study');
 const STUDY_FLAGS = ['--no-model', '--no-popularity'];
-/** The whole number of 1 or more the environment variable `name` sets, else `fallback`; checked at start, so a bad value stops the run before any request. */
+/** The whole number of 1 or more the environment variable `name` sets, else `fallback`; checked before any request, so a bad value stops the run first. */
 function countSetting(name: string, fallback: number): number {
   const count = Number(process.env[name] ?? fallback);
   if (!Number.isInteger(count) || count < 1)
@@ -193,8 +193,6 @@ function countSetting(name: string, fallback: number): number {
 }
 /** The engines the set-up step searches on. */
 const ENGINES = countSetting('IMPORT_ENGINES', 1);
-/** How many lessons `yarn stats` builds side by side. */
-const STATS_LESSONS = countSetting('STATS_LESSONS', 4);
 const USAGE = `Usage: yarn import-study <${Object.keys(STUDIES).join('|')}> ${STUDY_FLAGS.map((flag) => `[${flag}]`).join(' ')} | --popularity <lesson file> | --compact; yarn stats [<lesson>...] [--refresh[=<time>]]`;
 
 async function main() {
@@ -266,6 +264,8 @@ async function askStats(args: readonly string[]) {
   const asked = ids.length ? ids : Object.keys(STUDIES);
   /** The positions the lessons asked about count, for naming the other lessons a refresh changes. */
   const counted = new Set<string>();
+  /** How many lessons it builds side by side. */
+  const sideBySide = countSetting('STATS_LESSONS', 4);
   const failed: string[] = [];
   const statsFor = async (id: string) => {
     console.log(`stats: ${id}`);
@@ -291,7 +291,7 @@ async function askStats(args: readonly string[]) {
   const waiting = [...asked];
   try {
     await Promise.all(
-      Array.from({ length: Math.min(STATS_LESSONS, waiting.length) }, async () => {
+      Array.from({ length: Math.min(sideBySide, waiting.length) }, async () => {
         for (let id = waiting.shift(); id; id = waiting.shift()) await statsFor(id);
       }),
     );

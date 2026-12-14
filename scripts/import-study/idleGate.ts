@@ -6,7 +6,7 @@
  * use beside this run's. Searches already running finish; lichess asks go on.
  */
 import { spawn } from 'node:child_process';
-import { availableParallelism, release } from 'node:os';
+import { release } from 'node:os';
 import { createInterface } from 'node:readline';
 import { setTimeout as sleep } from 'node:timers/promises';
 
@@ -17,13 +17,14 @@ export const IDLE_SECONDS = 600;
 /** The CPU use, in percent of every core, that other programs may have on an idle machine. */
 export const OTHERS_BELOW = 25;
 
-/** What Windows says about its use: seconds since the last input, and CPU use in percent. */
+/** What Windows says about its use: seconds since the last input, CPU use in percent, and its logical processors. */
 export interface MachineUse {
   readonly idleSeconds: number;
   readonly cpuPercent: number;
+  readonly processors: number;
 }
 
-/** Whether this process runs under WSL, where Windows can be asked (`windowsUse`). */
+/** Whether this process runs under WSL, where Windows can be asked (`windowsUses`). */
 export const onWsl = () => /microsoft/i.test(release());
 
 /**
@@ -48,41 +49,44 @@ public static class LastInput {
 }'
 while ($true) {
   $cpu = (Get-CimInstance Win32_Processor | Measure-Object -Property LoadPercentage -Average).Average
-  [Console]::Out.WriteLine("$([LastInput]::Ms()) $cpu")
+  [Console]::Out.WriteLine("$([LastInput]::Ms()) $cpu $([Environment]::ProcessorCount)")
   [Console]::Out.Flush()
   Start-Sleep -Seconds ${EVERY_SECONDS}
 }`;
 
-/** Windows's use, from WSL, every `EVERY_SECONDS` until `signal` aborts. */
+/**
+ * Windows's use, from WSL, every `EVERY_SECONDS` until `signal` aborts;
+ * throws if PowerShell can't start or stops.
+ */
 export async function* windowsUses(signal: AbortSignal): AsyncGenerator<MachineUse> {
   const powershell = spawn(
     'powershell.exe',
     ['-NoProfile', '-NonInteractive', '-Command', WINDOWS_USES],
-    {
-      signal,
-      stdio: ['ignore', 'pipe', 'inherit'],
-    },
+    { signal, stdio: ['ignore', 'pipe', 'inherit'] },
   );
-  powershell.on('error', () => {}); // An abort kills it; readline ends with its output.
+  let failed: Error | undefined;
+  powershell.on('error', (error) => (failed = error));
   for await (const line of createInterface({ input: powershell.stdout })) {
-    const [ms, cpu] = line.trim().split(/\s+/).map(Number);
-    if (!Number.isFinite(ms) || !Number.isFinite(cpu))
+    const [ms, cpuPercent, processors] = line.trim().split(/\s+/).map(Number);
+    if (![ms, cpuPercent, processors].every(Number.isFinite))
       throw new Error(`Windows answered ${JSON.stringify(line)}`);
-    yield { idleSeconds: ms / 1000, cpuPercent: cpu };
+    yield { idleSeconds: ms / 1000, cpuPercent, processors };
   }
+  if (!signal.aborted) throw failed ?? new Error('PowerShell stopped');
 }
 
 /** This process's CPU time so far (its engine and Maia threads too) and the time, both in µs. */
 const cpuTimes = () => {
   const { user, system } = process.cpuUsage();
-  return { busy: user + system, total: performance.now() * 1000 * availableParallelism() };
+  return { busy: user + system, wall: performance.now() * 1000 };
 };
 
 /**
  * Closes `gate` while the machine is in use (`isIdle`) and opens it when
  * idle again, as each of `uses` says; returns what stops watching. The gate
- * starts closed, so a run started at the keyboard waits. Where `uses` fails
- * or ends, the gate stays as it is and the watch starts again a minute on.
+ * starts closed, so a run started at the keyboard waits, and closes when
+ * Windows has said nothing for three of its intervals. Where `uses` fails or
+ * ends, it says so and starts again a minute on.
  */
 export function closeWhileBusy(
   gate: CpuGate,
@@ -90,19 +94,32 @@ export function closeWhileBusy(
 ): () => void {
   const stopped = new AbortController();
   let last = cpuTimes();
-  let idle: boolean | undefined;
-  const follow = (machine: MachineUse) => {
-    const now = cpuTimes();
-    const ownPercent = (100 * (now.busy - last.busy)) / Math.max(1, now.total - last.total);
-    last = now;
-    const nowIdle = isIdle(machine, ownPercent);
+  let idle = false;
+  const report = (text: string) => console.log(`${new Date().toISOString()} ${text}`);
+  const setIdle = (nowIdle: boolean, why: string) => {
     if (nowIdle === idle) return;
     idle = nowIdle;
     if (idle) gate.open();
     else gate.close();
-    console.log(
-      `${new Date().toISOString()} ${idle ? 'idle: searching' : 'in use: searches paused, lichess goes on'} (no input for ${Math.round(machine.idleSeconds)} s, CPU ${machine.cpuPercent}%, this run ${Math.round(ownPercent)}%)`,
+    report(`${idle ? 'idle: searching' : 'searches paused, lichess goes on'}: ${why}`);
+  };
+  let silence: NodeJS.Timeout | undefined;
+  const follow = (machine: MachineUse) => {
+    const now = cpuTimes();
+    // In percent of Windows's processors, as Windows counts its own use.
+    const ownPercent =
+      (100 * (now.busy - last.busy)) / Math.max(1, (now.wall - last.wall) * machine.processors);
+    last = now;
+    setIdle(
+      isIdle(machine, ownPercent),
+      `no input for ${Math.round(machine.idleSeconds)} s, CPU ${machine.cpuPercent}%, this run ${Math.round(ownPercent)}%`,
     );
+    clearTimeout(silence);
+    silence = setTimeout(
+      () => setIdle(false, 'Windows has stopped saying'),
+      3 * EVERY_SECONDS * 1000,
+    );
+    silence.unref();
   };
   gate.close();
   void (async () => {
@@ -111,12 +128,14 @@ export function closeWhileBusy(
         for await (const machine of uses(stopped.signal)) follow(machine);
       } catch (error) {
         if (!stopped.signal.aborted)
-          console.error('Could not ask Windows whether it is idle:', error);
+          report(`could not ask Windows whether it is idle, so searches wait: ${String(error)}`);
       }
-      await sleep(EVERY_SECONDS * 1000, undefined, { signal: stopped.signal, ref: false }).catch(
-        () => {},
-      );
+      // Held, so a run whose searches all wait on the gate keeps going.
+      await sleep(EVERY_SECONDS * 1000, undefined, { signal: stopped.signal }).catch(() => {});
     }
   })();
-  return () => stopped.abort();
+  return () => {
+    clearTimeout(silence);
+    stopped.abort();
+  };
 }
