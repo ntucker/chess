@@ -2,7 +2,7 @@ import { pawnAttacks } from 'chessops/attacks';
 import type { Board } from 'chessops/board';
 import { castlingSide, Chess } from 'chessops/chess';
 import { chessgroundDests, chessgroundMove } from 'chessops/compat';
-import { makeCastlingFen, makeFen, parseFen } from 'chessops/fen';
+import { makeCastlingFen, makeFen, parseBoardFen, parseFen } from 'chessops/fen';
 import { makeSanAndPlay, parseSan } from 'chessops/san';
 import { SquareSet } from 'chessops/squareSet';
 import {
@@ -72,12 +72,18 @@ export const shownMove = (san: string | undefined, ply: number) =>
 
 /** `sans` numbered, the first played at `firstPly` (1 is White's first move): `1.e4 c6 2.d4`, or `2...d5 3.e5`. */
 export function numberedLine(sans: readonly string[], firstPly = 1): string {
-  return sans
-    .map((san, i) => {
-      const ply = firstPly + i;
-      return ply % 2 === 1 || i === 0 ? numberedMove(san, ply) : san;
-    })
-    .join(' ');
+  return numberedSans(sans, firstPly).join(' ');
+}
+
+/**
+ * Each of `sans` as `numberedLine` writes it: White's moves and the first
+ * numbered, `blackMark` in place of the first Black move's dots if given.
+ */
+export function numberedSans(sans: readonly string[], firstPly = 1, blackMark = '...'): string[] {
+  return sans.map((san, i) => {
+    const ply = firstPly + i;
+    return ply % 2 === 1 || i === 0 ? numberedMove(san, ply, blackMark) : san;
+  });
 }
 
 /** One position in a game, as the move list shows it. */
@@ -229,6 +235,9 @@ export function parsePositionKey(key: string): Chess | undefined {
  */
 export const readPositionKey = (key: string) => parsePosition(`${key} 0 1`);
 
+/** The board of the position a key stands for: cheaper than `readPositionKey`, which also sets up the rest. */
+export const readBoardKey = (key: string): Board => parseBoardFen(key.split(' ', 1)[0]).unwrap();
+
 /** `uci` written as the scoresheet would, played at `key` (`readPositionKey`): "Nxe4". */
 export const sanAt = (key: string, uci: string) => playMove(readPositionKey(key)!, uci)!.san;
 
@@ -349,6 +358,16 @@ export function legalMoveCount(line: readonly string[]): number {
 }
 
 /**
+ * `pos` after `line`, played on in place without checking each move's
+ * legality or writing its SAN: for lines the checker passed or the app's own
+ * walk played, where those cost most of a big lesson's walk without a JIT (Hermes).
+ */
+export function playUnchecked(pos: Chess, ...line: readonly string[]): Chess {
+  for (const uci of line) pos.play(parseUci(uci)!);
+  return pos;
+}
+
+/**
  * The key of the position after `line` and the move that reached it, without
  * the rest of the line's steps; from `pos`, played on in place, as `playLine`.
  */
@@ -361,6 +380,10 @@ export function lastStep(line: readonly string[], pos?: Chess): Pick<Step, 'key'
 
 /** `legalMoveCount` of the position `fen`, without replaying the moves to it. */
 export const legalMoveCountAt = (fen: string) => legalMoves(parsePosition(fen)!).length;
+
+/** `legalMoveCountAt` of each of `plies`' positions. */
+export const legalMoveCounts = (plies: readonly Ply[]) =>
+  plies.map(({ fen }) => legalMoveCountAt(fen));
 
 const PROMOTIONS = ['queen', 'rook', 'bishop', 'knight'] as const;
 

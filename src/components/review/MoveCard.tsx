@@ -1,6 +1,6 @@
 import { Pressable, Stack, Surface, Text, useTheme } from '@reactive/silk-native';
 import { type Href, Link } from 'expo-router';
-import type { ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import type { ReviewQuality } from '@/analysis/quality';
@@ -11,12 +11,14 @@ import { onPlainPress, usePushUnlessNavigating } from '@/components/navigation';
 import { Notation } from '@/components/Notation';
 import { qualityTip, TippedBadge } from '@/components/QualityBadge';
 import { useSpokenHint } from '@/components/SpokenHint';
-import { Tip } from '@/components/Tip';
+import { InfoMark, Tip } from '@/components/Tip';
+import { CandidateList } from '@/components/lesson/CandidateList';
+import type { GuideList } from '@/lesson/guideList';
 import type { Uci } from '@/lesson/lesson';
 import type { ComparedMove, Comparison } from '@/review/comparison';
 import { type Answer, ANSWER_OWNERS, type GuideAnswer, type Try } from '@/review/retry';
 import { fonts } from '@/theme/theme';
-import { Icon } from '@/components/Icon';
+import { Icon, type IconName } from '@/components/Icon';
 
 interface Props {
   /** Whose move it is: the learner's, or the opponent's. */
@@ -28,25 +30,44 @@ interface Props {
   readonly qualityDetail?: string;
   /**
    * Whether Stockfish's moves stay hidden (`Moment.hidden`): until a retry
-   * passes or Show best, or until the move is judged.
+   * passes or Show best, or until the move is judged; on a side line's
+   * first move in place of a moment's, until a retry of the game's move passes.
    */
-  readonly hidden?: 'until retry' | 'until judged';
+  readonly hidden?: 'until retry' | 'until found' | 'until judged';
   /** The learner's tries at this move, oldest first. */
   readonly tries?: readonly Try[];
   /** The answer, once revealed: the guide's move gets a line naming it, with "Practice this line". */
   readonly guide?: Answer;
   /** Once revealed, where "Play on from here" goes: the game's page, with the corrected line. */
   readonly playOn?: Href;
+  /** The move against the lesson's guide, where there is one to compare with. */
+  readonly theory?: MoveTheory;
   /** The row previewed on the board. */
   readonly pointed?: Uci;
   /** The learner points at a row, or at none. */
   readonly onPoint: (uci?: Uci) => void;
 }
 
+/** A move against the lesson's guide (`gameTheory`). */
+export interface MoveTheory {
+  /** Whether it left the guide: the guide has moves where it was played, and it isn't one. */
+  readonly left: boolean;
+  /** The guide's list in the position it was played in (`guideList`); none past the guide. */
+  readonly list?: GuideList;
+  /** Whether `list` shows its rare rows (`Guidance.rare`). */
+  readonly rareShown: boolean;
+  /** Shows or hides `list`'s rare rows. */
+  readonly onShowRare: (shown: boolean) => void;
+  /** Past the guide: where the game stopped following it (`departureWords`), and going there. */
+  readonly departure?: { readonly text: string; readonly onGo?: () => void };
+}
+
 /**
  * The move shown, as cards: the move played, with its label; the learner's
- * tries at it; and Stockfish's other top moves from the same position, or
- * "Other moves hidden" until a retry passes. Each says how it changes the
+ * tries at it; the guide's moves in the same position, or where the game
+ * stopped following it; and Stockfish's other top moves from the same
+ * position, or "Other moves hidden" until a retry passes (which hides the
+ * guide's moves too). Each says how it changes the
  * position for the learner. Pointing at a row (the mouse moving over it,
  * keyboard focus, or a tap) previews its move on the board; the mouse or
  * focus leaving the cards ends the preview (`PointingArea`).
@@ -60,6 +81,7 @@ export function MoveCard({
   tries = [],
   guide,
   playOn,
+  theory,
   pointed,
   onPoint,
 }: Props) {
@@ -75,10 +97,10 @@ export function MoveCard({
           <Surface elevation="sunken" border="subtle" radius="md" style={styles.card}>
             <Row
               move={played}
-              badge={
-                quality && tip && <TippedBadge quality={quality} size={BADGE_SIZE} tip={tip} />
-              }
-              spoken={tip}
+              {...marked([
+                quality && tip && badgeMark(quality, tip),
+                theory?.left && iconMark(LEFT_ICON, 'Left the guide here.'),
+              ])}
               pointed={pointed === played.uci}
               onPoint={onPoint}
             />
@@ -101,6 +123,15 @@ export function MoveCard({
             </Surface>
           </Stack>
         ) : null}
+        {theory?.list?.candidates.length && !hidden ? (
+          <GuideCard
+            list={theory.list}
+            rareShown={theory.rareShown}
+            onShowRare={theory.onShowRare}
+            pointed={pointed}
+            onPoint={onPoint}
+          />
+        ) : null}
         {!hidden && others.length ? (
           <Stack style={labelled}>
             <Eyebrow>{"Stockfish's moves"}</Eyebrow>
@@ -111,6 +142,8 @@ export function MoveCard({
             </Surface>
           </Stack>
         ) : null}
+        {/* Past the guide, after the moves: the same on every move there. */}
+        {theory?.departure && !hidden ? <DepartureCard {...theory.departure} /> : null}
         {guideMove ? (
           <GuideLine
             san={guide.san}
@@ -161,18 +194,20 @@ function TryRow({
   );
 }
 
-/** Stands in for Stockfish's moves until a retry passes or Show best is pressed, or the move is judged. */
+/** What the hidden row's tooltip says shows Stockfish's moves. */
+const HIDDEN_TIPS: Readonly<Record<NonNullable<Props['hidden']>, string>> = {
+  'until retry': "Retry, or press Show best, to see Stockfish's moves",
+  'until found':
+    "Stockfish's moves show once you retry the game's move here and find a good move that beats it, or press Show best there",
+  'until judged': "Stockfish's moves show once this move is judged",
+};
+
+/** Stands in for Stockfish's moves until a try at the moment passes or Show best is pressed, or the move is judged. */
 function HiddenRow({ until }: { readonly until: NonNullable<Props['hidden']> }) {
   const { theme } = useTheme();
   const muted = theme.semantic.color.textSecondary;
   return (
-    <Tip
-      tip={
-        until === 'until retry'
-          ? "Retry, or press Show best, to see Stockfish's moves"
-          : "Stockfish's moves show once this move is judged"
-      }
-    >
+    <Tip tip={HIDDEN_TIPS[until]}>
       <View style={[styles.row, styles.hidden]}>
         <Icon name="eye-off-outline" size={16} color={muted} />
         <Text role="caption" tone="secondary">
@@ -180,6 +215,101 @@ function HiddenRow({ until }: { readonly until: NonNullable<Props['hidden']> }) 
         </Text>
       </View>
     </Tip>
+  );
+}
+
+/** The mark of leaving the guide: a turn off the line. */
+const LEFT_ICON = 'return-down-forward';
+
+/** A mark beside a row's move, and its tip. */
+interface Mark {
+  readonly tip: string;
+  readonly node: ReactNode;
+}
+
+/** A label's badge as a mark. */
+const badgeMark = (quality: ReviewQuality, tip: string): Mark => ({
+  tip,
+  node: <TippedBadge quality={quality} size={BADGE_SIZE} tip={tip} />,
+});
+
+/** An icon as a mark, muted like an info mark. */
+const iconMark = (name: IconName, tip: string): Mark => ({
+  tip,
+  node: (
+    <Tip tip={tip}>
+      <InfoMark name={name} size={BADGE_SIZE} />
+    </Tip>
+  ),
+});
+
+/** A row's marks, those given, as its badge and what screen readers hear of them. */
+function marked(marks: readonly (Mark | false | undefined | '')[]) {
+  const shown = marks.filter((mark): mark is Mark => !!mark);
+  return {
+    badge: shown.map(({ tip, node }) => <Fragment key={tip}>{node}</Fragment>),
+    spoken: shown.map(({ tip }) => tip).join(' '),
+  };
+}
+
+/** The guide's list where the move was played, as the lesson lists it there, the move played marked. */
+function GuideCard({
+  list,
+  rareShown,
+  onShowRare,
+  pointed,
+  onPoint,
+}: Pick<MoveTheory, 'rareShown' | 'onShowRare'> & {
+  readonly list: GuideList;
+  readonly pointed?: Uci;
+  readonly onPoint: (uci?: Uci) => void;
+}) {
+  return (
+    <CandidateList
+      {...list}
+      pointed={pointed}
+      rareShown={rareShown}
+      onShowRare={onShowRare}
+      // The review only previews: its moves are played on the game's page.
+      playable={false}
+      onPlay={() => {}}
+      onPoint={onPoint}
+      onTabOut={() => onPoint(undefined)}
+      density="comfortable"
+    />
+  );
+}
+
+/** Past the guide: a card naming where the game left it, which goes there. */
+function DepartureCard(departure: NonNullable<MoveTheory['departure']>) {
+  const labelled = useLabelled();
+  return (
+    <Stack style={labelled}>
+      <Eyebrow>The guide</Eyebrow>
+      <Surface elevation="sunken" border="subtle" radius="md" style={styles.card}>
+        <DepartureRow {...departure} />
+      </Surface>
+    </Stack>
+  );
+}
+
+/** Past the guide: where the game stopped following it, as a row that goes there. */
+export function DepartureRow({ text, onGo }: NonNullable<MoveTheory['departure']>) {
+  const [hinted, hintText] = useSpokenHint(onGo && 'Goes to that move');
+  const words = (
+    <View style={[styles.row, styles.hidden]}>
+      <InfoMark name={LEFT_ICON} size={16} />
+      <Text role="body" tone="secondary" style={onGo && styles.link}>
+        <Notation>{text}</Notation>
+      </Text>
+    </View>
+  );
+  if (!onGo) return words;
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={text} {...hinted} onPress={onGo}>
+      {words}
+      {hintText}
+    </Pressable>
   );
 }
 

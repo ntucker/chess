@@ -4,7 +4,11 @@ import { act } from 'react';
 import { createRoot, type Root } from 'test-renderer';
 
 import { InFront } from '@/context/inFront';
+import type { Lesson } from '@/lesson/lesson';
+import { ADVANCE, SAMPLE, uciLine, WITH_RARE } from '@/lesson/lesson.fixture';
 import { AnalysisManager, getAnalysis, PositionAnalysis } from '@/resources/analysis';
+import { getProgress } from '@/resources/progress';
+import { SettingsProvider } from '@/settings/SettingsProvider';
 
 import { listing, partial } from './review.fixture';
 import { type Review, useReview } from './useReview';
@@ -29,20 +33,31 @@ const controllers: Controller[] = [];
 const reviews: Review[] = [];
 const managers = () => [new AnalysisManager(), ...getDefaultManagers()];
 
-function Reviewed({ moves }: { readonly moves: string[] }) {
+function Reviewed(props: {
+  readonly moves: string[];
+  readonly lesson?: Lesson;
+  readonly guessed?: boolean;
+  readonly opensAt?: number;
+}) {
   controllers.push(useController());
-  reviews.push(useReview({ moves, learner: 'black' }));
+  reviews.push(useReview({ ...props, learner: 'black' }));
   return null;
 }
 
-const render = (active = true, moves = MOVES) =>
+const render = (
+  active = true,
+  moves = MOVES,
+  guide?: { lesson: Lesson; opensAt: number; guessed?: boolean },
+) =>
   act(async () => {
     root ??= createRoot();
     root.render(
       <DataProvider managers={managers}>
-        <InFront value={active}>
-          <Reviewed moves={moves} />
-        </InFront>
+        <SettingsProvider>
+          <InFront value={active}>
+            <Reviewed moves={moves} {...guide} />
+          </InFront>
+        </SettingsProvider>
       </DataProvider>,
     );
   });
@@ -166,5 +181,134 @@ describe('useReview', () => {
     const { captures } = reviews.at(-1)!;
     expect(captures.material.white).toEqual({ pieces: ['pawn'], lead: 1 });
     expect(captures.taken).toEqual({ white: ['pawn'], black: [] });
+  });
+
+  it("shows the guide's moves where the game left the guide", async () => {
+    // White's 4.h4 isn't among the guide's replies to 3...Bf5.
+    const moves = uciLine(...ADVANCE, 'Bf5', 'h4', 'h5');
+    await render(true, moves, { lesson: SAMPLE, opensAt: 7 });
+    const { theory } = reviews.at(-1)!;
+    expect(theory?.departure).toEqual({ kind: 'left', ply: 6 });
+    expect(theory?.step).toBe('left');
+    // The list the lesson shows after 3...Bf5, without 4.h4.
+    expect(theory?.list?.candidates.length).toBeGreaterThan(0);
+    expect(theory?.list?.candidates.map(({ san }) => san)).not.toContain('h4');
+  });
+
+  it('retries where the learner left a guide only once they chose or studied its lesson', async () => {
+    // Black's 3...h6 isn't among the guide's moves after 3.e5.
+    const moves = uciLine(...ADVANCE, 'h6');
+    await render(true, moves, { lesson: SAMPLE, opensAt: 0 });
+    expect(reviews.at(-1)!.moments).toContain(6);
+    await act(async () => root?.unmount());
+    root = undefined;
+    await render(true, moves, { lesson: SAMPLE, opensAt: 0, guessed: true });
+    expect(reviews.at(-1)!.theory?.departure).toEqual({ kind: 'left', ply: 5 });
+    expect(reviews.at(-1)!.moments).not.toContain(6);
+    // The progress endpoint lists every lesson, untouched ones too: only a mark counts.
+    const progress = (seen: string[]) => ({ [SAMPLE.id]: { lesson: SAMPLE.id, seen, passed: [] } });
+    const study = (seen: string[]) =>
+      act(async () => {
+        void controllers.at(-1)!.setResponse(getProgress, progress(seen));
+      });
+    await study([]);
+    expect(reviews.at(-1)!.moments).not.toContain(6);
+    await study(['1']);
+    expect(reviews.at(-1)!.moments).toContain(6);
+  });
+
+  it("searches where the guide's rows lead once every move is judged", async () => {
+    const moves = uciLine(...ADVANCE, 'Bf5', 'h4', 'h5');
+    await render(true, moves, { lesson: SAMPLE, opensAt: 7 });
+    // Every position searched, each listing only the move the game played there.
+    for (const [n, uci] of [...moves, 'a2a3'].entries()) await finalOf(moves, n, [uci, 0.5]);
+    const [first, second] = reviews.at(-1)!.theory!.list!.candidates.map(({ move }) => move.uci);
+    expect(mockSearched.at(-1)).toBe([...moves.slice(0, 6), first].join(' '));
+    // A row whose search gave up is passed over for the next.
+    await act(async () => {
+      void controllers[0].setError(
+        getAnalysis,
+        'stockfish',
+        [...moves.slice(0, 6), first!],
+        new Error('gave up'),
+      );
+    });
+    expect(mockSearched.at(-1)).toBe([...moves.slice(0, 6), second].join(' '));
+  });
+
+  it('searches where a row pointed at leads first, as the lesson does', async () => {
+    const moves = uciLine(...ADVANCE, 'Bf5', 'h4', 'h5');
+    await render(true, moves, { lesson: SAMPLE, opensAt: 7 });
+    for (const [n, uci] of [...moves, 'a2a3'].entries()) await finalOf(moves, n, [uci, 0.5]);
+    const [, second] = reviews.at(-1)!.theory!.list!.candidates.map(({ move }) => move.uci);
+    await act(async () => reviews.at(-1)!.point(second));
+    expect(mockSearched.at(-1)).toBe([...moves.slice(0, 6), second].join(' '));
+  });
+
+  it("searches where the guide's rare rows lead once the list shows them", async () => {
+    // At 3.e5, where White has rare replies to 2...d5.
+    const moves = uciLine(...ADVANCE);
+    await render(true, moves, { lesson: WITH_RARE, opensAt: 5 });
+    for (const [n, uci] of [...moves, 'c7c5'].entries()) await finalOf(moves, n, [uci, 0.5]);
+    const before = moves.slice(0, 4);
+    const list = reviews.at(-1)!.theory!.list!;
+    // Every common row judged where it leads.
+    for (const { move } of list.candidates) await finalOf([...before, move.uci], 5, ['c7c5', 0.5]);
+    const rare = list.rare[0]!.move.uci;
+    expect(mockSearched).not.toContain([...before, rare].join(' '));
+    await act(async () => reviews.at(-1)!.showRare(true));
+    expect(reviews.at(-1)!.theory?.rareShown).toBe(true);
+    expect(mockSearched.at(-1)).toBe([...before, rare].join(' '));
+  });
+
+  it("judges the guide's rows once the search before the move is final", async () => {
+    const moves = uciLine(...ADVANCE, 'Bf5', 'h4', 'h5');
+    await render(true, moves, { lesson: SAMPLE, opensAt: 7 });
+    const listed = () => reviews.at(-1)!.theory?.list;
+    const [first, second] = listed()!.candidates.map(({ move }) => move.uci);
+    expect(listed()?.verdicts?.size).toBe(0);
+    // Stockfish lists the guide's first two replies to 3...Bf5; the second loses White a fifth
+    // of its expected score, a blunder.
+    await finalOf(moves, 6, [first!, 0.5], [second!, 0.3]);
+    expect(listed()?.verdicts?.get(first!)?.quality).toBe('best');
+    expect(listed()?.verdicts?.get(second!)?.quality).toBe('blunder');
+  });
+
+  it("tries a move other than the game's at the position before a moment still hidden", async () => {
+    await render();
+    // 2...Nc6 is a blunder, as above; its better moves show only once found.
+    await final(3, ['g8f6', 0.45], ['d7d6', 0.5]);
+    await final(4, ['f1b5', 0.7]);
+    await act(async () => reviews.at(-1)!.goto(3));
+    await act(async () => reviews.at(-1)!.explore('a7a6'));
+    const tried = reviews.at(-1)!;
+    expect([tried.ply, tried.side]).toEqual([4, undefined]);
+    expect(tried.current.move?.san).toBe('a6');
+    expect(tried.shownLine).toEqual(['e2e4', 'e7e5', 'g1f3', 'a7a6']);
+  });
+
+  it('plays a side line on the board, searches and judges its move shown, and steps back to the game', async () => {
+    await render();
+    // 1...e5 2.Nf3: White's expected score 0.45 at either.
+    await final(2, ['g1f3', 0.45], ['f1c4', 0.47]);
+    await act(async () => reviews.at(-1)!.goto(2));
+    await act(async () => reviews.at(-1)!.explore('b1c3'));
+    const onSide = reviews.at(-1)!;
+    expect(onSide.current.move?.san).toBe('Nc3');
+    expect(onSide.shownLine).toEqual(['e2e4', 'e7e5', 'b1c3']);
+    expect(onSide.steps).toMatchObject({ moves: ['e2e4', 'e7e5', 'b1c3'], ply: 3 });
+    // Stockfish didn't list 2.Nc3: the position after it goes first, as the learner waits for its label.
+    expect(onSide.side?.shown?.move.status).toBe('waiting');
+    expect(mockSearched.at(-1)).toBe('e2e4 e7e5 b1c3');
+    await finalOf(['e2e4', 'e7e5', 'b1c3'], 3, ['g8f6', 0.47]);
+    expect(reviews.at(-1)!.side?.shown?.move).toMatchObject({ mover: 'white', status: 'judged' });
+    expect(reviews.at(-1)!.side?.moves.map(({ san }) => san)).toEqual(['Nc3']);
+    // The stepper's back goes to the game's position it left; forward then follows the game.
+    await act(async () => reviews.at(-1)!.steps.goto(2));
+    expect(reviews.at(-1)!.side).toMatchObject({ from: 2, at: undefined });
+    expect(reviews.at(-1)!.steps.moves).toEqual(MOVES);
+    await act(async () => reviews.at(-1)!.steps.goto(3));
+    expect(reviews.at(-1)!.current.move?.san).toBe('Nf3');
+    expect(reviews.at(-1)!.side).toBeUndefined();
   });
 });

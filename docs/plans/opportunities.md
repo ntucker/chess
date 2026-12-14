@@ -184,7 +184,10 @@ other lines' share and their mean cost, and the best-play score before the enter
 the best-play score on each set-up and each guide position a set-up lies ahead of; from these any
 board's payoff follows. A set-up's lines keep the counts of the opponent's replies and, where some
 band has fewer than `MIN_GAMES` games at a position, Maia's share per band (`SetupMove.estimate`),
-which `bandShare` reads for the thin bands.
+which `bandShare` reads for the thin bands. The lesson's own positions store it the same way
+(`LessonMove.estimate`), at each position fewer than `MIN_GAMES` of some band's games reach, once
+lichess has been asked about it. A position no band has measured yet splits its games equally among
+the guide's moves.
 A band is not asked for counts below a move fewer than `MIN_GAMES` of its games play; it stores no
 games there, and Maia's share stands in. It keeps set-ups whose payoff from the position before the
 entering move is 10 points (`MISTAKE_LOSS`) or more, plus every study trap. The live list ("From

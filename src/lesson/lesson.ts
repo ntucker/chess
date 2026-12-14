@@ -54,6 +54,13 @@ export interface Lesson<I = Idea> {
   /** Exactly one variation has no parent: the opening itself. */
   readonly variations: Readonly<Record<VariationId, Variation>>;
   readonly positions: Readonly<Record<PositionKey, LessonPosition<I>>>;
+  /**
+   * The lesson this one is an opened guide's walk of (`guideWalk`,
+   * `sourceWalk`): the walk keeps a position's notes but only the moves on
+   * its lines, so a `MistakeIdea` of its notes may name a mark only this
+   * lesson's tree holds. Only a walk has one, never a lesson file.
+   */
+  readonly walkOf?: Lesson;
 }
 
 export interface LessonSource {
@@ -333,6 +340,13 @@ export interface LessonMove<I = Idea> {
    * measured, not zero.
    */
   readonly games?: readonly number[];
+  /**
+   * Maia's share of it in each band (`maiaForBand`), on a position fewer than
+   * `MIN_GAMES` of some band's games reach (`LessonPosition.games`): such a
+   * band's share (`bandShare`) reads it, since a share of so few games says
+   * nothing.
+   */
+  readonly estimate?: readonly number[];
   /**
    * Its share of the games where it is played, by the one source that
    * measured a saved or found set-up (`SavedSetup.source`), in place of

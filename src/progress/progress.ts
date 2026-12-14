@@ -21,6 +21,10 @@ export type SavedProgress = Readonly<Record<string, MarkedPositions>>;
 /** A lesson nothing is remembered for. */
 export const UNTOUCHED: MarkedPositions = { seen: [], passed: [] };
 
+/** Whether anything is remembered in `marks`: the learner has studied its lesson. */
+export const touched = (marks: MarkedPositions = UNTOUCHED) =>
+  marks.seen.length > 0 || marks.passed.length > 0;
+
 /** Whether `key` has the mark `mark` in `marks`. */
 export const hasMark = (marks: MarkedPositions, mark: Mark, key: PositionKey) =>
   marks[mark].includes(positionHash(key));

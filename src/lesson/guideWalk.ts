@@ -16,6 +16,7 @@ import type { Lesson, LessonMove, LessonPosition, PositionKey, SetupNode, Uci } 
 import { mistakeLine } from './mistakes';
 import type { GuideReply, OpportunityGuide } from './opportunityGuide';
 import { guideMove } from './select';
+import { uncounted } from './share';
 import { setupTree } from './setupTree';
 
 /**
@@ -29,9 +30,10 @@ import { setupTree } from './setupTree';
  * line's last position keeps an entry with no moves, so the line ends there.
  * A position keeps the lesson's notes and other fields, and a move the lesson
  * has keeps its own (notes, mistake, counts); a stored mistake the lesson
- * lacks keeps its cost. Worked out once per lesson and set-up: a lesson's
- * route to a set-up (`guide.line`), the rows its guide shows and their counts
- * are the same in every band.
+ * lacks keeps its cost. A note naming a mark the walk drops draws its trap
+ * from the lesson's tree (`Lesson.walkOf`). Worked out once per lesson and
+ * set-up: a lesson's route to a set-up (`guide.line`), the rows its guide
+ * shows and their counts are the same in every band.
  */
 export const guideWalk = (lesson: Lesson, guide: OpportunityGuide): Lesson =>
   cached(walks, lesson, guide.key, () =>
@@ -66,7 +68,7 @@ function walkRows(walker: Walker, rows: readonly GuideReply[], at: Chess, node?:
   for (const { move, share, cost, answer, replies } of rows) {
     const stored = node?.moves.find(({ uci }) => uci === move.uci);
     const after = at.clone();
-    walker.play(after, move.uci, { games: stored?.games, share, cost });
+    walker.play(after, move.uci, { games: stored?.games, estimate: stored?.estimate, share, cost });
     if (answer) walker.play(after, answer.uci, {});
     // A line's last position keeps an entry with no moves, which ends the line.
     const storedAnswer = answer && stored?.then?.moves.find(({ uci }) => uci === answer.uci);
@@ -93,6 +95,7 @@ const WALKED_FIELDS = ['move', 'uci', 'share', 'cost', 'answer', 'replies'];
 /** What a walk's lines say of a move they play: its counts, and its cost where it is a mistake. */
 interface LineMove {
   readonly games?: readonly number[];
+  readonly estimate?: readonly number[];
   readonly share?: number;
   readonly cost?: number;
 }
@@ -101,10 +104,16 @@ interface LineMove {
 type CountsOf = (
   own: LessonMove | undefined,
   line: LineMove,
-) => Pick<LessonMove, 'games' | 'share'>;
+) => Pick<LessonMove, 'games' | 'estimate' | 'share'>;
 
-/** The lesson's own games, else its stored lines' (`SetupMeasure.lines`): both count the lesson's games. */
-const lessonCounts: CountsOf = (own, line) => ({ games: own?.games ?? line.games });
+/**
+ * The lesson's own games, else its stored lines' (`SetupMeasure.lines`): both
+ * count the lesson's games. Each with its Maia estimate, from the same source.
+ */
+const lessonCounts: CountsOf = (own, line) =>
+  own?.games
+    ? { games: own.games, estimate: own.estimate }
+    : { games: line.games, estimate: line.estimate };
 
 /** One source's share alone: the lesson's own counts never join a saved or found set-up's lines. */
 const sourceCounts: CountsOf = (_, line) => ({ share: line.share });
@@ -156,7 +165,7 @@ function buildWalk(
     counts: CountsOf,
   ): LessonMove => {
     const own = guideMove(lesson, at, uci);
-    const { games: _, ...kept }: Partial<LessonMove> = own ?? {};
+    const kept: Partial<LessonMove> = own ? uncounted(own) : {};
     return {
       ...kept,
       uci,
@@ -193,7 +202,7 @@ function buildWalk(
     variation = lesson.positions[positionKey(pos)]?.variation ?? variation;
   }
   walkRows({ play, reach }, guide.replies, pos, node);
-  return { ...lesson, positions };
+  return { ...lesson, positions, walkOf: lesson };
 }
 
 /**

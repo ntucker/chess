@@ -337,3 +337,28 @@ function walkCleanEnds(lesson: Lesson, passed: ReadonlySet<string>, start: Posit
   if (!allPassed) return 'open';
   return any ? 'passed' : 'none';
 }
+
+/**
+ * The marks of the candidate list at `view`'s position, which `line` reaches:
+ * where the openings are picked (`picking`), each row's from its lessons'
+ * progress (`openingMarks`), so no lesson loads for it; elsewhere from
+ * `lesson`'s own (`rowMarks`). The lesson's list and the review's mark their rows with it.
+ */
+export const listMarks = ({
+  lesson,
+  index,
+  line,
+  progress,
+  view,
+  picking,
+}: {
+  readonly lesson: Lesson;
+  readonly index: LessonIndex;
+  readonly line: readonly Uci[];
+  readonly progress: SavedProgress;
+  readonly view: Pick<LessonView, 'candidates' | 'learnerToMove'>;
+  readonly picking: boolean;
+}): ReadonlyMap<Uci, Mark> =>
+  picking
+    ? openingMarks(index, lesson.side, line, progress, view)
+    : rowMarks(lesson, progress[lesson.id] ?? UNTOUCHED, view);

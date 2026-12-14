@@ -32,11 +32,11 @@ export function ReviewHeadline({
 }
 
 /**
- * The headline: while moves still wait for Stockfish, at the start or at
- * one of them, that the reviews are coming in, with how far they've got;
- * at the start once they're in, the verdict on the learner's game
- * (`summaryHeadline`); at a move, its label; at a move whose search gave
- * up, a Try again.
+ * The headline: on the learner's side line, the label of its move shown;
+ * while moves still wait for Stockfish, at the start or at one of them,
+ * that the reviews are coming in, with how far they've got; at the start
+ * once they're in, the verdict on the learner's game (`summaryHeadline`);
+ * at a move, its label; at a move whose search gave up, a Try again.
  */
 function reviewHeadline(
   {
@@ -48,6 +48,7 @@ function reviewHeadline(
     moments,
     accuracy,
     ended,
+    side,
     ...retried
   }: Pick<
     ReviewView,
@@ -62,9 +63,21 @@ function reviewHeadline(
     | 'moments'
     | 'accuracy'
     | 'ended'
+    | 'side'
   >,
   learner: Color,
 ) {
+  if (side?.shown) {
+    const { move, san, failure: error, tryAgain: onRetry } = side.shown;
+    const named = `Your line: ${shownMove(san, move.ply + 1)}.`;
+    if (move.quality) return { title: `${qualityLooks[move.quality].name}.`, detail: named };
+    if (move.status === 'waiting') return { title: 'Checking your line…', detail: named };
+    return {
+      title: 'No verdict yet.',
+      detail: named,
+      failure: error && { who: 'Stockfish', error, onRetry },
+    };
+  }
   const move = ply > 0 ? moves[ply - 1] : undefined;
   const waiting = moves.filter(({ status }) => status === 'waiting').length;
   const coming = {

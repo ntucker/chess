@@ -13,16 +13,20 @@ import { INITIAL_FEN } from 'chessops/fen';
 
 import { isObject, parseStoredObject } from '@/context/storage';
 import { lastStep, playMove } from '@/game/replay';
+import { cached } from '@/lesson/cache';
 import { findPlays, thousandths, writeFinds } from '@/lesson/finds';
 import { bandRatings, type Lesson, type PositionKey, type Uci } from '@/lesson/lesson';
 import {
   type GuideLine,
   type GuideLines,
   guideOf,
+  type GuideOutline,
   holdsMistake,
   type OpportunityGuide,
+  outlineOf,
   walkedLines,
 } from '@/lesson/opportunityGuide';
+import { type LessonIndex, withOpenings } from '@/lesson/openings';
 import { guideMove } from '@/lesson/select';
 import { RATING_BANDS } from '@/lichess/explorer';
 import { MAIA_RATINGS } from '@/maia/ratings';
@@ -65,12 +69,14 @@ export function savedKey(setup: Pick<SavedSetup, 'line'>): PositionKey {
 const keys = new WeakMap<Pick<SavedSetup, 'line'>, PositionKey>();
 
 /** `setup`'s guide, from its own lines, played from the initial position. Worked out once per set-up. */
-export function savedGuide(setup: SavedSetup): OpportunityGuide {
-  let guide = guides.get(setup);
-  if (!guide) guides.set(setup, (guide = guideOf(INITIAL_FEN, setup.line, setup.lines)));
-  return guide;
-}
-const guides = new WeakMap<SavedSetup, OpportunityGuide>();
+export const savedGuide = (setup: SavedSetup): OpportunityGuide =>
+  cached(guides, setup, '', () => guideOf(INITIAL_FEN, setup.line, setup.lines));
+const guides = new WeakMap<SavedSetup, Map<string, OpportunityGuide>>();
+
+/** `setup`'s guide's outline (`outlineOf`), what its list row shows. Worked out once per set-up. */
+export const savedOutline = (setup: SavedSetup): GuideOutline =>
+  cached(outlines, setup, '', () => outlineOf(INITIAL_FEN, setup.line, setup.lines));
+const outlines = new WeakMap<SavedSetup, Map<string, GuideOutline>>();
 
 /**
  * The set-up estimate's `setup` (`estimateSetups`, run from `from`, the moves
@@ -431,3 +437,15 @@ export function sourceShares(source: ReplySource) {
 /** Lichess's counted games before Maia's estimates, each by rating. */
 const sourceOrder = (source: ReplySource) =>
   source.from === 'lichess' ? source.band : 10_000 + source.rating;
+
+/**
+ * `lesson` as its screen plays it: with the mistakes the learner's `saved`
+ * set-ups measured (`withSavedSetups`) and the first moves of the openings
+ * it is picked among (`withOpenings`). The lesson screen and the review
+ * list its moves alike.
+ */
+export const playedLesson = (
+  lesson: Lesson,
+  saved: readonly SavedSetup[],
+  index: LessonIndex,
+): Lesson => withOpenings(withSavedSetups(lesson, saved), index);

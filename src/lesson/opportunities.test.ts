@@ -263,14 +263,30 @@ describe('lessonOpportunities', () => {
     ]);
   });
 
-  it('shares the games equally among the moves where the band counts none', () => {
-    // Nothing counted at the start: 1.e4, the guide's only move there, takes every game.
-    const uncounted: Lesson = {
+  it("gives a reply the band doesn't count no share of the games, and Maia's estimate where few reach it", () => {
+    // 1.e4 is White's only guide move, but 1.d4 and everything else leave the guide.
+    const only = (e4: Partial<LessonMove>, games?: number[]): Lesson => ({
       ...LESSON,
-      positions: { ...LESSON.positions, [at()]: { variation, moves: [{ uci: uci('e4') }] } },
-    };
-    const [qh5] = lessonOpportunities(uncounted, 0, []).mistakes;
-    expect(qh5).toMatchObject({ san: 'Qh5', reach: 1 });
+      positions: {
+        ...LESSON.positions,
+        [at()]: { variation, moves: [{ uci: uci('e4'), ...e4 }], ...(games && { games }) },
+      },
+    });
+    const reach = (lesson: Lesson) =>
+      lessonOpportunities(lesson, 0, []).mistakes.find(({ san }) => san === 'Qh5')?.reach ?? 0;
+
+    expect(reach(only({}, [200]))).toBe(0);
+    expect(reach(only({ games: [100] }, [200]))).toBe(0.5);
+    // Not measured (no total, or 0): the guide's only move takes every game.
+    expect(reach(only({}))).toBe(1);
+    expect(reach(only({}, [0]))).toBe(1);
+    // Older answers without the position's total: the counted moves are the games, so 1.d4 gets none.
+    const counted = only({ games: [100] });
+    const entry = counted.positions[at()];
+    const d4 = { ...entry, moves: [...entry.moves, { uci: uci('d4') }] };
+    expect(reach({ ...counted, positions: { ...counted.positions, [at()]: d4 } })).toBe(1);
+    // Fewer than 100 games reach the start: Maia's share stands in for theirs.
+    expect(reach(only({ games: [10], estimate: [0.3] }, [20]))).toBeCloseTo(0.3);
   });
 
   it("lists no set-up the board came into by a move order the lesson doesn't hold", () => {

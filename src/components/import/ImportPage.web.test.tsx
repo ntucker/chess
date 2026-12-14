@@ -8,7 +8,9 @@ import { createRoot } from 'react-dom/client';
 
 import { accountsText, parseAccounts } from '@/accounts/accounts';
 import { storageKey } from '@/context/storage';
-import { positionHref } from '@/review/address';
+import { FIXTURE_INDEX } from '@/lesson/openings.fixture';
+import { LessonIndexContext } from '@/resources/lesson';
+import { reviewHref } from '@/review/address';
 import { themes } from '@/theme/theme';
 
 import { Importer } from './ImportPage';
@@ -41,7 +43,10 @@ const ORIGIN = {
   from: 'https://lichess.org/q7ZvsdUF',
   result: '0-1',
 } as const;
-const opened = (side: 'white' | 'black') => positionHref(MOVES, 4, side, undefined, ORIGIN);
+/** The lesson the game plays into as each side, in `FIXTURE_INDEX`. */
+const LESSONS = { white: 'london', black: 'slav' } as const;
+/** The game's review, at its start (no ply), in that lesson. */
+const opened = (side: 'white' | 'black') => reviewHref(MOVES, side, LESSONS[side], ORIGIN);
 
 /**
  * The sites, as the page asks them: lichess answers every request with one
@@ -98,9 +103,11 @@ async function render(initial: string) {
   await act(async () =>
     root.render(
       <DataProvider>
-        <SilkProvider theme={themes.dark}>
-          <Importer initial={initial} />
-        </SilkProvider>
+        <LessonIndexContext value={FIXTURE_INDEX}>
+          <SilkProvider theme={themes.dark}>
+            <Importer initial={initial} />
+          </SilkProvider>
+        </LessonIndexContext>
       </DataProvider>,
     ),
   );
@@ -140,13 +147,13 @@ function type(host: HTMLElement, text: string, field: 'textarea' | 'input' = 'te
 }
 
 describe('Importer', () => {
-  it('reads a pasted game into a row, with ratings, that opens it on the board as White, and its king as Black', async () => {
+  it('reads a pasted game into a row, with ratings, that opens its review as White, and its king as Black', async () => {
     const { host, unmount } = await render(PGN);
     expect(host.textContent).toContain('Lance5500 1612 – TryingHard87 1580');
     expect(byLabel(host, 'Lost')).not.toBeNull();
-    act(() => byLabel(host, 'Open Lance5500 – TryingHard87 as White')!.click());
+    act(() => byLabel(host, 'Review Lance5500 – TryingHard87 as White')!.click());
     expect(mockFollow).toHaveBeenLastCalledWith(opened('white'));
-    act(() => byLabel(host, 'Open as Black')!.click());
+    act(() => byLabel(host, 'Review as Black')!.click());
     expect(mockFollow).toHaveBeenLastCalledWith(opened('black'));
     expect(asked).toEqual([]);
     unmount();
@@ -159,14 +166,14 @@ describe('Importer', () => {
     );
     const { host, unmount } = await render(PGN);
     expect(byLabel(host, 'Won')).not.toBeNull();
-    expect(byLabel(host, 'Open Lance5500 – TryingHard87 as Black')).not.toBeNull();
+    expect(byLabel(host, 'Review Lance5500 – TryingHard87 as Black')).not.toBeNull();
     unmount();
   });
 
   it("fetches a lichess link's game, as the side its address ends in", async () => {
     const { host, unmount } = await render('lichess.org/q7ZvsdUFabcd/black');
     expect(new URL(asked[0]).pathname).toBe('/game/export/q7ZvsdUF');
-    act(() => byLabel(host, 'Open Lance5500 – TryingHard87 as Black')!.click());
+    act(() => byLabel(host, 'Review Lance5500 – TryingHard87 as Black')!.click());
     expect(mockFollow).toHaveBeenLastCalledWith(opened('black'));
     unmount();
   });
@@ -183,10 +190,16 @@ describe('Importer', () => {
     await settle();
     expect(askedOf('lichess.org')).toEqual(['/api/games/user/TryingHard87']);
     expect(byLabel(host, 'lichess')).not.toBeNull();
-    expect(byLabel(host, 'Open Lance5500 – TryingHard87 as Black')).not.toBeNull();
-    expect(byLabel(host, 'Open TryingHard87 – erik as White')).not.toBeNull();
+    expect(byLabel(host, 'Review Lance5500 – TryingHard87 as Black')).not.toBeNull();
+    // A game no lesson of the side plays reviews without one.
+    act(() => byLabel(host, 'Review TryingHard87 – erik as White')!.click());
+    expect(mockFollow).toHaveBeenLastCalledWith(
+      reviewHref(['e2e4', 'e7e5'], 'white', undefined, {
+        players: { white: 'TryingHard87', black: 'erik' },
+      }),
+    );
     expect(byLabel(host, 'chess.com')).not.toBeNull();
-    expect(byLabel(host, 'Open TryingHard87 – ana as White')).not.toBeNull();
+    expect(byLabel(host, 'Review TryingHard87 – ana as White')).not.toBeNull();
     unmount();
   });
 
@@ -206,7 +219,7 @@ describe('Importer', () => {
       '/pub/player/ana/games/archives',
       '/pub/player/ana/games/2026/11',
     ]);
-    expect(byLabel(host, 'Open erik – Ana as Black')).not.toBeNull();
+    expect(byLabel(host, 'Review erik – Ana as Black')).not.toBeNull();
     unmount();
   });
 
@@ -227,7 +240,7 @@ describe('Importer', () => {
     await settle(SETTLE);
     await settle();
     expect(askedOf('api.chess.com')[0]).toBe('/pub/player/ana/games/archives');
-    expect(byLabel(host, 'Open erik – Ana as Black')).not.toBeNull();
+    expect(byLabel(host, 'Review erik – Ana as Black')).not.toBeNull();
     unmount();
   });
 
@@ -246,11 +259,11 @@ describe('Importer', () => {
     const { host, unmount } = await render('');
     await settle();
     expect(askedOf('lichess.org')).toEqual(['/api/games/user/TryingHard87']);
-    expect(byLabel(host, 'Open Lance5500 – TryingHard87 as Black')).not.toBeNull();
-    expect(byLabel(host, 'Open erik – Ana as Black')).not.toBeNull();
+    expect(byLabel(host, 'Review Lance5500 – TryingHard87 as Black')).not.toBeNull();
+    expect(byLabel(host, 'Review erik – Ana as Black')).not.toBeNull();
     // A pasted game the learner played on chess.com opens as their side too.
     type(host, PGN.replace('TryingHard87', 'ANA'));
-    expect(byLabel(host, 'Open Lance5500 – ANA as Black')).not.toBeNull();
+    expect(byLabel(host, 'Review Lance5500 – ANA as Black')).not.toBeNull();
     unmount();
   });
 
@@ -266,12 +279,12 @@ describe('Importer', () => {
     await settle(SETTLE);
     await settle();
     expect(savedChesscom()).toEqual({ username: 'ana' });
-    expect(byLabel(host, 'Open erik – Ana as Black')).not.toBeNull();
+    expect(byLabel(host, 'Review erik – Ana as Black')).not.toBeNull();
     type(host, '', 'input');
     await settle(SETTLE);
     await settle();
     expect(savedChesscom()).toBeUndefined();
-    expect(byLabel(host, 'Open erik – Ana as Black')).toBeNull();
+    expect(byLabel(host, 'Review erik – Ana as Black')).toBeNull();
     unmount();
   });
 

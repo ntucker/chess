@@ -8,7 +8,7 @@ import type { FinalAnalysis } from '@/evaluation/evaluation';
 import { Eyebrow } from '@/components/Eyebrow';
 import { ReviewPanel } from '@/components/review/ReviewPanel';
 import { type ReviewView, sideNames } from '@/components/review/reviewView';
-import { legalMoveCountAt, replay } from '@/game/replay';
+import { legalMoveCounts, replay } from '@/game/replay';
 import type { Uci } from '@/lesson/lesson';
 import { reviewHref } from '@/review/address';
 import { movesGivenUp } from '@/review/refine';
@@ -64,7 +64,7 @@ const LINE: Uci[] = [
 const PLIES = replay(LINE);
 /** The first ten moves are the guide's. */
 const BOOK = LINE.map((_, n) => (n < 10 ? ('book' as const) : undefined));
-const LEGAL = PLIES.map(({ fen }) => legalMoveCountAt(fen));
+const LEGAL = legalMoveCounts(PLIES);
 const GIVEN_UP = movesGivenUp(PLIES);
 
 /** A final analysis of lines (move, White's advantage in pawns), best first. */
@@ -207,6 +207,10 @@ function StateCard({ title, sentence, searched, failed = [], ply, retried, accur
     point: (uci) => dispatch({ type: 'point', uci }),
     retry: () => dispatch({ type: 'retry' }),
     showAnswer: () => dispatch({ type: 'show answer' }),
+    side: undefined,
+    toSide: () => {},
+    showRare: () => {},
+    shownLine: LINE.slice(0, screen.ply),
     tryFailure: undefined,
     searchTriesAgain: () => {},
     tryAgain: () => {},

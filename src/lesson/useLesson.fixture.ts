@@ -15,6 +15,7 @@ export const moveQualities = {
 
 export const analysis = {
   analysisError: () => undefined,
+  searchState: () => 'none',
   storedAnalyses: (_ctrl: unknown, _engine: unknown, lines: readonly unknown[]) =>
     lines.map(() => undefined),
   useAnalysis: () => undefined,
