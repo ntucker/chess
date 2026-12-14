@@ -13,8 +13,7 @@ import { getMaiaShares, MaiaEstimate } from './maia';
  * How often lichess players in `band` (`RATING_BANDS`) play each move where
  * `line` (UCI, from the starting position) leads: the explorer's counts, or
  * where too few games reach the position (`MIN_GAMES`), Maia's estimate for
- * the band (`maiaForBand`), so a share never comes from a handful of games:
- * the answer holds the estimate only there.
+ * the band (`maiaForBand`), so a share never comes from a handful of games.
  * The board's questions share one lane of the explorer (`AskLichess`): one
  * that waits while the board moves on is dropped (`Superseded`). It fails
  * while nobody is signed in with lichess (`askCounts`).
@@ -38,8 +37,14 @@ export const getBandShares = new Endpoint(
       new schema.Object({ counts: ExplorerCounts, estimate: MaiaEstimate }),
       ({ counts, estimate }): LiveShares | undefined => {
         if (!counts) return undefined;
-        if (estimate)
-          return { shares: estimate.shares, source: { from: 'maia', rating: estimate.rating } };
+        if (thinBy(counts.total)) {
+          return (
+            estimate && {
+              shares: estimate.shares,
+              source: { from: 'maia', rating: estimate.rating },
+            }
+          );
+        }
         const { shares } = repliesFrom(counts.position, counts.counts, MIN_GAMES, counts.total);
         return { shares, source: { from: 'lichess', band: counts.band } };
       },

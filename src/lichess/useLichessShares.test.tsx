@@ -7,13 +7,14 @@ import { InFront } from '@/context/inFront';
 import type { Uci } from '@/lesson/lesson';
 import type { LiveShares } from '@/lesson/select';
 import { lineKeys } from '@/lesson/select';
-import * as accounts from '@/resources/accounts';
 import { Superseded } from '@/lichess/explorer';
+import * as accounts from '@/resources/accounts';
 import { getBandShares } from '@/resources/bandShares';
 import { LichessTokens } from '@/resources/lichessTokens';
 
 import { useLichessShares } from './useLichessShares';
 
+// getBandShares would load Maia's engine, which these tests never ask.
 jest.mock('@/maia/engine', () => ({}));
 
 /** The Stafford Gambit after 4...dxc6 5.d3, Black to move. */
@@ -96,6 +97,15 @@ describe('useLichessShares', () => {
       shares: { a7a6: 0.7, h7h6: 0.3 },
       source: { from: 'maia', rating: 1500 },
     });
+  });
+
+  it("gives no shares from a handful of games before Maia's estimate is in", async () => {
+    signIn(ACCOUNT);
+    jest.spyOn(getBandShares, 'fetch').mockImplementation(async (band, line) => ({
+      counts: { band, position: lineKeys(line).at(-1)!, counts: { a7a6: 30 }, total: 40 },
+    }));
+    await render();
+    expect(shown.at(-1)).toBeUndefined();
   });
 
   it('keeps the shares it has while the screen is behind another, asking nothing', async () => {

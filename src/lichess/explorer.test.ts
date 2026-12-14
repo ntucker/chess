@@ -121,6 +121,31 @@ describe('pacedExplorer', () => {
     expect(waits[1]).toBeLessThanOrEqual(REQUEST_INTERVAL_MS);
   });
 
+  it("drops a lane's question that a newer one replaced while it waited out a 429", async () => {
+    jest.useFakeTimers();
+    try {
+      const statuses = [429, 200];
+      const sent: string[] = [];
+      const ask = pacedExplorer({
+        fetch: async (url) => {
+          sent.push(new URL(String(url)).searchParams.get('ratings')!);
+          return answer(statuses.shift()!, BODY);
+        },
+      });
+      const refused = ask(START, 1400, undefined, 'board');
+      const dropped = expect(refused).rejects.toBeInstanceOf(Superseded);
+      await jest.advanceTimersByTimeAsync(1_000);
+      // The board moves on during the minute's pause.
+      const newer = ask(START, 1800, undefined, 'board');
+      await jest.advanceTimersByTimeAsync(70_000);
+      await dropped;
+      expect((await newer).total).toBe(20);
+      expect(sent).toEqual(['1400', '1800']);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   it('fails on any other refusal', async () => {
     const refusing = pacedExplorer({ fetch: async () => answer(401), sleep: async () => {} });
     await expect(refusing(START, 1400)).rejects.toThrow('Explorer answered 401');

@@ -23,6 +23,7 @@ jest.mock('@/lichess/explorer', () => {
   return { ...actual, pacedExplorer: () => actual.pacedExplorer({ sleep: async () => {} }) };
 });
 
+// getBandShares would load Maia's engine, which these tests never ask.
 jest.mock('@/maia/engine', () => ({}));
 
 /** 1.e4 e5 2.Nf3 Nc6 3.Bc4 Nf6, after which White may castle. */

@@ -104,11 +104,12 @@ export function pacedExplorer({
   const send = (url: URL, token: string | undefined, lane: string | undefined, asked: string) => {
     if (lane !== undefined) newest.set(lane, url);
     const response = answered.then(async () => {
-      if (lane !== undefined && newest.get(lane) !== url) throw new Superseded(asked);
       for (;;) {
         const slot = Math.max(Date.now(), next);
-        next = slot + REQUEST_INTERVAL_MS;
         await sleep(slot - Date.now());
+        // Checked once its turn has come, after any wait (a 429's minute too).
+        if (lane !== undefined && newest.get(lane) !== url) throw new Superseded(asked);
+        next = slot + REQUEST_INTERVAL_MS;
         const sent = await get(url, {
           headers: token ? { Authorization: `Bearer ${token}` } : {},
         });
