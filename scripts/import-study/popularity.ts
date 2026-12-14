@@ -92,7 +92,9 @@ export function lichessExplorer({
   sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
 }: ExplorerOptions = {}): LichessExplorer {
   const store = answerStore<LichessAnswer>('explorer', EXPLORER_SETTINGS, root);
-  let answered: { from: string; to: string } | undefined;
+  /** The dates of the earliest and the latest answer given. */
+  let from: string | undefined;
+  let to: string | undefined;
   const unanswered = new Set<string>();
   const askLichess = pacedExplorer({
     fetch: lichessFetch({ fetch: get, sleep, answer429: true }),
@@ -107,25 +109,25 @@ export function lichessExplorer({
       refreshed.add(id);
       return store.add(id, answer, now());
     });
-  const answer = async (id: string, key: PositionKey, band: number) => {
-    const stored = asks === 'all' && !refreshed.has(id) ? undefined : store.get(id);
-    if (stored || asks !== 'none') return stored ?? (await fetched(id, key, band));
-    unanswered.add(id);
-    return undefined;
-  };
   const ask: Explorer = async (key, band) => {
-    const got = await answer(`${band} ${key}`, key, band);
-    if (!got) return UNANSWERED;
-    const date = got.at.slice(0, 10);
-    answered = {
-      from: answered && answered.from < date ? answered.from : date,
-      to: answered && answered.to > date ? answered.to : date,
-    };
-    return { counts: recordedCounts(key, got.value.counts), total: got.value.total };
+    const id = `${band} ${key}`;
+    const stored = asks === 'all' && !refreshed.has(id) ? undefined : store.get(id);
+    if (!stored && asks === 'none') {
+      unanswered.add(id);
+      return UNANSWERED;
+    }
+    const { at, value } = stored ?? (await fetched(id, key, band));
+    const date = at.slice(0, 10);
+    if (!from || date < from) from = date;
+    if (!to || date > to) to = date;
+    return { counts: recordedCounts(key, value.counts), total: value.total };
   };
   return {
     ask,
-    sources: () => ({ ...(answered && { answered }), unanswered: unanswered.size }),
+    sources: () => ({
+      ...(from && to && { answered: { from, to } }),
+      unanswered: unanswered.size,
+    }),
   };
 }
 

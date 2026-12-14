@@ -231,21 +231,22 @@ async function askStats(args: readonly string[]) {
     token: process.env.LICHESS_TOKEN,
     asks: refresh ? 'all' : 'missing',
   });
-  const lessons = [];
-  for (const id of ids.length ? ids : Object.keys(STUDIES)) {
+  const asked = ids.length ? ids : Object.keys(STUDIES);
+  /** The positions the lessons asked about count, for naming the other lessons a refresh changes. */
+  const counted = new Set<string>();
+  for (const id of asked) {
     console.log(`stats: ${id}`);
     const { lesson } = await buildLesson(STUDIES[id], {
       callModel: false,
       counting: true,
       explorer,
     });
-    lessons.push(lesson);
+    if (refresh) for (const key of countedKeys(lesson.positions)) counted.add(key);
   }
-  const others = new Set(lessons.flatMap(lessonsCounting));
-  for (const { id } of lessons) others.delete(id);
-  if (refresh && others.size)
+  const others = refresh ? lessonsCounting(counted).filter((id) => !asked.includes(id)) : [];
+  if (others.length)
     console.log(
-      `The new answers replace the store's for these lessons too, which rebuild with them: ${[...others].join(', ')}`,
+      `The new answers replace the store's for these lessons too, which rebuild with them: ${others.join(', ')}`,
     );
 }
 
@@ -531,12 +532,10 @@ const sourcesOf =
   (explorer: LichessExplorer): (() => PopularitySources) =>
   () => ({ ...explorer.sources(), maia: RATING_BANDS.map(maiaForBand) });
 
-/** The other shipped lessons that count a position `lesson` counts, so read its explorer answers. */
-function lessonsCounting(lesson: Lesson): string[] {
-  const ours = new Set(countedKeys(lesson.positions));
+/** The shipped lessons that count one of the positions at `keys`, so read its explorer answers. */
+function lessonsCounting(keys: ReadonlySet<string>): string[] {
   return indexedLessons(INDEX_FILE)
-    .filter(({ id }) => id !== lesson.id)
-    .filter(({ positions }) => countedKeys(positions).some((key) => ours.has(key)))
+    .filter(({ positions }) => countedKeys(positions).some((key) => keys.has(key)))
     .map(({ id }) => id);
 }
 

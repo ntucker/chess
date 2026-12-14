@@ -108,8 +108,9 @@ export interface PopularitySources {
   readonly answered?: { readonly from: string; readonly to: string };
   /**
    * The explorer questions (one position in one band) the import found no
-   * answer to: those count no games, and Maia estimates there. 0 once the
-   * stats step (`yarn stats`) has asked lichess everything the import reads.
+   * answer to: those count no games, and Maia estimates there. Past them the
+   * import asks nothing, so more may be missing; 0 once the stats step
+   * (`yarn stats`) has asked lichess everything the import reads.
    */
   readonly unanswered: number;
   /** The Maia network, by the rating it was trained on, that estimates each of `ratingBands` (`LessonMove.estimate`). */
