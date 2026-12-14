@@ -19,7 +19,6 @@ import {
 import { DEFAULT_SETTINGS } from '@/settings/settings';
 
 import { shownRows } from '@/lesson/guidance';
-import { lineKeys } from '@/lesson/select';
 import type { useLichessShares } from '@/lichess/useLichessShares';
 
 import { type LessonScreenModel, useLessonScreen } from './useLessonScreen';
@@ -62,13 +61,13 @@ jest.mock('@/opportunity/useFinder', () => ({
 }));
 const mockFetchIfStale = jest.fn((..._args: unknown[]) => {});
 const mockFetch = jest.fn(async (..._args: unknown[]) => {});
-// The device's accounts (`getAccounts`) and saved set-ups: none unless a test signs in or saves.
-let mockAccounts: object | undefined;
+// Whether lichess is signed in (`getLichessSignedIn`), and the saved set-ups: neither unless a test signs in or saves.
+let mockSignedIn = false;
 let mockSaved: SavedSetups | undefined;
 jest.mock('@data-client/react', () => ({
   ...mockStandIns().dataClient(() => ({ fetch: mockFetch, fetchIfStale: mockFetchIfStale })),
   useDLE: (endpoint: { name: string }) => ({
-    data: endpoint.name === 'getSavedSetups' ? { lessons: mockSaved } : mockAccounts,
+    data: endpoint.name === 'getSavedSetups' ? { lessons: mockSaved } : mockSignedIn,
   }),
 }));
 const mockSettings = { ...DEFAULT_SETTINGS, auto: false };
@@ -148,7 +147,7 @@ afterEach(async () => {
   mockFetchIfStale.mockClear();
   mockUseFinder.mockClear();
   mockPush.mockClear();
-  mockAccounts = undefined;
+  mockSignedIn = false;
   mockLichessShares.mockReset();
 });
 
@@ -507,7 +506,7 @@ describe('useLessonScreen', () => {
   });
 
   it("reads lichess's games in the opponent's band once the learner signed in", async () => {
-    mockAccounts = { lichess: { username: 'learner', token: 'token' } };
+    mockSignedIn = true;
     await showAfter(CARO_KANN, 'e4', 'c6', 'd4');
     expect(shown().opportunities!.finder.source).toEqual({ from: 'lichess', band: 1400 });
   });
@@ -518,7 +517,7 @@ describe('useLessonScreen', () => {
     const line = uciLine('e4', 'c6', 'd4');
     const moves = shown().moves!;
     // Every row the guide lists here has its count: nothing to ask, but the list still takes what's known.
-    expect(mockLichessShares).toHaveBeenLastCalledWith(line, lineKeys(line).at(-1)!, 1400, false);
+    expect(mockLichessShares).toHaveBeenLastCalledWith(line, 1400, false);
     expect(moves.live).toBe(live);
   });
 

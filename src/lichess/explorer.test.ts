@@ -2,7 +2,7 @@ import { describe, expect, it, jest } from '@jest/globals';
 
 import { lineKeys } from '@/lesson/select';
 
-import { pacedExplorer, recordedCounts, REQUEST_INTERVAL_MS } from './explorer';
+import { pacedExplorer, recordedCounts, REQUEST_INTERVAL_MS, Superseded } from './explorer';
 
 const [START] = lineKeys([]);
 /** After 1.e4 e5 2.Nf3 Nc6 3.Bc4 Nf6, where White may castle. */
@@ -85,6 +85,40 @@ describe('pacedExplorer', () => {
     } finally {
       jest.useRealTimers();
     }
+  });
+
+  it("drops a lane's waiting question for a newer one, which takes its turn", async () => {
+    const answers: (() => void)[] = [];
+    const sent: string[] = [];
+    const waits: number[] = [];
+    const ask = pacedExplorer({
+      fetch: (url) =>
+        new Promise<Response>((resolve) => {
+          sent.push(new URL(String(url)).searchParams.get('ratings')!);
+          answers.push(() => resolve(answer(200, BODY)));
+        }),
+      sleep: async (ms) => void waits.push(ms),
+    });
+    const first = ask(START, 1400, undefined, 'board');
+    await new Promise((resolve) => setTimeout(resolve));
+    // Asked while the first waits for its answer: the board stepped on twice.
+    const skipped = ask(START, 1600, undefined, 'board');
+    const last = ask(START, 1800, undefined, 'board');
+    // Another lane's question, or one in none, is never dropped.
+    const other = ask(START, 1200);
+    answers[0]();
+    await first;
+    await expect(skipped).rejects.toBeInstanceOf(Superseded);
+    await new Promise((resolve) => setTimeout(resolve));
+    answers[1]();
+    await last;
+    await new Promise((resolve) => setTimeout(resolve));
+    answers[2]();
+    await other;
+    expect(sent).toEqual(['1400', '1800', '1200']);
+    // The dropped question took no turn: the newer one goes one interval after the first.
+    expect(waits[1]).toBeGreaterThan(REQUEST_INTERVAL_MS - 100);
+    expect(waits[1]).toBeLessThanOrEqual(REQUEST_INTERVAL_MS);
   });
 
   it('fails on any other refusal', async () => {

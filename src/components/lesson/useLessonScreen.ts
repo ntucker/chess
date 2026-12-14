@@ -73,7 +73,7 @@ import { useSetupFinder } from '@/opportunity/useFinder';
 import type { ReplySource } from '@/opportunity/walk';
 import { describeOpponent, isMaia, type Opponent } from '@/opponent/opponent';
 import type { Mark } from '@/progress/progress';
-import { getAccounts } from '@/resources/accounts';
+import { getLichessSignedIn } from '@/resources/accounts';
 import { getLesson, LessonIndexContext, type LessonId } from '@/resources/lesson';
 import { getSavedSetups, saveSetup, unsaveSetup } from '@/resources/savedSetups';
 import { opportunityHref, type PlayedGame, positionHref, reviewHref } from '@/review/address';
@@ -442,7 +442,7 @@ export function useLessonScreen({
   // With a lichess account, the shares of rows the lesson counts no games for
   // (Stockfish's, the opportunities', a lone guide move's), asked at the board's
   // position where the list would show them.
-  const live = useLichessShares(shownLine, view.key, explorerBand(opponent), asksShares(listed));
+  const live = useLichessShares(shownLine, explorerBand(opponent), asksShares(listed));
   const moves: LessonScreenModel['moves'] = list && { ...list, loadingMove, live };
 
   const { pastGuide, news, ...headline } = describeStatus(view, {
@@ -683,7 +683,7 @@ function useLessonFinder(
   const [from, setFrom] = useState<{ readonly lesson: Lesson; readonly line: readonly Uci[] }>();
   const line = picked && from?.lesson === picked ? from.line : undefined;
   // Until the device answers, Maia's: a run starts only once the learner asks.
-  const signedIn = !!useDLE(getAccounts).data?.lichess;
+  const signedIn = !!useDLE(getLichessSignedIn).data;
   const source = useMemo((): ReplySource => {
     if (!signedIn) {
       return { from: 'maia', rating: isMaia(opponent) ? opponent : MAIA_RATINGS.at(-1)! };
