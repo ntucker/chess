@@ -101,6 +101,11 @@ describe('reviewReducer', () => {
     const promoted = startReview('white e2e4 d7d5 e4d5 c7c6 d5c6 g8f6 c6b7 b8d7 b7a8n');
     const before = reviewReducer(promoted, { type: 'goto', ply: 8 });
     expect(reviewReducer(before, { type: 'explore', uci: 'b7a8q' }).ply).toBe(9);
+    // And a side line kept with an underpromotion goes on along it.
+    const lines = new Map([[6, ['c6c7', 'b8d7', 'c7d8n']]]);
+    const onLine = { ...promoted, ply: 6, lines, board: { side: 2 } };
+    const along = reviewReducer(onLine, { type: 'explore', uci: 'c7d8q' });
+    expect([along.board, along.lines]).toEqual([{ side: 3 }, lines]);
   });
 
   it('steps along the side line, and back to the game, whose moves the arrows follow again', () => {

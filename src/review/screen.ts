@@ -67,7 +67,7 @@ export type ReviewAction =
   | { readonly type: 'show answer' }
   /**
    * The learner plays `uci` on the board anywhere but on a retry (where it's a `try`): the game's own move
-   * steps on in the game; any other plays on in a side line, or tries it at the
+   * (`boardPlays`) steps on in the game; any other plays on in a side line, or tries it at the
    * game's next move when that is a moment to retry whose answer is still
    * hidden (`hiddenNext`), as after Retry, unless it's the first move of the
    * line kept from there, which goes back onto it. On a try or the answer (`shown`, the
@@ -187,10 +187,9 @@ function explore(
   if (at !== undefined) return playOn(state, ply, lines.get(ply)!.slice(0, at), uci);
   if ((board === 'try' || board === 'answer') && shown) return playOn(state, ply - 1, [shown], uci);
   const next = reviewReducer(state, { type: 'goto', ply: ply + 1 });
-  // The board promotes to a queen: a move between the game's squares is the game's, whatever it became.
-  if (gameMoves(state.game)[ply]?.slice(0, 4) === uci.slice(0, 4)) return next;
+  if (boardPlays(uci, gameMoves(state.game)[ply])) return next;
   // The first move of the line kept from here goes back onto it; any other is a try.
-  if (hiddenNext && lines.get(ply)?.[0] !== uci) {
+  if (hiddenNext && !boardPlays(uci, lines.get(ply)?.[0])) {
     const retrying = reviewReducer(next, { type: 'retry' });
     return reviewReducer(retrying, { type: 'try', uci });
   }
@@ -198,13 +197,20 @@ function explore(
 }
 
 /**
+ * Whether the board's move `uci` plays `move`: the same squares, since the
+ * board promotes only to a queen and so stands for any promotion there.
+ */
+const boardPlays = (uci: Uci, move: Uci | undefined) => move?.slice(0, 4) === uci.slice(0, 4);
+
+/**
  * Shows `uci` after `before` in the side line from `from`: the line there
  * goes on as it was where it already plays them, and is cut and played on
  * where it doesn't.
  */
 function playOn(state: ReviewScreen, from: number, before: readonly Uci[], uci: Uci) {
-  const played = [...before, uci];
   const kept = state.lines.get(from);
+  const keptMove = kept?.[before.length];
+  const played = [...before, boardPlays(uci, keptMove) ? keptMove! : uci];
   const line = kept && startsWith(kept, played) ? kept : played;
   const lines = line === kept ? state.lines : new Map(state.lines).set(from, line);
   return onSide({ ...state, lines }, from, played.length);
