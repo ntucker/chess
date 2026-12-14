@@ -18,7 +18,15 @@ import {
   useTheme,
 } from '@reactive/silk-native';
 import { Link } from 'expo-router';
-import { type ReactNode, useCallback, useEffect, useEffectEvent, useMemo, useState } from 'react';
+import {
+  type ReactNode,
+  use,
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useMemo,
+  useState,
+} from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { BrowserOnly } from '@/components/BrowserOnly';
@@ -35,6 +43,7 @@ import { type Mood, sideMood } from '@/game/ending';
 import { type GameSite, sideOf } from '@/game/origin';
 import { dayLabel, type ImportedGame, type Speed } from '@/import/game';
 import { type ImportInput, readInput, USERNAME } from '@/import/input';
+import { lessonOf } from '@/lesson/openings';
 import { getAccounts, rememberChesscomName, saveChesscomName } from '@/resources/accounts';
 import {
   type ChesscomLookup,
@@ -43,7 +52,8 @@ import {
   getLichessGame,
   getLichessGames,
 } from '@/resources/imported';
-import { positionHref } from '@/review/address';
+import { LessonIndexContext } from '@/resources/lesson';
+import { reviewHref } from '@/review/address';
 import { pieceColors } from '@/theme/pieceColors';
 import { fonts } from '@/theme/theme';
 import { plural } from '@/words';
@@ -507,8 +517,9 @@ function ImportBox({
 
 /**
  * A game, a row: the learner's score, their colour, the players, the opening
- * and its length, its pace and its day. It opens the game on the board, at its
- * last move, as `side`; the king at its end opens it as the other side.
+ * and its length, its pace and its day. It opens the game's review, at its
+ * start, as `side`, in the lesson the game plays into; the king at its
+ * end reviews it as the other side.
  */
 function GameRow({ game, side }: { readonly game: ImportedGame; readonly side: Color }) {
   const push = usePushUnlessNavigating();
@@ -521,11 +532,12 @@ function GameRow({ game, side }: { readonly game: ImportedGame; readonly side: C
   const detail = [game.opening, playable && plural(Math.ceil(game.moves.length / 2), 'move')]
     .filter(Boolean)
     .join(' · ');
-  const href = (as: Color) => positionHref(game.moves, game.moves.length, as, undefined, game);
+  const index = use(LessonIndexContext);
+  const href = (as: Color) => reviewHref(game.moves, as, lessonOf(index, as, game.moves), game);
   const rowContent = (
     <Pressable
       accessibilityRole="link"
-      accessibilityLabel={`Open ${white} – ${black} as ${colorName(side)}`}
+      accessibilityLabel={`Review ${white} – ${black} as ${colorName(side)}`}
       disabled={!playable}
       // A static style: Link's asChild drops a style function, so the hover shows on the face inside.
       style={styles.rowTarget}
@@ -599,11 +611,11 @@ function GameRow({ game, side }: { readonly game: ImportedGame; readonly side: C
       ) : (
         rowContent
       )}
-      <Tip tip={`Open as ${colorName(other)}`}>
+      <Tip tip={`Review as ${colorName(other)}`}>
         <HeaderButton
           face={() => <PieceGlyph role="king" color={other} size={24} />}
           accessibilityRole="link"
-          accessibilityLabel={`Open as ${colorName(other)}`}
+          accessibilityLabel={`Review as ${colorName(other)}`}
           disabled={!playable}
           onPress={() => push(href(other))}
         />
