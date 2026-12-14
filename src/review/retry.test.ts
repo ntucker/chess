@@ -24,6 +24,7 @@ const momentOf = (input: Partial<MomentOf> = {}, screen: Partial<MomentOf['scree
     analyses: [undefined, undefined, BEFORE, undefined],
     legal: LEGAL,
     learner: 'white',
+    practice: true,
     book: new Map(),
     tryAnalyses: [],
     tryFailed: [],
@@ -41,6 +42,16 @@ describe('momentAt', () => {
       revealed: false,
       answer: { uci: 'g1f3', san: 'Nf3', quality: 'best' },
       board: 'game',
+    });
+  });
+
+  it('shows everything at once outside Practice: the answer, and nothing to retry', () => {
+    expect(momentOf({ practice: false })).toMatchObject({
+      canRetry: false,
+      hidden: false,
+      revealed: true,
+      answer: { uci: 'g1f3' },
+      playOn: ['e2e4', 'e7e5', 'g1f3'],
     });
   });
 

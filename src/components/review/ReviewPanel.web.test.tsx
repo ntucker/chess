@@ -98,6 +98,7 @@ function review(
     analyses,
     legal: LEGAL,
     learner,
+    practice: overrides.practice ?? true,
     leftAt,
     book: new Map(guide ? [[guide.uci, guide.quality]] : []),
     guide,
@@ -115,6 +116,7 @@ function review(
     pointed: undefined,
     nextMoment: undefined,
     moment,
+    practice: true,
     goto: () => {},
     point: () => {},
     tryAgain: () => {},
@@ -334,6 +336,22 @@ describe('ReviewPanel', () => {
         expect(retry).toHaveBeenCalled();
         act(() => button(host, /^Show best/)!.click());
         expect(showAnswer).toHaveBeenCalled();
+      },
+      asWhite(view),
+    );
+  });
+
+  it("shows Stockfish's moves at once at a mistake in a game not played in Practice, with no Retry or Show best", () => {
+    const view = review(3, [0, 1, 2, 3], { practice: false }, { learner: 'white' });
+    render(
+      view,
+      (host) => {
+        expect(heading(host)).toBe('Mistake.');
+        expect(host.textContent).not.toContain('Find a better move');
+        expect(host.textContent).not.toContain('Other moves hidden');
+        expect(button(host, /^Nf3/)).toBeDefined();
+        expect(button(host, /^Retry/)).toBeUndefined();
+        expect(button(host, /^Show best/)).toBeUndefined();
       },
       asWhite(view),
     );
@@ -607,6 +625,19 @@ describe('ReviewActionBar', () => {
         expect(button(host, /^Show best/)?.getAttribute('aria-disabled')).toBe('true');
         act(() => button(host, /^Next moment$/)!.click());
         expect(goto).toHaveBeenCalledWith(2);
+      },
+      <ReviewActionBar {...view} />,
+    );
+  });
+
+  it('has Next moment alone in a game not played in Practice', () => {
+    const view = review(1, [0, 1, 2, 3], { nextMoment: 2, practice: false });
+    render(
+      view,
+      (host) => {
+        expect(button(host, /^Retry/)).toBeUndefined();
+        expect(button(host, /^Show best/)).toBeUndefined();
+        expect(button(host, /^Next moment$/)).toBeDefined();
       },
       <ReviewActionBar {...view} />,
     );

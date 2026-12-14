@@ -278,8 +278,11 @@ describe('useLessonScreen', () => {
     expect(mockClose).toHaveBeenCalled();
     // Explore's candidates carry the steps here; Practice tests the answers they name, so its carry none.
     expect(shown().moves!.steps!.size).toBeGreaterThan(0);
+    // Only a game played in Practice is reviewed retry first.
+    expect(shown().review.button.href).not.toHaveProperty('params.mode');
     await act(async () => shown().settings.onMode('practice'));
     expect(shown().moves!.steps).toEqual(new Map());
+    expect(shown().review.button.href).toHaveProperty('params.mode', 'practice');
   });
 
   describe('a saved set-up', () => {

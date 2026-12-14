@@ -22,6 +22,7 @@ import {
   addressMoves,
   addressOrigin,
   addressPly,
+  addressPractice,
   type ReviewAddress,
   reviewHref,
 } from '@/review/address';
@@ -90,6 +91,7 @@ function AddressedReview(address: ReviewAddress) {
         lesson={lesson}
         guide={guide}
         opensAt={addressPly(ply)}
+        practice={addressPractice(address)}
         {...addressOrigin(address)}
       />
     </AsyncBoundary>
@@ -111,6 +113,7 @@ function ReviewScreen({
   lesson,
   guide,
   opensAt,
+  practice,
   players,
   link,
   ended,
@@ -122,6 +125,8 @@ function ReviewScreen({
   readonly guide?: LessonId;
   /** The move the review opens at (`?ply=`, a shared link's); the start without one. */
   readonly opensAt?: number;
+  /** Whether the game was played in Practice (`?mode=practice`): only then does a mistake hide its answer for a retry. */
+  readonly practice: boolean;
   /** Who played each side, for a game played elsewhere: the name bars and the tally name them. */
   readonly players: Players;
   /** The game's own page on lichess or chess.com: the review links to it and keeps it in its Share link. */
@@ -136,6 +141,7 @@ function ReviewScreen({
     lesson: picked,
     guessed: lesson === undefined,
     opensAt,
+    practice,
     ended,
   });
   const { plies, ply, current, pointed, pointedFrom, moment, side, steps } = review;
@@ -149,6 +155,7 @@ function ReviewScreen({
   const { place, eyebrow } = reviewNames(picked?.title);
   const share = reviewHref(moves, learner, lesson, {
     ply,
+    practice,
     players,
     from: link?.url,
     result: ended,

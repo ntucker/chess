@@ -38,16 +38,17 @@ function Reviewed(props: {
   readonly lesson?: Lesson;
   readonly guessed?: boolean;
   readonly opensAt?: number;
+  readonly practice?: boolean;
 }) {
   controllers.push(useController());
-  reviews.push(useReview({ ...props, learner: 'black' }));
+  reviews.push(useReview({ practice: true, ...props, learner: 'black' }));
   return null;
 }
 
 const render = (
   active = true,
   moves = MOVES,
-  guide?: { lesson: Lesson; opensAt: number; guessed?: boolean },
+  guide?: { lesson?: Lesson; opensAt?: number; guessed?: boolean; practice?: boolean },
 ) =>
   act(async () => {
     root ??= createRoot();
@@ -285,6 +286,23 @@ describe('useReview', () => {
     expect([tried.ply, tried.side]).toEqual([4, undefined]);
     expect(tried.current.move?.san).toBe('a6');
     expect(tried.shownLine).toEqual(['e2e4', 'e7e5', 'g1f3', 'a7a6']);
+  });
+
+  it('shows every answer of a game not played in Practice, where a move off the game plays a side line', async () => {
+    await render(true, MOVES, { practice: false });
+    // 2...Nc6 is a blunder, as above.
+    await final(3, ['g8f6', 0.45], ['d7d6', 0.5]);
+    await final(4, ['f1b5', 0.7]);
+    await act(async () => reviews.at(-1)!.goto(4));
+    expect(reviews.at(-1)!.moment).toMatchObject({
+      canRetry: false,
+      hidden: false,
+      revealed: true,
+      answer: { uci: 'g8f6' },
+    });
+    await act(async () => reviews.at(-1)!.goto(3));
+    await act(async () => reviews.at(-1)!.explore('a7a6'));
+    expect(reviews.at(-1)!.side).toMatchObject({ from: 3, at: 1 });
   });
 
   it('plays a side line on the board, searches and judges its move shown, and steps back to the game', async () => {

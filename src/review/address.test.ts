@@ -5,6 +5,7 @@ import {
   addressOrigin,
   addressPlayed,
   addressPly,
+  addressPractice,
   opportunityHref,
   playOnHref,
   positionHref,
@@ -27,6 +28,15 @@ describe('reviewHref', () => {
     expect(href.params).toEqual({ moves: '', side: 'white' });
     expect(addressMoves(href.params.moves)).toEqual([]);
     expect(addressMoves()).toEqual([]);
+  });
+
+  it('names a game played in Practice, which addressPractice reads back', () => {
+    const { params } = reviewHref(['e2e4'], 'white', 'london', { practice: true });
+    expect(params).toMatchObject({ mode: 'practice' });
+    expect(addressPractice(params)).toBe(true);
+    const explored = reviewHref(['e2e4'], 'white', 'london', { practice: false }).params;
+    expect(explored).not.toHaveProperty('mode');
+    expect(addressPractice(explored)).toBe(false);
   });
 });
 

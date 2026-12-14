@@ -18,6 +18,8 @@ export interface ReviewAddress {
   readonly lesson?: string;
   /** The move the review opens at (`addressPly`); at the start without one. */
   readonly ply?: string;
+  /** `practice` for a game played in Practice, whose review hides each mistake's answer for a retry. */
+  readonly mode?: string;
   /** Who played White and Black, for a game played elsewhere (`addressOrigin`). */
   readonly white?: string;
   readonly black?: string;
@@ -41,13 +43,20 @@ export interface GameOrigin {
 /**
  * The review of a game: its moves from the start, the learner's side, and
  * its lesson, if any; opened at `ply` past the start, as a shared link does.
- * A game played elsewhere names its players and its page there (`GameOrigin`).
+ * A game played in Practice says so (`practice`). A game played elsewhere
+ * names its players and its page there (`GameOrigin`).
  */
 export const reviewHref = (
   moves: readonly Uci[],
   side: Color,
   lesson?: LessonId,
-  { ply, players, from, result }: { readonly ply?: number } & GameOrigin = {},
+  {
+    ply,
+    practice,
+    players,
+    from,
+    result,
+  }: { readonly ply?: number; readonly practice?: boolean } & GameOrigin = {},
 ) =>
   ({
     pathname: '/review',
@@ -56,9 +65,15 @@ export const reviewHref = (
       side,
       ...(lesson && { lesson }),
       ...(ply ? { ply: String(ply) } : {}),
+      ...(practice && { mode: PRACTICE }),
       ...originParams({ players, from, result }),
     },
   }) as const;
+
+const PRACTICE = 'practice';
+
+/** Whether an address names a game played in Practice (`?mode=practice`). */
+export const addressPractice = ({ mode }: Pick<ReviewAddress, 'mode'>) => mode === PRACTICE;
 
 /** The params a game played elsewhere adds to an address (`readOrigin` reads them back). */
 const originParams = ({ players, from, result }: GameOrigin = {}): OriginParams => ({
