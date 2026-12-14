@@ -1,6 +1,7 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { moveGames, moveShare, positionGames } from './share';
+import type { LessonMove } from './lesson';
+import { measuredIn, moveGames, moveShare, positionGames } from './share';
 
 describe('moveShare', () => {
   it("divides by the position's own total where measured, else by the listed moves'", () => {
@@ -21,5 +22,25 @@ describe('moveGames and positionGames', () => {
     expect(moveGames({ uci: 'e2e4', games: [1, 2, 3] }, 'all')).toBe(6);
     expect(moveGames({ uci: 'e2e4' }, 'all')).toBeUndefined();
     expect(positionGames({ variation: 'main', moves: [], games: [4, 5] }, 'all')).toBe(9);
+  });
+});
+
+describe('measuredIn', () => {
+  const at = (games: number[] | undefined, move: Partial<LessonMove>) => ({
+    variation: 'v',
+    ...(games && { games }),
+    moves: [{ uci: 'e2e4', ...move }],
+  });
+
+  it('counts a position some games reach, or one where a move has a share', () => {
+    expect(measuredIn(at([200], {}), 0)).toBe(true);
+    expect(measuredIn(at(undefined, { games: [30] }), 0)).toBe(true);
+    // Thin with nothing reaching it, but Maia's estimate gives the move a share.
+    expect(measuredIn(at([0], { games: [0], estimate: [0.4] }), 0)).toBe(true);
+  });
+
+  it('leaves a position with no total, or a total of 0 and no share, unmeasured', () => {
+    expect(measuredIn(at(undefined, {}), 0)).toBe(false);
+    expect(measuredIn(at([0], { games: [0] }), 0)).toBe(false);
   });
 });
