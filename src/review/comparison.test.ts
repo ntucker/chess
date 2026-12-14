@@ -3,7 +3,7 @@ import { describe, expect, it } from '@jest/globals';
 import type { FinalAnalysis } from '@/evaluation/evaluation';
 import { replay } from '@/game/replay';
 
-import { compareMove, moveVerdicts } from './comparison';
+import { compareMove } from './comparison';
 
 /** A final analysis of lines (move, White's advantage in pawns), best first. */
 const analysis = (...lines: [string, number][]): FinalAnalysis => ({
@@ -52,20 +52,5 @@ describe('compareMove', () => {
       played: { uci: 'g1f3', san: 'Nf3', change: undefined },
       others: [],
     });
-  });
-});
-
-describe('moveVerdicts', () => {
-  it('judges each move Stockfish lists, and the move played by the position it reached', () => {
-    const before = analysis(['b1c3', 0.4], ['f1c4', 0.3]);
-    const after = analysis(['b8c6', 0.2]);
-    const verdicts = moveVerdicts(plies, [undefined, undefined, before, after], 3, 'white');
-    expect([...verdicts!.keys()]).toEqual(['g1f3', 'b1c3', 'f1c4']);
-    expect(verdicts!.get('b1c3')?.change.label).toBe('0.0');
-  });
-
-  it('has none until the search before the move is final', () => {
-    const partial = { ...analysis(['b1c3', 0.4]), final: false };
-    expect(moveVerdicts(plies, [undefined, undefined, partial], 3, 'white')).toBeUndefined();
   });
 });

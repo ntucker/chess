@@ -1,8 +1,9 @@
 /**
  * A game beside the lesson's guide: whether each move is one the guide
- * plays, and where the game first stopped following it. Example: in a Caro-Kann Advance game, 3...Bf5 is the guide's
- * book move, 4.a3 isn't among its replies, so it leaves the guide there.
- * Pure, like the rest of the review.
+ * plays, and where the game first stopped following it. Example: in a
+ * Caro-Kann Advance game, 3...Bf5 is the guide's book move, 4.a3 isn't
+ * among its replies, so it leaves the guide there. Pure, like the rest of
+ * the review.
  */
 import type { BookLabels } from '@/analysis/quality';
 import { type Color, keyTurn } from '@/game/replay';
@@ -60,7 +61,7 @@ export function gameTheory(
 /** The side that plays the move from `plies[ply]` of a game from the starting position. */
 const moverAt = (ply: number): Color => (ply % 2 === 0 ? 'white' : 'black');
 
-/** Whether the guide recommends a move at `key`: the lesson's side to move, with a book move there. */
+/** Whether the guide recommends a move at `key`: the lesson's side to move, with a book move. */
 const recommended = (lesson: Lesson, key: PositionKey) =>
   keyTurn(key) === lesson.side && !!entryWithMoves(lesson, key)?.moves.some(playsAsBook);
 

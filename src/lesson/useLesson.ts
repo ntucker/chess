@@ -11,7 +11,6 @@
 import { useController, useSuspense } from '@data-client/react';
 import { use, useCallback, useDeferredValue, useEffect, useMemo, useRef } from 'react';
 
-import { type EngineVerdict, engineVerdict } from '@/analysis/quality';
 import type { Square } from '@/board/drawing';
 import type { Drag } from '@/board/pointer';
 import type { BoardProps } from '@/components/Board';
@@ -21,13 +20,7 @@ import { useNeedsStockfish } from '@/engine/demand';
 import { dropMove, parsePositionKey } from '@/game/replay';
 import { type GameStore, useGame, useShownLine } from '@/game/useGame';
 import { finalOnly, isFinal } from '@/evaluation/evaluation';
-import {
-  analysisError,
-  storedAnalyses,
-  useAnalysis,
-  useFinalAnalyses,
-  useSearch,
-} from '@/resources/analysis';
+import { analysisError, storedAnalyses, useAnalysis, useSearch } from '@/resources/analysis';
 import { payoffReplies } from '@/opportunity/cue';
 import { gameOpponent, useWarmOpponent } from '@/resources/opponent';
 import { hasMark, UNTOUCHED } from '@/progress/progress';
@@ -55,7 +48,7 @@ import type { Lesson, PositionKey, Uci } from './lesson';
 import type { BoardNote } from './mistakes';
 import { walkTraps } from './guideWalk';
 import { walkImpliedEnds } from './impliedEnds';
-import { earnedMark, openingMarks, rowMarks, steering } from './marks';
+import { earnedMark, listMarks, steering } from './marks';
 import { isPicking, pickingMoves } from './openings';
 import { lessonOpponent } from './opponent';
 import {
@@ -72,6 +65,7 @@ import { beforeSideMoves, moveKinds, opponentPlays } from './practice';
 import type { ScreenStore } from './screen';
 import { bookMoves, type Candidate, engineCandidates } from './select';
 import { lessonView, type NotePlace, type OpportunityPreview, type Pointer, preview } from './view';
+import { useRowVerdicts } from './useRowVerdicts';
 
 /** No moves that serve an opportunity, the same each render. */
 const NO_STEPS: ReadonlyMap<Uci, TrapStep> = new Map();
@@ -251,11 +245,8 @@ export function useLesson(
   // Where the openings are picked, each row is marked from its lessons'
   // progress and the line ends the index lists, so no lesson loads for it.
   const marks = useMemo(
-    () =>
-      picking
-        ? openingMarks(index, lesson.side, shownLine, everyProgress, view)
-        : rowMarks(lesson, progress, view),
-    [picking, index, everyProgress, lesson, progress, view, shownLine],
+    () => listMarks({ lesson, index, line: shownLine, progress: everyProgress, view, picking }),
+    [picking, index, everyProgress, lesson, view, shownLine],
   );
 
   // Like canMove: nothing previews while a lesson loads.
@@ -299,26 +290,15 @@ export function useLesson(
   // opportunity, and its own top moves that are a trap's mistake, whose
   // badge says what the mistake costs.
   const judgedRows = [...view.candidates, ...topMistakes(view, top, steps), ...added];
-  // Stockfish's verdict on each guide candidate, from the same final analysis
-  // and, for a move it doesn't list, the final analysis of where that leads.
+  const verdicts = useRowVerdicts(
+    shownLine,
+    judgedRows,
+    finalOnly(analysis),
+    current.turn,
+    lesson.side,
+  );
   const state = useHeldState();
-  const before = finalOnly(analysis);
   const lineAfter = (uci: Uci) => [...shownLine, uci];
-  const afters = useFinalAnalyses(
-    'stockfish',
-    before ? judgedRows.map(({ move }) => lineAfter(move.uci)) : [],
-  );
-  const judged = judgedRows.flatMap(({ move }, n) => {
-    const verdict = before && engineVerdict(before, afters[n], move.uci, current.turn, lesson.side);
-    return verdict ? [[move.uci, verdict] as const] : [];
-  });
-  // The same map until a verdict changes, so the screen's guidance holds
-  // through each depth of a search that changes none.
-  const judgedText = JSON.stringify(judged);
-  const verdicts = useMemo(
-    () => new Map<Uci, EngineVerdict>(JSON.parse(judgedText) as typeof judged),
-    [judgedText],
-  );
   const previewOf = useCallback(
     (at: Pointer) => preview(lesson, view, at, [...top, ...added]),
     [lesson, view, top, added],

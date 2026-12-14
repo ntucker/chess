@@ -26,6 +26,7 @@ import {
   outlineOf,
   walkedLines,
 } from '@/lesson/opportunityGuide';
+import { type LessonIndex, withOpenings } from '@/lesson/openings';
 import { guideMove } from '@/lesson/select';
 import { RATING_BANDS } from '@/lichess/explorer';
 import { MAIA_RATINGS } from '@/maia/ratings';
@@ -436,3 +437,15 @@ export function sourceShares(source: ReplySource) {
 /** Lichess's counted games before Maia's estimates, each by rating. */
 const sourceOrder = (source: ReplySource) =>
   source.from === 'lichess' ? source.band : 10_000 + source.rating;
+
+/**
+ * `lesson` as its screen plays it: with the mistakes the learner's `saved`
+ * set-ups measured (`withSavedSetups`) and the first moves of the openings
+ * it is picked among (`withOpenings`). The lesson screen and the review
+ * list its moves alike.
+ */
+export const playedLesson = (
+  lesson: Lesson,
+  saved: readonly SavedSetup[],
+  index: LessonIndex,
+): Lesson => withOpenings(withSavedSetups(lesson, saved), index);

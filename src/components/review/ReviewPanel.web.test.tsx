@@ -452,6 +452,15 @@ describe('ReviewPanel against the guide', () => {
     });
   });
 
+  it('shows the rare rows where the move played is one of them', () => {
+    const rare = { ...candidate('d1h5', 'Qh5'), rare: true };
+    const list = { ...listOf('White', candidate('g1f3', 'Nf3', true)), rare: [rare] };
+    render(review(3, [0, 1, 2, 3], { theory: { ...LEFT_AT_QH5, step: 'in', list } }), (host) => {
+      expect(button(host, /^Qh5, Played in the game/)).toBeDefined();
+      expect(button(host, /^Hide rarer replies$/)).toBeDefined();
+    });
+  });
+
   it("hides the guide's list with Stockfish's moves at the learner's mistake", () => {
     const view = review(3, [0, 1, 2, 3], { theory: LEFT_AT_QH5 }, { learner: 'white' });
     render(

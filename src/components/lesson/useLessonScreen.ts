@@ -23,14 +23,7 @@ import { candidateWords } from '@/lesson/candidateWords';
 import { countedBranches } from '@/lesson/guideWalk';
 import { type Lesson, type PositionKey, ratingBandIndex, type Uci } from '@/lesson/lesson';
 import { guideMarks } from '@/lesson/marks';
-import {
-  lessonsFrom,
-  openingsLesson,
-  pickingMoves,
-  sameLine,
-  startsWith,
-  withOpenings,
-} from '@/lesson/openings';
+import { lessonsFrom, openingsLesson, pickingMoves, sameLine, startsWith } from '@/lesson/openings';
 import {
   cueGuide,
   rowLine,
@@ -56,7 +49,7 @@ import {
   savedGuide,
   savedKey,
   sourceShares,
-  withSavedSetups,
+  playedLesson,
 } from '@/opportunity/saved';
 import { useSetupFinder } from '@/opportunity/useFinder';
 import type { ReplySource } from '@/opportunity/walk';
@@ -203,12 +196,11 @@ export function useLessonScreen({
   // Until the device answers, none: the lesson plays its own marks alone.
   const everySaved = useDLE(getSavedSetups).data?.lessons;
   const saved = (id && everySaved?.[id]) || NO_SETUPS;
-  // The mistakes the learner's saved set-ups measured play as the lesson's own marks.
-  const withSaved = useMemo(() => picked && withSavedSetups(picked, saved), [picked, saved]);
-  // Before one is picked, the openings of `side` alone.
+  // The mistakes the learner's saved set-ups measured play as the lesson's own marks
+  // (`playedLesson`). Before one is picked, the openings of `side` alone.
   const lesson = useMemo(
-    () => (withSaved ? withOpenings(withSaved, index) : openingsLesson(index, side)),
-    [withSaved, index, side],
+    () => (picked ? playedLesson(picked, saved, index) : openingsLesson(index, side)),
+    [picked, saved, index, side],
   );
   const { auto, opponent } = useSettings();
   // The opponent's band in the file's own counts, which `withOpenings` drops where the openings are picked.

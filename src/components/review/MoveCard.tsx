@@ -119,7 +119,7 @@ export function MoveCard({
           </Stack>
         ) : null}
         {theory && !hidden ? (
-          <GuideMoves theory={theory} played={played.uci} pointed={pointed} onPoint={onPoint} />
+          <TheoryCard theory={theory} played={played.uci} pointed={pointed} onPoint={onPoint} />
         ) : null}
         {!hidden && others.length ? (
           <Stack style={labelled}>
@@ -203,6 +203,9 @@ function HiddenRow({ until }: { readonly until: NonNullable<Props['hidden']> }) 
   );
 }
 
+/** A list that previews only plays nothing. */
+const PLAYS_NOTHING = () => {};
+
 /** The mark of leaving the guide: a turn off the line. */
 const LEFT_ICON = 'return-down-forward';
 
@@ -242,7 +245,7 @@ function marked(marks: readonly (Mark | false | undefined | '')[]) {
  * with a check on the move played; past the guide, a row naming where the
  * game left it, which goes there.
  */
-function GuideMoves({
+function TheoryCard({
   theory: { list, departure },
   played,
   pointed,
@@ -254,19 +257,27 @@ function GuideMoves({
   readonly onPoint: (uci?: Uci) => void;
 }) {
   const labelled = useLabelled();
-  // The position whose rare rows show: another position's list starts with them hidden.
-  const [rareAt, setRareAt] = useState<PositionKey>();
-  if (list && (list.candidates.length || list.rare.length)) {
+  // Whether the rare rows show, by position the learner chose it at: elsewhere they show
+  // only where the move played is one of them, so its check is always in sight.
+  const [rareShown, setRareShown] = useState<{
+    readonly at: PositionKey;
+    readonly shown: boolean;
+  }>();
+  if (list?.candidates.length) {
+    const shown =
+      rareShown?.at === list.position
+        ? rareShown.shown
+        : list.rare.some(({ move }) => move.uci === played);
     return (
       <CandidateList
         {...list}
         played={played}
         pointed={pointed}
-        rareShown={rareAt === list.position}
-        onShowRare={(shown) => setRareAt(shown ? list.position : undefined)}
+        rareShown={shown}
+        onShowRare={(next) => setRareShown({ at: list.position, shown: next })}
         // The review only previews: its moves are played on the game's page.
         playable={false}
-        onPlay={() => {}}
+        onPlay={PLAYS_NOTHING}
         onPoint={onPoint}
         onTabOut={() => onPoint(undefined)}
         density="comfortable"
