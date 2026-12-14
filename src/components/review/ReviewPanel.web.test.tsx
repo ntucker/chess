@@ -631,14 +631,14 @@ describe('ReviewActionBar', () => {
     );
   });
 
-  it('has Next moment alone in a game not played in Practice', () => {
+  it('has Next moment alone, by its whole name, in a game not played in Practice', () => {
     const view = review(1, [0, 1, 2, 3], { nextMoment: 2 }, { practice: false });
     render(
       view,
       (host) => {
         expect(button(host, /^Retry/)).toBeUndefined();
         expect(button(host, /^Show best/)).toBeUndefined();
-        expect(button(host, /^Next moment$/)).toBeDefined();
+        expect(button(host, /^Next moment$/)?.textContent).toContain('Next moment');
       },
       <ReviewActionBar {...view} />,
     );

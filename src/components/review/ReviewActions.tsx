@@ -64,13 +64,15 @@ export function ReviewActions(props: Props) {
 /**
  * The same actions on a narrow page, fixed at the screen's foot so they stay
  * in reach while the panel scrolls: buttons a thumb's height, sharing the
- * width, each with its icon and its name.
+ * width, each with its icon and its name. Alone, Next moment has the width
+ * for its whole name.
  */
 export function ReviewActionBar(props: Props) {
   const { ply, nextMoment, goto } = props;
+  const actions = retryActions(props);
   return (
     <View role="toolbar" aria-label="Review actions" style={styles.bar}>
-      {retryActions(props).map(({ icon, name, tip, onPress }) => (
+      {actions.map(({ icon, name, tip, onPress }) => (
         <Tip key={icon} tip={tip} focusable={!onPress} style={styles.grow}>
           <Button
             variant="outline"
@@ -85,7 +87,13 @@ export function ReviewActionBar(props: Props) {
         </Tip>
       ))}
       <View style={styles.grow}>
-        <NextMoment ply={ply} nextMoment={nextMoment} goto={goto} short style={styles.barButton} />
+        <NextMoment
+          ply={ply}
+          nextMoment={nextMoment}
+          goto={goto}
+          short={actions.length > 0}
+          style={styles.barButton}
+        />
       </View>
     </View>
   );
