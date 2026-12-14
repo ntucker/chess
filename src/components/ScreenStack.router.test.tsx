@@ -1,15 +1,12 @@
-import { afterEach, beforeAll, describe, expect, it } from '@jest/globals';
+import { afterEach, describe, expect, it } from '@jest/globals';
 import { router, Slot } from 'expo-router';
 import { act, type ReactElement, useLayoutEffect } from 'react';
-import { createRoot, type Root } from 'test-renderer';
 
 import { useInFront } from '@/context/inFront';
-import { RootStack } from '@/components/testing';
+import { closeRouter, openRouter } from '@/components/testing';
 
 // The real router, so the root stack's routes are what the page gets in the app.
 import 'expo-router/build/testing-library/mocks';
-import { ExpoRoot } from 'expo-router/build/ExpoRoot';
-import { getMockContext } from 'expo-router/build/testing-library/mock-config';
 
 /** Whether each page is in front, as of its last render. */
 const inFront: Record<string, boolean> = {};
@@ -24,27 +21,20 @@ const page = (name: string, children: ReactElement | null = null) =>
     return children;
   };
 
-let root: Root | undefined;
-async function open(url: string) {
-  const context = getMockContext({
-    _layout: RootStack,
-    // The lesson page is drawn by its layout, around routes that draw nothing.
-    '(openings)/_layout': page('lesson', <Slot />),
-    '(openings)/index': () => null,
-    '(openings)/lesson/[id]': () => null,
-    review: page('review'),
-  });
-  root = createRoot();
-  await act(async () => root!.render(<ExpoRoot context={context} location={url} />));
-}
+const open = (url: string) =>
+  openRouter(
+    {
+      // The lesson page is drawn by its layout, around routes that draw nothing.
+      '(openings)/_layout': page('lesson', <Slot />),
+      '(openings)/index': () => null,
+      '(openings)/lesson/[id]': () => null,
+      review: page('review'),
+    },
+    url,
+    { transitions: false },
+  );
 
-beforeAll(() => {
-  process.env.EXPO_ROUTER_IMPORT_MODE = 'sync';
-});
-afterEach(() => {
-  act(() => root?.unmount());
-  root = undefined;
-});
+afterEach(closeRouter);
 
 describe('ScreenStack', () => {
   it('tells a page left underneath another that it is behind, and in front again once back', async () => {

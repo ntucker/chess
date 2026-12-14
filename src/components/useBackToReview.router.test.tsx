@@ -1,11 +1,10 @@
-import { afterEach, beforeAll, describe, expect, it } from '@jest/globals';
+import { afterEach, describe, expect, it } from '@jest/globals';
 import { router, Slot, useIsFocused } from 'expo-router';
-import { act, useLayoutEffect } from 'react';
-import { createRoot, type Root } from 'test-renderer';
+import { useLayoutEffect } from 'react';
 
-import { goBack, runNavigationInTransitions, useBack } from '@/components/navigation';
+import { goBack, useBack } from '@/components/navigation';
 import type { Destination } from '@/components/PlaceLink';
-import { RootStack, shown } from '@/components/testing';
+import { closeRouter, openRouter, run, shown } from '@/components/testing';
 import { uciLine } from '@/lesson/lesson.fixture';
 import { playOnHref, reviewHref } from '@/review/address';
 
@@ -13,8 +12,6 @@ import { useBackToReview } from './useBackToReview';
 
 // The real router, so the root stack's routes are what the page gets in the app.
 import 'expo-router/build/testing-library/mocks';
-import { ExpoRoot } from 'expo-router/build/ExpoRoot';
-import { getMockContext } from 'expo-router/build/testing-library/mock-config';
 
 /** Each game page's back button, as of its last render in front. */
 let play: Destination | undefined;
@@ -43,29 +40,21 @@ function Openings() {
   return <Slot />;
 }
 
-let root: Root | undefined;
-async function open(url: string) {
-  const context = getMockContext({
-    _layout: RootStack,
-    '(openings)/_layout': Openings,
-    '(openings)/index': () => null,
-    '(openings)/lesson/[id]': () => null,
-    play: Play,
-    openings: () => null,
-    review: () => null,
-  });
-  runNavigationInTransitions();
-  root = createRoot();
-  await act(async () => root!.render(<ExpoRoot context={context} location={url} />));
-}
-const run = (step: () => void) => act(async () => step());
+const open = (url: string) =>
+  openRouter(
+    {
+      '(openings)/_layout': Openings,
+      '(openings)/index': () => null,
+      '(openings)/lesson/[id]': () => null,
+      play: Play,
+      openings: () => null,
+      review: () => null,
+    },
+    url,
+  );
 
-beforeAll(() => {
-  process.env.EXPO_ROUTER_IMPORT_MODE = 'sync';
-});
 afterEach(() => {
-  act(() => root?.unmount());
-  root = undefined;
+  closeRouter();
   play = lesson = pressBack = undefined;
 });
 
