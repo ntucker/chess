@@ -505,9 +505,10 @@ export function placeDests(
       const was = pos.board.get(parseSquare(from));
       const is = now.get(parseSquare(from));
       const stands = from === move.from || (is?.role === was?.role && is?.color === was?.color);
-      const to = dests.filter(
-        (dest) => notOwn(dest) && (from !== move.from || dropMove(before, from, dest) !== move.uci),
-      );
+      // The moved piece's target that plays the move again (castling as the king takes its rook).
+      const again = (dest: string) =>
+        from === move.from && recordedMove(pos, from + dest)?.slice(0, 4) === move.uci.slice(0, 4);
+      const to = dests.filter((dest) => notOwn(dest) && !again(dest));
       return stands && to.length ? [[from === move.from ? move.to : from, to]] : [];
     }),
   );

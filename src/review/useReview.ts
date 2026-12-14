@@ -317,7 +317,12 @@ export function useReview({ moves, learner, lesson, guessed, opensAt, practice, 
   }
 
   const goto = (target: number) => dispatch({ type: 'goto', ply: target });
+  /** Tries `uci` at the moment shown. */
   const play = (uci: Uci) => dispatch({ type: 'try', uci });
+  /**
+   * Plays `uci` on the board, but for a retry's try (`play`): the game's own move steps on, any
+   * other plays on in a side line (`explore`, screen.ts) or, before a moment still hidden, tries it.
+   */
   function explore(uci: Uci) {
     dispatch({
       type: 'explore',
@@ -445,15 +450,8 @@ export function useReview({ moves, learner, lesson, guessed, opensAt, practice, 
       dispatch({ type: 'rare', at: shown ? shownTheory?.list?.position : undefined }),
     /** Retry: the board goes back one move for a try. */
     retry: () => dispatch({ type: 'retry' }),
-    /** Tries `uci` at the moment shown. */
-    play,
     /** Show best: shows the moment's answer. */
     showAnswer: () => dispatch({ type: 'show answer' }),
-    /**
-     * Plays `uci` on the board, but for a retry's try (`play`): the game's own move steps on, any
-     * other plays on in a side line (`explore`, screen.ts) or, before a moment still hidden, tries it.
-     */
-    explore,
     /**
      * Plays `uci` in place of the move the board shows (`instead`, screen.ts): from the position
      * before it, as `explore` plays there, or as a try on a retry.
