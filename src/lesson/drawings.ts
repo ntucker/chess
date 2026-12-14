@@ -1,8 +1,8 @@
 /**
  * What the lesson shows on the board: guidance's choices (./guidance.ts) as
  * the board's shapes (src/board/drawing.ts), and the boards an idea plays
- * back through. Each idea type draws as the tech plan's section 7 says; a
- * sequence of moves draws its first moves and plays back the rest.
+ * back through. Each idea type has a drawing of its own; a sequence of moves
+ * draws its first moves and plays back the rest.
  */
 import type { Board } from 'chessops/board';
 import type { Chess } from 'chessops/chess';

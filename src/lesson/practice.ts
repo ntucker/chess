@@ -1,7 +1,7 @@
 /**
  * The lesson screen's mode, as its part of the screen's reducer: Explore, or
  * Practice with whether the run is still clean. A clean run is what a
- * "passed" mark needs (tech plan section 6): the moves alone can't tell it,
+ * "passed" mark needs (`marks.ts`): the moves alone can't tell it,
  * since a slip taken back leaves only book moves behind.
  */
 import type { BookLabels } from '@/analysis/quality';
