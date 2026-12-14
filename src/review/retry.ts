@@ -111,8 +111,8 @@ export interface Moment {
   readonly tries: readonly Try[];
   /** The first try waiting for its search, which goes before the review's own. */
   readonly searching?: number;
-  /** What the board shows (`ReviewScreen.board`), `game` for the game's move. */
-  readonly board: NonNullable<ReviewScreen['board']> | 'game';
+  /** What the board shows (`ReviewScreen.board`): `game` for the game's move, `side` for a side line. */
+  readonly board: NonNullable<ReviewScreen['board']> | 'game' | 'side';
   /** The move the board shows played in place of the game's: the latest try, or the answer. */
   readonly shownMove?: Uci;
   /** The label badged on the board's last move: the game's move's, the try's or the answer's; none during a retry. */
@@ -146,7 +146,7 @@ export interface MomentOf {
   readonly book: ReadonlyMap<Uci, BookLabel>;
   /** At the move where the learner left the guide, the guide's move there. */
   readonly guide?: GuideAnswer;
-  readonly screen: Pick<ReviewScreen, 'ply' | 'tries' | 'shown' | 'board'>;
+  readonly screen: Pick<ReviewScreen, 'ply' | 'tries' | 'shown' | 'board' | 'side'>;
   /** The final analysis of the position after each try at `screen.ply`, where the store has one. */
   readonly tryAnalyses: readonly (FinalAnalysis | undefined)[];
   /** Whether the search after each try gave up. */
@@ -175,9 +175,9 @@ export function momentAt({
   const { ply } = screen;
   const move = ply > 0 ? moves[ply - 1] : undefined;
   const before = ply > 0 ? analyses[ply - 1] : undefined;
-  const board = screen.board ?? 'game';
   // The side line has nothing to retry: its moves are the learner's own.
-  if (board === 'side') return { ...NOTHING, board };
+  if (screen.side) return { ...NOTHING, board: 'side' };
+  const board = screen.board ?? 'game';
   if (!move || move.mover !== learner) return { ...NOTHING, board, badge: move?.quality };
   const pos = parsePosition(plies[ply - 1].fen)!;
   const sanOf = (uci: Uci) => playMove(pos.clone(), uci)?.san ?? uci;

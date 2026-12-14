@@ -81,6 +81,19 @@ export function nextSearch({
 type LineInput = Pick<OrderInput, 'moves' | 'book' | 'analyses' | 'failed'>;
 
 /**
+ * The next position a side line's labels need, its moves from `from` on
+ * being the learner's: first the move the board shows (`shown`, the ply
+ * after it), then the first of them still waiting.
+ */
+export function sideSearch(line: LineInput, from: number, shown?: number) {
+  const waiting = line.moves.findIndex((move, n) => n >= from && move.status === 'waiting');
+  return (
+    (shown === undefined ? undefined : boardSearch(line, shown)) ??
+    (waiting < 0 ? undefined : boardSearch(line, waiting + 1))
+  );
+}
+
+/**
  * The first position the label of the move leading to `plies[ply]` needs
  * that isn't searched in full yet, while that move waits for it: the board's
  * move, which goes before the rest. Undefined once the move needs none.

@@ -2,11 +2,12 @@
  * The review page's one reducer: the move shown, the Stockfish row pointed
  * at, the plies visited (for Next moment), the ply the board has rested on,
  * each moment's tries and answers shown, what the board shows at a moment
- * (`retry.ts`), and the learner's side line off the game. Everything else
+ * (`retry.ts`), and the learner's side lines off the game. Everything else
  * the page shows is worked out from these, the moves and the analyses in
  * the store (`review.ts`, `order.ts`, `accuracy.ts`).
  */
 import type { Uci } from '@/lesson/lesson';
+import { startsWith } from '@/lesson/openings';
 
 export interface ReviewScreen {
   /** The game reviewed: the learner's side and the moves, as `reviewedGame` writes them. */
@@ -30,11 +31,9 @@ export interface ReviewScreen {
   /**
    * What the board shows at the moment at `ply` in place of its move: the
    * position before it, for a try (`retry`); the latest try (`try`); or the
-   * answer Show best shows (`answer`). Or, at any ply, the side line
-   * (`side`). Going to another ply ends it, and so does going to the side
-   * line's own ply.
+   * answer Show best shows (`answer`). Going to another ply ends it.
    */
-  readonly board?: 'retry' | 'try' | 'answer' | 'side';
+  readonly board?: 'retry' | 'try' | 'answer';
   /**
    * The learner's side lines: the moves played on the board off the game,
    * by the game's ply each leaves from. Example: at 3.Bb5, 3.Bc4 Bc5 is
@@ -43,7 +42,7 @@ export interface ReviewScreen {
    * same position replaces it.
    */
   readonly lines: ReadonlyMap<number, readonly Uci[]>;
-  /** The side line the board shows (`board` is `side`). */
+  /** The side line the board shows in place of the game's; going to its `from` ends it. */
   readonly side?: SideAt;
 }
 
@@ -63,19 +62,25 @@ export type ReviewAction =
   | { readonly type: 'point'; readonly uci?: Uci }
   /** The board has shown `ply` for `DWELL_MS`. */
   | { readonly type: 'dwell'; readonly ply: number }
-  /** Retry: the board goes back one move for a try at the moment shown. */
+  /** Retry: the board goes back one move for a try at the moment shown; none on a side line. */
   | { readonly type: 'retry' }
   /** The learner tries `uci` at the moment shown, and the board shows it. */
   | { readonly type: 'try'; readonly uci: Uci }
-  /** Show best: the moment shown shows its answer, on the board too. */
+  /** Show best: the moment shown shows its answer, on the board too; none on a side line. */
   | { readonly type: 'show answer' }
   /**
    * The learner plays `uci` on the board anywhere but on a retry (where it's a `try`): the game's own move
-   * steps on in the game; any other plays on in a side line. On a try or the
-   * answer (`shown`, the move the board shows in place of the game's), the
-   * side line starts with that move.
+   * steps on in the game; any other plays on in a side line, or tries it at the
+   * game's next move when that is a moment to retry whose answer is still
+   * hidden (`hiddenNext`), as after Retry. On a try or the answer (`shown`, the
+   * move the board shows in place of the game's), the side line starts with that move.
    */
-  | { readonly type: 'explore'; readonly uci: Uci; readonly shown?: Uci }
+  | {
+      readonly type: 'explore';
+      readonly uci: Uci;
+      readonly shown?: Uci;
+      readonly hiddenNext?: boolean;
+    }
   /** Shows the `at`th move of the side line from `from`; `goto` its `from` goes back to the game. */
   | ({ readonly type: 'side' } & SideAt);
 
@@ -128,7 +133,9 @@ export function reviewReducer(state: ReviewScreen, action: ReviewAction): Review
         : { ...state, dwelt: action.ply };
     // Each of these changes the board, so the row pointed at stops previewing over it.
     case 'retry':
-      return state.board === 'retry' ? state : { ...state, board: 'retry', pointed: undefined };
+      return state.board === 'retry' || state.side
+        ? state
+        : { ...state, board: 'retry', pointed: undefined };
     case 'try': {
       // A try is played only on the board put back for one.
       if (state.board !== 'retry') return state;
@@ -141,6 +148,7 @@ export function reviewReducer(state: ReviewScreen, action: ReviewAction): Review
       };
     }
     case 'show answer':
+      if (state.side) return state;
       return {
         ...state,
         shown: state.shown.has(state.ply) ? state.shown : new Set(state.shown).add(state.ply),
@@ -148,7 +156,7 @@ export function reviewReducer(state: ReviewScreen, action: ReviewAction): Review
         pointed: undefined,
       };
     case 'explore':
-      return explore(state, action.uci, action.shown);
+      return explore(state, action);
     case 'side': {
       const { from } = action;
       const line = state.lines.get(from);
@@ -165,7 +173,7 @@ export function reviewReducer(state: ReviewScreen, action: ReviewAction): Review
 const onSide = (state: ReviewScreen, side: SideAt): ReviewScreen => ({
   ...state,
   ply: side.from,
-  board: 'side',
+  board: undefined,
   side,
   pointed: undefined,
   dwelt: undefined,
@@ -174,16 +182,25 @@ const onSide = (state: ReviewScreen, side: SideAt): ReviewScreen => ({
 /**
  * Plays `uci` where the board is: on a side line, after its move shown; on
  * a try or the answer, after the move shown there in place of the game's;
- * in the game, the game's own move steps on, and any other plays a side
- * line from there. Nothing on a retry, where the move is a try.
+ * in the game, the game's own move steps on, before a moment still hidden
+ * any other is a try at it, and elsewhere any other plays a side line from
+ * there. Nothing on a retry, where the move is a try.
  */
-function explore(state: ReviewScreen, uci: Uci, shown?: Uci): ReviewScreen {
+function explore(
+  state: ReviewScreen,
+  { uci, shown, hiddenNext }: Extract<ReviewAction, { type: 'explore' }>,
+): ReviewScreen {
   const { side, board, ply, lines } = state;
   if (board === 'retry') return state;
   if (side) return playOn(state, side.from, lines.get(side.from)!.slice(0, side.at), uci);
   if ((board === 'try' || board === 'answer') && shown) return playOn(state, ply - 1, [shown], uci);
-  if (gameMoves(state.game)[ply] === uci)
-    return reviewReducer(state, { type: 'goto', ply: ply + 1 });
+  const next = reviewReducer(state, { type: 'goto', ply: ply + 1 });
+  if (gameMoves(state.game)[ply] === uci) return next;
+  // The first move of the line kept from here goes back onto it; any other is a try.
+  if (hiddenNext && lines.get(ply)?.[0] !== uci) {
+    const retrying = reviewReducer(next, { type: 'retry' });
+    return reviewReducer(retrying, { type: 'try', uci });
+  }
   return playOn(state, ply, [], uci);
 }
 
@@ -195,7 +212,7 @@ function explore(state: ReviewScreen, uci: Uci, shown?: Uci): ReviewScreen {
 function playOn(state: ReviewScreen, from: number, before: readonly Uci[], uci: Uci) {
   const played = [...before, uci];
   const kept = state.lines.get(from);
-  const line = kept && played.every((move, n) => kept[n] === move) ? kept : played;
+  const line = kept && startsWith(kept, played) ? kept : played;
   const lines = line === kept ? state.lines : new Map(state.lines).set(from, line);
   return onSide({ ...state, lines }, { from, at: played.length });
 }

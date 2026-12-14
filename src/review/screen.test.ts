@@ -93,7 +93,7 @@ describe('reviewReducer', () => {
       { type: 'explore', uci: 'f8c5' },
     ] as const;
     const played = side.reduce(reviewReducer, atStart);
-    expect([played.ply, played.board, played.side]).toEqual([2, 'side', { from: 2, at: 2 }]);
+    expect([played.ply, played.board, played.side]).toEqual([2, undefined, { from: 2, at: 2 }]);
     expect(played.lines.get(2)).toEqual(['f1c4', 'f8c5']);
   });
 
@@ -142,6 +142,29 @@ describe('reviewReducer', () => {
       [3, ['g8f6']],
     ]);
     expect(reviewReducer(both, { type: 'side', from: 2, at: 1 }).side).toEqual({ from: 2, at: 1 });
+  });
+
+  it("tries a move other than the game's before a moment still hidden, and retries nothing on a side line", () => {
+    const atStart = reviewReducer(initialReview, { type: 'goto', ply: 2 });
+    const tried = reviewReducer(atStart, { type: 'explore', uci: 'f1c4', hiddenNext: true });
+    expect([tried.ply, tried.board, tried.tries.get(3), tried.side]).toEqual([
+      3,
+      'try',
+      ['f1c4'],
+      undefined,
+    ]);
+    // The game's own move still steps on.
+    expect(reviewReducer(atStart, { type: 'explore', uci: 'g1f3', hiddenNext: true }).board).toBe(
+      undefined,
+    );
+    const onSide = reviewReducer(atStart, { type: 'explore', uci: 'f1c4' });
+    // The first move of a line kept from there goes back onto it.
+    const back = reviewReducer(onSide, { type: 'goto', ply: 2 });
+    expect(reviewReducer(back, { type: 'explore', uci: 'f1c4', hiddenNext: true }).side).toEqual(
+      onSide.side,
+    );
+    expect(reviewReducer(onSide, { type: 'retry' })).toBe(onSide);
+    expect(reviewReducer(onSide, { type: 'show answer' })).toBe(onSide);
   });
 
   it('starts a side line with the try or answer the board shows, and not on a retry', () => {
