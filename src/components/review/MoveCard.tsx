@@ -1,6 +1,6 @@
 import { Pressable, Stack, Surface, Text, useTheme } from '@reactive/silk-native';
 import { type Href, Link } from 'expo-router';
-import { Fragment, type ReactNode } from 'react';
+import { Fragment, type ReactNode, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import type { ReviewQuality } from '@/analysis/quality';
@@ -12,10 +12,11 @@ import { Notation } from '@/components/Notation';
 import { qualityTip, TippedBadge } from '@/components/QualityBadge';
 import { useSpokenHint } from '@/components/SpokenHint';
 import { InfoMark, Tip } from '@/components/Tip';
-import type { Uci } from '@/lesson/lesson';
+import { CandidateList } from '@/components/lesson/CandidateList';
+import type { GuideList } from '@/lesson/guideList';
+import type { PositionKey, Uci } from '@/lesson/lesson';
 import type { ComparedMove, Comparison } from '@/review/comparison';
 import { type Answer, ANSWER_OWNERS, type GuideAnswer, type Try } from '@/review/retry';
-import type { GuideMove } from '@/review/theory';
 import { fonts } from '@/theme/theme';
 import { Icon, type IconName } from '@/components/Icon';
 
@@ -50,8 +51,8 @@ interface Props {
 export interface MoveTheory {
   /** Whether it left the guide: the guide has moves where it was played, and it isn't one. */
   readonly left: boolean;
-  /** The guide's moves in the position it was played in. */
-  readonly moves: readonly GuideMove[];
+  /** The guide's list in the position it was played in (`guideList`); none past the guide. */
+  readonly list?: GuideList;
   /** Past the guide: where the game stopped following it (`departureWords`), and going there. */
   readonly departure?: { readonly text: string; readonly onGo?: () => void };
 }
@@ -217,16 +218,12 @@ const badgeMark = (quality: ReviewQuality, tip: string): Mark => ({
   node: <TippedBadge quality={quality} size={BADGE_SIZE} tip={tip} />,
 });
 
-/** An icon as a mark: muted, like an info mark, unless given a `color`. */
-const iconMark = (name: IconName, tip: string, color?: string): Mark => ({
+/** An icon as a mark, muted like an info mark. */
+const iconMark = (name: IconName, tip: string): Mark => ({
   tip,
   node: (
     <Tip tip={tip}>
-      {color ? (
-        <Icon name={name} size={BADGE_SIZE} color={color} />
-      ) : (
-        <InfoMark name={name} size={BADGE_SIZE} />
-      )}
+      <InfoMark name={name} size={BADGE_SIZE} />
     </Tip>
   ),
 });
@@ -241,13 +238,12 @@ function marked(marks: readonly (Mark | false | undefined | '')[]) {
 }
 
 /**
- * The guide's moves where the move was played, each with its book label, a
- * mark on the mistakes the guide knows, its note as a tooltip, and a check
- * on the one played; past the guide, a row naming where the game left it,
- * which goes there.
+ * The guide's list where the move was played, as the lesson lists it there,
+ * with a check on the move played; past the guide, a row naming where the
+ * game left it, which goes there.
  */
 function GuideMoves({
-  theory: { moves, departure },
+  theory: { list, departure },
   played,
   pointed,
   onPoint,
@@ -258,29 +254,31 @@ function GuideMoves({
   readonly onPoint: (uci?: Uci) => void;
 }) {
   const labelled = useLabelled();
-  const { theme } = useTheme();
-  const { accent } = theme.semantic.color.tones;
-  if (!moves.length && !departure) return null;
+  // The position whose rare rows show: another position's list starts with them hidden.
+  const [rareAt, setRareAt] = useState<PositionKey>();
+  if (list && (list.candidates.length || list.rare.length)) {
+    return (
+      <CandidateList
+        {...list}
+        played={played}
+        pointed={pointed}
+        rareShown={rareAt === list.position}
+        onShowRare={(shown) => setRareAt(shown ? list.position : undefined)}
+        // The review only previews: its moves are played on the game's page.
+        playable={false}
+        onPlay={() => {}}
+        onPoint={onPoint}
+        onTabOut={() => onPoint(undefined)}
+        density="comfortable"
+      />
+    );
+  }
+  if (!departure) return null;
   return (
     <Stack style={labelled}>
       <Eyebrow>The guide</Eyebrow>
       <Surface elevation="sunken" border="subtle" radius="md" style={styles.card}>
-        {moves.map((move) => (
-          <Row
-            key={move.uci}
-            move={move}
-            {...marked([
-              move.label && badgeMark(move.label, qualityTip(move.label)),
-              move.mistake &&
-                badgeMark('mistake', 'A mistake: the guide shows how it is punished.'),
-              move.note && iconMark('reader-outline', move.note),
-              move.uci === played && iconMark('checkmark', 'Played in the game.', accent.text),
-            ])}
-            pointed={pointed === move.uci}
-            onPoint={onPoint}
-          />
-        ))}
-        {departure ? <DepartureRow {...departure} /> : null}
+        <DepartureRow {...departure} />
       </Surface>
     </Stack>
   );

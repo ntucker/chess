@@ -132,6 +132,19 @@ describe('CandidateList', () => {
     expect(waits()).toEqual([null, null]);
   });
 
+  it('checks the row of the move a reviewed game played, and says so in its label', () => {
+    const labels = (played?: string) =>
+      rows({ candidates: SHARED, rare: [], played }).map(([, label]) => label);
+    expect(labels('e2e4')).toEqual([
+      expect.not.stringContaining('Played'),
+      expect.stringMatching(/^e4, Played in the game/),
+    ]);
+    expect(labels()).toEqual([
+      expect.not.stringContaining('Played'),
+      expect.not.stringContaining('Played'),
+    ]);
+  });
+
   it("says Stockfish's verdict on a row in its badge and its label", () => {
     const verdicts = new Map([
       [

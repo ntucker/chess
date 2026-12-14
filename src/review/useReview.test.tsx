@@ -184,7 +184,8 @@ describe('useReview', () => {
     const { theory } = reviews.at(-1)!;
     expect(theory?.departure).toEqual({ kind: 'left', ply: 6 });
     expect(theory?.step).toBe('left');
-    expect(theory?.here.length).toBeGreaterThan(0);
-    expect(theory?.here.map(({ san }) => san)).not.toContain('h4');
+    // The list the lesson shows after 3...Bf5, without 4.h4.
+    expect(theory?.list?.candidates.length).toBeGreaterThan(0);
+    expect(theory?.list?.candidates.map(({ san }) => san)).not.toContain('h4');
   });
 });

@@ -3,10 +3,10 @@ import { describe, expect, it } from '@jest/globals';
 import type { BookLabels } from '@/analysis/quality';
 import type { Color } from '@/game/replay';
 
-import { ADVANCE, keyAfter, SAMPLE, TRAP, uciLine, withMoves } from '@/lesson/lesson.fixture';
+import { ADVANCE, SAMPLE, TRAP, uciLine } from '@/lesson/lesson.fixture';
 import { lineKeys } from '@/lesson/select';
 
-import { gameTheory, guideMoves, learnerLeft } from './theory';
+import { gameTheory, learnerLeft } from './theory';
 
 const theoryOf = (...sans: string[]) => {
   const moves = uciLine(...sans);
@@ -37,71 +37,6 @@ describe('gameTheory', () => {
     const keys = lineKeys(moves);
     const { [keys[0]]: _, ...positions } = SAMPLE.positions;
     expect(gameTheory({ ...SAMPLE, positions }, moves, keys)).toBeUndefined();
-  });
-});
-
-describe('guideMoves', () => {
-  it("lists the guide's moves in its order, with book labels and notes", () => {
-    const moves = guideMoves(SAMPLE, keyAfter(...ADVANCE), 'black', undefined);
-    expect(moves.map(({ san, label }) => [san, label])).toEqual([
-      ['Bf5', 'book'],
-      ['c5', 'book'],
-    ]);
-    expect(moves[0].note).toEqual(expect.any(String));
-  });
-
-  it("marks the mistakes the guide knows, on either side's moves", () => {
-    const moves = guideMoves(SAMPLE, keyAfter(...TRAP), 'black', undefined);
-    expect(moves.map(({ san, mistake }) => [san, mistake])).toEqual([
-      ['e6', undefined],
-      ['Nxe5', true],
-    ]);
-  });
-
-  it('lists only book moves and mistakes where the guide recommends a move', () => {
-    const key = keyAfter(...ADVANCE);
-    const unbooked = withMoves(SAMPLE, key, (moves) => [
-      ...moves,
-      { uci: 'a7a6', games: [50, 50] },
-    ]);
-    expect(guideMoves(unbooked, key, 'black', 0, 'a7a6').map(({ san }) => san)).toEqual([
-      'Bf5',
-      'c5',
-    ]);
-  });
-
-  it('lists nothing where the guide has no moves', () => {
-    expect(guideMoves(SAMPLE, keyAfter(...ADVANCE, 'Bf5', 'h4'), 'black', undefined)).toEqual([]);
-  });
-});
-
-describe('guideMoves, listing a few', () => {
-  const key = keyAfter('e4', 'c6');
-  const many = withMoves(SAMPLE, key, (moves) => [
-    ...moves,
-    ...['c2c4', 'b1c3', 'g1f3', 'd2d3', 'f2f4', 'g2g3'].map((uci, n) => ({
-      uci,
-      games: [10 - n, 10 - n],
-    })),
-  ]);
-
-  it('lists the most played in the band first, the first few of them, and the move played', () => {
-    // The sample's 2.d4 has the most games.
-    expect(guideMoves(many, key, 'white', 0).map(({ san }) => san)).toEqual([
-      'd4',
-      'c4',
-      'Nc3',
-      'Nf3',
-      'd3',
-    ]);
-    expect(guideMoves(many, key, 'white', 0, 'g2g3').map(({ san }) => san)).toEqual([
-      'd4',
-      'c4',
-      'Nc3',
-      'Nf3',
-      'd3',
-      'g3',
-    ]);
   });
 });
 

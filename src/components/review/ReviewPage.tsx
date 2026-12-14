@@ -18,6 +18,7 @@ import type { GameLinkTarget, PgnResult, Players } from '@/game/origin';
 import type { Uci } from '@/lesson/lesson';
 import { type LessonIndex, lessonHref, lessonOf } from '@/lesson/openings';
 import { getLesson, isLessonId, LessonIndexContext, type LessonId } from '@/resources/lesson';
+import { getProgress } from '@/resources/progress';
 import {
   addressMoves,
   addressOrigin,
@@ -130,7 +131,9 @@ function ReviewScreen({
   readonly ended?: PgnResult;
 }) {
   const picked = useSuspense(getLesson, guide ?? null);
-  const review = useReview({ moves, learner, lesson: picked, opensAt, ended });
+  // The guide's list marks its rows by the learner's progress, as the lesson does.
+  const progress = useSuspense(getProgress);
+  const review = useReview({ moves, learner, lesson: picked, progress, opensAt, ended });
   const { plies, ply, current, pointed, moment, goto } = review;
   const preview = pointed && ply > 0 ? fenAfter(plies[ply - 1].fen, pointed) : undefined;
   const retrying = moment.board === 'retry';

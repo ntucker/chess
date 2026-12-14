@@ -11,9 +11,11 @@ import { captures } from '@/game/material';
 import { analyze, type Color, legalMoveCountAt, replay } from '@/game/replay';
 import type { Lesson, Uci } from '@/lesson/lesson';
 import { withOpenings } from '@/lesson/openings';
-import { bookMoves, lineKeys, opponentBand } from '@/lesson/select';
+import { guideList } from '@/lesson/guideList';
+import { bookMoves, lineKeys } from '@/lesson/select';
 import { analysisError, getAnalysis, storedAnalyses, useSearch } from '@/resources/analysis';
 import { LessonIndexContext } from '@/resources/lesson';
+import type { SavedProgress } from '@/progress/progress';
 import { useSettings } from '@/settings/SettingsProvider';
 
 import { gameAccuracy } from './accuracy';
@@ -22,13 +24,17 @@ import { movesGivenUp } from './refine';
 import { guideAt, momentAt } from './retry';
 import { labelPositions, lostPosition, moments, nextMoment, reviewMoves, tally } from './review';
 import { DWELL_MS, reviewedGame, reviewReducer, startReview } from './screen';
-import { gameTheory, guideMoves, learnerLeft } from './theory';
+import { moveVerdicts } from './comparison';
+import { gameTheory, learnerLeft } from './theory';
 
 /** The review judges with Stockfish lite whatever the settings say, as lessons do. */
 export const REVIEW_ENGINE = 'stockfish';
 
 /** No guide moves to judge tries by, the same each render, like `NO_VERDICTS` in src/lesson/guidance.ts. */
 const NO_BOOK: ReadonlyMap<Uci, BookLabel> = new Map();
+
+/** No progress yet, for a review that isn't given any. */
+const NO_PROGRESS: SavedProgress = {};
 
 /** What the review is of. */
 interface ReviewOf {
@@ -42,6 +48,8 @@ interface ReviewOf {
    * (`withOpenings`), are book, never searched.
    */
   readonly lesson?: Lesson;
+  /** The learner's progress in every lesson: the guide's list marks its rows by it. */
+  readonly progress?: SavedProgress;
   /** The move the review opens at, as a shared link names it; the start without one. */
   readonly opensAt?: number;
   /**
@@ -65,7 +73,7 @@ interface ReviewOf {
  * const review = useReview({ moves, learner: 'black', lesson });
  * ```
  */
-export function useReview({ moves, learner, lesson, opensAt, ended }: ReviewOf) {
+export function useReview({ moves, learner, lesson, progress, opensAt, ended }: ReviewOf) {
   const ctrl = useController();
   const state = useHeldState();
   useNeedsStockfish();
@@ -91,32 +99,14 @@ export function useReview({ moves, learner, lesson, opensAt, ended }: ReviewOf) 
   const givenUp = useMemo(() => movesGivenUp(plies), [plies]);
   const keys = useMemo(() => lineKeys(moves), [moves]);
   const index = use(LessonIndexContext);
-  // Book as the game played it: the lesson's book, and the first moves of the openings it was picked among.
-  const book = useMemo(
-    () => (lesson ? bookMoves(withOpenings(lesson, index), moves) : []),
-    [lesson, index, moves],
-  );
+  // The lesson as the game played it: with the first moves of the openings it was picked among.
+  const asPlayed = useMemo(() => lesson && withOpenings(lesson, index), [lesson, index]);
+  const book = useMemo(() => (asPlayed ? bookMoves(asPlayed, moves) : []), [asPlayed, moves]);
   const theory = useMemo(
     () => (lesson ? gameTheory(lesson, moves, keys) : undefined),
     [lesson, moves, keys],
   );
-  const { opponent } = useSettings();
-  // The guide's moves listed as the lesson lists them for the learner's opponent.
-  const band = lesson && opponentBand(lesson, opponent);
-  // At the move shown: where it stands against the guide, and the guide's moves where it was played.
-  const shownTheory = useMemo(
-    () =>
-      lesson &&
-      theory && {
-        departure: theory.departure,
-        step: ply > 0 ? theory.steps[ply - 1] : undefined,
-        here:
-          ply > 0
-            ? guideMoves(lesson, keys[ply - 1], plies[ply - 1].turn, band, moves[ply - 1])
-            : [],
-      },
-    [lesson, theory, keys, plies, band, moves, ply],
-  );
+  const settings = useSettings();
   // The moves before each position: `lines[n]` leads to `plies[n]`.
   const lines = plies.map((_, n) => moves.slice(0, n));
   const legal = plies.map(({ fen }) => legalMoveCountAt(fen));
@@ -127,6 +117,25 @@ export function useReview({ moves, learner, lesson, opensAt, ended }: ReviewOf) 
   const failed = new Set(errors.flatMap((error, n) => (error ? [n] : [])));
   const judged = reviewMoves({ plies, book, legal, analyses: final, failed, givenUp });
   const leftAt = theory && learnerLeft(theory, learner, book);
+  // At the move shown: where it stands against the guide, and the guide's list where it was
+  // played, as the lesson lists it there.
+  const shownTheory = asPlayed &&
+    theory && {
+      departure: theory.departure,
+      step: ply > 0 ? theory.steps[ply - 1] : undefined,
+      list:
+        ply > 0
+          ? guideList({
+              lesson: asPlayed,
+              index,
+              line: lines[ply - 1],
+              opponent: settings.opponent,
+              switches: settings,
+              progress: progress ?? NO_PROGRESS,
+              verdicts: moveVerdicts(plies, final, ply, learner),
+            })
+          : undefined,
+    };
   // The board's ply after each moment's move.
   const shownMoments = moments(judged, learner, leftAt).map((move) => move + 1);
 
@@ -136,8 +145,8 @@ export function useReview({ moves, learner, lesson, opensAt, ended }: ReviewOf) 
   const tryErrors = tryLines.map((line) => analysisError(ctrl, REVIEW_ENGINE, line, state));
   // The guide's moves there matter only to judge tries, or as the answer where the learner left it.
   const guide =
-    lesson && ply > 0 && (tryLines.length || ply - 1 === leftAt)
-      ? guideAt(lesson, base)
+    asPlayed && ply > 0 && (tryLines.length || ply - 1 === leftAt)
+      ? guideAt(asPlayed, base)
       : undefined;
   const moment = momentAt({
     plies,
@@ -212,7 +221,7 @@ export function useReview({ moves, learner, lesson, opensAt, ended }: ReviewOf) 
     /**
      * The game against the lesson's guide: where it stopped following it
      * (`gameTheory`), the move shown's `GuideStep` (none at the start), and
-     * the guide's moves where that move was played (`guideMoves`). None
+     * the guide's list where that move was played (`guideList`). None
      * without a guide to compare with.
      */
     theory: shownTheory,

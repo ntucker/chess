@@ -41,7 +41,7 @@ export function ReviewCard({
   }
   const moveTheory: MoveTheory | undefined = theory && {
     left: theory.step === 'left',
-    moves: theory.here,
+    list: theory.list,
     departure: theory.step === 'out' ? goesTo : undefined,
   };
   return (

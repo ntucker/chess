@@ -3,7 +3,7 @@
  * each with how it changes the position for the learner, as the review's
  * move card lists them. Pure, like the rest of the review.
  */
-import { engineVerdict } from '@/analysis/quality';
+import { type EngineVerdict, engineVerdict } from '@/analysis/quality';
 import {
   type Analysis,
   type Evaluation,
@@ -59,4 +59,31 @@ export function compareMove(
       : [],
   );
   return { played: { uci, san, change: played?.change }, others };
+}
+
+/**
+ * Stockfish's verdict (`engineVerdict`) on each move it lists from
+ * `plies[ply - 1]`, and on the move the game played there, from the same
+ * final analyses `compareMove` reads: none until the search before it is
+ * final. Example: the guide's list beside 4.a3 badges each of its moves
+ * Stockfish lists, and 4.a3 itself.
+ */
+export function moveVerdicts(
+  plies: readonly Ply[],
+  analyses: readonly (Analysis | undefined)[],
+  ply: number,
+  learner: Color,
+): ReadonlyMap<Uci, EngineVerdict> | undefined {
+  const before = finalOnly(analyses[ply - 1]);
+  if (!before) return undefined;
+  const { turn } = plies[ply - 1];
+  const played = plies[ply].move!.uci;
+  const after = finalOnly(analyses[ply]);
+  const listed = before.lines.flatMap(({ uci }) => (uci && uci !== played ? [uci] : []));
+  return new Map(
+    [played, ...listed].flatMap((uci) => {
+      const verdict = engineVerdict(before, uci === played ? after : undefined, uci, turn, learner);
+      return verdict ? [[uci, verdict] as const] : [];
+    }),
+  );
 }
