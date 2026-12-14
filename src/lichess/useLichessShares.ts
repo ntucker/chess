@@ -43,7 +43,7 @@ export function useLichessShares(
   // Whether a question waits for its answer, and the question to ask once it comes:
   // the latest the board rested on meanwhile.
   const waiting = useRef(false);
-  const next = useRef<(() => Promise<unknown>) | undefined>(undefined);
+  const queued = useRef<(() => Promise<unknown>) | undefined>(undefined);
   // An effect, not useFetch, which fetches during render: the web export pre-renders screens.
   useEffect(() => {
     if (!reads || !inFront || !settled) return;
@@ -51,21 +51,21 @@ export function useLichessShares(
       thin
         ? ctrl.fetchIfStale(getMaiaShares, rating, line)
         : ctrl.fetchIfStale(getExplorerCounts, band, key);
+    const answered = () => {
+      waiting.current = false;
+      const next = queued.current;
+      queued.current = undefined;
+      if (next) send(next);
+    };
     const send = (question: () => Promise<unknown>) => {
       waiting.current = true;
       question().then(answered, answered);
     };
-    const answered = () => {
-      waiting.current = false;
-      const queued = next.current;
-      next.current = undefined;
-      if (queued) send(queued);
-    };
-    if (waiting.current) next.current = ask;
+    if (waiting.current) queued.current = ask;
     else send(ask);
     // Left, or moved on: nothing more to ask here until the effect runs again.
     return () => {
-      next.current = undefined;
+      queued.current = undefined;
     };
   }, [ctrl, reads, inFront, settled, thin, band, key, rating, line]);
   // The same shares while the answers are, so the rows built from them hold through re-renders.

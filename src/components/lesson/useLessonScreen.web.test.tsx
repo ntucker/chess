@@ -19,7 +19,7 @@ import {
 import { DEFAULT_SETTINGS } from '@/settings/settings';
 
 import { shownRows } from '@/lesson/guidance';
-import { asksShares, lineKeys } from '@/lesson/select';
+import { lineKeys } from '@/lesson/select';
 import type { useLichessShares } from '@/lichess/useLichessShares';
 
 import { type LessonScreenModel, useLessonScreen } from './useLessonScreen';
@@ -517,12 +517,8 @@ describe('useLessonScreen', () => {
     await showAfter(CARO_KANN, 'e4', 'c6', 'd4');
     const line = uciLine('e4', 'c6', 'd4');
     const moves = shown().moves!;
-    expect(mockLichessShares).toHaveBeenLastCalledWith(
-      line,
-      lineKeys(line).at(-1)!,
-      1400,
-      asksShares(shownRows(moves)),
-    );
+    // Every row the guide lists here has its count: nothing to ask, but the list still takes what's known.
+    expect(mockLichessShares).toHaveBeenLastCalledWith(line, lineKeys(line).at(-1)!, 1400, false);
     expect(moves.live).toBe(live);
   });
 

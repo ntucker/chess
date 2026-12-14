@@ -109,8 +109,8 @@ describe('useLichessShares', () => {
     expect(mockShares).not.toHaveBeenCalled();
   });
 
-  it('asks only where the board rests when the last answer comes', async () => {
-    signIn(ACCOUNT);
+  /** Answers each question only when the test says, in order. */
+  const answerLater = () => {
     const answers: (() => void)[] = [];
     jest.spyOn(explorer.getExplorerCounts, 'fetch').mockImplementation(
       (band, key) =>
@@ -119,6 +119,12 @@ describe('useLichessShares', () => {
           answers.push(() => resolve({ band, position: key, counts: { a7a6: 600 }, total: 1000 }));
         }),
     );
+    return answers;
+  };
+
+  it('asks only where the board rests when the last answer comes', async () => {
+    signIn(ACCOUNT);
+    const answers = answerLater();
     await render(true, true, LINE.slice(0, -2));
     await settle();
     // The board rests on two positions while lichess hasn't answered the first.
@@ -132,6 +138,18 @@ describe('useLichessShares', () => {
       [1400, lineKeys(LINE).at(-3)],
       [1400, KEY],
     ]);
+  });
+
+  it('drops the question it waited to ask once the screen is behind another', async () => {
+    signIn(ACCOUNT);
+    const answers = answerLater();
+    await render(true, true, LINE.slice(0, -1));
+    await settle();
+    await render();
+    await settle();
+    await render(true, false);
+    await act(async () => answers[0]());
+    expect(asked).toEqual([[1400, lineKeys(LINE).at(-2)]]);
   });
 
   it("gives Maia's estimate for the band where too few games reach the position", async () => {
