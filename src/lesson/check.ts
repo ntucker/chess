@@ -20,7 +20,7 @@ import {
 import { makeSquare, opposite, parseSquare, parseUci } from 'chessops/util';
 
 import { MISTAKE_LOSS } from '@/analysis/quality';
-import { MAIA_RATINGS } from '@/maia/ratings';
+import { isMaiaRating } from '@/maia/ratings';
 import { balance, pieceWorth, points, VALUES } from '@/game/material';
 import {
   gameResult,
@@ -359,10 +359,7 @@ function checkPopularity(popularity: Popularity, report: Report) {
   if (answered && !(isDate(answered.from) && isDate(answered.to) && answered.from <= answered.to))
     report('popularity.answered', 'must be two ISO dates, the earlier first');
   if (!isCount(unanswered)) report('popularity.unanswered', 'must be a whole count');
-  if (
-    maia?.length !== bands.length ||
-    !maia.every((rating) => (MAIA_RATINGS as readonly number[]).includes(rating))
-  )
+  if (maia?.length !== bands.length || !maia.every(isMaiaRating))
     report('popularity.maia', 'needs one Maia network per rating band');
 }
 

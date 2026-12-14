@@ -13,6 +13,7 @@ import {
   type Mistake,
   type SetupNode,
   type Note,
+  type Popularity,
   type Purpose,
 } from './lesson';
 import { keyAfter, SAMPLE, uci } from './lesson.fixture';
@@ -1099,6 +1100,24 @@ describe('checkLesson', () => {
       path: `positions["${positionKey(start)}"].moves[0].guided`,
       message: "only an opportunity guide's walk plays guide moves",
     });
+  });
+
+  it('holds popularity to its dates, a whole unanswered count, and a Maia network per band', () => {
+    const popularity = SAMPLE.popularity!;
+    const problems = (sources: Partial<Popularity>) =>
+      checkLesson({ ...SAMPLE, popularity: { ...popularity, ...sources } })
+        .filter(({ path }) => path.startsWith('popularity'))
+        .map(({ path }) => path);
+    expect(problems({})).toEqual([]);
+    expect(problems({ answered: { from: '2026-12-14', to: '2026-12-01' } })).toEqual([
+      'popularity.answered',
+    ]);
+    expect(problems({ answered: { from: '2026-12-01', to: 'today' } })).toEqual([
+      'popularity.answered',
+    ]);
+    expect(problems({ unanswered: 1.5 })).toEqual(['popularity.unanswered']);
+    expect(problems({ maia: [1100] })).toEqual(['popularity.maia']);
+    expect(problems({ maia: [1100, 1300, 1500, 1700, 2000] })).toEqual(['popularity.maia']);
   });
 
   it("refuses an opportunity guide's walk as a lesson file", () => {

@@ -40,7 +40,7 @@
  * the stores every lesson shares (./answerStore.ts, committed), so a rerun on
  * any machine books the same moves and writes the same counts.
  *
- * The import never asks lichess: it reads the explorer's counts from the
+ * The import never asks lichess's explorer: it reads its counts from the
  * store, and a question the store lacks counts no games, so Maia estimates
  * there (`withEstimates`) and the lesson says how many it lacked
  * (`Popularity.unanswered`). The stats step asks them:
@@ -206,7 +206,7 @@ async function main() {
   const study = Object.hasOwn(STUDIES, first) ? STUDIES[first] : undefined;
   // An unknown flag must fail rather than be ignored: a mistyped --no-model would call the model for an hour.
   if (!study || rest.some((flag) => !STUDY_FLAGS.includes(flag))) throw new Error(USAGE);
-  // The import never asks lichess, so it never waits on it: `yarn stats` does.
+  // The import never asks lichess's explorer, so it never waits on it: `yarn stats` does.
   const explorer = lichessExplorer({ asks: 'none' });
   const built = await buildLesson(study, {
     callModel: !rest.includes('--no-model'),
@@ -223,9 +223,9 @@ async function main() {
  * them without the model and writing no lesson; `--refresh` asks it all again.
  */
 async function askStats(args: readonly string[]) {
+  const refresh = args.includes('--refresh');
   const ids = args.filter((arg) => arg !== '--refresh');
-  if (ids.some((id) => id.startsWith('--') || !Object.hasOwn(STUDIES, id))) throw new Error(USAGE);
-  const refresh = ids.length < args.length;
+  if (ids.some((id) => !Object.hasOwn(STUDIES, id))) throw new Error(USAGE);
   // One explorer for every lesson, so a question two lessons read is asked once.
   const explorer = lichessExplorer({
     token: process.env.LICHESS_TOKEN,
@@ -397,7 +397,7 @@ async function buildLesson(
   if (counting) {
     // The guide's moves past each set-up are picked by their counts, as the finds' are.
     const counted = await addPopularity(lesson, explorer.ask, sourcesOf(explorer));
-    const { hosts, scouts, stop } = await bandHosts(counted, RATING_BANDS, ENGINES);
+    const { hosts, scouts, stop } = await bandHosts(counted, RATING_BANDS, explorer.ask, ENGINES);
     try {
       // Past the exits, the moves that pick the lesson, after which the app keeps it off the guide.
       const picks = lessonIndex(indexedWith(INDEX_FILE, counted))[lesson.id].lines.map(

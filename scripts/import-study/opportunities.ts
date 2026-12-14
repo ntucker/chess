@@ -47,6 +47,7 @@ import type { ReplySource } from '@/opportunity/walk';
 import { args, flag, numberedAfter, write } from './cli';
 import { FIND_BAND, finderHost, lessonStart, positionHost, runFinder } from './finderHost';
 import { refuseLegacyFiles } from './migrateAnswers';
+import { lichessExplorer } from './popularity';
 import { readLessonFile } from './register';
 
 const ROOT = join(__dirname, '../..');
@@ -60,7 +61,11 @@ interface Options {
 async function reportLesson(id: string, { band, top, out }: Options) {
   refuseLegacyFiles();
   const lesson = readLessonFile(join(ROOT, `assets/lessons/${id}.json`));
-  const host = await finderHost(lesson, band);
+  const host = await finderHost(
+    lesson,
+    band,
+    lichessExplorer({ token: process.env.LICHESS_TOKEN }).ask,
+  );
   try {
     const result = await runFinder(host, lessonStart(lesson));
     write(lessonReport(lesson, band, result, top), out);

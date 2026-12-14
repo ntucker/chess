@@ -46,7 +46,7 @@ import { APP_SEARCH, widerRanks } from '@/stockfish/engine';
 import { LOCAL_STORE_ROOT } from './answerStore';
 import { shareRunning } from './shareRunning';
 import { type MaiaThreads, maiaThreads } from './maia';
-import { type ExplorerAnswer, lichessExplorer, type LichessExplorer } from './popularity';
+import { type Explorer, type ExplorerAnswer, lichessExplorer } from './popularity';
 import { nodeStockfish, type NodeStockfish, sketchId, sketchStore } from './stockfish';
 
 /** The rating band the finder's limits (`LIMITS`) were tuned at: the report's default, and the band the importer's finds come from. */
@@ -83,13 +83,16 @@ export interface FinderHost {
 }
 
 /**
- * The host for a run over `lesson` in the explorer's `band`: the replies and
- * searches from the stores, and its guide moves by
+ * The host for a run over `lesson` in the explorer's `band`: the replies from
+ * `explorer`, the searches from the stores, and its guide moves by
  * `guideOrder` for `lesson.side` (so `lesson` must hold the counts the order
  * reads).
  */
-export const finderHost = async (lesson: Lesson, band: number): Promise<FinderHost> =>
-  (await bandHosts(lesson, [band])).hosts[0];
+export const finderHost = async (
+  lesson: Lesson,
+  band: number,
+  explorer: Explorer,
+): Promise<FinderHost> => (await bandHosts(lesson, [band], explorer)).hosts[0];
 
 /**
  * A host per band of `bands` over `lesson`, in their order, as `finderHost`
@@ -100,10 +103,12 @@ export const finderHost = async (lesson: Lesson, band: number): Promise<FinderHo
 export const bandHosts = (
   lesson: Lesson,
   bands: readonly number[],
+  explorer: Explorer,
   engines = 1,
 ): Promise<HostGroup> =>
   hosts(
     bands.map((band) => ({ from: 'lichess', band })),
+    explorer,
     // The run is for `lesson.side`: its book moves (off the book, its unmarked moves), and every move of the erring side.
     ({ key }) => {
       const played = guideOrder(lesson, key, lesson.side);
@@ -118,7 +123,15 @@ export const bandHosts = (
  * answers are shared by every such run, since each is keyed by its question.
  */
 export const positionHost = async (source: ReplySource, engines = 1): Promise<FinderHost> =>
-  (await hosts([source], undefined, engines, LOCAL_STORE_ROOT)).hosts[0];
+  (
+    await hosts(
+      [source],
+      lichessExplorer({ token: process.env.LICHESS_TOKEN, root: LOCAL_STORE_ROOT }).ask,
+      undefined,
+      engines,
+      LOCAL_STORE_ROOT,
+    )
+  ).hosts[0];
 
 /** Hosts sharing one engine pool, and what stops it. */
 export interface HostGroup {
@@ -135,20 +148,19 @@ export interface HostGroup {
 }
 
 /**
- * A host per reply source of `sources`, keeping their answers in the stores
- * under `root` (default: the committed ones), with a lesson's `guideMoves`
+ * A host per reply source of `sources`, lichess's replies from `explorer`,
+ * keeping their searches in the stores under `root` (default: the committed
+ * ones), with a lesson's `guideMoves`
  * where it has one, all searching on the same `engines` engines side by side
  * (each single-threaded, so up to one per core).
  */
 async function hosts(
   sources: readonly ReplySource[],
+  explorer: Explorer,
   guideMoves: Answers['guideMoves'] | undefined,
   engines: number,
   root?: string,
 ): Promise<HostGroup> {
-  const explorer = sources.some(({ from }) => from === 'lichess')
-    ? lichessExplorer({ token: process.env.LICHESS_TOKEN, root })
-    : undefined;
   const sketches = sketchStore(root);
   const engine = await nodeStockfish(APP_SEARCH, engines, root);
   const maia = maiaThreads(engines);
@@ -232,19 +244,18 @@ async function hosts(
 
 /**
  * The replies at a position from `source`; lichess's come from `explorer`,
- * one for every band, so its pacing holds across them, and Maia's from `maia`.
+ * one for every band, so it asks each question once, and Maia's from `maia`.
  */
 function replySource(
   source: ReplySource,
-  explorer: LichessExplorer | undefined,
+  explorer: Explorer,
   maia: MaiaThreads,
 ): (spot: Spot) => Promise<SourceReplies> {
   if (source.from === 'maia') {
     const { rating } = source;
     return async ({ line }) => maiaReplies(await maia.shares(rating, line));
   }
-  if (!explorer) throw new Error('A lichess source needs the explorer');
-  return async ({ key }) => explorerReplies(key, await explorer.ask(key, source.band));
+  return async ({ key }) => explorerReplies(key, await explorer(key, source.band));
 }
 
 /** The explorer's answer at `key` as the finder's replies (`repliesFrom`, thin under `MIN_GAMES`). */

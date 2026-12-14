@@ -29,7 +29,7 @@ import {
 import { type LessonIndex, withOpenings } from '@/lesson/openings';
 import { guideMove } from '@/lesson/select';
 import { bandRatings, RATING_BANDS } from '@/lichess/explorer';
-import { MAIA_RATINGS } from '@/maia/ratings';
+import { isMaiaRating } from '@/maia/ratings';
 
 import { findScore, rankBy } from './finder';
 import { LIMITS } from './limits';
@@ -350,7 +350,7 @@ const isMoves = (value: unknown): value is Uci[] =>
 function isSource(value: unknown): value is ReplySource {
   if (!isObject(value)) return false;
   if (value.from === 'lichess') return (RATING_BANDS as readonly unknown[]).includes(value.band);
-  return value.from === 'maia' && (MAIA_RATINGS as readonly unknown[]).includes(value.rating);
+  return value.from === 'maia' && isMaiaRating(value.rating);
 }
 
 /**
