@@ -20,3 +20,29 @@ export async function waitForSearch(sent: readonly string[], moves: string, time
     await new Promise((resolve) => setTimeout(resolve));
   }
 }
+
+/**
+ * lichess as the app asks it, standing in for the fetch the test page lacks:
+ * `install()`, before each test, clears `localStorage` and the script; then
+ * each call is recorded in `calls` and answered by the next of `answers`.
+ */
+export function scriptedFetch() {
+  const script = {
+    calls: [] as { url: string; init?: RequestInit }[],
+    answers: [] as (() => Promise<Response>)[],
+    install() {
+      localStorage.clear();
+      script.calls = [];
+      script.answers = [];
+      globalThis.fetch = async (url: RequestInfo | URL, init?: RequestInit) => {
+        script.calls.push({ url: String(url), init });
+        return script.answers.shift()!();
+      };
+    },
+  };
+  return script;
+}
+
+/** An answer for `scriptedFetch` with `body` as its JSON. */
+export const json = (body: object) => async () =>
+  ({ ok: true, status: 200, json: async () => body }) as Response;
