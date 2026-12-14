@@ -36,11 +36,6 @@ export const positionGames = ({ games }: LessonPosition | SetupNode, band: Band)
 export const mostPlayedFirst = (a: LessonMove | SetupMove, b: LessonMove | SetupMove) =>
   (moveGames(b, 'all') ?? -1) - (moveGames(a, 'all') ?? -1);
 
-/** Whether `band` measured `entry`: it counts the games reaching it, or any of its moves'. */
-export const measuredIn = (entry: LessonPosition | SetupNode, band: number) =>
-  positionGames(entry, band) !== undefined ||
-  entry.moves.some((move: LessonMove | SetupMove) => moveGames(move, band) !== undefined);
-
 const countIn = (games: readonly number[] | undefined, band: Band) =>
   band === 'all' ? games?.reduce((sum, n) => sum + n, 0) : games?.[band];
 
@@ -76,4 +71,15 @@ export function bandShare<M extends LessonMove | SetupMove>(
   return (move: M) =>
     (estimated ? move.estimate?.[band] : undefined) ??
     moveShare(moveGames(move, band), listed, total);
+}
+
+/**
+ * Whether `band` measured `entry`: some games reach it, or one of its moves
+ * has a share there. A total of 0 says the band wasn't asked: the importer
+ * writes 0 where none of its games can reach the position.
+ */
+export function measuredIn(entry: LessonPosition | SetupNode, band: number) {
+  if ((positionGames(entry, band) ?? 0) > 0) return true;
+  const share = bandShare(entry, band);
+  return entry.moves.some((move) => share(move) !== undefined);
 }
