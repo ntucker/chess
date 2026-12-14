@@ -164,7 +164,12 @@ describe('writeSetups', () => {
   const written = writeSetups(
     {
       ...lesson(),
-      popularity: { ratingBands: [1000, 1200], speeds: ['blitz'], date: '2026-11-30' },
+      popularity: {
+        ratingBands: [1000, 1200],
+        speeds: ['blitz'],
+        unanswered: 0,
+        maia: [1100, 1300],
+      },
     },
     [setup],
     scores,

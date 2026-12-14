@@ -20,6 +20,7 @@ import {
 import { makeSquare, opposite, parseSquare, parseUci } from 'chessops/util';
 
 import { MISTAKE_LOSS } from '@/analysis/quality';
+import { MAIA_RATINGS } from '@/maia/ratings';
 import { balance, pieceWorth, points, VALUES } from '@/game/material';
 import {
   gameResult,
@@ -54,6 +55,7 @@ import {
   type MistakeIdea,
   type Note,
   type Plan,
+  type Popularity,
   type Pressure,
   type Purpose,
   isBestDefence,
@@ -116,10 +118,7 @@ export function checkLesson(lesson: Lesson): LessonProblem[] {
 
   if (!COLORS.includes(lesson.side)) report('side', `${lesson.side} is not a color`);
   if (lesson.walkOf) report('walkOf', "only an opportunity guide's walk names its lesson");
-  const bands = lesson.popularity?.ratingBands ?? [];
-  if (!bands.every((band, i) => isCount(band) && (i === 0 || band > bands[i - 1]))) {
-    report('popularity.ratingBands', 'must be whole numbers in ascending order');
-  }
+  if (lesson.popularity) checkPopularity(lesson.popularity, report);
   checkSources(lesson, report);
   checkVariations(lesson, report);
 
@@ -346,11 +345,29 @@ function checkMove(
   if (move.share !== undefined)
     report(`${path}.share`, "only a saved set-up's walk counts by share");
   checkPerBand(lesson, games, COUNT, `${path}.games`, report);
-  checkEstimate(lesson, entry, estimate, `${path}.estimate`, report, { required: false });
+  checkEstimate(lesson, entry, estimate, `${path}.estimate`, report);
   const riskProblem = risk === undefined ? undefined : notOneOf(RISKS, risk);
   if (riskProblem) report(`${path}.risk`, riskProblem);
   return legalAfter(pos, move.uci, path, report);
 }
+
+/** Checks the query and the sources `popularity` names, as a lesson file may give them. */
+function checkPopularity(popularity: Popularity, report: Report) {
+  const { ratingBands: bands, answered, unanswered, maia } = popularity;
+  if (!bands.every((band, i) => isCount(band) && (i === 0 || band > bands[i - 1])))
+    report('popularity.ratingBands', 'must be whole numbers in ascending order');
+  if (answered && !(isDate(answered.from) && isDate(answered.to) && answered.from <= answered.to))
+    report('popularity.answered', 'must be two ISO dates, the earlier first');
+  if (!isCount(unanswered)) report('popularity.unanswered', 'must be a whole count');
+  if (
+    maia?.length !== bands.length ||
+    !maia.every((rating) => (MAIA_RATINGS as readonly number[]).includes(rating))
+  )
+    report('popularity.maia', 'needs one Maia network per rating band');
+}
+
+/** Whether `text` is a date as ISO 8601 writes it, like `2026-12-14`. */
+const isDate = (text: string) => /^\d{4}-\d\d-\d\d$/.test(text);
 
 /** The position after `uci`, or undefined after reporting why it is no legal move in `pos`. */
 function legalAfter(pos: Chess, uci: Uci, path: string, report: Report): Chess | undefined {
@@ -391,9 +408,8 @@ function checkPerBand(
 }
 
 /**
- * Maia's estimate stands in for a band's share only where too few of some
- * band's games reach the position; there it is `required`, except on a
- * lesson's own moves, whose estimates the stats step fills in later.
+ * Maia's estimate stands in for a band's share exactly where too few of some
+ * band's games reach the position.
  */
 function checkEstimate(
   lesson: Lesson,
@@ -401,10 +417,9 @@ function checkEstimate(
   estimate: readonly number[] | undefined,
   path: string,
   report: Report,
-  { required = true } = {},
 ) {
   const thin = thinInSomeBand(entry);
-  checkPerBand(lesson, estimate, SHARE, path, report, required && thin);
+  checkPerBand(lesson, estimate, SHARE, path, report, thin);
   if (estimate && !thin)
     report(path, "is only where too few of some band's games reach the position");
 }

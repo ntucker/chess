@@ -31,7 +31,12 @@ const lessonWith = (extra: Record<PositionKey, LessonPosition> = {}): Lesson => 
     [keyAfter('e4', 'e5')]: at([{ uci: uci('e4', 'e5', 'Nf3') }]),
     ...extra,
   }),
-  popularity: { ratingBands: RATING_BANDS, speeds: ['blitz'], date: '2026-11-25' },
+  popularity: {
+    ratingBands: RATING_BANDS,
+    speeds: ['blitz'],
+    unanswered: 0,
+    maia: [1100, 1300, 1500, 1700, 1900],
+  },
 });
 
 /** The find 2.Ba6? bxa6 (or 2...Nxa6) 3.Nf3 Nc6, after `line`. */

@@ -502,7 +502,7 @@ describe('checkLesson', () => {
     side: 'black',
     start: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',
     sources: [{ title: 'Test study', author: 'Someone', url: 'https://lichess.org/study/test' }],
-    popularity: { ratingBands: [1000, 1200], speeds: ['blitz'], date: '2026-11-18' },
+    popularity: { ratingBands: [1000, 1200], speeds: ['blitz'], unanswered: 0, maia: [1100, 1300] },
     variations: { caro: { name: 'Caro-Kann' } },
     positions: {
       [positionKey(start)]: { variation: 'caro', moves: [{ uci: 'e2e4', games: [10, 20] }] },
@@ -572,8 +572,7 @@ describe('checkLesson', () => {
     const path = `positions["${key}"].moves[0].estimate`;
 
     expect(at([500, 50], [0.4, 0.5])).toEqual([]);
-    // Not filled in yet: the stats step adds it later.
-    expect(at([500, 50])).toEqual([]);
+    expect(at([500, 50])).toEqual([[path, 'needs one share from 0 to 1 per rating band']]);
     expect(at([500, 50], [0.4])).toEqual([[path, 'needs one share from 0 to 1 per rating band']]);
     expect(at([500, 500], [0.4, 0.5])).toEqual([
       [path, "is only where too few of some band's games reach the position"],
@@ -717,7 +716,12 @@ describe('checkLesson', () => {
     });
 
     it('holds a set-up to its scores per band, best play on every position it lies ahead of, and a marked reply', () => {
-      const POPULARITY = { ratingBands: [1000, 1200], speeds: ['blitz'], date: '2026-11-18' };
+      const POPULARITY = {
+        ratingBands: [1000, 1200],
+        speeds: ['blitz'],
+        unanswered: 0,
+        maia: [1100, 1300],
+      };
       const mark = { uci: 'g7g5', mistake: { verdict: 'whiteWinning' as const } };
       const [first, c6, d4] = [start, afterC6, afterD4].map(positionKey);
       /** The 2.d4 lesson with `setup` on the position after 2.d4, and best-play scores where given. */
@@ -764,7 +768,12 @@ describe('checkLesson', () => {
     });
 
     it("holds a set-up's name to a few words and its idea to a generated note's rules, on its board, with lines to show them", () => {
-      const POPULARITY = { ratingBands: [1000, 1200], speeds: ['blitz'], date: '2026-11-18' };
+      const POPULARITY = {
+        ratingBands: [1000, 1200],
+        speeds: ['blitz'],
+        unanswered: 0,
+        maia: [1100, 1300],
+      };
       const d4 = positionKey(afterD4);
       const named = (name?: string, idea?: Note, guide: SetupNode | null = GOOD_LINES) => {
         const lesson: Lesson = marking(
@@ -872,7 +881,12 @@ describe('checkLesson', () => {
     });
 
     it("holds a set-up's lines to counts on the erring side, one punishing move, and its marks' costs", () => {
-      const POPULARITY = { ratingBands: [1000, 1200], speeds: ['blitz'], date: '2026-11-18' };
+      const POPULARITY = {
+        ratingBands: [1000, 1200],
+        speeds: ['blitz'],
+        unanswered: 0,
+        maia: [1100, 1300],
+      };
       const d4 = positionKey(afterD4);
       /** The 2.d4 lesson whose 2...g5 is marked at 0.3, a set-up holding `lines`. */
       const withLines = (lines: SetupNode) => {

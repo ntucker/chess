@@ -19,6 +19,7 @@ import {
   type ExplorerAnswer,
   EXPLORER_SETTINGS,
   lichessExplorer,
+  type LichessAsks,
   recount,
   type MoveCounts,
   withEstimates,
@@ -26,6 +27,7 @@ import {
 import { type Chapter, parseStudy } from './study';
 
 const chapters = parseStudy(STUDY_PGN, () => true);
+const SOURCES = () => ({ unanswered: 0, maia: [1100, 1300, 1500, 1700, 1900] });
 /** Black's lesson from `chapters`, as the importer has it when popularity runs. */
 const lessonOf = (chapters: readonly Chapter[]) =>
   markMistakes(
@@ -71,7 +73,7 @@ describe('addPopularity', () => {
         total: 1000,
       };
     };
-    const result = await addPopularity(lesson, explorer, () => '2026-11-19');
+    const result = await addPopularity(lesson, explorer, SOURCES);
 
     expect([...new Set(asked.map(([at]) => at))]).toEqual([
       key(),
@@ -94,7 +96,7 @@ describe('addPopularity', () => {
     expect(result.popularity).toEqual({
       ratingBands: RATING_BANDS,
       speeds: ['blitz', 'rapid', 'classical'],
-      date: '2026-11-19',
+      ...SOURCES(),
     });
     expect(result.positions[AFTER_NF3].moves.map((move) => [move.uci, move.games])).toEqual([
       ['e7e6', [0, 90, 90, 90, 90]],
@@ -121,7 +123,7 @@ describe('addPopularity', () => {
       counts: { e2e4: 900, d2d4: 500, b1c3: 5, c8f5: 20, c6c5: 10, g1f3: 30, e7e6: 9 },
       total: 1000,
     });
-    const result = await addPopularity(measured, explorer, () => '2026-11-25');
+    const result = await addPopularity(measured, explorer, SOURCES);
 
     expect(result.positions[key('e4')]).toEqual(measured.positions[key('e4')]);
     expect(result.positions[AFTER_C6].games).toEqual([1000, 1000, 1000, 1000, 1000]);
@@ -146,7 +148,7 @@ describe('addPopularity', () => {
       };
       return { counts: counts[at] ?? { c8f5: 5, g8f6: 5 }, total: 1000 };
     };
-    await addPopularity(small, explorer, () => '2026-11-19');
+    await addPopularity(small, explorer, SOURCES);
 
     expect(
       asked.filter((at) => at === key('e4', 'c6', 'd4', 'd5', 'Nc3', 'dxe4', 'Nxe4')),
@@ -168,7 +170,7 @@ describe('addPopularity', () => {
       };
       return { counts: counts[at] ?? { c3e4: 50 }, total: 1000 };
     };
-    await addPopularity(lessonOf(transposing), explorer, () => '2026-12-10');
+    await addPopularity(lessonOf(transposing), explorer, SOURCES);
 
     expect(asked).toEqual([...RATING_BANDS.map(() => key()), ...RATING_BANDS.map(() => AFTER_C6)]);
   });
@@ -185,7 +187,7 @@ describe('addPopularity', () => {
       asked.add(at);
       return { counts: { e2e4: 1000, d2d4: 1000 }, total: 1000 };
     };
-    await addPopularity(ending, explorer, () => '2026-12-11');
+    await addPopularity(ending, explorer, SOURCES);
 
     expect([...asked]).toEqual([key(), AFTER_C6]);
   });
@@ -195,7 +197,12 @@ describe('withEstimates', () => {
   it("writes Maia's share of each move exactly where too few of some band's games reach it", () => {
     const popular: Lesson = {
       ...lesson,
-      popularity: { ratingBands: RATING_BANDS, speeds: ['blitz'], date: '2026-12-10' },
+      popularity: {
+        ratingBands: RATING_BANDS,
+        speeds: ['blitz'],
+        unanswered: 0,
+        maia: [1100, 1300, 1500, 1700, 1900],
+      },
       positions: {
         ...lesson.positions,
         // Fewer than 100 games of the 1200 band reach 1.e4 c6.
@@ -257,6 +264,7 @@ describe('lichessExplorer', () => {
     return root;
   };
   const at = (date: string) => () => `${date}T12:00:00.000Z`;
+  const dated = (from: string, to: string) => ({ answered: { from, to }, unanswered: 0 });
 
   it('waits a minute after a 429 and says so, sends the token and its name, and answers from its cache after', async () => {
     const dir = newRoot();
@@ -281,7 +289,7 @@ describe('lichessExplorer', () => {
       sleep,
     });
     expect((await explorer.ask(key(), 1400)).counts).toEqual({ e2e4: 10 });
-    expect(explorer.answeredOn()).toBe('2026-11-21');
+    expect(explorer.sources()).toEqual(dated('2026-11-21', '2026-11-21'));
     const [wait, ...more] = waits.filter((ms) => ms > 0);
     expect(wait).toBeGreaterThan(59_000);
     expect(more).toEqual([]);
@@ -296,12 +304,12 @@ describe('lichessExplorer', () => {
     });
 
     const resumed = lichessExplorer({ root: dir, now: at('2026-12-01'), fetch, sleep });
-    // Before any answer, the counts would be today's.
-    expect(resumed.answeredOn()).toBe('2026-12-01');
+    // Before any answer, no date.
+    expect(resumed.sources()).toEqual({ unanswered: 0 });
     expect((await resumed.ask(key(), 1400)).counts).toEqual({ e2e4: 10 });
     expect(requests).toHaveLength(2);
     // The answer keeps the date lichess gave it, not the rerun's.
-    expect(resumed.answeredOn()).toBe('2026-11-21');
+    expect(resumed.sources()).toEqual(dated('2026-11-21', '2026-11-21'));
   });
 
   it.each([
@@ -380,7 +388,7 @@ describe('lichessExplorer', () => {
     expect(requests).toBe(1);
   });
 
-  it('dates the counts by the latest answer asked for', async () => {
+  it('dates the counts by the earliest and the latest answer asked for', async () => {
     const dir = seeded(newRoot(), [
       [`1400 ${key()}`, '2026-11-21', { counts: { e2e4: 10 }, total: 10 }],
       [`1600 ${key()}`, '2026-11-19T08:00:00.000Z', { counts: { e2e4: 20 }, total: 20 }],
@@ -391,34 +399,48 @@ describe('lichessExplorer', () => {
       sleep: async () => {},
     });
     await explorer.ask(key(), 1600);
-    expect(explorer.answeredOn()).toBe('2026-11-19');
+    expect(explorer.sources()).toEqual(dated('2026-11-19', '2026-11-19'));
     await explorer.ask(key(), 1400);
     await explorer.ask(key(), 1600);
-    expect(explorer.answeredOn()).toBe('2026-11-21');
+    expect(explorer.sources()).toEqual(dated('2026-11-19', '2026-11-21'));
   });
 
-  it('asks again about everything on a refresh, once each, and its answers stand after', async () => {
+  it("asks lichess nothing under asks: 'none', counting what the store lacks once as unanswered", async () => {
+    const dir = seeded(newRoot(), [
+      [`1400 ${key()}`, '2026-11-21', { counts: { e2e4: 10 }, total: 10 }],
+    ]);
+    const fetch = (async () => {
+      throw new Error('asked lichess');
+    }) as typeof globalThis.fetch;
+    const explorer = lichessExplorer({ root: dir, asks: 'none', fetch });
+    expect(await explorer.ask(key(), 1400)).toEqual({ counts: { e2e4: 10 }, total: 10 });
+    expect(await explorer.ask(key(), 1600)).toEqual({ counts: {}, total: 0 });
+    expect(await explorer.ask(key(), 1600)).toEqual({ counts: {}, total: 0 });
+    expect(explorer.sources()).toEqual({ ...dated('2026-11-21', '2026-11-21'), unanswered: 1 });
+  });
+
+  it("asks again about everything under asks: 'all', once each, and its answers stand after", async () => {
     const dir = seeded(newRoot(), [[`1400 ${key()}`, '2026-11-20', { counts: { e2e4: 10 } }]]);
     let requests = 0;
     const fetch = (async () => {
       requests++;
       return answer(200, { moves: [{ uci: 'e2e4', white: 30, draws: 0, black: 0 }] });
     }) as typeof globalThis.fetch;
-    const open = (refresh: boolean) =>
+    const open = (asks: LichessAsks) =>
       lichessExplorer({
         root: dir,
-        refresh,
+        asks,
         now: at('2026-12-01'),
         fetch,
         sleep: async () => {},
       });
-    const recount = open(true);
+    const recount = open('all');
     expect((await recount.ask(key(), 1400)).counts).toEqual({ e2e4: 30 });
     expect((await recount.ask(key(), 1400)).counts).toEqual({ e2e4: 30 });
     expect(requests).toBe(1);
-    const after = open(false);
+    const after = open('missing');
     expect((await after.ask(key(), 1400)).counts).toEqual({ e2e4: 30 });
-    expect(after.answeredOn()).toBe('2026-12-01');
+    expect(after.sources()).toEqual(dated('2026-12-01', '2026-12-01'));
   });
 
   it('asks again for an answer whose cache line a stopped crawl cut short, and resumes after', async () => {

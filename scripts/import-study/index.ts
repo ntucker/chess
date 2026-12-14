@@ -39,15 +39,28 @@
  * what it asked. Stockfish's evaluations and the explorer's counts go into
  * the stores every lesson shares (./answerStore.ts, committed), so a rerun on
  * any machine books the same moves and writes the same counts.
+ *
+ * The import never asks lichess: it reads the explorer's counts from the
+ * store, and a question the store lacks counts no games, so Maia estimates
+ * there (`withEstimates`) and the lesson says how many it lacked
+ * (`Popularity.unanswered`). The stats step asks them:
+ *
+ *   yarn stats [<lesson>...] [--refresh]
+ *
+ * runs the imports of these lessons (default: every one) without the model,
+ * asking lichess what the store lacks and writing no lesson, so it can run in
+ * the background while other work goes on; a stopped run resumes from the
+ * store. Import again afterwards to use the answers. With --refresh it asks
+ * everything again, the new answers replacing the store's for every lesson,
+ * and names the other lessons that read one of them.
  * The study and the Wikibooks pages are downloaded again on a new machine, so
  * a rebuild there is exact only while their authors haven't changed them.
  *
  *   yarn import-study --popularity assets/lessons/caro-kann.json
  *
- * only recounts popularity in an existing lesson file, asking lichess again
- * about every position it counts (and every position already counted, such
- * as a find's path); the new counts replace the store's for every lesson,
- * and it names the other lessons that count one of those positions.
+ * only recounts popularity in an existing lesson file from the store: every
+ * position it counts, and every position already counted, such as a find's
+ * path.
  *
  *   yarn import-study --compact
  *
@@ -55,14 +68,14 @@
  * committed stores and the local ones runs with no lesson keep. Run it on
  * main only, since two branches' compactions conflict.
  *
- * Popularity comes from the lichess opening explorer, which needs a lichess
+ * The stats step asks the lichess opening explorer, which needs a lichess
  * token (a personal token with no scopes is enough): set LICHESS_TOKEN, or
  * run where a proxy adds it (Node's fetch uses HTTPS_PROXY only with
- * NODE_USE_ENV_PROXY=1, which the yarn script sets).
+ * NODE_USE_ENV_PROXY=1, which the yarn script sets). Lichess allows about 24
+ * requests a minute per account, so a first pass over the Caro-Kann takes
+ * about four hours.
  * The study and the Wikibooks pages are cached in IMPORT_STUDY_CACHE
- * (default .cache/import-study). Lichess allows about 24 requests a minute, so
- * the first crawl of the Caro-Kann takes about four hours; a stopped crawl
- * resumes from the store. The set-up step searches on
+ * (default .cache/import-study). The set-up step searches on
  * IMPORT_ENGINES Stockfish engines side by side (default 1; each
  * single-threaded, so up to one per core), and works out Maia's estimates on
  * as many threads; the lesson is the same for any number.
@@ -77,7 +90,7 @@ import type { Color } from 'chessops/types';
 import { MISTAKE_LOSS } from '@/analysis/quality';
 import { checkLesson } from '@/lesson/check';
 import { withBestPlay, withMeasures, writeSetups } from '@/lesson/finds';
-import type { Lesson } from '@/lesson/lesson';
+import type { Lesson, PopularitySources } from '@/lesson/lesson';
 import { keepMistakeLines } from '@/lesson/mistakes';
 import { lessonIndex } from '@/lesson/openings';
 import { RATING_BANDS } from '@/lichess/explorer';
@@ -168,7 +181,7 @@ if (!Number.isInteger(ENGINES) || ENGINES < 1)
   throw new Error(
     `IMPORT_ENGINES must be a whole number of 1 or more, not ${process.env.IMPORT_ENGINES}`,
   );
-const USAGE = `Usage: yarn import-study <${Object.keys(STUDIES).join('|')}> ${STUDY_FLAGS.map((flag) => `[${flag}]`).join(' ')} | --popularity <lesson file> | --compact`;
+const USAGE = `Usage: yarn import-study <${Object.keys(STUDIES).join('|')}> ${STUDY_FLAGS.map((flag) => `[${flag}]`).join(' ')} | --popularity <lesson file> | --compact; yarn stats [<lesson>...] [--refresh]`;
 
 async function main() {
   refuseLegacyFiles();
@@ -177,16 +190,10 @@ async function main() {
   if (first === '--popularity') {
     if (rest.length !== 1) throw new Error(USAGE);
     const file = rest[0];
-    const lesson = readLessonFile(file);
-    const explorer = lessonExplorer({ refresh: true });
-    const recounted = await recountCounted(lesson, explorer.ask);
-    const written = checked(await withPopularity(recounted, explorer));
-    writeLesson(file, written);
-    const stale = lessonsCounting(written);
-    if (stale.length)
-      console.log(
-        `The new counts replace the store's for at least these lessons too, which rebuild with them: ${stale.join(', ')}`,
-      );
+    const explorer = lichessExplorer({ asks: 'none' });
+    const lesson = await recountCounted(readLessonFile(file), explorer.ask);
+    writeLesson(file, checked(await withPopularity(lesson, explorer)));
+    reportUnanswered(lesson.id, explorer);
     return;
   }
   if (first === '--compact') {
@@ -195,11 +202,77 @@ async function main() {
     compactStores(LOCAL_STORE_ROOT);
     return;
   }
+  if (first === '--stats') return askStats(rest);
   const study = Object.hasOwn(STUDIES, first) ? STUDIES[first] : undefined;
   // An unknown flag must fail rather than be ignored: a mistyped --no-model would call the model for an hour.
   if (!study || rest.some((flag) => !STUDY_FLAGS.includes(flag))) throw new Error(USAGE);
+  // The import never asks lichess, so it never waits on it: `yarn stats` does.
+  const explorer = lichessExplorer({ asks: 'none' });
+  const built = await buildLesson(study, {
+    callModel: !rest.includes('--no-model'),
+    counting: !rest.includes('--no-popularity'),
+    explorer,
+  });
+  writeBuilt(built);
+  reportUnanswered(built.lesson.id, explorer);
+}
+
+/**
+ * `yarn stats [<lesson>...] [--refresh]`: asks lichess what the imports of
+ * these lessons (default: every one) read and the store lacks, by running
+ * them without the model and writing no lesson; `--refresh` asks it all again.
+ */
+async function askStats(args: readonly string[]) {
+  const ids = args.filter((arg) => arg !== '--refresh');
+  if (ids.some((id) => id.startsWith('--') || !Object.hasOwn(STUDIES, id))) throw new Error(USAGE);
+  const refresh = ids.length < args.length;
+  // One explorer for every lesson, so a question two lessons read is asked once.
+  const explorer = lichessExplorer({
+    token: process.env.LICHESS_TOKEN,
+    asks: refresh ? 'all' : 'missing',
+  });
+  const lessons = [];
+  for (const id of ids.length ? ids : Object.keys(STUDIES)) {
+    console.log(`stats: ${id}`);
+    const { lesson } = await buildLesson(STUDIES[id], {
+      callModel: false,
+      counting: true,
+      explorer,
+    });
+    lessons.push(lesson);
+  }
+  const others = new Set(lessons.flatMap(lessonsCounting));
+  for (const { id } of lessons) others.delete(id);
+  if (refresh && others.size)
+    console.log(
+      `The new answers replace the store's for these lessons too, which rebuild with them: ${[...others].join(', ')}`,
+    );
+}
+
+/** Says how many of the questions `explorer` was asked the store had no answer to, and how to fill them in. */
+function reportUnanswered(id: string, explorer: LichessExplorer) {
+  const { unanswered } = explorer.sources();
+  if (unanswered)
+    console.log(
+      `${unanswered} explorer questions have no answer in the store yet, so count no games and Maia estimates there: \`yarn stats ${id}\` asks lichess, then import again`,
+    );
+}
+
+interface BuildOptions {
+  /** Whether the model answers what the answers files lack (`--no-model` is false). */
+  readonly callModel: boolean;
+  /** Whether the lesson gets popularity, and the finds, measures and set-ups that need it (`--no-popularity` is false). */
+  readonly counting: boolean;
+  /** One explorer for the finds' counts and popularity, so both read one answer per position. */
+  readonly explorer: LichessExplorer;
+}
+
+/** The lesson `study` imports, with what its reports need; writes nothing but the engine report in the cache. */
+async function buildLesson(
+  study: (typeof STUDIES)[string],
+  { callModel, counting, explorer }: BuildOptions,
+) {
   const info = lessonInfo(study);
-  const callModel = !rest.includes('--no-model');
   const chapters: Chapter[] = [];
   for (const [source, from] of study.from.entries()) {
     const read = await sourceChapters(from, info.side);
@@ -299,15 +372,12 @@ async function main() {
   console.log(
     `transpositions: ${transposed.moved} positions took the notes of a move order the lesson doesn't play`,
   );
-  // One explorer for the finds' counts and popularity, so both read one answer per position.
-  const explorer = lessonExplorer();
   let finds: LessonFind[] = [];
-  const counting = !rest.includes('--no-popularity');
   // Finds come from lichess's counts, and their gains are per rating band, so they need popularity.
   if (study.opportunities && counting) {
     // The finder picks guide moves by their counts, as the report does on the shipped file.
     finds = await lessonFinds(
-      await addPopularity(lesson, explorer.ask, explorer.answeredOn),
+      await addPopularity(lesson, explorer.ask, sourcesOf(explorer)),
       explorer.ask,
     );
     lesson = withFinds(lesson, finds);
@@ -325,7 +395,7 @@ async function main() {
   // The set-ups the book moves enter, measured in every band like the finds.
   if (counting) {
     // The guide's moves past each set-up are picked by their counts, as the finds' are.
-    const counted = await addPopularity(lesson, explorer.ask, explorer.answeredOn);
+    const counted = await addPopularity(lesson, explorer.ask, sourcesOf(explorer));
     const { hosts, scouts, stop } = await bandHosts(counted, RATING_BANDS, ENGINES);
     try {
       // Past the exits, the moves that pick the lesson, after which the app keeps it off the guide.
@@ -389,6 +459,17 @@ async function main() {
     lesson = await addPathCounts(lesson, finds, explorer.ask);
     lesson = await withPopularity(lesson, explorer);
   }
+  return { lesson, chapters, extracted, unmarked, verdicts: engineReport?.verdicts ?? [] };
+}
+
+/** Writes the lesson `buildLesson` built, its reconsider page, registry entry and index line. */
+function writeBuilt({
+  lesson,
+  chapters,
+  extracted,
+  unmarked,
+  verdicts,
+}: Awaited<ReturnType<typeof buildLesson>>) {
   // The checker, the index and the registry each refuse a lesson by throwing, so all come before any
   // write: a lesson file written without its registry entry or index line fails lesson.test.ts.
   checked(lesson);
@@ -399,7 +480,7 @@ async function main() {
   const markedIds = markIds(lesson);
   const unmarkedNow = unmarked.filter(({ mark }) => !markedIds.has(mark));
   if (unmarkedNow.length > 0) console.log(reconsiderReport(unmarkedNow));
-  const reconsider = reconsiderPage(lesson, unmarkedNow, engineReport?.verdicts ?? []);
+  const reconsider = reconsiderPage(lesson, unmarkedNow, verdicts);
   writeLesson(join(ROOT, `assets/lessons/${lesson.id}.json`), lesson);
   writeFileSync(join(ROOT, `assets/lessons/${lesson.id}.d.json.ts`), LESSON_DECLARATION);
   writeReconsider(lesson.id, reconsider);
@@ -445,9 +526,10 @@ async function checkTraps(
 const answersPath = (lessonId: string, step: '' | '-explain' | '-setups' = '') =>
   join(ROOT, `scripts/import-study/answers/${lessonId}${step}.jsonl`);
 
-/** The lichess explorer on the shared store; `refresh` asks lichess about every position again. */
-const lessonExplorer = ({ refresh = false } = {}) =>
-  lichessExplorer({ token: process.env.LICHESS_TOKEN, refresh });
+/** Where the shares `explorer` gives and Maia's estimates (`maiaBandShares`) come from. */
+const sourcesOf =
+  (explorer: LichessExplorer): (() => PopularitySources) =>
+  () => ({ ...explorer.sources(), maia: RATING_BANDS.map(maiaForBand) });
 
 /** The other shipped lessons that count a position `lesson` counts, so read its explorer answers. */
 function lessonsCounting(lesson: Lesson): string[] {
@@ -464,7 +546,7 @@ function lessonsCounting(lesson: Lesson): string[] {
  */
 async function withPopularity(lesson: Lesson, explorer: LichessExplorer): Promise<Lesson> {
   // Dated by when lichess gave the counts, which a rerun reads from the store.
-  const counted = await addPopularity(lesson, explorer.ask, explorer.answeredOn, (asked) => {
+  const counted = await addPopularity(lesson, explorer.ask, sourcesOf(explorer), (asked) => {
     if (asked % 50 === 0) console.log(`popularity: ${asked} positions`);
   });
   return withEstimates(keepMistakeLines(lesson, counted), maiaBandShares);

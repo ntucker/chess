@@ -19,7 +19,8 @@ describe('ratingBandIndex', () => {
   const popularity = {
     ratingBands: [1000, 1200, 1400, 1600, 1800],
     speeds: [],
-    date: '2026-11-18',
+    unanswered: 0,
+    maia: [1100, 1300, 1500, 1700, 1900],
   };
 
   it.each([

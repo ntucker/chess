@@ -24,7 +24,18 @@
    "rapid",
    "classical"
   ],
-  "date": "2026-11-18"
+  "answered": {
+   "from": "2026-11-18",
+   "to": "2026-11-18"
+  },
+  "unanswered": 0,
+  "maia": [
+   1100,
+   1300,
+   1500,
+   1700,
+   1900
+  ]
  },
  "variations": {
   "caro-kann": {

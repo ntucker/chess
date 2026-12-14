@@ -5,7 +5,14 @@
  */
 
 import { parsePosition, parsePositionKey, positionKey } from '@/game/replay';
-import type { Lesson, LessonMove, LessonPosition, PositionKey, Uci } from '@/lesson/lesson';
+import type {
+  Lesson,
+  LessonMove,
+  LessonPosition,
+  PopularitySources,
+  PositionKey,
+  Uci,
+} from '@/lesson/lesson';
 import { thousandths } from '@/lesson/finds';
 import { MIN_GAMES, thinInSomeBand } from '@/lesson/share';
 import {
@@ -46,19 +53,29 @@ interface ExplorerOptions {
    * answers arrive (default: the committed one).
    */
   readonly root?: string;
-  /** Ask lichess again about everything asked for; the new answers replace the store's. */
-  readonly refresh?: boolean;
+  /** Which questions go to lichess (default `missing`). */
+  readonly asks?: LichessAsks;
   /** The time now, ISO 8601 (default: the clock's). */
   readonly now?: () => string;
   readonly fetch?: typeof fetch;
   readonly sleep?: (ms: number) => Promise<void>;
 }
 
+/**
+ * Which questions an explorer takes to lichess: `none` answers from the store
+ * alone, a question it lacks counting no games; `missing` asks what the store
+ * lacks; `all` asks everything again, the new answers replacing the store's.
+ */
+export type LichessAsks = 'none' | 'missing' | 'all';
+
 export interface LichessExplorer {
   readonly ask: Explorer;
-  /** When the counts asked for so far were fetched: the latest of their dates, or today. */
-  readonly answeredOn: () => string;
+  /** Where the answers given so far came from: the dates lichess gave them, and how many questions had none. */
+  readonly sources: () => Omit<PopularitySources, 'maia'>;
 }
+
+/** What an explorer under `asks: 'none'` gives for a question the store lacks: no games. */
+const UNANSWERED: LichessAnswer = { counts: {}, total: 0 };
 
 /**
  * The lichess explorer, answering from its store first. The store keeps
@@ -69,13 +86,14 @@ export interface LichessExplorer {
 export function lichessExplorer({
   token,
   root,
-  refresh = false,
+  asks = 'missing',
   now = () => new Date().toISOString(),
   fetch: get = fetch,
   sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
 }: ExplorerOptions = {}): LichessExplorer {
   const store = answerStore<LichessAnswer>('explorer', EXPLORER_SETTINGS, root);
-  let answeredOn: string | undefined;
+  let answered: { from: string; to: string } | undefined;
+  const unanswered = new Set<string>();
   const askLichess = pacedExplorer({
     fetch: lichessFetch({ fetch: get, sleep, answer429: true }),
     sleep,
@@ -89,18 +107,26 @@ export function lichessExplorer({
       refreshed.add(id);
       return store.add(id, answer, now());
     });
-  const ask: Explorer = async (key, band) => {
-    const id = `${band} ${key}`;
-    const stored = refresh && !refreshed.has(id) ? undefined : store.get(id);
-    const {
-      at,
-      value: { counts, total },
-    } = stored ?? (await fetched(id, key, band));
-    const date = at.slice(0, 10);
-    if (!answeredOn || date > answeredOn) answeredOn = date;
-    return { counts: recordedCounts(key, counts), total };
+  const answer = async (id: string, key: PositionKey, band: number) => {
+    const stored = asks === 'all' && !refreshed.has(id) ? undefined : store.get(id);
+    if (stored || asks !== 'none') return stored ?? (await fetched(id, key, band));
+    unanswered.add(id);
+    return undefined;
   };
-  return { ask, answeredOn: () => answeredOn ?? now().slice(0, 10) };
+  const ask: Explorer = async (key, band) => {
+    const got = await answer(`${band} ${key}`, key, band);
+    if (!got) return UNANSWERED;
+    const date = got.at.slice(0, 10);
+    answered = {
+      from: answered && answered.from < date ? answered.from : date,
+      to: answered && answered.to > date ? answered.to : date,
+    };
+    return { counts: recordedCounts(key, got.value.counts), total: got.value.total };
+  };
+  return {
+    ask,
+    sources: () => ({ ...(answered && { answered }), unanswered: unanswered.size }),
+  };
 }
 
 /**
@@ -112,7 +138,7 @@ export function lichessExplorer({
  * what `lesson` has (`addPathCounts` measures the line each find's mark
  * plays), so a learner's position without a choice has counts only where
  * that step wrote them.
- * `date` says when the counts were fetched; it is asked once the crawl is done.
+ * `sources` says where the shares came from; it is asked once the crawl is done.
  *
  * A band is not asked about where every move into the position, as far as
  * the counts on the way tell, brings fewer games than its floor: one where
@@ -127,7 +153,7 @@ export function lichessExplorer({
 export async function addPopularity(
   lesson: Lesson,
   explorer: Explorer,
-  date: () => string,
+  sources: () => PopularitySources,
   onProgress?: (asked: number) => void,
 ): Promise<Lesson> {
   const start = positionKey(parsePosition(lesson.start)!);
@@ -176,7 +202,7 @@ export async function addPopularity(
   await crawl((key) => (learnerToMove(lesson, key) ? floor(key) : undefined));
   return {
     ...lesson,
-    popularity: { ratingBands: RATING_BANDS, speeds: SPEEDS, date: date() },
+    popularity: { ratingBands: RATING_BANDS, speeds: SPEEDS, ...sources() },
     positions: Object.fromEntries(
       Object.entries(lesson.positions).map(([key, entry]) => {
         const answers = counts.get(key);
