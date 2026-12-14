@@ -13,7 +13,7 @@ const AT = '2026-12-01T00:00:00.000Z';
 const moved = (file: string, row: unknown) => legacyAnswer(file)!(row as never, AT);
 
 describe('legacyAnswer', () => {
-  it("keeps a lichess answer's date and total, and leaves no total where it had none", () => {
+  it("keeps a lichess answer's date and total, and leaves out one without its total", () => {
     for (const file of ['caro-kann-explorer.jsonl', 'caro-kann-opportunities-explorer.jsonl']) {
       expect(moved(file, ['1400 fen', { e2e4: 3 }, '2026-11-20', 4])).toEqual({
         kind: 'explorer',
@@ -22,9 +22,7 @@ describe('legacyAnswer', () => {
         at: '2026-11-20',
         value: { counts: { e2e4: 3 }, total: 4 },
       });
-      expect(moved(file, ['1400 fen', { e2e4: 3 }, '2026-11-20']).value).toEqual({
-        counts: { e2e4: 3 },
-      });
+      expect(moved(file, ['1400 fen', { e2e4: 3 }, '2026-11-20'])).toBeUndefined();
     }
   });
 
@@ -38,7 +36,7 @@ describe('legacyAnswer', () => {
         at: AT,
         value: { evaluation: { score: 0.5, pawns: 0 } },
       });
-    expect(moved('italian-stockfish.jsonl', { ...row, search: '1x100000' }).settings).toMatch(
+    expect(moved('italian-stockfish.jsonl', { ...row, search: '1x100000' })?.settings).toMatch(
       /-1x100000$/,
     );
   });
@@ -55,7 +53,7 @@ describe('legacyAnswer', () => {
       key: 'fen x5',
       value: { depth: 12, final: false },
     });
-    expect(sketch({ key: 'fen', lines, depth: 12, final: true }).value).toMatchObject({
+    expect(sketch({ key: 'fen', lines, depth: 12, final: true })?.value).toMatchObject({
       final: true,
     });
   });
@@ -67,7 +65,8 @@ describe('legacyAnswer', () => {
 });
 
 describe('the committed stores', () => {
-  it('hold every store an import reads, so a new engine or budget is migrated, not started empty', () => {
+  // A Stockfish upgrade or new speeds start a new store: rerun the imports and commit it, or undo the change.
+  it('hold every store an import reads', () => {
     const dirs = [
       storeDir('explorer', EXPLORER_SETTINGS),
       storeDir('search', searchSettings(CHECK_SEARCH)),

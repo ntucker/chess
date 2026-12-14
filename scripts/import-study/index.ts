@@ -185,7 +185,7 @@ async function main() {
     const stale = lessonsCounting(written);
     if (stale.length)
       console.log(
-        `The new counts replace the store's for these lessons too, which rebuild with them: ${stale.join(', ')}`,
+        `The new counts replace the store's for at least these lessons too, which rebuild with them: ${stale.join(', ')}`,
       );
     return;
   }

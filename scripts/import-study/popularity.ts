@@ -35,15 +35,6 @@ export interface ExplorerAnswer {
 /** The explorer for one position and band. */
 export type Explorer = (key: PositionKey, band: number) => Promise<ExplorerAnswer>;
 
-/**
- * What the explorer answered for one band and position, as the store keeps
- * it: lichess's answer, without the total on answers from before totals were kept.
- */
-export type StoredLichessAnswer = Pick<LichessAnswer, 'counts'> & Partial<LichessAnswer>;
-
-const hasTotal = (stored: Stored<StoredLichessAnswer>): stored is Stored<LichessAnswer> =>
-  stored.value.total !== undefined;
-
 /** The settings an explorer answer was asked under: the speeds the app counts. */
 export const EXPLORER_SETTINGS = SPEEDS.join('-');
 
@@ -82,8 +73,8 @@ export function lichessExplorer({
   now = () => new Date().toISOString(),
   fetch: get = fetch,
   sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
-}: ExplorerOptions): LichessExplorer {
-  const store = answerStore<StoredLichessAnswer>('explorer', EXPLORER_SETTINGS, root);
+}: ExplorerOptions = {}): LichessExplorer {
+  const store = answerStore<LichessAnswer>('explorer', EXPLORER_SETTINGS, root);
   let answeredOn: string | undefined;
   const askLichess = pacedExplorer({
     fetch: lichessFetch({ fetch: get, sleep, answer429: true }),
@@ -96,18 +87,15 @@ export function lichessExplorer({
     asking(id, async () => {
       const answer = await askLichess(key, band, token);
       refreshed.add(id);
-      const at = now();
-      store.add(id, answer, at);
-      return { at, value: answer };
+      return store.add(id, answer, now());
     });
-  // An answer stored before totals were kept is asked again, so every answer has its total.
   const ask: Explorer = async (key, band) => {
     const id = `${band} ${key}`;
     const stored = refresh && !refreshed.has(id) ? undefined : store.get(id);
     const {
       at,
       value: { counts, total },
-    } = stored && hasTotal(stored) ? stored : await fetched(id, key, band);
+    } = stored ?? (await fetched(id, key, band));
     const date = at.slice(0, 10);
     if (!answeredOn || date > answeredOn) answeredOn = date;
     return { counts: recordedCounts(key, counts), total };

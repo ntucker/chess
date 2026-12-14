@@ -119,26 +119,27 @@ export async function nodeStockfish(
 
   const searching = shareRunning<FinalAnalysis>();
   let searched = 0;
+  // What the store keeps stands, so a rerun gets what this run got.
+  const kept = (known: SearchAnswer): FinalAnalysis => {
+    if ('lines' in known) return { lines: known.lines, depth: known.depth, final: true };
+    const { best, ...evaluation } = known.evaluation;
+    return settledAnalysis(evaluation, best);
+  };
   const searchAndKeep = async (line: readonly string[], key: string) => {
     const analysis = await finalAnalysis((watcher) => pool.watch(line, watcher));
     const [{ uci, evaluation }] = analysis.lines;
-    store.add(key, {
+    const stood = store.add(key, {
       line: line.join(' '),
       evaluation: { ...evaluation, ...(uci && { best: uci }) },
       // A search ranking several moves keeps them all; the engine check's keeps only its best.
       ...(search.ranks > 1 && { lines: analysis.lines, depth: analysis.depth }),
     });
     if (++searched % 100 === 0) console.log(`engine check: ${searched} positions searched`);
-    return analysis;
+    return kept(stood.value);
   };
   const evaluate: Evaluate = async (line, key) => {
     const known = store.get(key)?.value;
-    if (known) {
-      if ('lines' in known) return { lines: known.lines, depth: known.depth, final: true };
-      const { best, ...evaluation } = known.evaluation;
-      return settledAnalysis(evaluation, best);
-    }
-    return searching(key, () => searchAndKeep(line, key));
+    return known ? kept(known) : searching(key, () => searchAndKeep(line, key));
   };
   return { evaluate, stop: pool.stop, watch: pool.watch };
 }

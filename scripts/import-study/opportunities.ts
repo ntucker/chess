@@ -16,10 +16,10 @@
  * at that rating (lichess band b matches Maia b+100 best, since band 1400 is
  * players rated 1400 to 1599).
  *
- * Its answers come from its own answers files and lichess and Stockfish
+ * Its answers come from the answer stores, then lichess and Stockfish
  * (./finderHost.ts), so a rerun asks only about positions none has seen: a
- * lesson's are committed beside its other answers, a run from moves shares a
- * cache git ignores.
+ * lesson's run reads the committed stores, a run from moves its own under
+ * .cache/answers/, which git ignores.
  */
 import { join } from 'node:path';
 

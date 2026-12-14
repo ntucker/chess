@@ -21,6 +21,7 @@ import { readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { type AnalysisLine, type Evaluation, SKETCH_DEPTH } from '@/evaluation/evaluation';
+import type { LichessCounts } from '@/lichess/explorer';
 
 import {
   compactStores,
@@ -32,7 +33,7 @@ import {
   type StoreKind,
 } from './answerStore';
 import { readJsonLines, writeLines } from './jsonLines';
-import { EXPLORER_SETTINGS, type StoredLichessAnswer } from './popularity';
+import { EXPLORER_SETTINGS } from './popularity';
 import { searchSettings, SKETCH_SETTINGS, sketchId } from './stockfish';
 
 const ANSWERS = join(STORE_ROOT, '..');
@@ -46,12 +47,7 @@ interface Moved {
   readonly value: unknown;
 }
 
-type ExplorerRow = readonly [
-  id: string,
-  counts: StoredLichessAnswer['counts'],
-  date: string,
-  total?: number,
-];
+type ExplorerRow = readonly [id: string, counts: LichessCounts, date: string, total?: number];
 
 interface SearchRow {
   readonly key: string;
@@ -71,13 +67,11 @@ interface SketchRow {
   readonly ranks?: number;
 }
 
-const explorerAnswer = ([key, counts, date, total]: ExplorerRow): Moved => ({
-  kind: 'explorer',
-  settings: EXPLORER_SETTINGS,
-  key,
-  at: date,
-  value: { counts, ...(total !== undefined && { total }) },
-});
+// A row from before totals were kept is left out: the explorer asks it again anyway.
+const explorerAnswer = ([key, counts, date, total]: ExplorerRow): Moved | undefined =>
+  total === undefined
+    ? undefined
+    : { kind: 'explorer', settings: EXPLORER_SETTINGS, key, at: date, value: { counts, total } };
 
 const searchAnswer = ({ key, search, ...value }: SearchRow, at: string): Moved => {
   const [ranks, nodes] = search.split('x').map(Number);
@@ -94,9 +88,13 @@ const sketchAnswer = ({ key, ranks, lines, depth, final }: SketchRow, at: string
 
 /**
  * Each legacy file's ending and how a row of it becomes a store's answer, given
- * when its file was last committed. Lichess's rows carry their own date.
+ * when its file was last committed, or nothing for a row no store keeps.
+ * Lichess's rows carry their own date.
  */
-const LEGACY: readonly [ending: string, answer: (row: never, committed: string) => Moved][] = [
+const LEGACY: readonly [
+  ending: string,
+  answer: (row: never, committed: string) => Moved | undefined,
+][] = [
   ['-explorer.jsonl', explorerAnswer],
   ['-opportunities-sketch.jsonl', sketchAnswer],
   ['-stockfish.jsonl', searchAnswer],
@@ -141,7 +139,7 @@ function moved(file: string): Moved[] {
   const answers = new Map<string, Moved>();
   for (const row of readJsonLines(path)) {
     const one = answer(row as never, committed);
-    answers.set(`${dirOf(one)} ${one.key}`, one);
+    if (one) answers.set(`${dirOf(one)} ${one.key}`, one);
   }
   return [...answers.values()];
 }

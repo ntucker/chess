@@ -102,7 +102,7 @@ const picksFile = (source: string) =>
 
 /** The opponent's moves: their lesson's, else club players' common ones, else Stockfish's. */
 function opponentModel(theirs: Lesson, engine: NodeStockfish) {
-  const explorer = lichessExplorer({});
+  const explorer = lichessExplorer();
   return async ({ pos, ucis }: Step): Promise<readonly Uci[]> => {
     const key = positionKey(pos);
     const listed = theirs.positions[key]?.moves.map((move) => move.uci) ?? [];

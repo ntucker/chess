@@ -23,7 +23,7 @@
  * from it.
  */
 
-import { type Analysis, SKETCH_DEPTH, sketched } from '@/evaluation/evaluation';
+import { type Analysis, sketched } from '@/evaluation/evaluation';
 import type { Lesson, PositionKey, Uci } from '@/lesson/lesson';
 import { guideOrder } from '@/lesson/mistakes';
 import { findOpportunities, type FinderInput, type FinderResult } from '@/opportunity/finder';
@@ -93,7 +93,7 @@ export const finderHost = async (lesson: Lesson, band: number): Promise<FinderHo
 
 /**
  * A host per band of `bands` over `lesson`, in their order, as `finderHost`
- * makes one: they share `engines` engines, the answers files and the guide,
+ * makes one: they share `engines` engines, the answer stores and the guide,
  * so a search one host got is known to all, and `stop` (any host's) stops
  * them all.
  */

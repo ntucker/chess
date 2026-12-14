@@ -379,35 +379,6 @@ describe('lichessExplorer', () => {
     expect(requests).toBe(1);
   });
 
-  it('asks again for a cached answer without the total', async () => {
-    const dir = seeded(newRoot(), [[`1400 ${key()}`, '2026-11-20', { counts: { e2e4: 10 } }]]);
-    let requests = 0;
-    const fetch = (async () => {
-      requests++;
-      return answer(200, {
-        white: 6,
-        draws: 1,
-        black: 5,
-        moves: [{ uci: 'e2e4', white: 5, draws: 1, black: 5 }],
-      });
-    }) as typeof globalThis.fetch;
-    const open = () =>
-      lichessExplorer({ root: dir, now: at('2026-11-25'), fetch, sleep: async () => {} });
-
-    const explorer = open();
-    expect(await explorer.ask(key(), 1400)).toEqual({
-      counts: { e2e4: 11 },
-      total: 12,
-    });
-    expect(explorer.answeredOn()).toBe('2026-11-25');
-    // The new answer replaces the old one, also for a rerun.
-    expect(await open().ask(key(), 1400)).toEqual({
-      counts: { e2e4: 11 },
-      total: 12,
-    });
-    expect(requests).toBe(1);
-  });
-
   it('dates the counts by the latest answer asked for', async () => {
     const dir = seeded(newRoot(), [
       [`1400 ${key()}`, '2026-11-21', { counts: { e2e4: 10 }, total: 10 }],
