@@ -100,7 +100,7 @@ describe('LessonControls', () => {
     const tip = () => document.querySelector('[role="tooltip"]')?.textContent;
     await render('explore');
     const [, trapsHint] = host.querySelectorAll<HTMLElement>('[data-testid="toggle-hint"]');
-    await act(async () => tap(trapsHint!));
+    await act(async () => tap(trapsHint));
     expect(tip()).toMatch(/^Draws a trap's moves/);
   });
 

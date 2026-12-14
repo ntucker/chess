@@ -5,7 +5,6 @@ import { SilkProvider } from '@reactive/silk-native';
 import { act, type ComponentProps } from 'react';
 import { createRoot } from 'react-dom/client';
 
-import type { PositionKey } from '@/lesson/lesson';
 import { SAMPLE, uciLine } from '@/lesson/lesson.fixture';
 import type { BoardNote } from '@/lesson/mistakes';
 import { lineKeys } from '@/lesson/select';
@@ -63,7 +62,7 @@ function renderNote(
 
 /** The text a note's view shows and reads aloud. */
 function noteText(note: BoardNote): string {
-  const { host, unmount } = renderNote({ shown: { note, after: 'after' as PositionKey } });
+  const { host, unmount } = renderNote({ shown: { note, after: 'after' } });
   const text = host.textContent ?? '';
   unmount();
   return text;
@@ -81,7 +80,7 @@ describe('NoteView', () => {
     const { host, unmount } = renderNote({
       shown: {
         note: { text: 'Your knight eyes e4.', watch: { video, at: 312 } },
-        after: 'after' as PositionKey,
+        after: 'after',
       },
     });
     const link = host.querySelector('a[aria-label="Watch on YouTube from 5:12"]');
@@ -150,7 +149,7 @@ describe('IdeaCard', () => {
   ) => {
     const shown = (note === undefined ? [] : [note].flat()).map((one) => ({
       note: one,
-      after: 'after' as PositionKey,
+      after: 'after',
       onMove: movedOn,
     }));
     const host = document.createElement('div');

@@ -100,7 +100,7 @@ async function until(done: () => boolean) {
 
 describe('loadFullStockfish', () => {
   it('downloads the files once, telling how much has arrived by the percent, then reads them from the cache', async () => {
-    const files = (await load())!;
+    const files = await load();
     expect(files.loader).toBe('loader');
     expect(await files.wasm.text()).toBe(WHOLE.join(''));
     // Each percent as it arrives, then all of it once the files are in hand.
@@ -119,7 +119,7 @@ describe('loadFullStockfish', () => {
 
     fetched.length = 0;
     reports = [];
-    const again = (await load())!;
+    const again = await load();
     expect(fetched).toEqual([]);
     expect(again.loader).toBe('loader');
     expect(await again.wasm.text()).toBe(WHOLE.join(''));
@@ -210,7 +210,7 @@ describe('loadFullStockfish', () => {
   it('says it tries again, and fails, when the site answers with another error', async () => {
     jest
       .spyOn(globalThis, 'fetch')
-      .mockImplementation((async () => new Response('', { status: 503 })) as typeof fetch);
+      .mockImplementation(async () => new Response('', { status: 503 }));
     await expect(load()).rejects.toThrow('HTTP 503');
     expect(reports).toEqual(['0 retrying']);
   });

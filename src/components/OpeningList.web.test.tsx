@@ -149,7 +149,7 @@ describe('OpeningList', () => {
 
   it('opens a lesson that branches from another where it branches, playing there', () => {
     const index = lessonIndex([...Object.values(FIXTURE_LESSONS), BOTVINNIK]);
-    render({ lesson: 'botvinnik' as LessonId }, index as LessonIndex<LessonId>);
+    render({ lesson: 'botvinnik' as LessonId }, index);
     expect(rows()).toEqual([
       'London System',
       'Caro-Kann Defence',

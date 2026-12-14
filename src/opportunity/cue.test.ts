@@ -119,7 +119,7 @@ describe('every shipped cue', () => {
   it("finds the line's reply, and the payoff's opponent plays the line", () => {
     for (const { id, lesson, key, move } of cues) {
       const line = mistakeLine(lesson, key, move);
-      const keys = Array.from(playLine(line, readPositionKey(key)!), (step) => step.key);
+      const keys = Array.from(playLine(line, readPositionKey(key)), (step) => step.key);
       const cue = lineCue(lesson, line, keys, [move], 1)!;
       expect([id, cue.line, cue.found]).toEqual([id, line, true]);
       const choose = payoffReplies(cue);

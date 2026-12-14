@@ -221,7 +221,7 @@ describe('useReview', () => {
       void controllers[0].setError(
         getAnalysis,
         'stockfish',
-        [...moves.slice(0, 6), first!],
+        [...moves.slice(0, 6), first],
         new Error('gave up'),
       );
     });
@@ -246,7 +246,7 @@ describe('useReview', () => {
     const list = reviews.at(-1)!.theory!.list!;
     // Every common row judged where it leads.
     for (const { move } of list.candidates) await finalOf([...before, move.uci], 5, ['c7c5', 0.5]);
-    const rare = list.rare[0]!.move.uci;
+    const rare = list.rare[0].move.uci;
     expect(searched).not.toContain([...before, rare].join(' '));
     await act(async () => reviews.at(-1)!.showRare(true));
     expect(reviews.at(-1)!.theory?.rareShown).toBe(true);
@@ -261,9 +261,9 @@ describe('useReview', () => {
     expect(listed()?.verdicts?.size).toBe(0);
     // Stockfish lists the guide's first two replies to 3...Bf5; the second loses White a fifth
     // of its expected score, a blunder.
-    await finalOf(moves, 6, [first!, 0.5], [second!, 0.3]);
-    expect(listed()?.verdicts?.get(first!)?.quality).toBe('best');
-    expect(listed()?.verdicts?.get(second!)?.quality).toBe('blunder');
+    await finalOf(moves, 6, [first, 0.5], [second, 0.3]);
+    expect(listed()?.verdicts?.get(first)?.quality).toBe('best');
+    expect(listed()?.verdicts?.get(second)?.quality).toBe('blunder');
   });
 
   it("tries a move other than the game's at the position before a moment still hidden", async () => {
