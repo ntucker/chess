@@ -107,7 +107,10 @@ export interface Moment {
   readonly canRetry: boolean;
   /** The answer at a move to retry, once the position before it is searched: Show best's in Practice, shown at once elsewhere. */
   readonly answer?: Answer;
-  /** Whether a try has passed, Show best was pressed or the game wasn't Practice: the comparison shows, and Show best is disabled. */
+  /**
+   * At the learner's move, whether a try has passed, Show best was pressed or
+   * the game wasn't Practice: the comparison shows, and Show best is disabled.
+   */
   readonly revealed: boolean;
   /** Whether Stockfish's moves stay hidden: at the learner's move, until it's judged fine or revealed. */
   readonly hidden: boolean;
