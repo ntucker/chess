@@ -12,6 +12,7 @@ export type ReviewView = GraphView &
     | 'pointed'
     | 'nextMoment'
     | 'point'
+    | 'showRare'
     | 'tryAgain'
     | 'failure'
     | 'moment'

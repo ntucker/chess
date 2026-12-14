@@ -1,6 +1,6 @@
 import { Pressable, Stack, Surface, Text, useTheme } from '@reactive/silk-native';
 import { type Href, Link } from 'expo-router';
-import { Fragment, type ReactNode, useState } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import type { ReviewQuality } from '@/analysis/quality';
@@ -14,7 +14,7 @@ import { useSpokenHint } from '@/components/SpokenHint';
 import { InfoMark, Tip } from '@/components/Tip';
 import { CandidateList } from '@/components/lesson/CandidateList';
 import type { GuideList } from '@/lesson/guideList';
-import type { PositionKey, Uci } from '@/lesson/lesson';
+import type { Uci } from '@/lesson/lesson';
 import type { ComparedMove, Comparison } from '@/review/comparison';
 import { type Answer, ANSWER_OWNERS, type GuideAnswer, type Try } from '@/review/retry';
 import { fonts } from '@/theme/theme';
@@ -54,6 +54,10 @@ export interface MoveTheory {
   readonly left: boolean;
   /** The guide's list in the position it was played in (`guideList`); none past the guide. */
   readonly list?: GuideList;
+  /** Whether `list` shows its rare rows (`Guidance.rare`). */
+  readonly rareShown: boolean;
+  /** Shows or hides `list`'s rare rows. */
+  readonly onShowRare: (shown: boolean) => void;
   /** Past the guide: where the game stopped following it (`departureWords`), and going there. */
   readonly departure?: { readonly text: string; readonly onGo?: () => void };
 }
@@ -120,7 +124,13 @@ export function MoveCard({
           </Stack>
         ) : null}
         {theory?.list?.candidates.length && !hidden ? (
-          <GuideCard list={theory.list} pointed={pointed} onPoint={onPoint} />
+          <GuideCard
+            list={theory.list}
+            rareShown={theory.rareShown}
+            onShowRare={theory.onShowRare}
+            pointed={pointed}
+            onPoint={onPoint}
+          />
         ) : null}
         {!hidden && others.length ? (
           <Stack style={labelled}>
@@ -245,21 +255,21 @@ function marked(marks: readonly (Mark | false | undefined | '')[]) {
 /** The guide's list where the move was played, as the lesson lists it there, the move played marked. */
 function GuideCard({
   list,
+  rareShown,
+  onShowRare,
   pointed,
   onPoint,
-}: {
+}: Pick<MoveTheory, 'rareShown' | 'onShowRare'> & {
   readonly list: GuideList;
   readonly pointed?: Uci;
   readonly onPoint: (uci?: Uci) => void;
 }) {
-  // The position whose rare rows the learner showed.
-  const [rareAt, setRareAt] = useState<PositionKey>();
   return (
     <CandidateList
       {...list}
       pointed={pointed}
-      rareShown={rareAt === list.position}
-      onShowRare={(shown) => setRareAt(shown ? list.position : undefined)}
+      rareShown={rareShown}
+      onShowRare={onShowRare}
       // The review only previews: its moves are played on the game's page.
       playable={false}
       onPlay={() => {}}

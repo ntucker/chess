@@ -10,12 +10,12 @@ import { clampPly } from '@/game/game';
 import { captures } from '@/game/material';
 import { analyze, type Color, legalMoveCounts, type Ply, replay } from '@/game/replay';
 import { guideList } from '@/lesson/guideList';
-import type { Lesson, Uci } from '@/lesson/lesson';
+import type { Lesson, PositionKey, Uci } from '@/lesson/lesson';
 import { bookMoves, type Candidate, lineKeys } from '@/lesson/select';
 import { useRowVerdicts } from '@/lesson/useRowVerdicts';
 import { lessonView } from '@/lesson/view';
 import { playedLesson } from '@/opportunity/saved';
-import type { SavedProgress } from '@/progress/progress';
+import { touched, type SavedProgress } from '@/progress/progress';
 import {
   analysisError,
   getAnalysis,
@@ -72,7 +72,7 @@ interface ReviewOf {
   /**
    * `lesson` was guessed from the game's moves, not named by the address.
    * Where the learner left a guessed guide is a moment to retry only once
-   * they've studied its lesson (have progress in it).
+   * they've studied its lesson (have a mark in it, `touched`).
    */
   readonly guessed?: boolean;
   /** The move the review opens at, as a shared link names it; the start without one. */
@@ -152,7 +152,7 @@ export function useReview({ moves, learner, lesson, guessed, opensAt, ended }: R
   const { lines, book, analyses, final, failed, judged } = played;
   // Read from the device, as the lesson's list reads it.
   const progress = useSuspense(getProgress);
-  const studied = lesson && (!guessed || !!progress[lesson.id]);
+  const studied = lesson && (!guessed || touched(progress[lesson.id]));
   const leftAt = theory && studied ? learnerLeft(theory, learner, book) : undefined;
   const { shown: shownTheory, unjudged } = useShownTheory({
     lesson: asPlayed,
@@ -163,6 +163,7 @@ export function useReview({ moves, learner, lesson, guessed, opensAt, ended }: R
     learner,
     before: final[ply - 1],
     progress,
+    rareAt: screen.rareAt,
   });
   // The board's ply after each moment's move.
   const shownMoments = moments(judged, learner, leftAt).map((move) => move + 1);
@@ -356,6 +357,9 @@ export function useReview({ moves, learner, lesson, guessed, opensAt, ended }: R
     accuracy: { white: accuracy('white'), black: accuracy('black') },
     goto,
     point: (uci?: Uci) => dispatch({ type: 'point', uci }),
+    /** Shows or hides the rare rows of the guide's list at the move shown (`theory.list`). */
+    showRare: (shown: boolean) =>
+      dispatch({ type: 'rare', at: shown ? shownTheory?.list?.position : undefined }),
     /** Retry: the board goes back one move for a try. */
     retry: () => dispatch({ type: 'retry' }),
     /** Tries `uci` at the moment shown. */
@@ -473,10 +477,11 @@ export type Review = ReturnType<typeof useReview>;
  * `GuideStep` (none at the start), and the guide's list where it was played
  * (`guideList`), as the lesson lists it there: its rows judged by Stockfish
  * (`useRowVerdicts`, from `before`, that position's final analysis) and
- * marked by the learner's `progress`; none without a `theory`. `lesson` is
- * as the lesson screen plays it (`playedLesson`). With it, `unjudged`: the
- * lines to where the list's rows without a verdict lead; searched, each
- * gives its row a verdict.
+ * marked by the learner's `progress`, its rare rows shown where it lists
+ * the position `rareAt`; none without a `theory`. `lesson` is as the lesson
+ * screen plays it (`playedLesson`). With it, `unjudged`: the lines to where
+ * the list's shown rows without a verdict lead; searched, each gives its
+ * row a verdict.
  */
 function useShownTheory({
   lesson,
@@ -487,6 +492,7 @@ function useShownTheory({
   learner,
   before,
   progress,
+  rareAt,
 }: {
   readonly lesson?: Lesson;
   readonly theory?: Theory;
@@ -496,6 +502,7 @@ function useShownTheory({
   readonly learner: Color;
   readonly before?: FinalAnalysis;
   readonly progress: SavedProgress;
+  readonly rareAt?: PositionKey;
 }) {
   const index = use(LessonIndexContext);
   const settings = useSettings();
@@ -536,14 +543,15 @@ function useShownTheory({
     [lesson, view, index, line, learner, opponent, settings, progress, verdicts, moves, at],
   );
   // The rows Stockfish doesn't list there, judged where they lead once that is searched.
+  const rareShown = list !== undefined && list.position === rareAt;
   const unjudged = useMemo(
     () =>
       before && list
-        ? list.candidates
+        ? [...list.candidates, ...(rareShown ? list.rare : [])]
             .filter(({ move }) => !verdicts.has(move.uci))
             .map(({ move }) => [...line, move.uci])
         : NO_LINES,
-    [before, list, verdicts, line],
+    [before, list, rareShown, verdicts, line],
   );
   const shown = useMemo(
     () =>
@@ -551,8 +559,10 @@ function useShownTheory({
         departure: theory.departure,
         step: ply > 0 ? theory.steps[ply - 1] : undefined,
         list,
+        /** Whether `list` shows its rare rows (`showRare`). */
+        rareShown,
       },
-    [theory, ply, list],
+    [theory, ply, list, rareShown],
   );
   return { shown, unjudged };
 }

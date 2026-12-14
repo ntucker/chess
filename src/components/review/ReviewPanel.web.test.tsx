@@ -123,6 +123,7 @@ function review(
     showAnswer: () => {},
     side: undefined,
     toSide: () => {},
+    showRare: () => {},
     shownLine: [],
     tryFailure: undefined,
     searchTriesAgain: () => {},
@@ -482,6 +483,7 @@ describe('ReviewPanel against the guide', () => {
     departure: { kind: 'left', ply: 2 },
     step: 'left',
     list: listOf('White', candidate('g1f3', 'Nf3', true), candidate('b1c3', 'Nc3')),
+    rareShown: false,
   };
 
   it("lists the lesson's list beside the move, and marks the move that left it", () => {
@@ -511,9 +513,15 @@ describe('ReviewPanel against the guide', () => {
       played: 'd1h5',
       rare: [rare('a2a3', 'a3'), rare('h2h3', 'h3')],
     };
-    render(review(3, [0, 1, 2, 3], { theory: { ...LEFT_AT_QH5, step: 'in', list } }), (host) => {
+    const showRare = jest.fn();
+    const theory: Theory = { ...LEFT_AT_QH5, step: 'in', list };
+    render(review(3, [0, 1, 2, 3], { theory, showRare }), (host) => {
       expect(button(host, /^Qh5, Played in the game/)).toBeDefined();
-      expect(button(host, /^Show 2 rarer replies$/)).toBeDefined();
+      act(() => button(host, /^Show 2 rarer replies$/)!.click());
+      expect(showRare).toHaveBeenCalledWith(true);
+    });
+    render(review(3, [0, 1, 2, 3], { theory: { ...theory, rareShown: true } }), (host) => {
+      expect(button(host, /^a3/)).toBeDefined();
     });
   });
 
@@ -540,7 +548,12 @@ describe('ReviewPanel against the guide', () => {
 
   it('names where the game left the guide at a move past it, and goes there', () => {
     const goto = jest.fn();
-    const theory: Theory = { departure: { kind: 'left', ply: 1 }, step: 'out', list: undefined };
+    const theory: Theory = {
+      departure: { kind: 'left', ply: 1 },
+      step: 'out',
+      list: undefined,
+      rareShown: false,
+    };
     render(review(3, [0, 1, 2, 3], { theory, goto }), (host) => {
       act(() => button(host, /^You left the guide with 1\.\.\.e5\.$/)!.click());
       expect(goto).toHaveBeenCalledWith(2);

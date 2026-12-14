@@ -5,8 +5,9 @@ import { createRoot, type Root } from 'test-renderer';
 
 import { InFront } from '@/context/inFront';
 import type { Lesson } from '@/lesson/lesson';
-import { ADVANCE, SAMPLE, uciLine } from '@/lesson/lesson.fixture';
+import { ADVANCE, SAMPLE, uciLine, WITH_RARE } from '@/lesson/lesson.fixture';
 import { AnalysisManager, getAnalysis, PositionAnalysis } from '@/resources/analysis';
+import { getProgress } from '@/resources/progress';
 import { SettingsProvider } from '@/settings/SettingsProvider';
 
 import { listing, partial } from './review.fixture';
@@ -204,6 +205,16 @@ describe('useReview', () => {
     await render(true, moves, { lesson: SAMPLE, opensAt: 0, guessed: true });
     expect(reviews.at(-1)!.theory?.departure).toEqual({ kind: 'left', ply: 5 });
     expect(reviews.at(-1)!.moments).not.toContain(6);
+    // The progress endpoint lists every lesson, untouched ones too: only a mark counts.
+    const progress = (seen: string[]) => ({ [SAMPLE.id]: { lesson: SAMPLE.id, seen, passed: [] } });
+    const study = (seen: string[]) =>
+      act(async () => {
+        void controllers.at(-1)!.setResponse(getProgress, progress(seen));
+      });
+    await study([]);
+    expect(reviews.at(-1)!.moments).not.toContain(6);
+    await study(['1']);
+    expect(reviews.at(-1)!.moments).toContain(6);
   });
 
   it("searches where the guide's rows lead once every move is judged", async () => {
@@ -223,6 +234,22 @@ describe('useReview', () => {
       );
     });
     expect(mockSearched.at(-1)).toBe([...moves.slice(0, 6), second].join(' '));
+  });
+
+  it("searches where the guide's rare rows lead once the list shows them", async () => {
+    // At 3.e5, where White has rare replies to 2...d5.
+    const moves = uciLine(...ADVANCE);
+    await render(true, moves, { lesson: WITH_RARE, opensAt: 5 });
+    for (const [n, uci] of [...moves, 'c7c5'].entries()) await finalOf(moves, n, [uci, 0.5]);
+    const before = moves.slice(0, 4);
+    const list = reviews.at(-1)!.theory!.list!;
+    // Every common row judged where it leads.
+    for (const { move } of list.candidates) await finalOf([...before, move.uci], 5, ['c7c5', 0.5]);
+    const rare = list.rare[0]!.move.uci;
+    expect(mockSearched).not.toContain([...before, rare].join(' '));
+    await act(async () => reviews.at(-1)!.showRare(true));
+    expect(reviews.at(-1)!.theory?.rareShown).toBe(true);
+    expect(mockSearched.at(-1)).toBe([...before, rare].join(' '));
   });
 
   it("judges the guide's rows once the search before the move is final", async () => {

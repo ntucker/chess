@@ -70,7 +70,7 @@ function SideMoveCard({
 
 /** The game's move shown, or at the start each side's tally. */
 function GameCard({ learner, review, lesson, names }: Props) {
-  const { plies, ply, moves, analyses, pointed, moment, point, theory, goto } = review;
+  const { plies, ply, moves, analyses, pointed, moment, point, theory, goto, showRare } = review;
   const move = ply > 0 ? moves[ply - 1] : undefined;
   // Where the game stopped following the guide, as a row that goes there.
   const goesTo = theory && goesToDeparture(departureWords(theory.departure, plies, names), goto);
@@ -87,6 +87,8 @@ function GameCard({ learner, review, lesson, names }: Props) {
   const moveTheory: MoveTheory | undefined = theory && {
     left: theory.step === 'left',
     list: theory.list,
+    rareShown: theory.rareShown,
+    onShowRare: showRare,
     departure: theory.step === 'out' ? goesTo : undefined,
   };
   return (

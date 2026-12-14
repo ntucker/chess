@@ -1,12 +1,13 @@
 /**
  * The review page's one reducer: the move shown, the Stockfish row pointed
- * at, the plies visited (for Next moment), the ply the board has rested on,
- * each moment's tries and answers shown, what the board shows at a moment
+ * at, the guide list whose rare rows show, the plies visited (for Next
+ * moment), the ply the board has rested on, each moment's tries and answers
+ * shown, what the board shows at a moment
  * (`retry.ts`), and the learner's side lines off the game. Everything else
  * the page shows is worked out from these, the moves and the analyses in
  * the store (`review.ts`, `order.ts`, `accuracy.ts`).
  */
-import type { Uci } from '@/lesson/lesson';
+import type { PositionKey, Uci } from '@/lesson/lesson';
 import { startsWith } from '@/lesson/openings';
 
 export interface ReviewScreen {
@@ -16,6 +17,8 @@ export interface ReviewScreen {
   readonly ply: number;
   /** The move of the Stockfish row pointed at, previewed on the board. */
   readonly pointed?: Uci;
+  /** The position whose guide list shows its rare rows (`Guidance.rare`), as the lesson's list does. */
+  readonly rareAt?: PositionKey;
   /** Every ply the board has shown, so Next moment skips the moments seen. */
   readonly visited: ReadonlySet<number>;
   /**
@@ -57,6 +60,8 @@ export type ReviewAction =
   | { readonly type: 'goto'; readonly ply: number }
   /** Points at the row of `uci`, or at none. */
   | { readonly type: 'point'; readonly uci?: Uci }
+  /** Shows the rare rows of the guide list at `at`, or hides them. */
+  | { readonly type: 'rare'; readonly at?: PositionKey }
   /** The board has shown `ply` for `DWELL_MS`. */
   | { readonly type: 'dwell'; readonly ply: number }
   /** Retry: the board goes back one move for a try at the moment shown; from a side line, the game's moment at `ply`. */
@@ -125,6 +130,8 @@ export function reviewReducer(state: ReviewScreen, action: ReviewAction): Review
     }
     case 'point':
       return action.uci === state.pointed ? state : { ...state, pointed: action.uci };
+    case 'rare':
+      return action.at === state.rareAt ? state : { ...state, rareAt: action.at };
     case 'dwell':
       return action.ply !== state.ply || state.dwelt === action.ply
         ? state

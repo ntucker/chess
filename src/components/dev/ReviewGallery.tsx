@@ -209,6 +209,7 @@ function StateCard({ title, sentence, searched, failed = [], ply, retried, accur
     showAnswer: () => dispatch({ type: 'show answer' }),
     side: undefined,
     toSide: () => {},
+    showRare: () => {},
     shownLine: LINE.slice(0, screen.ply),
     tryFailure: undefined,
     searchTriesAgain: () => {},
