@@ -72,3 +72,14 @@ export function bandShare<M extends LessonMove | SetupMove>(
     (estimated ? move.estimate?.[band] : undefined) ??
     moveShare(moveGames(move, band), listed, total);
 }
+
+/**
+ * Whether `band` measured `entry`: some games reach it, or one of its moves
+ * has a share there. A total of 0 alone doesn't count: the importer writes 0
+ * both where the band found no games and where it never asked.
+ */
+export function measuredIn(entry: LessonPosition | SetupNode, band: number) {
+  if ((positionGames(entry, band) ?? 0) > 0) return true;
+  const share = bandShare(entry, band);
+  return entry.moves.some((move) => share(move) !== undefined);
+}

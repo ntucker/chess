@@ -346,7 +346,7 @@ function checkMove(
   if (move.share !== undefined)
     report(`${path}.share`, "only a saved set-up's walk counts by share");
   checkPerBand(lesson, games, COUNT, `${path}.games`, report);
-  checkEstimate(lesson, entry, estimate, `${path}.estimate`, report);
+  checkEstimate(lesson, entry, estimate, `${path}.estimate`, report, { required: false });
   const riskProblem = risk === undefined ? undefined : notOneOf(RISKS, risk);
   if (riskProblem) report(`${path}.risk`, riskProblem);
   return legalAfter(pos, move.uci, path, report);
@@ -390,16 +390,21 @@ function checkPerBand(
     report(path, `needs ${what} per rating band`);
 }
 
-/** Maia's estimate stands in for a band's share exactly where too few of some band's games reach the position. */
+/**
+ * Maia's estimate stands in for a band's share only where too few of some
+ * band's games reach the position; there it is `required`, except on a
+ * lesson's own moves, whose estimates the stats step fills in later.
+ */
 function checkEstimate(
   lesson: Lesson,
   entry: LessonPosition | SetupNode,
   estimate: readonly number[] | undefined,
   path: string,
   report: Report,
+  { required = true } = {},
 ) {
   const thin = thinInSomeBand(entry);
-  checkPerBand(lesson, estimate, SHARE, path, report, thin);
+  checkPerBand(lesson, estimate, SHARE, path, report, required && thin);
   if (estimate && !thin)
     report(path, "is only where too few of some band's games reach the position");
 }

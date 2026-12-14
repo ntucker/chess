@@ -559,7 +559,7 @@ describe('checkLesson', () => {
     ]);
   });
 
-  it("takes Maia's estimate of a move exactly where too few of some band's games reach it", () => {
+  it("takes Maia's estimate of a move only where too few of some band's games reach it", () => {
     const key = positionKey(start);
     const at = (games: number[], estimate?: number[]) =>
       checkLesson(
@@ -572,7 +572,9 @@ describe('checkLesson', () => {
     const path = `positions["${key}"].moves[0].estimate`;
 
     expect(at([500, 50], [0.4, 0.5])).toEqual([]);
-    expect(at([500, 50])).toEqual([[path, 'needs one share from 0 to 1 per rating band']]);
+    // Not filled in yet: the stats step adds it later.
+    expect(at([500, 50])).toEqual([]);
+    expect(at([500, 50], [0.4])).toEqual([[path, 'needs one share from 0 to 1 per rating band']]);
     expect(at([500, 500], [0.4, 0.5])).toEqual([
       [path, "is only where too few of some band's games reach the position"],
     ]);
