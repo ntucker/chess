@@ -20,6 +20,9 @@ export type ReviewView = GraphView &
     | 'searchTriesAgain'
     | 'tally'
     | 'accuracy'
+    | 'side'
+    | 'toSide'
+    | 'shownLine'
   > &
   /** How a game played elsewhere ended (`useReview`); the gallery's made-up games have none. */
   Partial<Pick<Review, 'ended'>>;

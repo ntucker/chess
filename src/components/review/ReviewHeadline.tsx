@@ -32,7 +32,7 @@ export function ReviewHeadline({
 }
 
 /**
- * The headline: while moves still wait for Stockfish, at the start or at
+ * The headline: on the learner's side line, its move shown's label; while moves still wait for Stockfish, at the start or at
  * one of them, that the reviews are coming in, with how far they've got;
  * at the start once they're in, the verdict on the learner's game
  * (`summaryHeadline`); at a move, its label; at a move whose search gave
@@ -48,6 +48,7 @@ function reviewHeadline(
     moments,
     accuracy,
     ended,
+    side,
     ...retried
   }: Pick<
     ReviewView,
@@ -62,9 +63,16 @@ function reviewHeadline(
     | 'moments'
     | 'accuracy'
     | 'ended'
+    | 'side'
   >,
   learner: Color,
 ) {
+  if (side?.at) {
+    const move = side.moves[side.at - 1];
+    const named = `Your line: ${shownMove(move.san, side.from + side.at)}.`;
+    if (move.quality) return { title: `${qualityLooks[move.quality].name}.`, detail: named };
+    return { title: move.failed ? 'No verdict yet.' : 'Checking your line…', detail: named };
+  }
   const move = ply > 0 ? moves[ply - 1] : undefined;
   const waiting = moves.filter(({ status }) => status === 'waiting').length;
   const coming = {

@@ -1,3 +1,5 @@
+import { Stack } from '@reactive/silk-native';
+
 import { lostPercent } from '@/analysis/quality';
 import type { Color } from '@/game/replay';
 import type { LessonId } from '@/resources/lesson';
@@ -7,22 +9,59 @@ import type { ReviewMove } from '@/review/review';
 
 import { MoveCard } from './MoveCard';
 import type { ReviewView, SideNames } from './reviewView';
+import { SideLine } from './SideLine';
 import { ReviewTally } from './Tally';
 
-/** What the review says of the move shown: its move card, or at the start each side's tally. */
-export function ReviewCard({
-  learner,
-  review,
-  lesson,
-  names,
-}: {
+/**
+ * What the review says of the move shown: its move card, or at the start
+ * each side's tally; under the learner's side line where the board shows it
+ * or the position it left.
+ */
+export function ReviewCard(props: Props) {
+  const { review } = props;
+  const { side } = review;
+  if (!side) return <GameCard {...props} />;
+  return (
+    <Stack gap="4">
+      <SideLine side={side} toSide={review.toSide} />
+      {side.at ? <SideMoveCard {...props} side={side} at={side.at} /> : <GameCard {...props} />}
+    </Stack>
+  );
+}
+
+interface Props {
   readonly learner: Color;
   readonly review: ReviewView;
   /** The lesson the game was played in, if any: "Play on from here" opens its page. */
   readonly lesson?: LessonId;
   /** What the tally calls each side (`sideNames`). */
   readonly names: SideNames;
-}) {
+}
+
+/** The side line's move the board shows, as the game's moves show: its label beside Stockfish's moves. */
+function SideMoveCard({
+  learner,
+  review,
+  lesson,
+  side,
+  at,
+}: Props & { readonly side: NonNullable<ReviewView['side']>; readonly at: number }) {
+  const move = side.moves[at - 1];
+  return (
+    <MoveCard
+      whose={move.mover === learner ? 'yours' : 'theirs'}
+      comparison={move.comparison}
+      quality={move.quality}
+      hidden={at === 1 && side.hidden ? 'until retry' : undefined}
+      playOn={playOnHref(review.shownLine, learner, lesson)}
+      pointed={review.pointed}
+      onPoint={review.point}
+    />
+  );
+}
+
+/** The game's move shown, or at the start each side's tally. */
+function GameCard({ learner, review, lesson, names }: Props) {
   const { plies, ply, moves, analyses, pointed, moment, point } = review;
   const move = ply > 0 ? moves[ply - 1] : undefined;
   if (!move) return <ReviewTally tally={review.tally} learner={learner} names={names} />;

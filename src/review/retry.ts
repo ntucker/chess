@@ -176,6 +176,8 @@ export function momentAt({
   const move = ply > 0 ? moves[ply - 1] : undefined;
   const before = ply > 0 ? analyses[ply - 1] : undefined;
   const board = screen.board ?? 'game';
+  // The side line has nothing to retry: its moves are the learner's own.
+  if (board === 'side') return { ...NOTHING, board };
   if (!move || move.mover !== learner) return { ...NOTHING, board, badge: move?.quality };
   const pos = parsePosition(plies[ply - 1].fen)!;
   const sanOf = (uci: Uci) => playMove(pos.clone(), uci)?.san ?? uci;

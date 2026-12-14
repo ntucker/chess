@@ -13,6 +13,7 @@ import { type GuideAnswer, momentAt } from '@/review/retry';
 import { reviewMoves, tally } from '@/review/review';
 import { listing } from '@/review/review.fixture';
 import { type ReviewScreen, startReview } from '@/review/screen';
+import { sideMoves } from '@/review/side';
 import { SettingsProvider } from '@/settings/SettingsProvider';
 import { themes } from '@/theme/theme';
 
@@ -118,6 +119,9 @@ function review(
     failure: () => undefined,
     retry: () => {},
     showAnswer: () => {},
+    side: undefined,
+    toSide: () => {},
+    shownLine: [],
     tryFailure: undefined,
     searchTriesAgain: () => {},
     tally: { white: tally(moves, 'white'), black: tally(moves, 'black') },
@@ -177,6 +181,42 @@ describe('ReviewPanel', () => {
       expect(host.textContent).toContain('2.Qh5');
       expect(button(host, /^Nf3/)).toBeDefined();
       expect(button(host, /^Nc3/)).toBeDefined();
+    });
+  });
+
+  it("shows the side line's move on the board judged, and steps along it or back to the game", () => {
+    // Off 2.Qh5, the learner's own 2.Nf3 Nc6.
+    const line = [...LINE.slice(0, 2), 'g1f3', 'b8c6'];
+    const plies = replay(line);
+    const side = {
+      from: 2,
+      at: 1,
+      hidden: false,
+      moves: sideMoves({
+        plies,
+        analyses: [...SEARCHED.slice(0, 3), listing(['b8c6', 0.55])],
+        from: 2,
+        learner: 'black',
+        book: () => new Map(),
+        failed: () => false,
+      }),
+    };
+    const toSide = jest.fn();
+    render(review(2, [0, 1, 2], { side, toSide }), (host) => {
+      expect(heading(host)).toBe('Best move.');
+      expect(host.textContent).toContain('Your line: 2.Nf3.');
+      // Stockfish's other move from the same position.
+      expect(button(host, /^Nc3/)).toBeDefined();
+      act(() => button(host, /^Nc6/)!.click());
+      expect(toSide).toHaveBeenCalledWith(2);
+      act(() => button(host, /^Back to the game/)!.click());
+      expect(toSide).toHaveBeenCalledWith(0);
+    });
+    // Back at the position it left, the game's move shows, and the line waits to go back onto.
+    render(review(2, [0, 1, 2], { side: { ...side, at: undefined }, toSide }), (host) => {
+      expect(host.textContent).not.toContain('Your line:');
+      expect(button(host, /^2\.Nf3/)?.getAttribute('aria-selected')).not.toBe('true');
+      expect(button(host, /^Back to the game/)).toBeUndefined();
     });
   });
 

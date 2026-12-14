@@ -80,4 +80,61 @@ describe('reviewReducer', () => {
     expect(back.tries).toBe(answered.tries);
     expect(back.shown).toBe(answered.shown);
   });
+
+  it("plays the game's own move on in the game, and any other in a side line", () => {
+    const atStart = reviewReducer(initialReview, { type: 'goto', ply: 2 });
+    // 2.Nf3 is the game's: the board steps on.
+    expect(reviewReducer(atStart, { type: 'explore', uci: 'g1f3' })).toEqual(
+      reviewReducer(atStart, { type: 'goto', ply: 3 }),
+    );
+    // 2.Bc4 isn't: a side line from the position after 1...e5.
+    const side = [
+      { type: 'explore', uci: 'f1c4' },
+      { type: 'explore', uci: 'f8c5' },
+    ] as const;
+    const played = side.reduce(reviewReducer, atStart);
+    expect([played.ply, played.board, played.side]).toEqual([
+      2,
+      'side',
+      { from: 2, moves: ['f1c4', 'f8c5'], at: 2 },
+    ]);
+  });
+
+  it('steps along the side line, and back to the game, whose moves the arrows follow again', () => {
+    const played = [
+      { type: 'goto', ply: 2 },
+      { type: 'explore', uci: 'f1c4' },
+      { type: 'explore', uci: 'f8c5' },
+    ] as const;
+    const onSide = played.reduce(reviewReducer, initialReview);
+    const back = reviewReducer(onSide, { type: 'side', at: 1 });
+    expect(back.side?.at).toBe(1);
+    // Its own move again goes on along it.
+    expect(reviewReducer(back, { type: 'explore', uci: 'f8c5' }).side).toEqual(onSide.side);
+    // Another cuts it there.
+    expect(reviewReducer(back, { type: 'explore', uci: 'g8f6' }).side?.moves).toEqual([
+      'f1c4',
+      'g8f6',
+    ]);
+    // Back past its first move: the game's position it left, still kept.
+    const game = reviewReducer(back, { type: 'side', at: 0 });
+    expect([game.ply, game.board, game.side?.moves]).toEqual([2, undefined, ['f1c4', 'f8c5']]);
+    expect(reviewReducer(back, { type: 'goto', ply: 2 })).toEqual(game);
+    // From there the game's move steps on in the game.
+    expect(reviewReducer(game, { type: 'explore', uci: 'g1f3' }).ply).toBe(3);
+    // And the side line's first move goes back onto it.
+    expect(reviewReducer(game, { type: 'explore', uci: 'f1c4' }).side).toEqual({
+      ...onSide.side,
+      at: 1,
+    });
+  });
+
+  it('starts a side line with the try or answer the board shows, and not on a retry', () => {
+    const retrying = [{ type: 'goto', ply: 3 }, { type: 'retry' }] as const;
+    const retry = retrying.reduce(reviewReducer, initialReview);
+    expect(reviewReducer(retry, { type: 'explore', uci: 'f1c4' })).toBe(retry);
+    const tried = reviewReducer(retry, { type: 'try', uci: 'f1c4' });
+    const played = reviewReducer(tried, { type: 'explore', uci: 'f8c5', shown: 'f1c4' });
+    expect([played.ply, played.side]).toEqual([2, { from: 2, moves: ['f1c4', 'f8c5'], at: 2 }]);
+  });
 });
