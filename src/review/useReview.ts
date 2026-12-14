@@ -5,7 +5,7 @@ import { use, useEffect, useMemo, useReducer } from 'react';
 
 import type { BookLabel } from '@/analysis/quality';
 import { useHeldState } from '@/context/inFront';
-import { type FinalAnalysis, finalOnly, isFinal } from '@/evaluation/evaluation';
+import { type FinalAnalysis, finalOnly } from '@/evaluation/evaluation';
 import { clampPly } from '@/game/game';
 import { captures } from '@/game/material';
 import { analyze, type Color, legalMoveCountAt, type Ply, replay } from '@/game/replay';
@@ -16,7 +16,13 @@ import { useRowVerdicts } from '@/lesson/useRowVerdicts';
 import { lessonView } from '@/lesson/view';
 import { playedLesson } from '@/opportunity/saved';
 import type { SavedProgress } from '@/progress/progress';
-import { analysisError, getAnalysis, storedAnalyses, useSearch } from '@/resources/analysis';
+import {
+  analysisError,
+  getAnalysis,
+  searchState,
+  storedAnalyses,
+  useSearch,
+} from '@/resources/analysis';
 import { LessonIndexContext } from '@/resources/lesson';
 import { getProgress } from '@/resources/progress';
 import { useSavedSetups } from '@/resources/savedSetups';
@@ -183,11 +189,10 @@ export function useReview({ moves, learner, lesson, guessed, opensAt, ended }: R
   const next = nextSearch({ moves: judged, book, analyses, learner, dwelt, failed });
   // Once every move is judged, where the guide's rows lead, as the lesson judges them:
   // each not yet final whose search didn't give up.
-  const rowSearch = unjudged.find(
-    (line) =>
-      !isFinal(storedAnalyses(ctrl, REVIEW_ENGINE, [line], state)[0]) &&
-      !analysisError(ctrl, REVIEW_ENGINE, line, state),
-  );
+  const rowSearch = unjudged.find((line) => {
+    const searched = searchState(ctrl, REVIEW_ENGINE, line, state);
+    return searched === 'none' || searched === 'started';
+  });
   const searched =
     moment.searching !== undefined
       ? tryLines[moment.searching]
@@ -280,8 +285,8 @@ export type Review = ReturnType<typeof useReview>;
  * (`useRowVerdicts`, from `before`, that position's final analysis) and
  * marked by the learner's `progress`; none without a `theory`. `lesson` is
  * as the lesson screen plays it (`playedLesson`). With it, `unjudged`: the
- * lines to where the list's rows without a verdict lead, whose search judges
- * them.
+ * lines to where the list's rows without a verdict lead; searched, each
+ * gives its row a verdict.
  */
 function useShownTheory({
   lesson,

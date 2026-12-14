@@ -19,8 +19,8 @@ import { useHeldState } from '@/context/inFront';
 import { useNeedsStockfish } from '@/engine/demand';
 import { dropMove, parsePositionKey } from '@/game/replay';
 import { type GameStore, useGame, useShownLine } from '@/game/useGame';
-import { finalOnly, isFinal } from '@/evaluation/evaluation';
-import { analysisError, storedAnalyses, useAnalysis, useSearch } from '@/resources/analysis';
+import { finalOnly } from '@/evaluation/evaluation';
+import { analysisError, searchState, useAnalysis, useSearch } from '@/resources/analysis';
 import { payoffReplies } from '@/opportunity/cue';
 import { gameOpponent, useWarmOpponent } from '@/resources/opponent';
 import { hasMark, UNTOUCHED } from '@/progress/progress';
@@ -364,13 +364,9 @@ export function useLesson(
     ply === 0 ||
     game.quality !== undefined ||
     analysisError(ctrl, 'stockfish', shownLine.slice(0, -1), state) !== undefined;
-  const judging = verdictSearch(shown, rareShown, final && labelled, (uci) => {
-    const line = lineAfter(uci);
-    const [after] = storedAnalyses(ctrl, 'stockfish', [line], state);
-    if (isFinal(after)) return 'final';
-    if (analysisError(ctrl, 'stockfish', line, state)) return 'failed';
-    return after ? 'started' : 'none';
-  });
+  const judging = verdictSearch(shown, rareShown, final && labelled, (uci) =>
+    searchState(ctrl, 'stockfish', lineAfter(uci), state),
+  );
   useSearch('stockfish', judging ? lineAfter(judging) : null);
   const frames = useMemo(
     () =>

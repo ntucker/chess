@@ -102,7 +102,7 @@
  * - Rare candidates (`Candidate.rare`) are left off the list, which shows
  *   them only when asked, and off the board's arrows; Stockfish's best isn't
  *   tagged on one either. Only a preview of one, or dragging its piece,
- *   draws it.
+ *   draws it. A reviewed game's move (`played`) is listed even where rare.
  * - In Explore, the list says what each move does for the opportunities,
  *   on either side's turn: an opened guide's trap steps, and away from the
  *   moves that pick the opening (`listsOtherSteps`), the way to it and to
@@ -122,6 +122,7 @@
 import { type EngineVerdict, isMistake, type MoveQuality } from '@/analysis/quality';
 import { lastStep, parsePositionKey } from '@/game/replay';
 import { type Acts, type Cue, followedTo, payoffAt } from '@/opportunity/cue';
+import type { SearchState } from '@/resources/analysis';
 import type { Settings } from '@/settings/settings';
 
 import { cached } from './cache';
@@ -220,7 +221,7 @@ export type ShownPlayback = ShownIdea & { readonly idea: PlayedBack };
 export interface Guidance {
   /** The candidate list. */
   readonly candidates: readonly Candidate[];
-  /** The rare candidates, which the list shows only when asked. */
+  /** The rare candidates the list shows only when asked: all but the move `played`. */
   readonly rare: readonly Candidate[];
   /** The candidate to look at first (`mainCandidate`), drawn and listed as the main one. */
   readonly main?: Candidate;
@@ -398,9 +399,6 @@ export const topMistakes = (
 export const listsTopMoves = (view: LessonView, mode: LessonMode) =>
   mode === 'explore' && view.place !== 'inside';
 
-/** How far Stockfish has got with where a candidate leads, for `verdictSearch`. */
-export type Searched = 'none' | 'started' | 'final' | 'failed';
-
 /**
  * The row to search where it leads next, for its verdict: one Stockfish
  * rates, listed or pointed at or dragged, whose verdict is missing or is a
@@ -416,7 +414,7 @@ export function verdictSearch(
   shown: Guidance,
   rareShown: boolean,
   ready: boolean | undefined,
-  searchOf: (uci: Uci) => Searched,
+  searchOf: (uci: Uci) => SearchState,
 ): Uci | undefined {
   const { verdicts } = shown;
   if (!ready || !verdicts) return undefined;
@@ -634,7 +632,8 @@ export function guidance(input: GuidanceInput): Guidance {
   return {
     candidates,
     rare: withRare.filter((row) => !listed(row)),
-    main: mainCandidate(candidates),
+    // The main row is a common one, never a rare one listed as played.
+    main: mainCandidate(candidates.filter(({ rare }) => !rare)),
     preview,
     notes,
     pointable,
