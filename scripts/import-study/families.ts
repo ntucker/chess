@@ -9,8 +9,6 @@
  * search never asked about (London 6.Qa4: hundreds), so even after `yarn
  * setups` it waits on the explorer's rate limit.
  */
-import { join } from 'node:path';
-
 import { Chess } from 'chessops/chess';
 import { makeFen } from 'chessops/fen';
 
@@ -35,13 +33,12 @@ import { args, flag, numberedAfter, write } from './cli';
 import { startOf } from './engineCheck';
 import { FIND_BAND, positionHost, settleFind } from './finderHost';
 import { setupLines } from './guideSetups';
+import { lessonFile } from './paths';
 import { readLessonFile } from './register';
 
 const USAGE =
   'Usage: yarn families <lesson> [--band 1400] [--examples 3] [--json] [--out report.md]\n' +
   '       yarn families --from "<moves>" --side white|black [--band 1400] [--engines 4] [--examples 3] [--json] [--out report.md]';
-
-const ROOT = join(__dirname, '../..');
 
 /** Where the report's set-ups come from: their trees, from `start`, and the side they are for. */
 interface Source {
@@ -57,7 +54,7 @@ async function main() {
   const examples = Number(flag('examples') ?? 3);
   const rating = Number(flag('band') ?? FIND_BAND);
   const source = lessonId
-    ? lessonSource(readLessonFile(join(ROOT, `assets/lessons/${lessonId}.json`)), rating)
+    ? lessonSource(readLessonFile(lessonFile(lessonId)), rating)
     : from !== undefined
       ? await movesSource(
           from,

@@ -134,6 +134,7 @@ import {
 import { type Reconsider, reconsiderPage, reconsiderReport, report, sourceReport } from './report';
 import { nodeStockfish } from './stockfish';
 import { compactStores, LOCAL_STORE_ROOT } from './answerStore';
+import { lessonFile, ROOT } from './paths';
 import { refuseLegacyFiles } from './migrateAnswers';
 import {
   parseStudy,
@@ -155,7 +156,6 @@ import {
 import { noteTranspositions } from './transpositions';
 import { wikibooksPgn } from './wikibooks';
 
-const ROOT = join(__dirname, '../..');
 const INDEX_FILE = join(ROOT, 'assets/lessons/index.json');
 
 /** Each lesson's traps that lost their mark or had their verdict corrected, as a page for a person (`reconsiderPage`). */
@@ -400,7 +400,7 @@ async function main() {
   const unmarkedNow = unmarked.filter(({ mark }) => !markedIds.has(mark));
   if (unmarkedNow.length > 0) console.log(reconsiderReport(unmarkedNow));
   const reconsider = reconsiderPage(lesson, unmarkedNow, engineReport?.verdicts ?? []);
-  writeLesson(join(ROOT, `assets/lessons/${lesson.id}.json`), lesson);
+  writeLesson(lessonFile(lesson.id), lesson);
   writeFileSync(join(ROOT, `assets/lessons/${lesson.id}.d.json.ts`), LESSON_DECLARATION);
   writeReconsider(lesson.id, reconsider);
   writeFileSync(registryFile, registry);

@@ -6,8 +6,9 @@ import { join } from 'node:path';
 
 import { lessonIndex } from '@/lesson/openings';
 
+import { ROOT } from './paths';
 import { indexedLessons, writeIndex } from './register';
 
-const INDEX = join(__dirname, '../../assets/lessons/index.json');
+const INDEX = join(ROOT, 'assets/lessons/index.json');
 
 writeIndex(INDEX, lessonIndex(indexedLessons(INDEX)));
