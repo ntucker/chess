@@ -23,6 +23,7 @@ import { existsSync, readdirSync, renameSync, rmSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 import { appendLine, readLines, writeLines } from './jsonLines';
+import { ROOT } from './paths';
 
 /**
  * Which answer to one question stands. Lichess's counts are records of a
@@ -210,7 +211,7 @@ export type StoreKind = keyof typeof STORE_KINDS;
 export const STORE_ROOT = join(__dirname, 'answers/store');
 
 /** Where a run with no lesson to rebuild keeps its stores: under .cache, which git ignores. */
-export const LOCAL_STORE_ROOT = join(__dirname, '../../.cache/answers');
+export const LOCAL_STORE_ROOT = join(ROOT, '.cache/answers');
 
 /** The directory of the store of `kind` asked under `settings`. */
 export const storeDir = (kind: StoreKind, settings: string, root = STORE_ROOT) =>
