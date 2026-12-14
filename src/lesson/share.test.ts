@@ -26,9 +26,9 @@ describe('moveGames and positionGames', () => {
 });
 
 describe('measuredIn', () => {
-  const at = (games: number[] | undefined, move: Partial<LessonMove>) => ({
+  const at = (total: number[] | undefined, move: Partial<LessonMove>) => ({
     variation: 'v',
-    ...(games && { games }),
+    ...(total && { games: total }),
     moves: [{ uci: 'e2e4', ...move }],
   });
 
