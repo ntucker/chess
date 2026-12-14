@@ -420,11 +420,13 @@ export function useLessonScreen({
   // (Stockfish's, the opportunities', a lone guide move's), asked at the board's
   // position where the list would show them. The openings being picked list
   // without counts, in the index's order (`withOpenings`), so none is asked there;
-  // nor before the deferred `stepSources` say which rows are traps' counted replies.
+  // nor, in a picked lesson, before the deferred `stepSources` say which rows are
+  // traps' counted replies.
+  const stepsIn = !picked || stepSources !== undefined;
   const live = useLichessShares(
     shownLine,
     explorerBand(opponent),
-    !picking && stepSources !== undefined && asksShares(listed, guidance.steps),
+    !picking && stepsIn && asksShares(listed, guidance.steps),
   );
   const moves: LessonScreenModel['moves'] = list && { ...list, loadingMove, live };
 
