@@ -15,7 +15,7 @@ import { isObject, parseStoredObject } from '@/context/storage';
 import { lastStep, playMove } from '@/game/replay';
 import { cached } from '@/lesson/cache';
 import { findPlays, thousandths, writeFinds } from '@/lesson/finds';
-import { bandRatings, type Lesson, type PositionKey, type Uci } from '@/lesson/lesson';
+import type { Lesson, PositionKey, Uci } from '@/lesson/lesson';
 import {
   type GuideLine,
   type GuideLines,
@@ -27,7 +27,7 @@ import {
   walkedLines,
 } from '@/lesson/opportunityGuide';
 import { guideMove } from '@/lesson/select';
-import { RATING_BANDS } from '@/lichess/explorer';
+import { bandRatings, RATING_BANDS } from '@/lichess/explorer';
 import { MAIA_RATINGS } from '@/maia/ratings';
 
 import { findScore, rankBy } from './finder';
@@ -422,13 +422,10 @@ export function bySource(setups: readonly SavedSetup[]): SavedGroup[] {
 export const sourceId = (source: ReplySource) =>
   source.from === 'lichess' ? `lichess ${source.band}` : `maia ${source.rating}`;
 
-/** A lichess band's ratings, in words: "1400–1599". */
-export const bandRated = (band: number) => bandRatings(RATING_BANDS, RATING_BANDS.indexOf(band));
-
 /** Whose replies `source` counts or estimates, in a tooltip's words. */
 export function sourceShares(source: ReplySource) {
   if (source.from === 'lichess') {
-    return `Counted: how often lichess players rated ${bandRated(source.band)} play each move, from lichess's opening explorer with your account.`;
+    return `Counted: how often lichess players rated ${bandRatings(source.band)} play each move, from lichess's opening explorer with your account.`;
   }
   return `Estimates: how often players rated about ${source.rating} play each move is Maia ${source.rating}'s guess, not counted games.`;
 }

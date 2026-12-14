@@ -9,8 +9,17 @@ import { parsePositionKey, recordedMove } from '@/game/replay';
 import type { PositionKey } from '@/lesson/lesson';
 import type { MoveCounts } from '@/opportunity/walk';
 
-/** The explorer's bands the app reads (see `ratingBandIndex`), each counting ratings up to the next. */
+/** The explorer's bands the app reads (see `ratingBandIndex`), each one of its rating groups (`bandRatings`). */
 export const RATING_BANDS = [1000, 1200, 1400, 1600, 1800];
+/** The explorer's rating groups, each of which counts ratings up to the next's. */
+const RATING_GROUPS = [0, 1000, 1200, 1400, 1600, 1800, 2000, 2200, 2500];
+
+/** The ratings the explorer's band `band` counts, in words: "1400–1599", "1800–1999", or "2500 and up". */
+export function bandRatings(band: number): string {
+  const next = RATING_GROUPS[RATING_GROUPS.indexOf(band) + 1];
+  return next === undefined ? `${band} and up` : `${band}–${next - 1}`;
+}
+
 /** Bullet games are left out: they are played too fast to say what players choose. */
 export const SPEEDS = ['blitz', 'rapid', 'classical'];
 

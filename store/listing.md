@@ -73,7 +73,7 @@ every image in `screenshots/`, in name order.
   sign-in itself, then the opening explorer's counts for the positions the finder and the lesson's
   move list ask about, sent with the token the sign-in gave. The username and token stay on the
   device, and go only to lichess, the service the user chose to sign in to, which Play's form treats
-  as a user-initiated transfer rather than sharing. The opportunities a user saves (their moves and the numbers the finder measured) and the
-  chess.com name a user keeps on Import stay on the device, like settings and progress, and are sent
-  only as the player name of an import.
+  as a user-initiated transfer rather than sharing. The opportunities a user saves (their moves and
+  the numbers the finder measured) and the chess.com name a user keeps on Import stay on the device,
+  like settings and progress, and are sent only as the player name of an import.
 - **Government apps**, **Financial features**, **Health**, **News**: not applicable (No).

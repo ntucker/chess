@@ -109,6 +109,31 @@ describe('useLichessShares', () => {
     expect(mockShares).not.toHaveBeenCalled();
   });
 
+  it('asks only where the board rests when the last answer comes', async () => {
+    signIn(ACCOUNT);
+    const answers: (() => void)[] = [];
+    jest.spyOn(explorer.getExplorerCounts, 'fetch').mockImplementation(
+      (band, key) =>
+        new Promise((resolve) => {
+          asked.push([band, key]);
+          answers.push(() => resolve({ band, position: key, counts: { a7a6: 600 }, total: 1000 }));
+        }),
+    );
+    await render(true, true, LINE.slice(0, -2));
+    await settle();
+    // The board rests on two positions while lichess hasn't answered the first.
+    await render(true, true, LINE.slice(0, -1));
+    await settle();
+    await render();
+    await settle();
+    expect(asked).toEqual([[1400, lineKeys(LINE).at(-3)]]);
+    await act(async () => answers[0]());
+    expect(asked).toEqual([
+      [1400, lineKeys(LINE).at(-3)],
+      [1400, KEY],
+    ]);
+  });
+
   it("gives Maia's estimate for the band where too few games reach the position", async () => {
     signIn(ACCOUNT);
     counted({ a7a6: 30 }, 40);

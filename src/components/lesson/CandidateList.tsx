@@ -23,7 +23,7 @@ import { candidateTone } from '@/lesson/drawings';
 import { shownRows } from '@/lesson/guidance';
 import type { PositionKey, Uci } from '@/lesson/lesson';
 import type { TrapStep } from '@/lesson/opportunityGuide';
-import { bookLabel, type Candidate } from '@/lesson/select';
+import { bookLabel, type Candidate, type LiveShares, rowShare } from '@/lesson/select';
 import { sourceShares } from '@/opportunity/saved';
 import { hovers, keyboardFocused } from '@/board/pointer';
 import { Eyebrow, useLabelled } from '@/components/Eyebrow';
@@ -88,6 +88,8 @@ interface Props {
   readonly stepRows?: readonly Candidate[];
   /** Rare candidates, listed after the others while `rareShown`. */
   readonly rare: readonly Candidate[];
+  /** The shares asked for at the position for rows the guide doesn't count (`rowShare`). */
+  readonly live?: LiveShares;
   readonly rareShown: boolean;
   /** The learner shows or hides the rare rows. */
   readonly onShowRare: (shown: boolean) => void;
@@ -175,6 +177,7 @@ export function CandidateList({
   stepRows = [],
   rare,
   rareShown,
+  live,
   onShowRare,
   main,
   pointed,
@@ -191,19 +194,20 @@ export function CandidateList({
   const rows = shownRows({ candidates, engineBest, stepRows, rare, rareShown });
   // The guide's rows shown, whose shares are of the games at the position.
   const guideCount = candidates.length + (rareShown ? rare.length : 0);
-  const sharedRows = rows.filter(({ share }) => share !== undefined).length;
-  const firstRowShare = rows.findIndex(({ share }) => share !== undefined);
-  // Rows' shares show where they offer a choice: the guide's more than one row, or more
-  // than one row with a share (rows past the guide's counts take lichess's: `withLiveShares`).
+  const shares = rows.map((row) => rowShare(row, live));
+  const sharedRows = shares.filter(({ share }) => share !== undefined).length;
+  const firstRowShare = shares.findIndex(({ share }) => share !== undefined);
+  // Rows' shares show where they offer a choice: the guide's more than one row, or more than one row with a share.
   const listShares = (guideCount > 1 && sharedRows > 0) || sharedRows > 1;
-  // An opened guide's reply shows its share wherever it is listed: how likely the trap is.
-  // Each share's tip names whose games it counts.
-  const rowShares = rows.map(({ move, share, shareFrom }) => {
+  // An opened guide's reply shows its share wherever it is listed (how likely the trap is), over a
+  // share asked for live, as the guide says it. Each share's tip names whose games it counts.
+  const rowShares = rows.map(({ move }, n) => {
+    const { share, from } = shares[n];
     const step = steps?.get(move.uci);
-    if (listShares && share !== undefined) {
-      return { share, tip: shareFrom ? sourceShares(shareFrom) : shareTip };
-    }
     const reply = step?.kind === 'reply' ? step.share : undefined;
+    if (listShares && share !== undefined && !(from && reply !== undefined)) {
+      return { share, tip: from ? sourceShares(from) : shareTip };
+    }
     return { share: reply, tip: reply === undefined ? undefined : (replyShareTip ?? shareTip) };
   });
   const firstShare = rowShares.findIndex(({ share }) => share !== undefined);

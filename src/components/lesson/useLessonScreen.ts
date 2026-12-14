@@ -38,6 +38,7 @@ import {
   type StepSources,
 } from '@/lesson/opportunityGuide';
 import {
+  asksShares,
   bandPlayers,
   type Candidate,
   candidates,
@@ -57,6 +58,7 @@ import {
   type NotePlace,
 } from '@/lesson/view';
 import { rowFamily } from '@/opportunity/families';
+import { useLichessShares } from '@/lichess/useLichessShares';
 import { MAIA_RATINGS } from '@/maia/ratings';
 import type { Cue } from '@/opportunity/cue';
 import {
@@ -438,7 +440,16 @@ export function useLessonScreen({
     loading && list && shownRows(list).some(({ move }) => move.uci === pendingMove)
       ? pendingMove
       : undefined;
-  const moves: LessonScreenModel['moves'] = list && { ...list, loadingMove };
+  // With a lichess account, the shares of rows the lesson counts no games for
+  // (Stockfish's, the opportunities', a lone guide move's), asked at the board's
+  // position where the list would show them.
+  const live = useLichessShares(
+    shownLine,
+    view.key,
+    explorerBand(opponent),
+    !!list && asksShares(shownRows(list)),
+  );
+  const moves: LessonScreenModel['moves'] = list && { ...list, loadingMove, live };
 
   const { pastGuide, news, ...headline } = describeStatus(view, {
     picking,

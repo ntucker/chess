@@ -115,12 +115,6 @@ export function ratingBandIndex(ratingBands: readonly number[], rating: number):
   return Math.max(index, 0);
 }
 
-/** The ratings the band at `index` of `ratingBands` counts, in words: "1400–1599", or "1800 and up" for the top one. */
-export function bandRatings(ratingBands: readonly number[], index: number): string {
-  const next = ratingBands[index + 1];
-  return next === undefined ? `${ratingBands[index]} and up` : `${ratingBands[index]}–${next - 1}`;
-}
-
 /** `data` as a lesson, refusing a file written in another format. */
 export function readLesson(data: unknown): Lesson {
   const format = (data as { format?: unknown } | null)?.format;

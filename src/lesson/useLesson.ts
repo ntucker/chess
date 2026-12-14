@@ -29,7 +29,6 @@ import {
   useSearch,
 } from '@/resources/analysis';
 import { payoffReplies } from '@/opportunity/cue';
-import { useLichessShares } from '@/lichess/useLichessShares';
 import { gameOpponent, useWarmOpponent } from '@/resources/opponent';
 import { hasMark, UNTOUCHED } from '@/progress/progress';
 import { LessonIndexContext } from '@/resources/lesson';
@@ -71,14 +70,7 @@ import { keptOpportunities, lessonOpportunities } from './opportunities';
 import { samePointer } from './peek';
 import { beforeSideMoves, moveKinds, opponentPlays } from './practice';
 import type { ScreenStore } from './screen';
-import {
-  bookMoves,
-  type Candidate,
-  engineCandidates,
-  explorerBand,
-  sharesShown,
-  withLiveShares,
-} from './select';
+import { bookMoves, type Candidate, engineCandidates } from './select';
 import { lessonView, type NotePlace, type OpportunityPreview, type Pointer, preview } from './view';
 
 /** No moves that serve an opportunity, the same each render. */
@@ -303,17 +295,6 @@ export function useLesson(
     () => stepRows(key, steps, [...view.candidates, ...top]),
     [key, steps, view.candidates, top],
   );
-  // Rows the lesson counts no games for (Stockfish's, the opportunities'):
-  // with a lichess account, their shares at the board's position, asked live
-  // where the list would show them (`CandidateList`: more than one row's).
-  const live = useLichessShares(
-    shownLine,
-    key,
-    explorerBand(opponent),
-    sharesShown(view.candidates, [...top, ...added]),
-  );
-  const sharedTop = useMemo(() => withLiveShares(top, live), [top, live]);
-  const sharedAdded = useMemo(() => withLiveShares(added, live), [added, live]);
   // The rows Stockfish judges: the guide's, those of moves that serve an
   // opportunity, and its own top moves that are a trap's mistake, whose
   // badge says what the mistake costs.
@@ -363,11 +344,11 @@ export function useLesson(
         lifted,
         pointed,
         playing: played,
-        engine: { best, top: sharedTop, final, verdicts },
+        engine: { best, top, final, verdicts },
         refutation,
         quality,
         steps: shownSteps,
-        stepRows: sharedAdded,
+        stepRows: added,
       }),
     [
       view,
@@ -379,13 +360,13 @@ export function useLesson(
       pointed,
       played,
       best,
-      sharedTop,
+      top,
       final,
       verdicts,
       refutation,
       quality,
       shownSteps,
-      sharedAdded,
+      added,
     ],
   );
   // The cue is felt as it lands: when the opponent plays the mistake, not

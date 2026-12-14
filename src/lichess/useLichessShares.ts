@@ -1,5 +1,5 @@
 import { useCache, useController, useDLE, useQuery } from '@data-client/react';
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { useSettled } from '@/components/useSettled';
 import { useInFront } from '@/context/inFront';
@@ -21,7 +21,9 @@ export const SETTLE_MS = 600;
  * Maia's estimate for the band stands in, as in the finder
  * (`estimateSource`). It asks only while its screen is in front, and about a
  * position the board moved to only once it has stayed there `SETTLE_MS`,
- * since lichess answers one request at a time.
+ * since lichess answers one request every 2.5 s (`pacedExplorer`). One
+ * question waits at a time: positions the board rests on meanwhile aren't
+ * asked, only the one it is on when the answer comes.
  */
 export function useLichessShares(
   line: readonly Uci[],
@@ -38,12 +40,29 @@ export function useLichessShares(
   const thin = replies?.thin === true;
   const rating = maiaForBand(band);
   const estimated = useCache(getMaiaShares, ...(thin ? ([rating, line] as const) : [null]));
+  // Whether a question waits, and whether the board rested on a position meanwhile,
+  // which `retries` asks about once the answer comes.
+  const waiting = useRef(false);
+  const passed = useRef(false);
+  const [retries, retry] = useState(0);
   // An effect, not useFetch, which fetches during render: the web export pre-renders screens.
   useEffect(() => {
     if (!reads || !inFront || !settled) return;
-    if (thin) void ctrl.fetchIfStale(getMaiaShares, rating, line);
-    else void ctrl.fetchIfStale(getExplorerCounts, band, key);
-  }, [ctrl, reads, inFront, settled, thin, band, key, rating, line]);
+    if (waiting.current) {
+      passed.current = true;
+      return;
+    }
+    waiting.current = true;
+    const answered = () => {
+      waiting.current = false;
+      if (passed.current) retry((n) => n + 1);
+      passed.current = false;
+    };
+    const asked = thin
+      ? ctrl.fetchIfStale(getMaiaShares, rating, line)
+      : ctrl.fetchIfStale(getExplorerCounts, band, key);
+    asked.then(answered, answered);
+  }, [ctrl, reads, inFront, settled, thin, band, key, rating, line, retries]);
   // The same shares while the answers are, so the rows built from them hold through re-renders.
   return useMemo((): LiveShares | undefined => {
     if (!replies) return undefined;

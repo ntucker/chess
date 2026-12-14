@@ -9,7 +9,7 @@ import type { SquareName } from 'chessops/types';
 import type { BookLabel, BookLabels } from '@/analysis/quality';
 import { type AnalysisLine, type MoveChange, moveChange } from '@/evaluation/evaluation';
 import { parsePositionKey, playLine, playMove, positionKey } from '@/game/replay';
-import { RATING_BANDS } from '@/lichess/explorer';
+import { bandRatings, RATING_BANDS } from '@/lichess/explorer';
 import { describeOpponent, isMaia, type Opponent } from '@/opponent/opponent';
 import type { Replies, ReplySource } from '@/opportunity/walk';
 import { listed } from '@/words';
@@ -20,7 +20,6 @@ import {
   type LessonPosition,
   type PositionKey,
   ratingBandIndex,
-  bandRatings,
   type SetupMove,
   type SetupNode,
   type Uci,
@@ -62,12 +61,6 @@ export interface Candidate {
    * undefined when the band has no games for this move or for any of them.
    */
   readonly share?: number;
-  /**
-   * Where `share` comes from when the lesson doesn't count the move and the
-   * board's position was asked about since (`withLiveShares`): lichess's
-   * explorer, or Maia's estimate where too few games reach the position.
-   */
-  readonly shareFrom?: ReplySource;
   /**
    * An opponent's move played under `RARE_SHARE` of the time, in a long list
    * (see `rareLast`): the list shows it only when asked, and the board's
@@ -232,35 +225,31 @@ export interface LiveShares extends Pick<Replies, 'shares'> {
   readonly source: ReplySource;
 }
 
-/**
- * `rows` with a share where they lack one, from `live`, the shares asked for
- * at their position: a move `live` lacks wasn't played (0). Example: past the
- * guide, Stockfish's rows take lichess's counts for the opponent's band.
- */
-export function withLiveShares(
-  rows: readonly Candidate[],
-  live: LiveShares | undefined,
-): readonly Candidate[] {
-  if (!live || !lacksShare(rows)) return rows;
-  return rows.map((row) =>
-    row.share === undefined
-      ? { ...row, share: live.shares[row.move.uci] ?? 0, shareFrom: live.source }
-      : row,
-  );
+/** A row's share as the list shows it, and whose games it counts where not the guide's. */
+export interface RowShare {
+  readonly share?: number;
+  readonly from?: ReplySource;
 }
 
-/** Whether some of `rows` has no share. */
-const lacksShare = (rows: readonly Candidate[]) => rows.some(({ share }) => share === undefined);
+/**
+ * `row`'s share at its position: the guide's count, else `live`'s, the shares
+ * asked for there, where a move missing wasn't played (0). Where too few games
+ * reach the position (`MIN_GAMES`), `live` is Maia's estimate and every row
+ * takes it, so one source ranks them. Example: past the guide, Stockfish's
+ * rows take lichess's counts for the opponent's band.
+ */
+export function rowShare({ move, share }: Candidate, live: LiveShares | undefined): RowShare {
+  if (!live || (share !== undefined && live.source.from === 'lichess')) return { share };
+  return { share: live.shares[move.uci] ?? 0, from: live.source };
+}
 
 /**
- * Whether live shares (`withLiveShares`) would fill some of `added`, the rows
- * listed after the guide's `candidates`, and the list would show them: more
- * than one of its rows would have a share. Example: beside a guide's lone,
- * uncounted move, Stockfish's best alone would get one, so there is nothing to ask.
+ * Whether to ask for live shares (`rowShare`) for `rows`, the list's: some
+ * has none, and more than one is listed, so the list would show every row's.
+ * Example: a guide's lone, uncounted move beside Stockfish's best.
  */
-export const sharesShown = (candidates: readonly Candidate[], added: readonly Candidate[]) =>
-  lacksShare(added) &&
-  added.length + candidates.filter(({ share, rare }) => share !== undefined && !rare).length > 1;
+export const asksShares = (rows: readonly Candidate[]) =>
+  rows.length > 1 && rows.some(({ share }) => share === undefined);
 
 /** The lichess explorer's band (`RATING_BANDS`) for `opponent`, as `opponentBand` picks a lesson's. */
 export const explorerBand = (opponent: Opponent) =>
@@ -295,13 +284,13 @@ export function shareSource(lesson: Lesson, opponent: Opponent): string | undefi
 
 /**
  * The players `opponentBand` counts, in words: "Lichess players rated
- * 1400–1599" (1500's band), or "rated 1800 and up" for the top band
+ * 1400–1599" (1500's band), or "rated 1800–1999" for the top band
  * (Patricia's and Stockfish's). Undefined when the lesson has no counts.
  */
 export function bandPlayers(lesson: Lesson, opponent: Opponent): string | undefined {
   const band = opponentBand(lesson, opponent);
   if (!lesson.popularity || band === undefined) return undefined;
-  return `Lichess players rated ${bandRatings(lesson.popularity.ratingBands, band)}`;
+  return `Lichess players rated ${bandRatings(lesson.popularity.ratingBands[band])}`;
 }
 
 /** A variation with its id. */
