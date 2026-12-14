@@ -2,14 +2,13 @@ import { describe, expect, it } from '@jest/globals';
 import { parseFen } from 'chessops/fen';
 import { makeSquare } from 'chessops/util';
 
-import type { Square } from './drawing';
 import { type Pieces, playsPreview, previewLayer, samePlacement } from './preview';
 
 /** The pieces of a FEN's board. */
 function pieces(fen: string): Pieces {
   const { board } = parseFen(fen).unwrap();
   return new Map(
-    [...board].map(([square, { role, color }]) => [makeSquare(square) as Square, { role, color }]),
+    [...board].map(([square, { role, color }]) => [makeSquare(square), { role, color }]),
   );
 }
 

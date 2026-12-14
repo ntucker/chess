@@ -98,7 +98,7 @@ export function Meters({ reach, share, gain, meter }: MeterValues & { readonly m
 }
 
 /** The Set up meter said aloud, from its text. */
-export const spokenSetUp = (text: string) => `set up in ${text} of games`;
+const spokenSetUp = (text: string) => `set up in ${text} of games`;
 
 /** A candidate move's chance (`SET_UP.afterMove`), as a screen reader says it: "then set up in 79% of games". */
 export const spokenSetUpAfter = (text: string) => `then ${spokenSetUp(text)}`;
