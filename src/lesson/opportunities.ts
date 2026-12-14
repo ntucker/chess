@@ -253,7 +253,7 @@ function rankOpportunities(
     const into = walk.lines.get(key);
     if (!into || setupRows.has(key)) return [];
     const cue = cueAt(lesson, band, key, move);
-    const gain = band === undefined ? undefined : move.mistake?.gain?.[band];
+    const gain = band === undefined ? undefined : move.mistake.gain?.[band];
     const reach = onGuide(key);
     return [
       {

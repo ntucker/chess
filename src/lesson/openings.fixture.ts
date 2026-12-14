@@ -13,7 +13,7 @@ import { lineKeys } from './select';
 export function guideLesson(id: string, side: Color, ...lines: string[][]): Lesson {
   const positions: Record<string, { variation: string; moves: LessonMove[] }> = {};
   for (const sans of lines) {
-    sans.forEach((san, n) => {
+    sans.forEach((_san, n) => {
       const key = keyAfter(...sans.slice(0, n));
       const here = (positions[key] ??= { variation: id, moves: [] });
       const learner = (n % 2 === 0) === (side === 'white');

@@ -196,7 +196,7 @@ function baitSquare(row: OpportunityPreview): SquareName | undefined {
   const steps = Array.from(playLine(line, parsePositionKey(row.at)!));
   // Short of the whole line, a move wasn't legal.
   const taken = steps.length > line.length ? steps.at(-1)!.move : undefined;
-  return taken?.captured ? (taken.to as SquareName) : undefined;
+  return taken?.captured ? taken.to : undefined;
 }
 
 /**
@@ -511,7 +511,7 @@ function imbalanceDrawings({ side, kind }: Imbalance, board: Board, tone: Tone):
 }
 
 /** How far up the board `square` is from `side`'s back rank, 0 to 7. */
-const rank = (side: Color, square: SquareName) => relativeRank(side, parseSquare(square)!);
+const rank = (side: Color, square: SquareName) => relativeRank(side, parseSquare(square));
 
 const rings = (squares: readonly SquareName[], tone: Tone): Drawing[] =>
   squares.map((square) => ({ kind: 'ring', square, tone }));
@@ -521,7 +521,7 @@ const rings = (squares: readonly SquareName[], tone: Tone): Drawing[] =>
  * ringed, since a square with a piece is never tinted.
  */
 function marked(squares: readonly SquareName[], tone: Tone, board: Board): Drawing[] {
-  const occupied = (square: SquareName) => board.has(parseSquare(square)!);
+  const occupied = (square: SquareName) => board.has(parseSquare(square));
   return [
     ...tint(
       squares.filter((square) => !occupied(square)),
