@@ -225,7 +225,7 @@ const YOUR_MOVE = {
  * until the line's reply is played, then the payoff. Example: "Your cue."
  * over "Bg5 is a mistake. Find the move that punishes it."
  */
-export function cueHeadline({
+function cueHeadline({
   replied,
   payoff,
   mistake,

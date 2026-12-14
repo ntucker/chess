@@ -102,7 +102,7 @@ export function ScoresheetOpener({
 }
 
 /** The move on the board in the stepper's middle (`shownMove`), in `ink`, or the primary ink. */
-export function ShownMove({
+function ShownMove({
   san,
   ply,
   ink,
