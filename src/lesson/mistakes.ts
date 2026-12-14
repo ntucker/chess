@@ -191,7 +191,10 @@ export function boardNote(lesson: Lesson, note: Note, at: PositionKey): BoardNot
   return shown;
 }
 
-/** `boardNote` answers by lesson and note: a note sits in one place, so it has one `at`. */
+/**
+ * `boardNote` answers by the notes' lesson (a walk's lesson for a walk) and
+ * note: a note sits in one place, so it has one `at`.
+ */
 const boardNotes = new WeakMap<Lesson, WeakMap<Note, BoardNote>>();
 
 /**
