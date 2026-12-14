@@ -178,7 +178,7 @@ describe('useReview', () => {
   });
 
   it("shows the guide's moves where the game left the guide", async () => {
-    // White's 5.h4 isn't among the guide's replies to 4...Bf5.
+    // White's 4.h4 isn't among the guide's replies to 3...Bf5.
     const moves = uciLine(...ADVANCE, 'Bf5', 'h4', 'h5');
     await render(true, moves, { lesson: SAMPLE, opensAt: 7 });
     const { theory } = reviews.at(-1)!;

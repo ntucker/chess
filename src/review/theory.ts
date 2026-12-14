@@ -7,7 +7,7 @@
  */
 import type { BookLabel } from '@/analysis/quality';
 import type { Color } from '@/game/replay';
-import type { Lesson, PositionKey, Uci } from '@/lesson/lesson';
+import type { Lesson, LessonMove, PositionKey, Uci } from '@/lesson/lesson';
 import { ALWAYS_LISTED, bookLabel, candidates, entryWithMoves, guideMove } from '@/lesson/select';
 
 /**
@@ -59,20 +59,30 @@ export function gameTheory(
 const moverAt = (ply: number): Color => (ply % 2 === 0 ? 'white' : 'black');
 
 function guideStep(lesson: Lesson, key: PositionKey, uci: Uci, mover: Color): GuideStep {
-  const entry = entryWithMoves(lesson, key);
-  if (!entry) return 'out';
+  if (!entryWithMoves(lesson, key)) return 'out';
   const move = guideMove(lesson, key, uci);
-  const booked = mover === lesson.side && entry.moves.some((listed) => bookLabel(listed));
-  return (booked ? bookLabel(move) : move) ? 'in' : 'left';
+  return (booked(lesson, key, mover) ? bookLabel(move) : move) ? 'in' : 'left';
 }
 
+/** Whether the guide recommends a move for `mover` at `key`: the lesson's side, with a book move there. */
+const booked = (lesson: Lesson, key: PositionKey, mover: Color) =>
+  mover === lesson.side && !!entryWithMoves(lesson, key)?.moves.some((move) => bookLabel(move));
+
 /**
- * The ply of `learner`'s first move that left the guide (`left`), the
- * moment to retry with the guide's move; undefined while they follow it,
- * or once it has no moves to compare with.
+ * The ply of `learner`'s first move that left the guide where it recommends
+ * a move, the moment to retry with the guide's move; undefined while they
+ * follow it, or where the guide is the other side's lesson, which
+ * recommends no move of theirs. `keys` are the game's (`gameTheory`).
  */
-export function learnerLeft({ steps }: Theory, learner: Color): number | undefined {
-  const ply = steps.findIndex((step, n) => step === 'left' && moverAt(n) === learner);
+export function learnerLeft(
+  lesson: Lesson,
+  keys: readonly PositionKey[],
+  { steps }: Theory,
+  learner: Color,
+): number | undefined {
+  const ply = steps.findIndex(
+    (step, n) => step === 'left' && moverAt(n) === learner && booked(lesson, keys[n], learner),
+  );
   return ply === -1 ? undefined : ply;
 }
 
@@ -89,19 +99,26 @@ export interface GuideMove {
 }
 
 /**
- * The guide's moves in the position `key`, in the order the lesson lists
- * them for an opponent in rating band `band` (`candidates`): past the first
- * `ALWAYS_LISTED`, only book moves, marked mistakes and `played`. Example:
- * after 1.e4 c6 a Caro-Kann guide lists 5 of its 24 replies.
+ * The guide's moves for `mover` in the position `key`. Where it recommends
+ * moves for them, those and the mistakes it marks; elsewhere, in the order
+ * the lesson lists them for an opponent in rating band `band`
+ * (`candidates`), and past the first `ALWAYS_LISTED`, only marked
+ * mistakes and `played`. Example: after 1.e4 c6 a Caro-Kann guide lists 5
+ * of its 24 replies.
  */
 export function guideMoves(
   lesson: Lesson,
   key: PositionKey,
+  mover: Color,
   band: number | undefined,
   played?: Uci,
 ): GuideMove[] {
+  const listed = booked(lesson, key, mover)
+    ? ({ move }: { readonly move: LessonMove }) => !!bookLabel(move) || !!move.mistake
+    : ({ move }: { readonly move: LessonMove }, n: number) =>
+        n < ALWAYS_LISTED || !!move.mistake || move.uci === played;
   return candidates(lesson, key, band)
-    .filter(({ move }, n) => n < ALWAYS_LISTED || move.book || move.mistake || move.uci === played)
+    .filter(listed)
     .map(({ move, san }) => {
       const label = bookLabel(move);
       const note = move.notes?.[0]?.text;

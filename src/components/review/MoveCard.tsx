@@ -11,7 +11,7 @@ import { onPlainPress, usePushUnlessNavigating } from '@/components/navigation';
 import { Notation } from '@/components/Notation';
 import { qualityTip, TippedBadge } from '@/components/QualityBadge';
 import { useSpokenHint } from '@/components/SpokenHint';
-import { Tip } from '@/components/Tip';
+import { InfoMark, Tip } from '@/components/Tip';
 import type { Uci } from '@/lesson/lesson';
 import type { ComparedMove, Comparison } from '@/review/comparison';
 import { type Answer, ANSWER_OWNERS, type GuideAnswer, type Try } from '@/review/retry';
@@ -83,8 +83,6 @@ export function MoveCard({
   const { played, others } = comparison;
   const tip = quality && qualityTip(quality, qualityDetail);
   const guideMove = guide?.guide;
-  const { theme } = useTheme();
-  const muted = theme.semantic.color.textSecondary;
   return (
     <PointingArea onLeave={() => onPoint(undefined)}>
       <Stack gap="4">
@@ -95,7 +93,7 @@ export function MoveCard({
               move={played}
               {...marked([
                 quality && tip && badgeMark(quality, tip),
-                theory?.left && iconMark(LEFT_ICON, 'Left the guide here.', muted),
+                theory?.left && iconMark(LEFT_ICON, 'Left the guide here.'),
               ])}
               pointed={pointed === played.uci}
               onPoint={onPoint}
@@ -219,12 +217,16 @@ const badgeMark = (quality: ReviewQuality, tip: string): Mark => ({
   node: <TippedBadge quality={quality} size={BADGE_SIZE} tip={tip} />,
 });
 
-/** An icon as a mark. */
-const iconMark = (name: IconName, tip: string, color: string): Mark => ({
+/** An icon as a mark: muted, like an info mark, unless given a `color`. */
+const iconMark = (name: IconName, tip: string, color?: string): Mark => ({
   tip,
   node: (
     <Tip tip={tip}>
-      <Icon name={name} size={BADGE_SIZE} color={color} />
+      {color ? (
+        <Icon name={name} size={BADGE_SIZE} color={color} />
+      ) : (
+        <InfoMark name={name} size={BADGE_SIZE} />
+      )}
     </Tip>
   ),
 });
@@ -257,7 +259,7 @@ function GuideMoves({
 }) {
   const labelled = useLabelled();
   const { theme } = useTheme();
-  const { textSecondary, tones } = theme.semantic.color;
+  const { accent } = theme.semantic.color.tones;
   if (!moves.length && !departure) return null;
   return (
     <Stack style={labelled}>
@@ -270,10 +272,9 @@ function GuideMoves({
             {...marked([
               move.label && badgeMark(move.label, qualityTip(move.label)),
               move.mistake &&
-                badgeMark('mistake', 'A mistake the guide marks: it shows how to punish it.'),
-              move.note && iconMark('reader-outline', move.note, textSecondary),
-              move.uci === played &&
-                iconMark('checkmark', 'Played in the game.', tones.accent.text),
+                badgeMark('mistake', 'A mistake: the guide shows how it is punished.'),
+              move.note && iconMark('reader-outline', move.note),
+              move.uci === played && iconMark('checkmark', 'Played in the game.', accent.text),
             ])}
             pointed={pointed === move.uci}
             onPoint={onPoint}
@@ -287,11 +288,10 @@ function GuideMoves({
 
 /** Past the guide: where the game stopped following it, as a row that goes there. */
 export function DepartureRow({ text, onGo }: NonNullable<MoveTheory['departure']>) {
-  const { theme } = useTheme();
-  const muted = theme.semantic.color.textSecondary;
+  const [hinted, hintText] = useSpokenHint(onGo && 'Goes to that move');
   const words = (
     <View style={[styles.row, styles.hidden]}>
-      <Icon name={LEFT_ICON} size={16} color={muted} />
+      <InfoMark name={LEFT_ICON} size={16} />
       <Text role="body" tone="secondary" style={onGo && styles.link}>
         <Notation>{text}</Notation>
       </Text>
@@ -299,8 +299,9 @@ export function DepartureRow({ text, onGo }: NonNullable<MoveTheory['departure']
   );
   if (!onGo) return words;
   return (
-    <Pressable accessibilityRole="button" accessibilityHint="Goes to that move" onPress={onGo}>
+    <Pressable accessibilityRole="button" accessibilityLabel={text} {...hinted} onPress={onGo}>
       {words}
+      {hintText}
     </Pressable>
   );
 }

@@ -1,7 +1,7 @@
 import { useController } from '@data-client/react';
 import { useNeedsStockfish } from '@/engine/demand';
 import type { PgnResult } from '@/game/origin';
-import { useEffect, useMemo, useReducer } from 'react';
+import { use, useEffect, useMemo, useReducer } from 'react';
 
 import type { BookLabel } from '@/analysis/quality';
 import { useHeldState } from '@/context/inFront';
@@ -10,8 +10,10 @@ import { clampPly } from '@/game/game';
 import { captures } from '@/game/material';
 import { analyze, type Color, legalMoveCountAt, replay } from '@/game/replay';
 import type { Lesson, Uci } from '@/lesson/lesson';
+import { withOpenings } from '@/lesson/openings';
 import { bookMoves, lineKeys, opponentBand } from '@/lesson/select';
 import { analysisError, getAnalysis, storedAnalyses, useSearch } from '@/resources/analysis';
+import { LessonIndexContext } from '@/resources/lesson';
 import { useSettings } from '@/settings/SettingsProvider';
 
 import { gameAccuracy } from './accuracy';
@@ -34,7 +36,11 @@ interface ReviewOf {
   readonly moves: readonly Uci[];
   /** The learner's side: their moves are the moments, and the board shows it at the bottom. */
   readonly learner: Color;
-  /** The lesson the game was played in: its guide's moves are book, never searched. */
+  /**
+   * The lesson whose guide the game is compared with (`theory`). Its guide's
+   * moves, and the first moves of the other openings it was picked among
+   * (`withOpenings`), are book, never searched.
+   */
   readonly lesson?: Lesson;
   /** The move the review opens at, as a shared link names it; the start without one. */
   readonly opensAt?: number;
@@ -84,7 +90,10 @@ export function useReview({ moves, learner, lesson, opensAt, ended }: ReviewOf) 
   const plies = useMemo(() => replay(moves), [moves]);
   const givenUp = useMemo(() => movesGivenUp(plies), [plies]);
   const keys = useMemo(() => lineKeys(moves), [moves]);
-  const book = useMemo(() => (lesson ? bookMoves(lesson, moves) : []), [lesson, moves]);
+  const index = use(LessonIndexContext);
+  // The lesson as the game played it: with the openings it was picked among.
+  const played = useMemo(() => lesson && withOpenings(lesson, index), [lesson, index]);
+  const book = useMemo(() => (played ? bookMoves(played, moves) : []), [played, moves]);
   const theory = useMemo(
     () => (lesson ? gameTheory(lesson, moves, keys) : undefined),
     [lesson, moves, keys],
@@ -99,9 +108,12 @@ export function useReview({ moves, learner, lesson, opensAt, ended }: ReviewOf) 
       theory && {
         departure: theory.departure,
         step: ply > 0 ? theory.steps[ply - 1] : undefined,
-        here: ply > 0 ? guideMoves(lesson, keys[ply - 1], band, moves[ply - 1]) : [],
+        here:
+          ply > 0
+            ? guideMoves(lesson, keys[ply - 1], plies[ply - 1].turn, band, moves[ply - 1])
+            : [],
       },
-    [lesson, theory, keys, band, moves, ply],
+    [lesson, theory, keys, plies, band, moves, ply],
   );
   // The moves before each position: `lines[n]` leads to `plies[n]`.
   const lines = plies.map((_, n) => moves.slice(0, n));
@@ -112,7 +124,9 @@ export function useReview({ moves, learner, lesson, opensAt, ended }: ReviewOf) 
   const errors = lines.map((line) => analysisError(ctrl, REVIEW_ENGINE, line, state));
   const failed = new Set(errors.flatMap((error, n) => (error ? [n] : [])));
   const judged = reviewMoves({ plies, book, legal, analyses: final, failed, givenUp });
-  const leftAt = theory && learnerLeft(theory, learner);
+  const left = lesson && theory && learnerLeft(lesson, keys, theory, learner);
+  // Picking another opening at the start leaves the guide, but is no mistake to retry.
+  const leftAt = left !== undefined && !book[left] ? left : undefined;
   // The board's ply after each moment's move.
   const shownMoments = moments(judged, learner, leftAt).map((move) => move + 1);
 
@@ -122,8 +136,8 @@ export function useReview({ moves, learner, lesson, opensAt, ended }: ReviewOf) 
   const tryErrors = tryLines.map((line) => analysisError(ctrl, REVIEW_ENGINE, line, state));
   // The guide's moves there matter only to judge tries, or as the answer where the learner left it.
   const guide =
-    lesson && ply > 0 && (tryLines.length || ply - 1 === leftAt)
-      ? guideAt(lesson, base)
+    played && ply > 0 && (tryLines.length || ply - 1 === leftAt)
+      ? guideAt(played, base)
       : undefined;
   const moment = momentAt({
     plies,

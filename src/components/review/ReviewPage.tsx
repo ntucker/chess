@@ -16,7 +16,7 @@ import { NewVersionError } from '@/files/newVersion';
 import { type Color, colorName, dropMove, fenAfter, opposite } from '@/game/replay';
 import type { GameLinkTarget, PgnResult, Players } from '@/game/origin';
 import type { Uci } from '@/lesson/lesson';
-import { type LessonIndex, lessonHref, lessonOf, withOpenings } from '@/lesson/openings';
+import { type LessonIndex, lessonHref, lessonOf } from '@/lesson/openings';
 import { getLesson, isLessonId, LessonIndexContext, type LessonId } from '@/resources/lesson';
 import {
   addressMoves,
@@ -130,10 +130,7 @@ function ReviewScreen({
   readonly ended?: PgnResult;
 }) {
   const picked = useSuspense(getLesson, guide ?? null);
-  const index = use(LessonIndexContext);
-  // The lesson as the game played it: with the other openings' first moves (`withOpenings`).
-  const played = picked ? withOpenings(picked, index) : undefined;
-  const review = useReview({ moves, learner, lesson: played, opensAt, ended });
+  const review = useReview({ moves, learner, lesson: picked, opensAt, ended });
   const { plies, ply, current, pointed, moment, goto } = review;
   const preview = pointed && ply > 0 ? fenAfter(plies[ply - 1].fen, pointed) : undefined;
   const retrying = moment.board === 'retry';
