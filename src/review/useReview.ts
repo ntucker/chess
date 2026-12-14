@@ -10,7 +10,7 @@ import { clampPly } from '@/game/game';
 import { captures } from '@/game/material';
 import { analyze, type Color, legalMoveCountAt, replay } from '@/game/replay';
 import type { Lesson, Uci } from '@/lesson/lesson';
-import { bookMoves } from '@/lesson/select';
+import { bookMoves, lineKeys } from '@/lesson/select';
 import { analysisError, getAnalysis, storedAnalyses, useSearch } from '@/resources/analysis';
 
 import { gameAccuracy } from './accuracy';
@@ -27,6 +27,7 @@ import {
   tally,
 } from './review';
 import { DWELL_MS, reviewedGame, reviewReducer, startReview } from './screen';
+import { gameTheory, guideMoves } from './theory';
 
 /** The review judges with Stockfish lite whatever the settings say, as lessons do. */
 export const REVIEW_ENGINE = 'stockfish';
@@ -89,6 +90,11 @@ export function useReview({ moves, learner, lesson, opensAt, ended }: ReviewOf) 
   // gives up (a search of every capture) should be worked out once a game, not each render.
   const plies = useMemo(() => replay(moves), [moves]);
   const givenUp = useMemo(() => movesGivenUp(plies), [plies]);
+  const keys = useMemo(() => lineKeys(moves), [moves]);
+  const theory = useMemo(
+    () => (lesson ? gameTheory(lesson, moves, keys) : undefined),
+    [lesson, moves, keys],
+  );
   // The moves before each position: `lines[n]` leads to `plies[n]`.
   const lines = plies.map((_, n) => moves.slice(0, n));
   const book = lesson ? bookMoves(lesson, moves) : [];
@@ -182,6 +188,15 @@ export function useReview({ moves, learner, lesson, opensAt, ended }: ReviewOf) 
     tally: { white: tally(judged, 'white'), black: tally(judged, 'black') },
     /** The moment shown: what retrying it shows (`momentAt`). */
     moment,
+    /**
+     * The game against the lesson's guide (`gameTheory`), with the guide's
+     * moves in the position before the move shown (`here`); none without a
+     * guide to compare with.
+     */
+    theory: theory && {
+      ...theory,
+      here: lesson && ply > 0 ? guideMoves(lesson, keys[ply - 1]) : [],
+    },
     /** Each side's accuracy (`gameAccuracy`). */
     accuracy: { white: accuracy('white'), black: accuracy('black') },
     goto: (target: number) => dispatch({ type: 'goto', ply: target }),

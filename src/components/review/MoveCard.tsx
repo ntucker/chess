@@ -11,10 +11,11 @@ import { onPlainPress, usePushUnlessNavigating } from '@/components/navigation';
 import { Notation } from '@/components/Notation';
 import { qualityTip, TippedBadge } from '@/components/QualityBadge';
 import { useSpokenHint } from '@/components/SpokenHint';
-import { Tip } from '@/components/Tip';
+import { InfoMark, Tip } from '@/components/Tip';
 import type { Uci } from '@/lesson/lesson';
 import type { ComparedMove, Comparison } from '@/review/comparison';
 import { type Answer, ANSWER_OWNERS, type GuideAnswer, type Try } from '@/review/retry';
+import type { GuideMove, GuideStep } from '@/review/theory';
 import { fonts } from '@/theme/theme';
 import { Icon } from '@/components/Icon';
 
@@ -37,16 +38,30 @@ interface Props {
   readonly guide?: Answer;
   /** Once revealed, where "Play on from here" goes: the game's page, with the corrected line. */
   readonly playOn?: Href;
+  /** The move against the lesson's guide, where there is one to compare with. */
+  readonly theory?: MoveTheory;
   /** The row previewed on the board. */
   readonly pointed?: Uci;
   /** The learner points at a row, or at none. */
   readonly onPoint: (uci?: Uci) => void;
 }
 
+/** A move against the lesson's guide (`gameTheory`). */
+export interface MoveTheory {
+  /** Whether it is one of the guide's moves, left the guide, or came after the guide. */
+  readonly step: GuideStep;
+  /** The guide's moves in the position it was played in. */
+  readonly moves: readonly GuideMove[];
+  /** Past the guide (`out`): where the game stopped following it (`departureWords`), and going there. */
+  readonly departure?: { readonly text: string; readonly onGo?: () => void };
+}
+
 /**
  * The move shown, as cards: the move played, with its label; the learner's
- * tries at it; and Stockfish's other top moves from the same position, or
- * "Other moves hidden" until a retry passes. Each says how it changes the
+ * tries at it; the guide's moves in the same position, or where the game
+ * stopped following it; and Stockfish's other top moves from the same
+ * position, or "Other moves hidden" until a retry passes (which hides the
+ * guide's moves too). Each says how it changes the
  * position for the learner. Pointing at a row (the mouse moving over it,
  * keyboard focus, or a tap) previews its move on the board; the mouse or
  * focus leaving the cards ends the preview (`PointingArea`).
@@ -60,6 +75,7 @@ export function MoveCard({
   tries = [],
   guide,
   playOn,
+  theory,
   pointed,
   onPoint,
 }: Props) {
@@ -67,6 +83,7 @@ export function MoveCard({
   const { played, others } = comparison;
   const tip = quality && qualityTip(quality, qualityDetail);
   const guideMove = guide?.guide;
+  const left = theory?.step === 'left';
   return (
     <PointingArea onLeave={() => onPoint(undefined)}>
       <Stack gap="4">
@@ -76,9 +93,14 @@ export function MoveCard({
             <Row
               move={played}
               badge={
-                quality && tip && <TippedBadge quality={quality} size={BADGE_SIZE} tip={tip} />
+                <>
+                  {quality && tip ? (
+                    <TippedBadge quality={quality} size={BADGE_SIZE} tip={tip} />
+                  ) : null}
+                  {left ? <LeftMark /> : null}
+                </>
               }
-              spoken={tip}
+              spoken={[tip, left && LEFT_TIP].filter(Boolean).join(' ')}
               pointed={pointed === played.uci}
               onPoint={onPoint}
             />
@@ -100,6 +122,9 @@ export function MoveCard({
               ))}
             </Surface>
           </Stack>
+        ) : null}
+        {theory && !hidden ? (
+          <GuideMoves theory={theory} played={played.uci} pointed={pointed} onPoint={onPoint} />
         ) : null}
         {!hidden && others.length ? (
           <Stack style={labelled}>
@@ -180,6 +205,116 @@ function HiddenRow({ until }: { readonly until: NonNullable<Props['hidden']> }) 
         </Text>
       </View>
     </Tip>
+  );
+}
+
+const LEFT_TIP = 'Left the guide here.';
+
+/** Marks the move played as the one that left the guide. */
+function LeftMark() {
+  return (
+    <Tip tip={LEFT_TIP}>
+      <InfoMark name={LEFT_ICON} size={BADGE_SIZE} />
+    </Tip>
+  );
+}
+
+/** The mark of leaving the guide: a turn off the line. */
+const LEFT_ICON = 'return-down-forward';
+
+/**
+ * The guide's moves where the move was played, the one played checked, each
+ * with its book label, a mark on the mistakes the guide knows, and its note
+ * as a tooltip; past the guide, a row naming where the game left it, which
+ * goes there.
+ */
+function GuideMoves({
+  theory: { moves, departure },
+  played,
+  pointed,
+  onPoint,
+}: {
+  readonly theory: MoveTheory;
+  readonly played: Uci;
+  readonly pointed?: Uci;
+  readonly onPoint: (uci?: Uci) => void;
+}) {
+  const labelled = useLabelled();
+  if (!moves.length && !departure) return null;
+  return (
+    <Stack style={labelled}>
+      <Eyebrow>{"The guide's moves"}</Eyebrow>
+      <Surface elevation="sunken" border="subtle" radius="md" style={styles.card}>
+        {moves.map((move) => (
+          <Row
+            key={move.uci}
+            move={move}
+            badge={<GuideMarks move={move} played={move.uci === played} />}
+            spoken={guideSpoken(move, move.uci === played)}
+            pointed={pointed === move.uci}
+            onPoint={onPoint}
+          />
+        ))}
+        {!moves.length && departure ? <DepartureRow {...departure} /> : null}
+      </Surface>
+    </Stack>
+  );
+}
+
+const PLAYED_TIP = 'Played in the game.';
+const MISTAKE_TIP = 'A mistake the guide marks: it shows how to punish it.';
+
+/** A guide move's marks: its book label, a mistake's, its note, and a check where it was played. */
+function GuideMarks({ move, played }: { readonly move: GuideMove; readonly played: boolean }) {
+  const { theme } = useTheme();
+  return (
+    <>
+      {move.label ? (
+        <TippedBadge quality={move.label} size={BADGE_SIZE} tip={qualityTip(move.label)} />
+      ) : null}
+      {move.mistake ? <TippedBadge quality="mistake" size={BADGE_SIZE} tip={MISTAKE_TIP} /> : null}
+      {move.note ? (
+        <Tip tip={move.note}>
+          <InfoMark name="reader-outline" size={BADGE_SIZE} />
+        </Tip>
+      ) : null}
+      {played ? (
+        <Tip tip={PLAYED_TIP}>
+          <Icon name="checkmark" size={BADGE_SIZE} color={theme.semantic.color.tones.accent.text} />
+        </Tip>
+      ) : null}
+    </>
+  );
+}
+
+/** What a guide move's row says to screen readers beside its move: its marks' tips. */
+const guideSpoken = (move: GuideMove, played: boolean) =>
+  [
+    move.label && qualityTip(move.label),
+    move.mistake && MISTAKE_TIP,
+    move.note,
+    played && PLAYED_TIP,
+  ]
+    .filter(Boolean)
+    .join(' ');
+
+/** Past the guide: where the game stopped following it, as a row that goes there. */
+export function DepartureRow({ text, onGo }: NonNullable<MoveTheory['departure']>) {
+  const { theme } = useTheme();
+  const muted = theme.semantic.color.textSecondary;
+  const words = (
+    <View style={[styles.row, styles.hidden]}>
+      <Icon name={LEFT_ICON} size={16} color={muted} />
+      <Text role="body" tone="secondary" style={onGo && styles.link}>
+        <Notation>{text}</Notation>
+      </Text>
+    </View>
+  );
+  if (!onGo) return words;
+  return (
+    <Pressable accessibilityRole="button" accessibilityHint="Goes to that move" onPress={onGo}>
+      {words}
+    </Pressable>
   );
 }
 

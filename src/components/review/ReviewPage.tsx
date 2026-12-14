@@ -16,7 +16,7 @@ import { NewVersionError } from '@/files/newVersion';
 import { type Color, colorName, dropMove, fenAfter, opposite } from '@/game/replay';
 import type { GameLinkTarget, PgnResult, Players } from '@/game/origin';
 import type { Uci } from '@/lesson/lesson';
-import { lessonHref, withOpenings } from '@/lesson/openings';
+import { type LessonIndex, lessonHref, lessonOf, withOpenings } from '@/lesson/openings';
 import { getLesson, isLessonId, LessonIndexContext, type LessonId } from '@/resources/lesson';
 import {
   addressMoves,
@@ -66,6 +66,7 @@ export function ReviewPage(address: ReviewAddress) {
 /** The review the address names, or why there is none. */
 function AddressedReview(address: ReviewAddress) {
   const { moves, side, lesson, ply } = address;
+  const index = use(LessonIndexContext);
   if (lesson !== undefined && !isLessonId(lesson)) {
     return <ReviewMissing message="There is no lesson here." />;
   }
@@ -74,16 +75,20 @@ function AddressedReview(address: ReviewAddress) {
   }
   const played = addressMoves(moves);
   if (!played.length) return <ReviewMissing message={NO_GAME} lesson={lesson} />;
+  const guide = lesson ?? guideFor(index, side, played);
   return (
     <AsyncBoundary
       // A review opens at the start (`startReview`).
-      fallback={<ReviewLoading lesson={lesson} still={{ moves: [], orientation: side }} />}
+      fallback={
+        <ReviewLoading lesson={lesson} guide={guide} still={{ moves: [], orientation: side }} />
+      }
       errorComponent={ReviewFailure}
     >
       <ReviewScreen
         moves={played}
         learner={side}
         lesson={lesson}
+        guide={guide}
         opensAt={addressPly(ply)}
         {...addressOrigin(address)}
       />
@@ -93,10 +98,18 @@ function AddressedReview(address: ReviewAddress) {
 
 const NO_GAME = 'There is no game here to review.';
 
+/**
+ * The lesson whose guide a game named with none is judged by: the
+ * `learner`'s lesson of the opening it plays, else the other side's.
+ */
+const guideFor = (index: LessonIndex<LessonId>, learner: Color, moves: readonly Uci[]) =>
+  lessonOf(index, learner, moves) ?? lessonOf(index, opposite(learner), moves);
+
 function ReviewScreen({
   moves,
   learner,
   lesson,
+  guide,
   opensAt,
   players,
   link,
@@ -105,6 +118,8 @@ function ReviewScreen({
   readonly moves: readonly Uci[];
   readonly learner: Color;
   readonly lesson?: LessonId;
+  /** The lesson whose guide the review judges by: `lesson`, else the one the game plays (`guideFor`). */
+  readonly guide?: LessonId;
   /** The move the review opens at (`?ply=`, a shared link's); the start without one. */
   readonly opensAt?: number;
   /** Who played each side, for a game played elsewhere: the name bars and the tally name them. */
@@ -114,7 +129,7 @@ function ReviewScreen({
   /** How it ended there, when the board doesn't show it (`summaryHeadline`). */
   readonly ended?: PgnResult;
 }) {
-  const picked = useSuspense(getLesson, lesson ?? null);
+  const picked = useSuspense(getLesson, guide ?? null);
   const index = use(LessonIndexContext);
   // The lesson as the game played it: with the other openings' first moves (`withOpenings`).
   const played = picked ? withOpenings(picked, index) : undefined;
@@ -243,13 +258,16 @@ function ReviewFailure({ error }: { readonly error: Error }) {
  */
 function ReviewLoading({
   lesson,
+  guide,
   still,
 }: {
   readonly lesson?: LessonId;
+  /** The lesson whose guide the review judges by, which names it. */
+  readonly guide?: LessonId;
   readonly still: StillGame;
 }) {
   const index = use(LessonIndexContext);
-  const { place, eyebrow } = reviewNames(lesson && index[lesson].title);
+  const { place, eyebrow } = reviewNames(guide && index[guide].title);
   return (
     <Stage
       title={TITLE}

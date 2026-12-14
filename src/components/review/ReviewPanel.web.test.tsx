@@ -404,6 +404,72 @@ describe('ReviewPanel', () => {
   });
 });
 
+describe('ReviewPanel against the guide', () => {
+  /** The guide plays 2.Nf3 or 2.Nc3 after 1.e4 e5, so 2.Qh5 leaves it. */
+  const theory = (here: Theory['here'] = GUIDE_HERE) =>
+    ({
+      steps: ['in', 'in', 'left'],
+      departure: { kind: 'left', ply: 2 },
+      here,
+    }) as const;
+  type Theory = NonNullable<ReviewView['theory']>;
+  const GUIDE_HERE: Theory['here'] = [
+    { uci: 'g1f3', san: 'Nf3', label: 'book', note: 'Develops and hits e5.' },
+    { uci: 'b1c3', san: 'Nc3' },
+  ];
+
+  it("lists the guide's moves beside the move, and marks the move that left it", () => {
+    render(review(3, [0, 1, 2, 3], { theory: theory() }), (host) => {
+      expect(host.textContent).toContain("The guide's moves");
+      expect(button(host, /^Nf3, Book move:.*Develops and hits e5\.$/)).toBeDefined();
+      expect(button(host, /^Nc3$/)).toBeDefined();
+      expect(button(host, /^Qh5, .*Left the guide here\./)).toBeDefined();
+    });
+  });
+
+  it('checks the guide move played', () => {
+    render(
+      review(2, [0, 1, 2, 3], { theory: { ...theory(), here: [{ uci: 'e7e5', san: 'e5' }] } }),
+      (host) => {
+        expect(button(host, /^e5, Played in the game\.$/)).toBeDefined();
+      },
+    );
+  });
+
+  it("hides the guide's moves with Stockfish's at the learner's mistake", () => {
+    const view = review(3, [0, 1, 2, 3], { theory: theory() }, { learner: 'white' });
+    render(
+      view,
+      (host) => {
+        expect(host.textContent).toContain('Other moves hidden');
+        expect(host.textContent).not.toContain("The guide's moves");
+      },
+      <ReviewPanel eyebrow="Review" learner="white" names={sideNames('white')} review={view} />,
+    );
+  });
+
+  it('says at the start who left the guide, and goes to that move', () => {
+    const goto = jest.fn();
+    render(review(0, [0, 1, 2, 3], { theory: theory(), goto }), (host) => {
+      act(() => button(host, /^Opponent left the guide with 2\.Qh5\.$/)!.click());
+      expect(goto).toHaveBeenCalledWith(3);
+    });
+  });
+
+  it('names where the game left the guide at a move past it, and goes there', () => {
+    const goto = jest.fn();
+    const past = {
+      ...theory([]),
+      steps: ['in', 'left', 'out'],
+      departure: { kind: 'left', ply: 1 },
+    } as const;
+    render(review(3, [0, 1, 2, 3], { theory: past, goto }), (host) => {
+      act(() => button(host, /^You left the guide with 1\.\.\.e5\.$/)!.click());
+      expect(goto).toHaveBeenCalledWith(2);
+    });
+  });
+});
+
 describe('PhoneReview', () => {
   it('shows the page it is given, keeping the other mounted and hidden', () => {
     const view = review(2, [0, 1, 2, 3]);
