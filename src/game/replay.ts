@@ -72,12 +72,18 @@ export const shownMove = (san: string | undefined, ply: number) =>
 
 /** `sans` numbered, the first played at `firstPly` (1 is White's first move): `1.e4 c6 2.d4`, or `2...d5 3.e5`. */
 export function numberedLine(sans: readonly string[], firstPly = 1): string {
-  return sans
-    .map((san, i) => {
-      const ply = firstPly + i;
-      return ply % 2 === 1 || i === 0 ? numberedMove(san, ply) : san;
-    })
-    .join(' ');
+  return numberedSans(sans, firstPly).join(' ');
+}
+
+/**
+ * Each of `sans` as `numberedLine` writes it: White's moves and the first
+ * numbered, `blackMark` in place of the first Black move's dots if given.
+ */
+export function numberedSans(sans: readonly string[], firstPly = 1, blackMark = '...'): string[] {
+  return sans.map((san, i) => {
+    const ply = firstPly + i;
+    return ply % 2 === 1 || i === 0 ? numberedMove(san, ply, blackMark) : san;
+  });
 }
 
 /** One position in a game, as the move list shows it. */

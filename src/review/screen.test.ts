@@ -117,9 +117,10 @@ describe('reviewReducer', () => {
       'g8f6',
     ]);
     // Back past its first move: the game's position it left, still kept.
-    const game = reviewReducer(back, { type: 'side', at: 0 });
+    const game = reviewReducer(back, { type: 'goto', ply: 2 });
     expect([game.ply, game.board, game.side?.moves]).toEqual([2, undefined, ['f1c4', 'f8c5']]);
-    expect(reviewReducer(back, { type: 'goto', ply: 2 })).toEqual(game);
+    // Its moves are counted from 1.
+    expect(reviewReducer(back, { type: 'side', at: 0 }).side?.at).toBe(1);
     // From there the game's move steps on in the game.
     expect(reviewReducer(game, { type: 'explore', uci: 'g1f3' }).ply).toBe(3);
     // And the side line's first move goes back onto it.

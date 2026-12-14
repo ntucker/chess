@@ -122,8 +122,8 @@ function ReviewScreen({
   const { plies, ply, current, pointed, pointedFrom, moment, side, steps } = review;
   const preview = pointed && pointedFrom ? fenAfter(pointedFrom, pointed) : undefined;
   const retrying = moment.board === 'retry';
-  // The side line's move shown, or the game's at `ply`.
-  const sideMove = side?.at && side.moves[side.at - 1];
+  // The side line's move the board shows, while on it.
+  const sideShown = side?.shown;
   const phone = useLayout() === 'phone';
   const { page, show } = usePages<PhonePage<'review'>>('review', phone);
   const scoresheetShown = page === 'scoresheet';
@@ -179,7 +179,7 @@ function ReviewScreen({
             dests: current.dests,
             lastMove: current.move ? [current.move.from, current.move.to] : undefined,
             drawings: [
-              ...lastMoveBadge(current.move?.to, sideMove ? sideMove.quality : moment.badge),
+              ...lastMoveBadge(current.move?.to, sideShown ? sideShown.move.quality : moment.badge),
               ...(moment.arrow ? [moveArrow(moment.arrow, 'danger')] : []),
             ],
             check: current.check,
@@ -192,7 +192,7 @@ function ReviewScreen({
           evaluationLine={review.shownLine}
           stepperMiddle={
             <ScoresheetOpener
-              san={sideMove ? sideMove.san : plies[ply].move?.san}
+              san={sideShown ? sideShown.san : plies[ply].move?.san}
               ply={steps.ply}
               open={scoresheetShown}
               onToggle={() => show(scoresheetShown ? 'review' : 'scoresheet')}

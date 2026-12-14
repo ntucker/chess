@@ -20,12 +20,18 @@ import { ReviewTally } from './Tally';
 export function ReviewCard(props: Props) {
   const { review } = props;
   const { side } = review;
-  if (!side) return <GameCard {...props} />;
-  return (
+  const card = side?.shown ? (
+    <SideMoveCard {...props} shown={side.shown} />
+  ) : (
+    <GameCard {...props} />
+  );
+  return side ? (
     <Stack gap="4">
-      <SideLine side={side} toSide={review.toSide} />
-      {side.at ? <SideMoveCard {...props} side={side} at={side.at} /> : <GameCard {...props} />}
+      <SideLine side={side} toSide={review.toSide} goto={review.goto} />
+      {card}
     </Stack>
+  ) : (
+    card
   );
 }
 
@@ -38,21 +44,23 @@ interface Props {
   readonly names: SideNames;
 }
 
+type ShownSideMove = NonNullable<NonNullable<ReviewView['side']>['shown']>;
+
 /** The side line's move the board shows, as the game's moves show: its label beside Stockfish's moves. */
 function SideMoveCard({
   learner,
   review,
   lesson,
-  side,
-  at,
-}: Props & { readonly side: NonNullable<ReviewView['side']>; readonly at: number }) {
-  const move = side.moves[at - 1];
+  shown,
+}: Props & { readonly shown: ShownSideMove }) {
+  const { move } = shown;
   return (
     <MoveCard
       whose={move.mover === learner ? 'yours' : 'theirs'}
-      comparison={move.comparison}
+      comparison={shown.comparison}
       quality={move.quality}
-      hidden={at === 1 && side.hidden ? 'until retry' : undefined}
+      qualityDetail={lossDetail(move)}
+      hidden={shown.hidden ? 'until retry' : undefined}
       playOn={playOnHref(review.shownLine, learner, lesson)}
       pointed={review.pointed}
       onPoint={review.point}

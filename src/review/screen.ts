@@ -1,9 +1,10 @@
 /**
  * The review page's one reducer: the move shown, the Stockfish row pointed
  * at, the plies visited (for Next moment), the ply the board has rested on,
- * each moment's tries and answers shown, what the board shows at a
- * moment (`retry.ts`), and the learner's side line off the game. Everything else the page shows is worked out from these, the moves
- * and the analyses in the store (`review.ts`, `order.ts`, `accuracy.ts`).
+ * each moment's tries and answers shown, what the board shows at a moment
+ * (`retry.ts`), and the learner's side line off the game. Everything else
+ * the page shows is worked out from these, the moves and the analyses in
+ * the store (`review.ts`, `order.ts`, `accuracy.ts`).
  */
 import type { Uci } from '@/lesson/lesson';
 
@@ -71,13 +72,13 @@ export type ReviewAction =
   /** Show best: the moment shown shows its answer, on the board too. */
   | { readonly type: 'show answer' }
   /**
-   * The learner plays `uci` on the board, off a retry: the game's own move
+   * The learner plays `uci` on the board anywhere but on a retry (where it's a `try`): the game's own move
    * steps on in the game; any other plays on in a side line. On a try or the
    * answer (`shown`, the move the board shows in place of the game's), the
    * side line starts with that move.
    */
   | { readonly type: 'explore'; readonly uci: Uci; readonly shown?: Uci }
-  /** Shows the side line's `at`th move; 0 goes back to the game's position it left. */
+  /** Shows the side line's `at`th move, from 1; `goto` its `from` goes back to the game. */
   | { readonly type: 'side'; readonly at: number };
 
 /** How long the board rests on a move before its positions go next. */
@@ -152,8 +153,7 @@ export function reviewReducer(state: ReviewScreen, action: ReviewAction): Review
     case 'side': {
       const { side } = state;
       if (!side) return state;
-      if (action.at <= 0) return reviewReducer(state, { type: 'goto', ply: side.from });
-      const at = Math.min(action.at, side.moves.length);
+      const at = Math.max(1, Math.min(action.at, side.moves.length));
       return state.board === 'side' && at === side.at ? state : onSide(state, { ...side, at });
     }
   }

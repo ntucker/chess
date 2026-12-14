@@ -173,19 +173,17 @@ describe('useReview', () => {
     // 1...e5 2.Nf3: White's expected score 0.45 at either.
     await final(2, ['g1f3', 0.45], ['f1c4', 0.47]);
     await act(async () => reviews.at(-1)!.goto(2));
-    await act(async () => reviews.at(-1)!.explore('f1c4'));
+    await act(async () => reviews.at(-1)!.explore('b1c3'));
     const onSide = reviews.at(-1)!;
-    expect(onSide.current.move?.san).toBe('Bc4');
-    expect(onSide.shownLine).toEqual(['e2e4', 'e7e5', 'f1c4']);
-    expect(onSide.steps).toMatchObject({ moves: ['e2e4', 'e7e5', 'f1c4'], ply: 3 });
-    // The position after it goes first: the learner is looking at it.
-    expect(mockSearched.at(-1)).toBe('e2e4 e7e5 f1c4');
-    await finalOf(['e2e4', 'e7e5', 'f1c4'], 3, ['g8f6', 0.47]);
-    expect(reviews.at(-1)!.side?.moves[0]).toMatchObject({
-      san: 'Bc4',
-      mover: 'white',
-      quality: 'best',
-    });
+    expect(onSide.current.move?.san).toBe('Nc3');
+    expect(onSide.shownLine).toEqual(['e2e4', 'e7e5', 'b1c3']);
+    expect(onSide.steps).toMatchObject({ moves: ['e2e4', 'e7e5', 'b1c3'], ply: 3 });
+    // Stockfish didn't list 2.Nc3: the position after it goes first, as the learner waits for its label.
+    expect(onSide.side?.shown?.move.status).toBe('waiting');
+    expect(mockSearched.at(-1)).toBe('e2e4 e7e5 b1c3');
+    await finalOf(['e2e4', 'e7e5', 'b1c3'], 3, ['g8f6', 0.47]);
+    expect(reviews.at(-1)!.side?.shown?.move).toMatchObject({ mover: 'white', status: 'judged' });
+    expect(reviews.at(-1)!.side?.moves.map(({ san }) => san)).toEqual(['Nc3']);
     // The stepper's back goes to the game's position it left; forward then follows the game.
     await act(async () => reviews.at(-1)!.steps.goto(2));
     expect(reviews.at(-1)!.side).toMatchObject({ from: 2, at: undefined });

@@ -6,8 +6,10 @@ import {
   type NativeSyntheticEvent,
   ScrollView,
   type ScrollViewInstance,
+  type StyleProp,
   StyleSheet,
   View,
+  type ViewStyle,
 } from 'react-native';
 
 import type { ReviewQuality } from '@/analysis/quality';
@@ -145,55 +147,26 @@ function Row({
   onLayout,
 }: RowProps) {
   const { theme } = useTheme();
-  const { color } = theme.semantic;
-
-  const cell = (n: number, san?: string, mark?: Mark) => {
-    if (san === undefined) return <View style={styles.cell} />;
-    const current = n === selected;
-    const trap = n === trapped;
-    const { accent, danger, neutral } = color.tones;
-    // The move shown, a move that fell into a trap, or any other: ink, fill, and fill on hover.
-    const [ink, fill, hoverFill] = current
-      ? [accent.onSolid, accent.solid, accent.solid]
-      : trap
-        ? [danger.text, danger.subtle, danger.subtleHover]
-        : [color.textPrimary, undefined, neutral.subtle];
-    const unjudged = isUnjudged(mark) ? mark : undefined;
-    const quality = isUnjudged(mark) ? undefined : mark;
-    // An unjudged move's mark: the move's ink when shown, quieter otherwise.
-    const markInk = current ? ink : color.textSecondary;
-    return (
-      <Pressable
-        accessibilityRole="button"
-        accessibilityState={{ selected: current }}
-        accessibilityLabel={
-          trap ? `${san}, fell into a trap` : unjudged && `${san}, ${UNJUDGED_SPOKEN[unjudged]}`
-        }
+  const cell = (n: number, san?: string, mark?: Mark) =>
+    san === undefined ? (
+      <View style={styles.rowCell} />
+    ) : (
+      <MoveCell
+        san={san}
+        mark={mark}
+        current={n === selected}
+        trapped={n === trapped}
         onPress={() => onGoto(n)}
-        style={({ pressed, hovered }) => [
-          styles.cell,
-          { borderRadius: theme.semantic.radius.sm },
-          trap && { borderColor: danger.border },
-          { backgroundColor: pressed || hovered ? hoverFill : fill },
-        ]}
-      >
-        {trap && <Icon name="warning" size={BADGE_SIZE - 2} color={ink} />}
-        <Text role="body" style={[styles.san, { color: ink }]}>
-          <Notation>{san}</Notation>
-        </Text>
-        {quality && <QualityBadge quality={quality} size={BADGE_SIZE} />}
-        {unjudged === 'waiting' && <View style={[styles.ring, { borderColor: markInk }]} />}
-        {unjudged === 'failed' && (
-          <Icon name="alert-circle-outline" size={BADGE_SIZE} color={markInk} />
-        )}
-      </Pressable>
+        style={styles.rowCell}
+      />
     );
-  };
-
   return (
     <View
       onLayout={onLayout}
-      style={[styles.row, striped && { backgroundColor: color.tones.neutral.subtle }]}
+      style={[
+        styles.row,
+        striped && { backgroundColor: theme.semantic.color.tones.neutral.subtle },
+      ]}
     >
       <Text role="bodySm" tone="secondary" style={styles.number}>
         {(white + 1) / 2}
@@ -201,6 +174,68 @@ function Row({
       {cell(white, whiteSan, whiteMark)}
       {cell(white + 1, blackSan, blackMark)}
     </View>
+  );
+}
+
+/**
+ * A move as the scoresheet writes it, to tap to see it: its notation and
+ * its mark, filled when it's the move shown (`current`), outlined in danger
+ * when it fell into a trap.
+ */
+export function MoveCell({
+  san,
+  mark,
+  current,
+  trapped,
+  onPress,
+  style,
+}: {
+  readonly san: string;
+  readonly mark?: Mark;
+  readonly current: boolean;
+  readonly trapped?: boolean;
+  readonly onPress: () => void;
+  readonly style?: StyleProp<ViewStyle>;
+}) {
+  const { theme } = useTheme();
+  const { color } = theme.semantic;
+  const { accent, danger, neutral } = color.tones;
+  // The move shown, a move that fell into a trap, or any other: ink, fill, and fill on hover.
+  const [ink, fill, hoverFill] = current
+    ? [accent.onSolid, accent.solid, accent.solid]
+    : trapped
+      ? [danger.text, danger.subtle, danger.subtleHover]
+      : [color.textPrimary, undefined, neutral.subtle];
+  const unjudged = isUnjudged(mark) ? mark : undefined;
+  const quality = isUnjudged(mark) ? undefined : mark;
+  // An unjudged move's mark: the move's ink when shown, quieter otherwise.
+  const markInk = current ? ink : color.textSecondary;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ selected: current }}
+      accessibilityLabel={
+        trapped ? `${san}, fell into a trap` : unjudged && `${san}, ${UNJUDGED_SPOKEN[unjudged]}`
+      }
+      onPress={onPress}
+      style={({ pressed, hovered }) => [
+        styles.cell,
+        { borderRadius: theme.semantic.radius.sm },
+        trapped && { borderColor: danger.border },
+        { backgroundColor: pressed || hovered ? hoverFill : fill },
+        style,
+      ]}
+    >
+      {trapped && <Icon name="warning" size={BADGE_SIZE - 2} color={ink} />}
+      <Text role="body" style={[styles.san, { color: ink }]}>
+        <Notation>{san}</Notation>
+      </Text>
+      {quality && <QualityBadge quality={quality} size={BADGE_SIZE} />}
+      {unjudged === 'waiting' && <View style={[styles.ring, { borderColor: markInk }]} />}
+      {unjudged === 'failed' && (
+        <Icon name="alert-circle-outline" size={BADGE_SIZE} color={markInk} />
+      )}
+    </Pressable>
   );
 }
 
@@ -287,8 +322,8 @@ const styles = StyleSheet.create({
   number: { width: 36, textAlign: 'right', paddingRight: 10, fontFamily: fonts.mono },
   // Overrides the theme's 2px focus-ring offset: 1px out, the 2px ring fits
   // in the 4px between cells.
+  rowCell: { flex: 1 },
   cell: {
-    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,

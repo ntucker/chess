@@ -8,12 +8,12 @@ import { createRoot } from 'react-dom/client';
 import type { PhonePage } from '@/components/PhonePages';
 import type { FinalAnalysis } from '@/evaluation/evaluation';
 import { type Color, legalMoveCountAt, replay } from '@/game/replay';
+import { compareMove } from '@/review/comparison';
 import { movesGivenUp } from '@/review/refine';
 import { type GuideAnswer, momentAt } from '@/review/retry';
 import { reviewMoves, tally } from '@/review/review';
 import { listing } from '@/review/review.fixture';
 import { type ReviewScreen, startReview } from '@/review/screen';
-import { sideMoves } from '@/review/side';
 import { SettingsProvider } from '@/settings/SettingsProvider';
 import { themes } from '@/theme/theme';
 
@@ -184,36 +184,47 @@ describe('ReviewPanel', () => {
     });
   });
 
-  it("shows the side line's move on the board judged, and steps along it or back to the game", () => {
-    // Off 2.Qh5, the learner's own 2.Nf3 Nc6.
-    const line = [...LINE.slice(0, 2), 'g1f3', 'b8c6'];
-    const plies = replay(line);
+  it("shows the side line's move judged, and its strip goes along it or back to the game", () => {
+    // Off 2.Qh5, the learner's own 2.Nf3 Nc6: 2.Nf3 judged best, 2...Nc6 still waiting.
+    const nf3 = {
+      ply: 2,
+      mover: 'white',
+      status: 'judged',
+      quality: 'best',
+      before: 0.55,
+      after: 0.55,
+    } as const;
     const side = {
       from: 2,
       at: 1,
-      hidden: false,
-      moves: sideMoves({
-        plies,
-        analyses: [...SEARCHED.slice(0, 3), listing(['b8c6', 0.55])],
-        from: 2,
-        learner: 'black',
-        book: () => new Map(),
-        failed: () => false,
-      }),
+      moves: [
+        { ...nf3, san: 'Nf3' },
+        { ply: 3, mover: 'black', status: 'waiting', san: 'Nc6' } as const,
+      ],
+      shown: {
+        move: nf3,
+        san: 'Nf3',
+        comparison: compareMove(replay([...LINE.slice(0, 2), 'g1f3']), SEARCHED, 3, 'black'),
+        hidden: false,
+        failure: undefined,
+        tryAgain: () => {},
+      },
     };
     const toSide = jest.fn();
-    render(review(2, [0, 1, 2], { side, toSide }), (host) => {
+    const goto = jest.fn();
+    render(review(2, [0, 1, 2], { side, toSide, goto }), (host) => {
       expect(heading(host)).toBe('Best move.');
       expect(host.textContent).toContain('Your line: 2.Nf3.');
       // Stockfish's other move from the same position.
       expect(button(host, /^Nc3/)).toBeDefined();
-      act(() => button(host, /^Nc6/)!.click());
+      // The waiting move is ringed, as on the scoresheet.
+      act(() => button(host, /^Nc6, not judged yet$/)!.click());
       expect(toSide).toHaveBeenCalledWith(2);
       act(() => button(host, /^Back to the game/)!.click());
-      expect(toSide).toHaveBeenCalledWith(0);
+      expect(goto).toHaveBeenCalledWith(2);
     });
     // Back at the position it left, the game's move shows, and the line waits to go back onto.
-    render(review(2, [0, 1, 2], { side: { ...side, at: undefined }, toSide }), (host) => {
+    render(review(2, [0, 1, 2], { side: { ...side, at: undefined, shown: undefined } }), (host) => {
       expect(host.textContent).not.toContain('Your line:');
       expect(button(host, /^2\.Nf3/)?.getAttribute('aria-selected')).not.toBe('true');
       expect(button(host, /^Back to the game/)).toBeUndefined();
