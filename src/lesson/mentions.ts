@@ -141,7 +141,7 @@ function placed(
 function mentionOf(text: string, before: Chess, uci: Uci): Mention {
   const after = before.clone();
   const { from, to } = playMove(after, uci)!;
-  return { text, key: positionKey(after), lit: [from, to] as SquareName[], kind: 'move', uci };
+  return { text, key: positionKey(after), lit: [from, to], kind: 'move', uci };
 }
 
 /** One step outward of where a mentioned move is looked for. */
