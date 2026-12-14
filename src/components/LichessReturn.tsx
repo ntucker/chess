@@ -29,6 +29,7 @@ export function LichessReturn() {
     });
   }, [ctrl]);
   if (outcome?.type === 'none') return <Redirect href="/" />;
+  const words = outcome && outcomeWords(outcome);
   return (
     <Page
       title="lichess · Opening Night"
@@ -36,9 +37,9 @@ export function LichessReturn() {
       maxWidth={STAGE_MAX}
     >
       <View style={styles.content}>
-        {outcome ? (
-          <PageIntro eyebrow="lichess" title={outcomeWords(outcome).title}>
-            {outcomeWords(outcome).text}
+        {words ? (
+          <PageIntro eyebrow="lichess" title={words.title}>
+            {words.text}
           </PageIntro>
         ) : (
           <Stack gap="2" align="center">

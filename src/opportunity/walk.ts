@@ -178,7 +178,7 @@ export function punishingLoss(
  * legal. Not `playMove` (`replay.ts`), which also writes the move's SAN that
  * the walk never reads.
  */
-export function child(node: Node, uci: Uci, reach: number): Node | undefined {
+function child(node: Node, uci: Uci, reach: number): Node | undefined {
   const move = parseUci(uci);
   if (!move || !node.pos.isLegal(move)) return undefined;
   const pos = node.pos.clone();

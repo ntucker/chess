@@ -106,7 +106,7 @@ export function mistakeLine(lesson: Lesson, key: PositionKey, move: LessonMove):
  * pick, before any illegal move (`uci` included, giving none; the checker
  * reports it), or once it comes back to a position it passed.
  */
-export function guideLine(lesson: Lesson, key: PositionKey, uci: Uci): Uci[] {
+function guideLine(lesson: Lesson, key: PositionKey, uci: Uci): Uci[] {
   const pos = readPositionKey(key)!;
   const punishing = opposite(pos.turn);
   const line: Uci[] = [];

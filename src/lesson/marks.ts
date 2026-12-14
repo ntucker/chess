@@ -1,5 +1,5 @@
 /**
- * The progress marks on the candidate list's rows (tech plan section 6). A
+ * The progress marks on the candidate list's rows. A
  * row is seen once Explore has shown the position its move leads to. It is
  * passed once clean Practice runs have reached every guide line end that
  * counts through it (`cleanRun.ts`): a clean run plays only the learner's

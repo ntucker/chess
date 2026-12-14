@@ -70,7 +70,7 @@ const purpose = (
   targets,
 });
 
-// Ported from the trial's validate.py self-test, plus the version 2 types.
+// One case per idea type and relation: whether it holds on its board.
 const CASES: [name: string, at: Chess, idea: Idea, holds: boolean][] = [
   ['queen attacks bishop', AT.Qa5, purpose('a5', 'attacks', 'b5'), true],
   ['queen gives check', AT.Qa5, purpose('a5', 'checks', 'e1'), true],

@@ -200,7 +200,7 @@ export function narrowStyles<
 }
 
 /** Out of sight, but still read by screen readers. */
-export const visuallyHidden = {
+const visuallyHidden = {
   position: 'absolute',
   width: 1,
   height: 1,

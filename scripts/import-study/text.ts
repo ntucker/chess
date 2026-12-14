@@ -88,7 +88,7 @@ const MOVE_WORD = new RegExp(String.raw`^${WRITTEN_MOVE}[!?.,;:)]*$`);
  * `15... Bxc6`), or a glyph on a move (`5.e6? fxe6`) unless a new sentence
  * starts after it (`Play Nf3! Black is stuck.`) and the move doesn't open its own.
  */
-export function sentenceEnds(text: string): number[] {
+function sentenceEnds(text: string): number[] {
   const ends: number[] = [];
   for (const match of text.matchAll(/(\S*?)([.!?]+)(?=\s|$)/g)) {
     const [, word, marks] = match;

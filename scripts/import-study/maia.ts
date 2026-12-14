@@ -15,9 +15,8 @@ import { forward, parseNetwork } from '@/maia/network';
 import type { MaiaRating } from '@/maia/ratings';
 import { maiaReplies, type SourceReplies } from '@/opportunity/walk';
 
+import { ROOT } from './paths';
 import { takeTurns } from './takeTurns';
-
-const ROOT = join(__dirname, '../..');
 
 const networkFile = (rating: MaiaRating) => join(ROOT, `assets/maia/maia-${rating}.bin`);
 

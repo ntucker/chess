@@ -7,6 +7,7 @@ import { checkLesson } from '@/lesson/check';
 import type { Lesson, PositionKey, Uci } from '@/lesson/lesson';
 import { keyAfter as key, SAMPLE } from '@/lesson/lesson.fixture';
 import { RATING_BANDS } from '@/lichess/explorer';
+import type { MoveCounts } from '@/opportunity/walk';
 
 import { extractChapter } from './extract';
 import { STUDY_PGN } from './fixture';
@@ -20,7 +21,6 @@ import {
   EXPLORER_SETTINGS,
   lichessExplorer,
   recount,
-  type MoveCounts,
   withEstimates,
 } from './popularity';
 import { type Chapter, parseStudy } from './study';
