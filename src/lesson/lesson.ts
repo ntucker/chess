@@ -54,6 +54,13 @@ export interface Lesson<I = Idea> {
   /** Exactly one variation has no parent: the opening itself. */
   readonly variations: Readonly<Record<VariationId, Variation>>;
   readonly positions: Readonly<Record<PositionKey, LessonPosition<I>>>;
+  /**
+   * The lesson this one is an opened guide's walk of (`guideWalk`,
+   * `sourceWalk`): the walk keeps a position's notes but only the moves on
+   * its lines, so a `MistakeIdea` of its notes may name a mark only this
+   * lesson's tree holds. Only a walk has one, never a lesson file.
+   */
+  readonly walkOf?: Lesson;
 }
 
 export interface LessonSource {

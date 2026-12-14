@@ -145,8 +145,14 @@ export const markedMoves = (lesson: Lesson): MarkedMove[] =>
 
 const isMarked = (move: LessonMove): move is MarkedMove['move'] => move.mistake !== undefined;
 
-/** The trap a note's reference names: `uci`, the guide's move at `key`, and its line. */
-function trapAt(lesson: Lesson, key: PositionKey, uci: Uci): Trap {
+/**
+ * The trap a note's reference names: `uci`, the guide's move at `key`, and its
+ * line. A walk's note naming a mark the walk drops reads it from the lesson
+ * the walk was cut from (`Lesson.walkOf`); a mark the walk plays keeps the
+ * walk's line, the one its run plays and holds the note for.
+ */
+function trapAt(shown: Lesson, key: PositionKey, uci: Uci): Trap {
+  const lesson = guideMove(shown, key, uci)?.mistake ? shown : (shown.walkOf ?? shown);
   let byKey = traps.get(lesson);
   if (!byKey) traps.set(lesson, (byKey = new Map()));
   const id = markId(key, uci);
