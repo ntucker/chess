@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { ADVANCE, keyAfter, SAMPLE, TRAP, uciLine } from '@/lesson/lesson.fixture';
+import { ADVANCE, keyAfter, SAMPLE, TRAP, uciLine, withMoves } from '@/lesson/lesson.fixture';
 import { lineKeys } from '@/lesson/select';
 
 import { gameTheory, guideMoves } from './theory';
@@ -57,5 +57,29 @@ describe('guideMoves', () => {
 
   it('lists nothing where the guide has no moves', () => {
     expect(guideMoves(SAMPLE, keyAfter(...ADVANCE, 'Bf5', 'h4'))).toEqual([]);
+  });
+});
+
+describe('guideMoves, listing a few', () => {
+  const key = keyAfter('e4', 'c6');
+  const many = withMoves(SAMPLE, key, (moves) => [
+    ...moves,
+    ...['c2c4', 'b1c3', 'g1f3', 'd2d3', 'f2f4', 'g2g3'].map((uci, n) => ({
+      uci,
+      games: [10 - n, 10 - n],
+    })),
+  ]);
+
+  it('lists the most played first, the first few of them, and the move played', () => {
+    // The sample's 2.d4 has the most games.
+    expect(guideMoves(many, key).map(({ san }) => san)).toEqual(['d4', 'c4', 'Nc3', 'Nf3', 'd3']);
+    expect(guideMoves(many, key, 'g2g3').map(({ san }) => san)).toEqual([
+      'd4',
+      'c4',
+      'Nc3',
+      'Nf3',
+      'd3',
+      'g3',
+    ]);
   });
 });

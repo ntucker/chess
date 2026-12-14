@@ -7,7 +7,7 @@
  */
 import type { BookLabel } from '@/analysis/quality';
 import { playMove, readPositionKey } from '@/game/replay';
-import type { Lesson, PositionKey, Uci } from '@/lesson/lesson';
+import type { Lesson, LessonMove, PositionKey, Uci } from '@/lesson/lesson';
 import { bookLabel } from '@/lesson/select';
 
 /**
@@ -71,24 +71,36 @@ export interface GuideMove {
   readonly note?: string;
 }
 
-/** The guide's moves in the position `key`, in the lesson's order (book moves first). */
-export function guideMoves(lesson: Lesson, key: PositionKey): GuideMove[] {
+/** How many lichess games played `move` over all rating bands; -1 where not counted, so it sorts last. */
+const gamesOf = (move: LessonMove) => move.games?.reduce((sum, games) => sum + games, 0) ?? -1;
+
+/** How many of the guide's moves a position lists, besides its book moves, marked mistakes and the move played. */
+export const GUIDE_LISTED = 5;
+
+/**
+ * The guide's moves in the position `key`: its book moves, then the most
+ * played in lichess games over all the lesson's rating bands (ties, and moves
+ * without counts, keep the file's order). Past the first `GUIDE_LISTED`, only
+ * book moves, marked mistakes and `played` are listed. Example: after 1.e4 c6
+ * a Caro-Kann guide lists 2.d4, 2.Nc3, 2.c4, 2.Nf3 and 2.d3 of its 24 replies.
+ */
+export function guideMoves(lesson: Lesson, key: PositionKey, played?: Uci): GuideMove[] {
   const moves = lesson.positions[key]?.moves ?? [];
   if (!moves.length) return [];
   const pos = readPositionKey(key)!;
-  return moves.flatMap((move) => {
-    const san = playMove(pos.clone(), move.uci)?.san;
-    if (!san) return [];
-    const label = bookLabel(move);
-    const note = move.notes?.[0]?.text;
-    return [
-      {
+  return [...moves]
+    .sort((a, b) => Number(!!b.book) - Number(!!a.book) || gamesOf(b) - gamesOf(a))
+    .filter((move, n) => n < GUIDE_LISTED || move.book || move.mistake || move.uci === played)
+    .map((move) => {
+      const label = bookLabel(move);
+      const note = move.notes?.[0]?.text;
+      return {
         uci: move.uci,
-        san,
+        // checkLesson proves every guide move legal.
+        san: playMove(pos.clone(), move.uci)!.san,
         ...(label && { label }),
         ...(move.mistake && { mistake: true as const }),
         ...(note && { note }),
-      },
-    ];
-  });
+      };
+    });
 }

@@ -195,7 +195,7 @@ export function useReview({ moves, learner, lesson, opensAt, ended }: ReviewOf) 
      */
     theory: theory && {
       ...theory,
-      here: lesson && ply > 0 ? guideMoves(lesson, keys[ply - 1]) : [],
+      here: lesson && ply > 0 ? guideMoves(lesson, keys[ply - 1], moves[ply - 1]) : [],
     },
     /** Each side's accuracy (`gameAccuracy`). */
     accuracy: { white: accuracy('white'), black: accuracy('black') },
