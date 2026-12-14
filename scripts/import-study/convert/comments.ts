@@ -14,6 +14,7 @@ import { makeSquare, roleToChar } from 'chessops/util';
 import { numberedLine, SAN } from '@/game/replay';
 
 import type { ChapterNotes, MoveNote } from '../extract';
+import { lineTo } from '../line';
 import type { StudyIdea } from '../mistakes';
 import { trapPosition, type StudyMove } from '../study';
 
@@ -76,7 +77,7 @@ export function noteComment(moveNote: MoveNote, chapter: ChapterNotes): Comment 
   const trapStart = summary ? undefined : trapStartOf(source);
   return {
     id: hash(`${fenBefore} ${move.uci} ${summary} ${comment}`),
-    line: lineTo(move),
+    line: numberedLineTo(move),
     move: move.san,
     moved: move.before.turn,
     toMove: move.after.turn,
@@ -111,9 +112,8 @@ function previousComment(move: StudyMove): string {
 }
 
 /** The moves up to `move`, numbered: `1.e4 c6 2.d4`. */
-function lineTo(move: StudyMove): string {
-  const moves: StudyMove[] = [];
-  for (let at: StudyMove | undefined = move; at; at = at.parent) moves.unshift(at);
+function numberedLineTo(move: StudyMove): string {
+  const moves = lineTo(move);
   return numberedLine(
     moves.map((at) => at.san),
     moves[0].ply,
