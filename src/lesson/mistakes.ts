@@ -177,12 +177,14 @@ const traps = new WeakMap<Lesson, Map<string, Trap>>();
  */
 export function boardNote(lesson: Lesson, note: Note, at: PositionKey): BoardNote {
   if (!note.ideas?.some(({ type }) => type === 'mistake')) return note as BoardNote;
-  let byNote = boardNotes.get(lesson);
-  if (!byNote) boardNotes.set(lesson, (byNote = new WeakMap()));
+  // A walk keeps its lesson's notes, not every move they name (`Lesson.walkOf`).
+  const source = lesson.walkOf ?? lesson;
+  let byNote = boardNotes.get(source);
+  if (!byNote) boardNotes.set(source, (byNote = new WeakMap()));
   let shown = byNote.get(note);
   if (!shown) {
     const ideas = note.ideas.map((idea) =>
-      idea.type === 'mistake' ? trapAt(lesson, at, idea.move) : idea,
+      idea.type === 'mistake' ? trapAt(source, at, idea.move) : idea,
     );
     byNote.set(note, (shown = { ...note, ideas }));
   }

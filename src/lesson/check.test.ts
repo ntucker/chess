@@ -1066,6 +1066,13 @@ describe('checkLesson', () => {
     });
   });
 
+  it("refuses an opportunity guide's walk as a lesson file", () => {
+    expect(checkLesson({ ...SAMPLE, walkOf: SAMPLE })).toContainEqual({
+      path: 'walkOf',
+      message: "only an opportunity guide's walk names its lesson",
+    });
+  });
+
   it("refuses an opportunity's mark on a move that isn't a book move", () => {
     expect(
       checkLesson(
