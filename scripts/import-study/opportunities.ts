@@ -21,7 +21,6 @@
  * lesson's are committed beside its other answers, a run from moves shares a
  * cache git ignores.
  */
-import { join } from 'node:path';
 
 import { Chess } from 'chessops/chess';
 import { makeFen } from 'chessops/fen';
@@ -47,8 +46,7 @@ import type { ReplySource } from '@/opportunity/walk';
 import { args, flag, numberedAfter, write } from './cli';
 import { FIND_BAND, finderHost, lessonStart, positionHost, runFinder } from './finderHost';
 import { readLessonFile } from './register';
-
-const ROOT = join(__dirname, '../..');
+import { lessonFile } from './paths';
 
 interface Options {
   readonly band: number;
@@ -57,7 +55,7 @@ interface Options {
 }
 
 async function reportLesson(id: string, { band, top, out }: Options) {
-  const lesson = readLessonFile(join(ROOT, `assets/lessons/${id}.json`));
+  const lesson = readLessonFile(lessonFile(id));
   const host = await finderHost(lesson, band);
   try {
     const result = await runFinder(host, lessonStart(lesson));

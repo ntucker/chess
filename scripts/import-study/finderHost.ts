@@ -50,11 +50,10 @@ import { shareRunning } from './shareRunning';
 import { type MaiaThreads, maiaThreads } from './maia';
 import { type ExplorerAnswer, lichessExplorer, type LichessExplorer } from './popularity';
 import { nodeStockfish, type NodeStockfish } from './stockfish';
+import { ROOT } from './paths';
 
 /** The rating band the finder's limits (`LIMITS`) were tuned at: the report's default, and the band the importer's finds come from. */
 export const FIND_BAND = 1400;
-
-const ROOT = join(__dirname, '../..');
 
 /**
  * A sketch as its answers file keeps it, with whether its search ended before

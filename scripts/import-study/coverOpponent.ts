@@ -42,6 +42,7 @@ import { mergeTrees, pgnOf, type Step, walk } from './opponent';
 import { lichessExplorer } from './popularity';
 import { readLessonFile } from './register';
 import { nodeStockfish, type NodeStockfish } from './stockfish';
+import { ROOT, lessonFile } from './paths';
 
 /** How the opponent is modelled and how far the learner must be answered, for every source. */
 const SETTINGS = {
@@ -93,8 +94,7 @@ const OPPONENT_SOURCES: Readonly<Record<string, OpponentSource>> = {
   },
 };
 
-const ROOT = join(__dirname, '../..');
-const lessonAt = (id: string) => readLessonFile(join(ROOT, `assets/lessons/${id}.json`));
+const lessonAt = (id: string) => readLessonFile(lessonFile(id));
 const answers = (source: string, kind: string) =>
   join(ROOT, `scripts/import-study/answers/opponent-${source}-${kind}.jsonl`);
 

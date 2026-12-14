@@ -40,13 +40,13 @@ import { type GuideSetups, measureSources, type SetupSource, settleCounted } fro
  * get to an exit for the step to look past it. In the Italian at 1800, from
  * 3.Bc4, the most reached exit is 7.Nc3 Nxe4, at 12.6%.
  */
-export const EXIT_REACH = 0.01;
+const EXIT_REACH = 0.01;
 
 /** The most answers the exit step asks for in one lesson, counted as `SETUP_BUDGET` counts them. */
 export const EXIT_BUDGET = 10_000;
 
 /** How many of each band's estimated set-ups past an exit, best first, are measured in full. */
-export const EXIT_CANDIDATES = 3;
+const EXIT_CANDIDATES = 3;
 
 /**
  * How far the estimate looks past an exit, and how many positions it sketches
@@ -56,7 +56,7 @@ export const EXIT_CANDIDATES = 3;
  * find 8.O-O Nxc3 9.bxc3 Bxc3 10.Ng5 and 9.Re1+, though not 11...Na5 12.d6,
  * nine plies on, which the live list finds from 11.d5.
  */
-export const EXIT_LIMITS: Partial<Limits> = { ...LIVE_SETUP_LIMITS, maxPlies: 10, sketches: 1_000 };
+const EXIT_LIMITS: Partial<Limits> = { ...LIVE_SETUP_LIMITS, maxPlies: 10, sketches: 1_000 };
 
 /** An opponent's move off the guide, as the line from the start through it, and its reach in the band that reaches it most. */
 export interface Exit {

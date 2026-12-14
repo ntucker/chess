@@ -344,7 +344,7 @@ describe('engineCheck', () => {
     };
     const { report } = await engineCheck(
       transposing,
-      async (line, key) => scores[key] ?? scored({ score: 0.52, pawns: 0.2 }),
+      async (_line, key) => scores[key] ?? scored({ score: 0.52, pawns: 0.2 }),
     );
     expect(report.marks).toEqual([]);
     expect(report.unbooked).toContainEqual({ line: '1.d4', move: 'e6', quality: 'mistake' });
@@ -473,7 +473,7 @@ describe('engineCheck', () => {
     };
     const { report } = await engineCheck(
       repeating,
-      async (line, key) => scores[key] ?? scored({ score: 0.52, pawns: 0.2 }),
+      async (_line, key) => scores[key] ?? scored({ score: 0.52, pawns: 0.2 }),
     );
     expect(report.unbooked).toEqual([
       { line: '1.d4', move: 'Nf6', quality: 'blunder' },
