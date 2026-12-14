@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@jest/globals';
-import { existsSync } from 'node:fs';
+import { existsSync, readdirSync } from 'node:fs';
 
 import { APP_SEARCH } from '@/stockfish/engine';
 
@@ -73,6 +73,8 @@ describe('the committed stores', () => {
       storeDir('search', searchSettings(APP_SEARCH)),
       storeDir('sketch', SKETCH_SETTINGS),
     ];
-    expect(dirs.filter((dir) => !existsSync(dir))).toEqual([]);
+    const answered = (dir: string) =>
+      existsSync(dir) && readdirSync(dir).some((file) => file.endsWith('.jsonl'));
+    expect(dirs.filter((dir) => !answered(dir))).toEqual([]);
   });
 });
