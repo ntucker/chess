@@ -14,6 +14,7 @@ import {
   dropMove,
   legalMoveCounts,
   placeDests,
+  placeDrop,
   type Ply,
   replay,
 } from '@/game/replay';
@@ -259,11 +260,11 @@ export function useReview({ moves, learner, lesson, guessed, opensAt, practice, 
   const retrying = moment.board === 'retry';
   // What the side that played the board's move may play in its place; none on a retry, whose
   // board is already back before the move, or before the game's first move.
-  const inPlace =
+  const replaced =
     retrying || pointedFrom === undefined || !current.move
       ? undefined
-      : { from: pointedFrom, move: current.move };
-  const placed = inPlace && placeDests(inPlace.from, current.fen, inPlace.move);
+      : { before: pointedFrom, move: current.move };
+  const replacing = replaced && placeDests(replaced.before, current.fen, replaced.move);
 
   useSearch(REVIEW_ENGINE, searchedLine() ?? null);
   /**
@@ -342,16 +343,15 @@ export function useReview({ moves, learner, lesson, guessed, opensAt, practice, 
      * (`play`); else the side to move plays on (`explore`), and the side that played the board's
      * move plays another in its place (`instead`), from the position before it (`placeDests`).
      */
-    board: {
-      movableColor: retrying ? learner : placed ? ('both' as const) : current.turn,
-      dests: { ...current.dests, ...placed },
+    drag: {
+      movableColor: retrying ? learner : replacing ? ('both' as const) : current.turn,
+      dests: { ...current.dests, ...replacing },
       drop(from: string, to: string) {
         if (from in current.dests) {
           const uci = dropMove(current.fen, from, to);
           if (uci) (retrying ? play : explore)(uci);
-        } else if (inPlace) {
-          const { move } = inPlace;
-          const uci = dropMove(inPlace.from, from === move.to ? move.from : from, to);
+        } else if (replaced) {
+          const uci = placeDrop(replaced.before, replaced.move, from, to);
           if (uci) instead(uci);
         }
       },

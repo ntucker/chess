@@ -486,9 +486,11 @@ export function takenSquare(pos: Chess, { from, to }: NormalMove): Square | unde
 /**
  * The moves the side that played `move`, from `before` to `after`, had in its place, for a board
  * showing `after`: keyed by where each piece stands there, the one that moved by its new square
- * (`move.to`). A piece that moved along with it (a castling rook) has none, and none goes onto a
- * square the side's own pieces hold in `after`, which the board couldn't show. Example: after
- * 5.Bc4, the bishop on c4 has b5 (5.Bb5); after 2.Nf3, the queen has no f3.
+ * (`move.to`). Each piece's targets are where it could have gone from `before` instead, not moves
+ * from where it stands now: after 2.Nf3, the knight on f3 has h3 (2.Nh3). A piece that moved
+ * along with it (a castling rook) has none, and none goes onto a square the side's own pieces
+ * hold in `after`, which the board couldn't show: after 2.Nf3, the queen has no f3.
+ * `placeDrop` plays a drop on them.
  */
 export function placeDests(
   before: string,
@@ -497,17 +499,25 @@ export function placeDests(
 ): Record<string, string[]> {
   const pos = parsePosition(before)!;
   const now = readBoardKey(after);
-  const open = (square: string) => now.get(parseSquare(square)!)?.color !== pos.turn;
+  const notOwn = (square: string) => now.get(parseSquare(square)!)?.color !== pos.turn;
   return Object.fromEntries(
     [...chessgroundDests(pos)].flatMap(([from, dests]) => {
       const was = pos.board.get(parseSquare(from));
       const is = now.get(parseSquare(from));
       const stands = from === move.from || (is?.role === was?.role && is?.color === was?.color);
-      const to = dests.filter(open);
+      const to = dests.filter(notOwn);
       return stands && to.length ? [[from === move.from ? move.to : from, to]] : [];
     }),
   );
 }
+
+/** The move a drop from `from` to `to` on `placeDests`' squares plays from `before`, if legal. */
+export const placeDrop = (
+  before: string,
+  move: { readonly from: string; readonly to: string },
+  from: string,
+  to: string,
+) => dropMove(before, from === move.to ? move.from : from, to);
 
 /** The piece on `square` (a name like `e4`) in `fen`, if any. */
 export function pieceAt(fen: string, square: string): Piece | undefined {

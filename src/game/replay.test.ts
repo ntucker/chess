@@ -275,6 +275,8 @@ describe('placeDests', () => {
     expect(dests.c4).toContain('b5');
     expect(dests.d1).toEqual(['e2']);
     expect(dests.f1).toBeUndefined();
+    // Where the knight could have gone instead of f3: 2.Nh3.
+    expect(placed(['e2e4', 'e7e5', 'g1f3']).f3).toEqual(['e2', 'h3']);
   });
 
   it("leaves out a castling rook and squares the side's own pieces hold after the move", () => {

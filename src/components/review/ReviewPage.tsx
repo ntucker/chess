@@ -201,15 +201,15 @@ function ReviewScreen({
             preview: preview === current.fen ? undefined : preview,
             orientation: learner,
             turnColor: current.turn,
-            movableColor: review.board.movableColor,
-            dests: review.board.dests,
+            movableColor: review.drag.movableColor,
+            dests: review.drag.dests,
             lastMove: current.move ? [current.move.from, current.move.to] : undefined,
             drawings: [
               ...lastMoveBadge(current.move?.to, sideShown ? sideShown.move.quality : moment.badge),
               ...(moment.arrow ? [moveArrow(moment.arrow, 'danger')] : []),
             ],
             check: current.check,
-            onMove: review.board.drop,
+            onMove: review.drag.drop,
           }}
           evaluationReads={REVIEW_ENGINE}
           evaluationLine={review.shownLine}
