@@ -27,7 +27,14 @@ import {
   reviewMoves,
   tally,
 } from './review';
-import { DWELL_MS, type ReviewScreen, reviewedGame, reviewReducer, startReview } from './screen';
+import {
+  DWELL_MS,
+  type ReviewScreen,
+  reviewedGame,
+  reviewReducer,
+  sideAt,
+  startReview,
+} from './screen';
 
 /** The review judges with Stockfish lite whatever the settings say, as lessons do. */
 export const REVIEW_ENGINE = 'stockfish';
@@ -82,7 +89,8 @@ export function useReview({ moves, learner, lesson, opensAt, ended }: ReviewOf) 
   const screen = stored.game === game ? stored : startReview(game, startPly);
   const { ply, dwelt } = screen;
   // Onto or off a side line, the board rests on its ply afresh: stepping onto one clears the rest.
-  const onLine = screen.side !== undefined;
+  const lineAt = sideAt(screen);
+  const onLine = lineAt !== undefined;
   useEffect(() => {
     const timer = setTimeout(() => dispatch({ type: 'dwell', ply }), DWELL_MS);
     return () => clearTimeout(timer);
@@ -95,7 +103,7 @@ export function useReview({ moves, learner, lesson, opensAt, ended }: ReviewOf) 
   const givenUp = useMemo(() => movesGivenUp(plies), [plies]);
   const legal = useMemo(() => legalMoveCounts(plies), [plies]);
   // The side line offered: the one the board shows, or the one from the game's position shown.
-  const sideFrom = screen.side?.from ?? (!screen.board && screen.lines.has(ply) ? ply : undefined);
+  const sideFrom = onLine || (!screen.board && screen.lines.has(ply)) ? ply : undefined;
   const sideGame = useSideGame(
     moves,
     sideFrom,
@@ -110,8 +118,7 @@ export function useReview({ moves, learner, lesson, opensAt, ended }: ReviewOf) 
   const shownMoments = moments(judged, learner, leftAt).map((move) => move + 1);
 
   /** The game's moment at `at`, as the board shows it with nothing tried there yet. */
-  const gameMoment = (at: number) =>
-    momentOf({ ...screen, ply: at, board: undefined, side: undefined }).moment;
+  const gameMoment = (at: number) => momentOf({ ...screen, ply: at, board: undefined }).moment;
   /** Until when the moment at `at` hides Stockfish's moves, from the game's position before it. */
   function hiddenAt(at: number) {
     const { hidden, answer } = gameMoment(at);
@@ -122,7 +129,7 @@ export function useReview({ moves, learner, lesson, opensAt, ended }: ReviewOf) 
   // The moment shown: its tries, judged on the analyses after each.
   const { moment, tryLines, tryErrors } = momentOf(screen);
   /** The moment `view` shows, with its tries' lines and why each one's search gave up. */
-  function momentOf(view: Pick<ReviewScreen, 'ply' | 'tries' | 'shown' | 'board' | 'side'>) {
+  function momentOf(view: Pick<ReviewScreen, 'ply' | 'tries' | 'shown' | 'board'>) {
     const at = view.ply;
     const before = at > 0 ? lines[at - 1] : [];
     const tried = (view.tries.get(at) ?? []).map((uci) => [...before, uci]);
@@ -157,8 +164,8 @@ export function useReview({ moves, learner, lesson, opensAt, ended }: ReviewOf) 
       : undefined;
   // While the board shows it: the side line, with its move shown and that move's ply from the start.
   const onSide =
-    offered && screen.side
-      ? { ...offered, at: screen.side.at, shown: offered.from + screen.side.at }
+    offered && lineAt !== undefined
+      ? { ...offered, at: lineAt, shown: offered.from + lineAt }
       : undefined;
 
   // The line the board shows and the positions along it: the side line's, at a moment the one
@@ -200,7 +207,7 @@ export function useReview({ moves, learner, lesson, opensAt, ended }: ReviewOf) 
 
   const goto = (target: number) => dispatch({ type: 'goto', ply: target });
   /** Shows the `at`th move of the side line offered. */
-  const toSide = (at: number) => offered && dispatch({ type: 'side', from: offered.from, at });
+  const toSide = (at: number) => dispatch({ type: 'side', at });
   const accuracy = (color: Color) => gameAccuracy(judged, final, book, color, failed);
   return {
     plies,
@@ -295,7 +302,7 @@ export function useReview({ moves, learner, lesson, opensAt, ended }: ReviewOf) 
      * other plays on in a side line (`explore`, screen.ts) or, before a moment still hidden, tries it.
      */
     explore(uci: Uci) {
-      const next = !screen.board && !screen.side && gameMoment(ply + 1);
+      const next = !screen.board && gameMoment(ply + 1);
       const hiddenNext = !!next && next.canRetry && next.hidden;
       dispatch({ type: 'explore', uci, shown: moment.shownMove, hiddenNext });
     },

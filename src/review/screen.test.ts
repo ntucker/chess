@@ -93,7 +93,7 @@ describe('reviewReducer', () => {
       { type: 'explore', uci: 'f8c5' },
     ] as const;
     const played = side.reduce(reviewReducer, atStart);
-    expect([played.ply, played.board, played.side]).toEqual([2, undefined, { from: 2, at: 2 }]);
+    expect([played.ply, played.board]).toEqual([2, { side: 2 }]);
     expect(played.lines.get(2)).toEqual(['f1c4', 'f8c5']);
   });
 
@@ -104,8 +104,8 @@ describe('reviewReducer', () => {
       { type: 'explore', uci: 'f8c5' },
     ] as const;
     const onSide = played.reduce(reviewReducer, initialReview);
-    const back = reviewReducer(onSide, { type: 'side', from: 2, at: 1 });
-    expect(back.side).toEqual({ from: 2, at: 1 });
+    const back = reviewReducer(onSide, { type: 'side', at: 1 });
+    expect(back.board).toEqual({ side: 1 });
     // Its own move again goes on along it.
     expect(reviewReducer(back, { type: 'explore', uci: 'f8c5' })).toEqual(onSide);
     // Another cuts it there.
@@ -115,18 +115,13 @@ describe('reviewReducer', () => {
     ]);
     // Back past its first move: the game's position it left, the line still kept.
     const game = reviewReducer(back, { type: 'goto', ply: 2 });
-    expect([game.ply, game.board, game.side, game.lines.get(2)]).toEqual([
-      2,
-      undefined,
-      undefined,
-      ['f1c4', 'f8c5'],
-    ]);
+    expect([game.ply, game.board, game.lines.get(2)]).toEqual([2, undefined, ['f1c4', 'f8c5']]);
     // Its moves are counted from 1.
-    expect(reviewReducer(back, { type: 'side', from: 2, at: 0 }).side?.at).toBe(1);
+    expect(reviewReducer(back, { type: 'side', at: 0 }).board).toEqual({ side: 1 });
     // From there the game's move steps on in the game.
     expect(reviewReducer(game, { type: 'explore', uci: 'g1f3' }).ply).toBe(3);
     // And the side line's first move goes back onto it.
-    expect(reviewReducer(game, { type: 'explore', uci: 'f1c4' }).side).toEqual({ from: 2, at: 1 });
+    expect(reviewReducer(game, { type: 'explore', uci: 'f1c4' }).board).toEqual({ side: 1 });
   });
 
   it('keeps a side line from each position, so one from elsewhere replaces none', () => {
@@ -141,18 +136,15 @@ describe('reviewReducer', () => {
       [2, ['f1c4']],
       [3, ['g8f6']],
     ]);
-    expect(reviewReducer(both, { type: 'side', from: 2, at: 1 }).side).toEqual({ from: 2, at: 1 });
+    // Back at 1...e5, its line is there to go onto.
+    const atFirst = reviewReducer(both, { type: 'goto', ply: 2 });
+    expect(reviewReducer(atFirst, { type: 'side', at: 1 }).board).toEqual({ side: 1 });
   });
 
-  it("tries a move other than the game's before a moment still hidden, and retries nothing on a side line", () => {
+  it("tries a move other than the game's before a moment still hidden", () => {
     const atStart = reviewReducer(initialReview, { type: 'goto', ply: 2 });
     const tried = reviewReducer(atStart, { type: 'explore', uci: 'f1c4', hiddenNext: true });
-    expect([tried.ply, tried.board, tried.tries.get(3), tried.side]).toEqual([
-      3,
-      'try',
-      ['f1c4'],
-      undefined,
-    ]);
+    expect([tried.ply, tried.board, tried.tries.get(3)]).toEqual([3, 'try', ['f1c4']]);
     // The game's own move still steps on.
     expect(reviewReducer(atStart, { type: 'explore', uci: 'g1f3', hiddenNext: true }).board).toBe(
       undefined,
@@ -160,11 +152,9 @@ describe('reviewReducer', () => {
     const onSide = reviewReducer(atStart, { type: 'explore', uci: 'f1c4' });
     // The first move of a line kept from there goes back onto it.
     const back = reviewReducer(onSide, { type: 'goto', ply: 2 });
-    expect(reviewReducer(back, { type: 'explore', uci: 'f1c4', hiddenNext: true }).side).toEqual(
-      onSide.side,
+    expect(reviewReducer(back, { type: 'explore', uci: 'f1c4', hiddenNext: true }).board).toEqual(
+      onSide.board,
     );
-    expect(reviewReducer(onSide, { type: 'retry' })).toBe(onSide);
-    expect(reviewReducer(onSide, { type: 'show answer' })).toBe(onSide);
   });
 
   it('starts a side line with the try or answer the board shows, and not on a retry', () => {
@@ -173,7 +163,7 @@ describe('reviewReducer', () => {
     expect(reviewReducer(retry, { type: 'explore', uci: 'f1c4' })).toBe(retry);
     const tried = reviewReducer(retry, { type: 'try', uci: 'f1c4' });
     const played = reviewReducer(tried, { type: 'explore', uci: 'f8c5', shown: 'f1c4' });
-    expect([played.ply, played.side]).toEqual([2, { from: 2, at: 2 }]);
+    expect([played.ply, played.board]).toEqual([2, { side: 2 }]);
     expect(played.lines.get(2)).toEqual(['f1c4', 'f8c5']);
   });
 });
