@@ -92,6 +92,9 @@
       {
         "displayName": "native",
         "preset": "jest-expo",
+        "setupFilesAfterEnv": [
+          "<rootDir>/jest.setup.ts"
+        ],
         "moduleNameMapper": {
           "^@/assets/(.*)$": "<rootDir>/assets/$1"
         },
@@ -110,6 +113,9 @@
         "preset": "jest-expo/web",
         "setupFiles": [
           "<rootDir>/jest.web.setup.ts"
+        ],
+        "setupFilesAfterEnv": [
+          "<rootDir>/jest.setup.ts"
         ],
         "moduleNameMapper": {
           "^@/assets/(.*)$": "<rootDir>/assets/$1",

@@ -11,8 +11,6 @@ import { themes } from '@/theme/theme';
 
 import { PlayerBar } from './PlayerBar';
 
-(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-
 let root: Root;
 let host: HTMLElement;
 beforeEach(() => {

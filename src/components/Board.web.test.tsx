@@ -16,7 +16,6 @@ let size = 320;
 const frames = new Map<number, FrameRequestCallback>();
 let lastFrame = 0;
 const observers: ResizeObserverCallback[] = [];
-(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 /** Runs the frames asked for so far, late enough to finish any slide. */
 const frame = () =>

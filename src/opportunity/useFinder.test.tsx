@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { afterEach, describe, expect, it, jest } from '@jest/globals';
 import { Controller, DataProvider, getDefaultManagers, useController } from '@data-client/react';
 import { act } from 'react';
 import { createRoot, type Root } from 'test-renderer';
@@ -115,10 +115,6 @@ const analyse = (
     const args = { engine, moves: line.join(' '), ...(ranks && { ranks }) };
     controllers[0].set(PositionAnalysis, args, { ...args, ...listing([best, 0.6]) });
   });
-
-beforeEach(() => {
-  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-});
 
 afterEach(async () => {
   await act(async () => root?.unmount());

@@ -21,8 +21,6 @@ jest.mock('./fullFiles', () => ({
 }));
 const load = jest.mocked(loadFullStockfish);
 
-(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-
 let root: Root;
 let failure: Download['failure'];
 function Failure() {

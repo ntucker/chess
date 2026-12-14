@@ -20,8 +20,6 @@ import { OpponentPicker, useOpponentDownload } from './OpponentPicker';
 // Its font loads through Expo's asset registry, which the web preset doesn't resolve.
 jest.mock('@/components/Icon', () => ({ Icon: () => null }));
 
-(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-
 let root: Root | undefined;
 let host: HTMLElement;
 /** Reports full Stockfish's download as its host does. */

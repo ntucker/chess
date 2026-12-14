@@ -16,8 +16,6 @@ jest.mock('./PieceGlyph', () => ({
     }),
 }));
 
-(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-
 const AFTER_E4 = lineKeys(uciLine('e4'))[1];
 
 /**

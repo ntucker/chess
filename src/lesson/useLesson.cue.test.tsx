@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { afterEach, describe, expect, it, jest } from '@jest/globals';
 import { act, useReducer } from 'react';
 import { createRoot, type Root } from 'test-renderer';
 
@@ -82,10 +82,6 @@ const play = (san: string) =>
     const uci = at(san);
     lesson().board.onMove?.(uci.slice(0, 2) as never, uci.slice(2, 4) as never);
   });
-
-beforeEach(() => {
-  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-});
 
 afterEach(async () => {
   await act(async () => root?.unmount());

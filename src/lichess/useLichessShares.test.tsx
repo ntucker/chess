@@ -59,7 +59,6 @@ const signIn = (lichess: typeof ACCOUNT | undefined) =>
   }));
 
 beforeEach(() => {
-  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   jest.spyOn(getBandShares, 'fetch').mockImplementation(async (band, line) => {
     asked.push([band, line]);
     const position = lineKeys(line).at(-1)!;

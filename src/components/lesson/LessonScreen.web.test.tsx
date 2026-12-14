@@ -109,7 +109,6 @@ let root: Root;
 const shown = () => host.textContent;
 
 beforeEach(() => {
-  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   jest.spyOn(window, 'matchMedia').mockImplementation(
     (media) =>
       ({

@@ -9,8 +9,6 @@ import { themes } from '@/theme/theme';
 
 import { LoadingProgram } from './LoadingProgram';
 
-(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-
 describe('LoadingProgram', () => {
   it('tells screen readers what is loading, and shows no words but the eyebrow', () => {
     const host = document.createElement('div');

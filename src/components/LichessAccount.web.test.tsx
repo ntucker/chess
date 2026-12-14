@@ -37,8 +37,6 @@ jest.mock('expo-auth-session', () => ({
   },
 }));
 
-(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-
 let calls: { url: string; init?: RequestInit }[] = [];
 const json = (body: object) => ({ ok: true, status: 200, json: async () => body }) as Response;
 let host: HTMLElement;

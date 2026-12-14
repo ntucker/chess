@@ -87,7 +87,6 @@ const render = (screens: readonly (boolean | 'patricia' | 'behind')[]) =>
 const wait = (ms: number) => act(async () => jest.advanceTimersByTime(ms));
 
 beforeEach(() => {
-  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   jest.useFakeTimers();
   mockSettings.evaluationEngine = 'maia';
   mockSettings.opponent = 1500;

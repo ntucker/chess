@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { afterEach, describe, expect, it, jest } from '@jest/globals';
 import { Controller, DataProvider, getDefaultManagers, useController } from '@data-client/react';
 import { act } from 'react';
 import { createRoot, type Root } from 'test-renderer';
@@ -79,10 +79,6 @@ const finalOf = (moves: readonly string[], plies: number, ...lines: Parameters<t
 /** Stores the final analysis of the position after the first `plies` moves of the usual game. */
 const final = (plies: number, ...lines: Parameters<typeof listing>) =>
   finalOf(MOVES, plies, ...lines);
-
-beforeEach(() => {
-  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-});
 
 afterEach(async () => {
   await act(async () => root?.unmount());

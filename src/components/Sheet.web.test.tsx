@@ -13,8 +13,6 @@ import { Sheet } from './Sheet';
 // Its font needs Expo's asset registry, which the web preset doesn't resolve.
 jest.mock('@/components/Icon', () => ({ Icon: () => null }));
 
-(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-
 /**
  * Renders the sheet open, with reduced motion: React Native Web's Modal
  * takes Escape once its entrance animation ends, which jsdom never runs.

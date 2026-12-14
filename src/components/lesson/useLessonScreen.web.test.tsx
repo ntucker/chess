@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { afterEach, describe, expect, it, jest } from '@jest/globals';
 import { act, useReducer } from 'react';
 import { createRoot, type Root } from 'test-renderer';
 
@@ -134,10 +134,6 @@ const showWaiting = (
   });
 
 const shown = () => renders[renders.length - 1];
-
-beforeEach(() => {
-  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-});
 
 afterEach(async () => {
   await act(async () => root?.unmount());

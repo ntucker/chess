@@ -7,7 +7,6 @@ import { SettingsProvider, useSettings } from './SettingsProvider';
 
 // The web path: defaults first, as the pre-rendered page has them, then the
 // remembered settings once the page starts, and another tab's when it saves.
-(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 let root: Root | undefined;
 
 beforeEach(() => localStorage.clear());

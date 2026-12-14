@@ -13,8 +13,6 @@ import { useScreenKeys } from './useScreenKeys';
 // Its font needs Expo's asset registry, which the web preset doesn't resolve.
 jest.mock('@/components/Icon', () => ({ Icon: () => null }));
 
-(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-
 function Listener({ onKey, sheet }: { onKey: (key: string) => void; sheet: boolean }) {
   useScreenKeys((event) => onKey(event.key));
   return sheet ? (

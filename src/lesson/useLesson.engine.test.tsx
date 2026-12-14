@@ -1,5 +1,5 @@
 // Practice runs are in useLesson.test.tsx, which stubs Data Client out.
-import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { afterEach, describe, expect, it, jest } from '@jest/globals';
 import { Controller, DataProvider, getDefaultManagers, useController } from '@data-client/react';
 import { act, useReducer } from 'react';
 import { createRoot, type Root } from 'test-renderer';
@@ -87,10 +87,6 @@ const store = (line: readonly string[], lines: [string, number][], final = true)
     };
     controllers[0].set(PositionAnalysis, args, { ...args, ...analysis });
   });
-
-beforeEach(() => {
-  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-});
 
 afterEach(async () => {
   await act(async () => root?.unmount());

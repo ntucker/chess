@@ -12,8 +12,6 @@ import { fonts, themes } from '@/theme/theme';
 import { Notation } from './Notation';
 import { NotationSwitch } from './NotationSwitch';
 
-(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-
 let root: Root;
 let host: HTMLElement;
 

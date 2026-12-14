@@ -12,8 +12,6 @@ import { themes } from '@/theme/theme';
 
 import { GameStatus, StatusHeadline } from './GameStatus';
 
-(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-
 type Props = Partial<Parameters<typeof StatusHeadline>[0]>;
 
 /** A detached `host`, a `draw` that renders a headline there with `props`, and `unmount`. */

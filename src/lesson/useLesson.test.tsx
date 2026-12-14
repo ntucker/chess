@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { afterEach, describe, expect, it, jest } from '@jest/globals';
 import { act, type ReactElement, useReducer } from 'react';
 import { createRoot, type Root } from 'test-renderer';
 
@@ -93,10 +93,6 @@ const clean = () => {
   const { modeState } = lesson();
   return modeState.mode === 'practice' && modeState.clean;
 };
-
-beforeEach(() => {
-  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-});
 
 afterEach(async () => {
   await act(async () => root?.unmount());

@@ -32,7 +32,6 @@ jest.mock('@reactive/silk-native', () => {
     },
   };
 });
-(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const candidate = (uci: string, san: string, rare?: boolean) =>
   ({ move: { uci }, san, from: uci.slice(0, 2), to: uci.slice(2), next: san, rare }) as Candidate;

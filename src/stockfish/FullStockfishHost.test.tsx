@@ -26,8 +26,6 @@ jest.mock('@/engine/EngineView', () => {
 });
 jest.mock('@/resources/download', () => ({ useReportFullStockfishDownload: () => () => {} }));
 
-(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-
 /** Puts the app in `state` (`replaceGoneWebView` reads it), until the test ends. */
 const appState = Object.getOwnPropertyDescriptor(AppState, 'currentState');
 function setAppState(state: AppStateStatus) {

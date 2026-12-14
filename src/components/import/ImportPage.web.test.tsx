@@ -27,8 +27,6 @@ jest.mock('expo-router', () => ({
 }));
 jest.mock('@/components/navigation', () => ({ usePushUnlessNavigating: () => mockFollow }));
 
-(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-
 const PGN = `[White "Lance5500"]
 [Black "TryingHard87"]
 [WhiteElo "1612"]

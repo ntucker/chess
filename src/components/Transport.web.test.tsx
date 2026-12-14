@@ -12,8 +12,6 @@ import { Transport } from './Transport';
 // Its font needs Expo's asset registry, which the web preset doesn't resolve.
 jest.mock('@/components/Icon', () => ({ Icon: () => null }));
 
-(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-
 /** Each button's label, with the narrow part around it. */
 function buttons(props: ComponentProps<typeof Transport>) {
   const host = document.createElement('div');

@@ -12,8 +12,6 @@ import { themes } from '@/theme/theme';
 
 import { SourceCredits } from './SourceCredits';
 
-(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-
 const study = (title: string, id: string): LessonSource => ({
   title,
   author: 'Matkun',

@@ -15,8 +15,6 @@ import { type GraphView, ReviewGraph } from './ReviewGraph';
 // Its badge's react-native-svg XML parser isn't what these tests look at.
 jest.mock('@/components/QualityBadge', () => ({ QualityBadge: () => null }));
 
-(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-
 // 1.e4 e5 2.Nf3 Nc6, the learner playing White: the guide's first two moves,
 // then a mistake, then a move not judged yet.
 const PLIES = replay(['e2e4', 'e7e5', 'g1f3', 'b8c6']);

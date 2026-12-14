@@ -17,8 +17,6 @@ import { Header, PLACE_TYPE } from './Header';
 jest.mock('@/components/Icon', () => ({ Icon: () => null }));
 jest.mock('@/assets/images/logo-mark.png', () => 'logo-mark.png');
 
-(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-
 /** Renders the header with `props`, hands its page to `read`, unmounts it and returns what `read` gave. */
 function withHeader<T>(props: Parameters<typeof Header>[0], read: (host: HTMLElement) => T): T {
   const host = document.createElement('div');

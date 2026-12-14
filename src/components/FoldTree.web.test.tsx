@@ -12,8 +12,6 @@ import { FoldBranch, type Folding } from './FoldTree';
 
 jest.mock('@/components/Icon', () => ({ Icon: () => null }));
 
-(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-
 interface TreeNode {
   readonly name: string;
   readonly children: readonly TreeNode[];

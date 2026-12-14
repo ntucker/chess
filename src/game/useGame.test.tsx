@@ -56,7 +56,6 @@ const think = () => act(async () => jest.advanceTimersByTimeAsync(500));
 
 beforeEach(() => {
   jest.useFakeTimers();
-  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 });
 
 afterEach(async () => {

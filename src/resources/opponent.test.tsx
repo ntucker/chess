@@ -117,7 +117,6 @@ describe('useWarmOpponent', () => {
   let root: Root | undefined;
 
   beforeEach(() => {
-    (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
     jest.mocked(maiaMove).mockReset().mockResolvedValue('e2e4');
   });
 

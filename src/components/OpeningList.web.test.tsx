@@ -28,7 +28,6 @@ jest.mock('expo-router', () => ({
   useRouter: () => ({}),
 }));
 
-(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 // jsdom has no layout: the list scrolls to where the board was.
 const scrollIntoView = jest.fn();
 Element.prototype.scrollIntoView = scrollIntoView;

@@ -50,8 +50,6 @@ jest.mock('@/components/navigation', () => ({
   usePushUnlessNavigating: () => mockPush,
 }));
 
-(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-
 // 1.e4 e5 2.Qh5, the learner playing Black.
 const LINE = ['e2e4', 'e7e5', 'd1h5'];
 const PLIES = replay(LINE);

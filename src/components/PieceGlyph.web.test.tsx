@@ -4,8 +4,6 @@ import { createRoot } from 'react-dom/client';
 
 import { PieceGlyph } from './PieceGlyph';
 
-(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-
 describe('PieceGlyph', () => {
   // Inline SVG shares the page's ids, even with a screen hidden underneath,
   // where a twin's gradient would paint nothing.

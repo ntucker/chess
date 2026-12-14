@@ -16,8 +16,6 @@ jest.mock('@/components/Icon', () => ({ Icon: () => null }));
 const mockPush = jest.fn();
 jest.mock('@/components/navigation', () => ({ usePushUnlessNavigating: () => mockPush }));
 
-(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-
 const HREF = reviewHref(['e2e4', 'c7c6'], 'black', 'caro-kann');
 
 /** Renders `children`, and hands its host to `check`. */

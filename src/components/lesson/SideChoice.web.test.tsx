@@ -10,8 +10,6 @@ import { themes } from '@/theme/theme';
 
 import { SideChoice } from './SideChoice';
 
-(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-
 describe('SideChoice', () => {
   it('checks the side played, and offers the other', () => {
     const onChange = jest.fn<(side: Color) => void>();

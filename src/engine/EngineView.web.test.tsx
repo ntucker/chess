@@ -14,8 +14,6 @@ jest.mock('expo/dom', () => ({
 jest.mock('@/stockfish/full', () => ({ loadFullStockfish: jest.fn() }));
 const load = jest.mocked(loadFullStockfish);
 
-(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-
 let root: Root;
 afterEach(() => {
   act(() => root.unmount());

@@ -26,7 +26,6 @@ import { pointer, press } from './pointing.fixture';
 
 // Its font needs Expo's asset registry too.
 jest.mock('@/components/Icon', () => ({ Icon: () => null }));
-(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const SHIPPED = readShippedLesson('stafford');
 /** The Stafford as a lesson imported before set-ups stored their lines: rows without guides. */

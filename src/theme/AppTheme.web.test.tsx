@@ -12,7 +12,6 @@ import { shownThemes } from './shownTheme';
 
 // The web path: the page's head pinned <html data-theme> to the saved theme
 // (schemeCss.ts's PRE_PAINT_SCRIPT), and the colors are CSS variables.
-(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 let root: Root | undefined;
 /** Elements a test added to the page's head. */
 let added: Element[] = [];

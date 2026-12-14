@@ -14,8 +14,6 @@ import { haptic } from './haptics';
 
 jest.mock('./haptics', () => ({ haptic: jest.fn() }));
 
-(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-
 /** The captures after all of `line`. */
 const after = (line: readonly string[]) => captures(replay(line), line.length);
 

@@ -12,8 +12,6 @@ import { OpportunityCard } from './CueCards';
 
 jest.mock('@/components/Icon', () => ({ Icon: () => null }));
 
-(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-
 /** The card's text for `props`, over the Berlin's 6.Bc4? Qa5+. */
 function cardText(props: Partial<ComponentProps<typeof OpportunityCard>>): string {
   const host = document.createElement('div');
