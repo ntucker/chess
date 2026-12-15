@@ -1,4 +1,5 @@
 import { Inline, Pressable, Separator, Text } from '@reactive/silk-native';
+import { router } from 'expo-router';
 import { Image, View } from 'react-native';
 
 import { BackButton, type BackStep } from '@/components/BackButton';
@@ -42,7 +43,7 @@ export interface HeaderProps {
   readonly narrowButton?: NarrowButton;
   /** The page offers to import a game: an icon at the header's end opens the Import page. */
   readonly importsGames?: boolean;
-  /** The logo starts the board over from its start position; without it, the logo is only a picture. */
+  /** The logo starts the board over from its start position; without it, the logo leads home. */
   readonly onRestart?: () => void;
 }
 
@@ -56,8 +57,9 @@ export interface NarrowButton {
 }
 
 /**
- * The wordmark (the logo, the name in the display serif, and the tagline),
- * with the theme button and a link to the source at the far end. On a narrow page it's
+ * The wordmark (the logo, which starts over or leads home, the name in the
+ * display serif, and the tagline), with the theme button and a link to the
+ * source at the far end. On a narrow page it's
  * one slim row: a smaller logo, the page's `place` (or the name, when there
  * is none), and no tagline. A page on top of another starts with a back button.
  */
@@ -71,33 +73,29 @@ export function Header({
 }: HeaderProps) {
   const styles = useNarrowStyles(STYLES);
   const part = useNarrowPart();
-  const logo = (
-    <Image
-      source={require('@/assets/images/logo-mark.png')}
-      style={styles.logo}
-      accessibilityIgnoresInvertColors
-    />
-  );
+  // Not the press event: `onRestart` takes nothing.
+  const logoPress = onRestart
+    ? ({ role: 'button', label: 'Start over', onPress: () => onRestart() } as const)
+    : HOME;
   return (
     <Inline gap="2" align="center" justify="between" wrap="nowrap">
       <Inline gap="3" align="center" wrap="nowrap" style={styles.brand}>
         {back ? <BackButton {...back} /> : null}
-        {onRestart ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Start over"
-            // Not the press event: `onRestart` takes nothing.
-            onPress={() => onRestart()}
-            style={({ pressed, hovered }) => [
-              styles.logoButton,
-              (pressed || hovered) && styles.dimmed,
-            ]}
-          >
-            {logo}
-          </Pressable>
-        ) : (
-          logo
-        )}
+        <Pressable
+          accessibilityRole={logoPress.role}
+          accessibilityLabel={logoPress.label}
+          onPress={logoPress.onPress}
+          style={({ pressed, hovered }) => [
+            styles.logoButton,
+            (pressed || hovered) && styles.dimmed,
+          ]}
+        >
+          <Image
+            source={require('@/assets/images/logo-mark.png')}
+            style={styles.logo}
+            accessibilityIgnoresInvertColors
+          />
+        </Pressable>
         <Text
           role="heading"
           accessibilityRole="header"
@@ -137,6 +135,13 @@ export function Header({
     </Inline>
   );
 }
+
+/**
+ * The logo's press where the page can't start over: home, to the openings
+ * page at the start, down the stack to it where a page on top keeps it
+ * underneath, else in this page's place.
+ */
+const HOME = { role: 'link', label: 'Home', onPress: () => router.dismissTo('/') } as const;
 
 /** The header's Import icon: opens the page that imports a game to review. */
 function ImportButton() {

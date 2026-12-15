@@ -2,6 +2,7 @@
 // (package.json) lets @reactive through Babel for it.
 import { describe, expect, it, jest } from '@jest/globals';
 import { SilkProvider } from '@reactive/silk-native';
+import { router } from 'expo-router';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 
@@ -77,6 +78,15 @@ describe('Header', () => {
     );
     expect(onRestart).toHaveBeenCalledTimes(1);
     expect(onRestart).toHaveBeenCalledWith();
+  });
+
+  it("leads home from the logo where the page can't start over", () => {
+    const dismissTo = jest.spyOn(router, 'dismissTo').mockImplementation(() => {});
+    withHeader({}, (host) =>
+      act(() => (host.querySelector('[aria-label="Home"]') as HTMLElement).click()),
+    );
+    expect(dismissTo).toHaveBeenCalledWith('/');
+    dismissTo.mockRestore();
   });
 
   it("leads with a back button that takes the page's own step back", () => {
