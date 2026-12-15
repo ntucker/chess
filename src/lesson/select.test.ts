@@ -20,6 +20,7 @@ import {
 import {
   bookLabel,
   bookMoves,
+  bookMovesAt,
   candidates,
   captionName,
   engineCandidates,
@@ -411,6 +412,9 @@ describe('bookMoves', () => {
       },
     };
     expect(bookMoves(found, uciLine('e4', 'c6'))).toEqual([undefined, 'opportunity']);
+  });
+  it("lists a position's book moves with their labels (bookMovesAt)", () => {
+    expect(bookMovesAt(SAMPLE, keyAfter('e4'))).toEqual(new Map([['c7c6', 'book']]));
   });
 });
 

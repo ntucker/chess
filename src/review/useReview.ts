@@ -58,7 +58,7 @@ import { gameTheory, learnerLeft, type Theory } from './theory';
 /** The review judges with Stockfish lite whatever the settings say, as lessons do. */
 export const REVIEW_ENGINE = 'stockfish';
 
-/** No guide moves to judge tries by, the same each render, like `NO_VERDICTS` in src/lesson/guidance.ts. */
+/** No book moves at a position, the same each render, like `NO_VERDICTS` in src/lesson/guidance.ts. */
 const NO_BOOK: ReadonlyMap<Uci, BookLabel> = new Map();
 
 /** No rows to judge, the same each render. */
@@ -162,7 +162,7 @@ export function useReview({ moves, learner, lesson, guessed, opensAt, practice, 
   );
 
   const store = { ctrl, state };
-  const played = judgeLine(store, asPlayed, { line: moves, plies, givenUp, legal });
+  const played = judgeLine(store, asPlayed, { line: moves, plies, givenUp, legal, keys });
   const { lines, book, analyses, final, failed, judged } = played;
   // Read from the device, as the lesson's list reads it.
   const progress = useSuspense(getProgress);
@@ -485,6 +485,8 @@ interface Line {
   readonly givenUp: readonly number[];
   /** How many moves are legal in each position (`legalMoveCountAt`). */
   readonly legal: readonly number[];
+  /** Each position's key (`lineKeys`). */
+  readonly keys: readonly string[];
 }
 
 /**
@@ -495,11 +497,10 @@ interface Line {
 function judgeLine(
   { ctrl, state }: Store,
   lesson: Lesson | undefined,
-  { line, plies, givenUp, legal }: Line,
+  { line, plies, givenUp, legal, keys }: Line,
 ) {
   // The moves before each position: `lines[n]` leads to `plies[n]`.
   const lines = plies.map((_, n) => line.slice(0, n));
-  const keys = lesson && lineKeys(line);
   const book = lesson ? bookMoves(lesson, line, keys) : [];
   const analyses = storedAnalyses(ctrl, REVIEW_ENGINE, lines, state);
   const final = analyses.map(finalOnly);
@@ -521,7 +522,7 @@ function judgeLine(
     /** The line as `reviewMoves` judged it. */
     input,
     /** The guide's book moves at `plies[ply]`, with their labels (`bookMovesAt`). */
-    bookAt: (ply: number) => (lesson && keys ? bookMovesAt(lesson, keys[ply]) : NO_BOOK),
+    bookAt: (ply: number) => (lesson ? bookMovesAt(lesson, keys[ply]) : NO_BOOK),
     /** Why a search the label of the move leading to `plies[target]` needs gave up, when one did. */
     failure(target: number) {
       const [lost] = lostFor(target);
@@ -548,7 +549,13 @@ function useSideGame(
     if (from === undefined || !played) return undefined;
     const line = [...moves.slice(0, from), ...played];
     const plies = replay(line);
-    return { line, plies, givenUp: movesGivenUp(plies), legal: legalMoveCounts(plies) };
+    return {
+      line,
+      plies,
+      givenUp: movesGivenUp(plies),
+      legal: legalMoveCounts(plies),
+      keys: lineKeys(line),
+    };
   }, [moves, from, played]);
 }
 

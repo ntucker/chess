@@ -100,10 +100,11 @@ export function reviewMoves(input: ReviewInput): ReviewMove[] {
 
 /** `move`, while it waits, with the label the analyses so far give it (`sketch`). */
 function withSketch(move: ReviewMove, { plies, reached }: ReviewInput): ReviewMove {
+  if (move.status !== 'waiting') return move;
   const { ply, mover } = move;
   // Shallower searches swing too much to name a move.
   const before = sketchOnly(reached?.[ply]);
-  if (move.status !== 'waiting' || !before) return move;
+  if (!before) return move;
   const after = sketchOnly(reached?.[ply + 1]);
   const sketch = judgement(before, after, plies[ply + 1].move!.uci, mover);
   return sketch ? { ...move, sketch: sketch.quality } : move;
@@ -132,7 +133,6 @@ export interface PlayedInstead {
 export function labelInstead(game: ReviewInput, ply: number, move: PlayedInstead): ReviewMove {
   const before = game.plies[ply];
   const reached = replay([move.uci], parsePosition(before.fen)!)[1];
-  if (!reached) return { ply, mover: before.turn, status: 'waiting' };
   const line: ReviewInput = {
     ...game,
     plies: [...game.plies.slice(0, ply + 1), reached],

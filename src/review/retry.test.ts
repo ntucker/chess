@@ -2,7 +2,6 @@ import { describe, expect, it } from '@jest/globals';
 
 import { legalMoveCountAt, replay } from '@/game/replay';
 import type { Lesson } from '@/lesson/lesson';
-import { bookMovesAt } from '@/lesson/select';
 import { withMoves } from '@/lesson/lesson.fixture';
 
 import { movesGivenUp } from './refine';
@@ -249,16 +248,6 @@ describe('guideAnswer', () => {
       },
     },
   } as unknown as Lesson;
-
-  it("lists the guide's book moves with their labels (bookMovesAt)", () => {
-    const key = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq -';
-    expect(bookMovesAt(lesson, key)).toEqual(
-      new Map([
-        ['c7c6', 'book'],
-        ['d7d5', 'opportunity'],
-      ]),
-    );
-  });
 
   it('answers with the first book move, its note and its line', () => {
     expect(guideAnswer(lesson, ['e2e4'])).toEqual({
