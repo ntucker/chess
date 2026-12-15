@@ -20,6 +20,7 @@ import {
 import { makeSquare, opposite, parseSquare, parseUci } from 'chessops/util';
 
 import { MISTAKE_LOSS } from '@/analysis/quality';
+import { isMaiaRating } from '@/maia/ratings';
 import { balance, pieceWorth, points, VALUES } from '@/game/material';
 import {
   gameResult,
@@ -116,10 +117,7 @@ export function checkLesson(lesson: Lesson): LessonProblem[] {
 
   if (!COLORS.includes(lesson.side)) report('side', `${lesson.side} is not a color`);
   if (lesson.walkOf) report('walkOf', "only an opportunity guide's walk names its lesson");
-  const bands = lesson.popularity?.ratingBands ?? [];
-  if (!bands.every((band, i) => isCount(band) && (i === 0 || band > bands[i - 1]))) {
-    report('popularity.ratingBands', 'must be whole numbers in ascending order');
-  }
+  checkPopularity(lesson, report);
   checkSources(lesson, report);
   checkVariations(lesson, report);
 
@@ -352,6 +350,46 @@ function checkMove(
   return legalAfter(pos, move.uci, path, report);
 }
 
+/** Checks the query and the sources `lesson`'s `popularity` names, as a lesson file may give them. */
+function checkPopularity(lesson: Lesson, report: Report) {
+  if (!lesson.popularity) return;
+  const { ratingBands: bands, answered, unanswered, maia } = lesson.popularity;
+  if (!bands.every((band, i) => isCount(band) && (i === 0 || band > bands[i - 1])))
+    report('popularity.ratingBands', 'must be whole numbers in ascending order');
+  // A lesson imported before the stats step names no sources; its rebuild from the answer store adds them.
+  if (unanswered === undefined) return;
+  if (answered && !(isDate(answered.from) && isDate(answered.to) && answered.from <= answered.to))
+    report('popularity.answered', 'must be two ISO dates, the earlier first');
+  if (!answered && hasGames(lesson))
+    report('popularity.answered', 'must date the answers that gave the moves their games');
+  if (!isCount(unanswered)) report('popularity.unanswered', 'must be a whole count');
+  if (maia?.length !== bands.length || !maia.every(isMaiaRating))
+    report('popularity.maia', 'needs one Maia network per rating band');
+}
+
+/** Whether `text` is a date as ISO 8601 writes it, like `2026-12-14`. */
+const isDate = (text: string) =>
+  /^\d{4}-\d\d-\d\d$/.test(text) &&
+  !Number.isNaN(Date.parse(text)) &&
+  new Date(text).toISOString().startsWith(text);
+
+const countsGames = (games?: readonly number[]) => games?.some((n) => n > 0) ?? false;
+
+/** Whether any position or move of `lesson`, set-up lines included, counts a game. */
+const hasGames = (lesson: Lesson) =>
+  Object.values(lesson.positions).some(
+    ({ games, moves, setup }) =>
+      countsGames(games) ||
+      moves.some((move) => countsGames(move.games)) ||
+      (setup?.lines !== undefined && lineHasGames(setup.lines)),
+  );
+
+const lineHasGames = (node: SetupNode): boolean =>
+  countsGames(node.games) ||
+  node.moves.some(
+    (move) => countsGames(move.games) || (move.then !== undefined && lineHasGames(move.then)),
+  );
+
 /** The position after `uci`, or undefined after reporting why it is no legal move in `pos`. */
 function legalAfter(pos: Chess, uci: Uci, path: string, report: Report): Chess | undefined {
   try {
@@ -393,7 +431,8 @@ function checkPerBand(
 /**
  * Maia's estimate stands in for a band's share only where too few of some
  * band's games reach the position; there it is `required`, except on a
- * lesson's own moves, whose estimates the stats step fills in later.
+ * lesson's own moves until every shipped lesson is rebuilt from the answer
+ * store, which fills them in.
  */
 function checkEstimate(
   lesson: Lesson,

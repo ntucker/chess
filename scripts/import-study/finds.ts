@@ -53,7 +53,7 @@ export interface LessonFind {
  * cue's replies in each band come from `explorer`, with their totals.
  */
 export async function lessonFinds(counted: Lesson, explorer: Explorer): Promise<LessonFind[]> {
-  const host = await finderHost(counted, FIND_BAND);
+  const host = await finderHost(counted, FIND_BAND, explorer);
   try {
     const { finds } = await runFinder(host, lessonStart(counted));
     const written: LessonFind[] = [];
@@ -79,7 +79,7 @@ export async function measureMarks(lesson: Lesson, explorer: Explorer): Promise<
   const unmeasured = markedMoves(lesson).filter(({ move }) => move.mistake.cost === undefined);
   if (!unmeasured.length) return [];
   const lines = linesTo(lesson);
-  const host = await finderHost(lesson, FIND_BAND);
+  const host = await finderHost(lesson, FIND_BAND, explorer);
   try {
     const measures: MarkMeasure[] = [];
     for (const { key, move } of unmeasured) {

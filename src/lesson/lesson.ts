@@ -91,8 +91,8 @@ export interface License {
   readonly url: string;
 }
 
-/** The lichess opening explorer query behind `LessonMove.games`. */
-export interface Popularity {
+/** The lichess opening explorer query behind `LessonMove.games`, and where the shares came from. */
+export interface Popularity extends PopularitySources {
   /**
    * The explorer's rating bands, as each band's lowest rating, ascending
    * (like `[1000, 1200, 1400]`). The app maps the learner's setting onto them.
@@ -100,8 +100,21 @@ export interface Popularity {
   readonly ratingBands: readonly number[];
   /** The time controls counted, like `['blitz', 'rapid']`. */
   readonly speeds: readonly string[];
-  /** When the counts were fetched, as an ISO date. */
-  readonly date: string;
+}
+
+/** Where a lesson's shares came from: lichess's counts, and Maia's estimates where they are thin. */
+export interface PopularitySources {
+  /** When lichess gave the counts the import read, as ISO dates; absent when it read none. */
+  readonly answered?: { readonly from: string; readonly to: string };
+  /**
+   * The explorer questions (one position in one band) the import found no
+   * answer to: those count no games, and Maia estimates there. Past them the
+   * import asks nothing, so more may be missing; 0 once the stats step
+   * (`yarn stats`) has asked lichess everything the import reads.
+   */
+  readonly unanswered: number;
+  /** The Maia network, by the rating it was trained on, that estimates each of `ratingBands` (`LessonMove.estimate`). */
+  readonly maia: readonly number[];
 }
 
 /**

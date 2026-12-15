@@ -13,6 +13,7 @@ import {
   type Mistake,
   type SetupNode,
   type Note,
+  type Popularity,
   type Purpose,
 } from './lesson';
 import { keyAfter, SAMPLE, uci } from './lesson.fixture';
@@ -25,6 +26,14 @@ function fen(text: string): Chess {
 }
 
 const ADVANCE = ['e4', 'c6', 'd4', 'd5', 'e5', 'c5'];
+/** Popularity in two bands, as an import dates and sources it. */
+const POPULARITY = {
+  ratingBands: [1000, 1200],
+  speeds: ['blitz'],
+  answered: { from: '2026-12-01', to: '2026-12-01' },
+  unanswered: 0,
+  maia: [1100, 1300],
+};
 const AT = {
   e5: after(ADVANCE.slice(0, 5)),
   dxc5: after([...ADVANCE, 'dxc5']),
@@ -502,7 +511,7 @@ describe('checkLesson', () => {
     side: 'black',
     start: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',
     sources: [{ title: 'Test study', author: 'Someone', url: 'https://lichess.org/study/test' }],
-    popularity: { ratingBands: [1000, 1200], speeds: ['blitz'], date: '2026-11-18' },
+    popularity: POPULARITY,
     variations: { caro: { name: 'Caro-Kann' } },
     positions: {
       [positionKey(start)]: { variation: 'caro', moves: [{ uci: 'e2e4', games: [10, 20] }] },
@@ -572,7 +581,7 @@ describe('checkLesson', () => {
     const path = `positions["${key}"].moves[0].estimate`;
 
     expect(at([500, 50], [0.4, 0.5])).toEqual([]);
-    // Not filled in yet: the stats step adds it later.
+    // Not filled in yet: every lesson's rebuild from the answer store adds it.
     expect(at([500, 50])).toEqual([]);
     expect(at([500, 50], [0.4])).toEqual([[path, 'needs one share from 0 to 1 per rating band']]);
     expect(at([500, 500], [0.4, 0.5])).toEqual([
@@ -717,7 +726,6 @@ describe('checkLesson', () => {
     });
 
     it('holds a set-up to its scores per band, best play on every position it lies ahead of, and a marked reply', () => {
-      const POPULARITY = { ratingBands: [1000, 1200], speeds: ['blitz'], date: '2026-11-18' };
       const mark = { uci: 'g7g5', mistake: { verdict: 'whiteWinning' as const } };
       const [first, c6, d4] = [start, afterC6, afterD4].map(positionKey);
       /** The 2.d4 lesson with `setup` on the position after 2.d4, and best-play scores where given. */
@@ -764,7 +772,6 @@ describe('checkLesson', () => {
     });
 
     it("holds a set-up's name to a few words and its idea to a generated note's rules, on its board, with lines to show them", () => {
-      const POPULARITY = { ratingBands: [1000, 1200], speeds: ['blitz'], date: '2026-11-18' };
       const d4 = positionKey(afterD4);
       const named = (name?: string, idea?: Note, guide: SetupNode | null = GOOD_LINES) => {
         const lesson: Lesson = marking(
@@ -872,7 +879,6 @@ describe('checkLesson', () => {
     });
 
     it("holds a set-up's lines to counts on the erring side, one punishing move, and its marks' costs", () => {
-      const POPULARITY = { ratingBands: [1000, 1200], speeds: ['blitz'], date: '2026-11-18' };
       const d4 = positionKey(afterD4);
       /** The 2.d4 lesson whose 2...g5 is marked at 0.3, a set-up holding `lines`. */
       const withLines = (lines: SetupNode) => {
@@ -884,6 +890,29 @@ describe('checkLesson', () => {
         return checkLesson(withSetup(lesson, setup));
       };
       expect(withLines(GOOD_LINES)).toEqual([]);
+      // Games counted only in a set-up's lines still need the dates of the answers that gave them.
+      const undated = (lines: SetupNode) => {
+        const lesson = marking(
+          { uci: 'g7g5', mistake: { cost: 0.3 } },
+          { popularity: { ...POPULARITY, answered: undefined } },
+        );
+        const positions = Object.fromEntries(
+          Object.entries(lesson.positions).map(([key, position]) => [
+            key,
+            {
+              ...position,
+              games: undefined,
+              moves: position.moves.map((m) => ({ ...m, games: undefined })),
+            },
+          ]),
+        );
+        const setup = { won: [0.3, 0.25], score: [0.9, 0.9], cost: [0.02, 0], lines };
+        return checkLesson(withSetup({ ...lesson, positions }, setup)).some(
+          ({ path }) => path === 'popularity.answered',
+        );
+      };
+      expect(undated({ moves: [] })).toBe(false);
+      expect(undated(GOOD_LINES)).toBe(true);
       const at = `positions["${d4}"].setup.lines`;
       const [g5, d5] = GOOD_LINES.moves;
       const bad: SetupNode = {
@@ -1085,6 +1114,31 @@ describe('checkLesson', () => {
       path: `positions["${positionKey(start)}"].moves[0].guided`,
       message: "only an opportunity guide's walk plays guide moves",
     });
+  });
+
+  it('holds popularity to real dates wherever games are counted, a whole unanswered count, and a Maia network per band', () => {
+    const popularity = SAMPLE.popularity!;
+    const problems = (sources: Partial<Popularity>) =>
+      checkLesson({ ...SAMPLE, popularity: { ...popularity, ...sources } })
+        .filter(({ path }) => path.startsWith('popularity'))
+        .map(({ path }) => path);
+    expect(problems({})).toEqual([]);
+    expect(problems({ answered: { from: '2026-12-14', to: '2026-12-01' } })).toEqual([
+      'popularity.answered',
+    ]);
+    expect(problems({ answered: { from: '2026-12-01', to: 'today' } })).toEqual([
+      'popularity.answered',
+    ]);
+    expect(problems({ answered: { from: '2026-02-30', to: '2026-12-01' } })).toEqual([
+      'popularity.answered',
+    ]);
+    // The sample's moves count games, which came from answers with dates.
+    expect(problems({ answered: undefined })).toEqual(['popularity.answered']);
+    // A lesson imported before the stats step names no sources yet.
+    expect(problems({ answered: undefined, unanswered: undefined, maia: undefined })).toEqual([]);
+    expect(problems({ unanswered: 1.5 })).toEqual(['popularity.unanswered']);
+    expect(problems({ maia: [1100] })).toEqual(['popularity.maia']);
+    expect(problems({ maia: [1100, 1300, 1500, 1700, 2000] })).toEqual(['popularity.maia']);
   });
 
   it("refuses an opportunity guide's walk as a lesson file", () => {

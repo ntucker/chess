@@ -3,6 +3,10 @@ export const MAIA_RATINGS = [1100, 1200, 1300, 1400, 1500, 1600, 1700, 1800, 190
 
 export type MaiaRating = (typeof MAIA_RATINGS)[number];
 
+/** Whether `value` is a rating Maia has a network for. */
+export const isMaiaRating = (value: unknown): value is MaiaRating =>
+  (MAIA_RATINGS as readonly unknown[]).includes(value);
+
 /**
  * The network for a lichess rating band from `band` (200 wide, the top one
  * open-ended): the one nearest the band's middle, the higher of two as near.

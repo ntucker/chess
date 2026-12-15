@@ -69,7 +69,7 @@ const variation = SAMPLE.positions[at()].variation;
 const LESSON: Lesson = {
   ...SAMPLE,
   side: 'black',
-  popularity: { ratingBands: [1400], speeds: [], date: '2026-11-25' },
+  popularity: { ratingBands: [1400], speeds: [], unanswered: 0, maia: [1500] },
   positions: Object.fromEntries(
     Object.entries(positions).map(([key, entry]) => [key, { variation, ...entry }]),
   ),
