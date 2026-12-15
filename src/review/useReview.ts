@@ -21,7 +21,7 @@ import {
 import { guideList } from '@/lesson/guideList';
 import { verdictSearch } from '@/lesson/guidance';
 import type { Lesson, PositionKey, Uci } from '@/lesson/lesson';
-import { bookMoves, type Candidate, lineKeys } from '@/lesson/select';
+import { bookMoves, bookMovesAt, type Candidate, lineKeys } from '@/lesson/select';
 import { useRowVerdicts } from '@/lesson/useRowVerdicts';
 import { lessonView } from '@/lesson/view';
 import { playedLesson } from '@/opportunity/saved';
@@ -42,7 +42,7 @@ import { gameAccuracy } from './accuracy';
 import { nextSearch, sideSearch } from './order';
 import { movesGivenUp } from './refine';
 import { compareMove } from './comparison';
-import { guideAt, momentAt } from './retry';
+import { guideAnswer, momentAt } from './retry';
 import { labelPositions, lostPosition, moments, nextMoment, reviewMoves, tally } from './review';
 import {
   DWELL_MS,
@@ -58,7 +58,7 @@ import { gameTheory, learnerLeft, type Theory } from './theory';
 /** The review judges with Stockfish lite whatever the settings say, as lessons do. */
 export const REVIEW_ENGINE = 'stockfish';
 
-/** No guide moves to judge tries by, the same each render, like `NO_VERDICTS` in src/lesson/guidance.ts. */
+/** No book moves at a position, the same each render, like `NO_VERDICTS` in src/lesson/guidance.ts. */
 const NO_BOOK: ReadonlyMap<Uci, BookLabel> = new Map();
 
 /** No rows to judge, the same each render. */
@@ -162,7 +162,7 @@ export function useReview({ moves, learner, lesson, guessed, opensAt, practice, 
   );
 
   const store = { ctrl, state };
-  const played = judgeLine(store, asPlayed, { line: moves, plies, givenUp, legal });
+  const played = judgeLine(store, asPlayed, { line: moves, plies, givenUp, legal, keys });
   const { lines, book, analyses, final, failed, judged } = played;
   // Read from the device, as the lesson's list reads it.
   const progress = useSuspense(getProgress);
@@ -205,22 +205,16 @@ export function useReview({ moves, learner, lesson, guessed, opensAt, practice, 
     const before = at > 0 ? lines[at - 1] : [];
     const tried = (view.tries.get(at) ?? []).map((uci) => [...before, uci]);
     const triedErrors = tried.map((line) => analysisError(ctrl, REVIEW_ENGINE, line, state));
-    // The guide's moves there matter only to judge tries, or as the answer where the learner left it.
-    const guide =
-      asPlayed && at > 0 && (tried.length || at - 1 === leftAt)
-        ? guideAt(asPlayed, before)
-        : undefined;
     return {
       moment: momentAt({
-        plies,
+        game: played.input,
         moves: judged,
-        analyses: final,
-        legal,
         learner,
         practice,
         leftAt,
-        book: guide?.book ?? NO_BOOK,
-        guide: at - 1 === leftAt ? guide?.answer : undefined,
+        book: at > 0 ? played.bookAt(at - 1) : NO_BOOK,
+        // The guide's move is the answer only where the learner left it.
+        guide: asPlayed && at > 0 && at - 1 === leftAt ? guideAnswer(asPlayed, before) : undefined,
         screen: view,
         tryAnalyses: storedAnalyses(ctrl, REVIEW_ENGINE, tried, state).map(finalOnly),
         tryFailed: triedErrors.map(Boolean),
@@ -392,12 +386,11 @@ export function useReview({ moves, learner, lesson, guessed, opensAt, practice, 
       shown: onSide && {
         move: onSide.judged[onSide.shown - 1],
         san: onSide.plies[onSide.shown].move!.san,
-        // A book move is the guide's: no other moves, as in the game.
         comparison: compareMove(
-          onSide.plies,
-          onSide.judged[onSide.shown - 1].status === 'book' ? [] : onSide.analyses,
+          onSide.input,
           onSide.shown,
           learner,
+          onSide.bookAt(onSide.shown - 1),
         ),
         /**
          * Until when Stockfish's other moves stay hidden: at the side line's
@@ -434,6 +427,9 @@ export function useReview({ moves, learner, lesson, guessed, opensAt, practice, 
     tally: { white: tally(judged, 'white'), black: tally(judged, 'black') },
     /** The moment shown: what retrying it shows (`momentAt`). */
     moment,
+    /** The game's move shown beside Stockfish's top moves there (`compareMove`); none at the start. */
+    comparison:
+      ply > 0 ? compareMove(played.input, ply, learner, played.bookAt(ply - 1)) : undefined,
     /**
      * The game against the lesson's guide: where it stopped following it
      * (`gameTheory`), the move shown's `GuideStep` (none at the start), and
@@ -489,6 +485,8 @@ interface Line {
   readonly givenUp: readonly number[];
   /** How many moves are legal in each position (`legalMoveCountAt`). */
   readonly legal: readonly number[];
+  /** Each position's key (`lineKeys`). */
+  readonly keys: readonly string[];
 }
 
 /**
@@ -499,17 +497,18 @@ interface Line {
 function judgeLine(
   { ctrl, state }: Store,
   lesson: Lesson | undefined,
-  { line, plies, givenUp, legal }: Line,
+  { line, plies, givenUp, legal, keys }: Line,
 ) {
   // The moves before each position: `lines[n]` leads to `plies[n]`.
   const lines = plies.map((_, n) => line.slice(0, n));
-  const book = lesson ? bookMoves(lesson, line) : [];
+  const book = lesson ? bookMoves(lesson, line, keys) : [];
   const analyses = storedAnalyses(ctrl, REVIEW_ENGINE, lines, state);
   const final = analyses.map(finalOnly);
   // Why each position's search gave up, where one did.
   const errors = lines.map((at) => analysisError(ctrl, REVIEW_ENGINE, at, state));
   const failed = new Set(errors.flatMap((error, n) => (error ? [n] : [])));
-  const judged = reviewMoves({ plies, book, legal, analyses: final, failed, givenUp });
+  const input = { plies, book, legal, analyses: final, failed, givenUp, reached: analyses };
+  const judged = reviewMoves(input);
   // The positions the label of the move leading to `plies[target]` needs whose search gave up.
   const lostFor = (target: number) =>
     labelPositions(target - 1).filter((n) => lostPosition(failed, analyses, n));
@@ -520,6 +519,10 @@ function judgeLine(
     final,
     failed,
     judged,
+    /** The line as `reviewMoves` judged it. */
+    input,
+    /** The guide's book moves at `plies[ply]`, with their labels (`bookMovesAt`). */
+    bookAt: (ply: number) => (lesson ? bookMovesAt(lesson, keys[ply]) : NO_BOOK),
     /** Why a search the label of the move leading to `plies[target]` needs gave up, when one did. */
     failure(target: number) {
       const [lost] = lostFor(target);
@@ -546,7 +549,13 @@ function useSideGame(
     if (from === undefined || !played) return undefined;
     const line = [...moves.slice(0, from), ...played];
     const plies = replay(line);
-    return { line, plies, givenUp: movesGivenUp(plies), legal: legalMoveCounts(plies) };
+    return {
+      line,
+      plies,
+      givenUp: movesGivenUp(plies),
+      legal: legalMoveCounts(plies),
+      keys: lineKeys(line),
+    };
   }, [moves, from, played]);
 }
 

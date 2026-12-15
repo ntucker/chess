@@ -4,25 +4,32 @@ import { legalMoveCountAt, replay } from '@/game/replay';
 import type { Lesson } from '@/lesson/lesson';
 import { withMoves } from '@/lesson/lesson.fixture';
 
-import { guideAt, type MomentOf, momentAt } from './retry';
+import { movesGivenUp } from './refine';
+import { guideAnswer, type MomentOf, momentAt } from './retry';
 import { judgedMove, listing, waitingMove } from './review.fixture';
 import { startReview } from './screen';
 
 // 1.e4 e5 2.Qh5, White's mistake, reviewed for White.
 const LINE = ['e2e4', 'e7e5', 'd1h5'];
 const PLIES = replay(LINE);
-const LEGAL = PLIES.map(({ fen }) => legalMoveCountAt(fen));
 /** Before 2.Qh5: Nf3 0.55, Nc3 0.53 and Bc4 0.52 for White. */
 const BEFORE = listing(['g1f3', 0.55], ['b1c3', 0.53], ['f1c4', 0.52]);
 const MISTAKE = judgedMove(2, 'mistake', 0.55, 0.4);
+/** The game as the review judges it, its position before 2.Qh5 searched. */
+const GAME = {
+  plies: PLIES,
+  book: [],
+  legal: PLIES.map(({ fen }) => legalMoveCountAt(fen)),
+  analyses: [undefined, undefined, BEFORE, undefined],
+  failed: new Set<number>(),
+  givenUp: movesGivenUp(PLIES),
+};
 
 /** The moment at 2.Qh5 (ply 3), with `input` over a mistake and no tries. */
 const momentOf = (input: Partial<MomentOf> = {}, screen: Partial<MomentOf['screen']> = {}) =>
   momentAt({
-    plies: PLIES,
+    game: GAME,
     moves: [judgedMove(0, 'best'), judgedMove(1, 'best'), MISTAKE],
-    analyses: [undefined, undefined, BEFORE, undefined],
-    legal: LEGAL,
     learner: 'white',
     practice: true,
     book: new Map(),
@@ -63,6 +70,7 @@ describe('momentAt', () => {
         san: 'Nc3',
         status: 'judged',
         quality: 'good',
+        loss: expect.closeTo(0.02),
         change: expect.objectContaining({ label: expect.any(String) }),
         passed: true,
       },
@@ -86,6 +94,12 @@ describe('momentAt', () => {
 
   it("marks a try whose search gave up, and doesn't search it again", () => {
     const moment = momentOf({ tryFailed: [true] }, { tries: tried('a2a3') });
+    expect(moment.tries[0].status).toBe('failed');
+    expect(moment.searching).toBeUndefined();
+  });
+
+  it('marks a try not legal there as failed, never searched', () => {
+    const moment = momentOf({}, { tries: tried('a1a8') });
     expect(moment.tries[0].status).toBe('failed');
     expect(moment.searching).toBeUndefined();
   });
@@ -221,7 +235,7 @@ describe('momentAt', () => {
   });
 });
 
-describe('guideAt', () => {
+describe('guideAnswer', () => {
   const lesson = {
     id: 'caro',
     positions: {
@@ -241,40 +255,31 @@ describe('guideAt', () => {
     },
   } as unknown as Lesson;
 
-  it('names the book moves with their labels, and the first as the answer with its note and its line', () => {
-    expect(guideAt(lesson, ['e2e4'])).toEqual({
-      book: new Map([
-        ['c7c6', 'book'],
-        ['d7d5', 'opportunity'],
-      ]),
-      answer: {
-        uci: 'c7c6',
-        quality: 'book',
-        note: 'Solid.',
-        practice: { pathname: '/lesson/caro', params: { variation: 'advance' } },
-      },
+  it('answers with the first book move, its note and its line', () => {
+    expect(guideAnswer(lesson, ['e2e4'])).toEqual({
+      uci: 'c7c6',
+      quality: 'book',
+      note: 'Solid.',
+      practice: { pathname: '/lesson/caro', params: { variation: 'advance' } },
     });
   });
 
   it("answers with an opportunity's move under its own label where it is the first", () => {
     const key = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq -';
     const found = withMoves(lesson, key, () => [{ uci: 'd7d5', book: true, found: true }]);
-    expect(guideAt(found, ['e2e4'])).toMatchObject({
-      book: new Map([['d7d5', 'opportunity']]),
-      answer: { uci: 'd7d5', quality: 'opportunity' },
-    });
+    expect(guideAnswer(found, ['e2e4'])).toMatchObject({ uci: 'd7d5', quality: 'opportunity' });
   });
 
   it("practises the variation the answer is played in where it ends the guide's line", () => {
     const key = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq -';
     const ending = withMoves(lesson, key, () => [{ uci: 'g8f6', book: true }]);
-    expect(guideAt(ending, ['e2e4']).answer).toMatchObject({
+    expect(guideAnswer(ending, ['e2e4'])).toMatchObject({
       uci: 'g8f6',
       practice: { params: { variation: 'main' } },
     });
   });
 
   it('has nothing beyond the guide', () => {
-    expect(guideAt(lesson, ['d2d4'])).toEqual({ book: new Map(), answer: undefined });
+    expect(guideAnswer(lesson, ['d2d4'])).toBeUndefined();
   });
 });

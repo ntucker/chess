@@ -5,11 +5,25 @@
  * lesson's guide recommends, and the final analyses already in the store, so
  * it fills in by itself as searches finish.
  */
-import { type BookLabel, type BookLabels, labelMove, type ReviewQuality } from '@/analysis/quality';
-import { type Analysis, type FinalAnalysis, isFinal, scoreFor } from '@/evaluation/evaluation';
-import type { Color, Ply } from '@/game/replay';
+import {
+  type BookLabel,
+  type BookLabels,
+  judgement,
+  labelMove,
+  type MoveQuality,
+  type ReviewQuality,
+} from '@/analysis/quality';
+import {
+  type Analysis,
+  type FinalAnalysis,
+  isFinal,
+  scoreFor,
+  sketchOnly,
+} from '@/evaluation/evaluation';
+import { type Color, parsePosition, type Ply, replay } from '@/game/replay';
+import type { Uci } from '@/lesson/lesson';
 
-import { refine } from './refine';
+import { movesGivenUp, refine } from './refine';
 
 /**
  * One move of the game as the review judges it: the move leading from
@@ -27,7 +41,7 @@ export type ReviewMove = { readonly ply: number; readonly mover: Color } & (
       readonly quality: 'best';
     }
   | {
-      /** A position its label needs failed to search: no label, and left out of accuracy. */
+      /** A position its label needs failed to search, or can't be reached: no label, and left out of accuracy. */
       readonly status: 'failed';
       readonly quality?: undefined;
     }
@@ -35,6 +49,13 @@ export type ReviewMove = { readonly ply: number; readonly mover: Color } & (
       /** The analyses its label needs aren't final yet. */
       readonly status: 'waiting';
       readonly quality?: undefined;
+      /**
+       * Meanwhile, the label the analyses so far give it (`ReviewInput.reached`,
+       * from sketches on, by `judgement`), which final ones confirm or
+       * replace (`shownQuality`). Never Brilliant, Great or Miss, which
+       * `refine` makes only from final analyses.
+       */
+      readonly sketch?: MoveQuality;
     }
   | {
       readonly status: 'judged';
@@ -60,6 +81,12 @@ export interface ReviewInput {
   readonly failed: ReadonlySet<number>;
   /** What each move gives up in material, `givenUp[n]` by the move from `plies[n]` (`movesGivenUp`). */
   readonly givenUp: readonly number[];
+  /**
+   * Whatever Stockfish's analysis of each position has reached, a sketch or
+   * final, where the store has one: what a move still waiting reads meanwhile
+   * (`sketch`). Without it, a waiting move has none.
+   */
+  readonly reached?: readonly (Analysis | undefined)[];
 }
 
 /**
@@ -67,43 +94,101 @@ export interface ReviewInput {
  * (`labelMove`, as the game labels it, then `refine`), or why it isn't yet.
  */
 export function reviewMoves(input: ReviewInput): ReviewMove[] {
-  const labelled = labelledMoves(input);
-  return labelled.map((move) =>
-    move.status === 'judged'
-      ? { ...move, quality: refine(move, labelled[move.ply - 1], input) }
-      : move,
-  );
+  const labelled = input.plies.slice(0, -1).map((_, ply) => labelledMove(input, ply));
+  return labelled.map((move) => withSketch(refined(move, labelled[move.ply - 1], input), input));
 }
 
-/** Each move of the game with `labelMove`'s label, as the game labels it, or why it hasn't one yet. */
-function labelledMoves({ plies, book, legal, analyses, failed }: ReviewInput): ReviewMove[] {
-  return plies.slice(0, -1).map(({ turn: mover }, ply): ReviewMove => {
-    const before = analyses[ply];
-    const label = labelMove({
-      uci: plies[ply + 1].move!.uci,
-      mover,
-      book: book[ply],
-      legal: legal[ply],
-      before,
-      after: analyses[ply + 1],
-    });
-    if (!label) {
-      // With the position before final, the label waits only on the one after.
-      const lost = before
-        ? lostPosition(failed, analyses, ply + 1)
-        : lostPosition(failed, analyses, ply);
-      return { ply, mover, status: lost ? 'failed' : 'waiting' };
-    }
-    if (label.status !== 'judged') return { ply, mover, ...label };
-    return {
-      ply,
-      mover,
-      status: 'judged',
-      quality: label.quality,
-      before: scoreFor(before!.lines[0].evaluation, mover),
-      after: scoreFor(label.evaluation, mover),
-    };
+/** `move`, while it waits, with the label the analyses so far give it (`sketch`). */
+function withSketch(move: ReviewMove, { plies, reached }: ReviewInput): ReviewMove {
+  if (move.status !== 'waiting') return move;
+  const { ply, mover } = move;
+  // Shallower searches swing too much to name a move.
+  const before = sketchOnly(reached?.[ply]);
+  if (!before) return move;
+  const after = sketchOnly(reached?.[ply + 1]);
+  const sketch = judgement(before, after, plies[ply + 1].move!.uci, mover);
+  return sketch ? { ...move, sketch: sketch.quality } : move;
+}
+
+/** The label `move` shows: its own, or while it waits, the one the analyses so far give it (`sketch`). */
+export const shownQuality = (move: ReviewMove) =>
+  move.status === 'waiting' ? move.sketch : move.quality;
+
+/** A move played in place of the game's: what `labelInstead` needs of it. */
+export interface PlayedInstead {
+  readonly uci: Uci;
+  /** Its `BookLabel` where the lesson's guide books it there. */
+  readonly book?: BookLabel;
+  /** The final analysis of the position it reaches, where the store has one: a move the analysis before it lists needs none. */
+  readonly after?: FinalAnalysis;
+}
+
+/**
+ * `move` played in place of the game's move from `plies[ply]`, labelled as
+ * `reviewMoves` labels the move of a line that plays it there, so the move
+ * reads the same wherever it shows: as one of Stockfish's moves, a retry's
+ * try or answer, or a side line's move. Example: Stockfish's top move, where
+ * its second loses a lot, reads Great, not Best, before it is played.
+ */
+export function labelInstead(game: ReviewInput, ply: number, move: PlayedInstead): ReviewMove {
+  const before = game.plies[ply];
+  const reached = replay([move.uci], parsePosition(before.fen)!)[1];
+  // Never searched, so never labelled: a move from a stale screen or lesson.
+  if (!reached) return { ply, mover: before.turn, status: 'failed' };
+  // Every field named, each cut to the line, so none carries the game's positions past `ply`.
+  const line: ReviewInput = {
+    plies: [...game.plies.slice(0, ply + 1), reached],
+    legal: game.legal.slice(0, ply + 1),
+    book: truncatedWith(game.book, ply, move.book),
+    analyses: truncatedWith(game.analyses, ply + 1, move.after),
+    givenUp: truncatedWith(game.givenUp, ply, movesGivenUp([before, reached])[0]),
+    // The game's own searches past `ply` are of other positions.
+    failed: new Set([...game.failed].filter((failed) => failed <= ply)),
+  };
+  return refined(labelledMove(line, ply), ply > 0 ? labelledMove(game, ply - 1) : undefined, line);
+}
+
+/** `list`'s entries before `at`, which it may not hold, then `value`. */
+const truncatedWith = <T>(list: readonly T[], at: number, value: T): T[] => [
+  ...Array.from({ length: at }, (_, n) => list[n]),
+  value,
+];
+
+/** `move` with the label `refine` makes of a judged one, `previous` being the move before it. */
+const refined = (move: ReviewMove, previous: ReviewMove | undefined, game: ReviewInput) =>
+  move.status === 'judged' ? { ...move, quality: refine(move, previous, game) } : move;
+
+/** The move from `plies[ply]` with `labelMove`'s label, as the game labels it, or why it hasn't one yet. */
+function labelledMove(
+  { plies, book, legal, analyses, failed }: ReviewInput,
+  ply: number,
+): ReviewMove {
+  const mover = plies[ply].turn;
+  const before = analyses[ply];
+  const label = labelMove({
+    uci: plies[ply + 1].move!.uci,
+    mover,
+    book: book[ply],
+    legal: legal[ply],
+    before,
+    after: analyses[ply + 1],
   });
+  if (!label) {
+    // With the position before final, the label waits only on the one after.
+    const lost = before
+      ? lostPosition(failed, analyses, ply + 1)
+      : lostPosition(failed, analyses, ply);
+    return { ply, mover, status: lost ? 'failed' : 'waiting' };
+  }
+  if (label.status !== 'judged') return { ply, mover, ...label };
+  return {
+    ply,
+    mover,
+    status: 'judged',
+    quality: label.quality,
+    before: scoreFor(before!.lines[0].evaluation, mover),
+    after: scoreFor(label.evaluation, mover),
+  };
 }
 
 /**
@@ -174,6 +259,10 @@ const FINE: ReadonlySet<ReviewQuality | undefined> = new Set([
   'brilliant',
   'great',
 ]);
+
+/** The expected score (0 to 1) a judged move gave away for its mover; none for a move not judged. */
+export const lostBy = (move: ReviewMove) =>
+  move.status === 'judged' ? move.before - move.after : undefined;
 
 /** Whether a move labelled `quality` gave nothing much away (`FINE`). */
 export const isFine = (quality: ReviewQuality | undefined) => FINE.has(quality);

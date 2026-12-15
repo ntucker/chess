@@ -42,6 +42,7 @@ import {
   topShares,
   unreadSpans,
 } from '@/review/graph';
+import { shownQuality } from '@/review/review';
 import type { Review } from '@/review/useReview';
 import { graphColors } from '@/theme/graphColors';
 import { qualityLooks } from '@/theme/moveQuality';
@@ -446,7 +447,7 @@ function Bubble({
           <BubbleName
             key={n}
             name={shownMove(position.move?.san, n)}
-            quality={n > 0 ? moves[n - 1].quality : undefined}
+            quality={n > 0 ? shownQuality(moves[n - 1]) : undefined}
           />
         ))}
       </Animated.View>

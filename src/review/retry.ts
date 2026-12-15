@@ -8,23 +8,17 @@
  * Pure, like the rest of the review: worked out from the page's state
  * (`screen.ts`), the moves and the final analyses in the store.
  */
-import {
-  type BookLabel,
-  judgement,
-  labelMove,
-  type MoveQuality,
-  type ReviewQuality,
-} from '@/analysis/quality';
-import { type FinalAnalysis, type MoveChange, moveChange, scoreFor } from '@/evaluation/evaluation';
-import { type Color, lastStep, parsePosition, playMove, type Ply } from '@/game/replay';
+import { type BookLabel, engineVerdict, type ReviewQuality } from '@/analysis/quality';
+import type { FinalAnalysis, MoveChange } from '@/evaluation/evaluation';
+import { type Color, lastStep, parsePosition, playMove } from '@/game/replay';
 import type { Lesson, Uci } from '@/lesson/lesson';
 import { variationHref } from '@/lesson/openings';
 import { bookLabel, guideMoveVariation, lineKeys } from '@/lesson/select';
 
-import { isFine, type ReviewMove } from './review';
+import { isFine, labelInstead, lostBy, type ReviewInput, type ReviewMove } from './review';
 import type { ReviewScreen } from './screen';
 
-/** A try at a moment, judged as the game judges a move (`labelMove`), or why it isn't yet. */
+/** A try at a moment, labelled as it would be played in place of the game's move (`labelInstead`), or why it isn't yet. */
 export type Try = { readonly uci: Uci; readonly san: string } & (
   | {
       /** The position it reaches is still being searched (`waiting`), or the search gave up. */
@@ -32,7 +26,9 @@ export type Try = { readonly uci: Uci; readonly san: string } & (
     }
   | {
       readonly status: 'judged';
-      readonly quality: MoveQuality;
+      readonly quality: ReviewQuality;
+      /** The expected score it gives away beside Stockfish's best (`lostBy`); none for a book move. */
+      readonly loss?: number;
       /** How it changes the position for the learner beside Stockfish's best, where that's known. */
       readonly change?: MoveChange;
       /** Whether it beats the game's move: see `passes`. */
@@ -63,29 +59,23 @@ export interface GuideAnswer {
   readonly practice: ReturnType<typeof variationHref>;
 }
 
-/**
- * The guide's book moves in the position after `line`, each with its
- * label, and the first of them as the answer where the learner left the
- * guide there.
- */
-export function guideAt(lesson: Lesson, line: readonly Uci[]) {
-  const position = lesson.positions[lineKeys(line).at(-1)!];
-  const book = (position?.moves ?? []).flatMap((move) => {
-    const quality = bookLabel(move);
-    return quality ? [{ move, quality }] : [];
-  });
-  const [first] = book;
-  const answer: GuideAnswer | undefined = first && {
-    uci: first.move.uci,
-    quality: first.quality,
-    note: first.move.notes?.[0]?.text,
-    // A book move is only found at an entry, so `position` is one.
-    practice: variationHref(
-      lesson.id,
-      guideMoveVariation(lesson, position, lastStep([...line, first.move.uci]).key),
-    ),
-  };
-  return { book: new Map(book.map(({ move, quality }) => [move.uci, quality])), answer };
+/** The guide's first book move in the position after `line`, as the answer where the learner left the guide there. */
+export function guideAnswer(lesson: Lesson, line: readonly Uci[]): GuideAnswer | undefined {
+  const key = lineKeys(line).at(-1)!;
+  const position = lesson.positions[key];
+  const first = position?.moves.find(bookLabel);
+  return (
+    first && {
+      uci: first.uci,
+      quality: bookLabel(first)!,
+      note: first.notes?.[0]?.text,
+      // A book move is only found at an entry, so `position` is one.
+      practice: variationHref(
+        lesson.id,
+        guideMoveVariation(lesson, position, lastStep([...line, first.uci]).key),
+      ),
+    }
+  );
 }
 
 /**
@@ -139,13 +129,10 @@ export interface Moment {
 
 /** What `momentAt` reads. */
 export interface MomentOf {
-  readonly plies: readonly Ply[];
+  /** The game, as the review judges it: its positions, their final analyses and the rest. */
+  readonly game: ReviewInput;
   /** The moves as judged (`reviewMoves`). */
   readonly moves: readonly ReviewMove[];
-  /** Each position's final analysis, where the store has one. */
-  readonly analyses: readonly (FinalAnalysis | undefined)[];
-  /** How many moves are legal in each position (`legalMoveCountAt`). */
-  readonly legal: readonly number[];
   readonly learner: Color;
   /** Whether the game was played in Practice: only there does a moment hide its answer for a retry. */
   readonly practice: boolean;
@@ -169,10 +156,8 @@ export interface MomentOf {
  * has nothing to retry, as does every move of a game not played in Practice.
  */
 export function momentAt({
-  plies,
+  game,
   moves,
-  analyses,
-  legal,
   learner,
   practice,
   leftAt,
@@ -184,7 +169,8 @@ export function momentAt({
 }: MomentOf): Moment {
   const { ply } = screen;
   const move = ply > 0 ? moves[ply - 1] : undefined;
-  const before = ply > 0 ? analyses[ply - 1] : undefined;
+  const { plies } = game;
+  const before = ply > 0 ? game.analyses[ply - 1] : undefined;
   const board = screen.board ?? 'game';
   // The side line has nothing to retry: its moves are the learner's own.
   if (typeof board === 'object') return { ...NOTHING, practice, board: 'side' };
@@ -193,33 +179,29 @@ export function momentAt({
   }
   const pos = parsePosition(plies[ply - 1].fen)!;
   const sanOf = (uci: Uci) => playMove(pos.clone(), uci)?.san ?? uci;
+  /** `uci` played in place of the game's move, labelled as anywhere else it shows (`labelInstead`). */
+  const instead = (uci: Uci, after?: FinalAnalysis) =>
+    labelInstead(game, ply - 1, { uci, book: book.get(uci), after });
   const tries = (screen.tries.get(ply) ?? []).map((uci, n): Try => {
     const san = sanOf(uci);
     const after = tryAnalyses[n];
-    const label = labelMove({
-      uci,
-      mover: learner,
-      book: book.get(uci),
-      legal: legal[ply - 1],
-      before,
-      after,
-    });
-    if (!label) return { uci, san, status: tryFailed[n] ? 'failed' : 'waiting' };
-    // A book move's label needs no search, but its line can say how it scores.
-    const judged =
-      label.status === 'judged' ? label : before && judgement(before, after, uci, learner);
+    const label = instead(uci, after);
+    if (label.quality === undefined) {
+      // Its search gave up, or it can't be played there.
+      const failed = tryFailed[n] || label.status === 'failed';
+      return { uci, san, status: failed ? 'failed' : 'waiting' };
+    }
     return {
       uci,
       san,
       status: 'judged',
       quality: label.quality,
-      change:
-        judged && before
-          ? moveChange(before.lines[0].evaluation, judged.evaluation, learner)
-          : undefined,
+      loss: lostBy(label),
+      // A book move's label needs no search, but its line can say how it scores.
+      change: before && engineVerdict(before, after, uci, learner, learner)?.change,
       passed:
         label.status === 'book' ||
-        (!!judged && passes(label.quality, scoreFor(judged.evaluation, learner), move)),
+        (label.status === 'judged' && passes(label.quality, label.after, move)),
     };
   });
   const retryable = retries(move, leftAt);
@@ -236,7 +218,7 @@ export function momentAt({
     board === 'try' && latest
       ? { uci: latest.uci, quality: latest.status === 'judged' ? latest.quality : undefined }
       : board === 'answer'
-        ? answer
+        ? answer && { uci: answer.uci, quality: instead(answer.uci).quality }
         : undefined;
   const searching = tries.findIndex(({ status }) => status === 'waiting');
   const shownPasses =
@@ -281,5 +263,5 @@ const retries = (move: ReviewMove, leftAt: number | undefined) =>
  * score, 0 to 1), beats the game's `move`: it's best or good, and better
  * than the move was. (`momentAt` passes the guide's move, labelled book, without asking.)
  */
-const passes = (quality: MoveQuality, score: number, move: ReviewMove) =>
+const passes = (quality: ReviewQuality, score: number, move: ReviewMove) =>
   isFine(quality) && move.status === 'judged' && score > move.after;

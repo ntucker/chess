@@ -140,8 +140,8 @@ export function judgeMove(
  * the move gives away for `mover`, and the evaluation it was judged by.
  */
 export function judgement(
-  before: FinalAnalysis,
-  after: FinalAnalysis | undefined,
+  before: Analysis,
+  after: Analysis | undefined,
   uci: string,
   mover: Color,
 ): ({ quality: MoveQuality } & MoveLoss) | undefined {
@@ -165,7 +165,9 @@ export interface MoveLoss {
  * The expected score (0 to 1) `uci` gives away for `mover` beside the best
  * move, and the evaluation it is judged by, by `judgement`'s rule. It takes
  * analyses that may not be final, to screen moves before searching them in
- * full (src/opportunity); a label must come from final ones (`judgement`).
+ * full (src/opportunity). A label that stands comes from final ones
+ * (`labelMove`); the review shows a sketch's (`judgement`) only until then
+ * (`ReviewMove.sketch`).
  */
 export function moveLoss(
   before: Analysis,

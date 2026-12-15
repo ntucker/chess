@@ -1,7 +1,7 @@
 import { View } from 'react-native';
 import { SvgXml } from 'react-native-svg';
 
-import type { EngineVerdict, ReviewQuality } from '@/analysis/quality';
+import { type EngineVerdict, lostPercent, type ReviewQuality } from '@/analysis/quality';
 import { Tip } from '@/components/Tip';
 import { NO_CHANGE } from '@/evaluation/evaluation';
 import { reviewRule } from '@/review/refine';
@@ -51,3 +51,9 @@ export function verdictText({ quality, change: { description } }: VerdictWords) 
 /** A label's rule in words, for its badge's tooltip in the review: "Blunder: gave away 20% or more of the winning chances. Here: 26%." */
 export const qualityTip = (quality: ReviewQuality, detail?: string) =>
   `${qualityLooks[quality].name}: ${reviewRule(quality)}.${detail ? ` ${detail}` : ''}`;
+
+/** How much of the mover's winning chances a move gave away (`lostBy`), when it gave any, as `qualityTip`'s detail: "Here: 26%." */
+export function lossDetail(loss: number | undefined) {
+  const lost = loss === undefined ? undefined : lostPercent(loss);
+  return lost && `Here: ${lost}.`;
+}

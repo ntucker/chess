@@ -9,13 +9,14 @@ import { Eyebrow, useLabelled } from '@/components/Eyebrow';
 import { PointingArea } from '@/components/lesson/PointingArea';
 import { onPlainPress, usePushUnlessNavigating } from '@/components/navigation';
 import { Notation } from '@/components/Notation';
-import { qualityTip, TippedBadge } from '@/components/QualityBadge';
+import { lossDetail, qualityTip, TippedBadge } from '@/components/QualityBadge';
 import { useSpokenHint } from '@/components/SpokenHint';
 import { InfoMark, Tip } from '@/components/Tip';
 import { CandidateList } from '@/components/lesson/CandidateList';
 import type { GuideList } from '@/lesson/guideList';
 import type { Uci } from '@/lesson/lesson';
 import type { ComparedMove, Comparison } from '@/review/comparison';
+import { lostBy } from '@/review/review';
 import { type Answer, ANSWER_OWNERS, type GuideAnswer, type Try } from '@/review/retry';
 import { fonts } from '@/theme/theme';
 import { Icon, type IconName } from '@/components/Icon';
@@ -146,6 +147,13 @@ export function MoveCard({
                 <Row
                   key={move.uci}
                   move={move}
+                  {...marked([
+                    move.label.quality &&
+                      badgeMark(
+                        move.label.quality,
+                        qualityTip(move.label.quality, lossDetail(lostBy(move.label))),
+                      ),
+                  ])}
                   pointed={pointed === move.uci}
                   onPoint={onPoint}
                   onPlay={onPlay}
@@ -194,7 +202,7 @@ function TryRow({
       />
     );
   }
-  const tip = qualityTip(tried.quality);
+  const tip = qualityTip(tried.quality, lossDetail(tried.loss));
   return (
     <Row
       move={tried}
