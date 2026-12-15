@@ -12,7 +12,7 @@ import type { NoteShows } from '@/lesson/lesson';
 import type { BoardIdea } from '@/lesson/mistakes';
 import { getLesson, type LessonId } from '@/resources/lesson';
 
-import { DevPage, devStyles, FramedBoard, StillBoard } from './DevPage';
+import { DevPage, devStyles, FramedBoard, IdleBoard } from './DevPage';
 import { reviewItems, type ReviewItem } from './review';
 
 const PAGE = 12;
@@ -173,7 +173,7 @@ function ReviewCard({ item, learner }: { readonly item: ReviewItem; readonly lea
         </Text>
       </Stack>
       <FramedBoard>
-        <StillBoard
+        <IdleBoard
           fen={makeFen(position.toSetup())}
           orientation={learner}
           turnColor={position.turn}

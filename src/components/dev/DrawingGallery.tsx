@@ -4,7 +4,7 @@ import { View } from 'react-native';
 import { type DrawingExample, drawingExamples } from '@/board/examples';
 import { lastPosition } from '@/game/replay';
 
-import { DevCard, DevPage, devStyles, FramedBoard, StillBoard } from './DevPage';
+import { DevCard, DevPage, devStyles, FramedBoard, IdleBoard } from './DevPage';
 
 /**
  * Every drawing the board can make, one board per idea type. For checking
@@ -32,7 +32,7 @@ function ExampleCard({ example }: { readonly example: DrawingExample }) {
   return (
     <DevCard title={example.title} sentence={example.sentence}>
       <FramedBoard>
-        <StillBoard
+        <IdleBoard
           fen={position.fen}
           orientation="black"
           turnColor={position.turn}

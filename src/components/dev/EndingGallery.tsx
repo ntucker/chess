@@ -7,7 +7,7 @@ import { type EndingExample, endingExamples } from '@/board/endingExamples';
 import { EndingCard } from '@/components/EndingCard';
 import { lastPosition } from '@/game/replay';
 
-import { DevCard, DevPage, devStyles, FramedBoard, StillBoard } from './DevPage';
+import { DevCard, DevPage, devStyles, FramedBoard, IdleBoard } from './DevPage';
 
 /**
  * Each way a game can end for the learner, acted out on the board and named
@@ -40,7 +40,7 @@ function ExampleCard({ example }: { readonly example: EndingExample }) {
   return (
     <DevCard title={example.title} sentence={example.sentence}>
       <FramedBoard key={showing}>
-        <StillBoard
+        <IdleBoard
           fen={position.fen}
           orientation={example.learner}
           turnColor={position.turn}

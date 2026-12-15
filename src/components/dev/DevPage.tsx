@@ -82,7 +82,7 @@ export function DevCard({
 }
 
 /** A board that only shows a position: no moves, and it fills its frame without scrolling. */
-export function StillBoard(props: Omit<BoardProps, 'dests' | 'onMove' | 'dom'>) {
+export function IdleBoard(props: Omit<BoardProps, 'dests' | 'onMove' | 'dom'>) {
   return (
     <Board
       {...props}
