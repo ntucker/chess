@@ -229,6 +229,7 @@ function StateCard({
     showAnswer: () => dispatch({ type: 'show answer' }),
     side: undefined,
     toSide: () => {},
+    instead: () => {},
     showRare: () => {},
     shownLine: LINE.slice(0, screen.ply),
     tryFailure: undefined,
