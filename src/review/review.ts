@@ -135,9 +135,10 @@ export function labelInstead(game: ReviewInput, ply: number, move: PlayedInstead
   const reached = replay([move.uci], parsePosition(before.fen)!)[1];
   // Never searched, so never labelled: a move from a stale screen or lesson.
   if (!reached) return { ply, mover: before.turn, status: 'failed' };
+  // Every field named, each cut to the line, so none carries the game's positions past `ply`.
   const line: ReviewInput = {
-    ...game,
     plies: [...game.plies.slice(0, ply + 1), reached],
+    legal: game.legal.slice(0, ply + 1),
     book: truncatedWith(game.book, ply, move.book),
     analyses: truncatedWith(game.analyses, ply + 1, move.after),
     givenUp: truncatedWith(game.givenUp, ply, movesGivenUp([before, reached])[0]),
