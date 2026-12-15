@@ -23,6 +23,7 @@ import {
   parseMoves,
   parsePosition,
   pieceAt,
+  placeDests,
   playMove,
   positionKey,
   replay,
@@ -260,6 +261,30 @@ describe('pieceAt', () => {
     expect(pieceAt(fen, 'e4')).toMatchObject({ role: 'pawn', color: 'white' });
     expect(pieceAt(fen, 'e2')).toBeUndefined();
     expect(pieceAt(fen, 'z9')).toBeUndefined();
+  });
+});
+
+describe('placeDests', () => {
+  const placed = (line: readonly string[]) => {
+    const [before, after] = replay(line).slice(-2);
+    return placeDests(before.fen, after.fen, after.move!);
+  };
+
+  it("gives the moved side's moves in place of its move, the moved piece's by its new square", () => {
+    const dests = placed(['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4']);
+    expect(dests.c4).toContain('b5');
+    expect(dests.d1).toEqual(['e2']);
+    expect(dests.f1).toBeUndefined();
+    // Where the knight could have gone instead of f3: 2.Ne2 and 2.Nh3.
+    expect(placed(['e2e4', 'e7e5', 'g1f3']).f3).toEqual(['e2', 'h3']);
+  });
+
+  it("leaves out a castling rook and squares the side's own pieces hold after the move", () => {
+    const castled = placed(['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4', 'f8c5', 'e1g1']);
+    // f1 and g1 hold the rook and king now, and h1 would castle again.
+    expect(castled.g1).toEqual(['e2']);
+    expect([castled.f1, castled.h1, castled.e1]).toEqual([undefined, undefined, undefined]);
+    expect(placed(['e2e3', 'e7e5', 'g1f3']).d1).toEqual(['e2', 'g4', 'h5']);
   });
 });
 

@@ -187,4 +187,30 @@ describe('reviewReducer', () => {
     expect([played.ply, played.board]).toEqual([2, { side: 2 }]);
     expect(played.lines.get(2)).toEqual(['f1c4', 'f8c5']);
   });
+
+  it('plays a move in place of the one the board shows, from the position before it', () => {
+    const atBishop = reviewReducer(initialReview, { type: 'goto', ply: 5 });
+    const instead = reviewReducer(atBishop, { type: 'instead', uci: 'f1c4' });
+    expect([instead.ply, instead.board, instead.lines.get(4)]).toEqual([4, { side: 1 }, ['f1c4']]);
+    // On a side line, in place of its move shown; its first move's, from the game's position.
+    const on = reviewReducer(instead, { type: 'explore', uci: 'f8c5' });
+    const replaced = reviewReducer(on, { type: 'instead', uci: 'g8f6' });
+    expect([replaced.board, replaced.lines.get(4)]).toEqual([{ side: 2 }, ['f1c4', 'g8f6']]);
+    expect(reviewReducer(instead, { type: 'instead', uci: 'f1e2' }).lines.get(4)).toEqual(['f1e2']);
+    // The game's own move goes back to the game.
+    const back = reviewReducer(instead, { type: 'instead', uci: 'f1b5' });
+    expect([back.ply, back.board]).toEqual([5, undefined]);
+    expect(reviewReducer(initialReview, { type: 'instead', uci: 'd2d4' })).toBe(initialReview);
+    expect(reviewReducer(atBishop, { type: 'instead', uci: 'f1b5' })).toBe(atBishop);
+  });
+
+  it('tries a move in place of a moment still hidden, or on its retry or try', () => {
+    const atMoment = reviewReducer(initialReview, { type: 'goto', ply: 4 });
+    const tried = reviewReducer(atMoment, { type: 'instead', uci: 'g8f6', hiddenNext: true });
+    expect([tried.ply, tried.board, tried.tries.get(4)]).toEqual([4, 'try', ['g8f6']]);
+    const again = reviewReducer(tried, { type: 'instead', uci: 'd7d6', hiddenNext: true });
+    expect(again.tries.get(4)).toEqual(['g8f6', 'd7d6']);
+    const retry = reviewReducer(atMoment, { type: 'retry' });
+    expect(reviewReducer(retry, { type: 'instead', uci: 'd7d6' }).tries.get(4)).toEqual(['d7d6']);
+  });
 });

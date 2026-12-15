@@ -13,7 +13,7 @@ import { BoardColumn, BoardColumnPlaceholder, Stage } from '@/components/Stage';
 import type { StillGame } from '@/components/StillBoard';
 import { usePages } from '@/components/usePages';
 import { NewVersionError } from '@/files/newVersion';
-import { type Color, colorName, dropMove, fenAfter, opposite } from '@/game/replay';
+import { type Color, colorName, fenAfter, opposite } from '@/game/replay';
 import type { GameLinkTarget, PgnResult, Players } from '@/game/origin';
 import type { LessonMode } from '@/lesson/guidance';
 import type { Uci } from '@/lesson/lesson';
@@ -201,19 +201,15 @@ function ReviewScreen({
             preview: preview === current.fen ? undefined : preview,
             orientation: learner,
             turnColor: current.turn,
-            // Off a retry, either side's move plays on: the game's own steps on, any other plays a side line.
-            movableColor: retrying ? learner : current.turn,
-            dests: current.dests,
+            movableColor: review.drag.movableColor,
+            dests: review.drag.dests,
             lastMove: current.move ? [current.move.from, current.move.to] : undefined,
             drawings: [
               ...lastMoveBadge(current.move?.to, sideShown ? sideShown.move.quality : moment.badge),
               ...(moment.arrow ? [moveArrow(moment.arrow, 'danger')] : []),
             ],
             check: current.check,
-            onMove: (from, to) => {
-              const uci = dropMove(current.fen, from, to);
-              if (uci) (retrying ? review.play : review.explore)(uci);
-            },
+            onMove: review.drag.drop,
           }}
           evaluationReads={REVIEW_ENGINE}
           evaluationLine={review.shownLine}

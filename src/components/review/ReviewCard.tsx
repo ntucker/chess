@@ -64,6 +64,7 @@ function SideMoveCard({
       playOn={playOnHref(review.shownLine, learner, lesson)}
       pointed={review.pointed}
       onPoint={review.point}
+      onPlay={review.instead}
     />
   );
 }
@@ -105,6 +106,7 @@ function GameCard({ learner, review, lesson, names }: Props) {
       theory={moveTheory}
       pointed={pointed}
       onPoint={point}
+      onPlay={review.instead}
     />
   );
 }

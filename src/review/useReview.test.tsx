@@ -154,7 +154,7 @@ describe('useReview', () => {
     await act(async () => reviews.at(-1)!.retry());
     // Back one move, Black to play.
     expect(reviews.at(-1)!.current.turn).toBe('black');
-    await act(async () => reviews.at(-1)!.play('a7a6'));
+    await act(async () => reviews.at(-1)!.drag.drop('a7', 'a6'));
     expect(searched.at(-1)).toBe('e2e4 e7e5 g1f3 a7a6');
     expect(reviews.at(-1)!.current.move?.san).toBe('a6');
     expect(reviews.at(-1)!.shownLine).toEqual(['e2e4', 'e7e5', 'g1f3', 'a7a6']);
@@ -273,11 +273,40 @@ describe('useReview', () => {
     await final(3, ['g8f6', 0.45], ['d7d6', 0.5]);
     await final(4, ['f1b5', 0.7]);
     await act(async () => reviews.at(-1)!.goto(3));
-    await act(async () => reviews.at(-1)!.explore('a7a6'));
+    await act(async () => reviews.at(-1)!.drag.drop('a7', 'a6'));
     const tried = reviews.at(-1)!;
     expect([tried.ply, tried.side]).toEqual([4, undefined]);
     expect(tried.current.move?.san).toBe('a6');
     expect(tried.shownLine).toEqual(['e2e4', 'e7e5', 'g1f3', 'a7a6']);
+  });
+
+  it("plays a move in place of a moment's, dragged on its board, as a try while still hidden", async () => {
+    await render();
+    // 2...Nc6 is a blunder, as above.
+    await final(3, ['g8f6', 0.45], ['d7d6', 0.5]);
+    await final(4, ['f1b5', 0.7]);
+    await act(async () => reviews.at(-1)!.goto(4));
+    // Black may drag as before 2...Nc6, the knight from where it stands now.
+    const { drag } = reviews.at(-1)!;
+    expect(drag.movableColor).toBe('both');
+    expect([drag.dests.a7, drag.dests.b8]).toEqual([['a5', 'a6'], undefined]);
+    expect(drag.dests.c6).toEqual(['a6']);
+    await act(async () => reviews.at(-1)!.drag.drop('a7', 'a6'));
+    const tried = reviews.at(-1)!;
+    expect([tried.ply, tried.side, tried.current.move?.san]).toEqual([4, undefined, 'a6']);
+  });
+
+  it("plays Stockfish's move in place of a moment's in a side line once its answer shows", async () => {
+    await render(true, MOVES, { practice: false });
+    await final(3, ['g8f6', 0.45], ['d7d6', 0.5]);
+    await final(4, ['f1b5', 0.7]);
+    await act(async () => reviews.at(-1)!.goto(4));
+    await act(async () => reviews.at(-1)!.instead('g8f6'));
+    expect(reviews.at(-1)!.side).toMatchObject({ from: 3, at: 1 });
+    expect(reviews.at(-1)!.current.move?.san).toBe('Nf6');
+    // The knight that played it, dragged on, plays in its place on the line too.
+    await act(async () => reviews.at(-1)!.drag.drop('f6', 'h6'));
+    expect(reviews.at(-1)!.side?.moves.map(({ san }) => san)).toEqual(['Nh6']);
   });
 
   it('shows every answer of a game not played in Practice, where a move off the game plays a side line', async () => {
@@ -293,7 +322,7 @@ describe('useReview', () => {
       answer: { uci: 'g8f6' },
     });
     await act(async () => reviews.at(-1)!.goto(3));
-    await act(async () => reviews.at(-1)!.explore('a7a6'));
+    await act(async () => reviews.at(-1)!.drag.drop('a7', 'a6'));
     expect(reviews.at(-1)!.side).toMatchObject({ from: 3, at: 1 });
   });
 
@@ -302,7 +331,7 @@ describe('useReview', () => {
     // 1...e5 2.Nf3: White's expected score 0.45 at either.
     await final(2, ['g1f3', 0.45], ['f1c4', 0.47]);
     await act(async () => reviews.at(-1)!.goto(2));
-    await act(async () => reviews.at(-1)!.explore('b1c3'));
+    await act(async () => reviews.at(-1)!.drag.drop('b1', 'c3'));
     const onSide = reviews.at(-1)!;
     expect(onSide.current.move?.san).toBe('Nc3');
     expect(onSide.shownLine).toEqual(['e2e4', 'e7e5', 'b1c3']);
