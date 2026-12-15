@@ -950,7 +950,7 @@ describe("in Practice, a note naming the learner's next move", () => {
     // After 3.e5: develop the bishop with ...Bf5 first, and play ...e6 after White's reply.
     const note = { text: 'Bishop out first, then play e6.' };
     const key = keyAfter(...ADVANCE);
-    const position = SAMPLE.positions[key]!;
+    const position = SAMPLE.positions[key];
     const lesson = {
       ...SAMPLE,
       positions: {
@@ -1565,7 +1565,7 @@ describe('markedTrap', () => {
       guidance({ picking: false, view, mode: 'explore', switches, playing: trap.note });
     const { playing: shown, markedTrap } = playing(ALL_ON);
     const [mistake, answer] = shown!.idea.type === 'trap' ? shown!.idea.moves : [];
-    expect(markedTrap).toEqual({ board: keyAfter(...TRAP, sanAt(shown!.at, mistake!)), answer });
+    expect(markedTrap).toEqual({ board: keyAfter(...TRAP, sanAt(shown!.at, mistake)), answer });
     expect(playing({ ...ALL_ON, showMoves: false }).markedTrap).toBeUndefined();
   });
 

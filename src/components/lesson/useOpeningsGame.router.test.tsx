@@ -1,14 +1,9 @@
-import { afterEach, beforeAll, describe, expect, it, jest } from '@jest/globals';
+import { afterEach, describe, expect, it, jest } from '@jest/globals';
 import { router, Slot, useIsFocused } from 'expo-router';
-import { act, use, useLayoutEffect } from 'react';
-import { createRoot, type Root } from 'test-renderer';
+import { use, useLayoutEffect } from 'react';
 
-import {
-  goBack,
-  usePushUnlessNavigating,
-  runNavigationInTransitions,
-} from '@/components/navigation';
-import { RootStack, shown } from '@/components/testing';
+import { goBack, usePushUnlessNavigating } from '@/components/navigation';
+import { closeRouter, gameSteps, openRouter, run, shown } from '@/components/testing';
 import { uciLine } from '@/lesson/lesson.fixture';
 import { lessonHref, variationHref } from '@/lesson/openings';
 import { FIXTURE_INDEX } from '@/lesson/openings.fixture';
@@ -26,8 +21,6 @@ import { useOpeningsGame } from './useOpeningsGame';
 // The real router, so its keys and params are what the page gets in the app:
 // a push or replace makes a new history entry, a change of variation keeps it.
 import 'expo-router/build/testing-library/mocks';
-import { ExpoRoot } from 'expo-router/build/ExpoRoot';
-import { getMockContext } from 'expo-router/build/testing-library/mock-config';
 
 // The app's entry (index.ts) without Expo Router's, which would render the
 // app: it notes the transition mode the router would first render with. Jest
@@ -75,41 +68,27 @@ function Page() {
   return <Slot />;
 }
 
-let root: Root | undefined;
-async function open(url: string) {
-  const context = getMockContext({
-    _layout: RootStack,
-    '(openings)/_layout': () => (
-      <LessonIndexContext value={FIXTURE_INDEX}>
-        <SettingsProvider>
-          <Page />
-        </SettingsProvider>
-      </LessonIndexContext>
-    ),
-    '(openings)/index': () => null,
-    '(openings)/lesson/[id]': () => null,
-    openings: () => null,
-    review: () => null,
-  });
-  // As the app's entry does, before the router first renders.
-  runNavigationInTransitions();
-  root = createRoot();
-  await act(async () => root!.render(<ExpoRoot context={context} location={url} />));
-}
-const moves = () => latest.store[0].moves;
-const run = (step: () => void) => act(async () => step());
-const play = (...ucis: string[]) =>
-  run(() => {
-    for (const uci of ucis) latest.store[1]({ type: 'move', uci });
-  });
+const open = (url: string) =>
+  openRouter(
+    {
+      '(openings)/_layout': () => (
+        <LessonIndexContext value={FIXTURE_INDEX}>
+          <SettingsProvider>
+            <Page />
+          </SettingsProvider>
+        </LessonIndexContext>
+      ),
+      '(openings)/index': () => null,
+      '(openings)/lesson/[id]': () => null,
+      openings: () => null,
+      review: () => null,
+    },
+    url,
+  );
+const { moves, play } = gameSteps(() => latest.store);
 
-beforeAll(() => {
-  // Load the routes at once, as the test's context holds them, not lazily.
-  process.env.EXPO_ROUTER_IMPORT_MODE = 'sync';
-});
 afterEach(() => {
-  act(() => root?.unmount());
-  root = undefined;
+  closeRouter();
   loading = undefined;
 });
 

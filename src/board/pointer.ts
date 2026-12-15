@@ -28,8 +28,7 @@ export const hoversControl = (pointerType: string) => pointerType !== 'touch';
  * is the DOM's.
  */
 export const keyboardFocused = (event: unknown) =>
-  process.env.EXPO_OS !== 'web' ||
-  (event as ReactFocusEvent<Element>).target.matches(':focus-visible');
+  process.env.EXPO_OS !== 'web' || (event as ReactFocusEvent).target.matches(':focus-visible');
 
 /** A piece being dragged from `from`, over `to`: absent over its own square or off the board. */
 export interface Drag<S extends string> {

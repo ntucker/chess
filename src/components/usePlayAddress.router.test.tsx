@@ -1,10 +1,8 @@
-import { afterEach, beforeAll, describe, expect, it } from '@jest/globals';
+import { afterEach, describe, expect, it } from '@jest/globals';
 import { router, useIsFocused } from 'expo-router';
-import { act, useLayoutEffect } from 'react';
-import { createRoot, type Root } from 'test-renderer';
+import { useLayoutEffect } from 'react';
 
-import { runNavigationInTransitions } from '@/components/navigation';
-import { RootStack, shown } from '@/components/testing';
+import { closeRouter, gameSteps, openRouter, run, shown } from '@/components/testing';
 import { uciLine } from '@/lesson/lesson.fixture';
 import { playOnHref } from '@/review/address';
 
@@ -12,8 +10,6 @@ import { usePlayAddress } from './usePlayAddress';
 
 // The real router, so its keys and params are what the page gets in the app.
 import 'expo-router/build/testing-library/mocks';
-import { ExpoRoot } from 'expo-router/build/ExpoRoot';
-import { getMockContext } from 'expo-router/build/testing-library/mock-config';
 
 let latest: ReturnType<typeof usePlayAddress>;
 /** The free-game page, as `src/app/play.tsx` reads its address; `latest` is the one in front. */
@@ -26,32 +22,11 @@ function Play() {
   return null;
 }
 
-let root: Root | undefined;
-async function open(url: string) {
-  const context = getMockContext({
-    _layout: RootStack,
-    index: () => null,
-    play: Play,
-    review: () => null,
-  });
-  runNavigationInTransitions();
-  root = createRoot();
-  await act(async () => root!.render(<ExpoRoot context={context} location={url} />));
-}
-const moves = () => latest.store[0].moves;
-const run = (step: () => void) => act(async () => step());
-const play = (...ucis: string[]) =>
-  run(() => {
-    for (const uci of ucis) latest.store[1]({ type: 'move', uci });
-  });
+const open = (url: string) =>
+  openRouter({ index: () => null, play: Play, review: () => null }, url);
+const { moves, play } = gameSteps(() => latest.store);
 
-beforeAll(() => {
-  process.env.EXPO_ROUTER_IMPORT_MODE = 'sync';
-});
-afterEach(() => {
-  act(() => root?.unmount());
-  root = undefined;
-});
+afterEach(closeRouter);
 
 const CORRECTED = uciLine('e4', 'c6', 'd4', 'd5');
 

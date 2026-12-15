@@ -170,17 +170,11 @@ describe('useLesson Practice run', () => {
     expect(clean()).toBe(true);
   });
 
-  it("starts again when the learner's first move is played again", async () => {
-    await practiceAfter('e4', 'c6', 'd4');
-    expect(clean()).toBe(false);
-    await act(async () => lesson().game.goto(1));
-    await act(async () => lesson().board.onMove('c7', 'c6'));
-    expect(lesson().game.moves).toEqual(uciLine('e4', 'c6'));
-    expect(clean()).toBe(true);
-  });
-
-  it("starts again when the learner's first move, the line's last, is played again", async () => {
-    await practiceAfter('e4', 'c6');
+  it.each([
+    ["the learner's first move", ['e4', 'c6', 'd4']],
+    ["the learner's first move, the line's last,", ['e4', 'c6']],
+  ])('starts again when %s is played again', async (_, line) => {
+    await practiceAfter(...line);
     expect(clean()).toBe(false);
     await act(async () => lesson().game.goto(1));
     await act(async () => lesson().board.onMove('c7', 'c6'));

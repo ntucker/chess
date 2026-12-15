@@ -1,15 +1,13 @@
-import { Button, Stack, Text } from '@reactive/silk-native';
+import { Button } from '@reactive/silk-native';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { gameEnding } from '@/game/ending';
 import { type EndingExample, endingExamples } from '@/board/endingExamples';
-import Board from '@/components/Board';
 import { EndingCard } from '@/components/EndingCard';
-import { Eyebrow } from '@/components/Eyebrow';
 import { lastPosition } from '@/game/replay';
 
-import { DevPage, devStyles, FramedBoard } from './DevPage';
+import { DevCard, DevPage, devStyles, FramedBoard, IdleBoard } from './DevPage';
 
 /**
  * Each way a game can end for the learner, acted out on the board and named
@@ -40,22 +38,15 @@ function ExampleCard({ example }: { readonly example: EndingExample }) {
   const position = lastPosition(back ? example.line.slice(0, -1) : example.line);
   const ending = gameEnding(position, example.learner);
   return (
-    <Stack gap="3" style={devStyles.card}>
-      <Stack gap="1">
-        <Eyebrow>{example.title}</Eyebrow>
-        <Text role="bodySm">{example.sentence}</Text>
-      </Stack>
+    <DevCard title={example.title} sentence={example.sentence}>
       <FramedBoard key={showing}>
-        <Board
+        <IdleBoard
           fen={position.fen}
           orientation={example.learner}
           turnColor={position.turn}
-          dests={{}}
           lastMove={position.move ? [position.move.from, position.move.to] : undefined}
           check={position.check}
           ending={ending}
-          onMove={() => {}}
-          dom={{ style: devStyles.fill, scrollEnabled: false }}
         />
         {ending ? (
           <EndingCard ending={ending} rival="Maia 1500" orientation={example.learner} />
@@ -69,7 +60,7 @@ function ExampleCard({ example }: { readonly example: EndingExample }) {
           {back ? 'Step forward' : 'Step back'}
         </Button>
       </View>
-    </Stack>
+    </DevCard>
   );
 }
 

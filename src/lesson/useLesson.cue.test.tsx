@@ -80,7 +80,7 @@ async function atCue(line?: readonly string[]) {
 const play = (san: string) =>
   act(async () => {
     const uci = at(san);
-    lesson().board.onMove?.(uci.slice(0, 2) as never, uci.slice(2, 4) as never);
+    lesson().board.onMove?.(uci.slice(0, 2), uci.slice(2, 4));
   });
 
 beforeEach(() => {

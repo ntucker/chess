@@ -68,6 +68,12 @@ const punished = async (line: readonly string[], key: string): Promise<FinalAnal
 describe('engineCheck', () => {
   const c4Loses = async (line: readonly string[], key: string) =>
     key === keyAfter('d4', 'd5', 'c4') ? scored({ score: 0.36, pawns: -1.5 }) : evaluate(line, key);
+  /** `LESSON` with 2.c4 marked as `mistake`. */
+  const c4Marked = (mistake: LessonMove['mistake']) =>
+    testLesson({
+      ...LESSON.positions,
+      [keyAfter('d4', 'd5')]: at([{ uci: uci('d4', 'd5', 'c4'), mistake }]),
+    });
 
   it('unbooks a move the engine calls a mistake, and the book moves only it reached', async () => {
     const { lesson, report } = await engineCheck(LESSON, evaluate);
@@ -127,11 +133,7 @@ describe('engineCheck', () => {
 
   it("keeps a trap the engine confirms with the engine's verdict, where the guide's was wrong", async () => {
     // The guide calls the position after 2.c4? level; the engine sees Black a pawn and a half up.
-    const level = testLesson({
-      ...LESSON.positions,
-      [keyAfter('d4', 'd5')]: at([{ uci: uci('d4', 'd5', 'c4'), mistake: { verdict: 'equal' } }]),
-    });
-    const { lesson, report } = await engineCheck(level, c4Loses);
+    const { lesson, report } = await engineCheck(c4Marked({ verdict: 'equal' }), c4Loses);
     expect(lesson.positions[keyAfter('d4', 'd5')].moves[0].mistake).toEqual({
       verdict: 'blackClearly',
     });
@@ -203,15 +205,7 @@ describe('engineCheck', () => {
 
   it("drops a trap's mark where the engine has the side that erred ahead at its end", async () => {
     // 2.c4 costs White, but the guide's line ends with White a pawn and a half up.
-    const level = testLesson({
-      ...LESSON.positions,
-      [keyAfter('d4', 'd5')]: at([
-        {
-          uci: uci('d4', 'd5', 'c4'),
-          mistake: { verdict: 'blackClearly', line: [uci('d4', 'd5', 'c4', 'e6')] },
-        },
-      ]),
-    });
+    const level = c4Marked({ verdict: 'blackClearly', line: [uci('d4', 'd5', 'c4', 'e6')] });
     const scores: Partial<Record<string, FinalAnalysis>> = {
       [keyAfter('d4', 'd5', 'c4')]: scored({ score: 0.36, pawns: -1.5 }),
       [keyAfter('d4', 'd5', 'c4', 'e6')]: scored({ score: 0.64, pawns: 1.5 }),
@@ -230,15 +224,7 @@ describe('engineCheck', () => {
   });
 
   it("drops a trap's mark where its line ends level, saying neither side is ahead", async () => {
-    const level = testLesson({
-      ...LESSON.positions,
-      [keyAfter('d4', 'd5')]: at([
-        {
-          uci: uci('d4', 'd5', 'c4'),
-          mistake: { verdict: 'blackWinning', line: [uci('d4', 'd5', 'c4', 'e6')] },
-        },
-      ]),
-    });
+    const level = c4Marked({ verdict: 'blackWinning', line: [uci('d4', 'd5', 'c4', 'e6')] });
     const { report } = await engineCheck(level, c4Loses);
     expect(report.marks).toEqual([
       {
@@ -250,10 +236,7 @@ describe('engineCheck', () => {
 
   it("drops a trap's mark where the engine calls its move only an inaccuracy", async () => {
     // 2.c4 gives away a little, and the guide's "equal" is far from Black's edge at the end.
-    const level = testLesson({
-      ...LESSON.positions,
-      [keyAfter('d4', 'd5')]: at([{ uci: uci('d4', 'd5', 'c4'), mistake: { verdict: 'equal' } }]),
-    });
+    const level = c4Marked({ verdict: 'equal' });
     const scores: Partial<Record<string, FinalAnalysis>> = {
       [keyAfter('d4', 'd5')]: scored({ score: 0.48, pawns: -1.5 }),
       [keyAfter('d4', 'd5', 'c4')]: scored({ score: 0.42, pawns: -1.5 }),

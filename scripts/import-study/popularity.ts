@@ -305,7 +305,7 @@ function measured(
 }
 
 /** Whether `entry` carries lichess counts (`withCounts` writes them): on the position or on a move. */
-export const isCounted = (entry: LessonPosition): boolean =>
+const isCounted = (entry: LessonPosition): boolean =>
   entry.games !== undefined || entry.moves.some((move) => move.games !== undefined);
 
 /** The keys of the positions in `positions` that carry lichess counts (`isCounted`). */

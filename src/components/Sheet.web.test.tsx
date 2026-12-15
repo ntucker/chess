@@ -24,10 +24,10 @@ afterEach(() => cleanup());
 
 function renderSheet(onClose: () => void) {
   const matchMedia = window.matchMedia;
-  window.matchMedia = ((media: string) => ({
+  window.matchMedia = (media: string) => ({
     ...matchMedia(media),
     matches: media.includes('prefers-reduced-motion: reduce'),
-  })) as typeof window.matchMedia;
+  });
   const host = document.body.appendChild(document.createElement('div'));
   const root = createRoot(host);
   act(() =>
@@ -69,7 +69,7 @@ describe('Sheet', () => {
     // panel (which its gesture detector may wrap).
     let panel = document.querySelector('[data-testid="sheet"]')!;
     while (!panel.previousElementSibling) panel = panel.parentElement!;
-    const veil = panel.previousElementSibling!;
+    const veil = panel.previousElementSibling;
     const tap = (on: Element) =>
       act(() => {
         on.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));

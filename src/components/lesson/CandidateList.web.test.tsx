@@ -188,7 +188,7 @@ describe('CandidateList', () => {
         // The row's own numbers are pawns and shares: its cost is only in words.
         expect(row.textContent).not.toContain('\u221226%');
         return {
-          cost: row.textContent!.includes('gives away 26% of the winning chances'),
+          cost: row.textContent.includes('gives away 26% of the winning chances'),
           label: row.getAttribute('aria-label'),
         };
       });
@@ -234,7 +234,7 @@ describe('CandidateList', () => {
           const row = host.querySelector('[role="button"]')!;
           return [
             row.getAttribute('aria-label'),
-            shown.filter((text) => row.textContent!.includes(text)),
+            shown.filter((text) => row.textContent.includes(text)),
           ];
         },
       );
@@ -342,13 +342,13 @@ describe('CandidateList', () => {
       render({ shareTip: tip, rare: [], ...props }, (host) => host.innerHTML.includes(tip));
     expect(hint({ candidates: SHARED })).toBe(true);
     // A lone move's share isn't shown, so there's nothing to explain.
-    expect(hint({ candidates: [SHARED[0]!] })).toBe(false);
+    expect(hint({ candidates: [SHARED[0]] })).toBe(false);
     // Nor beside Stockfish's row, which has no share.
     const best = {
       ...candidate('f8b4', 'Bb4+'),
       engine: { label: '0.0', description: 'No change' },
     };
-    expect(hint({ candidates: [SHARED[0]!], engineBest: best })).toBe(false);
+    expect(hint({ candidates: [SHARED[0]], engineBest: best })).toBe(false);
     expect(hint({ candidates: [COMMON, candidate('e2e4', 'e4')] })).toBe(false);
     // An opened guide's reply shows its share on a lone row too, so the heading says whose games.
     const reply = { kind: 'reply', share: 0.05, mates: false, best: false } as const;
@@ -522,11 +522,11 @@ describe('CandidateList', () => {
           selector === ':focus-visible' ? visible : Element.prototype.matches.call(top, selector),
       });
     focusVisible(false);
-    act(() => top!.focus());
+    act(() => top.focus());
     expect(tooltip()).toBeUndefined();
-    act(() => top!.blur());
+    act(() => top.blur());
     focusVisible(true);
-    act(() => top!.focus());
+    act(() => top.focus());
     // Each under what it explains, in the row's order: the verdict's badge, then the share.
     expect(tooltip()).toBe(
       'Stockfish: Inaccuracy, 0.4 pawns worse for you60%Percentages: who plays each move.',
@@ -536,7 +536,7 @@ describe('CandidateList', () => {
       'Stockfish: Inaccuracy, 0.4 pawns worse for you',
       '60%Percentages: who plays each move.',
     ]);
-    act(() => top!.blur());
+    act(() => top.blur());
     expect(tooltip()).toBeUndefined();
     list.unmount();
     list.host.remove();

@@ -171,7 +171,7 @@ export function writeFinds(lesson: Lesson, finds: readonly FindFragment[]): Less
   }
   // The new markers store their whole line, so this keeps each as written; the
   // older ones keep the guide's line they had before.
-  return keepMistakeLines(lesson, { ...lesson, positions: positions as Lesson['positions'] });
+  return keepMistakeLines(lesson, { ...lesson, positions });
 }
 
 /** A set-up as a lesson keeps it (`LessonPosition.setup`), with the mistakes that make it one. */

@@ -1,12 +1,10 @@
-import { Stack, Text } from '@reactive/silk-native';
+import { Text } from '@reactive/silk-native';
 import { View } from 'react-native';
 
 import { type DrawingExample, drawingExamples } from '@/board/examples';
-import Board from '@/components/Board';
-import { Eyebrow } from '@/components/Eyebrow';
 import { lastPosition } from '@/game/replay';
 
-import { DevPage, devStyles, FramedBoard } from './DevPage';
+import { DevCard, DevPage, devStyles, FramedBoard, IdleBoard } from './DevPage';
 
 /**
  * Every drawing the board can make, one board per idea type. For checking
@@ -32,27 +30,20 @@ function ExampleCard({ example }: { readonly example: DrawingExample }) {
   const position = lastPosition(example.line);
   const kinds = [...new Set(example.drawings.map((drawing) => drawing.kind))];
   return (
-    <Stack gap="3" style={devStyles.card}>
-      <Stack gap="1">
-        <Eyebrow>{example.title}</Eyebrow>
-        <Text role="bodySm">{example.sentence}</Text>
-      </Stack>
+    <DevCard title={example.title} sentence={example.sentence}>
       <FramedBoard>
-        <Board
+        <IdleBoard
           fen={position.fen}
           orientation="black"
           turnColor={position.turn}
-          dests={{}}
           lastMove={position.move ? [position.move.from, position.move.to] : undefined}
           check={position.check}
           drawings={example.drawings}
-          onMove={() => {}}
-          dom={{ style: devStyles.fill, scrollEnabled: false }}
         />
       </FramedBoard>
       <Text role="caption" tone="secondary" style={devStyles.mono}>
         {kinds.join(' · ')}
       </Text>
-    </Stack>
+    </DevCard>
   );
 }

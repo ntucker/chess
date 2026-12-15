@@ -83,10 +83,10 @@ describe('parseSavedSetups', () => {
 
   it('reads a version-1 find saved before finds kept their gain, its gain from the score it kept', () => {
     const { gain: _gain, ...older } = { ...VERSION_1, score: 0.02 };
-    const [read] = parseSavedSetups(text(1, older)).stafford!;
+    const [read] = parseSavedSetups(text(1, older)).stafford;
     expect(read.gain).toBeCloseTo(0.02 / (0.4 * 0.05));
     // At most all the winning chances.
-    expect(parseSavedSetups(text(1, { ...older, score: 0.5 })).stafford![0].gain).toBe(1);
+    expect(parseSavedSetups(text(1, { ...older, score: 0.5 })).stafford[0].gain).toBe(1);
     // Not where reach × share leaves nothing to divide by.
     expect(parseSavedSetups(text(1, { ...older, share: 0 }))).toEqual({});
   });
@@ -124,7 +124,7 @@ describe('parseSavedSetups', () => {
     };
     const [joined, ...rest] = parseSavedSetups(
       text(1, VERSION_1, nc4, lichess, VERSION_1),
-    ).stafford!;
+    ).stafford;
     expect(rest).toEqual([]);
     expect(joined).toMatchObject({ source: MAIA, measured: false });
     expect(joined.lines).toEqual([

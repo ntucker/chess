@@ -1,7 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
 
 import { type Analysis, type FinalAnalysis, SKETCH_DEPTH } from '@/evaluation/evaluation';
-import { sanToUci } from '@/game/replay';
 import type { Uci } from '@/lesson/lesson';
 
 import { acceptedReplies, byScore, type Find, findOpportunities, rankBy } from './finder';
@@ -9,33 +8,19 @@ import { gainIfKnown } from './gain';
 import { LIMITS, MIN_GAMES } from './limits';
 import { at, emptyEstimate, evaluation, type Lines, search, START } from './opportunity.fixture';
 import { keepsGuide, payoff } from './payoff';
-import {
-  type Answers,
-  maiaReplies,
-  type MoveCounts,
-  repliesFrom,
-  type Request,
-  type Spot,
-  walkTo,
-} from './walk';
+import { answering } from './setups.fixture';
+import { type Answers, maiaReplies, repliesFrom, type Request, type Spot, walkTo } from './walk';
 
 const uci = (sans: string) => at(sans).line;
 /** The last move of `sans`, in UCI. */
 const last = (sans: string) => uci(sans).at(-1)!;
 
-const replies = new Map<string, MoveCounts>();
 /** Each position's searches, shallowest first. */
 const analyses = new Map<string, Analysis[]>();
 const guideMoves = new Map<string, Uci[]>();
 
-/** The games each move (SAN) was played in after `sans`. */
-function games(sans: string, counts: Record<string, number>) {
-  const { pos, key } = at(sans);
-  replies.set(
-    key,
-    Object.fromEntries(Object.entries(counts).map(([san, n]) => [sanToUci(pos, san)!, n])),
-  );
-}
+/** The games each move (SAN) was played in after each position. */
+const { counts: replies, games } = answering();
 
 const full = (sans: string, lines: Lines) => search(sans, lines, true) as FinalAnalysis;
 const searched = (sans: string, ...found: Analysis[]) => analyses.set(at(sans).key, found);

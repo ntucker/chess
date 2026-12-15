@@ -200,7 +200,7 @@ function withUci(raw: AnswerIdea, pos: Chess): StudyIdea {
     }
     case 'trap':
     case 'line':
-      return { ...raw, moves: line(pos, raw.moves) } as StudyIdea;
+      return { ...raw, moves: line(pos, raw.moves) };
     case 'structure':
       return {
         ...raw,

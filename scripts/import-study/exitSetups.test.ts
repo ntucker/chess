@@ -16,7 +16,7 @@ import {
 } from '@/opportunity/walk';
 
 import { exitSetups, exitsOf } from './exitSetups';
-import { at, testLesson } from './fixture';
+import { at, blackLine, testLesson } from './fixture';
 import { fakeHost } from './finderHost.fixture';
 import { boardScores } from './guideSetups';
 
@@ -25,14 +25,7 @@ const PICK = reached(OPENING).line;
 
 /** Black's guide to `OPENING`, where White's only guide move is 5.Nc3: 5.d3 (60% of games) leaves it. */
 function exitLesson(): Lesson {
-  const sans = OPENING.split(' ');
-  const positions: Record<PositionKey, LessonPosition> = {};
-  sans.forEach((san, n) => {
-    const before = sans.slice(0, n).join(' ');
-    positions[reached(before).key] = at([
-      { uci: uciOf(`${before} ${san}`), ...(n % 2 === 1 && { book: true }) },
-    ]);
-  });
+  const positions = blackLine(OPENING);
   positions[reached(OPENING).key] = at([{ uci: uciOf(`${OPENING} Nc3`) }]);
   return testLesson(positions);
 }

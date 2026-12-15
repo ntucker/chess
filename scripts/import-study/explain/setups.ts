@@ -9,7 +9,6 @@
  * Its answers are kept in scripts/import-study/answers/<name>-setups.jsonl,
  * so `--no-model` rebuilds them.
  */
-import { makeFen } from 'chessops/fen';
 import type { Color } from 'chessops/types';
 
 import { percent } from '@/analysis/quality';
@@ -26,7 +25,7 @@ import { RATING_BANDS } from '@/lichess/explorer';
 
 import { answersSchema, asAnswer, type Answer } from '../convert/answer';
 import { claudeCli, MODELS, type Ask } from '../convert/claude';
-import { hash, legalMoves, pieces } from '../convert/comments';
+import { boardFields, hash, type BoardFields } from '../board';
 import { sans, startOf } from '../engineCheck';
 import { FIND_BAND } from '../finderHost';
 import { played } from '../study';
@@ -38,18 +37,15 @@ import { SETUP_EXPLAIN, SETUP_REFUSED } from './prompt';
 const BATCH = 5;
 
 /** One set-up as the model reads it. */
-export interface SetupItem {
+export interface SetupItem extends BoardFields {
   /** Stable across imports: the set-up's position. */
   readonly id: string;
   /** Every move from the start, ending with the entering move, like `1.e4 e5 2.Nf3 Nf6`. */
   readonly line: string;
   /** The learner's move that makes the set-up, in SAN. */
   readonly move: string;
-  readonly fenBefore: string;
   /** The set-up. */
   readonly fenAfter: string;
-  readonly piecesAfter: Readonly<Record<Color, string>>;
-  readonly legalAfter: readonly string[];
   readonly variation: string;
   /** The opponent's replies in the guide, most played at `FIND_BAND` first. */
   readonly replies: readonly SetupReply[];
@@ -197,15 +193,12 @@ function setupItem(lesson: Lesson, guide: OpportunityGuide): SetupItem {
   const after = played(before, entering.uci);
   const position = lesson.positions[beforeKey];
   const entered = position.moves.find(({ uci }) => uci === entering.uci);
-  const fenAfter = makeFen(after.toSetup());
+  const board = boardFields(before, after);
   return {
-    id: hash(fenAfter),
+    id: hash(board.fenAfter),
     line: sans(lesson, line),
     move: entering.san,
-    fenBefore: makeFen(before.toSetup()),
-    fenAfter,
-    piecesAfter: pieces(after),
-    legalAfter: legalMoves(after),
+    ...board,
     variation: lesson.variations[position.variation].name,
     replies: guide.replies.map(setupReply),
     notesHere: (entered?.notes ?? []).map(({ text }) => text),

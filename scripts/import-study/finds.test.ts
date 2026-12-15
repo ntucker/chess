@@ -39,6 +39,14 @@ const lessonWith = (extra: Record<PositionKey, LessonPosition> = {}): Lesson => 
   },
 });
 
+/** The guide's own mark on 2.Ba6?, beside 2.Nf3. */
+const BA6_MARKED = {
+  [keyAfter('e4', 'e5')]: at([
+    { uci: uci('e4', 'e5', 'Nf3') },
+    { uci: uci('e4', 'e5', 'Ba6'), mistake: { verdict: 'losesMaterial' } },
+  ]),
+};
+
 /** The find 2.Ba6? bxa6 (or 2...Nxa6) 3.Nf3 Nc6, after `line`. */
 const BA6: LessonFind = {
   find: {
@@ -202,12 +210,7 @@ describe('addPathCounts', () => {
   });
 
   it("counts the guide's line where the guide already marked the mistake", async () => {
-    const lesson = lessonWith({
-      [keyAfter('e4', 'e5')]: at([
-        { uci: uci('e4', 'e5', 'Nf3') },
-        { uci: uci('e4', 'e5', 'Ba6'), mistake: { verdict: 'losesMaterial' } },
-      ]),
-    });
+    const lesson = lessonWith(BA6_MARKED);
     const asked = new Set<string>();
     const explorer: Explorer = async (key) => {
       asked.add(key);
@@ -220,10 +223,7 @@ describe('addPathCounts', () => {
 
   it('counts a mark no find made at its own position and its cue, and nowhere else on its path', async () => {
     const lesson = lessonWith({
-      [keyAfter('e4', 'e5')]: at([
-        { uci: uci('e4', 'e5', 'Nf3') },
-        { uci: uci('e4', 'e5', 'Ba6'), mistake: { verdict: 'losesMaterial' } },
-      ]),
+      ...BA6_MARKED,
       [keyAfter('e4', 'e5', 'Ba6')]: at([{ uci: uci('e4', 'e5', 'Ba6', 'Nxa6'), book: true }]),
     });
     const asked = new Set<string>();
@@ -236,12 +236,7 @@ describe('addPathCounts', () => {
   });
 
   it('asks nothing at a cue the tree has no position for, as after a one-move trap', async () => {
-    const lesson = lessonWith({
-      [keyAfter('e4', 'e5')]: at([
-        { uci: uci('e4', 'e5', 'Nf3') },
-        { uci: uci('e4', 'e5', 'Ba6'), mistake: { verdict: 'losesMaterial' } },
-      ]),
-    });
+    const lesson = lessonWith(BA6_MARKED);
     const asked = new Set<string>();
     await addPathCounts(lesson, [], async (key) => {
       asked.add(key);

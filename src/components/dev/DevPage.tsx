@@ -1,13 +1,18 @@
 import { Stack, Surface, Text, useTheme } from '@reactive/silk-native';
+import Head from 'expo-router/head';
 import type { ReactNode } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import Board, { type BoardProps } from '@/components/Board';
 import { Eyebrow } from '@/components/Eyebrow';
 import { useSchemeColors } from '@/theme/shownTheme';
 import { fonts } from '@/theme/theme';
 
-/** The frame of a developer page: the app's background, a heading and a short intro above `children`. */
+/**
+ * The frame of a developer page: the browser tab's title (kept out of search
+ * engines), the app's background, a heading and a short intro above `children`.
+ */
 export function DevPage({
   title,
   intro,
@@ -29,6 +34,10 @@ export function DevPage({
         },
       ]}
     >
+      <Head>
+        <title>{`${title} · Opening Night`}</title>
+        <meta name="robots" content="noindex" />
+      </Head>
       <SafeAreaView style={devStyles.fill}>
         <ScrollView contentContainerStyle={styles.page}>
           <Stack gap="6" style={styles.column}>
@@ -46,6 +55,41 @@ export function DevPage({
         </ScrollView>
       </SafeAreaView>
     </View>
+  );
+}
+
+/** A card in a developer page's grid: a title and a sentence above `children`. */
+export function DevCard({
+  title,
+  sentence,
+  style,
+  children,
+}: {
+  readonly title: string;
+  readonly sentence: string;
+  readonly style?: StyleProp<ViewStyle>;
+  readonly children: ReactNode;
+}) {
+  return (
+    <Stack gap="3" style={[devStyles.card, style]}>
+      <Stack gap="1">
+        <Eyebrow>{title}</Eyebrow>
+        <Text role="bodySm">{sentence}</Text>
+      </Stack>
+      {children}
+    </Stack>
+  );
+}
+
+/** A board that only shows a position: no moves, and it fills its frame without scrolling. */
+export function IdleBoard(props: Omit<BoardProps, 'dests' | 'onMove' | 'dom'>) {
+  return (
+    <Board
+      {...props}
+      dests={{}}
+      onMove={() => {}}
+      dom={{ style: devStyles.fill, scrollEnabled: false }}
+    />
   );
 }
 

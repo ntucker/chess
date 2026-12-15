@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
-import { act, useReducer } from 'react';
+import { act, type ReactElement, useReducer } from 'react';
 import { createRoot, type Root } from 'test-renderer';
 
 import { gameReducer, startGame } from '@/game/game';
@@ -123,14 +123,13 @@ const showWaiting = (
   pendingMove: string | undefined,
   picked: Lesson | undefined,
   ...sans: string[]
-) =>
+) => mount(<Screen picked={picked} start={uciLine(...sans)} pendingMove={pendingMove} />);
+
+/** Renders `screen` in a new root, under the fixture's lesson index. */
+const mount = (screen: ReactElement) =>
   act(async () => {
     root = createRoot();
-    root.render(
-      <LessonIndexContext value={FIXTURE_INDEX}>
-        <Screen picked={picked} start={uciLine(...sans)} pendingMove={pendingMove} />
-      </LessonIndexContext>,
-    );
+    root.render(<LessonIndexContext value={FIXTURE_INDEX}>{screen}</LessonIndexContext>);
   });
 
 const shown = () => renders[renders.length - 1];
@@ -244,14 +243,7 @@ describe('useLessonScreen', () => {
 
   it("takes the game to an opened opportunity's rows by the game's own moves, stepping where it holds them", async () => {
     const setup = keyAfter(...BC5);
-    await act(async () => {
-      root = createRoot();
-      root.render(
-        <LessonIndexContext value={FIXTURE_INDEX}>
-          <Screen picked={GUIDED} start={uciLine(...START)} opportunity={setup} />
-        </LessonIndexContext>,
-      );
-    });
+    await mount(<Screen picked={GUIDED} start={uciLine(...START)} opportunity={setup} />);
     const opened = () => shown().opportunities!.opened!;
     expect(opened()).toMatchObject({ guide: { key: setup }, place: { route: false } });
     const meters = opened().meters;
@@ -322,16 +314,10 @@ describe('useLessonScreen', () => {
         ],
       },
     };
-    const open = (saved: SavedSetup) =>
-      act(async () => {
-        mockSaved = { 'caro-kann': [saved] };
-        root = createRoot();
-        root.render(
-          <LessonIndexContext value={FIXTURE_INDEX}>
-            <Screen picked={GUIDED} start={NXF7.slice(0, 5)} opportunity={key} />
-          </LessonIndexContext>,
-        );
-      });
+    const open = (saved: SavedSetup) => {
+      mockSaved = { 'caro-kann': [saved] };
+      return mount(<Screen picked={GUIDED} start={NXF7.slice(0, 5)} opportunity={key} />);
+    };
     afterEach(() => {
       mockSaved = undefined;
       mockUseMeasure.mockClear();
@@ -453,14 +439,7 @@ describe('useLessonScreen', () => {
 
   it('practices inside an open guide: its branches alone, and starting over keeps it open', async () => {
     const setup = keyAfter(...BC5);
-    await act(async () => {
-      root = createRoot();
-      root.render(
-        <LessonIndexContext value={FIXTURE_INDEX}>
-          <Screen picked={GUIDED} start={uciLine(...START)} opportunity={setup} />
-        </LessonIndexContext>,
-      );
-    });
+    await mount(<Screen picked={GUIDED} start={uciLine(...START)} opportunity={setup} />);
     expect(shown().opportunities!.opened!.practice).toBeUndefined();
     await act(async () => shown().settings.onMode('practice'));
     const opened = () => shown().opportunities!.opened!;
@@ -495,18 +474,13 @@ describe('useLessonScreen', () => {
   });
 
   it('opens no guide where the set-up stores no lines', async () => {
-    await act(async () => {
-      root = createRoot();
-      root.render(
-        <LessonIndexContext value={FIXTURE_INDEX}>
-          <Screen
-            picked={CARO_KANN}
-            start={uciLine('e4', 'c6', 'd4')}
-            opportunity={keyAfter('e4', 'c6')}
-          />
-        </LessonIndexContext>,
-      );
-    });
+    await mount(
+      <Screen
+        picked={CARO_KANN}
+        start={uciLine('e4', 'c6', 'd4')}
+        opportunity={keyAfter('e4', 'c6')}
+      />,
+    );
     expect(shown().opportunities!.opened).toBeUndefined();
   });
 
@@ -533,14 +507,7 @@ describe('useLessonScreen', () => {
       from: 'https://lichess.org/q7ZvsdUF',
       result: '1-0',
     } as const;
-    await act(async () => {
-      root = createRoot();
-      root.render(
-        <LessonIndexContext value={FIXTURE_INDEX}>
-          <Screen picked={CARO_KANN} start={played.moves.slice()} played={played} />
-        </LessonIndexContext>,
-      );
-    });
+    await mount(<Screen picked={CARO_KANN} start={played.moves.slice()} played={played} />);
     const { board, review, share, link } = shown();
     expect([board.rival.name, board.player?.name]).toEqual(['Lance5500', 'TryingHard87']);
     expect(board.rival.detail).toBe('White');
@@ -561,14 +528,7 @@ describe('useLessonScreen', () => {
   });
   it("calls an imported game's unnamed rival the opponent, not the guide", async () => {
     const played = { moves: uciLine('e4', 'c6', 'd4'), result: '1-0' } as const;
-    await act(async () => {
-      root = createRoot();
-      root.render(
-        <LessonIndexContext value={FIXTURE_INDEX}>
-          <Screen picked={CARO_KANN} start={played.moves.slice()} played={played} />
-        </LessonIndexContext>,
-      );
-    });
+    await mount(<Screen picked={CARO_KANN} start={played.moves.slice()} played={played} />);
     expect(shown().board.rival).toMatchObject({ name: 'Opponent', detail: 'White' });
   });
 

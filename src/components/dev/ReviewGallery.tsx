@@ -1,11 +1,10 @@
-import { Stack, Surface, Text } from '@reactive/silk-native';
+import { Surface, Text } from '@reactive/silk-native';
 import { Link } from 'expo-router';
 import { useReducer } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { evaluationFromScore } from '@/engine/uci';
 import type { FinalAnalysis } from '@/evaluation/evaluation';
-import { Eyebrow } from '@/components/Eyebrow';
 import { ReviewPanel } from '@/components/review/ReviewPanel';
 import { type ReviewView, sideNames } from '@/components/review/reviewView';
 import { legalMoveCounts, replay } from '@/game/replay';
@@ -17,7 +16,7 @@ import { gameAccuracy } from '@/review/accuracy';
 import { moments, reviewMoves, tally } from '@/review/review';
 import { type ReviewScreen, reviewedGame, reviewReducer, startReview } from '@/review/screen';
 
-import { DevPage, devStyles } from './DevPage';
+import { DevCard, DevPage, devStyles } from './DevPage';
 
 /**
  * Each state of the review's panel, side by side, on one game: a Caro-Kann
@@ -243,11 +242,7 @@ function StateCard({
     },
   };
   return (
-    <Stack gap="3" style={[devStyles.card, styles.card]}>
-      <Stack gap="1">
-        <Eyebrow>{title}</Eyebrow>
-        <Text role="bodySm">{sentence}</Text>
-      </Stack>
+    <DevCard title={title} sentence={sentence} style={styles.card}>
       <Surface elevation="raised" radius="md" border="subtle" style={styles.panel}>
         <ReviewPanel
           names={sideNames('black')}
@@ -257,7 +252,7 @@ function StateCard({
           lesson="caro-kann"
         />
       </Surface>
-    </Stack>
+    </DevCard>
   );
 }
 
