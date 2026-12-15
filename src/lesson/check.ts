@@ -345,7 +345,7 @@ function checkMove(
   if (move.share !== undefined)
     report(`${path}.share`, "only a saved set-up's walk counts by share");
   checkPerBand(lesson, games, COUNT, `${path}.games`, report);
-  checkEstimate(lesson, entry, estimate, `${path}.estimate`, report);
+  checkEstimate(lesson, entry, estimate, `${path}.estimate`, report, { required: false });
   const riskProblem = risk === undefined ? undefined : notOneOf(RISKS, risk);
   if (riskProblem) report(`${path}.risk`, riskProblem);
   return legalAfter(pos, move.uci, path, report);
@@ -357,6 +357,8 @@ function checkPopularity(lesson: Lesson, report: Report) {
   const { ratingBands: bands, answered, unanswered, maia } = lesson.popularity;
   if (!bands.every((band, i) => isCount(band) && (i === 0 || band > bands[i - 1])))
     report('popularity.ratingBands', 'must be whole numbers in ascending order');
+  // A lesson imported before the stats step names no sources; its rebuild from the answer store adds them.
+  if (unanswered === undefined) return;
   if (answered && !(isDate(answered.from) && isDate(answered.to) && answered.from <= answered.to))
     report('popularity.answered', 'must be two ISO dates, the earlier first');
   if (!answered && hasGames(lesson))
@@ -419,8 +421,10 @@ function checkPerBand(
 }
 
 /**
- * Maia's estimate stands in for a band's share exactly where too few of some
- * band's games reach the position.
+ * Maia's estimate stands in for a band's share only where too few of some
+ * band's games reach the position; there it is `required`, except on a
+ * lesson's own moves until every shipped lesson is rebuilt from the answer
+ * store, which fills them in.
  */
 function checkEstimate(
   lesson: Lesson,
@@ -428,9 +432,10 @@ function checkEstimate(
   estimate: readonly number[] | undefined,
   path: string,
   report: Report,
+  { required = true } = {},
 ) {
   const thin = thinInSomeBand(entry);
-  checkPerBand(lesson, estimate, SHARE, path, report, thin);
+  checkPerBand(lesson, estimate, SHARE, path, report, required && thin);
   if (estimate && !thin)
     report(path, "is only where too few of some band's games reach the position");
 }
