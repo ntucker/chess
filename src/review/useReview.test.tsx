@@ -4,6 +4,7 @@ import { act } from 'react';
 import { createRoot, type Root } from 'test-renderer';
 
 import { InFront } from '@/context/inFront';
+import type { Analysis } from '@/evaluation/evaluation';
 import type { Lesson } from '@/lesson/lesson';
 import { ADVANCE, SAMPLE, uciLine, WITH_RARE } from '@/lesson/lesson.fixture';
 import { AnalysisManager, getAnalysis } from '@/resources/analysis';
@@ -58,7 +59,7 @@ const render = (
   });
 
 /** Stores `value` as Stockfish's analysis of the position after the first `plies` moves of `moves`. */
-const store = (moves: readonly string[], plies: number, value: object) =>
+const store = (moves: readonly string[], plies: number, value: Analysis) =>
   storeAnalysis(controllers[0], moves.slice(0, plies), value);
 
 /** Stores a sketch of the position after the first `plies` moves. */
