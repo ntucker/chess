@@ -9,7 +9,7 @@ import { Eyebrow, useLabelled } from '@/components/Eyebrow';
 import { PointingArea } from '@/components/lesson/PointingArea';
 import { onPlainPress, usePushUnlessNavigating } from '@/components/navigation';
 import { Notation } from '@/components/Notation';
-import { qualityTip, TippedBadge } from '@/components/QualityBadge';
+import { lossDetail, qualityTip, TippedBadge } from '@/components/QualityBadge';
 import { useSpokenHint } from '@/components/SpokenHint';
 import { InfoMark, Tip } from '@/components/Tip';
 import { CandidateList } from '@/components/lesson/CandidateList';
@@ -146,7 +146,13 @@ export function MoveCard({
                 <Row
                   key={move.uci}
                   move={move}
-                  {...marked([move.quality && badgeMark(move.quality, qualityTip(move.quality))])}
+                  {...marked([
+                    move.verdict &&
+                      badgeMark(
+                        move.verdict.quality,
+                        qualityTip(move.verdict.quality, lossDetail(move.verdict.loss)),
+                      ),
+                  ])}
                   pointed={pointed === move.uci}
                   onPoint={onPoint}
                   onPlay={onPlay}

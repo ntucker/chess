@@ -3,7 +3,7 @@
  * each with how it changes the position for the learner, as the review's
  * move card lists them. Pure, like the rest of the review.
  */
-import { type EngineVerdict, engineVerdict, type MoveQuality } from '@/analysis/quality';
+import { type EngineVerdict, engineVerdict } from '@/analysis/quality';
 import {
   type Analysis,
   type FinalAnalysis,
@@ -19,28 +19,31 @@ export interface ComparedMove {
   readonly san: string;
   /** How it changes the position for the learner beside Stockfish's best; none until that's known. */
   readonly change?: MoveChange;
-  /**
-   * Stockfish's label for one of its top moves (`engineVerdict`), as the
-   * lesson's list labels its rows: `best` for the first. The move played
-   * has none here: its label is the review's (`ReviewMove`).
-   */
-  readonly quality?: MoveQuality;
+}
+
+/**
+ * One of Stockfish's top moves, with its label and what it gives away for
+ * the mover (`engineVerdict`): `best` for the first. The move played has
+ * the review's own label (`ReviewMove`).
+ */
+export interface RankedMove extends ComparedMove {
+  readonly verdict?: Pick<EngineVerdict, 'quality' | 'loss'>;
 }
 
 export interface Comparison {
   /** The move played. */
   readonly played: ComparedMove;
   /** Stockfish's top moves from the same position, best first, without the move played. */
-  readonly others: readonly ComparedMove[];
+  readonly others: readonly RankedMove[];
 }
 
 /**
  * The move that leads to `plies[ply]` (from 1) beside Stockfish's top moves
  * from `plies[ply - 1]`, once its search there is final. Every move is
- * judged by the one rule (`engineVerdict`), so a top move's label is the one
- * the move gets when played in place of the game's: it reads as the pawns it
- * gains or loses for `learner` beside Stockfish's best, so the best reads
- * "0.0". Example: for Black after 7.Nc3, 7...Qxb2 reads "−3.3" and Mistake
+ * judged by the rule that judges a searched move (`engineVerdict`), so a
+ * listed move is labelled with no search after it: each reads as the pawns
+ * it gains or loses for `learner` beside Stockfish's best, so the best reads
+ * "0.0". Example: for Black after 7.Nc3, 7...Qxb2 reads "−3.3" and Blunder
  * beside 7...Nc6's "0.0" and Best. A book move, never searched, has no
  * changes and no other moves, and neither has any move until the search
  * before it is final.
@@ -62,12 +65,7 @@ export function compareMove(
     if (!other || other === uci) return [];
     const judged = verdict(other);
     return [
-      {
-        uci: other,
-        san: lineSans([other], pos)[0],
-        change: judged?.change,
-        quality: judged?.quality,
-      },
+      { uci: other, san: lineSans([other], pos)[0], change: judged?.change, verdict: judged },
     ];
   });
   return { played: { uci, san, change: verdict(uci, finalOnly(analyses[ply]))?.change }, others };

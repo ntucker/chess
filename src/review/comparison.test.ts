@@ -1,6 +1,5 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { judgeMove } from '@/analysis/quality';
 import type { FinalAnalysis } from '@/evaluation/evaluation';
 import { replay } from '@/game/replay';
 
@@ -30,13 +29,13 @@ describe('compareMove', () => {
           uci: 'b1c3',
           san: 'Nc3',
           change: { label: '0.0', description: 'No change' },
-          quality: 'best',
+          verdict: expect.objectContaining({ quality: 'best', loss: 0 }),
         },
         {
           uci: 'f1c4',
           san: 'Bc4',
           change: { label: '+0.3', description: '0.3 pawns better for you' },
-          quality: 'good',
+          verdict: expect.objectContaining({ quality: 'good', loss: expect.closeTo(0.015) }),
         },
       ],
     });
@@ -61,14 +60,13 @@ describe('compareMove', () => {
     });
   });
 
-  it("labels each of Stockfish's moves as it labels that move played in place of the game's", () => {
+  it("labels each of Stockfish's moves by the rule that labels the move played", () => {
     // A blunder in Stockfish's list reads as one, as the side line played from it would.
     const before = analysis(['b1c3', 0.4], ['g1f3', 0.3], ['d1h5', -5]);
     const { others } = compareMove(plies, [undefined, undefined, before], 3, 'white');
-    expect(others.map(({ uci, quality }) => [uci, quality])).toEqual([
+    expect(others.map(({ uci, verdict }) => [uci, verdict?.quality])).toEqual([
       ['b1c3', 'best'],
-      ['d1h5', judgeMove(before, undefined, 'd1h5', 'white')],
+      ['d1h5', 'blunder'],
     ]);
-    expect(others[1].quality).toBe('blunder');
   });
 });

@@ -182,12 +182,12 @@ describe('ReviewPanel', () => {
     });
   });
 
-  it("names a judged move's label, and lists Stockfish's other moves beside it", () => {
+  it("names a judged move's label, and lists Stockfish's other moves beside it, each labelled", () => {
     render(review(3, [0, 1, 2, 3]), (host) => {
       expect(heading(host)).toBe('Mistake.');
       expect(host.textContent).toContain('2.Qh5');
-      expect(button(host, /^Nf3/)).toBeDefined();
-      expect(button(host, /^Nc3/)).toBeDefined();
+      expect(button(host, /^Nf3, Best move: /)).toBeDefined();
+      expect(button(host, /^Nc3, Good move: .* Here: 2%\./)).toBeDefined();
     });
   });
 

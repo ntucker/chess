@@ -1,6 +1,6 @@
 import { Stack } from '@reactive/silk-native';
 
-import { lostPercent } from '@/analysis/quality';
+import { lossDetail } from '@/components/QualityBadge';
 import type { Color } from '@/game/replay';
 import type { LessonId } from '@/resources/lesson';
 import { playOnHref } from '@/review/address';
@@ -59,7 +59,7 @@ function SideMoveCard({
       whose={move.mover === learner ? 'yours' : 'theirs'}
       comparison={shown.comparison}
       quality={move.quality}
-      qualityDetail={lossDetail(move)}
+      qualityDetail={judgedLoss(move)}
       hidden={shown.hidden}
       playOn={playOnHref(review.shownLine, learner, lesson)}
       pointed={review.pointed}
@@ -98,7 +98,7 @@ function GameCard({ learner, review, lesson, names }: Props) {
       // A book move is the guide's: no other moves, and no changes beside its badge.
       comparison={compareMove(plies, move.status === 'book' ? [] : analyses, ply, learner)}
       quality={move.quality}
-      qualityDetail={lossDetail(move)}
+      qualityDetail={judgedLoss(move)}
       hidden={moment.hidden ? (moment.answer ? 'until retry' : 'until judged') : undefined}
       tries={moment.tries}
       guide={moment.revealed ? moment.answer : undefined}
@@ -117,9 +117,6 @@ const goesToDeparture = (
   goto: (ply: number) => void,
 ) => ({ text, onGo: ply === undefined ? undefined : () => goto(ply) });
 
-/** How much of the mover's winning chances a judged move gave away, when it gave any: "Here: 26%." */
-function lossDetail(move: ReviewMove) {
-  if (move.status !== 'judged') return undefined;
-  const lost = lostPercent(move.before - move.after);
-  return lost && `Here: ${lost}.`;
-}
+/** How much of the mover's winning chances a judged move gave away, when it gave any (`lossDetail`). */
+const judgedLoss = (move: ReviewMove) =>
+  move.status === 'judged' ? lossDetail(move.before - move.after) : undefined;
