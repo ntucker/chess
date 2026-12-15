@@ -1,6 +1,7 @@
 import { type Color, numberedMove, type Ply } from '@/game/replay';
 import type { Players } from '@/game/origin';
-import { shownQuality } from '@/review/review';
+import type { Mark } from '@/components/Scoresheet';
+import { type ReviewMove, shownQuality } from '@/review/review';
 import type { Departure } from '@/review/theory';
 import type { Review } from '@/review/useReview';
 
@@ -44,14 +45,15 @@ export function reviewScoresheet({
 }: Pick<ReviewView, 'plies' | 'moves' | 'ply' | 'goto'>) {
   return {
     plies,
-    // As the graph's bubble labels them: a waiting move by its sketch.
-    marks: moves.map((move) =>
-      move.status === 'failed' ? move.status : (shownQuality(move) ?? 'waiting'),
-    ),
+    marks: moves.map(moveMark),
     ply,
     onGoto: goto,
   };
 }
+
+/** A review move's scoresheet mark: the label the graph's bubble shows (a waiting move's sketch), else its state. */
+export const moveMark = (move: ReviewMove): Mark =>
+  move.status === 'failed' ? move.status : (shownQuality(move) ?? 'waiting');
 
 /** What the review calls each side: who played it, for a game played elsewhere; else "You" for the learner and "Opponent". */
 export type SideNames = Readonly<Record<Color, string>>;

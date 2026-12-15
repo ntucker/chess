@@ -30,7 +30,7 @@ interface Props {
   /**
    * Each move's mark: `marks[n]` for the move that leads to `plies[n + 1]`.
    * A label once the move is judged; in the review, until then, the label its
-   * quick search gives it (`shownQuality`), else why it has none: a move still
+   * sketch gives it, else why it has none: a move still
    * waiting for its analyses gets a dashed ring where its badge will go, and
    * one whose search gave up gets a warning mark.
    */
