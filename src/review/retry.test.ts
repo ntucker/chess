@@ -101,6 +101,7 @@ describe('momentAt', () => {
   it('marks a try not legal there as failed, never searched', () => {
     const moment = momentOf({}, { tries: tried('a1a8') });
     expect(moment.tries[0].status).toBe('failed');
+    expect(moment.searching).toBeUndefined();
   });
 
   it("doesn't pass a try no better than the move", () => {

@@ -403,14 +403,9 @@ describe('bookMoves', () => {
 
   it("labels a book move an opportunity's line added as the opportunity's", () => {
     const key = keyAfter('e4');
-    const at = SAMPLE.positions[key];
-    const found = {
-      ...SAMPLE,
-      positions: {
-        ...SAMPLE.positions,
-        [key]: { ...at, moves: at.moves.map((move) => ({ ...move, found: move.book })) },
-      },
-    };
+    const found = withMoves(SAMPLE, key, (moves) =>
+      moves.map((move) => ({ ...move, found: move.book })),
+    );
     expect(bookMoves(found, uciLine('e4', 'c6'))).toEqual([undefined, 'opportunity']);
   });
 });
@@ -419,14 +414,9 @@ describe('bookMovesAt', () => {
   it("lists a position's book moves with their labels, an opportunity's as its own", () => {
     const key = keyAfter('e4');
     expect(bookMovesAt(SAMPLE, key)).toEqual(new Map([['c7c6', 'book']]));
-    const at = SAMPLE.positions[key];
-    const found = {
-      ...SAMPLE,
-      positions: {
-        ...SAMPLE.positions,
-        [key]: { ...at, moves: at.moves.map((move) => ({ ...move, found: move.book })) },
-      },
-    };
+    const found = withMoves(SAMPLE, key, (moves) =>
+      moves.map((move) => ({ ...move, found: move.book })),
+    );
     expect(bookMovesAt(found, key)).toEqual(new Map([['c7c6', 'opportunity']]));
   });
 });
