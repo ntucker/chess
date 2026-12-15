@@ -1,4 +1,4 @@
-import { Endpoint, Query, schema } from '@data-client/rest';
+import { Endpoint, Query } from '@data-client/rest';
 
 import type { Uci } from '@/lesson/lesson';
 import { lineKeys, type LiveShares } from '@/lesson/select';
@@ -33,8 +33,7 @@ export const getBandShares = new Endpoint(
   {
     name: 'getBandShares',
     schema: new Query(
-      // A schema.Object, not a literal: Query normalizes through its schema's own normalize.
-      new schema.Object({ counts: ExplorerCounts, estimate: MaiaEstimate }),
+      { counts: ExplorerCounts, estimate: MaiaEstimate },
       ({ counts, estimate }): LiveShares | undefined => {
         if (!counts) return undefined;
         if (thinBy(counts.total)) {

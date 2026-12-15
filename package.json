@@ -4,7 +4,7 @@
   "main": "index.ts",
   "dependencies": {
     "@data-client/react": "^0.19.2",
-    "@data-client/rest": "^0.19.2",
+    "@data-client/rest": "^0.19.3",
     "@expo-google-fonts/dm-mono": "^0.4.2",
     "@expo-google-fonts/dm-serif-display": "^0.4.2",
     "@expo-google-fonts/instrument-sans": "^0.4.2",
