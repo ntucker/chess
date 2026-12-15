@@ -28,11 +28,11 @@ const game = (analyses: ReviewInput['analyses'], book: ReviewInput['book'] = [])
   givenUp: movesGivenUp(plies),
 });
 
-const noBook = () => undefined;
+const noBook: ReadonlyMap<string, BookLabel> = new Map();
 
-/** Each of Stockfish's moves beside 2.Nf3, with its label. */
-const labels = (before: FinalAnalysis, bookOf: (uci: string) => BookLabel | undefined = noBook) =>
-  compareMove(game([undefined, undefined, before]), 3, 'white', bookOf).others.map(
+/** Each of Stockfish's moves beside 2.Nf3, with its label, `book` being the guide's book moves there. */
+const labels = (before: FinalAnalysis, book = noBook) =>
+  compareMove(game([undefined, undefined, before]), 3, 'white', book).others.map(
     ({ uci, label }) => [uci, label.quality],
   );
 
@@ -100,11 +100,7 @@ describe('compareMove', () => {
       'great',
     ]);
     // The guide's own move reads Book, as a try or a side line of it does.
-    expect(
-      labels(analysis(['b1c3', 0.4], ['f1c4', 0.1]), (uci) =>
-        uci === 'f1c4' ? 'book' : undefined,
-      ),
-    ).toEqual([
+    expect(labels(analysis(['b1c3', 0.4], ['f1c4', 0.1]), new Map([['f1c4', 'book']]))).toEqual([
       ['b1c3', 'best'],
       ['f1c4', 'book'],
     ]);

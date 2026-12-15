@@ -54,7 +54,8 @@ export const finalOnly = (analysis: Analysis | undefined) =>
 /**
  * How deep a sketch goes: the first whole depth of at least this (about 0.3 s
  * on a desktop). Sketches screen positions (the review's graph and search
- * order, the opportunity finder's replies); they never label a move.
+ * order, the opportunity finder's replies). A label that stands comes only
+ * from final analyses; the review shows a sketch's until then.
  */
 export const SKETCH_DEPTH = 12;
 

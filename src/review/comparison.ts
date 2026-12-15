@@ -36,7 +36,7 @@ export interface Comparison {
  * the pawns it gains or loses for `learner` beside Stockfish's best
  * (`engineVerdict`), so the best reads "0.0", and each of Stockfish's moves
  * has the label it gets played in place of the game's (`labelInstead`), a
- * book move's from `bookOf`. Example: for Black after 7.Nc3, 7...Qxb2 reads
+ * book move's from `book`, the guide's book moves there (`bookMovesAt`). Example: for Black after 7.Nc3, 7...Qxb2 reads
  * "−3.3" and Blunder beside 7...Nc6's "0.0" and Best. A book move, never
  * searched, has no changes and no other moves, and neither has any move until
  * the search before it is final.
@@ -45,7 +45,7 @@ export function compareMove(
   game: ReviewInput,
   ply: number,
   learner: Color,
-  bookOf: (uci: Uci) => BookLabel | undefined,
+  book: ReadonlyMap<Uci, BookLabel>,
 ): Comparison {
   const { plies, analyses } = game;
   const { fen, turn } = plies[ply - 1];
@@ -62,7 +62,7 @@ export function compareMove(
             uci: other,
             san: lineSans([other], pos)[0],
             change: changeOf(other),
-            label: labelInstead(game, ply - 1, { uci: other, book: bookOf(other) }),
+            label: labelInstead(game, ply - 1, { uci: other, book: book.get(other) }),
           },
         ]
       : [],

@@ -13,7 +13,7 @@ import type { FinalAnalysis, MoveChange } from '@/evaluation/evaluation';
 import { type Color, lastStep, parsePosition, playMove } from '@/game/replay';
 import type { Lesson, Uci } from '@/lesson/lesson';
 import { variationHref } from '@/lesson/openings';
-import { bookLabel, guideMoveVariation, lineKeys } from '@/lesson/select';
+import { bookMovesAt, guideMoveVariation, lineKeys } from '@/lesson/select';
 
 import { isFine, labelInstead, lostBy, type ReviewInput, type ReviewMove } from './review';
 import type { ReviewScreen } from './screen';
@@ -59,29 +59,24 @@ export interface GuideAnswer {
   readonly practice: ReturnType<typeof variationHref>;
 }
 
-/**
- * The guide's book moves in the position after `line`, each with its
- * label, and the first of them as the answer where the learner left the
- * guide there.
- */
-export function guideAt(lesson: Lesson, line: readonly Uci[]) {
-  const position = lesson.positions[lineKeys(line).at(-1)!];
-  const book = (position?.moves ?? []).flatMap((move) => {
-    const quality = bookLabel(move);
-    return quality ? [{ move, quality }] : [];
-  });
-  const [first] = book;
-  const answer: GuideAnswer | undefined = first && {
-    uci: first.move.uci,
-    quality: first.quality,
-    note: first.move.notes?.[0]?.text,
-    // A book move is only found at an entry, so `position` is one.
-    practice: variationHref(
-      lesson.id,
-      guideMoveVariation(lesson, position, lastStep([...line, first.move.uci]).key),
-    ),
-  };
-  return { book: new Map(book.map(({ move, quality }) => [move.uci, quality])), answer };
+/** The guide's first book move in the position after `line`, as the answer where the learner left the guide there. */
+export function guideAnswer(lesson: Lesson, line: readonly Uci[]): GuideAnswer | undefined {
+  const key = lineKeys(line).at(-1)!;
+  const position = lesson.positions[key];
+  const book = bookMovesAt(lesson, key);
+  const first = position?.moves.find(({ uci }) => book.has(uci));
+  return (
+    first && {
+      uci: first.uci,
+      quality: book.get(first.uci)!,
+      note: first.notes?.[0]?.text,
+      // A book move is only found at an entry, so `position` is one.
+      practice: variationHref(
+        lesson.id,
+        guideMoveVariation(lesson, position, lastStep([...line, first.uci]).key),
+      ),
+    }
+  );
 }
 
 /**

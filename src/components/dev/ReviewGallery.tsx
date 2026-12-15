@@ -222,8 +222,7 @@ function StateCard({
     pointed: screen.pointed,
     nextMoment: undefined,
     moment,
-    comparison:
-      screen.ply > 0 ? compareMove(judged, screen.ply, 'black', () => undefined) : undefined,
+    comparison: screen.ply > 0 ? compareMove(judged, screen.ply, 'black', new Map()) : undefined,
     goto: (target) => dispatch({ type: 'goto', ply: target }),
     point: (uci) => dispatch({ type: 'point', uci }),
     retry: () => dispatch({ type: 'retry' }),

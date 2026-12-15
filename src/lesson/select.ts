@@ -215,10 +215,26 @@ export function bookLabel(move: LessonMove | undefined): BookLabel | undefined {
   return move?.guided ? 'opportunity' : undefined;
 }
 
-/** Each move of `line`'s `bookLabel` where it was played, undefined where it isn't a book move. */
-export function bookMoves(lesson: Lesson, line: readonly Uci[]): BookLabels {
-  const keys = lineKeys(line);
+/**
+ * Each move of `line`'s `bookLabel` where it was played, undefined where it
+ * isn't a book move; `keys` are its positions' (`lineKeys`), where the caller has them.
+ */
+export function bookMoves(
+  lesson: Lesson,
+  line: readonly Uci[],
+  keys: readonly PositionKey[] = lineKeys(line),
+): BookLabels {
   return line.map((uci, n) => bookLabel(guideMove(lesson, keys[n], uci)));
+}
+
+/** The guide's book moves at `key`, each with its `bookLabel`. */
+export function bookMovesAt(lesson: Lesson, key: PositionKey): ReadonlyMap<Uci, BookLabel> {
+  return new Map(
+    (lesson.positions[key]?.moves ?? []).flatMap((move) => {
+      const quality = bookLabel(move);
+      return quality ? [[move.uci, quality] as const] : [];
+    }),
+  );
 }
 
 /** A position's replies asked for live (`Replies.shares`: a move missing was not played), and where they come from. */

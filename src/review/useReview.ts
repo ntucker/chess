@@ -21,7 +21,7 @@ import {
 import { guideList } from '@/lesson/guideList';
 import { verdictSearch } from '@/lesson/guidance';
 import type { Lesson, PositionKey, Uci } from '@/lesson/lesson';
-import { bookLabel, bookMoves, type Candidate, guideMove, lineKeys } from '@/lesson/select';
+import { bookMoves, bookMovesAt, type Candidate, lineKeys } from '@/lesson/select';
 import { useRowVerdicts } from '@/lesson/useRowVerdicts';
 import { lessonView } from '@/lesson/view';
 import { playedLesson } from '@/opportunity/saved';
@@ -42,7 +42,7 @@ import { gameAccuracy } from './accuracy';
 import { nextSearch, sideSearch } from './order';
 import { movesGivenUp } from './refine';
 import { compareMove } from './comparison';
-import { guideAt, momentAt } from './retry';
+import { guideAnswer, momentAt } from './retry';
 import { labelPositions, lostPosition, moments, nextMoment, reviewMoves, tally } from './review';
 import {
   DWELL_MS,
@@ -205,11 +205,6 @@ export function useReview({ moves, learner, lesson, guessed, opensAt, practice, 
     const before = at > 0 ? lines[at - 1] : [];
     const tried = (view.tries.get(at) ?? []).map((uci) => [...before, uci]);
     const triedErrors = tried.map((line) => analysisError(ctrl, REVIEW_ENGINE, line, state));
-    // The guide's moves there matter only to judge tries, or as the answer where the learner left it.
-    const guide =
-      asPlayed && at > 0 && (tried.length || at - 1 === leftAt)
-        ? guideAt(asPlayed, before)
-        : undefined;
     return {
       moment: momentAt({
         game: played.input,
@@ -217,8 +212,9 @@ export function useReview({ moves, learner, lesson, guessed, opensAt, practice, 
         learner,
         practice,
         leftAt,
-        book: guide?.book ?? NO_BOOK,
-        guide: at - 1 === leftAt ? guide?.answer : undefined,
+        book: at > 0 ? played.bookAt(at - 1) : NO_BOOK,
+        // The guide's move is the answer only where the learner left it.
+        guide: asPlayed && at > 0 && at - 1 === leftAt ? guideAnswer(asPlayed, before) : undefined,
         screen: view,
         tryAnalyses: storedAnalyses(ctrl, REVIEW_ENGINE, tried, state).map(finalOnly),
         tryFailed: triedErrors.map(Boolean),
@@ -503,7 +499,8 @@ function judgeLine(
 ) {
   // The moves before each position: `lines[n]` leads to `plies[n]`.
   const lines = plies.map((_, n) => line.slice(0, n));
-  const book = lesson ? bookMoves(lesson, line) : [];
+  const keys = lesson && lineKeys(line);
+  const book = lesson ? bookMoves(lesson, line, keys) : [];
   const analyses = storedAnalyses(ctrl, REVIEW_ENGINE, lines, state);
   const final = analyses.map(finalOnly);
   // Why each position's search gave up, where one did.
@@ -523,11 +520,8 @@ function judgeLine(
     judged,
     /** The line as `reviewMoves` judged it. */
     input,
-    /** The guide's label for each move from `plies[ply]` it books (`bookLabel`). */
-    bookAt(ply: number) {
-      const key = lesson && lineKeys(line.slice(0, ply)).at(-1)!;
-      return (uci: Uci) => (lesson && key ? bookLabel(guideMove(lesson, key, uci)) : undefined);
-    },
+    /** The guide's book moves at `plies[ply]`, with their labels (`bookMovesAt`). */
+    bookAt: (ply: number) => (lesson && keys ? bookMovesAt(lesson, keys[ply]) : NO_BOOK),
     /** Why a search the label of the move leading to `plies[target]` needs gave up, when one did. */
     failure(target: number) {
       const [lost] = lostFor(target);

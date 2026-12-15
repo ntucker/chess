@@ -5,8 +5,21 @@
  * lesson's guide recommends, and the final analyses already in the store, so
  * it fills in by itself as searches finish.
  */
-import { type BookLabel, type BookLabels, labelMove, type ReviewQuality } from '@/analysis/quality';
-import { type Analysis, type FinalAnalysis, isFinal, scoreFor } from '@/evaluation/evaluation';
+import {
+  type BookLabel,
+  type BookLabels,
+  judgement,
+  labelMove,
+  type MoveQuality,
+  type ReviewQuality,
+} from '@/analysis/quality';
+import {
+  type Analysis,
+  type FinalAnalysis,
+  isFinal,
+  scoreFor,
+  sketchOnly,
+} from '@/evaluation/evaluation';
 import { type Color, parsePosition, type Ply, replay } from '@/game/replay';
 import type { Uci } from '@/lesson/lesson';
 
@@ -37,10 +50,12 @@ export type ReviewMove = { readonly ply: number; readonly mover: Color } & (
       readonly status: 'waiting';
       readonly quality?: undefined;
       /**
-       * Meanwhile, the label the analyses so far give it (`ReviewInput.reached`),
-       * sketches included, which final ones confirm or replace (`shownQuality`).
+       * Meanwhile, the label the analyses so far give it (`ReviewInput.reached`,
+       * from sketches on, by `judgement`), which final ones confirm or
+       * replace (`shownQuality`). Never Brilliant, Great or Miss, which
+       * `refine` makes only from final analyses.
        */
-      readonly sketch?: ReviewQuality;
+      readonly sketch?: MoveQuality;
     }
   | {
       readonly status: 'judged';
@@ -84,10 +99,14 @@ export function reviewMoves(input: ReviewInput): ReviewMove[] {
 }
 
 /** `move`, while it waits, with the label the analyses so far give it (`sketch`). */
-function withSketch(move: ReviewMove, input: ReviewInput): ReviewMove {
-  if (move.status !== 'waiting' || !input.reached) return move;
-  const sketch = labelledMove({ ...input, analyses: input.reached }, move.ply).quality;
-  return sketch ? { ...move, sketch } : move;
+function withSketch(move: ReviewMove, { plies, reached }: ReviewInput): ReviewMove {
+  const { ply, mover } = move;
+  // Shallower searches swing too much to name a move.
+  const before = sketchOnly(reached?.[ply]);
+  if (move.status !== 'waiting' || !before) return move;
+  const after = sketchOnly(reached?.[ply + 1]);
+  const sketch = judgement(before, after, plies[ply + 1].move!.uci, mover);
+  return sketch ? { ...move, sketch: sketch.quality } : move;
 }
 
 /** The label `move` shows: its own, or while it waits, the one the analyses so far give it (`sketch`). */
@@ -113,6 +132,7 @@ export interface PlayedInstead {
 export function labelInstead(game: ReviewInput, ply: number, move: PlayedInstead): ReviewMove {
   const before = game.plies[ply];
   const reached = replay([move.uci], parsePosition(before.fen)!)[1];
+  if (!reached) return { ply, mover: before.turn, status: 'waiting' };
   const line: ReviewInput = {
     ...game,
     plies: [...game.plies.slice(0, ply + 1), reached],
@@ -137,15 +157,7 @@ const refined = (move: ReviewMove, previous: ReviewMove | undefined, game: Revie
 
 /** The move from `plies[ply]` with `labelMove`'s label, as the game labels it, or why it hasn't one yet. */
 function labelledMove(
-  {
-    plies,
-    book,
-    legal,
-    analyses,
-    failed,
-  }: Pick<ReviewInput, 'plies' | 'book' | 'legal' | 'failed'> & {
-    readonly analyses: readonly (Analysis | undefined)[];
-  },
+  { plies, book, legal, analyses, failed }: ReviewInput,
   ply: number,
 ): ReviewMove {
   const mover = plies[ply].turn;

@@ -123,7 +123,7 @@ function review(
     pointed: undefined,
     nextMoment: undefined,
     moment,
-    comparison: ply > 0 ? compareMove(game, ply, learner, () => undefined) : undefined,
+    comparison: ply > 0 ? compareMove(game, ply, learner, new Map()) : undefined,
     goto: () => {},
     point: () => {},
     tryAgain: () => {},
@@ -217,12 +217,7 @@ describe('ReviewPanel', () => {
       shown: {
         move: nf3,
         san: 'Nf3',
-        comparison: compareMove(
-          sideGame([...LINE.slice(0, 2), 'g1f3']),
-          3,
-          'black',
-          () => undefined,
-        ),
+        comparison: compareMove(sideGame([...LINE.slice(0, 2), 'g1f3']), 3, 'black', new Map()),
         hidden: undefined,
         failure: undefined,
         tryAgain: () => {},

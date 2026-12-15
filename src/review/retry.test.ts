@@ -2,10 +2,11 @@ import { describe, expect, it } from '@jest/globals';
 
 import { legalMoveCountAt, replay } from '@/game/replay';
 import type { Lesson } from '@/lesson/lesson';
+import { bookMovesAt } from '@/lesson/select';
 import { withMoves } from '@/lesson/lesson.fixture';
 
 import { movesGivenUp } from './refine';
-import { guideAt, type MomentOf, momentAt } from './retry';
+import { guideAnswer, type MomentOf, momentAt } from './retry';
 import { judgedMove, listing, waitingMove } from './review.fixture';
 import { startReview } from './screen';
 
@@ -229,7 +230,7 @@ describe('momentAt', () => {
   });
 });
 
-describe('guideAt', () => {
+describe('guideAnswer', () => {
   const lesson = {
     id: 'caro',
     positions: {
@@ -249,40 +250,41 @@ describe('guideAt', () => {
     },
   } as unknown as Lesson;
 
-  it('names the book moves with their labels, and the first as the answer with its note and its line', () => {
-    expect(guideAt(lesson, ['e2e4'])).toEqual({
-      book: new Map([
+  it("lists the guide's book moves with their labels (bookMovesAt)", () => {
+    const key = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq -';
+    expect(bookMovesAt(lesson, key)).toEqual(
+      new Map([
         ['c7c6', 'book'],
         ['d7d5', 'opportunity'],
       ]),
-      answer: {
-        uci: 'c7c6',
-        quality: 'book',
-        note: 'Solid.',
-        practice: { pathname: '/lesson/caro', params: { variation: 'advance' } },
-      },
+    );
+  });
+
+  it('answers with the first book move, its note and its line', () => {
+    expect(guideAnswer(lesson, ['e2e4'])).toEqual({
+      uci: 'c7c6',
+      quality: 'book',
+      note: 'Solid.',
+      practice: { pathname: '/lesson/caro', params: { variation: 'advance' } },
     });
   });
 
   it("answers with an opportunity's move under its own label where it is the first", () => {
     const key = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq -';
     const found = withMoves(lesson, key, () => [{ uci: 'd7d5', book: true, found: true }]);
-    expect(guideAt(found, ['e2e4'])).toMatchObject({
-      book: new Map([['d7d5', 'opportunity']]),
-      answer: { uci: 'd7d5', quality: 'opportunity' },
-    });
+    expect(guideAnswer(found, ['e2e4'])).toMatchObject({ uci: 'd7d5', quality: 'opportunity' });
   });
 
   it("practises the variation the answer is played in where it ends the guide's line", () => {
     const key = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq -';
     const ending = withMoves(lesson, key, () => [{ uci: 'g8f6', book: true }]);
-    expect(guideAt(ending, ['e2e4']).answer).toMatchObject({
+    expect(guideAnswer(ending, ['e2e4'])).toMatchObject({
       uci: 'g8f6',
       practice: { params: { variation: 'main' } },
     });
   });
 
   it('has nothing beyond the guide', () => {
-    expect(guideAt(lesson, ['d2d4'])).toEqual({ book: new Map(), answer: undefined });
+    expect(guideAnswer(lesson, ['d2d4'])).toBeUndefined();
   });
 });

@@ -92,6 +92,19 @@ describe('reviewMoves', () => {
     expect(shownQuality(confirmed[0])).toBe('inaccuracy');
   });
 
+  it('shows no label from a search shallower than a sketch, which swings too much', () => {
+    const [shallow] = reviewMoves({
+      plies,
+      book: [],
+      legal,
+      analyses: [],
+      failed: none,
+      givenUp,
+      reached: [partial(11, ['d2d4', 0.6], ['e2e4', 0.1])],
+    });
+    expect(shownQuality(shallow)).toBeUndefined();
+  });
+
   it('labels book moves without analyses, and forced moves best, as the game does', () => {
     const moves = reviewMoves({
       plies,
