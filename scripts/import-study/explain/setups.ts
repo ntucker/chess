@@ -25,7 +25,7 @@ import { RATING_BANDS } from '@/lichess/explorer';
 
 import { answersSchema, asAnswer, type Answer } from '../convert/answer';
 import { claudeCli, MODELS, type Ask } from '../convert/claude';
-import { boardFields, hash, type BoardFields } from '../convert/comments';
+import { boardFields, hash, type BoardFields } from '../board';
 import { sans, startOf } from '../engineCheck';
 import { FIND_BAND } from '../finderHost';
 import { played } from '../study';
@@ -44,6 +44,8 @@ export interface SetupItem extends BoardFields {
   readonly line: string;
   /** The learner's move that makes the set-up, in SAN. */
   readonly move: string;
+  /** The set-up. */
+  readonly fenAfter: string;
   readonly variation: string;
   /** The opponent's replies in the guide, most played at `FIND_BAND` first. */
   readonly replies: readonly SetupReply[];

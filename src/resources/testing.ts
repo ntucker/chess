@@ -1,5 +1,5 @@
-// Helpers for the endpoint tests in this folder. Metro bundles only what the
-// app imports, so this never ships.
+// For tests only: helpers for the endpoint tests in this folder. Metro bundles
+// only what the app imports, so this never ships.
 import { Controller, NetworkManager } from '@data-client/react';
 import { initialState, prepareStore } from '@data-client/react/redux';
 

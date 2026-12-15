@@ -10,7 +10,7 @@ import type { Evaluation } from '@/evaluation/evaluation';
 import { playLine, positionKey } from '@/game/replay';
 import type { Lesson, Note, Uci } from '@/lesson/lesson';
 
-import { boardFields, hash, type BoardFields } from '../convert/comments';
+import { boardFields, hash, type BoardFields } from '../board';
 import { linesTo, san, sans, startOf, type Evaluate } from '../engineCheck';
 import { played } from '../study';
 import type { Refusal } from './judged';
@@ -23,6 +23,8 @@ export interface BookMove extends BoardFields {
   /** Every move from the start, ending with this one, like `1.e4 c6 2.d4 d5 3.e5 Bf5`. */
   readonly line: string;
   readonly move: string;
+  /** Every legal move for the opponent after the move, in SAN. */
+  readonly legalAfter: readonly string[];
   /** The variation the move's position belongs to. */
   readonly variation: string;
   /** The guide's other moves for the learner here; `book: false` ones it warns against. */
