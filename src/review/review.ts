@@ -136,9 +136,9 @@ export function labelInstead(game: ReviewInput, ply: number, move: PlayedInstead
   const line: ReviewInput = {
     ...game,
     plies: [...game.plies.slice(0, ply + 1), reached],
-    book: replaced(game.book, ply, move.book),
-    analyses: replaced(game.analyses, ply + 1, move.after),
-    givenUp: replaced(game.givenUp, ply, movesGivenUp([before, reached])[0]),
+    book: truncatedWith(game.book, ply, move.book),
+    analyses: truncatedWith(game.analyses, ply + 1, move.after),
+    givenUp: truncatedWith(game.givenUp, ply, movesGivenUp([before, reached])[0]),
     // The game's own searches past `ply` are of other positions.
     failed: new Set([...game.failed].filter((failed) => failed <= ply)),
   };
@@ -146,7 +146,7 @@ export function labelInstead(game: ReviewInput, ply: number, move: PlayedInstead
 }
 
 /** `list`'s entries before `at`, which it may not hold, then `value`. */
-const replaced = <T>(list: readonly T[], at: number, value: T): T[] => [
+const truncatedWith = <T>(list: readonly T[], at: number, value: T): T[] => [
   ...Array.from({ length: at }, (_, n) => list[n]),
   value,
 ];

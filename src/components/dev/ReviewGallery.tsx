@@ -193,7 +193,7 @@ function StateCard({
   const [screen, dispatch] = useReducer(reviewReducer, { ...startReview(game), ...retried, ply });
   const analyses = PLIES.map((_, n) => (searched.includes(n) ? SEARCHED[n] : undefined));
   const lost = new Set(failed);
-  const judged = {
+  const input = {
     plies: PLIES,
     book: BOOK,
     legal: LEGAL,
@@ -201,9 +201,9 @@ function StateCard({
     failed: lost,
     givenUp: GIVEN_UP,
   };
-  const moves = reviewMoves(judged);
+  const moves = reviewMoves(input);
   const moment = momentAt({
-    game: judged,
+    game: input,
     moves,
     learner: 'black',
     practice,
@@ -222,7 +222,7 @@ function StateCard({
     pointed: screen.pointed,
     nextMoment: undefined,
     moment,
-    comparison: screen.ply > 0 ? compareMove(judged, screen.ply, 'black', new Map()) : undefined,
+    comparison: screen.ply > 0 ? compareMove(input, screen.ply, 'black', new Map()) : undefined,
     goto: (target) => dispatch({ type: 'goto', ply: target }),
     point: (uci) => dispatch({ type: 'point', uci }),
     retry: () => dispatch({ type: 'retry' }),
