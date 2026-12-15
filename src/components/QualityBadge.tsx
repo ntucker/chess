@@ -52,8 +52,8 @@ export function verdictText({ quality, change: { description } }: VerdictWords) 
 export const qualityTip = (quality: ReviewQuality, detail?: string) =>
   `${qualityLooks[quality].name}: ${reviewRule(quality)}.${detail ? ` ${detail}` : ''}`;
 
-/** How much of the mover's winning chances a move gave away, when it gave any, as `qualityTip`'s detail: "Here: 26%." */
-export function lossDetail(loss: number) {
-  const lost = lostPercent(loss);
+/** How much of the mover's winning chances a move gave away (`lostBy`), when it gave any, as `qualityTip`'s detail: "Here: 26%." */
+export function lossDetail(loss: number | undefined) {
+  const lost = loss === undefined ? undefined : lostPercent(loss);
   return lost && `Here: ${lost}.`;
 }

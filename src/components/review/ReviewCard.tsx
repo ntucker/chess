@@ -4,8 +4,7 @@ import { lossDetail } from '@/components/QualityBadge';
 import type { Color } from '@/game/replay';
 import type { LessonId } from '@/resources/lesson';
 import { playOnHref } from '@/review/address';
-import { compareMove } from '@/review/comparison';
-import type { ReviewMove } from '@/review/review';
+import { lostBy } from '@/review/review';
 
 import { DepartureRow, MoveCard, type MoveTheory } from './MoveCard';
 import { departureWords, type ReviewView, type SideNames } from './reviewView';
@@ -59,7 +58,7 @@ function SideMoveCard({
       whose={move.mover === learner ? 'yours' : 'theirs'}
       comparison={shown.comparison}
       quality={move.quality}
-      qualityDetail={judgedLoss(move)}
+      qualityDetail={lossDetail(lostBy(move))}
       hidden={shown.hidden}
       playOn={playOnHref(review.shownLine, learner, lesson)}
       pointed={review.pointed}
@@ -71,11 +70,11 @@ function SideMoveCard({
 
 /** The game's move shown, or at the start each side's tally. */
 function GameCard({ learner, review, lesson, names }: Props) {
-  const { plies, ply, moves, analyses, pointed, moment, point, theory, goto, showRare } = review;
+  const { plies, ply, moves, comparison, pointed, moment, point, theory, goto, showRare } = review;
   const move = ply > 0 ? moves[ply - 1] : undefined;
   // Where the game stopped following the guide, as a row that goes there.
   const goesTo = theory && goesToDeparture(departureWords(theory.departure, plies, names), goto);
-  if (!move) {
+  if (!move || !comparison) {
     const tally = <ReviewTally tally={review.tally} learner={learner} names={names} />;
     if (!goesTo) return tally;
     return (
@@ -95,10 +94,9 @@ function GameCard({ learner, review, lesson, names }: Props) {
   return (
     <MoveCard
       whose={move.mover === learner ? 'yours' : 'theirs'}
-      // A book move is the guide's: no other moves, and no changes beside its badge.
-      comparison={compareMove(plies, move.status === 'book' ? [] : analyses, ply, learner)}
+      comparison={comparison}
       quality={move.quality}
-      qualityDetail={judgedLoss(move)}
+      qualityDetail={lossDetail(lostBy(move))}
       hidden={moment.hidden ? (moment.answer ? 'until retry' : 'until judged') : undefined}
       tries={moment.tries}
       guide={moment.revealed ? moment.answer : undefined}
@@ -116,7 +114,3 @@ const goesToDeparture = (
   { text, ply }: ReturnType<typeof departureWords>,
   goto: (ply: number) => void,
 ) => ({ text, onGo: ply === undefined ? undefined : () => goto(ply) });
-
-/** How much of the mover's winning chances a judged move gave away, when it gave any (`lossDetail`). */
-const judgedLoss = (move: ReviewMove) =>
-  move.status === 'judged' ? lossDetail(move.before - move.after) : undefined;

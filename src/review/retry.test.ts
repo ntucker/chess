@@ -4,6 +4,7 @@ import { legalMoveCountAt, replay } from '@/game/replay';
 import type { Lesson } from '@/lesson/lesson';
 import { withMoves } from '@/lesson/lesson.fixture';
 
+import { movesGivenUp } from './refine';
 import { guideAt, type MomentOf, momentAt } from './retry';
 import { judgedMove, listing, waitingMove } from './review.fixture';
 import { startReview } from './screen';
@@ -11,18 +12,24 @@ import { startReview } from './screen';
 // 1.e4 e5 2.Qh5, White's mistake, reviewed for White.
 const LINE = ['e2e4', 'e7e5', 'd1h5'];
 const PLIES = replay(LINE);
-const LEGAL = PLIES.map(({ fen }) => legalMoveCountAt(fen));
 /** Before 2.Qh5: Nf3 0.55, Nc3 0.53 and Bc4 0.52 for White. */
 const BEFORE = listing(['g1f3', 0.55], ['b1c3', 0.53], ['f1c4', 0.52]);
 const MISTAKE = judgedMove(2, 'mistake', 0.55, 0.4);
+/** The game as the review judges it, its position before 2.Qh5 searched. */
+const GAME = {
+  plies: PLIES,
+  book: [],
+  legal: PLIES.map(({ fen }) => legalMoveCountAt(fen)),
+  analyses: [undefined, undefined, BEFORE, undefined],
+  failed: new Set<number>(),
+  givenUp: movesGivenUp(PLIES),
+};
 
 /** The moment at 2.Qh5 (ply 3), with `input` over a mistake and no tries. */
 const momentOf = (input: Partial<MomentOf> = {}, screen: Partial<MomentOf['screen']> = {}) =>
   momentAt({
-    plies: PLIES,
+    game: GAME,
     moves: [judgedMove(0, 'best'), judgedMove(1, 'best'), MISTAKE],
-    analyses: [undefined, undefined, BEFORE, undefined],
-    legal: LEGAL,
     learner: 'white',
     practice: true,
     book: new Map(),
@@ -63,6 +70,7 @@ describe('momentAt', () => {
         san: 'Nc3',
         status: 'judged',
         quality: 'good',
+        loss: expect.closeTo(0.02),
         change: expect.objectContaining({ label: expect.any(String) }),
         passed: true,
       },

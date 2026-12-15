@@ -10,6 +10,7 @@ import { type ReviewView, sideNames } from '@/components/review/reviewView';
 import { legalMoveCounts, replay } from '@/game/replay';
 import type { Uci } from '@/lesson/lesson';
 import { reviewHref } from '@/review/address';
+import { compareMove } from '@/review/comparison';
 import { movesGivenUp } from '@/review/refine';
 import { momentAt } from '@/review/retry';
 import { gameAccuracy } from '@/review/accuracy';
@@ -192,19 +193,18 @@ function StateCard({
   const [screen, dispatch] = useReducer(reviewReducer, { ...startReview(game), ...retried, ply });
   const analyses = PLIES.map((_, n) => (searched.includes(n) ? SEARCHED[n] : undefined));
   const lost = new Set(failed);
-  const moves = reviewMoves({
+  const judged = {
     plies: PLIES,
     book: BOOK,
     legal: LEGAL,
     analyses,
     failed: lost,
     givenUp: GIVEN_UP,
-  });
+  };
+  const moves = reviewMoves(judged);
   const moment = momentAt({
-    plies: PLIES,
+    game: judged,
     moves,
-    analyses,
-    legal: LEGAL,
     learner: 'black',
     practice,
     book: new Map(),
@@ -222,6 +222,8 @@ function StateCard({
     pointed: screen.pointed,
     nextMoment: undefined,
     moment,
+    comparison:
+      screen.ply > 0 ? compareMove(judged, screen.ply, 'black', () => undefined) : undefined,
     goto: (target) => dispatch({ type: 'goto', ply: target }),
     point: (uci) => dispatch({ type: 'point', uci }),
     retry: () => dispatch({ type: 'retry' }),

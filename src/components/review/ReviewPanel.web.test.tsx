@@ -64,6 +64,19 @@ const SEARCHED: readonly FinalAnalysis[] = [
   listing(['b8c6', 0.4]),
 ];
 
+/** `line` as the review judges it, with the analyses of its positions SEARCHED has. */
+function sideGame(line: readonly string[]) {
+  const plies = replay(line);
+  return {
+    plies,
+    book: [],
+    legal: plies.map(({ fen }) => legalMoveCountAt(fen)),
+    analyses: SEARCHED.slice(0, plies.length),
+    failed: new Set<number>(),
+    givenUp: movesGivenUp(plies),
+  };
+}
+
 /** How a review is shown: whose moves are the learner's, and the page's state of retries. */
 interface Shown {
   readonly learner?: Color;
@@ -86,19 +99,11 @@ function review(
 ) {
   const analyses = PLIES.map((_, n) => (searched.includes(n) ? SEARCHED[n] : undefined));
   const failed = new Set(overrides.failure ? [ply] : []);
-  const moves = reviewMoves({
-    plies: PLIES,
-    book: [],
-    legal: LEGAL,
-    analyses,
-    failed,
-    givenUp: GIVEN_UP,
-  });
+  const game = { plies: PLIES, book: [], legal: LEGAL, analyses, failed, givenUp: GIVEN_UP };
+  const moves = reviewMoves(game);
   const moment = momentAt({
-    plies: PLIES,
+    game,
     moves,
-    analyses,
-    legal: LEGAL,
     learner,
     practice,
     leftAt,
@@ -118,6 +123,7 @@ function review(
     pointed: undefined,
     nextMoment: undefined,
     moment,
+    comparison: ply > 0 ? compareMove(game, ply, learner, () => undefined) : undefined,
     goto: () => {},
     point: () => {},
     tryAgain: () => {},
@@ -211,7 +217,12 @@ describe('ReviewPanel', () => {
       shown: {
         move: nf3,
         san: 'Nf3',
-        comparison: compareMove(replay([...LINE.slice(0, 2), 'g1f3']), SEARCHED, 3, 'black'),
+        comparison: compareMove(
+          sideGame([...LINE.slice(0, 2), 'g1f3']),
+          3,
+          'black',
+          () => undefined,
+        ),
         hidden: undefined,
         failure: undefined,
         tryAgain: () => {},

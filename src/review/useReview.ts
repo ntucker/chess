@@ -21,7 +21,7 @@ import {
 import { guideList } from '@/lesson/guideList';
 import { verdictSearch } from '@/lesson/guidance';
 import type { Lesson, PositionKey, Uci } from '@/lesson/lesson';
-import { bookMoves, type Candidate, lineKeys } from '@/lesson/select';
+import { bookLabel, bookMoves, type Candidate, guideMove, lineKeys } from '@/lesson/select';
 import { useRowVerdicts } from '@/lesson/useRowVerdicts';
 import { lessonView } from '@/lesson/view';
 import { playedLesson } from '@/opportunity/saved';
@@ -212,10 +212,8 @@ export function useReview({ moves, learner, lesson, guessed, opensAt, practice, 
         : undefined;
     return {
       moment: momentAt({
-        plies,
+        game: played.input,
         moves: judged,
-        analyses: final,
-        legal,
         learner,
         practice,
         leftAt,
@@ -392,12 +390,11 @@ export function useReview({ moves, learner, lesson, guessed, opensAt, practice, 
       shown: onSide && {
         move: onSide.judged[onSide.shown - 1],
         san: onSide.plies[onSide.shown].move!.san,
-        // A book move is the guide's: no other moves, as in the game.
         comparison: compareMove(
-          onSide.plies,
-          onSide.judged[onSide.shown - 1].status === 'book' ? [] : onSide.analyses,
+          onSide.input,
           onSide.shown,
           learner,
+          onSide.bookAt(onSide.shown - 1),
         ),
         /**
          * Until when Stockfish's other moves stay hidden: at the side line's
@@ -434,6 +431,9 @@ export function useReview({ moves, learner, lesson, guessed, opensAt, practice, 
     tally: { white: tally(judged, 'white'), black: tally(judged, 'black') },
     /** The moment shown: what retrying it shows (`momentAt`). */
     moment,
+    /** The game's move shown beside Stockfish's top moves there (`compareMove`); none at the start. */
+    comparison:
+      ply > 0 ? compareMove(played.input, ply, learner, played.bookAt(ply - 1)) : undefined,
     /**
      * The game against the lesson's guide: where it stopped following it
      * (`gameTheory`), the move shown's `GuideStep` (none at the start), and
@@ -509,7 +509,8 @@ function judgeLine(
   // Why each position's search gave up, where one did.
   const errors = lines.map((at) => analysisError(ctrl, REVIEW_ENGINE, at, state));
   const failed = new Set(errors.flatMap((error, n) => (error ? [n] : [])));
-  const judged = reviewMoves({ plies, book, legal, analyses: final, failed, givenUp });
+  const input = { plies, book, legal, analyses: final, failed, givenUp };
+  const judged = reviewMoves(input);
   // The positions the label of the move leading to `plies[target]` needs whose search gave up.
   const lostFor = (target: number) =>
     labelPositions(target - 1).filter((n) => lostPosition(failed, analyses, n));
@@ -520,6 +521,13 @@ function judgeLine(
     final,
     failed,
     judged,
+    /** The line as `reviewMoves` judged it. */
+    input,
+    /** The guide's label for each move from `plies[ply]` it books (`bookLabel`). */
+    bookAt(ply: number) {
+      const key = lesson && lineKeys(line.slice(0, ply)).at(-1)!;
+      return (uci: Uci) => (lesson && key ? bookLabel(guideMove(lesson, key, uci)) : undefined);
+    },
     /** Why a search the label of the move leading to `plies[target]` needs gave up, when one did. */
     failure(target: number) {
       const [lost] = lostFor(target);
