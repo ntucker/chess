@@ -6,7 +6,7 @@ import { legalMoveCountAt, replay } from '@/game/replay';
 
 import { compareMove } from './comparison';
 import { movesGivenUp } from './refine';
-import type { ReviewInput } from './review';
+import { labelInstead, type ReviewInput } from './review';
 
 /** A final analysis of lines (move, White's advantage in pawns), best first. */
 const analysis = (...lines: [string, number][]): FinalAnalysis => ({
@@ -104,5 +104,9 @@ describe('compareMove', () => {
       ['b1c3', 'best'],
       ['f1c4', 'book'],
     ]);
+  });
+
+  it('gives a move not legal there no label, rather than a search to wait for', () => {
+    expect(labelInstead(game([]), 2, { uci: 'e1e8' })).toMatchObject({ status: 'failed' });
   });
 });

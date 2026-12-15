@@ -13,7 +13,7 @@ import type { FinalAnalysis, MoveChange } from '@/evaluation/evaluation';
 import { type Color, lastStep, parsePosition, playMove } from '@/game/replay';
 import type { Lesson, Uci } from '@/lesson/lesson';
 import { variationHref } from '@/lesson/openings';
-import { bookMovesAt, guideMoveVariation, lineKeys } from '@/lesson/select';
+import { bookLabel, guideMoveVariation, lineKeys } from '@/lesson/select';
 
 import { isFine, labelInstead, lostBy, type ReviewInput, type ReviewMove } from './review';
 import type { ReviewScreen } from './screen';
@@ -63,12 +63,11 @@ export interface GuideAnswer {
 export function guideAnswer(lesson: Lesson, line: readonly Uci[]): GuideAnswer | undefined {
   const key = lineKeys(line).at(-1)!;
   const position = lesson.positions[key];
-  const book = bookMovesAt(lesson, key);
-  const first = position?.moves.find(({ uci }) => book.has(uci));
+  const first = position?.moves.find(bookLabel);
   return (
     first && {
       uci: first.uci,
-      quality: book.get(first.uci)!,
+      quality: bookLabel(first)!,
       note: first.notes?.[0]?.text,
       // A book move is only found at an entry, so `position` is one.
       practice: variationHref(
@@ -188,7 +187,7 @@ export function momentAt({
     const after = tryAnalyses[n];
     const label = instead(uci, after);
     if (label.quality === undefined)
-      return { uci, san, status: tryFailed[n] ? 'failed' : 'waiting' };
+      return { uci, san, status: tryFailed[n] || label.status === 'failed' ? 'failed' : 'waiting' };
     return {
       uci,
       san,

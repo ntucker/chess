@@ -41,7 +41,7 @@ export type ReviewMove = { readonly ply: number; readonly mover: Color } & (
       readonly quality: 'best';
     }
   | {
-      /** A position its label needs failed to search: no label, and left out of accuracy. */
+      /** A position its label needs failed to search, or can't be reached: no label, and left out of accuracy. */
       readonly status: 'failed';
       readonly quality?: undefined;
     }
@@ -133,6 +133,8 @@ export interface PlayedInstead {
 export function labelInstead(game: ReviewInput, ply: number, move: PlayedInstead): ReviewMove {
   const before = game.plies[ply];
   const reached = replay([move.uci], parsePosition(before.fen)!)[1];
+  // Never searched, so never labelled: a move from a stale screen or lesson.
+  if (!reached) return { ply, mover: before.turn, status: 'failed' };
   const line: ReviewInput = {
     ...game,
     plies: [...game.plies.slice(0, ply + 1), reached],
