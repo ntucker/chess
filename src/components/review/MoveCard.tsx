@@ -146,6 +146,7 @@ export function MoveCard({
                 <Row
                   key={move.uci}
                   move={move}
+                  {...marked([move.quality && badgeMark(move.quality, qualityTip(move.quality))])}
                   pointed={pointed === move.uci}
                   onPoint={onPoint}
                   onPlay={onPlay}
