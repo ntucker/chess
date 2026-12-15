@@ -1,5 +1,6 @@
 import { INITIAL_FEN } from 'chessops/fen';
 
+import { sanToUci } from '@/game/replay';
 import {
   type Idea,
   LESSON_FORMAT,
@@ -38,9 +39,9 @@ export function blackLine(sans: string): Record<PositionKey, LessonPosition> {
   const moves = sans.split(' ');
   return Object.fromEntries(
     moves.map((san, n) => {
-      const before = moves.slice(0, n).join(' ');
-      const uci = reached(`${before} ${san}`).line.at(-1)!;
-      return [reached(before).key, at([{ uci, ...(n % 2 === 1 && { book: true }) }])];
+      const { key, pos } = reached(moves.slice(0, n).join(' '));
+      const uci = sanToUci(pos, san)!;
+      return [key, at([{ uci, ...(n % 2 === 1 && { book: true }) }])];
     }),
   );
 }
