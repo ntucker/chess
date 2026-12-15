@@ -186,8 +186,11 @@ export function momentAt({
     const san = sanOf(uci);
     const after = tryAnalyses[n];
     const label = instead(uci, after);
-    if (label.quality === undefined)
-      return { uci, san, status: tryFailed[n] || label.status === 'failed' ? 'failed' : 'waiting' };
+    if (label.quality === undefined) {
+      // Its search gave up, or it can't be played there.
+      const failed = tryFailed[n] || label.status === 'failed';
+      return { uci, san, status: failed ? 'failed' : 'waiting' };
+    }
     return {
       uci,
       san,

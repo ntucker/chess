@@ -98,6 +98,11 @@ describe('momentAt', () => {
     expect(moment.searching).toBeUndefined();
   });
 
+  it('marks a try not legal there as failed, never searched', () => {
+    const moment = momentOf({}, { tries: tried('a1a8') });
+    expect(moment.tries[0].status).toBe('failed');
+  });
+
   it("doesn't pass a try no better than the move", () => {
     // The game's own move again: the store has the position it reaches.
     const repeated = momentOf({ tryAnalyses: [listing(['b8c6', 0.4])] }, { tries: tried('d1h5') });
