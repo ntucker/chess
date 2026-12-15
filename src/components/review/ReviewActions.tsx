@@ -17,10 +17,13 @@ interface Action extends IconAction {
 }
 
 /**
- * Retry and Show best at the move shown. Retry works at a move to retry
- * (`Moment.canRetry`); Show best there too, until the answer is revealed.
+ * Retry and Show best at the move shown, in a game played in Practice; any
+ * other game's review shows every answer, so it has neither. Retry works at
+ * a move to retry (`Moment.canRetry`); Show best there too, until the answer
+ * is revealed.
  */
 function retryActions({ moment, retry, showAnswer }: Props): readonly Action[] {
+  if (!moment.practice) return [];
   const { answer } = moment;
   const best = answer?.guide
     ? `${ANSWER_OWNERS[answer.quality].within} move`
@@ -42,9 +45,10 @@ function retryActions({ moment, retry, showAnswer }: Props): readonly Action[] {
 }
 
 /**
- * The review's three actions in the panel beside the board: Retry and Show
- * best as icons named by their tooltips, and Next moment (First moment at
- * the start), which goes to the earliest moment not visited yet.
+ * The review's actions in the panel beside the board: in Practice, Retry and
+ * Show best as icons named by their tooltips (`retryActions`); and Next
+ * moment (First moment at the start), which goes to the earliest moment not
+ * visited yet.
  */
 export function ReviewActions(props: Props) {
   const { ply, nextMoment, goto } = props;
@@ -59,14 +63,16 @@ export function ReviewActions(props: Props) {
 
 /**
  * The same actions on a narrow page, fixed at the screen's foot so they stay
- * in reach while the panel scrolls: three buttons a thumb's height, sharing
- * the width, each with its icon and its name.
+ * in reach while the panel scrolls: buttons a thumb's height, sharing the
+ * width, each with its icon and its name. Alone, Next moment has the width
+ * for its whole name.
  */
 export function ReviewActionBar(props: Props) {
   const { ply, nextMoment, goto } = props;
+  const actions = retryActions(props);
   return (
     <View role="toolbar" aria-label="Review actions" style={styles.bar}>
-      {retryActions(props).map(({ icon, name, tip, onPress }) => (
+      {actions.map(({ icon, name, tip, onPress }) => (
         <Tip key={icon} tip={tip} focusable={!onPress} style={styles.grow}>
           <Button
             variant="outline"
@@ -81,7 +87,13 @@ export function ReviewActionBar(props: Props) {
         </Tip>
       ))}
       <View style={styles.grow}>
-        <NextMoment ply={ply} nextMoment={nextMoment} goto={goto} short style={styles.barButton} />
+        <NextMoment
+          ply={ply}
+          nextMoment={nextMoment}
+          goto={goto}
+          short={actions.length > 0}
+          style={styles.barButton}
+        />
       </View>
     </View>
   );

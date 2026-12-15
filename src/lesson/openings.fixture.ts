@@ -5,7 +5,7 @@ import type { Color } from '@/game/replay';
 import type { LessonId } from '@/resources/lesson';
 
 import type { Lesson, LessonMove, VariationId } from './lesson';
-import { keyAfter, SAMPLE, uci, uciLine } from './lesson.fixture';
+import { keyAfter, SAMPLE, uciLine } from './lesson.fixture';
 import { type LessonIndex, lessonIndex } from './openings';
 import { lineKeys } from './select';
 
@@ -13,11 +13,11 @@ import { lineKeys } from './select';
 export function guideLesson(id: string, side: Color, ...lines: string[][]): Lesson {
   const positions: Record<string, { variation: string; moves: LessonMove[] }> = {};
   for (const sans of lines) {
-    sans.forEach((san, n) => {
-      const key = keyAfter(...sans.slice(0, n));
-      const here = (positions[key] ??= { variation: id, moves: [] });
+    const line = uciLine(...sans);
+    const keys = lineKeys(line);
+    line.forEach((played, n) => {
+      const here = (positions[keys[n]] ??= { variation: id, moves: [] });
       const learner = (n % 2 === 0) === (side === 'white');
-      const played = uci(...sans.slice(0, n + 1));
       if (!here.moves.some((move) => move.uci === played))
         here.moves.push({ uci: played, ...(learner && { book: true }) });
     });

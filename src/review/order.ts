@@ -98,7 +98,7 @@ export function sideSearch(line: LineInput, from: number, shown?: number) {
  * that isn't searched in full yet, while that move waits for it: the board's
  * move, which goes before the rest. Undefined once the move needs none.
  */
-export const boardSearch = (line: LineInput, ply: number) =>
+const boardSearch = (line: LineInput, ply: number) =>
   line.moves[ply - 1]?.status === 'waiting'
     ? labelPositions(ply - 1).find(unfinishedIn(line))
     : undefined;

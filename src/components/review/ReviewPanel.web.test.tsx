@@ -73,6 +73,8 @@ interface Shown {
   /** Where the learner left the guide, and the guide's move there. */
   readonly leftAt?: number;
   readonly guide?: GuideAnswer;
+  /** Whether the game was played in Practice: it was, unless said. */
+  readonly practice?: boolean;
 }
 
 /** The review of LINE with the analyses of `searched` plies, at `ply`. */
@@ -80,7 +82,7 @@ function review(
   ply: number,
   searched: readonly number[],
   overrides: Partial<ReviewView> = {},
-  { learner = 'black', screen = {}, tryAnalyses = [], leftAt, guide }: Shown = {},
+  { learner = 'black', screen = {}, tryAnalyses = [], leftAt, guide, practice = true }: Shown = {},
 ) {
   const analyses = PLIES.map((_, n) => (searched.includes(n) ? SEARCHED[n] : undefined));
   const failed = new Set(overrides.failure ? [ply] : []);
@@ -98,6 +100,7 @@ function review(
     analyses,
     legal: LEGAL,
     learner,
+    practice,
     leftAt,
     book: new Map(guide ? [[guide.uci, guide.quality]] : []),
     guide,
@@ -123,6 +126,7 @@ function review(
     showAnswer: () => {},
     side: undefined,
     toSide: () => {},
+    instead: () => {},
     showRare: () => {},
     shownLine: [],
     tryFailure: undefined,
@@ -234,11 +238,16 @@ describe('ReviewPanel', () => {
     });
   });
 
-  it('previews a row on the board when pointed at', () => {
+  it("previews a row on the board when pointed at, and plays Stockfish's in place of the move", () => {
     const point = jest.fn();
-    render(review(3, [0, 1, 2, 3], { point }), (host) => {
+    const instead = jest.fn();
+    render(review(3, [0, 1, 2, 3], { point, instead }), (host) => {
+      act(() => button(host, /^Qh5/)!.click());
+      expect(point).toHaveBeenCalledWith('d1h5');
+      act(() => button(host, /^Nf3/)!.focus());
+      expect(point).toHaveBeenLastCalledWith('g1f3');
       act(() => button(host, /^Nf3/)!.click());
-      expect(point).toHaveBeenCalledWith('g1f3');
+      expect(instead).toHaveBeenCalledWith('g1f3');
     });
   });
 
@@ -334,6 +343,22 @@ describe('ReviewPanel', () => {
         expect(retry).toHaveBeenCalled();
         act(() => button(host, /^Show best/)!.click());
         expect(showAnswer).toHaveBeenCalled();
+      },
+      asWhite(view),
+    );
+  });
+
+  it("shows Stockfish's moves at once at a mistake in a game not played in Practice, with no Retry or Show best", () => {
+    const view = review(3, [0, 1, 2, 3], {}, { learner: 'white', practice: false });
+    render(
+      view,
+      (host) => {
+        expect(heading(host)).toBe('Mistake.');
+        expect(host.textContent).not.toContain('Find a better move');
+        expect(host.textContent).not.toContain('Other moves hidden');
+        expect(button(host, /^Nf3/)).toBeDefined();
+        expect(button(host, /^Retry/)).toBeUndefined();
+        expect(button(host, /^Show best/)).toBeUndefined();
       },
       asWhite(view),
     );
@@ -605,8 +630,23 @@ describe('ReviewActionBar', () => {
         );
         expect(button(host, /^Retry/)?.getAttribute('aria-disabled')).toBe('true');
         expect(button(host, /^Show best/)?.getAttribute('aria-disabled')).toBe('true');
+        // Beside Retry and Show best, it fits its share of the bar in one word.
+        expect(button(host, /^Next moment$/)?.textContent).not.toContain('Next moment');
         act(() => button(host, /^Next moment$/)!.click());
         expect(goto).toHaveBeenCalledWith(2);
+      },
+      <ReviewActionBar {...view} />,
+    );
+  });
+
+  it('has Next moment alone, by its whole name, in a game not played in Practice', () => {
+    const view = review(1, [0, 1, 2, 3], { nextMoment: 2 }, { practice: false });
+    render(
+      view,
+      (host) => {
+        expect(button(host, /^Retry/)).toBeUndefined();
+        expect(button(host, /^Show best/)).toBeUndefined();
+        expect(button(host, /^Next moment$/)?.textContent).toContain('Next moment');
       },
       <ReviewActionBar {...view} />,
     );

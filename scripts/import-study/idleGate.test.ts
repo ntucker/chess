@@ -57,7 +57,6 @@ describe('closeWhileBusy', () => {
   it('says why when Windows cannot be asked, and searches wait', async () => {
     const log = jest.spyOn(console, 'log').mockImplementation(() => {});
     const gate = cpuGate(1);
-    // eslint-disable-next-line require-yield
     const stop = closeWhileBusy(gate, async function* () {
       throw new Error('no PowerShell');
     });

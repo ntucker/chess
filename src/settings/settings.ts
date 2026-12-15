@@ -9,7 +9,7 @@ export const SETTINGS_KEY = storageKey('settings');
 export const THEMES = ['system', 'light', 'dark'] as const;
 export type Theme = (typeof THEMES)[number];
 
-export const NOTATION_STYLES = ['icons', 'letters'] as const;
+const NOTATION_STYLES = ['icons', 'letters'] as const;
 export type NotationStyle = (typeof NOTATION_STYLES)[number];
 
 /** What the learner chose, remembered on the device as one object. */

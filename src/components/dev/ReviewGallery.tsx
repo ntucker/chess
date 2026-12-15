@@ -30,7 +30,7 @@ export function ReviewGallery() {
       title="Game review"
       intro="The review's panel in each state it can be in, for one Caro-Kann game where Black blunders with 7...Qxb2. Step through each with its scoresheet; point at a move card's rows."
     >
-      <Link href={reviewHref(LINE, 'black', 'caro-kann')}>
+      <Link href={reviewHref(LINE, 'black', 'caro-kann', { mode: 'practice' })}>
         <Text role="body" tone="accent">
           {"Open this game's review, searched for real"}
         </Text>
@@ -102,6 +102,8 @@ interface State {
   readonly retried?: Pick<ReviewScreen, 'tries' | 'shown' | 'board'>;
   /** Black's accuracy, made up: this game is too short for a real one. */
   readonly accuracy?: number;
+  /** Whether the game was played in Practice, where a mistake hides its answer for a retry; it was, unless said. */
+  readonly practice?: boolean;
 }
 
 const STATES: readonly State[] = [
@@ -122,6 +124,14 @@ const STATES: readonly State[] = [
     sentence: "7...Qxb2 judged, beside Stockfish's top moves from the position before it.",
     searched: [10, 11, 12, 13, 14],
     ply: 14,
+  },
+  {
+    title: 'Outside Practice',
+    sentence:
+      "7...Qxb2 in a game played in Explore: Stockfish's moves show at once, with no Retry or Show best.",
+    searched: [10, 11, 12, 13, 14],
+    ply: 14,
+    practice: false,
   },
   {
     title: 'Retry first',
@@ -169,7 +179,16 @@ const STATES: readonly State[] = [
   },
 ];
 
-function StateCard({ title, sentence, searched, failed = [], ply, retried, accuracy }: State) {
+function StateCard({
+  title,
+  sentence,
+  searched,
+  failed = [],
+  ply,
+  retried,
+  accuracy,
+  practice = true,
+}: State) {
   const game = reviewedGame('black', LINE);
   const [screen, dispatch] = useReducer(reviewReducer, { ...startReview(game), ...retried, ply });
   const analyses = PLIES.map((_, n) => (searched.includes(n) ? SEARCHED[n] : undefined));
@@ -188,6 +207,7 @@ function StateCard({ title, sentence, searched, failed = [], ply, retried, accur
     analyses,
     legal: LEGAL,
     learner: 'black',
+    practice,
     book: new Map(),
     screen,
     tryAnalyses: (screen.tries.get(screen.ply) ?? []).map((uci) => TRIED[uci]),
@@ -209,6 +229,7 @@ function StateCard({ title, sentence, searched, failed = [], ply, retried, accur
     showAnswer: () => dispatch({ type: 'show answer' }),
     side: undefined,
     toSide: () => {},
+    instead: () => {},
     showRare: () => {},
     shownLine: LINE.slice(0, screen.ply),
     tryFailure: undefined,

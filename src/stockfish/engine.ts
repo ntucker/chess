@@ -28,7 +28,7 @@ export const widerRanks = (ranks: number | undefined) =>
  * against 3.9 s in Node), and it doesn't keep the learner waiting longer
  * than the `stockfish` opponent does.
  */
-export const FULL_SEARCH: SearchBudget = { ranks: 1, nodes: 1_000_000 };
+const FULL_SEARCH: SearchBudget = { ranks: 1, nodes: 1_000_000 };
 
 /**
  * Stockfish 19 lite: the evaluation bar, the best-move arrow, the lines past

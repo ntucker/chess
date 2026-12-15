@@ -108,7 +108,7 @@ export function describeOpponent(opponent: Opponent) {
       level: String(opponent),
       lead: 'Plays like a',
       preset,
-      rating: opponent as number,
+      rating: opponent,
       estimated: false,
       ratedName: true,
       style: `Maia plays the way people rated about ${opponent} do.`,

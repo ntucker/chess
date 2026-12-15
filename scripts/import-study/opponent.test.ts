@@ -1,27 +1,20 @@
 import { describe, expect, it } from '@jest/globals';
-import { Chess } from 'chessops/chess';
-import { parseFen } from 'chessops/fen';
 import { parsePgn } from 'chessops/pgn';
 
-import { positionKey } from '@/game/replay';
 import type { Lesson, Uci } from '@/lesson/lesson';
+import { keyAfter } from '@/lesson/lesson.fixture';
 
+import { at, testLesson } from './fixture';
 import { mergeTrees, nextLearnerMove, pgnOf, walk } from './opponent';
 
-const keyOf = (fen: string) => positionKey(Chess.fromSetup(parseFen(fen).unwrap()).unwrap());
-
 // White books 1.e4, and 2.Nf3 against the Sicilian only.
-const learner = {
+const learner: Lesson = {
+  ...testLesson({
+    [keyAfter()]: at([{ uci: 'e2e4', book: true }]),
+    [keyAfter('e4', 'c5')]: at([{ uci: 'g1f3', book: true }]),
+  }),
   side: 'white',
-  positions: {
-    [keyOf('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1')]: {
-      moves: [{ uci: 'e2e4', book: true }],
-    },
-    [keyOf('rnbqkbnr/pp1ppppp/8/2p5/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2')]: {
-      moves: [{ uci: 'g1f3', book: true }],
-    },
-  },
-} as unknown as Lesson;
+};
 
 const opponent = async (): Promise<readonly Uci[]> => ['e7e5', 'c7c5'];
 

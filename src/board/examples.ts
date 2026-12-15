@@ -1,6 +1,5 @@
-// One board per idea type, drawn the way the tech plan's table says
-// (opening lesson tech plan, section 7), in Caro-Kann positions, and an
-// opportunity guide row's preview (src/lesson/drawings.ts) in the Stafford.
+// One board per idea type, in Caro-Kann positions, and an opportunity guide
+// row's preview (src/lesson/drawings.ts) in the Stafford.
 // The drawings gallery (src/app/dev/drawings.tsx) shows them, so every
 // drawing kind can be seen and screenshot without a lesson.
 import type { Drawing } from '@/board/drawing';

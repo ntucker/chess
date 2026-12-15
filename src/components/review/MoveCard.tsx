@@ -46,6 +46,8 @@ interface Props {
   readonly pointed?: Uci;
   /** The learner points at a row, or at none. */
   readonly onPoint: (uci?: Uci) => void;
+  /** Plays a row's move of Stockfish's or the guide's in place of the move played. */
+  readonly onPlay: (uci: Uci) => void;
 }
 
 /** A move against the lesson's guide (`gameTheory`). */
@@ -69,8 +71,10 @@ export interface MoveTheory {
  * position, or "Other moves hidden" until a retry passes (which hides the
  * guide's moves too). Each says how it changes the
  * position for the learner. Pointing at a row (the mouse moving over it,
- * keyboard focus, or a tap) previews its move on the board; the mouse or
- * focus leaving the cards ends the preview (`PointingArea`).
+ * keyboard focus, or a tap, a hold for Stockfish's and the guide's)
+ * previews its move on the board; the mouse or focus leaving the cards ends
+ * the preview (`PointingArea`). Pressing one of Stockfish's or the guide's
+ * plays it in place of the move played (`onPlay`), as the lesson's list does.
  */
 export function MoveCard({
   whose,
@@ -84,6 +88,7 @@ export function MoveCard({
   theory,
   pointed,
   onPoint,
+  onPlay,
 }: Props) {
   const labelled = useLabelled();
   const { played, others } = comparison;
@@ -130,6 +135,7 @@ export function MoveCard({
             onShowRare={theory.onShowRare}
             pointed={pointed}
             onPoint={onPoint}
+            onPlay={onPlay}
           />
         ) : null}
         {!hidden && others.length ? (
@@ -137,7 +143,13 @@ export function MoveCard({
             <Eyebrow>{"Stockfish's moves"}</Eyebrow>
             <Surface elevation="sunken" border="subtle" radius="md" style={styles.card}>
               {others.map((move) => (
-                <Row key={move.uci} move={move} pointed={pointed === move.uci} onPoint={onPoint} />
+                <Row
+                  key={move.uci}
+                  move={move}
+                  pointed={pointed === move.uci}
+                  onPoint={onPoint}
+                  onPlay={onPlay}
+                />
               ))}
             </Surface>
           </Stack>
@@ -259,20 +271,20 @@ function GuideCard({
   onShowRare,
   pointed,
   onPoint,
-}: Pick<MoveTheory, 'rareShown' | 'onShowRare'> & {
-  readonly list: GuideList;
-  readonly pointed?: Uci;
-  readonly onPoint: (uci?: Uci) => void;
-}) {
+  onPlay,
+}: Pick<MoveTheory, 'rareShown' | 'onShowRare'> &
+  Pick<Props, 'onPoint' | 'onPlay'> & {
+    readonly list: GuideList;
+    readonly pointed?: Uci;
+  }) {
   return (
     <CandidateList
       {...list}
       pointed={pointed}
       rareShown={rareShown}
       onShowRare={onShowRare}
-      // The review only previews: its moves are played on the game's page.
-      playable={false}
-      onPlay={() => {}}
+      playable
+      onPlay={({ move }) => onPlay(move.uci)}
       onPoint={onPoint}
       onTabOut={() => onPoint(undefined)}
       density="comfortable"
@@ -349,19 +361,24 @@ interface RowProps {
   readonly spoken?: string;
   readonly pointed: boolean;
   readonly onPoint: (uci?: Uci) => void;
+  /** Plays the row's move: a press does, and a hold previews it, as the lesson's playable rows do. Without, a press previews it. */
+  readonly onPlay?: (uci: Uci) => void;
 }
 
-function Row({ move, badge, spoken, pointed, onPoint }: RowProps) {
+function Row({ move, badge, spoken, pointed, onPoint, onPlay }: RowProps) {
   const { theme } = useTheme();
   const { uci, san, change } = move;
   const point = () => onPoint(uci);
-  const [hinted, hintText] = useSpokenHint('Shows this move on the board');
+  const [hinted, hintText] = useSpokenHint(
+    onPlay ? 'Plays this move' : 'Shows this move on the board',
+  );
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={[san, spoken, change?.description].filter(Boolean).join(', ')}
       {...hinted}
-      onPress={point}
+      onPress={onPlay ? () => onPlay(uci) : point}
+      onLongPress={point}
       onFocus={point}
       onPointerMove={({ nativeEvent }) => {
         if (!pointed && hovers(nativeEvent.pointerType)) point();

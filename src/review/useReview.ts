@@ -8,7 +8,16 @@ import { useHeldState } from '@/context/inFront';
 import { type FinalAnalysis, finalOnly } from '@/evaluation/evaluation';
 import { clampPly } from '@/game/game';
 import { captures } from '@/game/material';
-import { analyze, type Color, legalMoveCounts, type Ply, replay } from '@/game/replay';
+import {
+  analyze,
+  type Color,
+  dropMove,
+  legalMoveCounts,
+  placeDests,
+  placeDrop,
+  type Ply,
+  replay,
+} from '@/game/replay';
 import { guideList } from '@/lesson/guideList';
 import { verdictSearch } from '@/lesson/guidance';
 import type { Lesson, PositionKey, Uci } from '@/lesson/lesson';
@@ -37,6 +46,7 @@ import { guideAt, momentAt } from './retry';
 import { labelPositions, lostPosition, moments, nextMoment, reviewMoves, tally } from './review';
 import {
   DWELL_MS,
+  gameBack,
   type ReviewScreen,
   reviewedGame,
   reviewReducer,
@@ -76,6 +86,11 @@ interface ReviewOf {
   /** The move the review opens at, as a shared link names it; the start without one. */
   readonly opensAt?: number;
   /**
+   * The game was played in Practice: each mistake hides Stockfish's moves
+   * until a retry finds a better move or Show best. Any other game shows them at once.
+   */
+  readonly practice: boolean;
+  /**
    * How a game played elsewhere ended, when its board doesn't show it. The
    * review hands it back as is, so the headline (`summaryHeadline`) reads it
    * with the rest of the game.
@@ -93,10 +108,10 @@ interface ReviewOf {
  * screen it asks for nothing, and goes on from the store once back.
  *
  * ```ts
- * const review = useReview({ moves, learner: 'black', lesson });
+ * const review = useReview({ moves, learner: 'black', lesson, practice: true });
  * ```
  */
-export function useReview({ moves, learner, lesson, guessed, opensAt, ended }: ReviewOf) {
+export function useReview({ moves, learner, lesson, guessed, opensAt, practice, ended }: ReviewOf) {
   const ctrl = useController();
   const state = useHeldState();
   useNeedsStockfish();
@@ -176,6 +191,12 @@ export function useReview({ moves, learner, lesson, guessed, opensAt, ended }: R
     return answer ? ('until found' as const) : ('until judged' as const);
   }
 
+  /** Whether the game's next move from `at` is a moment to retry whose answer is still hidden. */
+  function hiddenNextAt(at: number) {
+    const next = gameMoment(at + 1);
+    return next.canRetry && next.hidden;
+  }
+
   // The moment shown: its tries, judged on the analyses after each.
   const { moment, tryLines, tryErrors } = momentOf(screen);
   /** The moment `view` shows, with its tries' lines and why each one's search gave up. */
@@ -196,6 +217,7 @@ export function useReview({ moves, learner, lesson, guessed, opensAt, ended }: R
         analyses: final,
         legal,
         learner,
+        practice,
         leftAt,
         book: guide?.book ?? NO_BOOK,
         guide: at - 1 === leftAt ? guide?.answer : undefined,
@@ -231,6 +253,18 @@ export function useReview({ moves, learner, lesson, guessed, opensAt, ended }: R
   // The board's position in them. A shown move that isn't legal there stops the replay short
   // of it, and the board shows the last position reached.
   const shownAt = Math.min(shownLine.length, shownPlies.length - 1);
+
+  const current = analyze(shownPlies[shownAt]);
+  // The position the move card's moves are played from: before the board's move.
+  const pointedFrom = onSide ? onSide.plies[onSide.shown - 1].fen : plies[ply - 1]?.fen;
+  const retrying = moment.board === 'retry';
+  // What the side that played the board's move may play in its place; none on a retry, whose
+  // board is already back before the move, or before the game's first move.
+  const boardMove =
+    retrying || pointedFrom === undefined || !current.move
+      ? undefined
+      : { before: pointedFrom, move: current.move };
+  const placed = boardMove && placeDests(boardMove.before, current.fen, boardMove.move);
 
   useSearch(REVIEW_ENGINE, searchedLine() ?? null);
   /**
@@ -283,6 +317,24 @@ export function useReview({ moves, learner, lesson, guessed, opensAt, ended }: R
   }
 
   const goto = (target: number) => dispatch({ type: 'goto', ply: target });
+  /** Tries `uci` at the moment shown. */
+  const play = (uci: Uci) => dispatch({ type: 'try', uci });
+  /**
+   * Plays `uci` on the board, but for a retry's try (`play`): the game's own move steps on, any
+   * other plays on in a side line (`explore`, screen.ts) or, before a moment still hidden, tries it.
+   */
+  function explore(uci: Uci) {
+    dispatch({
+      type: 'explore',
+      uci,
+      shown: moment.shownMove,
+      hiddenNext: !screen.board && hiddenNextAt(ply),
+    });
+  }
+  function instead(uci: Uci) {
+    const back = gameBack(screen);
+    dispatch({ type: 'instead', uci, hiddenNext: back !== undefined && hiddenNextAt(back) });
+  }
   /** Shows the `at`th move of the side line offered. */
   const toSide = (at: number) => dispatch({ type: 'side', at });
   const accuracy = (color: Color) => gameAccuracy(judged, final, book, color, failed);
@@ -290,13 +342,31 @@ export function useReview({ moves, learner, lesson, guessed, opensAt, ended }: R
     plies,
     ended,
     /** The position the board shows (`shownLine`), with what the board needs (`analyze`). */
-    current: analyze(shownPlies[shownAt]),
+    current,
+    /**
+     * Who may drag on the board, where, and what a drop plays: on a retry, the learner's try
+     * (`play`); else the side to move plays on (`explore`), and the side that played the board's
+     * move plays another in its place (`instead`), from the position before it (`placeDests`).
+     */
+    drag: {
+      movableColor: retrying ? learner : placed ? ('both' as const) : current.turn,
+      dests: { ...current.dests, ...placed },
+      drop(from: string, to: string) {
+        if (from in current.dests) {
+          const uci = dropMove(current.fen, from, to);
+          if (uci) (retrying ? play : explore)(uci);
+        } else if (boardMove) {
+          const uci = placeDrop(boardMove.before, boardMove.move, from, to);
+          if (uci) instead(uci);
+        }
+      },
+    },
     /** What each side is up and has taken by the position the board shows (`captures`). */
     captures: captures(shownPlies, shownAt),
     /** The moves to the position the board shows: the game's to `ply`, at a moment its retry's, or the side line's. */
     shownLine,
-    /** The position the move card's moves are played from, which a row pointed at previews a move on. */
-    pointedFrom: onSide ? onSide.plies[onSide.shown - 1].fen : plies[ply - 1]?.fen,
+    /** The position the move card's moves are played from, which a row pointed at previews a move on, and `instead` plays them on. */
+    pointedFrom,
     /** What the move stepper and the arrow keys step through: the game, or the side line while on it. */
     steps: onSide
       ? {
@@ -380,19 +450,13 @@ export function useReview({ moves, learner, lesson, guessed, opensAt, ended }: R
       dispatch({ type: 'rare', at: shown ? shownTheory?.list?.position : undefined }),
     /** Retry: the board goes back one move for a try. */
     retry: () => dispatch({ type: 'retry' }),
-    /** Tries `uci` at the moment shown. */
-    play: (uci: Uci) => dispatch({ type: 'try', uci }),
     /** Show best: shows the moment's answer. */
     showAnswer: () => dispatch({ type: 'show answer' }),
     /**
-     * Plays `uci` on the board, but for a retry's try (`play`): the game's own move steps on, any
-     * other plays on in a side line (`explore`, screen.ts) or, before a moment still hidden, tries it.
+     * Plays `uci` in place of the move the board shows (`instead`, screen.ts): from the position
+     * before it, as `explore` plays there, or as a try on a retry.
      */
-    explore(uci: Uci) {
-      const next = !screen.board && gameMoment(ply + 1);
-      const hiddenNext = !!next && next.canRetry && next.hidden;
-      dispatch({ type: 'explore', uci, shown: moment.shownMove, hiddenNext });
-    },
+    instead,
     /** Shows the side line's `at`th move, from 1. */
     toSide,
     /** Why the search after the latest try at the moment shown gave up, when it did. */

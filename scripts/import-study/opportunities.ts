@@ -21,8 +21,6 @@
  * lesson's run reads the committed stores, a run from moves its own under
  * .cache/answers/, which git ignores.
  */
-import { join } from 'node:path';
-
 import { Chess } from 'chessops/chess';
 import { makeFen } from 'chessops/fen';
 
@@ -47,10 +45,9 @@ import type { ReplySource } from '@/opportunity/walk';
 import { args, flag, numberedAfter, write } from './cli';
 import { FIND_BAND, finderHost, lessonStart, positionHost, runFinder } from './finderHost';
 import { refuseLegacyFiles } from './migrateAnswers';
+import { lessonFile } from './paths';
 import { lichessExplorer } from './popularity';
 import { readLessonFile } from './register';
-
-const ROOT = join(__dirname, '../..');
 
 interface Options {
   readonly band: number;
@@ -60,7 +57,7 @@ interface Options {
 
 async function reportLesson(id: string, { band, top, out }: Options) {
   refuseLegacyFiles();
-  const lesson = readLessonFile(join(ROOT, `assets/lessons/${id}.json`));
+  const lesson = readLessonFile(lessonFile(id));
   const host = await finderHost(
     lesson,
     band,
