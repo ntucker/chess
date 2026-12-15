@@ -45,14 +45,14 @@ export function reviewScoresheet({
 }: Pick<ReviewView, 'plies' | 'moves' | 'ply' | 'goto'>) {
   return {
     plies,
-    marks: moves.map(moveMark),
+    marks: moves.map(reviewMark),
     ply,
     onGoto: goto,
   };
 }
 
 /** A review move's scoresheet mark: the label the graph's bubble shows (a waiting move's sketch), else its state. */
-export const moveMark = (move: ReviewMove): Mark =>
+export const reviewMark = (move: ReviewMove): Mark =>
   move.status === 'failed' ? move.status : (shownQuality(move) ?? 'waiting');
 
 /** What the review calls each side: who played it, for a game played elsewhere; else "You" for the learner and "Opponent". */

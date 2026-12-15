@@ -198,7 +198,7 @@ describe('ReviewPanel', () => {
   });
 
   it("shows the side line's move judged, and its strip goes along it or back to the game", () => {
-    // Off 2.Qh5, the learner's own 2.Nf3 Nc6: 2.Nf3 judged best, 2...Nc6 still waiting.
+    // Off 2.Qh5, the learner's own 2.Nf3 Nc6 3.Bc4: 2.Nf3 judged best, the rest still waiting.
     const nf3 = {
       ply: 2,
       mover: 'white',
@@ -213,6 +213,7 @@ describe('ReviewPanel', () => {
       moves: [
         { ...nf3, san: 'Nf3' },
         { ply: 3, mover: 'black', status: 'waiting', san: 'Nc6' } as const,
+        { ply: 4, mover: 'white', status: 'waiting', sketch: 'good', san: 'Bc4' } as const,
       ],
       shown: {
         move: nf3,
@@ -230,7 +231,9 @@ describe('ReviewPanel', () => {
       expect(host.textContent).toContain('Your line: 2.Nf3.');
       // Stockfish's other move from the same position.
       expect(button(host, /^Nc3/)).toBeDefined();
-      // The waiting move is ringed, as on the scoresheet.
+      // A waiting move its sketch labels shows that label, as on the graph.
+      expect(button(host, /^3\.Bc4$/)!.querySelector('[aria-label="Good move"]')).not.toBeNull();
+      // One it doesn't yet is ringed, as on the scoresheet.
       act(() => button(host, /^Nc6, not judged yet$/)!.click());
       expect(toSide).toHaveBeenCalledWith(2);
       act(() => button(host, /^Return to the game/)!.click());
