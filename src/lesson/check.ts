@@ -373,13 +373,22 @@ const isDate = (text: string) =>
   !Number.isNaN(Date.parse(text)) &&
   new Date(text).toISOString().startsWith(text);
 
-/** Whether any position or move of `lesson` counts a game. */
-const hasGames = (lesson: Lesson) => {
-  const counts = (games?: readonly number[]) => games?.some((n) => n > 0);
-  return Object.values(lesson.positions).some(
-    ({ games, moves }) => counts(games) || moves.some((move) => counts(move.games)),
+const countsGames = (games?: readonly number[]) => games?.some((n) => n > 0) ?? false;
+
+/** Whether any position or move of `lesson`, set-up lines included, counts a game. */
+const hasGames = (lesson: Lesson) =>
+  Object.values(lesson.positions).some(
+    ({ games, moves, setup }) =>
+      countsGames(games) ||
+      moves.some((move) => countsGames(move.games)) ||
+      (setup?.lines !== undefined && lineHasGames(setup.lines)),
   );
-};
+
+const lineHasGames = (node: SetupNode): boolean =>
+  countsGames(node.games) ||
+  node.moves.some(
+    (move) => countsGames(move.games) || (move.then !== undefined && lineHasGames(move.then)),
+  );
 
 /** The position after `uci`, or undefined after reporting why it is no legal move in `pos`. */
 function legalAfter(pos: Chess, uci: Uci, path: string, report: Report): Chess | undefined {

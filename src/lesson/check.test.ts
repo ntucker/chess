@@ -890,6 +890,29 @@ describe('checkLesson', () => {
         return checkLesson(withSetup(lesson, setup));
       };
       expect(withLines(GOOD_LINES)).toEqual([]);
+      // Games counted only in a set-up's lines still need the dates of the answers that gave them.
+      const undated = (lines: SetupNode) => {
+        const lesson = marking(
+          { uci: 'g7g5', mistake: { cost: 0.3 } },
+          { popularity: { ...POPULARITY, answered: undefined } },
+        );
+        const positions = Object.fromEntries(
+          Object.entries(lesson.positions).map(([key, position]) => [
+            key,
+            {
+              ...position,
+              games: undefined,
+              moves: position.moves.map((m) => ({ ...m, games: undefined })),
+            },
+          ]),
+        );
+        const setup = { won: [0.3, 0.25], score: [0.9, 0.9], cost: [0.02, 0], lines };
+        return checkLesson(withSetup({ ...lesson, positions }, setup)).some(
+          ({ path }) => path === 'popularity.answered',
+        );
+      };
+      expect(undated({ moves: [] })).toBe(false);
+      expect(undated(GOOD_LINES)).toBe(true);
       const at = `positions["${d4}"].setup.lines`;
       const [g5, d5] = GOOD_LINES.moves;
       const bad: SetupNode = {
