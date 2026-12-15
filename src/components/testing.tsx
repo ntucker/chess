@@ -44,8 +44,9 @@ export async function openRouter(
   process.env.EXPO_ROUTER_IMPORT_MODE = 'sync';
   const context = getMockContext({ _layout: RootStack, ...routes });
   if (transitions) runNavigationInTransitions();
-  root = createRoot();
-  await act(async () => root!.render(<ExpoRoot context={context} location={url} />));
+  const opened = createRoot();
+  root = opened;
+  await act(async () => opened.render(<ExpoRoot context={context} location={url} />));
 }
 
 /** Unmounts what `openRouter` rendered: call it after each test. */
