@@ -6,7 +6,7 @@ import { IconActions } from '@/components/IconActions';
 import { MoveCell } from '@/components/Scoresheet';
 import { numberedSans } from '@/game/replay';
 
-import type { ReviewView } from './reviewView';
+import { reviewMark, type ReviewView } from './reviewView';
 
 /**
  * The learner's side line, as a strip of its moves marked as the scoresheet
@@ -49,7 +49,7 @@ export function SideLine({
           <MoveCell
             key={n}
             san={sans[n]}
-            mark={move.quality ?? move.status}
+            mark={reviewMark(move)}
             current={side.at === n + 1}
             onPress={() => toSide(n + 1)}
           />

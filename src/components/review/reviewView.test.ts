@@ -3,7 +3,7 @@ import { describe, expect, it } from '@jest/globals';
 import { replay } from '@/game/replay';
 import { uciLine } from '@/lesson/lesson.fixture';
 
-import { departureWords, sideNames } from './reviewView';
+import { departureWords, reviewScoresheet, sideNames } from './reviewView';
 
 describe('sideNames', () => {
   it("names each side's player, else You for the learner and Opponent", () => {
@@ -45,5 +45,22 @@ describe('departureWords', () => {
     expect(departureWords({ kind: 'followed' }, plies, names)).toEqual({
       text: 'Every move of the game is in the guide.',
     });
+  });
+});
+
+describe('reviewScoresheet', () => {
+  it("marks a waiting move with its sketch's label, as the graph does, else its state", () => {
+    const { marks } = reviewScoresheet({
+      plies: replay(['e2e4', 'e7e5', 'g1f3', 'b8c6']),
+      moves: [
+        { ply: 0, mover: 'white', status: 'judged', quality: 'best', before: 0.5, after: 0.5 },
+        { ply: 1, mover: 'black', status: 'waiting', sketch: 'inaccuracy' },
+        { ply: 2, mover: 'white', status: 'waiting' },
+        { ply: 3, mover: 'black', status: 'failed' },
+      ],
+      ply: 0,
+      goto: () => {},
+    });
+    expect(marks).toEqual(['best', 'inaccuracy', 'waiting', 'failed']);
   });
 });
