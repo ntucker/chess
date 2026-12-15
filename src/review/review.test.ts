@@ -14,9 +14,10 @@ import {
   moments,
   nextMoment,
   reviewMoves,
+  shownQuality,
   tally,
 } from './review';
-import { bookMove, judgedMove, listing, waitingMove } from './review.fixture';
+import { bookMove, judgedMove, listing, partial, waitingMove } from './review.fixture';
 
 const line = uciLine('e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Nd4');
 const plies = replay(line);
@@ -61,6 +62,34 @@ describe('reviewMoves', () => {
       before: 1 - 0.52,
       after: 1 - 0.75,
     });
+  });
+
+  it('shows a waiting move the label its sketches give it, until final analyses confirm one', () => {
+    // 1.e4 sketched as the top move, 1...e5 not sketched yet.
+    const reached = [partial(12, ['e2e4', 0.53])];
+    const moves = reviewMoves({
+      plies,
+      book: [],
+      legal,
+      analyses: [],
+      failed: none,
+      givenUp,
+      reached,
+    });
+    expect(moves[0]).toEqual({ ply: 0, mover: 'white', status: 'waiting', sketch: 'best' });
+    expect([shownQuality(moves[0]), shownQuality(moves[1])]).toEqual(['best', undefined]);
+    // The final analysis's label replaces it.
+    const final = listing(['d2d4', 0.6], ['e2e4', 0.53]);
+    const confirmed = reviewMoves({
+      plies,
+      book: [],
+      legal,
+      analyses: [final],
+      failed: none,
+      givenUp,
+      reached: [final],
+    });
+    expect(shownQuality(confirmed[0])).toBe('inaccuracy');
   });
 
   it('labels book moves without analyses, and forced moves best, as the game does', () => {

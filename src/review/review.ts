@@ -36,6 +36,11 @@ export type ReviewMove = { readonly ply: number; readonly mover: Color } & (
       /** The analyses its label needs aren't final yet. */
       readonly status: 'waiting';
       readonly quality?: undefined;
+      /**
+       * Meanwhile, the label the analyses so far give it (`ReviewInput.reached`),
+       * sketches included, which final ones confirm or replace (`shownQuality`).
+       */
+      readonly sketch?: ReviewQuality;
     }
   | {
       readonly status: 'judged';
@@ -61,6 +66,12 @@ export interface ReviewInput {
   readonly failed: ReadonlySet<number>;
   /** What each move gives up in material, `givenUp[n]` by the move from `plies[n]` (`movesGivenUp`). */
   readonly givenUp: readonly number[];
+  /**
+   * Whatever Stockfish's analysis of each position has reached, a sketch or
+   * final, where the store has one: what a move still waiting reads meanwhile
+   * (`sketch`). Without it, a waiting move has none.
+   */
+  readonly reached?: readonly (Analysis | undefined)[];
 }
 
 /**
@@ -69,8 +80,19 @@ export interface ReviewInput {
  */
 export function reviewMoves(input: ReviewInput): ReviewMove[] {
   const labelled = input.plies.slice(0, -1).map((_, ply) => labelledMove(input, ply));
-  return labelled.map((move) => refined(move, labelled[move.ply - 1], input));
+  return labelled.map((move) => withSketch(refined(move, labelled[move.ply - 1], input), input));
 }
+
+/** `move`, while it waits, with the label the analyses so far give it (`sketch`). */
+function withSketch(move: ReviewMove, input: ReviewInput): ReviewMove {
+  if (move.status !== 'waiting' || !input.reached) return move;
+  const sketch = labelledMove({ ...input, analyses: input.reached }, move.ply).quality;
+  return sketch ? { ...move, sketch } : move;
+}
+
+/** The label `move` shows: its own, or while it waits, the one the analyses so far give it (`sketch`). */
+export const shownQuality = (move: ReviewMove) =>
+  move.status === 'waiting' ? move.sketch : move.quality;
 
 /** A move played in place of the game's: what `labelInstead` needs of it. */
 export interface PlayedInstead {
@@ -115,7 +137,15 @@ const refined = (move: ReviewMove, previous: ReviewMove | undefined, game: Revie
 
 /** The move from `plies[ply]` with `labelMove`'s label, as the game labels it, or why it hasn't one yet. */
 function labelledMove(
-  { plies, book, legal, analyses, failed }: ReviewInput,
+  {
+    plies,
+    book,
+    legal,
+    analyses,
+    failed,
+  }: Pick<ReviewInput, 'plies' | 'book' | 'legal' | 'failed'> & {
+    readonly analyses: readonly (Analysis | undefined)[];
+  },
   ply: number,
 ): ReviewMove {
   const mover = plies[ply].turn;

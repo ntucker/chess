@@ -140,8 +140,8 @@ export function judgeMove(
  * the move gives away for `mover`, and the evaluation it was judged by.
  */
 export function judgement(
-  before: FinalAnalysis,
-  after: FinalAnalysis | undefined,
+  before: Analysis,
+  after: Analysis | undefined,
   uci: string,
   mover: Color,
 ): ({ quality: MoveQuality } & MoveLoss) | undefined {
@@ -165,7 +165,9 @@ export interface MoveLoss {
  * The expected score (0 to 1) `uci` gives away for `mover` beside the best
  * move, and the evaluation it is judged by, by `judgement`'s rule. It takes
  * analyses that may not be final, to screen moves before searching them in
- * full (src/opportunity); a label must come from final ones (`judgement`).
+ * full (src/opportunity). A label (`judgement`) is only as sure as its
+ * analyses: the game's come from final ones, and the review shows a
+ * sketch's until final ones confirm it (`ReviewMove.sketch`).
  */
 export function moveLoss(
   before: Analysis,
@@ -257,9 +259,9 @@ export interface GameMove {
   readonly book?: BookLabel;
   /** How many moves were legal where it was played; without it a forced move waits for its search. */
   readonly legal?: number;
-  /** Stockfish's final analyses of the positions before the move and after it, where there are. */
-  readonly before?: FinalAnalysis;
-  readonly after?: FinalAnalysis;
+  /** Stockfish's analyses of the positions before the move and after it, where there are: final ones for a label that stands. */
+  readonly before?: Analysis;
+  readonly after?: Analysis;
 }
 
 /** Why a move has its label: a book move, the only legal move, or `judgement`'s. */

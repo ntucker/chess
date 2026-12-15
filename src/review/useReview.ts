@@ -509,7 +509,7 @@ function judgeLine(
   // Why each position's search gave up, where one did.
   const errors = lines.map((at) => analysisError(ctrl, REVIEW_ENGINE, at, state));
   const failed = new Set(errors.flatMap((error, n) => (error ? [n] : [])));
-  const input = { plies, book, legal, analyses: final, failed, givenUp };
+  const input = { plies, book, legal, analyses: final, failed, givenUp, reached: analyses };
   const judged = reviewMoves(input);
   // The positions the label of the move leading to `plies[target]` needs whose search gave up.
   const lostFor = (target: number) =>

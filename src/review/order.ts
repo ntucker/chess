@@ -4,7 +4,7 @@
  * When an analysis arrives the answer changes by itself, and the page asks
  * for the new one; the engine stops a search nobody watches any more.
  */
-import type { BookLabels } from '@/analysis/quality';
+import { type BookLabels, INACCURACY_LOSS } from '@/analysis/quality';
 import { type Analysis, forSide, isFinal, SKETCH_DEPTH, sketched } from '@/evaluation/evaluation';
 import type { Color } from '@/game/replay';
 
@@ -17,9 +17,6 @@ import { judgedPosition, labelPositions, lostPosition, type ReviewMove } from '.
  * `SKETCH_DEPTH` by a depth or two, from passing for one.
  */
 const RUNNING_DEPTH = SKETCH_DEPTH + 3;
-
-/** The least a move's drop in the sketch puts it ahead of the rest: an inaccuracy's. */
-const LEAST_DROP = 0.05;
 
 /** What `nextSearch` decides from. */
 export interface OrderInput {
@@ -112,7 +109,7 @@ const unfinishedIn =
     !isFinal(analyses[ply]);
 
 /**
- * The plies of the learner's moves that drop at least `LEAST_DROP` by the
+ * The plies of the learner's moves that drop at least `INACCURACY_LOSS`, an inaccuracy's, by the
  * analyses so far, largest drop first.
  */
 export function worstFirst(
@@ -129,7 +126,7 @@ export function worstFirst(
       }
       // Negated rather than `scoreFor`, as labels measure it, so a drop at the limit agrees with them.
       const drop = forSide(before.evaluation.score - after.evaluation.score, mover);
-      return drop >= LEAST_DROP ? [{ ply, drop }] : [];
+      return drop >= INACCURACY_LOSS ? [{ ply, drop }] : [];
     })
     .sort((a, b) => b.drop - a.drop)
     .map(({ ply }) => ply);
