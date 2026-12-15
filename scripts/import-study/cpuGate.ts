@@ -54,7 +54,10 @@ export function cpuGate(slots: number): CpuGate {
 
 let current: CpuGate | undefined;
 
-/** Puts this process's CPU work under `gate` (none: no limit): the engines and threads made after. */
+/**
+ * Puts this process's CPU work under `gate` (none: no limit): only the
+ * engines and threads made after, so call it before making any.
+ */
 export function limitCpu(gate: CpuGate | undefined): void {
   current = gate;
 }

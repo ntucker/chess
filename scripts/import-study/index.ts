@@ -53,7 +53,8 @@
  * store. It builds STATS_LESSONS lessons side by side (default 4), so lichess
  * is asked at its full rate while some wait on their searches; their
  * searches share the cores (./cpuGate.ts), and under WSL they wait while the
- * Windows machine is in use (./idleGate.ts), lichess going on. Import again
+ * Windows machine is in use (./idleGate.ts; STATS_IDLE_GATE=0 turns that
+ * off), lichess going on. Import again
  * afterwards to use the answers. With --refresh it asks
  * again what lichess answered before the run started (or before <time>, to
  * resume a stopped refresh), the new answers replacing the store's for every
@@ -287,7 +288,8 @@ async function askStats(args: readonly string[]) {
   // Their searches share the cores, and stop while the machine is in use.
   const gate = cpuGate(availableParallelism());
   limitCpu(gate);
-  const watching = onWsl() ? closeWhileBusy(gate) : undefined;
+  const watching =
+    onWsl() && process.env.STATS_IDLE_GATE !== '0' ? closeWhileBusy(gate) : undefined;
   const waiting = [...asked];
   try {
     await Promise.all(
