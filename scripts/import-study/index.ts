@@ -209,7 +209,7 @@ async function main() {
       throw new Error(`${file} was built without some answers: import it again instead`);
     const explorer = lichessExplorer({ asks: 'none' });
     const lesson = await recountCounted(read, explorer.ask);
-    writeLesson(file, checked(await withPopularity(lesson, explorer)));
+    writeLesson(file, checked(estimated(await withPopularity(lesson, explorer))));
     reportUnanswered(lesson.id, explorer);
     return;
   }
@@ -225,12 +225,13 @@ async function main() {
   if (!study || rest.some((flag) => !STUDY_FLAGS.includes(flag))) throw new Error(USAGE);
   // The import never asks lichess's explorer, so it never waits on it: `yarn stats` does.
   const explorer = lichessExplorer({ asks: 'none' });
+  const counting = !rest.includes('--no-popularity');
   const built = await buildLesson(study, {
     callModel: !rest.includes('--no-model'),
-    counting: !rest.includes('--no-popularity'),
+    counting,
     explorer,
   });
-  writeBuilt(built);
+  writeBuilt(counting ? { ...built, lesson: estimated(built.lesson) } : built);
   reportUnanswered(built.lesson.id, explorer);
 }
 
@@ -622,8 +623,15 @@ async function withPopularity(lesson: Lesson, explorer: LichessExplorer): Promis
   const counted = await addPopularity(lesson, explorer.ask, sourcesOf(explorer), (asked) => {
     if (asked % 50 === 0) console.log(`popularity: ${asked} positions`);
   });
-  return withEstimates(keepMistakeLines(lesson, counted), maiaBandShares);
+  return keepMistakeLines(lesson, counted);
 }
+
+/**
+ * `lesson` with Maia's estimates where its counts are thin (`withEstimates`):
+ * the last step before writing it, which `yarn stats`, writing no lesson,
+ * skips, since they run on this thread outside its CPU gate.
+ */
+const estimated = (lesson: Lesson) => withEstimates(lesson, maiaBandShares);
 
 /** Maia's shares at each band's rating (`maiaForBand`). */
 const maiaBandShares: BandShares = (line, band) => nodeMaiaShares(maiaForBand(band))(line);

@@ -30,12 +30,15 @@ export interface PoolEngine {
  */
 export function enginePool(engines: readonly PoolEngine[]) {
   const turns = cpuTurns(engines);
+  /** What stops each watch not yet final, failed or stopped. */
+  const open = new Set<() => void>();
   const watch: PoolWatch = (line, watcher, options) => {
     let held: PoolEngine | undefined;
     let unwatch: (() => void) | undefined;
     const done = () => {
       if (held) turns.give(held);
       held = undefined;
+      open.delete(stop);
     };
     const start = (engine: PoolEngine) => {
       held = engine;
@@ -55,12 +58,22 @@ export function enginePool(engines: readonly PoolEngine[]) {
       );
     };
     // Stopped before an engine was free: it leaves the line.
-    const leave = turns.take(start);
-    return () => {
+    let leave = () => {};
+    function stop() {
       leave();
       unwatch?.();
       done();
-    };
+    }
+    open.add(stop);
+    leave = turns.take(start);
+    return stop;
   };
-  return { watch, stop: () => engines.forEach((engine) => engine.stop()) };
+  return {
+    watch,
+    // Each watch first, so its engine and CPU slot go back before the engines stop.
+    stop() {
+      for (const stopWatch of [...open]) stopWatch();
+      engines.forEach((engine) => engine.stop());
+    },
+  };
 }

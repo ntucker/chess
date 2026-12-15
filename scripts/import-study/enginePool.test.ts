@@ -1,7 +1,8 @@
-import { describe, expect, it } from '@jest/globals';
+import { afterEach, describe, expect, it } from '@jest/globals';
 
 import type { Analysis, Watcher } from '@/evaluation/evaluation';
 
+import { cpuGate, limitCpu } from './cpuGate';
 import { enginePool, type PoolEngine } from './enginePool';
 
 const sketch: Analysis = { lines: [], depth: 12, final: false };
@@ -29,6 +30,8 @@ const updates = () => {
   const watcher: Watcher = { update: (a) => seen.push(a), fail: (e) => errors.push(e) };
   return { seen, errors, watcher };
 };
+
+afterEach(() => limitCpu(undefined));
 
 describe('enginePool', () => {
   it('runs a watch on the next free engine once the one before it is final', () => {
@@ -65,5 +68,18 @@ describe('enginePool', () => {
     stopFirst();
     expect(one.searching[0].stopped).toBe(true);
     expect(one.searching.map(({ line }) => line)).toEqual(['e2e4', 'c2c4']);
+  });
+
+  it("gives back a stopped pool's CPU slots, so another pool's watches run", () => {
+    limitCpu(cpuGate(1));
+    const [a, b] = [fakeEngine(), fakeEngine()];
+    const stopping = enginePool([a.engine]);
+    const other = enginePool([b.engine]);
+    stopping.watch(['e2e4'], updates().watcher);
+    other.watch(['d2d4'], updates().watcher);
+    expect(b.searching).toEqual([]);
+    stopping.stop();
+    expect(a.searching[0].stopped).toBe(true);
+    expect(b.searching.map(({ line }) => line)).toEqual(['d2d4']);
   });
 });

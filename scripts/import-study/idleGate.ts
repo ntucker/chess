@@ -66,13 +66,18 @@ export async function* windowsUses(signal: AbortSignal): AsyncGenerator<MachineU
   );
   let failed: Error | undefined;
   powershell.on('error', (error) => (failed = error));
-  for await (const line of createInterface({ input: powershell.stdout })) {
-    const [ms, cpuPercent, processors] = line.trim().split(/\s+/).map(Number);
-    if (![ms, cpuPercent, processors].every(Number.isFinite))
-      throw new Error(`Windows answered ${JSON.stringify(line)}`);
-    yield { idleSeconds: ms / 1000, cpuPercent, processors };
+  try {
+    for await (const line of createInterface({ input: powershell.stdout })) {
+      const [ms, cpuPercent, processors] = line.trim().split(/\s+/).map(Number);
+      if (![ms, cpuPercent, processors].every(Number.isFinite))
+        throw new Error(`Windows answered ${JSON.stringify(line)}`);
+      yield { idleSeconds: ms / 1000, cpuPercent, processors };
+    }
+    if (!signal.aborted) throw failed ?? new Error('PowerShell stopped');
+  } finally {
+    // However the reading ends, so a retry never leaves one running.
+    powershell.kill();
   }
-  if (!signal.aborted) throw failed ?? new Error('PowerShell stopped');
 }
 
 /** This process's CPU time so far (its engine and Maia threads too) and the time, both in µs. */
