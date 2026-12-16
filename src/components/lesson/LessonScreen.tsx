@@ -169,7 +169,7 @@ function LessonScreen({ id, onPlayAs, ...input }: Omit<LessonScreenInput, 'picke
   return (
     <Stage
       paged
-      panel={phone ? 'wide' : 'fitted'}
+      panel={phone ? undefined : 'fitted'}
       title={model.title}
       header={{
         ...model.header,

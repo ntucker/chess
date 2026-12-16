@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Checks the exported web app's phone layout in a real browser, which the
+ * Checks the exported web app's layout in a real browser, which the
  * jsdom tests can't: they have no layout engine. It serves the export, opens
  * each board page at three phone sizes, and checks that the page fits the
  * screen without scrolling, the board's frame keeps its floor and the board
@@ -10,9 +10,10 @@
  * screen size, whatever sits under it (pages with controls under the panel,
  * a footed panel, have their own size). Then it opens a lesson at desktop
  * sizes, where the panel beside the board takes the column's height: the
- * column ends in the window (the page's footer is below it), the page as pre-rendered puts the board where the
- * loaded lesson does, the moves show two rows whole, and the mode's labels
- * aren't cut. Screenshots of each state land in the output folder.
+ * column ends in the window (the page's footer is below it), the page as
+ * pre-rendered puts the board where the loaded lesson does, the moves show
+ * two rows whole, and the mode's labels aren't cut. Screenshots of each
+ * state land in the output folder.
  *
  *   yarn expo export --platform web
  *   yarn check:layout [export folder, default dist] [screenshot folder, default layout-check]
@@ -299,7 +300,7 @@ function measureWide({ moveRow, fade }) {
   const shown = pane && box(pane);
   const whole = rows.filter((row) => {
     const { top, bottom } = box(row);
-    return top >= shown.top - 1 && bottom <= shown.bottom - fade + 1;
+    return shown && top >= shown.top - 1 && bottom <= shown.bottom - fade + 1;
   });
   const labels = [...document.querySelectorAll('[role=radiogroup][aria-label=Mode] [role=radio]')];
   return {
@@ -307,6 +308,7 @@ function measureWide({ moveRow, fade }) {
     column: box(part('board-column'))?.toJSON(),
     rows: rows.length,
     whole: whole.length,
+    modes: labels.length,
     cut: labels
       .filter((label) => label.scrollWidth > label.clientWidth + 1)
       .map((label) => label.textContent),
@@ -318,15 +320,17 @@ async function checkWide(browser, origin) {
   const failures = [];
   for (const screen of WIDE_SCREENS) {
     const where = `${screen.width}x${screen.height} lesson`;
-    const look = async (javaScriptEnabled) => {
-      const context = await browser.newContext({ viewport: screen, javaScriptEnabled });
+    // The page as pre-rendered (no JavaScript), or the lesson once loaded.
+    const look = async (loaded) => {
+      const context = await browser.newContext({ viewport: screen, javaScriptEnabled: loaded });
       const page = await context.newPage();
       await page.goto(origin + WIDE_LESSON);
-      if (javaScriptEnabled) {
+      if (loaded) {
         await page.getByRole('radiogroup', { name: 'Mode' }).waitFor();
         await settle(page);
         await page.screenshot({ path: join(shots, `${screen.width}x${screen.height}-lesson.png`) });
       }
+      // A RegExp can't cross into the page, so its source does. The fade is NARROW_PX.fade (narrow.ts).
       const layout = await page.evaluate(measureWide, { moveRow: MOVE_ROW.source, fade: 16 });
       await context.close();
       return layout;
@@ -346,6 +350,10 @@ async function checkWide(browser, origin) {
         `${where}: the board column ends at ${after.column.bottom}px, below the window`,
       );
     }
+    // None at all would pass the rest unchecked.
+    if (!after.rows) failures.push(`${where}: no move rows`);
+    if (after.modes !== 2)
+      failures.push(`${where}: ${after.modes} modes, not Explore and Practice`);
     if (after.whole < Math.min(2, after.rows)) {
       failures.push(`${where}: the moves show ${after.whole} of ${after.rows} rows whole, not two`);
     }

@@ -323,7 +323,7 @@ export function useLessonScreen({
   const names = pathNames(view.variation);
   const { result } = game.latest;
   const started = game.moves.length > 0;
-  const path = game.moves.slice(0, game.ply).join(' ');
+  const path = shownLine.join(' ');
   const ending = shownEnding(
     { result, atLatest: game.atLatest, playing: !!playback.playing },
     learner,
