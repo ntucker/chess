@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from '@jest/globals';
 import { router, Slot, useIsFocused } from 'expo-router';
 import { useLayoutEffect } from 'react';
 
-import { useGoHome } from '@/components/navigation';
+import { OPENINGS_ROUTE, useGoHome } from '@/components/navigation';
 import { closeRouter, openRouter, run, shown } from '@/components/testing';
 
 // The real router, so the root stack's routes are what the page gets in the app.
@@ -24,9 +24,9 @@ function NoBoard() {
 const open = (url: string) =>
   openRouter(
     {
-      '(openings)/_layout': () => <Slot />,
-      '(openings)/index': () => null,
-      '(openings)/lesson/[id]': () => null,
+      [`${OPENINGS_ROUTE}/_layout`]: () => <Slot />,
+      [`${OPENINGS_ROUTE}/index`]: () => null,
+      [`${OPENINGS_ROUTE}/lesson/[id]`]: () => null,
       import: NoBoard,
       review: NoBoard,
     },

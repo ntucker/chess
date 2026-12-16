@@ -44,8 +44,8 @@ export function goBack(router: ImperativeRouter, fallback: Href, next?: Href) {
   }
 }
 
-/** The root stack's route that holds the openings page, at `/` and every lesson's address. */
-const OPENINGS_ROUTE = '(openings)';
+/** The root stack's route holding the openings page at `/` and every lesson (`src/app/(openings)/`). */
+export const OPENINGS_ROUTE = '(openings)';
 
 /**
  * Home, from a page that can't start over: back down the root stack to the

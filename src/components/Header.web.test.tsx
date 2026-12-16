@@ -98,6 +98,16 @@ describe('Header', () => {
     expect(mockGoHome).toHaveBeenCalledTimes(1);
   });
 
+  it("takes the way home the page gives in place of the app's", () => {
+    mockGoHome.mockClear();
+    const onHome = jest.fn();
+    withHeader({ onHome }, (host) =>
+      act(() => (host.querySelector('[aria-label="Home"]') as HTMLElement).click()),
+    );
+    expect(onHome).toHaveBeenCalledTimes(1);
+    expect(mockGoHome).not.toHaveBeenCalled();
+  });
+
   it("leads with a back button that takes the page's own step back", () => {
     const onPress = jest.fn();
     withHeader({ back: { label: 'Back to the game before', onPress } }, (host) =>

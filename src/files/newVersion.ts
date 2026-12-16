@@ -1,3 +1,5 @@
+import { BASE_PATH } from '@/files/basePath';
+
 /** What the app says when a newer build has replaced the page's. */
 export const NEW_VERSION = 'A new version is out.';
 
@@ -86,4 +88,9 @@ async function checkReplaced(): Promise<boolean> {
 /** Loads the page again, from the site's newest build. */
 export function reload() {
   location.reload();
+}
+
+/** Loads the home page afresh, from the site's newest build. */
+export function reloadHome() {
+  location.assign(`${BASE_PATH}/`);
 }

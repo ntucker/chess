@@ -46,6 +46,8 @@ export interface HeaderProps {
   readonly importsGames?: boolean;
   /** The logo starts the board over from its start position; without it, the logo leads home. */
   readonly onRestart?: () => void;
+  /** The logo's way home, in place of a move within the app (`useGoHome`). */
+  readonly onHome?: () => void;
 }
 
 /** A narrow header's button: an icon, named for screen readers, that opens something. */
@@ -71,6 +73,7 @@ export function Header({
   narrowButton,
   importsGames,
   onRestart,
+  onHome,
 }: HeaderProps) {
   const styles = useNarrowStyles(STYLES);
   const part = useNarrowPart();
@@ -97,7 +100,7 @@ export function Header({
             {logo}
           </Pressable>
         ) : (
-          <HomeLink>
+          <HomeLink onPress={onHome}>
             <Pressable accessibilityRole="link" accessibilityLabel="Home" style={styles.logoButton}>
               {logo}
             </Pressable>
@@ -144,14 +147,20 @@ export function Header({
 }
 
 /**
- * Makes its pressable the logo's link home (`useGoHome`) where the page
+ * Makes its pressable the logo's link home (`onPress`, else `useGoHome`) where the page
  * can't start over: a real link on the web, so the keyboard opens it and a
  * modified click opens a new tab.
  */
-function HomeLink({ children }: { readonly children: ReactElement }) {
+function HomeLink({
+  onPress,
+  children,
+}: {
+  readonly onPress?: () => void;
+  readonly children: ReactElement;
+}) {
   const goHome = useGoHome();
   return (
-    <Link href="/" asChild onPress={onPlainPress(goHome)}>
+    <Link href="/" asChild onPress={onPlainPress(onPress ?? goHome)}>
       {children}
     </Link>
   );
