@@ -8,6 +8,7 @@ import { Sheet } from '@/components/Sheet';
 import { SourceFootnote } from '@/components/SourceLink';
 import { OpponentStrength } from '@/components/StrengthSlider';
 import { ThemeChoice } from '@/components/ThemeSwitch';
+import { NarrowOnly } from '@/theme/Narrow';
 import type { Color } from '@/game/replay';
 import type { LessonSource } from '@/lesson/lesson';
 
@@ -39,14 +40,14 @@ export function LessonSettings({ open, onClose, learner, onPlayAs, sources, ...c
     <Sheet
       open={open}
       title="Settings"
-      // A wide page's header shows them already.
+      // A wide page's header shows them already (Header's `holdsHeaderChoices`).
       aside={
-        controls.modeInBar ? undefined : (
+        <NarrowOnly>
           <Inline gap="2" align="center" wrap="nowrap">
             <LichessAccount />
             <ThemeChoice />
           </Inline>
-        )
+        </NarrowOnly>
       }
       onClose={onClose}
     >

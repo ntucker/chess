@@ -12,12 +12,13 @@ import { HeadingTip } from '@/components/Tip';
 import { PROGRAM_ABOVE, PROGRAM_COLUMN_GAP } from '@/components/Stage';
 import { FadingScroll } from '@/theme/Narrow';
 
-import { CandidateList } from '../CandidateList';
+import { CandidateList, comfortableFloor } from '../CandidateList';
 import { CueCard, OpportunityCard } from '../CueCards';
 import { IdeaCard } from '../IdeaCard';
 import { OpportunityPlaceholder } from '../OpportunityList';
 import { OpportunityPanel } from '../OpportunityPanel';
 import { PointingArea } from '../PointingArea';
+import { headlineNews } from '../status';
 import { TrapCard } from '../TrapCard';
 import type { LessonScreenModel } from '../useLessonScreen';
 import { LessonHeadline } from './LessonHeadline';
@@ -35,12 +36,6 @@ const LESSON_WIDTH = { least: 290, most: 400 } as const;
 const OPPORTUNITIES_LEAST = 400;
 /** Space between the tabs' hairline and the column under them. */
 const TABS_CLEARANCE = 16;
-/**
- * The moves' least height, for `rows` of them: the heading and two rows (two
- * lines each, as measured on the web) over the fade, so at least two replies
- * show however long the idea.
- */
-const movesFloor = (rows: number) => 36 + Math.min(rows, 2) * 59 + 16;
 /** The panel's least width for the opportunities beside the lesson's column, not under a tab. */
 const COLUMNS_LEAST = LESSON_WIDTH.least + PROGRAM_COLUMN_GAP + OPPORTUNITIES_LEAST;
 
@@ -114,13 +109,9 @@ export function WideLesson({ model }: { readonly model: LessonScreenModel }) {
             ) : columns ? (
               // Their room stays, so the column keeps its width, and says why it's empty.
               <View style={styles.opportunities}>
-                <OpportunityPlaceholder
-                  why={
-                    model.settings.mode === 'practice'
-                      ? 'Practice hides them: they name the answers. Explore shows them.'
-                      : 'They show once your moves pick an opening.'
-                  }
-                />
+                {model.opportunitiesMissing ? (
+                  <OpportunityPlaceholder why={model.opportunitiesMissing} />
+                ) : null}
               </View>
             ) : null}
           </View>
@@ -143,8 +134,17 @@ export function WideLesson({ model }: { readonly model: LessonScreenModel }) {
 function NextMove({ model }: { readonly model: LessonScreenModel }) {
   const { trap, cue, opportunity, moves, idea, aside, headline } = model;
   const sections = useSections();
-  const asideShown = !idea && !!aside;
-  const told = model.status.news === undefined && !trap && !cue && !opportunity && !asideShown;
+  const shownAside = idea ? null : aside;
+  // What the phone would draw of the headline in full (`headlineNews`), unless a card tells it.
+  const told =
+    !trap &&
+    !cue &&
+    !opportunity &&
+    headlineNews(model.status, {
+      aside: !!shownAside,
+      scoresheetShown: false,
+      failed: !!headline.failure,
+    }) === 'all';
   return (
     <View style={[styles.nextMove, sections]}>
       <LessonHeadline model={model} quiet />
@@ -153,7 +153,7 @@ function NextMove({ model }: { readonly model: LessonScreenModel }) {
       <PointingArea onLeave={model.onLeave} style={[styles.pointing, sections]}>
         {trap || cue || opportunity || moves ? (
           <FadingScroll
-            style={[styles.moves, moves && { minHeight: movesFloor(model.movesShown) }]}
+            style={[styles.moves, moves && { minHeight: comfortableFloor(moves, 2) }]}
             contentStyle={sections}
           >
             {trap ? <TrapCard {...trap} /> : null}
@@ -166,8 +166,8 @@ function NextMove({ model }: { readonly model: LessonScreenModel }) {
           <FadingScroll style={styles.idea}>
             <IdeaCard {...idea} density="comfortable" />
           </FadingScroll>
-        ) : aside ? (
-          <Told {...aside} />
+        ) : shownAside ? (
+          <Told {...shownAside} />
         ) : null}
       </PointingArea>
     </View>
@@ -229,7 +229,7 @@ const styles = StyleSheet.create({
   nextMove: share(62),
   scoresheet: share(38),
   pointing: { flexGrow: 1, flexShrink: 1, minHeight: 0, overflow: 'hidden' },
-  // At their height, up to most of the room but never under their floor (`movesFloor`), which wins.
+  // At their height, up to most of the room but never under two rows (`comfortableFloor`), which wins.
   // React Native Web's scroll views grow unless told.
   moves: { flexGrow: 0, flexShrink: 1, maxHeight: '60%' },
   // The rest, whatever it holds, so pointing at a move never moves the rows.

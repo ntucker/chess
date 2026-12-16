@@ -84,8 +84,16 @@ export function PillChoice<T extends string>({
   );
 }
 
+/** A round option's width, icons only. */
+const ICON_OPTION = 36;
+/** The track's padding, round its options. */
+const TRACK_PADDING = 3;
+
+/** An icons-only pill's width, for `count` options: theirs, the track's padding and its hairline border. */
+export const iconsOnlyWidth = (count: number) => count * ICON_OPTION + 2 * (TRACK_PADDING + 1);
+
 const styles = StyleSheet.create({
-  track: { flexDirection: 'row', borderRadius: 999, padding: 3 },
+  track: { flexDirection: 'row', borderRadius: 999, padding: TRACK_PADDING },
   option: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -98,5 +106,5 @@ const styles = StyleSheet.create({
   labelOption: { flex: 1 },
   // A round slot as tall as a labelled option, and as wide. Set no `flex`: `flex: 1` natively
   // and `flex: 0` on React Native Web each set a flex basis of 0, which overrides `width`.
-  iconOption: { width: 36 },
+  iconOption: { width: ICON_OPTION },
 });

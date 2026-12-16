@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { HEADER_BUTTON_SIZE, HeaderButton } from '@/components/HeaderButton';
 import { Icon } from '@/components/Icon';
-import { PillChoice } from '@/components/PillChoice';
+import { iconsOnlyWidth, PillChoice } from '@/components/PillChoice';
 import { Tip } from '@/components/Tip';
 import { Toggle } from '@/components/Toggle';
 import { type LessonMode, movesSwitchApplies } from '@/lesson/guidance';
@@ -107,8 +107,8 @@ const MODE_WIDTH = 184;
 const GEAR_ROOM = HEADER_BUTTON_SIZE.wide + 4;
 /** The least room for the labelled mode and the gear. */
 const LABELLED_WIDTH = MODE_WIDTH + GEAR_ROOM;
-/** The mode as icons, as drawn on the web: the least room it takes, past which the name gives way. */
-const ICONS_WIDTH = 80;
+/** The mode as icons: the least room it takes, past which the name gives way. */
+const ICONS_WIDTH = iconsOnlyWidth(MODES.length);
 
 const styles = StyleSheet.create({
   controls: { gap: 14 },

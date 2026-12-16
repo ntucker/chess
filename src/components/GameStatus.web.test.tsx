@@ -11,6 +11,7 @@ import { SettingsProvider } from '@/settings/SettingsProvider';
 import { themes } from '@/theme/theme';
 
 import { GameStatus, StatusHeadline } from './GameStatus';
+import { spokenOnly } from './hidden.fixture';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -90,17 +91,9 @@ describe('StatusHeadline', () => {
   it('quiet, draws only what it leads to, keeping the rest for screen readers', () => {
     const read = (props: Props) =>
       render({ quiet: true, ...props }, (host) => {
-        let hidden = false;
-        for (
-          let at = host.querySelector('[role="heading"]');
-          at && at !== host;
-          at = at.parentElement
-        ) {
-          hidden ||= getComputedStyle(at).opacity === '0';
-        }
         return {
           eyebrow: host.textContent?.includes('Line'),
-          titleSpokenOnly: hidden,
+          titleSpokenOnly: spokenOnly(host.querySelector('[role="heading"]')),
           action: host.textContent?.includes('Review the game'),
         };
       });

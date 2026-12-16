@@ -255,9 +255,7 @@ export function OpportunityList({
     <PointingArea onLeave={onPreviewEnd} style={compact ? undefined : STATIC.fill}>
       <Stack style={compact ? STATIC.compact : [labelled, STATIC.fill]}>
         <View style={[STATIC.line, STATIC.headWrap]}>
-          <HeadingTip tip={listTip(players)} style={STATIC.heading}>
-            <Eyebrow>Opportunities</Eyebrow>
-          </HeadingTip>
+          <ListHeading players={players} />
           {anyRow ? <ColumnHeads styles={styles} /> : null}
         </View>
         {compact ? (
@@ -289,9 +287,7 @@ export function OpportunityPlaceholder({ why }: { readonly why: string }) {
   const { color } = useTheme().theme.semantic;
   return (
     <Stack style={[labelled, STATIC.fill]}>
-      <HeadingTip tip={listTip(undefined)} style={STATIC.heading}>
-        <Eyebrow>Opportunities</Eyebrow>
-      </HeadingTip>
+      <ListHeading />
       <Surface elevation="sunken" border="subtle" radius="md" style={STATIC.placeholder}>
         <Icon name="sparkles" size={20} color={color.textSecondary} />
         <Text role="body" tone="secondary" style={STATIC.placeholderText}>
@@ -299,6 +295,15 @@ export function OpportunityPlaceholder({ why }: { readonly why: string }) {
         </Text>
       </Surface>
     </Stack>
+  );
+}
+
+/** The list's heading, its tip saying what the list holds. */
+function ListHeading({ players }: { readonly players?: string }) {
+  return (
+    <HeadingTip tip={listTip(players)} style={STATIC.heading}>
+      <Eyebrow>Opportunities</Eyebrow>
+    </HeadingTip>
   );
 }
 

@@ -11,7 +11,7 @@ import { WideLesson } from './WideLesson';
 
 // The blocks are stood in for: these tests are about which column shows, not
 // about what each draws.
-jest.mock('../CandidateList', () => ({ CandidateList: () => 'moves' }));
+jest.mock('../CandidateList', () => ({ CandidateList: () => 'moves', comfortableFloor: () => 0 }));
 jest.mock('../CueCards', () => ({ CueCard: () => null, OpportunityCard: () => null }));
 jest.mock('../TrapCard', () => ({ TrapCard: () => null }));
 jest.mock('../IdeaCard', () => ({ IdeaCard: () => 'idea' }));
@@ -43,19 +43,18 @@ const opportunities = (guide?: string) => ({
   opened: guide ? { guide: { key: guide } } : undefined,
   onOpen: () => {},
 });
-const model = (guide?: string | null, mode = 'explore') =>
+const model = (guide?: string) =>
   ({
     moves: {},
-    movesShown: 2,
     status: { news: 'none' },
     headline: { title: 'Your move.', detail: 'Play here.' },
-    settings: { mode },
+    settings: { mode: 'explore' },
     idea: {},
     share: {},
     review: { button: {} },
     scoresheet: {},
     onLeave: () => {},
-    opportunities: guide === null ? null : opportunities(guide),
+    opportunities: opportunities(guide),
   }) as unknown as LessonScreenModel;
 
 let host: HTMLElement;
@@ -146,14 +145,18 @@ describe('WideLesson', () => {
   });
 
   it('says why the opportunities are missing, where their column has room', () => {
-    render(model(null, 'practice'));
+    render({
+      ...model(),
+      opportunities: null,
+      opportunitiesMissing: 'Practice hides them.',
+    } as LessonScreenModel);
     layOut(800);
     expect(host.textContent).toContain('placeholder: Practice hides them');
     expect(host.querySelector('[role="tablist"]')).toBeNull();
   });
 
   it('adds no tab for opportunities that are missing', () => {
-    render(model(null));
+    render({ ...model(), opportunities: null } as LessonScreenModel);
     layOut(500);
     expect(host.querySelector('[role="tablist"]')).toBeNull();
     expect(host.textContent).not.toContain('placeholder');

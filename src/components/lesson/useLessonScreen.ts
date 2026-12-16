@@ -154,8 +154,6 @@ export interface LessonScreenModel {
   readonly aside: ComponentProps<typeof IdeaAside> | null;
   /** The moves the learner can point at: the guide's, else past it Stockfish's. */
   readonly moves: Omit<ComponentProps<typeof CandidateList>, 'density'> | null;
-  /** How many of the `moves` rows the list draws, for a layout that keeps room for some. */
-  readonly movesShown: number;
   /** The notes of the position, or of the candidate pointed at. */
   readonly idea: Omit<ComponentProps<typeof IdeaCard>, 'density'> | null;
   readonly trap: ComponentProps<typeof TrapCard> | null;
@@ -173,6 +171,8 @@ export interface LessonScreenModel {
    * Not `opportunity`, the Practice card after the learner's move at a cue.
    */
   readonly opportunities: Omit<ComponentProps<typeof OpportunityPanel>, 'density'> | null;
+  /** Why there are no `opportunities`, for a layout that keeps their place: "Practice hides them…". */
+  readonly opportunitiesMissing: string | null;
   /** The game's moves. */
   readonly scoresheet: Omit<ComponentProps<typeof Scoresheet>, 'fill'>;
   readonly settings: Pick<ComponentProps<typeof LessonControls>, 'mode' | 'onMode'>;
@@ -509,7 +509,6 @@ export function useLessonScreen({
     link: gameLink(played?.from),
     aside,
     moves,
-    movesShown: listed.length,
     idea: ideaCard
       ? {
           lesson,
@@ -586,6 +585,11 @@ export function useLessonScreen({
             saved: savedSetups,
             finder,
           }
+        : null,
+    opportunitiesMissing: !shown
+      ? 'Practice hides them: they name the answers. Explore shows them.'
+      : !picked
+        ? 'They show once your moves pick an opening.'
         : null,
     trap: trap
       ? {

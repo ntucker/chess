@@ -20,7 +20,12 @@ import { SettingsProvider } from '@/settings/SettingsProvider';
 import { themes } from '@/theme/theme';
 
 import { STOPPED_SHORT } from './OpportunityGuide';
-import type { FinderProps, OpenOpportunity, SavedProps } from './OpportunityList';
+import {
+  type FinderProps,
+  type OpenOpportunity,
+  OpportunityPlaceholder,
+  type SavedProps,
+} from './OpportunityList';
 import { type OpenedOpportunity, OpportunityPanel } from './OpportunityPanel';
 import { pointer, press } from './pointing.fixture';
 
@@ -680,5 +685,21 @@ describe('a set-up with stored lines (plan, piece 6)', () => {
       const label = `${name}, ${numberedMove(san, line.length)}, `;
       expect(setIn.filter((each) => each.startsWith(label))).toHaveLength(1);
     }
+  });
+});
+
+describe('OpportunityPlaceholder', () => {
+  it("keeps the list's heading over a card saying why it is empty", () => {
+    const host = document.createElement('div');
+    const root = createRoot(host);
+    act(() =>
+      root.render(
+        <SilkProvider theme={themes.dark}>
+          <OpportunityPlaceholder why="Practice hides them." />
+        </SilkProvider>,
+      ),
+    );
+    expect(host.textContent).toMatch(/^Opportunities.*Practice hides them\.$/);
+    act(() => root.unmount());
   });
 });
