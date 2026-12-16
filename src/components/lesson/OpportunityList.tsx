@@ -48,7 +48,6 @@ import { plural } from '@/words';
 
 import { GuideCaption, spokenCause, STOPPED_SHORT } from './OpportunityGuide';
 import {
-  CARD_ROWS_HEIGHT,
   COLUMNS,
   MATE_MARK,
   Meters,
@@ -253,12 +252,10 @@ export function OpportunityList({
   // The column heads show only where some row does.
   const anyRow = rows.length > 0 || savedRows.length > 0 || finderRows.length > 0;
   return (
-    <PointingArea onLeave={onPreviewEnd}>
-      <Stack style={compact ? STATIC.compact : labelled}>
+    <PointingArea onLeave={onPreviewEnd} style={compact ? undefined : STATIC.fill}>
+      <Stack style={compact ? STATIC.compact : [labelled, STATIC.fill]}>
         <View style={[STATIC.line, STATIC.headWrap]}>
-          <HeadingTip tip={listTip(players)} style={STATIC.heading}>
-            <Eyebrow>Opportunities</Eyebrow>
-          </HeadingTip>
+          <ListHeading players={players} />
           {anyRow ? <ColumnHeads styles={styles} /> : null}
         </View>
         {compact ? (
@@ -268,7 +265,7 @@ export function OpportunityList({
           </View>
         ) : (
           <Surface elevation="sunken" border="subtle" radius="md" style={STATIC.card}>
-            {/* Capped, so a long list scrolls in its card and leaves the scoresheet in view. */}
+            {/* A long list scrolls in its card, in the height the panel gives it. */}
             <FadingScroll style={STATIC.scroll} contentStyle={STATIC.cardRows}>
               {list}
               {found}
@@ -277,6 +274,36 @@ export function OpportunityList({
         )}
       </Stack>
     </PointingArea>
+  );
+}
+
+/**
+ * The list's place on a wide panel while it has nothing to show, such as in
+ * Practice: its heading over an empty card saying `why`, so the column reads
+ * as the list's and not as a gap.
+ */
+export function OpportunityPlaceholder({ why }: { readonly why: string }) {
+  const labelled = useLabelled();
+  const { color } = useTheme().theme.semantic;
+  return (
+    <Stack style={[labelled, STATIC.fill]}>
+      <ListHeading />
+      <Surface elevation="sunken" border="subtle" radius="md" style={STATIC.placeholder}>
+        <Icon name="sparkles" size={20} color={color.textSecondary} />
+        <Text role="body" tone="secondary" style={STATIC.placeholderText}>
+          {why}
+        </Text>
+      </Surface>
+    </Stack>
+  );
+}
+
+/** The list's heading, its tip saying what the list holds. */
+function ListHeading({ players }: { readonly players?: string }) {
+  return (
+    <HeadingTip tip={listTip(players)} style={STATIC.heading}>
+      <Eyebrow>Opportunities</Eyebrow>
+    </HeadingTip>
   );
 }
 
@@ -842,9 +869,18 @@ const STATIC = StyleSheet.create({
   shrink: { flexShrink: 1 },
   compact: { gap: 4 },
   empty: { paddingVertical: 8 },
-  card: { overflow: 'hidden' },
-  // About six rows.
-  scroll: { maxHeight: CARD_ROWS_HEIGHT },
+  placeholder: {
+    flexGrow: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    padding: 24,
+  },
+  placeholderText: { textAlign: 'center', maxWidth: 260 },
+  // A wide panel's list takes the height it is given, its card shrinking to fit it.
+  fill: { flexShrink: 1, minHeight: 0 },
+  card: { overflow: 'hidden', flexShrink: 1, minHeight: 0 },
+  scroll: { flexShrink: 1 },
   // The foot's padding is the fade's (`FadingScroll`).
   cardRows: { paddingTop: 4 },
   title: { flexGrow: 1, flexShrink: 1, gap: 1 },

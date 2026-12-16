@@ -114,7 +114,7 @@ type BoardColumnProps = ComponentProps<typeof BoardColumn>;
 export interface LessonScreenModel {
   /** The tab's title. */
   readonly title: string;
-  readonly header: Pick<HeaderProps, 'place' | 'placeLink' | 'onRestart'>;
+  readonly header: Pick<HeaderProps, 'place' | 'placeBesideName' | 'placeLink' | 'onRestart'>;
   readonly board: Pick<BoardColumnProps, 'game' | 'board' | 'onSwap' | 'player'> & {
     readonly rival: Pick<BoardColumnProps['rival'], 'name' | 'detail' | 'detailWideOnly'>;
   };
@@ -152,6 +152,14 @@ export interface LessonScreenModel {
    * narrow page to show in the idea pane's place.
    */
   readonly aside: ComponentProps<typeof IdeaAside> | null;
+  /**
+   * The moves played to the game's position (not one a pointed move
+   * previews): its moves start again when they change. The position alone
+   * wouldn't do: its idea names the move that led there.
+   */
+  readonly path: string;
+  /** What the idea's pane tells: the path and the move pointed at, if any. */
+  readonly ideaKey: string;
   /** The moves the learner can point at: the guide's, else past it Stockfish's. */
   readonly moves: Omit<ComponentProps<typeof CandidateList>, 'density'> | null;
   /** The notes of the position, or of the candidate pointed at. */
@@ -171,6 +179,8 @@ export interface LessonScreenModel {
    * Not `opportunity`, the Practice card after the learner's move at a cue.
    */
   readonly opportunities: Omit<ComponentProps<typeof OpportunityPanel>, 'density'> | null;
+  /** Why there are no `opportunities`, for a layout that keeps their place: "Practice hides them…". */
+  readonly opportunitiesMissing: string | null;
   /** The game's moves. */
   readonly scoresheet: Omit<ComponentProps<typeof Scoresheet>, 'fill'>;
   readonly settings: Pick<ComponentProps<typeof LessonControls>, 'mode' | 'onMode'>;
@@ -313,6 +323,7 @@ export function useLessonScreen({
   const names = pathNames(view.variation);
   const { result } = game.latest;
   const started = game.moves.length > 0;
+  const path = shownLine.join(' ');
   const ending = shownEnding(
     { result, atLatest: game.atLatest, playing: !!playback.playing },
     learner,
@@ -462,6 +473,8 @@ export function useLessonScreen({
       place: picking
         ? { name: OPENINGS_TITLE }
         : { name: names.at(-1) ?? lesson.title, parent: names.at(-2) },
+      // A wide page shows it beside the app's name too, where its link leads to the other lines.
+      placeBesideName: true,
       placeLink: listLink,
       // Back to the start position, from the side the learner plays, in the same mode;
       // in Practice inside a guide, to its opening picked, so a clean run starts there.
@@ -504,6 +517,8 @@ export function useLessonScreen({
     share: { href: started ? positionHref(game.moves, game.ply, learner, id, played) : undefined },
     link: gameLink(played?.from),
     aside,
+    path,
+    ideaKey: `${path} ${preview?.move.uci ?? ''}`,
     moves,
     idea: ideaCard
       ? {
@@ -581,6 +596,11 @@ export function useLessonScreen({
             saved: savedSetups,
             finder,
           }
+        : null,
+    opportunitiesMissing: !shown
+      ? 'Practice hides them: they name the answers. Explore shows them.'
+      : !picked
+        ? 'They show once your moves pick an opening.'
         : null,
     trap: trap
       ? {

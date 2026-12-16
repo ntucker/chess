@@ -301,6 +301,9 @@ describe('ThemeChoice', () => {
     await act(async () => radio('Dark').click());
     expect(saved()).toBe('dark');
     expect(radio('Dark').getAttribute('aria-checked')).toBe('true');
-    expect(host.textContent).toBe('');
+    // No label drawn in a choice: its icon's name is its tooltip's.
+    expect(
+      [...host.querySelectorAll('[role="radio"]')].map((choice) => choice.textContent),
+    ).toEqual(['', '', '']);
   });
 });

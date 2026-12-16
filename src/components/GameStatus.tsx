@@ -12,7 +12,7 @@ import { NEW_VERSION, NewVersionError, reload } from '@/files/newVersion';
 import { endingHeadline, resultVerdict } from '@/game/ending';
 import type { Color, Position } from '@/game/replay';
 import { describeOpponent, type Opponent } from '@/opponent/opponent';
-import { narrowLength, narrowStyles } from '@/theme/narrow';
+import { narrowLength, narrowStyles, spokenOnly } from '@/theme/narrow';
 import { NarrowOnly, useNarrowPart, useNarrowStyles } from '@/theme/Narrow';
 import { fonts, typography } from '@/theme/theme';
 
@@ -74,6 +74,12 @@ export interface HeadlineProps {
   readonly news?: News;
   /** What the headline leads to, under it: "Review the game" when a game ends. */
   readonly action?: ReactNode;
+  /**
+   * Draws only a failure's line and the action, for a panel whose other
+   * parts tell the rest: screen readers still hear the title and the detail
+   * as they change. Taking no room when it draws nothing.
+   */
+  readonly quiet?: boolean;
 }
 
 export type News = 'all' | 'detail' | 'none';
@@ -111,6 +117,7 @@ export function StatusHeadline({
   eyebrowLink,
   news,
   action,
+  quiet,
 }: HeadlineProps) {
   const part = useNarrowPart();
   const styles = useNarrowStyles(STYLES);
@@ -121,12 +128,14 @@ export function StatusHeadline({
   );
   // A failure's retry needs the detail beside it.
   const drawn = news === 'none' && failure ? 'detail' : news;
-  const short = drawn === 'all' || drawn === 'detail';
+  const short = !quiet && (drawn === 'all' || drawn === 'detail');
+  // Quiet, with nothing to draw, it takes no room.
+  const unseen = quiet && !failure && !action;
   return (
-    <Stack gap="2" {...part(drawn === 'none' && 'wide-only-spoken')}>
-      {/* With a short line drawn, a narrow page keeps the full headline for screen readers only. */}
-      <Stack gap="2" {...part(short && 'wide-only-spoken')}>
-        {eyebrowInHeader ? <View {...part('wide-only')}>{label}</View> : label}
+    <Stack gap="2" {...part(drawn === 'none' && 'wide-only-spoken', unseen && spokenOnly)}>
+      {/* With a short line drawn, a narrow page keeps the full headline for screen readers only; so does a quiet one. */}
+      <Stack gap="2" {...part(short && 'wide-only-spoken', quiet && spokenOnly)}>
+        {quiet ? null : eyebrowInHeader ? <View {...part('wide-only')}>{label}</View> : label}
         {/* The live region announces the title with its tip, and stays put while a tooltip comes and goes around it. */}
         <View accessibilityLiveRegion="polite">
           {/*
@@ -134,7 +143,7 @@ export function StatusHeadline({
             under its short line: that line is hidden from screen readers, so it
             takes no focus, and focus here shows the tooltip itself.
           */}
-          <Tipped tip={titleTip} focusable>
+          <Tipped tip={quiet ? undefined : titleTip} focusable>
             <Text role="headingLg" accessibilityRole="header" style={styles.title}>
               {title}
             </Text>

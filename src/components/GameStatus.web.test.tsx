@@ -11,6 +11,7 @@ import { SettingsProvider } from '@/settings/SettingsProvider';
 import { themes } from '@/theme/theme';
 
 import { GameStatus, StatusHeadline } from './GameStatus';
+import { spokenOnly } from './hidden.fixture';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -84,6 +85,23 @@ describe('StatusHeadline', () => {
     expect(narrowParts({ news: 'none' })).toMatchObject({
       headline: 'wide-only-spoken',
       line: undefined,
+    });
+  });
+
+  it('quiet, draws only what it leads to, keeping the rest for screen readers', () => {
+    const read = (props: Props) =>
+      render({ quiet: true, ...props }, (host) => {
+        return {
+          eyebrow: host.textContent?.includes('Line'),
+          titleSpokenOnly: spokenOnly(host.querySelector('[role="heading"]')),
+          action: host.textContent?.includes('Review the game'),
+        };
+      });
+    expect(read({})).toEqual({ eyebrow: false, titleSpokenOnly: true, action: false });
+    expect(read({ action: <span>Review the game</span> })).toEqual({
+      eyebrow: false,
+      titleSpokenOnly: true,
+      action: true,
     });
   });
 

@@ -33,7 +33,7 @@ import { QualityBadge, qualityTip, TippedBadge, verdictText } from '@/components
 import { useSpokenHint } from '@/components/SpokenHint';
 import { HeadingTip, InfoMark, Tip, TIPPED_TEXT } from '@/components/Tip';
 import type { Mark } from '@/progress/progress';
-import { NARROW_CSS_LOADS, spokenOnly } from '@/theme/narrow';
+import { NARROW_CSS_LOADS, NARROW_PX, spokenOnly } from '@/theme/narrow';
 import type { Density } from '@/theme/Narrow';
 import { fonts } from '@/theme/theme';
 import { toneColors } from '@/theme/drawingTones';
@@ -962,6 +962,14 @@ const COMFORTABLE = rowStyles(
 
 /** Space at each end of a compact row: a phone's layout pulls its pane into the page's margin by it. */
 export const COMPACT_INSET = 8;
+
+/**
+ * A comfortable list's least height that still shows `rows` of its rows (at
+ * most as many as it draws): its heading and two-line rows as measured on the
+ * web, over the fade at a scroll's foot.
+ */
+export const comfortableFloor = (list: Omit<Props, 'density'>, rows: number) =>
+  36 + Math.min(rows, shownRows(list).length) * 59 + NARROW_PX.fade;
 
 /** A phone's rows: a short line each, as tall as a thumb can still pick out. */
 const COMPACT = rowStyles(

@@ -1,15 +1,17 @@
 import { a11yState, Pressable, Surface, Text, useTheme } from '@reactive/silk-native';
 import { oklch } from '@reactive/silk-core/color';
-import type { ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import { StyleSheet } from 'react-native';
+
+import { Tip } from '@/components/Tip';
 
 const SHADOW_INK = oklch(0, 0, 0);
 
 interface PillOption<T extends string> {
   readonly value: T;
   readonly label: string;
-  /** Drawn before the label. */
-  readonly icon?: ReactNode;
+  /** Drawn before the label, in the label's ink: the primary when chosen, else the secondary. */
+  readonly icon?: (ink: string) => ReactNode;
 }
 
 interface Props<T extends string> {
@@ -18,7 +20,7 @@ interface Props<T extends string> {
   readonly options: readonly PillOption<T>[];
   readonly value: T;
   readonly onChange: (value: T) => void;
-  /** Shows each option's icon alone, its label only for screen readers. */
+  /** Shows each option's icon alone, its label in a tooltip. */
   readonly iconsOnly?: boolean;
 }
 
@@ -42,9 +44,8 @@ export function PillChoice<T extends string>({
     >
       {options.map((option) => {
         const selected = option.value === value;
-        return (
+        const pressable = (
           <Pressable
-            key={option.value}
             accessibilityRole="radio"
             accessibilityLabel={iconsOnly ? option.label : undefined}
             {...a11yState({ checked: selected })}
@@ -62,7 +63,7 @@ export function PillChoice<T extends string>({
               },
             ]}
           >
-            {option.icon}
+            {option.icon?.(selected ? color.textPrimary : color.textSecondary)}
             {iconsOnly ? null : (
               <Text role="label" tone={selected ? 'primary' : 'secondary'}>
                 {option.label}
@@ -70,13 +71,29 @@ export function PillChoice<T extends string>({
             )}
           </Pressable>
         );
+        // An icon alone names its option in a tooltip.
+        return iconsOnly ? (
+          <Tip key={option.value} tip={option.label}>
+            {pressable}
+          </Tip>
+        ) : (
+          <Fragment key={option.value}>{pressable}</Fragment>
+        );
       })}
     </Surface>
   );
 }
 
+/** A round option's width, icons only. */
+const ICON_OPTION = 36;
+/** The track's padding, round its options. */
+const TRACK_PADDING = 3;
+
+/** An icons-only pill's width, for `count` options: theirs, the track's padding and its hairline border. */
+export const iconsOnlyWidth = (count: number) => count * ICON_OPTION + 2 * (TRACK_PADDING + 1);
+
 const styles = StyleSheet.create({
-  track: { flexDirection: 'row', borderRadius: 999, padding: 3 },
+  track: { flexDirection: 'row', borderRadius: 999, padding: TRACK_PADDING },
   option: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -89,5 +106,5 @@ const styles = StyleSheet.create({
   labelOption: { flex: 1 },
   // A round slot as tall as a labelled option, and as wide. Set no `flex`: `flex: 1` natively
   // and `flex: 0` on React Native Web each set a flex basis of 0, which overrides `width`.
-  iconOption: { width: 36 },
+  iconOption: { width: ICON_OPTION },
 });

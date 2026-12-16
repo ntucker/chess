@@ -12,7 +12,13 @@ import { CHEVRON_WIDTH, type Destination, PlaceLink } from '@/components/PlaceLi
 import { SourceLink } from '@/components/SourceLink';
 import { ThemeSwitch } from '@/components/ThemeSwitch';
 import { Tip } from '@/components/Tip';
-import { NARROW_CSS_LOADS, narrowCalc, narrowLength, narrowStyles } from '@/theme/narrow';
+import {
+  NARROW_CSS_LOADS,
+  narrowCalc,
+  type NarrowLength,
+  narrowLength,
+  narrowStyles,
+} from '@/theme/narrow';
 import { NarrowOnly, useNarrowPart, useNarrowStyles } from '@/theme/Narrow';
 import { HEADER_HEIGHT } from '@/theme/sideBySide';
 import { fonts } from '@/theme/theme';
@@ -27,6 +33,11 @@ export interface Place {
 export interface HeaderProps {
   /** Where the page is. On a narrow page it takes the app name's place. */
   readonly place?: Place;
+  /**
+   * A wide page shows its `place` too, after the app's name in the
+   * tagline's stead, as the lesson does, where the place is how to get around.
+   */
+  readonly placeBesideName?: boolean;
   /** The place links to the screen listing the others (`PlaceLink`). */
   readonly placeLink?: Destination;
   /**
@@ -61,13 +72,14 @@ export interface NarrowButton {
 
 /**
  * The wordmark (the logo, which starts over or leads home, the name in the
- * display serif, and the tagline), with the theme button and a link to the
- * source at the far end. On a narrow page it's one slim row: a smaller logo,
- * the page's `place` (or the name, when there is none), and no tagline. A
- * page on top of another starts with a back button.
+ * display serif, and the tagline, or the `place` beside the name), with the
+ * theme button and a link to the source at the far end. On a narrow page it's
+ * one slim row: a smaller logo, the `place` (or the name, when there is
+ * none), and no tagline. A page on top of another starts with a back button.
  */
 export function Header({
   place,
+  placeBesideName,
   placeLink,
   back,
   narrowButton,
@@ -77,6 +89,7 @@ export function Header({
 }: HeaderProps) {
   const styles = useNarrowStyles(STYLES);
   const part = useNarrowPart();
+  const besideName = Boolean(place && placeBesideName);
   // Dimmed in the image, not by a style function: `HomeLink`'s `Link asChild` drops one.
   const logo: ComponentProps<typeof Pressable>['children'] = ({ pressed, hovered }) => (
     <Image
@@ -113,15 +126,23 @@ export function Header({
         >
           Opening Night
         </Text>
-        {place ? <PlaceName {...place} link={placeLink} /> : null}
+        {besideName ? (
+          <View {...part('wide-only')}>
+            <Separator orientation="vertical" style={styles.rule} />
+          </View>
+        ) : null}
+        {place ? <PlaceName {...place} link={placeLink} besideName={besideName} /> : null}
       </Inline>
       <Inline gap="3" align="center" wrap="nowrap">
-        <Inline gap="3" align="center" wrap="nowrap" {...part('wide-only')}>
-          <Text role="caption" tone="secondary" style={styles.tagline}>
-            Learn your lines
-          </Text>
-          <Separator orientation="vertical" style={styles.rule} />
-        </Inline>
+        {/* The place beside the name takes the tagline's room. */}
+        {besideName ? null : (
+          <Inline gap="3" align="center" wrap="nowrap" {...part('wide-only')}>
+            <Text role="caption" tone="secondary" style={styles.tagline}>
+              Learn your lines
+            </Text>
+            <Separator orientation="vertical" style={styles.rule} />
+          </Inline>
+        )}
         {importsGames ? <ImportButton /> : null}
         <ThemeSwitch wideOnly={narrowButton?.holdsHeaderChoices} />
         <View {...part(Boolean(narrowButton?.holdsHeaderChoices) && 'wide-only')}>
@@ -183,19 +204,29 @@ function ImportButton() {
 }
 
 /**
- * A narrow page's place: its parent as an eyebrow over its name in the
- * display serif, both in the logo's height. A long name shrinks to fit its
- * one line rather than lose its end, as far as `fitted` can tell (natively,
- * as far as the text's own fitting can). With a
- * `link`, it opens the screen listing the other places (`PlaceLink`).
+ * The page's place: its parent as an eyebrow over its name in the display
+ * serif, both in the logo's height. A narrow page shows it alone, a wide one
+ * only `besideName`. On a narrow page a long name shrinks to fit its one
+ * line rather than lose its end, as far as `fitted` can tell (natively, as
+ * far as the text's own fitting can); a wide one's ends in an ellipsis. With
+ * a `link`, it opens the screen listing the other places (`PlaceLink`).
  */
-function PlaceName({ name, parent, link }: Place & { readonly link?: Destination }) {
+function PlaceName({
+  name,
+  parent,
+  link,
+  besideName,
+}: Place & { readonly link?: Destination; readonly besideName: boolean }) {
   const styles = useNarrowStyles(STYLES);
   const part = useNarrowPart();
-  const size = parent ? PLACE_TYPE.underParent : PLACE_TYPE.alone;
-  const fontSize = fitted(name, size, link ? CHEVRON_WIDTH : 0);
+  const nameStyle = parent ? styles.nameUnderParent : styles.nameAlone;
+  const fontSize = fitted(
+    name,
+    parent ? PLACE_TYPE.underParent : PLACE_TYPE.alone,
+    link ? CHEVRON_WIDTH : 0,
+  );
   return (
-    <View {...part('place', styles.place)}>
+    <View {...part(besideName ? 'place-beside-name' : 'place', styles.place)}>
       <PlaceLink to={link}>
         {(active) => (
           <View style={styles.placeText}>
@@ -212,13 +243,9 @@ function PlaceName({ name, parent, link }: Place & { readonly link?: Destination
               role="heading"
               accessibilityRole="header"
               numberOfLines={1}
-              {...nativeFit(size)}
+              {...nativeFit(nameStyle.fontSize)}
               tone={active ? 'primary' : undefined}
-              style={[
-                styles.name,
-                parent ? styles.nameUnderParent : styles.nameAlone,
-                { fontSize },
-              ]}
+              style={[styles.name, nameStyle, fontSize !== undefined && { fontSize }]}
             >
               {name}
             </Text>
@@ -235,9 +262,9 @@ const PARENT_LINE = 11;
 /** The place's type. */
 export const PLACE_TYPE = {
   /** The name's largest size under a parent, in the header's height less the parent's line. */
-  underParent: 15,
+  underParent: narrowLength('place-size', 20),
   /** Alone, in the header's height: room for descenders a line as tall as the font clips. */
-  alone: 17,
+  alone: narrowLength('place-alone-size', 22),
   /** The smallest size a name shrinks to; past it, it ends in an ellipsis. */
   smallest: 12,
   /**
@@ -251,20 +278,23 @@ export const PLACE_TYPE = {
 
 /**
  * A font size up to `largest` pixels at which `text` fits the place's own
- * width (narrow.css makes it a size container) less `reserved` pixels,
- * reckoned from its length since nothing measures text before it's drawn.
+ * width (narrow.css makes it a size container on a narrow page) less
+ * `reserved` pixels, reckoned from its length since nothing measures text
+ * before it's drawn. A wide page's place is no container, so `cqw` reads the
+ * window's width there, and the name takes `largest`.
  */
-function fitted(text: string, largest: number, reserved: number) {
+function fitted(text: string, largest: NarrowLength, reserved: number) {
+  if (!NARROW_CSS_LOADS) return undefined;
   const ems = Math.max(text.length * PLACE_TYPE.emPerCharacter, 1);
   return narrowCalc(
-    `clamp(${PLACE_TYPE.smallest}px, (100cqw - ${reserved}px) / ${ems}, ${largest}px)`,
-    largest,
+    `clamp(${PLACE_TYPE.smallest}px, (100cqw - ${reserved}px) / ${ems}, ${largest.css})`,
+    largest.wide,
   );
 }
 
 /**
  * Off the web, a long name shrinks to fit by the text's own fitting, from its
- * largest size (where `fitted` leaves it) down to the smallest.
+ * largest size (its style's, as `fitted` leaves it there) down to the smallest.
  */
 const nativeFit = (largest: number) =>
   NARROW_CSS_LOADS
@@ -291,8 +321,11 @@ const STYLES = narrowStyles((px) => ({
   placeText: { flexShrink: 1, minWidth: 0 },
   parent: { fontSize: 10, lineHeight: PARENT_LINE, letterSpacing: 1.2 },
   name: { fontFamily: fonts.display },
-  nameUnderParent: { lineHeight: px(HEADER_HEIGHT.minus(PARENT_LINE)) },
-  nameAlone: { lineHeight: px(HEADER_HEIGHT) },
+  nameUnderParent: {
+    fontSize: px(PLACE_TYPE.underParent),
+    lineHeight: px(HEADER_HEIGHT.minus(PARENT_LINE)),
+  },
+  nameAlone: { fontSize: px(PLACE_TYPE.alone), lineHeight: px(HEADER_HEIGHT) },
   tagline: { fontFamily: fonts.displayItalic, fontSize: 17 },
   rule: { height: 18, alignSelf: 'center' },
 }));

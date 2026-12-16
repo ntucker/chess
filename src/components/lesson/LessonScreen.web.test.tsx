@@ -154,16 +154,17 @@ describe('LessonScreen', () => {
     expect(mockBoardMounts).toBe(1);
   });
 
-  it("shuts a phone's scoresheet and settings while the window is wide, keeping the board", async () => {
+  it("shuts a phone's scoresheet while the window is wide, keeping the board and the settings", async () => {
     await open(true);
     act(() => {
       mockStepper!.onToggle();
       mockOpenSettings!();
     });
     expect(shown()).toBe('phone scoresheet settings');
+    // A wide page has the settings sheet too, opened from the player's bar.
     await resize(false);
-    expect(shown()).toBe('wide');
-    // Opened on the phone, they show again once it narrows.
+    expect(shown()).toBe('wide settings');
+    // Opened on the phone, the scoresheet shows again once it narrows.
     await resize(true);
     expect(shown()).toBe('phone scoresheet settings');
     expect(mockBoardMounts).toBe(1);

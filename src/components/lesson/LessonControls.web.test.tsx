@@ -2,14 +2,14 @@
 // (package.json) lets @reactive through Babel for it.
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { SilkProvider } from '@reactive/silk-native';
-import { act } from 'react';
+import { act, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 
 import type { LessonMode } from '@/lesson/guidance';
 import { SettingsProvider } from '@/settings/SettingsProvider';
 import { themes } from '@/theme/theme';
 
-import { LessonControls } from './LessonControls';
+import { BarControls, LessonControls, type ModeRoom } from './LessonControls';
 
 jest.mock('@/components/Icon', () => ({ Icon: () => null }));
 
@@ -29,15 +29,21 @@ afterEach(async () => {
   host.remove();
 });
 
-const render = (mode: LessonMode) =>
+const render = (mode: LessonMode, modeInBar?: boolean) =>
   act(async () =>
     root.render(
       <SilkProvider theme={themes.dark}>
         <SettingsProvider>
-          <LessonControls mode={mode} onMode={() => {}} />
+          <LessonControls mode={mode} onMode={() => {}} modeInBar={modeInBar} />
         </SettingsProvider>
       </SilkProvider>,
     ),
+  );
+
+const radio = (label: string) =>
+  host.querySelector<HTMLElement>(`[role="radio"][aria-label="${label}"]`) ??
+  [...host.querySelectorAll<HTMLElement>('[role="radio"]')].find(
+    (node) => node.textContent === label,
   );
 
 const toggle = (label: string) =>
@@ -132,5 +138,78 @@ describe('LessonControls', () => {
       await waitForSwitch();
     });
     expect(moves().getAttribute('aria-checked')).toBe('false');
+  });
+});
+
+describe('the mode', () => {
+  it("leaves the settings' switches alone where the player's bar holds it", async () => {
+    await render('explore');
+    expect(radio('Practice')).toBeDefined();
+    await render('explore', true);
+    expect(radio('Practice')).toBeUndefined();
+    expect(moves()).not.toBeNull();
+  });
+
+  const onMode = jest.fn<(mode: LessonMode) => void>();
+  const onSettings = jest.fn<() => void>();
+  const onRoom = jest.fn<(room: ModeRoom) => void>();
+  /** The bar, with its room held above it as the lesson's screen holds it. */
+  function Bar() {
+    const [room, setRoom] = useState<ModeRoom>('labels');
+    return (
+      <BarControls
+        mode="explore"
+        onMode={onMode}
+        onSettings={onSettings}
+        room={room}
+        onRoom={(next) => {
+          onRoom(next);
+          setRoom(next);
+        }}
+      />
+    );
+  }
+  const renderBar = () =>
+    act(async () =>
+      root.render(
+        <SilkProvider theme={themes.dark}>
+          <Bar />
+        </SilkProvider>,
+      ),
+    );
+  /** Lays the bar out `width` px wide, calling its onLayout as react-native-web does. */
+  const layOut = (width: number) => {
+    const bar = [...host.querySelectorAll('*')].find(
+      (element) => '__reactLayoutHandler' in element,
+    ) as unknown as { __reactLayoutHandler: (event: object) => void };
+    act(() =>
+      bar.__reactLayoutHandler({ nativeEvent: { layout: { x: 0, y: 0, width, height: 40 } } }),
+    );
+  };
+
+  it('switches from the bar, beside the gear to the other settings', async () => {
+    await renderBar();
+    await act(async () => tap(radio('Practice')!));
+    expect(onMode).toHaveBeenCalledWith('practice');
+    await act(async () => tap(host.querySelector<HTMLElement>('[aria-label="Settings"]')!));
+    expect(onSettings).toHaveBeenCalled();
+  });
+
+  it('shows icons where its labels have no room, and leaves for the settings where those have none', async () => {
+    await renderBar();
+    layOut(130);
+    expect(radio('Practice')).toBeDefined();
+    layOut(80);
+    expect(radio('Practice')).toBeUndefined();
+    expect(host.querySelector('[aria-label="Settings"]')).not.toBeNull();
+    expect(onRoom).toHaveBeenLastCalledWith('none');
+    // The gear alone takes half the room the mode took two thirds of: 100px is 133px with the mode.
+    layOut(100);
+    expect(onRoom).toHaveBeenLastCalledWith('icons');
+    // And with the gear alone again, 300px is room for the labels.
+    layOut(80);
+    expect(onRoom).toHaveBeenLastCalledWith('none');
+    layOut(300);
+    expect(onRoom).toHaveBeenLastCalledWith('labels');
   });
 });

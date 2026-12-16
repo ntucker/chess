@@ -22,7 +22,7 @@ export function SideChoice({ side, onChange }: Props) {
   const options = COLORS.map((color) => ({
     value: color,
     label: colorName(color),
-    icon: (
+    icon: () => (
       <View style={[styles.disc, { backgroundColor: pieceColors[color], borderColor: border }]} />
     ),
   }));

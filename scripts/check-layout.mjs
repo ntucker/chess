@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Checks the exported web app's phone layout in a real browser, which the
+ * Checks the exported web app's layout in a real browser, which the
  * jsdom tests can't: they have no layout engine. It serves the export, opens
  * each board page at three phone sizes, and checks that the page fits the
  * screen without scrolling, the board's frame keeps its floor and the board
@@ -8,8 +8,12 @@
  * under it keeps its floor, no scroll view runs past a box that clips it
  * without scrolling, and the board is the same size on every page at one
  * screen size, whatever sits under it (pages with controls under the panel,
- * a footed panel, have their own size). Screenshots of each state land in
- * the output folder.
+ * a footed panel, have their own size). Then it opens a lesson at desktop
+ * sizes, where the panel beside the board takes the column's height: the
+ * column ends in the window (the page's footer is below it), the page as
+ * pre-rendered puts the board where the loaded lesson does, the moves show
+ * two rows whole, and the mode's labels aren't cut. Screenshots of each
+ * state land in the output folder.
  *
  *   yarn expo export --platform web
  *   yarn check:layout [export folder, default dist] [screenshot folder, default layout-check]
@@ -66,6 +70,17 @@ const STATES = [
     foot: true,
   },
 ];
+
+/** Desktop sizes for the lesson's fitted panel: a short laptop, a wider one, and a tall window. */
+const WIDE_SCREENS = [
+  { width: 1000, height: 690 },
+  { width: 1470, height: 830 },
+  { width: 1920, height: 1000 },
+];
+/** A lesson part way down its guide, so the panel holds moves, an idea and a scoresheet. */
+const WIDE_LESSON = '/lesson/caro-kann?moves=e2e4 c7c6 d2d4 d7d5';
+/** The candidate moves' rows: buttons named by their move. */
+const MOVE_ROW = /^(O-O|[KQRBN]?[a-h]?[1-8]?x?[a-h][1-8])/;
 
 const TYPES = {
   '.html': 'text/html',
@@ -268,6 +283,85 @@ async function checkScreen(browser, origin, screen) {
   return failures;
 }
 
+/**
+ * The lesson at a desktop size, pre-rendered and loaded: where the board
+ * column sits, how many move rows its pane shows whole,
+ * and the mode's labels cut short.
+ */
+function measureWide({ moveRow, fade }) {
+  const box = (element) => element?.getBoundingClientRect();
+  const part = (name) => document.querySelector(`[data-narrow='${name}']`);
+  const scrolls = (element) => ['auto', 'scroll'].includes(getComputedStyle(element).overflowY);
+  const rows = [...document.querySelectorAll('[role=button][aria-label]')].filter((row) =>
+    new RegExp(moveRow).test(row.getAttribute('aria-label')),
+  );
+  let pane = rows[0]?.parentElement;
+  while (pane && !scrolls(pane)) pane = pane.parentElement;
+  const shown = pane && box(pane);
+  const whole = rows.filter((row) => {
+    const { top, bottom } = box(row);
+    return shown && top >= shown.top - 1 && bottom <= shown.bottom - fade + 1;
+  });
+  const labels = [...document.querySelectorAll('[role=radiogroup][aria-label=Mode] [role=radio]')];
+  return {
+    screen: { width: innerWidth, height: innerHeight },
+    column: box(part('board-column'))?.toJSON(),
+    rows: rows.length,
+    whole: whole.length,
+    modes: labels.length,
+    cut: labels
+      .filter((label) => label.scrollWidth > label.clientWidth + 1)
+      .map((label) => label.textContent),
+  };
+}
+
+/** Checks the lesson at each desktop size, and returns what's wrong. */
+async function checkWide(browser, origin) {
+  const failures = [];
+  for (const screen of WIDE_SCREENS) {
+    const where = `${screen.width}x${screen.height} lesson`;
+    // The page as pre-rendered (no JavaScript), or the lesson once loaded.
+    const look = async (loaded) => {
+      const context = await browser.newContext({ viewport: screen, javaScriptEnabled: loaded });
+      const page = await context.newPage();
+      await page.goto(origin + WIDE_LESSON);
+      if (loaded) {
+        await page.getByRole('radiogroup', { name: 'Mode' }).waitFor();
+        await settle(page);
+        await page.screenshot({ path: join(shots, `${screen.width}x${screen.height}-lesson.png`) });
+      }
+      // A RegExp can't cross into the page, so its source does. The fade is NARROW_PX.fade (narrow.ts).
+      const layout = await page.evaluate(measureWide, { moveRow: MOVE_ROW.source, fade: 16 });
+      await context.close();
+      return layout;
+    };
+    const [before, after] = await Promise.all([look(false), look(true)]);
+    if (!before.column || !after.column) {
+      failures.push(`${where}: no board column`);
+      continue;
+    }
+    if (Math.abs(before.column.left - after.column.left) > SLACK) {
+      failures.push(
+        `${where}: the board moves from ${before.column.left}px to ${after.column.left}px as the lesson loads`,
+      );
+    }
+    if (after.column.bottom > screen.height + SLACK) {
+      failures.push(
+        `${where}: the board column ends at ${after.column.bottom}px, below the window`,
+      );
+    }
+    // None at all would pass the rest unchecked.
+    if (!after.rows) failures.push(`${where}: no move rows`);
+    if (after.modes !== 2)
+      failures.push(`${where}: ${after.modes} modes, not Explore and Practice`);
+    if (after.whole < Math.min(2, after.rows)) {
+      failures.push(`${where}: the moves show ${after.whole} of ${after.rows} rows whole, not two`);
+    }
+    for (const label of after.cut) failures.push(`${where}: the mode's "${label}" is cut short`);
+  }
+  return failures;
+}
+
 const server = await serve();
 const origin = `http://127.0.0.1:${server.address().port}${base}`;
 mkdirSync(shots, { recursive: true });
@@ -276,7 +370,10 @@ let failures;
 try {
   // Each size has its own browser context, so they run side by side.
   failures = (
-    await Promise.all(SCREENS.map((screen) => checkScreen(browser, origin, screen)))
+    await Promise.all([
+      ...SCREENS.map((screen) => checkScreen(browser, origin, screen)),
+      checkWide(browser, origin),
+    ])
   ).flat();
 } finally {
   await browser.close();
@@ -288,5 +385,5 @@ if (failures.length) {
   process.exit(1);
 }
 console.log(
-  `Layout check passed: ${STATES.length} states at ${SCREENS.length} sizes. Screenshots in ${shots}.`,
+  `Layout check passed: ${STATES.length} states at ${SCREENS.length} sizes, the lesson at ${WIDE_SCREENS.length} desktop sizes. Screenshots in ${shots}.`,
 );

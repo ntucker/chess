@@ -8,6 +8,7 @@ import { Sheet } from '@/components/Sheet';
 import { SourceFootnote } from '@/components/SourceLink';
 import { OpponentStrength } from '@/components/StrengthSlider';
 import { ThemeChoice } from '@/components/ThemeSwitch';
+import { NarrowOnly } from '@/theme/Narrow';
 import type { Color } from '@/game/replay';
 import type { LessonSource } from '@/lesson/lesson';
 
@@ -27,11 +28,11 @@ interface Props extends ComponentProps<typeof LessonControls> {
 }
 
 /**
- * A phone's lesson settings, in a sheet: the lichess account and the theme
- * beside its title, then the side the learner plays, the lesson's switches,
+ * The lesson's settings, in a sheet: on a phone the lichess account and the
+ * theme beside its title, then the side the learner plays, the lesson's switches,
  * the opponent's strength, the sources, and links to the source code and the
- * licenses. A wide page shows these around the board, and its header has the
- * account and the theme, so the sheet is a phone's alone.
+ * licenses. A phone's header opens it; a wide page's gear beside the mode,
+ * which the player's bar holds there (`modeInBar`).
  */
 export function LessonSettings({ open, onClose, learner, onPlayAs, sources, ...controls }: Props) {
   const sections = useSections();
@@ -39,11 +40,14 @@ export function LessonSettings({ open, onClose, learner, onPlayAs, sources, ...c
     <Sheet
       open={open}
       title="Settings"
+      // A wide page's header shows them already (Header's `holdsHeaderChoices`).
       aside={
-        <Inline gap="2" align="center" wrap="nowrap">
-          <LichessAccount />
-          <ThemeChoice />
-        </Inline>
+        <NarrowOnly>
+          <Inline gap="2" align="center" wrap="nowrap">
+            <LichessAccount />
+            <ThemeChoice />
+          </Inline>
+        </NarrowOnly>
       }
       onClose={onClose}
     >

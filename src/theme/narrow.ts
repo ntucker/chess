@@ -21,6 +21,9 @@ export const NARROW_PX = {
   'header-height': 28,
   'header-button-size': 28,
   'wordmark-size': 18,
+  /** The header's place in the name's stead, under its parent or alone (Header.tsx), from a wide page's size beside the name. */
+  'place-size': 15,
+  'place-alone-size': 17,
   /**
    * The name bars above and below the board (Stage.tsx): the one with the
    * move stepper as tall as the stepper, the other one line of names.
@@ -73,6 +76,7 @@ export const NARROW_PARTS = [
   'wide-only-spoken',
   'narrow-only',
   'place',
+  'place-beside-name',
   'page',
   'stage',
   'board-column',
@@ -223,6 +227,12 @@ interface NativePart {
  */
 export const PROGRAM_FLOOR = 120;
 
+/**
+ * The panel's largest width (Stage.tsx), and a wide one's on a narrow page.
+ * narrow.css's `program` parts write it too.
+ */
+export const PROGRAM_MAX = 400;
+
 /** The panel under the board on a narrow page, short of its floor. */
 const PROGRAM = {
   flexGrow: 1,
@@ -230,6 +240,7 @@ const PROGRAM = {
   flexBasis: 'auto',
   height: 0,
   width: '100%',
+  maxWidth: PROGRAM_MAX,
 } as const satisfies ViewStyle;
 
 const PROGRAM_PART = { ...PROGRAM, minHeight: PROGRAM_FLOOR } as const satisfies ViewStyle;
@@ -255,6 +266,7 @@ export const NATIVE_PARTS: Readonly<Record<NarrowPartName, NativePart>> = {
   'wide-only-spoken': { narrow: visuallyHidden },
   'narrow-only': { wide: { display: 'none' } },
   place: { wide: { display: 'none' } },
+  'place-beside-name': {},
   // Page.tsx grows every page to the window, for its footer; only the web needs the height (CSS_ONLY).
   page: {},
   stage: {
@@ -298,6 +310,7 @@ export const CSS_ONLY: Readonly<Partial<Record<NarrowPartName, readonly string[]
   'narrow-only': ['display: block'],
   // Unhidden as above; native fits the place's name with adjustsFontSizeToFit (Header.tsx).
   place: ['display: flex', 'container-type: inline-size'],
+  'place-beside-name': ['container-type: inline-size'],
   // Clips a hidden text's last pixel on the web; a native 1 by 1 view clips it already.
   'wide-only-spoken': ['clip-path: inset(50%)', 'white-space: nowrap'],
   // Natively Page.tsx gives a narrow board page its height (`useNarrowPageHeight`).

@@ -1,6 +1,6 @@
 import { Surface, useFlickGesture, useTheme } from '@reactive/silk-native';
 import { type ComponentProps, type ReactNode, useState } from 'react';
-import { View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { GestureDetector } from 'react-native-gesture-handler';
 
 import { asideAfter, type CardAside } from '@/board/cardAside';
@@ -33,7 +33,13 @@ import { replaceGoneWebView } from '@/components/webViewGone';
 import type { EvaluationEngine } from '@/evaluation/evaluation';
 import { colorName, opposite } from '@/game/replay';
 import type { Game } from '@/game/useGame';
-import { narrowLength, narrowStyles, type ScrollingPart } from '@/theme/narrow';
+import {
+  narrowCalc,
+  narrowLength,
+  narrowStyles,
+  PROGRAM_MAX,
+  type ScrollingPart,
+} from '@/theme/narrow';
 import {
   NarrowOnly,
   NarrowScroll,
@@ -58,6 +64,18 @@ interface StageProps {
   readonly programFoot?: ReactNode;
   /** Whether a phone's panel holds pages (`PhonePages`), which fade their own feet, so it doesn't. */
   readonly paged?: boolean;
+  /**
+   * A panel that may widen, on a wide page, to two columns
+   * (`WIDE_PROGRAM_MAX`), the stage and its header with it: `wide`, which
+   * pre-renders, so a page that loads into a `fitted` one keeps its frame.
+   * `fitted` also takes the board column's height, from the board's top to
+   * the column's foot (the window's, where the board leaves room under it),
+   * and no more, so whatever scrolls scrolls inside it and the board stays
+   * in view; it may draw above its top, level with the opponent's name bar
+   * (`PROGRAM_ABOVE`). Only a screen that knows its layout is wide
+   * (`useLayout`) asks for `fitted`.
+   */
+  readonly panel?: 'wide' | 'fitted';
 }
 
 /**
@@ -74,26 +92,45 @@ export function Stage({
   footer,
   programFoot,
   paged = false,
+  panel,
 }: StageProps) {
   const styles = useNarrowStyles(STYLES);
   const part = useNarrowPart();
   const foot = Boolean(programFoot);
   const fit = useBoardFit(foot);
+  const fitted = panel === 'fitted';
+  const maxWidth = panel ? WIDE_STAGE_MAX : STAGE_MAX;
   return (
-    <Page title={title} header={header} maxWidth={STAGE_MAX} fillsWindow footer={footer}>
-      <View {...part('stage', styles.stage)}>
+    <Page title={title} header={header} maxWidth={maxWidth} fillsWindow footer={footer}>
+      <View
+        {...part('stage', [
+          styles.stage,
+          { maxWidth: panel ? wideStageMax(foot, fit) : maxWidth },
+          fitted && styles.grow,
+        ])}
+      >
         <View
           {...part('board-column', [
             styles.boardColumn,
             foot ? styles.footLimit : styles.limit,
-            fit,
+            fit !== undefined && { maxWidth: fit },
           ])}
         >
           {board}
         </View>
-        <NarrowScroll part={PROGRAM_PARTS[`${paged}`][`${foot}`]} style={styles.program}>
-          {program}
-        </NarrowScroll>
+        {fitted ? (
+          // Stretched to the column's height; what it holds, laid over it, adds none.
+          <View style={[styles.program, styles.wideProgram]}>
+            <View style={StyleSheet.absoluteFill}>{program}</View>
+          </View>
+        ) : (
+          <NarrowScroll
+            part={PROGRAM_PARTS[`${paged}`][`${foot}`]}
+            style={[styles.program, panel && styles.wideProgram]}
+          >
+            {program}
+          </NarrowScroll>
+        )}
         {programFoot ? <NarrowOnly style={styles.programFoot}>{programFoot}</NarrowOnly> : null}
       </View>
     </Page>
@@ -126,8 +163,8 @@ interface BoardColumnProps {
    * opponent that played it, though the learner may have picked another since.
    */
   readonly lastMover?: string;
-  /** The player's name bar: anything to show before the move stepper at its end. */
-  readonly player?: Pick<ComponentProps<typeof PlayerBar>, 'name' | 'children'>;
+  /** The player's name bar: its name ("You" without one), and anything to show before the move stepper at its end. */
+  readonly player?: Partial<Pick<ComponentProps<typeof PlayerBar>, 'name' | 'children'>>;
   /**
    * A finger thrown up from the player's bar: a phone's way to open its
    * settings. Not on a page short enough to scroll, where a finger moving up
@@ -329,14 +366,39 @@ function BoardFrame({
 
 /** The evaluation bar's width: a thin strip on a narrow page. */
 const EVALUATION_BAR_WIDTH = narrowLength('evaluation-width', 22);
-/** The program's largest width. */
-const PROGRAM_MAX = 400;
-/** Wide enough for the board and the program at their largest: the header's width on every page. */
+/** Wide enough for the board and the program at their largest: the header's width on a page with no wide panel. */
 export const STAGE_MAX = BOARD_COLUMN_MAX + STAGE_GAP + PROGRAM_MAX;
+/** Space between a wide program's two columns. */
+export const PROGRAM_COLUMN_GAP = 32;
+/**
+ * A wide program's largest width: two columns, each as wide as a program, and
+ * the gap. A narrow page holds it to one (narrow.ts's `program` parts).
+ */
+const WIDE_PROGRAM_MAX = 2 * PROGRAM_MAX + PROGRAM_COLUMN_GAP;
+/** The stage, and its header, around a wide program. */
+const WIDE_STAGE_MAX = BOARD_COLUMN_MAX + STAGE_GAP + WIDE_PROGRAM_MAX;
+/** The height above a fitted program, level with the opponent's name bar, that it may draw in. */
+export const PROGRAM_ABOVE = { height: PLAYER_BAR_HEIGHT.names.wide, gap: BOARD_COLUMN_GAP };
 /** The board column's width limit off the web, from the window's height; on the web, none to add. */
 function useBoardFit(foot: boolean) {
   const viewport = useNarrowViewport();
-  return viewport && { maxWidth: boardColumnLimit(viewport.height, viewport.px, foot) };
+  return viewport ? boardColumnLimit(viewport.height, viewport.px, foot) : undefined;
+}
+
+/**
+ * Around a wide program, the stage holds the program's limit: the board
+ * column at its limit, the gap, and the program at its widest, so each row
+ * caps one growing child. Given two that both reach their limits, Yoga
+ * (React Native's layout) hands the second all the room the first couldn't
+ * take, overruns the row and shrinks both below their widths: a 1280×800
+ * tablet drew a 170dp board. One limit lays out as a browser does, so the web
+ * takes the same rule.
+ */
+function wideStageMax(foot: boolean, boardFit: number | undefined) {
+  const besideBoard = STAGE_GAP + WIDE_PROGRAM_MAX;
+  return boardFit === undefined
+    ? narrowCalc(`${boardColumnLimitCss(foot)} + ${besideBoard}px`, WIDE_STAGE_MAX)
+    : boardFit + besideBoard;
 }
 /** How far the column is raised so the program lines up beside it (see below). */
 const COLUMN_RAISE = BOARD_OFFSET.minus(WRAPPED_GAP);
@@ -353,9 +415,10 @@ const COLUMN_RAISE = BOARD_OFFSET.minus(WRAPPED_GAP);
 // The two start from their widths, not a flexBasis (NATIVE_PARTS in narrow.ts says why).
 const STYLES = narrowStyles((px) => ({
   fill: { flex: 1 },
+  // A fitted stage runs to the window's foot, its panel with it, where the board leaves room under it.
+  grow: { flexGrow: 1 },
   stage: {
     width: '100%',
-    maxWidth: STAGE_MAX,
     flexDirection: 'row',
     justifyContent: 'center',
     columnGap: STAGE_GAP,
@@ -389,6 +452,8 @@ const STYLES = narrowStyles((px) => ({
     maxWidth: PROGRAM_MAX,
     marginTop: px(WRAPPED_GAP),
   },
+  // Its limit is the stage's (`wideStageMax`).
+  wideProgram: { maxWidth: '100%' },
   // The gap above is the foot's own: PROGRAM_FOOT is the two together.
   programFoot: { width: '100%', height: px(PROGRAM_FOOT), paddingTop: px(WRAPPED_GAP) },
 }));

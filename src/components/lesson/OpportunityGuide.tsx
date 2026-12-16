@@ -34,7 +34,6 @@ import { fonts, lineHeightOf } from '@/theme/theme';
 import { ModelMark } from './IdeaCard';
 import {
   BEST_DEFENCE,
-  CARD_ROWS_HEIGHT,
   MATE_MARK,
   Meters,
   type MeterValues,
@@ -151,6 +150,9 @@ export function OpportunityGuide({
       onPreviewEnd();
   });
   useEffect(() => () => endUnclaimedPreview(), []);
+  // A wide panel's guide takes the height it is given, its card scrolling in what's left.
+  const wide = density === 'comfortable';
+  const fill = wide && styles.fill;
   const rows = practice ? (
     <>
       <Section label={`${colorName(opponent)}'s replies`} />
@@ -176,7 +178,7 @@ export function OpportunityGuide({
     </>
   );
   return (
-    <View style={styles.guide}>
+    <View style={[styles.guide, fill]}>
       <View style={styles.head}>
         <IconActions actions={[{ icon: 'arrow-back', tip: 'Close the guide', onPress: onBack }]} />
         {/* Practice tests the trap, so its name, meters and idea, which give it away, wait for Explore. */}
@@ -200,14 +202,10 @@ export function OpportunityGuide({
         />
       </View>
       {guide.idea && !practice ? <SetupIdea note={guide.idea} /> : null}
-      <PointingArea onLeave={onPreviewEnd}>
-        <Surface elevation="sunken" border="subtle" radius="md" style={styles.card}>
-          {/* Capped in a wide panel, as the list is, leaving the scoresheet in view; a phone's page scrolls it. */}
-          {density === 'comfortable' ? (
-            <FadingScroll style={styles.capped}>{rows}</FadingScroll>
-          ) : (
-            rows
-          )}
+      <PointingArea onLeave={onPreviewEnd} style={fill}>
+        <Surface elevation="sunken" border="subtle" radius="md" style={[styles.card, fill]}>
+          {/* Scrolling in its card in a wide panel, as the list does; a phone's page scrolls it. */}
+          {wide ? <FadingScroll style={fill}>{rows}</FadingScroll> : rows}
         </Surface>
       </PointingArea>
     </View>
@@ -776,7 +774,8 @@ const styles = StyleSheet.create({
   ideaText: { flex: 1, minWidth: 0 },
   meter: { width: 44, gap: 3 },
   card: { overflow: 'hidden', paddingVertical: 6, paddingRight: 6 },
-  capped: { maxHeight: CARD_ROWS_HEIGHT },
+  // In the height a wide panel gives it, shrinking to fit.
+  fill: { flexShrink: 1, minHeight: 0 },
   section: { paddingHorizontal: 14, paddingTop: 12, paddingBottom: 4 },
   routeRow: { flexDirection: 'row' },
   gutter: { width: FOLD_TOGGLE },
