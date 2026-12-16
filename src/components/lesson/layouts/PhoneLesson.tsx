@@ -128,7 +128,7 @@ export function PhoneLesson({
           {moves ? (
             <FadingScroll
               style={[ideaPane ? styles.moves : styles.pane, styles.bleed]}
-              startOver={model.position}
+              startOver={model.path}
             >
               <CandidateList {...moves} density="compact" />
             </FadingScroll>

@@ -155,7 +155,7 @@ function NextMove({ model }: { readonly model: LessonScreenModel }) {
           <FadingScroll
             style={[styles.moves, moves && { minHeight: comfortableFloor(moves, 2) }]}
             contentStyle={sections}
-            startOver={model.position}
+            startOver={model.path}
           >
             {trap ? <TrapCard {...trap} /> : null}
             {cue ? <CueCard {...cue} /> : null}
