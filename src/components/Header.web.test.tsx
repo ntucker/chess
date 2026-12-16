@@ -16,6 +16,12 @@ import { Header, PLACE_TYPE } from './Header';
 // Their font and the logo need Expo's asset registry, which the web preset doesn't resolve.
 jest.mock('@/components/Icon', () => ({ Icon: () => null }));
 jest.mock('@/assets/images/logo-mark.png', () => 'logo-mark.png');
+// The header renders here with no router: the logo's way home is the router test's.
+const mockGoHome = jest.fn();
+jest.mock('@/components/navigation', () => ({
+  ...jest.requireActual<object>('@/components/navigation'),
+  useGoHome: () => mockGoHome,
+}));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -54,20 +60,23 @@ const buttonParts = (props: Parameters<typeof Header>[0]) =>
     ),
   );
 
+/** The labels of the header's buttons and links. */
+const labels = (props: Parameters<typeof Header>[0]) => Object.keys(buttonParts(props));
+
 /** The narrow part around the header's theme button. */
 const themePart = (props: Parameters<typeof Header>[0]) =>
   withHeader(props, (host) => partOf(host.querySelector('[aria-label^="Theme:"]')));
 
 describe('Header', () => {
   it('keeps the source link on every page without settings', () => {
-    expect(buttonParts({})).toEqual({ 'Source code on GitHub': undefined });
+    expect(buttonParts({})).toEqual({ Home: undefined, 'Source code on GitHub': undefined });
   });
 
-  it('makes the logo a start-over button only where the page can start over', () => {
-    expect(buttonParts({ onRestart: () => {} })).toEqual({
-      'Source code on GitHub': undefined,
-      'Start over': undefined,
-    });
+  it('makes the logo Start over where the page can start over, else Home', () => {
+    expect(labels({ onRestart: () => {} })).toEqual(expect.arrayContaining(['Start over']));
+    expect(labels({ onRestart: () => {} })).not.toContain('Home');
+    expect(labels({})).toEqual(expect.arrayContaining(['Home']));
+    expect(labels({})).not.toContain('Start over');
   });
 
   it('starts over when the logo is pressed', () => {
@@ -77,6 +86,26 @@ describe('Header', () => {
     );
     expect(onRestart).toHaveBeenCalledTimes(1);
     expect(onRestart).toHaveBeenCalledWith();
+  });
+
+  it("makes the logo a link home where the page can't start over", () => {
+    const home = withHeader({}, (host) => {
+      const link = host.querySelector('[aria-label="Home"]') as HTMLAnchorElement;
+      act(() => link.click());
+      return [link.tagName, link.getAttribute('href')];
+    });
+    expect(home).toEqual(['A', '/']);
+    expect(mockGoHome).toHaveBeenCalledTimes(1);
+  });
+
+  it("takes the way home the page gives in place of the app's", () => {
+    mockGoHome.mockClear();
+    const onHome = jest.fn();
+    withHeader({ onHome }, (host) =>
+      act(() => (host.querySelector('[aria-label="Home"]') as HTMLElement).click()),
+    );
+    expect(onHome).toHaveBeenCalledTimes(1);
+    expect(mockGoHome).not.toHaveBeenCalled();
   });
 
   it("leads with a back button that takes the page's own step back", () => {
@@ -95,6 +124,7 @@ describe('Header', () => {
         narrowButton: { icon: 'settings-outline', label: 'Settings', onPress: () => {} },
       }),
     ).toEqual({
+      Home: undefined,
       'Source code on GitHub': 'wide-only',
       Settings: 'narrow-only',
     });

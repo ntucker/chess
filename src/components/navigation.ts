@@ -44,6 +44,30 @@ export function goBack(router: ImperativeRouter, fallback: Href, next?: Href) {
   }
 }
 
+/** The root stack's route holding the openings page at `/` and every lesson (`src/app/(openings)/`). */
+export const OPENINGS_ROUTE = '(openings)';
+
+/**
+ * Home, from a page that can't start over: back down the root stack to the
+ * nearest openings page, as the learner left it (its own logo then starts
+ * over), or with none underneath, as after a reload, the start in this
+ * page's place. It finds the openings page in the page's own navigator, the
+ * root stack. It does nothing while a navigation is under way, as
+ * `usePushUnlessNavigating` pushes nothing: a second press would pop again.
+ */
+export function useGoHome() {
+  const navigation = useNavigation();
+  const navigating = useNavigating();
+  return () => {
+    if (navigating) return;
+    const { routes, index } = navigation.getState()!;
+    // The nearest under this page: a game played on from a review sits above an older one.
+    const home = routes.slice(0, index).findLastIndex((route) => route.name === OPENINGS_ROUTE);
+    if (home >= 0) router.dismiss(index - home);
+    else router.replace('/', AT_ONCE);
+  };
+}
+
 /**
  * A header back button's press: back to the page under this one, as
  * `goBack` goes, but past any history this page keeps of its own, such as

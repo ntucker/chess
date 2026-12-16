@@ -5,7 +5,13 @@ import { StyleSheet } from 'react-native';
 
 import { StatusHeadline } from '@/components/GameStatus';
 import { BoardColumnPlaceholder, Stage } from '@/components/Stage';
-import { explainLoadFailure, NEW_VERSION, NewVersionError, reload } from '@/files/newVersion';
+import {
+  explainLoadFailure,
+  NEW_VERSION,
+  NewVersionError,
+  reload,
+  reloadHome,
+} from '@/files/newVersion';
 
 /**
  * The page in place of one that couldn't load because a newer deploy removed
@@ -68,6 +74,9 @@ function ReloadPage({
   return (
     <Stage
       title={`${tab} · Opening Night`}
+      // On the web, Home loads afresh: a move within the app leaves up a failure shown in the app's
+      // place (the root's error boundary), and only a load gets a newer build. Native has no load.
+      header={process.env.EXPO_OS === 'web' ? { onHome: reloadHome } : undefined}
       board={<BoardColumnPlaceholder />}
       program={
         <Stack gap="4" align="start" style={styles.program}>

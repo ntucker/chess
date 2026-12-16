@@ -1,11 +1,13 @@
 import { Inline, Pressable, Separator, Text } from '@reactive/silk-native';
+import { Link } from 'expo-router';
+import type { ComponentProps, ReactElement } from 'react';
 import { Image, View } from 'react-native';
 
 import { BackButton, type BackStep } from '@/components/BackButton';
 import { Eyebrow } from '@/components/Eyebrow';
 import { HeaderButton } from '@/components/HeaderButton';
 import { LichessAccount } from '@/components/LichessAccount';
-import { usePushUnlessNavigating } from '@/components/navigation';
+import { onPlainPress, useGoHome, usePushUnlessNavigating } from '@/components/navigation';
 import { CHEVRON_WIDTH, type Destination, PlaceLink } from '@/components/PlaceLink';
 import { SourceLink } from '@/components/SourceLink';
 import { ThemeSwitch } from '@/components/ThemeSwitch';
@@ -42,8 +44,10 @@ export interface HeaderProps {
   readonly narrowButton?: NarrowButton;
   /** The page offers to import a game: an icon at the header's end opens the Import page. */
   readonly importsGames?: boolean;
-  /** The logo starts the board over from its start position; without it, the logo is only a picture. */
+  /** The logo starts the board over from its start position; without it, the logo leads home. */
   readonly onRestart?: () => void;
+  /** The logo's way home, in place of a move within the app (`useGoHome`). */
+  readonly onHome?: () => void;
 }
 
 /** A narrow header's button: an icon, named for screen readers, that opens something. */
@@ -56,10 +60,11 @@ export interface NarrowButton {
 }
 
 /**
- * The wordmark (the logo, the name in the display serif, and the tagline),
- * with the theme button and a link to the source at the far end. On a narrow page it's
- * one slim row: a smaller logo, the page's `place` (or the name, when there
- * is none), and no tagline. A page on top of another starts with a back button.
+ * The wordmark (the logo, which starts over or leads home, the name in the
+ * display serif, and the tagline), with the theme button and a link to the
+ * source at the far end. On a narrow page it's one slim row: a smaller logo,
+ * the page's `place` (or the name, when there is none), and no tagline. A
+ * page on top of another starts with a back button.
  */
 export function Header({
   place,
@@ -68,13 +73,15 @@ export function Header({
   narrowButton,
   importsGames,
   onRestart,
+  onHome,
 }: HeaderProps) {
   const styles = useNarrowStyles(STYLES);
   const part = useNarrowPart();
-  const logo = (
+  // Dimmed in the image, not by a style function: `HomeLink`'s `Link asChild` drops one.
+  const logo: ComponentProps<typeof Pressable>['children'] = ({ pressed, hovered }) => (
     <Image
       source={require('@/assets/images/logo-mark.png')}
-      style={styles.logo}
+      style={[styles.logo, (pressed || hovered) && styles.dimmed]}
       accessibilityIgnoresInvertColors
     />
   );
@@ -88,15 +95,16 @@ export function Header({
             accessibilityLabel="Start over"
             // Not the press event: `onRestart` takes nothing.
             onPress={() => onRestart()}
-            style={({ pressed, hovered }) => [
-              styles.logoButton,
-              (pressed || hovered) && styles.dimmed,
-            ]}
+            style={styles.logoButton}
           >
             {logo}
           </Pressable>
         ) : (
-          logo
+          <HomeLink onHome={onHome}>
+            <Pressable accessibilityRole="link" accessibilityLabel="Home" style={styles.logoButton}>
+              {logo}
+            </Pressable>
+          </HomeLink>
         )}
         <Text
           role="heading"
@@ -135,6 +143,26 @@ export function Header({
         ) : null}
       </Inline>
     </Inline>
+  );
+}
+
+/**
+ * Makes its pressable the logo's link home (`onHome`, else `useGoHome`) where the page
+ * can't start over: a real link on the web, so the keyboard opens it and a
+ * modified click opens a new tab.
+ */
+function HomeLink({
+  onHome,
+  children,
+}: {
+  readonly onHome?: () => void;
+  readonly children: ReactElement;
+}) {
+  const goHome = useGoHome();
+  return (
+    <Link href="/" asChild onPress={onPlainPress(onHome ?? goHome)}>
+      {children}
+    </Link>
   );
 }
 
