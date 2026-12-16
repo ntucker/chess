@@ -45,6 +45,13 @@ export function goBack(router: ImperativeRouter, fallback: Href, next?: Href) {
 }
 
 /**
+ * Home, to the openings page at the start: back down the stack to it when it
+ * is underneath, else in this page's place. The start loads nothing, so the
+ * transition never holds the page being left.
+ */
+export const goHome = () => router.dismissTo('/');
+
+/**
  * A header back button's press: back to the page under this one, as
  * `goBack` goes, but past any history this page keeps of its own, such as
  * the lines a lesson's page moved through, which the router's Back steps

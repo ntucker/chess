@@ -1,12 +1,11 @@
 import { Inline, Pressable, Separator, Text } from '@reactive/silk-native';
-import { router } from 'expo-router';
 import { Image, View } from 'react-native';
 
 import { BackButton, type BackStep } from '@/components/BackButton';
 import { Eyebrow } from '@/components/Eyebrow';
 import { HeaderButton } from '@/components/HeaderButton';
 import { LichessAccount } from '@/components/LichessAccount';
-import { usePushUnlessNavigating } from '@/components/navigation';
+import { goHome, usePushUnlessNavigating } from '@/components/navigation';
 import { CHEVRON_WIDTH, type Destination, PlaceLink } from '@/components/PlaceLink';
 import { SourceLink } from '@/components/SourceLink';
 import { ThemeSwitch } from '@/components/ThemeSwitch';
@@ -59,9 +58,9 @@ export interface NarrowButton {
 /**
  * The wordmark (the logo, which starts over or leads home, the name in the
  * display serif, and the tagline), with the theme button and a link to the
- * source at the far end. On a narrow page it's
- * one slim row: a smaller logo, the page's `place` (or the name, when there
- * is none), and no tagline. A page on top of another starts with a back button.
+ * source at the far end. On a narrow page it's one slim row: a smaller logo,
+ * the page's `place` (or the name, when there is none), and no tagline. A
+ * page on top of another starts with a back button.
  */
 export function Header({
   place,
@@ -136,12 +135,8 @@ export function Header({
   );
 }
 
-/**
- * The logo's press where the page can't start over: home, to the openings
- * page at the start, down the stack to it where a page on top keeps it
- * underneath, else in this page's place.
- */
-const HOME = { role: 'link', label: 'Home', onPress: () => router.dismissTo('/') } as const;
+/** The logo's press where the page can't start over. */
+const HOME = { role: 'link', label: 'Home', onPress: goHome } as const;
 
 /** The header's Import icon: opens the page that imports a game to review. */
 function ImportButton() {

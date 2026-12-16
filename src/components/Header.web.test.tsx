@@ -55,6 +55,12 @@ const buttonParts = (props: Parameters<typeof Header>[0]) =>
     ),
   );
 
+/** The labels of the header's buttons and links. */
+const labels = (props: Parameters<typeof Header>[0]) =>
+  withHeader(props, (host) =>
+    [...host.querySelectorAll('[aria-label]')].map((element) => element.getAttribute('aria-label')),
+  );
+
 /** The narrow part around the header's theme button. */
 const themePart = (props: Parameters<typeof Header>[0]) =>
   withHeader(props, (host) => partOf(host.querySelector('[aria-label^="Theme:"]')));
@@ -64,11 +70,11 @@ describe('Header', () => {
     expect(buttonParts({})).toEqual({ 'Source code on GitHub': undefined });
   });
 
-  it('makes the logo a start-over button only where the page can start over', () => {
-    expect(buttonParts({ onRestart: () => {} })).toEqual({
-      'Source code on GitHub': undefined,
-      'Start over': undefined,
-    });
+  it('makes the logo Start over where the page can start over, else Home', () => {
+    expect(labels({ onRestart: () => {} })).toEqual(expect.arrayContaining(['Start over']));
+    expect(labels({ onRestart: () => {} })).not.toContain('Home');
+    expect(labels({})).toEqual(expect.arrayContaining(['Home']));
+    expect(labels({})).not.toContain('Start over');
   });
 
   it('starts over when the logo is pressed', () => {
@@ -82,11 +88,14 @@ describe('Header', () => {
 
   it("leads home from the logo where the page can't start over", () => {
     const dismissTo = jest.spyOn(router, 'dismissTo').mockImplementation(() => {});
-    withHeader({}, (host) =>
-      act(() => (host.querySelector('[aria-label="Home"]') as HTMLElement).click()),
-    );
-    expect(dismissTo).toHaveBeenCalledWith('/');
-    dismissTo.mockRestore();
+    try {
+      withHeader({}, (host) =>
+        act(() => (host.querySelector('[aria-label="Home"]') as HTMLElement).click()),
+      );
+      expect(dismissTo).toHaveBeenCalledWith('/');
+    } finally {
+      dismissTo.mockRestore();
+    }
   });
 
   it("leads with a back button that takes the page's own step back", () => {
