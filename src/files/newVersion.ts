@@ -93,5 +93,5 @@ export function reload() {
 /** Loads the home page afresh, from the site's newest build: a reload, which skips a cached page. */
 export function reloadHome() {
   history.replaceState(null, '', `${BASE_PATH}/`);
-  location.reload();
+  reload();
 }
