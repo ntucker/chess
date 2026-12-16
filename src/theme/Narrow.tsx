@@ -3,6 +3,7 @@ import {
   createContext,
   type ReactNode,
   use,
+  useLayoutEffect,
   useMemo,
   useRef,
   useSyncExternalStore,
@@ -234,18 +235,28 @@ const FADING_EDGE = { start: 0, end: NARROW_PX.fade };
  * an end stops there rather than scroll the panel on. It holds still as it
  * resizes, and a row in it can ask to stay in view (`useKeepInView`,
  * `keeperOfRows`); a change to its own content, such as a branch folding,
- * leaves where it is scrolled to alone.
+ * leaves where it is scrolled to alone, and new content (`startOver`) shows
+ * from its top.
  */
 export function FadingScroll({
   style,
   contentStyle,
+  startOver,
   children,
 }: {
   readonly style?: Style;
   readonly contentStyle?: Style;
+  /** What its content tells, such as a position's moves: a new one scrolls back to the top. */
+  readonly startOver?: string;
   readonly children: ReactNode;
 }) {
   const { keeper, scrollProps } = useKeeper(NARROW_PX.fade);
+  const shown = useRef(startOver);
+  useLayoutEffect(() => {
+    if (shown.current === startOver) return;
+    shown.current = startOver;
+    keeper.restart();
+  }, [keeper, startOver]);
   return (
     <ScrollView
       style={[PANE_FADE, style]}

@@ -126,13 +126,20 @@ export function PhoneLesson({
       {moves || ideaPane ? (
         <PointingArea onLeave={model.onLeave} style={styles.panes}>
           {moves ? (
-            <FadingScroll style={[ideaPane ? styles.moves : styles.pane, styles.bleed]}>
+            <FadingScroll
+              style={[ideaPane ? styles.moves : styles.pane, styles.bleed]}
+              startOver={model.position}
+            >
               <CandidateList {...moves} density="compact" />
             </FadingScroll>
           ) : null}
           {moves && ideaPane ? <Separator orientation="vertical" style={styles.hairline} /> : null}
           {ideaPane ? (
-            <FadingScroll style={styles.pane} contentStyle={styles.idea}>
+            <FadingScroll
+              style={styles.pane}
+              contentStyle={styles.idea}
+              startOver={`${model.position} ${idea?.title}`}
+            >
               {ideaPane}
             </FadingScroll>
           ) : null}

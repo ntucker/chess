@@ -155,6 +155,7 @@ function NextMove({ model }: { readonly model: LessonScreenModel }) {
           <FadingScroll
             style={[styles.moves, moves && { minHeight: comfortableFloor(moves, 2) }]}
             contentStyle={sections}
+            startOver={model.position}
           >
             {trap ? <TrapCard {...trap} /> : null}
             {cue ? <CueCard {...cue} /> : null}
@@ -163,7 +164,7 @@ function NextMove({ model }: { readonly model: LessonScreenModel }) {
           </FadingScroll>
         ) : null}
         {idea ? (
-          <FadingScroll style={styles.idea}>
+          <FadingScroll style={styles.idea} startOver={`${model.position} ${idea.title}`}>
             <IdeaCard {...idea} density="comfortable" />
           </FadingScroll>
         ) : shownAside ? (

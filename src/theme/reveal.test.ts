@@ -63,6 +63,19 @@ describe('keeperOfRows', () => {
     expect(view.scrollTop).toBe(250);
   });
 
+  it('goes back to the top for new content, letting its row go', () => {
+    const { view, row } = pane(500, 200);
+    const keeper = keeperOfRows(FADE);
+    keeper.attach(view);
+    keeper.resized(200);
+    keeper.show(row(400));
+    keeper.restart();
+    expect(view.scrollTop).toBe(0);
+    // The row let go: a resize no longer scrolls to it.
+    keeper.resized(150);
+    expect(view.scrollTop).toBe(0);
+  });
+
   it('holds what it shows still on screen as a card above shrinks it, keeping the row whole', () => {
     const { view, row } = pane(500, 200);
     const keeper = keeperOfRows(FADE);

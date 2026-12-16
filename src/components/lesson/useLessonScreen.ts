@@ -152,6 +152,8 @@ export interface LessonScreenModel {
    * narrow page to show in the idea pane's place.
    */
   readonly aside: ComponentProps<typeof IdeaAside> | null;
+  /** The position shown: its moves and idea start again when it changes. */
+  readonly position: PositionKey;
   /** The moves the learner can point at: the guide's, else past it Stockfish's. */
   readonly moves: Omit<ComponentProps<typeof CandidateList>, 'density'> | null;
   /** The notes of the position, or of the candidate pointed at. */
@@ -508,6 +510,7 @@ export function useLessonScreen({
     share: { href: started ? positionHref(game.moves, game.ply, learner, id, played) : undefined },
     link: gameLink(played?.from),
     aside,
+    position: view.key,
     moves,
     idea: ideaCard
       ? {

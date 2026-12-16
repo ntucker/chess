@@ -59,6 +59,8 @@ export interface Keeper {
   readonly scrolled: (y: number) => void;
   /** Its scroll view's layout, `height` tall. */
   readonly resized: (height: number) => void;
+  /** Lets its row go and goes back to the top, for content that starts again. */
+  readonly restart: () => void;
   /** How far it and the scroll views around it are scrolled, all told: what moved their content on screen. */
   readonly scrollOffset: () => number;
 }
@@ -136,6 +138,10 @@ export function keeperOfRows(fade: number, around?: Keeper): Keeper {
       view = instance;
       top = instance?.scrollTop ?? 0;
       edge = undefined;
+    },
+    restart: () => {
+      letGo();
+      scrollTo(0);
     },
     scrolled: (y) => {
       // Scrolled by the learner, not to where it was asked: the row goes where they take it.
