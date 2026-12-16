@@ -33,7 +33,7 @@ import { replaceGoneWebView } from '@/components/webViewGone';
 import type { EvaluationEngine } from '@/evaluation/evaluation';
 import { colorName, opposite } from '@/game/replay';
 import type { Game } from '@/game/useGame';
-import { narrowLength, narrowStyles, type ScrollingPart } from '@/theme/narrow';
+import { narrowCalc, narrowLength, narrowStyles, type ScrollingPart } from '@/theme/narrow';
 import {
   NarrowOnly,
   NarrowScroll,
@@ -96,12 +96,19 @@ export function Stage({
   const maxWidth = panel ? WIDE_STAGE_MAX : STAGE_MAX;
   return (
     <Page title={title} header={header} maxWidth={maxWidth} fillsWindow footer={footer}>
-      <View {...part('stage', [styles.stage, { maxWidth }, fitted && styles.grow])}>
+      <View
+        {...part('stage', [
+          styles.stage,
+          { maxWidth },
+          panel && wideStageLimit(foot, fit),
+          fitted && styles.grow,
+        ])}
+      >
         <View
           {...part('board-column', [
             styles.boardColumn,
             foot ? styles.footLimit : styles.limit,
-            fit,
+            fit && { maxWidth: fit.limit },
           ])}
         >
           {board}
@@ -366,10 +373,35 @@ const WIDE_PROGRAM_MAX = narrowLength('wide-program-max', 2 * PROGRAM_MAX + PROG
 const WIDE_STAGE_MAX = BOARD_COLUMN_MAX + STAGE_GAP + WIDE_PROGRAM_MAX.wide;
 /** The height above a fitted program, level with the opponent's name bar, that it may draw in. */
 export const PROGRAM_ABOVE = { height: PLAYER_BAR_HEIGHT.names.wide, gap: BOARD_COLUMN_GAP };
-/** The board column's width limit off the web, from the window's height; on the web, none to add. */
+/**
+ * The board column's width limit off the web, from the window's height, and
+ * the lengths of the page; on the web, none to add.
+ */
 function useBoardFit(foot: boolean) {
   const viewport = useNarrowViewport();
-  return viewport && { maxWidth: boardColumnLimit(viewport.height, viewport.px, foot) };
+  return (
+    viewport && { limit: boardColumnLimit(viewport.height, viewport.px, foot), px: viewport.px }
+  );
+}
+
+/**
+ * Around a wide program, the stage holds the program's limit: the board
+ * column at its limit, the gap, and the program at its widest, so each row
+ * caps one growing child. Given two that both reach their limits, Yoga
+ * (React Native's layout, yoga-layout 3.2.1) hands the second all the room
+ * the first couldn't take, overruns the row and shrinks both below their
+ * widths: a 1280×800 tablet drew a 170dp board. One limit lays out as a
+ * browser does, so the web takes the same rule.
+ */
+function wideStageLimit(foot: boolean, fit: ReturnType<typeof useBoardFit>) {
+  return {
+    maxWidth: fit
+      ? fit.limit + STAGE_GAP + fit.px(WIDE_PROGRAM_MAX)
+      : narrowCalc(
+          `${boardColumnLimitCss(foot)} + ${STAGE_GAP}px + ${WIDE_PROGRAM_MAX.css}`,
+          WIDE_STAGE_MAX,
+        ),
+  };
 }
 /** How far the column is raised so the program lines up beside it (see below). */
 const COLUMN_RAISE = BOARD_OFFSET.minus(WRAPPED_GAP);
@@ -423,7 +455,8 @@ const STYLES = narrowStyles((px) => ({
     maxWidth: PROGRAM_MAX,
     marginTop: px(WRAPPED_GAP),
   },
-  wideProgram: { maxWidth: px(WIDE_PROGRAM_MAX) },
+  // Its limit is the stage's (`wideStageLimit`).
+  wideProgram: { maxWidth: '100%' },
   // The gap above is the foot's own: PROGRAM_FOOT is the two together.
   programFoot: { width: '100%', height: px(PROGRAM_FOOT), paddingTop: px(WRAPPED_GAP) },
 }));
