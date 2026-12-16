@@ -169,7 +169,7 @@ function LessonScreen({ id, onPlayAs, ...input }: Omit<LessonScreenInput, 'picke
   return (
     <Stage
       paged
-      fitted={!phone}
+      panel={phone ? 'wide' : 'fitted'}
       title={model.title}
       header={{
         ...model.header,
@@ -280,6 +280,8 @@ function LessonLoading({
       header={{ place: { name: eyebrow }, placeBesideName: true }}
       board={<BoardColumnPlaceholder still={still} />}
       program={<LoadingProgram eyebrow={eyebrow} label={LOADING.detail} />}
+      // As wide as the lesson's, which it can't know is fitted before there's a window.
+      panel="wide"
     />
   );
 }

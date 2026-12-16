@@ -59,15 +59,17 @@ interface StageProps {
   /** Whether a phone's panel holds pages (`PhonePages`), which fade their own feet, so it doesn't. */
   readonly paged?: boolean;
   /**
-   * A wide page's panel that takes the board column's height, from the
-   * board's top to the column's foot (the window's, where the board leaves
-   * room under it), and no more, so whatever scrolls
-   * scrolls inside it and the board stays in view. It may widen to two
-   * columns (`FITTED_PROGRAM_MAX`), and draw above its top, level with the
-   * opponent's name bar (`PROGRAM_ABOVE`). Only a screen that knows its
-   * layout is wide (`useLayout`) asks for it.
+   * A panel that may widen, on a wide page, to two columns
+   * (`WIDE_PROGRAM_MAX`), the stage and its header with it: `wide`, which
+   * pre-renders, so a page that loads into a `fitted` one keeps its frame.
+   * `fitted` also takes the board column's height, from the board's top to
+   * the column's foot (the window's, where the board leaves room under it),
+   * and no more, so whatever scrolls scrolls inside it and the board stays
+   * in view; it may draw above its top, level with the opponent's name bar
+   * (`PROGRAM_ABOVE`). Only a screen that knows its layout is wide
+   * (`useLayout`) asks for `fitted`.
    */
-  readonly fitted?: boolean;
+  readonly panel?: 'wide' | 'fitted';
 }
 
 /**
@@ -84,13 +86,14 @@ export function Stage({
   footer,
   programFoot,
   paged = false,
-  fitted = false,
+  panel,
 }: StageProps) {
   const styles = useNarrowStyles(STYLES);
   const part = useNarrowPart();
   const foot = Boolean(programFoot);
   const fit = useBoardFit(foot);
-  const maxWidth = fitted ? FITTED_STAGE_MAX : STAGE_MAX;
+  const fitted = panel === 'fitted';
+  const maxWidth = panel ? WIDE_STAGE_MAX : STAGE_MAX;
   return (
     <Page title={title} header={header} maxWidth={maxWidth} fillsWindow footer={footer}>
       <View {...part('stage', [styles.stage, { maxWidth }, fitted && styles.grow])}>
@@ -105,11 +108,14 @@ export function Stage({
         </View>
         {fitted ? (
           // Stretched to the column's height; what it holds, laid over it, adds none.
-          <View style={[styles.program, styles.fittedProgram]}>
+          <View style={[styles.program, styles.wideProgram]}>
             <View style={StyleSheet.absoluteFill}>{program}</View>
           </View>
         ) : (
-          <NarrowScroll part={PROGRAM_PARTS[`${paged}`][`${foot}`]} style={styles.program}>
+          <NarrowScroll
+            part={PROGRAM_PARTS[`${paged}`][`${foot}`]}
+            style={[styles.program, panel && styles.wideProgram]}
+          >
             {program}
           </NarrowScroll>
         )}
@@ -350,14 +356,14 @@ function BoardFrame({
 const EVALUATION_BAR_WIDTH = narrowLength('evaluation-width', 22);
 /** The program's largest width. */
 const PROGRAM_MAX = 400;
-/** Wide enough for the board and the program at their largest: the header's width on a page with no fitted program. */
+/** Wide enough for the board and the program at their largest: the header's width on a page with no wide panel. */
 export const STAGE_MAX = BOARD_COLUMN_MAX + STAGE_GAP + PROGRAM_MAX;
-/** Space between a fitted program's two columns. */
+/** Space between a wide program's two columns. */
 export const PROGRAM_COLUMN_GAP = 32;
-/** A fitted program's largest width: two columns, each as wide as a program, and the gap. */
-const FITTED_PROGRAM_MAX = 2 * PROGRAM_MAX + PROGRAM_COLUMN_GAP;
-/** The stage, and its header, around a fitted program. */
-const FITTED_STAGE_MAX = BOARD_COLUMN_MAX + STAGE_GAP + FITTED_PROGRAM_MAX;
+/** A wide program's largest width: two columns, each as wide as a program, and the gap; one on a narrow page. */
+const WIDE_PROGRAM_MAX = narrowLength('wide-program-max', 2 * PROGRAM_MAX + PROGRAM_COLUMN_GAP);
+/** The stage, and its header, around a wide program. */
+const WIDE_STAGE_MAX = BOARD_COLUMN_MAX + STAGE_GAP + WIDE_PROGRAM_MAX.wide;
 /** The height above a fitted program, level with the opponent's name bar, that it may draw in. */
 export const PROGRAM_ABOVE = { height: PLAYER_BAR_HEIGHT.names.wide, gap: BOARD_COLUMN_GAP };
 /** The board column's width limit off the web, from the window's height; on the web, none to add. */
@@ -417,7 +423,7 @@ const STYLES = narrowStyles((px) => ({
     maxWidth: PROGRAM_MAX,
     marginTop: px(WRAPPED_GAP),
   },
-  fittedProgram: { maxWidth: FITTED_PROGRAM_MAX },
+  wideProgram: { maxWidth: px(WIDE_PROGRAM_MAX) },
   // The gap above is the foot's own: PROGRAM_FOOT is the two together.
   programFoot: { width: '100%', height: px(PROGRAM_FOOT), paddingTop: px(WRAPPED_GAP) },
 }));

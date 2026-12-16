@@ -40,7 +40,7 @@ const TABS_CLEARANCE = 16;
 const COLUMNS_LEAST = LESSON_WIDTH.least + PROGRAM_COLUMN_GAP + OPPORTUNITIES_LEAST;
 
 /**
- * The lesson's panel beside the board (Stage's `fitted`), as tall as the
+ * The lesson's panel beside the board (Stage's `fitted` panel), as tall as the
  * board and its bar, so nothing in it pushes the board away. Its column
  * splits the height between the next move (any card, the moves, the idea)
  * and the scoresheet, each scrolling on its own. The opportunities are a
