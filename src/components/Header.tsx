@@ -74,14 +74,11 @@ export function Header({
 }: HeaderProps) {
   const styles = useNarrowStyles(STYLES);
   const part = useNarrowPart();
-  const logoStyle: ComponentProps<typeof Pressable>['style'] = ({ pressed, hovered }) => [
-    styles.logoButton,
-    (pressed || hovered) && styles.dimmed,
-  ];
-  const logo = (
+  // Dimmed in the image, not by a style function: `HomeLink`'s `Link asChild` drops one.
+  const logo: ComponentProps<typeof Pressable>['children'] = ({ pressed, hovered }) => (
     <Image
       source={require('@/assets/images/logo-mark.png')}
-      style={styles.logo}
+      style={[styles.logo, (pressed || hovered) && styles.dimmed]}
       accessibilityIgnoresInvertColors
     />
   );
@@ -95,13 +92,13 @@ export function Header({
             accessibilityLabel="Start over"
             // Not the press event: `onRestart` takes nothing.
             onPress={() => onRestart()}
-            style={logoStyle}
+            style={styles.logoButton}
           >
             {logo}
           </Pressable>
         ) : (
           <HomeLink>
-            <Pressable accessibilityRole="link" accessibilityLabel="Home" style={logoStyle}>
+            <Pressable accessibilityRole="link" accessibilityLabel="Home" style={styles.logoButton}>
               {logo}
             </Pressable>
           </HomeLink>
