@@ -203,6 +203,10 @@ describe('the mode', () => {
     expect(radio('Practice')).toBeUndefined();
     expect(host.querySelector('[aria-label="Settings"]')).not.toBeNull();
     expect(onRoom).toHaveBeenLastCalledWith('none');
+    // The gear alone takes half the room, not two thirds: 100px of it is the same room as 133px with the mode.
+    layOut(100);
+    expect(onRoom).toHaveBeenLastCalledWith('icons');
+    layOut(80);
     layOut(300);
     expect(onRoom).toHaveBeenLastCalledWith('labels');
   });

@@ -93,7 +93,7 @@ export function BarControls({
   return (
     <View
       style={[styles.bar, room === 'none' && styles.barGear]}
-      onLayout={(event) => onRoom(modeRoom(event.nativeEvent.layout.width))}
+      onLayout={(event) => onRoom(modeRoom(sharedRoom(event.nativeEvent.layout.width, room)))}
     >
       {room === 'none' ? null : (
         <View style={room === 'labels' && styles.barMode}>
@@ -124,14 +124,25 @@ const ICONS_WIDTH = iconsOnlyWidth(MODES.length) + GEAR_ROOM;
 
 /** How the mode fits the player's bar: labelled, as icons, or not at all (the settings hold it). */
 export type ModeRoom = 'labels' | 'icons' | 'none';
-const modeRoom = (width: number): ModeRoom =>
-  width >= LABELLED_WIDTH ? 'labels' : width >= ICONS_WIDTH ? 'icons' : 'none';
+
+/**
+ * How much the bar grows against the name's 1 (PlayerBar's `names`): two
+ * parts with the mode, and one with the gear alone, which leaves the name half.
+ */
+const growth = (room: ModeRoom) => (room === 'none' ? 1 : 2);
+/** The room the bar shares with the name, from the bar's width as `room` lays it out. */
+const sharedRoom = (width: number, room: ModeRoom) => (width * (growth(room) + 1)) / growth(room);
+/** How the mode fits the room the bar and name share: the same for any `room` it was measured in. */
+function modeRoom(shared: number): ModeRoom {
+  const bar = (shared * growth('labels')) / (growth('labels') + 1);
+  return bar >= LABELLED_WIDTH ? 'labels' : bar >= ICONS_WIDTH ? 'icons' : 'none';
+}
 
 const styles = StyleSheet.create({
   controls: { gap: 14 },
-  // Two parts of the room to the name's one, its controls at the end, and never less than the gear.
+  // Its share of the room (`growth`), its controls at the end, and never less than the gear.
   bar: {
-    flexGrow: 2,
+    flexGrow: growth('labels'),
     flexShrink: 1,
     flexBasis: 0,
     minWidth: GEAR_ROOM,
@@ -141,9 +152,6 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   barMode: { width: MODE_WIDTH },
-  // With the gear alone, half the room, so the name gets the other half. The
-  // mode comes back only once that half fits its icons: a third more room
-  // than it left at, so the bar can't flip between the two.
-  barGear: { flexGrow: 1 },
+  barGear: { flexGrow: growth('none') },
   toggles: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 24, rowGap: 10 },
 });
