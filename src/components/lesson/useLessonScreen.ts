@@ -154,6 +154,8 @@ export interface LessonScreenModel {
   readonly aside: ComponentProps<typeof IdeaAside> | null;
   /** The moves the learner can point at: the guide's, else past it Stockfish's. */
   readonly moves: Omit<ComponentProps<typeof CandidateList>, 'density'> | null;
+  /** How many of the `moves` rows the list draws, for a layout that keeps room for some. */
+  readonly movesShown: number;
   /** The notes of the position, or of the candidate pointed at. */
   readonly idea: Omit<ComponentProps<typeof IdeaCard>, 'density'> | null;
   readonly trap: ComponentProps<typeof TrapCard> | null;
@@ -507,6 +509,7 @@ export function useLessonScreen({
     link: gameLink(played?.from),
     aside,
     moves,
+    movesShown: listed.length,
     idea: ideaCard
       ? {
           lesson,

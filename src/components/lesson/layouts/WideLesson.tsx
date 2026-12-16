@@ -132,21 +132,28 @@ export function WideLesson({ model }: { readonly model: LessonScreenModel }) {
 
 /**
  * The next move: any trap's warning or cue's card and the moves, scrolling
- * together, over the idea. Short of room, the moves give theirs up first,
- * down to two replies; then the idea scrolls, its first note on top. Only a failure or the offer of a review shows above them; the
- * cards, the name bars and the board tell the rest of the headline.
+ * together, over the idea. The moves take their height, up to most of the
+ * room but never under two rows; the idea takes the rest, scrolling past it
+ * with its first note on top. Pointing at a move changes the idea, never
+ * the moves' room.
+ * Above them only a failure, the offer of a review, and a headline that is
+ * all news (Practice's verdict, a line's end) show, its title a line with
+ * its detail in a tip; the cards, the name bars and the board tell the rest.
  */
 function NextMove({ model }: { readonly model: LessonScreenModel }) {
-  const { trap, cue, opportunity, moves, idea, aside } = model;
+  const { trap, cue, opportunity, moves, idea, aside, headline } = model;
   const sections = useSections();
+  const asideShown = !idea && !!aside;
+  const told = model.status.news === undefined && !trap && !cue && !opportunity && !asideShown;
   return (
     <View style={[styles.nextMove, sections]}>
       <LessonHeadline model={model} quiet />
+      {told ? <Told title={headline.title.replace(/\.$/, '')} detail={headline.detail} /> : null}
       {/* Leaving a row for the idea keeps its preview, so its notes can be pointed at. */}
       <PointingArea onLeave={model.onLeave} style={[styles.pointing, sections]}>
         {trap || cue || opportunity || moves ? (
           <FadingScroll
-            style={[styles.moves, moves && { minHeight: movesFloor(moves.candidates.length) }]}
+            style={[styles.moves, moves && { minHeight: movesFloor(model.movesShown) }]}
             contentStyle={sections}
           >
             {trap ? <TrapCard {...trap} /> : null}
@@ -160,14 +167,23 @@ function NextMove({ model }: { readonly model: LessonScreenModel }) {
             <IdeaCard {...idea} density="comfortable" />
           </FadingScroll>
         ) : aside ? (
-          // The quiet headline tells it to screen readers.
-          <View aria-hidden>
-            <HeadingTip tip={aside.detail} style={styles.aside}>
-              <Eyebrow>{aside.title}</Eyebrow>
-            </HeadingTip>
-          </View>
+          <Told {...aside} />
         ) : null}
       </PointingArea>
+    </View>
+  );
+}
+
+/**
+ * A headline's title as an eyebrow, its detail in a tip: the quiet headline
+ * tells both to screen readers.
+ */
+function Told({ title, detail }: { readonly title: string; readonly detail: string }) {
+  return (
+    <View aria-hidden>
+      <HeadingTip tip={detail} style={styles.told}>
+        <Eyebrow>{title}</Eyebrow>
+      </HeadingTip>
     </View>
   );
 }
@@ -212,12 +228,12 @@ const styles = StyleSheet.create({
   // Shares of the column's height, whatever each holds: the next move needs the room more.
   nextMove: share(62),
   scoresheet: share(38),
-  pointing: { flexGrow: 1, flexShrink: 1, minHeight: 0 },
-  // At their height, down to their floor (`movesFloor`) before the idea gives up any: the weight
-  // makes them take nearly all the shrinking. React Native Web's scroll views grow unless told.
-  moves: { flexGrow: 0, flexShrink: 1000 },
-  // At its height, then scrolling once the moves are at their floor.
-  idea: { flexGrow: 0, flexShrink: 1, minHeight: 0 },
+  pointing: { flexGrow: 1, flexShrink: 1, minHeight: 0, overflow: 'hidden' },
+  // At their height, up to most of the room but never under their floor (`movesFloor`), which wins.
+  // React Native Web's scroll views grow unless told.
+  moves: { flexGrow: 0, flexShrink: 1, maxHeight: '60%' },
+  // The rest, whatever it holds, so pointing at a move never moves the rows.
+  idea: { flexGrow: 1, flexShrink: 1, flexBasis: 0, minHeight: 0 },
   // As wide as its words, so its tip opens over them alone.
-  aside: { alignSelf: 'flex-start' },
+  told: { alignSelf: 'flex-start' },
 });

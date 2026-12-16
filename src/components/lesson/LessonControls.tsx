@@ -107,15 +107,17 @@ const MODE_WIDTH = 184;
 const GEAR_ROOM = HEADER_BUTTON_SIZE.wide + 4;
 /** The least room for the labelled mode and the gear. */
 const LABELLED_WIDTH = MODE_WIDTH + GEAR_ROOM;
+/** The mode as icons, as drawn on the web: the least room it takes, past which the name gives way. */
+const ICONS_WIDTH = 80;
 
 const styles = StyleSheet.create({
   controls: { gap: 14 },
-  // Three parts of the room to the name's one, its controls at the end.
+  // Three parts of the room to the name's one, its controls at the end, and never less than the icons and the gear.
   bar: {
     flexGrow: 3,
     flexShrink: 1,
     flexBasis: 0,
-    minWidth: 0,
+    minWidth: ICONS_WIDTH + GEAR_ROOM,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'flex-end',

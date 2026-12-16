@@ -60,7 +60,8 @@ interface StageProps {
   readonly paged?: boolean;
   /**
    * A wide page's panel that takes the board column's height, from the
-   * board's top to the column's foot, and no more, so whatever scrolls
+   * board's top to the column's foot (the window's, where the board leaves
+   * room under it), and no more, so whatever scrolls
    * scrolls inside it and the board stays in view. It may widen to two
    * columns (`FITTED_PROGRAM_MAX`), and draw above its top, level with the
    * opponent's name bar (`PROGRAM_ABOVE`). Only a screen that knows its
@@ -92,7 +93,7 @@ export function Stage({
   const maxWidth = fitted ? FITTED_STAGE_MAX : STAGE_MAX;
   return (
     <Page title={title} header={header} maxWidth={maxWidth} fillsWindow footer={footer}>
-      <View {...part('stage', [styles.stage, { maxWidth }])}>
+      <View {...part('stage', [styles.stage, { maxWidth }, fitted && styles.grow])}>
         <View
           {...part('board-column', [
             styles.boardColumn,
@@ -379,6 +380,8 @@ const COLUMN_RAISE = BOARD_OFFSET.minus(WRAPPED_GAP);
 // The two start from their widths, not a flexBasis (NATIVE_PARTS in narrow.ts says why).
 const STYLES = narrowStyles((px) => ({
   fill: { flex: 1 },
+  // A fitted stage runs to the window's foot, its panel with it, where the board leaves room under it.
+  grow: { flexGrow: 1 },
   stage: {
     width: '100%',
     flexDirection: 'row',

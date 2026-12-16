@@ -27,8 +27,8 @@ interface Props extends ComponentProps<typeof LessonControls> {
 }
 
 /**
- * The lesson's settings, in a sheet: the lichess account and the theme
- * beside its title, then the side the learner plays, the lesson's switches,
+ * The lesson's settings, in a sheet: on a phone the lichess account and the
+ * theme beside its title, then the side the learner plays, the lesson's switches,
  * the opponent's strength, the sources, and links to the source code and the
  * licenses. A phone's header opens it; a wide page's gear beside the mode,
  * which the player's bar holds there (`modeInBar`).
@@ -39,11 +39,14 @@ export function LessonSettings({ open, onClose, learner, onPlayAs, sources, ...c
     <Sheet
       open={open}
       title="Settings"
+      // A wide page's header shows them already.
       aside={
-        <Inline gap="2" align="center" wrap="nowrap">
-          <LichessAccount />
-          <ThemeChoice />
-        </Inline>
+        controls.modeInBar ? undefined : (
+          <Inline gap="2" align="center" wrap="nowrap">
+            <LichessAccount />
+            <ThemeChoice />
+          </Inline>
+        )
       }
       onClose={onClose}
     >

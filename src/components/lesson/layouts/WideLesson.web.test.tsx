@@ -45,7 +45,10 @@ const opportunities = (guide?: string) => ({
 });
 const model = (guide?: string | null, mode = 'explore') =>
   ({
-    moves: { candidates: [] },
+    moves: {},
+    movesShown: 2,
+    status: { news: 'none' },
+    headline: { title: 'Your move.', detail: 'Play here.' },
     settings: { mode },
     idea: {},
     share: {},
@@ -154,5 +157,21 @@ describe('WideLesson', () => {
     layOut(500);
     expect(host.querySelector('[role="tablist"]')).toBeNull();
     expect(host.textContent).not.toContain('placeholder');
+  });
+
+  it("draws a headline that is all news as a line, its detail in a tip, and not one that isn't", () => {
+    const told = (status: object) => {
+      render({
+        ...model(),
+        status,
+        headline: { title: 'Line complete.', detail: 'A clean run.' },
+      } as LessonScreenModel);
+      layOut(800);
+      return [...host.querySelectorAll('[aria-hidden="true"]')].some(
+        (element) => element.textContent === 'Line completeA clean run.',
+      );
+    };
+    expect(told({})).toBe(true);
+    expect(told({ news: 'none' })).toBe(false);
   });
 });
