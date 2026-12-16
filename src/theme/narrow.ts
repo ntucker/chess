@@ -60,8 +60,6 @@ export const NARROW_PX = {
   'program-foot': 60,
   /** Space between a side's openings in the opening list (OpeningList.tsx): a closed one is a single row, so a phone packs them close. */
   'opening-gap': 4,
-  /** A wide panel's largest width (Stage.tsx): two columns beside the board, one under it. */
-  'wide-program-max': 400,
   /** The fade at the bottom of the panel (`NarrowScroll`), and of a pane that scrolls in it (`FadingScroll`, both in Narrow.tsx). */
   fade: 16,
 } as const;
@@ -236,6 +234,8 @@ const PROGRAM = {
   flexBasis: 'auto',
   height: 0,
   width: '100%',
+  // One program's width (Stage.tsx's PROGRAM_MAX), a wide one's too.
+  maxWidth: 400,
 } as const satisfies ViewStyle;
 
 const PROGRAM_PART = { ...PROGRAM, minHeight: PROGRAM_FLOOR } as const satisfies ViewStyle;

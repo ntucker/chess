@@ -99,8 +99,7 @@ export function Stage({
       <View
         {...part('stage', [
           styles.stage,
-          { maxWidth },
-          panel && wideStageLimit(foot, fit),
+          { maxWidth: panel ? wideStageMax(foot, fit) : maxWidth },
           fitted && styles.grow,
         ])}
       >
@@ -108,7 +107,7 @@ export function Stage({
           {...part('board-column', [
             styles.boardColumn,
             foot ? styles.footLimit : styles.limit,
-            fit && { maxWidth: fit.limit },
+            fit !== undefined && { maxWidth: fit },
           ])}
         >
           {board}
@@ -367,41 +366,35 @@ const PROGRAM_MAX = 400;
 export const STAGE_MAX = BOARD_COLUMN_MAX + STAGE_GAP + PROGRAM_MAX;
 /** Space between a wide program's two columns. */
 export const PROGRAM_COLUMN_GAP = 32;
-/** A wide program's largest width: two columns, each as wide as a program, and the gap; one on a narrow page. */
-const WIDE_PROGRAM_MAX = narrowLength('wide-program-max', 2 * PROGRAM_MAX + PROGRAM_COLUMN_GAP);
+/**
+ * A wide program's largest width: two columns, each as wide as a program, and
+ * the gap. A narrow page holds it to one (narrow.ts's `program` parts).
+ */
+const WIDE_PROGRAM_MAX = 2 * PROGRAM_MAX + PROGRAM_COLUMN_GAP;
 /** The stage, and its header, around a wide program. */
-const WIDE_STAGE_MAX = BOARD_COLUMN_MAX + STAGE_GAP + WIDE_PROGRAM_MAX.wide;
+const WIDE_STAGE_MAX = BOARD_COLUMN_MAX + STAGE_GAP + WIDE_PROGRAM_MAX;
 /** The height above a fitted program, level with the opponent's name bar, that it may draw in. */
 export const PROGRAM_ABOVE = { height: PLAYER_BAR_HEIGHT.names.wide, gap: BOARD_COLUMN_GAP };
-/**
- * The board column's width limit off the web, from the window's height, and
- * the lengths of the page; on the web, none to add.
- */
+/** The board column's width limit off the web, from the window's height; on the web, none to add. */
 function useBoardFit(foot: boolean) {
   const viewport = useNarrowViewport();
-  return (
-    viewport && { limit: boardColumnLimit(viewport.height, viewport.px, foot), px: viewport.px }
-  );
+  return viewport ? boardColumnLimit(viewport.height, viewport.px, foot) : undefined;
 }
 
 /**
  * Around a wide program, the stage holds the program's limit: the board
  * column at its limit, the gap, and the program at its widest, so each row
  * caps one growing child. Given two that both reach their limits, Yoga
- * (React Native's layout, yoga-layout 3.2.1) hands the second all the room
- * the first couldn't take, overruns the row and shrinks both below their
- * widths: a 1280×800 tablet drew a 170dp board. One limit lays out as a
- * browser does, so the web takes the same rule.
+ * (React Native's layout) hands the second all the room the first couldn't
+ * take, overruns the row and shrinks both below their widths: a 1280×800
+ * tablet drew a 170dp board. One limit lays out as a browser does, so the web
+ * takes the same rule.
  */
-function wideStageLimit(foot: boolean, fit: ReturnType<typeof useBoardFit>) {
-  return {
-    maxWidth: fit
-      ? fit.limit + STAGE_GAP + fit.px(WIDE_PROGRAM_MAX)
-      : narrowCalc(
-          `${boardColumnLimitCss(foot)} + ${STAGE_GAP}px + ${WIDE_PROGRAM_MAX.css}`,
-          WIDE_STAGE_MAX,
-        ),
-  };
+function wideStageMax(foot: boolean, boardFit: number | undefined) {
+  const besideBoard = STAGE_GAP + WIDE_PROGRAM_MAX;
+  return boardFit === undefined
+    ? narrowCalc(`${boardColumnLimitCss(foot)} + ${besideBoard}px`, WIDE_STAGE_MAX)
+    : boardFit + besideBoard;
 }
 /** How far the column is raised so the program lines up beside it (see below). */
 const COLUMN_RAISE = BOARD_OFFSET.minus(WRAPPED_GAP);
@@ -455,7 +448,7 @@ const STYLES = narrowStyles((px) => ({
     maxWidth: PROGRAM_MAX,
     marginTop: px(WRAPPED_GAP),
   },
-  // Its limit is the stage's (`wideStageLimit`).
+  // Its limit is the stage's (`wideStageMax`).
   wideProgram: { maxWidth: '100%' },
   // The gap above is the foot's own: PROGRAM_FOOT is the two together.
   programFoot: { width: '100%', height: px(PROGRAM_FOOT), paddingTop: px(WRAPPED_GAP) },

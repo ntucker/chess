@@ -43,7 +43,6 @@
     --program-foot: 60px;
     --opening-gap: 4px;
     --fade: 16px;
-    --wide-program-max: 400px;
   }
 
   /*
@@ -128,6 +127,7 @@
     flex: 1 1 auto;
     height: 0;
     width: 100%;
+    max-width: 400px;
   }
   /* The panel's floor: a few lines of it (PROGRAM_FLOOR in narrow.ts). */
   :root [data-narrow='program'],
