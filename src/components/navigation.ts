@@ -49,7 +49,7 @@ const OPENINGS_ROUTE = '(openings)';
 
 /**
  * Home, from a page that can't start over: back down the root stack to the
- * openings page, as the learner left it (its own logo then starts over),
+ * nearest openings page, as the learner left it (its own logo then starts over),
  * or with none underneath, as after a reload, the start in this page's
  * place. Like `useBack`, it pops the page's own navigator, the root stack.
  */
@@ -57,8 +57,9 @@ export function useGoHome() {
   const navigation = useNavigation();
   return () => {
     const { routes, index } = navigation.getState()!;
-    const home = routes.findIndex((route) => route.name === OPENINGS_ROUTE);
-    if (home >= 0 && home < index) {
+    // The nearest under this page: a game played on from a review sits above an older one.
+    const home = routes.slice(0, index).findLastIndex((route) => route.name === OPENINGS_ROUTE);
+    if (home >= 0) {
       startTransition(() => navigation.dispatch({ type: 'POP', payload: { count: index - home } }));
     } else router.replace('/', AT_ONCE);
   };

@@ -54,6 +54,15 @@ describe('useGoHome', () => {
     expect(shown.path).toBe('/');
   });
 
+  it('pops back to the nearest openings page, the game played on from a review', async () => {
+    await open('/lesson/caro-kann');
+    await run(() => router.push('/review?moves=e2e4&side=black'));
+    await run(() => router.push('/lesson/caro-kann?moves=e2e4+c7c6'));
+    await run(() => router.push('/import'));
+    await run(goHome!);
+    expect([shown.path, shown.params.moves]).toEqual(['/lesson/caro-kann', 'e2e4 c7c6']);
+  });
+
   it('opens the start in its place with no openings page underneath', async () => {
     await open('/import');
     await run(() => router.push('/review?moves=e2e4&side=black'));
