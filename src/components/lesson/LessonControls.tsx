@@ -2,6 +2,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { HEADER_BUTTON_SIZE, HeaderButton } from '@/components/HeaderButton';
 import { Icon } from '@/components/Icon';
+import { NAME_GROW } from '@/components/PlayerBar';
 import { iconsOnlyWidth, PillChoice } from '@/components/PillChoice';
 import { Tip } from '@/components/Tip';
 import { Toggle } from '@/components/Toggle';
@@ -74,7 +75,7 @@ function ModeChoice({ mode, onMode, iconsOnly }: Props & { readonly iconsOnly?: 
 /**
  * A wide page's lesson controls in the player's bar under the board: the
  * mode, and a gear opening the rest of the settings (`LessonSettings`).
- * They share the bar's room with the player's name, two parts to one. The
+ * They share the bar's room with the player's name (`barParts`). The
  * mode shows its icons alone where its labels don't fit, and leaves for the
  * settings where its icons don't either, as on a phone. The screen holds
  * its `room`, which the settings read too.
@@ -93,7 +94,7 @@ export function BarControls({
   return (
     <View
       style={[styles.bar, room === 'none' && styles.barGear]}
-      onLayout={(event) => onRoom(modeRoom(sharedRoom(event.nativeEvent.layout.width, room)))}
+      onLayout={(event) => onRoom(modeRoom(event.nativeEvent.layout.width, room))}
     >
       {room === 'none' ? null : (
         <View style={room === 'labels' && styles.barMode}>
@@ -126,23 +127,28 @@ const ICONS_WIDTH = iconsOnlyWidth(MODES.length) + GEAR_ROOM;
 export type ModeRoom = 'labels' | 'icons' | 'none';
 
 /**
- * How much the bar grows against the name's 1 (PlayerBar's `names`): two
- * parts with the mode, and one with the gear alone, which leaves the name half.
+ * The bar's parts of the room it shares with the name: two to the name's one
+ * with the mode, and as many as the name with the gear alone.
  */
-const growth = (room: ModeRoom) => (room === 'none' ? 1 : 2);
-/** The room the bar shares with the name, from the bar's width as `room` lays it out. */
-const sharedRoom = (width: number, room: ModeRoom) => (width * (growth(room) + 1)) / growth(room);
-/** How the mode fits the room the bar and name share: the same for any `room` it was measured in. */
-function modeRoom(shared: number): ModeRoom {
-  const bar = (shared * growth('labels')) / (growth('labels') + 1);
-  return bar >= LABELLED_WIDTH ? 'labels' : bar >= ICONS_WIDTH ? 'icons' : 'none';
+const MODE_PARTS = 2 * NAME_GROW;
+const barParts = (room: ModeRoom) => (room === 'none' ? NAME_GROW : MODE_PARTS);
+/** The room the bar shares with the name, from the bar's width laid out as `room`. */
+const sharedRoom = (width: number, room: ModeRoom) =>
+  (width * (barParts(room) + NAME_GROW)) / barParts(room);
+/**
+ * How the mode fits, from the bar's width laid out as `room`: judged by the
+ * bar's width holding the mode, so a window shows the same bar however it got there.
+ */
+function modeRoom(width: number, room: ModeRoom): ModeRoom {
+  const withMode = (sharedRoom(width, room) * MODE_PARTS) / (MODE_PARTS + NAME_GROW);
+  return withMode >= LABELLED_WIDTH ? 'labels' : withMode >= ICONS_WIDTH ? 'icons' : 'none';
 }
 
 const styles = StyleSheet.create({
   controls: { gap: 14 },
-  // Its share of the room (`growth`), its controls at the end, and never less than the gear.
+  // Its parts of the room (`barParts`), its controls at the end, and never less than the gear.
   bar: {
-    flexGrow: growth('labels'),
+    flexGrow: MODE_PARTS,
     flexShrink: 1,
     flexBasis: 0,
     minWidth: GEAR_ROOM,
@@ -152,6 +158,6 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   barMode: { width: MODE_WIDTH },
-  barGear: { flexGrow: growth('none') },
+  barGear: { flexGrow: barParts('none') },
   toggles: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 24, rowGap: 10 },
 });

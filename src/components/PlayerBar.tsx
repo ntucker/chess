@@ -60,6 +60,9 @@ interface Swap {
   readonly onPress: () => void;
 }
 
+/** How much the names grow into the bar's free room, against what the bar holds after them. */
+export const NAME_GROW = 1;
+
 const DISC_BORDER = narrowLength('player-disc-border', 2.5);
 /** How far a raised Surface's shadow reaches: Silk's offset of 4 plus its blur of 12. */
 const CHIP_SHADOW = 16;
@@ -275,7 +278,7 @@ const STYLES = narrowStyles((px) => ({
   // Raised a little toward the pointer, and pressed back in.
   swapPointed: { transform: [{ scale: 1.1 }] },
   swapPressed: { transform: [{ scale: 0.95 }] },
-  names: { flex: 1, minWidth: 0 },
+  names: { flex: NAME_GROW, minWidth: 0 },
   // Where the name's line and the detail share a row (a narrow page),
   // the detail gives way first when short of room, then the name's line;
   // elsewhere they stack, and these shrink rules have nothing to do.
