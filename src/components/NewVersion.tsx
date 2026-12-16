@@ -74,9 +74,9 @@ function ReloadPage({
   return (
     <Stage
       title={`${tab} · Opening Night`}
-      // Home loads afresh: a move within the app leaves up a failure shown in the app's place
-      // (the root's error boundary), and only a load gets a newer build.
-      header={{ onHome: reloadHome }}
+      // On the web, Home loads afresh: a move within the app leaves up a failure shown in the app's
+      // place (the root's error boundary), and only a load gets a newer build. Native has no load.
+      header={process.env.EXPO_OS === 'web' ? { onHome: reloadHome } : undefined}
       board={<BoardColumnPlaceholder />}
       program={
         <Stack gap="4" align="start" style={styles.program}>

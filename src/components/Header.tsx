@@ -100,7 +100,7 @@ export function Header({
             {logo}
           </Pressable>
         ) : (
-          <HomeLink onPress={onHome}>
+          <HomeLink onHome={onHome}>
             <Pressable accessibilityRole="link" accessibilityLabel="Home" style={styles.logoButton}>
               {logo}
             </Pressable>
@@ -147,20 +147,20 @@ export function Header({
 }
 
 /**
- * Makes its pressable the logo's link home (`onPress`, else `useGoHome`) where the page
+ * Makes its pressable the logo's link home (`onHome`, else `useGoHome`) where the page
  * can't start over: a real link on the web, so the keyboard opens it and a
  * modified click opens a new tab.
  */
 function HomeLink({
-  onPress,
+  onHome,
   children,
 }: {
-  readonly onPress?: () => void;
+  readonly onHome?: () => void;
   readonly children: ReactElement;
 }) {
   const goHome = useGoHome();
   return (
-    <Link href="/" asChild onPress={onPlainPress(onPress ?? goHome)}>
+    <Link href="/" asChild onPress={onPlainPress(onHome ?? goHome)}>
       {children}
     </Link>
   );
