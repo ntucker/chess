@@ -112,9 +112,9 @@ const ICONS_WIDTH = iconsOnlyWidth(MODES.length);
 
 const styles = StyleSheet.create({
   controls: { gap: 14 },
-  // Three parts of the room to the name's one, its controls at the end, and never less than the icons and the gear.
+  // Two parts of the room to the name's one, its controls at the end, and never less than the icons and the gear.
   bar: {
-    flexGrow: 3,
+    flexGrow: 2,
     flexShrink: 1,
     flexBasis: 0,
     minWidth: ICONS_WIDTH + GEAR_ROOM,

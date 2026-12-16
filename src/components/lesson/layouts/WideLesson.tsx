@@ -226,8 +226,8 @@ const styles = StyleSheet.create({
   opportunities: { flexGrow: 1, flexShrink: 1, flexBasis: OPPORTUNITIES_LEAST, minWidth: 0 },
   hidden: { display: 'none' },
   // Shares of the column's height, whatever each holds: the next move needs the room more.
-  nextMove: share(62),
-  scoresheet: share(38),
+  nextMove: share(69),
+  scoresheet: share(31),
   pointing: { flexGrow: 1, flexShrink: 1, minHeight: 0, overflow: 'hidden' },
   // At their height, up to most of the room but never under two rows (`comfortableFloor`), which wins.
   // React Native Web's scroll views grow unless told.
