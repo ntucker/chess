@@ -172,7 +172,7 @@ export interface LessonScreenModel {
    */
   readonly opportunities: Omit<ComponentProps<typeof OpportunityPanel>, 'density'> | null;
   /** The game's moves. */
-  readonly scoresheet: Omit<ComponentProps<typeof Scoresheet>, 'fill'>;
+  readonly scoresheet: Omit<ComponentProps<typeof Scoresheet>, 'height'>;
   readonly settings: Pick<ComponentProps<typeof LessonControls>, 'mode' | 'onMode'>;
   /** The side the learner plays (the lesson's once one is picked). */
   readonly learner: Color;

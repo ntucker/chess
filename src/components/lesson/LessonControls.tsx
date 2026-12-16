@@ -9,16 +9,16 @@ import { Toggle } from '@/components/Toggle';
 import { type LessonMode, movesSwitchApplies } from '@/lesson/guidance';
 import { useSettings, useSettingsDispatch } from '@/settings/SettingsProvider';
 
+/** Each mode, named, with the icon a bar short of room for its label shows. */
 const MODES = [
-  { value: 'explore', label: 'Explore' },
-  { value: 'practice', label: 'Practice' },
+  { value: 'explore', label: 'Explore', iconName: 'eye-outline' },
+  { value: 'practice', label: 'Practice', iconName: 'eye-off-outline' },
 ] as const;
 
-/** The modes as icons, for a bar short of room for their labels. */
-const MODE_ICONS = [
-  { ...MODES[0], icon: (ink: string) => <Icon name="eye-outline" size={18} color={ink} /> },
-  { ...MODES[1], icon: (ink: string) => <Icon name="eye-off-outline" size={18} color={ink} /> },
-];
+const MODE_ICONS = MODES.map((mode) => ({
+  ...mode,
+  icon: (ink: string) => <Icon name={mode.iconName} size={18} color={ink} />,
+}));
 
 interface Props {
   readonly mode: LessonMode;

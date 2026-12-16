@@ -87,6 +87,31 @@ describe('StatusHeadline', () => {
     });
   });
 
+  it('quiet, draws only what it leads to, keeping the rest for screen readers', () => {
+    const read = (props: Props) =>
+      render({ quiet: true, ...props }, (host) => {
+        let hidden = false;
+        for (
+          let at = host.querySelector('[role="heading"]');
+          at && at !== host;
+          at = at.parentElement
+        ) {
+          hidden ||= getComputedStyle(at).opacity === '0';
+        }
+        return {
+          eyebrow: host.textContent?.includes('Line'),
+          titleSpokenOnly: hidden,
+          action: host.textContent?.includes('Review the game'),
+        };
+      });
+    expect(read({})).toEqual({ eyebrow: false, titleSpokenOnly: true, action: false });
+    expect(read({ action: <span>Review the game</span> })).toEqual({
+      eyebrow: false,
+      titleSpokenOnly: true,
+      action: true,
+    });
+  });
+
   it('draws the detail beside a failure, so its retry has a reason', () => {
     const failure = { who: 'Maia', error: new Error('down'), onRetry: () => {} };
     expect(narrowParts({ news: 'none', failure })).toMatchObject({

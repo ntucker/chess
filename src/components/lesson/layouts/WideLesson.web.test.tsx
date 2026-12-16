@@ -16,6 +16,9 @@ jest.mock('../CueCards', () => ({ CueCard: () => null, OpportunityCard: () => nu
 jest.mock('../TrapCard', () => ({ TrapCard: () => null }));
 jest.mock('../IdeaCard', () => ({ IdeaCard: () => 'idea' }));
 let mockOnOpen: ((line: unknown, key: unknown) => void) | undefined;
+jest.mock('../OpportunityList', () => ({
+  OpportunityPlaceholder: ({ why }: { why: string }) => `placeholder: ${why}`,
+}));
 jest.mock('../OpportunityPanel', () => ({
   OpportunityPanel: ({ onOpen }: { onOpen: typeof mockOnOpen }) => {
     mockOnOpen = onOpen;
@@ -40,15 +43,16 @@ const opportunities = (guide?: string) => ({
   opened: guide ? { guide: { key: guide } } : undefined,
   onOpen: () => {},
 });
-const model = (guide?: string) =>
+const model = (guide?: string | null, mode = 'explore') =>
   ({
-    moves: {},
+    moves: { candidates: [] },
+    settings: { mode },
     idea: {},
     share: {},
     review: { button: {} },
     scoresheet: {},
     onLeave: () => {},
-    opportunities: opportunities(guide),
+    opportunities: guide === null ? null : opportunities(guide),
   }) as unknown as LessonScreenModel;
 
 let host: HTMLElement;
@@ -136,5 +140,19 @@ describe('WideLesson', () => {
     layOut(500);
     expect(tab('Opportunities').getAttribute('aria-selected')).toBe('true');
     expect(shows('opportunities')).toBe(true);
+  });
+
+  it('says why the opportunities are missing, where their column has room', () => {
+    render(model(null, 'practice'));
+    layOut(800);
+    expect(host.textContent).toContain('placeholder: Practice hides them');
+    expect(host.querySelector('[role="tablist"]')).toBeNull();
+  });
+
+  it('adds no tab for opportunities that are missing', () => {
+    render(model(null));
+    layOut(500);
+    expect(host.querySelector('[role="tablist"]')).toBeNull();
+    expect(host.textContent).not.toContain('placeholder');
   });
 });

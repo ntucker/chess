@@ -130,6 +130,17 @@ describe('Header', () => {
     });
   });
 
+  it("shows a place beside the name, in the tagline's stead, only where the page asks", () => {
+    const read = (placeBesideName?: boolean) =>
+      withHeader({ place: { name: 'Review' }, placeBesideName }, (host) => ({
+        place: partOf(host.querySelector('[role="heading"]:not([data-narrow])')),
+        tagline: host.textContent?.includes('Learn your lines'),
+      }));
+    // A narrow-only place (narrow.css hides it on a wide page) and the tagline.
+    expect(read()).toEqual({ place: 'place', tagline: true });
+    expect(read(true)).toEqual({ place: 'place-beside-name', tagline: false });
+  });
+
   it("leaves out a narrow page's theme button when its narrow button holds the theme", () => {
     const narrowButton = {
       icon: 'settings-outline',

@@ -279,6 +279,29 @@ export function OpportunityList({
   );
 }
 
+/**
+ * The list's place on a wide panel while it has nothing to show, such as in
+ * Practice: its heading over an empty card saying `why`, so the column reads
+ * as the list's and not as a gap.
+ */
+export function OpportunityPlaceholder({ why }: { readonly why: string }) {
+  const labelled = useLabelled();
+  const { color } = useTheme().theme.semantic;
+  return (
+    <Stack style={[labelled, STATIC.fill]}>
+      <HeadingTip tip={listTip(undefined)} style={STATIC.heading}>
+        <Eyebrow>Opportunities</Eyebrow>
+      </HeadingTip>
+      <Surface elevation="sunken" border="subtle" radius="md" style={STATIC.placeholder}>
+        <Icon name="sparkles" size={20} color={color.textSecondary} />
+        <Text role="body" tone="secondary" style={STATIC.placeholderText}>
+          {why}
+        </Text>
+      </Surface>
+    </Stack>
+  );
+}
+
 /** A row of a saved or found set-up, and the set-up as its bookmark saves it. */
 interface SetupRow {
   readonly row: ListRow;
@@ -841,6 +864,14 @@ const STATIC = StyleSheet.create({
   shrink: { flexShrink: 1 },
   compact: { gap: 4 },
   empty: { paddingVertical: 8 },
+  placeholder: {
+    flexGrow: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    padding: 24,
+  },
+  placeholderText: { textAlign: 'center', maxWidth: 260 },
   // A wide panel's list takes the height it is given, its card shrinking to fit it.
   fill: { flexShrink: 1, minHeight: 0 },
   card: { overflow: 'hidden', flexShrink: 1, minHeight: 0 },

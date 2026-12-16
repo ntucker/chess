@@ -82,8 +82,9 @@
   }
   /*
    * The header's place (Header.tsx), in the app name's stead: a size
-   * container, so its name's font fits the width the header leaves it. One
-   * a wide page shows beside the name needs no unhiding.
+   * container, so its name's font fits the width the header leaves it. A
+   * place beside the name (`placeBesideName`) is never hidden, so it is
+   * only a container.
    */
   :root [data-narrow='place'] {
     display: flex;
