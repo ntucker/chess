@@ -27,11 +27,11 @@ interface Props extends ComponentProps<typeof LessonControls> {
 }
 
 /**
- * A phone's lesson settings, in a sheet: the lichess account and the theme
+ * The lesson's settings, in a sheet: the lichess account and the theme
  * beside its title, then the side the learner plays, the lesson's switches,
  * the opponent's strength, the sources, and links to the source code and the
- * licenses. A wide page shows these around the board, and its header has the
- * account and the theme, so the sheet is a phone's alone.
+ * licenses. A phone's header opens it; a wide page's gear beside the mode,
+ * which the player's bar holds there (`modeInBar`).
  */
 export function LessonSettings({ open, onClose, learner, onPlayAs, sources, ...controls }: Props) {
   const sections = useSections();

@@ -301,6 +301,7 @@ describe('ThemeChoice', () => {
     await act(async () => radio('Dark').click());
     expect(saved()).toBe('dark');
     expect(radio('Dark').getAttribute('aria-checked')).toBe('true');
-    expect(host.textContent).toBe('');
+    // No label drawn: each icon's is its tooltip's.
+    expect(host.textContent).toBe("Device's themeLightDark");
   });
 });

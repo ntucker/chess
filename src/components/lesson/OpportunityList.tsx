@@ -48,7 +48,6 @@ import { plural } from '@/words';
 
 import { GuideCaption, spokenCause, STOPPED_SHORT } from './OpportunityGuide';
 import {
-  CARD_ROWS_HEIGHT,
   COLUMNS,
   MATE_MARK,
   Meters,
@@ -253,8 +252,8 @@ export function OpportunityList({
   // The column heads show only where some row does.
   const anyRow = rows.length > 0 || savedRows.length > 0 || finderRows.length > 0;
   return (
-    <PointingArea onLeave={onPreviewEnd}>
-      <Stack style={compact ? STATIC.compact : labelled}>
+    <PointingArea onLeave={onPreviewEnd} style={compact ? undefined : STATIC.fill}>
+      <Stack style={compact ? STATIC.compact : [labelled, STATIC.fill]}>
         <View style={[STATIC.line, STATIC.headWrap]}>
           <HeadingTip tip={listTip(players)} style={STATIC.heading}>
             <Eyebrow>Opportunities</Eyebrow>
@@ -268,7 +267,7 @@ export function OpportunityList({
           </View>
         ) : (
           <Surface elevation="sunken" border="subtle" radius="md" style={STATIC.card}>
-            {/* Capped, so a long list scrolls in its card and leaves the scoresheet in view. */}
+            {/* A long list scrolls in its card, in the height the panel gives it. */}
             <FadingScroll style={STATIC.scroll} contentStyle={STATIC.cardRows}>
               {list}
               {found}
@@ -842,9 +841,10 @@ const STATIC = StyleSheet.create({
   shrink: { flexShrink: 1 },
   compact: { gap: 4 },
   empty: { paddingVertical: 8 },
-  card: { overflow: 'hidden' },
-  // About six rows.
-  scroll: { maxHeight: CARD_ROWS_HEIGHT },
+  // A wide panel's list takes the height it is given, its card shrinking to fit it.
+  fill: { flexShrink: 1, minHeight: 0 },
+  card: { overflow: 'hidden', flexShrink: 1, minHeight: 0 },
+  scroll: { flexShrink: 1 },
   // The foot's padding is the fade's (`FadingScroll`).
   cardRows: { paddingTop: 4 },
   title: { flexGrow: 1, flexShrink: 1, gap: 1 },

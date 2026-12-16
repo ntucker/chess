@@ -9,7 +9,7 @@ import type { LessonMode } from '@/lesson/guidance';
 import { SettingsProvider } from '@/settings/SettingsProvider';
 import { themes } from '@/theme/theme';
 
-import { LessonControls } from './LessonControls';
+import { BarControls, LessonControls } from './LessonControls';
 
 jest.mock('@/components/Icon', () => ({ Icon: () => null }));
 
@@ -29,15 +29,21 @@ afterEach(async () => {
   host.remove();
 });
 
-const render = (mode: LessonMode) =>
+const render = (mode: LessonMode, modeInBar?: boolean) =>
   act(async () =>
     root.render(
       <SilkProvider theme={themes.dark}>
         <SettingsProvider>
-          <LessonControls mode={mode} onMode={() => {}} />
+          <LessonControls mode={mode} onMode={() => {}} modeInBar={modeInBar} />
         </SettingsProvider>
       </SilkProvider>,
     ),
+  );
+
+const radio = (label: string) =>
+  host.querySelector<HTMLElement>(`[role="radio"][aria-label="${label}"]`) ??
+  [...host.querySelectorAll<HTMLElement>('[role="radio"]')].find(
+    (node) => node.textContent === label,
   );
 
 const toggle = (label: string) =>
@@ -132,5 +138,31 @@ describe('LessonControls', () => {
       await waitForSwitch();
     });
     expect(moves().getAttribute('aria-checked')).toBe('false');
+  });
+});
+
+describe('the mode', () => {
+  it("leaves the settings' switches alone where the player's bar holds it", async () => {
+    await render('explore');
+    expect(radio('Practice')).toBeDefined();
+    await render('explore', true);
+    expect(radio('Practice')).toBeUndefined();
+    expect(moves()).not.toBeNull();
+  });
+
+  it('switches from the bar, beside the gear to the other settings', async () => {
+    const onMode = jest.fn<(mode: LessonMode) => void>();
+    const onSettings = jest.fn<() => void>();
+    await act(async () =>
+      root.render(
+        <SilkProvider theme={themes.dark}>
+          <BarControls mode="explore" onMode={onMode} onSettings={onSettings} />
+        </SilkProvider>,
+      ),
+    );
+    await act(async () => tap(radio('Practice')!));
+    expect(onMode).toHaveBeenCalledWith('practice');
+    await act(async () => tap(host.querySelector<HTMLElement>('[aria-label="Settings"]')!));
+    expect(onSettings).toHaveBeenCalled();
   });
 });

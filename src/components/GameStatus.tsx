@@ -12,7 +12,7 @@ import { NEW_VERSION, NewVersionError, reload } from '@/files/newVersion';
 import { endingHeadline, resultVerdict } from '@/game/ending';
 import type { Color, Position } from '@/game/replay';
 import { describeOpponent, type Opponent } from '@/opponent/opponent';
-import { narrowLength, narrowStyles } from '@/theme/narrow';
+import { narrowLength, narrowStyles, spokenOnly } from '@/theme/narrow';
 import { NarrowOnly, useNarrowPart, useNarrowStyles } from '@/theme/Narrow';
 import { fonts, typography } from '@/theme/theme';
 
@@ -74,6 +74,12 @@ export interface HeadlineProps {
   readonly news?: News;
   /** What the headline leads to, under it: "Review the game" when a game ends. */
   readonly action?: ReactNode;
+  /**
+   * Draws only a failure's line and the action, for a panel whose other
+   * parts tell the rest: screen readers still hear the title and the detail
+   * as they change. Taking no room when it draws nothing.
+   */
+  readonly quiet?: boolean;
 }
 
 export type News = 'all' | 'detail' | 'none';
@@ -111,9 +117,27 @@ export function StatusHeadline({
   eyebrowLink,
   news,
   action,
+  quiet,
 }: HeadlineProps) {
   const part = useNarrowPart();
   const styles = useNarrowStyles(STYLES);
+  if (quiet) {
+    const spoken = (
+      <View accessibilityLiveRegion="polite" style={spokenOnly}>
+        <Text accessibilityRole="header">{title}</Text>
+        <Text>{detail}</Text>
+      </View>
+    );
+    return failure || action ? (
+      <Stack gap="2">
+        {spoken}
+        {failure ? <FailureLine {...failure} /> : null}
+        {action}
+      </Stack>
+    ) : (
+      spoken
+    );
+  }
   const label = (
     <PlaceLink to={eyebrowLink}>
       {(active) => <Eyebrow tone={active ? 'primary' : 'secondary'}>{eyebrow}</Eyebrow>}

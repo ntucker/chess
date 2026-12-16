@@ -1,13 +1,18 @@
+import { useTheme } from '@reactive/silk-native';
+import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { HEADER_BUTTON_SIZE, HeaderButton } from '@/components/HeaderButton';
+import { Icon } from '@/components/Icon';
 import { PillChoice } from '@/components/PillChoice';
+import { Tip } from '@/components/Tip';
 import { Toggle } from '@/components/Toggle';
 import { type LessonMode, movesSwitchApplies } from '@/lesson/guidance';
 import { useSettings, useSettingsDispatch } from '@/settings/SettingsProvider';
 
 const MODES = [
-  { value: 'explore', label: 'Explore' },
-  { value: 'practice', label: 'Practice' },
+  { value: 'explore', label: 'Explore', icon: 'eye-outline' },
+  { value: 'practice', label: 'Practice', icon: 'eye-off-outline' },
 ] as const;
 
 interface Props {
@@ -16,16 +21,21 @@ interface Props {
 }
 
 /**
- * The lesson's switches: Explore or Practice, and what the board draws. The
- * mode belongs to the screen; the rest are settings, so they are remembered.
+ * The lesson's switches: Explore or Practice, unless the player's bar holds
+ * it (`modeInBar`, `BarControls`), and what the board draws. The mode
+ * belongs to the screen; the rest are settings, so they are remembered.
  * Who moves the opponent is the opponent's bar's (`AutoPlay`).
  */
-export function LessonControls({ mode, onMode }: Props) {
+export function LessonControls({
+  mode,
+  onMode,
+  modeInBar,
+}: Props & { readonly modeInBar?: boolean }) {
   const { showMoves, showTraps } = useSettings();
   const dispatch = useSettingsDispatch();
   return (
     <View style={styles.controls}>
-      <PillChoice label="Mode" options={MODES} value={mode} onChange={onMode} />
+      {modeInBar ? null : <ModeChoice mode={mode} onMode={onMode} />}
       <View style={styles.toggles}>
         <Toggle
           label="Arrows"
@@ -45,7 +55,77 @@ export function LessonControls({ mode, onMode }: Props) {
   );
 }
 
+function ModeChoice({ mode, onMode, iconsOnly }: Props & { readonly iconsOnly?: boolean }) {
+  const { color } = useTheme().theme.semantic;
+  // Each icon in its option's ink, as the labels are.
+  const options = MODES.map(({ icon, ...option }) => ({
+    ...option,
+    icon: iconsOnly ? (
+      <Icon
+        name={icon}
+        size={18}
+        color={option.value === mode ? color.textPrimary : color.textSecondary}
+      />
+    ) : undefined,
+  }));
+  return (
+    <PillChoice
+      label="Mode"
+      options={options}
+      value={mode}
+      onChange={onMode}
+      iconsOnly={iconsOnly}
+    />
+  );
+}
+
+/**
+ * A wide page's lesson controls in the player's bar under the board: the
+ * mode, and a gear opening the rest of the settings (`LessonSettings`).
+ * They share the bar's room with the player's name, three parts to one,
+ * and the mode shows its icons alone where its labels don't fit.
+ */
+export function BarControls({ onSettings, ...mode }: Props & { readonly onSettings: () => void }) {
+  const [width, setWidth] = useState<number>();
+  const labelled = width === undefined || width >= LABELLED_WIDTH;
+  return (
+    <View style={styles.bar} onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>
+      <View style={labelled && styles.barMode}>
+        <ModeChoice {...mode} iconsOnly={!labelled} />
+      </View>
+      <Tip tip="Settings">
+        <HeaderButton
+          icon="settings-outline"
+          iconSize={19}
+          accessibilityRole="button"
+          accessibilityLabel="Settings"
+          onPress={onSettings}
+        />
+      </Tip>
+    </View>
+  );
+}
+
+/** The labelled mode's width, which both labels share. */
+const MODE_WIDTH = 184;
+/** The gear's room beside it, and the gap between them. */
+const GEAR_ROOM = HEADER_BUTTON_SIZE.wide + 4;
+/** The least room for the labelled mode and the gear. */
+const LABELLED_WIDTH = MODE_WIDTH + GEAR_ROOM;
+
 const styles = StyleSheet.create({
   controls: { gap: 14 },
+  // Three parts of the room to the name's one, its controls at the end.
+  bar: {
+    flexGrow: 3,
+    flexShrink: 1,
+    flexBasis: 0,
+    minWidth: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    gap: 4,
+  },
+  barMode: { width: MODE_WIDTH },
   toggles: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 24, rowGap: 10 },
 });

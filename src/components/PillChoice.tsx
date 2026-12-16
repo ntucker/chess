@@ -3,6 +3,8 @@ import { oklch } from '@reactive/silk-core/color';
 import type { ReactNode } from 'react';
 import { StyleSheet } from 'react-native';
 
+import { Tip } from '@/components/Tip';
+
 const SHADOW_INK = oklch(0, 0, 0);
 
 interface PillOption<T extends string> {
@@ -18,7 +20,7 @@ interface Props<T extends string> {
   readonly options: readonly PillOption<T>[];
   readonly value: T;
   readonly onChange: (value: T) => void;
-  /** Shows each option's icon alone, its label only for screen readers. */
+  /** Shows each option's icon alone, its label in a tooltip. */
   readonly iconsOnly?: boolean;
 }
 
@@ -42,7 +44,7 @@ export function PillChoice<T extends string>({
     >
       {options.map((option) => {
         const selected = option.value === value;
-        return (
+        const pressable = (
           <Pressable
             key={option.value}
             accessibilityRole="radio"
@@ -69,6 +71,14 @@ export function PillChoice<T extends string>({
               </Text>
             )}
           </Pressable>
+        );
+        // An icon alone names its option in a tooltip.
+        return iconsOnly ? (
+          <Tip key={option.value} tip={option.label}>
+            {pressable}
+          </Tip>
+        ) : (
+          pressable
         );
       })}
     </Surface>

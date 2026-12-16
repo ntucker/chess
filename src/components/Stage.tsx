@@ -58,6 +58,15 @@ interface StageProps {
   readonly programFoot?: ReactNode;
   /** Whether a phone's panel holds pages (`PhonePages`), which fade their own feet, so it doesn't. */
   readonly paged?: boolean;
+  /**
+   * A wide page's panel that takes the board column's height, from the
+   * board's top to the column's foot, and no more, so whatever scrolls
+   * scrolls inside it and the board stays in view. It may widen to two
+   * columns (`FITTED_PROGRAM_MAX`), and draw above its top, level with the
+   * opponent's name bar (`PROGRAM_ABOVE`). Only a screen that knows its
+   * layout is wide (`useLayout`) asks for it.
+   */
+  readonly fitted?: boolean;
 }
 
 /**
@@ -74,14 +83,16 @@ export function Stage({
   footer,
   programFoot,
   paged = false,
+  fitted = false,
 }: StageProps) {
   const styles = useNarrowStyles(STYLES);
   const part = useNarrowPart();
   const foot = Boolean(programFoot);
   const fit = useBoardFit(foot);
+  const maxWidth = fitted ? FITTED_STAGE_MAX : STAGE_MAX;
   return (
-    <Page title={title} header={header} maxWidth={STAGE_MAX} fillsWindow footer={footer}>
-      <View {...part('stage', styles.stage)}>
+    <Page title={title} header={header} maxWidth={maxWidth} fillsWindow footer={footer}>
+      <View {...part('stage', [styles.stage, { maxWidth }])}>
         <View
           {...part('board-column', [
             styles.boardColumn,
@@ -91,9 +102,16 @@ export function Stage({
         >
           {board}
         </View>
-        <NarrowScroll part={PROGRAM_PARTS[`${paged}`][`${foot}`]} style={styles.program}>
-          {program}
-        </NarrowScroll>
+        {fitted ? (
+          // Stretched to the column's height; what it holds, laid over it, adds none.
+          <View style={[styles.program, styles.fittedProgram]}>
+            <View style={styles.over}>{program}</View>
+          </View>
+        ) : (
+          <NarrowScroll part={PROGRAM_PARTS[`${paged}`][`${foot}`]} style={styles.program}>
+            {program}
+          </NarrowScroll>
+        )}
         {programFoot ? <NarrowOnly style={styles.programFoot}>{programFoot}</NarrowOnly> : null}
       </View>
     </Page>
@@ -126,8 +144,8 @@ interface BoardColumnProps {
    * opponent that played it, though the learner may have picked another since.
    */
   readonly lastMover?: string;
-  /** The player's name bar: anything to show before the move stepper at its end. */
-  readonly player?: Pick<ComponentProps<typeof PlayerBar>, 'name' | 'children'>;
+  /** The player's name bar: its name ("You" without one), and anything to show before the move stepper at its end. */
+  readonly player?: Partial<Pick<ComponentProps<typeof PlayerBar>, 'name' | 'children'>>;
   /**
    * A finger thrown up from the player's bar: a phone's way to open its
    * settings. Not on a page short enough to scroll, where a finger moving up
@@ -333,6 +351,13 @@ const EVALUATION_BAR_WIDTH = narrowLength('evaluation-width', 22);
 const PROGRAM_MAX = 400;
 /** Wide enough for the board and the program at their largest: the header's width on every page. */
 export const STAGE_MAX = BOARD_COLUMN_MAX + STAGE_GAP + PROGRAM_MAX;
+/** A fitted program's largest width: two columns, each as wide as a program, and a gap. */
+export const PROGRAM_COLUMN_GAP = 32;
+const FITTED_PROGRAM_MAX = 2 * PROGRAM_MAX + PROGRAM_COLUMN_GAP;
+/** The stage, and its header, around a fitted program. */
+const FITTED_STAGE_MAX = BOARD_COLUMN_MAX + STAGE_GAP + FITTED_PROGRAM_MAX;
+/** The height above a fitted program, level with the opponent's name bar, that it may draw in. */
+export const PROGRAM_ABOVE = { height: PLAYER_BAR_HEIGHT.names.wide, gap: BOARD_COLUMN_GAP };
 /** The board column's width limit off the web, from the window's height; on the web, none to add. */
 function useBoardFit(foot: boolean) {
   const viewport = useNarrowViewport();
@@ -355,7 +380,6 @@ const STYLES = narrowStyles((px) => ({
   fill: { flex: 1 },
   stage: {
     width: '100%',
-    maxWidth: STAGE_MAX,
     flexDirection: 'row',
     justifyContent: 'center',
     columnGap: STAGE_GAP,
@@ -389,6 +413,8 @@ const STYLES = narrowStyles((px) => ({
     maxWidth: PROGRAM_MAX,
     marginTop: px(WRAPPED_GAP),
   },
+  fittedProgram: { maxWidth: FITTED_PROGRAM_MAX },
+  over: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 },
   // The gap above is the foot's own: PROGRAM_FOOT is the two together.
   programFoot: { width: '100%', height: px(PROGRAM_FOOT), paddingTop: px(WRAPPED_GAP) },
 }));

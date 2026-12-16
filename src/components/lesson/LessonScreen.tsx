@@ -27,6 +27,7 @@ import { useLayout } from '@/theme/Narrow';
 import { AutoPlay } from './AutoPlay';
 import { type LessonPageName, PhoneLesson } from './layouts/PhoneLesson';
 import { WideLesson } from './layouts/WideLesson';
+import { BarControls } from './LessonControls';
 import { LessonSettings } from './LessonSettings';
 import { LOADING, OPENINGS_TITLE } from './status';
 import { SourceCredits } from './SourceCredits';
@@ -143,7 +144,7 @@ function LessonScreen({ id, onPlayAs, ...input }: Omit<LessonScreenInput, 'picke
   useFetch(getProgress);
   const picked = useSuspense(getLesson, id ?? null);
   const model = useLessonScreen({ id, picked, onPlayAs, ...input });
-  // A phone's settings sheet (unmounted while the window is wide) and its pages under the board.
+  // The settings sheet, from a phone's header or a wide page's bar, and a phone's pages under the board.
   const [settingsOpen, setSettingsOpen] = useState(false);
   const { page, show } = usePages<PhonePage<LessonPageName>>(
     'lesson',
@@ -168,12 +169,13 @@ function LessonScreen({ id, onPlayAs, ...input }: Omit<LessonScreenInput, 'picke
   return (
     <Stage
       paged
+      fitted={!phone}
       title={model.title}
       header={{
         ...model.header,
         back,
         importsGames: true,
-        // Only a phone shows the button, so only there does the sheet open.
+        // A phone's header opens the sheet; a wide page's player bar does (`BarControls`).
         narrowButton: {
           icon: 'settings-outline',
           label: 'Settings',
@@ -200,6 +202,15 @@ function LessonScreen({ id, onPlayAs, ...input }: Omit<LessonScreenInput, 'picke
             download: opponentDownload,
             children: <AutoPlay />,
           }}
+          // A wide page keeps the mode, and the gear to the other settings, under the board.
+          player={
+            phone
+              ? model.board.player
+              : {
+                  ...model.board.player,
+                  children: <BarControls {...model.settings} onSettings={openSettings} />,
+                }
+          }
           // The sheet closes with a drag down, so a flick up from the bar under the board opens it too.
           onFlickUp={phone ? openSettings : undefined}
           stepperMiddle={
@@ -225,16 +236,15 @@ function LessonScreen({ id, onPlayAs, ...input }: Omit<LessonScreenInput, 'picke
           ) : (
             <WideLesson model={model} />
           )}
-          {phone ? (
-            <LessonSettings
-              open={settingsOpen}
-              onClose={() => setSettingsOpen(false)}
-              learner={model.learner}
-              onPlayAs={onPlayAs}
-              sources={model.sources}
-              {...model.settings}
-            />
-          ) : null}
+          <LessonSettings
+            open={settingsOpen}
+            onClose={() => setSettingsOpen(false)}
+            learner={model.learner}
+            onPlayAs={onPlayAs}
+            sources={model.sources}
+            modeInBar={!phone}
+            {...model.settings}
+          />
         </>
       }
     />

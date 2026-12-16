@@ -1,68 +1,196 @@
-import { Inline, Separator, Stack } from '@reactive/silk-native';
+import { Inline, Separator } from '@reactive/silk-native';
+import { useState } from 'react';
+import { StyleSheet, View } from 'react-native';
 
 import { useLabelled, useSections } from '@/components/Eyebrow';
-import { OpponentChoice } from '@/components/OpponentChoice';
-import { Scoresheet, ScoresheetTitle } from '@/components/Scoresheet';
-import { ScoresheetReview } from '@/components/ReviewLinks';
 import { GameLink } from '@/components/GameLink';
+import { PanelTabs } from '@/components/PanelTabs';
+import { ScoresheetReview } from '@/components/ReviewLinks';
+import { Scoresheet, ScoresheetTitle } from '@/components/Scoresheet';
 import { ShareLink } from '@/components/ShareLink';
+import { PROGRAM_ABOVE, PROGRAM_COLUMN_GAP } from '@/components/Stage';
+import { FadingScroll } from '@/theme/Narrow';
 
 import { CandidateList } from '../CandidateList';
 import { CueCard, OpportunityCard } from '../CueCards';
-import { IdeaCard } from '../IdeaCard';
-import { LessonControls } from '../LessonControls';
+import { IdeaAside, IdeaCard } from '../IdeaCard';
 import { OpportunityPanel } from '../OpportunityPanel';
 import { PointingArea } from '../PointingArea';
 import { TrapCard } from '../TrapCard';
 import type { LessonScreenModel } from '../useLessonScreen';
 import { LessonHeadline } from './LessonHeadline';
 
+type Tab = 'next' | 'opportunities';
+
+const TABS = [
+  { value: 'next', label: 'Next move', icon: 'play-outline' },
+  { value: 'opportunities', label: 'Opportunities', icon: 'sparkles' },
+] as const;
+
+/** The lesson's column's width beside the opportunities, from its least to its most. */
+const LESSON_WIDTH = { least: 290, most: 400 } as const;
+/** The opportunities' least width: the narrowest their rows fit in. */
+const OPPORTUNITIES_LEAST = 400;
+/** Space between the tabs' hairline and the column under them. */
+const TABS_CLEARANCE = 16;
+/** The panel's least width for the opportunities beside the lesson's column, not under a tab. */
+const COLUMNS_LEAST = LESSON_WIDTH.least + PROGRAM_COLUMN_GAP + OPPORTUNITIES_LEAST;
+
 /**
- * The lesson's panel beside the board: the headline, any trap or cue's card,
- * the moves over the idea, any list of opportunities, the scoresheet, then
- * the settings.
+ * The lesson's panel beside the board (Stage's `fitted`), as tall as the
+ * board and its bar, so nothing in it pushes the board away. Its column
+ * splits the height between the next move (any card, the moves, the idea)
+ * and the scoresheet, each scrolling on its own. The opportunities are a
+ * second column where the panel is wide enough, else a tab over the
+ * column's place: tabs sit above the panel, level with the opponent's bar,
+ * so either column's top lines up with the board. Both stay mounted, so
+ * each keeps where it is scrolled to.
  */
 export function WideLesson({ model }: { readonly model: LessonScreenModel }) {
-  const labelled = useLabelled();
+  const { opportunities } = model;
+  // Drawn once measured, so a narrow panel never shows the columns first.
+  const [width, setWidth] = useState<number>();
+  const [tab, setTab] = useState<Tab>('next');
+  // A guide opening, from its row or the address, shows the opportunities' tab.
+  const guide = opportunities?.opened?.guide.key;
+  const [shownGuide, setShownGuide] = useState(guide);
+  if (guide !== shownGuide) {
+    setShownGuide(guide);
+    if (guide) setTab('opportunities');
+  }
+  const columns = width !== undefined && width >= COLUMNS_LEAST;
+  const tabbed = !!opportunities && !columns;
+  const hidden = (shown: Tab) => tabbed && tab !== shown && styles.hidden;
   const sections = useSections();
-  // Practice on the learner's turn often shows nothing between the headline and the scoresheet's
-  // rule, so the headline's rule shows only above a card. The opportunities panel brings its own.
-  const carded = !!(model.trap || model.cue || model.opportunity || model.moves || model.idea);
   return (
-    <Stack style={sections}>
-      <LessonHeadline model={model} />
-      {carded ? <Separator /> : null}
-      {model.trap ? <TrapCard {...model.trap} /> : null}
-      {model.cue ? <CueCard {...model.cue} /> : null}
-      {model.opportunity ? <OpportunityCard {...model.opportunity} /> : null}
-      {/* Leaving a row for the idea card keeps its preview, so its notes can be pointed at. */}
-      {model.moves || model.idea ? (
-        <PointingArea onLeave={model.onLeave} style={sections}>
-          {model.moves ? <CandidateList {...model.moves} density="comfortable" /> : null}
-          {model.idea ? <IdeaCard {...model.idea} density="comfortable" /> : null}
-        </PointingArea>
-      ) : null}
-      {model.opportunities ? (
+    <View style={styles.panel} onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>
+      {width === undefined ? null : (
         <>
-          <Separator />
-          <OpportunityPanel {...model.opportunities} density="comfortable" />
+          {tabbed ? (
+            <PanelTabs
+              label="Panel"
+              tabs={TABS}
+              value={tab}
+              onChange={setTab}
+              style={styles.tabs}
+            />
+          ) : null}
+          <View style={styles.columns}>
+            <View
+              style={[
+                styles.lesson,
+                sections,
+                columns && styles.besideOpportunities,
+                hidden('next'),
+              ]}
+            >
+              <NextMove model={model} />
+              <Separator />
+              <ScoresheetPart model={model} />
+            </View>
+            {opportunities ? (
+              <View style={[styles.opportunities, hidden('opportunities')]}>
+                <OpportunityPanel
+                  {...opportunities}
+                  // A row that plays its line shows the next move, where the cue's moves and idea show.
+                  onOpen={(line, key) => {
+                    opportunities.onOpen(line, key);
+                    setTab('next');
+                  }}
+                  density="comfortable"
+                />
+              </View>
+            ) : columns ? (
+              // Practice has none: their room stays, so the column keeps its width.
+              <View style={styles.opportunities} />
+            ) : null}
+          </View>
         </>
-      ) : null}
-      <Separator />
-      <Stack style={labelled}>
-        <Inline align="center" justify="between" wrap="nowrap">
-          <ScoresheetTitle />
-          <Inline align="center" gap="1" wrap="nowrap">
-            {model.link ? <GameLink link={model.link} /> : null}
-            <ShareLink {...model.share} />
-            <ScoresheetReview {...model.review.button} />
-          </Inline>
-        </Inline>
-        <Scoresheet {...model.scoresheet} />
-      </Stack>
-      <Separator />
-      <LessonControls {...model.settings} />
-      <OpponentChoice />
-    </Stack>
+      )}
+    </View>
   );
 }
+
+/**
+ * The next move: any trap's warning or cue's card and the moves, scrolling
+ * together, over the idea, which keeps its room: the moves give theirs up
+ * first. Only a failure or the offer of a review shows above them; the
+ * cards, the name bars and the board tell the rest of the headline.
+ */
+function NextMove({ model }: { readonly model: LessonScreenModel }) {
+  const { trap, cue, opportunity, moves, idea, aside } = model;
+  const sections = useSections();
+  return (
+    <View style={[styles.nextMove, sections]}>
+      <LessonHeadline model={model} quiet />
+      {/* Leaving a row for the idea keeps its preview, so its notes can be pointed at. */}
+      <PointingArea onLeave={model.onLeave} style={[styles.pointing, sections]}>
+        {trap || cue || opportunity || moves ? (
+          <FadingScroll style={styles.moves} contentStyle={sections}>
+            {trap ? <TrapCard {...trap} /> : null}
+            {cue ? <CueCard {...cue} /> : null}
+            {opportunity ? <OpportunityCard {...opportunity} /> : null}
+            {moves ? <CandidateList {...moves} density="comfortable" /> : null}
+          </FadingScroll>
+        ) : null}
+        {idea ? (
+          <FadingScroll style={styles.idea}>
+            <IdeaCard {...idea} density="comfortable" />
+          </FadingScroll>
+        ) : aside ? (
+          // The quiet headline tells it to screen readers.
+          <View aria-hidden>
+            <IdeaAside {...aside} tipped />
+          </View>
+        ) : null}
+      </PointingArea>
+    </View>
+  );
+}
+
+/** The scoresheet under its heading, which stays put while its rows scroll. */
+function ScoresheetPart({ model }: { readonly model: LessonScreenModel }) {
+  const labelled = useLabelled();
+  return (
+    <View style={[styles.scoresheet, labelled]}>
+      <Inline align="center" justify="between" wrap="nowrap">
+        <ScoresheetTitle />
+        <Inline align="center" gap="1" wrap="nowrap">
+          {model.link ? <GameLink link={model.link} /> : null}
+          <ShareLink {...model.share} />
+          <ScoresheetReview {...model.review.button} />
+        </Inline>
+      </Inline>
+      <Scoresheet {...model.scoresheet} fill />
+    </View>
+  );
+}
+
+/** A part that takes a share of its column's height, and no more, whatever it holds. */
+const share = (grow: number) => ({ flexGrow: grow, flexShrink: 1, flexBasis: 0, minHeight: 0 });
+
+const styles = StyleSheet.create({
+  panel: { flex: 1 },
+  // In the opponent's bar's height, ending a section's gap above the column.
+  tabs: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    top: -(PROGRAM_ABOVE.height + PROGRAM_ABOVE.gap),
+    height: PROGRAM_ABOVE.height + PROGRAM_ABOVE.gap - TABS_CLEARANCE,
+  },
+  columns: { flex: 1, flexDirection: 'row', gap: PROGRAM_COLUMN_GAP },
+  lesson: { flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 0 },
+  // Beside the opportunities, it grows with them until its widest; they take the rest.
+  besideOpportunities: { flexBasis: LESSON_WIDTH.least, maxWidth: LESSON_WIDTH.most },
+  opportunities: { flexGrow: 1, flexShrink: 1, flexBasis: OPPORTUNITIES_LEAST, minWidth: 0 },
+  hidden: { display: 'none' },
+  // The idea's notes need the room more than the game's rows.
+  nextMove: share(58),
+  scoresheet: share(42),
+  pointing: { flexGrow: 1, flexShrink: 1, minHeight: 0 },
+  // At their height, down to none while the idea takes the room; React Native Web's scroll views grow unless told.
+  moves: { flexGrow: 0, flexShrink: 1, minHeight: 0 },
+  // At its height, up to most of the room, past which it scrolls too.
+  idea: { flexGrow: 0, flexShrink: 0, maxHeight: '75%' },
+});

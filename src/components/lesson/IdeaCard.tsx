@@ -165,9 +165,28 @@ function Lead({ children }: { readonly children: string }) {
 export const noNotesText = (san: string, verdict?: VerdictWords) =>
   `No notes on ${san}.${verdict ? ` ${verdictText(verdict)}.` : ''}`;
 
-/** What stands in the idea card's place where it has nothing to show: a heading, as the card's, over `detail`. */
-export function IdeaAside({ title, detail }: { readonly title: string; readonly detail: string }) {
+/**
+ * What stands in the idea card's place where it has nothing to show: a
+ * heading, as the card's, over `detail`; beside the board (`tipped`), the
+ * heading alone, with `detail` in its tooltip.
+ */
+export function IdeaAside({
+  title,
+  detail,
+  tipped,
+}: {
+  readonly title: string;
+  readonly detail: string;
+  readonly tipped?: boolean;
+}) {
   const labelled = useLabelled();
+  if (tipped) {
+    return (
+      <Tip tip={detail} focusable style={styles.asideTip}>
+        <Eyebrow>{title}</Eyebrow>
+      </Tip>
+    );
+  }
   return (
     <Stack style={labelled}>
       <Eyebrow>{title}</Eyebrow>
@@ -479,6 +498,8 @@ const VERDICTS: Readonly<Record<Evaluation, { glyph: string; words: string }>> =
 };
 
 const styles = StyleSheet.create({
+  // As wide as its words, so its tip opens over them alone.
+  asideTip: { alignSelf: 'flex-start' },
   // Each note carries its piece of the rule, so a pointed one can light its own.
   note: {
     borderLeftWidth: 2,
