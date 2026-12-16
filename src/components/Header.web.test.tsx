@@ -69,7 +69,7 @@ const themePart = (props: Parameters<typeof Header>[0]) =>
 
 describe('Header', () => {
   it('keeps the source link on every page without settings', () => {
-    expect(buttonParts({})).toEqual({ 'Source code on GitHub': undefined });
+    expect(buttonParts({})).toEqual({ Home: undefined, 'Source code on GitHub': undefined });
   });
 
   it('makes the logo Start over where the page can start over, else Home', () => {
@@ -124,6 +124,7 @@ describe('Header', () => {
         narrowButton: { icon: 'settings-outline', label: 'Settings', onPress: () => {} },
       }),
     ).toEqual({
+      Home: undefined,
       'Source code on GitHub': 'wide-only',
       Settings: 'narrow-only',
     });
