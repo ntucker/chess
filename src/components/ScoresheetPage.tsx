@@ -11,7 +11,7 @@ import { shownMove } from '@/game/replay';
 import { FIGURINE_ADVANCE, fonts, MONO_ADVANCE } from '@/theme/theme';
 import { Icon } from '@/components/Icon';
 
-interface PageProps extends Omit<ComponentProps<typeof Scoresheet>, 'height'> {
+interface PageProps extends Omit<ComponentProps<typeof Scoresheet>, 'fill'> {
   /** The page's own buttons, first in its head: Share, and the lesson's Review. */
   readonly actions?: ReactNode;
 }
@@ -38,7 +38,7 @@ export function ScoresheetPage({ actions, ...scoresheet }: PageProps) {
           <Jump label="Latest" disabled={ply === last} onPress={() => onGoto(last)} />
         </Inline>
       </Inline>
-      <Scoresheet {...scoresheet} height="fill" />
+      <Scoresheet {...scoresheet} fill />
     </View>
   );
 }

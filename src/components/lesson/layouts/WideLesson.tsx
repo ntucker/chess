@@ -47,8 +47,8 @@ const COLUMNS_LEAST = LESSON_WIDTH.least + PROGRAM_COLUMN_GAP + OPPORTUNITIES_LE
 /**
  * The lesson's panel beside the board (Stage's `fitted`), as tall as the
  * board and its bar, so nothing in it pushes the board away. Its column
- * holds the next move (any card, the moves, the idea) over the scoresheet,
- * which takes up to a third, each scrolling on its own. The opportunities are a
+ * splits the height between the next move (any card, the moves, the idea)
+ * and the scoresheet, each scrolling on its own. The opportunities are a
  * second column where the panel is wide enough, else a tab over the
  * column's place: tabs sit above the panel, level with the opponent's bar,
  * so either column's top lines up with the board. Both stay mounted, so
@@ -185,10 +185,13 @@ function ScoresheetPart({ model }: { readonly model: LessonScreenModel }) {
           <ScoresheetReview {...model.review.button} />
         </Inline>
       </Inline>
-      <Scoresheet {...model.scoresheet} height="shrink" />
+      <Scoresheet {...model.scoresheet} fill />
     </View>
   );
 }
+
+/** A part that takes a share of its column's height, and no more. */
+const share = (grow: number) => ({ flexGrow: grow, flexShrink: 1, flexBasis: 0, minHeight: 0 });
 
 const styles = StyleSheet.create({
   panel: { flex: 1 },
@@ -206,9 +209,9 @@ const styles = StyleSheet.create({
   besideOpportunities: { flexBasis: LESSON_WIDTH.least, maxWidth: LESSON_WIDTH.most },
   opportunities: { flexGrow: 1, flexShrink: 1, flexBasis: OPPORTUNITIES_LEAST, minWidth: 0 },
   hidden: { display: 'none' },
-  nextMove: { flexGrow: 1, flexShrink: 1, flexBasis: 0, minHeight: 0 },
-  // At its rows' height, up to a third: the next move needs the room more.
-  scoresheet: { flexGrow: 0, flexShrink: 1, minHeight: 0, maxHeight: '33%' },
+  // Shares of the column's height, whatever each holds: the next move needs the room more.
+  nextMove: share(62),
+  scoresheet: share(38),
   pointing: { flexGrow: 1, flexShrink: 1, minHeight: 0 },
   // At their height, down to their floor (`movesFloor`) before the idea gives up any: the weight
   // makes them take nearly all the shrinking. React Native Web's scroll views grow unless told.

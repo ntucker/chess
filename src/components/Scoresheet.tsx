@@ -39,12 +39,8 @@ interface Props {
   /** The ply after a move that fell into a trap, marked as the mistake. */
   readonly trapped?: number;
   readonly onGoto: (ply: number) => void;
-  /**
-   * Instead of growing to at most 280px: `fill` fills the height it is
-   * given; `shrink` takes its rows' height, down to the height it is given.
-   * Either scrolls within it.
-   */
-  readonly height?: 'fill' | 'shrink';
+  /** Fills the height it is given and scrolls within it, instead of growing to at most 280px. */
+  readonly fill?: boolean;
 }
 
 /** Why a move has no label: its analyses haven't come in, or a search they need gave up. */
@@ -57,20 +53,20 @@ export type Mark = ReviewQuality | Unjudged;
  * The moves as a two-column scoresheet (1. e4 e5), each with its mark, and
  * a move that fell into a trap marked; tap one to see it.
  */
-export function Scoresheet({ height, ...sheet }: Props) {
+export function Scoresheet({ fill, ...sheet }: Props) {
   return (
     <Surface
       elevation="sunken"
       border="subtle"
       radius="md"
-      style={[styles.sheet, height && styles[height]]}
+      style={[styles.sheet, fill && styles.fill]}
     >
       {sheet.plies.length < 2 ? (
         <Text role="bodySm" tone="secondary" style={styles.empty}>
           The moves will appear here.
         </Text>
       ) : (
-        <MoveRows {...sheet} height={height} />
+        <MoveRows {...sheet} fill={fill} />
       )}
     </Surface>
   );
@@ -81,14 +77,14 @@ export function Scoresheet({ height, ...sheet }: Props) {
  * (`useRevealedRow`). Mounted only once there are moves, so a new game's
  * list starts unscrolled.
  */
-function MoveRows({ plies, marks, ply, trapped, onGoto, height }: Props) {
+function MoveRows({ plies, marks, ply, trapped, onGoto, fill }: Props) {
   const { reveal, scrollProps, onRowLayout } = useRevealedRow(rowOf(ply));
   const san = (n: number) => plies[n]?.move?.san;
   const rows: number[] = [];
   for (let n = 1; n < plies.length; n += 2) rows.push(n);
   return (
     <ScrollView
-      style={[height ? styles[height] : styles.scroll, VERTICAL_PAN]}
+      style={[fill ? styles.fill : styles.scroll, VERTICAL_PAN]}
       contentContainerStyle={styles.content}
       // A new move, or text set larger, moves the rows.
       onContentSizeChange={reveal}
@@ -314,8 +310,6 @@ const styles = StyleSheet.create({
   sheet: { overflow: 'hidden' },
   scroll: { maxHeight: 280 },
   fill: { flex: 1, minHeight: 0 },
-  // React Native Web's scroll views grow unless told.
-  shrink: { flexGrow: 0, flexShrink: 1, minHeight: 0 },
   // Room for the first and last cells' focus rings, which the scroll clips.
   content: { paddingVertical: 2 },
   empty: { padding: 16, textAlign: 'center' },
