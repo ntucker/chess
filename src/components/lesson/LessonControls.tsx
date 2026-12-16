@@ -91,7 +91,10 @@ export function BarControls({
   readonly onRoom: (room: ModeRoom) => void;
 }) {
   return (
-    <View style={styles.bar} onLayout={(event) => onRoom(modeRoom(event.nativeEvent.layout.width))}>
+    <View
+      style={[styles.bar, room === 'none' && styles.barGear]}
+      onLayout={(event) => onRoom(modeRoom(event.nativeEvent.layout.width))}
+    >
       {room === 'none' ? null : (
         <View style={room === 'labels' && styles.barMode}>
           <ModeChoice {...mode} iconsOnly={room === 'icons'} />
@@ -138,5 +141,9 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   barMode: { width: MODE_WIDTH },
+  // With the gear alone, half the room, so the name gets the other half. The
+  // mode comes back only once that half fits its icons: a third more room
+  // than it left at, so the bar can't flip between the two.
+  barGear: { flexGrow: 1 },
   toggles: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 24, rowGap: 10 },
 });
