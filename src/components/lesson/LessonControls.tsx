@@ -1,4 +1,3 @@
-import { useTheme } from '@reactive/silk-native';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -11,9 +10,15 @@ import { type LessonMode, movesSwitchApplies } from '@/lesson/guidance';
 import { useSettings, useSettingsDispatch } from '@/settings/SettingsProvider';
 
 const MODES = [
-  { value: 'explore', label: 'Explore', icon: 'eye-outline' },
-  { value: 'practice', label: 'Practice', icon: 'eye-off-outline' },
+  { value: 'explore', label: 'Explore' },
+  { value: 'practice', label: 'Practice' },
 ] as const;
+
+/** The modes as icons, for a bar short of room for their labels. */
+const MODE_ICONS = [
+  { ...MODES[0], icon: (ink: string) => <Icon name="eye-outline" size={18} color={ink} /> },
+  { ...MODES[1], icon: (ink: string) => <Icon name="eye-off-outline" size={18} color={ink} /> },
+];
 
 interface Props {
   readonly mode: LessonMode;
@@ -56,22 +61,10 @@ export function LessonControls({
 }
 
 function ModeChoice({ mode, onMode, iconsOnly }: Props & { readonly iconsOnly?: boolean }) {
-  const { color } = useTheme().theme.semantic;
-  // Each icon in its option's ink, as the labels are.
-  const options = MODES.map(({ icon, ...option }) => ({
-    ...option,
-    icon: iconsOnly ? (
-      <Icon
-        name={icon}
-        size={18}
-        color={option.value === mode ? color.textPrimary : color.textSecondary}
-      />
-    ) : undefined,
-  }));
   return (
     <PillChoice
       label="Mode"
-      options={options}
+      options={iconsOnly ? MODE_ICONS : MODES}
       value={mode}
       onChange={onMode}
       iconsOnly={iconsOnly}
@@ -86,10 +79,12 @@ function ModeChoice({ mode, onMode, iconsOnly }: Props & { readonly iconsOnly?: 
  * and the mode shows its icons alone where its labels don't fit.
  */
 export function BarControls({ onSettings, ...mode }: Props & { readonly onSettings: () => void }) {
-  const [width, setWidth] = useState<number>();
-  const labelled = width === undefined || width >= LABELLED_WIDTH;
+  const [labelled, setLabelled] = useState(true);
   return (
-    <View style={styles.bar} onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>
+    <View
+      style={styles.bar}
+      onLayout={(event) => setLabelled(event.nativeEvent.layout.width >= LABELLED_WIDTH)}
+    >
       <View style={labelled && styles.barMode}>
         <ModeChoice {...mode} iconsOnly={!labelled} />
       </View>

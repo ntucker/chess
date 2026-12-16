@@ -151,7 +151,8 @@ export function OpportunityGuide({
   });
   useEffect(() => () => endUnclaimedPreview(), []);
   // A wide panel's guide takes the height it is given, its card scrolling in what's left.
-  const fill = density === 'comfortable' ? styles.fill : undefined;
+  const wide = density === 'comfortable';
+  const fill = wide && styles.fill;
   const rows = practice ? (
     <>
       <Section label={`${colorName(opponent)}'s replies`} />
@@ -204,7 +205,7 @@ export function OpportunityGuide({
       <PointingArea onLeave={onPreviewEnd} style={fill}>
         <Surface elevation="sunken" border="subtle" radius="md" style={[styles.card, fill]}>
           {/* Scrolling in its card in a wide panel, as the list does; a phone's page scrolls it. */}
-          {fill ? <FadingScroll style={fill}>{rows}</FadingScroll> : rows}
+          {wide ? <FadingScroll style={fill}>{rows}</FadingScroll> : rows}
         </Surface>
       </PointingArea>
     </View>

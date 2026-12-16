@@ -255,17 +255,10 @@ export function ThemeSwitch({ wideOnly }: { readonly wideOnly?: boolean }) {
 export function ThemeChoice() {
   const { theme } = useSettings();
   const dispatch = useSettingsDispatch();
-  const { color } = useTheme().theme.semantic;
   const options = THEMES.map((choice) => ({
     value: choice,
     label: CHOICES[choice].label,
-    icon: (
-      <Icon
-        name={CHOICES[choice].icon}
-        size={ICON_SIZE}
-        color={choice === theme ? color.textPrimary : color.textSecondary}
-      />
-    ),
+    icon: (ink: string) => <Icon name={CHOICES[choice].icon} size={ICON_SIZE} color={ink} />,
   }));
   return (
     <PillChoice

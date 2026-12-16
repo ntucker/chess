@@ -2,18 +2,19 @@ import { Inline, Separator } from '@reactive/silk-native';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { useLabelled, useSections } from '@/components/Eyebrow';
+import { Eyebrow, useLabelled, useSections } from '@/components/Eyebrow';
 import { GameLink } from '@/components/GameLink';
 import { PanelTabs } from '@/components/PanelTabs';
 import { ScoresheetReview } from '@/components/ReviewLinks';
 import { Scoresheet, ScoresheetTitle } from '@/components/Scoresheet';
 import { ShareLink } from '@/components/ShareLink';
+import { HeadingTip } from '@/components/Tip';
 import { PROGRAM_ABOVE, PROGRAM_COLUMN_GAP } from '@/components/Stage';
 import { FadingScroll } from '@/theme/Narrow';
 
 import { CandidateList } from '../CandidateList';
 import { CueCard, OpportunityCard } from '../CueCards';
-import { IdeaAside, IdeaCard } from '../IdeaCard';
+import { IdeaCard } from '../IdeaCard';
 import { OpportunityPanel } from '../OpportunityPanel';
 import { PointingArea } from '../PointingArea';
 import { TrapCard } from '../TrapCard';
@@ -48,23 +49,26 @@ const COLUMNS_LEAST = LESSON_WIDTH.least + PROGRAM_COLUMN_GAP + OPPORTUNITIES_LE
  */
 export function WideLesson({ model }: { readonly model: LessonScreenModel }) {
   const { opportunities } = model;
-  // Drawn once measured, so a narrow panel never shows the columns first.
-  const [width, setWidth] = useState<number>();
-  const [tab, setTab] = useState<Tab>('next');
+  // Whether the opportunities fit beside the column: drawn once measured, so a narrow panel never
+  // shows the columns first.
+  const [columns, setColumns] = useState<boolean>();
   // A guide opening, from its row or the address, shows the opportunities' tab.
   const guide = opportunities?.opened?.guide.key;
+  const [tab, setTab] = useState<Tab>(guide ? 'opportunities' : 'next');
   const [shownGuide, setShownGuide] = useState(guide);
   if (guide !== shownGuide) {
     setShownGuide(guide);
     if (guide) setTab('opportunities');
   }
-  const columns = width !== undefined && width >= COLUMNS_LEAST;
   const tabbed = !!opportunities && !columns;
   const hidden = (shown: Tab) => tabbed && tab !== shown && styles.hidden;
   const sections = useSections();
   return (
-    <View style={styles.panel} onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>
-      {width === undefined ? null : (
+    <View
+      style={styles.panel}
+      onLayout={(event) => setColumns(event.nativeEvent.layout.width >= COLUMNS_LEAST)}
+    >
+      {columns === undefined ? null : (
         <>
           {tabbed ? (
             <PanelTabs
@@ -140,7 +144,9 @@ function NextMove({ model }: { readonly model: LessonScreenModel }) {
         ) : aside ? (
           // The quiet headline tells it to screen readers.
           <View aria-hidden>
-            <IdeaAside {...aside} tipped />
+            <HeadingTip tip={aside.detail} style={styles.aside}>
+              <Eyebrow>{aside.title}</Eyebrow>
+            </HeadingTip>
           </View>
         ) : null}
       </PointingArea>
@@ -193,4 +199,6 @@ const styles = StyleSheet.create({
   moves: { flexGrow: 0, flexShrink: 1, minHeight: 0 },
   // At its height, up to most of the room, past which it scrolls too.
   idea: { flexGrow: 0, flexShrink: 0, maxHeight: '75%' },
+  // As wide as its words, so its tip opens over them alone.
+  aside: { alignSelf: 'flex-start' },
 });

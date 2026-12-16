@@ -45,7 +45,13 @@ export function PanelTabs<T extends string>({ label, tabs, value, onChange, styl
             {...a11yState({ selected })}
             onPress={() => onChange(tab.value)}
             onLayout={({ nativeEvent: { layout } }) =>
-              setFrames((all) => ({ ...all, [tab.value]: { x: layout.x, width: layout.width } }))
+              setFrames((all) => {
+                const { x, width } = layout;
+                const was = all[tab.value];
+                return was?.x === x && was.width === width
+                  ? all
+                  : { ...all, [tab.value]: { x, width } };
+              })
             }
             style={({ hovered, pressed }) => [
               styles.tab,

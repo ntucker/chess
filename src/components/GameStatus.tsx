@@ -121,23 +121,6 @@ export function StatusHeadline({
 }: HeadlineProps) {
   const part = useNarrowPart();
   const styles = useNarrowStyles(STYLES);
-  if (quiet) {
-    const spoken = (
-      <View accessibilityLiveRegion="polite" style={spokenOnly}>
-        <Text accessibilityRole="header">{title}</Text>
-        <Text>{detail}</Text>
-      </View>
-    );
-    return failure || action ? (
-      <Stack gap="2">
-        {spoken}
-        {failure ? <FailureLine {...failure} /> : null}
-        {action}
-      </Stack>
-    ) : (
-      spoken
-    );
-  }
   const label = (
     <PlaceLink to={eyebrowLink}>
       {(active) => <Eyebrow tone={active ? 'primary' : 'secondary'}>{eyebrow}</Eyebrow>}
@@ -145,12 +128,14 @@ export function StatusHeadline({
   );
   // A failure's retry needs the detail beside it.
   const drawn = news === 'none' && failure ? 'detail' : news;
-  const short = drawn === 'all' || drawn === 'detail';
+  const short = !quiet && (drawn === 'all' || drawn === 'detail');
+  // Quiet, with nothing to draw, it takes no room.
+  const unseen = quiet && !failure && !action;
   return (
-    <Stack gap="2" {...part(drawn === 'none' && 'wide-only-spoken')}>
-      {/* With a short line drawn, a narrow page keeps the full headline for screen readers only. */}
-      <Stack gap="2" {...part(short && 'wide-only-spoken')}>
-        {eyebrowInHeader ? <View {...part('wide-only')}>{label}</View> : label}
+    <Stack gap="2" {...part(drawn === 'none' && 'wide-only-spoken', unseen && spokenOnly)}>
+      {/* With a short line drawn, a narrow page keeps the full headline for screen readers only; so does a quiet one. */}
+      <Stack gap="2" {...part(short && 'wide-only-spoken', quiet && spokenOnly)}>
+        {quiet ? null : eyebrowInHeader ? <View {...part('wide-only')}>{label}</View> : label}
         {/* The live region announces the title with its tip, and stays put while a tooltip comes and goes around it. */}
         <View accessibilityLiveRegion="polite">
           {/*
@@ -158,7 +143,7 @@ export function StatusHeadline({
             under its short line: that line is hidden from screen readers, so it
             takes no focus, and focus here shows the tooltip itself.
           */}
-          <Tipped tip={titleTip} focusable>
+          <Tipped tip={quiet ? undefined : titleTip} focusable>
             <Text role="headingLg" accessibilityRole="header" style={styles.title}>
               {title}
             </Text>

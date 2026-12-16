@@ -1,6 +1,6 @@
 import { Surface, useFlickGesture, useTheme } from '@reactive/silk-native';
 import { type ComponentProps, type ReactNode, useState } from 'react';
-import { View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { GestureDetector } from 'react-native-gesture-handler';
 
 import { asideAfter, type CardAside } from '@/board/cardAside';
@@ -105,7 +105,7 @@ export function Stage({
         {fitted ? (
           // Stretched to the column's height; what it holds, laid over it, adds none.
           <View style={[styles.program, styles.fittedProgram]}>
-            <View style={styles.over}>{program}</View>
+            <View style={StyleSheet.absoluteFill}>{program}</View>
           </View>
         ) : (
           <NarrowScroll part={PROGRAM_PARTS[`${paged}`][`${foot}`]} style={styles.program}>
@@ -349,10 +349,11 @@ function BoardFrame({
 const EVALUATION_BAR_WIDTH = narrowLength('evaluation-width', 22);
 /** The program's largest width. */
 const PROGRAM_MAX = 400;
-/** Wide enough for the board and the program at their largest: the header's width on every page. */
+/** Wide enough for the board and the program at their largest: the header's width on a page with no fitted program. */
 export const STAGE_MAX = BOARD_COLUMN_MAX + STAGE_GAP + PROGRAM_MAX;
-/** A fitted program's largest width: two columns, each as wide as a program, and a gap. */
+/** Space between a fitted program's two columns. */
 export const PROGRAM_COLUMN_GAP = 32;
+/** A fitted program's largest width: two columns, each as wide as a program, and the gap. */
 const FITTED_PROGRAM_MAX = 2 * PROGRAM_MAX + PROGRAM_COLUMN_GAP;
 /** The stage, and its header, around a fitted program. */
 const FITTED_STAGE_MAX = BOARD_COLUMN_MAX + STAGE_GAP + FITTED_PROGRAM_MAX;
@@ -414,7 +415,6 @@ const STYLES = narrowStyles((px) => ({
     marginTop: px(WRAPPED_GAP),
   },
   fittedProgram: { maxWidth: FITTED_PROGRAM_MAX },
-  over: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 },
   // The gap above is the foot's own: PROGRAM_FOOT is the two together.
   programFoot: { width: '100%', height: px(PROGRAM_FOOT), paddingTop: px(WRAPPED_GAP) },
 }));

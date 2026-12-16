@@ -277,7 +277,7 @@ function LessonLoading({
     <Stage
       title={untitled ? undefined : `${eyebrow} · Opening Night`}
       // As the lesson's header will name it: a phone's header carries the panel's eyebrow.
-      header={{ place: { name: eyebrow } }}
+      header={{ place: { name: eyebrow }, placeBesideName: true }}
       board={<BoardColumnPlaceholder still={still} />}
       program={<LoadingProgram eyebrow={eyebrow} label={LOADING.detail} />}
     />

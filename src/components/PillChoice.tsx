@@ -1,6 +1,6 @@
 import { a11yState, Pressable, Surface, Text, useTheme } from '@reactive/silk-native';
 import { oklch } from '@reactive/silk-core/color';
-import type { ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import { StyleSheet } from 'react-native';
 
 import { Tip } from '@/components/Tip';
@@ -10,8 +10,8 @@ const SHADOW_INK = oklch(0, 0, 0);
 interface PillOption<T extends string> {
   readonly value: T;
   readonly label: string;
-  /** Drawn before the label. */
-  readonly icon?: ReactNode;
+  /** Drawn before the label, in the label's ink: the primary when chosen, else the secondary. */
+  readonly icon?: (ink: string) => ReactNode;
 }
 
 interface Props<T extends string> {
@@ -46,7 +46,6 @@ export function PillChoice<T extends string>({
         const selected = option.value === value;
         const pressable = (
           <Pressable
-            key={option.value}
             accessibilityRole="radio"
             accessibilityLabel={iconsOnly ? option.label : undefined}
             {...a11yState({ checked: selected })}
@@ -64,7 +63,7 @@ export function PillChoice<T extends string>({
               },
             ]}
           >
-            {option.icon}
+            {option.icon?.(selected ? color.textPrimary : color.textSecondary)}
             {iconsOnly ? null : (
               <Text role="label" tone={selected ? 'primary' : 'secondary'}>
                 {option.label}
@@ -78,7 +77,7 @@ export function PillChoice<T extends string>({
             {pressable}
           </Tip>
         ) : (
-          pressable
+          <Fragment key={option.value}>{pressable}</Fragment>
         );
       })}
     </Surface>

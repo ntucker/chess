@@ -31,11 +31,13 @@ export interface Place {
 }
 
 export interface HeaderProps {
-  /**
-   * Where the page is, after the app's name in place of its tagline. On a
-   * narrow page it takes the name's place.
-   */
+  /** Where the page is. On a narrow page it takes the app name's place. */
   readonly place?: Place;
+  /**
+   * A wide page shows its `place` too, after the app's name in the
+   * tagline's stead, as the lesson does, where the place is how to get around.
+   */
+  readonly placeBesideName?: boolean;
   /** The place links to the screen listing the others (`PlaceLink`). */
   readonly placeLink?: Destination;
   /**
@@ -70,13 +72,14 @@ export interface NarrowButton {
 
 /**
  * The wordmark (the logo, which starts over or leads home, the name in the
- * display serif, and the page's `place` or else the tagline), with the theme
- * button and a link to the source at the far end. On a narrow page it's one
- * slim row: a smaller logo, the `place` (or the name, when there is none),
- * and no tagline. A page on top of another starts with a back button.
+ * display serif, and the tagline, or the `place` beside the name), with the
+ * theme button and a link to the source at the far end. On a narrow page it's
+ * one slim row: a smaller logo, the `place` (or the name, when there is
+ * none), and no tagline. A page on top of another starts with a back button.
  */
 export function Header({
   place,
+  placeBesideName,
   placeLink,
   back,
   narrowButton,
@@ -86,6 +89,7 @@ export function Header({
 }: HeaderProps) {
   const styles = useNarrowStyles(STYLES);
   const part = useNarrowPart();
+  const besideName = Boolean(place && placeBesideName);
   // Dimmed in the image, not by a style function: `HomeLink`'s `Link asChild` drops one.
   const logo: ComponentProps<typeof Pressable>['children'] = ({ pressed, hovered }) => (
     <Image
@@ -122,18 +126,16 @@ export function Header({
         >
           Opening Night
         </Text>
-        {place ? (
-          <>
-            <View {...part('wide-only')}>
-              <Separator orientation="vertical" style={styles.rule} />
-            </View>
-            <PlaceName {...place} link={placeLink} />
-          </>
+        {besideName ? (
+          <View {...part('wide-only')}>
+            <Separator orientation="vertical" style={styles.rule} />
+          </View>
         ) : null}
+        {place ? <PlaceName {...place} link={placeLink} besideName={besideName} /> : null}
       </Inline>
       <Inline gap="3" align="center" wrap="nowrap">
-        {/* The place takes the tagline's room. */}
-        {place ? null : (
+        {/* The place beside the name takes the tagline's room. */}
+        {besideName ? null : (
           <Inline gap="3" align="center" wrap="nowrap" {...part('wide-only')}>
             <Text role="caption" tone="secondary" style={styles.tagline}>
               Learn your lines
@@ -203,20 +205,28 @@ function ImportButton() {
 
 /**
  * The page's place: its parent as an eyebrow over its name in the display
- * serif, both in the logo's height. On a narrow page a long name shrinks to
- * fit its one line rather than lose its end, as far as `fitted` can tell
- * (natively, as far as the text's own fitting can); a wide one's ends in an
- * ellipsis. With a
- * `link`, it opens the screen listing the other places (`PlaceLink`).
+ * serif, both in the logo's height. A narrow page shows it alone, a wide one
+ * only `besideName`. On a narrow page a long name shrinks to fit its one
+ * line rather than lose its end, as far as `fitted` can tell (natively, as
+ * far as the text's own fitting can); a wide one's ends in an ellipsis. With
+ * a `link`, it opens the screen listing the other places (`PlaceLink`).
  */
-function PlaceName({ name, parent, link }: Place & { readonly link?: Destination }) {
+function PlaceName({
+  name,
+  parent,
+  link,
+  besideName,
+}: Place & { readonly link?: Destination; readonly besideName: boolean }) {
   const styles = useNarrowStyles(STYLES);
   const part = useNarrowPart();
-  const size = parent ? PLACE_TYPE.underParent : PLACE_TYPE.alone;
-  const fontSize = fitted(name, size, link ? CHEVRON_WIDTH : 0);
-  const largest = parent ? styles.nameUnderParent.fontSize : styles.nameAlone.fontSize;
+  const nameStyle = parent ? styles.nameUnderParent : styles.nameAlone;
+  const fontSize = fitted(
+    name,
+    parent ? PLACE_TYPE.underParent : PLACE_TYPE.alone,
+    link ? CHEVRON_WIDTH : 0,
+  );
   return (
-    <View {...part('place', styles.place)}>
+    <View {...part(besideName ? 'place-beside-name' : 'place', styles.place)}>
       <PlaceLink to={link}>
         {(active) => (
           <View style={styles.placeText}>
@@ -233,13 +243,9 @@ function PlaceName({ name, parent, link }: Place & { readonly link?: Destination
               role="heading"
               accessibilityRole="header"
               numberOfLines={1}
-              {...nativeFit(largest)}
+              {...nativeFit(nameStyle.fontSize)}
               tone={active ? 'primary' : undefined}
-              style={[
-                styles.name,
-                parent ? styles.nameUnderParent : styles.nameAlone,
-                fontSize !== undefined && { fontSize },
-              ]}
+              style={[styles.name, nameStyle, fontSize !== undefined && { fontSize }]}
             >
               {name}
             </Text>

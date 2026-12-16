@@ -114,7 +114,7 @@ type BoardColumnProps = ComponentProps<typeof BoardColumn>;
 export interface LessonScreenModel {
   /** The tab's title. */
   readonly title: string;
-  readonly header: Pick<HeaderProps, 'place' | 'placeLink' | 'onRestart'>;
+  readonly header: Pick<HeaderProps, 'place' | 'placeBesideName' | 'placeLink' | 'onRestart'>;
   readonly board: Pick<BoardColumnProps, 'game' | 'board' | 'onSwap' | 'player'> & {
     readonly rival: Pick<BoardColumnProps['rival'], 'name' | 'detail' | 'detailWideOnly'>;
   };
@@ -462,6 +462,8 @@ export function useLessonScreen({
       place: picking
         ? { name: OPENINGS_TITLE }
         : { name: names.at(-1) ?? lesson.title, parent: names.at(-2) },
+      // A wide page shows it beside the app's name too, where its link leads to the other lines.
+      placeBesideName: true,
       placeLink: listLink,
       // Back to the start position, from the side the learner plays, in the same mode;
       // in Practice inside a guide, to its opening picked, so a clean run starts there.
