@@ -1,11 +1,13 @@
 import { Inline, Pressable, Separator, Text } from '@reactive/silk-native';
+import { Link } from 'expo-router';
+import type { ComponentProps, ReactElement } from 'react';
 import { Image, View } from 'react-native';
 
 import { BackButton, type BackStep } from '@/components/BackButton';
 import { Eyebrow } from '@/components/Eyebrow';
 import { HeaderButton } from '@/components/HeaderButton';
 import { LichessAccount } from '@/components/LichessAccount';
-import { goHome, usePushUnlessNavigating } from '@/components/navigation';
+import { onPlainPress, useGoHome, usePushUnlessNavigating } from '@/components/navigation';
 import { CHEVRON_WIDTH, type Destination, PlaceLink } from '@/components/PlaceLink';
 import { SourceLink } from '@/components/SourceLink';
 import { ThemeSwitch } from '@/components/ThemeSwitch';
@@ -72,29 +74,38 @@ export function Header({
 }: HeaderProps) {
   const styles = useNarrowStyles(STYLES);
   const part = useNarrowPart();
-  // Not the press event: `onRestart` takes nothing.
-  const logoPress = onRestart
-    ? ({ role: 'button', label: 'Start over', onPress: () => onRestart() } as const)
-    : HOME;
+  const logoStyle: ComponentProps<typeof Pressable>['style'] = ({ pressed, hovered }) => [
+    styles.logoButton,
+    (pressed || hovered) && styles.dimmed,
+  ];
+  const logo = (
+    <Image
+      source={require('@/assets/images/logo-mark.png')}
+      style={styles.logo}
+      accessibilityIgnoresInvertColors
+    />
+  );
   return (
     <Inline gap="2" align="center" justify="between" wrap="nowrap">
       <Inline gap="3" align="center" wrap="nowrap" style={styles.brand}>
         {back ? <BackButton {...back} /> : null}
-        <Pressable
-          accessibilityRole={logoPress.role}
-          accessibilityLabel={logoPress.label}
-          onPress={logoPress.onPress}
-          style={({ pressed, hovered }) => [
-            styles.logoButton,
-            (pressed || hovered) && styles.dimmed,
-          ]}
-        >
-          <Image
-            source={require('@/assets/images/logo-mark.png')}
-            style={styles.logo}
-            accessibilityIgnoresInvertColors
-          />
-        </Pressable>
+        {onRestart ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Start over"
+            // Not the press event: `onRestart` takes nothing.
+            onPress={() => onRestart()}
+            style={logoStyle}
+          >
+            {logo}
+          </Pressable>
+        ) : (
+          <HomeLink>
+            <Pressable accessibilityRole="link" accessibilityLabel="Home" style={logoStyle}>
+              {logo}
+            </Pressable>
+          </HomeLink>
+        )}
         <Text
           role="heading"
           accessibilityRole="header"
@@ -135,8 +146,19 @@ export function Header({
   );
 }
 
-/** The logo's press where the page can't start over. */
-const HOME = { role: 'link', label: 'Home', onPress: goHome } as const;
+/**
+ * Makes its pressable the logo's link home (`useGoHome`) where the page
+ * can't start over: a real link on the web, so the keyboard opens it and a
+ * modified click opens a new tab.
+ */
+function HomeLink({ children }: { readonly children: ReactElement }) {
+  const goHome = useGoHome();
+  return (
+    <Link href="/" asChild onPress={onPlainPress(goHome)}>
+      {children}
+    </Link>
+  );
+}
 
 /** The header's Import icon: opens the page that imports a game to review. */
 function ImportButton() {

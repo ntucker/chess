@@ -44,12 +44,25 @@ export function goBack(router: ImperativeRouter, fallback: Href, next?: Href) {
   }
 }
 
+/** The root stack's route that holds the openings page, at `/` and every lesson's address. */
+const OPENINGS_ROUTE = '(openings)';
+
 /**
- * Home, to the openings page at the start: back down the stack to it when it
- * is underneath, else in this page's place. The start loads nothing, so the
- * transition never holds the page being left.
+ * Home, from a page that can't start over: back down the root stack to the
+ * openings page, as the learner left it (its own logo then starts over),
+ * or with none underneath, as after a reload, the start in this page's
+ * place. Like `useBack`, it pops the page's own navigator, the root stack.
  */
-export const goHome = () => router.dismissTo('/');
+export function useGoHome() {
+  const navigation = useNavigation();
+  return () => {
+    const { routes, index } = navigation.getState()!;
+    const home = routes.findIndex((route) => route.name === OPENINGS_ROUTE);
+    if (home >= 0 && home < index) {
+      startTransition(() => navigation.dispatch({ type: 'POP', payload: { count: index - home } }));
+    } else router.replace('/', AT_ONCE);
+  };
+}
 
 /**
  * A header back button's press: back to the page under this one, as

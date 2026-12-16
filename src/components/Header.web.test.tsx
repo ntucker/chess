@@ -2,7 +2,6 @@
 // (package.json) lets @reactive through Babel for it.
 import { describe, expect, it, jest } from '@jest/globals';
 import { SilkProvider } from '@reactive/silk-native';
-import { router } from 'expo-router';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 
@@ -17,6 +16,12 @@ import { Header, PLACE_TYPE } from './Header';
 // Their font and the logo need Expo's asset registry, which the web preset doesn't resolve.
 jest.mock('@/components/Icon', () => ({ Icon: () => null }));
 jest.mock('@/assets/images/logo-mark.png', () => 'logo-mark.png');
+// The header renders here with no router: the logo's way home is the router test's.
+const mockGoHome = jest.fn();
+jest.mock('@/components/navigation', () => ({
+  ...jest.requireActual<object>('@/components/navigation'),
+  useGoHome: () => mockGoHome,
+}));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -56,10 +61,7 @@ const buttonParts = (props: Parameters<typeof Header>[0]) =>
   );
 
 /** The labels of the header's buttons and links. */
-const labels = (props: Parameters<typeof Header>[0]) =>
-  withHeader(props, (host) =>
-    [...host.querySelectorAll('[aria-label]')].map((element) => element.getAttribute('aria-label')),
-  );
+const labels = (props: Parameters<typeof Header>[0]) => Object.keys(buttonParts(props));
 
 /** The narrow part around the header's theme button. */
 const themePart = (props: Parameters<typeof Header>[0]) =>
@@ -86,16 +88,14 @@ describe('Header', () => {
     expect(onRestart).toHaveBeenCalledWith();
   });
 
-  it("leads home from the logo where the page can't start over", () => {
-    const dismissTo = jest.spyOn(router, 'dismissTo').mockImplementation(() => {});
-    try {
-      withHeader({}, (host) =>
-        act(() => (host.querySelector('[aria-label="Home"]') as HTMLElement).click()),
-      );
-      expect(dismissTo).toHaveBeenCalledWith('/');
-    } finally {
-      dismissTo.mockRestore();
-    }
+  it("makes the logo a link home where the page can't start over", () => {
+    const home = withHeader({}, (host) => {
+      const link = host.querySelector('[aria-label="Home"]') as HTMLAnchorElement;
+      act(() => link.click());
+      return [link.tagName, link.getAttribute('href')];
+    });
+    expect(home).toEqual(['A', '/']);
+    expect(mockGoHome).toHaveBeenCalledTimes(1);
   });
 
   it("leads with a back button that takes the page's own step back", () => {
