@@ -27,7 +27,7 @@ import { useLayout } from '@/theme/Narrow';
 import { AutoPlay } from './AutoPlay';
 import { type LessonPageName, PhoneLesson } from './layouts/PhoneLesson';
 import { WideLesson } from './layouts/WideLesson';
-import { BarControls } from './LessonControls';
+import { BarControls, type ModeRoom } from './LessonControls';
 import { LessonSettings } from './LessonSettings';
 import { LOADING, OPENINGS_TITLE } from './status';
 import { SourceCredits } from './SourceCredits';
@@ -147,7 +147,7 @@ function LessonScreen({ id, onPlayAs, ...input }: Omit<LessonScreenInput, 'picke
   // The settings sheet, from a phone's header or a wide page's bar, and a phone's pages under the board.
   const [settingsOpen, setSettingsOpen] = useState(false);
   // Where the player's bar has no room for the mode, the settings hold it.
-  const [barHoldsMode, setBarHoldsMode] = useState(true);
+  const [modeRoom, setModeRoom] = useState<ModeRoom>('labels');
   const { page, show } = usePages<PhonePage<LessonPageName>>(
     'lesson',
     phone,
@@ -214,7 +214,8 @@ function LessonScreen({ id, onPlayAs, ...input }: Omit<LessonScreenInput, 'picke
                     <BarControls
                       {...model.settings}
                       onSettings={openSettings}
-                      onHoldsMode={setBarHoldsMode}
+                      room={modeRoom}
+                      onRoom={setModeRoom}
                     />
                   ),
                 }
@@ -250,7 +251,7 @@ function LessonScreen({ id, onPlayAs, ...input }: Omit<LessonScreenInput, 'picke
             learner={model.learner}
             onPlayAs={onPlayAs}
             sources={model.sources}
-            modeInBar={!phone && barHoldsMode}
+            modeInBar={!phone && modeRoom !== 'none'}
             {...model.settings}
           />
         </>

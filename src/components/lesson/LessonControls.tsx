@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { HEADER_BUTTON_SIZE, HeaderButton } from '@/components/HeaderButton';
@@ -77,28 +76,22 @@ function ModeChoice({ mode, onMode, iconsOnly }: Props & { readonly iconsOnly?: 
  * mode, and a gear opening the rest of the settings (`LessonSettings`).
  * They share the bar's room with the player's name, two parts to one. The
  * mode shows its icons alone where its labels don't fit, and leaves for the
- * settings where its icons don't either (`onHoldsMode`), as on a phone.
+ * settings where its icons don't either, as on a phone. The screen holds
+ * its `room`, which the settings read too.
  */
 export function BarControls({
   onSettings,
-  onHoldsMode,
+  room,
+  onRoom,
   ...mode
 }: Props & {
   readonly onSettings: () => void;
-  /** Whether the bar has room for the mode, each time its room changes. */
-  readonly onHoldsMode: (holds: boolean) => void;
+  readonly room: ModeRoom;
+  /** The room the bar measures, at each layout. */
+  readonly onRoom: (room: ModeRoom) => void;
 }) {
-  const [room, setRoom] = useState<ModeRoom>('labels');
   return (
-    <View
-      style={styles.bar}
-      onLayout={(event) => {
-        const next = modeRoom(event.nativeEvent.layout.width);
-        if (next === room) return;
-        setRoom(next);
-        if ((next === 'none') !== (room === 'none')) onHoldsMode(next !== 'none');
-      }}
-    >
+    <View style={styles.bar} onLayout={(event) => onRoom(modeRoom(event.nativeEvent.layout.width))}>
       {room === 'none' ? null : (
         <View style={room === 'labels' && styles.barMode}>
           <ModeChoice {...mode} iconsOnly={room === 'icons'} />
@@ -126,8 +119,8 @@ const LABELLED_WIDTH = MODE_WIDTH + GEAR_ROOM;
 /** The least room for the mode as icons and the gear. */
 const ICONS_WIDTH = iconsOnlyWidth(MODES.length) + GEAR_ROOM;
 
-/** How the mode fits the bar's room: labelled, as icons, or not at all. */
-type ModeRoom = 'labels' | 'icons' | 'none';
+/** How the mode fits the player's bar: labelled, as icons, or not at all (the settings hold it). */
+export type ModeRoom = 'labels' | 'icons' | 'none';
 const modeRoom = (width: number): ModeRoom =>
   width >= LABELLED_WIDTH ? 'labels' : width >= ICONS_WIDTH ? 'icons' : 'none';
 

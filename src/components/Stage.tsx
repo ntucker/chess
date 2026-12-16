@@ -33,7 +33,13 @@ import { replaceGoneWebView } from '@/components/webViewGone';
 import type { EvaluationEngine } from '@/evaluation/evaluation';
 import { colorName, opposite } from '@/game/replay';
 import type { Game } from '@/game/useGame';
-import { narrowCalc, narrowLength, narrowStyles, type ScrollingPart } from '@/theme/narrow';
+import {
+  narrowCalc,
+  narrowLength,
+  narrowStyles,
+  PROGRAM_MAX,
+  type ScrollingPart,
+} from '@/theme/narrow';
 import {
   NarrowOnly,
   NarrowScroll,
@@ -360,8 +366,6 @@ function BoardFrame({
 
 /** The evaluation bar's width: a thin strip on a narrow page. */
 const EVALUATION_BAR_WIDTH = narrowLength('evaluation-width', 22);
-/** The program's largest width. */
-const PROGRAM_MAX = 400;
 /** Wide enough for the board and the program at their largest: the header's width on a page with no wide panel. */
 export const STAGE_MAX = BOARD_COLUMN_MAX + STAGE_GAP + PROGRAM_MAX;
 /** Space between a wide program's two columns. */

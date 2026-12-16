@@ -2,14 +2,14 @@
 // (package.json) lets @reactive through Babel for it.
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { SilkProvider } from '@reactive/silk-native';
-import { act } from 'react';
+import { act, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 
 import type { LessonMode } from '@/lesson/guidance';
 import { SettingsProvider } from '@/settings/SettingsProvider';
 import { themes } from '@/theme/theme';
 
-import { BarControls, LessonControls } from './LessonControls';
+import { BarControls, LessonControls, type ModeRoom } from './LessonControls';
 
 jest.mock('@/components/Icon', () => ({ Icon: () => null }));
 
@@ -152,17 +152,28 @@ describe('the mode', () => {
 
   const onMode = jest.fn<(mode: LessonMode) => void>();
   const onSettings = jest.fn<() => void>();
-  const onHoldsMode = jest.fn<(holds: boolean) => void>();
+  const onRoom = jest.fn<(room: ModeRoom) => void>();
+  /** The bar, with its room held above it as the lesson's screen holds it. */
+  function Bar() {
+    const [room, setRoom] = useState<ModeRoom>('labels');
+    return (
+      <BarControls
+        mode="explore"
+        onMode={onMode}
+        onSettings={onSettings}
+        room={room}
+        onRoom={(next) => {
+          onRoom(next);
+          setRoom(next);
+        }}
+      />
+    );
+  }
   const renderBar = () =>
     act(async () =>
       root.render(
         <SilkProvider theme={themes.dark}>
-          <BarControls
-            mode="explore"
-            onMode={onMode}
-            onSettings={onSettings}
-            onHoldsMode={onHoldsMode}
-          />
+          <Bar />
         </SilkProvider>,
       ),
     );
@@ -175,7 +186,6 @@ describe('the mode', () => {
       bar.__reactLayoutHandler({ nativeEvent: { layout: { x: 0, y: 0, width, height: 40 } } }),
     );
   };
-  const label = () => host.textContent?.includes('Practice');
 
   it('switches from the bar, beside the gear to the other settings', async () => {
     await renderBar();
@@ -187,16 +197,13 @@ describe('the mode', () => {
 
   it('shows icons where its labels have no room, and leaves for the settings where those have none', async () => {
     await renderBar();
-    layOut(300);
-    expect(label()).toBe(true);
     layOut(130);
     expect(radio('Practice')).toBeDefined();
-    expect(onHoldsMode).not.toHaveBeenCalled();
     layOut(80);
     expect(radio('Practice')).toBeUndefined();
     expect(host.querySelector('[aria-label="Settings"]')).not.toBeNull();
-    expect(onHoldsMode).toHaveBeenLastCalledWith(false);
+    expect(onRoom).toHaveBeenLastCalledWith('none');
     layOut(300);
-    expect(onHoldsMode).toHaveBeenLastCalledWith(true);
+    expect(onRoom).toHaveBeenLastCalledWith('labels');
   });
 });

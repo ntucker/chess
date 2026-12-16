@@ -227,6 +227,12 @@ interface NativePart {
  */
 export const PROGRAM_FLOOR = 120;
 
+/**
+ * The panel's largest width (Stage.tsx), and a wide one's on a narrow page.
+ * narrow.css's `program` parts write it too.
+ */
+export const PROGRAM_MAX = 400;
+
 /** The panel under the board on a narrow page, short of its floor. */
 const PROGRAM = {
   flexGrow: 1,
@@ -234,8 +240,7 @@ const PROGRAM = {
   flexBasis: 'auto',
   height: 0,
   width: '100%',
-  // One program's width (Stage.tsx's PROGRAM_MAX), a wide one's too.
-  maxWidth: 400,
+  maxWidth: PROGRAM_MAX,
 } as const satisfies ViewStyle;
 
 const PROGRAM_PART = { ...PROGRAM, minHeight: PROGRAM_FLOOR } as const satisfies ViewStyle;
