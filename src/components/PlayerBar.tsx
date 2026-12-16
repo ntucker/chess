@@ -60,7 +60,11 @@ interface Swap {
   readonly onPress: () => void;
 }
 
-/** How much the names grow into the bar's free room, against what the bar holds after them. */
+/**
+ * How much the names grow into the bar's free room, against what the bar holds
+ * after them. The lesson's `BarControls` works out its room from it, so it relies
+ * on the names and it being the row's only growing parts, both from zero width.
+ */
 export const NAME_GROW = 1;
 
 const DISC_BORDER = narrowLength('player-disc-border', 2.5);
