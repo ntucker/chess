@@ -135,11 +135,7 @@ export function PhoneLesson({
           ) : null}
           {moves && ideaPane ? <Separator orientation="vertical" style={styles.hairline} /> : null}
           {ideaPane ? (
-            <FadingScroll
-              style={styles.pane}
-              contentStyle={styles.idea}
-              startOver={`${model.position} ${idea?.title}`}
-            >
+            <FadingScroll style={styles.pane} contentStyle={styles.idea} startOver={model.ideaKey}>
               {ideaPane}
             </FadingScroll>
           ) : null}

@@ -246,17 +246,12 @@ export function FadingScroll({
 }: {
   readonly style?: Style;
   readonly contentStyle?: Style;
-  /** What its content tells, such as a position's moves: a new one scrolls back to the top. */
+  /** Names its content: a change scrolls back to the top, before the new content shows. */
   readonly startOver?: string;
   readonly children: ReactNode;
 }) {
   const { keeper, scrollProps } = useKeeper(NARROW_PX.fade);
-  const shown = useRef(startOver);
-  useLayoutEffect(() => {
-    if (shown.current === startOver) return;
-    shown.current = startOver;
-    keeper.restart();
-  }, [keeper, startOver]);
+  useLayoutEffect(() => keeper.restart(), [keeper, startOver]);
   return (
     <ScrollView
       style={[PANE_FADE, style]}

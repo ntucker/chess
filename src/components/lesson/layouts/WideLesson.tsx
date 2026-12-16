@@ -164,7 +164,7 @@ function NextMove({ model }: { readonly model: LessonScreenModel }) {
           </FadingScroll>
         ) : null}
         {idea ? (
-          <FadingScroll style={styles.idea} startOver={`${model.position} ${idea.title}`}>
+          <FadingScroll style={styles.idea} startOver={model.ideaKey}>
             <IdeaCard {...idea} density="comfortable" />
           </FadingScroll>
         ) : shownAside ? (

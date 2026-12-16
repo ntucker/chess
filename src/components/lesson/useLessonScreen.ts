@@ -152,8 +152,10 @@ export interface LessonScreenModel {
    * narrow page to show in the idea pane's place.
    */
   readonly aside: ComponentProps<typeof IdeaAside> | null;
-  /** The position shown: its moves and idea start again when it changes. */
+  /** The game's position (not one a pointed move previews): its moves start again when it changes. */
   readonly position: PositionKey;
+  /** What the idea's pane tells: the game's position and the move pointed at, if any. */
+  readonly ideaKey: string;
   /** The moves the learner can point at: the guide's, else past it Stockfish's. */
   readonly moves: Omit<ComponentProps<typeof CandidateList>, 'density'> | null;
   /** The notes of the position, or of the candidate pointed at. */
@@ -511,6 +513,7 @@ export function useLessonScreen({
     link: gameLink(played?.from),
     aside,
     position: view.key,
+    ideaKey: `${view.key} ${preview?.move.uci ?? ''}`,
     moves,
     idea: ideaCard
       ? {
