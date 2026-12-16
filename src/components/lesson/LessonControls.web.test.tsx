@@ -150,19 +150,53 @@ describe('the mode', () => {
     expect(moves()).not.toBeNull();
   });
 
-  it('switches from the bar, beside the gear to the other settings', async () => {
-    const onMode = jest.fn<(mode: LessonMode) => void>();
-    const onSettings = jest.fn<() => void>();
-    await act(async () =>
+  const onMode = jest.fn<(mode: LessonMode) => void>();
+  const onSettings = jest.fn<() => void>();
+  const onHoldsMode = jest.fn<(holds: boolean) => void>();
+  const renderBar = () =>
+    act(async () =>
       root.render(
         <SilkProvider theme={themes.dark}>
-          <BarControls mode="explore" onMode={onMode} onSettings={onSettings} />
+          <BarControls
+            mode="explore"
+            onMode={onMode}
+            onSettings={onSettings}
+            onHoldsMode={onHoldsMode}
+          />
         </SilkProvider>,
       ),
     );
+  /** Lays the bar out `width` px wide, calling its onLayout as react-native-web does. */
+  const layOut = (width: number) => {
+    const bar = [...host.querySelectorAll('*')].find(
+      (element) => '__reactLayoutHandler' in element,
+    ) as unknown as { __reactLayoutHandler: (event: object) => void };
+    act(() =>
+      bar.__reactLayoutHandler({ nativeEvent: { layout: { x: 0, y: 0, width, height: 40 } } }),
+    );
+  };
+  const label = () => host.textContent?.includes('Practice');
+
+  it('switches from the bar, beside the gear to the other settings', async () => {
+    await renderBar();
     await act(async () => tap(radio('Practice')!));
     expect(onMode).toHaveBeenCalledWith('practice');
     await act(async () => tap(host.querySelector<HTMLElement>('[aria-label="Settings"]')!));
     expect(onSettings).toHaveBeenCalled();
+  });
+
+  it('shows icons where its labels have no room, and leaves for the settings where those have none', async () => {
+    await renderBar();
+    layOut(300);
+    expect(label()).toBe(true);
+    layOut(130);
+    expect(radio('Practice')).toBeDefined();
+    expect(onHoldsMode).not.toHaveBeenCalled();
+    layOut(80);
+    expect(radio('Practice')).toBeUndefined();
+    expect(host.querySelector('[aria-label="Settings"]')).not.toBeNull();
+    expect(onHoldsMode).toHaveBeenLastCalledWith(false);
+    layOut(300);
+    expect(onHoldsMode).toHaveBeenLastCalledWith(true);
   });
 });

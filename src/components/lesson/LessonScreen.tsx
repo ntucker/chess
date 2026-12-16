@@ -146,6 +146,8 @@ function LessonScreen({ id, onPlayAs, ...input }: Omit<LessonScreenInput, 'picke
   const model = useLessonScreen({ id, picked, onPlayAs, ...input });
   // The settings sheet, from a phone's header or a wide page's bar, and a phone's pages under the board.
   const [settingsOpen, setSettingsOpen] = useState(false);
+  // Where the player's bar has no room for the mode, the settings hold it.
+  const [barHoldsMode, setBarHoldsMode] = useState(true);
   const { page, show } = usePages<PhonePage<LessonPageName>>(
     'lesson',
     phone,
@@ -208,7 +210,13 @@ function LessonScreen({ id, onPlayAs, ...input }: Omit<LessonScreenInput, 'picke
               ? model.board.player
               : {
                   ...model.board.player,
-                  children: <BarControls {...model.settings} onSettings={openSettings} />,
+                  children: (
+                    <BarControls
+                      {...model.settings}
+                      onSettings={openSettings}
+                      onHoldsMode={setBarHoldsMode}
+                    />
+                  ),
                 }
           }
           // The sheet closes with a drag down, so a flick up from the bar under the board opens it too.
@@ -242,7 +250,7 @@ function LessonScreen({ id, onPlayAs, ...input }: Omit<LessonScreenInput, 'picke
             learner={model.learner}
             onPlayAs={onPlayAs}
             sources={model.sources}
-            modeInBar={!phone}
+            modeInBar={!phone && barHoldsMode}
             {...model.settings}
           />
         </>

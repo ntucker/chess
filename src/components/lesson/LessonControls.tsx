@@ -75,19 +75,35 @@ function ModeChoice({ mode, onMode, iconsOnly }: Props & { readonly iconsOnly?: 
 /**
  * A wide page's lesson controls in the player's bar under the board: the
  * mode, and a gear opening the rest of the settings (`LessonSettings`).
- * They share the bar's room with the player's name, three parts to one,
- * and the mode shows its icons alone where its labels don't fit.
+ * They share the bar's room with the player's name, two parts to one. The
+ * mode shows its icons alone where its labels don't fit, and leaves for the
+ * settings where its icons don't either (`onHoldsMode`), as on a phone.
  */
-export function BarControls({ onSettings, ...mode }: Props & { readonly onSettings: () => void }) {
-  const [labelled, setLabelled] = useState(true);
+export function BarControls({
+  onSettings,
+  onHoldsMode,
+  ...mode
+}: Props & {
+  readonly onSettings: () => void;
+  /** Whether the bar has room for the mode, each time its room changes. */
+  readonly onHoldsMode: (holds: boolean) => void;
+}) {
+  const [room, setRoom] = useState<ModeRoom>('labels');
   return (
     <View
       style={styles.bar}
-      onLayout={(event) => setLabelled(event.nativeEvent.layout.width >= LABELLED_WIDTH)}
+      onLayout={(event) => {
+        const next = modeRoom(event.nativeEvent.layout.width);
+        if (next === room) return;
+        setRoom(next);
+        if ((next === 'none') !== (room === 'none')) onHoldsMode(next !== 'none');
+      }}
     >
-      <View style={labelled && styles.barMode}>
-        <ModeChoice {...mode} iconsOnly={!labelled} />
-      </View>
+      {room === 'none' ? null : (
+        <View style={room === 'labels' && styles.barMode}>
+          <ModeChoice {...mode} iconsOnly={room === 'icons'} />
+        </View>
+      )}
       <Tip tip="Settings">
         <HeaderButton
           icon="settings-outline"
@@ -107,17 +123,22 @@ const MODE_WIDTH = 184;
 const GEAR_ROOM = HEADER_BUTTON_SIZE.wide + 4;
 /** The least room for the labelled mode and the gear. */
 const LABELLED_WIDTH = MODE_WIDTH + GEAR_ROOM;
-/** The mode as icons: the least room it takes, past which the name gives way. */
-const ICONS_WIDTH = iconsOnlyWidth(MODES.length);
+/** The least room for the mode as icons and the gear. */
+const ICONS_WIDTH = iconsOnlyWidth(MODES.length) + GEAR_ROOM;
+
+/** How the mode fits the bar's room: labelled, as icons, or not at all. */
+type ModeRoom = 'labels' | 'icons' | 'none';
+const modeRoom = (width: number): ModeRoom =>
+  width >= LABELLED_WIDTH ? 'labels' : width >= ICONS_WIDTH ? 'icons' : 'none';
 
 const styles = StyleSheet.create({
   controls: { gap: 14 },
-  // Two parts of the room to the name's one, its controls at the end, and never less than the icons and the gear.
+  // Two parts of the room to the name's one, its controls at the end, and never less than the gear.
   bar: {
     flexGrow: 2,
     flexShrink: 1,
     flexBasis: 0,
-    minWidth: ICONS_WIDTH + GEAR_ROOM,
+    minWidth: GEAR_ROOM,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'flex-end',
