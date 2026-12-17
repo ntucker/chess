@@ -12,35 +12,41 @@ import { hovers } from '@/board/pointer';
  */
 export function CutTextReveal() {
   const [text, setText] = useState<HTMLElement>();
-  const rest = useRef(0);
+  // What shows, for pointer events that come before React renders it.
+  const shown = useRef<HTMLElement>(undefined);
+  const restTimer = useRef(0);
+  const show = (next?: HTMLElement) => {
+    clearTimeout(restTimer.current);
+    shown.current = next;
+    setText(next);
+  };
   const onOver = useEffectEvent(({ target, pointerType, buttons }: PointerEvent) => {
     // A drag (a piece on its way to a square) passes over text without resting on it.
     const hovered = hovers(pointerType) && !buttons ? cutTextAt(target) : undefined;
     const next = hovered && overflows(hovered) ? hovered : undefined;
-    clearTimeout(rest.current);
-    if (next === text) return;
+    clearTimeout(restTimer.current);
+    if (next === shown.current) return;
     // From one cut text to the next it follows at once; from anything else, once the mouse rests.
-    if (next && !text) rest.current = window.setTimeout(() => setText(next), REST_MS);
-    else setText(next);
+    if (next && !shown.current) restTimer.current = window.setTimeout(() => show(next), REST_MS);
+    else show(next);
   });
   // The mouse leaving the window.
   const onOut = useEffectEvent(({ relatedTarget }: PointerEvent) => {
-    if (relatedTarget) return;
-    clearTimeout(rest.current);
-    setText(undefined);
+    if (!relatedTarget) show(undefined);
   });
   useEffect(() => {
+    // Effect events are called from inside the effect, never handed out.
     const over = (event: PointerEvent) => onOver(event);
     const out = (event: PointerEvent) => onOut(event);
     document.addEventListener('pointerover', over, { passive: true });
     document.addEventListener('pointerout', out, { passive: true });
     return () => {
-      clearTimeout(rest.current);
+      clearTimeout(restTimer.current);
       document.removeEventListener('pointerover', over);
       document.removeEventListener('pointerout', out);
     };
   }, []);
-  return text ? <Whole text={text} onGone={() => setText(undefined)} /> : null;
+  return text ? <Whole text={text} onGone={() => show(undefined)} /> : null;
 }
 
 /** How long a mouse rests on cut text before it shows whole. */
