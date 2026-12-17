@@ -74,8 +74,9 @@ const STATES = [
 
 /**
  * Desktop sizes for the lesson's fitted panel: a short laptop, a wider one, a
- * tall window, and two whose room beside the board is short of two columns
- * (`oneColumn`): one with room to spare, one too narrow for the board's limit.
+ * tall window, and two more whose room beside the board is short of two
+ * columns: one with room to spare, one too narrow for the board's limit.
+ * `oneColumn` marks the sizes whose panel is one column, under tabs.
  */
 const WIDE_SCREENS = [
   { width: 1000, height: 690, oneColumn: true },
@@ -368,9 +369,12 @@ async function checkWide(browser, origin) {
     if (after.whole < Math.min(2, after.rows)) {
       failures.push(`${where}: the moves show ${after.whole} of ${after.rows} rows whole, not two`);
     }
-    if (oneColumn && Math.abs(after.tabs - PROGRAM_MAX) > SLACK) {
+    // A two-column panel has no tabs; a one-column panel's tabs span it, a program wide.
+    if (!oneColumn && after.tabs !== undefined) {
+      failures.push(`${where}: the panel is one column, ${after.tabs}px, not two`);
+    } else if (oneColumn && !(Math.abs(after.tabs - PROGRAM_MAX) <= SLACK)) {
       failures.push(
-        `${where}: the one-column panel is ${after.tabs ?? 'not shown'}px, not ${PROGRAM_MAX}`,
+        `${where}: the one-column panel is ${after.tabs === undefined ? 'not tabbed' : `${after.tabs}px`}, not ${PROGRAM_MAX}px`,
       );
     }
     for (const label of after.cut) failures.push(`${where}: the mode's "${label}" is cut short`);

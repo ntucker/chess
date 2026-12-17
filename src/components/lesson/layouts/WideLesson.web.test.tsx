@@ -116,6 +116,14 @@ describe('WideLesson', () => {
     expect(shows('opportunities')).toBe(true);
   });
 
+  it('shows two columns from the width they need, 722px', () => {
+    render(model());
+    layOut(721);
+    expect(host.querySelector('[role="tablist"]')).not.toBeNull();
+    layOut(722);
+    expect(host.querySelector('[role="tablist"]')).toBeNull();
+  });
+
   it('puts the opportunities under a tab in a narrower panel', () => {
     render(model());
     layOut(500);
