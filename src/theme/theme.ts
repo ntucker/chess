@@ -79,6 +79,10 @@ export const typography: SemanticTokens['typography'] = {
 export const lineHeightOf = (role: keyof typeof typography) =>
   typography[role].size * typography[role].lineHeight;
 
+/** The width of `characters` of `role` text in `fonts.mono`, whose every character advances 0.6 of its size. */
+export const monoWidth = (role: keyof typeof typography, characters: number) =>
+  Math.ceil(characters * 0.6 * typography[role].size);
+
 const fontFamily: SemanticTokens['fontFamily'] = {
   sans: `${fonts.text}, system-ui, sans-serif`,
   serif: `${fonts.display}, Georgia, serif`,

@@ -35,7 +35,7 @@ import { HeadingTip, InfoMark, Tip, TIPPED_TEXT } from '@/components/Tip';
 import type { Mark } from '@/progress/progress';
 import { NARROW_CSS_LOADS, NARROW_PX, spokenOnly } from '@/theme/narrow';
 import type { Density } from '@/theme/Narrow';
-import { fonts, lineHeightOf } from '@/theme/theme';
+import { fonts, lineHeightOf, monoWidth } from '@/theme/theme';
 import { toneColors } from '@/theme/drawingTones';
 import { qualityLooks } from '@/theme/moveQuality';
 import { listed } from '@/words';
@@ -882,6 +882,14 @@ const STATIC = StyleSheet.create({
 
 /** A share's least width, which holds 100% in caption text: larger text widens it. */
 const SHARE_WIDTH = 32;
+/**
+ * A compact row's least widths: a share's three characters ("63%", "<1%") and
+ * a score's four ("−0.4"); a longer one ("100%") widens only its own row.
+ */
+const COMPACT_SHARE = monoWidth('caption', 3);
+const COMPACT_SCORE = monoWidth('caption', 4);
+/** Space between a compact row's score and share, which their own widths already keep apart. */
+const NUMBERS_GAP = 4;
 /** An evaluation's least width, which holds its longest label (as −9.9 or −M12) in caption text. */
 const EVALUATION_WIDTH = 44;
 
@@ -928,22 +936,26 @@ function rowStyles({ inset, gap, dot, san, badge, row }: Metrics, compact: boole
     under: { paddingLeft: dot + gap },
     // With the caption under them, a compact row's numbers sit side by side as
     // columns; where the move needs their room, they give it first (`flexShrink`),
-    // the share going over the score (`wrap-reverse`), but never narrower than a
-    // share, which a compact score is as wide as.
+    // the share going over the score (`wrap-reverse`), but never narrower than
+    // the wider of them, a score.
     numbers: compact
       ? {
           flexDirection: 'row',
           flexWrap: 'wrap-reverse',
           justifyContent: 'flex-end',
-          columnGap: gap,
+          columnGap: NUMBERS_GAP,
           flexShrink: 100,
-          minWidth: SHARE_WIDTH,
+          minWidth: COMPACT_SCORE,
         }
       : { flexDirection: 'row', alignItems: 'center', gap },
-    // A compact row's score is as narrow as its share; a longer label widens only its own row.
+    percent: {
+      minWidth: compact ? COMPACT_SHARE : SHARE_WIDTH,
+      textAlign: 'right',
+      fontFamily: fonts.mono,
+    },
     // A line high while it waits, so a row keeps its height as the score lands.
     evaluation: {
-      minWidth: compact ? SHARE_WIDTH : EVALUATION_WIDTH,
+      minWidth: compact ? COMPACT_SCORE : EVALUATION_WIDTH,
       minHeight: lineHeightOf('caption'),
       textAlign: 'right',
       fontFamily: fonts.mono,
@@ -973,7 +985,6 @@ const SAME = StyleSheet.create({
   share: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   track: { width: 52, height: 4, borderRadius: 2, overflow: 'hidden' },
   fillBar: { height: '100%', borderRadius: 2 },
-  percent: { minWidth: SHARE_WIDTH, textAlign: 'right', fontFamily: fonts.mono },
 });
 
 type Styles = ReturnType<typeof rowStyles>;
