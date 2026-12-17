@@ -12,7 +12,8 @@
  * sizes, where the panel beside the board takes the column's height: the
  * column ends in the window (the page's footer is below it), the page as
  * pre-rendered puts the board where the loaded lesson does, the moves show
- * two rows whole, and the mode's labels aren't cut. Screenshots of each
+ * two rows whole, a one-column panel is no wider than a program, and the
+ * mode's labels aren't cut. Screenshots of each
  * state land in the output folder.
  *
  *   yarn expo export --platform web
@@ -71,12 +72,18 @@ const STATES = [
   },
 ];
 
-/** Desktop sizes for the lesson's fitted panel: a short laptop, a wider one, and a tall window. */
+/**
+ * Desktop sizes for the lesson's fitted panel: a short laptop, a wider one, a
+ * tall window, and one whose room beside the board is short of two columns.
+ */
 const WIDE_SCREENS = [
   { width: 1000, height: 690 },
   { width: 1470, height: 830 },
   { width: 1920, height: 1000 },
+  { width: 1440, height: 1000 },
 ];
+/** A one-column panel's largest width (PROGRAM_MAX in narrow.ts). */
+const PROGRAM_MAX = 400;
 /** A lesson part way down its guide, so the panel holds moves, an idea and a scoresheet. */
 const WIDE_LESSON = '/lesson/caro-kann?moves=e2e4 c7c6 d2d4 d7d5';
 /** The candidate moves' rows: buttons named by their move. */
@@ -306,6 +313,8 @@ function measureWide({ moveRow, fade }) {
   return {
     screen: { width: innerWidth, height: innerHeight },
     column: box(part('board-column'))?.toJSON(),
+    // A one-column panel's tabs span it.
+    tabs: box(document.querySelector('[role=tablist][aria-label=Panel]'))?.width,
     rows: rows.length,
     whole: whole.length,
     modes: labels.length,
@@ -356,6 +365,9 @@ async function checkWide(browser, origin) {
       failures.push(`${where}: ${after.modes} modes, not Explore and Practice`);
     if (after.whole < Math.min(2, after.rows)) {
       failures.push(`${where}: the moves show ${after.whole} of ${after.rows} rows whole, not two`);
+    }
+    if (after.tabs > PROGRAM_MAX + SLACK) {
+      failures.push(`${where}: the one-column panel is ${after.tabs}px, over ${PROGRAM_MAX}`);
     }
     for (const label of after.cut) failures.push(`${where}: the mode's "${label}" is cut short`);
   }

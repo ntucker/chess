@@ -33,6 +33,8 @@ jest.mock('@/components/Scoresheet', () => ({
 jest.mock('@/components/Stage', () => ({
   PROGRAM_ABOVE: { height: 40, gap: 12 },
   PROGRAM_COLUMN_GAP: 32,
+  PROGRAM_COLUMN_LEAST: { first: 290, second: 400 },
+  TWO_COLUMNS: { least: 722, most: 832 },
 }));
 jest.mock('@/components/Icon', () => ({ Icon: () => null }));
 jest.mock('@/components/GameLink', () => ({ GameLink: () => null }));
