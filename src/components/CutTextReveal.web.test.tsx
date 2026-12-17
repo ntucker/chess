@@ -40,6 +40,14 @@ function render() {
   );
   const text = host.querySelector<HTMLElement>('[data-testid="cut"]')!;
   text.getBoundingClientRect = () => ({ left: 50, top: 100, width: 120 }) as DOMRect;
+  /** A pointer coming onto `target` (its words, or the other text), with no render after it. */
+  function over(target: 'words' | 'other', pointerType = 'mouse', buttons = 0) {
+    const node =
+      target === 'words' ? text.firstElementChild! : host.querySelector('[data-testid="whole"]')!;
+    // jsdom has no PointerEvent: a mouse event that carries the pointer's type.
+    const event = new MouseEvent('pointerover', { bubbles: true, buttons });
+    node.dispatchEvent(Object.assign(event, { pointerType }));
+  }
   return {
     text,
     lay(width: { scroll: number; client: number }, height = { scroll: 16, client: 16 }) {
@@ -58,19 +66,12 @@ function render() {
      * text), with `buttons` held, and resting there for `ms`.
      */
     point(target: 'words' | 'other', pointerType: string, { buttons = 0, ms = 250 } = {}) {
-      act(() => this.over(target, pointerType, buttons));
+      act(() => over(target, pointerType, buttons));
       act(() => {
         jest.advanceTimersByTime(ms);
       });
     },
-    /** A pointer coming onto `target`, with no render after it. */
-    over(target: 'words' | 'other', pointerType = 'mouse', buttons = 0) {
-      const node =
-        target === 'words' ? text.firstElementChild! : host.querySelector('[data-testid="whole"]')!;
-      // jsdom has no PointerEvent: a mouse event that carries the pointer's type.
-      const event = new MouseEvent('pointerover', { bubbles: true, buttons });
-      node.dispatchEvent(Object.assign(event, { pointerType }));
-    },
+    over,
     end() {
       act(() => root.unmount());
       host.remove();
@@ -152,7 +153,7 @@ describe('CutTextReveal', () => {
     page.end();
   });
 
-  it('shows cut text again when the mouse leaves and comes back before a render', () => {
+  it('shows cut text again when the mouse moves off and back on before a render', () => {
     const page = render();
     page.lay({ scroll: 180, client: 120 });
     page.point('words', 'mouse');

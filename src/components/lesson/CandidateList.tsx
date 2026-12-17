@@ -926,9 +926,10 @@ function rowStyles({ inset, gap, dot, san, badge, row }: Metrics, compact: boole
     san: { fontFamily: fonts.mono, fontSize: san, flexShrink: 1 },
     // A compact row's caption runs under its numbers as well as its move.
     under: { paddingLeft: dot + gap },
-    // So a compact row's numbers sit side by side as columns; where the move
-    // needs their room, they give it first (`flexShrink`), the share going over
-    // the score (`wrap-reverse`), but never narrower than one of them.
+    // With the caption under them, a compact row's numbers sit side by side as
+    // columns; where the move needs their room, they give it first (`flexShrink`),
+    // the share going over the score (`wrap-reverse`), but never narrower than a
+    // share, which a compact score is as wide as.
     numbers: compact
       ? {
           flexDirection: 'row',
