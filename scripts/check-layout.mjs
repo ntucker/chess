@@ -12,9 +12,8 @@
  * sizes, where the panel beside the board takes the column's height: the
  * column ends in the window (the page's footer is below it), the page as
  * pre-rendered puts the board where the loaded lesson does, the moves show
- * two rows whole, a one-column panel is a program wide, and the
- * mode's labels aren't cut. Screenshots of each
- * state land in the output folder.
+ * two rows whole, a one-column panel is a program wide, and the mode's
+ * labels aren't cut. Screenshots of each state land in the output folder.
  *
  *   yarn expo export --platform web
  *   yarn check:layout [export folder, default dist] [screenshot folder, default layout-check]
