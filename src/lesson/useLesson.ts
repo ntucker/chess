@@ -259,10 +259,7 @@ export function useLesson(
   // shows them, so Practice asks for nothing here.
   const analysis = useAnalysis('stockfish', mode === 'explore' ? shownLine : null);
   const lines = analysis?.lines;
-  const engineRows = useMemo(
-    () => (lines ? engineCandidates(key, lines) : []),
-    [key, lines],
-  );
+  const engineRows = useMemo(() => (lines ? engineCandidates(key, lines) : []), [key, lines]);
   const final = analysis?.final;
   // The same rows until one of these changes, as the rows built from them are.
   const top = useMemo(
@@ -288,13 +285,7 @@ export function useLesson(
   // Every row Stockfish judges, as the board's search deepens: the guide's,
   // its own top moves, and those of moves that serve an opportunity.
   const judgedRows = [...view.candidates, ...top, ...added];
-  const verdicts = useRowVerdicts(
-    shownLine,
-    judgedRows,
-    analysis,
-    current.turn,
-    lesson.side,
-  );
+  const verdicts = useRowVerdicts(shownLine, judgedRows, analysis, current.turn, lesson.side);
   const state = useHeldState();
   const lineAfter = (uci: Uci) => [...shownLine, uci];
   const previewOf = useCallback(
