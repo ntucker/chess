@@ -3,6 +3,7 @@ import { SilkProvider } from '@reactive/silk-native';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 
+import { TWO_COLUMNS } from '@/theme/sideBySide';
 import { themes } from '@/theme/theme';
 
 import type { LessonScreenModel } from '../useLessonScreen';
@@ -116,12 +117,15 @@ describe('WideLesson', () => {
     expect(shows('opportunities')).toBe(true);
   });
 
-  it('shows two columns from the width they need, 722px', () => {
+  it('shows two columns from the width they need, and tabs short of it', () => {
     render(model());
-    layOut(721);
+    layOut(TWO_COLUMNS.least - 1);
     expect(host.querySelector('[role="tablist"]')).not.toBeNull();
-    layOut(722);
+    expect(shows('opportunities')).toBe(false);
+    layOut(TWO_COLUMNS.least);
     expect(host.querySelector('[role="tablist"]')).toBeNull();
+    expect(shows('moves')).toBe(true);
+    expect(shows('opportunities')).toBe(true);
   });
 
   it('puts the opportunities under a tab in a narrower panel', () => {

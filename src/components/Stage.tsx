@@ -406,7 +406,8 @@ function wideStageMax(foot: boolean, native: ReturnType<typeof useNativeRoom>) {
   // On the web, the room is the page's width (100%) less the board column and the gap. CSS has no
   // condition, so a clamp() steps: its middle term runs from far below 0 to far above its top
   // within a hundredth of a pixel of two columns' least, adding the rest of two columns to one
-  // there. Inside that hundredth, the lesson keeps one column (WideLesson).
+  // there. Inside that hundredth the panel may be wider than one column, short of two: the lesson
+  // shows two only from `TWO_COLUMNS.least` (WideLesson).
   const board = boardColumnLimitCss(foot);
   const room = `100% - ${board} - ${STAGE_GAP}px`;
   const twoColumns = `clamp(0px, (${room} - ${TWO_COLUMNS.least - 0.01}px) * 100000, min(${room}, ${TWO_COLUMNS.most}px) - ${PROGRAM_MAX}px)`;

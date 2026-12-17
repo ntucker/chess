@@ -372,10 +372,11 @@ async function checkWide(browser, origin) {
     // A two-column panel has no tabs; a one-column panel's tabs span it, a program wide.
     if (!oneColumn && after.tabs !== undefined) {
       failures.push(`${where}: the panel is one column, ${after.tabs}px, not two`);
-    } else if (oneColumn && !(Math.abs(after.tabs - PROGRAM_MAX) <= SLACK)) {
-      failures.push(
-        `${where}: the one-column panel is ${after.tabs === undefined ? 'not tabbed' : `${after.tabs}px`}, not ${PROGRAM_MAX}px`,
-      );
+    }
+    if (oneColumn && after.tabs === undefined) {
+      failures.push(`${where}: the panel has no tabs, not one column`);
+    } else if (oneColumn && Math.abs(after.tabs - PROGRAM_MAX) > SLACK) {
+      failures.push(`${where}: the one-column panel is ${after.tabs}px, not ${PROGRAM_MAX}px`);
     }
     for (const label of after.cut) failures.push(`${where}: the mode's "${label}" is cut short`);
   }
