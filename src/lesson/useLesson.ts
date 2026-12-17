@@ -19,7 +19,6 @@ import { useHeldState } from '@/context/inFront';
 import { useNeedsStockfish } from '@/engine/demand';
 import { dropMove, parsePositionKey } from '@/game/replay';
 import { type GameStore, useGame, useShownLine } from '@/game/useGame';
-import { finalOnly } from '@/evaluation/evaluation';
 import { analysisError, searchState, useAnalysis, useSearch } from '@/resources/analysis';
 import { payoffReplies } from '@/opportunity/cue';
 import { gameOpponent, useWarmOpponent } from '@/resources/opponent';
@@ -41,7 +40,6 @@ import {
   notePlayback,
   type PlayedBack,
   stepRows,
-  topMistakes,
   judgedList,
   verdictSearch,
 } from './guidance';
@@ -261,10 +259,7 @@ export function useLesson(
   // shows them, so Practice asks for nothing here.
   const analysis = useAnalysis('stockfish', mode === 'explore' ? shownLine : null);
   const lines = analysis?.lines;
-  const engineRows = useMemo(
-    () => (lines ? engineCandidates(lesson, key, lines) : []),
-    [lesson, key, lines],
-  );
+  const engineRows = useMemo(() => (lines ? engineCandidates(key, lines) : []), [key, lines]);
   const final = analysis?.final;
   // The same rows until one of these changes, as the rows built from them are.
   const top = useMemo(
@@ -287,17 +282,10 @@ export function useLesson(
     () => stepRows(key, steps, [...view.candidates, ...top]),
     [key, steps, view.candidates, top],
   );
-  // The rows Stockfish judges: the guide's, those of moves that serve an
-  // opportunity, and its own top moves that are a trap's mistake, whose
-  // badge says what the mistake costs.
-  const judgedRows = [...view.candidates, ...topMistakes(view, top, steps), ...added];
-  const verdicts = useRowVerdicts(
-    shownLine,
-    judgedRows,
-    finalOnly(analysis),
-    current.turn,
-    lesson.side,
-  );
+  // Every row Stockfish judges, as the board's search deepens: the guide's,
+  // its own top moves, and those of moves that serve an opportunity.
+  const judgedRows = [...view.candidates, ...top, ...added];
+  const verdicts = useRowVerdicts(shownLine, judgedRows, analysis, current.turn, lesson.side);
   const state = useHeldState();
   const lineAfter = (uci: Uci) => [...shownLine, uci];
   const previewOf = useCallback(

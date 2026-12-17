@@ -216,34 +216,21 @@ describe('candidates', () => {
 });
 
 describe('engineCandidates', () => {
-  /** Stockfish's lines at `key`, best first, each scored `pawns` for White. */
-  const labels = (key: PositionKey, lines: [string, number][]) =>
-    engineCandidates(
-      SAMPLE,
-      key,
-      lines.map(([uci, pawns]) => ({ uci, evaluation: { score: 0.5, pawns } })),
-    ).map(({ san, engine }) => `${san} ${engine?.label}`);
-
-  it("labels each move by how it changes the position for the learner, on either side's turn", () => {
-    // The learner (Black) to move: the best keeps the position, the rest lose some of it.
-    expect(
-      labels(keyAfter('e4', 'c6', 'Qh5'), [
-        ['g8f6', -1.5],
-        ['d7d5', -1.1],
-      ]),
-    ).toEqual(['Nf6 0.0', 'd5 \u22120.4']);
-    // The opponent to move: its best keeps the position too, and its worse moves help the learner.
-    expect(
-      labels(keyAfter('e4', 'c6', 'Qh5', 'Nf6'), [
-        ['h5e2', -1.5],
-        ['h5f3', -2],
-      ]),
-    ).toEqual(['Qe2 0.0', 'Qf3 +0.5']);
+  it("lists Stockfish's moves as rows of its own, best first, skipping lines without a move", () => {
+    const rows = engineCandidates(keyAfter('e4', 'c6', 'Qh5'), [
+      { uci: 'g8f6', evaluation: { score: 0.5, pawns: -1.5 } },
+      { uci: 'd7d5', evaluation: { score: 0.5, pawns: -1.1 } },
+      { evaluation: { score: 0.5, pawns: -1 } },
+    ]);
+    expect(rows.map(({ san, engine }) => [san, engine])).toEqual([
+      ['Nf6', true],
+      ['d5', true],
+    ]);
   });
 });
 
 describe('rowShare', () => {
-  const [nf6, d5] = engineCandidates(SAMPLE, keyAfter('e4', 'c6', 'Qh5'), [
+  const [nf6, d5] = engineCandidates(keyAfter('e4', 'c6', 'Qh5'), [
     { uci: 'g8f6', evaluation: { score: 0.5, pawns: 0 } },
     { uci: 'd7d5', evaluation: { score: 0.5, pawns: 0 } },
   ]);
@@ -267,7 +254,7 @@ describe('rowShare', () => {
 });
 
 describe('asksShares', () => {
-  const [nf6, d5] = engineCandidates(SAMPLE, keyAfter('e4', 'c6', 'Qh5'), [
+  const [nf6, d5] = engineCandidates(keyAfter('e4', 'c6', 'Qh5'), [
     { uci: 'g8f6', evaluation: { score: 0.5, pawns: 0 } },
     { uci: 'd7d5', evaluation: { score: 0.5, pawns: 0 } },
   ]);
@@ -307,9 +294,7 @@ describe('rowVariation', () => {
   /** The variation Stockfish's `uci` leads into after `line`, in `lesson`. */
   const engineRow = (lesson: Lesson, line: string[], uci: string) => {
     const keys = lineKeys(line);
-    const [row] = engineCandidates(lesson, keys.at(-1)!, [
-      { uci, evaluation: { score: 0.5, pawns: 0 } },
-    ]);
+    const [row] = engineCandidates(keys.at(-1)!, [{ uci, evaluation: { score: 0.5, pawns: 0 } }]);
     return rowVariation(lesson, lineVariationId(lesson, keys), row);
   };
 

@@ -381,22 +381,6 @@ export function stepRows(
   return moveCandidates(key, unlisted);
 }
 
-/**
- * Stockfish's rows (`top`) that are a trap's mistake (a reply step with a
- * cost) and not the guide's: judged like the guide's, so the badge says what
- * the mistake gives away. Example: Ke2 among Stockfish's top moves inside an
- * opened guide.
- */
-export const topMistakes = (
-  view: LessonView,
-  top: readonly Candidate[],
-  steps: ReadonlyMap<Uci, TrapStep>,
-) =>
-  top.filter(({ move }) => {
-    const step = steps.get(move.uci);
-    return step?.kind === 'reply' && step.cost !== undefined && !isCandidate(view, move.uci);
-  });
-
 /** Whether Stockfish's top moves are listed: in Explore, past the guide's moves. */
 export const listsTopMoves = (view: LessonView, mode: LessonMode) =>
   mode === 'explore' && view.place !== 'inside';
@@ -435,17 +419,19 @@ export function verdictSearch(
   const { verdicts } = shown;
   if (!ready || !verdicts) return undefined;
   // Stockfish rates the guide's rows and the opportunities', whose verdict
-  // may still be coming, and its own rows only where useLesson rates them
-  // (`topMistakes`), which gives them a verdict from the board's analysis.
+  // may still be coming, and its own rows, judged from the board's analysis.
   const guideRows = new Set(
     [...shown.candidates, ...(shown.stepRows ?? []), ...shown.rare].map(({ move }) => move.uci),
   );
   const rated = (uci: Uci) => guideRows.has(uci) || verdicts.has(uci);
-  // A mistake judged from the board's own analysis keeps searching where it
-  // leads until that analysis is final, for the reply that punishes it.
+  // A verdict kept from an earlier depth (`stale`) counts as unjudged, so the
+  // move's own search runs; a mistake judged from the board's analysis
+  // searches on for the reply that punishes it.
   const settled = (uci: Uci) => {
     const verdict = verdicts.get(uci);
-    return verdict && (verdict.refutation !== undefined || !isMistake(verdict.quality));
+    return (
+      verdict && !verdict.stale && (verdict.refutation !== undefined || !isMistake(verdict.quality))
+    );
   };
   const listed = [
     ...shown.candidates,

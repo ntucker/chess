@@ -7,6 +7,7 @@ import {
   type Evaluation,
   type FinalAnalysis,
   forSide,
+  isFinal,
   type MoveChange,
   moveChange,
 } from '@/evaluation/evaluation';
@@ -166,8 +167,9 @@ export interface MoveLoss {
  * move, and the evaluation it is judged by, by `judgement`'s rule. It takes
  * analyses that may not be final, to screen moves before searching them in
  * full (src/opportunity). A label that stands comes from final ones
- * (`labelMove`); the review shows a sketch's (`judgement`) only until then
- * (`ReviewMove.sketch`).
+ * (`labelMove`); until then the review shows a sketch's (`judgement`,
+ * `ReviewMove.sketch`), and a lesson's candidate list shows its verdict as
+ * the search deepens (`engineVerdict`).
  */
 export function moveLoss(
   before: Analysis,
@@ -197,19 +199,25 @@ export interface EngineVerdict {
    * analysis after it shows one.
    */
   readonly refutation?: string;
+  /**
+   * Judged at an earlier depth of a search that no longer lists the move,
+   * shown until it is judged again (`useRowVerdicts`).
+   */
+  readonly stale?: true;
 }
 
 /**
  * Stockfish's verdict on `uci`, played by `mover` in the position `before`
  * analyses: its label (`judgement`), the pawns it gains or loses for
  * `learner` beside the best (`moveChange`), so the best reads "0.0", and the
- * expected score it gives away for `mover` (`moveLoss`), and the reply
- * that punishes it where `after` names one. A move `before` doesn't list
- * needs `after`, the final analysis of the position it leads to; undefined
- * while that is missing.
+ * expected score it gives away for `mover` (`moveLoss`), and, once `before`
+ * is final, the reply that punishes it where `after` names one. `before` may
+ * still be deepening: a move it lists is judged as it stands. A move it
+ * doesn't list needs `after`, the final analysis of the position it leads
+ * to; undefined while that is missing.
  */
 export function engineVerdict(
-  before: FinalAnalysis,
+  before: Analysis,
   after: FinalAnalysis | undefined,
   uci: string,
   mover: Color,
@@ -217,7 +225,7 @@ export function engineVerdict(
 ): EngineVerdict | undefined {
   const judged = judgement(before, after, uci, mover);
   if (!judged) return undefined;
-  const punished = refutation(judged.quality, after, mover);
+  const punished = isFinal(before) ? refutation(judged.quality, after, mover) : undefined;
   return {
     quality: judged.quality,
     change: moveChange(before.lines[0].evaluation, judged.evaluation, learner),
