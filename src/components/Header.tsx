@@ -193,9 +193,7 @@ function ImportButton() {
   return (
     <Tip tip="Import a game">
       <HeaderButton
-        face={(ink) => (
-          <Icon name="download-outline" size={IMPORT_ICON_SIZE} color={ink} style={TRAY_CENTERED} />
-        )}
+        face={importIcon}
         accessibilityRole="button"
         accessibilityLabel="Import a game"
         onPress={() => push('/import')}
@@ -203,6 +201,20 @@ function ImportButton() {
     </Tip>
   );
 }
+
+/**
+ * The Import icon, lifted so its tray sits in the button's middle: the eye
+ * reads the tray as the icon and the arrow's tail as poking out of it.
+ * Ionicons centers tray and tail together, which leaves the tray's middle an
+ * eighth of the icon's size low.
+ */
+const importIcon = (ink: string) => (
+  <Icon name="download-outline" size={IMPORT_ICON_SIZE} color={ink} style={LIFT_TO_TRAY} />
+);
+
+const IMPORT_ICON_SIZE = 20;
+
+const LIFT_TO_TRAY = { transform: [{ translateY: -IMPORT_ICON_SIZE / 8 }] };
 
 /**
  * The page's place: its parent as an eyebrow over its name in the display
@@ -256,16 +268,6 @@ function PlaceName({
     </View>
   );
 }
-
-const IMPORT_ICON_SIZE = 20;
-
-/**
- * Lifts the Import icon so its tray, not tray and arrow, sits in the
- * button's middle: the eye reads the tray as the icon and the arrow's tail
- * as poking out of it. Ionicons centers the whole glyph, which puts the
- * tray's middle an eighth of the icon's size low.
- */
-const TRAY_CENTERED = { transform: [{ translateY: -IMPORT_ICON_SIZE / 8 }] };
 
 /** The parent's line, over the name's. */
 const PARENT_LINE = 11;
