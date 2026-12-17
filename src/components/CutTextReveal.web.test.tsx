@@ -7,6 +7,7 @@ import { View } from 'react-native';
 import { themes } from '@/theme/theme';
 
 import { CutTextReveal } from './CutTextReveal';
+import { pointer } from './lesson/pointing.fixture';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -40,14 +41,14 @@ function render() {
   );
   const text = host.querySelector<HTMLElement>('[data-testid="cut"]')!;
   text.getBoundingClientRect = () => ({ left: 50, top: 100, width: 120 }) as DOMRect;
-  /** A pointer coming onto `target` (its words, or the other text), with no render after it. */
-  function over(target: 'words' | 'other', pointerType = 'mouse', buttons = 0) {
-    const node =
-      target === 'words' ? text.firstElementChild! : host.querySelector('[data-testid="whole"]')!;
-    // jsdom has no PointerEvent: a mouse event that carries the pointer's type.
-    const event = new MouseEvent('pointerover', { bubbles: true, buttons });
-    node.dispatchEvent(Object.assign(event, { pointerType }));
-  }
+  /** A pointer coming onto `target` (its words, or the other text). */
+  const over = (target: 'words' | 'other', pointerType = 'mouse', buttons = 0) =>
+    pointer(
+      target === 'words' ? text.firstElementChild! : host.querySelector('[data-testid="whole"]')!,
+      'pointerover',
+      pointerType,
+      buttons,
+    );
   return {
     text,
     lay(width: { scroll: number; client: number }, height = { scroll: 16, client: 16 }) {
@@ -66,7 +67,7 @@ function render() {
      * text), with `buttons` held, and resting there for `ms`.
      */
     point(target: 'words' | 'other', pointerType: string, { buttons = 0, ms = 250 } = {}) {
-      act(() => over(target, pointerType, buttons));
+      over(target, pointerType, buttons);
       act(() => {
         jest.advanceTimersByTime(ms);
       });
