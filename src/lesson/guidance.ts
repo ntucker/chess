@@ -272,8 +272,9 @@ export interface Guidance {
   readonly stepRows: readonly Candidate[];
   /**
    * Stockfish's verdict on each candidate, by move, where the list shows
-   * verdicts: in Explore, away from the moves that pick the opening. A
-   * candidate missing from it is still being judged. Undefined elsewhere.
+   * verdicts and each row's change in pawns: in Explore, away from the moves
+   * that pick the opening. A candidate missing from it is still being judged.
+   * Undefined elsewhere.
    */
   readonly verdicts?: ReadonlyMap<Uci, EngineVerdict>;
   /**

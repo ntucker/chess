@@ -65,7 +65,7 @@ interface Props {
   /**
    * Stockfish's verdict on each guide or opportunity row, by move: a badge after its
    * move, whose tooltip says the verdict, and the change for the learner in pawns at
-   * the row's end. Given, even empty, where Stockfish judges the list's moves.
+   * the row's end.
    */
   readonly verdicts?: ReadonlyMap<Uci, EngineVerdict>;
   /**
@@ -218,10 +218,8 @@ export function CandidateList({
   // The heading names the source of the first row's own share where those show, passing over
   // a trap reply's share, whose row says its own; else the top share's.
   const headingTip = (rowShares.find(({ own }) => own) ?? rowShares[firstShare])?.tip;
-  // Where Stockfish judges the list's moves, every row says in pawns how its move changes the
-  // position, as Stockfish's top moves do: the guide's rows once their searches end.
-  const showsEvaluations =
-    verdicts !== undefined || rows.some((row) => row.engine && row !== engineBest);
+  // `verdicts` is given, even empty, wherever Stockfish judges the list; its top moves carry their own.
+  const showsEvaluations = verdicts !== undefined || rows.some((row) => row.engine);
   // Empty where Stockfish hasn't judged the move yet, so the column keeps its room.
   const evaluation = ({ move, engine }: Candidate) =>
     engine?.label ?? verdicts?.get(move.uci)?.change.label ?? '';
@@ -587,12 +585,13 @@ function Row({
           </View>
           {stepped ? (
             // The trap's step says more than where the move leads, at either density;
-            // its chance goes under it where the line has no room for both.
+            // its chance goes under it where the line has no room for both. A phone's narrow
+            // row, which also holds the move's score, gives the caption a second line.
             <View style={[styles.title, STATIC.wraps]}>
               <MaybeTip tip={namesTip}>
                 <Text
                   role="caption"
-                  numberOfLines={1}
+                  numberOfLines={styles.compact ? 2 : 1}
                   style={[
                     styles.step,
                     { color: color.tones.success.text },

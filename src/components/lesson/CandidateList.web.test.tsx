@@ -570,12 +570,12 @@ describe('CandidateList', () => {
       ...candidate('f8b4', 'Bb4+'),
       engine: { label: '0.0', description: 'No change' },
     };
-    // A lone guide move shows no share, and the engine's row no change label: its star's tip says what it is.
-    expect(rows({ rare: [], engineBest: best })).toEqual([
+    // A lone guide move shows no share; Nf3 is still being judged, Stockfish's best changes nothing.
+    expect(rows({ rare: [], engineBest: best, verdicts: new Map() })).toEqual([
       ['Nf3the Nf3 line', 'Nf3'],
       [
         // Its tip (its hint says the same words to screen readers).
-        "Bb4+Top engine move: Stockfish's best reply here, not one the guide teaches.the Bb4+ line",
+        "Bb4+Top engine move: Stockfish's best reply here, not one the guide teaches.the Bb4+ line0.0",
         'Bb4+, top engine move',
       ],
     ]);
