@@ -27,6 +27,8 @@ import {
   PROGRAM_WIDTH,
   STAGE_GAP,
   TWO_COLUMNS,
+  WIDE_PROGRAM_WIDTH_CSS,
+  wideProgramWidth,
   WRAPPED_GAP,
 } from '@/theme/sideBySide';
 import { Transport } from '@/components/Transport';
@@ -103,6 +105,11 @@ export function Stage({
   const native = useNativeRoom(foot);
   const fitted = panel === 'fitted';
   const maxWidth = panel ? wideStageMax(foot, native) : STAGE_MAX;
+  // Natively the program's width comes from the stage's; the web's reads it (`WIDE_PROGRAM_WIDTH_CSS`).
+  const wideProgram = [
+    styles.wideProgram,
+    native && { width: wideProgramWidth(Math.min(native.page, maxWidth)) },
+  ];
   return (
     <Page title={title} header={header} maxWidth={maxWidth} fillsWindow footer={footer}>
       <View {...part('stage', [styles.stage, { maxWidth }, fitted && styles.grow])}>
@@ -118,13 +125,13 @@ export function Stage({
         </View>
         {fitted ? (
           // Stretched to the column's height; what it holds, laid over it, adds none.
-          <View style={[styles.program, styles.wideProgram]}>
+          <View style={[styles.program, wideProgram]}>
             <View style={StyleSheet.absoluteFill}>{program}</View>
           </View>
         ) : (
           <NarrowScroll
             part={PROGRAM_PARTS[`${paged}`][`${foot}`]}
-            style={[styles.program, panel && styles.wideProgram]}
+            style={[styles.program, panel && wideProgram]}
           >
             {program}
           </NarrowScroll>
@@ -444,10 +451,9 @@ const STYLES = narrowStyles((px) => ({
     marginTop: px(COLUMN_RAISE.times(-1)),
     gap: BOARD_COLUMN_GAP,
   },
-  // Beside a wide program, which starts a column wide, the board takes the room up to its limit
-  // before the program grows past that: the stage holds the program's limit (`wideStageMax`), so
-  // shared evenly the program would fill it and leave the board short of its own. Short of room,
-  // only the program gives way, down to its width (SIDE_BY_SIDE_MIN).
+  // Beside a wide program, which starts from its share of the stage (`wideProgramWidth`), the board
+  // takes the rest up to its limit before the program grows: the stage holds the program's limit
+  // (`wideStageMax`), so shared evenly the program would fill it and leave the board short of its own.
   boardFirst: { flexGrow: 1000, flexShrink: 0 },
   // Its width limit, which keeps room under it for the panel, and for any controls fixed under that.
   limit: { maxWidth: boardColumnLimitCss(false) },
@@ -470,9 +476,9 @@ const STYLES = narrowStyles((px) => ({
     maxWidth: PROGRAM_MAX,
     marginTop: px(WRAPPED_GAP),
   },
-  // A column wide, its rows readable, unless the window is too narrow; its limit is the stage's
-  // (`wideStageMax`).
-  wideProgram: { width: PROGRAM_MAX, maxWidth: '100%' },
+  // Its share of the stage, at most a column wide, so its rows read (`wideProgramWidth`); its limit is
+  // the stage's (`wideStageMax`).
+  wideProgram: { width: WIDE_PROGRAM_WIDTH_CSS, maxWidth: '100%' },
   // The gap above is the foot's own: PROGRAM_FOOT is the two together.
   programFoot: { width: '100%', height: px(PROGRAM_FOOT), paddingTop: px(WRAPPED_GAP) },
 }));

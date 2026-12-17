@@ -27,6 +27,25 @@ export const TWO_COLUMNS = {
   most: 2 * PROGRAM_MAX + PROGRAM_COLUMN_GAP,
 } as const;
 
+/** What a stage holds besides the program's share when the board column and the program split it evenly. */
+const EVEN_SPLIT_LESS = BOARD_COLUMN_WIDTH + STAGE_GAP - PROGRAM_WIDTH;
+/**
+ * A wide program's width in a stage `stage` wide, before the board column
+ * takes what's left (Stage's `boardFirst`): its share of the room when the
+ * two split it evenly from their starting widths, from a program's starting
+ * width to a column's. So a stage just wide enough for both grows them
+ * together, and a wider one the board alone, once the program is a column wide.
+ */
+export function wideProgramWidth(stage: number) {
+  const share = (stage - EVEN_SPLIT_LESS) / 2;
+  return Math.min(Math.max(share, PROGRAM_WIDTH), PROGRAM_MAX);
+}
+/** `wideProgramWidth` on the web, where the stage's width is 100% of it. */
+export const WIDE_PROGRAM_WIDTH_CSS = narrowCalc(
+  `clamp(${PROGRAM_WIDTH}px, (100% - ${EVEN_SPLIT_LESS}px) / 2, ${PROGRAM_MAX}px)`,
+  PROGRAM_MAX,
+);
+
 /** The page's padding, and the space between the header and the stage. */
 export const PAGE_SPACE = narrowLength('page-space', 20);
 /**
