@@ -158,6 +158,7 @@ describe('CutTextReveal', () => {
     const page = render();
     page.lay({ scroll: 180, client: 120 });
     page.point('words', 'mouse');
+    // One act around both, so React renders after the second, not between them.
     act(() => {
       page.over('other');
       page.over('words');
