@@ -149,7 +149,7 @@ describe('CutTextReveal', () => {
     const page = render();
     page.lay({ scroll: 180, client: 120 });
     page.point('words', 'mouse', { ms: 100 });
-    // Onto the text's own box, around the words it came onto first.
+    // Onto the text's own element, not the words inside it: another part of the same cut text.
     pointer(page.text, 'pointerover', 'mouse');
     act(() => {
       jest.advanceTimersByTime(150);
