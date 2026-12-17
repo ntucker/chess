@@ -195,10 +195,13 @@ describe('CandidateList', () => {
     const titles = render(props, (host) =>
       [...host.querySelectorAll('[role="button"]')].map((row) => {
         const title = row.firstElementChild!.children[1]!.firstElementChild!;
-        return [...title.children].map((part) => part.textContent || getComputedStyle(part).width);
+        return [...title.children].map((part) => {
+          const { width, height } = getComputedStyle(part);
+          return part.textContent || `${width} by ${height}`;
+        });
       }),
     );
-    expect(titles[1]).toEqual(['e4', '16px']);
+    expect(titles[1]).toEqual(['e4', '16px by 16px']);
     expect(titles[0]).toHaveLength(2);
   });
 

@@ -607,7 +607,7 @@ function Row({
                 />
               ) : evaluation === '' ? (
                 // Its room while Stockfish judges the move, so the badge landing moves nothing.
-                <View style={{ width: styles.badgeSize }} />
+                <View style={styles.badgeRoom} />
               ) : null}
               {played ? <Tip tip={PLAYED}>{playedMark}</Tip> : null}
               {mates ? <Tip tip={MATES}>{mateMark}</Tip> : null}
@@ -917,6 +917,7 @@ function rowStyles({ inset, gap, dot, san, badge, row }: Metrics, compact: boole
     row: { justifyContent: 'center', gap: 1, paddingHorizontal: inset, outlineOffset: -2, ...row },
     line: { flexDirection: 'row', alignItems: 'center', gap },
     dot: { width: dot, height: dot, borderRadius: dot / 2 },
+    badgeRoom: { width: badge, height: badge },
     // Along the row's foot, over its padding, so the rows keep their places.
     sweep: { position: 'absolute', left: inset, right: inset, bottom: 0 },
     // Text lines up with the rows' moves, past the dot and its gap.
