@@ -561,7 +561,7 @@ describe('CandidateList', () => {
       ...COMMON,
       engine: { label: '\u22120.4', description: '0.4 pawns worse for you' },
     };
-    const [row] = rows({ candidates: [engine], rare: [] });
+    const [row] = rows({ candidates: [engine], rare: [], verdicts: new Map() });
     expect(row).toEqual(['Nf3the Nf3 line\u22120.4', 'Nf3, 0.4 pawns worse for you']);
   });
 
