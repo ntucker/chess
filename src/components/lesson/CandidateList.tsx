@@ -924,13 +924,18 @@ function rowStyles({ inset, gap, dot, san, badge, row }: Metrics, compact: boole
     toggle: { paddingLeft: inset + dot + gap },
     // Off the web, too long a move shrinks to its line (`SHRINK_TO_LINE`) rather than push its badge over the share.
     san: { fontFamily: fonts.mono, fontSize: san, flexShrink: 1 },
-    // A compact row's caption runs under its numbers as well as its move, and
-    // its numbers sit side by side, so they line up as columns down the list;
-    // a move whose badges don't fit beside them takes them to a line under it.
+    // A compact row's caption runs under its numbers as well as its move, so
+    // the numbers sit side by side as columns; where the move needs their room,
+    // they give it first, the share going over the score.
     under: { paddingLeft: dot + gap },
-    title: compact ? { ...SAME.title, flexWrap: 'wrap', rowGap: 2 } : SAME.title,
     numbers: compact
-      ? { flexDirection: 'row', columnGap: gap }
+      ? {
+          flexDirection: 'row',
+          flexWrap: 'wrap-reverse',
+          justifyContent: 'flex-end',
+          columnGap: gap,
+          flexShrink: 100,
+        }
       : { flexDirection: 'row', alignItems: 'center', gap },
     // A compact row's score is as narrow as its share; a longer label widens only its own row.
     // A line high while it waits, so a row keeps its height as the score lands.
