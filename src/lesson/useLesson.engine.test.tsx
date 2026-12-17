@@ -217,14 +217,20 @@ describe("useLesson's verdicts on the candidates", () => {
     expect(verdicts()).toEqual({ c8f5: 'best', c6c5: 'mistake' });
   });
 
-  it('judges from a sketch on, and keeps a verdict a deeper search drops until it is judged again', async () => {
+  it('judges from a sketch on', async () => {
+    await render(line);
+    await labelE5();
+    await store(line, [['c8f5', 0.45]], false, SKETCH_DEPTH - 1);
+    expect(verdicts()).toEqual({});
+    await store(line, [['c8f5', 0.45]], false, SKETCH_DEPTH);
+    expect(verdicts()).toEqual({ c8f5: 'best' });
+  });
+
+  it('keeps a verdict a deeper depth drops until the move is judged again', async () => {
     await render(line);
     await labelE5();
     const stale = () =>
       [...(lesson().guidance.verdicts ?? [])].filter(([, v]) => v.stale).map(([uci]) => uci);
-    // Too shallow to judge from.
-    await store(line, [['c8f5', 0.45]], false, SKETCH_DEPTH - 1);
-    expect(verdicts()).toEqual({});
     await store(
       line,
       [

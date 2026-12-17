@@ -15,7 +15,7 @@ import type { Candidate } from './select';
 /**
  * Stockfish's verdict (`engineVerdict`) on each of `rows`' moves, which
  * `mover` plays from the position `line` reaches, as `side` sees it: from
- * `before`, that position's analysis, final or deepening past a sketch, so a
+ * `analysis`, that position's, once final or deepened to a sketch, so a
  * move it lists is judged as soon as it is listed and settles as it ends;
  * and, for a move it doesn't list, the final analysis already stored of
  * where that leads. A move a deeper search no longer lists keeps the verdict
