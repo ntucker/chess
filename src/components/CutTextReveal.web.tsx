@@ -14,8 +14,8 @@ export function CutTextReveal() {
   const [text, setText] = useState<HTMLElement>();
   useEffect(() => {
     const over = ({ target, pointerType }: PointerEvent) => {
-      const clamped = hovers(pointerType) ? clampedAt(target) : undefined;
-      setText(clamped && cut(clamped) ? clamped : undefined);
+      const text = hovers(pointerType) ? cutTextAt(target) : undefined;
+      setText(text && overflows(text) ? text : undefined);
     };
     // The mouse leaving the window.
     const out = ({ relatedTarget }: PointerEvent) => {
@@ -36,25 +36,33 @@ function Whole({ text, onGone }: { readonly text: HTMLElement; readonly onGone: 
   const box = useRef<HTMLDivElement>(null);
   const words = useRef<HTMLDivElement>(null);
   // Placed before it paints, then moved with the text each frame it moves (a
-  // row that slides, a line that reflows).
+  // row that slides, a line that reflows), and copied again as its words change.
   useLayoutEffect(() => {
-    words.current!.replaceChildren(copyOf(text));
+    const copy = () => words.current!.replaceChildren(copyOf(text));
+    copy();
+    const changes = new MutationObserver(copy);
+    changes.observe(text, { subtree: true, childList: true, characterData: true });
+    // How far in from the box the words start: the surface's border and padding.
+    const outer = box.current!.getBoundingClientRect();
+    const inner = words.current!.getBoundingClientRect();
+    const inset = { x: inner.left - outer.left, y: inner.top - outer.top };
     let frame = 0;
     let at: DOMRect | undefined;
     const follow = () => {
       const rect = text.getBoundingClientRect();
-      if (!same(rect, at)) place(box.current!, rect, linesOf(text));
+      if (!same(rect, at)) place(box.current!, rect, inset, linesOf(text));
       at = rect;
       frame = requestAnimationFrame(follow);
     };
     follow();
     const fits = new ResizeObserver(() => {
-      if (!cut(text)) onGone();
+      if (!overflows(text)) onGone();
     });
     fits.observe(text);
     addEventListener('scroll', onGone, { capture: true, passive: true });
     return () => {
       cancelAnimationFrame(frame);
+      changes.disconnect();
       fits.disconnect();
       removeEventListener('scroll', onGone, { capture: true });
     };
@@ -76,7 +84,7 @@ function Whole({ text, onGone }: { readonly text: HTMLElement; readonly onGone: 
  * text it is in, up to the first view (React Native Web lays views out as
  * flex boxes, and text never).
  */
-function clampedAt(target: EventTarget | null) {
+function cutTextAt(target: EventTarget | null) {
   for (let node = target instanceof Element ? target : null; node; node = node.parentElement) {
     const style = getComputedStyle(node);
     if (style.display === 'flex') return undefined;
@@ -86,7 +94,7 @@ function clampedAt(target: EventTarget | null) {
 }
 
 /** Whether `text` runs past its box: past its line, or its last line. */
-const cut = (text: HTMLElement) =>
+const overflows = (text: HTMLElement) =>
   text.scrollWidth > text.clientWidth || text.scrollHeight > text.clientHeight;
 
 /** The lines `text` is cut to, when more than its one line. */
@@ -113,6 +121,7 @@ const INHERITED = [
   'font-family',
   'font-size',
   'font-style',
+  'font-variant-numeric',
   'font-weight',
   'letter-spacing',
   'line-height',
@@ -133,19 +142,23 @@ const same = (rect: DOMRect, at?: DOMRect) =>
   at !== undefined && rect.left === at.left && rect.top === at.top && rect.width === at.width;
 
 /**
- * Lays `box` over `text`'s place, its words where the cut text's are: a line
+ * Lays `box` over the cut text at `rect`, its words where the cut text's are: a line
  * runs on to the right, and text cut to `lines` keeps its width and runs on down.
  */
-function place(box: HTMLElement, text: DOMRect, lines?: number) {
-  box.style.left = `${text.left - INSET.x}px`;
-  box.style.top = `${text.top - INSET.y}px`;
-  box.style.minWidth = `${text.width + 2 * INSET.x}px`;
+function place(box: HTMLElement, rect: DOMRect, inset: Inset, lines?: number) {
+  box.style.left = `${rect.left - inset.x}px`;
+  box.style.top = `${rect.top - inset.y}px`;
+  box.style.minWidth = `${rect.width + 2 * inset.x}px`;
   box.style.width = lines ? box.style.minWidth : '';
 }
 
+interface Inset {
+  readonly x: number;
+  readonly y: number;
+}
+
 /** Room around the whole text, which stays where the cut text was. */
-const INSET = { x: 4, y: 2 };
-const PADDED = { paddingHorizontal: INSET.x, paddingVertical: INSET.y };
+const PADDED = { paddingHorizontal: 4, paddingVertical: 2 };
 
 const BOX = {
   position: 'fixed',

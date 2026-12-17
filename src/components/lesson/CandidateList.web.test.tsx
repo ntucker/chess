@@ -184,6 +184,24 @@ describe('CandidateList', () => {
     ]);
   });
 
+  it("keeps a badge's room beside a move Stockfish is still judging, so its badge moves nothing", () => {
+    const nf3 = {
+      quality: 'best',
+      change: { label: '0.0', description: 'No change' },
+      loss: 0,
+    } as const;
+    const props = { candidates: SHARED, rare: [], verdicts: new Map([['g1f3', nf3]]) };
+    // Each title: its move, then its badge or the room for one.
+    const titles = render(props, (host) =>
+      [...host.querySelectorAll('[role="button"]')].map((row) => {
+        const title = row.firstElementChild!.children[1]!.firstElementChild!;
+        return [...title.children].map((part) => part.textContent || getComputedStyle(part).width);
+      }),
+    );
+    expect(titles[1]).toEqual(['e4', '16px']);
+    expect(titles[0]).toHaveLength(2);
+  });
+
   it("points out the other side's marked mistake with its cost in its badge's tooltip, once judged, where asked", () => {
     const mistake = { ...COMMON, move: { uci: 'g1f3', mistake: {} } } as Candidate;
     const verdicts = new Map([

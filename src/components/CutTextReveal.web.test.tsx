@@ -39,6 +39,7 @@ function render() {
     ),
   );
   const text = host.querySelector<HTMLElement>('[data-testid="cut"]')!;
+  text.getBoundingClientRect = () => ({ left: 50, top: 100, width: 120 }) as DOMRect;
   return {
     lay(width: { scroll: number; client: number }) {
       Object.defineProperty(text, 'scrollWidth', { value: width.scroll, configurable: true });
@@ -61,9 +62,12 @@ function render() {
   };
 }
 
-/** The whole text laid over the page, if it shows. */
-const whole = () =>
-  [...document.body.children].find((node) => node.getAttribute('aria-hidden'))?.textContent;
+/** The whole text's box over the page, if it shows. */
+const box = () =>
+  [...document.body.children].find(
+    (node): node is HTMLElement => !!node.getAttribute('aria-hidden'),
+  );
+const whole = () => box()?.textContent;
 
 describe('CutTextReveal', () => {
   it('shows cut text whole over the page while a mouse rests on it', () => {
@@ -71,6 +75,9 @@ describe('CutTextReveal', () => {
     page.lay({ scroll: 180, client: 120 });
     page.point('words', 'mouse');
     expect(whole()).toBe(WORDS);
+    // Its words where the cut text's are, at least as wide (jsdom draws no surface around them).
+    const { left, top, minWidth } = box()!.style;
+    expect({ left, top, minWidth }).toEqual({ left: '50px', top: '100px', minWidth: '120px' });
     page.point('other', 'mouse');
     expect(whole()).toBeUndefined();
     page.end();
