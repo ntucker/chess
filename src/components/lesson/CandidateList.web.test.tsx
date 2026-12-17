@@ -634,7 +634,7 @@ describe('CandidateList', () => {
     // The board draws no arrow for it at rest, so its dot is hollow, as a rare row's.
     const dots = render(props, (host) =>
       [...host.querySelectorAll('[role="button"]')].map(
-        (row) => getComputedStyle(row.firstElementChild!).borderTopWidth,
+        (row) => getComputedStyle(row.firstElementChild!.firstElementChild!).borderTopWidth,
       ),
     );
     expect(dots).toEqual(['0px', '0px', '2px']);
