@@ -888,8 +888,6 @@ const SHARE_WIDTH = 32;
  */
 const COMPACT_SHARE = monoWidth('caption', 3);
 const COMPACT_SCORE = monoWidth('caption', 4);
-/** Space between a compact row's score and share, which their own widths already keep apart. */
-const NUMBERS_GAP = 4;
 /** An evaluation's least width, which holds its longest label (as −9.9 or −M12) in caption text. */
 const EVALUATION_WIDTH = 44;
 
@@ -943,7 +941,8 @@ function rowStyles({ inset, gap, dot, san, badge, row }: Metrics, compact: boole
           flexDirection: 'row',
           flexWrap: 'wrap-reverse',
           justifyContent: 'flex-end',
-          columnGap: NUMBERS_GAP,
+          // Half the row's gap: a right-aligned number rarely fills its width.
+          columnGap: gap / 2,
           flexShrink: 100,
           minWidth: COMPACT_SCORE,
         }
