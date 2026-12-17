@@ -58,16 +58,18 @@ function render() {
      * text), with `buttons` held, and resting there for `ms`.
      */
     point(target: 'words' | 'other', pointerType: string, { buttons = 0, ms = 250 } = {}) {
+      act(() => this.over(target, pointerType, buttons));
+      act(() => {
+        jest.advanceTimersByTime(ms);
+      });
+    },
+    /** A pointer coming onto `target`, with no render after it. */
+    over(target: 'words' | 'other', pointerType = 'mouse', buttons = 0) {
       const node =
         target === 'words' ? text.firstElementChild! : host.querySelector('[data-testid="whole"]')!;
       // jsdom has no PointerEvent: a mouse event that carries the pointer's type.
       const event = new MouseEvent('pointerover', { bubbles: true, buttons });
-      act(() => {
-        node.dispatchEvent(Object.assign(event, { pointerType }));
-      });
-      act(() => {
-        jest.advanceTimersByTime(ms);
-      });
+      node.dispatchEvent(Object.assign(event, { pointerType }));
     },
     end() {
       act(() => root.unmount());
@@ -147,6 +149,21 @@ describe('CutTextReveal', () => {
     page.point('words', 'mouse', { ms: 100 });
     page.point('other', 'mouse', { ms: 400 });
     expect(whole()).toBeUndefined();
+    page.end();
+  });
+
+  it('shows cut text again when the mouse leaves and comes back before a render', () => {
+    const page = render();
+    page.lay({ scroll: 180, client: 120 });
+    page.point('words', 'mouse');
+    act(() => {
+      page.over('other');
+      page.over('words');
+    });
+    act(() => {
+      jest.advanceTimersByTime(250);
+    });
+    expect(whole()).toBe(WORDS);
     page.end();
   });
 

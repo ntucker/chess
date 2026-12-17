@@ -924,10 +924,11 @@ function rowStyles({ inset, gap, dot, san, badge, row }: Metrics, compact: boole
     toggle: { paddingLeft: inset + dot + gap },
     // Off the web, too long a move shrinks to its line (`SHRINK_TO_LINE`) rather than push its badge over the share.
     san: { fontFamily: fonts.mono, fontSize: san, flexShrink: 1 },
-    // A compact row's caption runs under its numbers as well as its move, so
-    // the numbers sit side by side as columns; where the move needs their room,
-    // they give it first, the share going over the score.
+    // A compact row's caption runs under its numbers as well as its move.
     under: { paddingLeft: dot + gap },
+    // So a compact row's numbers sit side by side as columns; where the move
+    // needs their room, they give it first (`flexShrink`), the share going over
+    // the score (`wrap-reverse`), but never narrower than one of them.
     numbers: compact
       ? {
           flexDirection: 'row',
@@ -935,6 +936,7 @@ function rowStyles({ inset, gap, dot, san, badge, row }: Metrics, compact: boole
           justifyContent: 'flex-end',
           columnGap: gap,
           flexShrink: 100,
+          minWidth: SHARE_WIDTH,
         }
       : { flexDirection: 'row', alignItems: 'center', gap },
     // A compact row's score is as narrow as its share; a longer label widens only its own row.
