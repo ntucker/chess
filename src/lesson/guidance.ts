@@ -616,8 +616,8 @@ export function guidance(input: GuidanceInput): Guidance {
     marking && !refutation && engine?.best && tagsBest(view, engine.final, engine.best)
       ? engine.best
       : undefined;
-  // Stockfish judges every Explore list's moves; the list points out opportunities off
-  // the moves that pick the opening.
+  // Stockfish judges every Explore list's moves, and the board marks what punishes them, at
+  // every step; the list points out opportunities off the moves that pick the opening.
   const verdicts = explore ? (engine?.verdicts ?? NO_VERDICTS) : undefined;
   const pointsOut = explore && !picking;
 

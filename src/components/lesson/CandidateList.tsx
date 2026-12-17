@@ -450,6 +450,8 @@ function Row({
   // The board marks Stockfish's best, the top move listed beside the guide's.
   const hollow = candidate.rare || added || (engine && !main && !topEngine);
   const point = () => onPoint(move.uci);
+  // Its share, or the room for one where another row has one.
+  const shareShown = share !== undefined || shareSlot;
   // The guide's book move, or one an opportunity's line adds.
   const book = bookLabel(move);
   // Stockfish's verdict on the move, with any cost, said in its badge's tooltip.
@@ -616,17 +618,16 @@ function Row({
             </Text>
           ) : null}
         </View>
-        {evaluation === undefined && share === undefined && !shareSlot ? null : (
-          // A compact row stacks its numbers, the share over the score, to leave its move room.
+        {evaluation === undefined && !shareShown ? null : (
           <View style={styles.numbers}>
             {evaluation === undefined ? null : (
               <Text role="caption" tone="secondary" style={styles.evaluation}>
                 {evaluation}
               </Text>
             )}
-            {share === undefined && !shareSlot ? null : (
+            {shareShown ? (
               <ShareCell share={share} tip={shareTip} tone={tone} styles={styles} />
-            )}
+            ) : null}
           </View>
         )}
         {markSlot ? <MarkSlot mark={mark} /> : null}
@@ -923,10 +924,11 @@ function rowStyles({ inset, gap, dot, san, badge, row }: Metrics, compact: boole
     toggle: { paddingLeft: inset + dot + gap },
     // Off the web, too long a move shrinks to its line (`SHRINK_TO_LINE`) rather than push its badge over the share.
     san: { fontFamily: fonts.mono, fontSize: san, flexShrink: 1 },
+    // A compact row stacks its numbers, the share over the score, to leave its move room;
+    // there a score is as narrow as a share, a longer label widening only its own row.
     numbers: compact
       ? { flexDirection: 'column-reverse', alignItems: 'flex-end' }
       : { flexDirection: 'row', alignItems: 'center', gap },
-    // Under a share, a score takes no more room than the share does, but for a long one.
     evaluation: {
       minWidth: compact ? SHARE_WIDTH : EVALUATION_WIDTH,
       textAlign: 'right',
