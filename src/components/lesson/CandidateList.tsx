@@ -65,7 +65,7 @@ interface Props {
   /**
    * Stockfish's verdict on each guide or opportunity row, by move: a badge after its
    * move, whose tooltip says the verdict, and the change for the learner in pawns at
-   * the row's end.
+   * the row's end. Given, even empty, where Stockfish judges the list's moves.
    */
   readonly verdicts?: ReadonlyMap<Uci, EngineVerdict>;
   /**
@@ -585,13 +585,12 @@ function Row({
           </View>
           {stepped ? (
             // The trap's step says more than where the move leads, at either density;
-            // its chance goes under it where the line has no room for both. A phone's narrow
-            // row, which also holds the move's score, gives the caption a second line.
+            // its chance goes under it where the line has no room for both.
             <View style={[styles.title, STATIC.wraps]}>
               <MaybeTip tip={namesTip}>
                 <Text
                   role="caption"
-                  numberOfLines={styles.compact ? 2 : 1}
+                  numberOfLines={1}
                   style={[
                     styles.step,
                     { color: color.tones.success.text },
@@ -617,14 +616,17 @@ function Row({
             </Text>
           ) : null}
         </View>
-        {evaluation === undefined ? null : (
-          <Text role="caption" tone="secondary" style={styles.evaluation}>
-            {evaluation}
-          </Text>
-        )}
-        {share === undefined && !shareSlot ? null : (
-          <ShareCell share={share} tip={shareTip} tone={tone} styles={styles} />
-        )}
+        {/* A compact row stacks its numbers, the share over the score, to leave its move room. */}
+        <View style={styles.numbers}>
+          {evaluation === undefined ? null : (
+            <Text role="caption" tone="secondary" style={styles.evaluation}>
+              {evaluation}
+            </Text>
+          )}
+          {share === undefined && !shareSlot ? null : (
+            <ShareCell share={share} tip={shareTip} tone={tone} styles={styles} />
+          )}
+        </View>
         {markSlot ? <MarkSlot mark={mark} /> : null}
         {loading ? (
           // Silk's track is full width, so the insets go on a view around it.
@@ -919,6 +921,9 @@ function rowStyles({ inset, gap, dot, san, badge, row }: Metrics, compact: boole
     toggle: { paddingLeft: inset + dot + gap },
     // Off the web, too long a move shrinks to its line (`SHRINK_TO_LINE`) rather than push its badge over the share.
     san: { fontFamily: fonts.mono, fontSize: san, flexShrink: 1 },
+    numbers: compact
+      ? { flexDirection: 'column-reverse', alignItems: 'flex-end' }
+      : { flexDirection: 'row', alignItems: 'center', gap },
   });
   return { ...SAME, ...sheet, badgeSize: badge, compact };
 }
