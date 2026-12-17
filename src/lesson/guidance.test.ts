@@ -205,7 +205,7 @@ describe('guidance', () => {
       });
     });
 
-    it("hands Stockfish's verdicts on the candidates to the list, only in Explore off the picking moves", () => {
+    it("hands Stockfish's verdicts on the candidates to the list, only in Explore", () => {
       const verdicts = new Map([
         [
           'c8f5',
@@ -224,7 +224,8 @@ describe('guidance', () => {
       // None judged yet: the list shows verdicts, and waits for them.
       expect(at(ADVANCE, 'explore', {})).toEqual(new Map());
       expect(at(ADVANCE, 'practice')).toBeUndefined();
-      expect(at([], 'explore')).toBeUndefined();
+      // The moves that pick the opening are judged too.
+      expect(at([], 'explore')).toBe(verdicts);
     });
 
     it("points out the other side's marked mistakes only in Explore, on its turn, off the picking moves", () => {
