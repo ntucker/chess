@@ -1,4 +1,4 @@
-import { describe, expect, it } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { SilkProvider, Text } from '@reactive/silk-native';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -41,18 +41,32 @@ function render() {
   const text = host.querySelector<HTMLElement>('[data-testid="cut"]')!;
   text.getBoundingClientRect = () => ({ left: 50, top: 100, width: 120 }) as DOMRect;
   return {
-    lay(width: { scroll: number; client: number }) {
-      Object.defineProperty(text, 'scrollWidth', { value: width.scroll, configurable: true });
-      Object.defineProperty(text, 'clientWidth', { value: width.client, configurable: true });
+    text,
+    lay(width: { scroll: number; client: number }, height = { scroll: 16, client: 16 }) {
+      const sizes = {
+        scrollWidth: width.scroll,
+        clientWidth: width.client,
+        scrollHeight: height.scroll,
+        clientHeight: height.client,
+      };
+      for (const [name, value] of Object.entries(sizes)) {
+        Object.defineProperty(text, name, { value, configurable: true });
+      }
     },
-    /** A pointer of `pointerType` coming onto `target`: its words, or the other text. */
-    point(target: 'words' | 'other', pointerType: string) {
+    /**
+     * A pointer of `pointerType` coming onto `target` (its words, or the other
+     * text), with `buttons` held, and resting there for `ms`.
+     */
+    point(target: 'words' | 'other', pointerType: string, { buttons = 0, ms = 250 } = {}) {
       const node =
         target === 'words' ? text.firstElementChild! : host.querySelector('[data-testid="whole"]')!;
       // jsdom has no PointerEvent: a mouse event that carries the pointer's type.
-      const event = new MouseEvent('pointerover', { bubbles: true });
+      const event = new MouseEvent('pointerover', { bubbles: true, buttons });
       act(() => {
         node.dispatchEvent(Object.assign(event, { pointerType }));
+      });
+      act(() => {
+        jest.advanceTimersByTime(ms);
       });
     },
     end() {
@@ -62,6 +76,16 @@ function render() {
   };
 }
 
+// The surface's border and padding: its words start 5px in and 3px down from its box.
+const getRect = HTMLElement.prototype.getBoundingClientRect;
+HTMLElement.prototype.getBoundingClientRect = function (this: HTMLElement) {
+  if (this === box()) return { left: 0, top: 0, width: 0 } as DOMRect;
+  if (this === box()?.firstElementChild?.firstElementChild) {
+    return { left: 5, top: 3, width: 0 } as DOMRect;
+  }
+  return getRect.call(this);
+};
+
 /** The whole text's box over the page, if it shows. */
 const box = () =>
   [...document.body.children].find(
@@ -70,14 +94,26 @@ const box = () =>
 const whole = () => box()?.textContent;
 
 describe('CutTextReveal', () => {
-  it('shows cut text whole over the page while a mouse rests on it', () => {
+  beforeEach(() => {
+    jest.useFakeTimers();
+  });
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  it('shows cut text whole over the page while a mouse rests on it', async () => {
     const page = render();
     page.lay({ scroll: 180, client: 120 });
     page.point('words', 'mouse');
     expect(whole()).toBe(WORDS);
-    // Its words where the cut text's are, at least as wide (jsdom draws no surface around them).
+    // Its words where the cut text's are, past the surface around them, at least as wide.
     const { left, top, minWidth } = box()!.style;
-    expect({ left, top, minWidth }).toEqual({ left: '50px', top: '100px', minWidth: '120px' });
+    expect({ left, top, minWidth }).toEqual({ left: '45px', top: '97px', minWidth: '130px' });
+    // Its words follow the text's.
+    await act(async () => {
+      page.text.firstElementChild!.textContent = 'Leads to Greedy grab on c3';
+    });
+    expect(whole()).toBe('Leads to Greedy grab on c3');
     page.point('other', 'mouse');
     expect(whole()).toBeUndefined();
     page.end();
@@ -87,6 +123,34 @@ describe('CutTextReveal', () => {
     const page = render();
     page.lay({ scroll: 120, client: 120 });
     page.point('words', 'mouse');
+    expect(whole()).toBeUndefined();
+    page.end();
+  });
+
+  it('waits for the mouse to rest on cut text', () => {
+    const page = render();
+    page.lay({ scroll: 180, client: 120 });
+    page.point('words', 'mouse', { ms: 100 });
+    expect(whole()).toBeUndefined();
+    act(() => {
+      jest.advanceTimersByTime(150);
+    });
+    expect(whole()).toBe(WORDS);
+    page.end();
+  });
+
+  it('shows nothing more of a line a pixel taller than its box, which fits', () => {
+    const page = render();
+    page.lay({ scroll: 120, client: 120 }, { scroll: 17, client: 16 });
+    page.point('words', 'mouse');
+    expect(whole()).toBeUndefined();
+    page.end();
+  });
+
+  it('shows nothing more under a drag, which passes over the text', () => {
+    const page = render();
+    page.lay({ scroll: 180, client: 120 });
+    page.point('words', 'mouse', { buttons: 1 });
     expect(whole()).toBeUndefined();
     page.end();
   });

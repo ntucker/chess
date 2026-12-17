@@ -13,17 +13,31 @@ import { hovers } from '@/board/pointer';
 export function CutTextReveal() {
   const [text, setText] = useState<HTMLElement>();
   useEffect(() => {
-    const over = ({ target, pointerType }: PointerEvent) => {
-      const text = hovers(pointerType) ? cutTextAt(target) : undefined;
-      setText(text && overflows(text) ? text : undefined);
+    let showing: HTMLElement | undefined;
+    let rest = 0;
+    const show = (next?: HTMLElement) => {
+      clearTimeout(rest);
+      showing = next;
+      setText(next);
+    };
+    const over = ({ target, pointerType, buttons }: PointerEvent) => {
+      // A drag (a piece on its way to a square) passes over text without resting on it.
+      const hovered = hovers(pointerType) && !buttons ? cutTextAt(target) : undefined;
+      const next = hovered && overflows(hovered) ? hovered : undefined;
+      if (next === showing) return;
+      clearTimeout(rest);
+      // From one cut text to the next it follows at once; from anything else, once the mouse rests.
+      if (next && !showing) rest = window.setTimeout(() => show(next), REST_MS);
+      else show(next);
     };
     // The mouse leaving the window.
     const out = ({ relatedTarget }: PointerEvent) => {
-      if (!relatedTarget) setText(undefined);
+      if (!relatedTarget) show(undefined);
     };
     document.addEventListener('pointerover', over, { passive: true });
     document.addEventListener('pointerout', out, { passive: true });
     return () => {
+      clearTimeout(rest);
       document.removeEventListener('pointerover', over);
       document.removeEventListener('pointerout', out);
     };
@@ -31,47 +45,32 @@ export function CutTextReveal() {
   return text ? <Whole text={text} onGone={() => setText(undefined)} /> : null;
 }
 
-/** `text`'s copy, whole, over the page where `text` is, until it fits or the page scrolls. */
+/** How long a mouse rests on cut text before it shows whole. */
+const REST_MS = 250;
+
+/**
+ * `text`'s copy, whole, over the page where `text` is, until the text fits or
+ * what holds it scrolls.
+ */
 function Whole({ text, onGone }: { readonly text: HTMLElement; readonly onGone: () => void }) {
   const box = useRef<HTMLDivElement>(null);
   const words = useRef<HTMLDivElement>(null);
-  // Placed before it paints, then moved with the text each frame it moves (a
-  // row that slides, a line that reflows), and copied again as its words change.
+  // Before it paints, so it shows where the text is from its first frame.
   useLayoutEffect(() => {
-    const copy = () => words.current!.replaceChildren(copyOf(text));
-    copy();
-    const changes = new MutationObserver(copy);
-    changes.observe(text, { subtree: true, childList: true, characterData: true });
-    // How far in from the box the words start: the surface's border and padding.
-    const outer = box.current!.getBoundingClientRect();
-    const inner = words.current!.getBoundingClientRect();
-    const inset = { x: inner.left - outer.left, y: inner.top - outer.top };
-    let frame = 0;
-    let at: DOMRect | undefined;
-    const follow = () => {
-      const rect = text.getBoundingClientRect();
-      if (!same(rect, at)) place(box.current!, rect, inset, linesOf(text));
-      at = rect;
-      frame = requestAnimationFrame(follow);
-    };
-    follow();
-    const fits = new ResizeObserver(() => {
-      if (!overflows(text)) onGone();
-    });
-    fits.observe(text);
-    addEventListener('scroll', onGone, { capture: true, passive: true });
+    const stopCopying = copyWhileCut(text, words.current!, onGone);
+    const stopFollowing = follow(text, box.current!, insetOf(box.current!, words.current!));
+    const stopWatching = goOnScroll(text, onGone);
     return () => {
-      cancelAnimationFrame(frame);
-      changes.disconnect();
-      fits.disconnect();
-      removeEventListener('scroll', onGone, { capture: true });
+      stopCopying();
+      stopFollowing();
+      stopWatching();
     };
   }, [text, onGone]);
   return createPortal(
     // Fixed to the page, so no box around the text clips it; the mouse goes
     // through it to the page, which says when it leaves the text.
-    <div ref={box} aria-hidden style={BOX}>
-      <Surface elevation="raised" radius="sm" style={PADDED}>
+    <div ref={box} aria-hidden style={{ ...BOX, zIndex: zIndexOver(text) }}>
+      <Surface elevation="raised" border="subtle" radius="sm" style={PADDED}>
         <div ref={words} />
       </Surface>
     </div>,
@@ -79,10 +78,56 @@ function Whole({ text, onGone }: { readonly text: HTMLElement; readonly onGone: 
   );
 }
 
+/** Copies `text` into `words`, again as its words or looks change, until it fits. */
+function copyWhileCut(text: HTMLElement, words: HTMLElement, onFits: () => void) {
+  const copy = () => {
+    if (overflows(text)) words.replaceChildren(copyOf(text));
+    else onFits();
+  };
+  copy();
+  const changes = new MutationObserver(copy);
+  changes.observe(text, { subtree: true, childList: true, characterData: true, attributes: true });
+  const sizes = new ResizeObserver(copy);
+  sizes.observe(text);
+  return () => {
+    changes.disconnect();
+    sizes.disconnect();
+  };
+}
+
+/** Keeps `box` over `text`, each frame `text` moves (a row that slides, a line that reflows). */
+function follow(text: HTMLElement, box: HTMLElement, inset: Inset) {
+  let frame = 0;
+  let at: DOMRect | undefined;
+  const step = () => {
+    const rect = text.getBoundingClientRect();
+    if (!same(rect, at)) place(box, rect, inset, linesOf(text), roomOf(text));
+    at = rect;
+    frame = requestAnimationFrame(step);
+  };
+  step();
+  return () => cancelAnimationFrame(frame);
+}
+
+/** Calls `onGone` when what holds `text` scrolls, which takes it from under the mouse. */
+function goOnScroll(text: HTMLElement, onGone: () => void) {
+  const scrolled = ({ target }: Event) => {
+    if (target === document || (target instanceof Node && target.contains(text))) onGone();
+  };
+  addEventListener('scroll', scrolled, { capture: true, passive: true });
+  return () => removeEventListener('scroll', scrolled, { capture: true });
+}
+
+/** How far in from `box` its `words` start: its surface's border and padding. */
+function insetOf(box: HTMLElement, words: HTMLElement): Inset {
+  const outer = box.getBoundingClientRect();
+  const inner = words.getBoundingClientRect();
+  return { x: inner.left - outer.left, y: inner.top - outer.top };
+}
+
 /**
- * The text at `target` that the page cuts to its lines, if any: it or the
- * text it is in, up to the first view (React Native Web lays views out as
- * flex boxes, and text never).
+ * The text at `target` that the page cuts, if any: it or the text it is in,
+ * up to the first view (React Native Web lays views out as flex boxes, and text never).
  */
 function cutTextAt(target: EventTarget | null) {
   for (let node = target instanceof Element ? target : null; node; node = node.parentElement) {
@@ -93,9 +138,13 @@ function cutTextAt(target: EventTarget | null) {
   return undefined;
 }
 
-/** Whether `text` runs past its box: past its line, or its last line. */
+/**
+ * Whether the page cut `text`: a line that runs past its width, or text cut
+ * to a few lines that runs past its last (by more than the pixel a line's
+ * rounding leaves over).
+ */
 const overflows = (text: HTMLElement) =>
-  text.scrollWidth > text.clientWidth || text.scrollHeight > text.clientHeight;
+  linesOf(text) ? text.scrollHeight > text.clientHeight + 1 : text.scrollWidth > text.clientWidth;
 
 /** The lines `text` is cut to, when more than its one line. */
 const linesOf = (text: Element) => {
@@ -104,16 +153,24 @@ const linesOf = (text: Element) => {
 };
 
 /**
- * `text`'s copy, as it looks but uncut. What it inherits from around it is
+ * `text`'s copy, as it looks but uncut and out of reach: nothing in it takes
+ * focus or answers to the text's names. What it inherits from around it is
  * set on it, since the copy is elsewhere on the page.
  */
 function copyOf(text: HTMLElement) {
   const copy = text.cloneNode(true) as HTMLElement;
+  for (const node of [copy, ...copy.querySelectorAll('*')]) {
+    for (const name of NAMES) node.removeAttribute(name);
+  }
+  copy.inert = true;
   const looks = getComputedStyle(text);
   for (const name of INHERITED) copy.style.setProperty(name, looks.getPropertyValue(name));
   Object.assign(copy.style, UNCUT);
   return copy;
 }
+
+/** What names an element for scripts, tests and screen readers, which its copy must not repeat. */
+const NAMES = ['id', 'data-testid', 'role', 'aria-live', 'tabindex'];
 
 /** What text takes from around it that would change how its copy looks. */
 const INHERITED = [
@@ -138,18 +195,57 @@ const UNCUT = {
   webkitLineClamp: 'none',
 } satisfies Partial<CSSStyleDeclaration>;
 
+/**
+ * Where a line's copy may run on to: the right edge of what clips the text
+ * (its list or card), else the window's, less a little room.
+ */
+function roomOf(text: HTMLElement) {
+  for (let node = text.parentElement; node && node !== document.body; node = node.parentElement) {
+    if (getComputedStyle(node).overflowX !== 'visible') {
+      return Math.min(node.getBoundingClientRect().right, innerWidth - EDGE);
+    }
+  }
+  return innerWidth - EDGE;
+}
+
+/** Room left between a long line's copy and the window's edge. */
+const EDGE = 8;
+
+/**
+ * Over the layer the text is in: the page, under Silk's floating layers
+ * (40), so a tooltip opened on the text lands over it; or a layer floating
+ * over the page (a popover, a dialog), just above it.
+ */
+function zIndexOver(text: HTMLElement) {
+  let layer: HTMLElement = text;
+  while (layer.parentElement && layer.parentElement !== document.body) layer = layer.parentElement;
+  const z = parseInt(getComputedStyle(layer).zIndex, 10);
+  return Number.isNaN(z) ? PAGE_Z_INDEX : Math.max(PAGE_Z_INDEX, z + 1);
+}
+
+const PAGE_Z_INDEX = 39;
+
 const same = (rect: DOMRect, at?: DOMRect) =>
   at !== undefined && rect.left === at.left && rect.top === at.top && rect.width === at.width;
 
 /**
- * Lays `box` over the cut text at `rect`, its words where the cut text's are: a line
- * runs on to the right, and text cut to `lines` keeps its width and runs on down.
+ * Lays `box` over the cut text at `rect`, its words where the cut text's are:
+ * a line runs on to the right as far as `right`, and text cut to `lines`
+ * keeps its width and runs on down.
  */
-function place(box: HTMLElement, rect: DOMRect, inset: Inset, lines?: number) {
+function place(
+  box: HTMLElement,
+  rect: DOMRect,
+  inset: Inset,
+  lines: number | undefined,
+  right: number,
+) {
+  const width = rect.width + 2 * inset.x;
   box.style.left = `${rect.left - inset.x}px`;
   box.style.top = `${rect.top - inset.y}px`;
-  box.style.minWidth = `${rect.width + 2 * inset.x}px`;
-  box.style.width = lines ? box.style.minWidth : '';
+  box.style.minWidth = `${width}px`;
+  box.style.width = lines ? `${width}px` : '';
+  box.style.maxWidth = `${Math.max(right - rect.left + inset.x, width)}px`;
 }
 
 interface Inset {
@@ -160,9 +256,4 @@ interface Inset {
 /** Room around the whole text, which stays where the cut text was. */
 const PADDED = { paddingHorizontal: 4, paddingVertical: 2 };
 
-const BOX = {
-  position: 'fixed',
-  pointerEvents: 'none',
-  // Over the page, under Silk's floating layers (40), so a tooltip opened on the text lands over it.
-  zIndex: 39,
-} as const;
+const BOX = { position: 'fixed', pointerEvents: 'none' } as const;
