@@ -96,8 +96,8 @@
  *   scoresheet and review show them.
  * - In Explore, each guide candidate and opportunity row (`stepRows`)
  *   carries Stockfish's verdict on it (`Guidance.verdicts`), the book move
- *   too, so the learner can tell a popular move from a good one, the moves
- *   that pick the opening too. Practice keeps it hidden like every engine hint.
+ *   too and the moves that pick the opening, so the learner can tell a
+ *   popular move from a good one. Practice keeps it hidden like every engine hint.
  * - Rare candidates (`Candidate.rare`) are left off the list, which shows
  *   them only when asked, and off the board's arrows; Stockfish's best isn't
  *   tagged on one either. Only a preview of one, or dragging its piece,
@@ -616,9 +616,10 @@ export function guidance(input: GuidanceInput): Guidance {
     marking && !refutation && engine?.best && tagsBest(view, engine.final, engine.best)
       ? engine.best
       : undefined;
-  // Where the list points out opportunities: off the moves that pick the opening.
-  // Stockfish's verdicts show on every Explore list.
-  const judged = explore && !picking;
+  // Stockfish judges every Explore list's moves; the list points out opportunities off
+  // the moves that pick the opening.
+  const verdicts = explore ? (engine?.verdicts ?? NO_VERDICTS) : undefined;
+  const pointsOut = explore && !picking;
 
   const acts = cueActs(view, mode, picking);
   const opportunity =
@@ -632,8 +633,6 @@ export function guidance(input: GuidanceInput): Guidance {
   // The cue's own mistake: the cue comes right after it.
   const shownCue = acts?.cue ?? opportunity;
   const withCue = trap !== undefined && shownCue?.ply === trap.ply + 1;
-  // The board marks the punishment of a judged mistake only where the list points out opportunities.
-  const verdicts = judged ? engine?.verdicts : undefined;
   const marked = engineMarksShown
     ? markedTrap({
         key: view.key,
@@ -664,9 +663,9 @@ export function guidance(input: GuidanceInput): Guidance {
     top,
     steps: input.steps,
     stepRows: added,
-    verdicts: explore ? (engine?.verdicts ?? NO_VERDICTS) : undefined,
+    verdicts,
     opportunities:
-      judged && !view.learnerToMove
+      pointsOut && !view.learnerToMove
         ? new Set(view.candidates.filter(({ move }) => move.mistake).map(({ move }) => move.uci))
         : NO_OPPORTUNITIES,
     refutation,

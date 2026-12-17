@@ -616,17 +616,19 @@ function Row({
             </Text>
           ) : null}
         </View>
-        {/* A compact row stacks its numbers, the share over the score, to leave its move room. */}
-        <View style={styles.numbers}>
-          {evaluation === undefined ? null : (
-            <Text role="caption" tone="secondary" style={styles.evaluation}>
-              {evaluation}
-            </Text>
-          )}
-          {share === undefined && !shareSlot ? null : (
-            <ShareCell share={share} tip={shareTip} tone={tone} styles={styles} />
-          )}
-        </View>
+        {evaluation === undefined && share === undefined && !shareSlot ? null : (
+          // A compact row stacks its numbers, the share over the score, to leave its move room.
+          <View style={styles.numbers}>
+            {evaluation === undefined ? null : (
+              <Text role="caption" tone="secondary" style={styles.evaluation}>
+                {evaluation}
+              </Text>
+            )}
+            {share === undefined && !shareSlot ? null : (
+              <ShareCell share={share} tip={shareTip} tone={tone} styles={styles} />
+            )}
+          </View>
+        )}
         {markSlot ? <MarkSlot mark={mark} /> : null}
         {loading ? (
           // Silk's track is full width, so the insets go on a view around it.
