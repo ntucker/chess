@@ -145,6 +145,18 @@ describe('CutTextReveal', () => {
     page.end();
   });
 
+  it('keeps waiting while the mouse moves from one part of cut text to another', () => {
+    const page = render();
+    page.lay({ scroll: 180, client: 120 });
+    page.point('words', 'mouse', { ms: 100 });
+    pointer(page.text, 'pointerover', 'mouse');
+    act(() => {
+      jest.advanceTimersByTime(150);
+    });
+    expect(whole()).toBe(WORDS);
+    page.end();
+  });
+
   it('shows nothing once the mouse moves off the text before it rests there', () => {
     const page = render();
     page.lay({ scroll: 180, client: 120 });

@@ -14,9 +14,14 @@ export function CutTextReveal() {
   const [text, setText] = useState<HTMLElement>();
   // What shows, for pointer events that come before React renders it.
   const shown = useRef<HTMLElement>(undefined);
-  const restTimer = useRef(0);
+  // The cut text the mouse is resting on, until it has rested long enough.
+  const resting = useRef<{ text: HTMLElement; timer: number }>(undefined);
+  const stopResting = () => {
+    clearTimeout(resting.current?.timer);
+    resting.current = undefined;
+  };
   const show = (next?: HTMLElement) => {
-    clearTimeout(restTimer.current);
+    stopResting();
     shown.current = next;
     setText(next);
   };
@@ -24,11 +29,14 @@ export function CutTextReveal() {
     // A drag (a piece on its way to a square) passes over text without resting on it.
     const hovered = hovers(pointerType) && !buttons ? cutTextAt(target) : undefined;
     const next = hovered && overflows(hovered) ? hovered : undefined;
-    clearTimeout(restTimer.current);
+    // Onto another part of the same text (a piece letter in a move) is still resting on it.
+    if (next && next === resting.current?.text) return;
+    stopResting();
     if (next === shown.current) return;
     // From one cut text to the next it follows at once; from anything else, once the mouse rests.
-    if (next && !shown.current) restTimer.current = window.setTimeout(() => show(next), REST_MS);
-    else show(next);
+    if (next && !shown.current) {
+      resting.current = { text: next, timer: window.setTimeout(() => show(next), REST_MS) };
+    } else show(next);
   });
   // The mouse leaving the window.
   const onOut = useEffectEvent(({ relatedTarget }: PointerEvent) => {
@@ -41,7 +49,7 @@ export function CutTextReveal() {
     document.addEventListener('pointerover', over, { passive: true });
     document.addEventListener('pointerout', out, { passive: true });
     return () => {
-      clearTimeout(restTimer.current);
+      clearTimeout(resting.current?.timer);
       document.removeEventListener('pointerover', over);
       document.removeEventListener('pointerout', out);
     };
