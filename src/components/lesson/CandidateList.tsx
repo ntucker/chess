@@ -924,6 +924,12 @@ function rowStyles({ inset, gap, dot, san, badge, row }: Metrics, compact: boole
     numbers: compact
       ? { flexDirection: 'column-reverse', alignItems: 'flex-end' }
       : { flexDirection: 'row', alignItems: 'center', gap },
+    // Under a share, a score takes no more room than the share does, but for a long one.
+    evaluation: {
+      minWidth: compact ? SHARE_WIDTH : EVALUATION_WIDTH,
+      textAlign: 'right',
+      fontFamily: fonts.mono,
+    },
   });
   return { ...SAME, ...sheet, badgeSize: badge, compact };
 }
@@ -950,7 +956,6 @@ const SAME = StyleSheet.create({
   track: { width: 52, height: 4, borderRadius: 2, overflow: 'hidden' },
   fillBar: { height: '100%', borderRadius: 2 },
   percent: { minWidth: SHARE_WIDTH, textAlign: 'right', fontFamily: fonts.mono },
-  evaluation: { minWidth: EVALUATION_WIDTH, textAlign: 'right', fontFamily: fonts.mono },
 });
 
 type Styles = ReturnType<typeof rowStyles>;
