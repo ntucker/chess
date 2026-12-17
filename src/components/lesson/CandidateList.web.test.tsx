@@ -170,6 +170,20 @@ describe('CandidateList', () => {
     expect(render({}, read)).toEqual({ badge: false, row: 'Nf3' });
   });
 
+  it("shows in pawns how each of the guide's moves changes the position, once Stockfish judges it", () => {
+    const nf3 = {
+      quality: 'inaccuracy',
+      change: { label: '\u22120.4', description: '0.4 pawns worse for you' },
+      loss: 0.06,
+    } as const;
+    const texts = rows({ candidates: SHARED, rare: [], verdicts: new Map([['g1f3', nf3]]) });
+    // e4 is still being judged: its column waits empty.
+    expect(texts.map(([text]) => text)).toEqual([
+      'Nf3Stockfish: Inaccuracy, 0.4 pawns worse for youthe Nf3 line\u22120.460%',
+      'e4the e4 line40%',
+    ]);
+  });
+
   it("points out the other side's marked mistake with its cost in its badge's tooltip, once judged, where asked", () => {
     const mistake = { ...COMMON, move: { uci: 'g1f3', mistake: {} } } as Candidate;
     const verdicts = new Map([

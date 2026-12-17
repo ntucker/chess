@@ -64,7 +64,8 @@ interface Props {
   readonly engineBest?: Candidate;
   /**
    * Stockfish's verdict on each guide or opportunity row, by move: a badge after its
-   * move, whose tooltip says the verdict and the change for the learner.
+   * move, whose tooltip says the verdict, and the change for the learner in pawns at
+   * the row's end. Given, even empty, where Stockfish judges the list's moves.
    */
   readonly verdicts?: ReadonlyMap<Uci, EngineVerdict>;
   /**
@@ -150,9 +151,9 @@ interface Props {
  * how under it (`steps`): leads to a trap (with the chance of getting there,
  * where counted), sets it, or punishes the mistake.
  * An opened guide's replies always show their share, the chance the
- * opponent plays them. In a list of Stockfish's top moves, every row
- * Stockfish has judged says in pawns how its move changes the position, so
- * an opened guide's mistake listed after them does too.
+ * opponent plays them. Where Stockfish judges the list (`verdicts`), and in
+ * a list of its top moves, every row says in pawns how its move changes the
+ * position, empty until Stockfish has judged it.
  * A mistake's cost in winning chances is said in its badge's tooltip, so
  * the row's numbers are only pawns and shares; until Stockfish has judged
  * the move, only its label says it.
@@ -217,8 +218,10 @@ export function CandidateList({
   // The heading names the source of the first row's own share where those show, passing over
   // a trap reply's share, whose row says its own; else the top share's.
   const headingTip = (rowShares.find(({ own }) => own) ?? rowShares[firstShare])?.tip;
-  // Stockfish's top moves say in pawns how each changes the position; so does every judged row beside them.
-  const showsEvaluations = rows.some((row) => row.engine && row !== engineBest);
+  // Where Stockfish judges the list's moves, every row says in pawns how its move changes the
+  // position, as Stockfish's top moves do: the guide's rows once their searches end.
+  const showsEvaluations =
+    verdicts !== undefined || rows.some((row) => row.engine && row !== engineBest);
   // Empty where Stockfish hasn't judged the move yet, so the column keeps its room.
   const evaluation = ({ move, engine }: Candidate) =>
     engine?.label ?? verdicts?.get(move.uci)?.change.label ?? '';
