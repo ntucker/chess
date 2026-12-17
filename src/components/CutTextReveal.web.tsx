@@ -1,5 +1,5 @@
 import { Surface } from '@reactive/silk-native';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 import { hovers } from '@/board/pointer';
@@ -12,32 +12,30 @@ import { hovers } from '@/board/pointer';
  */
 export function CutTextReveal() {
   const [text, setText] = useState<HTMLElement>();
+  const rest = useRef(0);
+  const onOver = useEffectEvent(({ target, pointerType, buttons }: PointerEvent) => {
+    // A drag (a piece on its way to a square) passes over text without resting on it.
+    const hovered = hovers(pointerType) && !buttons ? cutTextAt(target) : undefined;
+    const next = hovered && overflows(hovered) ? hovered : undefined;
+    clearTimeout(rest.current);
+    if (next === text) return;
+    // From one cut text to the next it follows at once; from anything else, once the mouse rests.
+    if (next && !text) rest.current = window.setTimeout(() => setText(next), REST_MS);
+    else setText(next);
+  });
+  // The mouse leaving the window.
+  const onOut = useEffectEvent(({ relatedTarget }: PointerEvent) => {
+    if (relatedTarget) return;
+    clearTimeout(rest.current);
+    setText(undefined);
+  });
   useEffect(() => {
-    let showing: HTMLElement | undefined;
-    let rest = 0;
-    const show = (next?: HTMLElement) => {
-      clearTimeout(rest);
-      showing = next;
-      setText(next);
-    };
-    const over = ({ target, pointerType, buttons }: PointerEvent) => {
-      // A drag (a piece on its way to a square) passes over text without resting on it.
-      const hovered = hovers(pointerType) && !buttons ? cutTextAt(target) : undefined;
-      const next = hovered && overflows(hovered) ? hovered : undefined;
-      if (next === showing) return;
-      clearTimeout(rest);
-      // From one cut text to the next it follows at once; from anything else, once the mouse rests.
-      if (next && !showing) rest = window.setTimeout(() => show(next), REST_MS);
-      else show(next);
-    };
-    // The mouse leaving the window.
-    const out = ({ relatedTarget }: PointerEvent) => {
-      if (!relatedTarget) show(undefined);
-    };
+    const over = (event: PointerEvent) => onOver(event);
+    const out = (event: PointerEvent) => onOut(event);
     document.addEventListener('pointerover', over, { passive: true });
     document.addEventListener('pointerout', out, { passive: true });
     return () => {
-      clearTimeout(rest);
+      clearTimeout(rest.current);
       document.removeEventListener('pointerover', over);
       document.removeEventListener('pointerout', out);
     };

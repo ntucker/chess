@@ -106,6 +106,8 @@ describe('CutTextReveal', () => {
     page.lay({ scroll: 180, client: 120 });
     page.point('words', 'mouse');
     expect(whole()).toBe(WORDS);
+    // A copy that repeats none of the text's names.
+    expect(box()!.querySelector('[data-testid]')).toBeNull();
     // Its words where the cut text's are, past the surface around them, at least as wide.
     const { left, top, minWidth } = box()!.style;
     expect({ left, top, minWidth }).toEqual({ left: '45px', top: '97px', minWidth: '130px' });
@@ -136,6 +138,15 @@ describe('CutTextReveal', () => {
       jest.advanceTimersByTime(150);
     });
     expect(whole()).toBe(WORDS);
+    page.end();
+  });
+
+  it('shows nothing once the mouse moves off the text before it rests there', () => {
+    const page = render();
+    page.lay({ scroll: 180, client: 120 });
+    page.point('words', 'mouse', { ms: 100 });
+    page.point('other', 'mouse', { ms: 400 });
+    expect(whole()).toBeUndefined();
     page.end();
   });
 
