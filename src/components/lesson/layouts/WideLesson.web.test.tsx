@@ -32,9 +32,6 @@ jest.mock('@/components/Scoresheet', () => ({
 }));
 jest.mock('@/components/Stage', () => ({
   PROGRAM_ABOVE: { height: 40, gap: 12 },
-  PROGRAM_COLUMN_GAP: 32,
-  PROGRAM_COLUMN_LEAST: { first: 290, second: 400 },
-  TWO_COLUMNS: { least: 722, most: 832 },
 }));
 jest.mock('@/components/Icon', () => ({ Icon: () => null }));
 jest.mock('@/components/GameLink', () => ({ GameLink: () => null }));
@@ -121,7 +118,7 @@ describe('WideLesson', () => {
 
   it('puts the opportunities under a tab in a narrower panel', () => {
     render(model());
-    layOut(500);
+    layOut(400);
     expect(tab('Next move').getAttribute('aria-selected')).toBe('true');
     expect(shows('moves')).toBe(true);
     expect(shows('opportunities')).toBe(false);
@@ -132,7 +129,7 @@ describe('WideLesson', () => {
 
   it("shows the opportunities' tab for a guide opening, and the next move for a row played", () => {
     render(model());
-    layOut(500);
+    layOut(400);
     render(model('guide'));
     expect(tab('Opportunities').getAttribute('aria-selected')).toBe('true');
     act(() => mockOnOpen!(undefined, undefined));
@@ -141,7 +138,7 @@ describe('WideLesson', () => {
 
   it("starts on the opportunities' tab for a guide open from the address", () => {
     render(model('guide'));
-    layOut(500);
+    layOut(400);
     expect(tab('Opportunities').getAttribute('aria-selected')).toBe('true');
     expect(shows('opportunities')).toBe(true);
   });
@@ -159,7 +156,7 @@ describe('WideLesson', () => {
 
   it('adds no tab for opportunities that are missing', () => {
     render({ ...model(), opportunities: null } as LessonScreenModel);
-    layOut(500);
+    layOut(400);
     expect(host.querySelector('[role="tablist"]')).toBeNull();
     expect(host.textContent).not.toContain('placeholder');
   });

@@ -26,6 +26,7 @@ import {
   PROGRAM_FOOT,
   PROGRAM_WIDTH,
   STAGE_GAP,
+  TWO_COLUMNS,
   WRAPPED_GAP,
 } from '@/theme/sideBySide';
 import { Transport } from '@/components/Transport';
@@ -100,7 +101,6 @@ export function Stage({
   const part = useNarrowPart();
   const foot = Boolean(programFoot);
   const native = useNativeRoom(foot);
-  const fit = native?.board;
   const fitted = panel === 'fitted';
   const maxWidth = panel ? wideStageMax(foot, native) : STAGE_MAX;
   return (
@@ -111,7 +111,7 @@ export function Stage({
             styles.boardColumn,
             panel && styles.boardFirst,
             foot ? styles.footLimit : styles.limit,
-            fit !== undefined && { maxWidth: fit },
+            native && { maxWidth: native.board },
           ])}
         >
           {board}
@@ -366,24 +366,6 @@ function BoardFrame({
 const EVALUATION_BAR_WIDTH = narrowLength('evaluation-width', 22);
 /** Wide enough for the board and the program at their largest: the header's width on a page with no wide panel. */
 export const STAGE_MAX = BOARD_COLUMN_MAX + STAGE_GAP + PROGRAM_MAX;
-/** Space between a wide program's two columns. */
-export const PROGRAM_COLUMN_GAP = 32;
-/**
- * A wide program's columns' least widths: the first, which grows to a
- * program's width (`PROGRAM_MAX`) beside the second, and the second, the
- * narrowest its rows fit in.
- */
-export const PROGRAM_COLUMN_LEAST = { first: 290, second: 400 } as const;
-/**
- * A wide program's width as two columns, from its least to its most (each
- * as wide as a program). Narrower, it is one column, a program's width at
- * most: wider, a row's two ends (a move and its share) sit too far apart
- * to read across. A narrow page holds it to one (narrow.ts's `program` parts).
- */
-export const TWO_COLUMNS = {
-  least: PROGRAM_COLUMN_LEAST.first + PROGRAM_COLUMN_GAP + PROGRAM_COLUMN_LEAST.second,
-  most: 2 * PROGRAM_MAX + PROGRAM_COLUMN_GAP,
-} as const;
 /** The stage, and its header, around a wide program at its widest. */
 const WIDE_STAGE_MAX = BOARD_COLUMN_MAX + STAGE_GAP + TWO_COLUMNS.most;
 /** The height above a fitted program, level with the opponent's name bar, that it may draw in. */

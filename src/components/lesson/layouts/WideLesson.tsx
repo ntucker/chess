@@ -9,14 +9,10 @@ import { ScoresheetReview } from '@/components/ReviewLinks';
 import { Scoresheet, ScoresheetTitle } from '@/components/Scoresheet';
 import { ShareLink } from '@/components/ShareLink';
 import { HeadingTip } from '@/components/Tip';
-import {
-  PROGRAM_ABOVE,
-  PROGRAM_COLUMN_GAP,
-  PROGRAM_COLUMN_LEAST,
-  TWO_COLUMNS,
-} from '@/components/Stage';
+import { PROGRAM_ABOVE } from '@/components/Stage';
 import { PROGRAM_MAX } from '@/theme/narrow';
 import { FadingScroll } from '@/theme/Narrow';
+import { PROGRAM_COLUMN_GAP, PROGRAM_COLUMN_LEAST } from '@/theme/sideBySide';
 
 import { CandidateList, comfortableFloor } from '../CandidateList';
 import { CueCard, OpportunityCard } from '../CueCards';
@@ -38,14 +34,19 @@ const TABS = [
 
 /** Space between the tabs' hairline and the column under them. */
 const TABS_CLEARANCE = 16;
+/**
+ * The widest a one-column panel lays out: the stage holds it to a program's
+ * width unless two columns fit (sideBySide.ts's `TWO_COLUMNS`), and a pixel
+ * of rounding.
+ */
+const ONE_COLUMN_MAX = PROGRAM_MAX + 1;
 
 /**
  * The lesson's panel beside the board (Stage's `fitted` panel), as tall as the
  * board and its bar, so nothing in it pushes the board away. Its column
  * splits the height between the next move (any card, the moves, the idea)
  * and the scoresheet, each scrolling on its own. The opportunities are a
- * second column where the panel is wide enough (the stage makes it so, or
- * one column wide: `TWO_COLUMNS`), else a tab over the
+ * second column where the stage makes the panel wide enough, else a tab over the
  * column's place: tabs sit above the panel, level with the opponent's bar,
  * so either column's top lines up with the board. Both stay mounted, so
  * each keeps where it is scrolled to.
@@ -69,7 +70,7 @@ export function WideLesson({ model }: { readonly model: LessonScreenModel }) {
   return (
     <View
       style={styles.panel}
-      onLayout={(event) => setColumns(event.nativeEvent.layout.width >= TWO_COLUMNS.least)}
+      onLayout={(event) => setColumns(event.nativeEvent.layout.width > ONE_COLUMN_MAX)}
     >
       {columns === undefined ? null : (
         <>
