@@ -3,7 +3,6 @@ import { type ReactNode, useEffect, useEffectEvent } from 'react';
 import { Text as RNText, StyleSheet, View } from 'react-native';
 
 import { percent, shareText } from '@/analysis/quality';
-import { ClampedText } from '@/components/ClampedText';
 import { Eyebrow } from '@/components/Eyebrow';
 import { FOLD_TOGGLE, FoldBranch, type Folding } from '@/components/FoldTree';
 import { type IconAction, IconActions } from '@/components/IconActions';
@@ -371,9 +370,9 @@ function BranchRow({
       <View style={styles.gutter} />
       <View style={styles.row}>
         <View style={styles.mark} />
-        <ClampedText role="bodySm" style={styles.moves} aria-hidden>
+        <Text role="bodySm" numberOfLines={1} style={styles.moves} aria-hidden>
           <Notation>{movePhrase(move)}</Notation>
-        </ClampedText>
+        </Text>
         <RowEnd share={share} progress={progress} markSlot={markSlot} />
       </View>
     </View>
@@ -550,9 +549,9 @@ function GuideRow({
         ) : null}
       </View>
       <View style={styles.movesAndChip}>
-        <ClampedText role="bodySm" style={styles.movesBesideChip} aria-hidden>
+        <Text role="bodySm" numberOfLines={1} style={styles.movesBesideChip} aria-hidden>
           <MovePair theirs={theirs} mistake={mistake} ours={ours} />
-        </ClampedText>
+        </Text>
         {stepping ? <FamilyChip {...stepping} /> : null}
       </View>
       <RowEnd share={share} progress={progress} markSlot={markSlot}>

@@ -26,7 +26,6 @@ import type { TrapStep } from '@/lesson/opportunityGuide';
 import { bookLabel, type Candidate, type LiveShares, replyShare, rowShare } from '@/lesson/select';
 import { sourceShares } from '@/opportunity/saved';
 import { hovers, keyboardFocused } from '@/board/pointer';
-import { ClampedText } from '@/components/ClampedText';
 import { Eyebrow, useLabelled } from '@/components/Eyebrow';
 import { Notation } from '@/components/Notation';
 import { chanceText, type EngineVerdict, lostPercent, shareText } from '@/analysis/quality';
@@ -511,14 +510,15 @@ function Row({
     // its chance goes under it where the line has no room for both.
     <View style={[styles.title, STATIC.wraps]}>
       <MaybeTip tip={namesTip}>
-        <ClampedText
+        <Text
           role="caption"
+          numberOfLines={1}
           style={[styles.step, { color: color.tones.success.text }, namesTip && TIPPED_TEXT]}
         >
           <Span>
             <Notation>{stepped}</Notation>
           </Span>
-        </ClampedText>
+        </Text>
       </MaybeTip>
       {afterMove === undefined ? null : (
         // Once this move is played, how often games go on to any trap (`withChances`),
@@ -529,9 +529,9 @@ function Row({
       )}
     </View>
   ) : leadsTo ? (
-    <ClampedText role="caption" tone="secondary">
+    <Text role="caption" tone="secondary" numberOfLines={1}>
       {leadsTo}
-    </ClampedText>
+    </Text>
   ) : null;
 
   return (
@@ -605,6 +605,9 @@ function Row({
                   size={styles.badgeSize}
                   tip={judgement.tip}
                 />
+              ) : evaluation === '' ? (
+                // Its room while Stockfish judges the move, so the badge landing moves nothing.
+                <View style={{ width: styles.badgeSize }} />
               ) : null}
               {played ? <Tip tip={PLAYED}>{playedMark}</Tip> : null}
               {mates ? <Tip tip={MATES}>{mateMark}</Tip> : null}

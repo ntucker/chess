@@ -344,6 +344,23 @@ describe('CandidateList', () => {
     expect(rows({ density: 'compact', leadsAlways: true })[0]).toEqual(['Nf3the Nf3 line', 'Nf3']);
   });
 
+  it("runs a compact row's caption under its numbers, which sit side by side", () => {
+    const nf3 = {
+      quality: 'best',
+      change: { label: '0.0', description: 'No change' },
+      loss: 0,
+    } as const;
+    const props = {
+      candidates: SHARED,
+      rare: [],
+      density: 'compact',
+      leadsAlways: true,
+      verdicts: new Map([['g1f3', nf3]]),
+    } as const;
+    // After the move's line: its score, then its share, then where it leads.
+    expect(rows(props)[0]![0]).toMatch(/^Nf3.*0\.060%the Nf3 line$/);
+  });
+
   it('folds the rare rows into a short last row in a compact list', () => {
     const toggle = (props: Props) => rows({ density: 'compact', ...props }).at(-1);
     expect(toggle({})).toEqual(['+1 more', 'Show 1 rarer replies']);

@@ -29,7 +29,6 @@ import {
 } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { ClampedText } from '@/components/ClampedText';
 import { BrowserOnly } from '@/components/BrowserOnly';
 import { HeaderButton } from '@/components/HeaderButton';
 import { IconActions } from '@/components/IconActions';
@@ -381,9 +380,9 @@ function PlayerGames({
       <View style={styles.listHead}>
         <SiteMark site={site} />
         {head ?? (
-          <ClampedText role="body" style={styles.players}>
+          <Text role="body" numberOfLines={1} style={styles.players}>
             {name}
-          </ClampedText>
+          </Text>
         )}
       </View>
       {name ? (
@@ -572,16 +571,16 @@ function GameRow({ game, side }: { readonly game: ImportedGame; readonly side: C
                   { backgroundColor: pieceColors[side], borderColor: color.textSecondary },
                 ]}
               />
-              <ClampedText role="body" style={styles.players}>
+              <Text role="body" numberOfLines={1} style={styles.players}>
                 {white}
                 <Rating rating={game.ratings.white} /> – {black}
                 <Rating rating={game.ratings.black} />
-              </ClampedText>
+              </Text>
             </View>
             {detail ? (
-              <ClampedText role="caption" tone="secondary">
+              <Text role="caption" tone="secondary" numberOfLines={1}>
                 {detail}
-              </ClampedText>
+              </Text>
             ) : null}
           </View>
           <View style={styles.end}>

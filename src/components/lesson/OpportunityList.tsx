@@ -12,7 +12,6 @@ import {
 import { Fragment, useDeferredValue, useEffect, useEffectEvent, useMemo, useRef } from 'react';
 import { StyleSheet, View, type ViewStyle } from 'react-native';
 
-import { ClampedText } from '@/components/ClampedText';
 import { Eyebrow, useLabelled } from '@/components/Eyebrow';
 import { type IconAction, IconActions } from '@/components/IconActions';
 import { Notation } from '@/components/Notation';
@@ -765,9 +764,9 @@ function Row({
           {/* The mark beside the name, never cut off with it. */}
           <View style={STATIC.line}>
             {/* A name of a few words wraps rather than cut off beside the meters. */}
-            <ClampedText role="body" numberOfLines={2} style={STATIC.shrink}>
+            <Text role="body" numberOfLines={2} style={STATIC.shrink}>
               {name ?? <Notation>{mistake}</Notation>}
-            </ClampedText>
+            </Text>
             {/* A guided row's caption marks its mate. */}
             {mates && !outline ? (
               <Text role="body" tone="danger">
@@ -778,9 +777,9 @@ function Row({
           {outline ? (
             <GuideCaption guide={outline} compact={density === 'compact'} />
           ) : caption ? (
-            <ClampedText role="caption" tone="secondary" style={STATIC.mono}>
+            <Text role="caption" tone="secondary" style={STATIC.mono} numberOfLines={1}>
               <Notation>{caption}</Notation>
-            </ClampedText>
+            </Text>
           ) : null}
         </View>
         <Meters reach={reach} share={share} gain={gain} meter={styles.meter} />

@@ -1,5 +1,12 @@
 import type { Spring } from '@reactive/silk-core';
-import { a11yValue, springTo, useMotion, useReducedMotion, useTheme } from '@reactive/silk-native';
+import {
+  a11yValue,
+  springTo,
+  Text,
+  useMotion,
+  useReducedMotion,
+  useTheme,
+} from '@reactive/silk-native';
 import { memo, useEffect, useMemo } from 'react';
 import { type LayoutChangeEvent, StyleSheet, View } from 'react-native';
 import {
@@ -20,7 +27,6 @@ import Svg, { Defs, Path, Pattern, Rect } from 'react-native-svg';
 import { scheduleOnRN, scheduleOnUI } from 'react-native-worklets';
 
 import type { ReviewQuality } from '@/analysis/quality';
-import { ClampedText } from '@/components/ClampedText';
 import { Notation } from '@/components/Notation';
 import { QualityBadge } from '@/components/QualityBadge';
 import { useSvgId } from '@/components/useSvgId';
@@ -465,9 +471,9 @@ const BubbleName = memo(function BubbleName({
 }) {
   return (
     <View style={styles.name}>
-      <ClampedText role="bodySm">
+      <Text role="bodySm" numberOfLines={1}>
         <Notation>{name}</Notation>
-      </ClampedText>
+      </Text>
       {quality ? <QualityBadge quality={quality} size={14} /> : null}
     </View>
   );

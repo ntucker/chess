@@ -19,7 +19,6 @@ import { pieceColors } from '@/theme/pieceColors';
 
 import { CapturesChip } from './CapturesChip';
 import { Tip } from './Tip';
-import { ClampedText } from '@/components/ClampedText';
 import { Icon } from '@/components/Icon';
 
 interface Props {
@@ -136,9 +135,9 @@ export function PlayerBar({
       <View {...part('player-names', styles.names)}>
         {/* Only its children take presses: its padding reaches over its neighbours. */}
         <View pointerEvents="box-none" style={styles.nameLine}>
-          <ClampedText role="headingSm" style={styles.name}>
+          <Text role="headingSm" numberOfLines={1} style={styles.name}>
             {name}
-          </ClampedText>
+          </Text>
           <CapturesChip captures={captures} color={color} />
         </View>
         <View style={[styles.detail, detailWideOnly && styles.controlOnly]}>
