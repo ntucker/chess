@@ -22,7 +22,7 @@ import {
 import { NarrowOnly, useNarrowPart, useNarrowStyles } from '@/theme/Narrow';
 import { HEADER_HEIGHT } from '@/theme/sideBySide';
 import { fonts } from '@/theme/theme';
-import { type IconName } from '@/components/Icon';
+import { Icon, type IconName } from '@/components/Icon';
 
 /** Where the page is: a name, such as the lesson's line, and its parent, such as the line it branches from. */
 export interface Place {
@@ -193,8 +193,9 @@ function ImportButton() {
   return (
     <Tip tip="Import a game">
       <HeaderButton
-        icon="download-outline"
-        iconSize={20}
+        face={(ink) => (
+          <Icon name="download-outline" size={IMPORT_ICON_SIZE} color={ink} style={TRAY_CENTERED} />
+        )}
         accessibilityRole="button"
         accessibilityLabel="Import a game"
         onPress={() => push('/import')}
@@ -255,6 +256,16 @@ function PlaceName({
     </View>
   );
 }
+
+const IMPORT_ICON_SIZE = 20;
+
+/**
+ * Lifts the Import icon so its tray, not tray and arrow, sits in the
+ * button's middle: the eye reads the tray as the icon and the arrow's tail
+ * as poking out of it. Ionicons centers the whole glyph, which puts the
+ * tray's middle an eighth of the icon's size low.
+ */
+const TRAY_CENTERED = { transform: [{ translateY: -IMPORT_ICON_SIZE / 8 }] };
 
 /** The parent's line, over the name's. */
 const PARENT_LINE = 11;
