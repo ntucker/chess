@@ -450,8 +450,8 @@ function Row({
   // The board marks Stockfish's best, the top move listed beside the guide's.
   const hollow = candidate.rare || added || (engine && !main && !topEngine);
   const point = () => onPoint(move.uci);
-  // A cell for its share, or for the room of one where another row has one.
-  const shareCell = share !== undefined || shareSlot;
+  // Whether it has a share cell: its share, or the room for one where another row has one.
+  const hasShareCell = share !== undefined || shareSlot;
   // The guide's book move, or one an opportunity's line adds.
   const book = bookLabel(move);
   // Stockfish's verdict on the move, with any cost, said in its badge's tooltip.
@@ -618,14 +618,14 @@ function Row({
             </Text>
           ) : null}
         </View>
-        {evaluation === undefined && !shareCell ? null : (
+        {evaluation === undefined && !hasShareCell ? null : (
           <View style={styles.numbers}>
             {evaluation === undefined ? null : (
               <Text role="caption" tone="secondary" style={styles.evaluation}>
                 {evaluation}
               </Text>
             )}
-            {shareCell ? (
+            {hasShareCell ? (
               <ShareCell share={share} tip={shareTip} tone={tone} styles={styles} />
             ) : null}
           </View>
