@@ -63,7 +63,7 @@ interface Props {
    */
   readonly engineBest?: Candidate;
   /**
-   * Stockfish's verdict on each guide or opportunity row, by move: a badge after its
+   * Stockfish's verdict on each row, by move, from its latest search: a badge after its
    * move, whose tooltip says the verdict, and the change for the learner in pawns at
    * the row's end. Given, even empty, where Stockfish judges the list's moves.
    */
@@ -141,10 +141,10 @@ interface Props {
  * - The guide's moves, most played first, each with its share of the games
  *   and Stockfish's verdict on it (`verdicts`) once it has one.
  *   Stockfish's best follows them when the guide lacks it (`engineBest`),
- *   with a star whose tooltip says it is the top engine move. Rare rows come
+ *   its verdict's star saying it is the top engine move. Rare rows come
  *   after it, when the learner asks for them.
- * - Past the guide's moves, Stockfish's top moves, best first, each with how
- *   it changes the position for the learner in place of a share.
+ * - Past the guide's moves, Stockfish's top moves, best first, each with its
+ *   verdict and no share.
  *
  * Either kind lists after its rows the moves that serve an opportunity and
  * that no row lists (`stepRows`), and every row whose move serves one says
@@ -220,8 +220,7 @@ export function CandidateList({
   const headingTip = (rowShares.find(({ own }) => own) ?? rowShares[firstShare])?.tip;
   // Every row's score shows where Stockfish judges the list (`verdicts` given, even empty);
   // empty where it hasn't judged the move yet, so the column keeps its room.
-  const evaluation = ({ move, engine }: Candidate) =>
-    engine?.label ?? verdicts?.get(move.uci)?.change.label ?? '';
+  const evaluation = ({ move }: Candidate) => verdicts?.get(move.uci)?.change.label ?? '';
   const shownMarks = new Set(
     rows.map(({ move }) => marks.get(move.uci)).filter((mark) => mark !== undefined),
   );
@@ -453,10 +452,12 @@ function Row({
   const hasShareCell = share !== undefined || shareSlot;
   // The guide's book move, or one an opportunity's line adds.
   const book = bookLabel(move);
-  // Stockfish's verdict on the move, with any cost, said in its badge's tooltip.
-  const judgement = verdict && {
+  // Stockfish's verdict on the move, with any cost, said in its badge's tooltip;
+  // on its top move beside the guide's (always its best), why that is listed.
+  const said = verdict && (topEngine ? TOP_ENGINE_TIP : verdictText(verdict));
+  const judgement = said && {
     quality: verdict.quality,
-    tip: costWords ? `${verdictText(verdict)}. ${costWords}.` : verdictText(verdict),
+    tip: costWords ? `${said}. ${costWords}.` : said,
   };
   const setUpTip = afterMove === 'done' ? SET_UP.next : SET_UP.afterMove;
   const mateMark = (
@@ -472,10 +473,6 @@ function Row({
     book && {
       about: <QualityBadge quality={book} size={styles.badgeSize} />,
       says: qualityTip(book),
-    },
-    topEngine && {
-      about: <QualityBadge quality="best" size={styles.badgeSize} />,
-      says: TOP_ENGINE_TIP,
     },
     judgement && {
       about: <QualityBadge quality={judgement.quality} size={styles.badgeSize} />,
@@ -544,8 +541,7 @@ function Row({
           played && PLAYED,
           book && qualityLooks[book].name,
           share !== undefined && `${shareText(share)} of games`,
-          topEngine ? TOP_ENGINE_MOVE : engine?.description,
-          verdict && verdictText(verdict),
+          topEngine ? TOP_ENGINE_MOVE : verdict && verdictText(verdict),
           costWords,
           reply?.best && BEST_DEFENCE.tip,
           mates && MATES,
@@ -596,9 +592,6 @@ function Row({
                 <TippedBadge quality={book} size={styles.badgeSize} tip={qualityTip(book)} />
               ) : null}
               {/* Each badge says what it means on a resting mouse or a tap; the row's label says it aloud. */}
-              {topEngine ? (
-                <TippedBadge quality="best" size={styles.badgeSize} tip={TOP_ENGINE_TIP} />
-              ) : null}
               {judgement ? (
                 <TippedBadge
                   quality={judgement.quality}
@@ -850,7 +843,7 @@ const costTip = (cost: string) =>
 
 /** What a row of Stockfish's among the guide's says it is. */
 const TOP_ENGINE_MOVE = 'top engine move';
-const TOP_ENGINE_TIP = "Top engine move: Stockfish's best reply here, not one the guide teaches.";
+const TOP_ENGINE_TIP = "Top engine move: Stockfish's best reply here, not one the guide teaches";
 
 /**
  * `children` with `tip` in a tooltip where there is one, as wide as they

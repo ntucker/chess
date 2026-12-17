@@ -20,7 +20,6 @@ import {
   shownRows,
   listsOtherSteps,
   stepRows,
-  topMistakes,
   judgedList,
   verdictSearch,
 } from './guidance';
@@ -72,7 +71,7 @@ function engineView(
 ) {
   const { key } = sampleView(sans);
   const moves = top.map((uci) => ({ uci, evaluation: EVEN }));
-  return { best, top: engineCandidates(SAMPLE, key, moves), final, verdicts };
+  return { best, top: engineCandidates(key, moves), final, verdicts };
 }
 
 function shown(
@@ -1403,31 +1402,6 @@ describe('listsOtherSteps', () => {
     expect(listsOtherSteps('explore', true)).toBe(false);
     // Practice tests what they would name.
     expect(listsOtherSteps('practice', false)).toBe(false);
-  });
-});
-
-describe('topMistakes', () => {
-  it("keeps Stockfish's rows that are a trap's costly reply and not the guide's", () => {
-    const view = sampleView(ADVANCE);
-    const [bf5] = view.candidates;
-    const [h6, a6, c5] = stepRows(
-      view.key,
-      new Map(
-        ['h6', 'a6', 'c5'].map((san) => [
-          uci(...ADVANCE, san),
-          { kind: 'leads', to: SET_UP } as const,
-        ]),
-      ),
-      [],
-    );
-    const reply = (cost?: number) => ({ kind: 'reply', cost, mates: false, best: false }) as const;
-    const steps = new Map<string, TrapStep>([
-      [h6.move.uci, reply(0.2)],
-      [a6.move.uci, reply()],
-      [c5.move.uci, { kind: 'leads', to: SET_UP }],
-      [bf5.move.uci, reply(0.2)],
-    ]);
-    expect(topMistakes(view, [bf5, h6, a6, c5], steps)).toEqual([h6]);
   });
 });
 

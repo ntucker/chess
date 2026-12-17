@@ -201,10 +201,11 @@ describe("useLesson's verdicts on the candidates", () => {
   it('judges the candidates the search lists at once, and searches where the others lead', async () => {
     await render(line);
     await labelE5();
-    // Nothing more while the board's own search runs.
+    // While the board's own search runs, the moves it lists are judged as it stands, and no
+    // other search starts.
     await store(line, [['c8f5', 0.45]], false);
     expect(judging()).toEqual([]);
-    expect(verdicts()).toEqual({});
+    expect(verdicts()).toEqual({ c8f5: 'best' });
     await store(line, [
       ['c8f5', 0.45],
       ['g8f6', 0.46],

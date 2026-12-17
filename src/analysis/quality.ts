@@ -6,6 +6,7 @@ import {
   type Analysis,
   type Evaluation,
   type FinalAnalysis,
+  isFinal,
   forSide,
   type MoveChange,
   moveChange,
@@ -203,13 +204,14 @@ export interface EngineVerdict {
  * Stockfish's verdict on `uci`, played by `mover` in the position `before`
  * analyses: its label (`judgement`), the pawns it gains or loses for
  * `learner` beside the best (`moveChange`), so the best reads "0.0", and the
- * expected score it gives away for `mover` (`moveLoss`), and the reply
- * that punishes it where `after` names one. A move `before` doesn't list
- * needs `after`, the final analysis of the position it leads to; undefined
- * while that is missing.
+ * expected score it gives away for `mover` (`moveLoss`), and, once `before`
+ * is final, the reply that punishes it where `after` names one. `before` may
+ * still be deepening: a move it lists is judged as it stands. A move it
+ * doesn't list needs `after`, the final analysis of the position it leads
+ * to; undefined while that is missing.
  */
 export function engineVerdict(
-  before: FinalAnalysis,
+  before: Analysis,
   after: FinalAnalysis | undefined,
   uci: string,
   mover: Color,
@@ -217,7 +219,7 @@ export function engineVerdict(
 ): EngineVerdict | undefined {
   const judged = judgement(before, after, uci, mover);
   if (!judged) return undefined;
-  const punished = refutation(judged.quality, after, mover);
+  const punished = isFinal(before) && refutation(judged.quality, after, mover);
   return {
     quality: judged.quality,
     change: moveChange(before.lines[0].evaluation, judged.evaluation, learner),

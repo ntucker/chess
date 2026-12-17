@@ -5,6 +5,7 @@ import { SilkProvider } from '@reactive/silk-native';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 
+import type { EngineVerdict } from '@/analysis/quality';
 import { NO_CHANGE } from '@/evaluation/evaluation';
 import type { TrapStep } from '@/lesson/opportunityGuide';
 import type { Candidate } from '@/lesson/select';
@@ -396,10 +397,7 @@ describe('CandidateList', () => {
     // A lone move's share isn't shown, so there's nothing to explain.
     expect(hint({ candidates: [SHARED[0]] })).toBe(false);
     // Nor beside Stockfish's row, which has no share.
-    const best = {
-      ...candidate('f8b4', 'Bb4+'),
-      engine: { label: '0.0', description: 'No change' },
-    };
+    const best = { ...candidate('f8b4', 'Bb4+'), engine: true } as const;
     expect(hint({ candidates: [SHARED[0]], engineBest: best })).toBe(false);
     expect(hint({ candidates: [COMMON, candidate('e2e4', 'e4')] })).toBe(false);
     // An opened guide's reply shows its share on a lone row too, so the heading says whose games.
@@ -456,10 +454,7 @@ describe('CandidateList', () => {
       render({ shareTip: counted, rare: [], density: 'compact', ...props }, (host) =>
         [...host.querySelectorAll('[role="button"]')].map(tipsIn),
       );
-    const best = {
-      ...candidate('f8b4', 'Bb4+'),
-      engine: { label: '0.0', description: 'No change' },
-    };
+    const best = { ...candidate('f8b4', 'Bb4+'), engine: true } as const;
     // Stockfish's best beside the guide's rows: its live share says its own source.
     expect(rowTips({ candidates: SHARED, engineBest: best, live: lichess })).toEqual([
       'lesson',
@@ -594,40 +589,54 @@ describe('CandidateList', () => {
     list.host.remove();
   });
 
-  it("shows a Stockfish row's change label, and says its description", () => {
-    const engine = {
-      ...COMMON,
-      engine: { label: '\u22120.4', description: '0.4 pawns worse for you' },
-    };
-    const [row] = rows({ candidates: [engine], rare: [], verdicts: new Map() });
-    expect(row).toEqual(['Nf3the Nf3 line\u22120.4', 'Nf3, 0.4 pawns worse for you']);
+  it("judges a Stockfish row as any other, and holds its badge's room until then", () => {
+    const engine = { ...COMMON, engine: true } as const;
+    const judged = {
+      quality: 'inaccuracy',
+      change: { label: '\u22120.4', description: '0.4 pawns worse for you' },
+      loss: 0.04,
+    } as const;
+    const [row] = rows({ candidates: [engine], rare: [], verdicts: new Map([['g1f3', judged]]) });
+    expect(row).toEqual([
+      'Nf3Stockfish: Inaccuracy, 0.4 pawns worse for youthe Nf3 line\u22120.4',
+      'Nf3, Stockfish: Inaccuracy, 0.4 pawns worse for you',
+    ]);
+    expect(rows({ candidates: [engine], rare: [], verdicts: new Map() })).toEqual([
+      ['Nf3the Nf3 line', 'Nf3'],
+    ]);
   });
 
   it("lists Stockfish's moves after the guide's, marked as top engine moves", () => {
-    const best = {
-      ...candidate('f8b4', 'Bb4+'),
-      engine: { label: '0.0', description: 'No change' },
-    };
+    const best = { ...candidate('f8b4', 'Bb4+'), engine: true } as const;
+    const verdicts = new Map([
+      [
+        'f8b4',
+        { quality: 'best', change: { label: '0.0', description: NO_CHANGE }, loss: 0 },
+      ] as const,
+    ]);
     // A lone guide move shows no share; Nf3 is still being judged, Stockfish's best changes nothing.
-    expect(rows({ rare: [], engineBest: best, verdicts: new Map() })).toEqual([
+    expect(rows({ rare: [], engineBest: best, verdicts })).toEqual([
       ['Nf3the Nf3 line', 'Nf3'],
       [
         // Its tip (its hint says the same words to screen readers).
-        "Bb4+Top engine move: Stockfish's best reply here, not one the guide teaches.the Bb4+ line0.0",
+        "Bb4+Top engine move: Stockfish's best reply here, not one the guide teachesthe Bb4+ line0.0",
         'Bb4+, top engine move',
       ],
     ]);
   });
 
   it("shows an opened guide's replies' shares, and in pawns how each judged row changes the position, among Stockfish's top moves", () => {
-    const engineRow = (uci: string, san: string, label: string) => ({
-      ...candidate(uci, san),
-      engine: { label, description: 'Stockfish' },
+    const engineRow = (uci: string, san: string) =>
+      ({ ...candidate(uci, san), engine: true }) as const;
+    const judged = (label: string): EngineVerdict => ({
+      quality: 'good',
+      change: { label, description: 'Stockfish' },
+      loss: 0,
     });
     const answer = { uci: 'c8g4', san: 'Bg4+', ply: 18 };
     const ke2 = candidate('e1e2', 'Ke2');
     const texts = rows({
-      candidates: [engineRow('b2c3', 'bxc3', '0.0'), engineRow('e1f2', 'Kf2', '+2.9')],
+      candidates: [engineRow('b2c3', 'bxc3'), engineRow('e1f2', 'Kf2')],
       rare: [],
       stepRows: [ke2],
       steps: new Map<string, TrapStep>([
@@ -635,6 +644,8 @@ describe('CandidateList', () => {
         ['e1e2', { kind: 'reply', share: 0.04, cost: 0.17, mates: false, best: false, answer }],
       ]),
       verdicts: new Map([
+        ['b2c3', judged('0.0')],
+        ['e1f2', judged('+2.9')],
         [
           'e1e2',
           {
@@ -653,10 +664,7 @@ describe('CandidateList', () => {
   });
 
   it("lists the moves only an opportunity serves after Stockfish's, with hollow dots", () => {
-    const best = {
-      ...candidate('f8b4', 'Bb4+'),
-      engine: { label: '0.0', description: 'No change' },
-    };
+    const best = { ...candidate('f8b4', 'Bb4+'), engine: true } as const;
     const added = candidate('c7c5', 'c5');
     const props = {
       rare: [],
