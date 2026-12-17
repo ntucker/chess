@@ -12,7 +12,7 @@ import { HeadingTip } from '@/components/Tip';
 import { PROGRAM_ABOVE } from '@/components/Stage';
 import { PROGRAM_MAX } from '@/theme/narrow';
 import { FadingScroll } from '@/theme/Narrow';
-import { PROGRAM_COLUMN_GAP, PROGRAM_COLUMN_LEAST } from '@/theme/sideBySide';
+import { PROGRAM_COLUMN_GAP, PROGRAM_COLUMN_LEAST, TWO_COLUMNS } from '@/theme/sideBySide';
 
 import { CandidateList, comfortableFloor } from '../CandidateList';
 import { CueCard, OpportunityCard } from '../CueCards';
@@ -34,12 +34,6 @@ const TABS = [
 
 /** Space between the tabs' hairline and the column under them. */
 const TABS_CLEARANCE = 16;
-/**
- * The widest a one-column panel lays out: the stage holds it to a program's
- * width unless two columns fit (sideBySide.ts's `TWO_COLUMNS`), and a pixel
- * of rounding.
- */
-const ONE_COLUMN_MAX = PROGRAM_MAX + 1;
 
 /**
  * The lesson's panel beside the board (Stage's `fitted` panel), as tall as the
@@ -70,7 +64,7 @@ export function WideLesson({ model }: { readonly model: LessonScreenModel }) {
   return (
     <View
       style={styles.panel}
-      onLayout={(event) => setColumns(event.nativeEvent.layout.width > ONE_COLUMN_MAX)}
+      onLayout={(event) => setColumns(event.nativeEvent.layout.width >= TWO_COLUMNS.least)}
     >
       {columns === undefined ? null : (
         <>

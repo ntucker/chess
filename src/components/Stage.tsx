@@ -69,8 +69,8 @@ interface StageProps {
   /**
    * A panel that may widen, on a wide page, to two columns (`TWO_COLUMNS`)
    * where the room beside the board holds them, the stage and its header
-   * with it (`wideStageMax`): `wide`, which
-   * pre-renders, so a page that loads into a `fitted` one keeps its frame.
+   * with it (`wideStageMax`). `wide` pre-renders, so a page that loads into
+   * a `fitted` one keeps its frame.
    * `fitted` also takes the board column's height, from the board's top to
    * the column's foot (the window's, where the board leaves room under it),
    * and no more, so whatever scrolls scrolls inside it and the board stays
@@ -405,10 +405,10 @@ function wideStageMax(foot: boolean, native: ReturnType<typeof useNativeRoom>) {
   }
   // On the web, the room is the page's width (100%) less the board column and the gap. CSS has no
   // condition, so a clamp() steps: its middle term runs from far below 0 to far above its top
-  // within half a pixel of two columns' least, adding the rest of two columns to one there.
+  // within a hundredth of a pixel of two columns' least, adding the rest of two columns to one there.
   const board = boardColumnLimitCss(foot);
   const room = `100% - ${board} - ${STAGE_GAP}px`;
-  const twoColumns = `clamp(0px, (${room} - ${TWO_COLUMNS.least - 0.5}px) * 1000, min(${room}, ${TWO_COLUMNS.most}px) - ${PROGRAM_MAX}px)`;
+  const twoColumns = `clamp(0px, (${room} - ${TWO_COLUMNS.least - 0.01}px) * 100000, min(${room}, ${TWO_COLUMNS.most}px) - ${PROGRAM_MAX}px)`;
   return narrowCalc(`${board} + ${STAGE_GAP + PROGRAM_MAX}px + ${twoColumns}`, WIDE_STAGE_MAX);
 }
 /** How far the column is raised so the program lines up beside it (see below). */
@@ -442,10 +442,11 @@ const STYLES = narrowStyles((px) => ({
     marginTop: px(COLUMN_RAISE.times(-1)),
     gap: BOARD_COLUMN_GAP,
   },
-  // Beside a wide program, the board takes the room up to its limit before the program grows: the
-  // stage holds the program's limit (`wideStageMax`), so shared evenly the program would fill it
-  // and leave the board short of its own.
-  boardFirst: { flexGrow: 1000 },
+  // Beside a wide program, which starts a column wide, the board takes the room up to its limit
+  // before the program grows past that: the stage holds the program's limit (`wideStageMax`), so
+  // shared evenly the program would fill it and leave the board short of its own. Short of room,
+  // only the program gives way, down to its width (SIDE_BY_SIDE_MIN).
+  boardFirst: { flexGrow: 1000, flexShrink: 0 },
   // Its width limit, which keeps room under it for the panel, and for any controls fixed under that.
   limit: { maxWidth: boardColumnLimitCss(false) },
   footLimit: { maxWidth: boardColumnLimitCss(true) },
@@ -467,8 +468,9 @@ const STYLES = narrowStyles((px) => ({
     maxWidth: PROGRAM_MAX,
     marginTop: px(WRAPPED_GAP),
   },
-  // Its limit is the stage's (`wideStageMax`).
-  wideProgram: { maxWidth: '100%' },
+  // A column wide, its rows readable, unless the window is too narrow; its limit is the stage's
+  // (`wideStageMax`).
+  wideProgram: { width: PROGRAM_MAX, maxWidth: '100%' },
   // The gap above is the foot's own: PROGRAM_FOOT is the two together.
   programFoot: { width: '100%', height: px(PROGRAM_FOOT), paddingTop: px(WRAPPED_GAP) },
 }));

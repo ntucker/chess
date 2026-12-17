@@ -12,7 +12,7 @@
  * sizes, where the panel beside the board takes the column's height: the
  * column ends in the window (the page's footer is below it), the page as
  * pre-rendered puts the board where the loaded lesson does, the moves show
- * two rows whole, a one-column panel is no wider than a program, and the
+ * two rows whole, a one-column panel is a program wide, and the
  * mode's labels aren't cut. Screenshots of each
  * state land in the output folder.
  *
@@ -74,15 +74,17 @@ const STATES = [
 
 /**
  * Desktop sizes for the lesson's fitted panel: a short laptop, a wider one, a
- * tall window, and one whose room beside the board is short of two columns.
+ * tall window, and two whose room beside the board is short of two columns
+ * (`oneColumn`): one with room to spare, one too narrow for the board's limit.
  */
 const WIDE_SCREENS = [
-  { width: 1000, height: 690 },
+  { width: 1000, height: 690, oneColumn: true },
   { width: 1470, height: 830 },
   { width: 1920, height: 1000 },
-  { width: 1440, height: 1000 },
+  { width: 1440, height: 1000, oneColumn: true },
+  { width: 1100, height: 1000, oneColumn: true },
 ];
-/** A one-column panel's largest width (PROGRAM_MAX in narrow.ts). */
+/** A one-column panel's width, wherever the window has room (PROGRAM_MAX in narrow.ts). */
 const PROGRAM_MAX = 400;
 /** A lesson part way down its guide, so the panel holds moves, an idea and a scoresheet. */
 const WIDE_LESSON = '/lesson/caro-kann?moves=e2e4 c7c6 d2d4 d7d5';
@@ -327,7 +329,7 @@ function measureWide({ moveRow, fade }) {
 /** Checks the lesson at each desktop size, and returns what's wrong. */
 async function checkWide(browser, origin) {
   const failures = [];
-  for (const screen of WIDE_SCREENS) {
+  for (const { oneColumn, ...screen } of WIDE_SCREENS) {
     const where = `${screen.width}x${screen.height} lesson`;
     // The page as pre-rendered (no JavaScript), or the lesson once loaded.
     const look = async (loaded) => {
@@ -366,8 +368,10 @@ async function checkWide(browser, origin) {
     if (after.whole < Math.min(2, after.rows)) {
       failures.push(`${where}: the moves show ${after.whole} of ${after.rows} rows whole, not two`);
     }
-    if (after.tabs > PROGRAM_MAX + SLACK) {
-      failures.push(`${where}: the one-column panel is ${after.tabs}px, over ${PROGRAM_MAX}`);
+    if (oneColumn && Math.abs(after.tabs - PROGRAM_MAX) > SLACK) {
+      failures.push(
+        `${where}: the one-column panel is ${after.tabs ?? 'not shown'}px, not ${PROGRAM_MAX}`,
+      );
     }
     for (const label of after.cut) failures.push(`${where}: the mode's "${label}" is cut short`);
   }

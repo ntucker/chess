@@ -15,7 +15,8 @@ export const PROGRAM_COLUMN_GAP = 32;
  * program's width (`PROGRAM_MAX`) beside the second, and the second, the
  * narrowest its rows fit in.
  */
-export const PROGRAM_COLUMN_LEAST = { first: 290, second: 400 } as const; /**
+export const PROGRAM_COLUMN_LEAST = { first: 290, second: 400 } as const;
+/**
  * A wide program's width as two columns, from its least to its most (each
  * as wide as a program). Narrower, it is one column, a program's width at
  * most: wider, a row's two ends (a move and its share) sit too far apart
