@@ -454,10 +454,10 @@ function Row({
   const book = bookLabel(move);
   // Stockfish's verdict on the move, with any cost, said in its badge's tooltip;
   // on its top move beside the guide's (always its best), why that is listed.
-  const said = verdict && (topEngine ? TOP_ENGINE.tip : verdictText(verdict));
-  const judgement = said && {
+  const verdictTip = verdict && (topEngine ? TOP_ENGINE.tip : verdictText(verdict));
+  const judgement = verdictTip && {
     quality: verdict.quality,
-    tip: costWords ? `${said}. ${costWords}.` : said,
+    tip: costWords ? `${verdictTip}. ${costWords}.` : verdictTip,
   };
   const setUpTip = afterMove === 'done' ? SET_UP.next : SET_UP.afterMove;
   const mateMark = (

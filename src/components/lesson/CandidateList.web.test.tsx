@@ -38,6 +38,9 @@ jest.mock('@reactive/silk-native', () => {
 const candidate = (uci: string, san: string, rare?: boolean) =>
   ({ move: { uci }, san, from: uci.slice(0, 2), to: uci.slice(2), next: san, rare }) as Candidate;
 
+/** A row of Stockfish's own. */
+const engineRow = (uci: string, san: string) => ({ ...candidate(uci, san), engine: true }) as const;
+
 const COMMON = candidate('g1f3', 'Nf3');
 const RARE = candidate('h2h4', 'h4', true);
 /** Where a step that leads on heads: any position, since these tests don't read it. */
@@ -397,7 +400,7 @@ describe('CandidateList', () => {
     // A lone move's share isn't shown, so there's nothing to explain.
     expect(hint({ candidates: [SHARED[0]] })).toBe(false);
     // Nor beside Stockfish's row, which has no share.
-    const best = { ...candidate('f8b4', 'Bb4+'), engine: true } as const;
+    const best = engineRow('f8b4', 'Bb4+');
     expect(hint({ candidates: [SHARED[0]], engineBest: best })).toBe(false);
     expect(hint({ candidates: [COMMON, candidate('e2e4', 'e4')] })).toBe(false);
     // An opened guide's reply shows its share on a lone row too, so the heading says whose games.
@@ -454,7 +457,7 @@ describe('CandidateList', () => {
       render({ shareTip: counted, rare: [], density: 'compact', ...props }, (host) =>
         [...host.querySelectorAll('[role="button"]')].map(tipsIn),
       );
-    const best = { ...candidate('f8b4', 'Bb4+'), engine: true } as const;
+    const best = engineRow('f8b4', 'Bb4+');
     // Stockfish's best beside the guide's rows: its live share says its own source.
     expect(rowTips({ candidates: SHARED, engineBest: best, live: lichess })).toEqual([
       'lesson',
@@ -590,7 +593,7 @@ describe('CandidateList', () => {
   });
 
   it("judges a Stockfish row as any other, and holds its badge's room until then", () => {
-    const engine = { ...COMMON, engine: true } as const;
+    const engine = engineRow('g1f3', 'Nf3');
     const judged = {
       quality: 'inaccuracy',
       change: { label: '\u22120.4', description: '0.4 pawns worse for you' },
@@ -607,7 +610,7 @@ describe('CandidateList', () => {
   });
 
   it("lists Stockfish's moves after the guide's, marked as top engine moves", () => {
-    const best = { ...candidate('f8b4', 'Bb4+'), engine: true } as const;
+    const best = engineRow('f8b4', 'Bb4+');
     const verdicts = new Map([
       [
         'f8b4',
@@ -626,8 +629,6 @@ describe('CandidateList', () => {
   });
 
   it("shows an opened guide's replies' shares, and in pawns how each judged row changes the position, among Stockfish's top moves", () => {
-    const engineRow = (uci: string, san: string) =>
-      ({ ...candidate(uci, san), engine: true }) as const;
     const judged = (label: string): EngineVerdict => ({
       quality: 'good',
       change: { label, description: 'Stockfish' },
@@ -664,7 +665,7 @@ describe('CandidateList', () => {
   });
 
   it("lists the moves only an opportunity serves after Stockfish's, with hollow dots", () => {
-    const best = { ...candidate('f8b4', 'Bb4+'), engine: true } as const;
+    const best = engineRow('f8b4', 'Bb4+');
     const added = candidate('c7c5', 'c5');
     const props = {
       rare: [],

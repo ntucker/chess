@@ -6,8 +6,8 @@ import {
   type Analysis,
   type Evaluation,
   type FinalAnalysis,
-  isFinal,
   forSide,
+  isFinal,
   type MoveChange,
   moveChange,
 } from '@/evaluation/evaluation';
@@ -167,8 +167,9 @@ export interface MoveLoss {
  * move, and the evaluation it is judged by, by `judgement`'s rule. It takes
  * analyses that may not be final, to screen moves before searching them in
  * full (src/opportunity). A label that stands comes from final ones
- * (`labelMove`); the review shows a sketch's (`judgement`) only until then
- * (`ReviewMove.sketch`).
+ * (`labelMove`); until then the review shows a sketch's (`judgement`,
+ * `ReviewMove.sketch`), and a lesson's candidate list its verdict as the
+ * search deepens (`engineVerdict`).
  */
 export function moveLoss(
   before: Analysis,
@@ -219,7 +220,7 @@ export function engineVerdict(
 ): EngineVerdict | undefined {
   const judged = judgement(before, after, uci, mover);
   if (!judged) return undefined;
-  const punished = isFinal(before) && refutation(judged.quality, after, mover);
+  const punished = isFinal(before) ? refutation(judged.quality, after, mover) : undefined;
   return {
     quality: judged.quality,
     change: moveChange(before.lines[0].evaluation, judged.evaluation, learner),

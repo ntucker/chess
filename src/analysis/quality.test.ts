@@ -263,4 +263,15 @@ describe('engineVerdict', () => {
       refutation: 'e2e4',
     });
   });
+
+  it('judges a listed move while the search deepens, and names no punishing reply until it ends', () => {
+    const ended = analysis(['g8f6', 0.53, 0.3], ['a7a6', 0.68, 2.4]);
+    const punished = analysis(['e2e4', 0.68, 2.4], ['d2d4', 0.5, 0.4]);
+    const deepening = engineVerdict({ ...ended, final: false }, punished, 'a7a6', 'black', 'black');
+    expect(deepening).toMatchObject({ quality: 'mistake', change: { label: '\u22122.1' } });
+    expect(deepening).not.toHaveProperty('refutation');
+    expect(engineVerdict(ended, punished, 'a7a6', 'black', 'black')).toMatchObject({
+      refutation: 'e2e4',
+    });
+  });
 });
