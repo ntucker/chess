@@ -8,6 +8,7 @@ import type { ErrorBoundaryProps } from 'expo-router';
 import { StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
+import { CutTextReveal } from '@/components/CutTextReveal';
 import { ScreenFailure } from '@/components/NewVersion';
 import { ScreenStack } from '@/components/ScreenStack';
 import { EnginesWhileNeeded } from '@/engine/demand';
@@ -55,6 +56,7 @@ export default function RootLayout() {
                   since its Suspense boundary is new. A screen left
                   underneath stays mounted: ScreenStack tells it so. */}
               <ScreenStack />
+              <CutTextReveal />
             </EnginesWhileNeeded>
           </AppTheme>
         </SettingsProvider>

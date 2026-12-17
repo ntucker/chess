@@ -184,6 +184,27 @@ describe('CandidateList', () => {
     ]);
   });
 
+  it("keeps a badge's room beside a move Stockfish is still judging, so its badge moves nothing", () => {
+    const nf3 = {
+      quality: 'best',
+      change: { label: '0.0', description: 'No change' },
+      loss: 0,
+    } as const;
+    const props = { candidates: SHARED, rare: [], verdicts: new Map([['g1f3', nf3]]) };
+    // Each title: its move, then its badge or the room for one.
+    const titles = render(props, (host) =>
+      [...host.querySelectorAll('[role="button"]')].map((row) => {
+        const title = row.firstElementChild!.children[1]!.firstElementChild!;
+        return [...title.children].map((part) => {
+          const { width, height } = getComputedStyle(part);
+          return part.textContent || `${width} by ${height}`;
+        });
+      }),
+    );
+    expect(titles[1]).toEqual(['e4', '16px by 16px']);
+    expect(titles[0]).toHaveLength(2);
+  });
+
   it("points out the other side's marked mistake with its cost in its badge's tooltip, once judged, where asked", () => {
     const mistake = { ...COMMON, move: { uci: 'g1f3', mistake: {} } } as Candidate;
     const verdicts = new Map([
@@ -342,6 +363,23 @@ describe('CandidateList', () => {
 
   it('keeps where each row leads in a compact list where nothing else names it', () => {
     expect(rows({ density: 'compact', leadsAlways: true })[0]).toEqual(['Nf3the Nf3 line', 'Nf3']);
+  });
+
+  it("runs a compact row's caption under its numbers, which sit side by side", () => {
+    const nf3 = {
+      quality: 'best',
+      change: { label: '0.0', description: 'No change' },
+      loss: 0,
+    } as const;
+    const props = {
+      candidates: SHARED,
+      rare: [],
+      density: 'compact',
+      leadsAlways: true,
+      verdicts: new Map([['g1f3', nf3]]),
+    } as const;
+    // After the move's line: its score, then its share, then where it leads.
+    expect(rows(props)[0]![0]).toMatch(/^Nf3.*0\.060%the Nf3 line$/);
   });
 
   it('folds the rare rows into a short last row in a compact list', () => {
@@ -634,7 +672,7 @@ describe('CandidateList', () => {
     // The board draws no arrow for it at rest, so its dot is hollow, as a rare row's.
     const dots = render(props, (host) =>
       [...host.querySelectorAll('[role="button"]')].map(
-        (row) => getComputedStyle(row.firstElementChild!).borderTopWidth,
+        (row) => getComputedStyle(row.firstElementChild!.firstElementChild!).borderTopWidth,
       ),
     );
     expect(dots).toEqual(['0px', '0px', '2px']);

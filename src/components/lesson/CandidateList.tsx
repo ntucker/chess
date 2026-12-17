@@ -35,7 +35,7 @@ import { HeadingTip, InfoMark, Tip, TIPPED_TEXT } from '@/components/Tip';
 import type { Mark } from '@/progress/progress';
 import { NARROW_CSS_LOADS, NARROW_PX, spokenOnly } from '@/theme/narrow';
 import type { Density } from '@/theme/Narrow';
-import { fonts, lineHeightOf } from '@/theme/theme';
+import { fonts, lineHeightOf, monoWidth } from '@/theme/theme';
 import { toneColors } from '@/theme/drawingTones';
 import { qualityLooks } from '@/theme/moveQuality';
 import { listed } from '@/words';
@@ -504,6 +504,36 @@ function Row({
   const row = useRef<ComponentRef<typeof View>>(null);
   const [explaining, setExplaining] = useState(false);
 
+  // Where the move leads, or the trap's step, under it; a compact row's runs under its numbers too.
+  const caption = stepped ? (
+    // The trap's step says more than where the move leads, at either density;
+    // its chance goes under it where the line has no room for both.
+    <View style={[styles.title, STATIC.wraps]}>
+      <MaybeTip tip={namesTip}>
+        <Text
+          role="caption"
+          numberOfLines={1}
+          style={[styles.step, { color: color.tones.success.text }, namesTip && TIPPED_TEXT]}
+        >
+          <Span>
+            <Notation>{stepped}</Notation>
+          </Span>
+        </Text>
+      </MaybeTip>
+      {afterMove === undefined ? null : (
+        // Once this move is played, how often games go on to any trap (`withChances`),
+        // rounded as the row's share is; a check where the set-up is done.
+        <Tip tip={setUpTip} style={STATIC.tipped}>
+          <SetUpMark afterMove={afterMove} size={styles.badgeSize - 2} tipped />
+        </Tip>
+      )}
+    </View>
+  ) : leadsTo ? (
+    <Text role="caption" tone="secondary" numberOfLines={1}>
+      {leadsTo}
+    </Text>
+  ) : null;
+
   return (
     <>
       <Pressable
@@ -550,86 +580,61 @@ function Row({
           },
         ]}
       >
-        <View
-          style={[
-            styles.dot,
-            hollow ? { borderWidth: 2, borderColor: tone } : { backgroundColor: tone },
-          ]}
-        />
-        <View style={styles.move}>
-          <View style={styles.title}>
-            <Text role="body" style={styles.san} {...SHRINK_TO_LINE}>
-              <Notation>{san}</Notation>
-            </Text>
-            {book ? (
-              <TippedBadge quality={book} size={styles.badgeSize} tip={qualityTip(book)} />
-            ) : null}
-            {/* Each badge says what it means on a resting mouse or a tap; the row's label says it aloud. */}
-            {topEngine ? (
-              <TippedBadge quality="best" size={styles.badgeSize} tip={TOP_ENGINE_TIP} />
-            ) : null}
-            {judgement ? (
-              <TippedBadge
-                quality={judgement.quality}
-                size={styles.badgeSize}
-                tip={judgement.tip}
-              />
-            ) : null}
-            {played ? <Tip tip={PLAYED}>{playedMark}</Tip> : null}
-            {mates ? <Tip tip={MATES}>{mateMark}</Tip> : null}
-            {reply?.best ? <Tip tip={BEST_DEFENCE.tip}>{defenceMark}</Tip> : null}
-            {move.risk ? (
-              <Text role="caption" tone="secondary" style={styles.risk}>
-                {move.risk}
+        <View style={styles.line}>
+          <View
+            style={[
+              styles.dot,
+              hollow ? { borderWidth: 2, borderColor: tone } : { backgroundColor: tone },
+            ]}
+          />
+          <View style={styles.move}>
+            <View style={styles.title}>
+              <Text role="body" style={styles.san} {...SHRINK_TO_LINE}>
+                <Notation>{san}</Notation>
               </Text>
-            ) : null}
-          </View>
-          {stepped ? (
-            // The trap's step says more than where the move leads, at either density;
-            // its chance goes under it where the line has no room for both.
-            <View style={[styles.title, STATIC.wraps]}>
-              <MaybeTip tip={namesTip}>
-                <Text
-                  role="caption"
-                  numberOfLines={1}
-                  style={[
-                    styles.step,
-                    { color: color.tones.success.text },
-                    namesTip && TIPPED_TEXT,
-                  ]}
-                >
-                  <Span>
-                    <Notation>{stepped}</Notation>
-                  </Span>
+              {book ? (
+                <TippedBadge quality={book} size={styles.badgeSize} tip={qualityTip(book)} />
+              ) : null}
+              {/* Each badge says what it means on a resting mouse or a tap; the row's label says it aloud. */}
+              {topEngine ? (
+                <TippedBadge quality="best" size={styles.badgeSize} tip={TOP_ENGINE_TIP} />
+              ) : null}
+              {judgement ? (
+                <TippedBadge
+                  quality={judgement.quality}
+                  size={styles.badgeSize}
+                  tip={judgement.tip}
+                />
+              ) : evaluation === '' ? (
+                // Its room while Stockfish judges the move, so the badge landing moves nothing.
+                <View style={styles.badgeRoom} />
+              ) : null}
+              {played ? <Tip tip={PLAYED}>{playedMark}</Tip> : null}
+              {mates ? <Tip tip={MATES}>{mateMark}</Tip> : null}
+              {reply?.best ? <Tip tip={BEST_DEFENCE.tip}>{defenceMark}</Tip> : null}
+              {move.risk ? (
+                <Text role="caption" tone="secondary" style={styles.risk}>
+                  {move.risk}
                 </Text>
-              </MaybeTip>
-              {afterMove === undefined ? null : (
-                // Once this move is played, how often games go on to any trap (`withChances`),
-                // rounded as the row's share is; a check where the set-up is done.
-                <Tip tip={setUpTip} style={STATIC.tipped}>
-                  <SetUpMark afterMove={afterMove} size={styles.badgeSize - 2} tipped />
-                </Tip>
-              )}
+              ) : null}
             </View>
-          ) : leadsTo ? (
-            <Text role="caption" tone="secondary" numberOfLines={1}>
-              {leadsTo}
-            </Text>
-          ) : null}
-        </View>
-        {evaluation === undefined && !hasShareCell ? null : (
-          <View style={styles.numbers}>
-            {evaluation === undefined ? null : (
-              <Text role="caption" tone="secondary" style={styles.evaluation}>
-                {evaluation}
-              </Text>
-            )}
-            {hasShareCell ? (
-              <ShareCell share={share} tip={shareTip} tone={tone} styles={styles} />
-            ) : null}
+            {styles.compact ? null : caption}
           </View>
-        )}
-        {markSlot ? <MarkSlot mark={mark} /> : null}
+          {evaluation === undefined && !hasShareCell ? null : (
+            <View style={styles.numbers}>
+              {evaluation === undefined ? null : (
+                <Text role="caption" tone="secondary" style={styles.evaluation}>
+                  {evaluation}
+                </Text>
+              )}
+              {hasShareCell ? (
+                <ShareCell share={share} tip={shareTip} tone={tone} styles={styles} />
+              ) : null}
+            </View>
+          )}
+          {markSlot ? <MarkSlot mark={mark} /> : null}
+        </View>
+        {styles.compact && caption ? <View style={styles.under}>{caption}</View> : null}
         {loading ? (
           // Silk's track is full width, so the insets go on a view around it.
           <View style={styles.sweep}>
@@ -877,6 +882,12 @@ const STATIC = StyleSheet.create({
 
 /** A share's least width, which holds 100% in caption text: larger text widens it. */
 const SHARE_WIDTH = 32;
+/**
+ * A compact row's least widths: a share's three characters ("63%", "<1%") and
+ * a score's four ("−0.4"); a longer one ("100%") widens only its own row.
+ */
+const COMPACT_SHARE = monoWidth('caption', 3);
+const COMPACT_SCORE = monoWidth('caption', 4);
 /** An evaluation's least width, which holds its longest label (as −9.9 or −M12) in caption text. */
 const EVALUATION_WIDTH = 44;
 
@@ -908,29 +919,42 @@ interface Metrics {
 /** A density's styles, from its row's sizes, with its badges' size, which they take as a number. */
 function rowStyles({ inset, gap, dot, san, badge, row }: Metrics, compact: boolean) {
   const sheet = StyleSheet.create({
-    row: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap,
-      paddingHorizontal: inset,
-      outlineOffset: -2,
-      ...row,
-    },
+    // A row's line: its dot, move and numbers, over a compact row's caption (`under`).
+    row: { justifyContent: 'center', gap: 1, paddingHorizontal: inset, outlineOffset: -2, ...row },
+    line: { flexDirection: 'row', alignItems: 'center', gap },
     dot: { width: dot, height: dot, borderRadius: dot / 2 },
+    badgeRoom: { width: badge, height: badge },
     // Along the row's foot, over its padding, so the rows keep their places.
     sweep: { position: 'absolute', left: inset, right: inset, bottom: 0 },
     // Text lines up with the rows' moves, past the dot and its gap.
     toggle: { paddingLeft: inset + dot + gap },
     // Off the web, too long a move shrinks to its line (`SHRINK_TO_LINE`) rather than push its badge over the share.
     san: { fontFamily: fonts.mono, fontSize: san, flexShrink: 1 },
-    // A compact row stacks its numbers, the share over the score, to leave its move room.
+    // A compact row's caption runs under its numbers as well as its move.
+    under: { paddingLeft: dot + gap },
+    // With the caption under them, a compact row's numbers sit side by side as
+    // columns; where the move needs their room, they give it first (`flexShrink`),
+    // the share going over the score (`wrap-reverse`), but never narrower than
+    // the wider of them, a score.
     numbers: compact
-      ? { flexDirection: 'column-reverse', alignItems: 'flex-end' }
+      ? {
+          flexDirection: 'row',
+          flexWrap: 'wrap-reverse',
+          justifyContent: 'flex-end',
+          // Half the row's gap: a right-aligned number rarely fills its width.
+          columnGap: gap / 2,
+          flexShrink: 100,
+          minWidth: COMPACT_SCORE,
+        }
       : { flexDirection: 'row', alignItems: 'center', gap },
-    // Stacked, a score is as narrow as a share; a longer label widens only its own row.
-    // A line high while it waits, so a stacked row keeps its height as the score lands.
+    percent: {
+      minWidth: compact ? COMPACT_SHARE : SHARE_WIDTH,
+      textAlign: 'right',
+      fontFamily: fonts.mono,
+    },
+    // A line high while it waits, so a row keeps its height as the score lands.
     evaluation: {
-      minWidth: compact ? SHARE_WIDTH : EVALUATION_WIDTH,
+      minWidth: compact ? COMPACT_SCORE : EVALUATION_WIDTH,
       minHeight: lineHeightOf('caption'),
       textAlign: 'right',
       fontFamily: fonts.mono,
@@ -960,7 +984,6 @@ const SAME = StyleSheet.create({
   share: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   track: { width: 52, height: 4, borderRadius: 2, overflow: 'hidden' },
   fillBar: { height: '100%', borderRadius: 2 },
-  percent: { minWidth: SHARE_WIDTH, textAlign: 'right', fontFamily: fonts.mono },
 });
 
 type Styles = ReturnType<typeof rowStyles>;
