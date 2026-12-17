@@ -170,6 +170,20 @@ describe('CandidateList', () => {
     expect(render({}, read)).toEqual({ badge: false, row: 'Nf3' });
   });
 
+  it("shows in pawns how each of the guide's moves changes the position, once Stockfish judges it", () => {
+    const nf3 = {
+      quality: 'inaccuracy',
+      change: { label: '\u22120.4', description: '0.4 pawns worse for you' },
+      loss: 0.06,
+    } as const;
+    const texts = rows({ candidates: SHARED, rare: [], verdicts: new Map([['g1f3', nf3]]) });
+    // e4 is still being judged: its column waits empty.
+    expect(texts.map(([text]) => text)).toEqual([
+      'Nf3Stockfish: Inaccuracy, 0.4 pawns worse for youthe Nf3 line\u22120.460%',
+      'e4the e4 line40%',
+    ]);
+  });
+
   it("points out the other side's marked mistake with its cost in its badge's tooltip, once judged, where asked", () => {
     const mistake = { ...COMMON, move: { uci: 'g1f3', mistake: {} } } as Candidate;
     const verdicts = new Map([
@@ -547,7 +561,7 @@ describe('CandidateList', () => {
       ...COMMON,
       engine: { label: '\u22120.4', description: '0.4 pawns worse for you' },
     };
-    const [row] = rows({ candidates: [engine], rare: [] });
+    const [row] = rows({ candidates: [engine], rare: [], verdicts: new Map() });
     expect(row).toEqual(['Nf3the Nf3 line\u22120.4', 'Nf3, 0.4 pawns worse for you']);
   });
 
@@ -556,12 +570,12 @@ describe('CandidateList', () => {
       ...candidate('f8b4', 'Bb4+'),
       engine: { label: '0.0', description: 'No change' },
     };
-    // A lone guide move shows no share, and the engine's row no change label: its star's tip says what it is.
-    expect(rows({ rare: [], engineBest: best })).toEqual([
+    // A lone guide move shows no share; Nf3 is still being judged, Stockfish's best changes nothing.
+    expect(rows({ rare: [], engineBest: best, verdicts: new Map() })).toEqual([
       ['Nf3the Nf3 line', 'Nf3'],
       [
         // Its tip (its hint says the same words to screen readers).
-        "Bb4+Top engine move: Stockfish's best reply here, not one the guide teaches.the Bb4+ line",
+        "Bb4+Top engine move: Stockfish's best reply here, not one the guide teaches.the Bb4+ line0.0",
         'Bb4+, top engine move',
       ],
     ]);

@@ -35,7 +35,7 @@ import { HeadingTip, InfoMark, Tip, TIPPED_TEXT } from '@/components/Tip';
 import type { Mark } from '@/progress/progress';
 import { NARROW_CSS_LOADS, NARROW_PX, spokenOnly } from '@/theme/narrow';
 import type { Density } from '@/theme/Narrow';
-import { fonts } from '@/theme/theme';
+import { fonts, lineHeightOf } from '@/theme/theme';
 import { toneColors } from '@/theme/drawingTones';
 import { qualityLooks } from '@/theme/moveQuality';
 import { listed } from '@/words';
@@ -64,7 +64,8 @@ interface Props {
   readonly engineBest?: Candidate;
   /**
    * Stockfish's verdict on each guide or opportunity row, by move: a badge after its
-   * move, whose tooltip says the verdict and the change for the learner.
+   * move, whose tooltip says the verdict, and the change for the learner in pawns at
+   * the row's end. Given, even empty, where Stockfish judges the list's moves.
    */
   readonly verdicts?: ReadonlyMap<Uci, EngineVerdict>;
   /**
@@ -150,9 +151,9 @@ interface Props {
  * how under it (`steps`): leads to a trap (with the chance of getting there,
  * where counted), sets it, or punishes the mistake.
  * An opened guide's replies always show their share, the chance the
- * opponent plays them. In a list of Stockfish's top moves, every row
- * Stockfish has judged says in pawns how its move changes the position, so
- * an opened guide's mistake listed after them does too.
+ * opponent plays them. Where Stockfish judges the list (`verdicts`), every
+ * row says in pawns how its move changes the position, empty until
+ * Stockfish has judged it.
  * A mistake's cost in winning chances is said in its badge's tooltip, so
  * the row's numbers are only pawns and shares; until Stockfish has judged
  * the move, only its label says it.
@@ -217,9 +218,8 @@ export function CandidateList({
   // The heading names the source of the first row's own share where those show, passing over
   // a trap reply's share, whose row says its own; else the top share's.
   const headingTip = (rowShares.find(({ own }) => own) ?? rowShares[firstShare])?.tip;
-  // Stockfish's top moves say in pawns how each changes the position; so does every judged row beside them.
-  const showsEvaluations = rows.some((row) => row.engine && row !== engineBest);
-  // Empty where Stockfish hasn't judged the move yet, so the column keeps its room.
+  // Every row's score shows where Stockfish judges the list (`verdicts` given, even empty);
+  // empty where it hasn't judged the move yet, so the column keeps its room.
   const evaluation = ({ move, engine }: Candidate) =>
     engine?.label ?? verdicts?.get(move.uci)?.change.label ?? '';
   const shownMarks = new Set(
@@ -259,7 +259,7 @@ export function CandidateList({
             markSlot={shownMarks.size > 0}
             leadsTo={compact && !leadsAlways ? undefined : leadsTo(candidate)}
             styles={styles}
-            evaluation={showsEvaluations ? evaluation(candidate) : undefined}
+            evaluation={verdicts && evaluation(candidate)}
             share={rowShares[index].share}
             // Every row keeps room for a share once one has one, so the columns line up.
             shareSlot={firstShare >= 0}
@@ -449,6 +449,8 @@ function Row({
   // The board marks Stockfish's best, the top move listed beside the guide's.
   const hollow = candidate.rare || added || (engine && !main && !topEngine);
   const point = () => onPoint(move.uci);
+  // Whether it has a share cell: its share, or the room for one where another row has one.
+  const hasShareCell = share !== undefined || shareSlot;
   // The guide's book move, or one an opportunity's line adds.
   const book = bookLabel(move);
   // Stockfish's verdict on the move, with any cost, said in its badge's tooltip.
@@ -615,13 +617,17 @@ function Row({
             </Text>
           ) : null}
         </View>
-        {evaluation === undefined ? null : (
-          <Text role="caption" tone="secondary" style={styles.evaluation}>
-            {evaluation}
-          </Text>
-        )}
-        {share === undefined && !shareSlot ? null : (
-          <ShareCell share={share} tip={shareTip} tone={tone} styles={styles} />
+        {evaluation === undefined && !hasShareCell ? null : (
+          <View style={styles.numbers}>
+            {evaluation === undefined ? null : (
+              <Text role="caption" tone="secondary" style={styles.evaluation}>
+                {evaluation}
+              </Text>
+            )}
+            {hasShareCell ? (
+              <ShareCell share={share} tip={shareTip} tone={tone} styles={styles} />
+            ) : null}
+          </View>
         )}
         {markSlot ? <MarkSlot mark={mark} /> : null}
         {loading ? (
@@ -917,6 +923,18 @@ function rowStyles({ inset, gap, dot, san, badge, row }: Metrics, compact: boole
     toggle: { paddingLeft: inset + dot + gap },
     // Off the web, too long a move shrinks to its line (`SHRINK_TO_LINE`) rather than push its badge over the share.
     san: { fontFamily: fonts.mono, fontSize: san, flexShrink: 1 },
+    // A compact row stacks its numbers, the share over the score, to leave its move room.
+    numbers: compact
+      ? { flexDirection: 'column-reverse', alignItems: 'flex-end' }
+      : { flexDirection: 'row', alignItems: 'center', gap },
+    // Stacked, a score is as narrow as a share; a longer label widens only its own row.
+    // A line high while it waits, so a stacked row keeps its height as the score lands.
+    evaluation: {
+      minWidth: compact ? SHARE_WIDTH : EVALUATION_WIDTH,
+      minHeight: lineHeightOf('caption'),
+      textAlign: 'right',
+      fontFamily: fonts.mono,
+    },
   });
   return { ...SAME, ...sheet, badgeSize: badge, compact };
 }
@@ -943,7 +961,6 @@ const SAME = StyleSheet.create({
   track: { width: 52, height: 4, borderRadius: 2, overflow: 'hidden' },
   fillBar: { height: '100%', borderRadius: 2 },
   percent: { minWidth: SHARE_WIDTH, textAlign: 'right', fontFamily: fonts.mono },
-  evaluation: { minWidth: EVALUATION_WIDTH, textAlign: 'right', fontFamily: fonts.mono },
 });
 
 type Styles = ReturnType<typeof rowStyles>;
