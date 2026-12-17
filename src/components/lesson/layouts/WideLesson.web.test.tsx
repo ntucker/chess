@@ -3,6 +3,7 @@ import { SilkProvider } from '@reactive/silk-native';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 
+import { TWO_COLUMNS } from '@/theme/sideBySide';
 import { themes } from '@/theme/theme';
 
 import type { LessonScreenModel } from '../useLessonScreen';
@@ -32,7 +33,6 @@ jest.mock('@/components/Scoresheet', () => ({
 }));
 jest.mock('@/components/Stage', () => ({
   PROGRAM_ABOVE: { height: 40, gap: 12 },
-  PROGRAM_COLUMN_GAP: 32,
 }));
 jest.mock('@/components/Icon', () => ({ Icon: () => null }));
 jest.mock('@/components/GameLink', () => ({ GameLink: () => null }));
@@ -112,6 +112,17 @@ describe('WideLesson', () => {
   it('shows the opportunities beside the lesson where the panel has room, with no tabs', () => {
     render(model());
     layOut(800);
+    expect(host.querySelector('[role="tablist"]')).toBeNull();
+    expect(shows('moves')).toBe(true);
+    expect(shows('opportunities')).toBe(true);
+  });
+
+  it('shows two columns from the width they need, and tabs short of it', () => {
+    render(model());
+    layOut(TWO_COLUMNS.least - 1);
+    expect(host.querySelector('[role="tablist"]')).not.toBeNull();
+    expect(shows('opportunities')).toBe(false);
+    layOut(TWO_COLUMNS.least);
     expect(host.querySelector('[role="tablist"]')).toBeNull();
     expect(shows('moves')).toBe(true);
     expect(shows('opportunities')).toBe(true);
