@@ -54,8 +54,8 @@ describe('wideProgramWidth', () => {
     expect(wideProgramWidth(least)).toBe(PROGRAM_WIDTH);
   });
 
-  it('grows as the board column does, then stops a column wide', () => {
-    // A 760-wide stage, as an 800-wide portrait tablet has: 46 more each.
+  it('takes half of any room past that, then stops a column wide', () => {
+    // A 760-wide stage, as an 800-wide portrait tablet has: 92 past the least, half each.
     expect(wideProgramWidth(least + 92)).toBe(PROGRAM_WIDTH + 46);
     expect(wideProgramWidth(1400)).toBe(PROGRAM_MAX);
   });

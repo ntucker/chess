@@ -27,7 +27,11 @@ export const TWO_COLUMNS = {
   most: 2 * PROGRAM_MAX + PROGRAM_COLUMN_GAP,
 } as const;
 
-/** What a stage holds besides the program's share when the board column and the program split it evenly. */
+/**
+ * A stage's width less twice the program's share when the board column and
+ * the program split it evenly from their starting widths: the gap, and the
+ * board column's head start.
+ */
 const EVEN_SPLIT_LESS = BOARD_COLUMN_WIDTH + STAGE_GAP - PROGRAM_WIDTH;
 /**
  * A wide program's width in a stage `stage` wide, before the board column
