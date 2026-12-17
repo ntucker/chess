@@ -168,8 +168,8 @@ export interface MoveLoss {
  * analyses that may not be final, to screen moves before searching them in
  * full (src/opportunity). A label that stands comes from final ones
  * (`labelMove`); until then the review shows a sketch's (`judgement`,
- * `ReviewMove.sketch`), and a lesson's candidate list its verdict as the
- * search deepens (`engineVerdict`).
+ * `ReviewMove.sketch`), and a lesson's candidate list shows its verdict as
+ * the search deepens (`engineVerdict`).
  */
 export function moveLoss(
   before: Analysis,
