@@ -424,11 +424,14 @@ export function verdictSearch(
     [...shown.candidates, ...(shown.stepRows ?? []), ...shown.rare].map(({ move }) => move.uci),
   );
   const rated = (uci: Uci) => guideRows.has(uci) || verdicts.has(uci);
-  // A mistake judged from the board's own analysis keeps searching where it
-  // leads until that analysis is final, for the reply that punishes it.
+  // A verdict kept from an earlier depth (`stale`), and a mistake judged from
+  // the board's own analysis, keep searching where the move leads: for a
+  // verdict of their own, and the reply that punishes it.
   const settled = (uci: Uci) => {
     const verdict = verdicts.get(uci);
-    return verdict && (verdict.refutation !== undefined || !isMistake(verdict.quality));
+    return (
+      verdict && !verdict.stale && (verdict.refutation !== undefined || !isMistake(verdict.quality))
+    );
   };
   const listed = [
     ...shown.candidates,

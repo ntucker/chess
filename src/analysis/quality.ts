@@ -199,6 +199,11 @@ export interface EngineVerdict {
    * analysis after it shows one.
    */
   readonly refutation?: string;
+  /**
+   * Judged at an earlier depth of a search that no longer lists the move,
+   * shown until it is judged again (`useRowVerdicts`).
+   */
+  readonly stale?: true;
 }
 
 /**

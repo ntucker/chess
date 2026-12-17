@@ -5,7 +5,7 @@ import { act, useReducer } from 'react';
 import { createRoot, type Root } from 'test-renderer';
 
 import { InFront } from '@/context/inFront';
-import type { Analysis } from '@/evaluation/evaluation';
+import { type Analysis, SKETCH_DEPTH } from '@/evaluation/evaluation';
 import { gameReducer, startGame } from '@/game/game';
 import { AnalysisManager, getAnalysis } from '@/resources/analysis';
 import { LessonIndexContext } from '@/resources/lesson';
@@ -71,10 +71,10 @@ const render = (moves: readonly string[], inFront = true) =>
   });
 
 /** Stores Stockfish's analysis of the position after `line`: its moves and White's expected score after each. */
-const store = (line: readonly string[], lines: [string, number][], final = true) =>
+const store = (line: readonly string[], lines: [string, number][], final = true, depth = 18) =>
   storeAnalysis(controllers[0], line, {
     lines: lines.map(([uci, score]) => ({ uci, evaluation: { score, pawns: 0 } })),
-    depth: 18,
+    depth,
     final,
   } satisfies Analysis);
 
@@ -215,6 +215,46 @@ describe("useLesson's verdicts on the candidates", () => {
     // Black's c5 judged from the search of where it leads: White's best reply there.
     await store([...line, 'c6c5'], [['d4c5', 0.62]]);
     expect(verdicts()).toEqual({ c8f5: 'best', c6c5: 'mistake' });
+  });
+
+  it('judges from a sketch on, and keeps a verdict a deeper search drops until it is judged again', async () => {
+    await render(line);
+    await labelE5();
+    const stale = () =>
+      [...(lesson().guidance.verdicts ?? [])].filter(([, v]) => v.stale).map(([uci]) => uci);
+    // Too shallow to judge from.
+    await store(line, [['c8f5', 0.45]], false, SKETCH_DEPTH - 1);
+    expect(verdicts()).toEqual({});
+    await store(
+      line,
+      [
+        ['c8f5', 0.45],
+        ['c6c5', 0.5],
+      ],
+      false,
+      SKETCH_DEPTH,
+    );
+    expect(verdicts()).toEqual({ c8f5: 'best', c6c5: 'good' });
+    // A deeper depth lists another move in c5's place: c5 keeps its verdict, marked stale.
+    await store(
+      line,
+      [
+        ['c8f5', 0.45],
+        ['g8f6', 0.46],
+      ],
+      false,
+    );
+    expect(verdicts()).toEqual({ c8f5: 'best', c6c5: 'good' });
+    expect(stale()).toEqual(['c6c5']);
+    // The search of where c5 leads judges it again.
+    await store(line, [
+      ['c8f5', 0.45],
+      ['g8f6', 0.46],
+    ]);
+    expect(searched.at(-1)).toBe(after('c6c5'));
+    await store([...line, 'c6c5'], [['d4c5', 0.62]]);
+    expect(verdicts()).toEqual({ c8f5: 'best', c6c5: 'mistake' });
+    expect(stale()).toEqual([]);
   });
 
   it('waits for the label of the move the board shows', async () => {

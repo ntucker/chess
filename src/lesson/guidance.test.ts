@@ -1353,6 +1353,14 @@ describe('verdictSearch', () => {
     ).toBe('c6c5');
   });
 
+  it('searches where a move leads whose verdict is kept from an earlier depth', () => {
+    const kept = { quality: 'good', change: { label: '0.0', description: 'x' }, loss: 0 } as const;
+    const judged = (verdict: EngineVerdict) =>
+      shown(ADVANCE, 'explore', {}, { engine: { verdicts: new Map([['c8f5', verdict]]) } });
+    expect(searchLesson(judged(kept), false, true, none)).toBe('c6c5');
+    expect(searchLesson(judged({ ...kept, stale: true }), false, true, none)).toBe('c8f5');
+  });
+
   it('searches a rare move dragged while the list hides the rare ones', () => {
     const view = sampleView(MAIN, { lesson: WITH_RARE });
     const dragged = guidance({
