@@ -1,5 +1,12 @@
 import { Surface } from '@reactive/silk-native';
-import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
+import {
+  type RefObject,
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import { createPortal } from 'react-dom';
 
 import { hovers } from '@/board/pointer';
@@ -15,13 +22,9 @@ export function CutTextReveal() {
   // What shows, for pointer events that come before React renders it.
   const shown = useRef<HTMLElement>(undefined);
   // The cut text the mouse is resting on, until it has rested long enough.
-  const resting = useRef<{ text: HTMLElement; timer: number }>(undefined);
-  const stopResting = () => {
-    clearTimeout(resting.current?.timer);
-    resting.current = undefined;
-  };
+  const resting = useRef<Resting>(undefined);
   const show = (next?: HTMLElement) => {
-    stopResting();
+    stopResting(resting);
     shown.current = next;
     setText(next);
   };
@@ -31,7 +34,7 @@ export function CutTextReveal() {
     const next = hovered && overflows(hovered) ? hovered : undefined;
     // Onto another part of the same text (a piece letter in a move) is still resting on it.
     if (next && next === resting.current?.text) return;
-    stopResting();
+    stopResting(resting);
     if (next === shown.current) return;
     // From one cut text to the next it follows at once; from anything else, once the mouse rests.
     if (next && !shown.current) {
@@ -49,7 +52,7 @@ export function CutTextReveal() {
     document.addEventListener('pointerover', over, { passive: true });
     document.addEventListener('pointerout', out, { passive: true });
     return () => {
-      clearTimeout(resting.current?.timer);
+      stopResting(resting);
       document.removeEventListener('pointerover', over);
       document.removeEventListener('pointerout', out);
     };
@@ -59,6 +62,17 @@ export function CutTextReveal() {
 
 /** How long a mouse rests on cut text before it shows whole. */
 const REST_MS = 250;
+
+/** Cut text the mouse rests on, with the timer that shows it whole once it has rested long enough. */
+interface Resting {
+  readonly text: HTMLElement;
+  readonly timer: number;
+}
+
+function stopResting(resting: RefObject<Resting | undefined>) {
+  clearTimeout(resting.current?.timer);
+  resting.current = undefined;
+}
 
 /**
  * `text`'s copy, whole, over the page where `text` is, until the text fits or
