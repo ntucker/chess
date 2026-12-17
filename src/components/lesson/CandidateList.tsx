@@ -454,7 +454,7 @@ function Row({
   const book = bookLabel(move);
   // Stockfish's verdict on the move, with any cost, said in its badge's tooltip;
   // on its top move beside the guide's (always its best), why that is listed.
-  const said = verdict && (topEngine ? TOP_ENGINE_TIP : verdictText(verdict));
+  const said = verdict && (topEngine ? TOP_ENGINE.tip : verdictText(verdict));
   const judgement = said && {
     quality: verdict.quality,
     tip: costWords ? `${said}. ${costWords}.` : said,
@@ -541,7 +541,7 @@ function Row({
           played && PLAYED,
           book && qualityLooks[book].name,
           share !== undefined && `${shareText(share)} of games`,
-          topEngine ? TOP_ENGINE_MOVE : verdict && verdictText(verdict),
+          topEngine ? TOP_ENGINE.label : verdict && verdictText(verdict),
           costWords,
           reply?.best && BEST_DEFENCE.tip,
           mates && MATES,
@@ -841,9 +841,11 @@ const sentences = (parts: readonly (string | false | undefined)[]) =>
 const costTip = (cost: string) =>
   `An opportunity: this mistake gives away ${cost} of the winning chances`;
 
-/** What a row of Stockfish's among the guide's says it is. */
-const TOP_ENGINE_MOVE = 'top engine move';
-const TOP_ENGINE_TIP = "Top engine move: Stockfish's best reply here, not one the guide teaches";
+/** What a row of Stockfish's among the guide's says in place of its verdict (always its best). */
+const TOP_ENGINE = {
+  tip: "Top engine move: Stockfish's best reply here, not one the guide teaches",
+  label: 'top engine move',
+};
 
 /**
  * `children` with `tip` in a tooltip where there is one, as wide as they
