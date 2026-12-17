@@ -1,4 +1,4 @@
-import { narrowCalc, narrowLength, PROGRAM_FLOOR, type Px } from '@/theme/narrow';
+import { narrowCalc, narrowLength, PROGRAM_FLOOR, PROGRAM_MAX, type Px } from '@/theme/narrow';
 
 // The board page's geometry (Stage.tsx), beside the narrow decision that depends on it (Narrow.tsx).
 
@@ -8,6 +8,48 @@ export const BOARD_COLUMN_WIDTH = 320;
 export const PROGRAM_WIDTH = 300;
 /** Space between the board column and the panel beside it. */
 export const STAGE_GAP = 48;
+/** Space between a wide program's two columns. */
+export const PROGRAM_COLUMN_GAP = 32;
+/**
+ * A wide program's columns' least widths: the first, which grows to a
+ * program's width (`PROGRAM_MAX`) beside the second, and the second, the
+ * narrowest its rows fit in.
+ */
+export const PROGRAM_COLUMN_LEAST = { first: 290, second: 400 } as const;
+/**
+ * A wide program's width as two columns, from its least to its most (each
+ * as wide as a program). Narrower, it is one column, a program's width at
+ * most: wider, a row's two ends (a move and its share) sit too far apart
+ * to read across. A narrow page holds it to one (narrow.ts's `program` parts).
+ */
+export const TWO_COLUMNS = {
+  least: PROGRAM_COLUMN_LEAST.first + PROGRAM_COLUMN_GAP + PROGRAM_COLUMN_LEAST.second,
+  most: 2 * PROGRAM_MAX + PROGRAM_COLUMN_GAP,
+} as const;
+
+/**
+ * A stage's width less twice the program's share when the board column and
+ * the program split it evenly from their starting widths: the gap, and the
+ * board column's head start.
+ */
+const EVEN_SPLIT_LESS = BOARD_COLUMN_WIDTH + STAGE_GAP - PROGRAM_WIDTH;
+/**
+ * A wide program's width in a stage `stage` wide, before the board column
+ * takes what's left (Stage's `boardFirst`): its share of the room when the
+ * two split it evenly from their starting widths, from a program's starting
+ * width to a column's. So a stage just wide enough for both grows them
+ * together, and a wider one the board alone, once the program is a column wide.
+ */
+export function wideProgramWidth(stage: number) {
+  const share = (stage - EVEN_SPLIT_LESS) / 2;
+  return Math.min(Math.max(share, PROGRAM_WIDTH), PROGRAM_MAX);
+}
+/** `wideProgramWidth` on the web, where the stage's width is 100% of it. */
+export const WIDE_PROGRAM_WIDTH_CSS = narrowCalc(
+  `clamp(${PROGRAM_WIDTH}px, (100% - ${EVEN_SPLIT_LESS}px) / 2, ${PROGRAM_MAX}px)`,
+  PROGRAM_MAX,
+);
+
 /** The page's padding, and the space between the header and the stage. */
 export const PAGE_SPACE = narrowLength('page-space', 20);
 /**

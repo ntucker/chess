@@ -332,10 +332,11 @@ const PANE_FADE = (
 ) as ViewStyle;
 
 /**
- * Off the web, the app's height less its system bars, and the pixels of
+ * Off the web, the app's size less its system bars, and the pixels of
  * narrow lengths there; on the web nothing, as CSS fits to the window itself.
  */
-export const useNarrowViewport: () => { readonly px: Px; readonly height: number } | undefined =
+export const useNarrowViewport: () =>
+  { readonly px: Px; readonly width: number; readonly height: number } | undefined =
   NARROW_CSS_LOADS ? () => undefined : useNativeViewport;
 
 /**
@@ -357,5 +358,5 @@ function useNativePageHeight() {
 
 function useNativeViewport() {
   const { width, height } = useNativeArea();
-  return { px: width < SIDE_BY_SIDE_MIN ? PX.narrow : PX.wide, height };
+  return { px: width < SIDE_BY_SIDE_MIN ? PX.narrow : PX.wide, width, height };
 }

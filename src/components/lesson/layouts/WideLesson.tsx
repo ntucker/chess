@@ -9,8 +9,10 @@ import { ScoresheetReview } from '@/components/ReviewLinks';
 import { Scoresheet, ScoresheetTitle } from '@/components/Scoresheet';
 import { ShareLink } from '@/components/ShareLink';
 import { HeadingTip } from '@/components/Tip';
-import { PROGRAM_ABOVE, PROGRAM_COLUMN_GAP } from '@/components/Stage';
+import { PROGRAM_ABOVE } from '@/components/Stage';
+import { PROGRAM_MAX } from '@/theme/narrow';
 import { FadingScroll } from '@/theme/Narrow';
+import { PROGRAM_COLUMN_GAP, PROGRAM_COLUMN_LEAST, TWO_COLUMNS } from '@/theme/sideBySide';
 
 import { CandidateList, comfortableFloor } from '../CandidateList';
 import { CueCard, OpportunityCard } from '../CueCards';
@@ -30,21 +32,15 @@ const TABS = [
   { value: 'opportunities', label: 'Opportunities', icon: 'sparkles' },
 ] as const;
 
-/** The lesson's column's width beside the opportunities, from its least to its most. */
-const LESSON_WIDTH = { least: 290, most: 400 } as const;
-/** The opportunities' least width: the narrowest their rows fit in. */
-const OPPORTUNITIES_LEAST = 400;
 /** Space between the tabs' hairline and the column under them. */
 const TABS_CLEARANCE = 16;
-/** The panel's least width for the opportunities beside the lesson's column, not under a tab. */
-const COLUMNS_LEAST = LESSON_WIDTH.least + PROGRAM_COLUMN_GAP + OPPORTUNITIES_LEAST;
 
 /**
  * The lesson's panel beside the board (Stage's `fitted` panel), as tall as the
  * board and its bar, so nothing in it pushes the board away. Its column
  * splits the height between the next move (any card, the moves, the idea)
  * and the scoresheet, each scrolling on its own. The opportunities are a
- * second column where the panel is wide enough, else a tab over the
+ * second column where the stage makes the panel wide enough, else a tab over the
  * column's place: tabs sit above the panel, level with the opponent's bar,
  * so either column's top lines up with the board. Both stay mounted, so
  * each keeps where it is scrolled to.
@@ -68,7 +64,7 @@ export function WideLesson({ model }: { readonly model: LessonScreenModel }) {
   return (
     <View
       style={styles.panel}
-      onLayout={(event) => setColumns(event.nativeEvent.layout.width >= COLUMNS_LEAST)}
+      onLayout={(event) => setColumns(event.nativeEvent.layout.width >= TWO_COLUMNS.least)}
     >
       {columns === undefined ? null : (
         <>
@@ -223,8 +219,13 @@ const styles = StyleSheet.create({
   columns: { flex: 1, flexDirection: 'row', gap: PROGRAM_COLUMN_GAP },
   lesson: { flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 0 },
   // Beside the opportunities, it grows with them until its widest; they take the rest.
-  besideOpportunities: { flexBasis: LESSON_WIDTH.least, maxWidth: LESSON_WIDTH.most },
-  opportunities: { flexGrow: 1, flexShrink: 1, flexBasis: OPPORTUNITIES_LEAST, minWidth: 0 },
+  besideOpportunities: { flexBasis: PROGRAM_COLUMN_LEAST.first, maxWidth: PROGRAM_MAX },
+  opportunities: {
+    flexGrow: 1,
+    flexShrink: 1,
+    flexBasis: PROGRAM_COLUMN_LEAST.second,
+    minWidth: 0,
+  },
   hidden: { display: 'none' },
   // Shares of the column's height, whatever each holds: the next move needs the room more.
   nextMove: share(69),
