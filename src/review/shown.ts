@@ -54,11 +54,12 @@ export function shownReview({
   searches,
 }: ShownReviewOf) {
   const { ply } = screen;
-  const judge = (line: Line) =>
-    judgeLine(line, lesson ? bookMoves(lesson, line.moves, line.keys) : book, searches);
-  const game = judge(lineOf(moves));
+  const judge = (line: Line, given: BookLabels) =>
+    judgeLine(line, lesson ? bookMoves(lesson, line.moves, line.keys) : given, searches);
+  const game = judge(lineOf(moves), book);
   const offered = offeredLine(screen);
-  const side = offered && judge(sideLineOf(moves, ply, offered));
+  // Its own moves aren't the ones `book` labels.
+  const side = offered && judge(sideLineOf(moves, ply, offered), book.slice(0, ply));
   const at = side && sideAt(screen);
   /** The line whose move the board shows, the side line or the game, and that move's ply from the start. */
   const stepped = side && at !== undefined ? { line: side, ply: ply + at } : { line: game, ply };
