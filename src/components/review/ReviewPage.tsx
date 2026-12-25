@@ -4,12 +4,12 @@ import { StyleSheet, View } from 'react-native';
 
 import { lastMoveBadge, moveArrow } from '@/board/drawing';
 import { BrowserOnly } from '@/components/BrowserOnly';
-import { StatusHeadline } from '@/components/GameStatus';
 import { NewVersionPage } from '@/components/NewVersion';
 import type { PhonePage } from '@/components/PhonePages';
 import { ScoresheetOpener } from '@/components/ScoresheetPage';
 import { LoadingProgram } from '@/components/LoadingProgram';
 import { BoardColumn, BoardColumnPlaceholder, Stage } from '@/components/Stage';
+import { StatusHeadline } from '@/components/StatusHeadline';
 import type { StillGame } from '@/components/StillBoard';
 import { usePages } from '@/components/usePages';
 import { NewVersionError } from '@/files/newVersion';

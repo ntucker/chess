@@ -1,4 +1,4 @@
-import { StatusHeadline } from '@/components/GameStatus';
+import { StatusHeadline } from '@/components/StatusHeadline';
 import { type Color, shownMove } from '@/game/replay';
 import { isFine, type ReviewMove } from '@/review/review';
 import { ANSWER_OWNERS } from '@/review/retry';
