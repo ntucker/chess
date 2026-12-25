@@ -41,7 +41,7 @@ export type TheirTurn = { readonly end: LineEnd } | { readonly replies: readonly
 /** A reply of the erring side's on a walked line, and the line after it. */
 export interface LineReply {
   readonly uci: Uci;
-  /** Its share of the band's games here; 0 where no one plays it, or too few games reach the position. */
+  /** Its share of the band's games here, or Maia's estimate where too few games reach the position (`repliesAt`). */
   readonly share: number;
   /** `share` is an estimate standing in for the source's counts (`Replies.estimated`). */
   readonly estimated?: true;
