@@ -422,6 +422,29 @@ interface SavedGroup {
   readonly setups: readonly SavedSetup[];
 }
 
+/** A set-up of the learner's own: one they saved, or one the set-up estimate found. */
+export interface OwnSetup {
+  readonly from: 'saved' | 'found';
+  readonly setup: SavedSetup;
+}
+
+/**
+ * The learner's own set-ups, each once, by its position (`savedKey`): the
+ * `saved`, then the `found` they haven't saved.
+ */
+export function ownSetups(
+  saved: readonly SavedSetup[],
+  found: readonly SavedSetup[],
+): ReadonlyMap<PositionKey, OwnSetup> {
+  const own = new Map<PositionKey, OwnSetup>();
+  for (const setup of saved) own.set(savedKey(setup), { from: 'saved', setup });
+  for (const setup of found) {
+    const key = savedKey(setup);
+    if (!own.has(key)) own.set(key, { from: 'found', setup });
+  }
+  return own;
+}
+
 /**
  * `setups` in one group per source, so no score ranks beside another
  * source's: lichess's bands first, lowest first, then Maia's estimates by

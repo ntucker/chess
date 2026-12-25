@@ -11,7 +11,9 @@ import { useSpokenHint } from '@/components/SpokenHint';
 import { Tip } from '@/components/Tip';
 import { useCloseKeys } from '@/components/useCloseKeys';
 import { type Color, colorName, shownMove } from '@/game/replay';
+import type { Branch } from '@/lesson/guideWalk';
 import type { Note, Uci } from '@/lesson/lesson';
+import type { MeterValues } from '@/lesson/opportunities';
 import {
   type GuideMove,
   type GuideOutline,
@@ -32,40 +34,38 @@ import { type Density, FadingScroll, useKeepInView } from '@/theme/Narrow';
 import { fonts, lineHeightOf } from '@/theme/theme';
 
 import { ModelMark } from './IdeaCard';
-import {
-  BEST_DEFENCE,
-  MATE_MARK,
-  Meters,
-  type MeterValues,
-  spokenMeters,
-} from './OpportunityMeters';
+import { BEST_DEFENCE, MATE_MARK, Meters, spokenMeters } from './OpportunityMeters';
 import { PointingArea } from './PointingArea';
 import { MarkSlot, SPOKEN_MARKS } from './ProgressMark';
 import { usePreviewPress } from './usePreviewPress';
 import { Icon, type IconName } from '@/components/Icon';
 
-interface Props {
+/** What an opened guide shows whatever the mode: its entering move, its marks, its measure and what its buttons do. */
+interface Frame {
+  readonly guide: Pick<Guide, 'key' | 'entering'>;
+  /** Each row's progress mark, by its id (`guideMarks`); a row with none is absent. */
+  readonly marks: ReadonlyMap<string, Mark>;
+  /** Closes the guide: back to the game, and the page it was opened from, as left. */
+  readonly onBack: () => void;
+  /** Saves the opportunity, or forgets it once saved; none for a lesson's own the learner hasn't saved. */
+  readonly bookmark?: IconAction;
+  /** Its measure on this device, while it runs or once it stopped short; none once its lines are whole. */
+  readonly measure?: Pick<SetupMeasureRun, 'running' | 'retry'>;
+}
+
+/** The whole guide, in Explore. */
+interface Whole {
+  readonly shown: 'all';
   readonly guide: Guide;
-  /** The opponent's color, whose replies the tree lists. */
-  readonly opponent: Color;
   /** The opportunity's meters, as its row in the list reads them. */
   readonly meters: MeterValues;
   /** Where the board is in it (`guidePlace`): the rows being played are marked, those it played through open. */
   readonly place: GuidePlace;
-  /** Each row's progress mark, by its id (`guideMarks`); a row with none is absent. */
-  readonly marks: ReadonlyMap<string, Mark>;
-  /**
-   * In Practice, the replies a run passes (`countedBranches`), listed with
-   * their marks alone: the tree, the learner's answers and the guide's name,
-   * meters and idea stay hidden, as the candidate list does, and the rows
-   * neither jump nor preview.
-   */
-  readonly practice?: readonly GuideReply[];
   /**
    * A row's trap family (`rowFamily`), asked as the row shows: a mistake row's
    * chip steps the board through the family's boards. A row with none has no chip.
    */
-  readonly familyOf?: (reply: GuideReply) => RowFamily | undefined;
+  readonly familyOf: (reply: GuideReply) => RowFamily | undefined;
   /** The learner picks a row: the game goes to that branch, `path` the moves from the set-up. */
   readonly onJump: (path: readonly Uci[]) => void;
   /** The guide row the board previews, if any. */
@@ -77,54 +77,160 @@ interface Props {
    * holding a row lifts: the preview ends. Moving between rows keeps one up.
    */
   readonly onPreviewEnd: () => void;
-  /** Closes the guide: back to the game, and the page it was opened from, as left. */
-  readonly onBack: () => void;
-  /** Saves the opportunity, or forgets it once saved; none for a lesson's own the learner hasn't saved. */
-  readonly bookmark?: IconAction;
-  /** Its measure on this device, while it runs or once it stopped short; none once its lines are whole. */
-  readonly measure?: Pick<SetupMeasureRun, 'running' | 'retry'>;
-  readonly density: Density;
 }
+
+/**
+ * The replies alone, in Practice, which tests the trap: the tree, the
+ * learner's answers and the guide's name, meters and idea, which give it
+ * away, wait for Explore, and the rows neither jump nor preview.
+ */
+interface Branches {
+  readonly shown: 'branches';
+  /** The replies a run passes (`countedBranches`), listed with their marks. */
+  readonly replies: readonly Branch[];
+  /** Whether a closer look found no trap here, which gives no answer away. */
+  readonly noTrap: boolean;
+}
+
+/** The opportunity the address opened, as its guide: all of it, or in Practice its replies (`opportunitiesShown`). */
+export type OpenedOpportunity = Frame & (Whole | Branches);
+
+type Props = OpenedOpportunity & {
+  /** The opponent's color, whose replies the guide lists. */
+  readonly opponent: Color;
+  readonly density: Density;
+};
 
 /**
  * An opened opportunity, in the list's place (docs/plans/opportunity-guide.md):
  * a back button, its name (else the entering move) and meters, its idea in
- * one sentence where the importer wrote one, then its tree: "Get there", the
- * route to the set-up, then each of the opponent's replies walked to its end,
- * every opponent move with its share in the band and none of the learner's. A
- * mistake is red with a "?", its cost beside it (or # where it is mated), the
- * learner's answer green; a shield marks the best defence. Each branch folds
- * (›), and opens as the board plays through it, as the book's lines do, so
- * playing move by move reveals it a step at a time. Pressing a row takes the
- * game to it, as the scoresheet does; the row being played keeps in view.
- * Hovering, holding or focusing one previews its last three moves on the
- * board (`guideRowPreview`).
+ * one sentence where the importer wrote one, then its tree (`GuideTree`). In
+ * Practice, its entering move and the replies a run passes (`PracticeReplies`).
  * A set-up measured on the device fills in as Stockfish searches, a spinner
  * beside its meters meanwhile, or a retry where an answer failed. Where that
  * found no trap, a line above the replies says so.
  */
-export function OpportunityGuide({
+export function OpportunityGuide(props: Props) {
+  const { guide, onBack, bookmark, measure, density } = props;
+  // Escape, and Android's Back, close it as they would a dialog.
+  useCloseKeys(onBack);
+  const { name, idea, meters } =
+    props.shown === 'all' ? { ...props.guide, meters: props.meters } : {};
+  return (
+    <View style={[styles.guide, density === 'comfortable' && styles.fill]}>
+      <View style={styles.head}>
+        <IconActions actions={[{ icon: 'arrow-back', tip: 'Close the guide', onPress: onBack }]} />
+        <GuideTitle
+          guide={{ name, entering: guide.entering }}
+          spoken={meters && spokenMeters(meters)}
+        />
+        {meters ? <Meters {...meters} meter={styles.meter} /> : null}
+        {measure?.running ? (
+          <Tip tip={MEASURING_TIP}>
+            <Spinner size="sm" tone="accent" label="Searching its lines" />
+          </Tip>
+        ) : null}
+        <IconActions
+          actions={[
+            ...(measure?.retry && !measure.running
+              ? [{ icon: 'refresh', tip: RETRY_TIP, onPress: measure.retry } as const]
+              : []),
+            ...(bookmark ? [bookmark] : []),
+          ]}
+        />
+      </View>
+      {idea ? <SetupIdea note={idea} /> : null}
+      {props.shown === 'all' ? <GuideTree {...props} /> : <PracticeReplies {...props} />}
+    </View>
+  );
+}
+
+/** The rows' card: scrolling in a wide panel, where it takes the height it is given, as the list does; a phone's page scrolls it. */
+function RowsCard({
+  density,
+  children,
+}: {
+  readonly density: Density;
+  readonly children: ReactNode;
+}) {
+  const wide = density === 'comfortable';
+  return (
+    <Surface
+      elevation="sunken"
+      border="subtle"
+      radius="md"
+      style={[styles.card, wide && styles.fill]}
+    >
+      {wide ? <FadingScroll style={styles.fill}>{children}</FadingScroll> : children}
+    </Surface>
+  );
+}
+
+/** Heads the opponent's replies, saying so where the set-up traps none of them. */
+function RepliesHead({ opponent, noTrap }: { readonly opponent: Color; readonly noTrap: boolean }) {
+  return (
+    <>
+      <Section label={`${colorName(opponent)}'s replies`} />
+      {noTrap ? (
+        <Text role="bodySm" tone="secondary" style={styles.noTrap}>
+          No trap found on a closer look.
+        </Text>
+      ) : null}
+    </>
+  );
+}
+
+/** The opponent's `replies` a Practice run passes, each with its mark. */
+function PracticeReplies({
+  replies,
+  noTrap,
+  opponent,
+  marks,
+  density,
+}: Pick<Branches, 'replies' | 'noTrap'> & Pick<Props, 'opponent' | 'marks' | 'density'>) {
+  return (
+    <RowsCard density={density}>
+      <RepliesHead opponent={opponent} noTrap={noTrap} />
+      {replies.map((reply) => (
+        <BranchRow
+          key={reply.id}
+          reply={reply}
+          progress={marks.get(reply.id)}
+          markSlot={marks.size > 0}
+        />
+      ))}
+    </RowsCard>
+  );
+}
+
+/**
+ * The guide's tree: "Get there", the route to the set-up, then each of the
+ * opponent's replies walked to its end, every opponent move with its share in
+ * the band and none of the learner's. A mistake is red with a "?", its cost
+ * beside it (or # where it is mated), the learner's answer green; a shield
+ * marks the best defence. Each branch folds (›), and opens as the board plays
+ * through it, as the book's lines do, so playing move by move reveals it a
+ * step at a time. Pressing a row takes the game to it, as the scoresheet
+ * does; the row being played keeps in view. Hovering, holding or focusing one
+ * previews its last three moves on the board (`guideRowPreview`).
+ */
+function GuideTree({
   guide,
   opponent,
-  meters,
   place,
   marks,
-  practice,
   familyOf,
   onJump,
   previewed,
   onPreview,
   onPreviewEnd,
-  onBack,
-  bookmark,
-  measure,
   density,
-}: Props) {
-  // Whether the rows show their family chips: a render after the guide mounts or leaves Practice,
-  // so it draws before its families are worked out, which takes a big lesson a moment (`rowFamily`).
+}: Whole & Pick<Props, 'opponent' | 'marks' | 'density'>) {
+  // Whether the rows show their family chips: a render after the tree mounts, so it draws before
+  // its families are worked out, which takes a big lesson a moment (`rowFamily`).
   // This hook stays above the values the rows are made of: the React Compiler can't keep a value
   // made before a hook and used after it.
-  const chipped = useDeferredValue(!!familyOf, false);
+  const chipped = useDeferredValue(true, false);
   const row = (reply?: GuideReply) => guideRowPreview(guide, reply);
   // The board of `reply`'s trap family the board shows, by its index, if it shows one.
   const shownStep = (reply?: GuideReply) =>
@@ -141,14 +247,12 @@ export function OpportunityGuide({
       (shownStep(reply) !== undefined || sameOpportunity(previewed, row(reply))),
   };
   const stepping = (reply: GuideReply): Stepping | undefined => {
-    const family = chipped ? familyOf?.(reply) : undefined;
+    const family = chipped ? familyOf(reply) : undefined;
     if (!family) return undefined;
     const shown = shownStep(reply);
     return { family, shown, onStep: () => onPreview(nextBoard(family, shown)) };
   };
   const folding = guideFolding(place, marks, onJump, previewing, stepping, density);
-  // Escape, and Android's Back, close it as they would a dialog.
-  useCloseKeys(onBack);
   // Its preview goes with it. Each row ends its own; a measure filling in can change a pointed
   // row's preview, which no row then claims, or Back would leave the board showing it.
   const endUnclaimedPreview = useEffectEvent(() => {
@@ -156,76 +260,19 @@ export function OpportunityGuide({
       onPreviewEnd();
   });
   useEffect(() => () => endUnclaimedPreview(), []);
-  // A wide panel's guide takes the height it is given, its card scrolling in what's left.
-  const wide = density === 'comfortable';
-  const fill = wide && styles.fill;
-  // Said in Practice too, where it gives no answer away.
-  const repliesHead = (
-    <>
-      <Section label={`${colorName(opponent)}'s replies`} />
-      {guide.cause ? null : (
-        <Text role="bodySm" tone="secondary" style={styles.noTrap}>
-          No trap found on a closer look.
-        </Text>
-      )}
-    </>
-  );
-  const rows = practice ? (
-    <>
-      {repliesHead}
-      {practice.map((reply) => (
-        <BranchRow
-          key={reply.id}
-          reply={reply}
-          progress={marks.get(reply.id)}
-          markSlot={marks.size > 0}
-        />
-      ))}
-    </>
-  ) : (
-    <>
-      <Section label="Get there" />
-      <RouteRow guide={guide} here={place.route} onJump={onJump} previewing={previewing} />
-      {repliesHead}
-      {/* Under the section's heading, as the opening list's variations are under its
-      opening: depth 1, so the lines under each reply hang from its chevron. */}
-      {guide.replies.map((reply) => (
-        <FoldBranch key={reply.id} node={reply} depth={1} gutter folding={folding} />
-      ))}
-    </>
-  );
   return (
-    <View style={[styles.guide, fill]}>
-      <View style={styles.head}>
-        <IconActions actions={[{ icon: 'arrow-back', tip: 'Close the guide', onPress: onBack }]} />
-        {/* Practice tests the trap, so its name, meters and idea, which give it away, wait for Explore. */}
-        <GuideTitle
-          guide={practice ? { ...guide, name: undefined } : guide}
-          spoken={practice ? undefined : spokenMeters(meters)}
-        />
-        {practice ? null : <Meters {...meters} meter={styles.meter} />}
-        {measure?.running ? (
-          <Tip tip={MEASURING_TIP}>
-            <Spinner size="sm" tone="accent" label="Searching its lines" />
-          </Tip>
-        ) : null}
-        <IconActions
-          actions={[
-            ...(measure?.retry && !measure.running
-              ? [{ icon: 'refresh', tip: RETRY_TIP, onPress: measure.retry } as const]
-              : []),
-            ...(bookmark ? [bookmark] : []),
-          ]}
-        />
-      </View>
-      {guide.idea && !practice ? <SetupIdea note={guide.idea} /> : null}
-      <PointingArea onLeave={onPreviewEnd} style={fill}>
-        <Surface elevation="sunken" border="subtle" radius="md" style={[styles.card, fill]}>
-          {/* Scrolling in its card in a wide panel, as the list does; a phone's page scrolls it. */}
-          {wide ? <FadingScroll style={fill}>{rows}</FadingScroll> : rows}
-        </Surface>
-      </PointingArea>
-    </View>
+    <PointingArea onLeave={onPreviewEnd} style={density === 'comfortable' && styles.fill}>
+      <RowsCard density={density}>
+        <Section label="Get there" />
+        <RouteRow guide={guide} here={place.route} onJump={onJump} previewing={previewing} />
+        <RepliesHead opponent={opponent} noTrap={!guide.cause} />
+        {/* Under the section's heading, as the opening list's variations are under its
+        opening: depth 1, so the lines under each reply hang from its chevron. */}
+        {guide.replies.map((reply) => (
+          <FoldBranch key={reply.id} node={reply} depth={1} gutter folding={folding} />
+        ))}
+      </RowsCard>
+    </PointingArea>
   );
 }
 
@@ -276,7 +323,7 @@ export function GuideTitle({
   guide,
   spoken = [],
 }: {
-  readonly guide: Guide;
+  readonly guide: Pick<Guide, 'name' | 'entering'>;
   readonly spoken?: readonly string[];
 }) {
   const name = guideName(guide);
@@ -374,7 +421,7 @@ function BranchRow({
   progress,
   markSlot,
 }: {
-  readonly reply: GuideReply;
+  readonly reply: Branch;
   readonly progress?: Mark;
   readonly markSlot: boolean;
 }) {

@@ -2,14 +2,8 @@ import type { ComponentProps } from 'react';
 
 import { opposite } from '@/game/replay';
 
-import { OpportunityGuide } from './OpportunityGuide';
+import { type OpenedOpportunity, OpportunityGuide } from './OpportunityGuide';
 import { OpportunityList } from './OpportunityList';
-
-/** The opportunity the address opened, as its guide: what `OpportunityGuide` shows and does. */
-export type OpenedOpportunity = Omit<
-  ComponentProps<typeof OpportunityGuide>,
-  'opponent' | 'density'
->;
 
 /**
  * The lesson's opportunities: the list, or in its place the guide of the

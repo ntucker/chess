@@ -100,6 +100,25 @@ export interface SetupOpportunity {
   readonly score?: number;
 }
 
+/** What an opportunity's meters read, each where measured. */
+export interface MeterValues {
+  /** Set up: how often the learner's games get there. */
+  readonly reach?: number;
+  /** Trapped: how often the opponent then errs. */
+  readonly share?: number;
+  /** Gain: what each time adds to the learner's winning chances. */
+  readonly gain?: number;
+}
+
+/** A set-up's meters, the lesson's (`lessonOpportunities`) or a saved or found one's; none where the list has no row for it. */
+export const setupMeters = (
+  setup: Pick<SetupOpportunity, 'reach' | 'trapped' | 'gain'> | undefined,
+): MeterValues => ({
+  reach: setup?.reach,
+  share: setup?.trapped,
+  gain: setup?.gain,
+});
+
 /** An opponent's marked mistake, shown in a set-up's row or in a row of its own (`MistakeOpportunity`). */
 export interface MistakeCue {
   /** The marked mistake: its name, cost and gains. */
