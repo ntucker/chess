@@ -39,8 +39,11 @@ export function AccuracyMark({ accuracy, whose, named }: Props) {
   );
 }
 
-/** "You" over "White" (36) and the word before "100" (132), at the usual text size. */
-const NAMED_TEXT = 168;
+/**
+ * "You" beside what it is up, "+10" and a few pieces (124), which most finished
+ * games show, and the word before "100" (132), at the usual text size.
+ */
+const NAMED_TEXT = 256;
 
 /**
  * Whether "Accuracy" and a number fit beside a name in `room`, what the bar's
