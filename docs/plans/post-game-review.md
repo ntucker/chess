@@ -30,17 +30,14 @@ doc](https://claude.ai/artifact/NuWRdeFy8bWp91bsu1JAew); screens:
 - Nothing stored but the page's reducer (`ReviewScreen`, `src/review/screen.ts`); labels, moments,
   tally, accuracy and search order are pure functions of those, the moves and the analyses in the
   store, in `src/review/`. `useReview.ts` is its only React.
-- (Changed 2026-12-14, PR #458.) Retry first, only for a game played in Practice (the address
-  carries `mode=practice`): on the learner's mistake the best move stays hidden until a try passes
-  or they press Show best. Three fixed actions (Retry, Show best, Next moment), disabled when they
-  do nothing. Any other game's review (Explore, free play, imported) shows every answer and
-  Stockfish's moves at once, with no Retry or Show best.
-- Side lines (added 2026-12-14, PRs #446 and #459): a move other than the game's, dragged on the
-  board or pressed in the move card's lists, starts the learner's line off the game, judged as the
-  game's moves are. One line is kept per ply of the game it leaves. Stepping back past its first
-  move returns to the game, and forward then follows the game. Before a move Retry works on, while
-  its answer is hidden, another move is a try at it instead, unless it is the first move of the line
-  kept there, which returns to that line. Retry and Show best do nothing on a side line.
+- (Changed 2026-12-14, #458.) Retry first, only after a Practice game (`mode=practice` in the
+  address): a mistake's best move stays hidden until a try passes or the learner presses Show best.
+  Three fixed actions (Retry, Show best, Next moment), disabled when they do nothing. Any other
+  review shows every answer at once, with only Next moment.
+- (Added 2026-12-14, #446, #459.) Side lines: a move other than the game's starts the learner's own
+  line, judged as the game is; where Retry works and the answer is still hidden, it is a try
+  instead. From the game's own positions, forward always follows the game. `src/review/screen.ts`
+  holds the rules.
 - Explanations live in tooltips, icons over text.
 
 ## Pieces
@@ -54,10 +51,9 @@ search next. Tests; no screen.
   is Best, as the game labels it; a move whose needed position failed to search has no label. For a
   lesson game the base label is the game's.
 - Moments: the learner's mistakes and blunders, and the first move of theirs off the guide where the
-  guide recommends one of theirs (`learnerLeft` in `src/review/theory.ts`; another opening's first
-  move is a pick, not a moment); where the address names no lesson, the guide is the lesson of the
-  opening the game plays, and leaving it is a moment only once they've studied that lesson. Next
-  moment is the earliest one not yet visited.
+  guide recommends one of theirs (`learnerLeft`, `src/review/theory.ts`); in a guide the address
+  doesn't name, only once they've studied its lesson. Next moment is the earliest one not yet
+  visited.
 - Accuracy: a move scores 103.1668 e^(-0.04354 × win points lost) - 3.1669, plus 1, within 0 to
   100; a side's number is the average of its moves' swing-weighted mean and their harmonic mean
   (each move floored at 1 there, as lichess does). A move's weight is the standard deviation of the
@@ -65,13 +61,12 @@ search next. Tests; no screen.
   (2 to 8), within 0.5 to 12. Book, forced and failed moves are left out; under 8 counted moves
   there is no number ("A brief appearance."). It shows once every searched position is final or
   failed.
-- Search order: a try waiting for its search and the side line's moves go before the game's, the
-  guide list's verdicts after. The game's: the move the board has rested on about a second, if
-  unjudged; a full search already running; a sketch (first whole depth of at least 12) of every
-  position in game order; full searches for the learner's biggest sketch drops, largest first, each
-  needing the positions before and after the move and before the opponent's previous move (Miss);
-  then the rest. Judging the game never searches in full a position only book moves touch, though
-  the guide list may; a failed one is skipped.
+- Search order for the game's moves (tries and side lines go before them, the guide list after): the
+  move the board has rested on about a second, if unjudged; a full search already running; a sketch
+  (first whole depth of at least 12) of every position in game order; full searches for the
+  learner's biggest sketch drops, largest first, each needing the positions before and after the
+  move and before the opponent's previous move (Miss); then the rest. A position only book moves
+  touch is never searched in full; a failed one is skipped.
 
 ### Piece 2: Review page, wide
 
