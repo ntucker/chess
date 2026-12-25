@@ -10,18 +10,18 @@ type PointerSource = Pick<GlobalEventHandlers, 'addEventListener' | 'removeEvent
 
 /** What `watchPick` knows, and how to stop it. */
 interface PickWatch<S extends string> {
-  /** The square picked as the last press started, if one was. */
+  /** The square picked as the last press noted started, if one was. */
   readonly beforePress: () => S | undefined;
   readonly stop: () => void;
 }
 
 /**
- * Notes the square `picked` before each press on `board`. Chessground reports
- * a press a moment after it has acted on it, when a move has already dropped
- * the pick, so it is read as the press starts: a capture listener on the
- * board's own element runs before chessground's handlers inside it.
- * `onMovePress` hears each press that can play a move, with that square and
- * where the press is.
+ * Notes the square `picked` before each press on `board`, leaving out a second
+ * finger's. Chessground reports a press a moment after it has acted on it,
+ * when a move has already dropped the pick, so it is read as the press starts:
+ * a capture listener on the board's own element runs before chessground's
+ * handlers inside it. `onMovePress` hears each press that can play a move,
+ * with that square and where the press is.
  */
 export function watchPick<S extends string>(
   board: PointerSource,
@@ -31,11 +31,11 @@ export function watchPick<S extends string>(
   let before: S | undefined;
   const onDown = ({ isPrimary, buttons, shiftKey, clientX, clientY }: PointerEvent) => {
     // Chessground ignores a second finger, which can land before it has
-    // reported the first one's press.
+    // reported the first one's press and would replace that press's pick.
     if (!isPrimary) return;
     before = picked();
-    // It plays a move only for a finger or the left button alone, without
-    // shift, which draws an arrow instead.
+    // Chessground plays a move only for a finger or the left button alone,
+    // without shift, which draws an arrow instead.
     if (buttons === 1 && !shiftKey) onMovePress(before, clientX, clientY);
   };
   board.addEventListener('pointerdown', onDown, { capture: true });
