@@ -186,8 +186,8 @@ board's payoff follows. A set-up's lines keep the counts of the opponent's repli
 band has fewer than `MIN_GAMES` games at a position, Maia's share per band (`SetupMove.estimate`),
 which `bandShare` reads for the thin bands. The lesson's own positions store it the same way
 (`LessonMove.estimate`), at each position fewer than `MIN_GAMES` of some band's games reach, once
-lichess has been asked about it. A position no band has measured yet splits its games equally among
-the guide's moves.
+the import has counted it (a question the answer store lacks counts no games). A position no band
+has measured yet splits its games equally among the guide's moves.
 A band is not asked for counts below a move fewer than `MIN_GAMES` of its games play; it stores no
 games there, and Maia's share stands in. It keeps set-ups whose payoff from the position before the
 entering move is 10 points (`MISTAKE_LOSS`) or more, plus every study trap. The live list ("From
@@ -494,14 +494,15 @@ An opportunities step in `scripts/import-study`, before the explain step (popula
 that runs the finder for the lesson's side, fed by the shared answer stores: it reads the explorer's
 answer for every position on a find's path and writes, from that one answer, `LessonPosition.games`
 (the explorer's own count of games reaching the position, never a sum of the listed moves) and every
-move's counts. Every stored explorer answer has its total. The import never asks lichess: a question
-the store lacks counts no games, so Maia's estimate stands in until `yarn stats` asks it (#450).
-Then it writes the marked move with its cost and its gain per band, and the accepted replies and Act
-III as Rules say. Popularity, which runs after it, must not drop counts it did not remeasure, and
-where it does remeasure it writes the position total from that same answer. Stafford only, with B's
-floors. The D1 PR lists the rows whose rare-row or counted-reply status changed once the totals
-change shares, and each Act III override of a guide move (Rules). Merges after E and F, because new
-lines change what the Practice opponent plays.
+move's counts, after the explain step, just before popularity. Every stored explorer answer has its
+total. The import never asks lichess: a question the store lacks counts no games, so Maia's estimate
+stands in until `yarn stats` asks it and the lesson is imported again (#450). Then it writes the
+marked move with its cost and its gain per band, and the accepted replies and Act III as Rules say.
+Popularity, which runs after it, must not drop counts it did not remeasure, and where it does
+remeasure it writes the position total from that same answer. Stafford only, with B's floors. The D1
+PR lists the rows whose rare-row or counted-reply status changed once the totals change shares, and
+each Act III override of a guide move (Rules). Merges after E and F, because new lines change what
+the Practice opponent plays.
 
 As built (`scripts/import-study/finds.ts`, on lessons whose recipe sets `opportunities`, settled
 with the planning thread 2026-11-25):
