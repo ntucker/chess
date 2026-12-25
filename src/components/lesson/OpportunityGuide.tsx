@@ -40,11 +40,9 @@ import { MarkSlot, SPOKEN_MARKS } from './ProgressMark';
 import { usePreviewPress } from './usePreviewPress';
 import { Icon, type IconName } from '@/components/Icon';
 
-/** What an opened guide shows whatever the mode: its entering move, its marks, its measure and what its buttons do. */
+/** What an opened guide shows whatever the mode: its entering move, its measure and what its buttons do. */
 interface Frame {
   readonly guide: Pick<Guide, 'key' | 'entering'>;
-  /** Each row's progress mark, by its id (`guideMarks`); a row with none is absent. */
-  readonly marks: ReadonlyMap<string, Mark>;
   /** Closes the guide: back to the game, and the page it was opened from, as left. */
   readonly onBack: () => void;
   /** Saves the opportunity, or forgets it once saved; none for a lesson's own the learner hasn't saved. */
@@ -57,6 +55,8 @@ interface Frame {
 interface Whole {
   readonly shown: 'all';
   readonly guide: Guide;
+  /** Each row's progress mark, by its id (`guideMarks`); a row with none is absent. */
+  readonly marks: ReadonlyMap<string, Mark>;
   /** The opportunity's meters, as its row in the list reads them. */
   readonly meters: MeterValues;
   /** Where the board is in it (`guidePlace`): the rows being played are marked, those it played through open. */
@@ -86,7 +86,7 @@ interface Whole {
  */
 interface Branches {
   readonly shown: 'branches';
-  /** The replies a run passes (`countedBranches`), listed with their marks. */
+  /** The replies a run passes, with their marks (`countedBranches`). */
   readonly replies: readonly Branch[];
   /** Whether a closer look found no trap here, which gives no answer away. */
   readonly noTrap: boolean;
@@ -185,19 +185,14 @@ function PracticeReplies({
   replies,
   noTrap,
   opponent,
-  marks,
   density,
-}: Pick<Branches, 'replies' | 'noTrap'> & Pick<Props, 'opponent' | 'marks' | 'density'>) {
+}: Pick<Branches, 'replies' | 'noTrap'> & Pick<Props, 'opponent' | 'density'>) {
+  const markSlot = replies.some(({ mark }) => mark);
   return (
     <RowsCard density={density}>
       <RepliesHead opponent={opponent} noTrap={noTrap} />
       {replies.map((reply) => (
-        <BranchRow
-          key={reply.id}
-          reply={reply}
-          progress={marks.get(reply.id)}
-          markSlot={marks.size > 0}
-        />
+        <BranchRow key={reply.id} reply={reply} markSlot={markSlot} />
       ))}
     </RowsCard>
   );
@@ -225,7 +220,7 @@ function GuideTree({
   onPreview,
   onPreviewEnd,
   density,
-}: Whole & Pick<Props, 'opponent' | 'marks' | 'density'>) {
+}: Whole & Pick<Props, 'opponent' | 'density'>) {
   // Whether the rows show their family chips: a render after the tree mounts, so it draws before
   // its families are worked out, which takes a big lesson a moment (`rowFamily`).
   // This hook stays above the values the rows are made of: the React Compiler can't keep a value
@@ -417,19 +412,17 @@ function RouteRow({
  * reads as any other move.
  */
 function BranchRow({
-  reply: { move, share },
-  progress,
+  reply: { move, share, mark },
   markSlot,
 }: {
   readonly reply: Branch;
-  readonly progress?: Mark;
   readonly markSlot: boolean;
 }) {
   return (
     <View
       style={styles.routeRow}
       accessible
-      accessibilityLabel={rowLabel([movePhrase(move)], { share, progress })}
+      accessibilityLabel={rowLabel([movePhrase(move)], { share, progress: mark })}
     >
       <View style={styles.gutter} />
       <View style={styles.row}>
@@ -437,7 +430,7 @@ function BranchRow({
         <Text role="bodySm" numberOfLines={1} style={styles.moves} aria-hidden>
           <Notation>{movePhrase(move)}</Notation>
         </Text>
-        <RowEnd share={share} progress={progress} markSlot={markSlot} />
+        <RowEnd share={share} progress={mark} markSlot={markSlot} />
       </View>
     </View>
   );
