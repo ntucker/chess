@@ -16,6 +16,7 @@ import {
   startsWith,
   variationLine,
 } from './openings';
+import { nameWithin } from './select';
 
 /** A variation as the list shows it, with the variations that branch from it. */
 export interface ListedVariation<Id extends string = string> {
@@ -115,15 +116,11 @@ function listed<Id extends string>(
   parent?: IndexVariation,
 ): ListedVariation<Id> {
   const { index, branches } = trees;
-  const prefix = parent && `${parent.name}: `;
   const carriesOn = parent && startsWith(variation.moves, parent.moves);
   return {
     lesson: id,
     id: variation.id,
-    name:
-      prefix && variation.name.startsWith(prefix)
-        ? variation.name.slice(prefix.length)
-        : variation.name,
+    name: nameWithin(variation.name, parent ? [parent] : []),
     line: lineText(variation.moves, carriesOn ? parent.moves.length : 0),
     children: [
       ...index[id].variations

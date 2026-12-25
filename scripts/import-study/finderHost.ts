@@ -30,10 +30,10 @@ import { findOpportunities, type FinderInput, type FinderResult } from '@/opport
 import {
   type Answers,
   estimateSource,
-  explorerReplies,
   isRepliesRequest,
   maiaReplies,
   type ReplySource,
+  repliesFrom,
   type Replies,
   type SourceReplies,
   type Request,
@@ -266,7 +266,7 @@ function replySource(
     const { rating } = source;
     return async ({ line }) => maiaReplies(await maia.shares(rating, line));
   }
-  return async ({ key }) => explorerReplies(key, await explorer(key, source.band));
+  return async ({ key }) => repliesFrom(key, await explorer(key, source.band));
 }
 
 /** A request to the host of one band (`BandRequest.band`, an index into `bandHosts`'s ratings). */

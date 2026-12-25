@@ -5,10 +5,9 @@ import { withBestPlay, writeSetups } from '@/lesson/finds';
 import type { Lesson } from '@/lesson/lesson';
 import { setupBoards } from '@/lesson/opportunities';
 import { RATING_BANDS } from '@/lichess/explorer';
-import { MIN_GAMES } from '@/opportunity/limits';
-import { at as reached } from '@/opportunity/opportunity.fixture';
+import { at as reached, repliesOf } from '@/opportunity/opportunity.fixture';
 import { known, OPENING } from '@/opportunity/setups.fixture';
-import { type Answers, repliesFrom, type Request } from '@/opportunity/walk';
+import { type Answers, type Request } from '@/opportunity/walk';
 
 import { at, blackLine, testLesson } from './fixture';
 import { fakeHost, setupStep } from './finderHost.fixture';
@@ -38,11 +37,10 @@ const withBg5 = (bg5: number): Answers => ({
   ...known,
   replies: (spot) =>
     spot.key === reached(`${OPENING} d3 Bc5`).key
-      ? repliesFrom(
-          spot.key,
-          { [uciOf(`${OPENING} d3 Bc5 Be2`)]: 1000 - bg5, [uciOf(`${OPENING} d3 Bc5 Bg5`)]: bg5 },
-          MIN_GAMES,
-        )
+      ? repliesOf(spot.key, {
+          [uciOf(`${OPENING} d3 Bc5 Be2`)]: 1000 - bg5,
+          [uciOf(`${OPENING} d3 Bc5 Bg5`)]: bg5,
+        })
       : known.replies(spot),
 });
 

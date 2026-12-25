@@ -69,7 +69,7 @@ describe('readCommand', () => {
     expect(read('--top', 'Infinity').flags.top).toBe(Infinity);
   });
 
-  it('reads a limit of 0', () => {
+  it('reads 0, not as left out', () => {
     expect(read('--plies', '0').flags.plies).toBe(0);
   });
 
