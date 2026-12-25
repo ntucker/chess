@@ -6,6 +6,7 @@
  */
 import { useDeferredValue, useMemo } from 'react';
 
+import { readPositionKey } from '@/game/replay';
 import { type SavedSetup, savedGuide, savedKey } from '@/opportunity/saved';
 
 import { type LessonMode, listsOpportunities, listsOtherSteps, stepRows } from './guidance';
@@ -71,11 +72,12 @@ export function useListSteps({
     [others, keys, cue, openedSteps, opened],
   );
   const steps = useMemo(() => {
-    if (!withheld) return all;
-    const told = [...all].filter(([uci]) => !withheld.has(lineKeys([...line, uci]).at(-1)!));
+    if (!withheld || !view) return all;
+    const leadsTo = (uci: Uci) => lineKeys([uci], readPositionKey(view.key)).at(-1)!;
+    const told = [...all].filter(([uci]) => !withheld.has(leadsTo(uci)));
     // The same steps while none is withheld, so nothing built from them is built again.
     return told.length === all.size ? all : new Map(told);
-  }, [all, withheld, line]);
+  }, [all, withheld, view]);
   const rows = useMemo(
     () => (view ? stepRows(view.key, steps, [...view.candidates, ...top]) : NO_ROWS),
     [view, steps, top],

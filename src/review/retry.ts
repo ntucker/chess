@@ -177,8 +177,8 @@ export function momentAt({
   if (!move || move.mover !== learner) {
     return { ...NOTHING, practice, board, badge: move?.quality };
   }
-  const pos = parsePosition(plies[ply - 1].fen)!;
-  const sanOf = (uci: Uci) => playMove(pos.clone(), uci)?.san ?? uci;
+  // Read only for a move to name: the review asks what every one of its moves hides on each render.
+  const sanOf = (uci: Uci) => playMove(parsePosition(plies[ply - 1].fen)!, uci)?.san ?? uci;
   /** `uci` played in place of the game's move, labelled as anywhere else it shows (`labelInstead`). */
   const instead = (uci: Uci, after?: FinalAnalysis) =>
     labelInstead(game, ply - 1, { uci, book: book.get(uci), after });

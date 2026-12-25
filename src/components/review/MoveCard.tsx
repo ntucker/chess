@@ -65,7 +65,7 @@ export interface MoveTheory {
 /** The guide's list as the review shows it (`guideList`). */
 export interface ShownGuideList {
   readonly list: GuideList;
-  /** Where the move played, which `list` names, was played, if not in the game (`CandidateList`). */
+  /** What the mark on the move played says, where that isn't "Played in the game" (`CandidateList`). */
   readonly playedTip?: string;
   /** The shares asked for where `list`'s rows lack them (`rowShare`). */
   readonly live?: LiveShares;

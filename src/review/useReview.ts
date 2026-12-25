@@ -187,7 +187,7 @@ export function useReview({ moves, learner, lesson, guessed, opensAt, practice, 
       return hidden ? [[keys[n], answer ? 'until found' : 'until judged'] as const] : [];
     }),
   );
-  // Rebuilt only when the positions change, not as each analysis lands.
+  // The same set until the positions change, though each analysis that lands makes `hiddenIn` again.
   const hiddenKeys = [...hiddenIn.keys()].join('\n');
   const withheld = useMemo(
     () => (hiddenKeys ? new Set(hiddenKeys.split('\n')) : undefined),
@@ -320,7 +320,7 @@ export function useReview({ moves, learner, lesson, guessed, opensAt, practice, 
   function listSearch() {
     if (!shownList) return undefined;
     const { list, rareShown } = shownList;
-    const from = (onSide?.lines ?? lines)[listed.ply - 1];
+    const from = listed.moves.slice(0, listed.ply - 1);
     const searchOf = (line: readonly Uci[]) => searchState(ctrl, REVIEW_ENGINE, line, state);
     if (!listed.before) return searchOf(from) === 'failed' ? undefined : from;
     // Ready: the review's own searches are done (`nextSearch`), and the position's is final.
