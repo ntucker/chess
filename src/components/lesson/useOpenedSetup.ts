@@ -6,6 +6,7 @@ import { keyTurn } from '@/game/replay';
 import { guideWalk, sourceWalk, treeOf } from '@/lesson/guideWalk';
 import type { Lesson, Uci } from '@/lesson/lesson';
 import { lessonsAfter, openingsId, openingsLesson } from '@/lesson/openings';
+import { type MeterValues, setupMeters } from '@/lesson/opportunities';
 import { guideSetup, type OpportunityGuide, opportunityGuide } from '@/lesson/opportunityGuide';
 import { type SavedSetup, savedGuide, savedKey, sourceId, withMeasure } from '@/opportunity/saved';
 import { type SetupMeasureRun, useSetupMeasure } from '@/opportunity/useFinder';
@@ -14,7 +15,6 @@ import { getLesson, isLessonId, type LessonId, LessonIndexContext } from '@/reso
 import { keepMeasure, saveSetup, unsaveSetup, useSavedSetup } from '@/resources/savedSetups';
 import { type OpportunityName, opportunityName, readOpportunity } from '@/review/address';
 
-import { type MeterValues, setupMeters } from './OpportunityMeters';
 import { forgetAction, saveAction } from './bookmark';
 import type { FinderProps } from './OpportunityList';
 

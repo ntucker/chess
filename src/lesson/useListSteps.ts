@@ -6,7 +6,7 @@
  */
 import { useDeferredValue, useMemo } from 'react';
 
-import { type SavedSetup, savedGuide, savedKey } from '@/opportunity/saved';
+import { type SavedSetup, savedGuide } from '@/opportunity/saved';
 
 import { type LessonMode, listsOpportunities, listsOtherSteps, stepRows } from './guidance';
 import type { Lesson, PositionKey, Uci } from './lesson';
@@ -20,6 +20,7 @@ import {
   type TrapStep,
   withChances,
 } from './opportunityGuide';
+import { ownSetups } from './opportunityList';
 import { type Candidate, moveCandidates } from './select';
 import type { LessonView } from './view';
 
@@ -96,8 +97,8 @@ export function useListSteps({
 /**
  * Where the candidate list's steps come from besides an opened guide
  * (`opportunitySteps`): the lesson as `shipped`, in the opponent's `band`, and
- * the guides of the learner's `saved` set-ups, then of the set-up estimate's
- * (`found`) not saved, as the opportunity list lists each set-up once.
+ * the guides of the learner's `saved` set-ups and the set-up estimate's
+ * (`found`), each once, as the opportunity list has them (`ownSetups`).
  * Undefined until after the screen shows, on its first render too, since a big
  * lesson's routes (`opportunityRoutes`) take a moment the first time.
  */
@@ -109,9 +110,8 @@ export function useStepSources(
 ): StepSources | undefined {
   const sources = useMemo(() => {
     if (!shipped) return undefined;
-    const savedKeys = new Set(saved.map(savedKey));
-    const unsaved = found.filter((setup) => !savedKeys.has(savedKey(setup)));
-    return { lesson: shipped, band, guides: [...saved, ...unsaved].map(savedGuide) };
+    const guides = ownSetups(saved, found).map(({ setup }) => savedGuide(setup));
+    return { lesson: shipped, band, guides };
   }, [shipped, band, saved, found]);
   // From null: React doesn't defer to an undefined start.
   const deferred = useDeferredValue(sources, null);

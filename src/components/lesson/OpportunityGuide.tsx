@@ -12,6 +12,7 @@ import { Tip } from '@/components/Tip';
 import { useCloseKeys } from '@/components/useCloseKeys';
 import { type Color, colorName, shownMove } from '@/game/replay';
 import type { Note, Uci } from '@/lesson/lesson';
+import type { MeterValues } from '@/lesson/opportunities';
 import {
   type GuideMove,
   type GuideOutline,
@@ -32,13 +33,7 @@ import { type Density, FadingScroll, useKeepInView } from '@/theme/Narrow';
 import { fonts, lineHeightOf } from '@/theme/theme';
 
 import { ModelMark } from './IdeaCard';
-import {
-  BEST_DEFENCE,
-  MATE_MARK,
-  Meters,
-  type MeterValues,
-  spokenMeters,
-} from './OpportunityMeters';
+import { BEST_DEFENCE, MATE_MARK, Meters, spokenMeters } from './OpportunityMeters';
 import { PointingArea } from './PointingArea';
 import { MarkSlot, SPOKEN_MARKS } from './ProgressMark';
 import { usePreviewPress } from './usePreviewPress';
