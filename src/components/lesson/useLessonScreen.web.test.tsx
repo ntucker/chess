@@ -34,6 +34,7 @@ import { guideList } from '@/lesson/guideList';
 import { lessonView } from '@/lesson/view';
 import type { useLichessShares } from '@/lichess/useLichessShares';
 
+import type { OpenedOpportunity } from './OpportunityGuide';
 import { type LessonScreenModel, useLessonScreen } from './useLessonScreen';
 import { playedLesson, type SavedSetup, type SavedSetups, sourceShares } from '@/opportunity/saved';
 import type { LineReply, OurTurn } from '@/opportunity/lines';
@@ -213,6 +214,15 @@ const mount = (screen: ReactElement) =>
   });
 
 const shown = () => renders[renders.length - 1];
+
+/** The opened guide, which must show all of it, as Explore does, or its branches, as Practice does. */
+function openedAs<As extends OpenedOpportunity['shown']>(as: As) {
+  const opened = shown().opportunities!.opened;
+  expect(opened?.shown).toBe(as);
+  return opened as Extract<OpenedOpportunity, { shown: As }>;
+}
+/** The moves of the replies Practice lists of the opened guide. */
+const practiced = () => openedAs('branches').replies.map(({ move }) => move);
 
 beforeEach(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -407,7 +417,7 @@ describe('useLessonScreen', () => {
   it("takes the game to an opened opportunity's rows by the game's own moves, stepping where it holds them", async () => {
     const setup = keyAfter(...BC5);
     await mount(<Screen picked={GUIDED} start={uciLine(...START)} opportunity={setup} />);
-    const opened = () => shown().opportunities!.opened!;
+    const opened = () => openedAs('all');
     expect(opened()).toMatchObject({ guide: { key: setup }, place: { route: false } });
     const meters = opened().meters;
     expect(meters.reach).toBeGreaterThan(0);
@@ -504,7 +514,7 @@ describe('useLessonScreen', () => {
 
     it('opens its guide from its own lines, measures it, and keeps the whole measure', async () => {
       await open(SEED);
-      const opened = shown().opportunities!.opened!;
+      const opened = openedAs('all');
       expect(opened.guide).toMatchObject({ key, entering: { san: 'd6' } });
       expect(opened.meters).toEqual({ reach: 0.4, share: 0.05, gain: 0.5 });
       expect(opened.bookmark?.tip).toBe('Remove from saved');
@@ -514,7 +524,7 @@ describe('useLessonScreen', () => {
       );
       mockUseMeasure.mockReturnValue(measureOf(MEASURED));
       await open(SEED);
-      expect(shown().opportunities!.opened!.meters).toEqual({ reach: 0.4, share: 0.1, gain: 0.7 });
+      expect(openedAs('all').meters).toEqual({ reach: 0.4, share: 0.1, gain: 0.7 });
       const [kept, args] = mockFetch.mock.calls.find(([endpoint]) => endpoint === keepMeasure)!;
       expect(kept).toBe(keepMeasure);
       expect(args).toMatchObject({ lesson: 'stafford', measured: { measured: true, gain: 0.7 } });
@@ -692,8 +702,7 @@ describe('useLessonScreen', () => {
         measured: true,
       });
       await act(async () => shown().settings.onMode('practice'));
-      const { practice } = shown().opportunities!.opened!;
-      expect(practice!.map(({ move }) => move.san)).toEqual(['Nf3', 'Nxf7']);
+      expect(practiced().map(({ san }) => san)).toEqual(['Nf3', 'Nxf7']);
     });
 
     it('practices inside a found one opened before a lesson is picked, once measured', async () => {
@@ -703,8 +712,7 @@ describe('useLessonScreen', () => {
       mockUseMeasure.mockReturnValue(measureOf(MEASURED));
       await mount(<Screen start={start} opportunity={foundIn('openings-black', key)} />);
       await act(async () => shown().settings.onMode('practice'));
-      const { practice } = shown().opportunities!.opened!;
-      expect(practice!.map(({ move }) => move.san)).toEqual(['Nxf7']);
+      expect(practiced().map(({ san }) => san)).toEqual(['Nxf7']);
       mockUseFinder.mockReturnValue({ line: [], setups: [], running: false });
       mockUseMeasure.mockReturnValue(mockUnmeasured);
     });
@@ -721,17 +729,16 @@ describe('useLessonScreen', () => {
       const at = keyAfter('d4', 'd5');
       await mount(<Following start={[...line, c4]} opportunity={savedIn('slav', at)} />);
       await act(async () => shown().settings.onMode('practice'));
-      const practiced = () => {
-        const { guide, practice } = shown().opportunities!.opened!;
-        expect(guide.key).toBe(at);
-        return practice!.map(({ move }) => move.uci);
+      const replies = () => {
+        expect(openedAs('branches').guide.key).toBe(at);
+        return practiced().map(({ uci }) => uci);
       };
       expect(shown().header.place).toMatchObject({ name: 'slav' });
-      expect(practiced()).toEqual([c4, bf4]);
+      expect(replies()).toEqual([c4, bf4]);
       await act(async () => shown().header.onRestart!());
       expect(shown().header.place).toMatchObject({ name: 'Openings' });
       expect(shown().board.game.moves).toEqual(line);
-      expect(practiced()).toEqual([c4, bf4]);
+      expect(replies()).toEqual([c4, bf4]);
       await act(async () => shown().settings.onMode('explore'));
       const { candidates, onPlay } = shown().moves!;
       await act(async () => onPlay(candidates.find(({ move }) => move.uci === bf4)!));
@@ -900,9 +907,9 @@ describe('useLessonScreen', () => {
           await openReplies([reply(0.6, 'Nf3', 'd6'), reply(0.4, 'd4', 'exd4')]);
           mockSettings.auto = true;
           await act(async () => shown().settings.onMode('practice'));
-          const { practice, marks } = opened();
-          expect(practice!.map(({ move }) => move.san)).toEqual(['Nf3', 'd4']);
-          expect(practice!.map(({ id }) => marks.get(id))).toEqual([mark, undefined]);
+          const { replies, marks } = openedAs('branches');
+          expect(replies.map(({ move }) => move.san)).toEqual(['Nf3', 'd4']);
+          expect(replies.map(({ id }) => marks.get(id))).toEqual([mark, undefined]);
           await act(async () => shown().header.onRestart!());
           await act(() => new Promise((done) => setTimeout(done, 600)));
           expect(shown().board.game.moves).toEqual([e4, e5, uci('e4', 'e5', first)]);
@@ -973,19 +980,17 @@ describe('useLessonScreen', () => {
         await act(async () => shown().settings.onMode('practice'));
         await act(async () => shown().header.onRestart!());
         expect(shown().header.place).toMatchObject({ name: 'Openings' });
-        const seen = () => {
-          const { meters, practice } = shown().opportunities!.opened!;
-          return [meters.gain, practice!.map(({ move }) => move.uci)];
-        };
-        expect(seen()).toEqual([0.1, [c4]]);
+        // Only the Slav's save plays c4.
+        const seen = () => practiced().map(({ uci }) => uci);
+        expect(seen()).toEqual([c4]);
         // Back, then Forward.
         await show();
         await show(savedIn('slav', at));
-        expect(seen()).toEqual([0.1, [c4]]);
+        expect(seen()).toEqual([c4]);
         // A reply picks the lesson of the other save.
         await act(async () => followed.at(-1)![1]({ type: 'move', uci: bf4 }));
         expect(shown().header.place).toMatchObject({ name: 'anti-london' });
-        expect(seen()).toEqual([0.1, [c4]]);
+        expect(seen()).toEqual([c4]);
         shown().opportunities!.opened!.bookmark!.onPress!();
         expect(mockFetch).toHaveBeenLastCalledWith(unsaveSetup, { lesson: 'slav', key: at });
         // Forgotten, it closes: the other save doesn't take its place.
@@ -1086,12 +1091,13 @@ describe('useLessonScreen', () => {
         await act(async () => shown().header.onRestart!());
         expect(shown().board.game.moves).toEqual([d4, d5]);
         const asked = mockUseMeasure.mock.lastCall![0];
-        const opened = () => shown().opportunities!.opened!;
-        const seen = () => [opened().meters.gain, opened().practice!.map(({ move }) => move.uci)];
-        expect(seen()).toEqual([MEASURED.gain, [c4]]);
+        const opened = () => openedAs('branches');
+        // The save already there plays bf4.
+        const seen = () => practiced().map(({ uci }) => uci);
+        expect(seen()).toEqual([c4]);
         await act(async () => followed.at(-1)![1]({ type: 'move', uci: c4 }));
         expect(shown().header.place).toMatchObject({ name: 'slav' });
-        expect(seen()).toEqual([MEASURED.gain, [c4]]);
+        expect(seen()).toEqual([c4]);
         expect(mockUseMeasure).toHaveBeenLastCalledWith(asked);
         // Saved, it is the Slav's from then on, in place of the one there.
         expect(opened().bookmark!.tip).toBe('Save');
@@ -1102,10 +1108,9 @@ describe('useLessonScreen', () => {
         expect(mockRename).toHaveBeenLastCalledWith(name);
         mockSaved = { slav: [{ ...SEED, line: [d4, d5], lines, measured, gain: MEASURED.gain }] };
         await show(name);
-        expect([opened().meters.gain, opened().bookmark!.tip]).toEqual([
-          MEASURED.gain,
-          'Remove from saved',
-        ]);
+        expect(opened().bookmark!.tip).toBe('Remove from saved');
+        await act(async () => shown().settings.onMode('explore'));
+        expect(openedAs('all').meters.gain).toBe(MEASURED.gain);
         mockUseFinder.mockImplementation(() => none);
         mockUseMeasure.mockReturnValue(mockUnmeasured);
       },
@@ -1119,14 +1124,14 @@ describe('useLessonScreen', () => {
       async (_, found, replies) => {
         mockUseMeasure.mockReturnValue({ ...found, whole: true, running: false });
         await open(SEED);
-        expect(shown().opportunities!.opened!.meters).toEqual({ reach: 0.4, share: 0, gain: 0 });
+        expect(openedAs('all').meters).toEqual({ reach: 0.4, share: 0, gain: 0 });
         expect(mockFetch).toHaveBeenCalledWith(
           keepMeasure,
           expect.objectContaining({ measured: expect.objectContaining({ measured: true }) }),
         );
         await act(async () => shown().settings.onMode('practice'));
-        const { practice } = shown().opportunities!.opened!;
-        expect(practice!.map(({ move }) => move.san)).toEqual(replies);
+        expect(practiced().map(({ san }) => san)).toEqual(replies);
+        expect(openedAs('branches').noTrap).toBe(true);
         mockUseMeasure.mockReturnValue(mockUnmeasured);
       },
     );
@@ -1144,15 +1149,14 @@ describe('useLessonScreen', () => {
   it('practices inside an open guide: its branches alone, and starting over keeps it open', async () => {
     const setup = keyAfter(...BC5);
     await mount(<Screen picked={GUIDED} start={uciLine(...START)} opportunity={setup} />);
-    expect(shown().opportunities!.opened!.practice).toBeUndefined();
+    openedAs('all');
     await act(async () => shown().settings.onMode('practice'));
-    const opened = () => shown().opportunities!.opened!;
-    expect(opened().practice!.map(({ move }) => move.san)).toEqual(['Be2', 'h3', 'Bg5', 'Be3']);
+    expect(practiced().map(({ san }) => san)).toEqual(['Be2', 'h3', 'Bg5', 'Be3']);
     await act(async () => shown().header.onRestart!());
     const picked = uciLine(...BC5).slice(0, pickingMoves(FIXTURE_INDEX, 'black', uciLine(...BC5)));
     expect(picked.length).toBeGreaterThan(0);
     expect(shown().board.game.moves).toEqual(picked);
-    expect(opened().guide.key).toBe(setup);
+    expect(openedAs('branches').guide.key).toBe(setup);
   });
 
   it("opens a cue's guide from its card, which the opened guide's tree replaces", async () => {

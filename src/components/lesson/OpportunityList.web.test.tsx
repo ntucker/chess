@@ -20,14 +20,14 @@ import { positionHash, UNTOUCHED } from '@/progress/progress';
 import { SettingsProvider } from '@/settings/SettingsProvider';
 import { themes } from '@/theme/theme';
 
-import { STOPPED_SHORT } from './OpportunityGuide';
+import { type OpenedOpportunity, STOPPED_SHORT } from './OpportunityGuide';
 import {
   type FinderProps,
   type OpenOpportunity,
   OpportunityPlaceholder,
   type SavedProps,
 } from './OpportunityList';
-import { type OpenedOpportunity, OpportunityPanel } from './OpportunityPanel';
+import { OpportunityPanel } from './OpportunityPanel';
 import { pointer, press } from './pointing.fixture';
 
 // Its font needs Expo's asset registry too.
@@ -46,6 +46,8 @@ const BAND = 2;
 const BOARD = uciLine('e4', 'e5', 'Nf3', 'Nf6', 'Nxe5', 'Nc6');
 
 type Props = Parameters<typeof OpportunityPanel>[0];
+/** An opened guide as Explore shows it. */
+type OpenedGuide = Extract<OpenedOpportunity, { shown: 'all' }>;
 
 /** A set-up estimate run from the board's position and done, with nothing found. */
 const DONE: FinderProps = {
@@ -609,13 +611,15 @@ describe('a set-up with stored lines (plan, piece 6)', () => {
   });
 
   it("shows the opened set-up's guide in the list's place: get there, then every reply", () => {
-    const onJump = jest.fn<OpenedOpportunity['onJump']>();
+    const onJump = jest.fn<OpenedGuide['onJump']>();
     const onBack = jest.fn();
-    const opened: OpenedOpportunity = {
+    const opened: OpenedGuide = {
+      shown: 'all',
       guide: opportunityGuide(GUIDED, key, BAND)!,
       meters: {},
       place: guidePlace(opportunityGuide(GUIDED, key, BAND)!, [key]),
       marks: new Map(),
+      familyOf: () => undefined,
       onJump,
       onPreview: () => {},
       onPreviewEnd: () => {},
@@ -649,7 +653,8 @@ describe('a set-up with stored lines (plan, piece 6)', () => {
     /** Opens `shown`: whether its row `label` is drawn by the time a family is asked for. */
     const drawsFirst = (shown: typeof guide, label: string) => {
       let drawn: boolean | undefined;
-      const opened: OpenedOpportunity = {
+      const opened: OpenedGuide = {
+        shown: 'all',
         guide: shown,
         meters: {},
         place: guidePlace(shown, [shown.key]),

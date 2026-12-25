@@ -154,7 +154,11 @@ describe('opportunityRows', () => {
     const line = lessonOpportunities(GUIDED, BAND, BOARD).setups.find(
       ({ key }) => key === child.key,
     )!.line;
-    const setup: SavedSetup = { ...LISTED, line, lines: [{ uci: child.setup.mistake, cost: 0.3 }] };
+    const setup: SavedSetup = {
+      ...LISTED,
+      line,
+      lines: [{ uci: child.setup.mistake!, cost: 0.3 }],
+    };
     const rows = opportunityRows(rowsOf(GUIDED), [setup], []);
     expect(rows.saved).toEqual([]);
     expect(at(rows.lesson, BC5_KEY).nested[0].own).toEqual({ from: 'saved', setup });
