@@ -20,7 +20,7 @@ export interface ReviewScreen {
   readonly pointed?: Uci;
   /**
    * The position whose guide list shows its rare rows (`Guidance.rare`).
-   * Going to any ply ends it, so each move's list starts with them hidden,
+   * Going to any move ends it, so each move's list starts with them hidden,
    * as the lesson's does.
    */
   readonly rareAt?: PositionKey;
@@ -219,13 +219,10 @@ export function gameBack(state: Pick<ReviewScreen, 'ply' | 'board'>) {
   return state.ply > 0 ? state.ply - 1 : undefined;
 }
 
-/** The board on the `at`th move of the side line from `from`; the row pointed at stops previewing over it. */
+/** The board on the `at`th move of the side line from `from`, with nothing else in its place (`inGame`). */
 const onSide = (state: ReviewScreen, from: number, at: number): ReviewScreen => ({
-  ...state,
-  ply: from,
+  ...inGame(state, from),
   board: { side: at },
-  pointed: undefined,
-  dwelt: undefined,
 });
 
 /**
