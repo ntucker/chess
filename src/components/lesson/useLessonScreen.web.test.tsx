@@ -9,7 +9,7 @@ import { keyAfter, readShippedLesson, uci, uciLine } from '@/lesson/lesson.fixtu
 import { BC5, START } from '@/lesson/opportunityGuide.fixture';
 import { pickingMoves } from '@/lesson/openings';
 import { FIXTURE_INDEX, FIXTURE_LESSONS } from '@/lesson/openings.fixture';
-import { LessonIndexContext } from '@/resources/lesson';
+import { type LessonId, LessonIndexContext } from '@/resources/lesson';
 import {
   opportunityHref,
   type PlayedGame,
@@ -84,6 +84,7 @@ const renders: LessonScreenModel[] = [];
 
 function Screen({
   picked,
+  id = picked && 'caro-kann',
   side = 'black',
   start,
   pendingMove,
@@ -91,6 +92,7 @@ function Screen({
   opportunity,
 }: {
   readonly picked?: Lesson;
+  readonly id?: LessonId;
   readonly side?: Color;
   readonly start: string[];
   /** A pick's move whose lesson has been loading long enough to say so. */
@@ -102,7 +104,7 @@ function Screen({
 }) {
   renders.push(
     useLessonScreen({
-      id: picked && 'caro-kann',
+      id,
       picked,
       side,
       onPlayAs,
@@ -229,60 +231,69 @@ describe('useLessonScreen', () => {
     });
   });
 
-  it('runs the finder before a lesson is picked, keeps its open guide in the one picked, and its run back at the start', async () => {
-    const line = uciLine('a3', 'e5', 'e4', 'Nf6', 'f4');
-    const off = line.slice(0, 3);
-    const key = keyAfter('a3', 'e5', 'e4', 'Nf6');
-    const show = (picked?: Lesson, opportunity?: string, side?: Color) =>
-      act(async () => {
-        root ??= createRoot();
-        root.render(
-          <LessonIndexContext value={FIXTURE_INDEX}>
-            <Screen picked={picked} side={side} start={off} opportunity={opportunity} />
-          </LessonIndexContext>,
-        );
+  it.each([
+    { picks: 'the lesson picked', sans: ['e4', 'c6', 'f3', 'd5', 'Nh3'], inOther: false },
+    { picks: 'none', sans: ['a3', 'e5', 'e4', 'Nf6', 'f4'], inOther: true },
+  ])(
+    'runs the finder before a lesson is picked, keeps its open guide in the one picked, and its run back at the start, where its line picks $picks',
+    async ({ sans, inOther }) => {
+      const line = uciLine(...sans);
+      const off: string[] = [];
+      const key = keyAfter(...sans.slice(0, 4));
+      const show = (picked?: Lesson, opportunity?: string, side?: Color, id?: LessonId) =>
+        act(async () => {
+          root ??= createRoot();
+          root.render(
+            <LessonIndexContext value={FIXTURE_INDEX}>
+              <Screen id={id} picked={picked} side={side} start={off} opportunity={opportunity} />
+            </LessonIndexContext>,
+          );
+        });
+      const setup = {
+        line: line.slice(0, 4),
+        mistakes: [{ uci: line[4], share: 0.2, cost: 0.3 }],
+        reach: 1,
+        payoff: 0.1,
+        trapped: 0.2,
+        gain: 0.5,
+        score: 0.1,
+        before: 0.5,
+        entering: 0,
+      };
+      const run: SetupRun = { line: off, setups: [setup], running: false };
+      const none: SetupRun = { line: [], setups: [], running: false };
+      mockUseFinder.mockImplementation((ask) => (ask ? run : none));
+      await show();
+      await act(async () => shown().opportunities!.finder.onFind());
+      const ask = mockUseFinder.mock.lastCall![0];
+      expect(ask).toMatchObject({ line: off, side: 'black' });
+      // Nothing to save it under yet.
+      expect(shown().opportunities!.finder).toMatchObject({ from: 'here', onSave: undefined });
+      shown().opportunities!.onGuide(key);
+      expect(mockPush).toHaveBeenLastCalledWith(opportunityHref(key, off, off.length, 'black'));
+      await show(undefined, key);
+      expect(shown().opportunities!.opened).toMatchObject({ guide: { key }, bookmark: undefined });
+      // Another lesson starts with no run, but shows the guide opened into it.
+      await show(CARO_KANN, key);
+      expect(mockUseFinder).toHaveBeenLastCalledWith(undefined);
+      expect(shown().opportunities).toMatchObject({
+        finder: { from: 'none' },
+        opened: { guide: { key }, bookmark: { tip: 'Save' } },
       });
-    const setup = {
-      line: line.slice(3, 4),
-      mistakes: [{ uci: line[4], share: 0.2, cost: 0.3 }],
-      reach: 1,
-      payoff: 0.1,
-      trapped: 0.2,
-      gain: 0.5,
-      score: 0.1,
-      before: 0.5,
-      entering: 0,
-    };
-    const run: SetupRun = { line: off, setups: [setup], running: false };
-    const none: SetupRun = { line: [], setups: [], running: false };
-    mockUseFinder.mockImplementation((ask) => (ask ? run : none));
-    await show();
-    await act(async () => shown().opportunities!.finder.onFind());
-    const ask = mockUseFinder.mock.lastCall![0];
-    expect(ask).toMatchObject({ line: off, side: 'black' });
-    // Nothing to save it under yet.
-    expect(shown().opportunities!.finder).toMatchObject({ from: 'here', onSave: undefined });
-    shown().opportunities!.onGuide(key);
-    expect(mockPush).toHaveBeenLastCalledWith(opportunityHref(key, off, off.length, 'black'));
-    await show(undefined, key);
-    expect(shown().opportunities!.opened).toMatchObject({ guide: { key }, bookmark: undefined });
-    // Another lesson starts with no run, but shows the guide opened into it.
-    await show(CARO_KANN, key);
-    expect(mockUseFinder).toHaveBeenLastCalledWith(undefined);
-    expect(shown().opportunities).toMatchObject({
-      finder: { from: 'none' },
-      opened: { guide: { key }, bookmark: { tip: 'Save' } },
-    });
-    // It is Black's: White has none to open or measure.
-    await show(undefined, key, 'white');
-    expect(shown().opportunities!.opened).toBeUndefined();
-    expect(mockUseMeasure).toHaveBeenLastCalledWith(undefined);
-    await show();
-    // The same ask, which `useSetupFinder` keeps its deeper searches by.
-    expect(mockUseFinder.mock.lastCall![0]).toBe(ask);
-    expect(shown().opportunities!.finder.from).toBe('here');
-    mockUseFinder.mockImplementation(() => none);
-  });
+      // Another lesson of the side would save it as its own, unless its line picks none.
+      await show(GUIDED, key, 'black', 'stafford');
+      expect(!!shown().opportunities!.opened).toBe(inOther);
+      // It is Black's: White has none to open or measure.
+      await show(undefined, key, 'white');
+      expect(shown().opportunities!.opened).toBeUndefined();
+      expect(mockUseMeasure).toHaveBeenLastCalledWith(undefined);
+      await show();
+      // The same ask, which `useSetupFinder` keeps its deeper searches by.
+      expect(mockUseFinder.mock.lastCall![0]).toBe(ask);
+      expect(shown().opportunities!.finder.from).toBe('here');
+      mockUseFinder.mockImplementation(() => none);
+    },
+  );
 
   it('opens an opportunity at its own address, so Back returns to the game', async () => {
     await showAfter(CARO_KANN, 'e4', 'c6', 'd4');

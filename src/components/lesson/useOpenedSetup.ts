@@ -1,14 +1,15 @@
 import { useController } from '@data-client/react';
-import { useEffect, useMemo, useState } from 'react';
+import { use, useEffect, useMemo, useState } from 'react';
 
 import type { IconAction } from '@/components/IconActions';
-import type { Color } from '@/game/replay';
 import { guideWalk, sourceWalk } from '@/lesson/guideWalk';
 import type { Lesson, PositionKey, Uci } from '@/lesson/lesson';
+import { lessonOf } from '@/lesson/openings';
 import { guideSetup, type OpportunityGuide, opportunityGuide } from '@/lesson/opportunityGuide';
 import { type SavedSetup, savedGuide, savedKey, withMeasure } from '@/opportunity/saved';
 import { type SetupMeasureRun, useSetupMeasure } from '@/opportunity/useFinder';
 import type { ReplySource } from '@/opportunity/walk';
+import { LessonIndexContext } from '@/resources/lesson';
 import { keepMeasure } from '@/resources/savedSetups';
 
 import { type MeterValues, setupMeters } from './OpportunityMeters';
@@ -66,24 +67,31 @@ export function useOpenedSetup({
   finder,
 }: Input): OpenedSetup | undefined {
   const ctrl = useController();
-  const { side } = shipped;
+  const index = use(LessonIndexContext);
   const lessonGuide = opened !== undefined ? opportunityGuide(shipped, opened, band) : undefined;
   const at = (setups: readonly SavedSetup[]) =>
     opened === undefined ? undefined : setups.find((setup) => savedKey(setup) === opened);
   const savedOne = at(saved.setups);
   // A finder's set-up stays open while its run sharpens, even once the run no longer lists it,
-  // and in the lesson its line picks, which starts with no run; not from the other side.
+  // and from the start into the lesson its line picks, or where it picks none, any its moves go on
+  // to pick: another would save it as its own.
   const finderOne = at(finder.found);
   const [lastFound, setLastFound] = useState<{
-    readonly side: Color;
+    readonly lesson: Lesson;
     readonly setup: SavedSetup;
   }>();
-  if (finderOne && finderOne !== lastFound?.setup) setLastFound({ side, setup: finderOne });
-  const remembered = lastFound?.side === side ? at([lastFound.setup]) : undefined;
+  if (finderOne && finderOne !== lastFound?.setup)
+    setLastFound({ lesson: shipped, setup: finderOne });
+  const goesOnIn = ({ lesson, setup: { line } }: NonNullable<typeof lastFound>) =>
+    lesson === shipped ||
+    (lesson.side === shipped.side && [undefined, id].includes(lessonOf(index, lesson.side, line)));
+  const remembered = lastFound && goesOnIn(lastFound) ? at([lastFound.setup]) : undefined;
   const seed = lessonGuide ? undefined : (savedOne ?? finderOne ?? remembered);
   const measuring = !!seed && !seed.measured;
   const { setup, walked, running, retry } = useSetupMeasure(
-    measuring ? { line: seed.line, side, source: seed.source, lesson: shipped } : undefined,
+    measuring
+      ? { line: seed.line, side: shipped.side, source: seed.source, lesson: shipped }
+      : undefined,
   );
   const shown = useMemo(() => seed && withMeasure(seed, { setup, walked }), [seed, setup, walked]);
 
