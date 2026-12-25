@@ -11,7 +11,6 @@ import {
   useTheme,
 } from '@reactive/silk-native';
 import {
-  type ComponentProps,
   type ComponentRef,
   type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
@@ -24,7 +23,7 @@ import { candidateTone } from '@/lesson/drawings';
 import type { ListProps } from '@/lesson/guideList';
 import { shownRows } from '@/lesson/guidance';
 import type { Uci } from '@/lesson/lesson';
-import type { TrapStep } from '@/lesson/opportunityGuide';
+import { isCountedMistake, type TrapStep } from '@/lesson/opportunityGuide';
 import { rowShares } from '@/lesson/rowShares';
 import { bookLabel, type Candidate } from '@/lesson/select';
 import type { LiveShares } from '@/opportunity/walk';
@@ -34,7 +33,7 @@ import { Notation } from '@/components/Notation';
 import { chanceText, type EngineVerdict, lostPercent, shareText } from '@/analysis/quality';
 import { QualityBadge, qualityTip, verdictText } from '@/components/QualityBadge';
 import { useSpokenHint } from '@/components/SpokenHint';
-import { HeadingTip, InfoMark, Tip, TIPPED_TEXT } from '@/components/Tip';
+import { HeadingTip, InfoMark, MaybeTip, Tip, TIPPED_TEXT } from '@/components/Tip';
 import type { Mark } from '@/progress/progress';
 import { NARROW_CSS_LOADS, NARROW_PX, spokenOnly } from '@/theme/narrow';
 import type { Density } from '@/theme/Narrow';
@@ -393,7 +392,7 @@ function Row({
   // Compiler keeps nothing that a hook call splits, and a list draws again at each depth.
   const {
     beside,
-    caption: said,
+    caption: stepPart,
     after,
     label,
     hint,
@@ -421,18 +420,18 @@ function Row({
   const [explaining, setExplaining] = useState(false);
 
   // Where the move leads, or the trap's step, under it; a compact row's runs under its numbers too.
-  const caption = said ? (
+  const caption = stepPart ? (
     // The trap's step says more than where the move leads, at either density;
     // its chance goes under it where the line has no room for both.
     <View style={[styles.title, STATIC.wraps]}>
-      <MaybeTip tip={said.tip} style={STATIC.tipped}>
+      <MaybeTip tip={stepPart.tip} style={STATIC.tipped}>
         <Text
           role="caption"
           numberOfLines={1}
-          style={[styles.step, { color: color.tones.success.text }, said.tip && TIPPED_TEXT]}
+          style={[styles.step, { color: color.tones.success.text }, stepPart.tip && TIPPED_TEXT]}
         >
           <Span>
-            <Notation>{said.shows}</Notation>
+            <Notation>{stepPart.shows}</Notation>
           </Span>
         </Text>
       </MaybeTip>
@@ -875,34 +874,11 @@ const sentences = (parts: readonly (string | false | undefined)[]) =>
 const costTip = (cost: string) =>
   `An opportunity: this mistake gives away ${cost} of the winning chances`;
 
-/** Whether `step` is a mistake an opened guide's trap counts the cost of, an opportunity like the list's own. */
-const isCountedMistake = (step: TrapStep | undefined) =>
-  step?.kind === 'reply' && step.cost !== undefined;
-
 /** What a row of Stockfish's among the guide's says in place of its verdict (always its best). */
 const TOP_ENGINE = {
   tip: "Top engine move: Stockfish's best reply here, not one the guide teaches",
   label: 'top engine move',
 };
-
-/**
- * `children` with `tip` in a tooltip where there is one, as wide as they
- * need: whose games a share counts, or the traps a caption counts. The words
- * stay out of the panel until asked for; screen readers hear them in the row's hint.
- */
-function MaybeTip({
-  tip,
-  children,
-  style,
-}: Partial<Pick<ComponentProps<typeof Tip>, 'tip' | 'style'>> & { readonly children: ReactNode }) {
-  return tip ? (
-    <Tip tip={tip} style={style}>
-      {children}
-    </Tip>
-  ) : (
-    children
-  );
-}
 
 const STATIC = StyleSheet.create({
   // Around a share's or a chance's number, or a caption, as wide as it needs.

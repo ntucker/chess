@@ -580,6 +580,12 @@ export type TrapStep =
     }
   | { readonly kind: 'answer'; readonly punishes?: GuideMove; readonly mates: boolean };
 
+/** The opponent's reply, where the trap counts it as a mistake. */
+export const isCountedMistake = (
+  step: TrapStep | undefined,
+): step is Extract<TrapStep, { kind: 'reply' }> & { readonly cost: number } =>
+  step?.kind === 'reply' && step.cost !== undefined;
+
 /** Where the board is in an opened guide (`guidePlace`). */
 export interface GuidePlace {
   /**
@@ -716,8 +722,7 @@ export function opportunitySteps(
   // other replies say no more than the guide's own rows.
   for (const guide of [...passed(lessonTrees), ...passed(guides)]) {
     for (const [uci, step] of guidePlace(guide, keys).steps)
-      if (step.kind === 'answer' || (step.kind === 'reply' && step.cost !== undefined))
-        keep(uci, step);
+      if (step.kind === 'answer' || isCountedMistake(step)) keep(uci, step);
   }
   if (cue?.key === here) {
     const [mistake, reply] = cue.line;

@@ -368,7 +368,7 @@ export function useLessonScreen({
         loadingMove,
         playable: canPlay,
         onPlay: play,
-        // `pointRow` stays the same from render to render, so its rows needn't draw again.
+        // `pointRow` stays the same from render to render, so a lesson's rows needn't draw again.
         onPoint: picking ? pointOpening : pointRow,
         onTabOut: leave,
       }

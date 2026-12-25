@@ -7,7 +7,7 @@ import { Eyebrow } from '@/components/Eyebrow';
 import { Notation } from '@/components/Notation';
 import { type Destination, PlaceLink } from '@/components/PlaceLink';
 import { ReviewGameButton } from '@/components/ReviewLinks';
-import { Tip } from '@/components/Tip';
+import { MaybeTip } from '@/components/Tip';
 import { NEW_VERSION, NewVersionError, reload } from '@/files/newVersion';
 import { endingHeadline, resultVerdict } from '@/game/ending';
 import type { Color, Position } from '@/game/replay';
@@ -84,28 +84,6 @@ export interface HeadlineProps {
 
 export type News = 'all' | 'detail' | 'none';
 
-/**
- * `children`, with `tip` in a tooltip when there is one (`Tip`), held to their
- * own width; `focusable` for children that take no focus, such as a title.
- */
-function Tipped({
-  tip,
-  focusable,
-  children,
-}: {
-  readonly tip?: string;
-  readonly focusable?: boolean;
-  readonly children: ReactNode;
-}) {
-  return tip ? (
-    <Tip tip={tip} focusable={focusable} style={tipped.box}>
-      {children}
-    </Tip>
-  ) : (
-    children
-  );
-}
-
 /** A panel's headline, announced as it changes, with a retry when the opponent didn't answer. */
 export function StatusHeadline({
   eyebrow,
@@ -143,11 +121,11 @@ export function StatusHeadline({
             under its short line: that line is hidden from screen readers, so it
             takes no focus, and focus here shows the tooltip itself.
           */}
-          <Tipped tip={quiet ? undefined : titleTip} focusable>
+          <MaybeTip tip={quiet ? undefined : titleTip} focusable style={tipped.box}>
             <Text role="headingLg" accessibilityRole="header" style={styles.title}>
               {title}
             </Text>
-          </Tipped>
+          </MaybeTip>
         </View>
         <Text role="bodySm" tone="secondary">
           <Notation>{detail}</Notation>
@@ -156,7 +134,7 @@ export function StatusHeadline({
       {short ? (
         // What the full headline says, so screen readers skip it, tip and all.
         <NarrowOnly aria-hidden>
-          <Tipped tip={drawn === 'all' ? titleTip : undefined}>
+          <MaybeTip tip={drawn === 'all' ? titleTip : undefined} style={tipped.box}>
             <Text role="bodySm" tone="secondary">
               {drawn === 'all' ? (
                 <Text role="bodySm" tone="primary" style={styles.runIn}>
@@ -165,7 +143,7 @@ export function StatusHeadline({
               ) : null}
               <Notation>{detail}</Notation>
             </Text>
-          </Tipped>
+          </MaybeTip>
         </NarrowOnly>
       ) : null}
       {failure ? <FailureLine {...failure} /> : null}
