@@ -29,7 +29,7 @@ import { lastPosition } from '@/game/replay';
 import { maiaEvaluation } from '@/maia/engine';
 import { JUDGE_RATING } from '@/maia/maia';
 import { CANDIDATE_NODES, patricia } from '@/patricia/engine';
-import { liteStockfish } from '@/stockfish/engine';
+import { liteStockfish, MOVES_NODES } from '@/stockfish/engine';
 
 /**
  * The engines whose analyses the store keeps: those that judge positions
@@ -60,23 +60,16 @@ interface RankedSearch {
 
 /**
  * Stockfish's search of `only` some moves of a position, ranking them all
- * (`WatchOptions.only`): its early look at a list's rows its own search
- * doesn't rank (`useRowVerdicts`). Made by `movesSearch`. It keeps a
- * `PositionAnalysis` for each move, never one for them all, so a move keeps
- * what it was judged whichever others a list shows with it.
+ * (`WatchOptions.only`): its early look, of `MOVES_NODES` positions, at a
+ * list's rows its own search doesn't rank (`useRowVerdicts`). Made by
+ * `movesSearch`. It keeps a `PositionAnalysis` for each move, never one for
+ * them all, so a move keeps what it was judged whichever others a list shows
+ * with it.
  */
 export interface MovesSearch {
   readonly engine: 'stockfish';
   readonly only: readonly string[];
 }
-
-/**
- * How many positions a `MovesSearch` visits: half the app's budget
- * (`APP_SEARCH`), since where each move leads is searched in full after it.
- * Of 71 moves in 34 lesson positions, 7 got another label then; with the
- * whole budget, 6 did.
- */
-const MOVES_NODES = 1_000_000;
 
 /** The search of `moves` (UCI, legal, at least one) alone, the same whatever their order. */
 export const movesSearch = (moves: readonly string[]): MovesSearch => ({
