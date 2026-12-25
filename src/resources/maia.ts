@@ -26,6 +26,18 @@ export const getMaiaMove = new Endpoint(maiaMove, {
   errorExpiryLength: 0,
 });
 
+/** What names one of Maia's estimates (`MaiaEstimate`): the network, and the moves played so far, joined by spaces. */
+interface EstimateKey {
+  readonly rating: MaiaRating;
+  readonly moves: string;
+}
+
+/** The estimate of the network for `rating` after `line` (UCI, from the starting position). */
+export const estimateKey = (rating: MaiaRating, line: readonly Uci[]): EstimateKey => ({
+  rating,
+  moves: line.join(' '),
+});
+
 /**
  * How often Maia expects people rated about `rating` to play each legal move
  * after `moves` (UCI, from the starting position, joined by spaces), adding
@@ -44,26 +56,25 @@ export class MaiaEstimate extends Entity {
 }
 
 /**
- * Maia's estimate (`MaiaEstimate`) for a rating after the moves played so far
- * (UCI, from the starting position): the opportunity finder's replies where
- * no lichess counts are at hand.
+ * Maia's estimate (`MaiaEstimate`): the replies where no lichess counts are
+ * at hand. Its argument is the record's key (`estimateKey`).
  *
  * ```ts
- * const { shares } = await ctrl.fetch(getMaiaShares, 1400, ['e2e4']);
+ * const { shares } = await ctrl.fetch(getMaiaShares, estimateKey(1400, ['e2e4']));
  * shares.e7e5; // e7e5's share, from 0 to 1
  * ```
  */
 export const getMaiaShares = new Endpoint(
-  async (rating: MaiaRating, line: readonly string[]) => ({
+  async ({ rating, moves }: EstimateKey) => ({
     rating,
-    moves: line.join(' '),
-    shares: await maiaShares(rating, line),
+    moves,
+    shares: await maiaShares(rating, moves ? moves.split(' ') : []),
   }),
   {
     name: 'getMaiaShares',
     schema: MaiaEstimate,
-    // The network's answer for a position never changes; a failure is asked again.
+    // The network's answer for a position never changes. `errorExpiryLength`
+    // stays the default: at 0, `useFetch` would ask again as a failure shows.
     dataExpiryLength: Infinity,
-    errorExpiryLength: 0,
   },
 );

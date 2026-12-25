@@ -24,19 +24,18 @@
  */
 
 import { type Analysis, sketched } from '@/evaluation/evaluation';
-import type { Lesson, PositionKey, Uci } from '@/lesson/lesson';
+import type { Lesson, Uci } from '@/lesson/lesson';
 import { guideOrder } from '@/lesson/mistakes';
 import { findOpportunities, type FinderInput, type FinderResult } from '@/opportunity/finder';
-import { MIN_GAMES } from '@/opportunity/limits';
 import {
   type Answers,
   estimateSource,
+  explorerReplies,
   isRepliesRequest,
   maiaReplies,
   type ReplySource,
   type Replies,
   type SourceReplies,
-  repliesFrom,
   type Request,
   requestId,
   type Spot,
@@ -46,12 +45,7 @@ import { APP_SEARCH, widerRanks } from '@/stockfish/engine';
 import { LOCAL_STORE_ROOT } from './answerStore';
 import { shareRunning } from './shareRunning';
 import { type MaiaThreads, maiaThreads } from './maia';
-import {
-  type Explorer,
-  type ExplorerAnswer,
-  type LichessExplorer,
-  lichessExplorer,
-} from './popularity';
+import { type Explorer, type LichessExplorer, lichessExplorer } from './popularity';
 import { nodeStockfish, type NodeStockfish, sketchId, sketchStore } from './stockfish';
 
 /** The rating band the finder's limits (`LIMITS`) were tuned at: the report's default, and the band the importer's finds come from. */
@@ -274,10 +268,6 @@ function replySource(
   }
   return async ({ key }) => explorerReplies(key, await explorer(key, source.band));
 }
-
-/** The explorer's answer at `key` as the finder's replies (`repliesFrom`, thin under `MIN_GAMES`). */
-export const explorerReplies = (key: PositionKey, { counts, total }: ExplorerAnswer) =>
-  repliesFrom(key, counts, MIN_GAMES, total);
 
 /** A request to the host of one band (`BandRequest.band`, an index into `bandHosts`'s ratings). */
 export interface BandRequest extends Request {
