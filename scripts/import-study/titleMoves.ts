@@ -1,6 +1,7 @@
 import { NAMED_MOVE } from '@/game/notation';
 
 import { chapterMoves, type Chapter, type StudyMove } from './study';
+import { plainSan, plyOf } from './text';
 
 /**
  * `chapter` with what its variation's `name` says about where it starts: a
@@ -21,17 +22,18 @@ export function withTitleMoves(chapter: Chapter, name: string): Chapter {
   /** The last named move, where the next can be its reply. */
   let last: { at: number; ply: number; moves: StudyMove[] } | undefined;
   const found = [...name.matchAll(new RegExp(NAMED_MOVE, 'g'))].flatMap((match) => {
-    const [text, number, numberedBlack, black, san] = match;
+    const [text, number, numberedBlack, black, written] = match;
+    const san = plainSan(written);
     // A bare move right after a numbered one is its reply ("3.Nc3 d4" is 3...d4).
     const reply =
       !number && !black && last && /^\s+$/.test(name.slice(last.at, match.index))
         ? last
         : undefined;
-    const ply = number ? 2 * Number(number) - (numberedBlack ? 0 : 1) : reply && reply.ply + 1;
+    const ply = number ? plyOf(Number(number), !!numberedBlack) : reply && reply.ply + 1;
     const side = black ? 1 : ply !== undefined ? (ply + 1) % 2 : undefined;
     const fits = moves.filter(
       (move) =>
-        move.san === san.replace(/[+#]$/, '') &&
+        move.san === san &&
         (side === undefined || (move.ply + 1) % 2 === side) &&
         (!reply || reply.moves.includes(move.parent!)),
     );

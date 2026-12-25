@@ -121,6 +121,48 @@ describe('markMistakes', () => {
     ]);
     expect(traps).toHaveLength(2);
   });
+
+  it("writes the position's trap, not its incoming move's, where both start with one move", () => {
+    const lesson = withTrap();
+    const twice = testLesson<StudyIdea>({
+      ...lesson.positions,
+      [keyAfter('e4', 'e5')]: {
+        ...lesson.positions[keyAfter('e4', 'e5')],
+        notes: [
+          {
+            text: 'If 2.Ba6?, Nxa6 wins the bishop.',
+            ideas: [
+              {
+                type: 'trap',
+                moves: [uci('e4', 'e5', 'Ba6'), uci('e4', 'e5', 'Ba6', 'Nxa6')],
+                verdict: 'losesMaterial',
+              },
+            ],
+          },
+        ],
+      },
+    });
+    const { lesson: marked, traps } = markMistakes(twice);
+    expect(marked.positions[keyAfter('e4', 'e5', 'Ba6')].moves).toEqual([
+      { uci: uci('e4', 'e5', 'Ba6', 'Nxa6'), book: true },
+    ]);
+    expect(traps).toHaveLength(2);
+  });
+
+  it("puts new positions of a move's trap in the variation the move is played from", () => {
+    const lesson = withTrap();
+    const [from, to] = [keyAfter('e4'), keyAfter('e4', 'e5')];
+    const { positions } = markMistakes({
+      ...lesson,
+      variations: { ...lesson.variations, from: { name: 'From' }, to: { name: 'To' } },
+      positions: {
+        ...lesson.positions,
+        [from]: { ...lesson.positions[from], variation: 'from' },
+        [to]: { ...lesson.positions[to], variation: 'to' },
+      },
+    }).lesson;
+    expect(positions[keyAfter('e4', 'e5', 'Ba6')].variation).toBe('from');
+  });
 });
 
 describe('settleMistakes', () => {

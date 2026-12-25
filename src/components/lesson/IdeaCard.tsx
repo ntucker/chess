@@ -23,7 +23,7 @@ import {
   type VideoMoment,
 } from '@/lesson/lesson';
 import type { BoardIdea, BoardNote } from '@/lesson/mistakes';
-import type { Playback, Playing } from '@/lesson/useLesson';
+import type { Playback, Playing } from '@/lesson/usePlayback';
 import type { NoteFrom, NotePlace } from '@/lesson/view';
 import { toneColors } from '@/theme/drawingTones';
 import type { Density } from '@/theme/Narrow';
