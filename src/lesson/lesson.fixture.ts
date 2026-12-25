@@ -19,18 +19,18 @@ export const quietNote = (place: NotePlace): ShownNote => ({
   givesAway: false,
 });
 
-export const LESSON_FOLDER = join(__dirname, '../../assets/lessons');
+const LESSON_FOLDER = join(__dirname, '../../assets/lessons');
 
 const readLessonFile = (file: string): Lesson => readLesson(JSON.parse(readFileSync(file, 'utf8')));
 
 /** The id of every lesson shipped in `assets/lessons`. */
 export const shippedIds = readdirSync(LESSON_FOLDER)
-  .filter((file) => file.endsWith('.json') && file !== 'index.json')
-  .map((file) => file.replace(/\.json$/, ''));
+  .filter((file) => file.endsWith('.lesson'))
+  .map((file) => file.replace(/\.lesson$/, ''));
 
-/** The lesson shipped as `assets/lessons/<id>.json`. */
+/** The lesson shipped as `assets/lessons/<id>.lesson`. */
 export const readShippedLesson = (id: string): Lesson =>
-  readLessonFile(join(LESSON_FOLDER, `${id}.json`));
+  readLessonFile(join(LESSON_FOLDER, `${id}.lesson`));
 
 /**
  * A hand-made lesson for tests: the Caro-Kann's first six moves, at least one

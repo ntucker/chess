@@ -3,20 +3,20 @@ import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 
-import { LESSON_FOLDER, SAMPLE, shippedIds } from '@/lesson/lesson.fixture';
+import { SAMPLE } from '@/lesson/lesson.fixture';
 import { lessonIndex } from '@/lesson/openings';
 import { LESSONS } from '@/resources/lesson';
 
-import { indexedWith, LESSON_DECLARATION, registered, writeIndex } from './register';
+import { indexedWith, registered, writeIndex } from './register';
 
 const tempFile = (name: string) => join(mkdtempSync(join(tmpdir(), 'register-')), name);
 
 describe('registered', () => {
   it('adds a lesson to LESSONS once, quoting its key only when Prettier would', () => {
-    let source = "export const LESSONS = {\n  a: () => import('@/assets/lessons/a.json'),\n};\n";
+    let source = "export const LESSONS = {\n  a: () => import('@/assets/lessons/a.lesson'),\n};\n";
     for (const id of ['b', 'c-d', 'b', 'c-d']) source = registered(source, id);
     expect(source).toBe(
-      "export const LESSONS = {\n  a: () => import('@/assets/lessons/a.json'),\n  b: () => import('@/assets/lessons/b.json'),\n  'c-d': () => import('@/assets/lessons/c-d.json'),\n};\n",
+      "export const LESSONS = {\n  a: () => import('@/assets/lessons/a.lesson'),\n  b: () => import('@/assets/lessons/b.lesson'),\n  'c-d': () => import('@/assets/lessons/c-d.lesson'),\n};\n",
     );
   });
 
@@ -27,13 +27,6 @@ describe('registered', () => {
 
   it('refuses a file without the registry', () => {
     expect(() => registered('export const OTHER = {};\n', 'b')).toThrow('Could not find LESSONS');
-  });
-});
-
-describe('LESSON_DECLARATION', () => {
-  it.each(shippedIds)('declares %s for tsc, which would otherwise type its JSON', (id) => {
-    const declaration = readFileSync(join(LESSON_FOLDER, `${id}.d.json.ts`), 'utf8');
-    expect(declaration).toBe(LESSON_DECLARATION);
   });
 });
 
@@ -48,7 +41,7 @@ describe('indexedWith and writeIndex', () => {
       ]),
     );
     const other = { ...SAMPLE, id: 'other', title: 'Other', side: 'white' as const, positions };
-    writeFileSync(join(dirname(file), 'other.json'), JSON.stringify(other));
+    writeFileSync(join(dirname(file), 'other.lesson'), JSON.stringify(other));
     writeFileSync(file, JSON.stringify({ other: {} }));
     writeIndex(file, lessonIndex(indexedWith(file, SAMPLE)));
     // Indexed again, it takes the lesson's place rather than adding it twice.
