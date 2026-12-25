@@ -1,7 +1,7 @@
 import { useController, useDLE } from '@data-client/react';
 import { type ComponentProps, use, useMemo, useReducer, useState } from 'react';
 
-import type { HeadlineProps } from '@/components/GameStatus';
+import type { HeadlineProps } from '@/components/StatusHeadline';
 import type { Header } from '@/components/Header';
 import { usePushUnlessNavigating } from '@/components/navigation';
 import type { ScoresheetReview } from '@/components/ReviewLinks';

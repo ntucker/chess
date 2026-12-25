@@ -4,7 +4,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { lastMoveBadge, moveArrow } from '@/board/drawing';
 import { BrowserOnly } from '@/components/BrowserOnly';
-import { StatusHeadline } from '@/components/GameStatus';
+import { StatusHeadline } from '@/components/StatusHeadline';
 import { NewVersionPage } from '@/components/NewVersion';
 import type { PhonePage } from '@/components/PhonePages';
 import { ScoresheetOpener } from '@/components/ScoresheetPage';

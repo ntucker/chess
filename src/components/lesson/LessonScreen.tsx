@@ -3,7 +3,7 @@ import { use, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { BrowserOnly } from '@/components/BrowserOnly';
-import { StatusHeadline } from '@/components/GameStatus';
+import { StatusHeadline } from '@/components/StatusHeadline';
 import { haptic } from '@/components/haptics';
 import { NewVersionPage } from '@/components/NewVersion';
 import { OpponentPicker, useOpponentDownload } from '@/components/OpponentPicker';

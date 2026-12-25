@@ -1,4 +1,4 @@
-import { type News, StatusHeadline } from '@/components/GameStatus';
+import { type News, StatusHeadline } from '@/components/StatusHeadline';
 import { ReviewGameButton } from '@/components/ReviewLinks';
 
 import type { LessonScreenModel } from '../useLessonScreen';

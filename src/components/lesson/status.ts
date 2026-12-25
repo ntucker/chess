@@ -1,5 +1,5 @@
 import { type MoveQuality, percent } from '@/analysis/quality';
-import type { HeadlineProps, News } from '@/components/GameStatus';
+import type { HeadlineProps, News } from '@/components/StatusHeadline';
 import { endingHeadline, resultVerdict, type Verdict } from '@/game/ending';
 import type { Color, GameResult } from '@/game/replay';
 import type { Acts } from '@/lesson/cue';
