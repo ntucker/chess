@@ -41,6 +41,7 @@ import { bandRatings } from '@/lichess/explorer';
 import type { SetupRun } from '@/opportunity/useFinder';
 import type { ReplySource } from '@/opportunity/walk';
 import type { Mark, MarkedPositions } from '@/progress/progress';
+import type { OpportunityName } from '@/review/address';
 import { type Density, FadingScroll } from '@/theme/Narrow';
 import { fonts } from '@/theme/theme';
 import { touchTarget } from '@/theme/touch';
@@ -77,9 +78,9 @@ interface Props {
    * The learner picks a set-up with a guide (`ListRow.outline`, or a saved or
    * found one a lesson row lists), or the set-ups further down its guide: its
    * guide opens in the list's place, as a history entry of its own, with the
-   * game where it is.
+   * game where it is. `from` says a saved or found one's, not the lesson's.
    */
-  readonly onGuide: (opportunity: PositionKey) => void;
+  readonly onGuide: (opportunity: PositionKey, from?: OpportunityName['from']) => void;
   /** The set-up the board previews, whose row shows as pointed at. */
   readonly previewed?: SetupPreview;
   /** The learner hovers, holds or focuses a row: the board previews its set-up. */
@@ -131,8 +132,8 @@ export interface FinderProps {
   readonly found: readonly SavedSetup[];
   /** Runs the finder from the position the board shows. */
   readonly onFind: () => void;
-  /** Saves one of its set-ups, as the device keeps it (`estimatedSetup`). */
-  readonly onSave: (setup: SavedSetup) => void;
+  /** Saves one of its set-ups, as the device keeps it (`estimatedSetup`): none before a lesson is picked, since each is saved under its lesson. */
+  readonly onSave?: (setup: SavedSetup) => void;
 }
 
 /**
@@ -218,11 +219,11 @@ export function OpportunityList({
         key={row.next}
         row={row}
         actions={actions}
-        guideAt={!row.outline && (isSaved || foundSetup) ? at : undefined}
+        guideFrom={row.outline ? undefined : isSaved ? 'saved' : foundSetup && 'found'}
         bookmark={
           isSaved
             ? forgetAction(() => saved.onUnsave(at))
-            : foundSetup && saveAction(() => finder.onSave(foundSetup))
+            : foundSetup && saveAction(finder.onSave, foundSetup)
         }
         indented={indented}
       />
@@ -278,11 +279,11 @@ export function OpportunityList({
 }
 
 /**
- * The list's place on a wide panel while it has nothing to show, such as in
- * Practice: its heading over an empty card saying `why`, so the column reads
- * as the list's and not as a gap.
+ * The list's place on a wide panel in Practice, which hides it: its heading
+ * over an empty card saying so, so the column reads as the list's and not as
+ * a gap.
  */
-export function OpportunityPlaceholder({ why }: { readonly why: string }) {
+export function OpportunityPlaceholder() {
   const labelled = useLabelled();
   const { color } = useTheme().theme.semantic;
   return (
@@ -291,7 +292,7 @@ export function OpportunityPlaceholder({ why }: { readonly why: string }) {
       <Surface elevation="sunken" border="subtle" radius="md" style={STATIC.placeholder}>
         <Icon name="sparkles" size={20} color={color.textSecondary} />
         <Text role="body" tone="secondary" style={STATIC.placeholderText}>
-          {why}
+          Practice hides them: they name the answers. Explore shows them.
         </Text>
       </Surface>
     </Stack>
@@ -373,6 +374,7 @@ function SavedPart({
           key={row.next}
           row={row}
           actions={actions}
+          guideFrom="saved"
           bookmark={forgetAction(() => onUnsave(row.next))}
         />
       ))}
@@ -386,7 +388,7 @@ const SAVED_TIP =
 /**
  * The set-up estimate's part of the list: its heading, source chip and
  * button (`finderAction`), then its set-ups best first (`rows`), each with a
- * bookmark that saves it. A spinner shows while it runs.
+ * bookmark that saves it (`FinderProps.onSave`). A spinner shows while it runs.
  */
 function FinderPart({
   finder: { run, found, from, source, onFind, onSave },
@@ -431,7 +433,8 @@ function FinderPart({
           key={row.next}
           row={row}
           actions={actions}
-          bookmark={saveAction(() => onSave(saveable))}
+          guideFrom="found"
+          bookmark={saveAction(onSave, saveable)}
         />
       ))}
       {note ? (
@@ -496,7 +499,7 @@ function sourceChip(source: ReplySource) {
 const listTip = (players: string | undefined) =>
   `The traps the guide sets for the opponent that the board can still reach${
     players ? `, against ${players}` : ''
-  }, best first by set up \u00d7 trapped \u00d7 gain. Multiply the three percents and divide by 1,000 for about the wins knowing each adds per 1,000 games (a draw counts half). Those not measured yet come last, by how often your games set them up. Tap one to play up to it.`;
+  }, best first by set up \u00d7 trapped \u00d7 gain. Multiply the three percents and divide by 1,000 for about the wins knowing each adds per 1,000 games (a draw counts half). Those not measured yet come last, by how often your games set them up. Tap one to open its lines, or to play up to it where it has none.`;
 
 /**
  * An icon over each meter's column (`COLUMNS`), its tooltip saying what the
@@ -697,14 +700,14 @@ type RowActions = Pick<
 function Row({
   row,
   actions: { styles, density, previewed, onOpen, onGuide, onPreview, onPreviewEnd },
-  guideAt,
+  guideFrom,
   bookmark,
   indented,
 }: {
   readonly row: ListRow;
   readonly actions: RowActions;
-  /** A saved or found set-up at this lesson row, where the lesson stores no lines: a press opens its guide. */
-  readonly guideAt?: PositionKey;
+  /** The row is a saved or found set-up's, or a lesson's whose lines one of those has: a press opens that one's guide. */
+  readonly guideFrom?: OpportunityName['from'];
   readonly bookmark?: IconAction;
   /** A set-up further down the row above's tree, set in under it. */
   readonly indented?: boolean;
@@ -712,7 +715,7 @@ function Row({
   const { color } = useTheme().theme.semantic;
   const { san, line, name, reach, share, gain, mark, setup, outline } = row;
   const { mates } = setup;
-  const opens = guideAt ?? (outline && row.next);
+  const opens = guideFrom ? setup.at : outline && row.next;
   const pointed = previewed !== undefined && sameOpportunity(previewed, setup);
   const preview = () => onPreview(setup);
   const previewPress = usePreviewPress(preview, onPreviewEnd, pointed);
@@ -749,7 +752,7 @@ function Row({
           .filter(Boolean)
           .join(', ')}
         {...hinted}
-        onPress={() => (opens ? onGuide(opens) : onOpen(row.plays, row.next))}
+        onPress={() => (opens ? onGuide(opens, guideFrom) : onOpen(row.plays, row.next))}
         {...previewPress}
         style={({ pressed }) => [
           styles.frame,

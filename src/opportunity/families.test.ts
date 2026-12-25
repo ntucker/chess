@@ -120,15 +120,17 @@ describe('trapFamilies', () => {
     expect(trapFamilies({ ...STAFFORD, positions }, 2)).toEqual(FAMILIES);
   });
 
+  /** The tree of a set-up at `fen` whose one mistake, ...Kd8, `answer` punishes. */
+  const kd8Tree = (fen: string, answer: string, reach: number) => ({
+    setup: positionKey(parsePosition(fen)!),
+    line: [],
+    lines: [{ uci: 'e8d8', share: 1, cost: 1, answer }],
+    reach,
+  });
+
   it('keeps two answers to one square at one board, one trap holding the board once', () => {
-    const setup = positionKey(parsePosition('4k3/8/8/8/8/8/6K1/R6R b - - 0 1')!);
-    const tree = (answer: string, reach: number) => ({
-      setup,
-      line: [],
-      lines: [{ uci: 'e8d8', share: 1, cost: 1, answer }],
-      reach,
-    });
-    const groups = answerGroups([tree('h1d1', 0.1), tree('a1d1', 0.2)]);
+    const rooks = '4k3/8/8/8/8/8/6K1/R6R b - - 0 1';
+    const groups = answerGroups([kd8Tree(rooks, 'h1d1', 0.1), kd8Tree(rooks, 'a1d1', 0.2)]);
     expect(groups.map(({ members }) => members.map(({ answer }) => answer))).toEqual([
       ['a1d1', 'h1d1'],
     ]);
@@ -137,6 +139,12 @@ describe('trapFamilies', () => {
     expect(rest).toEqual([]);
     expect(familyId(trap.key)).toBe('white Rd1+ Kd8');
     expect(trap.members.map(({ answer }) => answer)).toEqual(['a1d1']);
+  });
+
+  it('groups answers to one square by the piece that plays them', () => {
+    const rookAndKnight = '4k3/8/8/8/8/8/1N4K1/R7 b - - 0 1';
+    const groups = answerGroups(['a1d1', 'b2d1'].map((uci) => kd8Tree(rookAndKnight, uci, 1)));
+    expect(groups.map(({ answer }) => answer.role)).toEqual(['rook', 'knight']);
   });
 
   it("lists each family's members the likeliest reached first", () => {

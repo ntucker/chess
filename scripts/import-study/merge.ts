@@ -20,8 +20,9 @@ import {
 } from '@/lesson/lesson';
 
 import type { ChapterNotes } from './extract';
+import { played } from './lessonWalk';
 import type { StudyIdea, StudyLesson, StudyNote } from './mistakes';
-import { chapterMoves, isDubious, mainLine, played, type Chapter, type StudyMove } from './study';
+import { chapterMoves, isDubious, mainLine, type Chapter, type StudyMove } from './study';
 import { withTitleMoves } from './titleMoves';
 
 /** What the lesson says about itself, beside its positions. */

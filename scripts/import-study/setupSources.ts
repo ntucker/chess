@@ -35,7 +35,7 @@ import { type Limits, LIMITS, LIVE_SETUP_LIMITS } from '@/opportunity/limits';
 import { estimateSetups } from '@/opportunity/setups';
 import { type Context, type Reply, Walk, walkTo } from '@/opportunity/walk';
 
-import { bookReach, linesTo, startOf } from './engineCheck';
+import { bookReach, linesTo, startOf } from './lessonWalk';
 import { type FinderHost, inEach, settle } from './finderHost';
 import { settleCounted, type SetupSource } from './guideSetups';
 
@@ -62,7 +62,7 @@ const EXIT_LIMITS: Partial<Limits> = { ...LIVE_SETUP_LIMITS, maxPlies: 10, sketc
 /**
  * `lesson`'s book moves and exits, most reached first, ties nearest the start
  * first and then by line, so every run gives the same order. Each band's walk
- * (`guideWalk`) runs on its own host of `hosts`, side by side. `picks` are the
+ * (`walkBand`) runs on its own host of `hosts`, side by side. `picks` are the
  * lines that pick the lesson (`IndexEntry.lines`); every game reaches the
  * positions before they part, and a book move at a position the walks don't
  * get to counts as reached by none. The walks' answers aren't budgeted: the
@@ -81,7 +81,7 @@ export async function setupSources(
   const fromStart = bookReach(lesson);
   const walks = await inEach(hosts, true, (host) =>
     settle(host, (ask) =>
-      guideWalk(lesson, root, afterPicks, fromStart, {
+      walkBand(lesson, root, afterPicks, fromStart, {
         answers: host.answers,
         ask: (kind, spot) => ask({ kind, spot }),
       }),
@@ -124,7 +124,7 @@ const exitSource = (lesson: Lesson, line: readonly Uci[], reach: number): SetupS
  * The exits `walks` (one per band) found, by position, each with the line of
  * the first band it counts in: the set-ups past it start there whatever the line.
  */
-function exitsOf(walks: readonly GuideWalk[]): Map<PositionKey, readonly Uci[]> {
+function exitsOf(walks: readonly BandWalk[]): Map<PositionKey, readonly Uci[]> {
   const exits = new Map<PositionKey, readonly Uci[]>();
   for (const { leaving, reach } of walks)
     for (const { share, next } of leaving)
@@ -143,7 +143,7 @@ const WALK_REACH = 0.0001;
 /** How far past where the picks part the walk goes, in plies: a backstop, since `WALK_REACH` and the guide's ends stop nearly every line first. */
 const WALK_PLIES = 60;
 
-type GuideWalk = ReturnType<typeof guideWalk>;
+type BandWalk = ReturnType<typeof walkBand>;
 
 /**
  * One band's walk (`Walk`, reading `context`) along `lesson`'s guide from `root`,
@@ -155,7 +155,7 @@ type GuideWalk = ReturnType<typeof guideWalk>;
  * (`Walk.holds`: a lift may forget some) and each position's reach (`reachOf`),
  * 0 where the walk didn't get to.
  */
-function guideWalk(
+function walkBand(
   lesson: Lesson,
   root: readonly Uci[],
   afterPicks: ReadonlySet<PositionKey>,

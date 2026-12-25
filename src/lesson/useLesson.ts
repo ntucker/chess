@@ -20,15 +20,15 @@ import { useNeedsStockfish } from '@/engine/demand';
 import { dropMove, parsePositionKey } from '@/game/replay';
 import { type GameStore, useGame, useShownLine } from '@/game/useGame';
 import { analysisError, searchState, useAnalysis, useSearch } from '@/resources/analysis';
-import { payoffReplies } from '@/opportunity/cue';
 import { gameOpponent, useWarmOpponent } from '@/resources/opponent';
-import { hasMark, UNTOUCHED } from '@/progress/progress';
+import { hasMark, marksOf, UNTOUCHED } from '@/progress/progress';
 import { LessonIndexContext } from '@/resources/lesson';
 import { addMark, getProgress } from '@/resources/progress';
 import { useSettings } from '@/settings/SettingsProvider';
 
 import { boardPress, boardSelect, lessonBoard } from './board';
 import { linePlace } from './cleanRun';
+import { payoffReplies } from './cue';
 import { ideaPlayback } from './drawings';
 import {
   cueActs,
@@ -45,7 +45,7 @@ import type { BoardNote } from './mistakes';
 import { walkTraps } from './guideWalk';
 import { walkImpliedEnds } from './impliedEnds';
 import { earnedMark, listMarks, steering } from './marks';
-import { isPicking, pickingMoves } from './openings';
+import { isPicking, pickingMoves, sideLessons } from './openings';
 import { lessonOpponent } from './opponent';
 import type { OpportunityGuide, StepSources } from './opportunityGuide';
 import { samePointer } from './peek';
@@ -97,8 +97,10 @@ export interface Playback {
  * replies, so it stays that game, though the learner may play on.
  * With an opportunity's guide open (`opened`), `walk` is its walk
  * (`guideWalk`): a Practice run plays it in the lesson's place, and Explore
- * marks its positions seen. In Explore the candidate list tells what each
- * move does for the opened guide's trap and for the other opportunities
+ * marks its positions seen. A saved or found set-up's guide stays open from
+ * one lesson into another, so with `walkAnywhere` its marks are those of
+ * every lesson of its side (`sideLessons`). In Explore the candidate list tells what each move
+ * does for the opened guide's trap and for the other opportunities
  * (`steps`), listing those moves nothing else lists.
  */
 export function useLesson(
@@ -109,21 +111,25 @@ export function useLesson(
     pending,
     playedThrough = false,
     walk,
+    walkAnywhere = false,
     opened,
     stepSources,
   }: {
     readonly pending: boolean;
     readonly playedThrough?: boolean;
     readonly walk?: Lesson;
+    readonly walkAnywhere?: boolean;
     /** The opened opportunity's guide. */
     readonly opened?: OpportunityGuide;
-    /** Where the other opportunities' steps come from, once a lesson is picked. */
+    /** Where the other opportunities' steps come from. */
     readonly stepSources?: StepSources;
   },
 ) {
   const [{ mode: modeState, peek, rareKey }, dispatch] = screen;
   const { mode } = modeState;
   const lesson = mode === 'practice' && walk ? walk : explored;
+  // The lines of the opened guide a Practice run follows.
+  const walkId = walk?.walk?.id;
   const ctrl = useController();
   const settings = useSettings();
   const { opponent } = settings;
@@ -141,26 +147,35 @@ export function useLesson(
     timer = setTimeout(slice);
     return () => clearTimeout(timer);
   }, [lesson]);
+  const index = use(LessonIndexContext);
   const everyProgress = useSuspense(getProgress);
   const progress = everyProgress[lesson.id] ?? UNTOUCHED;
+  const walkProgress = useMemo(
+    () => (walkAnywhere ? marksOf(everyProgress, sideLessons(index, lesson.side)) : progress),
+    [walkAnywhere, everyProgress, index, lesson.side, progress],
+  );
+  const lessonMarks = lesson === walk ? walkProgress : progress;
   // The opponent replies only where `opponentPlays` says; elsewhere the learner picks its move.
   // In a clean Practice run the opponent steers to lines not yet passed, so
   // runs with auto play on can pass every row, not only its most played replies.
   const [{ moves, ply: shownPly }] = store;
   const shownLine = useShownLine(store);
-  // Where the openings are picked, nobody replies: the learner plays both sides.
-  const index = use(LessonIndexContext);
-  const picking = isPicking(index, lesson.side, shownLine);
+  const view = useMemo(
+    () => lessonView({ lesson, line: moves, ply: shownPly, opponent }),
+    [lesson, moves, shownPly, opponent],
+  );
+  // Where the openings are picked, nobody replies: the learner plays both sides. But from an
+  // opened guide's set-up on, a Practice run plays the guide, though openings may share its
+  // moves: the opponent replies, and the learner's answers are a quiz, not a choice of opening.
+  const setupPly = walk && opened ? view.keys.indexOf(opened.key) : -1;
+  const inSetup = lesson === walk && setupPly >= 0 && shownPly >= setupPly;
+  const picking = !inSetup && isPicking(index, lesson.side, shownLine);
   // Warm once a line picks the opening, so it's ready before the guide runs
   // out, even with auto play off for now. Not while the openings are picked,
   // where nobody replies: the start page doesn't download Maia's network
   // (1 MB). So a first move that leaves every lesson starts that load, and
   // the opponent's first reply waits on it.
   useWarmOpponent(picking ? undefined : opponent);
-  const view = useMemo(
-    () => lessonView({ lesson, line: moves, ply: shownPly, opponent }),
-    [lesson, moves, shownPly, opponent],
-  );
   const acts = useMemo(() => cueActs(view, mode, picking), [view, mode, picking]);
   // Through the payoff the opponent plays the line's moves.
   const payoffCue = acts?.payoff === 'playing' ? acts.cue : undefined;
@@ -174,7 +189,7 @@ export function useLesson(
         // A guide's runs, which play its walk, take a trap's boards one after another.
         steering(
           lesson,
-          progress,
+          lessonMarks,
           modeState,
           lesson === walk ? () => walkTraps(walk) : undefined,
         ) ?? payoff,
@@ -191,16 +206,21 @@ export function useLesson(
   // none: chessground would show the dropped move until the lesson arrived.
   const canMove = game.canMove && !pending;
   // A move played before the learner's first starts a Practice run
-  // (`modeReducer`); the moves that pick the opening are no move of theirs.
-  const picks = useMemo(() => pickingMoves(index, lesson.side, moves), [index, lesson.side, moves]);
+  // (`modeReducer`); the moves that pick the opening are no move of theirs, up to an opened
+  // guide's set-up: in Explore too, whose moves say whether Practice starts clean.
+  const picks = useMemo(() => {
+    const shared = pickingMoves(index, lesson.side, moves);
+    return setupPly >= 0 ? Math.min(shared, setupPly) : shared;
+  }, [index, lesson.side, moves, setupPly]);
   const startsRun = beforeSideMoves(plies, lesson.side, ply, picks);
   const kinds = moveKinds(plies, lesson.side, book, picks);
   // A Practice run counts the game's moves as the screen gets them, whoever
   // played them and however many landed at once.
   if (modeState.mode === 'practice') {
     // A guide opened or closed: the run follows another walk, which judges moves its own way.
-    if (modeState.walk !== walk) dispatch({ type: 'walkChanged', walk, line: moves, kinds });
-    else if (modeState.line !== moves) {
+    if (modeState.walk !== walkId) {
+      dispatch({ type: 'walkChanged', walk: walkId, line: moves, kinds });
+    } else if (modeState.line !== moves) {
       dispatch({ type: 'moved', from: modeState.line, line: moves, kinds });
     }
   }
@@ -230,10 +250,11 @@ export function useLesson(
   }, [ctrl, earned, key, lesson.id, progress]);
   // Where the openings are picked, each row is marked from its lessons'
   // progress and the line ends the index lists, so no lesson loads for it.
-  const marks = useMemo(
-    () => listMarks({ lesson, index, line: shownLine, progress: everyProgress, view, picking }),
-    [picking, index, everyProgress, lesson, view, shownLine],
-  );
+  const marks = useMemo(() => {
+    // In a guide's walk its marks from its side's lessons stand for the lesson's (`walkAnywhere`).
+    const marked = { ...everyProgress, [lesson.id]: lessonMarks };
+    return listMarks({ lesson, index, line: shownLine, progress: marked, view, picking });
+  }, [picking, index, everyProgress, lessonMarks, lesson, view, shownLine]);
 
   // Like canMove: nothing previews while a lesson loads.
   const here = !pending && peek?.key === key ? peek : undefined;
@@ -450,11 +471,13 @@ export function useLesson(
     startsRun,
     /** The learner chooses Explore or Practice. */
     chooseMode: (mode: LessonMode) =>
-      dispatch({ type: 'modeChosen', mode, line: moves, kinds, walk }),
+      dispatch({ type: 'modeChosen', mode, line: moves, kinds, walk: walkId }),
     /** Each candidate row's progress mark, by its move (`rowMarks`). */
     marks,
     /** The lesson's saved progress marks. */
     progress,
+    /** The marks of the opened guide's walk. */
+    walkProgress,
     /** The note pointed at on the idea card. */
     pointedNote: shown.pointed,
     /** The candidate list shows its rare rows (`Guidance.rare`). */

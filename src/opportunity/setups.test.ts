@@ -791,7 +791,7 @@ describe("Patricia's candidates at the board", () => {
   });
 
   it("tries Stockfish's moves past `ourMoves` at the board the same way, from a search ranking `boardMoves`", () => {
-    // It only names 5...Bc5: what the move costs comes from the sketch after it, not this score.
+    // It only names moves: what 5...Bc5 costs comes from the sketch after it, not the 0.64 here.
     const wide = search(BOARD, [
       ['Be7', 0.6],
       ['Bc5', 0.64],

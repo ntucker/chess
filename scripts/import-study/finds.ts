@@ -32,7 +32,7 @@ import {
 import { RATING_BANDS } from '@/lichess/explorer';
 import { maiaForBand } from '@/maia/ratings';
 
-import { linesTo, startOf } from './engineCheck';
+import { linesTo, played, startOf } from './lessonWalk';
 import {
   FIND_BAND,
   finderHost,
@@ -43,7 +43,6 @@ import {
 } from './finderHost';
 import { maiaRepliesAt } from './maia';
 import { countedByPopularity, countedKeys, type Explorer, recount } from './popularity';
-import { played } from './study';
 
 /** A find to write into a lesson, and what knowing it is worth in each of `RATING_BANDS`. */
 export interface LessonFind {

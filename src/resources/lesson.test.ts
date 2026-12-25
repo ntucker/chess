@@ -2,7 +2,8 @@ import { describe, expect, it } from '@jest/globals';
 import { makeSan } from 'chessops/san';
 import { parseUci } from 'chessops/util';
 
-import { NAMED_MOVE, parsePosition, positionKey } from '@/game/replay';
+import { NAMED_MOVE } from '@/game/notation';
+import { parsePosition, positionKey } from '@/game/replay';
 import { checkLesson } from '@/lesson/check';
 import type { Lesson } from '@/lesson/lesson';
 import { readShippedLesson, shippedIds } from '@/lesson/lesson.fixture';

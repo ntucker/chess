@@ -12,6 +12,8 @@ import { guideOrder } from './mistakes';
 import { lessonOpponent } from './opponent';
 import { BC5, START, storingLines } from './opportunityGuide.fixture';
 import { type GuideReply, guideOf, guideRows, opportunityGuide } from './opportunityGuide';
+import { guideLesson } from './openings.fixture';
+import { lessonIndex, openingsLesson } from './openings';
 import { bookMoves, candidates, lineKeys } from './select';
 import { setupTree } from './setupTree';
 
@@ -322,7 +324,7 @@ describe('sourceWalk', () => {
     { uci: uci(...BC5, 'a3'), share: 0.15 },
     { uci: uci(...BC5, 'Bg5'), share: 0.05, cost: 0.6, answer: uci(...BC5, 'Bg5', 'Nxe4') },
   ]);
-  const walk = sourceWalk(STAFFORD, saved);
+  const walk = sourceWalk(STAFFORD, saved, STAFFORD);
 
   it("counts each reply by its source's share alone: 10% or more, not the lesson's games", () => {
     const moves = walk.positions[keyAfter(...BC5)].moves;
@@ -362,13 +364,31 @@ describe('sourceWalk', () => {
     expect(linePlace(walk, keyAfter(...BC5, 'a3'))).toBe('end');
     expect(linePlace(walk, keyAfter(...BC5, 'Be2', 'Ng4'))).toBe('end');
     // A save read again from the device is a new object with the same tree: the run goes on.
-    expect(sourceWalk(STAFFORD, { ...saved, replies: [...saved.replies] })).toBe(walk);
+    expect(sourceWalk(STAFFORD, { ...saved, replies: [...saved.replies] }, STAFFORD)).toBe(walk);
     // Nor does a field the walk doesn't read.
     const named = saved.replies.map((reply) => ({ ...reply, best: !reply.best }));
-    expect(sourceWalk(STAFFORD, { ...saved, replies: named })).toBe(walk);
+    expect(sourceWalk(STAFFORD, { ...saved, replies: named }, STAFFORD)).toBe(walk);
     // A measure that changed the tree is walked again.
     const remeasured = { ...saved, replies: saved.replies.slice(0, 1) };
     expect(sourceWalk(STAFFORD, remeasured).positions[keyAfter(...BC5)].moves).toHaveLength(1);
+  });
+
+  it('ends at the same lines in every lesson: its answers, with the book moves of its own', () => {
+    // 1.e4 e5 2.Nf3 is answered 2...Nc6 in one lesson, 2...Nf6 in the other.
+    const e5 = ['e4', 'e5', 'Nf3'];
+    const petrov = guideLesson('petrov', 'black', [...e5, 'Nf6', 'Nxe5']);
+    const spanish = guideLesson('spanish', 'black', [...e5, 'Nc6', 'Bb5']);
+    const openings = openingsLesson(lessonIndex([petrov, spanish]), 'black');
+    const found = guideOf(INITIAL_FEN, uciLine('e4', 'e5'), [
+      { uci: uci(...e5), share: 1, answer: uci(...e5, 'd6') },
+    ]);
+    const ends = (lesson: Lesson, home?: Lesson) =>
+      cleanLineEnds(sourceWalk(lesson, found, home), keyAfter(...e5));
+    for (const lesson of [petrov, spanish, openings]) {
+      expect(ends(lesson, petrov)).toEqual([keyAfter(...e5, 'Nf6'), keyAfter(...e5, 'd6')]);
+      // Before a lesson is picked, the book moves are choices of an opening, not answers.
+      expect(ends(lesson, openings)).toEqual([keyAfter(...e5, 'd6')]);
+    }
   });
 
   it("puts a set-up past the lesson's lines in the variation where they stop", () => {

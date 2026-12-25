@@ -8,8 +8,9 @@
  * `--sketches` override those limits. It shares the opportunities report's answer
  * stores under .cache/answers/. Each row links to its set-up in the live app.
  * `--estimate` measures set-ups as the live list does (`estimateSetups`), with
- * its limits (`LIVE_SETUP_LIMITS`) unless `--plies` overrides them, but
- * without Patricia's moves, since Node has no Patricia.
+ * its limits (`LIVE_SETUP_LIMITS`) unless overridden, but without Patricia's
+ * moves, since Node has no Patricia. It plays no lines out, so it refuses
+ * `--setup-moves` and `--line-floor`.
  */
 import { writeFileSync } from 'node:fs';
 
@@ -18,13 +19,14 @@ import { makeFen } from 'chessops/fen';
 
 import { INACCURACY_LOSS, percent } from '@/analysis/quality';
 import { siteUrl } from '@/files/basePath';
-import { type Color, COLORS, parseMoves } from '@/game/replay';
+import { type Color, COLORS } from '@/game/replay';
 import type { Uci } from '@/lesson/lesson';
+import { RATING_GROUPS } from '@/lichess/explorer';
 import { type Limits, LIMITS, LIVE_SETUP_LIMITS } from '@/opportunity/limits';
 import { estimateSetups, findSetups, type SetupResult } from '@/opportunity/setups';
 import { positionHref } from '@/review/address';
 
-import { args, flag, numberedAfter, write } from './cli';
+import { numberedAfter, readCommand, runScript, UsageError, write } from './cli';
 import { FIND_BAND, positionHost, settleFind } from './finderHost';
 
 const USAGE =
@@ -38,30 +40,45 @@ type ReportLimits = Pick<
 const points = (score: number) => (score * 100).toFixed(1);
 
 async function main() {
-  const moves = flag('from');
-  const side = COLORS.find((color) => color === flag('side'));
-  if (moves === undefined || !side) {
-    console.error(USAGE);
-    process.exit(1);
-  }
-  const band = Number(flag('band') ?? FIND_BAND);
-  const estimate = args.includes('--estimate');
+  const { flags } = readCommand({
+    usage: USAGE,
+    names: 0,
+    flags: {
+      from: 'moves',
+      side: COLORS,
+      band: RATING_GROUPS,
+      engines: 'count',
+      // Not a 'limit': positions can repeat, so without an end these two may never stop.
+      'setup-moves': 'whole',
+      plies: 'whole',
+      'our-moves': 'count',
+      'board-moves': 'count',
+      'line-floor': 'share',
+      sketches: 'limit',
+      top: 'limit',
+      estimate: 'nothing',
+      out: 'path',
+    },
+  });
+  const { from: line, side, band = FIND_BAND, engines, top = 30, estimate = false, out } = flags;
+  if (line === undefined || !side) throw new UsageError(USAGE);
+  if (estimate && (flags['setup-moves'] !== undefined || flags['line-floor'] !== undefined))
+    throw new UsageError(
+      `--estimate plays no lines out, so it takes no --setup-moves or --line-floor\n${USAGE}`,
+    );
   const defaults = estimate ? { ...LIMITS, ...LIVE_SETUP_LIMITS } : LIMITS;
   const limits: ReportLimits = {
-    setupMoves: Number(flag('setup-moves') ?? defaults.setupMoves),
-    ourMoves: Number(flag('our-moves') ?? defaults.ourMoves),
-    boardMoves: Number(flag('board-moves') ?? defaults.boardMoves),
-    maxPlies: Number(flag('plies') ?? defaults.maxPlies),
-    lineFloor: Number(flag('line-floor') ?? defaults.lineFloor),
-    sketches: Number(flag('sketches') ?? defaults.sketches),
+    setupMoves: flags['setup-moves'] ?? defaults.setupMoves,
+    ourMoves: flags['our-moves'] ?? defaults.ourMoves,
+    boardMoves: flags['board-moves'] ?? defaults.boardMoves,
+    maxPlies: flags.plies ?? defaults.maxPlies,
+    lineFloor: flags['line-floor'] ?? defaults.lineFloor,
+    sketches: flags.sketches ?? defaults.sketches,
   };
-  const top = Number(flag('top') ?? 30);
-  const out = flag('out');
   const start = Chess.default();
-  const line = parseMoves(moves, start);
   const report = (result: SetupResult) =>
     setupReport(start, line, side, band, limits, result, top, estimate);
-  const host = await positionHost({ from: 'lichess', band }, Number(flag('engines') ?? 1));
+  const host = await positionHost({ from: 'lichess', band }, engines);
   const input = { start: makeFen(start.toSetup()), line, side, answers: host.answers, limits };
   try {
     const result = await settleFind(
@@ -115,7 +132,4 @@ function setupReport(
   ].join('\n');
 }
 
-main().catch((error: unknown) => {
-  console.error(error);
-  process.exit(1);
-});
+runScript(main);

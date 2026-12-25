@@ -1,6 +1,7 @@
 import { describe, expect, it } from '@jest/globals';
 
 import type { Chess } from 'chessops/chess';
+import { makeFen } from 'chessops/fen';
 import { makeUci, parseUci } from 'chessops/util';
 
 import { keyTurn, legalMoves, parsePosition } from '@/game/replay';
@@ -9,7 +10,7 @@ import { lineKeys } from './select';
 import { bandShare } from './share';
 
 import type { Lesson } from './lesson';
-import { keyAfter, readShippedLesson, uci, uciLine } from './lesson.fixture';
+import { keyAfter, positionAfter, readShippedLesson, uci, uciLine } from './lesson.fixture';
 import { BC5, START, storingLines, withLines } from './opportunityGuide.fixture';
 import { at, START as START_FEN } from '@/opportunity/opportunity.fixture';
 import { measureSetup } from '@/opportunity/setups';
@@ -149,6 +150,20 @@ describe('opportunityGuide', () => {
     expect(guide.before).toMatchObject({ san: 'd3', ply: 9 });
     expect(guide.before?.share).toBeGreaterThan(0);
     expect(guide.entering).toEqual({ uci: uciLine(...BC5).at(-1), san: 'Bc5', ply: 10 });
+  });
+
+  it("shares the opponent move before it from the lesson's own start", () => {
+    // The Stafford from 4...dxc6 on, where 5.d3 is the first move.
+    const later: Lesson = { ...SHIPPED, start: makeFen(positionAfter(...START).toSetup()) };
+    const entry = SHIPPED.positions[keyAfter(...START)];
+    const d3 = entry.moves.find((move) => move.uci === uci(...START, 'd3'))!;
+    const key = keyAfter(...BC5);
+    expect(opportunityGuide(later, key, BAND_1400)!.before).toEqual({
+      uci: d3.uci,
+      san: 'd3',
+      ply: 1,
+      share: bandShare(entry, BAND_1400)(d3),
+    });
   });
 
   it("shares every opponent move and none of the learner's", () => {

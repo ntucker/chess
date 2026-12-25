@@ -23,10 +23,10 @@ import {
   shownMove,
 } from '@/game/replay';
 
-import type { Cue } from '@/opportunity/cue';
 import type { OurTurn, TheirTurn } from '@/opportunity/lines';
 
 import { cached } from './cache';
+import type { ReachedCue } from './cue';
 import {
   isBestDefence,
   type Lesson,
@@ -249,7 +249,7 @@ function fromSetup<Built extends GuideOutline>(
 /** The share in `band` of the opponent's move before `line`'s last (the entering move), where the lesson counts it. */
 function beforeShare(lesson: Lesson, line: readonly Uci[], band: number | undefined) {
   if (line.length < 2) return undefined;
-  const at = lineKeys(line)[line.length - 2];
+  const at = positionKey(playUnchecked(parsePosition(lesson.start)!, ...line.slice(0, -2)));
   const move = guideMove(lesson, at, line[line.length - 2]);
   return move && bandShare(lesson.positions[at], band)(move);
 }
@@ -676,7 +676,7 @@ export interface StepSources {
 export function opportunitySteps(
   { lesson, band, guides }: StepSources,
   keys: readonly PositionKey[],
-  cue: Pick<Cue, 'before' | 'key' | 'line' | 'ply'> | undefined,
+  cue: Pick<ReachedCue, 'before' | 'key' | 'line' | 'ply'> | undefined,
   first: ReadonlyMap<Uci, TrapStep> = new Map(),
   opened?: OpportunityGuide,
 ): ReadonlyMap<Uci, TrapStep> {

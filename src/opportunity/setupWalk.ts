@@ -19,7 +19,7 @@ export interface Entry<W = WayIn> {
   readonly games: number | undefined;
   /**
    * The most reached way into `to`. Finding it reads the whole walk, so ask
-   * only once a likely reply at `to` is a mistake. Usually none is.
+   * only once a likely reply at `to` is a mistake: at most positions none is.
    */
   readonly wayIn: () => W;
 }

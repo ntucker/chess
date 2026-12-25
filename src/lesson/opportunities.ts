@@ -32,7 +32,7 @@ import {
   type PositionKey,
   type Uci,
 } from './lesson';
-import { remember } from './cache';
+import { cached, remember } from './cache';
 import { guideMoves, type MarkedMove, markedMoves, mistakeLine } from './mistakes';
 import { guideMove } from './select';
 import { bandShare, measuredIn } from './share';
@@ -87,7 +87,7 @@ export interface SetupOpportunity {
   /** The moves from the lesson's start through the board's position to the entering move. */
   readonly line: readonly Uci[];
   /** The marked mistakes the opponent may play there, most played in the band first. */
-  readonly cues: readonly Cue[];
+  readonly cues: readonly MistakeCue[];
   /** The chance the opponent's moves lead from the board to the set-up (1 at it). Absent without a band. */
   readonly reach?: number;
   /** The share of its lines that end above the baseline (`setupTrapped`), where scored. */
@@ -100,14 +100,14 @@ export interface SetupOpportunity {
   readonly score?: number;
 }
 
-/** One of a set-up's marked mistakes. */
-export interface Cue {
+/** An opponent's marked mistake, shown in a set-up's row or in a row of its own (`MistakeOpportunity`). */
+export interface MistakeCue {
   /** The marked mistake: its name, cost and gains. */
   readonly move: LessonMove;
   readonly san: string;
   /** The cue: the position the mistake leads to. */
   readonly next: PositionKey;
-  /** The mistake's share of the band's games at the set-up, where counted. */
+  /** The mistake's share of the band's games at the position it is played in, where counted. */
   readonly share?: number;
   /** The learner's reply that punishes the mistake (`mistakeLine`), where the line has one. */
   readonly reply?: Uci;
@@ -116,17 +116,17 @@ export interface Cue {
 }
 
 /** One of the other side's marked mistakes, with what its row shows. */
-export interface MistakeOpportunity extends Cue {
+export interface MistakeOpportunity extends MistakeCue {
   /** The position the mistake is played in. */
   readonly key: PositionKey;
   /**
    * Act I, then the mistake: the moves from the lesson's start, through the
-   * board's position the list is from (`guideLines`).
+   * board's position the list is from (`weighGuide`).
    */
   readonly line: readonly Uci[];
   /**
    * The share of the band's games from the board's position that reach `key`
-   * while the learner plays the guide's moves (`reachOf`; `guideLines` says
+   * while the learner plays the guide's moves (`reachOf`; `weighGuide` says
    * how positions the band doesn't count weigh). Absent without a band.
    */
   readonly reach?: number;
@@ -224,7 +224,7 @@ function rankOpportunities(
   if (!marks.length) return NONE;
   // The board's moves are the game's, so they play.
   const from = walkTo(lesson.start, line)!;
-  const walk = guideLines(lesson, band, new Set(marks.map(({ key }) => key)), from);
+  const walk = weighGuide(lesson, band, new Set(marks.map(({ key }) => key)), from);
   const reachAt = reachOf(walk.start, walk.moves, walk.plies);
   // Every move the walk takes is on the guide, so reach counts those alone.
   // Without a band there are no counts to reach by.
@@ -256,10 +256,11 @@ function rankOpportunities(
   });
   // A mark whose set-up makes no row here keeps its own.
   const setupRows = new Set(setups.map(({ key }) => key));
-  const mistakes = marks.flatMap(({ key, move }): MistakeOpportunity[] => {
+  const mistakes = marks.flatMap((mark): MistakeOpportunity[] => {
+    const { key, move } = mark;
     const into = walk.lines.get(key);
     if (!into || setupRows.has(key)) return [];
-    const cue = cueAt(lesson, band, key, move);
+    const cue = cueAt(lesson, band, mark);
     const gain = band === undefined ? undefined : move.mistake?.gain?.[band];
     const reach = onGuide(key);
     return [
@@ -282,7 +283,7 @@ function rankOpportunities(
 /** The reach of any of `walk`'s marks ahead after each of the walk's moves at its start (`ReachAfter`). */
 function reachAfterMoves(
   lesson: Lesson,
-  walk: ReturnType<typeof guideLines>,
+  walk: ReturnType<typeof weighGuide>,
   reachAt: ReturnType<typeof reachOf>,
 ): ReachAfter {
   const trapKeys = [...walk.lines.keys()].filter((key) => key !== walk.start);
@@ -324,20 +325,32 @@ function trapsAhead(moves: readonly Move[], traps: ReadonlySet<PositionKey>) {
   };
 }
 
-/** The marked mistake `move` at `key` as a cue, its share in `band` where counted. */
-function cueAt(lesson: Lesson, band: number | undefined, key: PositionKey, move: LessonMove): Cue {
-  const after = readPositionKey(key)!;
-  const { san } = playMove(after, move.uci)!; // which plays it on `after`
-  const punished = mistakeLine(lesson, key, move);
-  return {
-    move,
-    san,
-    next: positionKey(after),
-    share: bandShare(lesson.positions[key], band)(move),
-    reply: punished[1],
-    mates: endsInMate(key, punished),
-  };
-}
+/** `lesson`'s marked mistake `mark` as a cue, its share in `band` where counted. */
+const cueAt = (lesson: Lesson, band: number | undefined, mark: MarkedMove): MistakeCue => ({
+  ...playedCue(lesson, mark),
+  share: bandShare(lesson.positions[mark.key], band)(mark.move),
+});
+
+/**
+ * What the board tells of `lesson`'s marked mistake `mark` as a cue: the same
+ * in every band and from every position, so worked out once per mark, which is
+ * one lesson's (`markedMistakes` keeps them).
+ */
+const playedCue = (lesson: Lesson, mark: MarkedMove): Omit<MistakeCue, 'share'> =>
+  cached(playedCues, mark, '', () => {
+    const { key, move } = mark;
+    const after = readPositionKey(key)!;
+    const { san } = playMove(after, move.uci)!; // which plays it on `after`
+    const punished = mistakeLine(lesson, key, move);
+    return {
+      move,
+      san,
+      next: positionKey(after),
+      reply: punished[1],
+      mates: endsInMate(key, punished),
+    };
+  });
+const playedCues = new WeakMap<MarkedMove, Map<string, Omit<MistakeCue, 'share'>>>();
 
 /** Where a set-up the guide's walk reaches sits, for its row (`setupOpportunity`). */
 interface SetupAt {
@@ -377,7 +390,7 @@ function setupOpportunity(
     san: sanAt(before, uci),
     line,
     cues: cues
-      .map(({ move }) => cueAt(lesson, band, key, move))
+      .map((mark) => cueAt(lesson, band, mark))
       .sort((a, b) => (b.share ?? -1) - (a.share ?? -1)),
     reach,
     ...(worth && { ...worth, score: reach === undefined ? undefined : reach * worth.payoff }),
@@ -584,11 +597,11 @@ function* sharedLevels(lesson: Lesson, start: WalkStart): Generator<readonly Wal
   }
 }
 /** A lesson's guide levels walked so far, and the walk that goes on from there. */
-interface GuideWalk {
+interface WalkedLevels {
   readonly levels: (readonly WalkMove[])[];
   readonly rest: Generator<readonly WalkMove[]>;
 }
-const walks = new WeakMap<Lesson, Map<PositionKey, GuideWalk>>();
+const walks = new WeakMap<Lesson, Map<PositionKey, WalkedLevels>>();
 
 /**
  * The guide's levels down to one past the deepest of `wanted` (so the moves
@@ -616,7 +629,7 @@ function levelsTo(
  * reads, each with the opponent's share, and the line into each of `wanted`:
  * of the lines with fewest moves, the one games play most often.
  */
-function guideLines(
+function weighGuide(
   lesson: Lesson,
   band: number | undefined,
   wanted: ReadonlySet<PositionKey>,

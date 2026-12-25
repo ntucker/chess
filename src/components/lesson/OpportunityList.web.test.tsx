@@ -2,7 +2,7 @@
 // (package.json) lets @reactive through Babel for it.
 import { describe, expect, it, jest } from '@jest/globals';
 import { SilkProvider } from '@reactive/silk-native';
-import { act } from 'react';
+import { act, startTransition } from 'react';
 import { createRoot } from 'react-dom/client';
 
 import { lastStep, numberedMove } from '@/game/replay';
@@ -12,7 +12,8 @@ import type { SetupPreview } from '@/lesson/view';
 import { keyAfter, readShippedLesson, uciLine } from '@/lesson/lesson.fixture';
 import { lessonOpportunities } from '@/lesson/opportunities';
 import { guidePlace, opportunityGuide } from '@/lesson/opportunityGuide';
-import { BC5, withoutStoredLines } from '@/lesson/opportunityGuide.fixture';
+import { BC5, START, withoutStoredLines } from '@/lesson/opportunityGuide.fixture';
+import { rowFamily } from '@/opportunity/families';
 import { estimatedSetup, type SavedSetup } from '@/opportunity/saved';
 import type { Setup } from '@/opportunity/setups';
 import { positionHash, UNTOUCHED } from '@/progress/progress';
@@ -393,7 +394,7 @@ describe('OpportunityList', () => {
 
   it("lists the set-ups after the lesson's, opens one's guide, and saves one from its bookmark", () => {
     const onGuide = jest.fn<Props['onGuide']>();
-    const onSave = jest.fn<FinderProps['onSave']>();
+    const onSave = jest.fn<NonNullable<FinderProps['onSave']>>();
     const said = render({ finder: { ...foundHere(SETUP), onSave }, onGuide }, (host) => {
       const rows = rowsIn(host);
       act(() => rows.at(-1)!.click());
@@ -405,7 +406,7 @@ describe('OpportunityList', () => {
       /^6\.\.\.Qd4, likeliest mistake 7\.O-O.*set up in 12% of games, trapped 30% of the time, knowing it gains 12%$/,
     );
     const key = lastStep([...RUN_LINE, ...SETUP.line]).key;
-    expect(onGuide).toHaveBeenCalledWith(key);
+    expect(onGuide).toHaveBeenCalledWith(key, 'found');
     expect(onSave).toHaveBeenCalledWith(estimatedSetup(RUN_LINE, SETUP, DONE.source));
   });
 
@@ -515,6 +516,11 @@ describe('OpportunityList', () => {
     expect(said).not.toContain('No opportunity found');
   });
 
+  it('offers no save where there is no lesson to save a set-up under', () => {
+    const finder = { ...foundHere(SETUP), onSave: undefined };
+    expect(render({ finder }, (host) => bookmarksIn(host, SAVE_TIP))).toHaveLength(0);
+  });
+
   it('lets the lesson list a found set-up it lists too, save it from its row, and open its guide', () => {
     const [first] = ranked;
     const [cue] = first.cues;
@@ -523,7 +529,7 @@ describe('OpportunityList', () => {
       line: first.line,
       lines: [{ uci: cue.move.uci, share: 0.2, cost: 0.3 }],
     };
-    const onSave = jest.fn<FinderProps['onSave']>();
+    const onSave = jest.fn<NonNullable<FinderProps['onSave']>>();
     const onGuide = jest.fn<Props['onGuide']>();
     const labels = render({ finder: { ...DONE, found: [found], onSave }, onGuide }, (host) => {
       act(() => bookmarksIn(host, SAVE_TIP)[0].click());
@@ -532,7 +538,7 @@ describe('OpportunityList', () => {
     });
     expect(labels).toHaveLength(listed);
     expect(onSave).toHaveBeenCalledWith(found);
-    expect(onGuide).toHaveBeenCalledWith(first.key);
+    expect(onGuide).toHaveBeenCalledWith(first.key, 'found');
     // Saved too, its row forgets it and offers no second save.
     const saved = { ...NONE_SAVED, setups: [found] };
     const tips = render({ finder: { ...DONE, found: [found] }, saved }, (host) => [
@@ -562,7 +568,7 @@ describe('OpportunityList', () => {
     expect(shown.text).not.toContain('Saved');
     expect(onUnsave).toHaveBeenCalledWith(first.key);
     // The lesson stores no lines for it: the row opens the saved one's guide.
-    expect(onGuide).toHaveBeenCalledWith(first.key);
+    expect(onGuide).toHaveBeenCalledWith(first.key, 'saved');
   });
 });
 
@@ -582,7 +588,7 @@ describe('a set-up with stored lines (plan, piece 6)', () => {
     // Its name first (plan, piece 8), then its line.
     expect(row).toMatch(/after 5\.d3 \d+%: 5…Bc5 · 6\.Bg5\? \d+% Nxe4! # \+1/);
     expect(row?.startsWith(guide.name!)).toBe(true);
-    expect(onGuide).toHaveBeenCalledWith(key);
+    expect(onGuide).toHaveBeenCalledWith(key, undefined);
   });
 
   it("shows the opened set-up's guide in the list's place: get there, then every reply", () => {
@@ -618,6 +624,36 @@ describe('a set-up with stored lines (plan, piece 6)', () => {
     expect(onJump).toHaveBeenCalledWith(uciLine(...BC5, 'Bg5', 'Nxe4').slice(BC5.length));
     // The back button, then Escape.
     expect(onBack).toHaveBeenCalledTimes(2);
+  });
+
+  it('draws another guide opened from one, a navigation in a transition, before asking for its families', () => {
+    const other = opportunityGuide(GUIDED, keyAfter(...START, 'e5', 'Ne4'), BAND)!;
+    const { host, update, unmount } = mount({ lesson: GUIDED });
+    /** Opens `shown`: whether its row `label` is drawn by the time a family is asked for. */
+    const drawsFirst = (shown: typeof guide, label: string) => {
+      let drawn: boolean | undefined;
+      const opened: OpenedOpportunity = {
+        guide: shown,
+        meters: {},
+        place: guidePlace(shown, [shown.key]),
+        marks: new Map(),
+        familyOf: (reply) => {
+          drawn ??= !!host.querySelector(`[aria-label^="${label}"]`);
+          return rowFamily(GUIDED, BAND, shown, reply);
+        },
+        onJump: () => {},
+        onPreview: () => {},
+        onPreviewEnd: () => {},
+        onBack: () => {},
+      };
+      act(() => startTransition(() => update({ lesson: GUIDED, opened })));
+      expect(host.querySelector('[aria-label^="Same trap on"]')).not.toBeNull();
+      return drawn;
+    };
+    expect(drawsFirst(guide, '6.Nc3')).toBe(true);
+    expect(drawsFirst(other, '6.d3')).toBe(true);
+    expect(drawsFirst(guide, '6.Nc3')).toBe(true);
+    unmount();
   });
 
   it('lets the row that guides a saved set-up list it, and forget it', () => {
@@ -695,11 +731,11 @@ describe('OpportunityPlaceholder', () => {
     act(() =>
       root.render(
         <SilkProvider theme={themes.dark}>
-          <OpportunityPlaceholder why="Practice hides them." />
+          <OpportunityPlaceholder />
         </SilkProvider>,
       ),
     );
-    expect(host.textContent).toMatch(/^Opportunities.*Practice hides them\.$/);
+    expect(host.textContent).toMatch(/^Opportunities.*Practice hides them/);
     act(() => root.unmount());
   });
 });

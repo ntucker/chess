@@ -91,12 +91,14 @@ export function guideOrder(
 
 /**
  * The line that `move`, a marked mistake at `key`, starts: the move, then
- * its stored line (`Mistake.line`), or else the guide's (`guideLine`).
+ * its stored line (`Mistake.line`), or else the guide's (`guideOrderLine`).
  * Example: a marked 5.e6? with only 5...fxe6 after it in the guide, and
  * nothing after that, starts the line 5.e6 fxe6.
  */
 export function mistakeLine(lesson: Lesson, key: PositionKey, move: LessonMove): Uci[] {
-  return move.mistake?.line ? [move.uci, ...move.mistake.line] : guideLine(lesson, key, move.uci);
+  return move.mistake?.line
+    ? [move.uci, ...move.mistake.line]
+    : guideOrderLine(lesson, key, move.uci);
 }
 
 /**
@@ -106,7 +108,7 @@ export function mistakeLine(lesson: Lesson, key: PositionKey, move: LessonMove):
  * pick, before any illegal move (`uci` included, giving none; the checker
  * reports it), or once it comes back to a position it passed.
  */
-function guideLine(lesson: Lesson, key: PositionKey, uci: Uci): Uci[] {
+function guideOrderLine(lesson: Lesson, key: PositionKey, uci: Uci): Uci[] {
   const pos = readPositionKey(key)!;
   const punishing = opposite(pos.turn);
   const line: Uci[] = [];
@@ -125,8 +127,8 @@ function guideLine(lesson: Lesson, key: PositionKey, uci: Uci): Uci[] {
 }
 
 /** Whether `line`, from `key`, is the one the guide's choice rule gives, so a mark stores none. */
-export const isGuideLine = (lesson: Lesson, key: PositionKey, line: readonly Uci[]) =>
-  sameLine(guideLine(lesson, key, line[0]), line);
+export const isGuideOrderLine = (lesson: Lesson, key: PositionKey, line: readonly Uci[]) =>
+  sameLine(guideOrderLine(lesson, key, line[0]), line);
 
 /** A mark's id: the position its move is played in, and the move. */
 export const markId = (key: PositionKey, uci: Uci) => `${key} ${uci}`;
@@ -148,11 +150,11 @@ const isMarked = (move: LessonMove): move is MarkedMove['move'] => move.mistake 
 /**
  * The trap a note's reference names: `uci`, the guide's move at `key`, and its
  * line. A walk's note naming a mark the walk drops reads it from the lesson
- * the walk was cut from (`Lesson.walkOf`); a mark the walk plays keeps the
+ * the walk was cut from (`Lesson.walk`); a mark the walk plays keeps the
  * walk's line, the one its run plays and holds the note for.
  */
 function trapAt(shown: Lesson, key: PositionKey, uci: Uci): Trap {
-  const lesson = guideMove(shown, key, uci)?.mistake ? shown : (shown.walkOf ?? shown);
+  const lesson = guideMove(shown, key, uci)?.mistake ? shown : (shown.walk?.of ?? shown);
   let byKey = traps.get(lesson);
   if (!byKey) traps.set(lesson, (byKey = new Map()));
   const id = markId(key, uci);
@@ -236,7 +238,7 @@ export function withPlayedLines(lesson: Lesson): Lesson {
       const stored = mistakeLine(lesson, key, move);
       const played = offGuide(lesson, readPositionKey(key)!, stored);
       if (played === undefined) return move;
-      const line = played > 1 ? stored.slice(0, played) : guideLine(lesson, key, move.uci);
+      const line = played > 1 ? stored.slice(0, played) : guideOrderLine(lesson, key, move.uci);
       return line.length > 1 ? fitLine(lesson, key, move, line) : move;
     }),
   };
@@ -256,7 +258,7 @@ function fitLine(
   const { line: _line, ...mark } = move.mistake;
   return {
     ...move,
-    mistake: isGuideLine(lesson, key, line) ? mark : { ...mark, line: line.slice(1) },
+    mistake: isGuideOrderLine(lesson, key, line) ? mark : { ...mark, line: line.slice(1) },
   };
 }
 

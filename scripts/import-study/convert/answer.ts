@@ -7,8 +7,10 @@ import type { Color, SquareName } from 'chessops/types';
 
 import {
   EVALUATIONS,
+  FILE_FEATURES,
   IMBALANCE_KINDS,
   RELATIONS,
+  SQUARE_FEATURES,
   type Evaluation,
   type ImbalanceKind,
   type Relation,
@@ -97,13 +99,8 @@ const kind = (name: string) => ({ const: name });
 
 const feature = {
   anyOf: [
-    object({
-      kind: {
-        enum: ['isolatedPawn', 'backwardPawn', 'passedPawn', 'pawnChain', 'weakSquare', 'outpost'],
-      },
-      squares,
-    }),
-    object({ kind: { enum: ['doubledPawns', 'openFile', 'halfOpenFile', 'pawnMajority'] }, files }),
+    object({ kind: { enum: SQUARE_FEATURES }, squares }),
+    object({ kind: { enum: FILE_FEATURES }, files }),
     object({ kind: kind('pawnBreak'), move: { type: 'string' } }),
   ],
 };

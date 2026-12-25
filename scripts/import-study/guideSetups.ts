@@ -30,7 +30,7 @@ import { punishingReply } from '@/opportunity/lines';
 import { measureSetup, type Setup } from '@/opportunity/setups';
 import { type Answers, legalChild, type Node, type Request, walkTo } from '@/opportunity/walk';
 
-import { linesTo } from './engineCheck';
+import { linesTo } from './lessonWalk';
 import {
   allBands,
   type BandRequest,
