@@ -546,7 +546,7 @@ function Row({
     </View>
   ) : leadsTo ? (
     <Text role="caption" tone="secondary" numberOfLines={1}>
-      {leadsTo}
+      <Notation>{leadsTo}</Notation>
     </Text>
   ) : null;
 

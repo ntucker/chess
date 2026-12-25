@@ -1,6 +1,20 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { splitPieceLetters } from './notation';
+import { splitMoves, splitPieceLetters } from './notation';
+
+describe('splitMoves', () => {
+  it('cuts out each move with its number', () => {
+    expect(splitMoves('5.d3')).toEqual(['', '5.d3', '']);
+    expect(splitMoves('Tal (4.h4) & Bayonet Attack: 4...Nf6')).toEqual([
+      'Tal (',
+      '4.h4',
+      ') & Bayonet Attack: ',
+      '4...Nf6',
+      '',
+    ]);
+    expect(splitMoves('Giuoco Piano')).toEqual(['Giuoco Piano']);
+  });
+});
 
 describe('splitPieceLetters', () => {
   it("cuts out a move's piece letter", () => {

@@ -8,7 +8,7 @@ import {
 } from 'react-native';
 
 import { hoversControl } from '@/pointing';
-import { reload } from '@/files/newVersion';
+import { reload } from '@/files/reload';
 import { describeOpponent, opponentEngine } from '@/opponent/opponent';
 import { type DownloadFailure, useFullStockfishDownload } from '@/resources/download';
 import { useSettings } from '@/settings/SettingsProvider';
