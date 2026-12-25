@@ -206,6 +206,7 @@ export function shownReview({
     tryFailure: tryLines.length ? searches.error(tryLines.at(-1)!) : undefined,
     /** Until when the move the board shows, the game's or the side line's, keeps the other moves from its position hidden. */
     hidden:
+      // The move to retry says so itself; any other move takes the reason of its position.
       moment.hidden === 'until retry'
         ? moment.hidden
         : hiding.positions.get(stepped.line.keys[stepped.ply - 1]),
