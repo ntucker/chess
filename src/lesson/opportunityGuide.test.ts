@@ -688,7 +688,7 @@ describe('opportunitySteps', () => {
     expect(punishing.open).toEqual(punishing.closed);
   });
 
-  it('keeps no trap by an answer into a set-up the open guide found none in', () => {
+  it("drops another guide's quiet answer into a set-up the open guide found no trap in", () => {
     // The Stafford's own 5...Bc5 guide goes on through 6.Be2 Ng4, a set-up further down.
     const ng4 = [...BC5, 'Be2', 'Ng4'];
     const opened = guideOf(START_FEN, uciLine(...ng4), []);
@@ -701,8 +701,10 @@ describe('opportunitySteps', () => {
     expect(at(ng4, opened)?.kind).not.toBe('answer');
     expect(at(ng4, opened, [])?.kind).not.toBe('answer');
     const punishing = [...BC5, 'Bg5', 'Nxe4'];
-    expect(at(punishing, opened)).toEqual(at(punishing));
     expect(at(punishing)).toMatchObject({ punishes: { san: 'Bg5' } });
+    expect(at(punishing, opened)).toEqual(at(punishing));
+    // One into it that punishes a mistake stays.
+    expect(at(punishing, guideOf(START_FEN, uciLine(...punishing), []))).toEqual(at(punishing));
   });
 
   it("answers from the tree of a lesson's set-up the line went through, with no guide opened", () => {

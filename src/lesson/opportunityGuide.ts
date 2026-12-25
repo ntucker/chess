@@ -602,9 +602,14 @@ export interface GuidePlace {
  * book does. Example: under the Stafford's 5.d3 Bc5, after 6.Bg5 the 6.Bg5
  * row is being played, its branch still folded, and 6...Nxe4 punishes it;
  * after 6...Nxe4 the branch opens, and 7.Bxd8 is a mistake 7...Bxf2+ mates
- * after.
+ * after. Its lines end where they reach `cleared`, a set-up another guide
+ * found no trap in, and an answer into it keeps none.
  */
-export function guidePlace(guide: OpportunityGuide, keys: readonly PositionKey[]): GuidePlace {
+export function guidePlace(
+  guide: OpportunityGuide,
+  keys: readonly PositionKey[],
+  cleared?: PositionKey,
+): GuidePlace {
   const here = keys.at(-1);
   const line = new Set(keys);
   const reached = new Set<string>();
@@ -630,12 +635,13 @@ export function guidePlace(guide: OpportunityGuide, keys: readonly PositionKey[]
       if (answer && here === after) {
         const punishes = reply.cost === undefined ? undefined : reply.move;
         // With no trap set, an answer has none to keep.
-        if (punishes || guide.cause)
+        if (punishes || (guide.cause && next !== cleared))
           keepFirst(answer.uci, { kind: 'answer', punishes, mates: reply.end === 'mate' });
       }
-      if (answer && here === next) replyStep(reply.replies);
+      const replies = next === cleared ? [] : reply.replies;
+      if (answer && here === next) replyStep(replies);
       // Every row under it is visited, since two branches can reach one position.
-      const under = visit(reply.replies);
+      const under = visit(replies);
       if (under || line.has(next)) {
         reached.add(reply.id);
         any = true;
@@ -675,22 +681,6 @@ export const sourcesBeside = (
   band,
   guides: guides.filter((guide) => guide.key !== key),
 });
-
-/**
- * `guide` with each line that reaches `key` ending there: the answer into it
- * stays only where it punishes a mistake. Example: in the Stafford's 5.d3 Bc5,
- * with 6.Be2 Ng4 found to be no trap, 6...Ng4 keeps none either.
- */
-function endingAt(guide: OpportunityGuide, key: PositionKey): OpportunityGuide {
-  const cut = (rows: readonly GuideReply[]): readonly GuideReply[] =>
-    rows.map((row) =>
-      row.next === key
-        ? { ...row, answer: row.cost === undefined ? undefined : row.answer, replies: [] }
-        : { ...row, replies: cut(row.replies) },
-    );
-  return cached(ended, guide, key, () => ({ ...guide, replies: cut(guide.replies) }));
-}
-const ended = new WeakMap<OpportunityGuide, Map<PositionKey, OpportunityGuide>>();
 
 /**
  * What each move at the board's position, either side's, does for the
@@ -747,14 +737,11 @@ export function opportunitySteps(
         ),
       );
   keepWaysIn(opened ? [opened] : []);
-  // Past a set-up the opened guide found no trap in, no other guide's line has one to keep.
-  const trees = [...passed(lessonTrees), ...passed(guides)].map((guide) =>
-    opened && !opened.cause ? endingAt(guide, opened.key) : guide,
-  );
+  const cleared = opened && !opened.cause ? opened.key : undefined;
   // An unopened set-up's tree names only its mistakes and their answers: its
   // other replies say no more than the guide's own rows.
-  for (const guide of trees) {
-    for (const [uci, step] of guidePlace(guide, keys).steps)
+  for (const guide of [...passed(lessonTrees), ...passed(guides)]) {
+    for (const [uci, step] of guidePlace(guide, keys, cleared).steps)
       if (step.kind === 'answer' || (step.kind === 'reply' && step.cost !== undefined))
         keep(uci, step);
   }
