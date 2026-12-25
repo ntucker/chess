@@ -5,10 +5,8 @@ import type { PositionKey, Uci } from '@/lesson/lesson';
 import { lessonHref } from '@/lesson/openings';
 import type { LessonId } from '@/resources/lesson';
 
-/** The params `names` names as an address has them: unchecked, and any may be missing. */
-type AddressParams<Names extends readonly string[]> = {
-  readonly [Name in Names[number]]?: string;
-};
+/** The params named `Name`, as an address has them: unchecked, and any may be missing. */
+export type AddressParams<Name extends string> = { readonly [N in Name]?: string };
 
 /** The params that name a game played elsewhere (`originParams` writes them, `readOrigin` reads them). */
 const ORIGIN_PARAMS = [
@@ -20,7 +18,7 @@ const ORIGIN_PARAMS = [
   // How the game ended (`PgnResult`), when its board doesn't show it.
   'result',
 ] as const;
-type OriginParams = AddressParams<typeof ORIGIN_PARAMS>;
+type OriginParams = AddressParams<(typeof ORIGIN_PARAMS)[number]>;
 
 /**
  * The params of the review's address (`reviewHref` writes it):
@@ -40,7 +38,7 @@ export const REVIEW_PARAMS = [
   'mode',
   ...ORIGIN_PARAMS,
 ] as const;
-export type ReviewAddress = AddressParams<typeof REVIEW_PARAMS>;
+export type ReviewAddress = AddressParams<(typeof REVIEW_PARAMS)[number]>;
 
 /**
  * The params of an openings address (`OPENINGS_PARAMS`) that say where the
@@ -69,7 +67,19 @@ export const OPENINGS_PARAMS = [
   // change of lesson keeps it.
   'opportunity',
 ] as const;
-export type OpeningsParams = AddressParams<typeof OPENINGS_PARAMS>;
+export type OpeningsParams = AddressParams<(typeof OPENINGS_PARAMS)[number]>;
+
+/** The params of the free-game page's address (`playOnHref` writes it): `/play?moves=e2e4 e7e5&side=black`. */
+export const PLAY_PARAMS = [
+  // The moves (UCI, separated by spaces) the game starts having played.
+  'moves',
+  // The learner's side.
+  'side',
+] as const;
+
+/** `names` as params to set that drop them from the address. */
+export const clearedParams = (names: readonly string[]) =>
+  Object.fromEntries(names.map((name) => [name, undefined]));
 
 /** Where a game played elsewhere came from: who played it, and its page there. */
 export interface GameOrigin {

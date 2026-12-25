@@ -11,6 +11,7 @@ import {
 
 import { useInFront } from '@/context/inFront';
 import { requireProvider } from '@/context/requireProvider';
+import type { EvaluationEngine } from '@/evaluation/evaluation';
 import { type OpponentEngine, opponentEngine } from '@/opponent/opponent';
 import { useSettings } from '@/settings/SettingsProvider';
 
@@ -20,8 +21,11 @@ import { useSettings } from '@/settings/SettingsProvider';
  */
 export const KEEP_MS = 60_000;
 
-/** The engines that run in a host. Maia starts with its first question instead (`src/maia/`). */
-type HostedEngine = Exclude<OpponentEngine['engine'], 'maia'>;
+/**
+ * The engines that run in a host, whether they evaluate or play. Maia needs
+ * none: it starts with its first question (`src/maia/`).
+ */
+type HostedEngine = Exclude<EvaluationEngine | OpponentEngine['engine'], 'maia'>;
 
 /** How many screens need each engine (`useNeedsStockfish`, `useNeedsPatricia`). */
 type Screens = Readonly<Partial<Record<HostedEngine, number>>>;

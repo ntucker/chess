@@ -1,5 +1,7 @@
 import { useLocalSearchParams } from 'expo-router';
 
+import type { AddressParams } from '@/review/address';
+
 /** Search params as Expo Router reads them: each absent, once, or repeated. */
 export type RawParams<Name extends string> = { readonly [N in Name]?: string | string[] };
 
@@ -13,8 +15,8 @@ export const firstParams = <Name extends string>(names: readonly Name[], params:
       const value: string | string[] | undefined = params[name];
       return [name, Array.isArray(value) ? value[0] : value];
     }),
-  ) as { readonly [N in Name]?: string };
+  ) as AddressParams<Name>;
 
-/** The route's search params `names` names (`firstParams`): the one way a page reads its address's. */
+/** The route's search params `names` names (`firstParams`): how a page reads its address's. */
 export const useFirstParams = <Name extends string>(names: readonly Name[]) =>
   firstParams(names, useLocalSearchParams());

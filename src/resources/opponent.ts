@@ -5,7 +5,7 @@ import { useEffect } from 'react';
 import { useInFront } from '@/context/inFront';
 import type { Analysis } from '@/evaluation/evaluation';
 import type { GameOpponent } from '@/game/game';
-import { describeOpponent, type Opponent, opponentEngine } from '@/opponent/opponent';
+import { describeOpponent, isMaia, type Opponent, opponentEngine } from '@/opponent/opponent';
 import { patricia } from '@/patricia/engine';
 import { fullStockfish } from '@/stockfish/engine';
 
@@ -102,11 +102,9 @@ export function useWarmOpponent(opponent: Opponent | undefined) {
   // An effect, not useFetch, which fetches during render: the web export
   // pre-renders screens and must not start an engine.
   useEffect(() => {
-    if (!inFront || opponent === undefined) return;
-    const plays = opponentEngine(opponent);
-    if (plays.engine !== 'maia') return;
+    if (!inFront || opponent === undefined || !isMaia(opponent)) return;
     // Unawaited, a failure is only stored, and Maia's move asks again
     // (getMaiaMove's failures go stale at once).
-    ctrl.fetchIfStale(getMaiaMove, plays.rating, []);
+    ctrl.fetchIfStale(getMaiaMove, opponent, []);
   }, [ctrl, opponent, inFront]);
 }

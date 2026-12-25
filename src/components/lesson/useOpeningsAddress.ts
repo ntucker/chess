@@ -1,14 +1,14 @@
-import { useRoute, useRouter } from 'expo-router';
+import { useLocalSearchParams, useRoute, useRouter } from 'expo-router';
 import { useNavigationState } from 'expo-router/react-navigation';
 
 import type { BackStep } from '@/components/BackButton';
-import { firstParams, type RawParams, useFirstParams } from '@/components/searchParams';
-import { OPENINGS_PARAMS } from '@/review/address';
+import { firstParams, type RawParams } from '@/components/searchParams';
+import { OPENINGS_PARAMS, type OpeningsParams } from '@/review/address';
 
 /** A route as far as the address needs it. */
 interface Route {
   readonly key?: string;
-  readonly params?: RawParams<(typeof OPENINGS_PARAMS)[number]>;
+  readonly params?: RawParams<keyof OpeningsParams>;
   readonly state?: Routes;
 }
 
@@ -45,10 +45,10 @@ export function focusedRoute(root: Routes, key: string): Route | undefined {
 export function useOpeningsAddress() {
   const { key } = useRoute();
   const route = useNavigationState((root) => focusedRoute(root, key));
-  const url = useFirstParams(OPENINGS_PARAMS);
+  const url = useLocalSearchParams();
   return {
     entry: route?.key,
-    params: route ? firstParams(OPENINGS_PARAMS, route.params ?? {}) : url,
+    params: firstParams(OPENINGS_PARAMS, route ? (route.params ?? {}) : url),
   };
 }
 

@@ -18,6 +18,7 @@ import {
   addressPlayed,
   addressPly,
   addressSide,
+  clearedParams,
   type OpeningsParams,
   opportunityHref,
   type PlayedGame,
@@ -204,7 +205,7 @@ export function useOpeningsGame(at: Address, entry: string | undefined) {
     else if (sending) {
       const { how, address, ...params } = sending;
       const pathname = address === undefined ? '/' : lessonHref(address);
-      if (how === 'set') router.setParams({ ...CLEARED_START_PARAMS, ...params });
+      if (how === 'set') router.setParams({ ...clearedParams(START_PARAMS), ...params });
       else
         router.replace(params.opportunity === undefined ? pathname : { pathname, params }, AT_ONCE);
     }
@@ -271,9 +272,6 @@ export function useOpeningsGame(at: Address, entry: string | undefined) {
 /** Where `moves` were played, while they are the game played elsewhere (`played`). */
 const playedHere = (played: PlayedGame | undefined, moves: readonly string[]) =>
   played && sameLine(played.moves, moves) ? played : undefined;
-
-/** Every start param cleared, for a set to clear those it doesn't name. */
-const CLEARED_START_PARAMS = Object.fromEntries(START_PARAMS.map((param) => [param, undefined]));
 
 /**
  * The address to send so it follows the game, from the one it is bound for

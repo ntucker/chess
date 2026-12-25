@@ -8,7 +8,7 @@ import { uciLine } from '@/lesson/lesson.fixture';
 import { lessonOf, variationLine } from '@/lesson/openings';
 import { FIXTURE_INDEX } from '@/lesson/openings.fixture';
 import { LessonIndexContext, type LessonId } from '@/resources/lesson';
-import { opportunityHref, START_PARAMS } from '@/review/address';
+import { clearedParams, opportunityHref, START_PARAMS } from '@/review/address';
 import { SettingsProvider, useSettings } from '@/settings/SettingsProvider';
 
 import { type Address, useOpeningsGame } from './useOpeningsGame';
@@ -195,7 +195,7 @@ describe('useOpeningsGame', () => {
     const at = (ply?: number) => opportunityHref('caro-kann', line, 'cue', ply).params;
     // Each write names the game and clears every start param it doesn't name.
     const written = (ply: number) => ({
-      ...Object.fromEntries(START_PARAMS.map((param) => [param, undefined])),
+      ...clearedParams(START_PARAMS),
       ...at(ply),
     });
     const key = `${entry}.0`;
