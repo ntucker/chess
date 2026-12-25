@@ -345,8 +345,9 @@ export const VERTICAL_PAN = (
 ) as ViewStyle;
 
 /**
- * Leaves a part out of the web's scroll anchoring, so a scroll view around it
- * anchors on something else. One inside the part still anchors on what it holds.
+ * Leaves a part and all it holds out of the web's scroll anchoring, so a scroll
+ * view around it anchors on what is beside or around the part. A scroll view
+ * inside the part still anchors on its own content.
  */
 export const NO_SCROLL_ANCHOR = (NARROW_CSS_LOADS ? { overflowAnchor: 'none' } : {}) as ViewStyle;
 
