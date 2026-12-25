@@ -26,6 +26,8 @@ import type { LessonView } from './view';
 const NO_STEPS: ReadonlyMap<Uci, TrapStep> = new Map();
 /** No rows, the same each render. */
 const NO_ROWS: readonly Candidate[] = [];
+/** No set-ups found, the same each render. */
+const NO_SETUPS: readonly SavedSetup[] = [];
 
 /**
  * The steps of the list at `view`'s position, which `line` reaches, each
@@ -33,7 +35,8 @@ const NO_ROWS: readonly Candidate[] = [];
  * those moves that neither the guide nor `top` (Stockfish's rows the list
  * shows) lists, and where the board is in the `opened` guide. None without a
  * `view`; `mode` and `picking` say which show (`listsOpportunities`,
- * `listsOtherSteps`).
+ * `listsOtherSteps`), and `withheld` is a move whose step doesn't show yet,
+ * since it can name the answer to the move ("Then Nxe4!").
  */
 export function useListSteps({
   view,
@@ -43,6 +46,7 @@ export function useListSteps({
   sources,
   opened,
   top = NO_ROWS,
+  withheld,
 }: {
   readonly view: LessonView | undefined;
   readonly line: readonly Uci[];
@@ -53,6 +57,7 @@ export function useListSteps({
   /** The opened opportunity's guide. */
   readonly opened?: OpportunityGuide;
   readonly top?: readonly Candidate[];
+  readonly withheld?: Uci;
 }) {
   const keys = useMemo(() => view?.keys.slice(0, view.ply + 1), [view]);
   const place = useMemo(() => opened && keys && guidePlace(opened, keys), [opened, keys]);
@@ -60,10 +65,11 @@ export function useListSteps({
   const openedSteps = (listsOpportunities(mode) && place?.steps) || NO_STEPS;
   const others = view && listsOtherSteps(mode, picking) ? sources : undefined;
   const cue = view?.cue;
-  const steps = useMemo(
-    () => (others && keys ? opportunitySteps(others, keys, cue, openedSteps, opened) : openedSteps),
-    [others, keys, cue, openedSteps, opened],
-  );
+  const steps = useMemo(() => {
+    const all =
+      others && keys ? opportunitySteps(others, keys, cue, openedSteps, opened) : openedSteps;
+    return withheld === undefined ? all : new Map([...all].filter(([uci]) => uci !== withheld));
+  }, [others, keys, cue, openedSteps, opened, withheld]);
   const rows = useMemo(
     () => (view ? stepRows(view.key, steps, [...view.candidates, ...top]) : NO_ROWS),
     [view, steps, top],
@@ -98,9 +104,6 @@ export function useStepSources(
   return deferred && deferred.lesson === picked ? deferred : undefined;
 }
 
-/** No set-ups found, the same each render. */
-const NO_SETUPS: readonly SavedSetup[] = [];
-
 /**
  * `steps`, the moves' at the board after `line`, with the chance on each that
  * leads to an opportunity (`withChances`), from the opportunity list in
@@ -115,7 +118,12 @@ function useChances(
 ): ReadonlyMap<Uci, TrapStep> {
   const lesson = sources?.lesson;
   const band = sources?.band;
-  const asked = useMemo(() => lesson && { lesson, band, line }, [lesson, band, line]);
+  // Only a move that leads to an opportunity gets one, so without any there is nothing to walk for.
+  const leads = [...steps.values()].some(({ kind }) => kind === 'leads');
+  const asked = useMemo(
+    () => (lesson && leads ? { lesson, band, line } : undefined),
+    [lesson, leads, band, line],
+  );
   const shown = useDeferredValue(asked, undefined);
   const kept = asked && keptOpportunities(asked.lesson, asked.band, asked.line);
   // Walk only once the deferred value catches up with the board: until then it is another position's.

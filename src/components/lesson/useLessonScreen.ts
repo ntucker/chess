@@ -26,7 +26,6 @@ import { guideMarks } from '@/lesson/marks';
 import { lessonsFrom, openingsLesson, pickingMoves, sameLine, startsWith } from '@/lesson/openings';
 import { cueGuide, rowLine, type OpportunityGuide } from '@/lesson/opportunityGuide';
 import {
-  asksShares,
   bandPlayers,
   candidates,
   explorerBand,
@@ -43,8 +42,8 @@ import {
   previewedSetup,
   type NotePlace,
 } from '@/lesson/view';
+import { useListShares } from '@/lichess/useListShares';
 import { rowFamily } from '@/opportunity/families';
-import { useLichessShares } from '@/lichess/useLichessShares';
 import { MAIA_RATINGS } from '@/maia/ratings';
 import type { Cue } from '@/opportunity/cue';
 import { estimatedSetup, sourceShares, playedLesson } from '@/opportunity/saved';
@@ -316,8 +315,7 @@ export function useLessonScreen({
   const {
     heading: sideHeading,
     openings,
-    leadsTo,
-    rejoins,
+    leads,
   } = candidateWords({
     lesson,
     index,
@@ -376,9 +374,7 @@ export function useLessonScreen({
     ? {
         ...rowProps,
         ...sideHeading,
-        // At the start each move's opening is the point; later the idea card names it.
-        leadsAlways: picking,
-        leadsTo,
+        ...leads(true),
         candidates: guidance.candidates,
         // Inside the guide, Stockfish's rows are at most its best (`listedEngineMoves`).
         engineBest: guidance.top.at(0),
@@ -394,9 +390,7 @@ export function useLessonScreen({
           ...rowProps,
           // Before Stockfish lists any, the opportunities' moves are the side's own.
           ...(guidance.top.length ? { heading: 'top moves', owner: 'Stockfish' } : sideHeading),
-          // No idea card names where the row pointed at leads.
-          leadsAlways: true,
-          leadsTo: rejoins,
+          ...leads(false),
           candidates: guidance.top,
           rare: [],
           rareShown: false,
@@ -410,18 +404,14 @@ export function useLessonScreen({
   const listed = list ? shownRows(list) : [];
   const loadingMove =
     loading && listed.some(({ move }) => move.uci === pendingMove) ? pendingMove : undefined;
-  // With a lichess account, the shares of rows the lesson counts no games for
-  // (Stockfish's, the opportunities', a lone guide move's), asked at the board's
-  // position where the list would show them. The openings being picked list
-  // without counts, in the index's order (`withOpenings`), so none is asked there;
-  // nor, in a picked lesson, before the deferred `stepSources` say which rows are
-  // traps' counted replies.
-  const stepsIn = !picked || stepSources !== undefined;
-  const live = useLichessShares(
-    shownLine,
-    explorerBand(opponent),
-    !picking && stepsIn && asksShares(listed, guidance.steps),
-  );
+  const live = useListShares({
+    line: shownLine,
+    opponent,
+    picking,
+    stepsReady: !picked || stepSources !== undefined,
+    rows: listed,
+    steps: guidance.steps,
+  });
   const moves: LessonScreenModel['moves'] = list && { ...list, loadingMove, live };
 
   const { pastGuide, news, ...headline } = describeStatus(view, {
@@ -507,7 +497,7 @@ export function useLessonScreen({
       ? {
           lesson,
           title: preview ? `If ${preview.san}` : 'The idea',
-          leadsTo: preview && leadsTo(preview),
+          leadsTo: preview && leads(true).leadsTo(preview),
           empty: preview && noNotesText(preview.san, guidance.verdicts?.get(preview.move.uci)),
           notes: guidance.notes,
           learner,

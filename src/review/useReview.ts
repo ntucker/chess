@@ -22,19 +22,11 @@ import { guideList } from '@/lesson/guideList';
 import { shownRows, verdictSearch } from '@/lesson/guidance';
 import type { Lesson, PositionKey, Uci } from '@/lesson/lesson';
 import { isPicking } from '@/lesson/openings';
-import {
-  asksShares,
-  bookMoves,
-  bookMovesAt,
-  type Candidate,
-  explorerBand,
-  lineKeys,
-  opponentBand,
-} from '@/lesson/select';
+import { bookMoves, bookMovesAt, type Candidate, lineKeys, opponentBand } from '@/lesson/select';
 import { useListSteps, useStepSources } from '@/lesson/useListSteps';
 import { useRowVerdicts } from '@/lesson/useRowVerdicts';
 import { lessonView } from '@/lesson/view';
-import { useLichessShares } from '@/lichess/useLichessShares';
+import { useListShares } from '@/lichess/useListShares';
 import { playedLesson, type SavedSetup } from '@/opportunity/saved';
 import { touched, type SavedProgress } from '@/progress/progress';
 import {
@@ -584,11 +576,12 @@ export type Review = ReturnType<typeof useReview>;
  * (`guideList`), as the lesson lists it there: its rows judged by Stockfish
  * (`useRowVerdicts`, from `before`, that position's final analysis), said
  * what they do for the opportunities of the `shipped` lesson and the
- * learner's `saved` set-ups (`useListSteps`), and marked by the learner's
+ * learner's `saved` set-ups (`useListSteps`; the set-up finder runs only in
+ * the lesson, so its unsaved finds are left out), and marked by the learner's
  * `progress`, its rare rows shown where it lists the position `rareAt`; none
  * without a `theory`. `lesson` is as the lesson screen plays it
  * (`playedLesson`). `answerHidden`: the review still hides the answer to the
- * move, the next moment's.
+ * move, the next moment's, so the list leaves out what the move does.
  */
 function useShownTheory({
   lesson,
@@ -632,7 +625,14 @@ function useShownTheory({
   );
   const picking = !!lesson && isPicking(index, lesson.side, line);
   const sources = useStepSources(shipped, shipped && opponentBand(shipped, opponent), saved);
-  const { steps, stepRows } = useListSteps({ view, line, mode: 'explore', picking, sources });
+  const { steps, stepRows } = useListSteps({
+    view,
+    line,
+    mode: 'explore',
+    picking,
+    sources,
+    withheld: answerHidden ? moves[at] : undefined,
+  });
   const verdicts = useRowVerdicts(
     line,
     view ? [...view.candidates, ...stepRows] : NO_ROWS,
@@ -650,11 +650,11 @@ function useShownTheory({
             line,
             learner,
             opponent,
+            picking,
             switches: settings,
             progress,
             verdicts,
             played: moves[at],
-            answerHidden,
             steps,
             stepRows,
           })
@@ -666,35 +666,33 @@ function useShownTheory({
       line,
       learner,
       opponent,
+      picking,
       settings,
       progress,
       verdicts,
       moves,
       at,
-      answerHidden,
       steps,
       stepRows,
     ],
   );
   // The rows Stockfish doesn't list there, judged where they lead once that is searched.
   const rareShown = list !== undefined && list.position === rareAt;
-  // As the lesson asks for the shares its list lacks: once `sources` say which rows are
-  // traps' counted replies, and not where the openings are picked.
-  const live = useLichessShares(
+  const live = useListShares({
     line,
-    explorerBand(opponent),
-    !!list &&
-      !picking &&
-      sources !== undefined &&
-      asksShares(shownRows({ ...list, rareShown }), list.steps),
-  );
+    opponent,
+    picking,
+    stepsReady: sources !== undefined,
+    rows: list ? shownRows({ ...list, rareShown }) : NO_ROWS,
+    steps: list?.steps,
+  });
   const shown = useMemo(
     () =>
       theory && {
         departure: theory.departure,
         step: ply > 0 ? theory.steps[ply - 1] : undefined,
         list,
-        /** The shares asked for where the list's rows lack them (`useLichessShares`). */
+        /** The shares asked for where the list's rows lack them (`useListShares`). */
         live,
         /** Whether `list` shows its rare rows (`showRare`). */
         rareShown,

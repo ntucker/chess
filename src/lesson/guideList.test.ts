@@ -33,6 +33,7 @@ const guideListAt = (
     line,
     learner,
     opponent: 1500,
+    picking: false,
     switches: SWITCHES,
     progress,
     verdicts: new Map(),
@@ -107,13 +108,6 @@ describe('guideList', () => {
     expect(listAt(ADVANCE_LINE, { learner: 'white' }).trapsBy).toBe('black');
   });
 
-  it("leaves out the played move's step while the review hides the answer to it", () => {
-    const at = (answerHidden: boolean) =>
-      listAt(ADVANCE_LINE, { steps: STEPS, played: C5, answerHidden }).steps;
-    expect(at(false)?.has(C5)).toBe(true);
-    expect([...at(true)!.keys()]).toEqual([H6]);
-  });
-
   it("past the guide's moves lists only the opportunities' rows, and nothing without any", () => {
     // 3...h6 leaves the guide; 4.Nf3 there.
     const line = uciLine(...ADVANCE, 'h6');
@@ -125,6 +119,7 @@ describe('guideList', () => {
     expect(list.stepRows).toEqual(rows);
     // Not "Leaves the guide", which it already has.
     expect(list.leadsTo(rows[0])).toBeUndefined();
+    expect(list.leadsAlways).toBe(true);
     expect(guideListAt(line)).toBeUndefined();
   });
 
@@ -139,6 +134,8 @@ describe('guideList', () => {
       picking: false,
     });
     const list = listAt(ADVANCE_LINE);
-    expect(list.candidates.map(list.leadsTo)).toEqual(list.candidates.map(words.leadsTo));
+    expect(list.candidates.map(list.leadsTo)).toEqual(
+      list.candidates.map(words.leads(true).leadsTo),
+    );
   });
 });

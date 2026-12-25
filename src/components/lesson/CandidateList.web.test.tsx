@@ -282,7 +282,7 @@ describe('CandidateList', () => {
         );
         expect(labels[0]).toContain('Black sets Pin that backfires next');
         expect(labels[1]).toContain("Black's answer mates");
-        expect(host.textContent).toContain("one of Black's sets the trap");
+        expect(host.textContent).toContain("one of Black's moves sets the trap");
       },
     );
   });

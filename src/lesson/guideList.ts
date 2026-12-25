@@ -14,7 +14,7 @@ import { candidateWords } from './candidateWords';
 import { guidance, type GuidanceInput, type LessonSwitches } from './guidance';
 import type { Lesson, Uci } from './lesson';
 import { listMarks } from './marks';
-import { isPicking, type LessonIndex } from './openings';
+import type { LessonIndex } from './openings';
 import { shareSource } from './select';
 import type { LessonView } from './view';
 
@@ -24,9 +24,8 @@ import type { LessonView } from './view';
  * Stockfish's `verdicts` on its rows (`useRowVerdicts`). `lesson` is as the
  * lesson screen plays it, with the other openings' first moves
  * (`withOpenings`). `played`, the move a reviewed game played there, is
- * marked, and listed with the common rows even where rare (`guidance`); its
- * own step is left out while the review still hides the answer to it
- * (`answerHidden`), which the step can name ("Then Nxe4!"). `steps` and
+ * marked, and listed with the common rows even where rare (`guidance`).
+ * `picking`: the moves there pick the opening (`isPicking`). `steps` and
  * `stepRows` are what the moves do for the opportunities (`useListSteps`):
  * past the guide's moves only those rows list, and undefined where none do.
  */
@@ -37,11 +36,11 @@ export function guideList({
   line,
   learner,
   opponent,
+  picking,
   switches,
   progress,
   verdicts,
   played,
-  answerHidden = false,
   steps,
   stepRows,
 }: {
@@ -51,13 +50,12 @@ export function guideList({
   readonly line: readonly Uci[];
   readonly learner: Color;
   readonly opponent: Opponent;
+  readonly picking: boolean;
   readonly switches: LessonSwitches;
   readonly progress: SavedProgress;
   readonly verdicts: ReadonlyMap<Uci, EngineVerdict>;
   readonly played?: Uci;
-  readonly answerHidden?: boolean;
 } & Pick<GuidanceInput, 'steps' | 'stepRows'>) {
-  const picking = isPicking(index, lesson.side, line);
   const shown = guidance({
     view,
     mode: 'explore',
@@ -65,11 +63,11 @@ export function guideList({
     picking,
     engine: { verdicts },
     played,
-    steps: answerHidden && played !== undefined ? without(steps, played) : steps,
+    steps,
     stepRows,
   });
   if (!shown.candidates.length && !shown.stepRows.length) return undefined;
-  const { heading, leadsTo, rejoins } = candidateWords({
+  const { heading, leads } = candidateWords({
     lesson,
     index,
     view,
@@ -79,6 +77,7 @@ export function guideList({
   });
   return {
     ...heading,
+    ...leads(shown.candidates.length > 0),
     position: view.key,
     played,
     candidates: shown.candidates,
@@ -92,16 +91,8 @@ export function guideList({
     trapsBy: learner === lesson.side ? undefined : lesson.side,
     shareTip: shareSource(lesson, opponent),
     marks: listMarks({ lesson, index, line, progress, view, picking }),
-    // As the lesson says it: a row past the guide's moves can only lead back into it.
-    leadsTo: shown.candidates.length ? leadsTo : rejoins,
-    // At the start each move's opening is the point, as the lesson shows it.
-    leadsAlways: picking,
   };
 }
 
 /** A position's list: what `guideList` returns where it lists any move. */
 export type GuideList = NonNullable<ReturnType<typeof guideList>>;
-
-/** `steps` but `uci`'s. */
-const without = (steps: GuidanceInput['steps'], uci: Uci) =>
-  steps && new Map([...steps].filter(([move]) => move !== uci));

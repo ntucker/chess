@@ -36,12 +36,15 @@ export function trapWords(by?: Color) {
     /** The caption of a move after which the next sets the trap `name`. */
     setsNext: (name: string) => `${side ? `${side} sets` : 'You set'} ${name} next`,
     /** That move's check, in its tooltip. */
-    next: `The set-up is done: after this move, one of ${side ? `${side}'s` : 'yours'} sets the trap.`,
+    next: `The set-up is done: after this move, one of ${side ? `${side}'s moves` : 'yours'} sets the trap.`,
     /** The chance of getting to a trap after a move (`withChances`), in its tooltip. */
-    afterMove: `After this move: how often the game then reaches a position where one of this lesson's traps is set, if ${side ? `${side} keeps` : 'you keep'} playing for them. Set means ${rival} can make the mistake there, not that they do. It counts how often ${by ? `${rival} plays` : 'opponents play'} the moves that follow, not how often this move is played, so it can be higher than this move's own share of games.`,
+    afterMove: `After this move: how often the game then reaches a position where one of this lesson's traps is set, if ${side ? `${side} keeps` : 'you keep'} playing for them. Set means ${rival} can make the mistake there, not that they do. It counts how often ${side ? `${rival} plays` : 'opponents play'} the moves that follow, not how often this move is played, so it can be higher than this move's own share of games.`,
     mates: `${side ? `${side}'s` : 'Your'} answer mates`,
   };
 }
+
+/** What `trapWords` says, of one side's traps. */
+export type TrapWords = ReturnType<typeof trapWords>;
 
 /** An opportunity's three meters, left to right: each column's icon, and what it shows in its tooltip. */
 export const COLUMNS = [

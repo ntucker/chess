@@ -19,8 +19,8 @@ import {
 } from 'react';
 import { Text as Span, StyleSheet, View, type ViewStyle } from 'react-native';
 
-import { candidateTone } from '@/lesson/drawings';
 import type { Color } from '@/game/replay';
+import { candidateTone } from '@/lesson/drawings';
 import { shownRows } from '@/lesson/guidance';
 import type { PositionKey, Uci } from '@/lesson/lesson';
 import type { TrapStep } from '@/lesson/opportunityGuide';
@@ -41,7 +41,14 @@ import { toneColors } from '@/theme/drawingTones';
 import { qualityLooks } from '@/theme/moveQuality';
 import { listed } from '@/words';
 
-import { BEST_DEFENCE, MATE_MARK, SET_UP, spokenSetUpAfter, trapWords } from './OpportunityMeters';
+import {
+  BEST_DEFENCE,
+  MATE_MARK,
+  SET_UP,
+  spokenSetUpAfter,
+  type TrapWords,
+  trapWords,
+} from './OpportunityMeters';
 import { MarkLegend, MarkSlot, SPOKEN_MARKS } from './ProgressMark';
 import { LOADING } from './status';
 import { Icon } from '@/components/Icon';
@@ -229,6 +236,7 @@ export function CandidateList({
     rows.map(({ move }) => marks.get(move.uci)).filter((mark) => mark !== undefined),
   );
   const compact = density === 'compact';
+  const words = trapWords(trapsBy);
   // Each source's tip once, on its first share: on every row it would repeat to screen
   // readers. A comfortable list's heading already says its own (a compact one has none).
   const rowTip = (index: number) => {
@@ -254,7 +262,7 @@ export function CandidateList({
             verdict={verdicts?.get(candidate.move.uci)}
             opportunity={opportunities?.has(candidate.move.uci) ?? false}
             step={steps?.get(candidate.move.uci)}
-            trapsBy={trapsBy}
+            words={words}
             pointed={candidate.move.uci === pointed}
             loading={candidate.move.uci === loadingMove}
             played={candidate.move.uci === played}
@@ -379,8 +387,8 @@ interface RowProps {
   readonly opportunity: boolean;
   /** What its move does in an opened guide's trap. */
   readonly step?: TrapStep;
-  /** Whose trap that is, where not the learner's. */
-  readonly trapsBy?: Color;
+  /** What its caption and tooltips say of that step. */
+  readonly words: TrapWords;
   /** The move a reviewed game played here. */
   readonly played: boolean;
   readonly pointed: boolean;
@@ -419,7 +427,7 @@ function Row({
   verdict,
   opportunity: listed,
   step,
-  trapsBy,
+  words,
   pointed,
   loading,
   played,
@@ -448,7 +456,6 @@ function Row({
   const cost = opportunity && !mates ? mistakeCost(reply, verdict) : undefined;
   // Said in the badge's tooltip, not on the row, whose numbers are pawns and shares.
   const costWords = cost === undefined ? undefined : costTip(cost);
-  const words = trapWords(trapsBy);
   const stepped = step && stepCaption(step, words);
   // Once the move is played, the chance of getting to a trap; 'done' where the
   // learner's next move sets one, which shows a check instead.
@@ -790,7 +797,7 @@ function mistakeCost(
  * trap"; after a reply, the learner's answer ("Then Nxe4!" after a mistake);
  * the answer "punishes Bg5", or "keeps the trap" after a move that wasn't one.
  */
-function stepCaption(step: TrapStep, words: ReturnType<typeof trapWords>): string | undefined {
+function stepCaption(step: TrapStep, words: TrapWords): string | undefined {
   switch (step.kind) {
     case 'leads': {
       if (step.next) return words.setsNext(step.name ?? 'a trap');
