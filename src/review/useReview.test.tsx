@@ -267,12 +267,16 @@ describe('useReview', () => {
     const listed = () => reviews.at(-1)!.theory!.list!;
     const rows = listed().candidates.map(({ move }) => move.uci);
     expect(rows).toContain('e4e5');
+    const before = moves.slice(0, 4);
+    // The lesson's list judged it otherwise, among its other rows.
+    await storeAnalysis(controllers[0], before, listing(['e4e5', 0.5]), movesSearch(['e4e5']));
     await finalOf(moves, 4, ['h2h3', 0.5], ['a2a3', 0.5], ['h2h4', 0.5]);
     await finalOf(moves, 5, ['c7c5', 0.3]);
     expect(listed().verdicts?.get('e4e5')?.quality).toBe('blunder');
-    expect(
-      searched.filter((search) => search.includes('only') && search.includes('e4e5 ')),
-    ).toEqual([]);
+    const others = movesSearch(rows.filter((uci) => uci !== 'e4e5')).only;
+    expect(searched.filter((search) => search.includes('only'))).toEqual([
+      searchedAs(before, others),
+    ]);
   });
 
   it("judges the guide's rows once the search before the move is final", async () => {

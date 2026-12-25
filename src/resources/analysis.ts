@@ -152,7 +152,9 @@ export function recordsOf(search: AnalysisSearch, line: readonly string[], analy
  * Tells `watcher` how `search` judges the position after `line`: each deeper
  * depth of Stockfish's or Patricia's search, then its final one (`UciEngine.watch`). Maia
  * and a finished game (scored by its result: 1, 0.5 or 0) answer final at
- * once. Returns a function that stops watching.
+ * once; a drawn game's result scores none of the moves still legal there, so
+ * a search of only some is run all the same. Returns a function that stops
+ * watching.
  */
 function watchAnalysis(
   search: AnalysisSearch,
@@ -163,7 +165,8 @@ function watchAnalysis(
   const { result } = lastPosition(line);
   const { engine, ...own } = searchParts(search);
   const asked = { ...options, ...own };
-  if (engine === 'stockfish' && !result) return liteStockfish.watch(line, watcher, asked);
+  if (engine === 'stockfish' && (!result || own.only))
+    return liteStockfish.watch(line, watcher, asked);
   if (engine === 'patricia' && !result)
     return patricia.watch(line, watcher, { ...asked, nodes: CANDIDATE_NODES });
   let watching = true;
@@ -284,13 +287,13 @@ export function useAnalysis(
   return useQuery(PositionAnalysis, ...(line ? [analysisKey(engine, line)] : [null]));
 }
 
-/** `search`'s analysis of the position after each of `lines`, as far as the store has it. */
+/** `engine`'s analysis of the position after each of `lines`, as far as the store has it. */
 export const storedAnalyses = (
   ctrl: Controller,
-  search: AnalysisSearch,
+  engine: EvaluationEngine,
   lines: readonly (readonly string[])[],
   state: State<unknown>,
-) => lines.map((line) => ctrl.get(PositionAnalysis, analysisKey(search, line), state));
+) => lines.map((line) => ctrl.get(PositionAnalysis, analysisKey(engine, line), state));
 
 /** Each record `search` of the position after `line` fills (`recorded`), as far as the store has it. */
 const storedRecords = (

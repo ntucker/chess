@@ -235,6 +235,21 @@ describe('AnalysisManager', () => {
     engine.detach();
   });
 
+  it('searches only some moves of a drawn game, whose result scores none of them', async () => {
+    const { controller, sent, engine } = setUp();
+    const back = ['g1f3', 'g8f6', 'f3g1', 'f6g8'];
+    const drawn = [...back, ...back];
+    expect(await controller.fetch(getAnalysis, 'stockfish', drawn)).toMatchObject({ final: true });
+    const search = movesSearch(['d2d4']);
+    controller.subscribe(getAnalysis, search, drawn);
+    await waitForSearch(sent, drawn.join(' '));
+    engine.receive('info depth 12 multipv 1 score cp 20 nodes 9000 pv d2d4');
+    engine.receive('bestmove d2d4');
+    expect(searchState(controller, search, drawn, controller.getState())).toBe('final');
+    controller.unsubscribe(getAnalysis, search, drawn);
+    engine.detach();
+  });
+
   it('searches a position ranking its own number of moves into a record of its own, behind, and retries it once it gave up', async () => {
     const { controller, sent, engine, stored } = setUp();
     const wide = { engine: 'stockfish', ranks: 5 } as const;

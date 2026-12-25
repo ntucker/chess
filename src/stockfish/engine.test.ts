@@ -90,6 +90,13 @@ describe('Stockfish', () => {
     expect(lines.at(-1)?.uci).toBe('c4f7');
   }, 30_000);
 
+  it('ranks the moves it is asked about where the game is drawn by repetition', async () => {
+    const back = ['g1f3', 'g8f6', 'f3g1', 'f6g8'];
+    const { lines } = await liteStockfish.analysis([...back, ...back], { only: ['d2d4', 'f2f3'] });
+    expect(lines.map(({ uci }) => uci)).toEqual(['d2d4', 'f2f3']);
+    expect(lines[1].evaluation.score).toBeLessThan(lines[0].evaluation.score);
+  }, 30_000);
+
   it('scores a finished game, with no move', async () => {
     // Fool's mate: White is mated.
     const mated = await liteStockfish.analysis(['f2f3', 'e7e5', 'g2g4', 'd8h4']);
