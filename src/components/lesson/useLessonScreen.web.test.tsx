@@ -1151,8 +1151,10 @@ describe('useLessonScreen', () => {
     openedAs('all');
     await act(async () => shown().settings.onMode('practice'));
     expect(practiced().map(({ san }) => san)).toEqual(['Be2', 'h3', 'Bg5', 'Be3']);
-    // Not its name nor its idea, which give the trap away.
-    expect(Object.keys(openedAs('branches').guide)).toEqual(['key', 'entering']);
+    // Not its name, its idea or what answers a reply, which give the trap away.
+    const { guide, replies } = openedAs('branches');
+    expect(Object.keys(guide)).toEqual(['key', 'entering']);
+    for (const reply of replies) expect(Object.keys(reply)).toEqual(['id', 'move', 'share']);
     await act(async () => shown().header.onRestart!());
     const picked = uciLine(...BC5).slice(0, pickingMoves(FIXTURE_INDEX, 'black', uciLine(...BC5)));
     expect(picked.length).toBeGreaterThan(0);

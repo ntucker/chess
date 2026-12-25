@@ -86,7 +86,7 @@ export function opportunityRows(
   const listed = new Set(
     ofLesson.flatMap((row) => [row, ...row.nested]).map((row) => row.setup.at),
   );
-  const own = new Map(ownSetups(saved, found).map((each) => [savedKey(each.setup), each]));
+  const own = ownSetups(saved, found);
   const unlisted = [...own.values()].filter(({ setup }) => !listed.has(savedKey(setup)));
   const withOwn = <Row extends OpportunityRow>(row: Row): Row =>
     listing(row, own.get(row.setup.at));

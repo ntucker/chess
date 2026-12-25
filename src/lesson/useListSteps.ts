@@ -109,7 +109,7 @@ export function useStepSources(
 ): StepSources | undefined {
   const sources = useMemo(() => {
     if (!shipped) return undefined;
-    const guides = ownSetups(saved, found).map(({ setup }) => savedGuide(setup));
+    const guides = [...ownSetups(saved, found).values()].map(({ setup }) => savedGuide(setup));
     return { lesson: shipped, band, guides };
   }, [shipped, band, saved, found]);
   // From null: React doesn't defer to an undefined start.

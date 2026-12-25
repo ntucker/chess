@@ -234,7 +234,7 @@ describe('estimatedSetup and withMeasure', () => {
 describe('ownSetups', () => {
   it('has a set-up both saved and found once, as saved', () => {
     const other: SavedSetup = { ...OFF_GUIDE, line: OFF_GUIDE.line.slice(0, 4) };
-    expect(ownSetups([COUNTED], [OFF_GUIDE, other])).toEqual([
+    expect([...ownSetups([COUNTED], [OFF_GUIDE, other]).values()]).toEqual([
       { from: 'saved', setup: COUNTED },
       { from: 'found', setup: other },
     ]);

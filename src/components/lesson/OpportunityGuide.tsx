@@ -11,6 +11,7 @@ import { useSpokenHint } from '@/components/SpokenHint';
 import { Tip } from '@/components/Tip';
 import { useCloseKeys } from '@/components/useCloseKeys';
 import { type Color, colorName, shownMove } from '@/game/replay';
+import type { Branch } from '@/lesson/guideWalk';
 import type { Note, Uci } from '@/lesson/lesson';
 import type { MeterValues } from '@/lesson/opportunities';
 import {
@@ -86,7 +87,7 @@ interface Whole {
 interface Branches {
   readonly shown: 'branches';
   /** The replies a run passes (`countedBranches`), listed with their marks. */
-  readonly replies: readonly GuideReply[];
+  readonly replies: readonly Branch[];
   /** Whether a closer look found no trap here, which gives no answer away. */
   readonly noTrap: boolean;
 }
@@ -420,7 +421,7 @@ function BranchRow({
   progress,
   markSlot,
 }: {
-  readonly reply: GuideReply;
+  readonly reply: Branch;
   readonly progress?: Mark;
   readonly markSlot: boolean;
 }) {
