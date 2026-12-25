@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { type Color, colorName } from '@/game/replay';
 import type { Lesson } from '@/lesson/lesson';
-import type { Playback } from '@/lesson/useLesson';
+import type { Playback } from '@/lesson/usePlayback';
 import type { LandedTrap } from '@/lesson/view';
 
 import { PastNote } from './IdeaCard';

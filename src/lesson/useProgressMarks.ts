@@ -1,0 +1,82 @@
+import { useController, useSuspense } from '@data-client/react';
+import { use, useEffect, useMemo } from 'react';
+
+import { hasMark, marksOf, UNTOUCHED } from '@/progress/progress';
+import { LessonIndexContext } from '@/resources/lesson';
+import { addMark, getProgress } from '@/resources/progress';
+
+import { linePlace } from './cleanRun';
+import type { Lesson, Uci } from './lesson';
+import { earnedMark, listMarks } from './marks';
+import { sideLessons } from './openings';
+import type { ModeState } from './practice';
+import type { LessonView } from './view';
+
+/**
+ * The learner's progress in `lesson`, read from what is saved, and earned as
+ * the board shows each position (`view`, after `line`). `walk` is the opened
+ * guide's, whose marks are those of every lesson of its side with
+ * `walkAnywhere` (`useLesson`).
+ */
+export function useProgressMarks({
+  lesson,
+  walk,
+  walkAnywhere,
+  view,
+  line,
+  picking,
+  mode,
+}: {
+  readonly lesson: Lesson;
+  readonly walk: Lesson | undefined;
+  readonly walkAnywhere: boolean;
+  readonly view: LessonView;
+  readonly line: readonly Uci[];
+  readonly picking: boolean;
+  readonly mode: ModeState;
+}) {
+  const ctrl = useController();
+  const index = use(LessonIndexContext);
+  const everyProgress = useSuspense(getProgress);
+  const progress = everyProgress[lesson.id] ?? UNTOUCHED;
+  const walkProgress = useMemo(
+    () => (walkAnywhere ? marksOf(everyProgress, sideLessons(index, lesson.side)) : progress),
+    [walkAnywhere, everyProgress, index, lesson.side, progress],
+  );
+  const played = lesson === walk ? walkProgress : progress;
+
+  // The board's position earns its mark once it shows. An effect, since a
+  // position shows by many events (a move, a step, the opponent's reply, a
+  // mode change), and showing it is what earns the mark. Where the openings
+  // are picked earns none: its rows are other lessons' (below).
+  // In Explore, a guide's position past the lesson's lines is the walk's.
+  const { key } = view;
+  const place = view.place === 'beyond' && walk ? linePlace(walk, key) : view.place;
+  const earned = picking ? undefined : earnedMark(place, mode);
+  useEffect(() => {
+    // addMark keeps a mark already there; checking first skips the request.
+    if (earned && !hasMark(progress, earned, key)) {
+      // Saving can't fail beyond storage being blocked, which addMark already allows for.
+      ctrl.fetch(addMark, { lesson: lesson.id, mark: earned, key }).catch(() => {});
+    }
+  }, [ctrl, earned, key, lesson.id, progress]);
+
+  // Where the openings are picked, each row is marked from its lessons'
+  // progress and the line ends the index lists, so no lesson loads for it.
+  const marks = useMemo(() => {
+    // In a guide's walk its marks from its side's lessons stand for the lesson's (`walkAnywhere`).
+    const marked = { ...everyProgress, [lesson.id]: played };
+    return listMarks({ lesson, index, line, progress: marked, view, picking });
+  }, [picking, index, everyProgress, played, lesson, view, line]);
+
+  return {
+    /** The lesson's saved progress marks. */
+    progress,
+    /** The marks of the opened guide's walk. */
+    walkProgress,
+    /** The marks of what the game plays: `walkProgress` in the guide's walk, else `progress`. */
+    played,
+    /** Each candidate row's progress mark, by its move (`listMarks`). */
+    marks,
+  };
+}
