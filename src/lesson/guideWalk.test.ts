@@ -58,7 +58,16 @@ describe('guideWalk', () => {
     const at = keyAfter(...BC5, 'Be2', 'h5');
     expect(STAFFORD.positions[at].moves.length).toBeGreaterThan(0);
     expect(linePlace(WALK, at)).toBe('end');
-    expect(WALK.positions[at]).toEqual({ ...STAFFORD.positions[at], moves: [] });
+    const { variation, notes, games } = STAFFORD.positions[at];
+    expect(WALK.positions[at]).toEqual({ variation, notes, games, moves: [] });
+  });
+
+  it("keeps only the fields a run reads of the lesson's positions: not 5…Bc5's `setup`", () => {
+    expect(STAFFORD.positions[GUIDE.key].setup).toBeDefined();
+    const kept = new Set(
+      Object.values(WALK.positions).flatMap((position) => Object.keys(position)),
+    );
+    expect([...kept].sort()).toEqual(['games', 'moves', 'notes', 'variation']);
   });
 
   it('keeps a move the lesson books a book move: 6.Bg5 Nxe4', () => {
@@ -172,6 +181,18 @@ describe("a walk's notes", () => {
     expect(notesAfter(caroWalk, e5).flatMap(({ ideas = [] }) => ideas)).toContainEqual(
       expect.objectContaining({ type: 'trap', moves: dxe5 }),
     );
+  });
+});
+
+describe("a walk's marks", () => {
+  it('cue a stored line only as far as the walk plays it: 4…exd5? 5.e5 in the London, where the walk goes on 5…d4, not 5…Ne4', () => {
+    const london = readShippedLesson('london');
+    const e4 = ['d4', 'c5', 'd5', 'Nf6', 'Nc3', 'e6', 'e4'];
+    const set = [...e4, 'exd5', 'e5', 'd4', 'exf6'];
+    const walk = guideWalk(london, opportunityGuide(london, keyAfter(...set), 0)!);
+    const cued = (lesson: Lesson) => viewAfter(lesson, [...e4, 'exd5']).cue?.line;
+    expect(cued(london)).toEqual(uciLine(...e4, 'exd5', 'e5', 'Ne4', 'Nxd5').slice(e4.length));
+    expect(cued(walk)).toEqual(uciLine(...e4, 'exd5', 'e5').slice(e4.length));
   });
 });
 

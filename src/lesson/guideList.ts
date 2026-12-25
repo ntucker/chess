@@ -10,11 +10,11 @@ import type { Color } from '@/game/replay';
 import type { Opponent } from '@/opponent/opponent';
 import type { SavedProgress } from '@/progress/progress';
 
-import { candidateWords } from './candidateWords';
-import { guidance, type LessonSwitches } from './guidance';
+import { type CandidateWords, candidateWords } from './candidateWords';
+import { guidance, type GuidanceInput, type LessonSwitches } from './guidance';
 import type { Lesson, Uci } from './lesson';
 import { listMarks } from './marks';
-import { isPicking, type LessonIndex } from './openings';
+import type { LessonIndex } from './openings';
 import { shareSource } from './select';
 import type { LessonView } from './view';
 
@@ -25,6 +25,9 @@ import type { LessonView } from './view';
  * lesson screen plays it, with the other openings' first moves
  * (`withOpenings`). `played`, the move a reviewed game played there, is
  * marked, and listed with the common rows even where rare (`guidance`).
+ * `picking`: the moves there pick the opening (`isPicking`). `steps` and
+ * `stepRows` are what the moves do for the opportunities (`useListSteps`):
+ * past the guide's moves only those rows list, and undefined where none do.
  */
 export function guideList({
   lesson,
@@ -33,10 +36,13 @@ export function guideList({
   line,
   learner,
   opponent,
+  picking,
   switches,
   progress,
   verdicts,
   played,
+  steps,
+  stepRows,
 }: {
   readonly lesson: Lesson;
   readonly index: LessonIndex;
@@ -44,12 +50,12 @@ export function guideList({
   readonly line: readonly Uci[];
   readonly learner: Color;
   readonly opponent: Opponent;
+  readonly picking: boolean;
   readonly switches: LessonSwitches;
   readonly progress: SavedProgress;
   readonly verdicts: ReadonlyMap<Uci, EngineVerdict>;
   readonly played?: Uci;
-}) {
-  const picking = isPicking(index, lesson.side, line);
+} & Pick<GuidanceInput, 'steps' | 'stepRows'>) {
   const shown = guidance({
     view,
     mode: 'explore',
@@ -57,10 +63,20 @@ export function guideList({
     picking,
     engine: { verdicts },
     played,
+    steps,
+    stepRows,
   });
-  const { heading, leadsTo } = candidateWords({ lesson, index, view, line, learner, picking });
+  if (!shown.candidates.length && !shown.stepRows.length) return undefined;
+  const { heading, inGuide, offGuide } = candidateWords({
+    lesson,
+    index,
+    view,
+    line,
+    learner,
+    picking,
+  });
   return {
-    ...heading,
+    ...(shown.candidates.length ? { ...heading, ...inGuide } : { ...TRAPS_HEADING, ...offGuide }),
     position: view.key,
     played,
     candidates: shown.candidates,
@@ -68,13 +84,17 @@ export function guideList({
     main: shown.main,
     verdicts: shown.verdicts,
     opportunities: shown.opportunities,
+    steps: shown.steps,
+    stepRows: shown.stepRows,
+    // Whose traps the steps serve, where not the learner's.
+    trapsBy: learner === lesson.side ? undefined : lesson.side,
     shareTip: shareSource(lesson, opponent),
     marks: listMarks({ lesson, index, line, progress, view, picking }),
-    leadsTo,
-    // At the start each move's opening is the point, as the lesson shows it.
-    leadsAlways: picking,
   };
 }
 
-/** A position's list: what `guideList` returns. */
-export type GuideList = ReturnType<typeof guideList>;
+/** Past the guide's moves: the rows are only those a trap counts, not a side's likely ones. */
+const TRAPS_HEADING: CandidateWords['heading'] = { heading: "Moves in the lesson's traps" };
+
+/** A position's list: what `guideList` returns where it lists any move. */
+export type GuideList = NonNullable<ReturnType<typeof guideList>>;

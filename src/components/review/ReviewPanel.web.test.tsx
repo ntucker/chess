@@ -507,6 +507,9 @@ describe('ReviewPanel against the guide', () => {
     main: candidates[0],
     verdicts: undefined,
     opportunities: new Set(),
+    steps: undefined,
+    stepRows: [],
+    trapsBy: undefined,
     shareTip: undefined,
     marks: new Map(),
     leadsTo: () => undefined,
@@ -517,6 +520,7 @@ describe('ReviewPanel against the guide', () => {
     departure: { kind: 'left', ply: 2 },
     step: 'left',
     list: listOf('White', candidate('g1f3', 'Nf3', true), candidate('b1c3', 'Nc3')),
+    live: undefined,
     rareShown: false,
   };
 
@@ -526,6 +530,22 @@ describe('ReviewPanel against the guide', () => {
       expect(button(host, /^Nf3, Book/)).toBeDefined();
       expect(button(host, /^Nc3/)).toBeDefined();
       expect(button(host, /^Qh5, .*Left the guide here\./)).toBeDefined();
+    });
+  });
+
+  it("lists the opportunities' moves with what they do, past the guide too", () => {
+    const theory: Theory = {
+      ...LEFT_AT_QH5,
+      step: 'out',
+      list: {
+        ...listOf('White'),
+        main: undefined,
+        steps: new Map([['g1f3', { kind: 'enters' }]]),
+        stepRows: [candidate('g1f3', 'Nf3')],
+      },
+    };
+    render(review(3, [0, 1, 2, 3], { theory }), (host) => {
+      expect(button(host, /^Nf3, .*Sets the trap/)).toBeDefined();
     });
   });
 
@@ -586,6 +606,7 @@ describe('ReviewPanel against the guide', () => {
       departure: { kind: 'left', ply: 1 },
       step: 'out',
       list: undefined,
+      live: undefined,
       rareShown: false,
     };
     render(review(3, [0, 1, 2, 3], { theory, goto }), (host) => {

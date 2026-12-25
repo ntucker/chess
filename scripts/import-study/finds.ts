@@ -15,11 +15,10 @@
 import { moveLoss } from '@/analysis/quality';
 import { isFinal } from '@/evaluation/evaluation';
 import { parsePositionKey, playLine, positionKey } from '@/game/replay';
-import { offGuide } from '@/lesson/check';
 import { type MarkMeasure, writeFinds } from '@/lesson/finds';
 import type { Lesson, PositionKey, Uci } from '@/lesson/lesson';
 import { keepMistakeLines, markedMoves, markId, mistakeLine } from '@/lesson/mistakes';
-import { guideMove } from '@/lesson/select';
+import { guideMove, offGuide } from '@/lesson/select';
 import { cueGain, type Find } from '@/opportunity/finder';
 import { LIMITS } from '@/opportunity/limits';
 import {

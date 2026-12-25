@@ -15,6 +15,7 @@ import { InfoMark, Tip } from '@/components/Tip';
 import { CandidateList } from '@/components/lesson/CandidateList';
 import type { GuideList } from '@/lesson/guideList';
 import type { Uci } from '@/lesson/lesson';
+import type { LiveShares } from '@/lesson/select';
 import type { ComparedMove, Comparison } from '@/review/comparison';
 import { lostBy } from '@/review/review';
 import { type Answer, ANSWER_OWNERS, type GuideAnswer, type Try } from '@/review/retry';
@@ -55,8 +56,10 @@ interface Props {
 export interface MoveTheory {
   /** Whether it left the guide: the guide has moves where it was played, and it isn't one. */
   readonly left: boolean;
-  /** The guide's list in the position it was played in (`guideList`); none past the guide. */
+  /** The guide's list in the position it was played in (`guideList`); none where it lists no move. */
   readonly list?: GuideList;
+  /** The shares asked for where `list`'s rows lack them (`rowShare`). */
+  readonly live?: LiveShares;
   /** Whether `list` shows its rare rows (`Guidance.rare`). */
   readonly rareShown: boolean;
   /** Shows or hides `list`'s rare rows. */
@@ -129,9 +132,10 @@ export function MoveCard({
             </Surface>
           </Stack>
         ) : null}
-        {theory?.list?.candidates.length && !hidden ? (
+        {theory?.list && !hidden ? (
           <GuideCard
             list={theory.list}
+            live={theory.live}
             rareShown={theory.rareShown}
             onShowRare={theory.onShowRare}
             pointed={pointed}
@@ -275,12 +279,13 @@ function marked(marks: readonly (Mark | false | undefined | '')[]) {
 /** The guide's list where the move was played, as the lesson lists it there, the move played marked. */
 function GuideCard({
   list,
+  live,
   rareShown,
   onShowRare,
   pointed,
   onPoint,
   onPlay,
-}: Pick<MoveTheory, 'rareShown' | 'onShowRare'> &
+}: Pick<MoveTheory, 'live' | 'rareShown' | 'onShowRare'> &
   Pick<Props, 'onPoint' | 'onPlay'> & {
     readonly list: GuideList;
     readonly pointed?: Uci;
@@ -288,6 +293,7 @@ function GuideCard({
   return (
     <CandidateList
       {...list}
+      live={live}
       pointed={pointed}
       rareShown={rareShown}
       onShowRare={onShowRare}
