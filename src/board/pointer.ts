@@ -1,9 +1,12 @@
 // What the pointer does on the board that chessground doesn't report: the
-// piece picked before a press, where a piece being dragged is over, and a
+// square picked before a press, where a piece being dragged is over, and a
 // mouse coming onto the board or a finger tapping it. Moves still belong to
 // chessground.
 
-import { hovers } from '@/hover';
+import { hovers } from '@/pointing';
+
+/** Where pointer events come from: the board's element, or the page it is on. */
+type PointerSource = Pick<GlobalEventHandlers, 'addEventListener' | 'removeEventListener'>;
 
 /** What `watchPick` knows, and how to stop it. */
 interface PickWatch<S extends string> {
@@ -44,9 +47,6 @@ export interface Drag<S extends string> {
   readonly from: S;
   readonly to?: S;
 }
-
-/** Where pointer events come from: the page the board is on. */
-type PointerSource = Pick<GlobalEventHandlers, 'addEventListener' | 'removeEventListener'>;
 
 /**
  * Reports each square a dragged piece is over, as `{ from, to }`, and null

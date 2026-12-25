@@ -214,7 +214,7 @@ describe('watchPick', () => {
     return { onMovePress, beforePress, stop, select, press };
   }
 
-  it('keeps the square picked as the press started, after the press drops the pick', () => {
+  it('keeps the square picked as the last press started, or none', () => {
     const { beforePress, select, press } = setupPick();
     expect(beforePress()).toBeUndefined();
     select('e2');

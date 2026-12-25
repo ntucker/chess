@@ -1,4 +1,5 @@
-// Which pointers hover, and which focus counts as pointing.
+// What counts as pointing at something: which pointers hover, and which focus
+// comes from the keyboard.
 
 import type { FocusEvent as ReactFocusEvent } from 'react';
 

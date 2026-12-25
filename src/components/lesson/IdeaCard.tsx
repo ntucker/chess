@@ -3,7 +3,7 @@ import { type ComponentProps, type ReactNode, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import type { Tone } from '@/board/drawing';
-import { hovers, keyboardFocused } from '@/hover';
+import { hovers, keyboardFocused } from '@/pointing';
 import { Eyebrow, useLabelled } from '@/components/Eyebrow';
 import { opensUrl } from '@/components/ExternalLink';
 import { Notation } from '@/components/Notation';

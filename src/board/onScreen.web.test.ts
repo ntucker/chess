@@ -98,7 +98,7 @@ describe('watchFirstPaint', () => {
     expect(onShown).toHaveBeenCalledTimes(1);
   });
 
-  it('keeps its count through a resize that leaves a size', () => {
+  it('does not start over for a resize that leaves a size', () => {
     const { resize, onShown } = watch(320);
     paint();
     jest.advanceTimersByTime(500);

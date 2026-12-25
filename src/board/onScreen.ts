@@ -2,11 +2,8 @@
 // size to draw in, and when its first paint surely shows.
 
 /**
- * Reports whether `target` has a size: at once, and after each resize. A
- * screen left underneath stays mounted but hidden, where it has none. Resize
- * observers hear in the order they were made, so one made before this has
- * already measured `target` when a resize is reported. Returns a function that
- * stops.
+ * Reports whether `target` has a size: at once, and after each resize.
+ * Returns a function that stops.
  */
 export function watchSize(target: Element, report: (sized: boolean) => void): () => void {
   const isSized = ({ width, height }: DOMRectReadOnly) => width > 0 && height > 0;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { hovers, hoversControl } from './hover';
+import { hovers, hoversControl } from './pointing';
 
 describe('hovers', () => {
   it('is a mouse, not a finger or pen', () => {

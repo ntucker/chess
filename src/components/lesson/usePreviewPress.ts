@@ -1,7 +1,7 @@
 import { useEffect, useEffectEvent, useRef } from 'react';
 import type { PointerEvent } from 'react-native';
 
-import { hovers, keyboardFocused } from '@/hover';
+import { hovers, keyboardFocused } from '@/pointing';
 
 /**
  * A row's handlers for previewing it on the board, spread on its Pressable:
