@@ -37,6 +37,7 @@ import type { Lesson, Uci } from '@/lesson/lesson';
 import { moveShare } from '@/lesson/share';
 import { APP_SEARCH } from '@/stockfish/engine';
 
+import { readCommand, runScript, UsageError } from './cli';
 import { chunks, claudeJson, MODELS, PARALLEL, pool } from './convert/claude';
 import { answersFile } from './jsonLines';
 import { refuseLegacyFiles } from './migrateAnswers';
@@ -203,10 +204,21 @@ function gapFiller(source: string, mine: Lesson, style: string, engine: NodeStoc
   return { fill, counts };
 }
 
-async function run(name: string, measure: boolean) {
-  refuseLegacyFiles();
+const USAGE = `Usage: yarn cover-opponent <${Object.keys(OPPONENT_SOURCES).join('|')}> [--measure]`;
+
+async function main() {
+  const {
+    names: [name],
+    flags: { measure },
+  } = readCommand({
+    usage: USAGE,
+    names: 1,
+    known: Object.keys(OPPONENT_SOURCES),
+    flags: { measure: 'nothing' },
+  });
+  if (!name) throw new UsageError(USAGE);
   const source = OPPONENT_SOURCES[name];
-  if (!source) throw new Error(`No source ${name}: ${Object.keys(OPPONENT_SOURCES).join(', ')}`);
+  refuseLegacyFiles();
   const mine = lessonAt(source.mine);
   const theirs = lessonAt(source.theirs);
   const engine = await nodeStockfish(APP_SEARCH);
@@ -257,8 +269,4 @@ const PICK_SCHEMA = {
   required: ['picks'],
 };
 
-const [name, flag] = process.argv.slice(2);
-run(name, flag === '--measure').catch((error: unknown) => {
-  console.error(error);
-  process.exit(1);
-});
+runScript(main);

@@ -32,11 +32,15 @@ import {
   storeLine,
   type StoreKind,
 } from './answerStore';
+import { readCommand, runScript } from './cli';
 import { readJsonLines, writeLines } from './jsonLines';
 import { EXPLORER_SETTINGS } from './popularity';
 import { searchSettings, SKETCH_SETTINGS, sketchId } from './stockfish';
 
 const ANSWERS = join(STORE_ROOT, '..');
+
+/** The command that runs this file. */
+const MIGRATE = 'yarn tsx scripts/import-study/migrateAnswers.ts';
 
 /** An answer from a legacy file, as a store keeps it. */
 interface Moved {
@@ -115,7 +119,7 @@ export function refuseLegacyFiles(): void {
   const left = legacyFiles();
   if (left.length)
     throw new Error(
-      `${left.length} answers files predate the shared store (${left[0]}): run \`yarn tsx scripts/import-study/migrateAnswers.ts\` first`,
+      `${left.length} answers files predate the shared store (${left[0]}): run \`${MIGRATE}\` first`,
     );
 }
 
@@ -144,9 +148,12 @@ function moved(file: string): Moved[] {
   return [...answers.values()];
 }
 
-function main() {
-  const args = process.argv.slice(2);
-  const reportAt = args.includes('--report') ? args[args.indexOf('--report') + 1] : undefined;
+async function main() {
+  const { flags } = readCommand({
+    usage: `Usage: ${MIGRATE} [--keep-files] [--report <file>]`,
+    names: 0,
+    flags: { 'keep-files': 'nothing', report: 'path' },
+  });
   const files = legacyFiles();
   const byFile = new Map(files.map((file) => [file, moved(file)]));
 
@@ -182,8 +189,8 @@ function main() {
         `${file}: ${entry.lost} of ${answers.length} answers lost to another file's, ${entry.dateOnly} kept with another file's date`,
       );
   }
-  if (reportAt) writeFileSync(reportAt, `${JSON.stringify(report, null, 2)}\n`);
-  if (!args.includes('--keep-files')) for (const file of files) rmSync(join(ANSWERS, file));
+  if (flags.report) writeFileSync(flags.report, `${JSON.stringify(report, null, 2)}\n`);
+  if (!flags['keep-files']) for (const file of files) rmSync(join(ANSWERS, file));
 }
 
-if (require.main === module) main();
+if (require.main === module) runScript(main);

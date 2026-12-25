@@ -76,12 +76,11 @@ interface LessonRecipe {
    */
   readonly from: readonly ChapterSource[];
   /**
-   * Check the merged lesson with Stockfish (engineCheck.ts) before it is
-   * written: for lessons merged from several guides, which no one author vouches for.
-   * 'gambit' checks a gambit's lesson more gently: it keeps the learner's
-   * mistakes that leave a playable position, as the gambit's point.
+   * The lesson is a gambit's, so Stockfish's check of it (engineCheck.ts) is
+   * gentler: it keeps the learner's mistakes that leave a playable position,
+   * as the gambit's point.
    */
-  readonly engineCheck?: boolean | 'gambit';
+  readonly gambit?: true;
   /**
    * Write the opportunity finder's kept finds into the lesson (./finds.ts,
    * piece D1 of docs/plans/opportunities.md), from the answer stores
@@ -976,7 +975,6 @@ export const STUDIES: Readonly<Record<string, LessonRecipe>> = {
         ...NAMES_NO_LINE,
       },
     ],
-    engineCheck: true,
     info: {
       id: 'caro-kann',
       title: 'Caro-Kann Defence',
@@ -1053,7 +1051,6 @@ export const STUDIES: Readonly<Record<string, LessonRecipe>> = {
         namedFrom: 5,
       },
     ],
-    engineCheck: true,
     info: {
       id: 'slav',
       title: 'Slav Defence',
@@ -1145,7 +1142,6 @@ export const STUDIES: Readonly<Record<string, LessonRecipe>> = {
         ...NAMES_NO_LINE,
       },
     ],
-    engineCheck: true,
     info: {
       id: 'london',
       title: 'London System',
@@ -1191,7 +1187,6 @@ export const STUDIES: Readonly<Record<string, LessonRecipe>> = {
         ...onlyChapters(DAVID_ANTI_LONDON_CHAPTERS),
       },
     ],
-    engineCheck: true,
     info: {
       id: 'anti-london',
       title: 'Anti-London',
@@ -1288,7 +1283,6 @@ export const STUDIES: Readonly<Record<string, LessonRecipe>> = {
         maxPages: 30,
       },
     ],
-    engineCheck: true,
     info: {
       id: 'open-game',
       title: 'Open Game: Bowdler Mirror',
@@ -1332,7 +1326,6 @@ export const STUDIES: Readonly<Record<string, LessonRecipe>> = {
       { root: 'Chess_Opening_Theory/1._d4/1...d5/2._Nf3', topName: '2.Nf3', maxPages: 40 },
       { root: 'Chess_Opening_Theory/1._d4/1...d5/2._Nc3', topName: '2.Nc3', maxPages: 30 },
     ],
-    engineCheck: true,
     info: {
       id: 'albin',
       title: 'Albin Countergambit & London Mirror',
@@ -1411,7 +1404,6 @@ export const STUDIES: Readonly<Record<string, LessonRecipe>> = {
         namedFrom: 2,
       },
     ],
-    engineCheck: true,
     info: {
       id: 'bc4-system',
       title: "Bishop's System (Bowdler)",
@@ -1459,7 +1451,6 @@ export const STUDIES: Readonly<Record<string, LessonRecipe>> = {
         },
       },
     ],
-    engineCheck: true,
     info: {
       id: 'sicilian',
       title: 'Sicilian Defence',
@@ -1504,7 +1495,6 @@ export const STUDIES: Readonly<Record<string, LessonRecipe>> = {
         },
       },
     ],
-    engineCheck: true,
     info: {
       id: 'ruy-lopez',
       title: 'Ruy Lopez',
@@ -1595,7 +1585,6 @@ export const STUDIES: Readonly<Record<string, LessonRecipe>> = {
         ...NAMES_NO_LINE,
       },
     ],
-    engineCheck: true,
     info: { id: 'french', title: 'French Defence', side: 'black' },
   },
   'anti-sicilian': {
@@ -1623,7 +1612,6 @@ export const STUDIES: Readonly<Record<string, LessonRecipe>> = {
         chapterName: (title: string) => chapterNamed(SICILIAN_BC4_CHAPTERS, '3.Bc4', title),
       },
     ],
-    engineCheck: true,
     info: { id: 'anti-sicilian', title: 'Anti-Sicilian', side: 'white' },
   },
   italian: {
@@ -1693,7 +1681,6 @@ export const STUDIES: Readonly<Record<string, LessonRecipe>> = {
         topName: 'Rousseau Gambit',
       },
     ],
-    engineCheck: true,
     info: { id: 'italian', title: 'Italian Game', side: 'white' },
   },
   'kings-indian': {
@@ -1753,7 +1740,6 @@ export const STUDIES: Readonly<Record<string, LessonRecipe>> = {
       { root: 'Chess_Opening_Theory/1._d4/1...Nf6/2._Bg5' },
       { root: 'Chess_Opening_Theory/1._d4/1...Nf6/2._Bf4', topName: 'London System' },
     ],
-    engineCheck: true,
     info: { id: 'kings-indian', title: "King's Indian Defence", side: 'black' },
   },
   'queens-gambit': {
@@ -1802,7 +1788,6 @@ export const STUDIES: Readonly<Record<string, LessonRecipe>> = {
       },
       { root: 'Chess_Opening_Theory/1._d4/1...d5/2._c4/2...c5', topName: 'Austrian Defence' },
     ],
-    engineCheck: true,
     info: {
       id: 'queens-gambit',
       title: "Queen's Gambit",
@@ -1822,7 +1807,7 @@ export const STUDIES: Readonly<Record<string, LessonRecipe>> = {
         chapterName: (title: string) => chapterNamed(STAFFORD_CHAPTERS, 'Stafford Gambit', title),
       },
     ],
-    engineCheck: 'gambit',
+    gambit: true,
     opportunities: true,
     info: { id: 'stafford', title: 'Stafford Gambit', side: 'black' },
   },
@@ -1841,7 +1826,7 @@ export const STUDIES: Readonly<Record<string, LessonRecipe>> = {
         leave: ['h3'],
       },
     ],
-    engineCheck: 'gambit',
+    gambit: true,
     info: { id: 'lucchini', title: 'Lucchini Gambit', side: 'black' },
   },
   'boden-kieseritzky': {
@@ -1858,7 +1843,7 @@ export const STUDIES: Readonly<Record<string, LessonRecipe>> = {
           chapterNamed(BODEN_CHAPTERS, 'Boden-Kieseritzky Gambit', title),
       },
     ],
-    engineCheck: 'gambit',
+    gambit: true,
     info: { id: 'boden-kieseritzky', title: 'Boden-Kieseritzky Gambit', side: 'white' },
   },
   'evans-gambit': {
@@ -1933,7 +1918,7 @@ export const STUDIES: Readonly<Record<string, LessonRecipe>> = {
         topName: 'Evans Gambit',
       },
     ],
-    engineCheck: 'gambit',
+    gambit: true,
     info: { id: 'evans-gambit', title: 'Evans Gambit', side: 'white', branchOf: 'italian' },
   },
   berlin: {
@@ -2027,7 +2012,6 @@ export const STUDIES: Readonly<Record<string, LessonRecipe>> = {
         }),
       },
     ],
-    engineCheck: true,
     info: { id: 'berlin', title: 'Berlin Defence', side: 'black' },
   },
 };
