@@ -2,6 +2,7 @@ import { Endpoint, Entity, Values } from '@data-client/rest';
 
 import { readStorage, storageKey, writeStorage } from '@/context/storage';
 import type { PositionKey } from '@/lesson/lesson';
+import { openingsId } from '@/lesson/openings';
 import {
   type Mark,
   parseProgress,
@@ -36,14 +37,17 @@ const progressOf = (progress: SavedProgress, lesson: string) => ({
   ...(progress[lesson] ?? UNTOUCHED),
 });
 
+/** Every shipped lesson, and each side's openings before one is picked, where a found set-up's guide earns marks. */
+const EVERY_LESSON = [...Object.keys(LESSONS), openingsId('white'), openingsId('black')];
+
 /**
- * Every shipped lesson's progress in `progress`, by lesson id, untouched ones
+ * The progress of each of `EVERY_LESSON` in `progress`, by lesson id, untouched ones
  * too. `addMark` answers with one lesson's progress, and the store can update
  * it only where `getProgress` already lists that lesson, so without the
  * untouched ones a lesson's first mark would not show.
  */
 const everyLesson = (progress: SavedProgress) =>
-  Object.fromEntries(Object.keys(LESSONS).map((lesson) => [lesson, progressOf(progress, lesson)]));
+  Object.fromEntries(EVERY_LESSON.map((lesson) => [lesson, progressOf(progress, lesson)]));
 
 /**
  * The learner's progress in every lesson, by lesson id, read from the

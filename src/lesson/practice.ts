@@ -9,7 +9,7 @@ import type { GameState } from '@/game/game';
 import type { Color, Ply } from '@/game/replay';
 
 import type { LessonMode } from './guidance';
-import type { Lesson, Uci } from './lesson';
+import type { Uci } from './lesson';
 import { sharedMoves } from './openings';
 
 export type ModeState =
@@ -23,8 +23,8 @@ export type ModeState =
        * any change since and passes it on (`moved`), whoever made it.
        */
       readonly line: readonly Uci[];
-      /** The opened guide's walk (`guideWalk`) the run follows, if any. */
-      readonly walk?: Lesson;
+      /** The lines of the opened guide the run follows (`Lesson.walk`'s id), if any. */
+      readonly walk?: string;
     };
 
 export const initialMode: ModeState = { mode: 'explore' };
@@ -78,8 +78,8 @@ interface RunStart {
   readonly line: readonly Uci[];
   /** Each move of `line` (`moveKinds`). */
   readonly kinds: readonly MoveKind[];
-  /** The opened guide's walk (`guideWalk`), if any. */
-  readonly walk?: Lesson;
+  /** The opened guide's lines (`Lesson.walk`'s id), if any. */
+  readonly walk?: string;
 }
 
 export type ModeAction =

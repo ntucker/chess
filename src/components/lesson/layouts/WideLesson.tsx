@@ -105,9 +105,7 @@ export function WideLesson({ model }: { readonly model: LessonScreenModel }) {
             ) : columns ? (
               // Their room stays, so the column keeps its width, and says why it's empty.
               <View style={styles.opportunities}>
-                {model.opportunitiesMissing ? (
-                  <OpportunityPlaceholder why={model.opportunitiesMissing} />
-                ) : null}
+                <OpportunityPlaceholder />
               </View>
             ) : null}
           </View>
