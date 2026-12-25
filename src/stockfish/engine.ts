@@ -14,6 +14,14 @@ import { createUciEngine, type SearchBudget } from '@/engine/uciEngine';
 export const APP_SEARCH: SearchBudget = { ranks: 3, nodes: 2_000_000 };
 
 /**
+ * How many positions lite's early look at only some moves visits
+ * (`MovesSearch`): half of `APP_SEARCH`'s, since where each move leads is
+ * searched in full after it. Of 71 moves in 34 lesson positions, 7 got
+ * another label then; with all of `APP_SEARCH`'s, 6 did.
+ */
+export const MOVES_NODES = APP_SEARCH.nodes / 2;
+
+/**
  * `ranks` where a search must rank more moves than the app's (`APP_SEARCH`),
  * as a search of its own (`WatchOptions.ranks`); undefined where the app's
  * own ranks enough.

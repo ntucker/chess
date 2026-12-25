@@ -13,6 +13,7 @@ import { createInterface } from 'node:readline';
 
 import {
   addLine,
+  goCommand,
   isDeeperWholeDepth,
   parseInfo,
   positionCommand,
@@ -39,7 +40,7 @@ createInterface({ input: process.stdin }).on('line', (command) => {
     search = { printing: [] };
     send('ucinewgame');
     send(position);
-    send(`go nodes ${nodes}`);
+    send(goCommand(nodes));
   } else send(command);
 });
 

@@ -121,7 +121,12 @@
 import { type EngineVerdict, isMistake, type MoveQuality } from '@/analysis/quality';
 import { lastStep, parsePositionKey } from '@/game/replay';
 import { type Acts, type Cue, followedTo, payoffAt } from '@/opportunity/cue';
-import type { SearchState } from '@/resources/analysis';
+import type {
+  AnalysisSearch,
+  MovesSearch,
+  PositionSearch,
+  SearchState,
+} from '@/resources/analysis';
 import type { Settings } from '@/settings/settings';
 
 import { cached } from './cache';
@@ -400,48 +405,88 @@ export const judgedList = (shown: Guidance): JudgedList => ({
 });
 
 /**
- * The row of `shown` to search where it leads next, for its verdict: one Stockfish
- * rates, listed or pointed at or dragged, whose verdict is missing or is a
- * mistake without the reply that punishes it (its `refutation`). It waits
- * until the board's own searches are done (`ready`: its analysis final, its
- * move labelled or that label's search given up), since the engine runs the
- * newest search asked for. One search at a time: a search already started
- * runs on, so pointing at row after row doesn't keep restarting them; then
- * the row pointed at, even one whose search gave up (pointing tries it
- * again); then the first not searched.
+ * The search `shown`'s verdicts need next, at the position after `line`. It
+ * waits until the board's own searches are done (`ready`: its analysis
+ * final, its move labelled or that label's search given up), since the engine
+ * runs the newest search asked for. First `searches` (`useRowVerdicts`), each
+ * of which gives every row it covers an early verdict, where the list shows
+ * one of them: every row's score comes before one row's settles, so these
+ * run even before a search of where a row leads that has already started.
+ * Then where one row leads (`rowSearch`), which settles its verdict.
  */
 export function verdictSearch(
   shown: JudgedList,
-  rareShown: boolean,
-  ready: boolean | undefined,
+  {
+    line,
+    searches,
+    rareShown,
+    ready,
+    stateOf,
+  }: {
+    readonly line: readonly Uci[];
+    readonly searches: readonly MovesSearch[];
+    readonly rareShown: boolean;
+    readonly ready: boolean | undefined;
+    readonly stateOf: (search: AnalysisSearch, line: readonly Uci[]) => SearchState;
+  },
+): PositionSearch | undefined {
+  if (!ready || !shown.verdicts) return undefined;
+  const listed = listedMoves(shown, rareShown);
+  const unfinished = searches.find((search) => {
+    if (!search.only.some((uci) => listed.includes(uci))) return false;
+    const state = stateOf(search, line);
+    return state === 'none' || state === 'started';
+  });
+  if (unfinished) return { search: unfinished, line };
+  const after = (uci: Uci) => [...line, uci];
+  const row = rowSearch(shown, listed, (uci) => stateOf('stockfish', after(uci)));
+  return row === undefined ? undefined : { search: 'stockfish', line: after(row) };
+}
+
+/** The moves of the rows `shown` lists, the rare ones only while shown. */
+const listedMoves = (shown: JudgedList, rareShown: boolean) =>
+  [
+    ...shown.candidates,
+    ...shown.stepRows,
+    ...(shown.top ?? []),
+    ...(rareShown ? shown.rare : []),
+  ].map(({ move }) => move.uci);
+
+/**
+ * The row of `shown` to search where it leads next: one Stockfish rates,
+ * `listed` or pointed at or dragged, whose verdict is missing or
+ * `provisional`, or is a mistake without the reply that punishes it (its
+ * `refutation`). One search at a time: a search already started runs on, so
+ * pointing at row after row doesn't keep restarting them; then the row
+ * pointed at, even one whose search gave up (pointing tries it again); then
+ * the first not searched.
+ */
+function rowSearch(
+  shown: JudgedList,
+  listed: readonly Uci[],
   searchOf: (uci: Uci) => SearchState,
 ): Uci | undefined {
-  const { verdicts } = shown;
-  if (!ready || !verdicts) return undefined;
+  const { verdicts = NO_VERDICTS } = shown;
   // Stockfish rates the guide's rows and the opportunities', whose verdict
   // may still be coming, and its own rows, judged from the board's analysis.
   const guideRows = new Set(
     [...shown.candidates, ...shown.stepRows, ...shown.rare].map(({ move }) => move.uci),
   );
   const rated = (uci: Uci) => guideRows.has(uci) || verdicts.has(uci);
-  // A verdict kept from an earlier depth (`stale`) counts as unjudged, so the
-  // move's own search runs; a mistake judged from the board's analysis
-  // searches on for the reply that punishes it.
+  // A `provisional` verdict counts as unjudged, so where the move leads is
+  // searched; a mistake judged from the board's analysis searches on for the
+  // reply that punishes it.
   const settled = (uci: Uci) => {
     const verdict = verdicts.get(uci);
     return (
-      verdict && !verdict.stale && (verdict.refutation !== undefined || !isMistake(verdict.quality))
+      verdict &&
+      !verdict.provisional &&
+      (verdict.refutation !== undefined || !isMistake(verdict.quality))
     );
   };
-  const listed = [
-    ...shown.candidates,
-    ...shown.stepRows,
-    ...(shown.top ?? []),
-    ...(rareShown ? shown.rare : []),
-  ];
   // A move pointed at or dragged searches even off the list, as a rare one the list hides.
   const pointed = shown.pointedMove;
-  const waiting = [...listed.map(({ move }) => move.uci), ...(pointed ? [pointed] : [])].filter(
+  const waiting = [...listed, ...(pointed ? [pointed] : [])].filter(
     (uci) => rated(uci) && !settled(uci) && searchOf(uci) !== 'final',
   );
   return (
