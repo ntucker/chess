@@ -47,7 +47,7 @@ import { gameAccuracy } from './accuracy';
 import { nextSearch, sideSearch } from './order';
 import { movesGivenUp } from './refine';
 import { compareMove } from './comparison';
-import { guideAnswer, momentAt } from './retry';
+import { guideAnswer, type HiddenUntil, hiddenUntil, momentAt } from './retry';
 import { labelPositions, lostPosition, moments, nextMoment, reviewMoves, tally } from './review';
 import {
   DWELL_MS,
@@ -58,7 +58,7 @@ import {
   sideAt,
   startReview,
 } from './screen';
-import { gameTheory, learnerLeft, type Theory } from './theory';
+import { gameTheory, learnerLeft } from './theory';
 
 /** The review judges with Stockfish lite whatever the settings say, as lessons do. */
 export const REVIEW_ENGINE = 'stockfish';
@@ -176,45 +176,45 @@ export function useReview({ moves, learner, lesson, guessed, opensAt, practice, 
   // The board's ply after each moment's move.
   const shownMoments = moments(judged, learner, leftAt).map((move) => move + 1);
 
-  /** The game's moment at `at`, as the board shows it with nothing tried there yet. */
-  const gameMoment = (at: number) => momentOf({ ...screen, ply: at, board: undefined }).moment;
-  /** Until when the moment at `at` hides Stockfish's moves, from the game's position before it. */
-  function hiddenAt(at: number) {
-    const { hidden, answer } = gameMoment(at);
-    if (!hidden) return undefined;
-    return answer ? ('until found' as const) : ('until judged' as const);
-  }
+  /**
+   * The positions whose answer has been shown, by Show best or a try that passed at a move from
+   * there. Each counts for the position: a game that comes back to it shows the answer there too.
+   */
+  const answered = new Set(
+    [...screen.shown, ...screen.tries.keys()]
+      .filter((at) => momentOf({ ...screen, ply: at, board: undefined }).moment.revealed)
+      .map((at) => keys[at - 1]),
+  );
+  /** Until when the game's move `n` hides the other moves from its position (`hiddenUntil`). */
+  const hiddenAt = (n: number) =>
+    practice && judged[n]?.mover === learner && !answered.has(keys[n])
+      ? hiddenUntil(judged[n], leftAt, final[n])
+      : undefined;
+  /**
+   * The positions whose answer a move of the game still hides, each with until when for any other
+   * move played from there: a side line's that comes to it another way, or the game's own.
+   */
+  const hiddenIn = new Map(
+    moves.flatMap((_, n) => {
+      const until = hiddenAt(n);
+      return until ? [[keys[n], until === 'until retry' ? 'until found' : until] as const] : [];
+    }),
+  );
+  // The same set until the positions change, though each analysis that lands makes `hiddenIn` again.
+  const hiddenKeys = [...hiddenIn.keys()].join('\n');
+  const withheld = useMemo(
+    () => (hiddenKeys ? new Set(hiddenKeys.split('\n')) : undefined),
+    [hiddenKeys],
+  );
 
   /** Whether the game's next move from `at` is a moment to retry whose answer is still hidden. */
-  function hiddenNextAt(at: number) {
-    const next = gameMoment(at + 1);
-    return next.canRetry && next.hidden;
-  }
-
-  /**
-   * The game's move from its position `at`, while the moment after it still hides its answer,
-   * which what the move does for a trap can name. Unlike `hiddenNextAt`, that counts a moment
-   * not judged yet, since its answer may turn out to be the one to find.
-   */
-  const withheldAt = (at: number) => (gameMoment(at + 2).hidden ? moves[at] : undefined);
-
-  const { theory: shownTheory, searches: listSearches } = useShownTheory({
-    lesson: asPlayed,
-    shipped: lesson,
-    saved,
-    theory,
-    moves,
-    plies,
-    ply,
-    learner,
-    before: final[ply - 1],
-    withheld: withheldAt(ply - 1),
-    progress,
-    rareAt: screen.rareAt,
-  });
+  const hiddenNextAt = (at: number) => hiddenAt(at) === 'until retry';
 
   // The moment shown: its tries, judged on the analyses after each.
-  const { moment, tryLines, tryErrors } = momentOf(screen);
+  const { moment, tryLines, tryErrors } = momentOf({
+    ...screen,
+    shown: answered.has(keys[ply - 1]) ? new Set(screen.shown).add(ply) : screen.shown,
+  });
   /** The moment `view` shows, with its tries' lines and why each one's search gave up. */
   function momentOf(view: Pick<ReviewScreen, 'ply' | 'tries' | 'shown' | 'board'>) {
     const at = view.ply;
@@ -251,6 +251,30 @@ export function useReview({ moves, learner, lesson, guessed, opensAt, practice, 
     offered && lineAt !== undefined
       ? { ...offered, at: lineAt, shown: offered.from + lineAt }
       : undefined;
+
+  // The move shown, the game's or the side line's, and the position it was played from.
+  const listed = onSide
+    ? {
+        moves: onSide.line,
+        plies: onSide.plies,
+        keys: onSide.keys,
+        ply: onSide.shown,
+        before: onSide.final[onSide.shown - 1],
+      }
+    : { moves, plies, keys, ply, before: final[ply - 1] };
+  const hidden: HiddenUntil | undefined =
+    moment.hidden ?? hiddenIn.get(listed.keys[listed.ply - 1]);
+  // None while hidden, so nothing is asked for its rows.
+  const { shown: shownList, searches: listSearches } = useGuideList({
+    ...listed,
+    lesson: hidden ? undefined : asPlayed,
+    shipped: lesson,
+    saved,
+    learner,
+    withheld,
+    progress,
+    rareAt: screen.rareAt,
+  });
 
   // The line the board shows and the positions along it: the side line's, at a moment the one
   // before its move and what's played there (its retry's), or the game's to `ply`.
@@ -313,12 +337,12 @@ export function useReview({ moves, learner, lesson, guessed, opensAt, practice, 
    * what its rows need.
    */
   function listSearch(): PositionSearch | undefined {
-    const list = shownTheory?.list;
-    if (!list) return undefined;
-    const from = lines[ply - 1];
+    if (!shownList) return undefined;
+    const { list, rareShown } = shownList;
+    const from = listed.moves.slice(0, listed.ply - 1);
     const stateOf = (search: AnalysisSearch, line: readonly Uci[]) =>
       searchState(ctrl, search, line, state);
-    if (!final[ply - 1]) {
+    if (!listed.before) {
       return stateOf(REVIEW_ENGINE, from) === 'failed'
         ? undefined
         : { search: REVIEW_ENGINE, line: from };
@@ -328,7 +352,7 @@ export function useReview({ moves, learner, lesson, guessed, opensAt, practice, 
       {
         line: from,
         searches: listSearches,
-        rareShown: shownTheory.rareShown,
+        rareShown,
         // The review's own searches are done (`nextSearch`), and the position's is final.
         ready: true,
         stateOf,
@@ -418,13 +442,6 @@ export function useReview({ moves, learner, lesson, guessed, opensAt, practice, 
           learner,
           onSide.bookAt(onSide.shown - 1),
         ),
-        /**
-         * Until when Stockfish's other moves stay hidden: at the side line's
-         * first move, in place of the learner's move at a moment still hidden
-         * (`Moment.hidden`), until a retry of the game's move passes or Show
-         * best there, or until the game's move is judged.
-         */
-        hidden: onSide.at === 1 ? hiddenAt(onSide.from + 1) : undefined,
         /** Why a search its label needs gave up, when one did. */
         failure: onSide.failure(onSide.shown),
         /** Searches again the positions its label needs whose search gave up. */
@@ -453,23 +470,29 @@ export function useReview({ moves, learner, lesson, guessed, opensAt, practice, 
     tally: { white: tally(judged, 'white'), black: tally(judged, 'black') },
     /** The moment shown: what retrying it shows (`momentAt`). */
     moment,
+    /** Until when the move the board shows, the game's or the side line's, keeps the other moves from its position hidden. */
+    hidden,
     /** The game's move shown beside Stockfish's top moves there (`compareMove`); none at the start. */
     comparison:
       ply > 0 ? compareMove(played.input, ply, learner, played.bookAt(ply - 1)) : undefined,
     /**
      * The game against the lesson's guide: where it stopped following it
-     * (`gameTheory`), the move shown's `GuideStep` (none at the start), and
-     * the guide's list where that move was played (`guideList`). None
-     * without a guide to compare with.
+     * (`gameTheory`) and the move shown's `GuideStep` (none at the start).
+     * None without a guide to compare with.
      */
-    theory: shownTheory,
+    theory: theory && {
+      departure: theory.departure,
+      step: ply > 0 ? theory.steps[ply - 1] : undefined,
+    },
+    /** The guide's list where the move the board shows, the game's or the side line's, was played (`useGuideList`). */
+    guideList: shownList,
     /** Each side's accuracy (`gameAccuracy`). */
     accuracy: { white: accuracy('white'), black: accuracy('black') },
     goto,
     point: (uci?: Uci) => dispatch({ type: 'point', uci }),
-    /** Shows or hides the rare rows of the guide's list at the move shown (`theory.list`). */
+    /** Shows or hides the rare rows of the guide's list at the move shown (`guideList`). */
     showRare: (shown: boolean) =>
-      dispatch({ type: 'rare', at: shown ? shownTheory?.list?.position : undefined }),
+      dispatch({ type: 'rare', at: shown ? shownList?.list.position : undefined }),
     /** Retry: the board goes back one move for a try. */
     retry: () => dispatch({ type: 'retry' }),
     /** Show best: shows the moment's answer. */
@@ -589,25 +612,23 @@ function useSideGame(
 export type Review = ReturnType<typeof useReview>;
 
 /**
- * The game against the guide at the move the review shows, `plies[ply]`
- * (from 1): where the game stopped following the guide, the move's
- * `GuideStep` (none at the start), and the guide's list where it was played
- * (`guideList`), as the lesson lists it there: its rows judged by Stockfish
- * (`useRowVerdicts`, from `before`, that position's final analysis), said
- * what they do for the opportunities of the `shipped` lesson and the
- * learner's `saved` set-ups (`useListSteps`; the set-up finder runs only in
- * the lesson, so its unsaved finds are left out), and marked by the learner's
- * `progress`, its rare rows shown where it lists the position `rareAt`; none
- * without a `theory`. With it, the `searches` that judge its rows
- * (`verdictSearch`). `lesson` is as the lesson screen plays it
- * (`playedLesson`). `withheld` is a move the list says nothing of yet
- * (`useListSteps`).
+ * The guide's list in the position a move was played from, as the lesson
+ * lists it there (`guideList`), for the `ply`th of `moves` (from 1), the
+ * game's or a side line's: its rows judged by Stockfish (`useRowVerdicts`,
+ * from `before`, that position's final analysis), said what they do for the
+ * opportunities of the `shipped` lesson and the learner's `saved` set-ups
+ * (`useListSteps`; the set-up finder runs only in the lesson, so its unsaved
+ * finds are left out), and marked by the learner's `progress`, its rare rows
+ * shown where it lists the position `rareAt`. None at the start, without a
+ * `lesson` (as the lesson screen plays it: `playedLesson`), or where the
+ * guide lists nothing. It says nothing yet of a move that leads to one of the
+ * `withheld` positions (`useListSteps`).
+ * With it, the `searches` its rows need first (`verdictSearch`).
  */
-function useShownTheory({
+function useGuideList({
   lesson,
   shipped,
   saved,
-  theory,
   moves,
   plies,
   ply,
@@ -620,13 +641,12 @@ function useShownTheory({
   readonly lesson?: Lesson;
   readonly shipped?: Lesson;
   readonly saved: readonly SavedSetup[];
-  readonly theory?: Theory;
   readonly moves: readonly Uci[];
   readonly plies: readonly Ply[];
   readonly ply: number;
   readonly learner: Color;
   readonly before?: FinalAnalysis;
-  readonly withheld?: Uci;
+  readonly withheld?: ReadonlySet<PositionKey>;
   readonly progress: SavedProgress;
   readonly rareAt?: PositionKey;
 }) {
@@ -638,10 +658,8 @@ function useShownTheory({
   const line = useMemo(() => moves.slice(0, at), [moves, at]);
   const view = useMemo(
     () =>
-      lesson && theory && ply > 0
-        ? lessonView({ lesson, line, ply: line.length, opponent })
-        : undefined,
-    [lesson, theory, ply, line, opponent],
+      lesson && ply > 0 ? lessonView({ lesson, line, ply: line.length, opponent }) : undefined,
+    [lesson, ply, line, opponent],
   );
   const picking = !!lesson && isPicking(index, lesson.side, line);
   const sources = useStepSources(shipped, shipped && opponentBand(shipped, opponent), saved);
@@ -707,16 +725,14 @@ function useShownTheory({
   });
   const shown = useMemo(
     () =>
-      theory && {
-        departure: theory.departure,
-        step: ply > 0 ? theory.steps[ply - 1] : undefined,
+      list && {
         list,
         /** The shares asked for where the list's rows lack them (`useListShares`). */
         live,
         /** Whether `list` shows its rare rows (`showRare`). */
         rareShown,
       },
-    [theory, ply, list, live, rareShown],
+    [list, live, rareShown],
   );
-  return { theory: shown, searches };
+  return { shown, searches };
 }

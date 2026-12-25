@@ -112,6 +112,8 @@ interface Props {
   readonly loadingMove?: Uci;
   /** The row of the move a reviewed game played here: a check. */
   readonly played?: Uci;
+  /** Where it was played, in the check's tooltip: the game reviewed unless said ("Played in your line"). */
+  readonly playedTip?: string;
   /** Each row's progress mark, by its move (`rowMarks`). */
   readonly marks: ReadonlyMap<Uci, Mark>;
   /** Where each move leads, when it enters another variation. */
@@ -197,6 +199,7 @@ export function CandidateList({
   pointed,
   loadingMove,
   played,
+  playedTip = 'Played in the game',
   marks,
   leadsTo,
   playable,
@@ -265,7 +268,7 @@ export function CandidateList({
             words={words}
             pointed={candidate.move.uci === pointed}
             loading={candidate.move.uci === loadingMove}
-            played={candidate.move.uci === played}
+            playedTip={candidate.move.uci === played ? playedTip : undefined}
             mark={marks.get(candidate.move.uci)}
             // Every row keeps room for a mark once one has one, so their shares line up.
             markSlot={shownMarks.size > 0}
@@ -389,8 +392,8 @@ interface RowProps {
   readonly step?: TrapStep;
   /** What its caption and tooltips say of that step. */
   readonly words: TrapWords;
-  /** The move a reviewed game played here. */
-  readonly played: boolean;
+  /** Where a review's move was played, on the row of that move. */
+  readonly playedTip?: string;
   readonly pointed: boolean;
   /** Its move picked the lesson loading: a sweep along its foot shows the wait. */
   readonly loading: boolean;
@@ -430,7 +433,7 @@ function Row({
   words,
   pointed,
   loading,
-  played,
+  playedTip,
   mark,
   markSlot,
   leadsTo,
@@ -495,7 +498,7 @@ function Row({
       says: judgement.tip,
       named: true,
     },
-    played && { about: playedMark, says: PLAYED, named: true },
+    playedTip && { about: playedMark, says: playedTip, named: true },
     mates && { about: mateMark, says: words.mates, named: true },
     reply?.best && { about: defenceMark, says: BEST_DEFENCE.tip, named: true },
     namesTip && stepped && { about: stepped, says: namesTip },
@@ -554,7 +557,7 @@ function Row({
         accessibilityRole="button"
         accessibilityLabel={[
           san,
-          played && PLAYED,
+          playedTip,
           book && qualityLooks[book].name,
           share !== undefined && `${shareText(share)} of games`,
           topEngine ? TOP_ENGINE.label : verdict && verdictText(verdict),
@@ -618,7 +621,7 @@ function Row({
                 // Its room while Stockfish judges the move, so the badge landing moves nothing.
                 <View style={styles.badgeRoom} />
               ) : null}
-              {played ? <Tip tip={PLAYED}>{playedMark}</Tip> : null}
+              {playedTip ? <Tip tip={playedTip}>{playedMark}</Tip> : null}
               {mates ? <Tip tip={words.mates}>{mateMark}</Tip> : null}
               {reply?.best ? <Tip tip={BEST_DEFENCE.tip}>{defenceMark}</Tip> : null}
               {move.risk ? (
@@ -841,9 +844,6 @@ export function trapsTip(step: TrapStep): string | undefined {
   const more = traps.length - named.length;
   return `Leads to ${listed(more ? [...named, `${more} more`] : named)}`;
 }
-
-/** A reviewed game's move, among the guide's. */
-const PLAYED = 'Played in the game';
 
 /** `parts` that are there, as one run of sentences: "Plays this move. Leads to …". */
 const sentences = (parts: readonly (string | false | undefined)[]) =>
