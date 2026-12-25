@@ -331,6 +331,7 @@ describe('a board turned around with a redraw queued', () => {
     ],
   ])('shows the arrows it has now: %s', (_, updates, files) => {
     for (const covered of [false, true]) {
+      // A new key makes a new board.
       act(() => root.render(<Board key={String(covered)} {...board()} />));
       frame();
       if (covered) resize(0);
@@ -344,6 +345,31 @@ describe('a board turned around with a redraw queued', () => {
       const lines = [...document.querySelectorAll('svg.cg-shapes line')];
       expect(lines.map((line) => line.getAttribute('x1'))).toEqual(files);
     }
+  });
+});
+
+describe('an arrow the learner drew', () => {
+  it('goes as the sides are swapped', () => {
+    act(() => root.render(<Board {...board()} />));
+    frame();
+    const lines = () => document.querySelectorAll('svg.cg-shapes line').length;
+    /** The right button at a point on the page. */
+    const press = (type: string, clientX: number, clientY: number) =>
+      act(() => {
+        const target = document.querySelector('cg-board')!;
+        target.dispatchEvent(new MouseEvent(type, { button: 2, bubbles: true, clientX, clientY }));
+      });
+    // From c7 to c6, on squares 40 pixels wide.
+    press('mousedown', 100, 60);
+    press('mousemove', 100, 100);
+    frame();
+    press('mouseup', 100, 100);
+    frame();
+    expect(lines()).toBe(1);
+
+    act(() => root.render(<Board {...board({ orientation: 'black' })} />));
+    frame();
+    expect(lines()).toBe(0);
   });
 });
 
