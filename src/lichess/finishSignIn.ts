@@ -2,7 +2,7 @@ import type { Controller } from '@data-client/react';
 
 import { signInLichess } from '@/resources/accounts';
 
-import { isSignInPending, takePendingSignIn } from './oauth';
+import { ACCESS_DENIED, isSignInPending, takePendingSignIn } from './oauth';
 
 /** How a web sign-in ended in the popup: signed in as `username`, refused, failed, replaced by a later one, or nothing to finish. */
 export type SignInOutcome =
@@ -25,14 +25,19 @@ export async function finishSignIn(ctrl: Controller, search: string): Promise<Si
   const pending = takePendingSignIn(state ?? '');
   // An answer to an earlier press, after a later one began its own sign-in.
   if (!pending) return state && isSignInPending() ? { type: 'replaced' } : { type: 'none' };
-  const code = answer.get('code');
-  // Where the learner says no, lichess answers with an error instead of a code.
-  if (!code) return { type: 'refused' };
+  const error = answer.get('error');
+  if (error === ACCESS_DENIED) return { type: 'refused' };
   try {
+    const code = answer.get('code');
+    if (!code) {
+      const why = answer.get('error_description') || error || 'no reason given';
+      throw new Error(`lichess gave no code: ${why}`);
+    }
     const { codeVerifier, redirectUri } = pending;
     const { lichess } = await ctrl.fetch(signInLichess, { code, codeVerifier, redirectUri });
     return lichess ? { type: 'signed-in', username: lichess.username } : { type: 'failed' };
-  } catch {
+  } catch (cause) {
+    console.error(cause);
     return { type: 'failed' };
   }
 }
