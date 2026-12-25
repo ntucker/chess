@@ -1,13 +1,13 @@
 import { describe, expect, it } from '@jest/globals';
 
 import { playLine, readPositionKey, sanToUci } from '@/game/replay';
-import type { Lesson, Uci } from '@/lesson/lesson';
-import { readShippedLesson, shippedIds, uciLine } from '@/lesson/lesson.fixture';
-import { mistakeLine } from '@/lesson/mistakes';
-import { candidates, lineKeys } from '@/lesson/select';
-import { lessonView } from '@/lesson/view';
 
 import { lineCue, payoffAt, payoffReplies } from './cue';
+import type { Lesson, Uci } from './lesson';
+import { readShippedLesson, shippedIds, uciLine } from './lesson.fixture';
+import { mistakeLine } from './mistakes';
+import { candidates, lineKeys } from './select';
+import { lessonView } from './view';
 
 // Black's Berlin: after 4.d3 Ne7, White's 5.Nxe5? is marked, and the line
 // punishes it with 5...c6 6.Bc4 Qa5+, forking king and knight. The guide
