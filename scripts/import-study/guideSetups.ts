@@ -43,9 +43,9 @@ import { choiceOrder, mergeLines, withAnswers, withBestDefence, withGames } from
 /**
  * The most answers one lesson's set-up step asks for (`budgeted`). One set-up
  * took about 12 explorer requests and 50 full searches in one band (7.Ba6 in
- * the London); a book move that enters none takes a few. The walk that orders
- * the sources falls outside it (`setupSources`), with the replies it read that
- * a set-up reads again, and so do the searches of `boardScores`.
+ * the London); a book move that enters none takes a few. Not counted: the
+ * replies read to order the sources (`setupSources`), even where a set-up
+ * needs them too, and the searches of `boardScores`.
  */
 export const SETUP_BUDGET = 30_000;
 
@@ -106,7 +106,7 @@ export interface SetupSource {
  * `hosts`, one per rating band of the lesson (`bandHosts`), and kept as
  * `measureEntering` keeps them, each set-up position once: by the first line
  * into one that keeps it, but a book move's over one past an exit, so the
- * guide gains no moves for a set-up it already enters (`settled`). A line into
+ * guide gains no moves for a set-up its own measured move enters (`settled`). A line into
  * a position that isn't kept leaves it to the next, since the move before
  * decides the payoff and the cost (`measureSetup`). Sources stop once the step
  * has asked for `budget` answers (`budgeted`), and the rest are reported as
@@ -167,7 +167,10 @@ interface KeptSetup {
   readonly from: SetupSource['from'];
 }
 
-/** Whether `kept` holds the set-up at `key` by a line `source`'s can't replace: only a book move's replaces an exit's. */
+/**
+ * Whether `source` can't change what is kept at `key`: a book move's line there
+ * stays, and an exit's gives way only to a book move's.
+ */
 function settled(
   kept: ReadonlyMap<PositionKey, KeptSetup>,
   source: SetupSource,

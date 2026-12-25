@@ -183,6 +183,7 @@ function guideWalk(
   const reachOf = walk.reachOf();
   return {
     leaving: leaving.filter(({ next }) => walk.holds(next)),
+    // Off the walk it is 0 anyway: this spares its pass over every move, for thousands of positions.
     reach: (key: PositionKey) => (walk.reached(key) ? reachOf(key, false) : 0),
   };
 }
