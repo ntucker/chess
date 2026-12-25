@@ -70,9 +70,11 @@ const render = (screens: readonly (boolean | 'patricia' | 'behind')[]) =>
     root ??= createRoot();
     root.render(
       <EnginesWhileNeeded
-        liteHost={<Host />}
-        fullHost={<FullHost />}
-        patriciaHost={<PatriciaHost />}
+        hosts={{
+          stockfish: <Host />,
+          'stockfish-full': <FullHost />,
+          patricia: <PatriciaHost />,
+        }}
       >
         {screens.map((needed, n) => (
           <InFront key={n} value={needed !== 'behind'}>
