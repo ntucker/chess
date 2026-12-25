@@ -259,6 +259,8 @@ describe('useLessonScreen', () => {
       };
       const lessons = download ? ['caro-kann'] : [];
       expect(await askedBy(() => moves!.onPoint('e2e4'))).toEqual(lessons);
+      // Downloaded or not, the row is previewed.
+      expect(shown().moves?.pointed).toBe('e2e4');
       expect(await askedBy(() => board.board.onDrag!({ from: 'e2' }))).toEqual(lessons);
       expect(await askedBy(() => board.board.onDrag!(null))).toEqual([]);
     },
