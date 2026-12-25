@@ -4,7 +4,11 @@ import { type StyleProp, StyleSheet, View, type ViewProps, type ViewStyle } from
 
 const WEB = process.env.EXPO_OS === 'web';
 
-/** Only what each half of the web's row and button is given: add a prop with where it goes. */
+/**
+ * Only props with a place on the web too, where most go to the row and the
+ * rest to its button. The hint and the actions are for Android alone: React
+ * Native Web ignores both, and there the inner control is reached by itself.
+ */
 interface Props extends Pick<
   PressableProps,
   | 'accessibilityLabel'
@@ -63,6 +67,7 @@ export function ButtonWithControls({ ref, style, children, ...props }: Props) {
             accessibilityLabel={accessibilityLabel}
             {...{ 'aria-describedby': describedBy }}
             onFocus={onFocus}
+            // Enter and Space, and a screen reader's press; the row's own takes the pointer's.
             onPress={pointed.onPress}
             style={UNDER_CONTENTS}
           />
