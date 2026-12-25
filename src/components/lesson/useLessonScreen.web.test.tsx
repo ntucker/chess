@@ -27,7 +27,8 @@ import type { useLichessShares } from '@/lichess/useLichessShares';
 
 import { type LessonScreenModel, useLessonScreen } from './useLessonScreen';
 import type { SavedSetup, SavedSetups } from '@/opportunity/saved';
-import type { OurTurn, Setup } from '@/opportunity/setups';
+import type { OurTurn } from '@/opportunity/lines';
+import type { Setup } from '@/opportunity/setups';
 import type { FinderAsk, SetupMeasureRun, SetupRun } from '@/opportunity/useFinder';
 import { addMark } from '@/resources/progress';
 import { keepMeasure, saveSetup, unsaveSetup } from '@/resources/savedSetups';

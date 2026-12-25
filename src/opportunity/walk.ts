@@ -217,6 +217,13 @@ export function walkTo(start: string, line: readonly Uci[]): Node | undefined {
   return node;
 }
 
+/** Where a finder opens: the node `line` reaches from `start` (`walkTo`), which must be legal. */
+export function openingAt(start: string, line: readonly Uci[]): Node {
+  const opening = walkTo(start, line);
+  if (!opening) throw new Error(`The start line isn't legal: ${start} ${line.join(' ')}`);
+  return opening;
+}
+
 /**
  * The erring side's replies at `node`, `bound` the most games a way in brings
  * there (`Walk.gamesAt`), if known: the counts, unless too few games reach it
@@ -307,13 +314,11 @@ export class Walk implements Iterable<Node> {
     private readonly context: Context,
     priority: (node: Node) => number = (node) => node.reach,
   ) {
-    const opening = walkTo(start, line);
-    if (!opening) throw new Error(`The start line isn't legal: ${start} ${line.join(' ')}`);
-    this.opening = opening;
-    this.reachedKeys = new Set([opening.key]);
+    this.opening = openingAt(start, line);
+    this.reachedKeys = new Set([this.opening.key]);
     this.lastPly = line.length + context.limits.maxPlies;
     this.frontier = new LikeliestFirst(priority);
-    this.frontier.push(opening);
+    this.frontier.push(this.opening);
   }
 
   *[Symbol.iterator](): Iterator<Node> {
