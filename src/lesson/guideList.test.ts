@@ -6,11 +6,13 @@ import { positionHash } from '@/progress/progress';
 
 import { candidateWords } from './candidateWords';
 import { guidance, stepRows } from './guidance';
-import { guideList } from './guideList';
+import { guideList, listProps } from './guideList';
 import { rowMarks } from './marks';
 import type { TrapStep } from './opportunityGuide';
+import { engineCandidates } from './select';
 import { lessonView } from './view';
 
+const EVEN = { score: 0.5, pawns: 0 };
 const SWITCHES = { auto: false, showMoves: true, showTraps: true } as const;
 const index = lessonIndex([SAMPLE]);
 /** After 3.e5, where the learner picks Black's move. */
@@ -138,5 +140,76 @@ describe('guideList', () => {
     });
     const list = listAt(ADVANCE_LINE);
     expect(list.candidates.map(list.leadsTo)).toEqual(list.candidates.map(words.inGuide.leadsTo));
+  });
+});
+
+describe('listProps', () => {
+  const stepsHeading = { heading: 'Their traps' };
+  /** What Explore lists after `line`, with `top` as Stockfish's moves. */
+  const propsAt = (
+    line: string[],
+    top: string[],
+    rest: Partial<Parameters<typeof guidance>[0]> = {},
+  ) => {
+    const view = viewAt(line);
+    const words = candidateWords({
+      lesson: SAMPLE,
+      index,
+      view,
+      line,
+      learner: SAMPLE.side,
+      picking: false,
+    });
+    const best = top.at(0);
+    const rows = engineCandidates(
+      view.key,
+      top.map((uci) => ({ uci, evaluation: EVEN })),
+    );
+    return listProps({
+      shown: guidance({
+        view,
+        mode: 'explore',
+        switches: SWITCHES,
+        picking: false,
+        engine: { best, final: true, top: rows, verdicts: new Map() },
+        ...rest,
+      }),
+      words,
+      stepsHeading,
+      lesson: SAMPLE,
+      learner: SAMPLE.side,
+      opponent: 1500,
+      position: view.key,
+      marks: new Map(),
+    });
+  };
+  const OFF = uciLine(...ADVANCE, 'h6');
+  const NF3 = uci(...ADVANCE, 'h6', 'Nf3');
+
+  it("lists Stockfish's best after the guide's moves", () => {
+    const line = uciLine(...ADVANCE, 'Bf5');
+    const list = propsAt(line, [uci(...ADVANCE, 'Bf5', 'h3')])!;
+    expect(list).toMatchObject({ heading: 'likely replies', engineBest: { san: 'h3' } });
+    expect(list.main).toBe(list.candidates.find(({ move }) => move.uci === list.main?.move.uci));
+  });
+
+  it("past the guide's moves lists Stockfish's alone, its best the main one", () => {
+    const list = propsAt(OFF, [NF3, uci(...ADVANCE, 'h6', 'Bd3')])!;
+    expect(list).toMatchObject({ heading: 'top moves', owner: 'Stockfish', leadsAlways: true });
+    expect(list.candidates.map(({ san }) => san)).toEqual(['Nf3', 'Bd3']);
+    expect(list.main).toBe(list.candidates[0]);
+    expect(list.engineBest).toBeUndefined();
+  });
+
+  it("heads the opportunities' rows alone with `stepsHeading`, and lists nothing without any", () => {
+    const steps = new Map<string, TrapStep>([[NF3, { kind: 'reply', mates: false, best: false }]]);
+    const rows = stepRows(viewAt(OFF).key, steps, []);
+    expect(propsAt(OFF, [], { steps, stepRows: rows })).toMatchObject({
+      ...stepsHeading,
+      owner: undefined,
+      candidates: [],
+      stepRows: rows,
+    });
+    expect(propsAt(OFF, [])).toBeUndefined();
   });
 });

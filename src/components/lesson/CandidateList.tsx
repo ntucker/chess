@@ -19,10 +19,10 @@ import {
 } from 'react';
 import { Text as Span, StyleSheet, View, type ViewStyle } from 'react-native';
 
-import type { Color } from '@/game/replay';
 import { candidateTone } from '@/lesson/drawings';
+import type { ListProps } from '@/lesson/guideList';
 import { shownRows } from '@/lesson/guidance';
-import type { PositionKey, Uci } from '@/lesson/lesson';
+import type { Uci } from '@/lesson/lesson';
 import type { TrapStep } from '@/lesson/opportunityGuide';
 import { bookLabel, type Candidate, type LiveShares, replyShare, rowShare } from '@/lesson/select';
 import { sourceShares } from '@/opportunity/saved';
@@ -53,59 +53,15 @@ import { MarkLegend, MarkSlot, SPOKEN_MARKS } from './ProgressMark';
 import { LOADING } from './status';
 import { Icon } from '@/components/Icon';
 
-interface Props {
-  /** The list's heading: what moves these are, and whose unless `owner` says. */
-  readonly heading: string;
-  /** Whose games the rows' shares count (`shareSource`), said in a tooltip on the heading, or compact on each share. */
-  readonly shareTip?: string;
+interface Props extends ListProps {
   /** Whose replies an opened guide's shares count where not the lesson's (a saved or found set-up's): its reply rows' tip in place of `shareTip`. */
   readonly replyShareTip?: string;
-  /** Whose moves these are, before `heading`. */
-  readonly owner?: string;
-  /** The position whose moves these are: another position's moves are another list */
-  readonly position: PositionKey;
-  readonly candidates: readonly Candidate[];
-  /**
-   * Stockfish's best move, listed after the guide's candidates and marked as
-   * the top engine move, for when the guide doesn't list it.
-   */
-  readonly engineBest?: Candidate;
-  /**
-   * Stockfish's verdict on each row, by move, from its latest search: a badge after its
-   * move, whose tooltip says the verdict, and the change for the learner in pawns at
-   * the row's end. Given, even empty, where Stockfish judges the list's moves.
-   */
-  readonly verdicts?: ReadonlyMap<Uci, EngineVerdict>;
-  /**
-   * The rows to point out as opportunities (`Guidance.opportunities`): a dot
-   * in the danger tone, and the cost in its badge's tooltip once Stockfish
-   * has judged the move.
-   */
-  readonly opportunities?: ReadonlySet<Uci>;
-  /**
-   * What each row's move does for an opportunity (`TrapStep`): on the way to
-   * a trap, with the chance of getting there; the move that sets it up, or
-   * the answer that punishes the mistake; inside an opened guide, also each
-   * reply's share, its cost and the answer after it, and the best defence.
-   */
-  readonly steps?: ReadonlyMap<Uci, TrapStep>;
-  /**
-   * The moves that serve an opportunity that no other row lists
-   * (`Guidance.stepRows`), after them: hollow dots, since the board draws no
-   * arrow for them at rest.
-   */
-  readonly stepRows?: readonly Candidate[];
-  /** Whose traps `steps` serve, where not the learner's (`trapWords`). */
-  readonly trapsBy?: Color;
-  /** Rare candidates, listed after the others while `rareShown`. */
-  readonly rare: readonly Candidate[];
   /** The shares asked for at the position for rows the guide doesn't count (`rowShare`). */
   readonly live?: LiveShares;
+  /** The `rare` rows show. */
   readonly rareShown: boolean;
   /** The learner shows or hides the rare rows. */
   readonly onShowRare: (shown: boolean) => void;
-  /** The candidate the board draws as the main one (see `candidateDrawings`). */
-  readonly main?: Candidate;
   /** The row previewed, whether its row is pointed at or its piece dragged onto its square. */
   readonly pointed?: Uci;
   /** The row whose move picked the lesson loading, which shows the wait. */
@@ -114,10 +70,6 @@ interface Props {
   readonly played?: Uci;
   /** Where it was played, in the check's tooltip: the game reviewed unless said ("Played in your line"). */
   readonly playedTip?: string;
-  /** Each row's progress mark, by its move (`rowMarks`). */
-  readonly marks: ReadonlyMap<Uci, Mark>;
-  /** Where each move leads, when it enters another variation. */
-  readonly leadsTo: (candidate: Candidate) => string | undefined;
   /** The rows are the learner's to play now; otherwise they only preview. */
   readonly playable: boolean;
   readonly onPlay: (candidate: Candidate) => void;
@@ -132,13 +84,6 @@ interface Props {
    * idea card focus lands in shows the position's own notes.
    */
   readonly onTabOut: () => void;
-  /**
-   * Each row says where it leads at any density. A compact list's rows
-   * otherwise leave it to the idea card, which names it for the row pointed
-   * at: set it where nothing does, or where the list is about where each
-   * move leads.
-   */
-  readonly leadsAlways: boolean;
   /**
    * `compact`, a phone's pane: the rows alone, each on a short line, which
    * the layout scrolls. `comfortable`, a wide panel: a heading with a key to
@@ -189,7 +134,7 @@ export function CandidateList({
   verdicts,
   opportunities,
   steps,
-  stepRows = [],
+  stepRows,
   trapsBy,
   rare,
   rareShown,
@@ -263,7 +208,7 @@ export function CandidateList({
             topEngine={candidate === engineBest}
             added={stepRows.includes(candidate)}
             verdict={verdicts?.get(candidate.move.uci)}
-            opportunity={opportunities?.has(candidate.move.uci) ?? false}
+            opportunity={opportunities.has(candidate.move.uci) ?? false}
             step={steps?.get(candidate.move.uci)}
             words={words}
             pointed={candidate.move.uci === pointed}

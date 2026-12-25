@@ -50,8 +50,17 @@ type Props = Partial<Parameters<typeof CandidateList>[0]>;
 
 const DEFAULTS: Parameters<typeof CandidateList>[0] = {
   heading: 'Likely replies',
+  owner: undefined,
   position: 'start',
   candidates: [COMMON],
+  engineBest: undefined,
+  main: undefined,
+  verdicts: undefined,
+  opportunities: new Set(),
+  steps: undefined,
+  stepRows: [],
+  trapsBy: undefined,
+  shareTip: undefined,
   rare: [RARE],
   rareShown: false,
   onShowRare: () => {},

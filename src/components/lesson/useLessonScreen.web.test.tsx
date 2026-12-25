@@ -19,10 +19,12 @@ import {
 import { DEFAULT_SETTINGS } from '@/settings/settings';
 
 import { shownRows } from '@/lesson/guidance';
+import { guideList } from '@/lesson/guideList';
+import { lessonView } from '@/lesson/view';
 import type { useLichessShares } from '@/lichess/useLichessShares';
 
 import { type LessonScreenModel, useLessonScreen } from './useLessonScreen';
-import type { SavedSetup, SavedSetups } from '@/opportunity/saved';
+import { playedLesson, type SavedSetup, type SavedSetups } from '@/opportunity/saved';
 import type { Setup } from '@/opportunity/setups';
 import type { SetupMeasureRun, SetupRun } from '@/opportunity/useFinder';
 import { keepMeasure } from '@/resources/savedSetups';
@@ -535,6 +537,35 @@ describe('useLessonScreen', () => {
   it("names the rival's moves as likely replies, with whose they are", async () => {
     await showAfter(CARO_KANN, 'e4', 'c6');
     expect(shown().moves).toMatchObject({ heading: 'likely replies', owner: 'White' });
+  });
+
+  it("lists the guide's moves as the review's list does there", async () => {
+    const line = uciLine('e4', 'c6', 'd4', 'd5');
+    await showAfter(CARO_KANN, 'e4', 'c6', 'd4', 'd5');
+    const moves = shown().moves!;
+    const lesson = playedLesson(CARO_KANN, [], FIXTURE_INDEX);
+    const { opponent } = mockSettings;
+    const {
+      leadsTo,
+      played: _,
+      ...list
+    } = guideList({
+      lesson,
+      index: FIXTURE_INDEX,
+      view: lessonView({ lesson, line, ply: line.length, opponent }),
+      line,
+      learner: 'black',
+      opponent,
+      picking: false,
+      switches: mockSettings,
+      progress: {},
+      verdicts: new Map(),
+      steps: moves.steps,
+      stepRows: moves.stepRows,
+    })!;
+    expect(list.candidates.length).toBeGreaterThan(1);
+    expect(moves).toMatchObject(list);
+    expect(moves.candidates.map(moves.leadsTo)).toEqual(list.candidates.map(leadsTo));
   });
 
   it('takes the headline from the status and links its eyebrow to every opening', async () => {
