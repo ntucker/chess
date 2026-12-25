@@ -45,14 +45,7 @@ import {
   type FinalAnalysis,
 } from '@/evaluation/evaluation';
 import { isMistake, judgeMove, judgement } from '@/analysis/quality';
-import {
-  lineSans,
-  numberedLine,
-  parsePosition,
-  parsePositionKey,
-  playMove,
-  positionKey,
-} from '@/game/replay';
+import { parsePositionKey, positionKey } from '@/game/replay';
 import { lineKeys } from '@/lesson/select';
 import { needsBookMove } from '@/lesson/cleanRun';
 import { markId, mistakeLine } from '@/lesson/mistakes';
@@ -68,7 +61,8 @@ import type {
   Uci,
 } from '@/lesson/lesson';
 
-import { direction, plyOf, textVerdicts } from './text';
+import { allMoves, bookReach, linesTo, played, san, sans, startOf } from './lessonWalk';
+import { direction, textVerdicts } from './text';
 
 /**
  * The engine's final analysis of the position after `line` from the lesson's
@@ -743,16 +737,11 @@ const namedMarks = (note: Note, at: PositionKey) =>
  * own, and a move's at the position it leads to.
  */
 function* placedNotes(lesson: Lesson): Generator<{ at: PositionKey; note: Note }> {
-  // The walk `allMoves` (transpositions.ts) does, which can't be imported
-  // here: transpositions.ts imports this module.
   for (const [key, entry] of Object.entries(lesson.positions)) {
     for (const note of entry.notes ?? []) yield { at: key, note };
   }
-  for (const [key, entry] of Object.entries(lesson.positions)) {
-    const pos = parsePositionKey(key)!;
-    for (const move of entry.moves) {
-      for (const note of move.notes ?? []) yield { at: positionKey(played(pos, move.uci)), note };
-    }
+  for (const { move, after } of allMoves(lesson)) {
+    for (const note of move.notes ?? []) yield { at: after, note };
   }
 }
 
@@ -878,71 +867,6 @@ const describe = ({ pawns, mate }: Evaluation) =>
     : mate !== undefined
       ? `mate in ${mate}`
       : `${pawns > 0 ? '+' : ''}${pawns.toFixed(2)}`;
-
-/** The lesson's start position, which the checker has read. */
-export const startOf = (lesson: Lesson): Chess => parsePosition(lesson.start)!;
-
-/** The first line (UCI) found to each position the lesson reaches, and the position. */
-export function linesTo(lesson: Lesson): Map<PositionKey, { line: Uci[]; pos: Chess }> {
-  const start = startOf(lesson);
-  const found = new Map([[positionKey(start), { line: [] as Uci[], pos: start }]]);
-  const queue = [...found.values()];
-  for (let next = queue.shift(); next; next = queue.shift()) {
-    for (const { uci } of lesson.positions[positionKey(next.pos)]?.moves ?? []) {
-      const pos = played(next.pos, uci);
-      const key = positionKey(pos);
-      if (found.has(key)) continue;
-      const at = { line: [...next.line, uci], pos };
-      found.set(key, at);
-      queue.push(at);
-    }
-  }
-  return found;
-}
-
-/**
- * The positions a learner reaches playing only book moves, against any
- * opponent move the guide lists, from each of `from`: the lesson's start
- * unless given.
- */
-export function bookReach(
-  lesson: Lesson,
-  from: readonly Chess[] = [startOf(lesson)],
-): Set<PositionKey> {
-  const reached = new Set(from.map(positionKey));
-  const queue = [...from];
-  for (let pos = queue.shift(); pos; pos = queue.shift()) {
-    for (const { uci, book } of lesson.positions[positionKey(pos)]?.moves ?? []) {
-      if (pos.turn === lesson.side && !book) continue;
-      const after = played(pos, uci);
-      const key = positionKey(after);
-      if (reached.has(key)) continue;
-      reached.add(key);
-      queue.push(after);
-    }
-  }
-  return reached;
-}
-
-/** The position after `uci`, which the checker has found legal. */
-function played(pos: Chess, uci: Uci): Chess {
-  const after = pos.clone();
-  playMove(after, uci);
-  return after;
-}
-
-export const san = (pos: Chess, uci: Uci) => playMove(pos.clone(), uci)!.san;
-
-/** `line` from the lesson's start in SAN, like "1.d4 d5 2.c4". */
-export function sans(lesson: Lesson, line: readonly Uci[]): string {
-  return numberedLine(lineSans(line, startOf(lesson)), startPly(lesson));
-}
-
-/** The number of the lesson's first move as a ply (1 is White's first move). */
-export function startPly(lesson: Lesson): number {
-  const start = startOf(lesson);
-  return plyOf(start.fullmoves, start.turn === 'black');
-}
 
 async function filter<T>(items: readonly T[], keep: (item: T) => Promise<boolean>): Promise<T[]> {
   const kept: T[] = [];

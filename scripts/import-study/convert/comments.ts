@@ -5,7 +5,8 @@
 import { makeFen } from 'chessops/fen';
 import type { Color } from 'chessops/types';
 
-import { numberedLine, SAN } from '@/game/replay';
+import { SAN } from '@/game/notation';
+import { numberedLine } from '@/game/replay';
 
 import { boardFields, hash, type BoardFields } from '../board';
 import type { ChapterNotes, MoveNote } from '../extract';

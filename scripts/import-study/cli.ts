@@ -8,9 +8,11 @@ import { parseArgs } from 'node:util';
 
 import type { Chess } from 'chessops/chess';
 
-import { lineSans, numberedLine, parseMoves } from '@/game/replay';
+import { lineSans, numberedLine } from '@/game/replay';
 import { isDate } from '@/lesson/check';
 import type { Uci } from '@/lesson/lesson';
+
+import { parseMoves } from './movetext';
 
 /** What a flag can take, and the value it then has. */
 interface Values {

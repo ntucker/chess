@@ -12,7 +12,7 @@ import { sanToUci, withTurn } from '@/game/replay';
 import { MAX_NOTE_WORDS, type AiModel, type StructureFeature, type Uci } from '@/lesson/lesson';
 
 import { checkStudyIdea, type StudyIdea, type StudyNote } from '../mistakes';
-import { played } from '../study';
+import { played } from '../lessonWalk';
 import { condemnedMoves, direction, nextMoves, NUMBER_SLACK, shorten } from '../text';
 import type { Answer, AnswerFeature, AnswerIdea, NoteAbout } from './answer';
 import type { Comment } from './comments';
