@@ -228,17 +228,18 @@ export interface SetupLines {
   readonly reach?: number;
 }
 
-const unkeyedByLesson = new WeakMap<Lesson, Map<string, ReadonlyMap<string, UnkeyedGroup>>>();
-const keyedGroups = new WeakMap<UnkeyedGroup, Map<string, AnswerGroup>>();
+const landingsByLesson = new WeakMap<Lesson, Map<string, ReadonlyMap<string, Landing>>>();
+const groupsByLanding = new WeakMap<Landing, Map<string, ReadonlyMap<string, AnswerGroup>>>();
 const familiesByLesson = new WeakMap<Lesson, Map<string, TrapFamily[]>>();
 const familiesByGroup = new WeakMap<AnswerGroup, Map<string, TrapFamily | undefined>>();
 
-/** `lesson`'s answer groups in `band`, unkeyed, by `answerId`: worked out once per lesson and band. */
-const unkeyedGroupsOf = (lesson: Lesson, band: number | undefined) =>
-  cached(unkeyedByLesson, lesson, `${band}`, () => unkeyedGroups(lessonSetupLines(lesson, band)));
+/** `lesson`'s answered mistakes in `band` by `landingId`: worked out once per lesson and band. */
+const landingsOf = (lesson: Lesson, band: number | undefined) =>
+  cached(landingsByLesson, lesson, `${band}`, () => landings(lessonSetupLines(lesson, band)));
 
-/** `group` keyed (`keyedGroup`), the first time it is asked for. */
-const keyedOnce = (group: UnkeyedGroup) => cached(keyedGroups, group, '', () => keyedGroup(group));
+/** `landing`'s answer groups (`groupsAt`), played out the first time they are asked for. */
+const groupsOnce = (landing: Landing) =>
+  cached(groupsByLanding, landing, '', () => groupsAt(landing));
 
 /**
  * Every answered mistake on `lesson`'s set-up trees in families, the largest
@@ -248,7 +249,11 @@ const keyedOnce = (group: UnkeyedGroup) => cached(keyedGroups, group, '', () => 
  */
 export function trapFamilies(lesson: Lesson, band: number | undefined): TrapFamily[] {
   return cached(familiesByLesson, lesson, `${band}`, () =>
-    familiesOf([...unkeyedGroupsOf(lesson, band).values()].map(keyedOnce)),
+    familiesOf(
+      [...landingsOf(lesson, band).values()].flatMap((landing) => [
+        ...groupsOnce(landing).values(),
+      ]),
+    ),
   );
 }
 
@@ -262,8 +267,8 @@ export function trapFamily(
   band: number | undefined,
   key: TrapKey,
 ): TrapFamily | undefined {
-  const unkeyed = unkeyedGroupsOf(lesson, band).get(answerId(key));
-  const group = unkeyed && keyedOnce(unkeyed);
+  const landing = landingsOf(lesson, band).get(landingId(key));
+  const group = landing && groupsOnce(landing).get(answerId(key));
   const id = familyId(key);
   // A board without the key's pieces can't share it: a cheap test before `trapKey`'s.
   return (
@@ -317,49 +322,60 @@ const answerId = ({ side, role, to, promotes }: TrapAnswer) =>
  * since each may be its own trap.
  */
 export const answerGroups = (trees: readonly SetupLines[]): AnswerGroup[] =>
-  [...unkeyedGroups(trees).values()].map(keyedGroup);
+  [...landings(trees).values()].flatMap((landing) => [...groupsAt(landing).values()]);
 
-/** A `TrapMember` whose position isn't keyed yet. */
-type Unkeyed = Omit<TrapMember, 'key'>;
+/** A `TrapMember` as its tree's moves tell it: no board played out yet. */
+type Unplayed = Omit<TrapMember, 'key'>;
 
-/** An `AnswerGroup` before its members' positions are keyed: as found on the trees, in order. */
-interface UnkeyedGroup {
-  readonly answer: TrapAnswer;
-  readonly mistakes: Unkeyed[];
-}
+/** Answered mistakes whose answers land on one square (`landingId`), as found on the trees, in order. */
+type Landing = readonly Unplayed[];
+
+/** The part of an `answerId` the answer's move alone tells, without its board. */
+const landingId = ({ to, promotes }: Pick<TrapAnswer, 'to' | 'promotes'>) =>
+  `${to} ${promotes ?? ''}`;
 
 /**
- * The answered mistakes on `trees` by `answerId`. Keying every position would
- * cost half a lesson's walk without a JIT (Hermes), and one row's family
- * needs one group, so each group is keyed only when asked for (`keyedGroup`).
+ * The answered mistakes on `trees` by `landingId`. Playing every mistake out
+ * would cost more than drawing a guide without a JIT (Hermes), and one row's
+ * family needs one landing's, so each is played only when asked for (`groupsAt`).
  */
-function unkeyedGroups(trees: readonly SetupLines[]): Map<string, UnkeyedGroup> {
-  const groups = new Map<string, UnkeyedGroup>();
-  for (const tree of trees) {
-    for (const { mistake, answer } of mistakesOn(tree)) {
-      const id = answerId(answer);
-      const group = groups.get(id) ?? { answer, mistakes: [] };
-      groups.set(id, group);
-      group.mistakes.push(mistake);
-    }
-  }
-  return groups;
+function landings(trees: readonly SetupLines[]): ReadonlyMap<string, Landing> {
+  return groupBy(trees.flatMap(mistakesOn), ({ answer }) => {
+    const { to, promotion } = parseUci(answer) as NormalMove;
+    return landingId({ to, promotes: promotion });
+  });
 }
 
-/** `group` as an `AnswerGroup`: each mistake's position keyed, one per position and answer. */
-function keyedGroup({ answer, mistakes }: UnkeyedGroup): AnswerGroup {
-  const members = new Map<string, TrapMember>();
+/** `landing`'s mistakes, each played out, in `AnswerGroup`s by `answerId`. */
+function groupsAt(landing: Landing): ReadonlyMap<string, AnswerGroup> {
   const setups = new Map<PositionKey, Chess>();
-  for (const mistake of mistakes) {
+  const played = landing.map((mistake) => {
     const { setup, moves } = mistake;
     if (!setups.has(setup)) setups.set(setup, readPositionKey(setup)!);
+    // The trees' moves are the checker's or the app's walk's: legal.
     const at = playUnchecked(setups.get(setup)!.clone(), ...moves);
-    const member = { ...mistake, key: positionKey(at) };
-    const boardAnswer = `${member.key} ${member.answer}`;
-    const kept = members.get(boardAnswer);
-    if (!kept || (member.reach ?? -1) > (kept.reach ?? -1)) members.set(boardAnswer, member);
+    return {
+      answer: moveAnswer(at, parseUci(mistake.answer) as NormalMove),
+      member: { ...mistake, key: positionKey(at) },
+    };
+  });
+  return new Map(
+    [...groupBy(played, ({ answer }) => answerId(answer))].map(([id, group]) => [
+      id,
+      { answer: group[0].answer, members: likeliestEach(group.map(({ member }) => member)) },
+    ]),
+  );
+}
+
+/** `members`, one per position and answer, the likeliest reached first. */
+function likeliestEach(members: readonly TrapMember[]): TrapMember[] {
+  const kept = new Map<string, TrapMember>();
+  for (const member of members) {
+    const id = `${member.key} ${member.answer}`;
+    const other = kept.get(id);
+    if (!other || byReach(member, other) < 0) kept.set(id, member);
   }
-  return { answer, members: [...members.values()].sort(byReach) };
+  return [...kept.values()].sort(byReach);
 }
 
 const trapsByGroup = new WeakMap<AnswerGroup, Map<string, ReadonlyMap<string, TrapFamily>>>();
@@ -423,37 +439,23 @@ const reachSum = (members: readonly TrapMember[]) =>
   members.reduce((sum, { reach }) => sum + (reach ?? 0), 0);
 
 /**
- * Each answered mistake on `tree`'s lines, with its answer's side, piece and
- * landing square. Only the erring side's replies carry shares, so the
- * punishing side's moves count as certain.
+ * Each answered mistake on `tree`'s lines. Only the erring side's replies
+ * carry shares, so the punishing side's moves count as certain.
  */
-function* mistakesOn({
-  setup,
-  lines,
-  reach,
-}: SetupLines): Generator<{ mistake: Unkeyed; answer: TrapAnswer }> {
-  const visit = function* (
-    replies: GuideLines,
-    position: Chess,
-    moves: readonly Uci[],
-    reached: number | undefined,
-  ): Generator<{ mistake: Unkeyed; answer: TrapAnswer }> {
+function mistakesOn({ setup, lines, reach }: SetupLines): Unplayed[] {
+  const found: Unplayed[] = [];
+  const visit = (replies: GuideLines, moves: readonly Uci[], reached: number | undefined) => {
     for (const { uci, share, cost, answer, then } of replies) {
       if (!answer) continue;
-      // The trees' moves are the checker's or the app's walk's: legal.
-      const after = playUnchecked(position.clone(), uci);
       const line = [...moves, uci];
       const here = reached === undefined || share === undefined ? undefined : reached * share;
-      if (cost !== undefined) {
-        yield {
-          mistake: { setup, moves: line, answer, ...(here !== undefined && { reach: here }) },
-          answer: moveAnswer(after, parseUci(answer) as NormalMove),
-        };
-      }
-      if (then) yield* visit(then, playUnchecked(after, answer), [...line, answer], here);
+      if (cost !== undefined)
+        found.push({ setup, moves: line, answer, ...(here !== undefined && { reach: here }) });
+      if (then) visit(then, [...line, answer], here);
     }
   };
-  yield* visit(lines, readPositionKey(setup)!, [], reach);
+  visit(lines, [], reach);
+  return found;
 }
 
 /** `uci` as a move legal at `position`; throws where it isn't. */

@@ -247,6 +247,37 @@ describe('OpportunityGuide, stepping through a trap family (trap-families, piece
     expect(onPreviewEnd).toHaveBeenCalledTimes(1);
   });
 
+  /** Shows `guide` in `mounted` with families: whether its row `label` is drawn by the time one is asked for. */
+  const drawsFirst = (mounted: ReturnType<typeof mount>, guide: typeof GUIDE, label: string) => {
+    let drawn: boolean | undefined;
+    mounted.show({
+      guide,
+      familyOf: (reply) => {
+        drawn ??= !!rowIn(mounted.host, label);
+        return rowFamily(STAFFORD, BAND, guide, reply);
+      },
+    });
+    return drawn;
+  };
+
+  it('draws a guide before asking for its families, which can take a big lesson a moment', () => {
+    const guide = mount();
+    expect(drawsFirst(guide, GUIDE, '6.Nc3')).toBe(true);
+    expect(chipIn(guide.host)).not.toBeNull();
+    // Another guide opened in its place.
+    const e5 = ['e4', 'e5', 'Nf3', 'Nf6', 'Nxe5', 'Nc6', 'Nxc6', 'dxc6', 'e5', 'Ne4'];
+    const other = opportunityGuide(STAFFORD, keyAfter(...e5), BAND)!;
+    expect(drawsFirst(guide, other, '6.d3')).toBe(true);
+    guide.unmount();
+  });
+
+  it('draws the guide before its families as Practice gives way to Explore', () => {
+    const guide = mount();
+    guide.show({ practice: [NC3] });
+    expect(drawsFirst(guide, GUIDE, 'Get there')).toBe(true);
+    guide.unmount();
+  });
+
   it('shows no chip without families, as in Practice', () => {
     render({}, (host) => expect(chipIn(host)).toBeNull());
   });
