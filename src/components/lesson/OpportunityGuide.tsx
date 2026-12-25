@@ -1,5 +1,5 @@
 import { Badge, Pressable, Spinner, Surface, Text, useTheme } from '@reactive/silk-native';
-import { type ReactNode, useEffect, useEffectEvent } from 'react';
+import { type ReactNode, useDeferredValue, useEffect, useEffectEvent } from 'react';
 import { Text as RNText, StyleSheet, View } from 'react-native';
 
 import { percent, shareText } from '@/analysis/quality';
@@ -119,6 +119,11 @@ export function OpportunityGuide({
   measure,
   density,
 }: Props) {
+  // Whether the rows show their family chips: a render after the guide mounts or leaves Practice,
+  // so it draws before its families are worked out, which takes a big lesson a moment (`rowFamily`).
+  // This hook stays above the values the rows are made of: the React Compiler can't keep a value
+  // made before a hook and used after it.
+  const chipped = useDeferredValue(!!familyOf, false);
   const row = (reply?: GuideReply) => guideRowPreview(guide, reply);
   // The board of `reply`'s trap family the board shows, by its index, if it shows one.
   const shownStep = (reply?: GuideReply) =>
@@ -135,7 +140,7 @@ export function OpportunityGuide({
       (shownStep(reply) !== undefined || sameOpportunity(previewed, row(reply))),
   };
   const stepping = (reply: GuideReply): Stepping | undefined => {
-    const family = familyOf?.(reply);
+    const family = chipped ? familyOf?.(reply) : undefined;
     if (!family) return undefined;
     const shown = shownStep(reply);
     return { family, shown, onStep: () => onPreview(nextBoard(family, shown)) };
