@@ -12,7 +12,7 @@ import type { SetupPreview } from '@/lesson/view';
 import { keyAfter, readShippedLesson, uciLine } from '@/lesson/lesson.fixture';
 import { lessonOpportunities } from '@/lesson/opportunities';
 import { guidePlace, opportunityGuide } from '@/lesson/opportunityGuide';
-import { BC5, withoutStoredLines } from '@/lesson/opportunityGuide.fixture';
+import { BC5, START, withoutStoredLines } from '@/lesson/opportunityGuide.fixture';
 import { rowFamily } from '@/opportunity/families';
 import { estimatedSetup, type SavedSetup } from '@/opportunity/saved';
 import type { Setup } from '@/opportunity/setups';
@@ -622,8 +622,7 @@ describe('a set-up with stored lines (plan, piece 6)', () => {
   });
 
   it('draws another guide opened from one, a navigation in a transition, before asking for its families', () => {
-    const e5 = ['e4', 'e5', 'Nf3', 'Nf6', 'Nxe5', 'Nc6', 'Nxc6', 'dxc6', 'e5', 'Ne4'];
-    const other = opportunityGuide(GUIDED, keyAfter(...e5), BAND)!;
+    const other = opportunityGuide(GUIDED, keyAfter(...START, 'e5', 'Ne4'), BAND)!;
     const { host, update, unmount } = mount({ lesson: GUIDED });
     /** Opens `shown`: whether its row `label` is drawn by the time a family is asked for. */
     const drawsFirst = (shown: typeof guide, label: string) => {

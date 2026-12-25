@@ -21,7 +21,8 @@ export function OpportunityPanel({
   ...list
 }: ComponentProps<typeof OpportunityList> & { readonly opened?: OpenedOpportunity }) {
   return opened ? (
-    // Another guide opened from this one starts afresh, drawn before its families as any guide is.
+    // Another guide opened from this one mounts afresh, so it too draws before its families: opening
+    // it is a navigation in a transition, where `useDeferredValue` defers only what mounts.
     <OpportunityGuide
       key={opened.guide.key}
       {...opened}
