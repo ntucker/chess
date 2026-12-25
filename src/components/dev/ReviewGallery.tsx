@@ -199,7 +199,7 @@ function StateCard({
       return at !== undefined && failed.includes(at) ? new Error('Stockfish stopped') : undefined;
     },
   };
-  const shown = shownReview({
+  const { view } = shownReview({
     moves: LINE,
     book: BOOK,
     learner: 'black',
@@ -208,8 +208,8 @@ function StateCard({
     searches,
   });
   const review: ReviewView = {
-    ...shown,
-    accuracy: { ...shown.accuracy, black: accuracy ?? shown.accuracy.black },
+    ...view,
+    accuracy: { ...view.accuracy, black: accuracy ?? view.accuracy.black },
     goto: (target) => dispatch({ type: 'goto', ply: target }),
     point: (uci) => dispatch({ type: 'point', uci }),
     retry: () => dispatch({ type: 'retry' }),

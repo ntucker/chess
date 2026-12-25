@@ -5,7 +5,7 @@
  * shown, what the board shows at a moment
  * (`retry.ts`), and the learner's side lines off the game. Everything else
  * the page shows is worked out from these, the moves and the analyses in
- * the store (`review.ts`, `order.ts`, `accuracy.ts`).
+ * the store (`shown.ts`), as is the next position to search (`order.ts`).
  */
 import { clampPly } from '@/game/game';
 import type { PositionKey, Uci } from '@/lesson/lesson';

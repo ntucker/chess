@@ -124,7 +124,7 @@ export function useReview({ moves, learner, lesson, guessed, opensAt, practice, 
     analysis: (line) => storedAnalyses(ctrl, REVIEW_ENGINE, [line], state)[0],
     error: (line) => analysisError(ctrl, REVIEW_ENGINE, line, state),
   };
-  const shown = shownReview({
+  const { view, judged, stepped, tryLines, hiding, boardMove } = shownReview({
     moves,
     learner,
     practice,
@@ -133,10 +133,10 @@ export function useReview({ moves, learner, lesson, guessed, opensAt, practice, 
     screen,
     searches,
   });
-  const { judged, stepped, moment, tryLines } = shown;
+  const { moment } = view;
 
   // The same set until the positions change, though each analysis that lands lists them again.
-  const hiddenKeys = shown.hiddenKeys.join('\n');
+  const hiddenKeys = [...hiding.positions.keys()].join('\n');
   const withheld = useMemo(
     () => (hiddenKeys ? new Set(hiddenKeys.split('\n')) : undefined),
     [hiddenKeys],
@@ -147,7 +147,7 @@ export function useReview({ moves, learner, lesson, guessed, opensAt, practice, 
     plies: stepped.line.plies,
     ply: stepped.ply,
     before: stepped.line.final[stepped.ply - 1],
-    lesson: shown.hidden ? undefined : asPlayed,
+    lesson: view.hidden ? undefined : asPlayed,
     shipped: lesson,
     saved,
     learner,
@@ -206,7 +206,7 @@ export function useReview({ moves, learner, lesson, guessed, opensAt, practice, 
       type: 'explore',
       uci,
       shown: moment.shownMove,
-      hiddenNext: !screen.board && shown.toRetry.has(ply),
+      hiddenNext: !screen.board && hiding.toRetry.has(ply),
     });
   }
   function instead(uci: Uci) {
@@ -214,7 +214,7 @@ export function useReview({ moves, learner, lesson, guessed, opensAt, practice, 
     dispatch({
       type: 'instead',
       uci,
-      hiddenNext: back !== undefined && shown.toRetry.has(back),
+      hiddenNext: back !== undefined && hiding.toRetry.has(back),
     });
   }
   /** Shows the `at`th move of the side line offered. */
@@ -223,19 +223,19 @@ export function useReview({ moves, learner, lesson, guessed, opensAt, practice, 
   const searchAgain = (line: readonly Uci[]) =>
     void ctrl.invalidate(getAnalysis, REVIEW_ENGINE, line);
   return {
-    ...shown,
+    ...view,
     visited: screen.visited,
     dwelt: screen.dwelt,
     ended,
     drag: {
-      ...shown.drag,
+      ...view.drag,
       /**
        * Plays what a drop on the board plays: on a retry, the learner's try (`play`); else the
        * side to move plays on (`explore`), and the side that played the board's move plays
        * another in its place (`instead`), from the position before it.
        */
       drop(from: string, to: string) {
-        const { current, boardMove } = shown;
+        const { current } = view;
         if (from in current.dests) {
           const uci = dropMove(current.fen, from, to);
           if (uci) (moment.board === 'retry' ? play : explore)(uci);

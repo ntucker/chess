@@ -42,7 +42,7 @@ export interface ShownReviewOf {
   readonly searches: Searches;
 }
 
-/** What the review shows at `screen`, but for the guide's list, which the lesson's hooks make (`useReview`). */
+/** The review at `screen`: its `view`, but for the guide's list, which the lesson's hooks make (`useReview`). */
 export function shownReview({
   moves,
   learner,
@@ -164,9 +164,7 @@ export function shownReview({
   }
   const accuracy = (color: Color) =>
     gameAccuracy(game.judged, game.final, game.book, color, game.failed);
-  return {
-    /** The game, and the side line offered (`offeredLine`) from the start of the game, as judged so far. */
-    judged: { game, side },
+  const view = {
     plies: game.plies,
     ply,
     /** Each move as judged so far: `moves[n]` leads to `plies[n + 1]`. */
@@ -176,8 +174,6 @@ export function shownReview({
     /** Whether the guide recommends each move. */
     book: game.book,
     pointed: screen.pointed,
-    /** The line and the ply the move stepper is at. */
-    stepped,
     /** The position the board shows (`shownLine`), with what the board needs (`analyze`). */
     current,
     /** The moves to the position the board shows: the game's to `ply`, at a moment its retry's, or the side line's. */
@@ -186,8 +182,6 @@ export function shownReview({
     captures: captures(shownPlies, shownAt),
     /** The position the move card's moves are played from, which a row pointed at previews a move on, and `instead` plays them on. */
     pointedFrom,
-    /** The move the board shows and the position before it, where another may be played in its place. */
-    boardMove,
     /**
      * Who may drag on the board, and where: on a retry, the learner; else the side to move, and
      * the side that played the board's move, another in its place (`placeDests`).
@@ -208,16 +202,10 @@ export function shownReview({
     nextMoment: nextMoment(shownMoments, screen.visited),
     /** The moment shown: what retrying it shows (`momentAt`). */
     moment,
-    /** The moves to the position after each of its tries. */
-    tryLines,
     /** Why the search after the latest try there gave up, when it did. */
     tryFailure: tryLines.length ? searches.error(tryLines.at(-1)!) : undefined,
     /** Until when the move the board shows, the game's or the side line's, keeps the other moves from its position hidden. */
     hidden: moment.hidden ?? hiding.positions.get(stepped.line.keys[stepped.ply - 1]),
-    /** The positions whose answer is still hidden. */
-    hiddenKeys: [...hiding.positions.keys()],
-    /** The plies whose next move in the game is a moment to retry whose answer is still hidden. */
-    toRetry: hiding.toRetry,
     /** The game's move shown beside Stockfish's top moves there (`compareMove`); none at the start. */
     comparison: ply > 0 ? compared(game, ply) : undefined,
     /**
@@ -235,7 +223,22 @@ export function shownReview({
     /** Each side's accuracy (`gameAccuracy`). */
     accuracy: { white: accuracy('white'), black: accuracy('black') },
   };
+  return {
+    /** What the panel and the board read. */
+    view,
+    // The rest is for the hook alone, to pick the next search and play moves.
+    /** The game, and the side line offered (`offeredLine`) from the start of the game, as judged so far. */
+    judged: { game, side },
+    /** The line and the ply the move stepper is at. */
+    stepped,
+    /** The moves to the position after each of the moment's tries. */
+    tryLines,
+    /** The answers still hidden (`hiddenAnswers`). */
+    hiding,
+    /** The move the board shows and the position before it, where another may be played in its place. */
+    boardMove,
+  };
 }
 
 /** What the review shows (`shownReview`). */
-export type ShownReview = ReturnType<typeof shownReview>;
+export type ShownReview = ReturnType<typeof shownReview>['view'];

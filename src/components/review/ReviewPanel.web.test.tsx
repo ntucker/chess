@@ -108,7 +108,7 @@ function review(
       studied: true,
       screen: at,
       searches,
-    }),
+    }).view,
     goto: () => {},
     point: () => {},
     retry: () => {},
