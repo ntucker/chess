@@ -55,6 +55,8 @@ export interface Keeper {
   /** Shows the kept row again, after something moved it. */
   readonly reshow: () => void;
   readonly attach: (view: Scroller | null) => void;
+  /** The learner starts to drag its scroll view: lets its row go. */
+  readonly dragged: () => void;
   /** Its scroll view's scroll event, at `y`. */
   readonly scrolled: (y: number) => void;
   /** Its scroll view's layout, `height` tall. */
@@ -117,21 +119,27 @@ export function keeperOfRows(fade: number, around?: RowShower, live = false): Ke
     top = y;
     view?.scrollTo({ y, animated: false });
     readTop();
-    if (!live) askAgain();
+    if (!live && kept?.keeping.live) askAgain();
   };
   /**
    * Android runs a scroll before it draws an update from the same frame, so one
-   * asked for as the content grows stops at the old content's end: ask again
-   * once that frame is drawn, and wait one more for the event of the first.
+   * to a row that has just made the content taller stops at the old content's
+   * end: ask again once that frame is drawn, and wait one more for the event
+   * of the first.
    */
   const askAgain = () => {
-    if (settling !== undefined) cancelAnimationFrame(settling);
+    stopAsking();
     settling = requestAnimationFrame(() => {
-      view?.scrollTo({ y: top, animated: false });
+      // A scroll view around it or inside it may have let the row go since.
+      if (kept?.keeping.live) view?.scrollTo({ y: top, animated: false });
       settling = requestAnimationFrame(() => {
         settling = undefined;
       });
     });
+  };
+  const stopAsking = () => {
+    if (settling !== undefined) cancelAnimationFrame(settling);
+    settling = undefined;
   };
   /**
    * `row` where the scroll asked for takes it: a native scroll applies a
@@ -170,6 +178,7 @@ export function keeperOfRows(fade: number, around?: RowShower, live = false): Ke
   const letGo = () => {
     if (kept) kept.keeping.live = false;
     kept = undefined;
+    stopAsking();
   };
   return {
     show: (row) => {
@@ -190,9 +199,10 @@ export function keeperOfRows(fade: number, around?: RowShower, live = false): Ke
       letGo();
       scrollTo(0);
     },
+    dragged: letGo,
     scrolled: (y) => {
       // On its way to where it was asked to go, perhaps cut short: not the learner's.
-      if (settling !== undefined) return;
+      if (settling !== undefined && kept?.keeping.live) return;
       // Scrolled by the learner, not to where it was asked: the row goes where they take it.
       if (Math.abs(y - top) > 1) letGo();
       top = y;

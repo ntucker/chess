@@ -331,6 +331,7 @@ function useKeeper(fade: number) {
     scrollProps: {
       ref: keeper.attach,
       scrollEventThrottle: 16,
+      onScrollBeginDrag: keeper.dragged,
       onScroll: (event: NativeSyntheticEvent<NativeScrollEvent>) =>
         keeper.scrolled(event.nativeEvent.contentOffset.y),
       onLayout: (event: LayoutChangeEvent) => keeper.resized(event.nativeEvent.layout.height),

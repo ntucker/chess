@@ -174,6 +174,19 @@ describe('keeperOfRows', () => {
     expect(view.scrollTop).toBe(270);
   });
 
+  it('leaves the view to a drag that starts before it asks again', () => {
+    const { view, row } = pane(500, 200);
+    const keeper = keeperOfRows(FADE);
+    keeper.attach(view);
+    keeper.show(row(400));
+    keeper.dragged();
+    view.scrollTop = 100;
+    keeper.scrolled(100);
+    jest.runAllTimers();
+    keeper.reshow();
+    expect(view.scrollTop).toBe(100);
+  });
+
   it('keeps the row through its own scroll, whose event may come at once', () => {
     const keeper = keeperOfRows(FADE);
     const { view, row } = pane(500, 200, false, (y) => keeper.scrolled(y));
@@ -247,6 +260,7 @@ describe('keeperOfRows', () => {
     inner.view.edge = 500;
     inner.view.height = 100;
     keeper.resized(100);
+    jest.runAllTimers();
     expect(inner.view.scrollTop).toBe(110);
     expect(outer.view.scrollTop).toBe(0);
   });
