@@ -1,8 +1,8 @@
 # Post-game review
 
 A Review page that judges a game move by move, like chess.com's Game Review, and after a Practice
-game has the learner replay each mistake before it shows the answer. Full design (rules, layouts,
-timings), revised after an adversarial review: [design
+game lets the learner retry their own mistakes before it shows the answer. Full design (rules,
+layouts, timings), revised after an adversarial review: [design
 doc](https://claude.ai/artifact/NuWRdeFy8bWp91bsu1JAew); screens:
 [mockups](https://claude.ai/artifact/TauxeQqXhXMLezLf8DF2og). Each piece copies the rules it builds
 (thresholds, timings) into its section here, so the plan doesn't depend on those links.
@@ -30,9 +30,9 @@ doc](https://claude.ai/artifact/NuWRdeFy8bWp91bsu1JAew); screens:
 - Nothing stored but the page's reducer (`ReviewScreen`, `src/review/screen.ts`); labels, moments,
   tally, accuracy and search order are derived in `src/review/`. `useReview.ts` is its only React.
 - (Changed 2026-12-14, #458.) Retry first, only after a Practice game (`mode=practice` in the
-  address): a mistake's best move stays hidden until a try passes or the learner presses Show best.
-  Three fixed actions (Retry, Show best, Next moment), disabled when they do nothing. Any other
-  review shows every answer at once, with only Next moment.
+  address): on the learner's mistake the best move stays hidden until a try passes or they press
+  Show best. Three fixed actions (Retry, Show best, Next moment), disabled when they do nothing. Any
+  other review shows every answer at once, with only Next moment.
 - (Added 2026-12-14, #446, #459.) Side lines: a move other than the game's starts the learner's own
   line, judged as the game is; where Retry works and the answer is still hidden, it is a try
   instead. From the game's own positions, forward always follows the game. `src/review/screen.ts`
