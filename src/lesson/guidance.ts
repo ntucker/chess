@@ -725,14 +725,13 @@ export function guidance(input: GuidanceInput): Guidance {
 function pointedOut(
   view: LessonView,
   picking: boolean,
-  steps: ReadonlyMap<Uci, TrapStep> = NO_STEPS,
+  steps: ReadonlyMap<Uci, TrapStep> | undefined,
 ): ReadonlySet<Uci> {
   const marked =
     picking || view.learnerToMove ? [] : view.candidates.filter(({ move }) => move.mistake);
-  const counted = [...steps].filter(([, step]) => isCountedMistake(step));
+  const counted = [...(steps ?? [])].filter(([, step]) => isCountedMistake(step));
   return new Set([...marked.map(({ move }) => move.uci), ...counted.map(([uci]) => uci)]);
 }
-const NO_STEPS: ReadonlyMap<Uci, TrapStep> = new Map();
 
 /**
  * The trap whose pieces the board marks, in Explore with "Arrows" on, if any.

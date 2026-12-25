@@ -30,9 +30,8 @@ import { opportunityKey, sameOpportunity } from '@/lesson/peek';
 import type { SetupPreview } from '@/lesson/view';
 import { type OwnSetup, type SavedSetup, sourceId, sourceShares } from '@/opportunity/saved';
 import { bandRatings } from '@/lichess/explorer';
-import { maiaForBand } from '@/maia/ratings';
 import type { SetupRun } from '@/opportunity/useFinder';
-import type { ReplySource } from '@/opportunity/walk';
+import { estimateSource, type ReplySource } from '@/opportunity/walk';
 import type { MarkedPositions } from '@/progress/progress';
 import { type Density, FadingScroll } from '@/theme/Narrow';
 import { fonts } from '@/theme/theme';
@@ -377,12 +376,12 @@ function SourceChip({ source }: { readonly source: ReplySource }) {
 }
 
 /** A source chip's words: whose replies, and what they are (counted games, or Maia's estimate). */
-function sourceChip(source: ReplySource) {
+function sourceChip(source: ReplySource): { readonly label: string; readonly tip: string } {
   const tip = `${sourceShares(source)} These rows rank apart from the guide's.`;
   if (source.from === 'lichess') {
     return {
       label: `lichess ${bandRatings(source.band)}`,
-      tip: `${tip} Where too few games reach a position, Maia ${maiaForBand(source.band)} estimates them.`,
+      tip: `${tip} Where too few games reach a position, ${sourceChip(estimateSource(source)).label} estimates them.`,
     };
   }
   return {

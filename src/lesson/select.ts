@@ -10,9 +10,8 @@ import type { BookLabel, BookLabels } from '@/analysis/quality';
 import type { AnalysisLine } from '@/evaluation/evaluation';
 import { parsePositionKey, playLine, playMove, positionKey } from '@/game/replay';
 import { bandRatings, RATING_BANDS } from '@/lichess/explorer';
-import { maiaForBand } from '@/maia/ratings';
 import { describeOpponent, isMaia, type Opponent } from '@/opponent/opponent';
-import type { ReplySource } from '@/opportunity/walk';
+import { estimateSource, type ReplySource } from '@/opportunity/walk';
 import { listed } from '@/words';
 
 import {
@@ -261,7 +260,7 @@ export function opponentBand(lesson: Lesson, opponent: Opponent): number | undef
 
 /**
  * Whose estimate stands in where too few of `band`'s games reach a position
- * (`BandShare.estimated`): the Maia network's for the band. The players whose
+ * (`BandShare.estimated`), as the finder's (`estimateSource`). The players whose
  * games are counted elsewhere are `shareSource`'s.
  */
 export function estimatedBy(
@@ -269,7 +268,7 @@ export function estimatedBy(
   band: number | undefined,
 ): ReplySource | undefined {
   const lowest = band === undefined ? undefined : popularity?.ratingBands[band];
-  return lowest === undefined ? undefined : { from: 'maia', rating: maiaForBand(lowest) };
+  return lowest === undefined ? undefined : estimateSource({ from: 'lichess', band: lowest });
 }
 
 /**
