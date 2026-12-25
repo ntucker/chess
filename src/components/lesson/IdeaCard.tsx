@@ -1,5 +1,5 @@
 import { a11yState, Badge, Button, Pressable, Stack, Text, useTheme } from '@reactive/silk-native';
-import { type ComponentProps, type ReactNode, useEffect, useEffectEvent, useState } from 'react';
+import { type ComponentProps, type ReactNode, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import type { Tone } from '@/board/drawing';
@@ -400,12 +400,11 @@ function PlayingControls({
   readonly playing: Playing;
 } & Pick<Playback, 'goto' | 'stop'>) {
   const { theme } = useTheme();
-  // They stand taller than the Play button they replace, which may be at the pane's foot.
+  // They stand taller than the Play button they replace, which may be at the pane's foot. Kept once
+  // laid out, not in an effect: Android scrolls before it draws them, no further than the old content.
   const [row, keepInView] = useKeepInView();
-  const keepShown = useEffectEvent(keepInView);
-  useEffect(() => keepShown(), []);
   return (
-    <View ref={row} style={styles.playing}>
+    <View ref={row} onLayout={keepInView} style={styles.playing}>
       <View style={styles.stepper}>
         <Transport ply={step} total={steps - 1} onGoto={goto} />
       </View>
