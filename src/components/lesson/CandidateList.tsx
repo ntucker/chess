@@ -332,6 +332,8 @@ interface RowFacts {
   readonly share?: number;
   /** Whose games the share counts, in a tooltip on it. */
   readonly shareTip?: string;
+  /** Where the move leads, where the row says so; a trap's step says more and takes its place. */
+  readonly leadsTo?: string;
   readonly playable: boolean;
   /** The list's density's styles. */
   readonly styles: Styles;
@@ -346,7 +348,6 @@ interface RowProps extends RowFacts {
   readonly loading: boolean;
   /** Some row of the list has a mark, so this one keeps room for one. */
   readonly markSlot: boolean;
-  readonly leadsTo?: string;
   /** Some row of the list shows a share, so this one keeps room for one. */
   readonly shareSlot: boolean;
   readonly onPlay: (candidate: Candidate) => void;
@@ -409,6 +410,7 @@ function Row({
     mark,
     share,
     shareTip,
+    leadsTo,
     playable,
     styles,
   });
@@ -552,7 +554,7 @@ const isExplained = (part: RowPart): part is ExplainedPart => !!part.tip;
  * what its tooltip for keyboard focus explains (`explained`).
  */
 function describeRow(facts: RowFacts) {
-  const { candidate, step, words, mark, share, shareTip, playable, styles } = facts;
+  const { candidate, step, words, mark, share, shareTip, leadsTo, playable, styles } = facts;
   const beside = partsBeside(facts);
   const stepped = step && stepCaption(step, words);
   const caption = stepped
@@ -569,13 +571,13 @@ function describeRow(facts: RowFacts) {
   };
   const parts: readonly RowPart[] = [
     ...beside,
-    caption,
+    caption ?? (leadsTo && { key: 'leads', shows: leadsTo, spoken: leadsTo }),
     after,
     share !== undefined && {
       key: 'share',
       shows: shareText(share),
       tip: shareTip,
-      spoken: `${shareText(share)} of games`,
+      spoken: `played in ${shareText(share)} of games`,
     },
   ].filter((part) => !!part);
   const explained = parts.filter(isExplained);
