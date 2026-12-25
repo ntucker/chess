@@ -897,6 +897,8 @@ const SHRINK_TO_LINE = NARROW_CSS_LOADS
 
 /** Space between a row's move and its badge. */
 const TITLE_GAP = 8;
+/** Space between a compact row's score and share: a right-aligned number rarely fills its width. */
+const COMPACT_NUMBERS_GAP = 4;
 
 /** What sizes a density's rows. */
 interface Metrics {
@@ -936,8 +938,7 @@ function rowStyles({ inset, gap, dot, san, badge, row }: Metrics, compact: boole
           flexDirection: 'row',
           flexWrap: 'wrap-reverse',
           justifyContent: 'flex-end',
-          // Half the row's gap: a right-aligned number rarely fills its width.
-          columnGap: gap / 2,
+          columnGap: COMPACT_NUMBERS_GAP,
           flexShrink: 100,
           minWidth: COMPACT_SCORE,
         }
@@ -1018,15 +1019,15 @@ const COMPACT_ROW = {
 const COMPACT = rowStyles(COMPACT_ROW, true);
 
 /**
- * A compact list's width beside another pane: a row with a piece's plain
- * move (Nf6), both its badges, its score and its share. It is the same for
+ * A compact list's width beside another pane: a row with a piece's
+ * capture (Nxe4), both its badges, its score and its share. It is the same for
  * every list, so nothing that lands late (a row, a score, a caption) moves
  * the pane beside it.
  */
 export function useCompactListWidth() {
   const fontScale = useFontScale();
   const { inset, gap, dot, san, badge } = COMPACT_ROW;
-  const words = san * (FIGURINE_ADVANCE + 2 * MONO_ADVANCE) + COMPACT_SCORE + COMPACT_SHARE;
-  const rest = 2 * inset + dot + gap + 2 * (TITLE_GAP + badge) + gap + gap / 2;
+  const words = san * (FIGURINE_ADVANCE + 3 * MONO_ADVANCE) + COMPACT_SCORE + COMPACT_SHARE;
+  const rest = 2 * inset + dot + gap + 2 * (TITLE_GAP + badge) + gap + COMPACT_NUMBERS_GAP;
   return Math.ceil(rest + words * fontScale);
 }

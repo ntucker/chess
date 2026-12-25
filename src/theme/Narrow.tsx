@@ -340,8 +340,13 @@ export const useNarrowViewport: () =>
   { readonly px: Px; readonly width: number; readonly height: number } | undefined =
   NARROW_CSS_LOADS ? () => undefined : useNativeViewport;
 
-/** The system's text scale, for a width that text must fit: it follows a change while the app is open. */
-export const useFontScale = () => useWindowDimensions().fontScale;
+/**
+ * Off the web, the system's text scale, for a width that text must fit: it
+ * follows a change while the app is open. A web page's text has none.
+ */
+export const useFontScale: () => number = NARROW_CSS_LOADS
+  ? () => 1
+  : () => useWindowDimensions().fontScale;
 
 /**
  * Off the web, a narrow page's height: the app's, less its system bars, or
