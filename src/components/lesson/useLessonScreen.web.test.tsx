@@ -489,6 +489,23 @@ describe('useLessonScreen', () => {
       expect(practice!.map(({ move }) => move.san)).toEqual(['Nf3', 'Nxf7']);
     });
 
+    it('practices inside a found one opened before a lesson is picked, once measured', async () => {
+      const start = NXF7.slice(0, 5);
+      const run = { line: start, setups: [MEASURED], running: false };
+      mockUseFinder.mockReturnValue(run);
+      mockUseMeasure.mockReturnValue({
+        setup: MEASURED,
+        walked: { lines: MEASURED.lines! },
+        running: false,
+      });
+      await mount(<Screen start={start} opportunity={key} />);
+      await act(async () => shown().settings.onMode('practice'));
+      const { practice } = shown().opportunities!.opened!;
+      expect(practice!.map(({ move }) => move.san)).toEqual(['Nxf7']);
+      mockUseFinder.mockReturnValue({ line: [], setups: [], running: false });
+      mockUseMeasure.mockReturnValue({ running: false });
+    });
+
     it('goes on measuring in Practice, which shows its guide only once measured', async () => {
       await open(SEED);
       await act(async () => shown().settings.onMode('practice'));

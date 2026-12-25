@@ -485,7 +485,7 @@ function openingMoves(index: LessonIndex, side: Color): Map<PositionKey, Opening
 /** The variation of the positions before a lesson is picked. */
 const OPENINGS_VARIATION = 'openings';
 
-/** `openingsLesson`'s, so what is kept by lesson is kept for it too, and a return to it finds it. */
+/** `openingsLesson`'s answers: one object each, as a loaded lesson is, since callers keep things by lesson. */
 const openingsLessons = new WeakMap<LessonIndex, Map<string, Lesson>>();
 
 /**

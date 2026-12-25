@@ -646,7 +646,7 @@ function useLessonFinder({
     return { from: 'lichess', band: explorerBand(opponent) };
   }, [signedIn, opponent]);
   const ask = useMemo(() => from && { ...from, side: from.lesson.side, source }, [from, source]);
-  // Kept elsewhere, so coming back goes on as deep as the learner asked.
+  // The run keeps its deeper searches by `ask`, so `ask` stays while the learner is elsewhere.
   const run = useSetupFinder(asked && listing ? ask : undefined);
   const found = useMemo(
     () => run.setups.map((setup) => estimatedSetup(run.line, setup, source)),
