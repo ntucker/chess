@@ -328,7 +328,7 @@ describe('a live keeper', () => {
     expect(view.scrollTop).toBe(150);
   });
 
-  it('tells the browser holding its content still from the learner scrolling', () => {
+  it('keeps its row as scroll anchoring moves it, until the learner scrolls', () => {
     const { view, row } = pane(500, 200);
     const keeper = keeperOfRows(0, undefined, true);
     keeper.attach(view);

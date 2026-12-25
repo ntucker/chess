@@ -309,7 +309,9 @@ async function checkScreen(browser, origin, screen) {
     if (state.shows && layout.program) {
       const button = await page.getByRole('button', { name: state.shows }).boundingBox();
       const { top, bottom } = layout.program;
-      if (!button || button.y < top - SLACK || button.y + button.height > bottom + SLACK) {
+      if (!button) {
+        errors.push(`the "${state.shows}" button isn't drawn`);
+      } else if (button.y < top - SLACK || button.y + button.height > bottom + SLACK) {
         errors.push(`the "${state.shows}" button is out of the panel's view`);
       }
     }

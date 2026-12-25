@@ -44,7 +44,7 @@ export function PhonePages<H extends string>({
 }) {
   const part = useNarrowPart();
   const sections = useSections();
-  const pageStyle = [styles.page, { paddingHorizontal: bleed }];
+  const pageStyle = [styles.page, { paddingHorizontal: bleed }, NO_SCROLL_ANCHOR];
   const { theme } = useTheme();
   const clearDots = { paddingBottom: DOTS_STEPS * theme.semantic.space[2] };
   // Typed by this screen's pages; it is `Pager` itself, so making it each render costs nothing.
@@ -54,6 +54,7 @@ export function PhonePages<H extends string>({
       {/*
        * Its parts spaced as the panel spaces its own. Where the panel scrolls (its pages at
        * their floor), the browser anchors on the pages, so a card appearing here leaves them still.
+       * It anchors on the pages' box, not what they hold, which moves as it loads or scrolls.
        */}
       <View style={[sections, NO_SCROLL_ANCHOR]}>{head}</View>
       <Pager.Root

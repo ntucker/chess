@@ -199,6 +199,7 @@ interface NarrowScrollProps {
   readonly children: ReactNode;
 }
 
+/** A plain View, whose part narrow.css styles for the page's width. */
 function WebPanel({ part, style, children }: NarrowScrollProps) {
   const { keeper, elementProps } = useElementKeeper();
   return (
@@ -313,9 +314,9 @@ function useKeeper(fade: number) {
 }
 
 /**
- * The keeper of a View that narrow.css scrolls, and the props that wire it to
- * it: on the web a View's ref is its element. It keeps rows clear of no fade,
- * as only paged panels hold rows to keep, and those don't fade (`PAGED_PARTS`).
+ * The keeper of a View that narrow.css scrolls, and the props that wire the
+ * two: on the web a View's ref is its element. It leaves no room for a fade:
+ * only paged panels hold rows to keep, and narrow.css doesn't fade those.
  */
 function useElementKeeper() {
   return useMemo(() => {
@@ -345,7 +346,7 @@ export const VERTICAL_PAN = (
 
 /**
  * Leaves a part out of the web's scroll anchoring, so a scroll view around it
- * anchors on what follows it: a phone's pages, not the head above them.
+ * anchors on something else. One inside the part still anchors on what it holds.
  */
 export const NO_SCROLL_ANCHOR = (NARROW_CSS_LOADS ? { overflowAnchor: 'none' } : {}) as ViewStyle;
 
