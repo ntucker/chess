@@ -74,13 +74,19 @@ const keys = new WeakMap<Pick<SavedSetup, 'line'>, PositionKey>();
 
 /** `setup`'s guide, from its own lines, played from the initial position. Worked out once per set-up. */
 export const savedGuide = (setup: SavedSetup): OpportunityGuide =>
-  cached(guides, setup, '', () => guideOf(INITIAL_FEN, setup.line, setup.lines));
+  cached(guides, setup, '', () => withTrap(setup, guideOf(INITIAL_FEN, setup.line, setup.lines)));
 const guides = new WeakMap<SavedSetup, Map<string, OpportunityGuide>>();
 
 /** `setup`'s guide's outline (`outlineOf`), what its list row shows. Worked out once per set-up. */
 export const savedOutline = (setup: SavedSetup): GuideOutline =>
-  cached(outlines, setup, '', () => outlineOf(INITIAL_FEN, setup.line, setup.lines));
+  cached(outlines, setup, '', () =>
+    withTrap(setup, outlineOf(INITIAL_FEN, setup.line, setup.lines)),
+  );
 const outlines = new WeakMap<SavedSetup, Map<string, GuideOutline>>();
+
+/** `guide`, `setup`'s, with no `cause` where its measure found that it traps nothing: a mistake there wins nothing. */
+const withTrap = <T extends GuideOutline>({ measured, trapped }: SavedSetup, guide: T): T =>
+  measured && !trapped ? { ...guide, cause: undefined } : guide;
 
 /**
  * The set-up estimate's `setup` (`estimateSetups`, run from `from`, the moves

@@ -101,7 +101,7 @@ interface Props {
  * board (`guideRowPreview`).
  * A set-up measured on the device fills in as Stockfish searches, a spinner
  * beside its meters meanwhile, or a retry where an answer failed. Where that
- * found no mistake, a line says so in the replies' place.
+ * found no trap, a line above the replies says so.
  */
 export function OpportunityGuide({
   guide,
@@ -159,13 +159,13 @@ export function OpportunityGuide({
   // A wide panel's guide takes the height it is given, its card scrolling in what's left.
   const wide = density === 'comfortable';
   const fill = wide && styles.fill;
-  // Said in Practice too: a guide with no mistake has no answers to hide.
+  // Said in Practice too, where it gives no answer away.
   const repliesHead = (
     <>
       <Section label={`${colorName(opponent)}'s replies`} />
       {guide.cause ? null : (
         <Text role="bodySm" tone="secondary" style={styles.noTrap}>
-          No trap here: on a closer look, no likely reply is a mistake.
+          No trap here: on a closer look, no likely reply ends in your favor.
         </Text>
       )}
     </>

@@ -107,7 +107,7 @@ export interface GuideOutline {
   /** What the set-up is called and why it works, where the importer wrote them (`SetupMeasure.name`, `SetupMeasure.idea`). */
   readonly name?: string;
   readonly idea?: Note;
-  /** The list row's cause and effect: the likeliest mistake at the set-up, where there is one. */
+  /** The list row's cause and effect: the likeliest mistake at the set-up. None where it sets no trap. */
   readonly cause?: GuideCause;
   /**
    * Every set-up further down the tree (nested set-ups), at any depth, in the
@@ -681,6 +681,8 @@ export function opportunitySteps(
   opened?: OpportunityGuide,
 ): ReadonlyMap<Uci, TrapStep> {
   const here = keys.at(-1)!;
+  // The opened guide speaks for its set-up: once measured it can differ from its estimate's.
+  const unopened = guides.filter(({ key }) => key !== opened?.key);
   const steps = new Map(first);
   const keep = (uci: Uci, step: TrapStep) => {
     if (!steps.has(uci)) steps.set(uci, step);
@@ -696,7 +698,6 @@ export function opportunitySteps(
   // first, so a move that enters one isn't named for a farther one.
   const keepWaysIn = (from: readonly OpportunityGuide[]) =>
     from
-      // One whose measure found no mistake sets no trap.
       .filter(({ cause }) => cause)
       .flatMap((guide) => {
         const at = routeKeys(guide).lastIndexOf(here);
@@ -716,7 +717,7 @@ export function opportunitySteps(
   keepWaysIn(opened ? [opened] : []);
   // An unopened set-up's tree names only its mistakes and their answers: its
   // other replies say no more than the guide's own rows.
-  for (const guide of [...passed(lessonTrees), ...passed(guides)]) {
+  for (const guide of [...passed(lessonTrees), ...passed(unopened)]) {
     for (const [uci, step] of guidePlace(guide, keys).steps)
       if (step.kind === 'answer' || (step.kind === 'reply' && step.cost !== undefined))
         keep(uci, step);
@@ -730,7 +731,7 @@ export function opportunitySteps(
     });
   }
   for (const [uci, step] of opportunityRoutes(lesson).get(here) ?? []) keep(uci, step);
-  keepWaysIn(guides);
+  keepWaysIn(unopened);
   return steps;
 }
 

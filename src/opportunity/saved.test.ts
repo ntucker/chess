@@ -15,6 +15,7 @@ import {
   type SavedSetup,
   savedSetupsText,
   savedKey,
+  savedOutline,
   withMeasure,
   withMeasured,
   withoutSaved,
@@ -208,11 +209,12 @@ describe('estimatedSetup and withMeasure', () => {
     const none = { reach: 0.6, trapped: 0, gain: 0, measured: true };
     // Its mistakes hold, but its lines trap nothing (`setupTrapped`): they stay.
     const { lines } = withMeasure(seed, measure);
-    expect(withMeasure(seed, { walked: measure.walked, whole: true })).toEqual({
-      ...seed,
-      ...none,
-      lines,
-    });
+    const trapless = withMeasure(seed, { walked: measure.walked, whole: true });
+    expect(trapless).toEqual({ ...seed, ...none, lines });
+    // Its guide lists the replies, none the cause of a trap.
+    expect(savedGuide(trapless).replies).toEqual(savedGuide(withMeasure(seed, measure)).replies);
+    expect(savedGuide(trapless).cause).toBeUndefined();
+    expect(savedOutline(trapless).cause).toBeUndefined();
     // The full searches find no mistake where the estimate did: 5...Be7's one reply gives nothing away.
     const be7 = at(`${OPENING} d3 Be7`).line;
     const refuted = measureSetup({ start: START, line: be7, side: 'black', answers: known });

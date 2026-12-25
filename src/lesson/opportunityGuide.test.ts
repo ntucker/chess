@@ -671,9 +671,15 @@ describe('opportunitySteps', () => {
     expect(stepsAfter(nxe5, { guides: [later] }).get(uci(...nxe5, 'd6'))).toMatchObject({
       kind: 'leads',
     });
-    // A set-up measured to have no mistake is no trap to enter.
+    // A set-up measured to trap nothing is no trap to enter, opened, whatever its estimate says.
     const none = { ...found, replies: [], cause: undefined };
     expect(stepsAfter(nxe5, { guides: [none] }).has(uci(...nxe5, 'd6'))).toBe(false);
+    for (const sans of [nxe5, NXF7.slice(0, 6)]) {
+      const keys = lineKeys(uciLine(...sans));
+      const sources = { lesson: SHIPPED, band: BAND_1400, guides: [found] };
+      const steps = opportunitySteps(sources, keys, undefined, guidePlace(none, keys).steps, none);
+      expect([...steps.keys()]).not.toContain(uciLine(...NXF7)[sans.length]);
+    }
     // A line that passes the position twice enters from its last pass.
     const around = ['e4', 'Nf6', 'Nf3', 'Ng8', 'Ng1', 'Nf6'];
     const repeated = guideOf(START_FEN, uciLine(...around), [

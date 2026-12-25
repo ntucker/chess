@@ -654,7 +654,7 @@ const lessonRow = (
 function setupRow(setup: SavedSetup): SetupRow {
   const { line, reach, trapped, gain } = setup;
   const outline = savedOutline(setup);
-  // None where its measure found no mistake (`SavedSetup.lines`).
+  // None where its measure found no trap (`savedOutline`).
   const { cause } = outline;
   const row: ListRow = {
     line,
