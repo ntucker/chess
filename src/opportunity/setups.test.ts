@@ -496,6 +496,26 @@ describe('estimateSetups', () => {
     expect(setup.score).toBeCloseTo(0.6 * 0.3 * 0.55);
   });
 
+  it('tries a move that gives away a lot where it sacrifices a piece, and not otherwise', () => {
+    // Either move costs Black 12 points and invites the same mistake, 6.Be2.
+    const setupsAfter = (entering: string) => {
+      const { games, lines, answers } = answering(stafford);
+      const setUp = `${OPENING} d3 ${entering}`;
+      lines(`${OPENING} d3`, [
+        ['Be7', 0.5],
+        [entering, 0.62],
+      ]);
+      games(setUp, { Nc3: 600, Be2: 400 });
+      lines(setUp, [['Nc3', 0.62]]);
+      lines(`${setUp} Be2`, [['Bc5', 0.1]]);
+      const { line } = at(OPENING);
+      const { setups } = estimateSetups({ start: START, line, side: 'black', answers });
+      return setups.map((setup) => setup.line);
+    };
+    expect(setupsAfter('Nxe4')).toEqual([at(`${OPENING} d3 Nxe4`).line.slice(-2)]);
+    expect(setupsAfter('h6')).toEqual([]);
+  });
+
   it('takes what the entering move gives away from the sketch before it', () => {
     const { lines, answers } = answering(stafford);
     lines(`${OPENING} d3`, [

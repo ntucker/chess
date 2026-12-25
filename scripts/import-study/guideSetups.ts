@@ -21,7 +21,7 @@
  * keep them for a run with a larger budget.
  */
 import { MISTAKE_LOSS } from '@/analysis/quality';
-import { type FinalAnalysis, isFinal, scoreFor } from '@/evaluation/evaluation';
+import { bestScore, type FinalAnalysis, isFinal } from '@/evaluation/evaluation';
 import type { SetupFragment } from '@/lesson/finds';
 import type { Lesson, PositionKey, SetupEnds, SetupNode, Uci } from '@/lesson/lesson';
 import { setupBoards } from '@/lesson/opportunities';
@@ -183,7 +183,7 @@ function settled(
 }
 
 /** White's best-play score in a full search (`LessonPosition.bestPlay`). */
-const whiteScore = (analysis: FinalAnalysis) => scoreFor(analysis.lines[0].evaluation, 'white');
+const whiteScore = (analysis: FinalAnalysis) => bestScore(analysis, 'white');
 
 /**
  * White's best-play score at each position of `lesson` its list shows a
