@@ -92,7 +92,7 @@ function review(
     practice = true,
   }: Shown = {},
 ): ReviewView {
-  const at: ReviewScreen = { ...startReview('', ply), ...screen };
+  const at: ReviewScreen = { ...startReview('', ply), ...screen, ply };
   const isAt = (line: readonly string[], plies: readonly number[]) =>
     plies.includes(line.length) && startsWith(LINE, line);
   const searches: Searches = {
@@ -291,13 +291,18 @@ describe('ReviewPanel', () => {
     <ReviewPanel eyebrow="Review" learner="white" names={sideNames('white')} review={view} />
   );
 
-  it('keeps Next moment disabled with no moment left to visit', () => {
-    const disabled = (host: HTMLElement) =>
-      button(host, /Next moment/)?.getAttribute('aria-disabled') === 'true';
-    const at = (ply: number) => review(ply, [0, 1, 2, 3], {}, { learner: 'white' });
-    render(at(2), (host) => expect(disabled(host)).toBe(false), asWhite(at(2)));
-    // At the one moment, on opening the review there.
-    render(at(3), (host) => expect(disabled(host)).toBe(true), asWhite(at(3)));
+  it('disables Next moment once no moment is left to visit', () => {
+    const nextDisabled = (ply: number) => {
+      const view = review(ply, [0, 1, 2, 3], {}, { learner: 'white' });
+      return render(
+        view,
+        (host) => button(host, /Next moment/)!.getAttribute('aria-disabled') === 'true',
+        asWhite(view),
+      );
+    };
+    expect(nextDisabled(2)).toBe(false);
+    // 2.Qh5 is the only moment, and the review opened at it.
+    expect(nextDisabled(3)).toBe(true);
   });
 
   it("hides Stockfish's moves at the learner's mistake, and offers Retry and Show best", () => {
