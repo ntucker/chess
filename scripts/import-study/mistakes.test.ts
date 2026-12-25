@@ -122,7 +122,7 @@ describe('markMistakes', () => {
     expect(traps).toHaveLength(2);
   });
 
-  it("writes the moves of a position's trap before those its incoming move's note draws", () => {
+  it("writes the position's trap, not its incoming move's, where both start with one move", () => {
     const lesson = withTrap();
     const twice = testLesson<StudyIdea>({
       ...lesson.positions,
@@ -147,6 +147,21 @@ describe('markMistakes', () => {
       { uci: uci('e4', 'e5', 'Ba6', 'Nxa6'), book: true },
     ]);
     expect(traps).toHaveLength(2);
+  });
+
+  it("puts new positions of a move's trap in the variation the move is played from", () => {
+    const lesson = withTrap();
+    const [from, to] = [keyAfter('e4'), keyAfter('e4', 'e5')];
+    const { positions } = markMistakes({
+      ...lesson,
+      variations: { ...lesson.variations, from: { name: 'From' }, to: { name: 'To' } },
+      positions: {
+        ...lesson.positions,
+        [from]: { ...lesson.positions[from], variation: 'from' },
+        [to]: { ...lesson.positions[to], variation: 'to' },
+      },
+    }).lesson;
+    expect(positions[keyAfter('e4', 'e5', 'Ba6')].variation).toBe('from');
   });
 });
 

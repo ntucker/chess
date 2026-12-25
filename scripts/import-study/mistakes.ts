@@ -68,10 +68,10 @@ type Entry = { variation: VariationId; moves: LessonMove<StudyIdea>[]; notes?: S
 /**
  * `lesson` with each trap a marked move, and the traps as the study wrote them.
  * Only a trap that holds a mark writes its moves into the tree: of two with one
- * first move, the first `placedNotes` gives; and with `keep`, only marks it
- * names (by `markId`), whose notes go with the rest. Example: a rerun keeping
- * only the marks that survived the engine check adds no moves for the traps it
- * overruled.
+ * first move, a position's own before one a move's note draws, then the first
+ * in file order; and with `keep`, only marks it names (by `markId`), whose
+ * notes go with the rest. Example: a rerun keeping only the marks that
+ * survived the engine check adds no moves for the traps it overruled.
  */
 export function markMistakes(
   lesson: StudyLesson,

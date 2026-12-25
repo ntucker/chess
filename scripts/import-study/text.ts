@@ -77,7 +77,7 @@ export const nextPly = (pos: Chess) => plyOf(pos.fullmoves, pos.turn === 'black'
  */
 export const NUMBER_SLACK = 4;
 
-/** `san` without check marks, so it compares with the study's own moves. */
+/** `san` without check marks or glyphs, so it compares with the study's own moves. */
 export const plainSan = (san: string) => san.replace(/[+#!?]+$/, '');
 
 /** A word that is a move, numbered or not, with any glyph or punctuation after it. */

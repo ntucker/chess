@@ -83,16 +83,16 @@ export function* allMoves<I>(lesson: Lesson<I>): Generator<{
 }
 
 /**
- * Each note of `lesson` with the position its ideas hold in, a position's own
- * notes first: at that position, and a move's at the position it leads to.
- * `variation` is the entry's that holds the note: for a move's, the position
- * it is played from.
+ * Each note of `lesson` with the position its ideas hold in: a position's own
+ * at that position, a move's at the position it leads to. Every position's
+ * notes come before any move's. `variation` is that of the position the note
+ * is written at: for a move's note, the one the move is played from.
  */
 export function* placedNotes<I>(
   lesson: Lesson<I>,
 ): Generator<{ at: PositionKey; variation: VariationId; note: Note<I> }> {
-  for (const [at, { variation, notes = [] }] of Object.entries(lesson.positions))
-    for (const note of notes) yield { at, variation, note };
+  for (const [at, { variation, notes }] of Object.entries(lesson.positions))
+    for (const note of notes ?? []) yield { at, variation, note };
   for (const { key, move, after } of allMoves(lesson))
     for (const note of move.notes ?? [])
       yield { at: after, variation: lesson.positions[key].variation, note };

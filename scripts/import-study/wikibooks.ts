@@ -26,6 +26,8 @@ import { ChildNode, makePgn, Node, type Game, type PgnNodeData } from 'chessops/
 import { parseSan } from 'chessops/san';
 import type { Color } from 'chessops/types';
 
+import { plyOf } from './text';
+
 /** A page title, like `Chess_Opening_Theory/1._d4/1...d5`. */
 export type PageTitle = string;
 
@@ -157,7 +159,7 @@ function tableLines(source: string): string[][] {
       .split(/\s+/)
       .filter(Boolean)) {
       const number = /^(\d+)\.(\.\.)?$/.exec(token);
-      if (number) ply = 2 * Number(number[1]) - (number[2] ? 0 : 1);
+      if (number) ply = plyOf(Number(number[1]), !!number[2]);
       else if (ply) row.push([ply++, token]);
       else break;
     }
@@ -189,7 +191,7 @@ function htmlTableLines(source: string): string[][] {
         if (pair.length !== 2) break;
         // The table writes a promotion as fxg1(N), SAN as fxg1=N.
         const [white, black] = pair.map((half) => plainText(half).replace(/\((\w)\)/, '=$1'));
-        moves.push([2 * (first + i) - 1, white], [2 * (first + i), black]);
+        moves.push([plyOf(first + i, false), white], [plyOf(first + i, true), black]);
       }
       return moves;
     });
