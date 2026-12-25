@@ -106,10 +106,10 @@ export interface SetupSource {
  * `hosts`, one per rating band of the lesson (`bandHosts`), and kept as
  * `measureEntering` keeps them, each set-up position once: by the first line
  * into one that keeps it, but a book move's over one past an exit, so the
- * guide gains no moves for a set-up its own measured move enters (`settled`). A line into
- * a position that isn't kept leaves it to the next, since the move before
- * decides the payoff and the cost (`measureSetup`). Sources stop once the step
- * has asked for `budget` answers (`budgeted`), and the rest are reported as
+ * guide gains no moves for a set-up a measured book move enters (`settled`).
+ * A line into a position that isn't kept leaves it to the next, since the move
+ * before decides the payoff and the cost (`measureSetup`). Sources stop once
+ * the step has asked for `budget` answers (`budgeted`), and the rest are reported as
  * skipped. With `scouts` (`HostGroup.scouts`), each source is measured first by
  * a scout, up to `SCOUTED - 1` sources ahead, in every band at once on a fresh
  * set of hosts, so lichess and the engines are kept busy; the measure on
