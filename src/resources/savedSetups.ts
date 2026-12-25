@@ -52,7 +52,7 @@ export const getSavedSetups = new Endpoint(async () => ({ lessons: saved() }), {
   dataExpiryLength: Infinity,
 });
 
-/** No saved set-ups, the same each render. */
+/** Nothing saved, for any lesson and for one: the same each render. */
 const NONE_SAVED: SavedSetups = {};
 const NO_SETUPS: readonly SavedSetup[] = [];
 
@@ -61,7 +61,7 @@ const NO_SETUPS: readonly SavedSetup[] = [];
  * the device answers, and the same record while they stay.
  *
  * ```ts
- * const [saved] = savedAt(useEverySavedSetup(), key);
+ * const { stafford } = useEverySavedSetup();
  * ```
  */
 export const useEverySavedSetup = (): SavedSetups =>

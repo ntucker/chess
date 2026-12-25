@@ -26,7 +26,7 @@ import { type LessonScreenModel, useLessonScreen } from './useLessonScreen';
 import type { SavedSetup, SavedSetups } from '@/opportunity/saved';
 import type { Setup } from '@/opportunity/setups';
 import type { SetupMeasureRun, SetupRun } from '@/opportunity/useFinder';
-import { keepMeasure } from '@/resources/savedSetups';
+import { keepMeasure, unsaveSetup } from '@/resources/savedSetups';
 
 // What useLesson reads besides the lesson and the game is stood in for
 // (useLesson.fixture.ts), and nobody replies with auto play off: these tests
@@ -293,6 +293,8 @@ describe('useLessonScreen', () => {
     expect(mockPush).toHaveBeenLastCalledWith(opportunityHref(key, off, off.length, 'black'));
     await show(undefined, key);
     expect(shown().opportunities!.opened).toMatchObject({ guide: { key }, bookmark: undefined });
+    const measured = mockUseMeasure.mock.lastCall![0];
+    expect(measured).toBeDefined();
     // Another lesson starts with no run, but shows the guide opened into it.
     await show(CARO_KANN, key);
     expect(mockUseFinder).toHaveBeenLastCalledWith(undefined);
@@ -300,6 +302,8 @@ describe('useLessonScreen', () => {
       finder: { from: 'none' },
       opened: { guide: { key }, bookmark: { tip: 'Save' } },
     });
+    // The same measure, which the lesson picked doesn't start again.
+    expect(mockUseMeasure).toHaveBeenLastCalledWith(measured);
     // Another lesson of the side would save it as its own.
     await show(GUIDED, key, 'black', 'stafford');
     expect(shown().opportunities!.opened).toBeUndefined();
@@ -435,6 +439,14 @@ describe('useLessonScreen', () => {
       const [kept, args] = mockFetch.mock.calls.find(([endpoint]) => endpoint === keepMeasure)!;
       expect(kept).toBe(keepMeasure);
       expect(args).toMatchObject({ lesson: 'caro-kann', measured: { measured: true, gain: 0.7 } });
+      // Opened at the start, it is kept in the lesson it is saved under.
+      mockFetch.mockClear();
+      mockSaved = { slav: [SEED] };
+      await mount(<Following start={[]} opportunity={key} />);
+      expect(mockFetch).toHaveBeenCalledWith(
+        keepMeasure,
+        expect.objectContaining({ lesson: 'slav' }),
+      );
       mockUseMeasure.mockReturnValue({ running: false });
     });
 
@@ -559,15 +571,15 @@ describe('useLessonScreen', () => {
       expect(shown().header.place).toMatchObject({ name: 'Openings' });
       expect(shown().board.game.moves).toEqual(line);
       expect(practiced()).toEqual([c4, bf4]);
-      expect(shown().opportunities!.opened!.bookmark).toBeUndefined();
       await act(async () => shown().settings.onMode('explore'));
       const { candidates, onPlay } = shown().moves!;
       await act(async () => onPlay(candidates.find(({ move }) => move.uci === bf4)!));
       expect(shown().header.place).toMatchObject({ name: 'anti-london' });
-      expect(shown().opportunities!.opened).toMatchObject({
-        guide: { key: at },
-        bookmark: { tip: 'Save' },
-      });
+      // Saved already: its bookmark forgets it in the lesson that has it.
+      const { guide, bookmark } = shown().opportunities!.opened!;
+      expect([guide.key, bookmark!.tip]).toEqual([at, 'Remove from saved']);
+      bookmark!.onPress!();
+      expect(mockFetch).toHaveBeenLastCalledWith(unsaveSetup, { lesson: 'slav', key: at });
     });
 
     it('goes on measuring in Practice, which shows its guide only once measured', async () => {

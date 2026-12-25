@@ -2,6 +2,7 @@ import { useController } from '@data-client/react';
 import { use, useEffect, useMemo, useState } from 'react';
 
 import type { IconAction } from '@/components/IconActions';
+import type { Color } from '@/game/replay';
 import { guideWalk, sourceWalk } from '@/lesson/guideWalk';
 import type { Lesson, PositionKey, Uci } from '@/lesson/lesson';
 import { lessonsAfter } from '@/lesson/openings';
@@ -10,11 +11,11 @@ import { savedAt, type SavedSetup, savedGuide, savedKey, withMeasure } from '@/o
 import { type SetupMeasureRun, useSetupMeasure } from '@/opportunity/useFinder';
 import type { ReplySource } from '@/opportunity/walk';
 import { type LessonId, LessonIndexContext } from '@/resources/lesson';
-import { keepMeasure, useEverySavedSetup } from '@/resources/savedSetups';
+import { keepMeasure, unsaveSetup, useEverySavedSetup } from '@/resources/savedSetups';
 
 import { type MeterValues, setupMeters } from './OpportunityMeters';
 import { forgetAction, saveAction } from './bookmark';
-import type { FinderProps, SavedProps } from './OpportunityList';
+import type { FinderProps } from './OpportunityList';
 
 interface Input {
   /** The lesson's id, under which its set-ups are saved: none before one is picked. */
@@ -27,8 +28,6 @@ interface Input {
   readonly band: number | undefined;
   /** The board's moves from the start, which a lesson set-up's meters count from (`guideSetup`). */
   readonly board: readonly Uci[];
-  /** The learner's saved set-ups on this lesson, and forgetting one. */
-  readonly saved: SavedProps;
   /** The set-up estimate's set-ups on this lesson, which open too, and saving one. */
   readonly finder: Pick<FinderProps, 'found' | 'onSave'>;
 }
@@ -66,7 +65,6 @@ export function useOpenedSetup({
   opened,
   band,
   board,
-  saved,
   finder,
 }: Input): OpenedSetup | undefined {
   const ctrl = useController();
@@ -74,21 +72,19 @@ export function useOpenedSetup({
   const lessonGuide = opened !== undefined ? opportunityGuide(shipped, opened, band) : undefined;
   const at = (setups: readonly SavedSetup[]) =>
     opened === undefined ? undefined : setups.find((setup) => savedKey(setup) === opened);
-  const savedOne = at(saved.setups);
   // A finder's set-up stays open while its run sharpens, even once the run no longer lists it.
   const finderOne = at(finder.found);
   // The start leads to every lesson of its side. In a lesson its line doesn't lead to, it
   // could be saved as that lesson's.
-  const leadsHere = (from: Pick<Lesson, 'side'> | undefined, { line }: SavedSetup) =>
-    from?.side === shipped.side &&
+  const leadsHere = (side: Color | undefined, { line }: SavedSetup) =>
+    side === shipped.side &&
     (id === undefined || lessonsAfter(index, shipped.side, line).includes(id));
   const everySaved = useEverySavedSetup();
-  const savedElsewhere =
-    opened === undefined
-      ? undefined
-      : savedAt(everySaved, opened).find(({ lesson, setup }) =>
-          leadsHere(index[lesson as LessonId], setup),
-        )?.setup;
+  const saves = opened === undefined ? [] : savedAt(everySaved, opened);
+  const { lesson: savedIn, setup: savedOne } =
+    saves.find(({ lesson }) => lesson === id) ??
+    saves.find(({ lesson, setup }) => leadsHere(index[lesson as LessonId]?.side, setup)) ??
+    {};
   const [lastFound, setLastFound] = useState<{
     readonly lesson: Lesson;
     readonly setup: SavedSetup;
@@ -96,11 +92,11 @@ export function useOpenedSetup({
   if (finderOne && finderOne !== lastFound?.setup)
     setLastFound({ lesson: shipped, setup: finderOne });
   const remembered =
-    lastFound && (lastFound.lesson === shipped || leadsHere(lastFound.lesson, lastFound.setup))
+    lastFound && (lastFound.lesson === shipped || leadsHere(lastFound.lesson.side, lastFound.setup))
       ? at([lastFound.setup])
       : undefined;
-  // A saved one first, whose measure is kept.
-  const seed = lessonGuide ? undefined : (savedOne ?? savedElsewhere ?? finderOne ?? remembered);
+  // A saved one first, even another lesson's: its measure is kept, so Practice goes on at once.
+  const seed = lessonGuide ? undefined : (savedOne ?? finderOne ?? remembered);
   const measuring = !!seed && !seed.measured;
   const { setup, walked, running, retry } = useSetupMeasure(
     measuring
@@ -117,17 +113,20 @@ export function useOpenedSetup({
 
   // A saved set-up's whole measure is kept, in place of the unmeasured save.
   useEffect(() => {
-    if (!id || !savedOne || savedOne.measured || !shown?.measured) return;
-    void ctrl.fetch(keepMeasure, { lesson: id, measured: shown });
-  }, [ctrl, id, savedOne, shown]);
+    if (!savedIn || !savedOne || savedOne.measured || !shown?.measured) return;
+    void ctrl.fetch(keepMeasure, { lesson: savedIn, measured: shown });
+  }, [ctrl, savedIn, savedOne, shown]);
 
   if (opened === undefined) return undefined;
-  const onUnsave = () => saved.onUnsave(opened);
+  const forget =
+    savedIn === undefined
+      ? undefined
+      : forgetAction(() => void ctrl.fetch(unsaveSetup, { lesson: savedIn, key: opened }));
   if (lessonGuide) {
     return {
       guide: lessonGuide,
       meters: setupMeters(guideSetup(shipped, band, board, lessonGuide)),
-      bookmark: savedOne ? forgetAction(onUnsave) : undefined,
+      bookmark: forget,
       walk: guideWalk(shipped, lessonGuide),
     };
   }
@@ -136,7 +135,7 @@ export function useOpenedSetup({
   return {
     guide,
     meters: { reach: shown.reach, share: shown.trapped, gain: shown.gain },
-    bookmark: savedOne ? forgetAction(onUnsave) : saveAction(finder.onSave, shown),
+    bookmark: forget ?? saveAction(finder.onSave, shown),
     measure: measuring ? { running, retry } : undefined,
     // A walk filling in would restart the run at each new line.
     walk: shown.measured ? sourceWalk(shipped, guide) : undefined,

@@ -232,7 +232,6 @@ export function useLessonScreen({
     opened,
     band,
     board: shownLine,
-    saved: savedSetups,
     finder,
   });
   const walk = openedSetup?.walk;
