@@ -18,7 +18,7 @@ jest.mock('../TrapCard', () => ({ TrapCard: () => null }));
 jest.mock('../IdeaCard', () => ({ IdeaCard: () => 'idea' }));
 let mockOnOpen: ((line: unknown, key: unknown) => void) | undefined;
 jest.mock('../OpportunityList', () => ({
-  OpportunityPlaceholder: ({ why }: { why: string }) => `placeholder: ${why}`,
+  OpportunityPlaceholder: () => 'placeholder',
 }));
 jest.mock('../OpportunityPanel', () => ({
   OpportunityPanel: ({ onOpen }: { onOpen: typeof mockOnOpen }) => {
@@ -155,14 +155,10 @@ describe('WideLesson', () => {
     expect(shows('opportunities')).toBe(true);
   });
 
-  it('says why the opportunities are missing, where their column has room', () => {
-    render({
-      ...model(),
-      opportunities: null,
-      opportunitiesMissing: 'Practice hides them.',
-    } as LessonScreenModel);
+  it('keeps the place of missing opportunities where their column has room', () => {
+    render({ ...model(), opportunities: null } as LessonScreenModel);
     layOut(800);
-    expect(host.textContent).toContain('placeholder: Practice hides them');
+    expect(host.textContent).toContain('placeholder');
     expect(host.querySelector('[role="tablist"]')).toBeNull();
   });
 

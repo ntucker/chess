@@ -6,16 +6,17 @@ import { act, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 
 import type { PhonePage } from '@/components/PhonePages';
-import type { FinalAnalysis } from '@/evaluation/evaluation';
-import { type Color, legalMoveCountAt, replay } from '@/game/replay';
+import type { Analysis, FinalAnalysis } from '@/evaluation/evaluation';
+import type { Color } from '@/game/replay';
 import type { GuideList } from '@/lesson/guideList';
+import type { Lesson, LessonMove } from '@/lesson/lesson';
+import { keyAfter, SAMPLE, withMoves } from '@/lesson/lesson.fixture';
+import { startsWith } from '@/lesson/openings';
 import type { Candidate } from '@/lesson/select';
-import { compareMove } from '@/review/comparison';
-import { movesGivenUp } from '@/review/refine';
-import { type GuideAnswer, momentAt } from '@/review/retry';
-import { reviewMoves, tally } from '@/review/review';
-import { listing } from '@/review/review.fixture';
+import type { Searches } from '@/review/line';
+import { listing, partial } from '@/review/review.fixture';
 import { type ReviewScreen, startReview } from '@/review/screen';
+import { shownReview } from '@/review/shown';
 import { SettingsProvider } from '@/settings/SettingsProvider';
 import { themes } from '@/theme/theme';
 
@@ -54,9 +55,6 @@ jest.mock('@/components/navigation', () => ({
 
 // 1.e4 e5 2.Qh5, the learner playing Black.
 const LINE = ['e2e4', 'e7e5', 'd1h5'];
-const PLIES = replay(LINE);
-const LEGAL = PLIES.map(({ fen }) => legalMoveCountAt(fen));
-const GIVEN_UP = movesGivenUp(PLIES);
 const SEARCHED: readonly FinalAnalysis[] = [
   listing(['e2e4', 0.55], ['d2d4', 0.55]),
   listing(['e7e5', 0.55], ['c7c5', 0.56], ['e7e6', 0.57]),
@@ -64,84 +62,64 @@ const SEARCHED: readonly FinalAnalysis[] = [
   listing(['b8c6', 0.4]),
 ];
 
-/** `line` as the review judges it, with the analyses of its positions SEARCHED has. */
-function sideGame(line: readonly string[]) {
-  const plies = replay(line);
-  return {
-    plies,
-    book: [],
-    legal: plies.map(({ fen }) => legalMoveCountAt(fen)),
-    analyses: SEARCHED.slice(0, plies.length),
-    failed: new Set<number>(),
-    givenUp: movesGivenUp(plies),
-  };
-}
-
-/** How a review is shown: whose moves are the learner's, and the page's state of retries. */
+/** How a review is shown: whose moves are the learner's, and the page's state of retries and side lines. */
 interface Shown {
   readonly learner?: Color;
   readonly screen?: Partial<ReviewScreen>;
-  /** The final analysis after each try, where there is one. */
-  readonly tryAnalyses?: readonly (FinalAnalysis | undefined)[];
-  /** Where the learner left the guide, and the guide's move there. */
-  readonly leftAt?: number;
-  readonly guide?: GuideAnswer;
+  /** Stockfish's analyses of positions off the game, by the moves to them. */
+  readonly offGame?: Readonly<Record<string, Analysis>>;
+  /** The plies whose search gave up. */
+  readonly failed?: readonly number[];
+  /** The lesson the learner played it in. */
+  readonly lesson?: Lesson;
   /** Whether the game was played in Practice: it was, unless said. */
   readonly practice?: boolean;
 }
+
+const words = (line: readonly string[]) => line.join(' ');
 
 /** The review of LINE with the analyses of `searched` plies, at `ply`. */
 function review(
   ply: number,
   searched: readonly number[],
   overrides: Partial<ReviewView> = {},
-  { learner = 'black', screen = {}, tryAnalyses = [], leftAt, guide, practice = true }: Shown = {},
-) {
-  const analyses = PLIES.map((_, n) => (searched.includes(n) ? SEARCHED[n] : undefined));
-  const failed = new Set(overrides.failure ? [ply] : []);
-  const game = { plies: PLIES, book: [], legal: LEGAL, analyses, failed, givenUp: GIVEN_UP };
-  const moves = reviewMoves(game);
-  const moment = momentAt({
-    game,
-    moves,
-    learner,
-    practice,
-    leftAt,
-    book: new Map(guide ? [[guide.uci, guide.quality]] : []),
-    guide,
-    screen: { ...startReview(''), ...screen, ply },
-    tryAnalyses,
-    tryFailed: [],
-  });
+  {
+    learner = 'black',
+    screen = {},
+    offGame = {},
+    failed = [],
+    lesson,
+    practice = true,
+  }: Shown = {},
+): ReviewView {
+  const at: ReviewScreen = { ...startReview('', ply), ...screen, ply };
+  const isAt = (line: readonly string[], plies: readonly number[]) =>
+    plies.includes(line.length) && startsWith(LINE, line);
+  const searches: Searches = {
+    analysis: (line) => (isAt(line, searched) ? SEARCHED[line.length] : offGame[words(line)]),
+    error: (line) => (isAt(line, failed) ? new Error('gave up') : undefined),
+  };
   return {
-    plies: PLIES,
-    ply,
-    moves,
-    analyses,
-    book: [],
-    moments: [],
-    pointed: undefined,
-    nextMoment: undefined,
-    moment,
-    hidden: moment.hidden,
-    comparison: ply > 0 ? compareMove(game, ply, learner, new Map()) : undefined,
+    ...shownReview({
+      moves: LINE,
+      learner,
+      practice,
+      lesson,
+      studied: true,
+      screen: at,
+      searches,
+    }).view,
     goto: () => {},
     point: () => {},
-    tryAgain: () => {},
-    failure: () => undefined,
     retry: () => {},
     showAnswer: () => {},
-    side: undefined,
     toSide: () => {},
     instead: () => {},
     showRare: () => {},
-    shownLine: [],
-    tryFailure: undefined,
     searchTriesAgain: () => {},
-    tally: { white: tally(moves, 'white'), black: tally(moves, 'black') },
-    accuracy: { white: undefined, black: undefined },
+    tryAgain: () => {},
     ...overrides,
-  } satisfies ReviewView;
+  };
 }
 
 /** Renders the panel (or `ui`), and reads its host with `read`. */
@@ -200,33 +178,15 @@ describe('ReviewPanel', () => {
 
   it("shows the side line's move judged, and its strip goes along it or back to the game", () => {
     // Off 2.Qh5, the learner's own 2.Nf3 Nc6 3.Bc4: 2.Nf3 judged best, the rest still waiting.
-    const nf3 = {
-      ply: 2,
-      mover: 'white',
-      status: 'judged',
-      quality: 'best',
-      before: 0.55,
-      after: 0.55,
-    } as const;
-    const side = {
-      from: 2,
-      at: 1,
-      moves: [
-        { ...nf3, san: 'Nf3' },
-        { ply: 3, mover: 'black', status: 'waiting', san: 'Nc6' } as const,
-        { ply: 4, mover: 'white', status: 'waiting', sketch: 'good', san: 'Bc4' } as const,
-      ],
-      shown: {
-        move: nf3,
-        san: 'Nf3',
-        comparison: compareMove(sideGame([...LINE.slice(0, 2), 'g1f3']), 3, 'black', new Map()),
-        failure: undefined,
-        tryAgain: () => {},
-      },
+    const lines = new Map([[2, ['g1f3', 'b8c6', 'f1c4']]]);
+    const offGame = {
+      'e2e4 e7e5 g1f3 b8c6': partial(12, ['f1b5', 0.55]),
+      'e2e4 e7e5 g1f3 b8c6 f1c4': partial(12, ['g8f6', 0.53]),
     };
+    const onLine = { screen: { lines, board: { side: 1 } }, offGame };
     const toSide = jest.fn<(at: number) => void>();
     const goto = jest.fn();
-    render(review(2, [0, 1, 2], { side, toSide, goto }), (host) => {
+    render(review(2, [0, 1, 2], { toSide, goto }, onLine), (host) => {
       expect(heading(host)).toBe('Best move.');
       expect(host.textContent).toContain('Your line: 2.Nf3.');
       // Stockfish's other move from the same position.
@@ -240,7 +200,7 @@ describe('ReviewPanel', () => {
       expect(goto).toHaveBeenCalledWith(2);
     });
     // Back at the position it left, the game's move shows, and the line waits to go back onto.
-    render(review(2, [0, 1, 2], { side: { ...side, at: undefined, shown: undefined } }), (host) => {
+    render(review(2, [0, 1, 2], {}, { screen: { lines }, offGame }), (host) => {
       expect(host.textContent).not.toContain('Your line:');
       expect(button(host, /^2\.Nf3/)?.getAttribute('aria-selected')).not.toBe('true');
       expect(button(host, /^Return to the game/)).toBeUndefined();
@@ -262,17 +222,17 @@ describe('ReviewPanel', () => {
 
   it('offers Try again on a move whose search gave up, and searches it again', () => {
     const tryAgain = jest.fn();
-    const failure = () => new Error('gave up');
-    render(review(3, [0, 1, 2], { failure, tryAgain }), (host) => {
+    render(review(3, [0, 1, 2], { tryAgain }, { failed: [3] }), (host) => {
       expect(heading(host)).toBe('No verdict yet.');
       act(() => button(host, /Try again/)!.click());
-      expect(tryAgain).toHaveBeenCalledWith(3);
+      expect(tryAgain).toHaveBeenCalled();
     });
   });
 
   it('goes to the next moment, and keeps Retry and Show best disabled', () => {
     const goto = jest.fn();
-    render(review(0, [0, 1, 2, 3], { nextMoment: 2, goto }), (host) => {
+    const accuracy = { white: undefined, black: undefined };
+    render(review(0, [0, 1, 2, 3], { nextMoment: 2, goto, accuracy }), (host) => {
       expect(heading(host)).toBe('The reviews are in.');
       act(() => button(host, /First moment/)!.click());
       expect(goto).toHaveBeenCalledWith(2);
@@ -326,16 +286,24 @@ describe('ReviewPanel', () => {
     );
   });
 
-  it('keeps Next moment disabled with no moment left to visit', () => {
-    render(review(3, [0, 1, 2, 3]), (host) => {
-      expect(button(host, /Next moment/)?.getAttribute('aria-disabled')).toBe('true');
-    });
-  });
-
   /** The panel of White's review, at 2.Qh5, a mistake. */
   const asWhite = (view: ReviewView) => (
     <ReviewPanel eyebrow="Review" learner="white" names={sideNames('white')} review={view} />
   );
+
+  it('disables Next moment once no moment is left to visit', () => {
+    const nextDisabled = (ply: number) => {
+      const view = review(ply, [0, 1, 2, 3], {}, { learner: 'white' });
+      return render(
+        view,
+        (host) => button(host, /Next moment/)!.getAttribute('aria-disabled') === 'true',
+        asWhite(view),
+      );
+    };
+    expect(nextDisabled(2)).toBe(false);
+    // 2.Qh5 is the only moment, and the review opened at it.
+    expect(nextDisabled(3)).toBe(true);
+  });
 
   it("hides Stockfish's moves at the learner's mistake, and offers Retry and Show best", () => {
     const retry = jest.fn();
@@ -373,30 +341,25 @@ describe('ReviewPanel', () => {
     );
   });
 
+  /** A lesson for Black whose guide answers 1.e4 with `move`, so 1...e5 leaves it. */
+  const playing = (move: LessonMove) => withMoves(SAMPLE, keyAfter('e4'), () => [move]);
+
   it("asks for the guide's move, or one stronger than the game's, where a fine move left the guide", () => {
-    const guide = {
-      uci: 'c7c5',
-      quality: 'book',
-      practice: { pathname: '/lesson/x', params: {} },
-    } as const;
-    render(review(2, [0, 1, 2, 3], {}, { leftAt: 1, guide }), (host) => {
+    const lesson = playing({ uci: 'c7c5', book: true });
+    render(review(2, [0, 1, 2, 3], {}, { lesson }), (host) => {
       expect(host.textContent).toContain("Find the guide's move, or one stronger than 1…e5.");
       expect(host.textContent).toContain('Other moves hidden');
     });
   });
 
   it("names an opportunity's move as the opportunity's, not the guide's", () => {
-    const guide = {
-      uci: 'c7c5',
-      quality: 'opportunity',
-      practice: { pathname: '/lesson/x', params: {} },
-    } as const;
-    render(review(2, [0, 1, 2, 3], {}, { leftAt: 1, guide }), (host) => {
+    const lesson = playing({ uci: 'c7c5', book: true, found: true });
+    render(review(2, [0, 1, 2, 3], {}, { lesson }), (host) => {
       expect(host.textContent).toContain("Find an opportunity's move, or one stronger than 1…e5.");
       expect(host.textContent).not.toContain("the guide's");
     });
     const screen = { shown: new Set([2]), board: 'answer' } as const;
-    render(review(2, [0, 1, 2, 3], {}, { leftAt: 1, guide, screen }), (host) => {
+    render(review(2, [0, 1, 2, 3], {}, { lesson, screen }), (host) => {
       expect(heading(host)).toBe('Opportunity move.');
       expect(host.textContent).toContain("An opportunity's move: 1…c5.");
       expect(host.textContent).toContain("c5 is an opportunity's move.");
@@ -471,7 +434,7 @@ describe('ReviewPanel', () => {
       3,
       [0, 1, 2, 3],
       {},
-      { learner: 'white', screen, tryAnalyses: [listing(['e7e5', 0.3])] },
+      { learner: 'white', screen, offGame: { 'e2e4 e7e5 a2a3': listing(['e7e5', 0.3]) } },
     );
     render(
       failed,
@@ -557,28 +520,15 @@ describe('ReviewPanel against the guide', () => {
       ...listOf(undefined, candidate('e7e5', 'e5'), candidate('c7c5', 'c5')),
       played: 'c7c5',
     };
-    const line = ['e2e4', 'c7c5'];
-    const move = { ply: 1, mover: 'black', status: 'waiting' } as const;
-    const side = {
-      from: 1,
-      at: 1,
-      moves: [{ ...move, san: 'c5' }],
-      shown: {
-        move,
-        san: 'c5',
-        comparison: compareMove(sideGame(line), 2, 'black', new Map()),
-        failure: undefined,
-        tryAgain: () => {},
-      },
-    };
+    const onLine = { screen: { lines: new Map([[1, ['c7c5']]]), board: { side: 1 } } };
     const instead = jest.fn();
-    const view = { side, instead, guideList: shownList(list) };
-    render(review(1, [0, 1, 2, 3], view), (host) => {
+    const view = { instead, guideList: shownList(list) };
+    render(review(1, [0, 1, 2, 3], view, onLine), (host) => {
       expect(button(host, /^c5, Played in your line/)).toBeDefined();
       act(() => button(host, /^e5/)!.click());
       expect(instead).toHaveBeenCalledWith('e7e5');
     });
-    render(review(1, [0, 1, 2, 3], { ...view, hidden: 'until found' }), (host) => {
+    render(review(1, [0, 1, 2, 3], { ...view, hidden: 'until found' }, onLine), (host) => {
       expect(host.textContent).not.toContain('Your candidates');
     });
   });

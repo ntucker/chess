@@ -94,24 +94,16 @@ interface Props extends ListProps {
 }
 
 /**
- * A list of moves at the position on the board, one row each, in one of two
- * kinds:
- * - The guide's moves, most played first, each with its share of the games
- *   and Stockfish's verdict on it (`verdicts`) once it has one.
- *   Stockfish's best follows them when the guide lacks it (`engineBest`),
- *   its verdict's star saying it is the top engine move. Rare rows come
- *   after it, when the learner asks for them.
- * - Past the guide's moves, Stockfish's top moves, best first, each with its
- *   verdict and no share.
+ * A list of moves at the position on the board, one row each: `listProps`
+ * says which moves, and `rowShares` which show their share of the games.
+ * Stockfish's best after the guide's moves (`engineBest`) is marked as the
+ * top engine move, and rare rows come last, when the learner asks for them.
  *
- * Either kind lists after its rows the moves that serve an opportunity and
- * that no row lists (`stepRows`), and every row whose move serves one says
- * how under it (`steps`): leads to a trap (with the chance of getting there,
- * where counted), sets it, or punishes the mistake.
- * An opened guide's replies always show their share, the chance the
- * opponent plays them. Where Stockfish judges the list (`verdicts`), every
- * row says in pawns how its move changes the position, empty until
- * Stockfish has judged it.
+ * Every row whose move serves an opportunity says how under it (`steps`):
+ * leads to a trap (with the chance of getting there, where counted), sets
+ * it, or punishes the mistake. Where Stockfish judges the list
+ * (`verdicts`), every row says in pawns how its move changes the position,
+ * empty until Stockfish has judged it.
  * A mistake's cost in winning chances is said in its badge's tooltip, so
  * the row's numbers are only pawns and shares; until Stockfish has judged
  * the move, only its label says it.

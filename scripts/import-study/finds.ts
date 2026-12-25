@@ -23,10 +23,10 @@ import { cueGain, type Find } from '@/opportunity/finder';
 import { LIMITS } from '@/opportunity/limits';
 import {
   type Context,
-  explorerReplies,
   type Node,
   type Replies,
   repliesAt,
+  repliesFrom,
   walkTo,
 } from '@/opportunity/walk';
 import { RATING_BANDS } from '@/lichess/explorer';
@@ -131,7 +131,7 @@ export async function gainByBand(
 ): Promise<number[]> {
   const gains: number[] = [];
   for (const band of RATING_BANDS) {
-    const counted = explorerReplies(cue.key, await explorer(cue.key, band));
+    const counted = repliesFrom(cue.key, await explorer(cue.key, band));
     let estimated: Replies | undefined;
     const answers = {
       ...host.answers,

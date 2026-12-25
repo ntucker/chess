@@ -4,7 +4,11 @@
 // in src/lesson/cleanRun.ts).
 import { lessonIndex } from '@/lesson/openings';
 
+import { readCommand, runScript } from './cli';
 import { INDEX_FILE } from './paths';
 import { indexedLessons, writeIndex } from './register';
 
-writeIndex(INDEX_FILE, lessonIndex(indexedLessons(INDEX_FILE)));
+runScript(async () => {
+  readCommand({ usage: 'Usage: yarn index-lessons', names: 0, flags: {} });
+  writeIndex(INDEX_FILE, lessonIndex(indexedLessons(INDEX_FILE)));
+});

@@ -44,6 +44,7 @@ import {
   onDomain,
   RELATIONS,
   RISKS,
+  type FileFeature,
   type Idea,
   type Imbalance,
   type Lesson,
@@ -115,7 +116,7 @@ export function checkLesson(lesson: Lesson): LessonProblem[] {
   const report: Report = (path, message) => problems.push({ path, message });
 
   if (!COLORS.includes(lesson.side)) report('side', `${lesson.side} is not a color`);
-  if (lesson.walkOf) report('walkOf', "only an opportunity guide's walk names its lesson");
+  if (lesson.walk) report('walk', "only an opportunity guide's walk names its lesson");
   checkPopularity(lesson, report);
   checkSources(lesson, report);
   checkVariations(lesson, report);
@@ -367,7 +368,7 @@ function checkPopularity(lesson: Lesson, report: Report) {
 }
 
 /** Whether `text` is a date as ISO 8601 writes it, like `2026-12-14`. */
-const isDate = (text: string) =>
+export const isDate = (text: string) =>
   /^\d{4}-\d\d-\d\d$/.test(text) &&
   !Number.isNaN(Date.parse(text)) &&
   new Date(text).toISOString().startsWith(text);
@@ -1198,7 +1199,7 @@ function checkFeature(pos: Chess, color: Color, feature: StructureFeature) {
     case 'doubledPawns':
     case 'openFile':
     case 'halfOpenFile': {
-      const { holds, says } = FILE_FEATURES[feature.kind];
+      const { holds, says } = FILE_RULES[feature.kind];
       for (const name of nonEmpty(feature.files)) {
         if (!holds(count(color, name), count(opposite(color), name))) fail(says(name, color));
       }
@@ -1230,8 +1231,8 @@ function checkFeature(pos: Chess, color: Color, feature: StructureFeature) {
 }
 
 /** For each file feature: whether it holds given each side's pawns on the file, and why not. */
-const FILE_FEATURES: Record<
-  'doubledPawns' | 'openFile' | 'halfOpenFile',
+const FILE_RULES: Record<
+  Exclude<FileFeature, 'pawnMajority'>,
   {
     readonly holds: (own: number, other: number) => boolean;
     readonly says: (file: string, color: Color) => string;

@@ -219,7 +219,7 @@ function ReviewScreen({
           evaluationLine={review.shownLine}
           stepperMiddle={
             <ScoresheetOpener
-              san={sideShown ? sideShown.san : plies[ply].move?.san}
+              san={sideShown ? sideShown.move.san : plies[ply].move?.san}
               ply={steps.ply}
               open={scoresheetShown}
               onToggle={() => show(scoresheetShown ? 'review' : 'scoresheet')}

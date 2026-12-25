@@ -90,29 +90,28 @@ export function useListSteps({
 
 /**
  * Where the candidate list's steps come from besides an opened guide
- * (`opportunitySteps`), once a lesson is `picked`: the lesson as shipped, in
- * the opponent's `band`, and the guides of the learner's `saved` set-ups,
- * then of the set-up estimate's (`found`) not saved, as the opportunity list
- * lists each set-up once. Undefined until after the screen shows, on its
- * first render too, since a big lesson's routes (`opportunityRoutes`) take a
- * moment the first time.
+ * (`opportunitySteps`): the lesson as `shipped`, in the opponent's `band`, and
+ * the guides of the learner's `saved` set-ups, then of the set-up estimate's
+ * (`found`) not saved, as the opportunity list lists each set-up once.
+ * Undefined until after the screen shows, on its first render too, since a big
+ * lesson's routes (`opportunityRoutes`) take a moment the first time.
  */
 export function useStepSources(
-  picked: Lesson | undefined,
+  shipped: Lesson | undefined,
   band: number | undefined,
   saved: readonly SavedSetup[],
   found: readonly SavedSetup[] = NO_SETUPS,
 ): StepSources | undefined {
   const sources = useMemo(() => {
-    if (!picked) return undefined;
+    if (!shipped) return undefined;
     const savedKeys = new Set(saved.map(savedKey));
     const unsaved = found.filter((setup) => !savedKeys.has(savedKey(setup)));
-    return { lesson: picked, band, guides: [...saved, ...unsaved].map(savedGuide) };
-  }, [picked, band, saved, found]);
+    return { lesson: shipped, band, guides: [...saved, ...unsaved].map(savedGuide) };
+  }, [shipped, band, saved, found]);
   // From null: React doesn't defer to an undefined start.
   const deferred = useDeferredValue(sources, null);
   // Never the last lesson's while the new one's are worked out.
-  return deferred && deferred.lesson === picked ? deferred : undefined;
+  return deferred && deferred.lesson === shipped ? deferred : undefined;
 }
 
 /**

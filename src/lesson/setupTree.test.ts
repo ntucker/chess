@@ -43,6 +43,19 @@ describe('setupTree', () => {
     );
     expect(setupTree(lesson, AT_BC5)).toBe(tree);
   });
+
+  it('ends a line that comes back to a set-up further up, though that set-up reads the same lines', () => {
+    // 6.Nc3 Ng8 reaches a set-up whose 7.Nb1 Nf6 is 5…Bc5 again.
+    const [nc3, ng8, nb1, nf6] = uciLine(...BC5, 'Nc3', 'Ng8', 'Nb1', 'Nf6').slice(BC5.length);
+    const inner = [...BC5, 'Nc3', 'Ng8'];
+    const entry = { ...STAFFORD.positions[AT_BC5], moves: [] };
+    const positions = { ...STAFFORD.positions, [keyAfter(...inner)]: entry };
+    const outer = storingLines({ ...STAFFORD, positions }, BC5, chain(nc3, ng8));
+    const lesson = storingLines(outer, inner, chain(nb1, nf6));
+    // Asked first, so the nested set-up's own lines are already worked out.
+    expect(nodeAfter(setupTree(lesson, keyAfter(...inner)), [nb1, nf6])).toEqual(chain(nc3, ng8));
+    expect(setupTree(lesson, AT_BC5)).toEqual(chain(nc3, ng8, nb1, nf6));
+  });
 });
 
 describe('endAtSetups', () => {
