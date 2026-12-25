@@ -2,6 +2,7 @@ import {
   type ComponentRef,
   createContext,
   type ReactNode,
+  type Ref,
   use,
   useLayoutEffect,
   useMemo,
@@ -21,7 +22,7 @@ import {
 } from 'react-native';
 import { useSafeAreaFrame, useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { type Keeper, keeperOfRows } from '@/theme/reveal';
+import { keeperOfRows, type RowShower, showerOfRows } from '@/theme/reveal';
 import { NARROW_PAGE_MIN, SIDE_BY_SIDE_MIN } from '@/theme/sideBySide';
 import {
   NARROW_CSS_LOADS,
@@ -202,11 +203,17 @@ export function NarrowScroll({
   const narrow = useIsNarrow();
   const fades = narrow && !(PAGED_PARTS as readonly ScrollingPart[]).includes(name);
   // A row kept in view in a pane inside it stays in view of the panel too. The
-  // web's panel is a plain View, so nothing attaches the keeper made here: the
-  // browser's scroll anchoring holds the pages still instead (`PhonePages`).
+  // web's panel is a plain View, so nothing attaches the keeper made here: it
+  // shows the row once, then the browser's scroll anchoring holds the pages
+  // still (`PhonePages`).
   const { keeper, scrollProps } = useKeeper(fades ? NARROW_PX.fade : 0);
+  const { shower, panelProps } = useShower();
   if (NARROW_CSS_LOADS) {
-    return <View {...partProps(narrow, name, style)}>{children}</View>;
+    return (
+      <View {...panelProps} {...partProps(narrow, name, style)}>
+        <RowKeeper value={shower}>{children}</RowKeeper>
+      </View>
+    );
   }
   return (
     <ScrollView
@@ -268,7 +275,7 @@ export function FadingScroll({
 }
 
 /** The keeper of the scroll view around a row (`useKeepInView`). */
-const RowKeeper = createContext<Keeper | undefined>(undefined);
+const RowKeeper = createContext<RowShower | undefined>(undefined);
 
 /**
  * A row's ref, and a press's way to keep that row in view of the scroll
@@ -304,6 +311,15 @@ function useKeeper(fade: number) {
         keeper.scrolled(event.nativeEvent.contentOffset.y),
       onLayout: (event: LayoutChangeEvent) => keeper.resized(event.nativeEvent.layout.height),
     },
+  };
+}
+
+/** The shower of the web's panel (`NarrowScroll`), and the props that wire it to its View, there an element. */
+function useShower() {
+  const shower = useMemo(() => showerOfRows(), []);
+  return {
+    shower,
+    panelProps: { ref: shower.attach as unknown as Ref<ComponentRef<typeof View>> },
   };
 }
 

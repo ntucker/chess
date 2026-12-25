@@ -1,6 +1,13 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { keeperOfRows, type Measured, revealOffset, type Scroller } from './reveal';
+import {
+  keeperOfRows,
+  type Measured,
+  revealOffset,
+  type ScrollElement,
+  type Scroller,
+  showerOfRows,
+} from './reveal';
 
 describe('revealOffset', () => {
   const viewport = { top: 100, height: 60 };
@@ -22,6 +29,9 @@ describe('revealOffset', () => {
   });
 });
 
+/** Where a scroll view and its rows lie across the screen. */
+const ACROSS = { left: 10, width: 370 };
+
 /**
  * A scroll view on screen from `top` (its edge), `height` tall, and a row at
  * content offset `y` in it: their boxes follow its scroll as a browser's do.
@@ -34,7 +44,7 @@ function pane(edge: number, height: number, late = false, onScroll?: (y: number)
     edge,
     height,
     scrollTop: 0,
-    getBoundingClientRect: () => ({ top: view.edge, height: view.height }),
+    getBoundingClientRect: () => ({ top: view.edge, height: view.height, ...ACROSS }),
     scrollTo: ({ y }) => {
       if (late) asked = y;
       else view.scrollTop = y;
@@ -46,7 +56,11 @@ function pane(edge: number, height: number, late = false, onScroll?: (y: number)
     },
   };
   const row = (y: number, rowHeight = 30): Measured => ({
-    getBoundingClientRect: () => ({ top: view.edge + y - view.scrollTop, height: rowHeight }),
+    getBoundingClientRect: () => ({
+      top: view.edge + y - view.scrollTop,
+      height: rowHeight,
+      ...ACROSS,
+    }),
   });
   return { view, row };
 }
@@ -284,7 +298,7 @@ describe('keeperOfRows', () => {
     const { view } = pane(500, 200);
     const keeper = keeperOfRows(FADE);
     keeper.attach(view);
-    keeper.show({ getBoundingClientRect: () => ({ top: 0, height: 0 }) });
+    keeper.show({ getBoundingClientRect: () => ({ top: 0, height: 0, ...ACROSS }) });
     expect(view.scrollTop).toBe(0);
   });
 
@@ -295,5 +309,39 @@ describe('keeperOfRows', () => {
     keeper.attach(view);
     keeper.show(row(350));
     expect(view.scrollTop).toBe(300);
+  });
+});
+
+describe('showerOfRows', () => {
+  /** A panel on screen from 500, 160 tall, and a row in it at content offset 150, `left` across. */
+  function panel(left = ACROSS.left) {
+    const view = {
+      scrollTop: 0,
+      getBoundingClientRect: () => ({ top: 500, height: 160, left: 10, right: 380 }) as DOMRect,
+    } satisfies ScrollElement;
+    const row: Measured = {
+      getBoundingClientRect: () => ({ top: 650 - view.scrollTop, height: 30, left, width: 160 }),
+    };
+    const shower = showerOfRows();
+    shower.attach(view);
+    return { view, row, shower };
+  }
+
+  it('shows a row a scroll view inside keeps, once, then leaves the scroll to the learner', () => {
+    const { view, row, shower } = panel();
+    const kept = { row, keeping: { live: true } };
+    shower.hold(kept);
+    expect(view.scrollTop).toBe(20);
+    view.scrollTop = 0;
+    shower.hold(kept);
+    expect(view.scrollTop).toBe(0);
+    shower.hold({ row, keeping: { live: true } });
+    expect(view.scrollTop).toBe(20);
+  });
+
+  it('leaves a row on a page a swipe away', () => {
+    const { view, row, shower } = panel(400);
+    shower.show(row);
+    expect(view.scrollTop).toBe(0);
   });
 });

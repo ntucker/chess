@@ -6,7 +6,8 @@
  * screen without scrolling, the board's frame keeps its floor and the board
  * fills it, the board is whole and in view with its name bars, the panel
  * under it keeps its floor, no scroll view runs past a box that clips it
- * without scrolling, no scroll view's content runs off its side, and the
+ * without scrolling, no scroll view's content runs off its side, an idea's
+ * controls come into view as it plays, and the
  * board is the same size on every page at one screen size, whatever sits
  * under it (pages with controls under the panel, a footed panel, have their
  * own size). Then it opens a lesson at desktop sizes, where the panel beside
@@ -54,6 +55,7 @@ const PAGE_BLEED = 8;
 /**
  * The states to check, each a page and what to do on it. A lesson's `moves`
  * replay a game, so one address shows a line under way or past the guide.
+ * `shows` names a button that must be in view of the panel.
  */
 const STATES = [
   { name: 'start', path: '/' },
@@ -71,6 +73,7 @@ const STATES = [
       await page.getByRole('button', { name: 'Play the plan' }).first().click();
       await page.getByRole('button', { name: 'Back to the game' }).waitFor();
     },
+    shows: 'Back to the game',
   },
   { name: 'lesson-past-guide', path: '/lesson/caro-kann?moves=e2e4 c7c6 d2d4 h7h5' },
   { name: 'play', path: '/play' },
@@ -182,7 +185,7 @@ function measure({ board, frame, pageBleed }) {
       return [view.getBoundingClientRect().bottom - clip.getBoundingClientRect().bottom];
     }),
     // How far each scroll view's content runs past its right edge, where a view that pans only up and down can't reach it.
-    // The panel's holds a phone's pages, which widen into its margin on purpose.
+    // The panel holds a phone's pages, which widen into its margin on purpose (`PAGE_BLEED`).
     scrollsPastSide: scrollViews.map(
       (view) => view.scrollWidth - view.clientWidth - (view === program ? pageBleed : 0),
     ),
@@ -303,6 +306,13 @@ async function checkScreen(browser, origin, screen) {
       frame: FRAME,
       pageBleed: PAGE_BLEED,
     });
+    if (state.shows && layout.program) {
+      const button = await page.getByRole('button', { name: state.shows }).boundingBox();
+      const { top, bottom } = layout.program;
+      if (button.y < top - SLACK || button.y + button.height > bottom + SLACK) {
+        errors.push(`the "${state.shows}" button is out of the panel's view`);
+      }
+    }
     for (const problem of [...problems(layout), ...errors]) failures.push(`${where}: ${problem}`);
     if (layout.board) {
       const { width } = layout.board;
