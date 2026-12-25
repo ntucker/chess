@@ -103,12 +103,21 @@ function render<T>(props: Props, read: (host: HTMLElement) => T) {
   return result;
 }
 
+/** What a screen reader says of `button` after its label. */
+const hintOf = (host: HTMLElement, button: Element) =>
+  host.querySelector(`[id="${button.getAttribute('aria-describedby')}"]`)?.textContent;
+
+/** Each row's hint (`hintOf`). */
+const hints = (props: Props) =>
+  render(props, (host) =>
+    [...host.querySelectorAll('[role="button"]')].map((button) => hintOf(host, button)),
+  );
+
 /** Each row's shown text, without the hint it says only to screen readers, and its label. */
 function rows(props: Props) {
   return render(props, (host) =>
     [...host.querySelectorAll('[role="button"]')].map((button) => {
-      const hint = button.getAttribute('aria-describedby');
-      const spoken = hint ? host.querySelector(`[id="${hint}"]`)?.textContent : undefined;
+      const spoken = hintOf(host, button);
       const text = button.textContent ?? '';
       return [spoken ? text.replace(spoken, '') : text, button.getAttribute('aria-label')];
     }),
@@ -559,7 +568,7 @@ describe('CandidateList', () => {
     const [row] = render({ candidates: SHARED, rare: [] }, (host) =>
       [...host.querySelectorAll('[role="button"]')].map((button) => ({
         disabled: button.getAttribute('aria-disabled'),
-        hint: host.querySelector(`[id="${button.getAttribute('aria-describedby')}"]`)?.textContent,
+        hint: hintOf(host, button),
       })),
     );
     expect(row).toEqual({ disabled: null, hint: 'Shows this move on the board' });
@@ -567,14 +576,13 @@ describe('CandidateList', () => {
 
   it('describes a row with what its tooltips explain, and what a press does', () => {
     const tip = 'Percentages: who plays each move.';
-    const described = render(
-      { candidates: SHARED, rare: [], shareTip: tip, density: 'compact', playable: true },
-      (host) =>
-        [...host.querySelectorAll('[role="button"]')].map((row) => {
-          const id = row.getAttribute('aria-describedby');
-          return id && host.querySelector(`[id="${id}"]`)?.textContent;
-        }),
-    );
+    const described = hints({
+      candidates: SHARED,
+      rare: [],
+      shareTip: tip,
+      density: 'compact',
+      playable: true,
+    });
     // A compact list says whose games the shares count on the top share only.
     expect(described).toEqual([
       `Plays this move. Percentages: who plays each move`,
@@ -589,7 +597,7 @@ describe('CandidateList', () => {
       const button = host.querySelector('[role="button"]')!;
       return {
         label: button.getAttribute('aria-label'),
-        hint: host.querySelector(`[id="${button.getAttribute('aria-describedby')}"]`)?.textContent,
+        hint: hintOf(host, button),
       };
     };
     const props = {
@@ -689,15 +697,15 @@ describe('CandidateList', () => {
         { quality: 'best', change: { label: '0.0', description: NO_CHANGE }, loss: 0 },
       ] as const,
     ]);
+    const props = { rare: [], engineBest: best, verdicts };
+    const why = "Top engine move: Stockfish's best reply here, not one the guide teaches";
     // A lone guide move shows no share; Nf3 is still being judged, Stockfish's best changes nothing.
-    expect(rows({ rare: [], engineBest: best, verdicts })).toEqual([
+    expect(rows(props)).toEqual([
       ['Nf3the Nf3 line', 'Nf3, the Nf3 line'],
-      [
-        // Its tip (its hint says the same words to screen readers).
-        "Bb4+Top engine move: Stockfish's best reply here, not one the guide teachesthe Bb4+ line0.0",
-        'Bb4+, top engine move, the Bb4+ line',
-      ],
+      [`Bb4+${why}the Bb4+ line0.0`, 'Bb4+, top engine move, the Bb4+ line'],
     ]);
+    // Its hint says why to screen readers too.
+    expect(hints(props)).toEqual([expect.not.stringContaining(why), expect.stringContaining(why)]);
   });
 
   it("shows an opened guide's replies' shares, and in pawns how each judged row changes the position, among Stockfish's top moves", () => {
