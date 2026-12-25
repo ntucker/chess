@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { NAMED_MOVE, splitPieceLetters } from './notation';
+import { NAMED_MOVE, splitMoves, splitPieceLetters } from './notation';
 
 describe('NAMED_MOVE', () => {
   // Each match as [number, `..` after it, `...` with no number, SAN].
@@ -37,6 +37,20 @@ describe('NAMED_MOVE', () => {
       ['10', '', '', 'Kxf3'],
       ['', '', '', 'c4'],
     ]);
+  });
+});
+
+describe('splitMoves', () => {
+  it('cuts out each move with its number', () => {
+    expect(splitMoves('5.d3')).toEqual(['', '5.d3', '']);
+    expect(splitMoves('Tal (4.h4) & Bayonet Attack: 4...Nf6')).toEqual([
+      'Tal (',
+      '4.h4',
+      ') & Bayonet Attack: ',
+      '4...Nf6',
+      '',
+    ]);
+    expect(splitMoves('Giuoco Piano')).toEqual(['Giuoco Piano']);
   });
 });
 

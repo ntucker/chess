@@ -439,7 +439,7 @@ function Row({
     </View>
   ) : leads ? (
     <Text role="caption" tone="secondary" numberOfLines={1}>
-      {leads.shows}
+      <Notation>{leads.shows}</Notation>
     </Text>
   ) : null;
 

@@ -19,7 +19,7 @@ import { thousandths } from '@/lesson/finds';
 import { isBestDefence, type SetupMove, type SetupNode, type Uci } from '@/lesson/lesson';
 import { isMetReply } from '@/lesson/select';
 import { mostPlayedFirst, thinBy } from '@/lesson/share';
-import type { OurTurn, TheirTurn } from '@/opportunity/setups';
+import type { OurTurn, TheirTurn } from '@/opportunity/lines';
 import {
   legalChild,
   type Node,

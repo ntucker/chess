@@ -31,5 +31,10 @@ export function Notation({ children }: { readonly children: string }) {
 }
 
 const styles = StyleSheet.create({
-  piece: { fontFamily: fonts.figurines },
+  piece: {
+    fontFamily: fonts.figurines,
+    // A browser fits each line around this font's ascent too, which sits a pixel higher than a
+    // tight line's (the header's parent). A height of 0 leaves the line's height to its words.
+    ...(process.env.EXPO_OS === 'web' && { lineHeight: 0 }),
+  },
 });

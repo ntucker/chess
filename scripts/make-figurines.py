@@ -13,7 +13,8 @@ font takes the color of the words around it.
 Each piece is as wide as its art, so a piece is wider than DM Mono's letters;
 the script fails until FIGURINE_ADVANCE in src/theme/theme.ts matches the
 widest's advance. The font's ascent and descent sit inside the
-app's text fonts', so a piece never makes a line taller.
+app's text fonts', so a piece makes no line taller, except a tight one in a
+browser, which src/components/Notation.tsx sees to.
 
 The pieces are Maurizio Monge's Celtic set, MIT (assets/pieces/LICENSE).
 """

@@ -13,10 +13,10 @@
 import { judgement, MISTAKE_LOSS, moveLoss } from '@/analysis/quality';
 import {
   type Analysis,
+  bestScore,
   type FinalAnalysis,
   forSide,
   isFinal,
-  scoreFor,
   sketchOnly,
 } from '@/evaluation/evaluation';
 import type { Color } from '@/game/replay';
@@ -282,7 +282,7 @@ function confirm(
     payoff: rest.moves,
     disagreements: rest.disagreements,
     end: rest.end,
-    holds: scoreFor(after.lines[0].evaluation, side) >= limits.keepScore,
+    holds: bestScore(after, side) >= limits.keepScore,
     ...(guideReply !== undefined && !replies.includes(guideReply) && { guideReply }),
     share,
     cost,
