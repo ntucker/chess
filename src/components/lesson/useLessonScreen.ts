@@ -312,7 +312,7 @@ export function useLessonScreen({
   const load = (lessonId: LessonId) => {
     ctrl.fetchIfStale(getLesson, lessonId);
   };
-  const pointCandidate = (uci: Uci, time?: number) => {
+  const pointOpening: typeof pointRow = (uci, time) => {
     words.openings(uci).forEach(load);
     pointRow(uci, time);
   };
@@ -368,7 +368,8 @@ export function useLessonScreen({
         loadingMove,
         playable: canPlay,
         onPlay: play,
-        onPoint: pointCandidate,
+        // `pointRow` stays the same from render to render, so its rows needn't draw again.
+        onPoint: picking ? pointOpening : pointRow,
         onTabOut: leave,
       }
     : null;

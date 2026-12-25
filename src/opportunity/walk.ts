@@ -62,6 +62,11 @@ export type ReplySource =
   | { readonly from: 'lichess'; readonly band: number }
   | { readonly from: 'maia'; readonly rating: MaiaRating };
 
+/** A position's replies asked for live, for a list to show (`rowShares`), and where they come from. */
+export interface LiveShares extends Pick<Replies, 'shares'> {
+  readonly source: ReplySource;
+}
+
 /**
  * The source that estimates `source`'s replies where too few games reach a
  * position (`Answers.estimate`): for lichess's counts, Maia's network for the

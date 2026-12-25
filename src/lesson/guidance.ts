@@ -543,13 +543,13 @@ export function listedEngineMoves(
 export const shownRows = ({
   candidates,
   engineBest,
-  stepRows = [],
+  stepRows,
   rare,
   rareShown,
 }: {
   readonly candidates: readonly Candidate[];
   readonly engineBest?: Candidate;
-  readonly stepRows?: readonly Candidate[];
+  readonly stepRows: readonly Candidate[];
   readonly rare: readonly Candidate[];
   readonly rareShown: boolean;
 }) => [...candidates, ...(engineBest ? [engineBest] : []), ...stepRows, ...(rareShown ? rare : [])];

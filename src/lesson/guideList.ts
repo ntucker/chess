@@ -10,7 +10,7 @@ import type { Color } from '@/game/replay';
 import type { Opponent } from '@/opponent/opponent';
 import type { Mark, SavedProgress } from '@/progress/progress';
 
-import { type CandidateWords, candidateWords } from './candidateWords';
+import { type CandidateWords, candidateWords, type Leads } from './candidateWords';
 import { type Guidance, guidance, type GuidanceInput, type LessonSwitches } from './guidance';
 import type { Lesson, PositionKey, Uci } from './lesson';
 import { listMarks } from './marks';
@@ -23,7 +23,7 @@ import type { LessonView } from './view';
  * What the lesson's list and the review's both say, for `CandidateList`.
  * Nothing is optional, so `listProps` can't leave out a field for either.
  */
-export interface ListProps {
+export interface ListProps extends Leads {
   /** The list's heading: what moves these are, and whose unless `owner` says. */
   readonly heading: string;
   /** Whose moves these are, before `heading`. */
@@ -71,15 +71,6 @@ export interface ListProps {
   readonly shareTip: string | undefined;
   /** Each row's progress mark, by its move (`rowMarks`). */
   readonly marks: ReadonlyMap<Uci, Mark>;
-  /** Where each move leads, when it enters another variation. */
-  readonly leadsTo: (candidate: Candidate) => string | undefined;
-  /**
-   * Each row says where it leads at any density. A compact list's rows
-   * otherwise leave it to the idea card, which names it for the row pointed
-   * at: set it where nothing does, or where the list is about where each
-   * move leads.
-   */
-  readonly leadsAlways: boolean;
 }
 
 /**
@@ -109,18 +100,24 @@ export function listProps({
 } & Pick<ListProps, 'position' | 'marks'>): ListProps | undefined {
   const { candidates, top, stepRows } = shown;
   if (!candidates.length && !top.length && !stepRows.length) return undefined;
-  const { heading, owner } = candidates.length
-    ? words.heading
-    : top.length
-      ? { heading: 'top moves', owner: 'Stockfish' }
-      : stepsHeading;
+  // Inside the guide, Stockfish's rows are at most its best (`listedEngineMoves`).
+  const listed = candidates.length
+    ? {
+        ...words.heading,
+        ...words.inGuide,
+        candidates,
+        engineBest: top.at(0),
+        main: shown.main,
+      }
+    : {
+        ...(top.length ? TOP_MOVES : stepsHeading),
+        ...words.offGuide,
+        candidates: top,
+        engineBest: undefined,
+        main: top.at(0),
+      };
   return {
-    heading,
-    owner,
-    ...(candidates.length
-      ? // Inside the guide, Stockfish's rows are at most its best (`listedEngineMoves`).
-        { candidates, engineBest: top.at(0), main: shown.main, ...words.inGuide }
-      : { candidates: top, engineBest: undefined, main: top.at(0), ...words.offGuide }),
+    ...listed,
     position,
     rare: shown.rare,
     // Past the guide too, the opportunities' rows are judged like the guide's.
@@ -134,6 +131,9 @@ export function listProps({
     marks,
   };
 }
+
+/** Stockfish's top moves alone. */
+const TOP_MOVES: CandidateWords['heading'] = { heading: 'top moves', owner: 'Stockfish' };
 
 /** The review's list: the lesson's, and the move the reviewed game played there. */
 export interface GuideList extends ListProps {
@@ -201,4 +201,7 @@ export function guideList({
 }
 
 /** Past the guide's moves: the rows are only those a trap counts, not a side's likely ones. */
-const TRAPS_HEADING: CandidateWords['heading'] = { heading: "Moves in the lesson's traps" };
+const TRAPS_HEADING: CandidateWords['heading'] = {
+  heading: "Moves in the lesson's traps",
+  owner: undefined,
+};

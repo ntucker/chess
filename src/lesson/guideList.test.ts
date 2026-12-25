@@ -144,7 +144,7 @@ describe('guideList', () => {
 });
 
 describe('listProps', () => {
-  const stepsHeading = { heading: 'Their traps' };
+  const stepsHeading = { heading: 'Their traps', owner: undefined };
   /** What Explore lists after `line`, with `top` as Stockfish's moves. */
   const propsAt = (
     line: string[],
@@ -206,7 +206,6 @@ describe('listProps', () => {
     const rows = stepRows(viewAt(OFF).key, steps, []);
     expect(propsAt(OFF, [], { steps, stepRows: rows })).toMatchObject({
       ...stepsHeading,
-      owner: undefined,
       candidates: [],
       stepRows: rows,
     });

@@ -5,49 +5,45 @@
  * asked for live, and an opened guide's reply the one its guide counts.
  */
 import { sourceShares } from '@/opportunity/saved';
-import type { Replies, ReplySource } from '@/opportunity/walk';
+import type { LiveShares, ReplySource } from '@/opportunity/walk';
 
+import { shownRows } from './guidance';
+import type { ListProps } from './guideList';
 import type { Uci } from './lesson';
 import type { TrapStep } from './opportunityGuide';
 import type { Candidate } from './select';
 
-/** A position's replies asked for live (`Replies.shares`: a move missing was not played), and where they come from. */
-export interface LiveShares extends Pick<Replies, 'shares'> {
-  readonly source: ReplySource;
-}
-
-/** A row's share as the list shows it. */
-interface RowShare {
+/** A row as the list shows it, with its share. */
+interface SharedRow {
+  readonly candidate: Candidate;
   /** None where the row has none, or its own has no other to compare it with. */
   readonly share: number | undefined;
   /** Whose games it counts, on the first row of each source: on every row it would repeat to screen readers. */
-  readonly tip: string | undefined;
+  readonly shareTip: string | undefined;
 }
 
 /**
- * The share each of a list's `rows` shows, `guided` of them its candidates
- * (rare ones too), with the source the list's heading names (`headingTip`):
- * the first own share's, passing over a trap reply's, whose row says its
- * own; else the first share's. `live` are the shares asked for, `steps` what
- * the rows' moves do for the opportunities, `shareTip` whose games the guide
+ * The rows a list shows (`shownRows`), each with its share, and the source
+ * the list's heading names (`headingTip`): the first own share's, passing
+ * over a trap reply's, whose row says its own; else the first share's.
+ * `live` are the shares asked for, `shareTip` says whose games the guide
  * counts, and `replyShareTip` whose an opened guide's replies do where not
  * the lesson's.
  */
 export function rowShares({
-  rows,
-  guided,
   live,
   steps,
   shareTip,
   replyShareTip = shareTip,
-}: {
-  readonly rows: readonly Candidate[];
-  readonly guided: number;
-  readonly live?: LiveShares;
-  readonly steps?: ReadonlyMap<Uci, TrapStep>;
-  readonly shareTip?: string;
-  readonly replyShareTip?: string;
-}): { readonly shares: readonly RowShare[]; readonly headingTip: string | undefined } {
+  ...list
+}: Parameters<typeof shownRows>[0] &
+  Pick<ListProps, 'steps' | 'shareTip'> & {
+    readonly live?: LiveShares;
+    readonly replyShareTip?: string;
+  }): { readonly rows: readonly SharedRow[]; readonly headingTip: string | undefined } {
+  const rows = shownRows(list);
+  // The list's candidates, whose shares are of the games at the position.
+  const guided = list.candidates.length + (list.rareShown ? list.rare.length : 0);
   const owned = rows.map((row) => ownShare(row, live));
   const showsOwn = offersChoice(owned.filter(({ share }) => share !== undefined).length, guided);
   const shown = rows.map(({ move }, n) => {
@@ -60,9 +56,10 @@ export function rowShares({
   });
   const named = shown.find(({ own }) => own) ?? shown.find(({ share }) => share !== undefined);
   return {
-    shares: shown.map(({ share, tip }, n) => ({
+    rows: shown.map(({ share, tip }, n) => ({
+      candidate: rows[n],
       share,
-      tip: shown.findIndex((row) => row.tip === tip) === n ? tip : undefined,
+      shareTip: shown.findIndex((row) => row.tip === tip) === n ? tip : undefined,
     })),
     headingTip: named?.tip,
   };

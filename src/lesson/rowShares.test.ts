@@ -1,10 +1,11 @@
 import { describe, expect, it } from '@jest/globals';
 
 import { sourceShares } from '@/opportunity/saved';
+import type { LiveShares } from '@/opportunity/walk';
 
 import { keyAfter } from './lesson.fixture';
 import type { TrapStep } from './opportunityGuide';
-import { asksShares, type LiveShares, rowShares } from './rowShares';
+import { asksShares, rowShares } from './rowShares';
 import { type Candidate, moveCandidates } from './select';
 
 const [nf6, d5, e5] = moveCandidates(keyAfter('e4', 'c6', 'Qh5'), ['g8f6', 'd7d5', 'e7e5']);
@@ -19,39 +20,38 @@ const D5_REPLY = new Map<string, TrapStep>([['d7d5', reply]]);
 
 describe('rowShares', () => {
   type Case = Partial<Parameters<typeof rowShares>[0]> & {
-    readonly rows: readonly Candidate[];
+    readonly candidates: readonly Candidate[];
     /** Each row's share, with whose it is where its row is the first to show one of theirs. */
     readonly shows: readonly (readonly [share?: number, tip?: string])[];
     readonly heading?: string;
   };
   it.each<[string, Case]>([
-    ['no share on a lone guide row', { rows: [counted(nf6, 0.6)], guided: 1, shows: [[]] }],
+    ['no share on a lone guide row', { candidates: [counted(nf6, 0.6)], shows: [[]] }],
     [
       "the guide's shares on its several rows",
       {
-        rows: [counted(nf6, 0.6), counted(d5, 0.4)],
-        guided: 2,
+        candidates: [counted(nf6, 0.6), counted(d5, 0.4)],
         shows: [[0.6, 'guide'], [0.4]],
         heading: 'guide',
       },
     ],
     [
       "the one share counted among the guide's several rows",
-      { rows: [counted(nf6, 1), d5], guided: 2, shows: [[1, 'guide'], []], heading: 'guide' },
+      { candidates: [counted(nf6, 1), d5], shows: [[1, 'guide'], []], heading: 'guide' },
     ],
     [
       "no share on a lone guide row beside Stockfish's best, which has none",
-      { rows: [counted(nf6, 0.6), d5], guided: 1, shows: [[], []] },
+      { candidates: [counted(nf6, 0.6)], engineBest: d5, shows: [[], []] },
     ],
     [
       "lichess's shares past the guide, 0 for a move nobody played",
-      { rows: [nf6, d5], live: lichess, shows: [[0.3, LICHESS], [0]], heading: LICHESS },
+      { candidates: [nf6, d5], live: lichess, shows: [[0.3, LICHESS], [0]], heading: LICHESS },
     ],
     [
       "the guide's counts beside lichess's",
       {
-        rows: [counted(nf6, 0.6), counted(d5, 0.4), e5],
-        guided: 2,
+        candidates: [counted(nf6, 0.6), counted(d5, 0.4)],
+        engineBest: e5,
         live: lichess,
         shows: [[0.6, 'guide'], [0.4], [0, LICHESS]],
         heading: 'guide',
@@ -60,8 +60,7 @@ describe('rowShares', () => {
     [
       "Maia's estimate on every row, the guide's too, where too few games reach the position",
       {
-        rows: [counted(nf6, 0.6), counted(d5, 0.4)],
-        guided: 2,
+        candidates: [counted(nf6, 0.6), counted(d5, 0.4)],
         live: maia,
         shows: [[0.2, MAIA], [0]],
         heading: MAIA,
@@ -70,7 +69,7 @@ describe('rowShares', () => {
     [
       "a trap reply's own share over a live one, its source on its row and not the heading",
       {
-        rows: [d5, nf6],
+        candidates: [d5, nf6],
         live: lichess,
         steps: D5_REPLY,
         replyShareTip: 'saved guide',
@@ -83,11 +82,18 @@ describe('rowShares', () => {
     ],
     [
       "a lone trap reply's share, which the heading names",
-      { rows: [d5], guided: 1, steps: D5_REPLY, shows: [[0.05, 'guide']], heading: 'guide' },
+      { candidates: [d5], steps: D5_REPLY, shows: [[0.05, 'guide']], heading: 'guide' },
     ],
-  ])('shows %s', (_, { shows, heading, guided = 0, ...list }) => {
-    const { shares, headingTip } = rowShares({ guided, shareTip: 'guide', ...list });
-    expect(shares.map(({ share, tip }) => [share, tip])).toEqual(
+  ])('shows %s', (_, { shows, heading, ...list }) => {
+    const { rows, headingTip } = rowShares({
+      stepRows: [],
+      rare: [],
+      rareShown: false,
+      steps: undefined,
+      shareTip: 'guide',
+      ...list,
+    });
+    expect(rows.map(({ share, shareTip }) => [share, shareTip])).toEqual(
       shows.map(([share, tip]) => [share, tip]),
     );
     expect(headingTip).toBe(heading);

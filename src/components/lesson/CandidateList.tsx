@@ -11,8 +11,8 @@ import {
   useTheme,
 } from '@reactive/silk-native';
 import {
+  type ComponentProps,
   type ComponentRef,
-  Fragment,
   type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
   useRef,
@@ -25,8 +25,9 @@ import type { ListProps } from '@/lesson/guideList';
 import { shownRows } from '@/lesson/guidance';
 import type { Uci } from '@/lesson/lesson';
 import type { TrapStep } from '@/lesson/opportunityGuide';
-import { type LiveShares, rowShares } from '@/lesson/rowShares';
+import { rowShares } from '@/lesson/rowShares';
 import { bookLabel, type Candidate } from '@/lesson/select';
+import type { LiveShares } from '@/opportunity/walk';
 import { hovers, keyboardFocused } from '@/pointing';
 import { Eyebrow, useLabelled } from '@/components/Eyebrow';
 import { Notation } from '@/components/Notation';
@@ -155,13 +156,21 @@ export function CandidateList({
   leadsAlways,
   density,
 }: Props) {
-  const rows = shownRows({ candidates, engineBest, stepRows, rare, rareShown });
-  const guided = candidates.length + (rareShown ? rare.length : 0);
-  const { shares, headingTip } = rowShares({ rows, guided, live, steps, shareTip, replyShareTip });
+  const { rows, headingTip } = rowShares({
+    candidates,
+    engineBest,
+    stepRows,
+    rare,
+    rareShown,
+    live,
+    steps,
+    shareTip,
+    replyShareTip,
+  });
   // Every row keeps room for a share once one has one, so the columns line up.
-  const shareSlot = shares.some(({ share }) => share !== undefined);
+  const shareSlot = rows.some(({ share }) => share !== undefined);
   const shownMarks = new Set(
-    rows.map(({ move }) => marks.get(move.uci)).filter((mark) => mark !== undefined),
+    rows.map(({ candidate }) => marks.get(candidate.move.uci)).filter((mark) => mark !== undefined),
   );
   const compact = density === 'compact';
   const words = trapWords(trapsBy);
@@ -175,7 +184,7 @@ export function CandidateList({
   // (a deeper search re-ranking Stockfish's) still glide.
   const list = (
     <MotionList key={position} layoutDependency={rareShown}>
-      {rows.map((candidate, index) => (
+      {rows.map(({ candidate, share, shareTip: tip }, index) => (
         <MotionView key={candidate.move.uci} id={candidate.move.uci}>
           <Row
             candidate={candidate}
@@ -184,7 +193,10 @@ export function CandidateList({
             added={stepRows.includes(candidate)}
             judged={verdicts !== undefined}
             verdict={verdicts?.get(candidate.move.uci)}
-            opportunity={opportunities.has(candidate.move.uci) ?? false}
+            opportunity={
+              opportunities.has(candidate.move.uci) ||
+              isCountedMistake(steps?.get(candidate.move.uci))
+            }
             step={steps?.get(candidate.move.uci)}
             words={words}
             pointed={candidate.move.uci === pointed}
@@ -195,9 +207,9 @@ export function CandidateList({
             markSlot={shownMarks.size > 0}
             leadsTo={compact && !leadsAlways ? undefined : leadsTo(candidate)}
             styles={styles}
-            share={shares[index].share}
+            share={share}
             shareSlot={shareSlot}
-            shareTip={rowTip(shares[index].tip)}
+            shareTip={rowTip(tip)}
             playable={playable}
             onPlay={onPlay}
             onPoint={onPoint}
@@ -296,13 +308,11 @@ const tabOut = (onTabOut?: () => void) => (event: unknown) => {
   if (key === 'Tab' && !shiftKey) onTabOut?.();
 };
 
-interface RowProps {
+/** What a row says of its move (`describeRow`). */
+interface RowFacts {
   readonly candidate: Candidate;
-  readonly main: boolean;
   /** One of Stockfish's moves listed after the guide's: marked as its top move. */
   readonly topEngine: boolean;
-  /** A move only an opportunity lists (`stepRows`). */
-  readonly added: boolean;
   /**
    * Stockfish judges the list's moves, so the row shows how its move changes
    * the position for the learner, in pawns ("+2.9"), and `verdict`'s badge,
@@ -310,7 +320,7 @@ interface RowProps {
    */
   readonly judged: boolean;
   readonly verdict?: EngineVerdict;
-  /** The row is an opportunity (the list's `opportunities`). */
+  /** The row is an opportunity: one of the list's `opportunities`, or a mistake an opened guide's trap counts. */
   readonly opportunity: boolean;
   /** What its move does in an opened guide's trap. */
   readonly step?: TrapStep;
@@ -318,22 +328,28 @@ interface RowProps {
   readonly words: TrapWords;
   /** Where a review's move was played, on the row of that move. */
   readonly playedTip?: string;
-  readonly pointed: boolean;
-  /** Its move picked the lesson loading: a sweep along its foot shows the wait. */
-  readonly loading: boolean;
   readonly mark?: Mark;
-  /** Some row of the list has a mark, so this one keeps room for one. */
-  readonly markSlot: boolean;
-  readonly leadsTo?: string;
-  /** The list's density's styles. */
-  readonly styles: Styles;
   /** The move's share of the games, when worth showing. */
   readonly share?: number;
-  /** Some row of the list shows a share, so this one keeps room for one. */
-  readonly shareSlot: boolean;
   /** Whose games the share counts, in a tooltip on it. */
   readonly shareTip?: string;
   readonly playable: boolean;
+  /** The list's density's styles. */
+  readonly styles: Styles;
+}
+
+interface RowProps extends RowFacts {
+  readonly main: boolean;
+  /** A move only an opportunity lists (`stepRows`). */
+  readonly added: boolean;
+  readonly pointed: boolean;
+  /** Its move picked the lesson loading: a sweep along its foot shows the wait. */
+  readonly loading: boolean;
+  /** Some row of the list has a mark, so this one keeps room for one. */
+  readonly markSlot: boolean;
+  readonly leadsTo?: string;
+  /** Some row of the list shows a share, so this one keeps room for one. */
+  readonly shareSlot: boolean;
   readonly onPlay: (candidate: Candidate) => void;
   /** As the list's `onPoint`. */
   readonly onPoint: (uci: Uci, time?: number) => void;
@@ -348,7 +364,7 @@ function Row({
   added,
   judged,
   verdict,
-  opportunity: listed,
+  opportunity,
   step,
   words,
   pointed,
@@ -369,90 +385,62 @@ function Row({
   const { theme } = useTheme();
   const { color } = theme.semantic;
   const { move, san, engine } = candidate;
-  // A mistake the opened guide's trap counts is one too.
-  const opportunity = listed || (step?.kind === 'reply' && step.cost !== undefined);
   const tone = toneColors[candidateTone(candidate, main, opportunity)];
-  const stepped = step && stepCaption(step, words);
-  // Once the move is played, the chance of getting to a trap; 'done' where the
-  // learner's next move sets one, which shows a check instead.
-  const afterMove = step?.kind === 'leads' ? (step.next ? 'done' : step.chance) : undefined;
   // The board marks Stockfish's best, the top move listed beside the guide's.
   const hollow = candidate.rare || added || (engine && !main && !topEngine);
   const point = () => onPoint(move.uci);
-  // Whether it has a share cell: its share, or the room for one where another row has one.
-  const hasShareCell = share !== undefined || shareSlot;
-  const besideMove = partsBesideMove({
+  // All worked out in one call before the hooks, and only read after them: the React
+  // Compiler keeps nothing that a hook call splits, and a list draws again at each depth.
+  const {
+    beside,
+    caption: said,
+    after,
+    label,
+    hint,
+    explained,
+  } = describeRow({
     candidate,
+    topEngine,
     judged,
     verdict,
-    topEngine,
     opportunity,
     step,
     words,
     playedTip,
+    mark,
+    share,
+    shareTip,
+    playable,
     styles,
   });
-  const stepPart: RowPart = {
-    key: 'step',
-    shows: stepped,
-    tip: step && trapsTip(step),
-    spoken: stepped,
-  };
-  const afterPart: RowPart | undefined =
-    afterMove === undefined
-      ? undefined
-      : {
-          key: 'after',
-          shows: <SetUpMark afterMove={afterMove} size={styles.badgeSize - 2} />,
-          tip: afterMove === 'done' ? words.next : words.afterMove,
-          spoken: afterMove === 'done' ? undefined : spokenSetUpAfter(chanceText(afterMove)),
-        };
-  const sharePart: RowPart | undefined =
-    share === undefined
-      ? undefined
-      : {
-          key: 'share',
-          shows: shareText(share),
-          tip: shareTip,
-          spoken: `${shareText(share)} of games`,
-        };
-  // Everything the row says, in the order it draws it: its label, its spoken
-  // hint and its tooltips all read this one list.
-  const parts = [...besideMove, stepPart, afterPart, sharePart].filter((part) => !!part);
-  const explained = parts.filter(isExplained);
-  // Read after the label, with what a press does first.
-  const [hinted, hintText] = useSpokenHint(
-    sentences([
-      playable ? 'Plays this move' : 'Shows this move on the board',
-      ...explained.filter(({ tip, spoken }) => tip !== spoken).map(({ tip }) => tip),
-    ]),
-  );
+  // Read after the label.
+  const [hinted, hintText] = useSpokenHint(hint);
   // Keyboard focus shows the same explanations beside the row, as its
   // tooltips only open on a pointer (they take no focus inside the row's button).
   const row = useRef<ComponentRef<typeof View>>(null);
   const [explaining, setExplaining] = useState(false);
 
   // Where the move leads, or the trap's step, under it; a compact row's runs under its numbers too.
-  const caption = stepped ? (
+  const caption = said ? (
     // The trap's step says more than where the move leads, at either density;
     // its chance goes under it where the line has no room for both.
     <View style={[styles.title, STATIC.wraps]}>
-      <MaybeTip tip={stepPart.tip}>
+      <MaybeTip tip={said.tip} style={STATIC.tipped}>
         <Text
           role="caption"
           numberOfLines={1}
-          style={[styles.step, { color: color.tones.success.text }, stepPart.tip && TIPPED_TEXT]}
+          style={[styles.step, { color: color.tones.success.text }, said.tip && TIPPED_TEXT]}
         >
           <Span>
-            <Notation>{stepped}</Notation>
+            <Notation>{said.shows}</Notation>
           </Span>
         </Text>
       </MaybeTip>
-      {afterMove !== undefined && afterPart?.tip ? (
+      {after ? (
         // Once this move is played, how often games go on to any trap (`withChances`),
         // rounded as the row's share is; a check where the set-up is done.
-        <Tip tip={afterPart.tip} style={STATIC.tipped}>
-          <SetUpMark afterMove={afterMove} size={styles.badgeSize - 2} tipped />
+        <Tip tip={after.tip} style={STATIC.tipped}>
+          <SetUpMark afterMove={after.afterMove} size={styles.badgeSize - 2} tipped />
         </Tip>
       ) : null}
     </View>
@@ -467,13 +455,7 @@ function Row({
       <Pressable
         ref={row}
         accessibilityRole="button"
-        accessibilityLabel={[
-          san,
-          ...parts.map(({ spoken }) => spoken?.replace(/\.$/, '')),
-          mark && SPOKEN_MARKS[mark],
-        ]
-          .filter(Boolean)
-          .join(', ')}
+        accessibilityLabel={label}
         // Never disabled: a row that doesn't play still previews its move.
         {...hinted}
         onPress={playable ? () => onPlay(candidate) : point}
@@ -511,27 +493,18 @@ function Row({
               <Text role="body" style={styles.san} {...SHRINK_TO_LINE}>
                 <Notation>{san}</Notation>
               </Text>
-              {/* Each says what it means on a resting mouse or a tap; the row's label says it aloud. */}
-              {besideMove.map(({ key, shows, tip }) =>
-                tip ? (
-                  <Tip key={key} tip={tip}>
-                    {shows}
-                  </Tip>
-                ) : (
-                  <Fragment key={key}>{shows}</Fragment>
-                ),
-              )}
+              <PartsBeside parts={beside} />
             </View>
             {styles.compact ? null : caption}
           </View>
-          {judged || hasShareCell ? (
+          {judged || shareSlot ? (
             <View style={styles.numbers}>
               {judged ? (
                 <Text role="caption" tone="secondary" style={styles.evaluation}>
                   {verdict?.change.label ?? ''}
                 </Text>
               ) : null}
-              {hasShareCell ? (
+              {shareSlot ? (
                 <ShareCell share={share} tip={shareTip} tone={tone} styles={styles} />
               ) : null}
             </View>
@@ -571,10 +544,69 @@ interface RowPart {
 
 /** A part that explains itself. */
 type ExplainedPart = RowPart & { readonly tip: string };
-const isExplained = (part: RowPart): part is ExplainedPart => !!part.tip && !!part.shows;
+const isExplained = (part: RowPart): part is ExplainedPart => !!part.tip;
+
+/**
+ * A row's parts: those `beside` its move, in the order drawn, the `caption`
+ * of its opportunity's step with the chance `after` it, and its share. From
+ * that one list, what screen readers hear (its `label`, then its `hint`) and
+ * what its tooltip for keyboard focus explains (`explained`).
+ */
+function describeRow(facts: RowFacts) {
+  const { candidate, step, words, mark, share, shareTip, playable, styles } = facts;
+  const beside = partsBeside(facts);
+  const stepped = step && stepCaption(step, words);
+  const caption = stepped
+    ? { key: 'step', shows: stepped, tip: trapsTip(step), spoken: stepped }
+    : undefined;
+  const afterMove = setUpAfter(step);
+  const after = afterMove !== undefined && {
+    key: 'after',
+    afterMove,
+    shows: <SetUpMark afterMove={afterMove} size={styles.badgeSize - 2} />,
+    tip: afterMove === 'done' ? words.next : words.afterMove,
+    // Its caption says the set-up is done.
+    spoken: afterMove === 'done' ? undefined : spokenSetUpAfter(chanceText(afterMove)),
+  };
+  const parts: readonly RowPart[] = [
+    ...beside,
+    caption,
+    after,
+    share !== undefined && {
+      key: 'share',
+      shows: shareText(share),
+      tip: shareTip,
+      spoken: `${shareText(share)} of games`,
+    },
+  ].filter((part) => !!part);
+  const explained = parts.filter(isExplained);
+  return {
+    beside,
+    caption,
+    after,
+    explained,
+    label: [candidate.san, ...parts.map(({ spoken }) => spoken), mark && SPOKEN_MARKS[mark]]
+      .filter(Boolean)
+      .join(', '),
+    // What a press does first.
+    hint: sentences([
+      playable ? 'Plays this move' : 'Shows this move on the board',
+      ...explained.filter(({ tip, spoken }) => tip !== spoken).map(({ tip }) => tip),
+    ]),
+  };
+}
+
+/**
+ * How often games go on to a trap once `step`'s move is played; 'done' where
+ * the learner's next move sets one, which shows a check instead.
+ */
+function setUpAfter(step: TrapStep | undefined): number | 'done' | undefined {
+  if (step?.kind !== 'leads') return undefined;
+  return step.next ? 'done' : step.chance;
+}
 
 /** What a row draws after its move, in order. */
-function partsBesideMove({
+function partsBeside({
   candidate: { move },
   judged,
   verdict,
@@ -584,24 +616,17 @@ function partsBesideMove({
   words,
   playedTip,
   styles,
-}: Pick<
-  RowProps,
-  | 'candidate'
-  | 'judged'
-  | 'verdict'
-  | 'topEngine'
-  | 'opportunity'
-  | 'step'
-  | 'words'
-  | 'playedTip'
-  | 'styles'
->): RowPart[] {
+}: RowFacts): RowPart[] {
   // The guide's book move, or one an opportunity's line adds.
   const book = bookLabel(move);
   const reply = step?.kind === 'reply' ? step : undefined;
   const mates = (step?.kind === 'reply' || step?.kind === 'answer') && step.mates;
-  // The row's # says more than any cost.
+  // The row's # says more than any cost. Said in the badge's tooltip, not on
+  // the row, whose numbers are pawns and shares; unjudged, only in the label.
   const cost = opportunity && !mates ? mistakeCost(reply, verdict) : undefined;
+  const costWords = cost && costTip(cost);
+  // Stockfish's top move beside the guide's is always its best, so its tip says why it is listed.
+  const says = verdict && verdictText(verdict);
   return [
     book && {
       key: 'book',
@@ -609,7 +634,17 @@ function partsBesideMove({
       tip: qualityTip(book),
       spoken: qualityLooks[book].name,
     },
-    verdictPart({ judged, verdict, topEngine, cost, styles }),
+    {
+      key: 'verdict',
+      shows: verdict ? (
+        <QualityBadge quality={verdict.quality} size={styles.badgeSize} />
+      ) : judged ? (
+        // Its room while Stockfish judges the move, so the badge landing moves nothing.
+        <View style={styles.badgeRoom} />
+      ) : null,
+      tip: verdict && sentences([topEngine ? TOP_ENGINE.tip : says, costWords]),
+      spoken: sentences([topEngine ? TOP_ENGINE.label : says, costWords]),
+    },
     // Muted, not a check: the move played may be any move, the guide's or not.
     playedTip && {
       key: 'played',
@@ -645,40 +680,18 @@ function partsBesideMove({
   ].filter((part) => !!part);
 }
 
+/** `parts` as a row draws them after its move, each with its tip on a resting mouse or a tap. */
+function PartsBeside({ parts }: { readonly parts: readonly RowPart[] }) {
+  return parts.map(({ key, shows, tip }) => (
+    <MaybeTip key={key} tip={tip}>
+      {shows}
+    </MaybeTip>
+  ));
+}
+
 function DefenceMark() {
   const { color } = useTheme().theme.semantic;
   return <Icon name={BEST_DEFENCE.icon} size={14} color={color.tones.accent.text} />;
-}
-
-/**
- * Stockfish's `verdict` on a row's move, as its badge, whose tooltip says any
- * `cost` too; on its top move beside the guide's (always its best), why that
- * is listed. Its room while Stockfish judges the move, so the badge landing
- * moves nothing; until then only the label says a cost.
- */
-function verdictPart({
-  judged,
-  verdict,
-  topEngine,
-  cost,
-  styles,
-}: Pick<RowProps, 'judged' | 'verdict' | 'topEngine' | 'styles'> & {
-  readonly cost: string | undefined;
-}): RowPart {
-  const costWords = cost && costTip(cost);
-  const withCost = (words: string | undefined) =>
-    words && costWords ? `${words}. ${costWords}.` : (words ?? costWords);
-  const says = verdict && verdictText(verdict);
-  return {
-    key: 'verdict',
-    shows: verdict ? (
-      <QualityBadge quality={verdict.quality} size={styles.badgeSize} />
-    ) : judged ? (
-      <View style={styles.badgeRoom} />
-    ) : null,
-    tip: verdict && withCost(topEngine ? TOP_ENGINE.tip : says),
-    spoken: withCost(topEngine ? TOP_ENGINE.label : says),
-  };
 }
 
 /**
@@ -777,7 +790,7 @@ function ShareCell({
           )}
         </View>
       )}
-      <MaybeTip tip={tip}>
+      <MaybeTip tip={tip} style={STATIC.tipped}>
         {/* Marked where a tap explains it; in a span, as TIPPED_TEXT asks. */}
         <Text role="caption" tone="secondary" style={[styles.percent, tip && TIPPED_TEXT]}>
           <Span>{share === undefined ? '' : shareText(share)}</Span>
@@ -862,6 +875,10 @@ const sentences = (parts: readonly (string | false | undefined)[]) =>
 const costTip = (cost: string) =>
   `An opportunity: this mistake gives away ${cost} of the winning chances`;
 
+/** Whether `step` is a mistake an opened guide's trap counts the cost of, an opportunity like the list's own. */
+const isCountedMistake = (step: TrapStep | undefined) =>
+  step?.kind === 'reply' && step.cost !== undefined;
+
 /** What a row of Stockfish's among the guide's says in place of its verdict (always its best). */
 const TOP_ENGINE = {
   tip: "Top engine move: Stockfish's best reply here, not one the guide teaches",
@@ -873,9 +890,13 @@ const TOP_ENGINE = {
  * need: whose games a share counts, or the traps a caption counts. The words
  * stay out of the panel until asked for; screen readers hear them in the row's hint.
  */
-function MaybeTip({ tip, children }: { readonly tip?: string; readonly children: ReactNode }) {
+function MaybeTip({
+  tip,
+  children,
+  style,
+}: Partial<Pick<ComponentProps<typeof Tip>, 'tip' | 'style'>> & { readonly children: ReactNode }) {
   return tip ? (
-    <Tip tip={tip} style={STATIC.tipped}>
+    <Tip tip={tip} style={style}>
       {children}
     </Tip>
   ) : (

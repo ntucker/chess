@@ -15,7 +15,7 @@ import { InfoMark, Tip } from '@/components/Tip';
 import { CandidateList } from '@/components/lesson/CandidateList';
 import type { GuideList } from '@/lesson/guideList';
 import type { Uci } from '@/lesson/lesson';
-import type { LiveShares } from '@/lesson/rowShares';
+import type { LiveShares } from '@/opportunity/walk';
 import type { ComparedMove, Comparison } from '@/review/comparison';
 import { lostBy } from '@/review/review';
 import {
