@@ -150,8 +150,10 @@ const STEP_BUTTON_WIDTH = 44;
 export const stepButton = { height: 36, borderRadius: 999 } as const;
 
 const styles = StyleSheet.create({
+  // In a row too narrow for it, such as a phone's idea pane, it narrows to fit, and its buttons with it.
   bar: {
     flexDirection: 'row',
+    flexShrink: 1,
     borderRadius: 999,
     borderWidth: 1,
     padding: 4,
@@ -159,7 +161,6 @@ const styles = StyleSheet.create({
   },
   button: {
     width: STEP_BUTTON_WIDTH,
-    // In a place narrower than the stepper, its buttons narrow to fit.
     flexShrink: 1,
     ...stepButton,
     alignItems: 'center',

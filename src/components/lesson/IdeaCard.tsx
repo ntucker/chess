@@ -400,14 +400,11 @@ function PlayingControls({
   readonly playing: Playing;
 } & Pick<Playback, 'goto' | 'stop'>) {
   const { theme } = useTheme();
-  // They stand taller than the Play button they replace, which may be at the pane's foot. Kept once
-  // laid out, not in an effect: Android scrolls before it draws them, no further than the old content.
+  // They stand taller than the Play button they replace, which may be at the pane's foot.
   const [row, keepInView] = useKeepInView();
   return (
     <View ref={row} onLayout={keepInView} style={styles.playing}>
-      <View style={styles.stepper}>
-        <Transport ply={step} total={steps - 1} onGoto={goto} />
-      </View>
+      <Transport ply={step} total={steps - 1} onGoto={goto} />
       <View style={styles.progress}>
         <Text role="caption" tone="secondary" style={styles.count}>
           {step === 0 ? 'Start' : `${step} of ${steps - 1}`}
@@ -511,8 +508,7 @@ const styles = StyleSheet.create({
   moreText: { textDecorationLine: 'underline' },
   // The model's mark keeps to the row's far end, after any buttons.
   model: { marginLeft: 'auto', padding: 4 },
-  // A pane too narrow for one row puts the count and the way out under the stepper, and one
-  // narrower than the stepper (a phone's) narrows its buttons.
+  // A pane too narrow for one row puts the count and the way out under the stepper.
   playing: {
     flexDirection: 'row',
     flexShrink: 1,
@@ -521,7 +517,6 @@ const styles = StyleSheet.create({
     columnGap: 10,
     rowGap: 4,
   },
-  stepper: { flexShrink: 1 },
   progress: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   count: { minWidth: 48 },
 });

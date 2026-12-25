@@ -48,7 +48,7 @@ const FRAME = '#board-frame';
 const SQUARES = 8;
 /** Rounding a browser's layout leaves between boxes that should match. */
 const SLACK = 1;
-/** How far a phone's pages reach into the margin beside them for their rows' highlight (COMPACT_INSET in CandidateList.tsx). */
+/** How far a phone's pages widen into the panel's margin on each side (COMPACT_INSET in CandidateList.tsx). */
 const PAGE_BLEED = 8;
 
 /**
@@ -142,13 +142,16 @@ function serve() {
  * device pixel ratio, and the floors narrow.css sets, read from the page so
  * they can't drift from it.
  */
-function measure({ board, frame }) {
+function measure({ board, frame, pageBleed }) {
   const box = (selector) => document.querySelector(selector)?.getBoundingClientRect().toJSON();
   const part = (name) => `[data-narrow='${name}']`;
   const program = document.querySelector(
     ['program', 'footed-program', 'paged-program', 'footed-paged-program'].map(part).join(', '),
   );
   const overflow = (element) => getComputedStyle(element).overflowY;
+  const scrollViews = [...document.querySelectorAll('*')].filter((element) =>
+    ['auto', 'scroll'].includes(overflow(element)),
+  );
   const frameView = document.querySelector(frame);
   const frameStyle = frameView && getComputedStyle(frameView);
   return {
@@ -171,16 +174,17 @@ function measure({ board, frame }) {
     programFloor: program && parseFloat(getComputedStyle(program).minHeight),
     // How far each scroll view runs below the box that clips it, where that box doesn't scroll:
     // what's past it can't be reached, and the view, as tall as its content, doesn't scroll either.
-    scrollsPastClip: [...document.querySelectorAll('*')].flatMap((view) => {
-      if (!['auto', 'scroll'].includes(overflow(view)) || view.clientHeight === 0) return [];
+    scrollsPastClip: scrollViews.flatMap((view) => {
+      if (view.clientHeight === 0) return [];
       let clip = view.parentElement;
       while (clip && overflow(clip) === 'visible') clip = clip.parentElement;
       if (!clip || !['hidden', 'clip'].includes(overflow(clip))) return [];
       return [view.getBoundingClientRect().bottom - clip.getBoundingClientRect().bottom];
     }),
     // How far each scroll view's content runs past its right edge, where a view that pans only up and down can't reach it.
-    scrollsPastSide: [...document.querySelectorAll('*')].flatMap((view) =>
-      ['auto', 'scroll'].includes(overflow(view)) ? [view.scrollWidth - view.clientWidth] : [],
+    // The panel's holds a phone's pages, which widen into its margin on purpose.
+    scrollsPastSide: scrollViews.map(
+      (view) => view.scrollWidth - view.clientWidth - (view === program ? pageBleed : 0),
     ),
   };
 }
@@ -246,7 +250,7 @@ function problems({
       `a scroll view runs ${Math.round(past)}px past the box that clips it, so it can't scroll there`,
     );
   }
-  for (const past of scrollsPastSide.filter((past) => past > PAGE_BLEED + SLACK)) {
+  for (const past of scrollsPastSide.filter((past) => past > SLACK)) {
     issues.push(`a scroll view's content runs ${past}px off its side`);
   }
   return issues;
@@ -294,7 +298,11 @@ async function checkScreen(browser, origin, screen) {
     await state.act?.(page);
     if (!(await settle(page))) errors.push('the layout was still moving after a second');
     await page.screenshot({ path: join(shots, `${size}-${state.name}.png`) });
-    const layout = await page.evaluate(measure, { board: BOARD, frame: FRAME });
+    const layout = await page.evaluate(measure, {
+      board: BOARD,
+      frame: FRAME,
+      pageBleed: PAGE_BLEED,
+    });
     for (const problem of [...problems(layout), ...errors]) failures.push(`${where}: ${problem}`);
     if (layout.board) {
       const { width } = layout.board;

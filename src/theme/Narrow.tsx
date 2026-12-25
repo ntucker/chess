@@ -275,7 +275,9 @@ const RowKeeper = createContext<Keeper | undefined>(undefined);
  * views around it, such as a guide row that moves the board, which brings a
  * card above a phone's page: each scrolls as little as shows it whole, clear
  * of a faded foot, now and whenever it resizes, until the learner scrolls or
- * another row is kept.
+ * another row is kept. A row that makes the content taller as it appears is
+ * kept from its `onLayout`, not an effect: Android scrolls before it draws
+ * the update an effect follows, so no further than the old content's end.
  */
 export function useKeepInView() {
   const keeper = use(RowKeeper);
