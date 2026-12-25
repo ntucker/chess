@@ -6,14 +6,17 @@
  * screen without scrolling, the board's frame keeps its floor and the board
  * fills it, the board is whole and in view with its name bars, the panel
  * under it keeps its floor, no scroll view runs past a box that clips it
- * without scrolling, and the board is the same size on every page at one
- * screen size, whatever sits under it (pages with controls under the panel,
- * a footed panel, have their own size). Then it opens a lesson at desktop
- * sizes, where the panel beside the board takes the column's height: the
- * column ends in the window (the page's footer is below it), the page as
- * pre-rendered puts the board where the loaded lesson does, the moves show
- * two rows whole, a one-column panel is a program wide, and the mode's
- * labels aren't cut. Screenshots of each state land in the output folder.
+ * without scrolling, no scroll view's content runs off its side, an idea's
+ * controls come into view as it plays, and the board is the same size on
+ * every page at one screen size, whatever sits under it (pages with controls
+ * under the panel, a footed panel, have their own size). Then it opens a
+ * lesson at desktop sizes, where the panel beside the board takes the
+ * column's height: the column ends in the window (the page's footer is below
+ * it), the page as pre-rendered puts the board where the loaded lesson does,
+ * the moves show two rows whole, a one-column panel is a program wide, and
+ * the mode's labels aren't cut, and an idea's controls fit a two-column
+ * panel's pane. Screenshots of each state land in the output
+ * folder.
  *
  *   yarn expo export --platform web
  *   yarn check:layout [export folder, default dist] [screenshot folder, default layout-check]
@@ -48,9 +51,19 @@ const SQUARES = 8;
 /** Rounding a browser's layout leaves between boxes that should match. */
 const SLACK = 1;
 
+/** A lesson's idea playing back on the board. */
+const IDEA_PLAYING = {
+  path: '/lesson/caro-kann?moves=e2e4 c7c6 d2d3',
+  act: async (page) => {
+    await page.getByRole('button', { name: 'Play the plan' }).first().click();
+    await page.getByRole('button', { name: 'Back to the game' }).waitFor();
+  },
+};
+
 /**
  * The states to check, each a page and what to do on it. A lesson's `moves`
  * replay a game, so one address shows a line under way or past the guide.
+ * `shows` names a button that must show whole.
  */
 const STATES = [
   { name: 'start', path: '/' },
@@ -61,6 +74,7 @@ const STATES = [
     act: (page) => page.getByRole('button', { name: /^Scoresheet/ }).click(),
   },
   { name: 'lesson-line', path: '/lesson/caro-kann?moves=e2e4 c7c6 d2d4 d7d5 b1c3 d5e4 c3e4' },
+  { name: 'lesson-idea-playing', ...IDEA_PLAYING, shows: 'Back to the game' },
   { name: 'lesson-past-guide', path: '/lesson/caro-kann?moves=e2e4 c7c6 d2d4 h7h5' },
   { name: 'play', path: '/play' },
   // Controls sit under the review's panel (a footed panel), so its board is a size of its own.
@@ -138,6 +152,11 @@ function measure({ board, frame }) {
     ['program', 'footed-program', 'paged-program', 'footed-paged-program'].map(part).join(', '),
   );
   const overflow = (element) => getComputedStyle(element).overflowY;
+  const scrollViews = [...document.querySelectorAll('*')].filter((element) =>
+    ['auto', 'scroll'].includes(overflow(element)),
+  );
+  // The pager of a phone's panel, which holds its dots (PhonePages.tsx).
+  const pages = document.querySelector("[data-testid='page-dots']")?.parentElement;
   const frameView = document.querySelector(frame);
   const frameStyle = frameView && getComputedStyle(frameView);
   return {
@@ -160,13 +179,21 @@ function measure({ board, frame }) {
     programFloor: program && parseFloat(getComputedStyle(program).minHeight),
     // How far each scroll view runs below the box that clips it, where that box doesn't scroll:
     // what's past it can't be reached, and the view, as tall as its content, doesn't scroll either.
-    scrollsPastClip: [...document.querySelectorAll('*')].flatMap((view) => {
-      if (!['auto', 'scroll'].includes(overflow(view)) || view.clientHeight === 0) return [];
+    scrollsPastClip: scrollViews.flatMap((view) => {
+      if (view.clientHeight === 0) return [];
       let clip = view.parentElement;
       while (clip && overflow(clip) === 'visible') clip = clip.parentElement;
       if (!clip || !['hidden', 'clip'].includes(overflow(clip))) return [];
       return [view.getBoundingClientRect().bottom - clip.getBoundingClientRect().bottom];
     }),
+    // How far each scroll view's content runs past its right edge, where a view that pans only up and down can't reach it.
+    // The panel's pages may widen into its margin on purpose, by a negative margin of their own.
+    scrollsPastSide: scrollViews.map(
+      (view) =>
+        view.scrollWidth -
+        view.clientWidth +
+        (view === program && pages ? parseFloat(getComputedStyle(pages).marginRight) : 0),
+    ),
   };
 }
 
@@ -184,6 +211,7 @@ function problems({
   boardMin,
   programFloor,
   scrollsPastClip,
+  scrollsPastSide,
 }) {
   // A missing part or floor would skip its checks and pass: renaming one must fail here.
   const missing = [
@@ -230,6 +258,9 @@ function problems({
       `a scroll view runs ${Math.round(past)}px past the box that clips it, so it can't scroll there`,
     );
   }
+  for (const past of scrollsPastSide.filter((past) => past > SLACK)) {
+    issues.push(`a scroll view's content runs ${past}px off its side`);
+  }
   return issues;
 }
 
@@ -251,6 +282,17 @@ async function settle(page) {
     }
     return false;
   }, BOARD);
+}
+
+/** Whether a box around an element, such as its pane or the panel, clips its top or bottom. */
+function cutOff(element, slack) {
+  const { top, bottom } = element.getBoundingClientRect();
+  for (let around = element.parentElement; around; around = around.parentElement) {
+    if (getComputedStyle(around).overflowY === 'visible') continue;
+    const box = around.getBoundingClientRect();
+    if (top < box.top - slack || bottom > box.bottom + slack) return true;
+  }
+  return false;
 }
 
 /** Checks every state at one screen size, and returns what's wrong. */
@@ -276,6 +318,12 @@ async function checkScreen(browser, origin, screen) {
     if (!(await settle(page))) errors.push('the layout was still moving after a second');
     await page.screenshot({ path: join(shots, `${size}-${state.name}.png`) });
     const layout = await page.evaluate(measure, { board: BOARD, frame: FRAME });
+    if (state.shows) {
+      const button = page.getByRole('button', { name: state.shows });
+      if (await button.evaluate(cutOff, SLACK)) {
+        errors.push(`the "${state.shows}" button is cut off by a box around it`);
+      }
+    }
     for (const problem of [...problems(layout), ...errors]) failures.push(`${where}: ${problem}`);
     if (layout.board) {
       const { width } = layout.board;
@@ -382,6 +430,35 @@ async function checkWide(browser, origin) {
   return failures;
 }
 
+/** Checks that an idea's controls fit its pane in the desktop's two-column panel, and returns what's wrong. */
+async function checkWidePlaying(browser, origin) {
+  const failures = [];
+  for (const { oneColumn, ...screen } of WIDE_SCREENS) {
+    // One column keeps the idea behind a tab, in a wider pane.
+    if (oneColumn) continue;
+    const size = `${screen.width}x${screen.height}`;
+    const context = await browser.newContext({ viewport: screen });
+    const page = await context.newPage();
+    await page.goto(origin + IDEA_PLAYING.path);
+    await IDEA_PLAYING.act(page);
+    await settle(page);
+    await page.screenshot({ path: join(shots, `${size}-lesson-idea-playing.png`) });
+    const past = await page.getByRole('button', { name: 'Back to the game' }).evaluate((button) => {
+      let pane = button.parentElement;
+      while (pane && !['auto', 'scroll'].includes(getComputedStyle(pane).overflowY)) {
+        pane = pane.parentElement;
+      }
+      return pane ? pane.scrollWidth - pane.clientWidth : undefined;
+    });
+    if (past === undefined) failures.push(`${size} playing idea: no pane scrolls its controls`);
+    else if (past > SLACK) {
+      failures.push(`${size} playing idea: its controls run ${past}px off the pane's side`);
+    }
+    await context.close();
+  }
+  return failures;
+}
+
 const server = await serve();
 const origin = `http://127.0.0.1:${server.address().port}${base}`;
 mkdirSync(shots, { recursive: true });
@@ -393,6 +470,7 @@ try {
     await Promise.all([
       ...SCREENS.map((screen) => checkScreen(browser, origin, screen)),
       checkWide(browser, origin),
+      checkWidePlaying(browser, origin),
     ])
   ).flat();
 } finally {

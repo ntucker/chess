@@ -26,7 +26,7 @@ import type { BoardIdea, BoardNote } from '@/lesson/mistakes';
 import type { Playback, Playing } from '@/lesson/usePlayback';
 import type { NoteFrom, NotePlace } from '@/lesson/view';
 import { toneColors } from '@/theme/drawingTones';
-import type { Density } from '@/theme/Narrow';
+import { type Density, useAppearInView } from '@/theme/Narrow';
 import { fonts } from '@/theme/theme';
 
 import { NoteText } from './NoteText';
@@ -400,15 +400,19 @@ function PlayingControls({
   readonly playing: Playing;
 } & Pick<Playback, 'goto' | 'stop'>) {
   const { theme } = useTheme();
+  // They stand taller than the Play button they replace, which may be at the pane's foot.
+  const [row, onLayout] = useAppearInView();
   return (
-    <View style={styles.playing}>
+    <View ref={row} onLayout={onLayout} style={styles.playing}>
       <Transport ply={step} total={steps - 1} onGoto={goto} />
-      <Text role="caption" tone="secondary" style={styles.count}>
-        {step === 0 ? 'Start' : `${step} of ${steps - 1}`}
-      </Text>
-      <Button size="sm" variant="ghost" accessibilityLabel="Back to the game" onPress={stop}>
-        <Icon name="close" size={18} color={theme.semantic.color.textPrimary} />
-      </Button>
+      <View style={styles.progress}>
+        <Text role="caption" tone="secondary" style={styles.count}>
+          {step === 0 ? 'Start' : `${step} of ${steps - 1}`}
+        </Text>
+        <Button size="sm" variant="ghost" accessibilityLabel="Back to the game" onPress={stop}>
+          <Icon name="close" size={18} color={theme.semantic.color.textPrimary} />
+        </Button>
+      </View>
     </View>
   );
 }
@@ -504,7 +508,15 @@ const styles = StyleSheet.create({
   moreText: { textDecorationLine: 'underline' },
   // The model's mark keeps to the row's far end, after any buttons.
   model: { marginLeft: 'auto', padding: 4 },
-  // Out of sight and out of layout, but read.
-  playing: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  // A pane too narrow for one row puts the count and the way out under the stepper.
+  playing: {
+    flexDirection: 'row',
+    flexShrink: 1,
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    columnGap: 10,
+    rowGap: 4,
+  },
+  progress: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   count: { minWidth: 48 },
 });

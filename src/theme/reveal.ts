@@ -23,7 +23,7 @@ export function revealOffset(frame: Frame, { top, height }: Viewport) {
 
 /** A row's box on screen. */
 export interface Measured {
-  getBoundingClientRect(): Pick<DOMRect, 'top' | 'height'>;
+  getBoundingClientRect(): Pick<DOMRect, 'top' | 'height' | 'left' | 'width'>;
 }
 
 /** What a keeper reads and moves: a scroll view, natively or on the web. */
@@ -55,6 +55,8 @@ export interface Keeper {
   /** Shows the kept row again, after something moved it. */
   readonly reshow: () => void;
   readonly attach: (view: Scroller | null) => void;
+  /** The learner starts to drag its scroll view: lets its row go. */
+  readonly dragged: () => void;
   /** Its scroll view's scroll event, at `y`. */
   readonly scrolled: (y: number) => void;
   /** Its scroll view's layout, `height` tall. */
@@ -63,6 +65,24 @@ export interface Keeper {
   readonly restart: () => void;
   /** How far it and the scroll views around it are scrolled, all told: what moved their content on screen. */
   readonly scrollOffset: () => number;
+}
+
+/** What a row, a scroll view inside, or its content asks of the scroll view around it. */
+export type RowShower = Pick<Keeper, 'show' | 'hold' | 'reshow' | 'scrollOffset'>;
+
+/** An element that scrolls, as a keeper reads and moves it. */
+export function elementScroller(
+  element: Pick<HTMLElement, 'scrollTop' | 'getBoundingClientRect'>,
+): Scroller {
+  return {
+    get scrollTop() {
+      return element.scrollTop;
+    },
+    getBoundingClientRect: () => element.getBoundingClientRect(),
+    scrollTo: ({ y }) => {
+      element.scrollTop = y;
+    },
+  };
 }
 
 /**
@@ -74,8 +94,13 @@ export interface Keeper {
  * rather than sliding with that edge; a resize at its foot, as the window's
  * moves, leaves its scroll alone.
  * Only the scroll views around the row keep it, never one beside it.
+ *
+ * `live` says its positions and boxes show each scroll at once, as the web's
+ * do, rather than some frames later, as native ones do. It then reads where
+ * its scroll view is, which the browser moves too (scroll anchoring, or
+ * content that shrinks), and leaves a row on a page a swipe away alone.
  */
-export function keeperOfRows(fade: number, around?: Keeper): Keeper {
+export function keeperOfRows(fade: number, around?: RowShower, live = false): Keeper {
   let kept: Kept | undefined;
   let view: Scroller | null = null;
   /** Where it is scrolled to: an event's, or the last scroll asked for, which may not show yet. */
@@ -84,10 +109,33 @@ export function keeperOfRows(fade: number, around?: Keeper): Keeper {
   let height: number | undefined;
   /** Where its top edge was then, on screen as if the views around it weren't scrolled. */
   let edge: number | undefined;
+  /** The frame waited for while a native scroll settles where it was asked to go. */
+  let settling: number | undefined;
+  const readTop = () => {
+    if (live && view) top = view.scrollTop;
+  };
   const scrollTo = (y: number) => {
     // First, so a scroll event fired at once, inside `scrollTo`, reads as this scroll.
     top = y;
     view?.scrollTo({ y, animated: false });
+    readTop();
+    if (!live && kept?.keeping.live) askAgain();
+  };
+  /**
+   * Android runs a scroll before it draws an update from the same frame, so one
+   * to a row that has just made the content taller stops at the old content's
+   * end: ask again once that frame is drawn, and wait one more for the event
+   * of the first.
+   */
+  const askAgain = () => {
+    if (settling !== undefined) cancelAnimationFrame(settling);
+    settling = requestAnimationFrame(() => {
+      // Not once the row was let go. A row kept since still needs it: it was measured where this goes.
+      if (kept?.keeping.live) view?.scrollTo({ y: top, animated: false });
+      settling = requestAnimationFrame(() => {
+        settling = undefined;
+      });
+    });
   };
   /**
    * `row` where the scroll asked for takes it: a native scroll applies a
@@ -96,15 +144,18 @@ export function keeperOfRows(fade: number, around?: Keeper): Keeper {
   const settled = (row: Measured): Measured => ({
     getBoundingClientRect: () => {
       const box = row.getBoundingClientRect();
-      return { top: box.top - (view ? top - view.scrollTop : 0), height: box.height };
+      const coming = view ? top - view.scrollTop : 0;
+      return { top: box.top - coming, height: box.height, left: box.left, width: box.width };
     },
   });
   const reveal = ({ row }: Kept) => {
     if (!view) return;
+    readTop();
     const pane = view.getBoundingClientRect();
     const box = row.getBoundingClientRect();
     // Zero while hidden, as in a closed branch.
     if (box.height === 0) return;
+    if (live && (box.left >= pane.left + pane.width || box.left + box.width <= pane.left)) return;
     // The row's box shows the scroll applied; the viewport is where the one asked for takes it.
     const y = revealOffset(
       { y: view.scrollTop + box.top - pane.top, height: box.height },
@@ -143,7 +194,10 @@ export function keeperOfRows(fade: number, around?: Keeper): Keeper {
       letGo();
       scrollTo(0);
     },
+    dragged: letGo,
     scrolled: (y) => {
+      // On its way to where it was asked to go, perhaps cut short: not the learner's.
+      if (settling !== undefined && kept?.keeping.live) return;
       // Scrolled by the learner, not to where it was asked: the row goes where they take it.
       if (Math.abs(y - top) > 1) letGo();
       top = y;
@@ -157,6 +211,7 @@ export function keeperOfRows(fade: number, around?: Keeper): Keeper {
       edge = edgeNow;
       if (now === height) return;
       height = now;
+      readTop();
       if (topMoved !== 0 && top > 0) scrollTo(Math.max(0, top + topMoved));
       reshow();
     },
