@@ -245,8 +245,9 @@ describe('OpportunityList', () => {
   });
 
   it('shows and says what knowing a row gains or costs, a dash where not measured', () => {
+    // The row's words up to its caption, so its last meter ends them.
     const worth = (props: Partial<Props>) =>
-      render(props, (host) => rowsIn(host).at(-1)!.textContent);
+      render(props, (host) => rowsIn(host).at(-1)!.textContent?.split('after ')[0]);
     expect(worth(foundAt(0.17))).toMatch(/\+17%$/);
     expect(render(foundAt(0.17), labelsIn).at(-1)).toContain('knowing it gains 17%');
     // Under 10%, a tenth, as reach and share show it, so the three multiply as they rank.
@@ -383,6 +384,22 @@ describe('OpportunityList', () => {
       kind: 'setup',
       at: positionAfter([...RUN_LINE, ...SETUP.line]),
       mistake: 'e1g1',
+      mates: false,
+    });
+  });
+
+  it('previews and names no mistake of a saved set-up whose measure found none', () => {
+    const onPreview = jest.fn<(setup: SetupPreview) => void>();
+    const none: SavedSetup = { ...SAVED, trapped: 0, gain: 0, lines: [], measured: true };
+    const label = render({ saved: { ...NONE_SAVED, setups: [none] }, onPreview }, (host) => {
+      const row = rowsIn(host).at(-1)!;
+      pointer(row, 'pointermove', 'mouse');
+      return row.getAttribute('aria-label');
+    });
+    expect(label).not.toContain('mistake');
+    expect(onPreview.mock.lastCall![0]).toEqual({
+      kind: 'setup',
+      at: positionAfter(SAVED.line),
       mates: false,
     });
   });

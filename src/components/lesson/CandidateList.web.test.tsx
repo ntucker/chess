@@ -50,8 +50,17 @@ type Props = Partial<Parameters<typeof CandidateList>[0]>;
 
 const DEFAULTS: Parameters<typeof CandidateList>[0] = {
   heading: 'Likely replies',
+  owner: undefined,
   position: 'start',
   candidates: [COMMON],
+  engineBest: undefined,
+  main: undefined,
+  verdicts: undefined,
+  opportunities: new Set(),
+  steps: undefined,
+  stepRows: [],
+  trapsBy: undefined,
+  shareTip: undefined,
   rare: [RARE],
   rareShown: false,
   onShowRare: () => {},
@@ -94,12 +103,21 @@ function render<T>(props: Props, read: (host: HTMLElement) => T) {
   return result;
 }
 
+/** What a screen reader says of `button` after its label. */
+const hintOf = (host: HTMLElement, button: Element) =>
+  host.querySelector(`[id="${button.getAttribute('aria-describedby')}"]`)?.textContent;
+
+/** Each row's hint (`hintOf`). */
+const hints = (props: Props) =>
+  render(props, (host) =>
+    [...host.querySelectorAll('[role="button"]')].map((button) => hintOf(host, button)),
+  );
+
 /** Each row's shown text, without the hint it says only to screen readers, and its label. */
 function rows(props: Props) {
   return render(props, (host) =>
     [...host.querySelectorAll('[role="button"]')].map((button) => {
-      const hint = button.getAttribute('aria-describedby');
-      const spoken = hint ? host.querySelector(`[id="${hint}"]`)?.textContent : undefined;
+      const spoken = hintOf(host, button);
       const text = button.textContent ?? '';
       return [spoken ? text.replace(spoken, '') : text, button.getAttribute('aria-label')];
     }),
@@ -234,7 +252,7 @@ describe('CandidateList', () => {
     const judged = 'Nf3, Stockfish: Blunder, 2.4 pawns better for you';
     expect(read({ candidates: [mistake], verdicts, opportunities: new Set(['g1f3']) })).toEqual({
       cost: true,
-      label: `${judged}, An opportunity: this mistake gives away 26% of the winning chances, the Nf3 line`,
+      label: `${judged}. An opportunity: this mistake gives away 26% of the winning chances, the Nf3 line`,
     });
     // Not yet judged: the dot alone. Not asked: an ordinary row.
     expect(read({ candidates: [mistake], opportunities: new Set(['g1f3']) })).toEqual({
@@ -550,7 +568,7 @@ describe('CandidateList', () => {
     const [row] = render({ candidates: SHARED, rare: [] }, (host) =>
       [...host.querySelectorAll('[role="button"]')].map((button) => ({
         disabled: button.getAttribute('aria-disabled'),
-        hint: host.querySelector(`[id="${button.getAttribute('aria-describedby')}"]`)?.textContent,
+        hint: hintOf(host, button),
       })),
     );
     expect(row).toEqual({ disabled: null, hint: 'Shows this move on the board' });
@@ -558,19 +576,51 @@ describe('CandidateList', () => {
 
   it('describes a row with what its tooltips explain, and what a press does', () => {
     const tip = 'Percentages: who plays each move.';
-    const described = render(
-      { candidates: SHARED, rare: [], shareTip: tip, density: 'compact', playable: true },
-      (host) =>
-        [...host.querySelectorAll('[role="button"]')].map((row) => {
-          const id = row.getAttribute('aria-describedby');
-          return id && host.querySelector(`[id="${id}"]`)?.textContent;
-        }),
-    );
+    const described = hints({
+      candidates: SHARED,
+      rare: [],
+      shareTip: tip,
+      density: 'compact',
+      playable: true,
+    });
     // A compact list says whose games the shares count on the top share only.
     expect(described).toEqual([
       `Plays this move. Percentages: who plays each move`,
       'Plays this move',
     ]);
+  });
+
+  it("says a row's parts in the order it draws them, then in its hint what else they mean", () => {
+    const played = { uci: 'f8b4', book: true, risk: 'sharp' } as const;
+    const row = { ...candidate('f8b4', 'Bb4+'), move: played, share: 0.6 };
+    const read = (host: HTMLElement) => {
+      const button = host.querySelector('[role="button"]')!;
+      return {
+        label: button.getAttribute('aria-label'),
+        hint: hintOf(host, button),
+      };
+    };
+    const props = {
+      candidates: [row, SHARED[1]],
+      rare: [],
+      played: 'f8b4',
+      density: 'compact',
+      shareTip: 'Percentages: who plays each move.',
+      marks: new Map([['f8b4', 'seen'] as const]),
+      steps: new Map([['f8b4', { kind: 'leads', to: SET_UP, chance: 0.2 } as const]]),
+      verdicts: new Map([
+        ['f8b4', { quality: 'best', change: { label: '0.0', description: NO_CHANGE }, loss: 0 }],
+      ] as const),
+    } as const;
+    expect(render(props, read)).toEqual({
+      label:
+        'Bb4+, Book move, Stockfish: Best move, Played in the game, sharp, Leads to a trap, ' +
+        'then set up in 20% of games, played in 60% of games, seen',
+      // Nothing between the book move's sentence and the chance's: the label says the verdict and where it was played.
+      hint: expect.stringMatching(
+        /^Shows this move on the board\. Book move: the guide's own move\. After this move: .*\. Percentages: who plays each move$/,
+      ),
+    });
   });
 
   it('shows a row its explanations as keyboard focus lands on it, and not as a click focuses it', () => {
@@ -647,15 +697,15 @@ describe('CandidateList', () => {
         { quality: 'best', change: { label: '0.0', description: NO_CHANGE }, loss: 0 },
       ] as const,
     ]);
+    const props = { rare: [], engineBest: best, verdicts };
+    const why = "Top engine move: Stockfish's best reply here, not one the guide teaches";
     // A lone guide move shows no share; Nf3 is still being judged, Stockfish's best changes nothing.
-    expect(rows({ rare: [], engineBest: best, verdicts })).toEqual([
+    expect(rows(props)).toEqual([
       ['Nf3the Nf3 line', 'Nf3, the Nf3 line'],
-      [
-        // Its tip (its hint says the same words to screen readers).
-        "Bb4+Top engine move: Stockfish's best reply here, not one the guide teachesthe Bb4+ line0.0",
-        'Bb4+, top engine move, the Bb4+ line',
-      ],
+      [`Bb4+${why}the Bb4+ line0.0`, 'Bb4+, top engine move, the Bb4+ line'],
     ]);
+    // Its hint says why to screen readers too.
+    expect(hints(props)).toEqual([expect.not.stringContaining(why), expect.stringContaining(why)]);
   });
 
   it("shows an opened guide's replies' shares, and in pawns how each judged row changes the position, among Stockfish's top moves", () => {
@@ -706,6 +756,7 @@ describe('CandidateList', () => {
     expect(rows(props).map(([, label]) => label)).toEqual([
       'Nf3, the Nf3 line',
       'Bb4+, top engine move, the Bb4+ line',
+      // Its step in place of where it leads.
       'c5, Leads to a trap',
     ]);
     // The board draws no arrow for it at rest, so its dot is hollow, as a rare row's.

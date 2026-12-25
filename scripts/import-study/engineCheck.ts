@@ -61,7 +61,7 @@ import type {
   Uci,
 } from '@/lesson/lesson';
 
-import { allMoves, bookReach, linesTo, played, san, sans, startOf } from './lessonWalk';
+import { bookReach, linesTo, placedNotes, played, san, sans, startOf } from './lessonWalk';
 import { direction, textVerdicts } from './text';
 
 /**
@@ -731,19 +731,6 @@ function withVerdicts(lesson: Lesson, verdicts: ReadonlyMap<string, { engine: Ve
 /** The marks (`markId`) `note`, held at `at`, names. */
 const namedMarks = (note: Note, at: PositionKey) =>
   note.ideas?.flatMap((idea) => (idea.type === 'mistake' ? [markId(at, idea.move)] : [])) ?? [];
-
-/**
- * Each note of `lesson` with the position its ideas hold in: a position's
- * own, and a move's at the position it leads to.
- */
-function* placedNotes(lesson: Lesson): Generator<{ at: PositionKey; note: Note }> {
-  for (const [key, entry] of Object.entries(lesson.positions)) {
-    for (const note of entry.notes ?? []) yield { at: key, note };
-  }
-  for (const { move, after } of allMoves(lesson)) {
-    for (const note of move.notes ?? []) yield { at: after, note };
-  }
-}
 
 /** The texts of `lesson`'s notes naming each mark, by `markId`. */
 export function notesNaming(lesson: Lesson): Map<string, string[]> {

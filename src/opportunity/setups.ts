@@ -186,18 +186,20 @@ export function estimateSetups(input: SetupInput): SetupResult {
 /**
  * The set-up `input.line`'s last move enters, measured as `findSetups`
  * measures one, from the position before that move: the move counts whether
- * or not Stockfish lists it (a guide's move).
- * None where no reply the band plays often there is a mistake, where the
- * move isn't `input.side`'s to play or the game is over before it, or while
- * answers are missing (`requests`). Its payoff counts from the position
- * before the move, the importer's floor, and it is kept whatever that is, so
- * a band where it pays nothing still measures. Until it is measured,
+ * or not Stockfish lists it (a guide's move). None where no reply the band
+ * plays often there is a mistake, where its lines trap nothing
+ * (`setupTrapped`), where the move isn't `input.side`'s to play or the game is
+ * over before it, or while answers are missing, when it isn't `whole`. Its
+ * payoff counts from the position before the move, the importer's floor, and
+ * it is kept whatever that is, so a band where it pays nothing still measures.
  * `walked` holds its lines as far as the answers go, once its mistakes are
- * judged, so a screen can show them filling in; measured, the set-up's own.
+ * judged, so a screen can show them filling in: none where it has no mistake.
  */
 export function measureSetup(input: SetupInput): {
   readonly setup?: Setup;
   readonly walked?: WalkedLines;
+  /** Every answer the measure needs is in, and its sketch budget held none back. */
+  readonly whole: boolean;
   readonly requests: readonly Request[];
 } {
   const entering = input.line.at(-1);
@@ -218,7 +220,8 @@ export function measureSetup(input: SetupInput): {
         games: undefined,
         wayIn: () => ({ from, line: [entering], reach: 1 }),
       });
-  return { ...measured, requests: searches.asked().requests };
+  const { requests, cut } = searches.asked();
+  return { ...measured, whole: !requests.length && !cut, requests };
 }
 
 const searchesFor = ({ side, answers, limits }: SetupInput) =>

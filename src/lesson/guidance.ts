@@ -133,7 +133,7 @@ import { type Acts, followedTo, payoffAt, type ReachedCue } from './cue';
 import { drawsOnBoard } from './drawings';
 import type { PositionKey, Uci } from './lesson';
 import type { BoardIdea, BoardNote } from './mistakes';
-import type { TrapStep } from './opportunityGuide';
+import { isCountedMistake, type TrapStep } from './opportunityGuide';
 import { type Candidate, mainCandidate, moveCandidates } from './select';
 import type { MarkedTrap } from './trapMarks';
 import {
@@ -386,9 +386,16 @@ export function stepRows(
   return moveCandidates(key, unlisted);
 }
 
-/** Whether Stockfish's top moves are listed: in Explore, past the guide's moves. */
+/**
+ * Whether Stockfish's moves and its verdicts show, on the list or the board:
+ * in Explore only, since each can name the answer Practice tests the learner
+ * on. So in Practice the lesson searches nothing for them.
+ */
+export const showsStockfish = (mode: LessonMode) => mode === 'explore';
+
+/** Whether Stockfish's top moves are listed: past the guide's moves, where they show (`showsStockfish`). */
 export const listsTopMoves = (view: LessonView, mode: LessonMode) =>
-  mode === 'explore' && view.place !== 'inside';
+  showsStockfish(mode) && view.place !== 'inside';
 
 /**
  * The rows of a list that Stockfish judges, and the move pointed at or
@@ -527,7 +534,7 @@ export function listedEngineMoves(
   if (listsTopMoves(view, mode)) return top;
   const best = top.at(0);
   const listsBest =
-    mode === 'explore' &&
+    showsStockfish(mode) &&
     !picking &&
     !view.learnerToMove &&
     best !== undefined &&
@@ -543,13 +550,13 @@ export function listedEngineMoves(
 export const shownRows = ({
   candidates,
   engineBest,
-  stepRows = [],
+  stepRows,
   rare,
   rareShown,
 }: {
   readonly candidates: readonly Candidate[];
   readonly engineBest?: Candidate;
-  readonly stepRows?: readonly Candidate[];
+  readonly stepRows: readonly Candidate[];
   readonly rare: readonly Candidate[];
   readonly rareShown: boolean;
 }) => [...candidates, ...(engineBest ? [engineBest] : []), ...stepRows, ...(rareShown ? rare : [])];
@@ -629,7 +636,7 @@ export function guidance(input: GuidanceInput): Guidance {
   const resting = !preview && !lifted && !playing && !pointedNote;
   // What the analysis marks on the board: Stockfish's best move, the reply
   // that punishes the move just played, and that move's label.
-  const engineMarksShown = explore && movesShown;
+  const engineMarksShown = showsStockfish(mode) && movesShown;
   // Only after a move of the learner's side: on their turn it would be their
   // own best move, which `best` marks (the trap's marks still show it,
   // `markedTrap`). It is Stockfish's best there (both read the shown
@@ -649,7 +656,7 @@ export function guidance(input: GuidanceInput): Guidance {
       : undefined;
   // Stockfish judges every Explore list's moves, and the board marks what punishes one
   // previewed or dragged; the list points out opportunities off the moves that pick the opening.
-  const verdicts = explore ? (engine?.verdicts ?? NO_VERDICTS) : undefined;
+  const verdicts = showsStockfish(mode) ? (engine?.verdicts ?? NO_VERDICTS) : undefined;
   const pointsOut = explore && !picking;
 
   const acts = cueActs(view, mode, picking);
@@ -771,8 +778,7 @@ function markedTrap({
   } = candidate;
   const step = steps?.get(uci);
   if (uci === answerHere || (step && punishes(step))) return here(uci);
-  if (step?.kind === 'reply' && step.cost !== undefined && step.answer)
-    return { board: next, answer: step.answer.uci };
+  if (isCountedMistake(step) && step.answer) return { board: next, answer: step.answer.uci };
   const punisher = verdicts?.get(uci)?.refutation;
   return lessonTrap(next) ?? (punisher ? { board: next, answer: punisher } : undefined);
 }

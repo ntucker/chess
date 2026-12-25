@@ -1,6 +1,7 @@
 import { Endpoint, Entity, Values } from '@data-client/rest';
 
 import { readStorage, storageKey, writeStorage } from '@/context/storage';
+import { COLORS } from '@/game/replay';
 import type { PositionKey } from '@/lesson/lesson';
 import { openingsId } from '@/lesson/openings';
 import {
@@ -38,7 +39,7 @@ const progressOf = (progress: SavedProgress, lesson: string) => ({
 });
 
 /** Every shipped lesson, and each side's openings before one is picked, where a found set-up's guide earns marks. */
-const EVERY_LESSON = [...Object.keys(LESSONS), openingsId('white'), openingsId('black')];
+const EVERY_LESSON = [...Object.keys(LESSONS), ...COLORS.map(openingsId)];
 
 /**
  * The progress of each of `EVERY_LESSON` in `progress`, by lesson id, untouched ones

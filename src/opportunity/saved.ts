@@ -48,7 +48,11 @@ export interface SavedSetup {
   readonly trapped: number;
   /** Gain: what each of those adds to the learner's winning chances. */
   readonly gain: number;
-  /** Its lines: the whole walk once `measured`, before that only its likely mistakes. Always one mistake or more. */
+  /**
+   * Its lines: the whole walk once `measured`, before that its likely
+   * mistakes, one or more. None where the measure found that no likely reply
+   * is a mistake, so there is no trap.
+   */
   readonly lines: GuideLines;
   /** Whether a measure walked `lines` (`withMeasure`). */
   readonly measured: boolean;
@@ -70,13 +74,23 @@ const keys = new WeakMap<Pick<SavedSetup, 'line'>, PositionKey>();
 
 /** `setup`'s guide, from its own lines, played from the initial position. Worked out once per set-up. */
 export const savedGuide = (setup: SavedSetup): OpportunityGuide =>
-  cached(guides, setup, '', () => guideOf(INITIAL_FEN, setup.line, setup.lines));
+  cached(guides, setup, '', () => withTrap(setup, guideOf(INITIAL_FEN, setup.line, setup.lines)));
 const guides = new WeakMap<SavedSetup, Map<string, OpportunityGuide>>();
 
 /** `setup`'s guide's outline (`outlineOf`), what its list row shows. Worked out once per set-up. */
 export const savedOutline = (setup: SavedSetup): GuideOutline =>
-  cached(outlines, setup, '', () => outlineOf(INITIAL_FEN, setup.line, setup.lines));
+  cached(outlines, setup, '', () =>
+    withTrap(setup, outlineOf(INITIAL_FEN, setup.line, setup.lines)),
+  );
 const outlines = new WeakMap<SavedSetup, Map<string, GuideOutline>>();
+
+/** Whether `setup`'s measure found that it traps nothing: a mistake there, if any, wins nothing. */
+const isCleared = ({ measured, trapped }: Pick<SavedSetup, 'measured' | 'trapped'>) =>
+  measured && !trapped;
+
+/** `guide`, `setup`'s, with no `cause` where its measure cleared it. */
+const withTrap = <T extends GuideOutline>(setup: SavedSetup, guide: T): T =>
+  isCleared(setup) ? { ...guide, cause: undefined } : guide;
 
 /**
  * The set-up estimate's `setup` (`estimateSetups`, run from `from`, the moves
@@ -101,22 +115,28 @@ export const estimatedSetup = (
 /**
  * `seed` with its measure (`measureSetup`): while it runs, its lines as far
  * as the answers go, where they show any (a screen's view of it filling
- * in); once whole, its lines and the Trapped and Gain they give. Its Set up
- * stays the one found, since a measure opens at the set-up. `measureSetup`
- * hands back `walked` with every `setup`, which reads its lines from there.
+ * in); once `whole`, its lines and the Trapped and Gain they give. Both are 0
+ * where that is no `setup`: its lines trap nothing, or by the full searches
+ * none of the estimate's mistakes is one, which leaves it no lines. Its Set
+ * up stays the one found, since a measure opens at the set-up.
  */
 export function withMeasure(
   seed: SavedSetup,
-  { setup, walked }: { readonly setup?: Setup; readonly walked?: WalkedLines },
+  {
+    setup,
+    walked,
+    whole,
+  }: { readonly setup?: Setup; readonly walked?: WalkedLines; readonly whole: boolean },
 ): SavedSetup {
-  if (seed.measured || !walked) return seed;
-  const lines = walkedLines(walked.lines, walked.defence);
-  // Lines with no mistake (only the best defence searched yet) keep the seed's, so the guide
+  if (seed.measured) return seed;
+  const lines = walked ? walkedLines(walked.lines, walked.defence) : [];
+  if (whole) {
+    const { trapped, gain } = setup ?? { trapped: 0, gain: 0 };
+    return rounded({ ...seed, trapped, gain, lines, measured: true });
+  }
+  // Lines with no mistake yet (only the best defence searched) keep the seed's, so the guide
   // keeps its cause and a save keeps the mistake `parseSavedSetups` asks of it.
-  if (!holdsMistake(lines)) return seed;
-  if (setup)
-    return rounded({ ...seed, trapped: setup.trapped, gain: setup.gain, lines, measured: true });
-  return rounded({ ...seed, lines });
+  return holdsMistake(lines) ? rounded({ ...seed, lines }) : seed;
 }
 
 /** `setup` with its numbers to a thousandth, finer than any screen shows. */
@@ -255,7 +275,8 @@ function readSetup(value: unknown): SavedSetup[] {
   const pos = START.clone();
   if (!line.every((uci) => playMove(pos, uci))) return [];
   const read = readLines(lines, pos, 0);
-  if (!read || !holdsMistake(read)) return [];
+  // Only a measure that cleared it leaves none (`withMeasure`), and it gains nothing.
+  if (!read || !(holdsMistake(read) || (isCleared({ measured, trapped }) && !gain))) return [];
   return [{ line, source, reach, trapped, gain, lines: read, measured }];
 }
 

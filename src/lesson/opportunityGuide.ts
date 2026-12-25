@@ -46,6 +46,7 @@ import {
   type TrapsAfter,
   type SetupOpportunity,
 } from './opportunities';
+import { withoutTrapAt } from './mistakes';
 import { guideMove, lineKeys } from './select';
 import { setupTree } from './setupTree';
 import { bandShare } from './share';
@@ -107,7 +108,7 @@ export interface GuideOutline {
   /** What the set-up is called and why it works, where the importer wrote them (`SetupMeasure.name`, `SetupMeasure.idea`). */
   readonly name?: string;
   readonly idea?: Note;
-  /** The list row's cause and effect: the likeliest mistake at the set-up, where there is one. */
+  /** The list row's cause and effect: the likeliest mistake at the set-up. None where it sets no trap. */
   readonly cause?: GuideCause;
   /**
    * Every set-up further down the tree (nested set-ups), at any depth, in the
@@ -580,6 +581,12 @@ export type TrapStep =
     }
   | { readonly kind: 'answer'; readonly punishes?: GuideMove; readonly mates: boolean };
 
+/** The opponent's reply, where the trap counts it as a mistake. */
+export const isCountedMistake = (
+  step: TrapStep | undefined,
+): step is Extract<TrapStep, { kind: 'reply' }> & { readonly cost: number } =>
+  step?.kind === 'reply' && step.cost !== undefined;
+
 /** Where the board is in an opened guide (`guidePlace`). */
 export interface GuidePlace {
   /**
@@ -601,9 +608,14 @@ export interface GuidePlace {
  * book does. Example: under the Stafford's 5.d3 Bc5, after 6.Bg5 the 6.Bg5
  * row is being played, its branch still folded, and 6...Nxe4 punishes it;
  * after 6...Nxe4 the branch opens, and 7.Bxd8 is a mistake 7...Bxf2+ mates
- * after.
+ * after. Its lines end where they reach `cleared`, a set-up another guide
+ * found no trap in, and an answer into it keeps none.
  */
-export function guidePlace(guide: OpportunityGuide, keys: readonly PositionKey[]): GuidePlace {
+export function guidePlace(
+  guide: OpportunityGuide,
+  keys: readonly PositionKey[],
+  cleared?: PositionKey,
+): GuidePlace {
   const here = keys.at(-1);
   const line = new Set(keys);
   const reached = new Set<string>();
@@ -619,7 +631,7 @@ export function guidePlace(guide: OpportunityGuide, keys: readonly PositionKey[]
       keepFirst(move.uci, { kind: 'reply', share, cost, mates: end === 'mate', best, answer });
     }
   };
-  if (here === guide.enteringAt) keepFirst(guide.entering.uci, { kind: 'enters' });
+  if (here === guide.enteringAt && guide.cause) keepFirst(guide.entering.uci, { kind: 'enters' });
   if (here === guide.key) replyStep(guide.replies);
   const visit = (rows: readonly GuideReply[]): boolean => {
     let any = false;
@@ -628,11 +640,14 @@ export function guidePlace(guide: OpportunityGuide, keys: readonly PositionKey[]
       if (here === after || here === next) playing.add(reply.id);
       if (answer && here === after) {
         const punishes = reply.cost === undefined ? undefined : reply.move;
-        keepFirst(answer.uci, { kind: 'answer', punishes, mates: reply.end === 'mate' });
+        // With no trap set, an answer has none to keep.
+        if (punishes || (guide.cause && next !== cleared))
+          keepFirst(answer.uci, { kind: 'answer', punishes, mates: reply.end === 'mate' });
       }
-      if (answer && here === next) replyStep(reply.replies);
+      const replies = next === cleared ? [] : reply.replies;
+      if (answer && here === next) replyStep(replies);
       // Every row under it is visited, since two branches can reach one position.
-      const under = visit(reply.replies);
+      const under = visit(replies);
       if (under || line.has(next)) {
         reached.add(reply.id);
         any = true;
@@ -660,16 +675,31 @@ export interface StepSources {
 }
 
 /**
+ * `sources` while `opened` is open, which speaks for its set-up: another
+ * guide of it is left out, since a measured one can differ from its
+ * estimate's, and where `opened` found no trap (`cause`) the lesson has none there.
+ */
+export const sourcesBeside = (
+  { lesson, band, guides }: StepSources,
+  { key, cause }: OpportunityGuide,
+): StepSources => ({
+  lesson: cause ? lesson : withoutTrapAt(lesson, key),
+  band,
+  guides: guides.filter((guide) => guide.key !== key),
+});
+
+/**
  * What each move at the board's position, either side's, does for the
  * opportunities the board is on the way to or inside (`TrapStep`), `keys`
  * the line's positions from the start to the board's. A move with several
  * keeps the first of: its step in `first` (an opened guide's, the trap the
- * learner chose); the way into `opened` itself; a mistake or an answer in
- * the tree of a set-up the line went through, the lesson's own
- * (`opportunityGuide`) before the saved and found, each deepest first; the
- * punishing reply at `cue`, the lesson's marked mistake just played; a route
- * of the lesson's (`opportunityRoutes`); the way into a saved or found
- * set-up, the nearest first. Example: in the Stafford after 4.Nxc6, 4...dxc6
+ * learner chose); the way into `opened` itself, whose set-up the sources
+ * leave to it (`sourcesBeside`); a mistake or an answer in the tree of a
+ * set-up the line went through, the lesson's own (`opportunityGuide`) before
+ * the saved and found, each deepest first; the punishing reply at `cue`, the
+ * lesson's marked mistake just played; a route of the lesson's
+ * (`opportunityRoutes`); the way into a saved or found set-up, the nearest
+ * first. Example: in the Stafford after 4.Nxc6, 4...dxc6
  * leads to "Pin that backfires"; after 5.d3, 5...Bc5 sets the trap;
  * there 6.Bg5 is the mistake, and after it 6...Nxe4 punishes it.
  */
@@ -696,6 +726,7 @@ export function opportunitySteps(
   // first, so a move that enters one isn't named for a farther one.
   const keepWaysIn = (from: readonly OpportunityGuide[]) =>
     from
+      .filter(({ cause }) => cause)
       .flatMap((guide) => {
         const at = routeKeys(guide).lastIndexOf(here);
         const left = guide.line.length - at;
@@ -712,12 +743,12 @@ export function opportunitySteps(
         ),
       );
   keepWaysIn(opened ? [opened] : []);
+  const cleared = opened && !opened.cause ? opened.key : undefined;
   // An unopened set-up's tree names only its mistakes and their answers: its
   // other replies say no more than the guide's own rows.
   for (const guide of [...passed(lessonTrees), ...passed(guides)]) {
-    for (const [uci, step] of guidePlace(guide, keys).steps)
-      if (step.kind === 'answer' || (step.kind === 'reply' && step.cost !== undefined))
-        keep(uci, step);
+    for (const [uci, step] of guidePlace(guide, keys, cleared).steps)
+      if (step.kind === 'answer' || isCountedMistake(step)) keep(uci, step);
   }
   if (cue?.key === here) {
     const [mistake, reply] = cue.line;
