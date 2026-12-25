@@ -546,7 +546,7 @@ function Row({
     </View>
   ) : leadsTo ? (
     <Text role="caption" tone="secondary" numberOfLines={1}>
-      {leadsTo}
+      <Notation>{leadsTo}</Notation>
     </Text>
   ) : null;
 
@@ -564,7 +564,7 @@ function Row({
           costWords,
           reply?.best && BEST_DEFENCE.tip,
           mates && words.mates,
-          stepped,
+          stepped || leadsTo,
           typeof afterMove === 'number' && spokenSetUpAfter(chanceText(afterMove)),
           mark && SPOKEN_MARKS[mark],
         ]

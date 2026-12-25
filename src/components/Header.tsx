@@ -8,6 +8,7 @@ import { Eyebrow } from '@/components/Eyebrow';
 import { HeaderButton } from '@/components/HeaderButton';
 import { LichessAccount } from '@/components/LichessAccount';
 import { onPlainPress, useGoHome, usePushUnlessNavigating } from '@/components/navigation';
+import { Notation } from '@/components/Notation';
 import { CHEVRON_WIDTH, type Destination, PlaceLink } from '@/components/PlaceLink';
 import { SourceLink } from '@/components/SourceLink';
 import { ThemeSwitch } from '@/components/ThemeSwitch';
@@ -260,7 +261,7 @@ function PlaceName({
               tone={active ? 'primary' : undefined}
               style={[styles.name, nameStyle, fontSize !== undefined && { fontSize }]}
             >
-              {name}
+              <Notation>{name}</Notation>
             </Text>
           </View>
         )}
