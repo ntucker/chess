@@ -595,15 +595,25 @@ export interface Structure {
   readonly features: readonly StructureFeature[];
 }
 
+/** The features that name squares, and those that name files. */
+export const SQUARE_FEATURES = [
+  'isolatedPawn',
+  'backwardPawn',
+  'passedPawn',
+  'pawnChain',
+  'weakSquare',
+  'outpost',
+] as const;
+export const FILE_FEATURES = ['doubledPawns', 'openFile', 'halfOpenFile', 'pawnMajority'] as const;
+
 /** The rules for each kind are in ./pawns.ts. */
 export type StructureFeature =
   | {
-      readonly kind:
-        'isolatedPawn' | 'backwardPawn' | 'passedPawn' | 'pawnChain' | 'weakSquare' | 'outpost';
+      readonly kind: (typeof SQUARE_FEATURES)[number];
       readonly squares: readonly SquareName[];
     }
   | {
-      readonly kind: 'doubledPawns' | 'openFile' | 'halfOpenFile' | 'pawnMajority';
+      readonly kind: (typeof FILE_FEATURES)[number];
       readonly files: readonly FileName[];
     }
   /** A pawn move that strikes at an enemy pawn. */

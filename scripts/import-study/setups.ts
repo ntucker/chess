@@ -24,7 +24,7 @@ import { type Limits, LIMITS, LIVE_SETUP_LIMITS } from '@/opportunity/limits';
 import { estimateSetups, findSetups, type SetupResult } from '@/opportunity/setups';
 import { positionHref } from '@/review/address';
 
-import { args, flag, numberedAfter, write } from './cli';
+import { numberedAfter, readCommand, write } from './cli';
 import { FIND_BAND, positionHost, settleFind } from './finderHost';
 
 const USAGE =
@@ -38,30 +38,41 @@ type ReportLimits = Pick<
 const points = (score: number) => (score * 100).toFixed(1);
 
 async function main() {
-  const moves = flag('from');
-  const side = COLORS.find((color) => color === flag('side'));
-  if (moves === undefined || !side) {
-    console.error(USAGE);
-    process.exit(1);
-  }
-  const band = Number(flag('band') ?? FIND_BAND);
-  const estimate = args.includes('--estimate');
+  const { flags } = readCommand({
+    usage: USAGE,
+    names: 0,
+    flags: {
+      from: 'text',
+      side: COLORS,
+      band: 'number',
+      engines: 'count',
+      'setup-moves': 'number',
+      'our-moves': 'number',
+      'board-moves': 'number',
+      plies: 'number',
+      'line-floor': 'number',
+      sketches: 'number',
+      top: 'number',
+      estimate: 'nothing',
+      out: 'text',
+    },
+  });
+  const { from: moves, side, band = FIND_BAND, engines, top = 30, estimate = false, out } = flags;
+  if (moves === undefined || !side) throw new Error(USAGE);
   const defaults = estimate ? { ...LIMITS, ...LIVE_SETUP_LIMITS } : LIMITS;
   const limits: ReportLimits = {
-    setupMoves: Number(flag('setup-moves') ?? defaults.setupMoves),
-    ourMoves: Number(flag('our-moves') ?? defaults.ourMoves),
-    boardMoves: Number(flag('board-moves') ?? defaults.boardMoves),
-    maxPlies: Number(flag('plies') ?? defaults.maxPlies),
-    lineFloor: Number(flag('line-floor') ?? defaults.lineFloor),
-    sketches: Number(flag('sketches') ?? defaults.sketches),
+    setupMoves: flags['setup-moves'] ?? defaults.setupMoves,
+    ourMoves: flags['our-moves'] ?? defaults.ourMoves,
+    boardMoves: flags['board-moves'] ?? defaults.boardMoves,
+    maxPlies: flags.plies ?? defaults.maxPlies,
+    lineFloor: flags['line-floor'] ?? defaults.lineFloor,
+    sketches: flags.sketches ?? defaults.sketches,
   };
-  const top = Number(flag('top') ?? 30);
-  const out = flag('out');
   const start = Chess.default();
   const line = parseMoves(moves, start);
   const report = (result: SetupResult) =>
     setupReport(start, line, side, band, limits, result, top, estimate);
-  const host = await positionHost({ from: 'lichess', band }, Number(flag('engines') ?? 1));
+  const host = await positionHost({ from: 'lichess', band }, engines);
   const input = { start: makeFen(start.toSetup()), line, side, answers: host.answers, limits };
   try {
     const result = await settleFind(
