@@ -32,6 +32,15 @@ describe('repliesFrom', () => {
     });
   });
 
+  it('counts a game that ended at the position toward the games there, though no move lists it', () => {
+    const { key } = walkTo(INITIAL_FEN, [])!;
+    expect(repliesFrom(key, { counts: { e2e4: 99 }, total: 100 })).toEqual({
+      shares: { e2e4: 0.99 },
+      thin: false,
+      games: 100,
+    });
+  });
+
   it('throws on a key that is no position', () => {
     expect(() => repliesFrom('not a key', { counts: { e2e4: 30 }, total: 30 })).toThrow(
       'Not a position key',
