@@ -517,21 +517,30 @@ export function useLessonScreen({
           onGuide: openGuide,
           opened: openedSetup &&
             place && {
-              ...openedSetup,
-              place,
               marks: walk ? guideMarks(walk, walkProgress, openedSetup.guide) : NO_MARKS,
-              practice:
-                shown === 'branches' && walk ? countedBranches(walk, openedSetup.guide) : undefined,
-              // Practice tests the trap, so its family chips, which give the answer away, wait for Explore.
-              familyOf:
-                shown === 'all'
-                  ? (reply) => rowFamily(shipped, band, openedSetup.guide, reply)
-                  : undefined,
-              onJump: (path) => jumpTo(store, openedSetup.guide, path),
-              previewed: previewedGuideRow(guidance.preview),
-              onPreview: pointOpportunity,
-              onPreviewEnd: leave,
+              bookmark: openedSetup.bookmark,
+              measure: openedSetup.measure,
               onBack: closeOpportunity,
+              ...(shown === 'all'
+                ? {
+                    shown,
+                    guide: openedSetup.guide,
+                    meters: openedSetup.meters,
+                    place,
+                    familyOf: (reply) => rowFamily(shipped, band, openedSetup.guide, reply),
+                    onJump: (path) => jumpTo(store, openedSetup.guide, path),
+                    previewed: previewedGuideRow(guidance.preview),
+                    onPreview: pointOpportunity,
+                    onPreviewEnd: leave,
+                  }
+                : // Only a guide with a walk shows its branches (`opportunitiesShown`).
+                  {
+                    shown,
+                    // Its name and idea would give the trap away.
+                    guide: { key: openedSetup.guide.key, entering: openedSetup.guide.entering },
+                    replies: countedBranches(walk!, openedSetup.guide),
+                    noTrap: !openedSetup.guide.cause,
+                  }),
             },
           previewed: previewedSetup(guidance.preview),
           onPreview: pointOpportunity,

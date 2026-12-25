@@ -166,7 +166,7 @@ export interface GuideLine {
 }
 
 /** What a guide is called: its set-up's name, like "Pin that backfires", else its entering move, "5…Bc5". */
-export const guideName = ({ name, entering }: OpportunityGuide) =>
+export const guideName = ({ name, entering }: Pick<GuideOutline, 'name' | 'entering'>) =>
   name ?? shownMove(entering.san, entering.ply);
 
 /**
