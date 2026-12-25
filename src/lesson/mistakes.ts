@@ -22,7 +22,7 @@ import type {
 } from './lesson';
 import { playsAsBook } from './lesson';
 import { sameLine } from './openings';
-import { guideMove, lineKeys } from './select';
+import { guideMove, offGuide } from './select';
 import { mostPlayedFirst } from './share';
 
 /** A marked mistake's line, as the board draws and plays it back. */
@@ -222,26 +222,23 @@ export function withLinesOf(lesson: Lesson, intended: Lesson): Lesson {
 }
 
 /**
- * `lesson` with a mark's line stored only where the lesson plays it to its end:
- * a lesson cut from another (`guideWalk`) may lack some of its moves. The guide's
- * choice rule gives such a mark its line.
+ * `lesson`, cut from another (`guideWalk`) so that it may lack moves of its marks'
+ * stored lines, with each such line cut to the moves it plays. A mark whose
+ * stored answer it lacks takes the guide's choice rule's line, or keeps the
+ * stored one where nothing answers the mark.
  */
 export function withPlayedLines(lesson: Lesson): Lesson {
   return {
     ...lesson,
     positions: mapMoves(lesson, (move, key) => {
-      if (!move.mistake?.line || playsLine(lesson, key, mistakeLine(lesson, key, move)))
-        return move;
-      const { line: _line, ...mistake } = move.mistake;
-      return { ...move, mistake };
+      if (!move.mistake?.line) return move;
+      const stored = mistakeLine(lesson, key, move);
+      const off = offGuide(lesson, readPositionKey(key)!, stored);
+      if (off === undefined) return move;
+      const line = off > 1 ? stored.slice(0, off) : guideLine(lesson, key, move.uci);
+      return line.length > 1 ? fitLine(lesson, key, move, line) : move;
     }),
   };
-}
-
-/** Whether each move of `line`, from `key`, is a move `lesson` has where it is played. */
-function playsLine(lesson: Lesson, key: PositionKey, line: readonly Uci[]): boolean {
-  const keys = lineKeys(line, readPositionKey(key));
-  return line.every((uci, n) => guideMove(lesson, keys[n], uci));
 }
 
 /**

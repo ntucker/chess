@@ -30,7 +30,7 @@ import { setupTree } from './setupTree';
  * line's last position keeps an entry with no moves, so the line ends there.
  * A position keeps the lesson's variation, notes and games (`walkEntry`), and
  * a move the lesson has keeps its own fields (notes, mistake, counts), a mark's
- * line only where the walk plays it (`withPlayedLines`); a stored mistake the
+ * stored line cut to the moves the walk plays (`withPlayedLines`); a stored mistake the
  * lesson lacks keeps its cost. A note naming a mark the walk drops draws its trap
  * from the lesson's tree (`Lesson.walkOf`). Worked out once per lesson and
  * set-up: a lesson's route to a set-up (`guide.line`), the rows its guide
@@ -129,8 +129,8 @@ interface Walker {
 
 /**
  * A lesson's position as a walk starts it, with no moves yet: only the fields a
- * run reads. The others are about the moves the lesson has there, which the walk
- * may not play: `setup` needs its marked mistake among them.
+ * run reads. One no run reads could be wrong here unseen, since the walk may lack
+ * moves it is about: `setup` needs its marked mistake among them.
  */
 const walkEntry = ({ variation, notes, games }: LessonPosition): LessonPosition => ({
   variation,
