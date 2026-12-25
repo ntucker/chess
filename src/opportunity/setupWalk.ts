@@ -1,8 +1,9 @@
 /**
  * The walk that finds set-up candidates: it plays the punishing side's
  * candidates and the erring side's likely replies on from the board, and
- * keeps each position a candidate enters. Whether one is a set-up, and what
- * it is worth, is for the finder to judge.
+ * keeps each position a candidate enters. It asks for the searches that tell
+ * the mistakes there as it goes, so they queue in walk order, and leaves
+ * whether one is a set-up, and what it is worth, for the finder to judge.
  */
 import type { PositionKey, Uci } from '@/lesson/lesson';
 
