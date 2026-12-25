@@ -345,16 +345,16 @@ export function useLessonScreen({
   // Where lessons download, pointing at an opening, or picking up a piece that
   // plays one, starts loading its lesson, so playing it needn't wait. A
   // failure shows once the opening is picked.
-  const load = (lessonId: LessonId) => ctrl.fetchIfStale(getLesson, lessonId);
+  const loadAhead = (lessons: () => readonly LessonId[]) => {
+    if (LESSONS_DOWNLOAD) lessons().forEach((lessonId) => ctrl.fetchIfStale(getLesson, lessonId));
+  };
   const pointCandidate = (uci: Uci, time?: number) => {
-    if (LESSONS_DOWNLOAD) openings(uci).forEach(load);
+    loadAhead(() => openings(uci));
     pointRow(uci, time);
   };
   const onDrag: typeof board.onDrag = (drag) => {
     // Each report repeats the request, which fetchIfStale makes free.
-    if (LESSONS_DOWNLOAD && picking && drag) {
-      lessonsFrom(index, learner, shownLine, drag.from).forEach(load);
-    }
+    if (picking && drag) loadAhead(() => lessonsFrom(index, learner, shownLine, drag.from));
     board.onDrag?.(drag);
   };
 
