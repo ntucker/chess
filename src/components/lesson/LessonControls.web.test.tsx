@@ -179,7 +179,7 @@ describe('the mode', () => {
     expect(host.querySelector('[aria-label="Settings"]')).not.toBeNull();
   });
 
-  it('fits two thirds of the room it shares with the name', () => {
-    expect([336, 335, 180, 179].map(modeRoom)).toEqual(['labels', 'icons', 'icons', 'none']);
+  it('fits two thirds of the room it shares with the name, past the gap between them', () => {
+    expect([348, 347, 192, 191].map(modeRoom)).toEqual(['labels', 'icons', 'icons', 'none']);
   });
 });

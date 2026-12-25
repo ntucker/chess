@@ -7,6 +7,7 @@ import { Tip } from '@/components/Tip';
 import { Toggle } from '@/components/Toggle';
 import { type LessonMode, movesSwitchApplies } from '@/lesson/guidance';
 import { useSettings, useSettingsDispatch } from '@/settings/SettingsProvider';
+import { PLAYER_DISC } from '@/theme/sideBySide';
 
 /** Each mode, named, with the icon a bar short of room for its label shows. */
 const MODES = [
@@ -117,11 +118,11 @@ const ICONS_WIDTH = iconsOnlyWidth(MODES.length) + GEAR_ROOM;
 /** How the mode fits the player's bar: labelled, as icons, or not at all (the settings hold it). */
 export type ModeRoom = 'labels' | 'icons' | 'none';
 
-/** The controls' most of the room they share with the player's name, which keeps the rest. */
+/** How much of the room the controls may fill, so the player's name keeps the rest. */
 const CONTROLS_SHARE = 2 / 3;
-/** How the mode fits in `width`, the room the bar's name and controls share (PlayerBar's `onRoom`). */
+/** How the mode fits in `width`, the room the bar's name and controls share, with the gap between them (PlayerBar's `onRoom`). */
 export function modeRoom(width: number): ModeRoom {
-  const most = width * CONTROLS_SHARE;
+  const most = (width - PLAYER_DISC.gap.wide) * CONTROLS_SHARE;
   return most >= LABELLED_WIDTH ? 'labels' : most >= ICONS_WIDTH ? 'icons' : 'none';
 }
 

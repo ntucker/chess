@@ -44,8 +44,8 @@ interface Props {
   /** What ends the bar and keeps its width, such as the move stepper. */
   readonly end?: ReactNode;
   /**
-   * The width the names and `children` share, at each layout: the bar's, less its disc and
-   * `end`. It is the same whatever `children` are, so they may be chosen by it.
+   * The width the names, `children` and the gap between them take, at each layout: the bar's,
+   * less its disc and `end`. It is the same whatever `children` are, so they may be chosen by it.
    */
   readonly onRoom?: (width: number) => void;
   /** The bar's size; the screen fixes its height to line it up with the board. */
