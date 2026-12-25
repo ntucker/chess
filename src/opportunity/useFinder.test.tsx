@@ -374,4 +374,29 @@ describe('useSetupMeasure', () => {
     await act(async () => measures.at(-1)!.retry!());
     expect(measures.at(-1)).toEqual({ whole: true, running: false });
   });
+
+  it('stays whole once it is, asking for nothing, though an answer it read deepens', async () => {
+    const spot = { line: STAFFORD, key: lineKeys(STAFFORD).at(-1)! };
+    const walked = { lines: { replies: [] } };
+    const walk = jest
+      .spyOn(setups, 'measureSetup')
+      .mockReturnValue({ walked, whole: true, requests: [] });
+    await measure(ASK);
+    const whole = { walked, whole: true, running: false };
+    expect(measures.at(-1)).toEqual(whole);
+
+    walk.mockReturnValue({ whole: false, requests: [{ kind: 'full', spot }] });
+    const deepened = { lines: [], depth: 20, final: true };
+    await act(async () => {
+      controllers[0].setResponse(getAnalysis, 'stockfish', STAFFORD, deepened);
+    });
+    await measure({ ...ASK });
+    expect(measures.at(-1)).toEqual(whole);
+    expect(mockWatched).toEqual([]);
+
+    // Asked again after it closed, it is measured anew.
+    await measure(undefined);
+    await measure(ASK);
+    expect(measures.at(-1)).toMatchObject({ whole: false, running: true });
+  });
 });

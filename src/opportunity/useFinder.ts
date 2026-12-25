@@ -134,8 +134,9 @@ export interface SetupMeasureRun {
  * (`useStoreWalk`): Stockfish's full searches behind the board's, the
  * shallowest first, so its first level of lines shows first and deeper ones
  * fill in (`walked`). On a phone a whole guide is about 50 searches and 12
- * explorer requests, some minutes. Pass no `ask` once the set-up's lines are
- * kept: nothing is asked for.
+ * explorer requests, some minutes. Once `whole` it stays as it is while `ask`
+ * asks for the same set-up. Pass no `ask` once the set-up's lines are kept:
+ * nothing is asked for.
  *
  * ```ts
  * const run = useSetupMeasure(open ? { line, side: 'black', source } : undefined);
@@ -151,11 +152,20 @@ export function useSetupMeasure(ask: FinderAsk | undefined): SetupMeasureRun {
     const [line, side, source] = JSON.parse(asked) as [Uci[], Color, ReplySource];
     return { line, side, source, lesson };
   }, [asked, lesson]);
-  const { result, running, retry } = useStoreWalk(kept, measureNearestFirst);
+  // The measure of `kept` once whole, and nothing more asked for it: a sketch it read can deepen into
+  // another answer, as the board searches the set-up's lines, and would leave it part done again.
+  const [done, setDone] = useState<{
+    readonly of: typeof kept;
+    readonly measure: ReturnType<typeof measureSetup>;
+  }>();
+  const ended = done && done.of === kept ? done.measure : undefined;
+  const { result, running, retry } = useStoreWalk(ended ? undefined : kept, measureNearestFirst);
+  if (result?.whole) setDone({ of: kept, measure: result });
+  const measure = ended ?? result;
   return {
-    setup: result?.setup,
-    walked: result?.walked,
-    whole: result?.whole ?? false,
+    setup: measure?.setup,
+    walked: measure?.walked,
+    whole: measure?.whole ?? false,
     running,
     retry,
   };
