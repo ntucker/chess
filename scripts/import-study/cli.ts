@@ -35,6 +35,8 @@ interface Command<Flags extends Record<string, Takes>> {
   readonly usage: string;
   /** The most words it takes besides flags, such as a lesson's id. */
   readonly names: number;
+  /** The names it knows, where that is a fixed list. */
+  readonly known?: readonly string[];
   /** Every flag it knows, without the dashes. */
   readonly flags: Flags;
 }
@@ -46,7 +48,7 @@ interface Command<Flags extends Record<string, Takes>> {
  * model for an hour.
  */
 export function readCommand<const Flags extends Record<string, Takes>>(
-  { usage, names, flags }: Command<Flags>,
+  { usage, names, known, flags }: Command<Flags>,
   args: readonly string[] = process.argv.slice(2),
 ) {
   try {
@@ -61,6 +63,8 @@ export function readCommand<const Flags extends Record<string, Takes>>(
       ),
     });
     if (positionals.length > names) throw new Error(`Unexpected ${positionals[names]}`);
+    const stranger = positionals.find((name) => known && !known.includes(name));
+    if (stranger !== undefined) throw new Error(`Unknown name ${stranger}`);
     return {
       names: positionals,
       flags: Object.fromEntries(

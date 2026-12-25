@@ -12,7 +12,7 @@ import type { MoveCounts } from '@/opportunity/walk';
 /** The explorer's bands the app reads (see `ratingBandIndex`), each one of its rating groups (`bandRatings`). */
 export const RATING_BANDS = [1000, 1200, 1400, 1600, 1800];
 /** The explorer's rating groups, each of which counts ratings up to the next's. */
-const RATING_GROUPS = [0, 1000, 1200, 1400, 1600, 1800, 2000, 2200, 2500];
+export const RATING_GROUPS = [0, 1000, 1200, 1400, 1600, 1800, 2000, 2200, 2500];
 
 /** The ratings the explorer's band `band` counts, in words: "1400–1599", "1800–1999", or "2500 and up". */
 export function bandRatings(band: number): string {

@@ -20,6 +20,7 @@ import { INACCURACY_LOSS, percent } from '@/analysis/quality';
 import { siteUrl } from '@/files/basePath';
 import { type Color, COLORS, parseMoves } from '@/game/replay';
 import type { Uci } from '@/lesson/lesson';
+import { RATING_GROUPS } from '@/lichess/explorer';
 import { type Limits, LIMITS, LIVE_SETUP_LIMITS } from '@/opportunity/limits';
 import { estimateSetups, findSetups, type SetupResult } from '@/opportunity/setups';
 import { positionHref } from '@/review/address';
@@ -44,7 +45,7 @@ async function main() {
     flags: {
       from: 'text',
       side: COLORS,
-      band: 'number',
+      band: RATING_GROUPS,
       engines: 'count',
       'setup-moves': 'number',
       'our-moves': 'number',

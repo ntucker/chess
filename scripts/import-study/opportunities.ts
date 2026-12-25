@@ -36,6 +36,7 @@ import {
   playLine,
 } from '@/game/replay';
 import type { Lesson, Uci } from '@/lesson/lesson';
+import { RATING_GROUPS } from '@/lichess/explorer';
 import { MAIA_RATINGS, type MaiaRating } from '@/maia/ratings';
 import { byScore, type Find, type FinderResult } from '@/opportunity/finder';
 import { LIMITS, MIN_GAMES } from '@/opportunity/limits';
@@ -305,7 +306,7 @@ async function main() {
     flags: {
       from: 'text',
       side: COLORS,
-      band: 'number',
+      band: RATING_GROUPS,
       maia: MAIA_RATINGS,
       top: 'number',
       out: 'text',

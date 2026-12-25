@@ -17,6 +17,7 @@ import { siteUrl } from '@/files/basePath';
 import { type Color, COLORS, parseMoves, playMove, readPositionKey } from '@/game/replay';
 import { type Lesson, type PositionKey, ratingBandIndex, type Uci } from '@/lesson/lesson';
 import { bandLines } from '@/lesson/opportunityGuide';
+import { RATING_GROUPS } from '@/lichess/explorer';
 import {
   answerGroups,
   familiesOf,
@@ -58,7 +59,7 @@ async function main() {
     flags: {
       from: 'text',
       side: COLORS,
-      band: 'number',
+      band: RATING_GROUPS,
       engines: 'count',
       examples: 'number',
       json: 'nothing',

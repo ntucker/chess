@@ -216,10 +216,11 @@ async function main() {
   const { names, flags } = readCommand({
     usage: USAGE,
     names: 1,
+    known: Object.keys(STUDIES),
     flags: { 'no-model': 'nothing', 'no-popularity': 'nothing' },
   });
   const [name] = names;
-  if (!name || !Object.hasOwn(STUDIES, name)) throw new UsageError(USAGE);
+  if (!name) throw new UsageError(USAGE);
   // The import never asks lichess's explorer, so it never waits on it: `yarn stats` does.
   const explorer = lichessExplorer({ asks: 'none' });
   const counting = !flags['no-popularity'];
@@ -243,12 +244,17 @@ async function askStats(args: readonly string[]) {
   const {
     names: ids,
     flags: { refresh },
-  } = readCommand({ usage: USAGE, names: Infinity, flags: { refresh: 'maybe text' } }, args);
-  if (
-    ids.some((id) => !Object.hasOwn(STUDIES, id)) ||
-    (typeof refresh === 'string' && Number.isNaN(Date.parse(refresh)))
-  )
-    throw new UsageError(USAGE);
+  } = readCommand(
+    {
+      usage: USAGE,
+      names: Infinity,
+      known: Object.keys(STUDIES),
+      flags: { refresh: 'maybe text' },
+    },
+    args,
+  );
+  if (typeof refresh === 'string' && Number.isNaN(Date.parse(refresh)))
+    throw new UsageError(`--refresh=${refresh} is no time\n${USAGE}`);
   // As the store writes times, so they compare as text.
   const askAgainBefore =
     refresh && (refresh === true ? new Date() : new Date(refresh)).toISOString();

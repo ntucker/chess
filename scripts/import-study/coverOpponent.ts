@@ -210,9 +210,14 @@ async function main() {
   const {
     names: [name],
     flags: { measure },
-  } = readCommand({ usage: USAGE, names: 1, flags: { measure: 'nothing' } });
+  } = readCommand({
+    usage: USAGE,
+    names: 1,
+    known: Object.keys(OPPONENT_SOURCES),
+    flags: { measure: 'nothing' },
+  });
+  if (!name) throw new UsageError(USAGE);
   const source = OPPONENT_SOURCES[name];
-  if (!source) throw new UsageError(USAGE);
   refuseLegacyFiles();
   const mine = lessonAt(source.mine);
   const theirs = lessonAt(source.theirs);

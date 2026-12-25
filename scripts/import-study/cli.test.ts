@@ -1,12 +1,13 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { readCommand } from './cli';
+import { readCommand, UsageError } from './cli';
 
 const read = (...args: string[]) =>
   readCommand(
     {
       usage: 'Usage: yarn report <lesson> [flags]',
       names: 1,
+      known: ['london', 'slav'],
       flags: {
         from: 'text',
         side: ['white', 'black'],
@@ -65,6 +66,7 @@ describe('readCommand', () => {
     ['a mistyped flag after a name', ['london', '--bnad', '1400'], '--bnad'],
     ['a flag with one dash', ['-json'], '-j'],
     ['a name too many', ['london', 'slav'], 'slav'],
+    ['a name it does not know', ['londno'], 'londno'],
     ['a flag missing its value', ['--from'], '--from'],
     ['a flag taking the next flag as its value', ['--from', '--json'], '--from'],
     ['a value for a flag that takes none', ['--json=yes'], '--json'],
@@ -78,5 +80,6 @@ describe('readCommand', () => {
   ])('refuses %s, naming it and the usage', (_, args, named) => {
     expect(() => read(...args)).toThrow(named);
     expect(() => read(...args)).toThrow('Usage: yarn report');
+    expect(() => read(...args)).toThrow(UsageError);
   });
 });
