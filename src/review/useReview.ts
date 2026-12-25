@@ -190,9 +190,9 @@ export function useReview({ moves, learner, lesson, guessed, opensAt, practice, 
   }
 
   /**
-   * The game's move from its position `at`, while the moment after it still hides the answer to
-   * it: also before the learner's answer is judged, when it isn't known to be one to retry
-   * (`hiddenNextAt`).
+   * The game's move from its position `at`, while the moment after it still hides its answer,
+   * which what the move does for a trap can name. Unlike `hiddenNextAt`, that counts a moment
+   * not judged yet, since its answer may turn out to be the one to find.
    */
   const withheldAt = (at: number) => (gameMoment(at + 2).hidden ? moves[at] : undefined);
 
