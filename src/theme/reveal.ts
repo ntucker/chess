@@ -130,7 +130,7 @@ export function keeperOfRows(fade: number, around?: RowShower, live = false): Ke
   const askAgain = () => {
     if (settling !== undefined) cancelAnimationFrame(settling);
     settling = requestAnimationFrame(() => {
-      // Not once the row was let go; a row kept since was shown where this scroll goes.
+      // Not once the row was let go. A row kept since still needs it: it was measured where this goes.
       if (kept?.keeping.live) view?.scrollTo({ y: top, animated: false });
       settling = requestAnimationFrame(() => {
         settling = undefined;
