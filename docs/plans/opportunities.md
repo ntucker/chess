@@ -367,9 +367,10 @@ Tests use hand-made fixture answers, including the Stafford 6.Bg5 find.
 
 A script that runs the core over the Stafford lesson only, with the importer's lichess explorer
 (`lichessExplorer`, `scripts/import-study/popularity.ts`) and Node Stockfish, and writes a ranked
-report to the project files. It changes no lesson file. Its answers go in the stores every lesson's
-import shares (`scripts/import-study/answerStore.ts`), where piece D1 reads them; commit them. It
-runs on lichess, with Maia's estimate at thin positions (Rules, Minimum games).
+report to the project files. It changes no lesson file. A lesson run's answers go in the stores
+every lesson's import shares (`scripts/import-study/answerStore.ts`), where piece D1 reads them;
+commit them. A run from a position (`--from`, added later) keeps its own under `.cache/answers/`,
+which git ignores. It runs on lichess, with Maia's estimate at thin positions (Rules, Minimum games).
 
 Gate: Nathaniel reads the top 20 finds and the dropped ones and sets the `limits.ts` settings that
 Rules and piece A name (not the cost floor) before any lesson file changes. The report prints the
@@ -578,12 +579,13 @@ trap lines past it too (`scripts/import-study/exitSetups.ts`). An exit is an opp
 doesn't list, into a position the book doesn't reach either, past where the lesson is picked
 (`OpeningLine`). Some band must play it in `RARE_SHARE` of its games there, and `EXIT_REACH` of that
 band's games from where the lesson's picks part must get to it (`reachOf`, every move order counted;
-Maia's estimate where the band is thin). Example: the Italian's 7.Nc3 lists only 7...d6, but 66% of
-1800 games play 7...Nxe4. From each exit, most reached first, the live list's estimate names
-candidate set-ups, which are measured and kept as a book move's are, under their own budget
-(`EXIT_BUDGET`, which the walk to the exits counts toward too). Only the trap lines are written: the
-exit as an ordinary move, and our moves to the set-up booked `found` where the guide has none. There
-is no full answer to the exit (his ruling), so the repertoire stays the study's.
+Maia's estimate where the band is thin). Example: before this step the Italian guide listed only
+7...d6 after 7.Nc3, but 66% of 1800 games play 7...Nxe4. From each exit, most reached first, the
+live list's estimate names candidate set-ups, which are measured and kept as a book move's are,
+under their own budget (`EXIT_BUDGET`, which the walk to the exits counts toward too). Only the trap
+lines are written: the exit as an ordinary move, and our moves to the set-up booked `found` where
+the guide has none. There is no full answer to the exit (his ruling), so the repertoire stays the
+study's.
 
 ### Piece G: List page
 

@@ -38,9 +38,9 @@ doc](https://claude.ai/artifact/NuWRdeFy8bWp91bsu1JAew); screens:
 - Side lines (added 2026-12-14, PRs #446 and #459): a move other than the game's, dragged on the
   board or pressed in the move card's lists, starts the learner's line off the game, judged as the
   game's moves are. One line is kept per ply of the game it leaves. Stepping back past its first
-  move returns to the game, and forward then follows the game. Before a moment that can be retried
-  and whose answer is still hidden, another move is a try at it instead, unless it is the first move
-  of the line kept there, which returns to that line. Retry and Show best do nothing on a side line.
+  move returns to the game, and forward then follows the game. Before a move Retry works on, while
+  its answer is hidden, another move is a try at it instead, unless it is the first move of the line
+  kept there, which returns to that line. Retry and Show best do nothing on a side line.
 - Explanations live in tooltips, icons over text.
 
 ## Pieces
@@ -50,9 +50,9 @@ doc](https://claude.ai/artifact/NuWRdeFy8bWp91bsu1JAew); screens:
 `src/review/`: each move's label, moments, tally, lichess's accuracy formula, and which position to
 search next. Tests; no screen.
 
-- Labels: a book move (the guide's, or another opening's first move) is never searched; a forced
-  move is Best, as the game labels it; a move whose needed position failed to search has no label.
-  For a lesson game the base label is the game's.
+- Labels: a book move (the guide's, or another opening's first move) needs no search; a forced move
+  is Best, as the game labels it; a move whose needed position failed to search has no label. For a
+  lesson game the base label is the game's.
 - Moments: the learner's mistakes and blunders, and the first move of theirs off the guide where the
   guide recommends one of theirs (`learnerLeft` in `src/review/theory.ts`; another opening's first
   move is a pick, not a moment); where the address names no lesson, the guide is the lesson of the
@@ -70,8 +70,8 @@ search next. Tests; no screen.
   unjudged; a full search already running; a sketch (first whole depth of at least 12) of every
   position in game order; full searches for the learner's biggest sketch drops, largest first, each
   needing the positions before and after the move and before the opponent's previous move (Miss);
-  then the rest. A position only book moves touch is never searched in full; a failed one is
-  skipped.
+  then the rest. Judging the game never searches in full a position only book moves touch, though
+  the guide list may; a failed one is skipped.
 
 ### Piece 2: Review page, wide
 
