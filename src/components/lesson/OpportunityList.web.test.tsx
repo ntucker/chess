@@ -642,6 +642,7 @@ describe('a set-up with stored lines (plan, piece 6)', () => {
         onBack: () => {},
       };
       act(() => startTransition(() => update({ lesson: GUIDED, opened })));
+      expect(host.querySelector('[aria-label^="Same trap on"]')).not.toBeNull();
       return drawn;
     };
     expect(drawsFirst(guide, '6.Nc3')).toBe(true);
