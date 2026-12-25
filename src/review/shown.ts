@@ -72,8 +72,8 @@ export function shownReview({
     lesson && target > 0 ? bookMovesAt(lesson, line.keys[target - 1]) : NO_BOOK;
   const triesAt = (target: number) =>
     (screen.tries.get(target) ?? []).map((uci) => [...game.lines[target - 1], uci]);
-  /** The moment `view` shows. */
-  function momentOf(view: MomentOf['screen'], answered: boolean) {
+  /** The moment `view` shows, its answer `shown` already or not. */
+  function momentOf(view: MomentOf['screen'], shown: boolean) {
     const tried = triesAt(view.ply);
     return momentAt({
       game: game.input,
@@ -88,7 +88,7 @@ export function shownReview({
           ? guideAnswer(lesson, game.lines[leftAt])
           : undefined,
       screen: view,
-      answered,
+      answered: shown,
       tryAnalyses: tried.map((line) => finalOnly(searches.analysis(line))),
       tryFailed: tried.map((line) => !!searches.error(line)),
     });
@@ -146,28 +146,26 @@ export function shownReview({
     compareMove(line.input, target, learner, bookBefore(line, target));
   /** The side line as the strip and the move card show it. */
   function sideShown(line: JudgedLine) {
-    const moves = line.judged
+    const played = line.judged
       .slice(ply)
       .map((move) => ({ ...move, san: line.plies[move.ply + 1].move!.san }));
     return {
       from: ply,
       /** Its moves, from its first, each with its name and how it's judged so far. */
-      moves,
+      moves: played,
       at,
       /** The move the board shows, while on it. */
       shown:
         at === undefined
           ? undefined
-          : { move: moves[at - 1], comparison: compared(line, stepped.ply) },
+          : { move: played[at - 1], comparison: compared(line, stepped.ply) },
     };
   }
   const accuracy = (color: Color) =>
     gameAccuracy(game.judged, game.final, game.book, color, game.failed);
   return {
-    /** The game as judged so far. */
-    game,
-    /** The side line offered (`offeredLine`), from the start of the game, as judged so far. */
-    sideLine: side,
+    /** The game, and the side line offered (`offeredLine`) from the start of the game, as judged so far. */
+    judged: { game, side },
     plies: game.plies,
     ply,
     /** Each move as judged so far: `moves[n]` leads to `plies[n + 1]`. */

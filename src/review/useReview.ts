@@ -133,7 +133,7 @@ export function useReview({ moves, learner, lesson, guessed, opensAt, practice, 
     screen,
     searches,
   });
-  const { game: played, sideLine, stepped, moment, tryLines } = shown;
+  const { judged, stepped, moment, tryLines } = shown;
 
   // The same set until the positions change, though each analysis that lands lists them again.
   const hiddenKeys = shown.hiddenKeys.join('\n');
@@ -166,9 +166,9 @@ export function useReview({ moves, learner, lesson, guessed, opensAt, practice, 
    */
   function searchedLine() {
     if (moment.searching !== undefined) return tryLines[moment.searching];
-    const forSide =
-      sideLine && sideSearch(searchedOf(sideLine), ply, onLine ? stepped.ply : undefined);
-    if (sideLine && forSide !== undefined) return sideLine.lines[forSide];
+    const { game: played, side } = judged;
+    const forSide = side && sideSearch(searchedOf(side), ply, onLine ? stepped.ply : undefined);
+    if (side && forSide !== undefined) return side.lines[forSide];
     const next = nextSearch({ ...searchedOf(played), learner, dwelt: screen.dwelt });
     if (next !== undefined) return played.lines[next];
     return listSearch();

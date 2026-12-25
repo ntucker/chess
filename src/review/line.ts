@@ -46,22 +46,23 @@ function readLine(moves: readonly Uci[]): Line {
   };
 }
 
+/** Each line, by the moves it is of: the game's, or the side line's own. */
+const linesOf = new WeakMap<readonly Uci[], Map<string, Line>>();
+
 /**
  * The game's `moves` as a `Line`. Worked out once a game, not each time an analysis lands, since
  * what each move gives up takes a search of every capture.
  */
-export const lineOf = (moves: readonly Uci[]) => cached(lines, moves, '', () => readLine(moves));
+export const lineOf = (moves: readonly Uci[]) => cached(linesOf, moves, '', () => readLine(moves));
 
 /**
  * The side line `offered` (`offeredLine`) from the start of the game: the game's `moves` to
- * `ply`, then its own. Worked out once, like the game's.
+ * `ply`, then its own. Kept like the game's, until the learner plays another.
  */
 export function sideLineOf(moves: readonly Uci[], ply: number, offered: readonly Uci[]) {
   const line = [...moves.slice(0, ply), ...offered];
-  return cached(lines, moves, line.join(' '), () => readLine(line));
+  return cached(linesOf, offered, line.join(' '), () => readLine(line));
 }
-/** Each game's line and its side lines, by the game's moves. */
-const lines = new WeakMap<readonly Uci[], Map<string, Line>>();
 
 /** `line`, its book moves labelled `book`, judged from what `searches` hold (`reviewMoves`). */
 export function judgeLine(line: Line, book: BookLabels, searches: Searches) {
