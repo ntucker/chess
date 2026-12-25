@@ -1,7 +1,6 @@
 import { useController, useDLE } from '@data-client/react';
 import { type ComponentProps, use, useMemo, useReducer, useState } from 'react';
 
-import type { HeadlineProps } from '@/components/StatusHeadline';
 import type { Header } from '@/components/Header';
 import { usePushUnlessNavigating } from '@/components/navigation';
 import type { ScoresheetReview } from '@/components/ReviewLinks';
@@ -10,6 +9,7 @@ import type { Scoresheet } from '@/components/Scoresheet';
 import type { ScoresheetOpener } from '@/components/ScoresheetPage';
 import { sideNames } from '@/components/review/reviewView';
 import type { BoardColumn } from '@/components/Stage';
+import type { HeadlineProps } from '@/components/StatusHeadline';
 import { gameLink, type GameLinkTarget } from '@/game/origin';
 import { type Color, colorName, opposite, sanAt } from '@/game/replay';
 import { type GameStore, useShownLine } from '@/game/useGame';
