@@ -160,7 +160,7 @@ function useLearnersSetup({
   }>();
   // Unless another was opened while the device saved it.
   const onSaved = (lesson: string) =>
-    setLast((at) => (at?.key === opened ? { ...at, savedIn: lesson } : at));
+    setLast((at) => (at && at.key === opened ? { ...at, savedIn: lesson } : at));
   if (opened === undefined) {
     if (last?.open) setLast({ ...last, open: false });
     return { onSaved };
