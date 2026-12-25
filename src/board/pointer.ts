@@ -1,34 +1,43 @@
-// Which pointers hover, and what the pointer does on the board that
-// chessground doesn't report: where a piece being dragged is over, and a
+// What the pointer does on the board that chessground doesn't report: the
+// piece picked before a press, where a piece being dragged is over, and a
 // mouse coming onto the board or a finger tapping it. Moves still belong to
 // chessground.
 
-import type { FocusEvent as ReactFocusEvent } from 'react';
+import { hovers } from '@/hover';
+
+/** What `watchPick` knows, and how to stop it. */
+interface PickWatch<S extends string> {
+  /** The square picked as the last press started, if one was. */
+  readonly beforePress: () => S | undefined;
+  readonly stop: () => void;
+}
 
 /**
- * Whether a pointer of `pointerType` hovers: a mouse does; a finger or pen
- * only presses. The panels beside the board go by this rule; a control
- * goes by `hoversControl`, which counts a pen.
+ * Notes the square `picked` before each press on `board`. Chessground reports
+ * a press a moment after it has acted on it, when a move has already dropped
+ * the pick, so it is read as the press starts: a capture listener on the
+ * board's own element runs before chessground's handlers inside it.
+ * `onMovePress` hears each press that can play a move, with that square and
+ * where the press is.
  */
-export const hovers = (pointerType: string) => pointerType === 'mouse';
-
-/**
- * Whether a pointer of `pointerType` hovers a control: anything but a finger,
- * whose pointer leaves as it lifts. React Native Web's Pressable goes by this
- * rule, so a popup that a Pressable opens on hover goes by it too: a pen that
- * opens it by hovering the Pressable then holds it open by hovering the popup.
- */
-export const hoversControl = (pointerType: string) => pointerType !== 'touch';
-
-/**
- * Whether a focus event came from the keyboard, so pointing at what it
- * focuses: on the web, a tap or click focuses a button too, and a finger
- * lifting after a hold would point at it again. Natively only a keyboard or
- * D-pad focuses one. `event` is a React Native focus event, which on the web
- * is the DOM's.
- */
-export const keyboardFocused = (event: unknown) =>
-  process.env.EXPO_OS !== 'web' || (event as ReactFocusEvent).target.matches(':focus-visible');
+export function watchPick<S extends string>(
+  board: PointerSource,
+  picked: () => S | undefined,
+  onMovePress: (picked: S | undefined, x: number, y: number) => void,
+): PickWatch<S> {
+  let before: S | undefined;
+  const onDown = ({ isPrimary, buttons, shiftKey, clientX, clientY }: PointerEvent) => {
+    before = picked();
+    // Chessground plays a move only for one finger or the left button alone,
+    // without shift, which draws an arrow instead.
+    if (isPrimary && buttons === 1 && !shiftKey) onMovePress(before, clientX, clientY);
+  };
+  board.addEventListener('pointerdown', onDown, { capture: true });
+  return {
+    beforePress: () => before,
+    stop: () => board.removeEventListener('pointerdown', onDown, { capture: true }),
+  };
+}
 
 /** A piece being dragged from `from`, over `to`: absent over its own square or off the board. */
 export interface Drag<S extends string> {

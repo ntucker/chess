@@ -9,7 +9,7 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 
-import { hovers } from '@/board/pointer';
+import { hovers } from '@/hover';
 
 /**
  * Shows any text the page cut off (`numberOfLines`, which ends it in an

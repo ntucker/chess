@@ -4,7 +4,7 @@ import { Fragment, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import type { ReviewQuality } from '@/analysis/quality';
-import { hovers } from '@/board/pointer';
+import { hovers } from '@/hover';
 import { Eyebrow, useLabelled } from '@/components/Eyebrow';
 import { PointingArea } from '@/components/lesson/PointingArea';
 import { onPlainPress, usePushUnlessNavigating } from '@/components/navigation';

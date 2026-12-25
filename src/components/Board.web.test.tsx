@@ -4,10 +4,11 @@ import { createRoot, type Root } from 'react-dom/client';
 
 import type { Drawing } from '@/board/drawing';
 import { endingExamples } from '@/board/endingExamples';
+import type { BoardProps } from '@/board/props';
 import { gameEnding } from '@/game/ending';
 import { lastPosition } from '@/game/replay';
 
-import Board, { type BoardProps } from './Board';
+import Board from './Board';
 
 // Chessground in jsdom, with the browser's parts it needs played by hand: the
 // board's size, ResizeObserver (chessground's observer was made first, so it
