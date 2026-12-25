@@ -43,6 +43,7 @@ let loading: Promise<void> | undefined;
 
 let latest: ReturnType<typeof useOpeningsGame> & {
   readonly id?: string;
+  readonly opportunity?: string;
   readonly back: ReturnType<typeof useBackFromOpportunity>;
   readonly close: () => void;
   readonly push: ReturnType<typeof usePushUnlessNavigating>;
@@ -56,6 +57,7 @@ function Page() {
   const answer = {
     ...useOpeningsGame({ ...at, address: id as LessonId | undefined }, entry),
     id,
+    opportunity: at.opportunity,
     back: useBackFromOpportunity(),
     close: useCloseOpportunity(),
     push: usePushUnlessNavigating(),
@@ -214,6 +216,23 @@ describe('useOpeningsGame on the router', () => {
     // One entry throughout: Back returns to the game it was opened from.
     await run(() => latest.back!.onPress());
     expect([latest.id, moves(), latest.back]).toEqual([undefined, ['a2a3'], undefined]);
+  });
+
+  it("drops an opportunity before a lesson is picked for the other side's game, and after a reload", async () => {
+    await open('/');
+    await run(() => latest.playAs('black'));
+    await play('a2a3');
+    await run(() => router.push(opportunityHref('cue', ['a2a3'], 1, 'black')));
+    await run(() => latest.playAs('white'));
+    expect([latest.side, moves(), shown.params.opportunity]).toEqual(['white', [], undefined]);
+    await open('/?moves=a2a3&side=black&opportunity=cue');
+    expect([moves(), latest.side, latest.opportunity]).toEqual([['a2a3'], 'black', undefined]);
+    // So the opening picked adds its entry, and Back returns to the start.
+    await run(() => latest.store[1]({ type: 'goto', ply: 0 }));
+    await play('e2e4');
+    expect([latest.id, shown.params.opportunity]).toEqual(['caro-kann', undefined]);
+    await run(() => router.back());
+    expect([latest.id, moves()]).toEqual([undefined, ['a2a3']]);
   });
 
   it("names an opportunity's game in its address as it moves, so a reload shows that game", async () => {

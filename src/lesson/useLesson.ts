@@ -117,7 +117,7 @@ export function useLesson(
     readonly walk?: Lesson;
     /** The opened opportunity's guide. */
     readonly opened?: OpportunityGuide;
-    /** Where the other opportunities' steps come from, once a lesson is picked. */
+    /** Where the other opportunities' steps come from. */
     readonly stepSources?: StepSources;
   },
 ) {

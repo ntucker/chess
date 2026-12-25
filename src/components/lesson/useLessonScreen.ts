@@ -164,12 +164,10 @@ export interface LessonScreenModel {
    * The list of the lesson's opportunities and the finder's, in Explore, as
    * its inputs (before a lesson is picked, the finder's alone): the list
    * works the lesson's rows out itself, once it shows, since a big lesson's
-   * walk takes a moment.
+   * walk takes a moment. Null in Practice, unless a guide is open.
    * Not `opportunity`, the Practice card after the learner's move at a cue.
    */
   readonly opportunities: Omit<ComponentProps<typeof OpportunityPanel>, 'density'> | null;
-  /** Why there are no `opportunities`, for a layout that keeps their place: "Practice hides them…". */
-  readonly opportunitiesMissing: string | null;
   /** The game's moves. */
   readonly scoresheet: Omit<ComponentProps<typeof Scoresheet>, 'fill'>;
   readonly settings: Pick<ComponentProps<typeof LessonControls>, 'mode' | 'onMode'>;
@@ -201,16 +199,14 @@ export function useLessonScreen({
   const closeOpportunity = useCloseOpportunity();
   const index = use(LessonIndexContext);
   const saved = useSavedSetups(id);
-  // Before a lesson is picked, the openings of `side` alone.
-  const opening = useMemo(() => openingsLesson(index, side), [index, side]);
+  // What the opportunities read: the lesson's file, whose counts `withOpenings` drops where
+  // the openings are picked; before one is, the openings of `side` alone.
+  const shipped = useMemo(() => picked ?? openingsLesson(index, side), [picked, index, side]);
   // The mistakes the learner's saved set-ups measured play as the lesson's own marks (`playedLesson`).
   const lesson = useMemo(
-    () => (picked ? playedLesson(picked, saved, index) : opening),
-    [picked, saved, index, opening],
+    () => (picked ? playedLesson(picked, saved, index) : shipped),
+    [picked, saved, index, shipped],
   );
-  // What the opportunities read: the lesson's file, whose counts `withOpenings` drops where
-  // the openings are picked.
-  const shipped = picked ?? opening;
   const { auto, opponent } = useSettings();
   // The opponent's band in the file's own counts.
   const band = opponentBand(shipped, opponent);
@@ -220,7 +216,7 @@ export function useLessonScreen({
   const { mode } = modeState;
   const listing = listsOpportunities(mode);
   const shownLine = useShownLine(store);
-  const finder = useLessonFinder({ id, shipped, opening, opponent, shownLine, listing });
+  const finder = useLessonFinder({ id, shipped, opponent, shownLine, listing });
   const savedSetups: SavedProps = {
     setups: saved,
     onUnsave: (key) => {
@@ -570,9 +566,6 @@ export function useLessonScreen({
           finder,
         }
       : null,
-    opportunitiesMissing: shown
-      ? null
-      : 'Practice hides them: they name the answers. Explore shows them.',
     trap: trap
       ? {
           lesson,
@@ -623,29 +616,31 @@ function jumpTo([game, dispatch]: GameStore, guide: OpportunityGuide, path: read
  * The replies it reads are lichess's games in the opponent's band when the
  * learner signed in with lichess, else Maia's at the
  * opponent's rating; against an engine, the band at its estimate, or Maia's top network. Another
- * lesson starts with none, but a run asked for before one was picked goes on
- * in the lesson the moves pick, since its set-ups' lines can pick it.
+ * lesson, or side before one is picked, starts with none; back where the
+ * learner asked, the run goes on.
  */
 function useLessonFinder({
   id,
   shipped,
-  opening,
   opponent,
   shownLine,
   listing,
 }: {
   readonly id: LessonId | undefined;
-  /** The lesson picked, as shipped, or `opening` before one is. */
+  /** The lesson picked, as shipped, or the openings of the learner's side before one is. */
   readonly shipped: Lesson;
-  /** The openings of the learner's side (`openingsLesson`). */
-  readonly opening: Lesson;
   readonly opponent: Opponent;
   readonly shownLine: readonly Uci[];
   readonly listing: boolean;
 }): FinderProps {
   const ctrl = useController();
-  const [from, setFrom] = useState<{ readonly lesson: Lesson; readonly line: readonly Uci[] }>();
-  const asked = from?.lesson === shipped || from?.lesson === opening ? from : undefined;
+  const { side } = shipped;
+  const [from, setFrom] = useState<{
+    readonly id: LessonId | undefined;
+    readonly side: Color;
+    readonly line: readonly Uci[];
+  }>();
+  const asked = from && from.id === id && from.side === side ? from : undefined;
   // Until the device answers, Maia's: a run starts only once the learner asks.
   const signedIn = !!useDLE(getLichessSignedIn).data;
   const source = useMemo((): ReplySource => {
@@ -655,8 +650,8 @@ function useLessonFinder({
     return { from: 'lichess', band: explorerBand(opponent) };
   }, [signedIn, opponent]);
   const ask = useMemo(
-    () => asked && { ...asked, side: asked.lesson.side, source },
-    [asked, source],
+    () => asked && { line: asked.line, side, source, lesson: shipped },
+    [asked, side, source, shipped],
   );
   const run = useSetupFinder(listing ? ask : undefined);
   const found = useMemo(
@@ -668,7 +663,7 @@ function useLessonFinder({
     found,
     from: !asked ? 'none' : sameLine(asked.line, shownLine) ? 'here' : 'elsewhere',
     source,
-    onFind: () => setFrom({ lesson: shipped, line: shownLine }),
+    onFind: () => setFrom({ id, side, line: shownLine }),
     onSave: id ? (setup) => void ctrl.fetch(saveSetup, { lesson: id, setup }) : undefined,
   };
 }

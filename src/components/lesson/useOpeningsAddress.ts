@@ -62,10 +62,14 @@ export function focusedRoute(root: Routes, key: string): Route | undefined {
  * own: the layout's (`useLocalSearchParams`) keep the first address's lesson
  * after a replace to `/`. Before the navigator has state (the first render,
  * and the static export) they come from the URL.
+ *
+ * At the start, an opportunity with no entry under it names nothing: the
+ * finder's set-ups there are kept nowhere, so a reload leaves none to open.
  */
 export function useOpeningsAddress() {
   const { key } = useRoute();
   const route = useNavigationState((root) => focusedRoute(root, key));
+  const opened = useOpenedOver();
   const url = useLocalSearchParams<OpeningsParams>();
   const {
     id,
@@ -81,8 +85,30 @@ export function useOpeningsAddress() {
   }: OpeningsParams = route ? (route.params ?? {}) : url;
   return {
     entry: route?.key,
-    params: { id, variation, moves, ply, side, opportunity, white, black, from, result },
+    params: {
+      id,
+      variation,
+      moves,
+      ply,
+      side,
+      opportunity: id === undefined && !opened ? undefined : opportunity,
+      white,
+      black,
+      from,
+      result,
+    },
   };
+}
+
+/** Whether the focused route is an opportunity's with an entry under it, the game it was opened from. */
+function useOpenedOver(): boolean {
+  const { key } = useRoute();
+  return useNavigationState((root) => {
+    const own = childState(root, key);
+    if (!own) return false;
+    const at = focusedAt(own);
+    return at > 0 && own.routes[at].params?.opportunity !== undefined;
+  });
 }
 
 /**
@@ -95,14 +121,8 @@ export function useOpeningsAddress() {
  * holds no navigator.
  */
 export function useBackFromOpportunity(): BackStep | undefined {
-  const { key } = useRoute();
   const router = useRouter();
-  const opened = useNavigationState((root) => {
-    const own = childState(root, key);
-    if (!own) return false;
-    const at = focusedAt(own);
-    return at > 0 && own.routes[at].params?.opportunity !== undefined;
-  });
+  const opened = useOpenedOver();
   // The router's Back, which pops this navigator's entry, not the layout from the root stack (`useBack`).
   return opened ? { label: 'Back to the game before', onPress: () => router.back() } : undefined;
 }

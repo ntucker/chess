@@ -3,6 +3,7 @@ import { act, type ReactElement, useReducer } from 'react';
 import { createRoot, type Root } from 'test-renderer';
 
 import { gameReducer, startGame } from '@/game/game';
+import type { Color } from '@/game/replay';
 import type { Lesson } from '@/lesson/lesson';
 import { keyAfter, readShippedLesson, uci, uciLine } from '@/lesson/lesson.fixture';
 import { BC5, START } from '@/lesson/opportunityGuide.fixture';
@@ -83,12 +84,14 @@ const renders: LessonScreenModel[] = [];
 
 function Screen({
   picked,
+  side = 'black',
   start,
   pendingMove,
   played,
   opportunity,
 }: {
   readonly picked?: Lesson;
+  readonly side?: Color;
   readonly start: string[];
   /** A pick's move whose lesson has been loading long enough to say so. */
   readonly pendingMove?: string;
@@ -101,7 +104,7 @@ function Screen({
     useLessonScreen({
       id: picked && 'caro-kann',
       picked,
-      side: 'black',
+      side,
       onPlayAs,
       store: useReducer(gameReducer, start, startGame),
       pending: pendingMove !== undefined,
@@ -226,16 +229,16 @@ describe('useLessonScreen', () => {
     });
   });
 
-  it('runs the finder before a lesson is picked, and keeps its run and open guide in the one picked', async () => {
+  it('runs the finder before a lesson is picked, keeps its open guide in the one picked, and its run back at the start', async () => {
     const line = uciLine('a3', 'e5', 'e4', 'Nf6', 'f4');
     const off = line.slice(0, 3);
     const key = keyAfter('a3', 'e5', 'e4', 'Nf6');
-    const show = (picked?: Lesson, opportunity?: string) =>
+    const show = (picked?: Lesson, opportunity?: string, side?: Color) =>
       act(async () => {
         root ??= createRoot();
         root.render(
           <LessonIndexContext value={FIXTURE_INDEX}>
-            <Screen picked={picked} start={off} opportunity={opportunity} />
+            <Screen picked={picked} side={side} start={off} opportunity={opportunity} />
           </LessonIndexContext>,
         );
       });
@@ -254,7 +257,6 @@ describe('useLessonScreen', () => {
     const none: SetupRun = { line: [], setups: [], running: false };
     mockUseFinder.mockImplementation((ask) => (ask ? run : none));
     await show();
-    expect(shown().opportunitiesMissing).toBeNull();
     await act(async () => shown().opportunities!.finder.onFind());
     const ask = mockUseFinder.mock.lastCall![0];
     expect(ask).toMatchObject({ line: off, side: 'black' });
@@ -264,12 +266,20 @@ describe('useLessonScreen', () => {
     expect(mockPush).toHaveBeenLastCalledWith(opportunityHref(key, off, off.length, 'black'));
     await show(undefined, key);
     expect(shown().opportunities!.opened).toMatchObject({ guide: { key }, bookmark: undefined });
+    // Another lesson starts with no run, but shows the guide opened into it.
     await show(CARO_KANN, key);
-    expect(mockUseFinder).toHaveBeenLastCalledWith(ask);
-    expect(shown().opportunities!.opened).toMatchObject({
-      guide: { key },
-      bookmark: { tip: 'Save' },
+    expect(mockUseFinder).toHaveBeenLastCalledWith(undefined);
+    expect(shown().opportunities).toMatchObject({
+      finder: { from: 'none' },
+      opened: { guide: { key }, bookmark: { tip: 'Save' } },
     });
+    // It is Black's: White has none to open or measure.
+    await show(undefined, key, 'white');
+    expect(shown().opportunities!.opened).toBeUndefined();
+    expect(mockUseMeasure).toHaveBeenLastCalledWith(undefined);
+    await show();
+    expect(mockUseFinder).toHaveBeenLastCalledWith(ask);
+    expect(shown().opportunities!.finder.from).toBe('here');
     mockUseFinder.mockImplementation(() => none);
   });
 

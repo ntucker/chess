@@ -32,7 +32,7 @@ export type Address = Omit<OpeningsParams, 'id'> & { readonly address?: LessonId
 /**
  * The params of an address that say where the game starts and whose game it
  * is, which a set clears unless it names them. Not `opportunity`, which
- * names the entry: a set or a change of lesson keeps it.
+ * names the entry: its game's moves and lessons keep it (`nextSend`).
  */
 export const START_PARAMS = [
   'variation',
@@ -103,7 +103,8 @@ interface Visit {
  * address says. Picking a lesson moves to its address: from `/` it adds one
  * to the history, so the browser's Back returns to the start (unless the
  * moves `/` names pick it, as an imported game's do: Back there would only
- * pick it again, so the lesson replaces it); from another
+ * pick it again, so the lesson replaces it; and so it does an opportunity's
+ * entry, whose Back returns to the game it was opened from); from another
  * lesson it replaces that one, and so does `/` when a first move (or the
  * other side's start) picks no lesson, so no other entry's game is lost
  * (`dismissTo` would land on the entry underneath and take its game).
@@ -219,7 +220,7 @@ export function useOpeningsGame(at: Address, entry: string | undefined) {
     else if (sending) {
       const { how, address, ...params } = sending;
       const pathname = address === undefined ? '/' : lessonHref(address);
-      if (how === 'set') router.setParams({ ...CLEARED_START_PARAMS, ...params });
+      if (how === 'set') router.setParams({ ...CLEARED_PARAMS, ...params });
       else
         router.replace(params.opportunity === undefined ? pathname : { pathname, params }, AT_ONCE);
     }
@@ -287,8 +288,10 @@ export function useOpeningsGame(at: Address, entry: string | undefined) {
 const playedHere = (played: PlayedGame | undefined, moves: readonly string[]) =>
   played && sameLine(played.moves, moves) ? played : undefined;
 
-/** Every start param cleared, for a set to clear those it doesn't name. */
-const CLEARED_START_PARAMS = Object.fromEntries(START_PARAMS.map((param) => [param, undefined]));
+/** Every start param and the opportunity cleared, for a set to clear those it doesn't name. */
+const CLEARED_PARAMS = Object.fromEntries(
+  [...START_PARAMS, 'opportunity'].map((param) => [param, undefined]),
+);
 
 /**
  * The address to send so it follows the game, from the one it is bound for
@@ -308,22 +311,30 @@ function nextSend(
   const inFlight = sent.at(-1);
   const bound: Address = inFlight ?? at;
   const { opportunity } = bound;
-  const shows =
-    opportunity === undefined ? undefined : shownAddress(opportunity, game, side, picked, played);
+  if (opportunity !== undefined) {
+    // One entry throughout, even into a lesson picked from `/`: Back from it returns to the game
+    // it was opened from. It is its address's side's: the other's game drops it.
+    const shows =
+      sideOf(index, bound) === side
+        ? shownAddress(opportunity, game, side, picked, played)
+        : { address: picked };
+    if (picked !== bound.address) return { ...shows, how: 'replace' };
+    return inFlight?.how === 'set' || sameAddress(bound, shows)
+      ? undefined
+      : { ...shows, how: 'set' };
+  }
   const opens = opensAt(index, bound);
   if (picked !== bound.address) {
     // Back from a pick returns to the start, unless the start's own moves
     // pick it: there Back would only pick it again, so the lesson takes its place.
-    // An opportunity's entry stays one entry: Back from it returns to the game it was opened from.
     const startPicks = opens !== undefined && lessonOf(index, side, opens) === picked;
-    return bound.address === undefined && picked !== undefined && !startPicks && !shows
+    return bound.address === undefined && picked !== undefined && !startPicks
       ? { address: picked, how: 'push' }
-      : { address: picked, how: 'replace', opportunity, ...shows };
+      : { address: picked, how: 'replace' };
   }
   // Within the lesson, every send is a set, one on its way at a time: once it
   // arrives, the next names the game as it is then.
   if (inFlight?.how === 'set') return undefined;
-  if (shows) return sameAddress(bound, shows) ? undefined : { ...shows, how: 'set' };
   return opens !== undefined && !sameLine(game.moves, opens)
     ? { address: picked, how: 'set' }
     : undefined;

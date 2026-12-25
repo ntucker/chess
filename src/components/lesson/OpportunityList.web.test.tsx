@@ -700,11 +700,11 @@ describe('OpportunityPlaceholder', () => {
     act(() =>
       root.render(
         <SilkProvider theme={themes.dark}>
-          <OpportunityPlaceholder why="Practice hides them." />
+          <OpportunityPlaceholder />
         </SilkProvider>,
       ),
     );
-    expect(host.textContent).toMatch(/^Opportunities.*Practice hides them\.$/);
+    expect(host.textContent).toMatch(/^Opportunities.*Practice hides them/);
     act(() => root.unmount());
   });
 });

@@ -209,7 +209,6 @@ export function OpportunityList({
   );
   // A saved or found set-up the lesson lists too: the lesson's row lists it, forgets or saves
   // it, and opens its guide where the lesson stores none.
-  const { onSave } = finder;
   const rowView = (row: ListRow, indented?: boolean) => {
     const { at } = row.setup;
     const isSaved = savedKeys.has(at);
@@ -223,7 +222,7 @@ export function OpportunityList({
         bookmark={
           isSaved
             ? forgetAction(() => saved.onUnsave(at))
-            : foundSetup && onSave && saveAction(() => onSave(foundSetup))
+            : foundSetup && saveAction(finder.onSave, foundSetup)
         }
         indented={indented}
       />
@@ -279,11 +278,11 @@ export function OpportunityList({
 }
 
 /**
- * The list's place on a wide panel while it has nothing to show, such as in
- * Practice: its heading over an empty card saying `why`, so the column reads
- * as the list's and not as a gap.
+ * The list's place on a wide panel in Practice, which hides it: its heading
+ * over an empty card saying so, so the column reads as the list's and not as
+ * a gap.
  */
-export function OpportunityPlaceholder({ why }: { readonly why: string }) {
+export function OpportunityPlaceholder() {
   const labelled = useLabelled();
   const { color } = useTheme().theme.semantic;
   return (
@@ -292,7 +291,7 @@ export function OpportunityPlaceholder({ why }: { readonly why: string }) {
       <Surface elevation="sunken" border="subtle" radius="md" style={STATIC.placeholder}>
         <Icon name="sparkles" size={20} color={color.textSecondary} />
         <Text role="body" tone="secondary" style={STATIC.placeholderText}>
-          {why}
+          Practice hides them: they name the answers. Explore shows them.
         </Text>
       </Surface>
     </Stack>
@@ -428,12 +427,7 @@ function FinderPart({
       </Inline>
       {/* Each set-up is entered into its own position (the estimate keeps one per position), so `next` keys its row. */}
       {rows.map(({ row, saveable }) => (
-        <Row
-          key={row.next}
-          row={row}
-          actions={actions}
-          bookmark={onSave && saveAction(() => onSave(saveable))}
-        />
+        <Row key={row.next} row={row} actions={actions} bookmark={saveAction(onSave, saveable)} />
       ))}
       {note ? (
         <Text role="caption" tone="secondary" style={[styles.finder, STATIC.empty]}>

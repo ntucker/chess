@@ -112,10 +112,6 @@ export function addressOrigin(address: OriginParams) {
   return { players, link: gameLink(from), ended: result };
 }
 
-/** The `ply` param of an address showing `moves` after `ply` of them: none at the last, or none given, which an address shows unless told. */
-const plyParam = (moves: readonly Uci[], ply: number | undefined) =>
-  ply !== undefined && ply < moves.length && { ply: String(ply) };
-
 /**
  * A link to the openings page at the position after the first `ply` of
  * `moves`, from `side`: in `lesson`'s page, which plays from its own side,
@@ -133,7 +129,8 @@ export function positionHref(
 ) {
   const at = {
     moves: moves.join(' '),
-    ...plyParam(moves, ply),
+    // None at the last move, which an address shows unless told.
+    ...(ply < moves.length && { ply: String(ply) }),
     ...originParams(origin),
   };
   return lesson
@@ -168,7 +165,7 @@ export function addressMoves(moves = ''): Uci[] {
  */
 export const playOnHref = (moves: readonly Uci[], side: Color, lesson?: LessonId) =>
   lesson
-    ? ({ pathname: lessonHref(lesson), params: { moves: moves.join(' ') } } as const)
+    ? positionHref(moves, moves.length, side, lesson)
     : ({ pathname: '/play', params: { moves: moves.join(' '), side } } as const);
 
 /**
