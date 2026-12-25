@@ -12,7 +12,7 @@ import type { GuideList } from '@/lesson/guideList';
 import type { Candidate } from '@/lesson/select';
 import { compareMove } from '@/review/comparison';
 import { movesGivenUp } from '@/review/refine';
-import { type GuideAnswer, momentAt } from '@/review/retry';
+import { type GuideAnswer, hiddenUntil, momentAt } from '@/review/retry';
 import { reviewMoves, tally } from '@/review/review';
 import { listing } from '@/review/review.fixture';
 import { type ReviewScreen, startReview } from '@/review/screen';
@@ -123,6 +123,7 @@ function review(
     pointed: undefined,
     nextMoment: undefined,
     moment,
+    hidden: hiddenUntil(moment),
     comparison: ply > 0 ? compareMove(game, ply, learner, new Map()) : undefined,
     goto: () => {},
     point: () => {},
@@ -219,7 +220,6 @@ describe('ReviewPanel', () => {
         move: nf3,
         san: 'Nf3',
         comparison: compareMove(sideGame([...LINE.slice(0, 2), 'g1f3']), 3, 'black', new Map()),
-        hidden: undefined,
         failure: undefined,
         tryAgain: () => {},
       },
@@ -566,7 +566,6 @@ describe('ReviewPanel against the guide', () => {
         move,
         san: 'c5',
         comparison: compareMove(sideGame(line), 2, 'black', new Map()),
-        hidden: undefined,
         failure: undefined,
         tryAgain: () => {},
       },
@@ -578,8 +577,7 @@ describe('ReviewPanel against the guide', () => {
       act(() => button(host, /^e5/)!.click());
       expect(instead).toHaveBeenCalledWith('e7e5');
     });
-    const hidden = { ...side, shown: { ...side.shown, hidden: 'until found' as const } };
-    render(review(1, [0, 1, 2, 3], { ...view, side: hidden }), (host) => {
+    render(review(1, [0, 1, 2, 3], { ...view, hidden: 'until found' }), (host) => {
       expect(host.textContent).not.toContain('Your candidates');
     });
   });

@@ -251,6 +251,17 @@ export function momentAt({
 const arrowBeside = (game: Uci | undefined, played: Uci) =>
   game && game.slice(0, 2) !== played.slice(0, 2) ? game : undefined;
 
+/**
+ * Until when the move shown keeps the other moves from its position hidden: until a retry of it
+ * passes or Show best (`until retry`), until that is done at the game's move they'd give the answer
+ * to (`until found`), or until the game's move is judged.
+ */
+export type HiddenUntil = 'until retry' | 'until found' | 'until judged';
+
+/** Until when `moment` hides its answer (`Moment.hidden`). */
+export const hiddenUntil = ({ hidden, answer }: Moment): HiddenUntil | undefined =>
+  hidden ? (answer ? 'until retry' : 'until judged') : undefined;
+
 /** A moment with nothing to retry. */
 const NOTHING = { canRetry: false, revealed: false, hidden: false, tries: [] } as const;
 

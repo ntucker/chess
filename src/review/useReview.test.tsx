@@ -321,13 +321,39 @@ describe('useReview', () => {
     const step = async (move: string) =>
       act(async () => reviews.at(-1)!.drag.drop(move.slice(0, 2), move.slice(2, 4)));
     for (const move of line.slice(0, -1)) await step(move);
-    const { side, guideList } = reviews.at(-1)!;
+    const { side, hidden, guideList } = reviews.at(-1)!;
     expect(side).toMatchObject({ from: 0, at: line.length - 1 });
-    expect(side?.shown?.hidden).toBeUndefined();
+    expect(hidden).toBeUndefined();
     expect(guideList!.list.steps?.size).toBeGreaterThan(0);
     expect(guideList!.list.steps?.get(line.at(-2)!)).toBeUndefined();
     await step(line.at(-1)!);
-    expect(reviews.at(-1)!.side?.shown?.hidden).toBe('until found');
+    // No list there either, so no search or lichess count goes to rows that don't show.
+    expect(reviews.at(-1)!).toMatchObject({ hidden: 'until found', guideList: undefined });
+    await act(async () => reviews.at(-1)!.goto(moves.length));
+    await act(async () => reviews.at(-1)!.showAnswer());
+    await act(async () => reviews.at(-1)!.goto(0));
+    await act(async () => reviews.at(-1)!.toSide(line.length));
+    expect(reviews.at(-1)!.hidden).toBeUndefined();
+    expect(reviews.at(-1)!.guideList).toBeDefined();
+  });
+
+  it('keeps an answer hidden at an earlier move of the game from the same position', async () => {
+    // Black finds 7...h5 at neither: 7...Qh4 is good, and 9...a6, back in the same position, isn't.
+    const lesson = readShippedLesson('stafford');
+    const moves = uciLine(...BC5, 'Be2', 'Ng4', 'O-O', 'Qh4', 'Re1', 'Qd8', 'Rf1', 'a6');
+    const earlier = BC5.length + 4;
+    await render(true, moves, { lesson, opensAt: earlier });
+    for (const [n, played] of moves.slice(0, -1).entries()) await finalOf(moves, n, [played, 0.5]);
+    await finalOf(moves, moves.length - 1, ['h7h5', 0.1]);
+    await finalOf(moves, moves.length, ['a2a3', 0.5]);
+    expect(reviews.at(-1)!.moment.hidden).toBe(false);
+    expect(reviews.at(-1)!).toMatchObject({ hidden: 'until found', guideList: undefined });
+    await act(async () => reviews.at(-1)!.goto(moves.length));
+    expect(reviews.at(-1)!.hidden).toBe('until retry');
+    await act(async () => reviews.at(-1)!.showAnswer());
+    await act(async () => reviews.at(-1)!.goto(earlier));
+    expect(reviews.at(-1)!.hidden).toBeUndefined();
+    expect(reviews.at(-1)!.guideList).toBeDefined();
   });
 
   it('leaves out the row of a move only a trap lists while its answer is hidden', async () => {
@@ -345,7 +371,8 @@ describe('useReview', () => {
   it("names the lesson side's traps as theirs for a learner of the other side", async () => {
     const lesson = readShippedLesson('stafford');
     const moves = uciLine(...BC5, 'Be2');
-    await render(true, moves, { lesson, opensAt: moves.length, learner: 'white' });
+    const learner = 'white';
+    await render(true, moves, { lesson, opensAt: moves.length, learner, practice: false });
     expect(reviews.at(-1)!.guideList?.list).toMatchObject({ trapsBy: 'black', owner: 'White' });
   });
 

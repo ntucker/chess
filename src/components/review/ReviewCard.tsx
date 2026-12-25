@@ -59,7 +59,7 @@ function SideMoveCard({
       comparison={shown.comparison}
       quality={move.quality}
       qualityDetail={lossDetail(lostBy(move))}
-      hidden={shown.hidden}
+      hidden={review.hidden}
       guideList={shownGuideList(review, 'Played in your line')}
       playOn={playOnHref(review.shownLine, learner, lesson)}
       pointed={review.pointed}
@@ -95,7 +95,7 @@ function GameCard({ learner, review, lesson, names }: Props) {
       comparison={comparison}
       quality={move.quality}
       qualityDetail={lossDetail(lostBy(move))}
-      hidden={moment.hidden ? (moment.answer ? 'until retry' : 'until judged') : undefined}
+      hidden={review.hidden}
       tries={moment.tries}
       guide={moment.revealed ? moment.answer : undefined}
       playOn={moment.playOn && playOnHref(moment.playOn, learner, lesson)}

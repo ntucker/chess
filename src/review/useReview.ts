@@ -45,7 +45,7 @@ import { gameAccuracy } from './accuracy';
 import { nextSearch, sideSearch } from './order';
 import { movesGivenUp } from './refine';
 import { compareMove } from './comparison';
-import { guideAnswer, momentAt } from './retry';
+import { guideAnswer, type HiddenUntil, hiddenUntil, momentAt } from './retry';
 import { labelPositions, lostPosition, moments, nextMoment, reviewMoves, tally } from './review';
 import {
   DWELL_MS,
@@ -177,15 +177,19 @@ export function useReview({ moves, learner, lesson, guessed, opensAt, practice, 
   /** The game's moment at `at`, as the board shows it with nothing tried there yet. */
   const gameMoment = (at: number) => momentOf({ ...screen, ply: at, board: undefined }).moment;
   /**
-   * The positions the game's moments still hidden were played from, each with until when it hides
-   * its answer. By position, so a side line that comes to one another way doesn't show it either.
-   * Unlike `hiddenNextAt`, that counts a move not judged yet, since it may turn out a moment.
+   * The positions whose answer a moment of the game still hides, and none has shown yet, each with
+   * until when. By position, so no other move played from one shows it: a side line's that comes to
+   * it another way, or the game's own where it repeats. Unlike `hiddenNextAt`, that counts a move
+   * not judged yet, since it may turn out a moment.
    */
+  const gameMoments = practice ? moves.map((_, n) => gameMoment(n + 1)) : [];
+  const answered = new Set(keys.filter((_, n) => gameMoments[n]?.revealed));
   const hiddenIn = new Map(
-    (practice ? moves : []).flatMap((_, n) => {
-      const { hidden, answer } = gameMoment(n + 1);
-      return hidden ? [[keys[n], answer ? 'until found' : 'until judged'] as const] : [];
-    }),
+    gameMoments.flatMap(({ hidden, answer }, n) =>
+      hidden && !answered.has(keys[n])
+        ? [[keys[n], answer ? 'until found' : 'until judged'] as const]
+        : [],
+    ),
   );
   // The same set until the positions change, though each analysis that lands makes `hiddenIn` again.
   const hiddenKeys = [...hiddenIn.keys()].join('\n');
@@ -239,18 +243,22 @@ export function useReview({ moves, learner, lesson, guessed, opensAt, practice, 
       ? { ...offered, at: lineAt, shown: offered.from + lineAt }
       : undefined;
 
-  // The guide's list where the move shown was played from.
+  // The move shown, the game's or the side line's, and the position it was played from.
   const listed = onSide
     ? {
         moves: onSide.line,
         plies: onSide.plies,
+        keys: onSide.keys,
         ply: onSide.shown,
         before: onSide.final[onSide.shown - 1],
       }
-    : { moves, plies, ply, before: final[ply - 1] };
+    : { moves, plies, keys, ply, before: final[ply - 1] };
+  const hidden: HiddenUntil | undefined =
+    hiddenUntil(moment) ?? hiddenIn.get(listed.keys[listed.ply - 1]);
+  // None while hidden, so nothing is asked for its rows.
   const shownList = useGuideList({
     ...listed,
-    lesson: asPlayed,
+    lesson: hidden ? undefined : asPlayed,
     shipped: lesson,
     saved,
     learner,
@@ -412,13 +420,6 @@ export function useReview({ moves, learner, lesson, guessed, opensAt, practice, 
           learner,
           onSide.bookAt(onSide.shown - 1),
         ),
-        /**
-         * Until when the other moves stay hidden: played from a position where
-         * the learner's move in the game is a moment still hidden
-         * (`Moment.hidden`), until a retry of the game's move passes or Show
-         * best there, or until the game's move is judged.
-         */
-        hidden: hiddenIn.get(onSide.keys[onSide.shown - 1]),
         /** Why a search its label needs gave up, when one did. */
         failure: onSide.failure(onSide.shown),
         /** Searches again the positions its label needs whose search gave up. */
@@ -447,6 +448,8 @@ export function useReview({ moves, learner, lesson, guessed, opensAt, practice, 
     tally: { white: tally(judged, 'white'), black: tally(judged, 'black') },
     /** The moment shown: what retrying it shows (`momentAt`). */
     moment,
+    /** Until when the move the board shows, the game's or the side line's, keeps the other moves from its position hidden. */
+    hidden,
     /** The game's move shown beside Stockfish's top moves there (`compareMove`); none at the start. */
     comparison:
       ply > 0 ? compareMove(played.input, ply, learner, played.bookAt(ply - 1)) : undefined,

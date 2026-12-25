@@ -18,7 +18,13 @@ import type { Uci } from '@/lesson/lesson';
 import type { LiveShares } from '@/lesson/select';
 import type { ComparedMove, Comparison } from '@/review/comparison';
 import { lostBy } from '@/review/review';
-import { type Answer, ANSWER_OWNERS, type GuideAnswer, type Try } from '@/review/retry';
+import {
+  type Answer,
+  ANSWER_OWNERS,
+  type GuideAnswer,
+  type HiddenUntil,
+  type Try,
+} from '@/review/retry';
 import { fonts } from '@/theme/theme';
 import { Icon, type IconName } from '@/components/Icon';
 
@@ -30,12 +36,8 @@ interface Props {
   readonly quality?: ReviewQuality;
   /** What the label says of this move, after its rule: "Here: 26%." */
   readonly qualityDetail?: string;
-  /**
-   * Whether Stockfish's moves stay hidden (`Moment.hidden`): until a retry
-   * passes or Show best, or until the move is judged; on a side line's
-   * move from a moment's position, until a retry of the game's move passes.
-   */
-  readonly hidden?: 'until retry' | 'until found' | 'until judged';
+  /** Until when Stockfish's moves and the guide's stay hidden, if they do. */
+  readonly hidden?: HiddenUntil;
   /** The learner's tries at this move, oldest first. */
   readonly tries?: readonly Try[];
   /** The answer, once revealed: the guide's move gets a line naming it, with "Practice this line". */
@@ -219,7 +221,7 @@ function TryRow({
 }
 
 /** What the hidden row's tooltip says shows Stockfish's moves. */
-const HIDDEN_TIPS: Readonly<Record<NonNullable<Props['hidden']>, string>> = {
+const HIDDEN_TIPS: Readonly<Record<HiddenUntil, string>> = {
   'until retry': "Retry, or press Show best, to see Stockfish's moves",
   'until found':
     "Stockfish's moves show once you retry the game's move here and find a good move that beats it, or press Show best there",
@@ -227,7 +229,7 @@ const HIDDEN_TIPS: Readonly<Record<NonNullable<Props['hidden']>, string>> = {
 };
 
 /** Stands in for Stockfish's moves until a try at the moment passes or Show best is pressed, or the move is judged. */
-function HiddenRow({ until }: { readonly until: NonNullable<Props['hidden']> }) {
+function HiddenRow({ until }: { readonly until: HiddenUntil }) {
   const { theme } = useTheme();
   const muted = theme.semantic.color.textSecondary;
   return (
