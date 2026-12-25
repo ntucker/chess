@@ -5,9 +5,9 @@ import { watchFirstPaint, watchSize } from './onScreen';
 const { ResizeObserver: realObserver } = window;
 let heard: ((to: number) => void) | undefined;
 
-/** An element `size` pixels square, whose observers hear each `resize`. */
-function setup(size: number) {
-  const target = { getBoundingClientRect: () => new DOMRect(0, 0, size, size) } as Element;
+/** An element `width` by `height` pixels, whose observer hears each `resize` to a square. */
+function setup(width: number, height = width) {
+  const target = { getBoundingClientRect: () => new DOMRect(0, 0, width, height) } as Element;
   const resize = (to: number) => heard?.(to);
   return { target, resize };
 }
@@ -46,9 +46,12 @@ describe('watchSize', () => {
     expect(report.mock.calls).toEqual([[true], [false], [true]]);
   });
 
-  it('reports no size for an element laid out hidden', () => {
+  it.each([
+    ['hidden', 0, 0],
+    ['with no height yet', 320, 0],
+  ])('reports no size for an element laid out %s', (_, width, height) => {
     const report = jest.fn<(sized: boolean) => void>();
-    watchSize(setup(0).target, report);
+    watchSize(setup(width, height).target, report);
     expect(report.mock.calls).toEqual([[false]]);
   });
 });
@@ -98,13 +101,21 @@ describe('watchFirstPaint', () => {
     expect(onShown).toHaveBeenCalledTimes(1);
   });
 
-  it('does not start over for a resize that leaves a size', () => {
-    const { resize, onShown } = watch(320);
+  it('does not start over for a resize that leaves a size, and can still be hidden after it', () => {
+    const kept = watch(320);
     paint();
     jest.advanceTimersByTime(500);
-    resize(200);
+    kept.resize(200);
     jest.advanceTimersByTime(500);
-    expect(onShown).toHaveBeenCalledTimes(1);
+    expect(kept.onShown).toHaveBeenCalledTimes(1);
+
+    const hidden = watch(320);
+    paint();
+    hidden.resize(200);
+    paint();
+    hidden.resize(0);
+    jest.advanceTimersByTime(2000);
+    expect(hidden.onShown).not.toHaveBeenCalled();
   });
 
   it.each([

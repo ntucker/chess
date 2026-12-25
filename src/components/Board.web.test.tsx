@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import type { PieceNode } from '@lichess-org/chessground/types';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 
@@ -209,6 +210,24 @@ describe('a board covered while chessground has a redraw queued', () => {
     frame();
     expect(nans()).toEqual([]);
     expect(document.querySelector(drawn)).not.toBeNull();
+  });
+});
+
+describe('a board given a new position while covered', () => {
+  const squares = () =>
+    [...document.querySelectorAll<PieceNode>('cg-board piece')].map((piece) => piece.cgKey);
+
+  it('takes it once uncovered', () => {
+    act(() => root.render(<Board {...board()} />));
+    frame();
+    resize(0);
+    act(() => root.render(<Board {...board({ fen: AFTER_E4, turnColor: 'black' })} />));
+    frame();
+    expect(squares()).toContain('e2');
+    resize(320);
+    frame();
+    expect(squares()).toContain('e4');
+    expect(squares()).not.toContain('e2');
   });
 });
 
