@@ -638,22 +638,47 @@ describe('withChances', () => {
 });
 
 describe('opportunitySteps', () => {
-  /** The steps at the end of `sans` in the shipped Stafford, with `guides` saved or found. */
+  /** The steps at the end of `sans` in the shipped Stafford, with `guides` saved or found and `opened` open. */
   const stepsAfter = (
     sans: string[],
     {
       lesson = SHIPPED,
       guides = [],
       cue,
+      opened,
     }: Partial<Parameters<typeof opportunitySteps>[0]> & {
       cue?: Parameters<typeof opportunitySteps>[2];
+      opened?: OpportunityGuide;
     } = {},
-  ) => opportunitySteps({ lesson, band: BAND_1400, guides }, lineKeys(uciLine(...sans)), cue);
+  ) => {
+    const keys = lineKeys(uciLine(...sans));
+    const first = opened && guidePlace(opened, keys).steps;
+    return opportunitySteps({ lesson, band: BAND_1400, guides }, keys, cue, first, opened);
+  };
   /** Off the Stafford's guide: 3...d6, where 4.Nxf7? Kxf7 gives a knight away. */
   const NXF7 = ['e4', 'e5', 'Nf3', 'Nf6', 'Nxe5', 'd6', 'Nxf7', 'Kxf7'];
   const found = guideOf(START_FEN, uciLine(...NXF7.slice(0, 6)), [
     { uci: uci(...NXF7.slice(0, 7)), share: 0.05, cost: 0.3, answer: uci(...NXF7) },
   ]);
+
+  it("names no trap from the lesson's own set-up while an open guide found none in it", () => {
+    const opened = { ...lessonGuide(SHIPPED, BC5, BAND_1400), cause: undefined };
+    const steps = (...sans: string[]) => {
+      const before = sans.slice(0, -1);
+      const closed = stepsAfter(before).get(uci(...sans));
+      return { closed, open: stepsAfter(before, { opened }).get(uci(...sans)) };
+    };
+    const bc5 = steps(...BC5);
+    expect(bc5.closed).toEqual({ kind: 'enters' });
+    // It still leads on to the lesson's next marked mistake, 7.Bxd8 after 6.Bg5 Nxe4.
+    expect(bc5.open).toMatchObject({ kind: 'leads', to: keyAfter(...BC5, 'Bg5', 'Nxe4') });
+    const quiet = steps(...BC5, 'Be2', reply(opened, 'Be2').answer!.san);
+    expect(quiet.closed).toMatchObject({ kind: 'answer', punishes: undefined });
+    expect(quiet.open).toBeUndefined();
+    const punishing = steps(...BC5, 'Bg5', 'Nxe4');
+    expect(punishing.closed).toMatchObject({ kind: 'answer', punishes: { san: 'Bg5' } });
+    expect(punishing.open).toEqual(punishing.closed);
+  });
 
   it("answers from the tree of a lesson's set-up the line went through, with no guide opened", () => {
     const bg5 = [...BC5, 'Bg5'];
@@ -692,32 +717,9 @@ describe('opportunitySteps', () => {
     const none = { ...found, replies: [], cause: undefined };
     expect(stepsAfter(nxe5, { guides: [none] }).has(uci(...nxe5, 'd6'))).toBe(false);
     for (const sans of [nxe5, NXF7.slice(0, 6)]) {
-      const keys = lineKeys(uciLine(...sans));
-      const sources = { lesson: SHIPPED, band: BAND_1400, guides: [found] };
-      const steps = opportunitySteps(sources, keys, undefined, guidePlace(none, keys).steps, none);
+      const steps = stepsAfter(sans, { guides: [found], opened: none });
       expect([...steps.keys()]).not.toContain(uciLine(...NXF7)[sans.length]);
     }
-    // The lesson's own set-up there names none either, while that guide is open.
-    const pin = { ...lessonGuide(SHIPPED, BC5, BAND_1400), cause: undefined };
-    const kindAfter = (...sans: string[]) => {
-      const move = uciLine(...sans).at(-1)!;
-      const keys = lineKeys(uciLine(...sans.slice(0, -1)));
-      const sources = { lesson: SHIPPED, band: BAND_1400, guides: [] };
-      return [
-        opportunitySteps(sources, keys, undefined),
-        opportunitySteps(sources, keys, undefined, guidePlace(pin, keys).steps, pin),
-      ].map((steps) => steps.get(move));
-    };
-    const [enters, on] = kindAfter(...BC5);
-    expect(enters).toEqual({ kind: 'enters' });
-    // It still leads on to the lesson's next, 6.Be2 h5.
-    expect(on).toMatchObject({ kind: 'leads' });
-    const [keeps, quiet] = kindAfter(...BC5, 'Be2', reply(pin, 'Be2').answer!.san);
-    expect(keeps).toMatchObject({ kind: 'answer', punishes: undefined });
-    expect(quiet?.kind).not.toBe('answer');
-    const [punishes, still] = kindAfter(...BC5, 'Bg5', 'Nxe4');
-    expect(still).toEqual(punishes);
-    expect(still).toMatchObject({ kind: 'answer', punishes: { san: 'Bg5' } });
     // A line that passes the position twice enters from its last pass.
     const around = ['e4', 'Nf6', 'Nf3', 'Ng8', 'Ng1', 'Nf6'];
     const repeated = guideOf(START_FEN, uciLine(...around), [
