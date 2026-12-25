@@ -23,7 +23,7 @@ import {
   shownMove,
 } from '@/game/replay';
 
-import type { OurTurn, TheirTurn } from '@/opportunity/setups';
+import type { OurTurn, TheirTurn } from '@/opportunity/lines';
 
 import { cached } from './cache';
 import type { ReachedCue } from './cue';

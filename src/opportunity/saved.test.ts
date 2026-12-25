@@ -218,7 +218,7 @@ describe('estimatedSetup and withMeasure', () => {
     // The full searches find no mistake where the estimate did: 5...Be7's one reply gives nothing away.
     const be7 = at(`${OPENING} d3 Be7`).line;
     const refuted = measureSetup({ start: START, line: be7, side: 'black', answers: known });
-    expect(refuted).toMatchObject({ setup: undefined, whole: true });
+    expect(refuted).toEqual({ whole: true, requests: [] });
     const kept = withMeasure(seed, refuted);
     expect(kept).toEqual({ ...seed, ...none, lines: [] });
     // Beside it, a save that still counts a trap without the mistake that springs it is damaged.

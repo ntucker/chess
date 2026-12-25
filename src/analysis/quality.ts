@@ -186,6 +186,10 @@ export function moveLoss(
   );
 }
 
+/** `moveLoss` by `analysis`'s own line for `uci`; undefined where it lists none. */
+export const listedLoss = (analysis: Analysis, uci: string, mover: Color) =>
+  moveLoss(analysis, undefined, uci, mover);
+
 /**
  * What Stockfish makes of a move: its label, how it changes the position for
  * the learner, and what it gives away for the side that plays it (`MoveLoss`).
