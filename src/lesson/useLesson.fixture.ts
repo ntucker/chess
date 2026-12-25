@@ -20,6 +20,7 @@ export const analysis = {
     lines.map(() => undefined),
   useAnalysis: () => undefined,
   useFinalAnalyses: (_engine: unknown, lines: readonly unknown[]) => lines.map(() => undefined),
+  useMoveAnalyses: (_line: unknown, moves: readonly unknown[]) => moves.map(() => undefined),
   useSearch: () => {},
 };
 

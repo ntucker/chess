@@ -142,6 +142,42 @@ describe('the engine lifecycle', () => {
     expect(usual.told()).toEqual([]);
   });
 
+  it('searches only the moves a watch names, ranking them all, apart from the search of the position', async () => {
+    const { print, depth, sent } = scripted();
+    print('uciok');
+    const usual = watch(['e2e4']);
+    await decided();
+    depth(10, 50_000, REPLIES);
+    print('bestmove e7e5');
+    const some = watch(['e2e4'], { only: ['a7a6', 'h7h6'] });
+    await decided();
+    expect(sent.slice(-4)).toEqual([
+      'setoption name MultiPV value 2',
+      'ucinewgame',
+      'position startpos moves e2e4',
+      'go nodes 2000000 searchmoves a7a6 h7h6',
+    ]);
+    depth(11, 60_000, ['h7h6', 'a7a6']);
+    print('bestmove h7h6');
+    expect(some.told()).toEqual([
+      [11, ['h7h6', 'a7a6'], false],
+      [11, ['h7h6', 'a7a6'], true],
+    ]);
+    expect(usual.told()).toEqual([
+      [10, REPLIES, false],
+      [10, REPLIES, true],
+    ]);
+    // The next search looks at every move again.
+    watch(['d2d4']);
+    await decided();
+    expect(sent.slice(-4)).toEqual([
+      'setoption name MultiPV value 3',
+      'ucinewgame',
+      'position startpos moves d2d4',
+      'go nodes 2000000',
+    ]);
+  });
+
   it('ranks only the legal moves where fewer than three are', async () => {
     const { print, depth } = scripted();
     print('uciok');

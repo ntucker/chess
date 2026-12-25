@@ -109,7 +109,7 @@ export function usePushUnlessNavigating() {
 }
 
 /** A tap, or a left click with no modifier key: other clicks open `href` as the browser does. */
-export const isPlainPress = (event: MouseEvent<HTMLAnchorElement> | GestureResponderEvent) =>
+const isPlainPress = (event: MouseEvent<HTMLAnchorElement> | GestureResponderEvent) =>
   !('button' in event) ||
   (event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey);
 
