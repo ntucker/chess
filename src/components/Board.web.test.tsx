@@ -29,6 +29,9 @@ const frame = (ms = 1000) =>
     for (const callback of due) callback(now);
   });
 
+/** Time passing by `ms`, with no frame drawn. */
+const wait = (ms: number) => act(() => jest.advanceTimersByTime(ms));
+
 /** Resizes the board, as a screen covering it (0) or leaving it does. */
 const resize = (to: number) =>
   act(() => {
@@ -95,9 +98,6 @@ afterEach(() => {
 });
 
 describe('a board drawing its first position', () => {
-  /** Time passing by `ms`. */
-  const wait = (ms: number) => act(() => jest.advanceTimersByTime(ms));
-
   it('says so once its paint surely shows, so a still board under it can go', () => {
     let drawn = 0;
     act(() => root.render(<Board {...board()} onDrawn={() => drawn++} />));
@@ -437,14 +437,6 @@ describe('a preview that cuts (trap family boards)', () => {
     [...document.querySelectorAll<HTMLElement>('cg-preview piece')].map(
       (piece) => `${piece.dataset.square} ${piece.className}`,
     );
-  beforeEach(() => {
-    jest.useFakeTimers({
-      doNotFake: ['performance', 'requestAnimationFrame', 'cancelAnimationFrame'],
-    });
-  });
-  afterEach(() => {
-    jest.useRealTimers();
-  });
   const show = (preview: string, previewCut: boolean) => {
     act(() => root.render(<Board {...board({ preview, previewCut })} />));
     frame();
@@ -464,7 +456,7 @@ describe('a preview that cuts (trap family boards)', () => {
       'f3 white knight leaving',
       'c3 white knight arriving',
     ]);
-    act(() => jest.advanceTimersByTime(120));
+    wait(120);
     expect(previewPieces()).toEqual(['e4 white pawn', 'c3 white knight arriving']);
   });
 
