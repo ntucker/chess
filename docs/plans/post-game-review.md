@@ -1,8 +1,9 @@
 # Post-game review
 
-A Review page that judges a game move by move, like chess.com's Game Review, and has the learner
-replay each mistake before it shows the answer. Full design (rules, layouts, timings), revised after
-an adversarial review: [design doc](https://claude.ai/artifact/NuWRdeFy8bWp91bsu1JAew); screens:
+A Review page that judges a game move by move, like chess.com's Game Review, and after a Practice
+game has the learner replay each mistake before it shows the answer. Full design (rules, layouts,
+timings), revised after an adversarial review: [design
+doc](https://claude.ai/artifact/NuWRdeFy8bWp91bsu1JAew); screens:
 [mockups](https://claude.ai/artifact/TauxeQqXhXMLezLf8DF2og). Each piece copies the rules it builds
 (thresholds, timings) into its section here, so the plan doesn't depend on those links.
 
@@ -27,11 +28,19 @@ an adversarial review: [design doc](https://claude.ai/artifact/NuWRdeFy8bWp91bsu
 - It opens on "The reviews are coming in…" with the graph and a count; "First moment" lights up as
   soon as one is confirmed; the verdict and accuracies arrive when the game is checked.
 - Nothing stored but the page's reducer (move shown, pointed-at row, tries and answers shown per
-  moment, moments visited, failed positions); labels, moments, tally, accuracy and search order are
-  pure functions of those, the moves and the analyses in the store, in `src/review/`. `useReview.ts`
-  is its only React.
-- Retry first: on the learner's mistake the best move stays hidden until they retry or press Show
-  best. Three fixed actions (Retry, Show best, Next moment), disabled when they do nothing.
+  moment, moments visited, side lines); labels, moments, tally, accuracy and search order are pure
+  functions of those, the moves and the analyses in the store, in `src/review/`. `useReview.ts` is
+  its only React.
+- (Changed 2026-12-14, PR #458.) Retry first, only for a game played in Practice (the address
+  carries `mode=practice`): on the learner's mistake the best move stays hidden until a try passes
+  or they press Show best. Three fixed actions (Retry, Show best, Next moment), disabled when they
+  do nothing. Any other game's review (Explore, free play, imported) shows every answer and
+  Stockfish's moves at once, with no Retry or Show best.
+- Side lines (added 2026-12-14, PRs #446 and #459): a move dragged on the board other than the
+  game's, played on from the move shown or in its place, starts the learner's line off the game,
+  judged as the game's moves are. One line is kept per position it leaves. Stepping back past its
+  first move returns to the game, and forward then follows the game. Before a moment whose answer is
+  still hidden, another move is a try at it instead. Retry and Show best do nothing on a side line.
 - Explanations live in tooltips, icons over text.
 
 ## Pieces
@@ -41,10 +50,13 @@ an adversarial review: [design doc](https://claude.ai/artifact/NuWRdeFy8bWp91bsu
 `src/review/`: each move's label, moments, tally, lichess's accuracy formula, and which position to
 search next. Tests; no screen.
 
-- Labels: a book move is never searched; a forced move is Best, as the game labels it; a move whose
-  needed position failed to search has no label. For a lesson game the base label is the game's.
-- Moments: the learner's mistakes and blunders, and the first move of theirs off the guide where
-  the guide had a move. Next moment is the earliest one not yet visited.
+- Labels: a book move (the guide's, or another opening's first move) is never searched; a forced
+  move is Best, as the game labels it; a move whose needed position failed to search has no label.
+  For a lesson game the base label is the game's.
+- Moments: the learner's mistakes and blunders, and the first move of theirs off the guide where the
+  guide recommends one of theirs (`learnerLeft` in `src/review/theory.ts`; another opening's first
+  move is a pick, not a moment); a guide guessed from the moves counts only once they've studied its
+  lesson. Next moment is the earliest one not yet visited.
 - Accuracy: a move scores 103.1668 e^(-0.04354 × win points lost) - 3.1669, plus 1, within 0 to
   100; a side's number is the average of its moves' swing-weighted mean and their harmonic mean
   (each move floored at 1 there, as lichess does). A move's weight is the standard deviation of the
