@@ -121,6 +121,33 @@ describe('markMistakes', () => {
     ]);
     expect(traps).toHaveLength(2);
   });
+
+  it("writes the moves of a position's trap before those its incoming move's note draws", () => {
+    const lesson = withTrap();
+    const twice = testLesson<StudyIdea>({
+      ...lesson.positions,
+      [keyAfter('e4', 'e5')]: {
+        ...lesson.positions[keyAfter('e4', 'e5')],
+        notes: [
+          {
+            text: 'If 2.Ba6?, Nxa6 wins the bishop.',
+            ideas: [
+              {
+                type: 'trap',
+                moves: [uci('e4', 'e5', 'Ba6'), uci('e4', 'e5', 'Ba6', 'Nxa6')],
+                verdict: 'losesMaterial',
+              },
+            ],
+          },
+        ],
+      },
+    });
+    const { lesson: marked, traps } = markMistakes(twice);
+    expect(marked.positions[keyAfter('e4', 'e5', 'Ba6')].moves).toEqual([
+      { uci: uci('e4', 'e5', 'Ba6', 'Nxa6'), book: true },
+    ]);
+    expect(traps).toHaveLength(2);
+  });
 });
 
 describe('settleMistakes', () => {

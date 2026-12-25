@@ -31,7 +31,7 @@ import { sameLine } from '@/lesson/openings';
 import { guideMove } from '@/lesson/select';
 
 import { withoutMarks } from './engineCheck';
-import { allMoves, linesTo, played, sans, startPly } from './lessonWalk';
+import { linesTo, placedNotes, played, sans, startPly } from './lessonWalk';
 import { namedMoves, plainSan } from './text';
 
 /**
@@ -68,9 +68,10 @@ type Entry = { variation: VariationId; moves: LessonMove<StudyIdea>[]; notes?: S
 /**
  * `lesson` with each trap a marked move, and the traps as the study wrote them.
  * Only a trap that holds a mark writes its moves into the tree: of two with one
- * first move, the first in file order; and with `keep`, only marks it names (by
- * `markId`), whose notes go with the rest. Example: a rerun keeping only the
- * marks that survived the engine check adds no moves for the traps it overruled.
+ * first move, the first `placedNotes` gives; and with `keep`, only marks it
+ * names (by `markId`), whose notes go with the rest. Example: a rerun keeping
+ * only the marks that survived the engine check adds no moves for the traps it
+ * overruled.
  */
 export function markMistakes(
   lesson: StudyLesson,
@@ -133,23 +134,11 @@ function namingMarks(note: StudyNote): Note {
   return unique.length ? { ...rest, ideas: unique } : rest;
 }
 
-/**
- * Each trap the notes draw, in file order: where it starts (a position note's
- * position, or the position after a note's move), that position's variation,
- * and its note.
- */
-function studyTraps(lesson: StudyLesson) {
-  const found: { at: PositionKey; variation: VariationId; trap: StudyTrap; note: StudyNote }[] = [];
-  const add = (at: PositionKey, variation: VariationId, notes: readonly StudyNote[] = []) => {
-    for (const note of notes)
-      for (const idea of note.ideas ?? [])
-        if (idea.type === 'trap') found.push({ at, variation, trap: idea, note });
-  };
-  for (const [key, entry] of Object.entries(lesson.positions))
-    add(key, entry.variation, entry.notes);
-  for (const { key, move, after } of allMoves(lesson))
-    add(after, lesson.positions[key].variation, move.notes);
-  return found;
+/** Each trap the notes draw, with its note, placed as `placedNotes` places it. */
+function* studyTraps(lesson: StudyLesson) {
+  for (const placed of placedNotes(lesson))
+    for (const idea of placed.note.ideas ?? [])
+      if (idea.type === 'trap') yield { ...placed, trap: idea };
 }
 
 /**

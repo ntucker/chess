@@ -1,7 +1,7 @@
 /**
  * Walking a lesson: its start, its lines and moves, the positions a learner
- * reaches, and a line's moves in SAN; and the step such walks take, one move
- * played on a copy of the position.
+ * reaches, its notes, and a line's moves in SAN; and the step such walks
+ * take, one move played on a copy of the position.
  */
 import type { Chess } from 'chessops/chess';
 
@@ -14,7 +14,7 @@ import {
   playUnchecked,
   positionKey,
 } from '@/game/replay';
-import type { Lesson, LessonMove, PositionKey, Uci } from '@/lesson/lesson';
+import type { Lesson, LessonMove, Note, PositionKey, Uci, VariationId } from '@/lesson/lesson';
 
 import { nextPly } from './text';
 
@@ -80,6 +80,22 @@ export function* allMoves<I>(lesson: Lesson<I>): Generator<{
         after: positionKey(played(pos, move.uci)),
       };
   }
+}
+
+/**
+ * Each note of `lesson` with the position its ideas hold in, a position's own
+ * notes first: at that position, and a move's at the position it leads to.
+ * `variation` is the entry's that holds the note: for a move's, the position
+ * it is played from.
+ */
+export function* placedNotes<I>(
+  lesson: Lesson<I>,
+): Generator<{ at: PositionKey; variation: VariationId; note: Note<I> }> {
+  for (const [at, { variation, notes = [] }] of Object.entries(lesson.positions))
+    for (const note of notes) yield { at, variation, note };
+  for (const { key, move, after } of allMoves(lesson))
+    for (const note of move.notes ?? [])
+      yield { at: after, variation: lesson.positions[key].variation, note };
 }
 
 /** A copy of `pos` after the legal move `uci`: a lesson holds only moves read or found by playing them. */
