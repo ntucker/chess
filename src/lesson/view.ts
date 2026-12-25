@@ -213,8 +213,8 @@ export interface SetupPreview {
   readonly kind: 'setup';
   /** The position the mistake is played in. */
   readonly at: PositionKey;
-  /** The other side's mistake there: the likeliest, where several are. */
-  readonly mistake: Uci;
+  /** The other side's mistake there: the likeliest, where several are. None at a saved set-up whose measure found none. */
+  readonly mistake?: Uci;
   /** The learner's reply that punishes it, where known. */
   readonly reply?: Uci;
   /** The punishment ends in mate. */

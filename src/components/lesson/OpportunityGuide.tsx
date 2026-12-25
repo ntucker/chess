@@ -100,7 +100,8 @@ interface Props {
  * Hovering, holding or focusing one previews its last three moves on the
  * board (`guideRowPreview`).
  * A set-up measured on the device fills in as Stockfish searches, a spinner
- * beside its meters meanwhile, or a retry where an answer failed.
+ * beside its meters meanwhile, or a retry where an answer failed. Where that
+ * found no trap, a line above the replies says so.
  */
 export function OpportunityGuide({
   guide,
@@ -158,9 +159,20 @@ export function OpportunityGuide({
   // A wide panel's guide takes the height it is given, its card scrolling in what's left.
   const wide = density === 'comfortable';
   const fill = wide && styles.fill;
-  const rows = practice ? (
+  // Said in Practice too, where it gives no answer away.
+  const repliesHead = (
     <>
       <Section label={`${colorName(opponent)}'s replies`} />
+      {guide.cause ? null : (
+        <Text role="bodySm" tone="secondary" style={styles.noTrap}>
+          No trap found on a closer look.
+        </Text>
+      )}
+    </>
+  );
+  const rows = practice ? (
+    <>
+      {repliesHead}
       {practice.map((reply) => (
         <BranchRow
           key={reply.id}
@@ -174,7 +186,7 @@ export function OpportunityGuide({
     <>
       <Section label="Get there" />
       <RouteRow guide={guide} here={place.route} onJump={onJump} previewing={previewing} />
-      <Section label={`${colorName(opponent)}'s replies`} />
+      {repliesHead}
       {/* Under the section's heading, as the opening list's variations are under its
       opening: depth 1, so the lines under each reply hang from its chevron. */}
       {guide.replies.map((reply) => (
@@ -782,6 +794,7 @@ const styles = StyleSheet.create({
   // In the height a wide panel gives it, shrinking to fit.
   fill: { flexShrink: 1, minHeight: 0 },
   section: { paddingHorizontal: 14, paddingTop: 12, paddingBottom: 4 },
+  noTrap: { paddingHorizontal: 14, paddingVertical: ROW_PAD },
   routeRow: { flexDirection: 'row' },
   gutter: { width: FOLD_TOGGLE },
   row: {

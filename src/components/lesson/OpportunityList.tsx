@@ -231,7 +231,7 @@ export function OpportunityList({
   };
   // A lesson that marks none of the opponent's mistakes lists the saved and the finder's alone.
   const list = rows.map((row) => (
-    <Fragment key={markId(row.setup.at, row.setup.mistake)}>
+    <Fragment key={markId(row.setup.at, row.setup.mistake ?? '')}>
       {rowView(row)}
       {row.nested?.map((child) => rowView(child, true))}
       {row.further ? <FurtherRow row={row} further={row.further} actions={actions} /> : null}
@@ -654,8 +654,8 @@ const lessonRow = (
 function setupRow(setup: SavedSetup): SetupRow {
   const { line, reach, trapped, gain } = setup;
   const outline = savedOutline(setup);
-  // Every saved or found set-up holds a mistake (`parseSavedSetups`, the estimate's rule).
-  const { reply, mates } = outline.cause!;
+  // None where its measure found no trap (`savedOutline`).
+  const { cause } = outline;
   const row: ListRow = {
     line,
     plays: line.slice(0, -1),
@@ -664,9 +664,9 @@ function setupRow(setup: SavedSetup): SetupRow {
     setup: {
       kind: 'setup',
       at: outline.key,
-      mistake: reply.move.uci,
-      reply: reply.answer?.uci,
-      mates,
+      mistake: cause?.reply.move.uci,
+      reply: cause?.reply.answer?.uci,
+      mates: !!cause?.mates,
     },
     san: outline.entering.san,
     reach,

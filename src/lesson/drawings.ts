@@ -186,13 +186,9 @@ function targetsOf(idea: Idea): readonly SquareName[] {
  * opponent takes is the learner's.
  */
 function baitSquare(row: OpportunityPreview): SquareName | undefined {
-  const line =
-    row.kind === 'setup'
-      ? [row.mistake]
-      : row.mistake && row.reply
-        ? [...(row.led ? [row.led] : []), row.reply]
-        : [];
-  if (!line.length) return undefined;
+  const mistake = row.kind === 'setup' ? row.mistake : row.mistake ? row.reply : undefined;
+  if (!mistake) return undefined;
+  const line = row.kind === 'guideRow' && row.led ? [row.led, mistake] : [mistake];
   const steps = Array.from(playLine(line, parsePositionKey(row.at)));
   // Short of the whole line, a move wasn't legal.
   const taken = steps.length > line.length ? steps.at(-1)!.move : undefined;
@@ -205,9 +201,10 @@ function baitSquare(row: OpportunityPreview): SquareName | undefined {
  * (2) in the main tone, and the mistaken side's king ringed as the target
  * where the punishment mates, unless its `trap` crosshairs it there.
  * Example: the Stafford's 5.d3 Bc5 draws 6.Bg5 and 6...Nxe4, and rings
- * White's king.
+ * White's king. None without a mistake.
  */
 function setupDrawings({ at, mistake, reply, mates }: SetupPreview, trap: ShownParts): Drawing[] {
+  if (!mistake) return [];
   const king = mates ? kingSquare(at) : undefined;
   const mated = king !== undefined && !trap.targets.includes(king) ? makeSquare(king) : undefined;
   return [...punishedMistake(mistake, reply, 'main'), ...(mated ? rings([mated], 'target') : [])];

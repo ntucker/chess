@@ -7,6 +7,7 @@ import { type MarkedPositions, positionHash } from '@/progress/progress';
 import type { Lesson, LessonMove, Mistake, PositionKey, Uci } from './lesson';
 import { keyAfter, readShippedLesson, SAMPLE, uci, uciLine } from './lesson.fixture';
 import { opportunityMarks } from './marks';
+import { withoutTrapAt } from './mistakes';
 import {
   keptOpportunities,
   lessonOpportunities,
@@ -136,6 +137,18 @@ describe('lessonOpportunities', () => {
     expect(keptOpportunities(lesson, 0, uciLine('e4'))).toBeUndefined();
     const listed = lessonOpportunities(lesson, 0, uciLine('e4'));
     expect(keptOpportunities(lesson, 0, uciLine('e4'))).toBe(listed);
+  });
+
+  it('counts games past a position left out of the traps, to the next trap', () => {
+    // Without 2.Qh5's trap after 1...e5, only the 60 of 100 games with 2.Nf3 get to one, 3.Nxe5's.
+    const without = withoutTrapAt(LESSON, at('e4', 'e5'));
+    const afterE5 = (lesson: Lesson) =>
+      lessonOpportunities(lesson, 0, uciLine('e4')).reachAfter.moves.get(uci('e4', 'e5'));
+    expect(afterE5(without)?.chance).toBeCloseTo(0.6);
+    expect(afterE5(LESSON)?.chance).toBe(1);
+    // One per lesson and position; a position with no trap leaves the lesson as it is.
+    expect(withoutTrapAt(LESSON, at('e4', 'e5'))).toBe(without);
+    expect(withoutTrapAt(LESSON, at('e4'))).toBe(LESSON);
   });
 
   it('gives the chance of getting to any trap after each move, its own share left out', () => {
