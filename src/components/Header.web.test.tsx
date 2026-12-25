@@ -141,6 +141,18 @@ describe('Header', () => {
     expect(read(true)).toEqual({ place: 'place-beside-name', tagline: false });
   });
 
+  it("keeps the case of a move in the place's parent, which its capitals would change", () => {
+    const place = { name: '6.Be2', parent: 'Tal (5.d3)' };
+    const cases = withHeader({ place }, (host) =>
+      [...host.querySelectorAll('[data-narrow="place"] *')].map((part) => [
+        part.textContent,
+        getComputedStyle(part).textTransform,
+      ]),
+    );
+    expect(cases).toContainEqual(['Tal (5.d3)', 'uppercase']);
+    expect(cases).toContainEqual(['5.d3', 'none']);
+  });
+
   it("leaves out a narrow page's theme button when its narrow button holds the theme", () => {
     const narrowButton = {
       icon: 'settings-outline',

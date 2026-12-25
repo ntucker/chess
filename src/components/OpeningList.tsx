@@ -75,7 +75,7 @@ function SideSection({
   return (
     <View style={styles.side}>
       <View style={[styles.sideHead, { borderBottomColor: theme.semantic.color.borderSubtle }]}>
-        <Eyebrow>Playing {colorName(side)}</Eyebrow>
+        <Eyebrow>{`Playing ${colorName(side)}`}</Eyebrow>
       </View>
       <View style={spacing.openings}>
         {openings.map((opening, index) => (
@@ -212,7 +212,7 @@ function LineLink({
                   role={nameRole(depth)}
                   style={[depth === 0 && styles.openingName, { color: ink }]}
                 >
-                  {variation.name}
+                  <Notation>{variation.name}</Notation>
                 </Text>
                 {tag}
               </View>

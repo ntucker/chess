@@ -1,7 +1,8 @@
 import { Text } from '@reactive/silk-native';
-import type { ReactNode } from 'react';
-import { type StyleProp, StyleSheet, type TextStyle } from 'react-native';
+import { type StyleProp, StyleSheet, Text as InlineText, type TextStyle } from 'react-native';
 
+import { Notation } from '@/components/Notation';
+import { splitMoves } from '@/game/notation';
 import { narrowLength, narrowStyles } from '@/theme/narrow';
 import { useNarrowStyles } from '@/theme/Narrow';
 import { themes } from '@/theme/theme';
@@ -12,7 +13,7 @@ const LABEL_GAP = narrowLength('label-gap', themes.dark.semantic.space[3]);
 const SECTION_GAP = narrowLength('section-gap', themes.dark.semantic.space[5]);
 
 interface Props {
-  readonly children: ReactNode;
+  readonly children: string;
   /** Its ink: the secondary unless it says. */
   readonly tone?: 'primary' | 'secondary';
   readonly numberOfLines?: number;
@@ -20,17 +21,29 @@ interface Props {
   readonly style?: StyleProp<TextStyle>;
 }
 
-/** The small spaced capitals that label a section of the panel. */
+/**
+ * The small spaced capitals that label a section of the panel. A move it
+ * names keeps its case, which is part of it: "AFTER 5.d3", never "5.D3".
+ */
 export function Eyebrow({ children, tone = 'secondary', numberOfLines, style }: Props) {
   return (
     <Text role="caption" tone={tone} numberOfLines={numberOfLines} style={[styles.eyebrow, style]}>
-      {children}
+      {splitMoves(children).map((part, n) =>
+        n % 2 ? (
+          <InlineText key={n} style={styles.move}>
+            <Notation>{part}</Notation>
+          </InlineText>
+        ) : (
+          part
+        ),
+      )}
     </Text>
   );
 }
 
 const styles = StyleSheet.create({
   eyebrow: { textTransform: 'uppercase', letterSpacing: 1.6 },
+  move: { textTransform: 'none' },
 });
 
 const STYLES = narrowStyles((px) => ({

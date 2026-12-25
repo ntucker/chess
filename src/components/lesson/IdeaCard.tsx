@@ -105,11 +105,7 @@ export function IdeaCard({
         if (hovers(nativeEvent.pointerType)) onReach(timeStamp);
       }}
     >
-      {compact ? null : (
-        <Eyebrow>
-          <Notation>{title}</Notation>
-        </Eyebrow>
-      )}
+      {compact ? null : <Eyebrow>{title}</Eyebrow>}
       {notes.length ? (
         <View>
           {notes.map((shown, index) => (

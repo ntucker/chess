@@ -168,10 +168,10 @@ describe('CandidateList', () => {
     });
     expect(render({ verdicts }, read)).toEqual({
       badge: true,
-      row: 'Nf3, Stockfish: Inaccuracy, 0.4 pawns worse for you',
+      row: 'Nf3, Stockfish: Inaccuracy, 0.4 pawns worse for you, the Nf3 line',
     });
     // A row still being judged has neither.
-    expect(render({}, read)).toEqual({ badge: false, row: 'Nf3' });
+    expect(render({}, read)).toEqual({ badge: false, row: 'Nf3, the Nf3 line' });
   });
 
   it("shows in pawns how each of the guide's moves changes the position, once Stockfish judges it", () => {
@@ -234,14 +234,17 @@ describe('CandidateList', () => {
     const judged = 'Nf3, Stockfish: Blunder, 2.4 pawns better for you';
     expect(read({ candidates: [mistake], verdicts, opportunities: new Set(['g1f3']) })).toEqual({
       cost: true,
-      label: `${judged}, An opportunity: this mistake gives away 26% of the winning chances`,
+      label: `${judged}, An opportunity: this mistake gives away 26% of the winning chances, the Nf3 line`,
     });
     // Not yet judged: the dot alone. Not asked: an ordinary row.
     expect(read({ candidates: [mistake], opportunities: new Set(['g1f3']) })).toEqual({
       cost: false,
-      label: 'Nf3',
+      label: 'Nf3, the Nf3 line',
     });
-    expect(read({ candidates: [mistake], verdicts })).toEqual({ cost: false, label: judged });
+    expect(read({ candidates: [mistake], verdicts })).toEqual({
+      cost: false,
+      label: `${judged}, the Nf3 line`,
+    });
     // A mistake Stockfish rates best gives nothing away, so it shows no cost.
     const best = new Map([
       [
@@ -257,10 +260,10 @@ describe('CandidateList', () => {
         opportunities: new Set(['g1f3']),
         steps: new Map([['g1f3', { kind: 'reply', mates: true, best: false }]]),
       }),
-    ).toEqual({ cost: false, label: `${judged}, Your answer mates` });
+    ).toEqual({ cost: false, label: `${judged}, Your answer mates, the Nf3 line` });
     expect(
       read({ candidates: [mistake], verdicts: best, opportunities: new Set(['g1f3']) }),
-    ).toEqual({ cost: false, label: 'Nf3, Stockfish: Best move' });
+    ).toEqual({ cost: false, label: 'Nf3, Stockfish: Best move, the Nf3 line' });
   });
 
   it("names the other side's traps by colour where a review uses its lesson", () => {
@@ -390,7 +393,10 @@ describe('CandidateList', () => {
   });
 
   it('keeps where each row leads in a compact list where nothing else names it', () => {
-    expect(rows({ density: 'compact', leadsAlways: true })[0]).toEqual(['Nf3the Nf3 line', 'Nf3']);
+    expect(rows({ density: 'compact', leadsAlways: true })[0]).toEqual([
+      'Nf3the Nf3 line',
+      'Nf3, the Nf3 line',
+    ]);
   });
 
   it("runs a compact row's caption under its numbers, which sit side by side", () => {
@@ -626,10 +632,10 @@ describe('CandidateList', () => {
     const [row] = rows({ candidates: [engine], rare: [], verdicts: new Map([['g1f3', judged]]) });
     expect(row).toEqual([
       'Nf3Stockfish: Inaccuracy, 0.4 pawns worse for youthe Nf3 line\u22120.4',
-      'Nf3, Stockfish: Inaccuracy, 0.4 pawns worse for you',
+      'Nf3, Stockfish: Inaccuracy, 0.4 pawns worse for you, the Nf3 line',
     ]);
     expect(rows({ candidates: [engine], rare: [], verdicts: new Map() })).toEqual([
-      ['Nf3the Nf3 line', 'Nf3'],
+      ['Nf3the Nf3 line', 'Nf3, the Nf3 line'],
     ]);
   });
 
@@ -643,11 +649,11 @@ describe('CandidateList', () => {
     ]);
     // A lone guide move shows no share; Nf3 is still being judged, Stockfish's best changes nothing.
     expect(rows({ rare: [], engineBest: best, verdicts })).toEqual([
-      ['Nf3the Nf3 line', 'Nf3'],
+      ['Nf3the Nf3 line', 'Nf3, the Nf3 line'],
       [
         // Its tip (its hint says the same words to screen readers).
         "Bb4+Top engine move: Stockfish's best reply here, not one the guide teachesthe Bb4+ line0.0",
-        'Bb4+, top engine move',
+        'Bb4+, top engine move, the Bb4+ line',
       ],
     ]);
   });
@@ -698,8 +704,8 @@ describe('CandidateList', () => {
       steps: new Map([['c7c5', { kind: 'leads', to: SET_UP } as const]]),
     };
     expect(rows(props).map(([, label]) => label)).toEqual([
-      'Nf3',
-      'Bb4+, top engine move',
+      'Nf3, the Nf3 line',
+      'Bb4+, top engine move, the Bb4+ line',
       'c5, Leads to a trap',
     ]);
     // The board draws no arrow for it at rest, so its dot is hollow, as a rare row's.
