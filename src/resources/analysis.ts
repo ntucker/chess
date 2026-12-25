@@ -39,13 +39,18 @@ import { liteStockfish } from '@/stockfish/engine';
 export type AnalysisEngine = EvaluationEngine | 'patricia';
 
 /**
- * A search `getAnalysis` runs: an engine's own; or one that ranks `ranks`
- * moves (`WatchOptions.ranks`), kept in a `PositionAnalysis` of its own: the
- * set-up finder's, which ranks more of its side's moves than the app's
- * search (`Limits.boardMoves`), and Patricia's for it; or one of some moves
- * alone (`MovesSearch`).
+ * A search `getAnalysis` runs: one of a whole position (`WholeSearch`), or of
+ * some of its moves alone (`MovesSearch`).
  */
-export type AnalysisSearch = AnalysisEngine | RankedSearch | MovesSearch;
+export type AnalysisSearch = WholeSearch | MovesSearch;
+
+/**
+ * A search of every move of a position, kept in a `PositionAnalysis` of its
+ * own: an engine's; or one that ranks `ranks` moves (`WatchOptions.ranks`),
+ * the set-up finder's, which ranks more of its side's moves than the app's
+ * search (`Limits.boardMoves`), and Patricia's for it.
+ */
+export type WholeSearch = AnalysisEngine | RankedSearch;
 
 /** An engine's search that ranks `ranks` moves of its own. */
 interface RankedSearch {
@@ -120,33 +125,28 @@ export class PositionAnalysis extends Entity implements Analysis {
   }
 }
 
+const ofMoves = (search: AnalysisSearch): search is MovesSearch => !!searchParts(search).only;
+
 /** Which `PositionAnalysis` holds `search`'s analysis of the position after `line`. */
-export function analysisKey(search: AnalysisSearch, line: readonly string[]) {
-  const { engine, ranks, only } = searchParts(search);
-  return {
-    engine,
-    moves: line.join(' '),
-    ...(ranks && { ranks }),
-    ...(only && { only: only.join(' ') }),
-  };
+export function analysisKey(search: WholeSearch, line: readonly string[]) {
+  const { engine, ranks } = searchParts(search);
+  return { engine, moves: line.join(' '), ...(ranks && { ranks }) };
 }
 
-/** The searches whose own `PositionAnalysis` `search` fills: itself, or its moves', one each (`MovesSearch`). */
-function recorded(search: AnalysisSearch): readonly AnalysisSearch[] {
-  const { only } = searchParts(search);
-  return only ? only.map((uci) => movesSearch([uci])) : [search];
-}
+/** Which `PositionAnalysis` holds how a `MovesSearch` judges `uci` in the position after `line`. */
+const moveKey = (line: readonly string[], uci: string) =>
+  ({ engine: 'stockfish', moves: line.join(' '), only: uci }) as const;
 
-/** The records `analysis`, what `search` of the position after `line` has found, is kept in (`recorded`). */
-export function recordsOf(search: AnalysisSearch, line: readonly string[], analysis: Analysis) {
-  if (!searchParts(search).only) return [{ ...analysisKey(search, line), ...analysis }];
-  return analysis.lines.map((found) => ({
-    // Stockfish names the move of every line.
-    ...analysisKey(movesSearch([found.uci!]), line),
-    ...analysis,
-    lines: [found],
-  }));
-}
+/** The records `analysis`, what `search` of the position after `line` has found, is kept in. */
+export const recordsOf = (search: AnalysisSearch, line: readonly string[], analysis: Analysis) =>
+  ofMoves(search)
+    ? // Stockfish names the move of every line.
+      analysis.lines.map((found) => ({
+        ...moveKey(line, found.uci!),
+        ...analysis,
+        lines: [found],
+      }))
+    : [{ ...analysisKey(search, line), ...analysis }];
 
 /**
  * Tells `watcher` how `search` judges the position after `line`: each deeper
@@ -236,7 +236,7 @@ export const getAnalysisBehind = getAnalysis.extend({
 /** The fetch of `getAnalysis` and `getAnalysisBehind`: `search`'s final analysis, watched with `options`. */
 function searchedTo(options?: WatchOptions) {
   return async (search: AnalysisSearch, line: readonly string[]) => {
-    if (searchParts(search).only)
+    if (ofMoves(search))
       throw new Error('A search of only some moves keeps an analysis for each: use useSearch');
     return {
       ...analysisKey(search, line),
@@ -299,13 +299,13 @@ export const storedAnalyses = (
   state: State<unknown>,
 ) => lines.map((line) => ctrl.get(PositionAnalysis, analysisKey(engine, line), state));
 
-/** Each record `search` of the position after `line` fills (`recorded`), as far as the store has it. */
-const storedRecords = (
+/** How a `MovesSearch` judges each of `moves` in the position after `line`, as far as the store has it. */
+const storedMoves = (
   ctrl: Controller,
-  search: AnalysisSearch,
   line: readonly string[],
+  moves: readonly string[],
   state: State<unknown>,
-) => recorded(search).map((one) => ctrl.get(PositionAnalysis, analysisKey(one, line), state));
+) => moves.map((uci) => ctrl.get(PositionAnalysis, moveKey(line, uci), state));
 
 /**
  * `engine`'s final analysis of the position after each of `lines`
@@ -342,7 +342,7 @@ export function useMoveAnalyses(
   moves: readonly string[],
 ): readonly (Analysis | undefined)[] {
   const ctrl = useController();
-  return storedRecords(ctrl, { engine: 'stockfish', only: moves }, line, useHeldState());
+  return storedMoves(ctrl, line, moves, useHeldState());
 }
 
 const sameItems = <T>(a: readonly T[], b: readonly T[]) =>
@@ -380,7 +380,9 @@ export function searchState(
   line: readonly string[],
   state: State<unknown>,
 ): SearchState {
-  const stored = storedRecords(ctrl, search, line, state);
+  const stored = ofMoves(search)
+    ? storedMoves(ctrl, line, search.only, state)
+    : [ctrl.get(PositionAnalysis, analysisKey(search, line), state)];
   if (stored.every(isFinal)) return 'final';
   if (analysisError(ctrl, search, line, state)) return 'failed';
   return stored.some(Boolean) ? 'started' : 'none';
@@ -486,7 +488,7 @@ export class AnalysisManager implements Manager {
           gaveUp = false;
           const kept = recordsOf(search, line, analysis);
           // Only a search with one record answers `getAnalysis`.
-          if (analysis.final && !searchParts(search).only)
+          if (analysis.final && !ofMoves(search))
             ctrl.setResponse(getAnalysis, search, line, kept[0]);
           else ctrl.set([PositionAnalysis], kept);
         },
