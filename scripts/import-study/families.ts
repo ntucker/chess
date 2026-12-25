@@ -31,9 +31,9 @@ import { walkTo } from '@/opportunity/walk';
 import { positionHref } from '@/review/address';
 
 import { numberedAfter, readCommand, runScript, UsageError, write } from './cli';
-import { startOf } from './engineCheck';
 import { FIND_BAND, positionHost, settleFind } from './finderHost';
 import { setupLines } from './guideSetups';
+import { startOf } from './lessonWalk';
 import { lessonFile } from './paths';
 import { readLessonFile } from './register';
 

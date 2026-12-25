@@ -10,7 +10,7 @@
 import type { Chess } from 'chessops/chess';
 import type { Color } from 'chessops/types';
 
-import { MOVE_END, MOVE_NUMBER, MOVE_START, SAN } from '@/game/replay';
+import { MOVE_END, MOVE_NUMBER, MOVE_START, SAN } from '@/game/notation';
 import type { Evaluation, Uci } from '@/lesson/lesson';
 
 import { choiceGuide, type Choice } from './choices';

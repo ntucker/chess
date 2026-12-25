@@ -22,16 +22,14 @@ import { makeSquare, opposite, parseSquare, parseUci } from 'chessops/util';
 import { MISTAKE_LOSS } from '@/analysis/quality';
 import { isMaiaRating } from '@/maia/ratings';
 import { balance, pieceWorth, points, VALUES } from '@/game/material';
+import { MOVE_END, MOVE_START, WRITTEN_MOVE } from '@/game/notation';
 import {
   gameResult,
-  MOVE_END,
-  MOVE_START,
   parsePosition,
   parsePositionKey,
   positionKey,
   recordedMove,
   takenRole,
-  WRITTEN_MOVE,
   withTurn,
 } from '@/game/replay';
 

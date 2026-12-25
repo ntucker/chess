@@ -35,7 +35,7 @@ import { type Limits, LIMITS, LIVE_SETUP_LIMITS } from '@/opportunity/limits';
 import { estimateSetups } from '@/opportunity/setups';
 import { type Context, type Reply, Walk, walkTo } from '@/opportunity/walk';
 
-import { bookReach, linesTo, startOf } from './engineCheck';
+import { bookReach, linesTo, startOf } from './lessonWalk';
 import { type FinderHost, inEach, settle } from './finderHost';
 import { settleCounted, type SetupSource } from './guideSetups';
 

@@ -1,4 +1,4 @@
-import { NAMED_MOVE } from '@/game/replay';
+import { NAMED_MOVE } from '@/game/notation';
 
 import { chapterMoves, type Chapter, type StudyMove } from './study';
 

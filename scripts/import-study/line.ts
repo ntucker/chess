@@ -10,9 +10,10 @@ import type { Color } from 'chessops/types';
 import { sanToUci } from '@/game/replay';
 import type { Uci } from '@/lesson/lesson';
 
+import { played } from './lessonWalk';
 import type { StudyIdea } from './mistakes';
 
-import { mainLine, played, type StudyMove } from './study';
+import { mainLine, type StudyMove } from './study';
 import { nextPly, NUMBER_SLACK, type NamedMove } from './text';
 
 /**

@@ -7,7 +7,7 @@ import type { Chess } from 'chessops/chess';
 import type { Color } from 'chessops/types';
 import { opposite } from 'chessops/util';
 
-import { SAN } from '@/game/replay';
+import { SAN } from '@/game/notation';
 import type { Line, Uci } from '@/lesson/lesson';
 
 import { nearestMatch, placeSequence, type Found } from './line';

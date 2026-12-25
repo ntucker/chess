@@ -109,11 +109,12 @@ import { countIn, readCommand, runScript, UsageError } from './cli';
 import { convertChapters, convertReport } from './convert';
 import { claudeCli } from './convert/claude';
 import { withoutEmptyVariations } from './emptyVariations';
-import { engineCheck, ENGINES_OWN, fillBook, sans, type Evaluate } from './engineCheck';
+import { engineCheck, ENGINES_OWN, fillBook, type Evaluate } from './engineCheck';
 import { explainBookMoves, explainCli, explainReport } from './explain';
 import { explainSetups, setupCli, setupsReport } from './explain/setups';
 import { extractChapter } from './extract';
 import { lessonJson } from './lessonJson';
+import { sans } from './lessonWalk';
 import { mergeChapters, numberedChapterName, type ChapterName, type SourceTally } from './merge';
 import {
   buildKeepingMarks,
