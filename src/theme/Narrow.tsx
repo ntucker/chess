@@ -281,9 +281,7 @@ const RowKeeper = createContext<RowShower | undefined>(undefined);
  * views around it, such as a guide row that moves the board, which brings a
  * card above a phone's page: each scrolls as little as shows it whole, clear
  * of a faded foot, now and whenever it resizes, until the learner scrolls or
- * another row is kept. A row that makes the content taller as it appears is
- * kept from its `onLayout`, not an effect: Android scrolls before it draws
- * the update an effect follows, so no further than the old content's end.
+ * another row is kept.
  */
 export function useKeepInView() {
   const keeper = use(RowKeeper);
@@ -295,13 +293,32 @@ export function useKeepInView() {
 }
 
 /**
+ * The ref and `onLayout` of a row that comes into view as it appears, then
+ * stays there as `useKeepInView` keeps one: a later layout shows it again only
+ * until the learner scrolls. It waits for its layout, not an effect, as it
+ * makes the content taller: Android scrolls before it draws the update an
+ * effect follows, so no further than the old content's end.
+ */
+export function useAppearInView() {
+  const keeper = use(RowKeeper);
+  const [row, keep] = useKeepInView();
+  const appeared = useRef(false);
+  const onLayout = () => {
+    if (appeared.current) keeper?.reshow();
+    else keep();
+    appeared.current = true;
+  };
+  return [row, onLayout] as const;
+}
+
+/**
  * The props of a panel's content, which show the panel's kept row again as
  * the content resizes, such as when a card appears above the row. Only the
  * web needs them: a native panel hears of it itself (`onContentSizeChange`).
  */
 export function usePanelContent() {
   const keeper = use(RowKeeper);
-  return NARROW_CSS_LOADS ? { onLayout: keeper?.reshow } : undefined;
+  return NARROW_CSS_LOADS ? { onLayout: keeper?.reshow } : {};
 }
 
 /**

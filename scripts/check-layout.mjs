@@ -65,7 +65,7 @@ const IDEA_PLAYING = {
 /**
  * The states to check, each a page and what to do on it. A lesson's `moves`
  * replay a game, so one address shows a line under way or past the guide.
- * `shows` names a button that must be in view of the panel.
+ * `shows` names a button that must show whole.
  */
 const STATES = [
   { name: 'start', path: '/' },
@@ -281,6 +281,17 @@ async function settle(page) {
   }, BOARD);
 }
 
+/** Whether a box around an element, such as its pane or the panel, clips its top or bottom. */
+function cutOff(element, slack) {
+  const { top, bottom } = element.getBoundingClientRect();
+  for (let around = element.parentElement; around; around = around.parentElement) {
+    if (getComputedStyle(around).overflowY === 'visible') continue;
+    const box = around.getBoundingClientRect();
+    if (top < box.top - slack || bottom > box.bottom + slack) return true;
+  }
+  return false;
+}
+
 /** Checks every state at one screen size, and returns what's wrong. */
 async function checkScreen(browser, origin, screen) {
   const size = `${screen.width}x${screen.height}`;
@@ -308,13 +319,10 @@ async function checkScreen(browser, origin, screen) {
       frame: FRAME,
       pageBleed: PAGE_BLEED,
     });
-    if (state.shows && layout.program) {
-      const button = await page.getByRole('button', { name: state.shows }).boundingBox();
-      const { top, bottom } = layout.program;
-      if (!button) {
-        errors.push(`the "${state.shows}" button isn't drawn`);
-      } else if (button.y < top - SLACK || button.y + button.height > bottom + SLACK) {
-        errors.push(`the "${state.shows}" button is out of the panel's view`);
+    if (state.shows) {
+      const button = page.getByRole('button', { name: state.shows });
+      if (await button.evaluate(cutOff, SLACK)) {
+        errors.push(`the "${state.shows}" button is cut off by a box around it`);
       }
     }
     for (const problem of [...problems(layout), ...errors]) failures.push(`${where}: ${problem}`);

@@ -348,8 +348,8 @@ describe('a live keeper', () => {
     const outer = pane(0, 500);
     const inner = pane(400, 200);
     // The pane moves up as the panel scrolls.
-    Object.defineProperty(inner.view, 'edge', { get: () => paneY - outer.view.scrollTop });
     let paneY = 400;
+    Object.defineProperty(inner.view, 'edge', { get: () => paneY - outer.view.scrollTop });
     const around = keeperOfRows(0, undefined, true);
     around.attach(outer.view);
     const keeper = keeperOfRows(FADE, around, true);

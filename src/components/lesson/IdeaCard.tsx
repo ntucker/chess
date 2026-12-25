@@ -26,7 +26,7 @@ import type { BoardIdea, BoardNote } from '@/lesson/mistakes';
 import type { Playback, Playing } from '@/lesson/usePlayback';
 import type { NoteFrom, NotePlace } from '@/lesson/view';
 import { toneColors } from '@/theme/drawingTones';
-import { type Density, useKeepInView } from '@/theme/Narrow';
+import { type Density, useAppearInView } from '@/theme/Narrow';
 import { fonts } from '@/theme/theme';
 
 import { NoteText } from './NoteText';
@@ -401,9 +401,9 @@ function PlayingControls({
 } & Pick<Playback, 'goto' | 'stop'>) {
   const { theme } = useTheme();
   // They stand taller than the Play button they replace, which may be at the pane's foot.
-  const [row, keepInView] = useKeepInView();
+  const [row, onLayout] = useAppearInView();
   return (
-    <View ref={row} onLayout={keepInView} style={styles.playing}>
+    <View ref={row} onLayout={onLayout} style={styles.playing}>
       <Transport ply={step} total={steps - 1} onGoto={goto} />
       <View style={styles.progress}>
         <Text role="caption" tone="secondary" style={styles.count}>
