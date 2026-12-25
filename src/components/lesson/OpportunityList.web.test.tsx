@@ -276,6 +276,28 @@ describe('OpportunityList', () => {
     expect(onOpen).toHaveBeenCalledWith(ranked[0].line.slice(0, -1), ranked[0].key);
   });
 
+  it("opens a mistake's row at the position it leads to, and opens or forgets a save of its set-up", () => {
+    const line = uciLine('e4', 'e5');
+    const { setups, mistakes } = lessonOpportunities(STAFFORD, BAND, line);
+    const [mistake] = mistakes;
+    const onOpen = jest.fn<OpenOpportunity>();
+    render({ line, onOpen }, (host) => act(() => rowsIn(host)[setups.length].click()));
+    expect(onOpen).toHaveBeenCalledWith(mistake.line, mistake.next);
+    const onUnsave = jest.fn();
+    const save: SavedSetup = {
+      ...SAVED,
+      line: mistake.line.slice(0, -1),
+      lines: [{ uci: mistake.move.uci, cost: 0.3 }],
+    };
+    const onGuide = jest.fn<Props['onGuide']>();
+    render({ line, saved: { setups: [save], onUnsave }, onGuide }, (host) => {
+      act(() => bookmarksIn(host, UNSAVE_TIP)[0].click());
+      act(() => rowsIn(host)[setups.length].click());
+    });
+    expect(onUnsave).toHaveBeenCalledWith(mistake.key);
+    expect(onGuide).toHaveBeenCalledWith(mistake.key, 'saved');
+  });
+
   it('previews a row while a mouse or focus is in the list, but not under a moving finger', () => {
     const onPreview = jest.fn<(setup: SetupPreview) => void>();
     const onPreviewEnd = jest.fn<() => void>();
