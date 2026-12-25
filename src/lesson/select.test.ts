@@ -94,14 +94,20 @@ describe('candidates', () => {
         ...SAMPLE.positions,
         [key]: {
           ...entry,
-          games: [500, 500, 20, 500, 500],
+          games: [20, 500, 20, 500, 20],
           moves: moves.map((move) => ({ ...move, estimate: [0.1, 0.1, 0.25, 0.1, 0.1] })),
         },
       },
     };
-    const [estimated] = candidates(thin, key, 2);
-    expect(estimated).toMatchObject({ share: 0.25, sharedBy: { from: 'maia', rating: 1500 } });
-    // The next band's games are enough, so it counts them.
+    const from = (band: number) => {
+      const [{ share, sharedBy }] = candidates(thin, key, band);
+      return [share, sharedBy];
+    };
+    // Bands 1000, 1400 and 1800, by the network trained nearest each one's middle.
+    expect(from(0)).toEqual([0.1, { from: 'maia', rating: 1100 }]);
+    expect(from(2)).toEqual([0.25, { from: 'maia', rating: 1500 }]);
+    expect(from(4)).toEqual([0.1, { from: 'maia', rating: 1900 }]);
+    // The bands between have games enough, so they count them.
     expect(candidates(thin, key, 3).every(({ sharedBy }) => sharedBy === undefined)).toBe(true);
   });
 

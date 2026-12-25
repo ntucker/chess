@@ -656,7 +656,7 @@ export function guidance(input: GuidanceInput): Guidance {
       ? engine.best
       : undefined;
   // Stockfish judges every Explore list's moves, and the board marks what punishes one
-  // previewed or dragged; the list points out opportunities off the moves that pick the opening.
+  // previewed or dragged.
   const verdicts = showsStockfish(mode) ? (engine?.verdicts ?? NO_VERDICTS) : undefined;
 
   const acts = cueActs(view, mode, picking);

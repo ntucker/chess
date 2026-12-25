@@ -243,6 +243,14 @@ describe('guidance', () => {
       expect(at(MAIN, 'explore')).toEqual([uci(...ADVANCE)]);
       expect(at(MAIN, 'practice')).toEqual([]);
       expect(at([], 'explore')).toEqual([]);
+      // The same marked mistake, where the board still picks the opening.
+      const picking = guidance({
+        view: viewAfter(marked, MAIN),
+        mode: 'explore',
+        switches: ALL_ON,
+        picking: true,
+      });
+      expect([...picking.opportunities]).toEqual([]);
       // The learner's own marked move is a trap, not an opportunity.
       const learnerMarked = withMoves(SAMPLE, keyAfter(...ADVANCE), (moves) =>
         moves.map((move) => ({ ...move, mistake: {} })),

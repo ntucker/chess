@@ -509,6 +509,7 @@ describe('OpportunityList', () => {
     const counted = text({ finder: { ...DONE, source: { from: 'lichess', band: 1400 } } });
     expect(counted).toContain('lichess 1400–1599');
     expect(counted).toContain('Counted: how often lichess players rated 1400–1599');
+    expect(counted).toContain('Where too few games reach a position, Maia 1500 estimates them.');
   });
 
   it('says when the search stopped short, and retries it from the button', () => {

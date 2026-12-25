@@ -93,6 +93,18 @@ describe('rowShares', () => {
       },
     ],
     [
+      "lichess's name on a move the guide has no share for, though Maia is credited there",
+      {
+        candidates: [counted(nf6, 0.6), { ...d5, sharedBy: maia.source }],
+        live: lichess,
+        shows: [
+          [0.6, 'guide'],
+          [0, LICHESS],
+        ],
+        heading: 'guide',
+      },
+    ],
+    [
       "a lone trap reply's share, which the heading names",
       { candidates: [d5], steps: D5_REPLY, shows: [[0.05, 'guide']], heading: 'guide' },
     ],

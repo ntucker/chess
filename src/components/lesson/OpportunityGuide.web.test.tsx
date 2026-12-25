@@ -24,7 +24,10 @@ import { type OpenedOpportunity, OpportunityGuide } from './OpportunityGuide';
 import { pointer, press } from './pointing.fixture';
 
 // Its font needs Expo's asset registry too.
-jest.mock('@/components/Icon', () => ({ Icon: () => null }));
+jest.mock('@/components/Icon', () => {
+  const { createElement } = jest.requireActual<typeof import('react')>('react');
+  return { Icon: ({ name }: { name: string }) => createElement('i', { 'data-icon': name }) };
+});
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 /** What Explore shows of the guide. */
@@ -371,6 +374,24 @@ describe('OpportunityGuide, in Practice (plan, piece 9)', () => {
         'Opportunity, 5…Bc5',
       );
     });
+  });
+
+  it("draws a passed branch's mark, and keeps its column in every row only then", () => {
+    /** 6.Bg5's row, which has no mark, and the marks drawn. */
+    const drawn = (replies: typeof branches) => {
+      const guide = mount();
+      guide.show({ shown: 'branches', replies });
+      const shown = {
+        marks: guide.host.querySelectorAll('[data-icon="checkmark-circle"]').length,
+        bg5: guide.host.querySelector('[aria-label^="6.Bg5"]')!.querySelectorAll('*').length,
+      };
+      guide.unmount();
+      return shown;
+    };
+    const marked = drawn(branches);
+    const unmarked = drawn(branches.map((reply) => ({ ...reply, mark: undefined })));
+    expect([marked.marks, unmarked.marks]).toEqual([1, 0]);
+    expect(marked.bg5).toBe(unmarked.bg5 + 1);
   });
 
   it('shows its name, meters and idea outside Practice', () => {
