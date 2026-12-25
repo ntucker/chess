@@ -377,7 +377,10 @@ const RAVENBIRB_VIENNA_CHAPTERS: Readonly<Record<string, string | undefined>> = 
   'Quelle Gambit (3...Bc5, 4. fxe5 d6)': 'Max Lange Defence: Quelle Gambit',
 };
 
-/** Bosburp's Vienna chapters, as variation names. Not the section titles, sample games or outro. */
+/**
+ * Bosburp's Vienna chapters, as variation names. Not the sample games, the outro, or the section
+ * titles without a move of their own (section 3 opens the Omaha Gambit).
+ */
 const BOSBURP_VIENNA_CHAPTERS: Readonly<Record<string, string | undefined>> = {
   Intro: undefined,
   'Vienna Gambit: 4...Qe7? Oh no my queen!': 'Accepted: 4...Qe7',
@@ -2047,7 +2050,7 @@ export const STUDIES: Readonly<Record<string, LessonRecipe>> = {
           author: 'Jonburnettmusic',
           url: 'https://lichess.org/study/CePHEEse',
         },
-        // The lines, not the two games.
+        // The lines, not the two games (one is titled "What about 3...Bb4").
         chapters: (title: string) => /^(?:The |What about (?!3\.\.\.Bb4))/.test(title),
         ...NAMES_NO_LINE,
       },
