@@ -110,6 +110,10 @@ export function finalAnalysis(watch: (watcher: Watcher) => unknown): Promise<Fin
 export const scoreFor = ({ score }: Evaluation, side: Color) =>
   side === 'white' ? score : 1 - score;
 
+/** `side`'s best-play expected score in the position `analysis` searched: its best line's (`scoreFor`). */
+export const bestScore = ({ lines }: Pick<Analysis, 'lines'>, side: Color) =>
+  scoreFor(lines[0].evaluation, side);
+
 /**
  * An amount on White's side (a score, or a difference in pawns) for `side`:
  * higher is better for it.

@@ -24,7 +24,7 @@ import {
 } from '@/game/replay';
 
 import type { Cue } from '@/opportunity/cue';
-import type { OurTurn, TheirTurn } from '@/opportunity/setups';
+import type { OurTurn, TheirTurn } from '@/opportunity/lines';
 
 import { cached } from './cache';
 import {

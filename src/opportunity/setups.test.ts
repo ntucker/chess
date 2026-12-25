@@ -4,17 +4,16 @@ import type { Analysis } from '@/evaluation/evaluation';
 import { keyTurn, sanToUci } from '@/game/replay';
 import type { SetupEnds } from '@/lesson/lesson';
 
+import type { OurTurn, TheirTurn } from './lines';
 import { at, type Lines, search, START } from './opportunity.fixture';
 import {
   estimateSetups,
   findSetups,
   measureSetup,
-  type OurTurn,
   setupPayoff,
   type SetupResult,
   setupTrapped,
   setupWorth,
-  type TheirTurn,
 } from './setups';
 import { answering, BE2, deeper, known, OPENING } from './setups.fixture';
 import { type Answers, type Request, type Spot } from './walk';
