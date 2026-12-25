@@ -224,7 +224,7 @@ function TryRow({
 const HIDDEN_TIPS: Readonly<Record<HiddenUntil, string>> = {
   'until retry': "Retry, or press Show best, to see Stockfish's moves",
   'until found':
-    "Stockfish's moves show once you retry the game's move here and find a good move that beats it, or press Show best there",
+    "Stockfish's moves show once you retry your mistake in this position and find a good move that beats it, or press Show best there",
   'until judged': "Stockfish's moves show once this move is judged",
 };
 
