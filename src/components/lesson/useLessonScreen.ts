@@ -21,19 +21,13 @@ import {
 } from '@/lesson/guidance';
 import { candidateWords } from '@/lesson/candidateWords';
 import type { ReachedCue } from '@/lesson/cue';
+import { listProps } from '@/lesson/guideList';
 import { countedBranches } from '@/lesson/guideWalk';
 import { type Lesson, type PositionKey, type Uci } from '@/lesson/lesson';
 import { guideMarks } from '@/lesson/marks';
 import { lessonsFrom, openingsLesson, pickingMoves, sameLine, startsWith } from '@/lesson/openings';
 import { cueGuide, rowLine, type OpportunityGuide } from '@/lesson/opportunityGuide';
-import {
-  bandPlayers,
-  candidates,
-  explorerBand,
-  opponentBand,
-  pathNames,
-  shareSource,
-} from '@/lesson/select';
+import { bandPlayers, candidates, explorerBand, opponentBand, pathNames } from '@/lesson/select';
 import { initialScreen, screenReducer } from '@/lesson/screen';
 import { useLesson } from '@/lesson/useLesson';
 import { useStepSources } from '@/lesson/useListSteps';
@@ -325,44 +319,15 @@ export function useLessonScreen({
     learner,
   );
   const line = view.variation.at(-1);
-  // The list's heading and where its rows lead, as the review's list says them too.
-  const {
-    heading: sideHeading,
-    openings,
-    inGuide,
-    offGuide,
-  } = candidateWords({
-    lesson,
-    index,
-    view,
-    line: shownLine,
-    learner,
-    picking,
-  });
-  // What the guide's candidate rows and Stockfish's top moves' rows share.
-  const rowProps = {
-    position: view.key,
-    pointed: preview?.move.uci,
-    marks,
-    playable: canPlay,
-    onPlay: play,
-    onTabOut: leave,
-    steps: guidance.steps,
-    stepRows: guidance.stepRows,
-    // Past the guide too, the opportunities' rows are judged like the guide's.
-    verdicts: guidance.verdicts,
-    // An opened guide's replies show their shares in either list.
-    shareTip: shareSource(lesson, opponent),
-    replyShareTip: openedSetup?.source && sourceShares(openedSetup.source),
-  };
+  const words = candidateWords({ lesson, index, view, line: shownLine, learner, picking });
   // Where lessons download, pointing at an opening, or picking up a piece that
   // plays one, starts loading its lesson, so playing it needn't wait. A
   // failure shows once the opening is picked.
   const loadAhead = (lessons: () => readonly LessonId[]) => {
     if (LESSONS_DOWNLOAD) lessons().forEach((lessonId) => ctrl.fetchIfStale(getLesson, lessonId));
   };
-  const pointCandidate = (uci: Uci, time?: number) => {
-    loadAhead(() => openings(uci));
+  const pointOpening: typeof pointRow = (uci, time) => {
+    loadAhead(() => words.openings(uci));
     pointRow(uci, time);
   };
   const onDrag: typeof board.onDrag = (drag) => {
@@ -382,52 +347,46 @@ export function useLessonScreen({
     label: 'Every opening',
   } as const;
 
-  // The guide's moves, with any of Stockfish's after them, or past the
-  // guide's moves Stockfish's alone. Either ends with the opportunities'
-  // moves nothing else lists, which past the guide can be all it shows.
-  const list = guidance.candidates.length
-    ? {
-        ...rowProps,
-        ...sideHeading,
-        ...inGuide,
-        candidates: guidance.candidates,
-        // Inside the guide, Stockfish's rows are at most its best (`listedEngineMoves`).
-        engineBest: guidance.top.at(0),
-        opportunities: guidance.opportunities,
-        rare: guidance.rare,
-        rareShown,
-        onShowRare: showRare,
-        main: guidance.main,
-        onPoint: pointCandidate,
-      }
-    : guidance.top.length || guidance.stepRows.length
-      ? {
-          ...rowProps,
-          // Before Stockfish lists any, the opportunities' moves are the side's own.
-          ...(guidance.top.length ? { heading: 'top moves', owner: 'Stockfish' } : sideHeading),
-          ...offGuide,
-          candidates: guidance.top,
-          rare: [],
-          rareShown: false,
-          onShowRare: showRare,
-          main: guidance.top[0],
-          onPoint: pointRow,
-        }
-      : null;
+  const listed = listProps({
+    shown: guidance,
+    words,
+    // Until Stockfish lists its own, the opportunities' moves are the side's.
+    stepsHeading: words.heading,
+    lesson,
+    learner,
+    opponent,
+    position: view.key,
+    marks,
+  });
   // A pick's wait shows on its row, so the headline and the list stay put; a
   // wait with no row shown for it (Back or Forward, a hidden rare move) is the headline's.
-  const listed = list ? shownRows(list) : [];
+  const rows = listed ? shownRows({ ...listed, rareShown }) : [];
   const loadingMove =
-    loading && listed.some(({ move }) => move.uci === pendingMove) ? pendingMove : undefined;
+    loading && rows.some(({ move }) => move.uci === pendingMove) ? pendingMove : undefined;
   const live = useListShares({
     line: shownLine,
     opponent,
     picking,
     stepsReady: stepSources !== undefined,
-    rows: listed,
+    rows,
     steps: guidance.steps,
   });
-  const moves: LessonScreenModel['moves'] = list && { ...list, loadingMove, live };
+  const moves: LessonScreenModel['moves'] = listed
+    ? {
+        ...listed,
+        replyShareTip: openedSetup?.source && sourceShares(openedSetup.source),
+        live,
+        rareShown,
+        onShowRare: showRare,
+        pointed: preview?.move.uci,
+        loadingMove,
+        playable: canPlay,
+        onPlay: play,
+        // `pointRow` stays the same from render to render, so a lesson's rows needn't draw again.
+        onPoint: picking ? pointOpening : pointRow,
+        onTabOut: leave,
+      }
+    : null;
 
   const { pastGuide, news, ...headline } = describeStatus(view, {
     picking,
@@ -512,7 +471,7 @@ export function useLessonScreen({
       ? {
           lesson,
           title: preview ? `If ${preview.san}` : 'The idea',
-          leadsTo: preview && inGuide.leadsTo(preview),
+          leadsTo: preview && words.inGuide.leadsTo(preview),
           empty: preview && noNotesText(preview.san, guidance.verdicts?.get(preview.move.uci)),
           notes: guidance.notes,
           learner,

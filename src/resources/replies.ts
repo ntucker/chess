@@ -2,8 +2,8 @@ import { type Controller, type State, useFetch } from '@data-client/react';
 import { Query } from '@data-client/rest';
 
 import { useInFront } from '@/context/inFront';
-import type { LiveShares } from '@/lesson/select';
 import {
+  type LiveShares,
   maiaReplies,
   type ReplySource,
   repliesFrom,
