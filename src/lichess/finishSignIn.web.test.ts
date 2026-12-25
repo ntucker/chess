@@ -13,9 +13,11 @@ const PENDING = {
 const saved = () => JSON.parse(localStorage.getItem('accounts') ?? 'null');
 
 const server = scriptedFetch();
+const reportErrors = () => jest.spyOn(console, 'error').mockImplementation(() => {});
 
 afterEach(() => {
   jest.useRealTimers();
+  jest.restoreAllMocks();
 });
 beforeEach(server.install);
 
@@ -62,19 +64,39 @@ describe("the popup's answer from lichess", () => {
     expect(server.calls).toHaveLength(2);
   });
 
-  it('is refused where lichess answers with an error instead of a code', async () => {
+  it('is refused, with nothing to report, where the learner says no on lichess', async () => {
+    const report = reportErrors();
     savePendingSignIn(PENDING);
     expect(await finishSignIn(newController(), '?error=access_denied&state=abc')).toEqual({
       type: 'refused',
     });
     expect(server.calls).toEqual([]);
+    expect(report).not.toHaveBeenCalled();
   });
 
-  it('fails where lichess refuses the code, keeping nothing', async () => {
+  it.each([
+    ['any other error', '&error=invalid_request&error_description=bad+redirect', 'bad redirect'],
+    [
+      'an error it leaves undescribed',
+      '&error=invalid_request&error_description=',
+      'invalid_request',
+    ],
+    ['neither a code nor an error', '', 'no reason given'],
+  ])('fails where lichess answers with %s, reporting it', async (_, answer, why) => {
+    const report = reportErrors();
+    savePendingSignIn(PENDING);
+    expect(await finishSignIn(newController(), `?state=abc${answer}`)).toEqual({ type: 'failed' });
+    expect(server.calls).toEqual([]);
+    expect(report).toHaveBeenCalledWith(new Error(`lichess gave no code: ${why}`));
+  });
+
+  it('fails where lichess refuses the code, keeping nothing and reporting why', async () => {
+    const report = reportErrors();
     savePendingSignIn(PENDING);
     server.answers = [async () => ({ ok: false, status: 400 }) as Response];
     expect(await finishSignIn(newController(), '?code=c&state=abc')).toEqual({ type: 'failed' });
     expect(saved()).toBeNull();
+    expect(report).toHaveBeenCalledWith(expect.any(Error));
   });
 
   it('says a later sign-in replaced it, where another one waits, and trades nothing', async () => {

@@ -148,8 +148,9 @@ export function PhoneLesson({
 const styles = StyleSheet.create({
   // A page's panes take its height and no more, so each pane scrolls within.
   panes: { flexGrow: 1, flexShrink: 1, flexDirection: 'row', minHeight: 0 },
-  // As wide as its rows need, up to half.
-  moves: { flexGrow: 0, flexShrink: 0, maxWidth: '50%' },
+  // Half, whatever its rows hold: a row, a score or a caption that lands late moves nothing
+  // beside it. A row at its longest needs more than half of a narrow page's panel.
+  moves: { flexGrow: 0, flexShrink: 0, width: '50%' },
   // A pane grows from no width to what the others leave: alone, all of it.
   pane: { flexGrow: 1, flexShrink: 1, width: 0, minWidth: 0 },
   // The list takes the page's height and no more, so it scrolls within.

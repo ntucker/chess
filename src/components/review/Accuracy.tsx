@@ -5,6 +5,7 @@ import { Eyebrow } from '@/components/Eyebrow';
 import { Tip } from '@/components/Tip';
 import { accuracyWords, shownAccuracy } from '@/review/accuracy';
 import type { Review } from '@/review/useReview';
+import { PLAYER_DISC } from '@/theme/sideBySide';
 import { fonts } from '@/theme/theme';
 
 interface Props {
@@ -12,7 +13,7 @@ interface Props {
   readonly accuracy: Review['accuracy']['white'];
   /** Whose it is, for its tooltip: "Your", "The opponent's". */
   readonly whose: string;
-  /** Named "Accuracy" before the number, on a wide page's name bar; a phone's bar has no room, and its tip names it. */
+  /** Named "Accuracy" before the number, where the name bar has the room (`accuracyNamed`); else its tip names it. */
   readonly named?: boolean;
 }
 
@@ -37,6 +38,19 @@ export function AccuracyMark({ accuracy, whose, named }: Props) {
     </Tip>
   );
 }
+
+/**
+ * "You" beside what it is up, "+10" and a few pieces (124), which most finished
+ * games show, and the word before "100" (132), at the usual text size.
+ */
+const NAMED_TEXT = 256;
+
+/**
+ * Whether "Accuracy" and a number fit beside a name in `room`, what the bar's
+ * name and mark share (PlayerBar's `onRoom`), at the text scale `useFontScale`.
+ */
+export const accuracyNamed = (room: number, fontScale: number) =>
+  room >= PLAYER_DISC.gap.wide + NAMED_TEXT * fontScale;
 
 const styles = StyleSheet.create({
   mark: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },

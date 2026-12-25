@@ -49,6 +49,9 @@ export async function openRouter(
   await act(async () => opened.render(<ExpoRoot context={context} location={url} />));
 }
 
+/** What the router renders now. */
+export const rendered = () => root!.container;
+
 /** Unmounts what `openRouter` rendered: call it after each test. */
 export function closeRouter() {
   act(() => root?.unmount());
