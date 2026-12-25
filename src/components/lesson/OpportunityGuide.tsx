@@ -119,9 +119,10 @@ export function OpportunityGuide({
   measure,
   density,
 }: Props) {
-  // The guide whose rows have their family chips: a guide draws first without them, since the
-  // families take a big lesson a moment (`rowFamily`). Before the values the rows are made of,
-  // or the React Compiler memoizes none of them.
+  // The guide whose rows show their family chips. It lags `guide` by a render, so a guide draws
+  // before its families are worked out, which takes a big lesson a moment (`rowFamily`).
+  // This hook stays above the values the rows are made of: the React Compiler can't keep a value
+  // made before a hook and used after it.
   const chipped = useDeferredValue(familyOf ? guide.key : null, null);
   const row = (reply?: GuideReply) => guideRowPreview(guide, reply);
   // The board of `reply`'s trap family the board shows, by its index, if it shows one.

@@ -34,7 +34,7 @@ export function setupTree(lesson: Lesson, key: PositionKey): SetupNode | undefin
           reading.has(next) ? undefined : read(next, new Set([...reading, next])),
         );
       });
-    return readOn(own.lines);
+    return own.nested.size ? readOn(own.lines) : own.lines;
   };
   return cached(trees, lesson, key, () => read(key, new Set([key])));
 }

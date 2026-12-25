@@ -49,8 +49,8 @@ const walks = new WeakMap<Lesson, Map<PositionKey, Lesson>>();
  * (`LessonMove.share`), never by the lesson's games, since sources never
  * mix, and the learner's answers guide moves where the lesson books none,
  * its book moves beside them as in `guideWalk`. A move the lesson has keeps
- * its notes and mistake as there. Worked out again only when the lesson or
- * the tree changes.
+ * its notes and mistake. Worked out again only when the lesson or the tree
+ * changes.
  */
 export const sourceWalk = (lesson: Lesson, guide: OpportunityGuide): Lesson =>
   // By what the guide holds: a saved set-up read again from the device is a

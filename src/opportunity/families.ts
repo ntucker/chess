@@ -312,8 +312,11 @@ export interface AnswerGroup {
   readonly members: readonly TrapMember[];
 }
 
-const answerId = ({ side, role, to, promotes }: TrapAnswer) =>
-  `${side} ${role} ${to} ${promotes ?? ''}`;
+const answerId = (answer: TrapAnswer) => `${answer.side} ${answer.role} ${landingId(answer)}`;
+
+/** The part of an `answerId` the answer's move alone tells, without its board. */
+const landingId = ({ to, promotes }: Pick<TrapAnswer, 'to' | 'promotes'>) =>
+  `${to} ${promotes ?? ''}`;
 
 /**
  * The answered mistakes on `trees` in `AnswerGroup`s, a mistake reached on
@@ -329,10 +332,6 @@ type Unplayed = Omit<TrapMember, 'key'>;
 
 /** Answered mistakes whose answers land on one square (`landingId`), as found on the trees, in order. */
 type Landing = readonly Unplayed[];
-
-/** The part of an `answerId` the answer's move alone tells, without its board. */
-const landingId = ({ to, promotes }: Pick<TrapAnswer, 'to' | 'promotes'>) =>
-  `${to} ${promotes ?? ''}`;
 
 /**
  * The answered mistakes on `trees` by `landingId`. Playing every mistake out
