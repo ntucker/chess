@@ -18,9 +18,14 @@ import { estimateKey, getMaiaShares, MaiaEstimate } from './maia';
 // Maia's estimate (`maia.ts`): the finder reads one `ReplySource` at a time,
 // the lesson list both at once.
 
-/** The replies the explorer's counts give (`explorerReplies`). */
-const queryExplorerReplies = new Query(ExplorerCounts, (counts) =>
-  explorerReplies(counts.position, counts),
+/**
+ * The replies the explorer's counts give (`explorerReplies`). Its schema is an
+ * object since Data Client keeps a query's result only then: the finder reads
+ * every position again at each change of the store.
+ */
+const queryExplorerReplies = new Query(
+  { counts: ExplorerCounts },
+  ({ counts }) => counts && explorerReplies(counts.position, counts),
 );
 
 /** The replies Maia's estimate gives (`maiaReplies`). */
