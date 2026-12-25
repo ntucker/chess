@@ -92,7 +92,7 @@ function review(
     practice = true,
   }: Shown = {},
 ): ReviewView {
-  const at: ReviewScreen = { ...startReview(''), ...screen, ply };
+  const at: ReviewScreen = { ...startReview('', ply), ...screen };
   const isAt = (line: readonly string[], plies: readonly number[]) =>
     plies.includes(line.length) && startsWith(LINE, line);
   const searches: Searches = {
@@ -286,16 +286,19 @@ describe('ReviewPanel', () => {
     );
   });
 
-  it('keeps Next moment disabled with no moment left to visit', () => {
-    render(review(3, [0, 1, 2, 3]), (host) => {
-      expect(button(host, /Next moment/)?.getAttribute('aria-disabled')).toBe('true');
-    });
-  });
-
   /** The panel of White's review, at 2.Qh5, a mistake. */
   const asWhite = (view: ReviewView) => (
     <ReviewPanel eyebrow="Review" learner="white" names={sideNames('white')} review={view} />
   );
+
+  it('keeps Next moment disabled with no moment left to visit', () => {
+    const disabled = (host: HTMLElement) =>
+      button(host, /Next moment/)?.getAttribute('aria-disabled') === 'true';
+    const at = (ply: number) => review(ply, [0, 1, 2, 3], {}, { learner: 'white' });
+    render(at(2), (host) => expect(disabled(host)).toBe(false), asWhite(at(2)));
+    // At the one moment, on opening the review there.
+    render(at(3), (host) => expect(disabled(host)).toBe(true), asWhite(at(3)));
+  });
 
   it("hides Stockfish's moves at the learner's mistake, and offers Retry and Show best", () => {
     const retry = jest.fn();
