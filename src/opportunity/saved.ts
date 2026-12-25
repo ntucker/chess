@@ -84,9 +84,13 @@ export const savedOutline = (setup: SavedSetup): GuideOutline =>
   );
 const outlines = new WeakMap<SavedSetup, Map<string, GuideOutline>>();
 
-/** `guide`, `setup`'s, with no `cause` where its measure found that it traps nothing: a mistake there wins nothing. */
-const withTrap = <T extends GuideOutline>({ measured, trapped }: SavedSetup, guide: T): T =>
-  measured && !trapped ? { ...guide, cause: undefined } : guide;
+/** Whether `setup`'s measure found that it traps nothing: a mistake there, if any, wins nothing. */
+const isCleared = ({ measured, trapped }: Pick<SavedSetup, 'measured' | 'trapped'>) =>
+  measured && !trapped;
+
+/** `guide`, `setup`'s, with no `cause` where its measure cleared it. */
+const withTrap = <T extends GuideOutline>(setup: SavedSetup, guide: T): T =>
+  isCleared(setup) ? { ...guide, cause: undefined } : guide;
 
 /**
  * The set-up estimate's `setup` (`estimateSetups`, run from `from`, the moves
@@ -271,9 +275,8 @@ function readSetup(value: unknown): SavedSetup[] {
   const pos = START.clone();
   if (!line.every((uci) => playMove(pos, uci))) return [];
   const read = readLines(lines, pos, 0);
-  // Only a measure that found no trap leaves none (`withMeasure`).
-  const refuted = measured && !trapped && !gain;
-  if (!read || !(refuted || holdsMistake(read))) return [];
+  // Only a measure that cleared it leaves none (`withMeasure`).
+  if (!read || !(holdsMistake(read) || isCleared({ measured, trapped }))) return [];
   return [{ line, source, reach, trapped, gain, lines: read, measured }];
 }
 
