@@ -2,7 +2,7 @@ import { describe, expect, it } from '@jest/globals';
 
 import type { Lesson, LessonMove, LessonPosition } from './lesson';
 import { keyAfter, SAMPLE, uci, uciLine } from './lesson.fixture';
-import { markedMoves, mistakeLine } from './mistakes';
+import { markedMoves, mistakeLine, withPlayedLines } from './mistakes';
 
 const at = (moves: LessonMove[]): LessonPosition => ({ variation: 'caro-kann', moves });
 const BA6 = { uci: uci('e4', 'e5', 'Ba6'), mistake: { verdict: 'losesMaterial' as const } };
@@ -84,6 +84,41 @@ describe('mistakeLine', () => {
     expect(mistakeLine(shuffle, keyAfter('e4', 'e5'), nf3)).toEqual(
       uciLine('e4', 'e5', 'Nf3', 'Nf6', 'Ng1', 'Ng8').slice(2),
     );
+  });
+});
+
+describe('withPlayedLines', () => {
+  const BXA6_NF3 = ['e4', 'e5', 'Ba6', 'bxa6', 'Nf3'];
+  const stored = { ...BA6, mistake: { ...BA6.mistake, line: uciLine(...BXA6_NF3).slice(3) } };
+  /** 2.Ba6?'s line, stored as 2…bxa6 3.Nf3, once cut to a tree of `afterBa6`, then `afterBxa6`. */
+  const playedLine = (afterBa6: LessonMove[], ...afterBxa6: string[]) => {
+    const cut = withPlayedLines(
+      lesson(afterBa6, stored, {
+        [keyAfter(...BXA6_NF3.slice(0, -1))]: at(afterBxa6.map((move) => ({ uci: move }))),
+      }),
+    );
+    const { moves } = cut.positions[keyAfter('e4', 'e5')];
+    return lineOf(
+      cut,
+      moves.find(({ uci }) => uci === BA6.uci),
+    );
+  };
+
+  it("keeps a line the lesson plays to its end, not the choice rule's", () => {
+    expect(playedLine([NXA6, BXA6], uci(...BXA6_NF3))).toEqual(uciLine(...BXA6_NF3).slice(2));
+  });
+
+  it('cuts a line at the first move the lesson lacks', () => {
+    const d4 = uci(...BXA6_NF3.slice(0, -1), 'd4');
+    expect(playedLine([NXA6, BXA6], d4)).toEqual([BA6.uci, BXA6.uci]);
+  });
+
+  it("takes the choice rule's line where the lesson lacks the stored answer", () => {
+    expect(playedLine([NXA6])).toEqual([BA6.uci, NXA6.uci]);
+  });
+
+  it('keeps the stored line where nothing answers the mistake', () => {
+    expect(playedLine([])).toEqual(uciLine(...BXA6_NF3).slice(2));
   });
 });
 

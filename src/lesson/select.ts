@@ -195,6 +195,16 @@ function rareLast(rows: readonly Candidate[]): Candidate[] {
 export const guideMove = (lesson: Lesson, key: PositionKey, uci: Uci): LessonMove | undefined =>
   lesson.positions[key]?.moves.find((move) => move.uci === uci);
 
+/** The index of the first of `moves` from `pos` that isn't a guide move where it is played, if any. */
+export function offGuide(lesson: Lesson, pos: Chess, moves: readonly Uci[]): number | undefined {
+  const at = pos.clone();
+  for (const [n, uci] of moves.entries()) {
+    if (!guideMove(lesson, positionKey(at), uci)) return n;
+    playMove(at, uci);
+  }
+  return undefined;
+}
+
 /**
  * `move`'s label where the lesson books it: the guide's book move, or an
  * opportunity's (`found`, or `guided` where an opened opportunity plays it).
