@@ -155,14 +155,14 @@ describe('opportunityGuide', () => {
   it("shares the opponent move before it from the lesson's own start", () => {
     // The Stafford from 4...dxc6 on, where 5.d3 is the first move.
     const later: Lesson = { ...SHIPPED, start: makeFen(positionAfter(...START).toSetup()) };
-    const at = SHIPPED.positions[keyAfter(...START)];
-    const d3 = at.moves.find((move) => move.uci === uci(...START, 'd3'))!;
+    const entry = SHIPPED.positions[keyAfter(...START)];
+    const d3 = entry.moves.find((move) => move.uci === uci(...START, 'd3'))!;
     const key = keyAfter(...BC5);
     expect(opportunityGuide(later, key, BAND_1400)!.before).toEqual({
       uci: d3.uci,
       san: 'd3',
       ply: 1,
-      share: bandShare(at, BAND_1400)(d3),
+      share: bandShare(entry, BAND_1400)(d3),
     });
   });
 

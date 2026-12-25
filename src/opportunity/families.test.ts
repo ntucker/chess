@@ -139,6 +139,15 @@ describe('trapFamilies', () => {
     expect(trap.members.map(({ answer }) => answer)).toEqual(['a1d1']);
   });
 
+  it('groups answers to one square by the piece that plays them', () => {
+    const setup = positionKey(parsePosition('4k3/8/8/8/8/8/1N4K1/R7 b - - 0 1')!);
+    const lines = ['a1d1', 'b2d1'].map((answer) => ({ uci: 'e8d8', share: 1, cost: 1, answer }));
+    const groups = answerGroups(
+      lines.map((line) => ({ setup, line: [], lines: [line], reach: 1 })),
+    );
+    expect(groups.map(({ answer }) => answer.role)).toEqual(['rook', 'knight']);
+  });
+
   it("lists each family's members the likeliest reached first", () => {
     for (const { members } of FAMILIES) {
       const reach = members.map(({ reach }) => reach ?? -1);
