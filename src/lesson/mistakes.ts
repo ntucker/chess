@@ -223,9 +223,10 @@ export function withLinesOf(lesson: Lesson, intended: Lesson): Lesson {
 
 /**
  * `lesson`, cut from another (`guideWalk`) so that it may lack moves of its marks'
- * stored lines, with each such line cut to the moves it plays. A mark whose
- * stored answer it lacks takes the guide's choice rule's line, or keeps the
- * stored one where nothing answers the mark.
+ * stored lines, with each such line cut to the moves it plays. A line needs an
+ * answer to the mark, or the mark cues nothing: where `lesson` lacks the stored
+ * one, the guide's choice rule gives the line, and where nothing answers the
+ * mark, the stored line stays whole.
  */
 export function withPlayedLines(lesson: Lesson): Lesson {
   return {
@@ -233,9 +234,9 @@ export function withPlayedLines(lesson: Lesson): Lesson {
     positions: mapMoves(lesson, (move, key) => {
       if (!move.mistake?.line) return move;
       const stored = mistakeLine(lesson, key, move);
-      const off = offGuide(lesson, readPositionKey(key)!, stored);
-      if (off === undefined) return move;
-      const line = off > 1 ? stored.slice(0, off) : guideLine(lesson, key, move.uci);
+      const played = offGuide(lesson, readPositionKey(key)!, stored);
+      if (played === undefined) return move;
+      const line = played > 1 ? stored.slice(0, played) : guideLine(lesson, key, move.uci);
       return line.length > 1 ? fitLine(lesson, key, move, line) : move;
     }),
   };
