@@ -13,19 +13,13 @@ import type { LessonIndex } from '@/lesson/openings';
 export function registered(source: string, id: string): string {
   const key = /^[A-Za-z_$][\w$]*$/.test(id) ? id : `'${id}'`;
   if (source.includes(`\n  ${key}:`)) return source;
-  const entry = `  ${key}: () => import('@/assets/lessons/${id}.json'),\n`;
+  const entry = `  ${key}: () => import('@/assets/lessons/${id}.lesson'),\n`;
   const updated = source.replace(/(export const LESSONS = \{\n(?:.*\n)*?)(\};)/, `$1${entry}$2`);
   if (updated === source) throw new Error('Could not find LESSONS in the lesson registry');
   return updated;
 }
 
-/**
- * What tsc reads in place of a lesson file, from `<id>.d.json.ts` beside it
- * (tsconfig `allowArbitraryExtensions`; why: assets/lessons/README.md).
- */
-export const LESSON_DECLARATION = 'declare const lesson: unknown;\nexport default lesson;\n';
-
-/** The lesson in the JSON file `path`, checked as `readLesson` checks it. */
+/** The lesson in the file `path` (JSON), checked as `readLesson` checks it. */
 export const readLessonFile = (path: string) => readLesson(JSON.parse(readFileSync(path, 'utf8')));
 
 /** The ids the lesson index `file` (assets/lessons/index.json) lists, in its order. */
@@ -33,7 +27,8 @@ const indexedIds = (file: string): string[] =>
   existsSync(file) ? Object.keys(JSON.parse(readFileSync(file, 'utf8'))) : [];
 
 /** Lesson `id`, read from its file beside the lesson index `file`. */
-const readIndexed = (file: string, id: string) => readLessonFile(join(dirname(file), `${id}.json`));
+const readIndexed = (file: string, id: string) =>
+  readLessonFile(join(dirname(file), `${id}.lesson`));
 
 /** The lessons the lesson index `file` lists, in its order, read from the files beside it. */
 export const indexedLessons = (file: string) => indexedIds(file).map((id) => readIndexed(file, id));

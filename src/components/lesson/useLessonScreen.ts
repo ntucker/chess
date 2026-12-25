@@ -53,6 +53,7 @@ import { describeOpponent, isMaia, type Opponent } from '@/opponent/opponent';
 import type { Mark } from '@/progress/progress';
 import { getLichessSignedIn } from '@/resources/accounts';
 import { getLesson, LessonIndexContext, type LessonId } from '@/resources/lesson';
+import { LESSONS_DOWNLOAD } from '@/resources/lessonData';
 import { saveSetup, unsaveSetup, useSavedSetups } from '@/resources/savedSetups';
 import {
   opportunityHref,
@@ -354,19 +355,19 @@ export function useLessonScreen({
     shareTip: shareSource(lesson, opponent),
     replyShareTip: openedSetup?.source && sourceShares(openedSetup.source),
   };
-  // Pointing at an opening, or picking up a piece that plays one, starts
-  // loading its lesson, so playing it needn't wait. A failure shows once the
-  // opening is picked.
-  const load = (lessonId: LessonId) => {
-    ctrl.fetchIfStale(getLesson, lessonId);
+  // Where lessons download, pointing at an opening, or picking up a piece that
+  // plays one, starts loading its lesson, so playing it needn't wait. A
+  // failure shows once the opening is picked.
+  const loadAhead = (lessons: () => readonly LessonId[]) => {
+    if (LESSONS_DOWNLOAD) lessons().forEach((lessonId) => ctrl.fetchIfStale(getLesson, lessonId));
   };
   const pointCandidate = (uci: Uci, time?: number) => {
-    openings(uci).forEach(load);
+    loadAhead(() => openings(uci));
     pointRow(uci, time);
   };
   const onDrag: typeof board.onDrag = (drag) => {
     // Each report repeats the request, which fetchIfStale makes free.
-    if (picking && drag) lessonsFrom(index, learner, shownLine, drag.from).forEach(load);
+    if (picking && drag) loadAhead(() => lessonsFrom(index, learner, shownLine, drag.from));
     board.onDrag?.(drag);
   };
 

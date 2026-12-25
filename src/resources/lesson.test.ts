@@ -1,16 +1,19 @@
-import { describe, expect, it } from '@jest/globals';
+import { describe, expect, it, jest } from '@jest/globals';
 import { makeSan } from 'chessops/san';
 import { parseUci } from 'chessops/util';
 
+import { readAsset } from '@/files/readAsset';
 import { NAMED_MOVE } from '@/game/notation';
 import { parsePosition, positionKey } from '@/game/replay';
 import { checkLesson } from '@/lesson/check';
 import type { Lesson } from '@/lesson/lesson';
-import { readShippedLesson, shippedIds } from '@/lesson/lesson.fixture';
+import { readShippedLesson, SAMPLE, shippedIds } from '@/lesson/lesson.fixture';
 import { markedMoves, markId } from '@/lesson/mistakes';
 import { lessonIndex, meets } from '@/lesson/openings';
 
-import { LESSON_INDEX, type LessonId, LESSONS } from './lesson';
+import { getLesson, LESSON_INDEX, type LessonId, LESSONS } from './lesson';
+
+jest.mock('@/files/readAsset', () => ({ readAsset: jest.fn() }));
 
 /** The moves played on some line from the lesson's start to each position, in SAN without check marks. */
 function playedBefore(lesson: Lesson): Map<string, Set<string>> {
@@ -111,5 +114,16 @@ describe('shipped lessons', () => {
       for (const b of lines)
         if (a !== b && a.side === b.side)
           expect({ a, b, meets: meets(a.moves, b.moves) }).toMatchObject({ meets: false });
+  });
+});
+
+describe('getLesson on Android', () => {
+  it('reads the lesson from the asset its import() names', async () => {
+    const asset = 7;
+    jest.spyOn(LESSONS, 'caro-kann').mockResolvedValueOnce({ default: asset });
+    const text = async () => JSON.stringify(SAMPLE);
+    jest.mocked(readAsset).mockResolvedValueOnce({ text } as Awaited<ReturnType<typeof readAsset>>);
+    expect(await getLesson('caro-kann')).toEqual(SAMPLE);
+    expect(readAsset).toHaveBeenCalledWith(asset);
   });
 });
