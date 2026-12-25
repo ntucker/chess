@@ -21,6 +21,6 @@ export const pillShadow = ({ semantic }: Theme): ViewStyle => ({
   shadowOpacity: semantic.shadow.raised.opacity,
   shadowRadius: 6,
   shadowOffset: { width: 0, height: 2 },
-  // Android draws its shadow from this alone.
+  // What Android draws the shadow from, in place of the radius and offset.
   elevation: 2,
 });
