@@ -59,6 +59,9 @@ const board = (props: Partial<BoardProps> = {}): BoardProps => ({
   ...props,
 });
 
+/** The lesson's arrow for ...c6. */
+const ARROW: Drawing[] = [{ kind: 'arrow', from: 'c7', to: 'c6', tone: 'main' }];
+
 let root: Root;
 beforeEach(() => {
   size = 320;
@@ -194,7 +197,7 @@ describe('a board covered while chessground has a redraw queued', () => {
       [{ kind: 'badge', square: 'e4', quality: 'best' }],
       'svg.cg-custom-svgs g[transform]',
     ],
-    ['the lesson', [{ kind: 'arrow', from: 'c7', to: 'c6', tone: 'main' }], 'svg.cg-shapes line'],
+    ['the lesson', ARROW, 'svg.cg-shapes line'],
   ])('draws nothing at NaN in %s, and draws again once uncovered', async (_, drawings, drawn) => {
     act(() => root.render(<Board {...board()} />));
     frame();
@@ -220,17 +223,12 @@ describe('a board covered while chessground has a redraw queued', () => {
 });
 
 describe('a board with no size', () => {
-  const ARROW: Drawing[] = [{ kind: 'arrow', from: 'c7', to: 'c6', tone: 'main' }];
   const arrows = () => document.querySelectorAll('svg.cg-shapes line').length;
   /** Where chessground placed the piece on `square`. */
   const placed = (square: string) =>
     [...document.querySelectorAll<PieceNode>('cg-board piece')].find(
       (piece) => piece.cgKey === square,
     )?.style.transform;
-  /** A screen covers the board: it has no size, and its observers hear of it a frame later. */
-  const cover = () => {
-    size = 0;
-  };
   /** The page scrolls or the window resizes, so chessground measures again when it next draws. */
   const scroll = () => act(() => void document.dispatchEvent(new Event('scroll')));
 
@@ -239,7 +237,8 @@ describe('a board with no size', () => {
     frame();
     // The arrow is drawn on a frame still to come.
     act(() => root.render(<Board {...board({ drawings: ARROW })} />));
-    cover();
+    // Covered: its observers hear of the lost size only after the next frame.
+    size = 0;
     scroll();
     frame();
     expect(nans()).toEqual([]);
@@ -291,6 +290,7 @@ describe('a board with no size', () => {
     ['no size', 0, 0],
     ['no height yet', 320, 0],
   ])('draws its arrows square when made with %s', (_, width, height) => {
+    const measured = Element.prototype.getBoundingClientRect;
     Element.prototype.getBoundingClientRect = () => new DOMRect(0, 0, width, height);
     act(() => root.render(<Board {...board({ drawings: ARROW })} />));
     frame();
@@ -301,7 +301,7 @@ describe('a board with no size', () => {
       '-2.5',
       '-1.5',
     ]);
-    Element.prototype.getBoundingClientRect = () => new DOMRect(0, 0, size, size);
+    Element.prototype.getBoundingClientRect = measured;
     resize(320);
     expect(placed('a1')).toBe('translate(0px,280px)');
   });

@@ -10,15 +10,14 @@ const isSized = ({ width, height }: DOMRectReadOnly) => width > 0 && height > 0;
 const SQUARE = { left: 0, top: 0, width: 8, height: 8 } as DOMRectReadOnly;
 
 /**
- * Has `board` measure itself as a square while its element has no size. A
- * screen left underneath another stays mounted but hidden, and a web view
- * still laying out has no height: chessground would draw its arrows there at
- * NaN. With a square it draws them as they will show, since they only follow
- * the board's proportions, and its own resize observer places the pieces
- * again once the board has a size. It leaves out a piece still sliding, which
- * a frame places before the observer runs, so once the element around the
- * board has a size, that one counts. Chessground measures through
- * `state.dom`, and makes a new one each time the board turns around.
+ * Has `board` measure itself as a square while its element has no size, where
+ * chessground would draw its arrows at NaN: under a covering screen, or in a
+ * web view still laying out. Arrows only follow the board's proportions, so on
+ * a square they come out as they will show, and chessground's own resize
+ * observer places the pieces again once the board has a size. A frame places a
+ * piece still sliding before that observer runs, so once the element around
+ * the board has a size, that one counts. It wraps `state.dom`, which
+ * chessground makes anew each time the board turns around.
  */
 export function measureUnsizedAsSquare({ state }: Api) {
   const withSquare = (dom: Dom) => {
