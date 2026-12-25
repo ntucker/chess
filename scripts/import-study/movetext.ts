@@ -1,3 +1,4 @@
+/** Reading typed or pasted move text, as the report scripts' `--from` takes it. */
 import { Chess } from 'chessops/chess';
 
 import { playMove, recordedMove, sanToUci } from '@/game/replay';

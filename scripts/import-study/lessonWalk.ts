@@ -1,6 +1,7 @@
 /**
  * Walking a lesson: its start, its lines and moves, the positions a learner
- * reaches, and a line's moves in SAN.
+ * reaches, and a line's moves in SAN; and the step such walks take, one move
+ * played on a copy of the position.
  */
 import type { Chess } from 'chessops/chess';
 
@@ -15,9 +16,9 @@ import {
 } from '@/game/replay';
 import type { Lesson, LessonMove, PositionKey, Uci } from '@/lesson/lesson';
 
-import { plyOf } from './text';
+import { nextPly } from './text';
 
-/** The lesson's start position, which the checker has read. */
+/** The lesson's start position, one a study was read from. */
 export const startOf = (lesson: Lesson): Chess => parsePosition(lesson.start)!;
 
 /** The first line (UCI) found to each position the lesson reaches, and the position. */
@@ -81,7 +82,7 @@ export function* allMoves<I>(lesson: Lesson<I>): Generator<{
   }
 }
 
-/** A copy of `pos` after the legal move `uci`. */
+/** A copy of `pos` after the legal move `uci`: a lesson holds only moves read or found by playing them. */
 export const played = (pos: Chess, uci: Uci): Chess => playUnchecked(pos.clone(), uci);
 
 export const san = (pos: Chess, uci: Uci) => playMove(pos.clone(), uci)!.san;
@@ -92,7 +93,4 @@ export function sans(lesson: Lesson, line: readonly Uci[]): string {
 }
 
 /** The number of the lesson's first move as a ply (1 is White's first move). */
-export function startPly(lesson: Lesson): number {
-  const start = startOf(lesson);
-  return plyOf(start.fullmoves, start.turn === 'black');
-}
+export const startPly = (lesson: Lesson) => nextPly(startOf(lesson));
