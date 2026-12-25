@@ -7,7 +7,7 @@ import {
   View,
 } from 'react-native';
 
-import { hoversControl } from '@/board/pointer';
+import { hoversControl } from '@/pointing';
 import { reload } from '@/files/newVersion';
 import { describeOpponent } from '@/opponent/opponent';
 import { type DownloadFailure, useFullStockfishDownload } from '@/resources/download';

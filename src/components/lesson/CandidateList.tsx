@@ -26,7 +26,7 @@ import type { PositionKey, Uci } from '@/lesson/lesson';
 import type { TrapStep } from '@/lesson/opportunityGuide';
 import { bookLabel, type Candidate, type LiveShares, replyShare, rowShare } from '@/lesson/select';
 import { sourceShares } from '@/opportunity/saved';
-import { hovers, keyboardFocused } from '@/board/pointer';
+import { hovers, keyboardFocused } from '@/pointing';
 import { Eyebrow, useLabelled } from '@/components/Eyebrow';
 import { Notation } from '@/components/Notation';
 import { chanceText, type EngineVerdict, lostPercent, shareText } from '@/analysis/quality';

@@ -1,13 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import type { PieceNode } from '@lichess-org/chessground/types';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 
 import type { Drawing } from '@/board/drawing';
 import { endingExamples } from '@/board/endingExamples';
+import type { BoardProps } from '@/board/props';
 import { gameEnding } from '@/game/ending';
 import { lastPosition } from '@/game/replay';
 
-import Board, { type BoardProps } from './Board';
+import Board from './Board';
 
 // Chessground in jsdom, with the browser's parts it needs played by hand: the
 // board's size, ResizeObserver (chessground's observer was made first, so it
@@ -15,7 +17,7 @@ import Board, { type BoardProps } from './Board';
 let size = 320;
 const frames = new Map<number, FrameRequestCallback>();
 let lastFrame = 0;
-const observers: ResizeObserverCallback[] = [];
+const observers = new Set<ResizeObserverCallback>();
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 /** Runs the frames asked for so far, late enough to finish any slide. */
@@ -61,19 +63,21 @@ let root: Root;
 beforeEach(() => {
   size = 320;
   frames.clear();
-  observers.length = 0;
+  observers.clear();
   window.requestAnimationFrame = (callback) => {
     frames.set(++lastFrame, callback);
     return lastFrame;
   };
   window.cancelAnimationFrame = (id) => frames.delete(id ?? 0);
   window.ResizeObserver = class {
-    constructor(callback: ResizeObserverCallback) {
-      observers.push(callback);
+    constructor(private readonly callback: ResizeObserverCallback) {
+      observers.add(callback);
     }
     observe() {}
     unobserve() {}
-    disconnect() {}
+    disconnect() {
+      observers.delete(this.callback);
+    }
   };
   Element.prototype.getBoundingClientRect = () => new DOMRect(0, 0, size, size);
   root = createRoot(document.body.appendChild(document.createElement('div')));
@@ -101,6 +105,10 @@ describe('a board drawing its first position', () => {
     expect(drawn).toBe(0);
     wait(1);
     expect(drawn).toBe(1);
+    // Nor again when it is covered and comes back.
+    resize(0);
+    resize(320);
+    frame();
     frame();
     wait(1000);
     expect(drawn).toBe(1);
@@ -208,6 +216,24 @@ describe('a board covered while chessground has a redraw queued', () => {
     frame();
     expect(nans()).toEqual([]);
     expect(document.querySelector(drawn)).not.toBeNull();
+  });
+});
+
+describe('a board given a new position while covered', () => {
+  const squares = () =>
+    [...document.querySelectorAll<PieceNode>('cg-board piece')].map((piece) => piece.cgKey);
+
+  it('takes it once uncovered', () => {
+    act(() => root.render(<Board {...board()} />));
+    frame();
+    resize(0);
+    act(() => root.render(<Board {...board({ fen: AFTER_E4, turnColor: 'black' })} />));
+    frame();
+    expect(squares()).toContain('e2');
+    resize(320);
+    frame();
+    expect(squares()).toContain('e4');
+    expect(squares()).not.toContain('e2');
   });
 });
 
