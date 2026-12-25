@@ -177,6 +177,19 @@ describe('keeperOfRows', () => {
     expect(view.scrollTop).toBe(270);
   });
 
+  it('asks again for the offset a row kept since fits at too', () => {
+    const { view, row } = pane(0, 500);
+    const keeper = keeperOfRows(0);
+    keeper.attach(view);
+    keeper.show(row(550));
+    expect(view.scrollTop).toBe(80);
+    // Cut short, at an offset that cuts off a second row, which fits at the first's.
+    view.scrollTop = 40;
+    keeper.show(row(540));
+    jest.runAllTimers();
+    expect(view.scrollTop).toBe(80);
+  });
+
   it('leaves the view to a drag that starts before it asks again', () => {
     const { view, row } = pane(500, 200);
     const keeper = keeperOfRows(FADE);

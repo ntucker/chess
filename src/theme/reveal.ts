@@ -128,18 +128,14 @@ export function keeperOfRows(fade: number, around?: RowShower, live = false): Ke
    * of the first.
    */
   const askAgain = () => {
-    stopAsking();
+    if (settling !== undefined) cancelAnimationFrame(settling);
     settling = requestAnimationFrame(() => {
-      // A scroll view around it or inside it may have let the row go since.
+      // Not once the row was let go; a row kept since was shown where this scroll goes.
       if (kept?.keeping.live) view?.scrollTo({ y: top, animated: false });
       settling = requestAnimationFrame(() => {
         settling = undefined;
       });
     });
-  };
-  const stopAsking = () => {
-    if (settling !== undefined) cancelAnimationFrame(settling);
-    settling = undefined;
   };
   /**
    * `row` where the scroll asked for takes it: a native scroll applies a
@@ -178,7 +174,6 @@ export function keeperOfRows(fade: number, around?: RowShower, live = false): Ke
   const letGo = () => {
     if (kept) kept.keeping.live = false;
     kept = undefined;
-    stopAsking();
   };
   return {
     show: (row) => {
