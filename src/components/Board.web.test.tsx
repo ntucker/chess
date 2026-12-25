@@ -17,7 +17,7 @@ import Board from './Board';
 let size = 320;
 const frames = new Map<number, FrameRequestCallback>();
 let lastFrame = 0;
-const observers: ResizeObserverCallback[] = [];
+const observers = new Set<ResizeObserverCallback>();
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 /** Runs the frames asked for so far, late enough to finish any slide. */
@@ -63,19 +63,21 @@ let root: Root;
 beforeEach(() => {
   size = 320;
   frames.clear();
-  observers.length = 0;
+  observers.clear();
   window.requestAnimationFrame = (callback) => {
     frames.set(++lastFrame, callback);
     return lastFrame;
   };
   window.cancelAnimationFrame = (id) => frames.delete(id ?? 0);
   window.ResizeObserver = class {
-    constructor(callback: ResizeObserverCallback) {
-      observers.push(callback);
+    constructor(private readonly callback: ResizeObserverCallback) {
+      observers.add(callback);
     }
     observe() {}
     unobserve() {}
-    disconnect() {}
+    disconnect() {
+      observers.delete(this.callback);
+    }
   };
   Element.prototype.getBoundingClientRect = () => new DOMRect(0, 0, size, size);
   root = createRoot(document.body.appendChild(document.createElement('div')));
@@ -103,6 +105,10 @@ describe('a board drawing its first position', () => {
     expect(drawn).toBe(0);
     wait(1);
     expect(drawn).toBe(1);
+    // Nor again when it is covered and comes back.
+    resize(0);
+    resize(320);
+    frame();
     frame();
     wait(1000);
     expect(drawn).toBe(1);

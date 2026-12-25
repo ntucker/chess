@@ -30,10 +30,13 @@ export function watchPick<S extends string>(
 ): PickWatch<S> {
   let before: S | undefined;
   const onDown = ({ isPrimary, buttons, shiftKey, clientX, clientY }: PointerEvent) => {
+    // Chessground ignores a second finger, which can land before it has
+    // reported the first one's press.
+    if (!isPrimary) return;
     before = picked();
-    // Chessground plays a move only for one finger or the left button alone,
-    // without shift, which draws an arrow instead.
-    if (isPrimary && buttons === 1 && !shiftKey) onMovePress(before, clientX, clientY);
+    // It plays a move only for a finger or the left button alone, without
+    // shift, which draws an arrow instead.
+    if (buttons === 1 && !shiftKey) onMovePress(before, clientX, clientY);
   };
   board.addEventListener('pointerdown', onDown, { capture: true });
   return {

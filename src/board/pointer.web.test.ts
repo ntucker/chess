@@ -15,7 +15,9 @@ describe('watchPick', () => {
       () => selected,
       () => {},
     );
-    squares.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    squares.dispatchEvent(
+      Object.assign(new Event('pointerdown', { bubbles: true }), { isPrimary: true }),
+    );
     expect(selected).toBeUndefined();
     expect(pick.beforePress()).toBe('e2');
   });
