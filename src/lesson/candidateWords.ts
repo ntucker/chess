@@ -16,10 +16,17 @@ export interface CandidateWords<Id extends string = string> {
   readonly heading: { readonly heading: string; readonly owner?: string };
   /** Where the openings are picked, the lessons a move leads to. */
   readonly openings: (uci: Uci) => Id[];
-  /** Where a guide row leads: another lesson, another line, or out of the guide. */
+  /** Where the guide's rows lead: another lesson, another line, or out of the guide. */
+  readonly inGuide: Leads;
+  /** Where the rows of a list past the guide's moves lead: back into it. */
+  readonly offGuide: Leads;
+}
+
+/** Where a list's rows lead (`CandidateList`). */
+interface Leads {
   readonly leadsTo: (candidate: Candidate) => string | undefined;
-  /** Where a move past the guide's leads back into it. */
-  readonly rejoins: (candidate: Candidate) => string | undefined;
+  /** Whether a compact list says so too: where the openings are picked, and past the guide, whose moves no idea card names. */
+  readonly leadsAlways: boolean;
 }
 
 /**
@@ -51,6 +58,17 @@ export function candidateWords<Id extends string>({
   const shortName = (variation: VariationId) =>
     captionName(lesson.variations[variation].name, picking ? [] : view.variation);
   const variationOf = (candidate: Candidate) => rowVariation(lesson, within?.id, candidate);
+  const leadsTo = (candidate: Candidate) => {
+    const into = openings(candidate.move.uci);
+    if (into.length) return into.map((id) => index[id].title).join(' or ');
+    const variation = variationOf(candidate);
+    if (variation === undefined) return 'Leaves the guide';
+    return variation === within?.id ? undefined : shortName(variation);
+  };
+  const rejoins = (candidate: Candidate) => {
+    const variation = variationOf(candidate);
+    return variation === undefined ? undefined : `Rejoins ${shortName(variation)}`;
+  };
   return {
     heading: !view.learnerToMove
       ? { heading: rivalMoves, owner: colorName(opposite(lesson.side)) }
@@ -58,16 +76,7 @@ export function candidateWords<Id extends string>({
         ? { heading: 'Your candidates', owner: undefined }
         : { heading: 'candidates', owner: colorName(lesson.side) },
     openings,
-    leadsTo: (candidate) => {
-      const into = openings(candidate.move.uci);
-      if (into.length) return into.map((id) => index[id].title).join(' or ');
-      const variation = variationOf(candidate);
-      if (variation === undefined) return 'Leaves the guide';
-      return variation === within?.id ? undefined : shortName(variation);
-    },
-    rejoins: (candidate) => {
-      const variation = variationOf(candidate);
-      return variation === undefined ? undefined : `Rejoins ${shortName(variation)}`;
-    },
+    inGuide: { leadsTo, leadsAlways: picking },
+    offGuide: { leadsTo: rejoins, leadsAlways: true },
   };
 }

@@ -6,7 +6,15 @@ import { createRoot, type Root } from 'test-renderer';
 import { InFront } from '@/context/inFront';
 import type { Analysis } from '@/evaluation/evaluation';
 import type { Lesson } from '@/lesson/lesson';
-import { ADVANCE, SAMPLE, uciLine, WITH_RARE } from '@/lesson/lesson.fixture';
+import {
+  ADVANCE,
+  readShippedLesson,
+  SAMPLE,
+  uci,
+  uciLine,
+  WITH_RARE,
+} from '@/lesson/lesson.fixture';
+import { BC5 } from '@/lesson/opportunityGuide.fixture';
 import { AnalysisManager, movesSearch } from '@/resources/analysis';
 import { getProgress } from '@/resources/progress';
 import { giveUp, storeAnalysis } from '@/resources/analysis.fixture';
@@ -34,16 +42,17 @@ function Reviewed(props: {
   readonly guessed?: boolean;
   readonly opensAt?: number;
   readonly practice?: boolean;
+  readonly learner?: 'white' | 'black';
 }) {
   controllers.push(useController());
-  reviews.push(useReview({ practice: true, ...props, learner: 'black' }));
+  reviews.push(useReview({ practice: true, learner: 'black', ...props }));
   return null;
 }
 
 const render = (
   active = true,
   moves = MOVES,
-  guide?: { lesson?: Lesson; opensAt?: number; guessed?: boolean; practice?: boolean },
+  guide?: Omit<Parameters<typeof Reviewed>[0], 'moves'>,
 ) =>
   act(async () => {
     root ??= createRoot();
@@ -290,6 +299,54 @@ describe('useReview', () => {
     await finalOf(moves, 6, [first, 0.5], [second, 0.3]);
     expect(listed()?.verdicts?.get(first)?.quality).toBe('best');
     expect(listed()?.verdicts?.get(second)?.quality).toBe('blunder');
+  });
+
+  it("says what the guide's moves do for the opportunities, and lists and judges those moves", async () => {
+    // The Stafford's 6.Be2: 6...Ng4 keeps its trap, though the guide lists only 6...h5.
+    const lesson = readShippedLesson('stafford');
+    const moves = uciLine(...BC5, 'Be2', 'h5');
+    await render(true, moves, { lesson, opensAt: moves.length, practice: false });
+    const ng4 = uci(...BC5, 'Be2', 'Ng4');
+    const { list } = reviews.at(-1)!.theory!;
+    expect(list?.candidates.map(({ san }) => san)).toEqual(['h5']);
+    expect(list?.stepRows.map(({ move }) => move.uci)).toEqual([ng4]);
+    expect(list?.steps?.get(ng4)?.kind).toBe('answer');
+    for (const [n, played] of [...moves, 'a2a3'].entries()) await finalOf(moves, n, [played, 0.5]);
+    expect(searched.at(-1)).toBe(searchedAs(moves.slice(0, -1), [ng4]));
+  });
+
+  it("names the answer to the opponent's mistake only once the review shows it", async () => {
+    // The Stafford's 6.Bg5 is a mistake 6...Nxe4 punishes; Black missed it.
+    const lesson = readShippedLesson('stafford');
+    const moves = uciLine(...BC5, 'Bg5', 'h6');
+    const stepOf = () => reviews.at(-1)!.theory!.list!.steps?.get(uci(...BC5, 'Bg5'));
+    await render(true, moves, { lesson, opensAt: BC5.length + 1 });
+    expect(stepOf()).toBeUndefined();
+    await finalOf(moves, moves.length - 1, ['f6e4', 0.7]);
+    expect(stepOf()).toBeUndefined();
+    await act(async () => reviews.at(-1)!.goto(moves.length));
+    await act(async () => reviews.at(-1)!.showAnswer());
+    await act(async () => reviews.at(-1)!.goto(moves.length - 1));
+    expect(stepOf()).toMatchObject({ kind: 'reply', answer: { san: 'Nxe4' } });
+  });
+
+  it('leaves out the row of a move only a trap lists while its answer is hidden', async () => {
+    // The Stafford's 6.Be2 Ng4 7.O-O, off the guide, which 7...h5 punishes; Black missed it.
+    const lesson = readShippedLesson('stafford');
+    const moves = uciLine(...BC5, 'Be2', 'Ng4', 'O-O', 'a6');
+    await render(true, moves, { lesson, opensAt: moves.length - 1 });
+    expect(reviews.at(-1)!.theory?.list).toBeUndefined();
+    await act(async () => reviews.at(-1)!.goto(moves.length));
+    await act(async () => reviews.at(-1)!.showAnswer());
+    await act(async () => reviews.at(-1)!.goto(moves.length - 1));
+    expect(reviews.at(-1)!.theory?.list?.stepRows.map(({ san }) => san)).toEqual(['O-O']);
+  });
+
+  it("names the lesson side's traps as theirs for a learner of the other side", async () => {
+    const lesson = readShippedLesson('stafford');
+    const moves = uciLine(...BC5, 'Be2');
+    await render(true, moves, { lesson, opensAt: moves.length, learner: 'white' });
+    expect(reviews.at(-1)!.theory?.list).toMatchObject({ trapsBy: 'black', owner: 'White' });
   });
 
   it("tries a move other than the game's at the position before a moment still hidden", async () => {

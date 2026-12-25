@@ -392,11 +392,11 @@ export const listsTopMoves = (view: LessonView, mode: LessonMode) =>
 
 /**
  * The rows of a list that Stockfish judges, and the move pointed at or
- * dragged. The lesson's list has opportunity and Stockfish rows too; the
- * review's guide list has only the guide's.
+ * dragged. The lesson's list has Stockfish's rows too, which the review shows
+ * on a card of their own.
  */
-export type JudgedList = Pick<Guidance, 'candidates' | 'rare' | 'verdicts'> &
-  Partial<Pick<Guidance, 'stepRows' | 'top'>> & { readonly pointedMove?: Uci };
+export type JudgedList = Pick<Guidance, 'candidates' | 'stepRows' | 'rare' | 'verdicts'> &
+  Partial<Pick<Guidance, 'top'>> & { readonly pointedMove?: Uci };
 
 /** The lesson's list as `verdictSearch` judges it: the move pointed at is its preview's. */
 export const judgedList = (shown: Guidance): JudgedList => ({
@@ -452,7 +452,7 @@ export function verdictSearch(
 const listedMoves = (shown: JudgedList, rareShown: boolean) =>
   [
     ...shown.candidates,
-    ...(shown.stepRows ?? []),
+    ...shown.stepRows,
     ...(shown.top ?? []),
     ...(rareShown ? shown.rare : []),
   ].map(({ move }) => move.uci);
@@ -483,7 +483,7 @@ function rowSearch(
   // Stockfish rates the guide's rows and the opportunities', whose verdict
   // may still be coming, and its own rows, judged from the board's analysis.
   const guideRows = new Set(
-    [...shown.candidates, ...(shown.stepRows ?? []), ...shown.rare].map(({ move }) => move.uci),
+    [...shown.candidates, ...shown.stepRows, ...shown.rare].map(({ move }) => move.uci),
   );
   const rated = (uci: Uci) => guideRows.has(uci) || verdicts.has(uci);
   // A verdict kept from an earlier search (`stale`) counts as unjudged, so the
