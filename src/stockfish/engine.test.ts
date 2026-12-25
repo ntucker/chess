@@ -79,6 +79,17 @@ describe('Stockfish', () => {
     );
   }, 30_000);
 
+  it('ranks every move it is asked about alone, castling too', async () => {
+    // 1.e4 e5 2.Nf3 Nc6 3.Bc4 Bc5: Bxf7+ loses a bishop, which castling and a3 don't.
+    const line = 'e2e4 e7e5 g1f3 b8c6 f1c4 f8c5'.split(' ');
+    const { lines, final } = await liteStockfish.analysis(line, {
+      only: ['a2a3', 'c4f7', 'e1g1'],
+    });
+    expect(final).toBe(true);
+    expect(lines.map(({ uci }) => uci).sort()).toEqual(['a2a3', 'c4f7', 'e1g1']);
+    expect(lines.at(-1)?.uci).toBe('c4f7');
+  }, 30_000);
+
   it('scores a finished game, with no move', async () => {
     // Fool's mate: White is mated.
     const mated = await liteStockfish.analysis(['f2f3', 'e7e5', 'g2g4', 'd8h4']);

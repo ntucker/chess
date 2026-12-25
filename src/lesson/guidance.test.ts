@@ -2,7 +2,7 @@ import { describe, expect, it } from '@jest/globals';
 
 import type { EngineVerdict, MoveQuality } from '@/analysis/quality';
 import { sanAt } from '@/game/replay';
-import type { SearchState } from '@/resources/analysis';
+import type { AnalysisSearch, MovesSearch, SearchState } from '@/resources/analysis';
 
 import {
   cueActs,
@@ -1299,13 +1299,24 @@ const MISTAKE: EngineVerdict = {
   loss: 0.2,
 };
 
-/** `verdictSearch` on the lesson's list, the move pointed at its preview's (`judgedList`). */
+/**
+ * The row `verdictSearch` searches where it leads, on the lesson's list, the
+ * move pointed at its preview's (`judgedList`), with no search of the rows
+ * together left to run.
+ */
 const searchLesson = (
   list: Guidance,
   rareShown: boolean,
   ready: boolean,
   searchOf: (uci: string) => SearchState,
-) => verdictSearch(judgedList(list), rareShown, ready, searchOf);
+) =>
+  verdictSearch(judgedList(list), {
+    line: [],
+    searches: [],
+    rareShown,
+    ready,
+    stateOf: (_search, [uci]) => searchOf(uci),
+  })?.line[0];
 
 describe('verdictSearch', () => {
   // Black's candidates after the Advance: Bf5 and c5, neither judged yet.
@@ -1315,6 +1326,49 @@ describe('verdictSearch', () => {
   it('waits until the board is ready, and searches the first candidate first', () => {
     expect(searchLesson(at(), false, false, none)).toBeUndefined();
     expect(searchLesson(at(), false, true, none)).toBe('c8f5');
+  });
+
+  it('first runs each search of the rows together that covers one listed, then where a row leads', () => {
+    const view = sampleView(MAIN, { lesson: WITH_RARE });
+    const list = judgedList(
+      guidance({
+        picking: false,
+        view,
+        mode: 'explore',
+        switches: ALL_ON,
+        engine: { verdicts: new Map() },
+      }),
+    );
+    const [first] = list.candidates.map(({ move }) => move.uci);
+    const searchOf = (rows: readonly Candidate[]): MovesSearch => ({
+      engine: 'stockfish',
+      only: rows.map(({ move }) => move.uci),
+    });
+    const common = searchOf(list.candidates);
+    const rare = searchOf(list.rare);
+    const line = ['e2e4'];
+    const next = (
+      rareShown: boolean,
+      states: ReadonlyMap<AnalysisSearch, SearchState> = new Map(),
+      ready = true,
+    ) =>
+      verdictSearch(list, {
+        line,
+        searches: [common, rare],
+        rareShown,
+        ready,
+        stateOf: (search) => states.get(search) ?? 'none',
+      });
+    expect(next(true, new Map(), false)).toBeUndefined();
+    expect(next(true)).toEqual({ search: common, line });
+    // One that has started runs to its end, whatever else could be searched.
+    expect(next(true, new Map([[common, 'started']]))).toEqual({ search: common, line });
+    // The rare rows' waits until the list shows them.
+    const where = { search: 'stockfish', line: [...line, first] };
+    expect(next(true, new Map([[common, 'final']]))).toEqual({ search: rare, line });
+    expect(next(false, new Map([[common, 'final']]))).toEqual(where);
+    // One that gave up leaves its rows to be searched one by one.
+    expect(next(false, new Map([[common, 'failed']]))).toEqual(where);
   });
 
   it('takes a search already started, then the row pointed at, even one that gave up', () => {

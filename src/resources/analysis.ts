@@ -39,12 +39,13 @@ import { liteStockfish } from '@/stockfish/engine';
 export type AnalysisEngine = EvaluationEngine | 'patricia';
 
 /**
- * A search `getAnalysis` runs: an engine's own, or one that ranks `ranks`
- * moves (`WatchOptions.ranks`), kept in a `PositionAnalysis` of its own: the
- * set-up finder's, which ranks more of its side's moves than the app's
- * search (`Limits.boardMoves`), and Patricia's for it.
+ * A search `getAnalysis` runs: an engine's own, or one of these, each kept
+ * in a `PositionAnalysis` of its own. One that ranks `ranks` moves
+ * (`WatchOptions.ranks`): the set-up finder's, which ranks more of its side's
+ * moves than the app's search (`Limits.boardMoves`), and Patricia's for it.
+ * One of some moves alone (`MovesSearch`).
  */
-export type AnalysisSearch = AnalysisEngine | RankedSearch;
+export type AnalysisSearch = AnalysisEngine | RankedSearch | MovesSearch;
 
 /** An engine's search that ranks `ranks` moves of its own. */
 interface RankedSearch {
@@ -52,14 +53,30 @@ interface RankedSearch {
   readonly ranks: number;
 }
 
-/** `search`'s engine, and its ranks where it ranks its own. */
-const searchParts = (search: AnalysisSearch): { engine: AnalysisEngine; ranks?: number } =>
+/**
+ * Stockfish's search of `only` some moves of a position, ranking them all
+ * (`WatchOptions.only`): how it judges a list's rows its own search doesn't
+ * rank (`useRowVerdicts`). Made by `movesSearch`.
+ */
+export interface MovesSearch {
+  readonly engine: 'stockfish';
+  readonly only: readonly string[];
+}
+
+/** The search of `moves` (UCI, legal) alone, the same whatever their order; undefined for none. */
+export const movesSearch = (moves: readonly string[]): MovesSearch | undefined =>
+  moves.length ? { engine: 'stockfish', only: [...moves].sort() } : undefined;
+
+/** `search`'s engine, and its ranks or its moves where it has its own. */
+const searchParts = (
+  search: AnalysisSearch,
+): { engine: AnalysisEngine; ranks?: number; only?: readonly string[] } =>
   typeof search === 'string' ? { engine: search } : search;
 
 /**
  * How `engine` judges the position after `moves` (UCI, space-separated): one
- * record per engine, position and number of moves ranked (`ranks`, where a
- * search ranks its own), whichever screen asks. Stockfish's deepens while its
+ * record per engine, position and moves ranked (`ranks` or `only`, where a
+ * search has its own), whichever screen asks. Stockfish's deepens while its
  * search runs; once `final`, it never changes.
  */
 export class PositionAnalysis extends Entity implements Analysis {
@@ -67,12 +84,14 @@ export class PositionAnalysis extends Entity implements Analysis {
   readonly moves: string = '';
   /** How many moves its search ranks, where not the engine's own number (`WatchOptions.ranks`). */
   readonly ranks?: number;
+  /** The only moves its search looks at (UCI, space-separated), where not all (`MovesSearch`). */
+  readonly only?: string;
   readonly lines: readonly AnalysisLine[] = [];
   readonly depth: number = 0;
   readonly final: boolean = false;
 
   pk() {
-    return `${this.engine}${this.ranks ? ` x${this.ranks}` : ''} ${this.moves}`;
+    return `${this.engine}${this.ranks ? ` x${this.ranks}` : ''}${this.only ? ` only ${this.only}` : ''} ${this.moves}`;
   }
 
   static key = 'PositionAnalysis';
@@ -90,8 +109,13 @@ export class PositionAnalysis extends Entity implements Analysis {
 
 /** Which `PositionAnalysis` holds `search`'s analysis of the position after `line`. */
 export function analysisKey(search: AnalysisSearch, line: readonly string[]) {
-  const { engine, ranks } = searchParts(search);
-  return { engine, moves: line.join(' '), ...(ranks && { ranks }) };
+  const { engine, ranks, only } = searchParts(search);
+  return {
+    engine,
+    moves: line.join(' '),
+    ...(ranks && { ranks }),
+    ...(only && { only: only.join(' ') }),
+  };
 }
 
 /**
@@ -107,8 +131,8 @@ function watchAnalysis(
   options?: WatchOptions,
 ): () => void {
   const { result } = lastPosition(line);
-  const { engine, ranks } = searchParts(search);
-  const asked = { ...options, ...(ranks && { ranks }) };
+  const { engine, ...own } = searchParts(search);
+  const asked = { ...options, ...own };
   if (engine === 'stockfish' && !result) return liteStockfish.watch(line, watcher, asked);
   if (engine === 'patricia' && !result)
     return patricia.watch(line, watcher, { ...asked, nodes: CANDIDATE_NODES });
@@ -141,7 +165,8 @@ function watchAnalysis(
  * - `patricia`: Patricia's best moves for the set-up finder, from
  *   `CANDIDATE_NODES` positions. It needs PatriciaHost mounted (`useNeedsPatricia`).
  *
- * A `RankedSearch` ranks its own number of moves (`AnalysisSearch`).
+ * A `RankedSearch` ranks its own number of moves, and a `MovesSearch` only
+ * its own moves (`AnalysisSearch`).
  *
  * Screens that show an analysis as it deepens read it with `useAnalysis`;
  * this is for what needs the final one, like the Stockfish opponent's move.
@@ -207,10 +232,10 @@ export function useSearch(
 }
 
 /**
- * How `engine` judges the position after `line`, as far as it has got: for
+ * How `search` judges the position after `line`, as far as it has got: for
  * Stockfish, the deepest depth its search has finished, which updates as it
  * goes deeper until it's `final`. Undefined until the first depth arrives,
- * and while `line` is null. It searches (`useSearch`, only while its screen
+ * and while there is no `search` or `line` is null. It searches (`useSearch`, only while its screen
  * is in front) unless `searches` is false: then it only reads what the store
  * has, for a screen that runs its own searches (the review).
  *
@@ -220,21 +245,21 @@ export function useSearch(
  * ```
  */
 export function useAnalysis(
-  engine: EvaluationEngine,
+  search: AnalysisSearch | undefined,
   line: readonly string[] | null,
   searches = true,
 ): Analysis | undefined {
-  useSearch(engine, searches ? line : null);
-  return useQuery(PositionAnalysis, ...(line ? [analysisKey(engine, line)] : [null]));
+  useSearch(search, searches ? line : null);
+  return useQuery(PositionAnalysis, ...(search && line ? [analysisKey(search, line)] : [null]));
 }
 
-/** `engine`'s analysis of the position after each of `lines`, as far as the store has it. */
+/** `search`'s analysis of the position after each of `lines`, as far as the store has it. */
 export const storedAnalyses = (
   ctrl: Controller,
-  engine: EvaluationEngine,
+  search: AnalysisSearch,
   lines: readonly (readonly string[])[],
   state: State<unknown>,
-) => lines.map((line) => ctrl.get(PositionAnalysis, analysisKey(engine, line), state));
+) => lines.map((line) => ctrl.get(PositionAnalysis, analysisKey(search, line), state));
 
 /**
  * `engine`'s final analysis of the position after each of `lines`
@@ -279,11 +304,11 @@ export const analysisError = (
   state: State<unknown>,
 ) => ctrl.getError(getAnalysis, search, line, state);
 
-/** How far `engine` has got with the position after `line`, as the screen's store has it. */
+/** How far a search has got with a position, as the screen's store has it (`searchState`). */
 export type SearchState = 'none' | 'started' | 'final' | 'failed';
 
 /**
- * How far `engine` has got with the position after `line`: not asked
+ * How far `search` has got with the position after `line`: not asked
  * (`none`), deepening (`started`), done (`final`), or given up (`failed`).
  *
  * ```ts
@@ -292,13 +317,13 @@ export type SearchState = 'none' | 'started' | 'final' | 'failed';
  */
 export function searchState(
   ctrl: Controller,
-  engine: EvaluationEngine,
+  search: AnalysisSearch,
   line: readonly string[],
   state: State<unknown>,
 ): SearchState {
-  const [stored] = storedAnalyses(ctrl, engine, [line], state);
+  const [stored] = storedAnalyses(ctrl, search, [line], state);
   if (isFinal(stored)) return 'final';
-  if (analysisError(ctrl, engine, line, state)) return 'failed';
+  if (analysisError(ctrl, search, line, state)) return 'failed';
   return stored ? 'started' : 'none';
 }
 

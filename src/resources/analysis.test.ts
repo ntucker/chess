@@ -11,7 +11,9 @@ import {
   analysisError,
   getAnalysis,
   getAnalysisBehind,
+  movesSearch,
   PositionAnalysis,
+  searchState,
 } from './analysis';
 import { newController, waitForSearch } from './testing';
 
@@ -200,6 +202,33 @@ describe('AnalysisManager', () => {
     engine.receive('bestmove c7c5');
     expect(stored('e2e4')).toMatchObject({ depth: 10, final: true });
     expect(failed()).toBe(false);
+    engine.detach();
+  });
+
+  it('searches only some moves of a position into a record of its own', async () => {
+    const { controller, sent, engine, stored } = setUp();
+    const search = movesSearch(['h7h6', 'a7a6'])!;
+    controller.subscribe(getAnalysis, search, ['e2e4']);
+    await waitForSearch(sent, 'e2e4');
+    expect(sent).toContain('go nodes 2000000 searchmoves a7a6 h7h6');
+    ['h7h6', 'a7a6'].forEach((move, i) =>
+      engine.receive(`info depth 12 multipv ${i + 1} score cp ${20 - i} nodes 9000 pv ${move}`),
+    );
+    const found = () =>
+      controller.get(
+        PositionAnalysis,
+        { engine: 'stockfish', moves: 'e2e4', only: 'a7a6 h7h6' },
+        controller.getState(),
+      );
+    expect(found()).toMatchObject({ depth: 12, final: false });
+    expect(searchState(controller, search, ['e2e4'], controller.getState())).toBe('started');
+    engine.receive('bestmove h7h6');
+    expect(found()?.lines.map(({ uci }) => uci)).toEqual(['h7h6', 'a7a6']);
+    // The same moves in another order are the same search.
+    const again = movesSearch(['a7a6', 'h7h6'])!;
+    expect(searchState(controller, again, ['e2e4'], controller.getState())).toBe('final');
+    expect(stored('e2e4')).toBeUndefined();
+    controller.unsubscribe(getAnalysis, search, ['e2e4']);
     engine.detach();
   });
 

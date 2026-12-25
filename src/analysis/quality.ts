@@ -200,8 +200,8 @@ export interface EngineVerdict {
    */
   readonly refutation?: string;
   /**
-   * Judged at an earlier depth of a search that no longer lists the move,
-   * shown until it is judged again (`useRowVerdicts`).
+   * Judged by a search that no longer lists the move, shown until it is
+   * judged again (`useRowVerdicts`).
    */
   readonly stale?: true;
 }
@@ -213,8 +213,11 @@ export interface EngineVerdict {
  * expected score it gives away for `mover` (`moveLoss`), and, once `before`
  * is final, the reply that punishes it where `after` names one. `before` may
  * still be deepening: a move it lists is judged as it stands. A move it
- * doesn't list needs `after`, the final analysis of the position it leads
- * to; undefined while that is missing.
+ * doesn't list is judged by its line in `rest`, a search of the moves
+ * `before` leaves out, also as it stands, so a list's rows compare from one
+ * position; or else by `after`, the final analysis of the position it leads
+ * to. Undefined while it has neither. A move's label never reads `rest`
+ * (`labelMove`), so the two can differ for a move `before` doesn't list.
  */
 export function engineVerdict(
   before: Analysis,
@@ -222,8 +225,11 @@ export function engineVerdict(
   uci: string,
   mover: Color,
   learner: Color,
+  rest?: Analysis,
 ): EngineVerdict | undefined {
-  const judged = judgement(before, after, uci, mover);
+  const line = rest?.lines.find((listed) => listed.uci === uci);
+  const reached = rest && line ? { ...rest, lines: [line] } : after;
+  const judged = judgement(before, reached, uci, mover);
   if (!judged) return undefined;
   const punished = isFinal(before) ? refutation(judged.quality, after, mover) : undefined;
   return {

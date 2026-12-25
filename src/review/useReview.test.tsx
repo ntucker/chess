@@ -7,7 +7,12 @@ import { InFront } from '@/context/inFront';
 import type { Analysis } from '@/evaluation/evaluation';
 import type { Lesson } from '@/lesson/lesson';
 import { ADVANCE, SAMPLE, uciLine, WITH_RARE } from '@/lesson/lesson.fixture';
-import { AnalysisManager, getAnalysis } from '@/resources/analysis';
+import {
+  AnalysisManager,
+  type AnalysisSearch,
+  getAnalysis,
+  movesSearch,
+} from '@/resources/analysis';
 import { getProgress } from '@/resources/progress';
 import { storeAnalysis } from '@/resources/analysis.fixture';
 import { SettingsProvider } from '@/settings/SettingsProvider';
@@ -68,6 +73,16 @@ const sketch = (plies: number) => store(MOVES, plies, partial(12, ['a2a3', 0.5])
 /** Stores the final analysis of the position after the first `plies` moves of `moves`. */
 const finalOf = (moves: readonly string[], plies: number, ...lines: Parameters<typeof listing>) =>
   store(moves, plies, listing(...lines));
+
+/** The search of only `ucis` from `line`, as `searched` records it. */
+const only = (line: readonly string[], ucis: readonly string[]) =>
+  [...line, 'only', ...[...ucis].sort()].join(' ');
+
+/** Gives up `search` of the position after `line`. */
+const giveUp = (search: AnalysisSearch, line: readonly string[]) =>
+  act(async () => {
+    void controllers[0].setError(getAnalysis, search, line, new Error('gave up'));
+  });
 
 /** Stores the final analysis of the position after the first `plies` moves of the usual game. */
 const final = (plies: number, ...lines: Parameters<typeof listing>) =>
@@ -210,22 +225,19 @@ describe('useReview', () => {
     expect(reviews.at(-1)!.moments).toContain(6);
   });
 
-  it("searches where the guide's rows lead once every move is judged", async () => {
+  it("searches the guide's rows together once every move is judged, then one by one if that gave up", async () => {
     const moves = uciLine(...ADVANCE, 'Bf5', 'h4', 'h5');
     await render(true, moves, { lesson: SAMPLE, opensAt: 7 });
     // Every position searched, each listing only the move the game played there.
     for (const [n, uci] of [...moves, 'a2a3'].entries()) await finalOf(moves, n, [uci, 0.5]);
-    const [first, second] = reviews.at(-1)!.theory!.list!.candidates.map(({ move }) => move.uci);
+    const before = moves.slice(0, 6);
+    const rows = reviews.at(-1)!.theory!.list!.candidates.map(({ move }) => move.uci);
+    const [first, second] = rows;
+    expect(searched.at(-1)).toBe(only(before, rows));
+    await giveUp(movesSearch(rows)!, before);
     expect(searched.at(-1)).toBe([...moves.slice(0, 6), first].join(' '));
     // A row whose search gave up is passed over for the next.
-    await act(async () => {
-      void controllers[0].setError(
-        getAnalysis,
-        'stockfish',
-        [...moves.slice(0, 6), first],
-        new Error('gave up'),
-      );
-    });
+    await giveUp('stockfish', [...before, first]);
     expect(searched.at(-1)).toBe([...moves.slice(0, 6), second].join(' '));
   });
 
@@ -233,25 +245,54 @@ describe('useReview', () => {
     const moves = uciLine(...ADVANCE, 'Bf5', 'h4', 'h5');
     await render(true, moves, { lesson: SAMPLE, opensAt: 7 });
     for (const [n, uci] of [...moves, 'a2a3'].entries()) await finalOf(moves, n, [uci, 0.5]);
-    const [, second] = reviews.at(-1)!.theory!.list!.candidates.map(({ move }) => move.uci);
+    const rows = reviews.at(-1)!.theory!.list!.candidates.map(({ move }) => move.uci);
+    const [, second] = rows;
+    await giveUp(movesSearch(rows)!, moves.slice(0, 6));
     await act(async () => reviews.at(-1)!.point(second));
     expect(searched.at(-1)).toBe([...moves.slice(0, 6), second].join(' '));
   });
 
-  it("searches where the guide's rare rows lead once the list shows them", async () => {
+  it("searches the guide's rare rows once the list shows them", async () => {
     // At 3.e5, where White has rare replies to 2...d5.
     const moves = uciLine(...ADVANCE);
     await render(true, moves, { lesson: WITH_RARE, opensAt: 5 });
     for (const [n, uci] of [...moves, 'c7c5'].entries()) await finalOf(moves, n, [uci, 0.5]);
     const before = moves.slice(0, 4);
     const list = reviews.at(-1)!.theory!.list!;
-    // Every common row judged where it leads.
-    for (const { move } of list.candidates) await finalOf([...before, move.uci], 5, ['c7c5', 0.5]);
-    const rare = list.rare[0].move.uci;
-    expect(searched).not.toContain([...before, rare].join(' '));
+    // Every common row judged.
+    const common = list.candidates.map(({ move }) => move.uci);
+    const unlisted = common.filter((uci) => uci !== moves[4]);
+    expect(searched.at(-1)).toBe(only(before, unlisted));
+    await storeAnalysis(
+      controllers[0],
+      before,
+      listing(...unlisted.map((uci): [string, number] => [uci, 0.5])),
+      movesSearch(unlisted),
+    );
+    const rare = only(
+      before,
+      list.rare.map(({ move }) => move.uci),
+    );
+    expect(searched).not.toContain(rare);
     await act(async () => reviews.at(-1)!.showRare(true));
     expect(reviews.at(-1)!.theory?.rareShown).toBe(true);
-    expect(searched.at(-1)).toBe([...before, rare].join(' '));
+    expect(searched.at(-1)).toBe(rare);
+  });
+
+  it('judges the move the game played by where it leads, as its label is', async () => {
+    // At 3.e5, which the position's search doesn't list: 0.2 worse where it leads, a blunder.
+    const moves = uciLine(...ADVANCE);
+    await render(true, moves, { lesson: SAMPLE, opensAt: 5 });
+    for (const [n, uci] of moves.entries()) if (n !== 4) await finalOf(moves, n, [uci, 0.5]);
+    const listed = () => reviews.at(-1)!.theory!.list!;
+    const rows = listed().candidates.map(({ move }) => move.uci);
+    expect(rows).toContain('e4e5');
+    await finalOf(moves, 4, ['h2h3', 0.5], ['a2a3', 0.5], ['h2h4', 0.5]);
+    await finalOf(moves, 5, ['c7c5', 0.3]);
+    expect(listed().verdicts?.get('e4e5')?.quality).toBe('blunder');
+    expect(
+      searched.filter((search) => search.includes('only') && search.includes('e4e5 ')),
+    ).toEqual([]);
   });
 
   it("judges the guide's rows once the search before the move is final", async () => {

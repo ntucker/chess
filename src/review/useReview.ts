@@ -19,7 +19,7 @@ import {
   replay,
 } from '@/game/replay';
 import { guideList } from '@/lesson/guideList';
-import { verdictSearch } from '@/lesson/guidance';
+import { type VerdictSearch, verdictSearch } from '@/lesson/guidance';
 import type { Lesson, PositionKey, Uci } from '@/lesson/lesson';
 import { bookMoves, bookMovesAt, type Candidate, lineKeys } from '@/lesson/select';
 import { useRowVerdicts } from '@/lesson/useRowVerdicts';
@@ -28,6 +28,7 @@ import { playedLesson } from '@/opportunity/saved';
 import { touched, type SavedProgress } from '@/progress/progress';
 import {
   analysisError,
+  type AnalysisSearch,
   getAnalysis,
   searchState,
   storedAnalyses,
@@ -168,7 +169,7 @@ export function useReview({ moves, learner, lesson, guessed, opensAt, practice, 
   const progress = useSuspense(getProgress);
   const studied = lesson && (!guessed || touched(progress[lesson.id]));
   const leftAt = theory && studied ? learnerLeft(theory, learner, book) : undefined;
-  const shownTheory = useShownTheory({
+  const { theory: shownTheory, searches: listSearches } = useShownTheory({
     lesson: asPlayed,
     theory,
     moves,
@@ -260,13 +261,16 @@ export function useReview({ moves, learner, lesson, guessed, opensAt, practice, 
       : { before: pointedFrom, move: current.move };
   const placed = boardMove && placeDests(boardMove.before, current.fen, boardMove.move);
 
-  useSearch(REVIEW_ENGINE, searchedLine() ?? null);
+  const line = searchedLine();
+  const searching: VerdictSearch | undefined = line
+    ? { search: REVIEW_ENGINE, line }
+    : listSearch();
+  useSearch(searching?.search, searching?.line ?? null);
   /**
-   * The position Stockfish searches: a try waiting for its search, then the
+   * The position the review's own search is of: a try waiting for its search, then the
    * side line's move shown and the rest of its moves still waiting, as the
-   * learner waits for them; else the review's own next (`nextSearch`); once
-   * every move is judged, what the guide's list needs for its verdicts
-   * (`listSearch`).
+   * learner waits for them; else the next of the game's (`nextSearch`); none once
+   * every move is judged, when the guide's list may search (`listSearch`).
    */
   function searchedLine() {
     if (moment.searching !== undefined) return tryLines[moment.searching];
@@ -284,30 +288,37 @@ export function useReview({ moves, learner, lesson, guessed, opensAt, practice, 
       );
     if (offered && forSide !== undefined) return offered.lines[forSide];
     const next = nextSearch({ moves: judged, book, analyses, learner, dwelt, failed });
-    if (next !== undefined) return lines[next];
-    return listSearch();
+    return next === undefined ? undefined : lines[next];
   }
 
   /**
    * The search the guide's list at the move shown needs for its verdicts,
    * as the lesson judges its list (`verdictSearch`): first the position
    * itself, which a book move there doesn't need searched in full, then
-   * where its rows lead.
+   * what its rows need.
    */
-  function listSearch() {
+  function listSearch(): VerdictSearch | undefined {
     const list = shownTheory?.list;
     if (!list) return undefined;
     const from = lines[ply - 1];
-    const searchOf = (line: readonly Uci[]) => searchState(ctrl, REVIEW_ENGINE, line, state);
-    if (!final[ply - 1]) return searchOf(from) === 'failed' ? undefined : from;
-    // Ready: the review's own searches are done (`nextSearch`), and the position's is final.
-    const row = verdictSearch(
+    const stateOf = (search: AnalysisSearch, line: readonly Uci[]) =>
+      searchState(ctrl, search, line, state);
+    if (!final[ply - 1]) {
+      return stateOf(REVIEW_ENGINE, from) === 'failed'
+        ? undefined
+        : { search: REVIEW_ENGINE, line: from };
+    }
+    return verdictSearch(
       { ...list, pointedMove: screen.pointed },
-      shownTheory.rareShown,
-      true,
-      (uci) => searchOf([...from, uci]),
+      {
+        line: from,
+        searches: listSearches,
+        rareShown: shownTheory.rareShown,
+        // The review's own searches are done (`nextSearch`), and the position's is final.
+        ready: true,
+        stateOf,
+      },
     );
-    return row === undefined ? undefined : [...from, row];
   }
 
   const goto = (target: number) => dispatch({ type: 'goto', ply: target });
@@ -569,7 +580,8 @@ export type Review = ReturnType<typeof useReview>;
  * (`guideList`), as the lesson lists it there: its rows judged by Stockfish
  * (`useRowVerdicts`, from `before`, that position's final analysis) and
  * marked by the learner's `progress`, its rare rows shown where it lists
- * the position `rareAt`; none without a `theory`. `lesson` is as the lesson
+ * the position `rareAt`; none without a `theory`. With it, the `searches`
+ * that judge its rows (`verdictSearch`). `lesson` is as the lesson
  * screen plays it (`playedLesson`).
  */
 function useShownTheory({
@@ -606,13 +618,14 @@ function useShownTheory({
         : undefined,
     [lesson, theory, ply, line, opponent],
   );
-  const verdicts = useRowVerdicts(
+  const { verdicts, searches } = useRowVerdicts({
     line,
-    view?.candidates ?? NO_ROWS,
-    before,
-    plies[at].turn,
-    learner,
-  );
+    rows: view?.candidates ?? NO_ROWS,
+    played: moves[at],
+    analysis: before,
+    mover: plies[at].turn,
+    side: learner,
+  });
   const list = useMemo(
     () =>
       lesson && view
@@ -644,5 +657,5 @@ function useShownTheory({
       },
     [theory, ply, list, rareShown],
   );
-  return shown;
+  return { theory: shown, searches };
 }

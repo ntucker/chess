@@ -4,11 +4,16 @@ import { act } from 'react';
 
 import type { Analysis } from '@/evaluation/evaluation';
 
-import { PositionAnalysis } from './analysis';
+import { analysisKey, type AnalysisSearch, PositionAnalysis } from './analysis';
 
-/** Stores `value` in `controller` as lite Stockfish's analysis of the position after `moves`. */
-export const storeAnalysis = (controller: Controller, moves: readonly string[], value: Analysis) =>
+/** Stores `value` in `controller` as `search`'s analysis of the position after `moves`: lite Stockfish's own unless named. */
+export const storeAnalysis = (
+  controller: Controller,
+  moves: readonly string[],
+  value: Analysis,
+  search: AnalysisSearch = 'stockfish',
+) =>
   act(async () => {
-    const args = { engine: 'stockfish', moves: moves.join(' ') } as const;
+    const args = analysisKey(search, moves);
     controller.set(PositionAnalysis, args, { ...args, ...value });
   });
