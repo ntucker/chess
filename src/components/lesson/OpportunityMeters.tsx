@@ -2,6 +2,7 @@ import { Progress, Text } from '@reactive/silk-native';
 import { StyleSheet, View, type ViewStyle } from 'react-native';
 
 import { finePercent, fineShare } from '@/analysis/quality';
+import { type Color, colorName, opposite } from '@/game/replay';
 import type { SetupOpportunity } from '@/lesson/opportunities';
 import { fonts } from '@/theme/theme';
 
@@ -12,20 +13,38 @@ export const MATE_MARK = '#';
 export const BEST_DEFENCE = { icon: 'shield-half-outline', tip: 'The best defence' } as const;
 
 /**
- * The Set up meter: its icon, its column's tooltip, and the tooltip of a
- * candidate move's chance (`TrapStep`'s `chance`): once that move is played,
- * how often games go on to any of the lesson's traps; or, where the
- * learner's next move sets one, its check (`doneIcon`) and the tooltip
- * saying the set-up is done.
+ * The Set up meter: its icon, its column's tooltip, and the check
+ * (`doneIcon`) of a candidate move after which the next sets a trap, where
+ * another move that leads to one has a chance (`trapWords`).
  */
 export const SET_UP = {
   icon: 'footsteps-outline',
   tip: "Set up: how often your games get from the board's position, by any move order, to one where the trap is set, where the opponent can make the mistake. – means no games counted.",
-  afterMove:
-    "After this move: how often the game then reaches a position where one of this lesson's traps is set, if you keep playing for them. Set means the opponent can make the mistake there, not that they do. It counts how often opponents play the moves that follow, not how often this move is played, so it can be higher than this move's own share of games.",
   doneIcon: 'checkmark',
-  next: 'The set-up is done: after this move, one of yours sets the trap.',
 } as const;
+
+/**
+ * What a candidate row says of a trap step (`TrapStep`), for the learner's
+ * own traps, or `by`'s where a review compares the learner with the other
+ * side's lesson. Example: "You set Pin that backfires next", "White sets
+ * Pin that backfires next".
+ */
+export function trapWords(by?: Color) {
+  const side = by && colorName(by);
+  const rival = by ? colorName(opposite(by)) : 'the opponent';
+  return {
+    /** The caption of a move after which the next sets the trap `name`. */
+    setsNext: (name: string) => `${side ? `${side} sets` : 'You set'} ${name} next`,
+    /** That move's check, in its tooltip. */
+    next: `The set-up is done: after this move, one of ${side ? `${side}'s moves` : 'yours'} sets the trap.`,
+    /** The chance of getting to a trap after a move (`withChances`), in its tooltip. */
+    afterMove: `After this move: how often the game then reaches a position where one of this lesson's traps is set, if ${side ? `${side} keeps` : 'you keep'} playing for them. Set means ${rival} can make the mistake there, not that they do. It counts how often ${side ? `${rival} plays` : 'opponents play'} the moves that follow, not how often this move is played, so it can be higher than this move's own share of games.`,
+    mates: `${side ? `${side}'s` : 'Your'} answer mates`,
+  };
+}
+
+/** What `trapWords` says, of one side's traps. */
+export type TrapWords = ReturnType<typeof trapWords>;
 
 /** An opportunity's three meters, left to right: each column's icon, and what it shows in its tooltip. */
 export const COLUMNS = [
@@ -97,7 +116,7 @@ export function Meters({ reach, share, gain, meter }: MeterValues & { readonly m
 /** The Set up meter said aloud, from its text. */
 const spokenSetUp = (text: string) => `set up in ${text} of games`;
 
-/** A candidate move's chance (`SET_UP.afterMove`), as a screen reader says it: "then set up in 79% of games". */
+/** A candidate move's chance (`trapWords`' `afterMove`), as a screen reader says it: "then set up in 79% of games". */
 export const spokenSetUpAfter = (text: string) => `then ${spokenSetUp(text)}`;
 
 /** The meters said aloud, for a row's or heading's label. */

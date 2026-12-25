@@ -87,6 +87,7 @@ function GameCard({ learner, review, lesson, names }: Props) {
   const moveTheory: MoveTheory | undefined = theory && {
     left: theory.step === 'left',
     list: theory.list,
+    live: theory.live,
     rareShown: theory.rareShown,
     onShowRare: showRare,
     departure: theory.step === 'out' ? goesTo : undefined,
