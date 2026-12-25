@@ -29,7 +29,7 @@ import {
   sketchedMistakes,
 } from './setupMistakes';
 import { type SetupContext, SetupSearches } from './setupSearches';
-import { type Entry, walkSetups } from './setupWalk';
+import { type Entry, type WayIn, walkSetups } from './setupWalk';
 import { type Answers, legalChild, type Node, openingAt, type Request, resultAt } from './walk';
 
 export interface Setup {
@@ -214,11 +214,9 @@ export function measureSetup(input: SetupInput): {
   const measured = !playable
     ? {}
     : measure({
-        from,
         to: legalChild(from, entering, 1),
-        line: [entering],
-        reach: 1,
         games: undefined,
+        wayIn: () => ({ from, line: [entering], reach: 1 }),
       });
   return { ...measured, requests: searches.asked().requests };
 }
@@ -242,21 +240,27 @@ const BEST_FIRST = rankBy<Setup>(({ line }) => line);
  */
 function measuring(context: SetupContext, mistakesAt: MistakesAt, board: number | undefined) {
   const linesAt = linesFrom(context, mistakesAt);
-  return (
-    entry: Omit<Entry, 'cost'>,
-  ): { readonly setup?: Setup; readonly walked?: WalkedLines } => {
-    const mistakes = mistakesAt(entry.to, entry.games);
+  return ({
+    to,
+    games,
+    wayIn,
+  }: Entry<Omit<WayIn, 'cost'>>): {
+    readonly setup?: Setup;
+    readonly walked?: WalkedLines;
+  } => {
+    const mistakes = mistakesAt(to, games);
     if (!mistakes?.length) return {};
-    const before = scoreIn(fullAnalysis(entry.from, context), context);
-    const atSetup = fullAnalysis(entry.to, context);
+    const way = wayIn();
+    const before = scoreIn(fullAnalysis(way.from, context), context);
+    const atSetup = fullAnalysis(to, context);
     const setup = scoreIn(atSetup, context);
-    const { lines, ends } = linesAt(entry.to, entry.games);
+    const { lines, ends } = linesAt(to, games);
     const defence = atSetup?.lines[0]?.uci;
     const walked = { lines, ...(defence && { defence }) };
     if (before === undefined || setup === undefined || !ends || board === undefined)
       return { walked };
     const scores = { setup, before, board };
-    const measured = setupOf(entry, mistakes, context, {
+    const measured = setupOf(way, mistakes, context, {
       before,
       entering: Math.max(0, before - setup),
       payoff: setupPayoff(ends, scores),
@@ -281,20 +285,21 @@ function estimatedSetup(
   context: SetupContext,
 ) {
   if (!mistakes?.length) return undefined;
-  const before = scoreIn(context.sketch(entry.from), context);
+  const way = entry.wayIn();
+  const before = scoreIn(context.sketch(way.from), context);
   if (before === undefined || board === undefined) return undefined;
   const gained = mistakes.reduce((total, { share, cost }) => total + share * cost, 0);
-  return setupOf(entry, mistakes, context, {
+  return setupOf(way, mistakes, context, {
     before,
-    entering: entry.cost,
-    payoff: before - entry.cost + gained - setupBaseline({ board, before }),
+    entering: way.cost,
+    payoff: before - way.cost + gained - setupBaseline({ board, before }),
     trapped: mistakes.reduce((total, { share }) => total + share, 0),
   });
 }
 
-/** The set-up at `entry`, from its measured numbers, if its payoff clears `minPayoff`. */
+/** The set-up entered this way, from its measured numbers, if its payoff clears `minPayoff`. */
 function setupOf(
-  { line, reach }: Pick<Entry, 'line' | 'reach'>,
+  { line, reach }: Pick<WayIn, 'line' | 'reach'>,
   mistakes: readonly SetupMistake[],
   { limits }: SetupContext,
   {

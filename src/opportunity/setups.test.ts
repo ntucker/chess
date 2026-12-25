@@ -674,12 +674,14 @@ describe('the order the finders ask in', () => {
     const named = ({ kind, spot }: Request) =>
       [kind, ...lineSans(spot.line).slice(at(OPENING).line.length)].join(' ');
     const all: string[][] = [];
-    for (;;) {
+    // Far more rounds than any run here takes, so a request asked again once answered fails.
+    while (all.length < 100) {
       const { requests } = walk(answers);
       if (!requests.length) return all;
       all.push(requests.map(named));
       answer(requests.slice(0, answered));
     }
+    throw new Error(`Still asking for ${all.at(-1)}`);
   }
   const from = (sans: string, answers: Answers) =>
     ({ start: START, line: at(sans).line, side: 'black', answers }) as const;
@@ -789,14 +791,15 @@ describe("Patricia's candidates at the board", () => {
   });
 
   it("tries Stockfish's moves past `ourMoves` at the board the same way, from a search ranking `boardMoves`", () => {
+    // It only names 5...Bc5: what the move costs comes from the sketch after it, not this score.
     const wide = search(BOARD, [
       ['Be7', 0.6],
-      ['Bc5', 0.5],
+      ['Bc5', 0.64],
     ]);
     const from: Answers = {
       ...known,
       analysis: (spot, ranks) =>
-        spot.key !== board.key ? known.analysis(spot) : ranks ? wide : onlyBe7,
+        spot.key !== board.key ? known.analysis(spot) : ranks === 2 ? wide : onlyBe7,
     };
     const walk = (boardMoves: number) =>
       estimateSetups({
@@ -807,7 +810,10 @@ describe("Patricia's candidates at the board", () => {
         limits: { boardMoves, ourMoves: 1 },
       });
     expect(walk(1).setups).toEqual([]);
-    expect(walk(2).setups.map(({ line }) => line)).toEqual([at(`${BOARD} Bc5`).line.slice(-1)]);
+    const [setup, ...others] = walk(2).setups;
+    expect(setup.line).toEqual(at(`${BOARD} Bc5`).line.slice(-1));
+    expect(setup.entering).toBe(0);
+    expect(others).toEqual([]);
   });
 
   it('keeps none that gives away too much, nor any where it reads none', () => {
