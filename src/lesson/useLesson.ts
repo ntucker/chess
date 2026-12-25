@@ -291,9 +291,14 @@ export function useLesson(
   // Every row Stockfish judges, as the board's search deepens: the guide's,
   // its own top moves, and those of moves that serve an opportunity.
   const judgedRows = [...view.candidates, ...top, ...added];
-  const verdicts = useRowVerdicts(shownLine, judgedRows, analysis, current.turn, lesson.side);
+  const { verdicts, searches } = useRowVerdicts({
+    line: shownLine,
+    rows: judgedRows,
+    analysis,
+    mover: current.turn,
+    side: lesson.side,
+  });
   const state = useHeldState();
-  const lineAfter = (uci: Uci) => [...shownLine, uci];
   const previewOf = useCallback(
     (at: Pointer) => preview(lesson, view, at, [...top, ...added]),
     [lesson, view, top, added],
@@ -359,10 +364,14 @@ export function useLesson(
     ply === 0 ||
     game.quality !== undefined ||
     analysisError(ctrl, 'stockfish', shownLine.slice(0, -1), state) !== undefined;
-  const judging = verdictSearch(judgedList(shown), rareShown, final && labelled, (uci) =>
-    searchState(ctrl, 'stockfish', lineAfter(uci), state),
-  );
-  useSearch('stockfish', judging ? lineAfter(judging) : null);
+  const judging = verdictSearch(judgedList(shown), {
+    line: shownLine,
+    searches,
+    rareShown,
+    ready: final && labelled,
+    stateOf: (search, line) => searchState(ctrl, search, line, state),
+  });
+  useSearch(judging?.search, judging?.line ?? null);
   const frames = useMemo(
     () =>
       shown.playing ? ideaPlayback(shown.playing.idea, parsePositionKey(shown.playing.at)!) : [],

@@ -100,6 +100,10 @@ export function positionCommand(line: readonly string[]): string {
   return line.length ? `position startpos moves ${line.join(' ')}` : 'position startpos';
 }
 
+/** The command that searches `nodes` positions, from `only` those first moves where given. */
+export const goCommand = (nodes: number, only?: readonly string[]) =>
+  `go nodes ${nodes}${only ? ` searchmoves ${only.join(' ')}` : ''}`;
+
 /**
  * `score` as an evaluation from White's side, for the position after `plies`
  * moves from the starting position. The expected score uses lichess's curve

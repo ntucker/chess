@@ -10,6 +10,7 @@ import { legalMoveCount } from '@/game/replay';
 import {
   addLine,
   evaluationFromScore,
+  goCommand,
   isDeeperWholeDepth,
   multiPvCommand,
   parseInfo,
@@ -101,17 +102,26 @@ export interface WatchOptions {
    * finder's, which ranks more of the side it plays for (`Limits.boardMoves`).
    */
   readonly ranks?: number;
+  /**
+   * The only moves its search looks at (UCI's `searchmoves`), ranking every
+   * one of them, whatever `ranks` says: a separate search of the same
+   * position too. Each must be legal there, since the engine skips one that
+   * isn't and the search then never prints a whole depth.
+   */
+  readonly only?: readonly string[];
 }
 
 /** A position someone is watching, at one search size. */
 interface Wanted {
-  /** Its place in `wanted`: its moves, and its `nodes` and `ranks` if it has its own. */
+  /** Its place in `wanted`: its moves, and its `nodes`, `ranks` and `only` if it has its own. */
   readonly key: string;
   readonly line: readonly string[];
   /** How many positions its search visits, if not the engine's budget (`WatchOptions.nodes`). */
   readonly nodes?: number;
   /** How many moves its search ranks, if not the engine's budget (`WatchOptions.ranks`). */
   readonly ranks?: number;
+  /** The only moves its search looks at, if not all (`WatchOptions.only`). */
+  readonly only?: readonly string[];
   readonly watchers: Set<Watcher>;
   /** Those of `watchers` that wait behind every other position (`WatchOptions.behind`). */
   readonly behind: Set<Watcher>;
@@ -172,7 +182,7 @@ export interface UciEngine {
    * wait for one. Every search on it does `budget`: the one this engine was
    * made with (`createUciEngine`), unless a tool that searches many
    * positions, like the lesson importer's engine check, needs less, or a
-   * watch sets its own nodes or ranks (`WatchOptions`).
+   * watch sets its own (`WatchOptions`).
    */
   attach(send: Send, supervisor: Supervisor, budget?: SearchBudget): Connection;
   /**
@@ -259,11 +269,14 @@ export function createUciEngine(
 
   function watch(line: readonly string[], watcher: Watcher, options?: WatchOptions): () => void {
     const nodes = options?.nodes;
-    const ranks = options?.ranks;
+    const only = options?.only;
+    // Every one of the moves alone is ranked, so each has a line to be judged by.
+    const ranks = only?.length ?? options?.ranks;
     const key = [
       line.join(' '),
       ...(nodes === undefined ? [] : [`@${nodes}`]),
       ...(ranks === undefined ? [] : [`x${ranks}`]),
+      ...(only === undefined ? [] : ['only', ...only]),
     ].join(' ');
     const known = wanted.get(key);
     const position = known ?? {
@@ -271,6 +284,7 @@ export function createUciEngine(
       line,
       nodes,
       ranks,
+      only,
       watchers: new Set(),
       behind: new Set(),
       failures: 0,
@@ -359,7 +373,7 @@ export function createUciEngine(
     // lines whatever came before it.
     connected.send('ucinewgame');
     connected.send(positionCommand(next.line));
-    connected.send(`go nodes ${running.nodes}`);
+    connected.send(goCommand(running.nodes, next.only));
     awaitAnswer(connected);
   }
 
