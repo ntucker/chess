@@ -314,6 +314,93 @@ const LENIN_ITALIAN_CHAPTERS: Readonly<Record<string, string | undefined>> = {
   'Evans Gambit': 'Italian: Giuoco Piano: Evans Gambit',
 };
 
+/**
+ * ravenbirb's Vienna Gambit chapters, as variation names. Left out: the section titles, the Fyfe
+ * Gambit (3.d4, no Vienna Gambit), and the "Variations in the …" catalogues, which list other third
+ * moves by name alone.
+ */
+const RAVENBIRB_VIENNA_CHAPTERS: Readonly<Record<string, string | undefined>> = {
+  'Starting Position': undefined,
+  'Bishop Check Line, Pawn Block (9...dxc3)': 'Accepted: 7.Bb5+',
+  'Bishop Check Line, Pawn Block (9...Qe7+)': 'Accepted: 7.Bb5+',
+  'Bishop Check Line, Pawn Block (8...Bg4)': 'Accepted: 7.Bb5+',
+  'Bishop Check Line, Bishop Block (8...Bxb5)': 'Accepted: 7.Bb5+',
+  'Bishop Check Line, Bishop Block (8...Bb4)': 'Accepted: 7.Bb5+',
+  'Bishop Check Line, Bishop Block (8...c6)': 'Accepted: 7.Bb5+',
+  'Traditional Line (7...Nc6), Bishop Gambit': 'Accepted: 7.Qe2',
+  'Traditional Line (7...Be7)': 'Accepted: 7.Qe2',
+  'Traditional Line (7...Bg4)': 'Accepted: 7.Qe2',
+  'Traditional Line (7...Bb4)': 'Accepted: 7.Qe2',
+  'Queen Pin Variation, d4 System (6...d6)': 'Accepted: 4...Qe7',
+  'Queen Pin Variation, d4 System (6...Nc6)': 'Accepted: 4...Qe7',
+  'Queen Pin Variation, Nf3 System (10...Kxd6)': 'Accepted: 4...Qe7',
+  'Queen Pin Variation, Nf3 System (10...Kc8)': 'Accepted: 4...Qe7',
+  'Muzio Gambit, Rosentreter Variation (7. Bxf4)': 'Accepted: 5...g5',
+  'Muzio Gambit, Ghulam-Kassim Variation (7. Bc4)': 'Accepted: 5...g5',
+  'Triple Muzio Gambit (6. Bc4)': 'Accepted: 5...g5',
+  'Vienna Bongcloud Attack (6. Ke2)': 'Accepted: 5.d4',
+  'Philidor Defense (4...Nc6)': 'Declined: 3...d6',
+  'Philidor Defense (4...Bg4)': 'Declined: 3...d6',
+  'Two Knights Defense (5...Nc6), Retreat Variation (6...Ng8)': 'Declined: 3...Nc6',
+  'Two Knights Defense (5...Nc6), Queen Pin Variation (6...Qe7)': 'Declined: 3...Nc6',
+  'Two Knights Defense (5...Nc6), Knight Gambit (6...Nd5)': 'Declined: 3...Nc6',
+  'Two Knights Defense (5...Ng6), Retreat Variation (6...Ng8)': 'Declined: 3...Nc6',
+  'Two Knights Defense (5...Ng6), Queen Pin Variation (6...Qe7)': 'Declined: 3...Nc6',
+  'Two Knights Defense (5...Ng6), Knight Gambit (6...Nd5)': 'Declined: 3...Nc6',
+  'Two Knights Defense (5...Neg4), Queen Pin Variation (6...Qe7)': 'Declined: 3...Nc6',
+  "King's Indian Defense (3...g6)": 'Declined: 3...g6',
+  'Fishing Pole Trap (3...h5)': 'Declined: 3...h5',
+  'Main Line, Paulsen Attack (5...Nxc3)': 'Main Line: Paulsen Attack',
+  'Main Line, Paulsen Attack (5...Nc6)': 'Main Line: Paulsen Attack',
+  'Main Line, Paulsen Attack, Bardeleben Variation (5...f5)':
+    'Main Line: Paulsen Attack: Bardeleben Variation',
+  'Main Line, Modern Variation, Wurzburger Trap (8...Nxh1)': 'Main Line: Modern Variation',
+  'Main Line, Modern Variation, Wurzburger Trap (8...Na6)': 'Main Line: Modern Variation',
+  'Main Line, Modern Variation, Wurzburger Trap (8...Bg4)': 'Main Line: Modern Variation',
+  'Vienna Hybrid, Normal Variation (6...Bg4)': 'Max Lange Defence: 3...Nf6',
+  'Vienna Hybrid, Fried Liver Variation (6...Ng4)': 'Max Lange Defence: 3...Nf6',
+  'Vienna Hybrid, Hromádka Variation (4...Bb4 5. Ne2)': 'Max Lange Defence: 3...Nf6',
+  'Copycat Variation (4...g6)': 'Max Lange Defence: 3...Bc5',
+  'Copycat Variation, Meitner-Mieses Gambit (6...d6)': 'Max Lange Defence: Meitner-Mieses Gambit',
+  'Copycat Variation, Meitner-Mieses Gambit (6...Nf6)': 'Max Lange Defence: Meitner-Mieses Gambit',
+  'Copycat Variation, Meitner-Mieses Gambit (6...g6)': 'Max Lange Defence: Meitner-Mieses Gambit',
+  'Copycat Variation, Meitner-Mieses Gambit (6...Kf8)': 'Max Lange Defence: Meitner-Mieses Gambit',
+  'Philidor Defense, Legal Trap (6...Bxd1)': 'Max Lange Defence: 3...d6',
+  'Philidor Defense, Legal Trap (6...Nxe5)': 'Max Lange Defence: 3...d6',
+  'Pierce Gambit (5. d4)': 'Max Lange Defence: Pierce Gambit',
+  'Hamppe-Muzio Gambit (5. Bc4)': 'Max Lange Defence: Hamppe-Muzio Gambit',
+  'Hamppe-Allgaier Gambit (5. h4)': 'Max Lange Defence: Hamppe-Allgaier Gambit',
+  'Steinitz Gambit, Fraser-Minckwitz Defense (5...b6)': 'Max Lange Defence: Steinitz Gambit',
+  'Steinitz Gambit, Paulsen Defense (5...d6)': 'Max Lange Defence: Steinitz Gambit',
+  'Steinitz Gambit, Zukertort Defense (5...d5)': 'Max Lange Defence: Steinitz Gambit',
+  'Steinitz Gambit, Sörensen Defense (5...g5)': 'Max Lange Defence: Steinitz Gambit',
+  'Quelle Gambit (3...Bc5, 4. fxe5 d6)': 'Max Lange Defence: Quelle Gambit',
+};
+
+/** Bosburp's Vienna chapters, as variation names. Not the section titles, sample games or outro. */
+const BOSBURP_VIENNA_CHAPTERS: Readonly<Record<string, string | undefined>> = {
+  Intro: undefined,
+  'Vienna Gambit: 4...Qe7? Oh no my queen!': 'Accepted: 4...Qe7',
+  'Vienna Gambit: 4...Ng8 epic king hunt!': 'Accepted: 7.Bb5+',
+  'Vienna Gambit: 3...d5 crushing attack!': 'Main Line: Paulsen Attack',
+  'Vienna Gambit: Trash Variation': 'Declined: 3...Nc6',
+  'Vienna Gambit: 3...d6': 'Declined: 3...d6',
+  'Vienna Gambit BONUS: another fun line': 'Accepted: 6.Qe2',
+  'Max Lange Defense: always activate the rook!': 'Max Lange Defence: 3...Nf6',
+  'Max Lange Defense: Countering 6...Ng4?': 'Max Lange Defence: 3...Nf6',
+  'Max Lange Defense: Meitner-Mieses Gambit': 'Max Lange Defence: Meitner-Mieses Gambit',
+  'Max Lange Defense: 4...g6': 'Max Lange Defence: 3...Bc5',
+  'Section 3: Omaha Gambit': 'Omaha Gambit',
+  'Omaha Gambit: punishing greedy players': 'Omaha Gambit',
+  'Omaha Gambit: crushing attack': 'Omaha Gambit',
+  'Omaha Gambit: Quade Gambit': 'Omaha Gambit',
+  'Andersson defense': 'Anderssen Defence',
+  'crush 2...f5?': '2...f5',
+  'Win the rook on move 10!': '2...Bb4',
+  '2...g6?': '2...g6',
+  '2...c6?!': '2...c6',
+};
+
 /** Bosburp's introduction chapter, which the Queen's Gambit lesson's own name covers. */
 const QG_INTRO = '♕ Introduction ♕';
 
@@ -1920,6 +2007,53 @@ export const STUDIES: Readonly<Record<string, LessonRecipe>> = {
     ],
     gambit: true,
     info: { id: 'evans-gambit', title: 'Evans Gambit', side: 'white', branchOf: 'italian' },
+  },
+  'vienna-gambit': {
+    from: [
+      {
+        study: 'c6jqYfWi',
+        credit: {
+          title: 'Vienna Gambit Masterclass (Interactive)',
+          author: 'ravenbirb',
+          url: 'https://lichess.org/study/c6jqYfWi',
+        },
+        ...onlyChapters(RAVENBIRB_VIENNA_CHAPTERS),
+      },
+      {
+        // Its answers to Black's rarer second moves are the lesson's only ones.
+        study: 'nq1GGbNO',
+        credit: {
+          title: 'CRUSH with the Vienna!',
+          author: 'Bosburp',
+          url: 'https://lichess.org/study/nq1GGbNO',
+        },
+        ...onlyChapters(BOSBURP_VIENNA_CHAPTERS),
+      },
+      {
+        study: 'tDBUpTnZ',
+        credit: {
+          title: 'Vienna Game - Extensive',
+          author: 'Gambit-Chess',
+          url: 'https://lichess.org/study/tDBUpTnZ',
+        },
+        // The gambit after 2...Nf6. Its 2...Nc6 chapters are long lines with few words.
+        chapters: (title: string) => title.startsWith('Vienna Gambit '),
+        ...NAMES_NO_LINE,
+      },
+      {
+        study: 'CePHEEse',
+        credit: {
+          title: 'The Vienna gambit guide.',
+          author: 'Jonburnettmusic',
+          url: 'https://lichess.org/study/CePHEEse',
+        },
+        // The lines, not the two games.
+        chapters: (title: string) => /^(?:The |What about (?!3\.\.\.Bb4))/.test(title),
+        ...NAMES_NO_LINE,
+      },
+    ],
+    gambit: true,
+    info: { id: 'vienna-gambit', title: 'Vienna Gambit', side: 'white' },
   },
   berlin: {
     from: [
