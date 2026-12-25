@@ -28,8 +28,7 @@ doc](https://claude.ai/artifact/NuWRdeFy8bWp91bsu1JAew); screens:
 - It opens on "The reviews are coming in…" with the graph and a count; "First moment" lights up as
   soon as one is confirmed; the verdict and accuracies arrive when the game is checked.
 - Nothing stored but the page's reducer (`ReviewScreen`, `src/review/screen.ts`); labels, moments,
-  tally, accuracy and search order are pure functions of those, the moves and the analyses in the
-  store, in `src/review/`. `useReview.ts` is its only React.
+  tally, accuracy and search order are derived in `src/review/`. `useReview.ts` is its only React.
 - (Changed 2026-12-14, #458.) Retry first, only after a Practice game (`mode=practice` in the
   address): a mistake's best move stays hidden until a try passes or the learner presses Show best.
   Three fixed actions (Retry, Show best, Next moment), disabled when they do nothing. Any other

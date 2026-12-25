@@ -188,14 +188,14 @@ which `bandShare` reads for the thin bands. The lesson's own positions store it 
 (`LessonMove.estimate`), at each position fewer than `MIN_GAMES` of some band's games reach,
 counting a question the answer store lacks as no games. A position no band has measured yet splits
 its games equally among the guide's moves.
-A band is not asked for counts below a move fewer than `MIN_GAMES` of its games play; it stores no
-games there, and Maia's share stands in. It keeps set-ups whose payoff from the position before the
-entering move is 10 points (`MISTAKE_LOSS`) or more, plus every study trap. The live list ("From
-this position") sorts by score and shows any set-up with a payoff over 1 point, always including the
-best few ahead of the board. Payoffs the live finder estimates from sketches are labeled estimates
-and never ranked with stored ones. Besides `GAMBIT_FLOOR`, the share floor, `MIN_GAMES`, the reach
-floor and these two payoff floors, nothing decides a set-up: `cueGain`, the Found rate, `minGain`,
-`estimateCoverage` and `keepScore` go.
+In a set-up's lines, a band is not asked for counts below a move fewer than `MIN_GAMES` of its games
+play; it stores no games there, and Maia's share stands in. The importer keeps set-ups whose payoff
+from the position before the entering move is 10 points (`MISTAKE_LOSS`) or more, plus every study
+trap. The live list ("From this position") sorts by score and shows any set-up with a payoff over 1
+point, always including the best few ahead of the board. Payoffs the live finder estimates from
+sketches are labeled estimates and never ranked with stored ones. Besides `GAMBIT_FLOOR`, the share
+floor, `MIN_GAMES`, the reach floor and these two payoff floors, nothing decides a set-up:
+`cueGain`, the Found rate, `minGain`, `estimateCoverage` and `keepScore` go.
 
 **Opportunity guide.** The set-up's guide, explored like an opening guide, shows each opponent
 reply the payoff follows, as far as an opponent mistake or a win for us still lies ahead
