@@ -30,7 +30,7 @@ export async function finishSignIn(ctrl: Controller, search: string): Promise<Si
   try {
     const code = answer.get('code');
     if (!code) {
-      const why = answer.get('error_description') ?? error ?? 'no reason given';
+      const why = answer.get('error_description') || error || 'no reason given';
       throw new Error(`lichess gave no code: ${why}`);
     }
     const { codeVerifier, redirectUri } = pending;

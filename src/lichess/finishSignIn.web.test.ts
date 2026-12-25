@@ -76,6 +76,11 @@ describe("the popup's answer from lichess", () => {
 
   it.each([
     ['any other error', '&error=invalid_request&error_description=bad+redirect', 'bad redirect'],
+    [
+      'an error it leaves undescribed',
+      '&error=invalid_request&error_description=',
+      'invalid_request',
+    ],
     ['neither a code nor an error', '', 'no reason given'],
   ])('fails where lichess answers with %s, reporting it', async (_, answer, why) => {
     const report = reportErrors();

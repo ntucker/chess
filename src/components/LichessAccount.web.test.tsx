@@ -139,12 +139,16 @@ describe('LichessAccount', () => {
     );
     expect(icon()?.dataset.icon).toBe('alert-circle-outline');
     expect(icon()?.dataset.color).toBe(themes.dark.semantic.color.tones.danger.text);
-    // The learner's own no on lichess's page reads the same, with nothing to report.
-    report.mockClear();
+  });
+
+  it("reads the same after the learner's own no on lichess, with nothing to report", async () => {
+    const report = jest.spyOn(console, 'error').mockImplementation(() => {});
     const denied = Object.assign(new Error(), { code: 'access_denied' });
     mockPrompt.mockResolvedValueOnce({ type: 'error', error: denied } as never);
     await press();
+    expect(button().getAttribute('aria-label')).toBe(
+      'Signing in with lichess failed. Press to try again.',
+    );
     expect(report).not.toHaveBeenCalled();
-    expect(button().getAttribute('aria-label')).toContain('failed');
   });
 });
