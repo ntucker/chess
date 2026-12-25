@@ -467,6 +467,7 @@ describe('ReviewPanel against the guide', () => {
     played: undefined,
     candidates,
     rare: [],
+    engineBest: undefined,
     main: candidates[0],
     verdicts: undefined,
     opportunities: new Set(),

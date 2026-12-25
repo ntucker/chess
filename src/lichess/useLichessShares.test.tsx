@@ -10,7 +10,7 @@ import { createRoot, type Root } from 'test-renderer';
 
 import { InFront } from '@/context/inFront';
 import type { Uci } from '@/lesson/lesson';
-import type { LiveShares } from '@/lesson/select';
+import type { LiveShares } from '@/opportunity/walk';
 import { lineKeys } from '@/lesson/select';
 import { Superseded } from '@/lichess/explorer';
 import * as accounts from '@/resources/accounts';

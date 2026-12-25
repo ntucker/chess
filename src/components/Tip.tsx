@@ -53,6 +53,21 @@ export function Tip({ tip, children, style, focusable, open, onOpenChange }: Pro
   );
 }
 
+/** `children`, with `tip` in a tooltip where there is one (`Tip`). */
+export function MaybeTip({
+  tip,
+  children,
+  ...trigger
+}: Pick<Props, 'children' | 'style' | 'focusable'> & { readonly tip: string | undefined }) {
+  return tip ? (
+    <Tip tip={tip} {...trigger}>
+      {children}
+    </Tip>
+  ) : (
+    children
+  );
+}
+
 /**
  * Words that open a tip, marked as a term with more behind it: dotted
  * underneath (solid on Android, which draws no dotted line). Put the words

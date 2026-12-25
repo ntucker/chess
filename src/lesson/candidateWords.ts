@@ -13,7 +13,7 @@ import type { LessonView } from './view';
 
 export interface CandidateWords<Id extends string = string> {
   /** The list's heading, and whose moves they are where not the learner's. */
-  readonly heading: { readonly heading: string; readonly owner?: string };
+  readonly heading: { readonly heading: string; readonly owner: string | undefined };
   /** Where the openings are picked, the lessons a move leads to. */
   readonly openings: (uci: Uci) => Id[];
   /** Where the guide's rows lead: another lesson, another line, or out of the guide. */
@@ -23,9 +23,14 @@ export interface CandidateWords<Id extends string = string> {
 }
 
 /** Where a list's rows lead (`CandidateList`). */
-interface Leads {
+export interface Leads {
+  /** Where a row's move leads, when it enters another variation. */
   readonly leadsTo: (candidate: Candidate) => string | undefined;
-  /** Whether a compact list says so too: where the openings are picked, and past the guide, whose moves no idea card names. */
+  /**
+   * Whether a compact list says so too, whose rows otherwise leave it to the
+   * idea card: where the openings are picked, and past the guide, whose moves
+   * no idea card names.
+   */
   readonly leadsAlways: boolean;
 }
 

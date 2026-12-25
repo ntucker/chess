@@ -11,7 +11,6 @@ import type { AnalysisLine } from '@/evaluation/evaluation';
 import { parsePositionKey, playLine, playMove, positionKey } from '@/game/replay';
 import { bandRatings, RATING_BANDS } from '@/lichess/explorer';
 import { describeOpponent, isMaia, type Opponent } from '@/opponent/opponent';
-import type { Replies, ReplySource } from '@/opportunity/walk';
 import { listed } from '@/words';
 
 import {
@@ -27,7 +26,6 @@ import {
   type VariationId,
 } from './lesson';
 import { guideKnows, impliedEnds } from './impliedEnds';
-import type { TrapStep } from './opportunityGuide';
 import { bandShare } from './share';
 
 /**
@@ -235,46 +233,6 @@ export function bookMovesAt(lesson: Lesson, key: PositionKey): ReadonlyMap<Uci, 
     }),
   );
 }
-
-/** A position's replies asked for live (`Replies.shares`: a move missing was not played), and where they come from. */
-export interface LiveShares extends Pick<Replies, 'shares'> {
-  readonly source: ReplySource;
-}
-
-/** A row's share as the list shows it, and whose games it counts where not the guide's. */
-export interface RowShare {
-  readonly share?: number;
-  readonly from?: ReplySource;
-}
-
-/**
- * `row`'s share at its position: where the guide counts none, `live`'s, the
- * shares asked for there (a move missing wasn't played: 0). Where too few
- * games reach the position (`MIN_GAMES`), `live` is Maia's estimate and every
- * row takes it, the guide's counted ones too, so one source ranks them.
- * Example: past the guide, Stockfish's rows take lichess's counts for the
- * opponent's band.
- */
-export function rowShare({ move, share }: Candidate, live: LiveShares | undefined): RowShare {
-  if (!live || (share !== undefined && live.source.from === 'lichess')) return { share };
-  return { share: live.shares[move.uci] ?? 0, from: live.source };
-}
-
-/** The share a trap's reply shows, as its guide counts it (`TrapStep`); undefined for other steps. */
-export const replyShare = (step: TrapStep | undefined) =>
-  step?.kind === 'reply' ? step.share : undefined;
-
-/**
- * Whether to ask for live shares (`rowShare`) for `rows`, the list's: some
- * shows none, and more than one is listed, so the list would show every row's.
- * A trap's reply shows the share its guide counts (`steps`), so it needs none.
- * Example: a guide's lone, uncounted move beside Stockfish's best.
- */
-export const asksShares = (rows: readonly Candidate[], steps?: ReadonlyMap<Uci, TrapStep>) =>
-  rows.length > 1 &&
-  rows.some(
-    ({ move, share }) => share === undefined && replyShare(steps?.get(move.uci)) === undefined,
-  );
 
 /** The lichess explorer's band (`RATING_BANDS`) for `opponent`, as `opponentBand` picks a lesson's. */
 export const explorerBand = (opponent: Opponent) =>

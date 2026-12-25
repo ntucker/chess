@@ -1,6 +1,7 @@
 import type { Uci } from '@/lesson/lesson';
 import type { TrapStep } from '@/lesson/opportunityGuide';
-import { asksShares, type Candidate, explorerBand } from '@/lesson/select';
+import { asksShares } from '@/lesson/rowShares';
+import { type Candidate, explorerBand } from '@/lesson/select';
 import type { Opponent } from '@/opponent/opponent';
 
 import { useLichessShares } from './useLichessShares';
