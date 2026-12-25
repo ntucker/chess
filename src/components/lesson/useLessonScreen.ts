@@ -1,5 +1,5 @@
 import { useController, useDLE } from '@data-client/react';
-import { type ComponentProps, use, useDeferredValue, useMemo, useReducer, useState } from 'react';
+import { type ComponentProps, use, useMemo, useReducer, useState } from 'react';
 
 import type { HeadlineProps } from '@/components/GameStatus';
 import type { Header } from '@/components/Header';
@@ -24,14 +24,8 @@ import { countedBranches } from '@/lesson/guideWalk';
 import { type Lesson, type PositionKey, type Uci } from '@/lesson/lesson';
 import { guideMarks } from '@/lesson/marks';
 import { lessonsFrom, openingsLesson, pickingMoves, sameLine, startsWith } from '@/lesson/openings';
+import { cueGuide, rowLine, type OpportunityGuide } from '@/lesson/opportunityGuide';
 import {
-  cueGuide,
-  rowLine,
-  type OpportunityGuide,
-  type StepSources,
-} from '@/lesson/opportunityGuide';
-import {
-  asksShares,
   bandPlayers,
   candidates,
   explorerBand,
@@ -41,24 +35,18 @@ import {
 } from '@/lesson/select';
 import { initialScreen, screenReducer } from '@/lesson/screen';
 import { useLesson } from '@/lesson/useLesson';
+import { useStepSources } from '@/lesson/useListSteps';
 import {
   previewedCandidate,
   previewedGuideRow,
   previewedSetup,
   type NotePlace,
 } from '@/lesson/view';
+import { useListShares } from '@/lichess/useListShares';
 import { rowFamily } from '@/opportunity/families';
-import { useLichessShares } from '@/lichess/useLichessShares';
 import { MAIA_RATINGS } from '@/maia/ratings';
 import type { Cue } from '@/opportunity/cue';
-import {
-  estimatedSetup,
-  type SavedSetup,
-  savedGuide,
-  savedKey,
-  sourceShares,
-  playedLesson,
-} from '@/opportunity/saved';
+import { estimatedSetup, sourceShares, playedLesson } from '@/opportunity/saved';
 import { useSetupFinder } from '@/opportunity/useFinder';
 import type { ReplySource } from '@/opportunity/walk';
 import { describeOpponent, isMaia, type Opponent } from '@/opponent/opponent';
@@ -247,13 +235,7 @@ export function useLessonScreen({
     finder,
   });
   const walk = openedSetup?.walk;
-  // After the screen shows, its first render too (so null: React doesn't defer
-  // to an undefined start), since a big lesson's routes (`opportunityRoutes`)
-  // take a moment the first time.
-  const deferredSources = useDeferredValue(useStepSources(picked, band, saved, finder.found), null);
-  // Never the last lesson's while the new one's are worked out.
-  const stepSources =
-    deferredSources && deferredSources.lesson === picked ? deferredSources : undefined;
+  const stepSources = useStepSources(picked, band, saved, finder.found);
   const {
     game,
     picking,
@@ -334,8 +316,8 @@ export function useLessonScreen({
   const {
     heading: sideHeading,
     openings,
-    leadsTo,
-    rejoins,
+    inGuide,
+    offGuide,
   } = candidateWords({
     lesson,
     index,
@@ -394,9 +376,7 @@ export function useLessonScreen({
     ? {
         ...rowProps,
         ...sideHeading,
-        // At the start each move's opening is the point; later the idea card names it.
-        leadsAlways: picking,
-        leadsTo,
+        ...inGuide,
         candidates: guidance.candidates,
         // Inside the guide, Stockfish's rows are at most its best (`listedEngineMoves`).
         engineBest: guidance.top.at(0),
@@ -412,9 +392,7 @@ export function useLessonScreen({
           ...rowProps,
           // Before Stockfish lists any, the opportunities' moves are the side's own.
           ...(guidance.top.length ? { heading: 'top moves', owner: 'Stockfish' } : sideHeading),
-          // No idea card names where the row pointed at leads.
-          leadsAlways: true,
-          leadsTo: rejoins,
+          ...offGuide,
           candidates: guidance.top,
           rare: [],
           rareShown: false,
@@ -428,18 +406,14 @@ export function useLessonScreen({
   const listed = list ? shownRows(list) : [];
   const loadingMove =
     loading && listed.some(({ move }) => move.uci === pendingMove) ? pendingMove : undefined;
-  // With a lichess account, the shares of rows the lesson counts no games for
-  // (Stockfish's, the opportunities', a lone guide move's), asked at the board's
-  // position where the list would show them. The openings being picked list
-  // without counts, in the index's order (`withOpenings`), so none is asked there;
-  // nor, in a picked lesson, before the deferred `stepSources` say which rows are
-  // traps' counted replies.
-  const stepsIn = !picked || stepSources !== undefined;
-  const live = useLichessShares(
-    shownLine,
-    explorerBand(opponent),
-    !picking && stepsIn && asksShares(listed, guidance.steps),
-  );
+  const live = useListShares({
+    line: shownLine,
+    opponent,
+    picking,
+    stepsReady: !picked || stepSources !== undefined,
+    rows: listed,
+    steps: guidance.steps,
+  });
   const moves: LessonScreenModel['moves'] = list && { ...list, loadingMove, live };
 
   const { pastGuide, news, ...headline } = describeStatus(view, {
@@ -525,7 +499,7 @@ export function useLessonScreen({
       ? {
           lesson,
           title: preview ? `If ${preview.san}` : 'The idea',
-          leadsTo: preview && leadsTo(preview),
+          leadsTo: preview && inGuide.leadsTo(preview),
           empty: preview && noNotesText(preview.san, guidance.verdicts?.get(preview.move.uci)),
           notes: guidance.notes,
           learner,
@@ -627,27 +601,6 @@ export function useLessonScreen({
     sources: lesson.sources,
     onLeave: leave,
   };
-}
-
-/**
- * Where the candidate list's steps come from besides an opened guide
- * (`opportunitySteps`), once a lesson is picked: the lesson as shipped, in
- * the opponent's band, and the guides of the learner's saved set-ups, then
- * of the set-up estimate's not saved, as the opportunity list lists each
- * set-up once. Worked out again only when one of them changes.
- */
-function useStepSources(
-  picked: Lesson | undefined,
-  band: number | undefined,
-  saved: readonly SavedSetup[],
-  found: readonly SavedSetup[],
-): StepSources | undefined {
-  return useMemo(() => {
-    if (!picked) return undefined;
-    const savedKeys = new Set(saved.map(savedKey));
-    const unsaved = found.filter((setup) => !savedKeys.has(savedKey(setup)));
-    return { lesson: picked, band, guides: [...saved, ...unsaved].map(savedGuide) };
-  }, [picked, band, saved, found]);
 }
 
 /** An opened guide's marks where the lesson doesn't guide it: none. */
