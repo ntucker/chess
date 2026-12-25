@@ -12,7 +12,7 @@ import type { ScreenStore } from './screen';
 import type { NotePlace } from './view';
 
 /** How long each board of a playback shows before the next. */
-const PLAYBACK_STEP_MS = 1100;
+export const PLAYBACK_STEP_MS = 1100;
 
 /** An idea playing back on the board: its note on the idea card, and the board it is on. */
 export interface Playing {

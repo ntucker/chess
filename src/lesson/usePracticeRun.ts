@@ -12,10 +12,10 @@ import type { ScreenStore } from './screen';
 /**
  * Keeps the Practice run in `screen` counting the game's `moves` as the
  * screen gets them, whoever played them and however many landed at once.
- * Returns how the learner starts one: by choosing the mode, or by playing
- * on the board before any move of their own (`modeReducer`). The first
- * `picks` moves only pick the opening (`useOpeningPick`), so they don't count
- * as their own.
+ * Returns how the learner starts one: by choosing Practice, or in it by
+ * playing on the board before any move of their own (`modeReducer`). The
+ * first `picks` moves only pick the opening (`useOpeningPick`), so they
+ * don't count as their own.
  */
 export function usePracticeRun(
   [{ mode: run }, dispatch]: ScreenStore,

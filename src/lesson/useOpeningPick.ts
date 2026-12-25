@@ -14,11 +14,11 @@ import type { LessonView } from './view';
  * And how many of the game's `moves` pick it (`picks`), which are no move of
  * the learner's own.
  *
- * With an opportunity's guide `opened`, both end at its set-up, though
- * openings may share its moves. A Practice run there plays the guide's `walk`:
- * the opponent replies, and the learner's answers are a quiz, not a choice of
- * opening. The picks end there in Explore too, whose moves say whether
- * Practice starts clean.
+ * Openings may share moves past the set-up of an `opened` guide. There a
+ * Practice run plays the guide's `walk`, so the learner picks nothing: the
+ * opponent replies, and the learner's answers are a quiz. Explore still picks
+ * there, but `picks` ends at the set-up in both, so an answer Explore showed
+ * is a move of the learner's and Practice doesn't start clean after it.
  */
 export function useOpeningPick({
   lesson,
