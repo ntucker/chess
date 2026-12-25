@@ -76,7 +76,7 @@ export function useOpenedSetup({
   const seed = useLearnersSetup({ id, shipped, at, found });
   const { home, loading } = useHome(shipped, seed && at);
   const measuring = !!seed && !seed.measured;
-  const { setup, walked, running, retry } = useSetupMeasure(
+  const { setup, walked, whole, running, retry } = useSetupMeasure(
     measuring && !loading
       ? {
           line: seed.line,
@@ -86,7 +86,10 @@ export function useOpenedSetup({
         }
       : undefined,
   );
-  const shown = useMemo(() => seed && withMeasure(seed, { setup, walked }), [seed, setup, walked]);
+  const shown = useMemo(
+    () => seed && withMeasure(seed, { setup, walked, whole }),
+    [seed, setup, walked, whole],
+  );
 
   // A saved set-up's whole measure is kept, in place of the unmeasured save, where it read its
   // lesson's guide.

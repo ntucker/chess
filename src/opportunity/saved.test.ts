@@ -11,9 +11,11 @@ import {
   bySource,
   estimatedSetup,
   parseSavedSetups,
+  savedGuide,
   type SavedSetup,
   savedSetupsText,
   savedKey,
+  savedOutline,
   withMeasure,
   withMeasured,
   withoutSaved,
@@ -181,7 +183,7 @@ describe('estimatedSetup and withMeasure', () => {
     ]);
     expect(seed.measured).toBe(false);
     // While it runs: its lines as far as they go, its numbers the estimate's.
-    const walking = withMeasure(seed, { walked: measure.walked });
+    const walking = withMeasure(seed, { walked: measure.walked, whole: false });
     expect(walking).toMatchObject({ reach: 0.6, trapped: seed.trapped, measured: false });
     expect(walking.lines.length).toBeGreaterThan(seed.lines.length);
     // The walk's lines to a thousandth, as a whole measure's: what a save mid-measure keeps.
@@ -193,16 +195,38 @@ describe('estimatedSetup and withMeasure', () => {
     expect(measured.lines.find(({ best }) => best)?.uci).toBe(
       at(`${OPENING} d3 Bc5 Be2`).line.at(-1),
     );
-    expect(withMeasure(measured, { walked: { lines: { end: { kind: 'pending' } } } })).toBe(
-      measured,
-    );
-    expect(withMeasure(seed, {})).toBe(seed);
-    expect(withMeasure(seed, { walked: { lines: { end: { kind: 'pending' } } } })).toBe(seed);
+    const pending = { end: { kind: 'pending' } } as const;
+    expect(withMeasure(measured, { walked: { lines: pending }, whole: false })).toBe(measured);
+    expect(withMeasure(seed, { whole: false })).toBe(seed);
+    expect(withMeasure(seed, { walked: { lines: pending }, whole: false })).toBe(seed);
     // Its best defence searched, its mistakes not yet judged: the seed's mistakes stay.
     const defence = at(`${OPENING} d3 Bc5 Be2`).line.at(-1)!;
-    expect(withMeasure(seed, { walked: { lines: { end: { kind: 'pending' } }, defence } })).toBe(
-      seed,
-    );
+    expect(withMeasure(seed, { walked: { lines: pending, defence }, whole: false })).toBe(seed);
+  });
+
+  it('is measured where the measure finds no set-up: trapping nothing, or with no mistake', () => {
+    const seed = estimatedSetup(from, { ...setup!, reach: 0.6 }, MAIA);
+    const none = { reach: 0.6, trapped: 0, gain: 0, measured: true };
+    // Its mistakes hold, but its lines trap nothing (`setupTrapped`): they stay.
+    const { lines } = withMeasure(seed, measure);
+    const trapless = withMeasure(seed, { walked: measure.walked, whole: true });
+    expect(trapless).toEqual({ ...seed, ...none, lines });
+    // Its guide lists the replies, none the cause of a trap.
+    expect(savedGuide(trapless).replies).toEqual(savedGuide(withMeasure(seed, measure)).replies);
+    expect(savedGuide(trapless).cause).toBeUndefined();
+    expect(savedOutline(trapless).cause).toBeUndefined();
+    // The full searches find no mistake where the estimate did: 5...Be7's one reply gives nothing away.
+    const be7 = at(`${OPENING} d3 Be7`).line;
+    const refuted = measureSetup({ start: START, line: be7, side: 'black', answers: known });
+    expect(refuted).toEqual({ whole: true, requests: [] });
+    const kept = withMeasure(seed, refuted);
+    expect(kept).toEqual({ ...seed, ...none, lines: [] });
+    // Beside it, a save that still counts a trap or a gain without the mistake that springs it is damaged.
+    const damaged = { ...OFF_GUIDE, measured: true, lines: [] };
+    expect(parseSavedSetups(text(2, kept, damaged, { ...damaged, trapped: 0 }))).toEqual({
+      stafford: [kept],
+    });
+    expect(savedGuide(kept)).toMatchObject({ replies: [], cause: undefined });
   });
 });
 

@@ -213,7 +213,8 @@ export const samePointer = (a?: Pointer, b?: Pointer) =>
  * the family step it is, if one.
  */
 export function opportunityKey(row: OpportunityPreview): string {
-  if (row.kind === 'setup') return `setup ${row.at} ${row.mistake} ${row.reply ?? ''} ${row.mates}`;
+  if (row.kind === 'setup')
+    return `setup ${row.at} ${row.mistake ?? ''} ${row.reply ?? ''} ${row.mates}`;
   const step = row.step ? `${row.step.row} ${row.step.index}` : '';
   return `guideRow ${row.at} ${row.led ?? ''} ${row.reply ?? ''} ${row.mistake} ${row.answer ?? ''} ${step}`;
 }

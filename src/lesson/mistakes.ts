@@ -9,6 +9,7 @@ import { parseUci } from 'chessops/util';
 
 import { type Color, keyTurn, opposite, positionKey, readPositionKey } from '@/game/replay';
 
+import { cached } from './cache';
 import type {
   Idea,
   Lesson,
@@ -144,6 +145,22 @@ export const markedMoves = (lesson: Lesson): MarkedMove[] =>
   Object.entries(lesson.positions).flatMap(([key, { moves }]) =>
     moves.filter(isMarked).map((move) => ({ key, move })),
   );
+
+/**
+ * `lesson` with no trap at `key`: neither its set-up nor its marks there, so
+ * whatever reads its opportunities finds only the others. Kept per lesson and
+ * position; the lesson itself where it has none there.
+ */
+export function withoutTrapAt(lesson: Lesson, key: PositionKey): Lesson {
+  const at = lesson.positions[key];
+  if (!at || !(at.setup || at.moves.some(isMarked))) return lesson;
+  return cached(untrapped, lesson, key, () => {
+    const { setup: _setup, ...entry } = at;
+    const moves = at.moves.map(({ mistake: _mistake, ...move }) => move);
+    return { ...lesson, positions: { ...lesson.positions, [key]: { ...entry, moves } } };
+  });
+}
+const untrapped = new WeakMap<Lesson, Map<PositionKey, Lesson>>();
 
 const isMarked = (move: LessonMove): move is MarkedMove['move'] => move.mistake !== undefined;
 

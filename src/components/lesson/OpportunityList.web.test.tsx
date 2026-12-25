@@ -388,6 +388,22 @@ describe('OpportunityList', () => {
     });
   });
 
+  it('previews and names no mistake of a saved set-up whose measure found none', () => {
+    const onPreview = jest.fn<(setup: SetupPreview) => void>();
+    const none: SavedSetup = { ...SAVED, trapped: 0, gain: 0, lines: [], measured: true };
+    const label = render({ saved: { ...NONE_SAVED, setups: [none] }, onPreview }, (host) => {
+      const row = rowsIn(host).at(-1)!;
+      pointer(row, 'pointermove', 'mouse');
+      return row.getAttribute('aria-label');
+    });
+    expect(label).not.toContain('mistake');
+    expect(onPreview.mock.lastCall![0]).toEqual({
+      kind: 'setup',
+      at: positionAfter(SAVED.line),
+      mates: false,
+    });
+  });
+
   it('marks a set-up row seen once its set-up was shown', () => {
     const progress = { seen: [positionHash(ranked[0].key)], passed: [] };
     expect(labels({ progress })[0]).toMatch(/, seen$/);
