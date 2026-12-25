@@ -245,8 +245,9 @@ describe('OpportunityList', () => {
   });
 
   it('shows and says what knowing a row gains or costs, a dash where not measured', () => {
+    // The row's words up to its caption, so its last meter ends them.
     const worth = (props: Partial<Props>) =>
-      render(props, (host) => rowsIn(host).at(-1)!.textContent);
+      render(props, (host) => rowsIn(host).at(-1)!.textContent?.split('after ')[0]);
     expect(worth(foundAt(0.17))).toMatch(/\+17%$/);
     expect(render(foundAt(0.17), labelsIn).at(-1)).toContain('knowing it gains 17%');
     // Under 10%, a tenth, as reach and share show it, so the three multiply as they rank.
