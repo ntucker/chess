@@ -1,9 +1,8 @@
-import { Endpoint, Entity, Query } from '@data-client/rest';
+import { Endpoint, Entity } from '@data-client/rest';
 
 import type { Uci } from '@/lesson/lesson';
 import { maiaMove, maiaShares } from '@/maia/engine';
 import { MAIA_RATINGS, type MaiaRating } from '@/maia/ratings';
-import { maiaReplies } from '@/opportunity/walk';
 
 // Maia (https://www.maiachess.com) is a neural network trained to play like
 // people of a given rating rather than to play the best move. Its networks
@@ -56,9 +55,6 @@ export class MaiaEstimate extends Entity {
   static key = 'MaiaEstimate';
 }
 
-/** The replies Maia's estimate in the store gives (`maiaReplies`). */
-export const queryMaiaReplies = new Query(MaiaEstimate, ({ shares }) => maiaReplies(shares));
-
 /**
  * Maia's estimate (`MaiaEstimate`): the replies where no lichess counts are
  * at hand. Its argument is the record's key (`estimateKey`).
@@ -77,8 +73,9 @@ export const getMaiaShares = new Endpoint(
   {
     name: 'getMaiaShares',
     schema: MaiaEstimate,
-    // The network's answer for a position never changes. A failure keeps the
-    // default expiry: stale at once, `useFetch` would ask again as it shows.
+    // The network's answer for a position never changes. `errorExpiryLength`
+    // stays the default: with a failure stale at once, `useFetch` would ask
+    // again as it shows.
     dataExpiryLength: Infinity,
   },
 );

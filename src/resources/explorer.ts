@@ -1,8 +1,8 @@
-import { Endpoint, Entity, Query } from '@data-client/rest';
+import { Endpoint, Entity } from '@data-client/rest';
 
 import type { PositionKey } from '@/lesson/lesson';
 import { ExplorerRefusal, pacedExplorer, recordedCounts } from '@/lichess/explorer';
-import { explorerReplies, type MoveCounts } from '@/opportunity/walk';
+import type { MoveCounts } from '@/opportunity/walk';
 
 import { lichessToken } from './accounts';
 
@@ -14,6 +14,9 @@ interface CountsKey {
   readonly band: number;
   readonly position: PositionKey;
 }
+
+/** The counts at `position` in the rating band `band` (`RATING_BANDS`). */
+export const countsKey = (band: number, position: PositionKey): CountsKey => ({ band, position });
 
 /**
  * What lichess players in `band` played at `position`: games per move, and
@@ -31,19 +34,6 @@ export class ExplorerCounts extends Entity {
 
   static key = 'ExplorerCounts';
 }
-
-/**
- * The replies the counts in the store give (`explorerReplies`), whichever
- * endpoint asked for them.
- *
- * ```ts
- * const replies = useQuery(queryExplorerReplies, { band: 1400, position });
- * replies?.shares.e7e5; // e7e5's share, from 0 to 1
- * ```
- */
-export const queryExplorerReplies = new Query(ExplorerCounts, (counts) =>
-  explorerReplies(counts.position, counts),
-);
 
 /**
  * The lichess explorer's counts at `position` in the rating band `band`
@@ -72,11 +62,11 @@ async function askCounts({ band, position }: CountsKey, lane?: string) {
 
 /**
  * The explorer's counts at `position` in `band` (`askCounts`), kept for a
- * day, since they change slowly. Its argument is the record's key, so counts
- * any endpoint put in the store answer it.
+ * day, since they change slowly. Its argument is the record's key
+ * (`countsKey`), so counts any endpoint put in the store answer it.
  *
  * ```ts
- * const { counts, total } = await ctrl.fetch(getExplorerCounts, { band: 1400, position });
+ * const { counts, total } = await ctrl.fetch(getExplorerCounts, countsKey(1400, position));
  * ```
  */
 export const getExplorerCounts = new Endpoint((at: CountsKey) => askCounts(at), {
@@ -90,7 +80,7 @@ export const getExplorerCounts = new Endpoint((at: CountsKey) => askCounts(at), 
  * of the explorer (`AskLichess`), so one that waits while the board moves on
  * is dropped (`Superseded`), and asked again if something still reads it
  * (`LichessTokens`). It has the same name, so the two are one question in the
- * store: asked by both at once, it is sent once.
+ * store: asked by both at once, it is sent once, and a failure is both's.
  */
 export const getBoardCounts = getExplorerCounts.extend({
   name: getExplorerCounts.name,

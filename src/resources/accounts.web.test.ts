@@ -3,6 +3,7 @@ import { Controller, NetworkManager } from '@data-client/react';
 import { initialState, prepareStore } from '@data-client/react/redux';
 
 import { lineKeys } from '@/lesson/select';
+import { Superseded } from '@/lichess/explorer';
 import { json, scriptedFetch } from '@/resources/testing';
 
 import {
@@ -13,7 +14,7 @@ import {
   signInLichess,
   signOutLichess,
 } from './accounts';
-import { getBoardCounts, getExplorerCounts } from './explorer';
+import { countsKey, getBoardCounts, getExplorerCounts } from './explorer';
 import { LichessTokens } from './lichessTokens';
 
 // The explorer's pace (src/lichess/explorer.test.ts tests it) would hold each request up to
@@ -25,7 +26,7 @@ jest.mock('@/lichess/explorer', () => {
 
 /** 1.e4 e5 2.Nf3 Nc6 3.Bc4 Nf6, after which White may castle. */
 const CASTLES = lineKeys(['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4', 'g8f6']).at(-1)!;
-const AT_CASTLES = { band: 1400, position: CASTLES };
+const AT_CASTLES = countsKey(1400, CASTLES);
 const GRANT = {
   code: 'code',
   codeVerifier: 'verifier',
@@ -163,6 +164,22 @@ describe('lichess account on the device', () => {
     const { controller, shown } = await refusedStore();
     await expect(controller.fetch(getBoardCounts, AT_CASTLES)).rejects.toThrow('401');
     expect((await shown())?.lichess).toBeUndefined();
+  });
+
+  it("drops the board's waiting question once the board moves on, but not the finder's", async () => {
+    signedIn();
+    const counted = json({ white: 1, draws: 0, black: 0, moves: [] });
+    server.answers = [counted, counted];
+    const { controller } = newStore();
+    const [left, finders, newest] = lineKeys(['e2e4', 'e7e5', 'g1f3']).map((position) =>
+      countsKey(1400, position),
+    );
+    const waiting = controller.fetch(getBoardCounts, left);
+    const kept = controller.fetch(getExplorerCounts, finders);
+    const asked = controller.fetch(getBoardCounts, newest);
+    await expect(waiting).rejects.toBeInstanceOf(Superseded);
+    expect(await kept).toMatchObject(finders);
+    expect(await asked).toMatchObject(newest);
   });
 
   it('asks again with the new token when one from before signing in again is refused', async () => {

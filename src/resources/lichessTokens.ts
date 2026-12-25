@@ -13,12 +13,11 @@ import { ExplorerCounts, getExplorerCounts } from './explorer';
  * and the lesson list stops asking, rather than failing at every position;
  * only a refusal of the token saved now arrives as one (`askCounts`). And
  * when an account is signed in, here or in another tab, it forgets the
- * finder's failed answers (`getExplorerCounts`): the finder doesn't ask again
- * for a failed answer by itself, so this lets it ask with the new token. The
- * lesson list's questions (`getBoardCounts`) ask again for a failed answer when
- * the board comes back to its position, and at once for a question the
- * explorer dropped for a newer one (`Superseded`), which needs this manager
- * listed before `NetworkManager`.
+ * answers that failed, whoever asked: the finder doesn't ask again for one by
+ * itself, so this lets it ask with the new token. A question the explorer
+ * dropped for a newer one (`Superseded`) it forgets at once, so whoever still
+ * reads it asks again, which needs this manager listed before
+ * `NetworkManager`.
  */
 export class LichessTokens implements Manager {
   /** The explorer's failed answers by key, with what they asked. */

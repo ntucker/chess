@@ -5,17 +5,33 @@ import { useInFront } from '@/context/inFront';
 import type { LiveShares } from '@/lesson/select';
 import {
   explorerReplies,
+  maiaReplies,
   type ReplySource,
   type SourceReplies,
   type Spot,
 } from '@/opportunity/walk';
 
-import { ExplorerCounts, getExplorerCounts, queryExplorerReplies } from './explorer';
-import { estimateKey, getMaiaShares, MaiaEstimate, queryMaiaReplies } from './maia';
+import { countsKey, ExplorerCounts, getExplorerCounts } from './explorer';
+import { estimateKey, getMaiaShares, MaiaEstimate } from './maia';
 
 // How a position is replied to, from lichess's counts (`explorer.ts`) or
 // Maia's estimate (`maia.ts`): the finder reads one `ReplySource` at a time,
 // the lesson list both at once.
+
+/**
+ * The replies the explorer's counts give (`explorerReplies`).
+ *
+ * ```ts
+ * const replies = useQuery(queryExplorerReplies, countsKey(1400, position));
+ * replies?.shares.e7e5; // e7e5's share, from 0 to 1
+ * ```
+ */
+export const queryExplorerReplies = new Query(ExplorerCounts, (counts) =>
+  explorerReplies(counts.position, counts),
+);
+
+/** The replies Maia's estimate gives (`maiaReplies`). */
+const queryMaiaReplies = new Query(MaiaEstimate, ({ shares }) => maiaReplies(shares));
 
 /**
  * How often lichess players in a band play each move at a position, as far as
@@ -24,7 +40,7 @@ import { estimateKey, getMaiaShares, MaiaEstimate, queryMaiaReplies } from './ma
  * from a handful of games. Its argument names both records.
  *
  * ```ts
- * const live = useQuery(queryBandShares, { band, position, ...estimateKey(rating, line) });
+ * const live = useQuery(queryBandShares, { ...countsKey(band, position), ...estimateKey(rating, line) });
  * live?.shares.d2d4; // d4's share, from 0 to 1
  * live?.source; // { from: 'lichess', band: 1400 } or { from: 'maia', rating: 1500 }
  * ```
@@ -52,7 +68,7 @@ const recordAt = (source: ReplySource, { line, key }: Spot) =>
     : {
         endpoint: getExplorerCounts,
         query: queryExplorerReplies,
-        key: { band: source.band, position: key },
+        key: countsKey(source.band, key),
       };
 
 /** The replies from `source` at `spot`, if the store has them. */
@@ -90,8 +106,8 @@ export interface RepliesAsk {
 }
 
 /**
- * Asks for the first four of `asks` that the store lacks, while its screen
- * is in front (`useInFront`). Four, since each waits its turn: Maia's worker
+ * Asks for the first four of `asks`, replies the store lacks, while its
+ * screen is in front (`useInFront`). Four, since each waits its turn: Maia's worker
  * answers one after another, and lichess's explorer one every 2.5 s
  * (`pacedExplorer`), where the board's question waits behind them.
  */

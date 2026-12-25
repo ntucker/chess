@@ -5,9 +5,9 @@ import type { Uci } from '@/lesson/lesson';
 import { lineKeys, type LiveShares } from '@/lesson/select';
 import { maiaForBand } from '@/maia/ratings';
 import { getLichessSignedIn } from '@/resources/accounts';
-import { getBoardCounts, queryExplorerReplies } from '@/resources/explorer';
+import { countsKey, getBoardCounts } from '@/resources/explorer';
 import { estimateKey, getMaiaShares } from '@/resources/maia';
-import { queryBandShares } from '@/resources/replies';
+import { queryBandShares, queryExplorerReplies } from '@/resources/replies';
 
 /**
  * How often lichess players in `band` play each move where `line` leads
@@ -25,7 +25,7 @@ export function useLichessShares(
   const inFront = useInFront();
   const signedIn = useDLE(getLichessSignedIn).data;
   const reads = wanted && !!signedIn;
-  const counts = reads ? { band, position: lineKeys(line).at(-1)! } : null;
+  const counts = reads ? countsKey(band, lineKeys(line).at(-1)!) : null;
   const estimate = estimateKey(maiaForBand(band), line);
   useFetch(getBoardCounts, inFront ? counts : null);
   const thin = useQuery(queryExplorerReplies, counts)?.thin;

@@ -170,10 +170,11 @@ const nearestFirst = (requests: readonly Request[]) =>
  * asking for the missing ones: the replies a few at a time
  * (`useAskReplies`), and each engine's one at a time behind every search a
  * screen shows (`getAnalysisBehind`), so the board's own searches never wait
- * for it. An answer that failed is not asked again until `retry`. Behind
- * another screen it asks for nothing (what asks and searches waits on
- * `useInFront`), and keeps its walk of the store as it was (`useHeldState`),
- * still `running` while that walk has answers to ask for.
+ * for it. An answer that failed is not asked again until `retry`, or until
+ * the store drops the failure, minutes after the last screen that asked let
+ * go of it. Behind another screen it asks for nothing (what asks and searches
+ * waits on `useInFront`), and keeps its walk of the store as it was
+ * (`useHeldState`), still `running` while that walk has answers to ask for.
  * `walk` must keep its identity between renders.
  */
 function useStoreWalk<R extends { readonly requests: readonly Request[] }>(
