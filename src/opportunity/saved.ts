@@ -34,7 +34,7 @@ import { isMaiaRating } from '@/maia/ratings';
 import { findScore, rankBy } from './finder';
 import { LIMITS } from './limits';
 import type { Setup, WalkedLines } from './setups';
-import type { ReplySource } from './walk';
+import { estimateSource, type ReplySource } from './walk';
 
 /** A set-up as the device keeps it: how it is entered, what its one source measured, and its lines. */
 export interface SavedSetup {
@@ -72,9 +72,13 @@ export function savedKey(setup: Pick<SavedSetup, 'line'>): PositionKey {
 }
 const keys = new WeakMap<Pick<SavedSetup, 'line'>, PositionKey>();
 
-/** `setup`'s guide, from its own lines, played from the initial position. Worked out once per set-up. */
+/** `setup`'s guide, from its own lines, played from the initial position, each share credited to `setup`'s source or its estimate's. Worked out once per set-up. */
 export const savedGuide = (setup: SavedSetup): OpportunityGuide =>
-  cached(guides, setup, '', () => withTrap(setup, guideOf(INITIAL_FEN, setup.line, setup.lines)));
+  cached(guides, setup, '', () => {
+    const { source, line, lines } = setup;
+    const sources = { counted: source, estimated: estimateSource(source) };
+    return withTrap(setup, guideOf(INITIAL_FEN, line, lines, undefined, sources));
+  });
 const guides = new WeakMap<SavedSetup, Map<string, OpportunityGuide>>();
 
 /** `setup`'s guide's outline (`outlineOf`), what its list row shows. Worked out once per set-up. */
@@ -108,7 +112,7 @@ export const estimatedSetup = (
     reach,
     trapped,
     gain,
-    lines: mistakes.map(({ uci, share, cost }) => ({ uci, share, cost })),
+    lines: mistakes.map(({ uci, share, estimated, cost }) => ({ uci, share, estimated, cost })),
     measured: false,
   });
 
@@ -296,19 +300,21 @@ function readLines(value: unknown, pos: Chess, depth: number): GuideLines | unde
 }
 
 function readLine(
-  { uci, share, cost, best, answer, end, then }: Record<string, unknown>,
+  { uci, share, estimated, cost, best, answer, end, then }: Record<string, unknown>,
   pos: Chess,
   depth: number,
 ): GuideLine | undefined {
   if (typeof uci !== 'string' || !playMove(pos, uci)) return undefined;
   if (!isOptionalNumber(share) || !isOptionalNumber(cost)) return undefined;
   if (best !== undefined && best !== true) return undefined;
+  if (estimated !== undefined && estimated !== true) return undefined;
   if (end !== undefined && end !== 'mate' && end !== 'won') return undefined;
-  if (answer === undefined) return then === undefined ? { uci, share, cost, best, end } : undefined;
+  const reply: GuideLine = { uci, share, estimated, cost, best, end };
+  if (answer === undefined) return then === undefined ? reply : undefined;
   if (typeof answer !== 'string' || !playMove(pos, answer)) return undefined;
   const after = then === undefined ? undefined : readLines(then, pos, depth + 1);
   if (then !== undefined && !after) return undefined;
-  return { uci, share, cost, best, answer, end, then: after };
+  return { ...reply, answer, then: after };
 }
 
 /**

@@ -16,8 +16,10 @@ import {
 } from '@/lesson/lesson.fixture';
 import { lineKeys } from '@/lesson/select';
 import { BC5 } from '@/lesson/opportunityGuide.fixture';
+import type { SavedSetup } from '@/opportunity/saved';
 import { AnalysisManager, movesSearch } from '@/resources/analysis';
 import { getProgress } from '@/resources/progress';
+import { saveSetup } from '@/resources/savedSetups';
 import { giveUp, storeAnalysis } from '@/resources/analysis.fixture';
 import { SettingsProvider } from '@/settings/SettingsProvider';
 import { searched, searchedAs } from '@/stockfish/engine.fixture';
@@ -323,6 +325,28 @@ describe('useReview', () => {
     expect(list?.steps?.get(ng4)?.kind).toBe('answer');
     for (const [n, played] of [...moves, 'a2a3'].entries()) await finalOf(moves, n, [played, 0.5]);
     expect(searched.at(-1)).toBe(searchedAs(moves.slice(0, -1), [ng4]));
+  });
+
+  it("credits a saved set-up's shares to the source that measured it", async () => {
+    // Off the Stafford's guide: 3...d6, where 4.Nxf7? gives a knight away.
+    const moves = uciLine('e4', 'e5', 'Nf3', 'Nf6', 'Nxe5', 'd6', 'Nxf7', 'Kxf7');
+    const setup: SavedSetup = {
+      line: moves.slice(0, 6),
+      source: { from: 'maia', rating: 1500 },
+      reach: 0.4,
+      trapped: 0.05,
+      gain: 0.5,
+      lines: [{ uci: moves[6], share: 0.05, cost: 0.3, answer: moves[7] }],
+      measured: true,
+    };
+    const lesson = readShippedLesson('stafford');
+    await render(true, moves, { lesson, opensAt: 7, practice: false });
+    await act(async () => {
+      await controllers[0].fetch(saveSetup, { lesson: 'stafford', setup });
+    });
+    const { list } = reviews.at(-1)!.guideList!;
+    expect(list.steps?.get(moves[6])).toMatchObject({ share: 0.05, sharedBy: setup.source });
+    expect([...list.opportunities]).toEqual([moves[6]]);
   });
 
   it("names the answer to the opponent's mistake only once the review shows it", async () => {

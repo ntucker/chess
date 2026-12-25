@@ -448,6 +448,28 @@ describe('measureSetup', () => {
     expect(JSON.stringify(whole.walked)).not.toContain('pending');
   });
 
+  it("says which replies' shares are Maia's estimate, where too few games are counted", () => {
+    const line = at(`${OPENING} d3 Bc5`).line;
+    const thinAt = at(`${OPENING} d3 Bc5`).key;
+    // The same replies at the set-up, but as Maia's estimate for too few games.
+    const thin: Answers = {
+      ...known,
+      replies: (spot) =>
+        spot.key === thinAt ? { shares: {}, games: 0, thin: true } : known.replies(spot),
+      estimate: (spot) => {
+        const counted = known.replies(spot);
+        return counted && { shares: counted.shares };
+      },
+    };
+    const estimatedIn = (answers: Answers) => {
+      const { setup } = measureSetup({ start: START, line, side: 'black', answers });
+      const { replies } = setup!.lines as Extract<TheirTurn, { replies: unknown }>;
+      return [setup!.mistakes, replies].map((each) => each.map(({ estimated }) => estimated));
+    };
+    expect(estimatedIn(known).flat().some(Boolean)).toBe(false);
+    expect(estimatedIn(thin).flat().every(Boolean)).toBe(true);
+  });
+
   it('asks nothing past a position too few games reach', () => {
     // No game plays 6...h6 after 6.Be2, so the walk asks for the replies after 6...h6
     // but not for those after 7.O-O Bd6, deeper down the same line, not even to judge

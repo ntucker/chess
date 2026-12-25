@@ -67,7 +67,7 @@ export interface ListProps extends Leads {
   readonly stepRows: readonly Candidate[];
   /** Whose traps `steps` serve, where not the learner's (`trapWords`). */
   readonly trapsBy: Color | undefined;
-  /** Whose games the rows' shares count (`shareSource`), said in a tooltip on the heading, or compact on each share. */
+  /** Whose games the shares count on rows that name no source of their own (`Candidate.sharedBy`): `shareSource`, said in a tooltip on the heading, or compact on each share. */
   readonly shareTip: string | undefined;
   /** Each row's progress mark, by its move (`rowMarks`). */
   readonly marks: ReadonlyMap<Uci, Mark>;

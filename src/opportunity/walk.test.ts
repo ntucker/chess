@@ -73,6 +73,7 @@ describe('repliesAt', () => {
     expect(read(undefined, { replies: () => counted(40), estimate: () => maia }).replies).toEqual({
       ...maia,
       games: 40,
+      estimated: true,
     });
     // The bound alone shows it: the counts aren't asked for.
     expect(read(30, { replies: () => undefined, estimate: () => undefined })).toEqual({

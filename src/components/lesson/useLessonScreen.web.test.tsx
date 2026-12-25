@@ -36,7 +36,7 @@ import type { useLichessShares } from '@/lichess/useLichessShares';
 
 import type { OpenedOpportunity } from './OpportunityGuide';
 import { type LessonScreenModel, useLessonScreen } from './useLessonScreen';
-import { playedLesson, type SavedSetup, type SavedSetups, sourceShares } from '@/opportunity/saved';
+import { playedLesson, type SavedSetup, type SavedSetups } from '@/opportunity/saved';
 import type { LineReply, OurTurn } from '@/opportunity/lines';
 import type { Setup } from '@/opportunity/setups';
 import type { FinderAsk, SetupMeasureRun, SetupRun } from '@/opportunity/useFinder';
@@ -223,6 +223,8 @@ function openedAs<As extends OpenedOpportunity['shown']>(as: As) {
 }
 /** The moves of the replies Practice lists of the opened guide. */
 const practiced = () => openedAs('branches').replies.map(({ move }) => move);
+/** The marks of those replies. */
+const passed = () => openedAs('branches').replies.flatMap(({ mark }) => mark ?? []);
 const practicedUcis = () => practiced().map(({ uci }) => uci);
 
 beforeEach(() => {
@@ -519,7 +521,6 @@ describe('useLessonScreen', () => {
       expect(opened.guide).toMatchObject({ key, entering: { san: 'd6' } });
       expect(opened.meters).toEqual({ reach: 0.4, share: 0.05, gain: 0.5 });
       expect(opened.bookmark?.tip).toBe('Remove from saved');
-      expect(shown().moves!.replyShareTip).toBe(sourceShares(SEED.source));
       expect(mockUseMeasure).toHaveBeenLastCalledWith(
         expect.objectContaining({ line: SEED.line, source: SEED.source }),
       );
@@ -579,9 +580,9 @@ describe('useLessonScreen', () => {
     });
 
     it("lists its moves among either side's, each saying what it does, in Explore alone", async () => {
-      const show = (sans: string[]) =>
+      const show = (sans: string[], saved = SEED) =>
         act(async () => {
-          mockSaved = { stafford: [SEED] };
+          mockSaved = { stafford: [saved] };
           // A new game each time: the store starts from `sans` once.
           root?.unmount();
           root = createRoot();
@@ -602,6 +603,16 @@ describe('useLessonScreen', () => {
       await show(NXF7.slice(0, 6));
       expect(listed()).toContainEqual([NXF7[6], 'reply']);
       expect(shown().moves).toMatchObject({ owner: 'White' });
+      // Its share is the save's own source's guess, not the lesson's games, and it is pointed out.
+      expect(shown().moves!.steps!.get(NXF7[6])).toMatchObject({
+        share: 0.05,
+        sharedBy: SEED.source,
+      });
+      expect([...shown().moves!.opportunities]).toEqual([NXF7[6]]);
+      // So is one whose answer isn't measured yet, which the lesson the board plays doesn't mark.
+      const [{ answer: _answer, ...unanswered }] = SEED.lines;
+      await show(NXF7.slice(0, 6), { ...SEED, lines: [unanswered] });
+      expect([...shown().moves!.opportunities]).toEqual([NXF7[6]]);
       // Past its set-up, the answer that punishes 4.Nxf7.
       await show(NXF7.slice(0, 7));
       expect(listed()).toContainEqual([NXF7[7], 'answer']);
@@ -767,7 +778,6 @@ describe('useLessonScreen', () => {
       });
       await mount(<Following start={line} opportunity={savedIn('slav', keyAfter(...sans))} />);
       await act(async () => shown().settings.onMode('practice'));
-      const passed = () => [...shown().opportunities!.opened!.marks.values()];
       expect(passed()).toEqual([]);
       // A clean run plays all of it from where it starts.
       await act(async () => shown().header.onRestart!());
@@ -807,7 +817,6 @@ describe('useLessonScreen', () => {
       const dispatched = (action: Parameters<GameStore[1]>[0]) =>
         act(async () => followed.at(-1)![1](action));
       const opened = () => shown().opportunities!.opened!;
-      const passed = () => [...opened().marks.values()];
       /** Opens the set-up 1.e4 e5, found or saved in the Stafford, whose one line goes on from 2.Nf3 with `sans`. */
       const openLine = async (from: 'found' | 'saved', ...sans: string[]) => {
         const [answer, reply, last] = uciLine(...NF3, ...sans).slice(3);
@@ -908,9 +917,9 @@ describe('useLessonScreen', () => {
           await openReplies([reply(0.6, 'Nf3', 'd6'), reply(0.4, 'd4', 'exd4')]);
           mockSettings.auto = true;
           await act(async () => shown().settings.onMode('practice'));
-          const { replies, marks } = openedAs('branches');
+          const { replies } = openedAs('branches');
           expect(replies.map(({ move }) => move.san)).toEqual(['Nf3', 'd4']);
-          expect(replies.map(({ id }) => marks.get(id))).toEqual([mark, undefined]);
+          expect(replies.map((each) => each.mark)).toEqual([mark, undefined]);
           await act(async () => shown().header.onRestart!());
           await act(() => new Promise((done) => setTimeout(done, 600)));
           expect(shown().board.game.moves).toEqual([e4, e5, uci('e4', 'e5', first)]);
@@ -946,8 +955,10 @@ describe('useLessonScreen', () => {
         expect(opened().bookmark!.tip).toBe('Remove from saved');
         for (const move of line.slice(4)) await dispatched({ type: 'move', uci: move });
         await dispatched({ type: 'goto', ply: 3 });
-        // 2.Nf3, and 3.Nxe5 under it.
-        expect(passed()).toEqual(['passed', 'passed']);
+        // 2.Nf3 in Practice, and 3.Nxe5 under it in Explore.
+        expect(passed()).toEqual(['passed']);
+        await act(async () => shown().settings.onMode('explore'));
+        expect([...openedAs('all').marks.values()]).toEqual(['passed', 'passed']);
       });
     });
 
@@ -1154,7 +1165,8 @@ describe('useLessonScreen', () => {
     // Not its name, its idea or what answers a reply, which give the trap away.
     const { guide, replies } = openedAs('branches');
     expect(Object.keys(guide)).toEqual(['key', 'entering']);
-    for (const reply of replies) expect(Object.keys(reply)).toEqual(['id', 'move', 'share']);
+    for (const reply of replies)
+      expect(Object.keys(reply)).toEqual(['id', 'move', 'share', 'mark']);
     await act(async () => shown().header.onRestart!());
     const picked = uciLine(...BC5).slice(0, pickingMoves(FIXTURE_INDEX, 'black', uciLine(...BC5)));
     expect(picked.length).toBeGreaterThan(0);

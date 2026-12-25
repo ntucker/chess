@@ -243,6 +243,14 @@ describe('guidance', () => {
       expect(at(MAIN, 'explore')).toEqual([uci(...ADVANCE)]);
       expect(at(MAIN, 'practice')).toEqual([]);
       expect(at([], 'explore')).toEqual([]);
+      // The same marked mistake, where the board still picks the opening.
+      const picking = guidance({
+        view: viewAfter(marked, MAIN),
+        mode: 'explore',
+        switches: ALL_ON,
+        picking: true,
+      });
+      expect([...picking.opportunities]).toEqual([]);
       // The learner's own marked move is a trap, not an opportunity.
       const learnerMarked = withMoves(SAMPLE, keyAfter(...ADVANCE), (moves) =>
         moves.map((move) => ({ ...move, mistake: {} })),
@@ -254,6 +262,22 @@ describe('guidance', () => {
         picking: false,
       });
       expect([...learnerTurn.opportunities]).toEqual([]);
+    });
+
+    it("points out the mistakes the list's steps count too, on the picking moves as well", () => {
+      const reply = { kind: 'reply', mates: false, best: false } as const;
+      const [nc3, exd5] = [uci(...MAIN, 'Nc3'), uci(...MAIN, 'exd5')];
+      const steps = new Map<string, TrapStep>([
+        [nc3, { ...reply, cost: 0.3 }],
+        [exd5, reply],
+      ]);
+      const at = (mode: LessonMode, picking: boolean) => {
+        const view = viewAfter(SAMPLE, MAIN);
+        return [...guidance({ view, mode, switches: ALL_ON, picking, steps }).opportunities];
+      };
+      expect(at('explore', false)).toEqual([nc3]);
+      expect(at('explore', true)).toEqual([nc3]);
+      expect(at('practice', false)).toEqual([]);
     });
 
     it("lists Stockfish's top three beyond the guide, and at a guide end, marking the first as best", () => {

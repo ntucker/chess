@@ -5,6 +5,7 @@ import { thousandths } from '@/lesson/finds';
 import { keyAfter, readShippedLesson, uciLine } from '@/lesson/lesson.fixture';
 import { mistakeLine } from '@/lesson/mistakes';
 import { lessonOpportunities } from '@/lesson/opportunities';
+import { guideRows } from '@/lesson/opportunityGuide';
 
 import { at, START } from './opportunity.fixture';
 import {
@@ -25,6 +26,7 @@ import {
 } from './saved';
 import { measureSetup } from './setups';
 import { known, OPENING } from './setups.fixture';
+import type { Answers } from './walk';
 
 const STAFFORD = readShippedLesson('stafford');
 
@@ -70,7 +72,7 @@ describe('parseSavedSetups', () => {
         {
           ...OFF_GUIDE.lines[0],
           end: 'won',
-          then: [{ uci: NXF7[8], share: 1, answer: NXF7[9] }],
+          then: [{ uci: NXF7[8], share: 1, estimated: true, answer: NXF7[9] }],
         },
         { uci: uciLine('e4', 'e5', 'Nf3', 'Nf6', 'Nxe5', 'd6', 'Nf3')[6], share: 0.9, best: true },
       ],
@@ -112,9 +114,9 @@ describe('parseSavedSetups', () => {
     };
     const noMistake = { ...OFF_GUIDE, lines: [{ uci: NXF7[6], share: 0.05 }] };
     const unmarked = { ...OFF_GUIDE, measured: 'yes' };
-    expect(parseSavedSetups(text(2, illegal, deepIllegal, noMistake, unmarked, OFF_GUIDE))).toEqual(
-      { stafford: [OFF_GUIDE] },
-    );
+    const misread = { ...OFF_GUIDE, lines: [{ ...OFF_GUIDE.lines[0], estimated: 'yes' }] };
+    const damaged = [illegal, deepIllegal, noMistake, unmarked, misread];
+    expect(parseSavedSetups(text(2, ...damaged, OFF_GUIDE))).toEqual({ stafford: [OFF_GUIDE] });
   });
 
   it('joins version-1 finds at one set-up under the first source, without mixing sources', () => {
@@ -169,6 +171,25 @@ describe('withSaved, withoutSaved and withMeasured', () => {
   });
 });
 
+describe('savedGuide', () => {
+  it("credits each share to the set-up's source, or to the Maia that estimated it, at any depth", () => {
+    const deeper = (estimated?: true): SavedSetup => ({
+      ...COUNTED,
+      lines: [
+        {
+          ...COUNTED.lines[0],
+          then: [{ uci: NXF7[8], share: 1, estimated, cost: 0.2, answer: NXF7[9] }],
+        },
+      ],
+    });
+    const credited = (setup: SavedSetup) =>
+      guideRows(savedGuide(setup)).flatMap((row) => row?.sharedBy ?? []);
+    expect(credited(deeper())).toEqual([COUNTED.source, COUNTED.source]);
+    expect(credited(deeper(true))).toEqual([COUNTED.source, MAIA]);
+    expect(credited({ ...deeper(true), source: MAIA })).toEqual([MAIA, MAIA]);
+  });
+});
+
 describe('estimatedSetup and withMeasure', () => {
   const line = at(`${OPENING} d3 Bc5`).line;
   // A measure opens just before the entering move.
@@ -203,6 +224,26 @@ describe('estimatedSetup and withMeasure', () => {
     // Its best defence searched, its mistakes not yet judged: the seed's mistakes stay.
     const defence = at(`${OPENING} d3 Bc5 Be2`).line.at(-1)!;
     expect(withMeasure(seed, { walked: { lines: pending, defence }, whole: false })).toBe(seed);
+  });
+
+  it("keeps which shares Maia estimated, in the estimate's mistakes and the measure's lines", () => {
+    // As lichess's counts found it, with every reply too rare to count.
+    const thin: Answers = {
+      ...known,
+      replies: (spot) => known.replies(spot) && { shares: {}, games: 0, thin: true },
+      estimate: (spot) => {
+        const counted = known.replies(spot);
+        return counted && { shares: counted.shares };
+      },
+    };
+    const found = measureSetup({ start: START, line, side: 'black', answers: thin });
+    const seed = estimatedSetup(from, found.setup!, COUNTED.source);
+    const credited = (saved: SavedSetup) =>
+      new Set(guideRows(savedGuide(saved)).flatMap((row) => row?.sharedBy?.from ?? []));
+    expect(credited(seed)).toEqual(new Set(['maia']));
+    expect(credited(withMeasure(seed, found))).toEqual(new Set(['maia']));
+    const counted = estimatedSetup(from, setup!, COUNTED.source);
+    expect(credited(withMeasure(counted, measure))).toEqual(new Set(['lichess']));
   });
 
   it('is measured where the measure finds no set-up: trapping nothing, or with no mistake', () => {

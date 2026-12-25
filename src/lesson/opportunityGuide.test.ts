@@ -175,6 +175,53 @@ describe('opportunityGuide', () => {
     expect(tree.filter(({ share }) => share !== undefined).length).toBeGreaterThan(tree.length / 2);
   });
 
+  it("credits a thin position's shares to Maia, at any depth, and counted ones to no source", () => {
+    const [bg5, h6, bh4] = uciLine(...BC5, 'Bg5', 'h6', 'Bh4').slice(BC5.length);
+    const bands = SHIPPED.popularity!.ratingBands;
+    const each = (value: number) => bands.map(() => value);
+    /** 6.Bg5 h6 7.Bh4, with `games` at 5…Bc5 and `deeper` after 6…h6. */
+    const guideWith = (games: number, deeper: number) =>
+      lessonGuide(
+        storingLines(SHIPPED, BC5, {
+          games: each(games),
+          moves: [
+            {
+              uci: bg5,
+              games: each(games / 2),
+              estimate: each(0.3),
+              cost: 0.4,
+              then: {
+                moves: [
+                  {
+                    uci: h6,
+                    then: {
+                      games: each(deeper),
+                      moves: [
+                        { uci: bh4, games: each(deeper / 2), estimate: each(0.6), cost: 0.5 },
+                      ],
+                    },
+                  },
+                ],
+              },
+            },
+          ],
+        }),
+        BC5,
+        BAND_1400,
+      );
+    const credited = (guide: OpportunityGuide) =>
+      rows(guide.replies).map(({ share, sharedBy }) => [share, sharedBy]);
+    const maia = { from: 'maia', rating: 1500 };
+    expect(credited(guideWith(1000, 40))).toEqual([
+      [0.5, undefined],
+      [0.6, maia],
+    ]);
+    expect(credited(guideWith(40, 0))).toEqual([
+      [0.3, maia],
+      [0.6, maia],
+    ]);
+  });
+
   it('lists the replies most played in the band first, each walked to its end', () => {
     const guide = lessonGuide(STAFFORD, BC5, BAND_1400);
     const shares = guide.replies.map(({ share }) => share!);

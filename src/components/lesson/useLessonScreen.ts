@@ -40,7 +40,7 @@ import {
 import { useListShares } from '@/lichess/useListShares';
 import { rowFamily } from '@/opportunity/families';
 import { MAIA_RATINGS } from '@/maia/ratings';
-import { estimatedSetup, sourceShares, playedLesson } from '@/opportunity/saved';
+import { estimatedSetup, playedLesson } from '@/opportunity/saved';
 import { useSetupFinder } from '@/opportunity/useFinder';
 import type { ReplySource } from '@/opportunity/walk';
 import { describeOpponent, isMaia, type Opponent } from '@/opponent/opponent';
@@ -374,7 +374,6 @@ export function useLessonScreen({
   const moves: LessonScreenModel['moves'] = listed
     ? {
         ...listed,
-        replyShareTip: openedSetup?.source && sourceShares(openedSetup.source),
         live,
         rareShown,
         onShowRare: showRare,
@@ -412,6 +411,8 @@ export function useLessonScreen({
     pastGuide && listsTopMoves(view, mode) && !ideaCard && !game.error
       ? { title: pastGuide, detail: headline.detail }
       : null;
+  const openedMarks =
+    walk && openedSetup ? guideMarks(walk, walkProgress, openedSetup.guide) : NO_MARKS;
 
   return {
     title: `${lesson.title} · Opening Night`,
@@ -517,7 +518,6 @@ export function useLessonScreen({
           onGuide: openGuide,
           opened: openedSetup &&
             place && {
-              marks: walk ? guideMarks(walk, walkProgress, openedSetup.guide) : NO_MARKS,
               bookmark: openedSetup.bookmark,
               measure: openedSetup.measure,
               onBack: closeOpportunity,
@@ -525,6 +525,7 @@ export function useLessonScreen({
                 ? {
                     shown,
                     guide: openedSetup.guide,
+                    marks: openedMarks,
                     meters: openedSetup.meters,
                     place,
                     familyOf: (reply) => rowFamily(shipped, band, openedSetup.guide, reply),
@@ -538,7 +539,7 @@ export function useLessonScreen({
                     shown,
                     // Its name and idea would give the trap away.
                     guide: { key: openedSetup.guide.key, entering: openedSetup.guide.entering },
-                    replies: countedBranches(walk!, openedSetup.guide),
+                    replies: countedBranches(walk!, openedSetup.guide, openedMarks),
                     noTrap: !openedSetup.guide.cause,
                   }),
             },

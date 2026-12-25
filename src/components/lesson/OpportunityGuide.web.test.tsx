@@ -24,7 +24,10 @@ import { type OpenedOpportunity, OpportunityGuide } from './OpportunityGuide';
 import { pointer, press } from './pointing.fixture';
 
 // Its font needs Expo's asset registry too.
-jest.mock('@/components/Icon', () => ({ Icon: () => null }));
+jest.mock('@/components/Icon', () => {
+  const { createElement } = jest.requireActual<typeof import('react')>('react');
+  return { Icon: ({ name }: { name: string }) => createElement('i', { 'data-icon': name }) };
+});
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 /** What Explore shows of the guide. */
@@ -76,7 +79,7 @@ function mount() {
     show: (
       props:
         | Partial<Props>
-        | (Pick<Practiced, 'shown' | 'replies' | 'marks'> & Partial<Pick<Practiced, 'noTrap'>>),
+        | (Pick<Practiced, 'shown' | 'replies'> & Partial<Pick<Practiced, 'noTrap'>>),
     ) =>
       act(() =>
         root.render(
@@ -286,7 +289,7 @@ describe('OpportunityGuide, stepping through a trap family (trap-families, piece
 
   it('draws the guide before its families as Practice gives way to Explore', () => {
     const mounted = mount();
-    mounted.show({ shown: 'branches', replies: [NC3], marks: NO_MARKS });
+    mounted.show({ shown: 'branches', replies: [NC3] });
     expect(drawsFirst(mounted)).toBe(true);
     mounted.unmount();
   });
@@ -342,13 +345,15 @@ describe('OpportunityGuide, played move by move', () => {
 });
 
 describe('OpportunityGuide, in Practice (plan, piece 9)', () => {
-  const branches = GUIDE.replies.filter(({ move }) => move.san !== 'Nc3');
   const h3 = GUIDE.replies.find(({ move }) => move.san === 'h3')!;
   const marks = new Map<string, Mark>([[h3.id, 'passed']]);
+  const branches = GUIDE.replies
+    .filter(({ move }) => move.san !== 'Nc3')
+    .map(({ id, move, share }) => ({ id, move, share, mark: marks.get(id) }));
   const METERS = { share: 0.77 };
 
   it("lists the branches to pass with their marks, and none of the learner's answers", () => {
-    render({ shown: 'branches', replies: branches, marks }, (host) => {
+    render({ shown: 'branches', replies: branches }, (host) => {
       const labels = [...host.querySelectorAll('[aria-label]')].map((row) =>
         row.getAttribute('aria-label'),
       );
@@ -371,6 +376,24 @@ describe('OpportunityGuide, in Practice (plan, piece 9)', () => {
     });
   });
 
+  it("draws a passed branch's mark, and keeps its column in every row only then", () => {
+    /** 6.Bg5's row, which has no mark, and the marks drawn. */
+    const drawn = (replies: typeof branches) => {
+      const guide = mount();
+      guide.show({ shown: 'branches', replies });
+      const shown = {
+        marks: guide.host.querySelectorAll('[data-icon="checkmark-circle"]').length,
+        bg5: guide.host.querySelector('[aria-label^="6.Bg5"]')!.querySelectorAll('*').length,
+      };
+      guide.unmount();
+      return shown;
+    };
+    const marked = drawn(branches);
+    const unmarked = drawn(branches.map((reply) => ({ ...reply, mark: undefined })));
+    expect([marked.marks, unmarked.marks]).toEqual([1, 0]);
+    expect(marked.bg5).toBe(unmarked.bg5 + 1);
+  });
+
   it('shows its name, meters and idea outside Practice', () => {
     render({ meters: METERS }, (host) => {
       const text = host.textContent ?? '';
@@ -385,7 +408,7 @@ describe('OpportunityGuide, in Practice (plan, piece 9)', () => {
     const NO_TRAP = 'No trap found on a closer look.';
     for (const props of [
       { guide: { ...GUIDE, replies: [], cause: undefined } },
-      { shown: 'branches', replies: [], marks, noTrap: true },
+      { shown: 'branches', replies: [], noTrap: true },
     ] as const)
       render(props, (host) => {
         expect(host.textContent).toContain(NO_TRAP);

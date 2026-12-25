@@ -1,7 +1,7 @@
 import { describe, expect, it } from '@jest/globals';
 import { INITIAL_FEN } from 'chessops/fen';
 
-import { positionHash } from '@/progress/progress';
+import { type Mark, positionHash } from '@/progress/progress';
 
 import { cleanLineEnds, linePlace, walkClean } from './cleanRun';
 import { countedBranches, guideWalk, sourceWalk, walkTraps } from './guideWalk';
@@ -137,11 +137,18 @@ describe('guideWalk', () => {
   });
 
   it("lists the replies a run passes: those 10% or more of every band's games", () => {
-    expect(countedBranches(WALK, GUIDE).map(({ move }) => move.san)).toEqual([
-      'Be2',
-      'h3',
-      'Bg5',
-      'Be3',
+    const h3 = GUIDE.replies.find(({ move }) => move.san === 'h3')!;
+    // The guide's marks also have rows further down, by ids that hold the learner's answers.
+    const marks = new Map<string, Mark>([
+      [h3.id, 'passed'],
+      [h3.replies[0].id, 'passed'],
+    ]);
+    const branches = countedBranches(WALK, GUIDE, marks);
+    expect(branches.map(({ move, mark }) => [move.san, mark])).toEqual([
+      ['Be2', undefined],
+      ['h3', 'passed'],
+      ['Bg5', undefined],
+      ['Be3', undefined],
     ]);
   });
 });
@@ -331,7 +338,11 @@ describe('sourceWalk', () => {
     expect(moves.every(({ games }) => games === undefined)).toBe(true);
     expect(moves.map(({ share }) => share)).toEqual([0.5, 0.3, 0.15, 0.05]);
     // The lesson's own walk counts 6.Bg5 by its games; this source plays it 5% of the time.
-    expect(countedBranches(walk, saved).map(({ move }) => move.san)).toEqual(['Be2', 'h3', 'a3']);
+    expect(countedBranches(walk, saved, new Map()).map(({ move }) => move.san)).toEqual([
+      'Be2',
+      'h3',
+      'a3',
+    ]);
   });
 
   it("drops the lesson's Maia estimates with its games, so sources never mix", () => {

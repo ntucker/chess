@@ -86,6 +86,31 @@ describe('candidates', () => {
     expect(advance.share).toBeCloseTo(960 / (960 + 820 + 690 + 280));
   });
 
+  it("names the Maia network that estimates the shares where too few of the band's games reach", () => {
+    const { moves, ...entry } = SAMPLE.positions[key];
+    const thin: Lesson = {
+      ...SAMPLE,
+      positions: {
+        ...SAMPLE.positions,
+        [key]: {
+          ...entry,
+          games: [20, 500, 20, 500, 20],
+          moves: moves.map((move) => ({ ...move, estimate: [0.1, 0.1, 0.25, 0.1, 0.1] })),
+        },
+      },
+    };
+    const from = (band: number) => {
+      const [{ share, sharedBy }] = candidates(thin, key, band);
+      return [share, sharedBy];
+    };
+    // Bands 1000, 1400 and 1800, by the network trained nearest each one's middle.
+    expect(from(0)).toEqual([0.1, { from: 'maia', rating: 1100 }]);
+    expect(from(2)).toEqual([0.25, { from: 'maia', rating: 1500 }]);
+    expect(from(4)).toEqual([0.1, { from: 'maia', rating: 1900 }]);
+    // The bands between have games enough, so they count them.
+    expect(candidates(thin, key, 3).every(({ sharedBy }) => sharedBy === undefined)).toBe(true);
+  });
+
   it("keeps the file's order for ties and for moves without counts", () => {
     const tied = withMoves(SAMPLE, key, (moves) =>
       moves.map((move) => ({ ...move, games: [1, 1, 1, 1, 1] })),
