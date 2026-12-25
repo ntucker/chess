@@ -514,7 +514,7 @@ export function repliesFrom(
     shares: Object.fromEntries(
       Object.entries(counts)
         .filter(([uci]) => recordedMove(pos, uci) !== undefined)
-        .map(([uci, games]) => [uci, moveShare(games, total) ?? 0]),
+        .map(([uci, games]) => [uci, moveShare(games, total, total) ?? 0]),
     ),
     thin: thinBy(total),
     games: total,
