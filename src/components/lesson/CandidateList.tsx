@@ -41,7 +41,7 @@ import { qualityLooks } from '@/theme/moveQuality';
 import { listed } from '@/words';
 
 import { BEST_DEFENCE, MATE_MARK, SET_UP, spokenSetUpAfter } from './OpportunityMeters';
-import { MarkLegend, MarkSlot, SPOKEN_MARKS } from './ProgressMark';
+import { MARK_SIZE, MarkLegend, MarkSlot, SPOKEN_MARKS } from './ProgressMark';
 import { LOADING } from './status';
 import { Icon } from '@/components/Icon';
 
@@ -1020,14 +1020,15 @@ const COMPACT = rowStyles(COMPACT_ROW, true);
 
 /**
  * A compact list's width beside another pane: a row with a piece's
- * capture (Nxe4), both its badges, its score and its share. It is the same for
- * every list, so nothing that lands late (a row, a score, a caption) moves
- * the pane beside it.
+ * capture (Nxe4), both its badges, its score, its share and its progress mark.
+ * It is the same for every list, so nothing that lands late (a row, a score,
+ * a caption, a mark) moves the pane beside it.
  */
 export function useCompactListWidth() {
   const fontScale = useFontScale();
   const { inset, gap, dot, san, badge } = COMPACT_ROW;
   const words = san * (FIGURINE_ADVANCE + 3 * MONO_ADVANCE) + COMPACT_SCORE + COMPACT_SHARE;
-  const rest = 2 * inset + dot + gap + 2 * (TITLE_GAP + badge) + gap + COMPACT_NUMBERS_GAP;
+  const title = dot + gap + 2 * (TITLE_GAP + badge);
+  const rest = 2 * inset + title + gap + COMPACT_NUMBERS_GAP + gap + MARK_SIZE;
   return Math.ceil(rest + words * fontScale);
 }
