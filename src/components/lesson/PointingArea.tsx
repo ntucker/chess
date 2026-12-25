@@ -1,7 +1,7 @@
 import type { FocusEvent as ReactFocusEvent, ReactNode } from 'react';
 import { View, type ViewProps } from 'react-native';
 
-import { hovers } from '@/board/pointer';
+import { hovers } from '@/pointing';
 
 interface Props extends Omit<ViewProps, 'onPointerLeave' | 'onBlur'> {
   /** The mouse, or the keyboard focus, left the area. */

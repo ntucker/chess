@@ -3,7 +3,7 @@ import { type ComponentRef, useRef, useState } from 'react';
 import { Dimensions, type PointerEvent, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
-import { hoversControl } from '@/board/pointer';
+import { hoversControl } from '@/pointing';
 import { HEADER_BUTTON_SIZE, HeaderButton } from '@/components/HeaderButton';
 import { PillChoice } from '@/components/PillChoice';
 import { useSpokenHint } from '@/components/SpokenHint';

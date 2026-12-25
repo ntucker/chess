@@ -5,13 +5,7 @@ import { useEffect } from 'react';
 import { useInFront } from '@/context/inFront';
 import type { Analysis } from '@/evaluation/evaluation';
 import type { GameOpponent } from '@/game/game';
-import {
-  describeOpponent,
-  isMaia,
-  isPatricia,
-  type Opponent,
-  PATRICIA_STEPS,
-} from '@/opponent/opponent';
+import { describeOpponent, isMaia, type Opponent, opponentEngine } from '@/opponent/opponent';
 import { patricia } from '@/patricia/engine';
 import { fullStockfish } from '@/stockfish/engine';
 
@@ -46,11 +40,17 @@ export async function fetchOpponentMove(
   opponent: Opponent,
   line: readonly string[],
 ): Promise<string> {
-  if (isMaia(opponent)) return ctrl.fetchIfStale(getMaiaMove, opponent, line);
-  if (isPatricia(opponent))
-    return ctrl.fetchIfStale(getPatriciaMove, PATRICIA_STEPS[opponent].nodes, line);
-  if (opponent === 'stockfish-full') return ctrl.fetchIfStale(getFullStockfishMove, line);
-  return bestMove(await ctrl.fetchIfStale(getAnalysis, 'stockfish', line));
+  const plays = opponentEngine(opponent);
+  switch (plays.engine) {
+    case 'maia':
+      return ctrl.fetchIfStale(getMaiaMove, plays.rating, line);
+    case 'patricia':
+      return ctrl.fetchIfStale(getPatriciaMove, plays.nodes, line);
+    case 'stockfish':
+      return bestMove(await ctrl.fetchIfStale(getAnalysis, 'stockfish', line));
+    case 'stockfish-full':
+      return ctrl.fetchIfStale(getFullStockfishMove, line);
+  }
 }
 
 /** The first line's move of an engine's final analysis. */

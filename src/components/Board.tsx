@@ -13,7 +13,6 @@ import type { Config } from '@lichess-org/chessground/config';
 import { read } from '@lichess-org/chessground/fen';
 import type { Key, PieceNode } from '@lichess-org/chessground/types';
 import { COLORS, ROLES } from 'chessops/types';
-import type { DOMProps } from 'expo/dom';
 import { useEffect, useEffectEvent, useId, useLayoutEffect, useMemo, useRef } from 'react';
 
 import { type Drawing, type Square, squareOffset, TONES } from '@/board/drawing';
@@ -27,8 +26,15 @@ import {
   MOVE_MS,
 } from '@/board/endingAct';
 import { boardBrushes, type BoardMarks, boardMarks } from '@/board/marks';
+import { watchFirstPaint, watchSize } from '@/board/onScreen';
 import { pieceSvg } from '@/board/pieceArt';
-import { type BoardPointer, type Drag, watchBoardPointer, watchDrag } from '@/board/pointer';
+import {
+  type BoardPointer,
+  type Drag,
+  watchBoardPointer,
+  watchDrag,
+  watchPick,
+} from '@/board/pointer';
 import {
   NO_PREVIEW,
   type Pieces,
@@ -38,77 +44,9 @@ import {
   previewLayer,
   samePlacement,
 } from '@/board/preview';
+import type { BoardProps } from '@/board/props';
 import type { Color } from '@/game/replay';
 import { toneColors } from '@/theme/drawingTones';
-
-export interface BoardProps {
-  readonly fen: string;
-  readonly orientation: Color;
-  readonly turnColor: Color;
-  /**
-   * Whose pieces can be moved: one side's, or `both` sides' by their `dests`; none (undefined)
-   * while it's not the player's turn.
-   */
-  readonly movableColor?: Color | 'both';
-  /** Legal destinations by origin square. */
-  readonly dests: Record<string, string[]>;
-  readonly lastMove?: readonly [string, string];
-  readonly check: boolean;
-  /**
-   * A position to show over `fen` without playing it, like a move pointed at
-   * before it's played: the pieces that differ slide to where it has them,
-   * leaving a ghost where they stood (src/board/preview.ts). The board under
-   * it stays `fen`'s, so presses and drags still play on the game. Only its
-   * piece placement is read, so a FEN without move counters will do.
-   */
-  readonly preview?: string;
-  /**
-   * The preview cuts to its position rather than sliding, as when stepping
-   * through boards that share a trap: a piece on the same square stays as it
-   * is, and those that differ fade out and in (`CUT_TIMES`). With
-   * reduced motion, at once.
-   */
-  readonly previewCut?: boolean;
-  /**
-   * What to draw over the position, or over `preview` while there is one.
-   * Changing only these never resets the position, so it can change while a
-   * piece is being dragged.
-   */
-  readonly drawings?: readonly Drawing[];
-  /**
-   * How the game in `fen` ended for the learner, who plays `orientation`:
-   * the board acts it out on the kings once (EndingCard.tsx names it over the board).
-   */
-  readonly ending?: Ending;
-  readonly onMove: (from: string, to: string) => void;
-  /**
-   * Each square a piece being dragged is over (none over its own square or
-   * off the board), and null once the drag ends without a move.
-   */
-  readonly onDrag?: (drag: Drag<Square> | null) => void;
-  /**
-   * A square was clicked or tapped, empty or not, including the press that
-   * starts a drag and the one that ends a move, with the square picked
-   * before it, if any. It comes just after the board has acted on the press.
-   */
-  readonly onPress?: (square: Square, selected?: Square) => void;
-  /**
-   * While the board shows an `ending`: a mouse came onto the board or left
-   * it, or a finger or pen tapped it. A mouse already on the board as the
-   * ending arrives reports nothing until it leaves.
-   */
-  readonly onEndingPointer?: (pointer: BoardPointer) => void;
-  /**
-   * The board's first position is surely on screen (on Android, once its web
-   * view has booted and shown its paint), so a still board drawn under it while
-   * it loads can go.
-   */
-  readonly onDrawn?: () => void;
-  readonly dom?: DOMProps;
-}
-
-/** How long after a paint it surely shows: Android's web view took up to ~0.5 s (#255). */
-const SHOWN_MS = 1000;
 
 export default function Board({
   fen,
@@ -210,12 +148,17 @@ export default function Board({
     if (sized.current) api.current?.set(config);
     else pending.current = true;
   });
-  const catchUp = useEffectEvent(() => {
-    if (!pending.current || !sized.current) return;
-    pending.current = false;
-    api.current?.set(position);
-    api.current?.set(marksConfig(marks));
-    markAfterDraw();
+  const handleSize = useEffectEvent((hasSize: boolean) => {
+    sized.current = hasSize;
+    if (!hasSize) {
+      api.current?.set({ drawable: { autoShapes: [] } });
+      pending.current = true;
+    } else if (pending.current) {
+      pending.current = false;
+      api.current?.set(position);
+      api.current?.set(marksConfig(marks));
+      markAfterDraw();
+    }
   });
 
   // A press that plays the previewed move with the picked piece: chessground
@@ -235,26 +178,18 @@ export default function Board({
   useLayoutEffect(() => {
     const target = element.current;
     if (!target) return;
-    // The square picked before a press. Chessground reports the press a
-    // moment after it has acted on it, when a move has already dropped the
-    // pick, so it is read as the press starts: a capture listener on the
-    // board's own element runs before chessground's handlers inside it.
-    let picked: Square | undefined;
-    const notePick = (press: PointerEvent) => {
-      picked = api.current?.state.selected as Square | undefined;
-      // Chessground plays a move only for one finger or the left button alone,
-      // without shift, which draws an arrow instead.
-      if (press.isPrimary && press.buttons === 1 && !press.shiftKey)
-        skipPreviewSlide(picked, press.clientX, press.clientY);
-    };
-    target.addEventListener('pointerdown', notePick, { capture: true });
+    const pick = watchPick<Square>(
+      target,
+      () => api.current?.state.selected as Square | undefined,
+      skipPreviewSlide,
+    );
     const board = Chessground(target, {
       ...position,
       premovable: { enabled: false },
       // The ending's beats (ACT_TIMES) are timed from this slide.
       animation: { duration: MOVE_MS },
       events: {
-        select: (square) => handlePress(square as Square, picked),
+        select: (square) => handlePress(square as Square, pick.beforePress()),
         change: () => markAfterDraw(),
       },
       movable: { ...position.movable, events: { after: (from, to) => handleMove(from, to) } },
@@ -262,48 +197,11 @@ export default function Board({
     // Set once chessground is made, as its own brushes are keyed too.
     board.set({ drawable: { brushes: boardBrushes(board.state.drawable.brushes, boardId) } });
     api.current = board;
-    // The first paint is reported once, after the board has painted at a
-    // size (a frame's callbacks run before it paints, so the second frame's
-    // run after the first's paint) and then shown (`SHOWN_MS`).
-    let paintFrame = 0;
-    let shownTimer: ReturnType<typeof setTimeout> | undefined;
-    let reporting = false;
-    let reported = false;
-    const reportPaint = () => {
-      if (reporting || reported || !sized.current) return;
-      reporting = true;
-      paintFrame = requestAnimationFrame(() => {
-        paintFrame = requestAnimationFrame(() => {
-          shownTimer = setTimeout(() => {
-            reported = true;
-            handleDrawn();
-          }, SHOWN_MS);
-        });
-      });
-    };
-    // Hidden before the report goes out: the next size starts it again.
-    const stopReport = () => {
-      cancelAnimationFrame(paintFrame);
-      clearTimeout(shownTimer);
-      reporting = false;
-    };
-    const { width, height } = target.getBoundingClientRect();
-    sized.current = width > 0 && height > 0;
-    reportPaint();
-    // Made after chessground's own observer, which ResizeObserver notifies
-    // first, so chessground has measured the board by the time this runs.
-    const resizes = new ResizeObserver(([entry]) => {
-      sized.current = entry.contentRect.width > 0 && entry.contentRect.height > 0;
-      if (!sized.current) {
-        board.set({ drawable: { autoShapes: [] } });
-        pending.current = true;
-        stopReport();
-      }
-      catchUp();
-      reportPaint();
-    });
-    resizes.observe(target);
-    const stopWatching = watchDrag<Square>(
+    // After chessground, whose own observer then hears each resize first, so
+    // it has measured the board by the time `handleSize` runs.
+    const stopSize = watchSize(target, handleSize);
+    const stopFirstPaint = watchFirstPaint(target, handleDrawn);
+    const stopDrag = watchDrag<Square>(
       target.ownerDocument,
       () => {
         const drag = board.state.draggable.current;
@@ -313,14 +211,14 @@ export default function Board({
       (from, to) => boardPlays(board, from, to),
       handleDrag,
     );
-    const stopWatchingEnding = watchBoardPointer(target, showsEnding, handleEndingPointer);
+    const stopEndingPointer = watchBoardPointer(target, showsEnding, handleEndingPointer);
     return () => {
-      stopReport();
+      pick.stop();
+      stopSize();
+      stopFirstPaint();
+      stopDrag();
+      stopEndingPointer();
       cancelAnimationFrame(frame.current);
-      target.removeEventListener('pointerdown', notePick, { capture: true });
-      stopWatching();
-      stopWatchingEnding();
-      resizes.disconnect();
       board.destroy();
       api.current = null;
     };

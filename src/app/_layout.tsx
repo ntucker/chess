@@ -46,9 +46,11 @@ export default function RootLayout() {
         <SettingsProvider>
           <AppTheme>
             <EnginesWhileNeeded
-              liteHost={<StockfishHost />}
-              fullHost={<FullStockfishHost />}
-              patriciaHost={<PatriciaHost />}
+              hosts={{
+                stockfish: <StockfishHost />,
+                'stockfish-full': <FullStockfishHost />,
+                patricia: <PatriciaHost />,
+              }}
             >
               {/* Every screen ships in the app's first file (app.json turns off
                   Expo Router's asyncRoutes): a screen whose file loads on its
