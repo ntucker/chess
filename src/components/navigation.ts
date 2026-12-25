@@ -54,6 +54,8 @@ export const OPENINGS_ROUTE = '(openings)';
  * page's place. It finds the openings page in the page's own navigator, the
  * root stack. It does nothing while a navigation is under way, as
  * `usePushUnlessNavigating` pushes nothing: a second press would pop again.
+ * The app's failure page took the root stack's place, the pages in it gone, so
+ * there it opens a new start.
  */
 export function useGoHome() {
   const navigation = useNavigation();

@@ -1,9 +1,10 @@
-import { afterEach, describe, expect, it } from '@jest/globals';
-import { router, Slot, useIsFocused } from 'expo-router';
+import { afterEach, describe, expect, it, jest } from '@jest/globals';
+import { type ErrorBoundaryProps, router, Slot, useIsFocused } from 'expo-router';
 import { useLayoutEffect } from 'react';
+import { Text } from 'react-native';
 
 import { OPENINGS_ROUTE, useGoHome } from '@/components/navigation';
-import { closeRouter, openRouter, run, shown } from '@/components/testing';
+import { closeRouter, openRouter, rendered, RootStack, run, shown } from '@/components/testing';
 
 // The real router, so the root stack's routes are what the page gets in the app.
 import 'expo-router/build/testing-library/mocks';
@@ -20,6 +21,21 @@ function NoBoard() {
   });
   return null;
 }
+
+/** The root's error boundary, whose page's logo leads home too. */
+function Failure({ error }: ErrorBoundaryProps) {
+  const press = useGoHome();
+  useLayoutEffect(() => {
+    goHome = press;
+  });
+  return <Text>{error.message}</Text>;
+}
+
+/** The words on screen. */
+const texts = () =>
+  rendered()
+    .queryAll(({ type }) => type === 'Text')
+    .flatMap(({ children }) => children);
 
 const open = (url: string) =>
   openRouter(
@@ -70,5 +86,27 @@ describe('useGoHome', () => {
     expect(shown.path).toBe('/');
     await run(() => router.back());
     expect(shown.path).toBe('/import');
+  });
+
+  it('takes the app out of a failure that its root shows in its place', async () => {
+    // React reports the error the boundary catches.
+    const reported = jest.spyOn(console, 'error').mockImplementation(() => {});
+    await openRouter(
+      {
+        _layout: { default: RootStack, ErrorBoundary: Failure },
+        [`${OPENINGS_ROUTE}/_layout`]: () => <Slot />,
+        [`${OPENINGS_ROUTE}/index`]: () => <Text>Openings</Text>,
+        review: () => {
+          throw new Error('The review broke.');
+        },
+      },
+      '/',
+    );
+    await run(() => router.push('/review'));
+    expect(texts()).toEqual(['The review broke.']);
+    await run(goHome!);
+    expect(texts()).toEqual(['Openings']);
+    expect(shown.path).toBe('/');
+    reported.mockRestore();
   });
 });
