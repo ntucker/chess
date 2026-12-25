@@ -2,6 +2,7 @@ import {
   type ComponentRef,
   createContext,
   type ReactNode,
+  type Ref,
   use,
   useLayoutEffect,
   useMemo,
@@ -21,7 +22,7 @@ import {
 } from 'react-native';
 import { useSafeAreaFrame, useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { type Keeper, keeperOfRows } from '@/theme/reveal';
+import { elementScroller, keeperOfRows, type RowShower } from '@/theme/reveal';
 import { NARROW_PAGE_MIN, SIDE_BY_SIDE_MIN } from '@/theme/sideBySide';
 import {
   NARROW_CSS_LOADS,
@@ -190,27 +191,32 @@ export function NarrowOnly({
  * scroll view, scrolling only on a narrow page, so crossing the width keeps
  * what it holds.
  */
-export function NarrowScroll({
-  part: name,
-  style,
-  children,
-}: {
+export const NarrowScroll = NARROW_CSS_LOADS ? WebPanel : NativePanel;
+
+interface NarrowScrollProps {
   readonly part: ScrollingPart;
   readonly style?: Style;
   readonly children: ReactNode;
-}) {
+}
+
+/** A plain View, whose part narrow.css styles for the page's width. */
+function WebPanel({ part, style, children }: NarrowScrollProps) {
+  const { keeper, elementProps } = useElementKeeper();
+  return (
+    <View {...elementProps} {...partProps(false, part, style)}>
+      <RowKeeper value={keeper}>{children}</RowKeeper>
+    </View>
+  );
+}
+
+function NativePanel({ part, style, children }: NarrowScrollProps) {
   const narrow = useIsNarrow();
-  const fades = narrow && !(PAGED_PARTS as readonly ScrollingPart[]).includes(name);
-  // A row kept in view in a pane inside it stays in view of the panel too. The
-  // web's panel is a plain View, so nothing attaches the keeper made here: the
-  // browser's scroll anchoring holds the pages still instead (`PhonePages`).
+  const fades = narrow && !(PAGED_PARTS as readonly ScrollingPart[]).includes(part);
+  // A row kept in view in a pane inside it stays in view of the panel too.
   const { keeper, scrollProps } = useKeeper(fades ? NARROW_PX.fade : 0);
-  if (NARROW_CSS_LOADS) {
-    return <View {...partProps(narrow, name, style)}>{children}</View>;
-  }
   return (
     <ScrollView
-      {...partProps(narrow, name, style)}
+      {...partProps(narrow, part, style)}
       contentContainerStyle={narrow && (fades ? FADED : FILLS)}
       scrollEnabled={narrow}
       nestedScrollEnabled
@@ -268,7 +274,7 @@ export function FadingScroll({
 }
 
 /** The keeper of the scroll view around a row (`useKeepInView`). */
-const RowKeeper = createContext<Keeper | undefined>(undefined);
+const RowKeeper = createContext<RowShower | undefined>(undefined);
 
 /**
  * A row's ref, and a press's way to keep that row in view of the scroll
@@ -287,22 +293,72 @@ export function useKeepInView() {
 }
 
 /**
+ * The ref and `onLayout` of a row that comes into view as it appears, then
+ * stays there as `useKeepInView` keeps one: a later layout shows it again only
+ * until the learner scrolls.
+ */
+export function useAppearInView() {
+  const keeper = use(RowKeeper);
+  const [row, keep] = useKeepInView();
+  const appeared = useRef(false);
+  const onLayout = () => {
+    if (appeared.current) keeper?.reshow();
+    else keep();
+    appeared.current = true;
+  };
+  return [row, onLayout] as const;
+}
+
+/**
+ * The props of a panel's content, which show the panel's kept row again as
+ * the content resizes, such as when a card appears above the row. Only the
+ * web needs them: a native panel hears of it itself (`onContentSizeChange`).
+ */
+export function usePanelContent() {
+  const keeper = use(RowKeeper);
+  return NARROW_CSS_LOADS ? { onLayout: keeper?.reshow } : {};
+}
+
+/**
  * The keeper of a scroll view whose foot fades by `fade`, within the one
  * around it, and the props that wire it to its scroll view.
  */
 function useKeeper(fade: number) {
   const around = use(RowKeeper);
-  const keeper = useMemo(() => keeperOfRows(fade, around), [fade, around]);
+  const keeper = useMemo(() => keeperOfRows(fade, around, NARROW_CSS_LOADS), [fade, around]);
   return {
     keeper,
     scrollProps: {
       ref: keeper.attach,
       scrollEventThrottle: 16,
+      onScrollBeginDrag: keeper.dragged,
       onScroll: (event: NativeSyntheticEvent<NativeScrollEvent>) =>
         keeper.scrolled(event.nativeEvent.contentOffset.y),
       onLayout: (event: LayoutChangeEvent) => keeper.resized(event.nativeEvent.layout.height),
     },
   };
+}
+
+/**
+ * The keeper of a View that narrow.css scrolls, and the props that wire the
+ * two: on the web a View's ref is its element. It leaves no room for a fade:
+ * only paged panels hold rows to keep, and narrow.css doesn't fade those.
+ */
+function useElementKeeper() {
+  return useMemo(() => {
+    const keeper = keeperOfRows(0, undefined, true);
+    const attach = (element: HTMLElement | null) =>
+      keeper.attach(element && elementScroller(element));
+    return {
+      keeper,
+      elementProps: {
+        ref: attach as unknown as Ref<ComponentRef<typeof View>>,
+        onScroll: ({ currentTarget }: { currentTarget: HTMLElement }) =>
+          keeper.scrolled(currentTarget.scrollTop),
+        onLayout: keeper.reshow,
+      },
+    };
+  }, []);
 }
 
 /**
@@ -316,8 +372,9 @@ export const VERTICAL_PAN = (
 ) as ViewStyle;
 
 /**
- * Leaves a part out of the web's scroll anchoring, so a scroll view around it
- * anchors on what follows it: a phone's pages, not the head above them.
+ * Leaves a part and all it holds out of the web's scroll anchoring, so a scroll
+ * view around it anchors on what is beside or around the part. A scroll view
+ * inside the part still anchors on its own content.
  */
 export const NO_SCROLL_ANCHOR = (NARROW_CSS_LOADS ? { overflowAnchor: 'none' } : {}) as ViewStyle;
 
