@@ -111,7 +111,7 @@ function readRowTrap(row: OpportunityPreview): ShownParts {
 /** The moves from `row`'s board to its mistake, and the answer that punishes it; none without one. */
 function rowMoves(row: OpportunityPreview): { moves: Uci[]; answer: Uci } | undefined {
   if (row.kind === 'setup')
-    return row.reply ? { moves: [row.mistake], answer: row.reply } : undefined;
+    return row.mistake && row.reply ? { moves: [row.mistake], answer: row.reply } : undefined;
   const { led, reply, mistake, answer } = row;
   if (!mistake || !reply || !answer) return undefined;
   return { moves: led ? [led, reply] : [reply], answer };

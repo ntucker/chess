@@ -323,6 +323,7 @@ describe('useSetupFinder', () => {
 describe('useSetupMeasure', () => {
   const measures: SetupMeasureRun[] = [];
   function Measure({ ask }: { readonly ask: FinderAsk | undefined }) {
+    controllers.push(useController());
     measures.push(useSetupMeasure(ask));
     return null;
   }
@@ -339,13 +340,14 @@ describe('useSetupMeasure', () => {
 
   it('asks for nothing without an ask', async () => {
     await measure(undefined);
-    expect(measures.at(-1)).toEqual({ running: false });
+    expect(measures.at(-1)).toEqual({ whole: false, running: false });
     expect(mockWatched).toEqual([]);
   });
 
   it('searches the position nearest the set-up first, so its first lines show first', async () => {
     const spot = (plies: number) => ({ line: STAFFORD.slice(0, plies), key: `k${plies}` });
     jest.spyOn(setups, 'measureSetup').mockReturnValue({
+      whole: false,
       requests: [
         { kind: 'sketch', spot: spot(7) },
         { kind: 'full', spot: spot(5) },
@@ -355,5 +357,46 @@ describe('useSetupMeasure', () => {
     await measure(ASK);
     expect(measures.at(-1)!.running).toBe(true);
     expect(mockWatched).toEqual([{ line: spot(5).line.join(' '), behind: true }]);
+  });
+
+  it('is not whole while a failed answer is left to retry, and is once none is missing', async () => {
+    const spot = { line: STAFFORD, key: lineKeys(STAFFORD).at(-1)! };
+    const walked = jest
+      .spyOn(setups, 'measureSetup')
+      .mockReturnValue({ whole: false, requests: [{ kind: 'full', spot }] });
+    await measure(ASK);
+    await act(async () => {
+      controllers[0].setError(getAnalysis, 'stockfish', STAFFORD, new Error('gave up'));
+    });
+    expect(measures.at(-1)).toMatchObject({ whole: false, running: false });
+
+    walked.mockReturnValue({ whole: true, requests: [] });
+    await act(async () => measures.at(-1)!.retry!());
+    expect(measures.at(-1)).toEqual({ whole: true, running: false });
+  });
+
+  it('stays whole once it is, asking for nothing, though an answer it read deepens', async () => {
+    const spot = { line: STAFFORD, key: lineKeys(STAFFORD).at(-1)! };
+    const walked = { lines: { replies: [] } };
+    const walk = jest
+      .spyOn(setups, 'measureSetup')
+      .mockReturnValue({ walked, whole: true, requests: [] });
+    await measure(ASK);
+    const whole = { walked, whole: true, running: false };
+    expect(measures.at(-1)).toEqual(whole);
+
+    walk.mockReturnValue({ whole: false, requests: [{ kind: 'full', spot }] });
+    const deepened = { lines: [], depth: 20, final: true };
+    await act(async () => {
+      controllers[0].setResponse(getAnalysis, 'stockfish', STAFFORD, deepened);
+    });
+    await measure({ ...ASK });
+    expect(measures.at(-1)).toEqual(whole);
+    expect(mockWatched).toEqual([]);
+
+    // Asked again after it closed, it is measured anew.
+    await measure(undefined);
+    await measure(ASK);
+    expect(measures.at(-1)).toMatchObject({ whole: false, running: true });
   });
 });

@@ -362,6 +362,20 @@ describe('OpportunityGuide, in Practice (plan, piece 9)', () => {
     });
   });
 
+  it('says a set-up its measure found no trap in is none, in either mode', () => {
+    const NO_TRAP = 'No trap found on a closer look.';
+    const guide = { ...GUIDE, replies: [], cause: undefined };
+    for (const practice of [undefined, []])
+      render({ guide, practice }, (host) => {
+        expect(host.textContent).toContain(NO_TRAP);
+      });
+    render({ guide: { ...GUIDE, cause: undefined } }, (host) => {
+      expect(host.textContent).toContain(NO_TRAP);
+      expect(host.textContent).toContain(GUIDE.replies[0].move.san);
+    });
+    render({}, (host) => expect(host.textContent).not.toContain(NO_TRAP));
+  });
+
   it("marks the tree's rows outside Practice too", () => {
     render({ marks }, (host) => {
       expect(rowIn(host, '6.h3').getAttribute('aria-label')).toMatch(/passed in Practice/);

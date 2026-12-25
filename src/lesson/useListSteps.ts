@@ -15,6 +15,7 @@ import {
   guidePlace,
   type OpportunityGuide,
   opportunitySteps,
+  sourcesBeside,
   type StepSources,
   type TrapStep,
   withChances,
@@ -64,7 +65,11 @@ export function useListSteps({
   const place = useMemo(() => opened && keys && guidePlace(opened, keys), [opened, keys]);
   // The opened guide's steps come first: it is the trap the learner chose.
   const openedSteps = (listsOpportunities(mode) && place?.steps) || NO_STEPS;
-  const others = view && listsOtherSteps(mode, picking) ? sources : undefined;
+  const beside = useMemo(
+    () => (sources && opened ? sourcesBeside(sources, opened) : sources),
+    [sources, opened],
+  );
+  const others = view && listsOtherSteps(mode, picking) ? beside : undefined;
   const cue = view?.cue;
   const all = useMemo(
     () => (others && keys ? opportunitySteps(others, keys, cue, openedSteps, opened) : openedSteps),
