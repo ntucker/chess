@@ -321,9 +321,13 @@ export function hiddenAnswers({
       before: game.analyses[move.ply],
       revealed: !practice || answered.has(key),
     });
-    if (!until) continue;
-    positions.set(key, until === 'until retry' ? 'until found' : until);
-    if (until === 'until retry') toRetry.add(move.ply);
+    if (until === 'until retry') {
+      positions.set(key, 'until found');
+      toRetry.add(move.ply);
+    } else if (until && !positions.has(key)) {
+      // Not over `until found`: judging this move wouldn't show an answer a retry still hides.
+      positions.set(key, until);
+    }
   }
   return { positions, toRetry };
 }

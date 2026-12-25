@@ -271,6 +271,20 @@ describe('hiddenAnswers', () => {
     expect(hides({ game, moves, keys, answered: new Set(['at 2']) })).toEqual(NONE);
   });
 
+  it('hides an answer until it is found, though a move from there still waits', () => {
+    const keys = ['at 2', 'at 1', 'at 2', 'at 3'];
+    const game = { ...GAME, analyses: [BEFORE, undefined, BEFORE, undefined] };
+    const mistake = judgedMove(0, 'mistake', 0.55, 0.4);
+    expect(hides({ game, keys, moves: [mistake, judgedMove(1), waitingMove(2)] })).toEqual({
+      positions: { 'at 2': 'until found' },
+      toRetry: [0],
+    });
+    expect(hides({ game, keys, moves: [waitingMove(0), judgedMove(1), MISTAKE] })).toEqual({
+      positions: { 'at 2': 'until found' },
+      toRetry: [2],
+    });
+  });
+
   it("hides a move's position until it is judged, with nothing to retry yet", () => {
     const moves = [judgedMove(0), judgedMove(1), waitingMove(2)];
     expect(hides({ moves })).toEqual({ positions: { 'at 2': 'until judged' }, toRetry: [] });

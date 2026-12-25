@@ -3,9 +3,9 @@
  * at, the guide list whose rare rows show, the plies visited (for Next
  * moment), the ply the board has rested on, each moment's tries and answers
  * shown, what the board shows at a moment
- * (`retry.ts`), and the learner's side lines off the game. Everything else
- * the page shows is worked out from these, the moves and the analyses in
- * the store (`shown.ts`), as is the next position to search (`order.ts`).
+ * (`retry.ts`), and the learner's side lines off the game. From these, the
+ * moves and the analyses in the store, `shown.ts` works out everything else
+ * the page shows, and `order.ts` the next position to search.
  */
 import { clampPly } from '@/game/game';
 import type { PositionKey, Uci } from '@/lesson/lesson';

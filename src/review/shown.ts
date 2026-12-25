@@ -205,7 +205,10 @@ export function shownReview({
     /** Why the search after the latest try there gave up, when it did. */
     tryFailure: tryLines.length ? searches.error(tryLines.at(-1)!) : undefined,
     /** Until when the move the board shows, the game's or the side line's, keeps the other moves from its position hidden. */
-    hidden: moment.hidden ?? hiding.positions.get(stepped.line.keys[stepped.ply - 1]),
+    hidden:
+      moment.hidden === 'until retry'
+        ? moment.hidden
+        : hiding.positions.get(stepped.line.keys[stepped.ply - 1]),
     /** The game's move shown beside Stockfish's top moves there (`compareMove`); none at the start. */
     comparison: ply > 0 ? compared(game, ply) : undefined,
     /**
