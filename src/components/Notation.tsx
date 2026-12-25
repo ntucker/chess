@@ -31,5 +31,10 @@ export function Notation({ children }: { readonly children: string }) {
 }
 
 const styles = StyleSheet.create({
-  piece: { fontFamily: fonts.figurines },
+  piece: {
+    fontFamily: fonts.figurines,
+    // The browser makes room for this font's own ascent, a pixel more than a tight line has
+    // (the header's), so a line would grow with its first piece. At no height it takes the line's.
+    ...(process.env.EXPO_OS === 'web' && { lineHeight: 0 }),
+  },
 });
