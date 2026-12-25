@@ -4,7 +4,7 @@ import { act } from 'react';
 
 import type { Analysis } from '@/evaluation/evaluation';
 
-import { analysisKey, type AnalysisSearch, getAnalysis, PositionAnalysis } from './analysis';
+import { type AnalysisSearch, getAnalysis, PositionAnalysis, recordsOf } from './analysis';
 
 /** Stores `value` in `controller` as `search`'s analysis of the position after `moves`: lite Stockfish's own unless named. */
 export const storeAnalysis = (
@@ -14,8 +14,7 @@ export const storeAnalysis = (
   search: AnalysisSearch = 'stockfish',
 ) =>
   act(async () => {
-    const args = analysisKey(search, moves);
-    controller.set(PositionAnalysis, args, { ...args, ...value });
+    void controller.set([PositionAnalysis], recordsOf(search, moves, value));
   });
 
 /** Stores in `controller` that `search` gave up on the position after `moves`, with `error`. */

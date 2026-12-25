@@ -410,10 +410,10 @@ export const judgedList = (shown: Guidance): JudgedList => ({
  * final, its move labelled or that label's search given up), since the engine
  * runs the newest search asked for. First `searches` (`useRowVerdicts`), each
  * of which judges every row it covers at once, where the list shows one of
- * them: every row's score comes before one row's punishing reply, even where
- * a visit there left that search started. Then where one row leads
- * (`rowSearch`), for that reply, or for the row's verdict where those
- * searches gave up or it isn't listed.
+ * them: every row's score comes before the reply that punishes one, so these
+ * run even before a search of where a row leads that has already started.
+ * Then where one row leads (`rowSearch`), for that reply, or for the row's
+ * verdict where those searches gave up or it isn't listed.
  */
 export function verdictSearch(
   shown: JudgedList,
@@ -442,7 +442,12 @@ export function verdictSearch(
   });
   if (unfinished) return { search: unfinished, line };
   const after = (uci: Uci) => [...line, uci];
-  const row = rowSearch(shown, verdicts, listed, (uci) => stateOf('stockfish', after(uci)));
+  const row = rowSearch(shown, {
+    verdicts,
+    listed,
+    unsettled: searches.flatMap(({ only }) => only),
+    searchOf: (uci) => stateOf('stockfish', after(uci)),
+  });
   return row === undefined ? undefined : { search: 'stockfish', line: after(row) };
 }
 
@@ -457,17 +462,26 @@ const listedMoves = (shown: JudgedList, rareShown: boolean) =>
 
 /**
  * The row of `shown` to search where it leads next: one Stockfish rates,
- * `listed` or pointed at or dragged, whose verdict is missing or is a mistake
- * without the reply that punishes it (its `refutation`). One search at a
- * time: a search already started runs on, so pointing at row after row
- * doesn't keep restarting them; then the row pointed at, even one whose
- * search gave up (pointing tries it again); then the first not searched.
+ * `listed` or pointed at or dragged, whose verdict is missing or not final
+ * (`unsettled`: the search that judges it gave up), or is a mistake without
+ * the reply that punishes it (its `refutation`). One search at a time: a
+ * search already started runs on, so pointing at row after row doesn't keep
+ * restarting them; then the row pointed at, even one whose search gave up
+ * (pointing tries it again); then the first not searched.
  */
 function rowSearch(
-  shown: JudgedList,
-  verdicts: ReadonlyMap<Uci, EngineVerdict>,
-  listed: readonly Uci[],
-  searchOf: (uci: Uci) => SearchState,
+  shown: Omit<JudgedList, 'verdicts'>,
+  {
+    verdicts,
+    listed,
+    unsettled,
+    searchOf,
+  }: {
+    readonly verdicts: ReadonlyMap<Uci, EngineVerdict>;
+    readonly listed: readonly Uci[];
+    readonly unsettled: readonly Uci[];
+    readonly searchOf: (uci: Uci) => SearchState;
+  },
 ): Uci | undefined {
   // Stockfish rates the guide's rows and the opportunities', whose verdict
   // may still be coming, and its own rows, judged from the board's analysis.
@@ -481,7 +495,10 @@ function rowSearch(
   const settled = (uci: Uci) => {
     const verdict = verdicts.get(uci);
     return (
-      verdict && !verdict.stale && (verdict.refutation !== undefined || !isMistake(verdict.quality))
+      verdict &&
+      !verdict.stale &&
+      !unsettled.includes(uci) &&
+      (verdict.refutation !== undefined || !isMistake(verdict.quality))
     );
   };
   // A move pointed at or dragged searches even off the list, as a rare one the list hides.

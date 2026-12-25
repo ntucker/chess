@@ -5,9 +5,14 @@
 import { useMemo, useState } from 'react';
 
 import { type EngineVerdict, engineVerdict } from '@/analysis/quality';
-import { type Analysis, finalOnly, sketchOnly } from '@/evaluation/evaluation';
+import { type Analysis, finalOnly, isFinal, sketchOnly } from '@/evaluation/evaluation';
 import type { Color } from '@/game/replay';
-import { type MovesSearch, movesSearch, useAnalysis, useFinalAnalyses } from '@/resources/analysis';
+import {
+  type MovesSearch,
+  movesSearch,
+  useFinalAnalyses,
+  useMoveAnalyses,
+} from '@/resources/analysis';
 
 import type { Uci } from './lesson';
 import type { Candidate } from './select';
@@ -15,18 +20,19 @@ import type { Candidate } from './select';
 /**
  * Stockfish's verdict (`engineVerdict`) on each of `rows`' moves, which
  * `mover` plays from the position `line` reaches, as `side` sees it, and the
- * `searches` that judge the rows `analysis`, that position's, doesn't list
- * once it is final. The list's owner runs them (`verdictSearch`), one after
- * another: the rows a list shows from the start, all in one search, then the
- * rare ones.
+ * `searches` that still have rows to judge: those `analysis`, that
+ * position's, doesn't list once it is final. The list's owner runs them
+ * (`verdictSearch`), one after another: the rows a list shows from the
+ * start, all in one search, then the rare ones. A row that joins the list
+ * later is searched without those already judged, which keep their verdicts.
  *
  * A row is judged as soon as a search of the position lists its move, once
- * final or deepened to a sketch, and settles as that search ends; or, where
- * none does, by the final analysis already stored of where the move leads.
- * The move a reviewed game `played` is in no `searches`: it is judged like
- * its label, by where it leads, so its row and its label agree. A move no
- * search lists any more keeps the verdict it last had there, marked `stale`,
- * until it is judged again.
+ * final or deepened to a sketch, and settles as that search ends; until
+ * then, the final analysis of where the move leads judges it if the store
+ * has one (`engineVerdict`). The move a reviewed game `played` is in no
+ * `searches`: it is judged like its label, by where it leads, so its row and
+ * its label agree. A move no search lists any more keeps the verdict it last
+ * had there, marked `stale`, until it is judged again.
  *
  * `verdicts` is the same map until one changes, so a screen built from it
  * holds through each depth of a search that changes none.
@@ -51,19 +57,20 @@ export function useRowVerdicts({
 } {
   const before = sketchOnly(analysis);
   const settled = finalOnly(analysis);
-  const searchOf = (isRare: boolean) =>
-    settled &&
-    movesSearch(
-      rows
-        .filter(({ rare = false }) => rare === isRare)
-        .map(({ move }) => move.uci)
-        .filter((uci) => uci !== played && !settled.lines.some((listed) => listed.uci === uci)),
-    );
-  const common = searchOf(false);
-  const rare = searchOf(true);
-  const commonRest = sketchOnly(useAnalysis(common, line, false));
-  const rareRest = sketchOnly(useAnalysis(rare, line, false));
-  const rest = [...(commonRest?.lines ?? []), ...(rareRest?.lines ?? [])];
+  const owns = useMoveAnalyses(
+    line,
+    rows.map(({ move }) => move.uci),
+  );
+  const waiting = rows.filter(
+    ({ move: { uci } }, n) =>
+      settled &&
+      uci !== played &&
+      !isFinal(owns[n]) &&
+      !settled.lines.some((listed) => listed.uci === uci),
+  );
+  const searches = [waiting.filter(({ rare }) => !rare), waiting.filter(({ rare }) => rare)]
+    .map((together) => movesSearch(together.map(({ move }) => move.uci)))
+    .filter((search) => search !== undefined);
   const afters = useFinalAnalyses(
     'stockfish',
     before ? rows.map(({ move }) => [...line, move.uci]) : [],
@@ -73,12 +80,13 @@ export function useRowVerdicts({
   const position = line.join(' ');
   const [shown, setShown] = useState<Shown>({ position, verdicts: NONE });
   const last = shown.position === position ? shown.verdicts : NONE;
-  const judged = rows.flatMap(({ move }, n) => {
-    const kept = last.get(move.uci);
+  const judged = rows.flatMap(({ move: { uci } }, n) => {
+    const kept = last.get(uci);
+    const own = uci === played ? undefined : sketchOnly(owns[n]);
     const verdict =
-      (before && engineVerdict(before, afters[n], move.uci, mover, side, rest)) ??
+      (before && engineVerdict(before, afters[n], uci, mover, side, own)) ??
       (kept && { ...kept, stale: true as const });
-    return verdict ? [[move.uci, verdict] as const] : [];
+    return verdict ? [[uci, verdict] as const] : [];
   });
   const judgedText = JSON.stringify(judged);
   const verdicts = useMemo(
@@ -88,7 +96,7 @@ export function useRowVerdicts({
   if (shown.position !== position || shown.verdicts !== verdicts) {
     setShown({ position, verdicts });
   }
-  return { verdicts, searches: [common, rare].filter((search) => search !== undefined) };
+  return { verdicts, searches };
 }
 
 interface Shown {

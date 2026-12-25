@@ -39,11 +39,11 @@ import { liteStockfish } from '@/stockfish/engine';
 export type AnalysisEngine = EvaluationEngine | 'patricia';
 
 /**
- * A search `getAnalysis` runs: an engine's own, or one of these, each kept
- * in a `PositionAnalysis` of its own. One that ranks `ranks` moves
- * (`WatchOptions.ranks`): the set-up finder's, which ranks more of its side's
- * moves than the app's search (`Limits.boardMoves`), and Patricia's for it.
- * One of some moves alone (`MovesSearch`).
+ * A search `getAnalysis` runs: an engine's own; or one that ranks `ranks`
+ * moves (`WatchOptions.ranks`), kept in a `PositionAnalysis` of its own: the
+ * set-up finder's, which ranks more of its side's moves than the app's
+ * search (`Limits.boardMoves`), and Patricia's for it; or one of some moves
+ * alone (`MovesSearch`).
  */
 export type AnalysisSearch = AnalysisEngine | RankedSearch | MovesSearch;
 
@@ -56,7 +56,9 @@ interface RankedSearch {
 /**
  * Stockfish's search of `only` some moves of a position, ranking them all
  * (`WatchOptions.only`): how it judges a list's rows its own search doesn't
- * rank (`useRowVerdicts`). Made by `movesSearch`.
+ * rank (`useRowVerdicts`). Made by `movesSearch`. It keeps a
+ * `PositionAnalysis` for each move, never one for them all, so a move keeps
+ * what it was judged whichever others a list shows with it.
  */
 export interface MovesSearch {
   readonly engine: 'stockfish';
@@ -66,6 +68,9 @@ export interface MovesSearch {
 /** The search of `moves` (UCI, legal) alone, the same whatever their order; undefined for none. */
 export const movesSearch = (moves: readonly string[]): MovesSearch | undefined =>
   moves.length ? { engine: 'stockfish', only: [...moves].sort() } : undefined;
+
+/** The search of the move `uci` alone, whose record any `MovesSearch` with it fills. */
+const moveSearch = (uci: string): MovesSearch => ({ engine: 'stockfish', only: [uci] });
 
 /** A `search` of the position after `line`. */
 export interface PositionSearch {
@@ -80,17 +85,18 @@ const searchParts = (
   typeof search === 'string' ? { engine: search } : search;
 
 /**
- * How `engine` judges the position after `moves` (UCI, space-separated): one
- * record per engine, position and moves ranked (`ranks` or `only`, where a
- * search has its own), whichever screen asks. Stockfish's deepens while its
- * search runs; once `final`, it never changes.
+ * How `engine` judges the position after `moves` (UCI, space-separated), or
+ * `only` one move there: one record per engine, position and number of moves
+ * ranked (`ranks`, where a search ranks its own) or move, whichever screen
+ * asks. Stockfish's deepens while its search runs; once `final`, it never
+ * changes.
  */
 export class PositionAnalysis extends Entity implements Analysis {
   readonly engine: AnalysisEngine = 'stockfish';
   readonly moves: string = '';
   /** How many moves its search ranks, where not the engine's own number (`WatchOptions.ranks`). */
   readonly ranks?: number;
-  /** The only moves its search looks at (UCI, space-separated), where not all (`MovesSearch`). */
+  /** The one move its line judges (UCI), where a search of only some moves did (`MovesSearch`). */
   readonly only?: string;
   readonly lines: readonly AnalysisLine[] = [];
   readonly depth: number = 0;
@@ -124,6 +130,22 @@ export function analysisKey(search: AnalysisSearch, line: readonly string[]) {
     ...(ranks && { ranks }),
     ...(only && { only: only.join(' ') }),
   };
+}
+
+/** The searches whose own `PositionAnalysis` `search` fills: itself, or its moves', one each (`MovesSearch`). */
+function recorded(search: AnalysisSearch): readonly AnalysisSearch[] {
+  const { only } = searchParts(search);
+  return only ? only.map(moveSearch) : [search];
+}
+
+/** The records `analysis`, what `search` of the position after `line` has found, is kept in (`recorded`). */
+export function recordsOf(search: AnalysisSearch, line: readonly string[], analysis: Analysis) {
+  if (!searchParts(search).only) return [{ ...analysisKey(search, line), ...analysis }];
+  return analysis.lines.map((found) => ({
+    ...analysisKey(moveSearch(found.uci!), line),
+    ...analysis,
+    lines: [found],
+  }));
 }
 
 /**
@@ -173,8 +195,9 @@ function watchAnalysis(
  * - `patricia`: Patricia's best moves for the set-up finder, from
  *   `CANDIDATE_NODES` positions. It needs PatriciaHost mounted (`useNeedsPatricia`).
  *
- * A `RankedSearch` ranks its own number of moves, and a `MovesSearch` only
- * its own moves (`AnalysisSearch`).
+ * A `RankedSearch` ranks its own number of moves (`AnalysisSearch`). A
+ * `MovesSearch` is only searched with `useSearch`, which keeps a record for
+ * each of its moves (`useMoveAnalyses`).
  *
  * Screens that show an analysis as it deepens read it with `useAnalysis`;
  * this is for what needs the final one, like the Stockfish opponent's move.
@@ -240,10 +263,10 @@ export function useSearch(
 }
 
 /**
- * How `search` judges the position after `line`, as far as it has got: for
+ * How `engine` judges the position after `line`, as far as it has got: for
  * Stockfish, the deepest depth its search has finished, which updates as it
  * goes deeper until it's `final`. Undefined until the first depth arrives,
- * and while there is no `search` or `line` is null. It searches (`useSearch`, only while its screen
+ * and while `line` is null. It searches (`useSearch`, only while its screen
  * is in front) unless `searches` is false: then it only reads what the store
  * has, for a screen that runs its own searches (the review).
  *
@@ -253,12 +276,12 @@ export function useSearch(
  * ```
  */
 export function useAnalysis(
-  search: AnalysisSearch | undefined,
+  engine: EvaluationEngine,
   line: readonly string[] | null,
   searches = true,
 ): Analysis | undefined {
-  useSearch(search, searches ? line : null);
-  return useQuery(PositionAnalysis, ...(search && line ? [analysisKey(search, line)] : [null]));
+  useSearch(engine, searches ? line : null);
+  return useQuery(PositionAnalysis, ...(line ? [analysisKey(engine, line)] : [null]));
 }
 
 /** `search`'s analysis of the position after each of `lines`, as far as the store has it. */
@@ -292,6 +315,20 @@ export function useFinalAnalyses(
   if (sameItems(kept, finals)) return kept;
   setKept(finals);
   return finals;
+}
+
+/**
+ * Stockfish's analysis of each of `moves` in the position after `line`, from
+ * whichever search of only some moves judged it (`MovesSearch`): one line,
+ * how the position stands after it, as far as the screen's store has it.
+ */
+export function useMoveAnalyses(
+  line: readonly string[],
+  moves: readonly string[],
+): readonly (Analysis | undefined)[] {
+  const ctrl = useController();
+  const state = useHeldState();
+  return moves.map((uci) => ctrl.get(PositionAnalysis, analysisKey(moveSearch(uci), line), state));
 }
 
 const sameItems = <T>(a: readonly T[], b: readonly T[]) =>
@@ -329,10 +366,10 @@ export function searchState(
   line: readonly string[],
   state: State<unknown>,
 ): SearchState {
-  const [stored] = storedAnalyses(ctrl, search, [line], state);
-  if (isFinal(stored)) return 'final';
+  const stored = recorded(search).flatMap((one) => storedAnalyses(ctrl, one, [line], state));
+  if (stored.every(isFinal)) return 'final';
   if (analysisError(ctrl, search, line, state)) return 'failed';
-  return stored ? 'started' : 'none';
+  return stored.some(Boolean) ? 'started' : 'none';
 }
 
 /** A position some screen shows (`useAnalysis`), and its search's watch, while it runs. */
@@ -410,13 +447,12 @@ export class AnalysisManager implements Manager {
     this.shown.delete(key);
   }
 
-  /** Starts `shown`'s analysis, unless the store has its final one. */
+  /** Starts `shown`'s analysis, unless the store has all of it, final. */
   protected run(shown: Shown) {
     const { controller: ctrl } = this;
     const { search, line, behind } = shown;
-    const key = analysisKey(search, line);
     const state = ctrl.getState();
-    if (isFinal(ctrl.get(PositionAnalysis, key, state))) return;
+    if (searchState(ctrl, search, line, state) === 'final') return;
     // A search started again, by a later visit, stops counting as one that
     // gave up once it reports a depth: invalidating clears the error. The
     // middleware checks `shown.release` only after the invalidate is
@@ -433,9 +469,11 @@ export class AnalysisManager implements Manager {
         update(analysis) {
           if (gaveUp && !analysis.final) void ctrl.invalidate(getAnalysis, search, line);
           gaveUp = false;
-          const record = { ...key, ...analysis };
-          if (analysis.final) ctrl.setResponse(getAnalysis, search, line, record);
-          else ctrl.set(PositionAnalysis, key, record);
+          const kept = recordsOf(search, line, analysis);
+          // Only a search with one record answers `getAnalysis`.
+          if (analysis.final && !searchParts(search).only)
+            ctrl.setResponse(getAnalysis, search, line, kept[0]);
+          else ctrl.set([PositionAnalysis], kept);
         },
         // The screen keeps the last depth it showed. The error goes into the
         // store, so a screen can tell the search gave up (`analysisError`)

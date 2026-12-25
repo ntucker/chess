@@ -7,10 +7,10 @@ export const searched: string[] = [];
 
 /**
  * A search as `searched` keeps it: the moves before its position, then, for
- * a search of `only` some moves, those in order: "e2e4 only c7c5 e7e5".
+ * a search of `only` some moves, those as it was asked: "e2e4 only c7c5 e7e5".
  */
 export const searchedAs = (line: readonly string[], only?: readonly string[]) =>
-  [...line, ...(only ? ['only', ...[...only].sort()] : [])].join(' ');
+  [...line, ...(only ? ['only', ...only] : [])].join(' ');
 
 export const liteStockfish = {
   watch: (

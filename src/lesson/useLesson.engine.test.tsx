@@ -246,6 +246,33 @@ describe("useLesson's verdicts on the candidates", () => {
     expect(verdicts()).toEqual({ c8f5: 'good', c6c5: 'inaccuracy' });
   });
 
+  it('searches a candidate that joins the list alone, and keeps the verdicts of the others', async () => {
+    await render(line);
+    await labelE5();
+    await store(line, [['g8f6', 0.45]]);
+    // c5 was judged with other moves, before the list had Bf5.
+    await storeOnly(line, [
+      ['c6c5', 0.47],
+      ['e7e6', 0.48],
+    ]);
+    expect(verdicts()).toEqual({ c6c5: 'good' });
+    expect(searched.at(-1)).toBe(only('c8f5'));
+    await storeOnly(line, [['c8f5', 0.62]], false, SKETCH_DEPTH);
+    expect(verdicts()).toEqual({ c8f5: 'mistake', c6c5: 'good' });
+  });
+
+  it('searches where a candidate leads when the search of the rows gave up on a sketch', async () => {
+    await render(line);
+    await labelE5();
+    await store(line, [['c8f5', 0.45]]);
+    await storeOnly(line, [['c6c5', 0.46]], false, SKETCH_DEPTH);
+    await giveUp(controllers[0], movesSearch(['c6c5'])!, line);
+    expect(searched.at(-1)).toBe(after('c6c5'));
+    expect(verdicts()).toEqual({ c8f5: 'best', c6c5: 'good' });
+    await store([...line, 'c6c5'], [['d4c5', 0.52]]);
+    expect(verdicts()).toEqual({ c8f5: 'best', c6c5: 'inaccuracy' });
+  });
+
   it('searches where a mistake leads for the reply that punishes it, and keeps its verdict', async () => {
     await render(line);
     await labelE5();
@@ -277,9 +304,11 @@ describe("useLesson's verdicts on the candidates", () => {
       ['c8f5', 0.45],
       ['g8f6', 0.46],
     ]);
-    // Until the search of the rows lists it, it is judged by where it leads.
+    // Until the search of the rows ends, it is judged by where it leads: no sketch replaces that.
     expect(verdicts()).toEqual({ c8f5: 'best', c6c5: 'blunder' });
     expect(searched.at(-1)).toBe(only('c6c5'));
+    await storeOnly(line, [['c6c5', 0.46]], false, SKETCH_DEPTH);
+    expect(verdicts()).toEqual({ c8f5: 'best', c6c5: 'blunder' });
     await storeOnly(line, [['c6c5', 0.52]]);
     expect(verdicts()).toEqual({ c8f5: 'best', c6c5: 'inaccuracy' });
   });

@@ -216,7 +216,7 @@ describe('useReview', () => {
     const before = moves.slice(0, 6);
     const rows = reviews.at(-1)!.theory!.list!.candidates.map(({ move }) => move.uci);
     const [first, second] = rows;
-    expect(searched.at(-1)).toBe(searchedAs(before, rows));
+    expect(searched.at(-1)).toBe(searchedAs(before, movesSearch(rows)!.only));
     await giveUp(controllers[0], movesSearch(rows)!, before);
     expect(searched.at(-1)).toBe([...moves.slice(0, 6), first].join(' '));
     // A row whose search gave up is passed over for the next.
@@ -245,17 +245,14 @@ describe('useReview', () => {
     // Every common row judged.
     const common = list.candidates.map(({ move }) => move.uci);
     const unlisted = common.filter((uci) => uci !== moves[4]);
-    expect(searched.at(-1)).toBe(searchedAs(before, unlisted));
+    expect(searched.at(-1)).toBe(searchedAs(before, movesSearch(unlisted)!.only));
     await storeAnalysis(
       controllers[0],
       before,
       listing(...unlisted.map((uci): [string, number] => [uci, 0.5])),
       movesSearch(unlisted),
     );
-    const rare = searchedAs(
-      before,
-      list.rare.map(({ move }) => move.uci),
-    );
+    const rare = searchedAs(before, movesSearch(list.rare.map(({ move }) => move.uci))!.only);
     expect(searched).not.toContain(rare);
     await act(async () => reviews.at(-1)!.showRare(true));
     expect(reviews.at(-1)!.theory?.rareShown).toBe(true);

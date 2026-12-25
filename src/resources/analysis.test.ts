@@ -205,7 +205,7 @@ describe('AnalysisManager', () => {
     engine.detach();
   });
 
-  it('searches only some moves of a position into a record of its own', async () => {
+  it('searches only some moves of a position into a record for each', async () => {
     const { controller, sent, engine, stored } = setUp();
     const search = movesSearch(['h7h6', 'a7a6'])!;
     controller.subscribe(getAnalysis, search, ['e2e4']);
@@ -214,19 +214,22 @@ describe('AnalysisManager', () => {
     ['h7h6', 'a7a6'].forEach((move, i) =>
       engine.receive(`info depth 12 multipv ${i + 1} score cp ${20 - i} nodes 9000 pv ${move}`),
     );
-    const found = () =>
+    const found = (only: string) =>
       controller.get(
         PositionAnalysis,
-        { engine: 'stockfish', moves: 'e2e4', only: 'a7a6 h7h6' },
+        { engine: 'stockfish', moves: 'e2e4', only },
         controller.getState(),
       );
-    expect(found()).toMatchObject({ depth: 12, final: false });
+    expect(found('a7a6')).toMatchObject({ depth: 12, final: false, lines: [{ uci: 'a7a6' }] });
     expect(searchState(controller, search, ['e2e4'], controller.getState())).toBe('started');
     engine.receive('bestmove h7h6');
-    expect(found()?.lines.map(({ uci }) => uci)).toEqual(['h7h6', 'a7a6']);
-    // The same moves in another order are the same search.
-    const again = movesSearch(['a7a6', 'h7h6'])!;
-    expect(searchState(controller, again, ['e2e4'], controller.getState())).toBe('final');
+    expect(found('h7h6')).toMatchObject({ depth: 12, final: true, lines: [{ uci: 'h7h6' }] });
+    // Each move's record answers for it in any search of only some moves.
+    const state = (...moves: string[]) =>
+      searchState(controller, movesSearch(moves)!, ['e2e4'], controller.getState());
+    expect(state('a7a6', 'h7h6')).toBe('final');
+    expect(state('a7a6')).toBe('final');
+    expect(state('a7a6', 'b7b6')).toBe('started');
     expect(stored('e2e4')).toBeUndefined();
     controller.unsubscribe(getAnalysis, search, ['e2e4']);
     engine.detach();

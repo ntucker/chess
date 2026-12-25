@@ -4,7 +4,6 @@
  */
 import {
   type Analysis,
-  type AnalysisLine,
   type Evaluation,
   type FinalAnalysis,
   forSide,
@@ -214,11 +213,12 @@ export interface EngineVerdict {
  * expected score it gives away for `mover` (`moveLoss`), and, once `before`
  * is final, the reply that punishes it where `after` names one. `before` may
  * still be deepening: a move it lists is judged as it stands. A move it
- * doesn't list is judged by its line in `rest`, from searches of the moves
- * `before` leaves out, also as it stands, so a list's rows compare from one
- * position; or else by `after`, the final analysis of the position it leads
- * to. Undefined while it has neither. A move's label never reads `rest`
- * (`labelMove`), so the two can differ for a move `before` doesn't list.
+ * doesn't list is judged by `own`, its analysis from a search of the moves
+ * `before` leaves out (`useMoveAnalyses`), so a list's rows compare from one
+ * position; or, until that is final, by `after`, the final analysis of the
+ * position it leads to; or, without one, by `own` as it stands. Undefined
+ * while it has neither. A move's label never reads `own` (`labelMove`), so
+ * the two can differ for a move `before` doesn't list.
  */
 export function engineVerdict(
   before: Analysis,
@@ -226,11 +226,10 @@ export function engineVerdict(
   uci: string,
   mover: Color,
   learner: Color,
-  rest: readonly AnalysisLine[] = [],
+  own?: Analysis,
 ): EngineVerdict | undefined {
-  const line = rest.find((listed) => listed.uci === uci);
-  // Its line's evaluation is that of the position the move leads to, as `after`'s first line's is.
-  const judged = judgement(before, line ? { ...before, lines: [line] } : after, uci, mover);
+  // `own`'s line, like `after`'s first, is how the position the move leads to stands.
+  const judged = judgement(before, isFinal(own) ? own : (after ?? own), uci, mover);
   if (!judged) return undefined;
   const punished = isFinal(before) ? refutation(judged.quality, after, mover) : undefined;
   return {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
 
-import type { AnalysisLine, Evaluation, FinalAnalysis } from '@/evaluation/evaluation';
+import type { Analysis, AnalysisLine, Evaluation, FinalAnalysis } from '@/evaluation/evaluation';
 
 import {
   engineVerdict,
@@ -275,20 +275,26 @@ describe('engineVerdict', () => {
     });
   });
 
-  it('judges an unlisted move by its line in `rest` before where it leads, never above the last listed', () => {
-    const [line, better] = analysis(['a7a6', 0.68, 2.4], ['b7b6', 0.55, 0.5]).lines;
+  it('judges an unlisted move by its own analysis once final, and by where it leads until then', () => {
+    const own = analysis(['a7a6', 0.68, 2.4]);
     const after = analysis(['e2e4', 0.8, 4], ['d2d4', 0.6, 1]);
-    const verdict = (uci: string) =>
-      engineVerdict(before, after, uci, 'black', 'black', [line, better]);
-    // A mistake at the board's position, a blunder from where it leads, whose reply still punishes it.
-    expect(verdict('a7a6')).toEqual({
+    const verdict = (from?: Analysis, to?: FinalAnalysis) =>
+      engineVerdict(before, to, 'a7a6', 'black', 'black', from);
+    expect(verdict({ ...own, final: false })).toMatchObject({ quality: 'mistake' });
+    // Where it leads is a blunder: a verdict that stands, unlike a search still deepening.
+    expect(verdict({ ...own, final: false }, after)).toMatchObject({ quality: 'blunder' });
+    expect(verdict(own, after)).toEqual({
       quality: 'mistake',
       change: { label: '\u22122.1', description: '2.1 pawns worse for you' },
       loss: expect.closeTo(0.15),
       refutation: 'e2e4',
     });
-    expect(verdict('b7b6')).toMatchObject({ loss: expect.closeTo(0.09) });
-    // Neither lists it: judged by where it leads.
-    expect(verdict('h7h6')).toMatchObject({ quality: 'blunder' });
+  });
+
+  it('never judges an unlisted move better than the last move listed', () => {
+    const own = analysis(['a7a6', 0.55, 0.5]);
+    expect(engineVerdict(before, undefined, 'a7a6', 'black', 'black', own)).toMatchObject({
+      loss: expect.closeTo(0.09),
+    });
   });
 });
