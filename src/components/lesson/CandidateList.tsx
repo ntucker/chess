@@ -542,9 +542,9 @@ const isExplained = (part: RowPart): part is ExplainedPart => !!part.tip;
 /**
  * A row's parts: those `beside` its move, in the order drawn, the `caption`
  * of its opportunity's step with the chance `after` it, or else where it
- * `leads`, and its share. From that one list, what screen readers hear (its
- * `label`, then its `hint`) and what its tooltip for keyboard focus explains
- * (`explained`).
+ * `leads`, its share and its progress mark. From that one list, what screen
+ * readers hear (its `label`, then its `hint`) and what its tooltip for
+ * keyboard focus explains (`explained`).
  */
 function describeRow(facts: RowFacts) {
   const { candidate, step, words, mark, share, shareTip, leadsTo, playable, styles } = facts;
@@ -575,6 +575,8 @@ function describeRow(facts: RowFacts) {
       tip: shareTip,
       spoken: `played in ${shareText(share)} of games`,
     },
+    // Drawn in a column of its own, kept where another row has a mark (`MarkSlot`).
+    mark && { key: 'mark', shows: null, spoken: SPOKEN_MARKS[mark] },
   ].filter((part) => !!part);
   const explained = parts.filter(isExplained);
   return {
@@ -583,9 +585,7 @@ function describeRow(facts: RowFacts) {
     leads,
     after,
     explained,
-    label: [candidate.san, ...parts.map(({ spoken }) => spoken), mark && SPOKEN_MARKS[mark]]
-      .filter(Boolean)
-      .join(', '),
+    label: [candidate.san, ...parts.map(({ spoken }) => spoken)].filter(Boolean).join(', '),
     // What a press does first.
     hint: sentences([
       playable ? 'Plays this move' : 'Shows this move on the board',
