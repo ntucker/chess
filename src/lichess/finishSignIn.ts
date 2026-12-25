@@ -25,7 +25,7 @@ export async function finishSignIn(ctrl: Controller, search: string): Promise<Si
   const pending = takePendingSignIn(state ?? '');
   // An answer to an earlier press, after a later one began its own sign-in.
   if (!pending) return state && isSignInPending() ? { type: 'replaced' } : { type: 'none' };
-  const error = answer.get('error');
+  const error = answer.get('error') ?? 'no error either';
   if (error === ACCESS_DENIED) return { type: 'refused' };
   try {
     const code = answer.get('code');

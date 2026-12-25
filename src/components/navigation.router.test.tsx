@@ -8,11 +8,11 @@ import { closeRouter, openRouter, run, shown } from '@/components/testing';
 // The real router, so the root stack's routes are what the page gets in the app.
 import 'expo-router/build/testing-library/mocks';
 
-/** The press home on the page in front, as of its last render. */
+/** The logo's press home on the page in front, as of its last render. */
 let goHome: (() => void) | undefined;
 
-/** A page whose way home is `useGoHome`: the logo's with no board, or free play's link. */
-function WayHome() {
+/** A page with no board, whose header's logo leads home. */
+function NoBoard() {
   const press = useGoHome();
   const focused = useIsFocused();
   useLayoutEffect(() => {
@@ -27,9 +27,8 @@ const open = (url: string) =>
       [`${OPENINGS_ROUTE}/_layout`]: () => <Slot />,
       [`${OPENINGS_ROUTE}/index`]: () => null,
       [`${OPENINGS_ROUTE}/lesson/[id]`]: () => null,
-      import: WayHome,
-      play: WayHome,
-      review: WayHome,
+      import: NoBoard,
+      review: NoBoard,
     },
     url,
   );
@@ -62,14 +61,6 @@ describe('useGoHome', () => {
     await run(() => router.push('/import'));
     await run(goHome!);
     expect([shown.path, shown.params.moves]).toEqual(['/lesson/caro-kann', 'e2e4 c7c6']);
-  });
-
-  it('pops past the review to the lesson, from the free game played on from that review', async () => {
-    await open('/lesson/caro-kann?moves=e2e4');
-    await run(() => router.push('/review?moves=e2e4&side=black'));
-    await run(() => router.push('/play?moves=e2e4&side=black'));
-    await run(goHome!);
-    expect([shown.path, shown.params.moves]).toEqual(['/lesson/caro-kann', 'e2e4']);
   });
 
   it('opens the start in its place with no openings page underneath', async () => {

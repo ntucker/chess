@@ -74,13 +74,15 @@ describe("the popup's answer from lichess", () => {
     expect(report).not.toHaveBeenCalled();
   });
 
-  it('fails where lichess answers with any other error, reporting it', async () => {
+  it.each([
+    ['any other error', '&error=invalid_request&error_description=bad+redirect', 'bad redirect'],
+    ['neither a code nor an error', '', 'no error either'],
+  ])('fails where lichess answers with %s, reporting it', async (_, answer, why) => {
     const report = reportErrors();
     savePendingSignIn(PENDING);
-    const answer = '?error=invalid_request&error_description=bad+redirect&state=abc';
-    expect(await finishSignIn(newController(), answer)).toEqual({ type: 'failed' });
+    expect(await finishSignIn(newController(), `?state=abc${answer}`)).toEqual({ type: 'failed' });
     expect(server.calls).toEqual([]);
-    expect(report).toHaveBeenCalledWith(new Error('lichess gave no code: bad redirect'));
+    expect(report).toHaveBeenCalledWith(new Error(`lichess gave no code: ${why}`));
   });
 
   it('fails where lichess refuses the code, keeping nothing and reporting why', async () => {
