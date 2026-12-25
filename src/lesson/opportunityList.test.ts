@@ -4,7 +4,7 @@ import { lineSans } from '@/game/replay';
 import { type SavedSetup, savedKey } from '@/opportunity/saved';
 import { UNTOUCHED } from '@/progress/progress';
 
-import { keyAfter, readShippedLesson, uciLine } from './lesson.fixture';
+import { keyAfter, readShippedLesson, uci, uciLine } from './lesson.fixture';
 import { lessonOpportunities } from './opportunities';
 import { BC5, START, withoutStoredLines } from './opportunityGuide.fixture';
 import {
@@ -12,7 +12,6 @@ import {
   lessonRows,
   opportunityRows,
   type OpportunityRow,
-  ownSetups,
 } from './opportunityList';
 
 /** The Stafford, its set-ups storing the lines their guides read. */
@@ -39,7 +38,7 @@ const own = (
   reach,
   trapped: 0.2,
   gain: 0.1,
-  lines: [{ uci: uciLine(...sans, mistake).at(-1)!, share: 0.2, cost: 0.3 }],
+  lines: [{ uci: uci(...sans, mistake), share: 0.2, cost: 0.3 }],
   measured: false,
 });
 
@@ -90,7 +89,7 @@ describe('lessonRows', () => {
   it('opens the guide of a set-up that stores its lines, over those further down it', () => {
     const rows = rowsOf(GUIDED);
     const row = at(rows, BC5_KEY);
-    expect(row).toMatchObject({ move: '5...Bc5', press: { opens: 'guide', key: BC5_KEY } });
+    expect(row).toMatchObject({ move: '5...Bc5', press: { opens: 'guide' } });
     const listed = new Set(
       lessonOpportunities(GUIDED, BAND, BOARD).setups.map((setup) => setup.key),
     );
@@ -101,16 +100,6 @@ describe('lessonRows', () => {
     // Set in under one row, a set-up has no other.
     const keys = rows.flatMap((each) => [each, ...each.nested]).map(({ key }) => key);
     expect(new Set(keys).size).toBe(keys.length);
-  });
-});
-
-describe('ownSetups', () => {
-  it('has a set-up both saved and found once, as saved', () => {
-    const found = own(BC5, 'Be2');
-    expect(ownSetups([LISTED], [found, QD4])).toEqual([
-      { from: 'saved', setup: LISTED },
-      { from: 'found', setup: QD4 },
-    ]);
   });
 });
 
@@ -149,12 +138,12 @@ describe('opportunityRows', () => {
     // The lesson stores no lines for it, so its row opens the learner's own.
     expect(at(rows.lesson, BC5_KEY)).toMatchObject({
       own: { from, setup: LISTED },
-      press: { opens: 'guide', key: BC5_KEY, from },
+      press: { opens: 'guide', from },
     });
     const guided = opportunityRows(rowsOf(GUIDED), saved, found);
     const row = at(guided.lesson, BC5_KEY);
     expect(row.own).toEqual({ from, setup: LISTED });
-    expect(row.press).toEqual({ opens: 'guide', key: BC5_KEY });
+    expect(row.press).toEqual({ opens: 'guide' });
   });
 
   it("leaves one to the lesson's row for the mistake it sets up", () => {
@@ -168,10 +157,11 @@ describe('opportunityRows', () => {
     };
     const rows = opportunityRows(rowsOf(UNGUIDED, board), [setup], []);
     expect(rows.saved).toEqual([]);
-    // The guide is at the set-up, not at the position the mistake leads to, which keys the row.
+    // The guide opens at the row's set-up, not at the position the mistake leads to, which keys the row.
     expect(at(rows.lesson, next)).toMatchObject({
+      setup: { at: key },
       own: { from: 'saved', setup },
-      press: { opens: 'guide', key, from: 'saved' },
+      press: { opens: 'guide', from: 'saved' },
     });
   });
 

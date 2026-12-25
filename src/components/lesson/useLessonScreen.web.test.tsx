@@ -223,6 +223,7 @@ function openedAs<As extends OpenedOpportunity['shown']>(as: As) {
 }
 /** The moves of the replies Practice lists of the opened guide. */
 const practiced = () => openedAs('branches').replies.map(({ move }) => move);
+const practicedUcis = () => practiced().map(({ uci }) => uci);
 
 beforeEach(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -731,7 +732,7 @@ describe('useLessonScreen', () => {
       await act(async () => shown().settings.onMode('practice'));
       const replies = () => {
         expect(openedAs('branches').guide.key).toBe(at);
-        return practiced().map(({ uci }) => uci);
+        return practicedUcis();
       };
       expect(shown().header.place).toMatchObject({ name: 'slav' });
       expect(replies()).toEqual([c4, bf4]);
@@ -981,16 +982,15 @@ describe('useLessonScreen', () => {
         await act(async () => shown().header.onRestart!());
         expect(shown().header.place).toMatchObject({ name: 'Openings' });
         // Only the Slav's save plays c4.
-        const seen = () => practiced().map(({ uci }) => uci);
-        expect(seen()).toEqual([c4]);
+        expect(practicedUcis()).toEqual([c4]);
         // Back, then Forward.
         await show();
         await show(savedIn('slav', at));
-        expect(seen()).toEqual([c4]);
+        expect(practicedUcis()).toEqual([c4]);
         // A reply picks the lesson of the other save.
         await act(async () => followed.at(-1)![1]({ type: 'move', uci: bf4 }));
         expect(shown().header.place).toMatchObject({ name: 'anti-london' });
-        expect(seen()).toEqual([c4]);
+        expect(practicedUcis()).toEqual([c4]);
         shown().opportunities!.opened!.bookmark!.onPress!();
         expect(mockFetch).toHaveBeenLastCalledWith(unsaveSetup, { lesson: 'slav', key: at });
         // Forgotten, it closes: the other save doesn't take its place.
@@ -1093,11 +1093,10 @@ describe('useLessonScreen', () => {
         const asked = mockUseMeasure.mock.lastCall![0];
         const opened = () => openedAs('branches');
         // The save already there plays bf4.
-        const seen = () => practiced().map(({ uci }) => uci);
-        expect(seen()).toEqual([c4]);
+        expect(practicedUcis()).toEqual([c4]);
         await act(async () => followed.at(-1)![1]({ type: 'move', uci: c4 }));
         expect(shown().header.place).toMatchObject({ name: 'slav' });
-        expect(seen()).toEqual([c4]);
+        expect(practicedUcis()).toEqual([c4]);
         expect(mockUseMeasure).toHaveBeenLastCalledWith(asked);
         // Saved, it is the Slav's from then on, in place of the one there.
         expect(opened().bookmark!.tip).toBe('Save');

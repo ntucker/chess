@@ -113,13 +113,16 @@ export function OpportunityGuide(props: Props) {
   const { guide, onBack, bookmark, measure, density } = props;
   // Escape, and Android's Back, close it as they would a dialog.
   useCloseKeys(onBack);
-  const { meters, idea } =
-    props.shown === 'all' ? { meters: props.meters, idea: props.guide.idea } : {};
+  const { name, idea, meters } =
+    props.shown === 'all' ? { ...props.guide, meters: props.meters } : {};
   return (
     <View style={[styles.guide, density === 'comfortable' && styles.fill]}>
       <View style={styles.head}>
         <IconActions actions={[{ icon: 'arrow-back', tip: 'Close the guide', onPress: onBack }]} />
-        <GuideTitle guide={guide} spoken={meters && spokenMeters(meters)} />
+        <GuideTitle
+          guide={{ name, entering: guide.entering }}
+          spoken={meters && spokenMeters(meters)}
+        />
         {meters ? <Meters {...meters} meter={styles.meter} /> : null}
         {measure?.running ? (
           <Tip tip={MEASURING_TIP}>

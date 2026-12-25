@@ -6,7 +6,7 @@
  */
 import { useDeferredValue, useMemo } from 'react';
 
-import { type SavedSetup, savedGuide } from '@/opportunity/saved';
+import { ownSetups, type SavedSetup, savedGuide } from '@/opportunity/saved';
 
 import { type LessonMode, listsOpportunities, listsOtherSteps, stepRows } from './guidance';
 import type { Lesson, PositionKey, Uci } from './lesson';
@@ -20,7 +20,6 @@ import {
   type TrapStep,
   withChances,
 } from './opportunityGuide';
-import { ownSetups } from './opportunityList';
 import { type Candidate, moveCandidates } from './select';
 import type { LessonView } from './view';
 

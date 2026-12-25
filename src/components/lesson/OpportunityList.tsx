@@ -25,11 +25,10 @@ import {
   type OpportunityRow,
   opportunityRows,
   type OpportunityRows,
-  type OwnSetup,
 } from '@/lesson/opportunityList';
 import { opportunityKey, sameOpportunity } from '@/lesson/peek';
 import type { SetupPreview } from '@/lesson/view';
-import { type SavedSetup, sourceId, sourceShares } from '@/opportunity/saved';
+import { type OwnSetup, type SavedSetup, sourceId, sourceShares } from '@/opportunity/saved';
 import { bandRatings } from '@/lichess/explorer';
 import type { SetupRun } from '@/opportunity/useFinder';
 import type { ReplySource } from '@/opportunity/walk';
@@ -505,7 +504,7 @@ function Row({
           .join(', ')}
         {...hinted}
         onPress={() =>
-          press.opens === 'guide' ? onGuide(press.key, press.from) : onOpen(press.line, key)
+          press.opens === 'guide' ? onGuide(setup.at, press.from) : onOpen(press.line, key)
         }
         {...previewPress}
         style={({ pressed }) => [

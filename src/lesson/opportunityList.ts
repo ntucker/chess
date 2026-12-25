@@ -1,12 +1,18 @@
 /**
  * The opportunity list's rows: which set-ups and mistakes it lists, in what
  * order, and what each row says and opens. Pure; its component
- * (`src/components/lesson/OpportunityList.tsx`) draws them. Owns the rule
- * that each set-up is listed once: by a lesson row, else as saved, else as
- * found.
+ * (`src/components/lesson/OpportunityList.tsx`) draws them. Each set-up is
+ * listed once: by a lesson row, else as the learner's own (`ownSetups`).
  */
 import { lineText, numberedMove } from '@/game/replay';
-import { bySource, type SavedSetup, savedKey, savedOutline } from '@/opportunity/saved';
+import {
+  bySource,
+  type OwnSetup,
+  ownSetups,
+  type SavedSetup,
+  savedKey,
+  savedOutline,
+} from '@/opportunity/saved';
 import type { ReplySource } from '@/opportunity/walk';
 import type { Mark, MarkedPositions } from '@/progress/progress';
 
@@ -21,12 +27,6 @@ import {
 } from './opportunities';
 import { type GuideOutline, guideOutline } from './opportunityGuide';
 import type { SetupPreview } from './view';
-
-/** A set-up of the learner's own: one they saved, or one the set-up estimate found. */
-export interface OwnSetup {
-  readonly from: 'saved' | 'found';
-  readonly setup: SavedSetup;
-}
 
 /** What a row says of its set-up or mistake, and what pressing it does. */
 export interface OpportunityRow {
@@ -48,9 +48,9 @@ export interface OpportunityRow {
   readonly press: RowPress;
 }
 
-export type RowPress =
-  /** Opens the guide at `key`: the lesson's, or the saved or found one's (`from`). */
-  | { readonly opens: 'guide'; readonly key: PositionKey; readonly from?: OwnSetup['from'] }
+type RowPress =
+  /** Opens the row's set-up's guide: the lesson's, or the saved or found one's (`from`). */
+  | { readonly opens: 'guide'; readonly from?: OwnSetup['from'] }
   /** Plays `line` from the start and opens the row's opportunity: `hint` says so to screen readers. */
   | { readonly opens: 'game'; readonly line: readonly Uci[]; readonly hint: string };
 
@@ -74,23 +74,6 @@ export interface OpportunityRows {
 }
 
 /**
- * The learner's own set-ups, each once: the `saved`, then the `found` they
- * haven't saved.
- */
-export function ownSetups(
-  saved: readonly SavedSetup[],
-  found: readonly SavedSetup[],
-): readonly OwnSetup[] {
-  const kept = new Set(saved.map(savedKey));
-  return [
-    ...saved.map((setup) => ({ from: 'saved', setup }) as const),
-    ...found
-      .filter((setup) => !kept.has(savedKey(setup)))
-      .map((setup) => ({ from: 'found', setup }) as const),
-  ];
-}
-
-/**
  * The whole list: the rows `ofLesson` (`lessonRows`), then those of the
  * `saved` and `found` set-ups no lesson row lists. A lesson row that lists
  * one forgets or saves it, and opens its guide where the lesson stores none.
@@ -104,7 +87,7 @@ export function opportunityRows(
     ofLesson.flatMap((row) => [row, ...row.nested]).map((row) => row.setup.at),
   );
   const own = new Map(ownSetups(saved, found).map((each) => [savedKey(each.setup), each]));
-  const unlisted = [...own].flatMap(([key, each]) => (listed.has(key) ? [] : [each]));
+  const unlisted = [...own.values()].filter(({ setup }) => !listed.has(savedKey(setup)));
   const withOwn = <Row extends OpportunityRow>(row: Row): Row =>
     listing(row, own.get(row.setup.at));
   const unlistedSaves = unlisted.filter(({ from }) => from === 'saved').map(({ setup }) => setup);
@@ -125,7 +108,7 @@ export function opportunityRows(
 function listing<Row extends OpportunityRow>(row: Row, own: OwnSetup | undefined): Row {
   if (!own) return row;
   if (row.outline) return { ...row, own };
-  return { ...row, own, press: { opens: 'guide', key: row.setup.at, from: own.from } };
+  return { ...row, own, press: { opens: 'guide', from: own.from } };
 }
 
 /**
@@ -189,7 +172,7 @@ function measuredRow(
     mark,
     outline,
     press: outline
-      ? { opens: 'guide', key }
+      ? { opens: 'guide' }
       : {
           opens: 'game',
           line: line.slice(0, -1),
@@ -240,7 +223,7 @@ function ownRow(own: OwnSetup): OpportunityRow {
     meters: setupMeters(own.setup),
     outline,
     own,
-    press: { opens: 'guide', key, from: own.from },
+    press: { opens: 'guide', from: own.from },
   };
 }
 

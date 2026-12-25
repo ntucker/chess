@@ -10,6 +10,7 @@ import { at, START } from './opportunity.fixture';
 import {
   bySource,
   estimatedSetup,
+  ownSetups,
   parseSavedSetups,
   savedGuide,
   type SavedSetup,
@@ -227,6 +228,16 @@ describe('estimatedSetup and withMeasure', () => {
       stafford: [kept],
     });
     expect(savedGuide(kept)).toMatchObject({ replies: [], cause: undefined });
+  });
+});
+
+describe('ownSetups', () => {
+  it('has a set-up both saved and found once, as saved', () => {
+    const other: SavedSetup = { ...OFF_GUIDE, line: OFF_GUIDE.line.slice(0, 4) };
+    expect(ownSetups([COUNTED], [OFF_GUIDE, other])).toEqual([
+      { from: 'saved', setup: COUNTED },
+      { from: 'found', setup: other },
+    ]);
   });
 });
 
