@@ -216,8 +216,8 @@ describe('useReview', () => {
     const before = moves.slice(0, 6);
     const rows = reviews.at(-1)!.theory!.list!.candidates.map(({ move }) => move.uci);
     const [first, second] = rows;
-    expect(searched.at(-1)).toBe(searchedAs(before, movesSearch(rows)!.only));
-    await giveUp(controllers[0], movesSearch(rows)!, before);
+    expect(searched.at(-1)).toBe(searchedAs(before, movesSearch(rows).only));
+    await giveUp(controllers[0], movesSearch(rows), before);
     expect(searched.at(-1)).toBe([...moves.slice(0, 6), first].join(' '));
     // A row whose search gave up is passed over for the next.
     await giveUp(controllers[0], 'stockfish', [...before, first]);
@@ -230,7 +230,7 @@ describe('useReview', () => {
     for (const [n, uci] of [...moves, 'a2a3'].entries()) await finalOf(moves, n, [uci, 0.5]);
     const rows = reviews.at(-1)!.theory!.list!.candidates.map(({ move }) => move.uci);
     const [, second] = rows;
-    await giveUp(controllers[0], movesSearch(rows)!, moves.slice(0, 6));
+    await giveUp(controllers[0], movesSearch(rows), moves.slice(0, 6));
     await act(async () => reviews.at(-1)!.point(second));
     expect(searched.at(-1)).toBe([...moves.slice(0, 6), second].join(' '));
   });
@@ -245,14 +245,14 @@ describe('useReview', () => {
     // Every common row judged.
     const common = list.candidates.map(({ move }) => move.uci);
     const unlisted = common.filter((uci) => uci !== moves[4]);
-    expect(searched.at(-1)).toBe(searchedAs(before, movesSearch(unlisted)!.only));
+    expect(searched.at(-1)).toBe(searchedAs(before, movesSearch(unlisted).only));
     await storeAnalysis(
       controllers[0],
       before,
       listing(...unlisted.map((uci): [string, number] => [uci, 0.5])),
       movesSearch(unlisted),
     );
-    const rare = searchedAs(before, movesSearch(list.rare.map(({ move }) => move.uci))!.only);
+    const rare = searchedAs(before, movesSearch(list.rare.map(({ move }) => move.uci)).only);
     expect(searched).not.toContain(rare);
     await act(async () => reviews.at(-1)!.showRare(true));
     expect(reviews.at(-1)!.theory?.rareShown).toBe(true);

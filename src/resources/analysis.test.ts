@@ -207,7 +207,7 @@ describe('AnalysisManager', () => {
 
   it('searches only some moves of a position into a record for each', async () => {
     const { controller, sent, engine, stored } = setUp();
-    const search = movesSearch(['h7h6', 'a7a6'])!;
+    const search = movesSearch(['h7h6', 'a7a6']);
     controller.subscribe(getAnalysis, search, ['e2e4']);
     await waitForSearch(sent, 'e2e4');
     expect(sent).toContain('go nodes 2000000 searchmoves a7a6 h7h6');
@@ -226,7 +226,7 @@ describe('AnalysisManager', () => {
     expect(found('h7h6')).toMatchObject({ depth: 12, final: true, lines: [{ uci: 'h7h6' }] });
     // Each move's record answers for it in any search of only some moves.
     const state = (...moves: string[]) =>
-      searchState(controller, movesSearch(moves)!, ['e2e4'], controller.getState());
+      searchState(controller, movesSearch(moves), ['e2e4'], controller.getState());
     expect(state('a7a6', 'h7h6')).toBe('final');
     expect(state('a7a6')).toBe('final');
     expect(state('a7a6', 'b7b6')).toBe('started');

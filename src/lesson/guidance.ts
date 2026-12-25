@@ -431,19 +431,16 @@ export function verdictSearch(
     readonly stateOf: (search: AnalysisSearch, line: readonly Uci[]) => SearchState;
   },
 ): PositionSearch | undefined {
-  const { verdicts } = shown;
-  if (!ready || !verdicts) return undefined;
+  if (!ready || !shown.verdicts) return undefined;
   const listed = listedMoves(shown, rareShown);
   const unfinished = searches.find((search) => {
+    if (!search.only.some((uci) => listed.includes(uci))) return false;
     const state = stateOf(search, line);
-    return (
-      (state === 'none' || state === 'started') && search.only.some((uci) => listed.includes(uci))
-    );
+    return state === 'none' || state === 'started';
   });
   if (unfinished) return { search: unfinished, line };
   const after = (uci: Uci) => [...line, uci];
   const row = rowSearch(shown, {
-    verdicts,
     listed,
     unsettled: searches.flatMap(({ only }) => only),
     searchOf: (uci) => stateOf('stockfish', after(uci)),
@@ -463,26 +460,26 @@ const listedMoves = (shown: JudgedList, rareShown: boolean) =>
 /**
  * The row of `shown` to search where it leads next: one Stockfish rates,
  * `listed` or pointed at or dragged, whose verdict is missing or not final
- * (`unsettled`: the search that judges it gave up), or is a mistake without
- * the reply that punishes it (its `refutation`). One search at a time: a
- * search already started runs on, so pointing at row after row doesn't keep
- * restarting them; then the row pointed at, even one whose search gave up
- * (pointing tries it again); then the first not searched.
+ * (`unsettled`: one of the list's `searches` still has it to judge, as one
+ * that gave up does), or is a mistake without the reply that punishes it (its
+ * `refutation`). One search at a time: a search already started runs on, so
+ * pointing at row after row doesn't keep restarting them; then the row
+ * pointed at, even one whose search gave up (pointing tries it again); then
+ * the first not searched.
  */
 function rowSearch(
-  shown: Omit<JudgedList, 'verdicts'>,
+  shown: JudgedList,
   {
-    verdicts,
     listed,
     unsettled,
     searchOf,
   }: {
-    readonly verdicts: ReadonlyMap<Uci, EngineVerdict>;
     readonly listed: readonly Uci[];
     readonly unsettled: readonly Uci[];
     readonly searchOf: (uci: Uci) => SearchState;
   },
 ): Uci | undefined {
+  const { verdicts = NO_VERDICTS } = shown;
   // Stockfish rates the guide's rows and the opportunities', whose verdict
   // may still be coming, and its own rows, judged from the board's analysis.
   const guideRows = new Set(

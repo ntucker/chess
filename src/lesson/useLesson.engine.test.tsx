@@ -266,7 +266,7 @@ describe("useLesson's verdicts on the candidates", () => {
     await labelE5();
     await store(line, [['c8f5', 0.45]]);
     await storeOnly(line, [['c6c5', 0.46]], false, SKETCH_DEPTH);
-    await giveUp(controllers[0], movesSearch(['c6c5'])!, line);
+    await giveUp(controllers[0], movesSearch(['c6c5']), line);
     expect(searched.at(-1)).toBe(after('c6c5'));
     expect(verdicts()).toEqual({ c8f5: 'best', c6c5: 'good' });
     await store([...line, 'c6c5'], [['d4c5', 0.52]]);
@@ -378,7 +378,7 @@ describe("useLesson's verdicts on the candidates", () => {
     await render(line);
     await labelE5();
     await store(line, [['g8f6', 0.45]]);
-    await giveUp(controllers[0], movesSearch(['c8f5', 'c6c5'])!, line);
+    await giveUp(controllers[0], movesSearch(['c8f5', 'c6c5']), line);
     expect(searched.at(-1)).toBe(after('c8f5'));
     await act(async () => lesson().pointRow('c6c5'));
     expect(searched.at(-1)).toBe(after('c6c5'));
@@ -392,7 +392,7 @@ describe("useLesson's verdicts on the candidates", () => {
     await render(line);
     await labelE5();
     await store(line, [['g8f6', 0.45]]);
-    await giveUp(controllers[0], movesSearch(['c8f5', 'c6c5'])!, line);
+    await giveUp(controllers[0], movesSearch(['c8f5', 'c6c5']), line);
     expect(searched.at(-1)).toBe(after('c8f5'));
     await giveUp(controllers[0], 'stockfish', [...line, 'c8f5']);
     expect(searched.at(-1)).toBe(after('c6c5'));

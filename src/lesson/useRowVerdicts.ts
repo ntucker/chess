@@ -69,8 +69,8 @@ export function useRowVerdicts({
       !settled.lines.some((listed) => listed.uci === uci),
   );
   const searches = [waiting.filter(({ rare }) => !rare), waiting.filter(({ rare }) => rare)]
-    .map((together) => movesSearch(together.map(({ move }) => move.uci)))
-    .filter((search) => search !== undefined);
+    .filter((together) => together.length > 0)
+    .map((together) => movesSearch(together.map(({ move }) => move.uci)));
   const afters = useFinalAnalyses(
     'stockfish',
     before ? rows.map(({ move }) => [...line, move.uci]) : [],

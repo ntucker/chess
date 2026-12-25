@@ -65,12 +65,11 @@ export interface MovesSearch {
   readonly only: readonly string[];
 }
 
-/** The search of `moves` (UCI, legal) alone, the same whatever their order; undefined for none. */
-export const movesSearch = (moves: readonly string[]): MovesSearch | undefined =>
-  moves.length ? { engine: 'stockfish', only: [...moves].sort() } : undefined;
-
-/** The search of the move `uci` alone, whose record any `MovesSearch` with it fills. */
-const moveSearch = (uci: string): MovesSearch => ({ engine: 'stockfish', only: [uci] });
+/** The search of `moves` (UCI, legal, at least one) alone, the same whatever their order. */
+export const movesSearch = (moves: readonly string[]): MovesSearch => ({
+  engine: 'stockfish',
+  only: [...moves].sort(),
+});
 
 /** A `search` of the position after `line`. */
 export interface PositionSearch {
@@ -135,14 +134,15 @@ export function analysisKey(search: AnalysisSearch, line: readonly string[]) {
 /** The searches whose own `PositionAnalysis` `search` fills: itself, or its moves', one each (`MovesSearch`). */
 function recorded(search: AnalysisSearch): readonly AnalysisSearch[] {
   const { only } = searchParts(search);
-  return only ? only.map(moveSearch) : [search];
+  return only ? only.map((uci) => movesSearch([uci])) : [search];
 }
 
 /** The records `analysis`, what `search` of the position after `line` has found, is kept in (`recorded`). */
 export function recordsOf(search: AnalysisSearch, line: readonly string[], analysis: Analysis) {
   if (!searchParts(search).only) return [{ ...analysisKey(search, line), ...analysis }];
   return analysis.lines.map((found) => ({
-    ...analysisKey(moveSearch(found.uci!), line),
+    // Stockfish names the move of every line.
+    ...analysisKey(movesSearch([found.uci!]), line),
     ...analysis,
     lines: [found],
   }));
@@ -292,6 +292,14 @@ export const storedAnalyses = (
   state: State<unknown>,
 ) => lines.map((line) => ctrl.get(PositionAnalysis, analysisKey(search, line), state));
 
+/** Each record `search` of the position after `line` fills (`recorded`), as far as the store has it. */
+const storedRecords = (
+  ctrl: Controller,
+  search: AnalysisSearch,
+  line: readonly string[],
+  state: State<unknown>,
+) => recorded(search).map((one) => ctrl.get(PositionAnalysis, analysisKey(one, line), state));
+
 /**
  * `engine`'s final analysis of the position after each of `lines`
  * (`finalOnly`), as far as the screen's store has them (`useHeldState`): the
@@ -327,8 +335,7 @@ export function useMoveAnalyses(
   moves: readonly string[],
 ): readonly (Analysis | undefined)[] {
   const ctrl = useController();
-  const state = useHeldState();
-  return moves.map((uci) => ctrl.get(PositionAnalysis, analysisKey(moveSearch(uci), line), state));
+  return storedRecords(ctrl, { engine: 'stockfish', only: moves }, line, useHeldState());
 }
 
 const sameItems = <T>(a: readonly T[], b: readonly T[]) =>
@@ -366,7 +373,7 @@ export function searchState(
   line: readonly string[],
   state: State<unknown>,
 ): SearchState {
-  const stored = recorded(search).flatMap((one) => storedAnalyses(ctrl, one, [line], state));
+  const stored = storedRecords(ctrl, search, line, state);
   if (stored.every(isFinal)) return 'final';
   if (analysisError(ctrl, search, line, state)) return 'failed';
   return stored.some(Boolean) ? 'started' : 'none';
@@ -387,8 +394,9 @@ interface Shown extends PositionSearch {
  * `useSubscription`): it's watched while any screen shows the position, and
  * each deeper depth goes into the store as it arrives, so every screen
  * showing that position updates. The final analysis settles `getAnalysis`
- * too, for anything waiting on it. A position no screen shows any more
- * stops being searched (`UciEngine.watch`).
+ * too, for anything waiting on it (a `MovesSearch`'s only fills its
+ * records). A position no screen shows any more stops being searched
+ * (`UciEngine.watch`).
  */
 export class AnalysisManager implements Manager {
   protected controller!: Controller;
@@ -451,15 +459,15 @@ export class AnalysisManager implements Manager {
   protected run(shown: Shown) {
     const { controller: ctrl } = this;
     const { search, line, behind } = shown;
-    const state = ctrl.getState();
-    if (searchState(ctrl, search, line, state) === 'final') return;
+    const reached = searchState(ctrl, search, line, ctrl.getState());
+    if (reached === 'final') return;
     // A search started again, by a later visit, stops counting as one that
     // gave up once it reports a depth: invalidating clears the error. The
     // middleware checks `shown.release` only after the invalidate is
     // reduced, by when this has returned and set it, so it starts no second
     // search. Until a depth arrives the search may fail again at once, and
     // then asks for nothing more.
-    let gaveUp = analysisError(ctrl, search, line, state) !== undefined;
+    let gaveUp = reached === 'failed';
     // False once it fails, which can happen before `watchAnalysis` returns.
     let running = true;
     const release = watchAnalysis(
