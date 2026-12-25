@@ -192,7 +192,8 @@ describe('useOpeningsGame', () => {
 
   it("names an opportunity's game in its address, one write on its way at a time", async () => {
     const line = uciLine('e4', 'c6', 'd4');
-    const at = (ply?: number) => opportunityHref('caro-kann', line, 'cue', ply).params;
+    const at = (ply = line.length) =>
+      opportunityHref('cue', line, ply, 'black', 'caro-kann').params;
     // Each write names the game and clears every start param it doesn't name.
     const written = (ply: number) => ({
       ...Object.fromEntries(START_PARAMS.map((param) => [param, undefined])),

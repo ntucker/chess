@@ -226,11 +226,60 @@ describe('useLessonScreen', () => {
     });
   });
 
+  it('runs the finder before a lesson is picked, and keeps its run and open guide in the one picked', async () => {
+    const line = uciLine('a3', 'e5', 'e4', 'Nf6', 'f4');
+    const off = line.slice(0, 3);
+    const key = keyAfter('a3', 'e5', 'e4', 'Nf6');
+    const show = (picked?: Lesson, opportunity?: string) =>
+      act(async () => {
+        root ??= createRoot();
+        root.render(
+          <LessonIndexContext value={FIXTURE_INDEX}>
+            <Screen picked={picked} start={off} opportunity={opportunity} />
+          </LessonIndexContext>,
+        );
+      });
+    const setup = {
+      line: line.slice(3, 4),
+      mistakes: [{ uci: line[4], share: 0.2, cost: 0.3 }],
+      reach: 1,
+      payoff: 0.1,
+      trapped: 0.2,
+      gain: 0.5,
+      score: 0.1,
+      before: 0.5,
+      entering: 0,
+    };
+    const run: SetupRun = { line: off, setups: [setup], running: false };
+    const none: SetupRun = { line: [], setups: [], running: false };
+    mockUseFinder.mockImplementation((ask) => (ask ? run : none));
+    await show();
+    expect(shown().opportunitiesMissing).toBeNull();
+    await act(async () => shown().opportunities!.finder.onFind());
+    const ask = mockUseFinder.mock.lastCall![0];
+    expect(ask).toMatchObject({ line: off, side: 'black' });
+    // Nothing to save it under yet.
+    expect(shown().opportunities!.finder).toMatchObject({ from: 'here', onSave: undefined });
+    shown().opportunities!.onGuide(key);
+    expect(mockPush).toHaveBeenLastCalledWith(opportunityHref(key, off, off.length, 'black'));
+    await show(undefined, key);
+    expect(shown().opportunities!.opened).toMatchObject({ guide: { key }, bookmark: undefined });
+    await show(CARO_KANN, key);
+    expect(mockUseFinder).toHaveBeenLastCalledWith(ask);
+    expect(shown().opportunities!.opened).toMatchObject({
+      guide: { key },
+      bookmark: { tip: 'Save' },
+    });
+    mockUseFinder.mockImplementation(() => none);
+  });
+
   it('opens an opportunity at its own address, so Back returns to the game', async () => {
     await showAfter(CARO_KANN, 'e4', 'c6', 'd4');
     const line = uciLine('e4', 'c6', 'd4', 'd5');
     shown().opportunities!.onOpen(line, 'cue');
-    expect(mockPush).toHaveBeenCalledWith(opportunityHref('caro-kann', line, 'cue'));
+    expect(mockPush).toHaveBeenCalledWith(
+      opportunityHref('cue', line, line.length, 'black', 'caro-kann'),
+    );
   });
 
   it('opens a guide at its own address with the whole game where it is', async () => {
@@ -238,7 +287,9 @@ describe('useLessonScreen', () => {
     const played = uciLine('e4', 'c6', 'd4', 'd5');
     await act(async () => shown().scoresheet.onGoto(3));
     shown().opportunities!.onGuide('setup');
-    expect(mockPush).toHaveBeenLastCalledWith(opportunityHref('caro-kann', played, 'setup', 3));
+    expect(mockPush).toHaveBeenLastCalledWith(
+      opportunityHref('setup', played, 3, 'black', 'caro-kann'),
+    );
   });
 
   it("takes the game to an opened opportunity's rows by the game's own moves, stepping where it holds them", async () => {
@@ -467,7 +518,9 @@ describe('useLessonScreen', () => {
     const card = shown().cue!;
     expect(card.guide!.guide.key).toBe(setup);
     card.guide!.onOpen();
-    expect(mockPush).toHaveBeenLastCalledWith(opportunityHref('caro-kann', cue, setup, cue.length));
+    expect(mockPush).toHaveBeenLastCalledWith(
+      opportunityHref(setup, cue, cue.length, 'black', 'caro-kann'),
+    );
     await showCue(setup);
     expect(shown().opportunities!.opened).toBeDefined();
     expect(shown().cue?.guide).toBeUndefined();

@@ -161,9 +161,10 @@ export interface LessonScreenModel {
   /** In Practice, whether the learner's move at a cue punished the mistake. */
   readonly opportunity: ComponentProps<typeof OpportunityCard> | null;
   /**
-   * The list of the lesson's opportunities and the finder's (in Explore, on
-   * any lesson), as its inputs: the list works the lesson's rows out itself,
-   * once it shows, since a big lesson's walk takes a moment.
+   * The list of the lesson's opportunities and the finder's, in Explore, as
+   * its inputs (before a lesson is picked, the finder's alone): the list
+   * works the lesson's rows out itself, once it shows, since a big lesson's
+   * walk takes a moment.
    * Not `opportunity`, the Practice card after the learner's move at a cue.
    */
   readonly opportunities: Omit<ComponentProps<typeof OpportunityPanel>, 'density'> | null;
@@ -200,22 +201,26 @@ export function useLessonScreen({
   const closeOpportunity = useCloseOpportunity();
   const index = use(LessonIndexContext);
   const saved = useSavedSetups(id);
-  // The mistakes the learner's saved set-ups measured play as the lesson's own marks
-  // (`playedLesson`). Before one is picked, the openings of `side` alone.
+  // Before a lesson is picked, the openings of `side` alone.
+  const opening = useMemo(() => openingsLesson(index, side), [index, side]);
+  // The mistakes the learner's saved set-ups measured play as the lesson's own marks (`playedLesson`).
   const lesson = useMemo(
-    () => (picked ? playedLesson(picked, saved, index) : openingsLesson(index, side)),
-    [picked, saved, index, side],
+    () => (picked ? playedLesson(picked, saved, index) : opening),
+    [picked, saved, index, opening],
   );
+  // What the opportunities read: the lesson's file, whose counts `withOpenings` drops where
+  // the openings are picked.
+  const shipped = picked ?? opening;
   const { auto, opponent } = useSettings();
-  // The opponent's band in the file's own counts, which `withOpenings` drops where the openings are picked.
-  const band = picked && opponentBand(picked, opponent);
+  // The opponent's band in the file's own counts.
+  const band = opponentBand(shipped, opponent);
   const screen = useReducer(screenReducer, initialScreen);
   // Explore, or Practice with whether the run is clean.
   const [{ mode: modeState }] = screen;
   const { mode } = modeState;
-  const listing = !!picked && listsOpportunities(mode);
+  const listing = listsOpportunities(mode);
   const shownLine = useShownLine(store);
-  const finder = useLessonFinder(id, picked, opponent, shownLine, listing);
+  const finder = useLessonFinder({ id, shipped, opening, opponent, shownLine, listing });
   const savedSetups: SavedProps = {
     setups: saved,
     onUnsave: (key) => {
@@ -226,7 +231,7 @@ export function useLessonScreen({
   // Its measure goes on in Practice, whose run plays its walk once measured.
   const openedSetup = useOpenedSetup({
     id,
-    picked,
+    shipped,
     opened,
     band,
     board: shownLine,
@@ -234,7 +239,7 @@ export function useLessonScreen({
     finder,
   });
   const walk = openedSetup?.walk;
-  const stepSources = useStepSources(picked, band, saved, finder.found);
+  const stepSources = useStepSources(shipped, band, saved, finder.found);
   const {
     game,
     picking,
@@ -277,7 +282,7 @@ export function useLessonScreen({
   const described = describeOpponent(opponent);
   const shown = opportunitiesShown(mode, !!walk);
   // A Practice run inside an open guide starts once its opening is picked (`pickingMoves`):
-  // nobody replies before that, and the start position picks no lesson, so the guide would close.
+  // nobody replies before that.
   const guideLine = walk && openedSetup?.guide.line;
   const runsGuide =
     mode === 'practice' && guideLine
@@ -292,13 +297,11 @@ export function useLessonScreen({
   const cueStatus = acts && cueFacts && { replied: acts.replied, payoff: acts.payoff, ...cueFacts };
   // A guide opens with the whole game where it is.
   const openGuide = (key: PositionKey) => {
-    if (id) push(opportunityHref(id, game.moves, key, game.ply, played));
+    push(opportunityHref(key, game.moves, game.ply, learner, id, played));
   };
   // The guide the cue's card opens, where the list shows.
   const guideOfCue =
-    acts && id && listing && picked
-      ? cueGuide(picked, acts.cue.before, band, openedSetup?.guide)
-      : undefined;
+    acts && listing ? cueGuide(shipped, acts.cue.before, band, openedSetup?.guide) : undefined;
   // The card is for notes, or for the notes of a candidate pointed at.
   // Stockfish's moves have none of their own.
   const ideaCard = guidance.notes.length > 0 || guidance.candidates.length > 0;
@@ -409,7 +412,7 @@ export function useLessonScreen({
     line: shownLine,
     opponent,
     picking,
-    stepsReady: !picked || stepSources !== undefined,
+    stepsReady: stepSources !== undefined,
     rows: listed,
     steps: guidance.steps,
   });
@@ -530,52 +533,46 @@ export function useLessonScreen({
           }
         : null,
     // In Practice, only an open guide shows: its branches and their marks.
-    opportunities:
-      id && picked && shown
-        ? {
-            // The file's own counts, which `withOpenings` drops where the openings are picked.
-            lesson: picked,
-            band,
-            line: shownLine,
-            progress,
-            players: bandPlayers(picked, opponent),
-            // A history entry of its own, so Back returns to the game as left
-            // (`useOpeningsGame`). A row's line replaces the game, an imported
-            // one's players with it; a guide opens with the whole game where it is.
-            onOpen: (line, key) => push(opportunityHref(id, line, key)),
-            onGuide: openGuide,
-            opened: openedSetup &&
-              place && {
-                ...openedSetup,
-                place,
-                marks: walk ? guideMarks(walk, progress, openedSetup.guide) : NO_MARKS,
-                practice:
-                  shown === 'branches' && walk
-                    ? countedBranches(walk, openedSetup.guide)
-                    : undefined,
-                // Practice tests the trap, so its family chips, which give the answer away, wait for Explore.
-                familyOf:
-                  shown === 'all'
-                    ? (reply) => rowFamily(picked, band, openedSetup.guide, reply)
-                    : undefined,
-                onJump: (path) => jumpTo(store, openedSetup.guide, path),
-                previewed: previewedGuideRow(guidance.preview),
-                onPreview: pointOpportunity,
-                onPreviewEnd: leave,
-                onBack: closeOpportunity,
-              },
-            previewed: previewedSetup(guidance.preview),
-            onPreview: pointOpportunity,
-            onPreviewEnd: leave,
-            saved: savedSetups,
-            finder,
-          }
-        : null,
-    opportunitiesMissing: !shown
-      ? 'Practice hides them: they name the answers. Explore shows them.'
-      : !picked
-        ? 'They show once your moves pick an opening.'
-        : null,
+    opportunities: shown
+      ? {
+          lesson: shipped,
+          band,
+          line: shownLine,
+          progress,
+          players: bandPlayers(shipped, opponent),
+          // A history entry of its own, so Back returns to the game as left
+          // (`useOpeningsGame`). A row's line replaces the game, an imported
+          // one's players with it; a guide opens with the whole game where it is.
+          onOpen: (line, key) => push(opportunityHref(key, line, line.length, learner, id)),
+          onGuide: openGuide,
+          opened: openedSetup &&
+            place && {
+              ...openedSetup,
+              place,
+              marks: walk ? guideMarks(walk, progress, openedSetup.guide) : NO_MARKS,
+              practice:
+                shown === 'branches' && walk ? countedBranches(walk, openedSetup.guide) : undefined,
+              // Practice tests the trap, so its family chips, which give the answer away, wait for Explore.
+              familyOf:
+                shown === 'all'
+                  ? (reply) => rowFamily(shipped, band, openedSetup.guide, reply)
+                  : undefined,
+              onJump: (path) => jumpTo(store, openedSetup.guide, path),
+              previewed: previewedGuideRow(guidance.preview),
+              onPreview: pointOpportunity,
+              onPreviewEnd: leave,
+              onBack: closeOpportunity,
+            },
+          previewed: previewedSetup(guidance.preview),
+          onPreview: pointOpportunity,
+          onPreviewEnd: leave,
+          saved: savedSetups,
+          finder,
+        }
+      : null,
+    opportunitiesMissing: shown
+      ? null
+      : 'Practice hides them: they name the answers. Explore shows them.',
     trap: trap
       ? {
           lesson,
@@ -621,23 +618,34 @@ function jumpTo([game, dispatch]: GameStore, guide: OpportunityGuide, path: read
 }
 
 /**
- * The set-up estimate (`useSetupFinder`) on the lesson `picked`, for its list: run from the
+ * The set-up estimate (`useSetupFinder`) for the opportunity list: run from the
  * position the board showed when the learner last asked, while `listing`.
  * The replies it reads are lichess's games in the opponent's band when the
  * learner signed in with lichess, else Maia's at the
  * opponent's rating; against an engine, the band at its estimate, or Maia's top network. Another
- * lesson starts with none.
+ * lesson starts with none, but a run asked for before one was picked goes on
+ * in the lesson the moves pick, since its set-ups' lines can pick it.
  */
-function useLessonFinder(
-  id: LessonId | undefined,
-  picked: Lesson | undefined,
-  opponent: Opponent,
-  shownLine: readonly Uci[],
-  listing: boolean,
-): FinderProps {
+function useLessonFinder({
+  id,
+  shipped,
+  opening,
+  opponent,
+  shownLine,
+  listing,
+}: {
+  readonly id: LessonId | undefined;
+  /** The lesson picked, as shipped, or `opening` before one is. */
+  readonly shipped: Lesson;
+  /** The openings of the learner's side (`openingsLesson`). */
+  readonly opening: Lesson;
+  readonly opponent: Opponent;
+  readonly shownLine: readonly Uci[];
+  readonly listing: boolean;
+}): FinderProps {
   const ctrl = useController();
   const [from, setFrom] = useState<{ readonly lesson: Lesson; readonly line: readonly Uci[] }>();
-  const line = picked && from?.lesson === picked ? from.line : undefined;
+  const asked = from?.lesson === shipped || from?.lesson === opening ? from : undefined;
   // Until the device answers, Maia's: a run starts only once the learner asks.
   const signedIn = !!useDLE(getLichessSignedIn).data;
   const source = useMemo((): ReplySource => {
@@ -647,8 +655,8 @@ function useLessonFinder(
     return { from: 'lichess', band: explorerBand(opponent) };
   }, [signedIn, opponent]);
   const ask = useMemo(
-    () => picked && line && { line, side: picked.side, source, lesson: picked },
-    [picked, line, source],
+    () => asked && { ...asked, side: asked.lesson.side, source },
+    [asked, source],
   );
   const run = useSetupFinder(listing ? ask : undefined);
   const found = useMemo(
@@ -658,12 +666,10 @@ function useLessonFinder(
   return {
     run,
     found,
-    from: !line ? 'none' : sameLine(line, shownLine) ? 'here' : 'elsewhere',
+    from: !asked ? 'none' : sameLine(asked.line, shownLine) ? 'here' : 'elsewhere',
     source,
-    onFind: () => picked && setFrom({ lesson: picked, line: shownLine }),
-    onSave: (setup) => {
-      if (id) void ctrl.fetch(saveSetup, { lesson: id, setup });
-    },
+    onFind: () => setFrom({ lesson: shipped, line: shownLine }),
+    onSave: id ? (setup) => void ctrl.fetch(saveSetup, { lesson: id, setup }) : undefined,
   };
 }
 

@@ -102,12 +102,18 @@ describe('opportunityHref', () => {
   const moves = ['e2e4', 'c7c6', 'd2d4'];
 
   it('names the move shown only before the last, as positionHref does', () => {
-    expect(opportunityHref('caro-kann', moves, 'cue', 2)).toEqual({
+    expect(opportunityHref('cue', moves, 2, 'black', 'caro-kann')).toEqual({
       pathname: '/lesson/caro-kann',
       params: { moves: 'e2e4 c7c6 d2d4', opportunity: 'cue', ply: '2' },
     });
-    expect(opportunityHref('caro-kann', moves, 'cue', 3).params).not.toHaveProperty('ply');
-    expect(opportunityHref('caro-kann', moves, 'cue').params).not.toHaveProperty('ply');
+    expect(opportunityHref('cue', moves, 3, 'black', 'caro-kann').params).not.toHaveProperty('ply');
+  });
+
+  it('opens at the start, from its side, before a lesson is picked', () => {
+    expect(opportunityHref('cue', ['a2a3'], 1, 'black')).toEqual({
+      pathname: '/',
+      params: { moves: 'a2a3', side: 'black', opportunity: 'cue' },
+    });
   });
 });
 

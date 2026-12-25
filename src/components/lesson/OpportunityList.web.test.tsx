@@ -393,7 +393,7 @@ describe('OpportunityList', () => {
 
   it("lists the set-ups after the lesson's, opens one's guide, and saves one from its bookmark", () => {
     const onGuide = jest.fn<Props['onGuide']>();
-    const onSave = jest.fn<FinderProps['onSave']>();
+    const onSave = jest.fn<NonNullable<FinderProps['onSave']>>();
     const said = render({ finder: { ...foundHere(SETUP), onSave }, onGuide }, (host) => {
       const rows = rowsIn(host);
       act(() => rows.at(-1)!.click());
@@ -515,6 +515,11 @@ describe('OpportunityList', () => {
     expect(said).not.toContain('No opportunity found');
   });
 
+  it('offers no save where there is no lesson to save a set-up under', () => {
+    const finder = { ...foundHere(SETUP), onSave: undefined };
+    expect(render({ finder }, (host) => bookmarksIn(host, SAVE_TIP))).toHaveLength(0);
+  });
+
   it('lets the lesson list a found set-up it lists too, save it from its row, and open its guide', () => {
     const [first] = ranked;
     const [cue] = first.cues;
@@ -523,7 +528,7 @@ describe('OpportunityList', () => {
       line: first.line,
       lines: [{ uci: cue.move.uci, share: 0.2, cost: 0.3 }],
     };
-    const onSave = jest.fn<FinderProps['onSave']>();
+    const onSave = jest.fn<NonNullable<FinderProps['onSave']>>();
     const onGuide = jest.fn<Props['onGuide']>();
     const labels = render({ finder: { ...DONE, found: [found], onSave }, onGuide }, (host) => {
       act(() => bookmarksIn(host, SAVE_TIP)[0].click());

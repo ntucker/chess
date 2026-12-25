@@ -72,7 +72,8 @@ const sideOf = (index: LessonIndex<LessonId>, at: Address) =>
 
 /**
  * An address the page sent to follow the game: the lesson it picked, added
- * to the history from `/`; in place of another address, that lesson or `/`;
+ * to the history from `/`; in place of another address, or of an
+ * opportunity's at `/`, that lesson or `/`;
  * or a set, which keeps the entry and clears every start param it doesn't
  * name: naming none drops the variation or moves, and an opportunity's names
  * the game it shows.
@@ -308,15 +309,14 @@ function nextSend(
   const bound: Address = inFlight ?? at;
   const { opportunity } = bound;
   const shows =
-    picked === undefined || opportunity === undefined
-      ? undefined
-      : shownAddress(picked, opportunity, game, played);
+    opportunity === undefined ? undefined : shownAddress(opportunity, game, side, picked, played);
   const opens = opensAt(index, bound);
   if (picked !== bound.address) {
     // Back from a pick returns to the start, unless the start's own moves
     // pick it: there Back would only pick it again, so the lesson takes its place.
+    // An opportunity's entry stays one entry: Back from it returns to the game it was opened from.
     const startPicks = opens !== undefined && lessonOf(index, side, opens) === picked;
-    return bound.address === undefined && picked !== undefined && !startPicks
+    return bound.address === undefined && picked !== undefined && !startPicks && !shows
       ? { address: picked, how: 'push' }
       : { address: picked, how: 'replace', opportunity, ...shows };
   }
@@ -330,17 +330,19 @@ function nextSend(
 }
 
 /**
- * An opportunity's address in `lesson`, naming the game it shows: its moves,
- * the move shown, and where it was played while the board holds that game.
+ * An opportunity's address, in `lesson` or before one is picked, naming the
+ * game it shows: its moves, the move shown, and where it was played while
+ * the board holds that game.
  */
 const shownAddress = (
-  lesson: LessonId,
   opportunity: PositionKey,
   { moves, ply }: GameState,
+  side: Color,
+  lesson: LessonId | undefined,
   played: PlayedGame | undefined,
 ) => ({
   address: lesson,
-  ...opportunityHref(lesson, moves, opportunity, ply, playedHere(played, moves)).params,
+  ...opportunityHref(opportunity, moves, ply, side, lesson, playedHere(played, moves)).params,
 });
 
 /**

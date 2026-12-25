@@ -131,8 +131,8 @@ export interface FinderProps {
   readonly found: readonly SavedSetup[];
   /** Runs the finder from the position the board shows. */
   readonly onFind: () => void;
-  /** Saves one of its set-ups, as the device keeps it (`estimatedSetup`). */
-  readonly onSave: (setup: SavedSetup) => void;
+  /** Saves one of its set-ups, as the device keeps it (`estimatedSetup`): none before a lesson is picked, since each is saved under its lesson. */
+  readonly onSave?: (setup: SavedSetup) => void;
 }
 
 /**
@@ -209,6 +209,7 @@ export function OpportunityList({
   );
   // A saved or found set-up the lesson lists too: the lesson's row lists it, forgets or saves
   // it, and opens its guide where the lesson stores none.
+  const { onSave } = finder;
   const rowView = (row: ListRow, indented?: boolean) => {
     const { at } = row.setup;
     const isSaved = savedKeys.has(at);
@@ -222,7 +223,7 @@ export function OpportunityList({
         bookmark={
           isSaved
             ? forgetAction(() => saved.onUnsave(at))
-            : foundSetup && saveAction(() => finder.onSave(foundSetup))
+            : foundSetup && onSave && saveAction(() => onSave(foundSetup))
         }
         indented={indented}
       />
@@ -386,7 +387,7 @@ const SAVED_TIP =
 /**
  * The set-up estimate's part of the list: its heading, source chip and
  * button (`finderAction`), then its set-ups best first (`rows`), each with a
- * bookmark that saves it. A spinner shows while it runs.
+ * bookmark that saves it (`FinderProps.onSave`). A spinner shows while it runs.
  */
 function FinderPart({
   finder: { run, found, from, source, onFind, onSave },
@@ -431,7 +432,7 @@ function FinderPart({
           key={row.next}
           row={row}
           actions={actions}
-          bookmark={saveAction(() => onSave(saveable))}
+          bookmark={onSave && saveAction(() => onSave(saveable))}
         />
       ))}
       {note ? (

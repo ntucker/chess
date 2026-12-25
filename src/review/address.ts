@@ -161,10 +161,6 @@ export function addressMoves(moves = ''): Uci[] {
   return line.slice(0, replay(line).length - 1);
 }
 
-/** Lesson `lesson`'s page, starting a game that has played `moves`, with `params` beside them. */
-const lessonPlayedHref = <P extends object>(lesson: LessonId, moves: readonly Uci[], params: P) =>
-  ({ pathname: lessonHref(lesson), params: { moves: moves.join(' '), ...params } }) as const;
-
 /**
  * "Play on from here": the game's page, starting a game that has played
  * `moves`. A lesson's page plays from its own side (`?moves=`); the free-game
@@ -172,25 +168,16 @@ const lessonPlayedHref = <P extends object>(lesson: LessonId, moves: readonly Uc
  */
 export const playOnHref = (moves: readonly Uci[], side: Color, lesson?: LessonId) =>
   lesson
-    ? lessonPlayedHref(lesson, moves, {})
+    ? ({ pathname: lessonHref(lesson), params: { moves: moves.join(' ') } } as const)
     : ({ pathname: '/play', params: { moves: moves.join(' '), side } } as const);
 
 /**
  * An opportunity opened from the list (`opportunity`, its row's position
- * key): lesson `lesson`'s page, its line `moves` played and shown at `ply`
- * (their last unless given), as a history entry of its own, so Back returns
- * to the game before it. A game played elsewhere keeps its players, page
- * and result (`origin`), as `positionHref` does.
+ * key): the page of the position `at` names (`positionHref`'s arguments), in
+ * a lesson or at the start, as a history entry of its own, so Back returns
+ * to the game before it.
  */
-export const opportunityHref = (
-  lesson: LessonId,
-  moves: readonly Uci[],
-  opportunity: PositionKey,
-  ply?: number,
-  origin?: GameOrigin,
-) =>
-  lessonPlayedHref(lesson, moves, {
-    opportunity,
-    ...plyParam(moves, ply),
-    ...originParams(origin),
-  });
+export function opportunityHref(opportunity: PositionKey, ...at: Parameters<typeof positionHref>) {
+  const { pathname, params } = positionHref(...at);
+  return { pathname, params: { ...params, opportunity } } as const;
+}
