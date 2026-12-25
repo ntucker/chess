@@ -20,6 +20,7 @@ import {
   shownRows,
 } from '@/lesson/guidance';
 import { candidateWords } from '@/lesson/candidateWords';
+import type { ReachedCue } from '@/lesson/cue';
 import { countedBranches } from '@/lesson/guideWalk';
 import { type Lesson, type PositionKey, type Uci } from '@/lesson/lesson';
 import { guideMarks } from '@/lesson/marks';
@@ -45,7 +46,6 @@ import {
 import { useListShares } from '@/lichess/useListShares';
 import { rowFamily } from '@/opportunity/families';
 import { MAIA_RATINGS } from '@/maia/ratings';
-import type { Cue } from '@/opportunity/cue';
 import { estimatedSetup, sourceShares, playedLesson } from '@/opportunity/saved';
 import { useSetupFinder } from '@/opportunity/useFinder';
 import type { ReplySource } from '@/opportunity/walk';
@@ -53,6 +53,7 @@ import { describeOpponent, isMaia, type Opponent } from '@/opponent/opponent';
 import type { Mark } from '@/progress/progress';
 import { getLichessSignedIn } from '@/resources/accounts';
 import { getLesson, LessonIndexContext, type LessonId } from '@/resources/lesson';
+import { LESSONS_DOWNLOAD } from '@/resources/lessonData';
 import { saveSetup, unsaveSetup, useSavedSetups } from '@/resources/savedSetups';
 import {
   opportunityHref,
@@ -354,19 +355,19 @@ export function useLessonScreen({
     shareTip: shareSource(lesson, opponent),
     replyShareTip: openedSetup?.source && sourceShares(openedSetup.source),
   };
-  // Pointing at an opening, or picking up a piece that plays one, starts
-  // loading its lesson, so playing it needn't wait. A failure shows once the
-  // opening is picked.
-  const load = (lessonId: LessonId) => {
-    ctrl.fetchIfStale(getLesson, lessonId);
+  // Where lessons download, pointing at an opening, or picking up a piece that
+  // plays one, starts loading its lesson, so playing it needn't wait. A
+  // failure shows once the opening is picked.
+  const loadAhead = (lessons: () => readonly LessonId[]) => {
+    if (LESSONS_DOWNLOAD) lessons().forEach((lessonId) => ctrl.fetchIfStale(getLesson, lessonId));
   };
   const pointCandidate = (uci: Uci, time?: number) => {
-    openings(uci).forEach(load);
+    loadAhead(() => openings(uci));
     pointRow(uci, time);
   };
   const onDrag: typeof board.onDrag = (drag) => {
     // Each report repeats the request, which fetchIfStale makes free.
-    if (picking && drag) lessonsFrom(index, learner, shownLine, drag.from).forEach(load);
+    if (picking && drag) loadAhead(() => lessonsFrom(index, learner, shownLine, drag.from));
     board.onDrag?.(drag);
   };
 
@@ -680,7 +681,7 @@ function useLessonFinder({
  * mistake and its punishing reply as the scoresheet writes them, and how
  * often the opponent's band plays the mistake.
  */
-function useCueFacts(lesson: Lesson, cue: Cue | undefined, band: number | undefined) {
+function useCueFacts(lesson: Lesson, cue: ReachedCue | undefined, band: number | undefined) {
   return useMemo(() => {
     if (!cue) return undefined;
     const [mistake, reply] = cue.line;

@@ -29,7 +29,7 @@ export class NewVersionError extends Error {
  * it when the site has deployed a newer build since this page loaded.
  *
  * ```ts
- * const lesson = await import('./lesson.json').catch(async (error) => {
+ * const lesson = await import('./slav.lesson').catch(async (error) => {
  *   throw await explainLoadFailure(error);
  * });
  * ```

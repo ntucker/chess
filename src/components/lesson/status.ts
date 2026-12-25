@@ -2,8 +2,8 @@ import { type MoveQuality, percent } from '@/analysis/quality';
 import type { HeadlineProps, News } from '@/components/GameStatus';
 import { endingHeadline, resultVerdict, type Verdict } from '@/game/ending';
 import type { Color, GameResult } from '@/game/replay';
+import type { Acts } from '@/lesson/cue';
 import type { LessonView } from '@/lesson/view';
-import type { Acts } from '@/opportunity/cue';
 import { qualityLooks } from '@/theme/moveQuality';
 
 /** The name of the screen where the openings are picked. */
@@ -221,7 +221,7 @@ const YOUR_MOVE = {
 } as const;
 
 /**
- * The headline of a cue's acts in Explore (src/opportunity/cue.ts): the cue
+ * The headline of a cue's acts in Explore (src/lesson/cue.ts): the cue
  * until the line's reply is played, then the payoff. Example: "Your cue."
  * over "Bg5 is a mistake. Find the move that punishes it."
  */
