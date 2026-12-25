@@ -6,14 +6,15 @@
  * screen without scrolling, the board's frame keeps its floor and the board
  * fills it, the board is whole and in view with its name bars, the panel
  * under it keeps its floor, no scroll view runs past a box that clips it
- * without scrolling, and the board is the same size on every page at one
- * screen size, whatever sits under it (pages with controls under the panel,
- * a footed panel, have their own size). Then it opens a lesson at desktop
- * sizes, where the panel beside the board takes the column's height: the
- * column ends in the window (the page's footer is below it), the page as
- * pre-rendered puts the board where the loaded lesson does, the moves show
- * two rows whole, a one-column panel is a program wide, and the mode's
- * labels aren't cut. Screenshots of each state land in the output folder.
+ * without scrolling, no scroll view's content runs off its side, and the
+ * board is the same size on every page at one screen size, whatever sits
+ * under it (pages with controls under the panel, a footed panel, have their
+ * own size). Then it opens a lesson at desktop sizes, where the panel beside
+ * the board takes the column's height: the column ends in the window (the
+ * page's footer is below it), the page as pre-rendered puts the board where
+ * the loaded lesson does, the moves show two rows whole, a one-column panel
+ * is a program wide, and the mode's labels aren't cut. Screenshots of each
+ * state land in the output folder.
  *
  *   yarn expo export --platform web
  *   yarn check:layout [export folder, default dist] [screenshot folder, default layout-check]
@@ -47,6 +48,8 @@ const FRAME = '#board-frame';
 const SQUARES = 8;
 /** Rounding a browser's layout leaves between boxes that should match. */
 const SLACK = 1;
+/** How far a phone's pages reach into the margin beside them for their rows' highlight (COMPACT_INSET in CandidateList.tsx). */
+const PAGE_BLEED = 8;
 
 /**
  * The states to check, each a page and what to do on it. A lesson's `moves`
@@ -61,6 +64,14 @@ const STATES = [
     act: (page) => page.getByRole('button', { name: /^Scoresheet/ }).click(),
   },
   { name: 'lesson-line', path: '/lesson/caro-kann?moves=e2e4 c7c6 d2d4 d7d5 b1c3 d5e4 c3e4' },
+  {
+    name: 'lesson-idea-playing',
+    path: '/lesson/caro-kann?moves=e2e4 c7c6 d2d3',
+    act: async (page) => {
+      await page.getByRole('button', { name: 'Play the plan' }).first().click();
+      await page.getByRole('button', { name: 'Back to the game' }).waitFor();
+    },
+  },
   { name: 'lesson-past-guide', path: '/lesson/caro-kann?moves=e2e4 c7c6 d2d4 h7h5' },
   { name: 'play', path: '/play' },
   // Controls sit under the review's panel (a footed panel), so its board is a size of its own.
@@ -167,6 +178,10 @@ function measure({ board, frame }) {
       if (!clip || !['hidden', 'clip'].includes(overflow(clip))) return [];
       return [view.getBoundingClientRect().bottom - clip.getBoundingClientRect().bottom];
     }),
+    // How far each scroll view's content runs past its right edge, where a view that pans only up and down can't reach it.
+    scrollsPastSide: [...document.querySelectorAll('*')].flatMap((view) =>
+      ['auto', 'scroll'].includes(overflow(view)) ? [view.scrollWidth - view.clientWidth] : [],
+    ),
   };
 }
 
@@ -184,6 +199,7 @@ function problems({
   boardMin,
   programFloor,
   scrollsPastClip,
+  scrollsPastSide,
 }) {
   // A missing part or floor would skip its checks and pass: renaming one must fail here.
   const missing = [
@@ -229,6 +245,9 @@ function problems({
     issues.push(
       `a scroll view runs ${Math.round(past)}px past the box that clips it, so it can't scroll there`,
     );
+  }
+  for (const past of scrollsPastSide.filter((past) => past > PAGE_BLEED + SLACK)) {
+    issues.push(`a scroll view's content runs ${past}px off its side`);
   }
   return issues;
 }

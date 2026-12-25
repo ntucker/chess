@@ -159,6 +159,8 @@ const styles = StyleSheet.create({
   },
   button: {
     width: STEP_BUTTON_WIDTH,
+    // In a place narrower than the stepper, its buttons narrow to fit.
+    flexShrink: 1,
     ...stepButton,
     alignItems: 'center',
     justifyContent: 'center',
