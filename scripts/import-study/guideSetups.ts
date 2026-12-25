@@ -44,7 +44,8 @@ import { choiceOrder, mergeLines, withAnswers, withBestDefence, withGames } from
  * The most answers one lesson's set-up step asks for (`budgeted`). One set-up
  * took about 12 explorer requests and 50 full searches in one band (7.Ba6 in
  * the London); a book move that enters none takes a few. The walk that orders
- * the sources falls outside it (`setupSources`), as `boardScores` does.
+ * the sources falls outside it (`setupSources`), with the replies it read that
+ * a set-up reads again, and so do the searches of `boardScores`.
  */
 export const SETUP_BUDGET = 30_000;
 
@@ -53,7 +54,7 @@ const budgeted = (requests: readonly Request[]) =>
   requests.filter(({ kind }) => kind === 'replies' || kind === 'full').length;
 
 export interface GuideSetups {
-  /** The set-ups kept, in the order measured. */
+  /** The set-ups kept, in the order first kept. */
   readonly setups: readonly SetupFragment[];
   /**
    * White's best-play score before the last move of each line measured and
@@ -103,13 +104,14 @@ export interface SetupSource {
 /**
  * The set-ups `sources` enter in `lesson`, in their order, measured on
  * `hosts`, one per rating band of the lesson (`bandHosts`), and kept as
- * `measureEntering` keeps them, each set-up position once: the first line into
- * one that keeps it, a book move's or one past an exit. A line into a position
- * that isn't kept leaves it to the next, since the move before decides the
- * payoff and the cost (`measureSetup`). Sources stop once the step has asked
- * for `budget` answers (`budgeted`), and the rest are reported as skipped.
- * With `scouts` (`HostGroup.scouts`), each source is measured first by a
- * scout, up to `SCOUTED - 1` sources ahead, in every band at once on a fresh
+ * `measureEntering` keeps them, each set-up position once: by the first line
+ * into one that keeps it, but a book move's over one past an exit, so the
+ * guide gains no moves for a set-up it already enters (`settled`). A line into
+ * a position that isn't kept leaves it to the next, since the move before
+ * decides the payoff and the cost (`measureSetup`). Sources stop once the step
+ * has asked for `budget` answers (`budgeted`), and the rest are reported as
+ * skipped. With `scouts` (`HostGroup.scouts`), each source is measured first by
+ * a scout, up to `SCOUTED - 1` sources ahead, in every band at once on a fresh
  * set of hosts, so lichess and the engines are kept busy; the measure on
  * `hosts` then reads what the scouts fetched: it asks for the same answers, in
  * the same order, so it keeps the same set-ups and spends the same budget as
@@ -124,12 +126,10 @@ export async function measureSources(
     scouts,
   }: { readonly budget?: number; readonly scouts?: HostGroup['scouts'] } = {},
 ): Promise<GuideSetups> {
-  const setups: SetupFragment[] = [];
+  const kept = new Map<PositionKey, KeptSetup>();
   const bestPlay: Record<PositionKey, number> = {};
-  const kept = new Set<PositionKey>();
   let measured = 0;
   let asked = 0;
-  let differing = 0;
   const asking = (missing: number) => {
     asked += missing;
   };
@@ -141,19 +141,40 @@ export async function measureSources(
       scouting?.ahead(measured);
       for (const line of await source.entering(hosts, asking, false)) {
         const key = walkTo(lesson.start, line)!.key;
-        if (kept.has(key)) continue;
+        if (settled(kept, source, key)) continue;
         const at = await measureEntering(lesson, line, hosts, order, asking);
         Object.assign(bestPlay, at.bestPlay);
-        if (!at.kept) continue;
-        kept.add(key);
-        differing += at.kept.differing;
-        setups.push(at.kept.setup);
+        if (at.kept) kept.set(key, { ...at.kept, from: source.from });
       }
     }
   } finally {
     scouting?.stop();
   }
-  return { setups, bestPlay, skipped: sources.slice(measured), asked, differing };
+  const found = [...kept.values()];
+  return {
+    setups: found.map(({ setup }) => setup),
+    bestPlay,
+    skipped: sources.slice(measured),
+    asked,
+    differing: found.reduce((sum, { differing }) => sum + differing, 0),
+  };
+}
+
+/** A set-up kept, with how many band choices its lines leave out and the kind of source its line comes from. */
+interface KeptSetup {
+  readonly setup: SetupFragment;
+  readonly differing: number;
+  readonly from: SetupSource['from'];
+}
+
+/** Whether `kept` holds the set-up at `key` by a line `source`'s can't replace: only a book move's replaces an exit's. */
+function settled(
+  kept: ReadonlyMap<PositionKey, KeptSetup>,
+  source: SetupSource,
+  key: PositionKey,
+): boolean {
+  const by = kept.get(key)?.from;
+  return by === 'book' || by === source.from;
 }
 
 /** White's best-play score in a full search (`LessonPosition.bestPlay`). */
@@ -234,7 +255,7 @@ async function measureEntering(
   asking: (missing: number) => void,
 ): Promise<{
   readonly bestPlay: Record<PositionKey, number>;
-  readonly kept?: { readonly setup: SetupFragment; readonly differing: number };
+  readonly kept?: Omit<KeptSetup, 'from'>;
 }> {
   const { entered, measured, kept } = await measureLine(lesson, line, hosts, order, { asking });
   // The bands' hosts share their searches.
@@ -253,25 +274,25 @@ async function measureEntering(
 }
 
 /**
- * Scouts for `sources`, each source's set-ups but those `kept` already
- * measured on its own set of `scouts`, every band at once: `ahead(index)`
+ * Scouts for `sources`, each source's set-ups but those `settled` in
+ * `kept`, on its own set of `scouts`, every band at once: `ahead(index)`
  * starts those for the source at `index` and the next `SCOUTED - 1` not
- * started yet, and `stop` ends them all. A scout's own result is dropped, and so is any error, which the
- * measure meets again.
+ * started yet, and `stop` ends them all. A scout's own result is dropped, and
+ * so is any error, which the measure meets again.
  */
 function scoutEach(
   lesson: Lesson,
   sources: readonly SetupSource[],
   scouts: HostGroup['scouts'],
   order: readonly number[],
-  kept: ReadonlySet<PositionKey>,
+  kept: ReadonlyMap<PositionKey, KeptSetup>,
 ) {
   let started = 0;
   const scouting = new AbortController();
   const scout = async (source: SetupSource) => {
     const hosts = scouts(scouting.signal);
     for (const line of await source.entering(hosts, () => {}, true))
-      if (!kept.has(walkTo(lesson.start, line)!.key))
+      if (!settled(kept, source, walkTo(lesson.start, line)!.key))
         await measureLine(lesson, line, hosts, order, { together: true });
   };
   return {

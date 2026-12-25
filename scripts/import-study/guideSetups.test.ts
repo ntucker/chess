@@ -164,6 +164,24 @@ describe('measureSources', () => {
     ).toHaveLength(1);
   });
 
+  it("keeps a book move's line over an exit's into the same position, whichever is measured first", async () => {
+    const lesson = staffordLesson();
+    const into = (from: 'book' | 'exit', sans: string) => {
+      const { line } = reached(sans);
+      return { from, line, reach: 1, entering: async () => [line] };
+    };
+    const book = into('book', `${OPENING} d3 Bc5`);
+    const exit = into('exit', 'Nf3 Nf6 e4 e5 Nxe5 Nc6 Nxc6 dxc6 d3 Bc5');
+    expect(reached('Nf3 Nf6 e4 e5 Nxe5 Nc6 Nxc6 dxc6 d3 Bc5').key).toBe(
+      reached(`${OPENING} d3 Bc5`).key,
+    );
+    const measure = async (...sources: Parameters<typeof measureSources>[1]) =>
+      (await measureSources(lesson, sources, hosts())).setups.map(({ line }) => line);
+    expect(await measure(exit, book)).toEqual([book.line]);
+    expect(await measure(book, exit)).toEqual([book.line]);
+    expect(await measure(exit)).toEqual([exit.line]);
+  });
+
   it('measures the most reached source first, and skips the rest once the budget is spent', async () => {
     const picked = [reached(OPENING).line];
     const sources = await setupSources(staffordLesson(), hosts(), picked);

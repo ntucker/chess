@@ -480,12 +480,13 @@ async function buildWithEngines(
       const sources = await setupSources(counted, hosts, picks);
       const found = await measureSources(counted, sources, hosts, { scouts });
       lesson = writeSetups(lesson, found.setups, found.bestPlay);
-      const count = (of: readonly SetupSource[]) => {
+      const measured = sources.slice(0, sources.length - found.skipped.length);
+      const tally = (of: readonly SetupSource[]) => {
         const book = of.filter(({ from }) => from === 'book').length;
         return `${book} book moves and ${of.length - book} exits`;
       };
       console.log(
-        `set-ups: ${found.setups.length} written from ${count(sources)}: ${found.setups.map(({ line }) => sans(lesson, line)).join('; ') || 'none'}; ${found.asked} answers asked, ${count(found.skipped)} left unmeasured past the budget of ${SETUP_BUDGET}; ${found.differing} band choices off the stored lines`,
+        `set-ups: ${found.setups.length} written from ${tally(measured)}: ${found.setups.map(({ line }) => sans(lesson, line)).join('; ') || 'none'}; ${found.asked} answers asked, ${tally(found.skipped)} left unmeasured past the budget of ${SETUP_BUDGET}; ${found.differing} band choices off the stored lines`,
       );
       // Any band's host will do: the bands share their searches.
       const boards = await boardScores(lesson, hosts[0]);

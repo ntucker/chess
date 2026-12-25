@@ -78,30 +78,23 @@ export async function setupSources(
     picks.map((line) => walkTo(lesson.start, line)!.pos),
   );
   const fromStart = bookReach(lesson);
-  const walks = await inEach(hosts, true, ({ answers, ...host }) =>
+  const walks = await inEach(hosts, true, (host) =>
     settle(host, (ask) =>
       guideWalk(lesson, root, afterPicks, fromStart, {
-        answers,
+        answers: host.answers,
         ask: (kind, spot) => ask({ kind, spot }),
       }),
     ),
   );
   const beforeParting = new Set(lineKeys(root, startOf(lesson)));
-  const reachOf = (key: PositionKey) =>
-    beforeParting.has(key) ? 1 : Math.max(...walks.map(({ reach }) => reach(key, false)));
-  const exits = [...exitsOf(walks)].map(([key, line]): SetupSource => ({
-    from: 'exit',
-    line,
-    reach: reachOf(key),
-    entering: (on, asking, together) => candidates(lesson, line, on, asking, together),
-  }));
+  const mostReach = (key: PositionKey) =>
+    beforeParting.has(key) ? 1 : Math.max(...walks.map(({ reach }) => reach(key)));
+  const exits = [...exitsOf(walks)].map(([key, line]) => exitSource(lesson, line, mostReach(key)));
   const lines = linesTo(lesson);
-  const book = [...allMoves(lesson)].flatMap(({ key, move, after }): SetupSource[] => {
+  const book = [...allMoves(lesson)].flatMap(({ key, move, after }) => {
     // No line reaches some positions a study gives.
     const before = move.book && lines.get(key);
-    if (!before) return [];
-    const line = [...before.line, move.uci];
-    return [{ from: 'book', line, reach: reachOf(after), entering: async () => [line] }];
+    return before ? [bookSource([...before.line, move.uci], mostReach(after))] : [];
   });
   return [...book, ...exits].sort(
     (a, b) =>
@@ -111,6 +104,22 @@ export async function setupSources(
   );
 }
 
+// The sources are made out here so that `entering`, kept while they are measured, doesn't hold the walks.
+
+const bookSource = (line: readonly Uci[], reach: number): SetupSource => ({
+  from: 'book',
+  line,
+  reach,
+  entering: async () => [line],
+});
+
+const exitSource = (lesson: Lesson, line: readonly Uci[], reach: number): SetupSource => ({
+  from: 'exit',
+  line,
+  reach,
+  entering: (hosts, asking, together) => candidates(lesson, line, hosts, asking, together),
+});
+
 /**
  * The exits `walks` (one per band) found, by position, each with the line of
  * the first band it counts in: the set-ups past it start there whatever the line.
@@ -119,7 +128,7 @@ function exitsOf(walks: readonly GuideWalk[]): Map<PositionKey, readonly Uci[]> 
   const exits = new Map<PositionKey, readonly Uci[]>();
   for (const { leaving, reach } of walks)
     for (const { share, next } of leaving)
-      if (share >= RARE_SHARE && reach(next.key, false) >= EXIT_REACH && !exits.has(next.key))
+      if (share >= RARE_SHARE && reach(next.key) >= EXIT_REACH && !exits.has(next.key))
         exits.set(next.key, next.line);
   return exits;
 }
@@ -143,7 +152,8 @@ type GuideWalk = ReturnType<typeof guideWalk>;
  * while `WALK_REACH` or more of the band's games get there. A reply past a
  * pick (`afterPicks`) that does neither leaves the guide: the walk takes it and
  * stops. Returns the replies leaving the guide that the walk still holds
- * (`Walk.holds`: a lift may forget some) and the walk's `reachOf`.
+ * (`Walk.holds`: a lift may forget some) and each position's reach (`reachOf`),
+ * 0 where the walk didn't get to.
  */
 function guideWalk(
   lesson: Lesson,
@@ -170,9 +180,10 @@ function guideWalk(
       }
     }
   }
+  const reachOf = walk.reachOf();
   return {
     leaving: leaving.filter(({ next }) => walk.holds(next)),
-    reach: walk.reachOf(),
+    reach: (key: PositionKey) => (walk.reached(key) ? reachOf(key, false) : 0),
   };
 }
 
