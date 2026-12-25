@@ -68,7 +68,7 @@ export type OpponentEngine =
   | { readonly engine: 'patricia'; readonly nodes: number }
   | { readonly engine: StockfishOpponent };
 
-/** The engine that plays `opponent`: the one place that says so. */
+/** The engine that plays `opponent`. Where only Maia matters, `isMaia` answers too. */
 export function opponentEngine(opponent: Opponent): OpponentEngine {
   if (isMaia(opponent)) return { engine: 'maia', rating: opponent };
   if (isPatricia(opponent)) return { engine: 'patricia', nodes: PATRICIA_STEPS[opponent].nodes };
