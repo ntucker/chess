@@ -482,8 +482,8 @@ function openingMoves(index: LessonIndex, side: Color): Map<PositionKey, Opening
   );
 }
 
-/** The variation of the positions before a lesson is picked. */
-const OPENINGS_VARIATION = 'openings';
+/** The id of `openingsLesson`, either side's, and of its one variation. */
+export const OPENINGS_ID = 'openings';
 
 /** `openingsLesson`'s answers: one object each, as a loaded lesson is, since callers keep things by lesson. */
 const openingsLessons = new WeakMap<LessonIndex, Map<string, Lesson>>();
@@ -501,17 +501,17 @@ function makeOpeningsLesson(index: LessonIndex, side: Color): Lesson {
   );
   return {
     format: LESSON_FORMAT,
-    id: OPENINGS_VARIATION,
+    id: OPENINGS_ID,
     title: 'Openings',
     side,
     start: INITIAL_FEN,
     // Its moves are the lessons' lines, so it credits their sources.
     sources: sourcesOf(ofSide),
-    variations: { [OPENINGS_VARIATION]: { name: 'Openings' } },
+    variations: { [OPENINGS_ID]: { name: 'Openings' } },
     positions: Object.fromEntries(
       [...openingMoves(index, side)].map(([key, moves]) => [
         key,
-        { variation: OPENINGS_VARIATION, moves },
+        { variation: OPENINGS_ID, moves },
       ]),
     ),
   };

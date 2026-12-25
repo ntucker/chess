@@ -259,6 +259,7 @@ export function useLessonScreen({
     pointedNote,
     marks,
     progress,
+    walkProgress,
     rareShown,
     showRare,
     pointRow,
@@ -274,6 +275,8 @@ export function useLessonScreen({
     // `played` holds only while the board has all of an imported game: nobody plays on from its end.
     playedThrough: !!played,
     walk,
+    // A lesson's own guide has no source.
+    walkAnywhere: !!openedSetup?.source,
     opened: openedSetup?.guide,
     stepSources,
   });
@@ -556,7 +559,7 @@ export function useLessonScreen({
             place && {
               ...openedSetup,
               place,
-              marks: walk ? guideMarks(walk, progress, openedSetup.guide) : NO_MARKS,
+              marks: walk ? guideMarks(walk, walkProgress, openedSetup.guide) : NO_MARKS,
               practice:
                 shown === 'branches' && walk ? countedBranches(walk, openedSetup.guide) : undefined,
               // Practice tests the trap, so its family chips, which give the answer away, wait for Explore.

@@ -19,6 +19,7 @@ import {
   readOrigin,
   reviewHref,
 } from '@/review/address';
+import { type SavedProgress, withMark } from '@/progress/progress';
 import { DEFAULT_SETTINGS } from '@/settings/settings';
 
 import { shownRows } from '@/lesson/guidance';
@@ -28,6 +29,7 @@ import { type LessonScreenModel, useLessonScreen } from './useLessonScreen';
 import type { SavedSetup, SavedSetups } from '@/opportunity/saved';
 import type { Setup } from '@/opportunity/setups';
 import type { FinderAsk, SetupMeasureRun, SetupRun } from '@/opportunity/useFinder';
+import { addMark } from '@/resources/progress';
 import { keepMeasure, saveSetup, unsaveSetup } from '@/resources/savedSetups';
 
 // What useLesson reads besides the lesson and the game is stood in for
@@ -73,8 +75,11 @@ const mockFetch = jest.fn(async (..._args: unknown[]) => {});
 // Whether lichess is signed in (`getLichessSignedIn`), and the saved set-ups: neither unless a test signs in or saves.
 let mockSignedIn = false;
 let mockSaved: SavedSetups | undefined;
+// The learner's marks (`getProgress`), which `addMark` adds to in the test that plays for them.
+let mockProgress: SavedProgress = {};
 jest.mock('@data-client/react', () => ({
   ...mockStandIns().dataClient(() => ({ fetch: mockFetch, fetchIfStale: mockFetchIfStale })),
+  useSuspense: () => mockProgress,
   useDLE: (endpoint: { name: string }) => ({
     data: endpoint.name === 'getSavedSetups' ? { lessons: mockSaved } : mockSignedIn,
   }),
@@ -95,7 +100,7 @@ const renders: LessonScreenModel[] = [];
 
 function Screen({
   picked,
-  id = picked && 'caro-kann',
+  id = picked?.id as LessonId | undefined,
   side = 'black',
   start,
   pendingMove,
@@ -192,6 +197,8 @@ afterEach(async () => {
   mockUseFinder.mockClear();
   mockPush.mockClear();
   mockSignedIn = false;
+  mockProgress = {};
+  mockFetch.mockImplementation(async () => {});
   mockLichessShares.mockReset();
 });
 
@@ -504,7 +511,7 @@ describe('useLessonScreen', () => {
     it("lists its moves among either side's, each saying what it does, in Explore alone", async () => {
       const show = (sans: string[]) =>
         act(async () => {
-          mockSaved = { 'caro-kann': [SEED] };
+          mockSaved = { stafford: [SEED] };
           // A new game each time: the store starts from `sans` once.
           root?.unmount();
           root = createRoot();
@@ -652,6 +659,37 @@ describe('useLessonScreen', () => {
       expect([guide.key, bookmark!.tip]).toEqual([at, 'Remove from saved']);
       bookmark!.onPress!();
       expect(mockFetch).toHaveBeenLastCalledWith(unsaveSetup, { lesson: 'slav', key: at });
+    });
+
+    it.each([
+      ['into the lesson a reply picks, and back at the start', ['d4', 'd5'], 'c4', 'c6'],
+      ['where no lesson is picked', ['a3', 'e5'], 'b4', 'Bxb4'],
+    ])('keeps the replies passed in a saved one %s', async (_, sans, mistake, best) => {
+      const line = uciLine(...sans);
+      const reply = uci(...sans, mistake);
+      const answer = uci(...sans, mistake, best);
+      const lines = [{ uci: reply, share: 1, cost: 0.3, answer }];
+      mockSaved = { slav: [{ ...SEED, line, lines, measured: true }] };
+      mockFetch.mockImplementation(async (endpoint, args) => {
+        if (endpoint !== addMark) return;
+        const { lesson, mark, key: at } = args as Parameters<typeof addMark>[0];
+        mockProgress = withMark(mockProgress, lesson, mark, at);
+      });
+      await mount(<Following start={line} opportunity={savedIn('slav', keyAfter(...sans))} />);
+      await act(async () => shown().settings.onMode('practice'));
+      const passed = () => [...shown().opportunities!.opened!.marks.values()];
+      expect(passed()).toEqual([]);
+      // A clean run plays all of it from where it starts.
+      await act(async () => shown().header.onRestart!());
+      for (const move of [...line, reply, answer].slice(shown().board.game.moves.length)) {
+        await act(async () => followed.at(-1)![1]({ type: 'move', uci: move }));
+      }
+      // In the lesson the reply picked, if any, one step back, then started over at none.
+      await act(async () => followed.at(-1)![1]({ type: 'goto', ply: line.length + 1 }));
+      expect(passed()).toEqual(['passed']);
+      await act(async () => shown().header.onRestart!());
+      expect(shown().header.place).toMatchObject({ name: 'Openings' });
+      expect(passed()).toEqual(['passed']);
     });
 
     it.each([
@@ -867,7 +905,7 @@ describe('useLessonScreen', () => {
     expect(card.guide!.guide.key).toBe(setup);
     card.guide!.onOpen();
     expect(mockPush).toHaveBeenLastCalledWith(
-      opportunityHref(setup, cue, cue.length, 'black', 'caro-kann'),
+      opportunityHref(setup, cue, cue.length, 'black', 'stafford'),
     );
     await showCue(setup);
     expect(shown().opportunities!.opened).toBeDefined();
