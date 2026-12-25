@@ -11,7 +11,7 @@
 import { type BookLabel, engineVerdict, type ReviewQuality } from '@/analysis/quality';
 import type { FinalAnalysis, MoveChange } from '@/evaluation/evaluation';
 import { type Color, lastStep, parsePosition, playMove } from '@/game/replay';
-import type { Lesson, Uci } from '@/lesson/lesson';
+import type { Lesson, PositionKey, Uci } from '@/lesson/lesson';
 import { variationHref } from '@/lesson/openings';
 import { bookLabel, guideMoveVariation, lineKeys } from '@/lesson/select';
 
@@ -98,7 +98,7 @@ export interface Moment {
   /** The answer at a move to retry, once the position before it is searched: Show best's in Practice, shown at once elsewhere. */
   readonly answer?: Answer;
   /**
-   * At the learner's move, whether a try has passed, its answer was shown (`ReviewScreen.shown`)
+   * At the learner's move, whether a try has passed, its answer was shown (`answered`)
    * or the game wasn't Practice: the comparison shows, and Show best is disabled.
    */
   readonly revealed: boolean;
@@ -142,7 +142,9 @@ export interface MomentOf {
   readonly book: ReadonlyMap<Uci, BookLabel>;
   /** At the move where the learner left the guide, the guide's move there. */
   readonly guide?: GuideAnswer;
-  readonly screen: Pick<ReviewScreen, 'ply' | 'tries' | 'shown' | 'board'>;
+  readonly screen: Pick<ReviewScreen, 'ply' | 'tries' | 'board'>;
+  /** Whether the answer in the position before the move has been shown, here or at another move from there. */
+  readonly answered: boolean;
   /** The final analysis of the position after each try at `screen.ply`, where the store has one. */
   readonly tryAnalyses: readonly (FinalAnalysis | undefined)[];
   /** Whether the search after each try gave up. */
@@ -164,6 +166,7 @@ export function momentAt({
   book,
   guide,
   screen,
+  answered,
   tryAnalyses,
   tryFailed,
 }: MomentOf): Moment {
@@ -211,7 +214,7 @@ export function momentAt({
       ? { uci: answerUci, san: sanOf(answerUci), quality: guide?.quality ?? 'best', guide }
       : undefined;
   const passed = tries.filter((tried) => tried.status === 'judged' && tried.passed);
-  const revealed = !practice || screen.shown.has(ply) || passed.length > 0;
+  const revealed = !practice || answered || passed.length > 0;
   const latest = tries.at(-1);
   const onBoard =
     board === 'try' && latest
@@ -232,7 +235,7 @@ export function momentAt({
     canRetry: practice && !!answer && board !== 'retry',
     answer,
     revealed,
-    hidden: revealed ? undefined : hiddenUntil(move, leftAt, before),
+    hidden: hiddenUntil(move, { learner, leftAt, before, revealed }),
     tries,
     searching: searching === -1 ? undefined : searching,
     board,
@@ -258,17 +261,75 @@ const arrowBeside = (game: Uci | undefined, played: Uci) =>
 export type HiddenUntil = 'until retry' | 'until found' | 'until judged';
 
 /**
- * Until when the learner's `move` hides the other moves from its position in Practice, while the
- * answer there hasn't been shown; `before` is that position's final analysis. None at a fine move.
+ * Until when the game's `move` hides the other moves from its position: none for the opponent's,
+ * a fine one, or once the answer there is `revealed`, as it always is outside Practice. `before`
+ * is that position's final analysis.
  */
-export function hiddenUntil(
+function hiddenUntil(
   move: ReviewMove,
-  leftAt: number | undefined,
-  before: FinalAnalysis | undefined,
+  {
+    learner,
+    leftAt,
+    before,
+    revealed,
+  }: {
+    readonly learner: Color;
+    readonly leftAt: number | undefined;
+    readonly before: FinalAnalysis | undefined;
+    readonly revealed: boolean;
+  },
 ): HiddenUntil | undefined {
+  if (revealed || move.mover !== learner) return undefined;
   // A move not judged yet may turn out one to retry.
   if (!retries(move, leftAt)) return move.status === 'waiting' ? 'until judged' : undefined;
   return before ? 'until retry' : 'until judged';
+}
+
+/** The answers a game still hides. */
+export interface HiddenAnswers {
+  /**
+   * The positions whose answer a move of the game still hides, each with until when for any other
+   * move played from there: a side line's that comes to it another way, or the game's own. The
+   * retry is at the move that hides it, not there, so none reads `until retry`.
+   */
+  readonly positions: ReadonlyMap<PositionKey, HiddenUntil>;
+  /** The plies of the moves to retry whose answer is still hidden. */
+  readonly toRetry: ReadonlySet<number>;
+}
+
+/** The answers the game still hides. `keys` are its positions', so an answer shown once is shown wherever its position comes back. */
+export function hiddenAnswers({
+  game,
+  moves,
+  keys,
+  learner,
+  practice,
+  leftAt,
+  answered,
+}: Pick<MomentOf, 'game' | 'moves' | 'learner' | 'practice' | 'leftAt'> & {
+  readonly keys: readonly PositionKey[];
+  /** The positions whose answer has been shown, at any move of the game from there. */
+  readonly answered: ReadonlySet<PositionKey>;
+}): HiddenAnswers {
+  const positions = new Map<PositionKey, HiddenUntil>();
+  const toRetry = new Set<number>();
+  for (const move of moves) {
+    const key = keys[move.ply];
+    const until = hiddenUntil(move, {
+      learner,
+      leftAt,
+      before: game.analyses[move.ply],
+      revealed: !practice || answered.has(key),
+    });
+    if (until === 'until retry') {
+      positions.set(key, 'until found');
+      toRetry.add(move.ply);
+    } else if (until && !positions.has(key)) {
+      // Not over `until found`: judging this move wouldn't show an answer a retry still hides.
+      positions.set(key, until);
+    }
+  }
+  return { positions, toRetry };
 }
 
 /** A moment with nothing to retry. */

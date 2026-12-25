@@ -7,15 +7,12 @@ import { evaluationFromScore } from '@/engine/uci';
 import type { FinalAnalysis } from '@/evaluation/evaluation';
 import { ReviewPanel } from '@/components/review/ReviewPanel';
 import { type ReviewView, sideNames } from '@/components/review/reviewView';
-import { legalMoveCounts, replay } from '@/game/replay';
 import type { Uci } from '@/lesson/lesson';
+import { sameLine, startsWith } from '@/lesson/openings';
 import { reviewHref } from '@/review/address';
-import { compareMove } from '@/review/comparison';
-import { movesGivenUp } from '@/review/refine';
-import { momentAt } from '@/review/retry';
-import { gameAccuracy } from '@/review/accuracy';
-import { moments, reviewMoves, tally } from '@/review/review';
+import type { Searches } from '@/review/line';
 import { type ReviewScreen, reviewedGame, reviewReducer, startReview } from '@/review/screen';
+import { shownReview } from '@/review/shown';
 
 import { DevCard, DevPage, devStyles } from './DevPage';
 
@@ -61,11 +58,8 @@ const LINE: Uci[] = [
   'b1c3',
   'b6b2',
 ];
-const PLIES = replay(LINE);
 /** The first ten moves are the guide's. */
 const BOOK = LINE.map((_, n) => (n < 10 ? ('book' as const) : undefined));
-const LEGAL = legalMoveCounts(PLIES);
-const GIVEN_UP = movesGivenUp(PLIES);
 
 /** A final analysis of lines (move, White's advantage in pawns), best first. */
 const analysis = (...lines: [Uci, number][]): FinalAnalysis => ({
@@ -86,8 +80,11 @@ const SEARCHED: Readonly<Record<number, FinalAnalysis>> = {
   14: analysis(['c3b5', 3.6], ['e3d2', 1.2], ['e1g1', 0.9]),
 };
 
-/** Stockfish's analyses after the tries it didn't list, by try: 7...a6 lets White win the queen. */
-const TRIED: Readonly<Record<Uci, FinalAnalysis>> = { a7a6: analysis(['c3a4', 2.5]) };
+/** Stockfish's analysis after 7...a6, a try it didn't list, which lets White win the queen. */
+const TRIED = { line: [...LINE.slice(0, 13), 'a7a6'], analysis: analysis(['c3a4', 2.5]) };
+
+/** The ply of the game's position after `line`, if it is one of the game's. */
+const gamePly = (line: readonly Uci[]) => (startsWith(LINE, line) ? line.length : undefined);
 
 interface State {
   readonly title: string;
@@ -190,58 +187,38 @@ function StateCard({
   practice = true,
 }: State) {
   const game = reviewedGame('black', LINE);
-  const [screen, dispatch] = useReducer(reviewReducer, { ...startReview(game), ...retried, ply });
-  const analyses = PLIES.map((_, n) => (searched.includes(n) ? SEARCHED[n] : undefined));
-  const lost = new Set(failed);
-  const input = {
-    plies: PLIES,
-    book: BOOK,
-    legal: LEGAL,
-    analyses,
-    failed: lost,
-    givenUp: GIVEN_UP,
+  const [screen, dispatch] = useReducer(reviewReducer, { ...startReview(game, ply), ...retried });
+  const searches: Searches = {
+    analysis(line) {
+      if (sameLine(line, TRIED.line)) return TRIED.analysis;
+      const at = gamePly(line);
+      return at !== undefined && searched.includes(at) ? SEARCHED[at] : undefined;
+    },
+    error(line) {
+      const at = gamePly(line);
+      return at !== undefined && failed.includes(at) ? new Error('Stockfish stopped') : undefined;
+    },
   };
-  const moves = reviewMoves(input);
-  const moment = momentAt({
-    game: input,
-    moves,
+  const { view } = shownReview({
+    moves: LINE,
+    book: BOOK,
     learner: 'black',
     practice,
-    book: new Map(),
     screen,
-    tryAnalyses: (screen.tries.get(screen.ply) ?? []).map((uci) => TRIED[uci]),
-    tryFailed: [],
+    searches,
   });
   const review: ReviewView = {
-    plies: PLIES,
-    ply: screen.ply,
-    moves,
-    analyses,
-    book: BOOK,
-    moments: moments(moves, 'black').map((move) => move + 1),
-    pointed: screen.pointed,
-    nextMoment: undefined,
-    moment,
-    hidden: moment.hidden,
-    comparison: screen.ply > 0 ? compareMove(input, screen.ply, 'black', new Map()) : undefined,
+    ...view,
+    accuracy: { ...view.accuracy, black: accuracy ?? view.accuracy.black },
     goto: (target) => dispatch({ type: 'goto', ply: target }),
     point: (uci) => dispatch({ type: 'point', uci }),
     retry: () => dispatch({ type: 'retry' }),
     showAnswer: () => dispatch({ type: 'show answer' }),
-    side: undefined,
     toSide: () => {},
     instead: () => {},
     showRare: () => {},
-    shownLine: LINE.slice(0, screen.ply),
-    tryFailure: undefined,
     searchTriesAgain: () => {},
     tryAgain: () => {},
-    failure: () => (failed.length ? new Error('Stockfish stopped') : undefined),
-    tally: { white: tally(moves, 'white'), black: tally(moves, 'black') },
-    accuracy: {
-      white: gameAccuracy(moves, analyses, BOOK, 'white', lost),
-      black: accuracy ?? gameAccuracy(moves, analyses, BOOK, 'black', lost),
-    },
   };
   return (
     <DevCard title={title} sentence={sentence} style={styles.card}>
