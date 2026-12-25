@@ -136,7 +136,13 @@ export function PlayerBar({
       )}
       <View
         style={styles.room}
-        onLayout={onRoom && ((event) => onRoom(event.nativeEvent.layout.width))}
+        onLayout={
+          onRoom &&
+          (({ nativeEvent: { layout } }) => {
+            // The web measures a screen hidden under another as 0 wide: it keeps what it showed.
+            if (layout.width) onRoom(layout.width);
+          })
+        }
       >
         <View {...part('player-names', styles.names)}>
           {/* Only its children take presses: its padding reaches over its neighbours. */}
@@ -291,13 +297,15 @@ const STYLES = narrowStyles((px) => ({
   swapPointed: { transform: [{ scale: 1.1 }] },
   swapPressed: { transform: [{ scale: 0.95 }] },
   // The bar's only growing part, from no width, so what it holds never changes its width
-  // (`onRoom`). As tall as the bar.
+  // (`onRoom`). As tall as the bar. For the frame before `children` chosen for a wider room
+  // are changed, they reach over the names, not over `end`.
   room: {
     flex: 1,
     minWidth: 0,
     alignSelf: 'stretch',
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'flex-end',
     gap: px(PLAYER_DISC.gap),
   },
   names: { flex: 1, minWidth: 0 },

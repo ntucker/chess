@@ -73,7 +73,11 @@ describe('PlayerBar', () => {
     expect(room.textContent).toContain('Maia 1500');
     expect(room.querySelector('[data-testid=controls]')).not.toBeNull();
     expect(room.querySelector('[data-testid=end]')).toBeNull();
-    room.__reactLayoutHandler!({ nativeEvent: { layout: { x: 0, y: 0, width: 150, height: 60 } } });
-    expect(onRoom).toHaveBeenCalledWith(150);
+    const layOut = (width: number, height: number) =>
+      room.__reactLayoutHandler!({ nativeEvent: { layout: { x: 0, y: 0, width, height } } });
+    layOut(150, 60);
+    // Hidden under another screen.
+    layOut(0, 0);
+    expect(onRoom.mock.calls).toEqual([[150]]);
   });
 });
