@@ -18,15 +18,8 @@ import { estimateKey, getMaiaShares, MaiaEstimate } from './maia';
 // Maia's estimate (`maia.ts`): the finder reads one `ReplySource` at a time,
 // the lesson list both at once.
 
-/**
- * The replies the explorer's counts give (`explorerReplies`).
- *
- * ```ts
- * const replies = useQuery(queryExplorerReplies, countsKey(1400, position));
- * replies?.shares.e7e5; // e7e5's share, from 0 to 1
- * ```
- */
-export const queryExplorerReplies = new Query(ExplorerCounts, (counts) =>
+/** The replies the explorer's counts give (`explorerReplies`). */
+const queryExplorerReplies = new Query(ExplorerCounts, (counts) =>
   explorerReplies(counts.position, counts),
 );
 
@@ -34,26 +27,35 @@ export const queryExplorerReplies = new Query(ExplorerCounts, (counts) =>
 const queryMaiaReplies = new Query(MaiaEstimate, ({ shares }) => maiaReplies(shares));
 
 /**
- * How often lichess players in a band play each move at a position, as far as
- * the store knows: the explorer's counts, or where too few games reach the
- * position (`SourceReplies.thin`), Maia's estimate, so a share never comes
- * from a handful of games. Its argument names both records.
+ * How often lichess players in a band play each move at a position (`live`),
+ * as far as the store knows: the explorer's counts, or where too few games
+ * reach the position (`thin`), Maia's estimate, so a share never comes from a
+ * handful of games. Undefined without counts, and `live` while the estimate
+ * is missing. Its argument names both records.
  *
  * ```ts
- * const live = useQuery(queryBandShares, { ...countsKey(band, position), ...estimateKey(rating, line) });
+ * const at = { ...countsKey(band, position), ...estimateKey(rating, line) };
+ * const { thin, live } = useQuery(queryBandShares, at) ?? {};
  * live?.shares.d2d4; // d4's share, from 0 to 1
- * live?.source; // { from: 'lichess', band: 1400 } or { from: 'maia', rating: 1500 }
+ * live?.source; // { from: 'lichess', band: 1400 }, or { from: 'maia', rating: 1500 } if thin
  * ```
  */
 export const queryBandShares = new Query(
   { counts: ExplorerCounts, estimate: MaiaEstimate },
-  ({ counts, estimate }): LiveShares | undefined => {
+  ({
+    counts,
+    estimate,
+  }): { readonly thin: boolean; readonly live: LiveShares | undefined } | undefined => {
     if (!counts) return undefined;
     const { shares, thin } = explorerReplies(counts.position, counts);
-    if (!thin) return { shares, source: { from: 'lichess', band: counts.band } };
-    return (
-      estimate && { shares: estimate.shares, source: { from: 'maia', rating: estimate.rating } }
-    );
+    if (!thin) return { thin, live: { shares, source: { from: 'lichess', band: counts.band } } };
+    return {
+      thin,
+      live: estimate && {
+        shares: estimate.shares,
+        source: { from: 'maia', rating: estimate.rating },
+      },
+    };
   },
 );
 

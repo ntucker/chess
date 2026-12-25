@@ -7,7 +7,7 @@ import { maiaForBand } from '@/maia/ratings';
 import { getLichessSignedIn } from '@/resources/accounts';
 import { countsKey, getBoardCounts } from '@/resources/explorer';
 import { estimateKey, getMaiaShares } from '@/resources/maia';
-import { queryBandShares, queryExplorerReplies } from '@/resources/replies';
+import { queryBandShares } from '@/resources/replies';
 
 /**
  * How often lichess players in `band` play each move where `line` leads
@@ -28,7 +28,7 @@ export function useLichessShares(
   const counts = reads ? countsKey(band, lineKeys(line).at(-1)!) : null;
   const estimate = estimateKey(maiaForBand(band), line);
   useFetch(getBoardCounts, inFront ? counts : null);
-  const thin = useQuery(queryExplorerReplies, counts)?.thin;
-  useFetch(getMaiaShares, inFront && thin ? estimate : null);
-  return useQuery(queryBandShares, counts && { ...counts, ...estimate });
+  const shares = useQuery(queryBandShares, counts && { ...counts, ...estimate });
+  useFetch(getMaiaShares, inFront && shares?.thin ? estimate : null);
+  return shares?.live;
 }
