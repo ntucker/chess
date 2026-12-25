@@ -5,6 +5,7 @@ import { readStorage, storageKey, writeStorage } from '@/context/storage';
 import type { PositionKey } from '@/lesson/lesson';
 import {
   parseSavedSetups,
+  savedKey,
   type SavedSetup,
   type SavedSetups,
   savedSetupsText,
@@ -67,6 +68,22 @@ const NO_SETUPS: readonly SavedSetup[] = [];
 export function useSavedSetups(id: string | undefined): readonly SavedSetup[] {
   const lessons = useDLE(getSavedSetups).data?.lessons;
   return (id && lessons?.[id]) || NO_SETUPS;
+}
+
+/**
+ * The set-up saved at `key` in the lesson `lesson` (`getSavedSetups`): null
+ * where there is none, and undefined until the device answers or where asked none.
+ *
+ * ```ts
+ * const setup = useSavedSetup({ lesson: 'stafford', key });
+ * ```
+ */
+export function useSavedSetup(
+  at: { readonly lesson: string; readonly key: PositionKey } | undefined,
+): SavedSetup | null | undefined {
+  const lessons = useDLE(getSavedSetups).data?.lessons;
+  if (!at || !lessons) return undefined;
+  return lessons[at.lesson]?.find((setup) => savedKey(setup) === at.key) ?? null;
 }
 
 /**

@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from '@jest/globals';
 import { Controller, NetworkManager } from '@data-client/react';
 import { initialState, prepareStore } from '@data-client/react/redux';
 
+import { openingsId } from '@/lesson/openings';
 import { lineKeys } from '@/lesson/select';
 import { positionHash } from '@/progress/progress';
 
@@ -35,6 +36,16 @@ describe('progress on the device', () => {
       'caro-kann': { seen: [positionHash(START)], passed: [] },
       slav: { seen: [], passed: [] },
     });
+  });
+
+  it('shows a mark earned before a lesson is picked', async () => {
+    const { controller } = newStore();
+    await controller.fetch(getProgress);
+    await controller.fetch(addMark, { lesson: openingsId('black'), mark: 'passed', key: AFTER_E4 });
+    // The store takes in the answer a moment after.
+    await new Promise((resolve) => setTimeout(resolve));
+    const { data } = controller.getResponse(getProgress, controller.getState());
+    expect(data?.[openingsId('black')]?.passed).toEqual([positionHash(AFTER_E4)]);
   });
 
   it('adds a mark once, saving it and showing it wherever the lesson is read', async () => {

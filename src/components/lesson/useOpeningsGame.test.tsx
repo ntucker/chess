@@ -192,12 +192,14 @@ describe('useOpeningsGame', () => {
 
   it("names an opportunity's game in its address, one write on its way at a time", async () => {
     const line = uciLine('e4', 'c6', 'd4');
-    const at = (ply?: number) => opportunityHref('caro-kann', line, 'cue', ply).params;
-    // Each write names the game and clears every start param it doesn't name.
-    const written = (ply: number) => ({
-      ...clearedParams(START_PARAMS),
-      ...at(ply),
-    });
+    const at = (ply = line.length) =>
+      opportunityHref('cue', line, ply, 'black', 'caro-kann').params;
+    // Each write names the game and clears every start param it doesn't name. It leaves out
+    // the opportunity, which the entry keeps, so it can't undo a new name.
+    const written = (ply: number) => {
+      const { opportunity: _, ...shown } = at(ply);
+      return { ...clearedParams(START_PARAMS), ...shown };
+    };
     const key = `${entry}.0`;
     await render('caro-kann', undefined, key, at());
     await act(() => latest().store[1]({ type: 'goto', ply: 2 }));

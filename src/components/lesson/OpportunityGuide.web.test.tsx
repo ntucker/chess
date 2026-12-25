@@ -247,6 +247,32 @@ describe('OpportunityGuide, stepping through a trap family (trap-families, piece
     expect(onPreviewEnd).toHaveBeenCalledTimes(1);
   });
 
+  /** Shows the guide in `mounted` with families: whether its rows are drawn by the time one is asked for. */
+  const drawsFirst = (mounted: ReturnType<typeof mount>) => {
+    let drawn: boolean | undefined;
+    mounted.show({
+      familyOf: (reply) => {
+        drawn ??= !!rowIn(mounted.host, 'Get there');
+        return FAMILY_OF(reply);
+      },
+    });
+    return drawn;
+  };
+
+  it('draws a guide before asking for its families, which can take a big lesson a moment', () => {
+    const mounted = mount();
+    expect(drawsFirst(mounted)).toBe(true);
+    expect(chipIn(mounted.host)).not.toBeNull();
+    mounted.unmount();
+  });
+
+  it('draws the guide before its families as Practice gives way to Explore', () => {
+    const mounted = mount();
+    mounted.show({ practice: [NC3] });
+    expect(drawsFirst(mounted)).toBe(true);
+    mounted.unmount();
+  });
+
   it('shows no chip without families, as in Practice', () => {
     render({}, (host) => expect(chipIn(host)).toBeNull());
   });

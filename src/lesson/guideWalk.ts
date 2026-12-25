@@ -15,6 +15,7 @@ import { cleanLineEnds, cleanMistakes, countedReplies } from './cleanRun';
 import type { Lesson, LessonMove, LessonPosition, PositionKey, SetupNode, Uci } from './lesson';
 import { mistakeLine, withPlayedLines } from './mistakes';
 import type { GuideReply, OpportunityGuide } from './opportunityGuide';
+import { openingsId } from './openings';
 import { guideMove } from './select';
 import { uncounted } from './share';
 import { setupTree } from './setupTree';
@@ -32,13 +33,18 @@ import { setupTree } from './setupTree';
  * a move the lesson has keeps its own fields (notes, mistake, counts), a mark's
  * stored line cut to the moves the walk plays (`withPlayedLines`); a stored
  * mistake the lesson lacks keeps its cost. A note naming a mark the walk drops
- * draws its trap from the lesson's tree (`Lesson.walkOf`). Worked out once per lesson and
+ * draws its trap from the lesson's tree (`Lesson.walk`). Worked out once per lesson and
  * set-up: a lesson's route to a set-up (`guide.line`), the rows its guide
  * shows and their counts are the same in every band.
  */
 export const guideWalk = (lesson: Lesson, guide: OpportunityGuide): Lesson =>
   cached(walks, lesson, guide.key, () =>
-    buildWalk(lesson, guide, lessonCounts, setupTree(lesson, guide.key)),
+    buildWalk(lesson, guide, {
+      id: `${lesson.id} ${guide.key}`,
+      countsOf: lessonCounts,
+      booked: lesson,
+      node: setupTree(lesson, guide.key),
+    }),
   );
 const walks = new WeakMap<Lesson, Map<PositionKey, Lesson>>();
 
@@ -47,16 +53,24 @@ const walks = new WeakMap<Lesson, Map<PositionKey, Lesson>>();
  * (`savedGuide`) as `guideWalk` cuts it to its own set-up's, from the guide's
  * own tree: each reply counted by the share its one source measured
  * (`LessonMove.share`), never by the lesson's games, since sources never
- * mix, and the learner's answers guide moves where the lesson books none,
- * its book moves beside them as in `guideWalk`. A move the lesson has keeps
- * its notes and mistake. Worked out again only when the lesson or the tree
- * changes.
+ * mix, and the learner's answers guide moves where the lesson books none. A
+ * move the lesson has keeps its notes and mistake. The guide stays open from
+ * one lesson into another, so the book moves beside its answers are those of
+ * `home`, the lesson it was saved or found in, whichever is `lesson`: a run
+ * then passes the same line ends in each. None without one, or where it is
+ * `openingsLesson`, whose moves are choices of an opening, not answers.
+ * Worked out again only when a lesson or the tree changes.
  */
-export const sourceWalk = (lesson: Lesson, guide: OpportunityGuide): Lesson =>
+export function sourceWalk(lesson: Lesson, guide: OpportunityGuide, home?: Lesson): Lesson {
+  const booked = home?.id === openingsId(lesson.side) ? undefined : home;
   // By what the guide holds: a saved set-up read again from the device is a
   // new object, and a new walk would restart the run. Not by its set-up,
   // which two sources' trees can share.
-  cached(sourceWalks, lesson, treeOf(guide), () => buildWalk(lesson, guide, sourceCounts));
+  const id = `${booked?.id ?? ''} ${treeOf(guide)}`;
+  return cached(sourceWalks, lesson, id, () =>
+    buildWalk(lesson, guide, { id, countsOf: sourceCounts, booked }),
+  );
+}
 const sourceWalks = new WeakMap<Lesson, Map<string, Lesson>>();
 
 /**
@@ -83,7 +97,7 @@ function walkRows(walker: Walker, rows: readonly GuideReply[], at: Chess, node?:
  * A lesson keeps one walk per tree opened, and a measured tree no longer
  * changes, so they are few.
  */
-function treeOf(guide: OpportunityGuide): string {
+export function treeOf(guide: OpportunityGuide): string {
   let tree = trees.get(guide);
   if (tree === undefined)
     trees.set(guide, (tree = JSON.stringify([guide.line, guide.replies], WALKED_FIELDS)));
@@ -139,18 +153,29 @@ const walkEntry = ({ variation, notes, games }: LessonPosition): LessonPosition 
   moves: [],
 });
 
+/** What a walk is built from beside its lesson and guide. */
+interface WalkFrom {
+  /** `Lesson.walk`'s. */
+  readonly id: string;
+  readonly countsOf: CountsOf;
+  /** The lesson whose book moves stay beside the guide's answers, if any. */
+  readonly booked?: Lesson;
+  /** The lines the lesson stores at the set-up. */
+  readonly node?: SetupNode;
+}
+
 /**
  * `lesson` cut to the moves `guide.line` plays from its start, with the
  * lesson's own counts, then the guide's rows from where it ends (`walkRows`,
- * with `node`, the lines the lesson stores there), counted by `countsOf`. A
- * position on the route the lesson lacks is in the variation of the last
- * entry before it; one past the route, in that of the last entry on it.
+ * with `node`, the lines the lesson stores there), counted by `countsOf`, the
+ * book moves of `booked` beside the learner's. A position on the route the
+ * lesson lacks is in the variation of the last entry before it; one past the
+ * route, in that of the last entry on it.
  */
 function buildWalk(
   lesson: Lesson,
   guide: OpportunityGuide,
-  countsOf: CountsOf,
-  node?: SetupNode,
+  { id, countsOf, booked, node }: WalkFrom,
 ): Lesson {
   const positions: Record<PositionKey, LessonPosition> = {};
   const pos = parsePosition(lesson.start)!;
@@ -190,14 +215,14 @@ function buildWalk(
   };
   /**
    * Adds the move `uci` at `from` and plays it. At the learner's turn the
-   * lesson's book moves there are added too, each ending its line unless the
+   * book moves of `booked` there are added too, each ending its line unless the
    * walk goes on from where it leads.
    */
   const play = (from: Chess, uci: Uci, line: LineMove, counts = countsOf) => {
     const at = positionKey(from);
     const learner = from.turn === lesson.side;
     add(at, moveAt(at, uci, learner, line, counts));
-    const books = learner ? (lesson.positions[at]?.moves.filter(({ book }) => book) ?? []) : [];
+    const books = learner ? (booked?.positions[at]?.moves.filter(({ book }) => book) ?? []) : [];
     // The played move is in already, so only another book move gets an end entry.
     for (const { uci: book } of books)
       if (add(at, moveAt(at, book, learner, {}, counts)))
@@ -215,7 +240,7 @@ function buildWalk(
     variation = lesson.positions[positionKey(pos)]?.variation ?? variation;
   }
   walkRows({ play, reach }, guide.replies, pos, node);
-  return withPlayedLines({ ...lesson, positions, walkOf: lesson });
+  return withPlayedLines({ ...lesson, positions, walk: { of: lesson, id } });
 }
 
 /**
