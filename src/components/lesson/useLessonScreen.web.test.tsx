@@ -59,6 +59,13 @@ jest.mock('@/opportunity/useFinder', () => ({
   useSetupFinder: (ask: unknown) => mockUseFinder(ask),
   useSetupMeasure: (ask: unknown) => mockUseMeasure(ask),
 }));
+// Whether lessons download, as on the web, or are on the device, as on Android.
+let mockDownload = true;
+jest.mock('@/resources/lessonData', () => ({
+  get LESSONS_DOWNLOAD() {
+    return mockDownload;
+  },
+}));
 const mockFetchIfStale = jest.fn((..._args: unknown[]) => {});
 const mockFetch = jest.fn(async (..._args: unknown[]) => {});
 // Whether lichess is signed in (`getLichessSignedIn`), and the saved set-ups: neither unless a test signs in or saves.
@@ -144,6 +151,7 @@ afterEach(async () => {
   renders.length = 0;
   onPlayAs.mockClear();
   mockFetchIfStale.mockClear();
+  mockDownload = true;
   mockUseFinder.mockClear();
   mockPush.mockClear();
   mockSignedIn = false;
@@ -175,6 +183,22 @@ describe('useLessonScreen', () => {
     await act(async () => moves!.onPoint(caroKann.move.uci));
     expect(mockFetchIfStale).toHaveBeenCalledWith(expect.anything(), 'caro-kann');
   });
+
+  it.each([true, false])(
+    'loads the lessons a picked-up piece may open only where they download (%s)',
+    async (download) => {
+      mockDownload = download;
+      await showAfter(undefined);
+      const { board, moves } = shown();
+      await act(async () => {
+        board.board.onDrag!({ from: 'e2' });
+        moves!.onPoint('e2e4');
+        board.board.onDrag!(null);
+      });
+      const asked = mockFetchIfStale.mock.calls.map(([, id]) => id);
+      expect([...new Set(asked)]).toEqual(download ? ['caro-kann'] : []);
+    },
+  );
 
   it("shows the lesson's line once picked, leaving where rows lead to the idea, with no swap", async () => {
     await showAfter(CARO_KANN, 'e4', 'c6', 'd4');

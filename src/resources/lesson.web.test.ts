@@ -1,6 +1,7 @@
 import { describe, expect, it, jest } from '@jest/globals';
 
 import { NewVersionError } from '@/files/newVersion';
+import { SAMPLE } from '@/lesson/lesson.fixture';
 
 import { getLesson, LESSONS } from './lesson';
 
@@ -22,6 +23,11 @@ describe('getLesson on the web', () => {
     jest.spyOn(LESSONS, 'caro-kann').mockRejectedValueOnce(missing);
     mockReplaced = true;
     await expect(getLesson('caro-kann')).rejects.toBeInstanceOf(NewVersionError);
+  });
+
+  it('answers with the data the lesson’s script holds', async () => {
+    jest.spyOn(LESSONS, 'caro-kann').mockResolvedValueOnce({ default: SAMPLE });
+    expect(await getLesson('caro-kann')).toBe(SAMPLE);
   });
 
   it('keeps any other failure', async () => {
