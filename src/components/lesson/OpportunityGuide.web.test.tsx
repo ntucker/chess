@@ -249,7 +249,8 @@ describe('OpportunityGuide, stepping through a trap family (trap-families, piece
   it('holds no button inside another, and jumps once from the row, its contents or its button', () => {
     const onJump = jest.fn<Props['onJump']>();
     render({ familyOf: FAMILY_OF, onJump }, (host) => {
-      expect(host.querySelector('button button')).toBeNull();
+      const control = ':is(button, a, [role="button"])';
+      expect(host.querySelector(`${control} ${control}`)).toBeNull();
       const row = rowIn(host, '6.Nc3');
       const contents = [...row.children].at(-1) as HTMLElement;
       for (const part of [row, contents, buttonIn(host, '6.Nc3')!]) {

@@ -4,9 +4,18 @@ import { type StyleProp, StyleSheet, View, type ViewProps, type ViewStyle } from
 
 const WEB = process.env.EXPO_OS === 'web';
 
-interface Props extends Omit<
+/** Only what each half of the web's row and button is given: add a prop with where it goes. */
+interface Props extends Pick<
   PressableProps,
-  'children' | 'accessibilityRole' | 'role' | 'style' | 'ref'
+  | 'accessibilityLabel'
+  | 'accessibilityHint'
+  | 'accessibilityActions'
+  | 'onAccessibilityAction'
+  | 'onPress'
+  | 'onLongPress'
+  | 'onPressOut'
+  | 'onPointerMove'
+  | 'onFocus'
 > {
   readonly ref?: Ref<ComponentRef<typeof View>>;
   readonly style: (state: Pick<PressableState, 'hovered' | 'pressed'>) => StyleProp<ViewStyle>;
@@ -21,9 +30,9 @@ interface Props extends Omit<
  * else is the row's. Natively it is one Pressable, which a screen reader
  * reads with its contents as one control, so give what the inner control
  * does as an accessibility action too. HTML allows no button inside a
- * button, so on the web the row's button is empty and lies under the
- * contents, beside them: it takes the keyboard and screen readers, while the
- * row around both takes the pointer.
+ * button, so on the web the row's button is empty, a sibling of the
+ * contents drawn beneath them: it takes the keyboard and screen readers,
+ * while the row around both takes the pointer.
  */
 export function ButtonWithControls({ ref, style, children, ...props }: Props) {
   const button = useRef<ComponentRef<typeof View>>(null);
@@ -43,8 +52,8 @@ export function ButtonWithControls({ ref, style, children, ...props }: Props) {
       (button.current as unknown as HTMLElement).focus({ preventScroll: true });
   };
   return (
-    // It takes the presses around the row, not as the row: React Native Web ends a press where
-    // what loses focus is, or holds, what is pressed.
+    // Presses are taken by a wrapper, not the row itself: as the row hands its focus on it loses
+    // it, and React Native Web cancels a press on what loses focus.
     <Pressable {...pointed} {...NOT_FOCUSABLE} style={styles.noBox}>
       {(state) => (
         <View ref={ref} tabIndex={-1} onFocus={handFocusOn} style={[style(state), styles.row]}>
