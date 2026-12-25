@@ -4,8 +4,8 @@
  * each exit, a place where games leave the guide, so the traps the live list
  * finds past it ship in the lesson (docs/plans/opportunities.md, piece M).
  * One order over both spends the step's budget on the positions the
- * learner meets most: in the London 1.d4, 57 of 1,619 book moves are reached
- * by 1% or more of some band's games.
+ * learner meets most: in the London 1.d4, 1% or more of some band's games get
+ * to where 57 of its 1,619 book moves are played.
  *
  * An exit is an opponent's move the guide doesn't list, into a position the
  * book doesn't reach either, at a position the learner reaches by book moves
@@ -22,9 +22,11 @@
  *
  * Reach is the share of a band's games, from where the lesson's picks part,
  * that get to a position while the learner steers there (`reachOf`: every
- * move order the walk met counts), in the band that gets there most. A
- * band's `Walk` along the guide counts it, so a position too few games reach
- * has Maia's estimate, never a whole share for want of counts.
+ * move order the walk met counts), in the band that gets there most. An exit
+ * has its own; a book move has that of the position it is played at, so of
+ * two that enter one position the more common way in goes first. A band's
+ * `Walk` along the guide counts it, so a position too few games reach has
+ * Maia's estimate, never a whole share for want of counts.
  */
 import type { Lesson, PositionKey, Uci } from '@/lesson/lesson';
 import { beforePicking } from '@/lesson/openings';
@@ -63,9 +65,9 @@ const EXIT_LIMITS: Partial<Limits> = { ...LIVE_SETUP_LIMITS, maxPlies: 10, sketc
  * first and then by line, so every run gives the same order. Each band's walk
  * (`guideWalk`) runs on its own host of `hosts`, side by side. `picks` are the
  * lines that pick the lesson (`IndexEntry.lines`); every game reaches the
- * positions before they part, and a book move the walks don't get to counts
- * as reached by none. The walks' answers aren't budgeted: the popularity step
- * asked for all but a few hundred of them, at the guide's ends.
+ * positions before they part, and a book move at a position the walks don't
+ * get to counts as reached by none. The walks' answers aren't budgeted: the
+ * popularity step asked for all but a few hundred of them, at the guide's ends.
  */
 export async function setupSources(
   lesson: Lesson,
@@ -91,10 +93,10 @@ export async function setupSources(
     beforeParting.has(key) ? 1 : Math.max(...walks.map(({ reach }) => reach(key)));
   const exits = [...exitsOf(walks)].map(([key, line]) => exitSource(lesson, line, mostReach(key)));
   const lines = linesTo(lesson);
-  const book = [...allMoves(lesson)].flatMap(({ key, move, after }) => {
+  const book = [...allMoves(lesson)].flatMap(({ key, move }) => {
     // No line reaches some positions a study gives.
     const before = move.book && lines.get(key);
-    return before ? [bookSource([...before.line, move.uci], mostReach(after))] : [];
+    return before ? [bookSource([...before.line, move.uci], mostReach(key))] : [];
   });
   return [...book, ...exits].sort(
     (a, b) =>
@@ -136,7 +138,7 @@ function exitsOf(walks: readonly GuideWalk[]): Map<PositionKey, readonly Uci[]> 
 /**
  * The walk goes on only from positions at least this share of a band's games
  * reach by one move order; the book moves past there go last, as reached by
- * none. In the London it reaches about 490 of the 1,619 book moves.
+ * none. In the London it gets to where 777 of the 1,619 book moves are played.
  */
 const WALK_REACH = 0.0001;
 

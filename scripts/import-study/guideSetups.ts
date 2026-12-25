@@ -86,7 +86,7 @@ export interface SetupSource {
   readonly from: 'book' | 'exit';
   /** The moves from the start through it. */
   readonly line: readonly Uci[];
-  /** The share of games that get there, by which the sources are measured. */
+  /** The share of games that get to where the book move is played, or to the exit; the sources go most reached first. */
   readonly reach: number;
   /**
    * The lines whose last move enters a set-up, found on the `hosts` given

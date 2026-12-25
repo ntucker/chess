@@ -120,10 +120,12 @@ describe('measureSources', () => {
 
   it("counts lichess's replies and full searches toward the budget, not sketches or Maia's estimates", async () => {
     const heard: Request[] = [];
-    const sources = await setupSources(staffordLesson(), hosts(), picks);
-    const { asked } = await measureSources(staffordLesson(), sources, hosts(heard), {
-      budget: Infinity,
-    });
+    const on = hosts(heard);
+    const sources = await setupSources(staffordLesson(), on, picks);
+    // The replies asked for to order the sources aren't counted, nor asked for again.
+    const ordering = heard.splice(0);
+    expect(ordering.some(({ kind }) => kind === 'replies')).toBe(true);
+    const { asked } = await measureSources(staffordLesson(), sources, on, { budget: Infinity });
     const kinds = new Set(heard.map(({ kind }) => kind));
     expect(kinds).toEqual(new Set(['replies', 'estimate', 'sketch', 'full']));
     expect(asked).toBe(heard.filter(({ kind }) => kind === 'replies' || kind === 'full').length);

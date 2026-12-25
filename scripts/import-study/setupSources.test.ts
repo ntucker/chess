@@ -362,6 +362,35 @@ describe('setupSources', () => {
     expect(reaches).toContainEqual(['book', line('Nf3 Nf6 c4'), 0.7]);
   });
 
+  it('puts the more common way into a position first where two book moves enter it', async () => {
+    // 1.Nf3 d5 2.g3 Nf6 3.d4 and 1.Nf3 Nf6 2.d4 d5 3.g3 meet, and 90% of games come by 1...Nf6.
+    const lesson = lessonFrom([
+      ['', 'Nf3', true],
+      ['Nf3', 'd5'],
+      ['Nf3', 'Nf6'],
+      ['Nf3 d5', 'g3', true],
+      ['Nf3 Nf6', 'd4', true],
+      ['Nf3 d5 g3', 'Nf6'],
+      ['Nf3 Nf6 d4', 'd5'],
+      ['Nf3 d5 g3 Nf6', 'd4', true],
+      ['Nf3 Nf6 d4 d5', 'g3', true],
+    ]);
+    const games = counted({
+      Nf3: { d5: 100, Nf6: 900 },
+      'Nf3 d5 g3': { Nf6: 1000 },
+      'Nf3 Nf6 d4': { d5: 1000 },
+    });
+    expect((await ordered(lesson, [fakeHost(games)])).slice(-2)).toEqual([
+      ['book', line('Nf3 d5 g3'), 0.1],
+      ['book', line('Nf3 d5 g3 Nf6 d4'), 0.1],
+    ]);
+    expect(await ordered(lesson, [fakeHost(games)])).toContainEqual([
+      'book',
+      line('Nf3 Nf6 d4 d5 g3'),
+      0.9,
+    ]);
+  });
+
   it("takes Maia's share of the only reply listed where too few games count it, not a whole one", async () => {
     // After 2.g3 the guide lists only 2...Nf6, and no games are counted there.
     const uncounted: Answers = {
