@@ -302,7 +302,7 @@ describe('useLessonScreen', () => {
       finder: { from: 'none' },
       opened: { guide: { key }, bookmark: { tip: 'Save' } },
     });
-    // The same measure, which the lesson picked doesn't start again.
+    // Picking the lesson doesn't start its measure again.
     expect(mockUseMeasure).toHaveBeenLastCalledWith(measured);
     // Another lesson of the side would save it as its own.
     await show(GUIDED, key, 'black', 'stafford');
@@ -580,6 +580,46 @@ describe('useLessonScreen', () => {
       expect([guide.key, bookmark!.tip]).toEqual([at, 'Remove from saved']);
       bookmark!.onPress!();
       expect(mockFetch).toHaveBeenLastCalledWith(unsaveSetup, { lesson: 'slav', key: at });
+    });
+
+    it.each([
+      ['slav', 'anti-london'],
+      ['anti-london', 'slav'],
+    ])(
+      'keeps to the save that is open where another lesson has one there: %s before %s',
+      async (...order) => {
+        const line = uciLine('d4', 'd5');
+        const at = keyAfter('d4', 'd5');
+        const [c4, bf4] = [uci('d4', 'd5', 'c4'), uci('d4', 'd5', 'Bf4')];
+        const saves: SavedSetups = {
+          slav: [
+            { ...SEED, line, lines: [{ uci: c4, share: 1, cost: 0.3 }], measured: true, gain: 0.1 },
+          ],
+          // Not yet measured: opened in the Slav's place, it would close the Practice list.
+          'anti-london': [{ ...SEED, line, lines: [{ uci: bf4, share: 1, cost: 0.3 }], gain: 0.2 }],
+        };
+        mockSaved = Object.fromEntries(order.map((lesson) => [lesson, saves[lesson]]));
+        await mount(<Following start={[...line, c4]} opportunity={at} />);
+        await act(async () => shown().settings.onMode('practice'));
+        await act(async () => shown().header.onRestart!());
+        expect(shown().header.place).toMatchObject({ name: 'Openings' });
+        const { meters, practice, bookmark } = shown().opportunities!.opened!;
+        expect([meters.gain, practice!.map(({ move }) => move.uci)]).toEqual([0.1, [c4]]);
+        bookmark!.onPress!();
+        expect(mockFetch).toHaveBeenLastCalledWith(unsaveSetup, { lesson: 'slav', key: at });
+      },
+    );
+
+    it('opens the found set-up its row lists, not a save of another lesson there', async () => {
+      const start = NXF7.slice(0, 5);
+      mockSaved = { slav: [{ ...SEED, gain: 0.1, measured: true }] };
+      mockUseFinder.mockReturnValue({ line: start, setups: [MEASURED], running: false });
+      await mount(<Screen start={start} opportunity={key} />);
+      expect(shown().opportunities!.opened).toMatchObject({
+        meters: { gain: MEASURED.gain },
+        bookmark: undefined,
+      });
+      mockUseFinder.mockReturnValue({ line: [], setups: [], running: false });
     });
 
     it('goes on measuring in Practice, which shows its guide only once measured', async () => {

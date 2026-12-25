@@ -52,7 +52,7 @@ export const getSavedSetups = new Endpoint(async () => ({ lessons: saved() }), {
   dataExpiryLength: Infinity,
 });
 
-/** Nothing saved, for any lesson and for one: the same each render. */
+/** No saved set-ups, in any lesson or in one: the same each render. */
 const NONE_SAVED: SavedSetups = {};
 const NO_SETUPS: readonly SavedSetup[] = [];
 
