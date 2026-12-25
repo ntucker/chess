@@ -13,6 +13,7 @@ import { HOLD_MS } from './peek';
 import type { ModeState } from './practice';
 import { initialScreen, screenReducer } from './screen';
 import { useLesson } from './useLesson';
+import { PLAYBACK_STEP_MS } from './usePlayback';
 import { previewedCandidate } from './view';
 
 // What useLesson reads besides the lesson and the game is stood in for
@@ -284,6 +285,35 @@ describe('useLesson while a lesson loads', () => {
     await loaded(...line);
     expect(lesson().playback.playing).toBeUndefined();
     expect(lesson().playback.playable(note)).toBe('plan');
+  });
+});
+
+describe('useLesson playing back an idea', () => {
+  beforeEach(() => {
+    jest.useFakeTimers();
+  });
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  const pass = (ms: number) => act(async () => jest.advanceTimersByTime(ms));
+
+  it('steps by itself until the learner steps it, and gives the game board back once stopped', async () => {
+    await exploreAfter('e4', 'c6', 'd4', 'd5', 'e5', 'Bf5');
+    const { fen } = lesson().board;
+    await act(async () => lesson().playback.play(lesson().guidance.notes[0]));
+    const first = lesson().board.fen;
+    expect(lesson().playback.playing).toMatchObject({ step: 0 });
+    await pass(PLAYBACK_STEP_MS);
+    expect(lesson().playback.playing).toMatchObject({ step: 1 });
+    expect(lesson().board.fen).not.toBe(first);
+    await act(async () => lesson().playback.goto(0));
+    await pass(2 * PLAYBACK_STEP_MS);
+    expect(lesson().playback.playing).toMatchObject({ step: 0 });
+    expect(lesson().board.fen).toBe(first);
+    await act(async () => lesson().playback.stop());
+    expect(lesson().playback.playing).toBeUndefined();
+    expect(lesson().board.fen).toBe(fen);
   });
 });
 
