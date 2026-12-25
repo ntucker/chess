@@ -7,7 +7,8 @@ import { castlingSide, type Chess } from 'chessops/chess';
 import type { Color, NormalMove } from 'chessops/types';
 import { makeSquare, opposite, parseUci, squareFile } from 'chessops/util';
 
-import { colorName, MOVE_NUMBER, NAMED_MOVE, sanToUci, WRITTEN_MOVE } from '@/game/replay';
+import { MOVE_NUMBER, NAMED_MOVE, WRITTEN_MOVE } from '@/game/notation';
+import { colorName, sanToUci } from '@/game/replay';
 import { MAX_NOTE_WORDS, type Evaluation, type Uci } from '@/lesson/lesson';
 
 /** A move written in a comment, like `6...Nd7` or `...Nd7`. */

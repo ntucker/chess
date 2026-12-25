@@ -45,7 +45,7 @@ export function CueCard({ guide, note }: CueModel) {
 }
 
 interface OpportunityProps {
-  /** The learner's move punished the mistake (`Cue.found`). */
+  /** The learner's move punished the mistake (`ReachedCue.found`). */
   readonly found: boolean;
   /** The other side's mistake, as the scoresheet writes it: "Nxe5". */
   readonly mistake: string;

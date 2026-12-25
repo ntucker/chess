@@ -5,11 +5,13 @@
  */
 import type { Color, SquareName } from 'chessops/types';
 
-import { colorName, MOVE_END, MOVE_START, SAN, sanToUci, withTurn } from '@/game/replay';
+import { MOVE_END, MOVE_START, SAN } from '@/game/notation';
+import { colorName, sanToUci, withTurn } from '@/game/replay';
 import type { Route } from '@/lesson/lesson';
 
+import { played } from './lessonWalk';
 import { findOnLine, playedBy, type Found, type Spot } from './line';
-import { played, type StudyMove } from './study';
+import type { StudyMove } from './study';
 import { namedMoves, plainSan, sentenceStart } from './text';
 
 const LISTED = new RegExp(String.raw`${MOVE_START}\.\.\.(${SAN})${MOVE_END}`, 'g');

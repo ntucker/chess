@@ -29,7 +29,7 @@ import { RATING_BANDS } from '@/lichess/explorer';
 import { measureSetup, punishingReply, type Setup } from '@/opportunity/setups';
 import { type Answers, legalChild, type Node, type Request, walkTo } from '@/opportunity/walk';
 
-import { linesTo } from './engineCheck';
+import { linesTo } from './lessonWalk';
 import {
   allBands,
   type BandRequest,

@@ -25,10 +25,9 @@ import {
 import type { MoveCounts } from '@/opportunity/walk';
 
 import { answerStore, type Stored } from './answerStore';
-import { linesTo } from './engineCheck';
+import { linesTo, played } from './lessonWalk';
 import { lichessFetch } from './lichessFetch';
 import { shareRunning } from './shareRunning';
-import { played } from './study';
 
 /** What the explorer answered for a position in one band. */
 export interface ExplorerAnswer {

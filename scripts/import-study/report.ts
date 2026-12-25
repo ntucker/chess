@@ -5,8 +5,9 @@ import type { Evaluation, Lesson, LessonSource, Uci } from '@/lesson/lesson';
 import type { LessonId } from '@/resources/lesson';
 import { positionHref } from '@/review/address';
 
-import { type CorrectedVerdict, notesNaming, sans } from './engineCheck';
+import { type CorrectedVerdict, notesNaming } from './engineCheck';
 import { EDGE_WORDS, edgeOf, type ChapterNotes } from './extract';
+import { sans } from './lessonWalk';
 import type { SourceTally } from './merge';
 import type { UnmarkedTrap } from './mistakes';
 import { direction } from './text';

@@ -17,6 +17,7 @@ import { parseUci } from 'chessops/util';
 import { positionKey, sanToUci } from '@/game/replay';
 import type { Uci } from '@/lesson/lesson';
 
+import { played } from './lessonWalk';
 import { namedMoves, nextPly, NUMBER_SLACK, plainSan, readComment } from './text';
 
 export interface Chapter {
@@ -462,13 +463,6 @@ export function videoMoment(comment: string): { readonly text: string; readonly 
   });
   if (text.includes('[%ts')) throw new Error(`Cannot read the video time in: ${comment}`);
   return { text: text.trim(), at };
-}
-
-/** A copy of `pos` after the legal move `uci`. */
-export function played(pos: Chess, uci: Uci): Chess {
-  const after = pos.clone();
-  after.play(parseUci(uci)!);
-  return after;
 }
 
 /** `move` and the study's main continuation after it. */

@@ -30,10 +30,9 @@ import { markedMoves, markId, mistakeLine, withLinesOf } from '@/lesson/mistakes
 import { sameLine } from '@/lesson/openings';
 import { guideMove } from '@/lesson/select';
 
-import { linesTo, sans, startPly, withoutMarks } from './engineCheck';
-import { played } from './study';
+import { withoutMarks } from './engineCheck';
+import { allMoves, linesTo, played, sans, startPly } from './lessonWalk';
 import { namedMoves, plainSan } from './text';
-import { allMoves } from './transpositions';
 
 /**
  * A trap as a study draws it: the side to move plays the first move and
