@@ -268,25 +268,31 @@ describe('useReview', () => {
     expect(searched.at(-1)).toBe(rare);
   });
 
-  it('judges the move the game played by where it leads, as its label is', async () => {
-    // At 3.e5, which the position's search doesn't list: 0.2 worse where it leads, a blunder.
-    const moves = uciLine(...ADVANCE);
-    await render(true, moves, { lesson: SAMPLE, opensAt: 5 });
-    for (const [n, uci] of moves.entries()) if (n !== 4) await finalOf(moves, n, [uci, 0.5]);
-    const listed = () => reviews.at(-1)!.theory!.list!;
-    const rows = listed().candidates.map(({ move }) => move.uci);
-    expect(rows).toContain('e4e5');
-    const before = moves.slice(0, 4);
-    // The lesson's list judged it otherwise, among its other rows.
-    await storeAnalysis(controllers[0], before, listing(['e4e5', 0.5]), movesSearch(['e4e5']));
-    await finalOf(moves, 4, ['h2h3', 0.5], ['a2a3', 0.5], ['h2h4', 0.5]);
-    await finalOf(moves, 5, ['c7c5', 0.3]);
-    expect(listed().verdicts?.get('e4e5')?.quality).toBe('blunder');
-    const others = movesSearch(rows.filter((uci) => uci !== 'e4e5')).only;
-    expect(searched.filter((search) => search.includes('only'))).toEqual([
-      searchedAs(before, others),
-    ]);
-  });
+  it.each([
+    ['not judged', false],
+    ['judged otherwise', true],
+  ])(
+    'judges the move the game played by where it leads, as its label is, one the lesson had %s',
+    async (_, inLesson) => {
+      // At 3.e5, which the position's search doesn't list: 0.2 worse where it leads, a blunder.
+      const moves = uciLine(...ADVANCE);
+      await render(true, moves, { lesson: SAMPLE, opensAt: 5 });
+      for (const [n, uci] of moves.entries()) if (n !== 4) await finalOf(moves, n, [uci, 0.5]);
+      const listed = () => reviews.at(-1)!.theory!.list!;
+      const rows = listed().candidates.map(({ move }) => move.uci);
+      expect(rows).toContain('e4e5');
+      const before = moves.slice(0, 4);
+      if (inLesson)
+        await storeAnalysis(controllers[0], before, listing(['e4e5', 0.5]), movesSearch(['e4e5']));
+      await finalOf(moves, 4, ['h2h3', 0.5], ['a2a3', 0.5], ['h2h4', 0.5]);
+      await finalOf(moves, 5, ['c7c5', 0.3]);
+      expect(listed().verdicts?.get('e4e5')?.quality).toBe('blunder');
+      const others = movesSearch(rows.filter((uci) => uci !== 'e4e5')).only;
+      expect(searched.filter((search) => search.includes('only'))).toEqual([
+        searchedAs(before, others),
+      ]);
+    },
+  );
 
   it("judges the guide's rows once the search before the move is final", async () => {
     const moves = uciLine(...ADVANCE, 'Bf5', 'h4', 'h5');
