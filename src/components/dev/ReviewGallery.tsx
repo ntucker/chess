@@ -187,7 +187,7 @@ function StateCard({
   practice = true,
 }: State) {
   const game = reviewedGame('black', LINE);
-  const [screen, dispatch] = useReducer(reviewReducer, { ...startReview(game), ...retried, ply });
+  const [screen, dispatch] = useReducer(reviewReducer, { ...startReview(game, ply), ...retried });
   const searches: Searches = {
     analysis(line) {
       if (sameLine(line, TRIED.line)) return TRIED.analysis;
