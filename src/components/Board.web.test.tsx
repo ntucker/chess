@@ -47,6 +47,9 @@ const nans = () =>
       .map((a) => `<${el.tagName} ${a.name}="${a.value}">`),
   );
 
+/** How many arrows are drawn. */
+const arrows = () => document.querySelectorAll('svg.cg-shapes line').length;
+
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 const AFTER_E4 = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1';
 const board = (props: Partial<BoardProps> = {}): BoardProps => ({
@@ -220,7 +223,6 @@ describe('a board covered while chessground has a redraw queued', () => {
 });
 
 describe('a board with no size', () => {
-  const arrows = () => document.querySelectorAll('svg.cg-shapes line').length;
   /** Where chessground placed the piece on `square`. */
   const placed = (square: string) =>
     [...document.querySelectorAll<PieceNode>('cg-board piece')].find(
@@ -341,10 +343,9 @@ describe('a board turned around with a redraw queued', () => {
 });
 
 describe('an arrow the learner drew', () => {
-  it('goes as the sides are swapped', () => {
+  it('is cleared as the sides are swapped', () => {
     act(() => root.render(<Board {...board()} />));
     frame();
-    const lines = () => document.querySelectorAll('svg.cg-shapes line').length;
     /** The right button at a point on the page. */
     const press = (type: string, clientX: number, clientY: number) =>
       act(() => {
@@ -357,11 +358,11 @@ describe('an arrow the learner drew', () => {
     frame();
     press('mouseup', 100, 100);
     frame();
-    expect(lines()).toBe(1);
+    expect(arrows()).toBe(1);
 
     act(() => root.render(<Board {...board({ orientation: 'black' })} />));
     frame();
-    expect(lines()).toBe(0);
+    expect(arrows()).toBe(0);
   });
 });
 
