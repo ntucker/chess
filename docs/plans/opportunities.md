@@ -566,11 +566,12 @@ importer shares explorer requests between set-ups and sets a request budget per 
 runs; the live finder (K) estimates payoff from sketches for the set-ups with the highest reach, and
 how many opponent moves it looks ahead is set after timing it on a phone.
 
-As built, each set-up position is kept once, from the first line into it that keeps it, a measured
-book move before an exit (below) (`scripts/import-study/guideSetups.ts`). Book moves and exits share
-one order, most games first (`scripts/import-study/setupSources.ts`), and one budget of 30,000
-answers per lesson (#475). Example: 9.2% of games in some band reach the London's 1.d4 d5 2.Bf4 e6
-3.e3 Nf6, so 4.Nf3 there is measured 9th.
+As built, each set-up position is kept once, from the first line into it that keeps it, except that a
+book move's line replaces an exit's (below) (`scripts/import-study/guideSetups.ts`). Book moves and
+exits share one order, by the share of games in the band that reaches them most
+(`scripts/import-study/setupSources.ts`), and one budget per lesson: after 30,000 answers no more
+are started (#475). Example: 9.2% of 1800 games reach the position after the London's 1.d4 d5 2.Bf4
+e6 3.e3 Nf6, by any move order, so 4.Nf3 there is measured 9th.
 
 Off the guide (Nathaniel, 2026-12-11; #416): the importer also looks for traps past the exits, the
 common opponent moves that leave the guide once the lesson is picked, and writes the lines it keeps
