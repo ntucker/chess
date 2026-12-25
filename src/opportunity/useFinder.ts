@@ -171,10 +171,10 @@ const nearestFirst = (requests: readonly Request[]) =>
  * (`useAskReplies`), and each engine's one at a time behind every search a
  * screen shows (`getAnalysisBehind`), so the board's own searches never wait
  * for it. An answer that failed is asked again on `retry`; before that, only
- * if the store's garbage collection drops the failure. Behind another screen
- * it asks for nothing (what asks and searches waits on `useInFront`), and
- * keeps its walk of the store as it was (`useHeldState`), still `running`
- * while that walk has answers to ask for.
+ * if the store drops the failure (at a sign-in: `LichessTokens`, or in its
+ * garbage collection). Behind another screen it asks for nothing (what asks
+ * and searches waits on `useInFront`), and keeps its walk of the store as it
+ * was (`useHeldState`), still `running` while that walk has answers to ask for.
  * `walk` must keep its identity between renders.
  */
 function useStoreWalk<R extends { readonly requests: readonly Request[] }>(

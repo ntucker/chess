@@ -3,12 +3,11 @@ import { useDLE, useFetch, useQuery } from '@data-client/react';
 import { useInFront } from '@/context/inFront';
 import type { Uci } from '@/lesson/lesson';
 import { lineKeys, type LiveShares } from '@/lesson/select';
-import { thinBy } from '@/lesson/share';
 import { maiaForBand } from '@/maia/ratings';
 import { getLichessSignedIn } from '@/resources/accounts';
-import { countsKey, ExplorerCounts, getBoardCounts } from '@/resources/explorer';
+import { countsKey, getBoardCounts } from '@/resources/explorer';
 import { estimateKey, getMaiaShares } from '@/resources/maia';
-import { queryBandShares } from '@/resources/replies';
+import { queryBandShares, queryExplorerReplies } from '@/resources/replies';
 
 /**
  * How often lichess players in `band` play each move where `line` leads
@@ -29,7 +28,7 @@ export function useLichessShares(
   const counts = reads ? countsKey(band, lineKeys(line).at(-1)!) : null;
   const estimate = estimateKey(maiaForBand(band), line);
   useFetch(getBoardCounts, inFront ? counts : null);
-  const thin = thinBy(useQuery(ExplorerCounts, counts)?.total);
+  const thin = useQuery(queryExplorerReplies, counts)?.thin;
   useFetch(getMaiaShares, inFront && thin ? estimate : null);
   return useQuery(queryBandShares, counts && { ...counts, ...estimate });
 }
