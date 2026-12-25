@@ -1,4 +1,5 @@
-assets/lessons/*.json linguist-generated=true
+assets/lessons/*.lesson linguist-generated=true linguist-language=JSON
+assets/lessons/index.json linguist-generated=true
 scripts/import-study/answers/*.jsonl linguist-generated=true
 # Union: two branches' runs append answers; readers take the standing one from any copies, and --compact re-sorts shards.
 scripts/import-study/answers/store/**/*.jsonl linguist-generated=true merge=union

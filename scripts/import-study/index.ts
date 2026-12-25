@@ -19,7 +19,7 @@
  * (./explain) → name and explain each set-up with AI (./explain/setups) → drop variation names no position carries (./emptyVariations)
  * → count where each mark is judged (./finds) → add popularity →
  * checkLesson → write
- * assets/lessons/<id>.json and the <id>.d.json.ts tsc reads for it, register it in
+ * assets/lessons/<id>.lesson, register it in
  * src/resources/lesson.ts and list it in assets/lessons/index.json.
  * `caro-kann` names a study listed in studies.ts. With --no-popularity the
  * file is written without counts, replacing any it had, and without finds
@@ -62,7 +62,7 @@
  * The study and the Wikibooks pages are downloaded again on a new machine, so
  * a rebuild there is exact only while their authors haven't changed them.
  *
- *   yarn import-study --popularity assets/lessons/caro-kann.json
+ *   yarn import-study --popularity assets/lessons/caro-kann.lesson
  *
  * only recounts popularity in an existing lesson file from the store: every
  * position it counts, and every position already counted, such as a find's
@@ -146,18 +146,11 @@ import {
   type LichessExplorer,
   withEstimates,
 } from './popularity';
-import {
-  indexedLessons,
-  indexedWith,
-  LESSON_DECLARATION,
-  readLessonFile,
-  registered,
-  writeIndex,
-} from './register';
+import { indexedLessons, indexedWith, readLessonFile, registered, writeIndex } from './register';
 import { type Reconsider, reconsiderPage, reconsiderReport, report, sourceReport } from './report';
 import { nodeStockfish } from './stockfish';
 import { compactStores, LOCAL_STORE_ROOT } from './answerStore';
-import { INDEX_FILE, lessonDeclarationFile, lessonFile, ROOT } from './paths';
+import { INDEX_FILE, lessonFile, ROOT } from './paths';
 import { refuseLegacyFiles } from './migrateAnswers';
 import {
   parseStudy,
@@ -556,7 +549,6 @@ function writeBuilt({
   if (unmarkedNow.length > 0) console.log(reconsiderReport(unmarkedNow));
   const reconsider = reconsiderPage(lesson, unmarkedNow, verdicts);
   writeLesson(lessonFile(lesson.id), lesson);
-  writeFileSync(lessonDeclarationFile(lesson.id), LESSON_DECLARATION);
   writeReconsider(lesson.id, reconsider);
   writeFileSync(registryFile, registry);
   writeIndex(INDEX_FILE, index);

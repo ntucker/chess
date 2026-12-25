@@ -6,30 +6,33 @@ import { explainLoadFailure } from '@/files/newVersion';
 import { readLesson } from '@/lesson/lesson';
 import type { LessonIndex } from '@/lesson/openings';
 
+import { lessonData } from './lessonData';
+
 /**
- * Every lesson the app ships, by id: one static JSON file each, loaded only
- * when asked for. Metro needs a literal path in each `import()`.
+ * Every lesson the app ships, by id: one static file each, loaded only when
+ * asked for and read with `lessonData`. Metro needs a literal path in each
+ * `import()`.
  */
 export const LESSONS = {
-  'caro-kann': () => import('@/assets/lessons/caro-kann.json'),
-  slav: () => import('@/assets/lessons/slav.json'),
-  'anti-london': () => import('@/assets/lessons/anti-london.json'),
-  london: () => import('@/assets/lessons/london.json'),
-  'ruy-lopez': () => import('@/assets/lessons/ruy-lopez.json'),
-  sicilian: () => import('@/assets/lessons/sicilian.json'),
-  'bc4-system': () => import('@/assets/lessons/bc4-system.json'),
-  albin: () => import('@/assets/lessons/albin.json'),
-  'open-game': () => import('@/assets/lessons/open-game.json'),
-  'queens-gambit': () => import('@/assets/lessons/queens-gambit.json'),
-  french: () => import('@/assets/lessons/french.json'),
-  'anti-sicilian': () => import('@/assets/lessons/anti-sicilian.json'),
-  italian: () => import('@/assets/lessons/italian.json'),
-  'kings-indian': () => import('@/assets/lessons/kings-indian.json'),
-  'boden-kieseritzky': () => import('@/assets/lessons/boden-kieseritzky.json'),
-  stafford: () => import('@/assets/lessons/stafford.json'),
-  lucchini: () => import('@/assets/lessons/lucchini.json'),
-  berlin: () => import('@/assets/lessons/berlin.json'),
-  'evans-gambit': () => import('@/assets/lessons/evans-gambit.json'),
+  'caro-kann': () => import('@/assets/lessons/caro-kann.lesson'),
+  slav: () => import('@/assets/lessons/slav.lesson'),
+  'anti-london': () => import('@/assets/lessons/anti-london.lesson'),
+  london: () => import('@/assets/lessons/london.lesson'),
+  'ruy-lopez': () => import('@/assets/lessons/ruy-lopez.lesson'),
+  sicilian: () => import('@/assets/lessons/sicilian.lesson'),
+  'bc4-system': () => import('@/assets/lessons/bc4-system.lesson'),
+  albin: () => import('@/assets/lessons/albin.lesson'),
+  'open-game': () => import('@/assets/lessons/open-game.lesson'),
+  'queens-gambit': () => import('@/assets/lessons/queens-gambit.lesson'),
+  french: () => import('@/assets/lessons/french.lesson'),
+  'anti-sicilian': () => import('@/assets/lessons/anti-sicilian.lesson'),
+  italian: () => import('@/assets/lessons/italian.lesson'),
+  'kings-indian': () => import('@/assets/lessons/kings-indian.lesson'),
+  'boden-kieseritzky': () => import('@/assets/lessons/boden-kieseritzky.lesson'),
+  stafford: () => import('@/assets/lessons/stafford.lesson'),
+  lucchini: () => import('@/assets/lessons/lucchini.lesson'),
+  berlin: () => import('@/assets/lessons/berlin.lesson'),
+  'evans-gambit': () => import('@/assets/lessons/evans-gambit.lesson'),
 };
 
 export type LessonId = keyof typeof LESSONS;
@@ -71,7 +74,7 @@ export const getLesson = new Endpoint(
     const file = await LESSONS[id]().catch(async (error: unknown) => {
       throw await explainLoadFailure(error);
     });
-    return readLesson(file.default);
+    return readLesson(await lessonData(file.default));
   },
   { name: 'getLesson', dataExpiryLength: Infinity },
 );
