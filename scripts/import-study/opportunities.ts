@@ -315,10 +315,11 @@ async function main() {
       out: 'path',
     },
   });
-  if (lessonId && !from && !side && !maia)
+  if (lessonId && from === undefined && !side && !maia)
     return reportLesson(lessonId, band ?? FIND_BAND, { top, out });
   const source = sourceAsked(band, maia);
-  if (!lessonId && from && side && source) return reportFrom(from, side, source, { top, out });
+  if (!lessonId && from !== undefined && side && source)
+    return reportFrom(from, side, source, { top, out });
   throw new UsageError(USAGE);
 }
 

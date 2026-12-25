@@ -20,12 +20,14 @@ interface Values {
   readonly moves: readonly Uci[];
   /** `countIn`. */
   readonly count: number;
-  /** A whole number of 0 or more, or `Infinity` for no limit. */
+  /** 0 or more. */
+  readonly whole: number;
+  /** A `whole`, or `Infinity` for no limit. */
   readonly limit: number;
-  /** A part of 1, such as 0.02. */
+  /** A share from 0 to 1. */
   readonly share: number;
-  /** Nothing, or text after an equals sign: `--refresh`, `--refresh=<time>`. */
-  readonly 'maybe text': string | true;
+  /** Nothing, or a time (ISO 8601) after an equals sign: `--refresh`, `--refresh=2026-12-01`. */
+  readonly 'maybe time': Date | true;
 }
 
 /** One of `Values`, or a choice from a list. */
@@ -101,18 +103,20 @@ export function runScript(main: () => Promise<void>) {
 
 /** Whether flag `name` is given with a value in `args`: `parseArgs` has no flag that may go without one. */
 const takesValue = (name: string, takes: Takes, args: readonly string[]) =>
-  takes === 'maybe text' ? args.some((arg) => arg.startsWith(`--${name}=`)) : takes !== 'nothing';
+  takes === 'maybe time' ? args.some((arg) => arg.startsWith(`--${name}=`)) : takes !== 'nothing';
 
 /** What `text`, given to `flag`, says as the value it takes; throws when it is no such value. */
-function valueOf(flag: string, takes: Takes, text: string): string | number | readonly Uci[] {
+function valueOf(flag: string, takes: Takes, text: string): Values[keyof Values] {
   if (takes === 'moves') return parseMoves(text);
   if (takes === 'count') return countIn(flag, text);
+  if (takes === 'whole') return wholeIn(flag, text, 0);
   if (takes === 'limit') return text === 'Infinity' ? Infinity : wholeIn(flag, text, 0);
   if (takes === 'share') {
-    const share = text.trim() ? Number(text) : NaN;
+    const share = numberIn(text);
     if (!(share >= 0 && share <= 1)) throw new Error(`${flag} must be from 0 to 1, not "${text}"`);
     return share;
   }
+  if (takes === 'maybe time') return timeIn(flag, text);
   // Empty where the shell variable naming it isn't set.
   if (takes === 'path' && !text.trim()) throw new Error(`${flag} must name a file`);
   if (typeof takes === 'string') return text;
@@ -126,10 +130,22 @@ function valueOf(flag: string, takes: Takes, text: string): string | number | re
 export const countIn = (name: string, text: string) => wholeIn(name, text, 1);
 
 function wholeIn(name: string, text: string, least: number): number {
-  const whole = text.trim() ? Number(text) : NaN;
+  const whole = numberIn(text);
   if (!Number.isSafeInteger(whole) || whole < least)
     throw new Error(`${name} must be a whole number of ${least} or more, not "${text}"`);
   return whole;
+}
+
+/** The number `text` writes, or `NaN`: for blank text too, which `Number` reads as 0. */
+const numberIn = (text: string) => (text.trim() ? Number(text) : NaN);
+
+function timeIn(name: string, text: string): Date {
+  const time = new Date(text);
+  // `Date` reads February 30 as March 2.
+  const day = text.slice(0, 10);
+  if (Number.isNaN(time.getTime()) || !new Date(day).toJSON()?.startsWith(day))
+    throw new Error(`${name} must be a time such as 2026-12-01, not "${text}"`);
+  return time;
 }
 
 /** Writes `report` to `out`, or prints it without one. */

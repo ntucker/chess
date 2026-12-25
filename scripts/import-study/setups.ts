@@ -8,8 +8,9 @@
  * `--sketches` override those limits. It shares the opportunities report's answer
  * stores under .cache/answers/. Each row links to its set-up in the live app.
  * `--estimate` measures set-ups as the live list does (`estimateSetups`), with
- * its limits (`LIVE_SETUP_LIMITS`) unless `--plies` overrides them, but
- * without Patricia's moves, since Node has no Patricia.
+ * its limits (`LIVE_SETUP_LIMITS`) unless overridden, but without Patricia's
+ * moves, since Node has no Patricia. It plays no lines out, so it refuses
+ * `--setup-moves` and `--line-floor`.
  */
 import { writeFileSync } from 'node:fs';
 
@@ -47,10 +48,10 @@ async function main() {
       side: COLORS,
       band: RATING_GROUPS,
       engines: 'count',
-      'setup-moves': 'limit',
+      'setup-moves': 'whole',
       'our-moves': 'count',
       'board-moves': 'count',
-      plies: 'limit',
+      plies: 'whole',
       'line-floor': 'share',
       sketches: 'limit',
       top: 'limit',
@@ -59,8 +60,8 @@ async function main() {
     },
   });
   const { from: line, side, band = FIND_BAND, engines, top = 30, estimate = false, out } = flags;
-  if (!line || !side) throw new UsageError(USAGE);
-  if (estimate && (flags['setup-moves'] ?? flags['line-floor']) !== undefined)
+  if (line === undefined || !side) throw new UsageError(USAGE);
+  if (estimate && (flags['setup-moves'] !== undefined || flags['line-floor'] !== undefined))
     throw new UsageError(
       `--estimate plays no lines out, so it takes no --setup-moves or --line-floor\n${USAGE}`,
     );

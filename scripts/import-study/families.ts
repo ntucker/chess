@@ -71,9 +71,9 @@ async function main() {
 
   /** A lesson's set-ups, or those `--from` some moves for `--side`: the flags of one don't go with the other. */
   async function sourceAsked(): Promise<Source> {
-    if (lessonId && !from && !side && !engines)
+    if (lessonId && from === undefined && !side && !engines)
       return lessonSource(readLessonFile(lessonFile(lessonId)), band);
-    if (!lessonId && from && side) return movesSource(from, side, band, engines);
+    if (!lessonId && from !== undefined && side) return movesSource(from, side, band, engines);
     throw new UsageError(USAGE);
   }
 }

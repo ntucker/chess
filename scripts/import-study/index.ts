@@ -249,15 +249,12 @@ async function askStats(args: readonly string[]) {
       usage: USAGE,
       names: Infinity,
       known: Object.keys(STUDIES),
-      flags: { refresh: 'maybe text' },
+      flags: { refresh: 'maybe time' },
     },
     args,
   );
-  if (typeof refresh === 'string' && Number.isNaN(Date.parse(refresh)))
-    throw new UsageError(`--refresh=${refresh} is no time\n${USAGE}`);
   // As the store writes times, so they compare as text.
-  const askAgainBefore =
-    refresh && (refresh === true ? new Date() : new Date(refresh)).toISOString();
+  const askAgainBefore = refresh && (refresh === true ? new Date() : refresh).toISOString();
   if (askAgainBefore)
     console.log(
       `refreshing answers from before ${askAgainBefore}; to resume: --refresh=${askAgainBefore}`,

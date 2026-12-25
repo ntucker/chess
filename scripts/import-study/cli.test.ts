@@ -12,12 +12,13 @@ const read = (...args: string[]) =>
         from: 'moves',
         side: ['white', 'black'],
         maia: [1100, 1900],
+        plies: 'whole',
         top: 'limit',
         floor: 'share',
         out: 'path',
         engines: 'count',
         json: 'nothing',
-        refresh: 'maybe text',
+        refresh: 'maybe time',
       },
     },
     args,
@@ -68,9 +69,15 @@ describe('readCommand', () => {
     expect(read('--top', 'Infinity').flags.top).toBe(Infinity);
   });
 
-  it('reads a flag that may take text with or without it, never the next word', () => {
+  it('reads no plies', () => {
+    expect(read('--plies', '0').flags.plies).toBe(0);
+  });
+
+  it('reads a flag that may take a time with or without it, never the next word', () => {
     expect(read('--refresh', 'london')).toEqual({ names: ['london'], flags: { refresh: true } });
-    expect(read('--refresh=2026-12-01').flags.refresh).toBe('2026-12-01');
+    expect(read('--refresh=2026-12-01').flags.refresh).toEqual(new Date('2026-12-01'));
+    const resumed = '2026-12-01T09:30:15.250Z';
+    expect(read(`--refresh=${resumed}`).flags.refresh).toEqual(new Date(resumed));
   });
 
   it.each([
@@ -92,8 +99,12 @@ describe('readCommand', () => {
     ['an empty number', ['--top', ''], '--top must be a whole number'],
     ['a number under 0', ['--top=-1'], '--top must be a whole number'],
     ['part of a row', ['--top', '1.5'], '--top must be a whole number'],
+    ['plies without end', ['--plies', 'Infinity'], '--plies must be a whole number'],
     ['a share over 1', ['--floor', '2'], '--floor must be from 0 to 1'],
     ['an empty share', ['--floor', ''], '--floor must be from 0 to 1'],
+    ['a time that is none', ['--refresh=today'], '--refresh must be a time'],
+    ['an empty time', ['--refresh='], '--refresh must be a time'],
+    ['a day its month does not have', ['--refresh=2026-02-30'], '--refresh must be a time'],
     ['an illegal move', ['--from', '1.e4 e4'], 'Not a legal move here: e4'],
     ['an empty file name', ['--out='], '--out must name a file'],
     ['a file name from a variable that is not set', ['--out', ''], '--out must name a file'],
