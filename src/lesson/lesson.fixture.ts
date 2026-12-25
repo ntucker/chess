@@ -19,7 +19,7 @@ export const quietNote = (place: NotePlace): ShownNote => ({
   givesAway: false,
 });
 
-export const LESSON_FOLDER = join(__dirname, '../../assets/lessons');
+const LESSON_FOLDER = join(__dirname, '../../assets/lessons');
 
 const readLessonFile = (file: string): Lesson => readLesson(JSON.parse(readFileSync(file, 'utf8')));
 

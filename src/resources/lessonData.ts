@@ -1,9 +1,8 @@
 import { readAsset } from '@/files/readAsset';
 
 /**
- * The data in the lesson file `file`, what its `import()` gave: on Android
- * the id of an asset, read and parsed here; on the web the data itself
- * (lessonData.web.ts). metro.transform.js decides which.
+ * The data in a lesson file, from what its `import()` gave: on Android its
+ * asset's id (metro.transform.js).
  */
 export async function lessonData(file: unknown): Promise<unknown> {
   const asset = await readAsset(file as number);

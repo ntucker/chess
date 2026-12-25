@@ -19,8 +19,8 @@
  * (./explain) → name and explain each set-up with AI (./explain/setups) → drop variation names no position carries (./emptyVariations)
  * → count where each mark is judged (./finds) → add popularity →
  * checkLesson → write
- * assets/lessons/<id>.lesson, register it in
- * src/resources/lesson.ts and list it in assets/lessons/index.json.
+ * assets/lessons/<id>.lesson, register it in src/resources/lesson.ts and list
+ * it in assets/lessons/index.json.
  * `caro-kann` names a study listed in studies.ts. With --no-popularity the
  * file is written without counts, replacing any it had, and without finds
  * or any mark's cost and gains (gains are per rating band).

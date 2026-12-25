@@ -6,8 +6,8 @@ const { getDefaultConfig } = require('expo/metro-config');
 
 const config = getDefaultConfig(__dirname);
 // Maia's networks (assets/maia/*.bin) and Stockfish (assets/stockfish: the
-// engine's .wasm and its loader as .txt) ship with the app as assets, and on
-// Android so do the lessons (metro.transform.js makes them modules on the web).
+// engine's .wasm and its loader as .txt) ship with the app as assets, as do the
+// lessons on Android (metro.transform.js).
 config.resolver.assetExts.push('bin', 'wasm', 'txt', 'lesson');
 config.transformerPath = require.resolve('./metro.transform.js');
 // Expo's cache key leaves a custom transformer out, so its edits change the cache's version.
