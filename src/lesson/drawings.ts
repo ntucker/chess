@@ -186,11 +186,9 @@ function targetsOf(idea: Idea): readonly SquareName[] {
  * opponent takes is the learner's.
  */
 function baitSquare(row: OpportunityPreview): SquareName | undefined {
-  const line =
-    row.kind === 'setup'
-      ? row.mistake && [row.mistake]
-      : row.mistake && row.reply && [...(row.led ? [row.led] : []), row.reply];
-  if (!line) return undefined;
+  const mistake = row.kind === 'setup' ? row.mistake : row.mistake ? row.reply : undefined;
+  if (!mistake) return undefined;
+  const line = row.kind === 'guideRow' && row.led ? [row.led, mistake] : [mistake];
   const steps = Array.from(playLine(line, parsePositionKey(row.at)));
   // Short of the whole line, a move wasn't legal.
   const taken = steps.length > line.length ? steps.at(-1)!.move : undefined;

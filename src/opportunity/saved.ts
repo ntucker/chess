@@ -105,9 +105,9 @@ export const estimatedSetup = (
 /**
  * `seed` with its measure (`measureSetup`): while it runs, its lines as far
  * as the answers go, where they show any (a screen's view of it filling
- * in); once `whole`, its lines and the Trapped and Gain they give, none
- * where the measure is no `setup`: its lines trap nothing, or the estimate's
- * mistakes are none by the full searches, which leaves it no lines. Its Set
+ * in); once `whole`, its lines and the Trapped and Gain they give. Both are 0
+ * where that is no `setup`: its lines trap nothing, or by the full searches
+ * none of the estimate's mistakes is one, which leaves it no lines. Its Set
  * up stays the one found, since a measure opens at the set-up.
  */
 export function withMeasure(

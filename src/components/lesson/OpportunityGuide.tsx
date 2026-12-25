@@ -159,17 +159,20 @@ export function OpportunityGuide({
   // A wide panel's guide takes the height it is given, its card scrolling in what's left.
   const wide = density === 'comfortable';
   const fill = wide && styles.fill;
-  const replies = <Section label={`${colorName(opponent)}'s replies`} />;
-  // A measure that found no mistake leaves no lines: there is nothing to hide in Practice either.
-  const noTrap = guide.replies.length ? null : (
-    <Text role="bodySm" tone="secondary" style={styles.noTrap}>
-      No trap here: on a closer look, no likely reply is a mistake.
-    </Text>
+  // Said in Practice too: a guide with no mistake has no answers to hide.
+  const repliesHead = (
+    <>
+      <Section label={`${colorName(opponent)}'s replies`} />
+      {guide.cause ? null : (
+        <Text role="bodySm" tone="secondary" style={styles.noTrap}>
+          No trap here: on a closer look, no likely reply is a mistake.
+        </Text>
+      )}
+    </>
   );
   const rows = practice ? (
     <>
-      {replies}
-      {noTrap}
+      {repliesHead}
       {practice.map((reply) => (
         <BranchRow
           key={reply.id}
@@ -183,8 +186,7 @@ export function OpportunityGuide({
     <>
       <Section label="Get there" />
       <RouteRow guide={guide} here={place.route} onJump={onJump} previewing={previewing} />
-      {replies}
-      {noTrap}
+      {repliesHead}
       {/* Under the section's heading, as the opening list's variations are under its
       opening: depth 1, so the lines under each reply hang from its chevron. */}
       {guide.replies.map((reply) => (
