@@ -5,7 +5,7 @@
  * asked for live, and an opened guide's reply the one its guide counts.
  */
 import { sourceShares } from '@/opportunity/saved';
-import type { LiveShares, ReplySource } from '@/opportunity/walk';
+import type { LiveShares } from '@/opportunity/walk';
 
 import { shownRows } from './guidance';
 import type { ListProps } from './guideList';
@@ -26,20 +26,17 @@ interface SharedRow {
  * The rows a list shows (`shownRows`), each with its share, and the source
  * the list's heading names (`headingTip`): the first own share's, passing
  * over a trap reply's, whose row says its own; else the first share's.
- * `live` are the shares asked for, `shareTip` says whose games the guide
- * counts, and `replyShareTip` whose an opened guide's replies do where not
- * the lesson's.
+ * `live` are the shares asked for, and `shareTip` says whose games a share
+ * counts that names no other source (`sharedBy`).
  */
 export function rowShares({
   live,
   steps,
   shareTip,
-  replyShareTip = shareTip,
   ...list
 }: Parameters<typeof shownRows>[0] &
   Pick<ListProps, 'steps' | 'shareTip'> & {
     readonly live?: LiveShares;
-    readonly replyShareTip?: string;
   }): { readonly rows: readonly SharedRow[]; readonly headingTip: string | undefined } {
   const rows = shownRows(list);
   // The list's candidates, whose shares are of the games at the position.
@@ -47,12 +44,13 @@ export function rowShares({
   const owned = rows.map((row) => ownShare(row, live));
   const showsOwn = offersChoice(owned.filter(({ share }) => share !== undefined).length, guided);
   const shown = rows.map(({ move }, n) => {
-    const { share, from } = owned[n];
     const reply = replyShare(steps?.get(move.uci));
+    const { asked, ...row } = owned[n];
     // A reply's share shows wherever it is listed (how likely the trap is), over a live one, as the guide says it.
-    const own = showsOwn && share !== undefined && !(from && reply !== undefined);
-    if (own) return { own, share, tip: from ? sourceShares(from) : shareTip };
-    return { own, share: reply, tip: reply === undefined ? undefined : replyShareTip };
+    const own = showsOwn && row.share !== undefined && !(asked && reply);
+    const { share, sharedBy } = own ? row : (reply ?? {});
+    const counted = sharedBy ? sourceShares(sharedBy) : shareTip;
+    return { own, share, tip: share === undefined ? undefined : counted };
   });
   const named = shown.find(({ own }) => own) ?? shown.find(({ share }) => share !== undefined);
   return {
@@ -72,9 +70,7 @@ export function rowShares({
  */
 export const asksShares = (rows: readonly Candidate[], steps?: ReadonlyMap<Uci, TrapStep>) =>
   offersChoice(rows.length) &&
-  rows.some(
-    ({ move, share }) => share === undefined && replyShare(steps?.get(move.uci)) === undefined,
-  );
+  rows.some(({ move, share }) => share === undefined && !replyShare(steps?.get(move.uci)));
 
 /**
  * Rows' own shares show where they offer a choice: more than one row has
@@ -82,22 +78,25 @@ export const asksShares = (rows: readonly Candidate[], steps?: ReadonlyMap<Uci, 
  */
 const offersChoice = (shared: number, guided = 0) => shared > 1 || (guided > 1 && shared > 0);
 
+/** A share, and whose replies it counts or estimates where not the lesson's games. */
+type SourcedShare = Pick<Candidate, 'share' | 'sharedBy'>;
+
 /**
- * `row`'s own share at its position, and whose games it counts where not the
- * guide's: where the guide counts none, `live`'s, the shares asked for there
- * (a move missing wasn't played: 0). Where too few games reach the position
+ * `row`'s own share at its position: the guide's, or where the guide has
+ * none, the one of `live`, the shares asked for there (`asked`; a move
+ * missing wasn't played: 0). Where too few games reach the position
  * (`MIN_GAMES`), `live` is Maia's estimate and every row takes it, the
- * guide's counted ones too, so one source ranks them. Example: past the
- * guide, Stockfish's rows take lichess's counts for the opponent's band.
+ * guide's own too, so one source ranks them. Example: past the guide,
+ * Stockfish's rows take lichess's counts for the opponent's band.
  */
 function ownShare(
-  { move, share }: Candidate,
+  { move, share, sharedBy }: Candidate,
   live: LiveShares | undefined,
-): { readonly share?: number; readonly from?: ReplySource } {
-  if (!live || (share !== undefined && live.source.from === 'lichess')) return { share };
-  return { share: live.shares[move.uci] ?? 0, from: live.source };
+): SourcedShare & { readonly asked?: true } {
+  if (!live || (share !== undefined && live.source.from === 'lichess')) return { share, sharedBy };
+  return { share: live.shares[move.uci] ?? 0, sharedBy: live.source, asked: true };
 }
 
-/** The share a trap's reply shows, as its guide counts it (`TrapStep`); undefined for other steps. */
-const replyShare = (step: TrapStep | undefined) =>
-  step?.kind === 'reply' ? step.share : undefined;
+/** The share a trap's reply shows, as its guide counts it (`TrapStep`); none for other steps. */
+const replyShare = (step: TrapStep | undefined): SourcedShare | undefined =>
+  step?.kind === 'reply' && step.share !== undefined ? step : undefined;

@@ -35,6 +35,8 @@ export interface Replies {
   readonly shares: Readonly<Record<Uci, number>>;
   /** The games that reach the position, where the source counts them (lichess); a move's share of them is the games that play it. */
   readonly games?: number;
+  /** `shares` are the estimate standing in for counts of too few games (`repliesAt`), not the run's source's. */
+  readonly estimated?: true;
 }
 
 /**
@@ -253,7 +255,7 @@ export function repliesAt(
   }
   const estimate = answers.estimate(node);
   if (!estimate) ask('estimate', node);
-  return estimate && { ...estimate, games: counted?.games ?? bound };
+  return estimate && { ...estimate, games: counted?.games ?? bound, estimated: true };
 }
 
 /** One move the walk took: between which positions, and its share of the games where it is played (1 for a chosen move). */

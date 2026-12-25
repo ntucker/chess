@@ -39,7 +39,7 @@ export const NARROW_PX = {
   'player-disc-border': 2,
   'evaluation-width': 6,
   /**
-   * A panel's full headline (GameStatus.tsx), down from theme.ts's headingLg,
+   * A panel's full headline (StatusHeadline.tsx), down from theme.ts's headingLg,
    * as free play's; the lesson's draws one short line instead.
    */
   'headline-size': 20,

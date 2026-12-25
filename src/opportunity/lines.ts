@@ -43,6 +43,8 @@ export interface LineReply {
   readonly uci: Uci;
   /** Its share of the band's games here; 0 where no one plays it, or too few games reach the position. */
   readonly share: number;
+  /** `share` is an estimate standing in for the source's counts (`Replies.estimated`). */
+  readonly estimated?: true;
   /**
    * Its weight in the payoff, of the replies walked here: its share, and on
    * the best reply the games of every reply under `Limits.shareFloor` too.
@@ -161,6 +163,7 @@ export function linesFrom(
       const reply: LineReply = {
         uci,
         share: replies.shares[uci] ?? 0,
+        ...(replies.estimated && { estimated: true }),
         weight,
         ...(cost !== undefined && { cost }),
         then: after.turn,

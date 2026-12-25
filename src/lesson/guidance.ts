@@ -281,9 +281,10 @@ export interface Guidance {
    */
   readonly verdicts?: ReadonlyMap<Uci, EngineVerdict>;
   /**
-   * The candidates the list and the board point out as opportunities (a red
-   * dot, and the cost from `verdicts`): the other side's marked mistakes, in
-   * Explore away from the moves that pick the opening. Empty elsewhere.
+   * The moves the list and the board point out as opportunities (a red
+   * dot, and the cost from `verdicts`), in Explore: the other side's marked
+   * mistakes, away from the moves that pick the opening, and the mistakes
+   * `steps` count (`isCountedMistake`). Empty elsewhere.
    */
   readonly opportunities: ReadonlySet<Uci>;
   /**
@@ -655,9 +656,8 @@ export function guidance(input: GuidanceInput): Guidance {
       ? engine.best
       : undefined;
   // Stockfish judges every Explore list's moves, and the board marks what punishes one
-  // previewed or dragged; the list points out opportunities off the moves that pick the opening.
+  // previewed or dragged.
   const verdicts = showsStockfish(mode) ? (engine?.verdicts ?? NO_VERDICTS) : undefined;
-  const pointsOut = explore && !picking;
 
   const acts = cueActs(view, mode, picking);
   const opportunity =
@@ -702,10 +702,7 @@ export function guidance(input: GuidanceInput): Guidance {
     steps: input.steps,
     stepRows: added,
     verdicts,
-    opportunities:
-      pointsOut && !view.learnerToMove
-        ? new Set(view.candidates.filter(({ move }) => move.mistake).map(({ move }) => move.uci))
-        : NO_OPPORTUNITIES,
+    opportunities: explore ? pointedOut(view, picking, input.steps) : NO_OPPORTUNITIES,
     refutation,
     quality: engineMarksShown ? input.quality : undefined,
     trap,
@@ -722,6 +719,18 @@ export function guidance(input: GuidanceInput): Guidance {
     mistakeNotes,
     lineEnded: view.lineEnd !== undefined && newsShown(view, view.lineEnd),
   };
+}
+
+/** `Guidance.opportunities` in Explore: the mistakes the lesson marks, off the learner's turn (their own are traps, not opportunities), and those `steps` count. */
+function pointedOut(
+  view: LessonView,
+  picking: boolean,
+  steps: ReadonlyMap<Uci, TrapStep> | undefined,
+): ReadonlySet<Uci> {
+  const marked =
+    picking || view.learnerToMove ? [] : view.candidates.filter(({ move }) => move.mistake);
+  const counted = [...(steps ?? [])].filter(([, step]) => isCountedMistake(step));
+  return new Set([...marked.map(({ move }) => move.uci), ...counted.map(([uci]) => uci)]);
 }
 
 /**

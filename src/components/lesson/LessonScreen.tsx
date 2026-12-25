@@ -3,7 +3,6 @@ import { use, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { BrowserOnly } from '@/components/BrowserOnly';
-import { StatusHeadline } from '@/components/GameStatus';
 import { haptic } from '@/components/haptics';
 import { NewVersionPage } from '@/components/NewVersion';
 import { OpponentPicker, useOpponentDownload } from '@/components/OpponentPicker';
@@ -13,6 +12,7 @@ import { resetListener } from '@/components/resetListener';
 import { FootnoteLink } from '@/components/FootnoteLink';
 import { LoadingProgram } from '@/components/LoadingProgram';
 import { BoardColumn, BoardColumnPlaceholder, Stage } from '@/components/Stage';
+import { StatusHeadline } from '@/components/StatusHeadline';
 import type { StillGame } from '@/components/StillBoard';
 import { useBackToReview } from '@/components/useBackToReview';
 import { useLongWait } from '@/components/useLongWait';

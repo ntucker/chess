@@ -23,7 +23,7 @@ import { candidateTone } from '@/lesson/drawings';
 import type { ListProps } from '@/lesson/guideList';
 import { shownRows } from '@/lesson/guidance';
 import type { Uci } from '@/lesson/lesson';
-import { isCountedMistake, type TrapStep } from '@/lesson/opportunityGuide';
+import type { TrapStep } from '@/lesson/opportunityGuide';
 import { rowShares } from '@/lesson/rowShares';
 import { bookLabel, type Candidate } from '@/lesson/select';
 import type { LiveShares } from '@/opportunity/walk';
@@ -55,8 +55,6 @@ import { LOADING } from './status';
 import { Icon } from '@/components/Icon';
 
 interface Props extends ListProps {
-  /** Whose replies an opened guide's shares count where not the lesson's (a saved or found set-up's): its reply rows' tip in place of `shareTip`. */
-  readonly replyShareTip?: string;
   /** The shares asked for at the position for rows the guide doesn't count (`rowShares`). */
   readonly live?: LiveShares;
   /** The `rare` rows show. */
@@ -119,7 +117,6 @@ interface Props extends ListProps {
 export function CandidateList({
   heading,
   shareTip,
-  replyShareTip,
   owner,
   position,
   candidates,
@@ -156,7 +153,6 @@ export function CandidateList({
     live,
     steps,
     shareTip,
-    replyShareTip,
   });
   // Every row keeps room for a share once one has one, so the columns line up.
   const shareSlot = rows.some(({ share }) => share !== undefined);
@@ -184,10 +180,7 @@ export function CandidateList({
             added={stepRows.includes(candidate)}
             judged={verdicts !== undefined}
             verdict={verdicts?.get(candidate.move.uci)}
-            opportunity={
-              opportunities.has(candidate.move.uci) ||
-              isCountedMistake(steps?.get(candidate.move.uci))
-            }
+            opportunity={opportunities.has(candidate.move.uci)}
             step={steps?.get(candidate.move.uci)}
             words={words}
             pointed={candidate.move.uci === pointed}
@@ -311,7 +304,7 @@ interface RowFacts {
    */
   readonly judged: boolean;
   readonly verdict?: EngineVerdict;
-  /** The row is an opportunity: one of the list's `opportunities`, or a mistake an opened guide's trap counts. */
+  /** The row is an opportunity: one of the list's `opportunities`. */
   readonly opportunity: boolean;
   /** What its move does in an opened guide's trap. */
   readonly step?: TrapStep;

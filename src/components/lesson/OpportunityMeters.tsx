@@ -3,7 +3,7 @@ import { StyleSheet, View, type ViewStyle } from 'react-native';
 
 import { finePercent, fineShare } from '@/analysis/quality';
 import { type Color, colorName, opposite } from '@/game/replay';
-import type { SetupOpportunity } from '@/lesson/opportunities';
+import type { MeterValues } from '@/lesson/opportunities';
 import { fonts } from '@/theme/theme';
 
 /** After a move whose punishment mates (the gain column's tip says so). */
@@ -64,23 +64,6 @@ type Meter = (typeof COLUMNS)[number]['meter'];
 
 /** The gain meter's full width: knowing the punishment adds this much expected score. */
 const FULL_GAIN = 0.3;
-
-/** What an opportunity's meters read, each where measured. */
-export interface MeterValues {
-  /** Set up: how often the learner's games get there. */
-  readonly reach?: number;
-  /** Trapped: how often the opponent then errs. */
-  readonly share?: number;
-  /** Gain: what each time adds to the learner's winning chances. */
-  readonly gain?: number;
-}
-
-/** A measured set-up's meters (`lessonOpportunities`), or none where the list has no row for it. */
-export const setupMeters = (setup: SetupOpportunity | undefined): MeterValues => ({
-  reach: setup?.reach,
-  share: setup?.trapped,
-  gain: setup?.gain,
-});
 
 /**
  * The three meters (`COLUMNS`), each its number over its bar, `meter` sizing
