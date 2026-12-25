@@ -24,7 +24,7 @@ import { lessonView } from '@/lesson/view';
 import type { useLichessShares } from '@/lichess/useLichessShares';
 
 import { type LessonScreenModel, useLessonScreen } from './useLessonScreen';
-import { playedLesson, type SavedSetup, type SavedSetups } from '@/opportunity/saved';
+import { playedLesson, type SavedSetup, type SavedSetups, sourceShares } from '@/opportunity/saved';
 import type { Setup } from '@/opportunity/setups';
 import type { SetupMeasureRun, SetupRun } from '@/opportunity/useFinder';
 import { keepMeasure } from '@/resources/savedSetups';
@@ -332,6 +332,7 @@ describe('useLessonScreen', () => {
       expect(opened.guide).toMatchObject({ key, entering: { san: 'd6' } });
       expect(opened.meters).toEqual({ reach: 0.4, share: 0.05, gain: 0.5 });
       expect(opened.bookmark?.tip).toBe('Remove from saved');
+      expect(shown().moves!.replyShareTip).toBe(sourceShares(SEED.source));
       expect(mockUseMeasure).toHaveBeenLastCalledWith(
         expect.objectContaining({ line: SEED.line, source: SEED.source }),
       );

@@ -602,8 +602,9 @@ describe('CandidateList', () => {
       label:
         'Bb4+, Book move, Stockfish: Best move, Played in the game, sharp, Leads to a trap, ' +
         'then set up in 20% of games, 60% of games, seen',
+      // Nothing between the book move's sentence and the chance's: the label says the verdict and where it was played.
       hint: expect.stringMatching(
-        /^Shows this move on the board\. Book move: .*\. .*set.*\. Percentages: who plays each move$/,
+        /^Shows this move on the board\. Book move: the guide's own move\. After this move: .*\. Percentages: who plays each move$/,
       ),
     });
   });

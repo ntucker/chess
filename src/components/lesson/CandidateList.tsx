@@ -537,7 +537,7 @@ interface RowPart {
   readonly shows: ReactNode;
   /** What it means, in a tooltip. */
   readonly tip?: string;
-  /** What the row's label says of it; the row's hint adds the `tip` where that says something else. */
+  /** What the row's label says of it. Where that is all the `tip` says, make them equal, so the row's hint doesn't repeat it. */
   readonly spoken?: string;
 }
 
@@ -633,6 +633,7 @@ function partsBeside({
       tip: qualityTip(book),
       spoken: qualityLooks[book].name,
     },
+    // Always there: with no verdict, its label still says a top move or a cost.
     {
       key: 'verdict',
       shows: verdict ? (

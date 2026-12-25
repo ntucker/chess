@@ -106,6 +106,18 @@ describe('asksShares', () => {
     expect(asksShares([counted(nf6, 0.6), d5])).toBe(true);
   });
 
+  it('asks only where the answer would show', () => {
+    const lone = { candidates: [counted(nf6, 0.6)], engineBest: d5, stepRows: [], rare: [] };
+    const rows = [...lone.candidates, d5];
+    const shares = (live?: LiveShares) =>
+      rowShares({ ...lone, rareShown: false, live, steps: undefined, shareTip: 'guide' }).rows.map(
+        ({ share }) => share,
+      );
+    expect(asksShares(rows)).toBe(true);
+    expect(shares()).toEqual([undefined, undefined]);
+    expect(shares(lichess)).toEqual([0.6, 0]);
+  });
+
   it('asks nothing for a lone row, or where every row has a share', () => {
     expect(asksShares([nf6])).toBe(false);
     expect(asksShares([counted(nf6, 0.6), counted(d5, 0.4)])).toBe(false);

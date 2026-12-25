@@ -9,7 +9,7 @@ import { guidance, stepRows } from './guidance';
 import { guideList, listProps } from './guideList';
 import { rowMarks } from './marks';
 import type { TrapStep } from './opportunityGuide';
-import { engineCandidates } from './select';
+import { engineCandidates, shareSource } from './select';
 import { lessonView } from './view';
 
 const EVEN = { score: 0.5, pawns: 0 };
@@ -145,11 +145,12 @@ describe('guideList', () => {
 
 describe('listProps', () => {
   const stepsHeading = { heading: 'Their traps', owner: undefined };
-  /** What Explore lists after `line`, with `top` as Stockfish's moves. */
+  /** What Explore lists after `line`, with `top` as Stockfish's moves, `marked` in place of what `guidance` marks. */
   const propsAt = (
     line: string[],
     top: string[],
     rest: Partial<Parameters<typeof guidance>[0]> = {},
+    marked: Partial<ReturnType<typeof guidance>> = {},
   ) => {
     const view = viewAt(line);
     const words = candidateWords({
@@ -166,14 +167,17 @@ describe('listProps', () => {
       top.map((uci) => ({ uci, evaluation: EVEN })),
     );
     return listProps({
-      shown: guidance({
-        view,
-        mode: 'explore',
-        switches: SWITCHES,
-        picking: false,
-        engine: { best, final: true, top: rows, verdicts: new Map() },
-        ...rest,
-      }),
+      shown: {
+        ...guidance({
+          view,
+          mode: 'explore',
+          switches: SWITCHES,
+          picking: false,
+          engine: { best, final: true, top: rows, verdicts: new Map() },
+          ...rest,
+        }),
+        ...marked,
+      },
       words,
       stepsHeading,
       lesson: SAMPLE,
@@ -190,7 +194,6 @@ describe('listProps', () => {
     const line = uciLine(...ADVANCE, 'Bf5');
     const list = propsAt(line, [uci(...ADVANCE, 'Bf5', 'h3')])!;
     expect(list).toMatchObject({ heading: 'likely replies', engineBest: { san: 'h3' } });
-    expect(list.main).toBe(list.candidates.find(({ move }) => move.uci === list.main?.move.uci));
   });
 
   it("past the guide's moves lists Stockfish's alone, its best the main one", () => {
@@ -199,6 +202,20 @@ describe('listProps', () => {
     expect(list.candidates.map(({ san }) => san)).toEqual(['Nf3', 'Bd3']);
     expect(list.main).toBe(list.candidates[0]);
     expect(list.engineBest).toBeUndefined();
+  });
+
+  it("carries what `guidance` marks among the guide's moves, and whose games their shares count", () => {
+    const { candidates } = viewAt(ADVANCE_LINE);
+    // Not the list's first move, which it could be by its order alone.
+    const shown = {
+      main: candidates[1],
+      opportunities: new Set([candidates[0].move.uci]),
+    };
+    const list = propsAt(ADVANCE_LINE, [], {}, shown)!;
+    expect(list.main).toBe(shown.main);
+    expect(list.opportunities).toBe(shown.opportunities);
+    expect(list.shareTip).toBe(shareSource(SAMPLE, 1500));
+    expect(list.shareTip).toBeDefined();
   });
 
   it("heads the opportunities' rows alone with `stepsHeading`, and lists nothing without any", () => {
