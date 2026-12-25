@@ -200,10 +200,11 @@ export interface EngineVerdict {
    */
   readonly refutation?: string;
   /**
-   * Judged by a search that no longer lists the move, shown until it is
-   * judged again (`useRowVerdicts`).
+   * An early look, shown until the move is judged as its label is
+   * (`labelMove`): judged by a search of only some moves, or by a depth of
+   * the position's own that later ones no longer list (`useRowVerdicts`).
    */
-  readonly stale?: true;
+  readonly provisional?: true;
 }
 
 /**
@@ -213,12 +214,10 @@ export interface EngineVerdict {
  * expected score it gives away for `mover` (`moveLoss`), and, once `before`
  * is final, the reply that punishes it where `after` names one. `before` may
  * still be deepening: a move it lists is judged as it stands. A move it
- * doesn't list is judged by `own`, its analysis from a search of the moves
- * `before` leaves out (`useMoveAnalyses`), so a list's rows compare from one
- * position; or, until that is final, by `after`, the final analysis of the
- * position it leads to; or, without one, by `own` as it stands. Undefined
- * while it has neither. A move's label never reads `own` (`labelMove`), so
- * the two can differ for a move `before` doesn't list.
+ * doesn't list is judged by `after`, the final analysis of the position it
+ * leads to, as its label is; or, until there is one, by `own`, its analysis
+ * from a search of only some moves (`useMoveAnalyses`), which makes it
+ * `provisional`. Undefined while it has neither.
  */
 export function engineVerdict(
   before: Analysis,
@@ -229,14 +228,16 @@ export function engineVerdict(
   own?: Analysis,
 ): EngineVerdict | undefined {
   // `own`'s line, like `after`'s first, is how the position the move leads to stands.
-  const judged = judgement(before, isFinal(own) ? own : (after ?? own), uci, mover);
+  const judged = judgement(before, after ?? own, uci, mover);
   if (!judged) return undefined;
+  const provisional = !after && !before.lines.some((line) => line.uci === uci);
   const punished = isFinal(before) ? refutation(judged.quality, after, mover) : undefined;
   return {
     quality: judged.quality,
     change: moveChange(before.lines[0].evaluation, judged.evaluation, learner),
     loss: judged.loss,
     ...(punished && { refutation: punished }),
+    ...(provisional && { provisional }),
   };
 }
 

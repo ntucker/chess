@@ -275,20 +275,21 @@ describe('engineVerdict', () => {
     });
   });
 
-  it('judges an unlisted move by its own analysis once final, and by where it leads until then', () => {
+  it('judges an unlisted move by its own analysis only until where it leads is searched', () => {
     const own = analysis(['a7a6', 0.68, 2.4]);
     const after = analysis(['e2e4', 0.8, 4], ['d2d4', 0.6, 1]);
     const verdict = (from?: Analysis, to?: FinalAnalysis) =>
       engineVerdict(before, to, 'a7a6', 'black', 'black', from);
-    expect(verdict({ ...own, final: false })).toMatchObject({ quality: 'mistake' });
-    // Where it leads is a blunder: a verdict that stands, unlike a search still deepening.
-    expect(verdict({ ...own, final: false }, after)).toMatchObject({ quality: 'blunder' });
-    expect(verdict(own, after)).toEqual({
+    expect(verdict({ ...own, final: false })).toEqual({
       quality: 'mistake',
       change: { label: '\u22122.1', description: '2.1 pawns worse for you' },
       loss: expect.closeTo(0.15),
-      refutation: 'e2e4',
+      provisional: true,
     });
+    // Final or not, it says nothing once where the move leads does, as the move's label reads.
+    expect(verdict(own, after)).toEqual(verdict(undefined, after));
+    expect(verdict(own, after)).toMatchObject({ quality: 'blunder', refutation: 'e2e4' });
+    expect(verdict(own, after)).not.toHaveProperty('provisional');
   });
 
   it('never judges an unlisted move better than the last move listed', () => {

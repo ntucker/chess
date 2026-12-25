@@ -60,8 +60,8 @@ interface RankedSearch {
 
 /**
  * Stockfish's search of `only` some moves of a position, ranking them all
- * (`WatchOptions.only`): how it judges a list's rows its own search doesn't
- * rank (`useRowVerdicts`). Made by `movesSearch`. It keeps a
+ * (`WatchOptions.only`): its early look at a list's rows its own search
+ * doesn't rank (`useRowVerdicts`). Made by `movesSearch`. It keeps a
  * `PositionAnalysis` for each move, never one for them all, so a move keeps
  * what it was judged whichever others a list shows with it.
  */
@@ -69,6 +69,14 @@ export interface MovesSearch {
   readonly engine: 'stockfish';
   readonly only: readonly string[];
 }
+
+/**
+ * How many positions a `MovesSearch` visits: half the app's budget
+ * (`APP_SEARCH`), since where each move leads is searched in full after it.
+ * Of 71 moves in 34 lesson positions, 7 got another label then; with the
+ * whole budget, 6 did.
+ */
+const MOVES_NODES = 1_000_000;
 
 /** The search of `moves` (UCI, legal, at least one) alone, the same whatever their order. */
 export const movesSearch = (moves: readonly string[]): MovesSearch => ({
@@ -166,7 +174,7 @@ function watchAnalysis(
   const { engine, ...own } = searchParts(search);
   const asked = { ...options, ...own };
   if (engine === 'stockfish' && (!result || own.only))
-    return liteStockfish.watch(line, watcher, asked);
+    return liteStockfish.watch(line, watcher, own.only ? { ...asked, nodes: MOVES_NODES } : asked);
   if (engine === 'patricia' && !result)
     return patricia.watch(line, watcher, { ...asked, nodes: CANDIDATE_NODES });
   let watching = true;

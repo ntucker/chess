@@ -216,7 +216,7 @@ describe('AnalysisManager', () => {
     const search = movesSearch(['h7h6', 'a7a6']);
     controller.subscribe(getAnalysis, search, ['e2e4']);
     await waitForSearch(sent, 'e2e4');
-    expect(sent).toContain('go nodes 2000000 searchmoves a7a6 h7h6');
+    expect(sent).toContain('go nodes 1000000 searchmoves a7a6 h7h6');
     ['h7h6', 'a7a6'].forEach((move, i) =>
       engine.receive(`info depth 12 multipv ${i + 1} score cp ${20 - i} nodes 9000 pv ${move}`),
     );

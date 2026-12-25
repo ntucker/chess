@@ -656,7 +656,6 @@ function useShownTheory({
   const { verdicts, searches } = useRowVerdicts({
     line,
     rows: view ? [...view.candidates, ...stepRows] : NO_ROWS,
-    played: moves[at],
     analysis: before,
     mover: plies[at].turn,
     side: learner,

@@ -208,7 +208,10 @@ describe("useLesson's verdicts on the candidates", () => {
       [...(lesson().guidance.verdicts ?? [])].map(([uci, { quality }]) => [uci, quality]),
     );
 
-  it('judges the candidates the search lists at once, and the others in one more search', async () => {
+  const early = () =>
+    [...(lesson().guidance.verdicts ?? [])].filter(([, v]) => v.provisional).map(([uci]) => uci);
+
+  it('judges the candidates the search lists at once, and the others early, until where each leads', async () => {
     await render(line);
     await labelE5();
     // While the board's own search runs, the moves it lists are judged as it stands, and no
@@ -230,8 +233,14 @@ describe("useLesson's verdicts on the candidates", () => {
     expect(judging()).toEqual([only('c6c5')]);
     await storeOnly(line, [['c6c5', 0.47]]);
     expect(verdicts()).toEqual({ c8f5: 'best', c6c5: 'good' });
+    expect(early()).toEqual(['c6c5']);
+    // Then it settles on the analysis its label reads once it is played.
+    expect(judging()).toEqual([only('c6c5'), after('c6c5')]);
+    await store([...line, 'c6c5'], [['d4c5', 0.52]]);
+    expect(verdicts()).toEqual({ c8f5: 'best', c6c5: 'inaccuracy' });
+    expect(early()).toEqual([]);
     // Every row is judged, and none is a mistake to answer: nothing more to search.
-    expect(judging()).toEqual([only('c6c5')]);
+    expect(judging()).toEqual([only('c6c5'), after('c6c5')]);
   });
 
   it('judges every candidate the search leaves out in the same search', async () => {
@@ -284,7 +293,7 @@ describe("useLesson's verdicts on the candidates", () => {
     expect(verdicts()).toEqual({ c8f5: 'best', c6c5: 'inaccuracy' });
   });
 
-  it('searches where a mistake leads for the reply that punishes it, and keeps its verdict', async () => {
+  it('searches where a mistake leads for its verdict and the reply that punishes it', async () => {
     await render(line);
     await labelE5();
     await store(line, [
@@ -293,10 +302,8 @@ describe("useLesson's verdicts on the candidates", () => {
     ]);
     await storeOnly(line, [['c6c5', 0.62]]);
     expect(searched.at(-1)).toBe(after('c6c5'));
-    const verdict = () => lesson().guidance.verdicts?.get('c6c5');
-    const judged = verdict();
-    expect(judged).toMatchObject({ quality: 'mistake' });
-    // Rated a little otherwise from there, where dxc5 is White's only good reply.
+    expect(verdicts()).toEqual({ c8f5: 'best', c6c5: 'mistake' });
+    // From there it is a blunder, and dxc5 is White's only good reply.
     await store(
       [...line, 'c6c5'],
       [
@@ -304,7 +311,10 @@ describe("useLesson's verdicts on the candidates", () => {
         ['g1f3', 0.5],
       ],
     );
-    expect(verdict()).toEqual({ ...judged, refutation: 'd4c5' });
+    expect(lesson().guidance.verdicts?.get('c6c5')).toMatchObject({
+      quality: 'blunder',
+      refutation: 'd4c5',
+    });
   });
 
   it('judges a candidate the same whether or not the learner stepped into it before', async () => {
@@ -315,13 +325,11 @@ describe("useLesson's verdicts on the candidates", () => {
       ['c8f5', 0.45],
       ['g8f6', 0.46],
     ]);
-    // Until the search of the rows ends, it is judged by where it leads: no sketch replaces that.
+    // Judged by where it leads, as its label is, so no search of the rows starts or replaces that.
     expect(verdicts()).toEqual({ c8f5: 'best', c6c5: 'blunder' });
-    expect(searched.at(-1)).toBe(only('c6c5'));
-    await storeOnly(line, [['c6c5', 0.46]], false, SKETCH_DEPTH);
+    expect(searched).not.toContain(only('c6c5'));
+    await storeOnly(line, [['c6c5', 0.46]]);
     expect(verdicts()).toEqual({ c8f5: 'best', c6c5: 'blunder' });
-    await storeOnly(line, [['c6c5', 0.52]]);
-    expect(verdicts()).toEqual({ c8f5: 'best', c6c5: 'inaccuracy' });
   });
 
   it('judges from a sketch on', async () => {
@@ -336,8 +344,6 @@ describe("useLesson's verdicts on the candidates", () => {
   it('keeps a verdict a deeper depth drops until the move is judged again', async () => {
     await render(line);
     await labelE5();
-    const stale = () =>
-      [...(lesson().guidance.verdicts ?? [])].filter(([, v]) => v.stale).map(([uci]) => uci);
     await store(
       line,
       [
@@ -348,7 +354,7 @@ describe("useLesson's verdicts on the candidates", () => {
       SKETCH_DEPTH,
     );
     expect(verdicts()).toEqual({ c8f5: 'best', c6c5: 'good' });
-    // A deeper depth lists another move in c5's place: c5 keeps its verdict, marked stale.
+    // A deeper depth lists another move in c5's place: c5 keeps its verdict, now provisional.
     await store(
       line,
       [
@@ -358,7 +364,7 @@ describe("useLesson's verdicts on the candidates", () => {
       false,
     );
     expect(verdicts()).toEqual({ c8f5: 'best', c6c5: 'good' });
-    expect(stale()).toEqual(['c6c5']);
+    expect(early()).toEqual(['c6c5']);
     // The search of the rows left out judges it again.
     await store(line, [
       ['c8f5', 0.45],
@@ -367,7 +373,6 @@ describe("useLesson's verdicts on the candidates", () => {
     expect(searched.at(-1)).toBe(only('c6c5'));
     await storeOnly(line, [['c6c5', 0.62]]);
     expect(verdicts()).toEqual({ c8f5: 'best', c6c5: 'mistake' });
-    expect(stale()).toEqual([]);
   });
 
   it('waits for the label of the move the board shows', async () => {
