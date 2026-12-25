@@ -67,16 +67,22 @@ function reviewHeadline(
   >,
   learner: Color,
 ) {
-  if (side?.shown) {
-    const { move, san, failure: error, tryAgain: onRetry } = side.shown;
-    const named = `Your line: ${shownMove(san, move.ply + 1)}.`;
-    if (move.quality) return { title: `${qualityLooks[move.quality].name}.`, detail: named };
-    if (move.status === 'waiting') return { title: 'Checking your line…', detail: named };
+  /** The move to `target`, `named`, whose search gave up. */
+  const noVerdict = (detail: string, target: number) => {
+    const error = failure(target);
     return {
       title: 'No verdict yet.',
-      detail: named,
-      failure: error && { who: 'Stockfish', error, onRetry },
+      detail,
+      failure: error && { who: 'Stockfish', error, onRetry: () => tryAgain(target) },
     };
+  };
+  if (side?.shown) {
+    const { move, san } = side.shown;
+    const shownPly = move.ply + 1;
+    const named = `Your line: ${shownMove(san, shownPly)}.`;
+    if (move.quality) return { title: `${qualityLooks[move.quality].name}.`, detail: named };
+    if (move.status === 'waiting') return { title: 'Checking your line…', detail: named };
+    return noVerdict(named, shownPly);
   }
   const move = ply > 0 ? moves[ply - 1] : undefined;
   const waiting = moves.filter(({ status }) => status === 'waiting').length;
@@ -90,14 +96,7 @@ function reviewHeadline(
   }
   const named = shownMove(plies[ply].move?.san, ply);
   if (move.status === 'waiting') return coming;
-  if (move.status === 'failed') {
-    const error = failure(ply);
-    return {
-      title: 'No verdict yet.',
-      detail: named,
-      failure: error && { who: 'Stockfish', error, onRetry: () => tryAgain(ply) },
-    };
-  }
+  if (move.status === 'failed') return noVerdict(named, ply);
   return (
     momentHeadline(retried, move, ply, named) ?? {
       title: `${qualityLooks[move.quality].name}.`,

@@ -58,6 +58,13 @@ export interface ReviewScreen {
 export const sideAt = ({ board }: Pick<ReviewScreen, 'board'>) =>
   typeof board === 'object' ? board.side : undefined;
 
+/**
+ * The side line the review offers, its moves off the game's position at `ply`: the one the board
+ * shows, or the one kept from the game's position shown, where the learner can go back onto it.
+ */
+export const offeredLine = (screen: Pick<ReviewScreen, 'ply' | 'board' | 'lines'>) =>
+  !screen.board || sideAt(screen) !== undefined ? screen.lines.get(screen.ply) : undefined;
+
 export type ReviewAction =
   /** Starts the review afresh if `game` is another game than the one reviewed. */
   | { readonly type: 'review'; readonly game: string; readonly ply?: number }

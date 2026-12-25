@@ -30,7 +30,6 @@ import type { ReviewQuality } from '@/analysis/quality';
 import { Notation } from '@/components/Notation';
 import { QualityBadge } from '@/components/QualityBadge';
 import { useSvgId } from '@/components/useSvgId';
-import type { Analysis } from '@/evaluation/evaluation';
 import { type Color, opposite, shownMove } from '@/game/replay';
 import {
   type GraphMark,
@@ -43,15 +42,17 @@ import {
   unreadSpans,
 } from '@/review/graph';
 import { shownQuality } from '@/review/review';
+import type { ShownReview } from '@/review/shown';
 import type { Review } from '@/review/useReview';
 import { graphColors } from '@/theme/graphColors';
 import { qualityLooks } from '@/theme/moveQuality';
 
-/** What the graph shows of a review (`useReview`); any analyses will do, so the gallery can make them up. */
-export type GraphView = { readonly analyses: readonly (Analysis | undefined)[] } & Pick<
-  Review,
-  'plies' | 'ply' | 'moves' | 'book' | 'moments' | 'goto'
->;
+/** What the graph shows of a review (`shownReview`), and going to a move. */
+export type GraphView = Pick<
+  ShownReview,
+  'plies' | 'ply' | 'moves' | 'analyses' | 'book' | 'moments'
+> &
+  Pick<Review, 'goto'>;
 
 interface Props {
   readonly review: GraphView;

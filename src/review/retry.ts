@@ -232,7 +232,7 @@ export function momentAt({
     canRetry: practice && !!answer && board !== 'retry',
     answer,
     revealed,
-    hidden: revealed ? undefined : hiddenUntil(move, leftAt, before),
+    hidden: hiddenUntil(move, { learner, leftAt, before, revealed }),
     tries,
     searching: searching === -1 ? undefined : searching,
     board,
@@ -258,18 +258,34 @@ const arrowBeside = (game: Uci | undefined, played: Uci) =>
 export type HiddenUntil = 'until retry' | 'until found' | 'until judged';
 
 /**
- * Until when the learner's `move` hides the other moves from its position in Practice, while the
- * answer there hasn't been shown; `before` is that position's final analysis. None at a fine move.
+ * Until when the game's `move` hides the other moves from its position: none for the opponent's,
+ * a fine one, or once the answer there is `revealed`, as it always is outside Practice. `before`
+ * is that position's final analysis.
  */
 export function hiddenUntil(
   move: ReviewMove,
-  leftAt: number | undefined,
-  before: FinalAnalysis | undefined,
+  {
+    learner,
+    leftAt,
+    before,
+    revealed,
+  }: Pick<MomentOf, 'learner' | 'leftAt'> & {
+    readonly before: FinalAnalysis | undefined;
+    readonly revealed: boolean;
+  },
 ): HiddenUntil | undefined {
+  if (revealed || move.mover !== learner) return undefined;
   // A move not judged yet may turn out one to retry.
   if (!retries(move, leftAt)) return move.status === 'waiting' ? 'until judged' : undefined;
   return before ? 'until retry' : 'until judged';
 }
+
+/**
+ * `until`, the reason a move of the game hides its position's other moves, as any other move from
+ * that position gives it: the retry is at the game's move, not there.
+ */
+export const hiddenElsewhere = (until: HiddenUntil): HiddenUntil =>
+  until === 'until retry' ? 'until found' : until;
 
 /** A moment with nothing to retry. */
 const NOTHING = { canRetry: false, revealed: false, tries: [] } as const;
