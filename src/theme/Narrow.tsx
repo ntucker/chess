@@ -295,8 +295,7 @@ export function useKeepInView() {
 /**
  * The ref and `onLayout` of a row that comes into view as it appears, then
  * stays there as `useKeepInView` keeps one: a later layout shows it again only
- * until the learner scrolls. It waits for its layout, not an effect: natively
- * an effect may run before its boxes are measured.
+ * until the learner scrolls.
  */
 export function useAppearInView() {
   const keeper = use(RowKeeper);

@@ -64,7 +64,7 @@ function pane(edge: number, height: number, late = false, onScroll?: (y: number)
   return { view, row };
 }
 
-// A native keeper asks for a scroll again a frame later.
+// A native keeper asks for a scroll again a frame later, and takes no scroll for the learner's until then.
 beforeEach(() => {
   jest.useFakeTimers();
 });
