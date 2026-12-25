@@ -9,6 +9,7 @@ import { parseArgs } from 'node:util';
 import type { Chess } from 'chessops/chess';
 
 import { lineSans, numberedLine, parseMoves } from '@/game/replay';
+import { isDate } from '@/lesson/check';
 import type { Uci } from '@/lesson/lesson';
 
 /** What a flag can take, and the value it then has. */
@@ -141,9 +142,7 @@ const numberIn = (text: string) => (text.trim() ? Number(text) : NaN);
 
 function timeIn(name: string, text: string): Date {
   const time = new Date(text);
-  // `Date` reads February 30 as March 2.
-  const day = text.slice(0, 10);
-  if (Number.isNaN(time.getTime()) || !new Date(day).toJSON()?.startsWith(day))
+  if (Number.isNaN(time.getTime()) || !isDate(text.slice(0, 10)))
     throw new Error(`${name} must be a time such as 2026-12-01, not "${text}"`);
   return time;
 }

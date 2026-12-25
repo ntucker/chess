@@ -368,7 +368,7 @@ function checkPopularity(lesson: Lesson, report: Report) {
 }
 
 /** Whether `text` is a date as ISO 8601 writes it, like `2026-12-14`. */
-const isDate = (text: string) =>
+export const isDate = (text: string) =>
   /^\d{4}-\d\d-\d\d$/.test(text) &&
   !Number.isNaN(Date.parse(text)) &&
   new Date(text).toISOString().startsWith(text);

@@ -48,10 +48,11 @@ async function main() {
       side: COLORS,
       band: RATING_GROUPS,
       engines: 'count',
+      // Not a 'limit': positions can repeat, so without an end these two may never stop.
       'setup-moves': 'whole',
+      plies: 'whole',
       'our-moves': 'count',
       'board-moves': 'count',
-      plies: 'whole',
       'line-floor': 'share',
       sketches: 'limit',
       top: 'limit',

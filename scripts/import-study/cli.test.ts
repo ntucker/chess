@@ -69,7 +69,7 @@ describe('readCommand', () => {
     expect(read('--top', 'Infinity').flags.top).toBe(Infinity);
   });
 
-  it('reads no plies', () => {
+  it('reads a limit of 0', () => {
     expect(read('--plies', '0').flags.plies).toBe(0);
   });
 
@@ -104,6 +104,7 @@ describe('readCommand', () => {
     ['an empty share', ['--floor', ''], '--floor must be from 0 to 1'],
     ['a time that is none', ['--refresh=today'], '--refresh must be a time'],
     ['an empty time', ['--refresh='], '--refresh must be a time'],
+    ['a day cut short', ['--refresh=2026-12-'], '--refresh must be a time'],
     ['a day its month does not have', ['--refresh=2026-02-30'], '--refresh must be a time'],
     ['an illegal move', ['--from', '1.e4 e4'], 'Not a legal move here: e4'],
     ['an empty file name', ['--out='], '--out must name a file'],
