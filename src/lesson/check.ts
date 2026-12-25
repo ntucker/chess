@@ -28,7 +28,6 @@ import {
   MOVE_START,
   parsePosition,
   parsePositionKey,
-  playMove,
   positionKey,
   recordedMove,
   takenRole,
@@ -69,7 +68,7 @@ import {
 import { needsBookMove } from './cleanRun';
 import { isGuideLine, mistakeLine } from './mistakes';
 import { setupBoards } from './opportunities';
-import { guideMove, isMetReply } from './select';
+import { guideMove, isMetReply, offGuide } from './select';
 import { nestsAt } from './setupTree';
 import { thinInSomeBand } from './share';
 import {
@@ -652,16 +651,6 @@ export const verdictProblem = (
   move: LessonMove,
   verdict: Exclude<Mistake['verdict'], undefined>,
 ) => trapProblem(pos, mistakeLine(lesson, positionKey(pos), move), verdict);
-
-/** The index of the first of `moves` from `pos` that isn't a guide move where it is played, if any. */
-export function offGuide(lesson: Lesson, pos: Chess, moves: readonly Uci[]): number | undefined {
-  const at = pos.clone();
-  for (const [n, uci] of moves.entries()) {
-    if (!guideMove(lesson, positionKey(at), uci)) return n;
-    playMove(at, uci);
-  }
-  return undefined;
-}
 
 const MOVE = new RegExp(String.raw`${MOVE_START}${WRITTEN_MOVE}${MOVE_END}`, 'g');
 /** Four moves with only whitespace between them: a line in notation, like `7.Nxd4 Nc5 8.Bc4 Nbd7`. */
