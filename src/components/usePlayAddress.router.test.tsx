@@ -46,6 +46,11 @@ describe('usePlayAddress', () => {
     expect([moves(), latest.side]).toEqual([uciLine('e4', 'c6'), 'black']);
   });
 
+  it('reads a repeated param as its first', async () => {
+    await open('/play?moves=e2e4 c7c6&moves=d2d4&side=black&side=white');
+    expect([moves(), latest.side]).toEqual([uciLine('e4', 'c6'), 'black']);
+  });
+
   it('plays on from the review over it: Back returns to the review, then to the game reviewed', async () => {
     await open('/play');
     await play('e2e4', 'e7e5');

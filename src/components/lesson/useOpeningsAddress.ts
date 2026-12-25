@@ -1,35 +1,14 @@
-import { useLocalSearchParams, useRoute, useRouter } from 'expo-router';
+import { useRoute, useRouter } from 'expo-router';
 import { useNavigationState } from 'expo-router/react-navigation';
 
 import type { BackStep } from '@/components/BackButton';
-import type { OriginParams } from '@/review/address';
-
-/**
- * An address's params, as the URL has them: a lesson's id, and a variation to
- * open or moves to start from, maybe shown at an earlier move and, at the
- * start, from a side, and maybe played elsewhere (`positionHref`). A type, as
- * `useLocalSearchParams` takes no interface.
- */
-export type OpeningsParams = OriginParams & {
-  readonly id?: string;
-  readonly variation?: string;
-  /** The moves (UCI, separated by spaces) the game starts having played: "Play on from here". */
-  readonly moves?: string;
-  /** The move of `moves` the game is shown at, when not their last: a shared position. */
-  readonly ply?: string;
-  /** The side the game is played from, at the start (a lesson's address has its own). */
-  readonly side?: string;
-  /**
-   * The opportunity the learner opened from the list (its row's `next`
-   * position key), with `moves` the game it shows: Back returns to the game before it.
-   */
-  readonly opportunity?: string;
-};
+import { firstParams, type RawParams, useFirstParams } from '@/components/searchParams';
+import { OPENINGS_PARAMS } from '@/review/address';
 
 /** A route as far as the address needs it. */
 interface Route {
   readonly key?: string;
-  readonly params?: OpeningsParams;
+  readonly params?: RawParams<(typeof OPENINGS_PARAMS)[number]>;
   readonly state?: Routes;
 }
 
@@ -66,22 +45,10 @@ export function focusedRoute(root: Routes, key: string): Route | undefined {
 export function useOpeningsAddress() {
   const { key } = useRoute();
   const route = useNavigationState((root) => focusedRoute(root, key));
-  const url = useLocalSearchParams<OpeningsParams>();
-  const {
-    id,
-    variation,
-    moves,
-    ply,
-    side,
-    opportunity,
-    white,
-    black,
-    from,
-    result,
-  }: OpeningsParams = route ? (route.params ?? {}) : url;
+  const url = useFirstParams(OPENINGS_PARAMS);
   return {
     entry: route?.key,
-    params: { id, variation, moves, ply, side, opportunity, white, black, from, result },
+    params: route ? firstParams(OPENINGS_PARAMS, route.params ?? {}) : url,
   };
 }
 

@@ -18,32 +18,18 @@ import {
   addressPlayed,
   addressPly,
   addressSide,
+  type OpeningsParams,
   opportunityHref,
   type PlayedGame,
+  START_PARAMS,
 } from '@/review/address';
 import { LessonIndexContext, type LessonId } from '@/resources/lesson';
 import { useSettings, useSettingsDispatch } from '@/settings/SettingsProvider';
 import type { Color } from '@/game/replay';
 
-import type { OpeningsParams } from './useOpeningsAddress';
-
 /** An address (`OpeningsParams`) with its lesson checked: `/` or a lesson. */
 export type Address = Omit<OpeningsParams, 'id'> & { readonly address?: LessonId };
-/**
- * The params of an address that say where the game starts and whose game it
- * is, which a set clears unless it names them. Not `opportunity`, which
- * names the entry: a set or a change of lesson keeps it.
- */
-export const START_PARAMS = [
-  'variation',
-  'moves',
-  'ply',
-  'side',
-  'white',
-  'black',
-  'from',
-  'result',
-] as const;
+
 const sameAddress = (a: Address, b: Address) =>
   a.address === b.address && START_PARAMS.every((param) => a[param] === b[param]);
 

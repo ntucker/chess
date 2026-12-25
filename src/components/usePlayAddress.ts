@@ -1,14 +1,12 @@
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { useEffect, useReducer, useState } from 'react';
 
 import { useInBrowser } from '@/components/BrowserOnly';
+import { useFirstParams } from '@/components/searchParams';
 import { gameReducer, startGame } from '@/game/game';
 import type { Color } from '@/game/replay';
 import { sameLine } from '@/lesson/openings';
 import { addressMoves, addressSide } from '@/review/address';
-
-/** The free-game page's params, as the URL has them. A type, as `useLocalSearchParams` takes no interface. */
-type Params = { readonly moves?: string; readonly side?: string };
 
 /**
  * The free-game page's game and side, kept in step with its address, which
@@ -20,10 +18,10 @@ type Params = { readonly moves?: string; readonly side?: string };
  */
 export function usePlayAddress() {
   const router = useRouter();
-  const params = useLocalSearchParams<Params>();
+  const params = useFirstParams(['moves', 'side']);
   // The static export knows no address: the first render in the browser
   // starts empty as it did, and the address's game follows at once.
-  const address: Params = useInBrowser() ? params : {};
+  const address: typeof params = useInBrowser() ? params : {};
   const named = addressMoves(address.moves);
   // The side of the game on the board, which the next game keeps.
   const [side, setSide] = useState<Color>(addressSide(address) ?? 'white');

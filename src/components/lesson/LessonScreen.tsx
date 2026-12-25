@@ -21,6 +21,7 @@ import { usePages } from '@/components/usePages';
 import { NewVersionError } from '@/files/newVersion';
 import { getLesson, isLessonId, LessonIndexContext } from '@/resources/lesson';
 import { getProgress } from '@/resources/progress';
+import type { OpeningsParams } from '@/review/address';
 import { DEFAULT_SETTINGS } from '@/settings/settings';
 import { useLayout } from '@/theme/Narrow';
 
@@ -32,7 +33,7 @@ import { LessonSettings } from './LessonSettings';
 import { LOADING, OPENINGS_TITLE } from './status';
 import { SourceCredits } from './SourceCredits';
 import { type LessonScreenInput, useLessonScreen } from './useLessonScreen';
-import { type OpeningsParams, useBackFromOpportunity } from './useOpeningsAddress';
+import { useBackFromOpportunity } from './useOpeningsAddress';
 import { type Address, startOf, useOpeningsGame } from './useOpeningsGame';
 
 /**

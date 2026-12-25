@@ -9,7 +9,7 @@ import {
 
 import { hoversControl } from '@/board/pointer';
 import { reload } from '@/files/newVersion';
-import { describeOpponent } from '@/opponent/opponent';
+import { describeOpponent, opponentEngine } from '@/opponent/opponent';
 import { type DownloadFailure, useFullStockfishDownload } from '@/resources/download';
 import { useSettings } from '@/settings/SettingsProvider';
 import { OUTDATED_NEEDS } from '@/stockfish/fullFiles';
@@ -149,7 +149,7 @@ export function OpponentPicker() {
           );
         }}
       </Pressable>
-      {opponent === 'stockfish-full' ? <FullStockfishFailure /> : null}
+      {opponentEngine(opponent).engine === 'stockfish-full' ? <FullStockfishFailure /> : null}
       <Popover.Root
         open={opened !== undefined}
         onOpenChange={(isOpen) => {
@@ -191,7 +191,7 @@ export function OpponentPicker() {
 export function useOpponentDownload(): DiscDownload | undefined {
   const { opponent } = useSettings();
   const download = useFullStockfishDownload();
-  return opponent === 'stockfish-full' && download && !download.failure
+  return opponentEngine(opponent).engine === 'stockfish-full' && download && !download.failure
     ? { label: 'Full Stockfish', percent: download.percent }
     : undefined;
 }

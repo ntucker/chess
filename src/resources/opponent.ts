@@ -5,13 +5,7 @@ import { useEffect } from 'react';
 import { useInFront } from '@/context/inFront';
 import type { Analysis } from '@/evaluation/evaluation';
 import type { GameOpponent } from '@/game/game';
-import {
-  describeOpponent,
-  isMaia,
-  isPatricia,
-  type Opponent,
-  PATRICIA_STEPS,
-} from '@/opponent/opponent';
+import { describeOpponent, type Opponent, opponentEngine } from '@/opponent/opponent';
 import { patricia } from '@/patricia/engine';
 import { fullStockfish } from '@/stockfish/engine';
 
@@ -46,11 +40,17 @@ export async function fetchOpponentMove(
   opponent: Opponent,
   line: readonly string[],
 ): Promise<string> {
-  if (isMaia(opponent)) return ctrl.fetchIfStale(getMaiaMove, opponent, line);
-  if (isPatricia(opponent))
-    return ctrl.fetchIfStale(getPatriciaMove, PATRICIA_STEPS[opponent].nodes, line);
-  if (opponent === 'stockfish-full') return ctrl.fetchIfStale(getFullStockfishMove, line);
-  return bestMove(await ctrl.fetchIfStale(getAnalysis, 'stockfish', line));
+  const plays = opponentEngine(opponent);
+  switch (plays.engine) {
+    case 'maia':
+      return ctrl.fetchIfStale(getMaiaMove, plays.rating, line);
+    case 'patricia':
+      return ctrl.fetchIfStale(getPatriciaMove, plays.nodes, line);
+    case 'stockfish':
+      return bestMove(await ctrl.fetchIfStale(getAnalysis, 'stockfish', line));
+    case 'stockfish-full':
+      return ctrl.fetchIfStale(getFullStockfishMove, line);
+  }
 }
 
 /** The first line's move of an engine's final analysis. */
@@ -102,9 +102,11 @@ export function useWarmOpponent(opponent: Opponent | undefined) {
   // An effect, not useFetch, which fetches during render: the web export
   // pre-renders screens and must not start an engine.
   useEffect(() => {
-    if (!inFront || opponent === undefined || !isMaia(opponent)) return;
+    if (!inFront || opponent === undefined) return;
+    const plays = opponentEngine(opponent);
+    if (plays.engine !== 'maia') return;
     // Unawaited, a failure is only stored, and Maia's move asks again
     // (getMaiaMove's failures go stale at once).
-    ctrl.fetchIfStale(getMaiaMove, opponent, []);
+    ctrl.fetchIfStale(getMaiaMove, plays.rating, []);
   }, [ctrl, opponent, inFront]);
 }

@@ -8,10 +8,10 @@ import { uciLine } from '@/lesson/lesson.fixture';
 import { lessonOf, variationLine } from '@/lesson/openings';
 import { FIXTURE_INDEX } from '@/lesson/openings.fixture';
 import { LessonIndexContext, type LessonId } from '@/resources/lesson';
-import { opportunityHref } from '@/review/address';
+import { opportunityHref, START_PARAMS } from '@/review/address';
 import { SettingsProvider, useSettings } from '@/settings/SettingsProvider';
 
-import { type Address, START_PARAMS, useOpeningsGame } from './useOpeningsGame';
+import { type Address, useOpeningsGame } from './useOpeningsGame';
 
 const mockRouter = {
   push: jest.fn(),

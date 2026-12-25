@@ -1,7 +1,5 @@
-import { useLocalSearchParams } from 'expo-router';
-
 import { ImportPage } from '@/components/import/ImportPage';
-import { first, type Param } from '@/components/searchParams';
+import { useFirstParams } from '@/components/searchParams';
 
 /**
  * Import a game to open on the board, at `/import`; `?q=` fills the box, as
@@ -10,6 +8,6 @@ import { first, type Param } from '@/components/searchParams';
  * or file's text, which the box reads as it would a paste.
  */
 export default function ImportRoute() {
-  const { q, url, text } = useLocalSearchParams<Record<'q' | 'url' | 'text', Param>>();
-  return <ImportPage q={first(q) || first(url) || first(text) || undefined} />;
+  const { q, url, text } = useFirstParams(['q', 'url', 'text']);
+  return <ImportPage q={q || url || text || undefined} />;
 }
