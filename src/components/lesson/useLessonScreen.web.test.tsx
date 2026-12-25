@@ -176,27 +176,21 @@ describe('useLessonScreen', () => {
     expect(onPlayAs).toHaveBeenCalledWith('white');
   });
 
-  it("loads the lesson a pointed row opens, so playing it needn't wait", async () => {
-    await showAfter(undefined);
-    const { moves } = shown();
-    const caroKann = moves!.candidates.find((row) => moves!.leadsTo(row) === 'Caro-Kann Defence')!;
-    await act(async () => moves!.onPoint(caroKann.move.uci));
-    expect(mockFetchIfStale).toHaveBeenCalledWith(expect.anything(), 'caro-kann');
-  });
-
   it.each([true, false])(
-    'loads the lessons a picked-up piece may open only where they download (%s)',
+    "loads a pointed row's lesson, or a picked-up piece's, only where they download (%s)",
     async (download) => {
       mockDownload = download;
       await showAfter(undefined);
       const { board, moves } = shown();
-      await act(async () => {
-        board.board.onDrag!({ from: 'e2' });
-        moves!.onPoint('e2e4');
-        board.board.onDrag!(null);
-      });
-      const asked = mockFetchIfStale.mock.calls.map(([, id]) => id);
-      expect([...new Set(asked)]).toEqual(download ? ['caro-kann'] : []);
+      const askedBy = async (report: () => void) => {
+        mockFetchIfStale.mockClear();
+        await act(async () => report());
+        return mockFetchIfStale.mock.calls.map(([, id]) => id);
+      };
+      const lessons = download ? ['caro-kann'] : [];
+      expect(await askedBy(() => moves!.onPoint('e2e4'))).toEqual(lessons);
+      expect(await askedBy(() => board.board.onDrag!({ from: 'e2' }))).toEqual(lessons);
+      expect(await askedBy(() => board.board.onDrag!(null))).toEqual([]);
     },
   );
 
