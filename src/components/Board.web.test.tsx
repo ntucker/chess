@@ -20,10 +20,10 @@ let lastFrame = 0;
 const observers = new Set<ResizeObserverCallback>();
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-/** Runs the frames asked for so far, late enough to finish any slide. */
-const frame = () =>
+/** Runs the frames asked for so far, `ms` from now: by default late enough to finish any slide. */
+const frame = (ms = 1000) =>
   act(() => {
-    const now = performance.now() + 1000;
+    const now = performance.now() + ms;
     const due = [...frames.values()];
     frames.clear();
     for (const callback of due) callback(now);
@@ -268,9 +268,38 @@ describe('a board with no size', () => {
     resize(0);
     act(() => root.render(<Board {...board({ fen: AFTER_E4, turnColor: 'black' })} />));
     size = 320;
+    // Halfway from e2 to e4, at 240 and 160 pixels from the top.
+    frame(100);
+    const [, x, y] = placed('e4')!
+      .match(/translate\((.+)px,(.+)px\)/)!
+      .map(Number);
+    expect(x).toBe(160);
+    expect(y).toBeGreaterThan(160);
+    expect(y).toBeLessThan(240);
     frame();
     expect(placed('e4')).toBe('translate(160px,160px)');
   });
+
+  it.each([
+    ['withdrawn', [], []],
+    ['replaced', [{ kind: 'arrow', from: 'b2', to: 'b3', tone: 'main' }], ['2.5']],
+  ] as [string, Drawing[], string[]][])(
+    'shows no arrow %s as it turns around, before that arrow was drawn',
+    (_, drawings, files) => {
+      act(() => root.render(<Board {...board()} />));
+      frame();
+      resize(0);
+      frame();
+      act(() => root.render(<Board {...board({ drawings: ARROW })} />));
+      act(() => root.render(<Board {...board({ orientation: 'black', drawings })} />));
+      frame();
+      resize(320);
+      frame();
+      const lines = [...document.querySelectorAll('svg.cg-shapes line')];
+      // The b file is the seventh from the left from Black's side.
+      expect(lines.map((line) => line.getAttribute('x1'))).toEqual(files);
+    },
+  );
 
   it('turns around while covered', () => {
     act(() => root.render(<Board {...board({ drawings: ARROW })} />));
