@@ -21,7 +21,13 @@ export function OpportunityPanel({
   ...list
 }: ComponentProps<typeof OpportunityList> & { readonly opened?: OpenedOpportunity }) {
   return opened ? (
-    <OpportunityGuide {...opened} opponent={opposite(list.lesson.side)} density={list.density} />
+    // Another guide opened from this one starts afresh, drawn before its families as any guide is.
+    <OpportunityGuide
+      key={opened.guide.key}
+      {...opened}
+      opponent={opposite(list.lesson.side)}
+      density={list.density}
+    />
   ) : (
     <OpportunityList {...list} />
   );

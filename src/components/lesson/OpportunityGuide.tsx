@@ -119,11 +119,11 @@ export function OpportunityGuide({
   measure,
   density,
 }: Props) {
-  // The guide whose rows show their family chips. It lags `guide` by a render, so a guide draws
-  // before its families are worked out, which takes a big lesson a moment (`rowFamily`).
+  // Whether the rows show their family chips: a render after the guide mounts or leaves Practice,
+  // so it draws before its families are worked out, which takes a big lesson a moment (`rowFamily`).
   // This hook stays above the values the rows are made of: the React Compiler can't keep a value
   // made before a hook and used after it.
-  const chipped = useDeferredValue(familyOf ? guide.key : null, null);
+  const chipped = useDeferredValue(!!familyOf, false);
   const row = (reply?: GuideReply) => guideRowPreview(guide, reply);
   // The board of `reply`'s trap family the board shows, by its index, if it shows one.
   const shownStep = (reply?: GuideReply) =>
@@ -140,7 +140,7 @@ export function OpportunityGuide({
       (shownStep(reply) !== undefined || sameOpportunity(previewed, row(reply))),
   };
   const stepping = (reply: GuideReply): Stepping | undefined => {
-    const family = chipped === guide.key ? familyOf?.(reply) : undefined;
+    const family = chipped ? familyOf?.(reply) : undefined;
     if (!family) return undefined;
     const shown = shownStep(reply);
     return { family, shown, onStep: () => onPreview(nextBoard(family, shown)) };

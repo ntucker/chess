@@ -2,7 +2,7 @@
 // (package.json) lets @reactive through Babel for it.
 import { describe, expect, it, jest } from '@jest/globals';
 import { SilkProvider } from '@reactive/silk-native';
-import { act } from 'react';
+import { act, startTransition } from 'react';
 import { createRoot } from 'react-dom/client';
 
 import { lastStep, numberedMove } from '@/game/replay';
@@ -13,6 +13,7 @@ import { keyAfter, readShippedLesson, uciLine } from '@/lesson/lesson.fixture';
 import { lessonOpportunities } from '@/lesson/opportunities';
 import { guidePlace, opportunityGuide } from '@/lesson/opportunityGuide';
 import { BC5, withoutStoredLines } from '@/lesson/opportunityGuide.fixture';
+import { rowFamily } from '@/opportunity/families';
 import { estimatedSetup, type SavedSetup } from '@/opportunity/saved';
 import type { Setup } from '@/opportunity/setups';
 import { positionHash, UNTOUCHED } from '@/progress/progress';
@@ -618,6 +619,36 @@ describe('a set-up with stored lines (plan, piece 6)', () => {
     expect(onJump).toHaveBeenCalledWith(uciLine(...BC5, 'Bg5', 'Nxe4').slice(BC5.length));
     // The back button, then Escape.
     expect(onBack).toHaveBeenCalledTimes(2);
+  });
+
+  it('draws another guide opened from one, a navigation in a transition, before asking for its families', () => {
+    const e5 = ['e4', 'e5', 'Nf3', 'Nf6', 'Nxe5', 'Nc6', 'Nxc6', 'dxc6', 'e5', 'Ne4'];
+    const other = opportunityGuide(GUIDED, keyAfter(...e5), BAND)!;
+    const { host, update, unmount } = mount({ lesson: GUIDED });
+    /** Opens `shown`: whether its row `label` is drawn by the time a family is asked for. */
+    const drawsFirst = (shown: typeof guide, label: string) => {
+      let drawn: boolean | undefined;
+      const opened: OpenedOpportunity = {
+        guide: shown,
+        meters: {},
+        place: guidePlace(shown, [shown.key]),
+        marks: new Map(),
+        familyOf: (reply) => {
+          drawn ??= !!host.querySelector(`[aria-label^="${label}"]`);
+          return rowFamily(GUIDED, BAND, shown, reply);
+        },
+        onJump: () => {},
+        onPreview: () => {},
+        onPreviewEnd: () => {},
+        onBack: () => {},
+      };
+      act(() => startTransition(() => update({ lesson: GUIDED, opened })));
+      return drawn;
+    };
+    expect(drawsFirst(guide, '6.Nc3')).toBe(true);
+    expect(drawsFirst(other, '6.d3')).toBe(true);
+    expect(drawsFirst(guide, '6.Nc3')).toBe(true);
+    unmount();
   });
 
   it('lets the row that guides a saved set-up list it, and forget it', () => {

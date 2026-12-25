@@ -247,14 +247,13 @@ describe('OpportunityGuide, stepping through a trap family (trap-families, piece
     expect(onPreviewEnd).toHaveBeenCalledTimes(1);
   });
 
-  /** Shows `guide` in `mounted` with families: whether its row `label` is drawn by the time one is asked for. */
-  const drawsFirst = (mounted: ReturnType<typeof mount>, guide: typeof GUIDE, label: string) => {
+  /** Shows the guide in `mounted` with families: whether its rows are drawn by the time one is asked for. */
+  const drawsFirst = (mounted: ReturnType<typeof mount>) => {
     let drawn: boolean | undefined;
     mounted.show({
-      guide,
       familyOf: (reply) => {
-        drawn ??= !!rowIn(mounted.host, label);
-        return rowFamily(STAFFORD, BAND, guide, reply);
+        drawn ??= !!rowIn(mounted.host, 'Get there');
+        return FAMILY_OF(reply);
       },
     });
     return drawn;
@@ -262,19 +261,15 @@ describe('OpportunityGuide, stepping through a trap family (trap-families, piece
 
   it('draws a guide before asking for its families, which can take a big lesson a moment', () => {
     const mounted = mount();
-    expect(drawsFirst(mounted, GUIDE, '6.Nc3')).toBe(true);
+    expect(drawsFirst(mounted)).toBe(true);
     expect(chipIn(mounted.host)).not.toBeNull();
-    // Another guide opened in its place.
-    const e5 = ['e4', 'e5', 'Nf3', 'Nf6', 'Nxe5', 'Nc6', 'Nxc6', 'dxc6', 'e5', 'Ne4'];
-    const other = opportunityGuide(STAFFORD, keyAfter(...e5), BAND)!;
-    expect(drawsFirst(mounted, other, '6.d3')).toBe(true);
     mounted.unmount();
   });
 
   it('draws the guide before its families as Practice gives way to Explore', () => {
     const mounted = mount();
     mounted.show({ practice: [NC3] });
-    expect(drawsFirst(mounted, GUIDE, 'Get there')).toBe(true);
+    expect(drawsFirst(mounted)).toBe(true);
     mounted.unmount();
   });
 
