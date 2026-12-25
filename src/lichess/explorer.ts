@@ -84,8 +84,9 @@ export class Superseded extends Error {
  * question in a lane waits at least `LANE_SETTLE_MS`, and one that a newer
  * one in its lane replaced meanwhile is never sent and takes no turn
  * (`Superseded`): a board that steps through a line asks only where it is
- * when its turn comes. Make one for every caller that
- * shares a token, so they share its pace.
+ * when its turn comes. A question asked again before its answer is in shares
+ * it, and gives way only while every ask was in its lane. Make one for every
+ * caller that shares a token, so they share its pace.
  *
  * ```ts
  * const ask = pacedExplorer();
@@ -103,20 +104,22 @@ export function pacedExplorer({
   // The last request's answer, which the next one waits for.
   let answered: Promise<unknown> = Promise.resolve();
   // The newest question in each lane.
-  const newest = new Map<string, URL>();
-  const send = (url: URL, token: string | undefined, lane: string | undefined, asked: string) => {
+  const newest = new Map<string, Question>();
+  // The questions not answered yet, each with the answer it shares, by what it asks.
+  const open = new Map<string, { question: Question; answer: Promise<LichessAnswer> }>();
+  const send = (question: Question, url: URL, token: string | undefined) => {
     // When it may go at the earliest.
-    let earliest = -Infinity;
-    if (lane !== undefined) {
-      newest.set(lane, url);
-      earliest = Date.now() + LANE_SETTLE_MS;
-    }
+    const earliest = question.lane === undefined ? -Infinity : Date.now() + LANE_SETTLE_MS;
     const response = answered.then(async () => {
       for (;;) {
         const slot = Math.max(Date.now(), next, earliest);
         await sleep(slot - Date.now());
         // Checked once its turn has come, after any wait (a 429's minute too).
-        if (lane !== undefined && newest.get(lane) !== url) throw new Superseded(asked);
+        if (question.lane !== undefined && newest.get(question.lane) !== question) {
+          // Closed at once, so that none asked from now on shares the drop.
+          open.delete(question.id);
+          throw new Superseded(question.asked);
+        }
         next = slot + REQUEST_INTERVAL_MS;
         const sent = await get(url, {
           headers: token ? { Authorization: `Bearer ${token}` } : {},
@@ -128,16 +131,39 @@ export function pacedExplorer({
     answered = response.catch(() => {});
     return response;
   };
-  return async (key, band, token, lane) => {
-    const asked = `${band} ${key}`;
-    const response = await send(explorerUrl(key, band), token, lane, asked);
-    if (!response.ok) throw new ExplorerRefusal(response.status, asked);
+  const answer = async (question: Question, url: URL, token: string | undefined) => {
+    const response = await send(question, url, token);
+    if (!response.ok) throw new ExplorerRefusal(response.status, question.asked);
     const body = (await response.json()) as Games & { moves: (Games & { uci: string })[] };
     return {
       counts: Object.fromEntries(body.moves.map((move) => [move.uci, gameCount(move)])),
       total: gameCount(body),
     };
   };
+  return (key, band, token, lane) => {
+    const asked = `${band} ${key}`;
+    const id = `${asked} ${token}`;
+    const shared = open.get(id);
+    const question = shared?.question ?? { id, asked, lane };
+    // Asked outside its lane too, it no longer gives way.
+    if (question.lane !== lane) question.lane = undefined;
+    if (lane !== undefined) newest.set(lane, question);
+    if (shared) return shared.answer;
+    const answering = answer(question, explorerUrl(key, band), token).finally(() => {
+      if (open.get(id)?.question === question) open.delete(id);
+    });
+    open.set(id, { question, answer: answering });
+    return answering;
+  };
+}
+
+/** A question to the explorer (`AskLichess`) that waits for its answer. */
+interface Question {
+  readonly id: string;
+  /** What it asks, for its errors. */
+  readonly asked: string;
+  /** The lane whose newer question takes its place, if any. */
+  lane: string | undefined;
 }
 
 const explorerUrl = (key: PositionKey, band: number) => {

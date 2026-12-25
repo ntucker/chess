@@ -13,8 +13,7 @@ import {
   signInLichess,
   signOutLichess,
 } from './accounts';
-import { getBandShares } from './bandShares';
-import { getExplorerCounts } from './explorer';
+import { getBoardCounts, getExplorerCounts } from './explorer';
 import { LichessTokens } from './lichessTokens';
 
 // The explorer's pace (src/lichess/explorer.test.ts tests it) would hold each request up to
@@ -24,12 +23,9 @@ jest.mock('@/lichess/explorer', () => {
   return { ...actual, pacedExplorer: () => actual.pacedExplorer({ sleep: async () => {} }) };
 });
 
-// getBandShares would load Maia's engine, which these tests never ask.
-jest.mock('@/maia/engine', () => ({}));
-
 /** 1.e4 e5 2.Nf3 Nc6 3.Bc4 Nf6, after which White may castle. */
-const CASTLING_LINE = ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4', 'g8f6'];
-const CASTLES = lineKeys(CASTLING_LINE).at(-1)!;
+const CASTLES = lineKeys(['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4', 'g8f6']).at(-1)!;
+const AT_CASTLES = { band: 1400, position: CASTLES };
 const GRANT = {
   code: 'code',
   codeVerifier: 'verifier',
@@ -125,7 +121,7 @@ describe('lichess account on the device', () => {
 
   it("asks the explorer with the account's token, and not at all without one", async () => {
     const { controller } = newStore();
-    await expect(controller.fetch(getExplorerCounts, 1400, CASTLES)).rejects.toThrow(
+    await expect(controller.fetch(getExplorerCounts, AT_CASTLES)).rejects.toThrow(
       'Sign in with lichess',
     );
     expect(server.calls).toEqual([]);
@@ -139,7 +135,7 @@ describe('lichess account on the device', () => {
         moves: [{ uci: 'e1h1', white: 6, draws: 2, black: 2 }],
       }),
     ];
-    expect(await controller.fetch(getExplorerCounts, 1400, CASTLES)).toMatchObject({
+    expect(await controller.fetch(getExplorerCounts, AT_CASTLES)).toMatchObject({
       band: 1400,
       position: CASTLES,
       counts: { e1g1: 10 },
@@ -150,13 +146,12 @@ describe('lichess account on the device', () => {
 
   it('signs out when the explorer refuses the token, so the finder goes back to Maia', async () => {
     const { controller, shown } = await refusedStore();
-    await expect(controller.fetch(getExplorerCounts, 1400, CASTLES)).rejects.toThrow('401');
+    await expect(controller.fetch(getExplorerCounts, AT_CASTLES)).rejects.toThrow('401');
     expect((await shown())?.lichess).toBeUndefined();
     expect(server.calls.at(-1)?.init?.method).toBe('DELETE');
 
     // Signing in again forgets the refusal, so the finder asks with the new token.
-    const failed = () =>
-      controller.getError(getExplorerCounts, 1400, CASTLES, controller.getState());
+    const failed = () => controller.getError(getExplorerCounts, AT_CASTLES, controller.getState());
     expect(failed()).toBeDefined();
     server.answers = [json({ access_token: 'lip_new' }), json({ username: 'learner' })];
     await controller.fetch(signInLichess, GRANT);
@@ -166,7 +161,7 @@ describe('lichess account on the device', () => {
 
   it("signs out when the explorer refuses the lesson list's question too", async () => {
     const { controller, shown } = await refusedStore();
-    await expect(controller.fetch(getBandShares, 1400, CASTLING_LINE)).rejects.toThrow('401');
+    await expect(controller.fetch(getBoardCounts, AT_CASTLES)).rejects.toThrow('401');
     expect((await shown())?.lichess).toBeUndefined();
   });
 
@@ -182,7 +177,7 @@ describe('lichess account on the device', () => {
     ];
     const { controller } = newStore();
 
-    expect((await controller.fetch(getExplorerCounts, 1400, CASTLES)).total).toBe(1);
+    expect((await controller.fetch(getExplorerCounts, AT_CASTLES)).total).toBe(1);
     expect(server.calls.map((call) => call.init?.headers)).toEqual([
       { Authorization: 'Bearer lip_old' },
       { Authorization: 'Bearer lip_new' },

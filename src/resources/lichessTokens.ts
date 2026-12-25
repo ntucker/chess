@@ -1,7 +1,6 @@
 import { actionTypes, type Manager, type Middleware } from '@data-client/react';
 
 import type { Accounts } from '@/accounts/accounts';
-import type { PositionKey } from '@/lesson/lesson';
 import { ExplorerRefusal, Superseded } from '@/lichess/explorer';
 
 import { getAccounts, signInLichess, signOutLichess } from './accounts';
@@ -16,14 +15,14 @@ import { getExplorerCounts } from './explorer';
  * when an account is signed in, here or in another tab, it forgets the
  * finder's failed answers (`getExplorerCounts`): the finder doesn't ask again
  * for a failed answer by itself, so this lets it ask with the new token. The
- * lesson list's reads (`getBandShares`) ask again for a failed answer when
+ * lesson list's questions (`getBoardCounts`) ask again for a failed answer when
  * the board comes back to its position, and at once for a question the
  * explorer dropped for a newer one (`Superseded`), which needs this manager
  * listed before `NetworkManager`.
  */
 export class LichessTokens implements Manager {
   /** The explorer's failed answers by key, with what they asked. */
-  private readonly failed = new Map<string, readonly [number, PositionKey]>();
+  private readonly failed = new Map<string, Parameters<typeof getExplorerCounts>>();
 
   middleware: Middleware = (controller) => (next) => (action) => {
     if (action.type !== actionTypes.SET_RESPONSE) return next(action);
@@ -34,7 +33,8 @@ export class LichessTokens implements Manager {
     )
       void controller.fetch(signOutLichess);
     if (action.endpoint === getExplorerCounts) {
-      if (action.error) this.failed.set(action.key, action.args as [number, PositionKey]);
+      if (action.error)
+        this.failed.set(action.key, action.args as Parameters<typeof getExplorerCounts>);
       else this.failed.delete(action.key);
     } else if (
       !action.error &&

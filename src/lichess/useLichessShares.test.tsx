@@ -1,5 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
-import { DataProvider, getDefaultManagers } from '@data-client/react';
+import {
+  type Controller,
+  DataProvider,
+  getDefaultManagers,
+  useController,
+} from '@data-client/react';
 import { act } from 'react';
 import { createRoot, type Root } from 'test-renderer';
 
@@ -9,13 +14,19 @@ import type { LiveShares } from '@/lesson/select';
 import { lineKeys } from '@/lesson/select';
 import { Superseded } from '@/lichess/explorer';
 import * as accounts from '@/resources/accounts';
-import { getBandShares } from '@/resources/bandShares';
+import { getBoardCounts, getExplorerCounts } from '@/resources/explorer';
 import { LichessTokens } from '@/resources/lichessTokens';
+import { estimateKey, getMaiaShares } from '@/resources/maia';
 
 import { useLichessShares } from './useLichessShares';
 
-// getBandShares would load Maia's engine, which these tests never ask.
-jest.mock('@/maia/engine', () => ({}));
+const mockShares = jest.fn(async (_rating: number, _line: readonly string[]) => ({
+  a7a6: 0.7,
+  h7h6: 0.3,
+}));
+jest.mock('@/maia/engine', () => ({
+  maiaShares: (rating: number, line: readonly string[]) => mockShares(rating, line),
+}));
 
 /** The Stafford Gambit after 4...dxc6 5.d3, Black to move. */
 const LINE: readonly Uci[] = [
@@ -29,13 +40,18 @@ const LINE: readonly Uci[] = [
   'd7c6',
   'd2d3',
 ];
+const AT = { band: 1400, position: lineKeys(LINE).at(-1)! };
+const COUNTED = { counts: { a7a6: 600, h7h6: 300 }, total: 1000 };
+const THIN = { counts: { a7a6: 30 }, total: 40 };
 const ACCOUNT = { username: 'player', token: 'token' };
 
 let root: Root | undefined;
 const shown: (LiveShares | undefined)[] = [];
-const asked: [number, readonly Uci[]][] = [];
+const asked: Parameters<typeof getBoardCounts>[0][] = [];
+const controllers: Controller[] = [];
 
 function Shares({ wanted }: { readonly wanted: boolean }) {
+  controllers.push(useController());
   shown.push(useLichessShares(LINE, 1400, wanted));
   return null;
 }
@@ -58,13 +74,16 @@ const signIn = (lichess: typeof ACCOUNT | undefined) =>
     chesscom: undefined,
   }));
 
+/** The explorer answers the board's questions with `answer`. */
+const counted = (answer: typeof COUNTED | typeof THIN) =>
+  jest.spyOn(getBoardCounts, 'fetch').mockImplementation(async (at) => {
+    asked.push(at);
+    return { ...at, ...answer };
+  });
+
 beforeEach(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-  jest.spyOn(getBandShares, 'fetch').mockImplementation(async (band, line) => {
-    asked.push([band, line]);
-    const position = lineKeys(line).at(-1)!;
-    return { counts: { band, position, counts: { a7a6: 600, h7h6: 300 }, total: 1000 } };
-  });
+  counted(COUNTED);
 });
 
 afterEach(async () => {
@@ -72,6 +91,8 @@ afterEach(async () => {
   root = undefined;
   shown.length = 0;
   asked.length = 0;
+  controllers.length = 0;
+  mockShares.mockClear();
   jest.restoreAllMocks();
 });
 
@@ -79,31 +100,30 @@ describe('useLichessShares', () => {
   it("gives lichess's shares in the band where the line leads", async () => {
     signIn(ACCOUNT);
     await render();
-    expect(asked).toEqual([[1400, LINE]]);
+    expect(asked).toEqual([AT]);
     expect(shown.at(-1)).toEqual({
       shares: { a7a6: 0.6, h7h6: 0.3 },
       source: { from: 'lichess', band: 1400 },
     });
+    expect(mockShares).not.toHaveBeenCalled();
   });
 
   it("gives Maia's estimate where too few games reach the position", async () => {
     signIn(ACCOUNT);
-    jest.spyOn(getBandShares, 'fetch').mockImplementation(async (band, line) => ({
-      counts: { band, position: lineKeys(line).at(-1)!, counts: { a7a6: 30 }, total: 40 },
-      estimate: { rating: 1500, moves: line.join(' '), shares: { a7a6: 0.7, h7h6: 0.3 } },
-    }));
+    counted(THIN);
     await render();
     expect(shown.at(-1)).toEqual({
       shares: { a7a6: 0.7, h7h6: 0.3 },
       source: { from: 'maia', rating: 1500 },
     });
+    // The 1400–1599 band's network.
+    expect(mockShares.mock.calls).toEqual([[1500, LINE]]);
   });
 
   it("gives no shares from a handful of games before Maia's estimate is in", async () => {
     signIn(ACCOUNT);
-    jest.spyOn(getBandShares, 'fetch').mockImplementation(async (band, line) => ({
-      counts: { band, position: lineKeys(line).at(-1)!, counts: { a7a6: 30 }, total: 40 },
-    }));
+    counted(THIN);
+    mockShares.mockImplementationOnce(() => new Promise(() => {}));
     await render();
     expect(shown.at(-1)).toBeUndefined();
   });
@@ -119,19 +139,37 @@ describe('useLichessShares', () => {
   it('asks again where the board is when its question was dropped', async () => {
     signIn(ACCOUNT);
     // Dropped while it waited: the board left and came back, sharing the request.
-    const fetched = jest.mocked(getBandShares.fetch);
-    const answer = fetched.getMockImplementation()!;
-    fetched.mockImplementationOnce(async (band, line) => {
-      asked.push([band, line]);
-      throw new Superseded(`${band}`);
+    jest.mocked(getBoardCounts.fetch).mockImplementationOnce(async (at) => {
+      asked.push(at);
+      throw new Superseded(`${at.band}`);
     });
-    fetched.mockImplementation(answer);
     await render();
-    expect(asked).toEqual([
-      [1400, LINE],
-      [1400, LINE],
-    ]);
+    expect(asked).toEqual([AT, AT]);
     expect(shown.at(-1)?.source).toEqual({ from: 'lichess', band: 1400 });
+  });
+
+  it('reads what the set-up finder already asked, asking for neither again', async () => {
+    signIn(ACCOUNT);
+    await render(false);
+    await act(async () => {
+      const ctrl = controllers.at(-1)!;
+      ctrl.setResponse(getExplorerCounts, AT, { ...AT, ...THIN });
+      const key = estimateKey(1500, LINE);
+      ctrl.setResponse(getMaiaShares, key, { ...key, shares: { a7a6: 1 } });
+    });
+    await render();
+    expect(shown.at(-1)).toEqual({ shares: { a7a6: 1 }, source: { from: 'maia', rating: 1500 } });
+    expect(asked).toEqual([]);
+    expect(mockShares).not.toHaveBeenCalled();
+  });
+
+  it('gives none, asking Maia once, when its estimate fails', async () => {
+    signIn(ACCOUNT);
+    counted(THIN);
+    mockShares.mockImplementationOnce(async () => Promise.reject(new Error('threw')));
+    await render();
+    expect(mockShares).toHaveBeenCalledTimes(1);
+    expect(shown.at(-1)).toBeUndefined();
   });
 
   it.each([

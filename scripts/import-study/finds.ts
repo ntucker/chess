@@ -22,13 +22,19 @@ import { keepMistakeLines, markedMoves, markId, mistakeLine } from '@/lesson/mis
 import { guideMove } from '@/lesson/select';
 import { cueGain, type Find } from '@/opportunity/finder';
 import { LIMITS } from '@/opportunity/limits';
-import { type Context, type Node, type Replies, repliesAt, walkTo } from '@/opportunity/walk';
+import {
+  type Context,
+  explorerReplies,
+  type Node,
+  type Replies,
+  repliesAt,
+  walkTo,
+} from '@/opportunity/walk';
 import { RATING_BANDS } from '@/lichess/explorer';
 import { maiaForBand } from '@/maia/ratings';
 
 import { linesTo, startOf } from './engineCheck';
 import {
-  explorerReplies,
   FIND_BAND,
   finderHost,
   type FinderHost,
