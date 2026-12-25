@@ -20,6 +20,7 @@ import {
 import { Text as Span, StyleSheet, View, type ViewStyle } from 'react-native';
 
 import { candidateTone } from '@/lesson/drawings';
+import type { Color } from '@/game/replay';
 import { shownRows } from '@/lesson/guidance';
 import type { PositionKey, Uci } from '@/lesson/lesson';
 import type { TrapStep } from '@/lesson/opportunityGuide';
@@ -40,7 +41,7 @@ import { toneColors } from '@/theme/drawingTones';
 import { qualityLooks } from '@/theme/moveQuality';
 import { listed } from '@/words';
 
-import { BEST_DEFENCE, MATE_MARK, SET_UP, spokenSetUpAfter } from './OpportunityMeters';
+import { BEST_DEFENCE, MATE_MARK, SET_UP, spokenSetUpAfter, trapWords } from './OpportunityMeters';
 import { MarkLegend, MarkSlot, SPOKEN_MARKS } from './ProgressMark';
 import { LOADING } from './status';
 import { Icon } from '@/components/Icon';
@@ -87,6 +88,8 @@ interface Props {
    * arrow for them at rest.
    */
   readonly stepRows?: readonly Candidate[];
+  /** Whose traps `steps` serve, where not the learner's (`trapWords`). */
+  readonly trapsBy?: Color;
   /** Rare candidates, listed after the others while `rareShown`. */
   readonly rare: readonly Candidate[];
   /** The shares asked for at the position for rows the guide doesn't count (`rowShare`). */
@@ -178,6 +181,7 @@ export function CandidateList({
   opportunities,
   steps,
   stepRows = [],
+  trapsBy,
   rare,
   rareShown,
   live,
@@ -250,6 +254,7 @@ export function CandidateList({
             verdict={verdicts?.get(candidate.move.uci)}
             opportunity={opportunities?.has(candidate.move.uci) ?? false}
             step={steps?.get(candidate.move.uci)}
+            trapsBy={trapsBy}
             pointed={candidate.move.uci === pointed}
             loading={candidate.move.uci === loadingMove}
             played={candidate.move.uci === played}
@@ -374,6 +379,8 @@ interface RowProps {
   readonly opportunity: boolean;
   /** What its move does in an opened guide's trap. */
   readonly step?: TrapStep;
+  /** Whose trap that is, where not the learner's. */
+  readonly trapsBy?: Color;
   /** The move a reviewed game played here. */
   readonly played: boolean;
   readonly pointed: boolean;
@@ -412,6 +419,7 @@ function Row({
   verdict,
   opportunity: listed,
   step,
+  trapsBy,
   pointed,
   loading,
   played,
@@ -440,7 +448,8 @@ function Row({
   const cost = opportunity && !mates ? mistakeCost(reply, verdict) : undefined;
   // Said in the badge's tooltip, not on the row, whose numbers are pawns and shares.
   const costWords = cost === undefined ? undefined : costTip(cost);
-  const stepped = step && stepCaption(step);
+  const words = trapWords(trapsBy);
+  const stepped = step && stepCaption(step, words);
   // Once the move is played, the chance of getting to a trap; 'done' where the
   // learner's next move sets one, which shows a check instead.
   const afterMove = step?.kind === 'leads' ? (step.next ? 'done' : step.chance) : undefined;
@@ -459,7 +468,7 @@ function Row({
     quality: verdict.quality,
     tip: costWords ? `${verdictTip}. ${costWords}.` : verdictTip,
   };
-  const setUpTip = afterMove === 'done' ? SET_UP.next : SET_UP.afterMove;
+  const setUpTip = afterMove === 'done' ? words.next : words.afterMove;
   const mateMark = (
     <Text role="caption" tone="danger" style={styles.mate}>
       {MATE_MARK}
@@ -480,7 +489,7 @@ function Row({
       named: true,
     },
     played && { about: playedMark, says: PLAYED, named: true },
-    mates && { about: mateMark, says: MATES, named: true },
+    mates && { about: mateMark, says: words.mates, named: true },
     reply?.best && { about: defenceMark, says: BEST_DEFENCE.tip, named: true },
     namesTip && stepped && { about: stepped, says: namesTip },
     afterMove !== undefined && {
@@ -544,7 +553,7 @@ function Row({
           topEngine ? TOP_ENGINE.label : verdict && verdictText(verdict),
           costWords,
           reply?.best && BEST_DEFENCE.tip,
-          mates && MATES,
+          mates && words.mates,
           stepped,
           typeof afterMove === 'number' && spokenSetUpAfter(chanceText(afterMove)),
           mark && SPOKEN_MARKS[mark],
@@ -603,7 +612,7 @@ function Row({
                 <View style={styles.badgeRoom} />
               ) : null}
               {played ? <Tip tip={PLAYED}>{playedMark}</Tip> : null}
-              {mates ? <Tip tip={MATES}>{mateMark}</Tip> : null}
+              {mates ? <Tip tip={words.mates}>{mateMark}</Tip> : null}
               {reply?.best ? <Tip tip={BEST_DEFENCE.tip}>{defenceMark}</Tip> : null}
               {move.risk ? (
                 <Text role="caption" tone="secondary" style={styles.risk}>
@@ -781,10 +790,10 @@ function mistakeCost(
  * trap"; after a reply, the learner's answer ("Then Nxe4!" after a mistake);
  * the answer "punishes Bg5", or "keeps the trap" after a move that wasn't one.
  */
-function stepCaption(step: TrapStep): string | undefined {
+function stepCaption(step: TrapStep, words: ReturnType<typeof trapWords>): string | undefined {
   switch (step.kind) {
     case 'leads': {
-      if (step.next) return `You set ${step.name ?? 'a trap'} next`;
+      if (step.next) return words.setsNext(step.name ?? 'a trap');
       const traps = captionTraps(step);
       return traps.length > 1
         ? `Leads to ${traps.length} traps`
@@ -826,7 +835,6 @@ export function trapsTip(step: TrapStep): string | undefined {
   return `Leads to ${listed(more ? [...named, `${more} more`] : named)}`;
 }
 
-const MATES = 'Your answer mates';
 /** A reviewed game's move, among the guide's. */
 const PLAYED = 'Played in the game';
 

@@ -263,6 +263,30 @@ describe('CandidateList', () => {
     ).toEqual({ cost: false, label: 'Nf3, Stockfish: Best move' });
   });
 
+  it("names the other side's traps by colour where a review uses its lesson", () => {
+    const next = { kind: 'leads', to: SET_UP, name: 'Pin that backfires', next: true } as const;
+    const mates = { kind: 'reply', cost: 0.26, best: false, mates: true } as const;
+    render(
+      {
+        candidates: SHARED,
+        rare: [],
+        trapsBy: 'black',
+        steps: new Map<string, TrapStep>([
+          [SHARED[0].move.uci, next],
+          [SHARED[1].move.uci, mates],
+        ]),
+      },
+      (host) => {
+        const labels = [...host.querySelectorAll('[role="button"]')].map((row) =>
+          row.getAttribute('aria-label'),
+        );
+        expect(labels[0]).toContain('Black sets Pin that backfires next');
+        expect(labels[1]).toContain("Black's answer mates");
+        expect(host.textContent).toContain("one of Black's sets the trap");
+      },
+    );
+  });
+
   it("tells each row's step in an opportunity's trap, at either density", () => {
     const nxe4 = { uci: 'f6e4', san: 'Nxe4', ply: 12 };
     /** The row's label, and whether its text shows each of `shown`. */

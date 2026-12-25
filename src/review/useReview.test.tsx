@@ -6,7 +6,15 @@ import { createRoot, type Root } from 'test-renderer';
 import { InFront } from '@/context/inFront';
 import type { Analysis } from '@/evaluation/evaluation';
 import type { Lesson } from '@/lesson/lesson';
-import { ADVANCE, SAMPLE, uciLine, WITH_RARE } from '@/lesson/lesson.fixture';
+import {
+  ADVANCE,
+  readShippedLesson,
+  SAMPLE,
+  uci,
+  uciLine,
+  WITH_RARE,
+} from '@/lesson/lesson.fixture';
+import { BC5 } from '@/lesson/opportunityGuide.fixture';
 import { AnalysisManager, getAnalysis } from '@/resources/analysis';
 import { getProgress } from '@/resources/progress';
 import { storeAnalysis } from '@/resources/analysis.fixture';
@@ -265,6 +273,35 @@ describe('useReview', () => {
     await finalOf(moves, 6, [first, 0.5], [second, 0.3]);
     expect(listed()?.verdicts?.get(first)?.quality).toBe('best');
     expect(listed()?.verdicts?.get(second)?.quality).toBe('blunder');
+  });
+
+  it("says what the guide's moves do for the opportunities, and lists and judges those moves", async () => {
+    // The Stafford's 6.Be2: 6...Ng4 keeps its trap, though the guide lists only 6...h5.
+    const lesson = readShippedLesson('stafford');
+    const moves = uciLine(...BC5, 'Be2', 'h5');
+    await render(true, moves, { lesson, opensAt: moves.length, practice: false });
+    const ng4 = uci(...BC5, 'Be2', 'Ng4');
+    const { list } = reviews.at(-1)!.theory!;
+    expect(list?.candidates.map(({ san }) => san)).toEqual(['h5']);
+    expect(list?.stepRows.map(({ move }) => move.uci)).toEqual([ng4]);
+    expect(list?.steps?.get(ng4)?.kind).toBe('answer');
+    for (const [n, played] of [...moves, 'a2a3'].entries()) await finalOf(moves, n, [played, 0.5]);
+    expect(searched.at(-1)).toBe([...moves.slice(0, -1), ng4].join(' '));
+  });
+
+  it("names the answer to the opponent's mistake only once the review shows it", async () => {
+    // The Stafford's 6.Bg5 is a mistake 6...Nxe4 punishes; Black missed it.
+    const lesson = readShippedLesson('stafford');
+    const moves = uciLine(...BC5, 'Bg5', 'h6');
+    const stepOf = () => reviews.at(-1)!.theory!.list!.steps?.get(uci(...BC5, 'Bg5'));
+    await render(true, moves, { lesson, opensAt: BC5.length + 1 });
+    expect(stepOf()).toBeUndefined();
+    await finalOf(moves, moves.length - 1, ['f6e4', 0.7]);
+    expect(stepOf()).toBeUndefined();
+    await act(async () => reviews.at(-1)!.goto(moves.length));
+    await act(async () => reviews.at(-1)!.showAnswer());
+    await act(async () => reviews.at(-1)!.goto(moves.length - 1));
+    expect(stepOf()).toMatchObject({ kind: 'reply', answer: { san: 'Nxe4' } });
   });
 
   it("tries a move other than the game's at the position before a moment still hidden", async () => {

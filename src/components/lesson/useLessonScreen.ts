@@ -1,5 +1,5 @@
 import { useController, useDLE } from '@data-client/react';
-import { type ComponentProps, use, useDeferredValue, useMemo, useReducer, useState } from 'react';
+import { type ComponentProps, use, useMemo, useReducer, useState } from 'react';
 
 import type { HeadlineProps } from '@/components/GameStatus';
 import type { Header } from '@/components/Header';
@@ -24,12 +24,7 @@ import { countedBranches } from '@/lesson/guideWalk';
 import { type Lesson, type PositionKey, type Uci } from '@/lesson/lesson';
 import { guideMarks } from '@/lesson/marks';
 import { lessonsFrom, openingsLesson, pickingMoves, sameLine, startsWith } from '@/lesson/openings';
-import {
-  cueGuide,
-  rowLine,
-  type OpportunityGuide,
-  type StepSources,
-} from '@/lesson/opportunityGuide';
+import { cueGuide, rowLine, type OpportunityGuide } from '@/lesson/opportunityGuide';
 import {
   asksShares,
   bandPlayers,
@@ -41,6 +36,7 @@ import {
 } from '@/lesson/select';
 import { initialScreen, screenReducer } from '@/lesson/screen';
 import { useLesson } from '@/lesson/useLesson';
+import { useStepSources } from '@/lesson/useListSteps';
 import {
   previewedCandidate,
   previewedGuideRow,
@@ -51,14 +47,7 @@ import { rowFamily } from '@/opportunity/families';
 import { useLichessShares } from '@/lichess/useLichessShares';
 import { MAIA_RATINGS } from '@/maia/ratings';
 import type { Cue } from '@/opportunity/cue';
-import {
-  estimatedSetup,
-  type SavedSetup,
-  savedGuide,
-  savedKey,
-  sourceShares,
-  playedLesson,
-} from '@/opportunity/saved';
+import { estimatedSetup, sourceShares, playedLesson } from '@/opportunity/saved';
 import { useSetupFinder } from '@/opportunity/useFinder';
 import type { ReplySource } from '@/opportunity/walk';
 import { describeOpponent, isMaia, type Opponent } from '@/opponent/opponent';
@@ -246,13 +235,7 @@ export function useLessonScreen({
     finder,
   });
   const walk = openedSetup?.walk;
-  // After the screen shows, its first render too (so null: React doesn't defer
-  // to an undefined start), since a big lesson's routes (`opportunityRoutes`)
-  // take a moment the first time.
-  const deferredSources = useDeferredValue(useStepSources(picked, band, saved, finder.found), null);
-  // Never the last lesson's while the new one's are worked out.
-  const stepSources =
-    deferredSources && deferredSources.lesson === picked ? deferredSources : undefined;
+  const stepSources = useStepSources(picked, band, saved, finder.found);
   const {
     game,
     picking,
@@ -626,27 +609,6 @@ export function useLessonScreen({
     sources: lesson.sources,
     onLeave: leave,
   };
-}
-
-/**
- * Where the candidate list's steps come from besides an opened guide
- * (`opportunitySteps`), once a lesson is picked: the lesson as shipped, in
- * the opponent's band, and the guides of the learner's saved set-ups, then
- * of the set-up estimate's not saved, as the opportunity list lists each
- * set-up once. Worked out again only when one of them changes.
- */
-function useStepSources(
-  picked: Lesson | undefined,
-  band: number | undefined,
-  saved: readonly SavedSetup[],
-  found: readonly SavedSetup[],
-): StepSources | undefined {
-  return useMemo(() => {
-    if (!picked) return undefined;
-    const savedKeys = new Set(saved.map(savedKey));
-    const unsaved = found.filter((setup) => !savedKeys.has(savedKey(setup)));
-    return { lesson: picked, band, guides: [...saved, ...unsaved].map(savedGuide) };
-  }, [picked, band, saved, found]);
 }
 
 /** An opened guide's marks where the lesson doesn't guide it: none. */

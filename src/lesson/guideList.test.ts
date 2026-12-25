@@ -1,13 +1,14 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { ADVANCE, MAIN, SAMPLE, uciLine, WITH_RARE } from '@/lesson/lesson.fixture';
+import { ADVANCE, MAIN, SAMPLE, uci, uciLine, WITH_RARE } from '@/lesson/lesson.fixture';
 import { lessonIndex } from '@/lesson/openings';
 import { positionHash } from '@/progress/progress';
 
 import { candidateWords } from './candidateWords';
-import { guidance } from './guidance';
+import { guidance, stepRows } from './guidance';
 import { guideList } from './guideList';
 import { rowMarks } from './marks';
+import type { TrapStep } from './opportunityGuide';
 import { lessonView } from './view';
 
 const SWITCHES = { auto: false, showMoves: true, showTraps: true } as const;
@@ -16,13 +17,13 @@ const index = lessonIndex([SAMPLE]);
 const ADVANCE_LINE = uciLine(...ADVANCE);
 const viewAt = (line: string[], lesson = SAMPLE) =>
   lessonView({ lesson, line, ply: line.length, opponent: 1500 });
-const listAt = (
+const guideListAt = (
   line: string[],
   {
     lesson = SAMPLE,
     progress = {},
     learner = SAMPLE.side,
-    played,
+    ...rest
   }: Partial<Parameters<typeof guideList>[0]> = {},
 ) =>
   guideList({
@@ -35,8 +36,18 @@ const listAt = (
     switches: SWITCHES,
     progress,
     verdicts: new Map(),
-    played,
+    ...rest,
   });
+/** The list where it has moves to list. */
+const listAt = (...at: Parameters<typeof guideListAt>) => guideListAt(...at)!;
+
+/** After 3.e5: 3...h6, no guide move, sets a trap, and 3...c5 leads to one. */
+const C5 = uci(...ADVANCE, 'c5');
+const H6 = uci(...ADVANCE, 'h6');
+const STEPS = new Map<string, TrapStep>([
+  [C5, { kind: 'leads', to: 'elsewhere' }],
+  [H6, { kind: 'enters' }],
+]);
 
 describe('guideList', () => {
   it("lists what Explore lists at the position: the learner's candidates", () => {
@@ -84,6 +95,37 @@ describe('guideList', () => {
     const { marks } = listAt(ADVANCE_LINE, { progress: { [SAMPLE.id]: seen } });
     expect(marks).toEqual(rowMarks(SAMPLE, seen, view));
     expect(marks.size).toBeGreaterThan(0);
+  });
+
+  it("carries the opportunities' steps, and the rows only they list", () => {
+    const view = viewAt(ADVANCE_LINE);
+    const rows = stepRows(view.key, STEPS, view.candidates);
+    const list = listAt(ADVANCE_LINE, { steps: STEPS, stepRows: rows });
+    expect(list.steps).toEqual(STEPS);
+    expect(list.stepRows.map(({ san }) => san)).toEqual(['h6']);
+    expect(list.trapsBy).toBeUndefined();
+    expect(listAt(ADVANCE_LINE, { learner: 'white' }).trapsBy).toBe('black');
+  });
+
+  it("leaves out the played move's step while the review hides the answer to it", () => {
+    const at = (answerHidden: boolean) =>
+      listAt(ADVANCE_LINE, { steps: STEPS, played: C5, answerHidden }).steps;
+    expect(at(false)?.has(C5)).toBe(true);
+    expect([...at(true)!.keys()]).toEqual([H6]);
+  });
+
+  it("past the guide's moves lists only the opportunities' rows, and nothing without any", () => {
+    // 3...h6 leaves the guide; 4.Nf3 there.
+    const line = uciLine(...ADVANCE, 'h6');
+    const nf3 = uci(...ADVANCE, 'h6', 'Nf3');
+    const steps = new Map<string, TrapStep>([[nf3, { kind: 'reply', mates: false, best: false }]]);
+    const rows = stepRows(viewAt(line).key, steps, []);
+    const list = listAt(line, { steps, stepRows: rows });
+    expect(list.candidates).toEqual([]);
+    expect(list.stepRows).toEqual(rows);
+    // Not "Leaves the guide", which it already has.
+    expect(list.leadsTo(rows[0])).toBeUndefined();
+    expect(guideListAt(line)).toBeUndefined();
   });
 
   it('says where each row leads, as the lesson says it', () => {

@@ -19,12 +19,23 @@ import {
   replay,
 } from '@/game/replay';
 import { guideList } from '@/lesson/guideList';
-import { verdictSearch } from '@/lesson/guidance';
+import { shownRows, verdictSearch } from '@/lesson/guidance';
 import type { Lesson, PositionKey, Uci } from '@/lesson/lesson';
-import { bookMoves, bookMovesAt, type Candidate, lineKeys } from '@/lesson/select';
+import { isPicking } from '@/lesson/openings';
+import {
+  asksShares,
+  bookMoves,
+  bookMovesAt,
+  type Candidate,
+  explorerBand,
+  lineKeys,
+  opponentBand,
+} from '@/lesson/select';
+import { useListSteps, useStepSources } from '@/lesson/useListSteps';
 import { useRowVerdicts } from '@/lesson/useRowVerdicts';
 import { lessonView } from '@/lesson/view';
-import { playedLesson } from '@/opportunity/saved';
+import { useLichessShares } from '@/lichess/useLichessShares';
+import { playedLesson, type SavedSetup } from '@/opportunity/saved';
 import { touched, type SavedProgress } from '@/progress/progress';
 import {
   analysisError,
@@ -168,17 +179,6 @@ export function useReview({ moves, learner, lesson, guessed, opensAt, practice, 
   const progress = useSuspense(getProgress);
   const studied = lesson && (!guessed || touched(progress[lesson.id]));
   const leftAt = theory && studied ? learnerLeft(theory, learner, book) : undefined;
-  const shownTheory = useShownTheory({
-    lesson: asPlayed,
-    theory,
-    moves,
-    plies,
-    ply,
-    learner,
-    before: final[ply - 1],
-    progress,
-    rareAt: screen.rareAt,
-  });
   // The board's ply after each moment's move.
   const shownMoments = moments(judged, learner, leftAt).map((move) => move + 1);
 
@@ -196,6 +196,21 @@ export function useReview({ moves, learner, lesson, guessed, opensAt, practice, 
     const next = gameMoment(at + 1);
     return next.canRetry && next.hidden;
   }
+
+  const shownTheory = useShownTheory({
+    lesson: asPlayed,
+    shipped: lesson,
+    saved,
+    theory,
+    moves,
+    plies,
+    ply,
+    learner,
+    before: final[ply - 1],
+    answerHidden: gameMoment(ply + 1).hidden,
+    progress,
+    rareAt: screen.rareAt,
+  });
 
   // The moment shown: its tries, judged on the analyses after each.
   const { moment, tryLines, tryErrors } = momentOf(screen);
@@ -567,29 +582,38 @@ export type Review = ReturnType<typeof useReview>;
  * (from 1): where the game stopped following the guide, the move's
  * `GuideStep` (none at the start), and the guide's list where it was played
  * (`guideList`), as the lesson lists it there: its rows judged by Stockfish
- * (`useRowVerdicts`, from `before`, that position's final analysis) and
- * marked by the learner's `progress`, its rare rows shown where it lists
- * the position `rareAt`; none without a `theory`. `lesson` is as the lesson
- * screen plays it (`playedLesson`).
+ * (`useRowVerdicts`, from `before`, that position's final analysis), said
+ * what they do for the opportunities of the `shipped` lesson and the
+ * learner's `saved` set-ups (`useListSteps`), and marked by the learner's
+ * `progress`, its rare rows shown where it lists the position `rareAt`; none
+ * without a `theory`. `lesson` is as the lesson screen plays it
+ * (`playedLesson`). `answerHidden`: the review still hides the answer to the
+ * move, the next moment's.
  */
 function useShownTheory({
   lesson,
+  shipped,
+  saved,
   theory,
   moves,
   plies,
   ply,
   learner,
   before,
+  answerHidden,
   progress,
   rareAt,
 }: {
   readonly lesson?: Lesson;
+  readonly shipped?: Lesson;
+  readonly saved: readonly SavedSetup[];
   readonly theory?: Theory;
   readonly moves: readonly Uci[];
   readonly plies: readonly Ply[];
   readonly ply: number;
   readonly learner: Color;
   readonly before?: FinalAnalysis;
+  readonly answerHidden: boolean;
   readonly progress: SavedProgress;
   readonly rareAt?: PositionKey;
 }) {
@@ -606,9 +630,12 @@ function useShownTheory({
         : undefined,
     [lesson, theory, ply, line, opponent],
   );
+  const picking = !!lesson && isPicking(index, lesson.side, line);
+  const sources = useStepSources(shipped, shipped && opponentBand(shipped, opponent), saved);
+  const { steps, stepRows } = useListSteps({ view, line, mode: 'explore', picking, sources });
   const verdicts = useRowVerdicts(
     line,
-    view?.candidates ?? NO_ROWS,
+    view ? [...view.candidates, ...stepRows] : NO_ROWS,
     before,
     plies[at].turn,
     learner,
@@ -627,22 +654,52 @@ function useShownTheory({
             progress,
             verdicts,
             played: moves[at],
+            answerHidden,
+            steps,
+            stepRows,
           })
         : undefined,
-    [lesson, view, index, line, learner, opponent, settings, progress, verdicts, moves, at],
+    [
+      lesson,
+      view,
+      index,
+      line,
+      learner,
+      opponent,
+      settings,
+      progress,
+      verdicts,
+      moves,
+      at,
+      answerHidden,
+      steps,
+      stepRows,
+    ],
   );
   // The rows Stockfish doesn't list there, judged where they lead once that is searched.
   const rareShown = list !== undefined && list.position === rareAt;
+  // As the lesson asks for the shares its list lacks: once `sources` say which rows are
+  // traps' counted replies, and not where the openings are picked.
+  const live = useLichessShares(
+    line,
+    explorerBand(opponent),
+    !!list &&
+      !picking &&
+      sources !== undefined &&
+      asksShares(shownRows({ ...list, rareShown }), list.steps),
+  );
   const shown = useMemo(
     () =>
       theory && {
         departure: theory.departure,
         step: ply > 0 ? theory.steps[ply - 1] : undefined,
         list,
+        /** The shares asked for where the list's rows lack them (`useLichessShares`). */
+        live,
         /** Whether `list` shows its rare rows (`showRare`). */
         rareShown,
       },
-    [theory, ply, list, rareShown],
+    [theory, ply, list, live, rareShown],
   );
   return shown;
 }
