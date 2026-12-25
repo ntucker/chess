@@ -50,8 +50,6 @@ const FRAME = '#board-frame';
 const SQUARES = 8;
 /** Rounding a browser's layout leaves between boxes that should match. */
 const SLACK = 1;
-/** How far a phone's pages widen into the panel's margin on each side (COMPACT_INSET in CandidateList.tsx). */
-const PAGE_BLEED = 8;
 
 /** A lesson's idea playing back on the board. */
 const IDEA_PLAYING = {
@@ -147,7 +145,7 @@ function serve() {
  * device pixel ratio, and the floors narrow.css sets, read from the page so
  * they can't drift from it.
  */
-function measure({ board, frame, pageBleed }) {
+function measure({ board, frame }) {
   const box = (selector) => document.querySelector(selector)?.getBoundingClientRect().toJSON();
   const part = (name) => `[data-narrow='${name}']`;
   const program = document.querySelector(
@@ -157,6 +155,8 @@ function measure({ board, frame, pageBleed }) {
   const scrollViews = [...document.querySelectorAll('*')].filter((element) =>
     ['auto', 'scroll'].includes(overflow(element)),
   );
+  // The pager of a phone's panel, which holds its dots (PhonePages.tsx).
+  const pages = document.querySelector("[data-testid='page-dots']")?.parentElement;
   const frameView = document.querySelector(frame);
   const frameStyle = frameView && getComputedStyle(frameView);
   return {
@@ -187,9 +187,12 @@ function measure({ board, frame, pageBleed }) {
       return [view.getBoundingClientRect().bottom - clip.getBoundingClientRect().bottom];
     }),
     // How far each scroll view's content runs past its right edge, where a view that pans only up and down can't reach it.
-    // The panel holds a phone's pages, which widen into its margin on purpose (`PAGE_BLEED`).
+    // The panel's pages may widen into its margin on purpose, by a negative margin of their own.
     scrollsPastSide: scrollViews.map(
-      (view) => view.scrollWidth - view.clientWidth - (view === program ? pageBleed : 0),
+      (view) =>
+        view.scrollWidth -
+        view.clientWidth +
+        (view === program && pages ? parseFloat(getComputedStyle(pages).marginRight) : 0),
     ),
   };
 }
@@ -314,11 +317,7 @@ async function checkScreen(browser, origin, screen) {
     await state.act?.(page);
     if (!(await settle(page))) errors.push('the layout was still moving after a second');
     await page.screenshot({ path: join(shots, `${size}-${state.name}.png`) });
-    const layout = await page.evaluate(measure, {
-      board: BOARD,
-      frame: FRAME,
-      pageBleed: PAGE_BLEED,
-    });
+    const layout = await page.evaluate(measure, { board: BOARD, frame: FRAME });
     if (state.shows) {
       const button = page.getByRole('button', { name: state.shows });
       if (await button.evaluate(cutOff, SLACK)) {

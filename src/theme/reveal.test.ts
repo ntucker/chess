@@ -85,13 +85,16 @@ describe('keeperOfRows', () => {
   });
 
   it('goes back to the top for new content, letting its row go', () => {
-    const { view, row } = pane(500, 200);
+    const asked: number[] = [];
+    const { view, row } = pane(500, 200, false, (y) => asked.push(y));
     const keeper = keeperOfRows(FADE);
     keeper.attach(view);
     keeper.resized(200);
     keeper.show(row(400));
     keeper.restart();
-    expect(view.scrollTop).toBe(0);
+    jest.runAllTimers();
+    // Once each: neither is asked for again.
+    expect(asked).toEqual([250, 0]);
     // The row let go: a resize no longer scrolls to it.
     keeper.resized(150);
     expect(view.scrollTop).toBe(0);
