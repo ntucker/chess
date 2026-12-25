@@ -26,7 +26,7 @@ import {
   MOVE_MS,
 } from '@/board/endingAct';
 import { boardBrushes, type BoardMarks, boardMarks } from '@/board/marks';
-import { watchFirstPaint, watchSize } from '@/board/onScreen';
+import { measureUnsizedAsSquare, watchFirstPaint } from '@/board/onScreen';
 import { pieceSvg } from '@/board/pieceArt';
 import {
   type BoardPointer,
@@ -134,33 +134,6 @@ export default function Board({
     });
   });
 
-  // A screen left underneath stays mounted but hidden, where the board has no
-  // size and chessground would draw its arrows at NaN. Changes made while it
-  // is hidden wait, and go to chessground once the board has a size again.
-  // `sized` follows chessground's measurements rather than the layout now,
-  // since chessground draws with the size it measured until it measures again:
-  // it is read when chessground is made, and then after each of its resizes.
-  // A redraw chessground queued while the board still had a size runs after it
-  // is hidden, so hiding also takes the drawn shapes away until it comes back.
-  const sized = useRef(false);
-  const pending = useRef(false);
-  const setBoard = useEffectEvent((config: Config) => {
-    if (sized.current) api.current?.set(config);
-    else pending.current = true;
-  });
-  const handleSize = useEffectEvent((hasSize: boolean) => {
-    sized.current = hasSize;
-    if (!hasSize) {
-      api.current?.set({ drawable: { autoShapes: [] } });
-      pending.current = true;
-    } else if (pending.current) {
-      pending.current = false;
-      api.current?.set(position);
-      api.current?.set(marksConfig(marks));
-      markAfterDraw();
-    }
-  });
-
   // A press that plays the previewed move with the picked piece: chessground
   // plays it itself, and would slide the piece to where the preview already
   // draws it, so its slide is turned off. The position effect below turns the
@@ -170,7 +143,7 @@ export default function Board({
     const board = api.current;
     if (!picked || !square || !board) return;
     if (boardPlays(board, picked, square) && playsPreview(layer, picked, square))
-      setBoard({ animation: { enabled: false } });
+      board.set({ animation: { enabled: false } });
   });
 
   // Before the first paint, so the board never shows empty: a page's still
@@ -194,12 +167,10 @@ export default function Board({
       },
       movable: { ...position.movable, events: { after: (from, to) => handleMove(from, to) } },
     });
+    measureUnsizedAsSquare(board);
     // Set once chessground is made, as its own brushes are keyed too.
     board.set({ drawable: { brushes: boardBrushes(board.state.drawable.brushes, boardId) } });
     api.current = board;
-    // After chessground, whose own observer then hears each resize first, so
-    // it has measured the board by the time `handleSize` runs.
-    const stopSize = watchSize(target, handleSize);
     const stopFirstPaint = watchFirstPaint(target, handleDrawn);
     const stopDrag = watchDrag<Square>(
       target.ownerDocument,
@@ -214,7 +185,6 @@ export default function Board({
     const stopEndingPointer = watchBoardPointer(target, showsEnding, handleEndingPointer);
     return () => {
       pick.stop();
-      stopSize();
       stopFirstPaint();
       stopDrag();
       stopEndingPointer();
@@ -232,9 +202,9 @@ export default function Board({
   const shownPreview = useRef<string | undefined>(undefined);
   useEffect(() => {
     const reached = shownPreview.current !== undefined && samePlacement(shownPreview.current, fen);
-    setBoard({ ...position, animation: { enabled: !reached } });
+    api.current?.set({ ...position, animation: { enabled: !reached } });
     // Chessground keeps the setting, and a move made on the board next should slide.
-    if (reached) setBoard({ animation: { enabled: true } });
+    if (reached) api.current?.set({ animation: { enabled: true } });
   }, [position, fen]);
   // Declared after the effect above, which runs first, so it still reads the
   // preview of the render before.
@@ -242,7 +212,7 @@ export default function Board({
     shownPreview.current = preview;
   }, [preview]);
 
-  useEffect(() => setBoard(marksConfig(marks)), [marks]);
+  useEffect(() => api.current?.set(marksConfig(marks)), [marks]);
 
   useEffect(() => markAfterDraw(), [position, marks, layer, previewCut, act]);
 

@@ -12,8 +12,8 @@ import { lastPosition } from '@/game/replay';
 import Board from './Board';
 
 // Chessground in jsdom, with the browser's parts it needs played by hand: the
-// board's size, ResizeObserver (chessground's observer was made first, so it
-// hears first) and animation frames, which run only when a test says so.
+// board's size, ResizeObserver and animation frames, which run only when a
+// test says so.
 let size = 320;
 const frames = new Map<number, FrameRequestCallback>();
 let lastFrame = 0;
@@ -219,21 +219,91 @@ describe('a board covered while chessground has a redraw queued', () => {
   });
 });
 
-describe('a board given a new position while covered', () => {
-  const squares = () =>
-    [...document.querySelectorAll<PieceNode>('cg-board piece')].map((piece) => piece.cgKey);
+describe('a board with no size', () => {
+  const ARROW: Drawing[] = [{ kind: 'arrow', from: 'c7', to: 'c6', tone: 'main' }];
+  const arrows = () => document.querySelectorAll('svg.cg-shapes line').length;
+  /** Where chessground placed the piece on `square`. */
+  const placed = (square: string) =>
+    [...document.querySelectorAll<PieceNode>('cg-board piece')].find(
+      (piece) => piece.cgKey === square,
+    )?.style.transform;
+  /** A screen covers the board: it has no size, and its observers hear of it a frame later. */
+  const cover = () => {
+    size = 0;
+  };
+  /** The page scrolls or the window resizes, so chessground measures again when it next draws. */
+  const scroll = () => act(() => void document.dispatchEvent(new Event('scroll')));
 
-  it('takes it once uncovered', () => {
+  it('draws nothing at NaN in the frame it is covered, when the page scrolls too', () => {
+    act(() => root.render(<Board {...board()} />));
+    frame();
+    // The arrow is drawn on a frame still to come.
+    act(() => root.render(<Board {...board({ drawings: ARROW })} />));
+    cover();
+    scroll();
+    frame();
+    expect(nans()).toEqual([]);
+    expect(arrows()).toBe(1);
+  });
+
+  it('takes a new position and its drawings while covered, placed once uncovered', () => {
+    act(() => root.render(<Board {...board()} />));
+    frame();
+    resize(0);
+    act(() =>
+      root.render(<Board {...board({ fen: AFTER_E4, turnColor: 'black', drawings: ARROW })} />),
+    );
+    frame();
+    frame();
+    expect(nans()).toEqual([]);
+    expect(arrows()).toBe(1);
+    resize(320);
+    // e4 is the fifth file, fifth row from the top, on squares 40 pixels wide.
+    expect(placed('e4')).toBe('translate(160px,160px)');
+    expect(placed('e2')).toBeUndefined();
+  });
+
+  it('places a piece still sliding when it is uncovered, in the frame before its size is heard of', () => {
     act(() => root.render(<Board {...board()} />));
     frame();
     resize(0);
     act(() => root.render(<Board {...board({ fen: AFTER_E4, turnColor: 'black' })} />));
+    size = 320;
     frame();
-    expect(squares()).toContain('e2');
+    expect(placed('e4')).toBe('translate(160px,160px)');
+  });
+
+  it('turns around while covered', () => {
+    act(() => root.render(<Board {...board({ drawings: ARROW })} />));
+    frame();
+    resize(0);
+    act(() => root.render(<Board {...board({ orientation: 'black', drawings: ARROW })} />));
+    scroll();
+    frame();
+    expect(nans()).toEqual([]);
+    expect(arrows()).toBe(1);
     resize(320);
+    // From Black's side a1 is the top right corner.
+    expect(placed('a1')).toBe('translate(280px,0px)');
+  });
+
+  it.each([
+    ['no size', 0, 0],
+    ['no height yet', 320, 0],
+  ])('draws its arrows square when made with %s', (_, width, height) => {
+    Element.prototype.getBoundingClientRect = () => new DOMRect(0, 0, width, height);
+    act(() => root.render(<Board {...board({ drawings: ARROW })} />));
     frame();
-    expect(squares()).toContain('e4');
-    expect(squares()).not.toContain('e2');
+    // Straight up the c file, as on a square board.
+    const line = document.querySelector('svg.cg-shapes line')!;
+    expect(['x1', 'y1', 'x2'].map((name) => line.getAttribute(name))).toEqual([
+      '-1.5',
+      '-2.5',
+      '-1.5',
+    ]);
+    Element.prototype.getBoundingClientRect = () => new DOMRect(0, 0, size, size);
+    resize(320);
+    expect(placed('a1')).toBe('translate(0px,280px)');
   });
 });
 
