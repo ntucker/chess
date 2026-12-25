@@ -144,9 +144,10 @@ describe('Header', () => {
   it("keeps the case of a move in the place's parent, which its capitals would change", () => {
     const place = { name: '6.Be2', parent: 'Tal (5.d3)' };
     const cases = withHeader({ place }, (host) =>
-      [...host.querySelectorAll('[data-narrow="place"] *')]
-        .filter((part) => part.children.length === 0 || part.textContent?.startsWith('Tal'))
-        .map((part) => [part.textContent, getComputedStyle(part).textTransform]),
+      [...host.querySelectorAll('[data-narrow="place"] *')].map((part) => [
+        part.textContent,
+        getComputedStyle(part).textTransform,
+      ]),
     );
     expect(cases).toContainEqual(['Tal (5.d3)', 'uppercase']);
     expect(cases).toContainEqual(['5.d3', 'none']);
