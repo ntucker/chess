@@ -26,7 +26,7 @@ import {
   MOVE_MS,
 } from '@/board/endingAct';
 import { boardBrushes, type BoardMarks, boardMarks } from '@/board/marks';
-import { measureUnsizedAsSquare, watchFirstPaint } from '@/board/onScreen';
+import { mendDrawing, watchFirstPaint } from '@/board/onScreen';
 import { pieceSvg } from '@/board/pieceArt';
 import {
   type BoardPointer,
@@ -167,7 +167,7 @@ export default function Board({
       },
       movable: { ...position.movable, events: { after: (from, to) => handleMove(from, to) } },
     });
-    measureUnsizedAsSquare(board);
+    mendDrawing(board);
     // Set once chessground is made, as its own brushes are keyed too.
     board.set({ drawable: { brushes: boardBrushes(board.state.drawable.brushes, boardId) } });
     api.current = board;
@@ -196,10 +196,6 @@ export default function Board({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Before the position below: turning the board around draws its marks at once, in new elements. A
-  // redraw still queued for the old ones would then take newer marks for drawn, and leave these.
-  useEffect(() => api.current?.set(marksConfig(marks)), [marks]);
-
   // The preview last shown. When the game reaches it, as the learner plays
   // the previewed move, its pieces are already drawn where they land, so the
   // board takes the new position at once instead of sliding them again.
@@ -215,6 +211,8 @@ export default function Board({
   useEffect(() => {
     shownPreview.current = preview;
   }, [preview]);
+
+  useEffect(() => api.current?.set(marksConfig(marks)), [marks]);
 
   useEffect(() => markAfterDraw(), [position, marks, layer, previewCut, act]);
 

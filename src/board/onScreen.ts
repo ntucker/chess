@@ -1,5 +1,5 @@
-// What the board needs to know about its element on the page: whether it has a
-// size to draw in, and when its first paint surely shows.
+// The board in its element on the page: how it draws right there with no size or
+// once turned around, and when its first paint surely shows.
 
 import type { Api } from '@lichess-org/chessground/api';
 import type { Dom } from '@lichess-org/chessground/types';
@@ -10,34 +10,45 @@ const isSized = ({ width, height }: DOMRectReadOnly) => width > 0 && height > 0;
 const SQUARE = { left: 0, top: 0, width: 8, height: 8 } as DOMRectReadOnly;
 
 /**
- * Has `board` measure itself as a square while its element has no size, where
- * chessground would draw its arrows at NaN: under a covering screen, or in a
- * web view still laying out. Arrows only follow the board's proportions, so on
- * a square they come out as they will show, and chessground's own resize
- * observer places the pieces again once the board has a size. A frame places a
- * piece still sliding before that observer runs, so once the element around
- * the board has a size, that one counts. It wraps `state.dom`, which
- * chessground makes anew each time the board turns around.
+ * Has `board` draw right in two cases chessground alone draws wrong, through
+ * its `state.dom`, which it makes anew each time the board turns around:
+ *
+ * - With no size: `measureUnsizedAsSquare`.
+ * - Turned around with a redraw still queued: that redraw is for the old
+ *   elements, yet it notes the new arrows as drawn, so the ones on show would
+ *   keep theirs. Without its arrows' element, it draws and notes none.
  */
-export function measureUnsizedAsSquare({ state }: Api) {
-  const withSquare = (dom: Dom) => {
-    const measure = dom.bounds;
-    const measureOrSquare = () => {
-      const board = measure();
-      if (isSized(board)) return board;
-      const around = dom.elements.wrap.getBoundingClientRect();
-      return isSized(around) ? around : SQUARE;
-    };
-    dom.bounds = Object.assign(measureOrSquare, { clear: measure.clear });
-    return dom;
-  };
-  let dom = withSquare(state.dom);
+export function mendDrawing({ state }: Api) {
+  let dom = measureUnsizedAsSquare(state.dom);
   Object.defineProperty(state, 'dom', {
     get: () => dom,
     set: (next: Dom) => {
-      dom = withSquare(next);
+      delete dom.elements.shapes;
+      dom = measureUnsizedAsSquare(next);
     },
   });
+}
+
+/**
+ * Has a board measure itself as a square while its element has no size, where
+ * chessground would draw its arrows at NaN: under a covering screen, or in a
+ * web view still laying out. Arrows only follow the board's proportions, so on
+ * a square they come out as they will show, and chessground's own resize
+ * observer places the pieces again once the board has a size. A piece still
+ * sliding is placed by a frame that runs before that observer, so the size of
+ * the element around the board stands in for the board's as soon as there is
+ * one.
+ */
+function measureUnsizedAsSquare(dom: Dom): Dom {
+  const measure = dom.bounds;
+  const measureOrSquare = () => {
+    const board = measure();
+    if (isSized(board)) return board;
+    const around = dom.elements.wrap.getBoundingClientRect();
+    return isSized(around) ? around : SQUARE;
+  };
+  dom.bounds = Object.assign(measureOrSquare, { clear: measure.clear });
+  return dom;
 }
 
 /**

@@ -280,27 +280,6 @@ describe('a board with no size', () => {
     expect(placed('e4')).toBe('translate(160px,160px)');
   });
 
-  it.each([
-    ['withdrawn', [], []],
-    ['replaced', [{ kind: 'arrow', from: 'b2', to: 'b3', tone: 'main' }], ['2.5']],
-  ] as [string, Drawing[], string[]][])(
-    'shows no arrow %s as it turns around, before that arrow was drawn',
-    (_, drawings, files) => {
-      act(() => root.render(<Board {...board()} />));
-      frame();
-      resize(0);
-      frame();
-      act(() => root.render(<Board {...board({ drawings: ARROW })} />));
-      act(() => root.render(<Board {...board({ orientation: 'black', drawings })} />));
-      frame();
-      resize(320);
-      frame();
-      const lines = [...document.querySelectorAll('svg.cg-shapes line')];
-      // The b file is the seventh from the left from Black's side.
-      expect(lines.map((line) => line.getAttribute('x1'))).toEqual(files);
-    },
-  );
-
   it('turns around while covered', () => {
     act(() => root.render(<Board {...board({ drawings: ARROW })} />));
     frame();
@@ -333,6 +312,38 @@ describe('a board with no size', () => {
     Element.prototype.getBoundingClientRect = measured;
     resize(320);
     expect(placed('a1')).toBe('translate(0px,280px)');
+  });
+});
+
+describe('a board turned around with a redraw queued', () => {
+  const OTHER: Drawing[] = [{ kind: 'arrow', from: 'b2', to: 'b3', tone: 'main' }];
+  const turned = (drawings: Drawing[]) => ({ orientation: 'black' as const, drawings });
+  // From Black's side the b file is the seventh from the left.
+  it.each<[string, Partial<BoardProps>[], string[]]>([
+    ['its arrow gone as it turns', [{ drawings: ARROW }, turned([])], []],
+    ['another arrow as it turns', [{ drawings: ARROW }, turned(OTHER)], ['2.5']],
+    ['its arrow gone once turned', [turned(ARROW), turned([])], []],
+    ['another arrow once turned', [turned(ARROW), turned(OTHER)], ['2.5']],
+    [
+      'its arrow changed before and after',
+      [{ drawings: ARROW }, turned([]), turned(OTHER)],
+      ['2.5'],
+    ],
+  ])('shows the arrows it has now: %s', (_, updates, files) => {
+    for (const covered of [false, true]) {
+      act(() => root.render(<Board key={String(covered)} {...board()} />));
+      frame();
+      if (covered) resize(0);
+      frame();
+      for (const props of updates) {
+        act(() => root.render(<Board key={String(covered)} {...board(props)} />));
+      }
+      frame();
+      resize(320);
+      frame();
+      const lines = [...document.querySelectorAll('svg.cg-shapes line')];
+      expect(lines.map((line) => line.getAttribute('x1'))).toEqual(files);
+    }
   });
 });
 
