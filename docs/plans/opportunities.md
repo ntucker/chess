@@ -569,8 +569,8 @@ how many opponent moves it looks ahead is set after timing it on a phone.
 As built, each set-up position is kept once, from the first line into it that keeps it
 (`scripts/import-study/guideSetups.ts`).
 
-Off the guide (Nathaniel, 2026-12-11; #416): the importer also writes the trap lines past each exit,
-a common opponent move that leaves the guide once the lesson is picked
+Off the guide (Nathaniel, 2026-12-11; #416): the importer also looks for traps past the exits, the
+common opponent moves that leave the guide once the lesson is picked, and writes the lines it keeps
 (`scripts/import-study/exitSetups.ts` holds the thresholds and the budget). Example: the Italian
 guide listed only 7...d6 after 7.Nc3, but 66% of 1800 games play 7...Nxe4. It writes no full answer
 to an exit (his ruling), so the repertoire stays the study's.
