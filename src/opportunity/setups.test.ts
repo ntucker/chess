@@ -1,7 +1,7 @@
 import { describe, expect, it } from '@jest/globals';
 
-import type { Analysis } from '@/evaluation/evaluation';
-import { keyTurn, sanToUci } from '@/game/replay';
+import { type Analysis, SKETCH_DEPTH } from '@/evaluation/evaluation';
+import { keyTurn, lineSans, sanToUci } from '@/game/replay';
 import type { SetupEnds } from '@/lesson/lesson';
 
 import type { OurTurn, TheirTurn } from './lines';
@@ -324,6 +324,14 @@ describe('measureSetup', () => {
     expect(measure(`${OPENING} d3 h6`)).toEqual({ setup: undefined, requests: [] });
   });
 
+  it('finds none after a move that ends the game, or from a position where it is over', () => {
+    expect(measure('f3 e5 g4 Qh4')).toEqual({ requests: [] });
+    const { line } = at('f3 e5 g4 Qh4');
+    expect(
+      measureSetup({ start: START, line: [...line, 'a2a3'], side: 'white', answers: known }),
+    ).toEqual({ requests: [] });
+  });
+
   it('asks for what it lacks and settles on the same measure', () => {
     const line = at(`${OPENING} d3 Bc5`).line;
     const walk = (answers: Answers) => {
@@ -505,6 +513,105 @@ describe('estimateSetups', () => {
         return result;
       });
     }
+  });
+});
+
+/**
+ * What a run asks for is part of what the finder does: a host answers in
+ * this order, and a budget cuts it off partway. So each round's requests are
+ * pinned whole; a change here changes how long a learner waits for a set-up.
+ */
+describe('the order the finders ask in', () => {
+  /**
+   * Each round's requests until `walk` asks for nothing, the first `answered`
+   * of them answered before the next round: each by its kind and its moves
+   * after `OPENING`.
+   */
+  function rounds(
+    walk: (answers: Answers) => { readonly requests: readonly Request[] },
+    answered = Infinity,
+  ) {
+    const sketched = (spot: Spot) => {
+      const analysis = deeper.analysis(spot)!;
+      return { ...analysis, final: false, depth: SKETCH_DEPTH };
+    };
+    const asked = new Set<string>();
+    const has = (kind: Request['kind'], { key }: Spot) => asked.has(`${kind} ${key}`);
+    const answers: Answers = {
+      replies: (spot) => (has('replies', spot) ? deeper.replies(spot) : undefined),
+      estimate: deeper.estimate,
+      analysis: (spot) => {
+        if (has('full', spot)) return deeper.analysis(spot);
+        return has('sketch', spot) ? sketched(spot) : undefined;
+      },
+    };
+    const named = ({ kind, spot }: Request) =>
+      [kind, ...lineSans(spot.line).slice(at(OPENING).line.length)].join(' ');
+    const all: string[][] = [];
+    for (;;) {
+      const { requests } = walk(answers);
+      if (!requests.length) return all;
+      all.push(requests.map(named));
+      for (const { kind, spot } of requests.slice(0, answered)) asked.add(`${kind} ${spot.key}`);
+    }
+  }
+  const from = (sans: string, answers: Answers) =>
+    ({ start: START, line: at(sans).line, side: 'black', answers }) as const;
+
+  it('finds set-ups in one order', () => {
+    expect(rounds((answers) => findSetups(from(OPENING, answers)))).toEqual([
+      ['full', 'replies'],
+      ['sketch d3', 'sketch Nc3'],
+      ['replies d3 Bc5', 'sketch d3 Bc5', 'replies d3 Be7', 'sketch d3 Be7'],
+      ['sketch d3 Bc5 Bg5', 'sketch d3 Be7 Be2', 'sketch d3 Bc5 Be2'],
+      [
+        'full d3 Bc5',
+        'replies d3 Bc5 Be2 h5',
+        'sketch d3 Bc5 Be2 h5',
+        'replies d3 Bc5 Bg5 Nxe4',
+        'sketch d3 Bc5 Bg5 Nxe4',
+      ],
+      ['full d3 Bc5 Bg5', 'sketch d3 Bc5 Be2 h5 O-O', 'sketch d3 Bc5 Be2 h5 c3'],
+      [
+        'full d3 Bc5 Be2 h5',
+        'replies d3 Bc5 Be2 h5 O-O Ng4',
+        'sketch d3 Bc5 Be2 h5 O-O Ng4',
+        'full d3',
+      ],
+      ['full d3 Bc5 Be2 h5 O-O'],
+      ['full d3 Bc5 Be2'],
+    ]);
+  });
+
+  it('estimates them nearest first, up to its budget', () => {
+    const limits = { sketches: 5 };
+    const walk = (answers: Answers) => estimateSetups({ ...from(OPENING, answers), limits });
+    // One answer at a time: 5.Nc3, one ply away, stays ahead of the likelier 5.d3's set-ups.
+    expect(rounds(walk, 1)).toEqual([
+      ['sketch', 'replies'],
+      ['replies'],
+      ['sketch d3', 'sketch Nc3'],
+      ['sketch Nc3', 'replies d3 Bc5', 'sketch d3 Bc5', 'replies d3 Be7', 'sketch d3 Be7'],
+      ['replies d3 Bc5', 'sketch d3 Bc5', 'replies d3 Be7', 'sketch d3 Be7'],
+      ['sketch d3 Bc5', 'replies d3 Be7', 'sketch d3 Be7'],
+      ['sketch d3 Bc5 Bg5', 'replies d3 Be7'],
+      ['replies d3 Be7'],
+    ]);
+  });
+
+  it('measures one in one order', () => {
+    const walk = (answers: Answers) => measureSetup(from(`${OPENING} d3 Bc5`, answers));
+    expect(rounds(walk)).toEqual([
+      ['full d3', 'replies d3 Bc5', 'sketch d3 Bc5'],
+      ['sketch d3 Bc5 Bg5'],
+      ['full d3 Bc5'],
+      ['full d3 Bc5 Bg5'],
+      ['sketch d3 Bc5 Be2'],
+      ['replies d3 Bc5 Be2 h5', 'sketch d3 Bc5 Be2 h5'],
+      ['sketch d3 Bc5 Be2 h5 O-O', 'sketch d3 Bc5 Be2 h5 c3'],
+      ['full d3 Bc5 Be2 h5'],
+      ['full d3 Bc5 Be2 h5 O-O'],
+    ]);
   });
 });
 
