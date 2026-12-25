@@ -683,8 +683,10 @@ export function opportunitySteps(
   opened?: OpportunityGuide,
 ): ReadonlyMap<Uci, TrapStep> {
   const here = keys.at(-1)!;
-  // The opened guide speaks for its set-up: once measured it can differ from its estimate's.
+  // The opened guide speaks for its set-up: once measured it can differ from its estimate's,
+  // and where it found no trap the lesson's own tree and routes name none there either.
   const unopened = guides.filter(({ key }) => key !== opened?.key);
+  const cleared = opened && !opened.cause ? opened.key : undefined;
   const steps = new Map(first);
   const keep = (uci: Uci, step: TrapStep) => {
     if (!steps.has(uci)) steps.set(uci, step);
@@ -694,7 +696,8 @@ export function opportunitySteps(
     from.filter(({ key }) => deepest(key) >= 0).sort((a, b) => deepest(b.key) - deepest(a.key));
   const lessonTrees = [...new Set(keys)]
     .filter((key) => lesson.positions[key]?.setup)
-    .flatMap((key) => opportunityGuide(lesson, key, band) ?? []);
+    .flatMap((key) => opportunityGuide(lesson, key, band) ?? [])
+    .map((guide) => (guide.key === cleared ? { ...guide, cause: undefined } : guide));
   // The move here on the way into each of `from`'s set-ups whose line passes
   // here, by its last pass where it repeats a position, the nearest set-up
   // first, so a move that enters one isn't named for a farther one.
@@ -732,7 +735,7 @@ export function opportunitySteps(
       mates: endsInMate(cue.before, cue.line),
     });
   }
-  for (const [uci, step] of opportunityRoutes(lesson).get(here) ?? []) keep(uci, step);
+  for (const [uci, step] of opportunityRoutes(lesson, cleared).get(here) ?? []) keep(uci, step);
   keepWaysIn(unopened);
   return steps;
 }

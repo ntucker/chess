@@ -445,25 +445,34 @@ export interface LeadsStep {
  * opponent's, heads for one of its opportunities, with what each such move
  * does (`RouteStep`), by position, so a line that transposes into a route
  * finds it too. A move leading to several is named for the nearest, in
- * moves. Worked out once per lesson, whatever the band, from the guide's
- * walk from the start (`sharedLevels`), which a set-up's guide reads too.
+ * moves; none heads for `cleared`, a set-up of the lesson's an opened guide
+ * found no trap in. Worked out once per lesson and `cleared`, whatever the
+ * band, from the guide's walk from the start (`sharedLevels`), which a
+ * set-up's guide reads too.
  * Example: in the Stafford after 5.d3, 5...Bc5 enters the set-up where 6.Bg5
  * is a mistake; 4.Nxc6, and after it 4...dxc6, lead to its nearest, "Pin
  * that backfires".
  */
 export function opportunityRoutes(
   lesson: Lesson,
+  cleared?: PositionKey,
 ): ReadonlyMap<PositionKey, ReadonlyMap<Uci, RouteStep>> {
-  let found = routes.get(lesson);
-  if (!found) routes.set(lesson, (found = walkRoutes(lesson)));
-  return found;
+  const all = new Set(markedMistakes(lesson).map(({ key }) => key));
+  // Keyed by one of the lesson's own only, so what is kept is bounded.
+  const without = cleared !== undefined && all.delete(cleared) ? cleared : '';
+  return cached(routes, lesson, without, () => walkRoutes(lesson, all));
 }
-const routes = new WeakMap<Lesson, ReadonlyMap<PositionKey, ReadonlyMap<Uci, RouteStep>>>();
+const routes = new WeakMap<
+  Lesson,
+  Map<string, ReadonlyMap<PositionKey, ReadonlyMap<Uci, RouteStep>>>
+>();
 
-/** `opportunityRoutes`, worked out: back from each opportunity along the guide's moves, nearest first. */
-function walkRoutes(lesson: Lesson): Map<PositionKey, Map<Uci, RouteStep>> {
+/** `opportunityRoutes`, worked out: back from each of `targets` along the guide's moves, nearest first. */
+function walkRoutes(
+  lesson: Lesson,
+  targets: ReadonlySet<PositionKey>,
+): Map<PositionKey, Map<Uci, RouteStep>> {
   const found = new Map<PositionKey, Map<Uci, RouteStep>>();
-  const targets = new Set(markedMistakes(lesson).map(({ key }) => key));
   if (!targets.size) return found;
   const into = new Map<PositionKey, WalkMove[]>();
   for (const level of levelsTo(lesson, targets, walkTo(lesson.start, [])!)) {

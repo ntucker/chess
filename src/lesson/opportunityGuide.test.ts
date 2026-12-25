@@ -697,6 +697,27 @@ describe('opportunitySteps', () => {
       const steps = opportunitySteps(sources, keys, undefined, guidePlace(none, keys).steps, none);
       expect([...steps.keys()]).not.toContain(uciLine(...NXF7)[sans.length]);
     }
+    // The lesson's own set-up there names none either, while that guide is open.
+    const pin = { ...lessonGuide(SHIPPED, BC5, BAND_1400), cause: undefined };
+    const kindAfter = (...sans: string[]) => {
+      const move = uciLine(...sans).at(-1)!;
+      const keys = lineKeys(uciLine(...sans.slice(0, -1)));
+      const sources = { lesson: SHIPPED, band: BAND_1400, guides: [] };
+      return [
+        opportunitySteps(sources, keys, undefined),
+        opportunitySteps(sources, keys, undefined, guidePlace(pin, keys).steps, pin),
+      ].map((steps) => steps.get(move));
+    };
+    const [enters, on] = kindAfter(...BC5);
+    expect(enters).toEqual({ kind: 'enters' });
+    // It still leads on to the lesson's next, 6.Be2 h5.
+    expect(on).toMatchObject({ kind: 'leads' });
+    const [keeps, quiet] = kindAfter(...BC5, 'Be2', reply(pin, 'Be2').answer!.san);
+    expect(keeps).toMatchObject({ kind: 'answer', punishes: undefined });
+    expect(quiet?.kind).not.toBe('answer');
+    const [punishes, still] = kindAfter(...BC5, 'Bg5', 'Nxe4');
+    expect(still).toEqual(punishes);
+    expect(still).toMatchObject({ kind: 'answer', punishes: { san: 'Bg5' } });
     // A line that passes the position twice enters from its last pass.
     const around = ['e4', 'Nf6', 'Nf3', 'Ng8', 'Ng1', 'Nf6'];
     const repeated = guideOf(START_FEN, uciLine(...around), [
