@@ -20,7 +20,6 @@ import { useNeedsStockfish } from '@/engine/demand';
 import { dropMove, parsePositionKey } from '@/game/replay';
 import { type GameStore, useGame, useShownLine } from '@/game/useGame';
 import { analysisError, searchState, useAnalysis, useSearch } from '@/resources/analysis';
-import { payoffReplies } from '@/opportunity/cue';
 import { gameOpponent, useWarmOpponent } from '@/resources/opponent';
 import { hasMark, marksOf, UNTOUCHED } from '@/progress/progress';
 import { LessonIndexContext } from '@/resources/lesson';
@@ -29,6 +28,7 @@ import { useSettings } from '@/settings/SettingsProvider';
 
 import { boardPress, boardSelect, lessonBoard } from './board';
 import { linePlace } from './cleanRun';
+import { payoffReplies } from './cue';
 import { ideaPlayback } from './drawings';
 import {
   cueActs,

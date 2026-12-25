@@ -23,10 +23,10 @@ import {
   shownMove,
 } from '@/game/replay';
 
-import type { Cue } from '@/opportunity/cue';
 import type { OurTurn, TheirTurn } from '@/opportunity/setups';
 
 import { cached } from './cache';
+import type { ReachedCue } from './cue';
 import {
   isBestDefence,
   type Lesson,
@@ -682,7 +682,7 @@ export interface StepSources {
 export function opportunitySteps(
   { lesson, band, guides }: StepSources,
   keys: readonly PositionKey[],
-  cue: Pick<Cue, 'before' | 'key' | 'line' | 'ply'> | undefined,
+  cue: Pick<ReachedCue, 'before' | 'key' | 'line' | 'ply'> | undefined,
   first: ReadonlyMap<Uci, TrapStep> = new Map(),
   opened?: OpportunityGuide,
 ): ReadonlyMap<Uci, TrapStep> {

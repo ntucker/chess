@@ -2,25 +2,20 @@
  * An opportunity in a lesson (piece E of docs/plans/opportunities.md): the
  * cue, where the side the learner plays answers the other side's marked
  * mistake, and the payoff after it. All of it is derived from the lesson and
- * the game's moves; what each mode shows of it is src/lesson/guidance.ts's.
+ * the game's moves; what each mode shows of it is `guidance.ts`'s.
  */
 import { playLine, readPositionKey } from '@/game/replay';
-import {
-  type Lesson,
-  type LessonMove,
-  playsAsBook,
-  type PositionKey,
-  type Uci,
-} from '@/lesson/lesson';
-import { followedMoves, mistakeLine } from '@/lesson/mistakes';
-import type { ReplyChoice } from '@/lesson/opponent';
+
+import { type Lesson, type LessonMove, playsAsBook, type PositionKey, type Uci } from './lesson';
+import { followedMoves, mistakeLine } from './mistakes';
+import type { ReplyChoice } from './opponent';
 
 /**
  * A cue the line reached: the other side played a marked mistake, and the
  * learner's side is to punish it. Example: in the Stafford, after 5.d3 Bc5
  * 6.Bg5, the cue is the position before Black's 6...Nxe4.
  */
-export interface Cue {
+export interface ReachedCue {
   /** How many moves of the line lead to the cue: the mistake is the line's move `ply - 1`. */
   readonly ply: number;
   /** The position the mistake was played in. */
@@ -65,7 +60,7 @@ export function lineCue(
   keys: readonly PositionKey[],
   guideMoves: readonly (LessonMove | undefined)[],
   shownMoves: number,
-): Cue | undefined {
+): ReachedCue | undefined {
   for (let n = shownMoves - 1; n >= 0; n--) {
     const move = guideMoves[n];
     if (!move?.mistake || readPositionKey(keys[n])!.turn === lesson.side) continue;
@@ -102,7 +97,7 @@ export function lineCue(
  * line, the band's most played. Example: past 15...Qe7 16.Ng5 Qf6, where
  * the band's most played reply to 16.Ng5 is 16...Qxg5, it plays 16...Qf6.
  */
-export function payoffReplies(cue: Cue): ReplyChoice {
+export function payoffReplies(cue: ReachedCue): ReplyChoice {
   const steps = Array.from(playLine(cue.line, readPositionKey(cue.before)));
   const next = new Map(cue.line.map((uci, n) => [steps[n].key, uci]));
   return (replies, keys) => {
@@ -119,9 +114,9 @@ export function payoffReplies(cue: Cue): ReplyChoice {
 export type PayoffStage = 'ahead' | 'playing' | 'done' | 'none';
 
 /** The ply the game reaches along `cue`'s line: that of the last of its moves the game plays. */
-export const followedTo = (cue: Cue): number => cue.ply - 1 + cue.followed;
+export const followedTo = (cue: ReachedCue): number => cue.ply - 1 + cue.followed;
 
-export function payoffAt(cue: Cue, ply: number): PayoffStage {
+export function payoffAt(cue: ReachedCue, ply: number): PayoffStage {
   if (cue.line.length <= 2) return 'none';
   if (ply === cue.ply) return 'ahead';
   return ply >= cue.ply - 1 + cue.line.length ? 'done' : 'playing';
@@ -133,7 +128,7 @@ export function payoffAt(cue: Cue, ply: number): PayoffStage {
  * line's reply is played: a move off the line ends the acts), III Payoff.
  */
 export interface Acts {
-  readonly cue: Cue;
+  readonly cue: ReachedCue;
   readonly replied: boolean;
   readonly payoff: PayoffStage;
 }

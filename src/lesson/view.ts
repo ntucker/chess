@@ -14,10 +14,10 @@ import type { SquareName } from 'chessops/types';
 
 import type { Drag } from '@/board/pointer';
 import { dropMove, keyTurn, parsePositionKey, sanAt, shownMove } from '@/game/replay';
-import { type Cue, lineCue } from '@/opportunity/cue';
 import type { Opponent } from '@/opponent/opponent';
 
 import { type LinePlace, linePlace } from './cleanRun';
+import { lineCue, type ReachedCue } from './cue';
 import type { Idea, Lesson, LessonMove, PositionKey, Uci } from './lesson';
 import { type BoardNote, boardNote, followedMoves, type Trap } from './mistakes';
 import { namedMoves, type Names, namesAny, nextMoves } from './named';
@@ -139,7 +139,7 @@ export interface LessonView {
   /** The latest trap the line fell into, up to the board (see `landedTrap`). */
   readonly trap?: LandedTrap;
   /** The latest cue the line reached, up to the board (see `lineCue`). */
-  readonly cue?: Cue;
+  readonly cue?: ReachedCue;
   /** The notes on `cue`'s mistake, which Practice holds while they would name the answer. */
   readonly cueNotes: readonly ShownNote[];
   /** The key of each position of the line: index `n` is the position after `n` moves. */

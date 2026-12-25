@@ -20,6 +20,7 @@ import {
   shownRows,
 } from '@/lesson/guidance';
 import { candidateWords } from '@/lesson/candidateWords';
+import type { ReachedCue } from '@/lesson/cue';
 import { listProps } from '@/lesson/guideList';
 import { countedBranches } from '@/lesson/guideWalk';
 import { type Lesson, type PositionKey, type Uci } from '@/lesson/lesson';
@@ -39,7 +40,6 @@ import {
 import { useListShares } from '@/lichess/useListShares';
 import { rowFamily } from '@/opportunity/families';
 import { MAIA_RATINGS } from '@/maia/ratings';
-import type { Cue } from '@/opportunity/cue';
 import { estimatedSetup, sourceShares, playedLesson } from '@/opportunity/saved';
 import { useSetupFinder } from '@/opportunity/useFinder';
 import type { ReplySource } from '@/opportunity/walk';
@@ -639,7 +639,7 @@ function useLessonFinder({
  * mistake and its punishing reply as the scoresheet writes them, and how
  * often the opponent's band plays the mistake.
  */
-function useCueFacts(lesson: Lesson, cue: Cue | undefined, band: number | undefined) {
+function useCueFacts(lesson: Lesson, cue: ReachedCue | undefined, band: number | undefined) {
   return useMemo(() => {
     if (!cue) return undefined;
     const [mistake, reply] = cue.line;

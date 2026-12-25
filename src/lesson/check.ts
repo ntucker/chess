@@ -22,16 +22,14 @@ import { makeSquare, opposite, parseSquare, parseUci } from 'chessops/util';
 import { MISTAKE_LOSS } from '@/analysis/quality';
 import { isMaiaRating } from '@/maia/ratings';
 import { balance, pieceWorth, points, VALUES } from '@/game/material';
+import { MOVE_END, MOVE_START, WRITTEN_MOVE } from '@/game/notation';
 import {
   gameResult,
-  MOVE_END,
-  MOVE_START,
   parsePosition,
   parsePositionKey,
   positionKey,
   recordedMove,
   takenRole,
-  WRITTEN_MOVE,
   withTurn,
 } from '@/game/replay';
 
@@ -67,7 +65,7 @@ import {
   type VariationId,
 } from './lesson';
 import { needsBookMove } from './cleanRun';
-import { isGuideLine, mistakeLine } from './mistakes';
+import { isGuideOrderLine, mistakeLine } from './mistakes';
 import { setupBoards } from './opportunities';
 import { guideMove, isMetReply, offGuide } from './select';
 import { nestsAt } from './setupTree';
@@ -168,7 +166,7 @@ export function checkLesson(lesson: Lesson): LessonProblem[] {
     // A learner who has played only book moves must have one to play next.
     if (unbooked.has(key))
       report(`positions[${JSON.stringify(key)}]`, 'is inside the book but has no book move');
-    // The cue card counts a mark's reply as punishing it (`Cue.found`), and a
+    // The cue card counts a mark's reply as punishing it (`ReachedCue.found`), and a
     // clean run counts only book moves: where a clean run reaches the cue, the
     // two must agree.
     for (const { path, cueKey, reply } of cues.get(key) ?? []) {
@@ -635,7 +633,7 @@ function checkMistake(
     const off = offGuide(lesson, pos, [move.uci, ...line]);
     if (off !== undefined)
       report(`${path}.line[${off - 1}]`, 'is not a guide move at its position');
-    else if (isGuideLine(lesson, key, [move.uci, ...line]))
+    else if (isGuideOrderLine(lesson, key, [move.uci, ...line]))
       report(`${path}.line`, 'is the line the guide gives anyway, so it is left out');
   }
   const problem = verdict && verdictProblem(lesson, pos, move, verdict);

@@ -8,12 +8,10 @@
  * learner could play but the book rejects keeps its notes: they judge the
  * move ("playable, but gives up half a pawn"), not where it leads.
  */
-import { parsePositionKey, positionKey } from '@/game/replay';
 import { inCleanRun } from '@/lesson/cleanRun';
 import type { Lesson, LessonMove, PositionKey } from '@/lesson/lesson';
 
-import { bookReach } from './engineCheck';
-import { played } from './study';
+import { allMoves, bookReach } from './lessonWalk';
 
 /** `lesson` with notes moved across transpositions, and how many moved. */
 export function noteTranspositions(lesson: Lesson): { lesson: Lesson; moved: number } {
@@ -46,23 +44,4 @@ export function noteTranspositions(lesson: Lesson): { lesson: Lesson; moved: num
 
 function withoutNotes({ notes: _, ...move }: LessonMove): LessonMove {
   return move;
-}
-
-/** Every move in `lesson`, with its position, whether the learner plays it, and the position it reaches. */
-export function* allMoves<I>(lesson: Lesson<I>): Generator<{
-  key: PositionKey;
-  move: LessonMove<I>;
-  learner: boolean;
-  after: PositionKey;
-}> {
-  for (const [key, position] of Object.entries(lesson.positions)) {
-    const pos = parsePositionKey(key)!;
-    for (const move of position.moves)
-      yield {
-        key,
-        move,
-        learner: pos.turn === lesson.side,
-        after: positionKey(played(pos, move.uci)),
-      };
-  }
 }

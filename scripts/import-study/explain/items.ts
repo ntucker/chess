@@ -11,8 +11,8 @@ import { playLine, positionKey } from '@/game/replay';
 import type { Lesson, Note, Uci } from '@/lesson/lesson';
 
 import { boardFields, hash, type BoardFields } from '../board';
-import { linesTo, san, sans, startOf, type Evaluate } from '../engineCheck';
-import { played } from '../study';
+import type { Evaluate } from '../engineCheck';
+import { linesTo, played, san, sans, startOf } from '../lessonWalk';
 import type { Refusal } from './judged';
 import type { UnexplainedMove } from './unexplained';
 

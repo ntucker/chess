@@ -4,8 +4,8 @@
  */
 import { noteShows, type Lesson, type Note, type PositionKey, type Uci } from '@/lesson/lesson';
 
-import { bookReach, isGambitNote } from '../engineCheck';
-import { allMoves } from '../transpositions';
+import { isGambitNote } from '../engineCheck';
+import { allMoves, bookReach } from '../lessonWalk';
 
 /**
  * Why a book move counts as unexplained:

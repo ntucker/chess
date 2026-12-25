@@ -20,16 +20,13 @@ import type { Chess } from 'chessops/chess';
 import type { Color, NormalMove, SquareName } from 'chessops/types';
 import { opposite, parseSquare, parseUci } from 'chessops/util';
 
+import { MOVE_END, MOVE_NUMBER, MOVE_START, SAN } from '@/game/notation';
 import {
-  MOVE_END,
-  MOVE_NUMBER,
-  MOVE_START,
   playLine,
   playMove,
   positionKey,
   readPositionKey,
   recordedMove,
-  SAN,
   sanToUci,
   takenRole,
   withTurn,

@@ -17,10 +17,8 @@ import {
   legalMoves,
   lineMove,
   lineSans,
-  NAMED_MOVE,
   numberedLine,
   numberedMove,
-  parseMoves,
   parsePosition,
   pieceAt,
   placeDests,
@@ -31,44 +29,6 @@ import {
   takenSquare,
   toUci,
 } from './replay';
-
-describe('NAMED_MOVE', () => {
-  // Each match as [number, `..` after it, `...` with no number, SAN].
-  const read = (text: string) =>
-    [...text.matchAll(new RegExp(NAMED_MOVE, 'g'))].map(([, number, dots, bare, san]) => [
-      number ?? '',
-      dots ?? '',
-      bare ?? '',
-      san,
-    ]);
-
-  it('reads ... right after a move, but no bare move glued to a word, a dot or a route', () => {
-    expect(read('Qxd4...Qxd4 and 12...Nf6, not Qxd4Nf6, x5.e4, Nb1-d2 or the Nf3-file')).toEqual([
-      ['', '', '', 'Qxd4'],
-      ['', '', '...', 'Qxd4'],
-      ['12', '..', '', 'Nf6'],
-    ]);
-  });
-
-  it('reads each move of a sequence joined by hyphens, but no square of a route', () => {
-    expect(
-      read('Ne5-Nxf7-Qf5, Bc4-O-O, but not g2-g4, Na6-c7, the e5-pawn or a d4-Queen trade'),
-    ).toEqual([
-      ['', '', '', 'Ne5'],
-      ['', '', '', 'Nxf7'],
-      ['', '', '', 'Qf5'],
-      ['', '', '', 'Bc4'],
-      ['', '', '', 'O-O'],
-    ]);
-  });
-
-  it('reads a move beside an evaluation sign or a dash', () => {
-    expect(read('10.Kxf3-+ or it--c4--now')).toEqual([
-      ['10', '', '', 'Kxf3'],
-      ['', '', '', 'c4'],
-    ]);
-  });
-});
 
 describe('numberedMove', () => {
   it('numbers White’s move with a dot and Black’s with the mark given', () => {
@@ -346,35 +306,5 @@ describe('lastStep', () => {
     const { key, move } = lastStep(['e2e4', 'c7c6']);
     expect(key).toBe(positionKey(parsePosition(lastPosition(['e2e4', 'c7c6']).fen)!));
     expect(move).toMatchObject({ from: 'c7', to: 'c6' });
-  });
-});
-
-describe('parseMoves', () => {
-  const STAFFORD = ['e2e4', 'e7e5', 'g1f3', 'g8f6', 'f3e5', 'b8c6'];
-
-  it.each([
-    '1.e4 e5 2.Nf3 Nf6 3.Nxe5 Nc6',
-    '1. e4 e5 2. Nf3 Nf6 3. Nxe5 Nc6',
-    'e4 ...e5 Nf3 1..Nf6 Nxe5!? 3...Nc6?! *',
-    '1.e4 {the king pawn} e5 2.Nf3 Nf6 3.Nxe5 Nc6 1-0',
-    '[Event "Casual"]\n1.e4 e5 (1...c5 2.Nf3 (2.c3) d6) 2.Nf3 $1 Nf6 3.Nxe5 Nc6 1/2-1/2',
-    'e2e4 e7e5 g1f3 g8f6 f3e5 b8c6',
-  ])('reads %s', (text) => {
-    expect(parseMoves(text)).toEqual(STAFFORD);
-  });
-
-  it('writes a castle as the game records it, the king moving two squares', () => {
-    expect(parseMoves('e4 e5 Nf3 Nc6 Bc4 Bc5 O-O').at(-1)).toBe('e1g1');
-    expect(parseMoves('e2e4 e7e5 g1f3 b8c6 f1c4 f8c5 e1h1').at(-1)).toBe('e1g1');
-  });
-
-  it('reads nothing as the start', () => {
-    expect(parseMoves('  ')).toEqual([]);
-  });
-
-  it('names the first move that is not legal, or not a move at all', () => {
-    expect(() => parseMoves('1.e4 e4')).toThrow('Not a legal move here: e4');
-    expect(() => parseMoves('1.e4 e5 2.Nf9 Nc6')).toThrow('Not a legal move here: Nf9');
-    expect(() => parseMoves('1.e4 e5 zz Nc6')).toThrow('Not a legal move here: zz');
   });
 });
