@@ -1,3 +1,4 @@
+/** An idea playing back on the board, and its controls. */
 import { useEffect, useMemo } from 'react';
 
 import { parsePositionKey } from '@/game/replay';

@@ -1,4 +1,8 @@
+/** What the learner points at, and how they point. */
 import { useCallback, useMemo } from 'react';
+
+import type { Square } from '@/board/drawing';
+import type { Drag } from '@/board/pointer';
 
 import type { Lesson, Uci } from './lesson';
 import type { BoardNote } from './mistakes';
@@ -7,12 +11,22 @@ import type { ScreenStore } from './screen';
 import type { Candidate } from './select';
 import { type LessonView, type OpportunityPreview, type Pointer, preview } from './view';
 
+/** What the learner does on the board besides playing a move. */
+export interface BoardPointing {
+  /** A piece is dragged over a square, or its drag ends (null). */
+  readonly drag: (drag: Drag<Square> | null) => void;
+  /** A click selects the piece on `selected`, or lets one go. */
+  readonly select: (selected: Square | undefined) => void;
+  readonly endPreview: () => void;
+}
+
 /**
  * What the learner points at on the board at `view`, held in `screen`
  * (`peek.ts`): the preview of a candidate or an opportunity's row, the piece
  * picked up, the idea card's note, the idea playing back, and the handlers
- * that point (`pointing`). `top` and `stepRows` are the rows the list shows
- * besides the guide's. While `pending`, a lesson is loading and nothing previews.
+ * that point, in the panel (`pointing`) and on the board (`boardPointing`).
+ * `top` and `stepRows` are the rows the list shows besides the guide's. While
+ * `pending`, a lesson is loading and nothing previews.
  */
 export function useLessonPreview(
   [{ peek }, dispatch]: ScreenStore,
@@ -48,8 +62,6 @@ export function useLessonPreview(
     peek?.key === key && samePointer(peek.candidate, candidate);
   return {
     previewed,
-    /** The preview pointing at `at` would show. */
-    previewOf,
     /** A dragged piece's square, or else that of one a click selected. */
     lifted: pointer?.at === 'drag' ? pointer.from : here?.selected,
     /** The idea card's note pointed at. */
@@ -83,5 +95,23 @@ export function useLessonPreview(
       /** The learner leaves the candidates and the idea card, or the opportunities: previews end. */
       leave: () => dispatch({ type: 'leave' }),
     },
+    boardPointing: {
+      /**
+       * A piece dragged over a square previews its candidate there. Over a
+       * square without one it is only the piece, so dragging on over such
+       * squares re-renders nothing.
+       */
+      drag: (drag) => {
+        const at: Pointer | undefined = drag ? { at: 'drag', ...drag } : undefined;
+        const candidate = at && !previewOf(at) ? { ...at, to: undefined } : at;
+        dispatch({ type: 'candidate', key, candidate });
+        // A drag that ends without a move lets the piece go. Chessground does too,
+        // except after a drop on another square the piece can't move to, where it
+        // keeps the piece selected and this lets it go (a known gap).
+        if (!drag) dispatch({ type: 'select', key });
+      },
+      select: (selected) => dispatch({ type: 'select', key, selected }),
+      endPreview: () => dispatch({ type: 'candidate', key }),
+    } satisfies BoardPointing,
   };
 }

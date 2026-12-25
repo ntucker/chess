@@ -1,3 +1,4 @@
+/** What the lesson asks Stockfish about the board's position, and the rows it lists of it. */
 import { useMemo } from 'react';
 
 import { useAnalysis } from '@/resources/analysis';

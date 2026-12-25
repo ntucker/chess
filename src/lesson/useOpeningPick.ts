@@ -1,3 +1,4 @@
+/** Where on the board the learner is still picking the opening. */
 import { use, useMemo } from 'react';
 
 import { LessonIndexContext } from '@/resources/lesson';
@@ -22,6 +23,7 @@ import type { LessonView } from './view';
 export function useOpeningPick({
   lesson,
   walk,
+  walking,
   opened,
   view,
   moves,
@@ -29,6 +31,8 @@ export function useOpeningPick({
 }: {
   readonly lesson: Lesson;
   readonly walk: Lesson | undefined;
+  /** The game plays `walk`, not the lesson. */
+  readonly walking: boolean;
   readonly opened: OpportunityGuide | undefined;
   readonly view: LessonView;
   readonly moves: readonly Uci[];
@@ -36,7 +40,7 @@ export function useOpeningPick({
 }) {
   const index = use(LessonIndexContext);
   const setupPly = walk && opened ? view.keys.indexOf(opened.key) : -1;
-  const inSetup = lesson === walk && setupPly >= 0 && view.ply >= setupPly;
+  const inSetup = walking && setupPly >= 0 && view.ply >= setupPly;
   const picking = !inSetup && isPicking(index, lesson.side, line);
   const picks = useMemo(() => {
     const shared = pickingMoves(index, lesson.side, moves);

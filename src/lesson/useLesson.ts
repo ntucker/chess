@@ -77,7 +77,9 @@ export function useLesson(
 ) {
   const [{ mode: run, peek, rareKey }, dispatch] = screen;
   const { mode } = run;
-  const lesson = mode === 'practice' && walk ? walk : explored;
+  const playedWalk = mode === 'practice' ? walk : undefined;
+  const lesson = playedWalk ?? explored;
+  const walking = !!playedWalk;
   const settings = useSettings();
   const { opponent } = settings;
   // Moves are labelled by Stockfish whatever judges the bar: Maia's judgement
@@ -91,10 +93,11 @@ export function useLesson(
     [lesson, moves, shownPly, opponent],
   );
   const { key } = view;
-  const { picking, picks } = useOpeningPick({ lesson, walk, opened, view, moves, line });
+  const { picking, picks } = useOpeningPick({ lesson, walk, walking, opened, view, moves, line });
   const { progress, walkProgress, played, marks } = useProgressMarks({
     lesson,
     walk,
+    walking,
     walkAnywhere,
     view,
     line,
@@ -105,7 +108,7 @@ export function useLesson(
   const acts = useMemo(() => cueActs(view, mode, picking), [view, mode, picking]);
   const rival = useLessonOpponent({
     lesson,
-    walk,
+    walk: playedWalk,
     game: store[0],
     mode: run,
     picking,
@@ -121,7 +124,15 @@ export function useLesson(
   const canMove = game.canMove && !pending;
   // A mistake the learner plays for the other side already ticks as their move.
   useCueTick(!!rival && !!acts && !acts.replied && moves.length === acts.cue.ply, moves.length);
-  const practice = usePracticeRun(screen, { lesson, walk, moves, plies, ply, book, picks });
+  const practice = usePracticeRun(screen, {
+    side: lesson.side,
+    walkId: walk?.walk?.id,
+    moves,
+    plies,
+    ply,
+    book,
+    picks,
+  });
   // A row that leaves the list (played, or stepped away from) never reports
   // a hover-out or blur, so a peek ends when the board moves on; otherwise
   // stepping back would preview that row again. Shown rare rows end too, so
@@ -152,7 +163,7 @@ export function useLesson(
   });
 
   const pointed = useLessonPreview(screen, { lesson, view, top, stepRows, pending });
-  const { previewed, previewOf, lifted, note, playing } = pointed;
+  const { previewed, lifted, note, playing } = pointed;
   const playedNote = playing?.played;
   const best = analysis?.lines[0].uci;
   const final = analysis?.final;
@@ -213,8 +224,7 @@ export function useLesson(
     frame,
     canMove,
     play: playMove,
-    previewOf,
-    dispatch,
+    pointing: pointed.boardPointing,
   });
 
   return {

@@ -1,3 +1,4 @@
+/** The learner's saved progress in a lesson: read, earned, and shown as the list's marks. */
 import { useController, useSuspense } from '@data-client/react';
 import { use, useEffect, useMemo } from 'react';
 
@@ -21,6 +22,7 @@ import type { LessonView } from './view';
 export function useProgressMarks({
   lesson,
   walk,
+  walking,
   walkAnywhere,
   view,
   line,
@@ -29,6 +31,8 @@ export function useProgressMarks({
 }: {
   readonly lesson: Lesson;
   readonly walk: Lesson | undefined;
+  /** The game plays `walk`, which is `lesson` then. */
+  readonly walking: boolean;
   readonly walkAnywhere: boolean;
   readonly view: LessonView;
   readonly line: readonly Uci[];
@@ -43,7 +47,7 @@ export function useProgressMarks({
     () => (walkAnywhere ? marksOf(everyProgress, sideLessons(index, lesson.side)) : progress),
     [walkAnywhere, everyProgress, index, lesson.side, progress],
   );
-  const played = lesson === walk ? walkProgress : progress;
+  const played = walking ? walkProgress : progress;
 
   // The board's position earns its mark once it shows. An effect, since a
   // position shows by many events (a move, a step, the opponent's reply, a

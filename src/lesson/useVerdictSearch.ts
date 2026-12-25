@@ -1,3 +1,4 @@
+/** The search the lesson's list needs next for its verdicts. */
 import { useController } from '@data-client/react';
 
 import type { MoveQuality } from '@/analysis/quality';
@@ -11,7 +12,8 @@ import type { Uci } from './lesson';
  * Runs the search the verdicts of the list `shown` at `line` need next
  * (`verdictSearch`), from the `searches` its rows wait on (`useRowVerdicts`):
  * once the board's own analysis is `final` and the move that led to it has
- * its label (`quality`).
+ * its label (`quality`). In Practice, which asks for no analysis
+ * (`showsStockfish`), `final` never comes and it searches nothing.
  */
 export function useVerdictSearch({
   shown,

@@ -1,3 +1,4 @@
+/** Who replies to the learner in a lesson. */
 import { useController } from '@data-client/react';
 import { useMemo } from 'react';
 
@@ -32,7 +33,7 @@ export function useLessonOpponent({
   replies,
 }: {
   readonly lesson: Lesson;
-  /** The opened guide's walk, whose traps a run through it takes board after board. */
+  /** The opened guide's walk where the game plays it, whose traps a run takes board after board. */
   readonly walk: Lesson | undefined;
   readonly game: GameState;
   readonly mode: ModeState;
@@ -53,7 +54,7 @@ export function useLessonOpponent({
   const payoffCue = acts?.payoff === 'playing' ? acts.cue : undefined;
   const payoff = useMemo(() => payoffCue && payoffReplies(payoffCue), [payoffCue]);
   if (!replies || !opponentPlays(mode.mode, auto, game, picking)) return undefined;
-  const traps = lesson === walk ? () => walkTraps(walk) : undefined;
+  const traps = walk && (() => walkTraps(walk));
   return lessonOpponent(
     lesson,
     opponent,
