@@ -22,7 +22,7 @@ const WINDOW_SIZE = [
   {
     name: 'react-native',
     importNames: ['useWindowDimensions'],
-    message: `${WINDOW_SIZE_MESSAGE} For the text scale, PixelRatio.getFontScale().`,
+    message: `${WINDOW_SIZE_MESSAGE} For the text scale, its useFontScale().`,
   },
   {
     name: 'react-native-safe-area-context',

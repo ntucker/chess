@@ -1,6 +1,6 @@
 // Renders Silk, which ships ES modules: the web project's transformIgnorePatterns
 // (package.json) lets @reactive through Babel for it.
-import { afterEach, beforeEach, describe, expect, it } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { SilkProvider } from '@reactive/silk-native';
 import { act, type ComponentProps } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
@@ -41,6 +41,8 @@ const show = (props: Partial<ComponentProps<typeof PlayerBar>>) =>
     ),
   );
 
+type LaidOut = Element & { readonly __reactLayoutHandler?: (event: object) => void };
+
 describe('PlayerBar', () => {
   it("turns the disc's ring while the player's engine thinks", () => {
     show({ thinking: true });
@@ -59,5 +61,19 @@ describe('PlayerBar', () => {
     expect(host.querySelector('[role=status]')).toBeNull();
     // Screen readers hear the tip; a mouse or a tap shows it.
     expect(host.textContent).toContain('Full Stockfish: 42% downloaded');
+  });
+
+  it('measures the room of its names and controls together, without what ends the bar', () => {
+    const onRoom = jest.fn<(width: number) => void>();
+    show({ children: <i data-testid="controls" />, end: <i data-testid="end" />, onRoom });
+    // React Native Web keeps a view's onLayout on its element.
+    const room = [...host.querySelectorAll<LaidOut>('*')].find(
+      (element) => element.__reactLayoutHandler,
+    )!;
+    expect(room.textContent).toContain('Maia 1500');
+    expect(room.querySelector('[data-testid=controls]')).not.toBeNull();
+    expect(room.querySelector('[data-testid=end]')).toBeNull();
+    room.__reactLayoutHandler!({ nativeEvent: { layout: { x: 0, y: 0, width: 150, height: 60 } } });
+    expect(onRoom).toHaveBeenCalledWith(150);
   });
 });

@@ -18,6 +18,7 @@ jest.mock('../CandidateList', () => {
   const { useState } = jest.requireActual<typeof import('react')>('react');
   return {
     COMPACT_INSET: 8,
+    useCompactListWidth: () => 172,
     // Counts real mounts, which a page sliding out of view mustn't cause.
     CandidateList: () => {
       useState(() => {

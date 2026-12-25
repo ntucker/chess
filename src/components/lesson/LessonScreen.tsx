@@ -27,7 +27,7 @@ import { useLayout } from '@/theme/Narrow';
 import { AutoPlay } from './AutoPlay';
 import { type LessonPageName, PhoneLesson } from './layouts/PhoneLesson';
 import { WideLesson } from './layouts/WideLesson';
-import { BarControls, type ModeRoom } from './LessonControls';
+import { BarControls, modeRoom, type ModeRoom } from './LessonControls';
 import { LessonSettings } from './LessonSettings';
 import { LOADING, OPENINGS_TITLE } from './status';
 import { SourceCredits } from './SourceCredits';
@@ -147,7 +147,7 @@ function LessonScreen({ id, onPlayAs, ...input }: Omit<LessonScreenInput, 'picke
   // The settings sheet, from a phone's header or a wide page's bar, and a phone's pages under the board.
   const [settingsOpen, setSettingsOpen] = useState(false);
   // Where the player's bar has no room for the mode, the settings hold it.
-  const [modeRoom, setModeRoom] = useState<ModeRoom>('labels');
+  const [room, setRoom] = useState<ModeRoom>('labels');
   const { page, show } = usePages<PhonePage<LessonPageName>>(
     'lesson',
     phone,
@@ -211,13 +211,9 @@ function LessonScreen({ id, onPlayAs, ...input }: Omit<LessonScreenInput, 'picke
               : {
                   ...model.board.player,
                   children: (
-                    <BarControls
-                      {...model.settings}
-                      onSettings={openSettings}
-                      room={modeRoom}
-                      onRoom={setModeRoom}
-                    />
+                    <BarControls {...model.settings} onSettings={openSettings} room={room} />
                   ),
+                  onRoom: (width) => setRoom(modeRoom(width)),
                 }
           }
           // The sheet closes with a drag down, so a flick up from the bar under the board opens it too.
@@ -251,7 +247,7 @@ function LessonScreen({ id, onPlayAs, ...input }: Omit<LessonScreenInput, 'picke
             learner={model.learner}
             onPlayAs={onPlayAs}
             sources={model.sources}
-            modeInBar={!phone && modeRoom !== 'none'}
+            modeInBar={!phone && room !== 'none'}
             {...model.settings}
           />
         </>

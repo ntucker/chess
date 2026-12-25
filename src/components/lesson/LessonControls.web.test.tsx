@@ -2,14 +2,14 @@
 // (package.json) lets @reactive through Babel for it.
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { SilkProvider } from '@reactive/silk-native';
-import { act, useState } from 'react';
+import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 
 import type { LessonMode } from '@/lesson/guidance';
 import { SettingsProvider } from '@/settings/SettingsProvider';
 import { themes } from '@/theme/theme';
 
-import { BarControls, LessonControls, type ModeRoom } from './LessonControls';
+import { BarControls, LessonControls, modeRoom, type ModeRoom } from './LessonControls';
 
 jest.mock('@/components/Icon', () => ({ Icon: () => null }));
 
@@ -152,64 +152,34 @@ describe('the mode', () => {
 
   const onMode = jest.fn<(mode: LessonMode) => void>();
   const onSettings = jest.fn<() => void>();
-  const onRoom = jest.fn<(room: ModeRoom) => void>();
-  /** The bar, with its room held above it as the lesson's screen holds it. */
-  function Bar() {
-    const [room, setRoom] = useState<ModeRoom>('labels');
-    return (
-      <BarControls
-        mode="explore"
-        onMode={onMode}
-        onSettings={onSettings}
-        room={room}
-        onRoom={(next) => {
-          onRoom(next);
-          setRoom(next);
-        }}
-      />
-    );
-  }
-  const renderBar = () =>
+  const renderBar = (room: ModeRoom) =>
     act(async () =>
       root.render(
         <SilkProvider theme={themes.dark}>
-          <Bar />
+          <BarControls mode="explore" onMode={onMode} onSettings={onSettings} room={room} />
         </SilkProvider>,
       ),
     );
-  /** Lays the bar out `width` px wide, calling its onLayout as react-native-web does. */
-  const layOut = (width: number) => {
-    const bar = [...host.querySelectorAll('*')].find(
-      (element) => '__reactLayoutHandler' in element,
-    ) as unknown as { __reactLayoutHandler: (event: object) => void };
-    act(() =>
-      bar.__reactLayoutHandler({ nativeEvent: { layout: { x: 0, y: 0, width, height: 40 } } }),
-    );
-  };
 
   it('switches from the bar, beside the gear to the other settings', async () => {
-    await renderBar();
+    await renderBar('labels');
     await act(async () => tap(radio('Practice')!));
     expect(onMode).toHaveBeenCalledWith('practice');
     await act(async () => tap(host.querySelector<HTMLElement>('[aria-label="Settings"]')!));
     expect(onSettings).toHaveBeenCalled();
   });
 
-  it('shows icons where its labels have no room, and leaves for the settings where those have none', async () => {
-    await renderBar();
-    layOut(130);
-    expect(radio('Practice')).toBeDefined();
-    layOut(80);
+  it('shows its labels, its icons, or in the settings alone, as the bar has room', async () => {
+    await renderBar('labels');
+    expect(radio('Practice')!.textContent).toBe('Practice');
+    await renderBar('icons');
+    expect(radio('Practice')!.textContent).not.toBe('Practice');
+    await renderBar('none');
     expect(radio('Practice')).toBeUndefined();
     expect(host.querySelector('[aria-label="Settings"]')).not.toBeNull();
-    expect(onRoom).toHaveBeenLastCalledWith('none');
-    // The gear alone takes half the room the mode took two thirds of: 100px is 133px with the mode.
-    layOut(100);
-    expect(onRoom).toHaveBeenLastCalledWith('icons');
-    // And with the gear alone again, 300px is room for the labels.
-    layOut(80);
-    expect(onRoom).toHaveBeenLastCalledWith('none');
-    layOut(300);
-    expect(onRoom).toHaveBeenLastCalledWith('labels');
+  });
+
+  it('fits two thirds of the room it shares with the name', () => {
+    expect([336, 335, 180, 179].map(modeRoom)).toEqual(['labels', 'icons', 'icons', 'none']);
   });
 });
