@@ -186,8 +186,9 @@ export function estimateSetups(input: SetupInput): SetupResult {
 /**
  * The set-up `input.line`'s last move enters, measured as `findSetups`
  * measures one, from the position before that move: the move counts whether
- * or not Stockfish lists it (a guide's move). It must be `input.side`'s.
- * None where no reply the band plays often there is a mistake, or while
+ * or not Stockfish lists it (a guide's move).
+ * None where no reply the band plays often there is a mistake, where the
+ * move isn't `input.side`'s to play or the game is over before it, or while
  * answers are missing (`requests`). Its payoff counts from the position
  * before the move, the importer's floor, and it is kept whatever that is, so
  * a band where it pays nothing still measures. Until it is measured,
@@ -209,8 +210,8 @@ export function measureSetup(input: SetupInput): {
   const from = openingAt(input.start, input.line.slice(0, -1));
   const board = scoreIn(fullAnalysis(from, context), context);
   const measure = measuring(context, confirmedMistakes(context), board);
-  // No move is legal once the game is over.
-  const measured = resultAt(from)
+  const playable = !resultAt(from) && from.pos.turn === input.side;
+  const measured = !playable
     ? {}
     : measure({
         from,

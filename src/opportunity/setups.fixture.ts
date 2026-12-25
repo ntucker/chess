@@ -45,7 +45,7 @@ const NO_MOVE: Analysis = {
   final: true,
 };
 
-const stafford = answering();
+export const stafford = answering();
 const { games, lines } = stafford;
 
 // The Stafford after 4...dxc6, for Black: 5.d3 (60%) and Black's 5...Bc5
