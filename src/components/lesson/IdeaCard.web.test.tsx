@@ -8,7 +8,7 @@ import { createRoot } from 'react-dom/client';
 import { SAMPLE, uciLine } from '@/lesson/lesson.fixture';
 import type { BoardNote } from '@/lesson/mistakes';
 import { lineKeys } from '@/lesson/select';
-import type { Playback } from '@/lesson/useLesson';
+import type { Playback } from '@/lesson/usePlayback';
 import { SettingsProvider } from '@/settings/SettingsProvider';
 import { themes } from '@/theme/theme';
 
