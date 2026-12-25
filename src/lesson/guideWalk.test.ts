@@ -370,7 +370,8 @@ describe('sourceWalk', () => {
     expect(sourceWalk(STAFFORD, { ...saved, replies: named }, STAFFORD)).toBe(walk);
     // A measure that changed the tree is walked again.
     const remeasured = { ...saved, replies: saved.replies.slice(0, 1) };
-    expect(sourceWalk(STAFFORD, remeasured).positions[keyAfter(...BC5)].moves).toHaveLength(1);
+    const rewalked = sourceWalk(STAFFORD, remeasured, STAFFORD);
+    expect(rewalked.positions[keyAfter(...BC5)].moves).toHaveLength(1);
   });
 
   it('ends at the same lines in every lesson: its answers, with the book moves of its own', () => {

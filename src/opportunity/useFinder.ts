@@ -116,10 +116,12 @@ export function useSetupFinder(ask: FinderAsk | undefined): SetupRun {
 
 /** A set-up's measure (`measureSetup`) in the app, as far as the answers in the store take it. */
 export interface SetupMeasureRun {
-  /** The set-up measured, once every answer it needs is in. */
+  /** The set-up measured, once every answer it needs is in: none where it traps nothing. */
   readonly setup?: Setup;
   /** Its lines as far as the answers go (`pending` where they stop), measured or not. */
   readonly walked?: WalkedLines;
+  /** Every answer it needs is in: the measure is done, whether or not it found a `setup`. */
+  readonly whole: boolean;
   /** Answers it can ask for are still missing: the measure goes on. */
   readonly running: boolean;
   /** Asks again for the answers that failed; none while none has. */
@@ -150,7 +152,13 @@ export function useSetupMeasure(ask: FinderAsk | undefined): SetupMeasureRun {
     return { line, side, source, lesson };
   }, [asked, lesson]);
   const { result, running, retry } = useStoreWalk(kept, measureNearestFirst);
-  return { setup: result?.setup, walked: result?.walked, running, retry };
+  return {
+    setup: result?.setup,
+    walked: result?.walked,
+    whole: result?.whole ?? false,
+    running,
+    retry,
+  };
 }
 
 /** `measureSetup` asking for the answers nearest the set-up first (`nearestFirst`). */

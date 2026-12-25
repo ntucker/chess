@@ -322,7 +322,7 @@ describe('measureSetup', () => {
   it('measures a move Stockfish ranks below the gambit floor, and finds none where no reply is a mistake', () => {
     // 5...Be7's one reply, 6.Be2, gives nothing away; 5...h6 enters a position no one has played.
     expect(measure(`${OPENING} d3 Be7`).setup).toBeUndefined();
-    expect(measure(`${OPENING} d3 h6`)).toEqual({ setup: undefined, requests: [] });
+    expect(measure(`${OPENING} d3 h6`)).toEqual({ setup: undefined, whole: true, requests: [] });
   });
 
   it('asks for what it lacks and settles on the same measure', () => {
@@ -342,7 +342,7 @@ describe('measureSetup', () => {
       analysis: (spot) => (spot.line.length <= line.length + 1 ? deeper.analysis(spot) : undefined),
     };
     const partial = measureSetup({ start: START, line, side: 'black', answers: near });
-    expect(partial.setup).toBeUndefined();
+    expect(partial).toMatchObject({ setup: undefined, whole: false });
     expect(partial.walked?.defence).toBe(at(BE2).line.at(-1));
     const lines = partial.walked!.lines as Extract<TheirTurn, { replies: unknown }>;
     expect(lines.replies.map(({ uci, cost }) => [uci, cost !== undefined])).toEqual([

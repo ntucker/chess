@@ -619,7 +619,7 @@ export function guidePlace(guide: OpportunityGuide, keys: readonly PositionKey[]
       keepFirst(move.uci, { kind: 'reply', share, cost, mates: end === 'mate', best, answer });
     }
   };
-  if (here === guide.enteringAt) keepFirst(guide.entering.uci, { kind: 'enters' });
+  if (here === guide.enteringAt && guide.cause) keepFirst(guide.entering.uci, { kind: 'enters' });
   if (here === guide.key) replyStep(guide.replies);
   const visit = (rows: readonly GuideReply[]): boolean => {
     let any = false;
@@ -696,6 +696,8 @@ export function opportunitySteps(
   // first, so a move that enters one isn't named for a farther one.
   const keepWaysIn = (from: readonly OpportunityGuide[]) =>
     from
+      // One whose measure found no mistake sets no trap.
+      .filter(({ cause }) => cause)
       .flatMap((guide) => {
         const at = routeKeys(guide).lastIndexOf(here);
         const left = guide.line.length - at;

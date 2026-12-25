@@ -48,7 +48,11 @@ export interface SavedSetup {
   readonly trapped: number;
   /** Gain: what each of those adds to the learner's winning chances. */
   readonly gain: number;
-  /** Its lines: the whole walk once `measured`, before that only its likely mistakes. Always one mistake or more. */
+  /**
+   * Its lines: the whole walk once `measured`, before that its likely
+   * mistakes, one or more. None where the measure found that no likely reply
+   * is a mistake, so there is no trap.
+   */
   readonly lines: GuideLines;
   /** Whether a measure walked `lines` (`withMeasure`). */
   readonly measured: boolean;
@@ -101,22 +105,28 @@ export const estimatedSetup = (
 /**
  * `seed` with its measure (`measureSetup`): while it runs, its lines as far
  * as the answers go, where they show any (a screen's view of it filling
- * in); once whole, its lines and the Trapped and Gain they give. Its Set up
- * stays the one found, since a measure opens at the set-up. `measureSetup`
- * hands back `walked` with every `setup`, which reads its lines from there.
+ * in); once `whole`, its lines and the Trapped and Gain they give, none
+ * where the measure is no `setup`: its lines trap nothing, or the estimate's
+ * mistakes are none by the full searches, which leaves it no lines. Its Set
+ * up stays the one found, since a measure opens at the set-up.
  */
 export function withMeasure(
   seed: SavedSetup,
-  { setup, walked }: { readonly setup?: Setup; readonly walked?: WalkedLines },
+  {
+    setup,
+    walked,
+    whole,
+  }: { readonly setup?: Setup; readonly walked?: WalkedLines; readonly whole: boolean },
 ): SavedSetup {
-  if (seed.measured || !walked) return seed;
-  const lines = walkedLines(walked.lines, walked.defence);
-  // Lines with no mistake (only the best defence searched yet) keep the seed's, so the guide
+  if (seed.measured) return seed;
+  const lines = walked ? walkedLines(walked.lines, walked.defence) : [];
+  if (whole) {
+    const { trapped, gain } = setup ?? { trapped: 0, gain: 0 };
+    return rounded({ ...seed, trapped, gain, lines, measured: true });
+  }
+  // Lines with no mistake yet (only the best defence searched) keep the seed's, so the guide
   // keeps its cause and a save keeps the mistake `parseSavedSetups` asks of it.
-  if (!holdsMistake(lines)) return seed;
-  if (setup)
-    return rounded({ ...seed, trapped: setup.trapped, gain: setup.gain, lines, measured: true });
-  return rounded({ ...seed, lines });
+  return holdsMistake(lines) ? rounded({ ...seed, lines }) : seed;
 }
 
 /** `setup` with its numbers to a thousandth, finer than any screen shows. */
@@ -255,7 +265,7 @@ function readSetup(value: unknown): SavedSetup[] {
   const pos = START.clone();
   if (!line.every((uci) => playMove(pos, uci))) return [];
   const read = readLines(lines, pos, 0);
-  if (!read || !holdsMistake(read)) return [];
+  if (!read || !(measured || holdsMistake(read))) return [];
   return [{ line, source, reach, trapped, gain, lines: read, measured }];
 }
 

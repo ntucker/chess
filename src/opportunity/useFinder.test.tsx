@@ -339,13 +339,14 @@ describe('useSetupMeasure', () => {
 
   it('asks for nothing without an ask', async () => {
     await measure(undefined);
-    expect(measures.at(-1)).toEqual({ running: false });
+    expect(measures.at(-1)).toEqual({ whole: false, running: false });
     expect(mockWatched).toEqual([]);
   });
 
   it('searches the position nearest the set-up first, so its first lines show first', async () => {
     const spot = (plies: number) => ({ line: STAFFORD.slice(0, plies), key: `k${plies}` });
     jest.spyOn(setups, 'measureSetup').mockReturnValue({
+      whole: false,
       requests: [
         { kind: 'sketch', spot: spot(7) },
         { kind: 'full', spot: spot(5) },

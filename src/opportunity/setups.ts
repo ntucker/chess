@@ -314,14 +314,17 @@ interface WalkResult extends SetupResult {
  * measures one, from the position before that move: the move counts as the
  * punishing side's only candidate there, whether or not Stockfish lists it
  * (a guide's move). None where no reply the band plays often there is a
- * mistake, or while answers are missing (`requests`). Its payoff counts from
- * the position before the move, the importer's floor. Until it is measured,
+ * mistake, where its lines trap nothing (`setupTrapped`), or while answers
+ * are missing (`requests`): `whole` tells the last from the other two. Its
+ * payoff counts from the position before the move, the importer's floor.
  * `walked` holds its lines as far as the answers go, once its mistakes are
- * judged, so a screen can show them filling in; measured, the set-up's own.
+ * judged, so a screen can show them filling in: none where it has no mistake.
  */
 export function measureSetup(input: SetupInput): {
   readonly setup?: Setup;
   readonly walked?: WalkedLines;
+  /** Every answer the measure needs is in. */
+  readonly whole: boolean;
   readonly requests: readonly Request[];
 } {
   const entering = input.line.at(-1);
@@ -339,7 +342,12 @@ export function measureSetup(input: SetupInput): {
   );
   // The one set-up its single move enters: the walk goes one ply.
   const [atSetup] = walked.values();
-  return { setup: setups.find(({ line }) => line[0] === entering), walked: atSetup, requests };
+  return {
+    setup: setups.find(({ line }) => line[0] === entering),
+    walked: atSetup,
+    whole: !requests.length,
+    requests,
+  };
 }
 
 function setupsFrom(

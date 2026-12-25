@@ -671,6 +671,9 @@ describe('opportunitySteps', () => {
     expect(stepsAfter(nxe5, { guides: [later] }).get(uci(...nxe5, 'd6'))).toMatchObject({
       kind: 'leads',
     });
+    // A set-up measured to have no mistake is no trap to enter.
+    const none = { ...found, replies: [], cause: undefined };
+    expect(stepsAfter(nxe5, { guides: [none] }).has(uci(...nxe5, 'd6'))).toBe(false);
     // A line that passes the position twice enters from its last pass.
     const around = ['e4', 'Nf6', 'Nf3', 'Ng8', 'Ng1', 'Nf6'];
     const repeated = guideOf(START_FEN, uciLine(...around), [
