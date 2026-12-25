@@ -1,24 +1,20 @@
 import type { Theme } from '@reactive/silk-core';
-import { oklch } from '@reactive/silk-core/color';
+import { mapShadow } from '@reactive/silk-native';
 import type { ViewStyle } from 'react-native';
 
 import { themes } from './theme';
 
-const { raised } = themes.light.semantic.shadow;
+const { shadowOffset, shadowRadius } = mapShadow(themes.light, 'raised');
 /**
  * How far below a raised Surface its shadow reaches, which is its longest
- * way: the room to leave it inside a clip. Its size is the theme's
- * `shadow.raised`, the same in both schemes, whose blur Silk halves for
- * React Native.
+ * way: the room to leave it inside a clip. The theme gives the shadow one
+ * size in both schemes.
  */
-export const RAISED_SHADOW_REACH = raised.offsetY + raised.blur / 2;
+export const RAISED_SHADOW_REACH = shadowOffset!.height + shadowRadius!;
 
-const SHADOW_INK = oklch(0, 0, 0);
-
-/** The shadow of a small pill lifted off what is around it, closer in than a raised Surface's. */
-export const pillShadow = ({ semantic }: Theme): ViewStyle => ({
-  shadowColor: SHADOW_INK,
-  shadowOpacity: semantic.shadow.raised.opacity,
+/** The shadow of a small pill lifted off what is around it: a raised Surface's, closer in. */
+export const pillShadow = (theme: Theme): ViewStyle => ({
+  ...mapShadow(theme, 'raised'),
   shadowRadius: 6,
   shadowOffset: { width: 0, height: 2 },
   // What Android draws the shadow from, in place of the radius and offset.

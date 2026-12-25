@@ -12,7 +12,7 @@ import 'expo-router/build/testing-library/mocks';
 let goHome: (() => void) | undefined;
 
 /** A page whose way home is `useGoHome`: the logo's with no board, or free play's link. */
-function NoBoard() {
+function WayHome() {
   const press = useGoHome();
   const focused = useIsFocused();
   useLayoutEffect(() => {
@@ -27,9 +27,9 @@ const open = (url: string) =>
       [`${OPENINGS_ROUTE}/_layout`]: () => <Slot />,
       [`${OPENINGS_ROUTE}/index`]: () => null,
       [`${OPENINGS_ROUTE}/lesson/[id]`]: () => null,
-      import: NoBoard,
-      play: NoBoard,
-      review: NoBoard,
+      import: WayHome,
+      play: WayHome,
+      review: WayHome,
     },
     url,
   );

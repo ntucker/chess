@@ -51,7 +51,7 @@ export function PillChoice<T extends string>({
             style={[
               styles.option,
               iconsOnly ? styles.iconOption : styles.labelOption,
-              selected && [{ backgroundColor: color.surfaceRaised }, pillShadow(theme)],
+              selected && { backgroundColor: color.surfaceRaised, ...pillShadow(theme) },
             ]}
           >
             {option.icon?.(selected ? color.textPrimary : color.textSecondary)}
