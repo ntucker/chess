@@ -6,11 +6,11 @@ import { guideWalk, sourceWalk } from '@/lesson/guideWalk';
 import type { Lesson, PositionKey, Uci } from '@/lesson/lesson';
 import { lessonsAfter } from '@/lesson/openings';
 import { guideSetup, type OpportunityGuide, opportunityGuide } from '@/lesson/opportunityGuide';
-import { type SavedSetup, savedGuide, savedKey, withMeasure } from '@/opportunity/saved';
+import { savedAt, type SavedSetup, savedGuide, savedKey, withMeasure } from '@/opportunity/saved';
 import { type SetupMeasureRun, useSetupMeasure } from '@/opportunity/useFinder';
 import type { ReplySource } from '@/opportunity/walk';
 import { type LessonId, LessonIndexContext } from '@/resources/lesson';
-import { keepMeasure } from '@/resources/savedSetups';
+import { keepMeasure, useEverySavedSetup } from '@/resources/savedSetups';
 
 import { type MeterValues, setupMeters } from './OpportunityMeters';
 import { forgetAction, saveAction } from './bookmark';
@@ -55,6 +55,9 @@ export interface OpenedSetup {
  * while the screen is in front, its lines filling in as Stockfish searches;
  * a saved one's measure, once whole, is kept on the device (`keepMeasure`),
  * so it is measured once. Practice plays its walk once its lines are whole.
+ * One saved or found in another lesson, or at the start, stays open where its
+ * line picks the lesson or still leads to it: starting over from a set-up before
+ * any lesson's own moves leaves the lesson it is saved under.
  * None where the key is none of these: the list shows.
  */
 export function useOpenedSetup({
@@ -74,25 +77,40 @@ export function useOpenedSetup({
   const savedOne = at(saved.setups);
   // A finder's set-up stays open while its run sharpens, even once the run no longer lists it.
   const finderOne = at(finder.found);
+  // The start leads to every lesson of its side. In a lesson its line doesn't lead to, it
+  // could be saved as that lesson's.
+  const leadsHere = (from: Pick<Lesson, 'side'> | undefined, { line }: SavedSetup) =>
+    from?.side === shipped.side &&
+    (id === undefined || lessonsAfter(index, shipped.side, line).includes(id));
+  const everySaved = useEverySavedSetup();
+  const savedElsewhere =
+    opened === undefined
+      ? undefined
+      : savedAt(everySaved, opened).find(({ lesson, setup }) =>
+          leadsHere(index[lesson as LessonId], setup),
+        )?.setup;
   const [lastFound, setLastFound] = useState<{
     readonly lesson: Lesson;
     readonly setup: SavedSetup;
   }>();
   if (finderOne && finderOne !== lastFound?.setup)
     setLastFound({ lesson: shipped, setup: finderOne });
-  // Found at the start, it stays open into a lesson its line picks or leads to. Any other would
-  // save it as its own.
-  const staysOpen =
-    lastFound &&
-    (lastFound.lesson === shipped ||
-      (id !== undefined &&
-        lessonsAfter(index, lastFound.lesson.side, lastFound.setup.line).includes(id)));
-  const remembered = staysOpen ? at([lastFound.setup]) : undefined;
-  const seed = lessonGuide ? undefined : (savedOne ?? finderOne ?? remembered);
+  const remembered =
+    lastFound && (lastFound.lesson === shipped || leadsHere(lastFound.lesson, lastFound.setup))
+      ? at([lastFound.setup])
+      : undefined;
+  // A saved one first, whose measure is kept.
+  const seed = lessonGuide ? undefined : (savedOne ?? savedElsewhere ?? finderOne ?? remembered);
   const measuring = !!seed && !seed.measured;
   const { setup, walked, running, retry } = useSetupMeasure(
     measuring
-      ? { line: seed.line, side: shipped.side, source: seed.source, lesson: shipped }
+      ? {
+          line: seed.line,
+          side: shipped.side,
+          source: seed.source,
+          // Against the lesson it was found in, so a reply that picks another doesn't measure it again.
+          lesson: seed === remembered && lastFound ? lastFound.lesson : shipped,
+        }
       : undefined,
   );
   const shown = useMemo(() => seed && withMeasure(seed, { setup, walked }), [seed, setup, walked]);

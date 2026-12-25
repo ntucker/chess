@@ -53,7 +53,19 @@ export const getSavedSetups = new Endpoint(async () => ({ lessons: saved() }), {
 });
 
 /** No saved set-ups, the same each render. */
+const NONE_SAVED: SavedSetups = {};
 const NO_SETUPS: readonly SavedSetup[] = [];
+
+/**
+ * Every set-up the learner saved, by lesson id (`getSavedSetups`): none until
+ * the device answers, and the same record while they stay.
+ *
+ * ```ts
+ * const [saved] = savedAt(useEverySavedSetup(), key);
+ * ```
+ */
+export const useEverySavedSetup = (): SavedSetups =>
+  useDLE(getSavedSetups).data?.lessons ?? NONE_SAVED;
 
 /**
  * The set-ups the learner saved for the lesson `id` (`getSavedSetups`): none
@@ -65,8 +77,8 @@ const NO_SETUPS: readonly SavedSetup[] = [];
  * ```
  */
 export function useSavedSetups(id: string | undefined): readonly SavedSetup[] {
-  const lessons = useDLE(getSavedSetups).data?.lessons;
-  return (id && lessons?.[id]) || NO_SETUPS;
+  const lessons = useEverySavedSetup();
+  return (id && lessons[id]) || NO_SETUPS;
 }
 
 /**

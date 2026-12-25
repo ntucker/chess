@@ -4,9 +4,10 @@ import { use, useLayoutEffect } from 'react';
 
 import { goBack, usePushUnlessNavigating } from '@/components/navigation';
 import { closeRouter, gameSteps, openRouter, run, shown } from '@/components/testing';
-import { uciLine } from '@/lesson/lesson.fixture';
+import { keyAfter, uciLine } from '@/lesson/lesson.fixture';
 import { lessonHref, variationHref } from '@/lesson/openings';
 import { FIXTURE_INDEX } from '@/lesson/openings.fixture';
+import type { SavedSetups } from '@/opportunity/saved';
 import { LessonIndexContext, type LessonId } from '@/resources/lesson';
 import { opportunityHref, playOnHref } from '@/review/address';
 import { SettingsProvider } from '@/settings/SettingsProvider';
@@ -34,6 +35,10 @@ jest.mock('expo-router/entry', () => {
     .getDefaultTransitionMode();
   return {};
 });
+
+// What the device has saved: nothing unless a test saves.
+let mockSaved: SavedSetups = {};
+jest.mock('@/resources/savedSetups', () => ({ useEverySavedSetup: () => mockSaved }));
 
 /**
  * While set, an opportunity's page loads until it settles, as the lesson's
@@ -92,6 +97,7 @@ const { moves, play } = gameSteps(() => latest.store);
 afterEach(() => {
   closeRouter();
   loading = undefined;
+  mockSaved = {};
 });
 
 describe('useOpeningsGame on the router', () => {
@@ -233,6 +239,18 @@ describe('useOpeningsGame on the router', () => {
     expect([latest.id, shown.params.opportunity]).toEqual(['caro-kann', undefined]);
     await run(() => router.back());
     expect([latest.id, moves()]).toEqual([undefined, ['a2a3']]);
+  });
+
+  it('keeps a saved opportunity at the start with nothing under it, as starting over after a reload', async () => {
+    const line = uciLine('d4', 'd5');
+    const key = keyAfter('d4', 'd5');
+    const setup = { source: { from: 'maia', rating: 1500 }, lines: [], measured: true } as const;
+    mockSaved = { slav: [{ ...setup, line, reach: 1, trapped: 1, gain: 1 }] };
+    await open(
+      `${lessonHref('slav')}?moves=${uciLine('d4', 'd5', 'c4').join('+')}&opportunity=${encodeURIComponent(key)}`,
+    );
+    await run(() => latest.store[1]({ type: 'newGame', moves: line }));
+    expect([latest.id, moves(), latest.opportunity]).toEqual([undefined, line, key]);
   });
 
   it("names an opportunity's game in its address as it moves, so a reload shows that game", async () => {

@@ -2,6 +2,8 @@ import { useLocalSearchParams, useRoute, useRouter } from 'expo-router';
 import { useNavigationState } from 'expo-router/react-navigation';
 
 import type { BackStep } from '@/components/BackButton';
+import { savedAt } from '@/opportunity/saved';
+import { useEverySavedSetup } from '@/resources/savedSetups';
 import type { OriginParams } from '@/review/address';
 
 /**
@@ -63,13 +65,14 @@ export function focusedRoute(root: Routes, key: string): Route | undefined {
  * after a replace to `/`. Before the navigator has state (the first render,
  * and the static export) they come from the URL.
  *
- * At the start, an opportunity with no entry under it names nothing: the
- * finder's set-ups there are kept nowhere, so a reload leaves none to open.
+ * At the start, an opportunity with no entry under it names a saved set-up or
+ * nothing: the finder's there are kept nowhere, so a reload leaves none to open.
  */
 export function useOpeningsAddress() {
   const { key } = useRoute();
   const route = useNavigationState((root) => focusedRoute(root, key));
   const opened = useOpenedOver();
+  const saved = useEverySavedSetup();
   const url = useLocalSearchParams<OpeningsParams>();
   const {
     id,
@@ -83,6 +86,10 @@ export function useOpeningsAddress() {
     from,
     result,
   }: OpeningsParams = route ? (route.params ?? {}) : url;
+  const opens =
+    id !== undefined ||
+    opened ||
+    (opportunity !== undefined && savedAt(saved, opportunity).length > 0);
   return {
     entry: route?.key,
     params: {
@@ -91,7 +98,7 @@ export function useOpeningsAddress() {
       moves,
       ply,
       side,
-      opportunity: id === undefined && !opened ? undefined : opportunity,
+      opportunity: opens ? opportunity : undefined,
       white,
       black,
       from,
