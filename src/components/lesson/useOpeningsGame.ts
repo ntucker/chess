@@ -18,32 +18,19 @@ import {
   addressPlayed,
   addressPly,
   addressSide,
+  clearedParams,
+  type OpeningsParams,
   opportunityHref,
   type PlayedGame,
+  START_PARAMS,
 } from '@/review/address';
 import { LessonIndexContext, type LessonId } from '@/resources/lesson';
 import { useSettings, useSettingsDispatch } from '@/settings/SettingsProvider';
 import type { Color } from '@/game/replay';
 
-import type { OpeningsParams } from './useOpeningsAddress';
-
 /** An address (`OpeningsParams`) with its lesson checked: `/` or a lesson. */
 export type Address = Omit<OpeningsParams, 'id'> & { readonly address?: LessonId };
-/**
- * The params of an address that say where the game starts and whose game it
- * is, by which the page tells its own sends arriving. Not `opportunity`,
- * which names the entry, not the game: closing it leaves the game as it is.
- */
-export const START_PARAMS = [
-  'variation',
-  'moves',
-  'ply',
-  'side',
-  'white',
-  'black',
-  'from',
-  'result',
-] as const;
+
 const sameAddress = (a: Address, b: Address) =>
   a.address === b.address && START_PARAMS.every((param) => a[param] === b[param]);
 
@@ -290,9 +277,7 @@ const playedHere = (played: PlayedGame | undefined, moves: readonly string[]) =>
   played && sameLine(played.moves, moves) ? played : undefined;
 
 /** Every start param and the opportunity cleared, for a set to clear those it doesn't name. */
-const CLEARED_PARAMS = Object.fromEntries(
-  [...START_PARAMS, 'opportunity'].map((param) => [param, undefined]),
-);
+const CLEARED_PARAMS = clearedParams([...START_PARAMS, 'opportunity']);
 
 /**
  * The address to send so it follows the game, from the one it is bound for

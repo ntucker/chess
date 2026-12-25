@@ -9,7 +9,7 @@ import { useDeferredValue, useMemo } from 'react';
 import { type SavedSetup, savedGuide, savedKey } from '@/opportunity/saved';
 
 import { type LessonMode, listsOpportunities, listsOtherSteps, stepRows } from './guidance';
-import type { Lesson, Uci } from './lesson';
+import type { Lesson, PositionKey, Uci } from './lesson';
 import { keptOpportunities, lessonOpportunities } from './opportunities';
 import {
   guidePlace,
@@ -19,7 +19,7 @@ import {
   type TrapStep,
   withChances,
 } from './opportunityGuide';
-import type { Candidate } from './select';
+import { type Candidate, moveCandidates } from './select';
 import type { LessonView } from './view';
 
 /** No moves that serve an opportunity, the same each render. */
@@ -35,8 +35,9 @@ const NO_SETUPS: readonly SavedSetup[] = [];
  * those moves that neither the guide nor `top` (Stockfish's rows the list
  * shows) lists, and where the board is in the `opened` guide. None without a
  * `view`; `mode` and `picking` say which show (`listsOpportunities`,
- * `listsOtherSteps`), and `withheld` is a move whose step doesn't show yet,
- * since it can name the answer to the move ("Then Nxe4!").
+ * `listsOtherSteps`), and a move that leads to one of the `withheld`
+ * positions says nothing yet, since its step can name the answer there
+ * ("Then Nxe4!").
  */
 export function useListSteps({
   view,
@@ -57,7 +58,7 @@ export function useListSteps({
   /** The opened opportunity's guide. */
   readonly opened?: OpportunityGuide;
   readonly top?: readonly Candidate[];
-  readonly withheld?: Uci;
+  readonly withheld?: ReadonlySet<PositionKey>;
 }) {
   const keys = useMemo(() => view?.keys.slice(0, view.ply + 1), [view]);
   const place = useMemo(() => opened && keys && guidePlace(opened, keys), [opened, keys]);
@@ -65,11 +66,21 @@ export function useListSteps({
   const openedSteps = (listsOpportunities(mode) && place?.steps) || NO_STEPS;
   const others = view && listsOtherSteps(mode, picking) ? sources : undefined;
   const cue = view?.cue;
+  const all = useMemo(
+    () => (others && keys ? opportunitySteps(others, keys, cue, openedSteps, opened) : openedSteps),
+    [others, keys, cue, openedSteps, opened],
+  );
   const steps = useMemo(() => {
-    const all =
-      others && keys ? opportunitySteps(others, keys, cue, openedSteps, opened) : openedSteps;
-    return withheld === undefined ? all : new Map([...all].filter(([uci]) => uci !== withheld));
-  }, [others, keys, cue, openedSteps, opened, withheld]);
+    if (!withheld || !view) return all;
+    const silent = moveCandidates(view.key, [...all.keys()]).filter(({ next }) =>
+      withheld.has(next),
+    );
+    // The same steps while none is withheld, so nothing built from them is built again.
+    if (!silent.length) return all;
+    const told = new Map(all);
+    for (const { move } of silent) told.delete(move.uci);
+    return told;
+  }, [all, withheld, view]);
   const rows = useMemo(
     () => (view ? stepRows(view.key, steps, [...view.candidates, ...top]) : NO_ROWS),
     [view, steps, top],

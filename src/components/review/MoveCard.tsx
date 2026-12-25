@@ -4,7 +4,7 @@ import { Fragment, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import type { ReviewQuality } from '@/analysis/quality';
-import { hovers } from '@/board/pointer';
+import { hovers } from '@/pointing';
 import { Eyebrow, useLabelled } from '@/components/Eyebrow';
 import { PointingArea } from '@/components/lesson/PointingArea';
 import { onPlainPress, usePushUnlessNavigating } from '@/components/navigation';
@@ -18,7 +18,13 @@ import type { Uci } from '@/lesson/lesson';
 import type { LiveShares } from '@/lesson/select';
 import type { ComparedMove, Comparison } from '@/review/comparison';
 import { lostBy } from '@/review/review';
-import { type Answer, ANSWER_OWNERS, type GuideAnswer, type Try } from '@/review/retry';
+import {
+  type Answer,
+  ANSWER_OWNERS,
+  type GuideAnswer,
+  type HiddenUntil,
+  type Try,
+} from '@/review/retry';
 import { fonts } from '@/theme/theme';
 import { Icon, type IconName } from '@/components/Icon';
 
@@ -30,12 +36,8 @@ interface Props {
   readonly quality?: ReviewQuality;
   /** What the label says of this move, after its rule: "Here: 26%." */
   readonly qualityDetail?: string;
-  /**
-   * Whether Stockfish's moves stay hidden (`Moment.hidden`): until a retry
-   * passes or Show best, or until the move is judged; on a side line's
-   * first move in place of a moment's, until a retry of the game's move passes.
-   */
-  readonly hidden?: 'until retry' | 'until found' | 'until judged';
+  /** Until when Stockfish's moves and the guide's stay hidden, if they do. */
+  readonly hidden?: HiddenUntil;
   /** The learner's tries at this move, oldest first. */
   readonly tries?: readonly Try[];
   /** The answer, once revealed: the guide's move gets a line naming it, with "Practice this line". */
@@ -44,6 +46,8 @@ interface Props {
   readonly playOn?: Href;
   /** The move against the lesson's guide, where there is one to compare with. */
   readonly theory?: MoveTheory;
+  /** The guide's list in the position it was played in; none where the guide lists no move. */
+  readonly guideList?: ShownGuideList;
   /** The row previewed on the board. */
   readonly pointed?: Uci;
   /** The learner points at a row, or at none. */
@@ -56,16 +60,21 @@ interface Props {
 export interface MoveTheory {
   /** Whether it left the guide: the guide has moves where it was played, and it isn't one. */
   readonly left: boolean;
-  /** The guide's list in the position it was played in (`guideList`); none where it lists no move. */
-  readonly list?: GuideList;
+  /** Past the guide: where the game stopped following it (`departureWords`), and going there. */
+  readonly departure?: { readonly text: string; readonly onGo?: () => void };
+}
+
+/** The guide's list as the review shows it (`guideList`). */
+export interface ShownGuideList {
+  readonly list: GuideList;
+  /** What the mark on the move played says, where that isn't "Played in the game" (`CandidateList`). */
+  readonly playedTip?: string;
   /** The shares asked for where `list`'s rows lack them (`rowShare`). */
   readonly live?: LiveShares;
   /** Whether `list` shows its rare rows (`Guidance.rare`). */
   readonly rareShown: boolean;
   /** Shows or hides `list`'s rare rows. */
   readonly onShowRare: (shown: boolean) => void;
-  /** Past the guide: where the game stopped following it (`departureWords`), and going there. */
-  readonly departure?: { readonly text: string; readonly onGo?: () => void };
 }
 
 /**
@@ -90,6 +99,7 @@ export function MoveCard({
   guide,
   playOn,
   theory,
+  guideList,
   pointed,
   onPoint,
   onPlay,
@@ -132,16 +142,8 @@ export function MoveCard({
             </Surface>
           </Stack>
         ) : null}
-        {theory?.list && !hidden ? (
-          <GuideCard
-            list={theory.list}
-            live={theory.live}
-            rareShown={theory.rareShown}
-            onShowRare={theory.onShowRare}
-            pointed={pointed}
-            onPoint={onPoint}
-            onPlay={onPlay}
-          />
+        {guideList && !hidden ? (
+          <GuideCard {...guideList} pointed={pointed} onPoint={onPoint} onPlay={onPlay} />
         ) : null}
         {!hidden && others.length ? (
           <Stack style={labelled}>
@@ -219,15 +221,15 @@ function TryRow({
 }
 
 /** What the hidden row's tooltip says shows Stockfish's moves. */
-const HIDDEN_TIPS: Readonly<Record<NonNullable<Props['hidden']>, string>> = {
+const HIDDEN_TIPS: Readonly<Record<HiddenUntil, string>> = {
   'until retry': "Retry, or press Show best, to see Stockfish's moves",
   'until found':
-    "Stockfish's moves show once you retry the game's move here and find a good move that beats it, or press Show best there",
-  'until judged': "Stockfish's moves show once this move is judged",
+    "Stockfish's moves show once you retry the game's move from this position and find a good move that beats it, or press Show best there",
+  'until judged': "Stockfish's moves show once the game's move from this position is judged",
 };
 
-/** Stands in for Stockfish's moves until a try at the moment passes or Show best is pressed, or the move is judged. */
-function HiddenRow({ until }: { readonly until: NonNullable<Props['hidden']> }) {
+/** Stands in for Stockfish's moves until a try at the moment passes or Show best is pressed, or the game's move is judged. */
+function HiddenRow({ until }: { readonly until: HiddenUntil }) {
   const { theme } = useTheme();
   const muted = theme.semantic.color.textSecondary;
   return (
@@ -279,24 +281,14 @@ function marked(marks: readonly (Mark | false | undefined | '')[]) {
 /** The guide's list where the move was played, as the lesson lists it there, the move played marked. */
 function GuideCard({
   list,
-  live,
-  rareShown,
-  onShowRare,
-  pointed,
   onPoint,
   onPlay,
-}: Pick<MoveTheory, 'live' | 'rareShown' | 'onShowRare'> &
-  Pick<Props, 'onPoint' | 'onPlay'> & {
-    readonly list: GuideList;
-    readonly pointed?: Uci;
-  }) {
+  ...shown
+}: ShownGuideList & Pick<Props, 'pointed' | 'onPoint' | 'onPlay'>) {
   return (
     <CandidateList
       {...list}
-      live={live}
-      pointed={pointed}
-      rareShown={rareShown}
-      onShowRare={onShowRare}
+      {...shown}
       playable
       onPlay={({ move }) => onPlay(move.uci)}
       onPoint={onPoint}

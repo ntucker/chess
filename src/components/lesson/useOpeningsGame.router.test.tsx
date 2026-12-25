@@ -123,6 +123,13 @@ describe('useOpeningsGame on the router', () => {
     expect(moves()).toEqual([]);
   });
 
+  it('reads a repeated param as its first, opened or linked to', async () => {
+    await open(`${lessonHref('caro-kann')}?moves=e2e4 c7c6&moves=d2d4`);
+    expect(moves()).toEqual(uciLine('e4', 'c6'));
+    await run(() => router.push('/?moves=g1f3&moves=d2d4&side=black&side=white'));
+    expect([moves(), latest.side]).toEqual([uciLine('Nf3'), 'black']);
+  });
+
   it('opens a line picked from the list on the board underneath, and resumes the game on Back', async () => {
     await open(lessonHref('caro-kann'));
     await play('c7c6', 'd2d4');

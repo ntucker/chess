@@ -2,36 +2,15 @@ import { useLocalSearchParams, useRoute, useRouter } from 'expo-router';
 import { useNavigationState } from 'expo-router/react-navigation';
 
 import type { BackStep } from '@/components/BackButton';
+import { firstParams, type RawParams } from '@/components/searchParams';
 import { savedAt } from '@/opportunity/saved';
 import { useEverySavedSetup } from '@/resources/savedSetups';
-import type { OriginParams } from '@/review/address';
-
-/**
- * An address's params, as the URL has them: a lesson's id, and a variation to
- * open or moves to start from, maybe shown at an earlier move and, at the
- * start, from a side, and maybe played elsewhere (`positionHref`). A type, as
- * `useLocalSearchParams` takes no interface.
- */
-export type OpeningsParams = OriginParams & {
-  readonly id?: string;
-  readonly variation?: string;
-  /** The moves (UCI, separated by spaces) the game starts having played: "Play on from here". */
-  readonly moves?: string;
-  /** The move of `moves` the game is shown at, when not their last: a shared position. */
-  readonly ply?: string;
-  /** The side the game is played from, at the start (a lesson's address has its own). */
-  readonly side?: string;
-  /**
-   * The opportunity the learner opened from the list (its row's `next`
-   * position key), with `moves` the game it shows: Back returns to the game before it.
-   */
-  readonly opportunity?: string;
-};
+import { OPENINGS_PARAMS, type OpeningsParams } from '@/review/address';
 
 /** A route as far as the address needs it. */
 interface Route {
   readonly key?: string;
-  readonly params?: OpeningsParams;
+  readonly params?: RawParams<keyof OpeningsParams>;
   readonly state?: Routes;
 }
 
@@ -73,37 +52,16 @@ export function useOpeningsAddress() {
   const route = useNavigationState((root) => focusedRoute(root, key));
   const opened = useOpenedOver();
   const saved = useEverySavedSetup();
-  const url = useLocalSearchParams<OpeningsParams>();
-  const {
-    id,
-    variation,
-    moves,
-    ply,
-    side,
-    opportunity,
-    white,
-    black,
-    from,
-    result,
-  }: OpeningsParams = route ? (route.params ?? {}) : url;
+  const url = useLocalSearchParams();
+  const params = firstParams(OPENINGS_PARAMS, route ? (route.params ?? {}) : url);
+  const { id, opportunity } = params;
   const opens =
     id !== undefined ||
     opened ||
     (opportunity !== undefined && savedAt(saved, opportunity).length > 0);
   return {
     entry: route?.key,
-    params: {
-      id,
-      variation,
-      moves,
-      ply,
-      side,
-      opportunity: opens ? opportunity : undefined,
-      white,
-      black,
-      from,
-      result,
-    },
+    params: { ...params, opportunity: opens ? opportunity : undefined },
   };
 }
 

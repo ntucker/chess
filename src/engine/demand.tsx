@@ -11,7 +11,8 @@ import {
 
 import { useInFront } from '@/context/inFront';
 import { requireProvider } from '@/context/requireProvider';
-import { isPatricia } from '@/opponent/opponent';
+import type { EvaluationEngine } from '@/evaluation/evaluation';
+import { type OpponentEngine, opponentEngine } from '@/opponent/opponent';
 import { useSettings } from '@/settings/SettingsProvider';
 
 /**
@@ -20,11 +21,14 @@ import { useSettings } from '@/settings/SettingsProvider';
  */
 export const KEEP_MS = 60_000;
 
-/** The engines a screen can say it needs (`useNeedsStockfish`, `useNeedsPatricia`). */
-type Needed = 'stockfish' | 'patricia';
+/**
+ * The engines that run in a host, whether they evaluate or play. Maia needs
+ * none: it starts with its first question (`src/maia/`).
+ */
+type HostedEngine = Exclude<EvaluationEngine | OpponentEngine['engine'], 'maia'>;
 
-/** How many screens need each engine. */
-type Screens = Readonly<Record<Needed, number>>;
+/** How many screens need each engine (`useNeedsStockfish`, `useNeedsPatricia`). */
+type Screens = Readonly<Partial<Record<HostedEngine, number>>>;
 
 /** Lets a screen add itself to, or take itself off, the count of screens that need an engine. */
 const DemandContext = createContext<Dispatch<SetStateAction<Screens>> | null>(null);
@@ -36,41 +40,37 @@ const DemandContext = createContext<Dispatch<SetStateAction<Screens>> | null>(nu
  * full Stockfish while it's the opponent, and Patricia while it's the
  * opponent or a screen calls `useNeedsPatricia()`. Once
  * nothing needs one, it stops after `KEEP_MS`, which frees its memory. The
- * root layout renders it once around every screen, with `<StockfishHost />`
- * as `liteHost`, `<FullStockfishHost />` as `fullHost` and `<PatriciaHost />` as
- * `patriciaHost`; it takes the hosts as props so screens calling the hook
- * don't import the engines.
+ * root layout renders it once around every screen, with each engine's host
+ * in `hosts`; it takes them as a prop so screens calling the hook don't
+ * import the engines.
  */
 export function EnginesWhileNeeded({
-  liteHost,
-  fullHost,
-  patriciaHost,
+  hosts,
   children,
 }: {
-  readonly liteHost: ReactElement;
-  readonly fullHost: ReactElement;
-  readonly patriciaHost: ReactElement;
+  readonly hosts: Readonly<Record<HostedEngine, ReactElement>>;
   readonly children: ReactNode;
 }) {
   const { evaluationEngine, opponent } = useSettings();
-  const [screens, setScreens] = useState<Screens>({ stockfish: 0, patricia: 0 });
-  const lite = useKept(
-    evaluationEngine === 'stockfish' || opponent === 'stockfish' || screens.stockfish > 0,
-  );
-  const full = useKept(opponent === 'stockfish-full');
-  const patricia = useKept(isPatricia(opponent) || screens.patricia > 0);
+  const [screens, setScreens] = useState<Screens>({});
+  const needed = (engine: HostedEngine) =>
+    engine === evaluationEngine ||
+    engine === opponentEngine(opponent).engine ||
+    Boolean(screens[engine]);
   return (
     <DemandContext value={setScreens}>
       {children}
-      {lite ? liteHost : null}
-      {full ? fullHost : null}
-      {patricia ? patriciaHost : null}
+      {(Object.keys(hosts) as HostedEngine[]).map((engine) => (
+        <Kept key={engine} needed={needed(engine)}>
+          {hosts[engine]}
+        </Kept>
+      ))}
     </DemandContext>
   );
 }
 
-/** Whether to run an engine: from when it's `needed` until `KEEP_MS` after it no longer is. */
-function useKept(needed: boolean): boolean {
+/** Runs an engine's host, its child, from when it's `needed` until `KEEP_MS` after it no longer is. */
+function Kept({ needed, children }: { readonly needed: boolean; readonly children: ReactElement }) {
   const [running, setRunning] = useState(needed);
   if (needed && !running) setRunning(true);
   useEffect(() => {
@@ -78,7 +78,7 @@ function useKept(needed: boolean): boolean {
     const timer = setTimeout(() => setRunning(false), KEEP_MS);
     return () => clearTimeout(timer);
   }, [needed, running]);
-  return running;
+  return running ? children : null;
 }
 
 /**
@@ -92,14 +92,14 @@ export const useNeedsStockfish = (needed = true) => useNeeds('stockfish', needed
 export const useNeedsPatricia = (needed = true) => useNeeds('patricia', needed);
 
 /** Counts the calling screen among those that need `engine` while `needed` and in front. */
-function useNeeds(engine: Needed, needed: boolean) {
+function useNeeds(engine: HostedEngine, needed: boolean) {
   const setScreens = requireProvider(use(DemandContext), 'EnginesWhileNeeded');
   const inFront = useInFront();
   const counts = needed && inFront;
   useEffect(() => {
     if (!counts) return;
     const add = (by: number) =>
-      setScreens((screens) => ({ ...screens, [engine]: screens[engine] + by }));
+      setScreens((screens) => ({ ...screens, [engine]: (screens[engine] ?? 0) + by }));
     add(1);
     return () => add(-1);
   }, [engine, counts, setScreens]);

@@ -18,6 +18,7 @@ export type ReviewView = GraphView &
     | 'tryAgain'
     | 'failure'
     | 'moment'
+    | 'hidden'
     | 'comparison'
     | 'retry'
     | 'showAnswer'
@@ -31,10 +32,10 @@ export type ReviewView = GraphView &
     | 'instead'
   > &
   /**
-   * How a game played elsewhere ended, and the game against the guide
-   * (`useReview`); the gallery's made-up games have neither.
+   * How a game played elsewhere ended, the game against the guide, and the
+   * guide's list (`useReview`); the gallery's made-up games have none of them.
    */
-  Partial<Pick<Review, 'ended' | 'theory'>>;
+  Partial<Pick<Review, 'ended' | 'theory' | 'guideList'>>;
 
 /** The review's game as a scoresheet shows it, each move marked with its label or its state. */
 export function reviewScoresheet({

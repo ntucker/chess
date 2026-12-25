@@ -13,7 +13,7 @@ import { use, useCallback, useEffect, useMemo, useRef } from 'react';
 
 import type { Square } from '@/board/drawing';
 import type { Drag } from '@/board/pointer';
-import type { BoardProps } from '@/components/Board';
+import type { BoardProps } from '@/board/props';
 import { haptic } from '@/components/haptics';
 import { useHeldState } from '@/context/inFront';
 import { useNeedsStockfish } from '@/engine/demand';

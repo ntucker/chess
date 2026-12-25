@@ -1,8 +1,8 @@
-import { useLocalSearchParams } from 'expo-router';
 import { use } from 'react';
 
 import { useInBrowser } from '@/components/BrowserOnly';
 import { OpeningList } from '@/components/OpeningList';
+import { useFirstParams } from '@/components/searchParams';
 import { listPlace } from '@/lesson/openingList';
 import { LessonIndexContext } from '@/resources/lesson';
 
@@ -13,7 +13,7 @@ import { LessonIndexContext } from '@/resources/lesson';
  * the address's query is only read in the browser.
  */
 export default function OpeningsRoute() {
-  const { lesson, variation } = useLocalSearchParams<{ lesson?: string; variation?: string }>();
+  const { lesson, variation } = useFirstParams(['lesson', 'variation']);
   const inBrowser = useInBrowser();
   const index = use(LessonIndexContext);
   return <OpeningList here={inBrowser ? listPlace(index, lesson, variation) : undefined} />;

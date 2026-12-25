@@ -1,8 +1,9 @@
 # Post-game review
 
-A Review page that judges a game move by move, like chess.com's Game Review, and has the learner
-replay each mistake before it shows the answer. Full design (rules, layouts, timings), revised after
-an adversarial review: [design doc](https://claude.ai/artifact/NuWRdeFy8bWp91bsu1JAew); screens:
+A Review page that judges a game move by move, like chess.com's Game Review, and after a Practice
+game lets the learner retry their own mistakes before it shows the answer. Full design (rules,
+layouts, timings), revised after an adversarial review: [design
+doc](https://claude.ai/artifact/NuWRdeFy8bWp91bsu1JAew); screens:
 [mockups](https://claude.ai/artifact/TauxeQqXhXMLezLf8DF2og). Each piece copies the rules it builds
 (thresholds, timings) into its section here, so the plan doesn't depend on those links.
 
@@ -26,12 +27,16 @@ an adversarial review: [design doc](https://claude.ai/artifact/NuWRdeFy8bWp91bsu
   on a wide page; on a narrow one, its own column of the same parts.
 - It opens on "The reviews are coming in…" with the graph and a count; "First moment" lights up as
   soon as one is confirmed; the verdict and accuracies arrive when the game is checked.
-- Nothing stored but the page's reducer (move shown, pointed-at row, tries and answers shown per
-  moment, moments visited, failed positions); labels, moments, tally, accuracy and search order are
-  pure functions of those, the moves and the analyses in the store, in `src/review/`. `useReview.ts`
-  is its only React.
-- Retry first: on the learner's mistake the best move stays hidden until they retry or press Show
-  best. Three fixed actions (Retry, Show best, Next moment), disabled when they do nothing.
+- Nothing stored but the page's reducer (`ReviewScreen`, `src/review/screen.ts`); labels, moments,
+  tally, accuracy and search order are derived in `src/review/`. `useReview.ts` is its only React.
+- (Changed 2026-12-14, #458.) Retry first, only after a Practice game (`mode=practice` in the
+  address): on the learner's mistake the best move stays hidden until a try passes or they press
+  Show best. Three fixed actions (Retry, Show best, Next moment), disabled when they do nothing. Any
+  other review shows every answer at once, with only Next moment.
+- (Added 2026-12-14, #446, #459.) Side lines: a move other than the game's starts the learner's own
+  line, judged as the game is; where Retry works and the answer is still hidden, it is a try
+  instead. From the game's own positions, forward always follows the game. `src/review/screen.ts`
+  holds the rules.
 - Explanations live in tooltips, icons over text.
 
 ## Pieces
@@ -41,10 +46,13 @@ an adversarial review: [design doc](https://claude.ai/artifact/NuWRdeFy8bWp91bsu
 `src/review/`: each move's label, moments, tally, lichess's accuracy formula, and which position to
 search next. Tests; no screen.
 
-- Labels: a book move is never searched; a forced move is Best, as the game labels it; a move whose
-  needed position failed to search has no label. For a lesson game the base label is the game's.
-- Moments: the learner's mistakes and blunders, and the first move of theirs off the guide where
-  the guide had a move. Next moment is the earliest one not yet visited.
+- Labels: a book move (the guide's, or another opening's first move) needs no search; a forced move
+  is Best, as the game labels it; a move whose needed position failed to search has no label. For a
+  lesson game the base label is the game's.
+- Moments: the learner's mistakes and blunders, and the first move of theirs off the guide where the
+  guide recommends one of theirs (`learnerLeft`, `src/review/theory.ts`); in a guide the address
+  doesn't name, only once they've studied its lesson. Next moment is the earliest one not yet
+  visited.
 - Accuracy: a move scores 103.1668 e^(-0.04354 × win points lost) - 3.1669, plus 1, within 0 to
   100; a side's number is the average of its moves' swing-weighted mean and their harmonic mean
   (each move floored at 1 there, as lichess does). A move's weight is the standard deviation of the
@@ -52,11 +60,12 @@ search next. Tests; no screen.
   (2 to 8), within 0.5 to 12. Book, forced and failed moves are left out; under 8 counted moves
   there is no number ("A brief appearance."). It shows once every searched position is final or
   failed.
-- Search order: the move the board has rested on about a second, if unjudged; a full search already
-  running; a sketch (first whole depth of at least 12) of every position in game order; full
-  searches for the learner's biggest sketch drops, largest first, each needing the positions before
-  and after the move and before the opponent's previous move (Miss); then the rest. A position only
-  book moves touch is never searched in full; a failed one is skipped.
+- Search order for the game's moves (tries and side lines go before them, the guide list after): the
+  move the board has rested on about a second, if unjudged; a full search already running; a sketch
+  (first whole depth of at least 12) of every position in game order; full searches for the
+  learner's biggest sketch drops, largest first, each needing the positions before and after the
+  move and before the opponent's previous move (Miss); then the rest. A position only book moves
+  touch is never searched in full; a failed one is skipped.
 
 ### Piece 2: Review page, wide
 
