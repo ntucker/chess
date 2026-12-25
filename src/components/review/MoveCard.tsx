@@ -44,6 +44,8 @@ interface Props {
   readonly playOn?: Href;
   /** The move against the lesson's guide, where there is one to compare with. */
   readonly theory?: MoveTheory;
+  /** The guide's list in the position it was played in; none where the guide lists no move. */
+  readonly guideList?: ShownGuideList;
   /** The row previewed on the board. */
   readonly pointed?: Uci;
   /** The learner points at a row, or at none. */
@@ -56,16 +58,21 @@ interface Props {
 export interface MoveTheory {
   /** Whether it left the guide: the guide has moves where it was played, and it isn't one. */
   readonly left: boolean;
-  /** The guide's list in the position it was played in (`guideList`); none where it lists no move. */
-  readonly list?: GuideList;
+  /** Past the guide: where the game stopped following it (`departureWords`), and going there. */
+  readonly departure?: { readonly text: string; readonly onGo?: () => void };
+}
+
+/** The guide's list as the review shows it (`guideList`). */
+export interface ShownGuideList {
+  readonly list: GuideList;
+  /** Where the move played, which `list` names, was played, if not in the game (`CandidateList`). */
+  readonly playedTip?: string;
   /** The shares asked for where `list`'s rows lack them (`rowShare`). */
   readonly live?: LiveShares;
   /** Whether `list` shows its rare rows (`Guidance.rare`). */
   readonly rareShown: boolean;
   /** Shows or hides `list`'s rare rows. */
   readonly onShowRare: (shown: boolean) => void;
-  /** Past the guide: where the game stopped following it (`departureWords`), and going there. */
-  readonly departure?: { readonly text: string; readonly onGo?: () => void };
 }
 
 /**
@@ -90,6 +97,7 @@ export function MoveCard({
   guide,
   playOn,
   theory,
+  guideList,
   pointed,
   onPoint,
   onPlay,
@@ -132,16 +140,8 @@ export function MoveCard({
             </Surface>
           </Stack>
         ) : null}
-        {theory?.list && !hidden ? (
-          <GuideCard
-            list={theory.list}
-            live={theory.live}
-            rareShown={theory.rareShown}
-            onShowRare={theory.onShowRare}
-            pointed={pointed}
-            onPoint={onPoint}
-            onPlay={onPlay}
-          />
+        {guideList && !hidden ? (
+          <GuideCard {...guideList} pointed={pointed} onPoint={onPoint} onPlay={onPlay} />
         ) : null}
         {!hidden && others.length ? (
           <Stack style={labelled}>
@@ -279,24 +279,14 @@ function marked(marks: readonly (Mark | false | undefined | '')[]) {
 /** The guide's list where the move was played, as the lesson lists it there, the move played marked. */
 function GuideCard({
   list,
-  live,
-  rareShown,
-  onShowRare,
-  pointed,
   onPoint,
   onPlay,
-}: Pick<MoveTheory, 'live' | 'rareShown' | 'onShowRare'> &
-  Pick<Props, 'onPoint' | 'onPlay'> & {
-    readonly list: GuideList;
-    readonly pointed?: Uci;
-  }) {
+  ...shown
+}: ShownGuideList & Pick<Props, 'pointed' | 'onPoint' | 'onPlay'>) {
   return (
     <CandidateList
       {...list}
-      live={live}
-      pointed={pointed}
-      rareShown={rareShown}
-      onShowRare={onShowRare}
+      {...shown}
       playable
       onPlay={({ move }) => onPlay(move.uci)}
       onPoint={onPoint}

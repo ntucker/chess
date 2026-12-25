@@ -6,7 +6,7 @@ import type { LessonId } from '@/resources/lesson';
 import { playOnHref } from '@/review/address';
 import { lostBy } from '@/review/review';
 
-import { DepartureRow, MoveCard, type MoveTheory } from './MoveCard';
+import { DepartureRow, MoveCard, type MoveTheory, type ShownGuideList } from './MoveCard';
 import { departureWords, type ReviewView, type SideNames } from './reviewView';
 import { SideLine } from './SideLine';
 import { ReviewTally } from './Tally';
@@ -45,7 +45,7 @@ interface Props {
 
 type ShownSideMove = NonNullable<NonNullable<ReviewView['side']>['shown']>;
 
-/** The side line's move the board shows, as the game's moves show: its label beside Stockfish's moves. */
+/** The side line's move the board shows, as the game's moves show: its label beside the guide's and Stockfish's moves. */
 function SideMoveCard({
   learner,
   review,
@@ -60,6 +60,7 @@ function SideMoveCard({
       quality={move.quality}
       qualityDetail={lossDetail(lostBy(move))}
       hidden={shown.hidden}
+      guideList={shownGuideList(review, 'Played in your line')}
       playOn={playOnHref(review.shownLine, learner, lesson)}
       pointed={review.pointed}
       onPoint={review.point}
@@ -70,7 +71,7 @@ function SideMoveCard({
 
 /** The game's move shown, or at the start each side's tally. */
 function GameCard({ learner, review, lesson, names }: Props) {
-  const { plies, ply, moves, comparison, pointed, moment, point, theory, goto, showRare } = review;
+  const { plies, ply, moves, comparison, pointed, moment, point, theory, goto } = review;
   const move = ply > 0 ? moves[ply - 1] : undefined;
   // Where the game stopped following the guide, as a row that goes there.
   const goesTo = theory && goesToDeparture(departureWords(theory.departure, plies, names), goto);
@@ -86,10 +87,6 @@ function GameCard({ learner, review, lesson, names }: Props) {
   }
   const moveTheory: MoveTheory | undefined = theory && {
     left: theory.step === 'left',
-    list: theory.list,
-    live: theory.live,
-    rareShown: theory.rareShown,
-    onShowRare: showRare,
     departure: theory.step === 'out' ? goesTo : undefined,
   };
   return (
@@ -103,12 +100,19 @@ function GameCard({ learner, review, lesson, names }: Props) {
       guide={moment.revealed ? moment.answer : undefined}
       playOn={moment.playOn && playOnHref(moment.playOn, learner, lesson)}
       theory={moveTheory}
+      guideList={shownGuideList(review)}
       pointed={pointed}
       onPoint={point}
       onPlay={review.instead}
     />
   );
 }
+
+/** The guide's list as the move card shows it: `playedTip` says where the move it marks was played, if not in the game. */
+const shownGuideList = (
+  { guideList, showRare }: ReviewView,
+  playedTip?: string,
+): ShownGuideList | undefined => guideList && { ...guideList, playedTip, onShowRare: showRare };
 
 /** A departure's words (`departureWords`) as a row's: its text, and going to its move, where it names one. */
 const goesToDeparture = (

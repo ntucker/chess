@@ -123,7 +123,10 @@ describe('reviewReducer', () => {
       { type: 'explore', uci: 'f8c5' },
     ] as const;
     const onSide = played.reduce(reviewReducer, initialReview);
-    const back = reviewReducer(onSide, { type: 'side', at: 1 });
+    // The guide list's rare rows start hidden at each of its moves too.
+    const rare = reviewReducer(onSide, { type: 'rare', at: 'here' });
+    const back = reviewReducer(rare, { type: 'side', at: 1 });
+    expect(back.rareAt).toBeUndefined();
     expect(back.board).toEqual({ side: 1 });
     // Its own move again goes on along it.
     expect(reviewReducer(back, { type: 'explore', uci: 'f8c5' })).toEqual(onSide);

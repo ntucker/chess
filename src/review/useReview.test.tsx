@@ -189,12 +189,12 @@ describe('useReview', () => {
     // White's 4.h4 isn't among the guide's replies to 3...Bf5.
     const moves = uciLine(...ADVANCE, 'Bf5', 'h4', 'h5');
     await render(true, moves, { lesson: SAMPLE, opensAt: 7 });
-    const { theory } = reviews.at(-1)!;
+    const { theory, guideList } = reviews.at(-1)!;
     expect(theory?.departure).toEqual({ kind: 'left', ply: 6 });
     expect(theory?.step).toBe('left');
     // The list the lesson shows after 3...Bf5, without 4.h4.
-    expect(theory?.list?.candidates.length).toBeGreaterThan(0);
-    expect(theory?.list?.candidates.map(({ san }) => san)).not.toContain('h4');
+    expect(guideList?.list.candidates.length).toBeGreaterThan(0);
+    expect(guideList?.list.candidates.map(({ san }) => san)).not.toContain('h4');
   });
 
   it('retries where the learner left a guide only once they chose or studied its lesson', async () => {
@@ -224,7 +224,7 @@ describe('useReview', () => {
     await render(true, moves, { lesson: SAMPLE, opensAt: 7 });
     // Every position searched, each listing only the move the game played there.
     for (const [n, uci] of [...moves, 'a2a3'].entries()) await finalOf(moves, n, [uci, 0.5]);
-    const [first, second] = reviews.at(-1)!.theory!.list!.candidates.map(({ move }) => move.uci);
+    const [first, second] = reviews.at(-1)!.guideList!.list.candidates.map(({ move }) => move.uci);
     expect(searched.at(-1)).toBe([...moves.slice(0, 6), first].join(' '));
     // A row whose search gave up is passed over for the next.
     await act(async () => {
@@ -242,7 +242,7 @@ describe('useReview', () => {
     const moves = uciLine(...ADVANCE, 'Bf5', 'h4', 'h5');
     await render(true, moves, { lesson: SAMPLE, opensAt: 7 });
     for (const [n, uci] of [...moves, 'a2a3'].entries()) await finalOf(moves, n, [uci, 0.5]);
-    const [, second] = reviews.at(-1)!.theory!.list!.candidates.map(({ move }) => move.uci);
+    const [, second] = reviews.at(-1)!.guideList!.list.candidates.map(({ move }) => move.uci);
     await act(async () => reviews.at(-1)!.point(second));
     expect(searched.at(-1)).toBe([...moves.slice(0, 6), second].join(' '));
   });
@@ -253,20 +253,20 @@ describe('useReview', () => {
     await render(true, moves, { lesson: WITH_RARE, opensAt: 5 });
     for (const [n, uci] of [...moves, 'c7c5'].entries()) await finalOf(moves, n, [uci, 0.5]);
     const before = moves.slice(0, 4);
-    const list = reviews.at(-1)!.theory!.list!;
+    const list = reviews.at(-1)!.guideList!.list;
     // Every common row judged where it leads.
     for (const { move } of list.candidates) await finalOf([...before, move.uci], 5, ['c7c5', 0.5]);
     const rare = list.rare[0].move.uci;
     expect(searched).not.toContain([...before, rare].join(' '));
     await act(async () => reviews.at(-1)!.showRare(true));
-    expect(reviews.at(-1)!.theory?.rareShown).toBe(true);
+    expect(reviews.at(-1)!.guideList?.rareShown).toBe(true);
     expect(searched.at(-1)).toBe([...before, rare].join(' '));
   });
 
   it("judges the guide's rows once the search before the move is final", async () => {
     const moves = uciLine(...ADVANCE, 'Bf5', 'h4', 'h5');
     await render(true, moves, { lesson: SAMPLE, opensAt: 7 });
-    const listed = () => reviews.at(-1)!.theory?.list;
+    const listed = () => reviews.at(-1)!.guideList?.list;
     const [first, second] = listed()!.candidates.map(({ move }) => move.uci);
     expect(listed()?.verdicts?.size).toBe(0);
     // Stockfish lists the guide's first two replies to 3...Bf5; the second loses White a fifth
@@ -282,7 +282,7 @@ describe('useReview', () => {
     const moves = uciLine(...BC5, 'Be2', 'h5');
     await render(true, moves, { lesson, opensAt: moves.length, practice: false });
     const ng4 = uci(...BC5, 'Be2', 'Ng4');
-    const { list } = reviews.at(-1)!.theory!;
+    const { list } = reviews.at(-1)!.guideList!;
     expect(list?.candidates.map(({ san }) => san)).toEqual(['h5']);
     expect(list?.stepRows.map(({ move }) => move.uci)).toEqual([ng4]);
     expect(list?.steps?.get(ng4)?.kind).toBe('answer');
@@ -294,10 +294,15 @@ describe('useReview', () => {
     // The Stafford's 6.Bg5 is a mistake 6...Nxe4 punishes; Black missed it.
     const lesson = readShippedLesson('stafford');
     const moves = uciLine(...BC5, 'Bg5', 'h6');
-    const stepOf = () => reviews.at(-1)!.theory!.list!.steps?.get(uci(...BC5, 'Bg5'));
+    const stepOf = () => reviews.at(-1)!.guideList!.list.steps?.get(uci(...BC5, 'Bg5'));
     await render(true, moves, { lesson, opensAt: BC5.length + 1 });
     expect(stepOf()).toBeUndefined();
     await finalOf(moves, moves.length - 1, ['f6e4', 0.7]);
+    expect(stepOf()).toBeUndefined();
+    // Nor does the same list on a side line's move from there.
+    await act(async () => reviews.at(-1)!.instead(uci(...BC5, 'h3')));
+    expect(reviews.at(-1)!.side).toMatchObject({ from: BC5.length, at: 1 });
+    expect(reviews.at(-1)!.guideList!.list.steps?.size).toBeGreaterThan(0);
     expect(stepOf()).toBeUndefined();
     await act(async () => reviews.at(-1)!.goto(moves.length));
     await act(async () => reviews.at(-1)!.showAnswer());
@@ -310,18 +315,18 @@ describe('useReview', () => {
     const lesson = readShippedLesson('stafford');
     const moves = uciLine(...BC5, 'Be2', 'Ng4', 'O-O', 'a6');
     await render(true, moves, { lesson, opensAt: moves.length - 1 });
-    expect(reviews.at(-1)!.theory?.list).toBeUndefined();
+    expect(reviews.at(-1)!.guideList?.list).toBeUndefined();
     await act(async () => reviews.at(-1)!.goto(moves.length));
     await act(async () => reviews.at(-1)!.showAnswer());
     await act(async () => reviews.at(-1)!.goto(moves.length - 1));
-    expect(reviews.at(-1)!.theory?.list?.stepRows.map(({ san }) => san)).toEqual(['O-O']);
+    expect(reviews.at(-1)!.guideList?.list.stepRows.map(({ san }) => san)).toEqual(['O-O']);
   });
 
   it("names the lesson side's traps as theirs for a learner of the other side", async () => {
     const lesson = readShippedLesson('stafford');
     const moves = uciLine(...BC5, 'Be2');
     await render(true, moves, { lesson, opensAt: moves.length, learner: 'white' });
-    expect(reviews.at(-1)!.theory?.list).toMatchObject({ trapsBy: 'black', owner: 'White' });
+    expect(reviews.at(-1)!.guideList?.list).toMatchObject({ trapsBy: 'black', owner: 'White' });
   });
 
   it("tries a move other than the game's at the position before a moment still hidden", async () => {
@@ -406,5 +411,30 @@ describe('useReview', () => {
     await act(async () => reviews.at(-1)!.steps.goto(3));
     expect(reviews.at(-1)!.current.move?.san).toBe('Nf3');
     expect(reviews.at(-1)!.side).toBeUndefined();
+  });
+
+  it("lists the guide's moves where a side line's move was played, and searches what they need", async () => {
+    // White's 4.h4 isn't among the guide's replies to 3...Bf5.
+    const moves = uciLine(...ADVANCE, 'Bf5', 'h4', 'h5');
+    const before = moves.slice(0, 6);
+    await render(true, moves, { lesson: SAMPLE, opensAt: 7, practice: false });
+    for (const [n, played] of [...moves, 'a2a3'].entries()) await finalOf(moves, n, [played, 0.5]);
+    const { list } = reviews.at(-1)!.guideList!;
+    const [first, second] = list.candidates.map(({ move }) => move.uci);
+    await act(async () => reviews.at(-1)!.instead(second));
+    const listed = () => reviews.at(-1)!.guideList;
+    expect(listed()?.list).toMatchObject({ position: list.position, played: second });
+    expect(listed()?.list.candidates).toEqual(list.candidates);
+    // The side line's own move first, then where the list's other rows lead.
+    expect(searched.at(-1)).toBe([...before, second].join(' '));
+    await finalOf([...before, second], 7, ['e7e6', 0.5]);
+    expect(searched.at(-1)).toBe([...before, first].join(' '));
+    // Another of its rows plays in the move's place at once.
+    await act(async () => reviews.at(-1)!.instead(first));
+    expect(listed()?.list).toMatchObject({ position: list.position, played: first });
+    // A move further along lists the position it was played from.
+    await act(async () => reviews.at(-1)!.drag.drop('e7', 'e6'));
+    expect(reviews.at(-1)!.side).toMatchObject({ at: 2 });
+    expect(listed()?.list.position).not.toBe(list.position);
   });
 });
