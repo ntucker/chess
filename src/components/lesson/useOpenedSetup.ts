@@ -4,12 +4,12 @@ import { use, useEffect, useMemo, useState } from 'react';
 import type { IconAction } from '@/components/IconActions';
 import { guideWalk, sourceWalk } from '@/lesson/guideWalk';
 import type { Lesson, PositionKey, Uci } from '@/lesson/lesson';
-import { lessonOf } from '@/lesson/openings';
+import { lessonsAfter } from '@/lesson/openings';
 import { guideSetup, type OpportunityGuide, opportunityGuide } from '@/lesson/opportunityGuide';
 import { type SavedSetup, savedGuide, savedKey, withMeasure } from '@/opportunity/saved';
 import { type SetupMeasureRun, useSetupMeasure } from '@/opportunity/useFinder';
 import type { ReplySource } from '@/opportunity/walk';
-import { LessonIndexContext } from '@/resources/lesson';
+import { type LessonId, LessonIndexContext } from '@/resources/lesson';
 import { keepMeasure } from '@/resources/savedSetups';
 
 import { type MeterValues, setupMeters } from './OpportunityMeters';
@@ -18,7 +18,7 @@ import type { FinderProps, SavedProps } from './OpportunityList';
 
 interface Input {
   /** The lesson's id, under which its set-ups are saved: none before one is picked. */
-  readonly id: string | undefined;
+  readonly id: LessonId | undefined;
   /** The lesson as shipped, or the openings before one is picked: its own set-ups' guides read its counts. */
   readonly shipped: Lesson;
   /** The set-up the address opened (`opportunityHref`), its position's key. */
@@ -72,9 +72,7 @@ export function useOpenedSetup({
   const at = (setups: readonly SavedSetup[]) =>
     opened === undefined ? undefined : setups.find((setup) => savedKey(setup) === opened);
   const savedOne = at(saved.setups);
-  // A finder's set-up stays open while its run sharpens, even once the run no longer lists it,
-  // and from the start into the lesson its line picks, or where it picks none, any its moves go on
-  // to pick: another would save it as its own.
+  // A finder's set-up stays open while its run sharpens, even once the run no longer lists it.
   const finderOne = at(finder.found);
   const [lastFound, setLastFound] = useState<{
     readonly lesson: Lesson;
@@ -82,10 +80,14 @@ export function useOpenedSetup({
   }>();
   if (finderOne && finderOne !== lastFound?.setup)
     setLastFound({ lesson: shipped, setup: finderOne });
-  const goesOnIn = ({ lesson, setup: { line } }: NonNullable<typeof lastFound>) =>
-    lesson === shipped ||
-    (lesson.side === shipped.side && [undefined, id].includes(lessonOf(index, lesson.side, line)));
-  const remembered = lastFound && goesOnIn(lastFound) ? at([lastFound.setup]) : undefined;
+  // Found at the start, it stays open into a lesson its line picks or leads to. Any other would
+  // save it as its own.
+  const staysOpen =
+    lastFound &&
+    (lastFound.lesson === shipped ||
+      (id !== undefined &&
+        lessonsAfter(index, lastFound.lesson.side, lastFound.setup.line).includes(id)));
+  const remembered = staysOpen ? at([lastFound.setup]) : undefined;
   const seed = lessonGuide ? undefined : (savedOne ?? finderOne ?? remembered);
   const measuring = !!seed && !seed.measured;
   const { setup, walked, running, retry } = useSetupMeasure(
