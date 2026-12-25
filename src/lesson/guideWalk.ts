@@ -13,7 +13,7 @@ import { sameTraps } from '@/opportunity/families';
 import { cached } from './cache';
 import { cleanLineEnds, cleanMistakes, countedReplies } from './cleanRun';
 import type { Lesson, LessonMove, LessonPosition, PositionKey, SetupNode, Uci } from './lesson';
-import { mistakeLine } from './mistakes';
+import { mistakeLine, withPlayedLines } from './mistakes';
 import type { GuideReply, OpportunityGuide } from './opportunityGuide';
 import { guideMove } from './select';
 import { uncounted } from './share';
@@ -28,9 +28,10 @@ import { setupTree } from './setupTree';
  * as in the lesson: after 5.d3 Bc5 6.Be2 the guide plays 6…Ng4 and the book
  * 6…h5. A book move the guide's rows don't go on from ends its line. Each
  * line's last position keeps an entry with no moves, so the line ends there.
- * A position keeps the lesson's notes and other fields, and a move the lesson
- * has keeps its own (notes, mistake, counts); a stored mistake the lesson
- * lacks keeps its cost. A note naming a mark the walk drops draws its trap
+ * A position keeps the lesson's variation, notes and games (`walkEntry`), and
+ * a move the lesson has keeps its own fields (notes, mistake, counts), a mark's
+ * line only where the walk plays it (`withPlayedLines`); a stored mistake the
+ * lesson lacks keeps its cost. A note naming a mark the walk drops draws its trap
  * from the lesson's tree (`Lesson.walkOf`). Worked out once per lesson and
  * set-up: a lesson's route to a set-up (`guide.line`), the rows its guide
  * shows and their counts are the same in every band.
@@ -127,6 +128,18 @@ interface Walker {
 }
 
 /**
+ * A lesson's position as a walk starts it, with no moves yet: only the fields a
+ * run reads. The others are about the moves the lesson has there, which the walk
+ * may not play: `setup` needs its marked mistake among them.
+ */
+const walkEntry = ({ variation, notes, games }: LessonPosition): LessonPosition => ({
+  variation,
+  notes,
+  games,
+  moves: [],
+});
+
+/**
  * `lesson` cut to the moves `guide.line` plays from its start, with the
  * lesson's own counts, then the guide's rows from where it ends (`walkRows`,
  * with `node`, the lines the lesson stores there), counted by `countsOf`. A
@@ -147,7 +160,7 @@ function buildWalk(
   let variation = lesson.positions[positionKey(pos)].variation;
   const entryAt = (at: PositionKey) => {
     const known = lesson.positions[at];
-    return (positions[at] ??= known ? { ...known, moves: [] } : { variation, moves: [] });
+    return (positions[at] ??= known ? walkEntry(known) : { variation, moves: [] });
   };
   /** Adds `move` at `at` unless it is there already; says whether it did. */
   const add = (at: PositionKey, move: LessonMove) => {
@@ -202,7 +215,7 @@ function buildWalk(
     variation = lesson.positions[positionKey(pos)]?.variation ?? variation;
   }
   walkRows({ play, reach }, guide.replies, pos, node);
-  return { ...lesson, positions, walkOf: lesson };
+  return withPlayedLines({ ...lesson, positions, walkOf: lesson });
 }
 
 /**

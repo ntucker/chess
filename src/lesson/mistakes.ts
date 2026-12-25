@@ -22,7 +22,7 @@ import type {
 } from './lesson';
 import { playsAsBook } from './lesson';
 import { sameLine } from './openings';
-import { guideMove } from './select';
+import { guideMove, lineKeys } from './select';
 import { mostPlayedFirst } from './share';
 
 /** A marked mistake's line, as the board draws and plays it back. */
@@ -219,6 +219,29 @@ export function withLinesOf(lesson: Lesson, intended: Lesson): Lesson {
       move.mistake ? fitLine(lesson, key, move, mistakeLine(intended, key, move)) : move,
     ),
   };
+}
+
+/**
+ * `lesson` with a mark's line stored only where the lesson plays it to its end:
+ * a lesson cut from another (`guideWalk`) may lack some of its moves. The guide's
+ * choice rule gives such a mark its line.
+ */
+export function withPlayedLines(lesson: Lesson): Lesson {
+  return {
+    ...lesson,
+    positions: mapMoves(lesson, (move, key) => {
+      if (!move.mistake?.line || playsLine(lesson, key, mistakeLine(lesson, key, move)))
+        return move;
+      const { line: _line, ...mistake } = move.mistake;
+      return { ...move, mistake };
+    }),
+  };
+}
+
+/** Whether each move of `line`, from `key`, is a move `lesson` has where it is played. */
+function playsLine(lesson: Lesson, key: PositionKey, line: readonly Uci[]): boolean {
+  const keys = lineKeys(line, readPositionKey(key));
+  return line.every((uci, n) => guideMove(lesson, keys[n], uci));
 }
 
 /**
