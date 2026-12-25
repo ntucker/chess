@@ -88,9 +88,11 @@ export const getExplorerCounts = new Endpoint((at: CountsKey) => askCounts(at), 
 /**
  * `getExplorerCounts` for where the board stands: its questions share a lane
  * of the explorer (`AskLichess`), so one that waits while the board moves on
- * is dropped (`Superseded`). Its answers are the same records.
+ * is dropped (`Superseded`), and asked again if something still reads it
+ * (`LichessTokens`). It has the same name, so the two are one question in the
+ * store: asked by both at once, it is sent once.
  */
 export const getBoardCounts = getExplorerCounts.extend({
-  name: 'getBoardCounts',
+  name: getExplorerCounts.name,
   fetch: (at: CountsKey) => askCounts(at, 'board'),
 });

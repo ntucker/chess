@@ -4,7 +4,7 @@ import type { Accounts } from '@/accounts/accounts';
 import { ExplorerRefusal, Superseded } from '@/lichess/explorer';
 
 import { getAccounts, signInLichess, signOutLichess } from './accounts';
-import { getExplorerCounts } from './explorer';
+import { ExplorerCounts, getExplorerCounts } from './explorer';
 
 /**
  * Keeps the explorer's answers in step with the lichess token. It signs out
@@ -32,7 +32,7 @@ export class LichessTokens implements Manager {
       action.response.status === 401
     )
       void controller.fetch(signOutLichess);
-    if (action.endpoint === getExplorerCounts) {
+    if (action.endpoint.schema === ExplorerCounts) {
       if (action.error)
         this.failed.set(action.key, action.args as Parameters<typeof getExplorerCounts>);
       else this.failed.delete(action.key);

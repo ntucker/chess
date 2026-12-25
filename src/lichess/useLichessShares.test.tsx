@@ -17,6 +17,7 @@ import * as accounts from '@/resources/accounts';
 import { getBoardCounts, getExplorerCounts } from '@/resources/explorer';
 import { LichessTokens } from '@/resources/lichessTokens';
 import { estimateKey, getMaiaShares } from '@/resources/maia';
+import { type RepliesAsk, useAskReplies } from '@/resources/replies';
 
 import { useLichessShares } from './useLichessShares';
 
@@ -40,7 +41,8 @@ const LINE: readonly Uci[] = [
   'd7c6',
   'd2d3',
 ];
-const AT = { band: 1400, position: lineKeys(LINE).at(-1)! };
+const SPOT = { line: LINE, key: lineKeys(LINE).at(-1)! };
+const AT = { band: 1400, position: SPOT.key };
 const COUNTED = { counts: { a7a6: 600, h7h6: 300 }, total: 1000 };
 const THIN = { counts: { a7a6: 30 }, total: 40 };
 const ACCOUNT = { username: 'player', token: 'token' };
@@ -50,19 +52,27 @@ const shown: (LiveShares | undefined)[] = [];
 const asked: Parameters<typeof getBoardCounts>[0][] = [];
 const controllers: Controller[] = [];
 
-function Shares({ wanted }: { readonly wanted: boolean }) {
+/** The lesson list, beside a set-up finder asking `asks`. */
+function Shares({
+  wanted,
+  asks,
+}: {
+  readonly wanted: boolean;
+  readonly asks: readonly RepliesAsk[];
+}) {
   controllers.push(useController());
+  useAskReplies(asks);
   shown.push(useLichessShares(LINE, 1400, wanted));
   return null;
 }
 
-const render = (wanted = true, inFront = true) =>
+const render = (wanted = true, inFront = true, asks: readonly RepliesAsk[] = []) =>
   act(async () => {
     root ??= createRoot();
     root.render(
       <DataProvider managers={() => [new LichessTokens(), ...getDefaultManagers()]}>
         <InFront value={inFront}>
-          <Shares wanted={wanted} />
+          <Shares wanted={wanted} asks={asks} />
         </InFront>
       </DataProvider>,
     );
@@ -170,6 +180,32 @@ describe('useLichessShares', () => {
     await render();
     expect(mockShares).toHaveBeenCalledTimes(1);
     expect(shown.at(-1)).toBeUndefined();
+  });
+
+  it('shares one question with the set-up finder, asked again when the board drops it', async () => {
+    signIn(ACCOUNT);
+    let drop = () => {};
+    jest.mocked(getBoardCounts.fetch).mockImplementationOnce((at) => {
+      asked.push(at);
+      return new Promise((_, reject) => {
+        drop = () => reject(new Superseded(`${at.band}`));
+      });
+    });
+    const finder = jest
+      .spyOn(getExplorerCounts, 'fetch')
+      .mockImplementation(async (at) => ({ ...at, ...COUNTED }));
+    const asks: RepliesAsk[] = [{ source: { from: 'lichess', band: 1400 }, spot: SPOT }];
+    await render();
+    await render(true, true, asks);
+    expect(asked).toEqual([AT]);
+    expect(finder).not.toHaveBeenCalled();
+    // The board leaves, and its question is dropped before it is sent.
+    await render(false, true, asks);
+    await act(async () => drop());
+    expect(finder).toHaveBeenCalledTimes(1);
+    await render();
+    expect(shown.at(-1)?.source).toEqual({ from: 'lichess', band: 1400 });
+    expect(asked).toEqual([AT]);
   });
 
   it.each([

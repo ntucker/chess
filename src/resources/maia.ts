@@ -77,7 +77,8 @@ export const getMaiaShares = new Endpoint(
   {
     name: 'getMaiaShares',
     schema: MaiaEstimate,
-    // The network's answer for a position never changes.
+    // The network's answer for a position never changes. A failure keeps the
+    // default expiry: stale at once, `useFetch` would ask again as it shows.
     dataExpiryLength: Infinity,
   },
 );

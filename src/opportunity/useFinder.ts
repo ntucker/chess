@@ -17,6 +17,7 @@ import {
 } from '@/resources/analysis';
 import {
   forgetRepliesError,
+  type RepliesAsk,
   repliesError,
   storedReplies,
   useAskReplies,
@@ -166,15 +167,13 @@ const nearestFirst = (requests: readonly Request[]) =>
  * `walk` (a pure walk of the answers so far, like `estimateSetups`) on
  * `ask`, worked out from the answers in the store (the replies from
  * `ask.source`, Stockfish's and Patricia's analyses) again as they arrive,
- * asking for the missing ones: the replies four at a time (Maia's worker
- * answers one after another, and lichess's explorer one request every 2.5 s:
- * `pacedExplorer`), and each
- * engine's one at a time behind every search a screen shows
- * (`getAnalysisBehind`), so the board's own searches never wait for it. An
- * answer that failed is not asked again until `retry`. Behind another screen
- * it asks for nothing (what asks and searches waits on `useInFront`), and
- * keeps its walk of the store as it was (`useHeldState`), still `running`
- * while that walk has answers to ask for.
+ * asking for the missing ones: the replies a few at a time
+ * (`useAskReplies`), and each engine's one at a time behind every search a
+ * screen shows (`getAnalysisBehind`), so the board's own searches never wait
+ * for it. An answer that failed is not asked again until `retry`. Behind
+ * another screen it asks for nothing (what asks and searches waits on
+ * `useInFront`), and keeps its walk of the store as it was (`useHeldState`),
+ * still `running` while that walk has answers to ask for.
  * `walk` must keep its identity between renders.
  */
 function useStoreWalk<R extends { readonly requests: readonly Request[] }>(
@@ -227,11 +226,7 @@ function useStoreWalk<R extends { readonly requests: readonly Request[] }>(
   useNeedsPatricia(patricia !== undefined);
   useSearchBehind(stockfish);
   useSearchBehind(patricia);
-  const [first, second, third, fourth] = ask ? repliesAsked(asking, ask.source) : [];
-  useAskReplies(first);
-  useAskReplies(second);
-  useAskReplies(third);
-  useAskReplies(fourth);
+  useAskReplies(ask ? repliesAsks(asking, ask.source) : NO_ASKS);
 
   const failed = worked?.failed ?? NO_REQUESTS;
   return {
@@ -253,13 +248,14 @@ function useStoreWalk<R extends { readonly requests: readonly Request[] }>(
 }
 
 const NO_REQUESTS: readonly Request[] = [];
+const NO_ASKS: readonly RepliesAsk[] = [];
 
 /** The source a request for replies asks in a run from `source`: `estimateSource` for an estimate. */
 const sourceOf = (kind: 'replies' | 'estimate', source: ReplySource) =>
   kind === 'estimate' ? estimateSource(source) : source;
 
 /** What `requests` ask for replies, in a run from `source`: whom, and where. */
-const repliesAsked = (requests: readonly Request[], source: ReplySource) =>
+const repliesAsks = (requests: readonly Request[], source: ReplySource): RepliesAsk[] =>
   requests.flatMap(({ kind, spot }) =>
     isRepliesRequest(kind) ? [{ source: sourceOf(kind, source), spot }] : [],
   );

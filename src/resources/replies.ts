@@ -3,7 +3,6 @@ import { Query } from '@data-client/rest';
 
 import { useInFront } from '@/context/inFront';
 import type { LiveShares } from '@/lesson/select';
-import type { MaiaRating } from '@/maia/ratings';
 import {
   explorerReplies,
   type ReplySource,
@@ -42,49 +41,69 @@ export const queryBandShares = new Query(
   },
 );
 
-const countsAt = (band: number, { key }: Spot) => ({ band, position: key });
-const estimateAt = (rating: MaiaRating, { line }: Spot) => estimateKey(rating, line);
+/** What the store keeps `source`'s replies at `spot` by: the endpoint that asks for them, its key and the query. */
+const recordAt = (source: ReplySource, { line, key }: Spot) =>
+  source.from === 'maia'
+    ? {
+        endpoint: getMaiaShares,
+        query: queryMaiaReplies,
+        key: estimateKey(source.rating, line),
+      }
+    : {
+        endpoint: getExplorerCounts,
+        query: queryExplorerReplies,
+        key: { band: source.band, position: key },
+      };
 
 /** The replies from `source` at `spot`, if the store has them. */
-export const storedReplies = (
+export function storedReplies(
   ctrl: Controller,
   source: ReplySource,
   spot: Spot,
   state: State<unknown>,
-): SourceReplies | undefined =>
-  source.from === 'maia'
-    ? ctrl.get(queryMaiaReplies, estimateAt(source.rating, spot), state)
-    : ctrl.get(queryExplorerReplies, countsAt(source.band, spot), state);
+): SourceReplies | undefined {
+  const { query, key } = recordAt(source, spot);
+  return ctrl.get(query, key, state);
+}
 
 /** Why asking `source` for its replies at `spot` failed, when it did. */
-export const repliesError = (
+export function repliesError(
   ctrl: Controller,
   source: ReplySource,
   spot: Spot,
   state: State<unknown>,
-) =>
-  source.from === 'maia'
-    ? ctrl.getError(getMaiaShares, estimateAt(source.rating, spot), state)
-    : ctrl.getError(getExplorerCounts, countsAt(source.band, spot), state);
+) {
+  const { endpoint, key } = recordAt(source, spot);
+  return ctrl.getError(endpoint, key, state);
+}
 
 /** Forgets that asking `source` for its replies at `spot` failed, so they are asked for again. */
-export const forgetRepliesError = (ctrl: Controller, source: ReplySource, spot: Spot) =>
-  source.from === 'maia'
-    ? ctrl.invalidate(getMaiaShares, estimateAt(source.rating, spot))
-    : ctrl.invalidate(getExplorerCounts, countsAt(source.band, spot));
+export function forgetRepliesError(ctrl: Controller, source: ReplySource, spot: Spot) {
+  const { endpoint, key } = recordAt(source, spot);
+  return ctrl.invalidate(endpoint, key);
+}
+
+/** A question for `useAskReplies`: `source`'s replies at `spot`. */
+export interface RepliesAsk {
+  readonly source: ReplySource;
+  readonly spot: Spot;
+}
 
 /**
- * Asks `asked`'s source for its replies at a spot unless the store has them,
- * while its screen is in front (`useInFront`). Undefined asks for nothing.
+ * Asks for the first four of `asks` that the store lacks, while its screen
+ * is in front (`useInFront`). Four, since each waits its turn: Maia's worker
+ * answers one after another, and lichess's explorer one every 2.5 s
+ * (`pacedExplorer`), where the board's question waits behind them.
  */
-export function useAskReplies(
-  asked: { readonly source: ReplySource; readonly spot: Spot } | undefined,
-) {
-  const inFront = useInFront();
-  const { source, spot } = (inFront && asked) || {};
-  useFetch(
-    getExplorerCounts,
-    spot && source?.from === 'lichess' ? countsAt(source.band, spot) : null,
-  );
-  useFetch(getMaiaShares, spot && source?.from === 'maia' ? estimateAt(source.rating, spot) : null);
+export function useAskReplies(asks: readonly RepliesAsk[]) {
+  const [first, second, third, fourth] = useInFront() ? asks : [];
+  useAsk(first);
+  useAsk(second);
+  useAsk(third);
+  useAsk(fourth);
+}
+
+function useAsk(ask: RepliesAsk | undefined) {
+  const record = ask && recordAt(ask.source, ask.spot);
+  useFetch(record?.endpoint ?? getExplorerCounts, record?.key ?? null);
 }

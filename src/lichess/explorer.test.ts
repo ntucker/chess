@@ -178,39 +178,6 @@ describe('pacedExplorer', () => {
     }
   });
 
-  it('sends a question asked twice before its answer once, kept if either ask is in no lane', async () => {
-    const sent: string[] = [];
-    const ask = pacedExplorer({
-      fetch: async (url) => {
-        sent.push(new URL(String(url)).searchParams.get('ratings')!);
-        return answer(200, BODY);
-      },
-      sleep: async () => {},
-    });
-    // The board and the finder ask about the same position, either one first; then the board moves on.
-    const both = [
-      ask(START, 1400, undefined, 'board'),
-      ask(START, 1400),
-      ask(START, 1600),
-      ask(START, 1600, undefined, 'board'),
-      ask(START, 1800, undefined, 'board'),
-    ];
-    expect((await Promise.all(both)).map(({ total }) => total)).toEqual([20, 20, 20, 20, 20]);
-    expect(sent).toEqual(['1400', '1600', '1800']);
-    // Once answered, it is asked anew.
-    await ask(START, 1400);
-    expect(sent).toHaveLength(4);
-  });
-
-  it('asks anew for a question its lane dropped', async () => {
-    const ask = pacedExplorer({ fetch: async () => answer(200, BODY), sleep: async () => {} });
-    const dropped = ask(START, 1400, undefined, 'board');
-    const newer = ask(START, 1600, undefined, 'board');
-    await expect(dropped).rejects.toBeInstanceOf(Superseded);
-    expect((await ask(START, 1400)).total).toBe(20);
-    await newer;
-  });
-
   it('fails on any other refusal', async () => {
     const refusing = pacedExplorer({ fetch: async () => answer(401), sleep: async () => {} });
     await expect(refusing(START, 1400)).rejects.toThrow('Explorer answered 401');
