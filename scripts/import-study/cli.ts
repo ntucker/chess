@@ -1,6 +1,7 @@
 /**
  * What the importer's scripts share at the command line: reading it
- * (`readCommand`), and the report scripts' writing and move numbers.
+ * (`readCommand`), running on it (`runScript`), and the report scripts'
+ * writing and move numbers.
  */
 import { writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
@@ -22,14 +23,12 @@ interface Values {
   readonly 'maybe text': string | true;
 }
 
-/** One of `Values`, or a word on a list. */
-type Takes = keyof Values | readonly string[];
+/** One of `Values`, or a choice from a list. */
+type Takes = keyof Values | readonly (string | number)[];
 
 type Value<T extends Takes> = T extends keyof Values
   ? Values[T]
-  : T extends readonly string[]
-    ? T[number]
-    : never;
+  : Extract<T, readonly unknown[]>[number];
 
 interface Command<Flags extends Record<string, Takes>> {
   /** Shown when the command line is refused. */
@@ -42,9 +41,9 @@ interface Command<Flags extends Record<string, Takes>> {
 
 /**
  * The names and flags in `args` (default: the script's command line), a flag
- * that isn't there left undefined. It throws the usage on anything `command`
- * doesn't know: ignored, a mistyped `--no-model` would call the model for an
- * hour.
+ * that isn't there left undefined. It refuses (`UsageError`) anything
+ * `command` doesn't know: ignored, a mistyped `--no-model` would call the
+ * model for an hour.
  */
 export function readCommand<const Flags extends Record<string, Takes>>(
   { usage, names, flags }: Command<Flags>,
@@ -72,11 +71,22 @@ export function readCommand<const Flags extends Record<string, Takes>>(
       ) as { readonly [Name in keyof Flags]?: Value<Flags[Name]> },
     };
   } catch (error) {
-    throw new Error(`${(error as Error).message}\n${usage}`);
+    throw new UsageError(`${(error as Error).message}\n${usage}`);
   }
 }
 
-/** Whether flag `name` is given with a value in `args`. */
+/** A command line a script refuses; its message says how to call it. */
+export class UsageError extends Error {}
+
+/** Runs a script's `main`. A failure is printed, a refused command line without its stack, and exits with 1. */
+export function runScript(main: () => Promise<void>) {
+  main().catch((error: unknown) => {
+    console.error(error instanceof UsageError ? error.message : error);
+    process.exit(1);
+  });
+}
+
+/** Whether flag `name` is given with a value in `args`: `parseArgs` has no flag that may go without one. */
 const takesValue = (name: string, takes: Takes, args: readonly string[]) =>
   takes === 'maybe text' ? args.some((arg) => arg.startsWith(`--${name}=`)) : takes !== 'nothing';
 
@@ -88,9 +98,11 @@ function valueOf(flag: string, takes: Takes, text: string): string | number {
     if (!(number >= 0)) throw new Error(`${flag} must be a number of 0 or more, not "${text}"`);
     return number;
   }
-  if (typeof takes !== 'string' && !takes.includes(text))
+  if (typeof takes === 'string') return text;
+  const choice = takes.find((each) => String(each) === text);
+  if (choice === undefined)
     throw new Error(`${flag} must be one of ${takes.join(', ')}, not "${text}"`);
-  return text;
+  return choice;
 }
 
 /** The whole number of 1 or more `text` gives the setting `name`; throws when it is none. */

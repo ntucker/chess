@@ -605,6 +605,7 @@ export const SQUARE_FEATURES = [
   'outpost',
 ] as const;
 export const FILE_FEATURES = ['doubledPawns', 'openFile', 'halfOpenFile', 'pawnMajority'] as const;
+export type FileFeature = (typeof FILE_FEATURES)[number];
 
 /** The rules for each kind are in ./pawns.ts. */
 export type StructureFeature =
@@ -613,7 +614,7 @@ export type StructureFeature =
       readonly squares: readonly SquareName[];
     }
   | {
-      readonly kind: (typeof FILE_FEATURES)[number];
+      readonly kind: FileFeature;
       readonly files: readonly FileName[];
     }
   /** A pawn move that strikes at an enemy pawn. */

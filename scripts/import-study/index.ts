@@ -105,7 +105,7 @@ import { RATING_BANDS } from '@/lichess/explorer';
 import { maiaForBand } from '@/maia/ratings';
 import { APP_SEARCH } from '@/stockfish/engine';
 
-import { countIn, readCommand } from './cli';
+import { countIn, readCommand, runScript, UsageError } from './cli';
 import { convertChapters, convertReport } from './convert';
 import { claudeCli } from './convert/claude';
 import { withoutEmptyVariations } from './emptyVariations';
@@ -195,7 +195,7 @@ async function main() {
   const [first, ...rest] = process.argv.slice(2);
   if (first === '--popularity') {
     const [file] = readCommand({ usage: USAGE, names: 1, flags: {} }, rest).names;
-    if (!file) throw new Error(USAGE);
+    if (!file) throw new UsageError(USAGE);
     const read = readLessonFile(file);
     // A recount updates the counts only: the finds and set-ups measured on the missing answers as no games would stay.
     if (read.popularity?.unanswered)
@@ -219,7 +219,7 @@ async function main() {
     flags: { 'no-model': 'nothing', 'no-popularity': 'nothing' },
   });
   const [name] = names;
-  if (!name || !Object.hasOwn(STUDIES, name)) throw new Error(USAGE);
+  if (!name || !Object.hasOwn(STUDIES, name)) throw new UsageError(USAGE);
   // The import never asks lichess's explorer, so it never waits on it: `yarn stats` does.
   const explorer = lichessExplorer({ asks: 'none' });
   const counting = !flags['no-popularity'];
@@ -244,14 +244,14 @@ async function askStats(args: readonly string[]) {
     names: ids,
     flags: { refresh },
   } = readCommand({ usage: USAGE, names: Infinity, flags: { refresh: 'maybe text' } }, args);
-  const time = refresh === true ? undefined : refresh;
   if (
     ids.some((id) => !Object.hasOwn(STUDIES, id)) ||
-    (time !== undefined && Number.isNaN(Date.parse(time)))
+    (typeof refresh === 'string' && Number.isNaN(Date.parse(refresh)))
   )
-    throw new Error(USAGE);
+    throw new UsageError(USAGE);
   // As the store writes times, so they compare as text.
-  const askAgainBefore = refresh && (time ? new Date(time) : new Date()).toISOString();
+  const askAgainBefore =
+    refresh && (refresh === true ? new Date() : new Date(refresh)).toISOString();
   if (askAgainBefore)
     console.log(
       `refreshing answers from before ${askAgainBefore}; to resume: --refresh=${askAgainBefore}`,
@@ -726,7 +726,4 @@ async function wikibooksPage(title: string): Promise<string | undefined> {
   return readFileSync(file, 'utf8') || undefined;
 }
 
-main().catch((error: unknown) => {
-  console.error(error);
-  process.exit(1);
-});
+runScript(main);

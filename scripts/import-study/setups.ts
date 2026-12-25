@@ -24,7 +24,7 @@ import { type Limits, LIMITS, LIVE_SETUP_LIMITS } from '@/opportunity/limits';
 import { estimateSetups, findSetups, type SetupResult } from '@/opportunity/setups';
 import { positionHref } from '@/review/address';
 
-import { numberedAfter, readCommand, write } from './cli';
+import { numberedAfter, readCommand, runScript, UsageError, write } from './cli';
 import { FIND_BAND, positionHost, settleFind } from './finderHost';
 
 const USAGE =
@@ -58,7 +58,7 @@ async function main() {
     },
   });
   const { from: moves, side, band = FIND_BAND, engines, top = 30, estimate = false, out } = flags;
-  if (moves === undefined || !side) throw new Error(USAGE);
+  if (moves === undefined || !side) throw new UsageError(USAGE);
   const defaults = estimate ? { ...LIMITS, ...LIVE_SETUP_LIMITS } : LIMITS;
   const limits: ReportLimits = {
     setupMoves: flags['setup-moves'] ?? defaults.setupMoves,
@@ -126,7 +126,4 @@ function setupReport(
   ].join('\n');
 }
 
-main().catch((error: unknown) => {
-  console.error(error);
-  process.exit(1);
-});
+runScript(main);

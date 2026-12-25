@@ -29,7 +29,7 @@ import { findSetups } from '@/opportunity/setups';
 import { walkTo } from '@/opportunity/walk';
 import { positionHref } from '@/review/address';
 
-import { numberedAfter, readCommand, write } from './cli';
+import { numberedAfter, readCommand, runScript, UsageError, write } from './cli';
 import { startOf } from './engineCheck';
 import { FIND_BAND, positionHost, settleFind } from './finderHost';
 import { setupLines } from './guideSetups';
@@ -73,7 +73,7 @@ async function main() {
     if (lessonId && from === undefined && !side && !engines)
       return lessonSource(readLessonFile(lessonFile(lessonId)), band);
     if (!lessonId && from !== undefined && side) return movesSource(from, side, band, engines);
-    throw new Error(USAGE);
+    throw new UsageError(USAGE);
   }
 }
 
@@ -237,7 +237,4 @@ function boards(
   return examples;
 }
 
-main().catch((error: unknown) => {
-  console.error(error);
-  process.exit(1);
-});
+runScript(main);

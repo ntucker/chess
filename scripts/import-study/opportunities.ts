@@ -36,13 +36,13 @@ import {
   playLine,
 } from '@/game/replay';
 import type { Lesson, Uci } from '@/lesson/lesson';
-import { isMaiaRating } from '@/maia/ratings';
+import { MAIA_RATINGS, type MaiaRating } from '@/maia/ratings';
 import { byScore, type Find, type FinderResult } from '@/opportunity/finder';
 import { LIMITS, MIN_GAMES } from '@/opportunity/limits';
 import { keepsGuide } from '@/opportunity/payoff';
 import type { ReplySource } from '@/opportunity/walk';
 
-import { numberedAfter, readCommand, write } from './cli';
+import { numberedAfter, readCommand, runScript, UsageError, write } from './cli';
 import { FIND_BAND, finderHost, lessonStart, positionHost, runFinder } from './finderHost';
 import { refuseLegacyFiles } from './migrateAnswers';
 import { lessonFile } from './paths';
@@ -282,12 +282,11 @@ const USAGE = [
 
 /**
  * Where a run from moves takes its replies: Maia at the rating `maia`, which
- * can't go with a `band`, else the lichess band. Undefined for a rating Maia
- * doesn't have, or both.
+ * can't go with a `band` (undefined for both), else the lichess band.
  */
-function sourceAsked(band?: number, maia?: number): ReplySource | undefined {
+function sourceAsked(band?: number, maia?: MaiaRating): ReplySource | undefined {
   if (maia === undefined) return { from: 'lichess', band: band ?? FIND_BAND };
-  return isMaiaRating(maia) && band === undefined ? { from: 'maia', rating: maia } : undefined;
+  return band === undefined ? { from: 'maia', rating: maia } : undefined;
 }
 
 /**
@@ -307,21 +306,17 @@ async function main() {
       from: 'text',
       side: COLORS,
       band: 'number',
-      maia: 'number',
+      maia: MAIA_RATINGS,
       top: 'number',
       out: 'text',
     },
   });
-  const options: Options = { top, out };
-  if (lessonId && from === undefined && !side && maia === undefined)
-    return reportLesson(lessonId, band ?? FIND_BAND, options);
+  if (lessonId && from === undefined && !side && !maia)
+    return reportLesson(lessonId, band ?? FIND_BAND, { top, out });
   const source = sourceAsked(band, maia);
   if (!lessonId && from !== undefined && side && source)
-    return reportFrom(from, side, source, options);
-  throw new Error(USAGE);
+    return reportFrom(from, side, source, { top, out });
+  throw new UsageError(USAGE);
 }
 
-main().catch((error: unknown) => {
-  console.error(error);
-  process.exit(1);
-});
+runScript(main);

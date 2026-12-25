@@ -44,6 +44,7 @@ import {
   onDomain,
   RELATIONS,
   RISKS,
+  type FileFeature,
   type Idea,
   type Imbalance,
   type Lesson,
@@ -1198,7 +1199,7 @@ function checkFeature(pos: Chess, color: Color, feature: StructureFeature) {
     case 'doubledPawns':
     case 'openFile':
     case 'halfOpenFile': {
-      const { holds, says } = FILE_FEATURES[feature.kind];
+      const { holds, says } = FILE_RULES[feature.kind];
       for (const name of nonEmpty(feature.files)) {
         if (!holds(count(color, name), count(opposite(color), name))) fail(says(name, color));
       }
@@ -1230,8 +1231,8 @@ function checkFeature(pos: Chess, color: Color, feature: StructureFeature) {
 }
 
 /** For each file feature: whether it holds given each side's pawns on the file, and why not. */
-const FILE_FEATURES: Record<
-  'doubledPawns' | 'openFile' | 'halfOpenFile',
+const FILE_RULES: Record<
+  Exclude<FileFeature, 'pawnMajority'>,
   {
     readonly holds: (own: number, other: number) => boolean;
     readonly says: (file: string, color: Color) => string;

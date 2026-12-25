@@ -10,6 +10,7 @@ const read = (...args: string[]) =>
       flags: {
         from: 'text',
         side: ['white', 'black'],
+        maia: [1100, 1900],
         band: 'number',
         engines: 'count',
         json: 'nothing',
@@ -42,6 +43,10 @@ describe('readCommand', () => {
     expect(read()).toEqual({ names: [], flags: {} });
   });
 
+  it('reads a choice as the list has it', () => {
+    expect(read('--maia', '1900').flags.maia).toBe(1900);
+  });
+
   it('keeps an empty text, such as no moves from the start', () => {
     expect(read('--from', '').flags.from).toBe('');
   });
@@ -69,6 +74,7 @@ describe('readCommand', () => {
     ['no engines', ['--engines', '0'], '--engines must be a whole number'],
     ['part of an engine', ['--engines', '1.5'], '--engines must be a whole number'],
     ['a word off the list', ['--side', 'wite'], '--side must be one of white, black'],
+    ['a number off the list', ['--maia', '1450'], '--maia must be one of 1100, 1900'],
   ])('refuses %s, naming it and the usage', (_, args, named) => {
     expect(() => read(...args)).toThrow(named);
     expect(() => read(...args)).toThrow('Usage: yarn report');

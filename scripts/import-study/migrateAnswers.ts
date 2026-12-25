@@ -32,7 +32,7 @@ import {
   storeLine,
   type StoreKind,
 } from './answerStore';
-import { readCommand } from './cli';
+import { readCommand, runScript } from './cli';
 import { readJsonLines, writeLines } from './jsonLines';
 import { EXPLORER_SETTINGS } from './popularity';
 import { searchSettings, SKETCH_SETTINGS, sketchId } from './stockfish';
@@ -148,7 +148,7 @@ function moved(file: string): Moved[] {
   return [...answers.values()];
 }
 
-function main() {
+async function main() {
   const { flags } = readCommand({
     usage: `Usage: ${MIGRATE} [--keep-files] [--report <file>]`,
     names: 0,
@@ -193,4 +193,4 @@ function main() {
   if (!flags['keep-files']) for (const file of files) rmSync(join(ANSWERS, file));
 }
 
-if (require.main === module) main();
+if (require.main === module) runScript(main);
