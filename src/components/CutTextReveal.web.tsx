@@ -1,4 +1,4 @@
-import { Surface } from '@reactive/silk-native';
+import { FLOATING_Z_INDEX, Surface } from '@reactive/silk-native';
 import {
   type RefObject,
   useEffect,
@@ -238,18 +238,19 @@ function roomOf(text: HTMLElement) {
 const EDGE = 8;
 
 /**
- * Over the layer the text is in: the page, under Silk's floating layers
- * (40), so a tooltip opened on the text lands over it; or a layer floating
- * over the page (a popover, a dialog), just above it.
+ * Over the layer the text is in, but under a tooltip opened on the text: over
+ * the page, under Silk's floating layers; or level with a layer floating over
+ * the page (a popover, a dialog), which it covers by coming later in the page,
+ * as a tooltip opened after it covers it.
  */
 function zIndexOver(text: HTMLElement) {
   let layer: HTMLElement = text;
   while (layer.parentElement && layer.parentElement !== document.body) layer = layer.parentElement;
   const z = parseInt(getComputedStyle(layer).zIndex, 10);
-  return Number.isNaN(z) ? PAGE_Z_INDEX : Math.max(PAGE_Z_INDEX, z + 1);
+  return Number.isNaN(z) ? PAGE_Z_INDEX : Math.max(PAGE_Z_INDEX, z);
 }
 
-const PAGE_Z_INDEX = 39;
+const PAGE_Z_INDEX = FLOATING_Z_INDEX - 1;
 
 const same = (rect: DOMRect, at?: DOMRect) =>
   at !== undefined && rect.left === at.left && rect.top === at.top && rect.width === at.width;

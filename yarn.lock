@@ -3228,14 +3228,14 @@ __metadata:
 
 "@reactive/silk-core@file:./vendor/reactive-silk-core.tgz::locator=opening-night%40workspace%3A.":
   version: 0.0.0
-  resolution: "@reactive/silk-core@file:./vendor/reactive-silk-core.tgz#./vendor/reactive-silk-core.tgz::hash=bf8164&locator=opening-night%40workspace%3A."
-  checksum: 10c0/5cdbed82cdc7ed8e650e6fbff1f23b780e321602eb6c2956650fae9a1986026d83d91a9e3dabb70e6c01f94584a752166dff82076d01335c3dffac79160f5d28
+  resolution: "@reactive/silk-core@file:./vendor/reactive-silk-core.tgz#./vendor/reactive-silk-core.tgz::hash=258bea&locator=opening-night%40workspace%3A."
+  checksum: 10c0/0e8c0e06ac706c868815b1f3699e4f5ae204c768e2d85d1a843d60fe0e69b37a2f1ed35d27a393fe0637392c80a62e2122fde2009c185195a5c3d5d451110361
   languageName: node
   linkType: hard
 
 "@reactive/silk-native@file:./vendor/reactive-silk-native.tgz::locator=opening-night%40workspace%3A.":
   version: 0.0.0
-  resolution: "@reactive/silk-native@file:./vendor/reactive-silk-native.tgz#./vendor/reactive-silk-native.tgz::hash=be6054&locator=opening-night%40workspace%3A."
+  resolution: "@reactive/silk-native@file:./vendor/reactive-silk-native.tgz#./vendor/reactive-silk-native.tgz::hash=3959d8&locator=opening-night%40workspace%3A."
   dependencies:
     "@radix-ui/react-dismissable-layer": "npm:^1.1.18"
     "@radix-ui/react-focus-scope": "npm:^1.3.1"
@@ -3250,7 +3250,7 @@ __metadata:
   peerDependenciesMeta:
     react-dom:
       optional: true
-  checksum: 10c0/cf636095c589233649e7f29496f6f2d774cbfdfa68d89ba0803942137ce06ab86c4bd897012141b18ed5b8fa4962f733e4a3b6423ad1d53b5231efc282055b1a
+  checksum: 10c0/b52afe24ba875a0b893c07842f3471991a64d34d5d1aefe8a928bc22555019eee4fe7a348faac1b8214d326beaf9090ba3005404dcc7f00087546d31fd3ea632
   languageName: node
   linkType: hard
 
