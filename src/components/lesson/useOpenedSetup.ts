@@ -1,16 +1,16 @@
-import { useController } from '@data-client/react';
+import { useController, useDLE } from '@data-client/react';
 import { use, useEffect, useMemo, useState } from 'react';
 
 import type { IconAction } from '@/components/IconActions';
 import { keyTurn } from '@/game/replay';
-import { guideWalk, sourceWalk } from '@/lesson/guideWalk';
+import { guideWalk, sourceWalk, treeOf } from '@/lesson/guideWalk';
 import type { Lesson, Uci } from '@/lesson/lesson';
-import { lessonsAfter } from '@/lesson/openings';
+import { lessonsAfter, OPENINGS_ID, openingsLesson } from '@/lesson/openings';
 import { guideSetup, type OpportunityGuide, opportunityGuide } from '@/lesson/opportunityGuide';
 import { type SavedSetup, savedGuide, savedKey, sourceId, withMeasure } from '@/opportunity/saved';
 import { type SetupMeasureRun, useSetupMeasure } from '@/opportunity/useFinder';
 import type { ReplySource } from '@/opportunity/walk';
-import { type LessonId, LessonIndexContext } from '@/resources/lesson';
+import { getLesson, isLessonId, type LessonId, LessonIndexContext } from '@/resources/lesson';
 import { keepMeasure, saveSetup, unsaveSetup, useSavedSetup } from '@/resources/savedSetups';
 import { type OpportunityName, opportunityName, readOpportunity } from '@/review/address';
 
@@ -73,29 +73,39 @@ export function useOpenedSetup({
 }: Input): OpenedSetup | undefined {
   const ctrl = useController();
   const at = opened === undefined ? undefined : readOpportunity(opened);
-  const learners = useLearnersSetup({ id, shipped, at, found });
-  const seed = learners?.setup;
+  const seed = useLearnersSetup({ id, shipped, at, found });
+  const { home, loading } = useHome(shipped, seed && at);
   const measuring = !!seed && !seed.measured;
   const { setup, walked, running, retry } = useSetupMeasure(
-    measuring
+    measuring && !loading
       ? {
           line: seed.line,
           side: shipped.side,
           source: seed.source,
-          lesson: learners?.lesson ?? shipped,
+          lesson: home ?? shipped,
         }
       : undefined,
   );
   const shown = useMemo(() => seed && withMeasure(seed, { setup, walked }), [seed, setup, walked]);
 
   // A saved set-up's whole measure is kept, in place of the unmeasured save, where it read its
-  // lesson's guide: one a reload opened at the start is measured again in the lesson.
-  const keepIn = at?.from === 'saved' && measuring && learners?.lesson ? at.lesson : undefined;
+  // lesson's guide.
+  const keepIn = at?.from === 'saved' && measuring && home ? at.lesson : undefined;
   useEffect(() => {
     if (keepIn && shown?.measured) {
       void ctrl.fetch(keepMeasure, { lesson: keepIn, measured: shown });
     }
   }, [ctrl, keepIn, shown]);
+
+  // Its walk keeps the book moves of the lesson it opened with until it closes, though saving it
+  // changes `home`: others would restart the run, and end at other lines.
+  const lines = shown?.measured ? treeOf(savedGuide(shown)) : undefined;
+  const [held, setHeld] = useState<{ readonly lines: string; readonly home?: Lesson }>();
+  const holds = lines !== undefined && held?.lines === lines;
+  const walkHome = holds ? held.home : home;
+  const walkable = lines !== undefined && (holds || !loading);
+  if (walkable && !holds) setHeld({ lines, home });
+  else if (!shown && held) setHeld(undefined);
 
   if (!at) return undefined;
   const { key } = at;
@@ -134,18 +144,26 @@ export function useOpenedSetup({
     guide,
     meters: { reach: shown.reach, share: shown.trapped, gain: shown.gain },
     bookmark: at.from === 'saved' ? forgetAction(unsave) : saveAction(save, shown),
-    measure: measuring ? { running, retry } : undefined,
+    measure: measuring ? { running: running || loading, retry } : undefined,
     // A walk filling in would restart the run at each new line.
-    walk: shown.measured ? sourceWalk(shipped, guide, learners?.lesson) : undefined,
+    walk: walkable ? sourceWalk(shipped, guide, walkHome) : undefined,
     source: shown.source,
   };
 }
 
-/** A set-up saved or found, which the address opened. */
-interface LearnersSetup {
-  readonly setup: SavedSetup;
-  /** The lesson it was saved or found in, whose guide its measure reads: unknown where a reload at the start opened a saved one. */
-  readonly lesson?: Lesson;
+/**
+ * The lesson the opportunity `at` was saved or found in, whose guide its
+ * measure reads and whose book moves its walk keeps, wherever its guide is
+ * open: `shipped`, the openings, or else a lesson that loads. None where its
+ * file fails to.
+ */
+function useHome(shipped: Lesson, at: OpportunityName | undefined) {
+  const index = use(LessonIndexContext);
+  const name = at?.from && at.lesson;
+  const other = name && name !== shipped.id && isLessonId(name) ? name : null;
+  const { data, loading } = useDLE(getLesson, other);
+  const here = name === OPENINGS_ID ? openingsLesson(index, shipped.side) : shipped;
+  return { home: other ? data : here, loading: !!other && loading };
 }
 
 /**
@@ -162,11 +180,11 @@ function useLearnersSetup({
   found,
 }: Pick<Input, 'id' | 'shipped' | 'found'> & {
   readonly at: OpportunityName | undefined;
-}): LearnersSetup | undefined {
+}): SavedSetup | undefined {
   const index = use(LessonIndexContext);
   const save = useSavedSetup(at?.from === 'saved' ? at : undefined);
   // What the game had here before it left that lesson, or the finder's run stopped listing it.
-  const [last, setLast] = useState<LearnersSetup & { readonly opened: string }>();
+  const [last, setLast] = useState<{ readonly opened: string; readonly setup: SavedSetup }>();
   // The learner's move enters it: the other side is to move there.
   if (!at?.from || keyTurn(at.key) === shipped.side) return undefined;
   const opened = opportunityName(at);
@@ -180,7 +198,6 @@ function useLearnersSetup({
   const leadsHere =
     inIts || id === undefined || lessonsAfter(index, shipped.side, setup.line).includes(id);
   if (!leadsHere) return undefined;
-  const lesson = inIts ? shipped : before?.lesson;
-  if (setup !== before?.setup || lesson !== before?.lesson) setLast({ opened, setup, lesson });
-  return { setup, lesson };
+  if (setup !== before?.setup) setLast({ opened, setup });
+  return setup;
 }

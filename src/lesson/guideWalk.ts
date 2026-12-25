@@ -57,7 +57,7 @@ const walks = new WeakMap<Lesson, Map<PositionKey, Lesson>>();
  * move the lesson has keeps its notes and mistake. The guide stays open from
  * one lesson into another, so the book moves beside its answers are those of
  * `home`, the lesson it was saved or found in, whichever is `lesson`: a run
- * then passes the same line ends in each. None where that is unknown or
+ * then passes the same line ends in each. None without one, or where it is
  * `openingsLesson`, whose moves are choices of an opening, not answers.
  * Worked out again only when a lesson or the tree changes.
  */
@@ -66,7 +66,7 @@ export function sourceWalk(lesson: Lesson, guide: OpportunityGuide, home?: Lesso
   // By what the guide holds: a saved set-up read again from the device is a
   // new object, and a new walk would restart the run. Not by its set-up,
   // which two sources' trees can share.
-  const id = `${booked?.id} ${treeOf(guide)}`;
+  const id = `${booked?.id ?? ''} ${treeOf(guide)}`;
   return cached(sourceWalks, lesson, id, () =>
     buildWalk(lesson, guide, { id, countsOf: sourceCounts, booked }),
   );
@@ -97,7 +97,7 @@ function walkRows(walker: Walker, rows: readonly GuideReply[], at: Chess, node?:
  * A lesson keeps one walk per tree opened, and a measured tree no longer
  * changes, so they are few.
  */
-function treeOf(guide: OpportunityGuide): string {
+export function treeOf(guide: OpportunityGuide): string {
   let tree = trees.get(guide);
   if (tree === undefined)
     trees.set(guide, (tree = JSON.stringify([guide.line, guide.replies], WALKED_FIELDS)));

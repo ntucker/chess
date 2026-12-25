@@ -27,7 +27,7 @@ import type { useLichessShares } from '@/lichess/useLichessShares';
 
 import { type LessonScreenModel, useLessonScreen } from './useLessonScreen';
 import type { SavedSetup, SavedSetups } from '@/opportunity/saved';
-import type { Setup } from '@/opportunity/setups';
+import type { OurTurn, Setup } from '@/opportunity/setups';
 import type { FinderAsk, SetupMeasureRun, SetupRun } from '@/opportunity/useFinder';
 import { addMark } from '@/resources/progress';
 import { keepMeasure, saveSetup, unsaveSetup } from '@/resources/savedSetups';
@@ -80,10 +80,22 @@ let mockProgress: SavedProgress = {};
 jest.mock('@data-client/react', () => ({
   ...mockStandIns().dataClient(() => ({ fetch: mockFetch, fetchIfStale: mockFetchIfStale })),
   useSuspense: () => mockProgress,
-  useDLE: (endpoint: { name: string }) => ({
-    data: endpoint.name === 'getSavedSetups' ? { lessons: mockSaved } : mockSignedIn,
-  }),
+  useDLE: (endpoint: { name: string }, args?: unknown) => {
+    if (endpoint.name === 'getSavedSetups') return { data: { lessons: mockSaved } };
+    if (endpoint.name === 'getLesson') return mockHome(args as LessonId | null);
+    return { data: mockSignedIn };
+  },
 }));
+// The lesson an opened set-up was saved or found in (`getLesson`): a sample's, loaded, unless a test says.
+type Home = { readonly data?: Lesson; readonly loading: boolean };
+let mockHome: (id: LessonId | null) => Home;
+const sampleHome: typeof mockHome = (id) => ({
+  data: id ? (FIXTURE_LESSONS as Partial<Record<LessonId, Lesson>>)[id] : undefined,
+  loading: false,
+});
+beforeEach(() => {
+  mockHome = sampleHome;
+});
 const mockSettings = { ...DEFAULT_SETTINGS, auto: false };
 jest.mock('@/settings/SettingsProvider', () => mockStandIns().settingsProvider(() => mockSettings));
 
@@ -473,12 +485,27 @@ describe('useLessonScreen', () => {
       const [kept, args] = mockFetch.mock.calls.find(([endpoint]) => endpoint === keepMeasure)!;
       expect(kept).toBe(keepMeasure);
       expect(args).toMatchObject({ lesson: 'stafford', measured: { measured: true, gain: 0.7 } });
-      // Opened at the start, its measure can't read its lesson's guide, so it isn't kept.
+      // Opened at the start, its measure waits for its lesson, whose guide it reads.
       mockFetch.mockClear();
+      mockUseMeasure.mockReturnValue({ running: false });
+      mockHome = () => ({ loading: true });
       mockSaved = { slav: [SEED] };
-      await mount(<Following start={[]} opportunity={savedIn('slav', key)} />);
-      expect(shown().opportunities!.opened!.meters.gain).toBe(0.7);
-      expect(mockFetch).not.toHaveBeenCalledWith(keepMeasure, expect.anything());
+      const show = () => mount(<Following start={[]} opportunity={savedIn('slav', key)} />);
+      await show();
+      expect(mockUseMeasure).toHaveBeenLastCalledWith(undefined);
+      expect(shown().opportunities!.opened!.measure).toMatchObject({ running: true });
+      mockUseMeasure.mockReturnValue({
+        setup: MEASURED,
+        walked: { lines: MEASURED.lines! },
+        running: false,
+      });
+      mockHome = sampleHome;
+      await show();
+      expect(mockUseMeasure.mock.lastCall![0]!.lesson).toBe(FIXTURE_LESSONS.slav);
+      expect(mockFetch).toHaveBeenCalledWith(
+        keepMeasure,
+        expect.objectContaining({ lesson: 'slav' }),
+      );
       mockUseMeasure.mockReturnValue({ running: false });
     });
 
@@ -695,36 +722,18 @@ describe('useLessonScreen', () => {
       expect(passed()).toEqual(['passed']);
     });
 
-    it.each([
-      ['which picks a lesson', 'Nf6'],
-      ['which two lessons share', 'Nc6'],
-      ['of no lesson', 'd6'],
-    ])('quizzes the answer of a found one %s, and keeps it passed', async (_, best) => {
+    describe('on moves several lessons share', () => {
       // 2.Nf3 is a choice of opening for Black without the guide: 2...Nf6, or 2...Nc6 of two lessons.
-      const sans = ['e4', 'e5', 'Nf3'];
+      const NF3 = ['e4', 'e5', 'Nf3'];
       const lessons = {
-        stafford: guideLesson('stafford', 'black', [...sans, 'Nf6', 'Nxe5', 'Nc6']),
-        slav: guideLesson('slav', 'black', [...sans, 'Nc6', 'd4', 'exd4']),
-        'anti-london': guideLesson('anti-london', 'black', [...sans, 'Nc6', 'Bb5', 'a6']),
+        stafford: guideLesson('stafford', 'black', [...NF3, 'Nf6', 'Nxe5', 'Nc6']),
+        slav: guideLesson('slav', 'black', [...NF3, 'Nc6', 'd4', 'exd4']),
+        'anti-london': guideLesson('anti-london', 'black', [...NF3, 'Nc6', 'Bb5', 'a6']),
       };
       const index = lessonIndex(Object.values(lessons)) as LessonIndex<LessonId>;
-      const [e4, e5, nf3, answer] = uciLine(...sans, best);
-      const then = { end: { kind: 'won', score: 0.9 }, uci: answer } as const;
-      const setup: Setup = {
-        ...MEASURED,
-        line: [e5],
-        mistakes: [{ uci: nf3, share: 1, cost: 0.3 }],
-        lines: { replies: [{ uci: nf3, share: 1, weight: 1, cost: 0.3, then }] },
-      };
-      const run: SetupRun = { line: [e4], setups: [setup], running: false };
+      const at = keyAfter('e4', 'e5');
+      const [e4, e5, nf3] = uciLine(...NF3);
       const none: SetupRun = { line: [], setups: [], running: false };
-      mockUseFinder.mockImplementation((ask) => (ask ? run : none));
-      mockUseMeasure.mockReturnValue({ setup, walked: { lines: setup.lines! }, running: false });
-      mockFetch.mockImplementation(async (endpoint, args) => {
-        if (endpoint !== addMark) return;
-        const { lesson, mark, key: at } = args as Parameters<typeof addMark>[0];
-        mockProgress = withMark(mockProgress, lesson, mark, at);
-      });
       const show = (opportunity?: string) =>
         act(async () => {
           root ??= createRoot();
@@ -736,22 +745,103 @@ describe('useLessonScreen', () => {
         });
       const dispatched = (action: Parameters<GameStore[1]>[0]) =>
         act(async () => followed.at(-1)![1](action));
-      const passed = () => [...shown().opportunities!.opened!.marks.values()];
-      await show();
-      await act(async () => shown().opportunities!.finder.onFind());
-      await show(foundIn('openings', keyAfter('e4', 'e5')));
-      await act(async () => shown().settings.onMode('practice'));
-      await act(async () => shown().header.onRestart!());
-      expect(shown().board.game.moves).toEqual([e4, e5]);
-      await dispatched({ type: 'move', uci: nf3 });
-      expect(shown().moves?.candidates ?? []).toEqual([]);
-      await dispatched({ type: 'move', uci: answer });
-      await dispatched({ type: 'goto', ply: 3 });
-      expect(passed()).toEqual(['passed']);
-      await act(async () => shown().header.onRestart!());
-      expect(passed()).toEqual(['passed']);
-      mockUseFinder.mockImplementation(() => none);
-      mockUseMeasure.mockReturnValue({ running: false });
+      const opened = () => shown().opportunities!.opened!;
+      const passed = () => [...opened().marks.values()];
+      /** Opens the set-up 1.e4 e5, found or saved in the Stafford, whose one line goes on from 2.Nf3 with `sans`. */
+      const openLine = async (from: 'found' | 'saved', ...sans: string[]) => {
+        const [answer, reply, last] = uciLine(...NF3, ...sans).slice(3);
+        const end = { kind: 'won', score: 0.9 } as const;
+        const then: OurTurn = reply
+          ? {
+              uci: answer,
+              cost: 0,
+              then: { replies: [{ uci: reply, share: 1, weight: 1, then: { end, uci: last } }] },
+            }
+          : { end, uci: answer };
+        const setup: Setup = {
+          ...MEASURED,
+          line: [e5],
+          mistakes: [{ uci: nf3, share: 1, cost: 0.3 }],
+          lines: { replies: [{ uci: nf3, share: 1, weight: 1, cost: 0.3, then }] },
+        };
+        const run: SetupRun = { line: [e4], setups: [setup], running: false };
+        mockUseFinder.mockImplementation((ask) => (ask ? run : none));
+        mockUseMeasure.mockReturnValue({ setup, walked: { lines: setup.lines! }, running: false });
+        const lines = [{ uci: nf3, share: 1, cost: 0.3, answer }];
+        mockSaved = { stafford: [{ ...SEED, line: [e4, e5], lines, measured: true }] };
+        mockHome = (id) => ({
+          data: id ? lessons[id as keyof typeof lessons] : undefined,
+          loading: false,
+        });
+        mockFetch.mockImplementation(async (endpoint, args) => {
+          if (endpoint !== addMark) return;
+          const { lesson, mark, key: marked } = args as Parameters<typeof addMark>[0];
+          mockProgress = withMark(mockProgress, lesson, mark, marked);
+        });
+        await show();
+        await act(async () => shown().opportunities!.finder.onFind());
+        await show(from === 'saved' ? savedIn('stafford', at) : foundIn('openings', at));
+      };
+      afterEach(() => {
+        mockUseFinder.mockImplementation(() => none);
+        mockUseMeasure.mockReturnValue({ running: false });
+      });
+
+      it.each([
+        ['found', 'which picks a lesson', 'Nf6'],
+        ['found', 'which two lessons share', 'Nc6'],
+        ['found', 'of no lesson', 'd6'],
+        // As after a reload, which opens a saved one before its lesson is picked.
+        ['saved', 'which picks its lesson', 'Nf6'],
+      ] as const)(
+        'quizzes the answer of a %s one %s, and keeps it passed',
+        async (from, _, best) => {
+          await openLine(from, best);
+          await act(async () => shown().settings.onMode('practice'));
+          await act(async () => shown().header.onRestart!());
+          expect(shown().board.game.moves).toEqual([e4, e5]);
+          await dispatched({ type: 'move', uci: nf3 });
+          expect(shown().moves?.candidates ?? []).toEqual([]);
+          await dispatched({ type: 'move', uci: uci(...NF3, best) });
+          await dispatched({ type: 'goto', ply: 3 });
+          expect(passed()).toEqual(['passed']);
+          await act(async () => shown().header.onRestart!());
+          expect(passed()).toEqual(['passed']);
+        },
+      );
+
+      it.each(['Nf6', 'Nc6'])('passes no answer Explore showed: 2...%s', async (best) => {
+        await openLine('found', best);
+        for (const move of uciLine(...NF3, best).slice(1))
+          await dispatched({ type: 'move', uci: move });
+        await act(async () => shown().settings.onMode('practice'));
+        await act(async () => shown().header.onRestart!());
+        expect(passed()).toEqual([]);
+        // Played again, it does.
+        await dispatched({ type: 'move', uci: nf3 });
+        await dispatched({ type: 'move', uci: uci(...NF3, best) });
+        await dispatched({ type: 'goto', ply: 3 });
+        expect(passed()).toEqual(['passed']);
+      });
+
+      it('goes on with a run while its guide is saved in the lesson it got to', async () => {
+        const line = uciLine(...NF3, 'Nf6', 'Nxe5', 'Nc6');
+        await openLine('found', 'Nf6', 'Nxe5', 'Nc6');
+        await act(async () => shown().settings.onMode('practice'));
+        await act(async () => shown().header.onRestart!());
+        for (const move of line.slice(2, 4)) await dispatched({ type: 'move', uci: move });
+        await act(async () => opened().bookmark!.onPress!());
+        const [, saved] = mockFetch.mock.calls.find(([endpoint]) => endpoint === saveSetup)!;
+        const { lesson, setup } = saved as Parameters<typeof saveSetup>[0];
+        expect(lesson).toBe('stafford');
+        mockSaved = { stafford: [setup] };
+        await show(savedIn('stafford', at));
+        expect(opened().bookmark!.tip).toBe('Remove from saved');
+        for (const move of line.slice(4)) await dispatched({ type: 'move', uci: move });
+        await dispatched({ type: 'goto', ply: 3 });
+        // 2.Nf3, and 3.Nxe5 under it.
+        expect(passed()).toEqual(['passed', 'passed']);
+      });
     });
 
     it.each([

@@ -51,7 +51,7 @@ import type { OpportunityGuide, StepSources } from './opportunityGuide';
 import { samePointer } from './peek';
 import { beforeSideMoves, moveKinds, opponentPlays } from './practice';
 import type { ScreenStore } from './screen';
-import { bookMoves, type Candidate, engineCandidates, lineKeys } from './select';
+import { bookMoves, type Candidate, engineCandidates } from './select';
 import { useListSteps } from './useListSteps';
 import { useRowVerdicts } from './useRowVerdicts';
 import { lessonView, type NotePlace, type OpportunityPreview, type Pointer, preview } from './view';
@@ -161,14 +161,14 @@ export function useLesson(
   const shownLine = useShownLine(store);
   // Where the openings are picked, nobody replies: the learner plays both sides.
   const index = use(LessonIndexContext);
+  const view = useMemo(
+    () => lessonView({ lesson, line: moves, ply: shownPly, opponent }),
+    [lesson, moves, shownPly, opponent],
+  );
   // From an opened guide's set-up on, a Practice run plays the guide, though openings may share
   // its moves: the opponent replies, and the learner's answers are a quiz, not a choice of opening.
-  const setupKey = lesson === walk ? opened?.key : undefined;
-  const setupPly = useMemo(
-    () => (setupKey === undefined ? -1 : lineKeys(moves).indexOf(setupKey)),
-    [setupKey, moves],
-  );
-  const inSetup = setupPly >= 0 && shownPly >= setupPly;
+  const setupPly = walk && opened ? view.keys.indexOf(opened.key) : -1;
+  const inSetup = lesson === walk && setupPly >= 0 && shownPly >= setupPly;
   const picking = !inSetup && isPicking(index, lesson.side, shownLine);
   // Warm once a line picks the opening, so it's ready before the guide runs
   // out, even with auto play off for now. Not while the openings are picked,
@@ -176,10 +176,6 @@ export function useLesson(
   // (1 MB). So a first move that leaves every lesson starts that load, and
   // the opponent's first reply waits on it.
   useWarmOpponent(picking ? undefined : opponent);
-  const view = useMemo(
-    () => lessonView({ lesson, line: moves, ply: shownPly, opponent }),
-    [lesson, moves, shownPly, opponent],
-  );
   const acts = useMemo(() => cueActs(view, mode, picking), [view, mode, picking]);
   // Through the payoff the opponent plays the line's moves.
   const payoffCue = acts?.payoff === 'playing' ? acts.cue : undefined;
@@ -210,7 +206,8 @@ export function useLesson(
   // none: chessground would show the dropped move until the lesson arrived.
   const canMove = game.canMove && !pending;
   // A move played before the learner's first starts a Practice run
-  // (`modeReducer`); the moves that pick the opening are no move of theirs.
+  // (`modeReducer`); the moves that pick the opening are no move of theirs, up to an opened
+  // guide's set-up: in Explore too, whose moves say whether Practice starts clean.
   const picks = useMemo(() => {
     const shared = pickingMoves(index, lesson.side, moves);
     return setupPly >= 0 ? Math.min(shared, setupPly) : shared;
