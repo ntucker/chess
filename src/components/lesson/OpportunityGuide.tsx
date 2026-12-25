@@ -165,7 +165,7 @@ export function OpportunityGuide({
       <Section label={`${colorName(opponent)}'s replies`} />
       {guide.cause ? null : (
         <Text role="bodySm" tone="secondary" style={styles.noTrap}>
-          No trap here: on a closer look, no likely reply ends in your favor.
+          No trap found on a closer look.
         </Text>
       )}
     </>

@@ -325,6 +325,17 @@ describe('measureSetup', () => {
     expect(measure(`${OPENING} d3 h6`)).toEqual({ setup: undefined, whole: true, requests: [] });
   });
 
+  it('is not whole while a sketch budget holds searches back', () => {
+    const { line } = at(`${OPENING} d3 Bc5`);
+    const input = { start: START, line, side: 'black', answers: known } as const;
+    expect(measureSetup({ ...input, limits: { sketches: 1 } })).toMatchObject({
+      setup: undefined,
+      whole: false,
+      requests: [],
+    });
+    expect(measureSetup(input).whole).toBe(true);
+  });
+
   it('asks for what it lacks and settles on the same measure', () => {
     const line = at(`${OPENING} d3 Bc5`).line;
     const walk = (answers: Answers) => {

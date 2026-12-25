@@ -329,7 +329,7 @@ export function measureSetup(input: SetupInput): {
 } {
   const entering = input.line.at(-1);
   if (entering === undefined) throw new Error('A set-up is entered by a move');
-  const { setups, requests, walked } = setupsFrom(
+  const { setups, requests, cut, walked } = setupsFrom(
     {
       ...input,
       line: input.line.slice(0, -1),
@@ -345,7 +345,7 @@ export function measureSetup(input: SetupInput): {
   return {
     setup: setups.find(({ line }) => line[0] === entering),
     walked: atSetup,
-    whole: !requests.length,
+    whole: !requests.length && !cut,
     requests,
   };
 }

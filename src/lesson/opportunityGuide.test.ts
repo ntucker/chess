@@ -501,6 +501,23 @@ describe('guidePlace', () => {
     });
   });
 
+  it('names no trap to enter or keep where a measure found none, but still what a mistake gives away', () => {
+    const none = { ...guide, cause: undefined };
+    const stepAfter = (...sans: string[]) => {
+      const move = uciLine(...sans).at(-1)!;
+      return [guide, none].map(
+        (each) => guidePlace(each, lineKeys(uciLine(...sans.slice(0, -1)))).steps.get(move)?.kind,
+      );
+    };
+    expect(stepAfter(...BC5)).toEqual(['enters', undefined]);
+    expect(stepAfter(...BC5, 'Be2', reply(guide, 'Be2').answer!.san)).toEqual([
+      'answer',
+      undefined,
+    ]);
+    expect(stepAfter(...BC5, 'Bg5')).toEqual(['reply', 'reply']);
+    expect(stepAfter(...BC5, 'Bg5', bg5.answer!.san)).toEqual(['answer', 'answer']);
+  });
+
   it('keeps the first step the walk meets for a move, as where two rows reach the board', () => {
     // A second row that reaches the same position, its move no mistake there.
     const twice = { ...guide, replies: [bg5, { ...bg5, id: 'again', cost: undefined }] };

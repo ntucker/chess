@@ -628,7 +628,9 @@ export function guidePlace(guide: OpportunityGuide, keys: readonly PositionKey[]
       if (here === after || here === next) playing.add(reply.id);
       if (answer && here === after) {
         const punishes = reply.cost === undefined ? undefined : reply.move;
-        keepFirst(answer.uci, { kind: 'answer', punishes, mates: reply.end === 'mate' });
+        // With no trap set, an answer has none to keep.
+        if (punishes || guide.cause)
+          keepFirst(answer.uci, { kind: 'answer', punishes, mates: reply.end === 'mate' });
       }
       if (answer && here === next) replyStep(reply.replies);
       // Every row under it is visited, since two branches can reach one position.
