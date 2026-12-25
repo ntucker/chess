@@ -51,7 +51,7 @@ import type { OpportunityGuide, StepSources } from './opportunityGuide';
 import { samePointer } from './peek';
 import { beforeSideMoves, moveKinds, opponentPlays } from './practice';
 import type { ScreenStore } from './screen';
-import { bookMoves, type Candidate, engineCandidates } from './select';
+import { bookMoves, type Candidate, engineCandidates, lineKeys } from './select';
 import { useListSteps } from './useListSteps';
 import { useRowVerdicts } from './useRowVerdicts';
 import { lessonView, type NotePlace, type OpportunityPreview, type Pointer, preview } from './view';
@@ -128,6 +128,8 @@ export function useLesson(
   const [{ mode: modeState, peek, rareKey }, dispatch] = screen;
   const { mode } = modeState;
   const lesson = mode === 'practice' && walk ? walk : explored;
+  // The lines of the opened guide a Practice run follows.
+  const walkId = walk?.walk?.id;
   const ctrl = useController();
   const settings = useSettings();
   const { opponent } = settings;
@@ -159,7 +161,15 @@ export function useLesson(
   const shownLine = useShownLine(store);
   // Where the openings are picked, nobody replies: the learner plays both sides.
   const index = use(LessonIndexContext);
-  const picking = isPicking(index, lesson.side, shownLine);
+  // From an opened guide's set-up on, a Practice run plays the guide, though openings may share
+  // its moves: the opponent replies, and the learner's answers are a quiz, not a choice of opening.
+  const setupKey = lesson === walk ? opened?.key : undefined;
+  const setupPly = useMemo(
+    () => (setupKey === undefined ? -1 : lineKeys(moves).indexOf(setupKey)),
+    [setupKey, moves],
+  );
+  const inSetup = setupPly >= 0 && shownPly >= setupPly;
+  const picking = !inSetup && isPicking(index, lesson.side, shownLine);
   // Warm once a line picks the opening, so it's ready before the guide runs
   // out, even with auto play off for now. Not while the openings are picked,
   // where nobody replies: the start page doesn't download Maia's network
@@ -201,15 +211,19 @@ export function useLesson(
   const canMove = game.canMove && !pending;
   // A move played before the learner's first starts a Practice run
   // (`modeReducer`); the moves that pick the opening are no move of theirs.
-  const picks = useMemo(() => pickingMoves(index, lesson.side, moves), [index, lesson.side, moves]);
+  const picks = useMemo(() => {
+    const shared = pickingMoves(index, lesson.side, moves);
+    return setupPly >= 0 ? Math.min(shared, setupPly) : shared;
+  }, [index, lesson.side, moves, setupPly]);
   const startsRun = beforeSideMoves(plies, lesson.side, ply, picks);
   const kinds = moveKinds(plies, lesson.side, book, picks);
   // A Practice run counts the game's moves as the screen gets them, whoever
   // played them and however many landed at once.
   if (modeState.mode === 'practice') {
     // A guide opened or closed: the run follows another walk, which judges moves its own way.
-    if (modeState.walk !== walk) dispatch({ type: 'walkChanged', walk, line: moves, kinds });
-    else if (modeState.line !== moves) {
+    if (modeState.walk !== walkId) {
+      dispatch({ type: 'walkChanged', walk: walkId, line: moves, kinds });
+    } else if (modeState.line !== moves) {
       dispatch({ type: 'moved', from: modeState.line, line: moves, kinds });
     }
   }
@@ -240,6 +254,7 @@ export function useLesson(
   // Where the openings are picked, each row is marked from its lessons'
   // progress and the line ends the index lists, so no lesson loads for it.
   const marks = useMemo(() => {
+    // In a guide's walk its marks from every lesson stand for the lesson's (`walkAnywhere`).
     const marked = { ...everyProgress, [lesson.id]: lessonMarks };
     return listMarks({ lesson, index, line: shownLine, progress: marked, view, picking });
   }, [picking, index, everyProgress, lessonMarks, lesson, view, shownLine]);
@@ -450,7 +465,7 @@ export function useLesson(
     startsRun,
     /** The learner chooses Explore or Practice. */
     chooseMode: (mode: LessonMode) =>
-      dispatch({ type: 'modeChosen', mode, line: moves, kinds, walk }),
+      dispatch({ type: 'modeChosen', mode, line: moves, kinds, walk: walkId }),
     /** Each candidate row's progress mark, by its move (`rowMarks`). */
     marks,
     /** The lesson's saved progress marks. */

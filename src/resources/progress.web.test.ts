@@ -38,7 +38,7 @@ describe('progress on the device', () => {
     });
   });
 
-  it("shows a mark earned before a lesson is picked, in a found set-up's guide", async () => {
+  it('shows a mark earned before a lesson is picked', async () => {
     const { controller } = newStore();
     await controller.fetch(getProgress);
     await controller.fetch(addMark, { lesson: OPENINGS_ID, mark: 'passed', key: AFTER_E4 });

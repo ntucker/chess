@@ -136,7 +136,7 @@ export function useOpenedSetup({
     bookmark: at.from === 'saved' ? forgetAction(unsave) : saveAction(save, shown),
     measure: measuring ? { running, retry } : undefined,
     // A walk filling in would restart the run at each new line.
-    walk: shown.measured ? sourceWalk(shipped, guide) : undefined,
+    walk: shown.measured ? sourceWalk(shipped, guide, learners?.lesson) : undefined,
     source: shown.source,
   };
 }

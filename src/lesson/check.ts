@@ -115,7 +115,7 @@ export function checkLesson(lesson: Lesson): LessonProblem[] {
   const report: Report = (path, message) => problems.push({ path, message });
 
   if (!COLORS.includes(lesson.side)) report('side', `${lesson.side} is not a color`);
-  if (lesson.walkOf) report('walkOf', "only an opportunity guide's walk names its lesson");
+  if (lesson.walk) report('walk', "only an opportunity guide's walk names its lesson");
   checkPopularity(lesson, report);
   checkSources(lesson, report);
   checkVariations(lesson, report);

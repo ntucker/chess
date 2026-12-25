@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
-import { act, type ReactElement, useReducer } from 'react';
+import { act, type ReactElement, use, useReducer } from 'react';
 import { createRoot, type Root } from 'test-renderer';
 
 import { gameReducer, startGame } from '@/game/game';
@@ -9,7 +9,7 @@ import type { Lesson } from '@/lesson/lesson';
 import { keyAfter, readShippedLesson, uci, uciLine } from '@/lesson/lesson.fixture';
 import { BC5, START } from '@/lesson/opportunityGuide.fixture';
 import { lessonOf, type LessonIndex, lessonIndex, pickingMoves } from '@/lesson/openings';
-import { FIXTURE_INDEX, FIXTURE_LESSONS } from '@/lesson/openings.fixture';
+import { FIXTURE_INDEX, FIXTURE_LESSONS, guideLesson } from '@/lesson/openings.fixture';
 import { type LessonId, LessonIndexContext } from '@/resources/lesson';
 import {
   opportunityHref,
@@ -141,17 +141,20 @@ const followed: GameStore[] = [];
 function Following({
   start,
   opportunity,
+  lessons = FIXTURE_LESSONS,
 }: {
   readonly start: string[];
   readonly opportunity?: string;
+  /** The lessons of the index it is under, the samples unless a test gives its own. */
+  readonly lessons?: Partial<Record<LessonId, Lesson>>;
 }) {
   const store = useReducer(gameReducer, start, startGame);
   followed.push(store);
-  const id = lessonOf(FIXTURE_INDEX, 'black', store[0].moves);
+  const id = lessonOf(use(LessonIndexContext), 'black', store[0].moves);
   renders.push(
     useLessonScreen({
       id,
-      picked: id && (FIXTURE_LESSONS as Partial<Record<LessonId, Lesson>>)[id],
+      picked: id && lessons[id],
       side: 'black',
       onPlayAs,
       store,
@@ -690,6 +693,65 @@ describe('useLessonScreen', () => {
       await act(async () => shown().header.onRestart!());
       expect(shown().header.place).toMatchObject({ name: 'Openings' });
       expect(passed()).toEqual(['passed']);
+    });
+
+    it.each([
+      ['which picks a lesson', 'Nf6'],
+      ['which two lessons share', 'Nc6'],
+      ['of no lesson', 'd6'],
+    ])('quizzes the answer of a found one %s, and keeps it passed', async (_, best) => {
+      // 2.Nf3 is a choice of opening for Black without the guide: 2...Nf6, or 2...Nc6 of two lessons.
+      const sans = ['e4', 'e5', 'Nf3'];
+      const lessons = {
+        stafford: guideLesson('stafford', 'black', [...sans, 'Nf6', 'Nxe5', 'Nc6']),
+        slav: guideLesson('slav', 'black', [...sans, 'Nc6', 'd4', 'exd4']),
+        'anti-london': guideLesson('anti-london', 'black', [...sans, 'Nc6', 'Bb5', 'a6']),
+      };
+      const index = lessonIndex(Object.values(lessons)) as LessonIndex<LessonId>;
+      const [e4, e5, nf3, answer] = uciLine(...sans, best);
+      const then = { end: { kind: 'won', score: 0.9 }, uci: answer } as const;
+      const setup: Setup = {
+        ...MEASURED,
+        line: [e5],
+        mistakes: [{ uci: nf3, share: 1, cost: 0.3 }],
+        lines: { replies: [{ uci: nf3, share: 1, weight: 1, cost: 0.3, then }] },
+      };
+      const run: SetupRun = { line: [e4], setups: [setup], running: false };
+      const none: SetupRun = { line: [], setups: [], running: false };
+      mockUseFinder.mockImplementation((ask) => (ask ? run : none));
+      mockUseMeasure.mockReturnValue({ setup, walked: { lines: setup.lines! }, running: false });
+      mockFetch.mockImplementation(async (endpoint, args) => {
+        if (endpoint !== addMark) return;
+        const { lesson, mark, key: at } = args as Parameters<typeof addMark>[0];
+        mockProgress = withMark(mockProgress, lesson, mark, at);
+      });
+      const show = (opportunity?: string) =>
+        act(async () => {
+          root ??= createRoot();
+          root.render(
+            <LessonIndexContext value={index}>
+              <Following start={[e4]} opportunity={opportunity} lessons={lessons} />
+            </LessonIndexContext>,
+          );
+        });
+      const dispatched = (action: Parameters<GameStore[1]>[0]) =>
+        act(async () => followed.at(-1)![1](action));
+      const passed = () => [...shown().opportunities!.opened!.marks.values()];
+      await show();
+      await act(async () => shown().opportunities!.finder.onFind());
+      await show(foundIn('openings', keyAfter('e4', 'e5')));
+      await act(async () => shown().settings.onMode('practice'));
+      await act(async () => shown().header.onRestart!());
+      expect(shown().board.game.moves).toEqual([e4, e5]);
+      await dispatched({ type: 'move', uci: nf3 });
+      expect(shown().moves?.candidates ?? []).toEqual([]);
+      await dispatched({ type: 'move', uci: answer });
+      await dispatched({ type: 'goto', ply: 3 });
+      expect(passed()).toEqual(['passed']);
+      await act(async () => shown().header.onRestart!());
+      expect(passed()).toEqual(['passed']);
+      mockUseFinder.mockImplementation(() => none);
+      mockUseMeasure.mockReturnValue({ running: false });
     });
 
     it.each([

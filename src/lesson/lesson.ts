@@ -55,12 +55,22 @@ export interface Lesson<I = Idea> {
   readonly variations: Readonly<Record<VariationId, Variation>>;
   readonly positions: Readonly<Record<PositionKey, LessonPosition<I>>>;
   /**
-   * The lesson this one is an opened guide's walk of (`guideWalk`,
-   * `sourceWalk`): the walk keeps a position's notes but only the moves on
-   * its lines, so a `MistakeIdea` of its notes may name a mark only this
-   * lesson's tree holds. Only a walk has one, never a lesson file.
+   * What an opened guide's walk (`guideWalk`, `sourceWalk`) is. Only a walk
+   * has one, never a lesson file.
    */
-  readonly walkOf?: Lesson;
+  readonly walk?: {
+    /**
+     * The lesson it was cut from: the walk keeps a position's notes but only
+     * the moves on its lines, so a `MistakeIdea` of its notes may name a mark
+     * only this lesson's tree holds.
+     */
+    readonly of: Lesson;
+    /**
+     * Names its lines: a found set-up's walks in two lessons share one, so a
+     * Practice run goes on where the learner's answer picks the lesson.
+     */
+    readonly id: string;
+  };
 }
 
 export interface LessonSource {

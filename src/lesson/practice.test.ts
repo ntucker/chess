@@ -3,8 +3,7 @@ import { describe, expect, it } from '@jest/globals';
 import { startGame } from '@/game/game';
 import { replay } from '@/game/replay';
 
-import type { Lesson } from './lesson';
-import { SAMPLE, uciLine } from './lesson.fixture';
+import { uciLine } from './lesson.fixture';
 import {
   beforeSideMoves,
   initialMode,
@@ -101,8 +100,8 @@ describe('modeReducer', () => {
   });
 
   it('starts again when a guide opens or closes, its book moves being others', () => {
-    const walk: Lesson = { ...SAMPLE, positions: {} };
-    const walked = (to: Lesson | undefined, sans: string[]) => (state: ModeState) => {
+    const walk = 'a guide';
+    const walked = (to: string | undefined, sans: string[]) => (state: ModeState) => {
       const line = uciLine(...sans);
       return modeReducer(state, { type: 'walkChanged', walk: to, line, kinds: kindsOf(line) });
     };
