@@ -517,7 +517,7 @@ describe('ReviewPanel against the guide', () => {
   });
   /** The guide plays 2.Nf3 or 2.Nc3 after 1.e4 e5, so 2.Qh5 leaves it. */
   const LEFT_AT_QH5: Theory = { departure: { kind: 'left', ply: 2 }, step: 'left' };
-  const shownList = (list: GuideList) => ({ line: [], list, live: undefined, rareShown: false });
+  const shownList = (list: GuideList) => ({ list, live: undefined, rareShown: false });
   const AT_QH5 = {
     theory: LEFT_AT_QH5,
     guideList: shownList(listOf('White', candidate('g1f3', 'Nf3', true), candidate('b1c3', 'Nc3'))),

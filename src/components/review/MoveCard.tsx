@@ -33,7 +33,7 @@ interface Props {
   /**
    * Whether Stockfish's moves stay hidden (`Moment.hidden`): until a retry
    * passes or Show best, or until the move is judged; on a side line's
-   * first move in place of a moment's, until a retry of the game's move passes.
+   * move from a moment's position, until a retry of the game's move passes.
    */
   readonly hidden?: 'until retry' | 'until found' | 'until judged';
   /** The learner's tries at this move, oldest first. */

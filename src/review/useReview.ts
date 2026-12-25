@@ -176,26 +176,29 @@ export function useReview({ moves, learner, lesson, guessed, opensAt, practice, 
 
   /** The game's moment at `at`, as the board shows it with nothing tried there yet. */
   const gameMoment = (at: number) => momentOf({ ...screen, ply: at, board: undefined }).moment;
-  /** Until when the moment at `at` hides Stockfish's moves, from the game's position before it. */
-  function hiddenAt(at: number) {
-    const { hidden, answer } = gameMoment(at);
-    if (!hidden) return undefined;
-    return answer ? ('until found' as const) : ('until judged' as const);
-  }
+  /**
+   * The positions the game's moments still hidden were played from, each with until when it hides
+   * its answer. By position, so a side line that comes to one another way doesn't show it either.
+   * Unlike `hiddenNextAt`, that counts a move not judged yet, since it may turn out a moment.
+   */
+  const hiddenIn = new Map(
+    (practice ? moves : []).flatMap((_, n) => {
+      const { hidden, answer } = gameMoment(n + 1);
+      return hidden ? [[keys[n], answer ? 'until found' : 'until judged'] as const] : [];
+    }),
+  );
+  // Rebuilt only when the positions change, not as each analysis lands.
+  const hiddenKeys = [...hiddenIn.keys()].join('\n');
+  const withheld = useMemo(
+    () => (hiddenKeys ? new Set(hiddenKeys.split('\n')) : undefined),
+    [hiddenKeys],
+  );
 
   /** Whether the game's next move from `at` is a moment to retry whose answer is still hidden. */
   function hiddenNextAt(at: number) {
     const next = gameMoment(at + 1);
     return next.canRetry && next.hidden;
   }
-
-  /**
-   * The game's move from its position `at`, while the moment after it still hides its answer,
-   * which what the move does for a trap can name. Unlike `hiddenNextAt`, that counts a moment
-   * not judged yet, since its answer may turn out to be the one to find.
-   */
-  const withheldAt = (at: number) =>
-    at < moves.length && gameMoment(at + 2).hidden ? moves[at] : undefined;
 
   // The moment shown: its tries, judged on the analyses after each.
   const { moment, tryLines, tryErrors } = momentOf(screen);
@@ -236,8 +239,7 @@ export function useReview({ moves, learner, lesson, guessed, opensAt, practice, 
       ? { ...offered, at: lineAt, shown: offered.from + lineAt }
       : undefined;
 
-  // The guide's list where the move shown was played from. In the game's positions it says
-  // nothing of the game's own move while the moment after it still hides the answer to it.
+  // The guide's list where the move shown was played from.
   const listed = onSide
     ? {
         moves: onSide.line,
@@ -246,14 +248,13 @@ export function useReview({ moves, learner, lesson, guessed, opensAt, practice, 
         before: onSide.final[onSide.shown - 1],
       }
     : { moves, plies, ply, before: final[ply - 1] };
-  const back = gameBack(screen);
   const shownList = useGuideList({
     ...listed,
     lesson: asPlayed,
     shipped: lesson,
     saved,
     learner,
-    withheld: back === undefined ? undefined : withheldAt(back),
+    withheld,
     progress,
     rareAt: screen.rareAt,
   });
@@ -345,6 +346,7 @@ export function useReview({ moves, learner, lesson, guessed, opensAt, practice, 
     });
   }
   function instead(uci: Uci) {
+    const back = gameBack(screen);
     dispatch({ type: 'instead', uci, hiddenNext: back !== undefined && hiddenNextAt(back) });
   }
   /** Shows the `at`th move of the side line offered. */
@@ -411,12 +413,12 @@ export function useReview({ moves, learner, lesson, guessed, opensAt, practice, 
           onSide.bookAt(onSide.shown - 1),
         ),
         /**
-         * Until when Stockfish's other moves stay hidden: at the side line's
-         * first move, in place of the learner's move at a moment still hidden
+         * Until when the other moves stay hidden: played from a position where
+         * the learner's move in the game is a moment still hidden
          * (`Moment.hidden`), until a retry of the game's move passes or Show
          * best there, or until the game's move is judged.
          */
-        hidden: onSide.at === 1 ? hiddenAt(onSide.from + 1) : undefined,
+        hidden: hiddenIn.get(onSide.keys[onSide.shown - 1]),
         /** Why a search its label needs gave up, when one did. */
         failure: onSide.failure(onSide.shown),
         /** Searches again the positions its label needs whose search gave up. */
@@ -594,8 +596,8 @@ export type Review = ReturnType<typeof useReview>;
  * finds are left out), and marked by the learner's `progress`, its rare rows
  * shown where it lists the position `rareAt`. None at the start, without a
  * `lesson` (as the lesson screen plays it: `playedLesson`), or where the
- * guide lists nothing. `withheld` is a move the list says nothing of yet
- * (`useListSteps`).
+ * guide lists nothing. It says nothing yet of a move that leads to one of the
+ * `withheld` positions (`useListSteps`).
  */
 function useGuideList({
   lesson,
@@ -618,7 +620,7 @@ function useGuideList({
   readonly ply: number;
   readonly learner: Color;
   readonly before?: FinalAnalysis;
-  readonly withheld?: Uci;
+  readonly withheld?: ReadonlySet<PositionKey>;
   readonly progress: SavedProgress;
   readonly rareAt?: PositionKey;
 }) {

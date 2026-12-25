@@ -14,6 +14,7 @@ import {
   uciLine,
   WITH_RARE,
 } from '@/lesson/lesson.fixture';
+import { lineKeys } from '@/lesson/select';
 import { BC5 } from '@/lesson/opportunityGuide.fixture';
 import { AnalysisManager, getAnalysis } from '@/resources/analysis';
 import { getProgress } from '@/resources/progress';
@@ -310,6 +311,25 @@ describe('useReview', () => {
     expect(stepOf()).toMatchObject({ kind: 'reply', answer: { san: 'Nxe4' } });
   });
 
+  it('keeps an answer hidden on a side line that comes to its position another way', async () => {
+    const lesson = readShippedLesson('stafford');
+    const moves = uciLine(...BC5, 'Bg5', 'h6');
+    await render(true, moves, { lesson, opensAt: 0 });
+    await finalOf(moves, moves.length - 1, ['f6e4', 0.7]);
+    // The game's moves, but for 1.Nf3 Nf6 2.e4 e5 in place of 1.e4 e5 2.Nf3 Nf6.
+    const line = uciLine('Nf3', 'Nf6', 'e4', 'e5', ...BC5.slice(4), 'Bg5', 'a6');
+    const step = async (move: string) =>
+      act(async () => reviews.at(-1)!.drag.drop(move.slice(0, 2), move.slice(2, 4)));
+    for (const move of line.slice(0, -1)) await step(move);
+    const { side, guideList } = reviews.at(-1)!;
+    expect(side).toMatchObject({ from: 0, at: line.length - 1 });
+    expect(side?.shown?.hidden).toBeUndefined();
+    expect(guideList!.list.steps?.size).toBeGreaterThan(0);
+    expect(guideList!.list.steps?.get(line.at(-2)!)).toBeUndefined();
+    await step(line.at(-1)!);
+    expect(reviews.at(-1)!.side?.shown?.hidden).toBe('until found');
+  });
+
   it('leaves out the row of a move only a trap lists while its answer is hidden', async () => {
     // The Stafford's 6.Be2 Ng4 7.O-O, off the guide, which 7...h5 punishes; Black missed it.
     const lesson = readShippedLesson('stafford');
@@ -432,9 +452,16 @@ describe('useReview', () => {
     // Another of its rows plays in the move's place at once.
     await act(async () => reviews.at(-1)!.instead(first));
     expect(listed()?.list).toMatchObject({ position: list.position, played: first });
-    // A move further along lists the position it was played from.
-    await act(async () => reviews.at(-1)!.drag.drop('e7', 'e6'));
+    // A move further along lists the position it was played from, judged there.
+    const onward = [...before, first];
+    await act(async () => reviews.at(-1)!.drag.drop('a7', 'a6'));
     expect(reviews.at(-1)!.side).toMatchObject({ at: 2 });
-    expect(listed()?.list.position).not.toBe(list.position);
+    expect(listed()?.list.position).toBe(lineKeys(onward).at(-1));
+    await finalOf(onward, 7, ['a7a6', 0.1]);
+    await finalOf([...onward, 'a7a6'], 8, ['f1d3', 0.1]);
+    // White's score is 0.1 after 4...a6, and 0.5 after 4...e6, the guide's only move there.
+    expect(searched.at(-1)).toBe([...onward, 'e7e6'].join(' '));
+    await finalOf([...onward, 'e7e6'], 8, ['f1d3', 0.5]);
+    expect(listed()?.list.verdicts?.get('e7e6')?.quality).toBe('blunder');
   });
 });
