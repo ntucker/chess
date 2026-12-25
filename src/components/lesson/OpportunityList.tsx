@@ -57,7 +57,7 @@ import {
 } from './OpportunityMeters';
 import { forgetAction, saveAction } from './bookmark';
 import { PointingArea } from './PointingArea';
-import { MARK_SIZE, MarkSlot, SPOKEN_MARKS } from './ProgressMark';
+import { MarkSlot, SPOKEN_MARKS } from './ProgressMark';
 import { usePreviewPress } from './usePreviewPress';
 import { Icon } from '@/components/Icon';
 
@@ -145,10 +145,10 @@ export interface FinderProps {
  * board at the cue. Each row shows three meters: Set up (how often the
  * learner's games get there), Trapped (how often the opponent then errs) and
  * Gain (what each time adds to the learner's winning chances); its rank
- * multiplies them, and the two parts rank apart. A row's progress mark leads
- * it, as its move's row has it in the candidate list. Hovering, holding or
- * focusing a row previews its set-up on the board (`SetupPreview`); pressing
- * it opens it (`onOpen`), and Back returns to the game before. After them,
+ * multiplies them, and the two parts rank apart. A row's progress mark, the
+ * one its move's row has in the candidate list, leads its moves. Hovering,
+ * holding or focusing a row previews its set-up on the board (`SetupPreview`);
+ * pressing it opens it (`onOpen`), and Back returns to the game before. After them,
  * the learner's saved set-ups (`SavedPart`), then the set-up estimate's
  * (`FinderPart`): run from the board's position, its set-ups join nearest
  * first and sharpen as Stockfish searches, ranked apart, since their numbers
@@ -686,8 +686,10 @@ type RowActions = Pick<
 };
 
 /**
- * A row: pressing it opens its opportunity (`OpenOpportunity`), or its guide. A mouse moving on it,
- * a finger holding it or keyboard focus previews its set-up on the board
+ * A row: its name beside its meters, over its moves on the row's whole width,
+ * since they are longer than most names. Pressing it opens its opportunity
+ * (`OpenOpportunity`), or its guide. A mouse moving on it, a finger holding it
+ * or keyboard focus previews its set-up on the board
  * (`ListRow.setup`), until the mouse or focus leaves the list or the finger
  * lifts; a hold plays nothing. A set-up that changes while previewed is
  * previewed anew. A saved or found set-up's bookmark, beside it, forgets or
@@ -755,34 +757,41 @@ function Row({
           styles.frame,
           styles.row,
           STATIC.press,
-          indented && STATIC.indented,
+          indented && styles.indented,
           (pointed || pressed) && { backgroundColor: color.tones.neutral.subtle },
         ]}
       >
-        <MarkSlot mark={mark} />
-        <View style={STATIC.title} aria-hidden>
-          {/* The mark beside the name, never cut off with it. */}
-          <View style={STATIC.line}>
-            {/* A name of a few words wraps rather than cut off beside the meters. */}
-            <Text role="body" numberOfLines={2} style={STATIC.shrink}>
-              {name ?? <Notation>{mistake}</Notation>}
-            </Text>
-            {/* A guided row's caption marks its mate. */}
-            {mates && !outline ? (
-              <Text role="body" tone="danger">
-                {` ${MATE_MARK}`}
+        <View style={STATIC.words}>
+          <View style={STATIC.nameLine} aria-hidden>
+            {/* The mark beside the name, never cut off with it. */}
+            <View style={STATIC.title}>
+              {/* A name of a few words wraps rather than cut off beside the meters. */}
+              <Text role="body" numberOfLines={2} style={STATIC.shrink}>
+                {name ?? <Notation>{mistake}</Notation>}
               </Text>
-            ) : null}
+              {/* A guided row's caption marks its mate. */}
+              {mates && !outline ? (
+                <Text role="body" tone="danger">
+                  {` ${MATE_MARK}`}
+                </Text>
+              ) : null}
+            </View>
+            <Meters reach={reach} share={share} gain={gain} meter={styles.meter} />
           </View>
-          {outline ? (
-            <GuideCaption guide={outline} compact={density === 'compact'} />
-          ) : caption ? (
-            <Text role="caption" tone="secondary" style={STATIC.mono} numberOfLines={1}>
-              <Notation>{caption}</Notation>
-            </Text>
-          ) : null}
+          <View style={STATIC.moves} aria-hidden>
+            {/* Here, not beside the name, which has the least room to spare. */}
+            {mark ? <MarkSlot mark={mark} /> : null}
+            <View style={STATIC.shrink}>
+              {outline ? (
+                <GuideCaption guide={outline} compact={density === 'compact'} />
+              ) : caption ? (
+                <Text role="caption" tone="secondary" style={STATIC.mono} numberOfLines={1}>
+                  <Notation>{caption}</Notation>
+                </Text>
+              ) : null}
+            </View>
+          </View>
         </View>
-        <Meters reach={reach} share={share} gain={gain} meter={styles.meter} />
       </Pressable>
       {hintText}
       <View style={styles.bookmark}>{bookmark ? <Bookmark action={bookmark} /> : null}</View>
@@ -818,7 +827,7 @@ function FurtherRow({
           styles.frame,
           styles.row,
           STATIC.press,
-          STATIC.indented,
+          styles.indented,
           (pressed || hovered) && { backgroundColor: color.tones.neutral.subtle },
         ]}
       >
@@ -883,15 +892,19 @@ const STATIC = StyleSheet.create({
   scroll: { flexShrink: 1 },
   // The foot's padding is the fade's (`FadingScroll`).
   cardRows: { paddingTop: 4 },
-  title: { flexGrow: 1, flexShrink: 1, gap: 1 },
+  words: { flexGrow: 1, flexShrink: 1, flexBasis: 0, gap: 1 },
+  moves: { flexDirection: 'row', alignItems: 'flex-start', gap: 5 },
+  nameLine: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  title: { flexGrow: 1, flexShrink: 1, flexBasis: 0, flexDirection: 'row', alignItems: 'center' },
   mono: { fontFamily: fonts.mono },
-  // A set-up further down the row above's tree: in by the progress mark's room and a little more.
-  indented: { paddingLeft: MARK_SIZE + 24 },
   line: { flexDirection: 'row', alignItems: 'center' },
   press: { flexGrow: 1, flexShrink: 1 },
   // Grown in layout, not by hitSlop, which can't reach past the row on Android (touch.ts).
   bookmarkButton: { minWidth: touchTarget, minHeight: touchTarget },
 });
+
+/** Each meter's width: its widest label on one line, such as a gain of "+7.0%", and the rest is the name's. */
+const METER_WIDTH = 40;
 
 /** The room a row keeps for its bookmark under a mouse; a finger's is `touchTarget` square. */
 const BOOKMARK_WIDTH = 34;
@@ -900,14 +913,13 @@ const BOOKMARK_WIDTH = 34;
 const CARD_BORDER = 1;
 
 /**
- * A density's sizes: `meter` each meter's width, and `row` a row's own
- * height or padding over the frame (a phone's rows are 44 tall under a mouse;
- * under a finger the bookmark's room makes them `touchTarget` tall).
+ * A density's sizes: `row` is a row's own height or padding over the frame
+ * (a phone's rows are 44 tall under a mouse; under a finger the bookmark's
+ * room makes them `touchTarget` tall).
  * `inset` is the rows' side padding, and `bookmarkInset` keeps the bookmark
  * off the card's edge, which `edge` (the card's border, if any) draws.
  */
 function densityStyles(
-  meter: number,
   row: ViewStyle,
   { inset, bookmarkInset, edge }: { inset: number; bookmarkInset: number; edge: number },
 ) {
@@ -916,23 +928,23 @@ function densityStyles(
     // A row's line across, which the column heads share; `row` sizes it down.
     frame: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: inset },
     row: { outlineOffset: -2, ...row },
-    meter: { width: meter, gap: 3 },
+    // A set-up further down the row above's tree.
+    indented: { paddingLeft: inset + 24 },
+    meter: { width: METER_WIDTH, gap: 3 },
     finder: { paddingHorizontal: inset },
     // Even where empty, so every row keeps the same room and height as one with a bookmark.
     bookmark: { ...bookmarkWidth, minHeight: touchTarget, marginRight: bookmarkInset },
     // The bookmark's room after the column heads (`ColumnHeads`), which sit outside the card.
     bookmarkRoom: { ...bookmarkWidth, marginRight: bookmarkInset + edge },
     // Flush left, as its numbers and bars are.
-    column: { width: meter, alignItems: 'flex-start' },
+    column: { width: METER_WIDTH, alignItems: 'flex-start' },
   });
 }
 type Styles = ReturnType<typeof densityStyles>;
 
-// A phone's rows run to the page's edge; a card's keep inside it. A meter fits
-// its widest label on one line: a gain under 10%, such as "+7.0%".
-const COMPACT = densityStyles(40, { minHeight: 44 }, { inset: 0, bookmarkInset: 0, edge: 0 });
+// A phone's rows run to the page's edge; a card's keep inside it.
+const COMPACT = densityStyles({ minHeight: 44 }, { inset: 0, bookmarkInset: 0, edge: 0 });
 const COMFORTABLE = densityStyles(
-  44,
   { paddingVertical: 8 },
   { inset: 14, bookmarkInset: 6, edge: CARD_BORDER },
 );
