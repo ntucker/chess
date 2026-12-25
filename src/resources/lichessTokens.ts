@@ -25,6 +25,7 @@ export class LichessTokens implements Manager {
 
   middleware: Middleware = (controller) => (next) => (action) => {
     if (action.type !== actionTypes.SET_RESPONSE) return next(action);
+    const superseded = action.error && action.response instanceof Superseded;
     if (
       action.error &&
       action.response instanceof ExplorerRefusal &&
@@ -32,7 +33,7 @@ export class LichessTokens implements Manager {
     )
       void controller.fetch(signOutLichess);
     if (action.endpoint.schema === ExplorerCounts) {
-      if (action.error)
+      if (action.error && !superseded)
         this.failed.set(action.key, action.args as Parameters<typeof getExplorerCounts>);
       else this.failed.delete(action.key);
     } else if (
@@ -48,7 +49,7 @@ export class LichessTokens implements Manager {
     // The board may have come back to a question it left, sharing its request:
     // once the drop is in the store and its request settled (`NetworkManager`,
     // after this), whatever still reads it asks again.
-    if (action.error && action.response instanceof Superseded)
+    if (superseded)
       return next(action).then(() => controller.invalidate(action.endpoint, ...action.args));
     return next(action);
   };

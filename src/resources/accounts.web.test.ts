@@ -180,6 +180,11 @@ describe('lichess account on the device', () => {
     await expect(waiting).rejects.toBeInstanceOf(Superseded);
     expect(await kept).toMatchObject(finders);
     expect(await asked).toMatchObject(newest);
+
+    // The drop is forgotten once, not again when an account is read.
+    const invalidate = jest.spyOn(controller, 'invalidate');
+    await controller.fetch(getAccounts);
+    expect(invalidate).not.toHaveBeenCalled();
   });
 
   it('asks again with the new token when one from before signing in again is refused', async () => {
