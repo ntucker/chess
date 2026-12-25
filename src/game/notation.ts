@@ -3,8 +3,8 @@ import { NAMED_MOVE } from './replay';
 const MOVE_IN_TEXT = new RegExp(NAMED_MOVE, 'g');
 
 /**
- * `text` cut around the moves it names, each with its number, which are its
- * odd parts: "After 5.d3" is ["After ", "5.d3", ""].
+ * `text` cut around the moves it names, which are its odd parts, numbers
+ * included: "After 5.d3" is ["After ", "5.d3", ""].
  */
 export const splitMoves = (text: string) => cutMoves(text, (move) => [0, move.length]);
 

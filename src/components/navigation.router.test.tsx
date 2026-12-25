@@ -100,8 +100,9 @@ describe('useGoHome', () => {
           throw new Error('The review broke.');
         },
       },
-      '/review',
+      '/',
     );
+    await run(() => router.push('/review'));
     expect(texts()).toEqual(['The review broke.']);
     await run(goHome!);
     expect(texts()).toEqual(['Openings']);
