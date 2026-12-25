@@ -5,6 +5,7 @@ import { thousandths } from '@/lesson/finds';
 import { keyAfter, readShippedLesson, uciLine } from '@/lesson/lesson.fixture';
 import { mistakeLine } from '@/lesson/mistakes';
 import { lessonOpportunities } from '@/lesson/opportunities';
+import { guideRows } from '@/lesson/opportunityGuide';
 
 import { at, START } from './opportunity.fixture';
 import {
@@ -70,7 +71,7 @@ describe('parseSavedSetups', () => {
         {
           ...OFF_GUIDE.lines[0],
           end: 'won',
-          then: [{ uci: NXF7[8], share: 1, answer: NXF7[9] }],
+          then: [{ uci: NXF7[8], share: 1, estimated: true, answer: NXF7[9] }],
         },
         { uci: uciLine('e4', 'e5', 'Nf3', 'Nf6', 'Nxe5', 'd6', 'Nf3')[6], share: 0.9, best: true },
       ],
@@ -166,6 +167,25 @@ describe('withSaved, withoutSaved and withMeasured', () => {
     expect(withMeasured(saved, 'stafford', { ...measured, source: COUNTED.source })).toBe(saved);
     const twice = withMeasured(saved, 'stafford', measured);
     expect(withMeasured(twice, 'stafford', { ...measured, gain: 0.1 })).toBe(twice);
+  });
+});
+
+describe('savedGuide', () => {
+  it("credits each share to the set-up's source, or to the Maia that estimated it, at any depth", () => {
+    const deeper = (estimated?: true): SavedSetup => ({
+      ...COUNTED,
+      lines: [
+        {
+          ...COUNTED.lines[0],
+          then: [{ uci: NXF7[8], share: 1, estimated, cost: 0.2, answer: NXF7[9] }],
+        },
+      ],
+    });
+    const credited = (setup: SavedSetup) =>
+      guideRows(savedGuide(setup)).flatMap((row) => row?.sharedBy ?? []);
+    expect(credited(deeper())).toEqual([COUNTED.source, COUNTED.source]);
+    expect(credited(deeper(true))).toEqual([COUNTED.source, MAIA]);
+    expect(credited({ ...deeper(true), source: MAIA })).toEqual([MAIA, MAIA]);
   });
 });
 

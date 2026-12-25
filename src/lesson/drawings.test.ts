@@ -303,6 +303,23 @@ describe('lessonDrawings', () => {
     expect(drawings[0]).toEqual({ kind: 'glow', square: 'c6', tone: 'danger' });
   });
 
+  it('lights a mistake only a set-up counts in the danger tone, as its row is', () => {
+    const view = sampleView(MAIN);
+    const [{ move, to }] = view.candidates;
+    const step = { kind: 'reply', cost: 0.3, mates: false, best: false } as const;
+    const shown = guidance({
+      picking: false,
+      view,
+      mode: 'explore',
+      switches: SWITCHES,
+      preview: preview(SAMPLE, view, { at: 'row', uci: move.uci }),
+      steps: new Map([[move.uci, step]]),
+    });
+    const { next } = previewedCandidate(shown.preview)!;
+    const [landing] = lessonDrawings(shown, next, 'black');
+    expect(landing).toEqual({ kind: 'glow', square: to, tone: 'danger' });
+  });
+
   it('leaves out ideas about another position than the one shown', () => {
     const { view, shown } = explore(['e4'], 'c7c6');
     expect(lessonDrawings(shown, view.key, 'black')).toEqual([

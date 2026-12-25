@@ -40,7 +40,7 @@ import {
 import { useListShares } from '@/lichess/useListShares';
 import { rowFamily } from '@/opportunity/families';
 import { MAIA_RATINGS } from '@/maia/ratings';
-import { estimatedSetup, sourceShares, playedLesson } from '@/opportunity/saved';
+import { estimatedSetup, playedLesson } from '@/opportunity/saved';
 import { useSetupFinder } from '@/opportunity/useFinder';
 import type { ReplySource } from '@/opportunity/walk';
 import { describeOpponent, isMaia, type Opponent } from '@/opponent/opponent';
@@ -374,7 +374,6 @@ export function useLessonScreen({
   const moves: LessonScreenModel['moves'] = listed
     ? {
         ...listed,
-        replyShareTip: openedSetup?.source && sourceShares(openedSetup.source),
         live,
         rareShown,
         onShowRare: showRare,

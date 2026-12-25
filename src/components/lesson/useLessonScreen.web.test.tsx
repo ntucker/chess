@@ -36,7 +36,7 @@ import type { useLichessShares } from '@/lichess/useLichessShares';
 
 import type { OpenedOpportunity } from './OpportunityGuide';
 import { type LessonScreenModel, useLessonScreen } from './useLessonScreen';
-import { playedLesson, type SavedSetup, type SavedSetups, sourceShares } from '@/opportunity/saved';
+import { playedLesson, type SavedSetup, type SavedSetups } from '@/opportunity/saved';
 import type { LineReply, OurTurn } from '@/opportunity/lines';
 import type { Setup } from '@/opportunity/setups';
 import type { FinderAsk, SetupMeasureRun, SetupRun } from '@/opportunity/useFinder';
@@ -519,7 +519,6 @@ describe('useLessonScreen', () => {
       expect(opened.guide).toMatchObject({ key, entering: { san: 'd6' } });
       expect(opened.meters).toEqual({ reach: 0.4, share: 0.05, gain: 0.5 });
       expect(opened.bookmark?.tip).toBe('Remove from saved');
-      expect(shown().moves!.replyShareTip).toBe(sourceShares(SEED.source));
       expect(mockUseMeasure).toHaveBeenLastCalledWith(
         expect.objectContaining({ line: SEED.line, source: SEED.source }),
       );
@@ -579,9 +578,9 @@ describe('useLessonScreen', () => {
     });
 
     it("lists its moves among either side's, each saying what it does, in Explore alone", async () => {
-      const show = (sans: string[]) =>
+      const show = (sans: string[], saved = SEED) =>
         act(async () => {
-          mockSaved = { stafford: [SEED] };
+          mockSaved = { stafford: [saved] };
           // A new game each time: the store starts from `sans` once.
           root?.unmount();
           root = createRoot();
@@ -602,6 +601,16 @@ describe('useLessonScreen', () => {
       await show(NXF7.slice(0, 6));
       expect(listed()).toContainEqual([NXF7[6], 'reply']);
       expect(shown().moves).toMatchObject({ owner: 'White' });
+      // Its share is the save's own source's guess, not the lesson's games, and it is pointed out.
+      expect(shown().moves!.steps!.get(NXF7[6])).toMatchObject({
+        share: 0.05,
+        sharedBy: SEED.source,
+      });
+      expect([...shown().moves!.opportunities]).toEqual([NXF7[6]]);
+      // So is one whose answer isn't measured yet, which the lesson the board plays doesn't mark.
+      const [{ answer: _answer, ...unanswered }] = SEED.lines;
+      await show(NXF7.slice(0, 6), { ...SEED, lines: [unanswered] });
+      expect([...shown().moves!.opportunities]).toEqual([NXF7[6]]);
       // Past its set-up, the answer that punishes 4.Nxf7.
       await show(NXF7.slice(0, 7));
       expect(listed()).toContainEqual([NXF7[7], 'answer']);

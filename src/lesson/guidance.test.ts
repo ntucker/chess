@@ -256,6 +256,22 @@ describe('guidance', () => {
       expect([...learnerTurn.opportunities]).toEqual([]);
     });
 
+    it("points out the mistakes the list's steps count too, on the picking moves as well", () => {
+      const reply = { kind: 'reply', mates: false, best: false } as const;
+      const [nc3, exd5] = [uci(...MAIN, 'Nc3'), uci(...MAIN, 'exd5')];
+      const steps = new Map<string, TrapStep>([
+        [nc3, { ...reply, cost: 0.3 }],
+        [exd5, reply],
+      ]);
+      const at = (mode: LessonMode, picking: boolean) => {
+        const view = viewAfter(SAMPLE, MAIN);
+        return [...guidance({ view, mode, switches: ALL_ON, picking, steps }).opportunities];
+      };
+      expect(at('explore', false)).toEqual([nc3]);
+      expect(at('explore', true)).toEqual([nc3]);
+      expect(at('practice', false)).toEqual([]);
+    });
+
     it("lists Stockfish's top three beyond the guide, and at a guide end, marking the first as best", () => {
       const beyond = [...ADVANCE, 'a6'];
       // One analysis names the best move and lists the top three.

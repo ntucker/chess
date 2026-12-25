@@ -71,13 +71,25 @@ describe('rowShares', () => {
       {
         candidates: [d5, nf6],
         live: lichess,
-        steps: D5_REPLY,
-        replyShareTip: 'saved guide',
+        steps: new Map([['d7d5', { ...reply, sharedBy: maia.source }]]),
         shows: [
-          [0.05, 'saved guide'],
+          [0.05, MAIA],
           [0.3, LICHESS],
         ],
         heading: LICHESS,
+      },
+    ],
+    [
+      "Maia's name on the guide's shares it estimates, where too few games reach the position",
+      {
+        candidates: [counted(nf6, 0.6), counted(d5, 0.4)].map((row) => ({
+          ...row,
+          sharedBy: maia.source,
+        })),
+        engineBest: e5,
+        live: lichess,
+        shows: [[0.6, MAIA], [0.4], [0, LICHESS]],
+        heading: MAIA,
       },
     ],
     [
