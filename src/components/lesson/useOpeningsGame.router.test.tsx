@@ -7,6 +7,7 @@ import { closeRouter, gameSteps, openRouter, run, shown } from '@/components/tes
 import { keyAfter, uciLine } from '@/lesson/lesson.fixture';
 import { lessonHref, variationHref } from '@/lesson/openings';
 import { FIXTURE_INDEX } from '@/lesson/openings.fixture';
+import type { SavedSetup } from '@/opportunity/saved';
 import { LessonIndexContext, type LessonId } from '@/resources/lesson';
 import { opportunityHref, opportunityName, playOnHref } from '@/review/address';
 import { SettingsProvider } from '@/settings/SettingsProvider';
@@ -35,6 +36,10 @@ jest.mock('expo-router/entry', () => {
     .getDefaultTransitionMode();
   return {};
 });
+
+// What the device answers of the save an address names: none, unless a test saves.
+let mockSave: Partial<SavedSetup> | null | undefined = null;
+jest.mock('@/resources/savedSetups', () => ({ useSavedSetup: (at?: object) => at && mockSave }));
 
 /**
  * While set, an opportunity's page loads until it settles, as the lesson's
@@ -95,6 +100,7 @@ const { moves, play } = gameSteps(() => latest.store);
 afterEach(() => {
   closeRouter();
   loading = undefined;
+  mockSave = null;
 });
 
 describe('useOpeningsGame on the router', () => {
@@ -247,15 +253,43 @@ describe('useOpeningsGame on the router', () => {
 
   it('keeps a saved opportunity at the start with nothing under it, as starting over after a reload', async () => {
     const line = uciLine('d4', 'd5');
-    const key = opportunityName({ key: keyAfter('d4', 'd5'), from: 'saved', lesson: 'slav' });
+    const savedIn = (lesson: string) =>
+      opportunityName({ key: keyAfter('d4', 'd5'), from: 'saved', lesson });
+    const key = savedIn('slav');
+    mockSave = {};
     await open(
       `${lessonHref('slav')}?moves=${uciLine('d4', 'd5', 'c4').join('+')}&opportunity=${encodeURIComponent(key)}`,
     );
     await run(() => latest.store[1]({ type: 'newGame', moves: line }));
     expect([latest.id, moves(), latest.opportunity]).toEqual([undefined, line, key]);
     // Renamed in place, the game stays.
-    await run(() => latest.rename('other'));
-    expect([latest.id, moves(), shown.params.opportunity]).toEqual([undefined, line, 'other']);
+    await run(() => latest.rename(savedIn('london')));
+    expect([latest.id, moves(), latest.opportunity]).toEqual([undefined, line, savedIn('london')]);
+    // A step shown before the new name arrives sends the game alone, and the name stays.
+    await run(() => {
+      latest.rename(key);
+      latest.store[1]({ type: 'goto', ply: 1 });
+    });
+    expect([shown.params.ply, shown.params.opportunity]).toEqual(['1', key]);
+  });
+
+  it('drops a saved opportunity at the start with nothing under it once forgotten, but not while it loads', async () => {
+    const line = uciLine('d4', 'd5');
+    const key = opportunityName({ key: keyAfter('d4', 'd5'), from: 'saved', lesson: 'slav' });
+    mockSave = undefined;
+    await open(`/?moves=${line.join('+')}&side=black&opportunity=${encodeURIComponent(key)}`);
+    expect(latest.opportunity).toBe(key);
+    mockSave = {};
+    await run(() => latest.store[1]({ type: 'goto', ply: 1 }));
+    expect(latest.opportunity).toBe(key);
+    mockSave = null;
+    await run(() => latest.store[1]({ type: 'goto', ply: 2 }));
+    expect([moves(), latest.opportunity]).toEqual([line, undefined]);
+    // So the opening picked adds its entry, and Back returns to the start.
+    await play('c2c4');
+    expect([latest.id, shown.params.opportunity]).toEqual(['slav', undefined]);
+    await run(() => router.back());
+    expect([latest.id, moves()]).toEqual([undefined, line]);
   });
 
   it("names an opportunity's game in its address as it moves, so a reload shows that game", async () => {

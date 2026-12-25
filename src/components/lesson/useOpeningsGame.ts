@@ -207,10 +207,13 @@ export function useOpeningsGame(at: Address, entry: string | undefined) {
     if (sending?.how === 'push') router.push(lessonHref(sending.address), AT_ONCE);
     else if (sending) {
       const { how, address, ...params } = sending;
+      const { opportunity, ...shown } = params;
       const pathname = address === undefined ? '/' : lessonHref(address);
-      if (how === 'set') router.setParams({ ...CLEARED_PARAMS, ...params });
-      else
-        router.replace(params.opportunity === undefined ? pathname : { pathname, params }, AT_ONCE);
+      // A set leaves the opportunity as the entry has it: it may have been named anew since.
+      if (how === 'set') {
+        const cleared = opportunity === undefined ? CLEARED_PARAMS : CLEARED_START;
+        router.setParams({ ...cleared, ...shown });
+      } else router.replace(opportunity === undefined ? pathname : { pathname, params }, AT_ONCE);
     }
   }, [sending, router]);
   // Only a change of lesson waits: within one, the page shows each move in
@@ -276,7 +279,9 @@ export function useOpeningsGame(at: Address, entry: string | undefined) {
 const playedHere = (played: PlayedGame | undefined, moves: readonly string[]) =>
   played && sameLine(played.moves, moves) ? played : undefined;
 
-/** Every start param and the opportunity cleared, for a set to clear those it doesn't name. */
+/** Every start param cleared, for a set to clear those it doesn't name. */
+const CLEARED_START = clearedParams(START_PARAMS);
+/** The opportunity cleared too, for a set that names none. */
 const CLEARED_PARAMS = clearedParams([...START_PARAMS, 'opportunity']);
 
 /**

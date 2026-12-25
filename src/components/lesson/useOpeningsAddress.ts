@@ -3,6 +3,7 @@ import { useNavigationState } from 'expo-router/react-navigation';
 
 import type { BackStep } from '@/components/BackButton';
 import { firstParams, type RawParams } from '@/components/searchParams';
+import { useSavedSetup } from '@/resources/savedSetups';
 import { OPENINGS_PARAMS, type OpeningsParams, readOpportunity } from '@/review/address';
 
 /** A route as far as the address needs it. */
@@ -42,8 +43,9 @@ export function focusedRoute(root: Routes, key: string): Route | undefined {
  * after a replace to `/`. Before the navigator has state (the first render,
  * and the static export) they come from the URL.
  *
- * At the start, an opportunity with no entry under it is a saved one or none:
- * the finder's there are kept nowhere, so a reload leaves none to open.
+ * At the start, an opportunity with no entry under it is a saved one, until
+ * it is forgotten, or none: the finder's there are kept nowhere, so a reload
+ * leaves none to open.
  */
 export function useOpeningsAddress() {
   const { key } = useRoute();
@@ -52,10 +54,11 @@ export function useOpeningsAddress() {
   const url = useLocalSearchParams();
   const params = firstParams(OPENINGS_PARAMS, route ? (route.params ?? {}) : url);
   const { id, opportunity } = params;
-  const opens =
-    id !== undefined ||
-    opened ||
-    (opportunity !== undefined && readOpportunity(opportunity).from === 'saved');
+  const at = opportunity === undefined ? undefined : readOpportunity(opportunity);
+  const named = at?.from === 'saved' ? at : undefined;
+  const save = useSavedSetup(named);
+  // Kept while the device hasn't answered.
+  const opens = id !== undefined || opened || (named && save !== null);
   return {
     entry: route?.key,
     params: { ...params, opportunity: opens ? opportunity : undefined },

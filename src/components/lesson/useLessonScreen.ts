@@ -239,6 +239,7 @@ export function useLessonScreen({
     shipped,
     opened,
     onRename: renameOpportunity,
+    saved,
     band,
     board: shownLine,
     found: finder.found,

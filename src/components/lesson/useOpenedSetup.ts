@@ -2,6 +2,7 @@ import { useController } from '@data-client/react';
 import { use, useEffect, useMemo, useState } from 'react';
 
 import type { IconAction } from '@/components/IconActions';
+import { keyTurn } from '@/game/replay';
 import { guideWalk, sourceWalk } from '@/lesson/guideWalk';
 import type { Lesson, Uci } from '@/lesson/lesson';
 import { lessonsAfter } from '@/lesson/openings';
@@ -10,8 +11,8 @@ import { type SavedSetup, savedGuide, savedKey, sourceId, withMeasure } from '@/
 import { type SetupMeasureRun, useSetupMeasure } from '@/opportunity/useFinder';
 import type { ReplySource } from '@/opportunity/walk';
 import { type LessonId, LessonIndexContext } from '@/resources/lesson';
-import { keepMeasure, saveSetup, unsaveSetup, useSavedSetups } from '@/resources/savedSetups';
-import { opportunityName, readOpportunity } from '@/review/address';
+import { keepMeasure, saveSetup, unsaveSetup, useSavedSetup } from '@/resources/savedSetups';
+import { type OpportunityName, opportunityName, readOpportunity } from '@/review/address';
 
 import { type MeterValues, setupMeters } from './OpportunityMeters';
 import { forgetAction, saveAction } from './bookmark';
@@ -26,6 +27,8 @@ interface Input {
   readonly opened: string | undefined;
   /** Names it anew in the address, once saved or forgotten. */
   readonly onRename: (opened: string) => void;
+  /** The set-ups the learner saved in this lesson. */
+  readonly saved: readonly SavedSetup[];
   /** The opponent's band in the lesson's counts. */
   readonly band: number | undefined;
   /** The board's moves from the start, which a lesson set-up's meters count from (`guideSetup`). */
@@ -63,13 +66,14 @@ export function useOpenedSetup({
   shipped,
   opened,
   onRename,
+  saved,
   band,
   board,
   found,
 }: Input): OpenedSetup | undefined {
   const ctrl = useController();
-  const learners = useLearnersSetup({ id, shipped, opened, found });
-  const savedHere = useSavedSetups(id);
+  const at = opened === undefined ? undefined : readOpportunity(opened);
+  const learners = useLearnersSetup({ id, shipped, at, found });
   const seed = learners?.setup;
   const measuring = !!seed && !seed.measured;
   const { setup, walked, running, retry } = useSetupMeasure(
@@ -83,7 +87,6 @@ export function useOpenedSetup({
       : undefined,
   );
   const shown = useMemo(() => seed && withMeasure(seed, { setup, walked }), [seed, setup, walked]);
-  const at = opened === undefined ? undefined : readOpportunity(opened);
 
   // A saved set-up's whole measure is kept, in place of the unmeasured save, where it read its
   // lesson's guide: one a reload opened at the start is measured again in the lesson.
@@ -104,7 +107,7 @@ export function useOpenedSetup({
         guide,
         meters: setupMeters(guideSetup(shipped, band, board, guide)),
         bookmark:
-          id && savedHere.some((save) => savedKey(save) === key)
+          id && saved.some((save) => savedKey(save) === key)
             ? forgetAction(() => forget(id))
             : undefined,
         walk: guideWalk(shipped, guide),
@@ -146,7 +149,7 @@ interface LearnersSetup {
 }
 
 /**
- * The learner's own set-up that `opened` names (`opportunityName`), saved or
+ * The learner's own set-up that the opportunity `at` names, saved or
  * found, while the game is where its line leads: in the lesson it names, in
  * another its line picks or still leads to, or at the start, which leads to
  * every lesson of its side. In a lesson its line doesn't lead to, it could be
@@ -155,28 +158,28 @@ interface LearnersSetup {
 function useLearnersSetup({
   id,
   shipped,
-  opened,
+  at,
   found,
-}: Pick<Input, 'id' | 'shipped' | 'opened' | 'found'>): LearnersSetup | undefined {
+}: Pick<Input, 'id' | 'shipped' | 'found'> & {
+  readonly at: OpportunityName | undefined;
+}): LearnersSetup | undefined {
   const index = use(LessonIndexContext);
-  const at = opened === undefined ? undefined : readOpportunity(opened);
-  const saves = useSavedSetups(at?.from === 'saved' ? at.lesson : undefined);
+  const save = useSavedSetup(at?.from === 'saved' ? at : undefined);
   // What the game had here before it left that lesson, or the finder's run stopped listing it.
   const [last, setLast] = useState<LearnersSetup & { readonly opened: string }>();
-  if (opened === undefined || !at?.from) return undefined;
+  // The learner's move enters it: the other side is to move there.
+  if (!at?.from || keyTurn(at.key) === shipped.side) return undefined;
+  const opened = opportunityName(at);
   const before = last?.opened === opened ? last : undefined;
   const inIts = at.lesson === shipped.id;
-  const isIt = (setup: SavedSetup) => savedKey(setup) === at.key;
   const setup =
     at.from === 'saved'
-      ? saves.find(isIt)
-      : ((inIts ? found.find(isIt) : undefined) ?? before?.setup);
+      ? save
+      : ((inIts ? found.find((each) => savedKey(each) === at.key) : undefined) ?? before?.setup);
   if (!setup) return undefined;
-  const { line } = setup;
-  // The learner's move enters it, its line's last.
-  const side = line.length % 2 ? 'white' : 'black';
-  if (side !== shipped.side) return undefined;
-  if (!inIts && id !== undefined && !lessonsAfter(index, side, line).includes(id)) return undefined;
+  const leadsHere =
+    inIts || id === undefined || lessonsAfter(index, shipped.side, setup.line).includes(id);
+  if (!leadsHere) return undefined;
   const lesson = inIts ? shipped : before?.lesson;
   if (setup !== before?.setup || lesson !== before?.lesson) setLast({ opened, setup, lesson });
   return { setup, lesson };
