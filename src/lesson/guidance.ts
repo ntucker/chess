@@ -52,7 +52,7 @@
  *   the learner's turn after them; a move off its sequence, by either side,
  *   ends it at once. With traps hidden, no note that holds a trap shows in
  *   Practice, on any turn.
- * - A cue (src/opportunity/cue.ts: the other side's marked mistake) hides
+ * - A cue (src/lesson/cue.ts: the other side's marked mistake) hides
  *   nothing and tests nothing of its own: the mode does. Explore tells its
  *   three acts beside every hint, from the cue along the line's moves the
  *   game plays (`cueActs`). In Practice the cue is an ordinary learner
@@ -120,7 +120,6 @@
  */
 import { type EngineVerdict, isMistake, type MoveQuality } from '@/analysis/quality';
 import { lastStep, parsePositionKey } from '@/game/replay';
-import { type Acts, type Cue, followedTo, payoffAt } from '@/opportunity/cue';
 import type {
   AnalysisSearch,
   MovesSearch,
@@ -130,6 +129,7 @@ import type {
 import type { Settings } from '@/settings/settings';
 
 import { cached } from './cache';
+import { type Acts, followedTo, payoffAt, type ReachedCue } from './cue';
 import { drawsOnBoard } from './drawings';
 import type { PositionKey, Uci } from './lesson';
 import type { BoardIdea, BoardNote } from './mistakes';
@@ -316,11 +316,11 @@ export interface Guidance {
   readonly acts?: Acts;
   /**
    * In Practice, the cue the learner just answered, found or missed
-   * (`Cue.found`), while it shows as news of that move (`answerShown`).
+   * (`ReachedCue.found`), while it shows as news of that move (`answerShown`).
    */
-  readonly opportunity?: Cue;
+  readonly opportunity?: ReachedCue;
   /**
-   * `opportunity`'s payoff move the learner missed (`Cue.missedPayoff`), and
+   * `opportunity`'s payoff move the learner missed (`ReachedCue.missedPayoff`), and
    * the position it was to be played in, once the board shows the miss.
    */
   readonly missedPayoff?: { readonly key: PositionKey; readonly uci: Uci };
@@ -817,7 +817,7 @@ const ideaTraps = new WeakMap<BoardIdea, Map<PositionKey, MarkedTrap | undefined
  */
 const answeredTrap = (
   view: LessonView,
-  cue: Cue | undefined,
+  cue: ReachedCue | undefined,
   resting: boolean,
 ): MarkedTrap | undefined =>
   cue && resting && !payoffToFind(view, cue)
@@ -829,7 +829,7 @@ const answeredTrap = (
  * on its line: Practice tests that move. Example: after the Berlin's 6.Bc4?
  * Qa5+ 7.Nc3, the learner has 7...Qxe5 to find.
  */
-const payoffToFind = (view: LessonView, cue: Cue): boolean =>
+const payoffToFind = (view: LessonView, cue: ReachedCue): boolean =>
   view.learnerToMove && view.ply <= followedTo(cue) && payoffAt(cue, view.ply) === 'playing';
 
 /** The learner's move among `steps` that punishes the mistake just played, if any. */
@@ -1011,7 +1011,7 @@ const trapWaits = (view: LessonView, { trap, ply }: LandedTrap) =>
   !trap.learnerFalls && learnerMoveAhead(view, ply, trap.moves.length);
 
 /** `learnerMoveAhead` in `cue`'s line, while the game plays it. */
-const cueMoveAhead = (view: LessonView, cue: Cue) =>
+const cueMoveAhead = (view: LessonView, cue: ReachedCue) =>
   view.ply <= followedTo(cue) && learnerMoveAhead(view, cue.ply - 1, cue.line.length);
 
 /** A trap the learner's side can fall into: what "show traps" off hides (an opportunity stays shown). */
@@ -1080,7 +1080,7 @@ export function cueActs(view: LessonView, mode: LessonMode, picking: boolean): A
  * ends the answer's story: the whole line played, or a move off it before
  * then by either side, so a find reads as long as a miss.
  */
-function answerShown(view: LessonView, cue: Cue): boolean {
+function answerShown(view: LessonView, cue: ReachedCue): boolean {
   if (cue.tried === undefined || view.ply <= cue.ply) return false;
   // The game plays a move past the line's moves it follows before its end:
   // off the line, and that move ends the story, a miss or a find off it.
@@ -1089,8 +1089,8 @@ function answerShown(view: LessonView, cue: Cue): boolean {
   return alongLine(view, last, left || cue.followed === cue.line.length);
 }
 
-/** `cue`'s payoff move missed (`Cue.missedPayoff`), once the board shows the miss. */
-function missedPayoff(view: LessonView, cue: Cue): Guidance['missedPayoff'] {
+/** `cue`'s payoff move missed (`ReachedCue.missedPayoff`), once the board shows the miss. */
+function missedPayoff(view: LessonView, cue: ReachedCue): Guidance['missedPayoff'] {
   const at = followedTo(cue);
   return cue.missedPayoff !== undefined && view.ply > at
     ? { key: view.keys[at], uci: cue.line[cue.missedPayoff] }
