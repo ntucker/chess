@@ -53,24 +53,41 @@ export function moveShare(
   return games === undefined || of <= 0 ? undefined : games / of;
 }
 
+/** A move's share in a band, and whether it is Maia's estimate, not a count of games. */
+interface BandShare {
+  readonly share?: number;
+  readonly estimated?: true;
+}
+
 /**
- * Each of `entry`'s moves' share in `band` (`moveShare`), by move: undefined
+ * Each of `entry`'s moves' share in `band` (`moveShare`), by move: none
  * for a move without counts there, and for every move without a band.
  * `entry` is a lesson position or a node of a set-up's lines (`SetupNode`);
  * where fewer than `MIN_GAMES` of the band's games reach it, its moves'
  * shares are Maia's (`LessonMove.estimate`, `SetupMove.estimate`).
  */
-export function bandShare<M extends LessonMove | SetupMove>(
+export function bandShares<M extends LessonMove | SetupMove>(
   entry: (LessonPosition | SetupNode) & { readonly moves: readonly M[] },
   band: number | undefined,
-) {
-  if (band === undefined) return () => undefined;
+): (move: M) => BandShare {
+  if (band === undefined) return () => ({});
   const listed = entry.moves.reduce((sum, move) => sum + (moveGames(move, band) ?? 0), 0);
   const total = positionGames(entry, band);
-  const estimated = thinBy(total);
-  return (move: M) =>
-    (estimated ? move.estimate?.[band] : undefined) ??
-    moveShare(moveGames(move, band), listed, total);
+  const thin = thinBy(total);
+  return (move) => {
+    const estimate = thin ? move.estimate?.[band] : undefined;
+    return estimate === undefined
+      ? { share: moveShare(moveGames(move, band), listed, total) }
+      : { share: estimate, estimated: true };
+  };
+}
+
+/** `bandShares`' numbers alone, for a caller that never says whose they are. */
+export function bandShare<M extends LessonMove | SetupMove>(
+  ...at: Parameters<typeof bandShares<M>>
+) {
+  const shares = bandShares(...at);
+  return (move: M) => shares(move).share;
 }
 
 /**

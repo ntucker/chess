@@ -20,14 +20,20 @@ import { SettingsProvider } from '@/settings/SettingsProvider';
 import { themes } from '@/theme/theme';
 
 import { hidden } from '../hidden.fixture';
-import { OpportunityGuide } from './OpportunityGuide';
+import { type OpenedOpportunity, OpportunityGuide } from './OpportunityGuide';
 import { pointer, press } from './pointing.fixture';
 
 // Its font needs Expo's asset registry too.
-jest.mock('@/components/Icon', () => ({ Icon: () => null }));
+jest.mock('@/components/Icon', () => {
+  const { createElement } = jest.requireActual<typeof import('react')>('react');
+  return { Icon: ({ name }: { name: string }) => createElement('i', { 'data-icon': name }) };
+});
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-type Props = Parameters<typeof OpportunityGuide>[0];
+/** What Explore shows of the guide. */
+type Props = Extract<OpenedOpportunity, { shown: 'all' }>;
+/** What Practice shows of it. */
+type Practiced = Extract<OpenedOpportunity, { shown: 'branches' }>;
 
 /** The Stafford as shipped, its set-ups storing their lines. */
 const STAFFORD = readShippedLesson('stafford');
@@ -46,10 +52,23 @@ const GET_THERE = guideRowPreview(GUIDE);
 const placeAfter = (...sans: string[]) => guidePlace(GUIDE, lineKeys(uciLine(...sans)));
 const AT_SETUP = placeAfter(...BC5);
 const NO_MARKS = new Map<string, Mark>();
+/** The guide in Explore, its rows without families. */
+const EXPLORE: Omit<Props, 'onBack'> = {
+  shown: 'all',
+  guide: GUIDE,
+  meters: {},
+  place: AT_SETUP,
+  marks: NO_MARKS,
+  familyOf: () => undefined,
+  onJump: () => {},
+  onPreview: () => {},
+  onPreviewEnd: () => {},
+};
 
 /**
  * Mounts the guide in the page, where React Native Web listens for presses
- * and focus can go: `show` renders it with `props`, again on each call.
+ * and focus can go: `show` renders it as Explore does, with `props`, or as
+ * Practice does, with its `shown` and `replies`, again on each call.
  */
 function mount() {
   const host = document.createElement('div');
@@ -57,23 +76,22 @@ function mount() {
   const root = createRoot(host);
   return {
     host,
-    show: (props: Partial<Props>) =>
+    show: (
+      props:
+        | Partial<Props>
+        | (Pick<Practiced, 'shown' | 'replies'> & Partial<Pick<Practiced, 'noTrap'>>),
+    ) =>
       act(() =>
         root.render(
           <SilkProvider theme={themes.dark}>
             <SettingsProvider>
               <OpportunityGuide
-                guide={GUIDE}
                 opponent="white"
-                meters={{}}
-                place={AT_SETUP}
-                marks={NO_MARKS}
-                onJump={() => {}}
-                onPreview={() => {}}
-                onPreviewEnd={() => {}}
-                onBack={() => {}}
                 density="comfortable"
-                {...props}
+                onBack={() => {}}
+                {...(props.shown === 'branches'
+                  ? { guide: { key: KEY, entering: GUIDE.entering }, noTrap: false, ...props }
+                  : { ...EXPLORE, ...props })}
               />
             </SettingsProvider>
           </SilkProvider>,
@@ -87,7 +105,10 @@ function mount() {
 }
 
 /** Renders the guide with `props`, hands its host to `inside`, then unmounts it. */
-function render(props: Partial<Props>, inside: (host: HTMLElement) => void = () => {}) {
+function render(
+  props: Parameters<ReturnType<typeof mount>['show']>[0],
+  inside: (host: HTMLElement) => void = () => {},
+) {
   const guide = mount();
   guide.show(props);
   inside(guide.host);
@@ -268,12 +289,12 @@ describe('OpportunityGuide, stepping through a trap family (trap-families, piece
 
   it('draws the guide before its families as Practice gives way to Explore', () => {
     const mounted = mount();
-    mounted.show({ practice: [NC3] });
+    mounted.show({ shown: 'branches', replies: [NC3] });
     expect(drawsFirst(mounted)).toBe(true);
     mounted.unmount();
   });
 
-  it('shows no chip without families, as in Practice', () => {
+  it('shows no chip on a row without a family', () => {
     render({}, (host) => expect(chipIn(host)).toBeNull());
   });
 });
@@ -324,13 +345,15 @@ describe('OpportunityGuide, played move by move', () => {
 });
 
 describe('OpportunityGuide, in Practice (plan, piece 9)', () => {
-  const branches = GUIDE.replies.filter(({ move }) => move.san !== 'Nc3');
   const h3 = GUIDE.replies.find(({ move }) => move.san === 'h3')!;
   const marks = new Map<string, Mark>([[h3.id, 'passed']]);
+  const branches = GUIDE.replies
+    .filter(({ move }) => move.san !== 'Nc3')
+    .map(({ id, move, share }) => ({ id, move, share, mark: marks.get(id) }));
   const METERS = { share: 0.77 };
 
   it("lists the branches to pass with their marks, and none of the learner's answers", () => {
-    render({ practice: branches, marks, meters: METERS }, (host) => {
+    render({ shown: 'branches', replies: branches }, (host) => {
       const labels = [...host.querySelectorAll('[aria-label]')].map((row) =>
         row.getAttribute('aria-label'),
       );
@@ -346,11 +369,29 @@ describe('OpportunityGuide, in Practice (plan, piece 9)', () => {
       expect(text).toContain('5…Bc5');
       expect(text).not.toContain(GUIDE.name!);
       expect(text).not.toContain(GUIDE.idea!.text);
-      expect(text).not.toContain('77%');
+      expect(host.querySelector('[role="progressbar"]')).toBeNull();
       expect(host.querySelector('[role="heading"]')?.getAttribute('aria-label')).toBe(
         'Opportunity, 5…Bc5',
       );
     });
+  });
+
+  it("draws a passed branch's mark, and keeps its column in every row only then", () => {
+    /** 6.Bg5's row, which has no mark, and the marks drawn. */
+    const drawn = (replies: typeof branches) => {
+      const guide = mount();
+      guide.show({ shown: 'branches', replies });
+      const shown = {
+        marks: guide.host.querySelectorAll('[data-icon="checkmark-circle"]').length,
+        bg5: guide.host.querySelector('[aria-label^="6.Bg5"]')!.querySelectorAll('*').length,
+      };
+      guide.unmount();
+      return shown;
+    };
+    const marked = drawn(branches);
+    const unmarked = drawn(branches.map((reply) => ({ ...reply, mark: undefined })));
+    expect([marked.marks, unmarked.marks]).toEqual([1, 0]);
+    expect(marked.bg5).toBe(unmarked.bg5 + 1);
   });
 
   it('shows its name, meters and idea outside Practice', () => {
@@ -358,15 +399,18 @@ describe('OpportunityGuide, in Practice (plan, piece 9)', () => {
       const text = host.textContent ?? '';
       expect(text).toContain(GUIDE.name!);
       expect(text).toContain('77%');
+      expect(host.querySelector('[role="progressbar"]')).not.toBeNull();
       expect(text).toContain(GUIDE.idea!.text);
     });
   });
 
   it('says a set-up its measure found no trap in is none, in either mode', () => {
     const NO_TRAP = 'No trap found on a closer look.';
-    const guide = { ...GUIDE, replies: [], cause: undefined };
-    for (const practice of [undefined, []])
-      render({ guide, practice }, (host) => {
+    for (const props of [
+      { guide: { ...GUIDE, replies: [], cause: undefined } },
+      { shown: 'branches', replies: [], noTrap: true },
+    ] as const)
+      render(props, (host) => {
         expect(host.textContent).toContain(NO_TRAP);
       });
     render({ guide: { ...GUIDE, cause: undefined } }, (host) => {

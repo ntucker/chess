@@ -7,8 +7,9 @@ import { createRoot } from 'react-dom/client';
 
 import type { EngineVerdict } from '@/analysis/quality';
 import { NO_CHANGE } from '@/evaluation/evaluation';
-import type { TrapStep } from '@/lesson/opportunityGuide';
+import { isCountedMistake, type TrapStep } from '@/lesson/opportunityGuide';
 import type { Candidate } from '@/lesson/select';
+import { sourceShares } from '@/opportunity/saved';
 import { SettingsProvider } from '@/settings/SettingsProvider';
 import type { Density } from '@/theme/Narrow';
 import { themes } from '@/theme/theme';
@@ -313,7 +314,13 @@ describe('CandidateList', () => {
     /** The row's label, and whether its text shows each of `shown`. */
     const stepped = (step: TrapStep, shown: string[], density: Density = 'comfortable') =>
       render(
-        { candidates: [COMMON], rare: [], steps: new Map([['g1f3', step]]), density },
+        {
+          candidates: [COMMON],
+          rare: [],
+          steps: new Map([['g1f3', step]]),
+          opportunities: new Set(isCountedMistake(step) ? ['g1f3'] : []),
+          density,
+        },
         (host) => {
           const row = host.querySelector('[role="button"]')!;
           return [
@@ -458,15 +465,22 @@ describe('CandidateList', () => {
 
   it("names a saved guide's own source where only its shares show", () => {
     const counted = 'Percentages: the lesson’s games.';
-    const estimated = 'Estimates: Maia’s guess.';
+    const source = { from: 'maia', rating: 1500 } as const;
+    const estimated = sourceShares(source);
     const tipsIn = (element: Element) =>
       [counted, estimated].filter((tip) => element.innerHTML.includes(tip));
     const read = <T,>(props: Props, at: (host: HTMLElement) => T) =>
-      render({ shareTip: counted, replyShareTip: estimated, rare: [], ...props }, at);
+      render({ shareTip: counted, rare: [], ...props }, at);
     const tipped = (props: Props) => read(props, tipsIn);
     const rowTips = (props: Props) =>
       read(props, (host) => [...host.querySelectorAll('[role="button"]')].map(tipsIn));
-    const reply = { kind: 'reply', share: 0.05, mates: false, best: false } as const;
+    const reply = {
+      kind: 'reply',
+      share: 0.05,
+      sharedBy: source,
+      mates: false,
+      best: false,
+    } as const;
     expect(tipped({ candidates: [COMMON], steps: new Map([['g1f3', reply]]) })).toEqual([
       estimated,
     ]);

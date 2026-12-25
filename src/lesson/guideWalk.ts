@@ -9,6 +9,7 @@ import type { Chess } from 'chessops/chess';
 
 import { lastStep, parsePosition, playMove, positionKey, readPositionKey } from '@/game/replay';
 import { sameTraps } from '@/opportunity/families';
+import type { Mark } from '@/progress/progress';
 
 import { cached } from './cache';
 import { cleanLineEnds, cleanMistakes, countedReplies } from './cleanRun';
@@ -243,15 +244,27 @@ function buildWalk(
   return withPlayedLines({ ...lesson, positions, walk: { of: lesson, id } });
 }
 
+/** What Practice may know of a guide's reply: not its cost, its answer or the lines after it, which give the trap away. */
+export interface Branch extends Pick<GuideReply, 'id' | 'move' | 'share'> {
+  /** Its progress mark, if any. */
+  readonly mark?: Mark;
+}
+
 /**
- * The replies at `guide`'s set-up a Practice run passes, each with a mark:
- * those that count (`countedReplies`) in its `walk`, in the
- * guide's order. Example: after 5.d3 Bc5, 6.Be2, 6.h3, 6.Bg5 and 6.Be3, not
- * 6.Nc3 (7% of all games).
+ * The replies at `guide`'s set-up a Practice run passes, each with its mark
+ * in the guide's `marks` (`guideMarks`): those that count (`countedReplies`)
+ * in its `walk`, in the guide's order. Example: after 5.d3 Bc5, 6.Be2, 6.h3,
+ * 6.Bg5 and 6.Be3, not 6.Nc3 (7% of all games).
  */
-export function countedBranches(walk: Lesson, guide: OpportunityGuide): readonly GuideReply[] {
+export function countedBranches(
+  walk: Lesson,
+  guide: OpportunityGuide,
+  marks: ReadonlyMap<string, Mark>,
+): readonly Branch[] {
   const counted = new Set(countedReplies(walk.positions[guide.key]).map(({ uci }) => uci));
-  return guide.replies.filter(({ move }) => counted.has(move.uci));
+  return guide.replies
+    .filter(({ move }) => counted.has(move.uci))
+    .map(({ id, move, share }) => ({ id, move, share, mark: marks.get(id) }));
 }
 
 /**

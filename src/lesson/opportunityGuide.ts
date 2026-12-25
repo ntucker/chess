@@ -24,6 +24,7 @@ import {
 } from '@/game/replay';
 
 import type { OurTurn, TheirTurn } from '@/opportunity/lines';
+import type { ReplySource } from '@/opportunity/walk';
 
 import { cached } from './cache';
 import type { ReachedCue } from './cue';
@@ -47,9 +48,9 @@ import {
   type SetupOpportunity,
 } from './opportunities';
 import { withoutTrapAt } from './mistakes';
-import { guideMove, lineKeys } from './select';
+import { estimatedBy, guideMove, lineKeys } from './select';
 import { setupTree } from './setupTree';
-import { bandShare } from './share';
+import { bandShare, bandShares } from './share';
 import type { GuideRowPreview } from './view';
 
 /** A move of the guide as the scoresheet names it: `ply` 1 is White's first move. */
@@ -75,6 +76,8 @@ export interface GuideReply {
   readonly move: GuideMove;
   /** Its share of the band's games where it is played, where counted. */
   readonly share?: number;
+  /** Whose replies `share` counts or estimates, where not the lesson's games (`ShareSources`). */
+  readonly sharedBy?: ReplySource;
   /** What it gives away, where it is a mistake. */
   readonly cost?: number;
   /** The set-up's best defence: the first line of its full search, the one reply whose stored node keeps that search's `bestPlay`. */
@@ -149,6 +152,8 @@ export interface GuideLine {
   readonly uci: Uci;
   /** Its share of the games where it is played, where counted. */
   readonly share?: number;
+  /** `share` is an estimate, standing in where too few games reach the position to count it. */
+  readonly estimated?: true;
   /** What it gives away, where it is a mistake. */
   readonly cost?: number;
   /** The set-up's best defence: at the set-up only. */
@@ -165,8 +170,14 @@ export interface GuideLine {
   readonly then?: GuideLines;
 }
 
+/** Whose replies a guide's lines count, where not the lesson's games, and whose estimate stands in for them (`GuideLine.estimated`). */
+interface ShareSources {
+  readonly counted?: ReplySource;
+  readonly estimated?: ReplySource;
+}
+
 /** What a guide is called: its set-up's name, like "Pin that backfires", else its entering move, "5…Bc5". */
-export const guideName = ({ name, entering }: OpportunityGuide) =>
+export const guideName = ({ name, entering }: Pick<GuideOutline, 'name' | 'entering'>) =>
   name ?? shownMove(entering.san, entering.ply);
 
 /**
@@ -225,7 +236,7 @@ function fromSetup<Built extends GuideOutline>(
   lesson: Lesson,
   key: PositionKey,
   band: number | undefined,
-  build: (start: string, line: readonly Uci[], lines: GuideLines, before?: number) => Built,
+  build: (...from: Parameters<typeof guideOf>) => Built,
 ): Built | undefined {
   const setup = lesson.positions[key]?.setup;
   const lines = setupTree(lesson, key);
@@ -241,6 +252,7 @@ function fromSetup<Built extends GuideOutline>(
       line,
       withDefence(bandLines(lines, band), defence),
       beforeShare(lesson, line, band),
+      { estimated: estimatedBy(lesson, band) },
     ),
     name: setup.name,
     idea: setup.idea,
@@ -260,16 +272,17 @@ export const holdsMistake = (lines: GuideLines) => lines.some(({ cost }) => cost
 
 /**
  * A lesson's set-up's lines (`setupTree`: its stored lines, each nested
- * set-up's own below it) read in `band`: each reply's share there.
+ * set-up's own below it) read in `band`: each reply's share there
+ * (`bandShares`).
  */
 export function bandLines(node: SetupNode, band: number | undefined): GuideLines {
-  const share = bandShare(node, band);
+  const share = bandShares(node, band);
   return node.moves.map((move) => {
     const ours = move.then;
     const [answer] = ours?.moves ?? [];
     return {
       uci: move.uci,
-      share: share(move),
+      ...share(move),
       cost: move.cost,
       answer: answer?.uci,
       end: ours?.end,
@@ -299,7 +312,13 @@ function withDefence(lines: GuideLines, defence: Uci | undefined): GuideLines {
 
 const theirLines = (turn: TheirTurn): GuideLines =>
   'replies' in turn
-    ? turn.replies.map(({ uci, share, cost, then }) => ({ uci, share, cost, ...ourLine(then) }))
+    ? turn.replies.map(({ uci, share, estimated, cost, then }) => ({
+        uci,
+        share,
+        estimated,
+        cost,
+        ...ourLine(then),
+      }))
     : [];
 
 /** The learner's turn `turn` as the rest of the reply's line: its answer, how it ends, the replies after. */
@@ -318,18 +337,20 @@ function ourLine(turn: OurTurn): Pick<GuideLine, 'answer' | 'end' | 'then'> {
 /**
  * The guide of the set-up `line` (moves from `start`, the learner's entering
  * move last) enters, from its `lines`; `before` is the share of the
- * opponent's move before the entering move, where known. The replies at each
- * position go most played first, then in the order given (`replyRows`).
+ * opponent's move before the entering move, where known, and `sources` whose
+ * the lines' shares are. The replies at each position go most played first,
+ * then in the order given (`replyRows`).
  */
 export function guideOf(
   start: string,
   line: readonly Uci[],
   lines: GuideLines,
   before?: number,
+  sources: ShareSources = {},
 ): OpportunityGuide {
   const { pos, enteringAt, way } = wayIn(start, line, before);
   const rows = replyRows(lines, () => pos);
-  const replies = rows.map((row) => replyOf(row, pos.clone(), line.length, []));
+  const replies = rows.map((row) => replyOf(row, pos.clone(), line.length, [], sources));
   return { ...way, enteringAt, replies, ...readRows(rows, (at) => replies[at]) };
 }
 
@@ -515,7 +536,13 @@ function rowMoves(line: GuideLine, pos: Chess, ply: number) {
 }
 
 /** `row`, a reply played at `pos` (`ply` moves into the game), as a row of the tree. Plays on `pos`. */
-function replyOf(row: ReplyRow, pos: Chess, ply: number, path: readonly Uci[]): GuideReply {
+function replyOf(
+  row: ReplyRow,
+  pos: Chess,
+  ply: number,
+  path: readonly Uci[],
+  sources: ShareSources,
+): GuideReply {
   const { line } = row;
   const { move, after, answer } = rowMoves(line, pos, ply);
   const through = [...path, line.uci, ...(answer ? [answer.uci] : [])];
@@ -524,6 +551,7 @@ function replyOf(row: ReplyRow, pos: Chess, ply: number, path: readonly Uci[]): 
     path: through,
     move,
     share: line.share,
+    sharedBy: line.estimated ? sources.estimated : sources.counted,
     cost: line.cost,
     best: !!line.best,
     after,
@@ -531,7 +559,7 @@ function replyOf(row: ReplyRow, pos: Chess, ply: number, path: readonly Uci[]): 
     next: answer ? positionKey(pos) : after,
     end: row.end(),
     setsUp: setsUp(line),
-    replies: row.shown().map((reply) => replyOf(reply, pos.clone(), ply + 2, through)),
+    replies: row.shown().map((reply) => replyOf(reply, pos.clone(), ply + 2, through, sources)),
   };
 }
 
@@ -574,6 +602,8 @@ export type TrapStep =
   | {
       readonly kind: 'reply';
       readonly share?: number;
+      /** Whose replies `share` counts or estimates, where not the lesson's games (`ShareSources`). */
+      readonly sharedBy?: ReplySource;
       readonly cost?: number;
       readonly mates: boolean;
       readonly best: boolean;
@@ -627,8 +657,9 @@ export function guidePlace(
     if (!steps.has(uci)) steps.set(uci, value);
   };
   const replyStep = (rows: readonly GuideReply[]) => {
-    for (const { move, share, cost, end, best, answer } of rows) {
-      keepFirst(move.uci, { kind: 'reply', share, cost, mates: end === 'mate', best, answer });
+    for (const { move, share, sharedBy, cost, end, best, answer } of rows) {
+      const mates = end === 'mate';
+      keepFirst(move.uci, { kind: 'reply', share, sharedBy, cost, mates, best, answer });
     }
   };
   if (here === guide.enteringAt && guide.cause) keepFirst(guide.entering.uci, { kind: 'enters' });

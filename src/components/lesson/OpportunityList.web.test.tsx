@@ -20,14 +20,14 @@ import { positionHash, UNTOUCHED } from '@/progress/progress';
 import { SettingsProvider } from '@/settings/SettingsProvider';
 import { themes } from '@/theme/theme';
 
-import { STOPPED_SHORT } from './OpportunityGuide';
+import { type OpenedOpportunity, STOPPED_SHORT } from './OpportunityGuide';
 import {
   type FinderProps,
   type OpenOpportunity,
   OpportunityPlaceholder,
   type SavedProps,
 } from './OpportunityList';
-import { type OpenedOpportunity, OpportunityPanel } from './OpportunityPanel';
+import { OpportunityPanel } from './OpportunityPanel';
 import { pointer, press } from './pointing.fixture';
 
 // Its font needs Expo's asset registry too.
@@ -46,6 +46,8 @@ const BAND = 2;
 const BOARD = uciLine('e4', 'e5', 'Nf3', 'Nf6', 'Nxe5', 'Nc6');
 
 type Props = Parameters<typeof OpportunityPanel>[0];
+/** An opened guide as Explore shows it. */
+type OpenedGuide = Extract<OpenedOpportunity, { shown: 'all' }>;
 
 /** A set-up estimate run from the board's position and done, with nothing found. */
 const DONE: FinderProps = {
@@ -274,6 +276,28 @@ describe('OpportunityList', () => {
     expect(onOpen).toHaveBeenCalledWith(ranked[0].line.slice(0, -1), ranked[0].key);
   });
 
+  it("opens a mistake's row at the position it leads to, and opens or forgets a save of its set-up", () => {
+    const line = uciLine('e4', 'e5');
+    const { setups, mistakes } = lessonOpportunities(STAFFORD, BAND, line);
+    const [mistake] = mistakes;
+    const onOpen = jest.fn<OpenOpportunity>();
+    render({ line, onOpen }, (host) => act(() => rowsIn(host)[setups.length].click()));
+    expect(onOpen).toHaveBeenCalledWith(mistake.line, mistake.next);
+    const onUnsave = jest.fn();
+    const save: SavedSetup = {
+      ...SAVED,
+      line: mistake.line.slice(0, -1),
+      lines: [{ uci: mistake.move.uci, cost: 0.3 }],
+    };
+    const onGuide = jest.fn<Props['onGuide']>();
+    render({ line, saved: { setups: [save], onUnsave }, onGuide }, (host) => {
+      act(() => bookmarksIn(host, UNSAVE_TIP)[0].click());
+      act(() => rowsIn(host)[setups.length].click());
+    });
+    expect(onUnsave).toHaveBeenCalledWith(mistake.key);
+    expect(onGuide).toHaveBeenCalledWith(mistake.key, 'saved');
+  });
+
   it('previews a row while a mouse or focus is in the list, but not under a moving finger', () => {
     const onPreview = jest.fn<(setup: SetupPreview) => void>();
     const onPreviewEnd = jest.fn<() => void>();
@@ -485,6 +509,7 @@ describe('OpportunityList', () => {
     const counted = text({ finder: { ...DONE, source: { from: 'lichess', band: 1400 } } });
     expect(counted).toContain('lichess 1400–1599');
     expect(counted).toContain('Counted: how often lichess players rated 1400–1599');
+    expect(counted).toContain('Where too few games reach a position, Maia 1500 estimates them.');
   });
 
   it('says when the search stopped short, and retries it from the button', () => {
@@ -609,13 +634,15 @@ describe('a set-up with stored lines (plan, piece 6)', () => {
   });
 
   it("shows the opened set-up's guide in the list's place: get there, then every reply", () => {
-    const onJump = jest.fn<OpenedOpportunity['onJump']>();
+    const onJump = jest.fn<OpenedGuide['onJump']>();
     const onBack = jest.fn();
-    const opened: OpenedOpportunity = {
+    const opened: OpenedGuide = {
+      shown: 'all',
       guide: opportunityGuide(GUIDED, key, BAND)!,
       meters: {},
       place: guidePlace(opportunityGuide(GUIDED, key, BAND)!, [key]),
       marks: new Map(),
+      familyOf: () => undefined,
       onJump,
       onPreview: () => {},
       onPreviewEnd: () => {},
@@ -649,7 +676,8 @@ describe('a set-up with stored lines (plan, piece 6)', () => {
     /** Opens `shown`: whether its row `label` is drawn by the time a family is asked for. */
     const drawsFirst = (shown: typeof guide, label: string) => {
       let drawn: boolean | undefined;
-      const opened: OpenedOpportunity = {
+      const opened: OpenedGuide = {
+        shown: 'all',
         guide: shown,
         meters: {},
         place: guidePlace(shown, [shown.key]),

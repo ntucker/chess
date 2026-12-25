@@ -1,7 +1,6 @@
 import { useController, useDLE } from '@data-client/react';
 import { type ComponentProps, use, useMemo, useReducer, useState } from 'react';
 
-import type { HeadlineProps } from '@/components/GameStatus';
 import type { Header } from '@/components/Header';
 import { usePushUnlessNavigating } from '@/components/navigation';
 import type { ScoresheetReview } from '@/components/ReviewLinks';
@@ -10,6 +9,7 @@ import type { Scoresheet } from '@/components/Scoresheet';
 import type { ScoresheetOpener } from '@/components/ScoresheetPage';
 import { sideNames } from '@/components/review/reviewView';
 import type { BoardColumn } from '@/components/Stage';
+import type { HeadlineProps } from '@/components/StatusHeadline';
 import { gameLink, type GameLinkTarget } from '@/game/origin';
 import { type Color, colorName, opposite, sanAt } from '@/game/replay';
 import { type GameStore, useShownLine } from '@/game/useGame';
@@ -40,7 +40,7 @@ import {
 import { useListShares } from '@/lichess/useListShares';
 import { rowFamily } from '@/opportunity/families';
 import { MAIA_RATINGS } from '@/maia/ratings';
-import { estimatedSetup, sourceShares, playedLesson } from '@/opportunity/saved';
+import { estimatedSetup, playedLesson } from '@/opportunity/saved';
 import { useSetupFinder } from '@/opportunity/useFinder';
 import type { ReplySource } from '@/opportunity/walk';
 import { describeOpponent, isMaia, type Opponent } from '@/opponent/opponent';
@@ -374,7 +374,6 @@ export function useLessonScreen({
   const moves: LessonScreenModel['moves'] = listed
     ? {
         ...listed,
-        replyShareTip: openedSetup?.source && sourceShares(openedSetup.source),
         live,
         rareShown,
         onShowRare: showRare,
@@ -412,6 +411,8 @@ export function useLessonScreen({
     pastGuide && listsTopMoves(view, mode) && !ideaCard && !game.error
       ? { title: pastGuide, detail: headline.detail }
       : null;
+  const openedMarks =
+    walk && openedSetup ? guideMarks(walk, walkProgress, openedSetup.guide) : NO_MARKS;
 
   return {
     title: `${lesson.title} · Opening Night`,
@@ -517,21 +518,30 @@ export function useLessonScreen({
           onGuide: openGuide,
           opened: openedSetup &&
             place && {
-              ...openedSetup,
-              place,
-              marks: walk ? guideMarks(walk, walkProgress, openedSetup.guide) : NO_MARKS,
-              practice:
-                shown === 'branches' && walk ? countedBranches(walk, openedSetup.guide) : undefined,
-              // Practice tests the trap, so its family chips, which give the answer away, wait for Explore.
-              familyOf:
-                shown === 'all'
-                  ? (reply) => rowFamily(shipped, band, openedSetup.guide, reply)
-                  : undefined,
-              onJump: (path) => jumpTo(store, openedSetup.guide, path),
-              previewed: previewedGuideRow(guidance.preview),
-              onPreview: pointOpportunity,
-              onPreviewEnd: leave,
+              bookmark: openedSetup.bookmark,
+              measure: openedSetup.measure,
               onBack: closeOpportunity,
+              ...(shown === 'all'
+                ? {
+                    shown,
+                    guide: openedSetup.guide,
+                    marks: openedMarks,
+                    meters: openedSetup.meters,
+                    place,
+                    familyOf: (reply) => rowFamily(shipped, band, openedSetup.guide, reply),
+                    onJump: (path) => jumpTo(store, openedSetup.guide, path),
+                    previewed: previewedGuideRow(guidance.preview),
+                    onPreview: pointOpportunity,
+                    onPreviewEnd: leave,
+                  }
+                : // Only a guide with a walk shows its branches (`opportunitiesShown`).
+                  {
+                    shown,
+                    // Its name and idea would give the trap away.
+                    guide: { key: openedSetup.guide.key, entering: openedSetup.guide.entering },
+                    replies: countedBranches(walk!, openedSetup.guide, openedMarks),
+                    noTrap: !openedSetup.guide.cause,
+                  }),
             },
           previewed: previewedSetup(guidance.preview),
           onPreview: pointOpportunity,

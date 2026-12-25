@@ -11,6 +11,7 @@ import type { AnalysisLine } from '@/evaluation/evaluation';
 import { parsePositionKey, playLine, playMove, positionKey } from '@/game/replay';
 import { bandRatings, RATING_BANDS } from '@/lichess/explorer';
 import { describeOpponent, isMaia, type Opponent } from '@/opponent/opponent';
+import { estimateSource, type ReplySource } from '@/opportunity/walk';
 import { listed } from '@/words';
 
 import {
@@ -26,7 +27,7 @@ import {
   type VariationId,
 } from './lesson';
 import { guideKnows, impliedEnds } from './impliedEnds';
-import { bandShare } from './share';
+import { bandShare, bandShares } from './share';
 
 /**
  * The guide's entry at `key` when it has moves there (the position is inside
@@ -60,6 +61,8 @@ export interface Candidate {
    * undefined when the band has no games for this move or for any of them.
    */
   readonly share?: number;
+  /** Whose replies `share` estimates, where it isn't a count of the band's games (`estimatedBy`). */
+  readonly sharedBy?: ReplySource;
   /**
    * An opponent's move played under `RARE_SHARE` of the time, in a long list
    * (see `rareLast`): the list shows it only when asked, and the board's
@@ -115,12 +118,19 @@ export function candidates(
   const pos = entry && parsePositionKey(key);
   if (!entry || !pos) return [];
 
-  const share = bandShare(entry, band);
+  const shareOf = bandShares(entry, band);
+  const maia = estimatedBy(lesson, band);
   const rows = entry.moves.map((move): Candidate => {
     const row = candidateRow(pos, move);
     // checkLesson proves every guide move legal, so this is a broken file.
     if (!row) throw new Error(`Guide move ${move.uci} is illegal in ${key}`);
-    return { ...row, variation: guideMoveVariation(lesson, entry, row.next), share: share(move) };
+    const { share, estimated } = shareOf(move);
+    return {
+      ...row,
+      variation: guideMoveVariation(lesson, entry, row.next),
+      share,
+      sharedBy: estimated && maia,
+    };
   });
   // Shares at one position share a denominator, so this is by count. Array.sort is stable, so
   // equal counts keep the file's order.
@@ -246,6 +256,19 @@ export const explorerBand = (opponent: Opponent) =>
 export function opponentBand(lesson: Lesson, opponent: Opponent): number | undefined {
   if (!lesson.popularity) return undefined;
   return ratingBandIndex(lesson.popularity.ratingBands, describeOpponent(opponent).rating);
+}
+
+/**
+ * Whose estimate stands in where too few of `band`'s games reach a position
+ * (`BandShare.estimated`), as the finder's (`estimateSource`). The players whose
+ * games are counted elsewhere are `shareSource`'s.
+ */
+export function estimatedBy(
+  { popularity }: Pick<Lesson, 'popularity'>,
+  band: number | undefined,
+): ReplySource | undefined {
+  const lowest = band === undefined ? undefined : popularity?.ratingBands[band];
+  return lowest === undefined ? undefined : estimateSource({ from: 'lichess', band: lowest });
 }
 
 /**

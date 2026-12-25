@@ -69,7 +69,7 @@
   /*
    * The CSS twin of narrow.ts's `visuallyHidden`, for a narrow page only.
    * Out of sight but still read by screen readers, such as a headline that
-   * only repeats whose move it is (GameStatus.tsx): the name bars show it, but
+   * only repeats whose move it is (StatusHeadline.tsx): the name bars show it, but
    * screen readers hear it only from the headline.
    */
   :root [data-narrow='wide-only-spoken'] {

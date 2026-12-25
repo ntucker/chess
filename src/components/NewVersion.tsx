@@ -3,8 +3,8 @@ import { Button, Stack } from '@reactive/silk-native';
 import { use } from 'react';
 import { StyleSheet } from 'react-native';
 
-import { StatusHeadline } from '@/components/GameStatus';
 import { BoardColumnPlaceholder, Stage } from '@/components/Stage';
+import { StatusHeadline } from '@/components/StatusHeadline';
 import { explainLoadFailure, NEW_VERSION, NewVersionError } from '@/files/newVersion';
 import { reload, reloadHome } from '@/files/reload';
 

@@ -1,0 +1,241 @@
+import { describe, expect, it } from '@jest/globals';
+
+import { lineSans } from '@/game/replay';
+import { type SavedSetup, savedKey } from '@/opportunity/saved';
+import { positionHash, UNTOUCHED } from '@/progress/progress';
+
+import type { Lesson } from './lesson';
+import { keyAfter, readShippedLesson, uci, uciLine } from './lesson.fixture';
+import { lessonOpportunities } from './opportunities';
+import { BC5, START, withoutStoredLines } from './opportunityGuide.fixture';
+import {
+  type LessonRow,
+  lessonRows,
+  opportunityRows,
+  type OpportunityRow,
+} from './opportunityList';
+
+/** The Stafford, its set-ups storing the lines their guides read. */
+const GUIDED = readShippedLesson('stafford');
+/** The same with none stored: rows without guides. */
+const UNGUIDED = withoutStoredLines(GUIDED);
+const BAND = 2;
+const BOARD = uciLine(...START);
+const BC5_KEY = keyAfter(...BC5);
+
+const rowsOf = (lesson = UNGUIDED, line = BOARD) => lessonRows(lesson, BAND, line, UNTOUCHED);
+
+const MAIA = { from: 'maia', rating: 1500 } as const;
+const LICHESS = { from: 'lichess', band: 1400 } as const;
+
+/** A set-up of the learner's own that `sans` enters, where the opponent errs with `mistake`. */
+const own = (
+  sans: string[],
+  mistake: string,
+  { source = MAIA, reach = 0.1 }: Partial<SavedSetup> = {},
+): SavedSetup => ({
+  line: uciLine(...sans),
+  source,
+  reach,
+  trapped: 0.2,
+  gain: 0.1,
+  lines: [{ uci: uci(...sans, mistake), share: 0.2, cost: 0.3 }],
+  measured: false,
+});
+
+/** 5.d3 Bc5, which the Stafford lists too. */
+const LISTED = own(BC5, 'Bg5');
+/** Set-ups the Stafford has no row for. */
+const QD4 = own([...START, 'd3', 'Bc5', 'Be2', 'Qd4'], 'O-O');
+const BE7 = own([...START, 'd3', 'Be7'], 'Bg5');
+const BD6 = own([...START, 'd3', 'Bd6'], 'Bg5', { source: LICHESS });
+
+/** Each row's move, "own" set-up and what a press opens: a guide's `from`, or the game. */
+const brief = (row: OpportunityRow) => [
+  row.move,
+  row.own?.from,
+  row.press.opens === 'guide' ? `guide ${row.press.from}` : 'game',
+];
+/** A row's move, and the last move its press plays, by name. */
+const played = ({ move, press }: OpportunityRow) => [
+  move,
+  press.opens === 'game' && lineSans(press.line).at(-1),
+];
+const at = (rows: readonly LessonRow[], key: string) => rows.find((row) => row.key === key)!;
+
+describe('lessonRows', () => {
+  it('lists the set-ups, then the mistakes no set-up holds, in the order they rank', () => {
+    const board = uciLine('e4', 'e5');
+    const { setups, mistakes } = lessonOpportunities(UNGUIDED, BAND, board);
+    expect(setups.length * mistakes.length).toBeGreaterThan(0);
+    const rows = rowsOf(UNGUIDED, board);
+    expect(rows.map(({ key }) => key)).toEqual([
+      ...setups.map(({ key }) => key),
+      ...mistakes.map(({ next }) => next),
+    ]);
+    // The first of each: a press plays up to the set-up's entering move, and through the mistake.
+    expect([rows[0], rows[setups.length]].map(played)).toEqual([
+      ['6...Ng4', 'Bc4'],
+      ['7.O-O', 'O-O'],
+    ]);
+  });
+
+  it('names a row by its mistake, else says the moves before its move', () => {
+    const board = uciLine('e4', 'e5');
+    const said = (lesson: Lesson) =>
+      rowsOf(lesson, board).map(({ name, leadIn }) => name ?? leadIn);
+    for (const words of said(UNGUIDED)) expect(words).toMatch(/^after \d+\./);
+    const named: Lesson = {
+      ...UNGUIDED,
+      positions: Object.fromEntries(
+        Object.entries(UNGUIDED.positions).map(([key, entry]) => [
+          key,
+          {
+            ...entry,
+            moves: entry.moves.map((move) =>
+              move.mistake ? { ...move, mistake: { ...move.mistake, name: 'Trap' } } : move,
+            ),
+          },
+        ]),
+      ),
+    };
+    expect(new Set(said(named))).toEqual(new Set(['Trap']));
+    for (const { leadIn } of rowsOf(named, board)) expect(leadIn).toBeUndefined();
+  });
+
+  it("previews a guided row as its guide's cause, with its idea, not as the likeliest mistake", () => {
+    const { setups } = lessonOpportunities(GUIDED, BAND, BOARD);
+    const rows = rowsOf(GUIDED).flatMap((row) => [row, ...row.nested]);
+    const guided = rows.filter(({ outline }) => outline?.cause);
+    for (const { setup, outline } of guided)
+      expect(setup).toMatchObject({
+        mistake: outline!.cause!.reply.move.uci,
+        ...(outline!.idea?.ideas && { ideas: outline!.idea.ideas }),
+      });
+    expect(guided.some(({ setup }) => setup.ideas)).toBe(true);
+    const likeliest = new Map(setups.map(({ key, cues }) => [key, cues[0].move.uci]));
+    expect(guided.some(({ key, setup }) => setup.mistake !== likeliest.get(key))).toBe(true);
+  });
+
+  it('marks its set-ups and its mistakes', () => {
+    const board = uciLine('e4', 'e5');
+    const { setups, mistakes } = lessonOpportunities(UNGUIDED, BAND, board);
+    const [[setup], [mistake]] = [setups, mistakes];
+    const seen = [setup.key, mistake.next].map(positionHash);
+    const rows = lessonRows(UNGUIDED, BAND, board, { ...UNTOUCHED, seen });
+    expect([at(rows, setup.key), at(rows, mistake.next)].map(({ mark }) => mark)).toEqual([
+      'seen',
+      'seen',
+    ]);
+  });
+
+  it('opens the guide of a set-up that stores its lines, over those further down it', () => {
+    const rows = rowsOf(GUIDED);
+    const row = at(rows, BC5_KEY);
+    expect(row).toMatchObject({ move: '5...Bc5', press: { opens: 'guide' } });
+    const listed = new Set(
+      lessonOpportunities(GUIDED, BAND, BOARD).setups.map((setup) => setup.key),
+    );
+    const nested = row.outline!.nested;
+    expect(row.nested.map(({ key }) => key)).toEqual(nested.filter((key) => listed.has(key)));
+    expect(row.further).toBe(nested.filter((key) => !listed.has(key)).length);
+    expect(row.nested.length * row.further).toBeGreaterThan(0);
+    // Set in under one row, a set-up has no other.
+    const keys = rows.flatMap((each) => [each, ...each.nested]).map(({ key }) => key);
+    expect(new Set(keys).size).toBe(keys.length);
+  });
+});
+
+describe('opportunityRows', () => {
+  it("lists only the lesson's rows where nothing is saved or found", () => {
+    const lesson = rowsOf(GUIDED);
+    expect(opportunityRows(lesson, [], [])).toEqual({ lesson, saved: [], found: [] });
+  });
+
+  it('lists a set-up both saved and found with the saved ones, each source apart', () => {
+    const best = own([...START, 'd3', 'Bg4'], 'Bg5', { reach: 0.5 });
+    const { saved, found } = opportunityRows([], [QD4, best, BD6], [QD4, BE7, LISTED]);
+    expect(saved.map(({ source, rows }) => [source, rows.map(brief)])).toEqual([
+      [LICHESS, [['5...Bd6', 'saved', 'guide saved']]],
+      [
+        MAIA,
+        [
+          ['5...Bg4', 'saved', 'guide saved'],
+          ['6...Qd4', 'saved', 'guide saved'],
+        ],
+      ],
+    ]);
+    expect(found.map(brief)).toEqual([
+      ['5...Be7', 'found', 'guide found'],
+      ['5...Bc5', 'found', 'guide found'],
+    ]);
+  });
+
+  it.each([
+    ['saved', [LISTED], []],
+    ['found', [], [LISTED]],
+    ['saved', [LISTED], [LISTED]],
+  ] as const)('leaves a %s set-up to the lesson row that lists it', (from, saved, found) => {
+    const rows = opportunityRows(rowsOf(), saved, found);
+    expect([rows.saved, rows.found]).toEqual([[], []]);
+    // The lesson stores no lines for it, so its row opens the learner's own.
+    expect(at(rows.lesson, BC5_KEY)).toMatchObject({
+      own: { from, setup: LISTED },
+      press: { opens: 'guide', from },
+    });
+    const guided = opportunityRows(rowsOf(GUIDED), saved, found);
+    const row = at(guided.lesson, BC5_KEY);
+    expect(row.own).toEqual({ from, setup: LISTED });
+    expect(row.press).toEqual({ opens: 'guide' });
+  });
+
+  it("leaves one to the lesson's row for the mistake it sets up", () => {
+    const board = uciLine('e4', 'e5');
+    const [mistake] = lessonOpportunities(UNGUIDED, BAND, board).mistakes;
+    const { key, next, move, line } = mistake;
+    const setup: SavedSetup = {
+      ...LISTED,
+      line: line.slice(0, -1),
+      lines: [{ uci: move.uci, cost: 0.3 }],
+    };
+    const rows = opportunityRows(rowsOf(UNGUIDED, board), [setup], []);
+    expect(rows.saved).toEqual([]);
+    // The guide opens at the row's set-up, not at the position the mistake leads to, which keys the row.
+    expect(at(rows.lesson, next)).toMatchObject({
+      setup: { at: key },
+      own: { from: 'saved', setup },
+      press: { opens: 'guide', from: 'saved' },
+    });
+  });
+
+  it("leaves one to the row set in under another's", () => {
+    const parent = at(rowsOf(GUIDED), BC5_KEY);
+    const [child] = parent.nested;
+    const line = lessonOpportunities(GUIDED, BAND, BOARD).setups.find(
+      ({ key }) => key === child.key,
+    )!.line;
+    const setup: SavedSetup = {
+      ...LISTED,
+      line,
+      lines: [{ uci: child.setup.mistake!, cost: 0.3 }],
+    };
+    const rows = opportunityRows(rowsOf(GUIDED), [setup], []);
+    expect(rows.saved).toEqual([]);
+    expect(at(rows.lesson, BC5_KEY).nested[0].own).toEqual({ from: 'saved', setup });
+  });
+
+  it("keeps a found set-up's row as the search sharpens it, with its new numbers and mistake", () => {
+    const sharper: SavedSetup = {
+      ...QD4,
+      trapped: 0.4,
+      lines: [{ uci: 'c2c3', share: 0.4, cost: 0.2 }, ...QD4.lines],
+    };
+    const [before, after] = [QD4, sharper].map((each) => opportunityRows([], [], [each]).found[0]);
+    expect(after.key).toBe(before.key);
+    expect(after.key).toBe(savedKey(QD4));
+    expect([before, after].map(({ meters, setup }) => [meters.share, setup.mistake])).toEqual([
+      [0.2, 'e1g1'],
+      [0.4, 'c2c3'],
+    ]);
+  });
+});
