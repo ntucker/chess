@@ -1,16 +1,19 @@
 // Renders Silk, which ships ES modules: the web project's transformIgnorePatterns
 // (package.json) lets @reactive through Babel for it.
-import { describe, expect, it } from '@jest/globals';
+import { describe, expect, it, jest } from '@jest/globals';
 import { SilkProvider } from '@reactive/silk-native';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 
 import { NEW_VERSION, NewVersionError } from '@/files/newVersion';
+import { reload } from '@/files/reload';
 import { SettingsProvider } from '@/settings/SettingsProvider';
 import { themes } from '@/theme/theme';
 
 import { spokenOnly } from './hidden.fixture';
 import { StatusHeadline } from './StatusHeadline';
+
+jest.mock('@/files/reload', () => ({ reload: jest.fn() }));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -128,6 +131,16 @@ describe('StatusHeadline', () => {
     );
     expect(line).toBe(said);
   });
+
+  it('reloads, rather than ask again, when a newer deploy removed the file', () => {
+    const onRetry = jest.fn();
+    render({ failure: { who: 'Maia', error: new NewVersionError(), onRetry } }, (host) =>
+      act(() => host.querySelector<HTMLElement>('[role="button"], button')!.click()),
+    );
+    expect(reload).toHaveBeenCalledTimes(1);
+    expect(onRetry).not.toHaveBeenCalled();
+  });
+
   it('announces the title with its tip, in one live region that stays as the tip comes', () => {
     const { host, draw, unmount } = mount();
     draw({});
