@@ -29,7 +29,15 @@ describe('openingList', () => {
   });
 
   it("nests variations under their parents, named without the parent's name, moves past the parent's", () => {
-    const advance = named(caro.root.children, 'Advance Variation');
+    // Studies often name a sub-line with its group.
+    const entry = FIXTURE_INDEX['caro-kann'];
+    const variations = entry.variations.map((variation) =>
+      variation.name === 'Short Variation'
+        ? { ...variation, name: 'Advance Variation: Short Variation' }
+        : variation,
+    );
+    const { black } = openingList({ 'caro-kann': { ...entry, variations } });
+    const advance = named(black[0].root.children, 'Advance Variation');
     expect(advance.line).toBe('1...c6 2.d4 d5 3.e5');
     expect(named(advance.children, 'Short Variation').line).toBe('3...Bf5 4.Nf3');
   });

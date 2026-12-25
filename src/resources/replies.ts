@@ -4,9 +4,9 @@ import { Query } from '@data-client/rest';
 import { useInFront } from '@/context/inFront';
 import type { LiveShares } from '@/lesson/select';
 import {
-  explorerReplies,
   maiaReplies,
   type ReplySource,
+  repliesFrom,
   type SourceReplies,
   type Spot,
 } from '@/opportunity/walk';
@@ -19,13 +19,13 @@ import { estimateKey, getMaiaShares, MaiaEstimate } from './maia';
 // the lesson list both at once.
 
 /**
- * The replies the explorer's counts give (`explorerReplies`). Its schema is an
+ * The replies the explorer's counts give (`repliesFrom`). Its schema is an
  * object since Data Client keeps a query's result only then: the finder reads
  * every position again at each change of the store.
  */
 const queryExplorerReplies = new Query(
   { counts: ExplorerCounts },
-  ({ counts }) => counts && explorerReplies(counts.position, counts),
+  ({ counts }) => counts && repliesFrom(counts.position, counts),
 );
 
 /** The replies Maia's estimate gives (`maiaReplies`). */
@@ -52,7 +52,7 @@ export const queryBandShares = new Query(
     estimate,
   }): { readonly thin: boolean; readonly live: LiveShares | undefined } | undefined => {
     if (!counts) return undefined;
-    const { shares, thin } = explorerReplies(counts.position, counts);
+    const { shares, thin } = repliesFrom(counts.position, counts);
     if (!thin) return { thin, live: { shares, source: { from: 'lichess', band: counts.band } } };
     return {
       thin,

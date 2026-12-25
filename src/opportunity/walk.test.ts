@@ -4,8 +4,8 @@ import { INITIAL_FEN } from 'chessops/fen';
 import { sanToUci } from '@/game/replay';
 import type { Uci } from '@/lesson/lesson';
 
-import { LIMITS, MIN_GAMES } from './limits';
-import { at, emptyEstimate, START } from './opportunity.fixture';
+import { LIMITS } from './limits';
+import { at, emptyEstimate, repliesOf, START } from './opportunity.fixture';
 import { answering } from './setups.fixture';
 import {
   type Answers,
@@ -22,24 +22,35 @@ import {
 } from './walk';
 
 describe('repliesFrom', () => {
-  it('counts a key that is no move toward the total but gives it no share', () => {
+  it('gives a key that is no move no share', () => {
     // No piece stands on h8 at the start, so lichess's key h8h1 is no move there.
     const { key } = walkTo(INITIAL_FEN, [])!;
-    expect(repliesFrom(key, { e2e4: 30, h8h1: 10 }, 50)).toEqual({
+    expect(repliesFrom(key, { counts: { e2e4: 30, h8h1: 10 }, total: 40 })).toEqual({
       shares: { e2e4: 0.75 },
       thin: true,
       games: 40,
     });
   });
 
+  it('counts a game that ended at the position toward the games there, though no move lists it', () => {
+    const { key } = walkTo(INITIAL_FEN, [])!;
+    expect(repliesFrom(key, { counts: { e2e4: 99 }, total: 100 })).toEqual({
+      shares: { e2e4: 0.99 },
+      thin: false,
+      games: 100,
+    });
+  });
+
   it('throws on a key that is no position', () => {
-    expect(() => repliesFrom('not a key', { e2e4: 30 }, 50)).toThrow('Not a position key');
+    expect(() => repliesFrom('not a key', { counts: { e2e4: 30 }, total: 30 })).toThrow(
+      'Not a position key',
+    );
   });
 });
 
 describe('repliesAt', () => {
   const start = walkTo(INITIAL_FEN, [])!;
-  const counted = (total: number) => repliesFrom(start.key, { e2e4: total }, MIN_GAMES, total);
+  const counted = (total: number) => repliesOf(start.key, { e2e4: total });
   const maia = maiaReplies({ d2d4: 1 });
   /** `repliesAt` at the start with `bound`, answering with `answers`; what it returns and asks. */
   const read = (bound: number | undefined, answers: Omit<Answers, 'analysis'>) => {
@@ -96,7 +107,7 @@ describe('Walk', () => {
     const answers: Answers = {
       replies: ({ key }) => {
         read.push(key);
-        return repliesFrom(key, counts.get(key) ?? {}, MIN_GAMES);
+        return repliesOf(key, counts.get(key) ?? {});
       },
       estimate: emptyEstimate,
       analysis: () => undefined,
@@ -149,7 +160,7 @@ describe('Walk', () => {
     const walk = new Walk(START, [], {
       side: 'black',
       answers: {
-        replies: ({ key }) => repliesFrom(key, counts.get(key) ?? {}, MIN_GAMES),
+        replies: ({ key }) => repliesOf(key, counts.get(key) ?? {}),
         estimate: ({ key }) =>
           maiaReplies(
             key === NF6
