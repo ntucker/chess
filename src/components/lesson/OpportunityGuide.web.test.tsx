@@ -50,8 +50,9 @@ const placeAfter = (...sans: string[]) => guidePlace(GUIDE, lineKeys(uciLine(...
 const AT_SETUP = placeAfter(...BC5);
 const NO_MARKS = new Map<string, Mark>();
 /** The guide in Explore, its rows without families. */
-const EXPLORE: Omit<Props, 'guide' | 'onBack'> = {
+const EXPLORE: Omit<Props, 'onBack'> = {
   shown: 'all',
+  guide: GUIDE,
   meters: {},
   place: AT_SETUP,
   marks: NO_MARKS,
@@ -82,12 +83,11 @@ function mount() {
           <SilkProvider theme={themes.dark}>
             <SettingsProvider>
               <OpportunityGuide
-                guide={GUIDE}
                 opponent="white"
                 density="comfortable"
                 onBack={() => {}}
                 {...(props.shown === 'branches'
-                  ? { noTrap: false, ...props }
+                  ? { guide: { key: KEY, entering: GUIDE.entering }, noTrap: false, ...props }
                   : { ...EXPLORE, ...props })}
               />
             </SettingsProvider>

@@ -517,7 +517,6 @@ export function useLessonScreen({
           onGuide: openGuide,
           opened: openedSetup &&
             place && {
-              guide: openedSetup.guide,
               marks: walk ? guideMarks(walk, walkProgress, openedSetup.guide) : NO_MARKS,
               bookmark: openedSetup.bookmark,
               measure: openedSetup.measure,
@@ -525,6 +524,7 @@ export function useLessonScreen({
               ...(shown === 'all'
                 ? {
                     shown,
+                    guide: openedSetup.guide,
                     meters: openedSetup.meters,
                     place,
                     familyOf: (reply) => rowFamily(shipped, band, openedSetup.guide, reply),
@@ -536,6 +536,8 @@ export function useLessonScreen({
                 : // Only a guide with a walk shows its branches (`opportunitiesShown`).
                   {
                     shown,
+                    // Its name and idea would give the trap away.
+                    guide: { key: openedSetup.guide.key, entering: openedSetup.guide.entering },
                     replies: countedBranches(walk!, openedSetup.guide),
                     noTrap: !openedSetup.guide.cause,
                   }),

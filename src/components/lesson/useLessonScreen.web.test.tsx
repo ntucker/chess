@@ -632,7 +632,7 @@ describe('useLessonScreen', () => {
       expect(await stepOf()).toEqual({ kind: 'enters' });
       // It leads on to the lesson's later traps, named and counted without this one.
       const step = await stepOf(savedIn('stafford', at));
-      expect(shown().opportunities!.opened!.guide.cause).toBeUndefined();
+      expect(openedAs('all').guide.cause).toBeUndefined();
       expect(step).toMatchObject({ kind: 'leads', chance: expect.any(Number) });
       const { chance, traps } = step as Extract<TrapStep, { kind: 'leads' }>;
       expect(chance).toBeLessThan(1);
@@ -1152,6 +1152,8 @@ describe('useLessonScreen', () => {
     openedAs('all');
     await act(async () => shown().settings.onMode('practice'));
     expect(practiced().map(({ san }) => san)).toEqual(['Be2', 'h3', 'Bg5', 'Be3']);
+    // Not its name nor its idea, which give the trap away.
+    expect(Object.keys(openedAs('branches').guide)).toEqual(['key', 'entering']);
     await act(async () => shown().header.onRestart!());
     const picked = uciLine(...BC5).slice(0, pickingMoves(FIXTURE_INDEX, 'black', uciLine(...BC5)));
     expect(picked.length).toBeGreaterThan(0);

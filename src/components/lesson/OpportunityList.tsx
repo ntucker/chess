@@ -203,7 +203,7 @@ export function OpportunityList({
     </>
   );
   // The column heads show only where some row does.
-  const anyRow = Object.values(rows).some((part) => part.length > 0);
+  const anyRow = rows.lesson.length > 0 || rows.saved.length > 0 || rows.found.length > 0;
   return (
     <PointingArea onLeave={onPreviewEnd} style={compact ? undefined : STATIC.fill}>
       <Stack style={compact ? STATIC.compact : [labelled, STATIC.fill]}>

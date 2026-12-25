@@ -37,7 +37,7 @@ export interface OpportunityRow {
   /** The set-up's entering move or the mistake, numbered: "5...Bc5". */
   readonly move: string;
   readonly name?: string;
-  /** The two moves before `move`, which tell apart one move played after several: only without a `name`. */
+  /** The two moves before `move`, which tell apart one move played after several: only without a `name` or `outline`. */
   readonly leadIn?: string;
   readonly meters: MeterValues;
   readonly mark?: Mark;
@@ -91,33 +91,37 @@ export function ownSetups(
 }
 
 /**
- * The whole list: the `lesson`'s rows (`lessonRows`), then those of the
+ * The whole list: the rows `ofLesson` (`lessonRows`), then those of the
  * `saved` and `found` set-ups no lesson row lists. A lesson row that lists
  * one forgets or saves it, and opens its guide where the lesson stores none.
  */
 export function opportunityRows(
-  lesson: readonly LessonRow[],
+  ofLesson: readonly LessonRow[],
   saved: readonly SavedSetup[],
   found: readonly SavedSetup[],
 ): OpportunityRows {
-  const listed = new Set(lesson.flatMap((row) => [row, ...row.nested]).map((row) => row.setup.at));
+  const listed = new Set(
+    ofLesson.flatMap((row) => [row, ...row.nested]).map((row) => row.setup.at),
+  );
   const own = new Map(ownSetups(saved, found).map((each) => [savedKey(each.setup), each]));
   const unlisted = [...own].flatMap(([key, each]) => (listed.has(key) ? [] : [each]));
-  const setupsFrom = (from: OwnSetup['from']) =>
-    unlisted.filter((each) => each.from === from).map(({ setup }) => setup);
   const withOwn = <Row extends OpportunityRow>(row: Row): Row =>
     listing(row, own.get(row.setup.at));
+  const unlistedSaves = unlisted.filter(({ from }) => from === 'saved').map(({ setup }) => setup);
   return {
-    lesson: lesson.map((row) => ({ ...withOwn(row), nested: row.nested.map(withOwn) })),
-    saved: bySource(setupsFrom('saved')).map(({ source, setups }) => ({
+    lesson: ofLesson.map((row) => ({ ...withOwn(row), nested: row.nested.map(withOwn) })),
+    saved: bySource(unlistedSaves).map(({ source, setups }) => ({
       source,
       rows: setups.map((setup) => ownRow({ from: 'saved', setup })),
     })),
-    found: setupsFrom('found').map((setup) => ownRow({ from: 'found', setup })),
+    found: unlisted.filter(({ from }) => from === 'found').map(ownRow),
   };
 }
 
-/** A lesson's `row`, listing the learner's `own` set-up at its position too, if there is one. */
+/**
+ * A lesson's `row`, listing the learner's `own` set-up at its position too,
+ * if there is one: a press opens that one's guide, unless the lesson has its own.
+ */
 function listing<Row extends OpportunityRow>(row: Row, own: OwnSetup | undefined): Row {
   if (!own) return row;
   if (row.outline) return { ...row, own };
@@ -167,6 +171,7 @@ function measuredRow(
   const [likeliest] = cues;
   // A guided row's likeliest mistake is its guide's, as its caption says.
   const cause = outline?.cause;
+  const name = outline?.name ?? cues.find(({ move }) => move.mistake?.name)?.move.mistake?.name;
   return {
     key,
     setup: {
@@ -177,11 +182,9 @@ function measuredRow(
         : { mistake: likeliest.move.uci, reply: likeliest.reply, mates: likeliest.mates }),
       ...(outline?.idea?.ideas && { ideas: outline.idea.ideas }),
     },
-    ...wording(
-      line,
-      san,
-      outline?.name ?? cues.find((cue) => cue.move.mistake?.name)?.move.mistake?.name,
-    ),
+    move: numberedMove(san, line.length),
+    name,
+    leadIn: name || outline ? undefined : leadIn(line),
     meters: setupMeters(setup),
     mark,
     outline,
@@ -196,17 +199,22 @@ function measuredRow(
 }
 
 /** A marked mistake as a row: a press plays Act I and the mistake, handing the learner the board at the cue. */
-const mistakeRow = (
+function mistakeRow(
   { key, move, san, line, next, reply, reach, share, mates, gain }: MistakeOpportunity,
   mark: Mark | undefined,
-): OpportunityRow => ({
-  key: next,
-  setup: { kind: 'setup', at: key, mistake: move.uci, reply, mates },
-  ...wording(line, san, move.mistake?.name),
-  meters: { reach, share, gain },
-  mark,
-  press: { opens: 'game', line, hint: 'Plays the line up to your cue' },
-});
+): OpportunityRow {
+  const name = move.mistake?.name;
+  return {
+    key: next,
+    setup: { kind: 'setup', at: key, mistake: move.uci, reply, mates },
+    move: numberedMove(san, line.length),
+    name,
+    leadIn: name ? undefined : leadIn(line),
+    meters: { reach, share, gain },
+    mark,
+    press: { opens: 'game', line, hint: 'Plays the line up to your cue' },
+  };
+}
 
 /**
  * A saved or found set-up as a row, opening its guide, from its own lines:
@@ -216,7 +224,6 @@ const mistakeRow = (
  * what each of those pays) until a measure walks its lines.
  */
 function ownRow(own: OwnSetup): OpportunityRow {
-  const { line, reach, trapped, gain } = own.setup;
   const outline = savedOutline(own.setup);
   // No cause where its measure found no trap (`savedOutline`).
   const { key, entering, cause } = outline;
@@ -229,20 +236,13 @@ function ownRow(own: OwnSetup): OpportunityRow {
       reply: cause?.reply.answer?.uci,
       mates: !!cause?.mates,
     },
-    ...wording(line, entering.san),
-    meters: { reach, share: trapped, gain },
+    move: numberedMove(entering.san, own.setup.line.length),
+    meters: setupMeters(own.setup),
     outline,
     own,
     press: { opens: 'guide', key, from: own.from },
   };
 }
-
-/** How a row names `line`'s last move, `san`: by `name` where it has one. */
-const wording = (line: readonly Uci[], san: string, name?: string) => ({
-  move: numberedMove(san, line.length),
-  name,
-  leadIn: name ? undefined : leadIn(line),
-});
 
 /** The two moves before a line's last, numbered: "after 5.e5 Ne4"; nothing for a line that short. */
 function leadIn(line: readonly Uci[]): string | undefined {

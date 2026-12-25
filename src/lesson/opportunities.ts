@@ -110,8 +110,10 @@ export interface MeterValues {
   readonly gain?: number;
 }
 
-/** A measured set-up's meters (`lessonOpportunities`), or none where the list has no row for it. */
-export const setupMeters = (setup: SetupOpportunity | undefined): MeterValues => ({
+/** A set-up's meters, the lesson's (`lessonOpportunities`) or a saved or found one's; none where the list has no row for it. */
+export const setupMeters = (
+  setup: Pick<SetupOpportunity, 'reach' | 'trapped' | 'gain'> | undefined,
+): MeterValues => ({
   reach: setup?.reach,
   share: setup?.trapped,
   gain: setup?.gain,

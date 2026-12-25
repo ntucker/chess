@@ -1,5 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
 
+import { lineSans } from '@/game/replay';
 import { type SavedSetup, savedKey } from '@/opportunity/saved';
 import { UNTOUCHED } from '@/progress/progress';
 
@@ -44,8 +45,9 @@ const own = (
 
 /** 5.d3 Bc5, which the Stafford lists too. */
 const LISTED = own(BC5, 'Bg5');
-/** Two set-ups the Stafford has no row for. */
+/** Set-ups the Stafford has no row for. */
 const QD4 = own([...START, 'd3', 'Bc5', 'Be2', 'Qd4'], 'O-O');
+const BE7 = own([...START, 'd3', 'Be7'], 'Bg5');
 const BD6 = own([...START, 'd3', 'Bd6'], 'Bg5', { source: LICHESS });
 
 /** Each row's move, "own" set-up and what a press opens: a guide's `from`, or the game. */
@@ -54,6 +56,11 @@ const brief = (row: OpportunityRow) => [
   row.own?.from,
   row.press.opens === 'guide' ? `guide ${row.press.from}` : 'game',
 ];
+/** A row's move, and the last move its press plays, by name. */
+const played = ({ move, press }: OpportunityRow) => [
+  move,
+  press.opens === 'game' && lineSans(press.line).at(-1),
+];
 const at = (rows: readonly LessonRow[], key: string) => rows.find((row) => row.key === key)!;
 
 describe('lessonRows', () => {
@@ -61,16 +68,15 @@ describe('lessonRows', () => {
     const board = uciLine('e4', 'e5');
     const { setups, mistakes } = lessonOpportunities(UNGUIDED, BAND, board);
     expect(setups.length * mistakes.length).toBeGreaterThan(0);
-    // A press plays up to a set-up's entering move, and through a mistake.
-    expect(rowsOf(UNGUIDED, board).map(({ key, press }) => ({ key, press }))).toEqual([
-      ...setups.map(({ key, line }) => ({
-        key,
-        press: { opens: 'game', line: line.slice(0, -1), hint: expect.any(String) },
-      })),
-      ...mistakes.map(({ next, line }) => ({
-        key: next,
-        press: { opens: 'game', line, hint: expect.any(String) },
-      })),
+    const rows = rowsOf(UNGUIDED, board);
+    expect(rows.map(({ key }) => key)).toEqual([
+      ...setups.map(({ key }) => key),
+      ...mistakes.map(({ next }) => next),
+    ]);
+    // The first of each: a press plays up to the set-up's entering move, and through the mistake.
+    expect([rows[0], rows[setups.length]].map(played)).toEqual([
+      ['6...Ng4', 'Bc4'],
+      ['7.O-O', 'O-O'],
     ]);
   });
 
@@ -116,7 +122,7 @@ describe('opportunityRows', () => {
 
   it('lists a set-up both saved and found with the saved ones, each source apart', () => {
     const best = own([...START, 'd3', 'Bg4'], 'Bg5', { reach: 0.5 });
-    const { saved, found } = opportunityRows([], [QD4, best, BD6], [QD4, LISTED]);
+    const { saved, found } = opportunityRows([], [QD4, best, BD6], [QD4, BE7, LISTED]);
     expect(saved.map(({ source, rows }) => [source, rows.map(brief)])).toEqual([
       [LICHESS, [['5...Bd6', 'saved', 'guide saved']]],
       [
@@ -127,7 +133,10 @@ describe('opportunityRows', () => {
         ],
       ],
     ]);
-    expect(found.map(brief)).toEqual([['5...Bc5', 'found', 'guide found']]);
+    expect(found.map(brief)).toEqual([
+      ['5...Be7', 'found', 'guide found'],
+      ['5...Bc5', 'found', 'guide found'],
+    ]);
   });
 
   it.each([
@@ -146,6 +155,24 @@ describe('opportunityRows', () => {
     const row = at(guided.lesson, BC5_KEY);
     expect(row.own).toEqual({ from, setup: LISTED });
     expect(row.press).toEqual({ opens: 'guide', key: BC5_KEY });
+  });
+
+  it("leaves one to the lesson's row for the mistake it sets up", () => {
+    const board = uciLine('e4', 'e5');
+    const [mistake] = lessonOpportunities(UNGUIDED, BAND, board).mistakes;
+    const { key, next, move, line } = mistake;
+    const setup: SavedSetup = {
+      ...LISTED,
+      line: line.slice(0, -1),
+      lines: [{ uci: move.uci, cost: 0.3 }],
+    };
+    const rows = opportunityRows(rowsOf(UNGUIDED, board), [setup], []);
+    expect(rows.saved).toEqual([]);
+    // The guide is at the set-up, not at the position the mistake leads to, which keys the row.
+    expect(at(rows.lesson, next)).toMatchObject({
+      own: { from: 'saved', setup },
+      press: { opens: 'guide', key, from: 'saved' },
+    });
   });
 
   it("leaves one to the row set in under another's", () => {

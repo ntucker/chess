@@ -145,7 +145,7 @@ export function useOpenedSetup({
   };
   return {
     guide,
-    meters: { reach: shown.reach, share: shown.trapped, gain: shown.gain },
+    meters: setupMeters(shown),
     bookmark: at.from === 'saved' ? forgetAction(unsave) : saveAction(save, shown),
     measure: measuring ? { running: running || loading, retry } : undefined,
     // A walk filling in would restart the run at each new line.

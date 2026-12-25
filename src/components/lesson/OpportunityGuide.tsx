@@ -39,9 +39,9 @@ import { MarkSlot, SPOKEN_MARKS } from './ProgressMark';
 import { usePreviewPress } from './usePreviewPress';
 import { Icon, type IconName } from '@/components/Icon';
 
-/** What an opened guide shows whatever the mode: its set-up, its marks, its measure and what its buttons do. */
+/** What an opened guide shows whatever the mode: its entering move, its marks, its measure and what its buttons do. */
 interface Frame {
-  readonly guide: Guide;
+  readonly guide: Pick<Guide, 'key' | 'entering'>;
   /** Each row's progress mark, by its id (`guideMarks`); a row with none is absent. */
   readonly marks: ReadonlyMap<string, Mark>;
   /** Closes the guide: back to the game, and the page it was opened from, as left. */
@@ -55,6 +55,7 @@ interface Frame {
 /** The whole guide, in Explore. */
 interface Whole {
   readonly shown: 'all';
+  readonly guide: Guide;
   /** The opportunity's meters, as its row in the list reads them. */
   readonly meters: MeterValues;
   /** Where the board is in it (`guidePlace`): the rows being played are marked, those it played through open. */
@@ -112,16 +113,13 @@ export function OpportunityGuide(props: Props) {
   const { guide, onBack, bookmark, measure, density } = props;
   // Escape, and Android's Back, close it as they would a dialog.
   useCloseKeys(onBack);
-  // Without its name, the title is its entering move.
-  const { title, meters, idea } =
-    props.shown === 'all'
-      ? { title: guide, meters: props.meters, idea: guide.idea }
-      : { title: { ...guide, name: undefined } };
+  const { meters, idea } =
+    props.shown === 'all' ? { meters: props.meters, idea: props.guide.idea } : {};
   return (
     <View style={[styles.guide, density === 'comfortable' && styles.fill]}>
       <View style={styles.head}>
         <IconActions actions={[{ icon: 'arrow-back', tip: 'Close the guide', onPress: onBack }]} />
-        <GuideTitle guide={title} spoken={meters && spokenMeters(meters)} />
+        <GuideTitle guide={guide} spoken={meters && spokenMeters(meters)} />
         {meters ? <Meters {...meters} meter={styles.meter} /> : null}
         {measure?.running ? (
           <Tip tip={MEASURING_TIP}>
@@ -223,7 +221,7 @@ function GuideTree({
   onPreview,
   onPreviewEnd,
   density,
-}: Whole & Pick<Props, 'guide' | 'opponent' | 'marks' | 'density'>) {
+}: Whole & Pick<Props, 'opponent' | 'marks' | 'density'>) {
   // Whether the rows show their family chips: a render after the tree mounts, so it draws before
   // its families are worked out, which takes a big lesson a moment (`rowFamily`).
   // This hook stays above the values the rows are made of: the React Compiler can't keep a value
@@ -321,7 +319,7 @@ export function GuideTitle({
   guide,
   spoken = [],
 }: {
-  readonly guide: Guide;
+  readonly guide: Pick<Guide, 'name' | 'entering'>;
   readonly spoken?: readonly string[];
 }) {
   const name = guideName(guide);
