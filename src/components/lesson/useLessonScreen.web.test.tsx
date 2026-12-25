@@ -26,7 +26,7 @@ import type { useLichessShares } from '@/lichess/useLichessShares';
 import { type LessonScreenModel, useLessonScreen } from './useLessonScreen';
 import type { SavedSetup, SavedSetups } from '@/opportunity/saved';
 import type { Setup } from '@/opportunity/setups';
-import type { SetupMeasureRun, SetupRun } from '@/opportunity/useFinder';
+import type { FinderAsk, SetupMeasureRun, SetupRun } from '@/opportunity/useFinder';
 import { keepMeasure, saveSetup, unsaveSetup } from '@/resources/savedSetups';
 
 // What useLesson reads besides the lesson and the game is stood in for
@@ -56,10 +56,12 @@ const mockUseFinder = jest.fn((_ask: unknown): SetupRun => ({
   running: false,
 }));
 // A set-up's measure answers nothing unless a test says; what it is asked is recorded.
-const mockUseMeasure = jest.fn((_ask: unknown): SetupMeasureRun => ({ running: false }));
+const mockUseMeasure = jest.fn((_ask: FinderAsk | undefined): SetupMeasureRun => ({
+  running: false,
+}));
 jest.mock('@/opportunity/useFinder', () => ({
   useSetupFinder: (ask: unknown) => mockUseFinder(ask),
-  useSetupMeasure: (ask: unknown) => mockUseMeasure(ask),
+  useSetupMeasure: (ask: FinderAsk | undefined) => mockUseMeasure(ask),
 }));
 const mockFetchIfStale = jest.fn((..._args: unknown[]) => {});
 const mockFetch = jest.fn(async (..._args: unknown[]) => {});
@@ -416,8 +418,9 @@ describe('useLessonScreen', () => {
       },
     };
     const open = (saved: SavedSetup) => {
-      mockSaved = { 'caro-kann': [saved] };
-      return mount(<Screen picked={GUIDED} start={NXF7.slice(0, 5)} opportunity={key} />);
+      mockSaved = { stafford: [saved] };
+      const start = NXF7.slice(0, 5);
+      return mount(<Screen picked={GUIDED} id="stafford" start={start} opportunity={key} />);
     };
     afterEach(() => {
       mockSaved = undefined;
@@ -443,11 +446,36 @@ describe('useLessonScreen', () => {
       expect(shown().opportunities!.opened!.meters).toEqual({ reach: 0.4, share: 0.1, gain: 0.7 });
       const [kept, args] = mockFetch.mock.calls.find(([endpoint]) => endpoint === keepMeasure)!;
       expect(kept).toBe(keepMeasure);
-      expect(args).toMatchObject({ lesson: 'caro-kann', measured: { measured: true, gain: 0.7 } });
-      // Opened at the start, it is kept in the lesson it is saved under.
+      expect(args).toMatchObject({ lesson: 'stafford', measured: { measured: true, gain: 0.7 } });
+      // Opened at the start, its measure can't read its lesson's guide, so it isn't kept.
       mockFetch.mockClear();
       mockSaved = { slav: [SEED] };
       await mount(<Following start={[]} opportunity={key} />);
+      expect(shown().opportunities!.opened!.meters.gain).toBe(0.7);
+      expect(mockFetch).not.toHaveBeenCalledWith(keepMeasure, expect.anything());
+      mockUseMeasure.mockReturnValue({ running: false });
+    });
+
+    it("goes on with a save's measure where starting over leaves its lesson, and keeps it there", async () => {
+      const line = uciLine('d4', 'd5');
+      const c4 = uci('d4', 'd5', 'c4');
+      const lines = [{ uci: c4, share: 0.5, cost: 0.3 }];
+      mockSaved = { slav: [{ ...SEED, line, lines }] };
+      await mount(<Following start={[...line, c4]} opportunity={keyAfter('d4', 'd5')} />);
+      const measuredIn = () => mockUseMeasure.mock.lastCall![0]!.lesson;
+      const slav = measuredIn();
+      expect(slav!.id).toBe('slav');
+      await act(async () => shown().header.onRestart!());
+      expect(shown().header.place).toMatchObject({ name: 'Openings' });
+      expect(measuredIn()).toBe(slav);
+      const then = {
+        end: { kind: 'won', score: 0.9 },
+        uci: uci('d4', 'd5', 'c4', 'dxc4'),
+      } as const;
+      const replies = [{ uci: c4, share: 0.1, weight: 1, cost: 0.3, then }];
+      const setup = { ...MEASURED, line: line.slice(1), lines: { replies } };
+      mockUseMeasure.mockReturnValue({ setup, walked: { lines: { replies } }, running: false });
+      await act(async () => shown().settings.onMode('practice'));
       expect(mockFetch).toHaveBeenCalledWith(
         keepMeasure,
         expect.objectContaining({ lesson: 'slav' }),

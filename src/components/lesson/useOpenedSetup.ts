@@ -82,11 +82,13 @@ export function useOpenedSetup({
   );
   const shown = useMemo(() => seed && withMeasure(seed, { setup, walked }), [seed, setup, walked]);
 
-  // A saved set-up's whole measure is kept, in place of the unmeasured save.
+  // A saved set-up's whole measure is kept, in place of the unmeasured save, where it read that
+  // lesson's guide: opened by a reload at the start, it is measured again in the lesson.
+  const keepIn = measuring && learners.measuredIn.id === savedIn ? savedIn : undefined;
   useEffect(() => {
-    if (!savedIn || !measuring || !shown?.measured) return;
-    void ctrl.fetch(keepMeasure, { lesson: savedIn, measured: shown });
-  }, [ctrl, savedIn, measuring, shown]);
+    if (keepIn && shown?.measured)
+      void ctrl.fetch(keepMeasure, { lesson: keepIn, measured: shown });
+  }, [ctrl, keepIn, shown]);
 
   if (opened === undefined) return undefined;
   const forget =
@@ -125,7 +127,7 @@ interface LearnersSetup {
   readonly setup: SavedSetup;
   /** The lesson it is saved under, if saved. */
   readonly savedIn?: string;
-  /** The lesson whose guide its measure reads: for one found, where it was, so a reply that picks another doesn't start it again. */
+  /** The lesson whose guide its measure reads: where it was found or saved, so a game that leaves that lesson doesn't start it again. */
   readonly measuredIn: Lesson;
 }
 
@@ -156,6 +158,8 @@ function useLearnersSetup({
     /** Not closed since. What was found stays past that, for Forward. */
     readonly open: boolean;
     readonly savedIn?: string;
+    /** The lesson that save is of, once the game was in it with this open. */
+    readonly owner?: Lesson;
     readonly find?: LearnersSetup;
   }>();
   // Unless another was opened while the device saved it.
@@ -173,11 +177,15 @@ function useLearnersSetup({
   const saves = savedAt(everySaved, opened).filter(
     ({ lesson, setup }) => lesson === id || leadsHere(index[lesson as LessonId]?.side, setup),
   );
+  const before = last?.key === opened ? last : undefined;
   const saveOf = (save: (typeof saves)[number] | undefined): LearnersSetup | undefined =>
-    save && { setup: save.setup, savedIn: save.lesson, measuredIn: shipped };
+    save && {
+      setup: save.setup,
+      savedIn: save.lesson,
+      measuredIn: before?.owner?.id === save.lesson ? before.owner : shipped,
+    };
   const saveIn = (lesson: string | undefined) =>
     saveOf(saves.find((save) => save.lesson === lesson));
-  const before = last?.key === opened ? last : undefined;
   const isOpen = !!before?.open;
   const past =
     before?.find &&
@@ -203,11 +211,15 @@ function useLearnersSetup({
     open: true,
     // Kept until the device has it: `onSaved` can come first.
     savedIn: learners?.savedIn ?? savedIn,
+    owner: learners?.savedIn === shipped.id ? shipped : before?.owner,
     find: find ?? before?.find,
   };
   if (
     learners &&
-    (!isOpen || next.savedIn !== savedIn || next.find?.setup !== before.find?.setup)
+    (!isOpen ||
+      next.savedIn !== savedIn ||
+      next.owner !== before.owner ||
+      next.find?.setup !== before.find?.setup)
   ) {
     setLast(next);
   }
