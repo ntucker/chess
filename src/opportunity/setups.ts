@@ -13,24 +13,16 @@
  * share the work. Not built yet: the cap at the set-up a concession entered,
  * and the guide's moves as candidates where Stockfish doesn't list them.
  */
-import { parseUci } from 'chessops/util';
-
-import { INACCURACY_LOSS, MISTAKE_LOSS, type MoveLoss, moveLoss } from '@/analysis/quality';
-import {
-  type Analysis,
-  finalOnly,
-  forSide,
-  resultEvaluation,
-  scoreFor,
-} from '@/evaluation/evaluation';
+import { MISTAKE_LOSS, moveLoss } from '@/analysis/quality';
+import { type Analysis, forSide, resultEvaluation, scoreFor } from '@/evaluation/evaluation';
 import type { Color } from '@/game/replay';
 import type { PositionKey, SetupEnds, Uci } from '@/lesson/lesson';
 import { thinBy } from '@/lesson/share';
-import { materialGivenUp } from '@/review/exchange';
 
 import { rankBy } from './finder';
 import { GUIDE_MARGIN, type Limits, LIMITS } from './limits';
 import { obviouslyWon } from './payoff';
+import { boardCandidates, type Candidate, ourCandidates } from './setupCandidates';
 import { SetupSearches } from './setupSearches';
 import {
   type Answers,
@@ -345,119 +337,17 @@ function setupsFrom(
   measure: 'full' | 'estimate',
   /**
    * The punishing side's candidates at a position, each with what it gives
-   * away, in place of Stockfish's (`candidates`): `measureSetup`'s one move.
+   * away, in place of Stockfish's (`ourCandidates`): `measureSetup`'s one move.
    */
   candidatesAt?: (node: Node) => readonly Candidate[],
 ): WalkResult {
   const limits = { ...LIMITS, ...given };
   const searches = new SetupSearches({ side, answers, limits });
   const { context, requests } = searches;
-  const { ask, sketch, full } = context;
-  /** Whether `node` is the board, where the punishing side moves. */
-  const atBoard = (node: Node) => node.line.length === line.length && node.pos.turn === side;
+  const { sketch, full } = context;
   /** What a move `analysis` lists gives away beside its best, for the punishing side. */
   const costOf = (analysis: Analysis, uci: Uci) => moveLoss(analysis, undefined, uci, side)!.loss;
   const scoreOf = (analysis: Analysis) => scoreFor(analysis.lines[0].evaluation, side);
-  /** Stockfish's top `ourMoves` lines in `analysis`: the punishing side's own candidates. */
-  const topLines = (analysis: Analysis) => analysis.lines.slice(0, limits.ourMoves);
-  /** The moves `analysis` lists, best first. */
-  const movesOf = (analysis: Analysis | undefined): Uci[] =>
-    (analysis?.lines ?? []).flatMap(({ uci }) => uci ?? []);
-
-  /**
-   * Whether the punishing side's `uci` at `node` is worth trying, by what it
-   * gives away beside the best (`loss`) and the evaluation that judges it: a
-   * good move (under the inaccuracy limit, `INACCURACY_LOSS`), or a sacrifice
-   * (it gives up a piece, `materialGivenUp`) that keeps the score at
-   * `gambitFloor` or more. A worse move that sacrifices nothing sets no trap
-   * worth its cost.
-   */
-  const worthTrying = (node: Node, uci: Uci, { loss, evaluation }: MoveLoss) => {
-    if (loss < INACCURACY_LOSS) return true;
-    const move = parseUci(uci);
-    return (
-      scoreFor(evaluation, side) >= limits.gambitFloor &&
-      !!move &&
-      'from' in move &&
-      materialGivenUp(node.pos, move) > 0
-    );
-  };
-
-  /** `uci` as a candidate where it is judged (`judged`) and is the best (`best`) or worth trying. */
-  const asCandidate = (
-    node: Node,
-    uci: Uci,
-    judged: MoveLoss | undefined,
-    best = false,
-  ): Candidate[] =>
-    judged && (best || worthTrying(node, uci, judged)) ? [{ uci, cost: judged.loss }] : [];
-
-  /**
-   * The punishing side's candidates at `node`, each with what it gives away
-   * beside the best: of Stockfish's top `ourMoves`, the best and those worth
-   * trying (`worthTrying`).
-   */
-  const candidates = (node: Node, analysis: Analysis) =>
-    topLines(analysis).flatMap(({ uci }, rank) => {
-      if (!uci) return [];
-      return asCandidate(node, uci, moveLoss(analysis, undefined, uci, side), rank === 0);
-    });
-
-  /**
-   * Patricia's top `patriciaMoves` at the board, where the punishing side
-   * moves, once its search is final; none elsewhere. Asked for beside
-   * Stockfish's search there, since it runs on its own engine.
-   */
-  const patriciaMoves = (node: Node): Uci[] => {
-    if (!limits.patriciaMoves || !answers.patricia || !atBoard(node)) return [];
-    const found = finalOnly(answers.patricia(node, limits.patriciaMoves));
-    if (!found) ask('patricia', node, limits.patriciaMoves);
-    return movesOf(found);
-  };
-
-  /**
-   * Of `moves`, those not in Stockfish's top `ourMoves` at `node`, each a
-   * candidate where it is worth trying (`worthTrying`): judged by `analysis`
-   * where it lists the move, else by a sketch after it.
-   */
-  const otherCandidates = (node: Node, analysis: Analysis, moves: readonly Uci[]) => {
-    const named = movesOf(analysis);
-    const top = topLines(analysis).map(({ uci }) => uci);
-    return moves
-      .filter((uci) => !top.includes(uci))
-      .flatMap((uci) => {
-        if (named.includes(uci))
-          return asCandidate(node, uci, moveLoss(analysis, undefined, uci, side));
-        const after = sketch(legalChild(node, uci, 0));
-        return asCandidate(node, uci, after && moveLoss(analysis, after, uci, side));
-      });
-  };
-
-  /**
-   * The moves to try at the board besides Stockfish's top `ourMoves`: its top
-   * `boardMoves`, from a search ranking that many, and Patricia's
-   * (`patriciaMoves`); none elsewhere. The wider search only names them: each
-   * is judged against the board's own sketch (`otherCandidates`), since
-   * ranking more moves to the same depth moves the best one's evaluation, and
-   * with it every loss (from the Italian board, 4.c3 0.23 pawns with 3 lines,
-   * 0.43 with 5).
-   */
-  const boardOthers = (node: Node): Uci[] => {
-    if (!atBoard(node)) return [];
-    const wide = limits.boardMoves > limits.ourMoves ? sketch(node, limits.boardMoves) : undefined;
-    return [...new Set([...movesOf(wide), ...patriciaMoves(node)])];
-  };
-
-  /** The candidates at `node`, once it is sketched: Stockfish's, then the board's others (`boardOthers`). */
-  const sketchedCandidates = (node: Node): Candidate[] => {
-    // Asked first, so Patricia searches beside Stockfish.
-    const others = boardOthers(node);
-    const analysis = sketch(node);
-    return analysis
-      ? [...candidates(node, analysis), ...otherCandidates(node, analysis, others)]
-      : [];
-  };
-
   /** Past the entering move: the moves the walk tries (`triedMoves`), each with what it gives away. */
   const bestMoves = (node: Node, analysis: Analysis) =>
     triedMoves(analysis, answers.guideMoves?.(node) ?? []).map((uci) => ({
@@ -630,8 +520,9 @@ function setupsFrom(
   for (const node of walk) {
     if (searches.cut) break;
     if (node.pos.turn === side) {
-      const found = candidatesAt ? candidatesAt(node) : sketchedCandidates(node);
-      if (atBoard(node)) searches.growFor(found.length);
+      const board = node === walk.opening;
+      const found = (candidatesAt ?? (board ? boardCandidates : ourCandidates))(node, context);
+      if (board) searches.growFor(found.length);
       for (const { uci, cost } of found) {
         const next = walk.play(node, uci, false);
         const ways = entered.get(next.key) ?? [];
@@ -788,12 +679,6 @@ function setupsFrom(
     }
     return pending ? undefined : found.sort((a, b) => b.share - a.share);
   }
-}
-
-/** A move of the punishing side's, with what it gives away beside the best. */
-interface Candidate {
-  readonly uci: Uci;
-  readonly cost: number;
 }
 
 /** The punishing side's moves the payoff walk tries past the entering move: Stockfish's best, and the guide's moves it lists. */
