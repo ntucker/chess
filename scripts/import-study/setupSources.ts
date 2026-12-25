@@ -62,7 +62,7 @@ const EXIT_LIMITS: Partial<Limits> = { ...LIVE_SETUP_LIMITS, maxPlies: 10, sketc
 /**
  * `lesson`'s book moves and exits, most reached first, ties nearest the start
  * first and then by line, so every run gives the same order. Each band's walk
- * (`bandWalk`) runs on its own host of `hosts`, side by side. `picks` are the
+ * (`walkBand`) runs on its own host of `hosts`, side by side. `picks` are the
  * lines that pick the lesson (`IndexEntry.lines`); every game reaches the
  * positions before they part, and a book move at a position the walks don't
  * get to counts as reached by none. The walks' answers aren't budgeted: the
@@ -81,7 +81,7 @@ export async function setupSources(
   const fromStart = bookReach(lesson);
   const walks = await inEach(hosts, true, (host) =>
     settle(host, (ask) =>
-      bandWalk(lesson, root, afterPicks, fromStart, {
+      walkBand(lesson, root, afterPicks, fromStart, {
         answers: host.answers,
         ask: (kind, spot) => ask({ kind, spot }),
       }),
@@ -143,7 +143,7 @@ const WALK_REACH = 0.0001;
 /** How far past where the picks part the walk goes, in plies: a backstop, since `WALK_REACH` and the guide's ends stop nearly every line first. */
 const WALK_PLIES = 60;
 
-type BandWalk = ReturnType<typeof bandWalk>;
+type BandWalk = ReturnType<typeof walkBand>;
 
 /**
  * One band's walk (`Walk`, reading `context`) along `lesson`'s guide from `root`,
@@ -155,7 +155,7 @@ type BandWalk = ReturnType<typeof bandWalk>;
  * (`Walk.holds`: a lift may forget some) and each position's reach (`reachOf`),
  * 0 where the walk didn't get to.
  */
-function bandWalk(
+function walkBand(
   lesson: Lesson,
   root: readonly Uci[],
   afterPicks: ReadonlySet<PositionKey>,

@@ -100,14 +100,14 @@ export interface SetupOpportunity {
   readonly score?: number;
 }
 
-/** One of a set-up's marked mistakes. */
+/** An opponent's marked mistake, shown in a set-up's row or in a row of its own (`MistakeOpportunity`). */
 export interface MistakeCue {
   /** The marked mistake: its name, cost and gains. */
   readonly move: LessonMove;
   readonly san: string;
   /** The cue: the position the mistake leads to. */
   readonly next: PositionKey;
-  /** The mistake's share of the band's games at the set-up, where counted. */
+  /** The mistake's share of the band's games at the position it is played in, where counted. */
   readonly share?: number;
   /** The learner's reply that punishes the mistake (`mistakeLine`), where the line has one. */
   readonly reply?: Uci;
