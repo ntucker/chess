@@ -30,10 +30,12 @@ import { type SavedProgress, withMark } from '@/progress/progress';
 import { DEFAULT_SETTINGS } from '@/settings/settings';
 
 import { shownRows } from '@/lesson/guidance';
+import { guideList } from '@/lesson/guideList';
+import { lessonView } from '@/lesson/view';
 import type { useLichessShares } from '@/lichess/useLichessShares';
 
 import { type LessonScreenModel, useLessonScreen } from './useLessonScreen';
-import type { SavedSetup, SavedSetups } from '@/opportunity/saved';
+import { playedLesson, type SavedSetup, type SavedSetups, sourceShares } from '@/opportunity/saved';
 import type { LineReply, OurTurn } from '@/opportunity/lines';
 import type { Setup } from '@/opportunity/setups';
 import type { FinderAsk, SetupMeasureRun, SetupRun } from '@/opportunity/useFinder';
@@ -263,6 +265,8 @@ describe('useLessonScreen', () => {
       };
       const lessons = download ? ['caro-kann'] : [];
       expect(await askedBy(() => moves!.onPoint('e2e4'))).toEqual(lessons);
+      // Downloaded or not, the row is previewed.
+      expect(shown().moves?.pointed).toBe('e2e4');
       expect(await askedBy(() => board.board.onDrag!({ from: 'e2' }))).toEqual(lessons);
       expect(await askedBy(() => board.board.onDrag!(null))).toEqual([]);
     },
@@ -504,6 +508,7 @@ describe('useLessonScreen', () => {
       expect(opened.guide).toMatchObject({ key, entering: { san: 'd6' } });
       expect(opened.meters).toEqual({ reach: 0.4, share: 0.05, gain: 0.5 });
       expect(opened.bookmark?.tip).toBe('Remove from saved');
+      expect(shown().moves!.replyShareTip).toBe(sourceShares(SEED.source));
       expect(mockUseMeasure).toHaveBeenLastCalledWith(
         expect.objectContaining({ line: SEED.line, source: SEED.source }),
       );
@@ -1236,6 +1241,35 @@ describe('useLessonScreen', () => {
   it("names the rival's moves as likely replies, with whose they are", async () => {
     await showAfter(CARO_KANN, 'e4', 'c6');
     expect(shown().moves).toMatchObject({ heading: 'likely replies', owner: 'White' });
+  });
+
+  it("lists the guide's moves as the review's list does there", async () => {
+    const line = uciLine('e4', 'c6', 'd4', 'd5');
+    await showAfter(CARO_KANN, 'e4', 'c6', 'd4', 'd5');
+    const moves = shown().moves!;
+    const lesson = playedLesson(CARO_KANN, [], FIXTURE_INDEX);
+    const { opponent } = mockSettings;
+    const {
+      leadsTo,
+      played: _,
+      ...list
+    } = guideList({
+      lesson,
+      index: FIXTURE_INDEX,
+      view: lessonView({ lesson, line, ply: line.length, opponent }),
+      line,
+      learner: 'black',
+      opponent,
+      picking: false,
+      switches: mockSettings,
+      progress: {},
+      verdicts: new Map(),
+      steps: moves.steps,
+      stepRows: moves.stepRows,
+    })!;
+    expect(list.candidates.length).toBeGreaterThan(1);
+    expect(moves).toMatchObject(list);
+    expect(moves.candidates.map(moves.leadsTo)).toEqual(list.candidates.map(leadsTo));
   });
 
   it('takes the headline from the status and links its eyebrow to every opening', async () => {

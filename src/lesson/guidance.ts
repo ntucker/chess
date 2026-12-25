@@ -133,7 +133,7 @@ import { type Acts, followedTo, payoffAt, type ReachedCue } from './cue';
 import { drawsOnBoard } from './drawings';
 import type { PositionKey, Uci } from './lesson';
 import type { BoardIdea, BoardNote } from './mistakes';
-import type { TrapStep } from './opportunityGuide';
+import { isCountedMistake, type TrapStep } from './opportunityGuide';
 import { type Candidate, mainCandidate, moveCandidates } from './select';
 import type { MarkedTrap } from './trapMarks';
 import {
@@ -550,13 +550,13 @@ export function listedEngineMoves(
 export const shownRows = ({
   candidates,
   engineBest,
-  stepRows = [],
+  stepRows,
   rare,
   rareShown,
 }: {
   readonly candidates: readonly Candidate[];
   readonly engineBest?: Candidate;
-  readonly stepRows?: readonly Candidate[];
+  readonly stepRows: readonly Candidate[];
   readonly rare: readonly Candidate[];
   readonly rareShown: boolean;
 }) => [...candidates, ...(engineBest ? [engineBest] : []), ...stepRows, ...(rareShown ? rare : [])];
@@ -778,8 +778,7 @@ function markedTrap({
   } = candidate;
   const step = steps?.get(uci);
   if (uci === answerHere || (step && punishes(step))) return here(uci);
-  if (step?.kind === 'reply' && step.cost !== undefined && step.answer)
-    return { board: next, answer: step.answer.uci };
+  if (isCountedMistake(step) && step.answer) return { board: next, answer: step.answer.uci };
   const punisher = verdicts?.get(uci)?.refutation;
   return lessonTrap(next) ?? (punisher ? { board: next, answer: punisher } : undefined);
 }
