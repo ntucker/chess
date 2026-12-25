@@ -2,13 +2,14 @@ import { useRoute } from 'expo-router';
 import { useNavigationState } from 'expo-router/react-navigation';
 
 import type { Destination } from '@/components/PlaceLink';
+import type { RawParams } from '@/components/searchParams';
 import type { ReviewAddress } from '@/review/address';
 
 /** A route of the root stack, as far as its name and, for the review, its address. */
 interface Route {
   readonly key: string;
   readonly name: string;
-  readonly params?: ReviewAddress;
+  readonly params?: RawParams<keyof ReviewAddress>;
 }
 
 /**

@@ -10,7 +10,7 @@
  */
 import type { Square } from '@/board/drawing';
 import { lastMoveBadge } from '@/board/drawing';
-import type { BoardProps } from '@/components/Board';
+import type { BoardProps } from '@/board/props';
 import { type Color, pieceAt, type Position } from '@/game/replay';
 
 import { lessonDrawings, type PlaybackFrame, trapDrawings } from './drawings';

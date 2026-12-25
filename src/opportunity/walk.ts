@@ -18,7 +18,7 @@ import {
 import type { PositionKey, Uci } from '@/lesson/lesson';
 import { LikeliestFirst } from '@/lesson/likeliestFirst';
 import { reachable } from '@/lesson/reachable';
-import { moveShare, thinBy } from '@/lesson/share';
+import { MIN_GAMES, moveShare, thinBy } from '@/lesson/share';
 import { maiaForBand, type MaiaRating } from '@/maia/ratings';
 
 import type { Limits } from './limits';
@@ -525,6 +525,12 @@ export function repliesFrom(
     games: total ?? listed,
   };
 }
+
+/** The explorer's answer at `key` as replies (`repliesFrom`), thin under `MIN_GAMES`. */
+export const explorerReplies = (
+  key: PositionKey,
+  { counts, total }: { readonly counts: MoveCounts; readonly total: number },
+) => repliesFrom(key, counts, MIN_GAMES, total);
 
 /**
  * Maia's shares at a position (`moveShares` in src/maia/maia.ts) as replies:

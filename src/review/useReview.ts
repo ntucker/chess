@@ -20,7 +20,9 @@ import { playedLesson, type SavedSetup } from '@/opportunity/saved';
 import { touched, type SavedProgress } from '@/progress/progress';
 import {
   analysisError,
+  type AnalysisSearch,
   getAnalysis,
+  type PositionSearch,
   searchState,
   storedAnalyses,
   useSearch,
@@ -142,7 +144,7 @@ export function useReview({ moves, learner, lesson, guessed, opensAt, practice, 
     [hiddenKeys],
   );
   // None while hidden, so nothing is asked for its rows.
-  const shownList = useGuideList({
+  const { shown: shownList, searches: listSearches } = useGuideList({
     moves: stepped.line.moves,
     plies: stepped.line.plies,
     ply: stepped.ply,
@@ -156,13 +158,16 @@ export function useReview({ moves, learner, lesson, guessed, opensAt, practice, 
     rareAt: screen.rareAt,
   });
 
-  useSearch(REVIEW_ENGINE, searchedLine() ?? null);
+  const line = searchedLine();
+  const searching: PositionSearch | undefined = line
+    ? { search: REVIEW_ENGINE, line }
+    : listSearch();
+  useSearch(searching?.search, searching?.line ?? null);
   /**
-   * The position Stockfish searches: a try waiting for its search, then the
+   * The position the review's own search is of: a try waiting for its search, then the
    * side line's move shown and the rest of its moves still waiting, as the
-   * learner waits for them; else the review's own next (`nextSearch`); once
-   * every move is judged, what the guide's list needs for its verdicts
-   * (`listSearch`).
+   * learner waits for them; else the next of the game's (`nextSearch`); none once
+   * every move is judged, when the guide's list may search (`listSearch`).
    */
   function searchedLine() {
     if (moment.searching !== undefined) return tryLines[moment.searching];
@@ -170,28 +175,38 @@ export function useReview({ moves, learner, lesson, guessed, opensAt, practice, 
     const forSide = side && sideSearch(searchedOf(side), ply, onLine ? stepped.ply : undefined);
     if (side && forSide !== undefined) return side.lines[forSide];
     const next = nextSearch({ ...searchedOf(played), learner, dwelt: screen.dwelt });
-    if (next !== undefined) return played.lines[next];
-    return listSearch();
+    return next === undefined ? undefined : played.lines[next];
   }
 
   /**
    * The search the guide's list at the move shown needs for its verdicts,
    * as the lesson judges its list (`verdictSearch`): first the position
    * itself, which a book move there doesn't need searched in full, then
-   * where its rows lead.
+   * what its rows need.
    */
-  function listSearch() {
+  function listSearch(): PositionSearch | undefined {
     if (!shownList) return undefined;
     const { list, rareShown } = shownList;
     const at = stepped.ply - 1;
     const from = stepped.line.lines[at];
-    const searchOf = (line: readonly Uci[]) => searchState(ctrl, REVIEW_ENGINE, line, state);
-    if (!stepped.line.final[at]) return searchOf(from) === 'failed' ? undefined : from;
-    // Ready: the review's own searches are done (`nextSearch`), and the position's is final.
-    const row = verdictSearch({ ...list, pointedMove: screen.pointed }, rareShown, true, (uci) =>
-      searchOf([...from, uci]),
+    const stateOf = (search: AnalysisSearch, line: readonly Uci[]) =>
+      searchState(ctrl, search, line, state);
+    if (!stepped.line.final[at]) {
+      return stateOf(REVIEW_ENGINE, from) === 'failed'
+        ? undefined
+        : { search: REVIEW_ENGINE, line: from };
+    }
+    return verdictSearch(
+      { ...list, pointedMove: screen.pointed },
+      {
+        line: from,
+        searches: listSearches,
+        rareShown,
+        // The review's own searches are done (`nextSearch`), and the position's is final.
+        ready: true,
+        stateOf,
+      },
     );
-    return row === undefined ? undefined : [...from, row];
   }
 
   const goto = (target: number) => dispatch({ type: 'goto', ply: target });
@@ -302,6 +317,7 @@ export type Review = ReturnType<typeof useReview>;
  * `lesson` (as the lesson screen plays it: `playedLesson`), or where the
  * guide lists nothing. It says nothing yet of a move that leads to one of the
  * `withheld` positions (`useListSteps`).
+ * With it, the `searches` its rows need first (`verdictSearch`).
  */
 function useGuideList({
   lesson,
@@ -349,13 +365,13 @@ function useGuideList({
     sources,
     withheld,
   });
-  const verdicts = useRowVerdicts(
+  const { verdicts, searches } = useRowVerdicts({
     line,
-    view ? [...view.candidates, ...stepRows] : NO_ROWS,
-    before,
-    plies[at].turn,
-    learner,
-  );
+    rows: view ? [...view.candidates, ...stepRows] : NO_ROWS,
+    analysis: before,
+    mover: plies[at].turn,
+    side: learner,
+  });
   const list = useMemo(
     () =>
       lesson && view
@@ -392,7 +408,6 @@ function useGuideList({
       stepRows,
     ],
   );
-  // The rows Stockfish doesn't list there, judged where they lead once that is searched.
   const rareShown = list !== undefined && list.position === rareAt;
   const live = useListShares({
     line,
@@ -402,7 +417,7 @@ function useGuideList({
     rows: list ? shownRows({ ...list, rareShown }) : NO_ROWS,
     steps: list?.steps,
   });
-  return useMemo(
+  const shown = useMemo(
     () =>
       list && {
         list,
@@ -413,4 +428,5 @@ function useGuideList({
       },
     [list, live, rareShown],
   );
+  return { shown, searches };
 }

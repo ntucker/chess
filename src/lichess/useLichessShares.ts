@@ -1,16 +1,21 @@
-import { useCache, useDLE, useFetch } from '@data-client/react';
+import { useDLE, useFetch, useQuery } from '@data-client/react';
 
 import { useInFront } from '@/context/inFront';
 import type { Uci } from '@/lesson/lesson';
-import type { LiveShares } from '@/lesson/select';
+import { lineKeys, type LiveShares } from '@/lesson/select';
+import { maiaForBand } from '@/maia/ratings';
 import { getLichessSignedIn } from '@/resources/accounts';
-import { getBandShares } from '@/resources/bandShares';
+import { countsKey, getBoardCounts } from '@/resources/explorer';
+import { estimateKey, getMaiaShares } from '@/resources/maia';
+import { queryBandShares } from '@/resources/replies';
 
 /**
  * How often lichess players in `band` play each move where `line` leads
- * (`getBandShares`): undefined until lichess answers, while signed out, and
- * unless `wanted`. It asks only while its screen is in front. The web export
- * pre-renders signed out, so it never asks.
+ * (`queryBandShares`), Maia's network for the band (`maiaForBand`) estimating
+ * where too few of its games lead there: undefined until the answers are in,
+ * while signed out, and unless `wanted`. It asks only while its screen is in
+ * front, and only for what the store lacks: the set-up finder's answers
+ * serve too. The web export pre-renders signed out, so it never asks.
  */
 export function useLichessShares(
   line: readonly Uci[],
@@ -19,7 +24,11 @@ export function useLichessShares(
 ): LiveShares | undefined {
   const inFront = useInFront();
   const signedIn = useDLE(getLichessSignedIn).data;
-  const reads = wanted && signedIn;
-  useFetch(getBandShares, ...(reads && inFront ? [band, line] : [null]));
-  return useCache(getBandShares, ...(reads ? [band, line] : [null]));
+  const reads = wanted && !!signedIn;
+  const counts = reads ? countsKey(band, lineKeys(line).at(-1)!) : null;
+  const estimate = estimateKey(maiaForBand(band), line);
+  useFetch(getBoardCounts, inFront ? counts : null);
+  const shares = useQuery(queryBandShares, counts && { ...counts, ...estimate });
+  useFetch(getMaiaShares, inFront && shares?.thin ? estimate : null);
+  return shares?.live;
 }

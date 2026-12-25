@@ -200,10 +200,11 @@ export interface EngineVerdict {
    */
   readonly refutation?: string;
   /**
-   * Judged at an earlier depth of a search that no longer lists the move,
-   * shown until it is judged again (`useRowVerdicts`).
+   * An early look, shown until the move is judged as its label is
+   * (`labelMove`): judged by a search of only some moves, or by a depth of
+   * the position's own that later ones no longer list (`useRowVerdicts`).
    */
-  readonly stale?: true;
+  readonly provisional?: true;
 }
 
 /**
@@ -213,8 +214,10 @@ export interface EngineVerdict {
  * expected score it gives away for `mover` (`moveLoss`), and, once `before`
  * is final, the reply that punishes it where `after` names one. `before` may
  * still be deepening: a move it lists is judged as it stands. A move it
- * doesn't list needs `after`, the final analysis of the position it leads
- * to; undefined while that is missing.
+ * doesn't list is judged by `after`, the final analysis of the position it
+ * leads to, as its label is; or, until there is one, by `own`, its analysis
+ * from a search of only some moves (`useMoveAnalyses`), which makes it
+ * `provisional`. Undefined while it has neither.
  */
 export function engineVerdict(
   before: Analysis,
@@ -222,15 +225,19 @@ export function engineVerdict(
   uci: string,
   mover: Color,
   learner: Color,
+  own?: Analysis,
 ): EngineVerdict | undefined {
-  const judged = judgement(before, after, uci, mover);
+  // `own`'s line, like `after`'s first, is how the position the move leads to stands.
+  const judged = judgement(before, after ?? own, uci, mover);
   if (!judged) return undefined;
+  const provisional = !after && !before.lines.some((line) => line.uci === uci);
   const punished = isFinal(before) ? refutation(judged.quality, after, mover) : undefined;
   return {
     quality: judged.quality,
     change: moveChange(before.lines[0].evaluation, judged.evaluation, learner),
     loss: judged.loss,
     ...(punished && { refutation: punished }),
+    ...(provisional && { provisional }),
   };
 }
 

@@ -11,7 +11,9 @@ import {
   analysisError,
   getAnalysis,
   getAnalysisBehind,
+  movesSearch,
   PositionAnalysis,
+  searchState,
 } from './analysis';
 import { newController, waitForSearch } from './testing';
 
@@ -72,6 +74,12 @@ describe('getAnalysis', () => {
     expect((await controller.fetchIfStale(getAnalysis, 'stockfish', ['e2e4'])).depth).toBe(11);
     expect(sent.filter((command) => command.startsWith('position'))).toHaveLength(1);
     engine.detach();
+  });
+
+  it('refuses a search of only some moves, which has an analysis for each', async () => {
+    await expect(
+      newController().fetch(getAnalysis, movesSearch(['e7e5']), ['e2e4']),
+    ).rejects.toThrow('only some moves');
   });
 });
 
@@ -200,6 +208,51 @@ describe('AnalysisManager', () => {
     engine.receive('bestmove c7c5');
     expect(stored('e2e4')).toMatchObject({ depth: 10, final: true });
     expect(failed()).toBe(false);
+    engine.detach();
+  });
+
+  it('searches only some moves of a position into a record for each', async () => {
+    const { controller, sent, engine, stored } = setUp();
+    const search = movesSearch(['h7h6', 'a7a6']);
+    controller.subscribe(getAnalysis, search, ['e2e4']);
+    await waitForSearch(sent, 'e2e4');
+    expect(sent).toContain('go nodes 1000000 searchmoves a7a6 h7h6');
+    ['h7h6', 'a7a6'].forEach((move, i) =>
+      engine.receive(`info depth 12 multipv ${i + 1} score cp ${20 - i} nodes 9000 pv ${move}`),
+    );
+    const found = (only: string) =>
+      controller.get(
+        PositionAnalysis,
+        { engine: 'stockfish', moves: 'e2e4', only },
+        controller.getState(),
+      );
+    expect(found('a7a6')).toMatchObject({ depth: 12, final: false, lines: [{ uci: 'a7a6' }] });
+    expect(searchState(controller, search, ['e2e4'], controller.getState())).toBe('started');
+    engine.receive('bestmove h7h6');
+    expect(found('h7h6')).toMatchObject({ depth: 12, final: true, lines: [{ uci: 'h7h6' }] });
+    // Each move's record answers for it in any search of only some moves.
+    const state = (...moves: string[]) =>
+      searchState(controller, movesSearch(moves), ['e2e4'], controller.getState());
+    expect(state('a7a6', 'h7h6')).toBe('final');
+    expect(state('a7a6')).toBe('final');
+    expect(state('a7a6', 'b7b6')).toBe('started');
+    expect(stored('e2e4')).toBeUndefined();
+    controller.unsubscribe(getAnalysis, search, ['e2e4']);
+    engine.detach();
+  });
+
+  it('searches only some moves of a drawn game, whose result scores none of them', async () => {
+    const { controller, sent, engine } = setUp();
+    const back = ['g1f3', 'g8f6', 'f3g1', 'f6g8'];
+    const drawn = [...back, ...back];
+    expect(await controller.fetch(getAnalysis, 'stockfish', drawn)).toMatchObject({ final: true });
+    const search = movesSearch(['d2d4']);
+    controller.subscribe(getAnalysis, search, drawn);
+    await waitForSearch(sent, drawn.join(' '));
+    engine.receive('info depth 12 multipv 1 score cp 20 nodes 9000 pv d2d4');
+    engine.receive('bestmove d2d4');
+    expect(searchState(controller, search, drawn, controller.getState())).toBe('final');
+    controller.unsubscribe(getAnalysis, search, drawn);
     engine.detach();
   });
 
