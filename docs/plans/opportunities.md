@@ -491,18 +491,18 @@ since E, F and H all touch `guidance.ts`, `screen.ts` and the candidate list.
 ### Piece D1: Importer step on Stafford
 
 An opportunities step in `scripts/import-study`, before the explain step (popularity stays last),
-that runs the finder for the lesson's side, fed by the shared answer stores: it reads the explorer's
-answer for every position on a find's path and writes, from that one answer, `LessonPosition.games`
-(the explorer's own count of games reaching the position, never a sum of the listed moves) and every
-move's counts, after the explain step, just before popularity. Every stored explorer answer has its
-total. The import never asks lichess: a question the store lacks counts no games, so Maia's estimate
-stands in until `yarn stats` asks it and the lesson is imported again (#450). Then it writes the
-marked move with its cost and its gain per band, and the accepted replies and Act III as Rules say.
-Popularity, which runs after it, must not drop counts it did not remeasure, and where it does
-remeasure it writes the position total from that same answer. Stafford only, with B's floors. The D1
-PR lists the rows whose rare-row or counted-reply status changed once the totals change shares, and
-each Act III override of a guide move (Rules). Merges after E and F, because new lines change what
-the Practice opponent plays.
+that runs the finder for the lesson's side, fed by the shared answer stores: it writes the marked
+move with its cost and its gain per band, and the accepted replies and Act III as Rules say. After
+the explain step, just before popularity, it reads the explorer's answer for every position on a
+find's path and writes, from that one answer, `LessonPosition.games` (the explorer's own count of
+games reaching the position, never a sum of the listed moves) and every move's counts. Every stored
+explorer answer has its total. The import never asks lichess: a question the store lacks counts no
+games, so Maia's estimate stands in until `yarn stats` asks it and the lesson is imported again
+(#450). Popularity, which runs after it, must not drop counts it did not remeasure, and where it
+does remeasure it writes the position total from that same answer. Stafford only, with B's floors.
+The D1 PR lists the rows whose rare-row or counted-reply status changed once the totals change
+shares, and each Act III override of a guide move (Rules). Merges after E and F, because new lines
+change what the Practice opponent plays.
 
 As built (`scripts/import-study/finds.ts`, on lessons whose recipe sets `opportunities`, settled
 with the planning thread 2026-11-25):
