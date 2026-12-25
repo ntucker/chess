@@ -1,5 +1,5 @@
 import { Text } from '@reactive/silk-native';
-import { PixelRatio, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { Eyebrow } from '@/components/Eyebrow';
 import { Tip } from '@/components/Tip';
@@ -42,9 +42,12 @@ export function AccuracyMark({ accuracy, whose, named }: Props) {
 /** "You" over "White" (36) and the word before "100" (132), at the usual text size. */
 const NAMED_TEXT = 168;
 
-/** Whether "Accuracy" and a number fit beside a name in `room`, what the bar's name and mark share (PlayerBar's `onRoom`). */
-export const accuracyNamed = (room: number) =>
-  room >= PLAYER_DISC.gap.wide + NAMED_TEXT * PixelRatio.getFontScale();
+/**
+ * Whether "Accuracy" and a number fit beside a name in `room`, what the bar's
+ * name and mark share (PlayerBar's `onRoom`), at the text scale `useFontScale`.
+ */
+export const accuracyNamed = (room: number, fontScale: number) =>
+  room >= PLAYER_DISC.gap.wide + NAMED_TEXT * fontScale;
 
 const styles = StyleSheet.create({
   mark: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },

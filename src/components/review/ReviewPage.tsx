@@ -28,7 +28,7 @@ import {
   reviewHref,
 } from '@/review/address';
 import { REVIEW_ENGINE, useReview } from '@/review/useReview';
-import { useLayout } from '@/theme/Narrow';
+import { useFontScale, useLayout } from '@/theme/Narrow';
 
 import { accuracyNamed, AccuracyMark } from './Accuracy';
 import { PhoneReview } from './PhoneReview';
@@ -152,8 +152,9 @@ function ReviewScreen({
   const sideShown = side?.shown;
   const phone = useLayout() === 'phone';
   const { page, show } = usePages<PhonePage<'review'>>('review', phone);
-  // Whether the learner's bar has room to name its accuracy, beside the move stepper.
-  const [named, setNamed] = useState(true);
+  // What the move stepper leaves the learner's bar for its name and accuracy, once it lays out.
+  const [room, setRoom] = useState(Infinity);
+  const named = accuracyNamed(room, useFontScale());
   const scoresheetShown = page === 'scoresheet';
   const { place, eyebrow } = reviewNames(picked?.title);
   const share = reviewHref(moves, learner, lesson, {
@@ -197,7 +198,7 @@ function ReviewScreen({
             children: phone ? null : (
               <AccuracyMark accuracy={review.accuracy[learner]} whose="Your" named={named} />
             ),
-            onRoom: (room) => setNamed(accuracyNamed(room)),
+            onRoom: setRoom,
           }}
           board={{
             fen: current.fen,
