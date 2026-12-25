@@ -12,8 +12,8 @@ import {
   playLine,
   positionKey,
 } from '@/game/replay';
+import { MIN_GAMES } from '@/lesson/share';
 import { RATING_BANDS } from '@/lichess/explorer';
-import { MIN_GAMES } from '@/opportunity/limits';
 import { at as reached, START } from '@/opportunity/opportunity.fixture';
 import { known, OPENING } from '@/opportunity/setups.fixture';
 import { walkTo } from '@/opportunity/walk';

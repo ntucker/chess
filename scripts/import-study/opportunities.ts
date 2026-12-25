@@ -36,9 +36,10 @@ import {
   playLine,
 } from '@/game/replay';
 import type { Lesson, Uci } from '@/lesson/lesson';
+import { MIN_GAMES } from '@/lesson/share';
 import { MAIA_RATINGS } from '@/maia/ratings';
 import { byScore, type Find, type FinderResult } from '@/opportunity/finder';
-import { LIMITS, MIN_GAMES } from '@/opportunity/limits';
+import { LIMITS } from '@/opportunity/limits';
 import { keepsGuide } from '@/opportunity/payoff';
 import type { ReplySource } from '@/opportunity/walk';
 

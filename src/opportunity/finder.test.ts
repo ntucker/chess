@@ -5,7 +5,7 @@ import type { Uci } from '@/lesson/lesson';
 
 import { acceptedReplies, byScore, type Find, findOpportunities, rankBy } from './finder';
 import { gainIfKnown } from './gain';
-import { LIMITS, MIN_GAMES } from './limits';
+import { LIMITS } from './limits';
 import { at, emptyEstimate, evaluation, type Lines, search, START } from './opportunity.fixture';
 import { keepsGuide, payoff } from './payoff';
 import { answering } from './setups.fixture';
@@ -76,7 +76,7 @@ const NO_MOVE: FinalAnalysis = { lines: [{ evaluation: evaluation(0.5) }], depth
 
 /** Every answer known at once: the lichess host's replies from the games above, Maia's naming no move. */
 const known: Answers = {
-  replies: ({ key }) => repliesFrom(key, replies.get(key) ?? {}, MIN_GAMES),
+  replies: ({ key }) => repliesFrom(key, { counts: replies.get(key) ?? {} }),
   estimate: emptyEstimate,
   analysis: ({ key }) => analyses.get(key)?.at(-1) ?? NO_MOVE,
   guideMoves: ({ key }) => guideMoves.get(key),
@@ -259,7 +259,7 @@ describe('findOpportunities', () => {
         guideMoves: known.guideMoves,
         replies: (spot) =>
           spot.key === at(AFTER).key
-            ? repliesFrom(at(AFTER).key, {}, MIN_GAMES)
+            ? repliesFrom(at(AFTER).key, { counts: {} })
             : known.replies(spot),
       }).dropped;
       expect(bg5.payoff).toEqual([last(BE3)]);
@@ -294,7 +294,7 @@ describe('findOpportunities', () => {
       ...known,
       replies: (spot) =>
         spot.key === at(CUE).key
-          ? repliesFrom(spot.key, { [last(`${CUE} Nxe4`)]: 1000 }, MIN_GAMES)
+          ? repliesFrom(spot.key, { counts: { [last(`${CUE} Nxe4`)]: 1000 } })
           : known.replies(spot),
     });
     expect([...result.finds, ...result.dropped, ...result.offGuide]).toEqual([]);
@@ -314,7 +314,7 @@ describe('findOpportunities', () => {
         at(QUIET).key,
         {
           replies: (spot) =>
-            repliesFrom(spot.key, { [last(SHARED)]: 200, [last(`${QUIET} Be2`)]: 800 }, MIN_GAMES),
+            repliesFrom(spot.key, { counts: { [last(SHARED)]: 200, [last(`${QUIET} Be2`)]: 800 } }),
           analysis: () => full(QUIET, [['Be2', 0.55]]),
         },
       ],
@@ -322,11 +322,9 @@ describe('findOpportunities', () => {
         at(SHARED).key,
         {
           replies: (spot) =>
-            repliesFrom(
-              spot.key,
-              { [last(`${SHARED} Bxf2+`)]: 300, [last(`${SHARED} h6`)]: 700 },
-              MIN_GAMES,
-            ),
+            repliesFrom(spot.key, {
+              counts: { [last(`${SHARED} Bxf2+`)]: 300, [last(`${SHARED} h6`)]: 700 },
+            }),
           analysis: () =>
             full(SHARED, [
               ['Bxf2+', 0.3],
@@ -339,7 +337,7 @@ describe('findOpportunities', () => {
         at(`${SHARED} Bxf2+`).key,
         {
           replies: (spot) =>
-            repliesFrom(spot.key, { [last(`${SHARED} Bxf2+ Kxf2`)]: 1000 }, MIN_GAMES),
+            repliesFrom(spot.key, { counts: { [last(`${SHARED} Bxf2+ Kxf2`)]: 1000 } }),
         },
       ],
       [at(`${SHARED} Bxf2+ Kxf2`).key, { analysis: () => full(SHARED, [[undefined, 0.3]]) }],
@@ -426,7 +424,7 @@ describe('findOpportunities', () => {
       ...known,
       replies: (spot) =>
         spot.key === at(CUE).key
-          ? repliesFrom(at(CUE).key, { [last(`${CUE} Nxe4`)]: 5 }, MIN_GAMES)
+          ? repliesFrom(at(CUE).key, { counts: { [last(`${CUE} Nxe4`)]: 5 } })
           : known.replies(spot),
       estimate: (spot) =>
         maiaReplies(

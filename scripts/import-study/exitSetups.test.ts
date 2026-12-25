@@ -4,7 +4,6 @@ import { checkLesson } from '@/lesson/check';
 import { withBestPlay, writeSetups } from '@/lesson/finds';
 import type { Lesson, LessonPosition, PositionKey } from '@/lesson/lesson';
 import { RATING_BANDS } from '@/lichess/explorer';
-import { MIN_GAMES } from '@/opportunity/limits';
 import { at as reached } from '@/opportunity/opportunity.fixture';
 import { known, OPENING } from '@/opportunity/setups.fixture';
 import {
@@ -35,11 +34,9 @@ const withD3 = (d3: number, base: Answers = known): Answers => ({
   ...base,
   replies: (spot) =>
     spot.key === reached(OPENING).key
-      ? repliesFrom(
-          spot.key,
-          { [uciOf(`${OPENING} d3`)]: d3, [uciOf(`${OPENING} Nc3`)]: 1000 - d3 },
-          MIN_GAMES,
-        )
+      ? repliesFrom(spot.key, {
+          counts: { [uciOf(`${OPENING} d3`)]: d3, [uciOf(`${OPENING} Nc3`)]: 1000 - d3 },
+        })
       : base.replies(spot),
 });
 
@@ -48,11 +45,9 @@ const rareBg5: Answers = {
   ...known,
   replies: (spot) =>
     spot.key === reached(`${OPENING} d3 Bc5`).key
-      ? repliesFrom(
-          spot.key,
-          { [uciOf(`${OPENING} d3 Bc5 Be2`)]: 970, [uciOf(`${OPENING} d3 Bc5 Bg5`)]: 30 },
-          MIN_GAMES,
-        )
+      ? repliesFrom(spot.key, {
+          counts: { [uciOf(`${OPENING} d3 Bc5 Be2`)]: 970, [uciOf(`${OPENING} d3 Bc5 Bg5`)]: 30 },
+        })
       : known.replies(spot),
 };
 
@@ -82,11 +77,11 @@ const counted = (counts: Record<string, Record<string, number>>): Answers => ({
   replies: (spot) => {
     const before = Object.keys(counts).find((sans) => reached(sans).key === spot.key);
     const played = before === undefined ? {} : counts[before];
-    return repliesFrom(
-      spot.key,
-      Object.fromEntries(Object.entries(played).map(([san, n]) => [uciOf(`${before} ${san}`), n])),
-      MIN_GAMES,
-    );
+    return repliesFrom(spot.key, {
+      counts: Object.fromEntries(
+        Object.entries(played).map(([san, n]) => [uciOf(`${before} ${san}`), n]),
+      ),
+    });
   },
 });
 

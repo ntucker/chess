@@ -5,7 +5,6 @@
 import { type Analysis, SKETCH_DEPTH } from '@/evaluation/evaluation';
 import { sanToUci } from '@/game/replay';
 
-import { MIN_GAMES } from './limits';
 import { at, emptyEstimate, evaluation, type Lines, search } from './opportunity.fixture';
 import { type Answers, type MoveCounts, repliesFrom, type Spot } from './walk';
 
@@ -26,7 +25,7 @@ export function answering(base?: {
   const lines = (sans: string, ranked: Lines) =>
     searches.set(at(sans).key, search(sans, ranked, true));
   const answers: Answers = {
-    replies: ({ key }: Spot) => repliesFrom(key, counts.get(key) ?? {}, MIN_GAMES),
+    replies: ({ key }: Spot) => repliesFrom(key, { counts: counts.get(key) ?? {} }),
     estimate: emptyEstimate,
     analysis: ({ key }: Spot) => searches.get(key) ?? NO_MOVE,
   };
