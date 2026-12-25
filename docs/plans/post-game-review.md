@@ -37,10 +37,10 @@ doc](https://claude.ai/artifact/NuWRdeFy8bWp91bsu1JAew); screens:
   Stockfish's moves at once, with no Retry or Show best.
 - Side lines (added 2026-12-14, PRs #446 and #459): a move other than the game's, dragged on the
   board or pressed in the move card's lists, starts the learner's line off the game, judged as the
-  game's moves are. One line is kept per position it leaves. Stepping back past its first move
-  returns to the game, and forward then follows the game. Before a moment whose answer is still
-  hidden, another move is a try at it instead, unless it is the first move of the line kept there,
-  which returns to that line. Retry and Show best do nothing on a side line.
+  game's moves are. One line is kept per ply of the game it leaves. Stepping back past its first
+  move returns to the game, and forward then follows the game. Before a moment that can be retried
+  and whose answer is still hidden, another move is a try at it instead, unless it is the first move
+  of the line kept there, which returns to that line. Retry and Show best do nothing on a side line.
 - Explanations live in tooltips, icons over text.
 
 ## Pieces

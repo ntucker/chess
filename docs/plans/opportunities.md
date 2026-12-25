@@ -496,13 +496,13 @@ move with its cost and its gain per band, and the accepted replies and Act III a
 the explain step, just before popularity, it reads the explorer's answer for every position on a
 find's path and writes, from that one answer, `LessonPosition.games` (the explorer's own count of
 games reaching the position, never a sum of the listed moves) and every move's counts. Every stored
-explorer answer has its total. The import never asks lichess: a question the store lacks counts no
-games, so Maia's estimate stands in until `yarn stats` asks it and the lesson is imported again
-(#450). Popularity, which runs after it, must not drop counts it did not remeasure, and where it
-does remeasure it writes the position total from that same answer. Stafford only, with B's floors.
-The D1 PR lists the rows whose rare-row or counted-reply status changed once the totals change
-shares, and each Act III override of a guide move (Rules). Merges after E and F, because new lines
-change what the Practice opponent plays.
+explorer answer has its total. The import never asks lichess's explorer: a question the store lacks
+counts no games, so Maia's estimate stands in until `yarn stats` asks it and the lesson is imported
+again (#450). Popularity, which runs after it, must not drop the counts of a position it skips, and
+where it recounts a position it writes the total from that same answer, 0 in a band it did not ask.
+Stafford only, with B's floors. The D1 PR lists the rows whose rare-row or counted-reply status
+changed once the totals change shares, and each Act III override of a guide move (Rules). Merges
+after E and F, because new lines change what the Practice opponent plays.
 
 As built (`scripts/import-study/finds.ts`, on lessons whose recipe sets `opportunities`, settled
 with the planning thread 2026-11-25):
@@ -516,9 +516,8 @@ with the planning thread 2026-11-25):
 - The finder orders the opponent's guide moves by their counts (`guideOrder`), but the step runs
   before popularity, so it reads a copy of the lesson counted from the stored explorer answers, as
   the report reads the shipped file, and writes into the uncounted lesson.
-- The walk, the step and popularity read the same explorer answers from the shared store, so the
-  finder's shares and the written gains are both over each position's games, or over Maia's shares
-  in a band where too few games reach it.
+- The walk, the step and popularity read the same explorer answers from the shared store. How a gain
+  comes from them is Rules' "Gain if known".
 - The counts go on the line each mark plays (`mistakeLine`): the find's own path, except where the
   guide already marked the mistake (a migrated trap), whose mark keeps the guide's line. The counts
   can change the guide's choices, so the step then keeps every mark's line as it was
