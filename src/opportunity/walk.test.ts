@@ -23,9 +23,9 @@ import {
 
 describe('repliesFrom', () => {
   it('gives a key that is no move no share', () => {
-    // No piece stands on h8 at the start, so lichess's key h8h1 is no move there.
+    // The e-pawn can't reach e5 in one move.
     const { key } = walkTo(INITIAL_FEN, [])!;
-    expect(repliesFrom(key, { counts: { e2e4: 30, h8h1: 10 }, total: 40 })).toEqual({
+    expect(repliesFrom(key, { counts: { e2e4: 30, e2e5: 10 }, total: 40 })).toEqual({
       shares: { e2e4: 0.75 },
       thin: true,
       games: 40,
