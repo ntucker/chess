@@ -7,6 +7,7 @@
 import type { BookLabels } from '@/analysis/quality';
 import { type Analysis, finalOnly } from '@/evaluation/evaluation';
 import { legalMoveCounts, type Ply, replay } from '@/game/replay';
+import { cached } from '@/lesson/cache';
 import type { PositionKey, Uci } from '@/lesson/lesson';
 import { lineKeys } from '@/lesson/select';
 
@@ -34,8 +35,7 @@ export interface Line {
   readonly legal: readonly number[];
 }
 
-/** `moves` as a `Line`: worth keeping, since what each move gives up takes a search of every capture. */
-export function lineOf(moves: readonly Uci[]): Line {
+function readLine(moves: readonly Uci[]): Line {
   const plies = replay(moves);
   return {
     moves,
@@ -46,9 +46,22 @@ export function lineOf(moves: readonly Uci[]): Line {
   };
 }
 
-/** The side line `offered` (`offeredLine`) from the start of the game: the game's `moves` to `ply`, then its own. */
-export const sideLineOf = (moves: readonly Uci[], ply: number, offered: readonly Uci[]) =>
-  lineOf([...moves.slice(0, ply), ...offered]);
+/**
+ * The game's `moves` as a `Line`. Worked out once a game, not each time an analysis lands, since
+ * what each move gives up takes a search of every capture.
+ */
+export const lineOf = (moves: readonly Uci[]) => cached(lines, moves, '', () => readLine(moves));
+
+/**
+ * The side line `offered` (`offeredLine`) from the start of the game: the game's `moves` to
+ * `ply`, then its own. Worked out once, like the game's.
+ */
+export function sideLineOf(moves: readonly Uci[], ply: number, offered: readonly Uci[]) {
+  const line = [...moves.slice(0, ply), ...offered];
+  return cached(lines, moves, line.join(' '), () => readLine(line));
+}
+/** Each game's line and its side lines, by the game's moves. */
+const lines = new WeakMap<readonly Uci[], Map<string, Line>>();
 
 /** `line`, its book moves labelled `book`, judged from what `searches` hold (`reviewMoves`). */
 export function judgeLine(line: Line, book: BookLabels, searches: Searches) {

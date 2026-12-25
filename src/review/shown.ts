@@ -1,23 +1,23 @@
 /**
  * What the review shows, worked out from the page's own state (`screen.ts`)
- * and the game as judged so far (`line.ts`): the board, the move card, the
+ * and what Stockfish has found so far (`Searches`): the board, the move card, the
  * graph, the scoresheet and the headline all read it. Pure, so the gallery
  * and the tests show a review from made-up searches as the page does from
  * the store's.
  */
-import type { BookLabel } from '@/analysis/quality';
+import type { BookLabel, BookLabels } from '@/analysis/quality';
 import { finalOnly } from '@/evaluation/evaluation';
 import { captures } from '@/game/material';
 import { analyze, type Color, placeDests, replay } from '@/game/replay';
 import type { Lesson, Uci } from '@/lesson/lesson';
-import { bookMovesAt } from '@/lesson/select';
+import { bookMoves, bookMovesAt } from '@/lesson/select';
 
 import { gameAccuracy } from './accuracy';
 import { compareMove } from './comparison';
-import type { JudgedLine, Searches } from './line';
+import { type JudgedLine, judgeLine, type Line, lineOf, type Searches, sideLineOf } from './line';
 import { guideAnswer, hiddenAnswers, momentAt, type MomentOf } from './retry';
 import { moments, nextMoment, tally } from './review';
-import { type ReviewScreen, sideAt } from './screen';
+import { offeredLine, type ReviewScreen, sideAt } from './screen';
 import { gameTheory, learnerLeft } from './theory';
 
 /** No book moves at a position. */
@@ -25,34 +25,40 @@ const NO_BOOK: ReadonlyMap<Uci, BookLabel> = new Map();
 
 /** What `shownReview` reads. */
 export interface ShownReviewOf {
-  readonly game: JudgedLine;
-  /** The side line offered (`offeredLine`), from the start of the game. */
-  readonly side?: JudgedLine;
+  /** The game's moves, from the starting position. */
+  readonly moves: readonly Uci[];
   /** The learner's side. */
   readonly learner: Color;
   /** Whether the game was played in Practice: only there does a mistake hide the other moves for a retry. */
   readonly practice: boolean;
-  /** The lesson whose guide the game is compared with, as its screen plays it (`playedLesson`). */
+  /** The lesson whose guide the game is compared with, as its screen plays it (`playedLesson`): its moves are book. */
   readonly lesson?: Lesson;
+  /** The game's book moves where no `lesson` says them. */
+  readonly book?: BookLabels;
   /** Whether leaving that guide is a moment to retry (`learnerLeft`): the learner chose or studied its lesson. */
   readonly studied?: boolean;
   readonly screen: ReviewScreen;
-  /** What the store has of the positions the learner's tries reach. */
+  /** What Stockfish has found of the game, its side lines and the learner's tries. */
   readonly searches: Searches;
 }
 
 /** What the review shows at `screen`, but for the guide's list, which the lesson's hooks make (`useReview`). */
 export function shownReview({
-  game,
-  side,
+  moves,
   learner,
   practice,
   lesson,
+  book = [],
   studied,
   screen,
   searches,
 }: ShownReviewOf) {
   const { ply } = screen;
+  const judge = (line: Line) =>
+    judgeLine(line, lesson ? bookMoves(lesson, line.moves, line.keys) : book, searches);
+  const game = judge(lineOf(moves));
+  const offered = offeredLine(screen);
+  const side = offered && judge(sideLineOf(moves, ply, offered));
   const at = side && sideAt(screen);
   /** The line whose move the board shows, the side line or the game, and that move's ply from the start. */
   const stepped = side && at !== undefined ? { line: side, ply: ply + at } : { line: game, ply };
@@ -67,7 +73,7 @@ export function shownReview({
   const triesAt = (target: number) =>
     (screen.tries.get(target) ?? []).map((uci) => [...game.lines[target - 1], uci]);
   /** The moment `view` shows. */
-  function momentOf(view: MomentOf['screen']) {
+  function momentOf(view: MomentOf['screen'], answered: boolean) {
     const tried = triesAt(view.ply);
     return momentAt({
       game: game.input,
@@ -82,6 +88,7 @@ export function shownReview({
           ? guideAnswer(lesson, game.lines[leftAt])
           : undefined,
       screen: view,
+      answered,
       tryAnalyses: tried.map((line) => finalOnly(searches.analysis(line))),
       tryFailed: tried.map((line) => !!searches.error(line)),
     });
@@ -93,7 +100,10 @@ export function shownReview({
    */
   const answered = new Set(
     [...screen.shown, ...screen.tries.keys()]
-      .filter((target) => momentOf({ ...screen, ply: target, board: undefined }).revealed)
+      .filter(
+        (target) =>
+          momentOf({ ...screen, ply: target, board: undefined }, screen.shown.has(target)).revealed,
+      )
       .map((target) => game.keys[target - 1]),
   );
   const hiding = hiddenAnswers({
@@ -106,10 +116,7 @@ export function shownReview({
     answered,
   });
 
-  const moment = momentOf({
-    ...screen,
-    shown: answered.has(game.keys[ply - 1]) ? new Set(screen.shown).add(ply) : screen.shown,
-  });
+  const moment = momentOf(screen, answered.has(game.keys[ply - 1]));
   const tryLines = triesAt(ply);
 
   // The line the board shows and the positions along it: the side line's, at a moment the one
@@ -157,6 +164,10 @@ export function shownReview({
   const accuracy = (color: Color) =>
     gameAccuracy(game.judged, game.final, game.book, color, game.failed);
   return {
+    /** The game as judged so far. */
+    game,
+    /** The side line offered (`offeredLine`), from the start of the game, as judged so far. */
+    sideLine: side,
     plies: game.plies,
     ply,
     /** Each move as judged so far: `moves[n]` leads to `plies[n + 1]`. */

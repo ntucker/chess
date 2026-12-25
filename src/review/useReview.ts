@@ -11,7 +11,7 @@ import { guideList } from '@/lesson/guideList';
 import { shownRows, verdictSearch } from '@/lesson/guidance';
 import type { Lesson, PositionKey, Uci } from '@/lesson/lesson';
 import { isPicking } from '@/lesson/openings';
-import { bookMoves, type Candidate, opponentBand } from '@/lesson/select';
+import { type Candidate, opponentBand } from '@/lesson/select';
 import { useListSteps, useStepSources } from '@/lesson/useListSteps';
 import { useRowVerdicts } from '@/lesson/useRowVerdicts';
 import { lessonView } from '@/lesson/view';
@@ -30,17 +30,9 @@ import { getProgress } from '@/resources/progress';
 import { useSavedSetups } from '@/resources/savedSetups';
 import { useSettings } from '@/settings/SettingsProvider';
 
-import { type JudgedLine, judgeLine, type Line, lineOf, type Searches, sideLineOf } from './line';
+import type { JudgedLine, Searches } from './line';
 import { nextSearch, sideSearch } from './order';
-import {
-  DWELL_MS,
-  gameBack,
-  offeredLine,
-  reviewedGame,
-  reviewReducer,
-  sideAt,
-  startReview,
-} from './screen';
+import { DWELL_MS, gameBack, reviewedGame, reviewReducer, sideAt, startReview } from './screen';
 import { shownReview } from './shown';
 
 /** The review judges with Stockfish lite whatever the settings say, as lessons do. */
@@ -118,10 +110,6 @@ export function useReview({ moves, learner, lesson, guessed, opensAt, practice, 
     return () => clearTimeout(timer);
   }, [ply, onLine]);
 
-  // Kept by hand: the compiler doesn't keep it past `useSearch`, and it should be worked out once
-  // a game, not each render.
-  const gameLine = useMemo(() => lineOf(moves), [moves]);
-  const sideLine = useSideLine(moves, ply, offeredLine(screen));
   const index = use(LessonIndexContext);
   const saved = useSavedSetups(lesson?.id);
   // The lesson as the game played it, as its screen plays it (`playedLesson`).
@@ -136,13 +124,8 @@ export function useReview({ moves, learner, lesson, guessed, opensAt, practice, 
     analysis: (line) => storedAnalyses(ctrl, REVIEW_ENGINE, [line], state)[0],
     error: (line) => analysisError(ctrl, REVIEW_ENGINE, line, state),
   };
-  const judge = (line: Line) =>
-    judgeLine(line, asPlayed ? bookMoves(asPlayed, line.moves, line.keys) : [], searches);
-  const played = judge(gameLine);
-  const side = sideLine && judge(sideLine);
   const shown = shownReview({
-    game: played,
-    side,
+    moves,
     learner,
     practice,
     lesson: asPlayed,
@@ -150,7 +133,7 @@ export function useReview({ moves, learner, lesson, guessed, opensAt, practice, 
     screen,
     searches,
   });
-  const { stepped, moment, tryLines } = shown;
+  const { game: played, sideLine, stepped, moment, tryLines } = shown;
 
   // The same set until the positions change, though each analysis that lands lists them again.
   const hiddenKeys = shown.hiddenKeys.join('\n');
@@ -183,8 +166,9 @@ export function useReview({ moves, learner, lesson, guessed, opensAt, practice, 
    */
   function searchedLine() {
     if (moment.searching !== undefined) return tryLines[moment.searching];
-    const forSide = side && sideSearch(searchedOf(side), ply, onLine ? stepped.ply : undefined);
-    if (side && forSide !== undefined) return side.lines[forSide];
+    const forSide =
+      sideLine && sideSearch(searchedOf(sideLine), ply, onLine ? stepped.ply : undefined);
+    if (sideLine && forSide !== undefined) return sideLine.lines[forSide];
     const next = nextSearch({ ...searchedOf(played), learner, dwelt: screen.dwelt });
     if (next !== undefined) return played.lines[next];
     return listSearch();
@@ -302,14 +286,6 @@ const searchedOf = ({ judged, book, analyses, failed }: JudgedLine) => ({
   analyses,
   failed,
 });
-
-/**
- * The `offered` side line (`offeredLine`) from the start of the game. Kept by hand like the
- * game's, since it changes only as the learner plays on it, not as analyses land or the board
- * steps; a hook of its own, as the compiler can't keep a dependency read from the screen.
- */
-const useSideLine = (moves: readonly Uci[], ply: number, offered: readonly Uci[] | undefined) =>
-  useMemo(() => offered && sideLineOf(moves, ply, offered), [moves, ply, offered]);
 
 /** A review on a page: what `useReview` returns. */
 export type Review = ReturnType<typeof useReview>;

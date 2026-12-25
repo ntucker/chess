@@ -46,7 +46,7 @@ import type { Review } from '@/review/useReview';
 import { graphColors } from '@/theme/graphColors';
 import { qualityLooks } from '@/theme/moveQuality';
 
-/** What the graph shows of a review (`shownReview`), and going to a move. */
+/** What the graph shows of a review, and going to a move. */
 export type GraphView = Pick<
   Review,
   'plies' | 'ply' | 'moves' | 'analyses' | 'book' | 'moments' | 'goto'

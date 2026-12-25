@@ -10,7 +10,7 @@ import { type ReviewView, sideNames } from '@/components/review/reviewView';
 import type { Uci } from '@/lesson/lesson';
 import { sameLine, startsWith } from '@/lesson/openings';
 import { reviewHref } from '@/review/address';
-import { judgeLine, lineOf, type Searches } from '@/review/line';
+import type { Searches } from '@/review/line';
 import { type ReviewScreen, reviewedGame, reviewReducer, startReview } from '@/review/screen';
 import { shownReview } from '@/review/shown';
 
@@ -58,7 +58,6 @@ const LINE: Uci[] = [
   'b1c3',
   'b6b2',
 ];
-const GAME = lineOf(LINE);
 /** The first ten moves are the guide's. */
 const BOOK = LINE.map((_, n) => (n < 10 ? ('book' as const) : undefined));
 
@@ -201,7 +200,8 @@ function StateCard({
     },
   };
   const shown = shownReview({
-    game: judgeLine(GAME, BOOK, searches),
+    moves: LINE,
+    book: BOOK,
     learner: 'black',
     practice,
     screen,

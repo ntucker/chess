@@ -98,7 +98,7 @@ export interface Moment {
   /** The answer at a move to retry, once the position before it is searched: Show best's in Practice, shown at once elsewhere. */
   readonly answer?: Answer;
   /**
-   * At the learner's move, whether a try has passed, its answer was shown (`ReviewScreen.shown`)
+   * At the learner's move, whether a try has passed, its answer was shown (`answered`)
    * or the game wasn't Practice: the comparison shows, and Show best is disabled.
    */
   readonly revealed: boolean;
@@ -142,7 +142,9 @@ export interface MomentOf {
   readonly book: ReadonlyMap<Uci, BookLabel>;
   /** At the move where the learner left the guide, the guide's move there. */
   readonly guide?: GuideAnswer;
-  readonly screen: Pick<ReviewScreen, 'ply' | 'tries' | 'shown' | 'board'>;
+  readonly screen: Pick<ReviewScreen, 'ply' | 'tries' | 'board'>;
+  /** Whether the answer in the position before the move has been shown, here or at another move from there. */
+  readonly answered: boolean;
   /** The final analysis of the position after each try at `screen.ply`, where the store has one. */
   readonly tryAnalyses: readonly (FinalAnalysis | undefined)[];
   /** Whether the search after each try gave up. */
@@ -164,6 +166,7 @@ export function momentAt({
   book,
   guide,
   screen,
+  answered,
   tryAnalyses,
   tryFailed,
 }: MomentOf): Moment {
@@ -211,7 +214,7 @@ export function momentAt({
       ? { uci: answerUci, san: sanOf(answerUci), quality: guide?.quality ?? 'best', guide }
       : undefined;
   const passed = tries.filter((tried) => tried.status === 'judged' && tried.passed);
-  const revealed = !practice || screen.shown.has(ply) || passed.length > 0;
+  const revealed = !practice || answered || passed.length > 0;
   const latest = tries.at(-1);
   const onBoard =
     board === 'try' && latest
@@ -294,7 +297,7 @@ export interface HiddenAnswers {
   readonly toRetry: ReadonlySet<number>;
 }
 
-/** The answers `game`, its positions' `keys` given, still hides: those not at an `answered` position. */
+/** The answers the game still hides. `keys` are its positions', so an answer shown once is shown wherever its position comes back. */
 export function hiddenAnswers({
   game,
   moves,

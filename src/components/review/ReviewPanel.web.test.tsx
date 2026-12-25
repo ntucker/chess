@@ -12,10 +12,10 @@ import type { GuideList } from '@/lesson/guideList';
 import type { Lesson, LessonMove } from '@/lesson/lesson';
 import { keyAfter, SAMPLE, withMoves } from '@/lesson/lesson.fixture';
 import { startsWith } from '@/lesson/openings';
-import { bookMoves, type Candidate } from '@/lesson/select';
-import { judgeLine, type Line, lineOf, type Searches, sideLineOf } from '@/review/line';
+import type { Candidate } from '@/lesson/select';
+import type { Searches } from '@/review/line';
 import { listing, partial } from '@/review/review.fixture';
-import { offeredLine, type ReviewScreen, startReview } from '@/review/screen';
+import { type ReviewScreen, startReview } from '@/review/screen';
 import { shownReview } from '@/review/shown';
 import { SettingsProvider } from '@/settings/SettingsProvider';
 import { themes } from '@/theme/theme';
@@ -55,7 +55,6 @@ jest.mock('@/components/navigation', () => ({
 
 // 1.e4 e5 2.Qh5, the learner playing Black.
 const LINE = ['e2e4', 'e7e5', 'd1h5'];
-const GAME = lineOf(LINE);
 const SEARCHED: readonly FinalAnalysis[] = [
   listing(['e2e4', 0.55], ['d2d4', 0.55]),
   listing(['e7e5', 0.55], ['c7c5', 0.56], ['e7e6', 0.57]),
@@ -100,13 +99,9 @@ function review(
     analysis: (line) => (isAt(line, searched) ? SEARCHED[line.length] : offGame[words(line)]),
     error: (line) => (isAt(line, failed) ? new Error('gave up') : undefined),
   };
-  const judge = (line: Line) =>
-    judgeLine(line, lesson ? bookMoves(lesson, line.moves) : [], searches);
-  const offered = offeredLine(at);
   return {
     ...shownReview({
-      game: judge(GAME),
-      side: offered && judge(sideLineOf(LINE, ply, offered)),
+      moves: LINE,
       learner,
       practice,
       lesson,

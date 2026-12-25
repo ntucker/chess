@@ -33,6 +33,7 @@ const momentOf = (input: Partial<MomentOf> = {}, screen: Partial<MomentOf['scree
     learner: 'white',
     practice: true,
     book: new Map(),
+    answered: false,
     tryAnalyses: [],
     tryFailed: [],
     ...input,
@@ -111,7 +112,7 @@ describe('momentAt', () => {
   });
 
   it('reveals the answer once Show best is pressed, on the board too', () => {
-    const moment = momentOf({}, { shown: new Set([3]), board: 'answer' });
+    const moment = momentOf({ answered: true }, { board: 'answer' });
     expect(moment).toMatchObject({ revealed: true, hidden: undefined, canRetry: true });
     expect(moment).toMatchObject({ shownMove: 'g1f3', badge: 'best', arrow: 'd1h5' });
   });
@@ -150,7 +151,7 @@ describe('momentAt', () => {
         ...LINE.slice(0, 2),
         'b1c3',
       ]);
-      expect(momentOf({}, { shown: new Set([3]), board: 'answer' }).playOn).toEqual([
+      expect(momentOf({ answered: true }, { board: 'answer' }).playOn).toEqual([
         ...LINE.slice(0, 2),
         'g1f3',
       ]);
@@ -163,7 +164,7 @@ describe('momentAt', () => {
         { tries: tried('b1c3', 'a2a3'), board: 'try' },
       );
       expect(after.playOn).toEqual([...LINE.slice(0, 2), 'b1c3']);
-      expect(momentOf({}, { shown: new Set([3]) }).playOn).toEqual([...LINE.slice(0, 2), 'g1f3']);
+      expect(momentOf({ answered: true }).playOn).toEqual([...LINE.slice(0, 2), 'g1f3']);
     });
   });
 
