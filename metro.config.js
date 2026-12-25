@@ -7,7 +7,7 @@ const { getDefaultConfig } = require('expo/metro-config');
 const config = getDefaultConfig(__dirname);
 // Maia's networks (assets/maia/*.bin) and Stockfish (assets/stockfish: the
 // engine's .wasm and its loader as .txt) ship with the app as assets, as do the
-// lessons on Android (metro.transform.js).
+// lessons, except on the web (metro.transform.js).
 config.resolver.assetExts.push('bin', 'wasm', 'txt', 'lesson');
 // The dev server asks for a module that loads late, as a lesson does, by its
 // path without the extension, which it finds only among source extensions.
