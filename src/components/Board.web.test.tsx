@@ -12,8 +12,8 @@ import { lastPosition } from '@/game/replay';
 import Board from './Board';
 
 // Chessground in jsdom, with the browser's parts it needs played by hand: the
-// board's size, ResizeObserver and animation frames, which run only when a
-// test says so.
+// board's size, ResizeObserver, animation frames and the clock, which move
+// only when a test says so.
 let size = 320;
 const frames = new Map<number, FrameRequestCallback>();
 let lastFrame = 0;
@@ -64,6 +64,7 @@ const ARROW: Drawing[] = [{ kind: 'arrow', from: 'c7', to: 'c6', tone: 'main' }]
 
 let root: Root;
 beforeEach(() => {
+  jest.useFakeTimers({ doNotFake: ['requestAnimationFrame', 'cancelAnimationFrame'] });
   size = 320;
   frames.clear();
   observers.clear();
@@ -85,16 +86,12 @@ beforeEach(() => {
   Element.prototype.getBoundingClientRect = () => new DOMRect(0, 0, size, size);
   root = createRoot(document.body.appendChild(document.createElement('div')));
 });
-afterEach(() => act(() => root.unmount()));
+afterEach(() => {
+  act(() => root.unmount());
+  jest.useRealTimers();
+});
 
 describe('a board drawing its first position', () => {
-  // Timers are played by hand too; animation frames stay as above.
-  beforeEach(() => {
-    jest.useFakeTimers({ doNotFake: ['requestAnimationFrame', 'cancelAnimationFrame'] });
-  });
-  afterEach(() => {
-    jest.useRealTimers();
-  });
   /** Time passing by `ms`. */
   const wait = (ms: number) => act(() => jest.advanceTimersByTime(ms));
 
@@ -270,12 +267,7 @@ describe('a board with no size', () => {
     size = 320;
     // Halfway from e2 to e4, at 240 and 160 pixels from the top.
     frame(100);
-    const [, x, y] = placed('e4')!
-      .match(/translate\((.+)px,(.+)px\)/)!
-      .map(Number);
-    expect(x).toBe(160);
-    expect(y).toBeGreaterThan(160);
-    expect(y).toBeLessThan(240);
+    expect(placed('e4')).toBe('translate(160px,200px)');
     frame();
     expect(placed('e4')).toBe('translate(160px,160px)');
   });
