@@ -18,7 +18,7 @@ import {
 import type { PositionKey, Uci } from '@/lesson/lesson';
 import { LikeliestFirst } from '@/lesson/likeliestFirst';
 import { reachable } from '@/lesson/reachable';
-import { MIN_GAMES, moveShare, thinBy } from '@/lesson/share';
+import { moveShare, thinBy } from '@/lesson/share';
 import { maiaForBand, type MaiaRating } from '@/maia/ratings';
 
 import type { Limits } from './limits';
@@ -498,39 +498,28 @@ function moveId(from: PositionKey, to: PositionKey) {
 }
 
 /**
- * Lichess's `counts` at the position `key` as replies: each move's share
- * (`moveShare`: over `total`, the games reaching the position, where the
- * explorer gave it, else over the listed moves' games), and thin when fewer
- * than `minGames` games reach it. A key that is no move there (lichess's own
- * notation for a move `recordedMove` rejects, kept by
- * `scripts/import-study/popularity.ts`) counts toward the listed games but
- * gets no share.
+ * The explorer's answer at `key` as replies: each move's share of `total`,
+ * the games reaching the position (`moveShare`), and whether those are too
+ * few to judge by (`thinBy`). A key of `counts` that is no move there
+ * (lichess's own notation for a move `recordedMove` rejects, kept by
+ * `scripts/import-study/popularity.ts`) gets no share.
  */
 export function repliesFrom(
   key: PositionKey,
-  counts: MoveCounts,
-  minGames: number,
-  total?: number,
+  { counts, total }: { readonly counts: MoveCounts; readonly total: number },
 ): SourceReplies {
   const pos = parsePositionKey(key);
   if (!pos) throw new Error(`Not a position key: ${key}`);
-  const listed = Object.values(counts).reduce((sum, games) => sum + games, 0);
   return {
     shares: Object.fromEntries(
       Object.entries(counts)
         .filter(([uci]) => recordedMove(pos, uci) !== undefined)
-        .map(([uci, games]) => [uci, moveShare(games, listed, total) ?? 0]),
+        .map(([uci, games]) => [uci, moveShare(games, total, total) ?? 0]),
     ),
-    thin: (total ?? listed) < minGames,
-    games: total ?? listed,
+    thin: thinBy(total),
+    games: total,
   };
 }
-
-/** The explorer's answer at `key` as replies (`repliesFrom`), thin under `MIN_GAMES`. */
-export const explorerReplies = (
-  key: PositionKey,
-  { counts, total }: { readonly counts: MoveCounts; readonly total: number },
-) => repliesFrom(key, counts, MIN_GAMES, total);
 
 /**
  * Maia's shares at a position (`moveShares` in src/maia/maia.ts) as replies:

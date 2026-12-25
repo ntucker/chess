@@ -6,10 +6,6 @@
  * blunder.
  */
 import { RARE_SHARE } from '@/lesson/select';
-import { MIN_GAMES } from '@/lesson/share';
-
-// The thin floor the walk asks Maia at: one of the limits the report prints.
-export { MIN_GAMES };
 
 export interface Limits {
   /** A reply played under this share of the position's games is not screened. */

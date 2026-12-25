@@ -5,7 +5,6 @@ import type { SetupNode } from '@/lesson/lesson';
 import type { OurTurn, TheirTurn } from '@/opportunity/setups';
 import { at as reached, emptyEstimate } from '@/opportunity/opportunity.fixture';
 import { OPENING } from '@/opportunity/setups.fixture';
-import { MIN_GAMES } from '@/lesson/share';
 import { maiaReplies, repliesFrom, type SourceReplies } from '@/opportunity/walk';
 
 import { choiceOrder, mergeLines, withAnswers, withBestDefence, withGames } from './setupLines';
@@ -168,15 +167,13 @@ describe('withGames', () => {
   // The first band plays 6.Bg5 300 times in 1,000, the second 50 times, too few to count after it.
   const answers = (key: string, band: number) =>
     key === setup.key
-      ? repliesFrom(
-          key,
-          band
+      ? repliesFrom(key, {
+          counts: band
             ? { [uciOf('Be2')]: 500, [uciOf('Bg5')]: 50 }
             : { [uciOf('Be2')]: 700, [uciOf('Bg5')]: 300 },
-          0,
-          1000,
-        )
-      : repliesFrom(key, { [uciOf('Bg5 Nxe4 Bxd8')]: 120 }, 0, 300);
+          total: 1000,
+        })
+      : repliesFrom(key, { counts: { [uciOf('Bg5 Nxe4 Bxd8')]: 120 }, total: 300 });
 
   it("counts each band's games, the most played over every band first, asking only where enough of the band's games reach", () => {
     const asked: string[] = [];
@@ -270,7 +267,9 @@ describe('withGames', () => {
   it("reads Maia's estimate where too few of a band's games reach a position", () => {
     const bxd8 = uciOf('Bg5 Nxe4 Bxd8');
     const thin: Answer = ({ key }, band) =>
-      key === setup.key ? answers(key, band) : repliesFrom(key, { [bxd8]: 12 }, MIN_GAMES, 30);
+      key === setup.key
+        ? answers(key, band)
+        : repliesFrom(key, { counts: { [bxd8]: 12 }, total: 30 });
     const maia = (share: number) => counting(thin, () => maiaReplies({ [bxd8]: share }));
     // 7.Bxd8 is 12 games of 30, too few to judge: Maia's 30% keeps it, and its 1% drops it.
     expect(withGames(lines, setup, 2, maia(0.3))?.moves[1].then?.moves[0].then).toEqual({
@@ -285,7 +284,10 @@ describe('withGames', () => {
   // 6.Qe2 Qe7 7.Qd1 Qd8 comes back to the set-up.
   const shuffle = ['Qe2', 'Qe2 Qe7', 'Qe2 Qe7 Qd1', 'Qe2 Qe7 Qd1 Qd8'].map(uciOf);
   const everyone = counting((node) =>
-    repliesFrom(node.key, Object.fromEntries(shuffle.map((uci) => [uci, 500])), 0, 1000),
+    repliesFrom(node.key, {
+      counts: Object.fromEntries(shuffle.map((uci) => [uci, 500])),
+      total: 1000,
+    }),
   );
 
   /** The line playing `ucis` one after another, ending with `end`. */
