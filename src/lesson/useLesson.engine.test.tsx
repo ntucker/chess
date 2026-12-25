@@ -261,6 +261,17 @@ describe("useLesson's verdicts on the candidates", () => {
     expect(verdicts()).toEqual({ c8f5: 'mistake', c6c5: 'good' });
   });
 
+  it('judges the candidates once the game is drawn by repetition', async () => {
+    // The position after 1.e4 c6 for the third time: the draw's result lists no move.
+    const back = ['g1f3', 'g8f6', 'f3g1', 'f6g8'];
+    const drawn = [...LINE, ...back, ...back];
+    await render(drawn);
+    await store(drawn.slice(0, -1), [['f6g8', 0.5]]);
+    expect(searched.at(-1)).toBe(searchedAs(drawn, ['d2d4']));
+    await storeOnly(drawn, [['d2d4', 0.5]]);
+    expect(verdicts()).toEqual({ d2d4: 'best' });
+  });
+
   it('searches where a candidate leads when the search of the rows gave up on a sketch', async () => {
     await render(line);
     await labelE5();

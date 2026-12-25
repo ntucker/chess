@@ -199,8 +199,8 @@ function watchAnalysis(
  *   `CANDIDATE_NODES` positions. It needs PatriciaHost mounted (`useNeedsPatricia`).
  *
  * A `RankedSearch` ranks its own number of moves (`AnalysisSearch`). A
- * `MovesSearch` is only searched with `useSearch`, which keeps a record for
- * each of its moves (`useMoveAnalyses`).
+ * `MovesSearch` has no one analysis to answer with, so fetching it fails:
+ * search it with `useSearch`, and read each move's with `useMoveAnalyses`.
  *
  * Screens that show an analysis as it deepens read it with `useAnalysis`;
  * this is for what needs the final one, like the Stockfish opponent's move.
@@ -235,10 +235,14 @@ export const getAnalysisBehind = getAnalysis.extend({
 
 /** The fetch of `getAnalysis` and `getAnalysisBehind`: `search`'s final analysis, watched with `options`. */
 function searchedTo(options?: WatchOptions) {
-  return async (search: AnalysisSearch, line: readonly string[]) => ({
-    ...analysisKey(search, line),
-    ...(await finalAnalysis((watcher) => watchAnalysis(search, line, watcher, options))),
-  });
+  return async (search: AnalysisSearch, line: readonly string[]) => {
+    if (searchParts(search).only)
+      throw new Error('A search of only some moves keeps an analysis for each: use useSearch');
+    return {
+      ...analysisKey(search, line),
+      ...(await finalAnalysis((watcher) => watchAnalysis(search, line, watcher, options))),
+    };
+  };
 }
 
 /**

@@ -75,6 +75,12 @@ describe('getAnalysis', () => {
     expect(sent.filter((command) => command.startsWith('position'))).toHaveLength(1);
     engine.detach();
   });
+
+  it('refuses a search of only some moves, which has an analysis for each', async () => {
+    await expect(
+      newController().fetch(getAnalysis, movesSearch(['e7e5']), ['e2e4']),
+    ).rejects.toThrow('only some moves');
+  });
 });
 
 describe('getAnalysisBehind', () => {
