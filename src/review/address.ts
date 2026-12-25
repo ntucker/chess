@@ -61,8 +61,7 @@ export const OPENINGS_PARAMS = [
   // The lesson's id.
   'id',
   ...START_PARAMS,
-  // The opportunity the learner opened from the list (its row's `next`
-  // position key), with `moves` the game it shows: Back returns to the game
+  // The opportunity the learner opened from the list (`opportunityName`), with `moves` the game it shows: Back returns to the game
   // before it. Not a start param, since it names the entry, not the game:
   // closing it leaves the game as it is.
   'opportunity',
@@ -217,12 +216,36 @@ export const playOnHref = (moves: readonly Uci[], side: Color, lesson?: LessonId
     : ({ pathname: '/play', params: { moves: moves.join(' '), side } } as const);
 
 /**
- * An opportunity opened from the list (`opportunity`, its row's position
- * key): the page of the position `at` names (`positionHref`'s arguments), in
+ * An opportunity as its address names it: its set-up's position, and which
+ * guide of it opened, since the lesson, the learner's saves and the finder
+ * can each have one there. So Back, Forward and a reload open the same one,
+ * wherever the game has gone.
+ */
+export type OpportunityName =
+  /** The lesson's own. */
+  | { readonly key: PositionKey; readonly from?: undefined }
+  /** One the learner saved, or the finder found, in the lesson with the id `lesson` (`openingsLesson`'s before one is picked). */
+  | { readonly key: PositionKey; readonly from: 'saved' | 'found'; readonly lesson: string };
+
+/** An opportunity's name as text (`readOpportunity`): `saved:slav:<position key>`, or a lesson's own, its key alone. */
+export const opportunityName = (at: OpportunityName) =>
+  at.from ? `${at.from}:${at.lesson}:${at.key}` : at.key;
+
+/** The opportunity `name` names (`opportunityName`). */
+export function readOpportunity(name: string): OpportunityName {
+  const [from, lesson, ...key] = name.split(':');
+  return from === 'saved' || from === 'found'
+    ? { key: key.join(':'), from, lesson }
+    : { key: name };
+}
+
+/**
+ * An opportunity opened from the list (`opportunity`, its `opportunityName`):
+ * the page of the position `at` names (`positionHref`'s arguments), in
  * a lesson or at the start, as a history entry of its own, so Back returns
  * to the game before it.
  */
-export function opportunityHref(opportunity: PositionKey, ...at: Parameters<typeof positionHref>) {
+export function opportunityHref(opportunity: string, ...at: Parameters<typeof positionHref>) {
   const { pathname, params } = positionHref(...at);
   return { pathname, params: { ...params, opportunity } } as const;
 }

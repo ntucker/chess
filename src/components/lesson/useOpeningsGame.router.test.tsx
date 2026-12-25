@@ -7,14 +7,14 @@ import { closeRouter, gameSteps, openRouter, run, shown } from '@/components/tes
 import { keyAfter, uciLine } from '@/lesson/lesson.fixture';
 import { lessonHref, variationHref } from '@/lesson/openings';
 import { FIXTURE_INDEX } from '@/lesson/openings.fixture';
-import type { SavedSetups } from '@/opportunity/saved';
 import { LessonIndexContext, type LessonId } from '@/resources/lesson';
-import { opportunityHref, playOnHref } from '@/review/address';
+import { opportunityHref, opportunityName, playOnHref } from '@/review/address';
 import { SettingsProvider } from '@/settings/SettingsProvider';
 
 import {
   useBackFromOpportunity,
   useCloseOpportunity,
+  useRenameOpportunity,
   useOpeningsAddress,
 } from './useOpeningsAddress';
 import { useOpeningsGame } from './useOpeningsGame';
@@ -36,10 +36,6 @@ jest.mock('expo-router/entry', () => {
   return {};
 });
 
-// What the device has saved: nothing unless a test saves.
-let mockSaved: SavedSetups = {};
-jest.mock('@/resources/savedSetups', () => ({ useEverySavedSetup: () => mockSaved }));
-
 /**
  * While set, an opportunity's page loads until it settles, as the lesson's
  * screen may: the navigation to it stays under way, the page left still up.
@@ -51,6 +47,7 @@ let latest: ReturnType<typeof useOpeningsGame> & {
   readonly opportunity?: string;
   readonly back: ReturnType<typeof useBackFromOpportunity>;
   readonly close: () => void;
+  readonly rename: ReturnType<typeof useRenameOpportunity>;
   readonly push: ReturnType<typeof usePushUnlessNavigating>;
 };
 /** The openings layout, as `src/app/(openings)/_layout.tsx` reads its address; `latest` is the one in front. */
@@ -65,6 +62,7 @@ function Page() {
     opportunity: at.opportunity,
     back: useBackFromOpportunity(),
     close: useCloseOpportunity(),
+    rename: useRenameOpportunity(),
     push: usePushUnlessNavigating(),
   };
   const focused = useIsFocused();
@@ -97,7 +95,6 @@ const { moves, play } = gameSteps(() => latest.store);
 afterEach(() => {
   closeRouter();
   loading = undefined;
-  mockSaved = {};
 });
 
 describe('useOpeningsGame on the router', () => {
@@ -250,14 +247,15 @@ describe('useOpeningsGame on the router', () => {
 
   it('keeps a saved opportunity at the start with nothing under it, as starting over after a reload', async () => {
     const line = uciLine('d4', 'd5');
-    const key = keyAfter('d4', 'd5');
-    const setup = { source: { from: 'maia', rating: 1500 }, lines: [], measured: true } as const;
-    mockSaved = { slav: [{ ...setup, line, reach: 1, trapped: 1, gain: 1 }] };
+    const key = opportunityName({ key: keyAfter('d4', 'd5'), from: 'saved', lesson: 'slav' });
     await open(
       `${lessonHref('slav')}?moves=${uciLine('d4', 'd5', 'c4').join('+')}&opportunity=${encodeURIComponent(key)}`,
     );
     await run(() => latest.store[1]({ type: 'newGame', moves: line }));
     expect([latest.id, moves(), latest.opportunity]).toEqual([undefined, line, key]);
+    // Renamed in place, the game stays.
+    await run(() => latest.rename('other'));
+    expect([latest.id, moves(), shown.params.opportunity]).toEqual([undefined, line, 'other']);
   });
 
   it("names an opportunity's game in its address as it moves, so a reload shows that game", async () => {

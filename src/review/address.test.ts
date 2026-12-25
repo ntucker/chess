@@ -7,8 +7,10 @@ import {
   addressPly,
   addressMode,
   opportunityHref,
+  opportunityName,
   playOnHref,
   positionHref,
+  readOpportunity,
   readOrigin,
   reviewHref,
 } from './address';
@@ -95,6 +97,19 @@ describe('positionHref', () => {
     const { params } = reviewHref(moves, 'white', undefined, { ply: 2 });
     expect(addressPly(params.ply)).toBe(2);
     expect(reviewHref(moves, 'white', undefined, { ply: 0 }).params).not.toHaveProperty('ply');
+  });
+});
+
+describe('opportunityName', () => {
+  it('reads back what it names', () => {
+    const key = 'rnbqkbnr/ppp1pppp/8/3p4/3P4/8/PPP1PPPP/RNBQKBNR w KQkq -';
+    const names = [
+      { key },
+      { key, from: 'saved', lesson: 'slav' },
+      { key, from: 'found', lesson: 'openings' },
+    ] as const;
+    expect(names.map((name) => readOpportunity(opportunityName(name)))).toEqual(names);
+    expect(opportunityName(names[1])).toBe(`saved:slav:${key}`);
   });
 });
 

@@ -54,7 +54,14 @@ import type { Mark } from '@/progress/progress';
 import { getLichessSignedIn } from '@/resources/accounts';
 import { getLesson, LessonIndexContext, type LessonId } from '@/resources/lesson';
 import { saveSetup, unsaveSetup, useSavedSetups } from '@/resources/savedSetups';
-import { opportunityHref, type PlayedGame, positionHref, reviewHref } from '@/review/address';
+import {
+  opportunityHref,
+  opportunityName,
+  type OpportunityName,
+  type PlayedGame,
+  positionHref,
+  reviewHref,
+} from '@/review/address';
 import { useSettings } from '@/settings/SettingsProvider';
 
 import type { CandidateList } from './CandidateList';
@@ -64,7 +71,7 @@ import type { LessonControls } from './LessonControls';
 import type { FinderProps, SavedProps } from './OpportunityList';
 import type { OpportunityPanel } from './OpportunityPanel';
 import type { TrapCard } from './TrapCard';
-import { useCloseOpportunity } from './useOpeningsAddress';
+import { useCloseOpportunity, useRenameOpportunity } from './useOpeningsAddress';
 import { useOpenedSetup } from './useOpenedSetup';
 import { describeStatus, OPENINGS_TITLE, type Status, shownEnding } from './status';
 
@@ -87,8 +94,8 @@ export interface LessonScreenInput {
   readonly loading: boolean;
   /** The game this one was imported from, while the moves on the board are still its moves. */
   readonly played?: PlayedGame;
-  /** The opportunity the address opened from the list (`opportunityHref`), its set-up's key. */
-  readonly opportunity?: PositionKey;
+  /** The opportunity the address opened from the list (`opportunityName`). */
+  readonly opportunity?: string;
 }
 
 type HeaderProps = ComponentProps<typeof Header>;
@@ -198,6 +205,7 @@ export function useLessonScreen({
   const ctrl = useController();
   const push = usePushUnlessNavigating();
   const closeOpportunity = useCloseOpportunity();
+  const renameOpportunity = useRenameOpportunity();
   const index = use(LessonIndexContext);
   const saved = useSavedSetups(id);
   // What the opportunities read: the lesson's file, whose counts `withOpenings` drops where
@@ -230,6 +238,7 @@ export function useLessonScreen({
     id,
     shipped,
     opened,
+    onRename: renameOpportunity,
     band,
     board: shownLine,
     found: finder.found,
@@ -292,8 +301,9 @@ export function useLessonScreen({
     guidance.trapIn === 'cue' && guidance.trap ? pastNote(guidance.trap.note) : undefined;
   const cueStatus = acts && cueFacts && { replied: acts.replied, payoff: acts.payoff, ...cueFacts };
   // A guide opens with the whole game where it is.
-  const openGuide = (key: PositionKey) => {
-    push(opportunityHref(key, game.moves, game.ply, learner, id, played));
+  const openGuide = (key: PositionKey, from?: OpportunityName['from']) => {
+    const name = from ? opportunityName({ key, from, lesson: shipped.id }) : key;
+    push(opportunityHref(name, game.moves, game.ply, learner, id, played));
   };
   // The guide the cue's card opens, where the list shows.
   const guideOfCue =

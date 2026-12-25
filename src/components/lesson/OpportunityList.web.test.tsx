@@ -405,7 +405,7 @@ describe('OpportunityList', () => {
       /^6\.\.\.Qd4, likeliest mistake 7\.O-O.*set up in 12% of games, trapped 30% of the time, knowing it gains 12%$/,
     );
     const key = lastStep([...RUN_LINE, ...SETUP.line]).key;
-    expect(onGuide).toHaveBeenCalledWith(key);
+    expect(onGuide).toHaveBeenCalledWith(key, 'found');
     expect(onSave).toHaveBeenCalledWith(estimatedSetup(RUN_LINE, SETUP, DONE.source));
   });
 
@@ -537,7 +537,7 @@ describe('OpportunityList', () => {
     });
     expect(labels).toHaveLength(listed);
     expect(onSave).toHaveBeenCalledWith(found);
-    expect(onGuide).toHaveBeenCalledWith(first.key);
+    expect(onGuide).toHaveBeenCalledWith(first.key, 'found');
     // Saved too, its row forgets it and offers no second save.
     const saved = { ...NONE_SAVED, setups: [found] };
     const tips = render({ finder: { ...DONE, found: [found] }, saved }, (host) => [
@@ -567,7 +567,7 @@ describe('OpportunityList', () => {
     expect(shown.text).not.toContain('Saved');
     expect(onUnsave).toHaveBeenCalledWith(first.key);
     // The lesson stores no lines for it: the row opens the saved one's guide.
-    expect(onGuide).toHaveBeenCalledWith(first.key);
+    expect(onGuide).toHaveBeenCalledWith(first.key, 'saved');
   });
 });
 
@@ -587,7 +587,7 @@ describe('a set-up with stored lines (plan, piece 6)', () => {
     // Its name first (plan, piece 8), then its line.
     expect(row).toMatch(/after 5\.d3 \d+%: 5…Bc5 · 6\.Bg5\? \d+% Nxe4! # \+1/);
     expect(row?.startsWith(guide.name!)).toBe(true);
-    expect(onGuide).toHaveBeenCalledWith(key);
+    expect(onGuide).toHaveBeenCalledWith(key, undefined);
   });
 
   it("shows the opened set-up's guide in the list's place: get there, then every reply", () => {

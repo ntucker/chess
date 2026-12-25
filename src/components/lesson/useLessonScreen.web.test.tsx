@@ -8,11 +8,12 @@ import type { GameStore } from '@/game/useGame';
 import type { Lesson } from '@/lesson/lesson';
 import { keyAfter, readShippedLesson, uci, uciLine } from '@/lesson/lesson.fixture';
 import { BC5, START } from '@/lesson/opportunityGuide.fixture';
-import { lessonOf, pickingMoves } from '@/lesson/openings';
+import { lessonOf, type LessonIndex, lessonIndex, pickingMoves } from '@/lesson/openings';
 import { FIXTURE_INDEX, FIXTURE_LESSONS } from '@/lesson/openings.fixture';
 import { type LessonId, LessonIndexContext } from '@/resources/lesson';
 import {
   opportunityHref,
+  opportunityName,
   type PlayedGame,
   positionHref,
   readOrigin,
@@ -48,7 +49,11 @@ jest.mock('@/lichess/useLichessShares', () => ({
   useLichessShares: (...args: Parameters<typeof useLichessShares>) => mockLichessShares(...args),
 }));
 const mockClose = jest.fn();
-jest.mock('./useOpeningsAddress', () => ({ useCloseOpportunity: () => mockClose }));
+const mockRename = jest.fn();
+jest.mock('./useOpeningsAddress', () => ({
+  useCloseOpportunity: () => mockClose,
+  useRenameOpportunity: () => mockRename,
+}));
 // The set-up estimate finds nothing; what it is asked is recorded.
 const mockUseFinder = jest.fn((_ask: unknown): SetupRun => ({
   line: [],
@@ -80,6 +85,9 @@ jest.mock('@/settings/SettingsProvider', () => mockStandIns().settingsProvider((
 const CARO_KANN = FIXTURE_LESSONS['caro-kann'] as Lesson;
 /** The Stafford as shipped, its set-ups storing their lines. */
 const GUIDED = readShippedLesson('stafford');
+/** The names of a set-up saved, or found, in a lesson. */
+const savedIn = (lesson: string, key: string) => opportunityName({ key, from: 'saved', lesson });
+const foundIn = (lesson: string, key: string) => opportunityName({ key, from: 'found', lesson });
 const onPlayAs = jest.fn();
 let root: Root | undefined;
 /** What the hook answered on each render; the latest last. */
@@ -296,14 +304,15 @@ describe('useLessonScreen', () => {
     expect(ask).toMatchObject({ line: off, side: 'black' });
     // Nothing to save it under yet.
     expect(shown().opportunities!.finder).toMatchObject({ from: 'here', onSave: undefined });
-    shown().opportunities!.onGuide(key);
-    expect(mockPush).toHaveBeenLastCalledWith(opportunityHref(key, off, off.length, 'black'));
-    await show(undefined, key);
+    shown().opportunities!.onGuide(key, 'found');
+    const name = foundIn('openings', key);
+    expect(mockPush).toHaveBeenLastCalledWith(opportunityHref(name, off, off.length, 'black'));
+    await show(undefined, name);
     expect(shown().opportunities!.opened).toMatchObject({ guide: { key }, bookmark: undefined });
     const measured = mockUseMeasure.mock.lastCall![0];
     expect(measured).toBeDefined();
     // Another lesson starts with no run, but shows the guide opened into it.
-    await show(CARO_KANN, key);
+    await show(CARO_KANN, name);
     expect(mockUseFinder).toHaveBeenLastCalledWith(undefined);
     expect(shown().opportunities).toMatchObject({
       finder: { from: 'none' },
@@ -312,10 +321,10 @@ describe('useLessonScreen', () => {
     // Picking the lesson doesn't start its measure again.
     expect(mockUseMeasure).toHaveBeenLastCalledWith(measured);
     // Another lesson of the side would save it as its own.
-    await show(GUIDED, key, 'black', 'stafford');
+    await show(GUIDED, name, 'black', 'stafford');
     expect(shown().opportunities!.opened).toBeUndefined();
     // It is Black's: White has none to open or measure.
-    await show(undefined, key, 'white');
+    await show(undefined, name, 'white');
     expect(shown().opportunities!.opened).toBeUndefined();
     expect(mockUseMeasure).toHaveBeenLastCalledWith(undefined);
     await show();
@@ -420,7 +429,14 @@ describe('useLessonScreen', () => {
     const open = (saved: SavedSetup) => {
       mockSaved = { stafford: [saved] };
       const start = NXF7.slice(0, 5);
-      return mount(<Screen picked={GUIDED} id="stafford" start={start} opportunity={key} />);
+      return mount(
+        <Screen
+          picked={GUIDED}
+          id="stafford"
+          start={start}
+          opportunity={savedIn('stafford', key)}
+        />,
+      );
     };
     afterEach(() => {
       mockSaved = undefined;
@@ -450,7 +466,7 @@ describe('useLessonScreen', () => {
       // Opened at the start, its measure can't read its lesson's guide, so it isn't kept.
       mockFetch.mockClear();
       mockSaved = { slav: [SEED] };
-      await mount(<Following start={[]} opportunity={key} />);
+      await mount(<Following start={[]} opportunity={savedIn('slav', key)} />);
       expect(shown().opportunities!.opened!.meters.gain).toBe(0.7);
       expect(mockFetch).not.toHaveBeenCalledWith(keepMeasure, expect.anything());
       mockUseMeasure.mockReturnValue({ running: false });
@@ -461,7 +477,9 @@ describe('useLessonScreen', () => {
       const c4 = uci('d4', 'd5', 'c4');
       const lines = [{ uci: c4, share: 0.5, cost: 0.3 }];
       mockSaved = { slav: [{ ...SEED, line, lines }] };
-      await mount(<Following start={[...line, c4]} opportunity={keyAfter('d4', 'd5')} />);
+      await mount(
+        <Following start={[...line, c4]} opportunity={savedIn('slav', keyAfter('d4', 'd5'))} />,
+      );
       const measuredIn = () => mockUseMeasure.mock.lastCall![0]!.lesson;
       const slav = measuredIn();
       expect(slav!.id).toBe('slav');
@@ -524,7 +542,11 @@ describe('useLessonScreen', () => {
           root ??= createRoot();
           root.render(
             <LessonIndexContext value={FIXTURE_INDEX}>
-              <Screen picked={GUIDED} start={NXF7.slice(0, 5)} opportunity={key} />
+              <Screen
+                picked={GUIDED}
+                start={NXF7.slice(0, 5)}
+                opportunity={foundIn('stafford', key)}
+              />
             </LessonIndexContext>,
           );
         });
@@ -539,6 +561,23 @@ describe('useLessonScreen', () => {
       mockUseFinder.mockReturnValue({ ...run, setups: [] });
       await show();
       expect(shown().opportunities!.opened?.guide.key).toBe(key);
+      mockUseFinder.mockReturnValue({ line: [], setups: [], running: false });
+    });
+
+    it('keeps open, as found again, one forgotten that its finder still lists', async () => {
+      const run = { line: NXF7.slice(0, 5), setups: [MEASURED], running: false };
+      mockUseFinder.mockReturnValue(run);
+      for (const [rating, renamed] of [
+        [1500, [[foundIn('stafford', key)]]],
+        // The finder's is another opponent's: not the one forgotten.
+        [1100, []],
+      ] as const) {
+        mockRename.mockClear();
+        await open({ ...SEED, source: { from: 'maia', rating }, measured: true });
+        shown().opportunities!.opened!.bookmark!.onPress!();
+        expect(mockFetch).toHaveBeenLastCalledWith(unsaveSetup, { lesson: 'stafford', key });
+        expect(mockRename.mock.calls).toEqual(renamed);
+      }
       mockUseFinder.mockReturnValue({ line: [], setups: [], running: false });
     });
 
@@ -573,7 +612,7 @@ describe('useLessonScreen', () => {
         walked: { lines: MEASURED.lines! },
         running: false,
       });
-      await mount(<Screen start={start} opportunity={key} />);
+      await mount(<Screen start={start} opportunity={foundIn('openings', key)} />);
       await act(async () => shown().settings.onMode('practice'));
       const { practice } = shown().opportunities!.opened!;
       expect(practice!.map(({ move }) => move.san)).toEqual(['Nxf7']);
@@ -591,7 +630,7 @@ describe('useLessonScreen', () => {
       ];
       mockSaved = { slav: [{ ...SEED, line, lines, measured: true }] };
       const at = keyAfter('d4', 'd5');
-      await mount(<Following start={[...line, c4]} opportunity={at} />);
+      await mount(<Following start={[...line, c4]} opportunity={savedIn('slav', at)} />);
       await act(async () => shown().settings.onMode('practice'));
       const practiced = () => {
         const { guide, practice } = shown().opportunities!.opened!;
@@ -632,22 +671,86 @@ describe('useLessonScreen', () => {
           'anti-london': [{ ...SEED, line, lines: [{ uci: bf4, share: 1, cost: 0.3 }], gain: 0.2 }],
         };
         mockSaved = Object.fromEntries(order.map((lesson) => [lesson, saves[lesson]]));
-        await mount(<Following start={[...line, c4]} opportunity={at} />);
+        const show = (opportunity?: string) =>
+          act(async () => {
+            root ??= createRoot();
+            root.render(
+              <LessonIndexContext value={FIXTURE_INDEX}>
+                <Following start={[...line, c4]} opportunity={opportunity} />
+              </LessonIndexContext>,
+            );
+          });
+        await show(savedIn('slav', at));
         await act(async () => shown().settings.onMode('practice'));
         await act(async () => shown().header.onRestart!());
         expect(shown().header.place).toMatchObject({ name: 'Openings' });
-        const { meters, practice, bookmark } = shown().opportunities!.opened!;
-        expect([meters.gain, practice!.map(({ move }) => move.uci)]).toEqual([0.1, [c4]]);
-        bookmark!.onPress!();
+        const seen = () => {
+          const { meters, practice } = shown().opportunities!.opened!;
+          return [meters.gain, practice!.map(({ move }) => move.uci)];
+        };
+        expect(seen()).toEqual([0.1, [c4]]);
+        // Back, then Forward.
+        await show();
+        await show(savedIn('slav', at));
+        expect(seen()).toEqual([0.1, [c4]]);
+        // A reply picks the lesson of the other save.
+        await act(async () => followed.at(-1)![1]({ type: 'move', uci: bf4 }));
+        expect(shown().header.place).toMatchObject({ name: 'anti-london' });
+        expect(seen()).toEqual([0.1, [c4]]);
+        shown().opportunities!.opened!.bookmark!.onPress!();
         expect(mockFetch).toHaveBeenLastCalledWith(unsaveSetup, { lesson: 'slav', key: at });
+        // Forgotten, it closes: the other save doesn't take its place.
+        mockSaved = { 'anti-london': saves['anti-london'] };
+        await show(savedIn('slav', at));
+        expect(shown().opportunities).toBeNull();
       },
     );
+
+    it("keeps to the found set-up that is open in a lesson with its own guide there, and the lesson's to its row", async () => {
+      const line = uciLine(...BC5);
+      const at = keyAfter(...BC5);
+      const start = line.slice(0, -1);
+      const setup: Setup = {
+        ...MEASURED,
+        line: line.slice(-1),
+        mistakes: [{ uci: uci(...BC5, 'h3'), share: 0.1, cost: 0.3 }],
+        lines: undefined,
+      };
+      mockUseFinder.mockReturnValue({ line: start, setups: [setup], running: false });
+      const index = lessonIndex([GUIDED]) as LessonIndex<LessonId>;
+      const show = (opportunity: string, picked?: Lesson) =>
+        act(async () => {
+          root ??= createRoot();
+          root.render(
+            <LessonIndexContext value={index}>
+              <Screen
+                picked={picked}
+                id={picked && 'stafford'}
+                start={start}
+                opportunity={opportunity}
+              />
+            </LessonIndexContext>,
+          );
+        });
+      await show(foundIn('openings', at));
+      const found = shown().opportunities!.opened!.guide;
+      await show(foundIn('openings', at), GUIDED);
+      expect(shown().opportunities!.opened).toMatchObject({
+        guide: found,
+        bookmark: { tip: 'Save' },
+      });
+      await show(at, GUIDED);
+      const { guide, bookmark } = shown().opportunities!.opened!;
+      expect(guide).not.toEqual(found);
+      expect(bookmark).toBeUndefined();
+      mockUseFinder.mockReturnValue({ line: [], setups: [], running: false });
+    });
 
     it('opens the found set-up its row lists, not a save of another lesson there', async () => {
       const start = NXF7.slice(0, 5);
       mockSaved = { slav: [{ ...SEED, gain: 0.1, measured: true }] };
       mockUseFinder.mockReturnValue({ line: start, setups: [MEASURED], running: false });
-      await mount(<Screen start={start} opportunity={key} />);
+      await mount(<Screen start={start} opportunity={foundIn('openings', key)} />);
       expect(shown().opportunities!.opened).toMatchObject({
         meters: { gain: MEASURED.gain },
         bookmark: undefined,
@@ -693,7 +796,7 @@ describe('useLessonScreen', () => {
           });
         await show();
         await act(async () => shown().opportunities!.finder.onFind());
-        await show(at);
+        await show(foundIn('openings', at));
         await act(async () => shown().settings.onMode('practice'));
         await act(async () => shown().header.onRestart!());
         expect(shown().board.game.moves).toEqual([d4, d5]);
@@ -710,7 +813,14 @@ describe('useLessonScreen', () => {
         await act(async () => opened().bookmark!.onPress!());
         const [, saved] = mockFetch.mock.calls.find(([endpoint]) => endpoint === saveSetup)!;
         expect(saved).toMatchObject({ lesson: 'slav', setup: { gain: MEASURED.gain } });
-        expect(opened().bookmark!.tip).toBe('Remove from saved');
+        const name = savedIn('slav', at);
+        expect(mockRename).toHaveBeenLastCalledWith(name);
+        mockSaved = { slav: [{ ...SEED, line: [d4, d5], lines, measured, gain: MEASURED.gain }] };
+        await show(name);
+        expect([opened().meters.gain, opened().bookmark!.tip]).toEqual([
+          MEASURED.gain,
+          'Remove from saved',
+        ]);
         mockUseFinder.mockImplementation(() => none);
         mockUseMeasure.mockReturnValue({ running: false });
       },

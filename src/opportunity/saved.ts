@@ -165,12 +165,6 @@ export function withMeasured(
   );
 }
 
-/** The set-ups saved at `key` (`savedKey`), each with the lesson it is saved under: more than one may keep it. */
-export const savedAt = (saved: SavedSetups, key: PositionKey) =>
-  Object.entries(saved).flatMap(([lesson, setups]) =>
-    setups.filter((setup) => savedKey(setup) === key).map((setup) => ({ lesson, setup })),
-  );
-
 /** `saved` with the lesson `lesson`'s set-ups changed by `change`; a lesson left with none is dropped. */
 function withLesson(
   saved: SavedSetups,
