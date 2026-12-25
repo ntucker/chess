@@ -4,6 +4,7 @@
 import { MISTAKE_LOSS } from '@/analysis/quality';
 import {
   type Analysis,
+  bestScore,
   type Evaluation,
   type FinalAnalysis,
   forSide,
@@ -81,7 +82,7 @@ export function payoff(
   let guided = false;
   // Signed, not `scoreFor`: a difference near a limit must not round.
   const unpunished = forSide(before.lines[0].evaluation.score, side);
-  let end = scoreFor(cue.lines[0].evaluation, side);
+  let end = bestScore(cue, side);
   let node = start;
   let result = resultAt(node);
   while (!result && punishingMoves < limits.payoffMoves) {
@@ -90,7 +91,7 @@ export function payoff(
       const final = fullAnalysis(node, context);
       if (!final) return undefined;
       const best = final.lines[0].evaluation;
-      end = scoreFor(best, side);
+      end = bestScore(final, side);
       if (guided && forSide(best.score, side) - unpunished < MISTAKE_LOSS) break;
       if (obviouslyWon(node, final, context)) break;
       const move = punishingMove(node, final, context);

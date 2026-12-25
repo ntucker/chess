@@ -1,22 +1,21 @@
 import { describe, expect, it } from '@jest/globals';
 
-import type { Analysis } from '@/evaluation/evaluation';
-import { keyTurn, sanToUci } from '@/game/replay';
+import { type Analysis, SKETCH_DEPTH } from '@/evaluation/evaluation';
+import { keyTurn, lineSans, sanToUci } from '@/game/replay';
 import type { SetupEnds } from '@/lesson/lesson';
 
+import type { OurTurn, TheirTurn } from './lines';
 import { at, type Lines, search, START } from './opportunity.fixture';
 import {
   estimateSetups,
   findSetups,
   measureSetup,
-  type OurTurn,
   setupPayoff,
   type SetupResult,
   setupTrapped,
   setupWorth,
-  type TheirTurn,
 } from './setups';
-import { answering, BE2, deeper, known, OPENING } from './setups.fixture';
+import { answering, BE2, deeper, known, OPENING, stafford } from './setups.fixture';
 import { type Answers, type Request, type Spot } from './walk';
 
 /** The ends `lines` sum to, as `SetupEnds`: each line's chance is the product of the replies' weights on it. */
@@ -47,6 +46,28 @@ const run = (answers: Answers) =>
   findSetups({ start: START, line: at(OPENING).line, side: 'black', answers });
 
 /**
+ * `from`'s answers to the requests in `asked` (`answer` adds them), as a host
+ * gives them: `searched` reads each search asked for, `full` or not.
+ */
+function answeringAsked(
+  from: Answers,
+  searched: (spot: Spot, full: boolean) => Analysis | undefined = (spot) => from.analysis(spot),
+) {
+  const asked = new Set<string>();
+  const has = (kind: Request['kind'], { key }: Spot) => asked.has(`${kind} ${key}`);
+  const answers: Answers = {
+    replies: (spot) => (has('replies', spot) ? from.replies(spot) : undefined),
+    estimate: from.estimate,
+    analysis: (spot) =>
+      has('full', spot) || has('sketch', spot) ? searched(spot, has('full', spot)) : undefined,
+  };
+  const answer = (requests: readonly Request[]) => {
+    for (const { kind, spot } of requests) asked.add(`${kind} ${spot.key}`);
+  };
+  return { answers, answer };
+}
+
+/**
  * `walk` called again, answering what it asks for from `from`, until it asks
  * for nothing (or 50 rounds); a full search asked for comes from `fulls` where
  * it has one, as a host's deeper search replaces its sketch.
@@ -56,19 +77,13 @@ function settle(
   from: Answers = known,
   fulls = new Map<string, Analysis>(),
 ): SetupResult {
-  const asked = new Set<string>();
-  const has = (kind: Request['kind'], { key }: Spot) => asked.has(`${kind} ${key}`);
-  const answers: Answers = {
-    replies: (spot) => (has('replies', spot) ? from.replies(spot) : undefined),
-    estimate: from.estimate,
-    analysis: (spot) => {
-      if (has('full', spot) && fulls.has(spot.key)) return fulls.get(spot.key);
-      return has('full', spot) || has('sketch', spot) ? from.analysis(spot) : undefined;
-    },
-  };
+  const { answers, answer } = answeringAsked(
+    from,
+    (spot, full) => (full && fulls.get(spot.key)) || from.analysis(spot),
+  );
   let result = walk(answers);
   for (let round = 0; result.requests.length && round < 50; round++) {
-    for (const { kind, spot } of result.requests) asked.add(`${kind} ${spot.key}`);
+    answer(result.requests);
     result = walk(answers);
   }
   return result;
@@ -113,6 +128,49 @@ describe('findSetups', () => {
     const result = settle(run);
     expect(result.requests).toEqual([]);
     expect(result.setups).toEqual(run(known).setups);
+  });
+
+  it('reads Maia alone at a set-up too few games reach', () => {
+    // 60 games reach 5...Bc5, where Maia has 30% of White players playing 6.Bg5.
+    const { games, answers: counted } = answering(stafford);
+    games(OPENING, { d3: 60, Nc3: 40 });
+    const setup = at(`${OPENING} d3 Bc5`);
+    const uci = (san: string) => sanToUci(setup.pos, san)!;
+    const asked: string[] = [];
+    const { setups } = run({
+      ...counted,
+      replies: (spot) => {
+        asked.push(spot.key);
+        return counted.replies(spot);
+      },
+      estimate: ({ key }) => ({
+        shares: key === setup.key ? { [uci('Be2')]: 0.7, [uci('Bg5')]: 0.3 } : {},
+      }),
+    });
+    expect(setups.map(({ mistakes }) => mistakes.map((mistake) => mistake.uci))).toEqual([
+      [uci('Bg5')],
+    ]);
+    expect(asked).not.toContain(setup.key);
+  });
+
+  it('says it was cut short where the budget runs out on the lines, past the walk', () => {
+    // The walk stops at the set-up, two plies on; its lines go on from there.
+    const within = (sketches: number, sketched = new Set<string>()) => {
+      const analysis = (spot: Spot) => {
+        sketched.add(spot.key);
+        return known.analysis(spot);
+      };
+      const { line } = at(OPENING);
+      const answers = { ...known, analysis };
+      const limits = { maxPlies: 2, sketches };
+      return findSetups({ start: START, line, side: 'black', answers, limits });
+    };
+    const read = new Set<string>();
+    expect(within(Infinity, read).setups).toHaveLength(1);
+    // Every position read but the board's, whose full search the budget doesn't count.
+    const enough = read.size - 1;
+    expect(within(enough)).toMatchObject({ cut: false, setups: [expect.anything()] });
+    expect(within(enough - 1)).toMatchObject({ cut: true, setups: [] });
   });
 
   it("judges a set-up's mistakes by the games once another way in lifts it past Maia's estimate", () => {
@@ -325,6 +383,37 @@ describe('measureSetup', () => {
     expect(measure(`${OPENING} d3 h6`)).toEqual({ setup: undefined, requests: [] });
   });
 
+  it('finds none after a move that ends the game, or from a position where it is over', () => {
+    expect(measure('f3 e5 g4 Qh4')).toEqual({ requests: [] });
+    const { line } = at('f3 e5 g4 Qh4');
+    expect(
+      measureSetup({ start: START, line: [...line, 'a2a3'], side: 'white', answers: known }),
+    ).toEqual({ requests: [] });
+  });
+
+  it("finds none where the move isn't the side's to play", () => {
+    const line = at(`${OPENING} d3 Bc5`).line;
+    expect(measureSetup({ start: START, line, side: 'white', answers: known })).toEqual({
+      requests: [],
+    });
+  });
+
+  it('keeps a set-up that pays nothing, where the finder drops it', () => {
+    // A 1% floor on the finder's list; here 30% mate against a board already worth 90%.
+    const { lines, answers } = answering(stafford);
+    lines(`${OPENING} d3`, [['Bc5', 0.1]]);
+    const line = at(`${OPENING} d3 Bc5`).line;
+    const { setup } = measureSetup({ start: START, line, side: 'black', answers });
+    expect(setup?.payoff).toBeLessThan(0);
+  });
+
+  it('stops at the sketch budget it is given', () => {
+    const line = at(`${OPENING} d3 Bc5`).line;
+    const limits = { sketches: 0 };
+    const input = { start: START, line, side: 'black', answers: known, limits } as const;
+    expect(measureSetup(input)).toEqual({ requests: [] });
+  });
+
   it('asks for what it lacks and settles on the same measure', () => {
     const line = at(`${OPENING} d3 Bc5`).line;
     const walk = (answers: Answers) => {
@@ -405,6 +494,59 @@ describe('estimateSetups', () => {
     expect(setup.payoff).toBeCloseTo(0.3 * 0.55);
     expect(setup.trapped).toBeCloseTo(0.3);
     expect(setup.score).toBeCloseTo(0.6 * 0.3 * 0.55);
+  });
+
+  it('tries a move that gives away a lot where it sacrifices a piece, and not otherwise', () => {
+    // Either move costs Black 12 points and invites the same mistake, 6.Be2.
+    const setupsAfter = (entering: string) => {
+      const { games, lines, answers } = answering(stafford);
+      const setUp = `${OPENING} d3 ${entering}`;
+      lines(`${OPENING} d3`, [
+        ['Be7', 0.5],
+        [entering, 0.62],
+      ]);
+      games(setUp, { Nc3: 600, Be2: 400 });
+      lines(setUp, [['Nc3', 0.62]]);
+      lines(`${setUp} Be2`, [['Bc5', 0.1]]);
+      const { line } = at(OPENING);
+      const { setups } = estimateSetups({ start: START, line, side: 'black', answers });
+      return setups.map((setup) => setup.line);
+    };
+    expect(setupsAfter('Nxe4')).toEqual([at(`${OPENING} d3 Nxe4`).line.slice(-2)]);
+    expect(setupsAfter('h6')).toEqual([]);
+  });
+
+  it('takes what the entering move gives away from the sketch before it', () => {
+    const { lines, answers } = answering(stafford);
+    lines(`${OPENING} d3`, [
+      ['Be7', 0.5],
+      ['Bc5', 0.53],
+    ]);
+    const [setup] = estimateSetups({
+      start: START,
+      line: at(OPENING).line,
+      side: 'black',
+      answers,
+    }).setups;
+    expect(setup.before).toBeCloseTo(0.5);
+    expect(setup.entering).toBeCloseTo(0.03);
+    expect(setup.payoff).toBeCloseTo(0.3 * 0.55 - 0.03);
+  });
+
+  it("reads a reply the set-up's sketch doesn't list from a sketch after it", () => {
+    // Its last listed move gives away 15 points, but 6.Bg5 below it walks into mate.
+    const { lines, answers } = answering(stafford);
+    lines(`${OPENING} d3 Bc5`, [
+      ['Be2', 0.55],
+      ['Nc3', 0.4],
+    ]);
+    const [setup] = estimateSetups({
+      start: START,
+      line: at(OPENING).line,
+      side: 'black',
+      answers,
+    }).setups;
+    expect(setup.mistakes.map(({ cost }) => cost)).toEqual([0.55]);
   });
 
   it("asks for the board's sketch first, which every payoff counts from", () => {
@@ -509,6 +651,116 @@ describe('estimateSetups', () => {
   });
 });
 
+/**
+ * What a run asks for is part of what the finder does: a host answers in
+ * this order, and a budget cuts it off partway. So each round's requests are
+ * pinned whole; a change here changes how long a learner waits for a set-up.
+ */
+describe('the order the finders ask in', () => {
+  /**
+   * Each round's requests until `walk` asks for nothing, the first `answered`
+   * of them answered before the next round: each by its kind and its moves
+   * after `OPENING`.
+   */
+  function rounds(
+    walk: (answers: Answers) => { readonly requests: readonly Request[] },
+    answered = Infinity,
+  ) {
+    // A sketch until a full search is asked for.
+    const { answers, answer } = answeringAsked(deeper, (spot, full) => {
+      const analysis = deeper.analysis(spot)!;
+      return full ? analysis : { ...analysis, final: false, depth: SKETCH_DEPTH };
+    });
+    const named = ({ kind, spot }: Request) =>
+      [kind, ...lineSans(spot.line).slice(at(OPENING).line.length)].join(' ');
+    const all: string[][] = [];
+    // Far more rounds than any run here takes, so a request asked again once answered fails.
+    while (all.length < 100) {
+      const { requests } = walk(answers);
+      if (!requests.length) return all;
+      all.push(requests.map(named));
+      answer(requests.slice(0, answered));
+    }
+    throw new Error(`Still asking for ${all.at(-1)}`);
+  }
+  const from = (sans: string, answers: Answers) =>
+    ({ start: START, line: at(sans).line, side: 'black', answers }) as const;
+
+  it('finds set-ups in one order', () => {
+    expect(rounds((answers) => findSetups(from(OPENING, answers)))).toEqual([
+      ['full', 'replies'],
+      ['sketch d3', 'sketch Nc3'],
+      ['replies d3 Bc5', 'sketch d3 Bc5', 'replies d3 Be7', 'sketch d3 Be7'],
+      ['sketch d3 Bc5 Bg5', 'sketch d3 Be7 Be2', 'sketch d3 Bc5 Be2'],
+      [
+        'full d3 Bc5',
+        'replies d3 Bc5 Be2 h5',
+        'sketch d3 Bc5 Be2 h5',
+        'replies d3 Bc5 Bg5 Nxe4',
+        'sketch d3 Bc5 Bg5 Nxe4',
+      ],
+      ['full d3 Bc5 Bg5', 'sketch d3 Bc5 Be2 h5 O-O', 'sketch d3 Bc5 Be2 h5 c3'],
+      [
+        'full d3 Bc5 Be2 h5',
+        'replies d3 Bc5 Be2 h5 O-O Ng4',
+        'sketch d3 Bc5 Be2 h5 O-O Ng4',
+        'full d3',
+      ],
+      ['full d3 Bc5 Be2 h5 O-O'],
+      ['full d3 Bc5 Be2'],
+    ]);
+  });
+
+  it("asks for a set-up's full searches before its lines past the walk", () => {
+    const walk = (answers: Answers) =>
+      findSetups({ ...from(OPENING, answers), limits: { maxPlies: 2 } });
+    expect(rounds(walk)).toEqual([
+      ['full', 'replies'],
+      ['sketch d3', 'sketch Nc3'],
+      ['replies d3 Bc5', 'sketch d3 Bc5', 'replies d3 Be7', 'sketch d3 Be7'],
+      ['sketch d3 Bc5 Bg5'],
+      ['full d3 Bc5'],
+      ['full d3 Bc5 Bg5'],
+      ['full d3', 'sketch d3 Bc5 Be2'],
+      ['replies d3 Bc5 Be2 h5', 'sketch d3 Bc5 Be2 h5'],
+      ['sketch d3 Bc5 Be2 h5 O-O', 'sketch d3 Bc5 Be2 h5 c3'],
+      ['full d3 Bc5 Be2 h5'],
+      ['full d3 Bc5 Be2 h5 O-O'],
+    ]);
+  });
+
+  it('estimates them nearest first, up to its budget', () => {
+    const limits = { sketches: 5 };
+    const walk = (answers: Answers) => estimateSetups({ ...from(OPENING, answers), limits });
+    // One answer at a time: 5.Nc3, one ply away, stays ahead of the likelier 5.d3's set-ups.
+    expect(rounds(walk, 1)).toEqual([
+      ['sketch', 'replies'],
+      ['replies'],
+      ['sketch d3', 'sketch Nc3'],
+      ['sketch Nc3', 'replies d3 Bc5', 'sketch d3 Bc5', 'replies d3 Be7', 'sketch d3 Be7'],
+      ['replies d3 Bc5', 'sketch d3 Bc5', 'replies d3 Be7', 'sketch d3 Be7'],
+      ['sketch d3 Bc5', 'replies d3 Be7', 'sketch d3 Be7'],
+      ['sketch d3 Bc5 Bg5', 'replies d3 Be7'],
+      ['replies d3 Be7'],
+    ]);
+  });
+
+  it('measures one in one order', () => {
+    const walk = (answers: Answers) => measureSetup(from(`${OPENING} d3 Bc5`, answers));
+    expect(rounds(walk)).toEqual([
+      ['full d3', 'replies d3 Bc5', 'sketch d3 Bc5'],
+      ['sketch d3 Bc5 Bg5'],
+      ['full d3 Bc5'],
+      ['full d3 Bc5 Bg5'],
+      ['sketch d3 Bc5 Be2'],
+      ['replies d3 Bc5 Be2 h5', 'sketch d3 Bc5 Be2 h5'],
+      ['sketch d3 Bc5 Be2 h5 O-O', 'sketch d3 Bc5 Be2 h5 c3'],
+      ['full d3 Bc5 Be2 h5'],
+      ['full d3 Bc5 Be2 h5 O-O'],
+    ]);
+  });
+});
+
 describe("Patricia's candidates at the board", () => {
   // Black to move after 5.d3, where Stockfish's sketch lists only 5...Be7.
   const BOARD = `${OPENING} d3`;
@@ -539,14 +791,15 @@ describe("Patricia's candidates at the board", () => {
   });
 
   it("tries Stockfish's moves past `ourMoves` at the board the same way, from a search ranking `boardMoves`", () => {
+    // It only names moves: what 5...Bc5 costs comes from the sketch after it, not the 0.64 here.
     const wide = search(BOARD, [
       ['Be7', 0.6],
-      ['Bc5', 0.5],
+      ['Bc5', 0.64],
     ]);
     const from: Answers = {
       ...known,
       analysis: (spot, ranks) =>
-        spot.key !== board.key ? known.analysis(spot) : ranks ? wide : onlyBe7,
+        spot.key !== board.key ? known.analysis(spot) : ranks === 2 ? wide : onlyBe7,
     };
     const walk = (boardMoves: number) =>
       estimateSetups({
@@ -557,7 +810,10 @@ describe("Patricia's candidates at the board", () => {
         limits: { boardMoves, ourMoves: 1 },
       });
     expect(walk(1).setups).toEqual([]);
-    expect(walk(2).setups.map(({ line }) => line)).toEqual([at(`${BOARD} Bc5`).line.slice(-1)]);
+    const [setup, ...others] = walk(2).setups;
+    expect(setup.line).toEqual(at(`${BOARD} Bc5`).line.slice(-1));
+    expect(setup.entering).toBe(0);
+    expect(others).toEqual([]);
   });
 
   it('keeps none that gives away too much, nor any where it reads none', () => {
@@ -571,11 +827,22 @@ describe("Patricia's candidates at the board", () => {
 
   it("asks for Patricia's search at the board beside Stockfish's, and waits for it to be final", () => {
     const missing: Answers = { ...answers(), patricia: () => undefined };
-    expect(estimate(missing).requests).toContainEqual({
-      kind: 'patricia',
-      spot: { line: board.line, key: board.key },
-      ranks: 5,
+    const spot = { line: board.line, key: board.key };
+    expect(estimate(missing).requests).toContainEqual({ kind: 'patricia', spot, ranks: 5 });
+    // Asked before the board's own sketch, so both engines search at once.
+    const { requests } = findSetups({
+      start: START,
+      line: board.line,
+      side: 'black',
+      answers: { ...missing, analysis: () => undefined },
+      limits: { patriciaMoves: 5, boardMoves: 5 },
     });
+    expect(requests.map(({ kind, ranks }) => [kind, ranks])).toEqual([
+      ['full', undefined],
+      ['sketch', 5],
+      ['patricia', 5],
+      ['sketch', 3],
+    ]);
     const deepening: Answers = {
       ...answers(),
       patricia: () => search(BOARD, [['Bc5', 0.5]]),
