@@ -14,7 +14,7 @@ import type { LiveShares } from '@/lesson/select';
 import { lineKeys } from '@/lesson/select';
 import { Superseded } from '@/lichess/explorer';
 import * as accounts from '@/resources/accounts';
-import { getBoardCounts, getExplorerCounts } from '@/resources/explorer';
+import { countsKey, getBoardCounts, getExplorerCounts } from '@/resources/explorer';
 import { LichessTokens } from '@/resources/lichessTokens';
 import { estimateKey, getMaiaShares } from '@/resources/maia';
 import { type RepliesAsk, useAskReplies } from '@/resources/replies';
@@ -42,7 +42,7 @@ const LINE: readonly Uci[] = [
   'd2d3',
 ];
 const SPOT = { line: LINE, key: lineKeys(LINE).at(-1)! };
-const AT = { band: 1400, position: SPOT.key };
+const AT = countsKey(1400, SPOT.key);
 const COUNTED = { counts: { a7a6: 600, h7h6: 300 }, total: 1000 };
 const THIN = { counts: { a7a6: 30 }, total: 40 };
 const ACCOUNT = { username: 'player', token: 'token' };

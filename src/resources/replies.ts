@@ -106,10 +106,11 @@ export interface RepliesAsk {
 }
 
 /**
- * Asks for the first four of `asks`, replies the store lacks, while its
- * screen is in front (`useInFront`). Four, since each waits its turn: Maia's worker
- * answers one after another, and lichess's explorer one every 2.5 s
- * (`pacedExplorer`), where the board's question waits behind them.
+ * Asks for the first four of `asks`, which the caller picks from the replies
+ * the store lacks, while its screen is in front (`useInFront`). Four, since
+ * each waits its turn: Maia's worker answers one after another, and lichess's
+ * explorer one every 2.5 s (`pacedExplorer`), where the board's question
+ * waits behind them.
  */
 export function useAskReplies(asks: readonly RepliesAsk[]) {
   const [first, second, third, fourth] = useInFront() ? asks : [];

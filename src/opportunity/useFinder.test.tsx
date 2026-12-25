@@ -307,7 +307,7 @@ describe('useSetupFinder', () => {
     const asks = jest.spyOn(explorer.getExplorerCounts, 'fetch');
     await render(undefined);
     await act(async () => {
-      const at = { band: 1400, position };
+      const at = explorer.countsKey(1400, position);
       const thin = { ...at, counts: { a7a6: 30 }, total: 40 };
       controllers[0].setResponse(explorer.getBoardCounts, at, thin);
       const key = estimateKey(1500, after);
