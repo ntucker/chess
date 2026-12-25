@@ -61,9 +61,9 @@ export const LessonIndexContext = createContext(LESSON_INDEX);
 
 /**
  * The lesson for one opening (see src/lesson/lesson.ts). It ships with the
- * app and never changes, so it is kept for as long as the app runs. On the
- * web its file loads when asked for, and fails with a NewVersionError once
- * a newer deploy has removed it.
+ * app and never changes, so its file loads when asked for and is then kept
+ * for as long as the app runs. On the web that fails with a NewVersionError
+ * once a newer deploy has removed the file.
  *
  * ```ts
  * const lesson = useSuspense(getLesson, 'caro-kann');

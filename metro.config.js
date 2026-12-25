@@ -9,6 +9,9 @@ const config = getDefaultConfig(__dirname);
 // engine's .wasm and its loader as .txt) ship with the app as assets, as do the
 // lessons on Android (metro.transform.js).
 config.resolver.assetExts.push('bin', 'wasm', 'txt', 'lesson');
+// The dev server asks for a module that loads late, as a lesson does, by its
+// path without the extension, which it finds only among source extensions.
+config.resolver.sourceExts.push('lesson');
 config.transformerPath = require.resolve('./metro.transform.js');
 // Expo's cache key leaves a custom transformer out, so its edits change the cache's version.
 const transformerHash = createHash('sha256')
