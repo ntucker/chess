@@ -332,7 +332,7 @@ interface RowFacts {
   readonly share?: number;
   /** Whose games the share counts, in a tooltip on it. */
   readonly shareTip?: string;
-  /** Where the move leads, where the row says so; a trap's step says more and takes its place. */
+  /** Where the move leads, where the list says so at its density. */
   readonly leadsTo?: string;
   readonly playable: boolean;
   /** The list's density's styles. */
@@ -394,6 +394,7 @@ function Row({
   const {
     beside,
     caption: stepPart,
+    leads,
     after,
     label,
     hint,
@@ -423,8 +424,7 @@ function Row({
 
   // Where the move leads, or the trap's step, under it; a compact row's runs under its numbers too.
   const caption = stepPart ? (
-    // The trap's step says more than where the move leads, at either density;
-    // its chance goes under it where the line has no room for both.
+    // The step's chance goes under it where the line has no room for both.
     <View style={[styles.title, STATIC.wraps]}>
       <MaybeTip tip={stepPart.tip} style={STATIC.tipped}>
         <Text
@@ -445,9 +445,9 @@ function Row({
         </Tip>
       ) : null}
     </View>
-  ) : leadsTo ? (
+  ) : leads ? (
     <Text role="caption" tone="secondary" numberOfLines={1}>
-      {leadsTo}
+      {leads.shows}
     </Text>
   ) : null;
 
@@ -549,9 +549,10 @@ const isExplained = (part: RowPart): part is ExplainedPart => !!part.tip;
 
 /**
  * A row's parts: those `beside` its move, in the order drawn, the `caption`
- * of its opportunity's step with the chance `after` it, and its share. From
- * that one list, what screen readers hear (its `label`, then its `hint`) and
- * what its tooltip for keyboard focus explains (`explained`).
+ * of its opportunity's step with the chance `after` it, or else where it
+ * `leads`, and its share. From that one list, what screen readers hear (its
+ * `label`, then its `hint`) and what its tooltip for keyboard focus explains
+ * (`explained`).
  */
 function describeRow(facts: RowFacts) {
   const { candidate, step, words, mark, share, shareTip, leadsTo, playable, styles } = facts;
@@ -560,6 +561,8 @@ function describeRow(facts: RowFacts) {
   const caption = stepped
     ? { key: 'step', shows: stepped, tip: trapsTip(step), spoken: stepped }
     : undefined;
+  // The step says more than where the move leads, so it takes its place.
+  const leads = !caption && leadsTo ? { key: 'leads', shows: leadsTo, spoken: leadsTo } : undefined;
   const afterMove = setUpAfter(step);
   const after = afterMove !== undefined && {
     key: 'after',
@@ -571,7 +574,8 @@ function describeRow(facts: RowFacts) {
   };
   const parts: readonly RowPart[] = [
     ...beside,
-    caption ?? (leadsTo && { key: 'leads', shows: leadsTo, spoken: leadsTo }),
+    caption,
+    leads,
     after,
     share !== undefined && {
       key: 'share',
@@ -584,6 +588,7 @@ function describeRow(facts: RowFacts) {
   return {
     beside,
     caption,
+    leads,
     after,
     explained,
     label: [candidate.san, ...parts.map(({ spoken }) => spoken), mark && SPOKEN_MARKS[mark]]
