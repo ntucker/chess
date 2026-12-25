@@ -6,7 +6,6 @@
  */
 import { useDeferredValue, useMemo } from 'react';
 
-import { readPositionKey } from '@/game/replay';
 import { type SavedSetup, savedGuide, savedKey } from '@/opportunity/saved';
 
 import { type LessonMode, listsOpportunities, listsOtherSteps, stepRows } from './guidance';
@@ -20,7 +19,7 @@ import {
   type TrapStep,
   withChances,
 } from './opportunityGuide';
-import { type Candidate, lineKeys } from './select';
+import { type Candidate, moveCandidates } from './select';
 import type { LessonView } from './view';
 
 /** No moves that serve an opportunity, the same each render. */
@@ -73,10 +72,14 @@ export function useListSteps({
   );
   const steps = useMemo(() => {
     if (!withheld || !view) return all;
-    const leadsTo = (uci: Uci) => lineKeys([uci], readPositionKey(view.key)).at(-1)!;
-    const told = [...all].filter(([uci]) => !withheld.has(leadsTo(uci)));
+    const silent = moveCandidates(view.key, [...all.keys()]).filter(({ next }) =>
+      withheld.has(next),
+    );
     // The same steps while none is withheld, so nothing built from them is built again.
-    return told.length === all.size ? all : new Map(told);
+    if (!silent.length) return all;
+    const told = new Map(all);
+    for (const { move } of silent) told.delete(move.uci);
+    return told;
   }, [all, withheld, view]);
   const rows = useMemo(
     () => (view ? stepRows(view.key, steps, [...view.candidates, ...top]) : NO_ROWS),

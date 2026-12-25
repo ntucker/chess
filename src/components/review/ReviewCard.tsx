@@ -108,7 +108,7 @@ function GameCard({ learner, review, lesson, names }: Props) {
   );
 }
 
-/** The guide's list as the move card shows it: `playedTip` says where the move it marks was played, if not in the game. */
+/** The guide's list as the move card shows it: `playedTip` is what the mark on the move played says, off the game. */
 const shownGuideList = (
   { guideList, showRare }: ReviewView,
   playedTip?: string,

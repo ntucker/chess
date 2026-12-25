@@ -177,7 +177,7 @@ export function momentAt({
   if (!move || move.mover !== learner) {
     return { ...NOTHING, practice, board, badge: move?.quality };
   }
-  // Read only for a move to name: the review asks what every one of its moves hides on each render.
+  // Parsed only to name a move: the review asks for every move's moment on each render.
   const sanOf = (uci: Uci) => playMove(parsePosition(plies[ply - 1].fen)!, uci)?.san ?? uci;
   /** `uci` played in place of the game's move, labelled as anywhere else it shows (`labelInstead`). */
   const instead = (uci: Uci, after?: FinalAnalysis) =>
