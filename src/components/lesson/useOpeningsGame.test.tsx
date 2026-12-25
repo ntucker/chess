@@ -214,6 +214,8 @@ describe('useOpeningsGame', () => {
       [written(1)],
       [written(3)],
     ]);
+    // Named as undefined, not left out: the router merges params, so one left out stays.
+    expect(mockRouter.setParams.mock.calls.at(-1)?.[0]).toHaveProperty('ply', undefined);
   });
 
   it('opens a variation picked from another lesson, or of the same name in another lesson', async () => {
