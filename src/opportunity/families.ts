@@ -259,8 +259,9 @@ export function trapFamilies(lesson: Lesson, band: number | undefined): TrapFami
 
 /**
  * The family with `key` on `lesson`'s set-up trees in `band`, if any: of
- * `trapFamilies`, testing only the boards whose answer has `key`'s piece and
- * landing square, and that hold its targets and backers. Worked out once per key.
+ * `trapFamilies`, playing out only the mistakes answered on `key`'s landing
+ * square (`groupsAt`), and testing only those answered by its piece whose
+ * boards hold its targets and backers. Worked out once per key.
  */
 export function trapFamily(
   lesson: Lesson,
