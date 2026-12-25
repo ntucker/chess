@@ -152,7 +152,7 @@ async function main() {
   const { flags } = readCommand({
     usage: `Usage: ${MIGRATE} [--keep-files] [--report <file>]`,
     names: 0,
-    flags: { 'keep-files': 'nothing', report: 'text' },
+    flags: { 'keep-files': 'nothing', report: 'path' },
   });
   const files = legacyFiles();
   const byFile = new Map(files.map((file) => [file, moved(file)]));

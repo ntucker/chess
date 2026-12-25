@@ -14,7 +14,7 @@ import { makeFen } from 'chessops/fen';
 
 import { percent } from '@/analysis/quality';
 import { siteUrl } from '@/files/basePath';
-import { type Color, COLORS, parseMoves, playMove, readPositionKey } from '@/game/replay';
+import { type Color, COLORS, playMove, readPositionKey } from '@/game/replay';
 import { type Lesson, type PositionKey, ratingBandIndex, type Uci } from '@/lesson/lesson';
 import { bandLines } from '@/lesson/opportunityGuide';
 import { RATING_GROUPS } from '@/lichess/explorer';
@@ -57,13 +57,13 @@ async function main() {
     usage: USAGE,
     names: 1,
     flags: {
-      from: 'text',
+      from: 'moves',
       side: COLORS,
       band: RATING_GROUPS,
       engines: 'count',
-      examples: 'number',
+      examples: 'limit',
       json: 'nothing',
-      out: 'text',
+      out: 'path',
     },
   });
   const report = familyReport(await sourceAsked(), examples);
@@ -71,9 +71,9 @@ async function main() {
 
   /** A lesson's set-ups, or those `--from` some moves for `--side`: the flags of one don't go with the other. */
   async function sourceAsked(): Promise<Source> {
-    if (lessonId && from === undefined && !side && !engines)
+    if (lessonId && !from && !side && !engines)
       return lessonSource(readLessonFile(lessonFile(lessonId)), band);
-    if (!lessonId && from !== undefined && side) return movesSource(from, side, band, engines);
+    if (!lessonId && from && side) return movesSource(from, side, band, engines);
     throw new UsageError(USAGE);
   }
 }
@@ -91,13 +91,12 @@ function lessonSource(lesson: Lesson, rating: number): Source {
 
 /** The set-ups `yarn setups --from <moves> --side <side>` finds, each tree as a lesson would store it in one band. */
 async function movesSource(
-  moves: string,
+  line: readonly Uci[],
   side: Color,
   band: number,
   engines?: number,
 ): Promise<Source> {
   const start = Chess.default();
-  const line = parseMoves(moves, start);
   const host = await positionHost({ from: 'lichess', band }, engines);
   try {
     const fen = makeFen(start.toSetup());

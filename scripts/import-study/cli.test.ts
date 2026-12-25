@@ -9,10 +9,12 @@ const read = (...args: string[]) =>
       names: 1,
       known: ['london', 'slav'],
       flags: {
-        from: 'text',
+        from: 'moves',
         side: ['white', 'black'],
         maia: [1100, 1900],
-        band: 'number',
+        top: 'limit',
+        floor: 'share',
+        out: 'path',
         engines: 'count',
         json: 'nothing',
         refresh: 'maybe text',
@@ -26,17 +28,27 @@ describe('readCommand', () => {
     expect(
       read(
         '--json',
-        '--band',
-        '1400',
+        '--top',
+        '20',
         'london',
         '--side=black',
         '--from',
         '1.d4 d5',
         '--engines=4',
+        '--floor=0.02',
+        '--out=report.md',
       ),
     ).toEqual({
       names: ['london'],
-      flags: { json: true, band: 1400, side: 'black', from: '1.d4 d5', engines: 4 },
+      flags: {
+        json: true,
+        top: 20,
+        side: 'black',
+        from: ['d2d4', 'd7d5'],
+        engines: 4,
+        floor: 0.02,
+        out: 'report.md',
+      },
     });
   });
 
@@ -48,12 +60,12 @@ describe('readCommand', () => {
     expect(read('--maia', '1900').flags.maia).toBe(1900);
   });
 
-  it('keeps an empty text, such as no moves from the start', () => {
-    expect(read('--from', '').flags.from).toBe('');
+  it('reads empty text as no moves, from the start', () => {
+    expect(read('--from', '').flags.from).toEqual([]);
   });
 
-  it('takes an unlimited number, such as every row', () => {
-    expect(read('--band', 'Infinity').flags.band).toBe(Infinity);
+  it('takes no limit, such as every row', () => {
+    expect(read('--top', 'Infinity').flags.top).toBe(Infinity);
   });
 
   it('reads a flag that may take text with or without it, never the next word', () => {
@@ -63,16 +75,28 @@ describe('readCommand', () => {
 
   it.each([
     ['a mistyped flag', ['--jsn'], '--jsn'],
-    ['a mistyped flag after a name', ['london', '--bnad', '1400'], '--bnad'],
+    ['a mistyped flag after a name', ['london', '--tpo', '20'], '--tpo'],
     ['a flag with one dash', ['-json'], '-j'],
     ['a name too many', ['london', 'slav'], 'slav'],
     ['a name it does not know', ['londno'], 'londno'],
     ['a flag missing its value', ['--from'], '--from'],
     ['a flag taking the next flag as its value', ['--from', '--json'], '--from'],
     ['a value for a flag that takes none', ['--json=yes'], '--json'],
-    ['a number that is none', ['--band', '14oo'], '--band must be a number'],
-    ['an empty number', ['--band', ''], '--band must be a number'],
-    ['a number under 0', ['--band=-1'], '--band must be a number'],
+    ['a flag given twice', ['--top', '5', '--top', '6'], '--top is given twice'],
+    [
+      'a flag given twice, once taking the name after it as its value',
+      ['--refresh', 'london', '--refresh=2026-12-01'],
+      '--refresh is given twice',
+    ],
+    ['a number that is none', ['--top', '2o'], '--top must be a whole number'],
+    ['an empty number', ['--top', ''], '--top must be a whole number'],
+    ['a number under 0', ['--top=-1'], '--top must be a whole number'],
+    ['part of a row', ['--top', '1.5'], '--top must be a whole number'],
+    ['a share over 1', ['--floor', '2'], '--floor must be from 0 to 1'],
+    ['an empty share', ['--floor', ''], '--floor must be from 0 to 1'],
+    ['an illegal move', ['--from', '1.e4 e4'], 'Not a legal move here: e4'],
+    ['an empty file name', ['--out='], '--out must name a file'],
+    ['a file name from a variable that is not set', ['--out', ''], '--out must name a file'],
     ['no engines', ['--engines', '0'], '--engines must be a whole number'],
     ['part of an engine', ['--engines', '1.5'], '--engines must be a whole number'],
     ['a word off the list', ['--side', 'wite'], '--side must be one of white, black'],

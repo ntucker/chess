@@ -31,7 +31,6 @@ import {
   COLORS,
   lineSans,
   numberedLine,
-  parseMoves,
   parsePosition,
   playLine,
 } from '@/game/replay';
@@ -71,9 +70,13 @@ async function reportLesson(id: string, band: number, { top, out }: Options) {
   }
 }
 
-async function reportFrom(moves: string, side: Color, source: ReplySource, { top, out }: Options) {
+async function reportFrom(
+  line: readonly Uci[],
+  side: Color,
+  source: ReplySource,
+  { top, out }: Options,
+) {
   const start = Chess.default();
-  const line = parseMoves(moves, start);
   const host = await positionHost(source);
   try {
     const result = await runFinder(host, { start: makeFen(start.toSetup()), line, side });
@@ -304,19 +307,18 @@ async function main() {
     usage: USAGE,
     names: 1,
     flags: {
-      from: 'text',
+      from: 'moves',
       side: COLORS,
       band: RATING_GROUPS,
       maia: MAIA_RATINGS,
-      top: 'number',
-      out: 'text',
+      top: 'limit',
+      out: 'path',
     },
   });
-  if (lessonId && from === undefined && !side && !maia)
+  if (lessonId && !from && !side && !maia)
     return reportLesson(lessonId, band ?? FIND_BAND, { top, out });
   const source = sourceAsked(band, maia);
-  if (!lessonId && from !== undefined && side && source)
-    return reportFrom(from, side, source, { top, out });
+  if (!lessonId && from && side && source) return reportFrom(from, side, source, { top, out });
   throw new UsageError(USAGE);
 }
 

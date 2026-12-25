@@ -18,7 +18,7 @@ import { makeFen } from 'chessops/fen';
 
 import { INACCURACY_LOSS, percent } from '@/analysis/quality';
 import { siteUrl } from '@/files/basePath';
-import { type Color, COLORS, parseMoves } from '@/game/replay';
+import { type Color, COLORS } from '@/game/replay';
 import type { Uci } from '@/lesson/lesson';
 import { RATING_GROUPS } from '@/lichess/explorer';
 import { type Limits, LIMITS, LIVE_SETUP_LIMITS } from '@/opportunity/limits';
@@ -43,23 +43,27 @@ async function main() {
     usage: USAGE,
     names: 0,
     flags: {
-      from: 'text',
+      from: 'moves',
       side: COLORS,
       band: RATING_GROUPS,
       engines: 'count',
-      'setup-moves': 'number',
-      'our-moves': 'number',
-      'board-moves': 'number',
-      plies: 'number',
-      'line-floor': 'number',
-      sketches: 'number',
-      top: 'number',
+      'setup-moves': 'limit',
+      'our-moves': 'count',
+      'board-moves': 'count',
+      plies: 'limit',
+      'line-floor': 'share',
+      sketches: 'limit',
+      top: 'limit',
       estimate: 'nothing',
-      out: 'text',
+      out: 'path',
     },
   });
-  const { from: moves, side, band = FIND_BAND, engines, top = 30, estimate = false, out } = flags;
-  if (moves === undefined || !side) throw new UsageError(USAGE);
+  const { from: line, side, band = FIND_BAND, engines, top = 30, estimate = false, out } = flags;
+  if (!line || !side) throw new UsageError(USAGE);
+  if (estimate && (flags['setup-moves'] ?? flags['line-floor']) !== undefined)
+    throw new UsageError(
+      `--estimate plays no lines out, so it takes no --setup-moves or --line-floor\n${USAGE}`,
+    );
   const defaults = estimate ? { ...LIMITS, ...LIVE_SETUP_LIMITS } : LIMITS;
   const limits: ReportLimits = {
     setupMoves: flags['setup-moves'] ?? defaults.setupMoves,
@@ -70,7 +74,6 @@ async function main() {
     sketches: flags.sketches ?? defaults.sketches,
   };
   const start = Chess.default();
-  const line = parseMoves(moves, start);
   const report = (result: SetupResult) =>
     setupReport(start, line, side, band, limits, result, top, estimate);
   const host = await positionHost({ from: 'lichess', band }, engines);
