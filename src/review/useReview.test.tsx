@@ -346,13 +346,45 @@ describe('useReview', () => {
     for (const [n, played] of moves.slice(0, -1).entries()) await finalOf(moves, n, [played, 0.5]);
     await finalOf(moves, moves.length - 1, ['h7h5', 0.1]);
     await finalOf(moves, moves.length, ['a2a3', 0.5]);
-    expect(reviews.at(-1)!.moment.hidden).toBe(false);
+    expect(reviews.at(-1)!.moment.hidden).toBeUndefined();
     expect(reviews.at(-1)!).toMatchObject({ hidden: 'until found', guideList: undefined });
     await act(async () => reviews.at(-1)!.goto(moves.length));
     expect(reviews.at(-1)!.hidden).toBe('until retry');
     await act(async () => reviews.at(-1)!.showAnswer());
     await act(async () => reviews.at(-1)!.goto(earlier));
     expect(reviews.at(-1)!.hidden).toBeUndefined();
+    expect(reviews.at(-1)!.guideList).toBeDefined();
+  });
+
+  it.each([
+    ['Show best is pressed', async () => act(async () => reviews.at(-1)!.showAnswer())],
+    [
+      'a try passes',
+      async () => {
+        await act(async () => reviews.at(-1)!.retry());
+        await act(async () => reviews.at(-1)!.drag.drop('h7', 'h5'));
+      },
+    ],
+  ])('shows an answer at both mistakes from the same position once %s at one', async (_, show) => {
+    // Black misses 7...h5 twice, with 7...Qh4 and, back in the same position, with 9...a6.
+    const lesson = readShippedLesson('stafford');
+    const moves = uciLine(...BC5, 'Be2', 'Ng4', 'O-O', 'Qh4', 'Re1', 'Qd8', 'Rf1', 'a6');
+    const earlier = BC5.length + 4;
+    await render(true, moves, { lesson, opensAt: moves.length });
+    for (const [n, played] of [...moves, 'a2a3'].entries()) {
+      const missed = n === earlier - 1 || n === moves.length - 1;
+      await finalOf(moves, n, missed ? ['h7h5', 0.1] : [played, 0.5]);
+    }
+    expect(reviews.at(-1)!).toMatchObject({ hidden: 'until retry', guideList: undefined });
+    await act(async () => reviews.at(-1)!.goto(earlier));
+    expect(reviews.at(-1)!.hidden).toBe('until retry');
+    await show();
+    expect(reviews.at(-1)!.hidden).toBeUndefined();
+    await act(async () => reviews.at(-1)!.goto(moves.length));
+    expect(reviews.at(-1)!).toMatchObject({
+      hidden: undefined,
+      moment: { revealed: true, canRetry: true, tries: [] },
+    });
     expect(reviews.at(-1)!.guideList).toBeDefined();
   });
 
@@ -426,7 +458,7 @@ describe('useReview', () => {
     await act(async () => reviews.at(-1)!.goto(4));
     expect(reviews.at(-1)!.moment).toMatchObject({
       canRetry: false,
-      hidden: false,
+      hidden: undefined,
       revealed: true,
       answer: { uci: 'g8f6' },
     });

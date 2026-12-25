@@ -174,22 +174,29 @@ export function useReview({ moves, learner, lesson, guessed, opensAt, practice, 
   // The board's ply after each moment's move.
   const shownMoments = moments(judged, learner, leftAt).map((move) => move + 1);
 
-  /** The game's moment at `at`, as the board shows it with nothing tried there yet. */
-  const gameMoment = (at: number) => momentOf({ ...screen, ply: at, board: undefined }).moment;
   /**
-   * The positions whose answer a moment of the game still hides, and none has shown yet, each with
-   * until when. By position, so no other move played from one shows it: a side line's that comes to
-   * it another way, or the game's own where it repeats. Unlike `hiddenNextAt`, that counts a move
-   * not judged yet, since it may turn out a moment.
+   * The positions whose answer has been shown, by Show best or a try that passed at a move from
+   * there. Each counts for the position: a game that comes back to it shows the answer there too.
    */
-  const gameMoments = practice ? moves.map((_, n) => gameMoment(n + 1)) : [];
-  const answered = new Set(keys.filter((_, n) => gameMoments[n]?.revealed));
+  const answered = new Set(
+    [...screen.shown, ...screen.tries.keys()]
+      .filter((at) => momentOf({ ...screen, ply: at, board: undefined }).moment.revealed)
+      .map((at) => keys[at - 1]),
+  );
+  /** Until when the game's move `n` hides the other moves from its position (`hiddenUntil`). */
+  const hiddenAt = (n: number) =>
+    practice && judged[n]?.mover === learner && !answered.has(keys[n])
+      ? hiddenUntil(judged[n], leftAt, final[n])
+      : undefined;
+  /**
+   * The positions whose answer a move of the game still hides, each with until when for any other
+   * move played from there: a side line's that comes to it another way, or the game's own.
+   */
   const hiddenIn = new Map(
-    gameMoments.flatMap(({ hidden, answer }, n) =>
-      hidden && !answered.has(keys[n])
-        ? [[keys[n], answer ? 'until found' : 'until judged'] as const]
-        : [],
-    ),
+    moves.flatMap((_, n) => {
+      const until = hiddenAt(n);
+      return until ? [[keys[n], until === 'until retry' ? 'until found' : until] as const] : [];
+    }),
   );
   // The same set until the positions change, though each analysis that lands makes `hiddenIn` again.
   const hiddenKeys = [...hiddenIn.keys()].join('\n');
@@ -199,13 +206,13 @@ export function useReview({ moves, learner, lesson, guessed, opensAt, practice, 
   );
 
   /** Whether the game's next move from `at` is a moment to retry whose answer is still hidden. */
-  function hiddenNextAt(at: number) {
-    const next = gameMoment(at + 1);
-    return next.canRetry && next.hidden;
-  }
+  const hiddenNextAt = (at: number) => hiddenAt(at) === 'until retry';
 
   // The moment shown: its tries, judged on the analyses after each.
-  const { moment, tryLines, tryErrors } = momentOf(screen);
+  const { moment, tryLines, tryErrors } = momentOf({
+    ...screen,
+    shown: answered.has(keys[ply - 1]) ? new Set(screen.shown).add(ply) : screen.shown,
+  });
   /** The moment `view` shows, with its tries' lines and why each one's search gave up. */
   function momentOf(view: Pick<ReviewScreen, 'ply' | 'tries' | 'shown' | 'board'>) {
     const at = view.ply;
@@ -254,7 +261,7 @@ export function useReview({ moves, learner, lesson, guessed, opensAt, practice, 
       }
     : { moves, plies, keys, ply, before: final[ply - 1] };
   const hidden: HiddenUntil | undefined =
-    hiddenUntil(moment) ?? hiddenIn.get(listed.keys[listed.ply - 1]);
+    moment.hidden ?? hiddenIn.get(listed.keys[listed.ply - 1]);
   // None while hidden, so nothing is asked for its rows.
   const shownList = useGuideList({
     ...listed,

@@ -12,7 +12,7 @@ import type { Uci } from '@/lesson/lesson';
 import { reviewHref } from '@/review/address';
 import { compareMove } from '@/review/comparison';
 import { movesGivenUp } from '@/review/refine';
-import { hiddenUntil, momentAt } from '@/review/retry';
+import { momentAt } from '@/review/retry';
 import { gameAccuracy } from '@/review/accuracy';
 import { moments, reviewMoves, tally } from '@/review/review';
 import { type ReviewScreen, reviewedGame, reviewReducer, startReview } from '@/review/screen';
@@ -222,7 +222,7 @@ function StateCard({
     pointed: screen.pointed,
     nextMoment: undefined,
     moment,
-    hidden: hiddenUntil(moment),
+    hidden: moment.hidden,
     comparison: screen.ply > 0 ? compareMove(input, screen.ply, 'black', new Map()) : undefined,
     goto: (target) => dispatch({ type: 'goto', ply: target }),
     point: (uci) => dispatch({ type: 'point', uci }),

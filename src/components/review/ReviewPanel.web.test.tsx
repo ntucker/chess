@@ -12,7 +12,7 @@ import type { GuideList } from '@/lesson/guideList';
 import type { Candidate } from '@/lesson/select';
 import { compareMove } from '@/review/comparison';
 import { movesGivenUp } from '@/review/refine';
-import { type GuideAnswer, hiddenUntil, momentAt } from '@/review/retry';
+import { type GuideAnswer, momentAt } from '@/review/retry';
 import { reviewMoves, tally } from '@/review/review';
 import { listing } from '@/review/review.fixture';
 import { type ReviewScreen, startReview } from '@/review/screen';
@@ -123,7 +123,7 @@ function review(
     pointed: undefined,
     nextMoment: undefined,
     moment,
-    hidden: hiddenUntil(moment),
+    hidden: moment.hidden,
     comparison: ply > 0 ? compareMove(game, ply, learner, new Map()) : undefined,
     goto: () => {},
     point: () => {},
