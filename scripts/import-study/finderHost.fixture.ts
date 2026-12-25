@@ -1,6 +1,9 @@
+import type { Lesson, Uci } from '@/lesson/lesson';
 import type { Answers, Request, Spot } from '@/opportunity/walk';
 
 import type { FinderHost } from './finderHost';
+import { measureSources } from './guideSetups';
+import { setupSources } from './setupSources';
 
 /**
  * A host that knows `answers` once asked for them, as the importer's does
@@ -23,3 +26,11 @@ export function fakeHost(answers: Answers, heard: Request[] = []): FinderHost {
     stop: () => {},
   };
 }
+
+/** The importer's set-up step on `lesson`, picked by `picks`: its sources, measured in their order on `hosts`. */
+export const setupStep = async (
+  lesson: Lesson,
+  hosts: readonly FinderHost[],
+  picks: readonly (readonly Uci[])[],
+  options?: Parameters<typeof measureSources>[3],
+) => measureSources(lesson, await setupSources(lesson, hosts, picks), hosts, options);

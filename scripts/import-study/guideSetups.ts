@@ -1,24 +1,24 @@
 /**
  * The importer's set-up step (piece M of docs/plans/opportunities.md): on
- * every lesson with counts, it measures the set-up each of the learner's book
- * moves enters (`measureSetup`) in every rating band, and keeps
- * those whose payoff from the position before the move is `MISTAKE_LOSS` or
- * more in some band, and every one where the lesson already marks a mistake
- * (`keptSetup`), for `writeSetups` (src/lesson/finds.ts). Set-ups past the
- * places where games leave the guide are ./exitSetups.ts's.
+ * every lesson with counts, it measures the set-ups entered by the learner's
+ * book moves and past the places where games leave the guide
+ * (`setupSources`, ./setupSources.ts) in every rating band (`measureSetup`),
+ * and keeps those whose payoff from the position before the entering move is
+ * `MISTAKE_LOSS` or more in some band, and every one where the lesson already
+ * marks a mistake (`keptSetup`), for `writeSetups` (src/lesson/finds.ts).
  *
- * Book moves are measured nearest the start first, until the step has asked
- * for `budget` answers (`budgeted`): lichess's replies and Stockfish's full
- * searches, which the step asks for whether or not the answer stores (the
- * finder's, `bandHosts` in ./finderHost.ts) hold them, so the count is the
- * same on every run. Sketches and Maia's estimates don't count: they take a
- * moment each, where a reply waits its turn at lichess and a full search
- * takes seconds. A book move started is measured in every band, and the ones
- * left are reported as skipped. So the budget caps each lesson the same way
- * on every run: a rerun measures the same book moves and writes the same
- * lesson, fetching only the answers the files lack. Scouts (see
- * `guideSetups`) may already have fetched some for the book move after the
- * last one measured; the files keep them for a run with a larger budget.
+ * The sources are measured most reached first, until the step has asked for
+ * `budget` answers (`settleCounted`): lichess's replies and Stockfish's full
+ * searches, counted whether or not the answer stores (the finder's,
+ * `bandHosts` in ./finderHost.ts) hold them, so the count is the same on
+ * every run. Sketches and Maia's estimates don't count: they take a moment
+ * each, where a reply waits its turn at lichess and a full search takes
+ * seconds. A source started is measured in every band, and the ones left are
+ * reported as skipped. So the budget caps each lesson the same way on every
+ * run: a rerun measures the same sources and writes the same lesson, fetching
+ * only the answers the files lack. Scouts (see `measureSources`) may already
+ * have fetched some for the source after the last one measured; the files
+ * keep them for a run with a larger budget.
  */
 import { MISTAKE_LOSS } from '@/analysis/quality';
 import { type FinalAnalysis, isFinal, scoreFor } from '@/evaluation/evaluation';
@@ -43,24 +43,25 @@ import { choiceOrder, mergeLines, withAnswers, withBestDefence, withGames } from
 /**
  * The most answers one lesson's set-up step asks for (`budgeted`). One set-up
  * took about 12 explorer requests and 50 full searches in one band (7.Ba6 in
- * the London); a book move that enters none takes a few.
+ * the London); a book move that enters none takes a few. The walk that orders
+ * the sources falls outside it (`setupSources`), as `boardScores` does.
  */
-export const SETUP_BUDGET = 20_000;
+export const SETUP_BUDGET = 30_000;
 
 /** How many of `requests` the budget counts: lichess's replies and full searches. */
 const budgeted = (requests: readonly Request[]) =>
   requests.filter(({ kind }) => kind === 'replies' || kind === 'full').length;
 
 export interface GuideSetups {
-  /** The set-ups kept, nearest the start first. */
+  /** The set-ups kept, in the order measured. */
   readonly setups: readonly SetupFragment[];
   /**
    * White's best-play score before the last move of each line measured and
    * at the position it enters, where the step searched them in full.
    */
   readonly bestPlay: Readonly<Record<PositionKey, number>>;
-  /** The sources the budget left unmeasured, each as its line from the start (`SetupSource.line`). */
-  readonly skipped: readonly (readonly Uci[])[];
+  /** The sources the budget left unmeasured. */
+  readonly skipped: readonly SetupSource[];
   /** How many answers the step asked for, as the budget counts them. */
   readonly asked: number;
   /**
@@ -77,35 +78,21 @@ export interface GuideSetups {
 const SCOUTED = 2;
 
 /**
- * The set-ups `lesson`'s book moves enter (see the file's comment), measured
- * on `hosts`, one per rating band of the lesson (`bandHosts`), with `scouts`
- * as `measureSources` uses them.
- */
-export const guideSetups = (
-  lesson: Lesson,
-  hosts: readonly FinderHost[],
-  {
-    budget = SETUP_BUDGET,
-    scouts,
-  }: { readonly budget?: number; readonly scouts?: HostGroup['scouts'] } = {},
-): Promise<GuideSetups> =>
-  measureSources(
-    lesson,
-    bookMoves(lesson).map((line) => ({ line, entering: async () => [line] })),
-    hosts,
-    { budget, scouts },
-  );
-
-/**
- * Where the step measures set-ups from: its `line` from the start, reported
- * when the budget skips it, and the lines whose last move enters a set-up,
- * found on the `hosts` given (`asking` hears how many answers each round asks
- * for; `together` asks every band at once, as scouts do). A book move's is
- * its own line; an exit's, the set-ups the live list's estimate names past it
- * (./exitSetups.ts).
+ * Where the step looks for set-ups from (`setupSources`): a book move of the
+ * learner's, or an exit, where games leave the guide.
  */
 export interface SetupSource {
+  readonly from: 'book' | 'exit';
+  /** The moves from the start through it. */
   readonly line: readonly Uci[];
+  /** The share of games that get there, by which the sources are measured. */
+  readonly reach: number;
+  /**
+   * The lines whose last move enters a set-up, found on the `hosts` given
+   * (`asking` hears how many answers each round asks for; `together` asks
+   * every band at once, as scouts do): a book move's own line, or the set-ups
+   * the live list's estimate names past an exit.
+   */
   readonly entering: (
     hosts: readonly FinderHost[],
     asking: (missing: number) => void,
@@ -114,37 +101,33 @@ export interface SetupSource {
 }
 
 /**
- * The set-ups `sources` enter, in their order, measured on `hosts` and kept
- * as `measureEntering` keeps them, each set-up position once: none `known`
- * already, and the first line into one that keeps it. A line into a position
+ * The set-ups `sources` enter in `lesson`, in their order, measured on
+ * `hosts`, one per rating band of the lesson (`bandHosts`), and kept as
+ * `measureEntering` keeps them, each set-up position once: the first line into
+ * one that keeps it, a book move's or one past an exit. A line into a position
  * that isn't kept leaves it to the next, since the move before decides the
- * payoff and the cost (`measureSetup`). Sources stop once the
- * step has asked for `budget` answers (`budgeted`), and the rest are
- * reported as skipped. With `scouts` (`HostGroup.scouts`), each source is
- * measured first by a scout, up to `SCOUTED - 1` sources ahead, in every
- * band at once on a fresh set of hosts, so lichess and the engines are kept
- * busy; the measure on `hosts` then reads what the scouts fetched: it asks
- * for the same answers, in the same order, so it keeps the same set-ups and
- * spends the same budget as without them.
+ * payoff and the cost (`measureSetup`). Sources stop once the step has asked
+ * for `budget` answers (`budgeted`), and the rest are reported as skipped.
+ * With `scouts` (`HostGroup.scouts`), each source is measured first by a
+ * scout, up to `SCOUTED - 1` sources ahead, in every band at once on a fresh
+ * set of hosts, so lichess and the engines are kept busy; the measure on
+ * `hosts` then reads what the scouts fetched: it asks for the same answers, in
+ * the same order, so it keeps the same set-ups and spends the same budget as
+ * without them.
  */
 export async function measureSources(
   lesson: Lesson,
   sources: readonly SetupSource[],
   hosts: readonly FinderHost[],
   {
-    budget,
+    budget = SETUP_BUDGET,
     scouts,
-    known = new Set(),
-  }: {
-    readonly budget: number;
-    readonly scouts?: HostGroup['scouts'];
-    readonly known?: ReadonlySet<PositionKey>;
-  },
+  }: { readonly budget?: number; readonly scouts?: HostGroup['scouts'] } = {},
 ): Promise<GuideSetups> {
   const setups: SetupFragment[] = [];
   const bestPlay: Record<PositionKey, number> = {};
-  const skipped: Uci[][] = [];
-  const kept = new Set(known);
+  const kept = new Set<PositionKey>();
+  let measured = 0;
   let asked = 0;
   let differing = 0;
   const asking = (missing: number) => {
@@ -153,12 +136,9 @@ export async function measureSources(
   const order = choiceOrder(lesson.popularity?.ratingBands ?? RATING_BANDS);
   const scouting = scouts && scoutEach(lesson, sources, scouts, order, kept);
   try {
-    for (const [index, source] of sources.entries()) {
-      if (asked >= budget) {
-        skipped.push([...source.line]);
-        continue;
-      }
-      scouting?.ahead(index);
+    for (; measured < sources.length && asked < budget; measured++) {
+      const source = sources[measured];
+      scouting?.ahead(measured);
       for (const line of await source.entering(hosts, asking, false)) {
         const key = walkTo(lesson.start, line)!.key;
         if (kept.has(key)) continue;
@@ -173,7 +153,7 @@ export async function measureSources(
   } finally {
     scouting?.stop();
   }
-  return { setups, bestPlay, skipped, asked, differing };
+  return { setups, bestPlay, skipped: sources.slice(measured), asked, differing };
 }
 
 /** White's best-play score in a full search (`LessonPosition.bestPlay`). */
@@ -182,8 +162,8 @@ const whiteScore = (analysis: FinalAnalysis) => scoreFor(analysis.lines[0].evalu
 /**
  * White's best-play score at each position of `lesson` its list shows a
  * set-up from (`setupBoards`) that holds none, from a full search on `host`:
- * a board's payoff counts from its own score, and `guideSetups` scores only
- * the positions around the book moves it measures. `lesson` is the one
+ * a board's payoff counts from its own score, and `measureSources` scores
+ * only the positions around the entering moves it measures. `lesson` is the one
  * `writeSetups` wrote, since its set-ups decide the boards. Its searches
  * fall outside `SETUP_BUDGET`: the guide bounds them, and the checker needs
  * each. A board no line from the start reaches is left out. Example:
@@ -413,17 +393,6 @@ function keptSetup(lesson: Lesson, entered: Node, measured: readonly (Setup | un
   const pays = measured.some((setup) => setup && setup.payoff >= MISTAKE_LOSS);
   const marked = !!lesson.positions[entered.key]?.moves.some(({ mistake }) => mistake);
   return pays || (marked && measured.some(Boolean));
-}
-
-/** Each of `lesson`'s book moves, as the line from the start through it, nearest the start first. */
-function bookMoves(lesson: Lesson): Uci[][] {
-  return [...linesTo(lesson).entries()].flatMap(([key, { line, pos }]) =>
-    pos.turn === lesson.side
-      ? (lesson.positions[key]?.moves ?? [])
-          .filter((move) => move.book)
-          .map(({ uci }) => [...line, uci])
-      : [],
-  );
 }
 
 const NONE: SetupEnds = { won: 0, score: 0, cost: 0 };

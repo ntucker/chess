@@ -11,10 +11,14 @@ import { known, OPENING } from '@/opportunity/setups.fixture';
 import { type Answers, repliesFrom, type Request } from '@/opportunity/walk';
 
 import { at, blackLine, testLesson } from './fixture';
-import { fakeHost } from './finderHost.fixture';
-import { boardScores, guideSetups, measureSources } from './guideSetups';
+import { fakeHost, setupStep } from './finderHost.fixture';
+import { boardScores, measureSources } from './guideSetups';
+import { setupSources } from './setupSources';
 
 const uciOf = (sans: string) => reached(sans).line.at(-1)!;
+
+/** The guide steps from the start: nothing shares its moves, so no pick parts from another. */
+const picks = [[]];
 
 /** Black's guide to `${OPENING} d3`, booking 5...Bc5 and 5...Be7 there; 5.Nc3 ends it. */
 function staffordLesson(): Lesson {
@@ -52,9 +56,9 @@ const rareBg5 = withBg5(30);
 const hosts = (heard: Request[] = []) =>
   RATING_BANDS.map((_, band) => fakeHost(band ? rareBg5 : known, heard));
 
-describe('guideSetups', () => {
+describe('measureSources', () => {
   it('keeps a book move that sets up a mistake in some band, with its ends in every band', async () => {
-    const { setups, bestPlay, skipped, asked } = await guideSetups(staffordLesson(), hosts());
+    const { setups, bestPlay, skipped, asked } = await setupStep(staffordLesson(), hosts(), picks);
     expect(skipped).toEqual([]);
     expect(asked).toBeGreaterThan(0);
     const zeros = RATING_BANDS.slice(1).map(() => 0);
@@ -103,20 +107,23 @@ describe('guideSetups', () => {
   it('keeps the set-up of a mistake the lesson marks, though it pays under the floor in every band', async () => {
     // 6% play 6.Bg5: a set-up, paying 0.06 × 1 + 0.94 × 0.45 less the 0.45 before 5...Bc5.
     const thin = () => RATING_BANDS.map(() => fakeHost(withBg5(60)));
-    expect((await guideSetups(staffordLesson(), thin())).setups).toEqual([]);
+    expect((await setupStep(staffordLesson(), thin(), picks)).setups).toEqual([]);
     // The lesson marks 6.Bg5 after 5...Bc5 (a study trap), so its set-up is kept whatever it pays.
     const lesson = staffordLesson();
     const key = reached(`${OPENING} d3 Bc5`).key;
     const bg5 = { uci: uciOf(`${OPENING} d3 Bc5 Bg5`), mistake: { cost: 0.55 } };
     const trapped = { ...lesson, positions: { ...lesson.positions, [key]: at([bg5]) } };
-    const { setups } = await guideSetups(trapped, thin());
+    const { setups } = await setupStep(trapped, thin(), picks);
     expect(setups.map(({ line }) => line)).toEqual([reached(`${OPENING} d3 Bc5`).line]);
     expect(setups[0].measure.won).toEqual(RATING_BANDS.map(() => 0.06));
   });
 
   it("counts lichess's replies and full searches toward the budget, not sketches or Maia's estimates", async () => {
     const heard: Request[] = [];
-    const { asked } = await guideSetups(staffordLesson(), hosts(heard));
+    const sources = await setupSources(staffordLesson(), hosts(), picks);
+    const { asked } = await measureSources(staffordLesson(), sources, hosts(heard), {
+      budget: Infinity,
+    });
     const kinds = new Set(heard.map(({ kind }) => kind));
     expect(kinds).toEqual(new Set(['replies', 'estimate', 'sketch', 'full']));
     expect(asked).toBe(heard.filter(({ kind }) => kind === 'replies' || kind === 'full').length);
@@ -124,10 +131,13 @@ describe('guideSetups', () => {
 
   it('measures the same with scouts, which ask ahead for every book move in every band', async () => {
     const heard: Request[] = [];
-    const alone = await guideSetups(staffordLesson(), hosts(heard));
+    const lesson = staffordLesson();
+    const sources = await setupSources(lesson, hosts(), picks);
+    const alone = await measureSources(lesson, sources, hosts(heard), { budget: Infinity });
     const scouted: Request[] = [];
     const signals: AbortSignal[] = [];
-    const withScouts = await guideSetups(staffordLesson(), hosts(), {
+    const withScouts = await measureSources(lesson, sources, hosts(), {
+      budget: Infinity,
       scouts: (signal) => {
         signals.push(signal);
         return hosts(scouted);
@@ -146,7 +156,7 @@ describe('guideSetups', () => {
     const lesson = staffordLesson();
     const into = (sans: string) => {
       const { line } = reached(sans);
-      return { line, entering: async () => [line] };
+      return { from: 'book' as const, line, reach: 1, entering: async () => [line] };
     };
     const twice = [into(`${OPENING} d3 Bc5`), into(`${OPENING} d3 Bc5`)];
     expect(
@@ -154,17 +164,22 @@ describe('guideSetups', () => {
     ).toHaveLength(1);
   });
 
-  it('measures book moves nearest the start first, and skips the rest once the budget is spent', async () => {
-    const { setups, skipped } = await guideSetups(staffordLesson(), hosts(), { budget: 1 });
+  it('measures the most reached source first, and skips the rest once the budget is spent', async () => {
+    const picked = [reached(OPENING).line];
+    const sources = await setupSources(staffordLesson(), hosts(), picked);
+    const { setups, skipped } = await measureSources(staffordLesson(), sources, hosts(), {
+      budget: 1,
+    });
     expect(setups).toEqual([]);
-    // 1...e5 is measured; 2...Nf6, 3...Nc6, 4...dxc6, 5...Bc5 and 5...Be7 are not.
-    expect(skipped.map((line) => line.length)).toEqual([4, 6, 8, 10, 10]);
+    // Every game plays the four book moves before the pick, then 60% get to each of ours after 5.d3.
+    expect(sources.slice(0, 6).map(({ reach }) => reach)).toEqual([1, 1, 1, 1, 0.6, 0.6]);
+    expect(skipped).toEqual(sources.slice(1));
   });
 });
 
 describe('boardScores', () => {
   it('searches in full each board a set-up lies ahead of that has no score yet, once', async () => {
-    const found = await guideSetups(staffordLesson(), hosts());
+    const found = await setupStep(staffordLesson(), hosts(), picks);
     const lesson = writeSetups(staffordLesson(), found.setups, found.bestPlay);
     const heard: Request[] = [];
     const scores = await boardScores(lesson, fakeHost(known, heard));
