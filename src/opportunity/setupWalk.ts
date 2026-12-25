@@ -9,7 +9,7 @@ import type { PositionKey, Uci } from '@/lesson/lesson';
 import { boardCandidates, ourCandidates } from './setupCandidates';
 import type { MistakesAt } from './setupMistakes';
 import type { SetupSearches } from './setupSearches';
-import type { Node, Walk } from './walk';
+import { type Node, Walk } from './walk';
 
 /** A position a move of the punishing side's enters, by its most reached way in. */
 export interface Entry {
@@ -35,14 +35,21 @@ interface Way {
 }
 
 /**
- * Walks from `walk`'s opening until its frontier or the budget runs out, and
+ * Walks from where `line` leads from `start` until its frontier or the budget
+ * runs out, the highest `priority` first (`Walk`'s own unless given), and
  * returns the positions entered, in the order the walk first entered them.
  * Each one's mistakes are asked for (`mistakesAt`) as it comes off the
  * frontier, so a set-up's searches come in the walk's order.
  */
-export function walkSetups(walk: Walk, searches: SetupSearches, mistakesAt: MistakesAt): Entry[] {
+export function walkSetups(
+  { start, line }: { readonly start: string; readonly line: readonly Uci[] },
+  searches: SetupSearches,
+  mistakesAt: MistakesAt,
+  priority?: (node: Node) => number,
+): Entry[] {
   const { context } = searches;
-  const entered = new Map<PositionKey, Way[]>();
+  const walk = new Walk(start, line, context, priority);
+  const entered = new Map<PositionKey, Ways>();
   for (const node of walk) {
     if (searches.cut) break;
     if (node.pos.turn === context.side) {
@@ -61,24 +68,24 @@ export function walkSetups(walk: Walk, searches: SetupSearches, mistakesAt: Mist
   return entriesOf(walk, entered);
 }
 
-/** Records `way` in. Played again from a position walked again after a lift, the new way replaces the old. */
-function enter(entered: Map<PositionKey, Way[]>, way: Way) {
-  const ways = entered.get(way.to.key) ?? [];
-  const again = ways.findIndex(({ from }) => from.key === way.from.key);
-  if (again < 0) ways.push(way);
-  else ways[again] = way;
-  entered.set(way.to.key, ways);
+/** The ways into one position, by where each is played from, in the order those were first recorded. */
+type Ways = Map<PositionKey, Way>;
+
+/** Records `way`: played again from a position walked again after a lift, it takes the old one's place. */
+function enter(entered: Map<PositionKey, Ways>, way: Way) {
+  const ways = entered.get(way.to.key) ?? new Map();
+  entered.set(way.to.key, ways.set(way.from.key, way));
 }
 
 /** Each position of `entered` the walk still holds: a lift may have forgotten some ways in, or all (`Walk.holds`). */
-function entriesOf(walk: Walk, entered: ReadonlyMap<PositionKey, readonly Way[]>): Entry[] {
+function entriesOf(walk: Walk, entered: ReadonlyMap<PositionKey, Ways>): Entry[] {
   const reachOf = walk.reachOf();
   // Read off the guide (`onGuide` false), so whether a move is `guided` doesn't count.
   const reach = ({ from }: Way) => reachOf(from.key, false);
   return [...entered.values()].flatMap((ways) => {
-    const held = ways.filter(({ to }) => walk.holds(to));
+    const held = [...ways.values()].filter(({ to }) => walk.holds(to));
     if (!held.length) return [];
-    // The node is the first held way's: ways stay in the order their from-positions were first recorded.
+    // The node is the first held way's.
     const [{ to }] = held;
     const way = held.reduce((most, other) => (reach(other) > reach(most) ? other : most));
     const line = [...way.from.line.slice(walk.opening.line.length), way.uci];

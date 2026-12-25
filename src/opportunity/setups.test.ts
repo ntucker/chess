@@ -46,6 +46,28 @@ const run = (answers: Answers) =>
   findSetups({ start: START, line: at(OPENING).line, side: 'black', answers });
 
 /**
+ * `from`'s answers to the requests in `asked` (`answer` adds them), as a host
+ * gives them: `searched` reads each search asked for, `full` or not.
+ */
+function answeringAsked(
+  from: Answers,
+  searched: (spot: Spot, full: boolean) => Analysis | undefined = (spot) => from.analysis(spot),
+) {
+  const asked = new Set<string>();
+  const has = (kind: Request['kind'], { key }: Spot) => asked.has(`${kind} ${key}`);
+  const answers: Answers = {
+    replies: (spot) => (has('replies', spot) ? from.replies(spot) : undefined),
+    estimate: from.estimate,
+    analysis: (spot) =>
+      has('full', spot) || has('sketch', spot) ? searched(spot, has('full', spot)) : undefined,
+  };
+  const answer = (requests: readonly Request[]) => {
+    for (const { kind, spot } of requests) asked.add(`${kind} ${spot.key}`);
+  };
+  return { answers, answer };
+}
+
+/**
  * `walk` called again, answering what it asks for from `from`, until it asks
  * for nothing (or 50 rounds); a full search asked for comes from `fulls` where
  * it has one, as a host's deeper search replaces its sketch.
@@ -55,19 +77,13 @@ function settle(
   from: Answers = known,
   fulls = new Map<string, Analysis>(),
 ): SetupResult {
-  const asked = new Set<string>();
-  const has = (kind: Request['kind'], { key }: Spot) => asked.has(`${kind} ${key}`);
-  const answers: Answers = {
-    replies: (spot) => (has('replies', spot) ? from.replies(spot) : undefined),
-    estimate: from.estimate,
-    analysis: (spot) => {
-      if (has('full', spot) && fulls.has(spot.key)) return fulls.get(spot.key);
-      return has('full', spot) || has('sketch', spot) ? from.analysis(spot) : undefined;
-    },
-  };
+  const { answers, answer } = answeringAsked(
+    from,
+    (spot, full) => (full && fulls.get(spot.key)) || from.analysis(spot),
+  );
   let result = walk(answers);
   for (let round = 0; result.requests.length && round < 50; round++) {
-    for (const { kind, spot } of result.requests) asked.add(`${kind} ${spot.key}`);
+    answer(result.requests);
     result = walk(answers);
   }
   return result;
@@ -112,6 +128,26 @@ describe('findSetups', () => {
     const result = settle(run);
     expect(result.requests).toEqual([]);
     expect(result.setups).toEqual(run(known).setups);
+  });
+
+  it('says it was cut short where the budget runs out on the lines, past the walk', () => {
+    // The walk stops at the set-up, two plies on; its lines go on from there.
+    const within = (sketches: number, sketched = new Set<string>()) => {
+      const analysis = (spot: Spot) => {
+        sketched.add(spot.key);
+        return known.analysis(spot);
+      };
+      const { line } = at(OPENING);
+      const answers = { ...known, analysis };
+      const limits = { maxPlies: 2, sketches };
+      return findSetups({ start: START, line, side: 'black', answers, limits });
+    };
+    const read = new Set<string>();
+    expect(within(Infinity, read).setups).toHaveLength(1);
+    // Every position read but the board's, whose full search the budget doesn't count.
+    const enough = read.size - 1;
+    expect(within(enough)).toMatchObject({ cut: false, setups: [expect.anything()] });
+    expect(within(enough - 1)).toMatchObject({ cut: true, setups: [] });
   });
 
   it("judges a set-up's mistakes by the games once another way in lifts it past Maia's estimate", () => {
@@ -531,20 +567,11 @@ describe('the order the finders ask in', () => {
     walk: (answers: Answers) => { readonly requests: readonly Request[] },
     answered = Infinity,
   ) {
-    const sketched = (spot: Spot) => {
+    // A sketch until a full search is asked for.
+    const { answers, answer } = answeringAsked(deeper, (spot, full) => {
       const analysis = deeper.analysis(spot)!;
-      return { ...analysis, final: false, depth: SKETCH_DEPTH };
-    };
-    const asked = new Set<string>();
-    const has = (kind: Request['kind'], { key }: Spot) => asked.has(`${kind} ${key}`);
-    const answers: Answers = {
-      replies: (spot) => (has('replies', spot) ? deeper.replies(spot) : undefined),
-      estimate: deeper.estimate,
-      analysis: (spot) => {
-        if (has('full', spot)) return deeper.analysis(spot);
-        return has('sketch', spot) ? sketched(spot) : undefined;
-      },
-    };
+      return full ? analysis : { ...analysis, final: false, depth: SKETCH_DEPTH };
+    });
     const named = ({ kind, spot }: Request) =>
       [kind, ...lineSans(spot.line).slice(at(OPENING).line.length)].join(' ');
     const all: string[][] = [];
@@ -552,7 +579,7 @@ describe('the order the finders ask in', () => {
       const { requests } = walk(answers);
       if (!requests.length) return all;
       all.push(requests.map(named));
-      for (const { kind, spot } of requests.slice(0, answered)) asked.add(`${kind} ${spot.key}`);
+      answer(requests.slice(0, answered));
     }
   }
   const from = (sans: string, answers: Answers) =>

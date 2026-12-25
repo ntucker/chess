@@ -2,13 +2,12 @@
  * The searches one run of the set-up finder makes, and their budget: the
  * positions it may sketch, where the run is cut, and the answers it asks for.
  */
-import { type Analysis, type FinalAnalysis, sketchOnly } from '@/evaluation/evaluation';
+import { type Analysis, sketchOnly } from '@/evaluation/evaluation';
 import type { PositionKey } from '@/lesson/lesson';
 
-import { fullAnalysis } from './payoff';
 import { type Context, type Node, type Request, requestLog } from './walk';
 
-/** What every step of the set-up finder reads: the walk's `Context`, and the run's searches. */
+/** What every step of the set-up finder reads: the walk's `Context`, and the run's sketches. */
 export interface SetupContext extends Context {
   /**
    * `node`'s analysis, once it is at least a sketch (`sketchOnly`, which
@@ -21,8 +20,6 @@ export interface SetupContext extends Context {
    * replaces. None for a position past the budget (`Limits.sketches`).
    */
   readonly sketch: (node: Node, ranks?: number) => Analysis | undefined;
-  /** `node`'s final analysis (`fullAnalysis`). */
-  readonly full: (node: Node) => FinalAnalysis | undefined;
 }
 
 /**
@@ -33,8 +30,7 @@ export interface SetupContext extends Context {
  */
 export class SetupSearches {
   readonly context: SetupContext;
-  /** Every answer the run lacks, each once, in the order it asked. */
-  readonly requests: readonly Request[];
+  private readonly requests: readonly Request[];
   private readonly sketched = new Set<PositionKey>();
   private budget: number;
   private stopped = false;
@@ -53,7 +49,6 @@ export class SetupSearches {
     };
     this.context = {
       ...context,
-      full: (node) => fullAnalysis(node, context),
       sketch: (node, ranks = node.pos.turn === side ? limits.ourMoves : undefined) => {
         if (!this.affords(node.key)) return undefined;
         const analysis = sketchOnly(answers.analysis(node, ranks));
@@ -63,7 +58,15 @@ export class SetupSearches {
     };
   }
 
-  /** Whether the run stopped at its budget, with positions left to search. */
+  /**
+   * What the run asked for, once its last step has read what it needs: every
+   * answer it lacks, each once, in the order it asked, and whether it was cut.
+   */
+  asked(): { readonly requests: readonly Request[]; readonly cut: boolean } {
+    return { requests: this.requests, cut: this.cut };
+  }
+
+  /** Whether the run has stopped at its budget, with positions left to search: any step can cut it. */
   get cut() {
     return this.stopped;
   }

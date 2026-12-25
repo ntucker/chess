@@ -4,6 +4,7 @@ import type { Analysis } from '@/evaluation/evaluation';
 
 import { LIMITS, type Limits } from './limits';
 import { search, START } from './opportunity.fixture';
+import { fullAnalysis } from './payoff';
 import { SetupSearches } from './setupSearches';
 import { walkTo } from './walk';
 
@@ -22,8 +23,8 @@ const searches = (limits: Partial<Limits>, answer?: Analysis) =>
     },
     limits: { ...LIMITS, ...limits },
   });
-const asked = ({ requests }: SetupSearches) =>
-  requests.map(({ kind, spot, ranks }) => [kind, spot.key, ranks]);
+const asked = (run: SetupSearches) =>
+  run.asked().requests.map(({ kind, spot, ranks }) => [kind, spot.key, ranks]);
 
 describe('SetupSearches', () => {
   it('counts each position in the budget once, however many of its moves a sketch ranks', () => {
@@ -50,7 +51,7 @@ describe('SetupSearches', () => {
     const before = asked(run);
     expect(run.context.sketch(second)).toBeUndefined();
     run.context.sketch(first, 5);
-    run.context.full(third);
+    fullAnalysis(third, run.context);
     run.context.ask('replies', third);
     expect(run.cut).toBe(true);
     expect(asked(run)).toEqual(before);
@@ -68,8 +69,8 @@ describe('SetupSearches', () => {
 
   it("doesn't count full searches", () => {
     const run = searches({ sketches: 0 });
-    run.context.full(first);
-    run.context.full(second);
+    fullAnalysis(first, run.context);
+    fullAnalysis(second, run.context);
     expect(run.cut).toBe(false);
     expect(asked(run)).toHaveLength(2);
   });
@@ -79,7 +80,7 @@ describe('SetupSearches', () => {
       const run = searches({ sketches: 2, ourMoves: 2 });
       run.growFor(candidates);
       [first, second, third, node('c2c4')].forEach((at) => run.context.sketch(at));
-      return run.requests.length;
+      return asked(run).length;
     };
     expect([0, 1, 2, 3, 4].map(sketchedAfter)).toEqual([2, 2, 2, 3, 4]);
   });

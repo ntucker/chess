@@ -21,6 +21,7 @@ import type { SetupEnds, Uci } from '@/lesson/lesson';
 import { rankBy } from './finder';
 import { type Limits, LIMITS } from './limits';
 import { linesFrom, type TheirTurn } from './lines';
+import { fullAnalysis } from './payoff';
 import {
   confirmedMistakes,
   type MistakesAt,
@@ -29,15 +30,7 @@ import {
 } from './setupMistakes';
 import { type SetupContext, SetupSearches } from './setupSearches';
 import { type Entry, walkSetups } from './setupWalk';
-import {
-  type Answers,
-  legalChild,
-  type Node,
-  openingAt,
-  type Request,
-  resultAt,
-  Walk,
-} from './walk';
+import { type Answers, legalChild, type Node, openingAt, type Request, resultAt } from './walk';
 
 export interface Setup {
   /** The moves from where the finder opens to the set-up, ending with the punishing side's entering move. */
@@ -64,8 +57,8 @@ export interface Setup {
   /**
    * How its lines end, from which `payoff` and `trapped` follow for any
    * board (`setupPayoff`, `setupTrapped`): what the importer stores per band
-   * (`SetupMeasure` in src/lesson/lesson.ts). Only `findSetups` plays the
-   * lines out; an estimate has none.
+   * (`SetupMeasure` in src/lesson/lesson.ts). An estimate, which doesn't
+   * play the lines out, has none.
    */
   readonly ends?: SetupEnds;
   /** The lines `ends` sums, as the walk plays them from the set-up. With `ends` only. */
@@ -140,7 +133,7 @@ export interface SetupResult {
   readonly cut: boolean;
 }
 
-/** A set-up's lines as far as the answers go (`pending` where they stop), and its best defence once searched. */
+/** A set-up's lines as far as the answers go, and its best defence once searched. */
 export interface WalkedLines {
   readonly lines: TheirTurn;
   /** The first move of the set-up's full search, its best defence, which the lines may not walk. */
@@ -154,15 +147,14 @@ export interface WalkedLines {
  */
 export function findSetups(input: SetupInput): SetupResult {
   const searches = searchesFor(input);
-  const { context, requests } = searches;
-  const walk = new Walk(input.start, input.line, context);
+  const { context } = searches;
   // Asked for first: every set-up's payoff counts from the board's score, so none shows without it.
-  const board = scoreIn(context.full(walk.opening), context);
+  const board = scoreIn(fullAnalysis(openingAt(input.start, input.line), context), context);
   const mistakesAt = confirmedMistakes(context);
-  const entries = walkSetups(walk, searches, mistakesAt);
+  const entries = walkSetups(input, searches, mistakesAt);
   const measure = measuring(context, mistakesAt, board);
   const setups = entries.flatMap((entry) => measure(entry).setup ?? []);
-  return { setups: setups.sort(BEST_FIRST), board, requests, cut: searches.cut };
+  return { setups: setups.sort(BEST_FIRST), board, ...searches.asked() };
 }
 
 /**
@@ -177,21 +169,18 @@ export function findSetups(input: SetupInput): SetupResult {
  */
 export function estimateSetups(input: SetupInput): SetupResult {
   const searches = searchesFor(input);
-  const { context, requests } = searches;
+  const { context } = searches;
+  // Asked for first, as `findSetups` does.
+  const board = scoreIn(context.sketch(openingAt(input.start, input.line)), context);
+  const mistakesAt = sketchedMistakes(context);
   // Reach is under 1, so it orders only within a ply. Most reached first, a likely line's deep positions
   // kept the set-ups one move away waiting (6.Qa4 Bd6's took 40 searches before any set-up showed).
   const nearest = (node: Node) => node.reach - node.line.length;
-  const walk = new Walk(input.start, input.line, context, nearest);
-  // Asked for first, as `findSetups` does.
-  const board = scoreIn(context.sketch(walk.opening), context);
-  const mistakesAt = sketchedMistakes(context);
-  const entries = walkSetups(walk, searches, mistakesAt);
-  const setups = entries.flatMap((entry) => {
-    const mistakes = mistakesAt(entry.to, entry.games);
-    if (!mistakes?.length) return [];
-    return estimatedSetup(entry, mistakes, board, context) ?? [];
-  });
-  return { setups: setups.sort(BEST_FIRST), board, requests, cut: searches.cut };
+  const entries = walkSetups(input, searches, mistakesAt, nearest);
+  const setups = entries.flatMap(
+    (entry) => estimatedSetup(entry, mistakesAt(entry.to, entry.games), board, context) ?? [],
+  );
+  return { setups: setups.sort(BEST_FIRST), board, ...searches.asked() };
 }
 
 /**
@@ -212,24 +201,25 @@ export function measureSetup(input: SetupInput): {
 } {
   const entering = input.line.at(-1);
   if (entering === undefined) throw new Error('A set-up is entered by a move');
-  const { context, requests } = searchesFor({
+  const searches = searchesFor({
     ...input,
     limits: { ...input.limits, minPayoff: -Infinity },
   });
+  const { context } = searches;
   const from = openingAt(input.start, input.line.slice(0, -1));
-  const board = scoreIn(context.full(from), context);
-  if (resultAt(from)) return { requests };
+  const board = scoreIn(fullAnalysis(from, context), context);
   const measure = measuring(context, confirmedMistakes(context), board);
-  const { setup, walked } = measure({
-    from,
-    to: legalChild(from, entering, 1),
-    line: [entering],
-    // Unread: what the move gives away is read from the full searches before and after it.
-    cost: 0,
-    reach: 1,
-    games: undefined,
-  });
-  return { setup, walked, requests };
+  // No move is legal once the game is over.
+  const measured = resultAt(from)
+    ? {}
+    : measure({
+        from,
+        to: legalChild(from, entering, 1),
+        line: [entering],
+        reach: 1,
+        games: undefined,
+      });
+  return { ...measured, requests: searches.asked().requests };
 }
 
 const searchesFor = ({ side, answers, limits }: SetupInput) =>
@@ -243,18 +233,21 @@ const BEST_FIRST = rankBy<Setup>(({ line }) => line);
 
 /**
  * Measures one entered position after another, for one run, in this order:
- * its mistakes, the full searches before and after the entering move, then
- * its lines. `setup` is undefined where no likely reply is a mistake, where
- * its payoff doesn't clear `minPayoff`, and while answers are missing;
- * `walked` is there once its mistakes are judged, measured or not.
+ * its mistakes, the full searches before and after the entering move (whose
+ * scores say what the move gave away), then its lines. `setup` is undefined
+ * where no likely reply is a mistake, where its payoff doesn't clear
+ * `minPayoff`, and while answers are missing; `walked` is there once its
+ * mistakes are judged, measured or not.
  */
 function measuring(context: SetupContext, mistakesAt: MistakesAt, board: number | undefined) {
   const linesAt = linesFrom(context, mistakesAt);
-  return (entry: Entry): { readonly setup?: Setup; readonly walked?: WalkedLines } => {
+  return (
+    entry: Omit<Entry, 'cost'>,
+  ): { readonly setup?: Setup; readonly walked?: WalkedLines } => {
     const mistakes = mistakesAt(entry.to, entry.games);
     if (!mistakes?.length) return {};
-    const before = scoreIn(context.full(entry.from), context);
-    const atSetup = context.full(entry.to);
+    const before = scoreIn(fullAnalysis(entry.from, context), context);
+    const atSetup = fullAnalysis(entry.to, context);
     const setup = scoreIn(atSetup, context);
     const { lines, ends } = linesAt(entry.to, entry.games);
     const defence = atSetup?.lines[0]?.uci;
@@ -282,10 +275,11 @@ function measuring(context: SetupContext, mistakesAt: MistakesAt, board: number 
  */
 function estimatedSetup(
   entry: Entry,
-  mistakes: readonly SetupMistake[],
+  mistakes: readonly SetupMistake[] | undefined,
   board: number | undefined,
   context: SetupContext,
 ) {
+  if (!mistakes?.length) return undefined;
   const before = scoreIn(context.sketch(entry.from), context);
   if (before === undefined || board === undefined) return undefined;
   const gained = mistakes.reduce((total, { share, cost }) => total + share * cost, 0);
@@ -299,7 +293,7 @@ function estimatedSetup(
 
 /** The set-up at `entry`, from its measured numbers, if its payoff clears `minPayoff`. */
 function setupOf(
-  { line, reach }: Entry,
+  { line, reach }: Pick<Entry, 'line' | 'reach'>,
   mistakes: readonly SetupMistake[],
   { limits }: SetupContext,
   {

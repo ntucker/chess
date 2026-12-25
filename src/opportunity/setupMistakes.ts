@@ -4,12 +4,13 @@
  * them one way throughout: by sketches alone (`sketchedMistakes`), or
  * confirmed by full searches (`confirmedMistakes`).
  */
-import { MISTAKE_LOSS, moveLoss } from '@/analysis/quality';
+import { listedLoss, MISTAKE_LOSS, moveLoss } from '@/analysis/quality';
 import type { Analysis } from '@/evaluation/evaluation';
 import type { Color } from '@/game/replay';
 import type { Uci } from '@/lesson/lesson';
 import { thinBy } from '@/lesson/share';
 
+import { fullAnalysis } from './payoff';
 import type { SetupContext } from './setupSearches';
 import { legalChild, type Node, punishingLoss, repliesAt, resultAt } from './walk';
 
@@ -50,7 +51,7 @@ export const sketchedMistakes = (context: SetupContext): MistakesAt =>
   likelyMistakes(
     context,
     ({ uci, next, before, mover }) =>
-      listedLoss(before, uci, mover) ??
+      listedLoss(before, uci, mover)?.loss ??
       lossAfter(before, context.sketch(next), uci, mover) ??
       'pending',
   );
@@ -67,7 +68,7 @@ export const confirmedMistakes = (context: SetupContext): MistakesAt =>
       leastLoss(before, uci, mover) ?? lossAfter(before, context.sketch(next), uci, mover);
     if (screened === undefined) return 'pending';
     if (screened < SCREEN_LOSS) return undefined;
-    const final = context.full(node);
+    const final = fullAnalysis(node, context);
     if (!final) return 'pending';
     const confirmed = punishingLoss(node, final, uci, { ...context, side: mover });
     return confirmed === 'pending' ? confirmed : confirmed?.loss;
@@ -123,15 +124,11 @@ function likelyMistakes(
  */
 function leastLoss(before: Analysis, uci: Uci, mover: Color): number | undefined {
   const own = listedLoss(before, uci, mover);
-  if (own !== undefined) return own;
+  if (own) return own.loss;
   const last = before.lines.at(-1)?.uci;
-  const lowest = last && moveLoss(before, undefined, last, mover);
+  const lowest = last && listedLoss(before, last, mover);
   return lowest && lowest.loss >= SCREEN_LOSS ? lowest.loss : undefined;
 }
-
-/** What `uci` gives away by `before`'s own line for it, if it lists one. */
-const listedLoss = (before: Analysis, uci: Uci, mover: Color) =>
-  moveLoss(before, undefined, uci, mover)?.loss;
 
 const lossAfter = (before: Analysis, after: Analysis | undefined, uci: Uci, mover: Color) =>
   after && moveLoss(before, after, uci, mover)?.loss;

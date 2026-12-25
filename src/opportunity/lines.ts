@@ -2,7 +2,7 @@
  * The lines from a set-up, played on to where each ends, and how they end
  * together: what its payoff is read from (`SetupEnds`).
  */
-import { moveLoss } from '@/analysis/quality';
+import { listedLoss } from '@/analysis/quality';
 import {
   type Analysis,
   bestScore,
@@ -64,7 +64,7 @@ export type OurTurn =
   | { readonly uci: Uci; readonly cost: number; readonly then: TheirTurn };
 
 /** The lines from a set-up as far as the answers go (`pending` where they stop), and how they end once every answer is in. */
-export interface SetupLines {
+interface PlayedLines {
   readonly lines: TheirTurn;
   readonly ends?: SetupEnds;
 }
@@ -79,7 +79,7 @@ export interface SetupLines {
 export function linesFrom(
   context: SetupContext,
   mistakesAt: MistakesAt,
-): (node: Node, games: number | undefined) => SetupLines {
+): (node: Node, games: number | undefined) => PlayedLines {
   const { side, answers, limits, sketch } = context;
   const outcomes = new Map<string, Walked<OurTurn>>();
   /**
@@ -121,7 +121,7 @@ export function linesFrom(
     const tried = triedMoves(analysis, guideMoves).map((uci) => ({
       uci,
       // What it gives away beside the best: `analysis` lists every move tried.
-      cost: moveLoss(analysis, undefined, uci, side)!.loss,
+      cost: listedLoss(analysis, uci, side)!.loss,
       after: theirs(legalChild(node, uci, 0), left - 1, chance, games),
     }));
     if (!tried.length) return OPEN;

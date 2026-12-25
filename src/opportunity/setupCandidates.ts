@@ -4,7 +4,7 @@
  */
 import { parseUci } from 'chessops/util';
 
-import { INACCURACY_LOSS, type MoveLoss, moveLoss } from '@/analysis/quality';
+import { INACCURACY_LOSS, listedLoss, type MoveLoss, moveLoss } from '@/analysis/quality';
 import { type Analysis, finalOnly, scoreFor } from '@/evaluation/evaluation';
 import type { Uci } from '@/lesson/lesson';
 import { materialGivenUp } from '@/review/exchange';
@@ -45,7 +45,7 @@ export function boardCandidates(board: Node, context: SetupContext): Candidate[]
 
 function topCandidates(node: Node, analysis: Analysis, context: SetupContext): Candidate[] {
   return topMoves(analysis, context).flatMap((uci, rank) =>
-    uci ? asCandidate(node, uci, listedLoss(analysis, uci, context), context, rank === 0) : [],
+    uci ? asCandidate(node, uci, listedLoss(analysis, uci, context.side), context, rank === 0) : [],
   );
 }
 
@@ -85,10 +85,10 @@ function otherCandidates(
   moves: readonly Uci[],
   context: SetupContext,
 ): Candidate[] {
-  const listed = movesOf(analysis);
   const top = topMoves(analysis, context);
   const judged = (uci: Uci) => {
-    if (listed.includes(uci)) return listedLoss(analysis, uci, context);
+    const listed = listedLoss(analysis, uci, context.side);
+    if (listed) return listed;
     const after = context.sketch(legalChild(board, uci, 0));
     return after && moveLoss(analysis, after, uci, context.side);
   };
@@ -130,10 +130,6 @@ function worthTrying(
     materialGivenUp(node.pos, move) > 0
   );
 }
-
-/** What `uci`, a move `analysis` lists, gives away beside its best. */
-const listedLoss = (analysis: Analysis, uci: Uci, { side }: SetupContext) =>
-  moveLoss(analysis, undefined, uci, side);
 
 /** Stockfish's top `ourMoves` in `analysis`, best first; none for a line that names no move. */
 const topMoves = (analysis: Analysis, { limits }: SetupContext) =>
