@@ -46,6 +46,10 @@ export function lineOf(moves: readonly Uci[]): Line {
   };
 }
 
+/** The side line `offered` (`offeredLine`) from the start of the game: the game's `moves` to `ply`, then its own. */
+export const sideLineOf = (moves: readonly Uci[], ply: number, offered: readonly Uci[]) =>
+  lineOf([...moves.slice(0, ply), ...offered]);
+
 /** `line`, its book moves labelled `book`, judged from what `searches` hold (`reviewMoves`). */
 export function judgeLine(line: Line, book: BookLabels, searches: Searches) {
   const { moves, plies, givenUp, legal } = line;
@@ -65,9 +69,9 @@ export function judgeLine(line: Line, book: BookLabels, searches: Searches) {
     givenUp,
     reached: analyses,
   };
-  // The positions the label of the move leading to `plies[target]` needs whose search gave up.
+  // The positions the label of the move leading to `plies[target]` needs whose search gave up; none at the start.
   const lostFor = (target: number) =>
-    labelPositions(target - 1).filter((n) => lostPosition(failed, analyses, n));
+    target > 0 ? labelPositions(target - 1).filter((n) => lostPosition(failed, analyses, n)) : [];
   return {
     ...line,
     lines,

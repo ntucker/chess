@@ -30,7 +30,7 @@ import { getProgress } from '@/resources/progress';
 import { useSavedSetups } from '@/resources/savedSetups';
 import { useSettings } from '@/settings/SettingsProvider';
 
-import { type JudgedLine, judgeLine, type Line, lineOf, type Searches } from './line';
+import { type JudgedLine, judgeLine, type Line, lineOf, type Searches, sideLineOf } from './line';
 import { nextSearch, sideSearch } from './order';
 import {
   DWELL_MS,
@@ -42,7 +42,6 @@ import {
   startReview,
 } from './screen';
 import { shownReview } from './shown';
-import { gameTheory } from './theory';
 
 /** The review judges with Stockfish lite whatever the settings say, as lessons do. */
 export const REVIEW_ENGINE = 'stockfish';
@@ -130,11 +129,6 @@ export function useReview({ moves, learner, lesson, guessed, opensAt, practice, 
     () => lesson && playedLesson(lesson, saved, index),
     [lesson, saved, index],
   );
-  // Compared with the lesson as played, as the book labels and the guide's list are.
-  const theory = useMemo(
-    () => (asPlayed ? gameTheory(asPlayed, moves, gameLine.keys) : undefined),
-    [asPlayed, moves, gameLine],
-  );
   // Read from the device, as the lesson's list reads it.
   const progress = useSuspense(getProgress);
 
@@ -152,7 +146,6 @@ export function useReview({ moves, learner, lesson, guessed, opensAt, practice, 
     learner,
     practice,
     lesson: asPlayed,
-    theory,
     studied: lesson && (!guessed || touched(progress[lesson.id])),
     screen,
     searches,
@@ -207,7 +200,7 @@ export function useReview({ moves, learner, lesson, guessed, opensAt, practice, 
     if (!shownList) return undefined;
     const { list, rareShown } = shownList;
     const at = stepped.ply - 1;
-    const from = stepped.line.moves.slice(0, at);
+    const from = stepped.line.lines[at];
     const searchOf = (line: readonly Uci[]) => searchState(ctrl, REVIEW_ENGINE, line, state);
     if (!stepped.line.final[at]) return searchOf(from) === 'failed' ? undefined : from;
     // Ready: the review's own searches are done (`nextSearch`), and the position's is final.
@@ -229,7 +222,7 @@ export function useReview({ moves, learner, lesson, guessed, opensAt, practice, 
       type: 'explore',
       uci,
       shown: moment.shownMove,
-      hiddenNext: !screen.board && shown.hiddenNextAt(ply),
+      hiddenNext: !screen.board && shown.toRetry.has(ply),
     });
   }
   function instead(uci: Uci) {
@@ -237,7 +230,7 @@ export function useReview({ moves, learner, lesson, guessed, opensAt, practice, 
     dispatch({
       type: 'instead',
       uci,
-      hiddenNext: back !== undefined && shown.hiddenNextAt(back),
+      hiddenNext: back !== undefined && shown.toRetry.has(back),
     });
   }
   /** Shows the `at`th move of the side line offered. */
@@ -247,6 +240,8 @@ export function useReview({ moves, learner, lesson, guessed, opensAt, practice, 
     void ctrl.invalidate(getAnalysis, REVIEW_ENGINE, line);
   return {
     ...shown,
+    visited: screen.visited,
+    dwelt: screen.dwelt,
     ended,
     drag: {
       ...shown.drag,
@@ -293,10 +288,10 @@ export function useReview({ moves, learner, lesson, guessed, opensAt, practice, 
     /** Searches again the positions after the moment's tries whose search gave up. */
     searchTriesAgain: () => tryLines.filter((line) => searches.error(line)).forEach(searchAgain),
     /**
-     * Searches again the positions whose search `failure` says gave up at
-     * `target`; the move waits again meanwhile, and so does each accuracy.
+     * Searches again the positions the label of the move the board shows needs whose search gave
+     * up (`failure`); the move waits again meanwhile, and so does each accuracy.
      */
-    tryAgain: (target: number) => stepped.line.lostLines(target).forEach(searchAgain),
+    tryAgain: () => stepped.line.lostLines(stepped.ply).forEach(searchAgain),
   };
 }
 
@@ -314,7 +309,7 @@ const searchedOf = ({ judged, book, analyses, failed }: JudgedLine) => ({
  * steps; a hook of its own, as the compiler can't keep a dependency read from the screen.
  */
 const useSideLine = (moves: readonly Uci[], ply: number, offered: readonly Uci[] | undefined) =>
-  useMemo(() => offered && lineOf([...moves.slice(0, ply), ...offered]), [moves, ply, offered]);
+  useMemo(() => offered && sideLineOf(moves, ply, offered), [moves, ply, offered]);
 
 /** A review on a page: what `useReview` returns. */
 export type Review = ReturnType<typeof useReview>;

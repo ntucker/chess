@@ -42,17 +42,15 @@ import {
   unreadSpans,
 } from '@/review/graph';
 import { shownQuality } from '@/review/review';
-import type { ShownReview } from '@/review/shown';
 import type { Review } from '@/review/useReview';
 import { graphColors } from '@/theme/graphColors';
 import { qualityLooks } from '@/theme/moveQuality';
 
 /** What the graph shows of a review (`shownReview`), and going to a move. */
 export type GraphView = Pick<
-  ShownReview,
-  'plies' | 'ply' | 'moves' | 'analyses' | 'book' | 'moments'
-> &
-  Pick<Review, 'goto'>;
+  Review,
+  'plies' | 'ply' | 'moves' | 'analyses' | 'book' | 'moments' | 'goto'
+>;
 
 interface Props {
   readonly review: GraphView;

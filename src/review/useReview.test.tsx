@@ -121,11 +121,14 @@ describe('useReview', () => {
     expect(searched).toEqual(['', 'e2e4']);
     expect(reviews.at(-1)!.moves[0].status).toBe('failed');
     // 1.e4's label needs the start; 2.Nf3's needs none of the positions that gave up.
-    expect(reviews.at(-1)!.failure(1)).toBe(error);
-    expect(reviews.at(-1)!.failure(3)).toBeUndefined();
-    await act(async () => reviews.at(-1)!.tryAgain(1));
+    expect(reviews.at(-1)!.failure).toBeUndefined();
+    await act(async () => reviews.at(-1)!.goto(3));
+    expect(reviews.at(-1)!.failure).toBeUndefined();
+    await act(async () => reviews.at(-1)!.goto(1));
+    expect(reviews.at(-1)!.failure).toBe(error);
+    await act(async () => reviews.at(-1)!.tryAgain());
     expect(reviews.at(-1)!.moves[0].status).toBe('waiting');
-    expect(reviews.at(-1)!.failure(1)).toBeUndefined();
+    expect(reviews.at(-1)!.failure).toBeUndefined();
     expect(searched.at(-1)).toBe('');
   });
 
@@ -490,6 +493,23 @@ describe('useReview', () => {
     await act(async () => reviews.at(-1)!.steps.goto(3));
     expect(reviews.at(-1)!.current.move?.san).toBe('Nf3');
     expect(reviews.at(-1)!.side).toBeUndefined();
+  });
+
+  it("says a side line's search gave up, and searches it again on Try again", async () => {
+    await render();
+    await final(2, ['g1f3', 0.45], ['f1c4', 0.47]);
+    await act(async () => reviews.at(-1)!.goto(2));
+    await act(async () => reviews.at(-1)!.drag.drop('b1', 'c3'));
+    const line = ['e2e4', 'e7e5', 'b1c3'];
+    const error = new Error('gave up');
+    await act(async () => {
+      void controllers[0].setError(getAnalysis, 'stockfish', line, error);
+    });
+    expect(reviews.at(-1)!.failure).toBe(error);
+    expect(searched.at(-1)).not.toBe(line.join(' '));
+    await act(async () => reviews.at(-1)!.tryAgain());
+    expect(reviews.at(-1)!.failure).toBeUndefined();
+    expect(searched.at(-1)).toBe(line.join(' '));
   });
 
   it("lists the guide's moves where a side line's move was played, and searches what they need", async () => {

@@ -8,6 +8,7 @@ import type { FinalAnalysis } from '@/evaluation/evaluation';
 import { ReviewPanel } from '@/components/review/ReviewPanel';
 import { type ReviewView, sideNames } from '@/components/review/reviewView';
 import type { Uci } from '@/lesson/lesson';
+import { sameLine, startsWith } from '@/lesson/openings';
 import { reviewHref } from '@/review/address';
 import { judgeLine, lineOf, type Searches } from '@/review/line';
 import { type ReviewScreen, reviewedGame, reviewReducer, startReview } from '@/review/screen';
@@ -83,11 +84,8 @@ const SEARCHED: Readonly<Record<number, FinalAnalysis>> = {
 /** Stockfish's analysis after 7...a6, a try it didn't list, which lets White win the queen. */
 const TRIED = { line: [...LINE.slice(0, 13), 'a7a6'], analysis: analysis(['c3a4', 2.5]) };
 
-const sameLine = (a: readonly Uci[], b: readonly Uci[]) => a.join() === b.join();
-
 /** The ply of the game's position after `line`, if it is one of the game's. */
-const gamePly = (line: readonly Uci[]) =>
-  sameLine(line, LINE.slice(0, line.length)) ? line.length : undefined;
+const gamePly = (line: readonly Uci[]) => (startsWith(LINE, line) ? line.length : undefined);
 
 interface State {
   readonly title: string;

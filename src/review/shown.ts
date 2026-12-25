@@ -15,10 +15,10 @@ import { bookMovesAt } from '@/lesson/select';
 import { gameAccuracy } from './accuracy';
 import { compareMove } from './comparison';
 import type { JudgedLine, Searches } from './line';
-import { guideAnswer, hiddenElsewhere, hiddenUntil, momentAt, type MomentOf } from './retry';
+import { guideAnswer, hiddenAnswers, momentAt, type MomentOf } from './retry';
 import { moments, nextMoment, tally } from './review';
 import { type ReviewScreen, sideAt } from './screen';
-import { learnerLeft, type Theory } from './theory';
+import { gameTheory, learnerLeft } from './theory';
 
 /** No book moves at a position. */
 const NO_BOOK: ReadonlyMap<Uci, BookLabel> = new Map();
@@ -34,8 +34,6 @@ export interface ShownReviewOf {
   readonly practice: boolean;
   /** The lesson whose guide the game is compared with, as its screen plays it (`playedLesson`). */
   readonly lesson?: Lesson;
-  /** The game against that guide (`gameTheory`). */
-  readonly theory?: Theory;
   /** Whether leaving that guide is a moment to retry (`learnerLeft`): the learner chose or studied its lesson. */
   readonly studied?: boolean;
   readonly screen: ReviewScreen;
@@ -50,7 +48,6 @@ export function shownReview({
   learner,
   practice,
   lesson,
-  theory,
   studied,
   screen,
   searches,
@@ -59,6 +56,7 @@ export function shownReview({
   const at = side && sideAt(screen);
   /** The line whose move the board shows, the side line or the game, and that move's ply from the start. */
   const stepped = side && at !== undefined ? { line: side, ply: ply + at } : { line: game, ply };
+  const theory = lesson && gameTheory(lesson, game.moves, game.keys);
   const leftAt = theory && studied ? learnerLeft(theory, learner, game.book) : undefined;
   // The board's ply after each moment's move.
   const shownMoments = moments(game.judged, learner, leftAt).map((move) => move + 1);
@@ -98,22 +96,15 @@ export function shownReview({
       .filter((target) => momentOf({ ...screen, ply: target, board: undefined }).revealed)
       .map((target) => game.keys[target - 1]),
   );
-  /** Until when each move of the game hides the other moves from its position. */
-  const hiding = game.judged.map((move, n) =>
-    hiddenUntil(move, {
-      learner,
-      leftAt,
-      before: game.final[n],
-      revealed: !practice || answered.has(game.keys[n]),
-    }),
-  );
-  /**
-   * The positions whose answer a move of the game still hides, each with until when for any other
-   * move played from there: a side line's that comes to it another way, or the game's own.
-   */
-  const hiddenIn = new Map(
-    hiding.flatMap((until, n) => (until ? [[game.keys[n], hiddenElsewhere(until)] as const] : [])),
-  );
+  const hiding = hiddenAnswers({
+    game: game.input,
+    moves: game.judged,
+    keys: game.keys,
+    learner,
+    practice,
+    leftAt,
+    answered,
+  });
 
   const moment = momentOf({
     ...screen,
@@ -146,6 +137,23 @@ export function shownReview({
   /** The move leading to `line.plies[target]` beside Stockfish's top moves there. */
   const compared = (line: JudgedLine, target: number) =>
     compareMove(line.input, target, learner, bookBefore(line, target));
+  /** The side line as the strip and the move card show it. */
+  function sideShown(line: JudgedLine) {
+    const moves = line.judged
+      .slice(ply)
+      .map((move) => ({ ...move, san: line.plies[move.ply + 1].move!.san }));
+    return {
+      from: ply,
+      /** Its moves, from its first, each with its name and how it's judged so far. */
+      moves,
+      at,
+      /** The move the board shows, while on it. */
+      shown:
+        at === undefined
+          ? undefined
+          : { move: moves[at - 1], comparison: compared(line, stepped.ply) },
+    };
+  }
   const accuracy = (color: Color) =>
     gameAccuracy(game.judged, game.final, game.book, color, game.failed);
   return {
@@ -158,8 +166,7 @@ export function shownReview({
     /** Whether the guide recommends each move. */
     book: game.book,
     pointed: screen.pointed,
-    visited: screen.visited,
-    dwelt: screen.dwelt,
+    /** The line and the ply the move stepper is at. */
     stepped,
     /** The position the board shows (`shownLine`), with what the board needs (`analyze`). */
     current,
@@ -184,23 +191,7 @@ export function shownReview({
      * position it left (`from`): each of its moves judged, and while on it,
      * the move shown (`at`, from 1).
      */
-    side: side && {
-      from: ply,
-      /** Its moves, from its first, each with its name and how it's judged so far. */
-      moves: side.judged
-        .slice(ply)
-        .map((move) => ({ ...move, san: side.plies[move.ply + 1].move!.san })),
-      at,
-      /** The move the board shows, while on it. */
-      shown:
-        at === undefined
-          ? undefined
-          : {
-              move: side.judged[stepped.ply - 1],
-              san: side.plies[stepped.ply].move!.san,
-              comparison: compared(side, stepped.ply),
-            },
-    },
+    side: side && sideShown(side),
     /** The board's ply after each of the learner's moments, in game order. */
     moments: shownMoments,
     /** The ply Next moment shows: after the earliest moment not visited yet. */
@@ -212,11 +203,11 @@ export function shownReview({
     /** Why the search after the latest try there gave up, when it did. */
     tryFailure: tryLines.length ? searches.error(tryLines.at(-1)!) : undefined,
     /** Until when the move the board shows, the game's or the side line's, keeps the other moves from its position hidden. */
-    hidden: moment.hidden ?? hiddenIn.get(stepped.line.keys[stepped.ply - 1]),
+    hidden: moment.hidden ?? hiding.positions.get(stepped.line.keys[stepped.ply - 1]),
     /** The positions whose answer is still hidden. */
-    hiddenKeys: [...hiddenIn.keys()],
-    /** Whether the game's next move from `target` is a moment to retry whose answer is still hidden. */
-    hiddenNextAt: (target: number) => hiding[target] === 'until retry',
+    hiddenKeys: [...hiding.positions.keys()],
+    /** The plies whose next move in the game is a moment to retry whose answer is still hidden. */
+    toRetry: hiding.toRetry,
     /** The game's move shown beside Stockfish's top moves there (`compareMove`); none at the start. */
     comparison: ply > 0 ? compared(game, ply) : undefined,
     /**
@@ -228,11 +219,8 @@ export function shownReview({
       departure: theory.departure,
       step: ply > 0 ? theory.steps[ply - 1] : undefined,
     },
-    /**
-     * Why a search the label of the move leading to position `target` of the
-     * line `stepped` needs gave up, when one did: that move shows Try again.
-     */
-    failure: stepped.line.failure,
+    /** Why a search the label of the move the board shows needs gave up, when one did: it shows Try again. */
+    failure: stepped.line.failure(stepped.ply),
     tally: { white: tally(game.judged, 'white'), black: tally(game.judged, 'black') },
     /** Each side's accuracy (`gameAccuracy`). */
     accuracy: { white: accuracy('white'), black: accuracy('black') },

@@ -11,12 +11,12 @@ import type { Color } from '@/game/replay';
 import type { GuideList } from '@/lesson/guideList';
 import type { Lesson, LessonMove } from '@/lesson/lesson';
 import { keyAfter, SAMPLE, withMoves } from '@/lesson/lesson.fixture';
+import { startsWith } from '@/lesson/openings';
 import { bookMoves, type Candidate } from '@/lesson/select';
-import { judgeLine, type Line, lineOf, type Searches } from '@/review/line';
+import { judgeLine, type Line, lineOf, type Searches, sideLineOf } from '@/review/line';
 import { listing, partial } from '@/review/review.fixture';
 import { offeredLine, type ReviewScreen, startReview } from '@/review/screen';
 import { shownReview } from '@/review/shown';
-import { gameTheory } from '@/review/theory';
 import { SettingsProvider } from '@/settings/SettingsProvider';
 import { themes } from '@/theme/theme';
 
@@ -95,7 +95,7 @@ function review(
 ): ReviewView {
   const at: ReviewScreen = { ...startReview(''), ...screen, ply };
   const isAt = (line: readonly string[], plies: readonly number[]) =>
-    plies.includes(line.length) && words(line) === words(LINE.slice(0, line.length));
+    plies.includes(line.length) && startsWith(LINE, line);
   const searches: Searches = {
     analysis: (line) => (isAt(line, searched) ? SEARCHED[line.length] : offGame[words(line)]),
     error: (line) => (isAt(line, failed) ? new Error('gave up') : undefined),
@@ -106,11 +106,10 @@ function review(
   return {
     ...shownReview({
       game: judge(GAME),
-      side: offered && judge(lineOf([...LINE.slice(0, ply), ...offered])),
+      side: offered && judge(sideLineOf(LINE, ply, offered)),
       learner,
       practice,
       lesson,
-      theory: lesson && gameTheory(lesson, LINE, GAME.keys),
       studied: true,
       screen: at,
       searches,
@@ -231,7 +230,7 @@ describe('ReviewPanel', () => {
     render(review(3, [0, 1, 2], { tryAgain }, { failed: [3] }), (host) => {
       expect(heading(host)).toBe('No verdict yet.');
       act(() => button(host, /Try again/)!.click());
-      expect(tryAgain).toHaveBeenCalledWith(3);
+      expect(tryAgain).toHaveBeenCalled();
     });
   });
 
