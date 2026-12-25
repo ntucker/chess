@@ -13,7 +13,7 @@
  * share the work. Not built yet: the cap at the set-up a concession entered,
  * and the guide's moves as candidates where Stockfish doesn't list them.
  */
-import { MISTAKE_LOSS, moveLoss } from '@/analysis/quality';
+import { moveLoss } from '@/analysis/quality';
 import { type Analysis, forSide, resultEvaluation, scoreFor } from '@/evaluation/evaluation';
 import type { Color } from '@/game/replay';
 import type { PositionKey, SetupEnds, Uci } from '@/lesson/lesson';
@@ -23,25 +23,18 @@ import { rankBy } from './finder';
 import { GUIDE_MARGIN, type Limits, LIMITS } from './limits';
 import { obviouslyWon } from './payoff';
 import { boardCandidates, type Candidate, ourCandidates } from './setupCandidates';
+import { confirmedMistakes, type SetupMistake, sketchedMistakes } from './setupMistakes';
 import { SetupSearches } from './setupSearches';
 import {
   type Answers,
   legalChild,
   type Node,
-  punishingLoss,
   type Replies,
   repliesAt,
   type Request,
   resultAt,
   Walk,
 } from './walk';
-
-/** A likely mistake at a set-up: the erring side's reply, its share of the band's games, and what it gives away. */
-export interface SetupMistake {
-  readonly uci: Uci;
-  readonly share: number;
-  readonly cost: number;
-}
 
 export interface Setup {
   /** The moves from where the finder opens to the set-up, ending with the punishing side's entering move. */
@@ -258,12 +251,6 @@ interface Way {
   readonly cost: number;
 }
 /**
- * The loss by sketches that sends a reply on to a full search to confirm a
- * mistake: under `MISTAKE_LOSS`, since a sketch misjudges by a few points
- * (6.Qa4 Bd6 7.Bg3 Ne4 8.Ba6 O-O: under 10 by the sketch, 16.6 by the full search).
- */
-const SCREEN_LOSS = 0.7 * MISTAKE_LOSS;
-/**
  * The set-ups from `input`'s position, each measured to the end of its lines:
  * its payoff plays the lines on to a concrete advantage (`setupMoves`), and
  * full searches confirm its mistakes.
@@ -345,6 +332,7 @@ function setupsFrom(
   const searches = new SetupSearches({ side, answers, limits });
   const { context, requests } = searches;
   const { sketch, full } = context;
+  const mistakesAt = (measure === 'full' ? confirmedMistakes : sketchedMistakes)(context);
   /** What a move `analysis` lists gives away beside its best, for the punishing side. */
   const costOf = (analysis: Analysis, uci: Uci) => moveLoss(analysis, undefined, uci, side)!.loss;
   const scoreOf = (analysis: Analysis) => scoreFor(analysis.lines[0].evaluation, side);
@@ -514,7 +502,6 @@ function setupsFrom(
   const board = boardAnalysis && scoreOf(boardAnalysis);
   // Each set-up candidate, by its position: each move into it with what it gives away.
   const entered = new Map<PositionKey, Way[]>();
-  const mistakesFound = new Map<string, SetupMistake[] | undefined>();
   // Each set-up's lines as far as the answers go, measured or not (`measureSetup`'s `walked`).
   const walked = new Map<PositionKey, WalkedLines>();
   for (const node of walk) {
@@ -628,57 +615,6 @@ function setupsFrom(
       ...(ends && { ends, lines }),
     };
   }
-
-  /**
-   * `likelyMistakes` at `node`, `games` the bound on the games reaching it:
-   * the walk's (`Walk.gamesAt`), or a payoff line's own along the line, as
-   * `erringMoves` reads it, so a line past a thin position asks only Maia.
-   * Worked out once a call for its thinness: once another way in lifts its
-   * games, they are judged again from the counts in place of Maia's estimate.
-   */
-  function mistakesAt(node: Node, games: number | undefined) {
-    const id = `${node.key} ${thinBy(games)}`;
-    if (!mistakesFound.has(id)) mistakesFound.set(id, likelyMistakes(node, games));
-    return mistakesFound.get(id);
-  }
-
-  /**
-   * The replies at `node` over the share floor that are mistakes: screened
-   * with sketches, confirmed with full searches (an estimate takes the
-   * sketches' word). A search's own lines settle a
-   * reply they list, so only the replies they don't list need a search of
-   * their own; and one ranked below a listed mistake is a mistake too.
-   */
-  function likelyMistakes(node: Node, games: number | undefined): SetupMistake[] | undefined {
-    const replies = repliesAt(node, games, context);
-    const before = sketch(node);
-    if (!replies || !before) return undefined;
-    const mover = node.pos.turn;
-    const found: SetupMistake[] = [];
-    let pending = false;
-    for (const [uci, share] of Object.entries(replies.shares)) {
-      if (share < limits.shareFloor) continue;
-      const next = legalChild(node, uci, 0);
-      if (resultAt(next)) continue;
-      // An estimate keeps what it screens with, so it reads a loss the lines only bound from the reply's own sketch.
-      const settled =
-        measure === 'full' ? listedLoss(before, uci, mover) : listed(before, uci, mover);
-      const screened = settled ?? lossAfter(before, sketch(next), uci, mover);
-      if (screened === undefined) pending = true;
-      if (screened === undefined || screened < SCREEN_LOSS) continue;
-      if (measure === 'estimate') {
-        if (screened >= MISTAKE_LOSS) found.push({ uci, share, cost: screened });
-        continue;
-      }
-      const fullBefore = full(node);
-      const confirmed =
-        fullBefore && punishingLoss(node, fullBefore, uci, { ...context, side: mover });
-      if (!fullBefore || confirmed === 'pending') pending = true;
-      else if (confirmed && confirmed.loss >= MISTAKE_LOSS)
-        found.push({ uci, share, cost: confirmed.loss });
-    }
-    return pending ? undefined : found.sort((a, b) => b.share - a.share);
-  }
 }
 
 /** The punishing side's moves the payoff walk tries past the entering move: Stockfish's best, and the guide's moves it lists. */
@@ -700,23 +636,3 @@ export function punishingReply(answers: Answers, cue: Node): Uci | undefined {
   const tried = triedMoves(analysis, guide);
   return guide.find((uci) => tried.includes(uci)) ?? tried[0];
 }
-
-/**
- * What `uci` gives away by `before`'s lines alone, where they settle it: the
- * line's own loss where they list it, else the last listed move's loss when
- * that already passes the screen, since Stockfish ranks an unlisted move lower.
- */
-function listedLoss(before: Analysis, uci: Uci, mover: Color): number | undefined {
-  const own = listed(before, uci, mover);
-  if (own !== undefined) return own;
-  const last = before.lines.at(-1)?.uci;
-  const lowest = last && moveLoss(before, undefined, last, mover);
-  return lowest && lowest.loss >= SCREEN_LOSS ? lowest.loss : undefined;
-}
-
-/** What `uci` gives away by `before`'s own line for it, if it lists one. */
-const listed = (before: Analysis, uci: Uci, mover: Color) =>
-  moveLoss(before, undefined, uci, mover)?.loss;
-
-const lossAfter = (before: Analysis, after: Analysis | undefined, uci: Uci, mover: Color) =>
-  after && moveLoss(before, after, uci, mover)?.loss;
