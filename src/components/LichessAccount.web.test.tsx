@@ -125,9 +125,13 @@ describe('LichessAccount', () => {
     expect(button().getAttribute('aria-disabled')).not.toBe('true');
   });
 
-  it('says on the button itself when signing in failed', async () => {
-    mockPrompt.mockResolvedValueOnce({ type: 'error' } as never);
+  it('says on the button itself when signing in failed, and reports why', async () => {
+    const report = jest.spyOn(console, 'error').mockImplementation(() => {});
+    const error = new Error('invalid_scope');
+    mockPrompt.mockResolvedValueOnce({ type: 'error', error } as never);
     await press();
+    expect(report).toHaveBeenCalledWith(error);
+    report.mockRestore();
     expect(button().getAttribute('aria-label')).toBe(
       'Signing in with lichess failed. Press to try again.',
     );

@@ -32,7 +32,8 @@ export async function finishSignIn(ctrl: Controller, search: string): Promise<Si
     const { codeVerifier, redirectUri } = pending;
     const { lichess } = await ctrl.fetch(signInLichess, { code, codeVerifier, redirectUri });
     return lichess ? { type: 'signed-in', username: lichess.username } : { type: 'failed' };
-  } catch {
+  } catch (error) {
+    console.error(error);
     return { type: 'failed' };
   }
 }

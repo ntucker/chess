@@ -70,11 +70,14 @@ describe("the popup's answer from lichess", () => {
     expect(server.calls).toEqual([]);
   });
 
-  it('fails where lichess refuses the code, keeping nothing', async () => {
+  it('fails where lichess refuses the code, keeping nothing and reporting why', async () => {
+    const report = jest.spyOn(console, 'error').mockImplementation(() => {});
     savePendingSignIn(PENDING);
     server.answers = [async () => ({ ok: false, status: 400 }) as Response];
     expect(await finishSignIn(newController(), '?code=c&state=abc')).toEqual({ type: 'failed' });
     expect(saved()).toBeNull();
+    expect(report).toHaveBeenCalledWith(expect.any(Error));
+    report.mockRestore();
   });
 
   it('says a later sign-in replaced it, where another one waits, and trades nothing', async () => {

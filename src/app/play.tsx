@@ -6,6 +6,7 @@ import { EvaluationEngineChoice } from '@/components/EvaluationEngineChoice';
 import { useLabelled } from '@/components/Eyebrow';
 import { FootnoteLink } from '@/components/FootnoteLink';
 import { GameStatus } from '@/components/GameStatus';
+import { useGoHome } from '@/components/navigation';
 import { OpponentChoice } from '@/components/OpponentChoice';
 import { OpponentPicker, useOpponentDownload } from '@/components/OpponentPicker';
 import { ScoresheetReview } from '@/components/ReviewLinks';
@@ -33,6 +34,7 @@ export default function PlayScreen() {
   const labelled = useLabelled();
   const { store, side: playerColor, setSide: setPlayerColor } = usePlayAddress();
   const back = useBackToReview();
+  const goHome = useGoHome();
   useWarmOpponent(opponent);
   const game = useGame(store, gameOpponent(ctrl, opponent), {
     side: playerColor,
@@ -113,7 +115,7 @@ export default function PlayScreen() {
           <Stack gap="1">
             <OpponentChoice />
             <EvaluationEngineChoice />
-            <FootnoteLink href="/" back>
+            <FootnoteLink href="/" go={goHome}>
               Back to the lesson
             </FootnoteLink>
           </Stack>

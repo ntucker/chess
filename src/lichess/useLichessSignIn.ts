@@ -59,6 +59,7 @@ export function useLichessSignIn() {
     }
     try {
       const result = await promptAsync();
+      if (result.type === 'error') throw result.error ?? new Error('lichess refused the sign-in');
       if (result.type === 'success') {
         await ctrl.fetch(signInLichess, {
           code: result.params.code,
@@ -66,8 +67,9 @@ export function useLichessSignIn() {
           redirectUri: request.redirectUri,
         });
       }
-      setState(result.type === 'error' ? 'failed' : 'idle');
-    } catch {
+      setState('idle');
+    } catch (error) {
+      console.error(error);
       setState('failed');
     }
   };

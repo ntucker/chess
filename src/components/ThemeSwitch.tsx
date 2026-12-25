@@ -12,6 +12,7 @@ import { useSettings, useSettingsDispatch } from '@/settings/SettingsProvider';
 import { type Theme, THEMES } from '@/settings/settings';
 import { narrowStyles } from '@/theme/narrow';
 import { useNarrowPart, useNarrowStyles } from '@/theme/Narrow';
+import { pillShadow } from '@/theme/shadow';
 import { Icon, type IconName } from '@/components/Icon';
 
 const CHOICES: Record<Theme, { label: string; icon: IconName }> = {
@@ -90,7 +91,8 @@ function swiped(menu: Menu, { x, y }: Point) {
 export function ThemeSwitch({ wideOnly }: { readonly wideOnly?: boolean }) {
   const { theme } = useSettings();
   const dispatch = useSettingsDispatch();
-  const { color, shadow } = useTheme().theme.semantic;
+  const silk = useTheme().theme;
+  const { color } = silk.semantic;
   const [hinted, hintText] = useSpokenHint('Switches to the next theme');
   const snappy = useMotion('snappy');
   const transition = {
@@ -197,11 +199,10 @@ export function ThemeSwitch({ wideOnly }: { readonly wideOnly?: boolean }) {
         pointerEvents={menu ? 'auto' : 'none'}
         style={[
           styles.pill,
-          menu ? [styles.open, styles[OPEN_AT[anchor]]] : styles.shut,
+          menu ? [styles.open, styles[OPEN_AT[anchor]], pillShadow(silk)] : styles.shut,
           {
             backgroundColor: color.surfaceRaised,
             borderColor: color.borderSubtle,
-            shadowOpacity: menu ? shadow.raised.opacity : 0,
             transform: [{ translateX: shift }],
           },
           // Reanimated CSS transitions, which StyleSheet's types don't know.
@@ -297,9 +298,6 @@ const STYLES = narrowStyles((px) => {
       overflow: 'hidden',
       borderRadius: 999,
       borderWidth: BORDER,
-      shadowColor: '#000',
-      shadowRadius: 6,
-      shadowOffset: { width: 0, height: 2 },
     },
     // Shut, it is the button's size, showing the anchor through a window.
     shut: { left: -BORDER, width: px(size.plus(2 * BORDER)), opacity: 0 },
