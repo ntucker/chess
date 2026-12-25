@@ -9,7 +9,7 @@
  * (`opponentPlays`) the learner moves their own side; elsewhere, either.
  */
 import { useController, useSuspense } from '@data-client/react';
-import { use, useCallback, useDeferredValue, useEffect, useMemo, useRef } from 'react';
+import { use, useCallback, useEffect, useMemo, useRef } from 'react';
 
 import type { Square } from '@/board/drawing';
 import type { Drag } from '@/board/pointer';
@@ -35,11 +35,8 @@ import {
   guidance,
   type LessonMode,
   listedEngineMoves,
-  listsOpportunities,
-  listsOtherSteps,
   notePlayback,
   type PlayedBack,
-  stepRows,
   judgedList,
   verdictSearch,
 } from './guidance';
@@ -50,24 +47,14 @@ import { walkImpliedEnds } from './impliedEnds';
 import { earnedMark, listMarks, steering } from './marks';
 import { isPicking, pickingMoves } from './openings';
 import { lessonOpponent } from './opponent';
-import {
-  guidePlace,
-  type OpportunityGuide,
-  opportunitySteps,
-  type StepSources,
-  type TrapStep,
-  withChances,
-} from './opportunityGuide';
-import { keptOpportunities, lessonOpportunities } from './opportunities';
+import type { OpportunityGuide, StepSources } from './opportunityGuide';
 import { samePointer } from './peek';
 import { beforeSideMoves, moveKinds, opponentPlays } from './practice';
 import type { ScreenStore } from './screen';
 import { bookMoves, type Candidate, engineCandidates } from './select';
+import { useListSteps } from './useListSteps';
 import { useRowVerdicts } from './useRowVerdicts';
 import { lessonView, type NotePlace, type OpportunityPreview, type Pointer, preview } from './view';
-
-/** No moves that serve an opportunity, the same each render. */
-const NO_STEPS: ReadonlyMap<Uci, TrapStep> = new Map();
 
 /** How long each board of a playback shows before the next. */
 const PLAYBACK_STEP_MS = 1100;
@@ -266,22 +253,20 @@ export function useLesson(
     () => listedEngineMoves(view, mode, picking, engineRows, final),
     [view, mode, picking, engineRows, final],
   );
-  // Where the board is in the opened guide: its panel's rows, and its steps.
-  const boardKeys = useMemo(() => view.keys.slice(0, view.ply + 1), [view]);
-  const openedPlace = useMemo(() => opened && guidePlace(opened, boardKeys), [opened, boardKeys]);
-  // The opened guide's steps come first: it is the trap the learner chose.
-  const openedSteps = (listsOpportunities(mode) && openedPlace?.steps) || NO_STEPS;
-  const others = listsOtherSteps(mode, picking) ? stepSources : undefined;
-  const { cue } = view;
-  const steps = useMemo(
-    () => (others ? opportunitySteps(others, boardKeys, cue, openedSteps, opened) : openedSteps),
-    [others, boardKeys, cue, openedSteps, opened],
-  );
-  const shownSteps = useChances(steps, others, shownLine);
-  const added = useMemo(
-    () => stepRows(key, steps, [...view.candidates, ...top]),
-    [key, steps, view.candidates, top],
-  );
+  // `place`: where the board is in the opened guide, for its panel's rows.
+  const {
+    place: openedPlace,
+    steps,
+    stepRows: added,
+  } = useListSteps({
+    view,
+    line: shownLine,
+    mode,
+    picking,
+    sources: stepSources,
+    opened,
+    top,
+  });
   // Every row Stockfish judges, as the board's search deepens: the guide's,
   // its own top moves, and those of moves that serve an opportunity.
   const judgedRows = [...view.candidates, ...top, ...added];
@@ -316,7 +301,7 @@ export function useLesson(
         engine: { best, top, final, verdicts },
         refutation,
         quality,
-        steps: shownSteps,
+        steps,
         stepRows: added,
       }),
     [
@@ -334,7 +319,7 @@ export function useLesson(
       verdicts,
       refutation,
       quality,
-      shownSteps,
+      steps,
       added,
     ],
   );
@@ -500,33 +485,4 @@ export function useLesson(
     /** The learner leaves the candidates and the idea card, or the opportunities: previews end. */
     leave: () => dispatch({ type: 'leave' }),
   };
-}
-
-/**
- * `steps`, the moves' at the board after `line`, with the chance on each that
- * leads to an opportunity (`withChances`), from the opportunity list in
- * `sources`' band: at once where the list is already worked out (`keptOpportunities`),
- * else after the board shows, as the list is, since a big lesson's walk
- * takes a moment.
- */
-function useChances(
-  steps: ReadonlyMap<Uci, TrapStep>,
-  sources: StepSources | undefined,
-  line: readonly Uci[],
-): ReadonlyMap<Uci, TrapStep> {
-  const lesson = sources?.lesson;
-  const band = sources?.band;
-  const asked = useMemo(() => lesson && { lesson, band, line }, [lesson, band, line]);
-  const shown = useDeferredValue(asked, undefined);
-  const kept = asked && keptOpportunities(asked.lesson, asked.band, asked.line);
-  // Walk only once the deferred value catches up with the board: until then it is another position's.
-  const walked = useMemo(
-    () =>
-      shown && shown === asked && kept === undefined
-        ? lessonOpportunities(shown.lesson, shown.band, shown.line)
-        : undefined,
-    [shown, asked, kept],
-  );
-  const reachAfter = (kept ?? walked)?.reachAfter;
-  return useMemo(() => (reachAfter ? withChances(steps, reachAfter) : steps), [reachAfter, steps]);
 }
