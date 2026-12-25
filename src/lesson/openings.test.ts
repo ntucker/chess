@@ -569,6 +569,10 @@ describe('openingsLesson', () => {
     expect(startMoves(openingsLesson(INDEX, 'white'))).toEqual(['d2d4']);
   });
 
+  it('is one lesson per side, so what is kept by lesson is found again', () => {
+    expect(openingsLesson(INDEX, 'black')).toBe(openingsLesson(INDEX, 'black'));
+  });
+
   it('lists the moves lessons share until a line picks one', () => {
     const { positions } = openingsLesson(INDEX, 'black');
     const ucis = (...sans: string[]) => positions[keyAfter(...sans)].moves.map(({ uci }) => uci);

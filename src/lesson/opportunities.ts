@@ -32,7 +32,7 @@ import {
   type PositionKey,
   type Uci,
 } from './lesson';
-import { remember } from './cache';
+import { cached, remember } from './cache';
 import { guideMoves, type MarkedMove, markedMoves, mistakeLine } from './mistakes';
 import { guideMove } from './select';
 import { bandShare, measuredIn } from './share';
@@ -256,10 +256,11 @@ function rankOpportunities(
   });
   // A mark whose set-up makes no row here keeps its own.
   const setupRows = new Set(setups.map(({ key }) => key));
-  const mistakes = marks.flatMap(({ key, move }): MistakeOpportunity[] => {
+  const mistakes = marks.flatMap((mark): MistakeOpportunity[] => {
+    const { key, move } = mark;
     const into = walk.lines.get(key);
     if (!into || setupRows.has(key)) return [];
-    const cue = cueAt(lesson, band, key, move);
+    const cue = cueAt(lesson, band, mark);
     const gain = band === undefined ? undefined : move.mistake?.gain?.[band];
     const reach = onGuide(key);
     return [
@@ -324,20 +325,32 @@ function trapsAhead(moves: readonly Move[], traps: ReadonlySet<PositionKey>) {
   };
 }
 
-/** The marked mistake `move` at `key` as a cue, its share in `band` where counted. */
-function cueAt(lesson: Lesson, band: number | undefined, key: PositionKey, move: LessonMove): Cue {
-  const after = readPositionKey(key)!;
-  const { san } = playMove(after, move.uci)!; // which plays it on `after`
-  const punished = mistakeLine(lesson, key, move);
-  return {
-    move,
-    san,
-    next: positionKey(after),
-    share: bandShare(lesson.positions[key], band)(move),
-    reply: punished[1],
-    mates: endsInMate(key, punished),
-  };
-}
+/** `lesson`'s marked mistake `mark` as a cue, its share in `band` where counted. */
+const cueAt = (lesson: Lesson, band: number | undefined, mark: MarkedMove): Cue => ({
+  ...playedCue(lesson, mark),
+  share: bandShare(lesson.positions[mark.key], band)(mark.move),
+});
+
+/**
+ * What the board tells of `lesson`'s marked mistake `mark` as a cue: the same
+ * in every band and from every position, so worked out once per mark, which is
+ * one lesson's (`markedMistakes` keeps them).
+ */
+const playedCue = (lesson: Lesson, mark: MarkedMove): Omit<Cue, 'share'> =>
+  cached(playedCues, mark, '', () => {
+    const { key, move } = mark;
+    const after = readPositionKey(key)!;
+    const { san } = playMove(after, move.uci)!; // which plays it on `after`
+    const punished = mistakeLine(lesson, key, move);
+    return {
+      move,
+      san,
+      next: positionKey(after),
+      reply: punished[1],
+      mates: endsInMate(key, punished),
+    };
+  });
+const playedCues = new WeakMap<MarkedMove, Map<string, Omit<Cue, 'share'>>>();
 
 /** Where a set-up the guide's walk reaches sits, for its row (`setupOpportunity`). */
 interface SetupAt {
@@ -377,7 +390,7 @@ function setupOpportunity(
     san: sanAt(before, uci),
     line,
     cues: cues
-      .map(({ move }) => cueAt(lesson, band, key, move))
+      .map((mark) => cueAt(lesson, band, mark))
       .sort((a, b) => (b.share ?? -1) - (a.share ?? -1)),
     reach,
     ...(worth && { ...worth, score: reach === undefined ? undefined : reach * worth.payoff }),

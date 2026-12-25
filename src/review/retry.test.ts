@@ -5,7 +5,7 @@ import type { Lesson } from '@/lesson/lesson';
 import { withMoves } from '@/lesson/lesson.fixture';
 
 import { movesGivenUp } from './refine';
-import { guideAnswer, type MomentOf, momentAt } from './retry';
+import { guideAnswer, hiddenAnswers, type MomentOf, momentAt } from './retry';
 import { judgedMove, listing, waitingMove } from './review.fixture';
 import { startReview } from './screen';
 
@@ -33,6 +33,7 @@ const momentOf = (input: Partial<MomentOf> = {}, screen: Partial<MomentOf['scree
     learner: 'white',
     practice: true,
     book: new Map(),
+    answered: false,
     tryAnalyses: [],
     tryFailed: [],
     ...input,
@@ -45,7 +46,7 @@ describe('momentAt', () => {
   it("hides Stockfish's moves at the learner's mistake, with Stockfish's best as the answer", () => {
     expect(momentOf()).toMatchObject({
       canRetry: true,
-      hidden: true,
+      hidden: 'until retry',
       revealed: false,
       answer: { uci: 'g1f3', san: 'Nf3', quality: 'best' },
       board: 'game',
@@ -55,7 +56,7 @@ describe('momentAt', () => {
   it('shows everything at once outside Practice: the answer, and nothing to retry', () => {
     expect(momentOf({ practice: false })).toMatchObject({
       canRetry: false,
-      hidden: false,
+      hidden: undefined,
       revealed: true,
       answer: { uci: 'g1f3' },
       playOn: ['e2e4', 'e7e5', 'g1f3'],
@@ -75,7 +76,7 @@ describe('momentAt', () => {
         passed: true,
       },
     ]);
-    expect(moment).toMatchObject({ revealed: true, hidden: false, searching: undefined });
+    expect(moment).toMatchObject({ revealed: true, hidden: undefined, searching: undefined });
     // The board shows the try, badged, with the game's move as the danger it was.
     expect(moment).toMatchObject({ shownMove: 'b1c3', badge: 'good', arrow: 'd1h5' });
   });
@@ -89,7 +90,7 @@ describe('momentAt', () => {
   it('judges an unlisted try by the position it reached, and keeps the answer hidden when it fails', () => {
     const moment = momentOf({ tryAnalyses: [listing(['e7e5', 0.3])] }, { tries: tried('a2a3') });
     expect(moment.tries[0]).toMatchObject({ status: 'judged', quality: 'blunder', passed: false });
-    expect(moment).toMatchObject({ hidden: true, revealed: false });
+    expect(moment).toMatchObject({ hidden: 'until retry', revealed: false });
   });
 
   it("marks a try whose search gave up, and doesn't search it again", () => {
@@ -111,8 +112,8 @@ describe('momentAt', () => {
   });
 
   it('reveals the answer once Show best is pressed, on the board too', () => {
-    const moment = momentOf({}, { shown: new Set([3]), board: 'answer' });
-    expect(moment).toMatchObject({ revealed: true, hidden: false, canRetry: true });
+    const moment = momentOf({ answered: true }, { board: 'answer' });
+    expect(moment).toMatchObject({ revealed: true, hidden: undefined, canRetry: true });
     expect(moment).toMatchObject({ shownMove: 'g1f3', badge: 'best', arrow: 'd1h5' });
   });
 
@@ -150,7 +151,7 @@ describe('momentAt', () => {
         ...LINE.slice(0, 2),
         'b1c3',
       ]);
-      expect(momentOf({}, { shown: new Set([3]), board: 'answer' }).playOn).toEqual([
+      expect(momentOf({ answered: true }, { board: 'answer' }).playOn).toEqual([
         ...LINE.slice(0, 2),
         'g1f3',
       ]);
@@ -163,7 +164,7 @@ describe('momentAt', () => {
         { tries: tried('b1c3', 'a2a3'), board: 'try' },
       );
       expect(after.playOn).toEqual([...LINE.slice(0, 2), 'b1c3']);
-      expect(momentOf({}, { shown: new Set([3]) }).playOn).toEqual([...LINE.slice(0, 2), 'g1f3']);
+      expect(momentOf({ answered: true }).playOn).toEqual([...LINE.slice(0, 2), 'g1f3']);
     });
   });
 
@@ -171,8 +172,9 @@ describe('momentAt', () => {
     const fine = momentOf({
       moves: [judgedMove(0, 'best'), judgedMove(1, 'best'), judgedMove(2, 'good')],
     });
-    expect(fine).toMatchObject({ canRetry: false, hidden: false, answer: undefined });
-    expect(momentOf({ learner: 'black' })).toMatchObject({ canRetry: false, hidden: false });
+    expect(fine).toMatchObject({ canRetry: false, hidden: undefined, answer: undefined });
+    const theirs = momentOf({ learner: 'black' });
+    expect([theirs.canRetry, theirs.hidden]).toEqual([false, undefined]);
   });
 
   it('retries a missed chance, but not a brilliant or great move', () => {
@@ -180,14 +182,14 @@ describe('momentAt', () => {
       momentOf({
         moves: [judgedMove(0, 'best'), judgedMove(1, 'best'), judgedMove(2, quality, 0.55, 0.4)],
       });
-    expect(labelled('miss')).toMatchObject({ canRetry: true, hidden: true });
-    expect(labelled('brilliant')).toMatchObject({ canRetry: false, hidden: false });
-    expect(labelled('great')).toMatchObject({ canRetry: false, hidden: false });
+    expect(labelled('miss')).toMatchObject({ canRetry: true, hidden: 'until retry' });
+    expect(labelled('brilliant')).toMatchObject({ canRetry: false, hidden: undefined });
+    expect(labelled('great')).toMatchObject({ canRetry: false, hidden: undefined });
   });
 
   it("hides the learner's move still waiting for its label, with nothing to retry yet", () => {
     const waiting = momentOf({ moves: [judgedMove(0), judgedMove(1), waitingMove(2)] });
-    expect(waiting).toMatchObject({ canRetry: false, hidden: true });
+    expect(waiting).toMatchObject({ canRetry: false, hidden: 'until judged' });
   });
 
   describe('where the learner left the guide', () => {
@@ -206,7 +208,7 @@ describe('momentAt', () => {
     it("is retried even after a good move, with the guide's move as the answer", () => {
       expect(momentOf(leftGood)).toMatchObject({
         canRetry: true,
-        hidden: true,
+        hidden: 'until retry',
         answer: { uci: 'g1f3', quality: 'book', guide },
       });
     });
@@ -232,6 +234,66 @@ describe('momentAt', () => {
         passed: true,
       });
     });
+  });
+});
+
+describe('hiddenAnswers', () => {
+  /** What the game still hides, White's 2.Qh5 a mistake, its positions keyed `at 0` to `at 3`. */
+  const hides = (input: Partial<Parameters<typeof hiddenAnswers>[0]> = {}) => {
+    const { positions, toRetry } = hiddenAnswers({
+      game: GAME,
+      moves: [judgedMove(0, 'best'), judgedMove(1, 'best'), MISTAKE],
+      keys: ['at 0', 'at 1', 'at 2', 'at 3'],
+      learner: 'white',
+      practice: true,
+      answered: new Set(),
+      ...input,
+    });
+    return { positions: Object.fromEntries(positions), toRetry: [...toRetry] };
+  };
+  const NONE = { positions: {}, toRetry: [] };
+
+  it("hides the answer to the learner's mistake at its position until it is found", () => {
+    expect(hides()).toEqual({ positions: { 'at 2': 'until found' }, toRetry: [2] });
+  });
+
+  it('hides nothing outside Practice, for the other side, or once the answer was shown', () => {
+    expect(hides({ practice: false })).toEqual(NONE);
+    expect(hides({ learner: 'black' })).toEqual(NONE);
+    expect(hides({ answered: new Set(['at 2']) })).toEqual(NONE);
+  });
+
+  it('shows an answer everywhere its position comes back, once shown at one of its moves', () => {
+    const keys = ['at 2', 'at 1', 'at 2', 'at 3'];
+    const moves = [judgedMove(0, 'mistake', 0.55, 0.4), judgedMove(1, 'best'), MISTAKE];
+    const game = { ...GAME, analyses: [BEFORE, undefined, BEFORE, undefined] };
+    expect(hides({ game, moves, keys }).toRetry).toEqual([0, 2]);
+    expect(hides({ game, moves, keys, answered: new Set(['at 2']) })).toEqual(NONE);
+  });
+
+  it('hides an answer until it is found, though a move from there still waits', () => {
+    const keys = ['at 2', 'at 1', 'at 2', 'at 3'];
+    const game = { ...GAME, analyses: [BEFORE, undefined, BEFORE, undefined] };
+    const mistake = judgedMove(0, 'mistake', 0.55, 0.4);
+    expect(hides({ game, keys, moves: [mistake, judgedMove(1), waitingMove(2)] })).toEqual({
+      positions: { 'at 2': 'until found' },
+      toRetry: [0],
+    });
+    expect(hides({ game, keys, moves: [waitingMove(0), judgedMove(1), MISTAKE] })).toEqual({
+      positions: { 'at 2': 'until found' },
+      toRetry: [2],
+    });
+  });
+
+  it("hides a move's position until it is judged, with nothing to retry yet", () => {
+    const moves = [judgedMove(0), judgedMove(1), waitingMove(2)];
+    expect(hides({ moves })).toEqual({ positions: { 'at 2': 'until judged' }, toRetry: [] });
+  });
+
+  it('hides the answer where the learner left the guide, after a good move too', () => {
+    const moves = [judgedMove(0), judgedMove(1), judgedMove(2, 'good')];
+    expect(hides({ moves })).toEqual(NONE);
+    expect(hides({ moves, leftAt: 2 }).toRetry).toEqual([2]);
   });
 });
 

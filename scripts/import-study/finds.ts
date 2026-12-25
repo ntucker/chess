@@ -21,13 +21,19 @@ import { keepMistakeLines, markedMoves, markId, mistakeLine } from '@/lesson/mis
 import { guideMove, offGuide } from '@/lesson/select';
 import { cueGain, type Find } from '@/opportunity/finder';
 import { LIMITS } from '@/opportunity/limits';
-import { type Context, type Node, type Replies, repliesAt, walkTo } from '@/opportunity/walk';
+import {
+  type Context,
+  type Node,
+  type Replies,
+  repliesAt,
+  repliesFrom,
+  walkTo,
+} from '@/opportunity/walk';
 import { RATING_BANDS } from '@/lichess/explorer';
 import { maiaForBand } from '@/maia/ratings';
 
-import { linesTo, startOf } from './engineCheck';
+import { linesTo, played, startOf } from './lessonWalk';
 import {
-  explorerReplies,
   FIND_BAND,
   finderHost,
   type FinderHost,
@@ -37,7 +43,6 @@ import {
 } from './finderHost';
 import { maiaRepliesAt } from './maia';
 import { countedByPopularity, countedKeys, type Explorer, recount } from './popularity';
-import { played } from './study';
 
 /** A find to write into a lesson, and what knowing it is worth in each of `RATING_BANDS`. */
 export interface LessonFind {
@@ -125,7 +130,7 @@ export async function gainByBand(
 ): Promise<number[]> {
   const gains: number[] = [];
   for (const band of RATING_BANDS) {
-    const counted = explorerReplies(cue.key, await explorer(cue.key, band));
+    const counted = repliesFrom(cue.key, await explorer(cue.key, band));
     let estimated: Replies | undefined;
     const answers = {
       ...host.answers,

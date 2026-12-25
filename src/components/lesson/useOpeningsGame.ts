@@ -18,32 +18,19 @@ import {
   addressPlayed,
   addressPly,
   addressSide,
+  clearedParams,
+  type OpeningsParams,
   opportunityHref,
   type PlayedGame,
+  START_PARAMS,
 } from '@/review/address';
 import { LessonIndexContext, type LessonId } from '@/resources/lesson';
 import { useSettings, useSettingsDispatch } from '@/settings/SettingsProvider';
 import type { Color } from '@/game/replay';
 
-import type { OpeningsParams } from './useOpeningsAddress';
-
 /** An address (`OpeningsParams`) with its lesson checked: `/` or a lesson. */
 export type Address = Omit<OpeningsParams, 'id'> & { readonly address?: LessonId };
-/**
- * The params of an address that say where the game starts and whose game it
- * is, which a set clears unless it names them. Not `opportunity`, which
- * names the entry: a set or a change of lesson keeps it.
- */
-export const START_PARAMS = [
-  'variation',
-  'moves',
-  'ply',
-  'side',
-  'white',
-  'black',
-  'from',
-  'result',
-] as const;
+
 const sameAddress = (a: Address, b: Address) =>
   a.address === b.address && START_PARAMS.every((param) => a[param] === b[param]);
 
@@ -72,8 +59,9 @@ const sideOf = (index: LessonIndex<LessonId>, at: Address) =>
 
 /**
  * An address the page sent to follow the game: the lesson it picked, added
- * to the history from `/`; in place of another address, that lesson or `/`;
- * or a set, which keeps the entry and clears every start param it doesn't
+ * to the history from `/`; in place of another address, or of an
+ * opportunity's at `/`, that lesson or `/`;
+ * or a set, which keeps the entry and clears every param it doesn't
  * name: naming none drops the variation or moves, and an opportunity's names
  * the game it shows.
  */
@@ -102,7 +90,8 @@ interface Visit {
  * address says. Picking a lesson moves to its address: from `/` it adds one
  * to the history, so the browser's Back returns to the start (unless the
  * moves `/` names pick it, as an imported game's do: Back there would only
- * pick it again, so the lesson replaces it); from another
+ * pick it again, so the lesson replaces it; and so it does an opportunity's
+ * entry, whose Back returns to the game it was opened from); from another
  * lesson it replaces that one, and so does `/` when a first move (or the
  * other side's start) picks no lesson, so no other entry's game is lost
  * (`dismissTo` would land on the entry underneath and take its game).
@@ -116,8 +105,9 @@ interface Visit {
  * its result, which stay with the game (`played`) into the lesson it picks,
  * while its moves are that game's. An opportunity opened from the list
  * (`opportunityHref`) names its key, which stays with the entry while the
- * game moves on, and the game it shows: its moves, the move shown and where
- * it was played, which follow the game there, so a reload or Forward shows it.
+ * game moves on from the same side, and the game it shows: its moves, the
+ * move shown and where it was played, which follow the game there, so a
+ * reload or Forward shows it.
  *
  * The page keeps each address it sends until it arrives, in order, maybe
  * after the game has moved on; its own keeps the game where it is. Any other
@@ -217,10 +207,13 @@ export function useOpeningsGame(at: Address, entry: string | undefined) {
     if (sending?.how === 'push') router.push(lessonHref(sending.address), AT_ONCE);
     else if (sending) {
       const { how, address, ...params } = sending;
+      const { opportunity, ...shown } = params;
       const pathname = address === undefined ? '/' : lessonHref(address);
-      if (how === 'set') router.setParams({ ...CLEARED_START_PARAMS, ...params });
-      else
-        router.replace(params.opportunity === undefined ? pathname : { pathname, params }, AT_ONCE);
+      // A set leaves the opportunity as the entry has it: it may have been named anew since.
+      if (how === 'set') {
+        const cleared = opportunity === undefined ? CLEARED_PARAMS : CLEARED_START;
+        router.setParams({ ...cleared, ...shown });
+      } else router.replace(opportunity === undefined ? pathname : { pathname, params }, AT_ONCE);
     }
   }, [sending, router]);
   // Only a change of lesson waits: within one, the page shows each move in
@@ -287,7 +280,9 @@ const playedHere = (played: PlayedGame | undefined, moves: readonly string[]) =>
   played && sameLine(played.moves, moves) ? played : undefined;
 
 /** Every start param cleared, for a set to clear those it doesn't name. */
-const CLEARED_START_PARAMS = Object.fromEntries(START_PARAMS.map((param) => [param, undefined]));
+const CLEARED_START = clearedParams(START_PARAMS);
+/** The opportunity cleared too, for a set that names none. */
+const CLEARED_PARAMS = clearedParams([...START_PARAMS, 'opportunity']);
 
 /**
  * The address to send so it follows the game, from the one it is bound for
@@ -307,10 +302,18 @@ function nextSend(
   const inFlight = sent.at(-1);
   const bound: Address = inFlight ?? at;
   const { opportunity } = bound;
-  const shows =
-    picked === undefined || opportunity === undefined
+  if (opportunity !== undefined) {
+    // One entry throughout, even into a lesson picked from `/`: Back from it returns to the game
+    // it was opened from. It is its address's side's: the other's game drops it.
+    const shows =
+      sideOf(index, bound) === side
+        ? shownAddress(opportunity, game, side, picked, played)
+        : { address: picked };
+    if (picked !== bound.address) return { ...shows, how: 'replace' };
+    return inFlight?.how === 'set' || sameAddress(bound, shows)
       ? undefined
-      : shownAddress(picked, opportunity, game, played);
+      : { ...shows, how: 'set' };
+  }
   const opens = opensAt(index, bound);
   if (picked !== bound.address) {
     // Back from a pick returns to the start, unless the start's own moves
@@ -318,29 +321,30 @@ function nextSend(
     const startPicks = opens !== undefined && lessonOf(index, side, opens) === picked;
     return bound.address === undefined && picked !== undefined && !startPicks
       ? { address: picked, how: 'push' }
-      : { address: picked, how: 'replace', opportunity, ...shows };
+      : { address: picked, how: 'replace' };
   }
   // Within the lesson, every send is a set, one on its way at a time: once it
   // arrives, the next names the game as it is then.
   if (inFlight?.how === 'set') return undefined;
-  if (shows) return sameAddress(bound, shows) ? undefined : { ...shows, how: 'set' };
   return opens !== undefined && !sameLine(game.moves, opens)
     ? { address: picked, how: 'set' }
     : undefined;
 }
 
 /**
- * An opportunity's address in `lesson`, naming the game it shows: its moves,
- * the move shown, and where it was played while the board holds that game.
+ * An opportunity's address, in `lesson` or before one is picked, naming the
+ * game it shows: its moves, the move shown, and where it was played while
+ * the board holds that game.
  */
 const shownAddress = (
-  lesson: LessonId,
   opportunity: PositionKey,
   { moves, ply }: GameState,
+  side: Color,
+  lesson: LessonId | undefined,
   played: PlayedGame | undefined,
 ) => ({
   address: lesson,
-  ...opportunityHref(lesson, moves, opportunity, ply, playedHere(played, moves)).params,
+  ...opportunityHref(opportunity, moves, ply, side, lesson, playedHere(played, moves)).params,
 });
 
 /**

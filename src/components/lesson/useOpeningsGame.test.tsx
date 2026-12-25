@@ -8,10 +8,10 @@ import { uciLine } from '@/lesson/lesson.fixture';
 import { lessonOf, variationLine } from '@/lesson/openings';
 import { FIXTURE_INDEX } from '@/lesson/openings.fixture';
 import { LessonIndexContext, type LessonId } from '@/resources/lesson';
-import { opportunityHref } from '@/review/address';
+import { clearedParams, opportunityHref, START_PARAMS } from '@/review/address';
 import { SettingsProvider, useSettings } from '@/settings/SettingsProvider';
 
-import { type Address, START_PARAMS, useOpeningsGame } from './useOpeningsGame';
+import { type Address, useOpeningsGame } from './useOpeningsGame';
 
 const mockRouter = {
   push: jest.fn(),
@@ -192,12 +192,14 @@ describe('useOpeningsGame', () => {
 
   it("names an opportunity's game in its address, one write on its way at a time", async () => {
     const line = uciLine('e4', 'c6', 'd4');
-    const at = (ply?: number) => opportunityHref('caro-kann', line, 'cue', ply).params;
-    // Each write names the game and clears every start param it doesn't name.
-    const written = (ply: number) => ({
-      ...Object.fromEntries(START_PARAMS.map((param) => [param, undefined])),
-      ...at(ply),
-    });
+    const at = (ply = line.length) =>
+      opportunityHref('cue', line, ply, 'black', 'caro-kann').params;
+    // Each write names the game and clears every start param it doesn't name. It leaves out
+    // the opportunity, which the entry keeps, so it can't undo a new name.
+    const written = (ply: number) => {
+      const { opportunity: _, ...shown } = at(ply);
+      return { ...clearedParams(START_PARAMS), ...shown };
+    };
     const key = `${entry}.0`;
     await render('caro-kann', undefined, key, at());
     await act(() => latest().store[1]({ type: 'goto', ply: 2 }));
@@ -214,6 +216,8 @@ describe('useOpeningsGame', () => {
       [written(1)],
       [written(3)],
     ]);
+    // Named as undefined, not left out: the router merges params, so one left out stays.
+    expect(mockRouter.setParams.mock.calls.at(-1)?.[0]).toHaveProperty('ply', undefined);
   });
 
   it('opens a variation picked from another lesson, or of the same name in another lesson', async () => {

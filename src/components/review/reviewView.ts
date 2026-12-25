@@ -2,39 +2,26 @@ import { type Color, numberedMove, type Ply } from '@/game/replay';
 import type { Players } from '@/game/origin';
 import type { Mark } from '@/components/Scoresheet';
 import { type ReviewMove, shownQuality } from '@/review/review';
+import type { ShownReview } from '@/review/shown';
 import type { Departure } from '@/review/theory';
 import type { Review } from '@/review/useReview';
 
-import type { GraphView } from './ReviewGraph';
-
-/** What the panel shows of a review (`useReview`); any analyses will do, so the gallery can make them up. */
-export type ReviewView = GraphView &
+/** A review as the panel reads it: what it shows (`shownReview`), and what the learner does on it (`useReview`). */
+export type ReviewView = ShownReview &
   Pick<
     Review,
-    | 'pointed'
-    | 'nextMoment'
+    | 'goto'
     | 'point'
     | 'showRare'
-    | 'tryAgain'
-    | 'failure'
-    | 'moment'
-    | 'comparison'
     | 'retry'
     | 'showAnswer'
-    | 'tryFailure'
-    | 'searchTriesAgain'
-    | 'tally'
-    | 'accuracy'
-    | 'side'
-    | 'toSide'
-    | 'shownLine'
     | 'instead'
+    | 'toSide'
+    | 'searchTriesAgain'
+    | 'tryAgain'
   > &
-  /**
-   * How a game played elsewhere ended, and the game against the guide
-   * (`useReview`); the gallery's made-up games have neither.
-   */
-  Partial<Pick<Review, 'ended' | 'theory'>>;
+  /** How a game played elsewhere ended, and the guide's list; the gallery's made-up games have neither. */
+  Partial<Pick<Review, 'ended' | 'guideList'>>;
 
 /** The review's game as a scoresheet shows it, each move marked with its label or its state. */
 export function reviewScoresheet({

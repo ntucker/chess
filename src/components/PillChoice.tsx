@@ -1,11 +1,9 @@
 import { a11yState, Pressable, Surface, Text, useTheme } from '@reactive/silk-native';
-import { oklch } from '@reactive/silk-core/color';
 import { Fragment, type ReactNode } from 'react';
 import { StyleSheet } from 'react-native';
 
 import { Tip } from '@/components/Tip';
-
-const SHADOW_INK = oklch(0, 0, 0);
+import { pillShadow } from '@/theme/shadow';
 
 interface PillOption<T extends string> {
   readonly value: T;
@@ -33,7 +31,7 @@ export function PillChoice<T extends string>({
   iconsOnly,
 }: Props<T>) {
   const { theme } = useTheme();
-  const { color, shadow } = theme.semantic;
+  const { color } = theme.semantic;
   return (
     <Surface
       elevation="sunken"
@@ -53,14 +51,7 @@ export function PillChoice<T extends string>({
             style={[
               styles.option,
               iconsOnly ? styles.iconOption : styles.labelOption,
-              selected && {
-                backgroundColor: color.surfaceRaised,
-                shadowColor: SHADOW_INK,
-                shadowOpacity: shadow.raised.opacity,
-                shadowRadius: 6,
-                shadowOffset: { width: 0, height: 2 },
-                elevation: 2,
-              },
+              selected && { backgroundColor: color.surfaceRaised, ...pillShadow(theme) },
             ]}
           >
             {option.icon?.(selected ? color.textPrimary : color.textSecondary)}

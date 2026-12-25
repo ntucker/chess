@@ -1142,8 +1142,8 @@ describe('checkLesson', () => {
   });
 
   it("refuses an opportunity guide's walk as a lesson file", () => {
-    expect(checkLesson({ ...SAMPLE, walkOf: SAMPLE })).toContainEqual({
-      path: 'walkOf',
+    expect(checkLesson({ ...SAMPLE, walk: { of: SAMPLE, id: '' } })).toContainEqual({
+      path: 'walk',
       message: "only an opportunity guide's walk names its lesson",
     });
   });

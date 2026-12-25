@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
 
-import type { AnalysisLine, Evaluation, FinalAnalysis } from '@/evaluation/evaluation';
+import type { Analysis, AnalysisLine, Evaluation, FinalAnalysis } from '@/evaluation/evaluation';
 
 import {
   engineVerdict,
@@ -272,6 +272,30 @@ describe('engineVerdict', () => {
     expect(deepening).not.toHaveProperty('refutation');
     expect(engineVerdict(ended, punished, 'a7a6', 'black', 'black')).toMatchObject({
       refutation: 'e2e4',
+    });
+  });
+
+  it('judges an unlisted move by its own analysis only until where it leads is searched', () => {
+    const own = analysis(['a7a6', 0.68, 2.4]);
+    const after = analysis(['e2e4', 0.8, 4], ['d2d4', 0.6, 1]);
+    const verdict = (from?: Analysis, to?: FinalAnalysis) =>
+      engineVerdict(before, to, 'a7a6', 'black', 'black', from);
+    expect(verdict({ ...own, final: false })).toEqual({
+      quality: 'mistake',
+      change: { label: '\u22122.1', description: '2.1 pawns worse for you' },
+      loss: expect.closeTo(0.15),
+      provisional: true,
+    });
+    // Final or not, it says nothing once where the move leads does, as the move's label reads.
+    expect(verdict(own, after)).toEqual(verdict(undefined, after));
+    expect(verdict(own, after)).toMatchObject({ quality: 'blunder', refutation: 'e2e4' });
+    expect(verdict(own, after)).not.toHaveProperty('provisional');
+  });
+
+  it('never judges an unlisted move better than the last move listed', () => {
+    const own = analysis(['a7a6', 0.55, 0.5]);
+    expect(engineVerdict(before, undefined, 'a7a6', 'black', 'black', own)).toMatchObject({
+      loss: expect.closeTo(0.09),
     });
   });
 });

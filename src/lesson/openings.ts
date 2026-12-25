@@ -20,6 +20,7 @@ import {
 } from '@/game/replay';
 import { positionHash } from '@/progress/progress';
 
+import { cached } from './cache';
 import { cleanLineEnds, inCleanRun } from './cleanRun';
 import { sourcesOf } from './credits';
 import {
@@ -481,20 +482,41 @@ function openingMoves(index: LessonIndex, side: Color): Map<PositionKey, Opening
   );
 }
 
-/** The variation of the positions before a lesson is picked. */
+/**
+ * The id of `side`'s `openingsLesson`: one each, since the learner's progress
+ * and finds there are kept under it, and a pass for one side says nothing of
+ * the other's answers.
+ */
+export const openingsId = (side: Color) => `openings-${side}`;
+/** `openingsLesson`'s one variation. */
 const OPENINGS_VARIATION = 'openings';
 
 /**
- * The lesson shown before an opening is picked: only the moves before a line
- * picks one of `side`'s lessons, the start's first.
+ * The lessons that teach `side`, by id, and its openings before one is picked:
+ * those a guide the learner saved or found stays open through.
  */
-export function openingsLesson(index: LessonIndex, side: Color): Lesson {
+export const sideLessons = (index: LessonIndex, side: Color): readonly string[] => [
+  openingsId(side),
+  ...Object.keys(index).filter((id) => index[id].side === side),
+];
+
+/** `openingsLesson`'s answers: one object each, as a loaded lesson is, since callers keep things by lesson. */
+const openingsLessons = new WeakMap<LessonIndex, Map<string, Lesson>>();
+
+/**
+ * The lesson shown before an opening is picked: only the moves before a line
+ * picks one of `side`'s lessons, the start's first. One per index and side.
+ */
+export const openingsLesson = (index: LessonIndex, side: Color): Lesson =>
+  cached(openingsLessons, index, side, () => makeOpeningsLesson(index, side));
+
+function makeOpeningsLesson(index: LessonIndex, side: Color): Lesson {
   const ofSide = Object.fromEntries(
     Object.entries(index).filter(([, entry]) => entry.side === side),
   );
   return {
     format: LESSON_FORMAT,
-    id: OPENINGS_VARIATION,
+    id: openingsId(side),
     title: 'Openings',
     side,
     start: INITIAL_FEN,

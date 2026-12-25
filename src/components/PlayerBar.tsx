@@ -16,6 +16,7 @@ import { type Color, opposite } from '@/game/replay';
 import { narrowLength, narrowStyles, spokenOnly } from '@/theme/narrow';
 import { useNarrowPart, useNarrowStyles } from '@/theme/Narrow';
 import { pieceColors } from '@/theme/pieceColors';
+import { RAISED_SHADOW_REACH } from '@/theme/shadow';
 
 import { CapturesChip } from './CapturesChip';
 import { Tip } from './Tip';
@@ -39,8 +40,15 @@ interface Props {
   readonly captures: Captures;
   /** Pressing the disc swaps the sides; it shows a swap graphic while pointed at. */
   readonly swap?: Swap;
-  /** Controls at the end of the bar, such as the move stepper. */
+  /** Controls after the names, which give them the room they need. */
   readonly children?: ReactNode;
+  /** What ends the bar and keeps its width, such as the move stepper. */
+  readonly end?: ReactNode;
+  /**
+   * The width the names, `children` and the gap between them take, at each layout: the bar's,
+   * less its disc and `end`. It is the same whatever `children` are, so they may be chosen by it.
+   */
+  readonly onRoom?: (width: number) => void;
   /** The bar's size; the screen fixes its height to line it up with the board. */
   readonly style?: StyleProp<ViewStyle>;
 }
@@ -60,16 +68,7 @@ interface Swap {
   readonly onPress: () => void;
 }
 
-/**
- * How much the names grow into the bar's free room, against what the bar holds
- * after them. The lesson's `BarControls` works out its room from it, so it relies
- * on the names and it being the row's only growing parts, both from zero width.
- */
-export const NAME_GROW = 1;
-
 const DISC_BORDER = narrowLength('player-disc-border', 2.5);
-/** How far a raised Surface's shadow reaches: Silk's offset of 4 plus its blur of 12. */
-const CHIP_SHADOW = 16;
 /** The swap graphic inside a wide page's disc, within its border. */
 const SWAP_ICON = 16;
 
@@ -86,6 +85,8 @@ export function PlayerBar({
   captures,
   swap,
   children,
+  end,
+  onRoom,
   style,
 }: Props) {
   const styles = useNarrowStyles(STYLES);
@@ -132,24 +133,36 @@ export function PlayerBar({
       ) : (
         disc
       )}
-      <View {...part('player-names', styles.names)}>
-        {/* Only its children take presses: its padding reaches over its neighbours. */}
-        <View pointerEvents="box-none" style={styles.nameLine}>
-          <Text role="headingSm" numberOfLines={1} style={styles.name}>
-            {name}
-          </Text>
-          <CapturesChip captures={captures} color={color} />
+      <View
+        style={styles.room}
+        onLayout={
+          onRoom &&
+          (({ nativeEvent: { layout } }) => {
+            // The web measures a screen hidden under another as 0 wide: it keeps what it showed.
+            if (layout.width) onRoom(layout.width);
+          })
+        }
+      >
+        <View {...part('player-names', styles.names)}>
+          {/* Only its children take presses: its padding reaches over its neighbours. */}
+          <View pointerEvents="box-none" style={styles.nameLine}>
+            <Text role="headingSm" numberOfLines={1} style={styles.name}>
+              {name}
+            </Text>
+            <CapturesChip captures={captures} color={color} />
+          </View>
+          <View style={[styles.detail, detailWideOnly && styles.controlOnly]}>
+            <Text {...caption} {...part(detailWideOnly && 'wide-only', styles.detailText)}>
+              {detail}
+            </Text>
+            {detailControl}
+            {/* The disc's lit ring shows it; screen readers hear it. */}
+            {toMove ? <Text style={spokenOnly}>to move</Text> : null}
+          </View>
         </View>
-        <View style={[styles.detail, detailWideOnly && styles.controlOnly]}>
-          <Text {...caption} {...part(detailWideOnly && 'wide-only', styles.detailText)}>
-            {detail}
-          </Text>
-          {detailControl}
-          {/* The disc's lit ring shows it; screen readers hear it. */}
-          {toMove ? <Text style={spokenOnly}>to move</Text> : null}
-        </View>
+        {children}
       </View>
-      {children}
+      {end}
     </View>
   );
 }
@@ -282,7 +295,19 @@ const STYLES = narrowStyles((px) => ({
   // Raised a little toward the pointer, and pressed back in.
   swapPointed: { transform: [{ scale: 1.1 }] },
   swapPressed: { transform: [{ scale: 0.95 }] },
-  names: { flex: NAME_GROW, minWidth: 0 },
+  // The bar's only growing part, from no width, so what it holds never changes its width
+  // (`onRoom`). As tall as the bar. Packed at its end: after it narrows, `children` are too
+  // wide for it for a frame, and reach over the names, not over `end`.
+  room: {
+    flex: 1,
+    minWidth: 0,
+    alignSelf: 'stretch',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    gap: px(PLAYER_DISC.gap),
+  },
+  names: { flex: 1, minWidth: 0 },
   // Where the name's line and the detail share a row (a narrow page),
   // the detail gives way first when short of room, then the name's line;
   // elsewhere they stack, and these shrink rules have nothing to do.
@@ -295,10 +320,10 @@ const STYLES = narrowStyles((px) => ({
     minWidth: 0,
     // Room inside the clip for the captures chip's shadow, which Android
     // would cut square at the line's edges; the margins give it back.
-    paddingVertical: CHIP_SHADOW,
-    marginVertical: -CHIP_SHADOW,
-    paddingRight: CHIP_SHADOW,
-    marginRight: -CHIP_SHADOW,
+    paddingVertical: RAISED_SHADOW_REACH,
+    marginVertical: -RAISED_SHADOW_REACH,
+    paddingRight: RAISED_SHADOW_REACH,
+    marginRight: -RAISED_SHADOW_REACH,
   },
   // The detail gives way as a whole. Its flexShrink is a weight against the
   // name's line's 1, kept far above it, so a short name ("White") stays whole

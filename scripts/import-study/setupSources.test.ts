@@ -4,21 +4,15 @@ import { checkLesson } from '@/lesson/check';
 import { withBestPlay, writeSetups } from '@/lesson/finds';
 import type { Lesson, LessonPosition, PositionKey } from '@/lesson/lesson';
 import { RATING_BANDS } from '@/lichess/explorer';
-import { MIN_GAMES } from '@/opportunity/limits';
-import { at as reached } from '@/opportunity/opportunity.fixture';
+import { at as reached, repliesOf } from '@/opportunity/opportunity.fixture';
 import { known, OPENING } from '@/opportunity/setups.fixture';
-import {
-  type Answers,
-  maiaReplies,
-  type Replies,
-  repliesFrom,
-  type Request,
-} from '@/opportunity/walk';
+import { type Answers, maiaReplies, type Replies, type Request } from '@/opportunity/walk';
 
-import { exitSetups, exitsOf } from './exitSetups';
 import { at, blackLine, testLesson } from './fixture';
-import { fakeHost } from './finderHost.fixture';
+import type { FinderHost } from './finderHost';
+import { fakeHost, setupStep } from './finderHost.fixture';
 import { boardScores } from './guideSetups';
+import { setupSources } from './setupSources';
 
 const uciOf = (sans: string) => reached(sans).line.at(-1)!;
 const PICK = reached(OPENING).line;
@@ -35,11 +29,7 @@ const withD3 = (d3: number, base: Answers = known): Answers => ({
   ...base,
   replies: (spot) =>
     spot.key === reached(OPENING).key
-      ? repliesFrom(
-          spot.key,
-          { [uciOf(`${OPENING} d3`)]: d3, [uciOf(`${OPENING} Nc3`)]: 1000 - d3 },
-          MIN_GAMES,
-        )
+      ? repliesOf(spot.key, { [uciOf(`${OPENING} d3`)]: d3, [uciOf(`${OPENING} Nc3`)]: 1000 - d3 })
       : base.replies(spot),
 });
 
@@ -48,11 +38,10 @@ const rareBg5: Answers = {
   ...known,
   replies: (spot) =>
     spot.key === reached(`${OPENING} d3 Bc5`).key
-      ? repliesFrom(
-          spot.key,
-          { [uciOf(`${OPENING} d3 Bc5 Be2`)]: 970, [uciOf(`${OPENING} d3 Bc5 Bg5`)]: 30 },
-          MIN_GAMES,
-        )
+      ? repliesOf(spot.key, {
+          [uciOf(`${OPENING} d3 Bc5 Be2`)]: 970,
+          [uciOf(`${OPENING} d3 Bc5 Bg5`)]: 30,
+        })
       : known.replies(spot),
 };
 
@@ -60,7 +49,13 @@ const rareBg5: Answers = {
 const hosts = (heard: Request[] = [], first: Answers = known) =>
   RATING_BANDS.map((_, band) => fakeHost(band ? rareBg5 : first, heard));
 
-const asking = () => {};
+type Sources = Parameters<typeof setupSources>;
+
+/** `setupSources`' exits alone, as their line and reach. */
+const exitsOf = async (lesson: Lesson, on: readonly FinderHost[], picks: Sources[2]) =>
+  (await setupSources(lesson, on, picks)).flatMap(({ from, line, reach }) =>
+    from === 'exit' ? [{ line, reach }] : [],
+  );
 
 /** `side`'s guide from the start, as [the moves before, a move, whether it is a book move]. */
 function lessonFrom(
@@ -82,17 +77,16 @@ const counted = (counts: Record<string, Record<string, number>>): Answers => ({
   replies: (spot) => {
     const before = Object.keys(counts).find((sans) => reached(sans).key === spot.key);
     const played = before === undefined ? {} : counts[before];
-    return repliesFrom(
+    return repliesOf(
       spot.key,
       Object.fromEntries(Object.entries(played).map(([san, n]) => [uciOf(`${before} ${san}`), n])),
-      MIN_GAMES,
     );
   },
 });
 
-describe('exitsOf', () => {
+describe('setupSources, the exits', () => {
   it('finds the opponent moves off the guide that some band plays often, past where the lesson is picked', async () => {
-    const exits = await exitsOf(exitLesson(), hosts(), [PICK], asking);
+    const exits = await exitsOf(exitLesson(), hosts(), [PICK]);
     // 5.Nc3 is the guide's; 5.d3 leaves it in 60% of games.
     expect(exits).toEqual([{ line: reached(`${OPENING} d3`).line, reach: 0.6 }]);
   });
@@ -100,13 +94,13 @@ describe('exitsOf', () => {
   it('leaves out a move under the share floor', async () => {
     // 4% play 5.d3, however many games reach it.
     const rare = RATING_BANDS.map(() => fakeHost(withD3(40)));
-    expect(await exitsOf(exitLesson(), rare, [PICK], asking)).toEqual([]);
+    expect(await exitsOf(exitLesson(), rare, [PICK])).toEqual([]);
   });
 
   it("reads Maia's estimate where too few games reach a position to judge by its counts", async () => {
     // Picked two plies earlier, the walk meets 4.Nxc6, whose replies no game counts.
     const before = PICK.slice(0, -2);
-    expect(await exitsOf(exitLesson(), hosts(), [before], asking)).toEqual([]);
+    expect(await exitsOf(exitLesson(), hosts(), [before])).toEqual([]);
     // Maia plays it every time, and past it, where the games along the way are too few too, 5.d3 60% of the time.
     const estimates: Record<string, Replies> = {
       [reached(OPENING.split(' ').slice(0, -2).join(' ')).key]: maiaReplies({ [PICK.at(-2)!]: 1 }),
@@ -119,7 +113,7 @@ describe('exitsOf', () => {
       ...known,
       estimate: (spot) => estimates[spot.key] ?? known.estimate(spot),
     };
-    expect(await exitsOf(exitLesson(), hosts([], maia), [before], asking)).toEqual([
+    expect(await exitsOf(exitLesson(), hosts([], maia), [before])).toEqual([
       { line: reached(`${OPENING} d3`).line, reach: 0.6 },
     ]);
   });
@@ -133,7 +127,7 @@ describe('exitsOf', () => {
           ? maiaReplies({ [PICK.at(-2)!]: 0.01, [uciOf('e4 e5 Nf3 Nf6 Nxe5 Nc6 d4')]: 0.99 })
           : known.estimate(spot),
     };
-    expect(await exitsOf(exitLesson(), hosts([], few), [PICK.slice(0, -2)], asking)).toEqual([
+    expect(await exitsOf(exitLesson(), hosts([], few), [PICK.slice(0, -2)])).toEqual([
       { line: reached('e4 e5 Nf3 Nf6 Nxe5 Nc6 d4').line, reach: 0.99 },
     ]);
   });
@@ -174,7 +168,7 @@ describe('exitsOf', () => {
         ),
     };
     const picks = [reached('Nf3').line, reached('d4').line];
-    expect(await exitsOf(lesson, [fakeHost(answers)], picks, asking)).toEqual([]);
+    expect(await exitsOf(lesson, [fakeHost(answers)], picks)).toEqual([]);
   });
 
   it('keeps the share a band was asked for, and the first line, when a later move order walks an exit again', async () => {
@@ -205,7 +199,7 @@ describe('exitsOf', () => {
       'Nf3 g6 g3': { Nf6: 1000 },
       [exit]: { Bg7: 500, d5: 500 },
     });
-    const exits = await exitsOf(lesson, [fakeHost(first), fakeHost(second)], [[]], asking);
+    const exits = await exitsOf(lesson, [fakeHost(first), fakeHost(second)], [[]]);
     const d5 = exits.find(({ line }) => line.at(-1) === uciOf(`${exit} d5`));
     // By the first move order the walk met, 1...g6.
     expect(d5?.line).toEqual(reached('Nf3 g6 g3 Nf6 Bg2 d5').line);
@@ -229,7 +223,7 @@ describe('exitsOf', () => {
       'Nf3 Nf6 g3': { g6: 500, d6: 500 },
       'Nf3 g6 g3': { Nf6: 1000 },
     });
-    expect(await exitsOf(lesson, [fakeHost(answers)], [[]], asking)).toEqual([]);
+    expect(await exitsOf(lesson, [fakeHost(answers)], [[]])).toEqual([]);
   });
 
   it('walks on past a move into a position only a guide line nobody plays reaches', async () => {
@@ -251,7 +245,7 @@ describe('exitsOf', () => {
       'Nf3 g6 g3': { Bg7: 1000 },
       'Nf3 Nf6 g3 g6 Bg2': { Bg7: 500, d5: 500 },
     });
-    const exits = await exitsOf(lesson, [fakeHost(answers)], [[]], asking);
+    const exits = await exitsOf(lesson, [fakeHost(answers)], [[]]);
     expect(exits.map(({ line }) => line)).toEqual([
       reached('Nf3 g6 g3 Bg7').line,
       reached('Nf3 Nf6 g3 g6 Bg2 d5').line,
@@ -275,7 +269,7 @@ describe('exitsOf', () => {
       'Nf3 g6 g3': { Bg7: 500, d5: 500 },
     });
     const picks = [reached('Nf3 Nf6 g3').line, reached('Nf3 g6 g3').line];
-    const exits = await exitsOf(lesson, [fakeHost(answers)], picks, asking);
+    const exits = await exitsOf(lesson, [fakeHost(answers)], picks);
     expect(exits.map(({ line }) => line)).toEqual([reached('Nf3 Nf6 g3 d5').line]);
     expect(exits[0].reach).toBeCloseTo(0.99 * 0.2);
   });
@@ -299,24 +293,133 @@ describe('exitsOf', () => {
       'Nf3 d5 d4': { Nf6: 1000 },
       'Nf3 d5 g3 Nf6 d4': { Bg4: 500, e6: 500 },
     });
-    const exits = await exitsOf(lesson, [fakeHost(answers)], [[]], asking);
+    const exits = await exitsOf(lesson, [fakeHost(answers)], [[]]);
     expect(exits.map(({ reach }) => reach)).toEqual([0.5]);
   });
 
   it('asks nothing before where the lesson is picked', async () => {
     const heard: Request[] = [];
-    await exitsOf(exitLesson(), hosts(heard), [PICK], asking);
+    await exitsOf(exitLesson(), hosts(heard), [PICK]);
     expect(new Set(heard.map(({ kind, spot }) => `${kind} ${spot.key}`))).toEqual(
       new Set([`replies ${reached(OPENING).key}`]),
     );
   });
 });
 
-describe('exitSetups', () => {
+describe('setupSources', () => {
+  /** White's guide 1.Nf3 {d5, Nf6}: 2.g3 after 1...d5 (then 2...Nf6 3.Bg2), or 2.c4 after 1...Nf6. */
+  const guide = () =>
+    lessonFrom([
+      ['', 'Nf3', true],
+      ['Nf3', 'Nf6'],
+      ['Nf3', 'd5'],
+      ['Nf3 Nf6', 'c4', true],
+      ['Nf3 d5', 'g3', true],
+      ['Nf3 d5 g3', 'Nf6'],
+      ['Nf3 d5 g3 Nf6', 'Bg2', true],
+    ]);
+  const ordered = async (lesson: Lesson, on: readonly FinderHost[], picks: Sources[2] = [[]]) =>
+    (await setupSources(lesson, on, picks)).map(({ from, line, reach }) => [
+      from,
+      line.join(' '),
+      Number(reach.toFixed(4)),
+    ]);
+  const line = (sans: string) => reached(sans).line.join(' ');
+
+  it('puts book moves and exits in one order, most reached first', async () => {
+    const games = counted({
+      Nf3: { d5: 700, Nf6: 100, c5: 200 },
+      'Nf3 d5 g3': { Nf6: 600, c6: 400 },
+    });
+    expect(await ordered(guide(), [fakeHost(games)])).toEqual([
+      ['book', line('Nf3'), 1],
+      ['book', line('Nf3 d5 g3'), 0.7],
+      // Two moves deeper than 2.c4, but four times as many games get there.
+      ['book', line('Nf3 d5 g3 Nf6 Bg2'), 0.42],
+      ['exit', line('Nf3 d5 g3 c6'), 0.28],
+      ['exit', line('Nf3 c5'), 0.2],
+      ['book', line('Nf3 Nf6 c4'), 0.1],
+    ]);
+  });
+
+  it('counts a source by the band that reaches it most', async () => {
+    const band = (d5: number) => fakeHost(counted({ Nf3: { d5, Nf6: 1000 - d5 } }));
+    const reaches = await ordered(guide(), [band(900), band(300)]);
+    expect(reaches).toContainEqual(['book', line('Nf3 d5 g3'), 0.9]);
+    expect(reaches).toContainEqual(['book', line('Nf3 Nf6 c4'), 0.7]);
+  });
+
+  it('puts the more common way into a position first where two book moves enter it', async () => {
+    // 1.Nf3 d5 2.g3 Nf6 3.d4 and 1.Nf3 Nf6 2.d4 d5 3.g3 meet, and 90% of games come by 1...Nf6.
+    const lesson = lessonFrom([
+      ['', 'Nf3', true],
+      ['Nf3', 'd5'],
+      ['Nf3', 'Nf6'],
+      ['Nf3 d5', 'g3', true],
+      ['Nf3 Nf6', 'd4', true],
+      ['Nf3 d5 g3', 'Nf6'],
+      ['Nf3 Nf6 d4', 'd5'],
+      ['Nf3 d5 g3 Nf6', 'd4', true],
+      ['Nf3 Nf6 d4 d5', 'g3', true],
+    ]);
+    const games = counted({
+      Nf3: { d5: 100, Nf6: 900 },
+      'Nf3 d5 g3': { Nf6: 1000 },
+      'Nf3 Nf6 d4': { d5: 1000 },
+    });
+    expect((await ordered(lesson, [fakeHost(games)])).slice(-2)).toEqual([
+      ['book', line('Nf3 d5 g3'), 0.1],
+      ['book', line('Nf3 d5 g3 Nf6 d4'), 0.1],
+    ]);
+    expect(await ordered(lesson, [fakeHost(games)])).toContainEqual([
+      'book',
+      line('Nf3 Nf6 d4 d5 g3'),
+      0.9,
+    ]);
+  });
+
+  it("takes Maia's share of the only reply listed where too few games count it, not a whole one", async () => {
+    // After 2.g3 the guide lists only 2...Nf6, and no games are counted there.
+    const uncounted: Answers = {
+      ...counted({ Nf3: { d5: 500, Nf6: 500 } }),
+      estimate: ({ key }) =>
+        maiaReplies(key === reached('Nf3 d5 g3').key ? { [uciOf('Nf3 d5 g3 Nf6')]: 0.3 } : {}),
+    };
+    expect(await ordered(guide(), [fakeHost(uncounted)])).toContainEqual([
+      'book',
+      line('Nf3 d5 g3 Nf6 Bg2'),
+      0.15,
+    ]);
+  });
+
+  it('goes nearest the start first, then by line, where as many games get there', async () => {
+    const none = fakeHost(counted({}));
+    // Nobody is seen to answer 1.Nf3, so nothing past it is reached.
+    expect(await ordered(guide(), [none])).toEqual([
+      ['book', line('Nf3'), 1],
+      ['book', line('Nf3 d5 g3'), 0],
+      ['book', line('Nf3 Nf6 c4'), 0],
+      ['book', line('Nf3 d5 g3 Nf6 Bg2'), 0],
+    ]);
+  });
+
+  it('counts the book moves before the picks part as reached by every game', async () => {
+    const games = counted({ 'Nf3 d5 g3': { Nf6: 600, c6: 400 } });
+    // Picked by 2...Nf6 or 2...c6 after 1.Nf3 d5 2.g3: 1.Nf3 and 2.g3 come before.
+    const picks = ['Nf3 d5 g3 Nf6', 'Nf3 d5 g3 c6'].map((sans) => reached(sans).line);
+    expect(await ordered(guide(), [fakeHost(games)], picks)).toEqual([
+      ['book', line('Nf3'), 1],
+      ['book', line('Nf3 d5 g3'), 1],
+      ['book', line('Nf3 d5 g3 Nf6 Bg2'), 0.6],
+      ['book', line('Nf3 Nf6 c4'), 0],
+    ]);
+  });
+});
+
+describe('the set-up step past an exit', () => {
   it('measures the set-ups past an exit as the guide step measures a book move', async () => {
     const lesson = exitLesson();
-    const { setups, exits, skipped, asked } = await exitSetups(lesson, hosts(), { picks: [PICK] });
-    expect(exits.map(({ line }) => line)).toEqual([reached(`${OPENING} d3`).line]);
+    const { setups, skipped, asked } = await setupStep(lesson, hosts(), [PICK]);
     expect(skipped).toEqual([]);
     expect(asked).toBeGreaterThan(0);
     // 5...Bc5 sets up 6.Bg5?, which 30% of the first band's games play.
@@ -334,7 +437,7 @@ describe('exitSetups', () => {
 
   it('writes only the trap lines: the exit, and our moves to the set-up booked as found', async () => {
     const lesson = exitLesson();
-    const { setups, bestPlay } = await exitSetups(lesson, hosts(), { picks: [PICK] });
+    const { setups, bestPlay } = await setupStep(lesson, hosts(), [PICK]);
     const written = writeSetups(lesson, setups, bestPlay);
     const exit = written.positions[reached(OPENING).key].moves;
     expect(exit.map(({ uci, book }) => [uci, !!book])).toEqual([
@@ -354,29 +457,13 @@ describe('exitSetups', () => {
   });
 
   it('measures the same with scouts, which ask ahead in every band', async () => {
-    const alone = await exitSetups(exitLesson(), hosts(), { picks: [PICK] });
+    const alone = await setupStep(exitLesson(), hosts(), [PICK]);
     const scouted: Request[] = [];
-    const withScouts = await exitSetups(exitLesson(), hosts(), {
-      picks: [PICK],
+    const withScouts = await setupStep(exitLesson(), hosts(), [PICK], {
       scouts: () => hosts(scouted),
     });
     expect(withScouts).toEqual(alone);
     // The scouts asked for the estimate past the exit before the measure did.
     expect(scouted.some(({ kind }) => kind === 'sketch')).toBe(true);
-  });
-
-  it('counts every lichess reply and full search it asks for, the walk to the exits too', async () => {
-    const heard: Request[] = [];
-    const { asked } = await exitSetups(exitLesson(), hosts(heard), { picks: [PICK] });
-    expect(asked).toBe(heard.filter(({ kind }) => kind === 'replies' || kind === 'full').length);
-  });
-
-  it('skips a set-up already measured, and the exits past its budget', async () => {
-    const lesson = exitLesson();
-    const known = new Set([reached(`${OPENING} d3 Bc5`).key]);
-    expect((await exitSetups(lesson, hosts(), { picks: [PICK], known })).setups).toEqual([]);
-    const spent = await exitSetups(lesson, hosts(), { picks: [PICK], budget: 0 });
-    expect(spent.setups).toEqual([]);
-    expect(spent.skipped).toEqual([reached(`${OPENING} d3`).line]);
   });
 });

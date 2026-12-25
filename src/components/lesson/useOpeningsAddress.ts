@@ -2,34 +2,14 @@ import { useLocalSearchParams, useRoute, useRouter } from 'expo-router';
 import { useNavigationState } from 'expo-router/react-navigation';
 
 import type { BackStep } from '@/components/BackButton';
-import type { OriginParams } from '@/review/address';
-
-/**
- * An address's params, as the URL has them: a lesson's id, and a variation to
- * open or moves to start from, maybe shown at an earlier move and, at the
- * start, from a side, and maybe played elsewhere (`positionHref`). A type, as
- * `useLocalSearchParams` takes no interface.
- */
-export type OpeningsParams = OriginParams & {
-  readonly id?: string;
-  readonly variation?: string;
-  /** The moves (UCI, separated by spaces) the game starts having played: "Play on from here". */
-  readonly moves?: string;
-  /** The move of `moves` the game is shown at, when not their last: a shared position. */
-  readonly ply?: string;
-  /** The side the game is played from, at the start (a lesson's address has its own). */
-  readonly side?: string;
-  /**
-   * The opportunity the learner opened from the list (its row's `next`
-   * position key), with `moves` the game it shows: Back returns to the game before it.
-   */
-  readonly opportunity?: string;
-};
+import { firstParams, type RawParams } from '@/components/searchParams';
+import { useSavedSetup } from '@/resources/savedSetups';
+import { OPENINGS_PARAMS, type OpeningsParams, readOpportunity } from '@/review/address';
 
 /** A route as far as the address needs it. */
 interface Route {
   readonly key?: string;
-  readonly params?: OpeningsParams;
+  readonly params?: RawParams<keyof OpeningsParams>;
   readonly state?: Routes;
 }
 
@@ -62,27 +42,38 @@ export function focusedRoute(root: Routes, key: string): Route | undefined {
  * own: the layout's (`useLocalSearchParams`) keep the first address's lesson
  * after a replace to `/`. Before the navigator has state (the first render,
  * and the static export) they come from the URL.
+ *
+ * At the start, an opportunity with no entry under it is a saved one, until
+ * it is forgotten, or none: the finder's there are kept nowhere, so a reload
+ * leaves none to open.
  */
 export function useOpeningsAddress() {
   const { key } = useRoute();
   const route = useNavigationState((root) => focusedRoute(root, key));
-  const url = useLocalSearchParams<OpeningsParams>();
-  const {
-    id,
-    variation,
-    moves,
-    ply,
-    side,
-    opportunity,
-    white,
-    black,
-    from,
-    result,
-  }: OpeningsParams = route ? (route.params ?? {}) : url;
+  const opened = useOpenedOver();
+  const url = useLocalSearchParams();
+  const params = firstParams(OPENINGS_PARAMS, route ? (route.params ?? {}) : url);
+  const { id, opportunity } = params;
+  const at = opportunity === undefined ? undefined : readOpportunity(opportunity);
+  const named = at?.from === 'saved' ? at : undefined;
+  const save = useSavedSetup(named);
+  // Kept while the device hasn't answered.
+  const opens = id !== undefined || opened || (named && save !== null);
   return {
     entry: route?.key,
-    params: { id, variation, moves, ply, side, opportunity, white, black, from, result },
+    params: { ...params, opportunity: opens ? opportunity : undefined },
   };
+}
+
+/** Whether the focused route is an opportunity's with an entry under it, the game it was opened from. */
+function useOpenedOver(): boolean {
+  const { key } = useRoute();
+  return useNavigationState((root) => {
+    const own = childState(root, key);
+    if (!own) return false;
+    const at = focusedAt(own);
+    return at > 0 && own.routes[at].params?.opportunity !== undefined;
+  });
 }
 
 /**
@@ -95,14 +86,8 @@ export function useOpeningsAddress() {
  * holds no navigator.
  */
 export function useBackFromOpportunity(): BackStep | undefined {
-  const { key } = useRoute();
   const router = useRouter();
-  const opened = useNavigationState((root) => {
-    const own = childState(root, key);
-    if (!own) return false;
-    const at = focusedAt(own);
-    return at > 0 && own.routes[at].params?.opportunity !== undefined;
-  });
+  const opened = useOpenedOver();
   // The router's Back, which pops this navigator's entry, not the layout from the root stack (`useBack`).
   return opened ? { label: 'Back to the game before', onPress: () => router.back() } : undefined;
 }
@@ -116,4 +101,13 @@ export function useCloseOpportunity(): () => void {
   const router = useRouter();
   const back = useBackFromOpportunity();
   return back?.onPress ?? (() => router.setParams({ opportunity: undefined }));
+}
+
+/**
+ * Names the opportunity the address opened anew (`opportunityName`), in its
+ * own entry: one found is a saved one once the learner saves it.
+ */
+export function useRenameOpportunity(): (opportunity: string) => void {
+  const router = useRouter();
+  return (opportunity) => router.setParams({ opportunity });
 }

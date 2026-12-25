@@ -3,9 +3,9 @@
  * at, the guide list whose rare rows show, the plies visited (for Next
  * moment), the ply the board has rested on, each moment's tries and answers
  * shown, what the board shows at a moment
- * (`retry.ts`), and the learner's side lines off the game. Everything else
- * the page shows is worked out from these, the moves and the analyses in
- * the store (`review.ts`, `order.ts`, `accuracy.ts`).
+ * (`retry.ts`), and the learner's side lines off the game. From these, the
+ * moves and the analyses in the store, `shown.ts` works out everything else
+ * the page shows, and `order.ts` the next position to search.
  */
 import { clampPly } from '@/game/game';
 import type { PositionKey, Uci } from '@/lesson/lesson';
@@ -20,7 +20,7 @@ export interface ReviewScreen {
   readonly pointed?: Uci;
   /**
    * The position whose guide list shows its rare rows (`Guidance.rare`).
-   * Going to any ply ends it, so each move's list starts with them hidden,
+   * Going to any move ends it, so each move's list starts with them hidden,
    * as the lesson's does.
    */
   readonly rareAt?: PositionKey;
@@ -57,6 +57,13 @@ export interface ReviewScreen {
 /** Which move, from 1, of the side line from `ply` the board shows, when it shows one. */
 export const sideAt = ({ board }: Pick<ReviewScreen, 'board'>) =>
   typeof board === 'object' ? board.side : undefined;
+
+/**
+ * The side line the review offers, its moves off the game's position at `ply`: the one the board
+ * shows, or the one kept from the game's position shown, where the learner can go back onto it.
+ */
+export const offeredLine = (screen: Pick<ReviewScreen, 'ply' | 'board' | 'lines'>) =>
+  !screen.board || sideAt(screen) !== undefined ? screen.lines.get(screen.ply) : undefined;
 
 export type ReviewAction =
   /** Starts the review afresh if `game` is another game than the one reviewed. */
@@ -219,13 +226,10 @@ export function gameBack(state: Pick<ReviewScreen, 'ply' | 'board'>) {
   return state.ply > 0 ? state.ply - 1 : undefined;
 }
 
-/** The board on the `at`th move of the side line from `from`; the row pointed at stops previewing over it. */
+/** The board on the `at`th move of the side line from `from`, with nothing else in its place (`inGame`). */
 const onSide = (state: ReviewScreen, from: number, at: number): ReviewScreen => ({
-  ...state,
-  ply: from,
+  ...inGame(state, from),
   board: { side: at },
-  pointed: undefined,
-  dwelt: undefined,
 });
 
 /**

@@ -31,18 +31,19 @@ import {
   COLORS,
   lineSans,
   numberedLine,
-  parseMoves,
   parsePosition,
   playLine,
 } from '@/game/replay';
 import type { Lesson, Uci } from '@/lesson/lesson';
-import { MAIA_RATINGS } from '@/maia/ratings';
+import { MIN_GAMES } from '@/lesson/share';
+import { RATING_GROUPS } from '@/lichess/explorer';
+import { MAIA_RATINGS, type MaiaRating } from '@/maia/ratings';
 import { byScore, type Find, type FinderResult } from '@/opportunity/finder';
-import { LIMITS, MIN_GAMES } from '@/opportunity/limits';
+import { LIMITS } from '@/opportunity/limits';
 import { keepsGuide } from '@/opportunity/payoff';
 import type { ReplySource } from '@/opportunity/walk';
 
-import { args, flag, numberedAfter, write } from './cli';
+import { numberedAfter, readCommand, runScript, UsageError, write } from './cli';
 import { FIND_BAND, finderHost, lessonStart, positionHost, runFinder } from './finderHost';
 import { refuseLegacyFiles } from './migrateAnswers';
 import { lessonFile } from './paths';
@@ -50,12 +51,11 @@ import { lichessExplorer } from './popularity';
 import { readLessonFile } from './register';
 
 interface Options {
-  readonly band: number;
   readonly top: number;
   readonly out: string | undefined;
 }
 
-async function reportLesson(id: string, { band, top, out }: Options) {
+async function reportLesson(id: string, band: number, { top, out }: Options) {
   refuseLegacyFiles();
   const lesson = readLessonFile(lessonFile(id));
   const host = await finderHost(
@@ -71,9 +71,13 @@ async function reportLesson(id: string, { band, top, out }: Options) {
   }
 }
 
-async function reportFrom(moves: string, side: Color, source: ReplySource, { top, out }: Options) {
+async function reportFrom(
+  line: readonly Uci[],
+  side: Color,
+  source: ReplySource,
+  { top, out }: Options,
+) {
   const start = Chess.default();
-  const line = parseMoves(moves, start);
   const host = await positionHost(source);
   try {
     const result = await runFinder(host, { start: makeFen(start.toSetup()), line, side });
@@ -128,7 +132,7 @@ function findTable(columns: readonly Column[], rows: readonly Find[]): string[] 
 const columnsAndLimits = (lesson: boolean) => [
   `A mistake whose punishment nearly everyone finds (gain under ${points(LIMITS.minGain)}) is no find. Reach: how often games get to a position one move from the cue, where the trap is set up, summed over every move order that does${lesson ? ' (on the guide, only those the guide plays)' : ''}. Share: of those games, how often the opponent plays into the cue (the mistake's share where it is the only way in). Cost: points of expected score (of 100) the mistake gives away. Found: how often players at the cue find a punishing reply. Gain: points a player at the cue scores more by knowing the punishment than by playing as the band does (~: an estimate, its measured replies cover under ${percent(LIMITS.estimateCoverage)} of its games). Score: reach × share × gain, in thousandths, which ranks. End: the punishing side's expected score where Act III ends, following the band's likely replies${lesson ? `; a lesson keeps only finds ending at ${points(LIMITS.keepScore)} or more` : ''}. Holds: the best reply alone keeps the punishing side at least ${points(LIMITS.keepScore)} against best defence; practical: only the band's likely replies get there.`,
   '',
-  `Limits: minGames ${MIN_GAMES}, ${Object.entries(LIMITS)
+  `Limits: minGames ${MIN_GAMES} (src/lesson/share.ts), ${Object.entries(LIMITS)
     .map(([name, value]) => `${name} ${value}`)
     .join(', ')} (src/opportunity/limits.ts).`,
 ];
@@ -281,21 +285,13 @@ const USAGE = [
   '       yarn opportunities --from "<moves>" --side white|black [--band 1400 | --maia 1500] [--top 20] [--out report.md]',
 ].join('\n');
 
-const options: Options = {
-  band: Number(flag('band') ?? FIND_BAND),
-  top: Number(flag('top') ?? 20),
-  out: flag('out'),
-};
-
 /**
- * Where the arguments ask a run from moves to take its replies: Maia at
- * `--maia`'s rating, which can't go with `--band`, else the lichess band.
- * Undefined for a rating Maia doesn't have, or both flags.
+ * Where a run from moves takes its replies: Maia at the rating `maia`, which
+ * can't go with a `band` (undefined for both), else the lichess band.
  */
-function sourceAsked(given: (name: string) => boolean): ReplySource | undefined {
-  if (!given('maia')) return { from: 'lichess', band: options.band };
-  const rating = MAIA_RATINGS.find((maia) => String(maia) === flag('maia'));
-  return rating && !given('band') ? { from: 'maia', rating } : undefined;
+function sourceAsked(band?: number, maia?: MaiaRating): ReplySource | undefined {
+  if (maia === undefined) return { from: 'lichess', band: band ?? FIND_BAND };
+  return band === undefined ? { from: 'maia', rating: maia } : undefined;
 }
 
 /**
@@ -304,22 +300,28 @@ function sourceAsked(given: (name: string) => boolean): ReplySource | undefined 
  * from other moves would write ad-hoc answers into the lesson's committed
  * files, so the two don't mix.)
  */
-function main(): Promise<void> {
-  const [id] = args;
-  const lessonId = id && !id.startsWith('--') ? id : undefined;
-  const given = (name: string) => args.includes(`--${name}`);
-  if (lessonId && !given('from') && !given('side') && !given('maia'))
-    return reportLesson(lessonId, options);
-  const moves = flag('from');
-  const side = COLORS.find((color) => color === flag('side'));
-  const source = sourceAsked(given);
-  if (!lessonId && moves !== undefined && side && source)
-    return reportFrom(moves, side, source, options);
-  console.error(USAGE);
-  process.exit(1);
+async function main() {
+  const {
+    names: [lessonId],
+    flags: { from, side, band, maia, top = 20, out },
+  } = readCommand({
+    usage: USAGE,
+    names: 1,
+    flags: {
+      from: 'moves',
+      side: COLORS,
+      band: RATING_GROUPS,
+      maia: MAIA_RATINGS,
+      top: 'limit',
+      out: 'path',
+    },
+  });
+  if (lessonId && from === undefined && !side && !maia)
+    return reportLesson(lessonId, band ?? FIND_BAND, { top, out });
+  const source = sourceAsked(band, maia);
+  if (!lessonId && from !== undefined && side && source)
+    return reportFrom(from, side, source, { top, out });
+  throw new UsageError(USAGE);
 }
 
-main().catch((error: unknown) => {
-  console.error(error);
-  process.exit(1);
-});
+runScript(main);

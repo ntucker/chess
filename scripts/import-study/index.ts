@@ -6,14 +6,14 @@
  * parse the study → read each chapter's fixed formats → rewrite the comments
  * with AI (./convert) → merge the chapters into one
  * position tree → turn its traps into marked moves (./mistakes) → pick book moves where the guide shows moves but
- * recommends none, and (`engineCheck` in studies.ts) drop what Stockfish
+ * recommends none, and drop what Stockfish
  * contradicts (./engineCheck) → settle each mistake's line (`settleMistakes`) → give notes written on another move order to
  * the position the lesson reaches (./transpositions) → on a recipe that sets
  * `opportunities`, write the opportunity finder's finds into the tree
  * (./finds) → measure every other mark's cost and gains (./finds) → write
- * the set-ups the book moves enter (./guideSetups) and those past where games
- * leave the guide (./exitSetups), on every lesson, and score each position
- * a set-up lies ahead of → pick book moves again past the
+ * the set-ups the book moves enter and those past where games leave the
+ * guide, most reached first (./setupSources, ./guideSetups), on every lesson, and score each
+ * position a set-up lies ahead of → pick book moves again past the
  * replies the finds and set-ups booked → write
  * the idea of each book move nothing explains with AI
  * (./explain) → name and explain each set-up with AI (./explain/setups) → drop variation names no position carries (./emptyVariations)
@@ -103,17 +103,18 @@ import { keepMistakeLines } from '@/lesson/mistakes';
 import { lessonIndex } from '@/lesson/openings';
 import { RATING_BANDS } from '@/lichess/explorer';
 import { maiaForBand } from '@/maia/ratings';
-import { walkTo } from '@/opportunity/walk';
 import { APP_SEARCH } from '@/stockfish/engine';
 
+import { countIn, readCommand, runScript, UsageError } from './cli';
 import { convertChapters, convertReport } from './convert';
 import { claudeCli } from './convert/claude';
 import { withoutEmptyVariations } from './emptyVariations';
-import { engineCheck, ENGINES_OWN, fillBook, sans, type Evaluate } from './engineCheck';
+import { engineCheck, ENGINES_OWN, fillBook, type Evaluate } from './engineCheck';
 import { explainBookMoves, explainCli, explainReport } from './explain';
 import { explainSetups, setupCli, setupsReport } from './explain/setups';
 import { extractChapter } from './extract';
 import { lessonJson } from './lessonJson';
+import { sans } from './lessonWalk';
 import { mergeChapters, numberedChapterName, type ChapterName, type SourceTally } from './merge';
 import {
   buildKeepingMarks,
@@ -133,8 +134,7 @@ import {
 } from './finds';
 import { cpuGate, limitCpu } from './cpuGate';
 import { bandHosts } from './finderHost';
-import { EXIT_BUDGET, exitSetups } from './exitSetups';
-import { boardScores, guideSetups, SETUP_BUDGET } from './guideSetups';
+import { boardScores, measureSources, SETUP_BUDGET, type SetupSource } from './guideSetups';
 import { closeWhileBusy, onWsl } from './idleGate';
 import { lichessFetch } from './lichessFetch';
 import { nodeMaiaShares } from './maia';
@@ -148,6 +148,7 @@ import {
 } from './popularity';
 import { indexedLessons, indexedWith, readLessonFile, registered, writeIndex } from './register';
 import { type Reconsider, reconsiderPage, reconsiderReport, report, sourceReport } from './report';
+import { setupSources } from './setupSources';
 import { nodeStockfish } from './stockfish';
 import { compactStores, LOCAL_STORE_ROOT } from './answerStore';
 import { INDEX_FILE, lessonFile, ROOT } from './paths';
@@ -175,25 +176,20 @@ import { wikibooksPgn } from './wikibooks';
 /** Each lesson's traps that lost their mark or had their verdict corrected, as a page for a person (`reconsiderPage`). */
 const RECONSIDER = join(ROOT, 'scripts/import-study/reconsider');
 const CACHE = process.env.IMPORT_STUDY_CACHE ?? join(ROOT, '.cache/import-study');
-const STUDY_FLAGS = ['--no-model', '--no-popularity'];
-/** The whole number of 1 or more the environment variable `name` sets, else `fallback`; checked before any request, so a bad value stops the run first. */
-function countSetting(name: string, fallback: number): number {
-  const count = Number(process.env[name] ?? fallback);
-  if (!Number.isInteger(count) || count < 1)
-    throw new Error(`${name} must be a whole number of 1 or more, not ${process.env[name]}`);
-  return count;
-}
+/** The count the environment variable `name` sets, else `fallback`; checked before any request, so a bad value stops the run first. */
+const countSetting = (name: string, fallback: number) =>
+  countIn(name, process.env[name] ?? String(fallback));
 /** The engines the set-up step searches on. */
 const ENGINES = countSetting('IMPORT_ENGINES', 1);
-const USAGE = `Usage: yarn import-study <${Object.keys(STUDIES).join('|')}> ${STUDY_FLAGS.map((flag) => `[${flag}]`).join(' ')} | --popularity <lesson file> | --compact; yarn stats [<lesson>...] [--refresh[=<time>]]`;
+const USAGE = `Usage: yarn import-study <${Object.keys(STUDIES).join('|')}> [--no-model] [--no-popularity] | --popularity <lesson file> | --compact; yarn stats [<lesson>...] [--refresh[=<time>]]`;
 
 async function main() {
   refuseLegacyFiles();
   mkdirSync(CACHE, { recursive: true });
   const [first, ...rest] = process.argv.slice(2);
   if (first === '--popularity') {
-    if (rest.length !== 1) throw new Error(USAGE);
-    const file = rest[0];
+    const [file] = readCommand({ usage: USAGE, names: 1, flags: {} }, rest).names;
+    if (!file) throw new UsageError(USAGE);
     const read = readLessonFile(file);
     // A recount updates the counts only: the finds and set-ups measured on the missing answers as no games would stay.
     if (read.popularity?.unanswered)
@@ -205,20 +201,25 @@ async function main() {
     return;
   }
   if (first === '--compact') {
-    if (rest.length) throw new Error(USAGE);
+    readCommand({ usage: USAGE, names: 0, flags: {} }, rest);
     compactStores();
     compactStores(LOCAL_STORE_ROOT);
     return;
   }
   if (first === '--stats') return askStats(rest);
-  const study = Object.hasOwn(STUDIES, first) ? STUDIES[first] : undefined;
-  // An unknown flag must fail rather than be ignored: a mistyped --no-model would call the model for an hour.
-  if (!study || rest.some((flag) => !STUDY_FLAGS.includes(flag))) throw new Error(USAGE);
+  const { names, flags } = readCommand({
+    usage: USAGE,
+    names: 1,
+    known: Object.keys(STUDIES),
+    flags: { 'no-model': 'nothing', 'no-popularity': 'nothing' },
+  });
+  const [name] = names;
+  if (!name) throw new UsageError(USAGE);
   // The import never asks lichess's explorer, so it never waits on it: `yarn stats` does.
   const explorer = lichessExplorer({ asks: 'none' });
-  const counting = !rest.includes('--no-popularity');
-  const built = await buildLesson(study, {
-    callModel: !rest.includes('--no-model'),
+  const counting = !flags['no-popularity'];
+  const built = await buildLesson(STUDIES[name], {
+    callModel: !flags['no-model'],
     counting,
     explorer,
   });
@@ -234,16 +235,20 @@ async function main() {
  * (ISO 8601), which resumes a refresh that stopped.
  */
 async function askStats(args: readonly string[]) {
-  const refresh = args.find((arg) => /^--refresh(=|$)/.test(arg));
-  const ids = args.filter((arg) => arg !== refresh);
-  const time = refresh?.split('=')[1];
-  if (
-    ids.some((id) => !Object.hasOwn(STUDIES, id)) ||
-    (time !== undefined && Number.isNaN(Date.parse(time)))
-  )
-    throw new Error(USAGE);
+  const {
+    names: ids,
+    flags: { refresh },
+  } = readCommand(
+    {
+      usage: USAGE,
+      names: Infinity,
+      known: Object.keys(STUDIES),
+      flags: { refresh: 'maybe time' },
+    },
+    args,
+  );
   // As the store writes times, so they compare as text.
-  const askAgainBefore = refresh && (time ? new Date(time) : new Date()).toISOString();
+  const askAgainBefore = refresh && (refresh === true ? new Date() : refresh).toISOString();
   if (askAgainBefore)
     console.log(
       `refreshing answers from before ${askAgainBefore}; to resume: --refresh=${askAgainBefore}`,
@@ -384,8 +389,8 @@ async function buildWithEngines(
   const stockfish = await nodeStockfish();
   engines.push(stockfish);
   // The app's own search judges the traps and their lines, where the app tells the learner its verdict.
-  const deeper = study.engineCheck ? await nodeStockfish(APP_SEARCH) : undefined;
-  if (deeper) engines.push(deeper);
+  const deeper = await nodeStockfish(APP_SEARCH);
+  engines.push(deeper);
   const engineFile = join(CACHE, `${merged.id}-engine.json`);
   // Why each trap lost its mark, from the build that took it off.
   const reasons = new Map<string, string>();
@@ -393,13 +398,10 @@ async function buildWithEngines(
     const checked = await checkTraps(
       merged,
       keep,
-      { quick: stockfish.evaluate, deeper: deeper?.evaluate },
-      study.engineCheck,
+      { quick: stockfish.evaluate, deeper: deeper.evaluate },
+      study.gambit,
     );
-    for (const { mark, reason } of [
-      ...(checked.engineReport?.marks ?? []),
-      ...checked.settled.unmarked,
-    ])
+    for (const { mark, reason } of [...checked.engineReport.marks, ...checked.settled.unmarked])
       if (reason) reasons.set(mark, reason);
     return checked;
   });
@@ -410,12 +412,10 @@ async function buildWithEngines(
   console.log(
     `book filled: ${booked.length} moves picked where the guide recommended none (${enginesOwn} the engine's own, no guide's), ${ended.length} lines ended where the engine overruled every move and named none (${engineFile})`,
   );
-  if (engineReport) {
-    const { gambits, unbooked, unreachable, cut, dropped, refilled, verdicts } = engineReport;
-    console.log(
-      `engine check: ${verdicts.length} trap verdicts corrected, ${gambits.length} mistakes kept for attack and traps, ${unbooked.length} book moves overruled (${cut.length} cut, the guide's only move; ${refilled.filled.length} picked again among the guide's others, ${refilled.ended.length} ended where it overruled them all and named none), ${unreachable.length} more left unreachable, ${dropped.length} notes dropped`,
-    );
-  }
+  const { gambits, unbooked, unreachable, cut, dropped, refilled, verdicts } = engineReport;
+  console.log(
+    `engine check: ${verdicts.length} trap verdicts corrected, ${gambits.length} mistakes kept for attack and traps, ${unbooked.length} book moves overruled (${cut.length} cut, the guide's only move; ${refilled.filled.length} picked again among the guide's others, ${refilled.ended.length} ended where it overruled them all and named none), ${unreachable.length} more left unreachable, ${dropped.length} notes dropped`,
+  );
   const { changed } = settled;
   // Each trap that lost its mark, with the guide that draws it, for a person to reconsider. The
   // tallies hold the very notes each source gave, which the traps carry on.
@@ -461,7 +461,7 @@ async function buildWithEngines(
     const cheap = measures.filter(({ cost }) => cost < MISTAKE_LOSS).length;
     console.log(`marks measured: ${measures.length}, ${cheap} cheaper than a mistake`);
   }
-  // The set-ups the book moves enter, measured in every band like the finds.
+  // The set-ups the book moves and the exits lead to, measured in every band like the finds.
   if (counting) {
     // The guide's moves past each set-up are picked by their counts, as the finds' are.
     const counted = await addPopularity(lesson, explorer.ask, sourcesOf(explorer));
@@ -471,19 +471,16 @@ async function buildWithEngines(
       const picks = lessonIndex(indexedWith(INDEX_FILE, counted))[lesson.id].lines.map(
         ({ moves }) => moves,
       );
-      const found = await guideSetups(counted, hosts, { scouts });
-      const known = new Set(found.setups.map(({ line }) => walkTo(lesson.start, line)!.key));
-      const past = await exitSetups(counted, hosts, { picks, known, scouts });
-      // In one call, so each set-up is judged against the lesson as given.
-      lesson = writeSetups(lesson, [...found.setups, ...past.setups], {
-        ...found.bestPlay,
-        ...past.bestPlay,
-      });
+      const sources = await setupSources(counted, hosts, picks);
+      const found = await measureSources(counted, sources, hosts, { scouts });
+      lesson = writeSetups(lesson, found.setups, found.bestPlay);
+      const measured = sources.slice(0, sources.length - found.skipped.length);
+      const tally = (of: readonly SetupSource[]) => {
+        const book = of.filter(({ from }) => from === 'book').length;
+        return `${book} book moves and ${of.length - book} exits`;
+      };
       console.log(
-        `set-ups: ${found.setups.length} written: ${found.setups.map(({ line }) => sans(lesson, line)).join('; ') || 'none'}; ${found.asked} answers asked, ${found.skipped.length} book moves left unmeasured past the budget of ${SETUP_BUDGET}; ${found.differing} band choices off the stored lines`,
-      );
-      console.log(
-        `set-ups past the exits: ${past.setups.length} written from ${past.exits.length} exits: ${past.setups.map(({ line }) => sans(lesson, line)).join('; ') || 'none'}; ${past.asked} answers asked, ${past.skipped.length} exits left unmeasured past the budget of ${EXIT_BUDGET}; ${past.differing} band choices off the stored lines`,
+        `set-ups: ${found.setups.length} written from ${tally(measured)}: ${found.setups.map(({ line }) => sans(lesson, line)).join('; ') || 'none'}; ${found.asked} answers asked, ${tally(found.skipped)} left unmeasured past the budget of ${SETUP_BUDGET}; ${found.differing} band choices off the stored lines`,
       );
       // Any band's host will do: the bands share their searches.
       const boards = await boardScores(lesson, hosts[0]);
@@ -526,7 +523,7 @@ async function buildWithEngines(
     lesson = await addPathCounts(lesson, finds, explorer.ask);
     lesson = await withPopularity(lesson, explorer);
   }
-  return { lesson, chapters, extracted, unmarked, verdicts: engineReport?.verdicts ?? [] };
+  return { lesson, chapters, extracted, unmarked, verdicts };
 }
 
 /** Writes the lesson `buildLesson` built, its reconsider page, registry entry and index line. */
@@ -557,29 +554,24 @@ function writeBuilt({
 
 /**
  * `merged` with its traps marked (only those `keep` names, if given), its book
- * filled, checked with Stockfish where `engine` is given, and its marks settled.
+ * filled, checked with Stockfish (as a `gambit`'s, if it is one), and its marks settled.
  */
 async function checkTraps(
   merged: StudyLesson,
   keep: ReadonlySet<string> | undefined,
-  { quick: evaluate, deeper }: { readonly quick: Evaluate; readonly deeper?: Evaluate },
-  engine: (typeof STUDIES)[string]['engineCheck'],
+  { quick: evaluate, deeper }: { readonly quick: Evaluate; readonly deeper: Evaluate },
+  gambit?: boolean,
 ) {
   const marked = markMistakes(merged, keep);
   const filled = await fillBook(marked.lesson, evaluate);
-  const checked = engine
-    ? await engineCheck(filled.lesson, evaluate, {
-        gambit: engine === 'gambit',
-        deeper,
-      })
-    : undefined;
-  const settled = settleMistakes(checked?.lesson ?? filled.lesson, marked.traps);
+  const checked = await engineCheck(filled.lesson, evaluate, { gambit, deeper });
+  const settled = settleMistakes(checked.lesson, marked.traps);
   return {
     lesson: settled.lesson,
     tried: markIds(marked.lesson),
     traps: marked.traps,
     filled,
-    engineReport: checked?.report,
+    engineReport: checked.report,
     settled,
   };
 }
@@ -730,7 +722,4 @@ async function wikibooksPage(title: string): Promise<string | undefined> {
   return readFileSync(file, 'utf8') || undefined;
 }
 
-main().catch((error: unknown) => {
-  console.error(error);
-  process.exit(1);
-});
+runScript(main);

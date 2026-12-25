@@ -1,41 +1,47 @@
-import { useController } from '@data-client/react';
-import { useEffect, useMemo, useState } from 'react';
+import { useController, useDLE } from '@data-client/react';
+import { use, useEffect, useMemo, useState } from 'react';
 
 import type { IconAction } from '@/components/IconActions';
-import { guideWalk, sourceWalk } from '@/lesson/guideWalk';
-import type { Lesson, PositionKey, Uci } from '@/lesson/lesson';
+import { keyTurn } from '@/game/replay';
+import { guideWalk, sourceWalk, treeOf } from '@/lesson/guideWalk';
+import type { Lesson, Uci } from '@/lesson/lesson';
+import { lessonsAfter, openingsId, openingsLesson } from '@/lesson/openings';
 import { guideSetup, type OpportunityGuide, opportunityGuide } from '@/lesson/opportunityGuide';
-import { type SavedSetup, savedGuide, savedKey, withMeasure } from '@/opportunity/saved';
+import { type SavedSetup, savedGuide, savedKey, sourceId, withMeasure } from '@/opportunity/saved';
 import { type SetupMeasureRun, useSetupMeasure } from '@/opportunity/useFinder';
 import type { ReplySource } from '@/opportunity/walk';
-import { keepMeasure } from '@/resources/savedSetups';
+import { getLesson, isLessonId, type LessonId, LessonIndexContext } from '@/resources/lesson';
+import { keepMeasure, saveSetup, unsaveSetup, useSavedSetup } from '@/resources/savedSetups';
+import { type OpportunityName, opportunityName, readOpportunity } from '@/review/address';
 
 import { type MeterValues, setupMeters } from './OpportunityMeters';
 import { forgetAction, saveAction } from './bookmark';
-import type { FinderProps, SavedProps } from './OpportunityList';
+import type { FinderProps } from './OpportunityList';
 
 interface Input {
-  /** The lesson's id, under which its set-ups are saved. */
-  readonly id: string | undefined;
-  /** The lesson as shipped: its own set-ups' guides read its counts. */
-  readonly picked: Lesson | undefined;
-  /** The set-up the address opened (`opportunityHref`), its position's key. */
-  readonly opened: PositionKey | undefined;
+  /** The lesson's id, under which its set-ups are saved: none before one is picked. */
+  readonly id: LessonId | undefined;
+  /** The lesson as shipped, or the openings before one is picked: its own set-ups' guides read its counts. */
+  readonly shipped: Lesson;
+  /** The set-up the address opened, by name (`opportunityName`). */
+  readonly opened: string | undefined;
+  /** Names it anew in the address, once saved or forgotten. */
+  readonly onRename: (opened: string) => void;
+  /** The set-ups the learner saved in this lesson. */
+  readonly saved: readonly SavedSetup[];
   /** The opponent's band in the lesson's counts. */
   readonly band: number | undefined;
   /** The board's moves from the start, which a lesson set-up's meters count from (`guideSetup`). */
   readonly board: readonly Uci[];
-  /** The learner's saved set-ups on this lesson, and forgetting one. */
-  readonly saved: SavedProps;
-  /** The set-up estimate's set-ups on this lesson, which open too, and saving one. */
-  readonly finder: Pick<FinderProps, 'found' | 'onSave'>;
+  /** The set-up estimate's set-ups on this lesson, which open too. */
+  readonly found: FinderProps['found'];
 }
 
 /** An opened set-up's guide, what its header shows, and how its measure is going. */
 export interface OpenedSetup {
   readonly guide: OpportunityGuide;
   readonly meters: MeterValues;
-  /** Saves or forgets it; none for a lesson's own set-up the learner hasn't saved. */
+  /** Saves or forgets it; none for a lesson's own set-up the learner hasn't saved, or a found one before a lesson is picked. */
   readonly bookmark?: IconAction;
   /** Its measure, while it runs or stopped short: a lesson's and a measured save's need none. */
   readonly measure?: Pick<SetupMeasureRun, 'running' | 'retry'>;
@@ -47,75 +53,153 @@ export interface OpenedSetup {
 
 /**
  * The set-up the address opened (`opened`), as its guide: the lesson's own,
- * from its stored lines (`opportunityGuide`); else a saved one's, else one
- * the set-up estimate found, from that set-up's lines (`savedGuide`). One
+ * from its stored lines (`opportunityGuide`), or a saved one's or one the
+ * set-up estimate found, from that set-up's lines (`savedGuide`). One
  * saved measured opens at once. Any other is measured (`useSetupMeasure`)
  * while the screen is in front, its lines filling in as Stockfish searches;
  * a saved one's measure, once whole, is kept on the device (`keepMeasure`),
  * so it is measured once. Practice plays its walk once its lines are whole.
- * None where the key is none of these: the list shows.
+ * None where the name is none of these: the list shows.
  */
 export function useOpenedSetup({
   id,
-  picked,
+  shipped,
   opened,
+  onRename,
+  saved,
   band,
   board,
-  saved,
-  finder,
+  found,
 }: Input): OpenedSetup | undefined {
   const ctrl = useController();
-  const lessonGuide =
-    picked && opened !== undefined ? opportunityGuide(picked, opened, band) : undefined;
-  const at = (setups: readonly SavedSetup[]) =>
-    opened === undefined ? undefined : setups.find((setup) => savedKey(setup) === opened);
-  const savedOne = at(saved.setups);
-  // A finder's set-up stays open while its run sharpens, even once the run no longer lists it.
-  const finderOne = at(finder.found);
-  const [lastFound, setLastFound] = useState<{
-    readonly id?: string;
-    readonly setup: SavedSetup;
-  }>();
-  if (finderOne && finderOne !== lastFound?.setup) setLastFound({ id, setup: finderOne });
-  // Only in the lesson it was found in, at the key it was found at.
-  const remembered =
-    lastFound && lastFound.id === id && savedKey(lastFound.setup) === opened
-      ? lastFound.setup
-      : undefined;
-  const foundOne = finderOne ?? remembered;
-  const seed = lessonGuide ? undefined : (savedOne ?? foundOne);
-  const side = picked?.side;
-  const measuring = !!seed && !seed.measured && !!side;
+  const at = opened === undefined ? undefined : readOpportunity(opened);
+  const seed = useLearnersSetup({ id, shipped, at, found });
+  const { home, loading } = useHome(shipped, seed && at);
+  const measuring = !!seed && !seed.measured;
   const { setup, walked, running, retry } = useSetupMeasure(
-    measuring ? { line: seed.line, side, source: seed.source, lesson: picked } : undefined,
+    measuring && !loading
+      ? {
+          line: seed.line,
+          side: shipped.side,
+          source: seed.source,
+          lesson: home ?? shipped,
+        }
+      : undefined,
   );
   const shown = useMemo(() => seed && withMeasure(seed, { setup, walked }), [seed, setup, walked]);
 
-  // A saved set-up's whole measure is kept, in place of the unmeasured save.
+  // A saved set-up's whole measure is kept, in place of the unmeasured save, where it read its
+  // lesson's guide.
+  const keepIn = at?.from === 'saved' && measuring && home ? at.lesson : undefined;
   useEffect(() => {
-    if (!id || !savedOne || savedOne.measured || !shown?.measured) return;
-    void ctrl.fetch(keepMeasure, { lesson: id, measured: shown });
-  }, [ctrl, id, savedOne, shown]);
+    if (keepIn && shown?.measured) {
+      void ctrl.fetch(keepMeasure, { lesson: keepIn, measured: shown });
+    }
+  }, [ctrl, keepIn, shown]);
 
-  if (!id || opened === undefined) return undefined;
-  const onUnsave = () => saved.onUnsave(opened);
-  if (lessonGuide && picked) {
-    return {
-      guide: lessonGuide,
-      meters: setupMeters(guideSetup(picked, band, board, lessonGuide)),
-      bookmark: savedOne ? forgetAction(onUnsave) : undefined,
-      walk: guideWalk(picked, lessonGuide),
-    };
+  // Its walk keeps the book moves of the lesson it opened with until it closes, though saving it
+  // changes `home`: others would restart the run, and end at other lines.
+  const lines = shown?.measured ? treeOf(savedGuide(shown)) : undefined;
+  const [held, setHeld] = useState<{ readonly lines: string; readonly home?: Lesson }>();
+  const holds = lines !== undefined && held?.lines === lines;
+  const walkHome = holds ? held.home : home;
+  const walkable = lines !== undefined && (holds || !loading);
+  if (walkable && !holds) setHeld({ lines, home });
+  else if (!shown && held) setHeld(undefined);
+
+  if (!at) return undefined;
+  const { key } = at;
+  const forget = (lesson: string) => void ctrl.fetch(unsaveSetup, { lesson, key });
+  if (!at.from) {
+    const guide = opportunityGuide(shipped, key, band);
+    return (
+      guide && {
+        guide,
+        meters: setupMeters(guideSetup(shipped, band, board, guide)),
+        bookmark:
+          id && saved.some((save) => savedKey(save) === key)
+            ? forgetAction(() => forget(id))
+            : undefined,
+        walk: guideWalk(shipped, guide),
+      }
+    );
   }
-  if (!shown || !picked) return undefined;
+  if (!shown) return undefined;
   const guide = savedGuide(shown);
+  const save =
+    id &&
+    (async (setup: SavedSetup) => {
+      await ctrl.fetch(saveSetup, { lesson: id, setup });
+      onRename(opportunityName({ key, from: 'saved', lesson: id }));
+    });
+  const unsave = () => {
+    // One the finder still lists stays open as found, to save again.
+    const listed = found.some(
+      (each) => savedKey(each) === key && sourceId(each.source) === sourceId(shown.source),
+    );
+    if (listed) onRename(opportunityName({ key, from: 'found', lesson: shipped.id }));
+    forget(at.lesson);
+  };
   return {
     guide,
     meters: { reach: shown.reach, share: shown.trapped, gain: shown.gain },
-    bookmark: savedOne ? forgetAction(onUnsave) : saveAction(() => finder.onSave(shown)),
-    measure: measuring ? { running, retry } : undefined,
+    bookmark: at.from === 'saved' ? forgetAction(unsave) : saveAction(save, shown),
+    measure: measuring ? { running: running || loading, retry } : undefined,
     // A walk filling in would restart the run at each new line.
-    walk: shown.measured ? sourceWalk(picked, guide) : undefined,
+    walk: walkable ? sourceWalk(shipped, guide, walkHome) : undefined,
     source: shown.source,
   };
+}
+
+/**
+ * The lesson the opportunity `at` was saved or found in, whose guide its
+ * measure reads and whose book moves its walk keeps, wherever its guide is
+ * open: `shipped`, the openings, or else a lesson that loads. None where its
+ * file fails to, or the app no longer has it.
+ */
+function useHome(shipped: Lesson, at: OpportunityName | undefined) {
+  const index = use(LessonIndexContext);
+  const name = at?.from && at.lesson;
+  const other = name && name !== shipped.id && isLessonId(name) ? name : null;
+  const { data, loading } = useDLE(getLesson, other);
+  const here = name === shipped.id ? shipped : undefined;
+  const openings =
+    name === openingsId(shipped.side) ? openingsLesson(index, shipped.side) : undefined;
+  return { home: data ?? here ?? openings, loading: !!other && loading };
+}
+
+/**
+ * The learner's own set-up that the opportunity `at` names, saved or
+ * found, while the game is where its line leads: in the lesson it names, in
+ * another its line picks or still leads to, or at the start, which leads to
+ * every lesson of its side. In a lesson its line doesn't lead to, it could be
+ * saved as that lesson's.
+ */
+function useLearnersSetup({
+  id,
+  shipped,
+  at,
+  found,
+}: Pick<Input, 'id' | 'shipped' | 'found'> & {
+  readonly at: OpportunityName | undefined;
+}): SavedSetup | undefined {
+  const index = use(LessonIndexContext);
+  const save = useSavedSetup(at?.from === 'saved' ? at : undefined);
+  // What the game had here before it left that lesson, or the finder's run stopped listing it.
+  const [last, setLast] = useState<{ readonly opened: string; readonly setup: SavedSetup }>();
+  // The learner's move enters it: the other side is to move there.
+  if (!at?.from || keyTurn(at.key) === shipped.side) return undefined;
+  const opened = opportunityName(at);
+  const before = last?.opened === opened ? last : undefined;
+  const inIts = at.lesson === shipped.id;
+  const setup =
+    at.from === 'saved'
+      ? save
+      : ((inIts ? found.find((each) => savedKey(each) === at.key) : undefined) ?? before?.setup);
+  if (!setup) return undefined;
+  const leadsHere =
+    inIts || id === undefined || lessonsAfter(index, shipped.side, setup.line).includes(id);
+  if (!leadsHere) return undefined;
+  if (setup !== before?.setup) setLast({ opened, setup });
+  return setup;
 }

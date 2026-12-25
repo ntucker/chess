@@ -1,5 +1,5 @@
 import { AsyncBoundary, useSuspense } from '@data-client/react';
-import { use } from 'react';
+import { use, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { lastMoveBadge, moveArrow } from '@/board/drawing';
@@ -28,9 +28,9 @@ import {
   reviewHref,
 } from '@/review/address';
 import { REVIEW_ENGINE, useReview } from '@/review/useReview';
-import { useLayout } from '@/theme/Narrow';
+import { useFontScale, useLayout } from '@/theme/Narrow';
 
-import { AccuracyMark } from './Accuracy';
+import { accuracyNamed, AccuracyMark } from './Accuracy';
 import { PhoneReview } from './PhoneReview';
 import { ReviewActionBar } from './ReviewActions';
 import { ReviewPanel } from './ReviewPanel';
@@ -152,6 +152,9 @@ function ReviewScreen({
   const sideShown = side?.shown;
   const phone = useLayout() === 'phone';
   const { page, show } = usePages<PhonePage<'review'>>('review', phone);
+  // What the move stepper leaves the learner's bar for its name and accuracy, once it lays out.
+  const [room, setRoom] = useState(Infinity);
+  const named = accuracyNamed(room, useFontScale());
   const scoresheetShown = page === 'scoresheet';
   const { place, eyebrow } = reviewNames(picked?.title);
   const share = reviewHref(moves, learner, lesson, {
@@ -193,8 +196,9 @@ function ReviewScreen({
           player={{
             name: names[learner],
             children: phone ? null : (
-              <AccuracyMark accuracy={review.accuracy[learner]} whose="Your" named />
+              <AccuracyMark accuracy={review.accuracy[learner]} whose="Your" named={named} />
             ),
+            onRoom: setRoom,
           }}
           board={{
             fen: current.fen,
@@ -215,7 +219,7 @@ function ReviewScreen({
           evaluationLine={review.shownLine}
           stepperMiddle={
             <ScoresheetOpener
-              san={sideShown ? sideShown.san : plies[ply].move?.san}
+              san={sideShown ? sideShown.move.san : plies[ply].move?.san}
               ply={steps.ply}
               open={scoresheetShown}
               onToggle={() => show(scoresheetShown ? 'review' : 'scoresheet')}

@@ -55,12 +55,22 @@ export interface Lesson<I = Idea> {
   readonly variations: Readonly<Record<VariationId, Variation>>;
   readonly positions: Readonly<Record<PositionKey, LessonPosition<I>>>;
   /**
-   * The lesson this one is an opened guide's walk of (`guideWalk`,
-   * `sourceWalk`): the walk keeps a position's notes but only the moves on
-   * its lines, so a `MistakeIdea` of its notes may name a mark only this
-   * lesson's tree holds. Only a walk has one, never a lesson file.
+   * What an opened guide's walk (`guideWalk`, `sourceWalk`) is. Only a walk
+   * has one, never a lesson file.
    */
-  readonly walkOf?: Lesson;
+  readonly walk?: {
+    /**
+     * The lesson it was cut from: the walk keeps a position's notes but only
+     * the moves on its lines, so a `MistakeIdea` of its notes may name a mark
+     * only this lesson's tree holds.
+     */
+    readonly of: Lesson;
+    /**
+     * Names its lines: a found set-up's walks in two lessons share one, so a
+     * Practice run goes on where the learner's answer picks the lesson.
+     */
+    readonly id: string;
+  };
 }
 
 export interface LessonSource {
@@ -595,15 +605,26 @@ export interface Structure {
   readonly features: readonly StructureFeature[];
 }
 
+/** The features that name squares, and those that name files. */
+export const SQUARE_FEATURES = [
+  'isolatedPawn',
+  'backwardPawn',
+  'passedPawn',
+  'pawnChain',
+  'weakSquare',
+  'outpost',
+] as const;
+export const FILE_FEATURES = ['doubledPawns', 'openFile', 'halfOpenFile', 'pawnMajority'] as const;
+export type FileFeature = (typeof FILE_FEATURES)[number];
+
 /** The rules for each kind are in ./pawns.ts. */
 export type StructureFeature =
   | {
-      readonly kind:
-        'isolatedPawn' | 'backwardPawn' | 'passedPawn' | 'pawnChain' | 'weakSquare' | 'outpost';
+      readonly kind: (typeof SQUARE_FEATURES)[number];
       readonly squares: readonly SquareName[];
     }
   | {
-      readonly kind: 'doubledPawns' | 'openFile' | 'halfOpenFile' | 'pawnMajority';
+      readonly kind: FileFeature;
       readonly files: readonly FileName[];
     }
   /** A pawn move that strikes at an enemy pawn. */

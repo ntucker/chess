@@ -70,7 +70,10 @@ beforeEach(async () => {
   root = createRoot(host);
   await render();
 });
-afterEach(() => act(() => root.unmount()));
+afterEach(() => {
+  jest.restoreAllMocks();
+  return act(() => root.unmount());
+});
 
 const button = () => host.querySelector<HTMLElement>('[role="button"]')!;
 const press = () => act(async () => button().click());
@@ -125,13 +128,27 @@ describe('LichessAccount', () => {
     expect(button().getAttribute('aria-disabled')).not.toBe('true');
   });
 
-  it('says on the button itself when signing in failed', async () => {
-    mockPrompt.mockResolvedValueOnce({ type: 'error' } as never);
+  it('says on the button itself when signing in failed, and reports why', async () => {
+    const report = jest.spyOn(console, 'error').mockImplementation(() => {});
+    const error = Object.assign(new Error(), { code: 'invalid_scope' });
+    mockPrompt.mockResolvedValueOnce({ type: 'error', error } as never);
     await press();
+    expect(report).toHaveBeenCalledWith(error);
     expect(button().getAttribute('aria-label')).toBe(
       'Signing in with lichess failed. Press to try again.',
     );
     expect(icon()?.dataset.icon).toBe('alert-circle-outline');
     expect(icon()?.dataset.color).toBe(themes.dark.semantic.color.tones.danger.text);
+  });
+
+  it("reads the same after the learner's own no on lichess, with nothing to report", async () => {
+    const report = jest.spyOn(console, 'error').mockImplementation(() => {});
+    const denied = Object.assign(new Error(), { code: 'access_denied' });
+    mockPrompt.mockResolvedValueOnce({ type: 'error', error: denied } as never);
+    await press();
+    expect(button().getAttribute('aria-label')).toBe(
+      'Signing in with lichess failed. Press to try again.',
+    );
+    expect(report).not.toHaveBeenCalled();
   });
 });

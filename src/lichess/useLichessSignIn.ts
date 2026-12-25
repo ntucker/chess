@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { signInLichess } from '@/resources/accounts';
 
 import {
+  ACCESS_DENIED,
   LICHESS_CLIENT_ID,
   LICHESS_DISCOVERY,
   lichessRedirectUri,
@@ -59,6 +60,12 @@ export function useLichessSignIn() {
     }
     try {
       const result = await promptAsync();
+      if (result.type === 'error') {
+        // The learner's own no needs no report.
+        if (result.error?.code !== ACCESS_DENIED) console.error(result.error);
+        setState('failed');
+        return;
+      }
       if (result.type === 'success') {
         await ctrl.fetch(signInLichess, {
           code: result.params.code,
@@ -66,8 +73,9 @@ export function useLichessSignIn() {
           redirectUri: request.redirectUri,
         });
       }
-      setState(result.type === 'error' ? 'failed' : 'idle');
-    } catch {
+      setState('idle');
+    } catch (error) {
+      console.error(error);
       setState('failed');
     }
   };

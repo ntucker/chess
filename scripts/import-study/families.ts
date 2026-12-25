@@ -14,9 +14,10 @@ import { makeFen } from 'chessops/fen';
 
 import { percent } from '@/analysis/quality';
 import { siteUrl } from '@/files/basePath';
-import { type Color, COLORS, parseMoves, playMove, readPositionKey } from '@/game/replay';
+import { type Color, COLORS, playMove, readPositionKey } from '@/game/replay';
 import { type Lesson, type PositionKey, ratingBandIndex, type Uci } from '@/lesson/lesson';
 import { bandLines } from '@/lesson/opportunityGuide';
+import { RATING_GROUPS } from '@/lichess/explorer';
 import {
   answerGroups,
   familiesOf,
@@ -29,10 +30,10 @@ import { findSetups } from '@/opportunity/setups';
 import { walkTo } from '@/opportunity/walk';
 import { positionHref } from '@/review/address';
 
-import { args, flag, numberedAfter, write } from './cli';
-import { startOf } from './engineCheck';
+import { numberedAfter, readCommand, runScript, UsageError, write } from './cli';
 import { FIND_BAND, positionHost, settleFind } from './finderHost';
 import { setupLines } from './guideSetups';
+import { startOf } from './lessonWalk';
 import { lessonFile } from './paths';
 import { readLessonFile } from './register';
 
@@ -49,25 +50,32 @@ interface Source {
 }
 
 async function main() {
-  const lessonId = args[0]?.startsWith('--') ? undefined : args[0];
-  const from = flag('from');
-  const examples = Number(flag('examples') ?? 3);
-  const rating = Number(flag('band') ?? FIND_BAND);
-  const source = lessonId
-    ? lessonSource(readLessonFile(lessonFile(lessonId)), rating)
-    : from !== undefined
-      ? await movesSource(
-          from,
-          COLORS.find((color) => color === flag('side')),
-          rating,
-        )
-      : undefined;
-  if (!source) {
-    console.error(USAGE);
-    process.exit(1);
+  const {
+    names: [lessonId],
+    flags: { from, side, engines, band = FIND_BAND, examples = 3, json, out },
+  } = readCommand({
+    usage: USAGE,
+    names: 1,
+    flags: {
+      from: 'moves',
+      side: COLORS,
+      band: RATING_GROUPS,
+      engines: 'count',
+      examples: 'limit',
+      json: 'nothing',
+      out: 'path',
+    },
+  });
+  const report = familyReport(await sourceAsked(), examples);
+  write(json ? JSON.stringify(report, null, 2) : markdown(report), out);
+
+  /** A lesson's set-ups, or those `--from` some moves for `--side`: the flags of one don't go with the other. */
+  async function sourceAsked(): Promise<Source> {
+    if (lessonId && from === undefined && !side && !engines)
+      return lessonSource(readLessonFile(lessonFile(lessonId)), band);
+    if (!lessonId && from !== undefined && side) return movesSource(from, side, band, engines);
+    throw new UsageError(USAGE);
   }
-  const report = familyReport(source, examples);
-  write(args.includes('--json') ? JSON.stringify(report, null, 2) : markdown(report), flag('out'));
 }
 
 function lessonSource(lesson: Lesson, rating: number): Source {
@@ -82,11 +90,14 @@ function lessonSource(lesson: Lesson, rating: number): Source {
 }
 
 /** The set-ups `yarn setups --from <moves> --side <side>` finds, each tree as a lesson would store it in one band. */
-async function movesSource(moves: string, side: Color | undefined, band: number) {
-  if (!side) return undefined;
+async function movesSource(
+  line: readonly Uci[],
+  side: Color,
+  band: number,
+  engines?: number,
+): Promise<Source> {
   const start = Chess.default();
-  const line = parseMoves(moves, start);
-  const host = await positionHost({ from: 'lichess', band }, Number(flag('engines') ?? 1));
+  const host = await positionHost({ from: 'lichess', band }, engines);
   try {
     const fen = makeFen(start.toSetup());
     const { setups } = await settleFind(host, () =>
@@ -111,7 +122,7 @@ async function movesSource(moves: string, side: Color | undefined, band: number)
       side,
       start,
       trees,
-    } satisfies Source;
+    };
   } finally {
     host.stop();
   }
@@ -226,7 +237,4 @@ function boards(
   return examples;
 }
 
-main().catch((error: unknown) => {
-  console.error(error);
-  process.exit(1);
-});
+runScript(main);

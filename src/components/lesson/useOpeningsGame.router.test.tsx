@@ -4,16 +4,18 @@ import { use, useLayoutEffect } from 'react';
 
 import { goBack, usePushUnlessNavigating } from '@/components/navigation';
 import { closeRouter, gameSteps, openRouter, run, shown } from '@/components/testing';
-import { uciLine } from '@/lesson/lesson.fixture';
+import { keyAfter, uciLine } from '@/lesson/lesson.fixture';
 import { lessonHref, variationHref } from '@/lesson/openings';
 import { FIXTURE_INDEX } from '@/lesson/openings.fixture';
+import type { SavedSetup } from '@/opportunity/saved';
 import { LessonIndexContext, type LessonId } from '@/resources/lesson';
-import { opportunityHref, playOnHref } from '@/review/address';
+import { opportunityHref, opportunityName, playOnHref } from '@/review/address';
 import { SettingsProvider } from '@/settings/SettingsProvider';
 
 import {
   useBackFromOpportunity,
   useCloseOpportunity,
+  useRenameOpportunity,
   useOpeningsAddress,
 } from './useOpeningsAddress';
 import { useOpeningsGame } from './useOpeningsGame';
@@ -35,6 +37,10 @@ jest.mock('expo-router/entry', () => {
   return {};
 });
 
+// What the device answers of the save an address names: none, unless a test saves.
+let mockSave: Partial<SavedSetup> | null | undefined = null;
+jest.mock('@/resources/savedSetups', () => ({ useSavedSetup: (at?: object) => at && mockSave }));
+
 /**
  * While set, an opportunity's page loads until it settles, as the lesson's
  * screen may: the navigation to it stays under way, the page left still up.
@@ -43,8 +49,10 @@ let loading: Promise<void> | undefined;
 
 let latest: ReturnType<typeof useOpeningsGame> & {
   readonly id?: string;
+  readonly opportunity?: string;
   readonly back: ReturnType<typeof useBackFromOpportunity>;
   readonly close: () => void;
+  readonly rename: ReturnType<typeof useRenameOpportunity>;
   readonly push: ReturnType<typeof usePushUnlessNavigating>;
 };
 /** The openings layout, as `src/app/(openings)/_layout.tsx` reads its address; `latest` is the one in front. */
@@ -56,8 +64,10 @@ function Page() {
   const answer = {
     ...useOpeningsGame({ ...at, address: id as LessonId | undefined }, entry),
     id,
+    opportunity: at.opportunity,
     back: useBackFromOpportunity(),
     close: useCloseOpportunity(),
+    rename: useRenameOpportunity(),
     push: usePushUnlessNavigating(),
   };
   const focused = useIsFocused();
@@ -90,6 +100,7 @@ const { moves, play } = gameSteps(() => latest.store);
 afterEach(() => {
   closeRouter();
   loading = undefined;
+  mockSave = null;
 });
 
 describe('useOpeningsGame on the router', () => {
@@ -115,6 +126,13 @@ describe('useOpeningsGame on the router', () => {
     expect(moves()).toEqual([]);
   });
 
+  it('reads a repeated param as its first, opened or linked to', async () => {
+    await open(`${lessonHref('caro-kann')}?moves=e2e4 c7c6&moves=d2d4`);
+    expect(moves()).toEqual(uciLine('e4', 'c6'));
+    await run(() => router.push('/?moves=g1f3&moves=d2d4&side=black&side=white'));
+    expect([moves(), latest.side]).toEqual([uciLine('Nf3'), 'black']);
+  });
+
   it('opens a line picked from the list on the board underneath, and resumes the game on Back', async () => {
     await open(lessonHref('caro-kann'));
     await play('c7c6', 'd2d4');
@@ -133,7 +151,9 @@ describe('useOpeningsGame on the router', () => {
     await open(lessonHref('caro-kann'));
     await play('c7c6', 'd2d4');
     expect(latest.back).toBeUndefined();
-    await run(() => router.push(opportunityHref('caro-kann', opened, 'cue')));
+    await run(() =>
+      router.push(opportunityHref('cue', opened, opened.length, 'black', 'caro-kann')),
+    );
     expect([latest.id, moves(), shown.params.opportunity]).toEqual(['caro-kann', opened, 'cue']);
     // A move past its line keeps the opportunity, the address naming the game: Back still returns.
     await play('c8f5');
@@ -144,10 +164,14 @@ describe('useOpeningsGame on the router', () => {
     await run(() => latest.back!.onPress());
     expect([moves(), latest.back]).toEqual([left, undefined]);
     // Closing it from the guide goes the same way.
-    await run(() => router.push(opportunityHref('caro-kann', opened, 'cue')));
+    await run(() =>
+      router.push(opportunityHref('cue', opened, opened.length, 'black', 'caro-kann')),
+    );
     await run(() => latest.close());
     expect(moves()).toEqual(left);
-    await run(() => router.push(opportunityHref('caro-kann', opened, 'cue')));
+    await run(() =>
+      router.push(opportunityHref('cue', opened, opened.length, 'black', 'caro-kann')),
+    );
     await run(() => router.back());
     expect(moves()).toEqual(left);
     expect(router.canGoBack()).toBe(false);
@@ -155,7 +179,13 @@ describe('useOpeningsGame on the router', () => {
 
   it('opens an opportunity once for two taps before its page shows: Back resumes the game left', async () => {
     const left = uciLine('e4', 'c6', 'd4');
-    const opened = opportunityHref('caro-kann', uciLine('e4', 'c6', 'd4', 'd5', 'e5'), 'cue');
+    const opened = opportunityHref(
+      'cue',
+      uciLine('e4', 'c6', 'd4', 'd5', 'e5'),
+      5,
+      'black',
+      'caro-kann',
+    );
     await open(lessonHref('caro-kann'));
     await play('c7c6', 'd2d4');
     let loaded!: () => void;
@@ -172,7 +202,9 @@ describe('useOpeningsGame on the router', () => {
     const left = uciLine('e4', 'c6', 'd4');
     await open(lessonHref('caro-kann'));
     await play('c7c6', 'd2d4');
-    await run(() => router.push(opportunityHref('caro-kann', uciLine('e4', 'c6'), 'cue')));
+    await run(() =>
+      router.push(opportunityHref('cue', uciLine('e4', 'c6'), 2, 'black', 'caro-kann')),
+    );
     await run(() => latest.store[1]({ type: 'goto', ply: 0 }));
     await play('d2d4', 'd7d5', 'c2c4');
     expect([latest.id, shown.params.opportunity]).toEqual(['slav', 'cue']);
@@ -180,12 +212,92 @@ describe('useOpeningsGame on the router', () => {
     expect([latest.id, moves()]).toEqual(['caro-kann', left]);
   });
 
+  it('keeps an opportunity opened before a lesson is picked as its game moves, into the lesson picked', async () => {
+    await open('/');
+    await run(() => latest.playAs('black'));
+    await play('a2a3');
+    await run(() => router.push(opportunityHref('cue', ['a2a3'], 1, 'black')));
+    await play('e7e5');
+    expect(shown.params).toMatchObject({ moves: 'a2a3 e7e5', side: 'black', opportunity: 'cue' });
+    // Starting over leaves it open, on no moves.
+    await run(() => latest.store[1]({ type: 'newGame', moves: [] }));
+    expect([latest.id, moves(), latest.side, shown.params.opportunity]).toEqual([
+      undefined,
+      [],
+      'black',
+      'cue',
+    ]);
+    await play('e2e4', 'c7c6');
+    expect([latest.id, shown.params.opportunity]).toEqual(['caro-kann', 'cue']);
+    // One entry throughout: Back returns to the game it was opened from.
+    await run(() => latest.back!.onPress());
+    expect([latest.id, moves(), latest.back]).toEqual([undefined, ['a2a3'], undefined]);
+  });
+
+  it("drops an opportunity before a lesson is picked for the other side's game, and after a reload", async () => {
+    await open('/');
+    await run(() => latest.playAs('black'));
+    await play('a2a3');
+    await run(() => router.push(opportunityHref('cue', ['a2a3'], 1, 'black')));
+    await run(() => latest.playAs('white'));
+    expect([latest.side, moves(), shown.params.opportunity]).toEqual(['white', [], undefined]);
+    await open('/?moves=a2a3&side=black&opportunity=cue');
+    expect([moves(), latest.side, latest.opportunity]).toEqual([['a2a3'], 'black', undefined]);
+    // So the opening picked adds its entry, and Back returns to the start.
+    await run(() => latest.store[1]({ type: 'goto', ply: 0 }));
+    await play('e2e4');
+    expect([latest.id, shown.params.opportunity]).toEqual(['caro-kann', undefined]);
+    await run(() => router.back());
+    expect([latest.id, moves()]).toEqual([undefined, ['a2a3']]);
+  });
+
+  it('keeps a saved opportunity at the start with nothing under it, as starting over after a reload', async () => {
+    const line = uciLine('d4', 'd5');
+    const savedIn = (lesson: string) =>
+      opportunityName({ key: keyAfter('d4', 'd5'), from: 'saved', lesson });
+    const key = savedIn('slav');
+    mockSave = {};
+    await open(
+      `${lessonHref('slav')}?moves=${uciLine('d4', 'd5', 'c4').join('+')}&opportunity=${encodeURIComponent(key)}`,
+    );
+    await run(() => latest.store[1]({ type: 'newGame', moves: line }));
+    expect([latest.id, moves(), latest.opportunity]).toEqual([undefined, line, key]);
+    // Renamed in place, the game stays.
+    await run(() => latest.rename(savedIn('london')));
+    expect([latest.id, moves(), latest.opportunity]).toEqual([undefined, line, savedIn('london')]);
+    // A step shown before the new name arrives sends the game alone, and the name stays.
+    await run(() => {
+      latest.rename(key);
+      latest.store[1]({ type: 'goto', ply: 1 });
+    });
+    expect([shown.params.ply, shown.params.opportunity]).toEqual(['1', key]);
+  });
+
+  it('drops a saved opportunity at the start with nothing under it once forgotten, but not while it loads', async () => {
+    const line = uciLine('d4', 'd5');
+    const key = opportunityName({ key: keyAfter('d4', 'd5'), from: 'saved', lesson: 'slav' });
+    mockSave = undefined;
+    await open(`/?moves=${line.join('+')}&side=black&opportunity=${encodeURIComponent(key)}`);
+    expect(latest.opportunity).toBe(key);
+    mockSave = {};
+    await run(() => latest.store[1]({ type: 'goto', ply: 1 }));
+    expect(latest.opportunity).toBe(key);
+    mockSave = null;
+    await run(() => latest.store[1]({ type: 'goto', ply: 2 }));
+    expect([moves(), latest.opportunity]).toEqual([line, undefined]);
+    // So the opening picked adds its entry, and Back returns to the start.
+    await play('c2c4');
+    expect([latest.id, shown.params.opportunity]).toEqual(['slav', undefined]);
+    await run(() => router.back());
+    expect([latest.id, moves()]).toEqual([undefined, line]);
+  });
+
   it("names an opportunity's game in its address as it moves, so a reload shows that game", async () => {
     const played = {
       moves: uciLine('e4', 'c6', 'd4', 'd5', 'e5'),
       players: { white: 'Lance5500', black: 'TryingHard87' },
     };
-    const opened = opportunityHref('caro-kann', played.moves, 'cue', 3, played);
+    const opened = opportunityHref('cue', played.moves, 3, 'black', 'caro-kann', played);
     await open(lessonHref('caro-kann'));
     await run(() => router.push(opened));
     const reloaded = async () => {
@@ -198,7 +310,7 @@ describe('useOpeningsGame on the router', () => {
     // A step: the move shown, the game played elsewhere still its own.
     await run(() => latest.store[1]({ type: 'goto', ply: 4 }));
     expect(shown.params).toMatchObject(
-      opportunityHref('caro-kann', played.moves, 'cue', 4, played).params,
+      opportunityHref('cue', played.moves, 4, 'black', 'caro-kann', played).params,
     );
     expect([latest.played?.players, await reloaded()]).toMatchObject([
       played.players,
@@ -209,7 +321,7 @@ describe('useOpeningsGame on the router', () => {
     await run(() => latest.store[1]({ type: 'newGame', moves: row }));
     expect(shown.params).toEqual({
       id: 'caro-kann',
-      ...opportunityHref('caro-kann', row, 'cue').params,
+      ...opportunityHref('cue', row, row.length, 'black', 'caro-kann').params,
     });
     expect([await reloaded(), latest.played]).toMatchObject([
       { moves: row, ply: row.length },

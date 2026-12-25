@@ -4,8 +4,9 @@ import { StyleSheet, View } from 'react-native';
 import { GestureDetector } from 'react-native-gesture-handler';
 
 import { asideAfter, type CardAside } from '@/board/cardAside';
+import type { BoardProps } from '@/board/props';
 import { gameEnding } from '@/game/ending';
-import Board, { type BoardProps } from '@/components/Board';
+import Board from '@/components/Board';
 import { EndingCard } from '@/components/EndingCard';
 import { EvaluationBar } from '@/components/EvaluationBar';
 import { haptic } from '@/components/haptics';
@@ -169,7 +170,7 @@ interface BoardColumnProps {
    */
   readonly lastMover?: string;
   /** The player's name bar: its name ("You" without one), and anything to show before the move stepper at its end. */
-  readonly player?: Partial<Pick<ComponentProps<typeof PlayerBar>, 'name' | 'children'>>;
+  readonly player?: Partial<Pick<ComponentProps<typeof PlayerBar>, 'name' | 'children' | 'onRoom'>>;
   /**
    * A finger thrown up from the player's bar: a phone's way to open its
    * settings. Not on a page short enough to scroll, where a finger moving up
@@ -221,9 +222,10 @@ export function BoardColumn({
       toMove={game.toMove === side}
       captures={game.captures}
       swap={swap}
+      end={<Transport ply={ply} total={moves.length} onGoto={goto} middle={stepperMiddle} />}
+      onRoom={player?.onRoom}
     >
       {player?.children}
-      <Transport ply={ply} total={moves.length} onGoto={goto} middle={stepperMiddle} />
     </PlayerBar>
   );
   // Only the game's last position has a result, so stepping back from it puts
