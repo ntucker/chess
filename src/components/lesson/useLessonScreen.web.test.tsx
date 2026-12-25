@@ -7,6 +7,7 @@ import type { Color } from '@/game/replay';
 import type { GameStore } from '@/game/useGame';
 import type { Lesson } from '@/lesson/lesson';
 import { keyAfter, readShippedLesson, uci, uciLine } from '@/lesson/lesson.fixture';
+import type { TrapStep } from '@/lesson/opportunityGuide';
 import { BC5, START } from '@/lesson/opportunityGuide.fixture';
 import {
   lessonOf,
@@ -594,6 +595,33 @@ describe('useLessonScreen', () => {
       expect(shown().moves?.verdicts).toBeDefined();
       await act(async () => shown().settings.onMode('practice'));
       expect(shown().moves?.steps?.size ?? 0).toBe(0);
+    });
+
+    it("says nothing of the lesson's own trap where the open save's measure found none", async () => {
+      const at = keyAfter(...BC5);
+      const mistake = { uci: uci(...BC5, 'Bg5'), share: 0.1, cost: 0.3 };
+      const cleared = { ...SEED, line: uciLine(...BC5), lines: [mistake], measured: true };
+      mockSaved = { stafford: [{ ...cleared, trapped: 0, gain: 0 }] };
+      const stepOf = async (opportunity?: string) => {
+        await act(async () => root?.unmount());
+        await mount(
+          <Screen
+            picked={GUIDED}
+            id="stafford"
+            start={uciLine(...BC5).slice(0, -1)}
+            opportunity={opportunity}
+          />,
+        );
+        return shown().moves!.steps!.get(uci(...BC5));
+      };
+      expect(await stepOf()).toEqual({ kind: 'enters' });
+      // It leads on to the lesson's later traps, named and counted without this one.
+      const step = await stepOf(savedIn('stafford', at));
+      expect(shown().opportunities!.opened!.guide.cause).toBeUndefined();
+      expect(step).toMatchObject({ kind: 'leads', chance: expect.any(Number) });
+      const { chance, traps } = step as Extract<TrapStep, { kind: 'leads' }>;
+      expect(chance).toBeLessThan(1);
+      expect(traps).not.toContain('Pin that backfires');
     });
 
     it("keeps a finder's set-up open once its run no longer lists it", async () => {

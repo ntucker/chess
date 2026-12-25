@@ -275,8 +275,8 @@ function readSetup(value: unknown): SavedSetup[] {
   const pos = START.clone();
   if (!line.every((uci) => playMove(pos, uci))) return [];
   const read = readLines(lines, pos, 0);
-  // Only a measure that cleared it leaves none (`withMeasure`).
-  if (!read || !(holdsMistake(read) || isCleared({ measured, trapped }))) return [];
+  // Only a measure that cleared it leaves none (`withMeasure`), and it gains nothing.
+  if (!read || !(holdsMistake(read) || (isCleared({ measured, trapped }) && !gain))) return [];
   return [{ line, source, reach, trapped, gain, lines: read, measured }];
 }
 

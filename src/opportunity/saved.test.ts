@@ -221,9 +221,11 @@ describe('estimatedSetup and withMeasure', () => {
     expect(refuted).toEqual({ whole: true, requests: [] });
     const kept = withMeasure(seed, refuted);
     expect(kept).toEqual({ ...seed, ...none, lines: [] });
-    // Beside it, a save that still counts a trap without the mistake that springs it is damaged.
+    // Beside it, a save that still counts a trap or a gain without the mistake that springs it is damaged.
     const damaged = { ...OFF_GUIDE, measured: true, lines: [] };
-    expect(parseSavedSetups(text(2, kept, damaged))).toEqual({ stafford: [kept] });
+    expect(parseSavedSetups(text(2, kept, damaged, { ...damaged, trapped: 0 }))).toEqual({
+      stafford: [kept],
+    });
     expect(savedGuide(kept)).toMatchObject({ replies: [], cause: undefined });
   });
 });

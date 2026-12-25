@@ -34,6 +34,7 @@ import {
   opportunityGuide,
   opportunitySteps,
   guidePlace,
+  sourcesBeside,
   withChances,
 } from './opportunityGuide';
 import { lessonOpportunities } from './opportunities';
@@ -652,8 +653,15 @@ describe('opportunitySteps', () => {
     } = {},
   ) => {
     const keys = lineKeys(uciLine(...sans));
+    const sources = { lesson, band: BAND_1400, guides };
     const first = opened && guidePlace(opened, keys).steps;
-    return opportunitySteps({ lesson, band: BAND_1400, guides }, keys, cue, first, opened);
+    return opportunitySteps(
+      opened ? sourcesBeside(sources, opened) : sources,
+      keys,
+      cue,
+      first,
+      opened,
+    );
   };
   /** Off the Stafford's guide: 3...d6, where 4.Nxf7? Kxf7 gives a knight away. */
   const NXF7 = ['e4', 'e5', 'Nf3', 'Nf6', 'Nxe5', 'd6', 'Nxf7', 'Kxf7'];
