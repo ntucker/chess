@@ -677,16 +677,33 @@ export const sourcesBeside = (
 });
 
 /**
+ * `guide` with each line that reaches `key` ending there: the answer into it
+ * stays only where it punishes a mistake. Example: in the Stafford's 5.d3 Bc5,
+ * with 6.Be2 Ng4 found to be no trap, 6...Ng4 keeps none either.
+ */
+function endingAt(guide: OpportunityGuide, key: PositionKey): OpportunityGuide {
+  const cut = (rows: readonly GuideReply[]): readonly GuideReply[] =>
+    rows.map((row) =>
+      row.next === key
+        ? { ...row, answer: row.cost === undefined ? undefined : row.answer, replies: [] }
+        : { ...row, replies: cut(row.replies) },
+    );
+  return cached(ended, guide, key, () => ({ ...guide, replies: cut(guide.replies) }));
+}
+const ended = new WeakMap<OpportunityGuide, Map<PositionKey, OpportunityGuide>>();
+
+/**
  * What each move at the board's position, either side's, does for the
  * opportunities the board is on the way to or inside (`TrapStep`), `keys`
  * the line's positions from the start to the board's. A move with several
  * keeps the first of: its step in `first` (an opened guide's, the trap the
- * learner chose); the way into `opened` itself; a mistake or an answer in
- * the tree of a set-up the line went through, the lesson's own
- * (`opportunityGuide`) before the saved and found, each deepest first; the
- * punishing reply at `cue`, the lesson's marked mistake just played; a route
- * of the lesson's (`opportunityRoutes`); the way into a saved or found
- * set-up, the nearest first. Example: in the Stafford after 4.Nxc6, 4...dxc6
+ * learner chose); the way into `opened` itself, whose set-up the sources
+ * leave to it (`sourcesBeside`); a mistake or an answer in the tree of a
+ * set-up the line went through, the lesson's own (`opportunityGuide`) before
+ * the saved and found, each deepest first; the punishing reply at `cue`, the
+ * lesson's marked mistake just played; a route of the lesson's
+ * (`opportunityRoutes`); the way into a saved or found set-up, the nearest
+ * first. Example: in the Stafford after 4.Nxc6, 4...dxc6
  * leads to "Pin that backfires"; after 5.d3, 5...Bc5 sets the trap;
  * there 6.Bg5 is the mistake, and after it 6...Nxe4 punishes it.
  */
@@ -730,9 +747,13 @@ export function opportunitySteps(
         ),
       );
   keepWaysIn(opened ? [opened] : []);
+  // Past a set-up the opened guide found no trap in, no other guide's line has one to keep.
+  const trees = [...passed(lessonTrees), ...passed(guides)].map((guide) =>
+    opened && !opened.cause ? endingAt(guide, opened.key) : guide,
+  );
   // An unopened set-up's tree names only its mistakes and their answers: its
   // other replies say no more than the guide's own rows.
-  for (const guide of [...passed(lessonTrees), ...passed(guides)]) {
+  for (const guide of trees) {
     for (const [uci, step] of guidePlace(guide, keys).steps)
       if (step.kind === 'answer' || (step.kind === 'reply' && step.cost !== undefined))
         keep(uci, step);
