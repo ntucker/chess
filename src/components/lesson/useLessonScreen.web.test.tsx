@@ -4,6 +4,7 @@ import { createRoot, type Root } from 'test-renderer';
 
 import { gameReducer, startGame } from '@/game/game';
 import type { Color } from '@/game/replay';
+import type { GameStore } from '@/game/useGame';
 import type { Lesson } from '@/lesson/lesson';
 import { keyAfter, readShippedLesson, uci, uciLine } from '@/lesson/lesson.fixture';
 import { BC5, START } from '@/lesson/opportunityGuide.fixture';
@@ -26,7 +27,7 @@ import { type LessonScreenModel, useLessonScreen } from './useLessonScreen';
 import type { SavedSetup, SavedSetups } from '@/opportunity/saved';
 import type { Setup } from '@/opportunity/setups';
 import type { SetupMeasureRun, SetupRun } from '@/opportunity/useFinder';
-import { keepMeasure, unsaveSetup } from '@/resources/savedSetups';
+import { keepMeasure, saveSetup, unsaveSetup } from '@/resources/savedSetups';
 
 // What useLesson reads besides the lesson and the game is stood in for
 // (useLesson.fixture.ts), and nobody replies with auto play off: these tests
@@ -119,15 +120,18 @@ function Screen({
   return null;
 }
 
+/** `Following`'s game on each render; the latest last. */
+const followed: GameStore[] = [];
 /** The screen as the page shows it to Black: the lesson, none or one of the samples, follows the game's own moves. */
 function Following({
   start,
   opportunity,
 }: {
   readonly start: string[];
-  readonly opportunity: string;
+  readonly opportunity?: string;
 }) {
   const store = useReducer(gameReducer, start, startGame);
+  followed.push(store);
   const id = lessonOf(FIXTURE_INDEX, 'black', store[0].moves);
   renders.push(
     useLessonScreen({
@@ -172,6 +176,7 @@ afterEach(async () => {
   await act(async () => root?.unmount());
   root = undefined;
   renders.length = 0;
+  followed.length = 0;
   onPlayAs.mockClear();
   mockFetchIfStale.mockClear();
   mockUseFinder.mockClear();
@@ -621,6 +626,67 @@ describe('useLessonScreen', () => {
       });
       mockUseFinder.mockReturnValue({ line: [], setups: [], running: false });
     });
+
+    it.each([true, false])(
+      'keeps to the found set-up that is open where a reply picks a lesson with a save there: measured %s',
+      async (measured) => {
+        const [d4, d5] = uciLine('d4', 'd5');
+        const at = keyAfter('d4', 'd5');
+        const [c4, bf4] = [uci('d4', 'd5', 'c4'), uci('d4', 'd5', 'Bf4')];
+        const then = {
+          end: { kind: 'won', score: 0.9 },
+          uci: uci('d4', 'd5', 'c4', 'dxc4'),
+        } as const;
+        const replies = [{ uci: c4, share: 0.1, weight: 1, cost: 0.3, then }];
+        const setup: Setup = {
+          ...MEASURED,
+          line: [d5],
+          mistakes: [{ uci: c4, share: 0.1, cost: 0.3 }],
+          lines: { replies },
+        };
+        const run: SetupRun = { line: [d4], setups: [setup], running: false };
+        const none: SetupRun = { line: [], setups: [], running: false };
+        mockUseFinder.mockImplementation((ask) => (ask ? run : none));
+        mockUseMeasure.mockReturnValue({
+          setup,
+          walked: { lines: setup.lines! },
+          running: false,
+        });
+        const lines = [{ uci: bf4, share: 1, cost: 0.3 }];
+        mockSaved = { slav: [{ ...SEED, line: [d4, d5], lines, measured, gain: 0.2 }] };
+        const show = (opportunity?: string) =>
+          act(async () => {
+            root ??= createRoot();
+            root.render(
+              <LessonIndexContext value={FIXTURE_INDEX}>
+                <Following start={[d4]} opportunity={opportunity} />
+              </LessonIndexContext>,
+            );
+          });
+        await show();
+        await act(async () => shown().opportunities!.finder.onFind());
+        await show(at);
+        await act(async () => shown().settings.onMode('practice'));
+        await act(async () => shown().header.onRestart!());
+        expect(shown().board.game.moves).toEqual([d4, d5]);
+        const asked = mockUseMeasure.mock.lastCall![0];
+        const opened = () => shown().opportunities!.opened!;
+        const seen = () => [opened().meters.gain, opened().practice!.map(({ move }) => move.uci)];
+        expect(seen()).toEqual([MEASURED.gain, [c4]]);
+        await act(async () => followed.at(-1)![1]({ type: 'move', uci: c4 }));
+        expect(shown().header.place).toMatchObject({ name: 'slav' });
+        expect(seen()).toEqual([MEASURED.gain, [c4]]);
+        expect(mockUseMeasure).toHaveBeenLastCalledWith(asked);
+        // Saved, it is the Slav's from then on, in place of the one there.
+        expect(opened().bookmark!.tip).toBe('Save');
+        await act(async () => opened().bookmark!.onPress!());
+        const [, saved] = mockFetch.mock.calls.find(([endpoint]) => endpoint === saveSetup)!;
+        expect(saved).toMatchObject({ lesson: 'slav', setup: { gain: MEASURED.gain } });
+        expect(opened().bookmark!.tip).toBe('Remove from saved');
+        mockUseFinder.mockImplementation(() => none);
+        mockUseMeasure.mockReturnValue({ running: false });
+      },
+    );
 
     it('goes on measuring in Practice, which shows its guide only once measured', async () => {
       await open(SEED);

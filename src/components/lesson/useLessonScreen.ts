@@ -232,7 +232,7 @@ export function useLessonScreen({
     opened,
     band,
     board: shownLine,
-    finder,
+    found: finder.found,
   });
   const walk = openedSetup?.walk;
   const stepSources = useStepSources(shipped, band, saved, finder.found);
