@@ -7,16 +7,11 @@ import { InFront } from '@/context/inFront';
 import type { Analysis } from '@/evaluation/evaluation';
 import type { Lesson } from '@/lesson/lesson';
 import { ADVANCE, SAMPLE, uciLine, WITH_RARE } from '@/lesson/lesson.fixture';
-import {
-  AnalysisManager,
-  type AnalysisSearch,
-  getAnalysis,
-  movesSearch,
-} from '@/resources/analysis';
+import { AnalysisManager, movesSearch } from '@/resources/analysis';
 import { getProgress } from '@/resources/progress';
-import { storeAnalysis } from '@/resources/analysis.fixture';
+import { giveUp, storeAnalysis } from '@/resources/analysis.fixture';
 import { SettingsProvider } from '@/settings/SettingsProvider';
-import { searched } from '@/stockfish/engine.fixture';
+import { searched, searchedAs } from '@/stockfish/engine.fixture';
 
 import { listing, partial } from './review.fixture';
 import { type Review, useReview } from './useReview';
@@ -74,16 +69,6 @@ const sketch = (plies: number) => store(MOVES, plies, partial(12, ['a2a3', 0.5])
 const finalOf = (moves: readonly string[], plies: number, ...lines: Parameters<typeof listing>) =>
   store(moves, plies, listing(...lines));
 
-/** The search of only `ucis` from `line`, as `searched` records it. */
-const only = (line: readonly string[], ucis: readonly string[]) =>
-  [...line, 'only', ...[...ucis].sort()].join(' ');
-
-/** Gives up `search` of the position after `line`. */
-const giveUp = (search: AnalysisSearch, line: readonly string[]) =>
-  act(async () => {
-    void controllers[0].setError(getAnalysis, search, line, new Error('gave up'));
-  });
-
 /** Stores the final analysis of the position after the first `plies` moves of the usual game. */
 const final = (plies: number, ...lines: Parameters<typeof listing>) =>
   finalOf(MOVES, plies, ...lines);
@@ -120,9 +105,7 @@ describe('useReview', () => {
   it('skips a position whose search gave up, and searches it again on Try again', async () => {
     await render();
     const error = new Error('gave up');
-    await act(async () => {
-      void controllers[0].setError(getAnalysis, 'stockfish', [], error);
-    });
+    await giveUp(controllers[0], 'stockfish', [], error);
     expect(searched).toEqual(['', 'e2e4']);
     expect(reviews.at(-1)!.moves[0].status).toBe('failed');
     // 1.e4's label needs the start; 2.Nf3's needs none of the positions that gave up.
@@ -233,11 +216,11 @@ describe('useReview', () => {
     const before = moves.slice(0, 6);
     const rows = reviews.at(-1)!.theory!.list!.candidates.map(({ move }) => move.uci);
     const [first, second] = rows;
-    expect(searched.at(-1)).toBe(only(before, rows));
-    await giveUp(movesSearch(rows)!, before);
+    expect(searched.at(-1)).toBe(searchedAs(before, rows));
+    await giveUp(controllers[0], movesSearch(rows)!, before);
     expect(searched.at(-1)).toBe([...moves.slice(0, 6), first].join(' '));
     // A row whose search gave up is passed over for the next.
-    await giveUp('stockfish', [...before, first]);
+    await giveUp(controllers[0], 'stockfish', [...before, first]);
     expect(searched.at(-1)).toBe([...moves.slice(0, 6), second].join(' '));
   });
 
@@ -247,7 +230,7 @@ describe('useReview', () => {
     for (const [n, uci] of [...moves, 'a2a3'].entries()) await finalOf(moves, n, [uci, 0.5]);
     const rows = reviews.at(-1)!.theory!.list!.candidates.map(({ move }) => move.uci);
     const [, second] = rows;
-    await giveUp(movesSearch(rows)!, moves.slice(0, 6));
+    await giveUp(controllers[0], movesSearch(rows)!, moves.slice(0, 6));
     await act(async () => reviews.at(-1)!.point(second));
     expect(searched.at(-1)).toBe([...moves.slice(0, 6), second].join(' '));
   });
@@ -262,14 +245,14 @@ describe('useReview', () => {
     // Every common row judged.
     const common = list.candidates.map(({ move }) => move.uci);
     const unlisted = common.filter((uci) => uci !== moves[4]);
-    expect(searched.at(-1)).toBe(only(before, unlisted));
+    expect(searched.at(-1)).toBe(searchedAs(before, unlisted));
     await storeAnalysis(
       controllers[0],
       before,
       listing(...unlisted.map((uci): [string, number] => [uci, 0.5])),
       movesSearch(unlisted),
     );
-    const rare = only(
+    const rare = searchedAs(
       before,
       list.rare.map(({ move }) => move.uci),
     );

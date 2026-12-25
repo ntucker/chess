@@ -104,9 +104,9 @@ export interface WatchOptions {
   readonly ranks?: number;
   /**
    * The only moves its search looks at (UCI's `searchmoves`), ranking every
-   * one of them: a separate search of the same position too. Each must be
-   * legal there, since the engine skips one that isn't and the search then
-   * never prints a whole depth.
+   * one of them, whatever `ranks` says: a separate search of the same
+   * position too. Each must be legal there, since the engine skips one that
+   * isn't and the search then never prints a whole depth.
    */
   readonly only?: readonly string[];
 }
@@ -270,6 +270,7 @@ export function createUciEngine(
   function watch(line: readonly string[], watcher: Watcher, options?: WatchOptions): () => void {
     const nodes = options?.nodes;
     const only = options?.only;
+    // Every one of the moves alone is ranked, so each has a line to be judged by.
     const ranks = only?.length ?? options?.ranks;
     const key = [
       line.join(' '),

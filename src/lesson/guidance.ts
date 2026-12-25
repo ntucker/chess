@@ -121,7 +121,12 @@
 import { type EngineVerdict, isMistake, type MoveQuality } from '@/analysis/quality';
 import { lastStep, parsePositionKey } from '@/game/replay';
 import { type Acts, type Cue, followedTo, payoffAt } from '@/opportunity/cue';
-import type { AnalysisSearch, MovesSearch, SearchState } from '@/resources/analysis';
+import type {
+  AnalysisSearch,
+  MovesSearch,
+  PositionSearch,
+  SearchState,
+} from '@/resources/analysis';
 import type { Settings } from '@/settings/settings';
 
 import { cached } from './cache';
@@ -399,20 +404,16 @@ export const judgedList = (shown: Guidance): JudgedList => ({
   pointedMove: previewedCandidate(shown.preview)?.move.uci,
 });
 
-/** A search a list's verdicts need, and the line to the position it searches (`verdictSearch`). */
-export interface VerdictSearch {
-  readonly search: AnalysisSearch;
-  readonly line: readonly Uci[];
-}
-
 /**
  * The search `shown`'s verdicts need next, at the position after `line`. It
  * waits until the board's own searches are done (`ready`: its analysis
  * final, its move labelled or that label's search given up), since the engine
  * runs the newest search asked for. First `searches` (`useRowVerdicts`), each
  * of which judges every row it covers at once, where the list shows one of
- * them. Then where one row leads (`rowSearch`), for the reply that punishes
- * it, or its verdict where those searches gave up or it isn't listed.
+ * them: every row's score comes before one row's punishing reply, even where
+ * a visit there left that search started. Then where one row leads
+ * (`rowSearch`), for that reply, or for the row's verdict where those
+ * searches gave up or it isn't listed.
  */
 export function verdictSearch(
   shown: JudgedList,
@@ -429,7 +430,7 @@ export function verdictSearch(
     readonly ready: boolean | undefined;
     readonly stateOf: (search: AnalysisSearch, line: readonly Uci[]) => SearchState;
   },
-): VerdictSearch | undefined {
+): PositionSearch | undefined {
   const { verdicts } = shown;
   if (!ready || !verdicts) return undefined;
   const listed = listedMoves(shown, rareShown);
@@ -441,7 +442,7 @@ export function verdictSearch(
   });
   if (unfinished) return { search: unfinished, line };
   const after = (uci: Uci) => [...line, uci];
-  const row = rowSearch({ ...shown, verdicts }, listed, (uci) => stateOf('stockfish', after(uci)));
+  const row = rowSearch(shown, verdicts, listed, (uci) => stateOf('stockfish', after(uci)));
   return row === undefined ? undefined : { search: 'stockfish', line: after(row) };
 }
 
@@ -463,11 +464,11 @@ const listedMoves = (shown: JudgedList, rareShown: boolean) =>
  * search gave up (pointing tries it again); then the first not searched.
  */
 function rowSearch(
-  shown: JudgedList & Required<Pick<JudgedList, 'verdicts'>>,
+  shown: JudgedList,
+  verdicts: ReadonlyMap<Uci, EngineVerdict>,
   listed: readonly Uci[],
   searchOf: (uci: Uci) => SearchState,
 ): Uci | undefined {
-  const { verdicts } = shown;
   // Stockfish rates the guide's rows and the opportunities', whose verdict
   // may still be coming, and its own rows, judged from the board's analysis.
   const guideRows = new Set(

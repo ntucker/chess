@@ -5,17 +5,13 @@ import { act, useReducer } from 'react';
 import { createRoot, type Root } from 'test-renderer';
 
 import { InFront } from '@/context/inFront';
-import { type Analysis, SKETCH_DEPTH } from '@/evaluation/evaluation';
+import { SKETCH_DEPTH } from '@/evaluation/evaluation';
 import { gameReducer, startGame } from '@/game/game';
-import {
-  AnalysisManager,
-  type AnalysisSearch,
-  getAnalysis,
-  movesSearch,
-} from '@/resources/analysis';
+import { AnalysisManager, movesSearch } from '@/resources/analysis';
 import { LessonIndexContext } from '@/resources/lesson';
-import { storeAnalysis } from '@/resources/analysis.fixture';
-import { searched } from '@/stockfish/engine.fixture';
+import { giveUp, storeAnalysis } from '@/resources/analysis.fixture';
+import { listing, partial } from '@/review/review.fixture';
+import { searched, searchedAs } from '@/stockfish/engine.fixture';
 
 import { ADVANCE, SAMPLE, uciLine } from './lesson.fixture';
 import { FIXTURE_INDEX } from './openings.fixture';
@@ -75,23 +71,20 @@ const render = (moves: readonly string[], inFront = true) =>
     );
   });
 
+const analysisOf = (lines: [string, number][], final: boolean, depth: number) =>
+  final ? listing(...lines) : partial(depth, ...lines);
+
 /** Stores Stockfish's analysis of the position after `line`: its moves and White's expected score after each. */
-const store = (
-  line: readonly string[],
-  lines: [string, number][],
-  final = true,
-  depth = 18,
-  search?: AnalysisSearch,
-) =>
+const store = (line: readonly string[], lines: [string, number][], final = true, depth = 18) =>
+  storeAnalysis(controllers[0], line, analysisOf(lines, final, depth));
+
+/** `store`, for the search of only the moves of `lines`. */
+const storeOnly = (line: readonly string[], lines: [string, number][], final = true, depth = 18) =>
   storeAnalysis(
     controllers[0],
     line,
-    {
-      lines: lines.map(([uci, score]) => ({ uci, evaluation: { score, pawns: 0 } })),
-      depth,
-      final,
-    } satisfies Analysis,
-    search,
+    analysisOf(lines, final, depth),
+    movesSearch(lines.map(([uci]) => uci)),
   );
 
 beforeEach(() => {
@@ -207,14 +200,7 @@ describe("useLesson's verdicts on the candidates", () => {
   const after = (uci: string) => [...line, uci].join(' ');
   // White's e5, which the board shows, is labelled from the position before it.
   const labelE5 = () => store(line.slice(0, -1), [['e4e5', 0.5]]);
-  // The search of only `ucis`, as `searched` records it, and what it finds.
-  const only = (...ucis: string[]) => after(['only', ...ucis].join(' '));
-  const storeOnly = (lines: [string, number][], final = true, depth = 18) =>
-    store(line, lines, final, depth, movesSearch(lines.map(([uci]) => uci)));
-  const giveUp = (search: AnalysisSearch, at: readonly string[]) =>
-    act(async () => {
-      void controllers[0].setError(getAnalysis, search, at, new Error('gave up'));
-    });
+  const only = (...ucis: string[]) => searchedAs(line, ucis);
   // The searches the candidates' verdicts need, past the board's and the move labels' own.
   const judging = () => searched.filter((moves) => moves.startsWith(`${line.join(' ')} `));
   const verdicts = () =>
@@ -237,12 +223,12 @@ describe("useLesson's verdicts on the candidates", () => {
     expect(verdicts()).toEqual({ c8f5: 'best' });
     expect(judging()).toEqual([only('c6c5')]);
     // Judged as that search deepens, from a sketch on.
-    await storeOnly([['c6c5', 0.5]], false, SKETCH_DEPTH - 1);
+    await storeOnly(line, [['c6c5', 0.5]], false, SKETCH_DEPTH - 1);
     expect(verdicts()).toEqual({ c8f5: 'best' });
-    await storeOnly([['c6c5', 0.51]], false, SKETCH_DEPTH);
+    await storeOnly(line, [['c6c5', 0.51]], false, SKETCH_DEPTH);
     expect(verdicts()).toEqual({ c8f5: 'best', c6c5: 'inaccuracy' });
     expect(judging()).toEqual([only('c6c5')]);
-    await storeOnly([['c6c5', 0.47]]);
+    await storeOnly(line, [['c6c5', 0.47]]);
     expect(verdicts()).toEqual({ c8f5: 'best', c6c5: 'good' });
     // Every row is judged, and none is a mistake to answer: nothing more to search.
     expect(judging()).toEqual([only('c6c5')]);
@@ -253,7 +239,7 @@ describe("useLesson's verdicts on the candidates", () => {
     await labelE5();
     await store(line, [['g8f6', 0.45]]);
     expect(judging()).toEqual([only('c6c5', 'c8f5')]);
-    await storeOnly([
+    await storeOnly(line, [
       ['c8f5', 0.46],
       ['c6c5', 0.52],
     ]);
@@ -267,7 +253,7 @@ describe("useLesson's verdicts on the candidates", () => {
       ['c8f5', 0.45],
       ['g8f6', 0.46],
     ]);
-    await storeOnly([['c6c5', 0.62]]);
+    await storeOnly(line, [['c6c5', 0.62]]);
     expect(searched.at(-1)).toBe(after('c6c5'));
     const verdict = () => lesson().guidance.verdicts?.get('c6c5');
     const judged = verdict();
@@ -294,7 +280,7 @@ describe("useLesson's verdicts on the candidates", () => {
     // Until the search of the rows lists it, it is judged by where it leads.
     expect(verdicts()).toEqual({ c8f5: 'best', c6c5: 'blunder' });
     expect(searched.at(-1)).toBe(only('c6c5'));
-    await storeOnly([['c6c5', 0.52]]);
+    await storeOnly(line, [['c6c5', 0.52]]);
     expect(verdicts()).toEqual({ c8f5: 'best', c6c5: 'inaccuracy' });
   });
 
@@ -339,7 +325,7 @@ describe("useLesson's verdicts on the candidates", () => {
       ['g8f6', 0.46],
     ]);
     expect(searched.at(-1)).toBe(only('c6c5'));
-    await storeOnly([['c6c5', 0.62]]);
+    await storeOnly(line, [['c6c5', 0.62]]);
     expect(verdicts()).toEqual({ c8f5: 'best', c6c5: 'mistake' });
     expect(stale()).toEqual([]);
   });
@@ -355,7 +341,7 @@ describe("useLesson's verdicts on the candidates", () => {
   it('judges the candidates when the search before the shown move gave up', async () => {
     await render(line);
     await store(line, [['g8f6', 0.45]]);
-    await giveUp('stockfish', line.slice(0, -1));
+    await giveUp(controllers[0], 'stockfish', line.slice(0, -1));
     expect(searched.at(-1)).toBe(only('c6c5', 'c8f5'));
   });
 
@@ -363,7 +349,7 @@ describe("useLesson's verdicts on the candidates", () => {
     await render(line);
     await labelE5();
     await store(line, [['g8f6', 0.45]]);
-    await giveUp(movesSearch(['c8f5', 'c6c5'])!, line);
+    await giveUp(controllers[0], movesSearch(['c8f5', 'c6c5'])!, line);
     expect(searched.at(-1)).toBe(after('c8f5'));
     await act(async () => lesson().pointRow('c6c5'));
     expect(searched.at(-1)).toBe(after('c6c5'));
@@ -377,9 +363,9 @@ describe("useLesson's verdicts on the candidates", () => {
     await render(line);
     await labelE5();
     await store(line, [['g8f6', 0.45]]);
-    await giveUp(movesSearch(['c8f5', 'c6c5'])!, line);
+    await giveUp(controllers[0], movesSearch(['c8f5', 'c6c5'])!, line);
     expect(searched.at(-1)).toBe(after('c8f5'));
-    await giveUp('stockfish', [...line, 'c8f5']);
+    await giveUp(controllers[0], 'stockfish', [...line, 'c8f5']);
     expect(searched.at(-1)).toBe(after('c6c5'));
   });
 
@@ -429,8 +415,7 @@ describe("useLesson's move labels", () => {
     await render(LABELLED);
     await analyses();
     const { qualities } = lesson().game;
-    const rows = movesSearch(['h7h6'])!;
-    await store(LABELLED.slice(0, 7), [['h7h6', 0.9]], true, 18, rows);
+    await storeOnly(LABELLED.slice(0, 7), [['h7h6', 0.9]]);
     expect(lesson().game.qualities).toEqual(qualities);
   });
 

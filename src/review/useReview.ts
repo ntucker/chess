@@ -19,7 +19,7 @@ import {
   replay,
 } from '@/game/replay';
 import { guideList } from '@/lesson/guideList';
-import { type VerdictSearch, verdictSearch } from '@/lesson/guidance';
+import { verdictSearch } from '@/lesson/guidance';
 import type { Lesson, PositionKey, Uci } from '@/lesson/lesson';
 import { bookMoves, bookMovesAt, type Candidate, lineKeys } from '@/lesson/select';
 import { useRowVerdicts } from '@/lesson/useRowVerdicts';
@@ -30,6 +30,7 @@ import {
   analysisError,
   type AnalysisSearch,
   getAnalysis,
+  type PositionSearch,
   searchState,
   storedAnalyses,
   useSearch,
@@ -262,7 +263,7 @@ export function useReview({ moves, learner, lesson, guessed, opensAt, practice, 
   const placed = boardMove && placeDests(boardMove.before, current.fen, boardMove.move);
 
   const line = searchedLine();
-  const searching: VerdictSearch | undefined = line
+  const searching: PositionSearch | undefined = line
     ? { search: REVIEW_ENGINE, line }
     : listSearch();
   useSearch(searching?.search, searching?.line ?? null);
@@ -297,7 +298,7 @@ export function useReview({ moves, learner, lesson, guessed, opensAt, practice, 
    * itself, which a book move there doesn't need searched in full, then
    * what its rows need.
    */
-  function listSearch(): VerdictSearch | undefined {
+  function listSearch(): PositionSearch | undefined {
     const list = shownTheory?.list;
     if (!list) return undefined;
     const from = lines[ply - 1];

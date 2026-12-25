@@ -4,6 +4,7 @@
  */
 import {
   type Analysis,
+  type AnalysisLine,
   type Evaluation,
   type FinalAnalysis,
   forSide,
@@ -213,7 +214,7 @@ export interface EngineVerdict {
  * expected score it gives away for `mover` (`moveLoss`), and, once `before`
  * is final, the reply that punishes it where `after` names one. `before` may
  * still be deepening: a move it lists is judged as it stands. A move it
- * doesn't list is judged by its line in `rest`, a search of the moves
+ * doesn't list is judged by its line in `rest`, from searches of the moves
  * `before` leaves out, also as it stands, so a list's rows compare from one
  * position; or else by `after`, the final analysis of the position it leads
  * to. Undefined while it has neither. A move's label never reads `rest`
@@ -225,11 +226,11 @@ export function engineVerdict(
   uci: string,
   mover: Color,
   learner: Color,
-  rest?: Analysis,
+  rest: readonly AnalysisLine[] = [],
 ): EngineVerdict | undefined {
-  const line = rest?.lines.find((listed) => listed.uci === uci);
-  const reached = rest && line ? { ...rest, lines: [line] } : after;
-  const judged = judgement(before, reached, uci, mover);
+  const line = rest.find((listed) => listed.uci === uci);
+  // Its line's evaluation is that of the position the move leads to, as `after`'s first line's is.
+  const judged = judgement(before, line ? { ...before, lines: [line] } : after, uci, mover);
   if (!judged) return undefined;
   const punished = isFinal(before) ? refutation(judged.quality, after, mover) : undefined;
   return {

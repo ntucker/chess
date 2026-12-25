@@ -67,6 +67,12 @@ export interface MovesSearch {
 export const movesSearch = (moves: readonly string[]): MovesSearch | undefined =>
   moves.length ? { engine: 'stockfish', only: [...moves].sort() } : undefined;
 
+/** A `search` of the position after `line`. */
+export interface PositionSearch {
+  readonly search: AnalysisSearch;
+  readonly line: readonly string[];
+}
+
 /** `search`'s engine, and its ranks or its moves where it has its own. */
 const searchParts = (
   search: AnalysisSearch,
@@ -91,7 +97,9 @@ export class PositionAnalysis extends Entity implements Analysis {
   readonly final: boolean = false;
 
   pk() {
-    return `${this.engine}${this.ranks ? ` x${this.ranks}` : ''}${this.only ? ` only ${this.only}` : ''} ${this.moves}`;
+    const ranks = this.ranks ? ` x${this.ranks}` : '';
+    const only = this.only ? ` only ${this.only}` : '';
+    return `${this.engine}${ranks}${only} ${this.moves}`;
   }
 
   static key = 'PositionAnalysis';
@@ -328,9 +336,7 @@ export function searchState(
 }
 
 /** A position some screen shows (`useAnalysis`), and its search's watch, while it runs. */
-interface Shown {
-  readonly search: AnalysisSearch;
-  readonly line: readonly string[];
+interface Shown extends PositionSearch {
   /** Searched behind every other position (`getAnalysisBehind`). */
   readonly behind: boolean;
   /** How many screens show it. */

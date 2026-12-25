@@ -61,10 +61,9 @@ export function useRowVerdicts({
     );
   const common = searchOf(false);
   const rare = searchOf(true);
-  const rests = [
-    sketchOnly(useAnalysis(common, line, false)),
-    sketchOnly(useAnalysis(rare, line, false)),
-  ];
+  const commonRest = sketchOnly(useAnalysis(common, line, false));
+  const rareRest = sketchOnly(useAnalysis(rare, line, false));
+  const rest = [...(commonRest?.lines ?? []), ...(rareRest?.lines ?? [])];
   const afters = useFinalAnalyses(
     'stockfish',
     before ? rows.map(({ move }) => [...line, move.uci]) : [],
@@ -74,10 +73,10 @@ export function useRowVerdicts({
   const position = line.join(' ');
   const [shown, setShown] = useState<Shown>({ position, verdicts: NONE });
   const last = shown.position === position ? shown.verdicts : NONE;
-  const judged = rows.flatMap(({ move, rare: isRare }, n) => {
+  const judged = rows.flatMap(({ move }, n) => {
     const kept = last.get(move.uci);
     const verdict =
-      (before && engineVerdict(before, afters[n], move.uci, mover, side, rests[isRare ? 1 : 0])) ??
+      (before && engineVerdict(before, afters[n], move.uci, mover, side, rest)) ??
       (kept && { ...kept, stale: true as const });
     return verdict ? [[move.uci, verdict] as const] : [];
   });
