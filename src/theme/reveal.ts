@@ -107,6 +107,8 @@ export function keeperOfRows(fade: number, around?: RowShower, live = false): Ke
   let height: number | undefined;
   /** Where its top edge was then, on screen as if the views around it weren't scrolled. */
   let edge: number | undefined;
+  /** The frame waited for while a native scroll settles where it was asked to go. */
+  let settling: number | undefined;
   const readTop = () => {
     if (live && view) top = view.scrollTop;
   };
@@ -115,6 +117,21 @@ export function keeperOfRows(fade: number, around?: RowShower, live = false): Ke
     top = y;
     view?.scrollTo({ y, animated: false });
     readTop();
+    if (!live) askAgain();
+  };
+  /**
+   * Android runs a scroll before it draws an update from the same frame, so one
+   * asked for as the content grows stops at the old content's end: ask again
+   * once that frame is drawn, and wait one more for the event of the first.
+   */
+  const askAgain = () => {
+    if (settling !== undefined) cancelAnimationFrame(settling);
+    settling = requestAnimationFrame(() => {
+      view?.scrollTo({ y: top, animated: false });
+      settling = requestAnimationFrame(() => {
+        settling = undefined;
+      });
+    });
   };
   /**
    * `row` where the scroll asked for takes it: a native scroll applies a
@@ -174,6 +191,8 @@ export function keeperOfRows(fade: number, around?: RowShower, live = false): Ke
       scrollTo(0);
     },
     scrolled: (y) => {
+      // On its way to where it was asked to go, perhaps cut short: not the learner's.
+      if (settling !== undefined) return;
       // Scrolled by the learner, not to where it was asked: the row goes where they take it.
       if (Math.abs(y - top) > 1) letGo();
       top = y;

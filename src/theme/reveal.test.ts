@@ -1,4 +1,4 @@
-import { describe, expect, it } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 
 import {
   elementScroller,
@@ -63,6 +63,14 @@ function pane(edge: number, height: number, late = false, onScroll?: (y: number)
   });
   return { view, row };
 }
+
+// A native keeper asks for a scroll again a frame later.
+beforeEach(() => {
+  jest.useFakeTimers();
+});
+afterEach(() => {
+  jest.useRealTimers();
+});
 
 describe('keeperOfRows', () => {
   const FADE = 20;
@@ -140,6 +148,32 @@ describe('keeperOfRows', () => {
     expect(top.getBoundingClientRect().top).toBe(600);
   });
 
+  it('asks again for a scroll the drawn content cut short, keeping the row', () => {
+    const { view, row } = pane(500, 200, true);
+    // Android draws the content the row made taller a frame after the scroll: it ends at 210 until then.
+    let end = 210;
+    const settle = () => {
+      view.settle();
+      view.scrollTop = Math.min(view.scrollTop, end);
+      keeper.scrolled(view.scrollTop);
+    };
+    const keeper = keeperOfRows(FADE);
+    keeper.attach(view);
+    keeper.resized(200);
+    keeper.show(row(400));
+    settle();
+    expect(view.scrollTop).toBe(210);
+    end = 400;
+    jest.runOnlyPendingTimers();
+    settle();
+    expect(view.scrollTop).toBe(250);
+    // Still kept: a shrink shows it again.
+    view.height = 180;
+    keeper.resized(180);
+    settle();
+    expect(view.scrollTop).toBe(270);
+  });
+
   it('keeps the row through its own scroll, whose event may come at once', () => {
     const keeper = keeperOfRows(FADE);
     const { view, row } = pane(500, 200, false, (y) => keeper.scrolled(y));
@@ -184,6 +218,7 @@ describe('keeperOfRows', () => {
     view.height = 180;
     keeper.resized(180);
     expect(view.scrollTop).toBe(270);
+    jest.runAllTimers();
     view.scrollTop = 900;
     keeper.scrolled(900);
     view.edge = 570;
