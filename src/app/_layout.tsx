@@ -5,6 +5,7 @@ import 'expo-sqlite/localStorage/install';
 import { DataProvider, getDefaultManagers } from '@data-client/react';
 import { useFonts } from 'expo-font';
 import type { ErrorBoundaryProps } from 'expo-router';
+import type { ReactNode } from 'react';
 import { StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
@@ -42,45 +43,49 @@ export default function RootLayout() {
   return (
     // Gesture handler's gestures (the review's graph) work only inside it.
     <GestureHandlerRootView style={styles.root}>
-      <DataProvider managers={managers}>
-        <SettingsProvider>
-          <AppTheme>
-            <EnginesWhileNeeded
-              hosts={{
-                stockfish: <StockfishHost />,
-                'stockfish-full': <FullStockfishHost />,
-                patricia: <PatriciaHost />,
-              }}
-            >
-              {/* Every screen ships in the app's first file (app.json turns off
-                  Expo Router's asyncRoutes): a screen whose file loads on its
-                  first visit opens empty for a moment, even in a transition,
-                  since its Suspense boundary is new. A screen left
-                  underneath stays mounted: ScreenStack tells it so. */}
-              <ScreenStack />
-              <CutTextReveal />
-            </EnginesWhileNeeded>
-          </AppTheme>
-        </SettingsProvider>
-      </DataProvider>
+      <Providers>
+        <EnginesWhileNeeded
+          hosts={{
+            stockfish: <StockfishHost />,
+            'stockfish-full': <FullStockfishHost />,
+            patricia: <PatriciaHost />,
+          }}
+        >
+          {/* Every screen ships in the app's first file (app.json turns off
+              Expo Router's asyncRoutes): a screen whose file loads on its
+              first visit opens empty for a moment, even in a transition,
+              since its Suspense boundary is new. A screen left
+              underneath stays mounted: ScreenStack tells it so. */}
+          <ScreenStack />
+          <CutTextReveal />
+        </EnginesWhileNeeded>
+      </Providers>
     </GestureHandlerRootView>
+  );
+}
+
+/** What every page's header reads, the failure page's too: the store, the settings and the theme. */
+function Providers({ children }: { readonly children: ReactNode }) {
+  return (
+    <DataProvider managers={managers}>
+      <SettingsProvider>
+        <AppTheme>{children}</AppTheme>
+      </SettingsProvider>
+    </DataProvider>
   );
 }
 
 /**
  * Any screen that fails, in place of the whole app (Expo Router's boundary),
  * with a reload when a file the screen loads late is gone because the site
- * deployed a newer build. It replaces RootLayout, providers and all, so it
- * themes itself, with its own SettingsProvider for the learner's theme.
- * (The Stack's screen boundary would keep the providers but skips layouts.)
+ * deployed a newer build. It replaces RootLayout, so it has Providers of its
+ * own. (The Stack's screen boundary would keep them but skips layouts.)
  */
 export function ErrorBoundary({ error }: ErrorBoundaryProps) {
   return (
-    <SettingsProvider>
-      <AppTheme>
-        <ScreenFailure error={error} />
-      </AppTheme>
-    </SettingsProvider>
+    <Providers>
+      <ScreenFailure error={error} />
+    </Providers>
   );
 }
 
