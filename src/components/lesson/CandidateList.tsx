@@ -564,7 +564,7 @@ function Row({
           costWords,
           reply?.best && BEST_DEFENCE.tip,
           mates && words.mates,
-          stepped,
+          stepped || leadsTo,
           typeof afterMove === 'number' && spokenSetUpAfter(chanceText(afterMove)),
           mark && SPOKEN_MARKS[mark],
         ]
