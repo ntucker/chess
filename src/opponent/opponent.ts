@@ -41,7 +41,7 @@ export const RENAMED_OPPONENTS: Readonly<Record<string, Opponent>> = {
 export const isMaia = (opponent: Opponent): opponent is MaiaRating => typeof opponent === 'number';
 
 /** Whether `opponent` is one of Patricia's steps. */
-export const isPatricia = (opponent: Opponent): opponent is PatriciaOpponent =>
+const isPatricia = (opponent: Opponent): opponent is PatriciaOpponent =>
   (PATRICIA_OPPONENTS as readonly Opponent[]).includes(opponent);
 
 /**
@@ -61,6 +61,19 @@ export const PATRICIA_STEPS: Record<PatriciaOpponent, { nodes: number; engineRat
   'patricia-64k': { nodes: 64_000, engineRating: 2881 },
   'patricia-full': { nodes: 500_000, engineRating: 3067 },
 };
+
+/** The engine that plays an opponent, with what the opponent's step sets on it. */
+export type OpponentEngine =
+  | { readonly engine: 'maia'; readonly rating: MaiaRating }
+  | { readonly engine: 'patricia'; readonly nodes: number }
+  | { readonly engine: StockfishOpponent };
+
+/** The engine that plays `opponent`. Where only Maia matters, `isMaia` answers too. */
+export function opponentEngine(opponent: Opponent): OpponentEngine {
+  if (isMaia(opponent)) return { engine: 'maia', rating: opponent };
+  if (isPatricia(opponent)) return { engine: 'patricia', nodes: PATRICIA_STEPS[opponent].nodes };
+  return { engine: opponent };
+}
 
 /**
  * A rating on engine lists' scale (CCRL, and Stockfish's `UCI_Elo`) on

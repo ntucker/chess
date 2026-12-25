@@ -98,12 +98,12 @@ export interface Moment {
   /** The answer at a move to retry, once the position before it is searched: Show best's in Practice, shown at once elsewhere. */
   readonly answer?: Answer;
   /**
-   * At the learner's move, whether a try has passed, Show best was pressed or
-   * the game wasn't Practice: the comparison shows, and Show best is disabled.
+   * At the learner's move, whether a try has passed, its answer was shown (`ReviewScreen.shown`)
+   * or the game wasn't Practice: the comparison shows, and Show best is disabled.
    */
   readonly revealed: boolean;
-  /** Whether Stockfish's moves stay hidden: at the learner's move, until it's judged fine or revealed. */
-  readonly hidden: boolean;
+  /** Until when Stockfish's moves stay hidden: at the learner's move, none once revealed (`hiddenUntil`). */
+  readonly hidden?: HiddenUntil;
   /** The tries at this moment, oldest first. */
   readonly tries: readonly Try[];
   /** The first try waiting for its search, which goes before the review's own. */
@@ -177,8 +177,7 @@ export function momentAt({
   if (!move || move.mover !== learner) {
     return { ...NOTHING, practice, board, badge: move?.quality };
   }
-  const pos = parsePosition(plies[ply - 1].fen)!;
-  const sanOf = (uci: Uci) => playMove(pos.clone(), uci)?.san ?? uci;
+  const sanOf = (uci: Uci) => playMove(parsePosition(plies[ply - 1].fen)!, uci)?.san ?? uci;
   /** `uci` played in place of the game's move, labelled as anywhere else it shows (`labelInstead`). */
   const instead = (uci: Uci, after?: FinalAnalysis) =>
     labelInstead(game, ply - 1, { uci, book: book.get(uci), after });
@@ -233,7 +232,7 @@ export function momentAt({
     canRetry: practice && !!answer && board !== 'retry',
     answer,
     revealed,
-    hidden: !revealed && (retryable || move.status === 'waiting'),
+    hidden: revealed ? undefined : hiddenUntil(move, leftAt, before),
     tries,
     searching: searching === -1 ? undefined : searching,
     board,
@@ -251,8 +250,29 @@ export function momentAt({
 const arrowBeside = (game: Uci | undefined, played: Uci) =>
   game && game.slice(0, 2) !== played.slice(0, 2) ? game : undefined;
 
+/**
+ * Until when the move shown keeps the other moves from its position hidden: until a retry of it
+ * passes or Show best (`until retry`), until that is done at the game's move they'd give the answer
+ * to (`until found`), or until the game's move is judged.
+ */
+export type HiddenUntil = 'until retry' | 'until found' | 'until judged';
+
+/**
+ * Until when the learner's `move` hides the other moves from its position in Practice, while the
+ * answer there hasn't been shown; `before` is that position's final analysis. None at a fine move.
+ */
+export function hiddenUntil(
+  move: ReviewMove,
+  leftAt: number | undefined,
+  before: FinalAnalysis | undefined,
+): HiddenUntil | undefined {
+  // A move not judged yet may turn out one to retry.
+  if (!retries(move, leftAt)) return move.status === 'waiting' ? 'until judged' : undefined;
+  return before ? 'until retry' : 'until judged';
+}
+
 /** A moment with nothing to retry. */
-const NOTHING = { canRetry: false, revealed: false, hidden: false, tries: [] } as const;
+const NOTHING = { canRetry: false, revealed: false, tries: [] } as const;
 
 /** Whether the learner's `move` is worth retrying: one that isn't `isFine`, or the move that left the guide. */
 const retries = (move: ReviewMove, leftAt: number | undefined) =>

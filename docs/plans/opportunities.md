@@ -185,17 +185,17 @@ the best-play score on each set-up and each guide position a set-up lies ahead o
 board's payoff follows. A set-up's lines keep the counts of the opponent's replies and, where some
 band has fewer than `MIN_GAMES` games at a position, Maia's share per band (`SetupMove.estimate`),
 which `bandShare` reads for the thin bands. The lesson's own positions store it the same way
-(`LessonMove.estimate`), at each position fewer than `MIN_GAMES` of some band's games reach, once
-lichess has been asked about it. A position no band has measured yet splits its games equally among
-the guide's moves.
-A band is not asked for counts below a move fewer than `MIN_GAMES` of its games play; it stores no
-games there, and Maia's share stands in. It keeps set-ups whose payoff from the position before the
-entering move is 10 points (`MISTAKE_LOSS`) or more, plus every study trap. The live list ("From
-this position") sorts by score and shows any set-up with a payoff over 1 point, always including the
-best few ahead of the board. Payoffs the live finder estimates from sketches are labeled estimates
-and never ranked with stored ones. Besides `GAMBIT_FLOOR`, the share floor, `MIN_GAMES`, the reach
-floor and these two payoff floors, nothing decides a set-up: `cueGain`, the Found rate, `minGain`,
-`estimateCoverage` and `keepScore` go.
+(`LessonMove.estimate`), at each position fewer than `MIN_GAMES` of some band's games reach,
+counting a question the answer store lacks as no games. A position no band has measured yet splits
+its games equally among the guide's moves.
+In a set-up's lines, a band is not asked for counts below a move fewer than `MIN_GAMES` of its games
+play; it stores no games there, and Maia's share stands in. The importer keeps set-ups whose payoff
+from the position before the entering move is 10 points (`MISTAKE_LOSS`) or more, plus every study
+trap. The live list ("From this position") sorts by score and shows any set-up with a payoff over 1
+point, always including the best few ahead of the board. Payoffs the live finder estimates from
+sketches are labeled estimates and never ranked with stored ones. Besides `GAMBIT_FLOOR`, the share
+floor, `MIN_GAMES`, the reach floor and these two payoff floors, nothing decides a set-up:
+`cueGain`, the Found rate, `minGain`, `estimateCoverage` and `keepScore` go.
 
 **Opportunity guide.** The set-up's guide, explored like an opening guide, shows each opponent
 reply the payoff follows, as far as an opponent mistake or a win for us still lies ahead
@@ -367,10 +367,9 @@ Tests use hand-made fixture answers, including the Stafford 6.Bg5 find.
 
 A script that runs the core over the Stafford lesson only, with the importer's lichess explorer
 (`lichessExplorer`, `scripts/import-study/popularity.ts`) and Node Stockfish, and writes a ranked
-report to the project files. It changes no lesson file. Its answers go in its own files,
-`scripts/import-study/answers/<id>-opportunities-*.jsonl`, which no other step prunes (as
-`coverOpponent.ts` keeps its own; piece D1 reads them); commit them. It runs on lichess, with Maia's
-estimate at thin positions (Rules, Minimum games).
+report to the project files. It changes no lesson file. Its answers go in the shared answer stores
+(`scripts/import-study/answerStore.ts`), where piece D1 reads them; commit them. It runs on lichess,
+with Maia's estimate at thin positions (Rules, Minimum games).
 
 Gate: Nathaniel reads the top 20 finds and the dropped ones and sets the `limits.ts` settings that
 Rules and piece A name (not the cost floor) before any lesson file changes. The report prints the
@@ -492,20 +491,16 @@ since E, F and H all touch `guidance.ts`, `screen.ts` and the candidate list.
 ### Piece D1: Importer step on Stafford
 
 An opportunities step in `scripts/import-study`, before the explain step (popularity stays last),
-that runs the finder for the lesson's side, fed by piece B's answers files and the explorer
-directly: it asks the explorer about every position on a find's path and writes, from that one
-answer, `LessonPosition.games` (the explorer's own count of games reaching the position, which
-`lichessExplorer` must start returning, never a sum of the listed moves) and every move's counts.
-The explorer's cached rows gain a total for this: when asked for a total, `lichessExplorer` treats a
-cached row without one as missing, so the positions on a find's path are asked again and their new
-answers committed in the same PR, keeping reruns exact. Elsewhere a row without a total reads it as
-unknown, never as 0 or as enough games. Then it writes the marked move with its cost and its gain
-per band, and the accepted replies and Act III as Rules say. Popularity, which runs after it, must
-not drop counts it did not remeasure (today it drops them wherever it did not ask, such as positions
-with one guide move), and where it does remeasure it writes the position total from that same
-answer. Stafford only, with B's floors. The D1 PR lists the rows whose rare-row or counted-reply
-status changed once the totals change shares, and each Act III override of a guide move
-(Rules). Merges after E and F, because new lines change what the Practice opponent plays.
+that runs the finder for the lesson's side from the shared answer stores and writes the marked move
+with its cost and its gain per band, and the accepted replies and Act III as Rules say. After the
+explain step it writes the counts of every position on a find's path: each move's, and
+`LessonPosition.games`, the explorer's own count of games reaching the position, never a sum of the
+listed moves. Popularity, which runs after it, keeps the counts of a position it skips. The import
+never asks lichess's explorer: a question the store lacks counts no games until `yarn stats` asks it
+and the lesson is imported again (#450). Stafford only, with B's floors. The D1 PR lists the rows
+whose rare-row or counted-reply status changed once the totals change shares, and each Act III
+override of a guide move (Rules). Merges after E and F, because new lines change what the Practice
+opponent plays.
 
 As built (`scripts/import-study/finds.ts`, on lessons whose recipe sets `opportunities`, settled
 with the planning thread 2026-11-25):
@@ -517,16 +512,8 @@ with the planning thread 2026-11-25):
   of its games reach it (Rules, Minimum games), and a full search of each reply the cue's analysis
   doesn't list.
 - The finder orders the opponent's guide moves by their counts (`guideOrder`), but the step runs
-  before popularity, so it reads a copy of the lesson counted from the cached explorer answers, as
+  before popularity, so it reads a copy of the lesson counted from the stored explorer answers, as
   the report reads the shipped file, and writes into the uncounted lesson.
-- The explorer answers with totals go into the lesson's popularity answers file
-  (`<id>-explorer.jsonl`), and one explorer serves the step and popularity in a run, so where
-  popularity asks about a path position it reads the same answer and its save keeps the step's. The
-  walk itself still reads B's `<id>-opportunities-explorer.jsonl`, whose answers have no total, so
-  the finder's shares are over the listed moves while the written gains are over each position's
-  games, or over Maia's shares in a band where too few games reach the cue. On the Stafford lesson
-  the two agree: every written 1400 gain equals the report's to the point (checked 2026-11-25
-  against `yarn opportunities stafford`).
 - The counts go on the line each mark plays (`mistakeLine`): the find's own path, except where the
   guide already marked the mistake (a migrated trap), whose mark keeps the guide's line. The counts
   can change the guide's choices, so the step then keeps every mark's line as it was
@@ -552,10 +539,9 @@ comes after):
 
 - Every lesson's marks without a cost are measured in the opportunities step (`measureMarks`,
   `scripts/import-study/finds.ts`), either side's, as the finder measures a find: the cost from full
-  searches before and after the mistake (`<id>-opportunities-full.jsonl`), and the gain in every band
-  as a find's, for the side that punishes it. A trap the learner falls into holds the opponent's
-  numbers, so the data serves both directions. Each mark is reached by the guide's first line to it
-  (`linesTo`).
+  searches before and after the mistake, and the gain in every band as a find's, for the side that
+  punishes it. A trap the learner falls into holds the opponent's numbers, so the data serves both
+  directions. Each mark is reached by the guide's first line to it (`linesTo`).
 - Counts with totals go on each such mark's own position and its cue, where its share and gains are
   read, not on its whole path as a find's: the whole paths are about 2,650 positions, 13,000 explorer
   requests (9 hours or more at lichess's pace), against about 500 positions.
@@ -579,6 +565,15 @@ in the cloud) for 7.Ba6 in one band, and the London has about 1,500 book moves a
 importer shares explorer requests between set-ups and sets a request budget per lesson before it
 runs; the live finder (K) estimates payoff from sketches for the set-ups with the highest reach, and
 how many opponent moves it looks ahead is set after timing it on a phone.
+
+As built, each set-up position is kept once, from the first line into it that keeps it
+(`scripts/import-study/guideSetups.ts`).
+
+Off the guide (Nathaniel, 2026-12-11; #416): the importer also looks for traps past the exits, the
+common opponent moves that leave the guide once the lesson is picked, and writes the lines it keeps
+(`scripts/import-study/exitSetups.ts` holds the thresholds and the budget). Example: the Italian
+guide listed only 7...d6 after 7.Nc3, but 66% of 1800 games play 7...Nxe4. It writes no full answer
+to an exit (his ruling), so the repertoire stays the study's.
 
 ### Piece G: List page
 

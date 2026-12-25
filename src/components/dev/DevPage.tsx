@@ -4,7 +4,8 @@ import type { ReactNode } from 'react';
 import { ScrollView, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import Board, { type BoardProps } from '@/components/Board';
+import type { BoardProps } from '@/board/props';
+import Board from '@/components/Board';
 import { Eyebrow } from '@/components/Eyebrow';
 import { useSchemeColors } from '@/theme/shownTheme';
 import { fonts } from '@/theme/theme';

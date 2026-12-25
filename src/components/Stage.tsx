@@ -4,8 +4,9 @@ import { StyleSheet, View } from 'react-native';
 import { GestureDetector } from 'react-native-gesture-handler';
 
 import { asideAfter, type CardAside } from '@/board/cardAside';
+import type { BoardProps } from '@/board/props';
 import { gameEnding } from '@/game/ending';
-import Board, { type BoardProps } from '@/components/Board';
+import Board from '@/components/Board';
 import { EndingCard } from '@/components/EndingCard';
 import { EvaluationBar } from '@/components/EvaluationBar';
 import { haptic } from '@/components/haptics';
