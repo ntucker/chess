@@ -263,7 +263,7 @@ describe('CandidateList', () => {
     ).toEqual({ cost: false, label: `${judged}, Your answer mates, the Nf3 line` });
     expect(
       read({ candidates: [mistake], verdicts: best, opportunities: new Set(['g1f3']) }),
-    ).toEqual({ cost: false, label: 'Nf3, Stockfish: Best move' });
+    ).toEqual({ cost: false, label: 'Nf3, Stockfish: Best move, the Nf3 line' });
   });
 
   it("names the other side's traps by colour where a review uses its lesson", () => {
