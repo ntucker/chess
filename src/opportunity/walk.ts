@@ -498,30 +498,26 @@ function moveId(from: PositionKey, to: PositionKey) {
 }
 
 /**
- * The explorer's answer at `key`, lichess's `counts` there, as replies: each
- * move's share (`moveShare`: over `total`, the games reaching the position,
- * where it is given, else over the listed moves' games), and whether too few
- * games reach it to judge by them (`thinBy`). A key that is no move there
+ * The explorer's answer at `key` as replies: each move's share of `total`,
+ * the games reaching the position (`moveShare`), and whether those are too
+ * few to judge by (`thinBy`). A key of `counts` that is no move there
  * (lichess's own notation for a move `recordedMove` rejects, kept by
- * `scripts/import-study/popularity.ts`) counts toward the listed games but
- * gets no share.
+ * `scripts/import-study/popularity.ts`) gets no share.
  */
 export function repliesFrom(
   key: PositionKey,
-  { counts, total }: { readonly counts: MoveCounts; readonly total?: number },
+  { counts, total }: { readonly counts: MoveCounts; readonly total: number },
 ): SourceReplies {
   const pos = parsePositionKey(key);
   if (!pos) throw new Error(`Not a position key: ${key}`);
-  const listed = Object.values(counts).reduce((sum, games) => sum + games, 0);
-  const games = total ?? listed;
   return {
     shares: Object.fromEntries(
       Object.entries(counts)
         .filter(([uci]) => recordedMove(pos, uci) !== undefined)
-        .map(([uci, played]) => [uci, moveShare(played, listed, total) ?? 0]),
+        .map(([uci, games]) => [uci, moveShare(games, total) ?? 0]),
     ),
-    thin: thinBy(games),
-    games,
+    thin: thinBy(total),
+    games: total,
   };
 }
 

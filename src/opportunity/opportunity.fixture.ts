@@ -8,7 +8,7 @@ import { type Analysis, type Evaluation, SKETCH_DEPTH } from '@/evaluation/evalu
 import { parsePosition, playLine, sanToUci } from '@/game/replay';
 import type { Uci } from '@/lesson/lesson';
 
-import { maiaReplies } from './walk';
+import { maiaReplies, type MoveCounts, repliesFrom } from './walk';
 
 export const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 
@@ -25,6 +25,10 @@ export function at(sans: string): { line: Uci[]; key: string; pos: Chess } {
     });
   return { line, key: [...playLine([], pos)][0].key, pos };
 }
+
+/** The explorer's replies at `key` where every game that reached it played one of `counts`' moves. */
+export const repliesOf = (key: string, counts: MoveCounts) =>
+  repliesFrom(key, { counts, total: Object.values(counts).reduce((sum, games) => sum + games, 0) });
 
 /** Maia's estimate where a fixture gives none: no move, so nothing is walked past a thin position. */
 export const emptyEstimate = () => maiaReplies({});
