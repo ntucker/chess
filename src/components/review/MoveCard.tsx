@@ -225,10 +225,10 @@ const HIDDEN_TIPS: Readonly<Record<HiddenUntil, string>> = {
   'until retry': "Retry, or press Show best, to see Stockfish's moves",
   'until found':
     "Stockfish's moves show once you retry the game's move from this position and find a good move that beats it, or press Show best there",
-  'until judged': "Stockfish's moves show once this move is judged",
+  'until judged': "Stockfish's moves show once the game's move from this position is judged",
 };
 
-/** Stands in for Stockfish's moves until a try at the moment passes or Show best is pressed, or the move is judged. */
+/** Stands in for Stockfish's moves until a try at the moment passes or Show best is pressed, or the game's move is judged. */
 function HiddenRow({ until }: { readonly until: HiddenUntil }) {
   const { theme } = useTheme();
   const muted = theme.semantic.color.textSecondary;
