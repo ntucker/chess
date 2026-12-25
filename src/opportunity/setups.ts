@@ -22,7 +22,6 @@ import {
   forSide,
   resultEvaluation,
   scoreFor,
-  sketchOnly,
 } from '@/evaluation/evaluation';
 import type { Color } from '@/game/replay';
 import type { PositionKey, SetupEnds, Uci } from '@/lesson/lesson';
@@ -31,17 +30,16 @@ import { materialGivenUp } from '@/review/exchange';
 
 import { rankBy } from './finder';
 import { GUIDE_MARGIN, type Limits, LIMITS } from './limits';
-import { fullAnalysis, obviouslyWon } from './payoff';
+import { obviouslyWon } from './payoff';
+import { SetupSearches } from './setupSearches';
 import {
   type Answers,
-  type Context,
   legalChild,
   type Node,
   punishingLoss,
   type Replies,
   repliesAt,
   type Request,
-  requestLog,
   resultAt,
   Walk,
 } from './walk';
@@ -352,43 +350,11 @@ function setupsFrom(
   candidatesAt?: (node: Node) => readonly Candidate[],
 ): WalkResult {
   const limits = { ...LIMITS, ...given };
-  const { requests, ask: log } = requestLog();
-  // The positions sketched so far, in the walk's order. The walk ends at the first one past the
-  // budget (`cut`): from there it asks for nothing, so a cut run ends as soon as what it asked
-  // for arrives.
-  const sketched = new Set<PositionKey>();
-  // `Limits.sketches`, grown once the board's candidates are known.
-  let budget = limits.sketches;
-  let cut = false;
-  const ask: typeof log = (...request) => {
-    if (!cut) log(...request);
-  };
-  const context: Context = { side, answers, limits, ask };
+  const searches = new SetupSearches({ side, answers, limits });
+  const { context, requests } = searches;
+  const { ask, sketch, full } = context;
   /** Whether `node` is the board, where the punishing side moves. */
   const atBoard = (node: Node) => node.line.length === line.length && node.pos.turn === side;
-  /**
-   * `node`'s analysis, once it is at least a sketch (`sketchOnly`, which
-   * admits a final analysis too): the host's deepest (`Answers.analysis`).
-   * Once a 'full' request is answered (a set-up, a mistake confirmed at any
-   * depth), its search replaces the sketch, and the walk's moves and ends
-   * read it. By default the punishing side's positions rank its candidates
-   * (`ourMoves`), the erring side's as the host does; a sketch ranking more
-   * than the host's search is a search of its own, which no full search
-   * replaces.
-   */
-  const sketch = (node: Node, ranks = node.pos.turn === side ? limits.ourMoves : undefined) => {
-    if (!sketched.has(node.key)) {
-      if (sketched.size >= budget) {
-        cut = true;
-        return undefined;
-      }
-      sketched.add(node.key);
-    }
-    const analysis = sketchOnly(answers.analysis(node, ranks));
-    if (!analysis) ask('sketch', node, ranks);
-    return analysis;
-  };
-  const full = (node: Node) => fullAnalysis(node, context);
   /** What a move `analysis` lists gives away beside its best, for the punishing side. */
   const costOf = (analysis: Analysis, uci: Uci) => moveLoss(analysis, undefined, uci, side)!.loss;
   const scoreOf = (analysis: Analysis) => scoreFor(analysis.lines[0].evaluation, side);
@@ -662,12 +628,10 @@ function setupsFrom(
   // Each set-up's lines as far as the answers go, measured or not (`measureSetup`'s `walked`).
   const walked = new Map<PositionKey, WalkedLines>();
   for (const node of walk) {
-    if (cut) break;
+    if (searches.cut) break;
     if (node.pos.turn === side) {
       const found = candidatesAt ? candidatesAt(node) : sketchedCandidates(node);
-      // Each first move past `ourMoves` adds a first move's share of the budget (`Limits.sketches`).
-      if (atBoard(node))
-        budget = limits.sketches * Math.max(1, found.length / Math.max(1, limits.ourMoves));
+      if (atBoard(node)) searches.growFor(found.length);
       for (const { uci, cost } of found) {
         const next = walk.play(node, uci, false);
         const ways = entered.get(next.key) ?? [];
@@ -690,7 +654,7 @@ function setupsFrom(
   const reach = walk.reachOf();
   const setups = [...entered.values()].flatMap((ways) => setupAt(ways) ?? []);
   setups.sort(rankBy<Setup>(({ line }) => line));
-  return { setups, board, requests, cut, walked };
+  return { setups, board, requests, cut: searches.cut, walked };
 
   /**
    * The set-up at the position `ways` enter, if a likely reply there is a
