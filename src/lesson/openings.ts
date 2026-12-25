@@ -20,6 +20,7 @@ import {
 } from '@/game/replay';
 import { positionHash } from '@/progress/progress';
 
+import { cached } from './cache';
 import { cleanLineEnds, inCleanRun } from './cleanRun';
 import { sourcesOf } from './credits';
 import {
@@ -484,11 +485,17 @@ function openingMoves(index: LessonIndex, side: Color): Map<PositionKey, Opening
 /** The variation of the positions before a lesson is picked. */
 const OPENINGS_VARIATION = 'openings';
 
+/** `openingsLesson`'s, so what is kept by lesson is kept for it too, and a return to it finds it. */
+const openingsLessons = new WeakMap<LessonIndex, Map<string, Lesson>>();
+
 /**
  * The lesson shown before an opening is picked: only the moves before a line
- * picks one of `side`'s lessons, the start's first.
+ * picks one of `side`'s lessons, the start's first. One per index and side.
  */
-export function openingsLesson(index: LessonIndex, side: Color): Lesson {
+export const openingsLesson = (index: LessonIndex, side: Color): Lesson =>
+  cached(openingsLessons, index, side, () => makeOpeningsLesson(index, side));
+
+function makeOpeningsLesson(index: LessonIndex, side: Color): Lesson {
   const ofSide = Object.fromEntries(
     Object.entries(index).filter(([, entry]) => entry.side === side),
   );

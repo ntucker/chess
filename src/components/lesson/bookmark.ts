@@ -1,11 +1,9 @@
 import type { IconAction } from '@/components/IconActions';
 import type { SavedSetup } from '@/opportunity/saved';
 
-import type { FinderProps } from './OpportunityList';
-
 /** `setup`'s bookmark that saves it on the device: none without a lesson to save it under (`onSave`). */
 export const saveAction = (
-  onSave: FinderProps['onSave'],
+  onSave: ((setup: SavedSetup) => void) | undefined,
   setup: SavedSetup,
 ): IconAction | undefined =>
   onSave && { icon: 'bookmark-outline', tip: 'Save', onPress: () => onSave(setup) };

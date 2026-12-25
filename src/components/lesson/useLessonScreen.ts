@@ -164,7 +164,8 @@ export interface LessonScreenModel {
    * The list of the lesson's opportunities and the finder's, in Explore, as
    * its inputs (before a lesson is picked, the finder's alone): the list
    * works the lesson's rows out itself, once it shows, since a big lesson's
-   * walk takes a moment. Null in Practice, unless a guide is open.
+   * walk takes a moment. Null in Practice, unless an open guide
+   * can be played (`opportunitiesShown`).
    * Not `opportunity`, the Practice card after the learner's move at a cue.
    */
   readonly opportunities: Omit<ComponentProps<typeof OpportunityPanel>, 'density'> | null;
@@ -201,7 +202,7 @@ export function useLessonScreen({
   const saved = useSavedSetups(id);
   // What the opportunities read: the lesson's file, whose counts `withOpenings` drops where
   // the openings are picked; before one is, the openings of `side` alone.
-  const shipped = useMemo(() => picked ?? openingsLesson(index, side), [picked, index, side]);
+  const shipped = picked ?? openingsLesson(index, side);
   // The mistakes the learner's saved set-ups measured play as the lesson's own marks (`playedLesson`).
   const lesson = useMemo(
     () => (picked ? playedLesson(picked, saved, index) : shipped),
@@ -634,13 +635,8 @@ function useLessonFinder({
   readonly listing: boolean;
 }): FinderProps {
   const ctrl = useController();
-  const { side } = shipped;
-  const [from, setFrom] = useState<{
-    readonly id: LessonId | undefined;
-    readonly side: Color;
-    readonly line: readonly Uci[];
-  }>();
-  const asked = from && from.id === id && from.side === side ? from : undefined;
+  const [from, setFrom] = useState<{ readonly lesson: Lesson; readonly line: readonly Uci[] }>();
+  const asked = from?.lesson === shipped ? from : undefined;
   // Until the device answers, Maia's: a run starts only once the learner asks.
   const signedIn = !!useDLE(getLichessSignedIn).data;
   const source = useMemo((): ReplySource => {
@@ -649,11 +645,9 @@ function useLessonFinder({
     }
     return { from: 'lichess', band: explorerBand(opponent) };
   }, [signedIn, opponent]);
-  const ask = useMemo(
-    () => asked && { line: asked.line, side, source, lesson: shipped },
-    [asked, side, source, shipped],
-  );
-  const run = useSetupFinder(listing ? ask : undefined);
+  const ask = useMemo(() => from && { ...from, side: from.lesson.side, source }, [from, source]);
+  // Kept elsewhere, so coming back goes on as deep as the learner asked.
+  const run = useSetupFinder(asked && listing ? ask : undefined);
   const found = useMemo(
     () => run.setups.map((setup) => estimatedSetup(run.line, setup, source)),
     [run.line, run.setups, source],
@@ -663,7 +657,7 @@ function useLessonFinder({
     found,
     from: !asked ? 'none' : sameLine(asked.line, shownLine) ? 'here' : 'elsewhere',
     source,
-    onFind: () => setFrom({ id, side, line: shownLine }),
+    onFind: () => setFrom({ lesson: shipped, line: shownLine }),
     onSave: id ? (setup) => void ctrl.fetch(saveSetup, { lesson: id, setup }) : undefined,
   };
 }

@@ -278,7 +278,8 @@ describe('useLessonScreen', () => {
     expect(shown().opportunities!.opened).toBeUndefined();
     expect(mockUseMeasure).toHaveBeenLastCalledWith(undefined);
     await show();
-    expect(mockUseFinder).toHaveBeenLastCalledWith(ask);
+    // The same ask, which `useSetupFinder` keeps its deeper searches by.
+    expect(mockUseFinder.mock.lastCall![0]).toBe(ask);
     expect(shown().opportunities!.finder.from).toBe('here');
     mockUseFinder.mockImplementation(() => none);
   });

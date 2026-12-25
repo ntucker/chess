@@ -31,8 +31,8 @@ import type { OpeningsParams } from './useOpeningsAddress';
 export type Address = Omit<OpeningsParams, 'id'> & { readonly address?: LessonId };
 /**
  * The params of an address that say where the game starts and whose game it
- * is, which a set clears unless it names them. Not `opportunity`, which
- * names the entry: its game's moves and lessons keep it (`nextSend`).
+ * is, by which the page tells its own sends arriving. Not `opportunity`,
+ * which names the entry, not the game: closing it leaves the game as it is.
  */
 export const START_PARAMS = [
   'variation',
@@ -74,7 +74,7 @@ const sideOf = (index: LessonIndex<LessonId>, at: Address) =>
  * An address the page sent to follow the game: the lesson it picked, added
  * to the history from `/`; in place of another address, or of an
  * opportunity's at `/`, that lesson or `/`;
- * or a set, which keeps the entry and clears every start param it doesn't
+ * or a set, which keeps the entry and clears every param it doesn't
  * name: naming none drops the variation or moves, and an opportunity's names
  * the game it shows.
  */
@@ -118,8 +118,9 @@ interface Visit {
  * its result, which stay with the game (`played`) into the lesson it picks,
  * while its moves are that game's. An opportunity opened from the list
  * (`opportunityHref`) names its key, which stays with the entry while the
- * game moves on, and the game it shows: its moves, the move shown and where
- * it was played, which follow the game there, so a reload or Forward shows it.
+ * game moves on from the same side, and the game it shows: its moves, the
+ * move shown and where it was played, which follow the game there, so a
+ * reload or Forward shows it.
  *
  * The page keeps each address it sends until it arrives, in order, maybe
  * after the game has moved on; its own keeps the game where it is. Any other
