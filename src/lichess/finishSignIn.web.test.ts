@@ -76,7 +76,7 @@ describe("the popup's answer from lichess", () => {
 
   it.each([
     ['any other error', '&error=invalid_request&error_description=bad+redirect', 'bad redirect'],
-    ['neither a code nor an error', '', 'no error either'],
+    ['neither a code nor an error', '', 'no reason given'],
   ])('fails where lichess answers with %s, reporting it', async (_, answer, why) => {
     const report = reportErrors();
     savePendingSignIn(PENDING);

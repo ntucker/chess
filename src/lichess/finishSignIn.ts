@@ -25,11 +25,14 @@ export async function finishSignIn(ctrl: Controller, search: string): Promise<Si
   const pending = takePendingSignIn(state ?? '');
   // An answer to an earlier press, after a later one began its own sign-in.
   if (!pending) return state && isSignInPending() ? { type: 'replaced' } : { type: 'none' };
-  const error = answer.get('error') ?? 'no error either';
+  const error = answer.get('error');
   if (error === ACCESS_DENIED) return { type: 'refused' };
   try {
     const code = answer.get('code');
-    if (!code) throw new Error(`lichess gave no code: ${answer.get('error_description') ?? error}`);
+    if (!code) {
+      const why = answer.get('error_description') ?? error ?? 'no reason given';
+      throw new Error(`lichess gave no code: ${why}`);
+    }
     const { codeVerifier, redirectUri } = pending;
     const { lichess } = await ctrl.fetch(signInLichess, { code, codeVerifier, redirectUri });
     return lichess ? { type: 'signed-in', username: lichess.username } : { type: 'failed' };
