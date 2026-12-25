@@ -36,6 +36,7 @@ it('is one button natively, its contents and its accessibility actions in it', (
   const [row, ...others] = root!.container.children;
   expect(others).toEqual([]);
   expect(row).toMatchObject({
+    children: [{ children: ['e4'] }],
     props: {
       accessibilityRole: 'button',
       accessibilityLabel: 'Row',

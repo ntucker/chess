@@ -1,5 +1,5 @@
 import { Pressable, type PressableProps, type PressableState } from '@reactive/silk-native';
-import { type ComponentRef, type ReactNode, type Ref, useRef } from 'react';
+import { type ComponentRef, type ReactNode, type Ref, useRef, useState } from 'react';
 import { type StyleProp, StyleSheet, View, type ViewProps, type ViewStyle } from 'react-native';
 
 const WEB = process.env.EXPO_OS === 'web';
@@ -40,6 +40,8 @@ interface Props extends Pick<
  */
 export function ButtonWithControls({ ref, style, children, ...props }: Props) {
   const button = useRef<ComponentRef<typeof View>>(null);
+  // Held down from the keyboard, which presses the button and not the row.
+  const [keyDown, setKeyDown] = useState(false);
   if (!WEB) {
     return (
       <Pressable ref={ref} accessibilityRole="button" style={style} {...props}>
@@ -59,8 +61,13 @@ export function ButtonWithControls({ ref, style, children, ...props }: Props) {
     // Presses are taken by a wrapper, not the row itself: as the row hands its focus on it loses
     // it, and React Native Web cancels a press on what loses focus.
     <Pressable {...pointed} {...NOT_FOCUSABLE} style={styles.noBox}>
-      {(state) => (
-        <View ref={ref} tabIndex={-1} onFocus={handFocusOn} style={[style(state), styles.row]}>
+      {({ hovered, pressed }) => (
+        <View
+          ref={ref}
+          tabIndex={-1}
+          onFocus={handFocusOn}
+          style={[style({ hovered, pressed: pressed || keyDown }), styles.row]}
+        >
           <Pressable
             ref={button}
             accessibilityRole="button"
@@ -69,6 +76,8 @@ export function ButtonWithControls({ ref, style, children, ...props }: Props) {
             onFocus={onFocus}
             // Enter and Space, and a screen reader's press; the row's own takes the pointer's.
             onPress={pointed.onPress}
+            onPressIn={() => setKeyDown(true)}
+            onPressOut={() => setKeyDown(false)}
             style={UNDER_CONTENTS}
           />
           {children}

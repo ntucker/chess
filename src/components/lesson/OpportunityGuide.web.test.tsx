@@ -246,14 +246,16 @@ describe('OpportunityGuide, stepping through a trap family (trap-families, piece
     expect(onJump).not.toHaveBeenCalled();
   });
 
-  it('holds no button inside another, and jumps once from the row, its contents or its button', () => {
+  it('holds no button inside another, and jumps once from the row, its moves or its button', () => {
     const onJump = jest.fn<Props['onJump']>();
     render({ familyOf: FAMILY_OF, onJump }, (host) => {
       const control = ':is(button, a, [role="button"])';
       expect(host.querySelector(`${control} ${control}`)).toBeNull();
       const row = rowIn(host, '6.Nc3');
-      const contents = [...row.children].at(-1) as HTMLElement;
-      for (const part of [row, contents, buttonIn(host, '6.Nc3')!]) {
+      const moves = [...row.querySelectorAll<HTMLElement>('[aria-hidden]')].find(
+        ({ textContent }) => textContent?.startsWith('6.Nc3'),
+      )!;
+      for (const part of [row, moves, buttonIn(host, '6.Nc3')!]) {
         onJump.mockClear();
         act(() => part.click());
         expect(onJump.mock.calls).toEqual([[NC3.path]]);
