@@ -315,7 +315,8 @@ export function useLessonScreen({
   const {
     heading: sideHeading,
     openings,
-    leads,
+    inGuide,
+    offGuide,
   } = candidateWords({
     lesson,
     index,
@@ -374,7 +375,7 @@ export function useLessonScreen({
     ? {
         ...rowProps,
         ...sideHeading,
-        ...leads(true),
+        ...inGuide,
         candidates: guidance.candidates,
         // Inside the guide, Stockfish's rows are at most its best (`listedEngineMoves`).
         engineBest: guidance.top.at(0),
@@ -390,7 +391,7 @@ export function useLessonScreen({
           ...rowProps,
           // Before Stockfish lists any, the opportunities' moves are the side's own.
           ...(guidance.top.length ? { heading: 'top moves', owner: 'Stockfish' } : sideHeading),
-          ...leads(false),
+          ...offGuide,
           candidates: guidance.top,
           rare: [],
           rareShown: false,
@@ -497,7 +498,7 @@ export function useLessonScreen({
       ? {
           lesson,
           title: preview ? `If ${preview.san}` : 'The idea',
-          leadsTo: preview && leads(true).leadsTo(preview),
+          leadsTo: preview && inGuide.leadsTo(preview),
           empty: preview && noNotesText(preview.san, guidance.verdicts?.get(preview.move.uci)),
           notes: guidance.notes,
           learner,

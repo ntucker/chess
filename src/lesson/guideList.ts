@@ -10,7 +10,7 @@ import type { Color } from '@/game/replay';
 import type { Opponent } from '@/opponent/opponent';
 import type { SavedProgress } from '@/progress/progress';
 
-import { candidateWords } from './candidateWords';
+import { type CandidateWords, candidateWords } from './candidateWords';
 import { guidance, type GuidanceInput, type LessonSwitches } from './guidance';
 import type { Lesson, Uci } from './lesson';
 import { listMarks } from './marks';
@@ -67,7 +67,7 @@ export function guideList({
     stepRows,
   });
   if (!shown.candidates.length && !shown.stepRows.length) return undefined;
-  const { heading, leads } = candidateWords({
+  const { heading, inGuide, offGuide } = candidateWords({
     lesson,
     index,
     view,
@@ -76,8 +76,7 @@ export function guideList({
     picking,
   });
   return {
-    ...heading,
-    ...leads(shown.candidates.length > 0),
+    ...(shown.candidates.length ? { ...heading, ...inGuide } : { ...TRAPS_HEADING, ...offGuide }),
     position: view.key,
     played,
     candidates: shown.candidates,
@@ -93,6 +92,9 @@ export function guideList({
     marks: listMarks({ lesson, index, line, progress, view, picking }),
   };
 }
+
+/** Past the guide's moves: the rows are only those a trap counts, not a side's likely ones. */
+const TRAPS_HEADING: CandidateWords['heading'] = { heading: "Moves in the lesson's traps" };
 
 /** A position's list: what `guideList` returns where it lists any move. */
 export type GuideList = NonNullable<ReturnType<typeof guideList>>;

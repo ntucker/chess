@@ -189,6 +189,13 @@ export function useReview({ moves, learner, lesson, guessed, opensAt, practice, 
     return next.canRetry && next.hidden;
   }
 
+  /**
+   * The game's move from its position `at`, while the moment after it still hides the answer to
+   * it: also before the learner's answer is judged, when it isn't known to be one to retry
+   * (`hiddenNextAt`).
+   */
+  const withheldAt = (at: number) => (gameMoment(at + 2).hidden ? moves[at] : undefined);
+
   const shownTheory = useShownTheory({
     lesson: asPlayed,
     shipped: lesson,
@@ -199,7 +206,7 @@ export function useReview({ moves, learner, lesson, guessed, opensAt, practice, 
     ply,
     learner,
     before: final[ply - 1],
-    answerHidden: gameMoment(ply + 1).hidden,
+    withheld: withheldAt(ply - 1),
     progress,
     rareAt: screen.rareAt,
   });
@@ -580,8 +587,8 @@ export type Review = ReturnType<typeof useReview>;
  * the lesson, so its unsaved finds are left out), and marked by the learner's
  * `progress`, its rare rows shown where it lists the position `rareAt`; none
  * without a `theory`. `lesson` is as the lesson screen plays it
- * (`playedLesson`). `answerHidden`: the review still hides the answer to the
- * move, the next moment's, so the list leaves out what the move does.
+ * (`playedLesson`). `withheld` is a move the list says nothing of yet
+ * (`useListSteps`).
  */
 function useShownTheory({
   lesson,
@@ -593,7 +600,7 @@ function useShownTheory({
   ply,
   learner,
   before,
-  answerHidden,
+  withheld,
   progress,
   rareAt,
 }: {
@@ -606,7 +613,7 @@ function useShownTheory({
   readonly ply: number;
   readonly learner: Color;
   readonly before?: FinalAnalysis;
-  readonly answerHidden: boolean;
+  readonly withheld?: Uci;
   readonly progress: SavedProgress;
   readonly rareAt?: PositionKey;
 }) {
@@ -631,7 +638,7 @@ function useShownTheory({
     mode: 'explore',
     picking,
     sources,
-    withheld: answerHidden ? moves[at] : undefined,
+    withheld,
   });
   const verdicts = useRowVerdicts(
     line,

@@ -42,16 +42,17 @@ function Reviewed(props: {
   readonly guessed?: boolean;
   readonly opensAt?: number;
   readonly practice?: boolean;
+  readonly learner?: 'white' | 'black';
 }) {
   controllers.push(useController());
-  reviews.push(useReview({ practice: true, ...props, learner: 'black' }));
+  reviews.push(useReview({ practice: true, learner: 'black', ...props }));
   return null;
 }
 
 const render = (
   active = true,
   moves = MOVES,
-  guide?: { lesson?: Lesson; opensAt?: number; guessed?: boolean; practice?: boolean },
+  guide?: Omit<Parameters<typeof Reviewed>[0], 'moves'>,
 ) =>
   act(async () => {
     root ??= createRoot();
@@ -302,6 +303,25 @@ describe('useReview', () => {
     await act(async () => reviews.at(-1)!.showAnswer());
     await act(async () => reviews.at(-1)!.goto(moves.length - 1));
     expect(stepOf()).toMatchObject({ kind: 'reply', answer: { san: 'Nxe4' } });
+  });
+
+  it('leaves out the row of a move only a trap lists while its answer is hidden', async () => {
+    // The Stafford's 6.Be2 Ng4 7.O-O, off the guide, which 7...h5 punishes; Black missed it.
+    const lesson = readShippedLesson('stafford');
+    const moves = uciLine(...BC5, 'Be2', 'Ng4', 'O-O', 'a6');
+    await render(true, moves, { lesson, opensAt: moves.length - 1 });
+    expect(reviews.at(-1)!.theory?.list).toBeUndefined();
+    await act(async () => reviews.at(-1)!.goto(moves.length));
+    await act(async () => reviews.at(-1)!.showAnswer());
+    await act(async () => reviews.at(-1)!.goto(moves.length - 1));
+    expect(reviews.at(-1)!.theory?.list?.stepRows.map(({ san }) => san)).toEqual(['O-O']);
+  });
+
+  it("names the lesson side's traps as theirs for a learner of the other side", async () => {
+    const lesson = readShippedLesson('stafford');
+    const moves = uciLine(...BC5, 'Be2');
+    await render(true, moves, { lesson, opensAt: moves.length, learner: 'white' });
+    expect(reviews.at(-1)!.theory?.list).toMatchObject({ trapsBy: 'black', owner: 'White' });
   });
 
   it("tries a move other than the game's at the position before a moment still hidden", async () => {

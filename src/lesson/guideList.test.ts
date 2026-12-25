@@ -120,6 +120,9 @@ describe('guideList', () => {
     // Not "Leaves the guide", which it already has.
     expect(list.leadsTo(rows[0])).toBeUndefined();
     expect(list.leadsAlways).toBe(true);
+    // Not "Black's likely replies": only the traps' moves.
+    expect(list).toMatchObject({ heading: "Moves in the lesson's traps" });
+    expect(list.owner).toBeUndefined();
     expect(guideListAt(line)).toBeUndefined();
   });
 
@@ -134,8 +137,6 @@ describe('guideList', () => {
       picking: false,
     });
     const list = listAt(ADVANCE_LINE);
-    expect(list.candidates.map(list.leadsTo)).toEqual(
-      list.candidates.map(words.leads(true).leadsTo),
-    );
+    expect(list.candidates.map(list.leadsTo)).toEqual(list.candidates.map(words.inGuide.leadsTo));
   });
 });

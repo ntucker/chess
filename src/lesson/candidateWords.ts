@@ -16,13 +16,14 @@ export interface CandidateWords<Id extends string = string> {
   readonly heading: { readonly heading: string; readonly owner?: string };
   /** Where the openings are picked, the lessons a move leads to. */
   readonly openings: (uci: Uci) => Id[];
-  /** What the rows say of where they lead, by whether the list has the guide's moves (`Leads`). */
-  readonly leads: (guided: boolean) => Leads;
+  /** Where the guide's rows lead: another lesson, another line, or out of the guide. */
+  readonly inGuide: Leads;
+  /** Where the rows of a list past the guide's moves lead: back into it. */
+  readonly offGuide: Leads;
 }
 
 /** Where a list's rows lead (`CandidateList`). */
 interface Leads {
-  /** For a guide move, another lesson, another line or out of the guide; past the guide, back into it. */
   readonly leadsTo: (candidate: Candidate) => string | undefined;
   /** Whether a compact list says so too: where the openings are picked, and past the guide, whose moves no idea card names. */
   readonly leadsAlways: boolean;
@@ -75,7 +76,7 @@ export function candidateWords<Id extends string>({
         ? { heading: 'Your candidates', owner: undefined }
         : { heading: 'candidates', owner: colorName(lesson.side) },
     openings,
-    leads: (guided) =>
-      guided ? { leadsTo, leadsAlways: picking } : { leadsTo: rejoins, leadsAlways: true },
+    inGuide: { leadsTo, leadsAlways: picking },
+    offGuide: { leadsTo: rejoins, leadsAlways: true },
   };
 }
