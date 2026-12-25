@@ -295,6 +295,16 @@ export function useKeepInView() {
 }
 
 /**
+ * The props of a panel's content, which show the panel's kept row again as
+ * the content resizes, such as when a card appears above the row. Only the
+ * web needs them: a native panel hears of it itself (`onContentSizeChange`).
+ */
+export function usePanelContent() {
+  const keeper = use(RowKeeper);
+  return NARROW_CSS_LOADS ? { onLayout: keeper?.reshow } : undefined;
+}
+
+/**
  * The keeper of a scroll view whose foot fades by `fade`, within the one
  * around it, and the props that wire it to its scroll view.
  */
@@ -329,6 +339,7 @@ function useElementKeeper() {
         ref: attach as unknown as Ref<ComponentRef<typeof View>>,
         onScroll: ({ currentTarget }: { currentTarget: HTMLElement }) =>
           keeper.scrolled(currentTarget.scrollTop),
+        onLayout: keeper.reshow,
       },
     };
   }, []);

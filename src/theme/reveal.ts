@@ -65,8 +65,8 @@ export interface Keeper {
   readonly scrollOffset: () => number;
 }
 
-/** What a row, or a scroll view inside, asks of the scroll view around it. */
-export type RowShower = Pick<Keeper, 'show' | 'hold' | 'scrollOffset'>;
+/** What a row, a scroll view inside, or its content asks of the scroll view around it. */
+export type RowShower = Pick<Keeper, 'show' | 'hold' | 'reshow' | 'scrollOffset'>;
 
 /** An element that scrolls, as a keeper reads and moves it. */
 export function elementScroller(

@@ -344,6 +344,24 @@ describe('a live keeper', () => {
     expect(kept.keeping.live).toBe(false);
   });
 
+  it('shows the row in the live view around it again as that one resizes', () => {
+    const outer = pane(0, 500);
+    const inner = pane(400, 200);
+    // The pane moves up as the panel scrolls.
+    Object.defineProperty(inner.view, 'edge', { get: () => paneY - outer.view.scrollTop });
+    let paneY = 400;
+    const around = keeperOfRows(0, undefined, true);
+    around.attach(outer.view);
+    const keeper = keeperOfRows(FADE, around, true);
+    keeper.attach(inner.view);
+    keeper.show(inner.row(300));
+    expect([inner.view.scrollTop, outer.view.scrollTop]).toEqual([150, 80]);
+    // A 50px card above the pane, which stays as tall.
+    paneY = 450;
+    around.reshow();
+    expect([inner.view.scrollTop, outer.view.scrollTop]).toEqual([150, 130]);
+  });
+
   it('leaves a row on a page a swipe away', () => {
     const { view } = pane(500, 200);
     const keeper = keeperOfRows(0, undefined, true);

@@ -14,7 +14,8 @@
  * column's height: the column ends in the window (the page's footer is below
  * it), the page as pre-rendered puts the board where the loaded lesson does,
  * the moves show two rows whole, a one-column panel is a program wide, and
- * the mode's labels aren't cut. Screenshots of each state land in the output
+ * the mode's labels aren't cut, and an idea's controls fit a two-column
+ * panel's pane. Screenshots of each state land in the output
  * folder.
  *
  *   yarn expo export --platform web
@@ -52,6 +53,15 @@ const SLACK = 1;
 /** How far a phone's pages widen into the panel's margin on each side (COMPACT_INSET in CandidateList.tsx). */
 const PAGE_BLEED = 8;
 
+/** A lesson's idea playing back on the board. */
+const IDEA_PLAYING = {
+  path: '/lesson/caro-kann?moves=e2e4 c7c6 d2d3',
+  act: async (page) => {
+    await page.getByRole('button', { name: 'Play the plan' }).first().click();
+    await page.getByRole('button', { name: 'Back to the game' }).waitFor();
+  },
+};
+
 /**
  * The states to check, each a page and what to do on it. A lesson's `moves`
  * replay a game, so one address shows a line under way or past the guide.
@@ -66,15 +76,7 @@ const STATES = [
     act: (page) => page.getByRole('button', { name: /^Scoresheet/ }).click(),
   },
   { name: 'lesson-line', path: '/lesson/caro-kann?moves=e2e4 c7c6 d2d4 d7d5 b1c3 d5e4 c3e4' },
-  {
-    name: 'lesson-idea-playing',
-    path: '/lesson/caro-kann?moves=e2e4 c7c6 d2d3',
-    act: async (page) => {
-      await page.getByRole('button', { name: 'Play the plan' }).first().click();
-      await page.getByRole('button', { name: 'Back to the game' }).waitFor();
-    },
-    shows: 'Back to the game',
-  },
+  { name: 'lesson-idea-playing', ...IDEA_PLAYING, shows: 'Back to the game' },
   { name: 'lesson-past-guide', path: '/lesson/caro-kann?moves=e2e4 c7c6 d2d4 h7h5' },
   { name: 'play', path: '/play' },
   // Controls sit under the review's panel (a footed panel), so its board is a size of its own.
@@ -421,6 +423,35 @@ async function checkWide(browser, origin) {
   return failures;
 }
 
+/** Checks that an idea's controls fit its pane in the desktop's two-column panel, and returns what's wrong. */
+async function checkWidePlaying(browser, origin) {
+  const failures = [];
+  for (const { oneColumn, ...screen } of WIDE_SCREENS) {
+    // One column keeps the idea behind a tab, in a wider pane.
+    if (oneColumn) continue;
+    const size = `${screen.width}x${screen.height}`;
+    const context = await browser.newContext({ viewport: screen });
+    const page = await context.newPage();
+    await page.goto(origin + IDEA_PLAYING.path);
+    await IDEA_PLAYING.act(page);
+    await settle(page);
+    await page.screenshot({ path: join(shots, `${size}-lesson-idea-playing.png`) });
+    const past = await page.getByRole('button', { name: 'Back to the game' }).evaluate((button) => {
+      let pane = button.parentElement;
+      while (pane && !['auto', 'scroll'].includes(getComputedStyle(pane).overflowY)) {
+        pane = pane.parentElement;
+      }
+      return pane ? pane.scrollWidth - pane.clientWidth : undefined;
+    });
+    if (past === undefined) failures.push(`${size} playing idea: no pane scrolls its controls`);
+    else if (past > SLACK) {
+      failures.push(`${size} playing idea: its controls run ${past}px off the pane's side`);
+    }
+    await context.close();
+  }
+  return failures;
+}
+
 const server = await serve();
 const origin = `http://127.0.0.1:${server.address().port}${base}`;
 mkdirSync(shots, { recursive: true });
@@ -432,6 +463,7 @@ try {
     await Promise.all([
       ...SCREENS.map((screen) => checkScreen(browser, origin, screen)),
       checkWide(browser, origin),
+      checkWidePlaying(browser, origin),
     ])
   ).flat();
 } finally {
